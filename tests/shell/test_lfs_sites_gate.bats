@@ -1,25 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_lfs_sites.py: every site that needs a 64-bit off_t
-# on a 32-bit target still gets one. Each site's cases run it alone with --only;
-# the last cases prove a default run checks every site.
-#
-# gcode: the compiler cannot cover this at PR time. The static_assert in
-# gcode_data_source.cpp only fails on a 32-bit target, and pi32/ad5m/cc1/k1 are in
-# release.yml's matrix, not build.yml's - on x86_64 PR CI off_t is already 8 bytes
-# and the assertion passes trivially. Drop the mk/rules.mk override and everything
-# stays green until release. The source-define case is the one worth having: a
-# `#define _FILE_OFFSET_BITS` in the .cpp looks like the obvious simplification of
-# the build rule and is a complete no-op, because $(FORCED_INCLUDE) force-includes
-# lvgl_pch.h ahead of the source and glibc latches the value first.
-#
-# drm: the failure is invisible. LVGL's drm_allocate_dumb() mmaps at an offset DRM
-# allocates from 4 GiB upward; on a 32-bit target off_t is 32 bits without
-# large-file support, the offset is truncated, the mmap fails, and HelixScreen
-# quietly falls back to fbdev. What is enforceable is the shape of the fix: the
-# patch exists, the build applies it, and the define still sits above the first
-# #include.
 
 GATE="scripts/check_lfs_sites.py"
 
@@ -30,8 +10,6 @@ setup() {
     DFIX="${BATS_TEST_TMPDIR:-$(mktemp -d)}/drm_gate"
     mkdir -p "$GFIX" "$DFIX/patches" "$DFIX/mk"
 }
-
-# gcode reader
 
 # Good source: assert present, no file-scope define.
 write_good_source() {
@@ -72,16 +50,12 @@ GOOD_RULES='$(OBJ_DIR)/rendering/gcode_data_source.o: CXXFLAGS += -D_FILE_OFFSET
     done
 }
 
-# a correct fixture must pass, or the failures above prove nothing
-
 @test "passes on a correct rules + source pair" {
     write_good_source
     write_rules "$GOOD_RULES"
     run python3 "$GATE" --only gcode --rules "$GFIX/rules.mk" --source "$GFIX/good.cpp"
     [ "$status" -eq 0 ]
 }
-
-# DRM dumb buffer
 
 # A repo-root fixture whose patch and patches.mk are copies of the real ones.
 make_repo() {
@@ -107,8 +81,6 @@ make_repo() {
         [ "$status" -eq 1 ] && contains "$want" "$output" || { echo "row: $row"; echo "$output"; return 1; }
     done
 }
-
-# source-level regressions in an already-patched tree
 
 # Minimal stand-in for a patched lv_linux_drm.c: the two things that matter are
 # where the define sits and whether the assertion survived.
@@ -149,8 +121,6 @@ static int drm_allocate_dumb(void)
         [ "$status" -eq 1 ] && contains "$want" "$output" || { echo "row: $row"; echo "$output"; return 1; }
     done
 }
-
-# every site
 
 @test "a default run checks every site: a broken gcode rule fails beside a sound DRM patch" {
     make_repo

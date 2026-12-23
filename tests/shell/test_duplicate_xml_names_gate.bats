@@ -1,19 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_duplicate_xml_names.py — the duplicate widget
-# `name=` gate.
-#
-# The gate exists because lv_obj_find_by_name() returns the FIRST depth-first
-# match and warns about nothing (lib/lvgl/src/core/lv_obj_tree.c:631). Two
-# elements sharing a name in one file means the second is built and then
-# silently never configured. That was #1136: ams_panel.xml carried
-# name="endless_arrows" twice.
-#
-# These tests pin both halves of the contract: the shape it must catch, and the
-# idioms already all over ui_xml/ that it must stay quiet about. A gate that
-# fires on <style>, on <if>/<else> branches, or on a `${i}`-indexed <repeat>
-# body would be noise on every XML commit and would get switched off.
+# Meta-tests for scripts/check_duplicate_xml_names.py: lv_obj_find_by_name()
+# returns the first match silently, so a second element with the name is never
+# configured (#1136).
 
 GATE="scripts/check_duplicate_xml_names.py"
 
@@ -31,8 +21,6 @@ run_gate() {
     run python3 "$GATE" "$FIXTURE_DIR/$name.xml"
 }
 
-# the shape that actually breaks the UI
-
 @test "flags the #1136 shape: one name on two elements" {
     run_gate endless_arrows '<?xml version="1.0"?>
 <component>
@@ -49,8 +37,6 @@ run_gate() {
     contains 'endless_arrows' "$output"
     [[ "$output" == *'2 elements'* ]]
 }
-
-# idioms already in ui_xml/ that must stay silent
 
 # Only one <if> branch is built, a <repeat> index or a trailing # tells siblings
 # apart, $params resolve per instantiation, and <style> names a style.

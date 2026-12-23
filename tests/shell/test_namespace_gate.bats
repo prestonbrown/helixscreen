@@ -3,19 +3,6 @@
 #
 # Meta-tests for scripts/check_namespace_compliance.py - the ratchet that keeps
 # HelixScreen declarations under helix::.
-#
-# The failure mode it exists for: docs/devel/DEVELOPMENT.md has said "all
-# HelixScreen code lives under helix::" since before 1.0, nothing ever checked,
-# and a third of the tree drifted out from under it (#1370). The drift runs along
-# subsystem lines rather than by age - ams_backend_afc.h is six weeks NEWER than
-# printer_state.h and still global - so the global areas keep taking new
-# global-scope declarations by local precedent. A documented rule with no gate is
-# how that happens quietly.
-#
-# Both halves are pinned here. The catch half proves a new global declaration
-# fails. The quiet half matters just as much: a checker that flagged extern "C",
-# file-local statics or LVGL's own types would be noise nobody could ratchet down,
-# and the baseline would stall above zero forever.
 
 GATE="scripts/check_namespace_compliance.py"
 

@@ -1,13 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# scripts/helix-udhcpc.sh, the event script of the DHCP client the app starts on
-# a Wi-Fi join. It runs here with ifconfig and route replaced by fakes on PATH:
-# route keeps a small default-route table in a file and prints it the way
-# `route -n` does, logging each add and del in order; the resolver file and
-# /sys/class/net are temp files. The cases: a wired default route present or
-# absent, with or without carrier, at bound and at a renew; the resolver lines
-# it adds beside another interface's; deconfig removing exactly what bound added.
+# scripts/helix-udhcpc.sh, the DHCP event script for a Wi-Fi join, with fake
+# ifconfig and route (a default-route table in a file) on PATH and temp files
+# for resolv.conf and sysfs.
 
 setup() {
     load helpers
@@ -107,25 +103,18 @@ nameserver 192.168.50.1 # wlan0
 nameserver 1.1.1.1 # wlan0" ]
 }
 
-@test "renew replaces its own lines and route rather than adding more" {
-    echo "10.0.0.1 eth0 0" > "$ROUTES"
-    carrier eth0 1
-    bound
-    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
-        dns="192.168.50.1" sh "$SCRIPT" renew
-    [ "$(cat "$ROUTES")" = "10.0.0.1 eth0 0
-192.168.50.1 wlan0 600" ]
-    [ "$(grep -c '# wlan0' "$HELIX_RESOLV_CONF")" -eq 1 ]
-}
-
 @test "deconfig removes exactly what bound added" {
     echo "10.0.0.1 eth0 0" > "$ROUTES"
     carrier eth0 1
     printf 'search office.lan # eth0\nnameserver 10.0.0.1 # eth0\n' > "$HELIX_RESOLV_CONF"
     cp "$HELIX_RESOLV_CONF" "$BATS_TEST_TMPDIR/before"
     bound
-    run grep -c '# wlan0' "$HELIX_RESOLV_CONF"
-    [ "$output" -eq 2 ]
+    # A renew replaces its own lines and route rather than adding more.
+    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
+        dns="192.168.50.1" sh "$SCRIPT" renew
+    [ "$(cat "$ROUTES")" = "10.0.0.1 eth0 0
+192.168.50.1 wlan0 600" ]
+    [ "$(grep -c '# wlan0' "$HELIX_RESOLV_CONF")" -eq 1 ]
 
     interface=wlan0 run sh "$SCRIPT" deconfig
     [ "$status" -eq 0 ]
@@ -195,15 +184,7 @@ EOF
     # Kept, not deleted: it is the firmware's route.
     grep -q -F -x "10.0.0.1 eth0 0" "$ROUTES"
 
-    interface=wlan0 sh "$SCRIPT" deconfig
-    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
-}
-
-@test "a renew keeps the value from before the first change for deconfig" {
-    echo "10.0.0.1 eth0 0" > "$ROUTES"
-    carrier eth0 0
-    set_linkdown eth0 0
-    bound
+    # A renew keeps the value from before the first change.
     interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
         dns="" sh "$SCRIPT" renew
     interface=wlan0 sh "$SCRIPT" deconfig

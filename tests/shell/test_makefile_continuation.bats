@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# A comment line inside a `\`-continued recipe ends the shell command there:
-# make hands the comment to the shell, the shell drops the rest of that line,
-# and every line after it runs in a fresh shell that has lost the variables
-# set above it. The recipe still exits 0, so nothing reports it.
 
 load helpers
 

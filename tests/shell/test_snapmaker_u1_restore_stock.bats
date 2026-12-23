@@ -1,15 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The boot delegate autostart writes over S99input-event-daemon keeps the stock
 # screen reachable without SSH and without /userdata/helixscreen:
 #   - a helixscreen-restore-stock file in Moonraker's config folder (created
-#     from Mainsail/Fluidd, or by the Settings row) hands the display back at
-#     boot, through the overlay copy of the uninstaller's restore, and
-#     HelixScreen is not started;
-#   - with no executable HelixScreen launcher, /usr/bin/gui is switched back on.
-# The setup runs the real autostart against a mock rootfs with a package-shaped
-# install dir, then boots the delegate it rendered.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-snapmaker-u1.sh"
@@ -24,9 +17,6 @@ setup() {
     printf '#!/bin/sh\n# STOCK input-event-daemon\nexit 0\n' > "$MOCK_ROOT/etc/init.d/S99input-event-daemon"
     chmod +x "$MOCK_ROOT/etc/init.d/S99input-event-daemon"
 
-    # Package-shaped install where the delegate looks for it: the init script,
-    # the platform hook under assets/, and scripts/u1_stock_ui.sh as the U1
-    # package ships it (REL_SCRIPTS copies it flat into scripts/).
     DEPLOY_DIR="$MOCK_ROOT/userdata/helixscreen"
     mkdir -p "$DEPLOY_DIR/config" "$DEPLOY_DIR/scripts" "$DEPLOY_DIR/assets/config/platform" \
         "$DEPLOY_DIR/bin"
@@ -58,13 +48,6 @@ setup() {
 # rcS runs the delegate with `start` at boot, rcK with `stop` at shutdown.
 boot_delegate() {
     HELIX_U1_ROOT="$MOCK_ROOT" ${DELEGATE_SH:-sh} "$MOCK_ROOT/etc/init.d/S99input-event-daemon" "${1:-start}"
-}
-
-@test "u1 boot delegate: no trigger -> HelixScreen starts, stock screen stays off" {
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ "$(cat "$INIT_LOG")" = start ] || fail "init calls: $(cat "$INIT_LOG" 2>/dev/null)"
-    [ ! -x "$MOCK_ROOT/usr/bin/gui" ]
 }
 
 @test "u1 boot delegate: trigger -> stock screen restored from the overlay copy, HelixScreen not started" {
@@ -184,18 +167,18 @@ ROWS
     [ ! -e "$INIT_LOG" ] || fail "init called: $(cat "$INIT_LOG")"
 }
 
-@test "u1 boot delegate: busybox sh, as rcS runs it -> trigger restores, otherwise HelixScreen starts" {
-    command -v busybox >/dev/null || skip "busybox not installed"
-    # busybox runs its own logger applet ahead of PATH, so this case reads the
-    # restore log the delegate writes itself.
-    run env DELEGATE_SH="busybox sh" bash -c "$(declare -f boot_delegate); boot_delegate"
-    [ "$status" -eq 0 ]
-    [ "$(cat "$INIT_LOG")" = start ] || fail "init calls: $(cat "$INIT_LOG" 2>/dev/null)"
-
-    touch "$HELIX_U1_RESTORE_TRIGGER"
-    run env DELEGATE_SH="busybox sh" bash -c "$(declare -f boot_delegate); boot_delegate"
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui not re-enabled"
-    grep -q STOCK "$MOCK_ROOT/etc/init.d/S99input-event-daemon" || fail "launcher not restored"
-    contains "Re-enabling stock UI binary" "$(cat "$HELIX_U1_RESTORE_LOG")"
+@test "u1 boot delegate under sh and busybox sh: HelixScreen starts, or a trigger restores stock" {
+    local shell
+    for shell in sh "busybox sh"; do
+        [ "$shell" = sh ] || command -v busybox >/dev/null || continue
+        rm -rf "$MOCK_ROOT" "$INIT_LOG"
+        setup
+        DELEGATE_SH="$shell" run boot_delegate
+        [ "$status" -eq 0 ] && [ "$(cat "$INIT_LOG")" = start ] && [ ! -x "$MOCK_ROOT/usr/bin/gui" ] ||
+            { echo "row: $shell: no plain start: $output"; return 1; }
+        touch "$HELIX_U1_RESTORE_TRIGGER"
+        DELEGATE_SH="$shell" run boot_delegate
+        [ "$status" -eq 0 ] && [ -x "$MOCK_ROOT/usr/bin/gui" ] &&
+            grep -q STOCK "$MOCK_ROOT/etc/init.d/S99input-event-daemon" || { echo "row: $shell: not restored"; return 1; }
+    done
 }

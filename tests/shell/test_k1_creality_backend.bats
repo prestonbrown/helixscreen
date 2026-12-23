@@ -1,12 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# The stock Creality backend on K1 series (master-server, app-server,
-# web-server) serves Creality Print and Creality Cloud. Only Monitor and
-# display-server contend for the framebuffer, so the kill lists in the install
-# hook and the runtime hook stop at those two, and an init script we install
-# (/etc/init.d/S99creality-backend) brings the trio up at boot
-# (prestonbrown/helixscreen#1468).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-k1.sh"
@@ -97,8 +90,6 @@ write_fake_servers() {
     done
 }
 
-# --- the kill lists: framebuffer contenders only ---
-
 # Monitor respawns display-server, so it dies first.
 @test "k1 runtime hook: kills the framebuffer contenders only and disables S99start_app" {
     write_stock_start_app
@@ -113,8 +104,6 @@ Monitor
 display-server" ] || fail "killed: $(cat "$kills")"
     [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
 }
-
-# --- stop_k1_stock_competing_uis ---
 
 @test "k1 stop: kills Monitor then display-server only, and disables and records S99start_app" {
     local kills="$BATS_TEST_TMPDIR/kills.log"
@@ -131,8 +120,6 @@ display-server" ] || fail "killed: $(cat "$kills")"
     [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
     grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$DISABLED_SERVICES_FILE"
 }
-
-# --- install_k1_creality_backend ---
 
 @test "k1 install: installs, enables, records and starts the backend script" {
     write_fake_servers
@@ -176,8 +163,6 @@ display-server" ] || fail "killed: $(cat "$kills")"
     # The function is worthless if nothing invokes it. Pin the call site.
     grep -q 'install_k1_creality_backend' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
 }
-
-# --- the init script asset itself ---
 
 # A firmware variant without one of the trio still gets the other two.
 @test "k1 init script: start launches each server present exactly once" {

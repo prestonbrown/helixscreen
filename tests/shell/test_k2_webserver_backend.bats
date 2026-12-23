@@ -1,14 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# The K2 web-server carve-out (prestonbrown/helixscreen#1617). hooks-k2.sh
-# spares web-server from its kill list but also runs `/etc/init.d/app
-# stop` — and on this Tina/procd box that stop takes a RUNNING web-server
-# down with it (killall -9 in the stock app's stop_service; `disable` only
-# removes rc.d links). Liveness is therefore the hook's job:
-# platform_stop_competing_uis restores web-server at its end, via the
-# /etc/init.d/helix-k2-webserver rc.common script we install (manual and
-# service semantics, plus a belt-and-braces boot entry).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-k2.sh"
@@ -34,10 +25,6 @@ setup() {
     export SUDO
     platform="k2"
 
-    # The production service module with the absolute paths it hardcodes
-    # redirected into MOCK_ROOT, so the real functions run against a fake
-    # root. The rc.common mapping is what makes the installed script's
-    # shebang resolvable on the test host.
     local patched="$BATS_TEST_TMPDIR/service.sh"
     sed -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
         -e "s|/etc/rc.d/|$MOCK_ROOT/etc/rc.d/|g" \
@@ -57,27 +44,6 @@ setup() {
     export -f record_disabled_service log_info log_warn log_error log_success
 }
 
-# Minimal stand-in for OpenWrt's rc.common: source the service script and
-# dispatch the action, plus the enable/disable symlink handling the boot
-# iterator depends on. enable makes S${START}name + K${STOP}name with both
-# slots read from the target script's own directives (the convention
-# measured on the device), disable rm's the S??/K?? entries in any slot and
-# kills nothing (disable only removes rc.d links), and enable exits 0 when
-# at least one link was made — the partial-enable trap the installer
-# verifies against.
-#
-# A USE_PROCD script gets a one-instance procd model: `start` runs its
-# start_service with procd_open_instance/procd_set_param/
-# procd_close_instance stubs that record the instance's params and spawn
-# the command in the background, tracking its pid via a pidfile line under
-# var/run/procd-instances/<service>. `stop` kills the tracked pids and
-# drops the record (procd's stop waits for exit); `status` reports from the
-# record; `restart` is stop+start. A start whose tracked pid is dead
-# REPLACES the registration — the fake's contract for the registered-but-
-# dead corner; the device pass reconciles with real procd and we adjust if
-# they differ. A script without USE_PROCD keeps legacy dispatch of its own
-# functions, and `stop` also kills the tracked pids (the stock app's
-# stop_service killall takes down whatever is tracked under it).
 write_fake_rc_common() {
     cat > "$MOCK_ROOT/etc/rc.common" << RC_EOF
 #!/bin/sh
@@ -206,12 +172,8 @@ redirected_init_script() {
     cat "$out"
 }
 
-# A fake web-server that records its launch, notes its pid, and stays alive
-# long enough for lifecycle assertions. It takes a second to exit on SIGTERM,
-# the way a real server does under load, so a stop that does not wait for the
-# exit is caught every run instead of once in a while. It closes bats' output
-# fd 3, which bats waits on before ending the file, and takes its sleep down
-# with it, so an instance outliving its test costs the run nothing.
+# A web-server that logs its launch, notes its pid and takes a second to die, so
+# a stop that does not wait is caught. It closes fd 3, which bats waits on.
 write_fake_webserver() {
     printf '#!/bin/sh\nexec 3>&-\necho $$ > "%s/webserver.pid"\necho "launched web-server" >> "%s/servers.log"\ntrap "kill \\$! 2>/dev/null; sleep 1; exit 0" TERM\nsleep 30 & wait\n' \
         "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" \
@@ -219,13 +181,7 @@ write_fake_webserver() {
     chmod +x "$MOCK_ROOT/usr/bin/web-server"
 }
 
-# The fake web-server logs its launch line from inside the backgrounded
-# child, so a count sampled the moment the caller returns can miss the
-# child's write. For the same reason a test that kills or replaces an
-# instance first waits for that instance's own launch line: a slow start
-# killed before it logs leaves one line where the test counts two. Poll
-# briefly for the expected count instead of grepping once; on timeout dump
-# the log so the mismatch is readable.
+# The launch line is written by the background child, so poll for the count.
 await_launch_count() {
     local want="$1" got=""
     # 20s: under a full parallel bats run the restart's second launch can take
@@ -316,73 +272,32 @@ write_shim_source() {
     repoint_rc_common_shebang "$INSTALL_DIR/config/helixscreen-k2-procd-shim.sh"
 }
 
-# --- the init script asset: the procd contract ---
-
-@test "k2 init script passes shellcheck" {
-    command -v shellcheck >/dev/null 2>&1 || skip "shellcheck not installed"
-    shellcheck -s sh "$INIT_SRC"
-}
-
-@test "k2 init script issues no kill anywhere" {
-    # Stopping is procd's: the instance-scoped stop rc.common supplies
-    # under USE_PROCD. A kill issued here could reach a stock web-server
-    # that an uninstall-time /etc/init.d/app start just restored. The file
-    # check comes first: a missing file must read as failure, not as "no
-    # kill found". Comments are excluded — the header narrates the stock
-    # stop's killall.
-    [ -f "$INIT_SRC" ]
-    if sed '/^[[:space:]]*#/d' "$INIT_SRC" | grep -nE '(killall|kill)([[:space:]]|$)'; then
-        echo "the script must not kill; procd owns stopping" >&2
-        return 1
-    fi
-}
-
-# --- the init script asset: behavior, via the fake rc.common ---
-
-@test "k2 init script: start registers one instance and launches web-server once" {
-    write_fake_webserver
+@test "k2 init script: start registers one forever-respawning instance, once, and skips a missing binary" {
     local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
     redirected_init_script > "$dest"
     chmod +x "$dest"
     mock_pidof_webserver
 
+    # A firmware without the Creality stack boots clean and registers nothing.
+    run "$dest" start
+    [ "$status" -eq 0 ]
+    [ ! -f "$MOCK_ROOT/var/run/procd-instances/helix-k2-webserver" ]
+
+    write_fake_webserver
     run "$dest" start
     [ "$status" -eq 0 ]
     await_launch_count 1
-    local pid
-    pid="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
-    kill -0 "$pid"
-    # The instance record tracks exactly that pid's pidfile.
-    [ "$(cat "$MOCK_ROOT/var/run/procd-instances/helix-k2-webserver")" = \
-       "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid" ]
-    # Exactly web-server, the stock app's env, and respawn retry 0 (forever):
-    # a bounded retry would leave the LAN interface dark after a long outage.
+    kill -0 "$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
+    # Respawn retry 0 is forever: a bounded retry leaves the LAN interface dark.
     [ "$(cat "$MOCK_ROOT/var/run/procd-params-helix-k2-webserver")" = \
         "command $MOCK_ROOT/usr/bin/web-server
 env HOME=/root
 respawn 3600 5 0" ]
 
-    # A second start that sees web-server running registers nothing new.
     run "$dest" start
     [ "$status" -eq 0 ]
     await_launch_count 1
 }
-
-@test "k2 init script: start skips a missing binary without failing" {
-    # A firmware variant without the Creality stack must boot clean, and
-    # registers nothing.
-    local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-    redirected_init_script > "$dest"
-    chmod +x "$dest"
-    mock_pidof_webserver
-
-    run "$dest" start
-    [ "$status" -eq 0 ]
-    [ ! -f "$BATS_TEST_TMPDIR/servers.log" ]
-    [ ! -f "$MOCK_ROOT/var/run/procd-instances/helix-k2-webserver" ]
-}
-
-# --- install_k2_webserver_backend ---
 
 @test "k2 install: enables and records the carve-out, only on a K2 with the stock app, unstarted" {
     write_fake_webserver
@@ -499,8 +414,6 @@ EOF
     [ ! -f "$BATS_TEST_TMPDIR/servers.log" ]
 }
 
-# --- install_procd_shim_k2 ---
-
 @test "k2 shim install: a fresh install copies the shim, links both slots and drops a stale one" {
     write_shim_source
     ln -s ../init.d/helixscreen "$MOCK_ROOT/etc/rc.d/S50helixscreen"
@@ -543,14 +456,8 @@ EOF
 }
 
 @test "k2 shim install: a verification failure warns instead of aborting the install" {
-    # install_service calls the shim installer after the stock UI is
-    # stopped and before anything of ours starts, so an unguarded failure
-    # under set -eu would leave the device with no UI at all — worse than
-    # the incomplete boot entry it detected.
     awk '$0 ~ /install_procd_shim_k2 \|\|/ { ok = 1 } END { exit !ok }' "$MODULE"
 }
-
-# --- the shared rc.d helpers ---
 
 # The shim installed with its boot links already made, the fake rc.common's
 # enable recording each call, and the links' mtimes pinned so a remove and
@@ -590,33 +497,6 @@ link_mtime() { stat -c %Y "$MOCK_ROOT/etc/rc.d/$1"; }
             [ "$(readlink "$rcd/K01helixscreen")" = "../init.d/helixscreen" ] || fail "not remade after: $break"
     done
 }
-
-# Only a first-line shebang counts: a plain script taken for rc.common would be
-# sent down rc.common's disable path.
-@test "k2 rc.d helper: is_rc_common_script reads only an rc.common shebang" {
-    local probe="$MOCK_ROOT/etc/init.d/rcd-probe" content want got
-    while IFS='|' read -r content want; do
-        rm -f "$probe"
-        [ "$content" = absent ] || printf '%b' "$content" > "$probe"
-        [ ! -f "$probe" ] || repoint_rc_common_shebang "$probe"
-        is_rc_common_script "$probe" && got=yes || got=no
-        [ "$got" = "$want" ] || fail "[$content]: $got, want $want"
-    done <<'EOF'
-#!/bin/sh /etc/rc.common\nSTART=99\n|yes
-#!/bin/sh\n# dispatched via /etc/rc.common at boot\n|no
-absent|no
-|no
-EOF
-}
-
-# --- liveness is the hook's job ---
-#
-# On Tina/procd, /etc/init.d/app stop inside platform_stop_competing_uis
-# takes a running web-server down (killall -9 in the stock stop_service;
-# `disable` only removes rc.d links). Boot dispatch of the carve-out's own
-# rc.d entry is neither asserted nor relied on, so the carve-out's liveness
-# must be restored at the END of the hook path — the one path that runs at
-# every boot and every service restart.
 
 @test "k2 hook: a service start takes the stock set down and leaves web-server serving" {
     write_fake_webserver

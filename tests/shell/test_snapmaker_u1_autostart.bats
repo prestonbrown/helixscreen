@@ -1,20 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for snapmaker-u1-setup-autostart.sh (display takeover) across PAXX
 # Extended Firmware 1.3 and 1.4 AND stock Snapmaker firmware, plus the matching
 # uninstall restore block.
-#
-# Firmware difference under test:
-#   PAXX 1.3 ships /etc/init.d/S99screen (the only launcher of /usr/bin/gui).
-#   PAXX 1.4 deleted S99screen, ships /etc/init.d/S99fb-http instead.
-#   STOCK ships NEITHER — /usr/bin/gui is started by a supervisor binary, not an
-#     init script. The only squashfs-resident, boot-glob, late launcher present
-#     on stock is /etc/init.d/S99input-event-daemon, so the script delegates from
-#     it (preserving its stock function) to autostart HelixScreen at boot.
-# The launcher-independent fix disables /usr/bin/gui (chmod a-x) so no launcher
-# on any firmware can start the stock UI. The autostart script is driven against
-# a mock rootfs via HELIX_SETUP_ROOT.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -113,9 +101,6 @@ EOF
     chmod +x "$MOCK_ROOT/etc/init.d/S99screen"
 }
 
-# Pre-create a stock S99fb-http (no HelixScreen marker, the 1.4 framebuffer-HTTP
-# screen launcher). 1.4 ships this in the squashfs (so it IS in the boot glob);
-# 1.2/1.3 do NOT have it.
 seed_stock_s99fbhttp() {
     cat > "$MOCK_ROOT/etc/init.d/S99fb-http" <<'EOF'
 #!/bin/sh
@@ -127,9 +112,6 @@ EOF
     chmod +x "$MOCK_ROOT/etc/init.d/S99fb-http"
 }
 
-# Pre-create a stock S99input-event-daemon (no HelixScreen marker). Present on
-# both stock and PAXX squashfs; on stock it is the ONLY boot-glob launcher we can
-# hook (stock ships no S99screen/S99fb-http display launcher).
 seed_stock_s99ied() {
     cat > "$MOCK_ROOT/etc/init.d/S99input-event-daemon" <<'EOF'
 #!/bin/sh
@@ -146,10 +128,10 @@ run_autostart() {
     HELIX_SETUP_ROOT="$MOCK_ROOT" bash "$AUTOSTART" "$DEPLOY_DIR"
 }
 
-# Firmware 1.4 ships no S99screen, so HelixScreen creates one; 1.3 ships it and
-# no S99fb-http; stock ships only S99input-event-daemon.
 @test "autostart parks each stock launcher as .stock, patches it, and disables gui" {
     local d="$MOCK_ROOT/etc/init.d" name seed launcher stockline says
+    # The launchers skip a non-executable init, so the script must repair it.
+    chmod a-x "$DEPLOY_DIR/config/helixscreen.init"
     while IFS='|' read -r name seed launcher stockline says; do
         rm -f "$d"/* "$MOCK_ROOT/oem/.debug"
         chmod +x "$MOCK_ROOT/usr/bin/gui"
@@ -171,6 +153,7 @@ run_autostart() {
         [ "$seed" = seed_stock_s99fbhttp ] || [ ! -e "$d/S99fb-http" ] || { echo "row: $name: made S99fb-http"; return 1; }
         [ "$seed" = seed_stock_s99ied ] || [ ! -e "$d/S99input-event-daemon" ] || { echo "row: $name: made S99ied"; return 1; }
         [ -z "$says" ] || [[ "$output" == *"$says"* ]] || { echo "row: $name: no '$says' in $output"; return 1; }
+        [ -x "$DEPLOY_DIR/config/helixscreen.init" ] || { echo "row: $name: init left non-executable"; return 1; }
     done <<'ROWS'
 no launcher||S99screen||No S99input-event-daemon present
 1.3|seed_stock_s99screen|S99screen|start-stop-daemon|1.2/1.3
@@ -197,18 +180,6 @@ ROWS
     done
 }
 
-@test "autostart ensures helixscreen.init is executable (delegate -x guard)" {
-    # A deploy that bypassed the installer can leave the init non-executable,
-    # which makes the S99screen/S99fb-http delegates silently skip HelixScreen.
-    chmod a-x "$DEPLOY_DIR/config/helixscreen.init"
-    [ ! -x "$DEPLOY_DIR/config/helixscreen.init" ]
-
-    run run_autostart
-    [ "$status" -eq 0 ]
-    [ -x "$DEPLOY_DIR/config/helixscreen.init" ]
-}
-
-# A self-update finds gui already off and skips the stock-firmware pre-flight.
 @test "autostart: gui already disabled is reported, skips the pre-flight and stays off" {
     seed_stock_dropbear
     seed_gui_config 0
@@ -219,18 +190,6 @@ ROWS
     [ ! -x "$MOCK_ROOT/usr/bin/gui" ]
 }
 
-# --- Firmware 1.4 boot-glob hook: S99fb-http -------------------------------
-# On 1.4 the squashfs deleted S99screen and our overlay-created S99screen is not
-# in the boot-time rcS glob (rcS runs from squashfs, expands S?? before the
-# overlay pivot), so it never starts helix at boot. The stock display launcher
-# S99fb-http IS in the squashfs glob, so we hook it too.
-
-# --- Stock firmware boot-glob hook: S99input-event-daemon ------------------
-# Stock ships no S99screen/S99fb-http display launcher; /usr/bin/gui is started
-# by a supervisor binary. The only squashfs-resident, late, boot-glob launcher
-# is S99input-event-daemon, whose stock function (input-event-daemon) we KEEP.
-# So we delegate: run the saved .stock first, THEN start HelixScreen.
-
 @test "autostart stock: with Root access on and SSH up it disables gui and names the setting" {
     seed_stock_ssh_ready
     run run_autostart
@@ -238,8 +197,6 @@ ROWS
     contains "Root Access" "$output"
     [ ! -x "$MOCK_ROOT/usr/bin/gui" ]
 }
-
-# --- Pre-flight: SSH must survive the stock UI being switched off ------------
 
 @test "autostart stock pre-flight refuses without changing anything" {
     local name root_access dropbear hook says
@@ -267,22 +224,6 @@ hook missing from the package|1|812||
 deployed hooks.sh serves|0||deployed|
 ROWS
 }
-
-@test "autostart PAXX: no Root Access note when S50dropbear has no --force gate" {
-    cat > "$MOCK_ROOT/etc/init.d/S50dropbear" <<'EOF'
-#!/bin/sh
-# if [ "$2" != "--force" ] ; then
-# 	[ x"$(custom_misc vertype 2>/dev/null)" = x"dbg" ] || exit 0
-# fi
-EOF
-    run run_autostart
-    [ "$status" -eq 0 ]
-    ! echo "$output" | grep -q "Root Access"
-}
-
-# --- Uninstall restore block -------------------------------------------------
-# Extract just the snapmaker-u1 branch from uninstall.sh and run it with the
-# shared restore (u1_stock_ui.sh) pointed at the mock rootfs.
 
 extract_u1_restore() {
     cat > "$BATS_TEST_TMPDIR/u1_restore.sh" <<'SH_EOF'
@@ -323,40 +264,18 @@ SH_EOF
     done
 }
 
-# --- /oem/.debug overlay-persistence flag removal ---------------------------
-# The installer creates /oem/.debug (autostart step 1) so S01aoverlayfs does NOT
-# wipe /oem/overlay/* on boot, persisting our overlay changes. The uninstall
-# block drops it as its final step so the next boot reverts the overlay-upper
-# back to pristine squashfs-lower stock, but only when our installer created it:
-# other mods (multiACE) create the same flag and keep files in the overlay.
-
-@test "uninstall u1: removes the /oem/.debug flag our installer created" {
-    run run_autostart
-    [ "$status" -eq 0 ]
-    [ -f "$MOCK_ROOT/oem/.debug" ]
-
+@test "uninstall u1 removes the /oem/.debug flag we created and keeps another mod's" {
+    local owner
     extract_u1_restore
-    run u1_restore
-    [ "$status" -eq 0 ]
-
-    # The uninstall dropped the flag and its marker: stock overlay-wipe-on-boot
-    # is restored.
-    [ ! -e "$MOCK_ROOT/oem/.debug" ]
-    [ ! -e "$MOCK_ROOT/oem/.debug.helixscreen" ]
-    # /oem itself must survive — we only remove the flag file, nothing else.
-    [ -d "$MOCK_ROOT/oem" ]
-}
-
-@test "uninstall u1: keeps an /oem/.debug flag another mod created" {
-    # multiACE (or the user) created the flag before HelixScreen was installed.
-    touch "$MOCK_ROOT/oem/.debug"
-    run run_autostart
-    [ "$status" -eq 0 ]
-    [ ! -e "$MOCK_ROOT/oem/.debug.helixscreen" ]
-
-    extract_u1_restore
-    run u1_restore
-    [ "$status" -eq 0 ]
-
-    [ -f "$MOCK_ROOT/oem/.debug" ]
+    for owner in ours theirs; do
+        rm -f "$MOCK_ROOT/oem/.debug" "$MOCK_ROOT/oem/.debug.helixscreen"
+        chmod +x "$MOCK_ROOT/usr/bin/gui"
+        [ "$owner" = ours ] || touch "$MOCK_ROOT/oem/.debug"
+        run run_autostart
+        [ "$status" -eq 0 ] && [ -f "$MOCK_ROOT/oem/.debug" ] || { echo "row: $owner: $output"; return 1; }
+        run u1_restore
+        [ "$status" -eq 0 ] && [ -d "$MOCK_ROOT/oem" ] && [ ! -e "$MOCK_ROOT/oem/.debug.helixscreen" ] ||
+            { echo "row: $owner: $output"; return 1; }
+        [ "$([ -e "$MOCK_ROOT/oem/.debug" ] && echo theirs || echo ours)" = "$owner" ] || { echo "row: $owner: wrong flag state"; return 1; }
+    done
 }

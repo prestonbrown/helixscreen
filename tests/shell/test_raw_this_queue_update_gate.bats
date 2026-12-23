@@ -1,21 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_raw_this_queue_update.py — the raw-`this`
 # queue_update gate.
-#
-# The gate exists because a queued lambda runs at the next process_pending()
-# tick whether or not the object it captured is still alive. That is #1146:
-# MoonrakerAPI::notify_build_volume_changed() queued `[this, …]`,
-# ~MoonrakerAPI deinited the subject, and a later unrelated test drained the
-# corpse — so the SIGSEGV landed on an innocent test and cost days.
-#
-# These tests pin both halves of the contract. The positive half is the shape
-# that crashes, including the two spellings a `grep '\[this'` cannot see: a
-# capture list on its own line, and the default captures `[&]` / `[=]`. The
-# negative half is every correct idiom already in the tree — `lifetime_.bg_cb`,
-# `tok.defer`, and by-value/init captures. A gate that fires on those is a gate
-# that gets switched off, which is how the debt stops shrinking.
 
 GATE="scripts/check_raw_this_queue_update.py"
 
@@ -76,8 +62,6 @@ row() {
     row 1 "int x = 0;  $ok\n$q([this]() { apply(); });" ':2:'
 }
 
-# ratchet
-
 @test "--max-allowed below the count fails: the ratchet only turns one way" {
     printf '%s\n' '
 void A::f() {
@@ -90,35 +74,13 @@ void A::f() {
     [[ "$output" == *'exceeds baseline'* ]]
 }
 
-# the real tree
-
 @test "catches all nine sites in ui_spool_wizard.cpp as it stood before d54a943e5" {
-    # The strongest test in the file: a real file, a real fix, a known count.
-    # Synthetic fixtures only prove the detector matches what its author
-    # imagined; this proves it matches what actually shipped broken.
-    #
-    # The broken source is vendored rather than read back with `git show`: CI
-    # checks out at fetch-depth 1, so the old object does not exist on the
-    # runner and the test would fail on the fetch, never reaching the detector. Vendoring also keeps it
-    # working in worktrees, archive exports, and any shallow clone.
-    #
-    # Stored .cpp.txt and copied to .cpp here on purpose. The gate filters
-    # explicit paths by extension, so scanning the fixture in place would report
-    # zero sites and exit 0 — a silent pass. The .txt suffix also keeps a
-    # deliberately-broken file out of clang-format and the src/ tree scans.
     cp "$BATS_TEST_DIRNAME/fixtures/ui_spool_wizard_pre_d54a943e5.cpp.txt" \
        "$FIXTURE_DIR/spool_wizard_pre.cpp"
     run python3 "$GATE" --list "$FIXTURE_DIR/spool_wizard_pre.cpp"
     [ "$status" -eq 1 ]
     [[ "$output" == *'TOTAL       9'* ]]
 }
-
-# --staged-only content
-#
-# --staged-only picks its file SET from `git diff --cached`, but must read
-# each file's STAGED content (the index blob), not the working tree. Stage a
-# violation and then revert the working file to something clean, and a gate
-# that reads the working tree reports nothing while the bad blob commits.
 
 GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_raw_this_queue_update.py"
 
@@ -145,4 +107,3 @@ setup_tmp_repo() {
     [ "$status" -eq 1 ]
     [[ "$output" == *'exceeds baseline'* ]]
 }
-

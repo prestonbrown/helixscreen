@@ -1,12 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_old_toolchain.py: every src/ translation unit in
-# compile_commands.json is re-run with its own flags through an older compiler
-# with -fsyntax-only (nightly.yml). The compiler here is a fake that records its
-# argv and rejects a file spelling `from_chars<float>`, the construct GCC 10's
-# libstdc++ lacks, so the tests pin the rewrite of the recorded command and the
-# verdicts without needing g++-10. Every way of checking nothing is a failure.
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -50,8 +43,6 @@ gate() {
         "$BIN" "$WORK" "$REPO_ROOT/scripts/check_old_toolchain.py" --compiler oldcc --jobs 2 "$@"
 }
 
-# shapes that must be CAUGHT
-
 @test "a unit the old headers reject fails the run and is named" {
     printf '#include <charconv>\nauto f = &std::from_chars<float>;\n' > "$WORK/src/bad.cpp"
     ccj src/good.cpp src/bad.cpp > "$WORK/compile_commands.json"
@@ -75,8 +66,6 @@ gate() {
     [ "$status" -eq 2 ]
     contains "corpus is empty" "$output"
 }
-
-# idioms that must stay QUIET
 
 @test "clean units pass, each run with its own flags as a syntax-only check" {
     ccj src/good.cpp > "$WORK/compile_commands.json"

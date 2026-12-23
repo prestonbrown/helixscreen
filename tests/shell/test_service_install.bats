@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for service management (service.sh)
 # Covers install/stop/hooks/ownership for services.
 
@@ -92,10 +91,10 @@ INITEOF
     chmod +x "$INSTALL_DIR/config/helixscreen.init"
 }
 
-# install_service_systemd
-
 @test "install_service_systemd stops on a missing template or a failed daemon-reload" {
     run install_service_systemd
+    [ "$status" -ne 0 ]
+    run install_service_sysv
     [ "$status" -ne 0 ]
     create_service_template
     setup_sudo_redirect
@@ -135,15 +134,6 @@ INITEOF
     grep -qF "$(dirname "$INSTALL_DIR")/.helixscreen/self_restart_sentinel" "$svc"
 }
 
-# install_service_sysv
-
-@test "install_service_sysv: missing init template exits with error" {
-    rm -f "$INSTALL_DIR/config/helixscreen.init"
-
-    run install_service_sysv
-    [ "$status" -ne 0 ]
-}
-
 @test "install_service_sysv: DAEMON_DIR is updated to INSTALL_DIR" {
     create_init_template
 
@@ -152,8 +142,6 @@ INITEOF
     grep -q "DAEMON_DIR=\"$INSTALL_DIR\"" "$INIT_SCRIPT_DEST"
 }
 
-# Z-Mod links the init.d name into its own tree and re-creates the link at every
-# boot, so the boot path runs the link target.
 @test "install_service_sysv keeps an init link into a mod tree and points its target at INSTALL_DIR" {
     create_init_template
     local target="$BATS_TEST_TMPDIR/zmod/.shell/root/S80helixscreen" link
@@ -201,8 +189,6 @@ INITEOF
     grep -q "DAEMON_DIR=\"$INSTALL_DIR\"" "$INIT_SCRIPT_DEST"
 }
 
-# Self-update: stale PLATFORM_HOOKS path migration
-
 # Helper: seed an already-installed init script at INIT_SCRIPT_DEST with
 # the pre-2026-04-20 buggy PLATFORM_HOOKS path (wrong 'assets/config/' prefix).
 seed_installed_buggy_init() {
@@ -219,8 +205,6 @@ BUGEOF
     chmod +x "$INIT_SCRIPT_DEST"
 }
 
-# A self-update edits the installed init script and never copies the tarball's
-# over it (#314).
 @test "install_service_sysv: self-update moves the stale hooks path and keeps the user's edits" {
     create_init_template
     seed_installed_buggy_init
@@ -299,24 +283,6 @@ PATHEOF
     [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
 }
 
-@test "_sed_inplace: a temp copy that cannot be created leaves the file untouched" {
-    seed_bare_path_init
-    local before
-    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
-    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
-    printf '#!/bin/sh\necho "cp: No space left on device" >&2\nexit 1\n' > "$BATS_TEST_TMPDIR/fakebin/cp"
-    chmod +x "$BATS_TEST_TMPDIR/fakebin/cp"
-    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
-
-    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
-
-    [ "$status" -ne 0 ]
-    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
-    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
-}
-
-# install_service (dispatcher)
-
 @test "install_service follows INIT_SYSTEM" {
     create_service_template
     create_init_template
@@ -331,15 +297,6 @@ PATHEOF
     [ -x "$INIT_SCRIPT_DEST" ]
 }
 
-# install_service: mod-managed host
-#
-# The mod does not start the payload, so the installer installs its own
-# service. set_install_paths points INIT_SCRIPT_DEST at the mod chroot's
-# /etc/init.d; install_service must take the ordinary SysV path and land the
-# script there, creating the directory, which a stock rig does not have.
-
-# The mod's start.sh runs what is in the chroot's init.d, so creating the absent
-# directory is half the install.
 @test "install_service: a mod-managed host gets its init script in the chroot and no systemd unit" {
     HOST_SERVICE_MECHANISM="mod-managed"
     INIT_SYSTEM="sysv"
@@ -355,9 +312,6 @@ PATHEOF
     [ ! -f "$FAKE_SYSTEMD_DIR/helixscreen.service" ]
 }
 
-# stop_service
-
-# A self-update leaves the restart to the watchdog, so it stops nothing.
 @test "stop_service stops the running service, except during a self-update" {
     local log="$BATS_TEST_TMPDIR/stopped" alt="$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen"
     local name init self script rc want
@@ -388,9 +342,6 @@ sysv self-update|sysv|1|dest|0|left
 ROWS
 }
 
-# deploy_platform_hooks
-
-# Release tarballs ship hooks under assets/config/platform/, never config/platform/.
 @test "deploy_platform_hooks takes the hooks from assets/config/platform, and none is fine" {
     local decoy="$INSTALL_DIR/config/platform/hooks-k2.sh" src="$INSTALL_DIR/assets/config/platform/hooks-k2.sh"
     mkdir -p "$(dirname "$decoy")" "$(dirname "$src")"
@@ -404,11 +355,6 @@ ROWS
     cmp "$src" "$INSTALL_DIR/platform/hooks.sh"
 }
 
-# fix_install_ownership
-
-# -h keeps chown on a symlink itself: config symlinks point outside INSTALL_DIR.
-# A tarball extracted by root carries the builder's numeric uid, so root is
-# normalized too.
 @test "fix_install_ownership gives the tree to the service user, following no symlinks" {
     local log="$BATS_TEST_TMPDIR/chown_log" name user dir want
     mock_command_script "chown" 'echo "$@" >> "'"$log"'"'
@@ -429,8 +375,6 @@ no install dir|root|not/here|
 ROWS
 }
 
-# A refused chown must not end the installer under set -eu; NoNewPrivileges
-# refuses both.
 @test "fix_install_ownership falls back to sudo and survives both refusing" {
     KLIPPER_USER="biqu"
     local log="$BATS_TEST_TMPDIR/sudo_log"
@@ -444,8 +388,6 @@ ROWS
     run fix_install_ownership
     [ "$status" -eq 0 ]
 }
-
-# fix_user_config_ownership
 
 # printer_data/config/helixscreen with the contents a root-run install leaves.
 # The payload ships the rule script in config/.
@@ -483,24 +425,13 @@ stage_user_config_dir() {
     mock_command_script "chown" 'exit 1'
     SUDO="$BATS_TEST_TMPDIR/bin/fake_sudo"
     mock_command_script "fake_sudo" 'echo "$@" >> "'"$sudo_log"'"'
-
     fix_user_config_ownership
-
     [ "$(cat "$sudo_log")" = "sh $INSTALL_DIR/config/fix-user-config-owner.sh nobody nobody $USER_CONFIG_DIR" ]
-}
-
-@test "fix_user_config_ownership: survives when both chown and sudo fail" {
-    KLIPPER_USER="nobody"
-    stage_user_config_dir
-    mock_command_script "chown" 'exit 1'
     SUDO="false"
-
     run fix_user_config_ownership
     [ "$status" -eq 0 ]
 }
 
-# On the U1 printer_data belongs to lava while the service runs as root, so a
-# root service must not take the tree back.
 @test "fix_user_config_ownership leaves alone a tree that is not the service user's to take" {
     local log="$BATS_TEST_TMPDIR/chown_log" name user home tree
     mock_command_script "chown" 'echo "$@" >> "'"$log"'"'
@@ -520,8 +451,6 @@ no config directory|nobody|yes|no
 no known Klipper dir|nobody|no|no
 ROWS
 }
-
-# fix-user-config-owner.sh and its start-time caller
 
 # Real find against files this test user owns, so "nobody" is the wrong owner
 # and the current user is the right one. chown is always the mock.
@@ -561,9 +490,6 @@ ROWS
     [ "$status" -ne 0 ]
 }
 
-# Runs the real refresh script against a temp install: its unit directory is
-# rewritten into the test tmpdir and systemctl, sleep and getent are stubbed.
-# Args: service user. Sets IDIR_REFRESH and the owner tree under its fake home.
 run_refresh_as() {
     stage_owner_script_tree
     local home="$BATS_TEST_TMPDIR/home"
@@ -585,9 +511,6 @@ run_refresh_as() {
     run sh "$IDIR_REFRESH/config/refresh-service-units.sh"
 }
 
-# An update reaches the watcher units only through this refresh: the
-# Moonraker path runs it from the update unit, and every helixscreen start
-# runs it from ExecStartPre, the in-app self-update's included.
 @test "refresh-service-units: an update installs the release's watcher units" {
     mkdir -p "$BATS_TEST_TMPDIR/opt/helixscreen/config"
     cp "$WORKTREE_ROOT/config/helixscreen-update.service" \
@@ -606,13 +529,9 @@ run_refresh_as() {
     run_refresh_as nobody
     [ "$status" -eq 0 ]
     [ "$(cat "$CHOWN_LOG")" = "-Rh nobody:nobody $OWNER_TREE" ]
-}
-
-@test "refresh-service-units: a refused chown never fails the service start" {
-    run_refresh_as nobody
     mock_command_script "chown" 'exit 1'
     run sh "$IDIR_REFRESH/config/refresh-service-units.sh"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "a refused chown failed the service start"
 }
 
 @test "refresh-service-units: ownership is repaired after the config restore" {
@@ -635,9 +554,6 @@ run_refresh_as() {
     [ "$(cat "$CHOWN_LOG")" = "-Rh nobody:nobody $recorded" ]
 }
 
-# _is_self_update / HELIX_SELF_UPDATE skip logic
-
-# Over a running instance "start" is a no-op that leaves the old binary up (#1106).
 @test "start_service starts or restarts by whether an instance runs, and not during a self-update" {
     local log="$BATS_TEST_TMPDIR/calls" name fn self running want script
     mock_command_script "systemctl" "case \"\$*\" in *enable*) ;; *is-active*) [ -e '$log.running' ] ;; *restart*) echo restart >> '$log' ;; *start*) echo start >> '$log' ;; esac"

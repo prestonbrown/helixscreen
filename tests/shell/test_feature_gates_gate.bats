@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_feature_gates.py, the gate keeping every
-# HELIX_HAS_* feature gate's default in include/helix_features.h.
-#
-# An undefined identifier in `#if` evaluates to 0, so a build that forgets to
-# pass a gate compiles the feature out with no error. The header gives every
-# gate its default and each build overrides only what it changes; the gate
-# makes that the only place a default can live.
+# Meta-tests for scripts/check_feature_gates.py: every HELIX_HAS_* default lives
+# in include/helix_features.h, since an undefined gate silently compiles out.
 
 load helpers
 
@@ -44,51 +39,30 @@ EOF
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-@test "a gate used in #if but declared nowhere is named with its file and line" {
-    printf '#if HELIX_HAS_WIDGET_X\nint x;\n#endif\n' > "$ROOT/src/ui/widget.cpp"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "src/ui/widget.cpp:1" "$output"
-    contains "HELIX_HAS_WIDGET_X" "$output"
-}
-
-@test "each wrong shape of a gate default is refused and named" {
+@test "each wrong use or default of a gate is refused and named" {
     local row file text want header="$ROOT/include/helix_features.h"
     cp "$header" "$ROOT/header.orig"
     for row in \
+        'src/ui/widget.cpp|#if HELIX_HAS_WIDGET_X\nint x;\n#endif|src/ui/widget.cpp:1' \
         'include/helix_features.h|#define HELIX_HAS_LABEL_PRINTER 1|#ifndef' \
         'include/helix_features.h|#ifndef HELIX_HAS_LABEL_PRINTER\n#define HELIX_HAS_LABEL_PRINTER 1 // on\n#endif|Makefile' \
         'src/ui/local.cpp|#ifndef HELIX_HAS_LABEL_PRINTER\n#define HELIX_HAS_LABEL_PRINTER 0\n#endif|src/ui/local.cpp' \
         'src/ui/local.cpp|#define HELIX_HAS_LABEL_PRINTER 0|src/ui/local.cpp:1' \
-        'src/ui/local.cpp|#ifdef HELIX_HAS_LABEL_PRINTER\nint x;\n#endif|src/ui/local.cpp:1'; do
+        'src/ui/local.cpp|#ifdef HELIX_HAS_LABEL_PRINTER\nint x;\n#endif|src/ui/local.cpp:1' \
+        'Makefile|CXXFLAGS += -DHELIX_HAS_LABEL_PRINTR=0|HELIX_HAS_LABEL_PRINTR' \
+        'firmware/helixscreen-esp32/components/helixapp/CMakeLists.txt|target_compile_definitions(lib PRIVATE\n    HELIX_HAS_SOUND=0)|#ifdef'; do
         IFS='|' read -r file text want <<<"$row"
         cp "$ROOT/header.orig" "$header"
-        rm -f "$ROOT/src/ui/local.cpp"
+        rm -f "$ROOT/src/ui/local.cpp" "$ROOT/src/ui/widget.cpp"
+        : > "$ROOT/Makefile"
         printf '%b\n' "$text" > "$ROOT/$file"
         run python3 "$GATE" --root "$ROOT"
         [ "$status" -eq 1 ] && contains "$want" "$output" || { echo "row: $row"; echo "$output"; return 1; }
     done
 }
 
-@test "a build file passing a gate the header does not declare is named" {
-    printf 'CXXFLAGS += -DHELIX_HAS_LABEL_PRINTR=0\n' > "$ROOT/Makefile"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "HELIX_HAS_LABEL_PRINTR" "$output"
-    contains "Makefile" "$output"
-}
-
 @test "a missing header fails closed instead of passing an empty check" {
     rm "$ROOT/include/helix_features.h"
     run python3 "$GATE" --root "$ROOT"
     [ "$status" -eq 2 ] || fail "$output"
-}
-
-@test "a presence flag passed as =0 is refused, since #ifdef still sees it" {
-    printf 'target_compile_definitions(lib PRIVATE\n    HELIX_HAS_SOUND=0)\n' \
-        > "$ROOT/firmware/helixscreen-esp32/components/helixapp/CMakeLists.txt"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "HELIX_HAS_SOUND" "$output"
-    contains "#ifdef" "$output"
 }

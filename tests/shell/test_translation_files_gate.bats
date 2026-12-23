@@ -1,12 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_translation_files.py, the gate that keeps
 # translations/*.yml in the shape Weblate writes (TRANSLATION_SYSTEM.md,
 # "Weblate"). A file in another shape is reflowed wholesale by Weblate's next
-# commit; a wrong locale: field misroutes translation-sync; a plural mapping in a
-# locale file is wiped by Weblate's next write of it. The lost-plural rule needs
-# a git base and is covered in tests/python/test_check_translation_files.py.
 
 load helpers
 
@@ -48,4 +44,3 @@ run_gate() {
     run_gate
     [ "$status" -eq 0 ]
 }
-

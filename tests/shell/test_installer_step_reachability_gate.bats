@@ -3,18 +3,6 @@
 #
 # Meta-tests for scripts/check_installer_step_reachability.py - the gate that
 # fails an installer step function nothing in the flow calls.
-#
-# The failure mode it exists for (#1343): install_permission_rules() was
-# written, reviewed, and covered by 34 direct unit tests, and never wired into
-# main(). Shell does not complain about an uncalled function, shellcheck does
-# not either, and the bats suites call these functions directly - so every
-# signal the project had said the code was fine while the backlight udev rule
-# was never written on any device.
-#
-# Both halves are pinned here. The catch half is the point. The quiet half
-# matters just as much: a gate that fired on the modules' internal helpers, or
-# on a deliberate compatibility alias, would be noise on every installer commit
-# and would get switched off.
 
 GATE="scripts/check_installer_step_reachability.py"
 
@@ -86,8 +74,6 @@ main() {
 MAIN_EOF
 }
 
-# the catch half
-
 @test "flags a step function with no call site (the #1343 case)" {
     run_gate
     [ "$status" -eq 1 ]
@@ -95,14 +81,10 @@ MAIN_EOF
     [[ "$output" == *"no production call site"* ]]
 }
 
-# the quiet half
-
 @test "wiring the orphans in turns the gate green" {
     wire_everything
     run_gate
     [ "$status" -eq 0 ]
     [[ "$output" == *"0 uncalled functions"* ]]
 }
-
-# the real tree
 

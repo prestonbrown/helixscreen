@@ -1,13 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# scripts/helix-moonraker-service.sh, which helix-screen runs to restart a
-# Moonraker that died on this host. The hook file, the systemd marker,
-# systemctl, pkcheck, the polkit rule and the user id are temp files and fakes;
-# an "init script" is a fake that logs its arguments. The cases: a hook naming
-# an init script (present, missing, run by a non-root user), a systemd host
-# with and without moonraker.service, as root and as a user polkit allows or
-# refuses, neither, a bad verb, and the init script each shipped hook names.
+# scripts/helix-moonraker-service.sh, which helix-screen runs to restart a dead
+# Moonraker, with systemctl, pkcheck, the polkit rule, the hook file and the
+# init script faked.
 
 setup() {
     load helpers
@@ -72,6 +68,11 @@ hook_naming() {
     run sh "$SCRIPT" restart
     [ "$status" -eq 0 ]
     [ "$(cat "$CALLS")" = "init restart" ]
+
+    : > "$CALLS"
+    run sh "$SCRIPT" stop
+    [ "$status" -eq 2 ]
+    [ ! -s "$CALLS" ]
 }
 
 # Columns: what the hook names, whether systemd runs, whether it has the unit.
@@ -148,13 +149,6 @@ EOF
     rm -f "$HELIX_PKCHECK"
     run sh "$SCRIPT" check
     [ "$status" -eq 3 ]
-}
-
-@test "any other verb is refused" {
-    hook_naming "$INIT"
-    run sh "$SCRIPT" stop
-    [ "$status" -eq 2 ]
-    [ ! -s "$CALLS" ]
 }
 
 @test "each shipped platform hook names its Moonraker init script, or none" {

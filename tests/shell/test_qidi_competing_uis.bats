@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The QIDI stock screen unit is `makerbase-client` on firmware 1.1.x
 # and `qidi-client` on 01.01.02+. These cover the name list plus the two shapes
-# it cannot reach: a unit found by the QIDI path in its ExecStart, and the
-# `QD_Q2/bin/client` binary whose basename is too generic for pidof.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -62,9 +59,6 @@ run_qidi_boot_hook() {
     run sh -c '. "$1"; platform_stop_competing_uis' sh "$hook"
 }
 
-# The vendor units that sit beside the screen, with the entry points the
-# matcher must tell apart from them. Writes them all and logs every systemctl
-# call to $SYSTEMCTL_LOG (is-enabled answers $TUNING_STATE for makerbase-tuning).
 SCREEN_UNITS="qd-screen.service qd-start.service qd-quoted.service"
 SPARED_UNITS="makerbase-tuning.service client-helper.service start-backup.service"
 
@@ -106,10 +100,6 @@ EOF
     echo "$name"
 }
 
-# --- stop_qidi_competing_uis(): the QD_Q2 binary (firmware 1.1.x) ---
-
-# The unit goes down first so nothing respawns the client, which is then killed
-# by its path: "client" alone names too many processes.
 @test "qidi handler: disables the unit, kills the client by path, then removes its +x, under either user home" {
     local user bin order="$BATS_TEST_TMPDIR/order.log"
     write_unit "makerbase-client.service" "bash /home/mks/QD_Q2/bin/start.sh" >/dev/null
@@ -132,10 +122,6 @@ EOF
     done
 }
 
-# --- stop_qidi_competing_uis(): unit discovery by ExecStart ---
-
-# Stopped: stock names, the Plus 5 start script, a renamed unit, /lib and odd
-# case. Spared: tuning, helpers and backups, and anything outside bin/.
 @test "qidi handler: disables screen units by ExecStart and spares tuning and look-alikes" {
     write_screen_and_spared_units
     write_unit "qidi-client.service" "bash /home/qidi/QIDI_Client/bin/start.sh" >/dev/null
@@ -189,8 +175,6 @@ EOF
     [ ! -f "$BATS_TEST_TMPDIR/log" ] || refute_grep "QIDI Studio" "$BATS_TEST_TMPDIR/log"
 }
 
-# --- the boot hook ---
-
 @test "qidi boot hook: stops screen units and spares tuning and look-alikes" {
     write_screen_and_spared_units
     write_unit "qidi-client.service" "bash /home/qidi/QIDI_Client/bin/start.sh" >/dev/null
@@ -226,11 +210,6 @@ exit 0"
     [ "$status" -eq 0 ]
     refute_grep "makerbase-tuning" "$log"
 }
-
-# --- the empty-sweep report ---
-#
-# log_warn is a no-op stub from helpers, so these capture it locally to assert
-# which arm ran.
 
 capture_logs() {
     log_warn() { echo "WARN $*" >> "$BATS_TEST_TMPDIR/log"; }

@@ -1,20 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/triage_shard.sh, the per-shard post-mortem the unit sweep runs on a
 # shard that failed. It names the failing case from the shard's console log,
-# re-runs it alone, alone on one pinned CPU, as the whole shard, and as the
-# whole shard pinned, and prints one verdict.
-#
-# The fake binary lists three cases for the shard (one with a comma, which only
-# reaches --input-file intact escaped) and decides each run from FAKE_MODE:
-#   alone        VICTIM fails whenever it runs
-#   composition  VICTIM fails only after POLLUTER ran in the same process
-#   pinned       VICTIM fails only under the fake taskset
-#   composition-pinned  both conditions at once
-#   hang         every re-run outlives the timeout
-#   never        every re-run passes
-# The fake taskset reports an affinity list and records the core it pinned to.
 
 load helpers
 
@@ -153,10 +140,6 @@ triage() {
     [ ! -e "$PINS" ]
 }
 
-# The sweep writes the shard's exit status beside its log. Over 128 is the
-# signal that ended the process; an abort from the allocator or a segfault
-# outside a case body leaves no FAILED marker in the log, so the status is the
-# only thing that says the shard crashed.
 @test "a shard that aborted is a crash by its exit status, whether or not a re-run repeats it" {
     printf '=== shard 5/12\nfree(): invalid pointer\n' > "$DIR/5.log"
     echo 134 > "$DIR/5.exit"
@@ -172,4 +155,3 @@ triage() {
     contains "the shard crashed: exit 134 (signal 6, SIGABRT)" "$output"
     contains "verdict: fails only in shard composition" "$output"
 }
-

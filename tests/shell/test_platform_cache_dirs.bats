@@ -1,17 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# A platform hook that names an unwritable cache root does not fail loudly. The
-# cascade in helix_cache_dir.cpp skips any rung it cannot create and keeps going,
-# so the cache silently lands several rungs down - on /tmp, which is tmpfs on
-# every embedded target in the fleet. The app starts, the UI works, and the only
-# symptom is memory pressure on the box least able to absorb it.
-#
-# CC1 is the worst case and the reason this file exists: 117 MB of RAM total,
-# / is a read-only squashfs with no /opt at all, and the thumbnail cache alone
-# is allowed 20 MB. These tests pin the writable partition for the platforms
-# whose storage is fixed, and pin the absence of an override for the ones whose
-# install root is discovered at runtime.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOKS_DIR="$WORKTREE_ROOT/assets/config/platform"
@@ -26,8 +14,6 @@ hook_cache_dir() {
     sed -n 's/.*export HELIX_CACHE_DIR="\([^"]*\)".*/\1/p' "$HOOKS_DIR/hooks-$1.sh" \
         | sed -E 's/^\$\{HELIX_CACHE_DIR:-(.*)\}$/\1/'
 }
-
-# CC1: read-only squashfs, no /opt, 117 MB RAM
 
 # CC1 has no /opt and only /user-resource is writable bulk storage; the AD5X log
 # stays where the mod's archiver looks; pi and m1 use the discovered install root.
@@ -61,27 +47,7 @@ ROWS
     contains "$root" "$output"
 }
 
-# Discovered install roots: an override can only be wrong
-
-# Every hook's cache, if pinned, is on that platform's own storage
-
-# The install-root consumers must READ the shared list, not restate it
-#
-# test_install_roots.cpp proves helix::kInstallRoots covers every platform the
-# manifest declares. It cannot prove anything about who reads it, so reverting a
-# consumer back to its own hand-written literals leaves that test green and
-# re-opens the bug: a debug bundle from a CC1 or U1 with crash.txt silently
-# absent. These cases pin the wiring.
-
 CONSUMERS="src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp src/update/update_checker.cpp"
-
-# State lives beside the payload, never inside it
-#
-# The install root is what an update replaces, and not only by our own hand: a
-# Moonraker `type: web` entry does shutil.rmtree(path) before extracting, and
-# that path IS the install root. Cache and logs kept under it are destroyed on
-# every update - logs vanish exactly when someone needs them, and the thumbnail
-# cache is rebuilt from nothing.
 
 @test "no hook puts cache or logs inside that platform's install root" {
     # The roots each hook's platform installs to, from set_install_paths.

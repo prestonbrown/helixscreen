@@ -1,23 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The table of scripts/check_xml_rules.py and its gate, qc_xml_rules
 # (scripts/qc/xml_rules.sh): which rules a run selects, that a run opens each
 # ui_xml file once, what a commit's gate reads, and what the gate
-# prints and exits with. What each rule finds is pinned in its own file,
-# tests/shell/test_<rule>_gate.bats.
 
 load helpers
 
 RULES=(header-actions overlay-width icon-names responsive-token-scope modal-chrome-budget shipped-spacing-tokens)
-PASS_LINES=(
-    "✅ Every header button is a header_action"
-    "✅ No hand-picked overlay widths"
-    "✅ Every icon name resolves to a registered codepoint"
-    "✅ Responsive tokens are all top-level"
-    "✅ Modal chrome budget: every pinned block is accounted for"
-    "none declared only in dev-panel XML"
-)
 
 # A clean tree: ui_xml/panel.xml and every other input the six rules read.
 clean_tree() {
@@ -81,14 +70,6 @@ setup() {
     CHECKER="$REPO/scripts/check_xml_rules.py"
 }
 
-# Runs the real qc_xml_rules with the tree given as the one it checks.
-# $2 is the commit's STAGED_ONLY.
-run_gate() {
-    run bash -c 'cd "$1" && export PYTHONPATH="$3/scripts" && STAGED_ONLY="$2" QC_TMP="$4" &&
-                 . "$3/scripts/qc/_lib.sh" && . "$3/scripts/qc/xml_rules.sh" && qc_xml_rules' \
-        _ "$1" "$2" "$REPO" "$QC_DIR"
-}
-
 @test "a failure in any one rule fails the run and names that rule alone" {
     local rule other
     for rule in "${RULES[@]}"; do
@@ -115,25 +96,4 @@ run_gate() {
     [ "$status" -eq 2 ] || fail "table: expected exit 2, got $status: $output"
     contains "Run: python3 scripts/check_xml_rules.py --rule icon-names --list" "$output"
 }
-
-# A commit stages what it will contain; the working tree can hold anything.
-# The gate's commit mode answers from the index, for the rules it runs.
-staged_repo() {
-    local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/ui_xml" "$repo/include" "$repo/mk" "$repo/scripts"
-    cp "$ROOT/include/ui_icon_codepoints.h" "$repo/include/"
-    cp "$ROOT/mk/cross.mk" "$repo/mk/"
-    cp "$CHECKER" "$repo/scripts/"
-    git -C "$repo" init -q
-    git -C "$repo" config user.email t@t
-    git -C "$repo" config user.name t
-    printf '%s\n' "$1" > "$repo/ui_xml/overlay.xml"
-    # Everything the gate writes from the index at a commit has to be in it.
-    git -C "$repo" add -A
-    printf '%s\n' "$2" > "$repo/ui_xml/overlay.xml"
-}
-
-CLEAN_OVERLAY='<component><view name="x" extends="overlay_panel" title="X"><icon src="alert"/></view></component>'
-BAD_OVERLAY='<component><view name="x" extends="overlay_panel" width="#overlay_width_destination"><icon src="alert"/></view></component>'
-HEADER_OFFENDER='<component><view><header_bar-actions><ui_button name="btn"/></header_bar-actions></view></component>'
 

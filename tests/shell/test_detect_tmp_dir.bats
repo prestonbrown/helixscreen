@@ -29,11 +29,7 @@ setup() {
     export -f log_info log_warn log_error log_success
 }
 
-# detect_tmp_dir
-
-# Runtime handoff contract: app passes its already-validated staging dir via
-# TMP_DIR. When set, detect_tmp_dir must NOT probe at all (df must not run).
-
+# The app passes its already-validated staging dir as TMP_DIR: no probing.
 @test "detect_tmp_dir: honors preset TMP_DIR without probing (no df call)" {
     # Marker file that df writes to if it is ever invoked. Its absence proves
     # detect_tmp_dir returned early on the user/app override.
@@ -52,10 +48,6 @@ echo '/dev/sda1   1048576  0  512000  0% /'
     # And detect_tmp_dir short-circuited before any candidate probing.
     [ ! -f "$marker" ]
 }
-
-# Fresh curl|sh install on a read-only-/tmp box: an install-dir SIBLING
-# candidate is probed FIRST and selected ahead of /tmp — but NEVER a dir
-# inside INSTALL_DIR (the installer rm -rf's / mv's INSTALL_DIR on --update).
 
 # The sibling of INSTALL_DIR, never a dir inside it (--update moves INSTALL_DIR
 # away); a platform's preferred root wins when its parent exists, and a bare
@@ -77,20 +69,6 @@ no/such/mount/helixscreen-install|overlay/.helixscreen-install
 bare|-
 EOF
 }
-
-# End-to-end against a GENUINELY read-only /tmp.
-# Runs inside a user+mount namespace so it can mount a real read-only tmpfs
-# over /tmp/var/tmp without root and without touching the host. Proves both
-# that the failure condition is real (mkdir dies on the read-only fs) and that
-# the fix routes a real extraction to the writable sibling staging dir.
-
-# TMP_DIR_PREFERRED — platform-declared staging root
-#
-# On the K2 both /opt (INSTALL_DIR's parent) and /usr/data sit on a 240MB
-# overlay, while the 27.5GB user partition is mounted at /mnt/UDISK. Staging a
-# 60MB archive on the overlay is what filled it. set_install_paths declares the
-# right root for the platform; detect_tmp_dir must honour it ahead of the
-# generic sibling candidate.
 
 @test "k2 declares /mnt/UDISK as its staging root" {
     # /opt and /usr/data are the 240MB overlay on this box; /mnt/UDISK is the
@@ -155,16 +133,13 @@ esac
     export TMP_DIR=""
     detect_tmp_dir
     [ "$TMP_DIR" = "$parent/.helixscreen-install" ]
-}
 
-@test "detect_tmp_dir: refuses a user TMP_DIR that exists and others can write" {
-    local d="$BATS_TEST_TMPDIR/helixscreen-install"
-    mkdir "$d"
-    chmod 777 "$d"
-    export TMP_DIR="$d"
+    # A user TMP_DIR others can write is refused outright.
+    chmod 777 "$parent/.helixscreen-install"
+    export TMP_DIR="$parent/.helixscreen-install"
     run detect_tmp_dir
     [ "$status" -ne 0 ]
-    [[ "$output" == *"only this user owns and can write"* ]]
+    contains "only this user owns and can write" "$output"
 }
 
 @test "detect_tmp_dir: in /tmp or /var/tmp it takes a fresh private name, never the fixed one" {

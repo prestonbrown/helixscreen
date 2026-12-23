@@ -1,27 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Guardrail for the in-app self-update platform picker.
-#
-# Silent brick history:
-#   v0.99.41: HELIX_PLATFORM_SNAPMAKER_U1 missing from current_key() →
-#             U1 devices downloaded helixscreen-pi-*.tar.gz on self-update,
-#             ended up with a binary that NEEDED libsystemd/libinput/libEGL/
-#             libGLESv2/libgbm — none present on U1 → exec failure.
-#   Earlier:  HELIX_PLATFORM_X86 missing from the same function (fixed by
-#             640b2a6ab).
-#
-# These tests enforce that:
-#   1. Every -DHELIX_PLATFORM_* define in mk/cross.mk has a matching branch
-#      in src/platform/platform_table.cpp::current_key().
-#   2. Every PLATFORM_TARGET in the release.yml matrix, and every key
-#      current_key() returns, has a row in the platform table.
-#   3. The crash worker's KNOWN_PLATFORMS allowlist carries every current
-#      current_key() value plus an explicitly-declared set of retired
-#      keys. The worker refuses crash reports from platforms outside that set,
-#      so a current key missing there silently drops a platform's reports;
-#      retired keys stay for as long as old binaries exist in the field, and
-#      each must carry a one-line reason in the worker file.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 CROSS_MK="$WORKTREE_ROOT/mk/cross.mk"
@@ -85,11 +64,6 @@ _current_keys() {
 }
 
 @test "crash worker KNOWN_PLATFORMS covers current_key() plus declared retired keys" {
-    # current_key() is the single source of truth for what a CURRENT
-    # build can report, and the worker must accept all of it. Keys the worker
-    # carries beyond that are retired platform keys: deployed binaries keep
-    # sending their compile-time key forever, so each one stays listed here
-    # (declared below) with a one-line reason beside its entry in the worker.
     local returns
     returns=$(_current_keys)
     [ -n "$returns" ]
@@ -102,9 +76,6 @@ _current_keys() {
     # reading nothing -- fail rather than silently pass over no corpus.
     [ -n "$worker" ]
 
-    # Retired platform keys the worker deliberately still accepts. Removing
-    # one from here (and from the worker) is a fleet decision -- telemetry
-    # showing the key no longer appears in checkins -- not a code cleanup.
     local retired="k1 ad5x cc1"
 
     local missing=""
@@ -123,113 +94,28 @@ _current_keys() {
         echo "$worker" | grep -qx "$r" || dropped="$dropped $r"
     done
 
-    if [ -n "$missing" ] || [ -n "$undeclared" ] || [ -n "$unjustified" ] || [ -n "$dropped" ]; then
-        echo "current_key() and the crash worker's KNOWN_PLATFORMS disagree."
-        [ -n "$missing" ] && {
-            echo "  in current_key() but NOT in the worker:$missing"
-            echo "  -> the worker would refuse real crash reports from these."
-        }
-        [ -n "$undeclared" ] && {
-            echo "  in the worker but neither current nor declared retired:$undeclared"
-            echo "  -> declare it in the retired list here with a reason in the"
-            echo "     worker, or drop it from the allowlist."
-        }
-        [ -n "$unjustified" ] && {
-            echo "  declared retired but has no reason comment in the worker:$unjustified"
-            echo "  -> add a one-line reason beside its KNOWN_PLATFORMS entry."
-        }
-        [ -n "$dropped" ] && {
-            echo "  declared retired but absent from the worker:$dropped"
-            echo "  -> deployed binaries still sending these keys would have"
-            echo "     their crash reports refused; restore the worker entry."
-        }
-        echo ""
-        echo "Fix KNOWN_PLATFORMS in server/crash-worker/src/index.ts, and"
-        echo "remember the worker must be deployed for a new platform to be"
-        echo "able to file crash reports at all."
-        false
-    fi
+    [ -z "$missing$undeclared$unjustified$dropped" ] || fail "server/crash-worker/src/index.ts KNOWN_PLATFORMS: \
+missing:$missing undeclared:$undeclared no reason comment:$unjustified retired but absent:$dropped"
 }
 
-# --- Self-update asset picker (helix_self_update_asset) ----------------------
-#
-# helix_self_update_asset() in scripts/lib/installer/platform.sh is the single
-# source of truth for the release asset a platform self-updates to. It is shared
-# by moonraker.sh's write_release_info() (Moonraker type:web runtime fallback)
-# AND mk/cross.mk's baked release_info.json, so the two can't drift. Moonraker
-# downloads the asset whose name == release_info.json's asset_name; if no asset
-# matches, it falls back to the alphabetically-first release asset — a .sym
-# debug file — and dies with "File is not a zip file"
-# (prestonbrown/helixscreen#993). These run the real function and check it
-# resolves every platform to an asset the release matrix actually builds.
-
-@test "helix_self_update_asset maps each matrix platform to its own artifact" {
+@test "helix_self_update_asset maps each matrix platform to its own artifact, and borrows to built ones" {
     # shellcheck disable=SC1090
     source "$PLATFORM_SH"
-
-    local matrix
+    local matrix p b stem bad=""
     matrix=$(_release_matrix_platforms)
     [ -n "$matrix" ]
-
-    # Every platform the matrix builds ships helixscreen-<platform>.zip, so each
-    # must self-update to exactly its own artifact. Catches both a missing asset
-    # (helixscreen-<key>.zip never built) and a wrong-but-existing asset
-    # (ad5x->k1.zip class). The armv7 build ships no package of its own, only
-    # one per board it serves, so the installer's platforms are those boards.
-    local bad=""
-    local p b
     for p in $matrix; do
         local boards="$p"
         [ "$p" = armv7 ] && boards="ad5m cc1"
         for b in $boards; do
-            local asset
-            asset=$(helix_self_update_asset "$b")
-            if [ "$asset" != "helixscreen-$b.zip" ]; then
-                bad="$bad ${b}->${asset}(want helixscreen-${b}.zip)"
-            fi
+            [ "$(helix_self_update_asset "$b")" = "helixscreen-$b.zip" ] || bad="$bad $b->$(helix_self_update_asset "$b")"
         done
     done
-
-    if [ -n "$bad" ]; then
-        echo "helix_self_update_asset() does not map these matrix platforms to"
-        echo "their own release artifact:"
-        echo "   $bad"
-        echo ""
-        echo "A mismatch makes Moonraker download the wrong asset (or fall back"
-        echo "to a .sym file -> 'File is not a zip file', #993). Fix the mapping"
-        echo "in scripts/lib/installer/platform.sh."
-        false
-    fi
-}
-
-@test "helix_self_update_asset borrows resolve to assets the matrix builds" {
-    # shellcheck disable=SC1090
-    source "$PLATFORM_SH"
-
-    local matrix
-    matrix=$(_release_matrix_platforms)
-    [ -n "$matrix" ]
-
-    # Non-matrix platforms borrow another platform's artifact. The borrow target
-    # must itself be a built asset, or Moonraker hits the #993 fallback.
-    # The board spellings collapse onto the unified asset, which the matrix
-    # builds; the k1/ad5x zip names exist only as identical-content aliases.
+    [ -z "$bad" ] || fail "wrong asset:$bad"
     [ "$(helix_self_update_asset k1)" = "helixscreen-mips.zip" ]
     [ "$(helix_self_update_asset ad5x)" = "helixscreen-mips.zip" ]
-    #   m1 (Artillery, Debian SBC) -> pi or pi32 by userspace bitness
-    local m1_asset
-    m1_asset=$(helix_self_update_asset m1)
-    case "$m1_asset" in
-        helixscreen-pi.zip | helixscreen-pi32.zip) ;;
-        *) echo "m1 resolved to unexpected asset: $m1_asset"; false ;;
-    esac
-
-    # Borrow targets must be in the matrix.
-    local stem
+    [[ "$(helix_self_update_asset m1)" =~ ^helixscreen-pi(32)?\.zip$ ]] || fail "m1 asset"
     for stem in mips pi pi32; do
-        if ! echo "$matrix" | grep -qx "$stem"; then
-            echo "borrow target '$stem' is not a release matrix platform"
-            false
-        fi
+        grep -qx "$stem" <<< "$matrix" || fail "borrow target '$stem' is not a release matrix platform"
     done
 }

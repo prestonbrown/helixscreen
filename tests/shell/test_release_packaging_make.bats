@@ -1,23 +1,15 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for release packaging — deploy asset excludes, clean-assets function
 # Split from test_release_packaging.bats for parallel execution.
 
 load helpers
 
-# Cache make -n -p output once per file (expensive: parses entire Makefile tree)
-setup_file() {
-    export MAKE_DB_CACHE="$BATS_FILE_TMPDIR/make_db.txt"
-    make_db > "$MAKE_DB_CACHE" || true
-}
-
-# Deploy asset exclude patterns
-
 @test "DEPLOY_TAR_EXCLUDES matches DEPLOY_ASSET_EXCLUDES patterns" {
-    local rsync_excludes tar_excludes
-    rsync_excludes=$(grep '^DEPLOY_ASSET_EXCLUDES' "$MAKE_DB_CACHE" | head -1)
-    tar_excludes=$(grep '^DEPLOY_TAR_EXCLUDES' "$MAKE_DB_CACHE" | head -1)
+    local db rsync_excludes tar_excludes
+    db=$(make_db)
+    rsync_excludes=$(grep -m1 '^DEPLOY_ASSET_EXCLUDES' <<<"$db")
+    tar_excludes=$(grep -m1 '^DEPLOY_TAR_EXCLUDES' <<<"$db")
 
     # Both should exclude .c font files
     contains "assets/fonts/*.c" "$rsync_excludes"
@@ -27,6 +19,3 @@ setup_file() {
     contains "*.icns" "$rsync_excludes"
     [[ "$tar_excludes" == *"*.icns"* ]]
 }
-
-# Release clean-assets function
-

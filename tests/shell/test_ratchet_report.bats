@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/ratchet_report.py, the weekly trend of the bookkeeping ratchets: each
 # count at HEAD against the last commit before the cutoff and against its
 # baseline, taken from commits and never from the working tree.
@@ -69,4 +68,3 @@ row() { # <ratchet name>: that row of the last run's output
     contains "add a vendor branch" "$output"
     contains "reason: (no reason stated)" "$output"
 }
-

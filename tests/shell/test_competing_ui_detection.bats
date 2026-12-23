@@ -82,5 +82,3 @@ EOF
     detect_competing_uis
     [ "$COMPETING_UIS_FOUND" = makerbase-client ]
 }
-
-# The title of the install's stop step names what it stops.

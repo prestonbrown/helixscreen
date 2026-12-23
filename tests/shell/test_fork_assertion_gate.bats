@@ -1,15 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# A Catch2 assertion between fork() and the child's branch runs in BOTH
-# processes, and one inside the child block runs in the child. Catch2's XML
-# writer flushes after every element and the child shares the report's file
-# description, so under --success (which reports passing assertions) the
-# child's copy lands in the parent's report mid-element and the report stops
-# parsing. Check the fork result after the child block.
-#
-# Fixture tests of fork_assertion_offenders (scripts/code_lint.sh); the verdict
-# over tests/ is qc_test_lint's (lint_fork_assertions).
+# Meta-tests for fork_assertion_offenders (scripts/code_lint.sh): a Catch2
+# assertion a forked child evaluates corrupts the parent's report.
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1

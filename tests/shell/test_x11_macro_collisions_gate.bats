@@ -1,11 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_x11_macro_collisions.py: a C++ name that an
 # <X11/X.h> object-like macro would rewrite (`Foo::None`, `enum { None }`) in a
 # file preprocessed after an SDL/X11 include. The include walk is order-aware,
-# so the same `::None` is fatal after <SDL.h> and fine before it; that ordering
-# and the platform-guard exception are what keep the gate from crying wolf.
 
 GATE="scripts/check_x11_macro_collisions.py"
 
@@ -26,8 +23,6 @@ gate() {
     run python3 "$REPO_ROOT/$GATE" --repo-root "$WORK" --list "$@"
 }
 
-# shapes that must be CAUGHT
-
 @test "flags a qualified None after an SDL include in the same unit" {
     cat > "$WORK/src/render.cpp" <<'EOF'
 #include "scope.h"
@@ -38,6 +33,3 @@ EOF
     [ "$status" -eq 1 ]
     contains "src/render.cpp:3: [qualified] \`None\`" "$output"
 }
-
-# idioms that must stay QUIET
-

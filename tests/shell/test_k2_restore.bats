@@ -2,18 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The K2 stock-UI restore at uninstall (prestonbrown/helixscreen#1641).
-#
-# restore_previous_ui_platform puts /etc/init.d/app back: it kills any
-# web-server the carve-out left running, enables app, verifies the S (boot)
-# link, and starts app for the session. Each case drives a GENERATED bundle,
-# uninstall.sh or install.sh, under /bin/sh, because those are
-# what a user runs. The mock root supplies:
-#   - an rc.common stand-in that logs every dispatch to $EVENTS and writes
-#     only the rc.d links a case asks for
-#   - a pidof that reports web-server as $FAKE_WEBSERVER_PID until it is killed
-#   - a shell-function kill that logs to $EVENTS instead of signalling
-# The one real signal is 1g's: a pidfile-scoped stop of a process this test
-# owns.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -56,11 +44,6 @@ setup() {
     export UNINSTALL_BUNDLE="$BATS_TEST_TMPDIR/uninstall.sh"
     export INSTALL_BUNDLE="$BATS_TEST_TMPDIR/install.sh"
 
-    # No path in REDIRECTED_HOST_PATHS may survive in either copy: one left
-    # behind is a restore or uninstall step acting on this machine. Paths in
-    # branches these cases never take (COSMOS, Snapmaker U1, the AD5M mods)
-    # are not redirected, and in_bundle's rm refuses any deletion outside the
-    # test's tmpdir.
     local b
     for b in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
         refute grep -qE "(^|[^A-Za-z0-9_.-])($REDIRECTED_HOST_PATHS)" "$b"
@@ -162,13 +145,6 @@ echo "$FAKE_WEBSERVER_PID"'
 }
 
 # Source bundle $1 in /bin/sh and run the shell text $2 there.
-#
-# kill is a shell function in that shell, so `$SUDO kill <pid>` logs rather
-# than signals. The first thing the shell does is prove that: a real kill of an
-# unused pid fails and exits 97, the shadow logs "kill 2147483646". pidof is a
-# function handing off to the PATH mock, because BusyBox ash runs its own pidof
-# applet ahead of PATH. rm refuses any path outside the test's tmpdir, logging
-# it as BLOCKED.
 in_bundle() {
     sh -c '
         . "$1"
@@ -267,8 +243,6 @@ assert_kill_precedes_start() {
         || fail "web-server kill (event $k) must precede app start (event $s): $(cat "$EVENTS")"
 }
 
-# --- the boot link decides the claim ---
-
 @test "k2 restore: only a boot (S) link is claimed; app starts either way" {
     local bundle links verdict claim
     while IFS='|' read -r links verdict; do
@@ -298,8 +272,6 @@ K01|warned
 EOF
 }
 
-# --- a live web-server is killed before app start ---
-
 # The standalone uninstaller reaches the restore through reenable_previous_ui,
 # install.sh through uninstall(); kill_process_by_name must exist in both.
 @test "k2 restore: a live web-server is killed before app start, link verified or not" {
@@ -321,8 +293,6 @@ $entry"
     done
 }
 
-# --- a failed app start says what the user lost ---
-
 @test "k2 restore: a failed app start warns that Creality Cloud is down" {
     export RC_START_RC=1
     local bundle
@@ -342,8 +312,6 @@ $entry"
         contains "or reboot" "$(published WARNED)"
     done
 }
-
-# --- the callers' closing lines agree with the warning ---
 
 # Without an S link a reboot starts nothing, so only the commands help.
 @test "k2 restore warned: both callers' closing lines carry the fix and offer no reboot" {
@@ -392,8 +360,6 @@ $entry"
     lacks "Re-enabled and started" "$output"
 }
 
-# --- the verified slot comes from the script's own directives ---
-
 # The firmware's script is not ours: its own START names the slot to verify,
 # and STOP is verified only when declared.
 @test "k2 restore: a stock app's own directives name the slot to verify" {
@@ -428,8 +394,6 @@ EOF
     [ -L "$MOCK_ROOT/etc/rc.d/S99app" ] || fail "the declared-slot entry is missing"
     contains "S99app" "$(published CLAIM)"
 }
-
-# --- the sysv-created ledger replay stops what the carve-out runs ---
 
 @test "k2 uninstall: sysv-created replay stops the running web-server and removes script and links" {
     local bundle init pidfile pid record

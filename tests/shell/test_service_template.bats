@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for systemd service file templating
 # Verifies placeholders exist in template and substitution works correctly
 
@@ -9,20 +8,11 @@ SERVICE_TEMPLATE="$WORKTREE_ROOT/config/helixscreen.service"
 
 setup() {
     load helpers
-    # helix-launcher.sh runs `killall helix-watchdog helix-screen ...`, which is
-    # not scoped to this test. bats runs FILES in parallel, so an unmocked run
-    # reaches across and kills the long-lived instance test_headless_display.bats
-    # is driving - it dies cleanly mid-startup and that test fails for no reason
-    # of its own.
     mock_command_script "killall" 'exit 0'
     # These tests substitute template placeholders with GNU-style `sed -i EXPR`.
     install_gnu_sed_shim
 }
 
-# --- Template placeholder tests ---
-
-# The "no" rows each broke a real install: ProtectHome and PrivateTmp hide paths
-# the app uses, and a root User= or After=multi-user.target stalls or escalates.
 @test "service template has the directives installs depend on and none that broke them" {
     local want pattern
     while IFS=' ' read -r want pattern; do
@@ -48,73 +38,31 @@ no ^After=multi-user.target
 ROWS
 }
 
-# --- Substitution tests (copy to tmpdir, run sed, verify) ---
-
-# --- SupplementaryGroups filtering tests ---
-# These simulate the installer's group filtering logic
-
-# --- Platform hook invocation ---
-#
-# The hook contract is shared with the SysV init script, which calls
-# platform_stop_competing_uis on every start. A systemd platform whose unit
-# never calls it leaves a vendor stock UI running against HelixScreen.
-
-@test "platform hook ExecStartPre survives a missing hooks file" {
-    # Platforms that ship no hook file must not fail the unit's start. Run the
-    # template's own command body against an install dir that has no hooks.sh.
-    local body
-    body=$(grep 'platform_stop_competing_uis' "$SERVICE_TEMPLATE" \
-           | sed -e "s|^ExecStartPre=+/bin/sh -c '||" -e "s|'$||" \
-                 -e "s|@@INSTALL_DIR@@|$BATS_TEST_TMPDIR/nonexistent|g")
-    [ -n "$body" ]
-
-    run sh -c "$body"
-    [ "$status" -eq 0 ]
-}
-
-@test "platform hook ExecStartPre calls the hook a platform does define" {
-    local hooks_dir="$BATS_TEST_TMPDIR/inst/platform"
-    mkdir -p "$hooks_dir"
-    cat > "$hooks_dir/hooks.sh" <<EOF
-platform_stop_competing_uis() { echo ran > "$BATS_TEST_TMPDIR/ran"; }
-EOF
-
-    local body
-    body=$(grep 'platform_stop_competing_uis' "$SERVICE_TEMPLATE" \
-           | sed -e "s|^ExecStartPre=+/bin/sh -c '||" -e "s|'$||" \
-                 -e "s|@@INSTALL_DIR@@|$BATS_TEST_TMPDIR/inst|g")
-
-    run sh -c "$body"
-    [ "$status" -eq 0 ]
+@test "platform hook ExecStartPre runs a platform's hook and survives a missing hooks file" {
+    local dir body
+    mkdir -p "$BATS_TEST_TMPDIR/inst/platform"
+    echo "platform_stop_competing_uis() { echo ran > '$BATS_TEST_TMPDIR/ran'; }" > "$BATS_TEST_TMPDIR/inst/platform/hooks.sh"
+    for dir in nonexistent inst; do
+        body=$(grep 'platform_stop_competing_uis' "$SERVICE_TEMPLATE" |
+            sed -e "s|^ExecStartPre=+/bin/sh -c '||" -e "s|'$||" -e "s|@@INSTALL_DIR@@|$BATS_TEST_TMPDIR/$dir|g")
+        [ -n "$body" ] || fail "no hook line in the unit"
+        run sh -c "$body"
+        [ "$status" -eq 0 ] || fail "$dir: $output"
+    done
     grep -q ran "$BATS_TEST_TMPDIR/ran"
 }
-
-# --- Update watcher pause/resume (#470) ---
 
 @test "service template stops the update watcher before start and re-arms it after start and stop" {
     local line
     for line in 'ExecStartPre=.*systemctl stop' 'ExecStartPost=.*systemctl start' 'ExecStopPost=.*systemctl start'; do
         grep -q "$line helixscreen-update.path" "$SERVICE_TEMPLATE" || { echo "row: $line"; return 1; }
     done
+    # Stopped before the chown, whose ctime change would fire PathChanged.
+    [ "$(grep -n 'systemctl stop helixscreen-update.path' "$SERVICE_TEMPLATE" | head -1 | cut -d: -f1)" -lt \
+        "$(grep -n 'chown -Rh' "$SERVICE_TEMPLATE" | head -1 | cut -d: -f1)" ]
 }
-
-@test "update watcher stop comes before chown ExecStartPre" {
-    # The stop must precede the chown to prevent ctime changes from
-    # triggering PathChanged on release_info.json.
-    local stop_line chown_line
-    stop_line=$(grep -n 'systemctl stop helixscreen-update.path' "$SERVICE_TEMPLATE" | head -1 | cut -d: -f1)
-    chown_line=$(grep -n 'chown -Rh' "$SERVICE_TEMPLATE" | head -1 | cut -d: -f1)
-    [ -n "$stop_line" ] && [ -n "$chown_line" ]
-    [ "$stop_line" -lt "$chown_line" ]
-}
-
-# --- Shell syntax safety tests (#495) ---
 
 @test "Exec* lines with shell operators must use /bin/sh -c wrapper" {
-    # systemd does NOT invoke a shell for Exec* commands. Shell operators like
-    # 2>/dev/null, ||, &&, >, |, ; are silently passed as literal arguments,
-    # causing systemctl to fail with "Invalid unit name" errors.
-    # Every Exec* line that uses shell syntax MUST be wrapped in /bin/sh -c '...'.
     local failures=""
     while IFS= read -r line; do
         # Skip comments and empty lines
@@ -136,5 +84,3 @@ EOF
         false
     fi
 }
-
-# --- Boot ordering tests (Plymouth, not multi-user.target) ---

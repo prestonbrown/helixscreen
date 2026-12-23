@@ -1,12 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for stop_cc1_competing_uis() in competing_uis.sh
-# Specifically the sibling-wrapper substitution that works around
-# OpenCentauri config-manager's hardcoded screen_ui allowlist
-# (see OpenCentauri/cosmos#145). The installer wraps ALL THREE siblings
-# (grumpyscreen, guppyscreen, atomscreen) so whichever one COSMOS selects
-# as screen_ui after an upgrade delegates to HelixScreen.
+# stop_cc1_competing_uis(): all three COSMOS sibling UIs are wrapped, so
+# whichever one is screen_ui after an upgrade delegates to HelixScreen
+# (OpenCentauri/cosmos#145).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -119,30 +116,19 @@ EOF
     [[ "$output" == *"helixscreen start"* ]]
 }
 
-@test "cc1: cosmos.conf is NOT set to helixscreen; sibling screen_ui stays put" {
-    # config-manager get returns grumpyscreen (already a wrapped sibling), so the
-    # function must leave screen_ui untouched — and must NEVER write 'helixscreen'.
-    found_any=false
-    stop_cc1_competing_uis >/dev/null
-    refute grep -q "screen_ui = helixscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
-    grep -q "^screen_ui = grumpyscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
-}
-
-@test "cc1: screen_ui set to grumpyscreen when current value is unknown/none" {
-    # Current screen_ui is "none" (not one of the wrapped siblings). The function
-    # tries `config-manager ui screen_ui grumpyscreen` (set form exits 1 in our
-    # mock), then falls back to sed-editing cosmos.conf to grumpyscreen.
-    _make_config_manager none
-    cat > "$MOCK_ROOT/etc/klipper/config/cosmos.conf" <<'EOF'
-[ui]
-screen_ui = none
-web_ui = mainsail
-EOF
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    grep -q "^screen_ui = grumpyscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
-    ! grep -q "screen_ui = helixscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
+# config-manager's set form always fails, so an unknown screen_ui is edited in
+# cosmos.conf.
+@test "cc1: screen_ui stays a wrapped sibling, an unknown one becomes grumpyscreen, never helixscreen" {
+    local had
+    for had in grumpyscreen none; do
+        _make_config_manager "$had"
+        printf '[ui]\nscreen_ui = %s\n' "$had" > "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
+        found_any=false
+        run stop_cc1_competing_uis
+        [ "$status" -eq 0 ] || fail "$had: $output"
+        grep -qx "screen_ui = grumpyscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf" ||
+            fail "$had: $(cat "$MOCK_ROOT/etc/klipper/config/cosmos.conf")"
+    done
 }
 
 @test "cc1: a sibling with no stock init script is skipped (no wrapper, no backup)" {

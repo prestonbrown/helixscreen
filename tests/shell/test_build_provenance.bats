@@ -27,7 +27,6 @@ setup() {
     mock_command_script docker 'exit 0'
 }
 
-# --- HELIX_GIT_HASH override -----------------------------------------------
 # A cross build compiles inside a container that bind-mounts the source tree
 # only. A git WORKTREE's .git is a file pointing at $MAIN/.git/worktrees/<name>,
 # a path outside that mount, so git cannot resolve HEAD in there. mk/cross.mk
@@ -50,8 +49,6 @@ setup() {
     done
 }
 
-# --- every source-mounting container gets the host context ------------------
-
 # A container bind-mounts the source only: a worktree's .git points outside it, and
 # the remote build host gets no .git at all, so the host passes the hash in.
 # $(PWD) is the invoking shell's directory, so `make -C <worktree>` would build
@@ -73,8 +70,6 @@ setup() {
     contains "-e HELIX_GIT_HASH=feedface" "$output"
 }
 
-# --- build features stamp ---------------------------------------------------
-
 # A dual-link build's second binary lives in a directory the main link rule never
 # touches, and deploy and release targets read the stamp from the directory they handle.
 @test "both link rules record remote control in the build-features stamp" {
@@ -84,7 +79,6 @@ setup() {
     done
 }
 
-# --- developer vs production remote control ---------------------------------
 # Every developer build carries the helixctl server; only the production
 # packaging path drops it. Both halves fail SILENTLY if they regress — a dev
 # rig you cannot drive reads as "ctl is broken", and a release that ships the

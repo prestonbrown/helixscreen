@@ -43,9 +43,11 @@ EOF
     chmod +x "$FAKE_PY"
 }
 
-@test "the zip holds the factory image, flash_args, every image it names and a README" {
+@test "the zip holds the factory image, flash_args, every image and a README, with main and storage beside it" {
     PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
     [ "$status" -eq 0 ] || fail "$output"
+    cmp "$BUILD/helixscreen_esp32.bin" "$OUT/helixscreen-esp32-ktouch-main-v1.2.3.bin" || fail "main image not published"
+    cmp "$BUILD/storage_frogfs.bin" "$OUT/helixscreen-esp32-ktouch-storage-v1.2.3.bin" || fail "storage image not published"
 
     run unzip -Z1 "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip"
     [ "$status" -eq 0 ] || fail "$output"
@@ -59,16 +61,6 @@ EOF
     run unzip -p "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" "$d/README.txt"
     [[ "$output" == *"write_flash 0x0 helixscreen-esp32-ktouch-factory.bin"* ]] || fail "$output"
     [[ "$output" == *"write_flash @flash_args"* ]] || fail "$output"
-    [[ "$output" == *"detokenize_log.py helixscreen-esp32-ktouch-logtok.json"* ]] || fail "$output"
-}
-
-@test "the main and storage images are published beside the zip under the release's names" {
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -eq 0 ] || fail "$output"
-    cmp "$BUILD/helixscreen_esp32.bin" "$OUT/helixscreen-esp32-ktouch-main-v1.2.3.bin" ||
-        fail "main image not published"
-    cmp "$BUILD/storage_frogfs.bin" "$OUT/helixscreen-esp32-ktouch-storage-v1.2.3.bin" ||
-        fail "storage image not published"
 }
 
 @test "this tree's own release tag packages only a release build" {
@@ -104,21 +96,15 @@ EOF
         'sed -i s/^0x1a0000/0x110000/ "$BUILD/flash_args"#ota_0 (0x1a0000)' \
         'sed -i /ota_data_initial/d "$BUILD/flash_args"#no blank otadata' \
         'rm "$BUILD/helixscreen_esp32.logtok.json"#logtok.json' \
-        'echo {\"format\":1,\"tokens\":{}} > "$BUILD/helixscreen_esp32.logtok.json"#no tokens'; do
+        'echo {\"format\":1,\"tokens\":{}} > "$BUILD/helixscreen_esp32.logtok.json"#no tokens' \
+        'export FAKE_FACTORY_BYTES=4097#would overwrite cfg'; do
         edit=${row%%#*} want=${row#*#}
         rm -rf "$FW" "$OUT"
         setup
+        export FAKE_FACTORY_BYTES=4096 # cfg sits at 0x1000
         eval "$edit"
-        PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
+        PYTHON="$FAKE_PY" run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
         [ "$status" -ne 0 ] && [[ "$output" == *"$want"* ]] || { echo "row: $row: $output"; return 1; }
         [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || { echo "row: $row: zip written"; return 1; }
     done
-}
-
-@test "a factory image reaching the cfg partition is refused" {
-    # cfg sits at 0x1000 in the fixture table: one byte past it must fail.
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4097 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -ne 0 ] || fail "accepted an image that overwrites cfg: $output"
-    [[ "$output" == *"would overwrite cfg"* ]] || fail "$output"
-    [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || fail "zip written anyway"
 }

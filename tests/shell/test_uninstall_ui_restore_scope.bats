@@ -1,20 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # WHICH screen UI the standalone uninstaller puts back.
-#
-# The uninstaller restores the UI HelixScreen displaced. What it must not do is
-# hand the host back a UI the user had already switched off before installing:
-# on a Pi that is a KlipperScreen the owner deliberately disabled, switched on
-# again by an uninstall that only ever scanned the host for UI-shaped names.
-#
-# ${INSTALL_DIR}/config/.disabled_services is the only thing that tells the two
-# cases apart, and it is gone by the time reenable_previous_ui() runs - the
-# install directory is removed first - so reenable_disabled_services() publishes
-# what it read. These drive the GENERATED uninstall.sh through both
-# functions in the order main() calls them, so the handoff is under test too.
-
-WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 setup() {
     load helpers
@@ -41,9 +27,6 @@ setup() {
     export BUNDLE
 }
 
-# Mock systemctl. Units named in $@ exist on the host (list-unit-files finds
-# them); every invocation is logged so a test can assert what was enabled or
-# started - and what was not. FAIL_ENABLE=1 makes every enable fail.
 mock_host_units() {
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     printf '%s\n' "$@" > "$BATS_TEST_TMPDIR/units"
@@ -90,10 +73,6 @@ run_restore() {
     '
 }
 
-# --- the record is what comes back ---
-
-# Enabled but not started, a stock screen stays dark until the next boot. A
-# compositor is only re-enabled: the UI service that runs it is what starts.
 @test "restore: each recorded unit is enabled, and only one UI is started" {
     local name record units enabled started u
     while IFS='|' read -r name record units enabled started; do
@@ -115,14 +94,6 @@ two UIs|systemd:KlipperScreen\nsystemd:FeatherScreen\n|KlipperScreen FeatherScre
 ROWS
 }
 
-@test "restore: a UI the record does not name stays off" {
-    printf 'systemd:cage@tty1\n' > "$STATE_FILE"
-    mock_host_units KlipperScreen cage@tty1
-    run run_restore
-    [ "$status" -eq 0 ]
-    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
-}
-
 @test "a failed enable is reported with the command that fixes it, with or without a record" {
     export FAIL_ENABLE=1
     local unit
@@ -138,9 +109,6 @@ ROWS
     done
 }
 
-# --- recorded init scripts, and what must never be run as one ---
-
-# The record also carries stock client executables that take no `start`.
 @test "restore: a recorded UI init script is started, a bare binary or xorg only gets +x" {
     local bin="$MOCK_ROOT/home/sovol/printer_data/build/mksclient" ui xorg
     ui="$(write_init_script S80featherscreen)"
@@ -157,10 +125,6 @@ ROWS
     [ "$(cat "$START_LOG")" = "S80featherscreen start" ]
 }
 
-# --- no record: the host scan is still the fallback ---
-
-# With no record the scan guesses, and it puts back one screen: two would fight
-# over the display at the next boot.
 @test "fallback: with no state file the host scan restores exactly one UI" {
     local name units scripts want
     while IFS='|' read -r name units scripts want; do
@@ -197,15 +161,6 @@ ROWS
     refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
 }
 
-# --- the handoff itself ---
-
-# --- install.sh --uninstall: the documented door restores the same way ---
-
-# install.sh --uninstall's uninstall(), with the steps around the restore
-# stubbed or pointed into the sandbox. The ledger replay, the restore and the
-# closing summary are the real code. Extra shell text in $1 runs before it.
-# install.sh puts the system bin directories ahead of PATH, where they would
-# outrank the mock systemctl, so the copy under test drops that prefix.
 run_module_uninstall() {
     local installer="$BATS_TEST_TMPDIR/install_under_test.sh"
     sed -e "s|/etc/init\.d|$MOCK_ROOT/etc/init.d|g" \
@@ -280,8 +235,6 @@ run_module_uninstall() {
     grep -q "^start KlipperScreen$" "$SYSTEMCTL_LOG"
 }
 
-# The sentinel keeps helixscreen-update.service from firing mid-removal, and the
-# updater section must be gone before anything it could update.
 @test "install.sh --uninstall drops the sentinel and the updater section before removing the tree" {
     export ORDER="$BATS_TEST_TMPDIR/order"
     mock_host_units

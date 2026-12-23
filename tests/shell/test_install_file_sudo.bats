@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# The install swap escalates only where a target's owner requires it. A
-# self-update runs under systemd's NoNewPrivileges=true, where sudo cannot
-# execute: an unconditional escalation fails a swap that would have worked on a
-# user-owned parent, and a failed rollback leaves no install at all.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

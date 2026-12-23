@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The platform restores must be reachable from the shipped uninstall.sh, which
 # has its own main() and never calls the uninstall() that install.sh uses.
-
-WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 setup() {
     load helpers
@@ -13,10 +10,6 @@ setup() {
     export MOCK_ROOT="$BATS_TEST_TMPDIR/u1"
     mkdir -p "$MOCK_ROOT/etc/init.d" "$MOCK_ROOT/usr/bin" "$MOCK_ROOT/oem"
 
-    # Post-install U1 state, as snapmaker-u1-setup-autostart.sh leaves it:
-    # debug flag set (by the installer, which marks it), stock UI binary
-    # neutralized, launchers taken over with the originals parked alongside as
-    # .stock.
     touch "$MOCK_ROOT/oem/.debug" "$MOCK_ROOT/oem/.debug.helixscreen"
     printf '#!/bin/sh\necho stock gui\n' > "$MOCK_ROOT/usr/bin/gui"
     chmod a-x "$MOCK_ROOT/usr/bin/gui"
@@ -25,9 +18,6 @@ setup() {
     printf '#!/bin/sh\n# STOCK fb-http\n' > "$MOCK_ROOT/etc/init.d/S99fb-http.stock"
     printf '#!/bin/sh\n# STOCK input-event-daemon\n' > "$MOCK_ROOT/etc/init.d/S99input-event-daemon.stock"
 
-    # Redirect the bundle's absolute host paths into MOCK_ROOT, and drop the
-    # trailing `case "${0##*/}" in uninstall.sh) main "$@" ;;` dispatch so sourcing
-    # only defines functions.
     BUNDLE="$BATS_TEST_TMPDIR/bundle_under_test.sh"
     sed -e "s|/etc/init\.d|$MOCK_ROOT/etc/init.d|g" \
         -e "s|/usr/bin/gui|$MOCK_ROOT/usr/bin/gui|g" \

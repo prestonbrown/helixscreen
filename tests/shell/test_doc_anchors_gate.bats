@@ -1,22 +1,13 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for the qc_doc_anchors gate: a doc citing a scope that does not
-# resolve is reported (and fails in strict mode); a doc whose citations all
-# resolve passes; the gate is wired into the quality checks.
+# Meta-test for the qc_doc_anchors gate: a citation that no longer resolves
+# fails the commit.
 
 load helpers
 
 setup() {
     ROOT="$BATS_TEST_DIRNAME/../../"
-    DOCS="$BATS_TEST_TMPDIR/docs"
-    mkdir -p "$DOCS"
-    printf 'See `src/zz_missing_fixture.cpp#nothing`.\n' > "$DOCS/bad.md"
-    printf 'See `scripts/doc_anchors.py#main`.\n' > "$DOCS/good.md"
-}
-
-run_gate() {
-    run bash -c 'cd "$1" && QC_TMP="$2" && . scripts/qc/_lib.sh && . scripts/qc/doc_anchors.sh && qc_doc_anchors' _ "$ROOT" "$BATS_TEST_TMPDIR"
 }
 
 # A throwaway repo holding the scripts and one doc that cites src/widget.cpp, so
@@ -46,10 +37,3 @@ run_staged_gate() {
     [[ "$output" == *"docs/devel/WIDGETS.md"* ]] || fail "$output"
     [[ "$output" == *"open_widget"* ]]
 }
-
-# A doc that cites widget.cpp and also holds a citation into a file that is gone.
-add_unrelated_broken_citation() {
-    printf 'Also `src/gone.cpp#vanished`.\n' >> "$REPO/docs/devel/WIDGETS.md"
-    git -C "$REPO" -c user.email=t@t -c user.name=t commit -qam "doc with a stale citation"
-}
-

@@ -2,15 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Tests for the claim that .githooks takes while a merge holds the tree.
-#
-# git runs pre-commit only for a merge that STOPPED to be resolved. A merge that
-# applies cleanly runs pre-merge-commit and post-merge instead, and never runs
-# pre-commit or post-commit. Both entry points therefore have to take the same
-# claim, or a clean merge holds the shared tree announcing nothing while its
-# hook rebuilds.
-#
-# Every test runs against a throwaway repo under BATS_TEST_TMPDIR with
-# HELIX_CLAIM_DIR pointed at it, so nothing here touches this checkout's claims.
 
 load helpers
 
@@ -110,10 +101,6 @@ teardown() {
 }
 
 @test "a claim this session already holds is not reported as a foreign holder" {
-    # The careful workflow is to claim the tree, then merge. The hook claims
-    # under the git process, so without ancestry awareness it reports the caller
-    # to itself - and the warning would then fire for exactly the people
-    # following the protocol. $$ is the test shell, an ancestor of the merge.
     scripts/helix-claim take worktree:fix "this session" --pid $$ >/dev/null
     reset_calls
     run git -c merge.autoStash=false merge --no-ff side -m "merge side"

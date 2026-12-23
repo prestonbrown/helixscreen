@@ -1,11 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_translation_format_specifiers.py. A translated
-# format string that swaps a placeholder (%d -> %s) crashes or throws at
-# runtime (#1073). The gate must see the sink wherever it lives - including
-# headers: ams_error.h carries runtime-translated fmt::format sites, and a
-# source scan of *.cpp alone is blind to them.
 
 GATE="scripts/check_translation_format_specifiers.py"
 
@@ -73,22 +68,15 @@ fmt_fixture() {
     printf '%s' "$d"
 }
 
-@test "a fmt translation that moves a float type onto a string argument fails" {
-    local d
-    d="$(fmt_fixture '{:.1f} mm 위치의 {}')"
-    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
-    [ "$status" -eq 1 ]
+@test "a fmt translation that moves a float onto a string, or mixes auto and numbered fields, fails" {
+    local value d
+    for value in '{:.1f} mm 위치의 {}' '{1:.1f} mm 위치의 {}'; do
+        d="$(fmt_fixture "$value")"
+        run python3 "$GATE" --src "$d/src" --trans "$d/trans"
+        [ "$status" -eq 1 ] || { echo "row $value: $output"; return 1; }
+    done
 }
 
-@test "a fmt translation that mixes auto and numbered fields fails" {
-    local d
-    d="$(fmt_fixture '{1:.1f} mm 위치의 {}')"
-    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
-    [ "$status" -eq 1 ]
-}
-
-# A key marked TR_NOOP() is formatted later through lv_tr() on a variable, out of
-# any sink scan's sight; one carrying fields is a {fmt} format all the same.
 @test "a fmt translation of a TR_NOOP key with an extra field fails" {
     local d="${BATS_TEST_TMPDIR}/noop"
     mkdir -p "$d/src" "$d/trans"

@@ -1,23 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for the print-state-cast rule of scripts/check_source_rules.py - the print-enum hand-cast
 # gate.
-#
-# lv_subject_get_int() returns int, so a static_cast into PrintState or
-# PrintJobState compiles against whichever subject the author happened to
-# name - and the two enums share no numbering past index 0 (STANDBY=0
-# PRINTING=1 PAUSED=2 COMPLETE=3 vs Idle=0 Preparing=1 Printing=2 Paused=3),
-# so a COMPLETE job reads back Paused and a PRINTING one Preparing. That
-# exact mistake shipped twice while migrating guards onto the lifecycle, and
-# was invisible both times until a test caught it.
-#
-# Both halves of the contract are pinned here. The loud cases matter because
-# the gate's search was line-oriented until 2026-08-29 while every real site
-# wraps its cast across the line break - it reported 0 hand-casts while
-# wrapped sites existed. The silent cases matter as much: a gate that fires
-# on the typed accessors, or on an annotated read, is a gate somebody
-# switches off, after which it protects nothing at all.
 
 GATE="scripts/check_source_rules.py --rule print-state-cast"
 

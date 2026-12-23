@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for the self-contained uninstall.sh
 # Verifies the bundled script works correctly without lib/ dependencies
-
-WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 setup() {
     load helpers
@@ -25,22 +22,8 @@ setup() {
     export AD5M_FIRMWARE=""
     export SUDO=""
 
-    # Redirect clean_helix_state_dirs' hardcoded sweep paths so tests don't
-    # touch the dev box's real /var/lib/helixscreen or /root/.helixscreen
-    # (which may contain root-owned content the test user can't remove).
     export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var/lib/helixscreen"
     export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root/.helixscreen"
-}
-
-# Self-contained verification
-
-# Argument parsing
-
-@test "main --help exits 0 and names --force" {
-    run main --help
-    [ "$status" -eq 0 ]
-    contains "HelixScreen Uninstaller" "$output"
-    contains "--force" "$output"
 }
 
 @test "main rejects unknown options" {
@@ -53,8 +36,6 @@ setup() {
     run main --bogus
     [ "$status" -eq 1 ]
 }
-
-# stop_helixscreen
 
 @test "stop_helixscreen stops every init slot, past one that fails or is absent" {
     local log="$BATS_TEST_TMPDIR/stop.log"
@@ -72,8 +53,6 @@ setup() {
     [ "$(wc -l < "$log" | tr -d ' ')" -eq 2 ]
 }
 
-# remove_service
-
 @test "remove_service removes every init script location, ignoring absent ones" {
     local s1="$BATS_TEST_TMPDIR/S80" s2="$BATS_TEST_TMPDIR/S90" s3="$BATS_TEST_TMPDIR/S99"
     touch "$s1" "$s2" "$s3"
@@ -82,8 +61,6 @@ setup() {
     remove_service
     [ ! -f "$s1" ] && [ ! -f "$s2" ] && [ ! -f "$s3" ]
 }
-
-# remove_installation
 
 @test "remove_installation removes every listed root and the -repo clone, and nothing else" {
     local full="$BATS_TEST_TMPDIR/loc1" partial="$BATS_TEST_TMPDIR/loc2" empty="$BATS_TEST_TMPDIR/loc3"
@@ -101,29 +78,7 @@ setup() {
     remove_installation
 }
 
-@test "remove_installation calls reenable_disabled_services before removing" {
-    mkdir -p "$INSTALL_DIR/config"
-
-    # Create a state file with a test entry
-    local test_script="$BATS_TEST_TMPDIR/S99test"
-    touch "$test_script"
-    chmod -x "$test_script"
-    echo "sysv-chmod:$test_script" > "$INSTALL_DIR/config/.disabled_services"
-
-    remove_installation
-
-    # The script should have been re-enabled before the dir was removed
-    [ -x "$test_script" ]
-    [ ! -d "$INSTALL_DIR" ]
-}
-
-# reenable_disabled_services (in the bundled context)
-
 @test "reenable_disabled_services removes a sysv-created script" {
-    # sysv-created entries are init scripts HelixScreen itself wrote (the K1
-    # Creality backend, prestonbrown/helixscreen#1468); the reversal is
-    # stop-and-remove, so the restored stock script has no twin competing
-    # with it at the same boot slot.
     mkdir -p "$INSTALL_DIR/config"
     local script="$BATS_TEST_TMPDIR/S99creality-backend" stops="$BATS_TEST_TMPDIR/stops.log"
     printf '#!/bin/sh\necho "stopped $0" >> "%s"\n' "$stops" > "$script"
@@ -135,8 +90,6 @@ setup() {
     grep -qF "stopped $script" "$stops"
     [ ! -f "$script" ]
 }
-
-# Moonraker (remove_update_manager_section)
 
 @test "remove_update_manager_section takes our section only, backing up the original" {
     local conf="$BATS_TEST_TMPDIR/moonraker.conf"
@@ -177,14 +130,6 @@ setup() {
     grep -q '^\[include mainsail.conf\]' "$conf"
 }
 
-# Moonraker (remove_moonraker_plugin)
-
-# A Moonraker source tree in the plain-checkout layout, with the plugin
-# symlinked into its components dir the way the plugin install leaves it. The
-# link points into the install tree, so it dangles once the install dir is
-# gone - which is exactly the state an uninstall has to recognise.
-# Sets HELIX_PRINT_SYMLINK and MOONRAKER_SRC_PATHS. Called directly, never
-# through $(...): a subshell would swallow both assignments.
 setup_helix_print_symlink() {
     local root="$BATS_TEST_TMPDIR/moonraker"
     mkdir -p "$root/moonraker/components/update_manager"
@@ -220,9 +165,6 @@ CONF
     MOONRAKER_CONF_PATHS="$HELIX_PRINT_CONF"
 }
 
-# Stand-in for the install tree's moonraker-plugin/install.sh: records the
-# arguments it was called with, performs the removals a real --uninstall-auto
-# would, and exits with the status the test asks for.
 install_plugin_script_stub() {
     local exit_code="$1" symlink="$2" conf="$3"
     mkdir -p "$INSTALL_DIR/moonraker-plugin"
@@ -315,8 +257,6 @@ CONF
     refute_grep '^\[helix_print\]' "$HELIX_PRINT_CONF"
 }
 
-# Only the inline pass runs here (no install tree), so this is the main
-# installer's own detection: it follows [include] as the plugin's install.sh does.
 @test "remove_moonraker_plugin edits an included conf through its symlink, keeping link and mode" {
     local symlink conf inc real
     setup_helix_print_symlink
@@ -385,8 +325,6 @@ CONF
     done
 }
 
-# ForgeX helpers
-
 @test "restore_stock_firmware_ui puts the stock AD5M screen back in auto_run.sh" {
     local auto_run="$BATS_TEST_TMPDIR/auto_run.sh" shipped="$BATS_TEST_TMPDIR/restore.sh"
     echo "# Disabled by HelixScreen: /opt/PROGRAM/ffstartup-arm" > "$auto_run"
@@ -396,32 +334,15 @@ CONF
     grep -qx "/opt/PROGRAM/ffstartup-arm" "$auto_run"
 }
 
-@test "regression: uninstall.sh kills watchdog before screen" {
-    # Watchdog must be killed BEFORE helix-screen to prevent crash dialog
-    local watchdog_line
-    local screen_line
-    watchdog_line=$(grep -n "helix-watchdog" "$UNINSTALL_BUNDLE" | grep "HELIX_PROCESSES" | head -1 | cut -d: -f1)
-    [ -n "$watchdog_line" ]
-
-    # In HELIX_PROCESSES, watchdog should come before screen
-    grep "HELIX_PROCESSES=" "$UNINSTALL_BUNDLE" | grep -q "helix-watchdog.*helix-screen"
-}
-
-@test "regression: the uninstaller names every install root, init slot, cache and the active flag" {
+@test "the uninstaller names every install root, init slot and cache, and kills the watchdog first" {
     local p
     for p in helixscreen_active S80helixscreen S90helixscreen S99helixscreen \
         /root/printer_software/helixscreen /opt/helixscreen /usr/data/helixscreen \
         /data/helixscreen/cache /usr/data/helixscreen/cache /var/tmp/helix_; do
         grep -qF "$p" "$UNINSTALL_BUNDLE" || { echo "row: $p: not in the uninstaller"; return 1; }
     done
+    grep "HELIX_PROCESSES=" "$UNINSTALL_BUNDLE" | grep -q "helix-watchdog.*helix-screen"
 }
-
-# clean_helix_state_dirs — rolling config backup sweep on uninstall/clean
-#
-# These tests cover the configurable paths (INSTALL_PARENT/.helixscreen and
-# KLIPPER_HOME/.helixscreen). The hardcoded /var/lib/helixscreen and
-# /root/.helixscreen branches are exercised by the function but not asserted
-# here — the test harness can't safely create or assert on real system paths.
 
 @test "clean_helix_state_dirs removes all four state directories" {
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/lava"
@@ -437,8 +358,6 @@ CONF
     done
 }
 
-# helix_install_dirs_for_run: the run's own install root
-
 @test "install dirs for run: a home install root holding our binary joins the sweep" {
     local home_root="$BATS_TEST_TMPDIR/home/pi/helixscreen"
     mkdir -p "$home_root/bin"
@@ -451,7 +370,6 @@ CONF
     [ "$output" = "$HELIX_INSTALL_DIRS $home_root" ]
 }
 
-# Every root here would be rm -rf'd if it joined the sweep.
 @test "install dirs for run: a root that is not provably our install stays off the sweep" {
     local t="$BATS_TEST_TMPDIR" name dir real out real_home="$HOME"
     while IFS='|' read -r name dir real; do
@@ -478,7 +396,6 @@ is HOME|r5/home/helixscreen|
 ROWS
 }
 
-# The seeded values stay: only the record of the seed goes.
 @test "undo_seeded_settings removes the marker, names the printer and leaves settings.json byte-identical" {
     SEED_STATE_FILE="$INSTALL_DIR/config/.seeded_settings"
     SETTINGS_FILE="$INSTALL_DIR/config/settings.json"

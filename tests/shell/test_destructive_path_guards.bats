@@ -22,9 +22,6 @@ setup() {
     export TMP_DIR=""
     export INSTALL_DIR=""
 
-    # common.sh owns the guards; platform.sh is their only caller. Production
-    # always has both (bundle-installer.sh emits common.sh first), so tests
-    # must load both or they exercise a shape that never ships.
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
@@ -91,24 +88,17 @@ EOF
 
 # _safe_remove_tmp_dir — last line of defence on the actual rm -rf
 
-@test "_safe_remove_tmp_dir: removes a properly named scratch dir" {
-    local d="$BATS_TEST_TMPDIR/helixscreen-install"
-    mkdir -p "$d/extract"
-    touch "$d/extract/payload"
+@test "_safe_remove_tmp_dir: removes a properly named scratch dir and nothing else" {
+    local d="$BATS_TEST_TMPDIR/helixscreen-install" other="$BATS_TEST_TMPDIR/printer_data"
+    mkdir -p "$d/extract" "$other/config"
+    echo "user gcode macros" > "$other/config/printer.cfg"
 
     _safe_remove_tmp_dir "$d"
     [ ! -d "$d" ]
-}
-
-@test "_safe_remove_tmp_dir: refuses to rm -rf a directory that is not ours" {
-    local d="$BATS_TEST_TMPDIR/printer_data"
-    mkdir -p "$d/config"
-    echo "user gcode macros" > "$d/config/printer.cfg"
-
-    run _safe_remove_tmp_dir "$d"
+    run _safe_remove_tmp_dir "$other"
     [ "$status" -eq 0 ]
-    [ -f "$d/config/printer.cfg" ]
-    [[ "$output" == *"Refusing to rm -rf"* ]]
+    [ -f "$other/config/printer.cfg" ]
+    contains "Refusing to rm -rf" "$output"
 }
 
 # A PATH holding only what _safe_remove_tmp_dir needs besides the probes, so
@@ -197,44 +187,23 @@ mounts_line() {
 
 # Wiring: the guards actually gate the code paths that honour the overrides
 
-@test "detect_tmp_dir: aborts on an unsafe user override instead of using it" {
+@test "an unsafe user override aborts path detection; a safe one is honored" {
     export TMP_DIR="/home/pi"
     run detect_tmp_dir
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Refusing to use TMP_DIR"* ]]
-}
+    contains "Refusing to use TMP_DIR" "$output"
 
-@test "detect_pi_install_dir: aborts on an unsafe user override" {
-    _USER_INSTALL_DIR="/home/pi"
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
     mkdir -p "$KLIPPER_HOME/klipper"
-
+    _USER_INSTALL_DIR="/home/pi"
     run detect_pi_install_dir
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Refusing to use INSTALL_DIR"* ]]
-}
+    contains "Refusing to use INSTALL_DIR" "$output"
 
-@test "detect_pi_install_dir: still honours a safe user override" {
     _USER_INSTALL_DIR="/custom/path/helixscreen"
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-    mkdir -p "$KLIPPER_HOME/klipper"
-
     detect_pi_install_dir
     [ "$INSTALL_DIR" = "/custom/path/helixscreen" ]
 }
-
-# --clean confirmation (uninstall.sh)
-
-load_uninstall_module() {
-    unset _HELIX_UNINSTALL_SOURCED
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-}
-
-# uninstall's own-root sweep entry (helix_install_dirs_for_run)
-#
-# uninstall rm -rf's every entry of the list; INSTALL_DIR joins it only when
-# every guard in _uninstall_own_root_ok holds.
 
 _load_uninstall() {
     # shellcheck disable=SC1090

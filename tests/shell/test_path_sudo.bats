@@ -2,20 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Tests for path_sudo() vs file_sudo() in common.sh.
-#
-# The two answer different questions and are not interchangeable:
-#
-#   file_sudo <p>  can I WRITE INTO p?      → tests p itself when it exists
-#   path_sudo <p>  can I RENAME or REMOVE p? → always tests p's PARENT
-#
-# rename(2) and unlink(2) mutate the parent's directory entries, not the target,
-# so a user-owned directory inside a root-owned parent is writable and still
-# cannot be moved or deleted. That is the /opt/helixscreen layout exactly: the
-# unit's ExecStartPre chowns the install dir to the service user while /opt stays
-# root-owned. Asking file_sudo about the install dir there returns "" and the
-# swap runs bare, failing with:
-#
-#   mv: cannot move '/opt/helixscreen' to '/opt/helixscreen.old': Permission denied
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -49,8 +35,6 @@ teardown() {
     chmod 0700 "$PARENT" 2>/dev/null || true
 }
 
-# --- The bug this helper exists for ---
-
 # path_sudo asks about the parent, where a rename or removal happens; file_sudo
 # asks about the file, which is the wrong question for that.
 @test "path_sudo escalates exactly when the target's parent is not writable" {
@@ -72,10 +56,6 @@ path_sudo|0700|0500|helixscreen|sudo|
 path_sudo|0500|0700|helixscreen||
 ROWS
 }
-
-# --- Agreement where both are right ---
-
-# --- Call-site coverage ---
 
 @test "the install-root swap uses path_sudo, not file_sudo" {
     # mv "${INSTALL_DIR}" "$INSTALL_BACKUP" renames the install root. Both the

@@ -1,20 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for scripts/version-compare.sh — the semver precedence CI consults
 # before it moves a channel manifest forward.
-#
-# The ordering cases are not written here. They live in
-# tests/fixtures/version_precedence.txt, in ascending precedence order, and this
-# file asserts the whole i<j matrix over that corpus; tests/unit/test_version.cpp
-# asserts the same corpus for the in-app comparator. A case added to the corpus
-# therefore fails whichever of the two disagrees, which is the only thing keeping
-# one rule written in two languages from drifting.
-#
-# What is written here is everything a list of versions cannot express: equality
-# with itself, build metadata being ignored, and a malformed version producing an
-# error rather than a verdict. That last one is the trap the exit contract exists
-# for — a caller reads 0 as "the same release, safe to republish".
 
 load helpers
 
@@ -30,10 +17,6 @@ corpus() {
     sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$CORPUS" \
         | grep -v '^$'
 }
-
-# mechanics
-
-# the corpus
 
 @test "every ordered pair of corpus versions ranks as the corpus says" {
     local -a v
@@ -65,12 +48,6 @@ ${v[$i]} vs ${v[$j]}: want $want, got $got"
     [ -z "$problems" ] || fail "pairs that disagree with $CORPUS:$problems"
 }
 
-# named precedence rules
-
-# build metadata
-
-# malformed input
-
 @test "every malformed spelling is rejected in both argument positions" {
     # A comparator that validates only its first argument answers confidently
     # about a string it never parsed.
@@ -89,8 +66,6 @@ second='$bad' answered '$out'"
 
     [ -z "$problems" ] || fail "malformed versions that produced a verdict:$problems"
 }
-
-# CI wiring
 
 @test "release.yml and recover-r2.yml publish only to the channels the guard keeps" {
     run python3 - <<'PY2'
@@ -123,18 +98,8 @@ PY2
     [ "$status" -eq 0 ]
 }
 
-# the guard's behaviour
-#
-# scripts/channel-upload-guard.sh, with curl stubbed to serve a chosen manifest
-# version per channel.
-
 GUARD="scripts/channel-upload-guard.sh"
 
-# Put a curl on PATH that answers each CHANNEL=V argument: a version is served
-# as {"version": V} with 200, @500 answers HTTP 500, @timeout times out, @garbage
-# serves a body that is not JSON, @empty answers 200 and writes nothing, and a
-# channel given nothing answers 404. It
-# honours the guard's -o FILE and -w '%{http_code}'.
 stub_manifests() {
     mkdir -p "$BATS_TEST_TMPDIR/bin" "$BATS_TEST_TMPDIR/served"
     rm -f "$BATS_TEST_TMPDIR/served/"*
@@ -168,9 +133,6 @@ EOF
     export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# $1 = version the channel serves ("" for no manifest), $2 = version being
-# published, $3 = ALLOW_CHANNEL_DOWNGRADE, $4 = channels (default "beta"), the
-# first of them declared.
 run_guard() {
     local channels="${4:-beta}" ch
     local pairs=()
@@ -199,57 +161,34 @@ require_jq() {
     fi
 }
 
-@test "the guard blocks a hotfix that would strand a channel on a newer beta" {
+@test "the guard blocks a downgrade and an unorderable served version, and passes an absent manifest" {
     require_jq
-    run_guard "1.1.0-beta.2" "1.0.99" ""
-    [ "$status" -eq 1 ]
-    contains "BACKWARD" "$output"
+    local served version code says
+    while IFS='|' read -r served version code says; do
+        run_guard "$served" "$version" ""
+        [ "$status" -eq "$code" ] && [[ "$output" == *"$says"* ]] || { echo "row: '$served' $version: $output"; return 1; }
+    done <<'ROWS'
+1.1.0-beta.2|1.0.99|1|BACKWARD
+|1.1.0-beta.1|0|nothing to downgrade
+1.1.0.beta.1|1.1.0-beta.2|1|cannot order
+ROWS
 }
 
-@test "an absent manifest is nothing to downgrade" {
+@test "a stable release moves beta forward only, and fails when its own channel would go backward" {
     require_jq
-    run_guard "" "1.1.0-beta.1" ""
-    [ "$status" -eq 0 ]
-    contains "nothing to downgrade" "$output"
-}
-
-@test "an unparseable served version fails the guard rather than passing it" {
-    require_jq
-    run_guard "1.1.0.beta.1" "1.1.0-beta.2" ""
-    [ "$status" -eq 1 ]
-    contains "cannot order" "$output"
-}
-
-@test "a stable release reaches a beta manifest it moves forward" {
-    # prestonbrown/helixscreen#2205: the beta fleet on 1.1.0 is offered 1.1.1.
-    require_jq
-    run_guard_served "1.1.1" stable "stable beta" stable=1.1.0 beta=1.1.0
-    [ "$status" -eq 0 ]
-    contains "channels=stable beta" "$output"
-    [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable beta" ]
-}
-
-@test "a stable release skips a beta manifest already ahead, and still publishes stable" {
-    require_jq
-    run_guard_served "1.1.2" stable "stable beta" stable=1.1.1 beta=1.2.0-beta.1
-    [ "$status" -eq 0 ]
-    contains "beta already serves the newer 1.2.0-beta.1" "$output"
-    [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ]
-}
-
-@test "ALLOW_CHANNEL_DOWNGRADE never moves a following channel backward" {
-    require_jq
-    ALLOW=true run_guard_served "1.1.2" stable "stable beta" stable=1.1.3 beta=1.2.0-beta.1
-    [ "$status" -eq 0 ]
-    [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ]
-}
-
-@test "the declared channel moving backward fails though its followers move forward" {
-    require_jq
-    run_guard_served "1.1.2" stable "stable beta" stable=1.1.3 beta=1.1.0
-    [ "$status" -eq 1 ]
-    contains "stable currently serves 1.1.3" "$output"
-    [ ! -s "$BATS_TEST_TMPDIR/out" ]
+    local allow version stable beta code channels says
+    while IFS='|' read -r allow version stable beta code channels says; do
+        rm -f "$BATS_TEST_TMPDIR/out"
+        ALLOW="$allow" run_guard_served "$version" stable "stable beta" "stable=$stable" "beta=$beta"
+        [ "$status" -eq "$code" ] && [[ "$output" == *"$says"* ]] &&
+            [ "$(cat "$BATS_TEST_TMPDIR/out" 2>/dev/null)" = "${channels:+channels=$channels}" ] ||
+            { echo "row: $version over $stable/$beta allow=$allow: $status $output"; return 1; }
+    done <<'ROWS'
+|1.1.1|1.1.0|1.1.0|0|stable beta|channels=stable beta
+|1.1.2|1.1.1|1.2.0-beta.1|0|stable|beta already serves the newer 1.2.0-beta.1
+true|1.1.2|1.1.3|1.2.0-beta.1|0|stable|
+|1.1.2|1.1.3|1.1.0|1||stable currently serves 1.1.3
+ROWS
 }
 
 @test "an unreadable declared manifest fails the run, override or not" {
@@ -263,34 +202,23 @@ require_jq() {
     done
 }
 
-@test "an unreadable following manifest is dropped, and stable still publishes" {
-    # A transient R2 failure during a 1.2 beta cycle must not let a 1.1.x stable
-    # release overwrite beta/manifest.json backward.
+@test "a following manifest that cannot be read or ordered is dropped, and stable still publishes" {
+    # A transient R2 failure in a 1.2 beta cycle must not let a 1.1.x stable
+    # release overwrite beta/manifest.json backward, override or not.
     require_jq
-    local how
-    for how in @500 @timeout @garbage; do
-        ALLOW=true run_guard_served "1.1.2" stable "stable beta" stable=1.1.1 beta=$how
-        [ "$status" -eq 0 ] || fail "$how: exit $status"
-        contains "::warning::beta" "$output"
-        [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ] || fail "$how kept beta"
+    local beta says
+    while IFS='|' read -r beta says; do
         rm -f "$BATS_TEST_TMPDIR/out"
-    done
-}
-
-@test "a following channel answering 200 with no body is dropped, not read as the last manifest" {
-    require_jq
-    run_guard_served "1.1.2" stable "stable beta" stable=1.1.1 beta=@empty
-    [ "$status" -eq 0 ]
-    contains "beta/manifest.json names no version" "$output"
-    [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ]
-}
-
-@test "an unorderable following version is dropped, even with the override" {
-    require_jq
-    ALLOW=true run_guard_served "1.1.2" stable "stable beta" stable=1.1.1 beta=1.2.0.beta.1
-    [ "$status" -eq 0 ]
-    contains "cannot order 1.1.2 against the served 1.2.0.beta.1" "$output"
-    [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ]
+        ALLOW=true run_guard_served "1.1.2" stable "stable beta" stable=1.1.1 "beta=$beta"
+        [ "$status" -eq 0 ] && [[ "$output" == *"$says"* ]] && [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ] ||
+            { echo "row: $beta: $status $output"; return 1; }
+    done <<'ROWS'
+@500|::warning::beta
+@timeout|::warning::beta
+@garbage|::warning::beta
+@empty|beta/manifest.json names no version
+1.2.0.beta.1|cannot order 1.1.2 against the served 1.2.0.beta.1
+ROWS
 }
 
 @test "the guard refuses a declared channel missing from the list" {
@@ -298,12 +226,6 @@ require_jq() {
     [ "$status" -eq 2 ]
     contains "not among" "$output"
 }
-
-# --sort
-#
-# The ordering cases still are not written here. A shuffle of the corpus has to
-# come back in the corpus's own order, so --sort is asserted against the same
-# ladder as the pairwise mode and cannot drift from it.
 
 corpus_versions() {
     sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$CORPUS" | grep -v '^$'
@@ -329,4 +251,3 @@ corpus_versions() {
     # No partial ordering may reach stdout: callers prune with head -n -N.
     [[ "$output" != *"1.0.0"$'\n'* ]] || fail "emitted a partial order: $output"
 }
-

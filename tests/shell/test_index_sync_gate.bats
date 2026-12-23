@@ -1,16 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for .githooks/lib/sync-index-to-head.sh, run by post-commit.
-#
-# `git commit -- <paths>` commits from a temporary index. A pre-commit that
-# reformats a path and stages the result there leaves the real index holding
-# the pre-format blob while HEAD and the working tree hold the formatted one,
-# so `git status` reads MM. The catch half: after such a commit the path reads
-# clean. The quiet half, which is the safety contract: an index entry is only
-# ever set to HEAD's own blob, so a path whose working tree differs from HEAD,
-# a path the commit did not touch, and another path's staged change all stay
-# exactly as they were.
+# .githooks/lib/sync-index-to-head.sh (post-commit): after a pathspec commit whose
+# pre-commit reformatted a file, the path reads clean. It only ever sets an index
+# entry to HEAD's blob, so other edits stay.
 
 load helpers
 
@@ -67,4 +60,3 @@ setup() {
     git commit -qm edit -- f.txt
     [ "$(git rev-parse :g.txt)" = "$staged_blob" ]
 }
-

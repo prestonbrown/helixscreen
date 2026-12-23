@@ -1,10 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for stop_wayland_compositors() in competing_uis.sh.
-# A Wayland compositor (cage/weston/labwc/sway) holds the DRM/KMS master on
-# Armbian/Pi-class boards (e.g. BTT CB1 running KlipperScreen-under-cage),
-# blocking HelixScreen's direct DRM output with EACCES until it is stopped.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

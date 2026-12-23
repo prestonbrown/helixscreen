@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_orphan_callbacks.py: an XML event callback and
-# its C++ registration must agree. Each finding kind is proven to be reported
-# (a gate that misses one reads green forever), and the forms that must stay
-# silent are pinned too.
 
 load helpers
 

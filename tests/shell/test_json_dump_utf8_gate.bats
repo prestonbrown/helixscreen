@@ -3,18 +3,6 @@
 #
 # Meta-tests for the json-dump-utf8 rule of scripts/check_source_rules.py — the bare-.dump() save-path
 # gate (prestonbrown/helixscreen#1493).
-#
-# nlohmann dumps with error_handler_t::strict by default, so a string holding
-# bytes UTF-8 cannot decode makes serialization throw. On a save path that is
-# either a terminated process or, behind a catch, a change the user made that
-# quietly never reached disk. helix::json_util::safe_dump() replaces the
-# offending bytes instead.
-#
-# Both halves of the contract are pinned here. The flagged shapes are the
-# ways a document leaves this process — a stream write, an HTTP body and a
-# socket send. The
-# quiet ones matter just as much: a gate that fires on the correct form, on a
-# log line, or on an annotated site is a gate somebody switches off.
 
 GATE="scripts/check_source_rules.py --rule json-dump-utf8"
 
@@ -43,8 +31,6 @@ quiet() {
     refute_grep "Bare .dump() on a save path" "$FIXTURE_DIR/out.txt"
     [ "$status" -eq 0 ] || fail "expected exit 0 with no findings, got $status"
 }
-
-# shapes that must be CAUGHT
 
 @test "flags a bare dump into a stream, a request body and a socket, at each site" {
     run_gate loud '

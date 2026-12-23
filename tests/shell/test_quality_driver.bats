@@ -1,51 +1,14 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # What the commit hook's driver does besides tiering a gate: which repo-wide
 # lints a commit leaves to the full sweep, how it times and fans out its gates,
 # and the compile block only HELIX_QC_ALL_AT_COMMIT=1 runs. A commit waits for
-# its slowest gate, so one repo-wide lint left in costs every commit.
 
 load helpers
 
 setup() {
   cd "$BATS_TEST_DIRNAME/../.." || return 1
   QC_TREE=$PWD
-}
-
-# Loads the tier lists, qc_trigger_re and qc_wanted from the real driver, then
-# runs $2 with STAGED_ONLY=$1.
-with_driver() {
-  bash -c '
-    STAGED_ONLY="$1"
-    QC_STAGED_ALL="src/foo.cpp"
-    eval "$(grep -E "^QC_(PER_FILE|WHOLE_TREE)=" scripts/quality-checks.sh)"
-    eval "$(sed -n "/^qc_trigger_re() {/,/^}/p; /^QC_SKIPPED=/p; /^QC_LEFT_WHOLE=/p; /^qc_wanted() {/,/^}/p" scripts/quality-checks.sh)"
-    eval "$2"
-  ' _ "$1" "$2"
-}
-
-# qc_now_ms from the real driver, with a `date` stub that prints $1 for %s%N.
-now_ms_with_date() {
-  local bin="$BATS_TEST_TMPDIR/bin"
-  mkdir -p "$bin"
-  printf '#!/bin/sh\ncase "$1" in +%%s%%N) echo "%s" ;; *) echo 1700000000 ;; esac\n' "$1" > "$bin/date"
-  chmod +x "$bin/date"
-  PATH="$bin:$PATH" bash -c 'eval "$(sed -n "/^qc_now_ms() {/,/^}/p" scripts/quality-checks.sh)"; qc_now_ms'
-}
-
-# Runs the driver's real fan-out over four gates on two workers with wait -n refused,
-# as bash 3.2 refuses it, and logs when each gate starts and ends.
-fan_out_without_wait_n() {
-  bash -c '
-    log="$1"
-    wait() { if [ "${1:-}" = -n ]; then return 2; fi; builtin wait; }
-    qc_wanted() { return 0; }
-    qc_run_buffered() { echo "start $1" >> "$log"; sleep 0.3; echo "end $1" >> "$log"; }
-    QC_JOBS=2
-    QC_PARALLEL="a b c d"
-    eval "$(sed -n "/^running=0\$/,/^wait\$/p" scripts/quality-checks.sh)"
-  ' _ "$1"
 }
 
 # qc_staged_compile_units over a staged list: each path an argument, handed to it
@@ -63,11 +26,6 @@ staged_units() {
   [ "$output" = $'UNITS<src/a.cpp\nsrc/c.cpp>\nUNREACHED<>' ] || fail "$output"
 }
 
-# Runs phase2's own compile block (from the qc_staged_compile_units call to the
-# branch's closing fi) in a scratch repo whose syntax_check.py is a stub that
-# records the units it was handed and exits STUB_RC, or 1 for a unit named in
-# STUB_FAIL_ON, or exits STUB_DIE_RC before printing anything. helix-claim is a
-# stub too: `hold` logs its arguments to hold.log.
 compile_block() {
   local repo="$BATS_TEST_TMPDIR/repo"
   bash -c '
@@ -119,9 +77,6 @@ case "$1" in
 esac
 SH
   chmod +x "$repo/scripts/helix-claim"
-  # qc_phase2 resolves the pinned clang-format before anything else: a stub that
-  # reports the pin satisfies it, and with no .clang-format here it formats nothing.
-  # `make` is a stub too: HELIX_QC_FULL_BUILD=1 builds through it.
   printf 'clang-format==18.1.8\n' > "$repo/requirements.txt"
   mkdir -p "$repo/bin"
   printf '#!/bin/sh\necho "clang-format version 18.1.8"\n' > "$repo/bin/clang-format"
@@ -178,11 +133,6 @@ wide_repo() {
   done
   git -C "$repo" add src/w src/x tests/y
 }
-
-called_count() { grep -c . "$BATS_TEST_TMPDIR/repo/called.txt"; }
-
-compile_serial_max() { bash -c '. "$1/scripts/qc/_lib.sh"; echo "$QC_COMPILE_SERIAL_MAX"' _ "$QC_TREE"; }
-compile_jobs() { bash -c '. "$1/scripts/qc/_lib.sh"; echo "$QC_COMPILE_JOBS"' _ "$QC_TREE"; }
 
 @test "a broken source in a parallel run fails the commit and its error survives the ok lines" {
   wide_repo 60
@@ -241,4 +191,3 @@ SH
   contains "error: b is broken" "$output"
   contains "summary: 2 compiled, 0 skipped, 1 failed" "$output"
 }
-

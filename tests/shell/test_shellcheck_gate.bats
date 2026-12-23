@@ -1,13 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for the shellcheck gate, scripts/qc/shellcheck.sh.
-#
 # The gate covers scripts/ as well as the platform hooks and config/ init
 # scripts: the installer modules, the launcher and the release tooling all ship
 # to devices.
-
-QC="scripts/qc/shellcheck.sh"
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1

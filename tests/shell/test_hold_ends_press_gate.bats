@@ -52,4 +52,3 @@ EOF
     [ "$status" -eq 1 ]
     contains "cannot find" "$output"
 }
-

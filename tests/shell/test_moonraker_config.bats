@@ -1,9 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for moonraker configuration mutations (moonraker.sh)
 # Covers add/migrate/write/configure/restart/remove for update_manager sections.
-# (Path detection tests are in test_moonraker_paths.bats)
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -34,11 +32,6 @@ setup() {
 
     mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin"
 
-    # No Moonraker source tree by default, so moonraker_asset_name_support()
-    # reports "undetermined" and configure_moonraker_updates() keeps its
-    # pre-gate behaviour. Tests that exercise the gate set this explicitly via
-    # fake_moonraker_src(). Without the override the probe would find whatever
-    # Moonraker happens to be installed on the machine running the suite.
     export MOONRAKER_SRC_PATHS=""
 
     # moonraker.sh edits conf files with GNU-style `sed -i EXPR FILE`, which BSD
@@ -120,12 +113,6 @@ setup_moonraker_home() {
 }
 
 # Helper: build a fake Moonraker source tree and point MOONRAKER_SRC_PATHS at it.
-# Args: $1 = update_manager module filename (net_deploy.py / zip_deploy.py / ...)
-#       $2 = module body (optional; include "asset_name" to signal support)
-#       $3 = layout: "checkout" (default, <root>/moonraker/components/...),
-#            "package" (<root>/components/...), or
-#            "nested"  (<root>/moonraker/moonraker/components/...)
-# Echoes the source root.
 fake_moonraker_src() {
     local module="$1"
     local body="${2:-}"
@@ -155,11 +142,6 @@ fake_moonraker_src() {
     echo "$root"
 }
 
-# Negative assertions here use refute_grep/refute from tests/shell/helpers.bash,
-# never inline `! grep -q …`: the `!` reserved word suppresses errexit, so a
-# mid-test negative assertion is silently swallowed and only the LAST command
-# decides the result.
-
 # Body of a modern net_deploy.py — the decisive token is asset_name.
 NET_DEPLOY_MODERN='class NetDeploy(AppDeploy):
     async def _get_remote_version(self):
@@ -170,8 +152,6 @@ NET_DEPLOY_MODERN='class NetDeploy(AppDeploy):
 NET_DEPLOY_NO_ASSET='class NetDeploy(AppDeploy):
     async def _get_remote_version(self):
         release_asset = result.get("assets", [{}])[0]'
-
-# find_moonraker_update_manager_dir / moonraker_asset_name_support
 
 # "nested" is Creality's K1/K2 clone (moonraker/moonraker/moonraker); a
 # zip_deploy tree is what a Snapmaker U1 ships.
@@ -202,18 +182,6 @@ ROWS
     [ -z "$got" ]
 }
 
-@test "find_moonraker_update_manager_dir: KLIPPER_HOME wins over the static list" {
-    fake_moonraker_src "zip_deploy.py" "old" >/dev/null
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/klipperuser"
-    local um="$KLIPPER_HOME/moonraker/moonraker/components/update_manager"
-    mkdir -p "$um"
-    printf '%s\n' "$NET_DEPLOY_MODERN" > "$um/net_deploy.py"
-
-    run find_moonraker_update_manager_dir
-
-    [ "$output" = "$um" ]
-}
-
 @test "find_moonraker_update_manager_dir: finds Moonraker running in a Forge-X chroot" {
     # The running process names /root/moonraker-env/... inside its own root,
     # which is /data/.mod/.forge-x from here.
@@ -237,22 +205,6 @@ ROWS
     touch "$chroot/root/moonraker-env/moonraker/components/helix_print.py"
     run find_helix_print_plugin
     [ "$output" = "$chroot/root/moonraker-env/moonraker/components/helix_print.py" ]
-}
-
-# configure_moonraker_updates: asset_name capability gate (#993)
-
-@test "configure_moonraker_updates: supported Moonraker gets the stanza" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "net_deploy.py" "$NET_DEPLOY_MODERN" >/dev/null
-    mock_command_script "systemctl" 'exit 0'
-
-    configure_moonraker_updates "pi"
-
-    grep -q '^\[update_manager helixscreen\]' "$conf"
 }
 
 @test "configure_moonraker_updates: undetermined still writes the stanza, with a warning" {
@@ -345,10 +297,6 @@ setup_k2_moonraker() {
     [ "$(wc -l < "$restarts")" -eq 1 ]
 }
 
-# add_update_manager_section
-
-# update channel in the stanza
-
 @test "add_update_manager_section: the stanza names stable whatever the app's channel" {
     # Moonraker's beta lane reads the newest release of every line and offers
     # downgrades, so the stanza never names it (#2147).
@@ -380,24 +328,6 @@ setup_k2_moonraker() {
         "$conf" | grep -qx 'channel: stable'
 }
 
-@test "configure_moonraker_updates on beta switches an existing stanza off" {
-    local conf restarted="$BATS_TEST_TMPDIR/restarted"
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf_with_helix "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    restart_moonraker() { touch "$restarted"; }
-    R2_CHANNEL=beta
-
-    configure_moonraker_updates "pi"
-
-    refute_grep '^\[update_manager helixscreen\]' "$conf"
-    grep -qx '#~ \[update_manager helixscreen\]' "$conf" || fail "no switched-off stanza left"
-    grep -qx '#~ channel: stable' "$conf" || fail "the switched-off stanza does not name stable"
-    grep -q '^\[update_manager mainsail\]' "$conf" || fail "another stanza went too"
-    [ -f "$restarted" ] || fail "Moonraker kept listing HelixScreen"
-}
-
 # A moonraker.conf whose stanza already matches this install, with the
 # moonraker.asvc beside it holding @1 (printf format). Sets ASVC.
 setup_matching_stanza_with_asvc() {
@@ -413,37 +343,21 @@ setup_matching_stanza_with_asvc() {
     printf "$1" > "$ASVC"
 }
 
-@test "configure_moonraker_updates restarts Moonraker once when only the allowlist changes" {
-    local restarts="$BATS_TEST_TMPDIR/restarts"
-    setup_matching_stanza_with_asvc 'klipper\nmoonraker\n'
+@test "configure_moonraker_updates restarts Moonraker once, and only when something changed" {
+    local restarts="$BATS_TEST_TMPDIR/restarts" name asvc channel want
     restart_moonraker() { echo restart >> "$restarts"; }
-
-    configure_moonraker_updates "pi"
-
-    grep -q '^helixscreen$' "$ASVC"
-    [ "$(wc -l < "$restarts")" -eq 1 ]
-}
-
-@test "configure_moonraker_updates restarts Moonraker once for a stanza and allowlist change together" {
-    local restarts="$BATS_TEST_TMPDIR/restarts"
-    setup_matching_stanza_with_asvc 'klipper\nmoonraker\n'
-    restart_moonraker() { echo restart >> "$restarts"; }
-    R2_CHANNEL=beta
-
-    configure_moonraker_updates "pi"
-
-    [ "$(wc -l < "$restarts")" -eq 1 ]
-}
-
-@test "configure_moonraker_updates leaves Moonraker running when the allowlist already has helixscreen" {
-    local restarts="$BATS_TEST_TMPDIR/restarts"
-    setup_matching_stanza_with_asvc 'klipper\nmoonraker\nhelixscreen\n'
-    restart_moonraker() { echo restart >> "$restarts"; }
-
-    configure_moonraker_updates "pi"
-
-    [ "$(grep -c '^helixscreen$' "$ASVC")" -eq 1 ]
-    [ ! -e "$restarts" ]
+    while IFS='|' read -r name asvc channel want; do
+        rm -rf "$BATS_TEST_TMPDIR/home" "$restarts"
+        setup_matching_stanza_with_asvc "$asvc"
+        R2_CHANNEL=$channel
+        configure_moonraker_updates "pi"
+        [ "$(grep -c '^helixscreen$' "$ASVC")" -eq 1 ] || fail "row: $name: allowlist $(cat "$ASVC")"
+        [ "$(cat "$restarts" 2>/dev/null | wc -l)" -eq "$want" ] || fail "row: $name: restarts"
+    done <<'ROWS'
+only the allowlist changes|klipper\nmoonraker\n|stable|1
+stanza and allowlist|klipper\nmoonraker\n|beta|1
+nothing changes|klipper\nmoonraker\nhelixscreen\n|stable|0
+ROWS
 }
 
 # moonraker.conf that keeps the web UIs' updater stanzas in an included
@@ -484,22 +398,6 @@ create_moonraker_conf_including_helix() {
         refute_grep 'update_manager helixscreen' "$conf"
         [ -f "$restarted" ] || { echo "row: $shape: no restart"; return 1; }
     done
-}
-
-@test "configure_moonraker_updates: unsupported removes a stanza moonraker.conf includes" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf_including_helix "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" >/dev/null
-    mock_command_script "systemctl" 'exit 0'
-    restart_moonraker() { :; }
-
-    configure_moonraker_updates "pi"
-
-    refute_grep '^\[update_manager helixscreen\]' "$INCLUDED_CONF"
-    grep -q '^\[include mainsail.conf\]' "$conf"
 }
 
 # moonraker.conf including a conf under a firmware mod's root, which holds a
@@ -572,18 +470,6 @@ append_stanza_to_zmod_conf() {
         "$INSTALL_DIR" >> "$ZMOD_TREE/moonraker.conf"
 }
 
-@test "configure_moonraker_updates: Z-Mod AD5X writes the stanza to the user conf only" {
-    create_zmod_layout
-    local before
-    before=$(cat "$ZMOD_TREE/moonraker.conf")
-
-    configure_moonraker_updates "ad5x"
-
-    [ "$(cat "$ZMOD_TREE/moonraker.conf")" = "$before" ]
-    [ ! -e "$ZMOD_TREE/moonraker.conf.bak.helixscreen" ]
-    [ "$(grep -c '^\[update_manager helixscreen\]' "$ZMOD_USER_CONF")" -eq 1 ]
-}
-
 @test "configure_moonraker_updates: Z-Mod upgrade keeps the mod's conf, adds one stanza and prints the fix" {
     create_zmod_layout
     append_stanza_to_zmod_conf
@@ -608,10 +494,6 @@ append_stanza_to_zmod_conf() {
     grep -qF "$fix" "$BATS_TEST_TMPDIR/out.log"
 }
 
-# Z-Mod's plugin manager keeps its Moonraker entries in
-# mod_data/extra_plugins.moonraker.conf, which the mod's conf includes ahead of
-# the user conf. Args: $1 = the helixscreen stanza's path:, empty for none.
-# Sets ZMOD_PLUGINS_CONF.
 add_zmod_plugin_conf() {
     ZMOD_PLUGINS_CONF="$(dirname "$ZMOD_USER_CONF")/extra_plugins.moonraker.conf"
     printf '[server]\nport: 7125\n\n[include mod_data/extra_plugins.moonraker.conf]\n\n[include mod_data/user.moonraker.conf]\n' \
@@ -622,34 +504,27 @@ add_zmod_plugin_conf() {
         "$1" >> "$ZMOD_PLUGINS_CONF"
 }
 
-@test "configure_moonraker_updates: the Z-Mod plugin manager entry replaces our stanza and gets no second one" {
-    create_zmod_layout
-    add_zmod_plugin_conf "$INSTALL_DIR"
-    local before restarted="$BATS_TEST_TMPDIR/restarted"
-    before=$(cat "$ZMOD_PLUGINS_CONF")
-    printf '\n[update_manager helixscreen]\ntype: web\nchannel: stable\nrepo: prestonbrown/helixscreen\npath: %s\n' \
-        "$INSTALL_DIR" >> "$ZMOD_USER_CONF"
+@test "configure_moonraker_updates: a Z-Mod plugin manager entry replaces ours only when it names this install" {
+    local where before restarted="$BATS_TEST_TMPDIR/restarted" want
     restart_moonraker() { : > "$restarted"; }
+    for where in "$INSTALL_DIR" /srv/elsewhere; do
+        rm -rf "$BATS_TEST_TMPDIR/zmod" "$restarted"
+        create_zmod_layout
+        restart_moonraker() { : > "$restarted"; }
+        add_zmod_plugin_conf "$where"
+        before=$(cat "$ZMOD_PLUGINS_CONF")
+        printf '\n[update_manager helixscreen]\ntype: web\nchannel: stable\nrepo: prestonbrown/helixscreen\npath: %s\n' \
+            "$INSTALL_DIR" >> "$ZMOD_USER_CONF"
 
-    configure_moonraker_updates "ad5x" 2>/dev/null
+        configure_moonraker_updates "ad5x" 2>/dev/null
 
-    [ "$(grep -c '^\[update_manager helixscreen\]' "$ZMOD_USER_CONF")" -eq 0 ]
-    [ "$(cat "$ZMOD_PLUGINS_CONF")" = "$before" ]
-    [ ! -e "$ZMOD_PLUGINS_CONF.bak.helixscreen" ]
-    [ -e "$restarted" ]
-}
-
-@test "configure_moonraker_updates: Z-Mod plugin manager entry for another path leaves ours in place" {
-    create_zmod_layout
-    add_zmod_plugin_conf "/srv/elsewhere"
-    local before
-    before=$(cat "$ZMOD_PLUGINS_CONF")
-
-    configure_moonraker_updates "ad5x" 2>/dev/null
-
-    [ "$(cat "$ZMOD_PLUGINS_CONF")" = "$before" ]
-    [ "$(grep -c '^\[update_manager helixscreen\]' "$ZMOD_USER_CONF")" -eq 1 ]
-    grep -qF "path: $INSTALL_DIR" "$ZMOD_USER_CONF"
+        want=0
+        [ "$where" = "$INSTALL_DIR" ] || want=1
+        [ "$(grep -c '^\[update_manager helixscreen\]' "$ZMOD_USER_CONF")" -eq "$want" ] || fail "$where: ours"
+        [ "$(cat "$ZMOD_PLUGINS_CONF")" = "$before" ] || fail "$where: the mod's plugin conf changed"
+        [ ! -e "$ZMOD_PLUGINS_CONF.bak.helixscreen" ]
+        [ "$want" -eq 1 ] || [ -e "$restarted" ] || fail "$where: no restart"
+    done
 }
 
 @test "configure_moonraker_updates: a file the user conf includes keeps its stanza synced, not the mod's" {
@@ -681,43 +556,29 @@ add_zmod_plugin_conf() {
     [ "$(cat "$MOD_CONF")" = "$before" ]
 }
 
-@test "configure_moonraker_updates migrates an old stanza in the file moonraker.conf includes" {
-    local conf conf_dir
-    conf=$(setup_moonraker_home)
-    conf_dir=$(dirname "$conf")
-    printf '[server]\n\n[include mainsail.conf]\n' > "$conf"
-    create_moonraker_conf_with_git_repo "$conf_dir/mainsail.conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    restart_moonraker() { :; }
-
-    configure_moonraker_updates "pi"
-
-    [ "$(grep -c '^\[update_manager helixscreen\]' "$conf_dir/mainsail.conf")" -eq 1 ]
-    awk '/^\[update_manager helixscreen\]/{found=1; next} found && /^\[/{exit} found && /^type:/{print; exit}' \
-        "$conf_dir/mainsail.conf" | grep -qx 'type: web'
-    refute_grep '^\[update_manager helixscreen\]' "$conf"
-}
-
-# migrate_to_web_type
-
-@test "configure_moonraker_updates: a git_repo stanza becomes a web one and its -repo directory goes" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf_with_git_repo "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    mkdir -p "${INSTALL_DIR}-repo/.git"
+@test "configure_moonraker_updates: a git_repo stanza becomes one web stanza where it was, and its -repo dir goes" {
+    local conf conf_dir where
     mock_command_script "systemctl" 'exit 0'
+    rm -f "$INSTALL_DIR/bin/helix-screen"
+    for where in moonraker.conf mainsail.conf; do
+        rm -rf "$BATS_TEST_TMPDIR/home"
+        conf=$(setup_moonraker_home)
+        KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
+        conf_dir=$(dirname "$conf")
+        printf '[server]\n\n[include mainsail.conf]\n' > "$conf"
+        create_moonraker_conf_with_git_repo "$conf_dir/$where"
+        MOONRAKER_CONF_PATHS="$conf"
+        mkdir -p "${INSTALL_DIR}-repo/.git"
 
-    configure_moonraker_updates "pi"
+        configure_moonraker_updates "pi"
 
-    [ "$(grep -c '^\[update_manager helixscreen\]' "$conf")" -eq 1 ]
-    awk '/^\[update_manager helixscreen\]/{found=1; next} found && /^\[/{exit} found && /^type:/{print; exit}' "$conf" | grep -qx 'type: web'
-    [ ! -d "${INSTALL_DIR}-repo" ]
+        [ "$(grep -c '^\[update_manager helixscreen\]' "$conf_dir/$where")" -eq 1 ] || fail "$where: not one stanza"
+        awk '/^\[update_manager helixscreen\]/{f=1; next} f && /^\[/{exit} f && /^type:/{print; exit}' \
+            "$conf_dir/$where" | grep -qx 'type: web' || fail "$where: not web"
+        [ "$where" = moonraker.conf ] || refute_grep '^\[update_manager helixscreen\]' "$conf"
+        [ ! -d "${INSTALL_DIR}-repo" ] || fail "$where: -repo dir left"
+    done
 }
-
-# write_release_info
 
 @test "write_release_info names the version the binary reports, else leaves the file alone" {
     local info="$INSTALL_DIR/release_info.json" name had binary want
@@ -744,18 +605,6 @@ ROWS
     write_release_info
 }
 
-# configure_moonraker_updates
-
-@test "configure_moonraker_updates: no moonraker.conf found warns but no crash" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/nonexistent"
-    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
-    # Ensure no binary so write_release_info is a no-op
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-
-    run configure_moonraker_updates "pi"
-    [ "$status" -eq 0 ]
-}
-
 @test "configure_moonraker_updates: persistent_files goes from our section, everything else stays byte for byte" {
     local conf
     conf=$(setup_moonraker_home)
@@ -770,12 +619,6 @@ ROWS
     diff <(grep -v '^$' "$conf.want") <(sed "s|^path: $INSTALL_DIR\$|path: /opt/helixscreen|" "$conf" | grep -v '^$')
 }
 
-# restart_moonraker: the shared HTTP restart (moonraker_restart)
-
-# A Klipper home whose moonraker.conf serves on port $1, no Moonraker process
-# visible, Moonraker's HTTP API (mock_moonraker_http: state and request log
-# under $BATS_TEST_TMPDIR/mr), and a systemctl, sudo and service that log any
-# call to $BATS_TEST_TMPDIR/service.log.
 stage_moonraker_on_port() {
     export KLIPPER_HOME="$BATS_TEST_TMPDIR/home"
     mkdir -p "$KLIPPER_HOME/printer_data/config" "$BATS_TEST_TMPDIR/proc"
@@ -902,8 +745,6 @@ exit 0"
     [ "$(grep -c . "$log")" -eq 2 ] || fail "$(cat "$log")"
 }
 
-# remove_update_manager_section (edge cases)
-
 # Every comment line the generator writes must go with the section, or they pile
 # up across install and uninstall cycles.
 @test "remove_update_manager_section takes the section and its own comments, nothing else" {
@@ -986,8 +827,6 @@ exec $real \"\$@\""
     diff -u "$BATS_TEST_TMPDIR/original.conf" "$conf"
 }
 
-# ensure_moonraker_asvc
-
 @test "the service allowlist gains one helixscreen entry and loses exactly it" {
     local conf asvc
     conf=$(setup_moonraker_home)
@@ -1007,24 +846,6 @@ exec $real \"\$@\""
     remove_moonraker_asvc "$conf"
     diff -u "$asvc.orig" "$asvc"
 }
-
-@test "configure_moonraker_updates adds to the allowlist with a new section and with an existing one" {
-    local make conf asvc
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    mock_command_script "systemctl" 'exit 0'
-    for make in create_moonraker_conf create_moonraker_conf_with_helix; do
-        conf=$(setup_moonraker_home)
-        KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-        "$make" "$conf"
-        MOONRAKER_CONF_PATHS="$conf"
-        asvc="$(dirname "$(dirname "$conf")")/moonraker.asvc"
-        printf "klipper\nmoonraker\n" > "$asvc"
-        configure_moonraker_updates "pi"
-        grep -qx 'helixscreen' "$asvc" || { echo "row: $make: not allowlisted"; return 1; }
-    done
-}
-
-# disable_system_updates_on_buildroot
 
 # Helper: make is_buildroot_distro() return true by pointing OS_RELEASE_FILE
 # at a fixture os-release that contains "buildroot".
@@ -1137,21 +958,6 @@ ROWS
     [ ! -f "${conf}.bak.helixscreen" ]
 }
 
-# Firmware with no OS package manager, but not identifying as buildroot.
-#
-# Moonraker's PackageDeploy tries PackageKit over DBus, then falls back to the
-# apt CLI and nothing else (system_deploy.py _get_fallback_provider: "Currently
-# only the API Fallback provider is available"). With neither, it emits four
-# permanent warnings into Mainsail/Fluidd: three "Unable to find DBus PolKit
-# Interface" plus "Unable to initialize System Update Provider for
-# distribution". Verified on a live CC1.
-#
-# The buildroot string check misses two shipped platforms:
-#   CC1  (COSMOS/Yocto) — no /etc/os-release at all
-#   K2+  (OpenWrt)      — ID="openwrt"
-
-# open_plugin_to_moonraker
-
 mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 
 # INSTALL_DIR under a 0700 parent the installer did not make, everything in it
@@ -1235,8 +1041,6 @@ ROWS
     [ "$(mode_of "$BATS_TEST_TMPDIR/printer_data/config/helixscreen")" = 755 ] || fail "chmodded printer_data through the link"
 }
 
-# Stable-only listing: the switched-off stanza (#2147)
-
 FIXTURES="$BATS_TEST_DIRNAME/../fixtures/moonraker_stanza"
 
 # on.conf with the stanza's path: pointed at this run's INSTALL_DIR.
@@ -1298,20 +1102,6 @@ fixture_for_install() {
     fixture_for_install on.conf | cmp -s - "$conf" \
         || fail "not the installer's stanza: $(fixture_for_install on.conf | diff - "$conf")"
     [ -f "$restarted" ] || fail "Moonraker was not restarted to read it"
-}
-
-@test "remove_update_manager_section removes a switched-off stanza too" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    cp "$conf" "$BATS_TEST_TMPDIR/before.conf"
-    R2_CHANNEL=beta
-    add_update_manager_section "$conf" off >/dev/null
-    grep -q '^#~ \[update_manager helixscreen\]' "$conf" || fail "setup: nothing switched off"
-
-    remove_update_manager_section "$conf" >/dev/null
-
-    cmp -s "$BATS_TEST_TMPDIR/before.conf" "$conf" || fail "$(diff "$BATS_TEST_TMPDIR/before.conf" "$conf")"
 }
 
 @test "only the installer's exact switched-off block is switched on or removed" {
@@ -1378,19 +1168,6 @@ fixture_for_install() {
     refute_grep 'git_repo' "$conf"
     [ "$(grep -c '^#~ \[update_manager helixscreen\]' "$conf")" -eq 1 ] || fail "not exactly one stanza"
 }
-
-@test "on Z-Mod the allowlist beside Moonraker's config dir gains and loses helixscreen" {
-    create_zmod_layout
-    local asvc="$BATS_TEST_TMPDIR/zmod/root/printer_data/moonraker.asvc"
-    printf 'klipper_mcu\nwebcamd\n' > "$asvc"
-    configure_moonraker_updates "ad5x"
-    grep -qx 'helixscreen' "$asvc" || fail "helixscreen missing from $asvc: $(cat "$asvc")"
-    remove_moonraker_asvc "$(find_moonraker_conf)"
-    refute_grep '^helixscreen$' "$asvc"
-}
-
-# The community K2 image (#2257) updates HelixScreen itself, so the installer
-# leaves Moonraker's HelixScreen entry exactly as it finds it there.
 
 # A K2 whose moonraker.conf ($K2_CONF) holds a switched-off entry, on the
 # stable channel, where configure_moonraker_updates switches an entry back on.

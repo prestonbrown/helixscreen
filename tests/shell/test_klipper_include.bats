@@ -1,13 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for the generic per-printer Klipper-config include mechanism (#986).
-# Exercises install_klipper_include_for_printer() in klipper_include.sh:
-#   - copies a bundled cfg to printer_data/config/helixscreen/<id>.cfg
-#   - adds a marker-guarded [include helixscreen/<id>.cfg] line to printer.cfg
-#   - is idempotent (running twice does not duplicate the include line)
-#   - a missing bundled cfg is a graceful no-op success
-#   - records both actions to the state file for uninstall
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

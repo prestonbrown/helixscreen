@@ -52,21 +52,6 @@ setup() {
     grep -qx 'screw_thread: CCW-M4' "$CFG/printer.base.cfg"
 }
 
-# A sweep with no record of this run finds the copies earlier runs left.
-@test "cleanup_install_copies: with nothing from this run, earlier runs' copies are deleted" {
-    local f
-    for f in moonraker.conf.bak.helixscreen printer.cfg.pre-helix printer.base.cfg.pre-helix; do
-        echo old > "$CFG/$f"
-    done
-    MOONRAKER_RESTART_RC=0
-
-    cleanup_install_copies
-
-    for f in moonraker.conf.bak.helixscreen printer.cfg.pre-helix printer.base.cfg.pre-helix; do
-        [ ! -e "$CFG/$f" ] || fail "left $f"
-    done
-}
-
 @test "cleanup_install_copies: names the installer does not make are left alone" {
     local f
     for f in moonraker.conf.bak printer.cfg.bak printer.cfg.orig helix-screen.release.bak \

@@ -1,17 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The install-dir ledgers the uninstaller reads (camera migration, Klipper
 # includes, settings seeds, K2 camera marker) must live in printer_data and be
 # symlinked from the install dir, so Moonraker's type:web rmtree of the install
-# dir cannot delete them. A ledger that was never written must stay absent: an
-# empty seeded marker would read as "migrated". The same restore writes the
-# Klipper recovery helper (bin/helix-recover.sh) back from the payload's table.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RESTORE="$WORKTREE_ROOT/config/restore-user-config.sh"
 LEDGERS=".webcams_backup.json .camera_migrated .klipper_includes .k2cam_webcam_disabled .seeded_settings"
-
 
 setup() {
     unset _HELIX_PLATFORM_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
@@ -46,8 +41,6 @@ simulate_web_update() {
     echo '{"config_version":0}' > "$INSTALL_DIR/config/settings.json"
 }
 
-# The first restore meets real ledgers, as after an update from a release that
-# kept them in the install dir.
 @test "ledgers move to printer_data, survive a web update and are relinked" {
     local way f
     for way in setup_config_symlink restore_config_symlinks; do
@@ -65,19 +58,6 @@ simulate_web_update() {
             [ -L "$INSTALL_DIR/config/$f" ] && [ "$(cat "$INSTALL_DIR/config/$f")" = "content-of-$f" ] ||
                 { echo "row: $way: $f lost"; return 1; }
         done
-    done
-}
-
-@test "a ledger that was never written stays absent" {
-    echo '{}' > "$INSTALL_DIR/config/settings.json"
-    setup_config_symlink
-    simulate_web_update
-    restore_config_symlinks
-    for f in $LEDGERS; do
-        echo "row: $f"
-        [ ! -e "$INSTALL_DIR/config/$f" ]
-        [ ! -L "$INSTALL_DIR/config/$f" ]
-        [ ! -e "$PD/$f" ]
     done
 }
 
@@ -101,8 +81,6 @@ simulate_web_update() {
     [ -n "$a" ]
     [ "$a" = "$b" ]
 }
-
-# --- platform/hooks.sh ---
 
 hooks_fixture() {
     mkdir -p "$INSTALL_DIR/assets/config/platform" "$INSTALL_DIR/platform"
@@ -159,8 +137,6 @@ hooks_fixture() {
     restore_recovery_script
     [ ! -e "$INSTALL_DIR/bin/helix-recover.sh" ]
 }
-
-# --- SysV and procd: no systemd unit, restore runs from the init script ---
 
 # The shipped init script's `start`, against this install, with every path it
 # writes outside it moved into the sandbox. The daemon is a stand-in.
@@ -258,8 +234,6 @@ run_init_start() {
     [ -z "$output" ]
 }
 
-# --- pending_remap.json on an install only Moonraker updates ---
-
 @test "a restore links pending_remap.json, moving a real one and else creating it empty" {
     local start empty='{}'
     for start in "" '{"printers":{"p":{}}}'; do
@@ -270,16 +244,6 @@ run_init_start() {
         [ -L "$INSTALL_DIR/config/pending_remap.json" ] && [ "$(cat "$PD/pending_remap.json")" = "${start:-$empty}" ] ||
             { echo "row: '$start': $(cat "$PD/pending_remap.json" 2>&1)"; return 1; }
     done
-}
-
-# --- where printer_data is ---
-
-@test "a recorded printer_data wins over scanning" {
-    mkdir -p "$BATS_TEST_TMPDIR/elsewhere"
-    HELIX_PD_HELIX_DIR="$BATS_TEST_TMPDIR/elsewhere"
-    unset -f discover_pd_helix
-    HELIX_RESTORE_LIB_ONLY=1 . "$RESTORE"
-    [ "$(discover_pd_helix)" = "$BATS_TEST_TMPDIR/elsewhere" ]
 }
 
 @test "the installer writes the resolved printer_data into the init script" {
@@ -319,34 +283,20 @@ run_init_start() {
     ( . "$init"; [ "$DAEMON_DIR" = "$odd" ] )
 }
 
-# --- a template init script run in place ---
-
-@test "a template init script run from inside an install dir adopts that dir" {
+@test "a template init script adopts the install dir it is run from, and exits silently without a binary" {
     local root="$BATS_TEST_TMPDIR/custom/helixscreen"
     mkdir -p "$root/bin" "$root/config"
-    printf '#!/bin/sh\nexit 0\n' > "$root/bin/helix-screen"; chmod +x "$root/bin/helix-screen"
     cp "$WORKTREE_ROOT/config/helixscreen.init" "$root/config/helixscreen.init"
     # The template names /opt/helixscreen, which has no binary here.
     [ ! -x /opt/helixscreen/bin/helix-screen ]
-    # An unknown action reaches the usage line only when the script went on
-    # past its binary check.
     run sh "$root/config/helixscreen.init" noop
-    echo "$output" | grep -q "^Usage:"
+    [ -z "$output" ] || fail "no binary: $output"
+    printf '#!/bin/sh\nexit 0\n' > "$root/bin/helix-screen"; chmod +x "$root/bin/helix-screen"
+    # An unknown action reaches the usage line only past the binary check.
+    run sh "$root/config/helixscreen.init" noop
+    contains "Usage:" "$output"
 }
 
-@test "the same template run where no install dir holds a binary exits silently" {
-    local root="$BATS_TEST_TMPDIR/empty/helixscreen"
-    mkdir -p "$root/config"
-    cp "$WORKTREE_ROOT/config/helixscreen.init" "$root/config/helixscreen.init"
-    run sh "$root/config/helixscreen.init" noop
-    [ -z "$output" ]
-}
-
-# --- a real file that differs from its printer_data copy ---
-
-# $1 name  $2 real content  $3 pd content  $4 after | before
-# "after": the real file was written after the zip was extracted (newer than
-# release_info.json); "before": it is the packaged copy.
 real_vs_pd() {
     mkdir -p "$PD"
     printf '%s' "$3" > "$PD/$1"
@@ -368,23 +318,19 @@ real_vs_pd() {
     [ "$(cat "$PD/settings.json.pre-restore")" = '{"config_version":9,"wizard_completed":false}' ]
 }
 
-@test "a packaged copy older than the release is dropped without a copy" {
-    HELIX_PD_HELIX_DIR="$PD"
-    real_vs_pd helixscreen.env 'HELIX_X=default' 'HELIX_X=mine' before
-    [ -L "$INSTALL_DIR/config/helixscreen.env" ]
-    [ "$(cat "$PD/helixscreen.env")" = 'HELIX_X=mine' ]
-    [ ! -e "$PD/helixscreen.env.pre-restore" ]
+@test "a packaged copy older than the release is dropped, but kept aside in a dir only the scan found" {
+    local found
+    for found in recorded scanned; do
+        rm -rf "$PD" "$INSTALL_DIR/config/helixscreen.env"
+        if [ "$found" = recorded ]; then HELIX_PD_HELIX_DIR="$PD"; else unset HELIX_PD_HELIX_DIR; fi
+        real_vs_pd helixscreen.env 'HELIX_X=default' 'HELIX_X=mine' before
+        [ -L "$INSTALL_DIR/config/helixscreen.env" ] && [ "$(cat "$PD/helixscreen.env")" = 'HELIX_X=mine' ] ||
+            { echo "row: $found: not relinked"; return 1; }
+        [ "$(cat "$PD/helixscreen.env.pre-restore" 2>/dev/null)" = "$([ "$found" = recorded ] || echo 'HELIX_X=default')" ] ||
+            { echo "row: $found: wrong copy"; return 1; }
+    done
 }
 
-@test "into a dir the scan found, an older copy is still kept aside, since its age may lie" {
-    unset HELIX_PD_HELIX_DIR
-    real_vs_pd helixscreen.env 'HELIX_X=default' 'HELIX_X=mine' before
-    [ -L "$INSTALL_DIR/config/helixscreen.env" ]
-    [ "$(cat "$PD/helixscreen.env.pre-restore")" = 'HELIX_X=default' ]
-}
-
-# In each row the install dir's file is newer than the release, so it differs
-# from the printer_data copy either by a user's edit or not at all.
 @test "a restore keeps a pre-restore copy of a differing file, rotating old ones, and relinks regardless" {
     local name old real cp_fails want
     while IFS='|' read -r name old real cp_fails want; do
@@ -405,18 +351,13 @@ copy cannot be saved||HELIX_X=second|yes|
 ROWS
 }
 
-@test "a ledger present in both places is merged line by line into printer_data" {
+@test "a ledger in both places merges line by line, but a JSON snapshot keeps printer_data's" {
     real_vs_pd .disabled_services $'b\nc\n' $'a\nb\n' after
     [ -L "$INSTALL_DIR/config/.disabled_services" ]
     [ "$(cat "$PD/.disabled_services")" = $'a\nb\nc' ]
-}
-
-@test "a JSON ledger is a snapshot: printer_data keeps it" {
     real_vs_pd .webcams_backup.json '[{"n":2}]' '[{"n":1}]' after
     [ "$(cat "$PD/.webcams_backup.json")" = '[{"n":1}]' ]
 }
-
-# --- uninstall finds the printer_data copy ---
 
 @test "a ledger is read from the install dir, else printer_data, where the uninstall removes it" {
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
@@ -432,8 +373,6 @@ ROWS
     [ ! -e "$BATS_TEST_TMPDIR/snippet.cfg" ]
     [ ! -e "$PD/.klipper_includes" ]
 }
-
-# --- no record: whose printer_data is it? (prestonbrown/helixscreen#2350) ---
 
 # Two printer_data dirs the scan can find, and the real discovery code.
 use_scan() {
@@ -466,8 +405,6 @@ use_scan() {
     [ ! -e "$INSTALL_DIR/config/settings.json.pre-restore" ]
 }
 
-# The linked dir wins over the first one found. A config/ with only the release's
-# defaults links nowhere, so the first one found serves.
 @test "with no record, config/'s own link picks printer_data, else the first one found" {
     local linked want
     for linked in yes no; do

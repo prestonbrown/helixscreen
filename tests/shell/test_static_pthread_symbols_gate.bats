@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/check_static_pthread_symbols.sh fails a static glibc binary whose nm map
 # lacks a pthread function libstdc++ reaches weakly, and mk/cross.mk names each one
 # with -Wl,-u on such a target and runs the check at its `symbols` step (#2252).
