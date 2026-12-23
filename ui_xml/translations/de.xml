@@ -1121,7 +1121,6 @@
   <translation tag="Choose display language" de="Anzeigesprache wählen"/>
   <translation tag="Choose head" de="Kopf wählen"/>
   <translation tag="Choose how frames are captured during printing" de="Wählen Sie, wie Bilder während des Drucks aufgenommen werden"/>
-  <translation tag="Choose rendering mode for G-code visualization" de="Darstellungsmodus für G-Code-Visualisierung wählen"/>
   <translation tag="Choose rendering mode for bed mesh visualization" de="Darstellungsmodus für Bettnetz-Visualisierung wählen"/>
   <translation tag="Choose sound style" de="Klangstil auswählen"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." de="Wählen Sie das Modell, das zu Ihrem Drucker passt. Dies legt fest, welche Druckmakros, Lüfterrollen und welches Kalibrierungsverhalten HelixScreen verwendet."/>
@@ -2639,6 +2638,7 @@
   <translation tag="How many labels to print" de="Wie viele Etiketten drucken"/>
   <translation tag="How much a load pushes through the nozzle" de="Wie viel ein Ladevorgang durch die Düse drückt"/>
   <translation tag="How progress bars are drawn" de="Wie Fortschrittsbalken gezeichnet werden"/>
+  <translation tag="How the G-code preview is drawn. K1 printers show the thumbnail during a print." de="So wird die G-Code-Vorschau gezeichnet. K1-Drucker zeigen während des Drucks das Vorschaubild."/>
   <translation tag="How the Jog tab arranges its buttons" de="Wie der Verfahren-Tab seine Tasten anordnet"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." de="Wie die Achsen des Druckers angetrieben werden, so wie die Klipper-Konfiguration es angibt. HelixScreen entscheidet damit, wie das Homing funktioniert und welche Riemen- und Bewegungswerkzeuge passen."/>
   <translation tag="How the toolhead icon appears" de="Darstellung des Toolhead-Symbols"/>
