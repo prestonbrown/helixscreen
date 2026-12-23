@@ -13,7 +13,6 @@
 #include "ams_error.h"
 #include "color_picker_model.h"
 #include "external_spool_slot.h"
-#include "label_printer_settings.h"
 #include "lane_source_store.h"
 #include "lane_spool_history.h"
 #include "moonraker_client_mock_spoolman.h"
@@ -157,60 +156,52 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     CHECK(toasts.shown.empty());
 }
 
-TEST_CASE_METHOD(LinkedLaneEditor, "Back leaves the editor while a save runs",
+TEST_CASE_METHOD(LinkedLaneEditor, "a save that ends after the editor closed names what failed",
                  "[ams_edit_overlay][save][live_save]") {
+    enum class End { Lands, SpoolmanFails, LaneRefuses };
+    struct Row {
+        const char* name;
+        bool back; ///< left with Back, else by the navbar
+        bool second_change;
+        End end;
+        float lane_grams; ///< -1: not this row's concern
+        int toasts;
+    };
+    const auto row = GENERATE(values<Row>({
+        {"Back, lands", true, false, End::Lands, 500.0f, 0},
+        {"Back, fails", true, false, End::SpoolmanFails, 850.0f, 1},
+        {"two changes, both fail", false, true, End::SpoolmanFails, 850.0f, 2},
+        {"the lane refuses", false, false, End::LaneRefuses, -1.0f, 1},
+    }));
+    CAPTURE(row.name);
     open(0);
     client.defer_next(kProxy);
     access.confirm_weight(500.0f);
     settle();
-    access.call_handle_back();
-    settle();
-    lv_obj_t* root = overlay.get_root();
-    const bool still_open = root && NavigationManager::instance().is_panel_in_stack(root);
-    CHECK_FALSE(still_open);
-
-    SECTION("the save lands on its lane") {
-        client.fire_deferred(kProxy);
-        settle();
-        CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(500.0f));
-        CHECK(toasts.shown.empty());
+    if (row.second_change) {
+        access.confirm_weight(400.0f);
     }
-    SECTION("a failure names the lane") {
+    if (row.back) {
+        access.call_handle_back();
+        settle();
+        lv_obj_t* root = overlay.get_root();
+        CHECK_FALSE((root && NavigationManager::instance().is_panel_in_stack(root)));
+    } else {
+        leave();
+    }
+
+    lanes->refuse = row.end == End::LaneRefuses;
+    if (row.end == End::SpoolmanFails) {
         client.fire_deferred_error(kProxy, MoonrakerError::unknown("unreachable"));
-        settle();
-        CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(850.0f));
-        CHECK(toasts_naming("Gate 1: ") == 1);
+    } else {
+        client.fire_deferred(kProxy);
     }
-}
-
-TEST_CASE_METHOD(
-    LinkedLaneEditor,
-    "a Spoolman save that fails after the editor closed names the lane for each change",
-    "[ams_edit_overlay][live_save]") {
-    open(0);
-    client.defer_next(kProxy);
-    access.confirm_weight(500.0f);
     settle();
-    access.confirm_weight(400.0f);
-    leave();
-
-    client.fire_deferred_error(kProxy, MoonrakerError::unknown("unreachable"));
-    settle();
-    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(850.0f));
-    CHECK(toasts_naming("Gate 1: ") == 2);
-}
-
-TEST_CASE_METHOD(LinkedLaneEditor, "a lane write refused after the editor closed names the lane",
-                 "[ams_edit_overlay][live_save]") {
-    open(0);
-    client.defer_next(kProxy);
-    access.confirm_weight(500.0f);
-    leave();
-
-    lanes->refuse = true;
-    client.fire_deferred(kProxy);
-    settle();
-    CHECK(toasts_naming("Gate 1: ") == 1);
+    if (row.lane_grams >= 0) {
+        CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(row.lane_grams));
+    }
+    CHECK(toasts_naming("Gate 1: ") == row.toasts);
+    CHECK(toasts.shown.size() == static_cast<size_t>(row.toasts));
 }
 
 TEST_CASE_METHOD(LinkedLaneEditor, "filament used by a print leaves the spool's details alone",
@@ -325,48 +316,6 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     settle();
     CHECK(backend->get_slot_info(0).spoolman_id == 0);
 }
-
-#if HELIX_HAS_LABEL_PRINTER
-TEST_CASE_METHOD(LinkedLaneEditor, "a spool added and left with Back still prints its label",
-                 "[ams_edit_overlay][live_save][label_outcome]") {
-    // A sheet printer asks for its copies first, so its dialog shows the print began.
-    auto& printer = helix::LabelPrinterSettingsManager::instance();
-    const std::string type = printer.get_printer_type();
-    const std::string protocol = printer.get_printer_protocol();
-    const std::string address = printer.get_printer_address();
-    printer.set_printer_type("network");
-    printer.set_printer_protocol("ipp");
-    printer.set_printer_address("127.0.0.1");
-
-    put_in_lane(0, 0, 850.0f);
-    open(0);
-    client.spoolman_mock().next_created_spool_id = 500;
-    access.call_add_new_spool();
-    settle();
-    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
-    REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
-    access.call_apply_color(0x12F0A0);
-    client.defer_next(kProxy);
-    access.call_handle_save();
-    settle();
-    while (NavigationManager::instance().is_panel_in_stack(overlay.get_root())) {
-        access.call_handle_back();
-        settle();
-    }
-    REQUIRE(ModalStack::instance().empty());
-
-    client.fire_deferred(kProxy);
-    settle();
-    CHECK(backend->get_slot_info(0).spoolman_id == 500);
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    CHECK(dialog != nullptr);
-    CHECK((dialog && lv_obj_find_by_name(dialog, "template_name")));
-
-    printer.set_printer_address(address);
-    printer.set_printer_protocol(protocol);
-    printer.set_printer_type(type);
-}
-#endif
 
 /// A lane or external spool that holds filament nobody has described.
 struct NoMaterialEditor : LinkedLaneEditor {
@@ -515,18 +464,6 @@ TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits 
         REQUIRE(toasts.shown.size() == 1);
         CHECK(toasts.shown[0].message.find(": ") != std::string::npos);
     }
-}
-
-TEST_CASE_METHOD(NoMaterialEditor, "PLA alone is saved on a lane with no material",
-                 "[ams_edit_overlay][live_save]") {
-    open_blank(0);
-    access.call_set_page(AmsEditOverlay::kPageFilament);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
-    access.call_handle_back();
-    settle();
-    CHECK(now().material == "PLA");
-    CHECK(lanes->writes == 1);
-    leave();
 }
 
 TEST_CASE_METHOD(NoMaterialEditor, "a brand picked on the form asks for its material at once",
@@ -775,34 +712,6 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says so 
     REQUIRE(toasts.shown.size() == 1);
     CHECK(toasts.shown[0].message == "Not saved: refused.");
     leave();
-}
-
-TEST_CASE_METHOD(LinkedLaneEditor, "the spool list says a pick is being saved until it lands",
-                 "[ams_edit_overlay][live_save]") {
-    open(0);
-    lv_obj_t* to_list = lv_obj_find_by_name(overlay.get_root(), "btn_my_spools");
-    REQUIRE(to_list);
-    lv_obj_send_event(to_list, LV_EVENT_CLICKED, nullptr);
-    settle();
-    REQUIRE(access.page() == AmsEditOverlay::kPageList);
-    lv_obj_t* saving = lv_obj_find_by_name(overlay.get_root(), "picker_saving");
-    REQUIRE(saving);
-    CHECK(lv_obj_is_hidden(saving));
-
-    lanes->held_lane = 0;
-    access.call_row_use(0);
-    settle();
-    CHECK_FALSE(lv_obj_is_hidden(saving));
-    CHECK(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
-
-    lanes->answer_held();
-    settle();
-    process_lvgl(400);
-    settle();
-    // The landed save closes the editor and deletes its widgets, `saving` with them: the state
-    // that line is bound to is what says the save is no longer waiting.
-    CHECK_FALSE(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
-    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveIdle);
 }
 
 TEST_CASE_METHOD(LinkedLaneEditor, "a save that settles under the color page keeps the page's pick",

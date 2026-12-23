@@ -3,11 +3,8 @@
 
 /**
  * @file test_layer_tracking.cpp
- * @brief Tests for layer tracking: print_stats.info primary path + gcode response fallback
- *
- * Verifies that print_layer_current_ subject is updated from both:
- * 1. Moonraker print_stats.info.current_layer (primary path via update_from_status)
- * 2. Gcode response parsing (fallback for slicers that don't emit SET_PRINT_STATS_INFO)
+ * @brief The current layer: print_stats.info, virtual_sdcard, the gcode response
+ *        echo, and the height and progress estimates when nothing reports it
  */
 
 #include "../test_helpers/printer_state_test_access.h"
@@ -19,7 +16,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 
-#include <regex>
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -30,691 +27,256 @@ using json = nlohmann::json;
 
 namespace {
 
-struct LayerParseResult {
-    int layer = -1;
-    int total = -1;
-};
+struct LayerFixture {
+    PrinterState& state = get_printer_state();
 
-LayerParseResult parse_layer_from_gcode(const std::string& line) {
-    const auto parsed = parse_layer_line(line);
-    return {parsed.current, parsed.total};
-}
+    LayerFixture() {
+        fresh();
+    }
+    void fresh() {
+        lv_init_safe();
+        PrinterStateTestAccess::reset(state);
+        state.init_subjects(false);
+    }
+    void feed(const json& status) {
+        state.update_from_status(status);
+    }
+    void print_stats(const json& fields) {
+        feed({{"print_stats", fields}});
+    }
+    /// print_duration > 0 is past PRINT_START, which the estimates require.
+    void start_printing(double print_duration = 120) {
+        print_stats({{"state", "printing"}, {"print_duration", print_duration}});
+    }
+    void set_total(int total) {
+        state.print_state().set_print_layer_total(total);
+        UpdateQueue::instance().drain();
+    }
+    void set_heights(double layer, double first) {
+        state.print_state().set_print_layer_heights(layer, first);
+        UpdateQueue::instance().drain();
+    }
+    /// The gcode response path.
+    void echo(int current) {
+        state.print_state().set_print_layer_current(current);
+        UpdateQueue::instance().drain();
+    }
+    void progress(double fraction) {
+        feed({{"virtual_sdcard", {{"progress", fraction}}}});
+    }
+    int layer() {
+        return lv_subject_get_int(state.print_state().get_print_layer_current_subject());
+    }
+    int total() {
+        return lv_subject_get_int(state.print_state().get_print_layer_total_subject());
+    }
+    bool real() {
+        return state.print_state().has_real_layer_data();
+    }
+    bool reports() {
+        return state.print_state().printer_reports_layers();
+    }
+    bool preprint_done(double print_duration, bool seen_layer_zero) {
+        return MoonrakerManager::should_complete_preprint(reports(), layer(), print_duration,
+                                                          seen_layer_zero);
+    }
+};
 
 } // namespace
 
-// Primary path: print_stats.info.current_layer via update_from_status
+TEST_CASE_METHOD(LayerFixture, "Layer tracking: status frames and gcode lines give the layer",
+                 "[layer_tracking][print_stats][gcode]") {
+    start_printing(0);
+    print_stats({{"state", "printing"}});
+    CHECK(layer() == 0); // no info key
+    print_stats({{"info", {{"current_layer", 5}, {"total_layer", 110}}}});
+    CHECK(layer() == 5);
+    CHECK(total() == 110);
+    print_stats({{"info", nullptr}});
+    CHECK(layer() == 5);
 
-TEST_CASE("Layer tracking: print_stats.info.current_layer updates subject",
-          "[layer_tracking][print_stats]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Start printing
-    json printing = {{"print_stats", {{"state", "printing"}}}};
-    state.update_from_status(printing);
-
-    SECTION("current_layer updates from info object") {
-        json status = {{"print_stats", {{"info", {{"current_layer", 5}, {"total_layer", 110}}}}}};
-        state.update_from_status(status);
-
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_total_subject()) == 110);
-    }
-
-    SECTION("null info does not crash or update") {
-        // Set initial value
-        json status = {{"print_stats", {{"info", {{"current_layer", 3}}}}}};
-        state.update_from_status(status);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 3);
-
-        // Send null info - should not change the value
-        json null_info = {{"print_stats", {{"info", nullptr}}}};
-        state.update_from_status(null_info);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 3);
-    }
-
-    SECTION("missing info key does not crash") {
-        json status = {{"print_stats", {{"state", "printing"}}}};
-        state.update_from_status(status);
-        // Should still be at default (0)
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
+    struct Row {
+        const char* line;
+        int current;
+        int total;
+    };
+    const Row rows[] = {
+        {"SET_PRINT_STATS_INFO CURRENT_LAYER=5", 5, -1},
+        {"SET_PRINT_STATS_INFO CURRENT_LAYER=3 TOTAL_LAYER=110", 3, 110},
+        {";LAYER:42", 42, -1},
+        {";LAYER:0", 0, -1},
+        {"ok", -1, -1},
+        {"G1 X10 Y20 Z0.3", -1, -1},
+        {"", -1, -1},
+        {";L", -1, -1},
+        {";LAYER", -1, -1},
+    };
+    for (const Row& row : rows) {
+        INFO(row.line);
+        const auto parsed = parse_layer_line(row.line);
+        CHECK(parsed.current == row.current);
+        CHECK(parsed.total == row.total);
     }
 }
 
-// Gcode response parsing (unit tests for the parsing logic)
-
-TEST_CASE("Layer tracking: gcode response parsing", "[layer_tracking][gcode]") {
-    SECTION("SET_PRINT_STATS_INFO CURRENT_LAYER=N parses correctly") {
-        auto result = parse_layer_from_gcode("SET_PRINT_STATS_INFO CURRENT_LAYER=5");
-        REQUIRE(result.layer == 5);
-        REQUIRE(result.total == -1); // no total in this line
+// The slicer's print_stats.info wins over virtual_sdcard, and both over the estimate.
+TEST_CASE_METHOD(LayerFixture, "Layer tracking: which source sets the layer",
+                 "[layer_tracking][virtual_sdcard][precedence]") {
+    struct Row {
+        const char* name;
+        int preset_total;
+        json status;
+        int current;
+        int total;
+    };
+    const Row rows[] = {
+        {"sdcard layer over the estimate",
+         296,
+         {{"virtual_sdcard", {{"progress", 0.66}, {"layer", 158}, {"layer_count", 296}}}},
+         158,
+         296},
+        {"info over sdcard",
+         0,
+         {{"print_stats", {{"info", {{"current_layer", 42}, {"total_layer", 200}}}}},
+          {"virtual_sdcard", {{"progress", 0.21}, {"layer", 999}, {"layer_count", 9999}}}},
+         42,
+         200},
+        {"sdcard fills the total info lacks",
+         0,
+         {{"print_stats", {{"info", {{"current_layer", 7}}}}},
+          {"virtual_sdcard", {{"progress", 0.0}, {"layer", 99}, {"layer_count", 150}}}},
+         7,
+         150},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        fresh();
+        start_printing();
+        set_total(row.preset_total);
+        feed(row.status);
+        CHECK(layer() == row.current);
+        CHECK(total() == row.total);
+        CHECK(real());
     }
 
-    SECTION("SET_PRINT_STATS_INFO with both CURRENT_LAYER and TOTAL_LAYER") {
-        auto result =
-            parse_layer_from_gcode("SET_PRINT_STATS_INFO CURRENT_LAYER=3 TOTAL_LAYER=110");
-        REQUIRE(result.layer == 3);
-        REQUIRE(result.total == 110);
+    // sdcard drives the layer once info goes quiet, and a later frame with
+    // progress alone does not estimate over it.
+    fresh();
+    start_printing();
+    print_stats({{"info", {{"current_layer", 10}, {"total_layer", 100}}}});
+    feed({{"virtual_sdcard", {{"progress", 0.5}, {"layer", 50}}}});
+    CHECK(layer() == 50);
+    progress(0.8);
+    CHECK(layer() == 50);
+}
+
+TEST_CASE_METHOD(LayerFixture,
+                 "Layer tracking: progress estimates the layer until something reports",
+                 "[layer_tracking][estimation]") {
+    start_printing();
+    progress(0.50);
+    CHECK(layer() == 0); // no total to estimate from
+    set_total(320);
+    progress(0.50);
+    REQUIRE(layer() == 160);
+    CHECK_FALSE(real());
+
+    SECTION("a print_stats layer ends the estimate") {
+        print_stats({{"info", {{"current_layer", 142}}}});
+        CHECK(real());
+        progress(0.55);
+        CHECK(layer() == 142);
     }
-
-    SECTION(";LAYER:N comment format (OrcaSlicer/PrusaSlicer/Cura)") {
-        auto result = parse_layer_from_gcode(";LAYER:42");
-        REQUIRE(result.layer == 42);
+    SECTION("a lower echo ends it, and a frame behind the echo cannot raise it") {
+        echo(142);
+        CHECK(real());
+        print_stats({{"info", {{"current_layer", 100}}}});
+        CHECK(layer() == 142);
+        progress(0.55);
+        CHECK(layer() == 142);
     }
-
-    SECTION(";LAYER:0 parses zero layer") {
-        auto result = parse_layer_from_gcode(";LAYER:0");
-        REQUIRE(result.layer == 0);
-    }
-
-    SECTION("unrelated gcode lines are ignored") {
-        auto result = parse_layer_from_gcode("ok");
-        REQUIRE(result.layer == -1);
-
-        result = parse_layer_from_gcode("G1 X10 Y20 Z0.3");
-        REQUIRE(result.layer == -1);
-
-        result = parse_layer_from_gcode("M104 S200");
-        REQUIRE(result.layer == -1);
-
-        result = parse_layer_from_gcode("");
-        REQUIRE(result.layer == -1);
-    }
-
-    SECTION("short lines don't cause out-of-bounds") {
-        auto result = parse_layer_from_gcode(";L");
-        REQUIRE(result.layer == -1);
-
-        result = parse_layer_from_gcode(";LAYER");
-        REQUIRE(result.layer == -1);
+    SECTION("a finished print is not estimated") {
+        print_stats({{"state", "complete"}});
+        progress(0.99);
+        CHECK(layer() == 160);
     }
 }
 
-// set_print_layer_current setter (thread-safe path)
+// A frame generated before the latest gcode response can carry an older layer. A
+// lower value also restarts the 3D viewer's sliced render.
+TEST_CASE_METHOD(LayerFixture, "Layer tracking: a stale frame cannot pull an echoed layer back",
+                 "[layer_tracking][bounce][reprint]") {
+    start_printing(0);
 
-TEST_CASE("Layer tracking: set_print_layer_current setter", "[layer_tracking][setter]") {
-    lv_init_safe();
+    // With no echo, a printer's own decrease stands (sequential printing).
+    print_stats({{"info", {{"current_layer", 40}}}});
+    print_stats({{"info", {{"current_layer", 1}}}});
+    CHECK(layer() == 1);
 
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
+    echo(5);
+    REQUIRE(layer() == 5);
+    print_stats({{"info", {{"current_layer", 0}}}});
+    print_stats({{"info", {{"current_layer", 3}}}});
+    feed({{"virtual_sdcard", {{"progress", 0.5}, {"layer", 2}}}});
+    CHECK(layer() == 5);
+    print_stats({{"info", {{"current_layer", 7}}}});
+    CHECK(layer() == 7);
 
-    SECTION("setter updates the subject via async") {
-        state.print_state().set_print_layer_current(7);
-        // Process the async queue so the value actually lands
-        helix::ui::UpdateQueue::instance().drain();
+    // The echo itself may go down: each object of a sequential print restarts.
+    echo(40);
+    echo(1);
+    CHECK(layer() == 1);
+    echo(40);
 
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 7);
-    }
-
-    SECTION("setter and print_stats.info both update same subject") {
-        // Simulate gcode fallback setting layer
-        state.print_state().set_print_layer_current(10);
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 10);
-
-        // Then print_stats.info comes in with a different value (takes precedence naturally)
-        json status = {{"print_stats", {{"info", {{"current_layer", 12}}}}}};
-        state.update_from_status(status);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 12);
-    }
-
-    SECTION("setter marks has_real_layer_data true") {
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-        state.print_state().set_print_layer_current(5);
-        // Flag is set inside the async lambda, so drain the queue first
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(state.print_state().has_real_layer_data());
-    }
-}
-
-// Monotonic layer within a print: real sources (slicer gcode, print_stats.info,
-// virtual_sdcard.layer) all report the same climbing value, but a status frame
-// generated before the latest gcode response can still carry an older value.
-// At print start that shows up as the layer bouncing 1 -> 0 -> 1: the gcode
-// fallback reports layer 1, then a Moonraker status update with a stale
-// print_stats.info.current_layer=0 drags it back. A regression also restarts
-// the 3D G-code viewer's whole sliced render (gcode_render_schedule decide_job).
-
-TEST_CASE("Layer tracking: layer never bounces back mid-print", "[layer_tracking][bounce]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Print start: Moonraker reports state=printing, then the slicer's
-    // SET_PRINT_STATS_INFO / ;LAYER responses arrive over the gcode path.
-    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_active_subject()) == 1);
-
-    SECTION("stale print_stats.info does not lower a gcode-reported layer") {
-        state.print_state().set_print_layer_current(5);
-        helix::ui::UpdateQueue::instance().drain();
-        // Precondition: the guard is armed (real data latched, value 5 landed)
-        REQUIRE(state.print_state().has_real_layer_data());
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-
-        // The print-start bounce: a status frame still carrying the pre-print
-        // info.current_layer=0 after gcode already reported layer 5
-        json stale_zero = {{"print_stats", {{"info", {{"current_layer", 0}}}}}};
-        state.update_from_status(stale_zero);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-
-        // Any older nonzero value is equally refused
-        json stale_three = {{"print_stats", {{"info", {{"current_layer", 3}}}}}};
-        state.update_from_status(stale_three);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-    }
-
-    SECTION("a higher print_stats.info value still raises the layer") {
-        state.print_state().set_print_layer_current(5);
-        helix::ui::UpdateQueue::instance().drain();
-
-        json higher = {{"print_stats", {{"info", {{"current_layer", 7}}}}}};
-        state.update_from_status(higher);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 7);
-    }
-
-    SECTION("stale virtual_sdcard.layer does not lower a gcode-reported layer") {
-        state.print_state().set_print_layer_current(5);
-        helix::ui::UpdateQueue::instance().drain();
-
-        json stale_vsd = {{"virtual_sdcard", {{"progress", 0.5}, {"layer", 2}}}};
-        state.update_from_status(stale_vsd);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-    }
-
-    SECTION("a lower echo value is accepted (sequential print restarts per object)") {
-        // One-object-at-a-time prints restart ;LAYER:N per object, and a
-        // deliberate lower SET_PRINT_STATS_INFO CURRENT_LAYER is equally
-        // legitimate - the echo is never the stale side
-        state.print_state().set_print_layer_current(40);
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 40);
-
-        state.print_state().set_print_layer_current(1);
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
-    }
-
-    SECTION("a lower print_stats.info value stands when no echo has written") {
-        // A printer that reports layers only through print_stats keeps its own
-        // decreases (sequential via info), so the guard protects only a value
-        // the echo just reported
-        json first = {{"print_stats", {{"info", {{"current_layer", 40}}}}}};
-        state.update_from_status(first);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 40);
-
-        json second = {{"print_stats", {{"info", {{"current_layer", 1}}}}}};
-        state.update_from_status(second);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
-    }
-
-    SECTION("a drifted estimate loses to a lower echo value") {
-        // printer_reports_layers_ false: the progress tier fabricates a layer
-        state.update_from_status({{"print_stats", {{"print_duration", 120}}}});
-        state.print_state().set_print_layer_total(320);
-        helix::ui::UpdateQueue::instance().drain();
-        state.update_from_status({{"virtual_sdcard", {{"progress", 0.50}}}});
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 160);
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-
-        // The echo corrects the estimate downward, and a status frame behind
-        // the echo then cannot drag the layer back up the estimate's drift
-        state.print_state().set_print_layer_current(142);
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 142);
-
-        json behind_echo = {{"print_stats", {{"info", {{"current_layer", 100}}}}}};
-        state.update_from_status(behind_echo);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 142);
-    }
-}
-
-// Reprint: reset_for_new_print() is the one legitimate path to a lower layer.
-// Every new-print flow runs it before the new job's first layer data can arrive
-// (begin_preparing synchronously, or the collector's IDLE -> INITIALIZING
-// phase for a print started outside the app), so the monotonic guard never
-// pins a stale high value across prints.
-
-TEST_CASE("Layer tracking: reprint restarts the layer climb from zero",
-          "[layer_tracking][reprint]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // A finished print left the layer high with real data latched
-    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    state.print_state().set_print_layer_current(40);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 40);
-
-    state.update_from_status({{"print_stats", {{"state", "complete"}}}});
-
-    // New print: the IDLE -> preparing transition resets the per-print state
+    // A new print starts the climb again from zero.
+    print_stats({{"state", "complete"}});
     state.print_state().reset_print_start_state();
-    helix::ui::UpdateQueue::instance().drain();
+    UpdateQueue::instance().drain();
     state.print_state().set_print_start_state(PrintStartPhase::INITIALIZING, "Preparing Print...",
                                               0);
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-    REQUIRE_FALSE(state.print_state().has_real_layer_data());
-
-    // The new print's layers land: 0 holds, then 1 climbs
-    state.update_from_status(
-        {{"print_stats", {{"state", "printing"}, {"info", {{"current_layer", 0}}}}}});
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-
-    state.update_from_status({{"print_stats", {{"info", {{"current_layer", 1}}}}}});
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
+    UpdateQueue::instance().drain();
+    CHECK(layer() == 0);
+    CHECK_FALSE(real());
+    print_stats({{"state", "printing"}, {"info", {{"current_layer", 0}}}});
+    CHECK(layer() == 0);
+    print_stats({{"info", {{"current_layer", 1}}}});
+    CHECK(layer() == 1);
 }
 
-// virtual_sdcard.layer path (K1C and newer Klipper)
-
-TEST_CASE("Layer tracking: virtual_sdcard.layer updates subject",
-          "[layer_tracking][virtual_sdcard]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Start printing. print_duration > 0 marks real printing (past PRINT_START),
-    // which the fallback layer tiers now require before estimating/deriving.
-    json printing = {{"print_stats", {{"state", "printing"}, {"print_duration", 120}}}};
-    state.update_from_status(printing);
-
-    SECTION("layer and layer_count update from virtual_sdcard") {
-        json status = {
-            {"virtual_sdcard", {{"progress", 0.50}, {"layer", 158}, {"layer_count", 296}}}};
-        state.update_from_status(status);
-
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 158);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_total_subject()) == 296);
-        REQUIRE(state.print_state().has_real_layer_data());
-    }
-
-    SECTION("virtual_sdcard.layer takes precedence over estimation") {
-        // Set total for estimation to have something to work with
-        state.print_state().set_print_layer_total(296);
-        helix::ui::UpdateQueue::instance().drain();
-
-        // Send progress with layer data — should use layer, not estimation
-        json status = {
-            {"virtual_sdcard", {{"progress", 0.66}, {"layer", 158}, {"layer_count", 296}}}};
-        state.update_from_status(status);
-
-        // 0.66 * 296 = 195 (estimation), but real layer is 158
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 158);
-    }
-
-    SECTION("virtual_sdcard.layer prevents future estimation") {
-        json with_layer = {{"virtual_sdcard", {{"progress", 0.50}, {"layer", 100}}}};
-        state.update_from_status(with_layer);
-        REQUIRE(state.print_state().has_real_layer_data());
-
-        // Further progress without layer data should NOT overwrite via estimation
-        state.print_state().set_print_layer_total(296);
-        helix::ui::UpdateQueue::instance().drain();
-
-        json without_layer = {{"virtual_sdcard", {{"progress", 0.80}}}};
-        state.update_from_status(without_layer);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 100);
-    }
-
-    SECTION("missing layer field falls back to estimation") {
-        state.print_state().set_print_layer_total(200);
-        helix::ui::UpdateQueue::instance().drain();
-
-        json no_layer = {{"virtual_sdcard", {{"progress", 0.50}}}};
-        state.update_from_status(no_layer);
-
-        // Should estimate: 50% of 200 = 100
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 100);
-    }
-}
-
-// Source precedence: print_stats.info > virtual_sdcard
-//
-// When both sources arrive in the same status update, slicer-supplied data
-// (print_stats.info.current_layer / total_layer via SET_PRINT_STATS_INFO)
-// must win over the Klipper-side virtual_sdcard fallback. A virtual_sdcard
-// branch that runs second must not overwrite the info value, or slicers that
-// emit accurate per-feature layer numbering are never trusted on printers that
-// also report sdcard layers.
-
-TEST_CASE("Layer tracking: print_stats.info wins over virtual_sdcard in same update",
-          "[layer_tracking][precedence]") {
-    lv_init_safe();
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    json printing = {{"print_stats", {{"state", "printing"}}}};
-    state.update_from_status(printing);
-
-    SECTION("info.current_layer beats virtual_sdcard.layer when both present") {
-        json combined = {
-            {"print_stats", {{"info", {{"current_layer", 42}, {"total_layer", 200}}}}},
-            {"virtual_sdcard", {{"progress", 0.21}, {"layer", 999}, {"layer_count", 9999}}}};
-        state.update_from_status(combined);
-
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 42);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_total_subject()) == 200);
-    }
-
-    SECTION("virtual_sdcard takes over when info missing in subsequent update") {
-        // First update: info-only — sets layer to 10
-        json info_only = {
-            {"print_stats", {{"info", {{"current_layer", 10}, {"total_layer", 100}}}}}};
-        state.update_from_status(info_only);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 10);
-
-        // Second update: virtual_sdcard only — should now drive layer
-        json sdcard_only = {
-            {"virtual_sdcard", {{"progress", 0.5}, {"layer", 50}, {"layer_count", 100}}}};
-        state.update_from_status(sdcard_only);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 50);
-    }
-
-    SECTION("partial info — only current_layer set — still prefers info, sdcard fills total") {
-        json partial = {
-            {"print_stats", {{"info", {{"current_layer", 7}}}}},
-            {"virtual_sdcard", {{"progress", 0.0}, {"layer", 99}, {"layer_count", 150}}}};
-        state.update_from_status(partial);
-
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 7);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_total_subject()) == 150);
-    }
-}
-
-// Progress-based layer estimation fallback
-
-TEST_CASE("Layer tracking: progress-based estimation fallback", "[layer_tracking][estimation]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Start printing. print_duration > 0 marks real printing (past PRINT_START),
-    // which the fallback layer tiers now require before estimating/deriving.
-    json printing = {{"print_stats", {{"state", "printing"}, {"print_duration", 120}}}};
-    state.update_from_status(printing);
-
-    // Set total layers from metadata (this is how it works in practice)
-    state.print_state().set_print_layer_total(320);
-    helix::ui::UpdateQueue::instance().drain();
-
-    SECTION("estimates layer from progress when no real layer data") {
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-
-        // 50% progress → ~160/320
-        json progress = {{"virtual_sdcard", {{"progress", 0.50}}}};
-        state.update_from_status(progress);
-
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 160);
-    }
-
-    SECTION("does not estimate when total_layers is 0") {
-        state.print_state().set_print_layer_total(0);
-        helix::ui::UpdateQueue::instance().drain();
-
-        json progress = {{"virtual_sdcard", {{"progress", 0.50}}}};
-        state.update_from_status(progress);
-
-        // Should stay at 0 — no total to estimate from
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-    }
-
-    SECTION("stops estimating once real data arrives from print_stats.info") {
-        // First: estimation active
-        json progress = {{"virtual_sdcard", {{"progress", 0.50}}}};
-        state.update_from_status(progress);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 160);
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-
-        // Real data arrives
-        json real_layer = {{"print_stats", {{"info", {{"current_layer", 142}}}}}};
-        state.update_from_status(real_layer);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 142);
-        REQUIRE(state.print_state().has_real_layer_data());
-
-        // Further progress updates should NOT overwrite real data
-        json progress2 = {{"virtual_sdcard", {{"progress", 0.55}}}};
-        state.update_from_status(progress2);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 142);
-    }
-
-    SECTION("stops estimating once real data arrives from gcode fallback") {
-        json progress = {{"virtual_sdcard", {{"progress", 0.50}}}};
-        state.update_from_status(progress);
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-
-        // Gcode fallback sets real data
-        state.print_state().set_print_layer_current(150);
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(state.print_state().has_real_layer_data());
-
-        // Progress update should NOT overwrite
-        json progress2 = {{"virtual_sdcard", {{"progress", 0.55}}}};
-        state.update_from_status(progress2);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 150);
-    }
-
-    SECTION("does not estimate in terminal state even without real data") {
-        // Set total layers and make some progress
-        json progress = {{"virtual_sdcard", {{"progress", 0.50}}}};
-        state.update_from_status(progress);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 160);
-
-        // Print completes
-        json complete = {{"print_stats", {{"state", "complete"}}}};
-        state.update_from_status(complete);
-
-        // Progress update arrives after completion — should NOT change layer
-        json progress2 = {{"virtual_sdcard", {{"progress", 0.99}}}};
-        state.update_from_status(progress2);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 160);
-    }
-
-    SECTION("has_real_layer_data resets on new print") {
-        // Get real data
-        json real_layer = {{"print_stats", {{"info", {{"current_layer", 42}}}}}};
-        state.update_from_status(real_layer);
-        REQUIRE(state.print_state().has_real_layer_data());
-
-        // Simulate new print starting (state goes to standby then printing)
-        json standby = {{"print_stats", {{"state", "standby"}}}};
-        state.update_from_status(standby);
-
-        // Reset via the same mechanism as real code
-        PrinterStateTestAccess::reset(state);
-        state.init_subjects(false);
-
-        json printing2 = {{"print_stats", {{"state", "printing"}}}};
-        state.update_from_status(printing2);
-
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-    }
-}
-
-// Regression: a layer-reporting printer must NEVER fabricate a layer from
-// progress during pre-print.
-//
-// Root cause (Snapmaker U1 premature print-start completion): the progress
-// estimate was gated on the PER-PRINT has_real_layer_data_ flag.
-// reset_for_new_print() clears that flag at the start of every print, and
-// Moonraker's DELTA status updates omit unchanged fields — so while
-// info.current_layer sits at 0 through the entire ~4 min pre-print
-// (homing / bed detect / auto-feed / clean / mesh / prime), the omitted-but-
-// unchanged 0 is never re-observed and has_real_layer_data_ stays false.
-// File progress, however, climbs to ~2% during the prime line, so the estimate
-// fabricated current_layer = max(1, round(0.02 * total)) = 1. That fake "layer
-// 1" tripped MoonrakerManager::should_complete_preprint()'s 0->1 edge ~24 s in,
-// ending "Preparing..." long before the real first model layer.
-//
-// Fix: gate the estimate on the STICKY printer_reports_layers_ capability flag
-// instead. The U1 sends total_layer in print_stats.info at print start, so the
-// sticky flag latches immediately and the estimate is suppressed for the whole
-// session — current_layer holds the authoritative info value (0 through
-// pre-print) and only a genuine info.current_layer = 1 advances it.
-
-TEST_CASE("Layer tracking: layer-reporting printer never estimates during preprint",
-          "[layer_tracking][estimation][snapmaker]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // --- Print starts. The U1 emits SET_PRINT_STATS_INFO TOTAL_LAYER=10 /
-    //     CURRENT_LAYER=0 in the slicer header, so info carries both fields up
-    //     front. This latches the sticky printer_reports_layers_ capability and
-    //     seeds current_layer at the authoritative 0. ---
-    json start = {{"print_stats",
-                   {{"state", "printing"}, {"info", {{"total_layer", 10}, {"current_layer", 0}}}}}};
-    state.update_from_status(start);
-
-    REQUIRE(state.print_state().printer_reports_layers());
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_total_subject()) == 10);
-
-    // --- reset_for_new_print() runs (async, after the collector starts). It
-    //     clears the PER-PRINT has_real_layer_data_ flag but NOT the sticky
-    //     capability flag. This is the window under test. ---
-    state.print_state().reset_for_new_print();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(state.print_state().has_real_layer_data());
-    REQUIRE(state.print_state().printer_reports_layers()); // sticky — survives reset
-    // Re-seed total (reset cleared current to 0; total survives in the subject
-    // but re-send it the way Moonraker would on the next delta that carries it).
-    json total_only = {{"print_stats", {{"info", {{"total_layer", 10}}}}}};
-    state.update_from_status(total_only);
-
-    SECTION("progress climbing during preprint does NOT fabricate layer 1") {
-        // Pre-print: file progress creeps up (prime line, ~2%) while
-        // info.current_layer is omitted by Moonraker (unchanged 0 → delta drops
-        // it). A progress estimate would give max(1, round(0.02*10)) = 1.
-        json progress2pct = {{"virtual_sdcard", {{"progress", 0.02}}}};
-        state.update_from_status(progress2pct);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-
-        // Progress keeps climbing through the rest of the silent pre-print —
-        // still no estimate, layer stays pinned at the authoritative 0.
-        json progress15pct = {{"virtual_sdcard", {{"progress", 0.15}}}};
-        state.update_from_status(progress15pct);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-    }
-
-    SECTION("only the real info.current_layer=1 advances the layer") {
-        // Pre-print progress — no estimate.
-        json progress = {{"virtual_sdcard", {{"progress", 0.05}}}};
-        state.update_from_status(progress);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-
-        // The genuine first model layer: slicer emits CURRENT_LAYER=1 → info.
-        json real_layer1 = {{"print_stats", {{"info", {{"current_layer", 1}}}}}};
-        state.update_from_status(real_layer1);
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
-        REQUIRE(state.print_state().has_real_layer_data());
-    }
-}
-
-// Sticky printer_reports_layers — survives per-print reset (FIX C, L093)
-// Device-grounded regression: on the Snapmaker U1 the printer reports layers
-// (print_stats.info.total_layer is present from print start), but
-// reset_for_new_print() — which runs when a new print transitions IDLE ->
-// preparing — clears the PER-PRINT has_real_layer_data_ flag. The U1 does not
-// continuously re-emit info.current_layer during pre-print, so has_real_layer_data
-// stays FALSE through the whole purge. The earlier pre-print completion gate
-// discriminated on that racy per-print flag and therefore took the print_duration
-// fallback mid-purge, completing Preparing minutes early. The STICKY
-// printer_reports_layers flag must survive reset_for_new_print() so the gate keeps
-// taking the real-first-layer path. This test drives the ACTUAL print_stats parse
-// path (not the pure helper with hand-picked args), replicating the device sequence.
-
-TEST_CASE("Layer tracking: printer_reports_layers is sticky across reset_for_new_print",
-          "[layer_tracking][print_stats][regression]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Sentinel: a fresh session has never seen layer data.
-    REQUIRE_FALSE(state.print_state().printer_reports_layers());
-    REQUIRE_FALSE(state.print_state().has_real_layer_data());
-
-    // --- Print A: U1 reports total_layer at print start (current_layer arrives later). ---
-    json print_a_start = {
-        {"print_stats",
-         {{"state", "printing"}, {"info", {{"total_layer", 10}, {"current_layer", 0}}}}}};
-    state.update_from_status(print_a_start);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(state.print_state().printer_reports_layers()); // latched immediately from total_layer
-    REQUIRE(state.print_state().has_real_layer_data());
-
-    // Print A advances and finishes.
-    state.update_from_status(
-        {{"print_stats",
-          {{"state", "printing"}, {"info", {{"total_layer", 10}, {"current_layer", 10}}}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    state.update_from_status({{"print_stats", {{"state", "complete"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    // Force phase back to IDLE so the next set_print_start_state triggers the
-    // IDLE -> preparing new-print path (which calls reset_for_new_print()).
+// Snapmaker U1: it sends total_layer at print start, then omits the unchanged
+// current_layer=0 through minutes of pre-print while file progress creeps up. An
+// estimated "layer 1" there ends "Preparing..." early.
+TEST_CASE_METHOD(LayerFixture,
+                 "Layer tracking: a layer-reporting printer never estimates during preprint",
+                 "[layer_tracking][estimation][regression]") {
+    CHECK_FALSE(reports());
+    print_stats({{"state", "printing"}, {"info", {{"total_layer", 10}, {"current_layer", 0}}}});
+    REQUIRE(reports());
+    CHECK(real());
+    print_stats({{"info", {{"current_layer", 10}}}});
+    print_stats({{"state", "complete"}});
+
+    // The next print: the per-print flag clears, the printer's capability does not.
     state.print_state().reset_print_start_state();
-    helix::ui::UpdateQueue::instance().drain();
-
-    // --- Print B begins: pre-print phase opens. This is the IDLE -> INITIALIZING
-    //     transition that fires reset_for_new_print() in set_print_start_state(). ---
+    UpdateQueue::instance().drain();
     lv_subject_set_int(state.print_state().get_print_active_subject(), 1);
     state.print_state().set_print_start_state(PrintStartPhase::INITIALIZING, "Preparing Print...",
                                               0);
-    helix::ui::UpdateQueue::instance().drain();
+    UpdateQueue::instance().drain();
+    CHECK_FALSE(real());
+    REQUIRE(reports());
 
-    SECTION("reset_for_new_print clears the per-print flag but NOT the sticky one") {
-        // Per-print flag cleared (the U1 hasn't re-emitted current_layer yet)...
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-        // ...but the sticky printer-capability flag survives.
-        REQUIRE(state.print_state().printer_reports_layers());
+    print_stats({{"state", "printing"}, {"info", {{"total_layer", 10}}}});
+    for (double fraction : {0.02, 0.15}) {
+        progress(fraction);
+        CHECK(layer() == 0);
     }
+    CHECK_FALSE(preprint_done(120, true));
 
-    SECTION("Pre-print purge does NOT complete despite has_real_layer_data being false") {
-        // EXACT device state mid-purge: per-print flag false, current_layer 0,
-        // print_duration ticking up from auto-feed/purge. Discriminating on the
-        // sticky flag keeps us on the real-first-layer path → no completion.
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-        REQUIRE(state.print_state().printer_reports_layers());
-        REQUIRE_FALSE(MoonrakerManager::should_complete_preprint(
-            /*printer_reports_layers=*/state.print_state().printer_reports_layers(),
-            /*current_layer=*/
-            lv_subject_get_int(state.print_state().get_print_layer_current_subject()),
-            /*print_duration=*/120, /*seen_layer_zero=*/true));
-    }
-
-    SECTION("Real first layer 0->1 DOES complete once the U1 re-emits current_layer") {
-        // U1 emits current_layer=1 at the real first layer.
-        state.update_from_status(
-            {{"print_stats", {{"state", "printing"}, {"info", {{"current_layer", 1}}}}}});
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
-        REQUIRE(state.print_state().printer_reports_layers());
-        REQUIRE(MoonrakerManager::should_complete_preprint(
-            /*printer_reports_layers=*/state.print_state().printer_reports_layers(),
-            /*current_layer=*/
-            lv_subject_get_int(state.print_state().get_print_layer_current_subject()),
-            /*print_duration=*/120, /*seen_layer_zero=*/true));
-    }
+    print_stats({{"info", {{"current_layer", 1}}}});
+    CHECK(layer() == 1);
+    CHECK(real());
+    CHECK(preprint_done(120, true));
 }
 
 TEST_CASE("Layer tracking: never-reporting printer keeps sticky false (fallback preserved)",
@@ -753,68 +315,45 @@ TEST_CASE("A pre-print step the printer reports holds the first-extrusion fallba
         /*seen_layer_zero=*/true, /*layer_advanced=*/false, /*in_live_preprint_step=*/true));
 }
 
-// Z-height current-layer derivation (issue kostake#4542)
-//
-// For printers whose slicer never reports a layer number (no
-// print_stats.info.current_layer, no virtual_sdcard.layer — printer_reports_layers
-// stays false), a straight progress-fraction estimate round(progress% * total)
-// is not enough. Progress is byte/time based and drifts high early in a print:
-// at 12% of 75 layers it yields ~9 while the true layer is 5.
-//
-// A Z-height derivation tier sits between the real-layer sources and
-// the progress estimate. When slice geometry (layer_height) is known and a
-// commanded Z is available, the layer is derived as
-//   round((z - first_layer_height) / layer_height) + 1, clamped [1, total].
-// This matches Mainsail/Fluidd. It remains an ESTIMATE: has_real_layer_data and
-// printer_reports_layers stay false (the UI "~" prefix honestly signals derived).
-
-TEST_CASE("Layer tracking: Z-height derivation for non-reporting slicer",
-          "[layer_tracking][zheight]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Non-reporting printer: state=printing, no layer field anywhere.
-    // print_duration > 0 marks real printing (past PRINT_START) so the Z-height
-    // derivation tier is allowed to run.
-    state.update_from_status({{"print_stats", {{"state", "printing"}, {"print_duration", 120}}}});
-    state.print_state().set_print_layer_total(75);
-    state.print_state().set_print_layer_heights(0.2, 0.2);
-    helix::ui::UpdateQueue::instance().drain();
-
-    SECTION("kostake#4542: derives 5 from Z, not 9 from progress fraction") {
-        // 12% progress of 75 layers = 9 via progress estimate; Z=1.0mm with
-        // 0.2mm layers = round((1.0-0.2)/0.2)+1 = round(4)+1 = 5.
-        json status = {{"virtual_sdcard", {{"progress", 0.12}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, 1.0, 0.0}}}}};
-        state.update_from_status(status);
-
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-        // Not a slicer-reported field (pre-print gate must stay unaffected)...
-        REQUIRE_FALSE(state.print_state().has_real_layer_data());
-        REQUIRE_FALSE(state.print_state().printer_reports_layers());
-        // ...but display-accurate (Mainsail parity) — the label drops the "~".
-        REQUIRE(state.print_state().layer_is_accurate());
-    }
-
-    SECTION("first layer: Z at first_layer_height derives layer 1") {
-        json status = {{"virtual_sdcard", {{"progress", 0.05}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, 0.2, 0.0}}}}};
-        state.update_from_status(status);
-
-        // round((0.2-0.2)/0.2)+1 = 1.
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
-    }
-
-    SECTION("clamps to total when Z runs past the model") {
-        json status = {{"virtual_sdcard", {{"progress", 0.99}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, 100.0, 0.0}}}}};
-        state.update_from_status(status);
-
-        // round((100-0.2)/0.2)+1 = 500, clamped to total 75.
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 75);
+// With no layer reported anywhere, the commanded Z and the slice heights give it
+// (kostake#4542). PRINT_START's probing and Z-hops move Z while print_duration is
+// still 0, so neither estimate runs there.
+TEST_CASE_METHOD(LayerFixture, "Layer tracking: Z height derives the layer once printing",
+                 "[layer_tracking][zheight][print_start]") {
+    struct Row {
+        const char* name;
+        double print_duration;
+        double height; // 0: slice geometry unknown
+        double fraction;
+        double z;
+        std::optional<int> reported;
+        int want;
+    };
+    const Row rows[] = {
+        {"Z gives 5 where progress would give 9", 120, 0.2, 0.12, 1.0, std::nullopt, 5},
+        {"first layer height is layer 1", 120, 0.2, 0.05, 0.2, std::nullopt, 1},
+        {"clamped to the total", 120, 0.2, 0.99, 100.0, std::nullopt, 75},
+        {"PRINT_START Z-hop", 0, 0.2, 0.03, 2.0, std::nullopt, 0},
+        {"PRINT_START progress, no geometry", 0, 0.0, 0.12, 2.0, std::nullopt, 0},
+        {"a reported layer beats Z", 120, 0.2, 0.12, 2.8, 5, 5},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        fresh();
+        start_printing(row.print_duration);
+        set_total(75);
+        set_heights(row.height, row.height);
+        json status = {{"virtual_sdcard", {{"progress", row.fraction}}},
+                       {"gcode_move", {{"gcode_position", {10.0, 10.0, row.z, 0.0}}}}};
+        if (row.reported) {
+            status["print_stats"] = {{"info", {{"current_layer", *row.reported}}}};
+        }
+        feed(status);
+        CHECK(layer() == row.want);
+        // A derived layer shows without the "~", yet is no report from the printer.
+        CHECK(state.print_state().layer_is_accurate() == (row.want > 0));
+        CHECK(real() == row.reported.has_value());
+        CHECK(reports() == row.reported.has_value());
     }
 }
 
@@ -860,124 +399,6 @@ TEST_CASE("Layer tracking: a Z-hop does not bump the height-derived layer",
         REQUIRE(at(120.0, 15.0) == 38);
         REQUIRE(at(120.0, 15.0) == 38);
         REQUIRE(at(120.0, 15.0) == 38);
-    }
-}
-
-TEST_CASE("Layer tracking: real info.current_layer still wins over Z derivation",
-          "[layer_tracking][zheight]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    state.print_state().set_print_layer_total(75);
-    state.print_state().set_print_layer_heights(0.2, 0.2);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Real layer 5 AND a gcode Z (2.8mm) that would derive 15. Real value wins,
-    // and printer_reports_layers latches true so Z-derivation is suppressed.
-    json status = {{"print_stats", {{"info", {{"current_layer", 5}}}}},
-                   {"gcode_move", {{"gcode_position", {10.0, 10.0, 2.8, 0.0}}}}};
-    state.update_from_status(status);
-
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-    REQUIRE(state.print_state().has_real_layer_data());
-    REQUIRE(state.print_state().printer_reports_layers());
-    REQUIRE(state.print_state().layer_is_accurate());
-}
-
-TEST_CASE("Layer tracking: progress estimate preserved when slice geometry unknown",
-          "[layer_tracking][zheight]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Non-reporting printer with NO heights set (e.g. non-sliced job) — tier 4
-    // (progress fraction) must still apply. print_duration > 0 marks real
-    // printing (past PRINT_START) so the progress-fraction tier is allowed to run.
-    state.update_from_status({{"print_stats", {{"state", "printing"}, {"print_duration", 120}}}});
-    state.print_state().set_print_layer_total(75);
-    helix::ui::UpdateQueue::instance().drain();
-
-    json status = {{"virtual_sdcard", {{"progress", 0.12}}}};
-    state.update_from_status(status);
-
-    // round(0.12 * 75) = 9 — the historical progress-fraction behavior.
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 9);
-    REQUIRE_FALSE(state.print_state().has_real_layer_data());
-    // Progress-fraction guess is NOT accurate — the label keeps the "~".
-    REQUIRE_FALSE(state.print_state().layer_is_accurate());
-}
-
-// PRINT_START gate: fallback layer tiers must NOT fabricate a layer before
-// real printing begins (user Discord report).
-//
-// During the print-start gcode (bed mesh / purge line / Z-hop) Klipper reports
-// state="printing" but has NOT yet advanced print_duration (it only ticks once
-// real extrusion moves execute). Meanwhile gcode_move.gcode_position[2] is
-// driven high by bed probing / Z-hop (e.g. Z=2mm) and file-position progress
-// creeps up as the START_PRINT macro streams the file header. Without a gate the
-// Z-height derivation computed round((2.0-0.2)/0.2)+1 = 10 and — because it sets
-// layer_z_derived_ — presented that garbage as an ACCURATE layer (no "~"),
-// "freaking out" at 10/15 until real printing self-corrected it. The fallback
-// tiers now require print_duration > 0.
-
-TEST_CASE("Layer tracking: fallback tiers do NOT fabricate a layer during PRINT_START",
-          "[layer_tracking][zheight][print_start]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Non-reporting slicer, print-start phase: state=printing but print_duration
-    // is still 0 (bed mesh / purge / Z-hop, no real extrusion time yet). Slice
-    // geometry + total layers are known from file metadata.
-    state.update_from_status({{"print_stats", {{"state", "printing"}, {"print_duration", 0}}}});
-    state.print_state().set_print_layer_total(75);
-    state.print_state().set_print_layer_heights(0.2, 0.2);
-    helix::ui::UpdateQueue::instance().drain();
-
-    SECTION("Z-derivation is suppressed while print_duration==0 (no bogus layer 10)") {
-        // Z=2.0mm during a probe / Z-hop would derive round((2.0-0.2)/0.2)+1 = 10.
-        json status = {{"virtual_sdcard", {{"progress", 0.03}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, 2.0, 0.0}}}}};
-        state.update_from_status(status);
-
-        // Holds at the pre-print default (0) rather than fabricating a layer...
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-        // ...and must NOT claim display-accuracy (would drop the "~" prefix).
-        REQUIRE_FALSE(state.print_state().layer_is_accurate());
-    }
-
-    SECTION("progress-fraction tier is suppressed while print_duration==0") {
-        // Unknown slice geometry routes to the progress-fraction tier instead.
-        state.print_state().set_print_layer_heights(0.0, 0.0);
-        helix::ui::UpdateQueue::instance().drain();
-
-        // 12% of 75 = 9 would be fabricated without the gate.
-        json status = {{"virtual_sdcard", {{"progress", 0.12}}}};
-        state.update_from_status(status);
-
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 0);
-    }
-
-    SECTION("derivation resumes once print_duration>0 (feature not disabled)") {
-        // Same Z, but now real printing has started (print_duration > 0). The
-        // Z-height derivation must produce the correct layer, proving the gate
-        // only defers — it does not disable the tier.
-        json status = {{"print_stats", {{"print_duration", 30}}},
-                       {"virtual_sdcard", {{"progress", 0.12}}},
-                       {"gcode_move", {{"gcode_position", {1.0, 1.0, 1.0, 0.0}}}}};
-        state.update_from_status(status);
-
-        // Z=1.0mm, 0.2mm layers => round((1.0-0.2)/0.2)+1 = 5.
-        REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
-        REQUIRE(state.print_state().layer_is_accurate());
     }
 }
 

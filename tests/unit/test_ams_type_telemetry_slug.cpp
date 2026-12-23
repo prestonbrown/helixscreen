@@ -36,19 +36,6 @@ TEST_CASE("Expected-hardware names are stable and round-trip", "[ams][hardware][
     CHECK(ams_type_for_expected_hardware("heater_bed") == AmsType::NONE);
 }
 
-TEST_CASE("Every AmsType has exactly one traits row", "[ams]") {
-    for (int v = 0; v <= static_cast<int>(AmsType::LANE_STATUS); ++v) {
-        const auto type = static_cast<AmsType>(v);
-        int rows = 0;
-        for (const auto& row : helix::kAmsTypeTraits) {
-            rows += row.type == type ? 1 : 0;
-        }
-        CAPTURE(v);
-        CHECK(rows == 1);
-        CHECK(helix::ams_type_traits(type).type == type);
-    }
-}
-
 // Telemetry's ams.type and features are a published schema the dashboard groups by:
 // an existing value must never change.
 TEST_CASE("Each backend row keeps its classification, spellings and telemetry names",

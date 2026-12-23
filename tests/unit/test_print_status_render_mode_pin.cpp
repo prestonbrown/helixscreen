@@ -83,43 +83,35 @@ class RenderModePinFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(RenderModePinFixture, "Activating print status keeps a command-line render mode",
+TEST_CASE_METHOD(RenderModePinFixture,
+                 "Print status render mode follows command line, then environment, then setting",
                  "[print_status][render_mode]") {
-    get_runtime_config()->gcode_render_mode = static_cast<int>(GcodeViewerRenderMode::Layer2D);
-    DisplaySettingsManager::instance().set_gcode_render_mode(kSetting3D);
+    struct Row {
+        const char* name;
+        bool cmdline_2d;
+        bool env_2d;
+        int setting;
+        int changed_to; ///< 0: the setting is left alone after opening
+    };
+    const Row row =
+        GENERATE(Row{"command line beats the setting", true, false, kSetting3D, 0},
+                 Row{"environment beats the setting", false, true, kSetting3D, 0},
+                 Row{"the setting applies on its own", false, false, kSetting2D, 0},
+                 Row{"a later change keeps the pin", false, true, kSetting2D, kSetting3D});
+    CAPTURE(row.name);
+    if (row.cmdline_2d) {
+        get_runtime_config()->gcode_render_mode = static_cast<int>(GcodeViewerRenderMode::Layer2D);
+    }
+    if (row.env_2d) {
+        setenv("HELIX_GCODE_MODE", "2D", 1);
+    }
+    DisplaySettingsManager::instance().set_gcode_render_mode(row.setting);
 
     lv_obj_t* viewer = open_viewer();
-
-    CHECK(test_access::gcode_viewer_render_mode(viewer) == GcodeViewerRenderMode::Layer2D);
-}
-
-TEST_CASE_METHOD(RenderModePinFixture, "Activating print status keeps a HELIX_GCODE_MODE pin",
-                 "[print_status][render_mode]") {
-    setenv("HELIX_GCODE_MODE", "2D", 1);
-    DisplaySettingsManager::instance().set_gcode_render_mode(kSetting3D);
-
-    lv_obj_t* viewer = open_viewer();
-
-    CHECK(test_access::gcode_viewer_render_mode(viewer) == GcodeViewerRenderMode::Layer2D);
-}
-
-TEST_CASE_METHOD(RenderModePinFixture, "Activating print status applies the persisted setting",
-                 "[print_status][render_mode]") {
-    DisplaySettingsManager::instance().set_gcode_render_mode(kSetting2D);
-
-    lv_obj_t* viewer = open_viewer();
-
-    CHECK(test_access::gcode_viewer_render_mode(viewer) == GcodeViewerRenderMode::Layer2D);
-}
-
-TEST_CASE_METHOD(RenderModePinFixture, "A settings change does not override a HELIX_GCODE_MODE pin",
-                 "[print_status][render_mode]") {
-    setenv("HELIX_GCODE_MODE", "2D", 1);
-    DisplaySettingsManager::instance().set_gcode_render_mode(kSetting2D);
-    lv_obj_t* viewer = open_viewer();
-
-    DisplaySettingsManager::instance().set_gcode_render_mode(kSetting3D);
-    drain();
+    if (row.changed_to != 0) {
+        DisplaySettingsManager::instance().set_gcode_render_mode(row.changed_to);
+        drain();
+    }
 
     CHECK(test_access::gcode_viewer_render_mode(viewer) == GcodeViewerRenderMode::Layer2D);
 }

@@ -861,10 +861,6 @@ std::vector<uint32_t> gcode_viewer_tool_colors(lv_obj_t* viewer) {
     return st ? st->view_options.tool_colors : std::vector<uint32_t>{};
 }
 
-void gcode_viewer_clear_tool_colors(lv_obj_t* viewer) {
-    ui_gcode_viewer_clear_tool_colors(viewer);
-}
-
 uint64_t gcode_viewer_load_generation(lv_obj_t* viewer) {
     gcode_viewer_state_t* st = viewer ? get_state(viewer) : nullptr;
     return st ? st->load_generation() : 0;

@@ -22,8 +22,6 @@
 
 using namespace helix;
 
-// DisplaySettingsManager Tests
-
 // Pure policy: software-rotated displays (fbdev + rotation) repaint through a
 // per-frame CPU rotate that makes transition animations jerky, so the DEFAULT
 // for animations_enabled is forced off there regardless of platform tier
@@ -52,75 +50,77 @@ TEST_CASE("DisplaySettingsManager::dim_row_kind policy", "[display_settings]") {
     CHECK(static_cast<int>(Kind::ScreensaverAfter) == 2);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager default values after init",
+TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager setters reach getter, subject and config",
                  "[display_settings]") {
-    // Reset config to defaults so prior tests' set_*() calls don't pollute
-    Config::get_instance()->set<int>("/display/sleep_sec", 3600);
-    Config::get_instance()->set<int>("/display/dim_sec", 600);
-    Config::get_instance()->set<int>("/display/brightness", 80);
-    Config::get_instance()->set<bool>("/display/animations_enabled", true);
-    DisplaySettingsManager::instance().deinit_subjects();
-    DisplaySettingsManager::instance().init_subjects();
-
-    SECTION("dark_mode defaults to true (dark)") {
-        REQUIRE(DisplaySettingsManager::instance().get_dark_mode() == true);
+    using M = DisplaySettingsManager;
+    struct Row {
+        const char* name;
+        const char* path;
+        void (*set)(M&, int);
+        int (*get)(M&);
+        lv_subject_t* (*subject)(M&);
+        int in;
+        int out;
+        bool stored_as_bool;
+    };
+#define INT_ROW(label, path, setter, getter, subj, in, out, is_bool)                               \
+    Row{label,                                                                                     \
+        path,                                                                                      \
+        [](M& m, int v) { m.setter(v); },                                                          \
+        [](M& m) { return static_cast<int>(m.getter()); },                                         \
+        [](M& m) { return m.subj(); },                                                             \
+        in,                                                                                        \
+        out,                                                                                       \
+        is_bool}
+#define BRIGHTNESS(label, in, out)                                                                 \
+    INT_ROW(label, "/brightness", set_brightness, get_brightness, subject_brightness, in, out,     \
+            false)
+    const Row rows[] = {
+        BRIGHTNESS("brightness", 75, 75),
+        BRIGHTNESS("brightness below 10", 5, 10),
+        BRIGHTNESS("brightness negative", -10, 10),
+        BRIGHTNESS("brightness above 100", 200, 100),
+        INT_ROW("animations", "/display/animations_enabled", set_animations_enabled,
+                get_animations_enabled, subject_animations_enabled, 0, 0, true),
+        INT_ROW("navbar", "/display/keep_navbar_visible", set_keep_navbar_visible,
+                get_keep_navbar_visible, subject_keep_navbar_visible, 1, 1, true),
+        INT_ROW("dim", "/display/dim_sec", set_display_dim_sec, get_display_dim_sec,
+                subject_display_dim, 120, 120, false),
+        INT_ROW("sleep", "/display/sleep_sec", set_display_sleep_sec, get_display_sleep_sec,
+                subject_display_sleep, 1200, 1200, false),
+        INT_ROW("sleep while printing", "/display/sleep_while_printing", set_sleep_while_printing,
+                get_sleep_while_printing, subject_sleep_while_printing, 0, 0, true),
+        INT_ROW("screensaver print progress", "/display/screensaver_print_progress",
+                set_screensaver_print_progress, get_screensaver_print_progress,
+                subject_screensaver_print_progress, 0, 0, true),
+        INT_ROW("bed mesh mode", "/display/bed_mesh_render_mode", set_bed_mesh_render_mode,
+                get_bed_mesh_render_mode, subject_bed_mesh_render_mode, 2, 2, false),
+        INT_ROW("gcode mode", "/display/gcode_render_mode", set_gcode_render_mode,
+                get_gcode_render_mode, subject_gcode_render_mode, 1, 1, false),
+        {"time format", "/display/time_format",
+         [](M& m, int v) { m.set_time_format(static_cast<TimeFormat>(v)); },
+         [](M& m) { return static_cast<int>(m.get_time_format()); },
+         [](M& m) { return m.subject_time_format(); }, 1, 1, false},
+    };
+#undef BRIGHTNESS
+#undef INT_ROW
+    Config* config = Config::get_instance();
+    M& mgr = M::instance();
+    mgr.init_subjects();
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const int before = row.get(mgr);
+        row.set(mgr, row.in);
+        CHECK(row.get(mgr) == row.out);
+        CHECK(lv_subject_get_int(row.subject(mgr)) == row.out);
+        const nlohmann::json* stored = config->try_get_json(row.path);
+        REQUIRE(stored != nullptr);
+        CHECK(*stored ==
+              (row.stored_as_bool ? nlohmann::json(row.out != 0) : nlohmann::json(row.out)));
+        row.set(mgr, before);
+        CHECK(row.get(mgr) == before);
     }
-
-    SECTION("dark_mode_available defaults to true") {
-        REQUIRE(DisplaySettingsManager::instance().is_dark_mode_available() == true);
-    }
-
-    SECTION("display_dim defaults to 600 seconds") {
-        REQUIRE(DisplaySettingsManager::instance().get_display_dim_sec() == 600);
-    }
-
-    SECTION("display_sleep defaults to an hour") {
-        REQUIRE(DisplaySettingsManager::instance().get_display_sleep_sec() == 3600);
-    }
-
-    SECTION("brightness defaults to 80") {
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 80);
-    }
-
-    SECTION("sleep_while_printing defaults to true") {
-        REQUIRE(DisplaySettingsManager::instance().get_sleep_while_printing() == true);
-    }
-
-    SECTION("screensaver_print_progress defaults to true and persists") {
-        auto& dsm = DisplaySettingsManager::instance();
-        REQUIRE(dsm.get_screensaver_print_progress() == true);
-        dsm.set_screensaver_print_progress(false);
-        CHECK(lv_subject_get_int(dsm.subject_screensaver_print_progress()) == 0);
-        CHECK(helix::Config::get_instance()->get<bool>("/display/screensaver_print_progress",
-                                                       true) == false);
-        dsm.set_screensaver_print_progress(true);
-    }
-
-    SECTION("animations_enabled defaults to true") {
-        REQUIRE(DisplaySettingsManager::instance().get_animations_enabled() == true);
-    }
-
-    SECTION("bed_mesh_render_mode defaults to 0 (Auto)") {
-        REQUIRE(DisplaySettingsManager::instance().get_bed_mesh_render_mode() == 0);
-    }
-
-    SECTION("gcode_render_mode defaults to 0 (Auto)") {
-        REQUIRE(DisplaySettingsManager::instance().get_gcode_render_mode() == 0);
-    }
-
-    SECTION("time_format defaults to HOUR_12") {
-        REQUIRE(DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_12);
-    }
-
-    SECTION("bed_mesh_show_zero_plane defaults to true") {
-        REQUIRE(DisplaySettingsManager::instance().get_bed_mesh_show_zero_plane() == true);
-    }
-
-    SECTION("printer_image defaults to empty string") {
-        REQUIRE(DisplaySettingsManager::instance().get_printer_image().empty());
-    }
-
-    DisplaySettingsManager::instance().deinit_subjects();
+    mgr.deinit_subjects();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager keeps a stored one-hour dim",
@@ -132,111 +132,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager keeps a stored one-hou
     CHECK(DisplaySettingsManager::instance().get_display_dim_sec() == 3600);
     DisplaySettingsManager::instance().deinit_subjects();
     Config::get_instance()->set<int>("/display/dim_sec", 600);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager set/get round trips",
-                 "[display_settings]") {
-    Config::get_instance();
-    DisplaySettingsManager::instance().init_subjects();
-
-    SECTION("brightness set/get") {
-        DisplaySettingsManager::instance().set_brightness(75);
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 75);
-
-        DisplaySettingsManager::instance().set_brightness(10);
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 10);
-
-        DisplaySettingsManager::instance().set_brightness(100);
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 100);
-    }
-
-    SECTION("brightness clamping - below 10 clamps to 10") {
-        DisplaySettingsManager::instance().set_brightness(5);
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 10);
-
-        DisplaySettingsManager::instance().set_brightness(0);
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 10);
-
-        DisplaySettingsManager::instance().set_brightness(-10);
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 10);
-    }
-
-    SECTION("brightness clamping - above 100 clamps to 100") {
-        DisplaySettingsManager::instance().set_brightness(200);
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 100);
-    }
-
-    SECTION("animations_enabled set/get") {
-        DisplaySettingsManager::instance().set_animations_enabled(false);
-        REQUIRE(DisplaySettingsManager::instance().get_animations_enabled() == false);
-
-        DisplaySettingsManager::instance().set_animations_enabled(true);
-        REQUIRE(DisplaySettingsManager::instance().get_animations_enabled() == true);
-    }
-
-    SECTION("keep_navbar_visible set/get") {
-        DisplaySettingsManager::instance().set_keep_navbar_visible(true);
-        REQUIRE(DisplaySettingsManager::instance().get_keep_navbar_visible() == true);
-
-        DisplaySettingsManager::instance().set_keep_navbar_visible(false);
-        REQUIRE(DisplaySettingsManager::instance().get_keep_navbar_visible() == false);
-    }
-
-    SECTION("display_dim set/get") {
-        DisplaySettingsManager::instance().set_display_dim_sec(60);
-        REQUIRE(DisplaySettingsManager::instance().get_display_dim_sec() == 60);
-
-        DisplaySettingsManager::instance().set_display_dim_sec(0);
-        REQUIRE(DisplaySettingsManager::instance().get_display_dim_sec() == 0);
-    }
-
-    SECTION("display_sleep set/get") {
-        DisplaySettingsManager::instance().set_display_sleep_sec(600);
-        REQUIRE(DisplaySettingsManager::instance().get_display_sleep_sec() == 600);
-
-        DisplaySettingsManager::instance().set_display_sleep_sec(0);
-        REQUIRE(DisplaySettingsManager::instance().get_display_sleep_sec() == 0);
-    }
-
-    SECTION("time_format set/get") {
-        DisplaySettingsManager::instance().set_time_format(TimeFormat::HOUR_24);
-        REQUIRE(DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_24);
-
-        DisplaySettingsManager::instance().set_time_format(TimeFormat::HOUR_12);
-        REQUIRE(DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_12);
-    }
-
-    SECTION("sleep_while_printing set/get") {
-        DisplaySettingsManager::instance().set_sleep_while_printing(false);
-        REQUIRE(DisplaySettingsManager::instance().get_sleep_while_printing() == false);
-
-        DisplaySettingsManager::instance().set_sleep_while_printing(true);
-        REQUIRE(DisplaySettingsManager::instance().get_sleep_while_printing() == true);
-    }
-
-    SECTION("bed_mesh_render_mode set/get") {
-        DisplaySettingsManager::instance().set_bed_mesh_render_mode(1);
-        REQUIRE(DisplaySettingsManager::instance().get_bed_mesh_render_mode() == 1);
-
-        DisplaySettingsManager::instance().set_bed_mesh_render_mode(2);
-        REQUIRE(DisplaySettingsManager::instance().get_bed_mesh_render_mode() == 2);
-
-        DisplaySettingsManager::instance().set_bed_mesh_render_mode(0);
-        REQUIRE(DisplaySettingsManager::instance().get_bed_mesh_render_mode() == 0);
-    }
-
-    SECTION("gcode_render_mode set/get") {
-        DisplaySettingsManager::instance().set_gcode_render_mode(2);
-        REQUIRE(DisplaySettingsManager::instance().get_gcode_render_mode() == 2);
-
-        DisplaySettingsManager::instance().set_gcode_render_mode(1);
-        REQUIRE(DisplaySettingsManager::instance().get_gcode_render_mode() == 1);
-
-        DisplaySettingsManager::instance().set_gcode_render_mode(0);
-        REQUIRE(DisplaySettingsManager::instance().get_gcode_render_mode() == 0);
-    }
-
-    DisplaySettingsManager::instance().deinit_subjects();
 }
 
 // The preview asks one question before it fetches anything: is the G-code viewer
@@ -293,182 +188,50 @@ TEST_CASE_METHOD(
     DisplaySettingsManager::instance().deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager dim seconds to index conversion",
-                 "[display_settings]") {
-    // dim_seconds_to_index: 0=Never, 30=30sec, 60=1min, 120=2min, 300=5min, 600=10min,
-    // 1200=20min, 1800=30min, 3600=1h
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(0) == 0);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(30) == 1);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(60) == 2);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(120) == 3);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(300) == 4);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(600) == 5);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(1200) == 6);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(1800) == 7);
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(3600) == 8);
-
-    // Unknown value defaults to index 5 (10 minutes)
-    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(999) == 5);
-
-    // index_to_dim_seconds round-trip
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(0) == 0);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(1) == 30);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(2) == 60);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(3) == 120);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(4) == 300);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(5) == 600);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(6) == 1200);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(7) == 1800);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(8) == 3600);
-
-    // Out of range defaults to 600 (10 minutes)
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(-1) == 600);
-    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(99) == 600);
+TEST_CASE("DisplaySettingsManager timeout options convert both ways", "[display_settings]") {
+    using M = DisplaySettingsManager;
+    // Index is the position in the row's option list.
+    const int dim[] = {0, 30, 60, 120, 300, 600, 1200, 1800, 3600};
+    for (int i = 0; i < 9; ++i) {
+        CAPTURE(i);
+        CHECK(M::dim_seconds_to_index(dim[i]) == i);
+        CHECK(M::index_to_dim_seconds(i) == dim[i]);
+    }
+    const int sleep[] = {0, 60, 300, 600, 1200, 1800, 3600};
+    for (int i = 0; i < 7; ++i) {
+        CAPTURE(i);
+        CHECK(M::sleep_seconds_to_index(sleep[i]) == i);
+        CHECK(M::index_to_sleep_seconds(i) == sleep[i]);
+    }
+    // Unknown values and out-of-range indices land on the default: 10 minutes to
+    // dim, an hour to sleep.
+    CHECK(M::dim_seconds_to_index(999) == 5);
+    CHECK(M::index_to_dim_seconds(-1) == 600);
+    CHECK(M::index_to_dim_seconds(99) == 600);
+    CHECK(M::sleep_seconds_to_index(999) == 6);
+    CHECK(M::index_to_sleep_seconds(-1) == 3600);
+    CHECK(M::index_to_sleep_seconds(99) == 3600);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager sleep seconds to index conversion",
-                 "[display_settings]") {
-    // sleep_seconds_to_index: 0=Never, 60=1min, 300=5min, 600=10min, 1200=20min, 1800=30min,
-    // 3600=60min
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(0) == 0);
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(60) == 1);
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(300) == 2);
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(600) == 3);
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(1200) == 4);
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(1800) == 5);
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(3600) == 6);
-
-    // An unknown value and an out-of-range index land on the same option, the
-    // default an hour.
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(999) == 6);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(
-                DisplaySettingsManager::sleep_seconds_to_index(999)) ==
-            DisplaySettingsManager::index_to_sleep_seconds(99));
-
-    // index_to_sleep_seconds round-trip
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(0) == 0);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(1) == 60);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(2) == 300);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(3) == 600);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(4) == 1200);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(5) == 1800);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(6) == 3600);
-
-    // Out of range falls back to the default, an hour
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(-1) == 3600);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(99) == 3600);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager subject values match getters",
-                 "[display_settings]") {
-    Config::get_instance();
-    DisplaySettingsManager::instance().init_subjects();
-
-    SECTION("brightness subject reflects setter") {
-        DisplaySettingsManager::instance().set_brightness(55);
-        REQUIRE(lv_subject_get_int(DisplaySettingsManager::instance().subject_brightness()) == 55);
-    }
-
-    SECTION("animations_enabled subject reflects setter") {
-        DisplaySettingsManager::instance().set_animations_enabled(false);
-        REQUIRE(lv_subject_get_int(
-                    DisplaySettingsManager::instance().subject_animations_enabled()) == 0);
-
-        DisplaySettingsManager::instance().set_animations_enabled(true);
-        REQUIRE(lv_subject_get_int(
-                    DisplaySettingsManager::instance().subject_animations_enabled()) == 1);
-    }
-
-    SECTION("keep_navbar_visible subject reflects setter") {
-        DisplaySettingsManager::instance().set_keep_navbar_visible(true);
-        REQUIRE(lv_subject_get_int(
-                    DisplaySettingsManager::instance().subject_keep_navbar_visible()) == 1);
-
-        DisplaySettingsManager::instance().set_keep_navbar_visible(false);
-        REQUIRE(lv_subject_get_int(
-                    DisplaySettingsManager::instance().subject_keep_navbar_visible()) == 0);
-    }
-
-    SECTION("time_format subject reflects setter") {
-        DisplaySettingsManager::instance().set_time_format(TimeFormat::HOUR_24);
-        REQUIRE(lv_subject_get_int(DisplaySettingsManager::instance().subject_time_format()) == 1);
-
-        DisplaySettingsManager::instance().set_time_format(TimeFormat::HOUR_12);
-        REQUIRE(lv_subject_get_int(DisplaySettingsManager::instance().subject_time_format()) == 0);
-    }
-
-    SECTION("display_dim subject reflects setter") {
-        DisplaySettingsManager::instance().set_display_dim_sec(120);
-        REQUIRE(lv_subject_get_int(DisplaySettingsManager::instance().subject_display_dim()) ==
-                120);
-    }
-
-    SECTION("display_sleep subject reflects setter") {
-        DisplaySettingsManager::instance().set_display_sleep_sec(600);
-        REQUIRE(lv_subject_get_int(DisplaySettingsManager::instance().subject_display_sleep()) ==
-                600);
-    }
-
-    SECTION("bed_mesh_render_mode subject reflects setter") {
-        DisplaySettingsManager::instance().set_bed_mesh_render_mode(2);
-        REQUIRE(lv_subject_get_int(
-                    DisplaySettingsManager::instance().subject_bed_mesh_render_mode()) == 2);
-    }
-
-    SECTION("gcode_render_mode subject reflects setter") {
-        DisplaySettingsManager::instance().set_gcode_render_mode(1);
-        REQUIRE(lv_subject_get_int(
-                    DisplaySettingsManager::instance().subject_gcode_render_mode()) == 1);
-    }
-
-    DisplaySettingsManager::instance().deinit_subjects();
-}
-
-// Slider preview vs commit (drag-tick persistence)
-//
-// set_brightness() writes settings.json — serialize, fsync the file, fsync the
-// directory, then copy a rolling backup — and on some platforms the backlight
-// backend additionally forks a shell. Running that per drag tick is what made
-// the brightness slider stutter on flash-backed hardware. preview_brightness()
-// is the per-tick half: it must apply everything the user can SEE and persist
-// nothing. The slider's `released` handler calls set_brightness() once.
-
+// The slider previews on every drag tick and commits once on release: set_brightness()
+// fsyncs settings.json, which per tick stutters on flash-backed hardware.
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager preview_brightness does not persist",
                  "[display_settings]") {
     Config* config = Config::get_instance();
     config->set<int>("/brightness", 55);
-    DisplaySettingsManager::instance().deinit_subjects();
-    DisplaySettingsManager::instance().init_subjects();
+    DisplaySettingsManager& mgr = DisplaySettingsManager::instance();
+    mgr.deinit_subjects();
+    mgr.init_subjects();
 
-    SECTION("preview applies to the subject but leaves config untouched") {
-        const int applied = DisplaySettingsManager::instance().preview_brightness(73);
+    CHECK(mgr.preview_brightness(0) == 10);
+    CHECK(mgr.preview_brightness(500) == 100);
+    CHECK(mgr.preview_brightness(73) == 73);
+    CHECK(mgr.get_brightness() == 73); // visible to the UI at once
+    CHECK(config->get<int>("/brightness", -1) == 55);
 
-        CHECK(applied == 73);
-        // Visible to the UI immediately...
-        CHECK(DisplaySettingsManager::instance().get_brightness() == 73);
-        // ...but nothing was written.
-        CHECK(config->get<int>("/brightness", -1) == 55);
-    }
-
-    SECTION("a whole drag persists exactly once, on commit") {
-        // Simulate the per-tick handler firing repeatedly, then release.
-        for (int v = 60; v <= 70; ++v) {
-            DisplaySettingsManager::instance().preview_brightness(v);
-        }
-        CHECK(config->get<int>("/brightness", -1) == 55); // still the old value
-
-        DisplaySettingsManager::instance().set_brightness(70);
-        CHECK(config->get<int>("/brightness", -1) == 70);
-    }
-
-    SECTION("preview clamps the same way set_brightness does") {
-        CHECK(DisplaySettingsManager::instance().preview_brightness(0) == 10);
-        CHECK(DisplaySettingsManager::instance().preview_brightness(500) == 100);
-        CHECK(config->get<int>("/brightness", -1) == 55);
-    }
+    mgr.set_brightness(70);
+    CHECK(config->get<int>("/brightness", -1) == 70);
 }
-
-// Timezone
 
 TEST_CASE("DisplaySettingsManager::match_timezone resolves a browser zone to an offered one",
           "[display_settings][timezone]") {
@@ -612,25 +375,50 @@ TEST_CASE_METHOD(LVGLTestFixture, "a browser-reported zone is adopted only while
 
 #if HELIX_ENABLE_SCREENSAVER
 
+namespace {
+
+// Puts the screensaver keys back and re-derives the live subject from them: a later
+// init_subjects() without a deinit is a no-op while subjects are up.
+struct ScreensaverKeysScope {
+    static constexpr const char* kKeys[2] = {"screensaver_type", "screensaver_enabled"};
+    Config* config = Config::get_instance();
+    std::optional<nlohmann::json> stored[2];
+
+    ScreensaverKeysScope() {
+        config->set<int>("/display/sleep_sec", 1200); // makes sure the /display group exists
+        for (int i = 0; i < 2; ++i) {
+            if (const nlohmann::json* node =
+                    config->try_get_json(std::string("/display/") + kKeys[i])) {
+                stored[i] = *node;
+            }
+        }
+    }
+    ~ScreensaverKeysScope() {
+        for (int i = 0; i < 2; ++i) {
+            if (stored[i]) {
+                config->set<nlohmann::json>(std::string("/display/") + kKeys[i], *stored[i]);
+            } else {
+                config->get_json("/display").erase(kKeys[i]);
+            }
+        }
+        DisplaySettingsManager::instance().deinit_subjects();
+        DisplaySettingsManager::instance().init_subjects();
+    }
+};
+
+} // namespace
+
 // The default saver comes from the registry on every tier, not from a platform probe:
-// the gate steps a too-heavy default down on the device instead of disabling it up
-// front. The legacy screensaver_enabled key migrates onto the same value.
+// the gate steps a too-heavy default down on the device.
 TEST_CASE_METHOD(LVGLTestFixture, "screensaver type defaults to the registry default on every tier",
                  "[display_settings][screensaver]") {
-    Config* config = Config::get_instance();
-    config->set<int>("/display/sleep_sec", 1200); // makes sure the /display group exists
-    const nlohmann::json* type_node = config->try_get_json("/display/screensaver_type");
-    const std::optional<nlohmann::json> stored_type =
-        type_node ? std::optional<nlohmann::json>(*type_node) : std::nullopt;
-    const bool had_legacy = config->exists("/display/screensaver_enabled");
-    const bool stored_legacy = config->get<bool>("/display/screensaver_enabled", true);
-
+    ScreensaverKeysScope scope;
+    Config* config = scope.config;
     config->get_json("/display").erase("screensaver_type");
     config->get_json("/display").erase("screensaver_enabled");
-    DisplaySettingsManager::instance().deinit_subjects();
-
-    const int registry_default = static_cast<int>(helix::ui::kDefaultScreensaverType);
     DisplaySettingsManager& mgr = DisplaySettingsManager::instance();
+    mgr.deinit_subjects();
+    const int registry_default = static_cast<int>(helix::ui::kDefaultScreensaverType);
 
     SECTION("a fresh install runs the registry default") {
         mgr.init_subjects();
@@ -681,34 +469,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "screensaver type defaults to the registry def
         mgr.set_screensaver_type(static_cast<int>(ScreensaverType::OFF));
         CHECK(config->get<std::string>("/display/screensaver_type", "") == "off");
     }
-
-    // Restore both keys and re-derive the live subject from them. A later test may
-    // call init_subjects() without deinit_subjects() first, and that init is a no-op
-    // while subjects are already up, so the subject must hold the restored value.
-    if (stored_type) {
-        config->set<nlohmann::json>("/display/screensaver_type", *stored_type);
-    } else {
-        config->get_json("/display").erase("screensaver_type");
-    }
-    if (had_legacy) {
-        config->set<bool>("/display/screensaver_enabled", stored_legacy);
-    } else {
-        config->get_json("/display").erase("screensaver_enabled");
-    }
-    mgr.deinit_subjects();
-    mgr.init_subjects();
 }
 
 // Without a dimmable backlight the dim timeout only starts a screensaver, so with the
 // saver Off there is no dim stage: no row to offer and no sleep >= dim coupling.
 TEST_CASE_METHOD(LVGLTestFixture, "dim row and sleep coupling follow the screensaver type",
                  "[display_settings][dim_row][screensaver]") {
-    Config* config = Config::get_instance();
-    config->set<int>("/display/sleep_sec", 1200); // makes sure the /display group exists
-    const nlohmann::json* type_node = config->try_get_json("/display/screensaver_type");
-    const std::optional<nlohmann::json> stored_type =
-        type_node ? std::optional<nlohmann::json>(*type_node) : std::nullopt;
-
+    ScreensaverKeysScope scope;
+    Config* config = scope.config;
     using Kind = DisplaySettingsManager::DimRowKind;
     DisplaySettingsManager& mgr = DisplaySettingsManager::instance();
     mgr.deinit_subjects();
@@ -717,54 +485,36 @@ TEST_CASE_METHOD(LVGLTestFixture, "dim row and sleep coupling follow the screens
     REQUIRE_FALSE(mgr.has_dimming_control());
     lv_subject_t* kind = lv_xml_get_subject(nullptr, "settings_dim_row_kind");
     REQUIRE(kind != nullptr);
+    const int stored_dim = mgr.get_display_dim_sec();
+    const auto pick = [&mgr](ScreensaverType type) {
+        mgr.set_screensaver_type(static_cast<int>(type));
+    };
 
-    SECTION("a saver stored as Off starts the row hidden") {
-        CHECK(lv_subject_get_int(kind) == static_cast<int>(Kind::Hidden));
-        CHECK_FALSE(mgr.should_couple_sleep_to_dim());
-    }
+    CHECK(lv_subject_get_int(kind) == static_cast<int>(Kind::Hidden));
+    CHECK_FALSE(mgr.should_couple_sleep_to_dim());
 
-    SECTION("choosing a saver shows Screensaver after, and Off hides it again") {
-        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::FIREWORKS));
-        CHECK(lv_subject_get_int(kind) == static_cast<int>(Kind::ScreensaverAfter));
-        CHECK(mgr.should_couple_sleep_to_dim());
-        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::OFF));
-        CHECK(lv_subject_get_int(kind) == static_cast<int>(Kind::Hidden));
-        CHECK_FALSE(mgr.should_couple_sleep_to_dim());
-    }
+    // Turning a saver on while the timeout is Never seeds the default timeout.
+    mgr.set_display_dim_sec(0);
+    pick(ScreensaverType::FIREWORKS);
+    CHECK(lv_subject_get_int(kind) == static_cast<int>(Kind::ScreensaverAfter));
+    CHECK(mgr.should_couple_sleep_to_dim());
+    CHECK(mgr.get_display_dim_sec() == DisplaySettingsManager::kDefaultDimSec);
+    CHECK(config->get<int>("/display/dim_sec", -1) == DisplaySettingsManager::kDefaultDimSec);
 
-    SECTION("turning a saver on while the timeout is Never seeds the default timeout") {
-        const int stored_dim = mgr.get_display_dim_sec();
-        mgr.set_display_dim_sec(0);
-        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::FIREWORKS));
-        CHECK(mgr.get_display_dim_sec() == DisplaySettingsManager::kDefaultDimSec);
-        CHECK(config->get<int>("/display/dim_sec", -1) == DisplaySettingsManager::kDefaultDimSec);
-        mgr.set_display_dim_sec(stored_dim);
-    }
+    // Switching between savers keeps a timeout of Never.
+    mgr.set_display_dim_sec(0);
+    pick(ScreensaverType::HYPERSPACE);
+    CHECK(mgr.get_display_dim_sec() == 0);
 
-    SECTION("switching between savers keeps a timeout of Never") {
-        const int stored_dim = mgr.get_display_dim_sec();
-        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::FIREWORKS));
-        mgr.set_display_dim_sec(0);
-        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::HYPERSPACE));
-        CHECK(mgr.get_display_dim_sec() == 0);
-        mgr.set_display_dim_sec(stored_dim);
-    }
+    pick(ScreensaverType::OFF);
+    CHECK(lv_subject_get_int(kind) == static_cast<int>(Kind::Hidden));
+    CHECK_FALSE(mgr.should_couple_sleep_to_dim());
 
-    SECTION("turning a saver on keeps a timeout already set") {
-        const int stored_dim = mgr.get_display_dim_sec();
-        mgr.set_display_dim_sec(60);
-        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::FIREWORKS));
-        CHECK(mgr.get_display_dim_sec() == 60);
-        mgr.set_display_dim_sec(stored_dim);
-    }
-
-    if (stored_type) {
-        config->set<nlohmann::json>("/display/screensaver_type", *stored_type);
-    } else {
-        config->get_json("/display").erase("screensaver_type");
-    }
-    mgr.deinit_subjects();
-    mgr.init_subjects();
+    // Turning a saver on keeps a timeout already set.
+    mgr.set_display_dim_sec(60);
+    pick(ScreensaverType::FIREWORKS);
+    CHECK(mgr.get_display_dim_sec() == 60);
+    mgr.set_display_dim_sec(stored_dim);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

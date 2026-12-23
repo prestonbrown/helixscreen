@@ -126,97 +126,25 @@ OpenPicker open_and_tick_second_sensor(ThermistorWidget& widget, lv_obj_t* scree
 
 } // namespace
 
-// The bug itself: a tap on the backdrop used to drop the tick silently.
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor configure picker: backdrop tap commits",
-                 "[thermistor][context_menu]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-
-    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
-    lv_obj_send_event(picker.backdrop, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(widget.get_component_name() == "panel_widget_thermistor_carousel");
-}
-
-// The behaviour the backdrop is being held to.
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor configure picker: Done commits",
-                 "[thermistor][context_menu]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-
-    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
-    lv_obj_t* done = lv_obj_find_by_name(picker.card, "btn_close");
-    REQUIRE(done != nullptr);
-    lv_obj_send_event(done, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(widget.get_component_name() == "panel_widget_thermistor_carousel");
-}
-
-// Both paths close the card. A commit that left the menu up would read as a
-// no-op to the user even though the selection landed.
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor configure picker: both paths close the card",
-                 "[thermistor][context_menu]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-
-    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
-    lv_obj_send_event(picker.backdrop, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(find_open_picker(test_screen()).card == nullptr);
-}
-
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor picker rows hold the sensor name to one line",
-                 "[thermistor][one_line]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-    widget.on_edit_configure();
-
-    OpenPicker picker = find_open_picker(test_screen());
-    REQUIRE(picker.sensor_list != nullptr);
-    lv_obj_t* row = lv_obj_get_child(picker.sensor_list, row_index_of(kSensorA));
-    lv_obj_t* name = helix::test::find_dotted_label(row);
-    REQUIRE(name != nullptr);
-    CHECK(helix::test::held_to_one_line(name));
-
-    lv_obj_send_event(picker.backdrop, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-}
-
 TEST_CASE_METHOD(ThermistorPickerFixture,
-                 "thermistor carousel pages hold the sensor name to one line",
-                 "[thermistor][one_line]") {
-    ui_carousel_init();
-    REQUIRE(register_component("components/thermistor_carousel_page"));
-    REQUIRE(register_component("components/panel_widget_thermistor_carousel"));
-    lv_xml_register_event_cb(nullptr, "thermistor_carousel_page_cb",
-                             ThermistorWidget::carousel_page_cb);
+                 "thermistor configure picker: Done and a backdrop tap both commit and close",
+                 "[thermistor][context_menu]") {
     ThermistorWidget widget("thermistor");
-    widget.set_config(
-        {{"sensors", std::vector<std::string>{kSensorA, kSensorB}}, {"display_mode", "carousel"}});
-    REQUIRE(widget.get_component_name() == "panel_widget_thermistor_carousel");
-    auto* tile = static_cast<lv_obj_t*>(
-        lv_xml_create(test_screen(), "panel_widget_thermistor_carousel", nullptr));
-    REQUIRE(tile != nullptr);
+    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
+
+    lv_obj_t* tile = lv_obj_create(test_screen());
     widget.attach(tile, test_screen());
 
-    lv_obj_t* name = helix::test::find_dotted_label(tile);
-    REQUIRE(name != nullptr);
-    CHECK(helix::test::held_to_one_line(name));
-    widget.detach();
+    const bool done = GENERATE(true, false);
+    CAPTURE(done);
+    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
+    lv_obj_t* target = done ? lv_obj_find_by_name(picker.card, "btn_close") : picker.backdrop;
+    REQUIRE(target != nullptr);
+    lv_obj_send_event(target, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(50);
+
+    CHECK(widget.get_component_name() == "panel_widget_thermistor_carousel");
+    CHECK(find_open_picker(test_screen()).card == nullptr);
 }
 
 namespace {

@@ -40,49 +40,7 @@ void click(lv_obj_t* dialog, const char* name) {
     drain();
 }
 
-struct Answers {
-    int first = 0, second = 0, proceed = 0, cancel = 0;
-};
-
-helix::ui::PrintGateChoiceModal::Config config_for(Answers& a) {
-    helix::ui::PrintGateChoiceModal::Config c;
-    c.title = "No Timelapse Frames";
-    c.message = "message";
-    c.first_choice = "Use Hyperlapse";
-    c.second_choice = "Off for This Print";
-    c.proceed = "Print Anyway";
-    c.on_first = [&a] { ++a.first; };
-    c.on_second = [&a] { ++a.second; };
-    c.on_proceed = [&a] { ++a.proceed; };
-    c.on_cancel = [&a] { ++a.cancel; };
-    return c;
-}
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "the choice dialog: each close answers once, a programmatic one never",
-                 "[timelapse][gate-choice]") {
-    Answers a;
-    lv_obj_t* dialog = helix::ui::PrintGateChoiceModal::show_owned(config_for(a));
-    REQUIRE(dialog != nullptr);
-    SECTION("the owner closing it runs nothing") {
-        Modal::hide(dialog);
-        drain();
-        CHECK(a.cancel == 0);
-    }
-    SECTION("a backdrop tap cancels") {
-        Modal::hide(dialog, ModalCloseReason::BackdropTap);
-        drain();
-        CHECK(a.cancel == 1);
-    }
-    SECTION("each button runs its own answer") {
-        click(dialog, "btn_secondary");
-        CHECK(a.second == 1);
-        CHECK(a.cancel == 0);
-    }
-    CHECK(a.first + a.proceed == 0);
-}
 
 namespace {
 
@@ -164,37 +122,6 @@ class GateChoiceFixture : private helix::PrintSelectGlobalStateReset, public LVG
     int cancelled = 0;
 };
 
-} // namespace
-
-TEST_CASE_METHOD(GateChoiceFixture, "Off for This Print owes timelapse back before the start",
-                 "[timelapse][gate-choice]") {
-    answer_print_start(true);
-    click(open_dialog(), "btn_secondary");
-    drain();
-    CHECK(started == 1);
-    REQUIRE_FALSE(owed().empty());
-    CHECK(helix::timelapse::decode_owed(owed()) == helix::timelapse::timelapse_off_switch());
-}
-
-TEST_CASE_METHOD(GateChoiceFixture, "Cancel starts nothing and owes nothing",
-                 "[timelapse][gate-choice]") {
-    click(open_dialog(), "btn_quaternary");
-    CHECK(cancelled == 1);
-    CHECK(started == 0);
-    CHECK(owed().empty());
-}
-
-TEST_CASE_METHOD(GateChoiceFixture, "Use Hyperlapse changes nothing when the start is refused",
-                 "[timelapse][gate-choice]") {
-    answer_print_start(false);
-    click(open_dialog(), "btn_primary");
-    drain();
-    CHECK(cancelled == 1);
-    CHECK(owed().empty());
-}
-
-namespace {
-
 /// moonraker-timelapse's settings endpoint, recording in Layer mode with head
 /// parking on; writes are accepted and change nothing.
 class TimelapsePluginServer : public helix::test::LoopbackHttpServer {
@@ -219,6 +146,36 @@ class TimelapsePluginServer : public helix::test::LoopbackHttpServer {
 
 } // namespace
 
+TEST_CASE_METHOD(GateChoiceFixture, "Off for This Print owes timelapse back before the start",
+                 "[timelapse][gate-choice]") {
+    answer_print_start(true);
+    click(open_dialog(), "btn_secondary");
+    drain();
+    CHECK(started == 1);
+    REQUIRE_FALSE(owed().empty());
+    CHECK(helix::timelapse::decode_owed(owed()) == helix::timelapse::timelapse_off_switch());
+}
+
+TEST_CASE_METHOD(GateChoiceFixture, "the choice dialog cancels once by button or backdrop",
+                 "[timelapse][gate-choice]") {
+    enum class Close { Button, Backdrop, FromCode };
+    const Close close = GENERATE(Close::Button, Close::Backdrop, Close::FromCode);
+    CAPTURE(static_cast<int>(close));
+    lv_obj_t* dialog = open_dialog();
+    if (close == Close::Button) {
+        click(dialog, "btn_quaternary");
+    } else if (close == Close::Backdrop) {
+        Modal::hide(dialog, ModalCloseReason::BackdropTap);
+        drain();
+    } else {
+        Modal::hide(dialog); // the owner closing it answers nothing
+        drain();
+    }
+    CHECK(cancelled == (close == Close::FromCode ? 0 : 1));
+    CHECK(started == 0);
+    CHECK(owed().empty());
+}
+
 TEST_CASE_METHOD(GateChoiceFixture, "Use Hyperlapse switches the plugin once the start is accepted",
                  "[timelapse][gate-choice]") {
     TimelapsePluginServer plugin;
@@ -237,17 +194,21 @@ TEST_CASE_METHOD(GateChoiceFixture, "Use Hyperlapse switches the plugin once the
     CHECK(helix::timelapse::decode_owed(owed()) == want);
 }
 
-TEST_CASE_METHOD(GateChoiceFixture, "Off for This Print owes nothing once the start is refused",
+TEST_CASE_METHOD(GateChoiceFixture, "a refused start leaves the plugin settings as they were",
                  "[timelapse][gate-choice]") {
     TimelapsePluginServer plugin;
     REQUIRE(plugin.started());
     api->set_http_base_url(plugin.url(""));
     answer_print_start(false);
-    click(open_dialog(), "btn_secondary");
-    REQUIRE(cancelled == 1);
-
-    // The flag was owed before the start went out; the refusal settles it at
-    // once rather than at a print end that never comes.
+    const char* choice = GENERATE("btn_primary", "btn_secondary");
+    CAPTURE(choice);
+    click(open_dialog(), choice);
+    REQUIRE(wait_until([this] {
+        drain();
+        return cancelled == 1;
+    }));
+    // A flag owed before the start went out is settled by the refusal, not at a
+    // print end that never comes.
     CHECK(wait_until([] {
         drain();
         return owed().empty();

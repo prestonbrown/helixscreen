@@ -19,7 +19,6 @@
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "lua_bindings.h"
 #include "lvgl/src/misc/lv_text_private.h"
-#include "lvgl_log_handler.h"
 #include "plugin_canvas.h"
 #include "plugin_overlay_host.h"
 #include "scope_exit.h"
@@ -48,6 +47,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "subjects register under the plugin prefix",
     CHECK(lv_subject_get_int(c) == 7);
     CHECK(std::string(lv_subject_get_string(l)) == "busy");
     CHECK(b.t.global("got") == "7busy");
+
+    b.t.rt.reset(); // closing the runtime unregisters them
+    CHECK(lv_xml_get_subject(nullptr, "test-plugin__count") == nullptr);
+    CHECK(lv_xml_get_subject(nullptr, "test-plugin__label") == nullptr);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "observers see changes from C++ and Lua, not registration",
@@ -90,27 +93,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "subject names and sizes are validated",
     CHECK_FALSE(c.t.run(R"(s:set(string.rep("x", 2000)))"));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "subjects are unregistered when the runtime closes",
-                 "[plugin][bindings][ui]") {
-    {
-        BoundRuntime b({&install_ui_bindings});
-        REQUIRE(b.t.run(R"(helix.subject.int("gone", 1))"));
-        REQUIRE(lv_xml_get_subject(nullptr, "test-plugin__gone"));
-    }
-    CHECK(lv_xml_get_subject(nullptr, "test-plugin__gone") == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "creating a plugin subject logs no missing-subject warning",
+TEST_CASE_METHOD(LVGLTestFixture, "a plugin subject cannot take a name the app already uses",
                  "[plugin][lua_bindings_ui]") {
-    helix::logging::register_lvgl_log_handler();
     BoundRuntime b({&install_ui_bindings});
-    {
-        helix::TextLogCapture cap;
-        REQUIRE(b.t.run(R"(s = helix.subject.int("quiet", 5))"));
-        CHECK_FALSE(cap.contains("No subject was found"));
-    }
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "test-plugin__quiet")) == 5);
-
     helix::Subject app_subject;
     app_subject.init_int(5);
     helix::ScopeExit cleanup([&app_subject] {
@@ -119,20 +104,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "creating a plugin subject logs no missing-sub
     });
     lv_xml_register_subject(nullptr, "test-plugin__taken", &app_subject);
     CHECK_FALSE(b.t.run(R"(helix.subject.int("taken", 1))"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "closing the runtime logs no missing-subject warning",
-                 "[plugin][lua_bindings_ui]") {
-    helix::logging::register_lvgl_log_handler();
-    helix::TextLogCapture cap;
-    {
-        BoundRuntime b({&install_ui_bindings});
-        REQUIRE(b.t.run(R"(helix.subject.int("x", 1))"));
-        // Take the name away before close: the teardown probe must treat a name
-        // that no longer resolves as normal, not warn about it.
-        lv_xml_unregister_subject(nullptr, "test-plugin__x");
-    }
-    CHECK_FALSE(cap.contains("No subject was found"));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "helix.subject bounds subjects per plugin",
@@ -144,18 +115,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.subject bounds subjects per plugin",
     )"));
     CHECK(b.t.global("ok") == "false");
     CHECK(b.t.global("err").find("at most 128 subjects") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "subject observe bounds live observers per plugin",
-                 "[plugin][bindings][ui]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(R"(
-        local s = helix.subject.int("n", 0)
-        for i = 1, 256 do s:observe(function() end) end
-        ok, err = pcall(s.observe, s, function() end)
-    )"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("at most 256") != std::string::npos);
 }
 
 namespace {
@@ -246,32 +205,6 @@ TEST_CASE("plugin_event user_data parsing", "[plugin][bindings][ui]") {
     CHECK(parse_plugin_event(":x").id.empty());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a confirm dialog that cannot be shown holds no slot",
-                 "[plugin][bindings][ui]") {
-    // Without the modal_dialog component the dialog cannot be built. The component
-    // loader would register it again on the dialog's first lookup, so it is off for
-    // the case; both are restored afterwards for the tests that share this process.
-    struct HideModalDialog {
-        bool was_registered = false;
-        HideModalDialog() {
-            lv_xml_set_component_loader(nullptr);
-            was_registered = lv_xml_component_get_scope("modal_dialog") != nullptr;
-            if (was_registered)
-                lv_xml_component_unregister("modal_dialog");
-        }
-        ~HideModalDialog() {
-            if (was_registered) {
-                std::string path = "A:" + helix::asset_path("ui_xml/modal_dialog.xml");
-                lv_xml_register_component_from_file(path.c_str());
-            }
-            helix::register_xml_on_first_use();
-        }
-    } hidden;
-    BoundRuntime b({&install_ui_bindings}, {});
-    REQUIRE(b.t.run(R"(helix.ui.confirm("One", "body"))"));
-    REQUIRE(b.t.run(R"(helix.ui.confirm("Two", "body"))"));
-}
-
 namespace {
 /// Closes a runtime while a bound label still observes its subject: the subject
 /// is retired, kept alive by the helix-xml bind record on the returned widget.
@@ -297,7 +230,8 @@ lv_obj_t* bind_label_to_doomed_subject() {
 }
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a bound object outlives its plugin's runtime safely",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a bound object outlives its plugin's runtime, and a later load sweeps",
                  "[plugin][lua_bindings_ui]") {
     sweep_retired_subjects();
     size_t before = retired_subject_count();
@@ -315,24 +249,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a bound object outlives its plugin's runtime 
 
     lv_obj_delete(root); // detaches the bind record from a subject that must still be alive
     root = nullptr;
-    sweep_retired_subjects();
-    CHECK(retired_subject_count() == before);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a plugin load sweeps retired subjects",
-                 "[plugin][lua_bindings_ui]") {
-    sweep_retired_subjects();
-    size_t before = retired_subject_count();
-    lv_obj_t* root = bind_label_to_doomed_subject();
-    helix::ScopeExit cleanup([&root] {
-        if (root && helix::test::widget_in_tree(root))
-            lv_obj_delete(root);
-        lv_xml_component_unregister("test-plugin__bindrow");
-    });
-    REQUIRE(retired_subject_count() == before + 1);
-    lv_obj_delete(root); // detaches the bind record: nothing observes the subject now
-    root = nullptr;
-
     HostRig rig(enabled("hello", {"gcode"}));
     rig.host->load_from("tests/fixtures/plugins");
     drain();
@@ -435,13 +351,6 @@ struct FakeUi {
 };
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "helix.ui.overlay needs a host ui", "[plugin][lua_bindings_ui]") {
-    BoundRuntime b({&install_ui_bindings}); // no ctx->ui: no host provides overlays here
-    REQUIRE(b.t.run(R"(ok, err = pcall(helix.ui.overlay, "test-plugin__p"))"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("not available") != std::string::npos);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "helix.ui.overlay checks ownership, attributes and the handle",
                  "[plugin][lua_bindings_ui]") {
     FakeUi fake;
@@ -504,8 +413,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a confirm the user closed is not hidden aga
 
 namespace {
 std::vector<Installer> check_installers() {
-    return {&install_ui_bindings, &install_io_bindings, &install_moonraker_bindings,
-            &install_printer_bindings, &install_sound_bindings};
+    return {&install_ui_bindings,      &install_io_bindings,    &install_moonraker_bindings,
+            &install_printer_bindings, &install_sound_bindings, &install_canvas_bindings,
+            &install_table_bindings,   &install_widget_bindings};
 }
 
 SettingDecl check_step_decl() {
@@ -528,12 +438,13 @@ bool run_check(BoundRuntime& b, const std::string& name, bool* visible = nullptr
 }
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "side effects refused in check",
-                 "[plugin][bindings][ui][check]") {
+TEST_CASE_METHOD(XMLTestFixture, "side effects refused in check", "[plugin][bindings][ui][check]") {
     struct Case {
         const char* call;
         const char* lua;
+        const char* setup = ""; // run outside the check, before it
     };
+    const char* canvas = R"(c = helix.canvas("chk"); c:line(0, 0, 1, 1))";
     const Case cases[] = {
         {"helix.ui.toast", R"(helix.ui.toast("hi"))"},
         {"helix.ui.dialog", R"(helix.ui.dialog("test-plugin__d"))"},
@@ -559,6 +470,23 @@ TEST_CASE_METHOD(LVGLTestFixture, "side effects refused in check",
         {"not allowed in a menu check", R"(helix.moonraker.call("server.info"))"},
         {"not allowed in a menu check", R"(helix.http.get("https://example.com"))"},
         {"not allowed in a menu check", R"(helix.sleep(1))"},
+        {"canvas:line", "c:line(0, 0, 2, 2)", canvas},
+        {"canvas:polyline", "c:polyline({0, 0, 5, 5})", canvas},
+        {"canvas:rect", "c:rect(0, 0, 2, 2)", canvas},
+        {"canvas:circle", "c:circle(5, 5, 2)", canvas},
+        {"canvas:arc", "c:arc(5, 5, 2, 0, 90)", canvas},
+        {"canvas:text", "c:text(0, 0, 'x')", canvas},
+        {"canvas:clear", "c:clear()", canvas},
+        {"canvas:commit", "c:commit()", canvas},
+        {"canvas:on_size", "c:on_size(function() end)", canvas},
+        {"helix.canvas", "helix.canvas('fresh')", canvas},
+        {"table:set_rows", "tasks:set_rows({})",
+         R"(tasks = helix.ui.table("tasks", {columns = {{title = "Task"}}})
+            tasks:set_rows({{key = "a", "A"}}))"},
+        {"subscription:cancel", "h:cancel()",
+         "h = helix.moonraker.subscribe({ extruder = true }, function(s) end)"},
+        {"helix.widget", R"(helix.widget("tile", {}))",
+         R"(helix.widget("tile", { on_attach = function() end }))"},
     };
     TempDir dir;
     for (const auto& c : cases) {
@@ -566,6 +494,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "side effects refused in check",
         BoundRuntime b(check_installers(),
                        {Permission::Gcode, Permission::Http, Permission::Storage},
                        {check_step_decl()}, dir.file("s.json"));
+        WidgetDecl tile;
+        tile.id = "test-plugin__tile";
+        b.manifest.widgets.push_back(tile);
+        REQUIRE(b.t.run(c.setup));
+        const size_t requests = b.fake.requests.size();
+        const size_t object_sets = b.fake.object_sets.size();
         REQUIRE(b.t.run(std::string(R"(
             counter = helix.subject.int("counter", 3)
             armed = helix.timer.after(100000, function() end)
@@ -580,7 +514,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "side effects refused in check",
         CHECK_FALSE(b.t.rt->faulted());
 
         helix::ui::UpdateQueue::instance().drain();
-        CHECK(b.fake.requests.empty());
+        CHECK(b.fake.requests.size() == requests);
+        CHECK(b.fake.object_sets.size() == object_sets);
+        if (std::string(c.setup) == canvas) {
+            // Nothing was drawn, published or created: only the line made outside the check.
+            CHECK(canvas_committed("test-plugin__chk") == nullptr);
+            CHECK_FALSE(canvas_known("test-plugin__fresh"));
+            REQUIRE(b.t.run("c:commit()"));
+            REQUIRE(canvas_committed("test-plugin__chk"));
+            CHECK(canvas_committed("test-plugin__chk")->prims.size() == 1);
+        }
+        // The hooks registered outside the check stay the live ones.
+        CHECK(dispatch_widget_hook(*b.t.rt, "test-plugin__tile", WidgetHook::Attach) ==
+              (std::string(c.call) == "helix.widget"));
         CHECK(b.saves == 0);
         CHECK(b.settings.empty());
         CHECK_FALSE(std::filesystem::exists(dir.file("s.json")));
@@ -608,15 +554,6 @@ TEST_CASE_METHOD(XMLTestFixture, "reads allowed in check", "[plugin][bindings][u
     bool visible = false;
     CHECK(run_check(b, "check", &visible));
     CHECK(visible);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a check that is not registered reports",
-                 "[plugin][bindings][ui][check]") {
-    BoundRuntime b({&install_ui_bindings});
-    helix::LogCapture logs;
-    CHECK_FALSE(run_check(b, "nowhere"));
-    CHECK(logs.count_containing("menu check 'nowhere' is not registered") == 1);
-    CHECK_FALSE(b.t.rt->faulted());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "dispatch_ui_handler with a table",

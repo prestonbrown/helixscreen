@@ -5,7 +5,10 @@
 #include "catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
+using helix::ErrorSeverity;
+using helix::printer::klipper_error_classify;
 using helix::printer::klipper_error_lookup;
+using helix::printer::klipper_error_modal_title;
 using helix::printer::KlipperErrorEntry;
 
 // This file is deliberately NOT guarded by HELIX_HAS_CFS. The codes below
@@ -13,99 +16,77 @@ using helix::printer::KlipperErrorEntry;
 // consumer is the application-layer error router. A build with no filament
 // hardware compiled in still has to translate them.
 
-TEST_CASE("Klipper-layer codes resolve without any filament backend", "[klipper][errors]") {
-    // Faults a machine reports with no CFS box present at all.
+TEST_CASE("each Klipper error code has its level, severity, title and recovery",
+          "[klipper][errors]") {
+    struct Row {
+        const char* code;
+        bool in_table;
+        ErrorSeverity severity;
+        const char* title;  ///< nullptr: not asserted
+        const char* action; ///< recovery button label, "" for none
+        const char* gcode;
+        const char* log_tag;
+    };
+    constexpr auto Toast = ErrorSeverity::WARNING;
+    constexpr auto Blocks = ErrorSeverity::CRITICAL;
+    const Row rows[] = {
+        // Machine-wide Klipper faults, reported with no filament box present.
+        {"key111", true, Toast, "", "", "", ""},
+        {"key585", true, Toast, "", "", "", ""},
+        {"key777", false, Toast, "", "", "", ""},
+        {"key298", true, Toast, nullptr, "Recover", "",
+         helix::printer::kKlipperErrorRecoveryServiceTag},
+        // Box faults.
+        {"key835", true, Blocks, "Filament System Error", "", "", ""},
+        {"key899", false, Blocks, "Filament System Error", "", "", ""},
+        {"key839", true, Toast, nullptr, "", "", ""},
+        {"key843", true, Toast, nullptr, "", "", ""},
+        {"key840", true, Toast, nullptr, "Reset CFS", "BOX_ERROR_CLEAR",
+         "error_classify::key840_reset"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.code);
+        const KlipperErrorEntry* entry = klipper_error_lookup(row.code);
+        if (row.in_table) {
+            REQUIRE(entry != nullptr);
+            CHECK_FALSE(std::string(entry->message).empty());
+        }
+        const auto c = klipper_error_classify(row.code);
+        CHECK(c.severity == row.severity);
+        if (row.title)
+            CHECK(c.title == row.title);
+        if (std::string(row.action).empty()) {
+            CHECK(c.recovery_actions.empty());
+        } else {
+            REQUIRE(c.recovery_actions.size() == 1);
+            CHECK(c.recovery_actions[0].label == row.action);
+            CHECK(c.recovery_actions[0].gcode == row.gcode);
+            CHECK(c.recovery_actions[0].log_tag == row.log_tag);
+        }
+    }
+    CHECK(klipper_error_lookup("key899") == nullptr);
+    CHECK(klipper_error_classify("key835").source == helix::ErrorSource::CFS);
     for (const char* code : {"key111", "key298", "key585"}) {
         CAPTURE(code);
-        const KlipperErrorEntry* entry = klipper_error_lookup(code);
-        REQUIRE(entry != nullptr);
-        CHECK(entry->message != nullptr);
-        CHECK(std::string(entry->message).length() > 0);
-        // Klipper-layer faults are machine-wide, not addressed to a bay.
-        CHECK(entry->level == helix::AmsAlertLevel::SYSTEM);
+        CHECK(klipper_error_lookup(code)->level == helix::AmsAlertLevel::SYSTEM);
     }
-}
-
-TEST_CASE("the pre-heat code keeps its guidance", "[klipper][errors]") {
-    const KlipperErrorEntry* entry = klipper_error_lookup("key111");
-    REQUIRE(entry != nullptr);
-    CHECK(std::string(entry->message) == "Pre-heat the extruder first");
-    CHECK(std::string(entry->hint).find("minimum extrude temperature") != std::string::npos);
-}
-
-TEST_CASE("CFS hardware codes still resolve from the same table", "[klipper][errors]") {
-    // The table holds both: moving it out of the CFS backend must not drop the
-    // 37 Creality hardware codes that make up most of it.
-    const KlipperErrorEntry* entry = klipper_error_lookup("key849");
-    REQUIRE(entry != nullptr);
-    CHECK(entry->level == helix::AmsAlertLevel::SLOT);
-    REQUIRE(entry->format_values != nullptr);
-    // `!! {"code":"key849","values":[1,"B"]}` -> " in unit 1 slot B"
-    nlohmann::json values = nlohmann::json::array({1, "B"});
-    CHECK(entry->format_values(values) == " in unit 1 slot B");
-}
-
-TEST_CASE("an unknown code resolves to nothing", "[klipper][errors]") {
-    CHECK(klipper_error_lookup("key000") == nullptr);
-    CHECK(klipper_error_lookup("") == nullptr);
-    CHECK(klipper_error_lookup("not-a-code") == nullptr);
-}
-
-using helix::ErrorSeverity;
-using helix::printer::klipper_error_classify;
-using helix::printer::klipper_error_modal_title;
-
-TEST_CASE("a box hardware fault blocks and names the filament system", "[klipper][errors]") {
-    const auto c = klipper_error_classify("key835");
-    CHECK(c.source == helix::ErrorSource::CFS);
-    CHECK(c.severity == ErrorSeverity::CRITICAL);
-    CHECK(c.title == "Filament System Error");
-    CHECK(c.recovery_actions.empty());
-}
-
-TEST_CASE("a box fault missing from the table still blocks", "[klipper][errors]") {
-    REQUIRE(klipper_error_lookup("key899") == nullptr);
-    const auto c = klipper_error_classify("key899");
-    CHECK(c.severity == ErrorSeverity::CRITICAL);
-    CHECK(c.title == "Filament System Error");
-}
-
-TEST_CASE("busy-box and restated-runout codes are toasts", "[klipper][errors]") {
-    for (const char* code : {"key839", "key843"}) {
-        CAPTURE(code);
-        const auto c = klipper_error_classify(code);
-        CHECK(c.severity == ErrorSeverity::WARNING);
-        CHECK(c.recovery_actions.empty());
-    }
-}
-
-TEST_CASE("key840 is a toast that offers the box reset", "[klipper][errors]") {
-    const auto c = klipper_error_classify("key840");
-    CHECK(c.severity == ErrorSeverity::WARNING);
-    REQUIRE(c.recovery_actions.size() == 1);
-    CHECK(c.recovery_actions[0].label == "Reset CFS");
-    CHECK(c.recovery_actions[0].gcode == "BOX_ERROR_CLEAR");
-    CHECK(c.recovery_actions[0].log_tag == "error_classify::key840_reset");
-}
-
-TEST_CASE("key298 offers the service-backed recover action", "[klipper][errors]") {
-    const auto c = klipper_error_classify("key298");
-    CHECK(c.severity == ErrorSeverity::WARNING);
-    REQUIRE(c.recovery_actions.size() == 1);
-    CHECK(c.recovery_actions[0].label == "Recover");
-    CHECK(c.recovery_actions[0].gcode.empty());
-    CHECK(c.recovery_actions[0].log_tag == helix::printer::kKlipperErrorRecoveryServiceTag);
-}
-
-TEST_CASE("Klipper-layer codes are untitled toasts", "[klipper][errors]") {
-    for (const char* code : {"key111", "key585", "key777"}) {
-        CAPTURE(code);
-        const auto c = klipper_error_classify(code);
-        CHECK(c.severity == ErrorSeverity::WARNING);
-        CHECK(c.title.empty());
-        CHECK(c.recovery_actions.empty());
-        CHECK(klipper_error_modal_title(code) == nullptr);
-    }
+    CHECK(klipper_error_modal_title("key111") == nullptr);
     REQUIRE(klipper_error_modal_title("key899") != nullptr);
     CHECK(std::string(klipper_error_modal_title("key899")) == "Filament System Error");
+
+    const KlipperErrorEntry* preheat = klipper_error_lookup("key111");
+    CHECK(std::string(preheat->message) == "Pre-heat the extruder first");
+    CHECK(std::string(preheat->hint).find("minimum extrude temperature") != std::string::npos);
+
+    // A hardware code addresses a bay: `!! {"code":"key849","values":[1,"B"]}`.
+    const KlipperErrorEntry* slot = klipper_error_lookup("key849");
+    REQUIRE(slot != nullptr);
+    CHECK(slot->level == helix::AmsAlertLevel::SLOT);
+    REQUIRE(slot->format_values != nullptr);
+    CHECK(slot->format_values(nlohmann::json::array({1, "B"})) == " in unit 1 slot B");
+
+    for (const char* unknown : {"key000", "", "not-a-code"}) {
+        CAPTURE(unknown);
+        CHECK(klipper_error_lookup(unknown) == nullptr);
+    }
 }

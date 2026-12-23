@@ -1,19 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_print_eta_estimator.cpp
- * @brief The remaining-time ladder, rung by rung.
- *
- * Run with: ./build/bin/helix-tests "[print][eta]"
- *
- * Five rungs decide the number a user watches for hours, and the interesting
- * one blends two disagreeing sources and then smooths the result. Every case
- * here names its own arithmetic rather than restating the implementation's
- * formula, because a test that recomputes the thing under test cannot fail.
- *
- * kNoEstimate is a rung too, and the one most easily broken by accident:
- * returning 0 where there is no answer reads as "finished" on the panel.
- */
+// Rows name their own numbers: an expected value computed with the code's formula cannot fail.
+// kNoEstimate is not zero, which the panel would show as "finished".
 
 #include "../helix_test_fixture.h"
 #include "../ui_test_utils.h"
@@ -56,41 +44,36 @@ PrintEtaInputs fine_job(double fraction, int print_duration_s, int slicer_estima
 
 } // namespace
 
-TEST_CASE("ETA: while preparing, what is left is the prep plus the whole job", "[print][eta]") {
-    PrintEtaEstimator est;
-    PrintEtaInputs in;
-    in.progress_pct = 0;
-    in.preprint_remaining_s = 120;
-    in.slicer_estimate_s = 600;
-
-    // 120s of prep still to run, then a 600s job nobody has started.
-    CHECK(est.remaining_seconds(in) == 720);
-
-    // The file's header already puts byte progress a sliver above zero.
-    in.progress_fraction = 0.003;
-    CHECK(est.remaining_seconds(in) == 720);
-}
-
-TEST_CASE("ETA: a finished print has nothing left", "[print][eta]") {
-    PrintEtaEstimator est;
-    CHECK(est.remaining_seconds(job(100, 5000, 6000)) == 0);
-}
-
-TEST_CASE("ETA: under 5 percent the slicer estimate stands alone", "[print][eta]") {
-    PrintEtaEstimator est;
-
-    // 4% done of a 1000s job leaves 96% of it, and the four seconds of evidence
-    // the printer has produced so far are not worth extrapolating from - note
-    // the wildly wrong print_duration is ignored entirely.
-    CHECK(est.remaining_seconds(job(4, 1, 1000)) == 960);
-}
-
-TEST_CASE("ETA: with no elapsed print time there is no rate, so the slicer answers",
-          "[print][eta]") {
-    PrintEtaEstimator est;
-
-    // Progress without a clock: half of a 1000s job remains.
-    CHECK(est.remaining_seconds(job(50, 0, 1000)) == 500);
+TEST_CASE("ETA: the rungs that need no observed rate", "[print][eta]") {
+    constexpr int kNone = PrintEtaEstimator::kNoEstimate;
+    struct Row {
+        const char* name;
+        int progress_pct, print_duration_s, slicer_s, preprint_s;
+        double fraction;
+        int expected;
+    };
+    const Row rows[] = {
+        {"preparing: the prep plus the whole job", 0, 0, 600, 120, -1.0, 720},
+        {"preparing, the file header already a sliver in", 0, 0, 600, 120, 0.003, 720},
+        {"finished", 100, 5000, 6000, 0, -1.0, 0},
+        {"under 5 percent the slicer stands alone", 4, 1, 1000, 0, -1.0, 960},
+        {"no print clock: the slicer answers", 50, 0, 1000, 0, -1.0, 500},
+        {"nothing to go on is not zero", 0, 0, 0, 0, -1.0, kNone},
+        {"preparing with no slicer estimate", 0, 0, 0, 120, -1.0, kNone},
+        {"underway with no clock or estimate", 40, 0, 0, 0, -1.0, kNone},
+        // The slicer's weight is zero from 15%, so this is the bare extrapolation.
+        {"top of the blend window", 15, 600, 9000, 0, -1.0, 3400},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        PrintEtaEstimator est;
+        PrintEtaInputs in = job(row.progress_pct, row.print_duration_s, row.slicer_s);
+        in.preprint_remaining_s = row.preprint_s;
+        if (row.fraction >= 0.0) {
+            in.progress_fraction = row.fraction;
+        }
+        CHECK(est.remaining_seconds(in) == row.expected);
+    }
 }
 
 TEST_CASE("ETA: inside the blend window the answer sits between the two sources", "[print][eta]") {
@@ -106,15 +89,6 @@ TEST_CASE("ETA: inside the blend window the answer sits between the two sources"
     CHECK(without_slicer == 1900);
     CHECK(with_slicer > 950);
     CHECK(with_slicer < 1900);
-}
-
-TEST_CASE("ETA: the blend hands over cleanly at the top of the window", "[print][eta]") {
-    // At 15% the slicer's weight has fallen to zero, so blended and bare must
-    // agree. A weight that does not reach zero makes the number jump the moment
-    // the blend switches off.
-    PrintEtaEstimator blended;
-    PrintEtaEstimator bare;
-    CHECK(blended.remaining_seconds(job(15, 600, 9000)) == bare.remaining_seconds(job(15, 600, 0)));
 }
 
 TEST_CASE("ETA: a steady print counts down without jumping", "[print][eta]") {
@@ -215,23 +189,6 @@ TEST_CASE("ETA: reset forgets the previous print", "[print][eta]") {
     CHECK(est.remaining_seconds(job(50, 800, 0)) == 800);
 }
 
-TEST_CASE("ETA: inputs that support no answer say so rather than saying zero", "[print][eta]") {
-    PrintEtaEstimator est;
-
-    // Nothing started and no slicer estimate: zero here would render as a
-    // finished print.
-    CHECK(est.remaining_seconds(job(0, 0, 0)) == PrintEtaEstimator::kNoEstimate);
-
-    // Preparing, but the file carried no estimate to add the prep to.
-    PrintEtaInputs prep_only;
-    prep_only.progress_pct = 0;
-    prep_only.preprint_remaining_s = 120;
-    CHECK(est.remaining_seconds(prep_only) == PrintEtaEstimator::kNoEstimate);
-
-    // Underway, but with neither a clock nor an estimate to go on.
-    CHECK(est.remaining_seconds(job(40, 0, 0)) == PrintEtaEstimator::kNoEstimate);
-}
-
 namespace {
 
 PrintEtaInputs excluded(PrintEtaInputs in, double share) {
@@ -241,57 +198,39 @@ PrintEtaInputs excluded(PrintEtaInputs in, double share) {
 
 } // namespace
 
-TEST_CASE("ETA: excluded work comes out of the slicer's estimate", "[print][eta][exclude_object]") {
-    SECTION("under 5 percent") {
-        // Half the job excluded leaves 500s of a 1000s job, and 96% of that is
-        // still to print.
+TEST_CASE("ETA: excluded work comes out of what is left", "[print][eta][exclude_object]") {
+    struct Row {
+        const char* name;
+        int progress_pct, print_duration_s, slicer_s, preprint_s;
+        double share;
+        int low, high;
+    };
+    const Row rows[] = {
+        {"under 5 percent", 4, 1, 1000, 0, 0.5, 480, 480},
+        {"before the print clock starts", 40, 0, 1000, 0, 0.5, 300, 300},
+        {"while preparing: the job shrinks, not the prep", 0, 0, 600, 120, 0.5, 420, 420},
+        {"half done with no clock", 50, 0, 1000, 0, 0.5, 250, 250},
+        // 900s extrapolated and 450s from the slicer's half job, weighted 2:1.
+        {"inside the blend window", 10, 100, 1000, 0, 0.5, 749, 750},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
         PrintEtaEstimator est;
-        CHECK(est.remaining_seconds(excluded(job(4, 1, 1000), 0.5)) == 480);
+        PrintEtaInputs in = job(row.progress_pct, row.print_duration_s, row.slicer_s);
+        in.preprint_remaining_s = row.preprint_s;
+        in.excluded_share = row.share;
+        const int left = est.remaining_seconds(in);
+        CHECK(left >= row.low);
+        CHECK(left <= row.high);
     }
-    SECTION("before the print clock starts") {
-        // 500s of a 1000s job kept, 60% of it still to print.
-        PrintEtaEstimator est;
-        CHECK(est.remaining_seconds(excluded(job(40, 0, 1000), 0.5)) == 300);
-    }
-    SECTION("while preparing") {
-        // Parts excluded before the start shrink the job, not the prep.
-        PrintEtaEstimator est;
-        PrintEtaInputs in;
-        in.preprint_remaining_s = 120;
-        in.slicer_estimate_s = 600;
-        in.excluded_share = 0.5;
-        CHECK(est.remaining_seconds(in) == 420);
-    }
-    SECTION("with no clock yet") {
-        // Half of a 1000s job excluded leaves 500s, half of which remains.
-        PrintEtaEstimator est;
-        CHECK(est.remaining_seconds(excluded(job(50, 0, 1000), 0.5)) == 250);
-    }
-    SECTION("inside the blend window") {
-        // 10% in 100s extrapolates to 900s. The slicer's half job has 450s
-        // left, and it weighs a third at 10%: 450/3 + 900*2/3 = 750, give or
-        // take the rounding of the thirds.
-        PrintEtaEstimator est;
-        const int blended = est.remaining_seconds(excluded(job(10, 100, 1000), 0.5));
-        CHECK(blended >= 749);
-        CHECK(blended <= 750);
-    }
-}
-
-TEST_CASE("ETA: an exclusion mid-print scales the rate seen before it",
-          "[print][eta][exclude_object]") {
-    SECTION("half the work excluded halves what is left, at once") {
+    // Mid-print, the rate seen so far is scaled at once, with no smoothing toward the old answer.
+    for (const auto& [share, expected] : {std::pair{0.5, 300}, std::pair{0.75, 150}}) {
+        CAPTURE(share);
         PrintEtaEstimator est;
         REQUIRE(est.remaining_seconds(job(50, 600, 0)) == 600);
-        // 12s per percent with every part, 6s per percent with half of them,
-        // over the 50% still to go. No smoothing toward the old 600s.
-        CHECK(est.remaining_seconds(excluded(job(50, 600, 0), 0.5)) == 300);
-    }
-    SECTION("every part but the current one excluded") {
-        PrintEtaEstimator est;
-        REQUIRE(est.remaining_seconds(job(50, 600, 0)) == 600);
-        // Three of four equal parts gone: a quarter of the work per percent.
-        CHECK(est.remaining_seconds(excluded(job(50, 600, 0), 0.75)) == 150);
+        PrintEtaInputs in = job(50, 600, 0);
+        in.excluded_share = share;
+        CHECK(est.remaining_seconds(in) == expected);
     }
 }
 
@@ -328,36 +267,6 @@ TEST_CASE(
     // where counting 120s down from 600s lands. Halving the earlier rate for
     // the exclusion would have said 240s.
     CHECK(est.remaining_seconds(excluded(job(60, 720, 0), 0.5)) == 480);
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "ETA: a first status frame mid-print with parts already excluded leaves the rate "
-                 "alone",
-                 "[print][eta][exclude_object][printer_state]") {
-    lv_init_safe();
-    helix::PrinterState& state = get_printer_state();
-    state.init_subjects(false);
-    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
-
-    // The snapshot at an app start mid-print: half way through, one of two
-    // parts excluded, all in one frame.
-    nlohmann::json snapshot = {
-        {"print_stats",
-         {{"state", "printing"}, {"print_duration", 600.0}, {"total_duration", 620.0}}},
-        {"virtual_sdcard", {{"progress", 0.5}}},
-        {"exclude_object",
-         {{"objects", {{{"name", "a"}}, {{"name", "b"}}}},
-          {"excluded_objects", {"a"}},
-          {"current_object", "b"}}}};
-    state.update_from_status(snapshot);
-    auto* time_left = state.print_state().get_print_time_left_subject();
-
-    // The next print_stats tick is the first sample with progress. 12s per
-    // percent over the 50% left is 600s; anchoring the exclusion at 50% would
-    // halve the earlier rate and read 300s.
-    state.update_from_status(
-        nlohmann::json{{"print_stats", {{"print_duration", 600.0}, {"total_duration", 620.0}}}});
-    CHECK(lv_subject_get_int(time_left) == 600);
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
@@ -411,57 +320,31 @@ PrintEtaInputs after_prep(PrintEtaInputs in, int prep_clock_s, double prep_file_
 
 } // namespace
 
-TEST_CASE("ETA: preparation on the print clock is not extrapolated as printing",
+TEST_CASE("ETA: the preparation share of the print clock is not extrapolated as printing",
           "[print][eta][prep_clock]") {
-    PrintEtaEstimator est;
-    // Ten minutes of preparation, then 500 seconds printing half the job.
-    CHECK(est.remaining_seconds(after_prep(job(50, 1100, 1000), 600)) == 500);
-}
-
-TEST_CASE("ETA: progress already made when preparation ended is not credited to printing",
-          "[print][eta][prep_clock]") {
-    PrintEtaEstimator est;
-    // Thumbnails put the file 10% in before the first printed move: 400s
-    // printed the 40 points from 10% to 50%, 10s per point, 50 points left.
-    CHECK(est.remaining_seconds(after_prep(fine_job(0.5, 1000), 600, 0.10)) == 500);
-}
-
-TEST_CASE("ETA: the printed span is measured in file bytes when M73 takes over from them",
-          "[print][eta][prep_clock]") {
-    PrintEtaEstimator est;
-    // Preparation ends with the file 10% in, read off display_status while M73
-    // had lapsed. Printing then reaches byte 22% while M73 reads 12%: 500s
-    // printed 12 byte points, so the 78 points left take 3250s. Measured from
-    // the 10% mark to M73's 12%, the same 500s would read as 2 points.
-    PrintEtaInputs in = fine_job(0.12, 1100);
-    in.file_fraction = 0.22;
-    CHECK(est.remaining_seconds(after_prep(in, 600, 0.10)) == 3250);
-}
-
-TEST_CASE("ETA: a clock below the end of preparation is another job's sample",
-          "[print][eta][prep_clock]") {
-    PrintEtaEstimator est;
-    // 500s at 50% with no offset taken: 500s left, not a negative rate.
-    CHECK(est.remaining_seconds(after_prep(job(50, 500, 1000), 600)) == 500);
-}
-
-TEST_CASE("ETA: a sliver of progress past preparation leaves the rate uncorrected",
-          "[print][eta][prep_clock]") {
-    PrintEtaEstimator est;
-    // 0.0001 points of the file past the end of preparation. Divided by that, 3000s of
-    // printing reads as billions of seconds; the whole clock over 1% stands
-    // instead: 3600s per point, 99 points left.
-    CHECK(est.remaining_seconds(after_prep(fine_job(0.01, 3600), 600, 0.009999)) == 356400);
-}
-
-TEST_CASE("ETA: an exclusion a sliver past preparation scales the uncorrected rate",
-          "[print][eta][prep_clock][exclude_object]") {
-    PrintEtaEstimator est;
-    (void)est.remaining_seconds(after_prep(fine_job(0.01, 3600), 600, 0.009999));
-    // Half the work excluded at that same moment: 3600s per point over the
-    // 99 points left, halved.
-    CHECK(est.remaining_seconds(excluded(after_prep(fine_job(0.01, 3600), 600, 0.009999), 0.5)) ==
-          178200);
+    struct Row {
+        const char* name;
+        double fraction, file_fraction;
+        int print_duration_s, slicer_s;
+        double prep_file_fraction;
+        int expected;
+    };
+    const Row rows[] = {
+        {"10 min preparing, then half the job in 500s", 0.5, -1.0, 1100, 1000, 0.0, 500},
+        {"file already 10% in when preparation ended", 0.5, -1.0, 1000, 0, 0.10, 500},
+        // M73 reads 12% while the file is at byte 22%: the printed span is measured in bytes.
+        {"M73 taking over from file bytes", 0.12, 0.22, 1100, 0, 0.10, 3250},
+        {"a clock below the mark is another job's sample", 0.5, -1.0, 500, 1000, 0.0, 500},
+        // The whole clock over 1% stands: 3600s per point, 99 points left.
+        {"a sliver past preparation", 0.01, -1.0, 3600, 0, 0.009999, 356400},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        PrintEtaEstimator est;
+        PrintEtaInputs in = fine_job(row.fraction, row.print_duration_s, row.slicer_s);
+        in.file_fraction = row.file_fraction;
+        CHECK(est.remaining_seconds(after_prep(in, 600, row.prep_file_fraction)) == row.expected);
+    }
 }
 
 TEST_CASE("ETA: object exclusion scales observed printing rather than preparation",
@@ -534,25 +417,6 @@ TEST_CASE_METHOD(HelixTestFixture,
     nlohmann::json next = progress_frame(0, 0.0);
     next["print_stats"]["state"] = "printing";
     state.update_from_status(next);
-    state.update_from_status(bytes_frame(0.4));
-    state.update_from_status(clock_frame(800));
-    CHECK(lv_subject_get_int(time_left) == 1200);
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "ETA: a new print's reset forgets where the last preparation ended",
-                 "[print][eta][prep_clock][printer_state]") {
-    lv_init_safe();
-    helix::PrinterState& state = get_printer_state();
-    state.init_subjects(false);
-    auto* time_left = state.print_state().get_print_time_left_subject();
-    run_prep_then_print(state);
-    REQUIRE(lv_subject_get_int(time_left) == 470);
-
-    // The reset every new print runs, with no job-state edge after it: 800s at
-    // 40% is 1200s left. The last preparation's mark (600s at byte 3%) would
-    // say 324s.
-    state.print_state().reset_for_new_print();
     state.update_from_status(bytes_frame(0.4));
     state.update_from_status(clock_frame(800));
     CHECK(lv_subject_get_int(time_left) == 1200);

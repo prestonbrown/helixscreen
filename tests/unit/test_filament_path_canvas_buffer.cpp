@@ -31,56 +31,44 @@ size_t argb_bytes(int32_t w, int32_t h) {
 
 } // namespace
 
-// An AMS open sizes the path canvas twice: once to the column it has before the
-// slots exist, then to the column the slots leave it.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "FilamentPath: an open's resizes cost one buffer, never two live at once",
+// An AMS open sizes the path canvas twice: once to the column it has before the slots exist,
+// then to the column the slots leave it. A buffer is reused where the new size fits, and freed
+// before the next one is allocated where it does not.
+TEST_CASE_METHOD(LVGLTestFixture, "FilamentPath: a resize never has two buffers live at once",
                  "[filament_path][canvas_buffer]") {
-    BufAllocSpy spy;
-    lv_obj_t* path = ui_filament_path_canvas_create(test_screen());
-    REQUIRE(path != nullptr);
+    const struct {
+        const char* name;
+        int32_t w, h;
+        int allocations;
+        int32_t peak_w, peak_h;
+    } rows[] = {
+        {"fits the first buffer", 454, 318, 1, 454, 368},
+        {"outgrows it", 300, 200, 2, 470, 344},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        BufAllocSpy spy;
+        lv_obj_t* path = ui_filament_path_canvas_create(test_screen());
+        REQUIRE(path != nullptr);
+        lv_obj_set_size(path, row.w, row.h);
+        lv_obj_update_layout(path);
+        process_lvgl(60);
+        lv_obj_set_size(path, 470, 294);
+        lv_obj_update_layout(path);
+        process_lvgl(60);
 
-    lv_obj_set_size(path, 454, 318);
-    lv_obj_update_layout(path);
-    process_lvgl(60);
-    lv_obj_set_size(path, 470, 294);
-    lv_obj_update_layout(path);
-    process_lvgl(60);
+        auto* data = helix::ui::fpath::get_data(path);
+        REQUIRE(data != nullptr);
+        REQUIRE(data->layers.overlay_buf != nullptr);
+        CHECK(data->layers.overlay_buf->header.w == 470);
+        CHECK(data->layers.overlay_buf->header.h == 344);
+        CHECK(spy.allocations == row.allocations);
+        CHECK(spy.peak_bytes <= argb_bytes(row.peak_w, row.peak_h));
 
-    auto* data = helix::ui::fpath::get_data(path);
-    REQUIRE(data != nullptr);
-    REQUIRE(data->layers.overlay_buf != nullptr);
-    CHECK(data->layers.overlay_buf->header.w == 470);
-    CHECK(data->layers.overlay_buf->header.h == 344);
-
-    CHECK(spy.allocations == 1);
-    CHECK(spy.peak_bytes <= argb_bytes(454, 368));
-
-    lv_obj_delete(path);
-    process_lvgl(30);
-    CHECK(spy.live_bytes == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "FilamentPath: a growth past the buffer frees the old one before allocating",
-                 "[filament_path][canvas_buffer]") {
-    BufAllocSpy spy;
-    lv_obj_t* path = ui_filament_path_canvas_create(test_screen());
-    REQUIRE(path != nullptr);
-    lv_obj_set_size(path, 300, 200);
-    lv_obj_update_layout(path);
-    process_lvgl(60);
-    REQUIRE(spy.allocations == 1);
-
-    lv_obj_set_size(path, 470, 294);
-    lv_obj_update_layout(path);
-    process_lvgl(60);
-
-    CHECK(spy.allocations == 2);
-    CHECK(spy.peak_bytes <= argb_bytes(470, 344));
-
-    lv_obj_delete(path);
-    process_lvgl(30);
+        lv_obj_delete(path);
+        process_lvgl(30);
+        CHECK(spy.live_bytes == 0);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "FilamentPath: a growth the heap cannot fit draws nothing",

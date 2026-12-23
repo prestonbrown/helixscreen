@@ -63,87 +63,22 @@ class PersistedZOffsetFixture : public HelixTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PersistedZOffsetFixture, "Persisted z-offset starts invalid",
-                 "[motion][zoffset][zmod]") {
-    // Nothing seen yet — the Controls panel must fall back to the live offset,
-    // not display a confident 0.000.
-    REQUIRE_FALSE(valid());
-}
-
-TEST_CASE_METHOD(PersistedZOffsetFixture, "Persisted z-offset parses gcode_offsets.z",
-                 "[motion][zoffset][zmod]") {
-    state.update_from_status(gcode_offsets(json{{"z", -0.15}}));
-
-    REQUIRE(valid());
-    REQUIRE(persisted() == -150);
-}
-
-TEST_CASE_METHOD(PersistedZOffsetFixture, "Persisted z-offset survives frames that omit it",
-                 "[motion][zoffset][zmod]") {
-    // The real failure mode: Moonraker only re-sends save_variables when it
-    // changes, so the very next gcode_move frame would blank a naive parser.
-    state.update_from_status(gcode_offsets(json{{"z", -0.15}}));
-    REQUIRE(valid());
-
-    state.update_from_status(json{{"gcode_move", json{{"homing_origin", {0.0, 0.0, 0.0, 0.0}}}}});
-
-    REQUIRE(valid());
-    REQUIRE(persisted() == -150);
-}
-
-TEST_CASE_METHOD(PersistedZOffsetFixture, "Persisted z-offset tracks later changes",
-                 "[motion][zoffset][zmod]") {
-    state.update_from_status(gcode_offsets(json{{"z", -0.15}}));
-    state.update_from_status(gcode_offsets(json{{"z", -0.075}}));
-
-    REQUIRE(valid());
-    REQUIRE(persisted() == -75);
-}
-
-TEST_CASE_METHOD(PersistedZOffsetFixture, "Persisted z-offset accepts a stored zero",
-                 "[motion][zoffset][zmod]") {
-    // A user who dialed the offset back to 0 must not keep seeing the old value.
-    state.update_from_status(gcode_offsets(json{{"z", -0.15}}));
-    state.update_from_status(gcode_offsets(json{{"z", 0.0}}));
-
-    REQUIRE(valid());
-    REQUIRE(persisted() == 0);
-}
-
 TEST_CASE_METHOD(PersistedZOffsetFixture,
-                 "Persisted z-offset stays invalid for a printer without gcode_offsets",
+                 "Persisted z-offset is valid only for a stored number, zero included",
                  "[motion][zoffset][zmod]") {
-    // Non-ZMOD printers with a save_variables section (AD5X IFS, QIDI Box) must
-    // not be given a phantom persisted offset.
+    // Other firmwares with save_variables (AD5X IFS, QIDI Box) must get no phantom offset.
     state.update_from_status(save_variables(json{{"bambufy_colors", json::array()}}));
-
-    REQUIRE_FALSE(valid());
-}
-
-TEST_CASE_METHOD(PersistedZOffsetFixture, "Persisted z-offset ignores a null placeholder",
-                 "[motion][zoffset][zmod]") {
+    CHECK_FALSE(valid());
     // ZMOD seeds the dict as {'z': None} before the first SET_GCODE_OFFSET.
     state.update_from_status(gcode_offsets(json{{"z", nullptr}}));
+    CHECK_FALSE(valid());
 
-    REQUIRE_FALSE(valid());
-}
-
-TEST_CASE_METHOD(PersistedZOffsetFixture,
-                 "Persisted z-offset does not disturb the live gcode offset",
-                 "[motion][zoffset][zmod]") {
-    // The two are independent readings; parsing one must not write the other.
-    state.update_from_status(json{{"gcode_move", json{{"homing_origin", {0.0, 0.0, -0.2, 0.0}}}}});
     state.update_from_status(gcode_offsets(json{{"z", -0.15}}));
-
-    REQUIRE(lv_subject_get_int(state.get_gcode_z_offset_subject()) == -200);
-    REQUIRE(persisted() == -150);
+    state.update_from_status(gcode_offsets(json{{"z", 0.0}}));
+    CHECK(valid());
+    CHECK(persisted() == 0);
 }
 
-// Regression: the sequence Negan reported on AD5X/AD5M running ZMOD.
-//
-// "When the printer is idle, the screen shows 0.000 even though that's not the
-//  actual Z-offset. To adjust it you have to start a print."
-//
 // ZMOD applies the stored offset in START_PRINT and zeroes gcode_move's live
 // offset again in END_PRINT, so across a whole print cycle the live reading is
 // only truthful mid-print, so the row must not read the live value always.

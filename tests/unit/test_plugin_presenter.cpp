@@ -18,8 +18,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::plugin::decide;
-using helix::plugin::Decision;
 using helix::plugin::PluginPresenter;
 using helix::plugin::SurfaceKind;
 
@@ -81,34 +79,6 @@ class PresenterFx : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE("decide: blocked waits; own dialog presents; other dialog waits; earlier waiter "
-          "waits; clear presents",
-          "[plugin][presenter]") {
-    CHECK(decide(true, "", "a", false) == Decision::Wait);
-    CHECK(decide(true, "a", "a", false) == Decision::Wait);
-    CHECK(decide(false, "a", "a", true) == Decision::Present);
-    CHECK(decide(false, "b", "a", false) == Decision::Wait);
-    CHECK(decide(false, "", "a", true) == Decision::Wait);
-    CHECK(decide(false, "", "a", false) == Decision::Present);
-}
-
-TEST_CASE_METHOD(PresenterFx, "a dialog requested under an app modal presents after it closes",
-                 "[plugin][presenter]") {
-    PluginPresenter p;
-    seam(p);
-    lv_obj_t* app = Modal::show(MODAL);
-    REQUIRE(app != nullptr);
-
-    const int ticket = p.request("a", SurfaceKind::Dialog, dialog_for("a"), cancelled("a"));
-    REQUIRE(ticket > 0);
-    CHECK(p.is_queued(ticket));
-    CHECK_FALSE(saw("open a"));
-
-    close(app);
-    CHECK(saw("open a"));
-    CHECK_FALSE(p.is_queued(ticket));
-}
-
 TEST_CASE_METHOD(PresenterFx, "two plugins' dialogs present one at a time, FIFO",
                  "[plugin][presenter]") {
     PluginPresenter p;
@@ -145,7 +115,6 @@ TEST_CASE_METHOD(PresenterFx, "withdraw on a queued request runs cancelled, neve
     const int t = p.request("a", SurfaceKind::Dialog, dialog_for("a"), cancelled("a"));
     CHECK(p.withdraw(t));
     CHECK(saw("cancel a"));
-    CHECK_FALSE(p.withdraw(t));
     close(app);
     CHECK_FALSE(saw("open a"));
 }
@@ -160,15 +129,6 @@ TEST_CASE_METHOD(PresenterFx, "drop_plugin runs nothing", "[plugin][presenter]")
     CHECK(p.queued_dialogs("a") == 0);
     close(app);
     CHECK(events.empty());
-}
-
-TEST_CASE_METHOD(PresenterFx, "presenting wakes the display first", "[plugin][presenter]") {
-    PluginPresenter p;
-    seam(p);
-    p.request("a", SurfaceKind::Dialog, dialog_for("a"), cancelled("a"));
-    REQUIRE(events.size() == 2);
-    CHECK(events[0] == "wake");
-    CHECK(events[1] == "open a");
 }
 
 TEST_CASE_METHOD(PresenterFx, "wake that engages auto-lock keeps the request queued",

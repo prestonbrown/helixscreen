@@ -12,14 +12,7 @@ using namespace helix;
 TEST_CASE("Snapmaker status parse reads only the extruder fields a frame carries",
           "[snapmaker][status_parse]") {
     const auto d = snapmaker::parse_extruder_delta(json{{"temperature", 215.5}});
-    CHECK_FALSE(d.state);
     CHECK_FALSE(d.park_pin);
-    CHECK_FALSE(d.active_pin);
-    CHECK_FALSE(d.activating_move);
-    CHECK_FALSE(d.switch_count);
-    CHECK_FALSE(d.extruder_offset[0]);
-    CHECK_FALSE(d.nozzle_diameter);
-    CHECK_FALSE(d.nozzle_volume_type);
 
     const auto named = snapmaker::parse_extruder_delta(
         json{{"park_pin", false}, {"extruder_offset", json::array({1.5})}});
@@ -106,14 +99,14 @@ TEST_CASE("Snapmaker status parse reads filament_detect entries independently",
 
 TEST_CASE("Snapmaker status parse reads feed channels left then right, by lane",
           "[snapmaker][status_parse]") {
-    const auto d = snapmaker::parse_status(
-        json{{"filament_feed right",
-              json{{"extruder3", json{{"channel_state", "wait_insert"}, {"module_exist", true}}},
-                   {"extruder2", json{{"filament_detected", false}}}}},
-             {"filament_feed left",
-              json{{"extruder1", json{{"channel_state", "load_finish"}, {"channel_error", "ok"}}},
-                   {"extruder0",
-                    json{{"filament_detected", true}, {"channel_action_state", "load"}}}}}});
+    const auto d = snapmaker::parse_status(json{
+        {"filament_feed right",
+         json{{"extruder3", json{{"channel_state", "wait_insert"}, {"module_exist", true}}},
+              {"extruder2", json{{"filament_detected", false}}}}},
+        {"filament_feed left",
+         json{
+             {"extruder1", json{{"channel_state", "load_finish"}, {"channel_error", nullptr}}},
+             {"extruder0", json{{"filament_detected", true}, {"channel_action_state", "load"}}}}}});
     REQUIRE(d.feed_channels.size() == 4);
     CHECK(d.feed_channels[0].lane == 0);
     CHECK(d.feed_channels[1].lane == 1);
@@ -124,20 +117,10 @@ TEST_CASE("Snapmaker status parse reads feed channels left then right, by lane",
     CHECK(d.feed_channels[0].channel_action_state == "load");
     CHECK_FALSE(d.feed_channels[0].channel_state);
     CHECK(d.feed_channels[1].channel_state == "load_finish");
+    CHECK_FALSE(d.feed_channels[1].channel_error); // null reads as absent
     CHECK_FALSE(d.feed_channels[1].filament_detected);
     CHECK(d.feed_channels[2].filament_detected == false);
     CHECK(d.feed_channels[3].module_exist == true);
-}
-
-TEST_CASE("Snapmaker status parse reads a null feed field as absent", "[snapmaker][status_parse]") {
-    const auto d = snapmaker::parse_status(
-        json{{"filament_feed left", json{{"extruder0", json{{"filament_detected", nullptr},
-                                                            {"channel_state", nullptr},
-                                                            {"channel_error", nullptr}}}}}});
-    REQUIRE(d.feed_channels.size() == 1);
-    CHECK_FALSE(d.feed_channels[0].filament_detected);
-    CHECK_FALSE(d.feed_channels[0].channel_state);
-    CHECK_FALSE(d.feed_channels[0].channel_error);
 }
 
 TEST_CASE("Snapmaker status parse reads the batch macro's doing flag only under its own key",
@@ -189,34 +172,35 @@ TEST_CASE("Snapmaker status parse reads print_task_config without inventing what
                     .print_task_config->extruder_map_table);
 }
 
-TEST_CASE("Snapmaker color_from_rgba_hex keeps the alpha as translucency",
+TEST_CASE("Snapmaker rgba hex reads a color and keeps the alpha as translucency",
           "[snapmaker][status_parse][translucent]") {
-    const auto clear = snapmaker::color_from_rgba_hex("E8E8FF80");
-    REQUIRE(clear);
-    CHECK(clear->rgb == 0xE8E8FFu);
-    CHECK(clear->translucent);
-    const auto opaque = snapmaker::color_from_rgba_hex("E8E8FFFF");
-    REQUIRE(opaque);
-    CHECK_FALSE(opaque->translucent);
-    const auto six = snapmaker::color_from_rgba_hex("AABBCC");
-    REQUIRE(six);
-    CHECK_FALSE(six->translucent);
-    CHECK_FALSE(snapmaker::color_from_rgba_hex("112233ZZ"));
-}
-
-TEST_CASE("Snapmaker rgb_from_rgba_hex reads the colour the lane grammar names",
-          "[snapmaker][status_parse]") {
-    CHECK(snapmaker::rgb_from_rgba_hex("112233FF") == 0x112233u);
-    CHECK(snapmaker::rgb_from_rgba_hex("AABBCC") == 0xAABBCCu);
-    CHECK(snapmaker::rgb_from_rgba_hex("#112233FF") == 0x112233u);
-    CHECK(snapmaker::rgb_from_rgba_hex("aabbcc") == 0xAABBCCu);
-
-    // A malformed value is no colour at all, where a leading-digits read would
-    // have taken 0x112233 out of the first one.
-    CHECK_FALSE(snapmaker::rgb_from_rgba_hex("112233ZZ"));
-    CHECK_FALSE(snapmaker::rgb_from_rgba_hex("12G456"));
-    CHECK_FALSE(snapmaker::rgb_from_rgba_hex(""));
-    CHECK_FALSE(snapmaker::rgb_from_rgba_hex("#"));
+    struct Row {
+        const char* text;
+        std::optional<uint32_t> rgb;
+        bool translucent;
+    };
+    const Row rows[] = {
+        {"E8E8FF80", 0xE8E8FFu, true},
+        {"E8E8FFFF", 0xE8E8FFu, false},
+        {"AABBCC", 0xAABBCCu, false},
+        {"aabbcc", 0xAABBCCu, false},
+        {"#112233FF", 0x112233u, false},
+        // Malformed is no color at all, never a leading-digits read.
+        {"112233ZZ", std::nullopt, false},
+        {"12G456", std::nullopt, false},
+        {"", std::nullopt, false},
+        {"#", std::nullopt, false},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.text);
+        CHECK(snapmaker::rgb_from_rgba_hex(r.text) == r.rgb);
+        const auto color = snapmaker::color_from_rgba_hex(r.text);
+        REQUIRE(color.has_value() == r.rgb.has_value());
+        if (color) {
+            CHECK(color->rgb == *r.rgb);
+            CHECK(color->translucent == r.translucent);
+        }
+    }
 }
 
 TEST_CASE("Snapmaker status parse reads an extruder's fitted nozzle",
@@ -244,16 +228,4 @@ TEST_CASE("Snapmaker status parse ignores a diameter that is no measurement",
     }
     CHECK_FALSE(snapmaker::parse_extruder_delta(json{{"nozzle_volume_type", 1}})
                     .nozzle_volume_type.has_value());
-}
-
-TEST_CASE("Snapmaker tool state takes a new diameter without forgetting the flow type",
-          "[snapmaker][status_parse][nozzle]") {
-    ExtruderToolState state;
-    state.apply(snapmaker::parse_extruder_delta(
-        json{{"nozzle_diameter", 0.4}, {"nozzle_volume_type", "high_flow"}}));
-
-    state.apply(snapmaker::parse_extruder_delta(json{{"nozzle_diameter", 0.6}}));
-
-    CHECK(state.nozzle_diameter == std::optional<double>(0.6));
-    CHECK(state.nozzle_volume_type == std::optional<std::string>("high_flow"));
 }

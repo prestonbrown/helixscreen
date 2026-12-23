@@ -10,7 +10,6 @@
 
 using helix::scan_start_block;
 using helix::StartBlockFollower;
-using helix::StartBlockStep;
 using Kind = helix::StartBlockStepKind;
 
 namespace {
@@ -118,6 +117,7 @@ TEST_CASE("start block: the follower names each step the position reaches once",
     StartBlockFollower follower;
     follower.set_steps({{100, Kind::HomeAxes, true, ""},
                         {200, Kind::CleanNozzle, false, ""},
+                        {220, Kind::CleanNozzle, false, ""},
                         {300, Kind::ProbeZ, true, ""},
                         {400, Kind::BedMesh, true, ""},
                         {500, Kind::Purge, false, ""}});
@@ -129,8 +129,10 @@ TEST_CASE("start block: the follower names each step the position reaches once",
     CHECK(step->kind == Kind::HomeAxes);
     CHECK_FALSE(follower.advance(100));
     // A clean is queued moves: it runs while the position stands past it.
+    // A position past several steps names the last of them.
     step = follower.advance(250);
     REQUIRE(step);
+    CHECK(step->offset == 220);
     CHECK(step->kind == Kind::CleanNozzle);
     CHECK_FALSE(follower.advance(260));
     // The Z probe ran, then the position jumped past the mesh line without
@@ -144,16 +146,4 @@ TEST_CASE("start block: the follower names each step the position reaches once",
     REQUIRE(step);
     CHECK(step->kind == Kind::Purge);
     CHECK_FALSE(follower.advance(400));
-}
-
-TEST_CASE("start block: a position past several steps names the last", "[start_block]") {
-    StartBlockFollower follower;
-    follower.set_steps({{100, Kind::HomeAxes, true, ""},
-                        {200, Kind::CleanNozzle, false, ""},
-                        {300, Kind::CleanNozzle, false, ""},
-                        {400, Kind::Purge, false, ""}});
-    const auto step = follower.advance(350);
-    REQUIRE(step);
-    CHECK(step->offset == 300);
-    CHECK(follower.advance(400)->kind == Kind::Purge);
 }

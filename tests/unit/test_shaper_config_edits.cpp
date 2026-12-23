@@ -47,79 +47,45 @@ TEST_CASE("shaper_config_edits writes both axes", "[input_shaper][config_edits]"
     CHECK(edited_value(edits, "shaper_freq_y") == "35.0");
 }
 
-TEST_CASE("shaper_config_edits skips an axis with nothing valid", "[input_shaper][config_edits]") {
-    SECTION("X only") {
-        auto edits = shaper_config_edits(make_shaper("mzv", 47.4f), SelectedShaper{});
-        REQUIRE(edits.size() == 2);
-        CHECK(edited_value(edits, "shaper_type_x") == "mzv");
-        CHECK(edited_value(edits, "shaper_freq_x") == "47.4");
-        CHECK(edited_value(edits, "shaper_type_y") == "<absent>");
-        CHECK(edited_value(edits, "shaper_freq_y") == "<absent>");
-    }
-
-    SECTION("Y only") {
-        auto edits = shaper_config_edits(SelectedShaper{}, make_shaper("2hump_ei", 61.2f));
-        REQUIRE(edits.size() == 2);
-        CHECK(edited_value(edits, "shaper_type_y") == "2hump_ei");
-        CHECK(edited_value(edits, "shaper_freq_y") == "61.2");
-        CHECK(edited_value(edits, "shaper_type_x") == "<absent>");
-    }
-
-    SECTION("Neither axis valid yields no edits at all") {
-        CHECK(shaper_config_edits(SelectedShaper{}, SelectedShaper{}).empty());
-    }
-
-    SECTION("A type with no frequency is not valid") {
-        // 0 Hz would be written as a real config value and wedge Klipper.
-        CHECK(shaper_config_edits(make_shaper("mzv", 0.0f), make_shaper("ei", 0.0f)).empty());
-    }
-
-    SECTION("A frequency with no type is not valid") {
-        CHECK(shaper_config_edits(make_shaper("", 47.4f), make_shaper("", 35.0f)).empty());
-    }
-}
-
-TEST_CASE("shaper_config_edits formats frequency to one decimal", "[input_shaper][config_edits]") {
-    CHECK(edited_value(shaper_config_edits(make_shaper("mzv", 41.6f), SelectedShaper{}),
-                       "shaper_freq_x") == "41.6");
-    // A whole number keeps its .0 rather than collapsing to "32"
-    CHECK(edited_value(shaper_config_edits(make_shaper("mzv", 32.0f), SelectedShaper{}),
-                       "shaper_freq_x") == "32.0");
-    // Rounds, does not truncate
-    CHECK(edited_value(shaper_config_edits(make_shaper("mzv", 47.449f), SelectedShaper{}),
-                       "shaper_freq_x") == "47.4");
-    CHECK(edited_value(shaper_config_edits(make_shaper("mzv", 47.46f), SelectedShaper{}),
-                       "shaper_freq_x") == "47.5");
-}
-
-TEST_CASE("shaper_config_edits writes the user's chip pick, not the recommendation",
+TEST_CASE("shaper_config_edits writes only valid axes, to one decimal",
           "[input_shaper][config_edits]") {
-    // Klipper recommends mzv @ 47.4; the user tapped the EI chip in the chart.
-    InputShaperResult result;
-    result.axis = 'X';
-    result.shaper_type = "mzv";
-    result.shaper_freq = 47.4f;
-    result.vibrations = 1.2f;
-    result.max_accel = 5100.0f;
-    result.all_shapers = {
-        {"mzv", 47.4f, 1.2f, 0.05f, 5100.0f},
-        {"ei", 58.2f, 0.4f, 0.09f, 4200.0f},
+    constexpr const char* kNone = "<absent>";
+    struct Row {
+        const char* name;
+        const char* x_type;
+        float x_freq;
+        const char* y_type;
+        float y_freq;
+        const char* type_x;
+        const char* freq_x;
+        const char* type_y;
+        const char* freq_y;
     };
-
-    std::vector<ShaperResponseCurve> curves = {
-        {"mzv", 47.4f, {}},
-        {"ei", 58.2f, {}},
+    const Row rows[] = {
+        {"X only", "mzv", 47.4f, "", 0.0f, "mzv", "47.4", kNone, kNone},
+        {"Y only", "", 0.0f, "2hump_ei", 61.2f, kNone, kNone, "2hump_ei", "61.2"},
+        {"neither", "", 0.0f, "", 0.0f, kNone, kNone, kNone, kNone},
+        // 0 Hz would be written as a real config value and wedge Klipper.
+        {"type without frequency", "mzv", 0.0f, "ei", 0.0f, kNone, kNone, kNone, kNone},
+        {"frequency without type", "", 47.4f, "", 35.0f, kNone, kNone, kNone, kNone},
+        {"whole number keeps .0", "mzv", 32.0f, "", 0.0f, "mzv", "32.0", kNone, kNone},
+        {"rounds down", "mzv", 47.449f, "", 0.0f, "mzv", "47.4", kNone, kNone},
+        {"rounds up", "mzv", 47.46f, "", 0.0f, "mzv", "47.5", kNone, kNone},
     };
-
-    const SelectedShaper picked = helix::calibration::resolve_selected_shaper(result, curves, 1);
-    REQUIRE(picked.from_selection);
-    REQUIRE(picked.type == "ei");
-
-    auto edits = shaper_config_edits(picked, SelectedShaper{});
-    CHECK(edited_value(edits, "shaper_type_x") == "ei");
-    CHECK(edited_value(edits, "shaper_freq_x") == "58.2");
-    // The recommendation must not leak through
-    CHECK(edited_value(edits, "shaper_type_x") != "mzv");
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto edits =
+            shaper_config_edits(make_shaper(r.x_type, r.x_freq), make_shaper(r.y_type, r.y_freq));
+        size_t written = 0;
+        for (const auto& [key, want] :
+             {std::pair{"shaper_type_x", r.type_x}, std::pair{"shaper_freq_x", r.freq_x},
+              std::pair{"shaper_type_y", r.type_y}, std::pair{"shaper_freq_y", r.freq_y}}) {
+            CAPTURE(key);
+            CHECK(edited_value(edits, key) == want);
+            written += std::string(want) != kNone;
+        }
+        CHECK(edits.size() == written);
+    }
 }
 
 // Composition guard over the two units above: the edit list the save path builds

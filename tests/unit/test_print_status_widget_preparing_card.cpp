@@ -7,13 +7,8 @@
  *
  * Run with: ./build/bin/helix-tests "[print_status_widget][print_state]"
  *
- * During a host-side pre-print block the printer still reports standby, so a card
- * that read print_state_enum would show print_card_idle while the machine homes and
- * probes, and a tap would open the file browser instead of the status overlay. The
- * card reads the print lifecycle instead (idle variants 0-2, active 3-4).
- *
- * The same lifecycle gates the idle runout modal; that case lives in
- * test_ams_post_unload_runout_grace.cpp beside the grace it must not burn.
+ * During a host-side pre-print block the printer still reports standby, so the card reads
+ * the print lifecycle (idle variants 0-2, active 3-4) rather than print_state_enum.
  *
  * The state is driven through the real inputs - update_from_status() plus
  * set_print_start_state() - never by writing print_state_enum, which does not
@@ -126,51 +121,8 @@ class PreparingCardFixture : public LVGLTestFixture {
 
 } // namespace
 
-// The card variant
-
-TEST_CASE_METHOD(PreparingCardFixture, "Print card reads idle when nothing is running",
+TEST_CASE_METHOD(PreparingCardFixture, "Print card reads the lifecycle from idle to paused",
                  "[print_status_widget][print_state]") {
-    // Non-vacuity baseline: without it, every "card is active" assertion below
-    // would also pass against a widget stuck on the active variant.
-    PrintStatusWidget w("print_status");
-    lv_obj_t* container = create_mock_tree();
-    w.attach(container, test_screen());
-    settle();
-    process_lvgl(50);
-
-    CHECK_FALSE(card_is_active());
-
-    w.detach();
-}
-
-TEST_CASE_METHOD(PreparingCardFixture, "Print card goes active once the printer reports the job",
-                 "[print_status_widget][print_state]") {
-    // Once the printer reports the job the card must stay active, so reading the
-    // lifecycle does not trade one broken window for another.
-    PrintStatusWidget w("print_status");
-    lv_obj_t* container = create_mock_tree();
-    w.attach(container, test_screen());
-    settle();
-    process_lvgl(50);
-
-    SECTION("printing") {
-        set_lifecycle(PrintJobState::PRINTING, PrintStartPhase::IDLE);
-    }
-    SECTION("paused") {
-        set_lifecycle(PrintJobState::PAUSED, PrintStartPhase::IDLE);
-    }
-    settle();
-    process_lvgl(20);
-
-    CHECK(card_is_active());
-
-    w.detach();
-}
-
-TEST_CASE_METHOD(PreparingCardFixture, "Print card is active during a host-side pre-print block",
-                 "[print_status_widget][print_state]") {
-    // The K2 case: print_stats reads standby for the whole block, so the card
-    // claimed the printer was idle while it homed and probed.
     PrintStatusWidget w("print_status");
     lv_obj_t* container = create_mock_tree();
     w.attach(container, test_screen());
@@ -178,32 +130,28 @@ TEST_CASE_METHOD(PreparingCardFixture, "Print card is active during a host-side 
     process_lvgl(50);
     REQUIRE_FALSE(card_is_active());
 
+    // print_stats reads standby for the whole of a host-side pre-print block.
     enter_host_side_preparing();
-    settle();
     process_lvgl(20);
-
     CHECK(card_is_active());
 
-    w.detach();
-}
+    get_printer_state().print_state().retire_preparing(PreparingExit::Superseded);
+    set_lifecycle(PrintJobState::STANDBY, PrintStartPhase::IDLE);
+    process_lvgl(20);
+    REQUIRE_FALSE(card_is_active());
 
-TEST_CASE_METHOD(PreparingCardFixture, "Print card is active during a firmware-side PRINT_START",
-                 "[print_status_widget][print_state]") {
-    // The other half of Preparing: Klipper already reports printing because the
-    // pre-print work lives inside PRINT_START. The wire caught this one; it must
-    // stay caught once the read moves to the lifecycle.
-    PrintStatusWidget w("print_status");
-    lv_obj_t* container = create_mock_tree();
-    w.attach(container, test_screen());
-    settle();
-    process_lvgl(50);
-
+    // Firmware-side PRINT_START: Klipper already reports printing.
     set_lifecycle(PrintJobState::PRINTING, PrintStartPhase::HOMING);
     REQUIRE(get_printer_state().print_state().get_print_lifecycle() == PrintState::Preparing);
-    settle();
     process_lvgl(20);
-
     CHECK(card_is_active());
+
+    for (const PrintJobState wire : {PrintJobState::PRINTING, PrintJobState::PAUSED}) {
+        CAPTURE(static_cast<int>(wire));
+        set_lifecycle(wire, PrintStartPhase::IDLE);
+        process_lvgl(20);
+        CHECK(card_is_active());
+    }
 
     w.detach();
 }

@@ -1,21 +1,8 @@
 // tests/unit/test_print_status_lifecycle_seam.cpp
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The seam between PrintStatusPanel's private PrintLifecycleState and the
-// published `print_lifecycle` subject.
-//
-// The 40 cases in test_print_lifecycle_state.cpp drive the class in isolation,
-// so they would keep passing against a panel that had stopped using it
-// entirely. These cases cover the seam instead. They pin the
-// panel's observable behavior so a change to where its state comes from is
-// visible instead of silent.
-//
-// Two jobs:
-//   1. Pin the Complete-screen freeze, which must hold as the panel's state
-//      source changes. The
-//      panel's latches are the reason a finished print still reads its final
-//      numbers after Moonraker zeroes the underlying subjects on STANDBY.
-//   2. Pin the agreement between the panel and the published subject.
+// The seam between PrintStatusPanel's private PrintLifecycleState and the published
+// `print_lifecycle` subject, and the finished print's frozen numbers.
 
 #include "ui_panel_print_status.h"
 
@@ -42,11 +29,8 @@ struct PanelLifecycleFixture : public LVGLTestFixture {
         // out of the process-wide XML registry, which outlives this frame.
         state_.init_subjects(false);
         panel_ = std::make_unique<PrintStatusPanel>(state_, nullptr);
-        // Load-bearing: PrintStatusPanel::on_print_start_phase_changed() returns
-        // early unless subjects_initialized_ is set (ui_panel_print_status.cpp
-        // :3044). Without this the phase axis never reaches the panel at all and
-        // every agreement test below fails for a reason that has nothing to do
-        // with the code under test.
+        // on_print_start_phase_changed() returns early without subjects, so the phase
+        // axis would never reach the panel.
         panel_->init_subjects();
         drain();
     }
@@ -105,58 +89,35 @@ struct PanelLifecycleFixture : public LVGLTestFixture {
 
 // Agreement
 
-TEST_CASE_METHOD(PanelLifecycleFixture, "panel and published lifecycle agree on a plain print",
-                 "[print_status][lifecycle_seam]") {
-    report_job_state("printing");
-    REQUIRE(published() == PrintState::Printing);
-    REQUIRE(panel_state() == published());
-
-    report_job_state("paused");
-    REQUIRE(published() == PrintState::Paused);
-    REQUIRE(panel_state() == published());
-}
-
 TEST_CASE_METHOD(PanelLifecycleFixture,
-                 "panel and published lifecycle agree during a host-side preparing window",
+                 "panel and published lifecycle agree from preparing through complete",
                  "[print_status][lifecycle_seam]") {
-    // The printer has not accepted the job yet, so print_stats still reads a
-    // terminal state while a pre-print phase runs in front of the job.
-    report_job_state("complete");
-    set_phase(helix::PrintStartPhase::BED_MESH);
-
-    REQUIRE(published() == PrintState::Preparing);
-    REQUIRE(panel_state() == published());
-}
-
-TEST_CASE_METHOD(PanelLifecycleFixture,
-                 "panel and published lifecycle agree during a firmware-side PRINT_START",
-                 "[print_status][lifecycle_seam]") {
-    // The case derive_print_state() exists for: Klipper already reports
-    // `printing` because the pre-print work lives inside PRINT_START, and a live
-    // phase outranks the job state.
-    //
-    // PrintLifecycleState::on_job_state_changed() derives with a hard-coded
-    // start_phase=0, so the panel moves Preparing -> Printing here while the
-    // published subject correctly stays Preparing. They then disagree for the
-    // whole remainder of PRINT_START.
+    const auto agree = [this](PrintState expected) {
+        CAPTURE(static_cast<int>(expected));
+        REQUIRE(published() == expected);
+        REQUIRE(panel_state() == expected);
+    };
+    // A live pre-print phase outranks the job state: PRINT_START runs inside `printing`.
     set_phase(helix::PrintStartPhase::HOMING);
-    REQUIRE(published() == PrintState::Preparing);
-
+    agree(PrintState::Preparing);
     report_job_state("printing");
-
-    REQUIRE(published() == PrintState::Preparing);
-    REQUIRE(panel_state() == published());
-}
-
-TEST_CASE_METHOD(PanelLifecycleFixture, "clearing the phase hands off to the reported job state",
-                 "[print_status][lifecycle_seam]") {
-    set_phase(helix::PrintStartPhase::HOMING);
-    report_job_state("printing");
-
+    agree(PrintState::Preparing);
     set_phase(helix::PrintStartPhase::IDLE);
+    agree(PrintState::Printing);
+    report_job_state("paused");
+    agree(PrintState::Paused);
+    report_job_state("printing");
+    agree(PrintState::Printing);
 
-    REQUIRE(published() == PrintState::Printing);
-    REQUIRE(panel_state() == published());
+    // Complete persists, so the badge and Reprint stay reachable.
+    report_job_state("complete");
+    agree(PrintState::Complete);
+    report_job_state("complete");
+    agree(PrintState::Complete);
+
+    // A host-side pre-start block runs while print_stats still reads the last job's end.
+    set_phase(helix::PrintStartPhase::BED_MESH);
+    agree(PrintState::Preparing);
 }
 
 // The Complete freeze
@@ -244,17 +205,4 @@ TEST_CASE_METHOD(PanelLifecycleFixture,
 
     // Print B must be able to show its own outcome.
     REQUIRE(lv_subject_get_int(dismissed) == 0);
-}
-
-TEST_CASE_METHOD(PanelLifecycleFixture, "a terminal state does not reset to Idle on its own",
-                 "[print_status][lifecycle_seam][freeze]") {
-    // Complete must persist so the badge and Reprint button stay reachable; it
-    // is the arrival of a NEW print that clears it, not the printer settling.
-    report_job_state("printing");
-    report_job_state("complete");
-    REQUIRE(panel_state() == PrintState::Complete);
-
-    // A redundant re-report of the same terminal state changes nothing.
-    report_job_state("complete");
-    REQUIRE(panel_state() == PrintState::Complete);
 }

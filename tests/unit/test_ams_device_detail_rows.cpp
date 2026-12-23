@@ -11,7 +11,10 @@
 
 #include "ams_types.h"
 
+#include <algorithm>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -21,85 +24,71 @@ using helix::ui::DeviceDetailRow;
 
 namespace {
 
-const DeviceDetailRow* find_row(const std::vector<DeviceDetailRow>& rows,
-                                const std::string& label) {
-    for (const auto& r : rows) {
-        if (r.label == label) {
-            return &r;
-        }
-    }
-    return nullptr;
-}
-
-AmsUnit named_unit(int index, const std::string& name) {
+AmsUnit named_unit(int index, const std::string& name, const std::string& firmware = "",
+                   const std::string& serial = "") {
     AmsUnit unit;
     unit.unit_index = index;
     unit.name = name;
     unit.display_name = name;
+    unit.firmware_version = firmware;
+    unit.serial_number = serial;
     return unit;
 }
 
 } // namespace
 
-TEST_CASE("device details: nothing published, no rows", "[ams][device_ops][details]") {
-    AmsSystemInfo info;
-    info.units.push_back(named_unit(0, "Box"));
-    CHECK(ams_device_detail_rows(info).empty());
-}
-
-TEST_CASE("device details: a unit's firmware and serial", "[ams][device_ops][details]") {
-    AmsSystemInfo info;
-    AmsUnit unit = named_unit(0, "CFS 1");
-    unit.firmware_version = "1.1.3";
-    unit.serial_number = "SN123";
-    info.units.push_back(unit);
-    AmsUnit bare = named_unit(1, "CFS 2");
-    bare.firmware_version = "1.1.2";
-    info.units.push_back(bare);
-
-    const auto rows = ams_device_detail_rows(info);
-    REQUIRE(rows.size() == 3);
-    const auto* fw = find_row(rows, "CFS 1 firmware");
-    REQUIRE(fw != nullptr);
-    CHECK(fw->value == "1.1.3");
-    const auto* sn = find_row(rows, "CFS 1 serial");
-    REQUIRE(sn != nullptr);
-    CHECK(sn->value == "SN123");
-    CHECK(find_row(rows, "CFS 2 serial") == nullptr);
-}
-
-TEST_CASE("device details: an absent unit says nothing", "[ams][device_ops][details]") {
-    AmsSystemInfo info;
-    AmsUnit gap = named_unit(0, "CFS 1");
-    gap.absent = true;
-    gap.firmware_version = "stale";
-    info.units.push_back(gap);
-    CHECK(ams_device_detail_rows(info).empty());
-}
-
-TEST_CASE("device details: purge volume, Spoolman mode and pending spool",
+TEST_CASE("device details: one row per published value, none otherwise",
           "[ams][device_ops][details]") {
-    AmsSystemInfo info;
-    info.toolchange_purge_volume = 120.0f;
-    info.spoolman_mode = SpoolmanMode::PULL;
-    info.pending_spool_id = 12;
+    AmsSystemInfo nothing;
+    nothing.units.push_back(named_unit(0, "Box"));
 
-    const auto rows = ams_device_detail_rows(info);
-    REQUIRE(rows.size() == 3);
-    const auto* purge = find_row(rows, "Toolchange purge");
-    REQUIRE(purge != nullptr);
-    CHECK(purge->value == "120 mm\xC2\xB3");
-    const auto* mode = find_row(rows, "Spoolman");
-    REQUIRE(mode != nullptr);
-    CHECK(mode->value == "Pull");
-    const auto* pending = find_row(rows, "Pending spool");
-    REQUIRE(pending != nullptr);
-    CHECK(pending->value == "#12");
+    AmsSystemInfo versions;
+    versions.units.push_back(named_unit(0, "CFS 1", "1.1.3", "SN123"));
+    versions.units.push_back(named_unit(1, "CFS 2", "1.1.2"));
 
-    SECTION("unset values add no rows") {
-        info.toolchange_purge_volume = 0.0f;
-        info.spoolman_mode = SpoolmanMode::OFF;
-        info.pending_spool_id = -1;
-        CHECK(ams_device_detail_rows(info).empty());
+    AmsSystemInfo absent;
+    absent.units.push_back(named_unit(0, "CFS 1", "stale"));
+    absent.units.back().absent = true;
+
+    AmsSystemInfo totals;
+    totals.toolchange_purge_volume = 120.0f;
+    totals.spoolman_mode = SpoolmanMode::PULL;
+    totals.pending_spool_id = 12;
+
+    AmsSystemInfo unset;
+    unset.toolchange_purge_volume = 0.0f;
+    unset.spoolman_mode = SpoolmanMode::OFF;
+    unset.pending_spool_id = -1;
+
+    using Pairs = std::vector<std::pair<std::string, std::string>>;
+    struct Row {
+        const char* name;
+        AmsSystemInfo info;
+        Pairs expected;
+    };
+    const Row cases[] = {
+        {"nothing published", nothing, {}},
+        {"firmware and serial",
+         versions,
+         {{"CFS 1 firmware", "1.1.3"}, {"CFS 1 serial", "SN123"}, {"CFS 2 firmware", "1.1.2"}}},
+        {"an absent unit says nothing", absent, {}},
+        {"purge volume, Spoolman mode, pending spool",
+         totals,
+         {{"Toolchange purge", "120 mm\xC2\xB3"}, {"Spoolman", "Pull"}, {"Pending spool", "#12"}}},
+        {"unset values", unset, {}},
+    };
+    for (const auto& c : cases) {
+        INFO(c.name);
+        const auto rows = ams_device_detail_rows(c.info);
+        CHECK(rows.size() == c.expected.size());
+        for (const auto& [label, value] : c.expected) {
+            CAPTURE(label);
+            const auto it =
+                std::find_if(rows.begin(), rows.end(), [wanted = label](const DeviceDetailRow& r) {
+                    return r.label == wanted;
+                });
+            REQUIRE(it != rows.end());
+            CHECK(it->value == value);
+        }
     }
 }

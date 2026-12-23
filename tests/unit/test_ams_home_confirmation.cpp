@@ -26,19 +26,8 @@
 
 namespace {
 
-/// Captures dispatched gcode and lets a test drive the homed answer.
-/// Overrides BOTH execute_gcode forms so neither falls through to the base.
-///
-/// fail_next_gcode simulates a command failure with no live api_ to carry a
-/// real async MoonrakerError: with api_ null, ensure_homed_then()'s only
-/// failure signal for the (fixture-driven) G28/payload dispatch is the
-/// AmsError these overrides return, which it translates into the
-/// MoonrakerError passed to on_error. Deliberately NOT a stored
-/// helix::SharedCallback<void(const MoonrakerError&)> callback invoked directly by
-/// the override -- the override has no way to receive ensure_homed_then's
-/// on_error as a parameter (the 1-arg/2-arg execute_gcode virtuals predate
-/// on_error and can't grow it without breaking ~20 other fixtures), so the
-/// return-value channel is what's actually reachable here.
+/// Captures dispatched gcode and lets a test drive the homed answer. With no api_, a failed send
+/// reaches ensure_homed_then() only through the returned AmsError.
 class HomingProbeBackend : public helix::AmsBackendAfc {
   public:
     HomingProbeBackend() : helix::AmsBackendAfc(nullptr, nullptr) {}
@@ -83,30 +72,6 @@ TEST_CASE("ensure_homed_then dispatches directly when already homed", "[ams][hom
     CHECK(backend.captured[0] == "CHANGE_TOOL LANE=lane1");
 }
 
-TEST_CASE("ensure_homed_then sends G28 before the payload when unhomed", "[ams][homing]") {
-    LVGLTestFixture fixture;
-    HomingProbeBackend backend;
-    backend.homed = false;
-
-    backend.ensure_homed_then("CHANGE_TOOL LANE=lane1");
-
-    REQUIRE(backend.captured.size() == 2);
-    CHECK(backend.captured[0] == "G28");
-    CHECK(backend.captured[1] == "CHANGE_TOOL LANE=lane1");
-}
-
-TEST_CASE("ensure_homed_then skip_homing bypasses the home entirely", "[ams][homing]") {
-    LVGLTestFixture fixture;
-    HomingProbeBackend backend;
-    backend.homed = false;
-
-    backend.ensure_homed_then("BOX_LOAD", nullptr, nullptr, MoonrakerAPI::kAmsOperationTimeoutMs,
-                              /*skip_homing=*/true);
-
-    REQUIRE(backend.captured.size() == 1);
-    CHECK(backend.captured[0] == "BOX_LOAD");
-}
-
 TEST_CASE("ensure_homed_then reports G28 failure through on_error", "[ams][homing]") {
     LVGLTestFixture fixture;
     HomingProbeBackend backend;
@@ -121,11 +86,8 @@ TEST_CASE("ensure_homed_then reports G28 failure through on_error", "[ams][homin
     CHECK(backend.captured.empty());
 }
 
-// A tool changer mount on an unhomed printer
-// dispatch_operation() stamps SELECTING before it calls ensure_homed_then(),
-// so any gap between the two leaves the backend busy with nothing on the way.
-// With no confirmation to wait on, the G28 and the swap go out in the same
-// call and the operation is never parked.
+// dispatch_operation() stamps SELECTING before it calls ensure_homed_then(), so the G28 and the
+// swap go out in the same call and the operation is never parked.
 class ToolChangerHomingProbeBackend : public helix::AmsBackendToolChanger {
   public:
     ToolChangerHomingProbeBackend() : helix::AmsBackendToolChanger(nullptr, nullptr) {}
@@ -202,16 +164,8 @@ TEST_CASE("an unload through execute_filament_unload on a tool changer homes not
     CHECK(tc.sent().empty());
 }
 
-// dispatch_payload's "custom" branch (integration)
-// Unit-style tests above use HomingProbeBackend, whose api_ is null -- they
-// never leave dispatch_payload()'s legacy branch (the hardcoded execute_gcode
-// virtuals), so they cannot prove a caller's non-default on_error/timeout_ms/
-// silent actually reach MoonrakerAPI::execute_gcode(). MoonrakerAPIMock does
-// NOT override execute_gcode() -- it inherits the real implementation and
-// round-trips through MoonrakerClientMock, exactly like
-// "QIDI Box on_started dispatches printer.objects.query (integration)" in
-// test_ams_backend_qidi.cpp. That is the only way to reach the custom branch
-// from a test: a live api_/client_ so !api_ doesn't short-circuit it first.
+// Only a live api_ reaches dispatch_payload()'s custom branch: the other cases use the hardcoded
+// execute_gcode virtuals.
 TEST_CASE("ensure_homed_then custom timeout/silent bypass the hardcoded virtuals and reach "
           "MoonrakerAPI::execute_gcode (integration)",
           "[ams][homing][integration]") {
@@ -222,93 +176,43 @@ TEST_CASE("ensure_homed_then custom timeout/silent bypass the hardcoded virtuals
     helix::AmsBackendAfc backend(&api, &client);
 
     constexpr uint32_t kCustomTimeoutMs = 12345;
-    REQUIRE(kCustomTimeoutMs != MoonrakerAPI::kAmsOperationTimeoutMs);
-    // The mock handler for printer.gcode.script runs synchronously inside
-    // send_jsonrpc(), so this fires before ensure_homed_then() even returns --
-    // exercising the on_error leg of dispatch_payload()'s custom branch, not
-    // just the dispatch itself.
     client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, "boom", "BOX_LOAD");
 
     std::string seen;
-    // skip_homing=true keeps this test on the payload leg, not G28 -- that leg
-    // is already covered by the two tests above.
     auto err = backend.ensure_homed_then(
         "BOX_LOAD", nullptr, [&seen](const MoonrakerError& e) { seen = e.message; },
         kCustomTimeoutMs, /*skip_homing=*/true, /*silent=*/false);
     REQUIRE(err.success());
 
-    // Dispatch went straight to MoonrakerAPI::execute_gcode() carrying OUR
-    // timeout_ms/silent -- the hardcoded 1-arg/2-arg execute_gcode virtuals fix
-    // kAmsOperationTimeoutMs/true and can never produce these values.
     CHECK(client.last_send_method() == "printer.gcode.script");
     CHECK(client.last_send_script() == "BOX_LOAD");
     CHECK(client.last_send_timeout_ms() == kCustomTimeoutMs);
     CHECK_FALSE(client.last_send_silent());
 
-    // The error callback is marshalled through token.defer() (L081 Mechanism
-    // C) rather than invoked inline -- drain the queue to run it.
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(seen == "boom");
 }
 
-// AmsBackendCfs::dispatch_action_script
-// dispatch_action_script is a single ensure_homed_then() call with on_error set and
-// silent=false -- which always lands on dispatch_payload()'s "custom" branch
-// (see the integration test above), so these tests need a live api_/client_
-// exactly like that one: a null-api_ probe would short-circuit dispatch_payload
-// before it ever reaches MoonrakerAPI::execute_gcode(), and the payload gcode
-// would never be recorded.
-//
-// dispatch_action_script stays private in AmsBackendCfs -- these tests reach
-// the REAL production implementation through the helix::CfsTestAccess friend shim
-// (tests/test_helpers/cfs_test_access.h), not by subclassing to widen access.
-
-TEST_CASE("CFS dispatch_action_script routes through ensure_homed_then and homes when unhomed",
-          "[ams][homing][cfs]") {
+TEST_CASE("CFS dispatch_action_script homes first on stock and never on the fork",
+          "[ams][homing][cfs][fork]") {
+    const bool fork = GENERATE(false, true);
+    CAPTURE(fork);
     MockPrinter mock_printer;
     auto& client = mock_printer.client;
-    auto& api = mock_printer.api;
-
-    // homed_axes defaults to "" (not homed) -- exercises the G28-then-payload leg.
-    helix::printer::AmsBackendCfs backend(&api, nullptr);
+    // homed_axes defaults to "", so neither variant starts homed.
+    helix::printer::AmsBackendCfs backend(&mock_printer.api, nullptr);
+    if (fork) {
+        helix::CfsTestAccess::set_macro_variant_fork(backend);
+    }
 
     auto err = helix::CfsTestAccess::call_dispatch_action_script(backend, "BOX_LOAD LANE=1");
     REQUIRE(err.success());
-
-    // G28's success callback is marshalled through token.defer() (L081
-    // Mechanism C) before the payload is dispatched -- drain to let it run.
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    REQUIRE(client.gcode_script_history().size() == 2);
-    CHECK(client.gcode_script_history()[0] == "G28");
-    CHECK(client.gcode_script_history()[1] == "BOX_LOAD LANE=1");
-
-    // The payload send is the last one recorded -- confirms silent=false
-    // (CFS's own timeout-toast behaviour) survived the collapse into
-    // ensure_homed_then()'s "custom" dispatch_payload() branch.
-    CHECK(client.last_send_method() == "printer.gcode.script");
-    CHECK(client.last_send_script() == "BOX_LOAD LANE=1");
-    CHECK_FALSE(client.last_send_silent());
-}
-
-TEST_CASE("CFS Fork variant never homes via dispatch_action_script", "[ams][homing][cfs][fork]") {
-    MockPrinter mock_printer;
-    auto& client = mock_printer.client;
-    auto& api = mock_printer.api;
-
-    helix::printer::AmsBackendCfs backend(&api, nullptr);
-    helix::CfsTestAccess::set_macro_variant_fork(backend);
-
-    // homed_axes is STILL "" (not homed) here -- proves the skip comes from
-    // skip_homing=true (Fork maps to it), not from the toolhead happening to
-    // already be homed.
-    auto err = helix::CfsTestAccess::call_dispatch_action_script(backend, "BOX_LOAD LANE=1");
-    REQUIRE(err.success());
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    REQUIRE(client.gcode_script_history().size() == 1);
-    CHECK(client.gcode_script_history()[0] == "BOX_LOAD LANE=1");
+    const std::vector<std::string> expected =
+        fork ? std::vector<std::string>{"BOX_LOAD LANE=1"}
+             : std::vector<std::string>{"G28", "BOX_LOAD LANE=1"};
+    CHECK(client.gcode_script_history() == expected);
     CHECK_FALSE(client.last_send_silent());
 }
 
@@ -371,40 +275,32 @@ struct UnhomedMacroLoad {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "An unhomed load through an unrecognized macro sends the macro with no G28",
+                 "An unhomed macro-tier load homes only when its profile says so",
                  "[filament][homing]") {
     UnhomedMacroLoad t;
 
-    t.press_load();
+    SECTION("an unrecognized macro is sent with no G28") {
+        t.press_load();
+        CHECK(t.first_sent("LOAD_FILAMENT") >= 0);
+        CHECK(t.first_sent("G28") < 0);
+    }
 
-    CHECK(t.first_sent("LOAD_FILAMENT") >= 0);
-    CHECK(t.first_sent("G28") < 0);
-}
+    SECTION("a macro that needs a home gets G28, then itself, with no prompt") {
+        t.execute_load_needing_home();
+        const long home = t.first_sent("G28");
+        const long load = t.first_sent("LOAD_FILAMENT");
+        REQUIRE(home >= 0);
+        REQUIRE(load >= 0);
+        CHECK(home < load);
+        CHECK(t.count_sent("LOAD_FILAMENT") == 1);
+    }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A macro-tier load that needs a home sends G28, then the macro, with no prompt",
-                 "[filament][homing]") {
-    UnhomedMacroLoad t;
-
-    t.execute_load_needing_home();
-
-    const long home = t.first_sent("G28");
-    const long load = t.first_sent("LOAD_FILAMENT");
-    REQUIRE(home >= 0);
-    REQUIRE(load >= 0);
-    CHECK(home < load);
-    CHECK(t.count_sent("LOAD_FILAMENT") == 1);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "A home that fails before a macro-tier load sends no macro",
-                 "[filament][homing]") {
-    UnhomedMacroLoad t;
-    t.h.client.force_next_gcode_error(MoonrakerErrorType::UNKNOWN, "Homing failed", "G28");
-
-    t.execute_load_needing_home();
-
-    CHECK(t.first_sent("G28") >= 0);
-    CHECK(t.first_sent("LOAD_FILAMENT") < 0);
-    // The op's own failure path ran: nothing is left waiting on the guard.
-    CHECK(PanelAccess::operation_timer(*t.h.panel) == nullptr);
+    SECTION("a home that fails sends no macro") {
+        t.h.client.force_next_gcode_error(MoonrakerErrorType::UNKNOWN, "Homing failed", "G28");
+        t.execute_load_needing_home();
+        CHECK(t.first_sent("G28") >= 0);
+        CHECK(t.first_sent("LOAD_FILAMENT") < 0);
+        // The op's own failure path ran: nothing is left waiting on the guard.
+        CHECK(PanelAccess::operation_timer(*t.h.panel) == nullptr);
+    }
 }

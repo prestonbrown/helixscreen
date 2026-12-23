@@ -45,10 +45,9 @@ PrintHistoryJob job(const std::string& filename) {
     return j;
 }
 
-class HistoryDeleteFixture : public LVGLUITestFixture {
+class HistoryFixture : public LVGLUITestFixture {
   public:
-    HistoryDeleteFixture() {
-        helix::ui::modal_init_subjects();
+    HistoryFixture() {
         api = std::make_unique<MoonrakerAPI>(client, get_printer_state());
         previous_api_ = get_moonraker_api();
         set_moonraker_api(api.get());
@@ -56,13 +55,9 @@ class HistoryDeleteFixture : public LVGLUITestFixture {
         // subject_filter_active_. A panel whose subjects were never initialized
         // notifies through an uninitialized observer list.
         panel.init_subjects();
-        HistoryListPanelTestAccess::select_job(panel, {job("benchy.gcode")}, 0);
     }
 
-    ~HistoryDeleteFixture() override {
-        if (lv_obj_t* top = Modal::get_top()) {
-            Modal::hide(top);
-        }
+    ~HistoryFixture() override {
         settle();
         set_moonraker_api(previous_api_);
         api.reset();
@@ -72,18 +67,32 @@ class HistoryDeleteFixture : public LVGLUITestFixture {
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
 
-    static void press(lv_obj_t* dialog, const char* name) {
-        lv_obj_t* button = lv_obj_find_by_name(dialog, name);
-        REQUIRE(button != nullptr);
-        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-    }
-
     helix::test::FakeMoonrakerClient client;
     std::unique_ptr<MoonrakerAPI> api;
     HistoryListPanel panel;
 
   private:
     IMoonrakerAPI* previous_api_ = nullptr;
+};
+
+class HistoryDeleteFixture : public HistoryFixture {
+  public:
+    HistoryDeleteFixture() {
+        helix::ui::modal_init_subjects();
+        HistoryListPanelTestAccess::select_job(panel, {job("benchy.gcode")}, 0);
+    }
+
+    ~HistoryDeleteFixture() override {
+        if (lv_obj_t* top = Modal::get_top()) {
+            Modal::hide(top);
+        }
+    }
+
+    static void press(lv_obj_t* dialog, const char* name) {
+        lv_obj_t* button = lv_obj_find_by_name(dialog, name);
+        REQUIRE(button != nullptr);
+        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+    }
 };
 
 } // namespace
@@ -143,69 +152,34 @@ namespace {
 // chooses the moment it lands.
 constexpr const char* kHistoryList = "server.history.list";
 
-class HistoryFetchLifetimeFixture : public LVGLUITestFixture {
-  public:
-    HistoryFetchLifetimeFixture() {
-        api = std::make_unique<MoonrakerAPI>(client, get_printer_state());
-        previous_api_ = get_moonraker_api();
-        set_moonraker_api(api.get());
-        panel.init_subjects();
-    }
-
-    ~HistoryFetchLifetimeFixture() override {
-        settle();
-        set_moonraker_api(previous_api_);
-        api.reset();
-    }
-
-    static void settle() {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-
-    /// One completed job, in the shape `server.history.list` returns.
-    static json one_job_reply() {
-        json entry = json::object();
-        entry["job_id"] = "000001";
-        entry["filename"] = "benchy.gcode";
-        entry["status"] = "completed";
-        json result = json::object();
-        result["count"] = 1;
-        result["jobs"] = json::array({entry});
-        json reply = json::object();
-        reply["result"] = result;
-        return reply;
-    }
-
-    helix::test::FakeMoonrakerClient client;
-    std::unique_ptr<MoonrakerAPI> api;
-    HistoryListPanel panel;
-
-  private:
-    IMoonrakerAPI* previous_api_ = nullptr;
-};
+/// One completed job, in the shape `server.history.list` returns.
+json one_job_reply() {
+    json entry = json::object();
+    entry["job_id"] = "000001";
+    entry["filename"] = "benchy.gcode";
+    entry["status"] = "completed";
+    json result = json::object();
+    result["count"] = 1;
+    result["jobs"] = json::array({entry});
+    json reply = json::object();
+    reply["result"] = result;
+    return reply;
+}
 
 } // namespace
 
-TEST_CASE_METHOD(HistoryFetchLifetimeFixture,
-                 "A history reply landing after the panel leaves the screen is dropped",
+TEST_CASE_METHOD(HistoryFixture, "A history reply populates only a panel still on screen",
                  "[history][lifetime][1578]") {
+    const bool left = GENERATE(true, false);
+    CAPTURE(left);
     panel.refresh_from_api();
     REQUIRE(HistoryListPanelTestAccess::jobs(panel).empty());
 
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-
+    if (left) {
+        panel.on_deactivate(DeactivateReason::NavigateAway);
+    }
     REQUIRE(client.reply_to_last(kHistoryList, one_job_reply()));
     settle();
 
-    CHECK(HistoryListPanelTestAccess::jobs(panel).empty());
-}
-
-TEST_CASE_METHOD(HistoryFetchLifetimeFixture, "A history reply arriving on screen still populates",
-                 "[history][lifetime][1578]") {
-    panel.refresh_from_api();
-
-    REQUIRE(client.reply_to_last(kHistoryList, one_job_reply()));
-    settle();
-
-    CHECK(HistoryListPanelTestAccess::jobs(panel).size() == 1);
+    CHECK(HistoryListPanelTestAccess::jobs(panel).size() == (left ? 0 : 1));
 }

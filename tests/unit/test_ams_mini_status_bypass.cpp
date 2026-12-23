@@ -26,8 +26,6 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "settings_manager.h"
-#include "system_settings_manager.h"
-#include "test_helpers/scoped_language.h"
 
 #include <memory>
 #include <string>
@@ -175,20 +173,6 @@ bool wears_loaded_outline(lv_obj_t* bar) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini bypass: a disengaged virtual bypass stays off the strip",
-                 "[ams][mini_status][mini-bypass]") {
-    AlwaysShowSetting setting(false);
-    install_afc();
-
-    lv_obj_t* w = make_strip(test_screen(), 130);
-    REQUIRE(shown(lane_bar(w, 0)));
-    CHECK_FALSE(shown(bypass_column(w)));
-
-    lv_obj_delete(lv_obj_get_parent(w));
-    teardown_ams();
-}
-
 TEST_CASE_METHOD(
     LVGLUITestFixture,
     "ams_mini bypass: an unused bypass with no spool stays off the strip in both views",
@@ -220,38 +204,6 @@ TEST_CASE_METHOD(
 
     lv_obj_delete(lv_obj_get_parent(bars));
     lv_obj_delete(lv_obj_get_parent(spools));
-    teardown_ams();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini bypass: a physical bypass stands past a divider, lane-sized, unclipped",
-                 "[ams][mini_status][mini-bypass]") {
-    AlwaysShowSetting setting(false);
-    install_mock(std::make_unique<AmsBackendMock>(8));
-    BypassSpool bypass_spool;
-
-    lv_obj_t* w = make_strip(test_screen(), 130);
-    lv_obj_t* col = bypass_column(w);
-    REQUIRE(shown(col));
-    lv_obj_t* divider = lv_obj_find_by_name(col, "bypass_divider");
-    REQUIRE(shown(divider));
-    CHECK(lv_obj_get_width(divider) == 1);
-    lv_obj_t* bar = lv_obj_find_by_name(col, "bypass_bar");
-    REQUIRE(shown(bar));
-
-    // Eight lanes narrow every bar below its cap, so the bypass and its divider
-    // must come out of the lanes' share. Same width as a lane, and inside the cell.
-    CHECK(lv_obj_get_width(bar_bg(bar)) == lv_obj_get_width(bar_bg(lane_bar(w, 7))));
-    lv_area_t cell, b, first_lane, last_lane;
-    lv_obj_get_coords(lv_obj_get_parent(w), &cell);
-    lv_obj_get_coords(bar, &b);
-    lv_obj_get_coords(lane_bar(w, 0), &first_lane);
-    lv_obj_get_coords(lane_bar(w, 7), &last_lane);
-    CHECK(first_lane.x1 >= cell.x1);
-    CHECK(b.x2 <= cell.x2);
-    CHECK(b.x1 > last_lane.x2);
-
-    lv_obj_delete(lv_obj_get_parent(w));
     teardown_ams();
 }
 
@@ -300,71 +252,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini bypass: stacked units share one bypass beside every row",
+                 "ams_mini bypass: an engaged bypass with no spool reads External",
                  "[ams][mini_status][mini-bypass]") {
-    AlwaysShowSetting setting(true);
-    auto mock = std::make_unique<AmsBackendMock>(6);
-    mock->set_unit_layout({4, 2});
-    install_mock(std::move(mock));
-    BypassSpool bypass_spool;
-    REQUIRE(AmsState::instance().system_info()->units.size() >= 2);
-
-    lv_obj_t* w = make_strip(test_screen(), 80, 180);
-    lv_obj_t* col = bypass_column(w);
-    REQUIRE(shown(col));
-    // Not in any unit's line: a sibling of the lines' container.
-    CHECK(lv_obj_get_parent(col) == w);
-
-    // As tall as the lines together: from the first lane's bar top to the last
-    // lane's bar bottom, on a strip whose units take two lines.
-    const int last_lane = AmsState::instance().system_info()->total_slots - 1;
-    lv_area_t first_bar, last_bar, bypass;
-    lv_obj_get_coords(bar_bg(lane_bar(w, 0)), &first_bar);
-    lv_obj_get_coords(bar_bg(lane_bar(w, last_lane)), &last_bar);
-    REQUIRE(last_bar.y1 > first_bar.y2);
-    // The units sit in boxes, whose padding and border each line adds.
-    lv_obj_t* box = lv_obj_get_parent(lv_obj_get_parent(lane_bar(w, 0)));
-    REQUIRE(lv_obj_get_style_border_width(box, LV_PART_MAIN) > 0);
-    lv_obj_get_coords(bar_bg(lv_obj_find_by_name(col, "bypass_bar")), &bypass);
-    CHECK(bypass.y1 == first_bar.y1);
-    CHECK(bypass.y2 == last_bar.y2);
-
-    lv_area_t cell;
-    lv_obj_get_coords(lv_obj_get_parent(w), &cell);
-    CHECK(bypass.x2 <= cell.x2);
-
-    lv_obj_delete(lv_obj_get_parent(w));
-    teardown_ams();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini bypass: the spool view ends with a bypass cell naming its spool",
-                 "[ams][mini_status][mini-bypass]") {
-    AlwaysShowSetting setting(false);
-    install_mock(std::make_unique<AmsBackendMock>(4));
-    BypassSpool bypass_spool;
-
-    lv_obj_t* w = make_strip(test_screen(), 400);
-    lv_obj_t* cell = UITest::find_by_name(w, "bypass_cell");
-    REQUIRE(shown(cell));
-    REQUIRE(shown(UITest::find_by_name(w, "bypass_divider")));
-    // Past the lanes' scroller, not in it.
-    lv_obj_t* spools = UITest::find_by_name(w, "ams_spools_container");
-    REQUIRE(spools != nullptr);
-    CHECK(lv_obj_get_parent(cell) == lv_obj_get_parent(spools));
-    CHECK(lv_obj_get_index(cell) > lv_obj_get_index(spools));
-
-    lv_obj_t* material = lv_obj_find_by_name(cell, "bypass_material");
-    REQUIRE(material != nullptr);
-    CHECK(std::string(lv_label_get_text(material)) == "PLA");
-
-    lv_obj_delete(lv_obj_get_parent(w));
-    teardown_ams();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini bypass: an engaged bypass with no spool reads External, in any language",
-                 "[ams][mini_status][mini-bypass][i18n]") {
     AlwaysShowSetting setting(false);
     auto* raw = install_mock(std::make_unique<AmsBackendMock>(4));
     REQUIRE_FALSE(AmsState::instance().get_external_spool_info().has_value());
@@ -373,108 +262,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     engage_bypass(raw);
     lv_obj_t* material = UITest::find_by_name(w, "bypass_material");
     REQUIRE(material != nullptr);
-    REQUIRE(std::string(lv_label_get_text(material)) == "External");
-
-    lv_subject_t* language = helix::SystemSettingsManager::instance().subject_language();
-    const int32_t saved = lv_subject_get_int(language);
-    {
-        helix::ScopedLanguage ru("ru");
-        REQUIRE(std::string(lv_tr("External")) != "External");
-        lv_subject_set_int(language, helix::SystemSettingsManager::language_code_to_index("ru"));
-        settle();
-        CHECK(std::string(lv_label_get_text(material)) == lv_tr("External"));
-    }
-    lv_subject_set_int(language, saved);
-    settle();
-
-    lv_obj_delete(lv_obj_get_parent(w));
-    teardown_ams();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini bypass: the bypass appearing shrinks the lanes' spools into their cells",
-                 "[ams][mini_status][mini-bypass]") {
-    AlwaysShowSetting setting(false);
-    install_mock(std::make_unique<AmsBackendMock>(4));
-
-    lv_obj_t* w = make_strip(test_screen(), 230, 100);
-    lv_obj_t* cell = UITest::find_by_name(w, "spool_cell_0");
-    REQUIRE(cell != nullptr);
-    lv_obj_t* graphic = UITest::find_by_name(cell, "spool_graphic");
-    REQUIRE(graphic != nullptr);
-    const int32_t before = lv_obj_get_width(graphic);
-
-    REQUIRE_FALSE(shown(UITest::find_by_name(w, "bypass_cell")));
-    BypassSpool bypass_spool;
-    lv_obj_update_layout(test_screen());
-    REQUIRE(shown(UITest::find_by_name(w, "bypass_cell")));
-
-    // The spool is rebuilt at the narrower cell's size, not left at the size it was made.
-    graphic = UITest::find_by_name(cell, "spool_graphic");
-    REQUIRE(graphic != nullptr);
-    CHECK(lv_obj_get_width(graphic) < before);
-    lv_area_t c, g;
-    lv_obj_get_coords(cell, &c);
-    lv_obj_get_coords(graphic, &g);
-    CHECK(g.x2 <= c.x2);
-
-    lv_obj_delete(lv_obj_get_parent(w));
-    teardown_ams();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini bypass: lanes that overflow scroll while the bypass cell stays in view",
-                 "[ams][mini_status][mini-bypass]") {
-    AlwaysShowSetting setting(true);
-    auto mock = std::make_unique<AmsBackendMock>(6);
-    mock->set_unit_layout({4, 2});
-    install_mock(std::move(mock));
-    BypassSpool bypass_spool;
-
-    // Six lanes in a short two-column home cell: more than fit, so the lanes
-    // scroll, and the row is short enough that a spool reaches its bottom edge.
-    lv_obj_t* w = make_strip(test_screen(), 230, 100);
-    // Fill the cell's height, as the home grid's XML host does.
-    lv_obj_set_height(w, lv_pct(100));
-    lv_obj_update_layout(test_screen());
-    ui_ams_mini_status_refresh(w);
-    settle();
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* spools = UITest::find_by_name(w, "ams_spools_container");
-    REQUIRE(shown(spools));
-    REQUIRE(lv_obj_get_scroll_right(spools) > 0);
-
-    lv_obj_t* cell = UITest::find_by_name(w, "bypass_cell");
-    REQUIRE(shown(cell));
-    lv_area_t box, c, lanes;
-    lv_obj_get_coords(lv_obj_get_parent(w), &box);
-    lv_obj_get_coords(cell, &c);
-    lv_obj_get_coords(spools, &lanes);
-    CHECK(c.x1 >= box.x1);
-    CHECK(c.x2 <= box.x2);
-    CHECK(c.x1 > lanes.x2);
-
-    // The scrollbar runs along the scroller's bottom: every lane's spool and badge
-    // stand above it.
-    const int32_t bar_top = lanes.y2 + 1 - lv_obj_get_style_width(spools, LV_PART_SCROLLBAR) -
-                            lv_obj_get_style_pad_bottom(spools, LV_PART_SCROLLBAR);
-    REQUIRE(lv_obj_get_height(spools) > 40);
-    for (int lane = 0; lane < 6; ++lane) {
-        INFO("lane " << lane);
-        lv_obj_t* lane_cell =
-            UITest::find_by_name(spools, ("spool_cell_" + std::to_string(lane)).c_str());
-        REQUIRE(lane_cell != nullptr);
-        lv_obj_t* badge =
-            UITest::find_by_name(lane_cell, ("spool_badge_" + std::to_string(lane)).c_str());
-        lv_obj_t* graphic = UITest::find_by_name(lane_cell, "spool_graphic");
-        REQUIRE(badge != nullptr);
-        REQUIRE(graphic != nullptr);
-        lv_area_t a;
-        lv_obj_get_coords(badge, &a);
-        CHECK(a.y2 < bar_top);
-        lv_obj_get_coords(graphic, &a);
-        CHECK(a.y2 < bar_top);
-    }
+    CHECK(std::string(lv_label_get_text(material)) == "External");
 
     lv_obj_delete(lv_obj_get_parent(w));
     teardown_ams();

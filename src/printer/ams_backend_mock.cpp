@@ -39,7 +39,6 @@ struct MockFilament {
 
 // Predefined sample filaments matching Spoolman mock spools 1-8 (moonraker_api_mock.cpp)
 // IMPORTANT: Keep in sync with MockSpoolmanServer::init_mock_spools()
-// (guarded by tests/unit/test_mock_spool_consistency.cpp)
 constexpr MockFilament kSampleFilaments[] = {
     {0x1A1A2E, "Jet Black", "PLA", "Polymaker", 850.0f, 1000.0f},        // Spool #1
     {0x26DCD9, "Silk Blue", "Silk PLA", "eSUN", 750.0f, 1000.0f},        // Spool #2

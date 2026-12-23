@@ -4,9 +4,8 @@
  * @file belt_tension_types.cpp
  * @brief Implementation of belt tension analysis functions
  *
- * Provides PSD computation via DFT, CSV parsing for Klipper accelerometer
- * data, Pearson correlation for belt path similarity, and two-path curve
- * comparison with a provisional verdict.
+ * Provides CSV parsing for Klipper accelerometer data, peak search over a
+ * PSD, and two-path curve comparison with a provisional verdict.
  */
 
 #include "belt_tension_types.h"
@@ -17,10 +16,6 @@
 #include <cmath>
 #include <numeric>
 #include <sstream>
-
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 namespace helix::calibration {
 
@@ -237,83 +232,6 @@ BeltComparison compare_belt_paths(const BeltCurve& a, const BeltCurve& b, float 
     return out;
 }
 
-float calculate_similarity(const std::vector<std::pair<float, float>>& curve_a,
-                           const std::vector<std::pair<float, float>>& curve_b) {
-    if (curve_a.empty() || curve_b.empty()) {
-        return 0.0f;
-    }
-
-    // Determine common frequency range
-    float min_freq = std::max(curve_a.front().first, curve_b.front().first);
-    float max_freq = std::min(curve_a.back().first, curve_b.back().first);
-
-    if (min_freq >= max_freq) {
-        return 0.0f;
-    }
-
-    // Interpolate both curves to common frequency bins (1 Hz resolution)
-    int num_bins = static_cast<int>(max_freq - min_freq);
-    if (num_bins < 2) {
-        return 0.0f;
-    }
-
-    // Linear interpolation helper
-    auto interpolate = [](const std::vector<std::pair<float, float>>& curve, float freq) -> float {
-        // Find bracketing points
-        for (size_t i = 1; i < curve.size(); ++i) {
-            if (curve[i].first >= freq) {
-                float f0 = curve[i - 1].first;
-                float f1 = curve[i].first;
-                float v0 = curve[i - 1].second;
-                float v1 = curve[i].second;
-                if (std::abs(f1 - f0) < 1e-6f) {
-                    return v0;
-                }
-                float t = (freq - f0) / (f1 - f0);
-                return v0 + t * (v1 - v0);
-            }
-        }
-        return curve.back().second;
-    };
-
-    // Build interpolated arrays
-    std::vector<float> vals_a(num_bins);
-    std::vector<float> vals_b(num_bins);
-
-    for (int i = 0; i < num_bins; ++i) {
-        float freq = min_freq + static_cast<float>(i);
-        vals_a[i] = interpolate(curve_a, freq);
-        vals_b[i] = interpolate(curve_b, freq);
-    }
-
-    // Pearson correlation coefficient
-    float mean_a =
-        std::accumulate(vals_a.begin(), vals_a.end(), 0.0f) / static_cast<float>(num_bins);
-    float mean_b =
-        std::accumulate(vals_b.begin(), vals_b.end(), 0.0f) / static_cast<float>(num_bins);
-
-    float sum_ab = 0.0f;
-    float sum_a2 = 0.0f;
-    float sum_b2 = 0.0f;
-
-    for (int i = 0; i < num_bins; ++i) {
-        float da = vals_a[i] - mean_a;
-        float db = vals_b[i] - mean_b;
-        sum_ab += da * db;
-        sum_a2 += da * da;
-        sum_b2 += db * db;
-    }
-
-    float denom = std::sqrt(sum_a2 * sum_b2);
-    if (denom < 1e-10f) {
-        return 0.0f;
-    }
-
-    float r = sum_ab / denom;
-    // Clamp to [0, 1] and convert to percentage
-    return std::clamp(r * 100.0f, 0.0f, 100.0f);
-}
-
 std::vector<AccelSample> parse_accel_csv(const std::string& csv_data) {
     std::vector<AccelSample> samples;
     std::istringstream stream(csv_data);
@@ -340,80 +258,6 @@ std::vector<AccelSample> parse_accel_csv(const std::string& csv_data) {
 
     spdlog::debug("[BeltTension] Parsed {} accelerometer samples from CSV", samples.size());
     return samples;
-}
-
-std::vector<std::pair<float, float>> compute_psd(const std::vector<AccelSample>& samples,
-                                                 float sample_rate, float max_freq_hz) {
-    std::vector<std::pair<float, float>> psd;
-
-    if (samples.size() < 4) {
-        spdlog::warn("[BeltTension] Too few samples ({}) for PSD computation", samples.size());
-        return psd;
-    }
-
-    size_t n = samples.size();
-
-    // Compute PSD per-axis and sum (avoids sqrt nonlinearity that creates harmonics
-    // when one axis has a large DC component like gravity)
-    // This matches Klipper/Shake&Tune's approach.
-
-    // DFT parameters
-    if (max_freq_hz <= 0.0f) {
-        spdlog::warn("[BeltTension] No bandwidth requested, falling back to 250 Hz - this misses "
-                     "the harmonic series pitch estimation needs above ~60 Hz fundamentals");
-    }
-    const float bandwidth = (max_freq_hz > 0.0f) ? max_freq_hz : 250.0f;
-    // Clamp to Nyquist BEFORE the float->size_t cast below: an unclamped bandwidth
-    // (e.g. a caller-supplied 1e12 Hz) produces a float product wildly out of
-    // size_t range, and casting that is undefined behaviour rather than a
-    // large-then-clamped value.
-    const float effective_bandwidth = std::min(bandwidth, sample_rate * 0.5f);
-    size_t max_bin = std::min(
-        n / 2, static_cast<size_t>(effective_bandwidth * static_cast<float>(n) / sample_rate));
-    if (max_bin == 0) {
-        spdlog::warn("[BeltTension] Bandwidth {:.1f} Hz yields no bins at {:.1f} Hz sample rate",
-                     bandwidth, sample_rate);
-        return psd;
-    }
-    float freq_resolution = sample_rate / static_cast<float>(n);
-
-    spdlog::debug("[BeltTension] Computing PSD: {} samples, {:.1f} Hz sample rate, {:.2f} Hz "
-                  "resolution, {} bins",
-                  n, sample_rate, freq_resolution, max_bin);
-
-    psd.resize(max_bin, {0.0f, 0.0f});
-
-    // Each axis is windowed on its own, and its power is summed into psd in
-    // X, Y, Z order.
-    std::vector<float> signal(n);
-    auto windowed_axis = [&](float AccelSample::*field) {
-        for (size_t i = 0; i < n; ++i) {
-            signal[i] = samples[i].*field;
-        }
-        return HannWindowedSignal(signal.data(), n);
-    };
-    const std::array<HannWindowedSignal, 3> axes{windowed_axis(&AccelSample::x),
-                                                 windowed_axis(&AccelSample::y),
-                                                 windowed_axis(&AccelSample::z)};
-    std::vector<double> omegas(max_bin);
-    for (size_t k = 1; k <= max_bin; ++k) {
-        omegas[k - 1] = 2.0 * M_PI * static_cast<double>(k) / static_cast<double>(n);
-    }
-    std::vector<std::array<double, 3>> power(max_bin);
-    HannWindowedSignal::power(axes, omegas.data(), max_bin, power.data());
-    const double scale = static_cast<double>(n) * sample_rate;
-    for (size_t k = 0; k < max_bin; ++k) {
-        for (const double p : power[k]) {
-            psd[k].second += static_cast<float>(p / scale);
-        }
-    }
-
-    for (size_t k = 0; k < max_bin; ++k) {
-        psd[k].first = static_cast<float>(k + 1) * freq_resolution;
-    }
-
-    spdlog::debug("[BeltTension] PSD computation complete: {} frequency bins", psd.size());
-    return psd;
 }
 
 PeakResult find_peak_frequency(const std::vector<std::pair<float, float>>& psd, float min_freq,

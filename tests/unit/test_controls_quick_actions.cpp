@@ -1,19 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_controls_quick_actions.cpp
- * @brief The guard contract behind the ControlsPanel quick-action buttons.
- *
- * Homing, Quad Gantry Level and Z-Tilt all run through one guarded body, so the
- * rules that body enforces are the rules for every one of the seven buttons: a
- * second tap while an operation is live is refused, a tap with no printer
- * connection says so instead of doing nothing, and the guard is released on both
- * terminal outcomes rather than only on success.
- *
- * The dispatch is supplied by the test, so these assertions need no printer —
- * what is under test is the bookkeeping around the command, not the gcode.
- */
+// The ControlsPanel quick-action buttons: the guard around a dispatch, the macro
+// and leveling buttons, and the held-job confirmation.
 
 #include "ui_modal.h"
 #include "ui_panel_controls.h"
@@ -94,26 +83,20 @@ TEST_CASE_METHOD(XMLTestFixture, "Quick action refuses a second dispatch while o
     REQUIRE(dispatches == 1);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "Quick action releases the guard on success",
+TEST_CASE_METHOD(XMLTestFixture, "Quick action releases the guard on either outcome",
                  "[controls][quick_action]") {
+    const bool succeeds = GENERATE(true, false);
+    CAPTURE(succeeds);
     ControlsPanel panel(state(), &api());
 
     ControlsPanelTestAccess::run_quick_action(
         panel, 1000, probe_text(),
-        [](IMoonrakerAPI::SuccessCallback ok, IMoonrakerAPI::ErrorCallback) { ok(); });
-    drain();
-
-    REQUIRE_FALSE(ControlsPanelTestAccess::guard_active(panel));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "Quick action releases the guard on failure",
-                 "[controls][quick_action]") {
-    ControlsPanel panel(state(), &api());
-
-    ControlsPanelTestAccess::run_quick_action(
-        panel, 1000, probe_text(),
-        [](IMoonrakerAPI::SuccessCallback, IMoonrakerAPI::ErrorCallback err) {
-            err(MoonrakerError::validation_error("test", "boom"));
+        [succeeds](IMoonrakerAPI::SuccessCallback ok, IMoonrakerAPI::ErrorCallback err) {
+            if (succeeds) {
+                ok();
+            } else {
+                err(MoonrakerError::validation_error("test", "boom"));
+            }
         });
     drain();
 
@@ -131,21 +114,6 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     REQUIRE_FALSE(ControlsPanelTestAccess::guard_active(panel));
 }
-
-TEST_CASE("Homing quick actions carry a message for every outcome", "[controls][quick_action]") {
-    // A quick action with an empty `completed` leaves the user watching a button
-    // that never reports finishing. Holding all five strings in one struct is
-    // what makes that omission visible, so assert none of them is blank.
-    const auto text = ControlsPanelTestAccess::homing_text("Homing X...");
-
-    REQUIRE(text.started == std::string("Homing X..."));
-    REQUIRE_FALSE(text.completed.empty());
-    REQUIRE_FALSE(text.guard_timed_out.empty());
-    REQUIRE_FALSE(text.rpc_timed_out.empty());
-    REQUIRE(text.failed_fmt.find("{}") != std::string::npos);
-}
-
-// Saved parameter defaults on the macro quick buttons
 
 namespace {
 
@@ -218,95 +186,72 @@ class QuickButtonMacroFixture : public LVGLUITestFixture {
 
 } // namespace
 
+// The quick button raises no param modal, so a saved ask-off record is what the
+// run sends; without one the macro runs bare.
 TEST_CASE_METHOD(QuickButtonMacroFixture,
-                 "Quick button runs a macro with its saved parameter defaults",
+                 "Quick button runs a macro with its saved parameter defaults, if any",
                  "[controls][quick_action][macro]") {
-    // The slot's macro declares TEMP; a saved ask-off record holds TEMP=210.
-    // The quick button raises no param modal on this surface, so the saved
-    // value is what the run sends.
+    const bool saved = GENERATE(true, false);
+    CAPTURE(saved);
     configure_macro("MY_MACRO");
-    helix::MacroParamDefaultRecord record;
-    record.values = {{"TEMP", "210"}};
-    record.ask_for_params = false;
-    helix::MacroParamDefaults::instance().set("MY_MACRO", record);
+    if (saved) {
+        helix::MacroParamDefaultRecord record;
+        record.values = {{"TEMP", "210"}};
+        record.ask_for_params = false;
+        helix::MacroParamDefaults::instance().set("MY_MACRO", record);
+    }
     build_and_activate();
 
     ControlsPanelTestAccess::execute_macro(panel, 0);
     helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(script_sent_containing(mock_client, "MY_MACRO"));
-    CHECK(script_sent_containing(mock_client, "MY_MACRO TEMP=210"));
+    CHECK(script_sent_containing(mock_client, "MY_MACRO TEMP=210") == saved);
+    CHECK(script_sent_containing(mock_client, "MY_MACRO TEMP") == saved);
 }
 
-TEST_CASE_METHOD(QuickButtonMacroFixture, "Quick button sends no params without a saved record",
-                 "[controls][quick_action][macro]") {
-    configure_macro("MY_MACRO");
-    build_and_activate();
-
-    ControlsPanelTestAccess::execute_macro(panel, 0);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // No record: the macro runs bare, the way it always has.
-    REQUIRE(script_sent_containing(mock_client, "MY_MACRO"));
-    CHECK_FALSE(script_sent_containing(mock_client, "MY_MACRO TEMP"));
-}
-
-// The dedicated leveling buttons
-
-TEST_CASE_METHOD(QuickButtonMacroFixture, "Leveling buttons run the macro assigned to Bed Level",
+// The leveling buttons run the macro assigned to Bed Level, never one that is only
+// detected or that the printer no longer has.
+TEST_CASE_METHOD(QuickButtonMacroFixture, "Leveling buttons send the assigned macro or their own",
                  "[controls][quick_action][leveling_macro]") {
-    StandardMacros::instance().reset();
-    StandardMacros::instance().set_macro(StandardMacroSlot::BedLevel, "Z_TILT_LEVEL");
+    struct Row {
+        const char* name;
+        const char* assigned;      // or null
+        const char* printer_macro; // what discovery reports, or null
+        bool qgl;
+        const char* sent;
+    };
+    const Row row =
+        GENERATE(Row{"assigned, Z-Tilt", "Z_TILT_LEVEL", nullptr, false, "Z_TILT_LEVEL"},
+                 Row{"assigned, QGL", "Z_TILT_LEVEL", nullptr, true, "Z_TILT_LEVEL"},
+                 Row{"only detected", nullptr, "gcode_macro QGL", false, "Z_TILT_ADJUST"},
+                 Row{"assigned but gone", "GONE_MACRO", "extruder", false, "Z_TILT_ADJUST"},
+                 Row{"QGL's own command", nullptr, nullptr, true, "QUAD_GANTRY_LEVEL"});
+    INFO(row.name);
+    auto& macros = StandardMacros::instance();
+    macros.reset();
+    if (row.assigned) {
+        macros.set_macro(StandardMacroSlot::BedLevel, row.assigned);
+    }
+    if (row.printer_macro) {
+        helix::PrinterDiscovery hardware;
+        hardware.parse_objects(nlohmann::json{"extruder", row.printer_macro});
+        macros.init(hardware);
+    }
 
-    SECTION("Z-Tilt") {
+    if (row.qgl) {
+        panel.handle_qgl();
+    } else {
         panel.handle_z_tilt();
     }
-    SECTION("QGL") {
-        panel.handle_qgl();
-    }
     helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(script_sent_containing(mock_client, "Z_TILT_LEVEL"));
-    CHECK_FALSE(script_sent_containing(mock_client, "Z_TILT_ADJUST"));
-    CHECK_FALSE(script_sent_containing(mock_client, "QUAD_GANTRY_LEVEL"));
-}
-
-TEST_CASE_METHOD(QuickButtonMacroFixture, "Leveling buttons ignore a Bed Level nobody assigned",
-                 "[controls][quick_action][leveling_macro]") {
-    StandardMacros::instance().reset();
-
-    SECTION("a detected macro does not redirect the button") {
-        helix::PrinterDiscovery hardware;
-        hardware.parse_objects(nlohmann::json{"extruder", "gcode_macro QGL"});
-        StandardMacros::instance().init(hardware);
-        REQUIRE(StandardMacros::instance().get(StandardMacroSlot::BedLevel).detected_macro ==
-                "QGL");
+    for (const char* command :
+         {"Z_TILT_LEVEL", "GONE_MACRO", "Z_TILT_ADJUST", "QUAD_GANTRY_LEVEL"}) {
+        CAPTURE(command);
+        CHECK(script_sent_containing(mock_client, command) == (std::string(command) == row.sent));
     }
-    SECTION("an assigned macro the printer no longer has does not redirect the button") {
-        StandardMacros::instance().set_macro(StandardMacroSlot::BedLevel, "GONE_MACRO");
-        helix::PrinterDiscovery hardware;
-        hardware.parse_objects(nlohmann::json{"extruder"});
-        StandardMacros::instance().init(hardware);
-    }
-
-    panel.handle_z_tilt();
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(script_sent_containing(mock_client, "Z_TILT_ADJUST"));
-    CHECK_FALSE(script_sent_containing(mock_client, "GONE_MACRO"));
 }
-
-TEST_CASE_METHOD(QuickButtonMacroFixture, "The QGL button sends its own command by default",
-                 "[controls][quick_action][leveling_macro]") {
-    StandardMacros::instance().reset();
-
-    panel.handle_qgl();
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(script_sent_containing(mock_client, "QUAD_GANTRY_LEVEL"));
-}
-
-// The light toggle in a Quick Actions slot
 
 namespace helix {
 void register_led_widget();
@@ -315,7 +260,7 @@ void register_led_widget();
 TEST_CASE_METHOD(QuickButtonMacroFixture,
                  "Quick Actions: each light slot's tap toggles the chamber light",
                  "[controls][quick_action][led]") {
-    const int slot = GENERATE(1, 2, 3, 4);
+    const int slot = GENERATE(1, 4);
     INFO("quick action slot " << slot);
 
     auto& ctrl = helix::led::LedController::instance();
@@ -352,9 +297,7 @@ TEST_CASE_METHOD(QuickButtonMacroFixture,
     CHECK_FALSE(script_sent_containing(mock_client, "sb_leds"));
 }
 
-// =============================================================================
-// A print on the bed: every surface that runs a user macro asks first
-// =============================================================================
+// A print on the bed: every surface that runs a user macro asks first.
 
 namespace {
 

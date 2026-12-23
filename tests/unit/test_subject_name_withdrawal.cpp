@@ -83,22 +83,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(SubjectDebugRegistry::instance().lookup(&subject) == nullptr);
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "SubjectManager deinit leaves a truly unnamed subject without crashing",
-                 "[subject-scope][1538]") {
-    // The conservative inventory also names subjects that were never
-    // published (direct bindings, no scope entry). Teardown must keep
-    // deinitializing those quietly.
-    helix::Subject subject{};
-    subject.init_int(0);
-
-    SubjectManager manager;
-    manager.register_subject(&subject);
-    manager.deinit_all();
-
-    CHECK(lv_xml_get_subject(nullptr, "never_published_probe") == nullptr);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "Converted overlays withdraw their subject names on destroy_all",
                  "[subject-scope][1538]") {
     StaticPanelRegistry::instance().destroy_all();

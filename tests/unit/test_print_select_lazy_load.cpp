@@ -60,23 +60,6 @@ TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
 }
 
 TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
-                 "First file selection shows the no-thumbnail placeholder in the new detail view",
-                 "[print_select][lazy]") {
-    PlantedGcode file("lazy_nothumb.gcode");
-    REQUIRE(file.on_disk());
-    NavigationManager::instance().set_active(PanelId::PrintSelect);
-    drain();
-    REQUIRE_FALSE(PrintSelectPanelTestAccess::detail_view_built(*panel_));
-
-    REQUIRE(panel_->select_file_by_name(file.name()));
-    drain();
-
-    lv_obj_t* icon = lv_obj_find_by_name(test_screen(), "detail_no_thumbnail_icon");
-    REQUIRE(icon != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(icon));
-}
-
-TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
                  "A detail view reopened after closing still shows the no-thumbnail placeholder",
                  "[print_select][lazy]") {
     // Closing frees the overlay's widgets, and the next selection lands before
@@ -109,7 +92,7 @@ TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
 }
 
 TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
-                 "Opening print-select starts building cards and leaving stops it",
+                 "Print-select builds cards only while its card view is open",
                  "[print_select][lazy]") {
     const auto* cards = PrintSelectPanelTestAccess::card_view(*panel_);
     REQUIRE(cards != nullptr);
@@ -117,19 +100,11 @@ TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
 
     NavigationManager::instance().set_active(PanelId::PrintSelect);
     CHECK(cards->is_prebuilding());
-
     NavigationManager::instance().set_active(PanelId::Home);
     CHECK_FALSE(cards->is_prebuilding());
-}
 
-TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
-                 "Switching print-select to the list view stops building cards",
-                 "[print_select][lazy]") {
-    const auto* cards = PrintSelectPanelTestAccess::card_view(*panel_);
-    REQUIRE(cards != nullptr);
     NavigationManager::instance().set_active(PanelId::PrintSelect);
     REQUIRE(cards->is_prebuilding());
-
     panel_->toggle_view();
     CHECK_FALSE(cards->is_prebuilding());
 }

@@ -251,7 +251,7 @@ wait
 SUITE
     chmod +x "$WORK/build/bin/helix-tests"
     before=$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)
-    run mutate --timeout 3
+    run mutate --timeout 1.5
     [ "$status" -eq 0 ]
     contains "killed (timeout)" "$output"
     contains "re-running at 2x" "$output"

@@ -133,6 +133,10 @@ class RunnerFixture : public LVGLTestFixture {
         state.init_subjects(false);
         state.set_klippy_state_sync(helix::KlippyState::READY);
         api = std::make_unique<SweepAPI>(client, state);
+        new_runner();
+    }
+    /// Replaces the runner, tearing down any run the old one holds.
+    void new_runner() {
         runner = std::make_unique<MotorRippleRunner>(
             *api,
             [this]() {
@@ -262,14 +266,7 @@ TEST_CASE_METHOD(RunnerFixture, "a capture with dropped samples is retried once,
     CHECK(api->speed_scripts == 75);
 
     result.reset();
-    runner = std::make_unique<MotorRippleRunner>(
-        *api,
-        [this]() {
-            auto s = std::make_unique<ScriptedSource>(sources_alive);
-            api->source = s.get();
-            return s;
-        },
-        [](std::function<void()> work) { work(); });
+    new_runner();
     api->scripts.clear();
     api->speed_scripts = 0;
     api->dirty_remaining = 2;
@@ -387,14 +384,7 @@ TEST_CASE_METHOD(RunnerFixture,
     drain();
     CHECK(api->scripts.size() == sent);
 
-    runner = std::make_unique<MotorRippleRunner>(
-        *api,
-        [this]() {
-            auto s = std::make_unique<ScriptedSource>(sources_alive);
-            api->source = s.get();
-            return s;
-        },
-        [](std::function<void()> work) { work(); });
+    new_runner();
     print_owns = false;
     REQUIRE(runner->start(req, callbacks()));
     drain();

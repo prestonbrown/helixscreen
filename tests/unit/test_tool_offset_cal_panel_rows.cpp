@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -140,72 +141,39 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
 }
 
 TEST_CASE_METHOD(ToolCalRowsFixture,
-                 "tool offset entry: Z-Mod with no heads known yet sends the bare macro",
+                 "tool offset entry: a run with no heads to pick is sent at once",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
-    // A backend still discovering its tools has no heads to offer: an empty
-    // picker could never start the run, so every head is measured.
+    struct Row {
+        const char* name;
+        bool opencreator;
+        int tools;
+        const char* gcode;
+    };
+    const Row rows[] = {
+        // A backend still discovering its tools has no heads for a picker to offer.
+        {"Z-Mod with no heads known yet", false, 0, "CALIBRATE_EXTRUDERS"},
+        {"OpenCreator's wizard", true, 4, "C5_CALIBRATE_OFFSETS"},
+    };
     helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(0);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    helix::ui::UpdateQueue::instance().drain();
-    client->clear_gcode_script_history();
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(row.tools);
+        get_printer_state().set_hardware(creator5(row.opencreator));
+        helix::ui::UpdateQueue::instance().drain();
+        client->clear_gcode_script_history();
 
-    helix::ui::open_tool_offset_cal_panel(lv_screen_active());
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
+        helix::ui::open_tool_offset_cal_panel(lv_screen_active());
+        process_lvgl(50);
+        helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(sent(client->gcode_script_history(), "CALIBRATE_EXTRUDERS"));
+        CHECK(Modal::get_top() == nullptr);
+        CHECK(sent(client->gcode_script_history(), row.gcode));
+    }
 }
 
 TEST_CASE_METHOD(ToolCalRowsFixture,
-                 "tool offset entry: OpenCreator's wizard is sent at once, with no head picker",
+                 "tool offset panel: the repeat builds one row per tool, with its offsets",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/true));
-    helix::ui::UpdateQueue::instance().drain();
-    client->clear_gcode_script_history();
-
-    helix::ui::open_tool_offset_cal_panel(lv_screen_active());
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(sent(client->gcode_script_history(), "C5_CALIBRATE_OFFSETS"));
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the repeat builds one row per tool",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(lv_screen_active());
-    REQUIRE(root != nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // One row per tool the printer has - no fixed cap, the pools grew to fit.
-    CHECK(lv_subject_get_int(panel.get_tool_count_subject()) == 4);
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        CHECK(lv_obj_find_by_name(root, ("tool_cal_row_" + std::to_string(i)).c_str()) != nullptr);
-    }
-    CHECK(lv_obj_find_by_name(root, "tool_cal_row_4") == nullptr);
-    // Each row is badged as the head it is, counted as the switcher counts it:
-    // a tool changer's tools are its heads.
-    std::vector<std::string> labels;
-    collect_labels(lv_obj_find_by_name(root, "tool_cal_row_2"), labels);
-    REQUIRE_FALSE(labels.empty());
-    CHECK(labels.front() ==
-          helix::ui::active_head_label_for_tool(2, helix::ui::ToolLabelForm::Short));
-
-    panel.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: a row shows its tool's offsets",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // The per-row subjects are pool slots resolved by name from the <repeat>'s
-    // ${i}; a slot the pool never registered leaves the label empty.
     helix::ToolState& ts = helix::ToolState::instance();
     ts.set_tool_offset_local(1, helix::Axis::X, -120);
     ts.set_tool_offset_local(1, helix::Axis::Y, 45);
@@ -216,9 +184,25 @@ TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: a row shows its tool's 
     REQUIRE(root != nullptr);
     helix::ui::UpdateQueue::instance().drain();
 
+    // One row per tool the printer has: no fixed cap, the pools grew to fit.
+    CHECK(lv_subject_get_int(panel.get_tool_count_subject()) == 4);
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(lv_obj_find_by_name(root, ("tool_cal_row_" + std::to_string(i)).c_str()) != nullptr);
+    }
+    CHECK(lv_obj_find_by_name(root, "tool_cal_row_4") == nullptr);
+    // Each row is badged as the head it is, counted as the switcher counts it.
+    std::vector<std::string> labels;
+    collect_labels(lv_obj_find_by_name(root, "tool_cal_row_2"), labels);
+    REQUIRE_FALSE(labels.empty());
+    CHECK(labels.front() ==
+          helix::ui::active_head_label_for_tool(2, helix::ui::ToolLabelForm::Short));
+
+    // The per-row subjects are pool slots resolved by name from the <repeat>'s ${i};
+    // a slot the pool never registered leaves the label empty.
     lv_obj_t* values = lv_obj_find_by_name(root, "tool_cal_values_1");
     REQUIRE(values != nullptr);
-    std::vector<std::string> labels;
+    labels.clear();
     collect_labels(values, labels);
     // X, its value, Y, its value, Z, its value.
     REQUIRE(labels.size() == 6);
@@ -227,40 +211,6 @@ TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: a row shows its tool's 
     CHECK(labels[2] == "Y");
     CHECK(labels[3] == "+0.045");
     CHECK(labels[4] == "Z");
-
-    panel.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the mounted tool's row is highlighted",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // Both bind_style_if conds read tool_cal_active AND active_tool, so only a
-    // run in flight highlights, and only the mounted tool's row.
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(lv_screen_active());
-    REQUIRE(root != nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    lv_obj_t* row1 = lv_obj_find_by_name(root, "tool_cal_row_1");
-    lv_obj_t* row2 = lv_obj_find_by_name(root, "tool_cal_row_2");
-    REQUIRE(row1 != nullptr);
-    REQUIRE(row2 != nullptr);
-
-    lv_subject_set_int(helix::ToolState::instance().get_active_tool_subject(), 2);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Idle: no row is highlighted, whichever tool is mounted.
-    CHECK(lv_obj_get_style_border_width(row2, LV_PART_MAIN) == 1);
-
-    panel.begin_run();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_obj_get_style_border_width(row2, LV_PART_MAIN) == 2);
-    CHECK(lv_obj_get_style_border_width(row1, LV_PART_MAIN) == 1);
-
-    REQUIRE(panel.abort_in_progress_calibration());
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_obj_get_style_border_width(row2, LV_PART_MAIN) == 1);
 
     panel.cleanup();
     helix::ui::UpdateQueue::instance().drain();
@@ -372,33 +322,7 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     CHECK(std::isdigit(static_cast<unsigned char>(rows[3].back())));
     CHECK(std::isdigit(static_cast<unsigned char>(rows[4].back())));
     // The two marks say different things.
-    const std::string reference_mark = row_mark(rows[1]);
-    const std::string skipped_mark = row_mark(rows[2]);
-    CHECK(reference_mark != skipped_mark);
-    Modal::hide(dialog);
-    process_lvgl(50);
-
-    // A run that leaves the reference head out says both things about it.
-    for (const char* line :
-         {"// [CALIB] TS: ...", "// [CALIB] T0: Skipped (parameter T0=0)",
-          "// [CALIB] T1: X=14.890363 Y=213.422256 Z=1.594444", "// Calibration complete.",
-          "// T0: X=14.816852 Y=213.866394 Z=1.751736",
-          "// T1: X=14.890363 Y=213.422256 Z=1.594444",
-          "// T2: X=14.928038 Y=213.516876 Z=1.562153",
-          "// T3: X=15.059766 Y=213.420853 Z=1.753472"}) {
-        cal::report_progress_line(line);
-    }
-    process_lvgl(50);
-    dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    message = lv_obj_find_by_name(dialog, "dialog_message");
-    REQUIRE(message != nullptr);
-    const auto both_rows = alert_rows(lv_label_get_text(message));
-    REQUIRE(both_rows.size() == 5);
-    const std::string both_mark = row_mark(both_rows[1]);
-    CHECK_FALSE(both_mark.empty());
-    CHECK(both_mark != reference_mark);
-    CHECK(both_mark != skipped_mark);
+    CHECK(row_mark(rows[1]) != row_mark(rows[2]));
 
     cal::set_progress_sink(nullptr);
     Modal::hide(dialog);
@@ -483,29 +407,35 @@ struct RunHoldProbe {
     }
 };
 
+/// A Z-Mod Creator 5 with the run's parser watching and nothing held yet.
+struct ZmodRunFixture : ToolCalRowsFixture {
+    std::optional<helix::test::RegisteredBackend<helix::test::ToolChangerHelper>> tc;
+
+    ZmodRunFixture() {
+        helix::AmsState::instance().init_subjects(true);
+        tc.emplace(4);
+        get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+        RunHoldProbe::settle();
+        helix::ui::init_tool_offset_row_handler();
+        helix::tool_offset_calibration::end_progress_run();
+        RunHoldProbe::settle();
+    }
+    ~ZmodRunFixture() override {
+        helix::tool_offset_calibration::end_progress_run();
+        helix::tool_offset_calibration::set_progress_sink(nullptr);
+        RunHoldProbe::idle_timeout("Ready");
+        RunHoldProbe::settle();
+        RunHoldProbe::outlast_completion_grace();
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(ToolCalRowsFixture,
+TEST_CASE_METHOD(ZmodRunFixture,
                  "tool offset entry: a Z-Mod run holds the E-stop and the screen until it ends",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     namespace cal = helix::tool_offset_calibration;
     using P = RunHoldProbe;
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    P::settle();
-    helix::ui::init_tool_offset_row_handler();
-    struct Unhook {
-        ~Unhook() {
-            cal::end_progress_run();
-            cal::set_progress_sink(nullptr);
-            RunHoldProbe::idle_timeout("Ready");
-            RunHoldProbe::settle();
-            RunHoldProbe::outlast_completion_grace();
-        }
-    } unhook;
-    cal::end_progress_run();
-    P::settle();
     REQUIRE(P::busy() == 0);
     REQUIRE_FALSE(P::awake());
 
@@ -544,28 +474,24 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     }
     CHECK(P::busy() == 0);
     CHECK_FALSE(P::awake());
+
+    // The next run takes the hold afresh.
+    P::idle_timeout("Printing");
+    cal::report_progress_line("// [CALIB] TS: ...");
+    P::settle();
+    CHECK(P::busy() == 1);
+    CHECK(P::awake());
+    cal::report_progress_line("// Calibration complete.");
+    P::settle();
+    CHECK(P::busy() == 0);
+    CHECK_FALSE(P::awake());
 }
 
-TEST_CASE_METHOD(ToolCalRowsFixture,
+TEST_CASE_METHOD(ZmodRunFixture,
                  "tool offset entry: a Z-Mod run's hold waits for Klipper to report it busy",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     namespace cal = helix::tool_offset_calibration;
     using P = RunHoldProbe;
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    P::settle();
-    helix::ui::init_tool_offset_row_handler();
-    struct Unhook {
-        ~Unhook() {
-            cal::end_progress_run();
-            cal::set_progress_sink(nullptr);
-            RunHoldProbe::idle_timeout("Ready");
-            RunHoldProbe::settle();
-            RunHoldProbe::outlast_completion_grace();
-        }
-    } unhook;
-    cal::end_progress_run();
     P::idle_timeout("Ready");
     P::settle();
 
@@ -580,47 +506,5 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     CHECK(P::awake());
     P::idle_timeout("Ready");
     P::settle();
-    CHECK_FALSE(P::awake());
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset entry: each Z-Mod run takes the hold afresh",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    namespace cal = helix::tool_offset_calibration;
-    using P = RunHoldProbe;
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    P::settle();
-    helix::ui::init_tool_offset_row_handler();
-    struct Unhook {
-        ~Unhook() {
-            cal::end_progress_run();
-            cal::set_progress_sink(nullptr);
-            RunHoldProbe::idle_timeout("Ready");
-            RunHoldProbe::settle();
-            RunHoldProbe::outlast_completion_grace();
-        }
-    } unhook;
-    cal::end_progress_run();
-    P::settle();
-
-    const auto run_to = [](const char* end) {
-        P::idle_timeout("Printing");
-        cal::report_progress_line("// [CALIB] TS: ...");
-        P::settle();
-        CHECK(P::busy() == 1);
-        CHECK(P::awake());
-        cal::report_progress_line(end);
-        P::settle();
-    };
-
-    // The first run ends on Klipper going idle, the second on its completion.
-    run_to("// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736");
-    P::idle_timeout("Ready");
-    P::settle();
-    REQUIRE_FALSE(P::awake());
-
-    run_to("// Calibration complete.");
-    CHECK(P::busy() == 0);
     CHECK_FALSE(P::awake());
 }

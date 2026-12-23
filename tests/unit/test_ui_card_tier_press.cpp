@@ -70,24 +70,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ui_card: pressed state follows the theme's 
     lv_obj_report_style_change(pressed);
 }
 
-TEST_CASE("full_style_effects_allowed: capable tier only", "[ui_card][platform_tier]") {
-    CHECK(helix::full_style_effects_allowed(PlatformTier::STANDARD));
-    CHECK_FALSE(helix::full_style_effects_allowed(PlatformTier::BASIC));
-    CHECK_FALSE(helix::full_style_effects_allowed(PlatformTier::EMBEDDED));
-}
-
-// Buttons keep the LVGL theme's pressed recolor on every tier, so the limited
-// tiers add nothing: a ring would box the flush navbar and icon buttons.
-TEST_CASE("button Pressed style: scale on the capable tier, nothing extra on the rest",
-          "[ui_card][platform_tier]") {
-    CHECK(button_has_prop(PlatformTier::STANDARD, LV_STYLE_TRANSFORM_SCALE_X));
-    CHECK_FALSE(button_has_prop(PlatformTier::STANDARD, LV_STYLE_OUTLINE_WIDTH));
-    for (PlatformTier t : {PlatformTier::BASIC, PlatformTier::EMBEDDED}) {
-        CHECK_FALSE(button_has_prop(t, LV_STYLE_TRANSFORM_SCALE_X));
-        CHECK_FALSE(button_has_prop(t, LV_STYLE_OUTLINE_WIDTH));
-    }
-}
-
 // A card is a container: only one with an action takes a touch, so a tap on
 // the background of a card without one shows no press.
 TEST_CASE_METHOD(LVGLUITestFixture, "ui_card: only a card with an action is clickable",

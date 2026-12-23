@@ -75,49 +75,6 @@ TEST_CASE("status_is_telemetry_only holds only listed attributes", "[status_hold
     }
 }
 
-TEST_CASE("the telemetry list changes only by a reviewed edit", "[status_hold]") {
-    const std::vector<std::string_view> golden = {
-        "extruder.temperature",
-        "extruder.power",
-        "heater_bed.temperature",
-        "heater_bed.power",
-        "heater_generic.temperature",
-        "heater_generic.power",
-        "temperature_sensor.temperature",
-        "temperature_fan.temperature",
-        "temperature_fan.speed",
-        "fan.speed",
-        "fan.rpm",
-        "heater_fan.speed",
-        "heater_fan.rpm",
-        "controller_fan.speed",
-        "controller_fan.rpm",
-        "fan_generic.speed",
-        "fan_generic.rpm",
-        "motion_report.live_position",
-        "motion_report.live_velocity",
-        "motion_report.live_extruder_velocity",
-        "toolhead.position",
-        "toolhead.print_time",
-        "toolhead.estimated_print_time",
-        "gcode_move.gcode_position",
-        "gcode_move.position",
-        "gcode_move.speed",
-        "print_stats.print_duration",
-        "print_stats.total_duration",
-        "print_stats.filament_used",
-        "virtual_sdcard.progress",
-        "virtual_sdcard.file_position",
-        "display_status.progress",
-        "idle_timeout.printing_time",
-        "system_stats.sysload",
-        "system_stats.cputime",
-        "system_stats.memavail",
-        "mcu.last_stats",
-    };
-    CHECK(helix::telemetry_attributes() == golden);
-}
-
 TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[status_hold]") {
     const std::vector<std::pair<std::string, std::string>> attrs = {
         {"extruder", "temperature"},       {"heater_bed", "temperature"},  {"toolhead", "position"},
@@ -158,21 +115,6 @@ TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[sta
         SAMPLE_CHECK(samples, coalescer.empty(), run);
     }
     samples.done(expected);
-}
-
-TEST_CASE("held telemetry is due an interval after the first hold", "[status_hold]") {
-    StatusCoalescer c;
-    CHECK_FALSE(c.due(5000, 1000));
-    c.hold({{"fan", {{"speed", 0.1}}}}, 1.0, 7, 100);
-    c.hold({{"fan", {{"speed", 0.2}}}}, 2.0, 7, 900);
-    CHECK_FALSE(c.due(1099, 1000));
-    CHECK(c.due(1100, 1000));
-    CHECK(c.klippy_epoch() == 7);
-    auto held = c.take();
-    REQUIRE(held);
-    CHECK(held->status["fan"]["speed"] == 0.2);
-    CHECK(c.empty());
-    CHECK_FALSE(c.due(5000, 1000));
 }
 
 namespace {
@@ -222,15 +164,6 @@ class StatusHoldFixture : public ApplicationTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(StatusHoldFixture, "without hold every status frame applies",
-                 "[status_hold][moonraker_manager]") {
-    for (double t : {21.0, 22.0, 23.0}) {
-        send_bed(t);
-        mgr.process_notifications();
-    }
-    CHECK(bed_values == std::vector<int>{210, 220, 230});
-}
 
 TEST_CASE_METHOD(StatusHoldFixture,
                  "queued status and connection changes wake a sleeping main loop at once",

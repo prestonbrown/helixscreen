@@ -76,19 +76,6 @@ struct StoreFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("a saved K records whether it was tuned or measured", "[pa_tuning]") {
-    SavedK tuned;
-    tuned.k = 0.04f;
-    tuned.filament_id = 7;
-    CHECK(merge_moonraker_record(nullptr, tuned)["last"]["source"] == "tuned");
-
-    SavedK measured = tuned;
-    measured.source = measured_source("helix_gauge");
-    const auto rec = merge_moonraker_record(nullptr, measured);
-    CHECK(rec["last"]["source"] == "measured:helix_gauge");
-    CHECK(rec["filaments"]["7"]["source"] == "measured:helix_gauge");
-}
-
 TEST_CASE("only a spool with a filament can hold a K", "[pa_tuning]") {
     CHECK(classify_spool(std::nullopt) == SpoolLookup::NoSpool);
     SpoolInfo spool;
@@ -113,39 +100,32 @@ TEST_CASE("with_spool names the spool and leaves the rest", "[pa_tuning]") {
     CHECK(named.k == Catch::Approx(0.05f));
 }
 
-TEST_CASE_METHOD(StoreFixture, "a tool's own spool wins over Spoolman's active one",
+TEST_CASE_METHOD(StoreFixture, "the result's spool is the tool's own, else Spoolman's active one",
                  "[pa_tuning][spoolman]") {
-    const int tool_spool = other_spool();
-    REQUIRE(tool_spool > 0);
-    set_filament(tool_spool, 11);
-    const auto found = find(tool_spool);
+    enum class From { ToolSpool, ActiveSpool, SpoolmanOff };
+    const From from = GENERATE(From::ToolSpool, From::ActiveSpool, From::SpoolmanOff);
+    CAPTURE(static_cast<int>(from));
+    const int want =
+        from == From::ToolSpool ? other_spool() : client.spoolman_mock().get_mock_active_spool_id();
+    REQUIRE(want > 0);
+    set_filament(want, 11);
+    client.set_mock_spoolman_enabled(from != From::SpoolmanOff);
+
+    const auto found = find(from == From::ToolSpool ? want : 0);
     REQUIRE(found.called);
+    if (from == From::SpoolmanOff) {
+        CHECK(found.lookup == SpoolLookup::NoSpool);
+        CHECK_FALSE(found.spool);
+        return;
+    }
     CHECK(found.lookup == SpoolLookup::Found);
     REQUIRE(found.spool);
-    CHECK(found.spool->id == tool_spool);
+    CHECK(found.spool->id == want);
 }
 
-TEST_CASE_METHOD(StoreFixture, "without a tool spool the active spool is the result's",
-                 "[pa_tuning][spoolman]") {
-    const int active = client.spoolman_mock().get_mock_active_spool_id();
-    REQUIRE(active > 0);
-    set_filament(active, 12);
-    const auto found = find(0);
-    REQUIRE(found.called);
-    CHECK(found.lookup == SpoolLookup::Found);
-    REQUIRE(found.spool);
-    CHECK(found.spool->id == active);
-}
-
-TEST_CASE_METHOD(StoreFixture, "Spoolman switched off reads as no spool", "[pa_tuning][spoolman]") {
-    client.set_mock_spoolman_enabled(false);
-    const auto found = find(0);
-    REQUIRE(found.called);
-    CHECK(found.lookup == SpoolLookup::NoSpool);
-    CHECK_FALSE(found.spool);
-}
-
-TEST_CASE_METHOD(StoreFixture, "publishing keeps the record's other filaments", "[pa_tuning]") {
+TEST_CASE_METHOD(StoreFixture,
+                 "publishing keeps the record's other filaments and says how each K was found",
+                 "[pa_tuning]") {
     SavedK earlier;
     earlier.k = 0.03f;
     earlier.filament_id = 3;
@@ -164,6 +144,8 @@ TEST_CASE_METHOD(StoreFixture, "publishing keeps the record's other filaments", 
     REQUIRE(rec.is_object());
     CHECK(rec["filaments"]["3"]["k"].get<double>() == Catch::Approx(0.03));
     CHECK(rec["filaments"]["7"]["k"].get<double>() == Catch::Approx(0.0812));
+    CHECK(rec["filaments"]["3"]["source"] == "tuned");
+    CHECK(rec["filaments"]["7"]["source"] == "measured:helix_gauge");
     CHECK(rec["last"]["source"] == "measured:helix_gauge");
 }
 
@@ -224,23 +206,6 @@ TEST_CASE_METHOD(LaneSaveFixture, "a result saves to the lane feeding the tool",
     CHECK_FALSE(lane(2).pressure_advance.has_value());
 }
 
-TEST_CASE_METHOD(LaneSaveFixture,
-                 "a run with no chosen head saves to the lane the active tool names",
-                 "[pa_result_store][lane_pa]") {
-    helix::ToolTopology topology;
-    topology.tool_count = 3;
-    topology.active_tool = 2;
-    topology.tool_to_slot = {0, 1, 2};
-    topology.tool_extruder = {"extruder", "extruder", "extruder"};
-    tools.set_ams_topology(topology);
-
-    CHECK(result_tool(-1) == 2);
-    CHECK(result_tool(1) == 1);
-    const auto target = lane_for_result(result_tool(-1));
-    REQUIRE(target.has_value());
-    CHECK(target->slot == 2);
-}
-
 TEST_CASE_METHOD(
     LaneSaveFixture,
     "Save to Spool writes the lane the result named, though another feeds the tool now",
@@ -255,6 +220,12 @@ TEST_CASE_METHOD(
     topology.tool_to_slot = {0, 1, 2};
     topology.tool_extruder = {"extruder", "extruder", "extruder"};
     tools.set_ams_topology(topology);
+    // With no chosen head, a run now names the active tool's lane.
+    CHECK(result_tool(-1) == 2);
+    CHECK(result_tool(1) == 1);
+    const auto now = lane_for_result(result_tool(-1));
+    REQUIRE(now.has_value());
+    CHECK(now->slot == 2);
 
     bool saved = false;
     SaveCallbacks done;
@@ -265,20 +236,16 @@ TEST_CASE_METHOD(
     CHECK_FALSE(lane(2).pressure_advance.has_value());
 }
 
-TEST_CASE_METHOD(LaneSaveFixture, "a result with no lane to hold it is refused",
+TEST_CASE_METHOD(LaneSaveFixture, "a K no lane may hold, or with no lane to hold it, is refused",
                  "[pa_result_store][lane_pa]") {
     CHECK_FALSE(lane_for_result(7).has_value());
     const AmsError err = save_to_lane(LaneTarget{7, "Lane 8"}, 0.04f, std::nullopt, "calibration");
     CHECK_FALSE(err.success());
     CHECK(err.result == AmsResult::SLOT_NOT_AVAILABLE);
+    CHECK_FALSE(save_to_lane(*lane_for_result(1), 3.5f, std::nullopt, "calibration").success());
     for (int slot = 0; slot < 3; ++slot) {
         CHECK_FALSE(lane(slot).pressure_advance.has_value());
     }
-}
-
-TEST_CASE_METHOD(LaneSaveFixture, "a K no lane may hold is refused", "[pa_result_store][lane_pa]") {
-    CHECK_FALSE(save_to_lane(*lane_for_result(1), 3.5f, std::nullopt, "calibration").success());
-    CHECK_FALSE(lane(1).pressure_advance.has_value());
 }
 
 TEST_CASE("the save note names where the result went", "[pa_result_store][lane_pa]") {

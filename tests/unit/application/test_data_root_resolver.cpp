@@ -21,16 +21,15 @@
 #include <filesystem>
 #include <fstream>
 #include <unistd.h>
+#include <utility>
+#include <vector>
 
 #include "../../catch_amalgamated.hpp"
 
 namespace fs = std::filesystem;
 
 /**
- * @brief Test fixture that creates temporary directory trees
- *
- * Builds realistic directory layouts (build/bin, bin, ui_xml) in a temp dir
- * and cleans up after each test.
+ * @brief A temporary directory, removed after the test
  */
 class DataRootFixture {
   protected:
@@ -45,333 +44,119 @@ class DataRootFixture {
     ~DataRootFixture() {
         fs::remove_all(temp_root);
     }
-
-    /// Create a simulated install directory with ui_xml/ and a binary path
-    fs::path make_install_layout(const std::string& name, const std::string& bin_subdir) {
-        fs::path install_dir = temp_root / name;
-        fs::create_directories(install_dir / "ui_xml");
-        fs::create_directories(install_dir / bin_subdir);
-        return install_dir;
-    }
-
-    /// Create a directory WITHOUT ui_xml/ (invalid data root)
-    fs::path make_invalid_layout(const std::string& name, const std::string& bin_subdir) {
-        fs::path install_dir = temp_root / name;
-        fs::create_directories(install_dir / bin_subdir);
-        return install_dir;
-    }
 };
 
-// is_valid_data_root
-
-TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: directory with ui_xml/ is valid",
+TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root wants a ui_xml/ directory",
                  "[data_root][validation]") {
-    auto dir = temp_root / "valid";
-    fs::create_directories(dir / "ui_xml");
+    fs::create_directories(temp_root / "valid" / "ui_xml");
+    fs::create_directories(temp_root / "no_xml");
+    fs::create_directories(temp_root / "file_not_dir");
+    std::ofstream(temp_root / "file_not_dir" / "ui_xml") << "not a directory";
 
-    REQUIRE(helix::is_valid_data_root(dir.string()));
+    const std::pair<std::string, bool> rows[] = {
+        {(temp_root / "valid").string(), true},
+        {(temp_root / "no_xml").string(), false},
+        {(temp_root / "file_not_dir").string(), false},
+        {"/nonexistent/path/that/does/not/exist", false},
+        {"", false},
+    };
+    for (const auto& [path, valid] : rows) {
+        CAPTURE(path);
+        CHECK(helix::is_valid_data_root(path) == valid);
+    }
 }
 
-TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: directory without ui_xml/ is invalid",
-                 "[data_root][validation]") {
-    auto dir = temp_root / "no_xml";
-    fs::create_directories(dir);
-
-    REQUIRE_FALSE(helix::is_valid_data_root(dir.string()));
-}
-
-TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: nonexistent directory is invalid",
-                 "[data_root][validation]") {
-    REQUIRE_FALSE(helix::is_valid_data_root("/nonexistent/path/that/does/not/exist"));
-}
-
-TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: empty string is invalid",
-                 "[data_root][validation]") {
-    REQUIRE_FALSE(helix::is_valid_data_root(""));
-}
-
-TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: ui_xml as file (not dir) is invalid",
-                 "[data_root][validation]") {
-    auto dir = temp_root / "file_not_dir";
-    fs::create_directories(dir);
-    // Create ui_xml as a regular file, not a directory
-    std::ofstream(dir / "ui_xml") << "not a directory";
-
-    REQUIRE_FALSE(helix::is_valid_data_root(dir.string()));
-}
-
-// resolve_data_root_from_exe — deployed layout (/bin)
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: deployed layout strips /bin from exe path",
+TEST_CASE_METHOD(DataRootFixture, "resolve: the data root is found from the exe's bin directory",
                  "[data_root][resolve]") {
-    // Simulates: /home/pi/helixscreen/bin/helix-screen
-    auto install = make_install_layout("deployed", "bin");
-    std::string exe = (install / "bin" / "helix-screen").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    REQUIRE(result == install.string());
+    struct Row {
+        const char* name;
+        const char* exe;               // under the row's own root
+        std::vector<const char*> dirs; // directories to create there
+        const char* root;              // expected root under it, nullptr: none
+    };
+    const Row rows[] = {
+        {"deployed /bin", "app/bin/helix-screen", {"app/ui_xml"}, "app"},
+        {"dev /build/bin, preferred over /bin",
+         "app/build/bin/helix-screen",
+         {"app/ui_xml", "app/bin"},
+         "app"},
+        {"no ui_xml", "app/bin/helix-screen", {"app/bin"}, nullptr},
+        {"neither suffix", "weird/place/helix-screen", {"weird/ui_xml"}, nullptr},
+        {"cabin is not /bin", "cabin/helix-screen", {"ui_xml"}, nullptr},
+    };
+    int index = 0;
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const fs::path base = temp_root / std::to_string(index++);
+        for (const char* dir : row.dirs) {
+            fs::create_directories(base / dir);
+        }
+        CHECK(helix::resolve_data_root_from_exe((base / row.exe).string()) ==
+              (row.root ? (base / row.root).string() : std::string()));
+    }
+    CHECK(helix::resolve_data_root_from_exe("").empty());
+    CHECK(helix::resolve_data_root_from_exe("helix-screen").empty());
 }
 
-TEST_CASE_METHOD(DataRootFixture, "resolve: deployed layout with different binary name",
-                 "[data_root][resolve]") {
-    auto install = make_install_layout("deployed2", "bin");
-    std::string exe = (install / "bin" / "my-custom-binary").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    REQUIRE(result == install.string());
+TEST_CASE("the config and data dirs come from their variables, with a default",
+          "[data_root][config_dir][data_dir]") {
+    struct Row {
+        const char* var;
+        const char* value; // nullptr: unset
+        const char* expected;
+    };
+    const Row rows[] = {
+        {"HELIX_CONFIG_DIR", nullptr, "config"},
+        {"HELIX_CONFIG_DIR", "", "config"},
+        {"HELIX_CONFIG_DIR", "/etc/klipper/config/helixscreen", "/etc/klipper/config/helixscreen"},
+        {"HELIX_DATA_DIR", nullptr, "."},
+        {"HELIX_DATA_DIR", "", "."},
+        {"HELIX_DATA_DIR", "/usr/share/helixscreen", "/usr/share/helixscreen"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.var, row.expected);
+        helix::ScopedEnv g(row.var, row.value);
+        CHECK((std::string(row.var) == "HELIX_CONFIG_DIR" ? helix::get_user_config_dir()
+                                                          : helix::get_data_dir()) == row.expected);
+    }
 }
 
-// resolve_data_root_from_exe — dev layout (/build/bin)
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: dev layout strips /build/bin from exe path",
-                 "[data_root][resolve]") {
-    // Simulates: /path/to/project/build/bin/helix-screen
-    auto install = make_install_layout("devbuild", "build/bin");
-    std::string exe = (install / "build" / "bin" / "helix-screen").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    REQUIRE(result == install.string());
-}
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: /build/bin preferred over /bin when both valid",
-                 "[data_root][resolve]") {
-    // A dev project has both build/bin AND bin - /build/bin should win
-    auto install = make_install_layout("both", "build/bin");
-    fs::create_directories(install / "bin"); // also has /bin
-    std::string exe = (install / "build" / "bin" / "helix-screen").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    // Should resolve to the project root (stripping /build/bin)
-    REQUIRE(result == install.string());
-}
-
-// resolve_data_root_from_exe — failure cases
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: returns empty when ui_xml missing",
-                 "[data_root][resolve]") {
-    // Binary exists in /bin but parent has no ui_xml/
-    auto install = make_invalid_layout("no_assets", "bin");
-    std::string exe = (install / "bin" / "helix-screen").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    REQUIRE(result.empty());
-}
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: returns empty for empty path", "[data_root][resolve]") {
-    REQUIRE(helix::resolve_data_root_from_exe("").empty());
-}
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: returns empty for path without slashes",
-                 "[data_root][resolve]") {
-    REQUIRE(helix::resolve_data_root_from_exe("helix-screen").empty());
-}
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: returns empty for unknown directory layout",
-                 "[data_root][resolve]") {
-    // Binary in /opt/weird/place/helix-screen — no /bin or /build/bin suffix
-    auto dir = temp_root / "weird" / "place";
-    fs::create_directories(dir);
-    // Even if parent has ui_xml, path doesn't end in /bin or /build/bin
-    fs::create_directories(temp_root / "weird" / "ui_xml");
-    std::string exe = (dir / "helix-screen").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    REQUIRE(result.empty());
-}
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: /bin suffix only matches at path boundary",
-                 "[data_root][resolve]") {
-    // Path like /home/pi/cabin/helix-screen should NOT match /bin
-    auto dir = temp_root / "cabin";
-    fs::create_directories(dir);
-    fs::create_directories(temp_root / "ui_xml"); // parent is valid
-    std::string exe = (dir / "helix-screen").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    // "cabin" doesn't end with "/bin", so no match
-    REQUIRE(result.empty());
-}
-
-TEST_CASE_METHOD(DataRootFixture, "resolve: deep nested deploy path works",
-                 "[data_root][resolve]") {
-    // /opt/printers/voron/helixscreen/bin/helix-screen
-    auto install = make_install_layout("opt/printers/voron/helixscreen", "bin");
-    std::string exe = (install / "bin" / "helix-screen").string();
-
-    std::string result = helix::resolve_data_root_from_exe(exe);
-    REQUIRE(result == install.string());
-}
-
-// get_user_config_dir() — HELIX_CONFIG_DIR override
-
-TEST_CASE("get_user_config_dir: returns HELIX_CONFIG_DIR when set", "[data_root][config_dir]") {
+TEST_CASE("writable_path is the config dir joined with the relpath", "[data_root][writable_path]") {
     helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
-    setenv("HELIX_CONFIG_DIR", "/etc/klipper/config/helixscreen", 1);
+    CHECK(helix::writable_path("settings.json") == "config/settings.json");
 
-    REQUIRE(helix::get_user_config_dir() == "/etc/klipper/config/helixscreen");
-}
-
-TEST_CASE("get_user_config_dir: returns 'config' when env not set", "[data_root][config_dir]") {
-    helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
-    // Guard already unset it.
-
-    REQUIRE(helix::get_user_config_dir() == "config");
-}
-
-TEST_CASE("get_user_config_dir: returns 'config' when env is empty", "[data_root][config_dir]") {
-    helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
-    setenv("HELIX_CONFIG_DIR", "", 1);
-
-    REQUIRE(helix::get_user_config_dir() == "config");
-}
-
-// get_data_dir() — HELIX_DATA_DIR override + fallback
-
-TEST_CASE("get_data_dir: returns HELIX_DATA_DIR when set", "[data_root][data_dir]") {
-    helix::ScopedEnv g("HELIX_DATA_DIR", nullptr);
-    setenv("HELIX_DATA_DIR", "/usr/share/helixscreen", 1);
-
-    REQUIRE(helix::get_data_dir() == "/usr/share/helixscreen");
-}
-
-TEST_CASE("get_data_dir: returns '.' when env not set", "[data_root][data_dir]") {
-    helix::ScopedEnv g("HELIX_DATA_DIR", nullptr);
-
-    REQUIRE(helix::get_data_dir() == ".");
-}
-
-TEST_CASE("get_data_dir: returns '.' when env is empty", "[data_root][data_dir]") {
-    helix::ScopedEnv g("HELIX_DATA_DIR", nullptr);
-    setenv("HELIX_DATA_DIR", "", 1);
-
-    REQUIRE(helix::get_data_dir() == ".");
-}
-
-// writable_path(relpath) — always config_dir/relpath
-
-TEST_CASE("writable_path: joins HELIX_CONFIG_DIR with relpath", "[data_root][writable_path]") {
-    helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
-    setenv("HELIX_CONFIG_DIR", "/etc/klipper/config/helixscreen", 1);
-
-    REQUIRE(helix::writable_path("settings.json") ==
-            "/etc/klipper/config/helixscreen/settings.json");
-}
-
-TEST_CASE("writable_path: defaults to 'config/relpath' when env not set",
-          "[data_root][writable_path]") {
-    helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
-
-    REQUIRE(helix::writable_path("settings.json") == "config/settings.json");
-}
-
-TEST_CASE("writable_path: handles nested relpaths", "[data_root][writable_path]") {
-    helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
     setenv("HELIX_CONFIG_DIR", "/var/lib/helixscreen", 1);
+    CHECK(helix::writable_path("custom_images/foo.png") ==
+          "/var/lib/helixscreen/custom_images/foo.png");
 
-    REQUIRE(helix::writable_path("custom_images/foo.png") ==
-            "/var/lib/helixscreen/custom_images/foo.png");
-}
-
-TEST_CASE("writable_path: strips trailing slash from env", "[data_root][writable_path]") {
-    helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
     setenv("HELIX_CONFIG_DIR", "/etc/klipper/config/helixscreen/", 1);
-
-    REQUIRE(helix::writable_path("settings.json") ==
-            "/etc/klipper/config/helixscreen/settings.json");
+    CHECK(helix::writable_path("settings.json") == "/etc/klipper/config/helixscreen/settings.json");
 }
 
-// find_readable(relpath) — config_dir/relpath if exists, else
-//                          data_dir/assets/config/relpath
-
-TEST_CASE_METHOD(DataRootFixture, "find_readable: returns config_dir path when file exists there",
+TEST_CASE_METHOD(DataRootFixture, "find_readable: the user's file, else the shipped one",
                  "[data_root][find_readable]") {
     helix::ScopedEnv cg("HELIX_CONFIG_DIR", nullptr);
     helix::ScopedEnv dg("HELIX_DATA_DIR", nullptr);
 
-    auto config_dir = temp_root / "user_config";
-    auto data_dir = temp_root / "ship_data";
+    // With neither variable set: 'config/' and './assets/config/'.
+    CHECK(helix::find_readable("foo.json") == "config/foo.json");
+
+    const auto config_dir = temp_root / "user_config";
+    const auto shipped = temp_root / "ship_data" / "assets" / "config";
     fs::create_directories(config_dir);
-    fs::create_directories(data_dir / "assets" / "config");
+    fs::create_directories(shipped / "presets");
     std::ofstream(config_dir / "printer_database.json") << "{\"user\":true}";
-    std::ofstream(data_dir / "assets" / "config" / "printer_database.json") << "{\"shipped\":true}";
-
+    std::ofstream(shipped / "printer_database.json") << "{\"shipped\":true}";
+    std::ofstream(shipped / "presets" / "default.json") << "{}";
     setenv("HELIX_CONFIG_DIR", config_dir.c_str(), 1);
-    setenv("HELIX_DATA_DIR", data_dir.c_str(), 1);
+    setenv("HELIX_DATA_DIR", (temp_root / "ship_data").c_str(), 1);
 
-    std::string p = helix::find_readable("printer_database.json");
-    REQUIRE(p == (config_dir / "printer_database.json").string());
-}
-
-TEST_CASE_METHOD(DataRootFixture,
-                 "find_readable: falls back to data_dir/assets/config when missing in config_dir",
-                 "[data_root][find_readable]") {
-    helix::ScopedEnv cg("HELIX_CONFIG_DIR", nullptr);
-    helix::ScopedEnv dg("HELIX_DATA_DIR", nullptr);
-
-    auto config_dir = temp_root / "user_config";
-    auto data_dir = temp_root / "ship_data";
-    fs::create_directories(config_dir);
-    fs::create_directories(data_dir / "assets" / "config");
-    std::ofstream(data_dir / "assets" / "config" / "printer_database.json") << "{\"shipped\":true}";
-
-    setenv("HELIX_CONFIG_DIR", config_dir.c_str(), 1);
-    setenv("HELIX_DATA_DIR", data_dir.c_str(), 1);
-
-    std::string p = helix::find_readable("printer_database.json");
-    REQUIRE(p == (data_dir / "assets" / "config" / "printer_database.json").string());
-}
-
-TEST_CASE_METHOD(DataRootFixture,
-                 "find_readable: returns config_dir path when neither location has the file",
-                 "[data_root][find_readable]") {
-    helix::ScopedEnv cg("HELIX_CONFIG_DIR", nullptr);
-    helix::ScopedEnv dg("HELIX_DATA_DIR", nullptr);
-
-    auto config_dir = temp_root / "user_config";
-    auto data_dir = temp_root / "ship_data";
-    fs::create_directories(config_dir);
-    fs::create_directories(data_dir / "assets" / "config");
-
-    setenv("HELIX_CONFIG_DIR", config_dir.c_str(), 1);
-    setenv("HELIX_DATA_DIR", data_dir.c_str(), 1);
-
-    // Neither location has the file. find_readable returns the config_dir
-    // path so caller hits ENOENT at the expected user-visible location
-    // (better error messages than reporting the seed-dir path).
-    std::string p = helix::find_readable("missing.json");
-    REQUIRE(p == (config_dir / "missing.json").string());
-}
-
-TEST_CASE_METHOD(DataRootFixture, "find_readable: works with nested relpaths",
-                 "[data_root][find_readable]") {
-    helix::ScopedEnv cg("HELIX_CONFIG_DIR", nullptr);
-    helix::ScopedEnv dg("HELIX_DATA_DIR", nullptr);
-
-    auto config_dir = temp_root / "user_config";
-    auto data_dir = temp_root / "ship_data";
-    fs::create_directories(config_dir);
-    fs::create_directories(data_dir / "assets" / "config" / "presets");
-    std::ofstream(data_dir / "assets" / "config" / "presets" / "default.json") << "{}";
-
-    setenv("HELIX_CONFIG_DIR", config_dir.c_str(), 1);
-    setenv("HELIX_DATA_DIR", data_dir.c_str(), 1);
-
-    std::string p = helix::find_readable("presets/default.json");
-    REQUIRE(p == (data_dir / "assets" / "config" / "presets" / "default.json").string());
-}
-
-TEST_CASE_METHOD(DataRootFixture,
-                 "find_readable: with no env vars, uses 'config/' and './assets/config/'",
-                 "[data_root][find_readable]") {
-    helix::ScopedEnv cg("HELIX_CONFIG_DIR", nullptr);
-    helix::ScopedEnv dg("HELIX_DATA_DIR", nullptr);
-    // Neither env set — get_user_config_dir() returns "config",
-    // get_data_dir() returns ".". Tarball-install case: cwd is data root.
-
-    // Without setting up files, just verify the path computation:
-    // missing → config_dir/relpath = "config/foo.json"
-    std::string p = helix::find_readable("foo.json");
-    REQUIRE(p == "config/foo.json");
+    CHECK(helix::find_readable("printer_database.json") ==
+          (config_dir / "printer_database.json").string());
+    CHECK(helix::find_readable("presets/default.json") ==
+          (shipped / "presets" / "default.json").string());
+    // Neither has it: the config path, so the ENOENT names where the user would put it.
+    CHECK(helix::find_readable("missing.json") == (config_dir / "missing.json").string());
 }
 
 // resolve_install_root: the install tree, wherever the binary is launched from

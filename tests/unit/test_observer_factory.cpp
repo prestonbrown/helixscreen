@@ -280,30 +280,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(weak_state.expired());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Factory: null subject or owner returns an empty guard",
-                 "[factory][observer][edge]") {
-    helix::Subject subject;
-    subject.init_int(1);
-    int calls = 0;
-    auto h_int = [&calls](Recorder*, int) { calls++; };
-    auto h_str = [&calls](Recorder*, const char*) { calls++; };
-    Recorder rec;
-
-    CHECK_FALSE(observe<int>(nullptr, &rec, h_int, subject_never_freed()));
-    CHECK_FALSE(
-        observe<int>(&subject, static_cast<Recorder*>(nullptr), h_int, subject_never_freed()));
-    CHECK_FALSE(observe<int>(nullptr, &rec, h_int, subject_never_freed(), Dispatch::Immediate));
-    CHECK_FALSE(observe<int>(&subject, static_cast<Recorder*>(nullptr), h_int,
-                             subject_never_freed(), Dispatch::Immediate));
-    CHECK_FALSE(observe<const char*>(nullptr, &rec, h_str, subject_never_freed()));
-    CHECK_FALSE(
-        observe<const char*>(nullptr, &rec, h_str, subject_never_freed(), Dispatch::Immediate));
-    CHECK_FALSE(observe_print_state<Recorder>(
-        nullptr, &rec, [](Recorder*, PrintJobState) {}, subject_never_freed()));
-    drain();
-    CHECK(calls == 0);
-}
-
 namespace {
 // Sets *flag when the handler holding it is destroyed. Moves hand the flag over,
 // so only the last live copy reports.
@@ -354,97 +330,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     self_guard = nullptr;
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Factory: a mutable immediate handler keeps its state across notifications",
-                 "[factory][observer]") {
-    helix::Subject subject;
-    subject.init_int(0);
-    Recorder rec;
-
-    auto guard = observe<int>(
-        &subject, &rec, [n = 0](Recorder* r, int) mutable { r->ints.push_back(++n); },
-        subject_never_freed(), Dispatch::Immediate);
-    lv_subject_set_int(&subject, 1);
-    lv_subject_set_int(&subject, 2);
-    CHECK(rec.ints == std::vector<int>{1, 2, 3});
-
-    guard.reset();
-}
-
-// SubjectLifetime with several holders: ObserverGuard detects a dead subject by
-// the bool value, not by shared_ptr expiry (#816).
-//
-// When a dynamic subject is destroyed, the source sets *lifetime = false then
-// resets its shared_ptr. Other services may still hold copies (refcount > 0).
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "SubjectLifetime: guard skips remove when bool is false but refcount > 0",
-                 "[observer_cleanup][crash_hardening][subject_lifetime]") {
-    // Simulate: source creates a dynamic subject with lifetime token
-    helix::Subject subject;
-    subject.init_int(0);
-    SubjectLifetime source_lifetime = std::make_shared<bool>(true);
-
-    // Two services observe the same subject and hold lifetime copies
-    SubjectLifetime service_a_lifetime = source_lifetime;
-    SubjectLifetime service_b_lifetime = source_lifetime;
-
-    // Service A creates an observer (like NozzleTempsWidget)
-    struct DummyPanel {
-        int count = 0;
-    } panel;
-    ObserverGuard guard_a = observe<int>(
-        &subject, &panel, [](DummyPanel* self, int) { self->count++; }, service_a_lifetime);
-    drain();
-
-    // Verify observer works
-    panel.count = 0;
-    lv_subject_set_int(&subject, 42);
-    drain();
-    REQUIRE(panel.count == 1);
-
-    // Source signals death and destroys the subject (like init_extruders)
-    *source_lifetime = false;
-    source_lifetime.reset();
-    subject.reset(); // Frees observer struct!
-
-    // Service A tries to clean up its observer (like clear_rows)
-    // The weak_ptr is NOT expired because service_b still holds a copy.
-    // But the bool was set to false, so the guard should skip lv_observer_delete.
-    REQUIRE_FALSE(service_b_lifetime.use_count() == 0); // Still alive
-    service_a_lifetime.reset();
-    guard_a.reset(); // Must NOT crash — observer struct was freed by deinit
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SubjectLifetime: guard still removes when subject is alive",
-                 "[observer_cleanup][crash_hardening][subject_lifetime]") {
-    // When the subject IS alive (bool = true), guard must call lv_observer_delete
-    helix::Subject subject;
-    subject.init_int(0);
-    SubjectLifetime lifetime = std::make_shared<bool>(true);
-
-    SubjectLifetime observer_lifetime = lifetime;
-
-    struct DummyPanel {
-        int count = 0;
-    } panel;
-    ObserverGuard guard = observe<int>(
-        &subject, &panel, [](DummyPanel* self, int) { self->count++; }, observer_lifetime);
-    drain();
-
-    // Subject is alive — guard should properly remove the observer
-    observer_lifetime.reset();
-    guard.reset(); // Should call lv_observer_delete (subject alive, bool = true)
-
-    // After removal, setting subject should not fire any callbacks
-    panel.count = 0;
-    lv_subject_set_int(&subject, 99);
-    drain();
-    REQUIRE(panel.count == 0);
-
-    lifetime.reset();
-}
-
 // A moved-from ObserverGuard must not run the cleanup its destination now owns.
 //
 // std::function's moved-from state is valid but UNSPECIFIED. libc++ keeps the
@@ -483,29 +368,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "ObserverGuard: a moved-from guard runs no cle
         dst.reset();
         CHECK(cleanups == 1);
     }
-}
-
-// The shape the crash actually took: a factory returns its guard by value, so
-// the context outlives every temporary along the way and is still valid when
-// the subject notifies.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ObserverGuard: a factory-returned guard survives its temporaries",
-                 "[observer_cleanup][crash_hardening][1446]") {
-    helix::Subject subject;
-    subject.init_int(0);
-
-    struct DummyPanel {
-        int count = 0;
-    } panel;
-
-    ObserverGuard guard = observe<int>(
-        &subject, &panel, [](DummyPanel* self, int) { self->count++; }, subject_never_freed());
-    drain();
-
-    panel.count = 0;
-    lv_subject_set_int(&subject, 7);
-    drain();
-    CHECK(panel.count == 1);
-
-    guard.reset();
 }

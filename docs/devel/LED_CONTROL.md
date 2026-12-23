@@ -114,7 +114,7 @@ Integrates with the [Klipper LED Effect](https://github.com/julianschill/klipper
 - **Target filtering**: `effects_for_strip(strip_id)` returns only effects targeting a specific strip
 - **Activation**: `activate_effect()` / `stop_all_effects()` via G-code
 - **Status tracking**: `update_from_status()` tracks which effects are currently enabled
-- **Display helpers**: `display_name_for_effect()` and `icon_hint_for_effect()` for UI
+- **Display helpers**: `display_name_for_effect()` for UI
 
 ### WledBackend
 

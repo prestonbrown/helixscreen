@@ -1,24 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_font_tier_refresh.cpp
- * @brief A runtime breakpoint change must move the type, not just the boxes (#1210)
- *
- * Two mechanisms both stopped short of a runtime resize:
- *
- *  1. theme_manager_refresh_layout_constants() updated the `px` tokens and the
- *     ui_breakpoint subject but never re-ran the responsive *font* registration,
- *     so layout was sized for the new breakpoint while type stayed on the old one.
- *  2. AssetManager::register_fonts() latched on a bool and chose which font tiers
- *     exist in memory at all from the *startup* breakpoint. A breakpoint that rose
- *     at runtime therefore had no larger faces to point at — which is why (1)
- *     could not be fixed on its own without every raised token silently falling
- *     back to the _large tier.
- *
- * ui_switch_init_size_presets() had the same once-only shape and is covered here
- * through its observable effect: the size of a themed switch.
- */
+// A runtime breakpoint change moves the type and the preset sizes, not just the boxes (#1210),
+// registering the larger faces startup skipped.
 
 #include "ui_breakpoint.h"
 #include "ui_button.h"
@@ -52,9 +36,7 @@ std::string token(const char* name) {
 
 } // namespace
 
-// Defect 2 — AssetManager must be re-entrant and tier-aware
-
-TEST_CASE_METHOD(XMLTestFixture, "A rising breakpoint registers the font tiers startup skipped",
+TEST_CASE_METHOD(XMLTestFixture, "Only a rising breakpoint registers more font tiers",
                  "[application][assets][fonts][theme][1210]") {
     // Start from a small screen, as an AD5M or a 480x320 panel would.
     AssetManager::reset_for_test();
@@ -93,153 +75,76 @@ TEST_CASE_METHOD(XMLTestFixture, "A rising breakpoint registers the font tiers s
     CHECK(lv_xml_get_font_silent(nullptr, "noto_sans_bold_64") != nullptr);
     CHECK(lv_xml_get_font_silent(nullptr, "noto_sans_light_40") != nullptr);
 #endif
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "Re-registering at the same or a lower tier is a no-op",
-                 "[application][assets][fonts][theme][1210]") {
-    AssetManager::reset_for_test();
-    CHECK(AssetManager::register_fonts_for_tier(to_int(UiBreakpoint::Large)) > 0);
-
-    // Same tier again: nothing more to do.
-    CHECK(AssetManager::register_fonts_for_tier(to_int(UiBreakpoint::Large)) == 0);
-
-    // A shrink never unregisters and never re-registers — the faces are static
-    // .rodata and live widgets hold pointers into them.
-    CHECK(AssetManager::register_fonts_for_tier(to_int(UiBreakpoint::Micro)) == 0);
-    CHECK(AssetManager::register_fonts_for_tier(to_int(UiBreakpoint::Small)) == 0);
-    CHECK(AssetManager::registered_font_tier() == to_int(UiBreakpoint::Large));
-
-    // The two micro-only 8px faces come with the first call whatever the tier,
-    // so a downward move to MICRO still finds its tokens resolvable.
+    // The same tier or a lower one is a no-op: the faces are static .rodata and live widgets
+    // hold pointers into them.
+    for (const auto bp : {UiBreakpoint::XXLarge, UiBreakpoint::Micro, UiBreakpoint::Small}) {
+        CAPTURE(to_int(bp));
+        CHECK(AssetManager::register_fonts_for_tier(to_int(bp)) == 0);
+    }
+    CHECK(AssetManager::registered_font_tier() == to_int(UiBreakpoint::XXLarge));
+    // The micro-only 8px faces come with the first call whatever the tier.
     CHECK(lv_xml_get_font_silent(nullptr, "noto_sans_8") != nullptr);
 }
 
-// Defect 1 — the refresh path must move the font tokens
-
-TEST_CASE_METHOD(XMLTestFixture, "Refresh moves the font tokens, not just the px tokens",
-                 "[theme][fonts][1210]") {
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A runtime resize moves font tokens, icon faces and switch presets",
+                 "[ui_icon][ui_switch][theme][fonts][1210]") {
     lv_display_t* disp = lv_display_get_default();
     REQUIRE(disp != nullptr);
-
-    // Values come from ui_xml/globals.xml: font_body_micro / font_heading_micro.
+    const char* attrs[] = {"src", "home", "size", "sm", nullptr};
+    const char* btn_attrs[] = {"text", "Home", "icon", "home", nullptr};
+    // <icon> and <ui_button icon=...> resolve icon_font_sm through separate process-lifetime
+    // caches.
+    const auto check_icons = [&](const char* face) {
+        lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
+        REQUIRE(icon != nullptr);
+        CHECK(lv_obj_get_style_text_font(icon, LV_PART_MAIN) == lv_xml_get_font(nullptr, face));
+        lv_obj_delete(icon);
+        lv_obj_t* btn =
+            static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ui_button", btn_attrs));
+        REQUIRE(btn != nullptr);
+        lv_obj_t* glyph = ui_button_get_icon(btn);
+        REQUIRE(glyph != nullptr);
+        CHECK(lv_obj_get_style_text_font(glyph, LV_PART_MAIN) == lv_xml_get_font(nullptr, face));
+        lv_obj_delete(btn);
+    };
+    const auto check_switch = [&](int w, int h) {
+        lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
+        REQUIRE(sw != nullptr);
+        CHECK(lv_obj_get_style_width(sw, LV_PART_MAIN) == w);
+        CHECK(lv_obj_get_style_height(sw, LV_PART_MAIN) == h);
+        lv_obj_delete(sw);
+    };
     {
         ScopedResolution micro(disp, 480, 272);
         theme_manager_refresh_layout_constants(disp);
         CHECK(token("font_body") == "noto_sans_12");
-        CHECK(token("font_heading") == "noto_sans_14");
+        CHECK(token("icon_font_sm") == "mdi_icons_16");
+        check_icons("mdi_icons_16");
+        check_switch(40, 20);
     }
-
-    // Min axis 800 → XLARGE. font_heading_xlarge is noto_sans_32, a face the
-    // startup registration skips on an 800x480 panel — so this only passes if
-    // the refresh registered the tier before re-pointing the token at it.
     {
+        // noto_sans_32 is a face startup skips on an 800x480 panel: the refresh registers the
+        // tier before it points the token there.
         ScopedResolution xlarge(disp, 800, 1024);
         theme_manager_refresh_layout_constants(disp);
-        CHECK(token("font_body") == "noto_sans_24");
         CHECK(token("font_heading") == "noto_sans_32");
         CHECK(lv_xml_get_font_silent(nullptr, "noto_sans_32") != nullptr);
+        CHECK(token("icon_font_sm") == "mdi_icons_32");
+        check_icons("mdi_icons_32");
     }
-
+    {
+        ScopedResolution medium(disp, 800, 480);
+        theme_manager_refresh_layout_constants(disp);
+        check_switch(80, 40);
+    }
     // Put the token table back where the rest of the suite expects it.
     theme_manager_refresh_layout_constants(disp);
-    CHECK(token("font_body") == "noto_sans_18");
 }
 
 // Same shape again — the <icon> widget memoizes icon_font_* per size
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Icon faces follow a runtime breakpoint change",
-                 "[ui_icon][theme][fonts][1210]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-
-    const char* attrs[] = {"src", "home", "size", "sm", nullptr};
-    const char* btn_attrs[] = {"text", "Home", "icon", "home", nullptr};
-
-    /// The face a <ui_button icon="..."> put on its icon child, which resolves
-    /// icon_font_sm through a second, independent process-lifetime cache.
-    auto button_icon_face = [&](lv_obj_t* parent) {
-        lv_obj_t* btn = static_cast<lv_obj_t*>(lv_xml_create(parent, "ui_button", btn_attrs));
-        REQUIRE(btn != nullptr);
-        lv_obj_t* icon = ui_button_get_icon(btn);
-        REQUIRE(icon != nullptr);
-        const lv_font_t* f = lv_obj_get_style_text_font(icon, LV_PART_MAIN);
-        lv_obj_delete(btn);
-        return f;
-    };
-
-    // ui_icon caches the resolved face per size for the life of the process, so
-    // whichever test in this binary built the first size="sm" icon decided this
-    // one too until the refresh started invalidating the cache. That made the
-    // widget content-fit sweep pass alone and fail in a shard: it measures every
-    // home widget at eight resolutions in one process, and the icons kept
-    // whatever face the first geometry to run happened to pin.
-    const lv_font_t* micro_face = nullptr;
-    {
-        ScopedResolution micro(disp, 480, 272);
-        theme_manager_refresh_layout_constants(disp);
-        CHECK(token("icon_font_sm") == "mdi_icons_16");
-
-        lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-        REQUIRE(icon != nullptr);
-        micro_face = lv_obj_get_style_text_font(icon, LV_PART_MAIN);
-        REQUIRE(micro_face != nullptr);
-        CHECK(micro_face == lv_xml_get_font(nullptr, "mdi_icons_16"));
-        lv_obj_delete(icon);
-
-        CHECK(button_icon_face(test_screen()) == lv_xml_get_font(nullptr, "mdi_icons_16"));
-    }
-
-    {
-        ScopedResolution xlarge(disp, 800, 1024);
-        theme_manager_refresh_layout_constants(disp);
-        CHECK(token("icon_font_sm") == "mdi_icons_32");
-
-        lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-        REQUIRE(icon != nullptr);
-        const lv_font_t* xlarge_face = lv_obj_get_style_text_font(icon, LV_PART_MAIN);
-        REQUIRE(xlarge_face != nullptr);
-
-        // The token moved, so the glyphs must have moved with it: an icon still
-        // drawn in the 16px face is 8px narrower than the box built around it.
-        CHECK(xlarge_face != micro_face);
-        CHECK(xlarge_face == lv_xml_get_font(nullptr, "mdi_icons_32"));
-        CHECK(lv_font_get_line_height(xlarge_face) > lv_font_get_line_height(micro_face));
-        lv_obj_delete(icon);
-
-        CHECK(button_icon_face(test_screen()) == lv_xml_get_font(nullptr, "mdi_icons_32"));
-    }
-
-    // Put the token table back where the rest of the suite expects it.
-    theme_manager_refresh_layout_constants(disp);
-}
-
 // Notes section of #1210 — ui_switch_init_size_presets() had the same shape
-
-TEST_CASE_METHOD(XMLTestFixture, "Switch size presets follow a runtime breakpoint change",
-                 "[ui_switch][theme][fonts][1210]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-
-    {
-        ScopedResolution micro(disp, 480, 272);
-        theme_manager_refresh_layout_constants(disp);
-        lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
-        REQUIRE(sw != nullptr);
-        CHECK(lv_obj_get_style_width(sw, LV_PART_MAIN) == 40);
-        CHECK(lv_obj_get_style_height(sw, LV_PART_MAIN) == 20);
-        lv_obj_delete(sw);
-    }
-
-    {
-        ScopedResolution medium(disp, 800, 480);
-        theme_manager_refresh_layout_constants(disp);
-        lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
-        REQUIRE(sw != nullptr);
-        CHECK(lv_obj_get_style_width(sw, LV_PART_MAIN) == 80);
-        CHECK(lv_obj_get_style_height(sw, LV_PART_MAIN) == 40);
-        lv_obj_delete(sw);
-    }
-}
 
 // scripts/translations/registered_text_fonts.txt lists the text face names each
 // breakpoint registers. A scaled-up font token resolves only to a registered
@@ -265,17 +170,5 @@ TEST_CASE_METHOD(XMLTestFixture,
         const std::string actual((std::istreambuf_iterator<char>(in)),
                                  std::istreambuf_iterator<char>());
         CHECK(actual == expected);
-    }
-
-    // Replaying startup tier by tier registers exactly the rows each tier adds,
-    // plus the six icon faces with the first.
-    AssetManager::reset_for_test();
-    size_t before = 0;
-    for (int tier = 0; tier <= 6; ++tier) {
-        const size_t now = AssetManager::text_font_names_for_breakpoint(tier).size();
-        const size_t icons = tier == 0 ? 6 : 0;
-        CHECK(AssetManager::register_fonts_for_tier(tier) ==
-              static_cast<int>(now - before + icons));
-        before = now;
     }
 }

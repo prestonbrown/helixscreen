@@ -1,11 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Touch & Input page's rows act on the setting they show. The XML names its
-// callbacks by string and silently skips one that is not registered, so a row
-// whose callback went missing stays on screen and does nothing. These tests
-// build the page the way the overlay does (callbacks registered, then the XML)
-// and drive each row.
+// The Touch & Input page's controls act on the setting they show. These tests build
+// the page the way the overlay does (callbacks registered, then the XML) and drive
+// each one.
 
 #include "ui_modal.h"
 #include "ui_panel_settings.h"
@@ -103,25 +101,37 @@ struct TouchCallbacksFixture : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: the debug-touches toggle drives the setting",
+TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: each toggle drives its setting",
                  "[settings][touch_callbacks]") {
-    REQUIRE_FALSE(helix::InputSettingsManager::instance().get_debug_touches());
-
-    set_toggle("row_debug_touches", true);
-    CHECK(helix::InputSettingsManager::instance().get_debug_touches());
-
-    set_toggle("row_debug_touches", false);
-    CHECK_FALSE(helix::InputSettingsManager::instance().get_debug_touches());
-}
-
-TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: the home-edit toggle drives the setting",
-                 "[settings][touch_callbacks]") {
-    set_toggle("row_home_edit_mode", false);
-    CHECK_FALSE(helix::InputSettingsManager::instance().get_home_edit_mode_enabled());
-    CHECK_FALSE(restart_prompt_up());
-
-    set_toggle("row_home_edit_mode", true);
-    CHECK(helix::InputSettingsManager::instance().get_home_edit_mode_enabled());
+    struct Toggle {
+        const char* row;
+        bool (*get)();
+        bool asks_restart;
+    };
+    static constexpr Toggle kToggles[] = {
+        {"row_debug_touches",
+         [] { return helix::InputSettingsManager::instance().get_debug_touches(); }, false},
+        {"row_home_edit_mode",
+         [] { return helix::InputSettingsManager::instance().get_home_edit_mode_enabled(); },
+         false},
+        {"row_scroll_guard",
+         [] { return helix::InputSettingsManager::instance().get_scroll_guard(); }, true},
+        {"row_page_scroll_buttons",
+         [] { return DisplaySettingsManager::instance().get_page_scroll_buttons(); }, false},
+        {"row_hide_keyboard_with_hardware",
+         [] { return DisplaySettingsManager::instance().get_hide_keyboard_with_hardware(); },
+         false},
+    };
+    for (const Toggle& t : kToggles) {
+        CAPTURE(t.row);
+        const bool before = t.get();
+        for (bool on : {!before, before}) {
+            set_toggle(t.row, on);
+            CHECK(t.get() == on);
+            CHECK(restart_prompt_up() == t.asks_restart);
+            dismiss_restart_prompt();
+        }
+    }
 }
 
 TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: the number pad dropdown drives the setting",
@@ -139,68 +149,32 @@ TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: the number pad dropdown dri
     CHECK_FALSE(restart_prompt_up());
 }
 
-TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: the scroll guard toggle asks for a restart",
+TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: each slider applies live without a restart",
                  "[settings][touch_callbacks]") {
-    const bool before = helix::InputSettingsManager::instance().get_scroll_guard();
+    struct Slider {
+        const char* row;
+        int released;
+        int set_elsewhere;
+        int (*get)();
+        void (*set)(int);
+    };
+    static constexpr Slider kSliders[] = {
+        {"row_scroll_limit", 15, 4,
+         [] { return helix::InputSettingsManager::instance().get_scroll_limit(); },
+         [](int v) { helix::InputSettingsManager::instance().set_scroll_limit(v); }},
+        {"row_long_press_time", 700, 500,
+         [] { return helix::InputSettingsManager::instance().get_long_press_time(); },
+         [](int v) { helix::InputSettingsManager::instance().set_long_press_time(v); }},
+    };
+    for (const Slider& sl : kSliders) {
+        CAPTURE(sl.row);
+        release_slider(sl.row, sl.released);
+        CHECK(sl.get() == sl.released);
+        CHECK(slider_label(sl.row) == std::to_string(sl.released));
+        CHECK_FALSE(restart_prompt_up());
 
-    set_toggle("row_scroll_guard", !before);
-
-    CHECK(helix::InputSettingsManager::instance().get_scroll_guard() == !before);
-    CHECK(restart_prompt_up());
-}
-
-TEST_CASE_METHOD(TouchCallbacksFixture,
-                 "Touch page: the scroll-engage slider applies live without a restart",
-                 "[settings][touch_callbacks]") {
-    release_slider("row_scroll_limit", 15);
-
-    CHECK(helix::InputSettingsManager::instance().get_scroll_limit() == 15);
-    CHECK(slider_label("row_scroll_limit") == "15");
-    CHECK_FALSE(restart_prompt_up());
-
-    // The readout binds the setting, so a change made anywhere else shows too.
-    helix::InputSettingsManager::instance().set_scroll_limit(4);
-    CHECK(slider_label("row_scroll_limit") == "4");
-}
-
-TEST_CASE_METHOD(TouchCallbacksFixture,
-                 "Touch page: the long-press slider applies live without a restart",
-                 "[settings][touch_callbacks]") {
-    release_slider("row_long_press_time", 700);
-
-    CHECK(helix::InputSettingsManager::instance().get_long_press_time() == 700);
-    CHECK(slider_label("row_long_press_time") == "700");
-    CHECK_FALSE(restart_prompt_up());
-}
-
-TEST_CASE_METHOD(TouchCallbacksFixture,
-                 "Touch page: the display-setting toggles reach DisplaySettingsManager",
-                 "[settings][touch_callbacks]") {
-    auto& display = DisplaySettingsManager::instance();
-
-    set_toggle("row_page_scroll_buttons", true);
-    CHECK(display.get_page_scroll_buttons());
-    set_toggle("row_page_scroll_buttons", false);
-    CHECK_FALSE(display.get_page_scroll_buttons());
-
-    set_toggle("row_hide_keyboard_with_hardware", true);
-    CHECK(display.get_hide_keyboard_with_hardware());
-    set_toggle("row_hide_keyboard_with_hardware", false);
-    CHECK_FALSE(display.get_hide_keyboard_with_hardware());
-}
-
-TEST_CASE_METHOD(TouchCallbacksFixture, "Touch page: the calibration row runs its callback",
-                 "[settings][touch_callbacks]") {
-    // An unregistered callback is skipped when the XML is built, so the row would
-    // stay on screen and do nothing.
-    lv_obj_t* row = lv_obj_find_by_name(root_, "row_touch_calibration");
-    REQUIRE(row != nullptr);
-    lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, "on_touch_calibration_clicked");
-    REQUIRE(cb != nullptr);
-
-    bool attached = false;
-    for (uint32_t i = 0; i < lv_obj_get_event_count(row); ++i) {
-        attached = attached || lv_event_dsc_get_cb(lv_obj_get_event_dsc(row, i)) == cb;
+        // The readout binds the setting, so a change made anywhere else shows too.
+        sl.set(sl.set_elsewhere);
+        CHECK(slider_label(sl.row) == std::to_string(sl.set_elsewhere));
     }
-    CHECK(attached);
 }

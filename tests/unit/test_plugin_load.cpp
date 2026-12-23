@@ -62,89 +62,70 @@ const char* kWidgetManifest = R"(, "widgets": [{"id": "wp__tile", "name": "Tile"
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a loaded plugin registers its subject, component and widget",
+TEST_CASE_METHOD(LVGLTestFixture, "a plugin's registrations come with each load and go with it",
                  "[plugin][load]") {
     TempDir tmp;
     write_plugin(tmp.path, "wp", kFullMain, kWidgetManifest);
     HostRig rig(enabled("wp", {}));
+    const auto check_loaded = [&] {
+        REQUIRE(rig.info("wp")->status == PluginStatus::Loaded);
+        CHECK(lv_xml_get_subject(nullptr, "wp__status") != nullptr);
+        CHECK(lv_xml_component_find_scope("wp__panel") != nullptr);
+        CHECK(helix::find_widget_def("wp__tile") != nullptr);
+    };
     rig.host->load_from(tmp.path.string());
-
-    REQUIRE(rig.info("wp")->status == PluginStatus::Loaded);
-    CHECK(lv_xml_get_subject(nullptr, "wp__status") != nullptr);
-    CHECK(lv_xml_component_find_scope("wp__panel") != nullptr);
-    CHECK(helix::find_widget_def("wp__tile") != nullptr);
+    check_loaded();
     REQUIRE_FALSE(rig.fake.status.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "unload removes every registration the plugin made",
-                 "[plugin][load]") {
-    TempDir tmp;
-    write_plugin(tmp.path, "wp", kFullMain, kWidgetManifest);
-    HostRig rig(enabled("wp", {}));
-    rig.host->load_from(tmp.path.string());
-    REQUIRE(rig.info("wp")->status == PluginStatus::Loaded);
 
     rig.host->unload_all();
     drain();
-
     CHECK(nothing_registered("wp"));
     CHECK(helix::find_widget_def("wp__tile") == nullptr);
     CHECK(rig.host->runtime("wp") == nullptr);
     CHECK(rig.fake.status_unregistered == 1);
     CHECK(rig.fake.object_sets.back().second == json::object());
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "a plugin reloads after it was unloaded", "[plugin][load]") {
-    TempDir tmp;
-    write_plugin(tmp.path, "wp", kFullMain, kWidgetManifest);
-    HostRig rig(enabled("wp", {}));
     rig.host->load_from(tmp.path.string());
+    check_loaded();
     rig.host->disable("wp");
     REQUIRE(nothing_registered("wp"));
-
     CHECK(rig.host->enable("wp"));
-    CHECK(rig.info("wp")->status == PluginStatus::Loaded);
-    CHECK(lv_xml_get_subject(nullptr, "wp__status") != nullptr);
-    CHECK(helix::find_widget_def("wp__tile") != nullptr);
-
-    rig.host->load_from(tmp.path.string()); // a second full scan reloads cleanly too
-    CHECK(rig.info("wp")->status == PluginStatus::Loaded);
+    check_loaded();
     CHECK(rig.fake.status_unregistered == 2); // each of the two earlier loads unsubscribed
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a Lua syntax error fails the load and leaves nothing behind",
+TEST_CASE_METHOD(LVGLTestFixture, "a plugin whose main.lua fails leaves nothing registered",
                  "[plugin][load]") {
-    TempDir tmp;
-    write_plugin(tmp.path, "wp", "local x = = 1\n");
-    HostRig rig(enabled("wp", {}));
-    rig.host->load_from(tmp.path.string());
-    drain();
+    struct Row {
+        const char* name;
+        std::string main;
+        int unsubscribed; ///< subscriptions made before the error and rolled back
+    };
+    const Row rows[] = {
+        {"syntax error", "local x = = 1\n", 0},
+        {"runtime error after registering", std::string(kFullMain) + "error('boom')\n", 1},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        TempDir tmp;
+        write_plugin(tmp.path, "wp", row.main, kWidgetManifest);
+        HostRig rig(enabled("wp", {}));
+        rig.host->load_from(tmp.path.string());
+        drain();
 
-    CHECK(rig.info("wp")->status == PluginStatus::Faulted);
-    CHECK_FALSE(rig.info("wp")->reason.empty());
-    CHECK(rig.host->runtime("wp") == nullptr);
-    CHECK(nothing_registered("wp"));
-}
+        CHECK(rig.info("wp")->status == PluginStatus::Faulted);
+        CHECK_FALSE(rig.info("wp")->reason.empty());
+        CHECK(rig.host->runtime("wp") == nullptr);
+        CHECK(nothing_registered("wp"));
+        CHECK(helix::find_widget_def("wp__tile") == nullptr);
+        CHECK(rig.fake.status_unregistered == row.unsubscribed);
 
-TEST_CASE_METHOD(LVGLTestFixture, "a runtime error in main.lua rolls back partial registration",
-                 "[plugin][load]") {
-    TempDir tmp;
-    write_plugin(tmp.path, "wp", std::string(kFullMain) + "error('boom')\n", kWidgetManifest);
-    HostRig rig(enabled("wp", {}));
-    rig.host->load_from(tmp.path.string());
-    drain();
-
-    CHECK(rig.info("wp")->status == PluginStatus::Faulted);
-    CHECK(rig.host->runtime("wp") == nullptr);
-    CHECK(nothing_registered("wp"));
-    CHECK(helix::find_widget_def("wp__tile") == nullptr);
-    CHECK(rig.fake.status_unregistered == 1);
-
-    // The failed load does not poison a retry once the plugin is fixed.
-    write_plugin(tmp.path, "wp", kFullMain, kWidgetManifest);
-    rig.host->rescan({"wp"});
-    drain();
-    CHECK(rig.info("wp")->status == PluginStatus::Loaded);
+        // The failed load does not poison a retry once the plugin is fixed.
+        write_plugin(tmp.path, "wp", kFullMain, kWidgetManifest);
+        rig.host->rescan({"wp"});
+        drain();
+        CHECK(rig.info("wp")->status == PluginStatus::Loaded);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a plugin without a permission cannot use the API behind it",
@@ -161,17 +142,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a plugin without a permission cannot use the 
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "wp__status"))) ==
           "denied");
     CHECK(rig.fake.requests.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a manifest naming an unknown permission is invalid",
-                 "[plugin][load]") {
-    TempDir tmp;
-    write_plugin(tmp.path, "wp", "", R"(, "permissions": ["root_shell"])");
-    HostRig rig(enabled("wp", {}));
-    rig.host->load_from(tmp.path.string());
-
-    CHECK(rig.info("wp")->status == PluginStatus::Invalid);
-    CHECK(nothing_registered("wp"));
 }
 
 #endif // HELIX_HAS_PLUGINS

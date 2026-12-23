@@ -19,260 +19,72 @@ struct LayoutFixture {
     }
 };
 
-// Screen dimensions
-
-TEST_CASE_METHOD(LayoutFixture, "LayoutManager stores screen dimensions", "[layout-manager]") {
+TEST_CASE_METHOD(LayoutFixture, "a screen size picks the layout type and its name",
+                 "[layout-manager]") {
     auto& lm = LayoutManager::instance();
+    CHECK(lm.width() == 0);
+    CHECK(lm.height() == 0);
 
-    SECTION("800x480 standard") {
+    using T = LayoutType;
+    struct Row {
+        int w;
+        int h;
+        T type;
+        const char* name;
+    };
+    // Micro up to a short side of 272, tiny above it.
+    const Row rows[] = {
+        {800, 480, T::STANDARD, "standard"},
+        {1024, 600, T::STANDARD, "standard"},
+        {1920, 1080, T::STANDARD, "standard"},
+        {500, 500, T::STANDARD, "standard"},
+        {1920, 440, T::ULTRAWIDE, "ultrawide"},
+        {1920, 480, T::ULTRAWIDE, "ultrawide"},
+        {480, 800, T::PORTRAIT, "portrait"},
+        {480, 1600, T::PORTRAIT, "portrait"},
+        {480, 272, T::MICRO, "micro"},
+        {320, 240, T::MICRO, "micro"},
+        {272, 480, T::MICRO_PORTRAIT, "micro_portrait"},
+        {240, 320, T::MICRO_PORTRAIT, "micro_portrait"},
+        {480, 273, T::TINY, "tiny"},
+        {480, 320, T::TINY, "tiny"},
+        {320, 480, T::TINY_PORTRAIT, "tiny_portrait"},
+        {400, 480, T::TINY_PORTRAIT, "tiny_portrait"},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.w, r.h);
+        LayoutManagerTestAccess::reset(lm);
+        lm.init(r.w, r.h);
+        CHECK(lm.width() == r.w);
+        CHECK(lm.height() == r.h);
+        CHECK(lm.type() == r.type);
+        CHECK(lm.name() == r.name);
+        CHECK(lm.is_standard() == (r.type == T::STANDARD));
+    }
+}
+
+TEST_CASE_METHOD(LayoutFixture, "an override name forces the layout type", "[layout-manager]") {
+    auto& lm = LayoutManager::instance();
+    struct Row {
+        const char* first;
+        const char* then; // nullptr: only one override set
+        const char* name;
+    };
+    const Row rows[] = {
+        {"ultrawide", nullptr, "ultrawide"},
+        {"tiny-portrait", nullptr, "tiny_portrait"},
+        {"micro-portrait", nullptr, "micro_portrait"},
+        {"bogus", nullptr, "standard"},
+        {"ultrawide", "", "standard"},
+    };
+    for (const Row& r : rows) {
+        INFO(r.first << (r.then ? ", then cleared" : ""));
+        LayoutManagerTestAccess::reset(lm);
+        lm.set_override(r.first);
+        if (r.then)
+            lm.set_override(r.then);
         lm.init(800, 480);
-        REQUIRE(lm.width() == 800);
-        REQUIRE(lm.height() == 480);
-    }
-    SECTION("1920x440 ultrawide") {
-        lm.init(1920, 440);
-        REQUIRE(lm.width() == 1920);
-        REQUIRE(lm.height() == 440);
-    }
-    SECTION("480x1600 portrait") {
-        lm.init(480, 1600);
-        REQUIRE(lm.width() == 480);
-        REQUIRE(lm.height() == 1600);
-    }
-    SECTION("uninitialized returns 0") {
-        REQUIRE(lm.width() == 0);
-        REQUIRE(lm.height() == 0);
-    }
-}
-
-// Detection via init()
-
-TEST_CASE_METHOD(LayoutFixture, "Standard landscape resolutions", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("800x480") {
-        lm.init(800, 480);
-        REQUIRE(lm.type() == LayoutType::STANDARD);
-    }
-    SECTION("1024x600") {
-        lm.init(1024, 600);
-        REQUIRE(lm.type() == LayoutType::STANDARD);
-    }
-    SECTION("1920x1080") {
-        lm.init(1920, 1080);
-        REQUIRE(lm.type() == LayoutType::STANDARD);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Ultrawide resolutions", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("1920x480 ratio=4.0") {
-        lm.init(1920, 480);
-        REQUIRE(lm.type() == LayoutType::ULTRAWIDE);
-    }
-    SECTION("2560x600 ratio=4.27") {
-        lm.init(2560, 600);
-        REQUIRE(lm.type() == LayoutType::ULTRAWIDE);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Portrait resolutions", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("480x800") {
-        lm.init(480, 800);
-        REQUIRE(lm.type() == LayoutType::PORTRAIT);
-    }
-    SECTION("600x1024") {
-        lm.init(600, 1024);
-        REQUIRE(lm.type() == LayoutType::PORTRAIT);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Micro landscape resolutions", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("480x272 — Ender 3 V3 KE") {
-        lm.init(480, 272);
-        REQUIRE(lm.type() == LayoutType::MICRO);
-        REQUIRE(lm.name() == "micro");
-    }
-    SECTION("320x240 — min dim ≤272 so micro, not tiny") {
-        lm.init(320, 240);
-        REQUIRE(lm.type() == LayoutType::MICRO);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Micro portrait resolutions", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("272x480") {
-        lm.init(272, 480);
-        REQUIRE(lm.type() == LayoutType::MICRO_PORTRAIT);
-        REQUIRE(lm.name() == "micro_portrait");
-    }
-    SECTION("240x320 — min dim ≤272 so micro portrait, not tiny portrait") {
-        lm.init(240, 320);
-        REQUIRE(lm.type() == LayoutType::MICRO_PORTRAIT);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Tiny landscape resolutions", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("480x320 — min dim >272 so stays tiny") {
-        lm.init(480, 320);
-        REQUIRE(lm.type() == LayoutType::TINY);
-    }
-    SECTION("480x400") {
-        lm.init(480, 400);
-        REQUIRE(lm.type() == LayoutType::TINY);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Tiny portrait resolutions", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("320x480 — min dim >272 so stays tiny portrait") {
-        lm.init(320, 480);
-        REQUIRE(lm.type() == LayoutType::TINY_PORTRAIT);
-    }
-    SECTION("400x480") {
-        lm.init(400, 480);
-        REQUIRE(lm.type() == LayoutType::TINY_PORTRAIT);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Micro/Tiny boundary at min_dim=272", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("480x272 is micro (boundary inclusive)") {
-        lm.init(480, 272);
-        REQUIRE(lm.type() == LayoutType::MICRO);
-    }
-    SECTION("480x273 is tiny (one above boundary)") {
-        lm.init(480, 273);
-        REQUIRE(lm.type() == LayoutType::TINY);
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Square resolution is STANDARD", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-    lm.init(500, 500);
-    REQUIRE(lm.type() == LayoutType::STANDARD);
-}
-
-// Override
-
-TEST_CASE_METHOD(LayoutFixture, "Override forces layout type", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-    lm.set_override("ultrawide");
-    lm.init(800, 480);
-    REQUIRE(lm.type() == LayoutType::ULTRAWIDE);
-    REQUIRE(lm.name() == "ultrawide");
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Override normalizes hyphens to underscores", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("tiny-portrait") {
-        lm.set_override("tiny-portrait");
-        lm.init(800, 480);
-        REQUIRE(lm.type() == LayoutType::TINY_PORTRAIT);
-        REQUIRE(lm.name() == "tiny_portrait");
-    }
-    SECTION("micro-portrait") {
-        lm.set_override("micro-portrait");
-        lm.init(800, 480);
-        REQUIRE(lm.type() == LayoutType::MICRO_PORTRAIT);
-        REQUIRE(lm.name() == "micro_portrait");
-    }
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Unknown override name defaults to standard", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-    lm.set_override("bogus");
-    lm.init(800, 480);
-    REQUIRE(lm.type() == LayoutType::STANDARD);
-    REQUIRE(lm.name() == "standard");
-}
-
-TEST_CASE_METHOD(LayoutFixture, "Empty override clears override", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-    lm.set_override("ultrawide");
-    lm.set_override("");
-    lm.init(800, 480);
-    REQUIRE(lm.type() == LayoutType::STANDARD);
-}
-
-// is_standard()
-
-TEST_CASE_METHOD(LayoutFixture, "is_standard returns true only for STANDARD", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("STANDARD") {
-        lm.init(1024, 600);
-        REQUIRE(lm.is_standard() == true);
-    }
-    SECTION("ULTRAWIDE") {
-        lm.init(1920, 480);
-        REQUIRE(lm.is_standard() == false);
-    }
-    SECTION("PORTRAIT") {
-        lm.init(480, 800);
-        REQUIRE(lm.is_standard() == false);
-    }
-    SECTION("MICRO") {
-        lm.init(480, 272);
-        REQUIRE(lm.is_standard() == false);
-    }
-    SECTION("MICRO_PORTRAIT") {
-        lm.init(272, 480);
-        REQUIRE(lm.is_standard() == false);
-    }
-    SECTION("TINY") {
-        lm.init(480, 320);
-        REQUIRE(lm.is_standard() == false);
-    }
-    SECTION("TINY_PORTRAIT") {
-        lm.init(320, 480);
-        REQUIRE(lm.is_standard() == false);
-    }
-}
-
-// name()
-
-TEST_CASE_METHOD(LayoutFixture, "name returns correct string for each type", "[layout-manager]") {
-    auto& lm = LayoutManager::instance();
-
-    SECTION("standard") {
-        lm.init(1024, 600);
-        REQUIRE(lm.name() == "standard");
-    }
-    SECTION("ultrawide") {
-        lm.init(1920, 480);
-        REQUIRE(lm.name() == "ultrawide");
-    }
-    SECTION("portrait") {
-        lm.init(480, 800);
-        REQUIRE(lm.name() == "portrait");
-    }
-    SECTION("micro") {
-        lm.init(480, 272);
-        REQUIRE(lm.name() == "micro");
-    }
-    SECTION("micro_portrait") {
-        lm.init(272, 480);
-        REQUIRE(lm.name() == "micro_portrait");
-    }
-    SECTION("tiny") {
-        lm.init(480, 320);
-        REQUIRE(lm.name() == "tiny");
-    }
-    SECTION("tiny_portrait") {
-        lm.init(320, 480);
-        REQUIRE(lm.name() == "tiny_portrait");
+        CHECK(lm.name() == r.name);
     }
 }
 

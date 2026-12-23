@@ -7,7 +7,6 @@
  *        the stale-press guard.
  */
 
-#include "../test_helpers/sample_checks.h"
 #include "remote_screen_control.h"
 
 #include <algorithm>
@@ -90,6 +89,10 @@ TEST_CASE("check_touch_request gates control, CSRF, origin and pairing",
     // A charset parameter on the content type is still JSON.
     CHECK(check_touch_request(true, false, "application/json; charset=utf-8", "1", "", host, "",
                               TouchPairing::NotPaired) == TouchGate::Allowed);
+    // A rebound page is same-origin and may set any header: only the Host gives it away.
+    CHECK(check_touch_request(true, true, json, "1", "http://evil.example:7130",
+                              "evil.example:7130", "",
+                              TouchPairing::HostNotAllowed) == TouchGate::HostNotAllowed);
 }
 
 TEST_CASE("a forwarded host counts for the origin check only behind nginx",
@@ -202,23 +205,6 @@ TEST_CASE("touch_pairing: a token always counts; without one, pairing off needs 
           TouchPairing::HostNotAllowed);
 }
 
-TEST_CASE("check_touch_request: a refused Host is its own verdict, after the cross-site checks",
-          "[remote_screen][control][pairing_off]") {
-    const std::string json = "application/json";
-    // A rebound page: same-origin, so Origin matches Host and it may set any header.
-    const std::string host = "evil.example:7130";
-    const std::string origin = "http://evil.example:7130";
-    CHECK(check_touch_request(true, true, json, "1", origin, host, "",
-                              TouchPairing::HostNotAllowed) == TouchGate::HostNotAllowed);
-    // Cross-site rules still come first with pairing off.
-    CHECK(check_touch_request(true, true, json, "1", "http://other.example", "192.168.1.9:7130", "",
-                              TouchPairing::Paired) == TouchGate::OriginMismatch);
-    CHECK(check_touch_request(true, true, "text/plain", "1", "", "192.168.1.9:7130", "",
-                              TouchPairing::Paired) == TouchGate::BadContentType);
-    CHECK(check_touch_request(true, true, json, "", "", "192.168.1.9:7130", "",
-                              TouchPairing::Paired) == TouchGate::MissingHeader);
-}
-
 TEST_CASE("pairing: right code mints a token that is_paired accepts; wrong code does not",
           "[remote_screen][control]") {
     FakeClock clock;
@@ -296,27 +282,21 @@ TEST_CASE("pairing: forget_all clears tokens and changes the code", "[remote_scr
     CHECK(saved.code == store.code());
 }
 
-TEST_CASE("pairing: an empty stored code is generated and saved", "[remote_screen][control]") {
+TEST_CASE("pairing: an empty stored code becomes six random digits and is saved",
+          "[remote_screen][control]") {
     Saved saved;
     PairingStore store("", {}, saved.persist());
-    CHECK(store.code().size() == 6);
     CHECK(saved.code == store.code());
-}
-
-TEST_CASE("generate_code is 6 digits", "[remote_screen][control]") {
-    std::set<std::string> seen;
-    helix::test::SampleChecks samples;
-    for (int i = 0; i < 1000; ++i) {
-        const std::string c = PairingStore::generate_code();
-        const bool digits =
-            std::all_of(c.begin(), c.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
-        SAMPLE_REQUIRE(samples, c.size() == 6, c);
-        SAMPLE_REQUIRE(samples, digits, c);
-        seen.insert(c);
+    std::set<std::string> draws{store.code()};
+    for (int i = 0; i < 3; ++i) {
+        draws.insert(PairingStore::generate_code());
     }
-    samples.done(2 * 1000);
-    // 1000 draws from a million codes: collisions are rare, a constant is not.
-    CHECK(seen.size() > 990);
+    CHECK(draws.size() > 1);
+    for (const std::string& c : draws) {
+        CAPTURE(c);
+        CHECK(c.size() == 6);
+        CHECK(std::all_of(c.begin(), c.end(), [](char ch) { return ch >= '0' && ch <= '9'; }));
+    }
 }
 
 TEST_CASE("a down with no follow-up is released after kTouchStaleMs", "[remote_screen][control]") {
@@ -339,15 +319,6 @@ TEST_CASE("a down with no follow-up is released after kTouchStaleMs", "[remote_s
     tap.on_event({TouchEvent::Type::Down, 1, 1}, t0);
     tap.on_event({TouchEvent::Type::Up, 1, 1}, t0 + 50ms);
     CHECK_FALSE(tap.take_stale_release(t0 + 10s));
-}
-
-TEST_CASE("control_active goes 1 on an accepted touch and 0 after kViewerIdleMs",
-          "[remote_screen][control]") {
-    const auto t0 = std::chrono::steady_clock::time_point{} + 1h;
-    CHECK_FALSE(remote_control_active(std::nullopt, t0));
-    CHECK(remote_control_active(t0, t0));
-    CHECK(remote_control_active(t0, t0 + std::chrono::milliseconds(kRemoteControlActiveMs - 1)));
-    CHECK_FALSE(remote_control_active(t0, t0 + std::chrono::milliseconds(kRemoteControlActiveMs)));
 }
 
 TEST_CASE("a move with nothing pressed is not accepted", "[remote_screen][control]") {

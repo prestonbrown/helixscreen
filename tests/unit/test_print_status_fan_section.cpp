@@ -23,206 +23,101 @@ class PrinterFanStateTestAccess {
 };
 } // namespace helix
 
-TEST_CASE_METHOD(HelixTestFixture, "classify_primary_fans picks first of each type",
-                 "[fan_state][drift]") {
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 50, true, std::nullopt});
-    fans.push_back(
-        {"heater_fan hotend_fan", "Hotend", FanType::HEATER_FAN, 80, false, std::nullopt});
-    fans.push_back({"fan_generic chamber", "Chamber", FanType::GENERIC_FAN, 0, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part == "fan");
-    REQUIRE(picked.hotend == "heater_fan hotend_fan");
-    REQUIRE(picked.aux == "fan_generic chamber");
+namespace {
+FanInfo fan(const char* name, FanType type, int speed = 0, bool ever_ran = false) {
+    const bool commandable = type == FanType::PART_COOLING || type == FanType::GENERIC_FAN ||
+                             type == FanType::OUTPUT_PIN_FAN;
+    return FanInfo{name, name, type, speed, commandable, std::nullopt, ever_ran};
 }
+} // namespace
 
-TEST_CASE_METHOD(HelixTestFixture, "classify_primary_fans returns empty when no fans of type",
+// controller_fan and temperature_fan are auto-controlled by Klipper, so they can never be the
+// M106 part fan.
+TEST_CASE_METHOD(HelixTestFixture, "classify_primary_fans: which fan takes each slot",
                  "[fan_state][drift]") {
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 50, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
+    const auto part = [](int speed = 0, bool ran = false) {
+        return fan("fan", FanType::PART_COOLING, speed, ran);
+    };
+    const auto hotend = [](int speed = 0) {
+        return fan("heater_fan hotend_fan", FanType::HEATER_FAN, speed);
+    };
+    const auto board = [](int speed) {
+        return fan("controller_fan board", FanType::CONTROLLER_FAN, speed);
+    };
+    const auto chamber = fan("temperature_fan chamber", FanType::TEMPERATURE_FAN);
+    const auto pin = [](int speed) {
+        return fan("output_pin fan0", FanType::OUTPUT_PIN_FAN, speed);
+    };
+    const auto nevermore = fan("fan_generic nevermore", FanType::GENERIC_FAN, 40);
 
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part == "fan");
-    REQUIRE(picked.hotend.empty());
-    REQUIRE(picked.aux.empty());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "classify_primary_fans picks first not extras",
-                 "[fan_state][drift]") {
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back({"fan", "Part 1", FanType::PART_COOLING, 0, true, std::nullopt});
-    fans.push_back({"fan_generic part2", "Part 2", FanType::PART_COOLING, 0, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    REQUIRE(state.classify_primary_fans().part == "fan");
-}
-
-TEST_CASE_METHOD(
-    HelixTestFixture,
-    "classify_primary_fans: auto-controlled lone fan -> aux, commandable lone fan -> part",
-    "[fan_state][drift]") {
-    // controller_fan / temperature_fan are auto-controlled and can't be the part
-    // fan, so a lone one lands in the aux slot.
-    for (FanType aux_type : {FanType::CONTROLLER_FAN, FanType::TEMPERATURE_FAN}) {
-        PrinterFanState state;
+    struct Row {
+        const char* name;
         std::vector<FanInfo> fans;
-        fans.push_back({"fan_x", "X", aux_type, 0, false, std::nullopt});
-        PrinterFanStateTestAccess::set_fans(state, fans);
-        auto picked = state.classify_primary_fans();
-        REQUIRE(picked.part.empty());
-        REQUIRE(picked.aux == "fan_x");
+        std::string part, hotend, aux;
+    };
+    const Row rows[] = {
+        {"one of each",
+         {part(50), hotend(80), nevermore},
+         "fan",
+         "heater_fan hotend_fan",
+         "fan_generic nevermore"},
+        {"a part fan alone", {part(50)}, "fan", "", ""},
+        {"first part fan, not extras",
+         {part(), fan("fan_generic part2", FanType::PART_COOLING)},
+         "fan",
+         "",
+         ""},
+        {"no fans", {}, "", "", ""},
+        {"lone controller fan", {board(0)}, "", "", "controller_fan board"},
+        {"lone temperature fan", {chamber}, "", "", "temperature_fan chamber"},
+        {"lone generic fan", {nevermore}, "fan_generic nevermore", "", ""},
+        {"lone named pin fan", {pin(80)}, "output_pin fan0", "", ""},
+        // A bare "fan" stuck at 0% beside the real, named part fan.
+        {"named fan over a stuck bare fan",
+         {pin(80), part(), board(30)},
+         "output_pin fan0",
+         "",
+         "controller_fan board"},
+        {"heater fan discovered first",
+         {hotend(100), part(60)},
+         "fan",
+         "heater_fan hotend_fan",
+         ""},
+        // #1124, Sovol SV08.
+        {"bare fan over idle auto fans",
+         {board(30), chamber, part(), hotend()},
+         "fan",
+         "heater_fan hotend_fan",
+         "controller_fan board"},
+        {"running bare fan", {board(40), part(100)}, "fan", "", "controller_fan board"},
+        {"idle commandable fan leaves bare fan", {part(), pin(0)}, "fan", "", "output_pin fan0"},
+        {"running commandable fan takes a stale bare fan's slot",
+         {part(), pin(90)},
+         "output_pin fan0",
+         "",
+         ""},
+        // It has run and is momentarily off (first layer, bridge).
+        {"a part fan that has run keeps the slot",
+         {part(0, true), nevermore},
+         "fan",
+         "",
+         "fan_generic nevermore"},
+        {"commandable aux over auto-controlled",
+         {chamber, part(100), nevermore, fan("temperature_fan MCU_fan", FanType::TEMPERATURE_FAN),
+          hotend()},
+         "fan",
+         "heater_fan hotend_fan",
+         "fan_generic nevermore"},
+    };
+    PrinterFanState state;
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        PrinterFanStateTestAccess::set_fans(state, row.fans);
+        const auto picked = state.classify_primary_fans();
+        CHECK(picked.part == row.part);
+        CHECK(picked.hotend == row.hotend);
+        CHECK(picked.aux == row.aux);
     }
-    // fan_generic / output_pin ARE commandable, so a lone one is the part cooling
-    // fan (not duplicated into aux).
-    for (FanType part_type : {FanType::GENERIC_FAN, FanType::OUTPUT_PIN_FAN}) {
-        PrinterFanState state;
-        std::vector<FanInfo> fans;
-        fans.push_back({"fan_x", "X", part_type, 0, true, std::nullopt});
-        PrinterFanStateTestAccess::set_fans(state, fans);
-        auto picked = state.classify_primary_fans();
-        REQUIRE(picked.part == "fan_x");
-        REQUIRE(picked.aux.empty());
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "classify_primary_fans: lone named part fan (no bare 'fan') becomes .part",
-                 "[fan_state][drift]") {
-    // A user report: the real part-cooling fan is a NAMED Klipper object
-    // (output_pin fan0) with no bare "fan" and no configured part role. It classifies
-    // as aux, so without the fallback .part is empty and the print-status view shows
-    // 0% while the fan page (FanWidget -> fans_.front()) shows the live 80% fan.
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back({"output_pin fan0", "Fan 0", FanType::OUTPUT_PIN_FAN, 80, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    REQUIRE(state.classify_primary_fans().part == "output_pin fan0");
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "classify_primary_fans: named part fan overrides stuck bare 'fan'",
-                 "[fan_state][drift]") {
-    // A stale/empty bare "fan" object (stuck at 0%) sits alongside the real named
-    // part fan (80%), which the fan page shows because FanWidget auto-selects the
-    // front-most fan. .part must follow the named fan, not the 0% stub. A distinct
-    // controller_fan also proves the promoted part fan is not duplicated into aux.
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back({"output_pin fan0", "Fan 0", FanType::OUTPUT_PIN_FAN, 80, true, std::nullopt});
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 0, true, std::nullopt});
-    fans.push_back(
-        {"controller_fan board", "Board", FanType::CONTROLLER_FAN, 30, false, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part == "output_pin fan0");
-    // The named fan is the part fan; aux falls through to the distinct fan.
-    REQUIRE(picked.aux == "controller_fan board");
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "classify_primary_fans: working bare 'fan' behind a heater stays .part",
-                 "[fan_state][drift]") {
-    // A working bare "fan" discovered AFTER a heater_fan must
-    // remain .part. The fallback skips HEATER_FAN so a leading hotend fan can never
-    // be promoted into the part slot.
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back(
-        {"heater_fan hotend_fan", "Hotend", FanType::HEATER_FAN, 100, false, std::nullopt});
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 60, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part == "fan");
-    REQUIRE(picked.hotend == "heater_fan hotend_fan");
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "classify_primary_fans handles empty fan list",
-                 "[fan_state][drift]") {
-    PrinterFanState state;
-    PrinterFanStateTestAccess::set_fans(state, {});
-
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part.empty());
-    REQUIRE(picked.hotend.empty());
-    REQUIRE(picked.aux.empty());
-}
-
-// #1124: runtime-adaptive part-fan selection (Sovol SV08)
-// Promoting the front-most non-heater fan whenever .part is the bare "fan"
-// sticks the SV08's real toolhead [fan] behind an idle controller_fan /
-// temperature_fan that sorts ahead of it. controller_fan and
-// temperature_fan are auto-controlled by Klipper and can never be the M106 part
-// fan, so they must never be promoted into .part.
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "classify_primary_fans: bare 'fan' keeps .part over idle auto-controlled fans "
-                 "(#1124)",
-                 "[fan_state][drift]") {
-    // SV08 at idle: a controller_fan (running from steppers) and a temperature_fan
-    // chamber sort ahead of the bare [fan]. Neither is M106-commandable, so .part
-    // must stay "fan" — not latch onto the board/chamber fan.
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back({"controller_fan controller_fan", "Board", FanType::CONTROLLER_FAN, 30, false,
-                    std::nullopt});
-    fans.push_back(
-        {"temperature_fan chamber", "Chamber", FanType::TEMPERATURE_FAN, 0, false, std::nullopt});
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 0, true, std::nullopt});
-    fans.push_back(
-        {"heater_fan hotend_fan", "Hotend", FanType::HEATER_FAN, 0, false, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part == "fan");
-    REQUIRE(picked.hotend == "heater_fan hotend_fan");
-    REQUIRE(picked.aux == "controller_fan controller_fan");
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "classify_primary_fans: running bare 'fan' is never displaced (#1124)",
-                 "[fan_state][drift]") {
-    // Mid-print: the bare [fan] runs at 100% while the controller_fan also spins.
-    // The live part fan must win regardless of discovery order.
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back({"controller_fan controller_fan", "Board", FanType::CONTROLLER_FAN, 40, false,
-                    std::nullopt});
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 100, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    REQUIRE(state.classify_primary_fans().part == "fan");
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "classify_primary_fans: stale bare 'fan' yields to a RUNNING commandable fan "
-                 "(#1124)",
-                 "[fan_state][drift]") {
-    // Stale-[fan] printer whose real part fan (output_pin) sorts AFTER the bare
-    // "fan", which a front-most heuristic misses. While the
-    // commandable fan is idle, keep the canonical "fan"; once it runs, it is the
-    // real part fan.
-    PrinterFanState state;
-    std::vector<FanInfo> idle;
-    idle.push_back({"fan", "Part", FanType::PART_COOLING, 0, true, std::nullopt});
-    idle.push_back({"output_pin fan0", "Fan 0", FanType::OUTPUT_PIN_FAN, 0, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, idle);
-    REQUIRE(state.classify_primary_fans().part == "fan");
-
-    std::vector<FanInfo> running;
-    running.push_back({"fan", "Part", FanType::PART_COOLING, 0, true, std::nullopt});
-    running.push_back(
-        {"output_pin fan0", "Fan 0", FanType::OUTPUT_PIN_FAN, 90, true, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, running);
-    REQUIRE(state.classify_primary_fans().part == "output_pin fan0");
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
@@ -303,11 +198,6 @@ TEST_CASE_METHOD(HelixTestFixture,
                  "possible_primary_fan_slots answers for the fan set, not today's assignment",
                  "[fan_state]") {
     PrinterFanState state;
-    const auto fan = [](const char* name, FanType type) {
-        const bool commandable = type == FanType::PART_COOLING || type == FanType::GENERIC_FAN ||
-                                 type == FanType::OUTPUT_PIN_FAN;
-        return FanInfo{name, name, type, 0, commandable, std::nullopt};
-    };
     const auto slots = [&](std::vector<FanInfo> fans) {
         PrinterFanStateTestAccess::set_fans(state, std::move(fans));
         return state.possible_primary_fan_slots();

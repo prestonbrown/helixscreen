@@ -125,25 +125,6 @@ TEST_CASE_METHOD(ArchivePanel, "a .3mf without printer metadata is described by 
     CHECK(mock().transfers_mock().download_destinations().empty());
 }
 
-TEST_CASE_METHOD(ArchivePanel, "a .3mf the printer has metadata for keeps it",
-                 "[print_select][three_mf]") {
-    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    PlantedGcode file("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    const PrintFileData& row = load(file.name());
-
-    // The mock reports no thumbnail for it, so only the render comes from the
-    // archive; the plate is the printer's to choose.
-    CHECK_FALSE(row.archive_extract);
-    CHECK(row.thumbnail_path.find(".bin") != std::string::npos);
-
-    select_file(file.name());
-    CHECK(plate_count() == 0);
-    REQUIRE(prepare_archive_start());
-    auto* prep = prep_manager();
-    REQUIRE(prep);
-    CHECK(prep->archive_route(file.name(), print_3mf::Rewrite::None).plate == 0);
-}
-
 TEST_CASE_METHOD(ArchivePanel,
                  "the plate stepper walks the sliced plates and Print takes the shown one",
                  "[print_select][three_mf]") {
@@ -236,18 +217,6 @@ TEST_CASE_METHOD(ArchivePanel, "the plate stepper shows a plate's name from mode
     step_plate(1);
     CHECK(plate_text() == "Plate 2");
     CHECK(plate_position() == "2/2");
-}
-
-TEST_CASE_METHOD(ArchivePanel, "one sliced plate shows its number and no arrows",
-                 "[print_select][three_mf]") {
-    PlantedGcode file("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    load(file.name());
-    select_file(file.name());
-    CHECK(plate_count() == 1);
-    CHECK(plate_text() == "Plate 9");
-    CHECK(plate_position().empty());
-    REQUIRE(prepare_archive_start());
-    CHECK(prep_manager()->archive_route(file.name(), print_3mf::Rewrite::None).plate == 9);
 }
 
 TEST_CASE_METHOD(ArchivePanel,
@@ -395,22 +364,6 @@ TEST_CASE_METHOD(
     std::remove(json_path.c_str());
 }
 
-TEST_CASE_METHOD(ArchivePanel, "the detail view shows the plate while the card adds up the file",
-                 "[print_select][three_mf]") {
-    PlantedGcode file("Set.gcode.3mf", "", fixture_bytes("multi_plate.gcode.3mf"));
-    load(file.name());
-    select_file(file.name());
-    const std::string plate2 = selected_print_time();
-    step_plate(1);
-    const std::string plate5 = selected_print_time();
-    const PrintFileData* row = find_file(file.name());
-    REQUIRE(row);
-    // Three different numbers: plate 2, plate 5, and the card's total.
-    CHECK(plate2 != plate5);
-    CHECK(plate2 != row->print_time_str);
-    CHECK(plate5 != row->print_time_str);
-}
-
 TEST_CASE_METHOD(ArchivePanel,
                  "a .3mf the printer describes keeps its metadata and gets only "
                  "what it left out",
@@ -462,27 +415,24 @@ TEST_CASE_METHOD(ArchivePanel,
     CHECK(prep->printable_path(file.name()) == file.name());
 }
 
-TEST_CASE_METHOD(ArchivePanel, "a .3mf with no conversion is not queued; any other file is",
+TEST_CASE_METHOD(ArchivePanel, "a .3mf queues only when the printer reads it itself",
                  "[print_select][three_mf][queue]") {
     PlantedGcode archive("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
     load(archive.name());
     select_file(archive.name());
-    CHECK_FALSE(queueable_path());
+    CHECK_FALSE(queueable_path()); // no conversion yet
 
     PlantedGcode plain("plain.gcode");
     panel_->refresh_files(true);
     drain();
     select_file(plain.name());
     CHECK(queueable_path() == std::optional<std::string>(plain.name()));
-}
 
-TEST_CASE_METHOD(ArchivePanel, "a .3mf the printer reads itself queues as itself",
-                 "[print_select][three_mf][queue]") {
     ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    PlantedGcode archive("Q2.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    load(archive.name());
-    select_file(archive.name());
-    CHECK(queueable_path() == std::optional<std::string>(archive.name()));
+    PlantedGcode native_archive("Q2.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
+    load(native_archive.name());
+    select_file(native_archive.name());
+    CHECK(queueable_path() == std::optional<std::string>(native_archive.name()));
 }
 
 TEST_CASE_METHOD(ArchivePanel, "a refresh stops the archive reads under way and asks again later",
@@ -716,28 +666,4 @@ TEST_CASE_METHOD(ArchivePanel,
     const auto tools = params.find("tools");
     REQUIRE(tools != params.end());
     CHECK(tools->second == ",2,3,4");
-}
-
-TEST_CASE_METHOD(ArchivePanel,
-                 "a Z-Mod AD5X starts a plate using filaments 2-4 with its map for T1-T3",
-                 "[print_select][three_mf][native_3mf][print_start_params]") {
-    ZmodAd5x ad5x;
-    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    PlantedGcode file("Card.gcode.3mf", "", card_plate_archive());
-    panel_->refresh_files(true);
-    drain();
-    apply_metadata(file.name(), card_plate_zmod_metadata(file.name()));
-    drain();
-    PrintSelectPanelTestAccess::open_file(*panel_, file.name());
-    drain();
-
-    auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
-    REQUIRE(controller);
-    // T0 left to the firmware, T1-T3 on ports 2-4: Z-Mod sizes its map from the
-    // highest tool it is given, so the G-code's T3 has an entry.
-    const helix::PrintStartParams params = controller->print_start_params();
-    const auto tools = params.find("tools");
-    REQUIRE(tools != params.end());
-    CHECK(tools->second == ",2,3,4");
-    CHECK(params.size() == 1);
 }

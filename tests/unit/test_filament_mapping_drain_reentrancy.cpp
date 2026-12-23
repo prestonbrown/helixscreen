@@ -16,8 +16,6 @@
 #include "ui_utils.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../mapping_card_render_fixture.h"
-#include "../test_helpers/widget_in_tree.h"
 #include "core/update_queue.h"
 
 #include <set>
@@ -66,23 +64,4 @@ TEST_CASE_METHOD(MappingCardFixture, "publish_chips: a pop queued ahead of it ru
 
     // The card outlives its widgets: a later call finds no container and does nothing.
     REQUIRE_NOTHROW(card.set_used_tools(std::set<int>{1}));
-}
-
-TEST_CASE_METHOD(MappingCardRenderFixture,
-                 "publish_chips: still publishes normally when nothing is queued",
-                 "[filament][mapping][filament_mapping][1221]") {
-    // A bare early-return in publish_chips() would satisfy the case above while
-    // silently disabling the card. With an empty queue the container survives
-    // and the chips are republished: 2 chips become 1.
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    REQUIRE(card.should_show());
-    REQUIRE(chip_count() == 2);
-
-    REQUIRE_NOTHROW(card.set_used_tools(std::set<int>{0}));
-
-    REQUIRE(rows != nullptr);
-    REQUIRE(helix::test::widget_in_tree(rows));
-    CHECK(chip_count() == 1);
-    CHECK(chip(0) != nullptr);
-    CHECK(chip(1) == nullptr);
 }

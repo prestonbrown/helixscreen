@@ -33,10 +33,6 @@ class PrintStartControllerTestAccess {
         c.run_gates_from(index);
     }
 
-    static void gate_proceed(helix::ui::PrintStartController& c) {
-        c.on_gate_proceed();
-    }
-
     static void gate_cancel(helix::ui::PrintStartController& c) {
         c.on_gate_cancel();
     }

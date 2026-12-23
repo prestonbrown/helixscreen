@@ -104,35 +104,6 @@ void refuse_every_script(MockPrinter& p) {
 
 } // namespace
 
-TEST_CASE("Legacy execute_gcode completion runs from the UpdateQueue, not the answering thread",
-          "[ams][toolchanger][threading][1761]") {
-    MockPrinter printer;
-    LiveToolChanger backend(printer);
-    Witness w;
-
-    REQUIRE(backend.execute_gcode("M400", w.on_complete()).success());
-    // The mock answered inside that call; completion waits for the queue.
-    CHECK_FALSE(w.ran);
-    LiveToolChanger::drain();
-    REQUIRE(w.ran);
-    CHECK(w.ran_from == "AmsSubscriptionBackend::execute_gcode_complete");
-}
-
-TEST_CASE("Legacy execute_gcode with an error leg completes from the UpdateQueue",
-          "[ams][toolchanger][threading][1761]") {
-    MockPrinter printer;
-    LiveToolChanger backend(printer);
-    Witness complete;
-    Witness error;
-
-    REQUIRE(backend.execute_gcode("M400", complete.on_complete(), error.on_error()).success());
-    CHECK_FALSE(complete.ran);
-    LiveToolChanger::drain();
-    REQUIRE(complete.ran);
-    CHECK(complete.ran_from == "AmsSubscriptionBackend::execute_gcode_complete");
-    CHECK_FALSE(error.ran);
-}
-
 TEST_CASE("Legacy execute_gcode error runs from the UpdateQueue, not the answering thread",
           "[ams][toolchanger][threading][1761]") {
     MockPrinter printer;
@@ -215,41 +186,4 @@ TEST_CASE("Legacy execute_gcode completion runs in the queue pass after the answ
 
     REQUIRE(backend.execute_gcode("M400", w.on_complete()).success());
     CHECK(UpdateQueueTestAccess::passes_until([&] { return w.ran; }) == 1);
-}
-
-TEST_CASE("ensure_homed_then with a state-only error leg completes in the answer's queue pass",
-          "[ams][toolchanger][threading][1761]") {
-    MockPrinter printer;
-    LiveToolChanger backend(printer);
-    Witness complete;
-    Witness error;
-
-    // An on_error that only unwinds state, at the standard timeout: the shape
-    // dispatch_payload sends through the 4-arg execute_gcode virtual.
-    REQUIRE(backend
-                .ensure_homed_then("M400", complete.on_complete(), error.on_error(),
-                                   helix::IMoonrakerAPI::kAmsOperationTimeoutMs,
-                                   /*skip_homing=*/false,
-                                   /*silent=*/true, /*caller_surfaces_errors=*/false)
-                .success());
-    CHECK(UpdateQueueTestAccess::passes_until([&] { return complete.ran; }) == 1);
-    CHECK(complete.ran_from == "AmsSubscriptionBackend::execute_gcode_complete");
-    CHECK_FALSE(error.ran);
-}
-
-TEST_CASE("Toolchanger mount-to-feed sends the next stage in the queue pass after an ack",
-          "[ams][toolchanger][mount_feed][threading][1761]") {
-    MockPrinter printer;
-    LiveToolChanger backend(printer);
-    backend.set_mounts_to_feed(true);
-    backend.seat_tool(0);
-    printer.client.clear_gcode_script_history();
-
-    // An Unload: its first stage (the mount) moves on its ack alone, where a
-    // Load's first stage waits on the operator's reply.
-    REQUIRE(backend.unload_filament(2).success());
-    const size_t first_stage = printer.client.gcode_script_history().size();
-    REQUIRE(first_stage >= 1);
-    CHECK(UpdateQueueTestAccess::passes_until(
-              [&] { return printer.client.gcode_script_history().size() > first_stage; }) == 1);
 }

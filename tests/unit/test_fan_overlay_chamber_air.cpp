@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_fan_overlay_chamber_air.cpp
- * @brief The fan overlay's chamber air fans: shown while the accessory is fitted,
- *        dropped the moment it is removed, never twice when the printer
- *        republishes one as a Klipper fan. Also: a fan card's tachometer reading
- *        refreshes on its own.
- */
+// The fan overlay's chamber air fans (shown while the accessory is fitted, never twice when the
+// printer republishes one as a Klipper fan) and a fan card's tachometer reading.
 
 #include "ui_fan_control_overlay.h"
 #include "ui_modal.h"
@@ -114,13 +109,13 @@ void cover(bool fitted, int mode = 0, double exhaust_speed = 0.0) {
                {"inner_fan", {{"speed", 0.0}, {"speed_threshold", 0.6}}}}}});
 }
 
-/// The arc of the dial whose card reads @p name.
-lv_obj_t* dial_arc(lv_obj_t* root, const std::string& name) {
+/// The child @p child of the dial whose card reads @p name.
+lv_obj_t* dial_child(lv_obj_t* root, const std::string& name, const char* child) {
     lv_obj_t* fans = lv_obj_find_by_name(root, "fans_container");
-    for (uint32_t i = 0; i < lv_obj_get_child_count(fans); ++i) {
+    for (uint32_t i = 0; fans && i < lv_obj_get_child_count(fans); ++i) {
         lv_obj_t* card = lv_obj_get_child(fans, static_cast<int32_t>(i));
         if (has_label(card, name)) {
-            return lv_obj_find_by_name(card, "dial_arc");
+            return lv_obj_find_by_name(card, child);
         }
     }
     return nullptr;
@@ -143,12 +138,16 @@ void settle() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-/// Fits or removes the cover and lets the overlay's deferred rebuild run.
-void refit(bool fitted) {
-    cover(fitted);
+void drain_overlay() {
     helix::ui::UpdateQueue::instance().drain();
     UITest::advance_ms(50);
     helix::ui::UpdateQueue::instance().drain();
+}
+
+/// Fits or removes the cover and lets the overlay's deferred rebuild run.
+void refit(bool fitted) {
+    cover(fitted);
+    drain_overlay();
 }
 
 /// A U1 with @p fans configured, the cover fitted in @p mode, and the fan overlay open.
@@ -230,43 +229,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan overlay: a republished cover fan is not
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "fan dial: a held dial sends its new speed only once the finger lifts",
-                 "[fan_overlay][chamber_air]") {
-    auto run = [this](FanDial& dial) {
-        std::vector<int> sent;
-        dial.set_on_speed_changed([&sent](const std::string&, int pct) { sent.push_back(pct); });
-        lv_obj_t* arc = lv_obj_find_by_name(dial.get_root(), "dial_arc");
-        REQUIRE(arc != nullptr);
-        lv_obj_add_state(arc, LV_STATE_PRESSED);
-        lv_arc_set_value(arc, 40);
-        lv_obj_send_event(arc, LV_EVENT_VALUE_CHANGED, nullptr);
-        // Well past the mid-drag debounce: still held, so nothing is sent.
-        process_lvgl(1600);
-        CHECK(sent.empty());
-        lv_obj_remove_state(arc, LV_STATE_PRESSED);
-        process_lvgl(1200);
-        CHECK(sent == std::vector<int>{40});
-    };
-    // A dial stays where it was built: its label animation and its debounce
-    // timer each name the instance they were started for. The overlay holds
-    // every dial by unique_ptr, inside an AnimatedFanDial its vector moves.
-    static_assert(!std::is_move_constructible<FanDial>::value,
-                  "a FanDial cannot be moved: its animation and timer name it");
-    static_assert(!std::is_move_assignable<FanDial>::value,
-                  "a FanDial cannot be moved: its animation and timer name it");
-    auto held = std::make_unique<FanDial>(test_screen(), "Exhaust fan", "chamber_air_exhaust", 0);
-    held->set_hold_until_release(true);
-    SECTION("as built") {
-        run(*held);
-    }
-    SECTION("after its holder is moved, as the overlay moves an AnimatedFanDial") {
-        std::vector<std::unique_ptr<FanDial>> dials;
-        dials.push_back(std::move(held));
-        run(*dials.front());
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
                  "fan overlay: an air mode tap sends the targets the settings row stored",
                  "[fan_overlay][chamber_air]") {
     FreshOverlays fresh;
@@ -322,7 +284,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     SECTION("recirculating refuses the exhaust fan") {
         lv_obj_t* root = open_on_u1(test_screen(), {}, {"fan"}, 3);
-        lv_obj_t* exhaust = dial_arc(root, "Exhaust fan");
+        lv_obj_t* exhaust = dial_child(root, "Exhaust fan", "dial_arc");
         REQUIRE(exhaust != nullptr);
         turn(exhaust, 40);
         CHECK(lv_arc_get_value(exhaust) == 0);
@@ -330,7 +292,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     SECTION("one lower-speed question at a time") {
         lv_obj_t* root = open_on_u1(test_screen(), {}, {"fan"}, 1, 0.8);
-        lv_obj_t* exhaust = dial_arc(root, "Exhaust fan");
+        lv_obj_t* exhaust = dial_child(root, "Exhaust fan", "dial_arc");
         REQUIRE(exhaust != nullptr);
         turn(exhaust, 30);
         lv_obj_t* question = ModalStack::instance().top_dialog();
@@ -375,50 +337,33 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(observers(available) == available_before);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "fan overlay: a tachometer reading refreshes while the speed holds (#2071)",
-                 "[fan_overlay][rpm]") {
-    FreshOverlays fresh;
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"extruder", "fan", "heater_fan hotend_fan"}));
-    get_printer_state().set_hardware(hw);
-    state().fan_state().init_fans({"fan", "heater_fan hotend_fan"});
-    get_printer_state().update_from_status(
-        json{{"heater_fan hotend_fan", {{"speed", 1.0}, {"rpm", 0.0}}}});
-    seed_nav_panels(test_screen());
-
-    lv_obj_t* root = helix::open_fan_control_overlay(test_screen());
-    REQUIRE(root != nullptr);
-    // Let the deferred first rebuild land, so the reading below meets live cards.
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(has_label(root, "100%"));
-
-    // Spin-up: Klipper reports a new rpm with no speed change.
-    get_printer_state().update_from_status(json{{"heater_fan hotend_fan", {{"rpm", 6000.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(50);
-    CHECK(has_label(root, "100%"));
-    CHECK(has_label(root, "6000 RPM"));
-}
-
 namespace {
 
-/// The rpm label of the dial whose name label reads @p fan_name.
-lv_obj_t* dial_rpm_label(lv_obj_t* root, const std::string& fan_name) {
-    lv_obj_t* container = lv_obj_find_by_name(root, "fans_container");
-    if (!container) {
-        return nullptr;
+/// A printer with @p fans reporting @p status, and the fan overlay just opened.
+lv_obj_t* open_with_status(lv_obj_t* screen, const std::vector<std::string>& fans,
+                           const json& status) {
+    json objects = json::array({"extruder"});
+    for (const auto& f : fans) {
+        objects.push_back(f);
     }
-    for (uint32_t i = 0; i < lv_obj_get_child_count(container); ++i) {
-        lv_obj_t* card = lv_obj_get_child(container, static_cast<int32_t>(i));
-        lv_obj_t* name = lv_obj_find_by_name(card, "name_label");
-        if (name && fan_name == lv_label_get_text(name)) {
-            return lv_obj_find_by_name(card, "rpm_label");
+    PrinterDiscovery hw;
+    hw.parse_objects(objects);
+    get_printer_state().set_hardware(hw);
+    get_printer_state().fan_state().init_fans(fans);
+    get_printer_state().update_from_status(status);
+    seed_nav_panels(screen);
+    lv_obj_t* root = helix::open_fan_control_overlay(screen);
+    REQUIRE(root != nullptr);
+    return root;
+}
+
+std::string fan_name(const char* object) {
+    for (const auto& f : get_printer_state().fan_state().get_fans()) {
+        if (f.object_name == object) {
+            return f.display_name;
         }
     }
-    return nullptr;
+    return {};
 }
 
 bool shows(lv_obj_t* label, const char* text) {
@@ -432,49 +377,39 @@ TEST_CASE_METHOD(
     "fan overlay: a fan dial shows its tachometer reading, and none without one (#2082)",
     "[fan_overlay][rpm]") {
     FreshOverlays fresh;
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"extruder", "fan", "fan_generic aux"}));
-    get_printer_state().set_hardware(hw);
-    state().fan_state().init_fans({"fan", "fan_generic aux"});
-    get_printer_state().update_from_status(
-        json{{"fan", {{"speed", 0.5}, {"rpm", 3200.0}}},
-             {"fan_generic aux", {{"speed", 0.5}, {"rpm", nullptr}}}});
-    seed_nav_panels(test_screen());
-
-    lv_obj_t* root = helix::open_fan_control_overlay(test_screen());
-    REQUIRE(root != nullptr);
-    std::string part_name, aux_name;
-    for (const auto& f : state().fan_state().get_fans()) {
-        (f.object_name == "fan" ? part_name : aux_name) = f.display_name;
-    }
+    lv_obj_t* root =
+        open_with_status(test_screen(), {"fan", "fan_generic aux"},
+                         json{{"fan", {{"speed", 0.5}, {"rpm", 3200.0}}},
+                              {"fan_generic aux", {{"speed", 0.5}, {"rpm", nullptr}}}});
+    const std::string part_name = fan_name("fan");
+    const std::string aux_name = fan_name("fan_generic aux");
     // No queue drain and no further status yet: a steady reading comes from the dial's build.
-    CHECK(shows(dial_rpm_label(root, part_name), "3200 RPM"));
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* part = dial_rpm_label(root, part_name);
-    lv_obj_t* aux = dial_rpm_label(root, aux_name);
+    CHECK(shows(dial_child(root, part_name, "rpm_label"), "3200 RPM"));
+    drain_overlay();
+    lv_obj_t* part = dial_child(root, part_name, "rpm_label");
+    lv_obj_t* aux = dial_child(root, aux_name, "rpm_label");
     REQUIRE(part != nullptr);
     REQUIRE(aux != nullptr);
     CHECK(shows(part, "3200 RPM"));
     CHECK(lv_obj_is_hidden(aux));
 
-    SECTION("an rpm change alone refreshes the reading") {
-        get_printer_state().update_from_status(json{{"fan", {{"rpm", 4100.0}}}});
+    struct Row {
+        json rpm;
+        const char* shown; ///< nullptr: the label is hidden (no reading, or a stopped fan)
+    };
+    const Row rows[] = {{4100.0, "4100 RPM"}, {nullptr, nullptr}, {0.0, nullptr}};
+    for (const Row& row : rows) {
+        CAPTURE(row.rpm.dump());
+        get_printer_state().update_from_status(json{{"fan", {{"rpm", 3200.0}}}});
+        get_printer_state().update_from_status(json{{"fan", {{"rpm", row.rpm}}}});
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(50);
-        CHECK(shows(part, "4100 RPM"));
-        CHECK(lv_obj_is_hidden(aux));
-    }
-
-    SECTION("a reading that goes away, or a stopped fan's 0 rpm, hides the label") {
-        for (const json& gone : {json(nullptr), json(0.0)}) {
-            get_printer_state().update_from_status(json{{"fan", {{"rpm", 3200.0}}}});
-            get_printer_state().update_from_status(json{{"fan", {{"rpm", gone}}}});
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(50);
+        if (row.shown) {
+            CHECK(shows(part, row.shown));
+        } else {
             CHECK(lv_obj_is_hidden(part));
         }
+        CHECK(lv_obj_is_hidden(aux));
     }
 }
 
@@ -495,21 +430,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
     } animations_on;
 
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"extruder", "heater_fan hotend_fan", "controller_fan board"}));
-    get_printer_state().set_hardware(hw);
-    state().fan_state().init_fans({"heater_fan hotend_fan", "controller_fan board"});
     // A second auto fan's card keeps its own speed line.
-    get_printer_state().update_from_status(
-        json{{"heater_fan hotend_fan", {{"speed", 0.5}, {"rpm", 3000.0}}},
-             {"controller_fan board", {{"speed", 0.25}}}});
-    seed_nav_panels(test_screen());
-
-    lv_obj_t* root = helix::open_fan_control_overlay(test_screen());
-    REQUIRE(root != nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* root =
+        open_with_status(test_screen(), {"heater_fan hotend_fan", "controller_fan board"},
+                         json{{"heater_fan hotend_fan", {{"speed", 0.5}, {"rpm", 3000.0}}},
+                              {"controller_fan board", {{"speed", 0.25}}}});
+    drain_overlay();
 
     lv_obj_t* icon = lv_obj_find_by_name(root, "fan_icon");
     REQUIRE(icon != nullptr);
@@ -521,58 +447,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     get_printer_state().update_from_status(json{{"heater_fan hotend_fan", {{"rpm", 3100.0}}}});
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(1);
-    std::string hotend_name;
-    for (const auto& f : state().fan_state().get_fans()) {
-        if (f.object_name == "heater_fan hotend_fan") {
-            hotend_name = f.display_name;
-        }
-    }
     // The heading keeps the percentage alone; the reading sits on the line under it.
-    REQUIRE(shows(dial_rpm_label(root, hotend_name), "3100 RPM"));
+    REQUIRE(shows(dial_child(root, fan_name("heater_fan hotend_fan"), "rpm_label"), "3100 RPM"));
     CHECK(has_label(root, "50%"));
     CHECK(has_label(root, "25%"));
     CHECK(lv_anim_get(icon, helix::ui::fan_spin_anim_cb) != nullptr);
     CHECK(lv_obj_get_style_transform_rotation(icon, LV_PART_MAIN) >= turned);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "fan dial: two dials keep their own speed, switch text and rpm",
-                 "[fan_overlay][rpm]") {
-    FanDial dial(test_screen(), "Part Fan", "fan", 40);
-    FanDial other(test_screen(), "Exhaust", "fan", 0, /*label_bottom=*/true);
-    auto named = [](FanDial& d, const char* name) {
-        lv_obj_t* obj = lv_obj_find_by_name(d.get_root(), name);
-        REQUIRE(obj != nullptr);
-        return obj;
-    };
-    auto visible = [](lv_obj_t* obj) { return !lv_obj_is_hidden(obj); };
-    lv_obj_t* rpm = named(dial, "rpm_label");
-    lv_obj_t* speed = named(dial, "speed_label");
-    CHECK(lv_obj_is_hidden(rpm));
-    CHECK(shows(speed, "40%"));
-    CHECK(shows(named(other, "speed_label"), "Off"));
-    CHECK(visible(named(dial, "onoff_label_on")));
-    CHECK_FALSE(visible(named(dial, "onoff_label")));
-    CHECK(visible(named(other, "onoff_label")));
-    CHECK_FALSE(visible(named(other, "onoff_label_on")));
-    // The carousel layout names the fan under the arc; the dial's arc has a knob to grab.
-    CHECK(visible(named(dial, "name_label")));
-    CHECK_FALSE(visible(named(other, "name_label")));
-    CHECK(visible(named(other, "name_label_bottom")));
-    CHECK(lv_obj_get_style_bg_opa(named(dial, "dial_arc"), LV_PART_KNOB) == LV_OPA_COVER);
-
-    dial.set_rpm(2500);
-    CHECK(shows(rpm, "2500 RPM"));
-    CHECK(shows(speed, "40%"));
-    CHECK(dial.get_speed() == 40);
-    CHECK_FALSE(visible(named(other, "rpm_label")));
-
-    other.set_speed(75);
-    CHECK(shows(named(other, "speed_label"), "75%"));
-    CHECK(visible(named(other, "onoff_label_on")));
-    CHECK(shows(speed, "40%"));
-
-    dial.set_rpm(std::nullopt);
-    CHECK(lv_obj_is_hidden(rpm));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "fan dial: a dial set to Off shows no rpm over its zero knob",

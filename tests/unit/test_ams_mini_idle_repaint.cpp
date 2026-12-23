@@ -29,28 +29,6 @@
 using helix::test::invalidations_during;
 using helix::ui::UpdateQueue;
 
-TEST_CASE_METHOD(LVGLTestFixture, "set_row_label_text: the text already shown repaints nothing",
-                 "[ui_row_text][idle_repaint]") {
-    lv_obj_t* row = lv_obj_create(test_screen());
-    lv_obj_set_size(row, 200, 40);
-    lv_obj_t* label = lv_label_create(row);
-    lv_obj_set_name(label, "name");
-    helix::ui::set_row_label_text(row, "name", "PLA");
-
-    CHECK(invalidations_during(row, [&] { helix::ui::set_row_label_text(row, "name", "PLA"); }) ==
-          0);
-    CHECK(invalidations_during(row, [&] { helix::ui::set_row_label_text(row, "name", "PETG"); }) >
-          0);
-    CHECK(std::string(lv_label_get_text(label)) == "PETG");
-
-    SECTION("a translated label equal to the text is still set, dropping its tag") {
-        lv_label_set_translation_tag(label, "PETG");
-        const std::string shown = lv_label_get_text(label);
-        helix::ui::set_row_label_text(row, "name", shown.c_str());
-        CHECK(reinterpret_cast<lv_label_t*>(label)->translation_tag == nullptr);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "set_row_label_text: a dotted label given its own text repaints nothing",
                  "[ui_row_text][idle_repaint]") {
@@ -74,6 +52,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
           0);
     CHECK(helix::ui::label_text_is(label, other));
     CHECK_FALSE(helix::ui::label_text_is(label, full));
+
+    // A translated label equal to the text is still set, dropping its tag.
+    lv_label_set_translation_tag(label, "PETG");
+    const std::string shown = lv_label_get_text(label);
+    helix::ui::set_row_label_text(row, "name", shown.c_str());
+    CHECK(reinterpret_cast<lv_label_t*>(label)->translation_tag == nullptr);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini: a slot sync with nothing changed repaints nothing",

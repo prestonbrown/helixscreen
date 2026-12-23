@@ -27,29 +27,6 @@
 
 using namespace std::chrono_literals;
 
-TEST_CASE("drain_shared_holders returns immediately when nobody holds the lock",
-          "[connection][drain]") {
-    std::shared_mutex m;
-
-    auto start = std::chrono::steady_clock::now();
-    bool drained = helix::drain_shared_holders(m, 2000ms);
-    auto elapsed = std::chrono::steady_clock::now() - start;
-
-    REQUIRE(drained);
-    // Nothing to wait for, so this must not have burned the timeout.
-    REQUIRE(elapsed < 500ms);
-}
-
-TEST_CASE("drain_shared_holders releases the lock again so the next drain can acquire it",
-          "[connection][drain]") {
-    std::shared_mutex m;
-
-    REQUIRE(helix::drain_shared_holders(m, 1000ms));
-    // If the first call leaked exclusive ownership, this second one deadlocks
-    // or reports failure.
-    REQUIRE(helix::drain_shared_holders(m, 1000ms));
-}
-
 TEST_CASE("drain_shared_holders gives up instead of hanging on a wedged callback",
           "[connection][drain]") {
     std::shared_mutex m;

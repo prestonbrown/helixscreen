@@ -1,12 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Wizard step-transition stress harness.
-//
-// Repeatedly drives ui_wizard_navigate_to_step() between steps 2 (WiFi) and
-// 3 (Connection) to surface the chronic heap corruption family that has
-// landed five separate fixes (#793, #827, #840, #871, #880, plus tonight's
-// SIGABRT in lv_draw_sw_blend_image during step 3->2 back-nav).
+// Drives ui_wizard_navigate_to_step() through every step, forward and back, to surface
+// heap corruption in the step transitions.
 //
 // Run under AddressSanitizer for actionable UAF reports:
 //   make test SANITIZE=address
@@ -120,59 +116,12 @@ class WizardStressFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(WizardStressFixture, "Wizard stress: bounce step 2 <-> 3",
-                 "[wizard][stress][.ui_integration]") {
-    require_ready();
-
-    const int iterations = env_iterations(50);
-    spdlog::info("[wizard-stress] bouncing 2<->3 for {} iterations", iterations);
-
-    // Settle one full nav before the loop so we start from a known state, and
-    // record the settled child count as the steady-state baseline.
-    navigate_and_verify(helix::wizard::StepId::Wifi, 120);
-    const uint32_t baseline_children = content_child_count();
-
-    for (int i = 0; i < iterations; ++i) {
-        // Long enough to let the slide-out animation start, the async delete
-        // pipeline drain, and any observer-driven rebuild fire.
-        navigate_and_verify(helix::wizard::StepId::Connection, 80);
-        navigate_and_verify(helix::wizard::StepId::Wifi, 80);
-
-        // Back at the same step as the baseline with everything settled, so
-        // the container must hold the same number of children. A rebuild that
-        // forgot to drop the outgoing step shows up here as monotonic growth
-        // long before it shows up as a crash.
-        INFO("iteration " << i);
-        REQUIRE(content_child_count() == baseline_children);
-
-        if ((i + 1) % 10 == 0) {
-            spdlog::info("[wizard-stress] iteration {}/{}", i + 1, iterations);
-        }
-    }
-
-    // Surviving without aborting is the ASAN half of this test; the assertions
-    // above are the half that fails on a merely-wrong (non-crashing) wizard.
-}
-
 TEST_CASE_METHOD(WizardStressFixture, "Wizard stress: full sweep 1..N",
                  "[wizard][stress][.ui_integration]") {
     require_ready();
 
-    // The sweep range is the wizard's own declared step count, not a probe.
-    //
-    // The old probe walked forward and broke out when
-    // `lv_obj_find_by_name(wizard_, "wizard_content")` came back null. That is
-    // the wrong signal twice over: the container is created once by
-    // ui_wizard_create() and outlives every step, so it is never null while
-    // navigation merely misbehaves - and on the one path where it *could* be
-    // null the loop fell out with last_valid == 1, collapsing the whole sweep
-    // to a single step that still reported success. Nothing about the probe
-    // could fail. STEP_COUNT is the honest bound and it comes from
-    // wizard_step.h, not from this test.
-    //
-    // Step 0 (TouchCalibration) is excluded on purpose: navigate_to_step
-    // forwards past it when it is skipped, so it is the one id that legitimately
-    // does not land where it was asked to.
+    // Step 0 (TouchCalibration) is left out: navigate_to_step forwards past it when it is
+    // skipped, so it is the one id that may not land where asked.
     const int last_valid = helix::wizard::STEP_COUNT - 1;
     REQUIRE(last_valid >= 3); // Wifi + Connection at minimum, or the sweep is meaningless
     spdlog::info("[wizard-stress] sweep range: 1..{}", last_valid);

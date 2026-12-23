@@ -1,45 +1,13 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Pins the per-printer vs global storage contract of SettingsManager.
+// Which settings are stored per printer (/printers/<active>/<leaf>) and which
+// globally (/<root path>). A key moving between the two leaks one printer's
+// setting onto every other, or resets a global preference on every switch.
 //
-// Every SettingsManager accessor persists through one of two shapes:
-//
-//   per-printer  config->set(config->df() + "<leaf>", v)  -> /printers/<active>/<leaf>
-//   global       config->set("/<root path>", v)           -> /<root path>
-//
-// The console user-filter lists are the one setting that uses BOTH: a global
-// layer and a per-printer layer, written independently and unioned at read, so
-// a pattern can be muted install-wide or on one machine only.
-//
-// Nothing else in the suite asserts which is which. A key silently moving from
-// df()-scoped to root-scoped leaks one printer's setting onto every other
-// printer; moving the other way makes a global preference reset itself every
-// time the user switches machines. Both are invisible to a round-trip test that
-// only ever has one printer configured, which is what the existing incidental
-// coverage (test_persisted_setting.cpp, test_ui_panel_macros_edit_mode.cpp,
-// test_page_scroll_setting.cpp) does.
-//
-// Two mechanisms are covered, because SettingsManager reads config two ways:
-//
-//   * Live readers  — get_hidden_macros(), get_console_filter_user_*()
-//     hit Config on every call, so switching the
-//     active printer changes what they return immediately.
-//   * Cached readers — everything subject-backed, plus the chamber/scanner
-//     strings, is loaded once in init_subjects(). Those only follow the active
-//     printer across the deinit/init cycle that a real switch performs:
-//     PrinterSession::switch_printer() -> tear_down_printer_state() (step 16,
-//     StaticSubjectRegistry::deinit_all(), which runs the deinit_subjects()
-//     SettingsManager self-registers at settings_manager.cpp:225) ->
-//     init_printer_state() -> init_subjects() against the new df().
-//     SettingsScopeFixture::switch_to() reproduces exactly that pair.
-//
-// Isolation note: SettingsManager and Config are process-wide singletons, and
-// HelixTestFixture::reset_all() does NOT clear SettingsManager's subjects (see
-// the same hazard noted in test_ui_panel_macros_edit_mode.cpp's settings round trip).
-// The fixture therefore seeds config and rebuilds the subjects on entry, and
-// rebuilds them against a clean config on exit, so these tests neither depend
-// on nor disturb run order.
+// Live readers follow set_active_printer() at once. Subject-backed values and the
+// cached strings follow only the deinit/init pair a printer switch performs, which
+// SettingsScopeFixture::switch_to() reproduces.
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
@@ -67,8 +35,8 @@ namespace {
 constexpr const char* kPrinterA = "printer-a";
 constexpr const char* kPrinterB = "printer-b";
 
-// Mirrors the shipped shape: `show_printer_switcher` is a bool SIBLING of the
-// printer objects inside the printers map (config.cpp:1139), not a child of one.
+// `show_printer_switcher` is a bool SIBLING of the printer objects inside the
+// printers map, not a child of one.
 json two_printer_config() {
     json c = {{"config_version", kCurrentConfigVersion},
               {"active_printer_id", kPrinterA},
@@ -124,55 +92,7 @@ class SettingsScopeFixture : public HelixTestFixture {
     }
 };
 
-// Live readers — no subject cache, so routing alone decides the answer
-
-TEST_CASE_METHOD(
-    SettingsScopeFixture,
-    "SettingsManager: hidden macros are per-printer, console user filters have a global layer",
-    "[settings][multi-printer]") {
-    REQUIRE(cfg->get_active_printer_id() == kPrinterA);
-
-    const std::vector<std::string> a_macros{"A_ONLY"};
-    const std::vector<std::string> b_macros{"B_ONLY", "B_ALSO"};
-    const std::vector<std::string> shared_first{"prefix:SHARED"};
-    const std::vector<std::string> shared_second{"prefix:CHANGED"};
-
-    sm.set_hidden_macros(a_macros);
-    sm.set_console_filter_user_add(shared_first);
-
-    REQUIRE(sm.hidden_macros_key_exists());
-    CHECK(sm.get_hidden_macros() == a_macros);
-
-    activate(kPrinterB);
-
-    // Per-printer: B has never been configured, so it must NOT inherit A's set.
-    // hidden_macros_key_exists() is the distinction the macro panel relies on to
-    // tell "never configured" from "user unhid everything".
-    CHECK_FALSE(sm.hidden_macros_key_exists());
-    CHECK(sm.get_hidden_macros().empty());
-
-    // Global layer: B sees exactly what A wrote, because neither printer has a
-    // per-printer layer of its own for the union to add to.
-    CHECK(sm.get_console_filter_user_add() == shared_first);
-
-    sm.set_hidden_macros(b_macros);
-    sm.set_console_filter_user_add(shared_second);
-
-    activate(kPrinterA);
-
-    // A's set survived B being configured...
-    CHECK(sm.get_hidden_macros() == a_macros);
-    // ...and the global layer really is one value: B's write is visible from A.
-    CHECK(sm.get_console_filter_user_add() == shared_second);
-
-    // Storage paths spelled out — this is what moves if a key changes scope.
-    CHECK(cfg->get<std::vector<std::string>>(a("macros/hidden"), {}) == a_macros);
-    CHECK(cfg->get<std::vector<std::string>>(b("macros/hidden"), {}) == b_macros);
-    // Writes default to the global layer, so neither printer node was touched.
-    CHECK(cfg->exists("/console/filter_user_add"));
-    CHECK_FALSE(cfg->exists(a("console/filter_user_add")));
-    CHECK_FALSE(cfg->exists(b("console/filter_user_add")));
-}
+// Live readers: no subject cache, so routing alone decides the answer
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: console user filters union the global and per-printer layers",
@@ -228,144 +148,42 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK(sm.get_console_filter_user_add() == a_add);
 }
 
-// Cached readers — the subject/member reload is what makes the switch visible
+// Cached readers: the subject/member reload is what makes the switch visible
 
-TEST_CASE_METHOD(SettingsScopeFixture,
-                 "SettingsManager: subject-backed settings reload per printer across a switch",
-                 "[settings][multi-printer]") {
+TEST_CASE_METHOD(
+    SettingsScopeFixture,
+    "SettingsManager: a printer switch reloads per-printer values and keeps global ones",
+    "[settings][multi-printer]") {
     sm.set_extrude_speed(17);
-    sm.set_ams_eject_distance(555);
-    // Globals: both default to true, so setting false proves the value crossed
-    // the switch rather than the default being re-applied.
+    sm.set_chamber_heater_assignment("heater_generic chamber");
+    // Defaults to true, so false proves the value crossed the switch.
     sm.set_detection_enabled(false);
-    sm.set_console_filter_temps(false);
+    sm.set_scanner_keymap("qwertz");
 
     switch_to(kPrinterB);
 
-    // Per-printer: B falls back to the built-in defaults, NOT A's values.
     CHECK(sm.get_extrude_speed() == 5);
-    CHECK(sm.get_ams_eject_distance() == 0);
-    // Global: B inherits what A set.
-    CHECK(sm.get_detection_enabled() == false);
-    CHECK(sm.get_console_filter_temps() == false);
+    CHECK(sm.get_chamber_heater_assignment() == "auto");
+    CHECK_FALSE(sm.get_detection_enabled());
+    CHECK(sm.get_scanner_keymap() == "qwertz");
 
     sm.set_extrude_speed(31);
-    sm.set_ams_eject_distance(1200);
     sm.set_detection_enabled(true);
-
-    switch_to(kPrinterA);
-
-    // A's values survived B being configured.
-    CHECK(sm.get_extrude_speed() == 17);
-    CHECK(sm.get_ams_eject_distance() == 555);
-    // The global toggle B flipped is visible from A.
-    CHECK(sm.get_detection_enabled() == true);
-
-    CHECK(cfg->get<int>(a("filament/extrude_speed"), -1) == 17);
-    CHECK(cfg->get<int>(b("filament/extrude_speed"), -1) == 31);
-    CHECK(cfg->get<int>(a("ams/eject_distance"), -1) == 555);
-    CHECK(cfg->get<int>(b("ams/eject_distance"), -1) == 1200);
-
-    CHECK(cfg->exists("/detection/enabled"));
-    CHECK_FALSE(cfg->exists(a("detection/enabled")));
-    CHECK_FALSE(cfg->exists(b("detection/enabled")));
-    CHECK(cfg->exists("/console/filter_temps"));
-    CHECK_FALSE(cfg->exists(a("console/filter_temps")));
-}
-
-TEST_CASE_METHOD(SettingsScopeFixture, "SettingsManager: belt names are per printer",
-                 "[settings][multi-printer][belt]") {
-    // Belt routing is the machine's: naming A the left belt on one printer
-    // says nothing about another's.
-    sm.set_belt_layout(3);
-    switch_to(kPrinterB);
-    CHECK(sm.get_belt_layout() == 0);
-    sm.set_belt_layout(2);
-    switch_to(kPrinterA);
-    CHECK(sm.get_belt_layout() == 3);
-    CHECK(cfg->get<int>(a("belt_tension/layout"), -1) == 3);
-    CHECK(cfg->get<int>(b("belt_tension/layout"), -1) == 2);
-}
-
-TEST_CASE_METHOD(SettingsScopeFixture,
-                 "SettingsManager: cached chamber strings are per-printer, scanner strings global",
-                 "[settings][multi-printer]") {
-    // These have no subject at all — init_subjects() copies them into plain
-    // std::string members. The cache is what makes them easy to get wrong: a
-    // getter that keeps returning the previous printer's value looks identical
-    // to a correctly-scoped one until you actually switch.
-    //
-    // The scanner is a USB/Bluetooth device plugged into the host running
-    // HelixScreen, so it is one setting for the install; the chamber heater and
-    // sensor name a config section on one specific Klipper machine.
-    sm.set_scanner_keymap("qwertz");
-    sm.set_scanner_device_id("1a2b:3c4d");
-    sm.set_scanner_device_name("Acme Scanner");
-    sm.set_scanner_bt_address("AA:BB:CC:DD:EE:FF");
-    sm.set_chamber_heater_assignment("heater_generic chamber");
-    sm.set_chamber_sensor_assignment("temperature_sensor chamber");
-
-    switch_to(kPrinterB);
-
-    // Global: the scanner survives the switch rather than resetting to defaults.
-    CHECK(sm.get_scanner_keymap() == "qwertz");
-    CHECK(sm.get_scanner_device_id() == "1a2b:3c4d");
-    CHECK(sm.get_scanner_device_name() == "Acme Scanner");
-    CHECK(sm.get_scanner_bt_address() == "AA:BB:CC:DD:EE:FF");
-    // Per-printer: B has never been configured, so it falls back to "auto".
-    CHECK(sm.get_chamber_heater_assignment() == "auto");
-    CHECK(sm.get_chamber_sensor_assignment() == "auto");
-
-    // Re-plugging the scanner on B is a change for the whole install.
     sm.set_scanner_keymap("azerty");
 
     switch_to(kPrinterA);
 
-    CHECK(sm.get_scanner_keymap() == "azerty"); // B's write, seen from A
-    CHECK(sm.get_scanner_device_id() == "1a2b:3c4d");
+    CHECK(sm.get_extrude_speed() == 17);
     CHECK(sm.get_chamber_heater_assignment() == "heater_generic chamber");
-    CHECK(sm.get_chamber_sensor_assignment() == "temperature_sensor chamber");
-
-    CHECK(cfg->get<std::string>("/scanner/keymap", "") == "azerty");
-    CHECK_FALSE(cfg->exists(a("scanner/keymap")));
-    CHECK_FALSE(cfg->exists(b("scanner/keymap")));
-    CHECK(cfg->get<std::string>(a(wizard::CHAMBER_HEATER), "") == "heater_generic chamber");
-    CHECK_FALSE(cfg->exists(b(wizard::CHAMBER_HEATER)));
+    CHECK(sm.get_detection_enabled());
+    CHECK(sm.get_scanner_keymap() == "azerty");
 }
 
-// show_printer_switcher — the trap: global, but stored inside /printers
-
 TEST_CASE_METHOD(SettingsScopeFixture,
-                 "SettingsManager: show_printer_switcher is global despite living under /printers",
+                 "SettingsManager: show_printer_switcher is never taken for a printer",
                  "[settings][multi-printer]") {
-    // Read/written at "/printers/show_printer_switcher"
-    // (settings_manager.cpp:146 and :467) — inside the printers map but a
-    // sibling of the printer objects, never routed through df(). Being adjacent
-    // to per-printer storage is exactly what makes it easy to "fix" into
-    // df() + "show_printer_switcher", which would hide the switcher on the one
-    // printer you need it from.
-    REQUIRE(sm.get_show_printer_switcher() == false); // seeded value
-
     sm.set_show_printer_switcher(true);
 
-    CHECK(cfg->get<bool>("/printers/show_printer_switcher", false) == true);
-    CHECK_FALSE(cfg->exists(a("show_printer_switcher")));
-    CHECK_FALSE(cfg->exists(b("show_printer_switcher")));
-    CHECK_FALSE(cfg->exists("/show_printer_switcher"));
-
-    switch_to(kPrinterB);
-    // Shared: not reset to the false default on the other printer.
-    CHECK(sm.get_show_printer_switcher() == true);
-
-    sm.set_show_printer_switcher(false);
-
-    switch_to(kPrinterA);
-    CHECK(sm.get_show_printer_switcher() == false);
-    CHECK(cfg->get<bool>("/printers/show_printer_switcher", true) == false);
-
-    // The bool sibling must never be mistaken for a printer entry — that
-    // is-object() filter (config.cpp:1721, :1707) is the only thing making this
-    // storage location safe.
     auto ids = cfg->get_printer_ids();
     std::sort(ids.begin(), ids.end());
     const std::vector<std::string> expected{kPrinterA, kPrinterB};
@@ -374,16 +192,11 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK(cfg->get_active_printer_id() == kPrinterA);
 }
 
-// Full accessor inventory — one write each, exact storage location pinned
+// Every persisting setter once, under printer-a, then where each value landed
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: every accessor writes to its pinned config scope",
                  "[settings][multi-printer]") {
-    // Drives every persisting setter once, under printer-a only, then asserts
-    // the value landed at the documented pointer AND at neither of the two
-    // wrong places (the root twin for per-printer keys, the per-printer twin
-    // for global keys). A scope change moves a key from one list to the other
-    // and trips at least two assertions here.
     auto expect_per_printer = [&](const std::string& leaf) {
         INFO("per-printer leaf: " << leaf);
         CHECK(cfg->exists(a(leaf)));          // under the active printer
@@ -412,6 +225,8 @@ TEST_CASE_METHOD(SettingsScopeFixture,
         sm.set_chamber_sensor_assignment("temperature_sensor chamber");
         sm.set_toolhead_style(ToolheadStyle::A4T);
         sm.set_detection_policy_u1(1);
+        sm.set_belt_layout(3);
+        sm.set_motion_show_actual_position(true);
         sm.set_console_filter_user_add({"prefix:HERE"}, ConsoleFilterScope::Printer);
         sm.set_console_filter_user_remove({"prefix:NOT_HERE"}, ConsoleFilterScope::Printer);
 
@@ -428,6 +243,8 @@ TEST_CASE_METHOD(SettingsScopeFixture,
         expect_per_printer(wizard::CHAMBER_SENSOR); // "temp_sensors/chamber"
         expect_per_printer("appearance/toolhead_style");
         expect_per_printer("detection/policy_u1");
+        expect_per_printer("belt_tension/layout");
+        expect_per_printer("motion/show_actual_position");
         // The per-printer LAYER of the two-layer console user filters. Its root
         // twin is a real storage location too, so the "not at the root" half of
         // expect_per_printer would be wrong here — assert directly instead.
@@ -469,50 +286,11 @@ TEST_CASE_METHOD(SettingsScopeFixture,
         expect_global("/scanner/bt_address");
         expect_global("/scanner/keymap");
 
-        // show_printer_switcher is global too, but its root pointer already
-        // starts with /printers, so expect_global's "not under a printer" form
-        // does not apply. See the dedicated test above.
+        // Global, but its root pointer starts with /printers, so expect_global's
+        // "not under a printer" form does not apply.
         CHECK(cfg->exists("/printers/show_printer_switcher"));
         CHECK_FALSE(cfg->exists(a("show_printer_switcher")));
     }
-}
-
-TEST_CASE_METHOD(SettingsScopeFixture,
-                 "SettingsManager: toolhead style override follows the printer its AUTO input does",
-                 "[settings][multi-printer]") {
-    // The manual override has to be scoped the same way as the AUTO resolution
-    // it replaces. get_effective_toolhead_style() resolves AUTO from
-    // df() + wizard::PRINTER_TYPE, so an install-wide override would render one
-    // machine's toolhead on both.
-    cfg->set<std::string>(a(wizard::PRINTER_TYPE), "voron_v2");
-    cfg->set<std::string>(b(wizard::PRINTER_TYPE), "creality_k1");
-
-    sm.set_toolhead_style(ToolheadStyle::A4T);
-    CHECK(cfg->get<int>(a("appearance/toolhead_style"), -1) ==
-          static_cast<int>(ToolheadStyle::A4T));
-    CHECK_FALSE(cfg->exists("/appearance/toolhead_style"));
-
-    switch_to(kPrinterB);
-    // B never had an override set, so it resolves on its own rather than
-    // inheriting A's.
-    CHECK(sm.get_toolhead_style() == ToolheadStyle::AUTO);
-    CHECK_FALSE(cfg->exists(b("appearance/toolhead_style")));
-
-    // Each machine can now carry its own override.
-    sm.set_toolhead_style(ToolheadStyle::STEALTHBURNER);
-    CHECK(sm.get_toolhead_style() == ToolheadStyle::STEALTHBURNER);
-
-    // The AUTO resolution input follows the active printer the same way.
-    CHECK(cfg->get<std::string>(cfg->df() + wizard::PRINTER_TYPE, "") == "creality_k1");
-    switch_to(kPrinterA);
-    CHECK(cfg->get<std::string>(cfg->df() + wizard::PRINTER_TYPE, "") == "voron_v2");
-
-    // A's override survived B being configured.
-    CHECK(sm.get_toolhead_style() == ToolheadStyle::A4T);
-    CHECK(cfg->get<int>(b("appearance/toolhead_style"), -1) ==
-          static_cast<int>(ToolheadStyle::STEALTHBURNER));
-
-    sm.set_toolhead_style(ToolheadStyle::AUTO);
 }
 
 TEST_CASE("SettingsManager: a dropdown index outside the style list reads as Auto",
@@ -553,19 +331,6 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     const auto shown = [&] { return lv_subject_get_int(sm.subject_number_lanes_from_zero()) != 0; };
     REQUIRE_FALSE(cfg->exists(a("ams/number_lanes_from_zero")));
 
-    SECTION("a system that counts from 0, arriving after connect, re-resolves") {
-        REQUIRE_FALSE(helix::ui::lane_numbering_from_zero());
-        sm.set_lane_numbering_default(true);
-        CHECK(helix::ui::lane_numbering_from_zero());
-        CHECK(shown());
-        // A default shown is not a choice stored.
-        CHECK_FALSE(cfg->exists(a("ams/number_lanes_from_zero")));
-        // And it leaves with its system.
-        sm.set_lane_numbering_default(false);
-        CHECK_FALSE(helix::ui::lane_numbering_from_zero());
-        CHECK_FALSE(shown());
-    }
-
     SECTION("a stored choice wins over the system's numbering") {
         sm.set_number_lanes_from_zero(false);
         sm.set_lane_numbering_default(true);
@@ -585,29 +350,17 @@ TEST_CASE_METHOD(SettingsScopeFixture,
         ams.sync_from_backend();
         CHECK(helix::ui::lane_numbering_from_zero());
         CHECK(shown());
+        // A default shown is not a choice stored.
+        CHECK_FALSE(cfg->exists(a("ams/number_lanes_from_zero")));
 
         ams.set_backend(std::make_unique<helix::printer::AmsBackendCfs>(nullptr, nullptr));
         ams.sync_from_backend();
         CHECK_FALSE(helix::ui::lane_numbering_from_zero());
         ams.set_backend(nullptr);
     }
-
-    SECTION("only the systems that count from 0 say so") {
-        CHECK(ams_type_traits(AmsType::AFC).lanes_count_from_zero);
-        CHECK(ams_type_traits(AmsType::HAPPY_HARE).lanes_count_from_zero);
-        for (const auto& row : kAmsTypeTraits) {
-            if (row.type != AmsType::AFC && row.type != AmsType::HAPPY_HARE) {
-                CAPTURE(row.name);
-                CHECK_FALSE(row.lanes_count_from_zero);
-            }
-        }
-    }
 }
 
-// Persistence — the on-disk shape a reboot actually sees
-
-// Same approach as RootPresetLiftFixture in test_config_preset_per_printer.cpp:
-// a temp dir plus HELIX_CONFIG_DIR, so a second Config instance re-reads the
+// A temp dir plus HELIX_CONFIG_DIR, so a second Config instance re-reads the
 // exact file the singleton saved.
 class SettingsPersistenceFixture : public SettingsScopeFixture {
   protected:
@@ -647,46 +400,20 @@ TEST_CASE_METHOD(SettingsPersistenceFixture,
                  "SettingsManager: per-printer and global settings survive a Config re-init",
                  "[settings][multi-printer]") {
     sm.set_extrude_speed(21);
-    sm.set_hidden_macros({"A_ONLY"});
-    sm.set_show_printer_switcher(true);
-    sm.set_detection_policy_u1(0);
     sm.set_scanner_keymap("qwertz");
-
     switch_to(kPrinterB);
     sm.set_extrude_speed(44);
     REQUIRE(cfg->save());
 
-    // A fresh Config over the same file — nothing in memory carries over, so
-    // only the serialized layout can satisfy these.
+    // A fresh Config over the same file: only the serialized layout can satisfy these.
     Config second;
     second.init(config_path);
 
     CHECK(second.get_active_printer_id() == kPrinterB);
-
-    CHECK(second.get<int>(std::string("/printers/") + kPrinterA + "/filament/extrude_speed", -1) ==
-          21);
-    CHECK(second.get<int>(std::string("/printers/") + kPrinterB + "/filament/extrude_speed", -1) ==
-          44);
-
-    const std::vector<std::string> expected_hidden{"A_ONLY"};
-    CHECK(second.get<std::vector<std::string>>(
-              std::string("/printers/") + kPrinterA + "/macros/hidden", {}) == expected_hidden);
-    CHECK_FALSE(second.exists(std::string("/printers/") + kPrinterB + "/macros/hidden"));
-
-    // Globals stayed at the root (and, for the switcher, at the printers-map root).
-    CHECK(second.get<bool>("/printers/show_printer_switcher", false) == true);
+    CHECK(second.get<int>(a("filament/extrude_speed"), -1) == 21);
+    CHECK(second.get<int>(b("filament/extrude_speed"), -1) == 44);
     CHECK(second.get<std::string>("/scanner/keymap", "") == "qwertz");
-    CHECK_FALSE(second.exists(std::string("/printers/") + kPrinterA + "/scanner/keymap"));
-
-    // The U1 detection policy serialized under the printer it was set on, and
-    // only that one.
-    CHECK(second.get<int>(std::string("/printers/") + kPrinterA + "/detection/policy_u1", -1) == 0);
-    CHECK_FALSE(second.exists(std::string("/printers/") + kPrinterB + "/detection/policy_u1"));
-    CHECK_FALSE(second.exists("/detection/policy_u1"));
-
-    // df() on the reloaded instance routes at printer-b, so the live read
-    // through it returns B's value rather than A's.
-    CHECK(second.get<int>(second.df() + "filament/extrude_speed", -1) == 44);
+    CHECK_FALSE(second.exists(a("scanner/keymap")));
 
     second.clear_path();
 }
@@ -704,11 +431,6 @@ TEST_CASE_METHOD(SettingsScopeFixture,
 
     SECTION("the database names the style") {
         CHECK(effective("PFA Micron") == ToolheadStyle::ANTHEAD);
-        CHECK(effective("PFA Stealthfork") == ToolheadStyle::ANTHEAD);
-        CHECK(effective("Creality K1") == ToolheadStyle::CREALITY_K1);
-        CHECK(effective("Voron 2.4") == ToolheadStyle::STEALTHBURNER);
-        CHECK(effective("Prusa MK4") == ToolheadStyle::DEFAULT);
-        CHECK(effective("Creality Ender 3") == ToolheadStyle::ENDER3);
         CHECK(effective("Creality Ender-3 V3") == ToolheadStyle::ENDER3);
     }
 

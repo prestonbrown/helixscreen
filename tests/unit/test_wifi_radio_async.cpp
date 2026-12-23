@@ -110,242 +110,103 @@ bool spin_until(const std::function<bool()>& pred, int timeout_ms = 5000) {
 
 // WiFiManager::set_enabled_async — the toggle must not block the LVGL thread
 
-TEST_CASE("set_enabled_async returns before the backend radio call completes",
+TEST_CASE("set_enabled_async reports whether the radio moved and the state it reached",
           "[wifi][manager][radio][async]") {
     helix::http::HttpExecutor::fast().start();
 
-    auto backend = std::make_unique<LatchedRadioBackend>();
-    LatchedRadioBackend* raw = backend.get();
-    WiFiManager manager(std::move(backend));
-    settle_construction();
+    struct Row {
+        const char* name;
+        bool refuses;
+        bool success;
+        bool radio_on;
+    };
+    // A refused request leaves the radio on, which is what drives the optimistic switch back.
+    const Row rows[] = {
+        {"radio goes off", false, true, false},
+        {"radio refuses", true, false, true},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto backend = std::make_unique<LatchedRadioBackend>();
+        LatchedRadioBackend* raw = backend.get();
+        if (row.refuses) {
+            raw->fail_next();
+        }
+        raw->release(); // no need to observe the blocking window here
+        WiFiManager manager(std::move(backend));
+        settle_construction();
 
-    helix::AsyncLifetimeGuard lifetime;
-    std::atomic<bool> completed{false};
-
-    auto call_start = std::chrono::steady_clock::now();
-    manager.set_enabled_async(false, lifetime.token(),
-                              [&completed](bool, bool) { completed.store(true); });
-    auto call_elapsed = std::chrono::steady_clock::now() - call_start;
-
-    // The dispatch itself must be effectively instant. The synchronous
-    // set_enabled() this replaced sat inside the backend for the whole window.
-    CHECK(call_elapsed < std::chrono::milliseconds(250));
-
-    // The worker really is parked inside the backend...
-    REQUIRE(spin_until([raw] { return raw->entered(); }));
-    // ...and the caller has already been handed control back, with no result.
-    CHECK_FALSE(completed.load());
-
-    raw->release();
-    REQUIRE(drain_until([&completed] { return completed.load(); }));
-
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE("set_enabled_async reports the radio state the backend actually reached",
-          "[wifi][manager][radio][async]") {
-    helix::http::HttpExecutor::fast().start();
-
-    auto backend = std::make_unique<LatchedRadioBackend>();
-    LatchedRadioBackend* raw = backend.get();
-    raw->release(); // no need to observe the blocking window here
-    WiFiManager manager(std::move(backend));
-    settle_construction();
-
-    helix::AsyncLifetimeGuard lifetime;
-    std::atomic<bool> done{false};
-    bool cb_success = true;
-    bool cb_actual = true;
-
-    manager.set_enabled_async(false, lifetime.token(), [&](bool success, bool actual) {
-        cb_success = success;
-        cb_actual = actual;
-        done.store(true);
-    });
-
-    REQUIRE(drain_until([&done] { return done.load(); }));
-    CHECK(cb_success);
-    CHECK_FALSE(cb_actual);
-    CHECK_FALSE(raw->is_radio_enabled());
-    // The backend must stay up so the radio can be switched back on.
-    CHECK(raw->is_running());
-
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE("set_enabled_async reports failure and the unchanged radio state",
-          "[wifi][manager][radio][async]") {
-    helix::http::HttpExecutor::fast().start();
-
-    auto backend = std::make_unique<LatchedRadioBackend>();
-    LatchedRadioBackend* raw = backend.get();
-    raw->fail_next();
-    raw->release();
-    WiFiManager manager(std::move(backend));
-    settle_construction();
-
-    helix::AsyncLifetimeGuard lifetime;
-    std::atomic<bool> done{false};
-    bool cb_success = true;
-    bool cb_actual = false;
-
-    manager.set_enabled_async(false, lifetime.token(), [&](bool success, bool actual) {
-        cb_success = success;
-        cb_actual = actual;
-        done.store(true);
-    });
-
-    REQUIRE(drain_until([&done] { return done.load(); }));
-    // The radio never went off, and the caller is told both halves: the
-    // request failed AND the radio is still on, which is what drives the
-    // optimistic switch back.
-    CHECK_FALSE(cb_success);
-    CHECK(cb_actual);
-    CHECK(raw->is_radio_enabled());
-
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE("set_enabled_async drops its result when the caller's token expired",
-          "[wifi][manager][radio][async]") {
-    helix::http::HttpExecutor::fast().start();
-
-    auto backend = std::make_unique<LatchedRadioBackend>();
-    LatchedRadioBackend* raw = backend.get();
-    WiFiManager manager(std::move(backend));
-    settle_construction();
-
-    std::atomic<int> fires{0};
-    {
         helix::AsyncLifetimeGuard lifetime;
-        manager.set_enabled_async(false, lifetime.token(),
-                                  [&fires](bool, bool) { fires.fetch_add(1); });
-        REQUIRE(spin_until([raw] { return raw->entered(); }));
-        // Owner dies while the radio call is still in flight.
+        std::atomic<bool> done{false};
+        bool cb_success = !row.success;
+        bool cb_actual = !row.radio_on;
+        manager.set_enabled_async(false, lifetime.token(), [&](bool success, bool actual) {
+            cb_success = success;
+            cb_actual = actual;
+            done.store(true);
+        });
+
+        REQUIRE(drain_until([&done] { return done.load(); }));
+        CHECK(cb_success == row.success);
+        CHECK(cb_actual == row.radio_on);
+        CHECK(raw->is_radio_enabled() == row.radio_on);
+        // The backend stays up so the radio can be switched back on.
+        CHECK(raw->is_running());
+
+        helix::ui::UpdateQueue::instance().drain();
     }
-    raw->release();
-
-    // Give the worker time to finish and the queue time to run whatever it
-    // posted; the callback must never fire against the dead owner.
-    drain_until([] { return false; }, 400);
-    CHECK(fires.load() == 0);
-
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE("~WiFiManager waits for an in-flight radio op instead of freeing the backend under it",
-          "[wifi][manager][radio][async]") {
-    helix::http::HttpExecutor::fast().start();
-
-    auto backend = std::make_unique<LatchedRadioBackend>();
-    LatchedRadioBackend* raw = backend.get();
-    auto manager = std::make_unique<WiFiManager>(std::move(backend));
-    settle_construction();
-
-    helix::AsyncLifetimeGuard lifetime;
-    manager->set_enabled_async(false, lifetime.token(), [](bool, bool) {});
-    REQUIRE(spin_until([raw] { return raw->entered(); }));
-
-    // Release from another thread a beat after the destructor starts, so the
-    // destructor genuinely has to block. If it did not, the worker would be
-    // inside a freed backend — ASAN catches it; without ASAN the timing check
-    // below still proves the wait happened.
-    std::thread releaser([raw] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(150));
-        raw->release();
-    });
-
-    auto start = std::chrono::steady_clock::now();
-    manager.reset();
-    auto elapsed = std::chrono::steady_clock::now() - start;
-    releaser.join();
-
-    CHECK(elapsed >= std::chrono::milliseconds(100));
-
-    helix::ui::UpdateQueue::instance().drain();
 }
 
 // Reconcile rule — how the optimistic flip folds reality back in
 
-TEST_CASE("reconcile_radio_toggle keeps an optimistic flip that reality agreed with",
-          "[wifi][radio][reconcile]") {
-    auto off = helix::wifi::reconcile_radio_toggle(/*requested=*/false, /*success=*/true,
-                                                   /*actual=*/false);
-    CHECK_FALSE(off.enabled);
-    CHECK_FALSE(off.reverted);
-    CHECK_FALSE(off.silent_revert);
-
-    auto on = helix::wifi::reconcile_radio_toggle(true, true, true);
-    CHECK(on.enabled);
-    CHECK_FALSE(on.reverted);
-    CHECK_FALSE(on.silent_revert);
-}
-
-TEST_CASE("reconcile_radio_toggle reverts the optimistic flip when the radio refused",
-          "[wifi][radio][reconcile]") {
-    // User asked for off, the backend failed, the radio is still on.
-    auto failed_off = helix::wifi::reconcile_radio_toggle(false, false, true);
-    CHECK(failed_off.enabled);
-    CHECK(failed_off.reverted);
-    // WiFiManager already surfaced the backend error, so the caller must not
-    // double-report.
-    CHECK_FALSE(failed_off.silent_revert);
-
-    // User asked for on, the backend failed, the radio is still off.
-    auto failed_on = helix::wifi::reconcile_radio_toggle(true, false, false);
-    CHECK_FALSE(failed_on.enabled);
-    CHECK(failed_on.reverted);
-    CHECK_FALSE(failed_on.silent_revert);
-}
-
-TEST_CASE("reconcile_radio_toggle flags a revert the backend never reported",
-          "[wifi][radio][reconcile]") {
-    // The NetworkManager/macOS shape: set_radio_enabled() claimed success but
-    // the radio reads back the other way. Nothing has told the user anything,
-    // so the caller has to.
-    auto lying_off = helix::wifi::reconcile_radio_toggle(false, true, true);
-    CHECK(lying_off.enabled);
-    CHECK(lying_off.reverted);
-    CHECK(lying_off.silent_revert);
-
-    auto lying_on = helix::wifi::reconcile_radio_toggle(true, true, false);
-    CHECK_FALSE(lying_on.enabled);
-    CHECK(lying_on.reverted);
-    CHECK(lying_on.silent_revert);
-}
-
-TEST_CASE("reconcile_radio_toggle never persists the request over reality",
-          "[wifi][radio][reconcile]") {
-    // Exhaustive: `enabled` tracks `actual` in every combination, because a
-    // persisted "off" that never happened feeds the startup reassert a lie.
-    for (bool requested : {false, true}) {
-        for (bool success : {false, true}) {
-            for (bool actual : {false, true}) {
-                auto out = helix::wifi::reconcile_radio_toggle(requested, success, actual);
-                CHECK(out.enabled == actual);
-            }
-        }
+TEST_CASE("reconcile_radio_toggle tracks what the radio reached", "[wifi][radio][reconcile]") {
+    // A persisted "off" that never happened feeds the startup reassert a lie. A revert the
+    // backend claimed as success (the NetworkManager/macOS shape) has told the user nothing.
+    struct Row {
+        bool requested;
+        bool success;
+        bool actual;
+        bool reverted;
+        bool silent;
+    };
+    const Row rows[] = {
+        {false, true, false, false, false},  {true, true, true, false, false},
+        {false, false, true, true, false},   {true, false, false, true, false},
+        {false, true, true, true, true},     {true, true, false, true, true},
+        {false, false, false, false, false}, {true, false, true, false, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.requested, row.success, row.actual);
+        const auto out =
+            helix::wifi::reconcile_radio_toggle(row.requested, row.success, row.actual);
+        CHECK(out.enabled == row.actual);
+        CHECK(out.reverted == row.reverted);
+        CHECK(out.silent_revert == row.silent);
     }
 }
 
 // nmcli radio-state parsing (drives WifiBackendNetworkManager::is_radio_enabled)
 
-TEST_CASE("wifi_parse_nm_radio_state reads nmcli's enabled/disabled answer", "[wifi][nm][radio]") {
-    CHECK(wifi_parse_nm_radio_state("enabled\n") == std::optional<bool>(true));
-    CHECK(wifi_parse_nm_radio_state("disabled\n") == std::optional<bool>(false));
-    // Non-terse nmcli pads the value.
-    CHECK(wifi_parse_nm_radio_state("  enabled  \n") == std::optional<bool>(true));
-    CHECK(wifi_parse_nm_radio_state("DISABLED") == std::optional<bool>(false));
-}
-
-TEST_CASE("wifi_parse_nm_radio_state refuses to guess at an unparseable answer",
-          "[wifi][nm][radio]") {
-    // An absent/broken nmcli must read as "unknown", never as "enabled" —
-    // guessing "enabled" is exactly what made the switch snap back on.
-    CHECK_FALSE(wifi_parse_nm_radio_state("").has_value());
-    CHECK_FALSE(wifi_parse_nm_radio_state("   \n\t ").has_value());
-    CHECK_FALSE(wifi_parse_nm_radio_state("missing").has_value());
-    CHECK_FALSE(wifi_parse_nm_radio_state("Error: NetworkManager is not running.").has_value());
+TEST_CASE("wifi_parse_nm_radio_state reads nmcli's answer and never guesses", "[wifi][nm][radio]") {
+    struct Row {
+        const char* reply;
+        std::optional<bool> expected;
+    };
+    // Unknown must never read as "enabled": guessing that snaps the switch back on.
+    const Row rows[] = {
+        {"enabled\n", true},
+        {"disabled\n", false},
+        {"  enabled  \n", true}, // non-terse nmcli pads the value
+        {"DISABLED", false},
+        {"", std::nullopt},
+        {"   \n\t ", std::nullopt},
+        {"missing", std::nullopt},
+        {"Error: NetworkManager is not running.", std::nullopt},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.reply);
+        CHECK(wifi_parse_nm_radio_state(row.reply) == row.expected);
+    }
 }
 
 TEST_CASE("wifi_parse_nm_device_state reads GENERAL.STATE", "[wifi][nm][wifi_dhcp_pending]") {

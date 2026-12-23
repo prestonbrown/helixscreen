@@ -2698,5 +2698,447 @@
     "runner_not_contains": [
       "Centauri Carbon 2"
     ]
+  },
+  {
+    "name": "A corexy with the Max 4 footprint and hostname is a Qidi Max 4",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "qidi-max4",
+      "printer_objects": ["probe_air"],
+      "kinematics": "corexy",
+      "build_volume": {
+        "x_min": 0,
+        "x_max": 400,
+        "y_min": 0,
+        "y_max": 400,
+        "z_max": 400
+      }
+    },
+    "expect": "Qidi Max 4"
+  },
+  {
+    "name": "A cartesian with the same footprint is never a Qidi Max 4",
+    "note": "Every Qidi is corexy",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "myprinter",
+      "kinematics": "cartesian",
+      "build_volume": {
+        "x_min": 0,
+        "x_max": 400,
+        "y_min": 0,
+        "y_max": 400,
+        "z_max": 400
+      }
+    },
+    "not": ["Qidi Max 4"]
+  },
+  {
+    "name": "A bare delta names no vendor",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "test",
+      "printer_objects": ["delta_calibrate"],
+      "steppers": ["stepper_a", "stepper_b", "stepper_c"],
+      "kinematics": "delta"
+    },
+    "detected": true,
+    "tie": true,
+    "tied": true,
+    "autosave": false
+  },
+  {
+    "name": "An flsun hostname without the MCU stays a guess",
+    "note": "A hostname can be set to anything, so it is not hardware (#1607)",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "flsun-v400",
+      "printer_objects": ["delta_calibrate"],
+      "steppers": ["stepper_a", "stepper_b", "stepper_c"],
+      "kinematics": "delta"
+    },
+    "detected": true,
+    "tie": true,
+    "tied": true,
+    "autosave": false
+  },
+  {
+    "name": "The GD32F303 MCU corroborates the FLSUN V400",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "flsun-v400",
+      "printer_objects": ["delta_calibrate"],
+      "steppers": ["stepper_a", "stepper_b", "stepper_c"],
+      "kinematics": "delta",
+      "mcu": "GD32F303",
+      "mcu_list": ["GD32F303"]
+    },
+    "expect": "FLSUN V400",
+    "autosave": true
+  },
+  {
+    "name": "A stock FLSUN OS S1 is named by its hardware whatever its hostname",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed", "heater_generic HotBed1"],
+      "fans": ["fan", "heater_fan heat_sink_fan"],
+      "hostname": "printer",
+      "printer_objects": ["delta_calibrate", "bed_mesh", "probe", "gcode_button motor_a", "gcode_button motor_b", "gcode_button motor_c", "output_pin motor_cali_a", "output_pin drying_box_heater", "fan_generic drying_box_fan", "heater_generic HotBed1"],
+      "steppers": ["stepper_a", "stepper_b", "stepper_c"],
+      "kinematics": "delta",
+      "mcu": "stm32f103xe",
+      "mcu_list": ["stm32f103xe"],
+      "objects_reported": true
+    },
+    "expect": "FLSUN S1 / S1 Pro",
+    "autosave": true
+  },
+  {
+    "name": "An Open Source Edition S1 with renamed drying box objects",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed", "heater_generic heater_bed_2", "heater_generic drying_box"],
+      "fans": ["fan", "heater_fan heat_sink_fan"],
+      "hostname": "FLSUN-S1-3C2A",
+      "printer_objects": ["delta_calibrate", "bed_mesh", "probe", "gcode_button motor_a", "gcode_button motor_b", "gcode_button motor_c", "output_pin _motor_cali_a", "heater_generic drying_box", "heater_fan drying_box_fan", "heater_generic heater_bed_2"],
+      "steppers": ["stepper_a", "stepper_b", "stepper_c"],
+      "kinematics": "delta",
+      "mcu": "stm32f103xe",
+      "mcu_list": ["stm32f103xe"],
+      "objects_reported": true
+    },
+    "expect": "FLSUN S1 / S1 Pro",
+    "autosave": true
+  },
+  {
+    "name": "A bare delta on an stm32f103xe is not an S1",
+    "note": "Older FLSUN deltas share the MCU with the S1",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "flsun",
+      "printer_objects": ["delta_calibrate"],
+      "steppers": ["stepper_a", "stepper_b", "stepper_c"],
+      "kinematics": "delta",
+      "mcu": "stm32f103xe",
+      "mcu_list": ["stm32f103xe"],
+      "objects_reported": true
+    },
+    "not_contains": ["FLSUN S1 / S1 Pro"],
+    "runner_not_contains": ["FLSUN S1 / S1 Pro"]
+  },
+  {
+    "name": "An ender3-s1 cartesian is not an FLSUN S1",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "fans": ["fan"],
+      "hostname": "ender3-s1",
+      "printer_objects": ["bed_mesh", "probe"],
+      "steppers": ["stepper_x", "stepper_y", "stepper_z"],
+      "kinematics": "cartesian",
+      "objects_reported": true,
+      "mcu": "stm32f103xe",
+      "mcu_list": ["stm32f103xe"]
+    },
+    "not": ["FLSUN S1 / S1 Pro"]
+  },
+  {
+    "name": "An ender3-s1 hostname alone is not an FLSUN S1",
+    "hardware": {
+      "hostname": "ender3-s1"
+    },
+    "not": ["FLSUN S1 / S1 Pro"]
+  },
+  {
+    "name": "A cartesian with a drying box heater is not an FLSUN S1",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed", "heater_generic drying_box"],
+      "fans": ["fan"],
+      "hostname": "printer",
+      "printer_objects": ["bed_mesh", "heater_generic drying_box"],
+      "steppers": ["stepper_x", "stepper_y", "stepper_z"],
+      "kinematics": "cartesian",
+      "objects_reported": true
+    },
+    "not": ["FLSUN S1 / S1 Pro"]
+  },
+  {
+    "name": "A kobra_s1 corexy keeps its Anycubic verdict",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "fans": ["fan"],
+      "hostname": "kobra_s1",
+      "printer_objects": ["bed_mesh", "filament_tracker"],
+      "steppers": ["stepper_x", "stepper_y", "stepper_z"],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "type_name": "Anycubic Kobra"
+  },
+  {
+    "name": "A plain 5M that reported no chamber light is not the Pro",
+    "note": "The light is the only hardware between the two (#1498)",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["tvocValue"],
+      "fans": ["fan", "fan_generic exhaust_fan"],
+      "leds": [],
+      "hostname": "flashforge-ad5m",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor weightValue"],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "type_name": "FlashForge Adventurer 5M",
+    "autosave": true,
+    "runner_not_contains": ["Adventurer 5M Pro"]
+  },
+  {
+    "name": "An unreported object list says nothing about the light",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["tvocValue"],
+      "fans": ["fan", "fan_generic exhaust_fan"],
+      "leds": [],
+      "hostname": "flashforge-ad5m-pro",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor weightValue"],
+      "kinematics": "corexy",
+      "objects_reported": false
+    },
+    "expect": "FlashForge Adventurer 5M Pro"
+  },
+  {
+    "name": "A reported list with no light overrules a Pro hostname",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["tvocValue"],
+      "fans": ["fan", "fan_generic exhaust_fan"],
+      "leds": [],
+      "hostname": "flashforge-ad5m-pro",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor weightValue"],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "expect": "FlashForge Adventurer 5M"
+  },
+  {
+    "name": "A Pro that reports its chamber light stays a Pro",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["tvocValue"],
+      "fans": ["fan", "fan_generic exhaust_fan"],
+      "leds": ["led chamber_light"],
+      "hostname": "flashforge-ad5m-pro",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor weightValue", "led chamber_light"],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "expect": "FlashForge Adventurer 5M Pro",
+    "autosave": true
+  },
+  {
+    "name": "A ForgeX Pro is separated from plain ForgeX by its chamber light",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["tvocValue"],
+      "fans": ["fan", "fan_generic exhaust_fan"],
+      "leds": ["led chamber_led"],
+      "hostname": "flashforge-ad5m-pro",
+      "printer_objects": ["extruder", "heater_bed", "mod_params", "gcode_macro SUPPORT_FORGE_X", "led chamber_led"],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "expect": "FlashForge Adventurer 5M Pro (ForgeX)",
+    "runner_not_contains": ["Adventurer 5M (ForgeX)"]
+  },
+  {
+    "name": "A K1 whose macros only mention the box is a plain K1",
+    "note": "The CFS entries require the object \"box\" exactly (#1498)",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["temperature_sensor chamber_temp", "temperature_fan chamber_fan"],
+      "fans": ["temperature_fan chamber_fan", "heater_fan hotend_fan"],
+      "hostname": "k1",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor chamber_temp", "temperature_fan chamber_fan", "fan_feedback", "gcode_macro BOX_UNLOAD"],
+      "kinematics": "corexy",
+      "mcu": "stm32h723xx",
+      "objects_reported": true
+    },
+    "type_name": "Creality K1"
+  },
+  {
+    "name": "The CFS box narrows to the range and hostname k1 names the K1",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["temperature_sensor chamber_temp", "temperature_fan chamber_fan"],
+      "fans": ["temperature_fan chamber_fan", "heater_fan hotend_fan"],
+      "hostname": "k1",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor chamber_temp", "temperature_fan chamber_fan", "fan_feedback", "box", "gcode_macro BOX_UNLOAD"],
+      "kinematics": "corexy",
+      "mcu": "stm32h723xx",
+      "objects_reported": true
+    },
+    "expect": "Creality K1 (with CFS)"
+  },
+  {
+    "name": "A k1c hostname rules the plain K1 entries out",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["temperature_sensor chamber_temp", "temperature_fan chamber_fan"],
+      "fans": ["temperature_fan chamber_fan", "heater_fan hotend_fan"],
+      "hostname": "k1c",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor chamber_temp", "temperature_fan chamber_fan", "fan_feedback", "box", "gcode_macro BOX_UNLOAD"],
+      "kinematics": "corexy",
+      "mcu": "stm32h723xx",
+      "objects_reported": true
+    },
+    "expect": "Creality K1C (with CFS)"
+  },
+  {
+    "name": "A k1-max hostname rules the plain K1 entries out",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["temperature_sensor chamber_temp", "temperature_fan chamber_fan"],
+      "fans": ["temperature_fan chamber_fan", "heater_fan hotend_fan"],
+      "hostname": "creality-k1-max",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor chamber_temp", "temperature_fan chamber_fan", "fan_feedback", "box", "gcode_macro BOX_UNLOAD"],
+      "kinematics": "corexy",
+      "mcu": "stm32h723xx",
+      "objects_reported": true
+    },
+    "expect": "Creality K1 Max (with CFS)"
+  },
+  {
+    "name": "A k1se hostname is never a plain K1",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "sensors": ["temperature_sensor chamber_temp", "temperature_fan chamber_fan"],
+      "fans": ["temperature_fan chamber_fan", "heater_fan hotend_fan"],
+      "hostname": "k1se",
+      "printer_objects": ["extruder", "heater_bed", "temperature_sensor chamber_temp", "temperature_fan chamber_fan", "fan_feedback", "box", "gcode_macro BOX_UNLOAD"],
+      "kinematics": "corexy",
+      "mcu": "stm32h723xx",
+      "objects_reported": true
+    },
+    "not": ["Creality K1", "Creality K1 (with CFS)"]
+  },
+  {
+    "name": "A T1 Pro whose enclosure light is t1_box_light",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "localhost",
+      "printer_objects": ["t1_box_light", "bed_mesh", "probe"],
+      "kinematics": "delta"
+    },
+    "type_name": "FLSUN T1 Pro",
+    "autosave": true
+  },
+  {
+    "name": "A nameless corexy of Plus 5 size is not saved as a Plus 5",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "steppers": ["stepper_x", "stepper_y", "stepper_z", "stepper_z1"],
+      "kinematics": "corexy",
+      "build_volume": {
+        "x_min": -7,
+        "x_max": 326,
+        "y_min": -5,
+        "y_max": 340,
+        "z_max": 300
+      },
+      "objects_reported": true
+    },
+    "not": ["Qidi Plus 5"],
+    "autosave": false
+  },
+  {
+    "name": "A Centauri Carbon on COSMOS identifies as itself",
+    "capture": "elegoo_centauri_carbon",
+    "expect": "Elegoo Centauri Carbon",
+    "autosave": true
+  },
+  {
+    "name": "Centauri Carbon 2 hostname centauri-carbon-2",
+    "hardware": {
+      "hostname": "centauri-carbon-2",
+      "objects_reported": true
+    },
+    "expect": "Elegoo Centauri Carbon 2"
+  },
+  {
+    "name": "Centauri Carbon 2 hostname elegoo_centauri_carbon_2",
+    "hardware": {
+      "hostname": "elegoo_centauri_carbon_2",
+      "objects_reported": true
+    },
+    "expect": "Elegoo Centauri Carbon 2"
+  },
+  {
+    "name": "Centauri Carbon 2 hostname CentauriCarbon2",
+    "hardware": {
+      "hostname": "CentauriCarbon2",
+      "objects_reported": true
+    },
+    "expect": "Elegoo Centauri Carbon 2"
+  },
+  {
+    "name": "M191 alone cannot make a printer a Qidi",
+    "note": "M191 says the machine has a chamber, not who made it",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "fans": ["fan"],
+      "hostname": "klipper",
+      "printer_objects": ["bed_mesh", "exclude_object", "temperature_sensor chamber", "gcode_macro M191", "gcode_macro PRINT_START", "gcode_macro PRINT_END"],
+      "steppers": ["stepper_x", "stepper_y", "stepper_z"],
+      "kinematics": "corexy",
+      "objects_reported": true,
+      "sensors": ["temperature_sensor chamber"]
+    },
+    "not_contains": ["Qidi"]
+  },
+  {
+    "name": "Four extruders and FlashForge family signals are a Creator 5",
+    "note": "A bare AD5X has one extruder; its IFS objects outrank a tool count",
+    "hardware": {
+      "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
+      "kinematics": "corexy",
+      "objects_reported": true,
+      "hostname": "flashforge",
+      "printer_objects": ["temperature_sensor weightValue", "temperature_sensor weight"],
+      "cpu_arch": "MIPS Ingenic X2600"
+    },
+    "expect": "FlashForge Creator 5"
+  },
+  {
+    "name": "Four extruders on a generic host are a Creator 5",
+    "hardware": {
+      "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
+      "kinematics": "corexy",
+      "objects_reported": true,
+      "hostname": "workbench"
+    },
+    "expect": "FlashForge Creator 5"
+  },
+  {
+    "name": "One extruder keeps the FlashForge generics off the Creator 5",
+    "hardware": {
+      "heaters": ["extruder", "heater_bed"],
+      "hostname": "flashforge",
+      "printer_objects": ["temperature_sensor weightValue", "temperature_sensor weight"],
+      "kinematics": "corexy"
+    },
+    "not_contains": ["Creator 5"]
+  },
+  {
+    "name": "A chamber heater and motor_control on a K2 Plus name no Creator 5",
+    "capture": "creality_k2_plus",
+    "type_name": "Creality K2 Plus",
+    "not_contains": ["Creator 5"],
+    "runner_not_contains": ["Creator 5"]
+  },
+  {
+    "name": "A Nebula Pad retrofit lands on the Ender family, never an AD5X",
+    "note": "FlashForge and the Nebula Pad share the MIPS Ingenic host; the pad ships on several Enders",
+    "capture": "creality_ender3_pro_nebula_pad",
+    "detected": true,
+    "family": "Creality Ender",
+    "runner_family": "Creality Ender",
+    "autosave": false
   }
 ]

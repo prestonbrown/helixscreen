@@ -31,10 +31,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <initializer_list>
 #include <memory>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -42,6 +42,30 @@
 using TA = helix::ui::FilamentPanelTestAccess;
 
 namespace {
+
+/// Discovery lands with these objects under this chamber heater assignment.
+void discover(helix::PrinterState& state, MoonrakerClientMock& client,
+              const char* heater_assignment, const std::vector<const char*>& objects) {
+    helix::SettingsManager::instance().set_chamber_heater_assignment(heater_assignment);
+    helix::PrinterDiscovery hw;
+    nlohmann::json list = nlohmann::json::array();
+    for (const char* object : objects) {
+        list.push_back(object);
+    }
+    hw.parse_objects(list);
+    state.set_hardware(std::move(hw));
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    client.clear_gcode_script_history();
+}
+
+bool sent(const MoonrakerClientMock& client, const std::string& fragment) {
+    for (const auto& gcode : client.gcode_script_history()) {
+        if (gcode.find(fragment) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
 
 /// A FilamentPanel over a mock printer, so the gcode Cool Down sends is observable.
 struct ChamberPanelHarness {
@@ -64,37 +88,12 @@ struct ChamberPanelHarness {
         ToolState::instance().deinit_subjects();
         helix::SettingsManager::instance().set_chamber_heater_assignment("auto");
     }
-
-    /// Discovery lands with these objects under this chamber heater assignment.
-    void discover(const char* heater_assignment, std::initializer_list<const char*> objects) {
-        helix::SettingsManager::instance().set_chamber_heater_assignment(heater_assignment);
-        helix::PrinterDiscovery hw;
-        nlohmann::json list = nlohmann::json::array();
-        for (const char* object : objects) {
-            list.push_back(object);
-        }
-        hw.parse_objects(list);
-        state.set_hardware(std::move(hw));
-        state.set_klippy_state_sync(helix::KlippyState::READY);
-        client.clear_gcode_script_history();
-    }
-
-    bool sent(const std::string& fragment) const {
-        for (const auto& gcode : client.gcode_script_history()) {
-            if (gcode.find(fragment) != std::string::npos) {
-                return true;
-            }
-        }
-        return false;
-    }
 };
 
 /// A FilamentPanel with the REAL shipped presets/k2.json applied to a real
 /// Config, so Cool Down's gcode reflects the preset's persisted
 /// default_macros.cooldown the way an installed printer's does, not just
-/// FilamentPanel's own in-memory fallback (which `cfg->get_macro()` only ever
-/// reaches when no printer profile has been created, i.e. never in the field).
-/// Local to this file, like VariantPresetFixture in test_printer_detector.cpp.
+/// FilamentPanel's own in-memory fallback.
 struct K2PresetCooldownHarness {
     helix::Config config;
     std::string temp_dir;
@@ -174,28 +173,6 @@ struct K2PresetCooldownHarness {
             unsetenv("HELIX_DATA_DIR");
         }
     }
-
-    void discover(const char* heater_assignment, std::initializer_list<const char*> objects) {
-        helix::SettingsManager::instance().set_chamber_heater_assignment(heater_assignment);
-        helix::PrinterDiscovery hw;
-        nlohmann::json list = nlohmann::json::array();
-        for (const char* object : objects) {
-            list.push_back(object);
-        }
-        hw.parse_objects(list);
-        state.set_hardware(std::move(hw));
-        state.set_klippy_state_sync(helix::KlippyState::READY);
-        client.clear_gcode_script_history();
-    }
-
-    bool sent(const std::string& fragment) const {
-        for (const auto& gcode : client.gcode_script_history()) {
-            if (gcode.find(fragment) != std::string::npos) {
-                return true;
-            }
-        }
-        return false;
-    }
 };
 
 /// The first preset slot whose material asks for a heated chamber.
@@ -211,104 +188,84 @@ int first_slot_with_chamber_temp() {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Cool Down turns off the chamber heater PrinterState resolved",
-                 "[filament][chamber]") {
-    ChamberPanelHarness h;
-
-    SECTION("an assigned heater no chamber keyword names") {
-        h.discover("heater_generic ptc_heater",
-                   {"heater_generic ptc_heater", "extruder", "heater_bed"});
-        TA::handle_cooldown(*h.panel);
-
-        REQUIRE(h.sent("HEATER=heater_bed TARGET=0"));
-        CHECK(h.sent("HEATER=ptc_heater TARGET=0"));
-    }
-    SECTION("never a heater the printer is set not to use") {
-        h.discover("none", {"heater_generic chamber", "extruder", "heater_bed"});
-        TA::handle_cooldown(*h.panel);
-
-        REQUIRE(h.sent("HEATER=heater_bed TARGET=0"));
-        CHECK_FALSE(h.sent("HEATER=chamber TARGET=0"));
-    }
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A material's chamber temperature targets only the chamber heater PrinterState "
-                 "resolved",
+                 "Cool Down and a material's chamber target use the heater PrinterState resolved",
                  "[filament][chamber]") {
     const int slot = first_slot_with_chamber_temp();
     REQUIRE(slot >= 0);
     const auto material = filament::find_material(helix::presets::name(slot));
     REQUIRE(material);
+    struct Row {
+        const char* assignment;
+        const char* object;
+        const char* heater;
+        bool used;
+    };
+    const Row row = GENERATE(values<Row>({
+        // An assigned heater no chamber keyword names.
+        {"heater_generic ptc_heater", "heater_generic ptc_heater", "ptc_heater", true},
+        // Never a heater the printer is set not to use.
+        {"none", "heater_generic chamber", "chamber", false},
+    }));
+    CAPTURE(row.assignment);
     ChamberPanelHarness h;
+    discover(h.state, h.client, row.assignment, {row.object, "extruder", "heater_bed"});
 
-    SECTION("an assigned heater no chamber keyword names") {
-        h.discover("heater_generic ptc_heater",
-                   {"heater_generic ptc_heater", "extruder", "heater_bed"});
-        h.panel->set_material(slot);
+    TA::handle_cooldown(*h.panel);
+    REQUIRE(sent(h.client, "HEATER=heater_bed TARGET=0"));
+    CHECK(sent(h.client, std::string("HEATER=") + row.heater + " TARGET=0") == row.used);
 
-        CHECK(TA::chamber_target(*h.panel) ==
-              helix::temperature_rules::degrees_to_deci(material->chamber_temp_c));
+    h.panel->set_material(slot);
+    int nozzle_target = 0;
+    h.panel->get_temp(nullptr, &nozzle_target);
+    REQUIRE(nozzle_target == material->nozzle_recommended());
+    CHECK(TA::chamber_target(*h.panel) ==
+          (row.used ? helix::temperature_rules::degrees_to_deci(material->chamber_temp_c) : 0));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Cool Down under the shared k2 preset heats down only what the printer has",
+                 "[filament][chamber][presets]") {
+    struct Row {
+        const char* name;
+        std::vector<const char*> objects;
+        const char* saved_macro; ///< a user edit made after the preset installed
+        std::vector<const char*> sent_lines;
+        const char* never;
+    };
+    const Row row = GENERATE(values<Row>({
+        // Base K2: chamber_fan is its only chamber object (docs/devel/CHAMBER_HEATER.md).
+        {"base K2",
+         {"temperature_fan chamber_fan", "temperature_sensor chamber_temp", "extruder",
+          "heater_bed"},
+         nullptr,
+         {"HEATER=extruder TARGET=0", "HEATER=heater_bed TARGET=0"},
+         "chamber_heater"},
+        {"K2 Plus",
+         {"heater_generic chamber_heater", "extruder", "heater_bed"},
+         nullptr,
+         {"HEATER=extruder TARGET=0", "HEATER=heater_bed TARGET=0",
+          "HEATER=chamber_heater TARGET=0"},
+         nullptr},
+        {"user's own macro",
+         {"heater_generic chamber_heater", "extruder", "heater_bed"},
+         "MY_CUSTOM_COOLDOWN_MACRO",
+         {"MY_CUSTOM_COOLDOWN_MACRO"},
+         "HEATER="},
+    }));
+    CAPTURE(row.name);
+    K2PresetCooldownHarness h;
+    if (row.saved_macro) {
+        helix::ConfigTestAccess::data(
+            h.config)["printers"]["default"]["default_macros"]["cooldown"] = row.saved_macro;
     }
-    SECTION("never a heater the printer is set not to use") {
-        h.discover("none", {"heater_generic chamber", "extruder", "heater_bed"});
-        h.panel->set_material(slot);
+    discover(h.state, h.client, "auto", row.objects);
+    TA::handle_cooldown(*h.panel);
 
-        int nozzle_target = 0;
-        h.panel->get_temp(nullptr, &nozzle_target);
-        // set_material ran for this material.
-        REQUIRE(nozzle_target == material->nozzle_recommended());
-        CHECK(TA::chamber_target(*h.panel) == 0);
+    for (const char* line : row.sent_lines) {
+        CAPTURE(line);
+        CHECK(sent(h.client, line));
     }
-}
-
-// The shared k2 preset's cooldown macro and a family member without the
-// heater it assumes
-
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "Cool Down on a base K2 never addresses the chamber heater the shared k2 preset assumes",
-    "[filament][chamber][presets]") {
-    K2PresetCooldownHarness h;
-
-    // Real base K2 shape: no heater_generic chamber_heater object; chamber_fan
-    // is the only chamber-related object Klipper reports (docs/devel/CHAMBER_HEATER.md).
-    h.discover("auto", {"temperature_fan chamber_fan", "temperature_sensor chamber_temp",
-                        "extruder", "heater_bed"});
-    TA::handle_cooldown(*h.panel);
-
-    REQUIRE(h.sent("HEATER=extruder TARGET=0"));
-    REQUIRE(h.sent("HEATER=heater_bed TARGET=0"));
-    CHECK_FALSE(h.sent("chamber_heater"));
-}
-
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "Cool Down on a K2 Plus still turns off its chamber heater via the shared k2 preset",
-    "[filament][chamber][presets]") {
-    K2PresetCooldownHarness h;
-
-    h.discover("auto", {"heater_generic chamber_heater", "extruder", "heater_bed"});
-    TA::handle_cooldown(*h.panel);
-
-    REQUIRE(h.sent("HEATER=extruder TARGET=0"));
-    REQUIRE(h.sent("HEATER=heater_bed TARGET=0"));
-    CHECK(h.sent("HEATER=chamber_heater TARGET=0"));
-}
-
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "Cool Down runs a user-customized macro verbatim, even with a resolved chamber heater",
-    "[filament][chamber][presets]") {
-    K2PresetCooldownHarness h;
-
-    // A user edited their Cool Down macro after the k2 preset installed it.
-    helix::ConfigTestAccess::data(h.config)["printers"]["default"]["default_macros"]["cooldown"] =
-        "MY_CUSTOM_COOLDOWN_MACRO";
-
-    h.discover("auto", {"heater_generic chamber_heater", "extruder", "heater_bed"});
-    TA::handle_cooldown(*h.panel);
-
-    CHECK(h.sent("MY_CUSTOM_COOLDOWN_MACRO"));
-    CHECK_FALSE(h.sent("HEATER="));
+    if (row.never)
+        CHECK_FALSE(sent(h.client, row.never));
 }

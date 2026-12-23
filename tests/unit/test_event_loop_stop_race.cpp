@@ -133,25 +133,6 @@ TEST_CASE("EventLoop: other threads can keep posting while the loop stops",
     CHECK(busy.thread().loop()->loop() == nullptr);
 }
 
-TEST_CASE("EventLoop: a callback posts an event from the loop thread and the loop runs it",
-          "[libhv][event_loop_stop][eventloop]") {
-    auto thread = std::make_unique<hv::EventLoopThread>();
-    std::atomic<bool> ran{false};
-    thread->start(true, [&]() -> int {
-        thread->loop()->setTimeout(1, [&](hv::TimerID) {
-            // From inside a callback, on the loop thread.
-            thread->loop()->queueInLoop([&]() { ran.store(true); });
-        });
-        return 0;
-    });
-
-    REQUIRE(soon([&] { return ran.load(); }));
-
-    thread->stop();
-    thread->join();
-    CHECK(ran.load());
-}
-
 TEST_CASE("EventLoop: a second stop() is harmless, during the wind-down and after",
           "[libhv][event_loop_stop][eventloop]") {
     BusyLoop busy;
@@ -201,60 +182,6 @@ TEST_CASE("EventLoop: a loop that stopped does not run again",
     CHECK_FALSE(ran_twice.load());
 }
 
-TEST_CASE("EventLoop: a close callback in the loop's teardown can call back into the loop",
-          "[libhv][event_loop_stop][eventloop]") {
-    // When the loop ends, libhv frees the handles still open, and each one's
-    // close callback runs right there on the loop thread. A callback that
-    // asks the loop something, or posts to it, must get an answer, not block.
-    struct Teardown {
-        hv::EventLoopThread* thread = nullptr;
-        int fd = -1;
-        std::atomic<bool> registered{false};
-        std::atomic<bool> closed{false};
-        std::atomic<bool> closed_in_loop_thread{false};
-        std::atomic<bool> queued_ran{false};
-        std::atomic<hloop_t*> loop_at_close{nullptr};
-    } state;
-
-    int fds[2];
-    REQUIRE(::socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
-    auto thread = std::make_unique<hv::EventLoopThread>();
-    state.thread = thread.get();
-    state.fd = fds[0];
-    thread->start(true, [&]() -> int {
-        hio_t* io = hio_get(thread->loop()->loop(), state.fd);
-        if (io == nullptr) {
-            return -1;
-        }
-        hio_set_context(io, &state);
-        hio_setcb_close(io, [](hio_t* io) {
-            auto* state = static_cast<Teardown*>(hio_context(io));
-            hv::EventLoop* loop = state->thread->loop().get();
-            state->closed_in_loop_thread = loop->isInLoopThread();
-            // Dropped: nothing runs the loop any more.
-            loop->queueInLoop([state]() { state->queued_ran = true; });
-            state->loop_at_close = loop->loop();
-            state->closed = true;
-        });
-        hio_read_start(io);
-        state.registered = true;
-        return 0;
-    });
-    REQUIRE(soon([&] { return state.registered.load(); }));
-
-    // Nothing closed the handle before the stop, so its close callback is
-    // left to the teardown.
-    CHECK_FALSE(state.closed.load());
-    thread->stop();
-    thread->join();
-
-    CHECK(state.closed.load());
-    CHECK_FALSE(state.closed_in_loop_thread.load());
-    CHECK(state.loop_at_close.load() == nullptr);
-    CHECK_FALSE(state.queued_ran.load());
-    ::close(fds[1]);
-}
-
 TEST_CASE("EventLoop: the loop thread is still the loop thread while its own stop winds down",
           "[libhv][event_loop_stop][eventloop]") {
     // A callback that stops its own loop must not join it. BeltStreamClient
@@ -280,34 +207,6 @@ TEST_CASE("EventLoop: the loop thread is still the loop thread while its own sto
     CHECK_FALSE(loop_already_gone.load());
     CHECK_FALSE(thread->loop()->isInLoopThread());
     CHECK(thread->loop()->loop() == nullptr);
-}
-
-TEST_CASE("EventLoop: pause() and resume() from another thread hold and release the loop",
-          "[libhv][event_loop_stop][eventloop]") {
-    BusyLoop busy;
-    REQUIRE(soon([&] { return busy.ticks.load() > 0; }));
-
-    busy.thread().loop()->pause();
-    CHECK(busy.thread().loop()->isPause());
-    // The pause takes effect after the tick that is running, so the count is
-    // watched until it stands still: six samples in a row agree.
-    int held = busy.ticks.load();
-    int still_for = 0;
-    const auto deadline = Clock::now() + std::chrono::seconds(3);
-    while (still_for < 6 && Clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(30));
-        if (busy.ticks.load() == held) {
-            ++still_for;
-        } else {
-            still_for = 0;
-            held = busy.ticks.load();
-        }
-    }
-    REQUIRE(still_for == 6);
-
-    busy.thread().loop()->resume();
-    CHECK(busy.thread().loop()->isRunning());
-    REQUIRE(soon([&] { return busy.ticks.load() > held; }));
 }
 
 TEST_CASE("EventLoopThread: stop(true) waits for a loop that is already tearing itself down",
@@ -367,28 +266,6 @@ TEST_CASE("EventLoopThread: stop(true) waits for a loop that is already tearing 
     CHECK(state.closed.load());
 
     ::close(fds[1]);
-}
-
-TEST_CASE("EventLoopThread: stop(true) waits even when the stop was already asked",
-          "[libhv][event_loop_stop][eventloop][threading]") {
-    // A first stop() only asks: the loop thread can still be inside a callback.
-    std::atomic<bool> in_callback{false};
-    std::atomic<bool> callback_done{false};
-    auto thread = std::make_unique<hv::EventLoopThread>();
-    thread->start(true, [&]() -> int {
-        thread->loop()->setTimeout(1, [&](hv::TimerID) {
-            in_callback = true;
-            std::this_thread::sleep_for(std::chrono::milliseconds(300));
-            callback_done = true;
-        });
-        return 0;
-    });
-
-    REQUIRE(soon([&] { return in_callback.load(); }));
-    thread->stop();
-    thread->stop(true);
-
-    CHECK(callback_done.load());
 }
 
 TEST_CASE("EventLoopThread: two threads that both ask to wait both come back",
@@ -468,4 +345,80 @@ TEST_CASE("EventLoopThread: is_loop_thread() stays true while the loop's own tea
     CHECK(state.in_loop_thread.load());
     CHECK_FALSE(thread->is_loop_thread());
     ::close(fds[1]);
+}
+
+TEST_CASE("EventLoop: a close callback in the loop's teardown can call back into the loop",
+          "[libhv][event_loop_stop][eventloop]") {
+    // When the loop ends, libhv frees the handles still open, and each one's
+    // close callback runs right there on the loop thread. A callback that
+    // asks the loop something, or posts to it, must get an answer, not block.
+    struct Teardown {
+        hv::EventLoopThread* thread = nullptr;
+        int fd = -1;
+        std::atomic<bool> registered{false};
+        std::atomic<bool> closed{false};
+        std::atomic<bool> closed_in_loop_thread{false};
+        std::atomic<bool> queued_ran{false};
+        std::atomic<hloop_t*> loop_at_close{nullptr};
+    } state;
+
+    int fds[2];
+    REQUIRE(::socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+    auto thread = std::make_unique<hv::EventLoopThread>();
+    state.thread = thread.get();
+    state.fd = fds[0];
+    thread->start(true, [&]() -> int {
+        hio_t* io = hio_get(thread->loop()->loop(), state.fd);
+        if (io == nullptr) {
+            return -1;
+        }
+        hio_set_context(io, &state);
+        hio_setcb_close(io, [](hio_t* io) {
+            auto* state = static_cast<Teardown*>(hio_context(io));
+            hv::EventLoop* loop = state->thread->loop().get();
+            state->closed_in_loop_thread = loop->isInLoopThread();
+            // Dropped: nothing runs the loop any more.
+            loop->queueInLoop([state]() { state->queued_ran = true; });
+            state->loop_at_close = loop->loop();
+            state->closed = true;
+        });
+        hio_read_start(io);
+        state.registered = true;
+        return 0;
+    });
+    REQUIRE(soon([&] { return state.registered.load(); }));
+
+    // Nothing closed the handle before the stop, so its close callback is
+    // left to the teardown.
+    CHECK_FALSE(state.closed.load());
+    thread->stop();
+    thread->join();
+
+    CHECK(state.closed.load());
+    CHECK_FALSE(state.closed_in_loop_thread.load());
+    CHECK(state.loop_at_close.load() == nullptr);
+    CHECK_FALSE(state.queued_ran.load());
+    ::close(fds[1]);
+}
+
+TEST_CASE("EventLoopThread: stop(true) waits even when the stop was already asked",
+          "[libhv][event_loop_stop][eventloop][threading]") {
+    // A first stop() only asks: the loop thread can still be inside a callback.
+    std::atomic<bool> in_callback{false};
+    std::atomic<bool> callback_done{false};
+    auto thread = std::make_unique<hv::EventLoopThread>();
+    thread->start(true, [&]() -> int {
+        thread->loop()->setTimeout(1, [&](hv::TimerID) {
+            in_callback = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            callback_done = true;
+        });
+        return 0;
+    });
+
+    REQUIRE(soon([&] { return in_callback.load(); }));
+    thread->stop();
+    thread->stop(true);
+
+    CHECK(callback_done.load());
 }

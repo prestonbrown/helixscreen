@@ -122,11 +122,14 @@ void count_dismissal(const UiRequest&) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState asks about an unclaimed toolhead once per occurrence",
+TEST_CASE_METHOD(LVGLTestFixture, "AmsState prompts once per occurrence and closes a stale one",
                  "[ams][unclaimed_toolhead]") {
     g_prompts = 0;
-    const UiRequestHandler previous =
+    g_dismissals = 0;
+    const UiRequestHandler previous_offer =
         set_ui_request_handler(UiRequestKind::OfferUnclaimedToolheadAsBypass, count_prompt);
+    const UiRequestHandler previous_dismiss =
+        set_ui_request_handler(UiRequestKind::DismissUnclaimedToolheadPrompt, count_dismissal);
     {
         test::RegisteredBackend<UnclaimedHeadMock> reg;
         REQUIRE(reg->get_system_info().supports_bypass);
@@ -140,6 +143,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState asks about an unclaimed toolhead onc
         AmsStateTestAccess::end_unclaimed_toolhead_grace(ams);
         ams.sync_from_backend();
         CHECK(g_prompts == 1);
+        CHECK(ams.unclaimed_toolhead_now());
         ams.sync_from_backend();
         ams.unclaimed_toolhead_prompt_closed();
         ams.sync_from_backend();
@@ -150,50 +154,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState asks about an unclaimed toolhead onc
         reg->unclaimed_ = true;
         ams.sync_from_backend();
         CHECK(g_prompts == 2);
-        ams.unclaimed_toolhead_prompt_closed();
-    }
-    set_ui_request_handler(UiRequestKind::OfferUnclaimedToolheadAsBypass, previous);
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState never asks mid-load", "[ams][unclaimed_toolhead]") {
-    g_prompts = 0;
-    const UiRequestHandler previous =
-        set_ui_request_handler(UiRequestKind::OfferUnclaimedToolheadAsBypass, count_prompt);
-    {
-        // A load trips the toolhead sensor before the backend names the lane.
-        test::RegisteredBackend<UnclaimedHeadMock> reg;
-        auto& ams = AmsState::instance();
-        AmsStateTestAccess::end_unclaimed_toolhead_grace(ams);
-        reg->unclaimed_ = true;
-        reg->action_ = AmsAction::LOADING;
-        for (int i = 0; i < 3; ++i) {
-            ams.sync_from_backend();
-        }
-        CHECK(g_prompts == 0);
-        ams.unclaimed_toolhead_prompt_closed();
-    }
-    set_ui_request_handler(UiRequestKind::OfferUnclaimedToolheadAsBypass, previous);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState closes a stale prompt and its actions re-check",
-                 "[ams][unclaimed_toolhead]") {
-    g_prompts = 0;
-    g_dismissals = 0;
-    const UiRequestHandler previous_offer =
-        set_ui_request_handler(UiRequestKind::OfferUnclaimedToolheadAsBypass, count_prompt);
-    const UiRequestHandler previous_dismiss =
-        set_ui_request_handler(UiRequestKind::DismissUnclaimedToolheadPrompt, count_dismissal);
-    {
-        test::RegisteredBackend<UnclaimedHeadMock> reg;
-        auto& ams = AmsState::instance();
-        AmsStateTestAccess::end_unclaimed_toolhead_grace(ams);
-        reg->unclaimed_ = true;
-        ams.sync_from_backend();
-        REQUIRE(g_prompts == 1);
-        CHECK(ams.unclaimed_toolhead_now());
-
-        // A lane loads while the prompt is up: it closes, and a tap that
-        // still lands acts on nothing.
+        // A lane loads while the prompt is up: it closes, and a late tap acts on nothing.
         reg->unclaimed_ = false;
         ams.sync_from_backend();
         CHECK(g_dismissals == 1);

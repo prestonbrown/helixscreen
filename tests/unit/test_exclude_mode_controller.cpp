@@ -120,27 +120,20 @@ TEST_CASE_METHOD(ExcludeModeFixture,
     CHECK(lv_obj_find_by_name(card, "plate_area") == nullptr);
 }
 
-TEST_CASE_METHOD(ExcludeModeFixture, "In toggle mode a picked row still reaches the host",
+TEST_CASE_METHOD(ExcludeModeFixture, "A picked row reaches the host; excluded ones only in toggle",
                  "[exclude_mode][pre_start_exclude]") {
-    show(ExcludeTapMode::Toggle);
+    const bool toggle = GENERATE(true, false);
+    CAPTURE(toggle);
+    show(toggle ? ExcludeTapMode::Toggle : ExcludeTapMode::ExcludeOnly);
     objects.set_excluded_objects({"B"});
     settle();
     const auto r = rows();
     REQUIRE(r.size() == 3);
-    CHECK(lv_obj_is_clickable(r[1]));
-    lv_obj_send_event(r[1], LV_EVENT_CLICKED, nullptr);
-    REQUIRE(taps.size() == 1);
-    CHECK(taps[0] == "B");
-}
-
-TEST_CASE_METHOD(ExcludeModeFixture, "In exclude-only mode an excluded row takes no tap",
-                 "[exclude_mode][pre_start_exclude]") {
-    show(ExcludeTapMode::ExcludeOnly);
-    objects.set_excluded_objects({"B"});
-    settle();
-    const auto r = rows();
-    REQUIRE(r.size() == 3);
-    CHECK_FALSE(lv_obj_is_clickable(r[1]));
+    CHECK(lv_obj_is_clickable(r[1]) == toggle);
+    if (toggle) {
+        lv_obj_send_event(r[1], LV_EVENT_CLICKED, nullptr);
+        CHECK(taps == std::vector<std::string>{"B"});
+    }
 }
 
 TEST_CASE_METHOD(ExcludeModeFixture,

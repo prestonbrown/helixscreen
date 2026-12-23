@@ -23,137 +23,105 @@
 using helix::PrintStartParams;
 using namespace helix::print_start;
 
-TEST_CASE("tools: index is the G-code tool, value the 1-based slot", "[print_start_params][2033]") {
-    CHECK(tool_slot_params({{0, 2}, {2, 1}}) == PrintStartParams{{"tools", "2,,1"}});
-    CHECK(tool_slot_params({{0, 2}, {1, 1}}) == PrintStartParams{{"tools", "2,1"}});
+TEST_CASE("tools: one entry per G-code tool, its 1-based slot or empty",
+          "[print_start_params][2033]") {
+    struct Row {
+        std::map<int, int> mapped;
+        const char* tools; ///< nullptr sends no parameter
+    };
+    const Row rows[] = {
+        {{{0, 2}, {2, 1}}, "2,,1"},
+        {{{0, 2}, {1, 1}}, "2,1"},
+        {{{1, 3}}, ",3"},
+        {{{0, 1}, {3, 4}}, "1,,,4"},
+        {{{0, 0}, {1, 2}}, ",2"}, // a slot below 1 names no slot
+        {{}, nullptr},
+        {{{0, 0}, {-1, 2}}, nullptr},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.mapped);
+        CHECK(tool_slot_params(row.mapped) ==
+              (row.tools ? PrintStartParams{{"tools", row.tools}} : PrintStartParams{}));
+    }
 }
 
-TEST_CASE("tools: a tool with no slot stays an empty entry", "[print_start_params][2033]") {
-    CHECK(tool_slot_params({{1, 3}}) == PrintStartParams{{"tools", ",3"}});
-    CHECK(tool_slot_params({{0, 1}, {3, 4}}) == PrintStartParams{{"tools", "1,,,4"}});
-    // A slot below 1 names no slot, so that tool stays empty too.
-    CHECK(tool_slot_params({{0, 0}, {1, 2}}) == PrintStartParams{{"tools", ",2"}});
-}
-
-TEST_CASE("tools: nothing mapped sends no parameter", "[print_start_params][2033]") {
-    CHECK(tool_slot_params({}).empty());
-    CHECK(tool_slot_params({{0, 0}, {-1, 2}}).empty());
-}
-
-TEST_CASE("only Z-Mod with its built-in AFC takes the tools map", "[print_start_params][2033]") {
-    helix::PrinterDiscovery zmod;
-    zmod.parse_objects(nlohmann::json::array({"AFC", "AFC_lane lane1", "zmod_color"}));
-    CHECK(takes_tool_slots(zmod));
-
-    // AFC=0, or a build older than the emulation: nothing says its Moonraker
-    // reads `tools`, so it keeps its own prompt.
-    helix::PrinterDiscovery plain;
-    plain.parse_objects(nlohmann::json::array({"zmod_color", "zmod_ifs"}));
-    CHECK_FALSE(takes_tool_slots(plain));
-
-    helix::PrinterDiscovery afclite;
-    afclite.parse_objects(
-        nlohmann::json::array({"AFC", "AFC_lane E0", "zmod_afclite", "zmod_color"}));
-    CHECK_FALSE(takes_tool_slots(afclite));
-
-    helix::PrinterDiscovery afc;
-    afc.parse_objects(nlohmann::json::array({"AFC", "AFC_lane lane1", "AFC_BoxTurtle Turtle_1"}));
-    CHECK_FALSE(takes_tool_slots(afc));
+TEST_CASE("the tools map goes to Z-Mod's built-in AFC or a Moonraker that advertises it",
+          "[print_start_params][2033]") {
+    struct Row {
+        std::vector<const char*> objects;
+        bool advertised;
+        bool takes;
+    };
+    const Row rows[] = {
+        {{"AFC", "AFC_lane lane1", "zmod_color"}, false, true},
+        // AFC=0, or a build older than the emulation, keeps its own prompt.
+        {{"zmod_color", "zmod_ifs"}, false, false},
+        {{"AFC", "AFC_lane E0", "zmod_afclite", "zmod_color"}, false, false},
+        {{"AFC", "AFC_lane lane1", "AFC_BoxTurtle Turtle_1"}, false, false},
+        {{"zmod_color", "zmod_ifs"}, true, true},
+    };
+    for (const auto& row : rows) {
+        nlohmann::json objects = row.objects;
+        CAPTURE(objects.dump(), row.advertised);
+        helix::PrinterDiscovery hw;
+        // Discovery reads server.info before the object list; parsing keeps the flag.
+        hw.set_server_takes_print_start_tools(row.advertised);
+        hw.parse_objects(objects);
+        CHECK(hw.server_takes_print_start_tools() == row.advertised);
+        CHECK(takes_tool_slots(hw) == row.takes);
+    }
 }
 
 TEST_CASE("server.info's print_start_tools flag is read from zmod.features",
           "[print_start_params][2033]") {
-    using nlohmann::json;
-    CHECK(server_takes_tool_slots(
-        json{{"zmod", {{"features", json::array({"print_start_tools"})}}}}));
-    CHECK(server_takes_tool_slots(
-        json{{"zmod", {{"features", json::array({"other", "print_start_tools"})}}}}));
-
-    CHECK_FALSE(server_takes_tool_slots(json::object()));
-    CHECK_FALSE(server_takes_tool_slots(json{{"zmod", json::object()}}));
-    CHECK_FALSE(server_takes_tool_slots(json{{"zmod", {{"features", json::array()}}}}));
-    CHECK_FALSE(server_takes_tool_slots(json{{"zmod", {{"features", "print_start_tools"}}}}));
-    CHECK_FALSE(server_takes_tool_slots(json{{"zmod", {{"features", json::array({1, 2})}}}}));
-    CHECK_FALSE(server_takes_tool_slots(json{{"zmod", "print_start_tools"}}));
-    CHECK_FALSE(server_takes_tool_slots(json::array()));
-    // Only Z-Mod's own member counts.
-    CHECK_FALSE(server_takes_tool_slots(json{{"features", json::array({"print_start_tools"})}}));
-}
-
-TEST_CASE("a Moonraker advertising print_start_tools takes the map with AFC off",
-          "[print_start_params][2033]") {
-    helix::PrinterDiscovery ifs;
-    ifs.set_server_takes_print_start_tools(true);
-    // Discovery reads server.info before the object list; parsing keeps the flag.
-    ifs.parse_objects(nlohmann::json::array({"zmod_color", "zmod_ifs"}));
-    REQUIRE_FALSE(ifs.has_zmod_afc());
-    CHECK(takes_tool_slots(ifs));
-
-    helix::PrinterDiscovery quiet;
-    quiet.parse_objects(nlohmann::json::array({"zmod_color", "zmod_ifs"}));
-    CHECK_FALSE(quiet.server_takes_print_start_tools());
-    CHECK_FALSE(takes_tool_slots(quiet));
-}
-
-namespace {
-const helix::test::FakeMoonrakerClient::RpcCall*
-find_start(const helix::test::FakeMoonrakerClient& client) {
-    const auto it = std::find_if(client.rpc_calls.begin(), client.rpc_calls.end(),
-                                 [](const auto& c) { return c.method == "printer.print.start"; });
-    return it == client.rpc_calls.end() ? nullptr : &*it;
-}
-} // namespace
-
-TEST_CASE("printer.print.start carries the extra parameters beside the filename",
-          "[print_start_params][2033]") {
-    helix::test::FakeMoonrakerClient client;
-    MoonrakerJobAPI job(client);
-
-    SECTION("with tools") {
-        job.start_print("part.gcode", [] {}, [](const MoonrakerError&) {}, {{"tools", "2,,1"}});
-        const auto* start = find_start(client);
-        REQUIRE(start != nullptr);
-        CHECK(start->params["filename"] == "part.gcode");
-        CHECK(start->params["tools"] == "2,,1");
-    }
-
-    SECTION("without") {
-        job.start_print("part.gcode", [] {}, [](const MoonrakerError&) {});
-        const auto* start = find_start(client);
-        REQUIRE(start != nullptr);
-        CHECK(start->params == nlohmann::json{{"filename", "part.gcode"}});
+    const std::pair<const char*, bool> replies[] = {
+        {R"({"zmod":{"features":["print_start_tools"]}})", true},
+        {R"({"zmod":{"features":["other","print_start_tools"]}})", true},
+        {R"({})", false},
+        {R"({"zmod":{}})", false},
+        {R"({"zmod":{"features":[]}})", false},
+        {R"({"zmod":{"features":"print_start_tools"}})", false},
+        {R"({"zmod":{"features":[1,2]}})", false},
+        {R"({"zmod":"print_start_tools"})", false},
+        {R"([])", false},
+        {R"({"features":["print_start_tools"]})", false}, // only Z-Mod's own member counts
+    };
+    for (const auto& [reply, takes] : replies) {
+        CAPTURE(reply);
+        CHECK(server_takes_tool_slots(nlohmann::json::parse(reply)) == takes);
     }
 }
 
-TEST_CASE("the HelixPrint plugin's starts carry the extra parameters beside the copy",
-          "[print_start_params][2038]") {
-    helix::test::FakeMoonrakerClient client;
-    MoonrakerJobAPI job(client);
-    const std::string method = GENERATE(std::string("server.helix.print_modified"),
-                                        std::string("server.helix.print_edited"));
-    CAPTURE(method);
+TEST_CASE("every print start route carries the extra parameters beside the filename",
+          "[print_start_params][2033][2038]") {
+    const std::string method =
+        GENERATE(std::string("printer.print.start"), std::string("server.helix.print_modified"),
+                 std::string("server.helix.print_edited"));
     const bool with_tools = GENERATE(true, false);
-    CAPTURE(with_tools);
-    const helix::PrintStartParams extra =
-        with_tools ? helix::PrintStartParams{{"tools", "2,,1"}} : helix::PrintStartParams{};
+    CAPTURE(method, with_tools);
+    const PrintStartParams extra =
+        with_tools ? PrintStartParams{{"tools", "2,,1"}} : PrintStartParams{};
+    helix::test::FakeMoonrakerClient client;
+    MoonrakerJobAPI job(client);
+    const auto ignore = [](const MoonrakerError&) {};
 
-    if (method == "server.helix.print_modified") {
-        job.start_modified_print(
-            "part.gcode", ".helix_temp/part.gcode", {}, nullptr, [](const MoonrakerError&) {},
-            extra);
+    if (method == "printer.print.start") {
+        job.start_print("part.gcode", [] {}, ignore, extra);
+    } else if (method == "server.helix.print_modified") {
+        job.start_modified_print("part.gcode", ".helix_temp/part.gcode", {}, nullptr, ignore,
+                                 extra);
     } else {
-        job.start_edited_print(
-            "part.gcode", ".helix_temp/part.gcode", nlohmann::json::array(), {}, 0, nullptr,
-            [](const MoonrakerError&) {}, extra);
+        job.start_edited_print("part.gcode", ".helix_temp/part.gcode", nlohmann::json::array(), {},
+                               0, nullptr, ignore, extra);
     }
     const auto it = std::find_if(client.rpc_calls.begin(), client.rpc_calls.end(),
                                  [&](const auto& c) { return c.method == method; });
     REQUIRE(it != client.rpc_calls.end());
-    CHECK(it->params["original_filename"] == "part.gcode");
+    CHECK(it->params[method == "printer.print.start" ? "filename" : "original_filename"] ==
+          "part.gcode");
+    CHECK(it->params.contains("tools") == with_tools);
     if (with_tools) {
         CHECK(it->params["tools"] == "2,,1");
-    } else {
-        CHECK_FALSE(it->params.contains("tools"));
     }
 }
 

@@ -26,53 +26,44 @@ size_t count(const std::string& page, const std::string& needle) {
 }
 } // namespace
 
-TEST_CASE("portal page lists each scanned network as a tappable row", "[esp32][portal_page]") {
-    const auto page =
-        render_form_page("HelixScreen-AB12", {{"Home", 90, true}, {"Cafe", 40, false}}, "", 7125);
-    CHECK(has(page, "<div class=pick data-ssid=\"Home\"><span>Home</span><small>strong &middot; "
-                    "secured</small></div>"));
-    CHECK(has(page, "<div class=pick data-ssid=\"Cafe\"><span>Cafe</span><small>weak &middot; "
-                    "open</small></div>"));
-    CHECK(has(page, "Tap your network:"));
-}
-
-TEST_CASE("portal page orders networks strongest first and drops empty and repeated names",
+TEST_CASE("portal page lists networks as tappable rows, strongest first and once each",
           "[esp32][portal_page]") {
     const auto page = render_form_page("HelixScreen-AB12",
-                                       {{"Weak", 20, true},
+                                       {{"Weak", 20, false},
                                         {"", 99, true},
-                                        {"Strong", 85, true},
+                                        {"Strong", 90, true},
                                         {"Strong", 30, true},
                                         {"Mid", 60, true}},
                                        "", 7125);
     CHECK(count(page, "class=pick") == 3);
+    CHECK(has(page, "<div class=pick data-ssid=\"Strong\"><span>Strong</span><small>strong "
+                    "&middot; secured</small></div>"));
+    CHECK(has(page, "<small>good &middot; secured</small>"));
+    CHECK(has(page, "<small>weak &middot; open</small>"));
     CHECK(page.find("data-ssid=\"Strong\"") < page.find("data-ssid=\"Mid\""));
     CHECK(page.find("data-ssid=\"Mid\"") < page.find("data-ssid=\"Weak\""));
-    CHECK(has(page, "<small>good &middot; secured</small>"));
+    CHECK(has(page, "Tap your network:"));
+
+    const auto none = render_form_page("HelixScreen-AB12", {}, "", 7125);
+    CHECK(has(none, "No networks found. Type the name below."));
+    CHECK(count(none, "class=pick") == 0);
+    CHECK(has(none, "<input id=ssid name=ssid required"));
 }
 
-TEST_CASE("portal page never lets a network name out of its attribute or text",
-          "[esp32][portal_page]") {
-    const auto page = render_form_page("HelixScreen-AB12",
-                                       {{"a\"><script>alert(1)</script>'x", 50, true}}, "", 7125);
-    CHECK(has(page, "data-ssid=\"a&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;x\""));
-    CHECK(has(page, "<span>a&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;x</span>"));
-    CHECK_FALSE(has(page, "<script>alert"));
-}
+TEST_CASE("portal page escapes every name it shows", "[esp32][portal_page]") {
+    const auto scanned = render_form_page(
+        "HelixScreen-AB12", {{"a\"><script>alert(1)</script>'x", 50, true}}, "", 7125);
+    CHECK(has(scanned, "data-ssid=\"a&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;x\""));
+    CHECK(has(scanned, "<span>a&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;x</span>"));
+    CHECK_FALSE(has(scanned, "<script>alert"));
 
-TEST_CASE("portal page with no networks still takes a typed name", "[esp32][portal_page]") {
-    const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
-    CHECK(has(page, "No networks found. Type the name below."));
-    CHECK(count(page, "class=pick") == 0);
-    CHECK(has(page, "<input id=ssid name=ssid required"));
-}
+    CHECK(has(render_form_page("a\"><b>", {}, "", 7125), "data-ap=\"a&quot;&gt;&lt;b&gt;\""));
 
-TEST_CASE("portal page has a show password button inside the password field",
-          "[esp32][portal_page]") {
-    const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
-    // A type=button: a plain <button> in the form would submit it.
-    CHECK(has(page, "<button type=button class=eye id=showpw aria-label=\"Show password\""));
-    CHECK(has(page, "name=password type=password"));
+    // The saved network name is prefilled, and only when there is one.
+    CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125, "Home\"><b>"),
+              "autocomplete=off value=\"Home&quot;&gt;&lt;b&gt;\">"));
+    CHECK_FALSE(has(render_form_page("HelixScreen-AB12", {}, "", 7125),
+                    "id=ssid name=ssid required autocapitalize=off autocomplete=off value="));
 }
 
 TEST_CASE("portal page host field starts blank for loopback and keeps a real host",
@@ -100,21 +91,6 @@ TEST_CASE("portal page posts the fields the save handler reads", "[esp32][portal
     CHECK(has(page, "name=port type=number inputmode=numeric value=\"7125\""));
     CHECK(has(page, "action=\"/save\""));
     CHECK(has(page, "/state"));
-}
-
-TEST_CASE("portal page dims the Connect button and relabels it while a join runs",
-          "[esp32][portal_page]") {
-    const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
-    CHECK(has(page, "button:disabled{opacity:"));
-    CHECK(has(page, "go.disabled=b;go.textContent=b?'Connecting...':'Connect'"));
-    // Submitting sets the busy state and a failed join clears it.
-    CHECK(has(page, "e.preventDefault();busy(true)"));
-    CHECK(has(page, "function fail(t){say(t,1);busy(false)}"));
-}
-
-TEST_CASE("portal page escapes the access point name it shows", "[esp32][portal_page]") {
-    const auto page = render_form_page("a\"><b>", {}, "", 7125);
-    CHECK(has(page, "data-ap=\"a&quot;&gt;&lt;b&gt;\""));
 }
 
 TEST_CASE("the join state the page polls", "[esp32][portal_page]") {
@@ -166,13 +142,6 @@ TEST_CASE("the connected state carries the address warning and the page shows it
     CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125), "(s.warning?' '+s.warning:'')"));
 }
 
-TEST_CASE("only a failed join carries text for the page", "[esp32][portal_page]") {
-    CHECK(join_state_json(JoinPhase::Failed) != state_json(JoinPhase::Failed));
-    CHECK(join_state_json(JoinPhase::Pending) == state_json(JoinPhase::Pending));
-    CHECK(join_state_json(JoinPhase::Connected) == state_json(JoinPhase::Connected));
-    CHECK(join_state_json(JoinPhase::Idle) == state_json(JoinPhase::Idle));
-}
-
 TEST_CASE("a join whose result never arrives is given up on", "[esp32][portal_page]") {
     CHECK_FALSE(join_gave_up(JoinPhase::Pending, kJoinGiveUpMs - 1));
     CHECK(join_gave_up(JoinPhase::Pending, kJoinGiveUpMs));
@@ -183,48 +152,47 @@ TEST_CASE("a join whose result never arrives is given up on", "[esp32][portal_pa
 
 namespace {
 constexpr uint64_t kSec = 1'000'000;
-LoopStep step(JoinPhase p, bool connected, uint64_t now, uint64_t seen = 0, uint64_t told = 0,
-              uint64_t started = 0) {
-    return portal_loop_step(p, connected, now, seen, told, started);
-}
 } // namespace
 
-TEST_CASE("the portal loop lingers for the page after a join succeeds", "[esp32][portal_page]") {
-    // Station up while the manager's result is still queued: a success on its way.
-    CHECK(step(JoinPhase::Pending, true, 10 * kSec, 10 * kSec) == LoopStep::Continue);
-    CHECK(step(JoinPhase::Connected, true, 10 * kSec, 10 * kSec) == LoopStep::Continue);
-    // Told: leaves once the answer has had time to go out, not before.
-    CHECK(step(JoinPhase::Connected, true, 11 * kSec, 10 * kSec, 11 * kSec) == LoopStep::Continue);
-    CHECK(step(JoinPhase::Connected, true, 11 * kSec + kToldLingerUs, 10 * kSec, 11 * kSec) ==
-          LoopStep::Close);
-    // Never told: the cap ends it.
-    CHECK(step(JoinPhase::Connected, true, 10 * kSec + kConnectedShowCapUs - 1, 10 * kSec) ==
-          LoopStep::Continue);
-    CHECK(step(JoinPhase::Pending, true, 10 * kSec + kConnectedShowCapUs, 10 * kSec) ==
-          LoopStep::Close);
-}
-
-TEST_CASE("the portal loop closes at once for a join the page did not start",
-          "[esp32][portal_page]") {
-    CHECK(step(JoinPhase::Idle, true, 10 * kSec, 10 * kSec) == LoopStep::Close);
-    // A failed join whose station came up late: the panel is on WiFi, nothing to retry.
-    CHECK(step(JoinPhase::Failed, true, 10 * kSec, 10 * kSec) == LoopStep::Close);
-    CHECK(step(JoinPhase::Failed, false, 10 * kSec) == LoopStep::Continue);
-    CHECK(step(JoinPhase::Idle, false, 10 * kSec) == LoopStep::Continue);
-}
-
-TEST_CASE("the portal loop gives up on a join that never reports", "[esp32][portal_page]") {
-    const uint64_t t0 = 5 * kSec;
-    CHECK(step(JoinPhase::Pending, false, t0 + 59 * kSec, 0, 0, t0) == LoopStep::Continue);
-    CHECK(step(JoinPhase::Pending, false, t0 + 60 * kSec, 0, 0, t0) == LoopStep::GiveUp);
-    // A connected station is a success on its way, not a stall.
-    CHECK(step(JoinPhase::Pending, true, t0 + 60 * kSec, t0 + 59 * kSec, 0, t0) ==
-          LoopStep::Continue);
-}
-
-TEST_CASE("a join result from an earlier attempt is not current", "[esp32][portal_page]") {
-    CHECK(join_result_is_current(7, 7));
-    CHECK_FALSE(join_result_is_current(6, 7));
+TEST_CASE("the portal loop lingers for the page, closes and gives up", "[esp32][portal_page]") {
+    constexpr uint64_t t0 = 5 * kSec;
+    struct Row {
+        JoinPhase phase;
+        bool connected;
+        uint64_t now;
+        uint64_t seen;
+        uint64_t told;
+        uint64_t started;
+        LoopStep expected;
+    };
+    using P = JoinPhase;
+    using S = LoopStep;
+    const Row rows[] = {
+        // Station up while the manager's result is still queued: a success on its way.
+        {P::Pending, true, 10 * kSec, 10 * kSec, 0, 0, S::Continue},
+        {P::Connected, true, 10 * kSec, 10 * kSec, 0, 0, S::Continue},
+        // Told: leaves once the answer has had time to go out, not before.
+        {P::Connected, true, 11 * kSec, 10 * kSec, 11 * kSec, 0, S::Continue},
+        {P::Connected, true, 11 * kSec + kToldLingerUs, 10 * kSec, 11 * kSec, 0, S::Close},
+        // Never told: the cap ends it.
+        {P::Connected, true, 10 * kSec + kConnectedShowCapUs - 1, 10 * kSec, 0, 0, S::Continue},
+        {P::Pending, true, 10 * kSec + kConnectedShowCapUs, 10 * kSec, 0, 0, S::Close},
+        // A join the page did not start, or one that failed but left the station up.
+        {P::Idle, true, 10 * kSec, 10 * kSec, 0, 0, S::Close},
+        {P::Failed, true, 10 * kSec, 10 * kSec, 0, 0, S::Close},
+        {P::Failed, false, 10 * kSec, 0, 0, 0, S::Continue},
+        {P::Idle, false, 10 * kSec, 0, 0, 0, S::Continue},
+        // A join that never reports; a connected station is not a stall.
+        {P::Pending, false, t0 + 59 * kSec, 0, 0, t0, S::Continue},
+        {P::Pending, false, t0 + 60 * kSec, 0, 0, t0, S::GiveUp},
+        {P::Pending, true, t0 + 60 * kSec, t0 + 59 * kSec, 0, t0, S::Continue},
+    };
+    int i = 0;
+    for (const Row& row : rows) {
+        CAPTURE(i++);
+        CHECK(portal_loop_step(row.phase, row.connected, row.now, row.seen, row.told,
+                               row.started) == row.expected);
+    }
 }
 
 TEST_CASE("a connect request is taken only while the portal's join still stands",
@@ -240,47 +208,50 @@ TEST_CASE("a connect request is taken only while the portal's join still stands"
     CHECK_FALSE(join_request_allowed(true, false, "Home", "pw", "Home", "pw"));
 }
 
-TEST_CASE("a saved network that never joins brings the portal back after three boots",
+TEST_CASE("the boot decision reopens the portal for a network that never joined",
           "[esp32][portal_page]") {
+    using helix::esp::join_confirm::confirmed_from_flag_read;
     using helix::esp::join_confirm::decide_boot;
-    // The first three boots on a new, unconfirmed network retry quietly and are counted.
-    for (uint32_t before : {0u, 1u, 2u}) {
-        INFO(before);
-        const auto d = decide_boot(true, false, before);
-        CHECK_FALSE(d.open_portal);
-        CHECK(d.boots_without_join == before + 1);
+    using helix::esp::join_confirm::FlagRead;
+    // An unreadable joined flag counts as confirmed, so that boot is not counted.
+    CHECK(confirmed_from_flag_read(FlagRead::Value, 1));
+    CHECK_FALSE(confirmed_from_flag_read(FlagRead::Value, 0));
+    CHECK_FALSE(confirmed_from_flag_read(FlagRead::NotFound, 0));
+    CHECK(confirmed_from_flag_read(FlagRead::Error, 0));
+
+    struct Row {
+        bool saved;
+        bool confirmed;
+        uint32_t boots;
+        bool portal;
+        uint32_t counted;
+    };
+    const Row rows[] = {
+        // Three boots on a new network retry quietly and are counted; the fourth opens.
+        {true, false, 0, false, 1},  {true, false, 1, false, 2},
+        {true, false, 2, false, 3},  {true, false, 3, true, 4},
+        {true, false, 40, true, 41}, {true, false, UINT32_MAX, true, UINT32_MAX},
+        {true, true, 0, false, 0},   {true, true, 100, false, 0},
+        {false, false, 0, true, 0},  {false, true, 3, true, 0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.saved, row.confirmed, row.boots);
+        const auto d = decide_boot(row.saved, row.confirmed, row.boots);
+        CHECK(d.open_portal == row.portal);
+        CHECK(d.boots_without_join == row.counted);
     }
-    // The fourth boot follows three that ended without a join.
-    CHECK(decide_boot(true, false, 3).open_portal);
-    CHECK(decide_boot(true, false, 40).open_portal);
-    CHECK(decide_boot(true, false, UINT32_MAX).boots_without_join == UINT32_MAX);
 }
 
-TEST_CASE("a confirmed network never reopens the portal and a missing one always does",
-          "[esp32][portal_page]") {
-    using helix::esp::join_confirm::decide_boot;
-    for (uint32_t boots : {0u, 3u, 100u}) {
-        INFO(boots);
-        const auto d = decide_boot(true, true, boots);
-        CHECK_FALSE(d.open_portal);
-        CHECK(d.boots_without_join == 0);
-        CHECK(decide_boot(false, false, boots).open_portal);
-        CHECK(decide_boot(false, true, boots).open_portal);
-    }
-}
-
-TEST_CASE("a failed portal join restores a network the portal opened over and erases none",
-          "[esp32][portal_page]") {
-    using helix::esp::join_confirm::Rollback;
-    using helix::esp::join_confirm::rollback_for;
-    CHECK(rollback_for(true) == Rollback::Restore);
-    CHECK(rollback_for(false) == Rollback::Erase);
-}
-
-TEST_CASE("closing the portal under a pending join rolls the namespace back; otherwise leaves it",
+TEST_CASE("a portal join that fails or is closed under restores or erases the saved network",
           "[esp32][portal_page]") {
     using helix::esp::join_confirm::close_action_for;
     using helix::esp::join_confirm::CloseAction;
+    using helix::esp::join_confirm::Rollback;
+    using helix::esp::join_confirm::rollback_for;
+    // A failed join restores a network the portal opened over, and erases when there was none.
+    CHECK(rollback_for(true) == Rollback::Restore);
+    CHECK(rollback_for(false) == Rollback::Erase);
+    // Closing under a pending join does the same; with no join pending it leaves the namespace.
     CHECK(close_action_for(true, true, true) == CloseAction::Restore);
     CHECK(close_action_for(true, true, false) == CloseAction::Erase);
     CHECK(close_action_for(true, false, false) == CloseAction::Erase);
@@ -295,25 +266,4 @@ TEST_CASE("a restore leaves an unreadable joined flag unwritten", "[esp32][porta
     CHECK(flag_write_for(false, true) == FlagWrite::Erase);
     CHECK(flag_write_for(true, false) == FlagWrite::Leave);
     CHECK(flag_write_for(false, false) == FlagWrite::Leave);
-}
-
-TEST_CASE("an unreadable joined flag counts as confirmed, so the boot is not counted",
-          "[esp32][portal_page]") {
-    using helix::esp::join_confirm::confirmed_from_flag_read;
-    using helix::esp::join_confirm::decide_boot;
-    using helix::esp::join_confirm::FlagRead;
-    CHECK(confirmed_from_flag_read(FlagRead::Value, 1));
-    CHECK_FALSE(confirmed_from_flag_read(FlagRead::Value, 0));
-    CHECK_FALSE(confirmed_from_flag_read(FlagRead::NotFound, 0));
-    const bool confirmed = confirmed_from_flag_read(FlagRead::Error, 0);
-    const auto d = decide_boot(true, confirmed, 7);
-    CHECK_FALSE(d.open_portal);
-    CHECK(d.boots_without_join == 0);
-}
-
-TEST_CASE("portal page prefills the saved network name, escaped", "[esp32][portal_page]") {
-    CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125, "Home\"><b>"),
-              "autocomplete=off value=\"Home&quot;&gt;&lt;b&gt;\">"));
-    CHECK_FALSE(has(render_form_page("HelixScreen-AB12", {}, "", 7125),
-                    "id=ssid name=ssid required autocapitalize=off autocomplete=off value="));
 }

@@ -19,11 +19,9 @@
 
 #include "ui_panel_print_status.h"
 
-#include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/widget_in_tree.h"
+#include "../test_helpers/print_status_panel_fixture.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
-#include "printer_state.h"
 
 #include <lvgl.h>
 #include <memory>
@@ -34,60 +32,29 @@ using helix::ui::UpdateQueue;
 
 namespace {
 
-class PrintStatusAmsLifetimeFixture : public LVGLUITestFixture {
+struct ObserverBaseline {
+    lv_subject_t* subject_ = nullptr;
+    size_t observers_ = 0;
+};
+
+class PrintStatusAmsLifetimeFixture : protected ObserverBaseline,
+                                      public print_status_panel_test::PrintStatusPanelFixture {
   public:
-    PrintStatusAmsLifetimeFixture() {
-        // Publish the AMS subject names first: the panel resolves
-        // "ams_slot_count" by XML name, and a name registered in a scope that
-        // has since been torn down resolves to nothing. init_subjects() is
-        // idempotent on re-entry.
-        AmsState::instance().init_subjects();
-
-        // Process-lifetime panels must be initialized before the measurement
-        // baseline is taken, or their observers would land inside the delta
-        // this test asserts on.
-        auto& global = get_global_print_status_panel();
-        if (!global.are_subjects_initialized()) {
-            global.init_subjects();
-        }
-
-        subject_ = AmsState::instance().get_slot_count_subject();
-        REQUIRE(subject_ != nullptr);
-        baseline_observers_ = lv_ll_get_len(&subject_->subs_ll);
-
-        panel_ = std::make_unique<PrintStatusPanel>(state(), nullptr);
-        panel_->init_subjects();
-        root_ = panel_->create(test_screen());
-        REQUIRE(root_ != nullptr);
-    }
+    PrintStatusAmsLifetimeFixture()
+        : PrintStatusPanelFixture([this]() {
+              // The panel resolves "ams_slot_count" by XML name, so AMS publishes first;
+              // the baseline is taken before the panel under test observes it.
+              AmsState::instance().init_subjects();
+              subject_ = AmsState::instance().get_slot_count_subject();
+              observers_ = lv_ll_get_len(&subject_->subs_ll);
+              return std::shared_ptr<void>();
+          }) {}
 
     ~PrintStatusAmsLifetimeFixture() override {
-        if (root_ && helix::test::widget_in_tree(root_)) {
-            lv_obj_delete(root_);
-        }
-        root_ = nullptr;
-        UpdateQueue::instance().drain();
-        panel_.reset();
-        UpdateQueue::instance().drain();
-        // deinit_subjects() in a test body withdraws the XML names and frees
-        // the observers of every process-lifetime panel; re-initialize so the
-        // next test sees a live AmsState.
+        // deinit_subjects() in the test frees the observers of every process-lifetime
+        // panel; re-initialize so the next test sees a live AmsState.
         AmsState::instance().init_subjects();
     }
-
-    /// Destroy the panel the way StaticPanelRegistry::destroy_all() does.
-    void panel_release() {
-        UpdateQueue::instance().drain();
-        panel_.reset();
-    }
-
-  protected:
-    lv_obj_t* root_ = nullptr;
-    lv_subject_t* subject_ = nullptr;
-    size_t baseline_observers_ = 0;
-
-  private:
-    std::unique_ptr<PrintStatusPanel> panel_;
 };
 
 } // namespace
@@ -98,7 +65,7 @@ TEST_CASE_METHOD(
     "[observer][raii][crash_hardening][print_status]") {
     // The panel must have actually attached an observer to the subject this
     // test is about to deinit, or the rest passes vacuously.
-    REQUIRE(lv_ll_get_len(&subject_->subs_ll) > baseline_observers_);
+    REQUIRE(lv_ll_get_len(&subject_->subs_ll) > observers_);
 
     // The death signal observers rely on: flipped by deinit_subjects() while
     // every shared_ptr copy is still held.

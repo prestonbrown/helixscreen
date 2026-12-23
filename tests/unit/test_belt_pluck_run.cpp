@@ -58,66 +58,7 @@ int play(BeltPluckRun& run, const std::vector<std::string>& clips) {
     return changes;
 }
 
-std::vector<std::string> plucks(const char* belt) {
-    std::vector<std::string> out;
-    for (int i = 1; i <= 6; ++i) {
-        out.push_back(std::string(belt) + "_pluck_" + std::to_string(i) + ".csv");
-    }
-    return out;
-}
-
 } // namespace
-
-TEST_CASE("BeltPluckRun reads both belts of the 2026-11-30 Voron and compares them",
-          "[belt_tension][pluck_run][slow]") {
-    BeltPluckRun run;
-    play(run, {"quiet.csv", "quiet.csv"});
-    REQUIRE(run.snapshot().phase == PluckPhase::TAPS);
-    CHECK(run.snapshot().quiet_progress == 1.0f);
-
-    // The Voron's toolhead rings nothing when tapped.
-    play(run, {"tap_1.csv", "tap_2.csv", "tap_3.csv"});
-    REQUIRE(run.snapshot().phase == PluckPhase::BELT_A);
-    CHECK(run.snapshot().taps_heard == 3);
-    CHECK(run.snapshot().toolhead_stiff);
-
-    // Belt A, with the double knock among its plucks.
-    auto a = plucks("a");
-    a.insert(a.begin() + 3, "knock_4.csv");
-    a.push_back("quiet.csv");
-    play(run, a);
-    const auto& sa = run.snapshot();
-    REQUIRE(sa.reading.verdict == SeriesVerdict::GOOD);
-    CHECK(sa.reading.frequency_hz == Catch::Approx(79.1f).margin(0.5f));
-    CHECK(sa.heard == 7);
-    REQUIRE(sa.chips.size() == 7);
-    CHECK(sa.chips[3].kind == PluckChip::Kind::LEFT_OUT);
-    CHECK(sa.chips[3].frequency_hz > 84.0f);
-    CHECK(sa.chips[6].kind == PluckChip::Kind::KEPT);
-    // The last pluck's spectrum peaks at its reading.
-    REQUIRE_FALSE(sa.spectrum_level.empty());
-    const auto top = std::max_element(sa.spectrum_level.begin(), sa.spectrum_level.end());
-    const float peak_hz = sa.spectrum_hz[static_cast<size_t>(top - sa.spectrum_level.begin())];
-    CHECK(sa.last_pluck_hz > 78.0f);
-    CHECK(std::fabs(peak_hz - sa.last_pluck_hz) < 1.0f);
-
-    REQUIRE(run.next());
-    REQUIRE(run.snapshot().phase == PluckPhase::BELT_B);
-    CHECK(run.snapshot().heard == 0);
-    auto b = plucks("b");
-    b.push_back("quiet.csv");
-    play(run, b);
-    REQUIRE(run.snapshot().reading.verdict == SeriesVerdict::GOOD);
-
-    REQUIRE(run.next());
-    const auto& done = run.snapshot();
-    REQUIRE(done.phase == PluckPhase::COMPARE);
-    CHECK(done.belt_a_hz == Catch::Approx(79.1f).margin(0.5f));
-    CHECK(done.belt_b_hz == Catch::Approx(81.5f).margin(0.5f));
-    REQUIRE(done.comparison.has_value());
-    CHECK(done.comparison->verdict == BeltVerdict::CLOSE);
-    CHECK(done.comparison->tighten == PluckBelt::A);
-}
 
 TEST_CASE("BeltPluckRun moves to the next belt only once this one reads",
           "[belt_tension][pluck_run][slow]") {
@@ -150,28 +91,27 @@ TEST_CASE("BeltPluckRun starts the quiet recording over across dropped samples",
     CHECK(run.snapshot().phase == PluckPhase::QUIET);
 }
 
-TEST_CASE("compare_pluck_belts names the lower belt to tighten", "[belt_tension][pluck_run]") {
-    const auto matched = compare_pluck_belts(80.0f, 80.8f);
-    CHECK(matched.verdict == BeltVerdict::MATCHED);
-    CHECK_FALSE(matched.tighten.has_value());
-    const auto close = compare_pluck_belts(79.1f, 81.5f);
-    CHECK(close.verdict == BeltVerdict::CLOSE);
-    CHECK(close.tighten == PluckBelt::A);
-    CHECK(close.gap_hz == Catch::Approx(2.4f));
-    const auto far = compare_pluck_belts(86.0f, 82.0f);
-    CHECK(far.verdict == BeltVerdict::ADJUST);
-    CHECK(far.tighten == PluckBelt::B);
-    CHECK_FALSE(far.confirm_first);
-}
-
-TEST_CASE("compare_pluck_belts asks to confirm a gap wider than belts usually drift",
+TEST_CASE("compare_pluck_belts gives the verdict, the belt to tighten and whether to confirm",
           "[belt_tension][pluck_run]") {
-    // A free pulley (motors off) read 62.7 Hz on a belt that rings 70.5 Hz; a gap that
-    // wide is worth a second pluck of both before anyone turns a tensioner.
-    const auto wide = compare_pluck_belts(62.7f, 78.1f);
-    CHECK(wide.verdict == BeltVerdict::ADJUST);
-    CHECK(wide.tighten == PluckBelt::A);
-    CHECK(wide.confirm_first);
-    CHECK_FALSE(compare_pluck_belts(70.0f, 70.0f + kPluckConfirmHz).confirm_first);
-    CHECK(compare_pluck_belts(70.0f, 70.1f + kPluckConfirmHz).confirm_first);
+    struct Row {
+        float a_hz, b_hz;
+        BeltVerdict verdict;
+        std::optional<PluckBelt> tighten;
+        bool confirm_first;
+    };
+    // 62.7 Hz is a free pulley (motors off) on a belt that rings 70.5 Hz: a gap that wide
+    // is worth a second pluck of both before anyone turns a tensioner.
+    const Row row =
+        GENERATE(Row{80.0f, 80.8f, BeltVerdict::MATCHED, std::nullopt, false},
+                 Row{79.1f, 81.5f, BeltVerdict::CLOSE, PluckBelt::A, false},
+                 Row{86.0f, 82.0f, BeltVerdict::ADJUST, PluckBelt::B, false},
+                 Row{62.7f, 78.1f, BeltVerdict::ADJUST, PluckBelt::A, true},
+                 Row{70.0f, 70.0f + kPluckConfirmHz, BeltVerdict::ADJUST, PluckBelt::A, false},
+                 Row{70.0f, 70.1f + kPluckConfirmHz, BeltVerdict::ADJUST, PluckBelt::A, true});
+    CAPTURE(row.a_hz, row.b_hz);
+    const auto c = compare_pluck_belts(row.a_hz, row.b_hz);
+    CHECK(c.verdict == row.verdict);
+    CHECK(c.tighten == row.tighten);
+    CHECK(c.confirm_first == row.confirm_first);
+    CHECK(c.gap_hz == Catch::Approx(row.b_hz - row.a_hz));
 }

@@ -40,36 +40,6 @@ tool_start: direct
 
 namespace helix {
 
-// Same friend-based access shape as test_afc_device_actions_config.cpp's
-// AmsBackendAfcConfigHelper (declared friend at include/ams_backend_afc.h:520).
-class AfcDelegatesHomingHelper : public AmsBackendAfc {
-  public:
-    AfcDelegatesHomingHelper() : AmsBackendAfc(nullptr, nullptr) {}
-
-    void load_config(const char* content) {
-        AfcTestAccess::afc_config(*this) = std::make_unique<AfcConfigManager>(nullptr);
-        AfcTestAccess::afc_config(*this)->load_from_string(content, "AFC/AFC.cfg");
-    }
-};
-} // namespace helix
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC delegates_homing_to_printer reads [AFC] auto_home",
-                 "[afc][homing][1265]") {
-    AfcDelegatesHomingHelper afc;
-
-    // Config never loaded (first ~1-2s after connect, or fetch failed):
-    // conservatively false — our G28 still goes out.
-    CHECK_FALSE(afc.delegates_homing_to_printer());
-
-    afc.load_config(kCfgWithoutAutoHome);
-    CHECK_FALSE(afc.delegates_homing_to_printer());
-
-    afc.load_config(kCfgWithAutoHome);
-    CHECK(afc.delegates_homing_to_printer());
-}
-
-namespace helix {
-
 // Drives the REAL ensure_homed_then() path with a captured-gcode API, the
 // same shape the other AFC helpers use.
 // toolhead_homed() is overridden false rather than driving the homed_axes
@@ -114,26 +84,30 @@ class AfcDispatchHelper : public AmsBackendAfc {
 } // namespace helix
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "ensure_homed_then sends no G28 when delegating, and homes first when not (#1265)",
+                 "ensure_homed_then sends no G28 only when AFC.cfg says AFC homes itself (#1265)",
                  "[afc][homing][1265]") {
-    AfcDispatchHelper afc;
-    afc.load_config(kCfgWithAutoHome);
+    const std::string load = "AFF_LOAD LANE=lane1";
+    struct Row {
+        const char* config; ///< nullptr: not read yet, or the fetch failed
+        bool delegates;
+        std::vector<std::string> sent;
+    };
+    const Row rows[] = {
+        {nullptr, false, {"G28", load}},
+        {kCfgWithoutAutoHome, false, {"G28", load}},
+        {kCfgWithAutoHome, true, {load}},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.config);
+        AfcDispatchHelper afc;
+        if (row.config) {
+            afc.load_config(row.config);
+        }
+        CHECK(afc.delegates_homing_to_printer() == row.delegates);
 
-    bool dispatched = false;
-    afc.ensure_homed_then("AFF_LOAD LANE=lane1", [&dispatched]() { dispatched = true; });
-
-    CHECK(dispatched);
-    REQUIRE(afc.captured.size() == 1);
-    CHECK(afc.captured[0] == "AFF_LOAD LANE=lane1");
-
-    afc.load_config(kCfgWithoutAutoHome);
-    afc.captured.clear();
-
-    bool dispatched2 = false;
-    afc.ensure_homed_then("AFF_LOAD LANE=lane1", [&dispatched2]() { dispatched2 = true; });
-
-    CHECK(dispatched2);
-    REQUIRE(afc.captured.size() == 2);
-    CHECK(afc.captured[0] == "G28");
-    CHECK(afc.captured[1] == "AFF_LOAD LANE=lane1");
+        bool dispatched = false;
+        afc.ensure_homed_then(load, [&dispatched]() { dispatched = true; });
+        CHECK(dispatched);
+        CHECK(afc.captured == row.sent);
+    }
 }

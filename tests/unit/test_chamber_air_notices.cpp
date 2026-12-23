@@ -50,24 +50,3 @@ TEST_CASE("chamber air notices: only a detachable accessory has copy", "[chamber
     c5.parse_objects(nlohmann::json::array({"gcode_macro AIR_CIRCULATION_STOP", "extruder"}));
     CHECK_FALSE(helix::chamber_air::accessory_copy(c5).has_value());
 }
-
-TEST_CASE("chamber air notices: a mock run shows the first-fit notice only on request",
-          "[chamber_air][notices]") {
-    ScopedRuntimeConfig scoped;
-    RuntimeConfig* rc = get_runtime_config();
-
-    rc->test_mode = false;
-    {
-        ScopedEnv unset("HELIX_MOCK_CHAMBER_AIR_NOTICE", nullptr);
-        CHECK(rc->should_show_chamber_air_first_fit());
-    }
-    rc->test_mode = true;
-    {
-        ScopedEnv unset("HELIX_MOCK_CHAMBER_AIR_NOTICE", nullptr);
-        CHECK_FALSE(rc->should_show_chamber_air_first_fit());
-    }
-    {
-        ScopedEnv on("HELIX_MOCK_CHAMBER_AIR_NOTICE", "1");
-        CHECK(rc->should_show_chamber_air_first_fit());
-    }
-}

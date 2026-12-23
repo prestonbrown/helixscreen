@@ -34,6 +34,10 @@ struct FakeRig {
 TEST_CASE("service mode: entering holds the light, cools the heaters and releases the motors",
           "[service_mode]") {
     FakeRig rig;
+    rig.mode.exit();
+    CHECK(rig.calls.empty());
+    CHECK(rig.changes.empty());
+
     CHECK(rig.mode.enter() == ServiceMode::EnterResult::Entered);
     CHECK(rig.mode.active());
     CHECK(rig.calls == std::vector<std::string>{"hold", "heaters_off", "motors_off"});
@@ -48,15 +52,27 @@ TEST_CASE("service mode: entering holds the light, cools the heaters and release
     CHECK(rig.changes == std::vector<bool>{true, false});
 }
 
-TEST_CASE("service mode: refused while a print is printing, paused or preparing",
-          "[service_mode]") {
-    for (PrintState s : {PrintState::Printing, PrintState::Paused, PrintState::Preparing}) {
+TEST_CASE("service mode: refused during a job, allowed after one stopped", "[service_mode]") {
+    struct Row {
+        const char* name;
+        PrintState state;
+        ServiceMode::EnterResult result;
+    };
+    const Row rows[] = {
+        {"printing", PrintState::Printing, ServiceMode::EnterResult::RefusedJobActive},
+        {"paused", PrintState::Paused, ServiceMode::EnterResult::RefusedJobActive},
+        {"preparing", PrintState::Preparing, ServiceMode::EnterResult::RefusedJobActive},
+        {"cancelled", PrintState::Cancelled, ServiceMode::EnterResult::Entered},
+        {"error", PrintState::Error, ServiceMode::EnterResult::Entered},
+        {"complete", PrintState::Complete, ServiceMode::EnterResult::Entered},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
         FakeRig rig;
-        rig.lifecycle = s;
-        CAPTURE(static_cast<int>(s));
-        CHECK(rig.mode.enter() == ServiceMode::EnterResult::RefusedJobActive);
-        CHECK_FALSE(rig.mode.active());
-        CHECK(rig.calls.empty());
+        rig.lifecycle = row.state;
+        CHECK(rig.mode.enter() == row.result);
+        CHECK(rig.mode.active() == (row.result == ServiceMode::EnterResult::Entered));
+        CHECK(rig.calls.empty() != rig.mode.active());
     }
 }
 
@@ -72,14 +88,6 @@ TEST_CASE("service mode: refused until the printer is connected and ready", "[se
     CHECK(rig.mode.refusal() == ServiceMode::Refusal::None);
 }
 
-TEST_CASE("service mode: allowed after a print stopped", "[service_mode]") {
-    for (PrintState s : {PrintState::Cancelled, PrintState::Error, PrintState::Complete}) {
-        FakeRig rig;
-        rig.lifecycle = s;
-        CHECK(rig.mode.enter() == ServiceMode::EnterResult::Entered);
-    }
-}
-
 TEST_CASE("service mode: a print starting from elsewhere ends it", "[service_mode]") {
     FakeRig rig;
     REQUIRE(rig.mode.enter() == ServiceMode::EnterResult::Entered);
@@ -88,11 +96,4 @@ TEST_CASE("service mode: a print starting from elsewhere ends it", "[service_mod
     rig.mode.on_lifecycle(PrintState::Preparing);
     CHECK_FALSE(rig.mode.active());
     CHECK(rig.calls.back() == "release");
-}
-
-TEST_CASE("service mode: leaving when not in it sends nothing", "[service_mode]") {
-    FakeRig rig;
-    rig.mode.exit();
-    CHECK(rig.calls.empty());
-    CHECK(rig.changes.empty());
 }

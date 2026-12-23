@@ -203,10 +203,19 @@ TEST_CASE_METHOD(HelixTestFixture, "every lane_data field lands on its lane",
 // Absent, extra and foreign data
 
 TEST_CASE_METHOD(HelixTestFixture, "an absent or extra key changes nothing it should not",
-                 "[ams][lane_status]") {
+                 "[ams][lane_status][2044]") {
     LaneStatusHarness b;
     b.feed(controller_status());
 
+    SECTION("current_lane holds only while it names a listed lane") {
+        json object = {{"spec_version", "0.1"}, {"lanes", {"E1", "E2"}}, {"current_lane", "E2"}};
+        CHECK(helix::lane_status::parse_status(object).current_lane == "E2");
+        object["lanes"] = {"E1"};
+        CHECK(helix::lane_status::parse_status(object).current_lane.empty());
+        object["lanes"] = {"E1", "E2"};
+        object["current_lane"] = "E9";
+        CHECK(helix::lane_status::parse_status(object).current_lane.empty());
+    }
     SECTION("an update carries only what changed") {
         b.feed({{"state", "Loading"}, {"acme_motor_temp", 41}});
         CHECK(b.get_system_info().total_slots == 3);
@@ -268,20 +277,6 @@ TEST_CASE("lane_data records join by lane_name under the writer rule", "[ams][la
     // lss major beside it is skipped.
     REQUIRE(joined[2].has_value());
     CHECK(joined[2]->identity.material == "TPU");
-}
-
-TEST_CASE("lane_status parse keeps current_lane only while it names a listed lane",
-          "[ams][lane_status][2044]") {
-    json object = {{"spec_version", "0.1"}, {"lanes", {"E1", "E2"}}, {"current_lane", "E2"}};
-    CHECK(helix::lane_status::parse_status(object).current_lane == "E2");
-
-    // A producer that drops the lane from its list, or names one it never
-    // listed, leaves no lane to feed the active extruder.
-    object["lanes"] = {"E1"};
-    CHECK(helix::lane_status::parse_status(object).current_lane.empty());
-    object["lanes"] = {"E1", "E2"};
-    object["current_lane"] = "E9";
-    CHECK(helix::lane_status::parse_status(object).current_lane.empty());
 }
 
 // Commands

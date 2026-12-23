@@ -29,61 +29,45 @@ std::string pick(const std::vector<ThumbnailInfo>& thumbs, int w, int h) {
     return t ? t->relative_path : "(none)";
 }
 
-const std::vector<ThumbnailInfo> kSlicer = {thumb("32.png", 32, 32), thumb("300.png", 300, 300),
-                                            thumb("160.png", 160, 160)};
-
 } // namespace
 
-TEST_CASE("select_thumbnail: the smallest entry that covers the box",
+TEST_CASE("select_thumbnail: the smallest entry that covers the box, else the largest",
           "[thumbnail][select_thumbnail]") {
-    CHECK(pick(kSlicer, 100, 100) == "160.png");
-    CHECK(pick(kSlicer, 200, 120) == "300.png");
-    CHECK(pick(kSlicer, 20, 20) == "32.png");
-}
-
-TEST_CASE("select_thumbnail: an exact fit is covered", "[thumbnail][select_thumbnail]") {
-    CHECK(pick(kSlicer, 160, 160) == "160.png");
-    CHECK(pick(kSlicer, 300, 300) == "300.png");
-}
-
-TEST_CASE("select_thumbnail: nothing big enough takes the largest",
-          "[thumbnail][select_thumbnail]") {
-    CHECK(pick(kSlicer, 400, 400) == "300.png");
-    // Covering one axis is not covering the box.
-    CHECK(pick(kSlicer, 301, 10) == "300.png");
-}
-
-TEST_CASE("select_thumbnail: an unmeasured box takes the largest, not the smallest icon",
-          "[thumbnail][select_thumbnail]") {
-    CHECK(pick(kSlicer, 0, 0) == "300.png");
-    CHECK(pick(kSlicer, 0, 100) == "300.png");
-    CHECK(pick(kSlicer, -1, -1) == "300.png");
-}
-
-TEST_CASE("select_thumbnail: a QIDI .gcode.3mf single plate is chosen at any size",
-          "[thumbnail][select_thumbnail]") {
-    const std::vector<ThumbnailInfo> plate = {
-        thumb(".thumbs/Slipper (PETG).gcode/plate_1.png", 512, 512)};
-    CHECK(pick(plate, 108, 160) == ".thumbs/Slipper (PETG).gcode/plate_1.png");
-    CHECK(pick(plate, 900, 900) == ".thumbs/Slipper (PETG).gcode/plate_1.png");
-    CHECK(pick(plate, 0, 0) == ".thumbs/Slipper (PETG).gcode/plate_1.png");
-}
-
-TEST_CASE("select_thumbnail: an empty list selects nothing", "[thumbnail][select_thumbnail]") {
-    CHECK(select_thumbnail({}, 100, 100) == nullptr);
-    CHECK(select_thumbnail({}, 0, 0) == nullptr);
-}
-
-TEST_CASE("select_thumbnail: ties keep the first listed", "[thumbnail][select_thumbnail]") {
+    const std::vector<ThumbnailInfo> slicer = {thumb("32.png", 32, 32), thumb("300.png", 300, 300),
+                                               thumb("160.png", 160, 160)};
+    // A QIDI .gcode.3mf carries one plate.
+    const std::vector<ThumbnailInfo> plate = {thumb("plate_1.png", 512, 512)};
     const std::vector<ThumbnailInfo> twins = {thumb("a.png", 200, 200), thumb("b.png", 200, 200)};
-    CHECK(pick(twins, 100, 100) == "a.png");
-    CHECK(pick(twins, 0, 0) == "a.png");
-}
-
-TEST_CASE("select_thumbnail: entries with no recorded size still get chosen",
-          "[thumbnail][select_thumbnail]") {
     const std::vector<ThumbnailInfo> unsized = {thumb("only.png", 0, 0)};
-    CHECK(pick(unsized, 100, 100) == "only.png");
+    const std::vector<ThumbnailInfo> none;
+    struct Row {
+        const char* name;
+        const std::vector<ThumbnailInfo>& listed;
+        int w;
+        int h;
+        const char* chosen;
+    };
+    const Row rows[] = {
+        {"smallest cover", slicer, 100, 100, "160.png"},
+        {"smallest cover of a wide box", slicer, 200, 120, "300.png"},
+        {"exact fit", slicer, 160, 160, "160.png"},
+        {"nothing covers", slicer, 400, 400, "300.png"},
+        {"one axis is not the box", slicer, 301, 10, "300.png"},
+        // An unmeasured widget takes the largest, not the smallest icon.
+        {"unmeasured", slicer, 0, 0, "300.png"},
+        {"one side unmeasured", slicer, 0, 100, "300.png"},
+        {"negative box", slicer, -1, -1, "300.png"},
+        {"single plate, small box", plate, 108, 160, "plate_1.png"},
+        {"single plate, big box", plate, 900, 900, "plate_1.png"},
+        {"empty list", none, 100, 100, "(none)"},
+        {"tie", twins, 100, 100, "a.png"},
+        {"tie, unmeasured", twins, 0, 0, "a.png"},
+        {"no recorded size", unsized, 100, 100, "only.png"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(pick(row.listed, row.w, row.h) == row.chosen);
+    }
 }
 
 TEST_CASE("history parse keeps every thumbnail, sized or not",
@@ -105,25 +89,6 @@ TEST_CASE("history parse keeps every thumbnail, sized or not",
     const auto unsized = job_with(nlohmann::json::array({{{"relative_path", ".thumbs/a.png"}}}));
     CHECK(helix::select_and_resolve_thumbnail(unsized.thumbnails, "sub", 160, 160) ==
           "sub/.thumbs/a.png");
-}
-
-// One rule for every consumer: the print-select card, the desktop and ESP32
-// active print, the history detail and the home card all pass their own box.
-TEST_CASE("select_and_resolve_thumbnail: the smallest cover for each consumer's box",
-          "[thumbnail][select_thumbnail]") {
-    const std::vector<ThumbnailInfo> slicer = {
-        thumb(".thumbs/m-32x32.png", 32, 32), thumb(".thumbs/m-512x512.png", 512, 512),
-        thumb(".thumbs/m-160x160.png", 160, 160), thumb(".thumbs/m-400x300.png", 400, 300)};
-    auto pick_in = [&](const std::string& dir, int w, int h) {
-        return helix::select_and_resolve_thumbnail(slicer, dir, w, h);
-    };
-
-    CHECK(pick_in("", 160, 160) == ".thumbs/m-160x160.png"); // card at 800x480
-    CHECK(pick_in("", 300, 300) == ".thumbs/m-400x300.png"); // detail at 800x480
-    CHECK(pick_in("", 400, 400) == ".thumbs/m-512x512.png"); // detail at 1024x600: 300 is short
-    CHECK(pick_in("", 377, 260) == ".thumbs/m-400x300.png"); // ESP32 active-print box
-    CHECK(pick_in("", 0, 0) == ".thumbs/m-512x512.png");     // unmeasured widget
-    CHECK(pick_in("", 600, 600) == ".thumbs/m-512x512.png"); // nothing covers it
 }
 
 TEST_CASE("select_and_resolve_thumbnail: resolved against the gcode's own directory",

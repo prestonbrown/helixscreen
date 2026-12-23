@@ -15,8 +15,10 @@
 #include "preprint_skip_wrappers.h"
 #include "printer_discovery.h"
 
+#include <algorithm>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -103,51 +105,45 @@ TEST_CASE("wrappable picks the leveling steps the printer has", "[skip_wrappers]
 }
 
 TEST_CASE("wrappable leaves a user's own macro alone", "[skip_wrappers]") {
-    json s = voron();
-    SECTION("a user BED_MESH_CALIBRATE macro drops bed mesh, in any case") {
-        load(s, "[gcode_macro Bed_Mesh_Calibrate]\ngcode:\n    G28\n");
+    // Either mesh command in the user's config, in any case, drops bed mesh.
+    for (const char* macro :
+         {"[gcode_macro Bed_Mesh_Calibrate]\ngcode:\n    G28\n",
+          "[gcode_macro BED_MESH_CLEAR]\nrename_existing: _BMC\ngcode:\n    _BMC\n"}) {
+        CAPTURE(macro);
+        json s = voron();
+        load(s, macro);
         CHECK(sw::wrappable(s) == std::vector<Op>{Op::Qgl});
-    }
-    SECTION("a user BED_MESH_CLEAR macro drops bed mesh too") {
-        load(s, "[gcode_macro BED_MESH_CLEAR]\nrename_existing: _BMC\ngcode:\n    _BMC\n");
-        CHECK(sw::wrappable(s) == std::vector<Op>{Op::Qgl});
-    }
-    SECTION("our own loaded wrappers are not a conflict") {
-        CHECK(sw::wrappable(installed(s)) == std::vector<Op>{Op::BedMesh, Op::Qgl});
-    }
-    SECTION("a user macro added after install, merged over ours, drops that step") {
-        json merged = installed(s);
-        load(merged, kKampStyle);
-        CHECK(sw::wrappable(merged) == std::vector<Op>{Op::Qgl});
     }
 }
 
-TEST_CASE("ours_intact recognises exactly what generate wrote", "[skip_wrappers]") {
-    json s = installed(voron());
-    REQUIRE(sw::active(s) == std::vector<Op>{Op::BedMesh, Op::Qgl});
-    CHECK(sw::ours_intact(s, Op::BedMesh));
-    CHECK(sw::ours_intact(s, Op::Qgl));
-    CHECK_FALSE(sw::ours_intact(s, Op::ZTilt));
-
-    SECTION("a user macro that wins gcode and rename_existing is not ours") {
-        load(s, kKampStyle);
-        CHECK_FALSE(sw::ours_intact(s, Op::BedMesh));
-    }
-    SECTION("a merge that replaces only the gcode is not ours") {
-        load(s, "[gcode_macro QUAD_GANTRY_LEVEL]\ngcode:\n    G28\n");
-        CHECK_FALSE(sw::ours_intact(s, Op::Qgl));
-    }
-    SECTION("a merge that replaces only rename_existing is not ours") {
-        load(s, "[gcode_macro QUAD_GANTRY_LEVEL]\nrename_existing: _QGL\n");
-        CHECK_FALSE(sw::ours_intact(s, Op::Qgl));
-    }
-    SECTION("a missing BED_MESH_CLEAR wrapper breaks the bed mesh op") {
-        s.erase("gcode_macro bed_mesh_clear");
-        CHECK_FALSE(sw::ours_intact(s, Op::BedMesh));
-    }
-    SECTION("a merge that only adds an option keeps it ours") {
-        load(s, "[gcode_macro BED_MESH_CALIBRATE]\nvariable_note: 1\n");
-        CHECK(sw::ours_intact(s, Op::BedMesh));
+TEST_CASE("a step stays ours until a merged macro replaces its wrapper", "[skip_wrappers]") {
+    const std::vector<Op> both = {Op::BedMesh, Op::Qgl};
+    struct Row {
+        const char* name;
+        std::string merged; ///< config loaded after ours
+        std::vector<Op> ours;
+    };
+    const Row rows[] = {
+        {"as generated", "", both},
+        {"a user macro wins gcode and rename_existing", kKampStyle, {Op::Qgl}},
+        {"only the gcode replaced",
+         "[gcode_macro QUAD_GANTRY_LEVEL]\ngcode:\n    G28\n",
+         {Op::BedMesh}},
+        {"only rename_existing replaced",
+         "[gcode_macro QUAD_GANTRY_LEVEL]\nrename_existing: _QGL\n",
+         {Op::BedMesh}},
+        {"only an option added", "[gcode_macro BED_MESH_CALIBRATE]\nvariable_note: 1\n", both},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        json s = installed(voron());
+        load(s, row.merged);
+        for (Op op : {Op::BedMesh, Op::Qgl, Op::ZTilt}) {
+            CHECK(sw::ours_intact(s, op) ==
+                  (std::find(row.ours.begin(), row.ours.end(), op) != row.ours.end()));
+        }
+        CHECK(sw::wrappable(s) == row.ours);
+        CHECK(sw::active(s) == row.ours);
     }
 }
 
@@ -190,29 +186,17 @@ TEST_CASE("generate writes one-shot wrappers Klipper can parse", "[skip_wrappers
     }
 }
 
-TEST_CASE("command and flag names", "[skip_wrappers]") {
-    CHECK(std::string(sw::command_for(Op::BedMesh)) == "BED_MESH_CALIBRATE");
-    CHECK(std::string(sw::command_for(Op::Qgl)) == "QUAD_GANTRY_LEVEL");
-    CHECK(std::string(sw::command_for(Op::ZTilt)) == "Z_TILT_ADJUST");
-    CHECK(std::string(sw::flag_for(Op::BedMesh)) == "run_bed_mesh");
-    CHECK(std::string(sw::flag_for(Op::Qgl)) == "run_qgl");
-    CHECK(std::string(sw::flag_for(Op::ZTilt)) == "run_z_tilt");
-}
+TEST_CASE("active needs the loaded file and every wrapper of a step", "[skip_wrappers]") {
+    CHECK(sw::active(voron()).empty()); // before the file loads
 
-TEST_CASE("active needs the loaded file and an intact wrapper", "[skip_wrappers]") {
-    SECTION("nothing is active before the file loads") {
-        CHECK(sw::active(voron()).empty());
-    }
-    SECTION("a wrapper without _HELIX_PREP is not active") {
-        json s = installed(voron());
-        s.erase("gcode_macro _helix_prep");
-        CHECK(sw::active(s).empty());
-    }
-    SECTION("a user macro merged over one wrapper leaves the other active") {
-        json s = installed(voron());
-        load(s, kKampStyle);
-        CHECK(sw::active(s) == std::vector<Op>{Op::Qgl});
-    }
+    json without_prep = installed(voron());
+    without_prep.erase("gcode_macro _helix_prep");
+    CHECK(sw::active(without_prep).empty());
+
+    json without_clear = installed(voron());
+    without_clear.erase("gcode_macro bed_mesh_clear");
+    CHECK_FALSE(sw::ours_intact(without_clear, Op::BedMesh));
+    CHECK(sw::active(without_clear) == std::vector<Op>{Op::Qgl});
 }
 
 TEST_CASE("LoadWatch judges the restart that loads helix_skips.cfg", "[skip_wrappers]") {

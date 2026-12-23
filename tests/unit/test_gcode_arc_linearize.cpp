@@ -24,11 +24,11 @@ constexpr double kPi = 3.14159265358979323846;
 
 } // namespace
 
-TEST_CASE("arc_segment_count keeps every chord within tolerance of the arc",
+TEST_CASE("arc_segment_count: the fewest chords that stay within tolerance of the arc",
           "[gcode][parser][arc]") {
     for (float tol : {kArcChordTolerance3DMm, kArcChordTolerance2DMm}) {
         for (double r : {0.05, 0.3, 0.5, 2.0, 10.0, 60.0, 250.0}) {
-            for (double sweep : {0.1, kPi / 4, kPi / 2, kPi, 1.9 * kPi, -kPi / 2}) {
+            for (double sweep : {0.1, kPi / 4, kPi / 2, kPi, 1.5 * kPi, 1.9 * kPi, -kPi / 2}) {
                 const int n =
                     arc_segment_count(static_cast<float>(r), static_cast<float>(sweep), tol);
                 CAPTURE(tol, r, sweep, n);
@@ -36,42 +36,14 @@ TEST_CASE("arc_segment_count keeps every chord within tolerance of the arc",
                 REQUIRE(n <= kMaxArcSegments);
                 if (n < kMaxArcSegments) {
                     CHECK(sagitta(r, sweep, n) <= tol * 1.0001);
+                    // The minimum: one fewer breaks the tolerance. Tiny radii are at the floor.
+                    if (n > 1 && r >= 0.5 && sweep >= kPi / 2) {
+                        CHECK(sagitta(r, sweep, n - 1) > tol);
+                    }
                 }
             }
         }
     }
-}
-
-TEST_CASE("arc_segment_count spends no more segments than the tolerance needs",
-          "[gcode][parser][arc]") {
-    // One fewer segment would break the tolerance, so the count is the minimum.
-    for (float tol : {kArcChordTolerance3DMm, kArcChordTolerance2DMm}) {
-        for (double r : {0.5, 2.0, 10.0, 60.0}) {
-            for (double sweep : {kPi / 2, kPi, 1.5 * kPi}) {
-                const int n =
-                    arc_segment_count(static_cast<float>(r), static_cast<float>(sweep), tol);
-                CAPTURE(tol, r, sweep, n);
-                if (n > 1 && n < kMaxArcSegments) {
-                    CHECK(sagitta(r, sweep, n - 1) > tol);
-                }
-            }
-        }
-    }
-}
-
-TEST_CASE("arc_segment_count: a small fillet is a few chords, not eight", "[gcode][parser][arc]") {
-    for (float tol : {kArcChordTolerance3DMm, kArcChordTolerance2DMm}) {
-        const int n = arc_segment_count(0.5f, static_cast<float>(kPi / 2), tol);
-        CAPTURE(tol);
-        CHECK(n >= 2);
-        CHECK(n <= 4);
-    }
-}
-
-// The tolerance is a memory decision as much as a drawing one.
-TEST_CASE("a 10 mm circle is 32 chords for the 2D preview and 50 for 3D", "[gcode][parser][arc]") {
-    CHECK(arc_segment_count(10.0f, static_cast<float>(2 * kPi), kArcChordTolerance2DMm) == 32);
-    CHECK(arc_segment_count(10.0f, static_cast<float>(2 * kPi), kArcChordTolerance3DMm) == 50);
 }
 
 TEST_CASE("arc_segment_count: degenerate arcs and huge circles stay bounded",

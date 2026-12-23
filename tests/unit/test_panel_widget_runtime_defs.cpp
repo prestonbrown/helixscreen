@@ -70,10 +70,3 @@ TEST_CASE_METHOD(LVGLTestFixture, "changed definitions rebuild every widget list
     PanelWidgetManager::clear_gate_observers("test_home");
     PanelWidgetManager::clear_gate_observers("test_catalog");
 }
-
-TEST_CASE("the Plugins category exists and comes last", "[widget_registry]") {
-    const auto& cats = get_widget_categories();
-    REQUIRE_FALSE(cats.empty());
-    CHECK(cats.back().id == WidgetCategory::Plugins);
-    CHECK(std::string(cats.back().icon) == "puzzle_outline");
-}

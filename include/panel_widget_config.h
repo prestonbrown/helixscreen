@@ -249,10 +249,6 @@ class PanelWidgetConfig {
     /// Generate a unique page ID
     std::string generate_page_id();
 
-    /// Move widget between positions. No-op if indices are equal or out of bounds.
-    /// Operates on page 0 for backward compatibility.
-    void reorder(size_t from_index, size_t to_index);
-
     /// No-op if index out of bounds.
     /// Operates on page 0 for backward compatibility.
     void set_enabled(size_t index, bool enabled);
@@ -569,9 +565,6 @@ class PanelWidgetConfig {
     /// with their signature and hash, and persist. Only pending pages the user has not
     /// edited are touched; no-op unless has_pending_anchors().
     void apply_pending_anchors(int grid_cols, int grid_rows);
-
-    /// Check if config uses grid format (has any entries with col/row fields)
-    bool is_grid_format() const;
 
     /// Search ALL pages for a widget with this ID
     bool is_enabled(const std::string& id) const;

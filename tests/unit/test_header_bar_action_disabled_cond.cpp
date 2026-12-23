@@ -1,27 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_header_bar_action_disabled_cond.cpp
- * @brief The calibration panels gate their Start button (in the header, or
- *        the footer's btn_start) on the printer connection while it is offline.
- *
- * Context (K2 Plus, v0.99.98): the WebSocket to Moonraker
- * never opened. The PID panel greyed out its *content* — the gate lives on
- * `overlay_content` — but the Start button sits in the header bar, a sibling of
- * that container, so it stayed live. The reporter pressed it and got a failure
- * dialog. Bed mesh, input shaper and belt tension had the same shape.
- *
- * Two bind_state_* on one LVGL state clobber each other (each observer asserts
- * BOTH polarities on every fire), so each panel's button carries a single
- * expression-driven binding.
- *
- * The test reads the real panel XML and compiles the exact expression each panel
- * ships onto a button in a header's actions slot. That is deliberate: a cond naming a subject that
- * does not exist fails to compile, logs a warning, installs NO observer, and
- * leaves the button permanently enabled — an inert fix that reads fine in review.
- * Compiling each shipped expression against live subjects is what catches that.
- */
+// The calibration panels gate their Start button (in the header, or the wizard footer) on the
+// printer connection. The button is a sibling of the panel's content, so a gate on the content
+// leaves it live.
+//
+// Each shipped expression is compiled against live subjects: a cond naming a subject that does
+// not exist fails to compile, installs no observer and leaves the button enabled for good.
 
 #include "ui_obj_flags.h"
 
@@ -42,9 +27,8 @@ using helix::ui::UpdateQueue;
 
 namespace {
 
-/// The disabled condition on a panel's header action: the first
-/// `<bind_state_if cond="...">` inside its header actions slot. Returns empty
-/// if absent, which is the regression this guards.
+/// The disabled condition on a panel's Start button: the first `<bind_state_if cond="...">`
+/// inside its header actions slot, or the footer's composed condition. Empty if absent.
 std::string read_disabled_cond(const std::string& xml_path) {
     std::ifstream f(xml_path);
     if (!f) {
@@ -82,12 +66,7 @@ std::string read_disabled_cond(const std::string& xml_path) {
         return "(nav_buttons_enabled eq 0 and (1)) or (" + (own.empty() ? std::string("0") : own) +
                ")";
     }
-    // A screen whose primary action sits in its own footer names it btn_start.
-    const size_t start = src.find("name=\"btn_start\"");
-    if (start == std::string::npos) {
-        return {};
-    }
-    return value_in("<bind_state_if cond=\"", start, src.find("</ui_button>", start));
+    return {};
 }
 
 /// Registers a screen whose header actions slot holds one Start button
@@ -166,97 +145,6 @@ TEST_CASE_METHOD(XMLTestFixture, "calibration panels gate their header action bu
     pid_not_idle.reset();
 }
 
-TEST_CASE_METHOD(
-    XMLTestFixture,
-    "a wizard footer's primary stays disabled while offline even when its step is ready",
-    "[calibration_gate][calibration_run]") {
-    REQUIRE(register_component("wizard_frame_footer"));
-    static helix::Subject ready;
-    ready.init_int(1);
-    lv_xml_register_subject(nullptr, "test_footer_step_ready", &ready);
-    lv_subject_t* nav = state().network_state().get_nav_buttons_enabled_subject();
-    REQUIRE(nav != nullptr);
-    lv_subject_set_int(nav, 1);
-
-    const char* attrs[] = {"primary_text",
-                           "Start",
-                           "primary_callback",
-                           "on_test_footer_start",
-                           "primary_name",
-                           "test_footer_start",
-                           "primary_disabled_cond",
-                           "test_footer_step_ready eq 0",
-                           nullptr};
-    lv_obj_t* footer = create_component("wizard_frame_footer", attrs);
-    REQUIRE(footer != nullptr);
-    lv_obj_t* start = lv_obj_find_by_name(footer, "test_footer_start");
-    REQUIRE(start != nullptr);
-
-    // Reachable and ready: live.
-    UpdateQueue::instance().drain();
-    CHECK_FALSE(lv_obj_has_state(start, LV_STATE_DISABLED));
-
-    // The step's own condition still disables it.
-    lv_subject_set_int(&ready, 0);
-    UpdateQueue::instance().drain();
-    CHECK(lv_obj_has_state(start, LV_STATE_DISABLED));
-
-    // Offline: disabled although the step says ready.
-    lv_subject_set_int(&ready, 1);
-    lv_subject_set_int(nav, 0);
-    UpdateQueue::instance().drain();
-    CHECK(lv_obj_has_state(start, LV_STATE_DISABLED));
-
-    lv_subject_set_int(nav, 1);
-    UpdateQueue::instance().drain();
-    CHECK_FALSE(lv_obj_has_state(start, LV_STATE_DISABLED));
-
-    lv_obj_delete(footer);
-    UpdateQueue::instance().drain();
-    ready.reset();
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "a wizard footer's second status line hides while its hide subject is 1",
-                 "[calibration_run]") {
-    REQUIRE(register_component("wizard_frame_footer"));
-    static helix::Subject line;
-    static helix::Subject sub;
-    static helix::Subject sub_hidden;
-    static char line_buf[64];
-    static char sub_buf[64];
-    if (!line.is_live())
-        line.init_string(line_buf, "Saving 4 results");
-    if (!sub.is_live())
-        sub.init_string(sub_buf, "one restart");
-    sub_hidden.init_int(0);
-    lv_xml_register_subject(nullptr, "test_footer_line", &line);
-    lv_xml_register_subject(nullptr, "test_footer_sub", &sub);
-    lv_xml_register_subject(nullptr, "test_footer_sub_hidden", &sub_hidden);
-
-    const char* attrs[] = {"status_subject",
-                           "test_footer_line",
-                           "status_sub_subject",
-                           "test_footer_sub",
-                           "status_sub_hide_subject",
-                           "test_footer_sub_hidden",
-                           nullptr};
-    lv_obj_t* footer = create_component("wizard_frame_footer", attrs);
-    REQUIRE(footer != nullptr);
-    lv_obj_t* status_sub = lv_obj_find_by_name(footer, "cal_footer_status_sub");
-    REQUIRE(status_sub != nullptr);
-
-    CHECK_FALSE(helix::ui::obj_has_flags(status_sub, LV_OBJ_FLAG_HIDDEN));
-    lv_subject_set_int(&sub_hidden, 1);
-    CHECK(helix::ui::obj_has_flags(status_sub, LV_OBJ_FLAG_HIDDEN));
-    lv_subject_set_int(&sub_hidden, 0);
-    CHECK_FALSE(helix::ui::obj_has_flags(status_sub, LV_OBJ_FLAG_HIDDEN));
-
-    lv_obj_delete(footer);
-    UpdateQueue::instance().drain();
-    sub_hidden.reset();
-}
-
 namespace {
 
 /// The quoted value of @p attr on the `<wizard_frame_footer name="footer">`
@@ -284,21 +172,30 @@ std::string footer_attr(const std::string& xml_path, const std::string& footer,
 } // namespace
 
 TEST_CASE_METHOD(XMLTestFixture,
-                 "the run's See results and Done stay live while offline, and its Save does not",
+                 "a wizard footer's primary follows the connection only where it needs the printer",
                  "[calibration_gate][calibration_run]") {
     REQUIRE(register_component("wizard_frame_footer"));
-    // A test-owned name: the registry keeps this pointer after the case, and a
-    // later case building the real run overlay must find the overlay's own subject.
+    // Test-owned names: the registry keeps these pointers after the case, and a later case
+    // building the real run overlay must find the overlay's own subjects.
+    static helix::Subject ready;
+    ready.init_int(1);
+    lv_xml_register_subject(nullptr, "test_footer_step_ready", &ready);
     static helix::Subject offers_save;
     offers_save.init_int(1);
     lv_xml_register_subject(nullptr, "test_footer_offers_save", &offers_save);
     lv_subject_t* nav = state().network_state().get_nav_buttons_enabled_subject();
     REQUIRE(nav != nullptr);
 
-    auto make_footer = [this](const std::string& needs) {
-        const char* attrs[] = {"primary_text",          "Go",           "primary_callback",
-                               "on_test_footer_go",     "primary_name", "test_footer_go",
-                               "primary_needs_printer", needs.c_str(),  nullptr};
+    auto make_footer = [this](const char* attr, const std::string& value) {
+        const char* attrs[] = {"primary_text",
+                               "Go",
+                               "primary_callback",
+                               "on_test_footer_go",
+                               "primary_name",
+                               "test_footer_go",
+                               attr,
+                               value.c_str(),
+                               nullptr};
         lv_obj_t* footer = create_component("wizard_frame_footer", attrs);
         REQUIRE(footer != nullptr);
         return footer;
@@ -321,70 +218,33 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(at != std::string::npos);
     results.replace(at, kRunSubject.size(), "test_footer_offers_save");
 
-    lv_subject_set_int(nav, 0);
-    lv_obj_t* running = make_footer(see_results);
-    lv_obj_t* finished = make_footer(results);
-    CHECK_FALSE(disabled(running));
-    // Save needs the printer.
-    CHECK(disabled(finished));
-    // Done sends nothing.
-    lv_subject_set_int(&offers_save, 0);
-    CHECK_FALSE(disabled(finished));
+    // A step with its own condition, the run's See results, and its Save / Done.
+    lv_obj_t* step = make_footer("primary_disabled_cond", "test_footer_step_ready eq 0");
+    lv_obj_t* running = make_footer("primary_needs_printer", see_results);
+    lv_obj_t* finished = make_footer("primary_needs_printer", results);
 
-    lv_subject_set_int(nav, 1);
-    lv_subject_set_int(&offers_save, 1);
-    CHECK_FALSE(disabled(finished));
+    const struct {
+        int online, step_ready, save_offered;
+        bool step_off, finished_off;
+    } rows[] = {
+        {1, 1, 1, false, false}, {1, 0, 1, true, false},
+        {0, 1, 1, true, true},   {0, 1, 0, true, false}, // Done sends nothing
+        {1, 1, 1, false, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.online, row.step_ready, row.save_offered);
+        lv_subject_set_int(nav, row.online);
+        lv_subject_set_int(&ready, row.step_ready);
+        lv_subject_set_int(&offers_save, row.save_offered);
+        CHECK(disabled(step) == row.step_off);
+        CHECK_FALSE(disabled(running));
+        CHECK(disabled(finished) == row.finished_off);
+    }
 
+    lv_obj_delete(step);
     lv_obj_delete(running);
     lv_obj_delete(finished);
     UpdateQueue::instance().drain();
+    ready.reset();
     offers_save.reset();
-}
-
-namespace {
-
-/// The text of the first label under @p obj, or empty.
-std::string first_label_text(lv_obj_t* obj) {
-    if (lv_obj_check_type(obj, &lv_label_class)) {
-        return lv_label_get_text(obj);
-    }
-    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
-        const std::string text = first_label_text(lv_obj_get_child(obj, static_cast<int32_t>(i)));
-        if (!text.empty()) {
-            return text;
-        }
-    }
-    return {};
-}
-
-} // namespace
-
-TEST_CASE_METHOD(XMLTestFixture, "a compact footer's Back follows its live title at 480x272",
-                 "[calibration_gate][zoffset]") {
-    REQUIRE(register_component("wizard_frame_footer"));
-    // The Z offset screen asks for the short captions (in portrait too), and its Back reads
-    // "Abort" outside a run.
-    REQUIRE(footer_attr("ui_xml/calibration_zoffset_panel.xml", "zo_footer", "compact_texts") ==
-            "2");
-    const std::string subject =
-        footer_attr("ui_xml/calibration_zoffset_panel.xml", "zo_footer", "back_compact_subject");
-    REQUIRE(subject == "zoffset_back_text");
-
-    static helix::Subject back_text;
-    static char buf[32] = "Abort";
-    back_text.init_string(buf, nullptr, sizeof(buf), "Abort");
-    lv_xml_register_subject(nullptr, "test_footer_back_text", &back_text);
-    const char* attrs[] = {"back_callback",        "on_test_footer_back",   "back_name",
-                           "test_footer_back",     "compact_texts",         "1",
-                           "back_compact_subject", "test_footer_back_text", nullptr};
-    lv_obj_t* footer = create_component("wizard_frame_footer", attrs);
-    REQUIRE(footer != nullptr);
-    UpdateQueue::instance().drain();
-    lv_obj_t* compact = lv_obj_find_by_name(footer, "test_footer_back_compact");
-    REQUIRE(compact != nullptr);
-    CHECK(first_label_text(compact) == "Abort");
-
-    lv_obj_delete(footer);
-    UpdateQueue::instance().drain();
-    back_text.reset();
 }

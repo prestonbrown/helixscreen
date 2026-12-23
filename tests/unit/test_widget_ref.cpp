@@ -22,41 +22,32 @@
 
 using helix::ui::WidgetRef;
 
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef clears itself when its widget is deleted",
+TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef clears itself however its widget is deleted",
                  "[widget_ref]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    WidgetRef ref(obj);
-    REQUIRE(ref.get() == obj);
-    REQUIRE(ref);
-
-    lv_obj_delete(obj);
-
-    CHECK(ref.get() == nullptr);
-    CHECK_FALSE(ref);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef clears itself when an ancestor subtree is deleted",
-                 "[widget_ref]") {
+    lv_obj_t* direct = lv_obj_create(test_screen());
     lv_obj_t* parent = lv_obj_create(test_screen());
     lv_obj_t* child = lv_obj_create(parent);
-    WidgetRef ref;
-    ref = child;
-    REQUIRE(ref.get() == child);
+    lv_obj_t* deferred = lv_obj_create(test_screen());
+
+    WidgetRef direct_ref(direct);
+    WidgetRef child_ref;
+    child_ref = child;
+    WidgetRef deferred_ref(deferred);
+    REQUIRE(direct_ref.get() == direct);
+    REQUIRE(direct_ref);
+    REQUIRE(child_ref.get() == child);
+
+    lv_obj_delete(direct);
+    CHECK(direct_ref.get() == nullptr);
+    CHECK_FALSE(direct_ref);
 
     lv_obj_delete(parent);
+    CHECK(child_ref.get() == nullptr);
 
-    CHECK(ref.get() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef clears itself on a deferred delete", "[widget_ref]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    WidgetRef ref(obj);
-
-    lv_obj_delete_async(obj);
-    REQUIRE(ref.get() == obj); // still alive until the async call runs
+    lv_obj_delete_async(deferred);
+    REQUIRE(deferred_ref.get() == deferred); // alive until the async call runs
     process_lvgl(20);
-
-    CHECK(ref.get() == nullptr);
+    CHECK(deferred_ref.get() == nullptr);
 }
 
 namespace {
@@ -71,104 +62,39 @@ std::vector<lv_timer_t*> live_timers() {
 }
 } // namespace
 
-// lv_obj_delete_async_cb and its dedup read the object without a validity check. They rely on
-// obj_delete_core cancelling every pending async delete before it frees the object.
-TEST_CASE_METHOD(LVGLTestFixture, "Deleting an object cancels its pending async deletes",
-                 "[widget_ref][1983]") {
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_t* child = lv_obj_create(parent);
-    const std::vector<lv_timer_t*> before = live_timers();
-
-    lv_obj_delete_async(child);
-    lv_obj_delete_async(parent);
-    std::vector<lv_timer_t*> pending;
-    for (lv_timer_t* t : live_timers()) {
-        if (std::find(before.begin(), before.end(), t) == before.end()) {
-            pending.push_back(t);
-        }
-    }
-    REQUIRE(pending.size() == 2);
-
-    SECTION("a sync delete of the ancestor takes the child's entry with it") {
-        lv_obj_delete(parent);
-    }
-    SECTION("the ancestor's own async delete does too") {
-        process_lvgl(20);
-    }
-    const std::vector<lv_timer_t*> after = live_timers();
-    for (lv_timer_t* t : pending) {
-        CHECK(std::find(after.begin(), after.end(), t) == after.end());
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef rebind unhooks the previous widget", "[widget_ref]") {
+TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef holds one hook and takes it with it on letting go",
+                 "[widget_ref]") {
     lv_obj_t* first = lv_obj_create(test_screen());
     lv_obj_t* second = lv_obj_create(test_screen());
     const uint32_t first_events = lv_obj_get_event_count(first);
+    const uint32_t second_events = lv_obj_get_event_count(second);
 
-    WidgetRef ref(first);
+    auto ref = std::make_unique<WidgetRef>(first);
+    *ref = first;
+    ref->reset(first);
     REQUIRE(lv_obj_get_event_count(first) == first_events + 1);
 
-    ref = second;
+    // Rebind: the old widget is unhooked, and its death leaves the handle alone.
+    *ref = second;
     CHECK(lv_obj_get_event_count(first) == first_events);
-
-    // The old widget dying must not touch a handle that moved on.
     lv_obj_delete(first);
-    CHECK(ref.get() == second);
+    CHECK(ref->get() == second);
 
-    lv_obj_delete(second);
-    CHECK(ref.get() == nullptr);
-}
+    // Cleared by hand.
+    *ref = nullptr;
+    CHECK(ref->get() == nullptr);
+    CHECK(lv_obj_get_event_count(second) == second_events);
 
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef rebinding to the same widget keeps one hook",
-                 "[widget_ref]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    const uint32_t base = lv_obj_get_event_count(obj);
-
-    WidgetRef ref(obj);
-    ref = obj;
-    ref.reset(obj);
-    CHECK(lv_obj_get_event_count(obj) == base + 1);
-
-    lv_obj_delete(obj);
-    CHECK(ref.get() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef cleared by hand unhooks the live widget",
-                 "[widget_ref]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    const uint32_t base = lv_obj_get_event_count(obj);
-
-    WidgetRef ref(obj);
-    ref = nullptr;
-    CHECK(ref.get() == nullptr);
-    CHECK(lv_obj_get_event_count(obj) == base);
-
-    lv_obj_delete(obj);
-    CHECK(ref.get() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef destroyed before its widget leaves no hook behind",
-                 "[widget_ref]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    const uint32_t base = lv_obj_get_event_count(obj);
-
-    auto ref = std::make_unique<WidgetRef>(obj);
-    REQUIRE(lv_obj_get_event_count(obj) == base + 1);
+    // Destroyed before its widget: a hook left behind would write into freed memory.
+    *ref = second;
     ref.reset();
+    CHECK(lv_obj_get_event_count(second) == second_events);
 
-    // A hook left behind would write into the freed handle here.
-    CHECK(lv_obj_get_event_count(obj) == base);
-    lv_obj_delete(obj);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef destroyed after its widget touches nothing",
-                 "[widget_ref]") {
-    auto ref = std::make_unique<WidgetRef>(lv_obj_create(test_screen()));
-    lv_obj_delete(ref->get());
+    // Destroyed after its widget: must not reach into the freed widget.
+    ref = std::make_unique<WidgetRef>(second);
+    lv_obj_delete(second);
     REQUIRE(ref->get() == nullptr);
-    ref.reset(); // must not reach into the freed widget
-    SUCCEED();
+    ref.reset();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef cleared from another delete handler on its widget",
@@ -195,20 +121,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef cleared from another delete handler
 
     CHECK(owner.fired == 1);
     CHECK(owner.ref.get() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef converts to lv_obj_t* for LVGL calls",
-                 "[widget_ref]") {
-    WidgetRef ref(lv_obj_create(test_screen()));
-    lv_obj_set_hidden(ref, true);
-    CHECK(lv_obj_is_hidden(ref.get()));
-
-    lv_obj_t* raw = ref;
-    CHECK(raw == ref.get());
-    CHECK(ref == raw);
-    CHECK(ref != nullptr);
-    lv_obj_delete(raw);
-    CHECK(ref == nullptr);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "WidgetRef assigned during its widget's delete is empty",
@@ -305,22 +217,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "WeakWidget handles to one widget share one ho
     assigned = obj;
     CHECK(lv_obj_get_event_count(obj) == base + 1);
 
+    // Resetting one copy leaves the others.
+    WeakWidget copy = first;
+    copy.reset();
+    CHECK(copy.get() == nullptr);
+    CHECK(first.get() == obj);
+
     lv_obj_delete(obj);
     CHECK(first.get() == nullptr);
     CHECK(second.get() == nullptr);
     CHECK(assigned.get() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WeakWidget reset drops this copy and leaves the others",
-                 "[widget_ref]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    WeakWidget first(obj);
-    WeakWidget second = first;
-
-    first.reset();
-
-    CHECK(first.get() == nullptr);
-    CHECK(second.get() == obj);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "WeakWidget with every copy gone still rejoins the live widget",

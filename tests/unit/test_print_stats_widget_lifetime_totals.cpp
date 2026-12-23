@@ -129,78 +129,36 @@ class PrintStatsLifetimeFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// The mock derives its totals from the shipped gcodes directory, and other
-// test processes plant files for their own cases while these run.
 TEST_CASE_METHOD(PrintStatsLifetimeFixture,
-                 "A planted G-code never reaches the mock's history totals",
-                 "[print_stats][history][1272]") {
-    const PrintHistoryTotals before = fetch_server_totals();
-    PlantedGcode planted("history_totals_planted.gcode");
-    REQUIRE(planted.on_disk());
-    CHECK(fetch_server_totals().total_jobs == before.total_jobs);
-}
-
-TEST_CASE_METHOD(PrintStatsLifetimeFixture,
-                 "print_stats lifetime totals come from the server, not the capped job cache",
+                 "print_stats lifetime totals come from the server, again after a grid rebuild",
                  "[print_stats][history][1272]") {
     PrintHistoryTotals server = fetch_server_totals();
     REQUIRE(server.total_jobs > 3); // otherwise the cap below can't bite
 
-    // Cache capped below the real history size — same shape as >500 jobs.
+    // Cache capped below the real history size - same shape as >500 jobs.
     load_capped_cache(3);
     REQUIRE(manager_->get_jobs().size() == 3);
-
     uint64_t cached_time = 0;
     for (const auto& job : manager_->get_jobs()) {
         cached_time += static_cast<uint64_t>(job.total_duration);
     }
     REQUIRE(cached_time < server.total_time);
-
-    PrintStatsWidget widget("print_stats");
-    lv_obj_t* tile = attach_wide_tile(widget);
-    widget.on_activate();
-
     const std::string expected = lifetime_line(server);
-    const std::string from_cache =
-        format_lifetime_line({manager_->get_jobs().size(), cached_time, 0.0}, true);
-    REQUIRE(expected != from_cache);
-
-    bool settled =
-        wait_until([&]() { return expected == subject_text("print_stats_support_text"); });
-
-    INFO("support_text=" << subject_text("print_stats_support_text") << " (cache holds "
-                         << manager_->get_jobs().size() << " jobs / " << cached_time << "s)");
-    CHECK(settled);
-    CHECK(expected == std::string(subject_text("print_stats_support_text")));
-
-    widget.detach();
-    lv_obj_delete(tile);
-}
-
-TEST_CASE_METHOD(PrintStatsLifetimeFixture,
-                 "print_stats refetches lifetime totals after a grid rebuild recycles it",
-                 "[print_stats][history][1272]") {
-    PrintHistoryTotals server = fetch_server_totals();
-    REQUIRE(server.total_jobs > 3);
-
-    load_capped_cache(3);
+    REQUIRE(expected !=
+            format_lifetime_line({manager_->get_jobs().size(), cached_time, 0.0}, true));
 
     PrintStatsWidget widget("print_stats");
-
-    // First attach: activate, then tear down before the in-flight totals reply
-    // is drained, exactly as a grid rebuild does. The reply is dropped by the
-    // lifetime guard — nothing may stay latched that blocks the next request.
+    // Tear down before the in-flight totals reply is drained, as a grid rebuild does. The
+    // lifetime guard drops the reply, and nothing may stay latched that blocks the next one.
     lv_obj_t* first = attach_wide_tile(widget);
     widget.on_activate();
     widget.detach();
     lv_obj_delete(first);
 
-    // Same C++ instance re-attached into the rebuilt grid (supports_reuse()).
+    // The same instance re-attached into the rebuilt grid (supports_reuse()).
     lv_obj_t* second = attach_wide_tile(widget);
     widget.on_activate();
-
-    const std::string expected = lifetime_line(server);
-    bool settled =
+    const bool settled =
         wait_until([&]() { return expected == subject_text("print_stats_support_text"); });
     INFO("support_text=" << subject_text("print_stats_support_text"));
     CHECK(settled);

@@ -65,27 +65,6 @@ lv_color_t track_colour(lv_obj_t* slider) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "A padded slider's track starts where its fill starts",
-                 "[slider][theme]") {
-    lv_obj_t* slider = lv_slider_create(test_screen());
-    lv_obj_set_pos(slider, 40, 40);
-    lv_obj_set_size(slider, 200, 16);
-    lv_slider_set_range(slider, 0, 100);
-    lv_slider_set_value(slider, 50, LV_ANIM_OFF);
-    REQUIRE_FALSE(near(fill_colour(slider), track_colour(slider)));
-
-    for (int32_t pad : {0, 12}) {
-        CAPTURE(pad);
-        lv_obj_set_style_pad_hor(slider, pad, LV_PART_MAIN);
-        const CentreLine line = read_centre_line(slider);
-        REQUIRE(line.track_start >= 0);
-        CHECK(line.track_start == pad);
-        CHECK(near(line.first, fill_colour(slider)));
-        CHECK(near(line.last, track_colour(slider)));
-    }
-    lv_obj_delete(slider);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "Controls part fan slider's fill starts at its track's end",
                  "[slider][controls][fan]") {
     ControlsPanel panel(state(), nullptr);

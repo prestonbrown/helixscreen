@@ -17,18 +17,6 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-TEST_CASE("wizard dropdown: a device-type namer labels each row, None stays first",
-          "[wizard][dropdown]") {
-    using helix::ui::wizard::build_dropdown_options;
-    using helix::ui::wizard::display_name_for;
-    CHECK(build_dropdown_options({"heater_fan hotend_fan", "fan"}, nullptr, true,
-                                 display_name_for(helix::DeviceType::FAN)) ==
-          "None\n" + helix::get_display_name("heater_fan hotend_fan", helix::DeviceType::FAN) +
-              "\n" + helix::get_display_name("fan", helix::DeviceType::FAN));
-    CHECK(build_dropdown_options({"heater_fan hotend_fan"}, nullptr, false) ==
-          "heater_fan hotend_fan");
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "wizard LED step names each light the way the LEDs overlay does",
                  "[wizard][led][dropdown]") {

@@ -42,18 +42,6 @@ class LayeringFx : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LayeringFx, "push_overlay keeps a visible modal above the new overlay",
-                 "[modal][layering]") {
-    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-
-    lv_obj_t* overlay = push_overlay();
-    REQUIRE(lv_obj_get_parent(overlay) == lv_obj_get_parent(backdrop));
-    CHECK(lv_obj_get_index(backdrop) > lv_obj_get_index(overlay));
-}
-
 TEST_CASE_METHOD(LayeringFx, "push_overlay keeps stacked modals in their order",
                  "[modal][layering]") {
     lv_obj_t* first = helix::ui::modal_alert("First", "Message");

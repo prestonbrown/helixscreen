@@ -239,9 +239,6 @@
 0.144	Assign Spool lists the lane's linked spool first, as Current
 0.068	Assign Spool's Use writes the staged Assigned Tool
 0.051	Automatic Updates offers Install overnight only where it is available
-0.116	BackgroundGhostBuilder UI yielding
-0.073	BackgroundGhostBuilder basic operations
-0.473	BackgroundGhostBuilder cancellation
 0.055	Base layout row fits at TINY with a chamber heater
 0.055	Base layout row fits at TINY_PORTRAIT with a chamber heater
 0.055	Base layout row inputs stay capped at 120px at 1024x600

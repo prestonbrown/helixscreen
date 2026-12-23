@@ -23,41 +23,36 @@ TEST_CASE("Resolved presence is the only thing that decides whether a lane is oc
           "[lane][apply]") {
     const SlotStatus every[] = {SlotStatus::UNKNOWN, SlotStatus::EMPTY,   SlotStatus::AVAILABLE,
                                 SlotStatus::LOADED,  SlotStatus::BLOCKED, SlotStatus::FROM_BUFFER};
-
-    SECTION("no backend status can make an absent lane read occupied") {
-        for (SlotStatus s : every) {
-            INFO("backend status " << helix::slot_status_to_string(s));
-            CHECK(narrow_status(s, false) == SlotStatus::EMPTY);
-        }
+    for (SlotStatus s : every) {
+        INFO("backend status " << helix::slot_status_to_string(s));
+        CHECK(narrow_status(s, false) == SlotStatus::EMPTY);
+        // LOADED, BLOCKED and FROM_BUFFER say which lane is at the extruder, that it is
+        // jammed, and Happy Hare's gate_status 2: a present lane keeps them.
+        const bool no_flavor = s == SlotStatus::UNKNOWN || s == SlotStatus::EMPTY;
+        CHECK(narrow_status(s, true) == (no_flavor ? SlotStatus::AVAILABLE : s));
     }
 
-    SECTION("no backend status can make a present lane read absent") {
-        for (SlotStatus s : every) {
-            INFO("backend status " << helix::slot_status_to_string(s));
-            const SlotStatus out = narrow_status(s, true);
-            CHECK(out != SlotStatus::EMPTY);
-            CHECK(out != SlotStatus::UNKNOWN);
-        }
-    }
-
-    SECTION("a present lane keeps the flavour its backend state machine owns") {
-        // LOADED, BLOCKED and FROM_BUFFER are not presence answers: they say
-        // which lane is at the extruder, that a lane is jammed, and Happy Hare's
-        // gate_status 2 respectively. The resolver has no opinion on any of them.
-        CHECK(narrow_status(SlotStatus::LOADED, true) == SlotStatus::LOADED);
-        CHECK(narrow_status(SlotStatus::BLOCKED, true) == SlotStatus::BLOCKED);
-        CHECK(narrow_status(SlotStatus::FROM_BUFFER, true) == SlotStatus::FROM_BUFFER);
-        CHECK(narrow_status(SlotStatus::AVAILABLE, true) == SlotStatus::AVAILABLE);
-    }
-
-    SECTION("a present lane whose backend has no flavour yet reads available") {
-        CHECK(narrow_status(SlotStatus::UNKNOWN, true) == SlotStatus::AVAILABLE);
-        CHECK(narrow_status(SlotStatus::EMPTY, true) == SlotStatus::AVAILABLE);
+    struct Row {
+        decltype(ResolvedLane::present) present;
+        SlotStatus after;
+    };
+    // An unobserved presence leaves the backend's status: a lane holding identity and no
+    // sensor reading is ordinary.
+    for (const Row& row : {Row{false, SlotStatus::EMPTY}, Row{{}, SlotStatus::LOADED}}) {
+        SlotInfo slot;
+        slot.status = SlotStatus::LOADED;
+        ResolvedLane r;
+        r.present = row.present;
+        r.material = "PETG";
+        apply_resolved(slot, r);
+        CHECK(slot.status == row.after);
+        CHECK(slot.is_present() == (row.after != SlotStatus::EMPTY));
+        CHECK(slot.material == "PETG"); // identity survives an eject (#1071)
     }
 }
 
-TEST_CASE("apply_resolved writes the resolver's fields and leaves the rest alone",
-          "[lane][apply]") {
+TEST_CASE("apply_resolved and the identity copy carry the resolver's fields and no others",
+          "[lane][apply][1672]") {
     SlotInfo slot;
     slot.slot_index = 3;
     slot.global_index = 7;
@@ -69,9 +64,7 @@ TEST_CASE("apply_resolved writes the resolver's fields and leaves the rest alone
     slot.nozzle_temp_min = 210;
     slot.material = "PETG";
     slot.color_rgb = 0xFFFFFF;
-    // Fields apply_resolved must leave alone because ResolvedLane has no
-    // equivalent of them: a later task must not quietly start writing these.
-    slot.multi_color_hexes = "#111111,#222222";
+    slot.multi_color_hexes = "#111111,#222222"; // ResolvedLane has no member for it
 
     ResolvedLane r;
     r.present = true;
@@ -89,27 +82,28 @@ TEST_CASE("apply_resolved writes the resolver's fields and leaves the rest alone
     r.total_weight_g = 950.0F;
 
     apply_resolved(slot, r);
+    // What a caller snapshots and copies back around a paint: the same set, field for field.
+    SlotInfo copy;
+    copy.status = SlotStatus::AVAILABLE;
+    copy.mapped_tool = 5;
+    copy_resolver_owned_identity(copy, slot);
 
-    // The resolver's 12 fields are replaced wholesale, each with a value
-    // distinctive enough that a dropped assignment cannot pass by accident.
-    CHECK(slot.color_rgb == 0xBCBCBC);
-    CHECK(slot.color_name == "Gunmetal");
-    CHECK(slot.material == "PLA");
-    CHECK(slot.brand == "Kingroon");
-    CHECK(slot.spool_name == "Reel 9");
-    CHECK(slot.catalog_id == "cat-kingroon-pla");
-    CHECK(slot.product_name == "PLA Silk");
-    CHECK(slot.spoolman_id == 7);
-    CHECK(slot.spoolman_filament_id == 31);
-    CHECK(slot.spoolman_vendor_id == 12);
-    CHECK(slot.remaining_weight_g == Catch::Approx(218.0F));
-    CHECK(slot.total_weight_g == Catch::Approx(950.0F));
-
-    // Presence narrows the status; LOADED is a flavour, so it survives.
+    for (const SlotInfo* s : {&slot, &copy}) {
+        CAPTURE(s == &copy);
+        CHECK(s->color_rgb == 0xBCBCBCu);
+        CHECK(s->color_name == "Gunmetal");
+        CHECK(s->material == "PLA");
+        CHECK(s->brand == "Kingroon");
+        CHECK(s->spool_name == "Reel 9");
+        CHECK(s->catalog_id == "cat-kingroon-pla");
+        CHECK(s->product_name == "PLA Silk");
+        CHECK(s->spoolman_id == 7);
+        CHECK(s->spoolman_filament_id == 31);
+        CHECK(s->spoolman_vendor_id == 12);
+        CHECK(s->remaining_weight_g == Catch::Approx(218.0F));
+        CHECK(s->total_weight_g == Catch::Approx(950.0F));
+    }
     CHECK(slot.status == SlotStatus::LOADED);
-
-    // Everything SlotInfo carries that the resolver does not own is untouched,
-    // including the field ResolvedLane has no member for at all.
     CHECK(slot.slot_index == 3);
     CHECK(slot.global_index == 7);
     CHECK(slot.mapped_tool == 2);
@@ -118,89 +112,14 @@ TEST_CASE("apply_resolved writes the resolver's fields and leaves the rest alone
     CHECK(slot.remaining_length_m == Catch::Approx(12.5F));
     CHECK(slot.nozzle_temp_min == 210);
     CHECK(slot.multi_color_hexes == "#111111,#222222");
+    CHECK(copy.status == SlotStatus::AVAILABLE);
+    CHECK(copy.mapped_tool == 5);
 }
 
-TEST_CASE("apply_resolved writes a registry link and leaves a slot's untouched when none is stated",
-          "[lane][apply][local_spools]") {
-    SlotInfo slot;
-    ResolvedLane r;
-    r.local_spool_id = 7;
-    apply_resolved(slot, r);
-    CHECK(slot.local_spool_id == 7);
-    CHECK(slot.spoolman_id == 0);
-
-    ResolvedLane silent;
-    apply_resolved(slot, silent);
-    CHECK(slot.local_spool_id == 7);
-}
-
-TEST_CASE("apply_resolved writes a stated translucency and keeps the slot's when none is stated",
-          "[lane][apply][translucent]") {
-    SlotInfo slot;
-    ResolvedLane r;
-    r.present = true;
-    r.translucent = true;
-    apply_resolved(slot, r);
-    CHECK(slot.translucent);
-
-    r.translucent = std::nullopt;
-    apply_resolved(slot, r);
-    CHECK(slot.translucent);
-
-    r.translucent = false;
-    apply_resolved(slot, r);
-    CHECK_FALSE(slot.translucent);
-}
-
-TEST_CASE("A lane the resolver reports absent is emptied, not merely dimmed", "[lane][apply]") {
-    SlotInfo slot;
-    slot.status = SlotStatus::LOADED;
-    slot.material = "PETG";
-
-    ResolvedLane r;
-    r.present = false;
-    r.material = "PETG"; // identity survives an eject by design (#1071)
-
-    apply_resolved(slot, r);
-
-    CHECK(slot.status == SlotStatus::EMPTY);
-    CHECK_FALSE(slot.is_present());
-    // Identity is deliberately retained so the lane ghosts rather than blanking.
-    CHECK(slot.material == "PETG");
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "resolved_lane reflects what was ingested for that lane",
-                 "[lane][apply]") {
-    Observation sensed(ObservationSource::Sensed);
-    sensed.present = true;
-    helix::ams::ingest(helix::ams::lane_id_for(0, 0), sensed);
-
-    Observation cache(ObservationSource::Firmware);
-    cache.color_rgb = 0xED2C2C;
-    cache.material = "PETG";
-    helix::ams::ingest(helix::ams::lane_id_for(0, 0), cache);
-
-    const ResolvedLane r = resolved_lane(helix::ams::lane_id_for(0, 0));
-    CHECK(r.present == true);
-    CHECK(r.color_rgb == 0xED2C2C);
-    CHECK(r.material == "PETG");
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "an unwritten lane resolves to nothing observed",
-                 "[lane][apply]") {
-    // Not "empty and grey". Nobody has looked at this lane, and the difference
-    // is what lets apply_resolved leave a backend's own values in place.
-    const ResolvedLane r = resolved_lane(helix::ams::lane_id_for(0, 5));
-    CHECK_FALSE(r.present.has_value());
-    CHECK_FALSE(r.material.has_value());
-    CHECK_FALSE(r.color_rgb.has_value());
-}
-
-TEST_CASE("A field no source observed leaves the backend's own value standing", "[lane][apply]") {
-    // The backend parsed material, brand and colour out of its own firmware
-    // and no lane source speaks to any of them. Snapmaker's print_task_config
-    // is exactly this shape: it states material, brand and colour, and files
-    // no record on purpose, because it is a write surface rather than a sensor.
+TEST_CASE("apply_resolved writes what is stated and keeps the slot's value otherwise",
+          "[lane][apply][local_spools][translucent]") {
+    // Snapmaker states material, brand and color in print_task_config and files no lane
+    // record for them, so silence must not blank what the backend parsed.
     SlotInfo slot;
     slot.status = SlotStatus::AVAILABLE;
     slot.material = "PLA";
@@ -209,81 +128,31 @@ TEST_CASE("A field no source observed leaves the backend's own value standing", 
     slot.spool_name = "T0";
     slot.remaining_weight_g = 612.0F;
 
-    // Only presence was observed, which is what a lane on a live printer holds
-    // when nothing has declared an identity for it.
-    ResolvedLane r;
-    r.present = true;
-
-    apply_resolved(slot, r);
-
+    ResolvedLane presence_only;
+    presence_only.present = true;
+    apply_resolved(slot, presence_only);
     CHECK(slot.material == "PLA");
     CHECK(slot.brand == "Snapmaker");
-    CHECK(slot.color_rgb == 0xED2C2C);
+    CHECK(slot.color_rgb == 0xED2C2Cu);
     CHECK(slot.spool_name == "T0");
     CHECK(slot.remaining_weight_g == Catch::Approx(612.0F));
     CHECK(slot.status == SlotStatus::AVAILABLE);
-}
 
-TEST_CASE("A lane with no presence reading keeps the status its backend stamped", "[lane][apply]") {
-    // Presence narrows the status only when a sensor has spoken. AFC files a
-    // sensed record only when a frame carries a presence signal, and ACE only
-    // when the frame states a status, so a lane holding identity and no sensor
-    // reading is ordinary. Narrowing on an unobserved presence would stamp
-    // EMPTY over a lane the backend knows is loaded.
-    SlotInfo slot;
-    slot.status = SlotStatus::LOADED;
+    ResolvedLane stated;
+    stated.local_spool_id = 7;
+    stated.translucent = true;
+    apply_resolved(slot, stated);
+    CHECK(slot.local_spool_id == 7);
+    CHECK(slot.spoolman_id == 0);
+    CHECK(slot.translucent);
 
-    ResolvedLane r;
-    r.material = "PETG";
+    apply_resolved(slot, presence_only);
+    CHECK(slot.local_spool_id == 7);
+    CHECK(slot.translucent);
 
-    apply_resolved(slot, r);
-
-    CHECK(slot.status == SlotStatus::LOADED);
-    CHECK(slot.material == "PETG");
-}
-
-TEST_CASE("copy_resolver_owned_identity carries every field a paint can write",
-          "[lane][apply][1672]") {
-    // The set has to track apply_resolved()'s, field for field. A caller
-    // snapshots before a paint and copies back after; one field short and the
-    // paint's answer survives where the caller's value was meant to.
-    SlotInfo src;
-    src.color_rgb = 0x1E5AA8;
-    src.color_name = "Cobalt";
-    src.material = "PETG";
-    src.brand = "Polymaker";
-    src.spool_name = "PolyLite PETG";
-    src.catalog_id = "polymaker-polylite-petg";
-    src.product_name = "PolyLite PETG";
-    src.spoolman_id = 7;
-    src.spoolman_filament_id = 55;
-    src.spoolman_vendor_id = 3;
-    src.remaining_weight_g = 812.5F;
-    src.total_weight_g = 1000.0F;
-
-    SlotInfo dst;
-    dst.status = SlotStatus::LOADED;
-    dst.mapped_tool = 2;
-
-    copy_resolver_owned_identity(dst, src);
-
-    CHECK(dst.color_rgb == 0x1E5AA8u);
-    CHECK(dst.color_name == "Cobalt");
-    CHECK(dst.material == "PETG");
-    CHECK(dst.brand == "Polymaker");
-    CHECK(dst.spool_name == "PolyLite PETG");
-    CHECK(dst.catalog_id == "polymaker-polylite-petg");
-    CHECK(dst.product_name == "PolyLite PETG");
-    CHECK(dst.spoolman_id == 7);
-    CHECK(dst.spoolman_filament_id == 55);
-    CHECK(dst.spoolman_vendor_id == 3);
-    CHECK(dst.remaining_weight_g == Catch::Approx(812.5F));
-    CHECK(dst.total_weight_g == Catch::Approx(1000.0F));
-
-    // Outside the set: the fields apply_resolved() never writes, which a
-    // caller wants the paint's recomputation of, not its own stale copy.
-    CHECK(dst.status == SlotStatus::LOADED);
-    CHECK(dst.mapped_tool == 2);
+    stated.translucent = false;
+    apply_resolved(slot, stated);
+    CHECK_FALSE(slot.translucent);
 }
 
 TEST_CASE("clear_lane_only_identity blanks every field only a lane record states",

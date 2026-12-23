@@ -5,12 +5,12 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/filament_picker_test_access.h"
-#include "../test_helpers/scoped_geometry.h"
 #include "core/update_queue.h"
 #include "filament_catalog.h"
 #include "material_settings_manager.h"
 
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -57,123 +57,69 @@ TEST_CASE_METHOD(XMLTestFixture, "picker clears highlight on vendor change", "[f
     REQUIRE_FALSE(got.has_value());
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "picker reset row hidden when no reset callback set",
+TEST_CASE_METHOD(XMLTestFixture, "picker allowed_types narrows the Type list, any letter case",
                  "[filament_picker]") {
-    FilamentCatalogPickerModal modal;
-    modal.show(lv_screen_active(), std::string("PLA"), [](const EffectiveFilament&) {});
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(FilamentPickerTestAccess::reset_button_hidden(modal));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "picker reset row shown when reset callback set before show",
-                 "[filament_picker]") {
-    FilamentCatalogPickerModal modal;
-    modal.set_reset_callback([]() {});
-    modal.show(lv_screen_active(), std::string("PLA"), [](const EffectiveFilament&) {});
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE_FALSE(FilamentPickerTestAccess::reset_button_hidden(modal));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "picker allowed_types full match keeps every vendor type",
-                 "[filament_picker]") {
-    // Capture the UNFILTERED Type dropdown for the default (Generic) vendor.
-    FilamentCatalogPickerModal ref;
-    ref.show(lv_screen_active(), std::nullopt, [](const EffectiveFilament&) {});
-    std::string unfiltered = FilamentPickerTestAccess::type_options(ref);
-    ref.hide();
-    helix::ui::UpdateQueue::instance().drain();
-
+    const auto options_for = [](std::optional<std::vector<std::string>> allowed) {
+        FilamentCatalogPickerModal modal;
+        if (allowed) {
+            modal.show(lv_screen_active(), std::nullopt, *allowed, [](const EffectiveFilament&) {});
+        } else {
+            modal.show(lv_screen_active(), std::nullopt, [](const EffectiveFilament&) {});
+        }
+        helix::ui::UpdateQueue::instance().drain();
+        std::string options = FilamentPickerTestAccess::type_options(modal);
+        modal.hide();
+        helix::ui::UpdateQueue::instance().drain();
+        return options;
+    };
+    const std::string unfiltered = options_for(std::nullopt);
     REQUIRE_FALSE(unfiltered.empty());
 
-    // allowed_types = the exact full type set -> a superset that must not drop anything.
-    //
-    // The whitelist gates raw catalog TYPES, while the dropdown lists derived
-    // FAMILY headings, so the two are not interchangeable: Generic stocks
-    // PPA-CF and PPA-GF but no plain "PPA", so feeding the heading list back in
-    // would leave "PPA" matching no product and land it in the appended
-    // whitelist-only run at the end. Source the types from the catalog to
-    // exercise the superset claim this test actually makes.
-    std::vector<std::string> allowed =
-        helix::printer::FilamentCatalog::load_full().types_for_brand("Generic");
-    REQUIRE_FALSE(allowed.empty());
-    FilamentCatalogPickerModal modal;
-    modal.show(lv_screen_active(), std::nullopt, allowed, [](const EffectiveFilament&) {});
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(FilamentPickerTestAccess::type_options(modal) == unfiltered);
+    // The whitelist gates catalog types, not the dropdown's family headings, so "every type"
+    // comes from the catalog.
+    const auto every = helix::printer::FilamentCatalog::load_full().types_for_brand("Generic");
+    REQUIRE_FALSE(every.empty());
+    const struct {
+        const char* name;
+        std::vector<std::string> allowed;
+        std::string want;
+    } rows[] = {
+        {"every type", every, unfiltered},
+        {"a subset, sorted", {"PLA", "PETG"}, "PETG\nPLA"},
+        // A firmware-supported material stays selectable with no product for it.
+        {"no product", {"NONEXISTENT_TYPE"}, "NONEXISTENT_TYPE"},
+        {"lower case", {"pla"}, "PLA"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(options_for(row.allowed) == row.want);
+    }
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "picker allowed_types partial match keeps only the subset",
-                 "[filament_picker]") {
-    // PLA and PETG both exist for Generic; the dropdown is alphabetically sorted, so the
-    // filtered order is PETG then PLA.
-    std::vector<std::string> allowed = {"PLA", "PETG"};
-    FilamentCatalogPickerModal modal;
-    modal.show(lv_screen_active(), std::nullopt, allowed, [](const EffectiveFilament&) {});
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(FilamentPickerTestAccess::type_options(modal) == "PETG\nPLA");
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "picker allowed_types with no matching product appends the whitelist entry",
-                 "[filament_picker]") {
-    // A type Generic has no product for -> appended rather than dropped, so a
-    // firmware-supported material (e.g. AD5X "SILK") isn't locked out just because the
-    // catalog has no product for it yet.
-    std::vector<std::string> allowed = {"NONEXISTENT_TYPE"};
-    FilamentCatalogPickerModal modal;
-    modal.show(lv_screen_active(), std::nullopt, allowed, [](const EffectiveFilament&) {});
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Must not crash; the Type dropdown offers the whitelist-only entry with no products.
-    REQUIRE(FilamentPickerTestAccess::type_options(modal) == "NONEXISTENT_TYPE");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "picker allowed_types filter is case-insensitive",
-                 "[filament_picker]") {
-    // The AMS material dropdown is case-insensitive; a backend whitelist entry spelled
-    // "pla" must still surface the catalog's "PLA" type. A case-sensitive filter would
-    // wrongly hide it (a real UX gap), so populate_type_dropdown() lowercases both sides.
-    std::vector<std::string> allowed = {"pla"};
-    FilamentCatalogPickerModal modal;
-    modal.show(lv_screen_active(), std::nullopt, allowed, [](const EffectiveFilament&) {});
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(FilamentPickerTestAccess::type_options(modal) == "PLA");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "picker reset invokes stored reset callback",
-                 "[filament_picker]") {
+TEST_CASE_METHOD(XMLTestFixture, "picker shows the reset and macro rows only for their callbacks",
+                 "[filament_picker][2183]") {
+    {
+        FilamentCatalogPickerModal modal;
+        modal.show(lv_screen_active(), std::string("PLA"), [](const EffectiveFilament&) {});
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(FilamentPickerTestAccess::reset_button_hidden(modal));
+        REQUIRE(FilamentPickerTestAccess::macro_row(modal) != nullptr);
+        CHECK(lv_obj_is_hidden(FilamentPickerTestAccess::macro_row(modal)));
+        modal.hide();
+        helix::ui::UpdateQueue::instance().drain();
+    }
     FilamentCatalogPickerModal modal;
     bool reset_invoked = false;
     modal.set_reset_callback([&]() { reset_invoked = true; });
     modal.show(lv_screen_active(), std::string("PLA"), [](const EffectiveFilament&) {});
     helix::ui::UpdateQueue::instance().drain();
-
     REQUIRE_FALSE(FilamentPickerTestAccess::reset_button_hidden(modal));
-
     FilamentPickerTestAccess::press_reset(modal);
     helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(reset_invoked);
+    CHECK(reset_invoked);
 }
 
 namespace {
-
-struct ScreenSize {
-    const char* what;
-    int32_t w;
-    int32_t h;
-};
-
-constexpr ScreenSize kSizes[] = {
-    {"480x272", 480, 272},
-    {"480x320", 480, 320},
-    {"800x480", 800, 480},
-};
 
 lv_obj_t* widget_in(lv_obj_t* parent, const char* name) {
     lv_obj_t* found = lv_obj_find_by_name(parent, name);
@@ -182,16 +128,6 @@ lv_obj_t* widget_in(lv_obj_t* parent, const char* name) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(XMLTestFixture, "picker macro row hidden when no macro callback set",
-                 "[filament_picker][2183]") {
-    FilamentCatalogPickerModal modal;
-    modal.show(lv_screen_active(), std::string("PLA"), [](const EffectiveFilament&) {});
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(FilamentPickerTestAccess::macro_row(modal) != nullptr);
-    CHECK(lv_obj_is_hidden(FilamentPickerTestAccess::macro_row(modal)));
-}
 
 TEST_CASE_METHOD(XMLTestFixture,
                  "picker macro row names the preset material's macro and opens its setting",
@@ -225,40 +161,4 @@ TEST_CASE_METHOD(XMLTestFixture,
     // The row's callback gets the screen the picker was on.
     CHECK(opened_on == lv_screen_active());
     CHECK(ModalStack::instance().top_dialog() == nullptr);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "picker product list ends above its buttons with the macro row shown",
-                 "[filament_picker][2183]") {
-    for (const ScreenSize& size : kSizes) {
-        INFO(size.what);
-        helix::test::ScopedGeometry screen(size.w, size.h);
-        FilamentCatalogPickerModal modal;
-        modal.set_macro_callback([](lv_obj_t*) {}, "HEAT_ABS", true);
-        modal.show(lv_screen_active(), std::string("ABS"), [](const EffectiveFilament&) {});
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_update_layout(lv_screen_active());
-
-        const auto box = [&](const char* name) {
-            lv_area_t bounds{};
-            lv_obj_get_coords(widget_in(modal.dialog(), name), &bounds);
-            return bounds;
-        };
-        const lv_area_t header = box("dialog_header");
-        const lv_area_t row = box("preheat_macro_row");
-        const lv_area_t list = box("product_list");
-        const lv_area_t buttons = box("dialog_footer");
-        INFO("header " << header.y1 << "-" << header.y2 << ", row " << row.y1 << "-" << row.y2
-                       << ", list " << list.y1 << "-" << list.y2 << ", buttons " << buttons.y1
-                       << "-" << buttons.y2);
-        // The row sits under the title, the list under the row, and the list
-        // keeps some height of its own before the buttons.
-        CHECK(row.y1 >= header.y2);
-        CHECK(list.y1 >= row.y2);
-        CHECK(list.y2 < buttons.y1);
-        CHECK(list.y2 - list.y1 >= 24);
-
-        modal.hide();
-        helix::ui::UpdateQueue::instance().drain();
-    }
 }

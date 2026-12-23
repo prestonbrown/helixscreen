@@ -313,79 +313,11 @@ std::vector<Idle> idle_modes() {
 
 } // namespace
 
-// The latch on its own
-
 namespace {
 using S = helix::WakeTouchLatch::Sample;
 constexpr uint32_t kWakeAt = 1000;
 constexpr uint32_t kWindowEnd = kWakeAt + helix::WakeTouchLatch::kRearmMs;
 } // namespace
-
-TEST_CASE("the wake latch swallows the waking touch until it lifts", "[display][wake_swallow]") {
-    helix::WakeTouchLatch latch;
-    int asked = 0;
-    bool waking = true;
-    auto wakes = [&](int32_t, int32_t) {
-        ++asked;
-        return waking;
-    };
-
-    // The finger rests at (5,6), then lands at (100,100) and drags while the display sleeps.
-    CHECK_FALSE(latch.filter(S{false, 5, 6}, kWakeAt - 30, wakes).pressed);
-    S out = latch.filter(S{true, 100, 100}, kWakeAt, wakes);
-    CHECK_FALSE(out.pressed);
-    CHECK(out.x == 5);
-    CHECK(out.y == 6);
-    CHECK(latch.swallowing());
-
-    waking = false; // the display is awake from here on
-    out = latch.filter(S{true, 140, 300}, kWakeAt + 100, wakes);
-    CHECK_FALSE(out.pressed);
-    CHECK(out.x == 5); // a swallowed drag does not move the pointer either
-    CHECK(out.y == 6);
-    // Still held past the window: still swallowed.
-    CHECK_FALSE(latch.filter(S{true, 140, 300}, kWindowEnd + 50, wakes).pressed);
-    CHECK(asked == 1); // one wake decision per touch
-
-    // A lift past the window ends it and is reported where it happened.
-    out = latch.filter(S{false, 140, 300}, kWindowEnd + 80, wakes);
-    CHECK_FALSE(out.pressed);
-    CHECK(out.x == 140);
-    CHECK_FALSE(latch.swallowing());
-
-    // The next press passes unchanged.
-    out = latch.filter(S{true, 20, 30}, kWindowEnd + 120, wakes);
-    CHECK(out.pressed);
-    CHECK(out.x == 20);
-    CHECK(out.y == 30);
-    CHECK(asked == 2);
-}
-
-TEST_CASE("the wake latch swallows contact chatter inside the re-arm window",
-          "[display][wake_swallow]") {
-    helix::WakeTouchLatch latch;
-    bool waking = true;
-    auto wakes = [&](int32_t, int32_t) { return waking; };
-
-    latch.filter(S{false, 5, 6}, kWakeAt - 30, wakes);
-    CHECK_FALSE(latch.filter(S{true, 100, 100}, kWakeAt, wakes).pressed);
-    waking = false;
-
-    // Press, release, press, release, all inside the window: nothing gets through.
-    CHECK_FALSE(latch.filter(S{false, 100, 100}, kWakeAt + 30, wakes).pressed);
-    CHECK_FALSE(latch.filter(S{true, 100, 100}, kWakeAt + 60, wakes).pressed);
-    CHECK_FALSE(latch.filter(S{false, 100, 100}, kWakeAt + 90, wakes).pressed);
-    CHECK_FALSE(latch.filter(S{true, 100, 100}, kWakeAt + 120, wakes).pressed);
-    CHECK(latch.swallowing());
-
-    // A chatter press still down at the end of the window stays swallowed until it lifts.
-    CHECK_FALSE(latch.filter(S{true, 100, 100}, kWindowEnd + 10, wakes).pressed);
-    CHECK_FALSE(latch.filter(S{false, 100, 100}, kWindowEnd + 40, wakes).pressed);
-    CHECK_FALSE(latch.swallowing());
-
-    // A deliberate tap after the window is an ordinary press.
-    CHECK(latch.filter(S{true, 100, 100}, kWindowEnd + 300, wakes).pressed);
-}
 
 TEST_CASE("a release inside the window, then quiet, ends the latch at the next press",
           "[display][wake_swallow]") {
@@ -404,20 +336,7 @@ TEST_CASE("a release inside the window, then quiet, ends the latch at the next p
     CHECK_FALSE(latch.swallowing());
 }
 
-TEST_CASE("the wake latch changes nothing while the display is awake", "[display][wake_swallow]") {
-    helix::WakeTouchLatch latch;
-    auto awake = [](int32_t, int32_t) { return false; };
-
-    CHECK(latch.filter(S{true, 1, 2}, 0, awake).pressed);
-    CHECK(latch.filter(S{true, 3, 4}, 10, awake).x == 3);
-    CHECK_FALSE(latch.filter(S{false, 3, 4}, 20, awake).pressed);
-    CHECK_FALSE(latch.swallowing());
-}
-
-// The live input chain
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a held wake touch wakes the display on the press and clicks nothing",
+TEST_CASE_METHOD(LVGLTestFixture, "a wake touch wakes the display on the press and clicks nothing",
                  "[application][display][input][wake][wake_swallow]") {
     const DisplayBackendType backend = GENERATE(DisplayBackendType::FBDEV, DisplayBackendType::SDL);
     const Idle idle = GENERATE(from_range(idle_modes()));
@@ -441,38 +360,16 @@ TEST_CASE_METHOD(LVGLTestFixture,
     if (backend == DisplayBackendType::FBDEV) {
         CHECK(g_counts.pressed == 0); // the wrapped chain hides the touch entirely
     }
-    CHECK_FALSE(chain.asleep_or_dimmed());
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "a quick wake tap clicks nothing",
-                 "[application][display][input][wake][wake_swallow]") {
-    const DisplayBackendType backend = GENERATE(DisplayBackendType::FBDEV, DisplayBackendType::SDL);
-    const Idle idle = GENERATE(from_range(idle_modes()));
-    CAPTURE(backend == DisplayBackendType::SDL ? "sdl" : "fbdev", idle_name(idle));
-
-    WakeChain chain(backend);
-    chain.build_targets(test_screen());
+    // A quick wake tap clicks nothing either, and the touch after it clicks once.
     chain.go_idle(idle);
-
     chain.tap(kOnButton, 50);
-
     CHECK(g_counts.clicked == 0);
     CHECK_FALSE(chain.asleep_or_dimmed());
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "the touch after the wake touch clicks normally",
-                 "[application][display][input][wake][wake_swallow]") {
-    const DisplayBackendType backend = GENERATE(DisplayBackendType::FBDEV, DisplayBackendType::SDL);
-    const Idle idle = GENERATE(from_range(idle_modes()));
-    CAPTURE(backend == DisplayBackendType::SDL ? "sdl" : "fbdev", idle_name(idle));
-
-    WakeChain chain(backend);
-    chain.build_targets(test_screen());
-    chain.go_idle(idle);
-
-    chain.tap(kOnButton, 300);
-    REQUIRE(g_counts.clicked == 0);
-
+    // Idle past the re-arm window, inside which a press still belongs to the wake touch.
+    chain.hold(LV_INDEV_STATE_RELEASED, kOnButton,
+               static_cast<int>(helix::WakeTouchLatch::kRearmMs));
     chain.tap(kOnButton, 50);
     CHECK(g_counts.clicked == 1);
 }

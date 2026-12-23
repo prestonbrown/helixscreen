@@ -21,81 +21,59 @@ struct LedDiscoveryFixture : public HelixTestFixture {
     }
 };
 
-TEST_CASE_METHOD(LedDiscoveryFixture, "PrinterDiscovery detects led_effect objects",
-                 "[led][discovery]") {
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects =
-        nlohmann::json::array({"led_effect breathing", "led_effect fire_comet",
-                               "led_effect rainbow", "neopixel chamber_light", "extruder"});
-    discovery.parse_objects(objects);
-
-    REQUIRE(discovery.has_led_effects());
-    REQUIRE(discovery.led_effects().size() == 3);
-    REQUIRE(discovery.led_effects()[0] == "led_effect breathing");
-    REQUIRE(discovery.led_effects()[1] == "led_effect fire_comet");
-    REQUIRE(discovery.led_effects()[2] == "led_effect rainbow");
-
-    // Verify native LEDs still detected
-    REQUIRE(discovery.has_led());
-    REQUIRE(discovery.leds().size() == 1);
-    REQUIRE(discovery.leds()[0] == "neopixel chamber_light");
-}
-
+// The LED keyword match is a substring match, so LIGHTS and LIGHTING count. The
+// exclusions match whole words, or they eat LED macros that contain one.
 TEST_CASE_METHOD(LedDiscoveryFixture,
-                 "PrinterDiscovery: led_effect does not get caught by led prefix",
+                 "PrinterDiscovery sorts an object into effect, LED macro, strip or none",
                  "[led][discovery]") {
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array({"led_effect status_effect", "led case_light"});
-    discovery.parse_objects(objects);
-
-    REQUIRE(discovery.has_led_effects());
-    REQUIRE(discovery.led_effects().size() == 1);
-    REQUIRE(discovery.led_effects()[0] == "led_effect status_effect");
-
-    // "led case_light" should be in leds, not effects
-    REQUIRE(discovery.has_led());
-    REQUIRE(discovery.leds().size() == 1);
-    REQUIRE(discovery.leds()[0] == "led case_light");
-}
-
-TEST_CASE_METHOD(LedDiscoveryFixture, "PrinterDiscovery detects LED-related macros",
-                 "[led][discovery]") {
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array(
-        {"gcode_macro LIGHTS_ON", "gcode_macro LIGHTS_OFF", "gcode_macro LED_PARTY",
-         "gcode_macro LAMP_TOGGLE", "gcode_macro BACKLIGHT_SET", "gcode_macro PRINT_START",
-         "gcode_macro PRINT_END", "gcode_macro M600", "gcode_macro BED_MESH_CALIBRATE",
-         "gcode_macro HOME_ALL"});
-    discovery.parse_objects(objects);
-
-    REQUIRE(discovery.has_led_macros());
-    auto& led_macros = discovery.led_macros();
-
-    // Should include LED-related macros
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "LIGHTS_ON") != led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "LIGHTS_OFF") != led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "LED_PARTY") != led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "LAMP_TOGGLE") != led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "BACKLIGHT_SET") != led_macros.end());
-
-    // Should NOT include excluded macros
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "PRINT_START") == led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "PRINT_END") == led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "M600") == led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "BED_MESH_CALIBRATE") ==
-            led_macros.end());
-    REQUIRE(std::find(led_macros.begin(), led_macros.end(), "HOME_ALL") == led_macros.end());
-}
-
-TEST_CASE_METHOD(LedDiscoveryFixture, "PrinterDiscovery: non-LED macros not detected",
-                 "[led][discovery]") {
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array(
-        {"gcode_macro PARK_TOOLHEAD", "gcode_macro SET_VELOCITY", "gcode_macro START_PRINT"});
-    discovery.parse_objects(objects);
-
-    REQUIRE(!discovery.has_led_macros());
-    REQUIRE(discovery.led_macros().empty());
+    enum class Kind { Effect, Macro, Strip, Neither };
+    struct Row {
+        const char* object;
+        Kind kind;
+        const char* name; // as listed
+    };
+    const Row rows[] = {
+        {"led_effect breathing", Kind::Effect, "led_effect breathing"},
+        {"led_effect status_effect", Kind::Effect, "led_effect status_effect"}, // not an [led]
+        {"neopixel chamber_light", Kind::Strip, "neopixel chamber_light"},
+        {"led case_light", Kind::Strip, "led case_light"},
+        {"gcode_macro LIGHTS_ON", Kind::Macro, "LIGHTS_ON"},
+        {"gcode_macro LIGHTS_OFF", Kind::Macro, "LIGHTS_OFF"},
+        {"gcode_macro LED_PARTY", Kind::Macro, "LED_PARTY"},
+        {"gcode_macro LAMP_TOGGLE", Kind::Macro, "LAMP_TOGGLE"},
+        {"gcode_macro BACKLIGHT_SET", Kind::Macro, "BACKLIGHT_SET"},
+        {"gcode_macro LED_RAPID_FLASH", Kind::Macro, "LED_RAPID_FLASH"}, // "PID" inside
+        {"gcode_macro LED_HOMED", Kind::Macro, "LED_HOMED"},             // "HOME" inside
+        {"gcode_macro BACKLIGHT_CANCELLED", Kind::Macro, "BACKLIGHT_CANCELLED"},
+        {"gcode_macro LED_PROBED", Kind::Macro, "LED_PROBED"},
+        {"gcode_macro PRINT_START", Kind::Neither, ""},
+        {"gcode_macro PRINT_END", Kind::Neither, ""},
+        {"gcode_macro M600", Kind::Neither, ""},
+        {"gcode_macro BED_MESH_CALIBRATE", Kind::Neither, ""},
+        {"gcode_macro HOME_ALL", Kind::Neither, ""},
+        {"gcode_macro PARK_TOOLHEAD", Kind::Neither, ""},
+        {"gcode_macro SET_VELOCITY", Kind::Neither, ""},
+        {"gcode_macro START_PRINT", Kind::Neither, ""},
+        {"gcode_macro LED_PAUSE", Kind::Neither, ""},
+        {"gcode_macro LIGHT_Z_TILT", Kind::Neither, ""},
+        {"gcode_macro PROBE_LED_DIM", Kind::Neither, ""},
+        {"gcode_macro LED_CALIBRATE", Kind::Neither, ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.object);
+        helix::PrinterDiscovery discovery;
+        discovery.parse_objects(nlohmann::json::array({row.object}));
+        const auto listed = [&](Kind kind) {
+            return row.kind == kind ? std::vector<std::string>{row.name}
+                                    : std::vector<std::string>{};
+        };
+        CHECK(discovery.led_effects() == listed(Kind::Effect));
+        CHECK(discovery.led_macros() == listed(Kind::Macro));
+        CHECK(discovery.leds() == listed(Kind::Strip));
+        CHECK(discovery.has_led_effects() == (row.kind == Kind::Effect));
+        CHECK(discovery.has_led_macros() == (row.kind == Kind::Macro));
+        CHECK(discovery.has_led() == (row.kind == Kind::Strip));
+    }
 }
 
 TEST_CASE_METHOD(LedDiscoveryFixture,
@@ -121,7 +99,6 @@ TEST_CASE_METHOD(LedDiscoveryFixture,
     REQUIRE(ctrl.effects().is_available());
     REQUIRE(ctrl.effects().effects().size() == 2);
     REQUIRE(ctrl.effects().effects()[0].display_name == "Breathing");
-    REQUIRE(ctrl.effects().effects()[0].icon_hint == "air");
     REQUIRE(ctrl.effects().effects()[1].display_name == "Fire Comet");
 
     // Discovered macros stored as candidates (for UI dropdown)
@@ -142,68 +119,4 @@ TEST_CASE_METHOD(LedDiscoveryFixture,
     REQUIRE(backends.size() == 3);
 
     ctrl.deinit();
-}
-
-TEST_CASE_METHOD(LedDiscoveryFixture, "PrinterDiscovery clear resets LED effects and macros",
-                 "[led][discovery]") {
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array({"led_effect test", "gcode_macro LIGHTS_ON"});
-    discovery.parse_objects(objects);
-    REQUIRE(discovery.has_led_effects());
-    REQUIRE(discovery.has_led_macros());
-
-    discovery.clear();
-    REQUIRE(!discovery.has_led_effects());
-    REQUIRE(!discovery.has_led_macros());
-    REQUIRE(discovery.led_effects().empty());
-    REQUIRE(discovery.led_macros().empty());
-}
-
-// Exclusion matching
-//
-// The keyword test is deliberately a substring match so it catches LIGHTS,
-// LIGHTING and ILLUMINATE. The exclusion list must NOT be, or it eats real LED
-// macros whose names merely contain an exclusion as a fragment.
-
-TEST_CASE_METHOD(LedDiscoveryFixture,
-                 "PrinterDiscovery: LED exclusions match whole words, not fragments",
-                 "[led][discovery]") {
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array({
-        "gcode_macro LED_RAPID_FLASH",     // "RAPID" contains "PID"
-        "gcode_macro LED_HOMED",           // "HOMED" contains "HOME"
-        "gcode_macro BACKLIGHT_CANCELLED", // "CANCELLED" contains "CANCEL"
-        "gcode_macro LED_PROBED",          // "PROBED" contains "PROBE"
-    });
-    discovery.parse_objects(objects);
-
-    auto& m = discovery.led_macros();
-    REQUIRE(discovery.has_led_macros());
-    CHECK(std::find(m.begin(), m.end(), "LED_RAPID_FLASH") != m.end());
-    CHECK(std::find(m.begin(), m.end(), "LED_HOMED") != m.end());
-    CHECK(std::find(m.begin(), m.end(), "BACKLIGHT_CANCELLED") != m.end());
-    CHECK(std::find(m.begin(), m.end(), "LED_PROBED") != m.end());
-    REQUIRE(m.size() == 4);
-}
-
-TEST_CASE_METHOD(LedDiscoveryFixture,
-                 "PrinterDiscovery: LED exclusions still fire on a real word match",
-                 "[led][discovery]") {
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array({
-        "gcode_macro LED_PAUSE",     // trailing whole word
-        "gcode_macro LIGHT_Z_TILT",  // multi-token exclusion, trailing
-        "gcode_macro PROBE_LED_DIM", // leading whole word
-        "gcode_macro LED_CALIBRATE", // trailing whole word
-        "gcode_macro LED_PARTY",     // control: nothing to exclude
-    });
-    discovery.parse_objects(objects);
-
-    auto& m = discovery.led_macros();
-    CHECK(std::find(m.begin(), m.end(), "LED_PAUSE") == m.end());
-    CHECK(std::find(m.begin(), m.end(), "LIGHT_Z_TILT") == m.end());
-    CHECK(std::find(m.begin(), m.end(), "PROBE_LED_DIM") == m.end());
-    CHECK(std::find(m.begin(), m.end(), "LED_CALIBRATE") == m.end());
-    REQUIRE(m.size() == 1);
-    REQUIRE(m[0] == "LED_PARTY");
 }

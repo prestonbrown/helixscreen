@@ -50,56 +50,41 @@ constexpr TagField kAll[] = {TagField::Material, TagField::Brand,      TagField:
 
 } // namespace
 
-TEST_CASE("tag provenance marks every field the slot shows as the tag stated it",
+TEST_CASE("tag provenance claims exactly the fields the slot shows as the tag stated them",
           "[ams][tag_reading]") {
     const TagReading tag = petg_tag();
-    SlotInfo slot = shown_as(tag);
-    // Text compares case-insensitively: firmware and the catalog spell alike
-    // words differently.
-    slot.material = "petg";
-
-    const auto p = tag_provenance(tag, slot);
-    for (const TagField f : kAll) {
-        CHECK(p.from_tag(f));
-    }
-}
-
-TEST_CASE("tag provenance clears exactly the field a user moved", "[ams][tag_reading]") {
-    const TagReading tag = petg_tag();
-
-    SECTION("colour") {
+    struct Row {
+        const char* name;
+        void (*move)(SlotInfo&);
+        std::optional<TagField> moved;
+    };
+    const Row rows[] = {
+        // Firmware and the catalog case words differently.
+        {"material re-cased", [](SlotInfo& s) { s.material = "petg"; }, {}},
+        {"color", [](SlotInfo& s) { s.color_rgb = 0x00FF00u; }, TagField::Color},
+        {"multi-color the tag did not state",
+         [](SlotInfo& s) { s.multi_color_hexes = "#ED2C2C,#00FF00"; }, TagField::Color},
+        {"one half of the nozzle pair", [](SlotInfo& s) { s.nozzle_temp_max = 260; },
+         TagField::NozzleTemp},
+        {"weight", [](SlotInfo& s) { s.total_weight_g = 750.0F; }, TagField::Weight},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
         SlotInfo slot = shown_as(tag);
-        slot.color_rgb = 0x00FF00u;
+        row.move(slot);
         const auto p = tag_provenance(tag, slot);
-        CHECK_FALSE(p.from_tag(TagField::Color));
-        CHECK(p.from_tag(TagField::Material));
-        CHECK(p.from_tag(TagField::Brand));
+        for (const TagField f : kAll) {
+            CHECK(p.from_tag(f) == (row.moved != f));
+        }
     }
-    SECTION("a multi-colour the tag did not state") {
-        SlotInfo slot = shown_as(tag);
-        slot.multi_color_hexes = "#ED2C2C,#00FF00";
-        CHECK_FALSE(tag_provenance(tag, slot).from_tag(TagField::Color));
-    }
-    SECTION("one half of the nozzle pair") {
-        SlotInfo slot = shown_as(tag);
-        slot.nozzle_temp_max = 260;
-        CHECK_FALSE(tag_provenance(tag, slot).from_tag(TagField::NozzleTemp));
-    }
-    SECTION("weight") {
-        SlotInfo slot = shown_as(tag);
-        slot.total_weight_g = 750.0F;
-        CHECK_FALSE(tag_provenance(tag, slot).from_tag(TagField::Weight));
-    }
-}
 
-TEST_CASE("tag provenance never claims a field the tag left out", "[ams][tag_reading]") {
-    TagReading tag;
-    tag.color_rgb = 0xFF8800u;
+    // A field the tag left out is never claimed.
+    TagReading color_only;
+    color_only.color_rgb = 0xFF8800u;
     SlotInfo slot;
     slot.color_rgb = 0xFF8800u;
     slot.material = "PLA";
-
-    const auto p = tag_provenance(tag, slot);
+    const auto p = tag_provenance(color_only, slot);
     CHECK(p.from_tag(TagField::Color));
     CHECK_FALSE(p.from_tag(TagField::Material));
     CHECK_FALSE(p.from_tag(TagField::NozzleTemp));
@@ -188,14 +173,16 @@ TEST_CASE("a frame's tag reading replaces the one kept, with the material's temp
     CHECK(kept.count(3) == 0);
 }
 
-TEST_CASE("a tag naming a Spoolman spool is a reading, and a different reading",
-          "[ams][tag_reading]") {
-    TagReading only_id;
-    only_id.spoolman_id = 42;
-    CHECK_FALSE(only_id.empty());
+TEST_CASE("a tag naming a Spoolman spool is a reading of its own", "[ams][tag_reading]") {
+    TagReading tag;
+    tag.spoolman_id = 42;
+    CHECK_FALSE(tag.empty());
+    TagReading other = tag;
+    CHECK(other == tag);
+    other.spoolman_id = 43;
+    CHECK_FALSE(other == tag);
 
-    TagReading other_id = only_id;
-    other_id.spoolman_id = 43;
-    CHECK_FALSE(only_id == other_id);
-    CHECK(only_id == only_id);
+    CHECK_FALSE(tag.states(TagField::NozzleTemp));
+    tag.nozzle_temp_max = 250;
+    CHECK(tag.states(TagField::NozzleTemp));
 }

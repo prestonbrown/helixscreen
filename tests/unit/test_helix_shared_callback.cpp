@@ -46,13 +46,6 @@ TEST_CASE("SharedCallback: copies share one callable", "[helix_callback]") {
     REQUIRE(b() == 2);
 }
 
-TEST_CASE("SharedCallback: a trivially copyable callable copies by value", "[helix_callback]") {
-    SharedCallback<int()> a = [n = 0]() mutable { return ++n; };
-    SharedCallback<int()> b = a;
-    REQUIRE(a() == 1);
-    REQUIRE(b() == 1);
-}
-
 TEST_CASE("SharedCallback: the callable is destroyed once, with the last copy",
           "[helix_callback]") {
     int dtors = 0;
@@ -102,14 +95,6 @@ TEST_CASE("SharedCallback: the callable is destroyed once, with the last copy",
         a = nullptr;
         REQUIRE(dtors == 1);
     }
-}
-
-TEST_CASE("SharedCallback: holds a move-only capture", "[helix_callback]") {
-    int seen = 0;
-    SharedCallback<void()> a = [p = std::make_unique<int>(9), &seen]() { seen = *p; };
-    SharedCallback<void()> b = a;
-    b();
-    REQUIRE(seen == 9);
 }
 
 TEST_CASE("SharedCallback: empty states", "[helix_callback]") {

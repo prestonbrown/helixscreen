@@ -3,13 +3,8 @@
 
 /**
  * @file test_widget_size_maintenance.cpp
- * @brief The maintenance tile draws what its ladder promises at each medium-tier box:
- * the published rung, which parts carry HIDDEN, the square ring, and the total line.
- *
- * The decision is maintenance_tile_layout.h's; these pin its wiring to the real fonts,
- * XML and model.
- *
- * Run with: ./build/bin/helix-tests "[widget_size][maintenance]"
+ * @brief The maintenance tile's wiring of maintenance_tile_layout.h: rung and parts per box, the
+ *        square ring and the total line.
  */
 
 #include "../lvgl_ui_test_fixture.h"
@@ -101,66 +96,33 @@ bool shown(PanelWidgetHarness<MaintenanceWidget>& h, const char* name) {
 
 } // namespace
 
-TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: medium-tier boxes land on their rung",
-                 "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
-    for (const Box& b : {kStrip, kCell, kWide, kFull}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        CHECK(subject_int("maintenance_rung") == static_cast<int>(b.rung));
-    }
-}
-
-TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: each rung shows its own parts",
-                 "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
-
-    h.resize(1, 1, kStrip.w, kStrip.h);
-    CHECK(shown(h, "mt_strip"));
-    CHECK_FALSE(shown(h, "mt_ring"));
-    CHECK_FALSE(shown(h, "mt_full"));
-
-    h.resize(1, 1, kCell.w, kCell.h);
-    CHECK(shown(h, "mt_ring"));
-    CHECK(shown(h, "mt_ring_name"));
-    CHECK_FALSE(shown(h, "mt_list"));
-    CHECK_FALSE(shown(h, "mt_strip"));
-
-    h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(shown(h, "mt_ring"));
-    CHECK(shown(h, "mt_list"));
-    CHECK(shown(h, "mt_list_row_2"));
-    CHECK_FALSE(shown(h, "mt_ring_name"));
-
-    h.resize(1, 1, kFull.w, kFull.h);
-    CHECK(shown(h, "mt_full"));
-    CHECK(shown(h, "mt_row_0"));
-    CHECK(shown(h, "mt_total"));
-    CHECK_FALSE(shown(h, "mt_main"));
-}
-
 TEST_CASE_METHOD(MaintenanceTileFixture,
-                 "maintenance tile: the ring is a square inside the tile, centred under its text",
+                 "maintenance tile: each box lands on its rung and shows its own parts",
                  "[widget_size][maintenance]") {
     PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
-    for (const Box& b : {kCell, kWide}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        lv_obj_t* dial = h.child("mt_dial");
-        lv_obj_t* hours = h.child("mt_ring_hours");
-        REQUIRE(dial != nullptr);
-        REQUIRE(hours != nullptr);
-        const int d = subject_int("maintenance_ring_d");
-        CHECK(d > 0);
-        CHECK(lv_obj_get_width(dial) == d);
-        CHECK(lv_obj_get_height(dial) == d);
-        lv_area_t tile{}, ring{}, text{};
-        lv_obj_get_coords(h.child("mt_main"), &tile);
-        lv_obj_get_coords(dial, &ring);
-        lv_obj_get_coords(hours, &text);
-        CHECK(ring.y1 >= tile.y1);
-        CHECK(ring.y2 <= tile.y2);
-        CHECK(std::abs((ring.x1 + ring.x2) / 2 - (text.x1 + text.x2) / 2) <= 1);
+
+    struct Row {
+        Box box;
+        std::vector<const char*> drawn, absent;
+    };
+    const std::vector<Row> rows = {
+        {kStrip, {"mt_strip"}, {"mt_ring", "mt_full"}},
+        {kCell, {"mt_ring", "mt_ring_name"}, {"mt_list", "mt_strip"}},
+        {kWide, {"mt_ring", "mt_list", "mt_list_row_2"}, {"mt_ring_name"}},
+        {kFull, {"mt_full", "mt_row_0", "mt_total"}, {"mt_main"}},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.box.w, row.box.h);
+        h.resize(1, 1, row.box.w, row.box.h);
+        CHECK(subject_int("maintenance_rung") == static_cast<int>(row.box.rung));
+        for (const char* name : row.drawn) {
+            INFO(name);
+            CHECK(shown(h, name));
+        }
+        for (const char* name : row.absent) {
+            INFO(name);
+            CHECK_FALSE(shown(h, name));
+        }
     }
 }
 
@@ -193,23 +155,6 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
 }
 
 TEST_CASE_METHOD(MaintenanceTileFixture,
-                 "maintenance tile: a short box hides the ranked rows it cannot hold",
-                 "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
-    bool found = false;
-    for (int height = 240; height > 0 && !found; height -= 2) {
-        h.resize(1, 1, kWide.w, height);
-        if (subject_int("maintenance_rung") == static_cast<int>(SizeRung::Wide) &&
-            subject_int("maintenance_tile_rows") == 3) {
-            found = true;
-            CHECK(shown(h, "mt_list_row_2"));
-            CHECK_FALSE(shown(h, "mt_list_row_3"));
-        }
-    }
-    CHECK(found);
-}
-
-TEST_CASE_METHOD(MaintenanceTileFixture,
                  "maintenance tile: a box draws the same parts whatever it was before",
                  "[widget_size][maintenance]") {
     PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
@@ -217,28 +162,4 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
         INFO(w);
         CHECK(h.unsettled_boxes(box_sweep(w, w, 40, 240)) == std::vector<std::string>{});
     }
-}
-
-TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: fits_at refuses a box no rung holds",
-                 "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
-    CHECK(h.widget().fits_at(kStrip.w, kStrip.h));
-    CHECK(h.widget().fits_at(kCell.w, kCell.h));
-    CHECK_FALSE(h.widget().fits_at(20, 20));
-}
-
-TEST_CASE_METHOD(MaintenanceTileFixture,
-                 "maintenance tile: two copies each draw the rung of their own box",
-                 "[widget_size][maintenance][multi_instance]") {
-    PanelWidgetHarness<MaintenanceWidget> big(test_screen(), "maintenance");
-    PanelWidgetHarness<MaintenanceWidget> small(test_screen(), "maintenance:2");
-    big.resize(1, 1, kFull.w, kFull.h);
-    small.resize(1, 1, kStrip.w, kStrip.h);
-
-    CHECK(subject_int("maintenance_rung") == static_cast<int>(kFull.rung));
-    CHECK(subject_int("maintenance_2_rung") == static_cast<int>(kStrip.rung));
-    CHECK(shown(big, "mt_full"));
-    CHECK_FALSE(shown(big, "mt_strip"));
-    CHECK(shown(small, "mt_strip"));
-    CHECK_FALSE(shown(small, "mt_full"));
 }

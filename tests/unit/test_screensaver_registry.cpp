@@ -33,22 +33,17 @@ TEST_CASE("screensaver registry rows run in type order from 1 with unique names"
     CHECK(helix::ui::screensaver_last_type() == static_cast<int>(kScreensaverCount));
 }
 
-TEST_CASE("an out-of-range screensaver type clamps to the last type",
+TEST_CASE("a stored screensaver type clamps to the registry, Random aside",
           "[screensaver][screensaver_registry]") {
     const int last = static_cast<int>(kScreensaverCount);
-    CHECK(helix::ui::clamp_screensaver_type(-1) == 0);
-    CHECK(helix::ui::clamp_screensaver_type(0) == 0);
-    CHECK(helix::ui::clamp_screensaver_type(1) == 1);
-    CHECK(helix::ui::clamp_screensaver_type(last) == last);
-    CHECK(helix::ui::clamp_screensaver_type(last + 1) == last);
-    CHECK(helix::ui::clamp_screensaver_type(99) == last);
-}
-
-TEST_CASE("Random is a stored choice outside the registry rows",
-          "[screensaver][screensaver_registry]") {
     const int random = static_cast<int>(ScreensaverType::RANDOM);
-    CHECK(helix::ui::clamp_screensaver_type(random) == random);
-    CHECK(helix::ui::clamp_screensaver_type(random + 1) == helix::ui::screensaver_last_type());
+    const std::pair<int, int> rows[] = {
+        {-1, 0},          {0, 0},     {1, 1},           {last, last},
+        {last + 1, last}, {99, last}, {random, random}, {random + 1, last}};
+    for (const auto& [stored, type] : rows) {
+        CAPTURE(stored);
+        CHECK(helix::ui::clamp_screensaver_type(stored) == type);
+    }
     CHECK(helix::ui::find_screensaver(ScreensaverType::RANDOM) == nullptr);
     CHECK(helix::ui::screensaver_label_key(ScreensaverType::RANDOM) ==
           std::string(helix::ui::kScreensaverRandomLabelKey));
@@ -60,8 +55,10 @@ TEST_CASE("Random is a stored choice outside the registry rows",
           ScreensaverType::RANDOM);
 }
 
-TEST_CASE("every registered screensaver name resolves to its row",
-          "[screensaver][screensaver_registry]") {
+TEST_CASE("every screensaver name finds its saver, stored names in any case",
+          "[screensaver][screensaver_registry][screensaver_setting]") {
+    using helix::ui::screensaver_from_name;
+    using helix::ui::screensaver_name;
     for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
         CAPTURE(info.name);
         const helix::ui::ScreensaverInfo* by_name = helix::ui::find_screensaver_by_name(info.name);
@@ -69,10 +66,23 @@ TEST_CASE("every registered screensaver name resolves to its row",
         CHECK(by_name->type == info.type);
         CHECK(helix::ui::find_screensaver(info.type) == by_name);
         CHECK(helix::ui::resolve_screensaver_now(info.name, ScreensaverType::OFF) == info.type);
+        CHECK(screensaver_name(info.type) == std::string(info.name));
+        CHECK(screensaver_from_name(info.name) == info.type);
     }
     CHECK(helix::ui::find_screensaver_by_name("") == nullptr);
     CHECK(helix::ui::find_screensaver_by_name("Starfield") == nullptr);
     CHECK(helix::ui::find_screensaver(ScreensaverType::OFF) == nullptr);
+
+    CHECK(screensaver_name(ScreensaverType::OFF) == std::string("off"));
+    CHECK(screensaver_name(ScreensaverType::RANDOM) == std::string("random"));
+    CHECK(screensaver_from_name("off") == ScreensaverType::OFF);
+    CHECK(screensaver_from_name("OFF") == ScreensaverType::OFF);
+    CHECK(screensaver_from_name("Random") == ScreensaverType::RANDOM);
+    CHECK(screensaver_from_name("Maze") == ScreensaverType::MAZE_3D);
+    CHECK(screensaver_from_name("FLIPCLOCK") == ScreensaverType::FLIP_CLOCK);
+    CHECK_FALSE(screensaver_from_name("3D Maze").has_value());
+    CHECK_FALSE(screensaver_from_name("").has_value());
+    CHECK_FALSE(screensaver_from_name("mazes").has_value());
 }
 
 TEST_CASE("HELIX_SCREENSAVER_NOW falls back to the configured saver, then flying toasters",
@@ -106,41 +116,17 @@ TEST_CASE("every screensaver label the dropdown can show has an en.xml translati
     }
 }
 
-TEST_CASE("fresh installs default to the flip clock, a registered saver",
-          "[screensaver][screensaver_registry]") {
-    CHECK(helix::ui::kDefaultScreensaverType == ScreensaverType::FLIP_CLOCK);
-    CHECK(helix::ui::find_screensaver(helix::ui::kDefaultScreensaverType) != nullptr);
-}
-
 TEST_CASE("the fresh-install default is a saver this build can actually draw",
           "[screensaver][screensaver_registry]") {
     using helix::ui::default_screensaver_type;
-    using helix::ui::find_screensaver;
-    using helix::ui::SAVER_DEPTH_16;
-    using helix::ui::SAVER_DEPTH_32;
-
-    SECTION("a 32 bpp build gets the preferred default") {
-        CHECK(default_screensaver_type(SAVER_DEPTH_32) == helix::ui::kDefaultScreensaverType);
-    }
-
-    SECTION("a 16 bpp build does not get a 32 bpp-only saver") {
-        const ScreensaverType chosen = default_screensaver_type(SAVER_DEPTH_16);
-        REQUIRE(chosen != ScreensaverType::OFF);
-        const helix::ui::ScreensaverInfo* row = find_screensaver(chosen);
+    CHECK(default_screensaver_type(helix::ui::SAVER_DEPTH_32) ==
+          helix::ui::kDefaultScreensaverType);
+    for (const uint8_t depth : {helix::ui::SAVER_DEPTH_16, helix::ui::SAVER_DEPTH_32}) {
+        CAPTURE(depth);
+        const helix::ui::ScreensaverInfo* row =
+            helix::ui::find_screensaver(default_screensaver_type(depth));
         REQUIRE(row != nullptr);
-        CAPTURE(row->name);
-        CHECK((row->depths & SAVER_DEPTH_16) != 0U);
-    }
-
-    SECTION("whatever is chosen draws at the depth it was chosen for") {
-        for (const uint8_t depth : {SAVER_DEPTH_16, SAVER_DEPTH_32}) {
-            CAPTURE(depth);
-            const ScreensaverType chosen = default_screensaver_type(depth);
-            const helix::ui::ScreensaverInfo* row = find_screensaver(chosen);
-            REQUIRE(row != nullptr);
-            CAPTURE(row->name);
-            CHECK((row->depths & depth) != 0U);
-        }
+        CHECK((row->depths & depth) != 0U);
     }
 }
 
@@ -332,28 +318,6 @@ TEST_CASE("a Random run picks a runnable saver other than the last one",
     }
 }
 
-TEST_CASE("a stored screensaver name maps to its saver whatever its case",
-          "[screensaver][screensaver_registry][screensaver_setting]") {
-    using helix::ui::screensaver_from_name;
-    using helix::ui::screensaver_name;
-    for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
-        CAPTURE(info.name);
-        CHECK(screensaver_name(info.type) == std::string(info.name));
-        CHECK(screensaver_from_name(info.name) == info.type);
-    }
-    CHECK(screensaver_name(ScreensaverType::OFF) == std::string("off"));
-    CHECK(screensaver_from_name("off") == ScreensaverType::OFF);
-    CHECK(screensaver_from_name("OFF") == ScreensaverType::OFF);
-    CHECK(screensaver_name(ScreensaverType::RANDOM) == std::string("random"));
-    CHECK(screensaver_from_name("random") == ScreensaverType::RANDOM);
-    CHECK(screensaver_from_name("Random") == ScreensaverType::RANDOM);
-    CHECK(screensaver_from_name("Maze") == ScreensaverType::MAZE_3D);
-    CHECK(screensaver_from_name("FLIPCLOCK") == ScreensaverType::FLIP_CLOCK);
-    CHECK_FALSE(screensaver_from_name("3D Maze").has_value());
-    CHECK_FALSE(screensaver_from_name("").has_value());
-    CHECK_FALSE(screensaver_from_name("mazes").has_value());
-}
-
 TEST_CASE("legacy screensaver type numbers keep the meaning they were written with",
           "[screensaver][screensaver_registry][screensaver_setting]") {
     // Literal, not derived from ScreensaverType or kScreensavers: reordering the registry, adding
@@ -409,8 +373,9 @@ TEST_CASE("a stored screensaver setting reads leniently and falls back to the de
 #include "screensaver.h"
 #include "screensaver_canvas.h"
 
+// [slow]: starts every saver on a real canvas.
 TEST_CASE_METHOD(LVGLTestFixture, "every registered saver this build draws starts from the manager",
-                 "[screensaver][screensaver_registry]") {
+                 "[screensaver][screensaver_registry][slow]") {
     helix::ScopedGateEnv gate_env;
 
     auto& mgr = ScreensaverManager::instance();

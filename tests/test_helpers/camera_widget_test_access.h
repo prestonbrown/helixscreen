@@ -60,10 +60,6 @@ class CameraWidgetTestAccess {
     static std::string configured_source(const CameraWidget& w) {
         return w.configured_source();
     }
-    /// The feed the running stream shows (name is "" for the auto-pick).
-    static const WebcamInfo& current_feed(const CameraWidget& w) {
-        return w.view_.feed();
-    }
     static bool has_stream(const CameraWidget& w) {
         return w.view_.has_stream();
     }

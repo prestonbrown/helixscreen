@@ -13,51 +13,44 @@
 
 using namespace helix;
 
-TEST_CASE("Klippy notification: disconnected abandons requests and never rediscovers",
+TEST_CASE("each notify_klippy_* notification decides state, abandon and rediscover",
           "[klippy][notification]") {
-    for (bool completed : {false, true}) {
-        const auto n = classify_klippy_notification("notify_klippy_disconnected", completed);
+    struct Row {
+        const char* method;
+        bool discovery_completed;
+        KlippyNotificationKind kind;
+        KlippyState state;
+        bool abandon, rediscover;
+        MoonrakerEventType event;
+        bool error;
+    };
+    using K = KlippyNotificationKind;
+    using E = MoonrakerEventType;
+    const char* const down = "notify_klippy_disconnected";
+    const char* const shut = "notify_klippy_shutdown";
+    const char* const up = "notify_klippy_ready";
+    const auto S = KlippyState::SHUTDOWN;
+    const auto R = KlippyState::READY;
+    const Row rows[] = {
+        {down, false, K::Disconnected, S, true, false, E::KLIPPY_DISCONNECTED, true},
+        {down, true, K::Disconnected, S, true, false, E::KLIPPY_DISCONNECTED, true},
+        // Shutdown rediscovers only when discovery never completed.
+        {shut, false, K::Shutdown, S, false, true, E::KLIPPY_SHUTDOWN, true},
+        {shut, true, K::Shutdown, S, false, false, E::KLIPPY_SHUTDOWN, true},
+        {up, false, K::Ready, R, false, true, E::KLIPPY_READY, false},
+        {up, true, K::Ready, R, false, true, E::KLIPPY_READY, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.method, row.discovery_completed);
+        const auto n = classify_klippy_notification(row.method, row.discovery_completed);
         REQUIRE(n);
-        CHECK(n->kind == KlippyNotificationKind::Disconnected);
-        CHECK(n->state == KlippyState::SHUTDOWN);
-        CHECK(n->abandon_requests);
-        CHECK_FALSE(n->rediscover);
-        CHECK(n->event.type == MoonrakerEventType::KLIPPY_DISCONNECTED);
-        CHECK(n->event.is_error);
+        CHECK(n->kind == row.kind);
+        CHECK(n->state == row.state);
+        CHECK(n->abandon_requests == row.abandon);
+        CHECK(n->rediscover == row.rediscover);
+        CHECK(n->event.type == row.event);
+        CHECK(n->event.is_error == row.error);
     }
-}
-
-TEST_CASE("Klippy notification: shutdown rediscovers only when discovery never completed",
-          "[klippy][notification]") {
-    const auto deferred = classify_klippy_notification("notify_klippy_shutdown", false);
-    REQUIRE(deferred);
-    CHECK(deferred->kind == KlippyNotificationKind::Shutdown);
-    CHECK(deferred->state == KlippyState::SHUTDOWN);
-    CHECK_FALSE(deferred->abandon_requests);
-    CHECK(deferred->rediscover);
-    CHECK(deferred->event.type == MoonrakerEventType::KLIPPY_SHUTDOWN);
-    CHECK(deferred->event.is_error);
-
-    const auto completed = classify_klippy_notification("notify_klippy_shutdown", true);
-    REQUIRE(completed);
-    CHECK_FALSE(completed->rediscover);
-}
-
-TEST_CASE("Klippy notification: ready always rediscovers", "[klippy][notification]") {
-    for (bool completed : {false, true}) {
-        const auto n = classify_klippy_notification("notify_klippy_ready", completed);
-        REQUIRE(n);
-        CHECK(n->kind == KlippyNotificationKind::Ready);
-        CHECK(n->state == KlippyState::READY);
-        CHECK_FALSE(n->abandon_requests);
-        CHECK(n->rediscover);
-        CHECK(n->event.type == MoonrakerEventType::KLIPPY_READY);
-        CHECK_FALSE(n->event.is_error);
-    }
-}
-
-TEST_CASE("Klippy notification: other methods are not klippy notifications",
-          "[klippy][notification]") {
     CHECK_FALSE(classify_klippy_notification("notify_status_update", false));
     CHECK_FALSE(classify_klippy_notification("notify_klippy", false));
     CHECK_FALSE(classify_klippy_notification("", true));

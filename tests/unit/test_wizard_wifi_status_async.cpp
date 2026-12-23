@@ -116,8 +116,8 @@ class WizardWifiStatusFixture : public LVGLUITestFixture {
         return strongest->ssid;
     }
 
-    bool shows_connection() {
-        return names(Access::status(step_), kSsid) && Access::ip(step_) == kIp &&
+    bool shows_connection(const char* ip) {
+        return names(Access::status(step_), kSsid) && Access::ip(step_) == ip &&
                Access::mac(step_) == kMockMac;
     }
 
@@ -130,34 +130,30 @@ class WizardWifiStatusFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(WizardWifiStatusFixture,
-                 "wizard wifi: applying backend state reads the connection off the UI thread",
+                 "wizard wifi: page, network list and join read the connection off the UI thread",
                  "[wizard_wifi][wifi_status_async]") {
     Access::apply_backend_state(step());
-    REQUIRE(wait_until([&]() { return shows_connection(); }));
+    REQUIRE(wait_until([&]() { return shows_connection(kIp); }));
     CHECK(no_read_on_this_thread());
-}
 
-TEST_CASE_METHOD(WizardWifiStatusFixture,
-                 "wizard wifi: the network list marks the connected network from an async read",
-                 "[wizard_wifi][wifi_status_async]") {
+    // Each later read is told apart by the address it brings.
+    wifi->clear_status_callers();
+    wifi->set_connected_state(true, kSsid, "192.168.1.78", 70);
     Access::refresh_list(step(),
                          {WiFiNetwork("Other", 90, true, "WPA3"), WiFiNetwork(kSsid, 70, true)});
-
+    lv_obj_t* list = Access::network_list(step());
     auto connected_rows = [&]() {
-        lv_obj_t* list = Access::network_list(step());
         int n = 0;
-        for (uint32_t i = 0; list && i < lv_obj_get_child_count(list); ++i) {
-            if (lv_obj_has_state(lv_obj_get_child(list, i), LV_STATE_CHECKED)) {
-                n++;
-            }
+        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+            n += lv_obj_has_state(lv_obj_get_child(list, i), LV_STATE_CHECKED) ? 1 : 0;
         }
         return n;
     };
-    REQUIRE(wait_until([&]() { return connected_rows() == 1 && shows_connection(); }));
+    REQUIRE(
+        wait_until([&]() { return connected_rows() == 1 && shows_connection("192.168.1.78"); }));
     CHECK(no_read_on_this_thread());
 
     // Each row shows its own security type and signal icon.
-    lv_obj_t* list = Access::network_list(step());
     lv_obj_t* other = nullptr;
     for (uint32_t i = 0; i < lv_obj_get_child_count(list) && !other; ++i) {
         lv_obj_t* ssid = lv_obj_find_by_name(lv_obj_get_child(list, i), "ssid_label");
@@ -169,14 +165,12 @@ TEST_CASE_METHOD(WizardWifiStatusFixture,
     CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(other, "security_label"))) == "WPA3");
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(other, "sig_4_lock")));
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(other, "sig_4")));
-}
 
-TEST_CASE_METHOD(WizardWifiStatusFixture,
-                 "wizard wifi: a successful join shows its address from an async read",
-                 "[wizard_wifi][wifi_status_async]") {
+    wifi->clear_status_callers();
+    wifi->set_connected_state(true, kSsid, "192.168.1.79", 70);
     Access::set_current_ssid(step(), kSsid);
     Access::announce_connected(step());
-    REQUIRE(wait_until([&]() { return shows_connection(); }));
+    REQUIRE(wait_until([&]() { return shows_connection("192.168.1.79"); }));
     CHECK(no_read_on_this_thread());
 }
 
@@ -223,7 +217,9 @@ TEST_CASE_METHOD(WizardWifiStatusFixture,
     lv_obj_t* security = lv_obj_find_by_name(modal, "security_dropdown");
     lv_obj_t* connect = lv_obj_find_by_name(modal, "connect_btn");
     REQUIRE((ssid_input && security && connect));
-    // An open network the mock stocks, so the join succeeds after its connect delay.
+    // An open network the mock stocks, so the join succeeds after its connect delay,
+    // which the sim speed shortens (the fixture restores the config).
+    get_runtime_config()->sim_speedup = 100.0;
     const std::string joining = "Guest-Access";
     REQUIRE_FALSE(names(Access::status(step()), joining));
     lv_textarea_set_text(ssid_input, joining.c_str());

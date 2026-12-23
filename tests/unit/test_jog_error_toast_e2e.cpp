@@ -4,35 +4,11 @@
 
 /**
  * @file test_jog_error_toast_e2e.cpp
- * @brief End-to-end lock-in for "one readable toast per rejected jog" in mock.
+ * @brief One readable toast per rejected jog, against the mock client.
  *
- * A single Klipper rejection reaches the user through two transport-distinct
- * channels, and the app must render exactly ONE toast:
- *
- *   (a) the JSON-RPC error response to printer.gcode.script -> the caller's
- *       error_cb (MotionPanel's jog handler) surfaces "Jog failed: <reason>";
- *   (b) the broadcast `!! Move out of range: ...` line on the gcode response
- *       stream -> GcodeErrorRouter, which must SUPPRESS its own toast because
- *       (a) already reported the same root cause.
- *
- * Three mock defects broke that in mock runs while real hardware was fine:
- *   1. gcode_script() cleared the error latch per LINE, so a jog's trailing G90
- *      wiped the failing G0's message -> "An unknown error occurred.";
- *   2. the latch stored the `!!`-prefixed text, which the RPC message never
- *      carries -> the two channels could never string-match;
- *   3. MoonrakerClientMock::send_jsonrpc bypasses MoonrakerRequestTracker, so
- *      record_caller_handled() was never called -> no dedup.
- *
- * This test wires the REAL GcodeErrorRouter to the mock client (the ctor
- * self-registers a notify_gcode_response handler), so the `!!` broadcast and
- * the RPC error race through the real code in the real order — the broadcast
- * fires from inside gcode_script(), BEFORE the RPC error_cb records the
- * correlation. present_deferred_toast()'s 150ms re-check is what closes that
- * ordering gap; this test would catch its removal.
- *
- * Error notifications are counted through the error-notification hook
- * (tests/ui_test_utils.h) rather than the widget tree, which is what makes the
- * "how many toasts fired" question answerable here.
+ * A Klipper rejection arrives twice: as the RPC error, which the caller toasts, and as a `!!`
+ * line on the gcode response stream, which the real GcodeErrorRouter must suppress. The
+ * broadcast lands first, so the router's deferred re-check is what closes the gap.
  */
 
 #include "../../include/moonraker_api.h"
@@ -57,15 +33,10 @@
 
 using namespace helix;
 
-namespace {} // namespace
-
 TEST_CASE_METHOD(LVGLTestFixture, "mock jog rejection surfaces exactly one readable toast",
                  "[api][movement][errors][mock_fidelity][e2e]") {
     rpc_error_correlation::clear_for_test();
 
-    // The mock's simulation thread logs while this is alive. The capture joins
-    // the default logger through the hub, which is what lets a worker log
-    // through it at the same time.
     ExclusiveLogCapture log(512);
 
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
@@ -78,14 +49,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "mock jog rejection surfaces exactly one reada
     mock.connect("ws://mock/websocket", []() {}, []() {});
     MoonrakerAPI api(mock, state);
 
-    // Park near the kXMax edge (175 on the centre-origin Voron 2.4 persona)
-    // so a normal-sized jog overshoots — the exact real-world shape of this bug.
+    // The Voron 2.4 persona's X max is 175, so a normal-sized jog from here overshoots.
     mock.gcode_script("G28");
     mock.gcode_script("G0 X170");
 
     helix::ui::RecoveryModalPresenter presenter(nullptr);
-    // Real router, real client: the ctor registers a notify_gcode_response
-    // handler on the mock, so the `!!` broadcast arrives through production glue.
     helix::GcodeErrorRouter router(&api, &mock, presenter);
 
     std::vector<std::string> error_notifications;
@@ -101,13 +69,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "mock jog rejection surfaces exactly one reada
                                        NOTIFY_ERROR("Jog failed: {}", rendered_toast);
                                    });
 
-        // Let the router's bg_cb-queued notify reach the main thread, then run
-        // past present_deferred_toast()'s 150ms re-check window.
+        // Run past present_deferred_toast()'s 150ms re-check.
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(400);
         helix::ui::UpdateQueue::instance().drain();
 
-        // ---- (a) The caller's toast is readable ----
         INFO("rendered toast: " << rendered_toast);
         CHECK(rendered_toast.find("out of range") != std::string::npos);
         CHECK(rendered_toast.find("An unknown error occurred") == std::string::npos);
@@ -115,17 +81,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "mock jog rejection surfaces exactly one reada
         CHECK(log.count_containing("[USER] Jog failed: Move out of range") == 1);
         CHECK(log.count_containing("An unknown error occurred") == 0);
 
-        // ---- (b) The router's duplicate is suppressed ----
-        // Either suppression arm is correct; which one fires depends on channel
-        // ordering. What must NOT happen is the router rendering a second toast.
+        // Which suppression arm fires depends on channel ordering.
         const int suppressed = log.count_containing("Suppressing deferred `!!` toast") +
                                log.count_containing("Suppressing duplicate (RPC-handled)");
         INFO("suppression log lines: " << suppressed);
         CHECK(suppressed >= 1);
 
-        // The caller's NOTIFY_ERROR is the only error notification: the router's
-        // toast arm, ui_notification_error(lv_tr("Klipper Error"), ...), must
-        // never have fired.
         CHECK(error_notifications == std::vector<std::string>{"Jog failed: " + rendered_toast});
     }
     helix::ui::set_test_notification_error_hook(nullptr);

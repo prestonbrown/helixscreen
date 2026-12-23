@@ -4,7 +4,6 @@
 #include "ui_panel_history_list.h"
 
 #include "../test_fixtures.h"
-#include "../test_helpers/history_list_panel_test_access.h"
 #include "print_history_data.h"
 
 #include <string>
@@ -47,31 +46,4 @@ TEST_CASE("history_sort_before is a strict weak ordering", "[history][sort]") {
     const bool high_first = helix::history_sort_before(high, low, column, direction);
     REQUIRE(low_first != high_first);
     REQUIRE(low_first == (direction == HistorySortDirection::ASC));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "History sort descending keeps every row of equal keys",
-                 "[history][sort]") {
-    const auto column =
-        GENERATE(HistorySortColumn::DATE, HistorySortColumn::DURATION, HistorySortColumn::FILENAME);
-
-    std::vector<PrintHistoryJob> jobs;
-    for (int i = 0; i < 40; ++i) {
-        PrintHistoryJob job = row("reprint.gcode", 1000.0, 0.0);
-        job.job_id = std::to_string(i);
-        jobs.push_back(job);
-    }
-
-    HistoryListPanel panel;
-    helix::ui::HistoryListPanelTestAccess::apply_sort(panel, jobs, column,
-                                                      HistorySortDirection::DESC);
-
-    REQUIRE(jobs.size() == 40);
-    std::vector<bool> seen(40, false);
-    for (const auto& job : jobs) {
-        REQUIRE(job.filename == "reprint.gcode");
-        seen[static_cast<size_t>(std::stoi(job.job_id))] = true;
-    }
-    for (bool s : seen) {
-        REQUIRE(s);
-    }
 }

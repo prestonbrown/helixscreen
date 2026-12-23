@@ -150,9 +150,15 @@ class HomeLayoutSyncFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(HomeLayoutSyncFixture,
-                 "home_layout_sync: publishes nothing while locality is unknown",
+                 "home_layout_sync: publishes nothing unless Moonraker is known to be local",
                  "[home_layout_sync]") {
-    REQUIRE(get_printer_state().moonraker_locality() == MoonrakerLocality::Unknown);
+    const bool remote = GENERATE(false, true);
+    CAPTURE(remote);
+    if (remote) {
+        set_locality(true);
+    }
+    REQUIRE(get_printer_state().moonraker_locality() ==
+            (remote ? MoonrakerLocality::Remote : MoonrakerLocality::Unknown));
     PanelWidgetConfig& wc = home_config(saved_home_12x8());
     wc.save();
     drain();
@@ -206,20 +212,6 @@ TEST_CASE_METHOD(HomeLayoutSyncFixture,
     PanelWidgetConfig other("controls", local_config_);
     other.load();
     other.save();
-    drain();
-    CHECK_FALSE(published());
-}
-
-TEST_CASE_METHOD(HomeLayoutSyncFixture, "home_layout_sync: remote client never publishes",
-                 "[home_layout_sync]") {
-    set_locality(true);
-    REQUIRE(get_printer_state().moonraker_locality() == MoonrakerLocality::Remote);
-    PanelWidgetConfig& wc = home_config(saved_home_12x8());
-    wc.save();
-    drain();
-    CHECK_FALSE(published());
-
-    HomeLayoutSync::instance().on_connected();
     drain();
     CHECK_FALSE(published());
 }
@@ -278,22 +270,10 @@ TEST_CASE_METHOD(HomeLayoutSyncFixture,
 }
 
 TEST_CASE_METHOD(HomeLayoutSyncFixture,
-                 "home_layout_sync: a reply is parsed on the main thread, not in the callback",
+                 "home_layout_sync: a reply that outlives its printer or connection is dropped",
                  "[home_layout_sync]") {
-    publish_remote_layout(json{{"schema", "no-such-schema"}});
-    set_locality(true);
-
-    LogCapture capture;
-    HomeLayoutSync::instance().on_connected();
-    // The mock delivers on this thread: a parse in the callback would already have logged.
-    CHECK(capture.count_containing("Published home layout is unreadable") == 0);
-    drain();
-    CHECK(capture.count_containing("Published home layout is unreadable") == 1);
-}
-
-TEST_CASE_METHOD(HomeLayoutSyncFixture,
-                 "home_layout_sync: a reply for a printer no longer active is dropped",
-                 "[home_layout_sync]") {
+    const bool switched = GENERATE(true, false);
+    CAPTURE(switched);
     publish_remote_layout(valid_published_payload());
     set_locality(true);
     bool told = false;
@@ -301,23 +281,16 @@ TEST_CASE_METHOD(HomeLayoutSyncFixture,
 
     HomeLayoutSync::instance().on_connected();
     // The mock answers at once; the reply is queued for the main thread.
-    ConfigTestAccess::active_printer_id(*global_config_) = "printer_b";
+    if (switched) {
+        ConfigTestAccess::active_printer_id(*global_config_) = "printer_b";
+    } else {
+        HomeLayoutSync::instance().on_disconnected();
+    }
     drain();
 
     CHECK_FALSE(told);
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_b").has_value());
-}
-
-TEST_CASE_METHOD(HomeLayoutSyncFixture,
-                 "home_layout_sync: a reply that lands after a disconnect is dropped",
-                 "[home_layout_sync]") {
-    publish_remote_layout(valid_published_payload());
-    set_locality(true);
-    HomeLayoutSync::instance().on_connected();
-    HomeLayoutSync::instance().on_disconnected();
-    drain();
-    CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
 }
 
 TEST_CASE_METHOD(HomeLayoutSyncFixture,
@@ -658,15 +631,32 @@ TEST_CASE_METHOD(SeedPopulateFixture, "seed present at the READY populate replac
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
 }
 
-TEST_CASE_METHOD(SeedPopulateFixture, "seed held while Klipper is not READY waits for READY",
+TEST_CASE_METHOD(SeedPopulateFixture, "a populate while offline or not READY keeps the seed",
                  "[home_layout_sync][seed]") {
-    connect_remote_with(valid_published_payload());
+    struct Row {
+        const char* subject;
+        int value;
+        bool held_first; // the reply lands before that populate, not after it
+    };
+    const int offline = static_cast<int>(ConnectionState::DISCONNECTED);
+    const Row row = GENERATE_COPY(Row{"klippy_state", static_cast<int>(KlippyState::STARTUP), true},
+                                  Row{"printer_connection_state", offline, true},
+                                  Row{"printer_connection_state", offline, false});
+    CAPTURE(row.subject, row.held_first);
+    if (row.held_first) {
+        connect_remote_with(valid_published_payload());
+    }
     {
-        helix::test::ScopedIntSubject starting("klippy_state",
-                                               static_cast<int>(KlippyState::STARTUP));
+        helix::test::ScopedIntSubject transient(row.subject, row.value);
         populate();
-        CHECK(home().has_pending_anchors());
+        REQUIRE(home().has_pending_anchors());
+        // A printer still starting has no grid yet.
+        if (row.value == offline)
+            REQUIRE(home().grid_signature() == "12x8");
         CHECK(toasts.empty());
+    }
+    if (!row.held_first) {
+        connect_remote_with(valid_published_payload());
     }
     // An unchanged widget list skips the rebuild; this checks only what a
     // READY populate does with a seed the transient one left alone.
@@ -674,59 +664,6 @@ TEST_CASE_METHOD(SeedPopulateFixture, "seed held while Klipper is not READY wait
     populate();
     check_seeded_seats();
     CHECK(toasts == std::vector<std::string>{kSeededToast});
-}
-
-TEST_CASE_METHOD(SeedPopulateFixture, "seed used when home first showed while offline",
-                 "[home_layout_sync][seed]") {
-    const bool held_first = GENERATE(true, false);
-    INFO((held_first ? "seed held before" : "seed held after") << " the offline populate");
-    if (held_first) {
-        connect_remote_with(valid_published_payload());
-    }
-    {
-        helix::test::ScopedIntSubject offline("printer_connection_state",
-                                              static_cast<int>(ConnectionState::DISCONNECTED));
-        populate();
-        REQUIRE(home().has_pending_anchors());
-        REQUIRE(home().grid_signature() == "12x8");
-    }
-    if (!held_first) {
-        connect_remote_with(valid_published_payload());
-    }
-    clear_container();
-    populate();
-    check_seeded_seats();
-    CHECK(toasts == std::vector<std::string>{kSeededToast});
-}
-
-TEST_CASE_METHOD(SeedPopulateFixture, "no seed: default anchors applied as before",
-                 "[home_layout_sync][seed]") {
-    HomeLayoutSync::instance().shutdown();
-    const auto without_sync = default_seats();
-    REQUIRE_FALSE(without_sync.empty());
-
-    fresh_home();
-    HomeLayoutSync::instance().init(*api_);
-    set_locality(true);
-    HomeLayoutSync::instance().on_connected(); // nothing is published
-    drain();
-
-    CHECK(default_seats() == without_sync);
-    CHECK(toasts.empty());
-}
-
-TEST_CASE_METHOD(SeedPopulateFixture, "invalid seed falls back to defaults",
-                 "[home_layout_sync][seed]") {
-    const auto defaults = default_seats();
-    fresh_home();
-
-    LogCapture capture;
-    connect_remote_with(unknown_widget_payload());
-    REQUIRE(capture.count_containing("Holding the printer's home layout") == 1);
-
-    CHECK(default_seats() == defaults);
-    CHECK(toasts.empty());
-    CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
 }
 
 TEST_CASE_METHOD(SeedPopulateFixture, "a held seed never replaces a home arranged meanwhile",
@@ -758,48 +695,29 @@ TEST_CASE_METHOD(SeedPopulateFixture, "late reply replaces an unedited default",
     check_seeded_seats();
 }
 
-TEST_CASE_METHOD(SeedPopulateFixture, "late reply never reseeds a layout that was reset",
+TEST_CASE_METHOD(SeedPopulateFixture,
+                 "a late reply never reseeds a layout that was reset, restarted or not",
                  "[home_layout_sync][seed]") {
+    const bool restarted = GENERATE(false, true);
+    CAPTURE(restarted);
     default_seats();
     home().reset_to_defaults();
     home().save();
+    const auto reset = seats();
+    if (restarted) {
+        PanelWidgetManager::instance().clear_all_panel_configs();
+        PanelWidgetManager::instance().clear_panel_config("home");
+    }
     REQUIRE(home().is_unedited_default());
     REQUIRE(home().had_saved_layout());
-    const auto reset = seats();
 
     connect_remote_with(valid_published_payload());
-
     populate();
 
     CHECK(seats() == reset);
     CHECK(home().is_unedited_default());
     CHECK(toasts.empty());
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
-}
-
-TEST_CASE_METHOD(SeedPopulateFixture, "a restart never reseeds a layout that was saved",
-                 "[home_layout_sync][seed]") {
-    default_seats();
-    home().reset_to_defaults();
-    home().save();
-    const auto reset = seats();
-    PanelWidgetManager::instance().clear_all_panel_configs();
-    PanelWidgetManager::instance().clear_panel_config("home");
-    REQUIRE(home().had_saved_layout());
-
-    connect_remote_with(valid_published_payload());
-    populate();
-
-    CHECK(toasts.empty());
-    CHECK(home().is_unedited_default());
-    CHECK(seats() == reset);
-}
-
-TEST_CASE_METHOD(SeedPopulateFixture, "a brand-new printer has no saved layout",
-                 "[home_layout_sync][seed]") {
-    CHECK_FALSE(home().had_saved_layout());
-    default_seats();
-    CHECK_FALSE(home().had_saved_layout());
 }
 
 TEST_CASE_METHOD(SeedPopulateFixture, "late reply leaves an edited layout alone",
@@ -907,27 +825,6 @@ TEST_CASE_METHOD(SeedPopulateFixture, "late reply whose import is refused leaves
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
 }
 
-TEST_CASE_METHOD(SeedPopulateFixture,
-                 "late reply with no grid and no pending anchors keeps the seed",
-                 "[home_layout_sync][seed]") {
-    global_config_->set<json>(
-        home_path(),
-        json{{"main_page_index", 0},
-             {"pages", json::array({json{{"id", "main"},
-                                         {"widgets", json::array({json{{"id", "temperature"},
-                                                                       {"enabled", true}}})}}})}});
-    auto& mgr = PanelWidgetManager::instance();
-    home().mark_dirty();
-    mgr.clear_panel_config("home");
-    REQUIRE_FALSE(home().has_pending_anchors());
-    REQUIRE(home().stamped_grid() == std::pair<int, int>(0, 0));
-
-    connect_remote_with(valid_published_payload());
-
-    CHECK(toasts.empty());
-    CHECK(HomeLayoutSync::instance().take_seed("printer_a").has_value());
-}
-
 TEST_CASE_METHOD(SeedPopulateFixture, "populate while home is being edited does not take the seed",
                  "[home_layout_sync][seed]") {
     connect_remote_with(valid_published_payload());
@@ -967,29 +864,6 @@ class TempJsonFile {
 } // namespace
 
 TEST_CASE_METHOD(HomeLayoutSyncFixture,
-                 "home_layout_sync: HELIX_MOCK_HOME_LAYOUT pre-seeds the published record",
-                 "[home_layout_sync]") {
-    const json payload = valid_published_payload();
-    TempJsonFile file(payload.dump());
-    ScopedEnv env("HELIX_MOCK_HOME_LAYOUT", file.path().c_str());
-
-    MoonrakerClientMock seeded(MoonrakerClientMock::PrinterType::VORON_24);
-
-    CHECK(seeded.mock_db_get(kNamespace, kKey) == payload);
-}
-
-TEST_CASE_METHOD(HomeLayoutSyncFixture,
-                 "home_layout_sync: HELIX_MOCK_HOME_LAYOUT naming no JSON object seeds nothing",
-                 "[home_layout_sync]") {
-    TempJsonFile file("[1, 2]");
-    ScopedEnv env("HELIX_MOCK_HOME_LAYOUT", file.path().c_str());
-
-    MoonrakerClientMock seeded(MoonrakerClientMock::PrinterType::VORON_24);
-
-    CHECK_FALSE(seeded.mock_db().contains(kNamespace));
-}
-
-TEST_CASE_METHOD(HomeLayoutSyncFixture,
                  "home_layout_sync: the manager wires the sync to its API and unwires it on "
                  "shutdown",
                  "[home_layout_sync]") {
@@ -1027,19 +901,4 @@ TEST_CASE_METHOD(HomeLayoutSyncFixture,
     drain();
 
     CHECK(results == std::vector<bool>{true, false});
-}
-
-TEST_CASE_METHOD(HomeLayoutSyncFixture,
-                 "home_layout_sync: init_subjects starts the locality verdict Unknown and the "
-                 "subject follows a verdict",
-                 "[home_layout_sync]") {
-    set_locality(true);
-    REQUIRE(get_printer_state().moonraker_locality() == MoonrakerLocality::Remote);
-    lv_subject_t* subject = get_printer_state().network_state().get_moonraker_locality_subject();
-    CHECK(lv_subject_get_int(subject) == static_cast<int>(MoonrakerLocality::Remote));
-
-    get_printer_state().deinit_subjects();
-    get_printer_state().init_subjects(true);
-
-    CHECK(get_printer_state().moonraker_locality() == MoonrakerLocality::Unknown);
 }

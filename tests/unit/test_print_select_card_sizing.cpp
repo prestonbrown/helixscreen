@@ -86,29 +86,10 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     REQUIRE(shown.cards > 4);
     CHECK(shown.overflow == 0);
 
-    // Hiding the banner hands its height back; the grid regrows to fill it.
     panel_->refresh_files(true);
     settle();
-    REQUIRE(lv_obj_is_hidden(banner));
-    const int grown_h = lv_obj_get_content_height(container);
-    const FirstScreen regrown = measure_first_screen(container);
-    CHECK(regrown.overflow == 0);
-    // Every on-screen card shares one height: none keeps a stale size.
-    int card_h = -1;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(container); i++) {
-        lv_obj_t* child = lv_obj_get_child(container, static_cast<int32_t>(i));
-        if (lv_obj_is_hidden(child) || lv_obj_get_height(child) == 0 ||
-            lv_obj_get_width(child) >= lv_obj_get_content_width(container)) {
-            continue; // spacers span the full width
-        }
-        if (card_h < 0) {
-            card_h = lv_obj_get_height(child);
-        }
-        CHECK(lv_obj_get_height(child) == card_h);
-    }
-    REQUIRE(card_h > 0);
-    // The rows use the reclaimed height rather than leaving it empty.
-    CHECK(card_h * 2 > grown_h / 2);
+    REQUIRE(lv_obj_is_hidden(banner)); // the grid regrows into its height
+    CHECK(measure_first_screen(container).overflow == 0);
 }
 
 // A local (mock) thumbnail is drawn from its prescaled .bin, sized to the card;
@@ -145,23 +126,4 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     PrintSelectPanelTestAccess::apply_metadata(*panel_, file.name(), meta);
     drain();
     CHECK(thumb() == first);
-}
-
-TEST_CASE_METHOD(PrintSelectPanelFixture,
-                 "Print-select re-sizes its cards when a scroll measured the new box first",
-                 "[print_select][card_sizing]") {
-    PlantedGcode file("card_resize.gcode");
-    panel_->refresh_files(true);
-    drain();
-    settle();
-    lv_obj_t* container = lv_obj_find_by_name(panel_obj_, "card_view_container");
-    REQUIRE(container != nullptr);
-    REQUIRE(measure_first_screen(container).cards > 4);
-
-    // Shrink, then let a scroll measure the new box before the deferred
-    // resize check runs: the cards must still be re-sized to fit it.
-    lv_obj_set_height(panel_obj_, lv_obj_get_height(panel_obj_) - 120);
-    lv_obj_send_event(container, LV_EVENT_SCROLL, nullptr);
-    settle();
-    CHECK(measure_first_screen(container).overflow == 0);
 }

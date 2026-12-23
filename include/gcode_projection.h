@@ -19,8 +19,7 @@ namespace helix::gcode {
 /// Shared by all renderers (layer renderer, thumbnail renderer, etc.)
 enum class ViewMode {
     TOP_DOWN, ///< X/Y plane from above
-    FRONT,    ///< Isometric-style: -45° horizontal + 45° elevation (default)
-    ISOMETRIC ///< X/Y plane with isometric projection (45° rotation, Y compressed)
+    FRONT     ///< Isometric-style: -45° horizontal + 45° elevation (default)
 };
 
 // PROJECTION CONSTANTS
@@ -39,10 +38,6 @@ constexpr float kSinH = -0.7071f; // sin(-45°)
 // Elevation angle: 45° looking down (matches OrcaSlicer thumbnail camera)
 constexpr float kCosE = 0.7071f; // cos(45°)
 constexpr float kSinE = 0.7071f; // sin(45°)
-
-// Isometric constants
-constexpr float kIsoAngle = 0.7071f; // cos(45°)
-constexpr float kIsoYScale = 0.5f;   // Y compression factor
 
 /// How much taller than wide a model must project before it is allowed to run
 /// under a bottom-anchored UI strip instead of being shrunk to clear it.
@@ -117,7 +112,7 @@ struct ProjectionParams {
 /// Convert world coordinates to screen pixel coordinates.
 ///
 /// This is the single source of truth for 2D projection across all renderers.
-/// Supports TOP_DOWN, FRONT, and ISOMETRIC view modes.
+/// Supports TOP_DOWN and FRONT view modes.
 ///
 /// @param params  Projection parameters (view mode, scale, offsets, canvas size)
 /// @param x       World X coordinate (mm)

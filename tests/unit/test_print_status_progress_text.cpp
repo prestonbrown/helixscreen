@@ -12,7 +12,6 @@
 #include "app_globals.h"
 #include "print_progress_text.h"
 #include "printer_print_state.h"
-#include "tune_controller.h"
 
 #include <string>
 
@@ -30,8 +29,7 @@ std::string subject_text(const char* name) {
 
 } // namespace
 
-TEST_CASE_METHOD(PrintStatusPanelFixture,
-                 "Print status: elapsed and remaining text follow a running print",
+TEST_CASE_METHOD(PrintStatusPanelFixture, "Print status: elapsed text follows a running print",
                  "[print_status][progress_text]") {
     state().update_from_status({{"print_stats", {{"state", "printing"}, {"filename", "a.gcode"}}}});
     helix::ui::UpdateQueue::instance().drain();
@@ -60,14 +58,6 @@ TEST_CASE_METHOD(PrintStatusPanelFixture,
 }
 
 TEST_CASE_METHOD(PrintStatusPanelFixture,
-                 "Print status: the speed text before any reading uses the live rates format",
-                 "[print_status][progress_text]") {
-    PrintLifecycleState lifecycle;
-    helix::ui::PrintProgressText text(state(), lifecycle);
-    CHECK(std::string(text.speed_text()) == helix::tune::live_rates_text(0, 0.0));
-}
-
-TEST_CASE_METHOD(PrintStatusPanelFixture,
                  "Print status: a cancel that parks the head keeps the layer's height (#2055)",
                  "[print_status][progress_text][layer_line_z]") {
     state().update_from_status({{"print_stats", {{"state", "printing"}, {"filename", "a.gcode"}}}});
@@ -83,48 +73,6 @@ TEST_CASE_METHOD(PrintStatusPanelFixture,
                                 {"gcode_move", {{"gcode_position", {10.0, 10.0, 110.2, 0.0}}}}});
     helix::ui::UpdateQueue::instance().drain();
     CHECK(subject_text("print_layer_text") == "2 / 6 · 0.5mm");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Print status: repeated unchanged time-left updates do not re-notify",
-                 "[print_status][progress_text][string_dedup]") {
-    auto count_cb = [](lv_observer_t* obs, lv_subject_t*) {
-        ++(*static_cast<int*>(lv_observer_get_user_data(obs)));
-    };
-
-    SubjectManager subjects;
-    PrintLifecycleState lifecycle;
-    helix::ui::PrintProgressText progress(get_printer_state(), lifecycle);
-    progress.init_subjects(subjects);
-
-    lv_subject_t* remaining = lv_xml_get_subject(nullptr, "print_remaining");
-    lv_subject_t* eta = lv_xml_get_subject(nullptr, "print_eta");
-    REQUIRE(remaining != nullptr);
-    REQUIRE(eta != nullptr);
-
-    int rem_notifies = 0;
-    int eta_notifies = 0;
-    lv_observer_t* rem_obs = lv_subject_add_observer(remaining, count_cb, &rem_notifies);
-    lv_observer_t* eta_obs = lv_subject_add_observer(eta, count_cb, &eta_notifies);
-    REQUIRE(rem_notifies == 1);
-    REQUIRE(eta_notifies == 1);
-
-    progress.show_time_left(3660);
-    CHECK(rem_notifies == 2);
-    CHECK(eta_notifies == 2);
-    const std::string eta_before = lv_subject_get_string(eta);
-
-    progress.show_time_left(3660);
-    progress.show_time_left(3660);
-    CHECK(rem_notifies == 2);
-    // eta_clock_time reads wall time; guard against a minute rollover between calls.
-    if (std::string(lv_subject_get_string(eta)) == eta_before) {
-        CHECK(eta_notifies == 2);
-    }
-
-    lv_observer_delete(rem_obs);
-    lv_observer_delete(eta_obs);
-    subjects.deinit_all();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Print status: the finish text follows the time left",

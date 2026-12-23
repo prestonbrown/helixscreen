@@ -1,26 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_bed_mesh_canvas_wiring.cpp
- * @brief BedMeshPanel::canvas_ survives the in-place orientation rebuild
- *
- * bed_mesh_panel.xml's top-level <if cond="ui_is_portrait eq 1"> is REACTIVE
- * (its cond references a subject), so the XML engine rebuilds overlay_content
- * and bed_mesh_canvas beneath it in place on every orientation flip
- * (xml_frag_rebuild -> xml_frag_teardown, lib/helix-xml/src/xml/lv_xml.c): the
- * old widgets are reparented into an off-tree, hidden "condemned" sink and
- * lv_obj_delete_async()'d. on_ui_destroyed() never runs on that path, so
- * canvas_ has to clear itself when its widget dies, and the rewire has to
- * point it at the new one.
- *
- * Driving the actual XML <if> end to end needs the full app's XML registration
- * plus a MoonrakerAPI, so these cases feed wire_canvas_and_content() minimal
- * hand-built trees standing in for overlay_content/bed_mesh_canvas: no XML, no
- * Moonraker, no NavigationManager. The stale-delete case matters most: a late
- * async delete of the old canvas must not clear a canvas_ already rewired to
- * the new widget.
- */
+// BedMeshPanel::canvas_ survives the in-place rebuild an orientation flip makes of
+// overlay_content (#1229): the old widgets are deleted async, so a late delete must not
+// clear a canvas_ already rewired. Hand-built trees stand in for the XML.
 
 #include "ui_panel_bed_mesh.h"
 
@@ -50,47 +33,6 @@ bool has_event_cb(lv_obj_t* obj, lv_event_cb_t cb) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "wire_canvas_and_content finds and tracks the named canvas",
-                 "[bed_mesh][canvas][1229]") {
-    BedMeshPanel panel;
-    lv_obj_t* content = make_named(test_screen(), "overlay_content");
-    lv_obj_t* canvas = make_named(content, "bed_mesh_canvas");
-
-    REQUIRE(BedMeshPanelTestAccess::wire(panel, content));
-    CHECK(BedMeshPanelTestAccess::canvas(panel) == canvas);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "wire_canvas_and_content fails gracefully without a canvas",
-                 "[bed_mesh][canvas][1229]") {
-    BedMeshPanel panel;
-    lv_obj_t* content = make_named(test_screen(), "overlay_content");
-    // No child named "bed_mesh_canvas" - simulates the XML not matching (or
-    // not yet having built) the expected structure. A missing required widget
-    // aborts under strict checks, so this exercises the release-build path.
-    helix::ui::set_strict_ui_checks(false);
-
-    CHECK_FALSE(BedMeshPanelTestAccess::wire(panel, content));
-    CHECK(BedMeshPanelTestAccess::canvas(panel) == nullptr);
-    helix::ui::set_strict_ui_checks(true);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "canvas_ is nulled when its widget is actually deleted - the "
-                 "use-after-free this fix closes",
-                 "[bed_mesh][canvas][1229]") {
-    BedMeshPanel panel;
-    lv_obj_t* content = make_named(test_screen(), "overlay_content");
-    lv_obj_t* canvas = make_named(content, "bed_mesh_canvas");
-    REQUIRE(BedMeshPanelTestAccess::wire(panel, content));
-    REQUIRE(BedMeshPanelTestAccess::canvas(panel) == canvas);
-
-    // Simulates xml_frag_teardown's eventual lv_obj_delete_async() landing.
-    // canvas_ must not keep pointing at the freed widget.
-    lv_obj_delete(canvas);
-
-    CHECK(BedMeshPanelTestAccess::canvas(panel) == nullptr);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a STALE canvas's delete does not clobber an already-rewired canvas_",

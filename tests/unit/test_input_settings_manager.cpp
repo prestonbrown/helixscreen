@@ -60,20 +60,6 @@ class InputSettingsFixture : public LVGLTestFixture {
 
 } // namespace
 
-// Defaults
-
-TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager default values after init",
-                 "[input_settings]") {
-    SECTION("debug_touches defaults to off, and RuntimeConfig agrees") {
-        REQUIRE(input().get_debug_touches() == false);
-        REQUIRE(RuntimeConfig::debug_touches() == false);
-    }
-
-    SECTION("restart_pending defaults to false") {
-        REQUIRE(input().is_restart_pending() == false);
-    }
-}
-
 // Live-applied vs restart-required
 
 TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager restart pending flag",

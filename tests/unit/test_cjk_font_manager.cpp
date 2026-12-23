@@ -28,100 +28,28 @@ class CjkFontManagerFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: not loaded by default", "[cjk_font]") {
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: English does not load CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("en");
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: German does not load CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("de");
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: Chinese loads CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: Korean loads CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("ko");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: regional Japanese loads CJK",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("ja-JP");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: switching zh to en unloads",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().on_language_changed("en");
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: double load is idempotent", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: switching ja to zh stays loaded",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("ja");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: shutdown cleans up", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().shutdown();
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: shutdown when not loaded is safe",
-                 "[cjk_font]") {
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-    CjkFontManager::instance().shutdown();
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: load sets fallback on compiled fonts",
-                 "[cjk_font]") {
-    const lv_font_t* pre_fallback = noto_sans_14.fallback;
-
-    CjkFontManager::instance().on_language_changed("zh");
-
-    REQUIRE(noto_sans_14.fallback != nullptr);
-    REQUIRE(noto_sans_14.fallback != pre_fallback);
-}
-
-// The render path for a zh/ja label is lv_font_get_glyph_dsc() on a compiled
-// font, which walks into the loaded .bin fallback. A glyph missing from the
-// bake answers false here — exactly the tofu the user sees — so these three
-// codepoints (汚 ja, 污/脏 zh, the #1620 dirty-bed string) pin the runtime
-// font against the translations.
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: baked glyphs resolve through the fallback",
+// A zh/ja label resolves through the .bin fallback of a compiled font, and a glyph missing from
+// the bake is the tofu the user sees: 汚 (ja), 污 and 脏 (zh). The bake
+// (scripts/regen_text_fonts.sh) and the face table (include/cjk_font_faces.inc) are two
+// hand-maintained lists that must name the same faces.
+TEST_CASE_METHOD(CjkFontManagerFixture,
+                 "CjkFontManager: every baked CJK face loads and resolves its glyphs",
                  "[cjk_font][1620]") {
+    size_t bin_count = 0;
+    for (const auto& entry : std::filesystem::directory_iterator("assets/fonts/cjk")) {
+        if (entry.is_regular_file() && entry.path().extension() == ".bin") {
+            ++bin_count;
+        }
+    }
+    REQUIRE(bin_count > 0);
+
     CjkFontManager::instance().on_language_changed("zh");
     REQUIRE(CjkFontManager::instance().is_loaded());
+    CHECK(CjkFontManager::instance().loaded_font_count() == bin_count);
 
     for (uint32_t codepoint : {0x6c5a, 0x6c61, 0x810f}) {
         lv_font_glyph_dsc_t dsc;
-        REQUIRE(lv_font_get_glyph_dsc(&noto_sans_14, &dsc, codepoint, 0));
+        CHECK(lv_font_get_glyph_dsc(&noto_sans_14, &dsc, codepoint, 0));
     }
 }
 
@@ -135,70 +63,32 @@ TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: font drive reads throug
     CHECK(drv->cache_size >= 1024);
 }
 
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: unload clears fallback on compiled fonts",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(noto_sans_14.fallback != nullptr);
-
-    CjkFontManager::instance().on_language_changed("en");
-    REQUIRE(noto_sans_14.fallback == nullptr);
-}
-
-// The bake (scripts/regen_text_fonts.sh) and the face table
-// (include/cjk_font_faces.inc) are two hand-maintained lists that must name
-// the same faces. A face compiled with
-// no mapping entry renders CJK text as tofu; a mapping entry naming a bin
-// that was never baked (or has since been removed) silently loads nothing
-// for that face. Both failures leave loaded_font_count() short of the number
-// of .bin files actually on disk, so comparing the two catches either
-// direction without hardcoding either list.
-TEST_CASE_METHOD(CjkFontManagerFixture,
-                 "CjkFontManager: maps every baked CJK bin to a compiled face", "[cjk_font]") {
-    size_t bin_count = 0;
-    for (const auto& entry : std::filesystem::directory_iterator("assets/fonts/cjk")) {
-        if (entry.is_regular_file() && entry.path().extension() == ".bin") {
-            ++bin_count;
-        }
-    }
-    REQUIRE(bin_count > 0);
-
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CHECK(CjkFontManager::instance().loaded_font_count() == bin_count);
-}
-
+// [slow]: loads and unloads real CJK font files.
 TEST_CASE_METHOD(CjkFontManagerFixture,
                  "CjkFontManager: full lifecycle — load, switch, unload, shutdown",
-                 "[cjk_font][integration]") {
+                 "[cjk_font][integration][slow]") {
     auto& mgr = CjkFontManager::instance();
 
-    // Start with English
     mgr.on_language_changed("en");
     REQUIRE_FALSE(mgr.is_loaded());
 
-    // Switch to Chinese
+    // A regional code loads like its language, and switching among CJK stays loaded.
+    mgr.on_language_changed("ja-JP");
+    REQUIRE(mgr.is_loaded());
     mgr.on_language_changed("zh");
     REQUIRE(mgr.is_loaded());
+    REQUIRE(noto_sans_14.fallback != nullptr);
 
-    // Switch to Japanese (should stay loaded — both CJK)
-    mgr.on_language_changed("ja");
-    REQUIRE(mgr.is_loaded());
-
-    // Switch to French
     mgr.on_language_changed("fr");
     REQUIRE_FALSE(mgr.is_loaded());
+    REQUIRE(noto_sans_14.fallback == nullptr);
 
-    // Back to Chinese
     mgr.on_language_changed("zh");
     REQUIRE(mgr.is_loaded());
 
-    // Shutdown
     mgr.shutdown();
     REQUIRE_FALSE(mgr.is_loaded());
-
-    // Double shutdown is safe
-    mgr.shutdown();
+    mgr.shutdown(); // twice is safe
     REQUIRE_FALSE(mgr.is_loaded());
 }
 
@@ -284,31 +174,6 @@ TEST_CASE_METHOD(CjkFilenameFixture,
     lv_obj_update_layout(lv_screen_active());
     REQUIRE(lv_obj_get_width(fresh) != placeholder_width);
     CHECK(lv_obj_get_width(early) == lv_obj_get_width(fresh));
-}
-
-TEST_CASE_METHOD(CjkFilenameFixture,
-                 "CjkFontManager: filename glyphs back only the faces of their own sizes",
-                 "[cjk_font][cjk_filename]") {
-    auto& mgr = CjkFontManager::instance();
-    helix::init_cjk_fonts("en");
-    helix::gcode::get_display_filename("猫.gcode");
-    const std::vector<int> sizes = mgr.filename_glyph_sizes();
-    REQUIRE_FALSE(sizes.empty());
-
-    struct Face {
-        const lv_font_t* font;
-        int px;
-    };
-#define HELIX_CJK_FACE(face, bin, px) {&face, px},
-    const Face faces[] = {
-#include "cjk_font_faces.inc"
-    };
-#undef HELIX_CJK_FACE
-    for (const Face& face : faces) {
-        CAPTURE(face.px);
-        const bool has_glyphs = std::find(sizes.begin(), sizes.end(), face.px) != sizes.end();
-        CHECK((face.font->fallback != nullptr) == has_glyphs);
-    }
 }
 
 TEST_CASE_METHOD(CjkFilenameFixture,

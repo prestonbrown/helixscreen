@@ -37,22 +37,6 @@ lv_observer_t* watch(lv_subject_t* subject, SeenValues& seen) {
 } // namespace
 
 TEST_CASE_METHOD(FreshPrinterState,
-                 "A fan re-discovery re-aligns a reused speed subject with the speed it carries "
-                 "(#1181)",
-                 "[fan][reinit][subject_sync][2044]") {
-    state.fan_state().init_fans({"fan"});
-    state.update_from_status({{"fan", {{"speed", 0.6}}}});
-    REQUIRE(lv_subject_get_int(state.fan_state().get_fan_speed_subject("fan")) == 60);
-
-    // Force a split no production path creates: subject 0, struct still 60.
-    lv_subject_set_int(state.fan_state().get_fan_speed_subject("fan"), 0);
-
-    state.fan_state().init_fans({"fan"});
-
-    CHECK(lv_subject_get_int(state.fan_state().get_fan_speed_subject("fan")) == 60);
-}
-
-TEST_CASE_METHOD(FreshPrinterState,
                  "A fan that discovery drops releases its speed subject's observers at once",
                  "[fan][reinit][2044]") {
     state.fan_state().init_fans({"fan", "fan_generic aux"});
@@ -72,6 +56,15 @@ TEST_CASE_METHOD(FreshPrinterState,
     // as "my observer is already freed".
     CHECK_FALSE(helix::subject_has_observer(aux, observer));
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(FreshPrinterState, "A rediscovered fan keeps its speed", "[fan][reinit][2044]") {
+    state.fan_state().init_fans({"fan"});
+    state.update_from_status({{"fan", {{"speed", 0.6}}}});
+    // The subject is split from the fan's record, so only re-discovery can restore it
+    lv_subject_set_int(state.fan_state().get_fan_speed_subject("fan"), 0);
+    state.fan_state().init_fans({"fan"});
+    CHECK(lv_subject_get_int(state.fan_state().get_fan_speed_subject("fan")) == 60);
 }
 
 TEST_CASE_METHOD(FreshPrinterState, "Fan teardown releases each speed subject's observers at once",

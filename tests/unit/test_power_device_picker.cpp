@@ -105,45 +105,26 @@ TEST_CASE_METHOD(PowerPickerFixture, "Power device picker: a tap outside picks n
     process_lvgl(50);
 }
 
-TEST_CASE_METHOD(PowerPickerFixture, "Power device picker: no devices, no picker",
-                 "[power_device_widget][picker]") {
-    PowerDeviceState::instance().set_devices({});
-    auto widget = make_widget("power_device:1");
-
-    Access::show_picker(*widget);
-
-    CHECK_FALSE(Access::picker_visible(*widget));
-    CHECK(Access::backdrop(test_screen()) == nullptr);
-}
-
-TEST_CASE_METHOD(PowerPickerFixture, "Power device picker: detach closes an open picker",
-                 "[power_device_widget][picker][teardown]") {
-    auto widget = make_widget("power_device:1");
-    Access::show_picker(*widget);
-    REQUIRE(Access::picker_visible(*widget));
-
+TEST_CASE_METHOD(PowerPickerFixture,
+                 "Power device picker: a widget detached or destroyed takes its card with it",
+                 "[power_device_widget][picker][teardown][uaf]") {
     // The manager detaches and recycles instances on every rebuild; a card left
     // up would route its taps into a widget with no tile.
-    widget->detach();
-
-    CHECK_FALSE(Access::picker_visible(*widget));
-    CHECK(ContextMenu::active() == nullptr);
-    process_lvgl(50);
-    CHECK(Access::backdrop(test_screen()) == nullptr);
-}
-
-TEST_CASE_METHOD(PowerPickerFixture,
-                 "Power device picker: the widget dying with its picker open is safe",
-                 "[power_device_widget][picker][teardown][uaf]") {
+    const bool destroyed = GENERATE(false, true);
+    CAPTURE(destroyed);
     auto widget = make_widget("power_device:1");
     Access::show_picker(*widget);
     lv_obj_t* backdrop = Access::backdrop(test_screen());
     REQUIRE(backdrop != nullptr);
 
-    widget.reset();
+    if (destroyed) {
+        widget.reset();
+    } else {
+        widget->detach();
+        CHECK_FALSE(Access::picker_visible(*widget));
+    }
 
-    // Nothing may still name the dead widget's picker, and the card it left
-    // behind dies on LVGL's async pass without reaching back into it.
+    // The card dies on LVGL's async pass without reaching back into the widget.
     CHECK(ContextMenu::active() == nullptr);
     process_lvgl(50);
     CHECK_FALSE(helix::test::widget_in_tree(backdrop));

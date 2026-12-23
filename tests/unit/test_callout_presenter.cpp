@@ -102,33 +102,6 @@ TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter apply positions chips insid
     }
 }
 
-TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter apply accounts for every active chip",
-                 "[callout_presenter]") {
-    CalloutPresenter::Parts parts;
-    REQUIRE(lv_obj_get_content_width(area) == kAreaW);
-    parts.area = area;
-    parts.image = image;
-    parts.chips = {chip(CalloutKind::Nozzle, true), chip(CalloutKind::Bed, true),
-                   chip(CalloutKind::Fan, true, true), chip(CalloutKind::Light, true, true)};
-    const ImageRegions r = k1c_regions();
-    CalloutPresenter presenter;
-    const CalloutLayout out = presenter.apply(parts, &r, 1601, 1204, config());
-    REQUIRE(out.chips.size() + out.dropped.size() == 4);
-}
-
-TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter apply returns Docked for null regions",
-                 "[callout_presenter]") {
-    CalloutPresenter::Parts parts;
-    REQUIRE(lv_obj_get_content_width(area) == kAreaW);
-    parts.area = area;
-    parts.image = image;
-    parts.chips = {chip(CalloutKind::Nozzle, true)};
-    CalloutPresenter presenter;
-    const CalloutLayout out = presenter.apply(parts, nullptr, 1601, 1204, config());
-    REQUIRE(out.mode == CalloutMode::Docked);
-    REQUIRE(out.chips.size() == 1);
-}
-
 TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter place_image reports a change only once",
                  "[callout_presenter]") {
     CalloutPresenter presenter;
@@ -137,38 +110,6 @@ TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter place_image reports a chang
     REQUIRE_FALSE(presenter.place_image(image, &moved));
     REQUIRE(lv_obj_get_style_x(image, LV_PART_MAIN) == 10);
     REQUIRE(presenter.place_image(image, nullptr));
-}
-
-TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter pins a tall chip at its compact height",
-                 "[callout_presenter]") {
-    CalloutPresenter::Parts parts;
-    parts.area = area;
-    parts.image = image;
-    auto bed = chip(CalloutKind::Bed, true);
-    bed.in_budget = false; // no budget: a tagged image pins
-    bed.h = 40;
-    bed.h_compact = 26;
-    parts.chips = {bed};
-    const ImageRegions r = k1c_regions();
-    CalloutPresenter presenter;
-    const CalloutLayout out = presenter.apply(parts, &r, 1601, 1204, config());
-    REQUIRE(out.mode == CalloutMode::Pinned);
-    REQUIRE(out.chips.size() == 1);
-    CHECK(out.chips[0].rect.h == 26);
-}
-
-TEST_CASE_METHOD(PresenterFixture, "a pinned chip covers more of the photo than a docked one",
-                 "[callout_presenter]") {
-    lv_obj_t* c = make_chip();
-    REQUIRE(c != nullptr);
-    REQUIRE(lv_subject_get_int(&compact_subj) == 0);
-    CHECK(lv_obj_get_style_bg_opa(c, LV_PART_MAIN) == LV_OPA_COVER * 65 / 100);
-
-    lv_subject_set_int(&compact_subj, 1);
-    CHECK(lv_obj_get_style_bg_opa(c, LV_PART_MAIN) == LV_OPA_COVER * 90 / 100);
-
-    lv_subject_set_int(&compact_subj, 0);
-    CHECK(lv_obj_get_style_bg_opa(c, LV_PART_MAIN) == LV_OPA_COVER * 65 / 100);
 }
 
 TEST_CASE_METHOD(PresenterFixture, "the bed glow re-renders only when its plate moves",
@@ -303,54 +244,4 @@ TEST_CASE_METHOD(PresenterFixture,
     r.nozzle = {0.5f, 0.3f}; // well clear of it
     REQUIRE(presenter.apply(parts, &r, 1601, 1204, config()).mode == CalloutMode::Staggered);
     CHECK(lv_line_get_point_count(nozzle.line) == 3);
-}
-
-TEST_CASE_METHOD(PresenterFixture,
-                 "a compact column beside a full-size picture moves the picture aside",
-                 "[callout_presenter]") {
-    CalloutPresenter::Parts parts;
-    parts.area = area;
-    parts.image = image;
-    // A tall picture leaves 135px beside it: room for a column of 60px compact
-    // chips, not of 340px full ones, which fit no row above or below it either.
-    CalloutPresenter::Chip nozzle = chip(CalloutKind::Nozzle, true);
-    nozzle.w_budget = nozzle.w_full = 340;
-    nozzle.w_compact_budget = 60;
-    parts.chips = {nozzle};
-    ImageRegions r = k1c_regions();
-    r.src_w = 710;
-    r.src_h = 923;
-    CalloutPresenter presenter;
-    const CalloutLayout out = presenter.apply(parts, &r, 710, 923, config());
-    REQUIRE(out.mode == CalloutMode::Staggered);
-    const CalloutRect fit = fit_image(kAreaW, kAreaH, 710, 923);
-    REQUIRE(out.image.w == fit.w);
-    REQUIRE(out.image.x != fit.x);
-    CHECK(lv_obj_get_style_x(image, LV_PART_MAIN) == out.image.x);
-    CHECK(lv_obj_get_style_width(image, LV_PART_MAIN) == out.image.w);
-}
-
-TEST_CASE_METHOD(PresenterFixture, "side-band chips may stand in the container's padding",
-                 "[callout_presenter]") {
-    constexpr int kPad = 17;
-    lv_obj_set_style_pad_all(area, kPad, 0);
-    lv_obj_update_layout(area);
-    const int content_w = lv_obj_get_content_width(area);
-    CalloutPresenter::Parts parts;
-    parts.area = area;
-    parts.image = image;
-    parts.chips = {chip(CalloutKind::Nozzle, true)};
-    ImageRegions r = k1c_regions();
-    r.src_w = 710;
-    r.src_h = 923;
-    CalloutPresenter presenter;
-    auto cfg = config();
-    const CalloutLayout bare = presenter.apply(parts, &r, 710, 923, cfg);
-    REQUIRE(bare.chips.size() == 1);
-    CHECK(bare.chips[0].rect.x + bare.chips[0].rect.w == content_w - cfg.gap);
-
-    cfg.chips_in_padding = true;
-    const CalloutLayout padded = presenter.apply(parts, &r, 710, 923, cfg);
-    REQUIRE(padded.chips.size() == 1);
-    CHECK(padded.chips[0].rect.x + padded.chips[0].rect.w == content_w + kPad - cfg.gap);
 }

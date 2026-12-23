@@ -1,11 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_heater_row_fit.cpp
- * @brief A heater row drops its name, never its reading, where the two cannot
- *        share the line (helix::ui::fit_heater_row).
- */
+// A heater row drops its name, never its reading, where the two cannot share the line
+// (helix::ui::fit_heater_row).
 
 #include "ui_heater_row_fit.h"
 #include "ui_overlay_temp_graph.h"
@@ -37,44 +34,8 @@ lv_obj_t* bed_row(lv_obj_t* parent, int32_t width, const char* label) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "a heater row keeps its name only where the line holds both",
-                 "[heater_row][i18n]") {
-    helix::ui::register_heater_row_callbacks();
-    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 290);
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
-
-    lv_obj_t* roomy = bed_row(test_screen(), 400, "A rather long heater name");
-    lv_obj_t* tight = bed_row(test_screen(), 180, "A rather long heater name");
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-
-    auto name_shown = [](lv_obj_t* row) {
-        lv_obj_t* slot = lv_obj_find_by_name(row, "heater_row_name_slot");
-        REQUIRE(slot != nullptr);
-        return !lv_obj_is_hidden(slot);
-    };
-    CHECK(name_shown(roomy));
-    CHECK_FALSE(name_shown(tight));
-
-    // The reading stays inside the tight row, whole.
-    lv_obj_t* reading = lv_obj_find_by_name(tight, "heater_row_reading");
-    REQUIRE(reading != nullptr);
-    lv_area_t row_box;
-    lv_area_t reading_box;
-    lv_obj_get_coords(tight, &row_box);
-    lv_obj_get_coords(reading, &reading_box);
-    CHECK(reading_box.x1 >= row_box.x1);
-    CHECK(reading_box.x2 <= row_box.x2);
-
-    // Widening the tight row brings its name back.
-    lv_obj_set_width(lv_obj_get_parent(tight), 400);
-    lv_obj_update_layout(test_screen());
-    CHECK(name_shown(tight));
-}
-
 TEST_CASE_METHOD(XMLTestFixture,
-                 "a heater row's name never touches its reading, at any width near the boundary",
+                 "a heater row keeps its name only where the line holds both, clear of the reading",
                  "[heater_row][i18n]") {
     helix::ui::register_heater_row_callbacks();
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 290);
@@ -87,6 +48,8 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(label != nullptr);
     REQUIRE(slot != nullptr);
     REQUIRE(reading != nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
     const int32_t min_gap = theme_manager_get_spacing("space_xs");
 
     // Walk the width down a pixel at a time across the point where the name goes.
@@ -102,7 +65,7 @@ TEST_CASE_METHOD(XMLTestFixture,
         lv_obj_get_coords(row, &row_box);
         lv_obj_get_coords(label, &name_box);
         lv_obj_get_coords(reading, &reading_box);
-        if (reading_box.x2 > row_box.x2) {
+        if (reading_box.x1 < row_box.x1 || reading_box.x2 > row_box.x2) {
             bad += "reading cut at " + std::to_string(width) + "; ";
         }
         if (lv_obj_is_hidden(slot)) {
@@ -117,4 +80,10 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(shown > 0);
     REQUIRE(hidden > 0);
     CHECK(bad == "");
+
+    // Widening the row brings its name back.
+    REQUIRE(lv_obj_is_hidden(slot));
+    lv_obj_set_width(host, 400);
+    lv_obj_update_layout(test_screen());
+    CHECK_FALSE(lv_obj_is_hidden(slot));
 }

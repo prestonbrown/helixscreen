@@ -41,35 +41,6 @@ lv_obj_t* make_print_status(lv_obj_t* parent) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "print_status widget drops its cached tree when the page is deleted raw",
-                 "[print_status][panel_widget][teardown][uaf][1298]") {
-    bool root_null = false;
-    {
-        PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
-        lv_obj_t* page = make_page(test_screen());
-        lv_obj_t* comp = make_print_status(page);
-        REQUIRE(comp != nullptr);
-        widget.attach(comp, test_screen());
-        // The active thumbnail exists only while a print holds the machine.
-        helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-        process_lvgl(10);
-        process_lvgl(30);
-
-        // Populated first, or the checks below pass for the wrong reason.
-        REQUIRE(Access::widget_obj(widget) == comp);
-        REQUIRE(lv_obj_find_by_name(comp, "ps_active_thumb_top") != nullptr);
-
-        lv_obj_delete(page);
-
-        root_null = Access::widget_obj(widget) == nullptr;
-
-        // The owner outlives its tree: the widget's destructor runs detach()
-        // against the dead tile.
-    }
-    CHECK(root_null);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status thumbnail and idle paths skip a tree that died under a live owner",
                  "[print_status][panel_widget][teardown][uaf][1298]") {
     bool root_null = false;

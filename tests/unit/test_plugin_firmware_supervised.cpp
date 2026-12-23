@@ -39,10 +39,6 @@ struct SupervisedFx : LVGLUITestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    int pa_gauge_mode() {
-        return switch_mode(pacal::kPaGaugeFeature);
-    }
-
     int switch_mode(const char* feature) {
         auto& state = get_printer_state().plugin_status_state();
         for (size_t i = 0; i < kPluginSwitchFeatures.size(); ++i) {
@@ -57,41 +53,32 @@ struct SupervisedFx : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(SupervisedFx, "a feature that edits printer.cfg is off where the firmware owns it",
-                 "[plugin_feature][firmware_supervised]") {
-    auto& state = get_printer_state().plugin_status_state();
-    set_firmware_supervised_override(0);
-    state.set_features(state.features());
-    CHECK(state.plugin_feature(pacal::kPaGaugeFeature, 1) == PluginFeatureState::Ready);
-    CHECK(pa_gauge_mode() == static_cast<int>(PluginSwitchMode::Switch));
-
-    set_firmware_supervised_override(1);
-    state.set_features(state.features());
-    CHECK(state.plugin_feature(pacal::kPaGaugeFeature, 1) == PluginFeatureState::Absent);
-    CHECK(pa_gauge_mode() == static_cast<int>(PluginSwitchMode::Hidden));
-    // A feature that edits nothing in printer.cfg is unaffected.
-    CHECK(state.plugin_feature("print_hooks", 1) == PluginFeatureState::Ready);
-}
-
-TEST_CASE_METHOD(SupervisedFx,
-                 "a firmware package recognized by where it runs also owns the config",
-                 "[plugin_feature][firmware_supervised]") {
-    // PAXX on a Snapmaker U1 exports no HELIX_FIRMWARE_MANAGED.
-    auto& state = get_printer_state().plugin_status_state();
-    set_firmware_supervised_override(0);
-    set_external_updates_default_override(1);
-    state.set_features(state.features());
-    CHECK(state.plugin_feature(pacal::kPaGaugeFeature, 1) == PluginFeatureState::Absent);
-    CHECK(pa_gauge_mode() == static_cast<int>(PluginSwitchMode::Hidden));
-}
-
-TEST_CASE_METHOD(SupervisedFx, "the lane PA companion has a switch the user can turn on",
                  "[plugin_feature][firmware_supervised][lane_pa]") {
+    struct Row {
+        const char* name;
+        int supervised;
+        int external_updates;
+        bool owned;
+    };
+    const Row rows[] = {
+        {"nothing owns the config", 0, -1, false},
+        {"firmware supervised", 1, -1, true},
+        // PAXX on a Snapmaker U1 exports no HELIX_FIRMWARE_MANAGED.
+        {"recognized by where it runs", 0, 1, true},
+    };
     auto& state = get_printer_state().plugin_status_state();
-    set_firmware_supervised_override(0);
-    state.set_features(state.features());
-    CHECK(switch_mode(lane_pa::kLanePaFeature) == static_cast<int>(PluginSwitchMode::Switch));
-
-    set_firmware_supervised_override(1);
-    state.set_features(state.features());
-    CHECK(switch_mode(lane_pa::kLanePaFeature) == static_cast<int>(PluginSwitchMode::Hidden));
+    for (const Row& row : rows) {
+        INFO(row.name);
+        set_firmware_supervised_override(row.supervised);
+        set_external_updates_default_override(row.external_updates);
+        state.set_features(state.features());
+        CHECK(state.plugin_feature(pacal::kPaGaugeFeature, 1) ==
+              (row.owned ? PluginFeatureState::Absent : PluginFeatureState::Ready));
+        const int mode =
+            static_cast<int>(row.owned ? PluginSwitchMode::Hidden : PluginSwitchMode::Switch);
+        CHECK(switch_mode(pacal::kPaGaugeFeature) == mode);
+        CHECK(switch_mode(lane_pa::kLanePaFeature) == mode);
+        // A feature that edits nothing in printer.cfg is unaffected.
+        CHECK(state.plugin_feature("print_hooks", 1) == PluginFeatureState::Ready);
+    }
 }

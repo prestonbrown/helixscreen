@@ -6,12 +6,12 @@
 #include "print_file_data.h"
 #include "print_history_data.h"
 
+#include <optional>
+
 #include "../catch_amalgamated.hpp"
 
 using ::PrintHistoryStats;
 using helix::ui::PrintSelectHistoryIntegration;
-
-// Helper Functions
 
 /**
  * @brief Create a file entry for testing
@@ -29,19 +29,6 @@ static PrintFileData make_file(const std::string& name, size_t size = 1000,
 }
 
 /**
- * @brief Create a directory entry for testing
- */
-static PrintFileData make_dir(const std::string& name) {
-    PrintFileData dir;
-    dir.filename = name;
-    dir.is_dir = true;
-    dir.file_size_bytes = 0;
-    dir.history_status = FileHistoryStatus::NEVER_PRINTED;
-    dir.success_count = 0;
-    return dir;
-}
-
-/**
  * @brief Create history stats for testing
  */
 static PrintHistoryStats make_stats(PrintJobStatus status, int success = 0, int failure = 0,
@@ -55,161 +42,49 @@ static PrintHistoryStats make_stats(PrintJobStatus status, int success = 0, int 
     return stats;
 }
 
-// No History Tests
-
-TEST_CASE("[HistoryIntegration] File with no history gets NEVER_PRINTED", "[HistoryIntegration]") {
-    std::vector<PrintFileData> files = {
-        make_file("test.gcode"),
-    };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    // No entry for "test.gcode" in the map
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "");
-
-    REQUIRE(files[0].history_status == FileHistoryStatus::NEVER_PRINTED);
-    REQUIRE(files[0].success_count == 0);
-}
-
-// Currently Printing Tests
-
-TEST_CASE("[HistoryIntegration] File matching current print gets CURRENTLY_PRINTING",
+TEST_CASE("[HistoryIntegration] each file takes its status from its stats",
           "[HistoryIntegration]") {
-    std::vector<PrintFileData> files = {
-        make_file("printing_now.gcode"),
-        make_file("other_file.gcode"),
+    struct Row {
+        const char* name;
+        bool is_dir;
+        size_t size;
+        const char* uuid;
+        std::optional<PrintHistoryStats> stats;
+        const char* printing;
+        FileHistoryStatus expected;
+        int successes;
     };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    // Even if file has history, current print takes precedence
-    stats_map["printing_now.gcode"] = make_stats(PrintJobStatus::COMPLETED, 5);
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "printing_now.gcode");
-
-    REQUIRE(files[0].history_status == FileHistoryStatus::CURRENTLY_PRINTING);
-    REQUIRE(files[1].history_status == FileHistoryStatus::NEVER_PRINTED);
-}
-
-// Completed Status Tests
-
-TEST_CASE("[HistoryIntegration] Completed file shows COMPLETED status and success_count",
-          "[HistoryIntegration]") {
-    std::vector<PrintFileData> files = {
-        make_file("benchy.gcode"),
+    using Job = PrintJobStatus;
+    using File = FileHistoryStatus;
+    const Row rows[] = {
+        {"no history", false, 1000, "", std::nullopt, "", File::NEVER_PRINTED, 0},
+        {"printing now beats history", false, 1000, "", make_stats(Job::COMPLETED, 5), "f.gcode",
+         File::CURRENTLY_PRINTING, -1},
+        {"completed", false, 1000, "", make_stats(Job::COMPLETED, 3, 1), "", File::COMPLETED, 3},
+        {"failed", false, 1000, "", make_stats(Job::ERROR, 0, 2), "", File::FAILED, -1},
+        {"canceled", false, 1000, "", make_stats(Job::CANCELLED, 1), "", File::CANCELLED, -1},
+        {"uuid match", false, 1000, "abc123", make_stats(Job::COMPLETED, 2, 0, "abc123"), "",
+         File::COMPLETED, 2},
+        {"size match", false, 12345, "", make_stats(Job::COMPLETED, 1, 0, "", 12345), "",
+         File::COMPLETED, 1},
+        {"folders are skipped", true, 0, "", make_stats(Job::COMPLETED, 5), "", File::NEVER_PRINTED,
+         0},
     };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    stats_map["benchy.gcode"] = make_stats(PrintJobStatus::COMPLETED, 3, 1);
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "");
-
-    REQUIRE(files[0].history_status == FileHistoryStatus::COMPLETED);
-    REQUIRE(files[0].success_count == 3);
-}
-
-// Failed Status Tests
-
-TEST_CASE("[HistoryIntegration] Failed file shows FAILED status", "[HistoryIntegration]") {
-    std::vector<PrintFileData> files = {
-        make_file("failed_print.gcode"),
-    };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    stats_map["failed_print.gcode"] = make_stats(PrintJobStatus::ERROR, 0, 2);
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "");
-
-    REQUIRE(files[0].history_status == FileHistoryStatus::FAILED);
-}
-
-// Cancelled Status Tests
-
-TEST_CASE("[HistoryIntegration] Cancelled file shows CANCELLED status", "[HistoryIntegration]") {
-    std::vector<PrintFileData> files = {
-        make_file("cancelled_print.gcode"),
-    };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    stats_map["cancelled_print.gcode"] = make_stats(PrintJobStatus::CANCELLED, 1, 0);
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "");
-
-    REQUIRE(files[0].history_status == FileHistoryStatus::CANCELLED);
-}
-
-// UUID Match Tests
-
-TEST_CASE("[HistoryIntegration] UUID match confirms history", "[HistoryIntegration]") {
-    const std::string uuid = "abc123-uuid-456";
-    std::vector<PrintFileData> files = {
-        make_file("renamed_file.gcode", 1000, uuid),
-    };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    // Stats have matching UUID
-    stats_map["renamed_file.gcode"] = make_stats(PrintJobStatus::COMPLETED, 2, 0, uuid, 0);
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "");
-
-    REQUIRE(files[0].history_status == FileHistoryStatus::COMPLETED);
-    REQUIRE(files[0].success_count == 2);
-}
-
-// Size Match Tests
-
-TEST_CASE("[HistoryIntegration] Size match confirms history", "[HistoryIntegration]") {
-    const size_t file_size = 12345;
-    std::vector<PrintFileData> files = {
-        make_file("myprint.gcode", file_size, ""), // No UUID
-    };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    // Stats have no UUID but matching size
-    stats_map["myprint.gcode"] = make_stats(PrintJobStatus::COMPLETED, 1, 0, "", file_size);
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "");
-
-    REQUIRE(files[0].history_status == FileHistoryStatus::COMPLETED);
-    REQUIRE(files[0].success_count == 1);
-}
-
-// Directory Handling Tests
-
-TEST_CASE("[HistoryIntegration] Directories are skipped", "[HistoryIntegration]") {
-    std::vector<PrintFileData> files = {
-        make_dir("my_folder"),
-        make_file("test.gcode"),
-    };
-
-    std::unordered_map<std::string, PrintHistoryStats> stats_map;
-    // Even if there's stats for the directory name, it should be ignored
-    stats_map["my_folder"] = make_stats(PrintJobStatus::COMPLETED, 5);
-    stats_map["test.gcode"] = make_stats(PrintJobStatus::COMPLETED, 2);
-
-    PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, "");
-
-    // Directory should remain unchanged
-    REQUIRE(files[0].is_dir == true);
-    REQUIRE(files[0].history_status == FileHistoryStatus::NEVER_PRINTED);
-    REQUIRE(files[0].success_count == 0);
-
-    // File should be updated
-    REQUIRE(files[1].history_status == FileHistoryStatus::COMPLETED);
-    REQUIRE(files[1].success_count == 2);
-}
-
-// Extract Basename Tests
-
-TEST_CASE("[HistoryIntegration] extract_basename strips path", "[HistoryIntegration]") {
-    REQUIRE(PrintSelectHistoryIntegration::extract_basename("path/to/file.gcode") == "file.gcode");
-    REQUIRE(PrintSelectHistoryIntegration::extract_basename("deep/nested/path/model.gcode") ==
-            "model.gcode");
-    REQUIRE(PrintSelectHistoryIntegration::extract_basename("single/benchy.gcode") ==
-            "benchy.gcode");
-}
-
-TEST_CASE("[HistoryIntegration] extract_basename handles no path", "[HistoryIntegration]") {
-    REQUIRE(PrintSelectHistoryIntegration::extract_basename("file.gcode") == "file.gcode");
-    REQUIRE(PrintSelectHistoryIntegration::extract_basename("benchy.gcode") == "benchy.gcode");
-    REQUIRE(PrintSelectHistoryIntegration::extract_basename("model_v2.gcode") == "model_v2.gcode");
+    for (const Row& row : rows) {
+        INFO(row.name);
+        std::vector<PrintFileData> files = {make_file("f.gcode", row.size, row.uuid)};
+        files[0].is_dir = row.is_dir;
+        std::unordered_map<std::string, PrintHistoryStats> stats_map;
+        if (row.stats) {
+            stats_map["f.gcode"] = *row.stats;
+        }
+        PrintSelectHistoryIntegration::merge_history_into_files(files, stats_map, row.printing);
+        CHECK(files[0].history_status == row.expected);
+        if (row.successes >= 0) {
+            CHECK(files[0].success_count == row.successes);
+        }
+    }
+    CHECK(PrintSelectHistoryIntegration::extract_basename("deep/nested/model.gcode") ==
+          "model.gcode");
+    CHECK(PrintSelectHistoryIntegration::extract_basename("model_v2.gcode") == "model_v2.gcode");
 }

@@ -11,40 +11,12 @@
 #include <functional>
 #include <memory>
 #include <system_error>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::UpdateQueue;
 using helix::ui::UpdateQueueTestAccess;
-
-TEST_CASE_METHOD(LVGLTestFixture, "drain works before freeze", "[update_queue]") {
-    auto& q = UpdateQueue::instance();
-    bool first_ran = false;
-
-    // Queue and drain before freezing — callback should run
-    q.queue([&first_ran]() { first_ran = true; });
-    q.drain();
-    REQUIRE(first_ran);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "drain inside freeze is a no-op for buffered work",
-                 "[update_queue]") {
-    auto& q = UpdateQueue::instance();
-    bool ran = false;
-
-    {
-        auto freeze = q.scoped_freeze();
-        q.queue([&ran]() { ran = true; });
-        // Drain inside freeze: the work was diverted into frozen_buffer_,
-        // so pending_ is empty and the drain is a no-op.
-        q.drain();
-        REQUIRE_FALSE(ran);
-    }
-    // Freeze released → buffer spliced into pending_. Flush before captures
-    // go out of scope.
-    q.drain();
-    REQUIRE(ran);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "ScopedFreeze buffers, splices on release", "[update_queue]") {
     auto& q = UpdateQueue::instance();
@@ -66,51 +38,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "ScopedFreeze buffers, splices on release", "[
     REQUIRE(b);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "ScopedFreeze is RAII — thaw on scope exit", "[update_queue]") {
-    auto& q = UpdateQueue::instance();
-    bool ran = false;
-
-    // Freeze in inner scope
-    { auto freeze = q.scoped_freeze(); }
-
-    // After scope exit, queue should work again
-    q.queue([&ran]() { ran = true; });
-    q.drain();
-
-    REQUIRE(ran);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "queue resumes after thaw — buffered + post-thaw both run",
-                 "[update_queue]") {
-    auto& q = UpdateQueue::instance();
-    bool buffered_ran = false;
-    bool resumed_ran = false;
-
-    // Queue inside freeze — goes into frozen_buffer_, spliced into pending_
-    // when the freeze releases at scope exit.
-    {
-        auto freeze = q.scoped_freeze();
-        q.queue([&buffered_ran]() { buffered_ran = true; });
-    }
-
-    // After thaw, queue another callback. Drain fires both: the spliced-in
-    // buffered one and the post-thaw one.
-    q.queue([&resumed_ran]() { resumed_ran = true; });
-    q.drain();
-
-    REQUIRE(buffered_ran);
-    REQUIRE(resumed_ran);
-}
-
-// observe<int> + ScopedFreeze interaction
-//
-// observe<int> defers its initial callback via queue_update(). Under the
-// buffer-not-drop semantics, an observer created during a freeze has its
-// initial fire diverted into frozen_buffer_ and spliced into pending_ when
-// the freeze releases, so it fires on the next drain — no manual rebind
-// needed. Pre-2026-05-11 the initial fire was silently dropped (the root
-// cause of the "carousel fans show 0%" bug); this is preserved as a
-// regression test for the buffer-and-splice behavior.
+// observe<int> defers its initial callback via queue_update(), so an observer made
+// during a freeze fires on the first drain after it.
 
 namespace {
 struct FakePanel {
@@ -158,81 +87,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "observe<int> initial callback is buffered dur
     guard.reset();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "observe<int> initial callback works without ScopedFreeze",
-                 "[update_queue][observer]") {
-    auto& q = UpdateQueue::instance();
-    FakePanel panel;
-
-    helix::Subject subject;
-    subject.init_int(42);
-
-    {
-        // Create observer without freeze — initial fire should be delivered.
-        auto guard = helix::ui::observe<int>(
-            &subject, &panel, [](FakePanel* p, int value) { p->observed_value = value; },
-            subject_never_freed());
-
-        q.drain();
-        REQUIRE(panel.observed_value == 42);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "observe<int> subsequent changes are delivered after thaw",
-                 "[update_queue][observer]") {
-    auto& q = UpdateQueue::instance();
-    FakePanel panel;
-
-    helix::Subject subject;
-    subject.init_int(0);
-
-    ObserverGuard guard;
-    {
-        auto freeze = q.scoped_freeze();
-
-        // Initial fire buffered during freeze.
-        guard = helix::ui::observe<int>(
-            &subject, &panel, [](FakePanel* p, int value) { p->observed_value = value; },
-            subject_never_freed());
-    }
-
-    // Buffered initial fire spliced into pending_ on freeze release — drain
-    // delivers it.
-    q.drain();
-    REQUIRE(panel.observed_value == 0);
-
-    // A subsequent subject change is also delivered.
-    lv_subject_set_int(&subject, 99);
-    q.drain();
-    REQUIRE(panel.observed_value == 99);
-
-    guard.reset();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "tagged queue_update sets current_callback_tag during execution",
+TEST_CASE_METHOD(LVGLTestFixture, "current_callback_tag names only a running tagged callback",
                  "[update_queue]") {
     auto& q = UpdateQueue::instance();
-    const char* tag_during_callback = nullptr;
+    std::string tagged;
+    const char* untagged = reinterpret_cast<const char*>(0x1); // sentinel
 
-    q.queue("TestTag::my_callback", [&tag_during_callback]() {
-        tag_during_callback = UpdateQueue::current_callback_tag();
-    });
+    q.queue("TestTag::my_callback", [&tagged]() { tagged = UpdateQueue::current_callback_tag(); });
+    q.queue([&untagged]() { untagged = UpdateQueue::current_callback_tag(); });
     q.drain();
 
-    REQUIRE(tag_during_callback != nullptr);
-    REQUIRE(std::string(tag_during_callback) == "TestTag::my_callback");
-    // Tag should be cleared after callback completes
-    REQUIRE(UpdateQueue::current_callback_tag() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "untagged queue_update has null callback tag", "[update_queue]") {
-    auto& q = UpdateQueue::instance();
-    const char* tag_during_callback = reinterpret_cast<const char*>(0x1); // sentinel
-
-    q.queue(
-        [&tag_during_callback]() { tag_during_callback = UpdateQueue::current_callback_tag(); });
-    q.drain();
-
-    REQUIRE(tag_during_callback == nullptr);
+    CHECK(tagged == "TestTag::my_callback");
+    CHECK(untagged == nullptr);
+    CHECK(UpdateQueue::current_callback_tag() == nullptr);
 }
 
 // The drain timer is what decides how often the whole main loop wakes up:
@@ -296,70 +163,57 @@ TEST_CASE_METHOD(LVGLTestFixture, "empty drain leaves buffered and later work in
     CHECK(nested_ran);
 }
 
-// A callback that throws must not take the drain batch with it, and the log
-// must identify the producer and the exception well enough to act on: the
-// tag, the type name, and for std::system_error the numeric code both ways —
-// what()'s strerror text alone can render a pointer-shaped code as a bare
-// "Unknown error -1288124992" with no hint of which callback threw it.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a throwing system_error callback is contained and fully identified",
+// A callback that throws must not take the drain batch with it, and the log must
+// identify the producer and the exception: the tag (or the enqueue site), the type,
+// and for std::system_error the numeric code both ways.
+TEST_CASE_METHOD(LVGLTestFixture, "a throwing callback is contained and identified",
                  "[update_queue]") {
+    struct Row {
+        const char* name;
+        void (*enqueue)(UpdateQueue&);
+        const char* std_type; // nullptr = not a std type
+        std::vector<const char*> logged;
+    };
+    const Row rows[] = {
+        {"system_error",
+         [](UpdateQueue& q) {
+             // A pointer-shaped code: no real errno is anywhere near this large.
+             q.queue("ThrowingProducer::boom", []() {
+                 throw std::system_error(static_cast<int>(0xB338C5C0u), std::generic_category());
+             });
+         },
+         "system_error",
+         {"[ThrowingProducer::boom]", "-1288124992", "b338c5c0", "Unknown error -1288124992"}},
+        // The untagged enqueue records this file as its call site.
+        {"untagged",
+         [](UpdateQueue& q) { q.queue([]() { throw std::runtime_error("boom"); }); },
+         "runtime_error",
+         {"boom", "test_update_queue.cpp"}},
+        {"not a std exception",
+         [](UpdateQueue& q) { q.queue("IntThrower::raw", []() { throw 42; }); },
+         nullptr,
+         {"IntThrower::raw", "int", "(no message)"}},
+    };
     auto& q = UpdateQueue::instance();
-    const auto before = UpdateQueueTestAccess::callback_exception_count();
-    bool ran_after_throw = false;
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto before = UpdateQueueTestAccess::callback_exception_count();
+        bool ran_after_throw = false;
+        helix::TextLogCapture capture;
 
-    helix::TextLogCapture capture;
+        row.enqueue(q);
+        q.queue("AfterThrow::still_runs", [&ran_after_throw]() { ran_after_throw = true; });
+        q.drain_until_empty();
 
-    q.queue("ThrowingProducer::boom", []() {
-        // A pointer-shaped error value: no real errno is anywhere near this
-        // large. Decimal plus hex in the log is what makes that visible.
-        throw std::system_error(static_cast<int>(0xB338C5C0u), std::generic_category());
-    });
-    q.queue("AfterThrow::still_runs", [&ran_after_throw]() { ran_after_throw = true; });
-    q.drain_until_empty();
-
-    CHECK(UpdateQueueTestAccess::callback_exception_count() == before + 1);
-    CHECK(ran_after_throw);
-
-    const auto logged = capture.get_captured();
-    CHECK(capture.contains("[ThrowingProducer::boom]"));
-    CHECK(logs_std_type(capture, "system_error"));
-    CHECK(capture.contains("-1288124992"));
-    CHECK(capture.contains("b338c5c0"));
-    CHECK(capture.contains("Unknown error -1288124992"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an untagged throwing callback is named by its enqueue site",
-                 "[update_queue]") {
-    auto& q = UpdateQueue::instance();
-    const auto before = UpdateQueueTestAccess::callback_exception_count();
-
-    helix::TextLogCapture capture;
-
-    q.queue([]() { throw std::runtime_error("boom"); });
-    q.drain_until_empty();
-
-    CHECK(UpdateQueueTestAccess::callback_exception_count() == before + 1);
-    CHECK(capture.contains("std::runtime_error"));
-    CHECK(capture.contains("boom"));
-    // The untagged enqueue recorded this file as its call site.
-    CHECK(capture.contains("test_update_queue.cpp"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a non-std exception names its type with no message",
-                 "[update_queue]") {
-    auto& q = UpdateQueue::instance();
-    const auto before = UpdateQueueTestAccess::callback_exception_count();
-
-    helix::TextLogCapture capture;
-
-    q.queue("IntThrower::raw", []() { throw 42; });
-    q.drain_until_empty();
-
-    CHECK(UpdateQueueTestAccess::callback_exception_count() == before + 1);
-    CHECK(capture.contains("IntThrower::raw"));
-    CHECK(capture.contains("int"));
-    CHECK(capture.contains("(no message)"));
+        CHECK(UpdateQueueTestAccess::callback_exception_count() == before + 1);
+        CHECK(ran_after_throw);
+        if (row.std_type) {
+            CHECK(logs_std_type(capture, row.std_type));
+        }
+        for (const char* text : row.logged) {
+            CHECK(capture.contains(text));
+        }
+    }
 }
 
 // The unique_ptr forms own their payload even when the queue drops the
@@ -449,95 +303,39 @@ TEST_CASE_METHOD(LVGLTestFixture, "is_draining holds through nested drains and e
     CHECK_FALSE(q.is_draining());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Widget-safe queue_update: valid widget executes callback",
+TEST_CASE_METHOD(LVGLTestFixture, "both widget-safe queue forms run for a live widget",
                  "[widget_safe][async]") {
     lv_obj_t* widget = lv_obj_create(test_screen());
-    REQUIRE(widget != nullptr);
+    int fired = 0;
 
-    bool callback_fired = false;
-    auto data = std::make_unique<int>(42);
-
-    helix::ui::queue_update<int>(widget, std::move(data), [&callback_fired](lv_obj_t* w, int* d) {
-        REQUIRE(helix::test::widget_in_tree(w));
-        REQUIRE(*d == 42);
-        callback_fired = true;
+    helix::ui::queue_update<int>(widget, std::make_unique<int>(42), [&fired](lv_obj_t* w, int* d) {
+        CHECK(helix::test::widget_in_tree(w));
+        CHECK(*d == 42);
+        ++fired;
+    });
+    helix::ui::queue_widget_update(widget, [&fired](lv_obj_t* w) {
+        CHECK(helix::test::widget_in_tree(w));
+        ++fired;
     });
 
     helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(callback_fired);
+    REQUIRE(fired == 2);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Widget-safe queue_update: deleted widget skips callback",
+TEST_CASE_METHOD(LVGLTestFixture, "both widget-safe queue forms skip a deleted widget",
                  "[widget_safe][async]") {
     lv_obj_t* widget = lv_obj_create(test_screen());
-    REQUIRE(widget != nullptr);
+    int fired = 0;
+    auto data = std::make_shared<int>(0);
+    std::weak_ptr<int> probe = data;
 
-    bool callback_fired = false;
-    auto data = std::make_unique<int>(99);
-
-    helix::ui::queue_update<int>(widget, std::move(data),
-                                 [&callback_fired](lv_obj_t*, int*) { callback_fired = true; });
-
-    // Destroy widget before draining queue
+    helix::ui::queue_update<std::shared_ptr<int>>(
+        widget, std::make_unique<std::shared_ptr<int>>(std::move(data)),
+        [&fired](lv_obj_t*, std::shared_ptr<int>*) { ++fired; });
+    helix::ui::queue_widget_update(widget, [&fired](lv_obj_t*) { ++fired; });
     lv_obj_delete(widget);
 
     helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(callback_fired);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Widget-safe queue_update: data freed even when skipped",
-                 "[widget_safe][async]") {
-    lv_obj_t* widget = lv_obj_create(test_screen());
-    REQUIRE(widget != nullptr);
-
-    struct TrackDestruction {
-        bool* destroyed;
-        ~TrackDestruction() {
-            *destroyed = true;
-        }
-    };
-
-    bool data_destroyed = false;
-    auto data = std::make_unique<TrackDestruction>();
-    data->destroyed = &data_destroyed;
-
-    helix::ui::queue_update<TrackDestruction>(widget, std::move(data),
-                                              [](lv_obj_t*, TrackDestruction*) {});
-
-    // Destroy widget — callback should be skipped but data still freed
-    lv_obj_delete(widget);
-
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(data_destroyed);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "queue_widget_update: valid widget executes callback",
-                 "[widget_safe][async]") {
-    lv_obj_t* widget = lv_obj_create(test_screen());
-    REQUIRE(widget != nullptr);
-
-    bool callback_fired = false;
-
-    helix::ui::queue_widget_update(widget, [&callback_fired](lv_obj_t* w) {
-        REQUIRE(helix::test::widget_in_tree(w));
-        callback_fired = true;
-    });
-
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(callback_fired);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "queue_widget_update: deleted widget skips callback",
-                 "[widget_safe][async]") {
-    lv_obj_t* widget = lv_obj_create(test_screen());
-    REQUIRE(widget != nullptr);
-
-    bool callback_fired = false;
-
-    helix::ui::queue_widget_update(widget, [&callback_fired](lv_obj_t*) { callback_fired = true; });
-
-    lv_obj_delete(widget);
-
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(callback_fired);
+    CHECK(fired == 0);
+    CHECK(probe.expired()); // the payload is freed even when skipped
 }

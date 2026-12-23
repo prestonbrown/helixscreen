@@ -31,6 +31,16 @@
 
 using namespace helix;
 
+namespace {
+uint32_t badge_rgb(PanelWidgetHarnessBase& t) {
+    return lv_color_to_u32(lv_obj_get_style_bg_color(t.child("fav_macro_badge"), LV_PART_MAIN)) &
+           0xFFFFFF;
+}
+uint32_t theme_badge_rgb() {
+    return lv_color_to_u32(theme_manager_get_color("secondary")) & 0xFFFFFF;
+}
+} // namespace
+
 TEST_CASE_METHOD(LVGLUITestFixture, "favorite_macro badge/icon/name follow pixels, not spans",
                  "[widget_size][favorite_macro][tile_color]") {
     require_font_tokens_distinct();
@@ -44,13 +54,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "favorite_macro badge/icon/name follow pixel
         test_screen(), HarnessConfig{{{"macro", "PRINT_START"}}, true}, "favorite_macro:2");
     h.create_tile(test_screen());
     other.create_tile(test_screen());
-    auto badge_rgb = [](PanelWidgetHarnessBase& t) {
-        return lv_color_to_u32(
-                   lv_obj_get_style_bg_color(t.child("fav_macro_badge"), LV_PART_MAIN)) &
-               0xFFFFFF;
-    };
     CHECK(badge_rgb(h) == 0x1E88E5);
-    CHECK(badge_rgb(other) == (lv_color_to_u32(theme_manager_get_color("secondary")) & 0xFFFFFF));
+    CHECK(badge_rgb(other) == theme_badge_rgb());
     CHECK(std::string(lv_label_get_text(h.child("fav_macro_name"))) !=
           lv_label_get_text(other.child("fav_macro_name")));
 
@@ -108,12 +113,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "favorite_macro: a color icon leaves the bad
         "favorite_macro:2");
     color.create_tile(test_screen());
     mono.create_tile(test_screen());
-    auto badge_rgb = [](PanelWidgetHarnessBase& t) {
-        return lv_color_to_u32(
-                   lv_obj_get_style_bg_color(t.child("fav_macro_badge"), LV_PART_MAIN)) &
-               0xFFFFFF;
-    };
-    CHECK(badge_rgb(color) == (lv_color_to_u32(theme_manager_get_color("secondary")) & 0xFFFFFF));
+    CHECK(badge_rgb(color) == theme_badge_rgb());
     CHECK(badge_rgb(mono) == 0x1E88E5);
 }
 #endif

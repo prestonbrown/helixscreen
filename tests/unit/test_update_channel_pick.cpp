@@ -93,16 +93,6 @@ TEST_CASE("A half-read Beta check never offers a downgrade, and both failing rep
     CHECK(picked.error == "beta down");
 }
 
-TEST_CASE("On a version tie Beta offers the signed manifest's release, not GitHub's announcement",
-          "[update_checker][channel][2205]") {
-    auto github = served("1.1.1"); // the beta line's GitHub fallback: announce only
-    auto manifest = served("1.1.1");
-    manifest.info.signature_verified = true;
-
-    CHECK(pick_channel_release("1.1.0", {github, manifest}).info.signature_verified);
-    CHECK(pick_channel_release("1.1.0", {manifest, github}).info.signature_verified);
-}
-
 TEST_CASE("Beta's GitHub fallback offers a beta-line release, never a devel-line alpha",
           "[update_checker][channel][2205]") {
     CHECK(helix::is_beta_line_version("1.2.0-beta.1"));
@@ -141,7 +131,6 @@ TEST_CASE("Beta's GitHub fallback offers a beta-line release, never a devel-line
     fallback.ok = true;
     fallback.info = info;
     auto stable = served("1.1.1");
-    stable.info.signature_verified = true;
     const auto picked = pick_channel_release("1.1.0", {fallback, stable});
     REQUIRE(picked.ok);
     CHECK(picked.info.signature_verified);

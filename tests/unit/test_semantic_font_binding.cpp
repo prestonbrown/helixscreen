@@ -74,63 +74,30 @@ const lv_font_t* resolved_font(const char* token) {
 
 } // namespace
 
-TEST_CASE("A bound text_font overrides the semantic font and releases cleanly", "[xml][1614]") {
+TEST_CASE("A label takes the semantic, bound or inline font, in rising order", "[xml][1614]") {
     XMLTestFixture fixture;
     lv_subject_t* mode = mode_subject();
 
     const lv_font_t* small = resolved_font("font_small");
     const lv_font_t* xs = resolved_font("font_xs");
-    // The two tiers must resolve to different faces or the assertions below
-    // cannot tell the semantic font from the bound one.
+    // The two tiers must be different faces for the checks to tell them apart.
     REQUIRE(small != xs);
 
     lv_obj_t* root = create_fixture(fixture.test_screen());
     REQUIRE(root != nullptr);
     lv_obj_t* bound = lv_obj_find_by_name(root, "bound_label");
     lv_obj_t* plain = lv_obj_find_by_name(root, "plain_label");
+    lv_obj_t* inline_lbl = lv_obj_find_by_name(root, "inline_label");
     REQUIRE(bound != nullptr);
     REQUIRE(plain != nullptr);
-
-    SECTION("subject selects the bound font, and de-selecting restores the semantic one") {
-        lv_subject_set_int(mode, 1);
-        CHECK(lv_obj_get_style_text_font(bound, LV_PART_MAIN) == xs);
-
-        lv_subject_set_int(mode, 0);
-        CHECK(lv_obj_get_style_text_font(bound, LV_PART_MAIN) == small);
-    }
-
-    SECTION("with the bind inactive the label keeps its semantic font") {
-        lv_subject_set_int(mode, 0);
-        CHECK(lv_obj_get_style_text_font(bound, LV_PART_MAIN) == small);
-    }
-
-    SECTION("a label with no font bind renders the semantic font") {
-        lv_subject_set_int(mode, 1);
-        CHECK(lv_obj_get_style_text_font(plain, LV_PART_MAIN) == small);
-    }
-}
-
-TEST_CASE("An inline style_text_font still outranks the semantic and bound fonts", "[xml][1614]") {
-    XMLTestFixture fixture;
-    lv_subject_t* mode = mode_subject();
-
-    const lv_font_t* small = resolved_font("font_small");
-    const lv_font_t* xs = resolved_font("font_xs");
-    REQUIRE(small != xs);
-
-    lv_obj_t* root = create_fixture(fixture.test_screen());
-    REQUIRE(root != nullptr);
-    lv_obj_t* inline_lbl = lv_obj_find_by_name(root, "inline_label");
     REQUIRE(inline_lbl != nullptr);
 
-    // Local on both sides of the subject: the inline attribute is evaluated
-    // once at parse time and must hold regardless of the bound style's state.
-    lv_subject_set_int(mode, 1);
-    CHECK(lv_obj_get_style_text_font(inline_lbl, LV_PART_MAIN) == xs);
-    lv_subject_set_int(mode, 0);
-    CHECK(lv_obj_get_style_text_font(inline_lbl, LV_PART_MAIN) == xs);
-
-    // And it is genuinely overriding a different semantic font, not echoing it.
-    CHECK(lv_obj_get_style_text_font(lv_obj_find_by_name(root, "plain_label"), LV_PART_MAIN) ==
-          small);
+    // Selecting, de-selecting and selecting again: the inline attribute holds throughout.
+    for (const int value : {1, 0, 1}) {
+        CAPTURE(value);
+        lv_subject_set_int(mode, value);
+        CHECK(lv_obj_get_style_text_font(bound, LV_PART_MAIN) == (value ? xs : small));
+        CHECK(lv_obj_get_style_text_font(plain, LV_PART_MAIN) == small);
+        CHECK(lv_obj_get_style_text_font(inline_lbl, LV_PART_MAIN) == xs);
+    }
 }

@@ -39,31 +39,35 @@ TEST_CASE("save config: mainline Klipper always restarts", "[save_config_policy]
     CHECK(restart_required(PrinterDiscovery{}, kMesh));
 }
 
-TEST_CASE("save config: on Kalico a bed mesh profile is already live", "[save_config_policy]") {
-    const PrinterDiscovery hw = kalico();
-    CHECK_FALSE(restart_required(hw, kMesh));
-    CHECK_FALSE(restart_required(hw, json{{"bed_mesh old", nullptr}})); // a removed profile
-    CHECK_FALSE(restart_required(hw, json::object()));                  // nothing pending
-}
-
-TEST_CASE("save config: on Kalico a z_offset or endstop position restarts",
+TEST_CASE("save config: on Kalico only items already applied live skip the restart",
           "[save_config_policy]") {
-    const PrinterDiscovery hw = kalico();
-    CHECK(restart_required(hw, kZOffset));
-    CHECK(restart_required(hw, json{{"stepper_z", {{"position_endstop", "0.5"}}}}));
-    // One item that is not live is enough, whatever else is pending.
     json mixed = kMesh;
     mixed.update(kZOffset);
-    CHECK(restart_required(hw, mixed));
-}
-
-TEST_CASE("save config: on Kalico an unknown section or a malformed set restarts",
-          "[save_config_policy]") {
+    struct Row {
+        const char* name;
+        json pending;
+        bool restart;
+    };
+    const Row rows[] = {
+        {"a bed mesh profile", kMesh, false},
+        {"a removed mesh profile", {{"bed_mesh old", nullptr}}, false},
+        {"nothing pending", json::object(), false},
+        {"a toolchanger tool offset", {{"tool T1", {{"gcode_x_offset", "0.12"}}}}, false},
+        {"another tool option", {{"tool T1", {{"params_park_x", "10"}}}}, true},
+        {"a z_offset", kZOffset, true},
+        {"an endstop position", {{"stepper_z", {{"position_endstop", "0.5"}}}}, true},
+        // One item that is not live is enough, whatever else is pending.
+        {"a mesh and a z_offset", mixed, true},
+        {"an unknown section", {{"axis_twist_compensation", {{"z_compensations", "0"}}}}, true},
+        {"the bed_mesh section itself", {{"bed_mesh", {{"probe_count", "5,5"}}}}, true},
+        {"a removed section", {{"extruder", nullptr}}, true},
+        {"a malformed set", json::array(), true},
+    };
     const PrinterDiscovery hw = kalico();
-    CHECK(restart_required(hw, json{{"axis_twist_compensation", {{"z_compensations", "0"}}}}));
-    CHECK(restart_required(hw, json{{"bed_mesh", {{"probe_count", "5,5"}}}}));
-    CHECK(restart_required(hw, json{{"extruder", nullptr}}));
-    CHECK(restart_required(hw, json::array()));
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(restart_required(hw, row.pending) == row.restart);
+    }
 }
 
 TEST_CASE("save config: on Kalico a PID result is live and an MPC result is not",
@@ -86,12 +90,6 @@ TEST_CASE("save config: on Kalico an input shaper result is live only with [inpu
     const json shaper = {{"input_shaper", {{"shaper_type_x", "mzv"}, {"shaper_freq_x", "52.0"}}}};
     CHECK_FALSE(restart_required(kalico(json::array({"input_shaper"})), shaper));
     CHECK(restart_required(kalico(), shaper));
-}
-
-TEST_CASE("save config: on Kalico a toolchanger tool offset is live", "[save_config_policy]") {
-    const PrinterDiscovery hw = kalico();
-    CHECK_FALSE(restart_required(hw, json{{"tool T1", {{"gcode_x_offset", "0.12"}}}}));
-    CHECK(restart_required(hw, json{{"tool T1", {{"params_park_x", "10"}}}}));
 }
 
 TEST_CASE("save config: a cleared discovery forgets the firmware", "[save_config_policy]") {

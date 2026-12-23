@@ -134,50 +134,30 @@ class MetadataLossFixture : public PrintSelectPanelFixture {
 
 } // namespace
 
+// An entry left unfetched is asked again by the refresh after reconnecting.
 TEST_CASE_METHOD(MetadataLossFixture,
-                 "Print select: metadata lost with the connection is fetched again, not extracted",
+                 "Print select: extraction follows missing metadata, never a lost connection",
                  "[print_select][metadata][connection_loss]") {
+    using Answer = FailingMetadataFileAPI::Answer;
+    struct Row {
+        Answer metadata, metascan;
+        int metascans, extractions;
+    };
+    const Row row = GENERATE(Row{Answer::ConnectionLost, Answer::ConnectionLost, 0, 0},
+                             Row{Answer::NotFound, Answer::ConnectionLost, 1, 0},
+                             Row{Answer::Unscanned, Answer::ConnectionLost, 1, 0},
+                             Row{Answer::NotFound, Answer::NotFound, 1, 1});
+    CAPTURE(static_cast<int>(row.metadata), static_cast<int>(row.metascan));
     PlantedGcode file("metadata_connection_loss.gcode");
+    failing_->failing_files().metadata_answer = row.metadata;
+    failing_->failing_files().metascan_answer = row.metascan;
     fetch(file);
 
-    CHECK(failing_->failing_files().metascan_calls == 0);
-    CHECK(failing_->counting_transfers().partial_calls == 0);
-    // Unfetched, so the refresh after reconnecting asks again.
-    const PrintFileData* entry = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
-    REQUIRE(entry != nullptr);
-    CHECK_FALSE(entry->metadata_fetched);
-}
-
-TEST_CASE_METHOD(MetadataLossFixture,
-                 "Print select: a metascan lost with the connection is not followed by extraction",
-                 "[print_select][metadata][connection_loss]") {
-    using Answer = FailingMetadataFileAPI::Answer;
-    PlantedGcode file("metascan_connection_loss.gcode");
-    SECTION("after a metadata error") {
-        failing_->failing_files().metadata_answer = Answer::NotFound;
+    CHECK(failing_->failing_files().metascan_calls == row.metascans);
+    CHECK(failing_->counting_transfers().partial_calls == row.extractions);
+    if (row.metascan == Answer::ConnectionLost) {
+        const PrintFileData* entry = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
+        REQUIRE(entry != nullptr);
+        CHECK_FALSE(entry->metadata_fetched);
     }
-    SECTION("after metadata for an unscanned file") {
-        failing_->failing_files().metadata_answer = Answer::Unscanned;
-    }
-    failing_->failing_files().metascan_answer = Answer::ConnectionLost;
-    fetch(file);
-
-    REQUIRE(failing_->failing_files().metascan_calls == 1);
-    CHECK(failing_->counting_transfers().partial_calls == 0);
-    const PrintFileData* entry = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
-    REQUIRE(entry != nullptr);
-    CHECK_FALSE(entry->metadata_fetched);
-}
-
-TEST_CASE_METHOD(MetadataLossFixture,
-                 "Print select: metadata missing for the file still falls back to extraction",
-                 "[print_select][metadata][connection_loss]") {
-    using Answer = FailingMetadataFileAPI::Answer;
-    PlantedGcode file("metadata_not_indexed.gcode");
-    failing_->failing_files().metadata_answer = Answer::NotFound;
-    failing_->failing_files().metascan_answer = Answer::NotFound;
-    fetch(file);
-
-    CHECK(failing_->failing_files().metascan_calls == 1);
-    CHECK(failing_->counting_transfers().partial_calls == 1);
 }

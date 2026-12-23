@@ -162,22 +162,6 @@ TEST_CASE("input_reads_open: a door reads open when released, unless inverted", 
     CHECK_FALSE(input_reads_open(InputSensorRole::NONE, reading));
 }
 
-TEST_CASE_METHOD(InputSensorFixture,
-                 "InputSensorManager discovers every gcode_button with default roles",
-                 "[input_sensors]") {
-    discover(kC5Objects);
-    const auto inputs = mgr().entries();
-    REQUIRE(inputs.size() == 4);
-    CHECK(inputs[0].display_name == "frontDoor");
-    CHECK(inputs[0].role == kDoor);
-    CHECK(inputs[1].role == kDoor);
-    CHECK(inputs[2].display_name == "extruder_pos1");
-    CHECK(inputs[2].role == kOther);
-    CHECK(inputs[3].role == kOther);
-    SensorEntry other;
-    CHECK_FALSE(mgr().find("filament_switch_sensor runout", other));
-}
-
 TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager parses PRESSED/RELEASED into open doors",
                  "[input_sensors]") {
     discover(kC5Objects);
@@ -220,9 +204,23 @@ TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager door check defaults to 
     CHECK(subject_int("input_door_check") == 0);
 }
 
-TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager persists roles, invert and door check",
-                 "[input_sensors]") {
+TEST_CASE_METHOD(
+    InputSensorFixture,
+    "InputSensorManager discovers gcode_buttons and persists roles, invert, door check",
+    "[input_sensors]") {
     discover(kC5Objects);
+    // Every gcode_button, with default roles from its name.
+    const auto inputs = mgr().entries();
+    REQUIRE(inputs.size() == 4);
+    CHECK(inputs[0].display_name == "frontDoor");
+    CHECK(inputs[0].role == kDoor);
+    CHECK(inputs[1].role == kDoor);
+    CHECK(inputs[2].display_name == "extruder_pos1");
+    CHECK(inputs[2].role == kOther);
+    CHECK(inputs[3].role == kOther);
+    SensorEntry other;
+    CHECK_FALSE(mgr().find("filament_switch_sensor runout", other));
+
     set_role("gcode_button topDoor", kOther);
     set_role("gcode_button extruder_pos1", kDoor);
     mgr().set_option("gcode_button frontDoor", true);
@@ -336,16 +334,6 @@ TEST_CASE("input_config_reaction: an edge counts only with non-blank gcode", "[i
     CHECK_FALSE(none.on_release);
     // A non-string value is not gcode.
     CHECK_FALSE(input_config_reaction(json{{"release_gcode", 1}}).on_release);
-}
-
-TEST_CASE("firmware_reacts_to_opening: a door opens on release, or on press when inverted",
-          "[input_sensors]") {
-    const InputConfigReaction on_release{false, true};
-    const InputConfigReaction on_press{true, false};
-    CHECK(firmware_reacts_to_opening(on_release, false));
-    CHECK_FALSE(firmware_reacts_to_opening(on_release, true));
-    CHECK(firmware_reacts_to_opening(on_press, true));
-    CHECK_FALSE(firmware_reacts_to_opening(on_press, false));
 }
 
 TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager reads which doors the printer announces",

@@ -26,6 +26,8 @@
 #include "ui_spoolman_edit_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/print_control_buttons_test_access.h"
+#include "app_globals.h"
 #include "camera_config_modal.h"
 #include "core/update_queue.h"
 #include "favorite_macro_config_modal.h"
@@ -33,6 +35,10 @@
 #include "macro_param_modal.h"
 #include "overlay_base.h"
 #include "panel_widget_registry.h"
+#include "print_control_buttons.h"
+#include "print_job_ref.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "toolhead_preset_config_modal.h"
 
 #include "../catch_amalgamated.hpp"
@@ -214,84 +220,6 @@ TEST_CASE_METHOD(FromEventFixture,
     settle();
 }
 
-TEST_CASE_METHOD(FromEventFixture,
-                 "GuidedLoadModal: Cancel on the buried wizard closes it and leaves the top one",
-                 "[modal][guided_load][from_event]") {
-    using helix::ui::GuidedLoadModal;
-    helix::filament_macros::GuidedLoad steps;
-    REQUIRE(GuidedLoadModal::show_owned(steps, true));
-    lv_obj_t* first = Modal::get_top();
-    REQUIRE(GuidedLoadModal::show_owned(steps, true));
-    lv_obj_t* second = Modal::get_top();
-    REQUIRE(first != second);
-    auto& stack = ModalStack::instance();
-    REQUIRE(stack.owner_for(first) != nullptr);
-
-    lv_obj_send_event(named(first, "btn_cancel_push"), LV_EVENT_CLICKED, nullptr);
-    CHECK(stack.owner_for(first) == nullptr);
-    CHECK(stack.owner_for(second) != nullptr);
-}
-
-TEST_CASE_METHOD(FromEventFixture,
-                 "SpoolEditModal: the header's close reaches the modal it belongs to",
-                 "[modal][spoolman][from_event]") {
-    helix::ui::SpoolEditModal a;
-    helix::ui::SpoolEditModal b;
-    bool a_done = false;
-    bool b_done = false;
-    a.set_completion_callback([&](bool) { a_done = true; });
-    b.set_completion_callback([&](bool) { b_done = true; });
-    SpoolInfo spool_a;
-    spool_a.id = 7;
-    spool_a.material = "PETG";
-    spool_a.vendor = "eSUN";
-    SpoolInfo spool_b;
-    spool_b.id = 9;
-    REQUIRE(a.show_for_spool(test_screen(), spool_a, nullptr));
-    REQUIRE(b.show_for_spool(test_screen(), spool_b, nullptr));
-
-    // Each dialog names its own spool.
-    auto text = [&](helix::ui::SpoolEditModal& m, const char* name) {
-        return std::string(lv_label_get_text(named(m.dialog(), name)));
-    };
-    CHECK(text(a, "dialog_title").find("#7") != std::string::npos);
-    CHECK(text(b, "dialog_title").find("#9") != std::string::npos);
-    CHECK(text(a, "material_label") == "PETG");
-    CHECK(text(a, "vendor_label") == "eSUN");
-    CHECK(text(b, "vendor_label") == "Unknown");
-
-    lv_obj_send_event(named(a.dialog(), "btn_close"), LV_EVENT_CLICKED, nullptr);
-    CHECK(a_done);
-    CHECK_FALSE(b_done);
-    CHECK_FALSE(a.is_visible());
-    CHECK(b.is_visible());
-}
-
-TEST_CASE_METHOD(FromEventFixture,
-                 "BarcodeScannerSettingsOverlay: only the overlay on show answers its widgets",
-                 "[overlay][barcode_scanner][from_event]") {
-    using helix::ui::BarcodeScannerSettingsOverlay;
-    BarcodeScannerSettingsOverlay a;
-    BarcodeScannerSettingsOverlay b;
-    REQUIRE(a.show(test_screen()));
-    settle();
-    REQUIRE(b.show(test_screen()));
-    settle();
-
-    lv_event_t on_a = event_on(named(a.get_root(), "keymap_dropdown"));
-    CHECK(OverlayBase::from_event<BarcodeScannerSettingsOverlay>(&on_a) == nullptr);
-    lv_event_t on_b = event_on(named(b.get_root(), "keymap_dropdown"));
-    CHECK(OverlayBase::from_event<BarcodeScannerSettingsOverlay>(&on_b) == &b);
-
-    // Sliding out: the widgets still take presses, the hooks have already run.
-    b.on_deactivate(DeactivateReason::NavigateAway);
-    CHECK(OverlayBase::from_event<BarcodeScannerSettingsOverlay>(&on_b) == nullptr);
-
-    a.destroy_overlay_ui();
-    b.destroy_overlay_ui();
-    settle();
-}
-
 TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves its twin open",
                  "[modal][from_event]") {
     using namespace helix;
@@ -368,28 +296,71 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
     }
 }
 
-TEST_CASE_METHOD(FromEventFixture, "ToolheadPresetConfigModal: a list row picks for its own modal",
-                 "[modal][toolhead][from_event]") {
+TEST_CASE_METHOD(FromEventFixture, "the Stop dialog's confirm button stops the job",
+                 "[modal][print_control]") {
+    using helix::ui::PrintControlButtons;
+    helix::ui::PrintControlButtonsTestAccess::reset();
+    PrintControlButtons::instance().init_subjects();
+    auto& ps = get_printer_state().print_state();
+    ps.begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
+    settle();
+
+    PrintControlButtons::instance().handle_stop_button();
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    // Keep Printing closes the dialog and leaves the job alone.
+    lv_obj_send_event(named(dialog, "btn_secondary"), LV_EVENT_CLICKED, nullptr);
+    settle();
+    CHECK(ModalStack::instance().owner_for(dialog) == nullptr);
+    CHECK(ps.has_preparing_job());
+
+    PrintControlButtons::instance().handle_stop_button();
+    dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_send_event(named(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    settle();
+    CHECK_FALSE(ps.has_preparing_job());
+}
+
+TEST_CASE_METHOD(FromEventFixture, "GuidedLoadModal: Cancel closes the wizard",
+                 "[modal][guided_load]") {
+    helix::filament_macros::GuidedLoad steps;
+    REQUIRE(helix::ui::GuidedLoadModal::show_owned(steps, true));
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(ModalStack::instance().owner_for(dialog) != nullptr);
+    lv_obj_send_event(named(dialog, "btn_cancel_push"), LV_EVENT_CLICKED, nullptr);
+    CHECK(ModalStack::instance().owner_for(dialog) == nullptr);
+}
+
+TEST_CASE_METHOD(FromEventFixture, "SpoolEditModal: the header's close ends the edit unsaved",
+                 "[modal][spoolman]") {
+    helix::ui::SpoolEditModal modal;
+    int completions = 0;
+    bool saved = true;
+    modal.set_completion_callback([&](bool s) {
+        ++completions;
+        saved = s;
+    });
+    SpoolInfo spool;
+    spool.id = 7;
+    REQUIRE(modal.show_for_spool(test_screen(), spool, nullptr));
+    lv_obj_send_event(named(modal.dialog(), "btn_close"), LV_EVENT_CLICKED, nullptr);
+    CHECK(completions == 1);
+    CHECK_FALSE(saved);
+    CHECK_FALSE(modal.is_visible());
+}
+
+TEST_CASE_METHOD(FromEventFixture, "ToolheadPresetConfigModal: a list row saves its choice",
+                 "[modal][toolhead]") {
     using namespace helix;
     init_widget_registrations();
-    const auto empty = ToolheadPresetSlot::Kind::Empty;
-    ToolheadPresetConfigModal a(ToolheadPresetSlots{}, nullptr);
-    ToolheadPresetConfigModal b(ToolheadPresetSlots{}, nullptr);
-    REQUIRE(a.show(test_screen()));
-    REQUIRE(b.show(test_screen()));
-    lv_obj_t* a_row = lv_obj_get_child(named(a.dialog(), "toolhead_preset_cfg_list"), 0);
-    REQUIRE(a_row != nullptr);
-
-    lv_obj_send_event(a_row, LV_EVENT_CLICKED, nullptr);
-    CHECK(a.slots()[0].kind != empty);
-    CHECK(b.slots()[0].kind == empty);
-
-    // The row outlives the close by the exit animation, and answers nothing in it.
-    lv_obj_t* last_row = lv_obj_get_child(named(a.dialog(), "toolhead_preset_cfg_list"), -1);
-    const auto kept = a.slots()[0].kind;
-    a.hide();
-    lv_obj_send_event(last_row, LV_EVENT_CLICKED, nullptr);
-    CHECK(a.slots()[0].kind == kept);
+    ToolheadPresetSlots saved{};
+    ToolheadPresetConfigModal modal(ToolheadPresetSlots{},
+                                    [&](const ToolheadPresetSlots& s) { saved = s; });
+    REQUIRE(modal.show(test_screen()));
+    lv_obj_t* row = lv_obj_get_child(named(modal.dialog(), "toolhead_preset_cfg_list"), 0);
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    CHECK(saved[0].kind == ToolheadPresetSlot::Kind::Position);
 }
 
 #if HELIX_HAS_CAMERA

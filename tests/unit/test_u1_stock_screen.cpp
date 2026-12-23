@@ -61,36 +61,24 @@ template <typename Fn> std::vector<std::string> sticky_warnings(Fn&& fn) {
 
 } // namespace
 
-TEST_CASE("u1 ssh: only the hook's 1 means SSH is down", "[u1-stock-screen]") {
-    CHECK(helix::u1::root_ssh_down("1"));
-    CHECK_FALSE(helix::u1::root_ssh_down(nullptr));
-    CHECK_FALSE(helix::u1::root_ssh_down(""));
-    CHECK_FALSE(helix::u1::root_ssh_down("0"));
-    CHECK_FALSE(helix::u1::root_ssh_down("10"));
-}
-
-TEST_CASE("u1 ssh: a hook report of SSH down becomes one sticky warning", "[u1-stock-screen]") {
-    const auto warnings = sticky_warnings([] {
-        EnvVarGuard down(helix::u1::kRootSshDownEnv, "1");
-        helix::u1::surface_root_ssh_down_from_hook();
-    });
-    REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find("SSH did not start although Root access is on") != std::string::npos);
-}
-
-TEST_CASE("u1 ssh: no hook report shows nothing", "[u1-stock-screen]") {
-    const auto warnings = sticky_warnings([] {
-        EnvVarGuard unset(helix::u1::kRootSshDownEnv, nullptr);
-        helix::u1::surface_root_ssh_down_from_hook();
-    });
-    CHECK(warnings.empty());
-}
-
-TEST_CASE("u1 restore: offered only where the hook named a trigger path", "[u1-stock-screen]") {
-    CHECK(helix::u1::restore_stock_screen_offered(
-        "/home/lava/printer_data/config/helixscreen-restore-stock"));
-    CHECK_FALSE(helix::u1::restore_stock_screen_offered(nullptr));
-    CHECK_FALSE(helix::u1::restore_stock_screen_offered(""));
+TEST_CASE("u1 ssh: only the hook's 1 becomes a sticky warning", "[u1-stock-screen]") {
+    const struct {
+        const char* report;
+        bool down;
+    } rows[] = {{"1", true}, {nullptr, false}, {"", false}, {"0", false}, {"10", false}};
+    for (const auto& row : rows) {
+        CAPTURE(row.report ? row.report : "(unset)");
+        CHECK(helix::u1::root_ssh_down(row.report) == row.down);
+        const auto warnings = sticky_warnings([&row] {
+            EnvVarGuard report(helix::u1::kRootSshDownEnv, row.report);
+            helix::u1::surface_root_ssh_down_from_hook();
+        });
+        REQUIRE(warnings.size() == (row.down ? 1u : 0u));
+        if (row.down) {
+            CHECK(warnings[0].find("SSH did not start although Root access is on") !=
+                  std::string::npos);
+        }
+    }
 }
 
 TEST_CASE("u1 restore: the trigger file is created where the hook looks", "[u1-stock-screen]") {

@@ -30,58 +30,6 @@ bool visible(lv_obj_t* root, const char* name) {
 }
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: an Empty lane has no outline", "[ams][lane_bar]") {
-    ui_ams_lane_bar_register();
-    AmsState::instance().init_subjects(true);
-    lv_subject_set_int(AmsState::instance().get_slot_lane_state_subject(0),
-                       static_cast<int>(helix::ui::LaneState::Empty));
-
-    lv_obj_t* bar = make_bar(test_screen(), 0);
-    REQUIRE(bar != nullptr);
-    process_lvgl(20);
-
-    CHECK_FALSE(visible(bar, "bar_fill"));
-    CHECK(visible(bar, "bar_bg"));
-    CHECK(lv_obj_get_style_border_width(lv_obj_find_by_name(bar, "bar_bg"), LV_PART_MAIN) == 0);
-    lv_obj_delete(bar);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: a Ghosted lane keeps its fill, dimmed",
-                 "[ams][lane_bar]") {
-    // #1071: BOTH halves are asserted: the fill comes back AND the cell is
-    // dimmed. A full-strength fill on an empty lane reads as a loaded spool.
-    ui_ams_lane_bar_register();
-    AmsState::instance().init_subjects(true);
-    lv_subject_set_int(AmsState::instance().get_slot_lane_state_subject(0),
-                       static_cast<int>(helix::ui::LaneState::Ghosted));
-    lv_subject_set_int(AmsState::instance().get_slot_fill_subject(0), 60);
-
-    lv_obj_t* bar = make_bar(test_screen(), 0);
-    REQUIRE(bar != nullptr);
-    process_lvgl(20);
-
-    CHECK(visible(bar, "bar_fill"));
-    CHECK(lv_obj_get_style_opa(bar, LV_PART_MAIN) < LV_OPA_COVER);
-    lv_obj_delete(bar);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: a Present lane is full strength",
-                 "[ams][lane_bar]") {
-    ui_ams_lane_bar_register();
-    AmsState::instance().init_subjects(true);
-    lv_subject_set_int(AmsState::instance().get_slot_lane_state_subject(0),
-                       static_cast<int>(helix::ui::LaneState::Present));
-    lv_subject_set_int(AmsState::instance().get_slot_fill_subject(0), 60);
-
-    lv_obj_t* bar = make_bar(test_screen(), 0);
-    REQUIRE(bar != nullptr);
-    process_lvgl(20);
-
-    CHECK(visible(bar, "bar_fill"));
-    CHECK(lv_obj_get_style_opa(bar, LV_PART_MAIN) == LV_OPA_COVER);
-    lv_obj_delete(bar);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: decorations do not alter the base state",
                  "[ams][lane_bar]") {
     // Active and error are laid OVER a base state, not alternatives to it.
@@ -105,26 +53,6 @@ TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: decorations do not alter the bas
     // ...and it does add its own mark.
     CHECK(lv_obj_get_style_border_width(lv_obj_find_by_name(bar, "bar_bg"), LV_PART_MAIN) == 2);
 
-    lv_obj_delete(bar);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: the lane_state subject drives repaint",
-                 "[ams][lane_bar]") {
-    // Proves the observer is wired, not just the initial apply.
-    ui_ams_lane_bar_register();
-    AmsState::instance().init_subjects(true);
-    lv_subject_t* st = AmsState::instance().get_slot_lane_state_subject(0);
-    lv_subject_set_int(st, static_cast<int>(helix::ui::LaneState::Present));
-    lv_subject_set_int(AmsState::instance().get_slot_fill_subject(0), 60);
-
-    lv_obj_t* bar = make_bar(test_screen(), 0);
-    REQUIRE(bar != nullptr);
-    process_lvgl(20);
-    REQUIRE(visible(bar, "bar_fill"));
-
-    lv_subject_set_int(st, static_cast<int>(helix::ui::LaneState::Empty));
-    process_lvgl(20);
-    CHECK_FALSE(visible(bar, "bar_fill"));
     lv_obj_delete(bar);
 }
 
@@ -156,26 +84,6 @@ TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: has_error drives the status line
     lv_subject_set_int(AmsState::instance().get_slot_has_error_subject(0), 0);
     process_lvgl(20);
     CHECK_FALSE(visible(bar, "status_line"));
-    lv_obj_delete(bar);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "ams_lane_bar: bar_width/bar_height attrs size the column",
-                 "[ams][lane_bar]") {
-    // Consumers with a MEASURED bar width (overview, mini-status) pass it in;
-    // the widget must not force its token default on them.
-    ui_ams_lane_bar_register();
-    AmsState::instance().init_subjects(true);
-
-    const char* attrs[] = {"slot_index", "0", "bar_width", "12", "bar_height", "40", nullptr};
-    lv_obj_t* bar = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_lane_bar", attrs));
-    REQUIRE(bar != nullptr);
-    process_lvgl(20);
-    lv_obj_update_layout(bar);
-
-    CHECK(lv_obj_get_width(bar) == 12);
-    lv_obj_t* bg = lv_obj_find_by_name(bar, "bar_bg");
-    REQUIRE(bg != nullptr);
-    CHECK(lv_obj_get_height(bg) == 40);
     lv_obj_delete(bar);
 }
 

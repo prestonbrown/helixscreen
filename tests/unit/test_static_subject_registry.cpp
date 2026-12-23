@@ -12,7 +12,7 @@
  *
  * Cases use deinit_one() rather than deinit_all() so they never touch the other
  * entries the process-wide registry is holding for the rest of the suite; the
- * one deinit_all() case runs against an isolated registry.
+ * deinit_all() case runs against an isolated registry.
  */
 
 #include "../helix_test_fixture.h"
@@ -26,21 +26,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-
-TEST_CASE_METHOD(HelixTestFixture, "StaticSubjectRegistry keeps one entry per name",
-                 "[core][subjects]") {
-    auto& registry = StaticSubjectRegistry::instance();
-    static constexpr const char* kName = "StaticSubjectRegistryTestProbe";
-
-    std::vector<std::string> ran;
-    registry.register_deinit(kName, [&ran]() { ran.emplace_back("first"); });
-    registry.register_deinit(kName, [&ran]() { ran.emplace_back("second"); });
-
-    REQUIRE(registry.deinit_one(kName));
-    // The live registration wins, and nothing from the superseded one is left.
-    CHECK(ran == std::vector<std::string>{"second"});
-    CHECK_FALSE(registry.deinit_one(kName));
-}
 
 TEST_CASE_METHOD(HelixTestFixture, "StaticSubjectRegistry re-registration keeps its slot",
                  "[core][subjects]") {
@@ -96,54 +81,6 @@ TEST_CASE_METHOD(HelixTestFixture, "StaticSubjectRegistry re-registration keeps 
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
-                 "StaticSubjectRegistry printer switch honours each entry's lifetime",
-                 "[core][subjects]") {
-    // A switch only re-runs init on the rebuild path, so it must leave alone what
-    // boot-time registration owns and still release per-widget state that observes
-    // printer subjects. Exit runs everything.
-    using Lifetime = StaticSubjectRegistry::Lifetime;
-    using Scope = StaticSubjectRegistry::Scope;
-    auto& registry = StaticSubjectRegistry::instance();
-    static constexpr const char* kPrinter = "StaticSubjectRegistryLifetimePrinter";
-    static constexpr const char* kProcess = "StaticSubjectRegistryLifetimeProcess";
-    static constexpr const char* kRerun = "StaticSubjectRegistryLifetimeRerun";
-
-    auto registered = [&registry](const char* name) {
-        const std::vector<std::string> names = registry.names();
-        return std::find(names.begin(), names.end(), name) != names.end();
-    };
-
-    std::vector<std::string> ran;
-    registry.register_deinit(kPrinter, [&ran]() { ran.emplace_back("printer"); });
-    registry.register_deinit(
-        kProcess, [&ran]() { ran.emplace_back("process"); }, Lifetime::Process);
-    registry.register_deinit(
-        kRerun, [&ran]() { ran.emplace_back("rerun"); }, Lifetime::ProcessRunOnSwitch);
-
-    REQUIRE(registry.deinit_one(kPrinter, Scope::PrinterSwitch));
-    REQUIRE(registry.deinit_one(kProcess, Scope::PrinterSwitch));
-    REQUIRE(registry.deinit_one(kRerun, Scope::PrinterSwitch));
-    CHECK(ran == std::vector<std::string>{"printer", "rerun"});
-
-    // The printer entry is gone and free to come back from the rebuild path.
-    CHECK_FALSE(registered(kPrinter));
-    CHECK(registered(kProcess));
-    CHECK(registered(kRerun));
-    registry.register_deinit(kPrinter, [&ran]() { ran.emplace_back("printer:rebuilt"); });
-
-    // A second switch re-runs the run-on-switch cleanup; exit then runs every entry once.
-    ran.clear();
-    REQUIRE(registry.deinit_one(kRerun, Scope::PrinterSwitch));
-    REQUIRE(registry.deinit_one(kPrinter, Scope::ProcessExit));
-    REQUIRE(registry.deinit_one(kProcess, Scope::ProcessExit));
-    REQUIRE(registry.deinit_one(kRerun, Scope::ProcessExit));
-    CHECK(ran == std::vector<std::string>{"rerun", "printer:rebuilt", "process", "rerun"});
-    CHECK_FALSE(registered(kPrinter));
-    CHECK_FALSE(registered(kProcess));
-    CHECK_FALSE(registered(kRerun));
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
                  "StaticSubjectRegistry deinit_all at a printer switch keeps what the rebuild "
                  "does not re-register",
                  "[core][subjects]") {
@@ -175,10 +112,16 @@ TEST_CASE_METHOD(HelixTestFixture,
     // Survivors keep their slots ahead of what the walk registered.
     CHECK(registry.names() == std::vector<std::string>{"Process", "Rerun", "Fresh"});
 
+    // A second switch runs what the rebuild registered and the run-on-switch cleanup again.
+    ran.clear();
+    registry.deinit_all(Scope::PrinterSwitch);
+    CHECK(ran == std::vector<std::string>{"fresh", "rerun"});
+    CHECK(registry.names() == std::vector<std::string>{"Process", "Rerun"});
+
     // Exit runs everything left, and the re-registered callback is the one that runs.
     ran.clear();
     registry.deinit_all(Scope::ProcessExit);
-    CHECK(ran == std::vector<std::string>{"fresh", "rerun", "process:new"});
+    CHECK(ran == std::vector<std::string>{"rerun", "process:new"});
     CHECK(registry.count() == 0);
 
     // An emptied registry takes fresh registrations.

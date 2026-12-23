@@ -1,34 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "settings_root_status.h"
 
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::settings;
 
-TEST_CASE("status::display", "[settings][root_status]") {
-    CHECK(status::display(80, 600, true) == "80% · sleep 10 min");
-    CHECK(status::display(80, 0, true) == "80% · never sleeps");
-    CHECK(status::display(100, 60, false) == "Sleep 1 min");
-    CHECK(status::display(100, 0, false) == "Never sleeps");
-}
-
-TEST_CASE("status::appearance", "[settings][root_status]") {
-    CHECK(status::appearance(true, "Ocean") == "Dark Mode · Ocean");
-    CHECK(status::appearance(false, "Ocean") == "Light Mode · Ocean");
-    CHECK(status::appearance(true, "") == "Dark Mode");
-}
-
-TEST_CASE("status::sound", "[settings][root_status]") {
-    CHECK(status::sound(true, 60) == "Volume 60%");
-    CHECK(status::sound(true, 0) == "Muted");
-    CHECK(status::sound(false, 60) == "Muted");
-}
-
-TEST_CASE("status::devices", "[settings][root_status]") {
-    CHECK(status::devices(0) == "All healthy");
-    CHECK(status::devices(1) == "Needs attention");
-    CHECK(status::devices(2) == "Problem found");
-    CHECK(status::devices(7) == "All healthy");
+TEST_CASE("status presenters read their inputs", "[settings][root_status]") {
+    struct Row {
+        std::string got;
+        const char* want;
+    };
+    const Row rows[] = {
+        {status::display(80, 600, true), "80% · sleep 10 min"},
+        {status::display(80, 0, true), "80% · never sleeps"},
+        {status::display(100, 60, false), "Sleep 1 min"},
+        {status::display(100, 0, false), "Never sleeps"},
+        {status::appearance(true, "Ocean"), "Dark Mode · Ocean"},
+        {status::appearance(false, "Ocean"), "Light Mode · Ocean"},
+        {status::appearance(true, ""), "Dark Mode"},
+        {status::sound(true, 60), "Volume 60%"},
+        {status::sound(true, 0), "Muted"},
+        {status::sound(false, 60), "Muted"},
+        {status::devices(0), "All healthy"},
+        {status::devices(1), "Needs attention"},
+        {status::devices(2), "Problem found"},
+        {status::devices(7), "All healthy"},
+        {status::language_time("English", 1), "English · 24-hour"},
+        {status::language_time("Deutsch", 0), "Deutsch · 12-hour"},
+        {status::updates(2, "1.1.1", "1.1.0", false), "1.1.1 available"},
+        {status::updates(3, "", "1.1.0", false), "Up to date"},
+        {status::updates(1, "", "1.1.0", false), "Checking…"},
+        {status::updates(4, "", "1.1.0", false), "Check failed"},
+        {status::updates(0, "", "1.1.0", false), "Version 1.1.0"},
+        {status::updates(2, "1.1.1", "1.1.0", true), "Managed by firmware"},
+    };
+    for (const Row& r : rows) {
+        CHECK(r.got == r.want);
+    }
 }
 
 TEST_CASE("status::connection", "[settings][root_status][wifi_dhcp_pending]") {
@@ -105,18 +115,4 @@ TEST_CASE("wifi::display_ssid keeps a name with control characters on one line",
     CHECK(display_ssid("Caf\xc3\xa9") == "Caf\xc3\xa9");
     CHECK(display_ssid("a\"b\\c") == "a\"b\\c");
     CHECK(display_ssid("two\nlines\there\x1b\x7f\x01") == "two\\nlines\\there\\e\\x7f\\x01");
-}
-
-TEST_CASE("status::language_time", "[settings][root_status]") {
-    CHECK(status::language_time("English", 1) == "English · 24-hour");
-    CHECK(status::language_time("Deutsch", 0) == "Deutsch · 12-hour");
-}
-
-TEST_CASE("status::updates", "[settings][root_status]") {
-    CHECK(status::updates(2, "1.1.1", "1.1.0", false) == "1.1.1 available");
-    CHECK(status::updates(3, "", "1.1.0", false) == "Up to date");
-    CHECK(status::updates(1, "", "1.1.0", false) == "Checking…");
-    CHECK(status::updates(4, "", "1.1.0", false) == "Check failed");
-    CHECK(status::updates(0, "", "1.1.0", false) == "Version 1.1.0");
-    CHECK(status::updates(2, "1.1.1", "1.1.0", true) == "Managed by firmware");
 }

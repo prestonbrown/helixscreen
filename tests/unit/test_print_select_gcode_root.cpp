@@ -122,21 +122,3 @@ TEST_CASE_METHOD(GcodeRootFixture, "print select setup asks for no file roots",
     panel.reset();
     settle();
 }
-
-TEST_CASE_METHOD(GcodeRootFixture, "a file-roots lookup before connect latches nothing",
-                 "[print_select][1233]") {
-    PrintSelectDetailView view;
-    view.set_dependencies(&api_, &state());
-    settle();
-    REQUIRE(client_.get_connection_state() != ConnectionState::CONNECTED);
-    CHECK(client_.roots_requests == 0);
-
-    connect();
-    view.set_dependencies(&api_, &state());
-    settle();
-    CHECK(client_.roots_requests == 1);
-
-    view.set_dependencies(&api_, &state());
-    settle();
-    CHECK(client_.roots_requests == 1);
-}

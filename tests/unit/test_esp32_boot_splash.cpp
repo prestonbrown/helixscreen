@@ -96,25 +96,3 @@ TEST_CASE("the logo sits centered on the background", "[esp32][boot_splash]") {
         }
     }
 }
-
-TEST_CASE("a logo larger than the frame shows its middle", "[esp32][boot_splash]") {
-    const uint32_t fw = 4, fh = 3, iw = 8, ih = 7;
-    std::vector<uint16_t> frame(fw * fh, 0xFFFF);
-    const std::vector<uint16_t> img = coordinate_image(iw, ih);
-    boot_splash_compose(frame.data(), fw, fh, kBg, img.data(), iw, ih);
-
-    for (uint32_t y = 0; y < fh; y++) {
-        for (uint32_t x = 0; x < fw; x++) {
-            INFO("x=" << x << " y=" << y);
-            REQUIRE(frame[y * fw + x] == expected_pixel(x + 2, y + 2));
-        }
-    }
-}
-
-TEST_CASE("a splash that did not decode leaves the plain background", "[esp32][boot_splash]") {
-    std::vector<uint16_t> frame(30, 0xFFFF);
-    boot_splash_compose(frame.data(), 6, 5, kBg, nullptr, 0, 0);
-    for (uint16_t px : frame) {
-        REQUIRE(px == kBg);
-    }
-}

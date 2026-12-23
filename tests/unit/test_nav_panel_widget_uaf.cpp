@@ -5,19 +5,8 @@
  * @file test_nav_panel_widget_uaf.cpp
  * @brief NavigationManager must not write through a deleted panel widget
  *
- * handle_active_panel_change() sweeps panel_widgets_[kUiPanelCount] and calls
- * lv_obj_add_flag()/lv_obj_remove_flag() on every non-null entry, guarded only
- * by the null check, so a deleted panel must leave a null slot behind.
- *
- * It is reachable asynchronously: init() wires handle_active_panel_change to the
- * active_panel subject through observe<int>, which defers the apply onto the
- * UpdateQueue. A panel change queued before a teardown lands after it, against
- * panels that no longer exist. That is the shape of the real crash — a queued
- * apply left over from one test firing during the next test's fixture drain.
- *
- * The slots are WidgetRefs, so each clears itself on its widget's delete.
- * These tests drive both orderings: synchronous sweep after a delete, and
- * delete between enqueue and drain.
+ * A panel change is applied through the UpdateQueue, so one queued before a
+ * teardown lands after it. Each slot is a WidgetRef that clears on delete.
  */
 
 #include "../../include/ui_nav_manager.h"
@@ -34,12 +23,7 @@ using namespace helix;
 
 namespace {
 
-/// Real NavigationManager over real (if plain) panel widgets.
-///
-/// The panels are bare lv_obj_create() containers rather than XML panel trees:
-/// the defect is entirely in how nav tracks the pointer, and a plain object
-/// exercises lv_obj_add_flag()/lv_obj_remove_flag() identically while keeping
-/// the test free of XML component registration.
+/// Real NavigationManager over plain panel widgets.
 class NavPanelWidgetUafFixture : public LVGLTestFixture {
   public:
     NavPanelWidgetUafFixture() {
@@ -87,97 +71,60 @@ class NavPanelWidgetUafFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(NavPanelWidgetUafFixture,
-                 "NavigationManager clears the panel slot when the panel widget is deleted",
+                 "NavigationManager drops every widget pointer when its widget dies",
                  "[nav][navigation][teardown][uaf]") {
+    auto& nav = NavigationManager::instance();
+    // The sweep writes LV_OBJ_FLAG_HIDDEN through every non-null slot, so a
+    // slot still pointing at freed memory faults here.
+    auto sweep = [&nav](PanelId id) {
+        NavigationManagerTestAccess::handle_active_panel_change(nav, id);
+    };
+
     lv_obj_t* doomed = panel(PanelId::Settings);
-    REQUIRE(doomed != nullptr);
-
     delete_panel(PanelId::Settings);
-
-    CHECK(NavigationManager::instance().get_panel_widget(PanelId::Settings) == nullptr);
-
-    // panel_stack_ stores the same pointers. set_panels() seeded it with the
-    // active panel, so this asserts the stack never holds the dead widget either.
-    const auto& stack = NavigationManagerTestAccess::panel_stack(NavigationManager::instance());
+    CHECK(nav.get_panel_widget(PanelId::Settings) == nullptr);
+    const auto& stack = NavigationManagerTestAccess::panel_stack(nav);
     CHECK(std::find(stack.begin(), stack.end(), doomed) == stack.end());
-
-    // The whole bug in one line: the sweep writes LV_OBJ_FLAG_HIDDEN through
-    // every non-null slot. A Settings slot still pointing at freed
-    // memory would make lv_obj_add_flag() fault on it.
-    NavigationManagerTestAccess::handle_active_panel_change(NavigationManager::instance(),
-                                                            PanelId::Home);
-
-    // Surviving panels are untouched by the scrub and still get their flags.
+    sweep(PanelId::Home);
     CHECK(lv_obj_is_hidden(panel(PanelId::Home)) == false);
     CHECK(lv_obj_is_hidden(panel(PanelId::Controls)) == true);
+
+    // The widget a swap displaced is still hooked: its delete must not blank the
+    // successor's slot, and the successor needs the same protection.
+    lv_obj_t* replacement = lv_obj_create(test_screen());
+    nav.replace_panel_widget(PanelId::Filament, replacement);
+    delete_panel(PanelId::Filament);
+    CHECK(nav.get_panel_widget(PanelId::Filament) == replacement);
+    sweep(PanelId::Filament);
+    CHECK(lv_obj_is_hidden(replacement) == false);
+    lv_obj_delete(replacement);
+    CHECK(nav.get_panel_widget(PanelId::Filament) == nullptr);
+    sweep(PanelId::Home);
+    CHECK(lv_obj_is_hidden(panel(PanelId::Home)) == false);
+
+    // Stale, the app layout pointer misidentifies whichever screen child LVGL
+    // later parks at the same address.
+    lv_obj_t* app_layout = lv_obj_create(test_screen());
+    nav.set_app_layout(app_layout);
+    REQUIRE(NavigationManagerTestAccess::app_layout_widget(nav) == app_layout);
+    lv_obj_delete(app_layout);
+    CHECK(NavigationManagerTestAccess::app_layout_widget(nav) == nullptr);
 }
 
 TEST_CASE_METHOD(NavPanelWidgetUafFixture,
                  "NavigationManager panel change queued before a teardown survives the drain",
                  "[nav][navigation][teardown][uaf]") {
-    // set_active() publishes to active_panel_subject_; observe<int> defers
-    // handle_active_panel_change onto the UpdateQueue rather than running it now.
+    // set_active() publishes the subject; the sweep itself is queued.
     NavigationManager::instance().set_active(PanelId::Settings);
 
-    // The panels die while that apply is still sitting in the queue — the exact
-    // ordering in the crash report (a queued apply from one test firing during
-    // the next fixture's drain).
+    // The panels die while that apply is still queued.
     delete_panel(PanelId::Settings);
     delete_panel(PanelId::Controls);
 
     CHECK(NavigationManager::instance().get_panel_widget(PanelId::Settings) == nullptr);
     CHECK(NavigationManager::instance().get_panel_widget(PanelId::Controls) == nullptr);
 
-    // Unguarded, this drain would run the sweep over two freed widgets:
-    // SIGSEGV inside lv_obj_add_flag().
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK(lv_obj_is_hidden(panel(PanelId::Home)) == true);
-}
-
-TEST_CASE_METHOD(NavPanelWidgetUafFixture,
-                 "NavigationManager clears a swapped-in panel widget when it dies",
-                 "[nav][navigation][teardown][uaf]") {
-    lv_obj_t* replacement = lv_obj_create(test_screen());
-    REQUIRE(replacement != nullptr);
-
-    NavigationManager::instance().replace_panel_widget(PanelId::Filament, replacement);
-    REQUIRE(NavigationManager::instance().get_panel_widget(PanelId::Filament) == replacement);
-
-    // The widget the swap displaced is still alive and still hooked. Its delete
-    // must not blank the successor's slot — the hook scrubs by identity, so only
-    // slots that still point at the dying widget are cleared.
-    delete_panel(PanelId::Filament);
-    CHECK(NavigationManager::instance().get_panel_widget(PanelId::Filament) == replacement);
-
-    NavigationManagerTestAccess::handle_active_panel_change(NavigationManager::instance(),
-                                                            PanelId::Filament);
-    CHECK(lv_obj_is_hidden(replacement) == false);
-
-    // A widget registered only through replace_panel_widget() needs the same
-    // protection as one registered through set_panels().
-    lv_obj_delete(replacement);
-    CHECK(NavigationManager::instance().get_panel_widget(PanelId::Filament) == nullptr);
-
-    NavigationManagerTestAccess::handle_active_panel_change(NavigationManager::instance(),
-                                                            PanelId::Home);
-    CHECK(lv_obj_is_hidden(panel(PanelId::Home)) == false);
-}
-
-TEST_CASE_METHOD(NavPanelWidgetUafFixture,
-                 "NavigationManager drops the app layout pointer when that widget dies",
-                 "[nav][navigation][teardown][uaf]") {
-    lv_obj_t* app_layout = lv_obj_create(test_screen());
-    REQUIRE(app_layout != nullptr);
-
-    NavigationManager::instance().set_app_layout(app_layout);
-    REQUIRE(NavigationManagerTestAccess::app_layout_widget(NavigationManager::instance()) ==
-            app_layout);
-
-    lv_obj_delete(app_layout);
-
-    // Stale, this pointer misidentifies whichever screen child LVGL later parks
-    // at the same address as the app layout, in the panel-switch and go_back()
-    // screen sweeps.
-    CHECK(NavigationManagerTestAccess::app_layout_widget(NavigationManager::instance()) == nullptr);
 }

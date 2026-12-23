@@ -134,13 +134,6 @@ class ToolChangerTestAccess {
         b.handle_swap_check_elapsed();
     }
 
-    /// A sensor fault flagged under no live run, as a path that never consumes
-    /// it would leave it.
-    static void set_feed_sensor_fault(AmsBackendToolChanger& b) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.feed_sensor_fault_ = true;
-    }
-
     /// The severity of the last toast a feed run raised.
     static helix::NoticeSeverity feed_last_toast_severity(const AmsBackendToolChanger& b) {
         return b.feed_last_toast_severity_;

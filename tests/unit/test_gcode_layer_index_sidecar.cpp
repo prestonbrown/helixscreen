@@ -113,15 +113,6 @@ TEST_CASE("an index built from the sidecar matches one built from the file",
     }
 }
 
-TEST_CASE("a sidecar for another file version builds nothing",
-          "[plugin_file_analysis][layer_index]") {
-    const std::string sidecar = slurp(kSidecar);
-    const uint64_t size = size_of(slurp(kGcode));
-    GCodeLayerIndex index;
-    CHECK_FALSE(index.build_from_sidecar(sidecar, size + 1, hash(), kGcode));
-    CHECK_FALSE(index.is_valid());
-}
-
 TEST_CASE("the file hash is the one the plugin records", "[plugin_file_analysis][layer_index]") {
     const std::string sidecar = slurp(kSidecar);
     const std::string recorded = "\"file_hash\":\"" + hash() + "\"";
@@ -130,25 +121,33 @@ TEST_CASE("the file hash is the one the plugin records", "[plugin_file_analysis]
     CHECK(helix::gcode::layer_index_file_hash("no/such/file.gcode").empty());
 }
 
-TEST_CASE("a sidecar for other bytes of the same size builds nothing",
+TEST_CASE("a sidecar that does not match or is not whole builds nothing",
           "[plugin_file_analysis][layer_index]") {
-    const std::string sidecar = slurp(kSidecar);
+    const std::string good = slurp(kSidecar);
     const uint64_t size = size_of(slurp(kGcode));
-    GCodeLayerIndex index;
-    CHECK_FALSE(index.build_from_sidecar(sidecar, size, std::string(40, '0'), kGcode));
-    CHECK_FALSE(index.build_from_sidecar(sidecar, size, "", kGcode));
-    CHECK_FALSE(index.is_valid());
-}
-
-TEST_CASE("an unfinished sidecar builds nothing", "[plugin_file_analysis][layer_index]") {
-    std::string sidecar = slurp(kSidecar);
-    const uint64_t size = size_of(slurp(kGcode));
-    const auto last = sidecar.rfind("{\"complete\"");
+    const auto last = good.rfind("{\"complete\"");
     REQUIRE(last != std::string::npos);
-    sidecar.erase(last);
-    GCodeLayerIndex index;
-    CHECK_FALSE(index.build_from_sidecar(sidecar, size, hash(), kGcode));
-    CHECK(index.get_layer_count() == 0);
+    struct Row {
+        const char* name;
+        std::string sidecar;
+        uint64_t size;
+        std::string hash;
+    };
+    const Row rows[] = {
+        {"another file version", good, size + 1, hash()},
+        {"other bytes of the same size", good, size, std::string(40, '0')},
+        {"no hash", good, size, ""},
+        {"unfinished", good.substr(0, last), size, hash()},
+        {"empty", "", size, hash()},
+        {"garbage", "not json\n{}\n", size, hash()},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        GCodeLayerIndex index;
+        CHECK_FALSE(index.build_from_sidecar(r.sidecar, r.size, r.hash, kGcode));
+        CHECK_FALSE(index.is_valid());
+        CHECK(index.get_layer_count() == 0);
+    }
 }
 
 TEST_CASE("a sidecar line cut short is skipped", "[plugin_file_analysis][layer_index]") {
@@ -159,12 +158,6 @@ TEST_CASE("a sidecar line cut short is skipped", "[plugin_file_analysis][layer_i
     GCodeLayerIndex index;
     REQUIRE(index.build_from_sidecar(sidecar, size, hash(), kGcode));
     CHECK(index.get_layer_count() == 3);
-}
-
-TEST_CASE("garbage is not a sidecar", "[plugin_file_analysis][layer_index]") {
-    GCodeLayerIndex index;
-    CHECK_FALSE(index.build_from_sidecar("", 100, "abc", "x.gcode"));
-    CHECK_FALSE(index.build_from_sidecar("not json\n{}\n", 100, "abc", "x.gcode"));
 }
 
 TEST_CASE("a streaming open takes its index from a matching sidecar",

@@ -126,17 +126,15 @@ TEST_CASE_METHOD(DeviceOpsFixture, "Device Operations' Abort says Aborting befor
     ui::set_test_notification_info_hook([&infos](const std::string& m) { infos.push_back(m); });
     test::RegisteredBackend<AbortingChanger> tc(4);
     (*tc).infos = &infos;
-    // A swap under way: an idle changer has nothing to cancel.
-    (*tc).feed_status("changing", 0);
-    REQUIRE((*tc).get_current_action() == AmsAction::SELECTING);
+    (*tc).feed_status("changing", 0); // an idle changer has nothing to cancel
     show();
     lv_event_cb_t abort = lv_xml_get_event_cb(nullptr, "on_ams_device_ops_abort");
     REQUIRE(abort != nullptr);
     abort(nullptr);
+    ui::set_test_notification_info_hook(nullptr);
     CHECK((*tc).infos_at_cancel == 1);
     REQUIRE_FALSE(infos.empty());
     CHECK(infos.front() == "Aborting...");
-    ui::set_test_notification_info_hook(nullptr);
 }
 
 namespace {
@@ -167,7 +165,8 @@ std::string row_text(lv_obj_t* dialog, const char* key) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "The Unload picker reads a fed docked hot end as loaded",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "The head picker reads a fed docked hot end as loaded and offers All to Load",
                  "[ams][batch][toolchanger][medusahc]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<FedChanger> tc(4);
@@ -181,20 +180,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The Unload picker reads a fed docked hot en
 
     REQUIRE(ui::BatchFilamentModal::show_owned(ui::HeadPickOp::Unload,
                                                [](const std::vector<ui::HeadPickRow>&) {}));
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    CHECK(row_text(dialog, "2").find("ABS - loaded") != std::string::npos);
-    CHECK(row_text(dialog, "1").find("ABS - ready to load") != std::string::npos);
-    Modal::hide(dialog);
+    lv_obj_t* unload_dialog = Modal::get_top();
+    REQUIRE(unload_dialog != nullptr);
+    CHECK(row_text(unload_dialog, "2").find("ABS - loaded") != std::string::npos);
+    CHECK(row_text(unload_dialog, "1").find("ABS - ready to load") != std::string::npos);
+    Modal::hide(unload_dialog);
     process_lvgl(200);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The Load picker offers All where every head fits one run",
-                 "[ams][batch][toolchanger]") {
-    AmsState::instance().init_subjects(true);
-    test::RegisteredBackend<FedChanger> tc(4);
-    (*tc).feed_status("ready", 0);
-    ui::UpdateQueue::instance().drain();
 
     // Mount picks one head, so it never offers All.
     for (auto [op, offers_all] :

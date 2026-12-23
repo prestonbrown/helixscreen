@@ -87,52 +87,6 @@ TEST_CASE_METHOD(ChoiceButtonFixture, "choice_button is checked while its subjec
     CHECK_FALSE(checked(second));
 }
 
-TEST_CASE_METHOD(ChoiceButtonFixture, "choice_button wears its look's idle and selected styles",
-                 "[choice_button][xml]") {
-    SECTION("fill: solid when chosen, a primary wash otherwise") {
-        lv_obj_t* chosen = make("0", "fill");
-        lv_obj_t* idle = make("1", "fill");
-        CHECK(lv_obj_get_style_bg_opa(chosen, LV_PART_MAIN) == 255);
-        CHECK(lv_obj_get_style_bg_opa(idle, LV_PART_MAIN) == 40);
-        CHECK(lv_color_eq(lv_obj_get_style_bg_color(idle, LV_PART_MAIN),
-                          theme_manager_get_color("primary")));
-    }
-
-    SECTION("raised: idle sits on the raised surface") {
-        lv_obj_t* chosen = make("0", "raised");
-        lv_obj_t* idle = make("1", "raised");
-        CHECK(lv_color_eq(lv_obj_get_style_bg_color(chosen, LV_PART_MAIN),
-                          theme_manager_get_color("primary")));
-        CHECK(lv_color_eq(lv_obj_get_style_bg_color(idle, LV_PART_MAIN),
-                          theme_manager_get_color("elevated_bg")));
-        CHECK(lv_obj_get_style_bg_opa(idle, LV_PART_MAIN) == 255);
-    }
-
-    SECTION("outline: the chosen one drops its frame") {
-        lv_obj_t* chosen = make("0", "outline", "outline");
-        lv_obj_t* idle = make("1", "outline", "outline");
-        CHECK(lv_obj_get_style_border_width(chosen, LV_PART_MAIN) == 0);
-        CHECK(lv_obj_get_style_bg_opa(chosen, LV_PART_MAIN) == 255);
-        CHECK(lv_color_eq(lv_obj_get_style_border_color(idle, LV_PART_MAIN),
-                          theme_manager_get_color("elevated_bg")));
-    }
-
-    SECTION("tab: the chosen tab takes a primary tint, the rest stay clear") {
-        lv_obj_t* chosen = make("0", "tab", "ghost");
-        lv_obj_t* idle = make("1", "tab", "ghost");
-        CHECK(lv_obj_get_style_bg_opa(chosen, LV_PART_MAIN) == 30);
-        CHECK(lv_obj_get_style_bg_opa(idle, LV_PART_MAIN) == 0);
-    }
-
-    SECTION("the selection moves with the subject") {
-        lv_obj_t* first = make("0", "fill");
-        pick(1);
-        CHECK(lv_obj_get_style_bg_opa(first, LV_PART_MAIN) == 40);
-        pick(0);
-        CHECK(lv_obj_get_style_bg_opa(first, LV_PART_MAIN) == 255);
-    }
-}
-
 TEST_CASE_METHOD(ChoiceButtonFixture, "choice_button calls its callback with its user_data",
                  "[choice_button][xml]") {
     lv_obj_t* second = make("1", "fill");

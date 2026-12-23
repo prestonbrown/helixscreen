@@ -1,25 +1,11 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_temp_graph_reattach.cpp
- * @brief Reconnect re-attach behaviour of TempGraphController (#1245)
- *
- * TempGraphController::reattach_observers() rebinds every observer to whatever
- * subjects are live after a reconnect, without tearing the chart down. The
- * hazard it has to avoid is the attach-time fire: observe<int>() attaches
- * with lv_subject_add_observer_obj(), which fires the observer once
- * immediately, and the subjects still hold their PRE-disconnect values. The
- * live handler stamps whatever it receives with a fresh `now`, so an
- * unsuppressed attach fire draws a phantom spike bridging the entire
- * disconnect gap.
- *
- * What makes this easy to get wrong — and what these tests pin — is that the
- * attach fire is not synchronous. observe<int>'s LVGL callback only QUEUES
- * the handler (core/observer_factory.h), so it runs on a later UpdateQueue tick,
- * long after setup_observers() has returned. Any suppression scoped to the
- * body of reattach_observers() is a no-op.
- */
+// TempGraphController::reattach_observers() rebinds observers after a reconnect
+// without tearing the chart down (#1245). Attaching fires each observer with the
+// subject's pre-disconnect value, and observe<int>() only queues that handler, so
+// it runs a UpdateQueue tick later. Suppression scoped to reattach_observers()
+// itself does nothing.
 
 #include "../../include/temp_graph_controller.h"
 #include "../../include/ui_temp_graph.h"
@@ -122,10 +108,8 @@ std::unique_ptr<TempGraphController> make_stale_controller(lv_obj_t* parent, int
 
 } // namespace
 
-// The attach-time fire must not reach the chart
-
 TEST_CASE_METHOD(TempGraphReattachFixture,
-                 "Reattach does not push the stale subject value onto the chart",
+                 "Reattach drops the stale subject value and takes the next real sample",
                  "[controller][temp_graph_controller][1245]") {
     auto controller = make_stale_controller(test_screen(), 2000); // 200.0 C, stale
 
@@ -133,30 +117,14 @@ TEST_CASE_METHOD(TempGraphReattachFixture,
 
     reconnect();
 
-    // Nothing new on the chart, not baseline + 1: an attach fire that runs a
-    // tick after reattach_observers() restores the suppression flag sails
-    // through and stamps 200.0 C at `now`.
+    // An attach fire runs a tick after reattach_observers() returns; unsuppressed
+    // it would stamp 200.0 C at `now`.
     REQUIRE(controller->graph()->visible_point_count == baseline);
 
-    controller.reset();
-    settle();
-}
-
-TEST_CASE_METHOD(TempGraphReattachFixture, "Reattach suppression clears for the next real sample",
-                 "[controller][temp_graph_controller][1245]") {
-    auto controller = make_stale_controller(test_screen(), 2000);
-
-    const int baseline = controller->graph()->visible_point_count;
-    reconnect();
-    REQUIRE(controller->graph()->visible_point_count == baseline);
-
-    // A genuinely fresh reading after the reconnect must land. This is the half
-    // that fails if the suppression is set and never cleared — the graph would
-    // simply freeze for the rest of the session.
+    // A fresh reading must land: suppression that is never cleared freezes the graph.
     auto* bed = get_printer_state().temperature_state().get_bed_temp_subject();
     lv_subject_set_int(bed, 2100);
     settle();
-
     REQUIRE(controller->graph()->visible_point_count == baseline + 1);
 
     controller.reset();

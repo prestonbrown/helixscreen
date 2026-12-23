@@ -63,51 +63,44 @@ TEST_CASE("CFS job end: a key8xx `!!` line is a box fault", "[ams][cfs][2250]") 
     CHECK_FALSE(AmsBackendCfs::is_box_fault_line("!! Move out of range: 0.000 0.000 -5.000"));
 }
 
-TEST_CASE("CFS job end: a runout during a cancelled job clears the box error once",
-          "[ams][cfs][2250]") {
+TEST_CASE("CFS job end: a box fault is cleared once, when its job ends", "[ams][cfs][2250]") {
+    enum class Fault { None, Runout, Code };
+    struct Row {
+        const char* name;
+        bool fork; // the Fork dialect has no clear to send
+        Fault fault;
+        PrintJobState end;
+        long clears;
+    };
+    const Row row =
+        GENERATE(Row{"runout, cancelled", false, Fault::Runout, PrintJobState::CANCELLED, 1},
+                 Row{"no fault", false, Fault::None, PrintJobState::CANCELLED, 0},
+                 Row{"fault code, completed", false, Fault::Code, PrintJobState::COMPLETE, 1},
+                 Row{"Fork runout", true, Fault::Runout, PrintJobState::CANCELLED, 0});
+    INFO(row.name);
+
     HelixTestFixture fixture;
     helix::test::StartedBackend<CfsLifecycleHelper> backend;
+    if (row.fork) {
+        helix::CfsTestAccess::set_macro_variant_fork(backend);
+    }
     drive(backend, PrintJobState::PRINTING);
-    backend.fire_status(useup_frame(0));
-    backend.fire_status(useup_frame(1));
+    if (row.fault == Fault::Code) {
+        helix::ClassifyContext ctx;
+        ctx.is_printing = true;
+        (void)backend.classify_error(R"(!! {"code":"key840","msg":"box state error"})", ctx);
+    } else {
+        backend.fire_status(useup_frame(0));
+        if (row.fault == Fault::Runout) {
+            backend.fire_status(useup_frame(1));
+        }
+    }
     REQUIRE(clears(backend) == 0);
 
-    drive(backend, PrintJobState::CANCELLED);
-    CHECK(clears(backend) == 1);
-
-    // The next job saw no fault, so its end sends nothing.
+    drive(backend, row.end);
+    CHECK(clears(backend) == row.clears);
+    // The next job owes nothing.
     drive(backend, PrintJobState::PRINTING);
     drive(backend, PrintJobState::COMPLETE);
-    CHECK(clears(backend) == 1);
-}
-
-TEST_CASE("CFS job end: a job with no box fault sends no clear", "[ams][cfs][2250]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<CfsLifecycleHelper> backend;
-    drive(backend, PrintJobState::PRINTING);
-    backend.fire_status(useup_frame(0));
-    drive(backend, PrintJobState::CANCELLED);
-    CHECK(clears(backend) == 0);
-}
-
-TEST_CASE("CFS job end: a box fault code mid-print clears at completion", "[ams][cfs][2250]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<CfsLifecycleHelper> backend;
-    drive(backend, PrintJobState::PRINTING);
-    helix::ClassifyContext ctx;
-    ctx.is_printing = true;
-    (void)backend.classify_error(R"(!! {"code":"key840","msg":"box state error"})", ctx);
-    drive(backend, PrintJobState::COMPLETE);
-    CHECK(clears(backend) == 1);
-}
-
-TEST_CASE("CFS job end: the Fork dialect has no clear to send", "[ams][cfs][2250]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<CfsLifecycleHelper> backend;
-    helix::CfsTestAccess::set_macro_variant_fork(backend);
-    drive(backend, PrintJobState::PRINTING);
-    backend.fire_status(useup_frame(0));
-    backend.fire_status(useup_frame(1));
-    drive(backend, PrintJobState::CANCELLED);
-    CHECK(clears(backend) == 0);
+    CHECK(clears(backend) == row.clears);
 }

@@ -251,24 +251,19 @@ TEST_CASE_METHOD(SyncFixture, "a lane's spool does not overwrite the bypass reco
 }
 
 TEST_CASE_METHOD(SyncFixture,
-                 "clearing the active spool clears the bypass when nothing else owns it",
+                 "clearing the active spool clears a linked bypass, not an unlinked one",
                  "[spoolman_sync]") {
     SlotInfo bypass;
     bypass.spoolman_id = 9;
     bypass.material = "PETG";
     AmsState::instance().set_external_spool_info(bypass);
     REQUIRE(AmsState::instance().active_spool_describes_bypass());
-
     notify_active_spool(0);
     pump();
-
     CHECK(external_spool_id() == 0);
-}
 
-TEST_CASE_METHOD(SyncFixture, "clearing the active spool keeps an unlinked bypass entry",
-                 "[spoolman_sync]") {
-    // Unlinking the bypass spool commits a manual entry and clears the server's
-    // active spool; that clear comes straight back as this notification.
+    // Unlinking the bypass spool commits a manual entry and clears the server's active
+    // spool; that clear comes straight back as this notification.
     SlotInfo manual;
     manual.spoolman_id = 0;
     manual.brand = "Generic";
@@ -276,11 +271,8 @@ TEST_CASE_METHOD(SyncFixture, "clearing the active spool keeps an unlinked bypas
     manual.color_rgb = 0x1A1A1A;
     AmsState::instance().set_external_spool_info(manual);
     REQUIRE(AmsState::instance().active_spool_describes_bypass());
-    REQUIRE(AmsState::instance().get_external_spool_info().has_value());
-
     notify_active_spool(0);
     pump();
-
     const auto kept = AmsState::instance().get_external_spool_info();
     REQUIRE(kept.has_value());
     CHECK(kept->material == "ASA");
@@ -409,23 +401,23 @@ TEST_CASE_METHOD(SyncFixture, "a status that already matches the external slot c
     bypass.material = "PLA";
     AmsState::instance().set_external_spool_info(bypass);
 
-    SECTION("the same spool") {
-        spool_sync::sync_from_status(spoolman, true, 7);
-        CHECK(spoolman.spool_requests.empty());
+    struct Row {
+        const char* what;
+        bool connected;
+        int active;
+        std::size_t fetches;
+    };
+    // The fetching row is last: the others leave nothing behind.
+    const Row rows[] = {{"the same spool", true, 7, 0},
+                        {"Spoolman is down", false, 8, 0},
+                        {"no spool is active", true, 0, 0},
+                        {"a different spool", true, 8, 1}};
+    for (const Row& r : rows) {
+        INFO(r.what);
+        spool_sync::sync_from_status(spoolman, r.connected, r.active);
+        REQUIRE(spoolman.spool_requests.size() == r.fetches);
     }
-    SECTION("Spoolman is down") {
-        spool_sync::sync_from_status(spoolman, false, 8);
-        CHECK(spoolman.spool_requests.empty());
-    }
-    SECTION("no spool is active") {
-        spool_sync::sync_from_status(spoolman, true, 0);
-        CHECK(spoolman.spool_requests.empty());
-    }
-    SECTION("a different spool is fetched") {
-        spool_sync::sync_from_status(spoolman, true, 8);
-        REQUIRE(spoolman.spool_requests.size() == 1);
-        CHECK(spoolman.spool_requests[0].id == 8);
-    }
+    CHECK(spoolman.spool_requests[0].id == 8);
 }
 
 TEST_CASE_METHOD(SyncFixture, "a bypass linked to a registry spool is not replaced by Spoolman's",
@@ -504,16 +496,4 @@ TEST_CASE_METHOD(SyncFixture, "Spoolman connecting after startup makes it availa
 
     spool_sync::detach(client);
     CHECK(client.handler_count("notify_spoolman_status_changed", "spoolman_status_sync") == 0);
-}
-
-TEST_CASE_METHOD(SyncFixture, "a status notification without the field changes nothing",
-                 "[spoolman_sync][spoolman_status]") {
-    get_printer_state().init_subjects(false);
-    get_printer_state().capabilities_state().set_spoolman_available(true);
-    settle();
-
-    REQUIRE(client.fire_notification("notify_spoolman_status_changed",
-                                     json{{"params", json::array({json::object()})}}));
-    settle();
-    CHECK(get_printer_state().is_spoolman_available());
 }

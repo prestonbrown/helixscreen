@@ -33,75 +33,58 @@ TEST_CASE("The firmware tower's time follows its knobs", "[pa_tower_plan]") {
     CHECK(helix::pa::tower_seconds(defaults, 0.0f) == 0);
 }
 
-TEST_CASE("An unknown limit leaves the tower as the printer configured it", "[pa_tower_plan]") {
-    const auto plan = plan_tower(PaTestConfig{}, 0.4f, 0.0f, 300.0f);
-    CHECK_FALSE(plan.changed);
-    CHECK_FALSE(plan.config_over_limit);
-    CHECK(plan.config.fast_velocity_mm_s == 80.0f);
-    CHECK(plan.flow_mm3_s == Catch::Approx(6.4f));
-    CHECK(helix::pa::tower_velocity_params(plan).empty());
-}
-
-TEST_CASE("A limit above the config's flow raises the fast velocity to it", "[pa_tower_plan]") {
-    // PLA's 12 mm³/s on a 0.4 mm nozzle at 0.2 mm layers allows 150 mm/s.
-    const auto plan = plan_tower(PaTestConfig{}, 0.4f, 12.0f, 300.0f);
-    CHECK(plan.changed);
-    CHECK_FALSE(plan.config_over_limit);
-    CHECK(plan.config.fast_velocity_mm_s == 150.0f);
-    CHECK(plan.flow_mm3_s <= 12.0f + 1e-3f);
-    CHECK(plan.config.medium_velocity_mm_s == 50.0f);
-    CHECK(plan.config.slow_velocity_mm_s == 25.0f);
-    CHECK(plan.seconds < helix::pa::tower_seconds(PaTestConfig{}, 0.4f));
-    CHECK(helix::pa::tower_velocity_params(plan) ==
-          " SLOW_VELOCITY=25 MEDIUM_VELOCITY=50 FAST_VELOCITY=150");
-
-    // The toolhead's max_velocity caps it.
-    CHECK(plan_tower(PaTestConfig{}, 0.4f, 12.0f, 100.0f).config.fast_velocity_mm_s == 100.0f);
-}
-
-TEST_CASE("An unreported max_velocity only ever lowers the fast velocity", "[pa_tower_plan]") {
-    // 100 mm³/s would allow 1250 mm/s: with no max_velocity the config's 80 stands.
-    const auto high = plan_tower(PaTestConfig{}, 0.4f, 100.0f, 0.0f);
-    CHECK_FALSE(high.changed);
-    CHECK(high.config.fast_velocity_mm_s == 80.0f);
-    CHECK(helix::pa::tower_velocity_params(high).empty());
-    // Lowering still happens.
-    CHECK(plan_tower(PaTestConfig{}, 0.4f, 5.0f, 0.0f).config.fast_velocity_mm_s == 62.0f);
-}
-
-TEST_CASE("A limit too low for slow < medium < fast leaves the config and still warns",
-          "[pa_tower_plan]") {
-    // 0.5 mm³/s on a 1.0 mm nozzle at 0.4 mm layers allows 1 mm/s.
+TEST_CASE("The firmware tower's velocities are held to the flow limit", "[pa_tower_plan]") {
     PaTestConfig thick;
     thick.layer_height_mm = 0.4f;
-    const auto plan = plan_tower(thick, 1.0f, 0.5f, 300.0f);
-    CHECK_FALSE(plan.changed);
-    CHECK(plan.config_over_limit);
-    CHECK(plan.config.fast_velocity_mm_s == 80.0f);
-    CHECK(helix::pa::tower_velocity_params(plan).empty());
-}
-
-TEST_CASE("A config already over the limit is flagged and slowed to fit", "[pa_tower_plan]") {
-    const auto plan = plan_tower(PaTestConfig{}, 0.4f, 5.0f, 300.0f);
-    CHECK(plan.config_over_limit);
-    CHECK(plan.config_flow_mm3_s == Catch::Approx(6.4f));
-    CHECK(plan.changed);
-    CHECK(plan.config.fast_velocity_mm_s == 62.0f);
-    CHECK(plan.flow_mm3_s <= 5.0f + 1e-3f);
-    CHECK(plan.seconds > helix::pa::tower_seconds(PaTestConfig{}, 0.4f));
+    struct Row {
+        const char* name;
+        PaTestConfig config;
+        float nozzle, limit, max_velocity;
+        bool changed, over;
+        float fast, medium, slow; // 0: not checked
+        int time;                 // against the default tower: -1 quicker, 1 longer, 0 any
+        const char* params;       // nullptr: not checked
+    };
+    const PaTestConfig def;
+    // PLA's 12 mm³/s on a 0.4 mm nozzle at 0.2 mm layers allows 150 mm/s, TPU's 3.2 allows 40,
+    // and 0.5 on a 1.0 mm nozzle at 0.4 mm layers allows 1.
+    const Row rows[] = {
+        {"unknown limit", def, 0.4f, 0.0f, 300.0f, false, false, 80, 50, 25, 0, ""},
+        {"raised to the limit", def, 0.4f, 12.0f, 300.0f, true, false, 150, 50, 25, -1,
+         " SLOW_VELOCITY=25 MEDIUM_VELOCITY=50 FAST_VELOCITY=150"},
+        {"capped by max_velocity", def, 0.4f, 12.0f, 100.0f, true, false, 100, 0, 0, 0, nullptr},
+        {"no max_velocity, never raised", def, 0.4f, 100.0f, 0.0f, false, false, 80, 0, 0, 0, ""},
+        {"no max_velocity, lowered", def, 0.4f, 5.0f, 0.0f, true, true, 62, 0, 0, 0, nullptr},
+        {"too low for slow < medium < fast", thick, 1.0f, 0.5f, 300.0f, false, true, 80, 0, 0, 0,
+         ""},
+        {"config over the limit", def, 0.4f, 5.0f, 300.0f, true, true, 62, 0, 0, 1, nullptr},
+        {"under the medium velocity", def, 0.4f, 3.2f, 300.0f, true, true, 40, 25, 12, 0,
+         " SLOW_VELOCITY=12 MEDIUM_VELOCITY=25 FAST_VELOCITY=40"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto plan = plan_tower(row.config, row.nozzle, row.limit, row.max_velocity);
+        CHECK(plan.changed == row.changed);
+        CHECK(plan.config_over_limit == row.over);
+        CHECK(plan.config.fast_velocity_mm_s == row.fast);
+        if (row.medium > 0) {
+            CHECK(plan.config.medium_velocity_mm_s == row.medium);
+            CHECK(plan.config.slow_velocity_mm_s == row.slow);
+        }
+        if (row.changed) {
+            CHECK(plan.flow_mm3_s <= row.limit + 1e-3f);
+        }
+        if (row.time != 0) {
+            CHECK((plan.seconds - helix::pa::tower_seconds(def, 0.4f)) * row.time > 0);
+        }
+        if (row.params) {
+            CHECK(helix::pa::tower_velocity_params(plan) == row.params);
+        }
+    }
+    CHECK(plan_tower(def, 0.4f, 0.0f, 300.0f).flow_mm3_s == Catch::Approx(6.4f));
+    CHECK(plan_tower(def, 0.4f, 5.0f, 300.0f).config_flow_mm3_s == Catch::Approx(6.4f));
     // At exactly the limit nothing is over.
-    CHECK_FALSE(plan_tower(PaTestConfig{}, 0.4f, 6.4f, 300.0f).config_over_limit);
-}
-
-TEST_CASE("A limit below the medium velocity scales medium and slow down with fast",
-          "[pa_tower_plan]") {
-    // TPU's 3.2 mm³/s allows 40 mm/s, under the config's medium 50.
-    const auto plan = plan_tower(PaTestConfig{}, 0.4f, 3.2f, 300.0f);
-    CHECK(plan.config.fast_velocity_mm_s == 40.0f);
-    CHECK(plan.config.medium_velocity_mm_s == 25.0f);
-    CHECK(plan.config.slow_velocity_mm_s == 12.0f);
-    CHECK(helix::pa::tower_velocity_params(plan) ==
-          " SLOW_VELOCITY=12 MEDIUM_VELOCITY=25 FAST_VELOCITY=40");
+    CHECK_FALSE(plan_tower(def, 0.4f, 6.4f, 300.0f).config_over_limit);
 
     // A ratio whole mm/s would collapse still keeps slow < medium < fast.
     PaTestConfig tight;
@@ -131,36 +114,48 @@ TEST_CASE("Discovery reads the tower's knobs, the firmware's defaults filling th
 }
 
 TEST_CASE("The classic tower's walls slow to fit the limit", "[pa_tower_plan]") {
-    helix::pa::TestPrintParams p;
-    p.nozzle_diameter_mm = 0.4f;
-    // Unknown limit: nothing changes.
-    CHECK_FALSE(helix::pa::hold_to_flow_limit(p));
-    CHECK(p.wall_speed_mm_s == 100.0f);
+    // 100 mm/s x 0.2 mm x 0.45 mm needs 9 mm³/s.
+    struct Row {
+        float limit; // 0: unknown
+        bool over;
+        float wall;        // 0: not checked
+        bool first_slowed; // below the usual 25 mm/s
+    };
+    for (const Row row : {Row{0.0f, false, 100.0f, false}, Row{12.0f, false, 100.0f, false},
+                          Row{5.0f, true, 55.0f, false},
+                          // No whole speed fits: still counted as over, and nothing changes.
+                          Row{0.05f, true, 100.0f, false}, Row{2.0f, true, 0.0f, true}}) {
+        CAPTURE(row.limit);
+        helix::pa::TestPrintParams p;
+        p.nozzle_diameter_mm = 0.4f;
+        p.max_flow_mm3_s = row.limit;
+        CHECK(helix::pa::hold_to_flow_limit(p) == row.over);
+        if (row.wall > 0) {
+            CHECK(p.wall_speed_mm_s == row.wall);
+        }
+        if (row.limit >= 2.0f) {
+            CHECK(helix::pa::wall_flow_mm3_s(p) <= row.limit + 1e-3f);
+            CHECK((p.first_layer_speed_mm_s < 25.0f) == row.first_slowed);
+        }
+        if (row.limit == 12.0f) {
+            CHECK(helix::pa::wall_flow_mm3_s(p) == Catch::Approx(9.0f));
+        }
+    }
+}
 
-    // 100 mm/s x 0.2 mm x 0.45 mm needs 9 mm³/s: a 12 mm³/s limit allows it.
-    p.max_flow_mm3_s = 12.0f;
-    CHECK(helix::pa::wall_flow_mm3_s(p) == Catch::Approx(9.0f));
-    CHECK_FALSE(helix::pa::hold_to_flow_limit(p));
-    CHECK(p.wall_speed_mm_s == 100.0f);
+TEST_CASE("The firmware tower's footprint comes from [pa_test] when it sets both",
+          "[pa_tower_plan][pa_nonlinear][pa_tower_layout]") {
+    helix::PrinterDiscovery hw;
+    hw.parse_pa_test_size(nlohmann::json{{"pa_test", {{"size_x", 60.0}, {"size_y", 45.0}}}});
+    REQUIRE(hw.pa_test_size_mm().has_value());
+    CHECK(hw.pa_test_size_mm()->first == Catch::Approx(60.0f));
+    CHECK(hw.pa_test_size_mm()->second == Catch::Approx(45.0f));
 
-    // 5 mm³/s does not: the walls drop to 55 mm/s, the first layer stays at 25.
-    p.max_flow_mm3_s = 5.0f;
-    CHECK(helix::pa::hold_to_flow_limit(p));
-    CHECK(p.wall_speed_mm_s == 55.0f);
-    CHECK(helix::pa::wall_flow_mm3_s(p) <= 5.0f + 1e-3f);
-    CHECK(p.first_layer_speed_mm_s == 25.0f);
-
-    // A limit no whole speed fits still counts as over, and changes nothing.
-    helix::pa::TestPrintParams tiny;
-    tiny.nozzle_diameter_mm = 0.4f;
-    tiny.max_flow_mm3_s = 0.05f;
-    CHECK(helix::pa::hold_to_flow_limit(tiny));
-    CHECK(tiny.wall_speed_mm_s == 100.0f);
-
-    // TPU's 2 mm³/s also slows the first layer.
-    helix::pa::TestPrintParams tpu;
-    tpu.nozzle_diameter_mm = 0.4f;
-    tpu.max_flow_mm3_s = 2.0f;
-    CHECK(helix::pa::hold_to_flow_limit(tpu));
-    CHECK(tpu.first_layer_speed_mm_s < 25.0f);
+    // One size alone, or none, leaves the firmware's default.
+    for (const char* config :
+         {R"({"pa_test":{"size_x":60.0}})", R"({"pa_test":{"size_x":0.0,"size_y":0.0}})", "{}"}) {
+        CAPTURE(config);
+        hw.parse_pa_test_size(nlohmann::json::parse(config, nullptr, false));
+        CHECK_FALSE(hw.pa_test_size_mm().has_value());
+    }
 }

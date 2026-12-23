@@ -29,12 +29,14 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "audio_settings_manager.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
 
 #include <lvgl.h>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -116,91 +118,48 @@ struct SafetyDropdownFixture : public LVGLUITestFixture {
 
 TEST_CASE_METHOD(SafetyDropdownFixture, "Safety dropdown rows show the persisted selection",
                  "[settings][safety][dropdown][binding]") {
-    SECTION("escalation timeout opens on the saved index") {
-        // 2 = "60 seconds". Index 0 is what an unbound dropdown reports, so the
-        // value under test must not be 0.
-        lv_subject_set_int(timeout_, 2);
-        build();
-        CHECK(row_selection(root_, "row_cancel_escalation_timeout") == 2u);
-    }
-
-    SECTION("minimum toast severity opens on the saved index") {
-        // 2 = "Errors only".
-        lv_subject_set_int(severity_, 2);
-        build();
-        CHECK(row_selection(root_, "row_min_toast_severity") == 2u);
-    }
-
-    SECTION("both rows bind independently") {
-        lv_subject_set_int(timeout_, 3);
-        lv_subject_set_int(severity_, 1);
-        build();
-        CHECK(row_selection(root_, "row_cancel_escalation_timeout") == 3u);
-        CHECK(row_selection(root_, "row_min_toast_severity") == 1u);
-    }
-
-    SECTION("the binding stays live after the tree is built") {
-        // A one-shot seed would pass the cases above and fail this one: the
-        // manager's setters write the subject, so anything changing a setting
-        // from elsewhere has to move the row.
-        lv_subject_set_int(timeout_, 0);
-        build();
-        REQUIRE(row_selection(root_, "row_cancel_escalation_timeout") == 0u);
-
-        lv_subject_set_int(timeout_, 3);
-        process_lvgl(10);
-        CHECK(row_selection(root_, "row_cancel_escalation_timeout") == 3u);
-    }
-
-    SECTION("a subject past the end of the list selects the last option") {
-        // lv_dropdown_set_selected() supplies this clamp; the case pins it as
-        // part of the binding's contract so a future hand-rolled index
-        // calculation cannot quietly index past a four-option row.
-        lv_subject_set_int(timeout_, 99);
-        build();
-        CHECK(row_selection(root_, "row_cancel_escalation_timeout") == 3u);
-    }
-
-    SECTION("a negative subject leaves the row alone") {
-        // -1 is the usual spelling of "unset". Widening it would wrap to a huge
-        // index and clamp to the LAST option, which reads as a real choice the
-        // user never made, so the binding declines to move the widget at all.
-        lv_subject_set_int(timeout_, 2);
-        build();
-        REQUIRE(row_selection(root_, "row_cancel_escalation_timeout") == 2u);
-
-        lv_subject_set_int(timeout_, -1);
-        process_lvgl(10);
-        CHECK(row_selection(root_, "row_cancel_escalation_timeout") == 2u);
-    }
-
-    SECTION("completion alert opens on its own saved index") {
-        // 1 = "Notification". The neighbours hold other values, so a subject name
-        // leaking across rows would show up as a 3 or a 2.
-        lv_subject_set_int(timeout_, 3);
-        lv_subject_set_int(severity_, 2);
-        lv_subject_set_int(completion_, 1);
-        build();
-        CHECK(row_selection(root_, "row_completion_alert") == 1u);
-    }
+    // Three different values, none 0 (what an unbound dropdown reads), so a subject
+    // name leaking across rows shows.
+    lv_subject_set_int(timeout_, 3);
+    lv_subject_set_int(severity_, 2);
+    lv_subject_set_int(completion_, 1);
+    build();
+    CHECK(row_selection(root_, "row_cancel_escalation_timeout") == 3u);
+    CHECK(row_selection(root_, "row_min_toast_severity") == 2u);
+    CHECK(row_selection(root_, "row_completion_alert") == 1u);
 }
 
-TEST_CASE_METHOD(SafetyDropdownFixture, "Safety e-stop toggle follows its persisted subject",
-                 "[settings][safety][binding]") {
-    lv_subject_t* estop = require_subject("settings_estop_confirm");
-    const int saved = lv_subject_get_int(estop);
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "setting_dropdown_row shows the bound selection of a bound option list",
+                 "[setting_dropdown_row][web_setup]") {
+    // Static: the XML registry keeps the pointers after the test.
+    static char buf[64];
+    static helix::Subject options;
+    static helix::Subject selected;
+    options.init_string(buf, "alpha\nbeta\ngamma");
+    selected.init_int(2);
+    lv_xml_register_subject(nullptr, "test_dd_options", &options);
+    lv_xml_register_subject(nullptr, "test_dd_selected", &selected);
 
-    lv_subject_set_int(estop, 0);
-    build();
-    lv_obj_t* row = lv_obj_find_by_name(root_, "row_estop_confirm");
+    const char* attrs[] = {"name",          "row_test",         "label",
+                           "Pick",          "bind_options",     "test_dd_options",
+                           "bind_selected", "test_dd_selected", nullptr};
+    auto* row =
+        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "setting_dropdown_row", attrs));
     REQUIRE(row != nullptr);
-    lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
-    REQUIRE(toggle != nullptr);
-    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+    lv_obj_t* dd = lv_obj_find_by_name(row, "dropdown");
+    REQUIRE(dd != nullptr);
+    CHECK(lv_dropdown_get_option_count(dd) == 3);
+    // Selected at creation, not reset by the list arriving after it.
+    CHECK(lv_dropdown_get_selected(dd) == 2);
 
-    lv_subject_set_int(estop, 1);
-    process_lvgl(10);
-    CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+    // A new list keeps the selection; a new selection moves it.
+    lv_subject_set_string(&options, "alpha\nbeta\ngamma\ndelta");
+    CHECK(lv_dropdown_get_option_count(dd) == 4);
+    CHECK(lv_dropdown_get_selected(dd) == 2);
+    lv_subject_set_int(&selected, 3);
+    CHECK(lv_dropdown_get_selected(dd) == 3);
 
-    lv_subject_set_int(estop, saved);
+    lv_obj_delete(row);
+    helix::ui::UpdateQueue::instance().drain();
 }

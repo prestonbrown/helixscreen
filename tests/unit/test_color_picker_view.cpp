@@ -96,60 +96,29 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: each palette builds its grid",
     }
 }
 
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a small screen shows four filament rows",
-                 "[color_picker]") {
-    const auto& full = helix::color_palette(ColorPalette::Filament);
-    for (auto size : {UiBreakpoint::Micro, UiBreakpoint::Tiny}) {
-        helix::test::ScopedBreakpoint bp(size);
-        INFO("breakpoint " << to_int(size));
-        attach(0x123456);
-        CHECK(grid_cells(view.root()) == 40);
-        // Row 1 keeps the grays and row 3 the vivid tone: full rows 1 and 4.
-        view.pick_cell(9);
-        CHECK(view.color() == full[9]);
-        view.pick_cell(25);
-        CHECK(view.color() == full[35]);
-        CHECK(subject_int("color_picker_cell_selected") == 25);
-        view.detach();
-    }
-    helix::test::ScopedBreakpoint bp(UiBreakpoint::Tiny);
-    ColorPickerConfig led;
-    led.palette = ColorPalette::Led;
-    attach(0x123456, led);
-    CHECK(grid_cells(view.root()) ==
-          static_cast<int>(helix::color_palette(ColorPalette::Led).size()));
-}
-
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a grid tap picks the cell and rings it",
-                 "[color_picker]") {
-    attach(0x123456);
-    CHECK(subject_int("color_picker_cell_selected") == -1);
-    view.pick_cell(31);
-    const uint32_t expected = helix::color_palette(ColorPalette::Filament)[31];
-    CHECK(view.color() == expected);
-    CHECK(changes == std::vector<uint32_t>{expected});
-    CHECK(subject_int("color_picker_cell_selected") == 31);
-    char hex[16];
-    std::snprintf(hex, sizeof(hex), "#%06X", expected);
-    CHECK(subject_string("color_picker_hex") == hex);
-}
-
 TEST_CASE_METHOD(PickerFixture,
-                 "ColorPickerView: taps on its own widgets reach it through their XML callbacks",
+                 "ColorPickerView: its own widgets pick a cell, edit HSV and type a color",
                  "[color_picker]") {
     ColorPickerConfig cfg;
     cfg.tabs_in_body = true;
-    attach(0xFF0000, cfg);
+    attach(0x123456, cfg);
     auto click = [&](const char* name) {
         lv_obj_t* w = named(view.root(), name);
         INFO(name);
         REQUIRE(w != nullptr);
         lv_obj_send_event(w, LV_EVENT_CLICKED, nullptr);
     };
+    CHECK(subject_int("color_picker_cell_selected") == -1);
 
     // A grid cell: the first row's second cell is palette entry 1.
     click("color_picker_cell_1");
-    CHECK(view.color() == helix::color_palette(ColorPalette::Filament)[1]);
+    const uint32_t picked = helix::color_palette(ColorPalette::Filament)[1];
+    CHECK(view.color() == picked);
+    CHECK(changes == std::vector<uint32_t>{picked});
+    CHECK(subject_int("color_picker_cell_selected") == 1);
+    char hex[16];
+    std::snprintf(hex, sizeof(hex), "#%06X", picked);
+    CHECK(subject_string("color_picker_hex") == hex);
 
     // The Grid | Sliders switch, then a stepper.
     click("cp_tab_sliders");
@@ -157,6 +126,13 @@ TEST_CASE_METHOD(PickerFixture,
     view.set_color(0xFF0000);
     lv_obj_send_event(named(view.root(), "cp_h_minus"), LV_EVENT_PRESSED, nullptr);
     CHECK(subject_int("color_picker_hue") == 358);
+    CHECK(subject_string("color_picker_hue_text") == "358\xC2\xB0");
+
+    // A drag writes the slider's bound subject; the view follows it.
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "color_picker_hue"), 240);
+    view.slider_changed(HsvChannel::Hue);
+    CHECK(view.color() == 0x0000FF);
+    CHECK(changes.back() == 0x0000FF);
 
     // The hex keypad: open, six digits, OK.
     click("cp_hex_button");
@@ -193,32 +169,7 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a picker attached on top hands
     CHECK(subject_string("color_picker_hex") == hex);
 }
 
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: set_color shows a color without reporting it",
-                 "[color_picker]") {
-    attach(0x123456);
-    view.set_color(0xFFFFFF);
-    CHECK(view.color() == 0xFFFFFF);
-    CHECK(changes.empty());
-    CHECK(subject_int("color_picker_cell_selected") == 0);
-}
-
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: sliders and steppers edit HSV",
-                 "[color_picker]") {
-    attach(0xFF0000);
-    view.set_tab(ColorPickerView::Tab::Sliders);
-    CHECK(subject_int("color_picker_tab") == 1);
-    view.step(HsvChannel::Hue, -1);
-    CHECK(subject_int("color_picker_hue") == 358);
-    CHECK(subject_string("color_picker_hue_text") == "358\xC2\xB0");
-
-    // A drag writes the slider's bound subject; the view follows it.
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "color_picker_hue"), 240);
-    view.slider_changed(HsvChannel::Hue);
-    CHECK(view.color() == 0x0000FF);
-    CHECK(changes.back() == 0x0000FF);
-}
-
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: the hex keypad applies six digits",
+TEST_CASE_METHOD(PickerFixture, "ColorPickerView: the hex keypad applies six digits or nothing",
                  "[color_picker]") {
     attach(0x123456);
     view.open_keypad();
@@ -243,18 +194,15 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: the hex keypad applies six dig
     CHECK(subject_int("color_picker_keypad_open") == 0);
     CHECK(view.color() == 0x1E2441);
     CHECK(changes == std::vector<uint32_t>{0x1E2441});
-}
 
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: keypad Cancel leaves the color",
-                 "[color_picker]") {
-    attach(0x123456);
+    // Cancel leaves the color.
     view.open_keypad();
     for (char c : std::string("ABCDEF")) {
         view.keypad_key(c);
     }
     view.keypad_cancel();
-    CHECK(view.color() == 0x123456);
-    CHECK(changes.empty());
+    CHECK(view.color() == 0x1E2441);
+    CHECK(changes == std::vector<uint32_t>{0x1E2441});
 }
 
 TEST_CASE_METHOD(PickerFixture, "ColorPickerView: the strip shows recents and picks from them",
@@ -413,7 +361,8 @@ TEST_CASE_METHOD(PickerFixture, "LED picker: Done keeps the color and adds it to
           ColorRecents::seed(ColorRecents::Kind::Filament));
 }
 
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: each attach starts opaque",
+TEST_CASE_METHOD(PickerFixture,
+                 "ColorPickerView: translucency resets on attach and its name goes at teardown",
                  "[color_picker][translucent]") {
     attach(0xE8E8FF);
     view.set_translucent(true);
@@ -423,12 +372,7 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: each attach starts opaque",
     attach(0x2266AA);
     CHECK_FALSE(view.translucent());
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "color_picker_translucent")) == 0);
-}
 
-TEST_CASE_METHOD(PickerFixture,
-                 "ColorPickerView: teardown withdraws the readout's translucency name",
-                 "[color_picker][translucent]") {
-    attach(0xE8E8FF);
     view.detach();
     REQUIRE(lv_xml_get_subject(nullptr, "color_picker_translucent") != nullptr);
     REQUIRE(StaticSubjectRegistry::instance().deinit_one("ColorPickerView"));

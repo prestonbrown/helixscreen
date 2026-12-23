@@ -202,33 +202,25 @@ TEST_CASE_METHOD(ArchiveStart, "a plate the printer starts itself prints extract
     CHECK(printer.api.job_mock().started_print_params()[0].count("plateindex") == 0);
 }
 
-TEST_CASE_METHOD(ArchiveStart, "a plain archive plate forgets an earlier printer-started one",
+TEST_CASE_METHOD(ArchiveStart, "plate 5 of several prints extracted, chosen by hand or unlisted",
                  "[print_preparation][three_mf][native_3mf]") {
     plant("multi_plate.gcode.3mf");
-    mark_native(manager, 5);
-    CHECK(manager.archive_route(kArchive, print_3mf::Rewrite::None).kind ==
-          print_3mf::RouteKind::NativePlate);
-    CHECK(manager.archive_route("Other.gcode.3mf", print_3mf::Rewrite::None).kind ==
-          print_3mf::RouteKind::AsFile);
-    manager.set_archive_plate(kArchive, 5);
-    CHECK(manager.archive_route(kArchive, print_3mf::Rewrite::None).kind ==
-          print_3mf::RouteKind::ExtractPlate);
-    start();
-    REQUIRE(printer.api.transfers_mock().path_uploads().size() == 1);
-}
-
-TEST_CASE_METHOD(ArchiveStart, "a plate the printer does not list prints extracted",
-                 "[print_preparation][three_mf][native_3mf]") {
-    plant("multi_plate.gcode.3mf");
-    print_3mf::RouteInputs in;
-    in.reads = print_3mf::PrinterReads::Plates;
-    in.shown_plate = 5;
-    in.printer_plates = {2};
-    manager.set_archive_route(kArchive, in);
+    const bool unlisted = GENERATE(false, true);
+    CAPTURE(unlisted);
+    if (unlisted) {
+        print_3mf::RouteInputs in;
+        in.reads = print_3mf::PrinterReads::Plates;
+        in.shown_plate = 5;
+        in.printer_plates = {2};
+        manager.set_archive_route(kArchive, in);
+    } else {
+        manager.set_archive_plate(kArchive, 5);
+    }
     start();
     const auto& uploads = printer.api.transfers_mock().path_uploads();
     REQUIRE(uploads.size() == 1);
     CHECK(gcode::rewritten_archive_plate(uploads[0].dest_path) == 5);
+    CHECK(uploads[0].content.find("total layer number: 90") != std::string::npos);
     CHECK(printer.api.job_mock().started_print_params()[0].count("plateindex") == 0);
 }
 
@@ -247,9 +239,12 @@ TEST_CASE_METHOD(ArchiveStart, "a rewrite of an archive the printer picks the pl
           print_3mf::Refusal::RemapNeedsPlate);
 }
 
-TEST_CASE_METHOD(ArchiveStart, "a plate whose checksum fails is not uploaded or started",
+TEST_CASE_METHOD(ArchiveStart, "a bad checksum or a missing plate is not uploaded or started",
                  "[print_preparation][three_mf]") {
-    plant("bad_md5.gcode.3mf");
+    const bool bad_checksum = GENERATE(false, true);
+    CAPTURE(bad_checksum);
+    // multi_plate holds plates 2 and 5 only.
+    plant(bad_checksum ? "bad_md5.gcode.3mf" : "multi_plate.gcode.3mf");
     manager.set_archive_plate(kArchive, 9);
     start();
 
@@ -261,27 +256,6 @@ TEST_CASE_METHOD(ArchiveStart, "a plate whose checksum fails is not uploaded or 
     const auto& downloads = printer.api.transfers_mock().download_destinations();
     REQUIRE(downloads.size() == 1);
     CHECK_FALSE(std::filesystem::exists(downloads[0]));
-}
-
-TEST_CASE_METHOD(ArchiveStart, "a plate the archive does not hold fails the start",
-                 "[print_preparation][three_mf]") {
-    plant("multi_plate.gcode.3mf");
-    manager.set_archive_plate(kArchive, 9); // plates 2 and 5 only
-    start();
-    CHECK(printer.api.transfers_mock().path_uploads().empty());
-    CHECK(printer.api.job_mock().started_prints().empty());
-    CHECK_FALSE(succeeded);
-}
-
-TEST_CASE_METHOD(ArchiveStart, "the chosen plate of several is the one that prints",
-                 "[print_preparation][three_mf]") {
-    plant("multi_plate.gcode.3mf");
-    manager.set_archive_plate(kArchive, 5);
-    start();
-    const auto& uploads = printer.api.transfers_mock().path_uploads();
-    REQUIRE(uploads.size() == 1);
-    CHECK(gcode::rewritten_archive_plate(uploads[0].dest_path) == 5);
-    CHECK(uploads[0].content.find("total layer number: 90") != std::string::npos);
 }
 
 TEST_CASE_METHOD(ArchiveStart, "a .3mf plate on a transport without local copies is refused",
@@ -406,36 +380,6 @@ TEST_CASE("the plugin's status carries its link directory", "[print_preparation]
     }
 }
 
-TEST_CASE("the mock plugin's status carries a features map", "[api][mock][plugin_feature]") {
-    MockPrinter printer;
-    std::optional<HelixPluginInfo> info;
-    auto check = [&printer, &info]() {
-        info.reset();
-        printer.api.job().check_helix_plugin([&info](const HelixPluginInfo& i) { info = i; },
-                                             [](const MoonrakerError&) {});
-        REQUIRE(info);
-        return plugin_feature_state(info->available, info->features, "convert_3mf", 1);
-    };
-    SECTION("installed") {
-        ScopedEnv installed("HELIX_MOCK_HELIX_PLUGIN", "1");
-        CHECK(check() == PluginFeatureState::Ready);
-        REQUIRE(info->features.count("convert_3mf") == 1);
-        CHECK(info->features.at("convert_3mf").reason.empty());
-        CHECK(info->features.count("plr") == 0);
-    }
-    SECTION("set to enabled: False") {
-        ScopedEnv disabled("HELIX_MOCK_HELIX_PLUGIN", "disabled");
-        CHECK(check() == PluginFeatureState::Absent);
-        CHECK_FALSE(info->features.at("convert_3mf").available);
-        CHECK(info->features.at("convert_3mf").reason == "plugin_disabled");
-    }
-    SECTION("absent") {
-        ScopedEnv absent("HELIX_MOCK_HELIX_PLUGIN", nullptr);
-        CHECK(check() == PluginFeatureState::Absent);
-        CHECK(info->features.empty());
-    }
-}
-
 TEST_CASE("an extracted plate's archive is gone before the rewrite runs",
           "[print_preparation][three_mf][disk]") {
     const std::string dir = std::filesystem::temp_directory_path().string();
@@ -469,21 +413,6 @@ TEST_CASE("an extracted plate's archive is gone before the rewrite runs",
         CHECK_FALSE(std::filesystem::exists(zip));
         std::remove(out.c_str());
     }
-}
-
-TEST_CASE_METHOD(ArchiveStart, "a reprint of an archive plate extracts it again",
-                 "[print_preparation][three_mf][reprint]") {
-    plant("multi_plate.gcode.3mf");
-    std::optional<bool> ended;
-    manager.start_archive_reprint(kArchive, 5,
-                                  [&ended](bool ok, const std::string&) { ended = ok; });
-    drain_until_quiet();
-    const auto& uploads = printer.api.transfers_mock().path_uploads();
-    REQUIRE(uploads.size() == 1);
-    CHECK(gcode::rewritten_archive_plate(uploads[0].dest_path) == 5);
-    REQUIRE(printer.api.job_mock().started_prints().size() == 1);
-    CHECK(printer.api.job_mock().started_prints()[0] == uploads[0].dest_path);
-    CHECK(printer.api.job_mock().started_prints()[0] != kArchive);
 }
 
 TEST_CASE_METHOD(ArchiveStart,

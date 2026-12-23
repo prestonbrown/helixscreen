@@ -30,14 +30,15 @@ void write(const fs::path& p, const std::string& s) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "watcher reloads a plugin whose files changed",
+TEST_CASE_METHOD(LVGLTestFixture, "watcher reloads, adds and removes plugins as the dir changes",
                  "[plugin][watcher]") {
     TempDir tmp;
     copy_fixture(tmp.path, "hello");
-    HostRig rig(enabled("hello", {"gcode"}));
+    HostRig rig(enabled_all({{"hello", {"gcode"}}, {"widget-demo", {}}}));
     rig.host->load_from(tmp.path.string());
     LuaRuntime* before = rig.host->runtime("hello");
     REQUIRE(before != nullptr);
+    REQUIRE(rig.info("widget-demo") == nullptr);
     PluginDirWatcher watcher(*rig.host, tmp.path.string());
 
     watcher.poll_now();
@@ -59,39 +60,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "watcher reloads a plugin whose files changed"
     lua_getglobal(after->state(), "reloaded");
     CHECK((lua_isboolean(after->state(), -1) && lua_toboolean(after->state(), -1)));
     lua_pop(after->state(), 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "watcher adds a plugin that appears in the dir",
-                 "[plugin][watcher]") {
-    TempDir tmp;
-    copy_fixture(tmp.path, "hello");
-    HostRig rig(enabled_all({{"hello", {"gcode"}}, {"widget-demo", {}}}));
-    rig.host->load_from(tmp.path.string());
-    REQUIRE(rig.info("hello") != nullptr);
-    REQUIRE(rig.info("widget-demo") == nullptr);
-    PluginDirWatcher watcher(*rig.host, tmp.path.string());
 
     copy_fixture(tmp.path, "widget-demo");
     watcher.poll_now();
     drain();
-
     CHECK(rig.info("widget-demo") != nullptr);
     CHECK(rig.host->runtime("widget-demo") != nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "watcher removes a plugin deleted from the dir",
-                 "[plugin][watcher]") {
-    TempDir tmp;
-    copy_fixture(tmp.path, "hello");
-    HostRig rig(enabled("hello", {"gcode"}));
-    rig.host->load_from(tmp.path.string());
-    REQUIRE(rig.info("hello") != nullptr);
-    PluginDirWatcher watcher(*rig.host, tmp.path.string());
 
     fs::remove_all(tmp.path / "hello");
     watcher.poll_now();
     drain();
-
     CHECK(rig.info("hello") == nullptr);
     CHECK(rig.host->runtime("hello") == nullptr);
 }

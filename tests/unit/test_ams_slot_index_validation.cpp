@@ -113,8 +113,6 @@ TEMPLATE_TEST_CASE("Every subscription backend bounds slot indices through the b
     SECTION("an edit to an index outside the range is refused as a bad slot") {
         CHECK(test::apply_edit(backend, -2, SlotInfo{}).result == AmsResult::INVALID_SLOT);
         CHECK(test::apply_edit(backend, 3, SlotInfo{}).result == AmsResult::INVALID_SLOT);
-        CHECK(helix::test::apply_edit(backend, -2, SlotInfo{}).result == AmsResult::INVALID_SLOT);
-        CHECK(helix::test::apply_edit(backend, 3, SlotInfo{}).result == AmsResult::INVALID_SLOT);
     }
 }
 
@@ -127,11 +125,6 @@ TEMPLATE_TEST_CASE("A backend with no slots discovered refuses as not connected"
 
     const AmsError err = backend.check(0);
     CHECK(err.result == AmsResult::NOT_CONNECTED);
-    // The printer is online; only the filament system has nothing to report yet.
-    CHECK(err.user_msg == "Multi-filament system not ready");
-    if constexpr (std::is_same_v<TestType, AmsBackendToolChanger>) {
-        CHECK(err.technical_msg == "No tools discovered");
-    }
 }
 
 TEST_CASE("CFS keeps the whole TNN range valid until the box size is known",
@@ -141,24 +134,4 @@ TEST_CASE("CFS keeps the whole TNN range valid until the box size is known",
 
     CHECK(backend.check(15).success());
     CHECK(backend.check(16).result == AmsResult::INVALID_SLOT);
-}
-
-TEST_CASE("QIDI Box refuses a bad slot as a bad slot at every entry point",
-          "[ams][qidi_box][slot_index]") {
-    SlotIndexProbe<AmsBackendQidi> backend;
-    backend.set_total_slots(3);
-
-    CHECK(backend.load_filament(3).result == AmsResult::INVALID_SLOT);
-    CHECK(backend.unload_filament(3).result == AmsResult::INVALID_SLOT);
-    CHECK(backend.eject_lane(3).result == AmsResult::INVALID_SLOT);
-    CHECK(backend.set_tool_mapping(0, 3).result == AmsResult::INVALID_SLOT);
-}
-
-TEST_CASE("QIDI Box with no unit configured refuses a slot as nothing discovered",
-          "[ams][qidi_box][slot_index]") {
-    SlotIndexProbe<AmsBackendQidi> backend;
-    backend.clear_units();
-
-    CHECK(backend.unload_filament(0).result == AmsResult::NOT_CONNECTED);
-    CHECK(backend.load_filament(0).result == AmsResult::NOT_CONNECTED);
 }

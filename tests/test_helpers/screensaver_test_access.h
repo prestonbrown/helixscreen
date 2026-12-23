@@ -166,33 +166,6 @@ using helix::ui::SimSaverTestAccess;
 
 class FlyingToasterScreensaverTestAccess {
   public:
-    struct Sprite {
-        lv_obj_t* img;
-        bool is_toaster;
-        int32_t start_x;
-        int32_t start_y;
-        int32_t fly_ms;
-        int32_t delay_ms;
-    };
-
-    static std::vector<Sprite> sprites(const FlyingToasterScreensaver& ss) {
-        std::vector<Sprite> out;
-        for (const auto& obj : ss.m_objects) {
-            out.push_back(
-                {obj.img, obj.is_toaster, obj.start_x, obj.start_y, obj.fly_ms, obj.delay_ms});
-        }
-        return out;
-    }
-
-    static bool frames_decoded(const FlyingToasterScreensaver& ss) {
-        for (const auto* buf : ss.m_decoded_frames) {
-            if (!buf) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /// Index of the wing frame `img` shows, or -1 when it shows none of them (toast).
     static int frame_of(const FlyingToasterScreensaver& ss, lv_obj_t* img) {
         const void* src = lv_image_get_src(img);

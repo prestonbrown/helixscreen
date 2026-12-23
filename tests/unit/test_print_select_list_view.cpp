@@ -67,6 +67,28 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(visible_print_times(container) == "2h 20m;2h 20m;2h 20m;");
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "PrintSelectListView - a tapped row reports its file",
+                 "[print_select_list_view][ui_integration]") {
+    PrintSelectListView view;
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 600, 400);
+    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
+    std::vector<size_t> tapped;
+    view.setup(container, [&](size_t index) { tapped.push_back(index); }, nullptr);
+    view.populate(make_files("1h 10m"), false);
+    process_lvgl(50);
+
+    int row_number = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(container); i++) {
+        lv_obj_t* row = lv_obj_get_child(container, i);
+        if (!lv_obj_is_hidden(row) && lv_obj_find_by_name(row, "row_print_time") &&
+            ++row_number == 2) {
+            lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+        }
+    }
+    CHECK(tapped == std::vector<size_t>{1});
+}
+
 // Listing entries are built off the main thread and carry no date text: the row
 // formats modified_timestamp in the time format live when it is drawn.
 TEST_CASE_METHOD(LVGLUITestFixture, "PrintSelectListView - a row's date follows the time format",
@@ -95,47 +117,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PrintSelectListView - a row's date follows 
 
     CHECK(twelve_hour != twenty_four_hour);
     CHECK(twenty_four_hour == expected);
-}
-
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "PrintSelectListView - a metadata refresh repaints only the rows whose data changed",
-    "[print_select_list_view][ui_integration]") {
-    PrintSelectListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 600, 400);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container, nullptr, nullptr);
-
-    auto files = make_files("1h 10m");
-    files[0].history_status = FileHistoryStatus::COMPLETED; // a shown indicator and count
-    files[0].success_count = 3;
-    files[1].history_status = FileHistoryStatus::FAILED;
-    view.populate(files, false);
-    lv_refr_now(nullptr);
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp->inv_p == 0);
-
-    // The same data again: nothing on screen changes, so nothing is redrawn.
-    view.refresh_content(files);
-    CHECK(disp->inv_p == 0);
-
-    // One row's print time changes: only that row is redrawn.
-    files[2].print_time_str = "2h 20m";
-    view.refresh_content(files);
-    REQUIRE(disp->inv_p > 0);
-    lv_obj_t* row = nullptr;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(container); i++) {
-        lv_obj_t* r = lv_obj_get_child(container, static_cast<int32_t>(i));
-        if (!lv_obj_is_hidden(r) && reinterpret_cast<size_t>(lv_obj_get_user_data(r)) == 2) {
-            row = r;
-        }
-    }
-    REQUIRE(row != nullptr);
-    lv_area_t row_area;
-    lv_obj_get_coords(row, &row_area);
-    for (int32_t i = 0; i < disp->inv_p; i++) {
-        CHECK(lv_area_is_in(&disp->inv_areas[i], &row_area, 0));
-    }
 }

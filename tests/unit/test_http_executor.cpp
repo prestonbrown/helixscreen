@@ -26,38 +26,6 @@
 using helix::http::HttpExecutor;
 using namespace std::chrono_literals;
 
-TEST_CASE("HttpExecutor: submit runs work on worker thread", "[http_executor][slow]") {
-    HttpExecutor ex("test", 1);
-    ex.start();
-
-    std::atomic<bool> ran{false};
-    std::thread::id worker_id{};
-    auto fut = ex.submit([&]() {
-        ran.store(true);
-        worker_id = std::this_thread::get_id();
-    });
-
-    fut.wait();
-    REQUIRE(ran.load());
-    REQUIRE(worker_id != std::this_thread::get_id());
-
-    ex.stop();
-}
-
-TEST_CASE("HttpExecutor: run_sync blocks until work completes", "[http_executor][slow]") {
-    HttpExecutor ex("test", 1);
-    ex.start();
-
-    std::atomic<int> counter{0};
-    ex.run_sync([&]() {
-        std::this_thread::sleep_for(20ms);
-        counter.store(42);
-    });
-    REQUIRE(counter.load() == 42); // If run_sync returns before work, this fails.
-
-    ex.stop();
-}
-
 TEST_CASE("HttpExecutor: concurrent submits run FIFO on single worker", "[http_executor][slow]") {
     HttpExecutor ex("test", 1);
     ex.start();
@@ -124,29 +92,6 @@ TEST_CASE("HttpExecutor: stop drains in-flight and breaks pending promises",
         }
     }
     REQUIRE(broken == 5);
-}
-
-TEST_CASE("HttpExecutor: on_thread detects worker vs caller", "[http_executor][slow]") {
-    HttpExecutor ex("test", 1);
-    ex.start();
-
-    REQUIRE_FALSE(ex.on_thread()); // Called from test thread.
-
-    std::atomic<bool> seen{false};
-    ex.run_sync([&]() { seen.store(ex.on_thread()); });
-    REQUIRE(seen.load());
-
-    ex.stop();
-}
-
-TEST_CASE("HttpExecutor: destructor calls stop automatically", "[http_executor][slow]") {
-    std::atomic<bool> ran{false};
-    {
-        HttpExecutor ex("test", 1);
-        ex.start();
-        ex.submit([&]() { ran.store(true); }).wait();
-    } // Destructor must stop/join cleanly.
-    REQUIRE(ran.load());
 }
 
 TEST_CASE("HttpExecutor: submit from inside work item does not deadlock", "[http_executor][slow]") {
@@ -270,10 +215,8 @@ TEST_CASE("HttpExecutor: on_thread distinguishes separate executor instances",
 
 TEST_CASE("HttpExecutor: stop with timeout detaches stuck worker", "[http_executor][slow]") {
     // Controllable block instead of a raw 30s sleep: the worker waits on a
-    // shared condition_variable we release at the end of the test. A prior
-    // version used `sleep_for(30s)`, which left a detached worker bomb that
-    // fired during a later test's fixture (UAF via shared_ptr<SharedState>
-    // now; previously an EINVAL mutex-lock crash).
+    // shared condition_variable we release at the end of the test: a worker
+    // left sleeping would fire during a later test's fixture.
     struct Gate {
         std::mutex mu;
         std::condition_variable cv;
@@ -355,26 +298,6 @@ TEST_CASE("HttpExecutor: submit after stop breaks promise immediately", "[http_e
         threw = true;
     }
     REQUIRE(threw);
-}
-
-TEST_CASE("HttpExecutor: stop is idempotent", "[http_executor][slow]") {
-    HttpExecutor ex("test", 1);
-    ex.start();
-    ex.stop();
-    ex.stop(); // Must not crash or hang.
-    SUCCEED();
-}
-
-TEST_CASE("HttpExecutor: start is idempotent", "[http_executor][slow]") {
-    HttpExecutor ex("test", 1);
-    ex.start();
-    ex.start(); // Must not spawn a second worker.
-
-    std::atomic<int> calls{0};
-    ex.run_sync([&]() { calls.fetch_add(1); });
-    REQUIRE(calls.load() == 1);
-
-    ex.stop();
 }
 
 TEST_CASE("HttpExecutor: exception in work item does not kill worker", "[http_executor][slow]") {

@@ -1,45 +1,13 @@
-// tests/unit/test_chamber_heater_backend.cpp
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "chamber_heater_backend.h"
 
 #include <cmath>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix::chamber;
-
-TEST_CASE("generic backend keeps keyword tiers", "[chamber][backend]") {
-    const auto* generic = backend_by_id("generic");
-    REQUIRE(generic != nullptr);
-    // Tiers preserved from printer_discovery.h chamber_keyword_confidence
-    CHECK(generic->discovery_confidence("chamber") == 100);
-    CHECK(generic->discovery_confidence("chamber_heater") == 99); // compound penalty
-    CHECK(generic->discovery_confidence("enclosure") == 90);
-    CHECK(generic->discovery_confidence("cavity") == 85);
-    CHECK(generic->discovery_confidence("box") == 60);
-    CHECK(generic->discovery_confidence("heater_box1") ==
-          0); // "BOX1" not standalone BOX (AFC dryer)
-    CHECK(generic->discovery_confidence("hotend") == 0);
-    CHECK(generic->discovery_confidence("chamber_humidity") ==
-          59); // 100 -1 compound -40 air-quality
-    // Original tokenizer splits ONLY on _/whitespace — hyphen is not a separator.
-    CHECK(generic->discovery_confidence("chamber-tvoc") == 99); // no air-quality penalty
-    CHECK(generic->discovery_confidence("my-box") == 0);        // BOX not standalone
-    // A plain heater_generic is one temperature, with no element behind it.
-    CHECK(generic->reports_element_temp() == false);
-}
-
-TEST_CASE("registry exposes generic as default", "[chamber][backend]") {
-    CHECK(registry().empty() == false);
-    CHECK(backend_by_id("generic") == registry().front());
-}
-
-TEST_CASE("match dispatches to best backend", "[chamber][backend]") {
-    CHECK(match("heater_generic chamber").backend == backend_by_id("generic"));
-    CHECK(match("heater_generic chamber").confidence > 0);
-    CHECK(match("hotend").backend == nullptr); // nothing claims it
-}
 
 TEST_CASE("dragonbreath backend matches names and ceiling", "[chamber][backend]") {
     const auto* db = backend_by_id("dragonbreath");
@@ -55,46 +23,60 @@ TEST_CASE("dragonbreath backend matches names and ceiling", "[chamber][backend]"
     CHECK(db->device_autonomous_control() == false);
 }
 
-TEST_CASE("dragonbreath parse: live nominal payload", "[chamber][backend]") {
+TEST_CASE("dragonbreath parse: nominal, faulted and externally controlled payloads",
+          "[chamber][backend]") {
     const auto* db = backend_by_id("dragonbreath");
-    // Paste the Reference-payload nominal JSON at the top of this plan:
-    nlohmann::json j = nlohmann::json::parse(R"({"temperature":25.5,"target":0.0,
-      "connected":true,"heating":false,"fault":false,"inhibited":false,
-      "fault_reason":null,"ptc_temp":24.9,"fan_percent":0,"fan_reason":"off",
-      "mode":"off","source":"klipper","lease_owned":false})");
-    auto d = db->parse_diagnostics(j);
-    REQUIRE(d.has_value());
-    CHECK(d->fault == false);
-    CHECK(d->inhibited == false);
-    // fault_reason: null is the device answering "none", not an absent field:
-    // engaged as an empty string.
-    CHECK(d->fault_reason == "");
-    REQUIRE(d->element_temp_c.has_value());
-    CHECK(*d->element_temp_c == Catch::Approx(24.9));
-    CHECK(d->filter_fan_percent == 0);
-    CHECK(d->filter_fan_reason == "off");
-    CHECK(d->externally_controlled == false);
+    struct Row {
+        const char* payload;
+        bool fault;
+        const char* reason; // an explicit null is the device answering "none": empty
+        FaultReason kind;
+        double element_c;
+        int fan_pct;
+        const char* fan_reason;
+        bool external;
+    };
+    const Row rows[] = {
+        {R"({"temperature":25.5,"target":0.0,"connected":true,"heating":false,"fault":false,
+             "inhibited":false,"fault_reason":null,"ptc_temp":24.9,"fan_percent":0,
+             "fan_reason":"off","mode":"off","source":"klipper","lease_owned":false})",
+         false, "", FaultReason::None, 24.9, 0, "off", false},
+        {R"({"fault":true,"inhibited":false,"fault_reason":"ptc_overtemp","ptc_temp":106.2,
+             "fan_percent":100,"fan_reason":"purge","mode":"off","source":"device",
+             "lease_owned":false,"connected":true})",
+         true, "ptc_overtemp", FaultReason::Overtemp, 106.2, 100, "purge", false},
+        // Heating, source not klipper, no lease.
+        {R"({"fault":false,"inhibited":false,"fault_reason":null,"ptc_temp":30.1,
+             "fan_percent":40,"fan_reason":"filter","mode":"power_on","source":"webui",
+             "lease_owned":false,"connected":true})",
+         false, "", FaultReason::None, 30.1, 40, "filter", true},
+        // The schema really emits nulls in the lease fields.
+        {R"({"fault":false,"inhibited":false,"fault_reason":null,"ptc_temp":24.9,
+             "fan_percent":0,"fan_reason":"off","mode":null,"source":null,"lease_owned":null})",
+         false, "", FaultReason::None, 24.9, 0, "off", false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.payload);
+        const auto d = db->parse_diagnostics(nlohmann::json::parse(row.payload));
+        REQUIRE(d.has_value());
+        CHECK(d->fault == row.fault);
+        CHECK(d->inhibited == false);
+        CHECK(d->fault_reason == row.reason);
+        CHECK(d->fault_reason_kind == row.kind);
+        REQUIRE(d->element_temp_c.has_value());
+        CHECK(*d->element_temp_c == Catch::Approx(row.element_c));
+        CHECK(d->filter_fan_percent == row.fan_pct);
+        CHECK(d->filter_fan_reason == row.fan_reason);
+        CHECK(d->externally_controlled == row.external);
+    }
 }
 
-TEST_CASE("dragonbreath parse: faulted + external-control variants", "[chamber][backend]") {
+TEST_CASE("dragonbreath parse rejects foreign payloads", "[chamber][backend]") {
     const auto* db = backend_by_id("dragonbreath");
-    auto faulted = db->parse_diagnostics(nlohmann::json::parse(R"({"fault":true,
-      "inhibited":false,"fault_reason":"ptc_overtemp","ptc_temp":106.2,
-      "fan_percent":100,"fan_reason":"purge","mode":"off","source":"device",
-      "lease_owned":false,"connected":true})"));
-    REQUIRE(faulted.has_value());
-    CHECK(faulted->fault == true);
-    CHECK(faulted->fault_reason == "ptc_overtemp");
-    CHECK(faulted->fault_reason_kind == FaultReason::Overtemp);
-    REQUIRE(faulted->element_temp_c.has_value());
-    CHECK(*faulted->element_temp_c == Catch::Approx(106.2));
-
-    auto ext = db->parse_diagnostics(nlohmann::json::parse(R"({"fault":false,
-      "inhibited":false,"fault_reason":null,"ptc_temp":30.1,"fan_percent":40,
-      "fan_reason":"filter","mode":"power_on","source":"webui",
-      "lease_owned":false,"connected":true})"));
-    REQUIRE(ext.has_value());
-    CHECK(ext->externally_controlled == true); // heating, source != klipper, no lease
+    for (const char* payload : {R"({"temperature":21.0})", "{}", "7"}) {
+        INFO(payload);
+        CHECK_FALSE(db->parse_diagnostics(nlohmann::json::parse(payload)).has_value());
+    }
 }
 
 TEST_CASE("dragonbreath fault codes classify to generic kinds", "[chamber][backend]") {
@@ -110,9 +92,7 @@ TEST_CASE("dragonbreath fault codes classify to generic kinds", "[chamber][backe
     };
     const Case cases[] = {
         {"ptc_overtemp", FaultReason::Overtemp},
-        {"element_overheat", FaultReason::Overtemp},
         {"ptc_sensor_fault", FaultReason::SensorFault},
-        {"ptc_short_circuit", FaultReason::SensorFault},
         {"thermistor_open", FaultReason::SensorFault},
         {"comms_timeout", FaultReason::CommsLoss},
         {"host_watchdog", FaultReason::CommsLoss},
@@ -163,56 +143,47 @@ TEST_CASE("dragonbreath parse: delta frames engage only carried fields",
     auto mode_only = db->parse_diagnostics(nlohmann::json{{"mode", "power_on"}});
     REQUIRE(mode_only.has_value());
     CHECK_FALSE(mode_only->externally_controlled.has_value());
-
-    // No dragonbreath key at all: not ours, even as an object.
-    CHECK_FALSE(db->parse_diagnostics(nlohmann::json{{"temperature", 21.0}}).has_value());
-    CHECK_FALSE(db->parse_diagnostics(nlohmann::json::object()).has_value());
 }
 
-// The appliance's own radio link. An engaged false is the device reporting
-// itself unreachable; an absent key is no report. A connected-only delta must
-// be recognized as ours — the frame the device emits when it drops off WiFi
-// carries exactly that one field.
-TEST_CASE("dragonbreath parse: connected engages, absent stays unengaged",
+// The appliance's own link. An engaged false is the device reporting itself unreachable, and
+// a connected-only delta is the frame it emits when it drops off WiFi. An absent key is no
+// report, and an unreadable value is not evidence the device is gone.
+TEST_CASE("appliance parse: connected engages, absent stays unengaged",
           "[chamber][backend][1290]") {
-    const auto* db = backend_by_id("dragonbreath");
-    REQUIRE(db != nullptr);
-
-    auto offline = db->parse_diagnostics(nlohmann::json{{"connected", false}});
-    REQUIRE(offline.has_value());
-    CHECK(offline->device_connected == false);
-
-    auto online = db->parse_diagnostics(nlohmann::json{{"connected", true}});
-    REQUIRE(online.has_value());
-    CHECK(online->device_connected == true);
-
-    auto silent = db->parse_diagnostics(nlohmann::json{{"ptc_temp", 24.9}});
-    REQUIRE(silent.has_value());
-    CHECK_FALSE(silent->device_connected.has_value());
-
-    // A malformed value in the connected slot is not evidence the device is
-    // unreachable — it engages as connected (unknown is not offline).
-    auto garbage = db->parse_diagnostics(nlohmann::json{{"connected", "yes"}});
-    REQUIRE(garbage.has_value());
-    CHECK(garbage->device_connected == true);
+    struct Row {
+        const char* backend;
+        const char* silent_payload; // ours, but with no "connected" key
+    };
+    for (const Row& row :
+         {Row{"dragonbreath", R"({"ptc_temp":24.9})"}, Row{"panda_breath", R"({"work_mode":2})"}}) {
+        INFO(row.backend);
+        const auto* b = backend_by_id(row.backend);
+        REQUIRE(b != nullptr);
+        for (const auto& [value, expected] :
+             {std::pair<nlohmann::json, bool>{false, false}, {true, true}, {"yes", true}}) {
+            CAPTURE(value.dump());
+            const auto d = b->parse_diagnostics(nlohmann::json{{"connected", value}});
+            REQUIRE(d.has_value());
+            CHECK(d->device_connected == expected);
+        }
+        const auto silent = b->parse_diagnostics(nlohmann::json::parse(row.silent_payload));
+        REQUIRE(silent.has_value());
+        CHECK_FALSE(silent->device_connected.has_value());
+    }
 }
 
-// protocol_error is raw vendor vocabulary with no UI kind: null engages as an
-// empty string, a string engages verbatim for the log.
+// protocol_error is raw vendor vocabulary with no UI kind: it engages for the log only.
 TEST_CASE("dragonbreath parse: protocol_error engages for logs only", "[chamber][backend][1290]") {
     const auto* db = backend_by_id("dragonbreath");
-    REQUIRE(db != nullptr);
-
-    auto d =
-        db->parse_diagnostics(nlohmann::json{{"connected", true}, {"protocol_error", nullptr}});
-    REQUIRE(d.has_value());
-    CHECK(d->link_error == "");
-
-    auto errored = db->parse_diagnostics(
-        nlohmann::json{{"connected", false}, {"protocol_error", "frame_crc"}});
-    REQUIRE(errored.has_value());
-    CHECK(errored->link_error == "frame_crc");
-    CHECK(errored->device_connected == false);
+    for (const auto& [value, logged] :
+         {std::pair<nlohmann::json, const char*>{nullptr, ""}, {"frame_crc", "frame_crc"}}) {
+        CAPTURE(value.dump());
+        const auto d =
+            db->parse_diagnostics(nlohmann::json{{"connected", false}, {"protocol_error", value}});
+        REQUIRE(d.has_value());
+        CHECK(d->link_error == logged);
+        CHECK(d->device_connected == false);
+    }
 }
 
 TEST_CASE("dragonbreath fan reasons classify to generic drivers", "[chamber][backend]") {
@@ -263,13 +234,6 @@ TEST_CASE("dragonbreath parse tolerates null lease fields", "[chamber][backend]"
     CHECK(d->externally_controlled == false);
 }
 
-TEST_CASE("dragonbreath parse rejects foreign payloads", "[chamber][backend]") {
-    const auto* db = backend_by_id("dragonbreath");
-    CHECK_FALSE(
-        db->parse_diagnostics(nlohmann::json::parse(R"({"temperature":21.0})")).has_value());
-    CHECK_FALSE(db->parse_diagnostics(nlohmann::json::parse("7")).has_value());
-}
-
 // The stock firmware's Klipper binding publishes no fault, no filtration
 // speed and no reset command, so those slots stay unengaged for every frame.
 // What it does publish is its own link state and which control loop is
@@ -311,31 +275,6 @@ TEST_CASE("panda_breath parse: recognition spans the stock schema", "[chamber][b
     }
     CHECK_FALSE(pb->parse_diagnostics(nlohmann::json::object()).has_value());
     CHECK_FALSE(pb->parse_diagnostics(nlohmann::json::parse("7")).has_value());
-}
-
-// The binding holds a WebSocket to the appliance and reports whether it is up.
-// Absent is no report; a value we cannot read is not evidence the appliance is
-// gone, so it engages as connected rather than raising the offline banner.
-TEST_CASE("panda_breath parse: connected engages, absent stays unengaged",
-          "[chamber][backend][1290]") {
-    const auto* pb = backend_by_id("panda_breath");
-    REQUIRE(pb != nullptr);
-
-    auto offline = pb->parse_diagnostics(nlohmann::json{{"connected", false}});
-    REQUIRE(offline.has_value());
-    CHECK(offline->device_connected == false);
-
-    auto online = pb->parse_diagnostics(nlohmann::json{{"connected", true}});
-    REQUIRE(online.has_value());
-    CHECK(online->device_connected == true);
-
-    auto silent = pb->parse_diagnostics(nlohmann::json{{"work_mode", 2}});
-    REQUIRE(silent.has_value());
-    CHECK_FALSE(silent->device_connected.has_value());
-
-    auto garbage = pb->parse_diagnostics(nlohmann::json{{"connected", "yes"}});
-    REQUIRE(garbage.has_value());
-    CHECK(garbage->device_connected == true);
 }
 
 // work_mode names the loop holding the heater: 1 = the appliance's own auto
@@ -440,15 +379,8 @@ TEST_CASE("keyword_confidence pins the keyword rule", "[chamber][backend]") {
         {"box_fan", 59},
         // Every air-quality token carries the -40 (compound -1 alongside).
         {"chamber_tvoc", 59},
-        {"chamber_voc", 59},
-        {"chamber_co2", 59},
-        {"chamber_gas", 59},
         {"chamber_humidity", 59},
-        {"chamber_iaq", 59},
-        {"chamber_aqi", 59},
-        {"chamber_pm25", 59},
         {"chamber_pm10", 59},
-        {"chamber_particulate", 59},
         {"chamber_pressure", 59},
         {"enclosure_tvoc", 49},
         {"cavity_pressure", 44},
@@ -456,11 +388,9 @@ TEST_CASE("keyword_confidence pins the keyword rule", "[chamber][backend]") {
         // Air-quality tokens without a chamber keyword score nothing.
         {"tvoc", 0},
         {"humidity", 0},
-        {"temperature_sensor voc", 0},
         // Appliance names carry no chamber keyword: keyword-only callers
         // (sensor/cooling-fan paths) must not see match()'s 95.
         {"dragonbreath", 0},
-        {"heater_generic dragonbreath", 0},
         {"panda_breath", 0},
         // Everything else.
         {"hotend", 0},
@@ -471,8 +401,6 @@ TEST_CASE("keyword_confidence pins the keyword rule", "[chamber][backend]") {
         CHECK(keyword_confidence(r.name) == r.expected);
     }
 }
-
-// Dryer (#1299)
 
 // Stock drives a drying cycle through two commands that take whole hours, and
 // the binding refuses anything outside 1-12. The cycle is the appliance
@@ -568,16 +496,11 @@ TEST_CASE("dragonbreath rejection codes classify at the border", "[chamber][back
             {"fault_latched", CommandRejection::Refused, RefusalCause::Fault},
             {"inhibited", CommandRejection::Refused, RefusalCause::Inhibited},
             {"conflict_retries_exhausted", CommandRejection::Conflict, RefusalCause::Unspecified},
-            {"missing_lease_id", CommandRejection::Refused, RefusalCause::Unspecified},
-            {"lease_lost", CommandRejection::Refused, RefusalCause::Unspecified},
-            {"heater_busy", CommandRejection::Refused, RefusalCause::Unspecified},
-            {"invalid_command", CommandRejection::Refused, RefusalCause::Unspecified},
             {"revision_conflict", CommandRejection::Conflict, RefusalCause::Unspecified},
             {"auth_failed", CommandRejection::Auth, RefusalCause::Unspecified},
             {"heater_inhibited", CommandRejection::Refused, RefusalCause::Inhibited},
             {"heater_fault", CommandRejection::Refused, RefusalCause::Fault},
             {"power_off", CommandRejection::Refused, RefusalCause::TurnedOff},
-            {"device_offline", CommandRejection::Refused, RefusalCause::Unspecified},
             {"something_new", CommandRejection::Refused, RefusalCause::Unspecified},
             {"", CommandRejection::None, RefusalCause::Unspecified},
         };

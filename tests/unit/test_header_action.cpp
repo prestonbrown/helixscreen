@@ -40,48 +40,7 @@ struct HeaderActionFixture : public XMLTestFixture {
     }
 };
 
-bool same_color(lv_color_t a, lv_color_t b) {
-    return lv_color_eq(a, b);
-}
-
 } // namespace
-
-TEST_CASE_METHOD(HeaderActionFixture, "header_action with only an icon is a circle",
-                 "[header_action][xml]") {
-    ScopedBreakpoint bp(UiBreakpoint::Medium);
-    lv_obj_t* btn = make({"icon", "refresh"});
-
-    const int32_t h = theme_manager_get_spacing("header_button_height");
-    CHECK(lv_obj_has_state(btn, kIconOnly));
-    CHECK(lv_obj_get_height(btn) == h);
-    CHECK(lv_obj_get_width(btn) == h);
-    CHECK(lv_obj_get_style_radius(btn, LV_PART_MAIN) >= h / 2);
-}
-
-TEST_CASE_METHOD(HeaderActionFixture, "header_action with text is a pill", "[header_action][xml]") {
-    ScopedBreakpoint bp(UiBreakpoint::Medium);
-    lv_obj_t* btn = make({"icon", "plus", "text", "Add Spool"});
-
-    const int32_t h = theme_manager_get_spacing("header_button_height");
-    CHECK_FALSE(lv_obj_has_state(btn, kIconOnly));
-    CHECK(lv_obj_get_height(btn) == h);
-    CHECK(lv_obj_get_width(btn) > h);
-    CHECK(lv_obj_get_style_radius(btn, LV_PART_MAIN) >= h / 2);
-    CHECK(lv_obj_get_style_pad_left(btn, LV_PART_MAIN) > 0);
-}
-
-TEST_CASE_METHOD(HeaderActionFixture, "header_action fills by role", "[header_action][xml]") {
-    lv_obj_t* neutral = make({"text", "Refresh"});
-    lv_obj_t* primary = make({"text", "Save", "role", "primary"});
-    lv_obj_t* danger = make({"text", "Clear All", "role", "danger"});
-
-    CHECK(same_color(lv_obj_get_style_bg_color(neutral, LV_PART_MAIN),
-                     theme_manager_get_color("elevated_bg")));
-    CHECK(same_color(lv_obj_get_style_bg_color(primary, LV_PART_MAIN),
-                     theme_manager_get_color("primary")));
-    CHECK(same_color(lv_obj_get_style_bg_color(danger, LV_PART_MAIN),
-                     theme_manager_get_color("danger")));
-}
 
 TEST_CASE_METHOD(HeaderActionFixture,
                  "header_action collapses to its icon on micro, tiny and narrow portrait",

@@ -14,6 +14,7 @@
 #include "ams_backend_afc.h"
 #include "ams_types.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -104,78 +105,52 @@ class AfcLaneScanHelper : public AmsBackendAfc {
 
 } // namespace helix
 
-TEST_CASE("AFC carriage: a lane frame after a restart elects no lane while nothing is mounted",
+TEST_CASE("AFC carriage: lane frames leave the current lane to the carriage",
           "[ams][afc][2359][toolchanger]") {
-    for (const char* status : {"uninitialized", "initializing"}) {
-        DYNAMIC_SECTION("toolchanger status " << status) {
-            AfcLaneScanHelper afc;
-            afc.settle(carriage_frame(kHeads, status, -1));
-            afc.feed(lane_only_frame(0));
-            afc.feed(lane_only_frame(1));
-
+    struct Row {
+        const char* name;
+        const char* status;
+        int tool;
+        int shuttle;      ///< head reading on_shuttle, -1 = none
+        const char* then; ///< a later toolchanger status, or nullptr
+        int then_tool;
+        int slot;
+        std::optional<bool> loaded; ///< nullopt: not checked
+    };
+    const Row rows[] = {
+        {"restart, uninitialized", "uninitialized", -1, -1, nullptr, -1, -1, false},
+        {"restart, initializing", "initializing", -1, -1, nullptr, -1, -1, false},
+        {"restart, a head on the shuttle", "initializing", -1, 2, nullptr, -1, 2, true},
+        // Klipper has advanced tool_number to the tool being swapped and every lane reads
+        // seated: neither the first lane nor that tool's is on the shuttle.
+        {"swap in flight", "ready", -1, -1, "changing", 1, -1, false},
+        {"T3 mounted", "ready", 3, 3, nullptr, -1, 3, true},
+        {"error keeps the mounted head", "ready", 1, 1, "error", 1, 1, std::nullopt},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        AfcLaneScanHelper afc;
+        const auto frame = [&](const char* status, int tool) {
+            nlohmann::json f = carriage_frame(kHeads, status, tool);
+            return row.shuttle >= 0 ? on_shuttle(std::move(f), row.shuttle) : f;
+        };
+        const auto check = [&] {
             const AmsSystemInfo info = afc.get_system_info();
-            CHECK(info.current_slot == -1);
-            CHECK_FALSE(info.filament_loaded);
+            CHECK(info.current_slot == row.slot);
+            if (row.loaded) {
+                CHECK(info.filament_loaded == *row.loaded);
+            }
+        };
+        afc.settle(frame(row.status, row.tool));
+        check();
+        if (row.then) {
+            afc.feed(frame(row.then, row.then_tool));
+            check();
         }
+        afc.feed(lane_only_frame(0));
+        afc.feed(lane_only_frame(1));
+        check();
     }
-}
-
-TEST_CASE("AFC carriage: a restart does not hide the head on the shuttle",
-          "[ams][afc][2359][toolchanger]") {
-    AfcLaneScanHelper afc;
-    afc.settle(on_shuttle(carriage_frame(kHeads, "initializing", -1), 2));
-    afc.feed(lane_only_frame(0));
-
-    const AmsSystemInfo info = afc.get_system_info();
-    CHECK(info.current_slot == 2);
-    CHECK(info.filament_loaded);
-}
-
-TEST_CASE("AFC carriage: no lane is elected while a swap is in flight",
-          "[ams][afc][2359][toolchanger]") {
-    AfcLaneScanHelper afc;
-    afc.settle(carriage_frame(kHeads, "ready", -1));
-    REQUIRE(afc.get_system_info().current_slot == -1);
-
-    // Klipper has advanced tool_number to the tool being swapped, and the lanes
-    // all read seated. Neither the first lane nor that tool's lane is on the shuttle.
-    afc.feed(carriage_frame(kHeads, "changing", 1));
-    {
-        const AmsSystemInfo info = afc.get_system_info();
-        CHECK(info.current_slot == -1);
-        CHECK_FALSE(info.filament_loaded);
-    }
-
-    afc.feed(lane_only_frame(0));
-    const AmsSystemInfo info = afc.get_system_info();
-    CHECK(info.current_slot == -1);
-    CHECK_FALSE(info.filament_loaded);
-}
-
-TEST_CASE("AFC carriage: a lane frame with T3 mounted changes nothing",
-          "[ams][afc][2359][toolchanger]") {
-    AfcLaneScanHelper afc;
-    afc.settle(on_shuttle(carriage_frame(kHeads, "ready", 3), 3));
-    REQUIRE(afc.get_system_info().current_slot == 3);
-
-    afc.feed(lane_only_frame(0));
-    afc.feed(lane_only_frame(1));
-
-    const AmsSystemInfo info = afc.get_system_info();
-    CHECK(info.current_slot == 3);
-    CHECK(info.filament_loaded);
-}
-
-TEST_CASE("AFC carriage: an error status keeps the head that was mounted",
-          "[ams][afc][2359][toolchanger]") {
-    AfcLaneScanHelper afc;
-    afc.settle(on_shuttle(carriage_frame(kHeads, "ready", 1), 1));
-    REQUIRE(afc.get_system_info().current_slot == 1);
-
-    afc.feed(on_shuttle(carriage_frame(kHeads, "error", 1), 1));
-    afc.feed(lane_only_frame(0));
-
-    CHECK(afc.get_system_info().current_slot == 1);
 }
 
 TEST_CASE("AFC single extruder: the lane scan still picks the loaded lane", "[ams][afc][2359]") {

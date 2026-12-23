@@ -30,35 +30,32 @@ Nozzle flow_only(const char* type) {
 
 } // namespace
 
-TEST_CASE("nozzle choices are the sizes and flow types the firmware accepts",
+TEST_CASE("each nozzle option names exactly one firmware value, both ways",
           "[snapmaker][nozzle][nozzle_properties]") {
     CHECK(diameter_options() == std::vector<std::string>{"0.2 mm", "0.4 mm", "0.6 mm", "0.8 mm"});
     CHECK(flow_options() == std::vector<std::string>{"Standard", "High Flow"});
-}
 
-TEST_CASE("a reported value is shown as its option", "[snapmaker][nozzle][nozzle_properties]") {
-    CHECK(diameter_option(0.6) == "0.6 mm");
+    for (const auto& [mm, option] :
+         {std::pair{0.2, "0.2 mm"}, {0.4, "0.4 mm"}, {0.6, "0.6 mm"}, {0.8, "0.8 mm"}}) {
+        CAPTURE(mm);
+        CHECK(diameter_option(mm) == option);
+        CHECK(diameter_from_option(option) == std::optional<double>(mm));
+    }
     CHECK(diameter_option(static_cast<double>(0.2f)) == "0.2 mm");
     CHECK(diameter_option(0.25).empty());
     CHECK(diameter_option(1.0).empty());
-    CHECK(flow_option("standard") == "Standard");
-    CHECK(flow_option("high_flow") == "High Flow");
-    CHECK(flow_option("High Flow").empty());
-    CHECK(flow_option("").empty());
-}
-
-TEST_CASE("an option names the value it sends, exactly", "[snapmaker][nozzle][nozzle_properties]") {
-    CHECK(diameter_from_option("0.2 mm") == std::optional<double>(0.2));
-    CHECK(diameter_from_option("0.8 mm") == std::optional<double>(0.8));
     CHECK_FALSE(diameter_from_option("0.25 mm").has_value());
     CHECK_FALSE(diameter_from_option("0.4").has_value());
-    CHECK(volume_type_from_option("High Flow") == std::optional<std::string>("high_flow"));
-    CHECK(volume_type_from_option("Standard") == std::optional<std::string>("standard"));
-    CHECK_FALSE(volume_type_from_option("high_flow").has_value());
 
-    for (const double mm : kDiameters) {
-        CHECK(diameter_from_option(diameter_option(mm)) == std::optional<double>(mm));
+    for (const auto& [value, option] :
+         {std::pair{"standard", "Standard"}, {"high_flow", "High Flow"}}) {
+        CAPTURE(value);
+        CHECK(flow_option(value) == option);
+        CHECK(volume_type_from_option(option) == std::optional<std::string>(value));
     }
+    CHECK(flow_option("High Flow").empty());
+    CHECK(flow_option("").empty());
+    CHECK_FALSE(volume_type_from_option("high_flow").has_value());
 }
 
 TEST_CASE("the flow type can be changed where it matters",
@@ -75,51 +72,62 @@ TEST_CASE("the flow type can be changed where it matters",
 }
 
 TEST_CASE("a pick builds the params the firmware needs", "[snapmaker][nozzle][nozzle_properties]") {
-    SECTION("a new size sends the size alone") {
-        const auto p = change_params(2, nozzle_of(0.4, "standard"), diameter_only(0.6));
-        REQUIRE(p.has_value());
-        CHECK(*p == json{{"extruder", 2}, {"diameter", 0.6}});
-    }
-    SECTION("a flow pick names the head's own size, as the firmware requires one") {
-        const auto p = change_params(0, nozzle_of(0.4, "standard"), flow_only("high_flow"));
-        REQUIRE(p.has_value());
-        CHECK(*p == json{{"extruder", 0}, {"diameter", 0.4}, {"volume_type", "high_flow"}});
-    }
-    SECTION("a head with no usable size sends nothing, a flow type included") {
-        CHECK_FALSE(change_params(1, Nozzle{}, flow_only("standard")).has_value());
-        CHECK_FALSE(change_params(1, diameter_only(0.5), flow_only("high_flow")).has_value());
-        CHECK_FALSE(change_params(1, Nozzle{}, flow_only("high_flow")).has_value());
-    }
-    SECTION("leaving 0.4 mm takes a High Flow head back to standard flow") {
-        for (const double mm : {0.2, 0.6, 0.8}) {
-            CAPTURE(mm);
-            const auto p = change_params(3, nozzle_of(0.4, "high_flow"), diameter_only(mm));
-            REQUIRE(p.has_value());
-            CHECK(*p == json{{"extruder", 3}, {"diameter", mm}, {"volume_type", "standard"}});
-        }
-    }
-    SECTION("a head stuck on High Flow away from 0.4 mm can leave it but not re-enter") {
-        const auto leave = change_params(1, nozzle_of(0.6, "high_flow"), flow_only("standard"));
-        REQUIRE(leave.has_value());
-        CHECK(*leave == json{{"extruder", 1}, {"diameter", 0.6}, {"volume_type", "standard"}});
-        CHECK_FALSE(change_params(1, nozzle_of(0.6, "standard"), flow_only("high_flow")));
-    }
-    SECTION("a pick equal to the report sends nothing") {
-        CHECK_FALSE(change_params(0, nozzle_of(0.4, "standard"), diameter_only(0.4)));
-        CHECK_FALSE(change_params(0, nozzle_of(0.4, "standard"), flow_only("standard")));
-        CHECK_FALSE(change_params(0, nozzle_of(0.4, "standard"), nozzle_of(0.4, "standard")));
-        // A float reading of 0.2 is the 0.2 option, and writing 0.2 again would
-        // needlessly clear the head's filament info.
-        CHECK_FALSE(change_params(0, diameter_only(static_cast<double>(0.2f)), diameter_only(0.2)));
-        CHECK_FALSE(change_params(0, nozzle_of(0.4, "standard"), Nozzle{}));
-    }
-    SECTION("a head that has not reported its size differs from any pick") {
-        const auto p = change_params(3, Nozzle{}, diameter_only(0.2));
-        REQUIRE(p.has_value());
-        CHECK(*p == json{{"extruder", 3}, {"diameter", 0.2}});
-    }
-    SECTION("a size the firmware does not list is never sent") {
-        CHECK_FALSE(change_params(0, nozzle_of(0.4, "standard"), diameter_only(0.5)));
+    struct Row {
+        const char* name;
+        int head;
+        Nozzle report;
+        Nozzle pick;
+        json params; // null: nothing is sent
+    };
+    const Nozzle standard = nozzle_of(0.4, "standard");
+    const Nozzle high = nozzle_of(0.4, "high_flow");
+    const Row rows[] = {
+        {"a new size sends the size alone",
+         2,
+         standard,
+         diameter_only(0.6),
+         {{"extruder", 2}, {"diameter", 0.6}}},
+        {"a flow pick names the head's own size",
+         0,
+         standard,
+         flow_only("high_flow"),
+         {{"extruder", 0}, {"diameter", 0.4}, {"volume_type", "high_flow"}}},
+        {"no size reported", 1, Nozzle{}, flow_only("standard"), nullptr},
+        {"no usable size", 1, diameter_only(0.5), flow_only("high_flow"), nullptr},
+        {"leaving 0.4 for 0.2 drops High Flow",
+         3,
+         high,
+         diameter_only(0.2),
+         {{"extruder", 3}, {"diameter", 0.2}, {"volume_type", "standard"}}},
+        {"leaving 0.4 for 0.8 drops High Flow",
+         3,
+         high,
+         diameter_only(0.8),
+         {{"extruder", 3}, {"diameter", 0.8}, {"volume_type", "standard"}}},
+        {"stuck on High Flow can leave it",
+         1,
+         nozzle_of(0.6, "high_flow"),
+         flow_only("standard"),
+         {{"extruder", 1}, {"diameter", 0.6}, {"volume_type", "standard"}}},
+        {"but not enter it", 1, nozzle_of(0.6, "standard"), flow_only("high_flow"), nullptr},
+        {"same size", 0, standard, diameter_only(0.4), nullptr},
+        {"same flow", 0, standard, flow_only("standard"), nullptr},
+        {"same both", 0, standard, standard, nullptr},
+        // Writing 0.2 again would needlessly clear the head's filament info.
+        {"a float 0.2 reading is the 0.2 option", 0, diameter_only(static_cast<double>(0.2f)),
+         diameter_only(0.2), nullptr},
+        {"nothing picked", 0, standard, Nozzle{}, nullptr},
+        {"unreported size differs from any pick",
+         3,
+         Nozzle{},
+         diameter_only(0.2),
+         {{"extruder", 3}, {"diameter", 0.2}}},
+        {"an unlisted size is never sent", 0, standard, diameter_only(0.5), nullptr},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto p = change_params(r.head, r.report, r.pick);
+        CHECK(p.value_or(json()) == r.params);
     }
 }
 

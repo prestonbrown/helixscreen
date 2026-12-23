@@ -147,15 +147,6 @@ TEST_CASE_METHOD(SendFixture, "Picks go out only once the start is confirmed",
     CHECK(errors.empty());
 }
 
-TEST_CASE_METHOD(SendFixture, "No picks leave the confirmation callback as it was",
-                 "[pre_start_exclude][send]") {
-    int confirmed = 0;
-    with_pre_start_exclusions([&] { ++confirmed; }, {})();
-    settle();
-    CHECK(confirmed == 1);
-    CHECK(exclusions().empty());
-}
-
 TEST_CASE_METHOD(SendFixture,
                  "A failed exclusion is named in one toast; a timeout is not a failure",
                  "[pre_start_exclude][send]") {

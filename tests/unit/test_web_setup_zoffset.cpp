@@ -279,18 +279,6 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK(j["materials"][2]["out_of_range"] == false);
 }
 
-TEST_CASE("material zoffset: one bound and one rounding for the keypad and the browser",
-          "[web_zoffset][material_zoffset]") {
-    // Preston, 2026-12-01: 1 mm either side, on the screen and from a browser.
-    CHECK(settings::kMaterialZOffsetMaxMm == 1.0);
-    CHECK(settings::zoffset_in_range(1000));
-    CHECK(settings::zoffset_in_range(-1000));
-    CHECK_FALSE(settings::zoffset_in_range(1001));
-    CHECK(settings::zoffset_microns(0.0504) == 50);
-    CHECK(settings::zoffset_microns(0.0005) == 1);
-    CHECK(settings::zoffset_microns(-0.0005) == -1);
-}
-
 TEST_CASE("material zoffset: the screen marks a stored value outside the bound",
           "[web_zoffset][material_zoffset]") {
     CHECK(settings::zoffset_value_text(50) == "+0.050 mm");

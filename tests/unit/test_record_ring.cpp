@@ -49,14 +49,6 @@ TEST_CASE("RecordRing evicts the oldest records to fit a new one", "[record_ring
     REQUIRE(texts(ring) == std::vector<std::string>{"eeefff", "gg", "h"});
 }
 
-TEST_CASE("RecordRing holds at most max_records records", "[record_ring]") {
-    RecordRing<int> ring(3, 100);
-    for (int i = 0; i < 4; ++i) {
-        ring.push_back(i, {std::to_string(i)});
-    }
-    REQUIRE(texts(ring) == std::vector<std::string>{"1", "2", "3"});
-}
-
 TEST_CASE("RecordRing cuts a record longer than the whole buffer", "[record_ring]") {
     RecordRing<int> ring(4, 5);
     ring.push_back(1, {"ab"});

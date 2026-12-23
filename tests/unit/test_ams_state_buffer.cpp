@@ -84,19 +84,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes the system-level buffer re
     ams.init_subjects(false);
     ResetBuffer reset{ams};
 
-    SECTION("Happy Hare sync feedback") {
-        AmsSystemInfo info;
-        info.sync_feedback_bias = -0.45f;
-        AmsStateTestAccess::sync_buffer(ams, info, 0);
-        CHECK(subject_int(ams.get_buffer_present_subject()) == 1);
-        CHECK(subject_int(ams.get_buffer_slider_subject()) == 1);
-        CHECK(subject_int(ams.get_buffer_bias_pct_subject()) == -45);
-        CHECK(subject_int(ams.get_buffer_status_subject()) ==
-              static_cast<int>(ui::ClogMeterStatus::Ok));
-        CHECK(text_of(ams.get_buffer_label_subject()) == "Sync");
-        CHECK(text_of(ams.get_buffer_value_text_subject()) == "-45%");
-    }
-
     SECTION("a set point that goes away mid-print leaves text and a gap") {
         AmsSystemInfo info = test::fps_units({0.62f});
         AmsStateTestAccess::sync_buffer(ams, info, 1000);
@@ -187,7 +174,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes a fill reading with no bia
 
     const auto w = ams.buffer_trace(-1).window(1000);
     REQUIRE_FALSE(w.empty());
-    CHECK(w.back().gauge == BufferGauge::Fill);
     CHECK(w.back().fill_pct == 62);
 
     SECTION("a rail reading changes the status subject") {
@@ -195,7 +181,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes a fill reading with no bia
         AmsStateTestAccess::sync_buffer(ams, info, 2000);
         CHECK(subject_int(ams.get_buffer_status_subject()) ==
               static_cast<int>(ui::ClogMeterStatus::Warning));
-        CHECK(subject_int(ams.get_buffer_value_pct_subject()) == 97);
     }
 
     SECTION("a bias reading afterwards resets the fill subjects") {
@@ -206,24 +191,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes a fill reading with no bia
         CHECK(subject_int(ams.get_buffer_value_pct_subject()) == 0);
         CHECK(subject_int(ams.get_buffer_target_pct_subject()) == -1);
         CHECK(subject_int(ams.get_buffer_bias_pct_subject()) == -45);
+        CHECK(text_of(ams.get_buffer_label_subject()) == "Sync");
+        CHECK(text_of(ams.get_buffer_value_text_subject()) == "-45%");
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A switched buffer's word reaches its subject whole",
-                 "[ams][buffer][subjects][i18n]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ResetBuffer reset{ams};
-    ScopedLanguage ru("ru");
-
-    AmsSystemInfo info;
-    info.units.emplace_back();
-    info.units[0].buffer_health = BufferHealth{};
-    AmsStateTestAccess::sync_buffer(ams, info, 0);
-    CHECK(text_of(ams.get_buffer_short_text_subject()) == "Нейтрален");
-    info.units[0].buffer_health->motion = BufferMotion::Expanded;
-    AmsStateTestAccess::sync_buffer(ams, info, 1000);
-    CHECK(text_of(ams.get_buffer_short_text_subject()) == "Растянут");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

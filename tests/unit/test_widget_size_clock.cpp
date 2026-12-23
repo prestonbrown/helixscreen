@@ -3,25 +3,7 @@
 
 /**
  * @file test_widget_size_clock.cpp
- * @brief clock picks its 4-way mode from physical pixels on two independent
- * axes (width, height), not colspan/rowspan.
- *
- * `on_size_changed` (clock_widget.cpp) writes/restyles four things, all
- * asserted here:
- *   - the instance's size-mode subject (0-3) — written before the `!widget_obj_`
- *     guard, so it is readable even if the widget lookups below it fail.
- *   - `clock_time`: font_body (mode 0), font_heading (modes 1-2), font_xl
- *     (mode 3)
- *   - `clock_date`: font_body (modes 0-2), font_heading (mode 3)
- *   - `clock_uptime`: hidden unless mode >= 2 (mode 4 sets it beside the date)
- *
- * Four cases isolate the 4-way, 2-axis predicate. Each pairs the pixels for
- * one mode with a span that would produce a *different* mode under the old
- * colspan/rowspan predicate, so an implementation that still reads spans
- * fails here instead of passing by coincidence. The width>=w_wide(),
- * height<h_tall() case is the one that actually separates mode 1 from mode 3:
- * a predicate that checks width before height would wrongly land "large" on
- * a wide-but-short cell.
+ * @brief clock picks its mode from physical pixels on width and height, not colspan/rowspan.
  */
 
 #include "../lvgl_ui_test_fixture.h"
@@ -36,9 +18,7 @@ using namespace helix;
 using namespace helix::widget_size;
 
 namespace {
-/// Reads the clock instance's size-mode subject directly — it is written before
-/// the widget's `!widget_obj_` guard, so it is observable independent of
-/// whether the object lookups below it succeed.
+/// The clock instance's size-mode subject.
 int clock_size_mode(const ClockWidget& widget) {
     auto* subject = lv_xml_get_subject(nullptr, widget.size_subject_name().c_str());
     REQUIRE(subject != nullptr);
@@ -51,117 +31,70 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clock mode follows pixels on both axes, not
     require_font_tokens_distinct();
 
     PanelWidgetHarness<ClockWidget> h(test_screen(), "clock");
-
     lv_obj_t* time_label = h.child("clock_time");
+    lv_obj_t* date_label = h.child("clock_date");
+    lv_obj_t* uptime_label = h.child("clock_uptime");
     REQUIRE(time_label != nullptr);
-    lv_obj_t* date_label = h.child("clock_date");
     REQUIRE(date_label != nullptr);
-    lv_obj_t* uptime_label = h.child("clock_uptime");
     REQUIRE(uptime_label != nullptr);
 
-    // Mode 0 (compact, time only): a short box too narrow for the date.
-    // Contradicting span: 4x4 (old predicate: colspan>=3 && rowspan>=2 -> mode 3).
-    h.resize(4, 4, 40, h_tall() - 1);
-    CHECK(clock_size_mode(h.widget()) == 0);
-    CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_body"));
-    CHECK(lv_obj_is_hidden(uptime_label));
-
-    // Mode 1 below the normal width band: the date shows wherever it fits,
-    // not only from w_normal() up.
-    h.resize(3, 2, w_normal() - 1, h_tall() - 1);
-    CHECK(clock_size_mode(h.widget()) == 1);
-    CHECK_FALSE(lv_obj_is_hidden(date_label));
-
-    // A short box too narrow for the date and uptime on one line keeps the uptime off.
-    h.resize(3, 2, w_normal() - 1, h_tall() - 1);
-    CHECK(clock_size_mode(h.widget()) == 1);
-    CHECK(lv_obj_is_hidden(uptime_label));
-
-    // Mode 4 (wide row): height below threshold, width AT/OVER w_wide(). Width alone
-    // cannot promote a short cell to mode 3, but the extra width carries the uptime
-    // beside the date instead of leaving it empty.
-    // Contradicting span: 1x1 (old predicate: colspan<=1 && rowspan<=1 -> mode 0).
-    h.resize(1, 1, w_wide(), h_tall() - 1);
-    CHECK(clock_size_mode(h.widget()) == 4);
-    CHECK(lv_obj_get_style_text_font(time_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_heading"));
-    CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_body"));
-    CHECK_FALSE(lv_obj_is_hidden(date_label));
-    CHECK_FALSE(lv_obj_is_hidden(uptime_label));
-    lv_area_t date_area;
-    lv_area_t uptime_area;
-    lv_obj_get_coords(date_label, &date_area);
-    lv_obj_get_coords(uptime_label, &uptime_area);
-    // The uptime sits on the date's line, to its right, and neither leaves the box.
-    CHECK(uptime_area.x1 >= date_area.x2);
-    CHECK(uptime_area.y1 < date_area.y2);
-    CHECK(date_area.y1 < uptime_area.y2);
-    lv_area_t box_area;
-    lv_obj_get_coords(h.root(), &box_area);
-    CHECK(date_area.x1 >= box_area.x1);
-    CHECK(uptime_area.x2 <= box_area.x2);
-
-    // Mode 2 (expanded): height at/over threshold, width below w_wide().
-    // Contradicting span: 1x1 (old predicate -> mode 0).
-    h.resize(1, 1, w_normal(), h_tall());
-    CHECK(clock_size_mode(h.widget()) == 2);
-    CHECK(lv_obj_get_style_text_font(time_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_heading"));
-    CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_body"));
-    CHECK_FALSE(lv_obj_is_hidden(uptime_label));
-    // Tall boxes stack the uptime under the date.
-    lv_obj_get_coords(date_label, &date_area);
-    lv_obj_get_coords(uptime_label, &uptime_area);
-    CHECK(uptime_area.y1 == date_area.y2 + 1);
-
-    // Mode 3 (large): both axes at/over threshold. Contradicting span: 1x1
-    // (old predicate -> mode 0).
-    h.resize(1, 1, w_wide(), h_tall());
-    CHECK(clock_size_mode(h.widget()) == 3);
-    CHECK(lv_obj_get_style_text_font(time_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_xl"));
-    CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_heading"));
-    CHECK_FALSE(lv_obj_is_hidden(uptime_label));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a short clock two columns wide stacks the uptime under the date when "
-                 "it cannot sit beside it",
-                 "[widget_size][clock]") {
-    PanelWidgetHarness<ClockWidget> h(test_screen(), "clock");
-
-    lv_obj_t* date_label = h.child("clock_date");
-    REQUIRE(date_label != nullptr);
-    lv_obj_t* uptime_label = h.child("clock_uptime");
-    REQUIRE(uptime_label != nullptr);
-
-    // A short box at the two-column width: too narrow for the date and uptime on one
-    // line, tall enough for the three lines stacked.
-    h.resize(2, 1, w_normal(), h_tall() - 1);
-    CHECK(clock_size_mode(h.widget()) == 2);
-    CHECK_FALSE(lv_obj_is_hidden(date_label));
-    REQUIRE_FALSE(lv_obj_is_hidden(uptime_label));
-    lv_area_t date_area;
-    lv_area_t uptime_area;
-    lv_area_t box_area;
-    lv_obj_get_coords(date_label, &date_area);
-    lv_obj_get_coords(uptime_label, &uptime_area);
-    lv_obj_get_coords(h.root(), &box_area);
-    CHECK(uptime_area.y1 > date_area.y1);
-    CHECK(uptime_area.y2 <= box_area.y2);
-
-    // One column narrower, the same height keeps the uptime off.
-    h.resize(1, 1, w_normal() - 1, h_tall() - 1);
-    CHECK(clock_size_mode(h.widget()) == 1);
-    CHECK(lv_obj_is_hidden(uptime_label));
-
-    // Where the date and uptime fit on one line, beside still wins over stacking.
-    h.resize(2, 1, w_wide(), h_tall() - 1);
-    CHECK(clock_size_mode(h.widget()) == 4);
+    // Where the uptime sits: off, on the date's line, below it, or right under it.
+    enum class Uptime { Off, Beside, Below, Under };
+    struct Row {
+        const char* name;
+        int colspan, rowspan, width, height, mode;
+        const char *time_font, *date_font; // nullptr: not this row's concern
+        Uptime uptime;
+    };
+    const int short_h = h_tall() - 1;
+    const Row rows[] = {
+        {"time only", 4, 4, 40, short_h, 0, nullptr, "font_body", Uptime::Off},
+        {"date wherever it fits", 3, 2, w_normal() - 1, short_h, 1, nullptr, nullptr, Uptime::Off},
+        // Width alone cannot promote a short box to mode 3.
+        {"wide row", 1, 1, w_wide(), short_h, 4, "font_heading", "font_body", Uptime::Beside},
+        {"expanded", 1, 1, w_normal(), h_tall(), 2, "font_heading", "font_body", Uptime::Under},
+        {"large", 1, 1, w_wide(), h_tall(), 3, "font_xl", "font_heading", Uptime::Under},
+        {"short two columns", 2, 1, w_normal(), short_h, 2, nullptr, nullptr, Uptime::Below},
+        {"short one column", 1, 1, w_normal() - 1, short_h, 1, nullptr, nullptr, Uptime::Off},
+        {"beside wins over stacking", 2, 1, w_wide(), short_h, 4, nullptr, nullptr, Uptime::Beside},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        h.resize(row.colspan, row.rowspan, row.width, row.height);
+        CHECK(clock_size_mode(h.widget()) == row.mode);
+        if (row.time_font) {
+            CHECK(lv_obj_get_style_text_font(time_label, LV_PART_MAIN) ==
+                  theme_manager_get_font(row.time_font));
+        }
+        if (row.date_font) {
+            CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
+                  theme_manager_get_font(row.date_font));
+        }
+        if (row.mode > 0) {
+            CHECK_FALSE(lv_obj_is_hidden(date_label));
+        }
+        CHECK(lv_obj_is_hidden(uptime_label) == (row.uptime == Uptime::Off));
+        if (row.uptime == Uptime::Off) {
+            continue;
+        }
+        lv_area_t date_area, uptime_area, box_area;
+        lv_obj_get_coords(date_label, &date_area);
+        lv_obj_get_coords(uptime_label, &uptime_area);
+        lv_obj_get_coords(h.root(), &box_area);
+        if (row.uptime == Uptime::Beside) {
+            CHECK(uptime_area.x1 >= date_area.x2);
+            CHECK(uptime_area.y1 < date_area.y2);
+            CHECK(date_area.y1 < uptime_area.y2);
+            CHECK(date_area.x1 >= box_area.x1);
+            CHECK(uptime_area.x2 <= box_area.x2);
+        } else {
+            CHECK(uptime_area.y1 > date_area.y1);
+            CHECK(uptime_area.y2 <= box_area.y2);
+            if (row.uptime == Uptime::Under) {
+                CHECK(uptime_area.y1 == date_area.y2 + 1);
+            }
+        }
+    }
 }
 
 namespace {

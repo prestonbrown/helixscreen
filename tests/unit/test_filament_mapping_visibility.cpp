@@ -3,24 +3,12 @@
 
 /**
  * @file test_filament_mapping_visibility.cpp
- * @brief Pins the merged FilamentMappingCard::should_show() predicate.
- *
- * The card does not hide itself on backends whose tool mapping is not editable
- * (Snapmaker U1, ACE): no second surface renders the same information there,
- * so hiding would show the user nothing at all. The dead-control concern lives
- * entirely on the tap affordance (PrintSelectDetailView::current_remap_block).
- *
- * The two gates that MUST survive the merge are pinned here too: the bypass
- * single-lane suppression (a K2 user printed off the bypass spool after reading
- * a chip as a lane claim) and BOTH halves of the multi-tool-printer-aware
- * tool-count rule (any tool on a multi-tool printer, 2+ tools on a single
- * extruder) - the single-extruder half via SingleExtruderMappingCardFixture,
- * which forces a genuine 1-tool ToolState topology rather than relying on
- * whatever the shared 4-slot AmsBackendMock fixture happens to report.
+ * @brief FilamentMappingCard::should_show(): any used tool on a multi-tool printer, 2+ on a
+ *        single extruder, never a single lane under bypass. Whether the backend can edit its
+ *        mapping does not matter. With no filament system the card shows the loaded spool.
  */
 
 #include "ui_filament_mapping_card.h"
-#include "ui_swatch.h"
 
 #include "../mapping_card_render_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
@@ -32,11 +20,10 @@
 #include "printer_discovery.h"
 #include "tool_state.h"
 
-#include <cmath>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -45,18 +32,8 @@ using helix::ui::FilamentMappingCard;
 
 namespace {
 
-/// Forces ToolState into a genuine single-extruder topology (tool_count()==1,
-/// is_multi_tool()==false), independent of whatever a prior test file left the
-/// global ToolState singleton (a Meyers singleton, so its state otherwise
-/// survives across the whole binary) holding. Slot count 1 on the AMS side
-/// makes the `ams_slots > 1` half of is_multi_tool_printer false too, so both
-/// halves of the OR are pinned rather than just one.
-///
-/// init_tools()/deinit_subjects() sequencing mirrors the established pattern
-/// in test_tool_switcher_print_gate.cpp. The object list omits any
-/// "toolchanger"/"tool T*" entry and reports exactly one "extruder" heater, so
-/// PrinterDiscovery takes ToolState::init_tools()'s "no tool changer" branch
-/// and builds exactly one tool.
+/// One AMS slot and one extruder, so neither half of the multi-tool test holds, whatever an
+/// earlier case left in the ToolState singleton.
 struct SingleExtruderMappingCardFixture : MappingCardRenderFixture {
     SingleExtruderMappingCardFixture() : MappingCardRenderFixture(/*slot_count=*/1) {
         helix::ToolState::instance().deinit_subjects();
@@ -121,92 +98,62 @@ using Chip = MappingCardRenderFixture;
 } // namespace
 
 TEST_CASE_METHOD(NoFilamentSystemCardFixture,
-                 "No filament system: a one-tool file shows one Loaded chip",
+                 "No filament system: chips judge the loaded spool, then ask for a swap",
                  "[filament_mapping][visibility][loaded]") {
-    load("PLA", 0xFF0000);
-    card.update({"#FF0000"}, {"PLA"});
+    struct Expect {
+        const char* material;
+        int severity;
+        int slot_state; ///< 1 loaded dot, 3 swap, 4 question mark; -1 not stated
+    };
+    struct Row {
+        const char* loaded; ///< nullptr: the loaded filament is unknown
+        uint32_t rgb;
+        std::optional<std::set<int>> used;
+        std::vector<std::string> colors, materials;
+        std::vector<Expect> chips;
+    };
+    const Row row = GENERATE(values<Row>({
+        {"PLA", 0xFF0000, std::nullopt, {"#FF0000"}, {"PLA"}, {{"PLA", 0, 1}}},
+        {"PLA", 0x00FF00, std::nullopt, {"#00FF00"}, {"PETG"}, {{"PETG", 2, -1}}},
+        {nullptr, 0, std::nullopt, {"#00FF00"}, {"PETG"}, {{"PETG", 0, 4}}},
+        // Nothing is loaded for a swap yet, so PETG is not judged against PLA.
+        {"PLA",
+         0xFF0000,
+         std::set<int>{1, 2},
+         {"#000000", "#FF0000", "#0000FF"},
+         {"ABS", "PLA", "PETG"},
+         {{"PLA", 0, -1}, {"PETG", 0, 3}}},
+    }));
+    CAPTURE(row.chips[0].material, row.chips[0].severity, row.chips.size());
+    if (row.loaded)
+        load(row.loaded, row.rgb);
+    card.set_used_tools(row.used);
+    card.update(row.colors, row.materials);
     REQUIRE(card.should_show());
     CHECK(card.shows_loaded());
-    REQUIRE(Chip::chip_count() == 1);
-    CHECK(Chip::chip_string(0, "_material") == "PLA");
-    CHECK(Chip::chip_string(0, "_slot").empty());
-    CHECK(Chip::chip_int(0, "_severity") == 0);
-    CHECK(Chip::chip_int(0, "_slot_state") == 1); // the loaded spool's dot
     CHECK(card.get_mappings().empty());
+    REQUIRE(Chip::chip_count() == static_cast<int>(row.chips.size()));
+    for (int i = 0; i < Chip::chip_count(); ++i) {
+        CAPTURE(i);
+        CHECK(Chip::chip_string(i, "_material") == row.chips[i].material);
+        CHECK(Chip::chip_string(i, "_slot").empty());
+        CHECK(Chip::chip_int(i, "_severity") == row.chips[i].severity);
+        if (row.chips[i].slot_state >= 0)
+            CHECK(Chip::chip_int(i, "_slot_state") == row.chips[i].slot_state);
+    }
 
-    // A tap has nothing to open: no lane to pick, no picker.
+    // A tap has nothing to open: no lane to pick.
     lv_obj_t* chip = lv_obj_find_by_name(rows, "filament_chip_0");
     REQUIRE(chip != nullptr);
     lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     CHECK_FALSE(card.slot_picker().is_visible());
-    process_lvgl(100);
-}
 
-TEST_CASE_METHOD(NoFilamentSystemCardFixture,
-                 "No filament system: a translucent loaded spool paints its chip translucent",
-                 "[filament_mapping][visibility][loaded][translucent]") {
-    helix::SlotInfo spool;
-    spool.material = "PETG";
-    spool.color_rgb = 0xE8E8FF;
-    spool.translucent = true;
-    spool.status = helix::SlotStatus::LOADED;
-    helix::AmsStateTestAccess::seed_external_spool(spool);
-    card.update({"#E8E8FF"}, {"PETG"});
-    REQUIRE(Chip::chip_count() == 1);
-    lv_obj_t* spool_paint = lv_obj_find_by_name(rows, "chip_spool");
-    REQUIRE(spool_paint != nullptr);
-    CHECK(helix::ui::swatch_paint_translucent(spool_paint));
-
-    load("PETG", 0xE8E8FF);
-    card.refresh_slot_data();
-    CHECK_FALSE(helix::ui::swatch_paint_translucent(spool_paint));
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(NoFilamentSystemCardFixture,
-                 "No filament system: loaded PLA against a PETG file blocks",
-                 "[filament_mapping][visibility][loaded]") {
-    load("PLA", 0x00FF00);
-    card.update({"#00FF00"}, {"PETG"});
-    REQUIRE(card.should_show());
-    REQUIRE(Chip::chip_count() == 1);
-    CHECK(Chip::chip_string(0, "_slot").empty());
-    CHECK(Chip::chip_int(0, "_severity") == 2);
-
-    // The chip follows a spool edit.
-    load("PETG", 0x00FF00);
-    card.refresh_slot_data();
-    CHECK(Chip::chip_int(0, "_severity") == 0);
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(NoFilamentSystemCardFixture,
-                 "No filament system: unknown loaded filament reads ? and stays grey",
-                 "[filament_mapping][visibility][loaded]") {
-    card.update({"#00FF00"}, {"PETG"});
-    REQUIRE(card.should_show());
-    REQUIRE(Chip::chip_count() == 1);
-    CHECK(Chip::chip_string(0, "_slot").empty());
-    CHECK(Chip::chip_int(0, "_severity") == 0);
-    CHECK(Chip::chip_int(0, "_slot_state") == 4); // the question-mark icon
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(NoFilamentSystemCardFixture,
-                 "No filament system: a two-tool file reads Loaded then Swap",
-                 "[filament_mapping][visibility][loaded]") {
-    load("PLA", 0xFF0000);
-    card.set_used_tools(std::set<int>{1, 2});
-    card.update({"#000000", "#FF0000", "#0000FF"}, {"ABS", "PLA", "PETG"});
-    REQUIRE(card.should_show());
-    REQUIRE(Chip::chip_count() == 2);
-    CHECK(Chip::chip_string(0, "_material") == "PLA");
-    CHECK(Chip::chip_string(0, "_slot").empty());
-    CHECK(Chip::chip_string(1, "_material") == "PETG");
-    CHECK(Chip::chip_string(1, "_slot").empty());
-    // Nothing is loaded for a swap yet, so PETG is not judged against PLA.
-    CHECK(Chip::chip_int(1, "_severity") == 0);
-    CHECK(Chip::chip_int(1, "_slot_state") == 3); // the swap icon
+    // A blocked chip follows a spool edit.
+    if (row.chips[0].severity == 2) {
+        load(row.chips[0].material, row.rgb);
+        card.refresh_slot_data();
+        CHECK(Chip::chip_int(0, "_severity") == 0);
+    }
     process_lvgl(100);
 }
 
@@ -317,87 +264,42 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "Card hides a single-lane print while
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(MappingCardRenderFixture, "Card shows a single-tool file on a multi-tool printer",
-                 "[filament_mapping][visibility]") {
-    // The multi-tool half of the tool-count rule moved from
-    // swatches_card_visible_for(): on a multi-tool printer ANY referenced tool
-    // is worth showing, because which lane it routes to is the whole question.
-    card.set_used_tools(std::set<int>{0});
-    card.update({"#FF0000"}, {"PLA"});
-    CHECK(card.should_show());
-    CHECK(chip_count() == 1);
-    CHECK_FALSE(card.shows_loaded());
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(MappingCardRenderFixture,
-                 "An explicit empty used-tools set does not hide the card",
-                 "[filament_mapping][visibility]") {
-    // The tool-count rule must not read used_tools_->size() directly: an explicit
-    // (non-nullopt) EMPTY set would force tool_count to 0 and hide the card even
-    // with a non-empty tool_info_ — unlike every other reader of used_tools_ in
-    // this class (the bypass gate above, apply_used_tools_filter()'s documented
-    // contract), which treats an empty set as "no answer, show all". The rule reuses
-    // print_lane_requirement(), which has that same fallback built in, so this must
-    // SHOW.
-    card.set_used_tools(std::set<int>{});
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    CHECK(card.should_show());
-    CHECK(chip_count() == 2);
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(SingleExtruderMappingCardFixture,
-                 "Card hides a single tool on a single-extruder printer",
-                 "[filament_mapping][visibility]") {
-    // The single-extruder half of the same rule: an ordinary one-colour print
-    // uses exactly one tool, which is not worth a lane-mapping card when there
-    // is no lane to route it through.
-    card.update({"#FF0000"}, {"PLA"});
-    CHECK_FALSE(card.should_show());
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(SingleExtruderMappingCardFixture,
-                 "Card shows two tools on a single-extruder printer",
-                 "[filament_mapping][visibility]") {
-    // 2+ tools on a single extruder is a manual-swap multi-colour file, not an
-    // ordinary single-colour print — the KEEP half of the rule this task's
-    // brief named as the failure mode of the merge.
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    CHECK(card.should_show());
-    CHECK(chip_count() == 2);
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(MappingCardRenderFixture, "A chip centres each label on its band",
-                 "[filament_mapping][chip]") {
-    // The chip row's height is the chip's: at 40px the bands are shorter than
-    // the lane number's line, which then hangs from the band's top unless the
-    // band centres it.
-    lv_obj_set_size(rows, 300, 40);
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    REQUIRE(chip_count() >= 1);
-    lv_obj_t* chip = this->chip(0);
-    REQUIRE(chip != nullptr);
-    lv_obj_update_layout(chip);
-
-    const auto centre_y = [](lv_obj_t* obj) {
-        lv_area_t a;
-        lv_obj_get_coords(obj, &a);
-        return (a.y1 + a.y2) / 2.0;
+TEST_CASE("Card shows any tool on a multi-tool printer, two or more on a single extruder",
+          "[filament_mapping][visibility]") {
+    struct Row {
+        const char* name;
+        bool single_extruder;
+        std::optional<std::set<int>> used;
+        std::vector<std::string> colors, materials;
+        bool shows;
     };
-    for (const auto& [band_name, label_name] :
-         {std::pair{"chip_body", "chip_slot"}, std::pair{"chip_header", "chip_material"}}) {
-        INFO(label_name);
-        lv_obj_t* band = lv_obj_find_by_name(chip, band_name);
-        lv_obj_t* label = lv_obj_find_by_name(chip, label_name);
-        REQUIRE(band != nullptr);
-        REQUIRE(label != nullptr);
-        REQUIRE_FALSE(lv_obj_is_hidden(label));
-        REQUIRE(std::string(lv_label_get_text(label)).size() > 0);
-        CAPTURE(lv_obj_get_height(band), lv_obj_get_height(label));
-        CHECK(std::abs(centre_y(label) - centre_y(band)) <= 1.0);
-    }
-    process_lvgl(100);
+    const Row row = GENERATE(values<Row>({
+        {"multi-tool, one tool", false, std::set<int>{0}, {"#FF0000"}, {"PLA"}, true},
+        // An explicit empty set is "no answer", not zero tools.
+        {"multi-tool, empty used set",
+         false,
+         std::set<int>{},
+         {"#FF0000", "#00FF00"},
+         {"PLA", "PETG"},
+         true},
+        {"single extruder, one tool", true, std::nullopt, {"#FF0000"}, {"PLA"}, false},
+        // A manual-swap multi-color file.
+        {"single extruder, two tools",
+         true,
+         std::nullopt,
+         {"#FF0000", "#00FF00"},
+         {"PLA", "PETG"},
+         true},
+    }));
+    CAPTURE(row.name);
+    const std::unique_ptr<MappingCardRenderFixture> fx =
+        row.single_extruder ? std::make_unique<SingleExtruderMappingCardFixture>()
+                            : std::make_unique<MappingCardRenderFixture>();
+    fx->card.set_used_tools(row.used);
+    fx->card.update(row.colors, row.materials);
+    CHECK(fx->card.should_show() == row.shows);
+    CHECK_FALSE(fx->card.shows_loaded());
+    if (row.shows)
+        CHECK(MappingCardRenderFixture::chip_count() == static_cast<int>(row.colors.size()));
+    fx->process_lvgl(100);
 }

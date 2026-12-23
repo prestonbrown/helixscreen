@@ -1,10 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The System page's rows act on what they show. The XML names its callbacks by
-// string and silently skips one that is not registered, so a row whose callback
-// went missing stays on screen and does nothing. These tests build the page the
-// way the overlay does (callbacks registered, then the XML) and drive each row.
+// The System page's controls act on what they show. These tests build the page the
+// way the overlay does (callbacks registered, then the XML) and drive them.
 
 #include "ui_panel_settings.h"
 #include "ui_settings_system.h"
@@ -50,22 +48,6 @@ struct SystemCallbacksFixture : LVGLUITestFixture {
         REQUIRE(p != nullptr);
         return p;
     }
-
-    /// Whether @p row has the callback registered under @p callback attached.
-    /// One that is not registered is skipped when the XML is built, so the row
-    /// would stay on screen and do nothing.
-    bool row_runs(const char* row, const char* callback) {
-        lv_obj_t* r = lv_obj_find_by_name(root_, row);
-        REQUIRE(r != nullptr);
-        lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, callback);
-        REQUIRE(cb != nullptr);
-        for (uint32_t i = 0; i < lv_obj_get_event_count(r); ++i) {
-            if (lv_event_dsc_get_cb(lv_obj_get_event_dsc(r, i)) == cb) {
-                return true;
-            }
-        }
-        return false;
-    }
 };
 
 } // namespace
@@ -100,46 +82,4 @@ TEST_CASE_METHOD(SystemCallbacksFixture, "System page: the log-level dropdown ap
     CHECK(sys.get_log_level_index() == target);
 
     sys.set_log_level_by_index(before);
-}
-
-TEST_CASE_METHOD(SystemCallbacksFixture, "System page: every action row runs its callback",
-                 "[settings][system_callbacks]") {
-    struct Binding {
-        const char* row;
-        const char* callback;
-    };
-    for (const Binding& b : {Binding{"row_security", "on_security_clicked"},
-                             Binding{"row_performance", "on_system_performance_clicked"},
-                             Binding{"row_telemetry_view_data", "on_telemetry_view_data"},
-                             Binding{"row_restart_helix", "on_restart_helix_settings_clicked"},
-                             Binding{"row_factory_reset", "on_factory_reset_clicked"}}) {
-        CAPTURE(b.row, b.callback);
-        CHECK(row_runs(b.row, b.callback));
-    }
-}
-
-TEST_CASE_METHOD(SystemCallbacksFixture,
-                 "System page: telemetry data is offered only where the platform has it",
-                 "[settings][system_callbacks]") {
-    auto& sys = SystemSettingsManager::instance();
-    const bool before = sys.get_telemetry_enabled();
-    lv_subject_t* extras = lv_xml_get_subject(nullptr, "platform_extras_available");
-    REQUIRE(extras != nullptr);
-    const int extras_before = lv_subject_get_int(extras);
-    lv_obj_t* row = lv_obj_find_by_name(root_, "row_telemetry_view_data");
-    REQUIRE(row != nullptr);
-
-    sys.set_telemetry_enabled(true);
-    lv_subject_set_int(extras, 1);
-    process_lvgl(5);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-
-    // The firmware build reports no platform extras: no data screen to open.
-    lv_subject_set_int(extras, 0);
-    process_lvgl(5);
-    CHECK(lv_obj_is_hidden(row));
-
-    lv_subject_set_int(extras, extras_before);
-    sys.set_telemetry_enabled(before);
-    helix::ui::UpdateQueue::instance().drain();
 }

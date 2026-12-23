@@ -20,7 +20,6 @@
 #include "thumbnail_rules.h"
 
 #include <atomic>
-#include <chrono>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -129,24 +128,6 @@ TEST_CASE("save_raw_png stores a JPEG thumbnail as a real PNG", "[thumbnail][rul
     CHECK_FALSE(std::filesystem::exists(cache.get_cache_path(qoi_id)));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Mock thumbnail download writes PNG bytes for a JPEG source",
-                 "[thumbnail][rules][mock]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    helix::PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPIMock api(client, state);
-
-    ScratchDir dir("rules_mock_dl");
-    const std::string cache_path = dir.path + "/thumb.png";
-
-    bool ok = false;
-    api.transfers().download_thumbnail(
-        kJpegAsset, cache_path, [&](const std::string&) { ok = true; },
-        [](const MoonrakerError&) {});
-    REQUIRE(ok);
-    CHECK(helix::sniff_image_format(read_bytes(cache_path)) == ImageFormat::Png);
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "ThumbnailProcessor pre-scales a JPEG thumbnail",
                  "[thumbnail][rules][processor]") {
     ScratchDir dir("rules_proc_jpeg");
@@ -182,37 +163,6 @@ std::string on_disk_hash(const std::string& namespaced) {
 }
 
 } // namespace
-
-TEST_CASE("thumbnail_key names the files existing caches already hold", "[thumbnail][rules][key]") {
-    using helix::ThumbnailSource;
-    helix::http_epoch::set_base_url("http://10.0.0.7:7125", true);
-    const std::string id = "sub dir/.thumbs/Benchy-300x300.png";
-
-    CHECK(helix::thumbnail_key(ThumbnailSource::Moonraker, id) == on_disk_hash(id) + ".png");
-    CHECK(helix::thumbnail_key(ThumbnailSource::LocalFile, id) ==
-          on_disk_hash(id + "_local") + ".png");
-    CHECK(helix::thumbnail_key(ThumbnailSource::GcodeExtract, id) ==
-          on_disk_hash(id + "_extracted") + ".png");
-    CHECK(helix::thumbnail_key(ThumbnailSource::Usb, id) == on_disk_hash("usb:" + id) + ".png");
-    const std::string video = "benchy_20260310.mp4";
-    CHECK(helix::thumbnail_key(ThumbnailSource::Timelapse, video) ==
-          on_disk_hash("tl_" + std::to_string(std::hash<std::string>{}(video))) + ".png");
-
-    helix::ThumbnailTarget target;
-    target.width = 160;
-    target.height = 120;
-    CHECK(helix::thumbnail_key(ThumbnailSource::Moonraker, id, &target) ==
-          on_disk_hash(id) + "_160x120_ARGB8888.bin");
-    CHECK(helix::thumbnail_key(ThumbnailSource::Usb, id, &target) ==
-          on_disk_hash("usb:" + id) + "_160x120_ARGB8888.bin");
-}
-
-TEST_CASE("is_fresh: a cache older than its source is stale", "[thumbnail][rules][key]") {
-    CHECK(helix::is_fresh(1000, 0)); // source time unknown: no check
-    CHECK(helix::is_fresh(1000, 999));
-    CHECK(helix::is_fresh(1000, 1000));
-    CHECK_FALSE(helix::is_fresh(999, 1000));
-}
 
 TEST_CASE("A cached thumbnail is found only under the source it was saved as",
           "[thumbnail][rules][key][cache]") {

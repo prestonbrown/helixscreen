@@ -3,12 +3,8 @@
 
 /**
  * @file test_preheat_widget_cooldown_chamber.cpp
- * @brief PreheatWidget's Cool Down, like FilamentPanel's, must address the
- *        chamber heater PrinterState resolved for THIS printer rather than the
- *        one a platform preset's persisted macro text assumes.
- *
- * Companion to test_filament_panel_chamber.cpp's k2-preset cases, over the
- * home panel's cooldown path instead of the filament panel's.
+ * @brief PreheatWidget's Cool Down addresses the chamber heater PrinterState
+ *        resolved for THIS printer, not the one a platform preset's macro assumes.
  */
 
 #include "../lvgl_test_fixture.h"
@@ -140,37 +136,27 @@ struct K2PreheatCooldownHarness {
 
 } // namespace
 
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "PreheatWidget Cool Down on a base K2 never addresses the chamber heater the shared k2 "
-    "preset assumes",
-    "[preheat][chamber][presets]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "PreheatWidget Cool Down addresses a chamber heater only where this K2 has one",
+                 "[preheat][chamber][presets]") {
+    // The shared k2 preset's macro text assumes a K2 Plus chamber heater.
+    const bool has_heater = GENERATE(false, true);
+    CAPTURE(has_heater);
     K2PreheatCooldownHarness h;
     helix::PreheatWidget widget("preheat", get_printer_state());
 
-    h.discover("auto", {"temperature_fan chamber_fan", "temperature_sensor chamber_temp",
-                        "extruder", "heater_bed"});
+    if (has_heater) {
+        h.discover("auto", {"heater_generic chamber_heater", "extruder", "heater_bed"});
+    } else {
+        h.discover("auto", {"temperature_fan chamber_fan", "temperature_sensor chamber_temp",
+                            "extruder", "heater_bed"});
+    }
     TA::handle_cooldown(widget);
 
     REQUIRE(h.sent("HEATER=extruder TARGET=0"));
     REQUIRE(h.sent("HEATER=heater_bed TARGET=0"));
-    CHECK_FALSE(h.sent("chamber_heater"));
-}
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "PreheatWidget Cool Down on a K2 Plus still turns off its chamber heater via the shared "
-    "k2 preset",
-    "[preheat][chamber][presets]") {
-    K2PreheatCooldownHarness h;
-    helix::PreheatWidget widget("preheat", get_printer_state());
-
-    h.discover("auto", {"heater_generic chamber_heater", "extruder", "heater_bed"});
-    TA::handle_cooldown(widget);
-
-    REQUIRE(h.sent("HEATER=extruder TARGET=0"));
-    REQUIRE(h.sent("HEATER=heater_bed TARGET=0"));
-    CHECK(h.sent("HEATER=chamber_heater TARGET=0"));
+    CHECK(h.sent("HEATER=chamber_heater TARGET=0") == has_heater);
+    CHECK(h.sent("chamber_heater") == has_heater);
 }
 
 TEST_CASE_METHOD(

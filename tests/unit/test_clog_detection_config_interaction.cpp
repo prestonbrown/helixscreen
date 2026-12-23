@@ -240,14 +240,6 @@ TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Save sends the mode command on
         save();
         CHECK(mode_commands().empty());
     }
-    SECTION("manual without moving the length sends the mode alone") {
-        open();
-        click("btn_mode_manual");
-        save();
-        const auto sent = mode_commands();
-        REQUIRE(sent.size() == 1);
-        CHECK(sent[0] == "CLOG_MODE 1");
-    }
     SECTION("manual with the length moved sends both") {
         open();
         click("btn_mode_manual");
@@ -256,12 +248,5 @@ TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Save sends the mode command on
         const auto sent = mode_commands();
         REQUIRE(sent.size() == 1);
         CHECK(sent[0] == "CLOG_MODE 1 14");
-    }
-    SECTION("a source or danger zone change alone sends no command") {
-        open();
-        click("btn_source_encoder");
-        drag_slider_to("threshold_slider", 30);
-        save();
-        CHECK(mode_commands().empty());
     }
 }

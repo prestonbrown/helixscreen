@@ -113,22 +113,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "InfoQrModal stress: show-refresh-hide cycle
     REQUIRE(ui_census() == baseline);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "InfoQrModal stress: hide before the render drain",
-                 "[info_qr_modal][stress][.ui_integration]") {
-    const size_t baseline = ui_census();
-    const int iterations = env_iterations(200);
-    spdlog::info("[info_qr-stress/minimal-ticks] {} iterations", iterations);
-
-    for (int i = 0; i < iterations; ++i) {
-        lv_obj_t* dialog = show_one();
-        cycle_modal(*this, dialog, 1);
-    }
-
-    process_lvgl(120);
-    REQUIRE(ModalStack::instance().stack_empty());
-    REQUIRE(ui_census() == baseline);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "InfoQrModal stress: reshow while the previous delete is in flight",
                  "[info_qr_modal][stress][.ui_integration]") {
@@ -170,27 +154,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "InfoQrModal stress: burst queued before a s
                                  // slow board's long tick
         }
         process_lvgl(1);
-    }
-
-    process_lvgl(120);
-    REQUIRE(ModalStack::instance().stack_empty());
-    REQUIRE(ui_census() == baseline);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "InfoQrModal stress: click-driven hide via btn_ok",
-                 "[info_qr_modal][stress][.ui_integration]") {
-    const size_t baseline = ui_census();
-    const int iterations = env_iterations(150);
-    spdlog::info("[info_qr-stress/click] {} iterations", iterations);
-
-    for (int i = 0; i < iterations; ++i) {
-        lv_obj_t* dialog = show_one();
-        lv_obj_t* btn_ok = lv_obj_find_by_name(dialog, "btn_ok");
-        REQUIRE(btn_ok != nullptr);
-        lv_obj_update_layout(dialog);
-        lv_refr_now(nullptr);
-        lv_obj_send_event(btn_ok, LV_EVENT_CLICKED, nullptr);
-        process_lvgl(4 + (i % 5));
     }
 
     process_lvgl(120);

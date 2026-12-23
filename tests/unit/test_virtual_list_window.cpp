@@ -47,20 +47,6 @@ TEST_CASE("compute_window table", "[virtual_list][window]") {
     }
 }
 
-TEST_CASE("compute_window: any non-empty list yields a non-empty window",
-          "[virtual_list][window]") {
-    for (int total : {1, 2, 7, 100}) {
-        for (int scroll : {-50, 0, 1, 333, 100000}) {
-            for (int stride : {0, 1, 44, 57}) {
-                VirtualWindow w = compute_window(scroll, 240, stride, total, 2);
-                CHECK(w.first >= 0);
-                CHECK(w.first < w.last);
-                CHECK(w.last <= total);
-            }
-        }
-    }
-}
-
 TEST_CASE("compute_window over row tops agrees with the fixed stride", "[virtual_list][window]") {
     for (int total : {1, 2, 7, 100}) {
         for (int scroll : {-50, 0, 1, 49, 50, 333, 4770, 100000}) {

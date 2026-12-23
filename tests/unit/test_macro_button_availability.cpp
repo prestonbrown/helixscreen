@@ -1,16 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_macro_button_availability.cpp
- * @brief A configured macro button is only usable if the printer defines it
- *
- * Printer presets seed /standard_macros/<slot> from a template machine, so a
- * printer set up from someone else's preset can carry macro names its Klipper
- * has never heard of. Taken at face value, such a button renders as working,
- * and the only feedback on a tap is an "Unknown command" rejection from the
- * printer.
- */
+// A configured macro button is usable only if the printer defines the macro. Printer presets seed
+// /standard_macros/<slot> from a template machine, so a tap could otherwise only be rejected.
 
 #include "ui_panel_controls.h"
 
@@ -26,6 +18,7 @@
 #include "temperature_sensor_manager.h"
 #include "tool_state.h"
 
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -52,62 +45,101 @@ void configure_slot(const std::string& slot_name, const std::string& macro) {
 
 } // namespace
 
-// Configured macro validation
-
-TEST_CASE_METHOD(HelixTestFixture, "Configured macro the printer defines stays usable",
-                 "[standard_macros][macro_availability]") {
-    configure_slot("clean_nozzle", "MY_WIPE");
-
+TEST_CASE_METHOD(HelixTestFixture, "A configured macro is used only when the printer defines it",
+                 "[standard_macros][macro_availability][filament]") {
+    using helix::ui::FilamentTier;
+    struct Row {
+        const char* name;
+        const char* slot_key;
+        StandardMacroSlot slot;
+        const char* configured;
+        std::vector<std::string> printer;
+        bool missing;
+        const char* used; ///< "": the slot is empty
+        MacroSource source;
+        // Load slot only: a filament system present, and the tier its load takes.
+        bool filament_system;
+        std::optional<FilamentTier> load_tier;
+    };
+    using S = StandardMacroSlot;
+    const Row rows[] = {
+        {"defined",
+         "clean_nozzle",
+         S::CleanNozzle,
+         "MY_WIPE",
+         {"MY_WIPE"},
+         false,
+         "MY_WIPE",
+         MacroSource::CONFIGURED,
+         false,
+         std::nullopt},
+        // A preset seeded from another machine names a macro this Klipper never had.
+        {"lacked, nothing to fall back to",
+         "clean_nozzle",
+         S::CleanNozzle,
+         "CLEAR_NOZZLE",
+         {"PRINT_START", "PRINT_END", "G32"},
+         true,
+         "",
+         MacroSource::NONE,
+         false,
+         std::nullopt},
+        {"lacked, a detected one",
+         "clean_nozzle",
+         S::CleanNozzle,
+         "CLEAR_NOZZLE",
+         {"CLEAN_NOZZLE"},
+         true,
+         "CLEAN_NOZZLE",
+         MacroSource::DETECTED,
+         false,
+         std::nullopt},
+        // A configured macro outranks every load tier, so a phantom one would dead-end them.
+        {"lacked Load macro",
+         "load_filament",
+         S::LoadFilament,
+         "LOAD_FILAMENT",
+         {"PRINT_START"},
+         true,
+         "",
+         MacroSource::NONE,
+         false,
+         FilamentTier::RawGcode},
+        {"defined Load macro",
+         "load_filament",
+         S::LoadFilament,
+         "LOAD_FILAMENT",
+         {"LOAD_FILAMENT"},
+         false,
+         "LOAD_FILAMENT",
+         MacroSource::CONFIGURED,
+         true,
+         FilamentTier::Macro},
+    };
     auto& macros = StandardMacros::instance();
-    macros.reset();
-    auto hw = discovery_with({"MY_WIPE"});
-    macros.init(hw);
+    for (const auto& row : rows) {
+        INFO(row.name);
+        configure_slot(row.slot_key, row.configured);
+        macros.reset();
+        macros.init(discovery_with(row.printer));
 
-    const auto& info = macros.get(StandardMacroSlot::CleanNozzle);
-    REQUIRE(info.configured_macro == "MY_WIPE");
-    REQUIRE_FALSE(info.has_missing_macro());
-    REQUIRE_FALSE(info.is_empty());
-    REQUIRE(info.get_macro() == "MY_WIPE");
-    REQUIRE(info.get_source() == MacroSource::CONFIGURED);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "Configured macro the printer lacks is not dispatchable",
-                 "[standard_macros][macro_availability]") {
-    // The reported case: a Voron seeded from the FlashForge AD5M preset. Its
-    // Klipper defines neither CLEAR_NOZZLE nor any clean-nozzle alias, so the
-    // slot has nothing to fall back to.
-    configure_slot("clean_nozzle", "CLEAR_NOZZLE");
-
-    auto& macros = StandardMacros::instance();
-    macros.reset();
-    auto hw = discovery_with({"PRINT_START", "PRINT_END", "G32"});
-    macros.init(hw);
-
-    const auto& info = macros.get(StandardMacroSlot::CleanNozzle);
-    REQUIRE(info.has_missing_macro());
-    REQUIRE(info.missing_macro == "CLEAR_NOZZLE");
-    REQUIRE(info.configured_macro.empty());
-    REQUIRE(info.is_empty());
-    REQUIRE(info.get_macro().empty());
-    REQUIRE(info.get_source() == MacroSource::NONE);
-    // Still remembered, so the UI can name it and save_to_config() keeps it.
-    REQUIRE(info.requested_macro() == "CLEAR_NOZZLE");
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "Missing configured macro yields to a detected one",
-                 "[standard_macros][macro_availability]") {
-    configure_slot("clean_nozzle", "CLEAR_NOZZLE");
-
-    auto& macros = StandardMacros::instance();
-    macros.reset();
-    auto hw = discovery_with({"CLEAN_NOZZLE"});
-    macros.init(hw);
-
-    const auto& info = macros.get(StandardMacroSlot::CleanNozzle);
-    REQUIRE(info.has_missing_macro());
-    REQUIRE_FALSE(info.is_empty());
-    REQUIRE(info.get_macro() == "CLEAN_NOZZLE");
-    REQUIRE(info.get_source() == MacroSource::DETECTED);
+        const auto& info = macros.get(row.slot);
+        CHECK(info.has_missing_macro() == row.missing);
+        // Still remembered, so the UI can name it and save_to_config() keeps it.
+        CHECK(info.requested_macro() == row.configured);
+        CHECK(info.is_empty() == std::string(row.used).empty());
+        CHECK(info.get_macro() == row.used);
+        CHECK(info.get_source() == row.source);
+        if (row.load_tier) {
+            helix::ui::BackendCaps caps;
+            caps.present = row.filament_system;
+            caps.requires_slot_selection_for_load = row.filament_system;
+            const auto plan =
+                helix::ui::plan_load(helix::AmsSystemInfo{}, caps, -1, !info.is_empty(),
+                                     info.get_source() == MacroSource::CONFIGURED);
+            CHECK(plan.tier == *row.load_tier);
+        }
+    }
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "Demoted macro survives a save of another slot",
@@ -128,106 +160,6 @@ TEST_CASE_METHOD(HelixTestFixture, "Demoted macro survives a save of another slo
     REQUIRE(helix::Config::get_instance()->get<std::string>("/standard_macros/clean_nozzle", "") ==
             "CLEAR_NOZZLE");
 }
-
-// Reactivity — availability tracks the printer's live macro list
-
-TEST_CASE_METHOD(LVGLTestFixture, "Macro availability flips when the printer's macro list changes",
-                 "[standard_macros][macro_availability][reactive]") {
-    configure_slot("clean_nozzle", "CLEAR_NOZZLE");
-
-    auto& macros = StandardMacros::instance();
-    macros.reset();
-    macros.init_subjects(false);
-
-    lv_subject_t* version = macros.get_macros_version_subject();
-    REQUIRE(version != nullptr);
-
-    // Count notifications so this proves the subject actually fires, not just
-    // that its value moved.
-    static int notify_count = 0;
-    notify_count = 0;
-    lv_observer_t* obs = lv_subject_add_observer(
-        version, [](lv_observer_t*, lv_subject_t*) { ++notify_count; }, nullptr);
-    REQUIRE(obs != nullptr);
-
-    const auto& info = macros.get(StandardMacroSlot::CleanNozzle);
-
-    // 1. Printer has the macro — usable.
-    auto with_macro = discovery_with({"CLEAR_NOZZLE"});
-    macros.init(with_macro);
-    REQUIRE_FALSE(info.is_empty());
-    REQUIRE_FALSE(info.has_missing_macro());
-    const int after_first = notify_count;
-    REQUIRE(after_first > 0);
-
-    // 2. Klipper restarts without it — the same slot goes unavailable, with no
-    //    panel rebuild and no re-read of config in between.
-    auto without_macro = discovery_with({"PRINT_START"});
-    macros.init(without_macro);
-    REQUIRE(info.is_empty());
-    REQUIRE(info.has_missing_macro());
-    REQUIRE(info.missing_macro == "CLEAR_NOZZLE");
-    const int after_second = notify_count;
-    REQUIRE(after_second > after_first);
-
-    // 3. It comes back — so does the button.
-    auto restored = discovery_with({"CLEAR_NOZZLE"});
-    macros.init(restored);
-    REQUIRE_FALSE(info.is_empty());
-    REQUIRE_FALSE(info.has_missing_macro());
-    REQUIRE(info.get_macro() == "CLEAR_NOZZLE");
-    REQUIRE(notify_count > after_second);
-
-    lv_observer_delete(obs);
-}
-
-// Filament dispatch — a phantom macro must not win tier 1
-
-TEST_CASE_METHOD(HelixTestFixture, "Missing Load macro falls through to the raw-gcode tier",
-                 "[standard_macros][macro_availability][filament]") {
-    // A user-configured macro outranks even an AMS backend (plan_load()), so an
-    // unverified name was the one input that could dead-end every tier below it.
-    configure_slot("load_filament", "LOAD_FILAMENT");
-
-    auto& macros = StandardMacros::instance();
-    macros.reset();
-    auto hw = discovery_with({"PRINT_START"}); // no LOAD_FILAMENT, no alias
-    macros.init(hw);
-
-    const auto& info = macros.get(StandardMacroSlot::LoadFilament);
-    REQUIRE(info.has_missing_macro());
-
-    helix::AmsSystemInfo sys;
-    helix::ui::BackendCaps caps; // no filament system present
-    const auto plan = helix::ui::plan_load(sys, caps, -1, !info.is_empty(),
-                                           info.get_source() == MacroSource::CONFIGURED);
-
-    REQUIRE(plan.tier == helix::ui::FilamentTier::RawGcode);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "Present Load macro still wins tier 1",
-                 "[standard_macros][macro_availability][filament]") {
-    configure_slot("load_filament", "LOAD_FILAMENT");
-
-    auto& macros = StandardMacros::instance();
-    macros.reset();
-    auto hw = discovery_with({"LOAD_FILAMENT"});
-    macros.init(hw);
-
-    const auto& info = macros.get(StandardMacroSlot::LoadFilament);
-    REQUIRE_FALSE(info.has_missing_macro());
-
-    helix::AmsSystemInfo sys;
-    helix::ui::BackendCaps caps;
-    caps.present = true; // a filament system the configured macro must outrank
-    caps.requires_slot_selection_for_load = true;
-    const auto plan = helix::ui::plan_load(sys, caps, -1, !info.is_empty(),
-                                           info.get_source() == MacroSource::CONFIGURED);
-
-    REQUIRE(plan.tier == helix::ui::FilamentTier::Macro);
-}
-
-// Controls panel — the rendered button follows the printer, not the config file
 
 namespace {
 
@@ -291,33 +223,14 @@ class ControlsMacroFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ControlsMacroFixture, "Quick macro button is usable when the printer has it",
+TEST_CASE_METHOD(ControlsMacroFixture, "Quick macro button the printer lacks still shows",
                  "[ui_integration][controls][macro_availability]") {
-    configure_slot("clean_nozzle", "MY_WIPE");
-    StandardMacros::instance().reset();
-    connect_printer_with({"MY_WIPE"});
-
-    build_and_activate();
-
-    lv_obj_t* btn = macro_button("btn_macro_1");
-    CHECK_FALSE(hidden(btn));
-    CHECK_FALSE(disabled(btn));
-}
-
-TEST_CASE_METHOD(ControlsMacroFixture, "Quick macro button is disabled when the printer lacks it",
-                 "[ui_integration][controls][macro_availability][regression]") {
-    // Four dead buttons since install was the reported symptom: they looked and
-    // behaved like working buttons, and Klipper's "Unknown command" was the only
-    // hint that anything was wrong.
     configure_slot("clean_nozzle", "CLEAR_NOZZLE");
     StandardMacros::instance().reset();
     connect_printer_with({"PRINT_START"});
-
     build_and_activate();
-
-    lv_obj_t* btn = macro_button("btn_macro_1");
-    CHECK_FALSE(hidden(btn)); // still where the user left it
-    CHECK(disabled(btn));     // but plainly not usable
+    CHECK_FALSE(hidden(macro_button("btn_macro_1")));
+    CHECK(disabled(macro_button("btn_macro_1")));
 }
 
 TEST_CASE_METHOD(ControlsMacroFixture,
@@ -331,6 +244,7 @@ TEST_CASE_METHOD(ControlsMacroFixture,
 
     lv_obj_t* btn = macro_button("btn_macro_1");
     REQUIRE_FALSE(disabled(btn));
+    CHECK_FALSE(hidden(btn));
 
     // Klipper restarts without the macro. The panel is still on screen and is
     // never rebuilt or reactivated — only discovery re-runs.

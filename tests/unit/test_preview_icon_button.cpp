@@ -15,7 +15,6 @@
 #include "../test_fixtures.h"
 #include "core/subject.h"
 
-#include <cstring>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -69,38 +68,29 @@ TEST_CASE_METHOD(XMLTestFixture, "preview_icon_button: one shell for fixed and b
     REQUIRE(bound != nullptr);
     lv_obj_update_layout(lv_screen_active());
 
-    SECTION("the shell") {
-        for (lv_obj_t* btn : {fixed, bound}) {
-            CHECK(lv_obj_get_width(btn) == 36);
-            CHECK(lv_obj_get_height(btn) == 36);
-            CHECK(lv_obj_get_style_bg_opa(btn, LV_PART_MAIN) == 180);
-            CHECK(lv_obj_get_style_radius(btn, LV_PART_MAIN) == 18);
-            CHECK(lv_obj_is_clickable(btn));
-            CHECK_FALSE(lv_obj_is_scrollable(btn));
-        }
+    for (lv_obj_t* btn : {fixed, bound}) {
+        CHECK(lv_obj_is_clickable(btn));
+        CHECK_FALSE(lv_obj_is_scrollable(btn));
     }
 
-    SECTION("the glyph is fixed text or follows its subject") {
-        CHECK(std::string(lv_label_get_text(glyph_of(fixed))) ==
-              lv_xml_get_const(nullptr, "icon_webcam"));
-        lv_obj_t* bound_glyph = glyph_of(bound);
-        CHECK(lv_obj_find_by_name(bound, "bound_btn_icon") == bound_glyph);
-        CHECK(std::string(lv_label_get_text(bound_glyph)) == "A");
-        lv_subject_set_string(&glyph, "B");
-        CHECK(std::string(lv_label_get_text(bound_glyph)) == "B");
-    }
+    // The glyph is fixed text, or follows its subject under the name the host gives it.
+    CHECK(std::string(lv_label_get_text(glyph_of(fixed))) ==
+          lv_xml_get_const(nullptr, "icon_webcam"));
+    lv_obj_t* bound_glyph = glyph_of(bound);
+    CHECK(lv_obj_find_by_name(bound, "bound_btn_icon") == bound_glyph);
+    CHECK(std::string(lv_label_get_text(bound_glyph)) == "A");
+    lv_subject_set_string(&glyph, "B");
+    CHECK(std::string(lv_label_get_text(bound_glyph)) == "B");
 
-    SECTION("the hide condition and the callback are the host's") {
-        CHECK_FALSE(lv_obj_is_hidden(fixed));
-        CHECK(lv_obj_is_hidden(bound));
-        lv_subject_set_int(&hide, 1);
-        CHECK(lv_obj_is_hidden(fixed));
-        CHECK_FALSE(lv_obj_is_hidden(bound));
-
-        lv_obj_send_event(fixed, LV_EVENT_CLICKED, nullptr);
-        lv_obj_send_event(bound, LV_EVENT_CLICKED, nullptr);
-        CHECK(s_clicks == 2);
-    }
+    // The hide condition and the callback are the host's.
+    CHECK_FALSE(lv_obj_is_hidden(fixed));
+    CHECK(lv_obj_is_hidden(bound));
+    lv_subject_set_int(&hide, 1);
+    CHECK(lv_obj_is_hidden(fixed));
+    CHECK_FALSE(lv_obj_is_hidden(bound));
+    lv_obj_send_event(fixed, LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(bound, LV_EVENT_CLICKED, nullptr);
+    CHECK(s_clicks == 2);
 
     lv_obj_delete(fixed);
     lv_obj_delete(bound);

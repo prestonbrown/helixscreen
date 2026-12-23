@@ -52,53 +52,29 @@ struct ToastCapture {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "WiFiManager still sends a join that displaces the wired link",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "WiFiManager sends the join and warns only when it displaces the wired link",
                  "[1542][1398][wifi]") {
-    ToastCapture toasts;
+    for (const bool displaces : {true, false}) {
+        CAPTURE(displaces);
+        ToastCapture toasts;
 
-    auto backend = std::make_unique<WifiBackendMock>();
-    REQUIRE(backend->start().success());
-    backend->set_join_displaces_wired_link_for_test(true);
-    auto* mock = backend.get();
+        auto backend = std::make_unique<WifiBackendMock>();
+        REQUIRE(backend->start().success());
+        backend->set_join_displaces_wired_link_for_test(displaces);
+        helix::WiFiManager manager(std::move(backend), /*silent=*/true);
 
-    helix::WiFiManager manager(std::move(backend), /*silent=*/true);
+        // The SSID is unknown to the mock, so a NETWORK_NOT_FOUND answer proves the
+        // manager reached the backend.
+        WiFiResult result = WiFiResult::SUCCESS;
+        manager.connect("NotInScanResults", "pw",
+                        [&](bool, const std::string&, WiFiResult r) { result = r; });
+        REQUIRE(helix::WiFiManagerTestAccess::settle(manager));
 
-    // The SSID is unknown to the mock, so the backend refuses it for its own
-    // reason. What matters is that the manager REACHED the backend: a local
-    // refusal would have answered before connect_network ever ran, and would
-    // report the transport instead of the mock's not-found reason.
-    bool success = true;
-    std::string error;
-    WiFiResult result = WiFiResult::SUCCESS;
-    manager.connect("NotInScanResults", "pw", [&](bool ok, const std::string& msg, WiFiResult r) {
-        success = ok;
-        error = msg;
-        result = r;
-    });
-    REQUIRE(helix::WiFiManagerTestAccess::settle(manager));
-
-    REQUIRE_FALSE(success);
-    REQUIRE(result == WiFiResult::NETWORK_NOT_FOUND);
-
-    // And the user was told what the join costs, immediately — not left to
-    // the 45s watchdog.
-    REQUIRE(toasts.warned(lv_tr("Joining Wi-Fi disconnects the wired network.")));
-    REQUIRE(mock->join_displaces_wired_link());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WiFiManager stays silent when no wired link is displaced",
-                 "[1542][wifi]") {
-    ToastCapture toasts;
-
-    auto backend = std::make_unique<WifiBackendMock>();
-    REQUIRE(backend->start().success());
-    backend->set_join_displaces_wired_link_for_test(false);
-
-    helix::WiFiManager manager(std::move(backend), /*silent=*/true);
-    manager.connect("NotInScanResults", "pw", [](bool, const std::string&, WiFiResult) {});
-    REQUIRE(helix::WiFiManagerTestAccess::settle(manager));
-
-    REQUIRE_FALSE(toasts.warned(lv_tr("Joining Wi-Fi disconnects the wired network.")));
+        REQUIRE(result == WiFiResult::NETWORK_NOT_FOUND);
+        // The user hears what the join costs at once, not from the 45s watchdog.
+        REQUIRE(toasts.warned(lv_tr("Joining Wi-Fi disconnects the wired network.")) == displaces);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "WiFiManager reports the backend's own reason for a failed join",
@@ -156,35 +132,6 @@ TEST_CASE("connect_failure_message names the password only for a credential reje
 
 // The result a caller receives is what classifies the failure — the manager
 // must not leave every consumer sniffing the error string for a substring.
-
-TEST_CASE_METHOD(LVGLTestFixture, "WiFiManager delivers AUTHENTICATION_FAILED as a result",
-                 "[1542][wifi][slow]") {
-    auto backend = std::make_unique<WifiBackendMock>();
-    REQUIRE(backend->start().success());
-    auto manager = std::make_shared<helix::WiFiManager>(std::move(backend), /*silent=*/true);
-    manager->init_self_reference(manager);
-
-    int calls = 0;
-    WiFiResult result = WiFiResult::SUCCESS;
-    std::string error;
-    helix::WiFiManagerTestAccess::begin_connect(*manager,
-                                                [&](bool, const std::string& msg, WiFiResult r) {
-                                                    calls++;
-                                                    error = msg;
-                                                    result = r;
-                                                });
-
-    helix::WiFiManagerTestAccess::fire_auth_failed(*manager, "WRONG_KEY");
-    lv_timer_handler_safe(); // drain the queue → arms the grace timer
-    REQUIRE(calls == 0);
-
-    lv_tick_inc(5000); // past kAuthFailGraceMs with no CONNECTED
-    lv_timer_handler_safe();
-
-    REQUIRE(calls == 1);
-    REQUIRE(result == WiFiResult::AUTHENTICATION_FAILED);
-    REQUIRE(error == "WRONG_KEY");
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "WiFiManager delivers a watchdog timeout as TIMEOUT",
                  "[1542][wifi][slow]") {

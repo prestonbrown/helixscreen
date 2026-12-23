@@ -36,13 +36,13 @@ using helix::ui::HistoryListPanelTestAccess;
 
 namespace {
 
-PrintHistoryJob job(bool with_timelapse) {
+PrintHistoryJob timelapse_job() {
     PrintHistoryJob j;
     j.job_id = "id-benchy";
     j.filename = "benchy.gcode";
     j.status = PrintJobStatus::COMPLETED;
-    j.has_timelapse = with_timelapse;
-    j.timelapse_filename = with_timelapse ? "benchy_20260907.mp4" : "";
+    j.has_timelapse = true;
+    j.timelapse_filename = "benchy_20260907.mp4";
     return j;
 }
 
@@ -101,7 +101,7 @@ class HistoryTimelapseFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse opens the timelapse browser",
                  "[history][timelapse][overlay][1373]") {
     REQUIRE(helix::ui::timelapse_viewer_available());
-    HistoryListPanelTestAccess::select_job(panel, {job(true)}, 0);
+    HistoryListPanelTestAccess::select_job(panel, {timelapse_job()}, 0);
     REQUIRE_FALSE(browser_open());
 
     HistoryListPanelTestAccess::handle_view_timelapse(panel);
@@ -110,12 +110,15 @@ TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse opens the timelapse br
     CHECK(browser_open());
 }
 
-TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse without a video says so and stays put",
-                 "[history][timelapse][overlay][1373]") {
+TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse without a video says so",
+                 "[history][timelapse]") {
     std::vector<std::string> warnings;
     helix::ui::set_test_notification_warning_hook(
         [&warnings](const std::string& message) { warnings.push_back(message); });
-    HistoryListPanelTestAccess::select_job(panel, {job(false)}, 0);
+    PrintHistoryJob job = timelapse_job();
+    job.has_timelapse = false;
+    job.timelapse_filename.clear();
+    HistoryListPanelTestAccess::select_job(panel, {job}, 0);
 
     HistoryListPanelTestAccess::handle_view_timelapse(panel);
     settle();

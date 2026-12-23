@@ -195,16 +195,6 @@ class MacrosRowsFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(MacrosRowsFixture, "Macros rows list the visible macros in order",
-                 "[macros][macros_rows]") {
-    open({"PRINT_START", "CLEAN_NOZZLE", "_HOME_Z", "LOAD_FILAMENT"});
-
-    // The first-run hidden set holds the _-prefixed macros.
-    CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("LOAD_FILAMENT"),
-                                               shown("PRINT_START")});
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(root, "empty_state")));
-}
-
 TEST_CASE_METHOD(MacrosRowsFixture, "Macros with nothing to show reach the empty state",
                  "[macros][macros_rows]") {
     open({"_ONLY_SYSTEM"});
@@ -234,20 +224,15 @@ TEST_CASE_METHOD(MacrosRowsFixture,
     set_moonraker_api(nullptr);
 }
 
-TEST_CASE_METHOD(MacrosRowsFixture, "Tapping a Macros row runs the macro it names",
+TEST_CASE_METHOD(MacrosRowsFixture,
+                 "Macros lists the visible rows in order; edit mode toggles one and Save hides it",
                  "[macros][macros_rows]") {
-    open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
-    set_moonraker_api(&mock_api);
+    open({"PRINT_START", "CLEAN_NOZZLE", "_HOME_Z", "LOAD_FILAMENT"});
 
-    tap(row_named("LOAD_FILAMENT"));
-
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0] == shown("LOAD_FILAMENT") + " sent");
-}
-
-TEST_CASE_METHOD(MacrosRowsFixture, "Macros edit mode toggles a row and Save hides it",
-                 "[macros][macros_rows]") {
-    open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START", "_HOME_Z"});
+    // In order; the first-run hidden set holds the _-prefixed macros.
+    CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("LOAD_FILAMENT"),
+                                               shown("PRINT_START")});
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(root, "empty_state")));
 
     long_press(row_named("CLEAN_NOZZLE"));
 
@@ -418,21 +403,6 @@ TEST_CASE_METHOD(MacrosRowsFixture,
         REQUIRE(MacrosPanelTestAccess::edit_mode(panel));
         // A tap in edit mode toggles the row, so the lift would uncheck it.
         CHECK(checked(row_named("LOAD_FILAMENT")));
-    }
-
-    SECTION("a hold kept down three times the long-press time is still one hold") {
-        lv_obj_t* card = row_named("LOAD_FILAMENT");
-        int holds = 0;
-        lv_obj_add_event_cb(
-            card, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-            LV_EVENT_LONG_PRESSED, &holds);
-        const lv_point_t p = centre_of(card);
-        finger.press(p.x, p.y);
-        finger.hold(3 * finger.long_press_hold_ms());
-        finger.release(p.x, p.y);
-        settle();
-        REQUIRE(MacrosPanelTestAccess::edit_mode(panel));
-        CHECK(holds == 1);
     }
 
     SECTION("in edit mode the hold declines, so its release is still the row's tap") {

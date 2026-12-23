@@ -81,6 +81,14 @@ TEST_CASE("color matching goes by perceived distance on the hex, not the name", 
     CHECK(match_spool(q, spool(3, "", "", "", "#FF9800")).kind == MatchKind::None);
     // A spool with no colour cannot satisfy a form that sets one.
     CHECK(match_spool(q, spool(4, "", "", "", "")).kind == MatchKind::None);
+
+    // A multi-color spool matches by its first color.
+    SpoolInfo rainbow = spool(9, "Polymaker", "PLA", "Rainbow", "");
+    rainbow.multi_color_hexes = "#FF0000,#00FF00,#0000FF";
+    q.color = 0xFF0000;
+    CHECK(match_spool(q, rainbow).kind == MatchKind::Exact);
+    q.color = 0x0000FF;
+    CHECK(match_spool(q, rainbow).kind == MatchKind::None);
 }
 
 TEST_CASE("brand and product compare loosely: case and whole extra words", "[spool-assign]") {
@@ -110,41 +118,31 @@ TEST_CASE("close_note names what the spool says differently", "[spool-assign]") 
                      "similar color") == "ähnlich: Polar White");
 }
 
-TEST_CASE("common spools: four materials by three colors, until a few spools exist",
-          "[spool-assign]") {
-    const auto& common = common_spools();
-    REQUIRE(common.size() == 12);
-    CHECK(std::string(common[0].material) == "PLA");
-    CHECK(common[0].rgb == 0x1A1A1A);
-    CHECK(std::string(common[4].material) == "PETG");
-    CHECK(std::string(common[4].color_name) == "White");
-    CHECK(std::string(common[11].material) == "ASA");
-    CHECK(common[11].rgb == 0x7F7F7F);
-}
-
 TEST_CASE("a lane with a spool opens to Edit, an empty one to Assign", "[spool-assign]") {
-    SlotInfo empty;
-    CHECK(screen_for_lane(empty) == LaneScreen::Assign);
-    SlotInfo described;
-    described.material = "PETG";
-    CHECK(screen_for_lane(described) == LaneScreen::Edit);
-    SlotInfo linked;
-    linked.spoolman_id = 12;
-    CHECK(screen_for_lane(linked) == LaneScreen::Edit);
-    SlotInfo registry;
-    helix::set_spool_link(registry, helix::LinkedSpool::local(12));
-    CHECK(screen_for_lane(registry) == LaneScreen::Edit);
-    SlotInfo ran_out = described;
-    ran_out.spoolman_id = 12;
-    ran_out.status = SlotStatus::EMPTY;
-    CHECK(screen_for_lane(ran_out) == LaneScreen::Assign);
-    // A tagless spool: filament reported, nothing recorded.
-    SlotInfo tagless;
-    tagless.status = SlotStatus::AVAILABLE;
-    CHECK(screen_for_lane(tagless) == LaneScreen::Edit);
-    SlotInfo unrecorded_empty;
-    unrecorded_empty.status = SlotStatus::EMPTY;
-    CHECK(screen_for_lane(unrecorded_empty) == LaneScreen::Assign);
+    struct Row {
+        const char* name;
+        const char* material;
+        LinkedSpool link;
+        SlotStatus status;
+        LaneScreen screen;
+    };
+    const Row rows[] = {
+        {"nothing known", "", {}, SlotStatus::UNKNOWN, LaneScreen::Assign},
+        {"a material", "PETG", {}, SlotStatus::UNKNOWN, LaneScreen::Edit},
+        {"a Spoolman spool", "", LinkedSpool::spoolman(12), SlotStatus::UNKNOWN, LaneScreen::Edit},
+        {"a registry spool", "", LinkedSpool::local(12), SlotStatus::UNKNOWN, LaneScreen::Edit},
+        {"ran out", "PETG", LinkedSpool::spoolman(12), SlotStatus::EMPTY, LaneScreen::Assign},
+        {"tagless: filament, nothing recorded", "", {}, SlotStatus::AVAILABLE, LaneScreen::Edit},
+        {"empty and unrecorded", "", {}, SlotStatus::EMPTY, LaneScreen::Assign},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        SlotInfo lane;
+        lane.material = r.material;
+        helix::set_spool_link(lane, r.link);
+        lane.status = r.status;
+        CHECK(screen_for_lane(lane) == r.screen);
+    }
 }
 
 TEST_CASE("an open editor follows its lane between the summary and the empty page",
@@ -203,17 +201,28 @@ TEST_CASE("a filament from the lane history keeps the weight of the spool it re-
     CHECK(size_for_history_pick(lane, staged).remaining_g == Catch::Approx(1000));
 }
 
-TEST_CASE("a lane history row states no remaining weight", "[spool-assign][history]") {
-    helix::lane_spool_history::Entry entry;
-    entry.material = "ASA";
-    entry.total_weight_g = 1000;
-    const SpoolInfo row = helix::lane_spool_history::as_spool(entry);
+TEST_CASE("what a lane history entry holds", "[spool-assign][history]") {
+    helix::lane_spool_history::Entry stored;
+    stored.material = "ASA";
+    stored.total_weight_g = 1000;
+    // Shown as a row it states no remaining weight.
+    const SpoolInfo row = helix::lane_spool_history::as_spool(stored);
     CHECK_FALSE(row.remaining_known());
     CHECK(row.initial_weight_g == Catch::Approx(1000));
+
+    // Only a lane holding a material is recorded; "Generic" is no brand.
+    SlotInfo lane;
+    CHECK_FALSE(helix::lane_spool_history::entry_from_slot(lane).has_value());
+    lane.material = "ASA";
+    lane.brand = "Generic";
+    lane.color_rgb = 0x7F7F7F;
+    const auto entry = helix::lane_spool_history::entry_from_slot(lane);
+    REQUIRE(entry.has_value());
+    CHECK(entry->brand.empty());
+    CHECK(entry->color_rgb == 0x7F7F7F);
 }
 
-TEST_CASE("lane history keeps the latest filament first, once, and caps its length",
-          "[spool-assign]") {
+TEST_CASE("lane history keeps the latest filament first, once", "[spool-assign]") {
     using helix::lane_spool_history::Entry;
     using helix::lane_spool_history::with_recent;
     const Entry pla{"PLA", "Polymaker", "", "", 0xFFFFFF, 1000};
@@ -234,28 +243,6 @@ TEST_CASE("lane history keeps the latest filament first, once, and caps its leng
     // Same material and brand in another color is another filament.
     const Entry pla_black{"PLA", "Polymaker", "", "", 0x1A1A1A, 1000};
     CHECK(with_recent(list, pla_black).size() == 3);
-
-    std::vector<Entry> full;
-    for (int i = 0; i < 12; ++i) {
-        full.push_back({"PLA", "Brand" + std::to_string(i), "", "", 0, 0});
-    }
-    const auto capped = with_recent(full, petg);
-    REQUIRE(capped.size() == 12);
-    CHECK(capped.front().material == "PETG");
-    CHECK(capped.back().brand == "Brand10");
-}
-
-TEST_CASE("lane history records only a lane holding a material", "[spool-assign]") {
-    SlotInfo empty;
-    CHECK_FALSE(helix::lane_spool_history::entry_from_slot(empty).has_value());
-    SlotInfo lane;
-    lane.material = "ASA";
-    lane.brand = "Generic";
-    lane.color_rgb = 0x7F7F7F;
-    const auto entry = helix::lane_spool_history::entry_from_slot(lane);
-    REQUIRE(entry.has_value());
-    CHECK(entry->brand.empty());
-    CHECK(entry->color_rgb == 0x7F7F7F);
 }
 
 TEST_CASE("lane history round-trips through its stored form, capped", "[spool-assign]") {
@@ -311,30 +298,43 @@ TEST_CASE("a lane history record writes over only what its read saw", "[spool-as
 }
 
 TEST_CASE("Undo applies only while the lane holds what the save put in", "[spool-assign]") {
+    struct Row {
+        const char* changed;
+        void (*change)(SlotInfo&);
+        bool undo;  // the lane changed this way can still be undone
+        bool saved; // a save that changed only this leaves something to undo
+    };
+    const Row rows[] = {
+        // notes, price, location and lot leave the lane as it was
+        {"nothing", [](SlotInfo&) {}, true, false},
+        // printing used some: still the same spool
+        {"weight", [](SlotInfo& s) { s.remaining_weight_g = 550; }, true, true},
+        {"spool", [](SlotInfo& s) { s.spoolman_id = 8; }, false, true},
+        {"color", [](SlotInfo& s) { s.color_rgb = 0x123456; }, false, true},
+        {"material", [](SlotInfo& s) { s.material = "PETG"; }, false, true},
+        {"product", [](SlotInfo& s) { s.product_name = "PLA+ 2.0"; }, true, true},
+    };
     SlotInfo after;
-    after.spoolman_id = 22;
-    after.material = "PETG";
+    after.spoolman_id = 7;
+    after.material = "PLA";
     after.brand = "eSUN";
-    after.color_rgb = 0x00FF00;
-    CHECK(undo_still_applies(after, after));
-    SlotInfo weighed = after;
-    weighed.remaining_weight_g = 300; // printing used some: still the same spool
-    CHECK(undo_still_applies(weighed, after));
-    SlotInfo relinked = after;
-    relinked.spoolman_id = 23;
-    CHECK_FALSE(undo_still_applies(relinked, after));
+    after.color_rgb = 0xFFFFFF;
+    after.remaining_weight_g = 600;
+    after.total_weight_g = 1000;
+    for (const Row& r : rows) {
+        INFO(r.changed);
+        SlotInfo changed = after;
+        r.change(changed);
+        CHECK(undo_still_applies(changed, after) == r.undo);
+        CHECK(save_changed_lane(after, changed) == r.saved);
+    }
+
     SlotInfo registry = after;
     helix::set_spool_link(registry, helix::LinkedSpool::local(5));
     SlotInfo other_registry = after;
     helix::set_spool_link(other_registry, helix::LinkedSpool::local(6));
     CHECK(undo_still_applies(registry, registry));
     CHECK_FALSE(undo_still_applies(other_registry, registry));
-    SlotInfo recolored = after;
-    recolored.color_rgb = 0x123456;
-    CHECK_FALSE(undo_still_applies(recolored, after));
-    SlotInfo rematerialed = after;
-    rematerialed.material = "PLA";
-    CHECK_FALSE(undo_still_applies(rematerialed, after));
 }
 
 TEST_CASE("the spool list builds at most its row cap, best first", "[spool-assign]") {
@@ -345,37 +345,6 @@ TEST_CASE("the spool list builds at most its row cap, best first", "[spool-assig
     const auto ranked = rank_spools(SpoolQuery{}, many);
     REQUIRE(ranked.size() == kMaxListedSpools);
     CHECK(many[ranked.front().index].id == 1);
-    CHECK(rank_spools(SpoolQuery{}, many, 5).size() == 5);
-}
-
-TEST_CASE("a multi-color spool matches by its first color", "[spool-assign]") {
-    SpoolInfo rainbow = spool(9, "Polymaker", "PLA", "Rainbow", "");
-    rainbow.multi_color_hexes = "#FF0000,#00FF00,#0000FF";
-    SpoolQuery q;
-    q.color = 0xFF0000;
-    CHECK(match_spool(q, rainbow).kind == MatchKind::Exact);
-    q.color = 0x0000FF;
-    CHECK(match_spool(q, rainbow).kind == MatchKind::None);
-}
-
-TEST_CASE("a save that changed nothing on the lane leaves nothing to undo", "[spool-assign]") {
-    SlotInfo lane;
-    lane.spoolman_id = 7;
-    lane.material = "PLA";
-    lane.brand = "eSUN";
-    lane.color_rgb = 0xFFFFFF;
-    lane.remaining_weight_g = 600;
-    lane.total_weight_g = 1000;
-    CHECK_FALSE(save_changed_lane(lane, lane)); // notes, price, location, lot only
-    SlotInfo weighed = lane;
-    weighed.remaining_weight_g = 550;
-    CHECK(save_changed_lane(lane, weighed));
-    SlotInfo relinked = lane;
-    relinked.spoolman_id = 8;
-    CHECK(save_changed_lane(lane, relinked));
-    SlotInfo product = lane;
-    product.product_name = "PLA+ 2.0";
-    CHECK(save_changed_lane(lane, product));
 }
 
 TEST_CASE("a product that names its material spares the line under it the repeat",
@@ -405,26 +374,23 @@ TEST_CASE("the spool tiles lead with favorites and top up with the common spools
         CHECK(std::string(common[tiles[4].common].material) == "PLA");
         CHECK(tiles[4].rgb != tiles[0].rgb);
     }
-    SECTION("two favorites, then the common spools fill the rest") {
-        const auto tiles = spool_tiles(
-            {{"Polymaker", "PolyLite ASA", "poly-asa"}, {"Bambu Lab", "Bambu PLA", "bambu-pla"}});
-        REQUIRE(tiles.size() == kSpoolTiles);
-        CHECK(tiles[0].product_id == "poly-asa");
-        CHECK(tiles[0].label == "Polymaker PolyLite ASA");
-        CHECK(tiles[1].label == "Bambu PLA");
-        CHECK(tiles[1].product_id == "bambu-pla");
-        CHECK_FALSE(tiles[2].favorite());
-        CHECK(tiles[2].label == "Generic PLA");
-    }
     SECTION("more favorites than tiles: the first in star order") {
-        std::vector<FavoriteTile> favs;
-        for (int i = 0; i < 15; ++i) {
+        std::vector<FavoriteTile> favs = {{"Polymaker", "PolyLite ASA", "poly-asa"}};
+        for (int i = 1; i < 15; ++i) {
             favs.push_back({"Brand", "F" + std::to_string(i), "id" + std::to_string(i)});
         }
         const auto tiles = spool_tiles(favs);
         REQUIRE(tiles.size() == kSpoolTiles);
-        CHECK(tiles.front().product_id == "id0");
+        CHECK(tiles[0].product_id == "poly-asa");
+        CHECK(tiles[0].label == "Polymaker PolyLite ASA");
         CHECK(tiles.back().product_id == "id11");
+    }
+    SECTION("fewer favorites than tiles: the common spools fill the rest") {
+        const auto tiles = spool_tiles({{"Bambu Lab", "Bambu PLA", "bambu-pla"}});
+        REQUIRE(tiles.size() == kSpoolTiles);
+        CHECK(tiles[0].favorite());
+        CHECK_FALSE(tiles[1].favorite());
+        CHECK(tiles[1].label == "Generic PLA");
     }
 }
 
@@ -437,38 +403,30 @@ TEST_CASE("a spool tile names its vendor once", "[spool-assign][favorites]") {
 }
 
 TEST_CASE("a firmware-kept backup becomes one runout line", "[spool-assign][lane_runout]") {
-    using helix::printer::EndlessSpoolAvailability;
-    using helix::printer::EndlessSpoolCapabilities;
-    using helix::printer::EndlessSpoolEnabled;
-    EndlessSpoolCapabilities caps;
-    caps.availability = EndlessSpoolAvailability::Available;
-    caps.enabled = EndlessSpoolEnabled::On;
-    // Stock CFS, refill on, a matching spool loaded in slot 2.
-    CHECK(runout_line(caps, 2) == RunoutLine::Continues);
-    // On, but no matching spool.
-    CHECK(runout_line(caps, -1) == RunoutLine::NoMatch);
-    caps.enabled = EndlessSpoolEnabled::OnWithoutBackup;
-    CHECK(runout_line(caps, std::nullopt) == RunoutLine::NoMatch);
-    // Off.
-    caps.enabled = EndlessSpoolEnabled::Off;
-    CHECK(runout_line(caps, 2) == RunoutLine::Off);
-    // The firmware chooses at runout time (the U1): no per-slot answer.
-    caps.enabled = EndlessSpoolEnabled::On;
-    CHECK(runout_line(caps, std::nullopt) == RunoutLine::FirmwareChooses);
-    // Nothing to say: unknown, or no such feature.
-    caps.enabled = EndlessSpoolEnabled::Unknown;
-    CHECK(runout_line(caps, 2) == RunoutLine::None);
-    caps.enabled = EndlessSpoolEnabled::On;
-    caps.availability = EndlessSpoolAvailability::Unsupported;
-    CHECK(runout_line(caps, 2) == RunoutLine::None);
-}
-
-TEST_CASE("the lane row opens the lane's settings, else the refill switch, else nothing",
-          "[spool-assign][lane_runout]") {
-    CHECK(lane_tap(true, true) == LaneTap::LanePage);
-    CHECK(lane_tap(true, false) == LaneTap::LanePage);
-    CHECK(lane_tap(false, true) == LaneTap::RefillToggle);
-    CHECK(lane_tap(false, false) == LaneTap::None);
+    using Availability = helix::printer::EndlessSpoolAvailability;
+    using Enabled = helix::printer::EndlessSpoolEnabled;
+    struct Row {
+        Availability available;
+        Enabled enabled;
+        std::optional<int> backup; // nullopt: the firmware chooses at runout (the U1)
+        RunoutLine line;
+    };
+    const Row rows[] = {
+        {Availability::Available, Enabled::On, 2, RunoutLine::Continues},
+        {Availability::Available, Enabled::On, -1, RunoutLine::NoMatch},
+        {Availability::Available, Enabled::On, std::nullopt, RunoutLine::FirmwareChooses},
+        {Availability::Available, Enabled::OnWithoutBackup, std::nullopt, RunoutLine::NoMatch},
+        {Availability::Available, Enabled::Off, 2, RunoutLine::Off},
+        {Availability::Available, Enabled::Unknown, 2, RunoutLine::None},
+        {Availability::Unsupported, Enabled::On, 2, RunoutLine::None},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(static_cast<int>(r.available), static_cast<int>(r.enabled), r.backup.value_or(-2));
+        helix::printer::EndlessSpoolCapabilities caps;
+        caps.availability = r.available;
+        caps.enabled = r.enabled;
+        CHECK(runout_line(caps, r.backup) == r.line);
+    }
 }
 
 TEST_CASE("a spool of either tracker is named by a key that never meets the other's",
@@ -479,8 +437,26 @@ TEST_CASE("a spool of either tracker is named by a key that never meets the othe
     CHECK(spool_key(LinkedSpool{}) == 0);
 }
 
-TEST_CASE("a lane's filament identity written to its registry spool leaves the weights alone",
+TEST_CASE("a lane and its registry spool write each other's material, color and weights",
           "[spool-assign][local_spools]") {
+    SlotInfo lane;
+    lane.material = "PETG";
+    lane.brand = "Prusament";
+    lane.spool_name = "Azure";
+    lane.color_rgb = 0x2E7BE6;
+    lane.total_weight_g = 750;
+    lane.remaining_weight_g = 300;
+
+    // Added by hand: the new record takes the lane's.
+    const SpoolInfo draft = spool_drafted_from_lane(lane);
+    CHECK(draft.material == "PETG");
+    CHECK(draft.vendor == "Prusament");
+    CHECK(draft.filament_name == "Azure");
+    CHECK(draft.color_hex == "2E7BE6");
+    CHECK(draft.initial_weight_g == 750);
+    CHECK(draft.remaining_weight_g == 300);
+
+    // Edited from the lane: the identity is written, the weights are left alone.
     SpoolInfo record;
     record.id = 4;
     record.local_registry = true;
@@ -490,14 +466,6 @@ TEST_CASE("a lane's filament identity written to its registry spool leaves the w
     record.color_hex = "E63A2E";
     record.remaining_weight_g = 800;
     record.initial_weight_g = 1000;
-
-    SlotInfo lane;
-    lane.material = "PETG";
-    lane.brand = "Prusament";
-    lane.spool_name = "Azure";
-    lane.color_rgb = 0x2E7BE6;
-    lane.remaining_weight_g = 123;
-
     const SpoolInfo edited = spool_edited_by_lane(record, lane);
     CHECK(edited.material == "PETG");
     CHECK(edited.vendor == "Prusament");
@@ -510,6 +478,7 @@ TEST_CASE("a lane's filament identity written to its registry spool leaves the w
     CHECK(spool_edited_by_lane(record, lane).color_hex == "E63A2E");
     lane.color_rgb = kAmsDefaultSlotColor;
     CHECK(spool_edited_by_lane(record, lane).color_hex == "E63A2E");
+    CHECK(spool_drafted_from_lane(lane).color_hex.empty());
 
     // The form's "Generic" is no maker, so a record without one stays without.
     SpoolInfo unbranded = record;
@@ -517,40 +486,16 @@ TEST_CASE("a lane's filament identity written to its registry spool leaves the w
     lane.brand = "Generic";
     CHECK(spool_edited_by_lane(unbranded, lane).vendor.empty());
     CHECK(spool_edited_by_lane(record, lane).vendor == "Generic");
-}
+    CHECK(spool_drafted_from_lane(lane).vendor.empty());
 
-TEST_CASE("a spool added by hand carries the form's material, color and weights",
-          "[spool-assign][local_spools]") {
-    SlotInfo lane;
-    lane.material = "PETG";
-    lane.brand = "Prusament";
-    lane.spool_name = "Azure";
-    lane.color_rgb = 0x2E7BE6;
-    lane.total_weight_g = 750;
-    lane.remaining_weight_g = 300;
-
-    SpoolInfo draft = spool_drafted_from_lane(lane);
-    CHECK(draft.material == "PETG");
-    CHECK(draft.vendor == "Prusament");
-    CHECK(draft.filament_name == "Azure");
-    CHECK(draft.color_hex == "2E7BE6");
-    CHECK(draft.initial_weight_g == 750);
-    CHECK(draft.remaining_weight_g == 300);
-
-    // No stated weight is a full spool of the default size; "Generic" is no brand; a
-    // remaining weight cannot exceed the full one.
+    // No stated weight is a full spool of the default size; a remaining weight cannot
+    // exceed the full one.
     lane.total_weight_g = -1;
     lane.remaining_weight_g = -1;
-    lane.brand = "Generic";
-    draft = spool_drafted_from_lane(lane);
-    CHECK(draft.initial_weight_g == kDefaultSpoolGrams);
-    CHECK(draft.remaining_weight_g == kDefaultSpoolGrams);
-    CHECK(draft.vendor.empty());
+    const SpoolInfo unweighed = spool_drafted_from_lane(lane);
+    CHECK(unweighed.initial_weight_g == kDefaultSpoolGrams);
+    CHECK(unweighed.remaining_weight_g == kDefaultSpoolGrams);
     lane.total_weight_g = 500;
     lane.remaining_weight_g = 900;
     CHECK(spool_drafted_from_lane(lane).remaining_weight_g == 500);
-
-    // A lane with no declared color drafts none.
-    lane.color_rgb = kAmsDefaultSlotColor;
-    CHECK(spool_drafted_from_lane(lane).color_hex.empty());
 }

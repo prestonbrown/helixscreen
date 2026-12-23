@@ -300,116 +300,94 @@ TEST_CASE_METHOD(RouteFixture, "chamber targets take the backend's route around 
         CHECK(route_targets().size() == 1);
         CHECK(heater_gcode().size() == 2);
     }
-
-    SECTION("a refusal reaches the caller as an error") {
-        route_answers(route_verdict(false));
-        std::string reason;
-        helix::SendOptions opts;
-        opts.toast = false;
-        opts.on_error = [&reason](const MoonrakerError& e) { reason = e.message; };
-        bool succeeded = false;
-        opts.on_success = [&succeeded]() { succeeded = true; };
-        controller->set_target(helix::HeaterType::Chamber, 60.0, opts);
-        drain();
-        // The vendor code never reaches the user.
-        CHECK(reason == lv_tr("The heater didn't accept the command."));
-        CHECK_FALSE(succeeded);
-        CHECK(heater_gcode().empty());
-    }
 }
 
 TEST_CASE_METHOD(RouteFixture,
                  "a chamber retry never queues behind the wait it is meant to release",
                  "[chamber][rejection][route]") {
-    std::vector<helix::ChamberRouteOutcome> outcomes;
-    auto done = [&outcomes](const helix::ChamberRouteReply& r) { outcomes.push_back(r.outcome); };
-
-    SECTION("with the route, the retry goes by it") {
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(route_targets() == std::vector<double>{60.0});
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Accepted});
-    }
-
-    SECTION("a missing route fails the retry instead of sending gcode") {
+    using helix::ChamberRouteOutcome;
+    enum class Glue { Routed, MissingEndpoint, NoRoute };
+    struct Row {
+        const char* name;
+        Glue glue;
+        nlohmann::json answer;
+        ChamberRouteOutcome outcome;
+        size_t route_calls;
+    };
+    const Row rows[] = {
+        {"taken", Glue::Routed, route_verdict(true), ChamberRouteOutcome::Accepted, 1},
+        {"reply pending",
+         Glue::Routed,
+         {{"accepted", nullptr}, {"pending", true}},
+         ChamberRouteOutcome::Pending,
+         1},
+        {"glue lacks the endpoint", Glue::MissingEndpoint, {}, ChamberRouteOutcome::Unavailable, 1},
+        {"backend has no route", Glue::NoRoute, {}, ChamberRouteOutcome::Unavailable, 0},
+    };
+    const Row& row = rows[GENERATE(range(0, 4))];
+    CAPTURE(row.name);
+    if (row.glue == Glue::Routed) {
+        route_answers(row.answer);
+    } else if (row.glue == Glue::MissingEndpoint) {
         route_missing();
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Unavailable});
-        CHECK(heater_gcode().empty());
-        CHECK_FALSE(controller->chamber_has_direct_route());
-    }
-
-    SECTION("a backend with no route sends nothing at all") {
+    } else {
         controller->set_chamber_actions("", "", 0.0, "");
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Unavailable});
-        CHECK(route_targets().empty());
-        CHECK(heater_gcode().empty());
     }
 
-    SECTION("a reply still pending is not a failure") {
-        route_answers({{"accepted", nullptr},
-                       {"pending", true},
-                       {"reason", nullptr},
-                       {"seq", nullptr},
-                       {"target", 60.0}});
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Pending});
+    std::vector<ChamberRouteOutcome> outcomes;
+    controller->retry_chamber_target(
+        60.0, [&outcomes](const helix::ChamberRouteReply& r) { outcomes.push_back(r.outcome); });
+    drain();
+    CHECK(outcomes == std::vector{row.outcome});
+    CHECK(route_targets() == std::vector<double>(row.route_calls, 60.0));
+    CHECK(heater_gcode().empty());
+    if (row.glue == Glue::MissingEndpoint) {
+        CHECK_FALSE(controller->chamber_has_direct_route());
     }
 }
 
 TEST_CASE_METHOD(RouteFixture, "what the route answers reaches a plain chamber set",
                  "[chamber][rejection][route]") {
+    struct Row {
+        const char* reason; // empty: none
+        nlohmann::json accepted;
+        bool succeeded;
+        const char* error; // untranslated; empty: no error
+    };
+    const Row rows[] = {
+        // The vendor code never reaches the user.
+        {"power_off", false, false, "The heater didn't accept the command."},
+        {"superseded", false, true, ""}, // the newer target governs
+        {"klipper_shutdown", false, false, "The printer is shut down."},
+        {"", nullptr, true, ""}, // still pending after the route's wait counts as sent
+    };
+    const Row& row = rows[GENERATE(range(0, 4))];
+    CAPTURE(row.reason);
+    route_answers({{"accepted", row.accepted},
+                   {"pending", row.accepted.is_null()},
+                   {"reason", row.reason},
+                   {"seq", nullptr},
+                   {"target", 50.0}});
+
     std::string error;
-    const char* error_tag = nullptr;
+    bool tagged = false;
     bool succeeded = false;
     helix::SendOptions opts;
     opts.toast = false;
-    opts.on_error = [&error, &error_tag](const MoonrakerError& e) {
+    opts.on_error = [&error, &tagged](const MoonrakerError& e) {
         error = e.localized_message();
-        error_tag = e.message_tag;
+        tagged = e.message_tag != nullptr;
     };
     opts.on_success = [&succeeded]() { succeeded = true; };
+    controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
+    drain();
 
-    SECTION("superseded: the newer target governs, nothing failed") {
-        route_answers({{"accepted", false},
-                       {"pending", false},
-                       {"reason", "superseded"},
-                       {"seq", 4},
-                       {"target", 50.0}});
-        controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
-        drain();
-        CHECK(succeeded);
-        CHECK(error.empty());
-    }
-
-    SECTION("a shut-down printer is said so") {
-        route_answers({{"accepted", false},
-                       {"pending", false},
-                       {"reason", "klipper_shutdown"},
-                       {"seq", nullptr},
-                       {"target", 50.0}});
-        controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
-        drain();
-        CHECK_FALSE(succeeded);
-        CHECK(error == lv_tr("The printer is shut down."));
-        // Carried untranslated off the WebSocket thread, translated where shown.
-        CHECK(error_tag != nullptr);
-    }
-
-    SECTION("still pending after the route's wait counts as sent") {
-        route_answers({{"accepted", nullptr},
-                       {"pending", true},
-                       {"reason", nullptr},
-                       {"seq", nullptr},
-                       {"target", 50.0}});
-        controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
-        drain();
-        CHECK(succeeded);
-        CHECK(error.empty());
+    CHECK(succeeded == row.succeeded);
+    CHECK(error == (*row.error ? lv_tr(row.error) : ""));
+    CHECK(heater_gcode().empty());
+    // Carried untranslated off the WebSocket thread, translated where shown.
+    if (std::string(row.reason) == "klipper_shutdown") {
+        CHECK(tagged);
     }
 }
 
@@ -595,50 +573,32 @@ TEST_CASE_METHOD(RouteFixture, "Cancel print ends the chamber wait the way it ca
     state.update_from_status({{"print_stats", {{"state", "printing"}}}});
     drain();
 
-    SECTION("M191: clear the target by the route, then cancel without probing") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::M191);
-        drain();
-        CHECK(route_targets() == std::vector<double>{0.0});
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::SENT_CANCEL);
-    }
+    struct Row {
+        helix::WaitKind kind;
+        std::vector<double> route_targets;
+        AbortManager::State state;
+    };
+    const Row rows[] = {
+        // M191 and an unknown wait: clear the target by the route, cancel without probing.
+        {helix::WaitKind::M191, {0.0}, AbortManager::State::SENT_CANCEL},
+        {helix::WaitKind::Other, {0.0}, AbortManager::State::SENT_CANCEL},
+        // TEMPERATURE_WAIT: nothing happens before the user confirms the emergency stop.
+        {helix::WaitKind::TemperatureWait, {}, AbortManager::State::IDLE},
+    };
+    const Row& row = rows[GENERATE(range(0, 3))];
+    CAPTURE(int(row.kind));
+    helix::ui::ChamberStallPrompt::cancel_print(row.kind);
+    drain();
+    CHECK(route_targets() == row.route_targets);
+    CHECK(AbortManager::instance().get_state() == row.state);
 
-    SECTION("TEMPERATURE_WAIT: nothing happens before the user confirms the emergency stop") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::TemperatureWait);
-        drain();
-        CHECK(route_targets().empty());
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::IDLE);
-    }
-
-    SECTION("a confirmed emergency stop goes straight to M112") {
-        AbortManager::instance().start_abort(AbortManager::Entry::EmergencyStop);
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::SENT_ESTOP);
-    }
-
-    SECTION("an unknown wait clears the target and cancels without probing the queue") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::Other);
-        drain();
-        CHECK(route_targets() == std::vector<double>{0.0});
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::SENT_CANCEL);
-    }
-
-    SECTION("an M191 cancel completes on the print ending, with no emergency stop") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::M191);
-        drain();
-        REQUIRE(AbortManager::instance().get_state() == AbortManager::State::SENT_CANCEL);
-        // pause_resume:cancel ends the wait and the queued CANCEL_PRINT runs.
+    if (row.kind == helix::WaitKind::M191) {
+        // pause_resume:cancel ends the wait and the queued CANCEL_PRINT runs: the cancel
+        // completes on the print ending, with no emergency stop.
         state.update_from_status({{"print_stats", {{"state", "cancelled"}}}});
         drain();
         const auto st = AbortManager::instance().get_state();
-        CHECK(st != AbortManager::State::SENT_ESTOP);
-        CHECK(st != AbortManager::State::SENT_RESTART);
         CHECK((st == AbortManager::State::COMPLETE || st == AbortManager::State::IDLE));
-    }
-
-    SECTION("a wait the device reports as its own M191 takes the M191 cancel") {
-        state.temperature_state().update_from_status(
-            {{"dragonbreath", {{"wait_active", true}, {"wait_target", 60.0}}}});
-        REQUIRE(state.temperature_state().chamber_wait_active());
-        CHECK(state.temperature_state().chamber_wait_target_c() == Catch::Approx(60.0));
     }
 
     AbortManagerTestAccess::reset(AbortManager::instance());

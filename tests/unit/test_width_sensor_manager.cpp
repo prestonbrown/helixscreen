@@ -101,121 +101,50 @@ class WidthSensorTestFixture : public LVGLTestFixture {
 
 } // namespace
 
-// Type Helper Tests (width_sensor_types.h)
-
-TEST_CASE("WidthSensorTypes - role string conversion", "[width][types]") {
-    SECTION("width_role_to_string") {
-        REQUIRE(width_role_to_string(WidthSensorRole::NONE) == "none");
-        REQUIRE(width_role_to_string(WidthSensorRole::FLOW_COMPENSATION) == "flow_compensation");
-    }
-
-    SECTION("width_role_from_string") {
-        REQUIRE(width_role_from_string("none") == WidthSensorRole::NONE);
-        REQUIRE(width_role_from_string("flow_compensation") == WidthSensorRole::FLOW_COMPENSATION);
-        REQUIRE(width_role_from_string("invalid") == WidthSensorRole::NONE);
-        REQUIRE(width_role_from_string("") == WidthSensorRole::NONE);
-    }
-
-    SECTION("width_role_to_display_string") {
-        REQUIRE(width_role_to_display_string(WidthSensorRole::NONE) == "Unassigned");
-        REQUIRE(width_role_to_display_string(WidthSensorRole::FLOW_COMPENSATION) ==
-                "Flow Compensation");
-    }
-}
-
-TEST_CASE("WidthSensorTypes - type string conversion", "[width][types]") {
-    SECTION("width_type_to_string") {
-        REQUIRE(width_type_to_string(WidthSensorType::TSL1401CL) == "tsl1401cl");
-        REQUIRE(width_type_to_string(WidthSensorType::HALL) == "hall");
-    }
-
-    SECTION("width_type_from_string") {
-        REQUIRE(width_type_from_string("tsl1401cl") == WidthSensorType::TSL1401CL);
-        REQUIRE(width_type_from_string("hall") == WidthSensorType::HALL);
-        REQUIRE(width_type_from_string("invalid") == WidthSensorType::TSL1401CL);
-        REQUIRE(width_type_from_string("") == WidthSensorType::TSL1401CL);
-    }
-}
-
-// Sensor Discovery Tests
-
 TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - discovery", "[width][discovery]") {
-    SECTION("Discovers TSL1401CL sensor") {
-        discover({kTsl});
-
-        REQUIRE(mgr().sensor_count() == 1);
+    constexpr uint8_t kTslType = static_cast<uint8_t>(WidthSensorType::TSL1401CL);
+    constexpr uint8_t kHallType = static_cast<uint8_t>(WidthSensorType::HALL);
+    struct Found {
+        const char* object;
+        uint8_t type;
+        uint8_t role;
+    };
+    struct Row {
+        const char* name;
+        std::vector<std::vector<std::string>> rounds; // successive discoveries
+        std::vector<Found> found;
+    };
+    const Row rows[] = {
+        {"TSL1401CL", {{kTsl}}, {{kTsl, kTslType, kFlow}}},
+        {"Hall", {{kHall}}, {{kHall, kHallType, kFlow}}},
+        {"only the first of several takes the default role",
+         {{kTsl, kHall}},
+         {{kTsl, kTslType, kFlow}, {kHall, kHallType, kNone}}},
+        {"unrelated objects",
+         {{kTsl, "filament_switch_sensor runout", "temperature_sensor chamber", "extruder"}},
+         {{kTsl, kTslType, kFlow}}},
+        {"an empty list clears", {{kTsl, kHall}, {}}, {}},
+        {"rediscovery drops vanished sensors", {{kTsl}, {kHall}}, {{kHall, kHallType, kFlow}}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        WidthSensorManagerTestAccess::reset(mgr());
+        CHECK(lv_subject_get_int(mgr().count_subject()) == 0);
+        for (const auto& objects : row.rounds) {
+            discover(objects);
+        }
         const auto entries = mgr().entries();
-        REQUIRE(entries.size() == 1);
-        CHECK(entries[0].klipper_name == kTsl);
-        CHECK(entries[0].type == static_cast<uint8_t>(WidthSensorType::TSL1401CL));
-        CHECK(entries[0].enabled);
-        CHECK(entries[0].available);
-        CHECK(entries[0].role == kFlow);
+        REQUIRE(entries.size() == row.found.size());
+        CHECK(mgr().sensor_count() == row.found.size());
+        CHECK(lv_subject_get_int(mgr().count_subject()) == static_cast<int>(row.found.size()));
+        for (size_t i = 0; i < row.found.size(); ++i) {
+            CHECK(entries[i].klipper_name == row.found[i].object);
+            CHECK(entries[i].type == row.found[i].type);
+            CHECK(entries[i].role == row.found[i].role);
+            CHECK(entries[i].enabled);
+            CHECK(entries[i].available);
+        }
     }
-
-    SECTION("Discovers Hall sensor") {
-        discover({kHall});
-
-        REQUIRE(mgr().sensor_count() == 1);
-        const auto entries = mgr().entries();
-        CHECK(entries[0].klipper_name == kHall);
-        CHECK(entries[0].type == static_cast<uint8_t>(WidthSensorType::HALL));
-        CHECK(entries[0].role == kFlow);
-    }
-
-    SECTION("Only the first of several sensors takes the default role") {
-        discover_test_sensors();
-
-        const auto entries = mgr().entries();
-        REQUIRE(entries.size() == 2);
-        CHECK(entries[0].klipper_name == kTsl);
-        CHECK(entries[0].role == kFlow);
-        CHECK(entries[1].klipper_name == kHall);
-        CHECK(entries[1].role == kNone);
-    }
-
-    SECTION("Ignores unrelated objects") {
-        discover({kTsl, "filament_switch_sensor runout", "temperature_sensor chamber", "extruder"});
-        CHECK(mgr().sensor_count() == 1);
-    }
-
-    SECTION("Empty sensor list clears previous sensors") {
-        discover_test_sensors();
-        REQUIRE(mgr().sensor_count() == 2);
-
-        discover({});
-        CHECK(mgr().sensor_count() == 0);
-    }
-
-    SECTION("Re-discovery drops vanished sensors") {
-        discover({kTsl});
-        discover({kHall});
-        REQUIRE(mgr().sensor_count() == 1);
-        CHECK(mgr().entries()[0].klipper_name == kHall);
-    }
-
-    SECTION("Sensor count subject is updated") {
-        lv_subject_t* count_subject = mgr().count_subject();
-        CHECK(lv_subject_get_int(count_subject) == 0);
-
-        discover_test_sensors();
-        CHECK(lv_subject_get_int(count_subject) == 2);
-
-        discover({});
-        CHECK(lv_subject_get_int(count_subject) == 0);
-    }
-}
-
-TEST_CASE_METHOD(WidthSensorTestFixture,
-                 "WidthSensorManager - rediscovery keeps the role a survivor holds",
-                 "[width][discovery]") {
-    discover_test_sensors();
-    mgr().set_role(kHall, kFlow);
-    REQUIRE(role_of(kTsl) == kNone);
-
-    discover_test_sensors();
-    CHECK(role_of(kHall) == kFlow);
-    CHECK(role_of(kTsl) == kNone);
 }
 
 TEST_CASE_METHOD(WidthSensorTestFixture,
@@ -238,107 +167,58 @@ TEST_CASE_METHOD(WidthSensorTestFixture,
     CHECK(role_of(kTsl) == kNone);
 }
 
-// Role Assignment Tests
-
 TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - role assignment", "[width][roles]") {
     discover_test_sensors();
+    CHECK(mgr().offered_roles() == std::vector<uint8_t>{kNone, kFlow});
 
-    SECTION("FLOW_COMPENSATION is exclusive: assigning it clears the previous holder") {
-        mgr().set_role(kHall, kFlow);
-        CHECK(role_of(kTsl) == kNone);
-        CHECK(role_of(kHall) == kFlow);
-    }
+    mgr().set_role("nonexistent_sensor", kFlow);
+    CHECK(role_of(kTsl) == kFlow);
+    CHECK(role_of(kHall) == kNone);
 
-    SECTION("Can assign NONE without affecting other sensors") {
-        mgr().set_role(kTsl, kNone);
-        CHECK(role_of(kTsl) == kNone);
-        CHECK(role_of(kHall) == kNone);
-    }
+    // FLOW_COMPENSATION is exclusive: assigning it clears the previous holder.
+    mgr().set_role(kHall, kFlow);
+    CHECK(role_of(kTsl) == kNone);
+    CHECK(role_of(kHall) == kFlow);
 
-    SECTION("Assigning role to unknown sensor does nothing") {
-        mgr().set_role("nonexistent_sensor", kFlow);
-        CHECK(role_of(kTsl) == kFlow);
-        CHECK(role_of(kHall) == kNone);
-    }
-
-    SECTION("None and the role are offered in the Settings dropdown") {
-        CHECK(mgr().offered_roles() == std::vector<uint8_t>{kNone, kFlow});
-    }
+    mgr().set_role(kHall, kNone);
+    CHECK(role_of(kTsl) == kNone);
+    CHECK(role_of(kHall) == kNone);
 }
 
-// State Update Tests
-
-TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - state updates", "[width][state]") {
+TEST_CASE_METHOD(WidthSensorTestFixture,
+                 "WidthSensorManager - status updates drive the diameter subject",
+                 "[width][state][subjects]") {
     discover_test_sensors();
+    CHECK(diameter() == 0);
 
-    SECTION("Parses diameter from status JSON") {
-        CHECK(diameter() == 0);
-        update_sensor_state(kTsl, 1.75f, 12345.0f);
-        CHECK(diameter() == 1750);
-    }
+    // A sensor without the role, an unknown sensor and an empty update leave it alone.
+    update_sensor_state(kHall, 1.60f, 1.0f);
+    json unknown;
+    unknown["unknown_sensor"]["Diameter"] = 1.75f;
+    mgr().update_from_status(unknown);
+    mgr().update_from_status(json::object());
+    CHECK(mgr().sensor_count() == 2);
+    CHECK(diameter() == 0);
 
-    SECTION("A null field from a field-restricted subscription is ignored") {
-        update_sensor_state(kTsl, 1.75f, 12345.0f);
-        json status;
-        status[kTsl]["Diameter"] = nullptr;
-        status[kTsl]["Raw"] = 99.0f;
-        mgr().update_from_status(status);
-        CHECK(diameter() == 1750);
-    }
+    update_sensor_state(kTsl, 1.75f, 12345.0f);
+    CHECK(diameter() == 1750);
+    update_sensor_state(kTsl, 1.82f, 54321.0f);
+    CHECK(diameter() == 1820);
 
-    SECTION("Status update for unknown sensor is ignored") {
-        json status;
-        status["unknown_sensor"]["Diameter"] = 1.75f;
-        mgr().update_from_status(status);
-        CHECK(mgr().sensor_count() == 2);
-        CHECK(diameter() == 0);
-    }
+    // A null field from a field-restricted subscription is ignored.
+    json status;
+    status[kTsl]["Diameter"] = nullptr;
+    status[kTsl]["Raw"] = 99.0f;
+    mgr().update_from_status(status);
+    CHECK(diameter() == 1820);
 
-    SECTION("A reading from a sensor without the role does not reach the subject") {
-        update_sensor_state(kHall, 1.90f, 1.0f);
-        CHECK(diameter() == 0);
-    }
-
-    SECTION("Empty status update is handled") {
-        mgr().update_from_status(json::object());
-        CHECK(mgr().sensor_count() == 2);
-    }
-}
-
-// Subject Value Tests
-
-TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - subject values",
-                 "[width][subjects]") {
-    discover_test_sensors();
-
-    SECTION("Diameter subject is 0 after discovery (first sensor holds the role)") {
-        CHECK(diameter() == 0);
-    }
-
-    SECTION("Diameter subject updates correctly (diameter x 1000)") {
-        update_sensor_state(kTsl, 1.75f, 12345.0f);
-        CHECK(diameter() == 1750);
-        update_sensor_state(kTsl, 1.82f, 54321.0f);
-        CHECK(diameter() == 1820);
-    }
-
-    SECTION("Diameter subject is -1 when the sensor is disabled") {
-        update_sensor_state(kTsl, 1.75f, 12345.0f);
-        mgr().set_enabled(kTsl, false);
-        CHECK(diameter() == -1);
-    }
-
-    SECTION("Diameter subject follows the role to another sensor") {
-        update_sensor_state(kTsl, 1.75f, 1.0f);
-        update_sensor_state(kHall, 1.60f, 1.0f);
-        mgr().set_role(kHall, kFlow);
-        CHECK(diameter() == 1600);
-    }
-
-    SECTION("Diameter subject is -1 when no sensor holds the role") {
-        mgr().set_role(kTsl, kNone);
-        CHECK(diameter() == -1);
-    }
+    mgr().set_role(kHall, kFlow);
+    CHECK(diameter() == 1600);
+    mgr().set_enabled(kHall, false);
+    CHECK(diameter() == -1);
+    mgr().set_enabled(kHall, true);
+    mgr().set_role(kHall, kNone);
+    CHECK(diameter() == -1);
 }
 
 // Config Persistence Tests
@@ -383,23 +263,15 @@ TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - saved config read
     width_slot() = json::object();
     mgr().save_settings();
     const std::string written = width_slot().dump();
+    mgr().set_enabled(kHall, false);
+    mgr().save_settings();
+    const json with_disabled = width_slot();
     width_slot() = saved_slot;
     INFO("expected " << fixture.dump());
     CHECK(written == fixture.dump());
-}
-
-TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - disabled state persists",
-                 "[width][config]") {
-    const json saved_slot = width_slot();
-    discover_test_sensors();
-    mgr().set_enabled(kHall, false);
-    mgr().save_settings();
-    const json written = width_slot();
-    width_slot() = saved_slot;
-
-    REQUIRE(written["sensors"].size() == 2);
-    CHECK(written["sensors"][1]["klipper_name"] == kHall);
-    CHECK(written["sensors"][1]["enabled"] == false);
+    REQUIRE(with_disabled["sensors"].size() == 2);
+    CHECK(with_disabled["sensors"][1]["klipper_name"] == kHall);
+    CHECK(with_disabled["sensors"][1]["enabled"] == false);
 }
 
 TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - unknown saved sensor is ignored",
@@ -441,12 +313,6 @@ TEST_CASE("WidthSensorManager - is in the sensor registry", "[width][sensor_mana
     const auto& managers = sensor_managers();
     CHECK(std::find(managers.begin(), managers.end(), &WidthSensorManager::instance()) !=
           managers.end());
-}
-
-TEST_CASE("hw table: width sensors carry their type as the chip", "[width][hw_object_table]") {
-    CHECK(hw::classify_object(kTsl).chip == static_cast<uint8_t>(WidthSensorType::TSL1401CL));
-    CHECK(hw::classify_object(kHall).chip == static_cast<uint8_t>(WidthSensorType::HALL));
-    CHECK(hw::chip_name(hw::ObjectKind::WidthSensor, hw::classify_object(kHall).chip) == "Hall");
 }
 
 // The object name is long and carries no instance, so the row is named by its

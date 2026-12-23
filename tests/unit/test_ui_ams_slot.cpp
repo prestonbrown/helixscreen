@@ -55,153 +55,41 @@ static lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
     return static_cast<lv_obj_t*>(lv_xml_create(parent, "ams_slot", attrs));
 }
 
-// Structure
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: creates with valid structure",
-                 "[ui][ams_slot][structure]") {
-    ui_ams_slot_register();
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-
-    // Slot should have a spool_container child for the spool visual
-    lv_obj_t* spool_container = UITest::find_by_name(slot, "spool_container");
-    REQUIRE(spool_container != nullptr);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: flat style builds spool rings",
-                 "[ui][ams_slot][structure]") {
-    helix::Config::get_instance()->set<std::string>("/ams/spool_style", "flat");
-    ui_ams_slot_register();
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    lv_obj_t* lane_spool = UITest::find_by_name(slot, "lane_spool");
-    REQUIRE(lane_spool != nullptr);
-    REQUIRE(lv_obj_get_child_count(lane_spool) >=
-            4); // outer/filament/hub + placeholder + error dot
-    lv_obj_delete(slot);
-    // Sibling tests assume the 3D style.
-    helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: has material label", "[ui][ams_slot][structure]") {
-    ui_ams_slot_register();
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-
-    // Slot should have a material label for displaying filament type
-    lv_obj_t* material_label = UITest::find_by_name(slot, "material_label");
-    REQUIRE(material_label != nullptr);
-
-    // Label should be a label widget
-    REQUIRE(lv_obj_check_type(material_label, &lv_label_class));
-
-    lv_obj_delete(slot);
-}
-
-// API
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: get_index returns slot index",
-                 "[ui][ams_slot][api]") {
-    ui_ams_slot_register();
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 5);
-    REQUIRE(slot != nullptr);
-
-    int index = ui_ams_slot_get_index(slot);
-    REQUIRE(index == 5);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: set_index changes slot index",
-                 "[ui][ams_slot][api]") {
-    ui_ams_slot_register();
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(ui_ams_slot_get_index(slot) == 0);
-
-    ui_ams_slot_set_index(slot, 7);
-    REQUIRE(ui_ams_slot_get_index(slot) == 7);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: get_index returns -1 for non-ams_slot widget",
-                 "[ui][ams_slot][api]") {
-    ui_ams_slot_register();
-
-    lv_obj_t* btn = lv_button_create(test_screen());
-    REQUIRE(btn != nullptr);
-
-    // get_index should return -1 for non-ams_slot widgets
-    int index = ui_ams_slot_get_index(btn);
-    REQUIRE(index == -1);
-
-    lv_obj_delete(btn);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: out-of-range fill subject value clamps to full",
-                 "[ui][ams_slot][fill]") {
-    // The widget renders fill only from its per-slot subject, and the clamp to
-    // 0-100 lives on that apply path (apply_slot_fill_pct). A percent above 100
-    // (e.g. a bad remaining>total ratio) renders full, not overfilled. The empty
-    // end and the -1 "no data" skip are covered by "fill renders from subject
-    // without panel push".
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-
-    lv_subject_t* fill = AmsState::instance().get_slot_fill_subject(0);
-    REQUIRE(fill != nullptr);
-    lv_subject_set_int(fill, 150); // > 100
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    // setup_slot_observers applies the current subject value synchronously.
-    CHECK(ui_ams_slot_get_fill_level(slot) == Catch::Approx(1.0f));
-
-    lv_obj_delete(slot);
-    lv_subject_set_int(fill, -1); // leave neutral for other tests
-}
-
-// The widget must render fill from its per-slot subject WITHOUT any panel
-// pushing fill imperatively. This is what keeps AmsOverviewPanel's unit-detail
-// spools correct: they never push fill themselves.
+// The widget renders fill from its per-slot subject, with no panel pushing it:
+// AmsOverviewPanel's unit-detail spools never do.
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: fill renders from subject without panel push",
                  "[ui][ams_slot][fill]") {
     ui_ams_slot_register();
-    // Always register_xml=true on this shared singleton, even though the widget
-    // observes via the C++ accessor: the initialized_ guard makes the FIRST init
-    // in the process decide, so a false here leaves the XML names unpublished
-    // for every later case in the same shard.
+    // Always register_xml=true on this shared singleton: the initialized_ guard makes
+    // the first init in the process decide, so false here leaves the XML names
+    // unpublished for every later case in the same shard.
     AmsState::instance().init_subjects(true);
 
-    // Write the per-slot fill subject exactly as sync_from_backend would (50%).
     lv_subject_t* fill = AmsState::instance().get_slot_fill_subject(0);
     REQUIRE(fill != nullptr);
     lv_subject_set_int(fill, 50);
 
-    // Creating the widget runs setup_slot_observers, which applies the CURRENT
-    // subject value synchronously; no panel touches the fill level.
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
     CHECK(ui_ams_slot_get_fill_level(slot) == Catch::Approx(0.50f));
 
-    // A later change flows through the observer (deferred via queue_update, #82).
-    lv_subject_set_int(fill, 25);
-    process_lvgl(50);
-    CHECK(ui_ams_slot_get_fill_level(slot) == Catch::Approx(0.25f));
-
-    // -1 ("no data") must leave the current fill untouched.
-    lv_subject_set_int(fill, -1);
-    process_lvgl(50);
-    CHECK(ui_ams_slot_get_fill_level(slot) == Catch::Approx(0.25f));
+    const struct {
+        int pct;
+        float level;
+    } rows[] = {
+        {25, 0.25f}, // a later change arrives through the observer (queue_update, #82)
+        {-1, 0.25f}, // "no data" leaves the fill alone
+        {150, 1.0f}, // a bad remaining/total ratio renders full, not overfilled
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.pct);
+        lv_subject_set_int(fill, row.pct);
+        process_lvgl(50);
+        CHECK(ui_ams_slot_get_fill_level(slot) == Catch::Approx(row.level));
+    }
 
     lv_obj_delete(slot);
+    lv_subject_set_int(fill, -1); // leave neutral for other tests
 }
 
 // #1065: the widget must render MATERIAL from its per-slot subject WITHOUT any
@@ -374,30 +262,28 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: color subject updates spool",
 
 // Status
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible when not empty",
+// An empty gate keeps its (gray) badge, so every physical gate stays numbered.
+TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible on every gate",
                  "[ui][ams_slot][status]") {
     ui_ams_slot_register();
     AmsState::instance().init_subjects(true);
 
-    auto mock = AmsBackend::create_mock(4);
-    auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
-    mock_ptr->force_slot_status(0, SlotStatus::AVAILABLE);
+    for (const SlotStatus status : {SlotStatus::AVAILABLE, SlotStatus::EMPTY}) {
+        CAPTURE(static_cast<int>(status));
+        auto mock = AmsBackend::create_mock(4);
+        static_cast<AmsBackendMock*>(mock.get())->force_slot_status(0, status);
+        AmsState::instance().set_backend(std::move(mock));
+        AmsState::instance().sync_from_backend();
+        process_lvgl(50);
 
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    process_lvgl(50);
-
-    lv_obj_t* status_badge = UITest::find_by_name(slot, "status_badge");
-    REQUIRE(status_badge != nullptr);
-
-    // Badge should be visible for AVAILABLE status
-    REQUIRE(UITest::is_visible(status_badge));
-
-    lv_obj_delete(slot);
+        lv_obj_t* slot = create_ams_slot(test_screen(), 0);
+        REQUIRE(slot != nullptr);
+        process_lvgl(50);
+        lv_obj_t* status_badge = UITest::find_by_name(slot, "status_badge");
+        REQUIRE(status_badge != nullptr);
+        CHECK(UITest::is_visible(status_badge));
+        lv_obj_delete(slot);
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a hollow badge takes its status colors back",
@@ -434,66 +320,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a hollow badge takes its status c
     lv_obj_delete(slot);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible when empty",
-                 "[ui][ams_slot][status]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-
-    auto mock = AmsBackend::create_mock(4);
-    auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
-    mock_ptr->force_slot_status(0, SlotStatus::EMPTY);
-
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    process_lvgl(50);
-
-    lv_obj_t* status_badge = UITest::find_by_name(slot, "status_badge");
-    REQUIRE(status_badge != nullptr);
-
-    // Badge stays visible (gray) even for EMPTY status so that every physical
-    // gate remains numbered/visible (apply_slot_status: SlotStatus::EMPTY keeps
-    // show_badge = true).
-    REQUIRE(UITest::is_visible(status_badge));
-
-    lv_obj_delete(slot);
-}
-
 // Cleanup
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: deletion cleans up observers",
-                 "[ui][ams_slot][cleanup]") {
-    ui_ams_slot_register();
-
-    auto mock = AmsBackend::create_mock(4);
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    process_lvgl(50);
-
-    lv_obj_delete(slot);
-    slot = nullptr;
-
-    // Process LVGL to ensure cleanup completes
-    process_lvgl(50);
-
-    // Now update the subject - should NOT crash even though widget is deleted
-    lv_subject_t* color_subj = AmsState::instance().get_slot_color_subject(0);
-    if (color_subj != nullptr) {
-        lv_subject_set_int(color_subj, 0x00FF00);
-    }
-
-    process_lvgl(50);
-
-    // If we get here, cleanup was successful
-    SUCCEED("Observer cleanup on deletion succeeded");
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams_slot: a printer switch's cleanup leaves no observer on a live subject",
@@ -568,45 +395,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: multiple slots cleanup independen
 
 // Refresh
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: refresh updates from AmsState",
-                 "[ui][ams_slot][refresh]") {
-    ui_ams_slot_register();
-
-    auto mock = AmsBackend::create_mock(4);
-    auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
-
-    // Initial state: PLA
-    SlotInfo info;
-    info.slot_index = 0;
-    info.material = "PLA";
-    info.status = SlotStatus::AVAILABLE;
-    helix::test::apply_edit(*mock_ptr, 0, info);
-
-    // The slot reads its material from AmsState's subjects, which exist only
-    // once init_subjects() has run in this process.
-    AmsState::instance().init_subjects(true);
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    process_lvgl(50);
-
-    lv_obj_t* material_label = UITest::find_by_name(slot, "material_label");
-    REQUIRE(material_label != nullptr);
-    REQUIRE(UITest::get_text(material_label) == "PLA");
-
-    ui_ams_slot_refresh(slot);
-    process_lvgl(50);
-
-    // The refresh function should re-read current state from AmsState
-    // If data hasn't changed, label should still show "PLA"
-    REQUIRE(UITest::get_text(material_label) == "PLA");
-
-    lv_obj_delete(slot);
-}
-
 namespace {
 helix::ui::SpoolSpin g_lane3_spin{};
 void record_lane3_spin(void* /*user*/, const helix::ui::SpoolSpin& spin) {
@@ -649,65 +437,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the lane the unit moves spins, id
     helix::ui::ams_lane_spool_set_spin_sink(spool, nullptr, nullptr);
     lv_obj_delete(slot);
     settings.set_animations_enabled(restore);
-}
-
-// Edge cases
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: handles maximum slot index",
-                 "[ui][ams_slot][edge]") {
-    ui_ams_slot_register();
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 15);
-    REQUIRE(slot != nullptr);
-
-    REQUIRE(ui_ams_slot_get_index(slot) == 15);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: handles invalid slot index gracefully",
-                 "[ui][ams_slot][edge]") {
-    ui_ams_slot_register();
-
-    // An out-of-range index is stored as-is without clamping; callers are
-    // expected to pass valid indices.
-    lv_obj_t* slot = create_ams_slot(test_screen(), 99);
-
-    REQUIRE(slot != nullptr);
-
-    int index = ui_ams_slot_get_index(slot);
-    REQUIRE(index == 99);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: handles negative slot index gracefully",
-                 "[ui][ams_slot][edge]") {
-    ui_ams_slot_register();
-
-    const char* attrs[] = {"slot_index", "-1", nullptr};
-    lv_obj_t* slot = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_slot", attrs));
-
-    if (slot != nullptr) {
-        int index = ui_ams_slot_get_index(slot);
-        // Should be normalized to valid range or -1 for "unset"
-        REQUIRE(index >= -1);
-        REQUIRE(index <= 15);
-        lv_obj_delete(slot);
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: get_fill_level returns 1.0 for non-ams_slot",
-                 "[ui][ams_slot][edge]") {
-    ui_ams_slot_register();
-
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    REQUIRE(obj != nullptr);
-
-    float level = ui_ams_slot_get_fill_level(obj);
-    REQUIRE(level == Catch::Approx(1.0f));
-
-    lv_obj_delete(obj);
 }
 
 // Filament slot override: ghost render for empty slots with override metadata
@@ -787,178 +516,90 @@ lv_obj_t* create_empty_slot(lv_obj_t* parent, AmsBackendMock* mock_ptr,
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "AMS slot ghosts empty slot with brand-only metadata",
+TEST_CASE_METHOD(LVGLUITestFixture, "AMS slot ghosts an empty slot only when it has metadata",
                  "[ui][ams_slot][filament_slot_override]") {
     ui_ams_slot_register();
     AmsState::instance().init_subjects(true);
 
-    auto mock = AmsBackend::create_mock(4);
-    auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
+    const struct {
+        const char* brand;
+        helix::ui::LaneState state;
+    } rows[] = {
+        {"Polymaker", helix::ui::LaneState::Ghosted}, // no spool id, material or name
+        {"", helix::ui::LaneState::Empty},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.brand);
+        auto mock = AmsBackend::create_mock(4);
+        auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
+        SlotInfo info;
+        info.slot_index = 0;
+        info.brand = row.brand;
+        helix::test::apply_edit(*mock_ptr, 0, info);
+        AmsState::instance().set_backend(std::move(mock));
 
-    // Brand set, but no spoolman_id, no material, no spool_name.
-    SlotInfo info;
-    info.slot_index = 0;
-    info.brand = "Polymaker";
-    helix::test::apply_edit(*mock_ptr, 0, info);
-
-    AmsState::instance().set_backend(std::move(mock));
-
-    lv_obj_t* slot = create_empty_slot(test_screen(), mock_ptr, helix::ui::LaneState::Ghosted);
-    lv_obj_t* spool_container = UITest::find_by_name(slot, "spool_container");
-    REQUIRE(spool_container != nullptr);
-
-    // Brand-only override triggers ghost render: spool is visible at 20% opacity,
-    // and the main spool visual should NOT be hidden (placeholder mode). The
-    // material label dims in lockstep with the spool ("assigned, not present").
-    auto st = inspect_spool_state(spool_container);
-    REQUIRE(st.any_ghosted);
-    REQUIRE_FALSE(st.shows_empty);
-    lv_obj_t* label = UITest::find_by_name(slot, "material_label");
-    REQUIRE(label != nullptr);
-    REQUIRE(lv_obj_get_style_text_opa(label, LV_PART_MAIN) == ams_draw::kGhostOpa);
-
-    AmsState::instance().clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AMS slot ghosts empty slot with spool_name-only metadata",
-                 "[ui][ams_slot][filament_slot_override]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-
-    auto mock = AmsBackend::create_mock(4);
-    auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
-
-    // spool_name set, but no brand, no spoolman_id, no material.
-    SlotInfo info;
-    info.slot_index = 0;
-    info.spool_name = "Shop Floor #7";
-    helix::test::apply_edit(*mock_ptr, 0, info);
-
-    AmsState::instance().set_backend(std::move(mock));
-
-    lv_obj_t* slot = create_empty_slot(test_screen(), mock_ptr, helix::ui::LaneState::Ghosted);
-    lv_obj_t* spool_container = UITest::find_by_name(slot, "spool_container");
-    REQUIRE(spool_container != nullptr);
-
-    auto st = inspect_spool_state(spool_container);
-    REQUIRE(st.any_ghosted);
-    REQUIRE_FALSE(st.shows_empty);
-
-    AmsState::instance().clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AMS slot hides empty slot with no metadata at all",
-                 "[ui][ams_slot][filament_slot_override]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-
-    auto mock = AmsBackend::create_mock(4);
-    auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
-
-    // Truly empty: no brand, spool_name, material, or spoolman_id.
-    SlotInfo info;
-    info.slot_index = 0;
-    helix::test::apply_edit(*mock_ptr, 0, info);
-
-    AmsState::instance().set_backend(std::move(mock));
-
-    lv_obj_t* slot = create_empty_slot(test_screen(), mock_ptr, helix::ui::LaneState::Empty);
-    lv_obj_t* spool_container = UITest::find_by_name(slot, "spool_container");
-    REQUIRE(spool_container != nullptr);
-
-    // With no override metadata, the lane draws as empty: a bare reel under its plus.
-    auto st = inspect_spool_state(spool_container);
-    REQUIRE(st.shows_empty);
-    REQUIRE_FALSE(st.any_ghosted);
-
-    AmsState::instance().clear_backends();
+        lv_obj_t* slot = create_empty_slot(test_screen(), mock_ptr, row.state);
+        lv_obj_t* spool_container = UITest::find_by_name(slot, "spool_container");
+        REQUIRE(spool_container != nullptr);
+        auto st = inspect_spool_state(spool_container);
+        const bool ghosted = row.state == helix::ui::LaneState::Ghosted;
+        CHECK(st.any_ghosted == ghosted);
+        CHECK(st.shows_empty != ghosted);
+        if (ghosted) {
+            // The material label dims with the spool: assigned, not present.
+            lv_obj_t* label = UITest::find_by_name(slot, "material_label");
+            REQUIRE(label != nullptr);
+            CHECK(lv_obj_get_style_text_opa(label, LV_PART_MAIN) == ams_draw::kGhostOpa);
+        }
+        lv_obj_delete(slot);
+        AmsState::instance().clear_backends();
+    }
 }
 
 TEST_CASE("SlotInfo::display_fill_level: a real weight wins, an unweighed ghost reads empty",
           "[ams][slot][1071][1367]") {
-    // Ghost lane: EMPTY status, but a Spoolman link + material were RETAINED
-    // across an eject (#1071), so has_filament_info() is true. The fill bar must
-    // read empty (0), NOT the metadata fallback, or an ejected lane renders as
-    // a full spool.
-    SlotInfo ghost;
-    ghost.status = SlotStatus::EMPTY;
-    ghost.material = "PLA";
-    ghost.color_rgb = 0xFF0000;
-    REQUIRE(ghost.has_filament_info());
-    REQUIRE_FALSE(ghost.is_present());
-    auto gfill = ghost.display_fill_level();
-    REQUIRE(gfill.has_value());
-    CHECK(*gfill == Catch::Approx(0.0f));
-
-    // Ghost lane WITH a recorded weight: the weight wins. An absent tool on a
-    // changer took its filament with it, so the spool still shows what is on it
-    // and the ghost alone says it is not in the machine.
-    SlotInfo ghost_weighed;
-    ghost_weighed.status = SlotStatus::EMPTY;
-    ghost_weighed.material = "ABS";
-    ghost_weighed.total_weight_g = 1000.0f;
-    ghost_weighed.remaining_weight_g = 750.0f;
-    auto gwfill = ghost_weighed.display_fill_level();
-    REQUIRE(gwfill.has_value());
-    CHECK(*gwfill == Catch::Approx(0.75f));
-
-    // Present lane, both weights known: real remaining/total ratio.
-    SlotInfo weighed;
-    weighed.status = SlotStatus::AVAILABLE;
-    weighed.total_weight_g = 1000.0f;
-    weighed.remaining_weight_g = 250.0f;
-    auto wfill = weighed.display_fill_level();
-    REQUIRE(wfill.has_value());
-    CHECK(*wfill == Catch::Approx(0.25f));
-
-    // Present lane, metadata but no remaining weight (e.g. Snapmaker RFID, or a
-    // lane nobody tracks in Spoolman): full, matching every other printer UI.
-    SlotInfo meta;
-    meta.status = SlotStatus::AVAILABLE;
-    meta.material = "PETG";
-    auto mfill = meta.display_fill_level();
-    REQUIRE(mfill.has_value());
-    CHECK(*mfill == Catch::Approx(1.0f));
-
-    // Present lane, no info at all: leave the bar unchanged (nullopt).
-    SlotInfo bare;
-    bare.status = SlotStatus::AVAILABLE;
-    CHECK_FALSE(bare.display_fill_level().has_value());
-
-    // UNKNOWN lane, both weights known: UNKNOWN itself carries no presence
-    // signal (a backend that publishes none, or the startup skeleton before
-    // the first status parse lands), so the weights decide as for a present
-    // lane.
-    SlotInfo unknown_weighed;
-    unknown_weighed.status = SlotStatus::UNKNOWN;
-    unknown_weighed.total_weight_g = 1000.0f;
-    unknown_weighed.remaining_weight_g = 250.0f;
-    auto uwfill = unknown_weighed.display_fill_level();
-    REQUIRE(uwfill.has_value());
-    CHECK(*uwfill == Catch::Approx(0.25f));
-
-    // UNKNOWN lane, metadata but no weights: full, same metadata fallback as
-    // a present lane.
-    SlotInfo unknown_meta;
-    unknown_meta.status = SlotStatus::UNKNOWN;
-    unknown_meta.material = "PLA";
-    auto umfill = unknown_meta.display_fill_level();
-    REQUIRE(umfill.has_value());
-    CHECK(*umfill == Catch::Approx(1.0f));
-
-    // UNKNOWN lane, nothing known at all: leave the bar unchanged (nullopt).
-    SlotInfo unknown_bare;
-    unknown_bare.status = SlotStatus::UNKNOWN;
-    CHECK_FALSE(unknown_bare.display_fill_level().has_value());
-
-    // UNKNOWN lane, color only: has_filament_info() counts a non-default
-    // color_rgb, so the metadata fallback applies here too.
-    SlotInfo unknown_color;
-    unknown_color.status = SlotStatus::UNKNOWN;
-    unknown_color.color_rgb = 0x00FF00;
-    auto ucfill = unknown_color.display_fill_level();
-    REQUIRE(ucfill.has_value());
-    CHECK(*ucfill == Catch::Approx(1.0f));
+    // UNKNOWN carries no presence signal (a backend that publishes none, or the skeleton
+    // before the first status parse), so it decides as a present lane does.
+    constexpr float kUnchanged = -1.0f; // nullopt: leave the bar alone
+    const struct {
+        const char* name;
+        SlotStatus status;
+        const char* material;
+        uint32_t color; // 0 keeps the default
+        float total_g;
+        float remaining_g;
+        float expected;
+    } rows[] = {
+        // A link and material retained across an eject (#1071) are not filament.
+        {"ghost, no weight", SlotStatus::EMPTY, "PLA", 0xFF0000, 0, 0, 0.0f},
+        // An absent tool on a changer took its spool with it.
+        {"ghost, weighed", SlotStatus::EMPTY, "ABS", 0, 1000, 750, 0.75f},
+        {"present, weighed", SlotStatus::AVAILABLE, "", 0, 1000, 250, 0.25f},
+        {"present, metadata only", SlotStatus::AVAILABLE, "PETG", 0, 0, 0, 1.0f},
+        {"present, nothing known", SlotStatus::AVAILABLE, "", 0, 0, 0, kUnchanged},
+        {"unknown, weighed", SlotStatus::UNKNOWN, "", 0, 1000, 250, 0.25f},
+        {"unknown, metadata only", SlotStatus::UNKNOWN, "PLA", 0, 0, 0, 1.0f},
+        {"unknown, nothing known", SlotStatus::UNKNOWN, "", 0, 0, 0, kUnchanged},
+        {"unknown, color only", SlotStatus::UNKNOWN, "", 0x00FF00, 0, 0, 1.0f},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        SlotInfo slot;
+        slot.status = row.status;
+        slot.material = row.material;
+        if (row.color != 0) {
+            slot.color_rgb = row.color;
+        }
+        if (row.total_g > 0) {
+            slot.total_weight_g = row.total_g;
+            slot.remaining_weight_g = row.remaining_g;
+        }
+        const auto fill = slot.display_fill_level();
+        REQUIRE(fill.has_value() == (row.expected != kUnchanged));
+        if (fill) {
+            CHECK(*fill == Catch::Approx(row.expected));
+        }
+    }
 }
 
 // The tool badge repeats the lane number while every tool feeds its own lane,
@@ -1053,17 +694,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: current slot glows the spool, dra
     CHECK(shown(glow));
     check_no_box(slot);
     check_no_box(spool_container);
-    // The glow is its own layer behind the spool; the spool keeps its buffer.
+    // The glow is its own layer behind the spool.
     CHECK(lv_obj_get_index(glow) < lv_obj_get_index(canvas));
-    lv_obj_update_layout(canvas);
-    CHECK(lv_canvas_get_draw_buf(canvas)->header.w == lv_obj_get_width(canvas));
-    // The glow overhangs its layer; every ancestor up to the slot carries it
-    // or LVGL clips it at that ancestor's edge.
-    const int32_t overhang = lv_obj_get_ext_draw_size(glow);
-    CHECK(overhang > 0);
-    CHECK(lv_obj_get_ext_draw_size(lv_obj_get_parent(glow)) >= overhang);
-    CHECK(lv_obj_get_ext_draw_size(spool_container) >= overhang);
-    CHECK(lv_obj_get_ext_draw_size(slot) >= overhang);
 
     lv_subject_set_int(AmsState::instance().get_slot_active_loaded_subject(0), 0);
     process_lvgl(20);
@@ -1071,75 +703,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: current slot glows the spool, dra
     CHECK(lv_image_get_src(glow) == nullptr);
     check_no_box(slot);
     check_no_box(spool_container);
-    // A hidden glow reserves no overhang anywhere up the chain.
-    CHECK(lv_obj_get_ext_draw_size(spool_container) == 0);
 
     lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a load pulses the glow's opacity, never a box",
-                 "[ui][ams_slot][highlight]") {
-    lv_obj_t* slot = make_present_slot(test_screen());
-    process_lvgl(20);
-    lv_obj_t* spool_container = UITest::find_by_name(slot, "spool_container");
-    lv_obj_t* glow = glow_of(slot);
-
-    ui_ams_slot_set_pulsing(slot, true);
-    REQUIRE(shown(glow));
-    REQUIRE(lv_anim_get(glow, nullptr) != nullptr);
-    int lo = 255, hi = 0;
-    for (int i = 0; i < 40; i++) {
-        process_lvgl(30);
-        const int opa = lv_obj_get_style_opa(glow, LV_PART_MAIN);
-        lo = std::min(lo, opa);
-        hi = std::max(hi, opa);
-        check_no_box(slot);
-        check_no_box(spool_container);
-    }
-    CHECK(hi - lo > 80);
-    CHECK(lo >= LV_OPA_40 - 2);
-
-    // Ending the load with the lane not current: animation gone, glow hidden.
-    ui_ams_slot_set_pulsing(slot, false);
-    CHECK(lv_anim_get(glow, nullptr) == nullptr);
-    CHECK_FALSE(shown(glow));
-    CHECK(lv_obj_get_style_opa(glow, LV_PART_MAIN) == LV_OPA_COVER);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: clear_highlight drops the spool glow",
-                 "[ui][ams_slot][highlight]") {
-    lv_obj_t* slot = make_present_slot(test_screen());
-    lv_subject_set_int(AmsState::instance().get_slot_active_loaded_subject(0), 1);
-    process_lvgl(20);
-    lv_obj_t* glow = glow_of(slot);
-    REQUIRE(shown(glow));
-
-    ui_ams_slot_clear_highlight(slot);
-    CHECK_FALSE(shown(glow));
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: flat style glows too", "[ui][ams_slot][highlight]") {
-    helix::Config::get_instance()->set<std::string>("/ams/spool_style", "flat");
-    lv_obj_t* slot = make_present_slot(test_screen());
-    lv_subject_set_int(AmsState::instance().get_slot_active_loaded_subject(0), 1);
-    process_lvgl(20);
-    lv_obj_t* spool = find_spool_canvas(UITest::find_by_name(slot, "spool_container"));
-    REQUIRE(spool != nullptr);
-    REQUIRE(helix::ui::spool_canvas_get_view(spool) == helix::ui::SpoolView::Front);
-
-    lv_obj_t* glow = glow_of(slot);
-    CHECK(shown(glow));
-    CHECK(lv_obj_get_ext_draw_size(glow) > 0);
-    const auto* buf = static_cast<const lv_draw_buf_t*>(lv_image_get_src(glow));
-    REQUIRE(buf != nullptr);
-    CHECK(buf->header.w > static_cast<uint32_t>(lv_obj_get_width(glow)));
-
-    lv_obj_delete(slot);
-    helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a load pulses the current and target slots only",

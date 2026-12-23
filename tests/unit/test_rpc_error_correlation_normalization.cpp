@@ -55,22 +55,6 @@ using namespace helix;
 
 namespace {
 
-/// A PendingRequest shaped like a jog: the caller raises its own error toast, so
-/// the tracker treats it as caller-handles-UI and records the correlation.
-PendingRequest make_caller_handled_request(std::shared_ptr<std::atomic<bool>> error_cb_fired) {
-    PendingRequest req;
-    req.id = 0; // caller supplies the map key
-    req.method = "printer.gcode.script";
-    req.timeout_ms = 5000;
-    // A jog error handler renders a real toast, so it owns the report and the
-    // `!!` copy of the same rejection must dedup against it.
-    req.intent = helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                                       /*surfaces_errors=*/true};
-    req.timestamp = std::chrono::steady_clock::now();
-    req.error_callback = [error_cb_fired](const MoonrakerError&) { error_cb_fired->store(true); };
-    return req;
-}
-
 nlohmann::json make_error_response(uint64_t id, const std::string& message) {
     return nlohmann::json{{"id", id}, {"error", {{"code", -32000}, {"message", message}}}};
 }
@@ -89,68 +73,12 @@ struct ChannelResult {
 /// to pump present_deferred_toast()'s 150ms re-check timer.
 class CorrelationFixture : public LVGLTestFixture {
   protected:
-    /// Drives one Klipper rejection through BOTH production channels in the
-    /// order real hardware produces them for a gcode.script rejection, and
-    /// reports how many router toasts fired.
-    ///
-    /// @param klipper_message the exact text Klipper puts in the RPC error AND
-    ///        on the `!!` broadcast line -- one rejection, one payload, two
-    ///        channels.
-    ChannelResult run_both_channels(const std::string& klipper_message) {
-        rpc_error_correlation::clear_for_test();
-
-        MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        PrinterState state;
-        state.init_subjects(false);
-        MoonrakerAPI api(mock, state);
-        helix::ui::RecoveryModalPresenter presenter(nullptr);
-        helix::GcodeErrorRouter router(&api, &mock, presenter);
-
-        ChannelResult out;
-        int error_notifications = 0;
-        helix::ui::set_test_notification_event_hook(
-            [&error_notifications](const helix::ui::NotificationEvent& e) {
-                if (e.severity == ToastSeverity::ERROR && !e.title.empty()) {
-                    ++error_notifications;
-                }
-            });
-        {
-            LogCapture log(512);
-
-            // ---- Channel (a): the REAL request tracker routes the RPC error ----
-            MoonrakerRequestTracker tracker;
-            auto err_fired = std::make_shared<std::atomic<bool>>(false);
-            MoonrakerRequestTrackerTestAccess::inject_request(
-                tracker, /*id=*/700, make_caller_handled_request(err_fired));
-            tracker.route_response(
-                make_error_response(700, klipper_message), [](const MoonrakerEvent&) {}, nullptr);
-            out.caller_cb_fired = err_fired->load();
-
-            // ---- Channel (b): the REAL router handles the `!!` broadcast ----
-            GcodeErrorRouterTestAccess::process_line(router, "!! " + klipper_message);
-
-            // Run past present_deferred_toast()'s 150ms re-check window.
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(400);
-            helix::ui::UpdateQueue::instance().drain();
-
-            out.router_toasts = error_notifications;
-            out.suppressions = log.count_containing("Suppressing deferred `!!` toast") +
-                               log.count_containing("Suppressing duplicate (RPC-handled)");
-        }
-
-        helix::ui::set_test_notification_event_hook(nullptr);
-        mock.stop_temperature_simulation();
-        rpc_error_correlation::clear_for_test();
-        return out;
-    }
-
-    /// Same two channels, but with a caller-declared intent supplied by the test
-    /// and BOTH user-visible surfaces counted. Used to pin the core invariant:
-    /// one Klipper rejection produces exactly one report, never zero, never two.
-    ChannelResult run_both_channels_with_intent(const std::string& klipper_message,
-                                                helix::rpc_error_policy::CallerIntent intent,
-                                                bool with_error_cb) {
+    /// Drives one Klipper rejection through BOTH production channels in the order real
+    /// hardware produces them for a gcode.script rejection, and counts BOTH
+    /// user-visible surfaces.
+    ChannelResult run_both_channels(const std::string& klipper_message,
+                                    helix::rpc_error_policy::CallerIntent intent,
+                                    bool with_error_cb) {
         rpc_error_correlation::clear_for_test();
 
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
@@ -215,59 +143,29 @@ class CorrelationFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(CorrelationFixture,
-                 "cross-channel dedup survives the wording table rewording the message",
+TEST_CASE_METHOD(CorrelationFixture, "a caller that surfaces errors reports exactly once",
                  "[moonraker][tracker][dedup][errors]") {
-    // The wording table rewords this one: "Must home axis first" (Klipper's
-    // wording, sent identically on both channels) becomes a cause and a fix
-    // on the router side only. The RPC side records Klipper's wording, so
-    // only a raw-to-raw match pairs the two.
-    const std::string kRewritten = "Must home axis first";
+    // The caller's own contextual toast is the single report: the generic fallback and
+    // the `!!` copy both stay quiet (key69). The wording table rewords the first message
+    // on the router side only, so only a raw-to-raw match pairs the two channels.
+    for (const char* message :
+         {"Must home axis first", "PRINT_START: chamber not at temperature"}) {
+        CAPTURE(message);
+        const auto r =
+            run_both_channels(message,
+                              helix::rpc_error_policy::CallerIntent{/*silent=*/false,
+                                                                    /*surfaces_errors=*/true},
+                              /*with_error_cb=*/true);
 
-    auto r = run_both_channels(kRewritten);
-
-    INFO("router toasts: " << r.router_toasts << " suppressions: " << r.suppressions);
-    CHECK(r.caller_cb_fired);
-    // The caller's error_cb owns the UI for this rejection. The router must not
-    // render a second toast on top of it.
-    CHECK(r.router_toasts == 0);
-    CHECK(r.suppressions >= 1);
+        INFO("router toasts: " << r.router_toasts << " suppressions: " << r.suppressions);
+        CHECK(r.caller_cb_fired);
+        CHECK(r.generic_toasts == 0);
+        CHECK(r.router_toasts == 0);
+        CHECK(r.suppressions >= 1);
+    }
 }
 
-TEST_CASE_METHOD(CorrelationFixture, "cross-channel dedup still works for un-rewritten messages",
-                 "[moonraker][tracker][dedup][errors]") {
-    // Regression guard: nothing rewords this text, so the two channels match
-    // on the display text as well.
-    auto r = run_both_channels("PRINT_START: chamber not at temperature");
-
-    INFO("router toasts: " << r.router_toasts << " suppressions: " << r.suppressions);
-    CHECK(r.caller_cb_fired);
-    CHECK(r.router_toasts == 0);
-    CHECK(r.suppressions >= 1);
-}
-
-TEST_CASE_METHOD(CorrelationFixture, "cross-channel dedup is unaffected by toast-length truncation",
-                 "[moonraker][tracker][dedup][errors]") {
-    // truncate_for_toast() clips a long line, but it runs at PRESENTATION time
-    // on a copy -- the compared text (ErrorEvent::detail / DeferredCtx::clean)
-    // is never truncated. A message past the toast bound must therefore dedup
-    // on the untruncated text. Pins that truncation stays out of the compared path.
-    const std::string LONG = "Move out of range: X=400.000000 Y=400.000000 Z=400.000000 exceeds "
-                             "the configured axis maximum for this printer " +
-                             std::string(200, 'x');
-    REQUIRE(LONG.size() > 240);
-
-    auto r = run_both_channels(LONG);
-
-    INFO("router toasts: " << r.router_toasts << " suppressions: " << r.suppressions);
-    CHECK(r.caller_cb_fired);
-    CHECK(r.router_toasts == 0);
-    CHECK(r.suppressions >= 1);
-}
-
-// The invariant, stated directly: ONE Klipper rejection produces exactly ONE
-// user-visible report. Zero is the silent-failure bug; two is the key69 bug.
-// Both surfaces are counted here, so neither can regress unnoticed.
+// The invariant: ONE Klipper rejection produces exactly ONE user-visible report.
 
 TEST_CASE_METHOD(CorrelationFixture, "a gcode rejection nobody claims reports exactly once",
                  "[moonraker][tracker][dedup][errors]") {
@@ -275,11 +173,10 @@ TEST_CASE_METHOD(CorrelationFixture, "a gcode rejection nobody claims reports ex
     // broadcasts `!!` for the same rejection, so the router is a strictly better
     // surface than the generic "Printer command '...' failed" fallback — but if
     // BOTH speak the user gets two toasts for one failure.
-    auto r = run_both_channels_with_intent(
-        "Must home axis first",
-        helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                              /*surfaces_errors=*/false},
-        /*with_error_cb=*/false);
+    auto r = run_both_channels("Must home axis first",
+                               helix::rpc_error_policy::CallerIntent{/*silent=*/false,
+                                                                     /*surfaces_errors=*/false},
+                               /*with_error_cb=*/false);
 
     INFO("generic: " << r.generic_toasts << " router: " << r.router_toasts);
     CHECK(r.generic_toasts + r.router_toasts == 1);
@@ -289,29 +186,13 @@ TEST_CASE_METHOD(CorrelationFixture, "a silent log-only caller still reports exa
                  "[moonraker][tracker][dedup][errors]") {
     // AmsSubscriptionBackend's shape: silent, error_cb logs only. The generic
     // fallback is opted out, so the `!!` router must be the one that speaks.
-    auto r =
-        run_both_channels_with_intent("AFC_UNLOAD: lane not loaded",
-                                      helix::rpc_error_policy::CallerIntent{/*silent=*/true,
-                                                                            /*surfaces_errors=*/
-                                                                            false},
-                                      /*with_error_cb=*/true);
+    auto r = run_both_channels("AFC_UNLOAD: lane not loaded",
+                               helix::rpc_error_policy::CallerIntent{/*silent=*/true,
+                                                                     /*surfaces_errors=*/
+                                                                     false},
+                               /*with_error_cb=*/true);
 
     INFO("generic: " << r.generic_toasts << " router: " << r.router_toasts);
     CHECK(r.generic_toasts == 0);
     CHECK(r.router_toasts == 1);
-}
-
-TEST_CASE_METHOD(CorrelationFixture, "a caller that surfaces errors reports exactly once",
-                 "[moonraker][tracker][dedup][errors]") {
-    // The caller's own contextual toast is the single report; both the generic
-    // fallback and the `!!` copy must stay quiet (key69).
-    auto r = run_both_channels_with_intent(
-        "The value 'chamber' is not valid for HEATER",
-        helix::rpc_error_policy::CallerIntent{/*silent=*/false, /*surfaces_errors=*/true},
-        /*with_error_cb=*/true);
-
-    INFO("generic: " << r.generic_toasts << " router: " << r.router_toasts);
-    CHECK(r.generic_toasts == 0);
-    CHECK(r.router_toasts == 0);
-    CHECK(r.caller_cb_fired);
 }

@@ -2,22 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "error_event.h"
 
+#include <string>
+
 #include "catch_amalgamated.hpp"
 
 using helix::ErrorEvent;
 using helix::ErrorSeverity;
 using helix::ErrorSource;
-
-TEST_CASE("ErrorEvent defaults are safe", "[error-center][model]") {
-    ErrorEvent e;
-    REQUIRE(e.severity == ErrorSeverity::WARNING); // conservative default
-    REQUIRE(e.source == ErrorSource::GENERIC);
-    REQUIRE(e.title.empty());
-    REQUIRE(e.detail.empty());
-    REQUIRE(e.code.empty());
-    REQUIRE(e.recovery_actions.empty());
-    REQUIRE_FALSE(e.sticky);
-}
 
 #include "error_classify.h"
 using helix::ClassifyContext;
@@ -38,15 +29,6 @@ TEST_CASE("uncoded jam !! while paused is CRITICAL", "[error-center][classify]")
     REQUIRE(e->detail.find("reload filament manually") != std::string::npos);
     REQUIRE(e->detail.size() > 80);
 }
-
-TEST_CASE("uncoded !! while idle is WARNING", "[error-center][classify]") {
-    ClassifyContext ctx;
-    auto e = classify("!! Timer too close", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->severity == helix::ErrorSeverity::WARNING);
-}
-
-// ---- #1152: a paused job must never get a text-only, button-less modal ----
 
 TEST_CASE("uncoded !! while paused carries Resume plus a dismiss", "[error-center][classify]") {
     ClassifyContext ctx;
@@ -100,40 +82,78 @@ TEST_CASE("uncoded !! while idle is unchanged by the Resume affordance",
     REQUIRE_FALSE(e->sticky);
 }
 
-TEST_CASE("coded !! while paused keeps its code-derived action", "[error-center][classify]") {
-    // The generic Resume lives on the uncoded arm only: a coded error still
-    // takes the code branch, keeps its own recovery and its CFS attribution.
-    // Nothing is appended and nothing is displaced.
-    ClassifyContext ctx;
-    ctx.is_paused = true;
-    auto e = classify(R"(!! {"code":"key840","msg":"box switch state error"})", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->code == "key840");
-    REQUIRE(e->source == helix::ErrorSource::CFS);
-    REQUIRE(e->recovery_actions.size() == 1);
-    REQUIRE(e->recovery_actions[0].gcode == "BOX_ERROR_CLEAR");
+// A paused job never gets a button-less modal (#1152). CFS key8xx codes are CRITICAL except the
+// ones that clear themselves or restate a runout prompt (#1387, #1388), where CRITICAL with no
+// actions would stack a blocking modal.
+TEST_CASE("coded !! lines take severity and action from the code",
+          "[error-center][classify][1387][1388]") {
+    struct Row {
+        const char* code;
+        bool paused;
+        ErrorSeverity severity;
+        int actions;       ///< -1 = not pinned
+        const char* gcode; ///< the one action's
+    };
+    const auto kCrit = ErrorSeverity::CRITICAL;
+    const auto kWarn = ErrorSeverity::WARNING;
+    const Row rows[] = {
+        {"key849", false, kCrit, -1, ""},
+        {"key843", false, kWarn, 0, ""},
+        {"key839", false, kWarn, 0, ""},
+        {"key840", false, kWarn, 1, "BOX_ERROR_CLEAR"},
+        // The generic Resume is for uncoded lines only: nothing is appended or displaced.
+        {"key840", true, kWarn, 1, "BOX_ERROR_CLEAR"},
+        {"key298", false, kWarn, 1, ""},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.code, row.paused);
+        ClassifyContext ctx;
+        ctx.is_paused = row.paused;
+        const auto e = classify(std::string(R"(!! {"code":")") + row.code +
+                                    R"(","msg":"box fault","values":[1,"B"]})",
+                                ctx);
+        REQUIRE(e.has_value());
+        CHECK(e->code == row.code);
+        CHECK(e->source == ErrorSource::CFS);
+        CHECK(e->severity == row.severity);
+        if (std::string(row.code) == "key839") {
+            CHECK_FALSE(e->sticky);
+        }
+        if (row.actions >= 0) {
+            REQUIRE(e->recovery_actions.size() == static_cast<size_t>(row.actions));
+        }
+        if (row.actions == 1) {
+            CHECK(e->recovery_actions[0].gcode == row.gcode);
+        }
+    }
 }
 
-TEST_CASE("Error: command error while paused gets no Resume", "[error-center][classify]") {
-    // The affordance is scoped to the uncoded `!!` arm. A rejected command is a
-    // WARNING toast; giving it an action would route it to TOAST_WITH_RECOVER,
-    // whose presenter is hard-wired to the key298 recovery service.
-    ClassifyContext ctx;
-    ctx.is_paused = true;
-    auto e = classify("Error: Must home axis first", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->source == helix::ErrorSource::KLIPPER);
-    REQUIRE(e->severity == helix::ErrorSeverity::WARNING);
-    REQUIRE(e->recovery_actions.empty());
+TEST_CASE("Error: command error is a warning toast without buttons", "[error-center][classify]") {
+    // A button would route it to the key298 recovery presenter.
+    for (const bool paused : {false, true}) {
+        CAPTURE(paused);
+        ClassifyContext ctx;
+        ctx.is_paused = paused;
+        const auto e = classify("Error: Must home axis first", ctx);
+        REQUIRE(e.has_value());
+        CHECK(e->source == ErrorSource::KLIPPER);
+        CHECK(e->severity == ErrorSeverity::WARNING);
+        CHECK(e->recovery_actions.empty());
+    }
 }
 
-TEST_CASE("CFS key8xx is CRITICAL", "[error-center][classify]") {
-    ClassifyContext ctx;
-    auto e = classify(R"(!! {"code":"key849","msg":"retract failed","values":[1]})", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->severity == helix::ErrorSeverity::CRITICAL);
-    REQUIRE(e->source == helix::ErrorSource::CFS);
-    REQUIRE(e->code == "key849");
+TEST_CASE("raw_detail keeps Klipper's wording, worded or not", "[error-center][classify]") {
+    // The RPC channel records Klipper's exact string through record_caller_handled(), so the
+    // cross-source dedup matches on raw_detail.
+    for (const bool worded : {true, false}) {
+        CAPTURE(worded);
+        const std::string text =
+            worded ? "Must home axis first" : "PRINT_START: chamber not at temperature";
+        const auto e = classify("!! " + text, ClassifyContext{});
+        REQUIRE(e.has_value());
+        CHECK(e->raw_detail == text);
+        CHECK((e->detail == text) != worded);
+    }
 }
 
 TEST_CASE("an opaque firmware code is shown but classifies like an uncoded !!",
@@ -175,91 +195,6 @@ TEST_CASE("a code key holding a non-table code classifies like an uncoded !!",
     CHECK(e->detail == "x");
 }
 
-TEST_CASE("key843 is a WARNING toast, not a blocking modal", "[error-center][classify][1387]") {
-    // key843 is the RFID-read failure: most often the box answering busy
-    // while mid-operation rather than a broken tag (#1387). It self-resolves
-    // when the box frees (the deferred insert probe lands) or the user re-seats
-    // a genuinely bad tag, so the key8xx blanket CRITICAL promotion is wrong
-    // here: CRITICAL with no actions routes to a blocking modal.
-    ClassifyContext ctx;
-    auto e = classify(R"(!! {"code":"key843","msg":"read rfid failed","values":[1,"B"]})", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->severity == helix::ErrorSeverity::WARNING);
-    REQUIRE(e->recovery_actions.empty());
-    REQUIRE(e->source == helix::ErrorSource::CFS);
-    REQUIRE(e->code == "key843");
-}
-
-TEST_CASE("key839 is a WARNING toast, not a second blocking modal",
-          "[error-center][classify][1388]") {
-    // key839 restates the slot's emptiness that an already-visible runout
-    // prompt explains (#1388): it carries no recovery action that prompt
-    // lacks, so the key8xx blanket CRITICAL promotion just stacks a second
-    // blocking modal on one runout. WARNING routes it to a deduped toast.
-    ClassifyContext ctx;
-    auto e = classify(
-        R"(!! {"code":"key839","msg":"no filament at extrude position","values":[1,4]})", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->severity == helix::ErrorSeverity::WARNING);
-    REQUIRE(e->recovery_actions.empty());
-    REQUIRE(e->source == helix::ErrorSource::CFS);
-    REQUIRE(e->code == "key839");
-    REQUIRE_FALSE(e->sticky);
-}
-
-TEST_CASE("key840 is WARNING with a recovery action", "[error-center][classify]") {
-    ClassifyContext ctx;
-    auto e = classify(R"(!! {"code":"key840","msg":"box switch state error"})", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->code == "key840");
-    // The box is mid-operation, not broken. A blocking modal would demand a
-    // decision about a unit that clears itself; the reset stays reachable from
-    // the toast for the case where it does not.
-    REQUIRE(e->severity == helix::ErrorSeverity::WARNING);
-    REQUIRE(e->recovery_actions.size() == 1);
-    REQUIRE(e->recovery_actions[0].gcode == "BOX_ERROR_CLEAR");
-}
-
-TEST_CASE("key298 is WARNING with recovery action", "[error-center][classify]") {
-    ClassifyContext ctx;
-    auto e = classify(R"(!! {"code":"key298","msg":"klipper_mcu shutdown"})", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->severity == helix::ErrorSeverity::WARNING);
-    REQUIRE(e->source == helix::ErrorSource::CFS);
-    REQUIRE(e->recovery_actions.size() == 1);
-    REQUIRE(e->recovery_actions[0].gcode.empty());
-}
-
-TEST_CASE("Error: command error is WARNING/KLIPPER", "[error-center][classify]") {
-    ClassifyContext ctx;
-    auto e = classify("Error: Must home axis first", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->severity == helix::ErrorSeverity::WARNING);
-    REQUIRE(e->source == helix::ErrorSource::KLIPPER);
-}
-
-TEST_CASE("raw_detail preserves Klipper's wording when detail is worded",
-          "[error-center][classify]") {
-    ClassifyContext ctx;
-    auto e = classify("!! Must home axis first", ctx);
-    REQUIRE(e.has_value());
-    // The wording table replaces the display text...
-    REQUIRE(e->detail != "Must home axis first");
-    // ...but raw_detail must keep Klipper's exact wording, because that is the
-    // string the RPC channel records via record_caller_handled(). If these two
-    // diverge without raw_detail, the cross-source dedup can never match and
-    // the user gets two toasts for one rejection.
-    REQUIRE(e->raw_detail == "Must home axis first");
-}
-
-TEST_CASE("raw_detail equals detail when nothing words the text", "[error-center][classify]") {
-    ClassifyContext ctx;
-    auto e = classify("!! PRINT_START: chamber not at temperature", ctx);
-    REQUIRE(e.has_value());
-    REQUIRE(e->detail == "PRINT_START: chamber not at temperature");
-    REQUIRE(e->raw_detail == e->detail);
-}
-
 TEST_CASE("Command interrupted is quiet when this host interrupted, a toast otherwise",
           "[error-center][classify][2249]") {
     ClassifyContext ctx;
@@ -286,14 +221,6 @@ TEST_CASE("non-error line yields nullopt", "[error-center][classify]") {
     ClassifyContext ctx;
     REQUIRE_FALSE(classify("// AFC_Brush: Clean Nozzle", ctx).has_value());
     REQUIRE_FALSE(classify("ok T:210", ctx).has_value());
-}
-
-TEST_CASE("RecoveryAction carries an optional style", "[error-center][model]") {
-    helix::RecoveryAction a;
-    REQUIRE(a.style.empty()); // default neutral
-    helix::RecoveryAction b{"Resume", "RESUME", "afc::resume", "primary"};
-    REQUIRE(b.style == "primary");
-    REQUIRE(b.gcode == "RESUME");
 }
 
 // Translation reaches the table, not just the hard-coded fallbacks

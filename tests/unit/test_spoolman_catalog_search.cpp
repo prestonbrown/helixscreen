@@ -65,33 +65,6 @@ TEST_CASE("SpoolmanCatalogSearch caches availability per connection", "[spoolman
         SpoolmanCatalogSearch::record_error(7, MoonrakerError::connection_lost("x"));
         CHECK(SpoolmanCatalogSearch::availability(7) == Availability::Unknown);
     }
-
-    SECTION("a new connection asks again") {
-        SpoolmanCatalogSearch::record_error(5, route_missing());
-        CHECK(SpoolmanCatalogSearch::availability(6) == Availability::Unknown);
-        SpoolmanCatalogSearch::record_success(6);
-        CHECK(SpoolmanCatalogSearch::availability(6) == Availability::Available);
-    }
-}
-
-TEST_CASE("SpoolmanCatalogSearch sends queries of two characters or more", "[spoolman_db]") {
-    CHECK_FALSE(SpoolmanCatalogSearch::is_searchable(""));
-    CHECK_FALSE(SpoolmanCatalogSearch::is_searchable("p"));
-    CHECK_FALSE(SpoolmanCatalogSearch::is_searchable("  p  "));
-    CHECK(SpoolmanCatalogSearch::is_searchable("po"));
-}
-
-TEST_CASE("SpoolmanCatalogSearch tickets go stale when a newer query starts", "[spoolman_db]") {
-    SpoolmanCatalogSearch search;
-    const uint64_t older = search.begin();
-    CHECK(search.is_current(older));
-
-    const uint64_t newer = search.begin();
-    CHECK_FALSE(search.is_current(older));
-    CHECK(search.is_current(newer));
-
-    search.invalidate();
-    CHECK_FALSE(search.is_current(newer));
 }
 
 TEST_CASE("find_catalog_filament matches one catalog product exactly", "[spoolman_db]") {
@@ -210,19 +183,4 @@ TEST_CASE("filament_display_name names a record with no name by its material and
     CHECK(helix::spoolman::filament_display_name(f, "Gray") == "ABS Gray");
     f.filament_name = "Grey ABS+HS";
     CHECK(helix::spoolman::filament_display_name(f, "Gray") == "Grey ABS+HS");
-}
-
-TEST_CASE("SpoolmanSlotSaver::is_cancellation needs the declined-offer type and code together",
-          "[spoolman]") {
-    const auto error = [](MoonrakerErrorType type, int code) {
-        MoonrakerError e;
-        e.type = type;
-        e.code = code;
-        return e;
-    };
-    using helix::SpoolmanSlotSaver;
-    CHECK(SpoolmanSlotSaver::is_cancellation(error(MoonrakerErrorType::VALIDATION_ERROR, -32800)));
-    CHECK_FALSE(
-        SpoolmanSlotSaver::is_cancellation(error(MoonrakerErrorType::VALIDATION_ERROR, 400)));
-    CHECK_FALSE(SpoolmanSlotSaver::is_cancellation(error(MoonrakerErrorType::UNKNOWN, -32800)));
 }

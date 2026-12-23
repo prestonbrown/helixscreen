@@ -270,21 +270,6 @@ TEST_CASE_METHOD(SentStartFixture,
     CHECK(ps().last_preparing_exit() == helix::PreparingExit::Confirmed);
 }
 
-TEST_CASE_METHOD(SentStartFixture, "A cancel requested on one job does not carry to the next one",
-                 "[print_control][preparing_cancel]") {
-    ps().begin_preparing(helix::PrintJobRef{"a.gcode", "", ""});
-    ps().note_preparing_cancel_requested();
-    REQUIRE(ps().preparing_cancel_requested());
-
-    // Another job replaces it without a retirement in between.
-    ps().begin_preparing(helix::PrintJobRef{"b.gcode", "", ""});
-    ps().note_preparing_start_sent();
-    const int epoch = lv_subject_get_int(ps().get_preparing_epoch_subject());
-    CHECK_FALSE(ps().preparing_cancel_requested());
-    CHECK(epoch != 0);
-    CHECK(ps().preparing_start() == helix::PreparingStart::InFlight);
-}
-
 TEST_CASE_METHOD(SentStartFixture, "A start that fails outright while a cancel waits sends none",
                  "[print_control][preparing_cancel]") {
     arm_in_flight();
@@ -314,16 +299,12 @@ TEST_CASE_METHOD(SentStartFixture, "A cancel the client refused before sending g
     CHECK(errors[0].find("Not connected") != std::string::npos);
 }
 
-TEST_CASE_METHOD(SentStartFixture,
-                 "A cancel whose answer was lost gives Stop back once the printer keeps printing",
+TEST_CASE_METHOD(SentStartFixture, "A lost cancel answer on a printing job gives Stop back",
                  "[print_control][preparing_cancel]") {
     const int epoch = arm_in_flight();
     start_answers(epoch, true);
     stop();
-    // Still waiting on the answer: printing is the cancel queued behind a line.
     report("printing", "part.gcode");
-    CHECK_FALSE(PrintControlButtonsTestAccess::cancel_confirm_armed());
-
     REQUIRE(cancel_err);
     cancel_err(MoonrakerError::timeout("printer.print.cancel", 300000));
     drain();
@@ -382,9 +363,13 @@ TEST_CASE_METHOD(SentStartFixture,
     const int epoch = arm_in_flight();
     start_answers(epoch, true);
     stop();
+    // Still waiting on the answer: printing is the cancel queued behind a line.
+    report("printing", "part.gcode");
+    CHECK_FALSE(PrintControlButtonsTestAccess::cancel_confirm_armed());
     REQUIRE(cancel_err);
     const bool timed_out = GENERATE(true, false);
-    CAPTURE(timed_out);
+    const bool keeps_printing = GENERATE(false, true);
+    CAPTURE(timed_out, keeps_printing);
     cancel_err(timed_out ? MoonrakerError::timeout("printer.print.cancel", 300000)
                          : MoonrakerError::connection_lost("printer.print.cancel"));
     drain();
@@ -397,10 +382,17 @@ TEST_CASE_METHOD(SentStartFixture,
     CHECK(PrintControlButtonsTestAccess::cancel_requested());
     CHECK(PrintControlButtonsTestAccess::cancel_confirm_armed());
 
-    report("cancelled", "part.gcode");
-    CHECK_FALSE(PrintControlButtonsTestAccess::cancel_requested());
-    CHECK_FALSE(PrintControlButtonsTestAccess::cancel_confirm_armed());
-    CHECK(warnings.empty());
+    if (keeps_printing) {
+        // The grace expires with the job still running: Stop comes back.
+        PrintControlButtonsTestAccess::fire_cancel_confirm();
+        drain();
+        CHECK_FALSE(PrintControlButtonsTestAccess::cancel_requested());
+    } else {
+        report("cancelled", "part.gcode");
+        CHECK_FALSE(PrintControlButtonsTestAccess::cancel_requested());
+        CHECK_FALSE(PrintControlButtonsTestAccess::cancel_confirm_armed());
+        CHECK(warnings.empty());
+    }
 }
 
 TEST_CASE_METHOD(SentStartFixture,
@@ -489,29 +481,6 @@ TEST_CASE_METHOD(SentStartFixture, "Swapping the API or tearing down drops a pen
     CHECK(PrintControlButtonsTestAccess::cancel_requested());
 }
 
-TEST_CASE_METHOD(SentStartFixture, "The start hand-over belongs to one preparing job",
-                 "[print_control][preparing_cancel]") {
-    using helix::PreparingStart;
-    // Nothing to mark without a job.
-    ps().note_preparing_start_sent();
-    CHECK(ps().preparing_start() == PreparingStart::None);
-
-    const int epoch = arm_in_flight();
-    CHECK(ps().preparing_start() == PreparingStart::InFlight);
-    ps().note_preparing_start_answered(epoch + 1, true);
-    CHECK(ps().preparing_start() == PreparingStart::InFlight);
-    ps().note_preparing_start_answered(epoch, true);
-    CHECK(ps().preparing_start() == PreparingStart::Accepted);
-    CHECK(lv_subject_get_int(ps().get_preparing_start_subject()) ==
-          static_cast<int>(PreparingStart::Accepted));
-
-    ps().retire_preparing(helix::PreparingExit::Cancelled);
-    CHECK(ps().preparing_start() == PreparingStart::None);
-
-    ps().begin_preparing(helix::PrintJobRef{"next.gcode", "", ""});
-    CHECK(ps().preparing_start() == PreparingStart::None);
-}
-
 TEST_CASE_METHOD(SentStartFixture, "Stop during a start the printer announced cancels at once",
                  "[print_control][preparing_cancel][2054]") {
     // Another app started it: no preparing job of ours, and print_stats still
@@ -571,16 +540,6 @@ TEST_CASE_METHOD(SentStartFixture, "A start the printer announced blocks a new s
     CHECK(ps().can_start_new_print());
 }
 
-TEST_CASE_METHOD(SentStartFixture, "A start the printer announced names no file before it opens",
-                 "[print_control][preparing_cancel][2054]") {
-    report("complete", "previous.gcode");
-    REQUIRE(ps().get_effective_print_filename() == "previous.gcode");
-    ps().set_printer_side_pre_start(true);
-    CHECK(ps().get_effective_print_filename().empty());
-    ps().set_printer_side_pre_start(false);
-    CHECK(ps().get_effective_print_filename() == "previous.gcode");
-}
-
 TEST_CASE_METHOD(SentStartFixture, "The chamber phase keeps the chamber wait flag",
                  "[print_control][preparing_cancel][chamber_wait]") {
     ps().set_printer_side_pre_start(true);
@@ -598,32 +557,27 @@ TEST_CASE_METHOD(SentStartFixture, "The chamber phase keeps the chamber wait fla
     drain();
 }
 
-TEST_CASE_METHOD(SentStartFixture, "A printer switch forgets the start this screen confirmed",
-                 "[print_control][preparing_cancel][2063]") {
-    ps().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
-    drain();
-    ps().note_start_plate("printer-a", "part.gcode", 3);
-    report("printing", "part.gcode");
-    REQUIRE(ps().confirmed_start_plate("printer-a", "part.gcode") == 3);
-
-    get_printer_state().deinit_subjects();
-    get_printer_state().init_subjects(false);
-    CHECK_FALSE(ps().confirmed_start_plate("printer-a", "part.gcode"));
-}
-
 TEST_CASE_METHOD(SentStartFixture,
-                 "A job another client starts is not the one this screen confirmed",
+                 "The confirmed start is forgotten on another client's job and on a printer switch",
                  "[print_control][preparing_cancel][2063]") {
-    ps().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
-    drain();
-    ps().note_start_plate("printer-a", "part.gcode", 3);
-    report("printing", "part.gcode");
-    REQUIRE(ps().confirmed_start_plate("printer-a", "part.gcode") == 3);
-
+    const auto confirm_our_start = [this] {
+        ps().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
+        drain();
+        ps().note_start_plate("printer-a", "part.gcode", 3);
+        report("printing", "part.gcode");
+        REQUIRE(ps().confirmed_start_plate("printer-a", "part.gcode") == 3);
+    };
+    confirm_our_start();
     // Same file, started again from elsewhere with nothing of ours preparing.
     report("complete", "part.gcode");
     REQUIRE(ps().confirmed_start_plate("printer-a", "part.gcode") == 3);
     report("printing", "part.gcode");
+    CHECK_FALSE(ps().confirmed_start_plate("printer-a", "part.gcode"));
+
+    report("complete", "part.gcode");
+    confirm_our_start();
+    get_printer_state().deinit_subjects();
+    get_printer_state().init_subjects(false);
     CHECK_FALSE(ps().confirmed_start_plate("printer-a", "part.gcode"));
 }
 

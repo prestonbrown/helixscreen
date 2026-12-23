@@ -52,50 +52,40 @@ struct FakeFramebuffer {
 
 } // namespace
 
-TEST_CASE("clear_framebuffer_signal_safe zeroes a 16bpp framebuffer", "[fbdev][signal_safe]") {
-    // Not a multiple of the write chunk, so the short final write is exercised.
-    constexpr size_t kBytes = 3 * 4096 + 123;
-    FakeFramebuffer fb(kBytes);
-    REQUIRE(helix::cache_framebuffer_for_signal(fb.path, kBytes, 16));
-
-    helix::clear_framebuffer_signal_safe();
-
-    const auto bytes = fb.contents();
-    REQUIRE(bytes.size() == kBytes);
-    CHECK(std::all_of(bytes.begin(), bytes.end(), [](unsigned char b) { return b == 0; }));
-}
-
-TEST_CASE("clear_framebuffer_signal_safe writes opaque black pixels at 32bpp",
+TEST_CASE("clear_framebuffer_signal_safe blanks by depth, and only a registered framebuffer",
           "[fbdev][signal_safe]") {
-    constexpr size_t kBytes = 2 * 4096 + 64;
-    FakeFramebuffer fb(kBytes);
-    REQUIRE(helix::cache_framebuffer_for_signal(fb.path, kBytes, 32));
+    struct Row {
+        const char* name;
+        size_t bytes;
+        int bpp;
+        bool registered;
+        uint32_t word; ///< every 4-byte group afterwards
+    };
+    // 16bpp is not a multiple of the write chunk, so the short final write is exercised.
+    const Row rows[] = {
+        {"16bpp zeros", 3 * 4096 + 120, 16, true, 0u},
+        {"32bpp opaque black", 2 * 4096 + 64, 32, true, 0xFF000000u},
+        {"deregistered is untouched", 4096, 16, false, 0xFFFFFFFFu},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        FakeFramebuffer fb(row.bytes);
+        REQUIRE(helix::cache_framebuffer_for_signal(fb.path, row.bytes, row.bpp));
+        if (!row.registered)
+            CHECK_FALSE(helix::cache_framebuffer_for_signal("", row.bytes, row.bpp));
 
-    helix::clear_framebuffer_signal_safe();
+        helix::clear_framebuffer_signal_safe();
 
-    const auto bytes = fb.contents();
-    REQUIRE(bytes.size() == kBytes);
-    bool all_black = true;
-    for (size_t i = 0; i + 4 <= bytes.size(); i += 4) {
-        uint32_t word = 0;
-        std::memcpy(&word, &bytes[i], sizeof(word));
-        all_black = all_black && word == 0xFF000000u;
+        const auto bytes = fb.contents();
+        REQUIRE(bytes.size() == row.bytes);
+        bool all_match = true;
+        for (size_t i = 0; i + 4 <= bytes.size(); i += 4) {
+            uint32_t word = 0;
+            std::memcpy(&word, &bytes[i], sizeof(word));
+            all_match = all_match && word == row.word;
+        }
+        CHECK(all_match);
     }
-    CHECK(all_black);
-}
-
-TEST_CASE("clear_framebuffer_signal_safe does nothing with no framebuffer registered",
-          "[fbdev][signal_safe]") {
-    constexpr size_t kBytes = 4096;
-    FakeFramebuffer fb(kBytes);
-    REQUIRE(helix::cache_framebuffer_for_signal(fb.path, kBytes, 16));
-    CHECK_FALSE(helix::cache_framebuffer_for_signal("", kBytes, 16));
-
-    helix::clear_framebuffer_signal_safe();
-
-    const auto bytes = fb.contents();
-    REQUIRE(bytes.size() == kBytes);
-    CHECK(std::all_of(bytes.begin(), bytes.end(), [](unsigned char b) { return b == 0xFF; }));
 }
 
 TEST_CASE("cache_framebuffer_for_signal rejects a zero length and an oversized path",

@@ -11,35 +11,25 @@
 using helix::BootConnectHandoff;
 using Step = BootConnectHandoff::Step;
 
-TEST_CASE("BootConnectHandoff waits for the boot thread to exit after WiFi is up",
+TEST_CASE("BootConnectHandoff waits for WiFi and the thread's exit, then connects once",
           "[boot_connect_handoff]") {
+    const bool wifi_first = GENERATE(true, false);
+    CAPTURE(wifi_first);
     BootConnectHandoff h;
-    h.wifi_up();
+    if (wifi_first) {
+        h.wifi_up();
+    } else {
+        h.thread_exited();
+    }
     for (int i = 0; i < 5; ++i) {
         REQUIRE(h.poll() == Step::Wait);
     }
-    h.thread_exited();
+    if (wifi_first) {
+        h.thread_exited();
+    } else {
+        h.wifi_up();
+    }
     REQUIRE(h.poll() == Step::Wait); // the stack is freed after the thread returns
-    REQUIRE(h.poll() == Step::Connect);
-}
-
-TEST_CASE("BootConnectHandoff waits for WiFi after the boot thread exits",
-          "[boot_connect_handoff]") {
-    BootConnectHandoff h;
-    h.thread_exited();
-    for (int i = 0; i < 5; ++i) {
-        REQUIRE(h.poll() == Step::Wait);
-    }
-    h.wifi_up();
-    REQUIRE(h.poll() == Step::Wait);
-    REQUIRE(h.poll() == Step::Connect);
-}
-
-TEST_CASE("BootConnectHandoff connects exactly once", "[boot_connect_handoff]") {
-    BootConnectHandoff h;
-    h.wifi_up();
-    h.thread_exited();
-    REQUIRE(h.poll() == Step::Wait);
     REQUIRE(h.poll() == Step::Connect);
     for (int i = 0; i < 5; ++i) {
         REQUIRE(h.poll() == Step::Done);

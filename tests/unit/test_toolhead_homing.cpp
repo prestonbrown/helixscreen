@@ -16,58 +16,35 @@
 #include "toolhead_homing.h"
 
 #include <chrono>
+#include <functional>
 #include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-TEST_CASE("toolhead_is_homed reads the live homed_axes subject", "[homing][toolhead]") {
-    LVGLTestFixture fixture;
-    helix::PrinterState ps;
-    ps.init_subjects(true);
-
-    SECTION("empty means not homed") {
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), "");
-        CHECK_FALSE(helix::toolhead_is_homed(ps));
-    }
-    SECTION("xyz means homed") {
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), "xyz");
-        CHECK(helix::toolhead_is_homed(ps));
-    }
-    SECTION("partial homing is NOT homed") {
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), "xy");
-        CHECK_FALSE(helix::toolhead_is_homed(ps));
-    }
-    SECTION("z-only is NOT homed") {
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), "z");
-        CHECK_FALSE(helix::toolhead_is_homed(ps));
-    }
-}
-
-TEST_CASE("axis_is_homed reads each axis independently", "[homing][toolhead]") {
+TEST_CASE("toolhead_is_homed and axis_is_homed read the live homed_axes subject",
+          "[homing][toolhead]") {
     LVGLTestFixture fixture;
     helix::PrinterState ps;
     ps.init_subjects(false); // false = skip XML registration (test default)
-
-    SECTION("xy homed leaves z unhomed") {
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), "xy");
-        CHECK(helix::axis_is_homed(ps, helix::Axis::X));
-        CHECK(helix::axis_is_homed(ps, helix::Axis::Y));
-        CHECK_FALSE(helix::axis_is_homed(ps, helix::Axis::Z));
-        CHECK_FALSE(helix::toolhead_is_homed(ps));
-    }
-    SECTION("empty homed_axes means nothing is homed") {
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), "");
-        CHECK_FALSE(helix::axis_is_homed(ps, helix::Axis::X));
-        CHECK_FALSE(helix::axis_is_homed(ps, helix::Axis::Y));
-        CHECK_FALSE(helix::axis_is_homed(ps, helix::Axis::Z));
-    }
-    SECTION("xyz homed reports all three axes") {
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), "xyz");
-        CHECK(helix::axis_is_homed(ps, helix::Axis::X));
-        CHECK(helix::axis_is_homed(ps, helix::Axis::Y));
-        CHECK(helix::axis_is_homed(ps, helix::Axis::Z));
+    struct Row {
+        const char* axes;
+        bool x, y, z, all;
+    };
+    const Row rows[] = {
+        {"", false, false, false, false},
+        {"xyz", true, true, true, true},
+        {"xy", true, true, false, false},
+        {"z", false, false, true, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.axes);
+        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), row.axes);
+        CHECK(helix::axis_is_homed(ps, helix::Axis::X) == row.x);
+        CHECK(helix::axis_is_homed(ps, helix::Axis::Y) == row.y);
+        CHECK(helix::axis_is_homed(ps, helix::Axis::Z) == row.z);
+        CHECK(helix::toolhead_is_homed(ps) == row.all);
     }
 }
 
@@ -91,58 +68,63 @@ TEST_CASE("free ensure_homed_then runs then() synchronously when homed", "[homin
     CHECK_FALSE(error_ran);
 }
 
-TEST_CASE("free ensure_homed_then does not run then() synchronously when not homed",
-          "[homing][toolhead]") {
+TEST_CASE("ensure_homed_then without an API never runs then()", "[homing][toolhead]") {
     LVGLTestFixture fixture;
     helix::PrinterState& state = get_printer_state();
     state.init_subjects(false);
-    lv_subject_set_string(state.motion_state().get_homed_axes_subject(), "");
-
-    helix::AsyncLifetimeGuard guard;
-    bool ran = false;
-    // api == nullptr: there is nothing to send G28 with. Must not crash on
-    // a null dereference, and then() must not fire synchronously — only a
-    // real G28 completion (which cannot happen without an API) may run it.
-    helix::ensure_homed_then(nullptr, guard, [&ran] { ran = true; }, nullptr);
-    CHECK_FALSE(ran);
-}
-
-TEST_CASE("ensure_homed_then with HomingPolicy::Always homes an already-homed toolhead",
-          "[homing][toolhead]") {
-    LVGLTestFixture fixture;
-    helix::PrinterState& state = get_printer_state();
-    state.init_subjects(false);
-    lv_subject_set_string(state.motion_state().get_homed_axes_subject(), "xyz");
-
-    helix::AsyncLifetimeGuard guard;
-    bool ran = false;
-    std::optional<MoonrakerErrorType> error;
-    // With no API the G28 cannot be sent, so the error path proves the policy
-    // asked for one instead of skipping straight to then().
-    helix::ensure_homed_then(
-        nullptr, guard, [&ran] { ran = true; },
-        [&error](const MoonrakerError& err) { error = err.type; }, helix::HomingPolicy::Always);
-    CHECK_FALSE(ran);
-    REQUIRE(error);
-    CHECK(*error == MoonrakerErrorType::CONNECTION_LOST);
-}
-
-TEST_CASE("RehomeZ sends a full G28 when the toolhead is not homed", "[homing][toolhead]") {
-    for (bool declared : {false, true}) {
-        CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, false, declared)) ==
-              "G28");
+    struct Row {
+        const char* axes;
+        helix::HomingPolicy policy;
+        bool takes_error;
+    };
+    const Row rows[] = {
+        // Nothing to send G28 with, and no error callback to call.
+        {"", helix::HomingPolicy::IfNeeded, false},
+        // The error proves Always asked for a G28 on a homed toolhead.
+        {"xyz", helix::HomingPolicy::Always, true},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.axes);
+        lv_subject_set_string(state.motion_state().get_homed_axes_subject(), row.axes);
+        helix::AsyncLifetimeGuard guard;
+        bool ran = false;
+        std::optional<MoonrakerErrorType> error;
+        std::function<void(const MoonrakerError&)> on_error;
+        if (row.takes_error) {
+            on_error = [&error](const MoonrakerError& err) { error = err.type; };
+        }
+        helix::ensure_homed_then(nullptr, guard, [&ran] { ran = true; }, on_error, row.policy);
+        CHECK_FALSE(ran);
+        if (row.takes_error) {
+            REQUIRE(error);
+            CHECK(*error == MoonrakerErrorType::CONNECTION_LOST);
+        }
     }
 }
 
-TEST_CASE("RehomeZ homes only Z when homed and the config says where Z homes",
-          "[homing][toolhead]") {
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, true, true)) == "G28 Z");
-}
-
-TEST_CASE("RehomeZ sends a full G28 when homed but nothing declares the Z home position",
-          "[homing][toolhead]") {
-    // A probe that is the Z endstop would home Z wherever the head stands.
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, true, false)) == "G28");
+TEST_CASE("each homing policy sends its command", "[homing][toolhead]") {
+    struct Row {
+        helix::HomingPolicy policy;
+        bool homed, declared;
+        const char* command; // empty: nothing to send
+    };
+    constexpr auto kRehomeZ = helix::HomingPolicy::RehomeZ;
+    const Row rows[] = {
+        {kRehomeZ, false, false, "G28"},
+        {kRehomeZ, false, true, "G28"},
+        // Homed, and the config says where Z homes.
+        {kRehomeZ, true, true, "G28 Z"},
+        // A probe that is the Z endstop would home Z wherever the head stands.
+        {kRehomeZ, true, false, "G28"},
+        {helix::HomingPolicy::IfNeeded, true, false, ""},
+        {helix::HomingPolicy::IfNeeded, false, false, "G28"},
+        {helix::HomingPolicy::Always, true, false, "G28"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.policy), row.homed, row.declared);
+        const char* sent = helix::homing_gcode(row.policy, row.homed, row.declared);
+        CHECK(std::string(sent ? sent : "") == row.command);
+    }
 }
 
 TEST_CASE("a Z home position is declared by safe_z_home or homing_override only",
@@ -159,12 +141,6 @@ TEST_CASE("a Z home position is declared by safe_z_home or homing_override only"
     CHECK(declared({"toolhead", "safe_z_home"}));
     CHECK(declared({"toolhead", "homing_override"}));
     CHECK_FALSE(declared({"toolhead", "probe", "bed_mesh"}));
-}
-
-TEST_CASE("the other policies keep their homing commands", "[homing][toolhead]") {
-    CHECK(helix::homing_gcode(helix::HomingPolicy::IfNeeded, true, false) == nullptr);
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::IfNeeded, false, false)) == "G28");
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::Always, true, false)) == "G28");
 }
 
 TEST_CASE("ensure_homed_then's continuation is not refused as someone else's busy",

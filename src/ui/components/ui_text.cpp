@@ -612,16 +612,3 @@ std::string middle_ellipsize(const char* text, int32_t max_width, const lv_font_
 }
 
 } // namespace helix::ui
-
-void ui_text_set_stroke(lv_obj_t* label, int32_t width, lv_color_t color, lv_opa_t opa) {
-    if (!label) {
-        spdlog::warn("[ui_text] ui_text_set_stroke called with NULL label");
-        return;
-    }
-
-    lv_obj_set_style_text_outline_stroke_width(label, width, 0);
-    lv_obj_set_style_text_outline_stroke_color(label, color, 0);
-    lv_obj_set_style_text_outline_stroke_opa(label, opa, 0);
-
-    spdlog::trace("[ui_text] Applied text stroke: width={}, opa={}", width, opa);
-}

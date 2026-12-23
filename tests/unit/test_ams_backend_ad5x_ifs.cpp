@@ -1,10 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 1 to 46 of test_ams_backend_ad5x_ifs.cpp before it was split, in its order. Mostly
-// [ad5x_ifs], [general], [ad5x_ifs][clear_fault], [ad5x_ifs][phase], [ad5x][ifs][spoolman][1071],
-// and more
-
 #include "ui_insert_notice.h"
 
 #include "../lvgl_test_fixture.h"
@@ -58,80 +54,29 @@ using helix::Ad5xIfsTestAccess;
 using helix::AmsAction;
 using helix::AmsBackend;
 using helix::AmsBackendAd5xIfs;
-using helix::AmsBackendAfc;
 using helix::AmsError;
 using helix::AmsErrorHelper;
-using helix::AmsResult;
-using helix::AmsState;
-using helix::AmsSystemInfo;
 using helix::AmsType;
-using helix::kAmsDefaultSlotColor;
 using helix::PathSegment;
-using helix::PathTopology;
-using helix::SlotInfo;
 using helix::SlotStatus;
-using helix::StepOperationType;
 
-using helix::test::Ad5xHomingGuardBackend;
-using helix::test::Ad5xHomingGuardFixture;
-using helix::test::Ad5xIfsTmpCacheDir;
-using helix::test::Ad5xIfsTmpJsonFile;
-using helix::test::Ad5xRunoutFixture;
-using helix::test::Ad5xRunoutOpBackend;
-using helix::test::Ad5xRunoutOpFixture;
-using helix::test::boot_from_lane_data;
-using helix::test::drain_queue;
-using helix::test::firmware_states_slot0;
 using helix::test::FrameRig;
 using helix::test::GcodeCapturingBackend;
 using helix::test::identity_tool_map;
-using helix::test::IfsLaneTruth;
 using helix::test::json;
-using helix::test::kZmodMaterials;
-using helix::test::kZmodPalette;
-using helix::test::lane_record_reread_lands;
-using helix::test::less_waste_vars;
-using helix::test::lesswaste_frame;
-using helix::test::lesswaste_ready;
-using helix::test::LiveAckAd5xIfsBackend;
-using helix::test::macro_changes_state;
-using helix::test::macro_error;
-using helix::test::make_auto_mirror_override;
 using helix::test::make_extruder;
 using helix::test::make_head_sensor;
 using helix::test::make_ifs_frame;
-using helix::test::make_ifs_vars_macro;
-using helix::test::make_locked_override;
 using helix::test::make_motion_sensor;
 using helix::test::make_port_sensor;
-using helix::test::make_routing_backend;
 using helix::test::make_save_variables;
-using helix::test::make_zcolor;
-using helix::test::make_zmod_head_sensor;
-using helix::test::make_zmod_motion_sensor;
-using helix::test::material_button;
-using helix::test::outside_lane_record;
-using helix::test::outside_tool_change_zcolor;
-using helix::test::palette_button;
 using helix::test::plugin_rig_frame;
-using helix::test::QuietRunningAd5xIfs;
 using helix::test::RegisteredAd5xIfs;
-using helix::test::RunningAd5xIfs;
-using helix::test::seat_slot0;
-using helix::test::seat_unrecorded_zmod;
 using helix::test::seed_standard_colors;
-using helix::test::slot_row;
 using helix::test::standard_variables;
-using helix::test::TestableAd5xIfsBackend;
-using helix::test::unload_routed_to_toolhead;
 using helix::test::WiredAd5xIfs;
 using helix::test::wrap_notification;
-using helix::test::zmod_change_frame;
 using json = nlohmann::json;
-
-TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS type identification", "[ams][ad5x_ifs]") {
-    REQUIRE(backend.get_topology() == PathTopology::LINEAR);
-}
 
 TEST_CASE_METHOD(RegisteredAd5xIfs,
                  "AD5X IFS: manages_active_spool() is true so the UI never auto-writes Spoolman",
@@ -139,114 +84,80 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
     CHECK(backend.manages_active_spool() == true);
 }
 
-// 2. parse_save_variables — full JSON
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS parse_save_variables full JSON", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    backend.fire_status(make_save_variables(standard_variables()));
-
-    REQUIRE(Ad5xIfsTestAccess::active_tool(backend) == 0);
-    REQUIRE_FALSE(Ad5xIfsTestAccess::external_mode(backend));
-
-    // Color/material seeded separately — parse_save_variables does not write
-    // colors_[]/materials_[] anymore (those live in zmod's authoritative state,
-    // not in lessWaste/bambufy's private namespace).
-    seed_standard_colors(backend);
-    backend.fire_status(make_save_variables(standard_variables()));
-
-    auto info = backend.get_slot_info(0);
-    REQUIRE(info.color_rgb == 0xFF0000);
-    REQUIRE(info.material == "PLA");
-    REQUIRE(info.mapped_tool == 0); // Tool 0 maps to port 1 (slot 0)
-
-    auto info1 = backend.get_slot_info(1);
-    REQUIRE(info1.color_rgb == 0x00FF00);
-    REQUIRE(info1.material == "PETG");
-    REQUIRE(info1.mapped_tool == 1);
-
-    auto info2 = backend.get_slot_info(2);
-    REQUIRE(info2.color_rgb == 0x0000FF);
-    REQUIRE(info2.material == "ABS");
-    REQUIRE(info2.mapped_tool == 2);
-
-    auto info3 = backend.get_slot_info(3);
-    REQUIRE(info3.color_rgb == 0xFFFFFF);
-    REQUIRE(info3.material == "TPU");
-    REQUIRE(info3.mapped_tool == 3);
-}
-
-// 3. parse_save_variables with -1 active tool
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS no active tool", "[ams][ad5x_ifs]") {
-    auto vars = standard_variables();
-    vars["less_waste_current_tool"] = -1;
-
-    backend.fire_status(make_save_variables(vars));
-
-    auto sys = backend.get_system_info();
-    REQUIRE(sys.current_tool == -1);
-    REQUIRE(sys.current_slot == -1);
-    REQUIRE_FALSE(sys.filament_loaded);
-}
-
-// 4. Color hex parsing
-
-TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS color hex parsing", "[ams][ad5x_ifs]") {
-    SECTION("lowercase hex works") {
-        Ad5xIfsTestAccess::set_color(backend, 0, "ff0000");
-
-        auto info = backend.get_slot_info(0);
-        REQUIRE(info.color_rgb == 0xFF0000);
-    }
-
-    SECTION("mixed case hex works") {
-        Ad5xIfsTestAccess::set_color(backend, 0, "Ff0000");
-
-        auto info = backend.get_slot_info(0);
-        REQUIRE(info.color_rgb == 0xFF0000);
-    }
-
-    SECTION("empty string leaves color unchanged") {
-        // Seed slot 1 with a known color, then attempt to overwrite slot 0
-        // with empty hex — update_slot_from_state's stoul fallback skips the
-        // parse, so other slots are unaffected.
-        Ad5xIfsTestAccess::set_color(backend, 1, "00FF00");
-        Ad5xIfsTestAccess::set_color(backend, 0, "");
-
-        auto info = backend.get_slot_info(1);
-        REQUIRE(info.color_rgb == 0x00FF00);
-    }
-}
-
-// 5. Tool mapping reverse lookup
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS tool mapping reverse lookup", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-
-    SECTION("standard 1:1 mapping") {
-        backend.fire_status(make_save_variables(standard_variables()));
-
+TEST_CASE("AD5X IFS reads the plugin's save_variables rows", "[ams][ad5x_ifs]") {
+    const json stock = standard_variables();
+    json remapped = stock; // T0->port3, T1->port1, T3->port2
+    remapped["less_waste_tools"] = json::array({3, 1, 5, 2, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
+    json idle = stock;
+    idle["less_waste_current_tool"] = -1;
+    json external = stock;
+    external["less_waste_external"] = 1;
+    const json bambufy = {{"bambufy_tools", stock["less_waste_tools"]},
+                          {"bambufy_current_tool", 0}};
+    struct Row {
+        const char* name;
+        json vars;
+        const char* prefix;
+        std::array<int, 4> mapped; // lowest tool on each port, -1 = none
+        bool bypass;
+    };
+    const Row rows[] = {
+        {"stock", stock, "less_waste", {0, 1, 2, 3}, false},
+        {"remapped", remapped, "less_waste", {1, 3, 0, -1}, false},
+        {"external spool", external, "less_waste", {0, 1, 2, 3}, true},
+        {"bambufy", bambufy, "bambufy", {0, 1, 2, 3}, false},
+        {"bambufy from tools alone",
+         json{{"bambufy_tools", stock["less_waste_tools"]}},
+         "bambufy",
+         {0, 1, 2, 3},
+         false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::RegisteredWired<AmsBackendAd5xIfs> reg;
+        auto& backend = *reg;
+        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+        seed_standard_colors(backend);
+        backend.fire_status(make_save_variables(row.vars));
+        CHECK(Ad5xIfsTestAccess::var_prefix(backend) == row.prefix);
+        CHECK(backend.is_bypass_active() == row.bypass);
         for (int i = 0; i < 4; ++i) {
-            auto info = backend.get_slot_info(i);
-            REQUIRE(info.mapped_tool == i);
+            CHECK(backend.get_slot_info(i).mapped_tool == row.mapped[static_cast<size_t>(i)]);
         }
+        // Color and material come from zmod, not the plugin's rows.
+        CHECK(backend.get_slot_info(0).color_rgb == 0xFF0000);
+        CHECK(backend.get_slot_info(0).material == "PLA");
     }
 
-    SECTION("non-standard mapping: T0->port3, T1->port1") {
-        auto vars = standard_variables();
-        // T0->3, T1->1, T2->5(unmapped), T3->2, rest unmapped
-        vars["less_waste_tools"] = json::array({3, 1, 5, 2, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
-        backend.fire_status(make_save_variables(vars));
+    helix::test::RegisteredWired<AmsBackendAd5xIfs> reg;
+    auto& backend = *reg;
+    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+    CHECK(Ad5xIfsTestAccess::var_prefix(backend) == "less_waste");
+    backend.fire_status(make_save_variables(external));
+    backend.fire_status(make_save_variables(stock));
+    CHECK_FALSE(backend.is_bypass_active());
 
-        // Slot 0 (port 1): first tool mapping to port 1 is T1
-        REQUIRE(backend.get_slot_info(0).mapped_tool == 1);
-        // Slot 1 (port 2): first tool mapping to port 2 is T3
-        REQUIRE(backend.get_slot_info(1).mapped_tool == 3);
-        // Slot 2 (port 3): first tool mapping to port 3 is T0
-        REQUIRE(backend.get_slot_info(2).mapped_tool == 0);
-        // Slot 3 (port 4): no tool maps to port 4
-        REQUIRE(backend.get_slot_info(3).mapped_tool == -1);
+    const auto sys = backend.get_system_info();
+    CHECK(sys.type == AmsType::AD5X_IFS);
+    CHECK(sys.type_name == "AD5X IFS");
+    CHECK(sys.total_slots == 4);
+    REQUIRE(sys.units.size() == 1);
+    CHECK(sys.units[0].slots.size() == 4);
+    // The plugin's external mode feeds a spool straight into the head.
+    CHECK(sys.supports_bypass);
+    // The ENABLE bit; AVAILABILITY lives in get_endless_spool_capabilities().
+    CHECK_FALSE(sys.endless_spool_enabled);
+    CHECK_FALSE(sys.supports_purge);
+    REQUIRE(sys.tool_to_slot_map.size() == 16);
+    for (int tool = 0; tool < 16; ++tool) {
+        CHECK(sys.tool_to_slot_map[static_cast<size_t>(tool)] == (tool < 4 ? tool : -1));
     }
+
+    backend.fire_status(make_save_variables(idle));
+    const auto none = backend.get_system_info();
+    CHECK(none.current_tool == -1);
+    CHECK(none.current_slot == -1);
+    CHECK_FALSE(none.filament_loaded);
 }
 
 TEST_CASE("AD5X IFS applies one frame's objects together", "[ams][ad5x_ifs]") {
@@ -358,72 +269,83 @@ TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS reports a toolhead sensor once its head
     }
 }
 
-// 9. get_system_info
+TEST_CASE("AD5X IFS remaps through whichever tool table the firmware publishes",
+          "[ams][ad5x_ifs]") {
+    json reversed = standard_variables();
+    reversed["less_waste_tools"] = json::array({4, 3, 2, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
+    struct Row {
+        const char* name;
+        json plugin; // save_variables, null = none
+        json wire;   // printer.ifs frame, null = none
+        bool ready;
+        std::vector<int> mapping;
+        const char* verb; // sent by the write, "" = none
+    };
+    const Row rows[] = {
+        {"neither", nullptr, nullptr, false, {}, ""},
+        // An older module publishes printer.ifs without the table.
+        {"module without tool_map", nullptr, make_ifs_frame(json()), false, {}, ""},
+        {"plugin only", standard_variables(), nullptr, true, {0, 1, 2, 3}, ""},
+        {"wire only",
+         nullptr,
+         make_ifs_frame(identity_tool_map()),
+         true,
+         {0, 1, 2, 3},
+         "IFS_MAP_TOOL TOOL=15 SLOT=1"},
+        {"wire over plugin",
+         reversed,
+         make_ifs_frame(identity_tool_map()),
+         true,
+         {0, 1, 2, 3},
+         "IFS_MAP_TOOL TOOL=15 SLOT=1"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::StartedBackend<GcodeCapturingBackend> backend;
+        CHECK_FALSE(backend.remap_ready());
+        if (!row.plugin.is_null()) {
+            Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+            backend.fire_status(make_save_variables(row.plugin));
+        }
+        if (!row.wire.is_null()) {
+            backend.fire_status(row.wire);
+        }
+        CHECK(backend.remap_ready() == row.ready);
+        CHECK(backend.owns_tool_mapping_table() == row.ready);
+        CHECK(backend.get_tool_mapping() == row.mapping);
 
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS get_system_info", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    backend.fire_status(make_save_variables(standard_variables()));
-
-    auto sys = backend.get_system_info();
-    REQUIRE(sys.type == AmsType::AD5X_IFS);
-    REQUIRE(sys.type_name == "AD5X IFS");
-    REQUIRE(sys.total_slots == 4);
-    REQUIRE(sys.units.size() == 1);
-    REQUIRE(sys.units[0].slots.size() == 4);
-    // The plugin's external mode feeds a spool straight into the head.
-    REQUIRE(sys.supports_bypass);
-    // The ENABLE bit; AVAILABILITY lives in get_endless_spool_capabilities().
-    REQUIRE_FALSE(sys.endless_spool_enabled);
-    REQUIRE_FALSE(sys.supports_purge);
-
-    // IFS tool mapping: 16 entries (tool→slot), first 4 mapped, rest unmapped
-    REQUIRE(sys.tool_to_slot_map.size() == 16);
-    REQUIRE(sys.tool_to_slot_map[0] == 0);
-    REQUIRE(sys.tool_to_slot_map[1] == 1);
-    REQUIRE(sys.tool_to_slot_map[2] == 2);
-    REQUIRE(sys.tool_to_slot_map[3] == 3);
-    for (size_t i = 4; i < 16; ++i) {
-        REQUIRE(sys.tool_to_slot_map[i] == -1);
+        // The plugin frame also stages its color mirror; drop it.
+        backend.captured_gcodes.clear();
+        backend.set_tool_mapping(15, 0);
+        const bool local = row.verb[0] == '\0';
+        if (local) {
+            CHECK_FALSE(backend.any_gcode_starts_with("IFS_MAP_TOOL"));
+        } else {
+            CHECK(backend.captured_gcodes == std::vector<std::string>{row.verb});
+        }
+        // The wire owns its table: only its echo moves it.
+        CHECK(Ad5xIfsTestAccess::tool_map(backend)[15] ==
+              (local ? 1 : AmsBackendAd5xIfs::kUnmappedPort));
+        if (local && row.ready) {
+            const auto mapping = backend.get_tool_mapping();
+            REQUIRE(mapping.size() == 16);
+            CHECK(mapping[15] == 0);
+            for (size_t t = 4; t < 15; ++t) {
+                CHECK(mapping[t] == -1);
+            }
+            const auto before = Ad5xIfsTestAccess::tool_map(backend);
+            CHECK_FALSE(backend.set_tool_mapping(AmsBackendAd5xIfs::kToolMapSize, 0).success());
+            CHECK(Ad5xIfsTestAccess::tool_map(backend) == before);
+        }
     }
-}
 
-// 9b. Tool remapping — two firmware stacks, two adapters
-//
-// Forge-X port: the standalone [ifs] module owns the slicer-tool -> lane
-// table and echoes it live in printer.ifs.tool_map. Every frame carries the
-// COMPLETE table; keys are string tool numbers (0-based, the T<n> a slicer
-// writes) and values are 1-based lanes (the number IFS_LOAD SLOT= speaks).
-// Writes are IFS_MAP_TOOL verbs; the echo promotes them.
-//
-// ZMOD: the lessWaste/bambufy plugins expose their table through
-// save_variables <prefix>_tools and persist writes with the _IFS_VARS macro
-// (the legacy contract, kept byte-for-byte). A machine on either stack can
-// remap: remap_ready()/owns_tool_mapping_table() answer whether EITHER signal
-// has been seen, and the wire table wins when both are. build_ams_topology()
-// (ams_state.cpp) takes ToolTopology::tool_count from get_tool_mapping()'s
-// length, so the advertised table also decides the tool list every
-// tool-count consumer reads.
-
-TEST_CASE("AD5X IFS printer.ifs tool_map makes remap ready", "[ams][ad5x_ifs]") {
+    // The echo moves the per-lane badge too.
     helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-
-    // Before any printer.ifs frame there is no evidence the firmware can
-    // remap, and no table to build a topology from.
-    REQUIRE_FALSE(backend.remap_ready());
-    REQUIRE_FALSE(backend.owns_tool_mapping_table());
-    REQUIRE(backend.get_tool_mapping().empty());
-
-    // A frame carrying tool_map is the capability.
     backend.fire_status(make_ifs_frame(identity_tool_map()));
-    REQUIRE(backend.remap_ready());
-    REQUIRE(backend.owns_tool_mapping_table());
-
-    // An older module publishing printer.ifs without tool_map never arms the
-    // gate — the field is the contract, not the object.
-    helix::test::StartedBackend<AmsBackendAd5xIfs> old_module;
-    old_module.fire_status(make_ifs_frame(json()));
-    REQUIRE_FALSE(old_module.remap_ready());
-    REQUIRE(old_module.get_tool_mapping().empty());
+    CHECK(backend.get_slot_info(1).mapped_tool == 1);
+    backend.fire_status(make_ifs_frame(json{{"0", 2}, {"1", 1}, {"2", 3}, {"3", 4}}));
+    CHECK(backend.get_slot_info(1).mapped_tool == 0);
+    CHECK(backend.get_slot_info(0).mapped_tool == 1);
 }
 
 // The AmsBackend contract is 0-based slot indices indexed BY tool number, while
@@ -520,84 +442,6 @@ TEST_CASE("AD5X IFS set_tool_mapping propagates the dispatch error", "[ams][ad5x
     REQUIRE_FALSE(backend.set_tool_mapping(0, 0).success());
 }
 
-TEST_CASE_METHOD(RegisteredAd5xIfs,
-                 "AD5X IFS set_tool_mapping without either contract stays a local write",
-                 "[ams][ad5x_ifs]") {
-    // Firmware publishing no tool_map and no _IFS_VARS macro: nothing echoes
-    // or replays a mapping; a caller that ignores remap_ready() gets the
-    // historical local-only behavior instead of a verb aimed at a module that
-    // is not there.
-
-    REQUIRE(backend.set_tool_mapping(15, 0).success());
-    REQUIRE(Ad5xIfsTestAccess::tool_map(backend)[15] == 1); // port = slot + 1
-}
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS ZMOD plugin contract remaps without printer.ifs",
-                 "[ams][ad5x_ifs]") {
-    // The ZMOD + lessWaste/bambufy population: the plugin's save_variables table
-    // alone must keep remapping working, without the printer.ifs adapter.
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    backend.fire_status(make_save_variables(standard_variables()));
-
-    REQUIRE(backend.remap_ready());
-    REQUIRE(backend.owns_tool_mapping_table());
-    REQUIRE(backend.get_tool_mapping() == std::vector<int>{0, 1, 2, 3});
-}
-
-TEST_CASE_METHOD(WiredAd5xIfs,
-                 "AD5X IFS set_tool_mapping still addresses the full 0..15 tool range",
-                 "[ams][ad5x_ifs]") {
-    // The ZMOD plugin's _IFS_VARS tool map is 16 wide and the user can still
-    // pin a lane to T15.
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    backend.fire_status(make_save_variables(standard_variables()));
-
-    // The local map is applied before the gcode write goes out.
-    backend.set_tool_mapping(15, 0);
-    REQUIRE(Ad5xIfsTestAccess::tool_map(backend)[15] == 1); // port = slot + 1
-
-    auto mapping = backend.get_tool_mapping();
-    REQUIRE(mapping.size() == 16);
-    REQUIRE(mapping[15] == 0);
-    for (size_t t = 4; t < 15; ++t) {
-        INFO("tool " << t);
-        REQUIRE(mapping[t] == -1);
-    }
-
-    // One past the top is still rejected, and leaves the map alone.
-    auto before = Ad5xIfsTestAccess::tool_map(backend);
-    REQUIRE_FALSE(backend.set_tool_mapping(AmsBackendAd5xIfs::kToolMapSize, 0).success());
-    REQUIRE(Ad5xIfsTestAccess::tool_map(backend) == before);
-}
-
-TEST_CASE("AD5X IFS the wire tool_map takes precedence over the plugin contract",
-          "[ams][ad5x_ifs]") {
-    // Both signals at once: live firmware state wins over save_variables
-    // rows (which survive a firmware swap), and the write path follows the
-    // wire — IFS_MAP_TOOL, never the _IFS_VARS mirror.
-    helix::test::StartedBackend<GcodeCapturingBackend> backend;
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-
-    // The plugin's table, reversed so the two contracts are distinguishable.
-    auto vars = standard_variables();
-    vars["less_waste_tools"] = json::array({4, 3, 2, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
-    backend.fire_status(make_save_variables(vars));
-    REQUIRE(backend.get_tool_mapping() == std::vector<int>{3, 2, 1, 0});
-
-    // The wire frame replaces the plugin's table wholesale.
-    backend.fire_status(make_ifs_frame(identity_tool_map()));
-    REQUIRE(backend.get_tool_mapping() == std::vector<int>{0, 1, 2, 3});
-
-    // The save_variables frame above also staged the plugin's colors/types
-    // repair mirror (4-entry lessWaste arrays); drop it so the capture below
-    // holds only the mapping write under test.
-    backend.captured_gcodes.clear();
-    REQUIRE(backend.set_tool_mapping(1, 0).success());
-    REQUIRE(backend.captured_gcodes.size() == 1);
-    REQUIRE(backend.captured_gcodes[0] == "IFS_MAP_TOOL TOOL=1 SLOT=1");
-    REQUIRE_FALSE(backend.any_gcode_starts_with("_IFS_VARS"));
-}
-
 TEST_CASE("AD5X IFS reset_tool_mappings emits the firmware reset verb", "[ams][ad5x_ifs]") {
     helix::test::StartedBackend<GcodeCapturingBackend> backend;
     backend.fire_status(make_ifs_frame(identity_tool_map()));
@@ -611,17 +455,6 @@ TEST_CASE("AD5X IFS reset_tool_mappings emits the firmware reset verb", "[ams][a
     GcodeCapturingBackend ungated(nullptr, nullptr);
     REQUIRE_FALSE(ungated.reset_tool_mappings().success());
     REQUIRE(ungated.captured_gcodes.empty());
-}
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS tool_map echo refreshes the per-lane mapped tool",
-                 "[ams][ad5x_ifs]") {
-    backend.fire_status(make_ifs_frame(identity_tool_map()));
-    REQUIRE(backend.get_slot_info(1).mapped_tool == 1); // lane 2 carries T1
-
-    // T0 re-aimed at lane 2: the per-lane badge follows the wire.
-    backend.fire_status(make_ifs_frame(json{{"0", 2}, {"1", 1}, {"2", 3}, {"3", 4}}));
-    REQUIRE(backend.get_slot_info(1).mapped_tool == 0);
-    REQUIRE(backend.get_slot_info(0).mapped_tool == 1);
 }
 
 TEST_CASE("AD5X IFS required_status_objects asks for the module when present", "[ams][ad5x_ifs]") {
@@ -639,685 +472,279 @@ TEST_CASE("AD5X IFS required_status_objects asks for the module when present", "
     }
 }
 
-// 10. Bypass mode
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS bypass mode", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-
-    SECTION("external=1 activates bypass") {
-        auto vars = standard_variables();
-        vars["less_waste_external"] = 1;
-        backend.fire_status(make_save_variables(vars));
-        REQUIRE(backend.is_bypass_active());
-    }
-
-    SECTION("external=0 deactivates bypass") {
-        auto vars = standard_variables();
-        vars["less_waste_external"] = 0;
-        backend.fire_status(make_save_variables(vars));
-        REQUIRE_FALSE(backend.is_bypass_active());
-    }
-
-    SECTION("toggle bypass via parse") {
-        auto vars = standard_variables();
-        vars["less_waste_external"] = 1;
-        backend.fire_status(make_save_variables(vars));
-        REQUIRE(backend.is_bypass_active());
-
-        vars["less_waste_external"] = 0;
-        backend.fire_status(make_save_variables(vars));
-        REQUIRE_FALSE(backend.is_bypass_active());
-    }
-}
-
-// 11. build_color_list_value format
-
-TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS build_color_list_value format", "[ams][ad5x_ifs]") {
-    seed_standard_colors(backend);
-
-    std::string colors = Ad5xIfsTestAccess::build_colors(backend);
-    // var_prefix_ defaults to "less_waste" and tool_map_ is all-unmapped, so
-    // the builder takes the identity fallback (T0..T3 -> ports 1..4, matching
-    // lessWaste's own variable_tools default) and emits a 16-entry
-    // TOOL-indexed list: the 4 port colours then 12 empty entries for the
-    // unmapped virtual tools (#1247 — lessWaste's _RUNOUT_HEAD scans all 16
-    // tool slots, so a 4-entry payload truncated the arrays and no backup
-    // lane could ever match).
-    std::string expected = "\"['FF0000', '00FF00', '0000FF', 'FFFFFF'";
-    for (int i = 0; i < 12; ++i) {
-        expected += ", ''";
-    }
-    expected += "]\"";
-    REQUIRE(colors == expected);
-}
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS lessWaste list payload projects tool_map_ per tool",
-                 "[ams][ad5x_ifs]") {
-    seed_standard_colors(backend);
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-
-    // Swapped T0/T1, T2/T3, virtual tools 4-14 unmapped, T15 -> port 1.
-    json vars{{"less_waste_tools", json::array({2, 1, 4, 3, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1})}};
-    backend.fire_status(make_save_variables(vars));
-
-    // Tool t's entry is colors_[tool_map_[t]-1]; unmapped tools carry ''.
-    REQUIRE(Ad5xIfsTestAccess::build_colors(backend) ==
-            "\"['00FF00', 'FF0000', 'FFFFFF', '0000FF', '', '', '', '', '', '', '', "
-            "'', '', '', '', 'FF0000']\"");
-    REQUIRE(Ad5xIfsTestAccess::build_types(backend) ==
-            "\"['PETG', 'PLA', 'TPU', 'ABS', '', '', '', '', '', '', '', "
-            "'', '', '', '', 'PLA']\"");
-}
-
-TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS bambufy list payload stays port-indexed 4-entry",
-                 "[ams][ad5x_ifs]") {
-    seed_standard_colors(backend);
-    Ad5xIfsTestAccess::set_var_prefix(backend, "bambufy");
-
-    // bambufy's _RUNOUT_HEAD iterates ifs.types (4 entries) and indexes
-    // ifs.colors[port-1] — the port-indexed shape is correct there, and the
-    // #1247 tool-indexing must not leak across prefixes.
-    REQUIRE(Ad5xIfsTestAccess::build_colors(backend) ==
-            "\"['FF0000', '00FF00', '0000FF', 'FFFFFF']\"");
-    REQUIRE(Ad5xIfsTestAccess::build_types(backend) == "\"['PLA', 'PETG', 'ABS', 'TPU']\"");
-}
-
-// 12. build_tool_map_value format (the ZMOD plugin's _IFS_VARS tools= payload)
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS build_tool_map_value format", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    backend.fire_status(make_save_variables(standard_variables()));
-
-    std::string tools = Ad5xIfsTestAccess::build_tools(backend);
-    REQUIRE(tools == "\"[1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]\"");
-}
-
-// 14. Slot status mapping
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS slot status mapping", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-
-    SECTION("port with filament, not active → AVAILABLE") {
-        json notification;
-        notification["save_variables"] = json{{"variables", standard_variables()}};
-        // Port 2 has filament, active tool is T0 (mapped to port 1)
-        notification["filament_switch_sensor _ifs_port_sensor_2"] =
-            json{{"filament_detected", true}};
-        backend.fire_status(notification);
-
-        auto info = backend.get_slot_info(1); // slot 1 = port 2
-        REQUIRE(info.status == SlotStatus::AVAILABLE);
-    }
-
-    SECTION("port with filament, is active + head loaded → LOADED") {
-        json notification;
-        notification["save_variables"] = json{{"variables", standard_variables()}};
-        // Port 1 has filament, active tool is T0 (mapped to port 1), head has filament
-        notification["filament_switch_sensor _ifs_port_sensor_1"] =
-            json{{"filament_detected", true}};
-        notification["filament_switch_sensor head_switch_sensor"] =
-            json{{"filament_detected", true}};
-        backend.fire_status(notification);
-
-        auto info = backend.get_slot_info(0); // slot 0 = port 1
-        REQUIRE(info.status == SlotStatus::LOADED);
-    }
-
-    SECTION("port without filament → EMPTY") {
-        json notification;
-        notification["save_variables"] = json{{"variables", standard_variables()}};
-        notification["filament_switch_sensor _ifs_port_sensor_3"] =
-            json{{"filament_detected", false}};
-        backend.fire_status(notification);
-
-        auto info = backend.get_slot_info(2); // slot 2 = port 3
-        REQUIRE(info.status == SlotStatus::EMPTY);
-    }
-}
-
-// 15. Action state tracking
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS action state tracking", "[ams][ad5x_ifs]") {
-    SECTION("LOADING + head sensor triggered → IDLE") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-        REQUIRE(backend.get_current_action() == AmsAction::LOADING);
-
-        // Head sensor triggers → load complete
-        backend.fire_status(make_head_sensor(true));
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    }
-
-    SECTION("UNLOADING + head sensor cleared → IDLE") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::UNLOADING);
-        REQUIRE(backend.get_current_action() == AmsAction::UNLOADING);
-
-        backend.fire_status(make_head_sensor(false));
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    }
-
-    SECTION("LOADING + head sensor NOT triggered → stays LOADING") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-        backend.fire_status(make_head_sensor(false));
-        REQUIRE(backend.get_current_action() == AmsAction::LOADING);
-    }
-}
-
-// 16. Path segments
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS path segments", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-
-    SECTION("get_filament_segment: no filament anywhere → NONE") {
-        REQUIRE(backend.get_filament_segment() == PathSegment::NONE);
-    }
-
-    SECTION("get_filament_segment: head has filament → NOZZLE") {
-        backend.fire_status(make_head_sensor(true));
-        REQUIRE(backend.get_filament_segment() == PathSegment::NOZZLE);
-    }
-
-    SECTION("get_filament_segment: port has filament, active tool set, head empty → LANE") {
-        json notification;
-        auto vars = standard_variables();
-        vars["less_waste_current_tool"] = 0; // T0 → port 1
-        notification["save_variables"] = json{{"variables", vars}};
-        notification["filament_switch_sensor _ifs_port_sensor_1"] =
-            json{{"filament_detected", true}};
-        // head sensor NOT set (defaults to false)
-        backend.fire_status(notification);
-
-        REQUIRE(backend.get_filament_segment() == PathSegment::LANE);
-    }
-
-    SECTION("get_slot_filament_segment: active slot with head filament → NOZZLE") {
-        json notification;
-        notification["save_variables"] = json{{"variables", standard_variables()}};
-        notification["filament_switch_sensor _ifs_port_sensor_1"] =
-            json{{"filament_detected", true}};
-        notification["filament_switch_sensor head_switch_sensor"] =
-            json{{"filament_detected", true}};
-        backend.fire_status(notification);
-
-        REQUIRE(backend.get_slot_filament_segment(0) == PathSegment::NOZZLE);
-    }
-
-    SECTION("get_slot_filament_segment: non-active slot with filament → HUB") {
-        json notification;
-        notification["save_variables"] = json{{"variables", standard_variables()}};
-        notification["filament_switch_sensor _ifs_port_sensor_2"] =
-            json{{"filament_detected", true}};
-        backend.fire_status(notification);
-
-        // Slot 1 (port 2) has filament but is not active — shows at hub
-        REQUIRE(backend.get_slot_filament_segment(1) == PathSegment::HUB);
-    }
-
-    SECTION("get_slot_filament_segment: empty slot → NONE") {
-        // Slot 2 with port_presence_=false → NONE.
-        Ad5xIfsTestAccess::set_port_presence(backend, 2, false);
-        backend.fire_status(make_save_variables(standard_variables()));
-        REQUIRE(backend.get_slot_filament_segment(2) == PathSegment::NONE);
-    }
-
-    SECTION("get_slot_filament_segment: non-active slot with color data → HUB") {
-        // Slot 2 with port_presence_=true and not the active slot → HUB.
+// lessWaste reads its color and type lists by TOOL, all 16 of them (#1247);
+// bambufy reads 4 entries by port.
+TEST_CASE("AD5X IFS builds each plugin's list payloads", "[ams][ad5x_ifs]") {
+    struct Row {
+        const char* name;
+        const char* prefix;
+        json tools; // null = nothing published, tool map all unmapped
+        const char* colors;
+        const char* types;
+        const char* tool_value; // nullptr = not written
+    };
+    const Row rows[] = {
+        {"lessWaste, unmapped table falls back to identity", "less_waste", nullptr,
+         "\"['FF0000', '00FF00', '0000FF', 'FFFFFF', '', '', '', '', '', '', '', '', '', '', '', "
+         "'']\"",
+         "\"['PLA', 'PETG', 'ABS', 'TPU', '', '', '', '', '', '', '', '', '', '', '', '']\"",
+         nullptr},
+        {"lessWaste, identity", "less_waste",
+         json::array({1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5}),
+         "\"['FF0000', '00FF00', '0000FF', 'FFFFFF', '', '', '', '', '', '', '', '', '', '', '', "
+         "'']\"",
+         "\"['PLA', 'PETG', 'ABS', 'TPU', '', '', '', '', '', '', '', '', '', '', '', '']\"",
+         "\"[1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]\""},
+        {"lessWaste, swapped with T15", "less_waste",
+         json::array({2, 1, 4, 3, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1}),
+         "\"['00FF00', 'FF0000', 'FFFFFF', '0000FF', '', '', '', '', '', '', '', '', '', '', '', "
+         "'FF0000']\"",
+         "\"['PETG', 'PLA', 'TPU', 'ABS', '', '', '', '', '', '', '', '', '', '', '', 'PLA']\"",
+         nullptr},
+        {"bambufy", "bambufy", nullptr, "\"['FF0000', '00FF00', '0000FF', 'FFFFFF']\"",
+         "\"['PLA', 'PETG', 'ABS', 'TPU']\"", nullptr},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::RegisteredWired<AmsBackendAd5xIfs> reg;
+        auto& backend = *reg;
         seed_standard_colors(backend);
-        backend.fire_status(make_save_variables(standard_variables()));
-        REQUIRE(backend.get_slot_filament_segment(2) == PathSegment::HUB);
-    }
-
-    SECTION("get_slot_filament_segment: out of range → NONE") {
-        REQUIRE(backend.get_slot_filament_segment(-1) == PathSegment::NONE);
-        REQUIRE(backend.get_slot_filament_segment(4) == PathSegment::NONE);
+        Ad5xIfsTestAccess::set_var_prefix(backend, row.prefix);
+        if (!row.tools.is_null()) {
+            Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+            backend.fire_status(make_save_variables(json{{"less_waste_tools", row.tools}}));
+        }
+        CHECK(Ad5xIfsTestAccess::build_colors(backend) == row.colors);
+        CHECK(Ad5xIfsTestAccess::build_types(backend) == row.types);
+        if (row.tool_value) {
+            CHECK(Ad5xIfsTestAccess::build_tools(backend) == row.tool_value);
+        }
     }
 }
 
-// 17. Wrapped notification format (real WebSocket path)
+TEST_CASE("AD5X IFS slot status and path segments follow the sensors", "[ams][ad5x_ifs]") {
+    const json stock = make_save_variables(standard_variables()); // T0 on port 1
+    const auto with = [](json frame, const std::vector<json>& sensors) {
+        for (const auto& sensor : sensors) {
+            frame.update(sensor);
+        }
+        return frame;
+    };
+    const json port1 = make_port_sensor(1, true);
+    const json head = make_head_sensor(true);
+    struct Row {
+        const char* name;
+        json frame;
+        bool colors; // the four ports seeded as holding filament
+        int slot;
+        std::optional<SlotStatus> status;
+        std::optional<PathSegment> slot_segment;
+        PathSegment segment;
+    };
+    const Row rows[] = {
+        {"nothing", json::object(), false, 0, std::nullopt, std::nullopt, PathSegment::NONE},
+        {"head only", head, false, 0, std::nullopt, std::nullopt, PathSegment::NOZZLE},
+        {"active port, head empty", with(stock, {port1}), false, 0, std::nullopt, std::nullopt,
+         PathSegment::LANE},
+        {"active port at the head", with(stock, {port1, head}), false, 0, SlotStatus::LOADED,
+         PathSegment::NOZZLE, PathSegment::NOZZLE},
+        {"idle port with filament", with(stock, {make_port_sensor(2, true)}), false, 1,
+         SlotStatus::AVAILABLE, PathSegment::HUB, PathSegment::NONE},
+        {"idle port known by its color", stock, true, 2, std::nullopt, PathSegment::HUB,
+         PathSegment::LANE},
+        {"empty port", with(stock, {make_port_sensor(3, false)}), false, 2, SlotStatus::EMPTY,
+         PathSegment::NONE, PathSegment::NONE},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::RegisteredWired<AmsBackendAd5xIfs> reg;
+        auto& backend = *reg;
+        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+        if (row.colors) {
+            seed_standard_colors(backend);
+        }
+        backend.fire_status(row.frame);
+        if (row.status) {
+            CHECK(backend.get_slot_info(row.slot).status == *row.status);
+        }
+        if (row.slot_segment) {
+            CHECK(backend.get_slot_filament_segment(row.slot) == *row.slot_segment);
+        }
+        CHECK(backend.get_filament_segment() == row.segment);
+        CHECK(backend.get_slot_filament_segment(-1) == PathSegment::NONE);
+        CHECK(backend.get_slot_filament_segment(4) == PathSegment::NONE);
+    }
+}
+
+TEST_CASE("AD5X IFS a head or motion reading completes a load or unload", "[ams][ad5x_ifs]") {
+    struct Row {
+        const char* name;
+        json reading;
+        AmsAction action;
+        AmsAction after;
+    };
+    const Row rows[] = {
+        {"head made, loading", make_head_sensor(true), AmsAction::LOADING, AmsAction::IDLE},
+        {"head clear, unloading", make_head_sensor(false), AmsAction::UNLOADING, AmsAction::IDLE},
+        {"head clear, loading", make_head_sensor(false), AmsAction::LOADING, AmsAction::LOADING},
+        {"motion seen, loading", make_motion_sensor(true), AmsAction::LOADING, AmsAction::IDLE},
+        {"motion gone, unloading", make_motion_sensor(false), AmsAction::UNLOADING,
+         AmsAction::IDLE},
+        {"motion gone, loading", make_motion_sensor(false), AmsAction::LOADING, AmsAction::LOADING},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::RegisteredWired<AmsBackendAd5xIfs> reg;
+        auto& backend = *reg;
+        Ad5xIfsTestAccess::set_action(backend, row.action);
+        backend.fire_status(row.reading);
+        CHECK(backend.get_current_action() == row.after);
+    }
+}
 
 TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS handles wrapped notify_status_update", "[ams][ad5x_ifs]") {
     Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+    json status = make_save_variables(standard_variables());
+    status.update(make_port_sensor(1, true));
+    status.update(make_head_sensor(true));
+    backend.fire_status(wrap_notification(status));
 
-    SECTION("wrapped port sensor updates state") {
-        auto wrapped = wrap_notification(make_port_sensor(1, true));
-        backend.fire_status(wrapped);
-
-        REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 0) == true);
-    }
-
-    SECTION("wrapped head sensor updates state") {
-        auto wrapped = wrap_notification(make_head_sensor(true));
-        backend.fire_status(wrapped);
-
-        REQUIRE(Ad5xIfsTestAccess::head_filament(backend));
-    }
-
-    SECTION("wrapped save_variables updates state") {
-        seed_standard_colors(backend);
-        auto wrapped = wrap_notification(make_save_variables(standard_variables()));
-        backend.fire_status(wrapped);
-
-        REQUIRE(Ad5xIfsTestAccess::active_tool(backend) == 0);
-        auto info = backend.get_slot_info(0);
-        REQUIRE(info.color_rgb == 0xFF0000);
-        REQUIRE(info.material == "PLA");
-    }
-
-    SECTION("wrapped combined notification updates all state") {
-        json status;
-        status["save_variables"] = json{{"variables", standard_variables()}};
-        status["filament_switch_sensor _ifs_port_sensor_1"] = json{{"filament_detected", true}};
-        status["filament_switch_sensor head_switch_sensor"] = json{{"filament_detected", true}};
-
-        backend.fire_status(wrap_notification(status));
-
-        REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 0));
-        REQUIRE(Ad5xIfsTestAccess::head_filament(backend));
-
-        auto sys = backend.get_system_info();
-        REQUIRE(sys.current_tool == 0);
-        REQUIRE(sys.current_slot == 0);
-        REQUIRE(sys.filament_loaded);
-
-        auto info = backend.get_slot_info(0);
-        REQUIRE(info.status == SlotStatus::LOADED);
-    }
-
-    SECTION("wrapped notification completes load action") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-        backend.fire_status(wrap_notification(make_head_sensor(true)));
-
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    }
-
-    SECTION("wrapped notification completes unload action") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::UNLOADING);
-        // Head sensor was true, now cleared
-        backend.fire_status(make_head_sensor(true));
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::UNLOADING);
-        backend.fire_status(wrap_notification(make_head_sensor(false)));
-
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    }
-
-    SECTION("unwrapped format still works (initial query response)") {
-        // on_started() callback sends unwrapped format — must still work
-        backend.fire_status(make_port_sensor(2, true));
-        REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 1) == true);
-    }
+    CHECK(Ad5xIfsTestAccess::port_presence(backend, 0));
+    CHECK(Ad5xIfsTestAccess::head_filament(backend));
+    const auto sys = backend.get_system_info();
+    CHECK(sys.current_tool == 0);
+    CHECK(sys.current_slot == 0);
+    CHECK(sys.filament_loaded);
+    CHECK(backend.get_slot_info(0).status == SlotStatus::LOADED);
 }
 
-// 18. Action timeout safety net
-
-TEST_CASE("AD5X IFS clear_fault releases the operation lock and sends no stop",
+TEST_CASE("AD5X IFS clear_fault and reset each release the lock and send no stop",
           "[ams][ad5x_ifs][clear_fault]") {
     helix::test::StartedBackend<GcodeCapturingBackend> backend;
     Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
     Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
     REQUIRE(backend.get_current_action() == AmsAction::ERROR);
 
-    REQUIRE(backend.clear_fault(0).success());
+    SECTION("clear_fault") {
+        REQUIRE(backend.clear_fault(0).success());
+    }
+    SECTION("reset") {
+        // The sidebar's Reset skips clear_fault() on this promise.
+        REQUIRE(backend.reset_retires_fault());
+        REQUIRE(backend.reset().success());
+    }
     CHECK(backend.get_current_action() == AmsAction::IDLE);
     CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOCK"});
 }
 
-TEST_CASE("AD5X IFS reset retires a fault with one release", "[ams][ad5x_ifs][clear_fault]") {
-    helix::test::StartedBackend<GcodeCapturingBackend> backend;
-    Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-    REQUIRE(backend.get_current_action() == AmsAction::ERROR);
-
-    // The sidebar's Reset skips clear_fault() on this promise.
-    REQUIRE(backend.reset_retires_fault());
-    REQUIRE(backend.reset().success());
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOCK"});
-}
-
-TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS action timeout resets stuck operations",
-                 "[ams][ad5x_ifs]") {
-    SECTION("LOADING surfaces ERROR after timeout") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-        REQUIRE(backend.get_current_action() == AmsAction::LOADING);
-
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-        REQUIRE(backend.get_current_action() == AmsAction::ERROR);
-    }
-
-    SECTION("UNLOADING surfaces ERROR after timeout") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::UNLOADING);
-
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-        REQUIRE(backend.get_current_action() == AmsAction::ERROR);
-    }
-
-    SECTION("IDLE does not change on timeout check") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::IDLE);
-
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    }
-
-    SECTION("action does not reset before timeout") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(30));
-        REQUIRE(backend.get_current_action() == AmsAction::LOADING);
-    }
-
-    SECTION("get_system_info surfaces ERROR after timeout") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-
-        auto sys = backend.get_system_info();
-        REQUIRE(sys.action == AmsAction::ERROR);
-    }
-}
-
-TEST_CASE_METHOD(RegisteredAd5xIfs,
-                 "AD5X IFS PURGING gets a longer dedicated timeout budget (#1065 Bug 2)",
-                 "[ams][ad5x_ifs]") {
-    // A real purge runs far longer than the generic 90 s phase budget (~3 min
-    // whole-op from cold; a 90 s ERROR mid-purge was seen twice in the field).
-    // PURGING gets its own longer budget so a healthy-but-slow purge isn't killed.
-
-    SECTION("does not ERROR within the dedicated budget (past the old 90 s window)") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::PURGING);
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(200));
-        REQUIRE(backend.get_current_action() == AmsAction::PURGING);
-    }
-
-    SECTION("still ERRORs once the dedicated budget is exceeded") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::PURGING);
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(241));
-        REQUIRE(backend.get_current_action() == AmsAction::ERROR);
-    }
-}
-
-TEST_CASE("AD5X IFS motion during PURGING resets the timeout clock (#1065 Bug 2)",
-          "[ams][ad5x_ifs]") {
-    // ifs_motion_sensor activity proves filament is still moving, so the purge is
-    // progressing — reset the clock rather than ERRORing. The budget is then
-    // effectively "time since last motion", so a long purge that keeps moving is
-    // never falsely failed, while a genuinely stalled one still surfaces ERROR.
-    SECTION("motion keeps a long-but-moving purge alive past the budget") {
+// A purge runs far longer than the other phases, so PURGING has its own budget,
+// counted from the last motion the IFS sensor saw.
+TEST_CASE("AD5X IFS action timeout follows the phase's budget", "[ams][ad5x_ifs]") {
+    struct Row {
+        const char* name;
+        AmsAction action;
+        int age;
+        bool motion;
+        AmsAction after;
+    };
+    const Row rows[] = {
+        {"loading", AmsAction::LOADING, 120, false, AmsAction::ERROR},
+        {"unloading", AmsAction::UNLOADING, 120, false, AmsAction::ERROR},
+        {"loading in budget", AmsAction::LOADING, 30, false, AmsAction::LOADING},
+        {"idle", AmsAction::IDLE, 120, false, AmsAction::IDLE},
+        {"purging past the other budget", AmsAction::PURGING, 200, false, AmsAction::PURGING},
+        {"purging stalled", AmsAction::PURGING, 241, false, AmsAction::ERROR},
+        {"purging still moving", AmsAction::PURGING, 300, true, AmsAction::PURGING},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
         helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::PURGING);
-        Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(300)); // past budget
-        backend.fire_status(make_motion_sensor(true));                         // still moving
+        Ad5xIfsTestAccess::set_action(backend, row.action);
+        Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(row.age));
+        if (row.motion) {
+            backend.fire_status(make_motion_sensor(true));
+        }
         Ad5xIfsTestAccess::run_action_timeout(backend);
-        REQUIRE(backend.get_current_action() == AmsAction::PURGING);
-    }
-
-    SECTION("a stalled purge with no motion still ERRORs") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::PURGING);
-        Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(300));
-        Ad5xIfsTestAccess::run_action_timeout(backend);
-        REQUIRE(backend.get_current_action() == AmsAction::ERROR);
+        CHECK(backend.get_system_info().action == row.after);
     }
 }
 
-// Indeterminate ("Working…") detector (#1065 row 14)
-//
-// During a phase-tracked load/unload the constrained AD5X's shared main-thread
-// status feed can starve while klippy runs the blocking macro, freezing the
-// live "Heat 225/230" number so it reads as a hang. The backend raises
-// AmsSystemInfo::operation_indeterminate when no genuine progress signal (a
-// temp-VALUE change, head transition, motion, or phase change) has landed within
-// kIndeterminateThresholdSeconds (~8s); the sidebar then swaps the frozen number
-// for a "Working…" busy state. Time is INJECTED via set_progress_age (no sleeps),
-// so these stay fast and untagged (L052).
-
+// The sidebar's stall watchdog reaches the backend only through
+// get_system_info(), so that call runs the detector itself: a starved status
+// feed sends no frame that could (#1065).
 TEST_CASE_METHOD(WiredAd5xIfs,
-                 "AD5X IFS indeterminate: a stalled progress feed trips the flag until progress or "
-                 "completion (#1065 row 14)",
+                 "AD5X IFS flags an operation indeterminate only while progress stalls",
                  "[ams][ad5x_ifs][1065]") {
     Ad5xIfsTestAccess::set_head_filament(backend, false);
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false); // load -> HEATING
-    backend.fire_status(make_extruder(150.0, 230.0));
-    REQUIRE_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
+    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false);
+    const auto stalled = [this] { return backend.get_system_info().operation_indeterminate; };
 
-    // Just under threshold - does not fire.
-    Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(7));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    REQUIRE_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
-
-    // Feed starves past the 8s threshold.
-    Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(10));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    REQUIRE(Ad5xIfsTestAccess::operation_indeterminate(backend));
-    // Still HEATING: this is the busy mitigation, not the coarse ERROR timeout
-    // (HEATING's 300s ERROR budget is untouched; only the progress clock aged).
-    REQUIRE(backend.get_current_action() == AmsAction::HEATING);
-    REQUIRE(backend.get_system_info().operation_indeterminate);
-
-    SECTION("a temp-VALUE change is progress and clears it") {
-        backend.fire_status(make_extruder(180.0, 230.0));
-        CHECK_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
+    // Each new temperature restarts the clock, however far apart the frames are.
+    for (double temp : {100.0, 130.0, 160.0, 190.0}) {
+        Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(7));
+        CHECK_FALSE(stalled());
+        backend.fire_status(make_extruder(temp, 230.0));
+        CHECK_FALSE(stalled());
     }
+    Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(10));
+    CHECK(stalled());
+    backend.fire_status(make_extruder(190.0, 230.0)); // a repeated value is no progress
+    CHECK(stalled());
+    CHECK(backend.get_current_action() == AmsAction::HEATING);
 
+    SECTION("a changed value clears it") {
+        backend.fire_status(make_extruder(200.0, 230.0));
+        CHECK_FALSE(stalled());
+    }
     SECTION("completing the operation clears it") {
         Ad5xIfsTestAccess::finalize_op_after_macro(backend, /*is_unload=*/false);
         REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-        // get_system_info() re-runs the detector; with no active op the flag is off.
-        CHECK_FALSE(backend.get_system_info().operation_indeterminate);
+        CHECK_FALSE(stalled());
         CHECK_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
     }
 }
 
-// The sidebar's stall watchdog (ui_ams_sidebar) drives the detector by calling
-// AmsState::sync_from_backend() on a main-thread timer while an op is active —
-// which reaches the backend only through get_system_info(). So get_system_info()
-// MUST run the timeout check itself, WITHOUT a prior status frame or an explicit
-// run_action_timeout(): that is the only signal available when the WebSocket feed
-// has stalled (#1065 row 14). If this regresses, the "Working…" state never
-// appears on a real hang even though the flag logic is correct.
-TEST_CASE_METHOD(
-    WiredAd5xIfs,
-    "AD5X IFS indeterminate: get_system_info() trips the flag on its own (#1065 watchdog path)",
-    "[ams][ad5x_ifs][1065]") {
-    Ad5xIfsTestAccess::set_head_filament(backend, false);
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false);
-    backend.fire_status(make_extruder(150.0, 230.0));
-    REQUIRE_FALSE(backend.get_system_info().operation_indeterminate);
+TEST_CASE("AD5X IFS walks a load and an unload through their phases",
+          "[ams][ad5x_ifs][phase][1065]") {
+    helix::test::RegisteredWired<AmsBackendAd5xIfs> reg;
+    auto& backend = *reg;
+    // Read through get_system_info(), which the step tracker is driven from.
+    const auto at = [&backend](AmsAction action, int phase, const char* detail) {
+        const auto info = backend.get_system_info();
+        CHECK(info.action == action);
+        CHECK(info.operation_phase == phase);
+        CHECK(info.operation_detail == detail);
+    };
 
-    // Feed starves past the threshold. No run_action_timeout(), no status frame —
-    // only the watchdog's get_system_info() call, exactly as sync_from_backend()
-    // reaches it.
-    Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(10));
-    REQUIRE(backend.get_system_info().operation_indeterminate);
-}
-
-TEST_CASE("AD5X IFS indeterminate: healthy heat never false-fires; frozen value does "
-          "(#1065 row 14)",
-          "[ams][ad5x_ifs][1065]") {
-    SECTION("rising temps within threshold never trip") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    SECTION("unload") {
+        Ad5xIfsTestAccess::set_head_filament(backend, true);
+        Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
+        CHECK(Ad5xIfsTestAccess::phase_active(backend));
+        at(AmsAction::HEATING, 0, "Heating nozzle"); // no temperature seen to name
+        backend.fire_status(make_extruder(185.0, 230.0));
+        at(AmsAction::HEATING, 0, "Heating nozzle to 230°C (185°C)");
+        backend.fire_status(make_extruder(230.0, 230.0));
+        at(AmsAction::CUTTING, 1, "Cutting filament");
+        backend.fire_status(make_head_sensor(false));
+        at(AmsAction::UNLOADING, 2, "Retracting filament from nozzle");
+        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+    }
+    SECTION("load") {
         Ad5xIfsTestAccess::set_head_filament(backend, false);
         Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false);
-
-        // Each distinct temp frame is a value change that resets the clock, even
-        // with realistic multi-second gaps between frames — so a normal heat-up
-        // never trips the detector.
-        for (double t : {100.0, 130.0, 160.0, 190.0, 220.0, 230.0}) {
-            Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(6));
-            backend.fire_status(make_extruder(t, 230.0));
-            REQUIRE_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
-        }
+        backend.fire_status(make_extruder(190.0, 230.0));
+        CHECK(backend.get_current_action() == AmsAction::HEATING);
+        CHECK(backend.get_system_info().operation_phase == 0);
+        backend.fire_status(make_extruder(230.0, 230.0));
+        at(AmsAction::LOADING, 1, "Feeding filament to nozzle");
+        backend.fire_status(make_head_sensor(true));
+        at(AmsAction::PURGING, 2, "Purging old filament");
+        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(250));
     }
-
-    SECTION("identical (frozen) frames do NOT reset — the clock elapses") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_head_filament(backend, false);
-        Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false);
-
-        backend.fire_status(make_extruder(150.0, 230.0));
-        REQUIRE_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
-
-        // The subject is frozen at 150°C: the SAME value keeps (nominally)
-        // arriving but the clock ages past threshold with no VALUE change, so the
-        // detector must fire — this is the exact row-14 behavior.
-        Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(10));
-        backend.fire_status(make_extruder(150.0, 230.0));
-        REQUIRE(Ad5xIfsTestAccess::operation_indeterminate(backend));
-    }
-}
-
-// 19. Variable prefix auto-detection (lessWaste vs bambufy)
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS variable prefix auto-detection", "[ams][ad5x_ifs]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-
-    SECTION("defaults to less_waste prefix") {
-        REQUIRE(Ad5xIfsTestAccess::var_prefix(backend) == "less_waste");
-    }
-
-    SECTION("detects bambufy prefix from colors") {
-        json vars;
-        vars["bambufy_colors"] = json::array({"FF0000", "00FF00", "0000FF", "FFFFFF"});
-        vars["bambufy_types"] = json::array({"PLA", "PETG", "ABS", "TPU"});
-        vars["bambufy_tools"] = json::array({1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
-        vars["bambufy_current_tool"] = 0;
-        vars["bambufy_external"] = 0;
-
-        seed_standard_colors(backend);
-        backend.fire_status(make_save_variables(vars));
-
-        REQUIRE(Ad5xIfsTestAccess::var_prefix(backend) == "bambufy");
-        REQUIRE(Ad5xIfsTestAccess::active_tool(backend) == 0);
-
-        // Color/material sourced from CHANGE_ZCOLOR/GET_ZCOLOR (seeded above),
-        // not from <prefix>_colors.
-        auto info = backend.get_slot_info(0);
-        REQUIRE(info.color_rgb == 0xFF0000);
-        REQUIRE(info.material == "PLA");
-    }
-
-    SECTION("detects bambufy prefix from tools alone") {
-        json vars;
-        vars["bambufy_tools"] = json::array({1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
-
-        backend.fire_status(make_save_variables(vars));
-
-        REQUIRE(Ad5xIfsTestAccess::var_prefix(backend) == "bambufy");
-    }
-}
-
-// 20. Motion sensor triggers load/unload completion (native ZMOD)
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS motion sensor completes load/unload", "[ams][ad5x_ifs]") {
-    SECTION("LOADING + motion sensor detected → IDLE") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-        backend.fire_status(make_motion_sensor(true));
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    }
-
-    SECTION("UNLOADING + motion sensor cleared → IDLE") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::UNLOADING);
-        backend.fire_status(make_motion_sensor(false));
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    }
-
-    SECTION("LOADING + motion sensor NOT detected → stays LOADING") {
-        Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-        backend.fire_status(make_motion_sensor(false));
-        REQUIRE(backend.get_current_action() == AmsAction::LOADING);
-    }
-}
-
-// 20b. Phase tracker — live load/unload progress feedback
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS phase: unload sequence (temp + head sensor)",
-                 "[ams][ad5x_ifs][phase]") {
-    // Filament present at the toolhead before unload begins.
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-
-    // Begin a phased unload (firmware: HEATING → CUTTING → UNLOADING → IDLE).
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
-    REQUIRE(Ad5xIfsTestAccess::phase_active(backend));
-    REQUIRE(backend.get_current_action() == AmsAction::HEATING);
-
-    // Before any temp or target seen — detail names neither. The backend has no
-    // signal to name a target with, and asserting one it never observed would be
-    // a fabrication.
-    REQUIRE(Ad5xIfsTestAccess::operation_detail(backend) == "Heating nozzle");
-
-    // First temp frame: still heating, detail gains the live current temp.
-    backend.fire_status(make_extruder(185.0, 230.0));
-    REQUIRE(backend.get_current_action() == AmsAction::HEATING);
-    REQUIRE(Ad5xIfsTestAccess::operation_detail(backend) == "Heating nozzle to 230°C (185°C)");
-
-    // Temp reaches target → CUTTING.
-    backend.fire_status(make_extruder(230.0, 230.0));
-    REQUIRE(backend.get_current_action() == AmsAction::CUTTING);
-    REQUIRE(Ad5xIfsTestAccess::operation_detail(backend) == "Cutting filament");
-
-    // Head sensor drops (cut + retract started) → UNLOADING.
-    backend.fire_status(make_head_sensor(false));
-    REQUIRE(backend.get_current_action() == AmsAction::UNLOADING);
-    REQUIRE(Ad5xIfsTestAccess::operation_detail(backend) == "Retracting filament from nozzle");
-
-    // Action timeout backstop surfaces ERROR (firmware did not confirm completion;
-    // detail is preserved as the error context for the error-center bridge).
-    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-    REQUIRE(backend.get_current_action() == AmsAction::ERROR);
-    REQUIRE_FALSE(Ad5xIfsTestAccess::operation_detail(backend).empty());
-    REQUIRE_FALSE(Ad5xIfsTestAccess::phase_active(backend));
-}
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS phase: load sequence (temp + head sensor)",
-                 "[ams][ad5x_ifs][phase]") {
-    // Fresh load: no filament at the toolhead initially.
-    Ad5xIfsTestAccess::set_head_filament(backend, false);
-
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false);
-    REQUIRE(backend.get_current_action() == AmsAction::HEATING);
-
-    // Heating not yet complete.
-    backend.fire_status(make_extruder(190.0, 230.0));
-    REQUIRE(backend.get_current_action() == AmsAction::HEATING);
-
-    // Temp reaches target → LOADING (feeding filament toward nozzle).
-    backend.fire_status(make_extruder(230.0, 230.0));
-    REQUIRE(backend.get_current_action() == AmsAction::LOADING);
-    REQUIRE(Ad5xIfsTestAccess::operation_detail(backend) == "Feeding filament to nozzle");
-
-    // Head sensor rises (filament reached nozzle) → PURGING.
-    backend.fire_status(make_head_sensor(true));
-    REQUIRE(backend.get_current_action() == AmsAction::PURGING);
-    REQUIRE(Ad5xIfsTestAccess::operation_detail(backend) == "Purging old filament");
-
-    // Timeout backstop surfaces ERROR; detail preserved for error-center bridge.
-    // PURGING has a dedicated 240s budget (#1065 Bug 2), so age past it.
-    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(250));
-    REQUIRE(backend.get_current_action() == AmsAction::ERROR);
-    REQUIRE_FALSE(Ad5xIfsTestAccess::operation_detail(backend).empty());
-}
-
-TEST_CASE_METHOD(
-    WiredAd5xIfs,
-    "AD5X IFS get_system_info surfaces the phase machine's operation_phase/detail (#1065 Bug 2)",
-    "[ams][ad5x_ifs][1065]") {
-    // The phase machine writes operation_phase (0/1/2) + operation_detail into
-    // system_info_, but AmsState::sync_from_backend reads them off the
-    // AmsSystemInfo that get_system_info() returns to drive the ams_operation_phase
-    // subject the right-side step tracker observes. If get_system_info() drops
-    // those fields, the steps render but the active one never highlights and the
-    // detail line goes blank ("the 1-2-3 steps show but fail to launch any of
-    // them").
-    Ad5xIfsTestAccess::set_head_filament(backend, false);
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false); // load -> HEATING, phase 0
-
-    REQUIRE(Ad5xIfsTestAccess::operation_phase(backend) == 0); // internal phase-machine state
-    REQUIRE_FALSE(Ad5xIfsTestAccess::operation_detail(backend).empty());
-
-    // get_system_info() is the UI-facing view — it MUST carry the same values.
-    auto info = backend.get_system_info();
-    CHECK(info.operation_phase == 0);
-    CHECK(info.operation_detail == Ad5xIfsTestAccess::operation_detail(backend));
-
-    // Advance to LOADING (phase 1) and re-check the UI view tracks it.
-    backend.fire_status(make_extruder(230.0, 230.0));
-    REQUIRE(Ad5xIfsTestAccess::operation_phase(backend) == 1);
-    CHECK(backend.get_system_info().operation_phase == 1);
+    // The timeout ends the walk: no active step, and the detail stays for the
+    // error center.
+    CHECK(backend.get_current_action() == AmsAction::ERROR);
+    CHECK(backend.get_system_info().operation_phase == -1);
+    CHECK_FALSE(Ad5xIfsTestAccess::operation_detail(backend).empty());
+    CHECK_FALSE(Ad5xIfsTestAccess::phase_active(backend));
 }

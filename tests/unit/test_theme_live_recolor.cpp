@@ -15,9 +15,6 @@
 #include "theme_loader.h"
 #include "theme_manager.h"
 
-#include <cmath>
-#include <utility>
-
 #include "../catch_amalgamated.hpp"
 
 namespace {
@@ -61,41 +58,69 @@ lv_obj_t* named(lv_obj_t* root, const char* name) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "the palette walker keeps an inline token color on a plain label",
+// A neutral button's shared variant style is not a chosen one, so the walker
+// still gives it the palette's control surface. A status color handed down
+// through a component prop (history_list_row's row_status) is the author's: a
+// token follows the switch as that token, and a literal stays as written.
+TEST_CASE_METHOD(XMLTestFixture, "the walker and a mode switch keep the colors an author chose",
                  "[theme][xml]") {
+    RestoreTheme restore;
+    const auto theme = helix::get_builtin_fallback_theme();
+    REQUIRE(lv_xml_register_component_from_data("lr_status_row", R"(<component>
+  <api><prop name="status_color" type="color" default="0x888888"/></api>
+  <view extends="lv_obj" width="300" height="40">
+    <text_small name="row_status" text="Completed" style_text_color="$status_color"/>
+  </view>
+</component>)") == LV_RESULT_OK);
+    // The white literal is the QR scanner's status line. It is kept off a dark
+    // ancestor, where the walker's light-text rule would paint it white anyway.
     const char* xml = R"(<component>
-  <view extends="lv_obj" width="300" height="300">
+  <view extends="lv_obj" width="300" height="400" flex_flow="column">
     <lv_label name="tok" text="Primary" style_text_color="#primary"/>
+    <lv_label name="plain" text="Plain"/>
+    <ui_button name="btn" variant="transparent" text="Cancel"/>
+    <text_small name="overwritten" text="Status" style_text_color="#text_muted"/>
+    <lv_obj name="backdrop" width="200" height="40" style_bg_opa="255" style_bg_color="0x000000"/>
+    <text_body name="literal" text="Scanning" style_text_color="#FFFFFF"/>
+    <lr_status_row name="done" status_color="#success"/>
+    <lr_status_row name="failed" status_color="0xD03030"/>
   </view>
 </component>)";
-    REQUIRE(lv_xml_register_component_from_data("lr_plain_token", xml) == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_plain_token");
+    REQUIRE(lv_xml_register_component_from_data("lr_authored", xml) == LV_RESULT_OK);
+    lv_obj_t* root = create_component("lr_authored");
     REQUIRE(root != nullptr);
     lv_obj_t* tok = named(root, "tok");
+    lv_obj_t* plain = named(root, "plain");
+    lv_obj_t* btn = named(root, "btn");
+    lv_obj_t* overwritten = named(root, "overwritten");
+    lv_obj_t* done = named(named(root, "done"), "row_status");
+    lv_obj_t* failed = named(named(root, "failed"), "row_status");
 
     const uint32_t primary = const_rgb("primary");
+    const uint32_t elevated = const_rgb("elevated_bg");
     REQUIRE(primary != const_rgb("text"));
     REQUIRE(text_rgb(tok) == primary);
+    REQUIRE(text_rgb(done) == const_rgb("success"));
+    REQUIRE(bg_rgb(btn) != elevated);
+    // Colors C++ set after creation.
+    lv_obj_set_style_text_color(plain, lv_color_hex(0x00FF00), LV_PART_MAIN);
+    lv_obj_set_style_text_color(overwritten, lv_color_hex(0xC01020), LV_PART_MAIN);
 
     theme_apply_current_palette_to_tree(root);
     CHECK(text_rgb(tok) == primary);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "the palette walker still themes a label with no inline color",
-                 "[theme][xml]") {
-    const char* xml = R"(<component>
-  <view extends="lv_obj" width="300" height="300">
-    <lv_label name="plain" text="Plain"/>
-  </view>
-</component>)";
-    REQUIRE(lv_xml_register_component_from_data("lr_plain_label", xml) == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_plain_label");
-    REQUIRE(root != nullptr);
-    lv_obj_t* plain = named(root, "plain");
-
-    lv_obj_set_style_text_color(plain, lv_color_hex(0x00FF00), LV_PART_MAIN);
-    theme_apply_current_palette_to_tree(root);
     CHECK(text_rgb(plain) == const_rgb("text"));
+    CHECK(bg_rgb(btn) == elevated);
+
+    for (const bool dark : {true, false, true}) {
+        CAPTURE(dark);
+        theme_manager_apply_theme(theme, dark);
+        CHECK(text_rgb(tok) == const_rgb("primary"));
+        CHECK(text_rgb(done) == const_rgb("success"));
+        CHECK(text_rgb(failed) == 0xD03030);
+        CHECK(text_rgb(named(root, "literal")) == 0xFFFFFF);
+        CHECK(bg_rgb(named(root, "backdrop")) == 0x000000);
+        CHECK(text_rgb(overwritten) == 0xC01020);
+    }
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
@@ -106,13 +131,20 @@ TEST_CASE_METHOD(XMLTestFixture,
     theme_manager_apply_theme(theme, false);
     REQUIRE(hex(theme.light.card_bg) != hex(theme.dark.card_bg));
     REQUIRE(hex(theme.light.text_muted) != hex(theme.dark.text_muted));
+    REQUIRE(hex(theme.light.elevated_bg) != hex(theme.dark.elevated_bg));
 
+    // lr_active_row is the bed mesh profiles card's active row: a named style,
+    // not an inline color.
     const char* xml = R"(<component>
+  <styles>
+    <style name="lr_active_row" bg_opa="255" bg_color="#elevated_bg"/>
+  </styles>
   <view extends="lv_obj" width="300" height="300">
     <lv_obj name="card" width="200" height="100" style_bg_opa="255" style_bg_color="#card_bg">
       <text_small name="muted" text="Muted" style_text_color="#text_muted"/>
       <lv_label name="plain_muted" text="Muted" style_text_color="#text_muted"/>
     </lv_obj>
+    <lv_obj name="row" width="200" height="40"><style name="lr_active_row"/></lv_obj>
   </view>
 </component>)";
     REQUIRE(lv_xml_register_component_from_data("lr_mode_switch", xml) == LV_RESULT_OK);
@@ -125,65 +157,26 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     CHECK(bg_rgb(named(root, "card")) == hex(theme.light.card_bg));
     CHECK(text_rgb(named(root, "muted")) == hex(theme.light.text_muted));
+    CHECK(bg_rgb(named(root, "row")) == hex(theme.light.elevated_bg));
 
     theme_manager_apply_theme(theme, true);
     CHECK(bg_rgb(named(root, "card")) == hex(theme.dark.card_bg));
     CHECK(text_rgb(named(root, "muted")) == hex(theme.dark.text_muted));
     CHECK(text_rgb(named(root, "plain_muted")) == hex(theme.dark.text_muted));
+    CHECK(bg_rgb(named(root, "row")) == hex(theme.dark.elevated_bg));
     CHECK(bg_rgb(named(top, "card")) == hex(theme.dark.card_bg));
     CHECK(text_rgb(named(top, "muted")) == hex(theme.dark.text_muted));
 
     theme_manager_apply_theme(theme, false);
     CHECK(bg_rgb(named(root, "card")) == hex(theme.light.card_bg));
     CHECK(text_rgb(named(root, "muted")) == hex(theme.light.text_muted));
+    CHECK(bg_rgb(named(root, "row")) == hex(theme.light.elevated_bg));
+    // A row built after the switch takes the style as it is now.
+    lv_obj_t* later = create_component("lr_mode_switch");
+    REQUIRE(later != nullptr);
+    CHECK(bg_rgb(named(later, "row")) == hex(theme.light.elevated_bg));
 
     lv_obj_delete(top);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a token color C++ overwrote after creation survives a switch",
-                 "[theme][xml]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-    theme_manager_apply_theme(theme, false);
-
-    const char* xml = R"(<component>
-  <view extends="lv_obj" width="300" height="300">
-    <text_small name="status" text="Status" style_text_color="#text_muted"/>
-  </view>
-</component>)";
-    REQUIRE(lv_xml_register_component_from_data("lr_cpp_overwrite", xml) == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_cpp_overwrite");
-    REQUIRE(root != nullptr);
-    lv_obj_t* status = named(root, "status");
-
-    lv_obj_set_style_text_color(status, lv_color_hex(0xC01020), LV_PART_MAIN);
-    theme_manager_apply_theme(theme, true);
-    CHECK(text_rgb(status) == 0xC01020);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a literal white status text survives a mode switch",
-                 "[theme][xml]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-    theme_manager_apply_theme(theme, true);
-
-    // The QR scanner's white status line. Kept off a dark ancestor here, where
-    // the walker's light-text rule would paint white anyway and prove nothing.
-    const char* xml = R"(<component>
-  <view extends="lv_obj" width="300" height="300">
-    <lv_obj name="backdrop" width="200" height="100" style_bg_opa="255" style_bg_color="0x000000"/>
-    <text_body name="status" text="Scanning" style_text_color="#FFFFFF"/>
-  </view>
-</component>)";
-    REQUIRE(lv_xml_register_component_from_data("lr_literal_white", xml) == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_literal_white");
-    REQUIRE(root != nullptr);
-
-    theme_manager_apply_theme(theme, false);
-    CHECK(text_rgb(named(root, "status")) == 0xFFFFFF);
-    CHECK(bg_rgb(named(root, "backdrop")) == 0x000000);
-    theme_manager_apply_theme(theme, true);
-    CHECK(text_rgb(named(root, "status")) == 0xFFFFFF);
 }
 
 namespace {
@@ -200,52 +193,11 @@ struct ScopedIntSubject {
     }
 };
 
-double luminance(uint32_t rgb_hex) {
-    auto ch = [](uint32_t c) {
-        double v = c / 255.0;
-        return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * ch((rgb_hex >> 16) & 0xFF) + 0.7152 * ch((rgb_hex >> 8) & 0xFF) +
-           0.0722 * ch(rgb_hex & 0xFF);
-}
-
 double contrast(uint32_t a, uint32_t b) {
-    double la = luminance(a), lb = luminance(b);
-    if (la < lb)
-        std::swap(la, lb);
-    return (la + 0.05) / (lb + 0.05);
+    return helix::contrast_ratio(lv_color_hex(a), lv_color_hex(b));
 }
 
 } // namespace
-
-TEST_CASE_METHOD(XMLTestFixture, "a component style's token color follows a mode switch",
-                 "[theme][xml]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-    theme_manager_apply_theme(theme, true);
-    REQUIRE(hex(theme.dark.elevated_bg) != hex(theme.light.elevated_bg));
-
-    // The bed mesh profiles card's active row: a named style, not an inline color.
-    const char* xml = R"(<component>
-  <styles>
-    <style name="lr_active_row" bg_opa="255" bg_color="#elevated_bg"/>
-  </styles>
-  <view extends="lv_obj" width="300" height="300">
-    <lv_obj name="row" width="200" height="40"><style name="lr_active_row"/></lv_obj>
-  </view>
-</component>)";
-    REQUIRE(lv_xml_register_component_from_data("lr_named_style", xml) == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_named_style");
-    REQUIRE(root != nullptr);
-    REQUIRE(bg_rgb(named(root, "row")) == hex(theme.dark.elevated_bg));
-
-    theme_manager_apply_theme(theme, false);
-    // A row built after the switch takes the style as it is now.
-    lv_obj_t* later = create_component("lr_named_style");
-    REQUIRE(later != nullptr);
-    CHECK(bg_rgb(named(later, "row")) == hex(theme.light.elevated_bg));
-    CHECK(bg_rgb(named(root, "row")) == hex(theme.light.elevated_bg));
-}
 
 TEST_CASE_METHOD(XMLTestFixture,
                  "a label's text color from a bound or component style beats the walker",
@@ -349,41 +301,6 @@ TEST_CASE_METHOD(XMLTestFixture, "a token color with a binding over it follows a
     bound.reset();
 }
 
-// A status color handed down through a component prop (history_list_row's
-// row_status) is the author's: a token the caller passed follows the switch as
-// that token, and a literal stays as written.
-TEST_CASE_METHOD(XMLTestFixture,
-                 "a text color passed through a component prop follows its token through a switch",
-                 "[theme][xml]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-    theme_manager_apply_theme(theme, true);
-
-    REQUIRE(lv_xml_register_component_from_data("lr_status_row", R"(<component>
-  <api><prop name="status_color" type="color" default="0x888888"/></api>
-  <view extends="lv_obj" width="300" height="60">
-    <text_small name="row_status" text="Completed" style_text_color="$status_color"/>
-  </view>
-</component>)") == LV_RESULT_OK);
-    REQUIRE(lv_xml_register_component_from_data("lr_status_list", R"(<component>
-  <view extends="lv_obj" width="300" height="200" flex_flow="column">
-    <lr_status_row name="done" status_color="#success"/>
-    <lr_status_row name="failed" status_color="0xD03030"/>
-  </view>
-</component>)") == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_status_list");
-    REQUIRE(root != nullptr);
-    lv_obj_t* done = named(named(root, "done"), "row_status");
-    lv_obj_t* failed = named(named(root, "failed"), "row_status");
-    REQUIRE(text_rgb(done) == const_rgb("success"));
-
-    theme_manager_apply_theme(theme, false);
-    const uint32_t light_success = const_rgb("success");
-    REQUIRE(light_success != hex(theme.light.text_muted));
-    CHECK(text_rgb(done) == light_success);
-    CHECK(text_rgb(failed) == 0xD03030);
-}
-
 // The Appearance overlay hands overlay_panel bg_color="#screen_bg", which
 // reaches the panel root through the $bg_color prop; the header sits on that
 // root, so its title and back arrow are only readable if the root follows.
@@ -450,8 +367,7 @@ TEST_CASE_METHOD(XMLTestFixture, "a heading built after a breakpoint change reco
     CHECK(text_rgb(named(small, "header_title")) == hex(theme.light.text_muted));
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "a selected motion rail tab shows the new mode's colors after a switch",
+TEST_CASE_METHOD(XMLTestFixture, "motion rail tabs show the new mode's colors after a switch",
                  "[theme][xml][motion]") {
     RestoreTheme restore;
     const auto theme = helix::get_builtin_fallback_theme();
@@ -484,6 +400,9 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* sel_tab = named(root, "sel_tab");
     lv_obj_t* sel_label = named(sel_tab, "tab_label");
     REQUIRE(bg_rgb(sel_tab) == hex(theme.dark.primary));
+    lv_obj_t* idle_tab = named(root, "idle_tab");
+    REQUIRE(bg_rgb(idle_tab) == hex(theme.dark.card_bg));
+    REQUIRE(hex(theme.light.card_bg) != hex(theme.light.elevated_bg));
 
     theme_manager_apply_theme(theme, false);
     // The selected pill's label is bound to zone_tab_on_primary, so it takes
@@ -492,6 +411,8 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(on_primary != nullptr);
     const uint32_t want_text = rgb(theme_manager_parse_hex_color(on_primary));
     CHECK(bg_rgb(sel_tab) == hex(theme.light.primary));
+    // An idle pill keeps its style's card fill.
+    CHECK(bg_rgb(idle_tab) == hex(theme.light.card_bg));
     CHECK(text_rgb(sel_label) == want_text);
     INFO("light contrast label/pill = " << contrast(text_rgb(sel_label), bg_rgb(sel_tab)));
     CHECK(contrast(text_rgb(sel_label), bg_rgb(sel_tab)) >= 4.0);
@@ -509,63 +430,9 @@ TEST_CASE_METHOD(XMLTestFixture,
     label_subject.reset();
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "an idle motion rail pill keeps its style's card fill after a switch",
-                 "[theme][xml][motion]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-    theme_manager_apply_theme(theme, true);
-    ScopedIntSubject idle("lr_pill_idle", 0);
-    helix::Subject label_subject{};
-    static char label_buf[32];
-    label_subject.init_string(label_buf, nullptr, sizeof(label_buf), "Bed");
-    lv_xml_register_subject(nullptr, "lr_pill_label", &label_subject);
-    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/components/zone_tab.xml") ==
-            LV_RESULT_OK);
-
-    const char* xml = R"(<component>
-  <view extends="lv_obj" width="400" height="200">
-    <zone_tab name="idle_tab" label_subject="lr_pill_label" active_subject="lr_pill_idle" tab_index="1"
-              icon="crosshairs_gps" callback="on_motion_tab_clicked"
-              selected_style="zone_tab_pill_selected" idle_style="zone_tab_pill_idle"
-              content_selected_style="zone_tab_on_primary"/>
-  </view>
-</component>)";
-    REQUIRE(lv_xml_register_component_from_data("lr_idle_pill", xml) == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_idle_pill");
-    REQUIRE(root != nullptr);
-    lv_obj_t* tab = named(root, "idle_tab");
-    REQUIRE(bg_rgb(tab) == hex(theme.dark.card_bg));
-    REQUIRE(hex(theme.light.card_bg) != hex(theme.light.elevated_bg));
-
-    theme_manager_apply_theme(theme, false);
-    CHECK(bg_rgb(tab) == hex(theme.light.card_bg));
-
-    label_subject.reset();
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "the palette walker still themes a neutral button's fill",
-                 "[theme][xml]") {
-    const char* xml = R"(<component>
-  <view extends="lv_obj" width="300" height="300">
-    <ui_button name="btn" variant="transparent" text="Cancel"/>
-  </view>
-</component>)";
-    REQUIRE(lv_xml_register_component_from_data("lr_plain_button", xml) == LV_RESULT_OK);
-    lv_obj_t* root = create_component("lr_plain_button");
-    REQUIRE(root != nullptr);
-    lv_obj_t* btn = named(root, "btn");
-
-    // ThemeManager's shared variant style is not a chosen style: the walker
-    // still gives this gray button the palette's control surface.
-    const uint32_t elevated = const_rgb("elevated_bg");
-    REQUIRE(bg_rgb(btn) != elevated);
-    theme_apply_current_palette_to_tree(root);
-    CHECK(bg_rgb(btn) == elevated);
-}
-
+// [slow]: applies every shipped theme in both modes.
 TEST_CASE_METHOD(XMLTestFixture, "chart_measured is each theme's primary, readable on the plot",
-                 "[theme][chart_measured]") {
+                 "[theme][chart_measured][slow]") {
     RestoreTheme restore;
     const std::string dir = helix::get_default_themes_directory();
     const auto themes = helix::discover_themes(dir);

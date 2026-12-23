@@ -100,14 +100,6 @@ inline constexpr EnumName<HumiditySensorRole> kHumiditySensorRoles[] = {
     return enum_id(kHumiditySensorRoles, role);
 }
 
-[[nodiscard]] inline HumiditySensorRole humidity_role_from_string(const std::string& str) {
-    return enum_from_id(kHumiditySensorRoles, str);
-}
-
-[[nodiscard]] inline std::string humidity_role_to_display_string(HumiditySensorRole role) {
-    return enum_display(kHumiditySensorRoles, role);
-}
-
 /// @brief Convert type enum to config string
 /// @param type The type to convert
 /// @return Config-safe string (config_id from the chip table), "bme280" if unknown
@@ -117,28 +109,6 @@ inline constexpr EnumName<HumiditySensorRole> kHumiditySensorRoles[] = {
             return std::string(c.config_id);
     }
     return "bme280";
-}
-
-/// @brief Parse type string to enum
-/// @param str The config string to parse (matched against chip-table config_id)
-/// @return Parsed type, defaults to BME280 if unrecognized
-[[nodiscard]] inline HumiditySensorType humidity_type_from_string(const std::string& str) {
-    for (const auto& c : humidity_sensor_chips()) {
-        if (c.config_id == str)
-            return c.type;
-    }
-    return HumiditySensorType::BME280;
-}
-
-/// @brief Convert type enum to human-readable display string
-/// @param type The type to convert
-/// @return Display name from the chip table, "Unknown" if unrecognized
-[[nodiscard]] inline std::string humidity_type_to_display_string(HumiditySensorType type) {
-    for (const auto& c : humidity_sensor_chips()) {
-        if (c.type == type)
-            return std::string(c.display_name);
-    }
-    return "Unknown";
 }
 
 } // namespace helix::sensors

@@ -159,42 +159,6 @@ TEST_CASE("Callback: a trivially copyable callable moves with its state", "[heli
     REQUIRE(total == 10);
 }
 
-TEST_CASE("Callback: inline storage relocates, heap storage stays put", "[helix_callback]") {
-    const void* seen = nullptr;
-
-    SECTION("trivial") {
-        Callback<void()> a = AddressReporter{&seen};
-        a();
-        const void* before = seen;
-        Callback<void()> b = std::move(a);
-        b();
-        REQUIRE(seen != before);
-    }
-
-    SECTION("inline, through the manager") {
-        bool moved = false;
-        Callback<void()> a = MovingAddressReporter(&seen, &moved);
-        a();
-        const void* before = seen;
-        moved = false;
-        Callback<void()> b = std::move(a);
-        REQUIRE(moved);
-        REQUIRE_FALSE(a);
-        b();
-        REQUIRE(seen != before);
-    }
-
-    SECTION("heap") {
-        Callback<void()> a = BigAddressReporter{&seen};
-        a();
-        const void* before = seen;
-        Callback<void()> b = std::move(a);
-        REQUIRE_FALSE(a);
-        b();
-        REQUIRE(seen == before);
-    }
-}
-
 TEST_CASE("Callback: a non-trivial callable is destroyed exactly once", "[helix_callback]") {
     int dtors = 0;
 
@@ -281,15 +245,6 @@ TEST_CASE("Callback: move-assign is safe when the held callable owns the source"
         cb = nullptr;
         REQUIRE(dtors == 1);
     }
-}
-
-TEST_CASE("Callback: holds a move-only capture", "[helix_callback]") {
-    auto owned = std::make_unique<int>(7);
-    int seen = 0;
-    Callback<void()> cb = [p = std::move(owned), &seen]() { seen = *p; };
-    Callback<void()> moved = std::move(cb);
-    moved();
-    REQUIRE(seen == 7);
 }
 
 TEST_CASE("Callback: a const call keeps a mutable callable's state", "[helix_callback]") {

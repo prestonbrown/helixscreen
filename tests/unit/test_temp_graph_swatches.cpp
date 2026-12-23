@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_temp_graph_swatches.cpp
- * @brief The temperature graph overlay's series chips show their colour as a
- *        swatch-painter circle.
- *
- * Run with: ./build/bin/helix-tests "[temp_graph][swatch]"
- */
-
 #include "ui_nav_manager.h"
 #include "ui_overlay_temp_graph.h"
 #include "ui_swatch.h"
@@ -52,7 +44,8 @@ class TempGraphSwatchFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(TempGraphSwatchFixture, "Temp graph series chips paint their dot as a swatch",
+TEST_CASE_METHOD(TempGraphSwatchFixture,
+                 "Temp graph series chips paint a swatch dot and light while their series shows",
                  "[temp_graph][swatch]") {
     auto& overlay = get_global_temp_graph_overlay();
     overlay.open(TempGraphOverlay::Mode::Nozzle, lv_screen_active());
@@ -69,32 +62,20 @@ TEST_CASE_METHOD(TempGraphSwatchFixture, "Temp graph series chips paint their do
         REQUIRE(dot != nullptr);
         CHECK(helix::ui::has_swatch_paint(dot));
         CHECK(lv_obj_get_style_radius(dot, LV_PART_MAIN) == LV_RADIUS_CIRCLE);
-        // The dot shows its series' colour, as the chip's colour subject holds it.
+        // The dot shows its series' color, as the chip's color subject holds it.
         lv_subject_t* color =
             lv_xml_get_subject(nullptr, ("temp_graph_chip_color_" + std::to_string(i)).c_str());
         REQUIRE(color != nullptr);
         CHECK(lv_color_eq(helix::ui::swatch_color_of(dot), lv_subject_get_color(color)));
     }
-    NavigationManager::instance().go_back();
-    settle();
-}
 
-TEST_CASE_METHOD(TempGraphSwatchFixture, "Temp graph series chip lights while its series shows",
-                 "[temp_graph][swatch]") {
-    auto& overlay = get_global_temp_graph_overlay();
-    overlay.open(TempGraphOverlay::Mode::Nozzle, lv_screen_active());
-    settle();
-    lv_obj_t* chip_row = lv_obj_find_by_name(overlay.get_root(), "chip_row");
-    REQUIRE(chip_row != nullptr);
-    REQUIRE(lv_obj_get_child_count(chip_row) > 0);
-    lv_obj_t* chip = lv_obj_get_child(chip_row, 0);
     // The chip's XML binds its checked state to this subject, which says
     // whether the series is drawn.
+    lv_obj_t* chip = lv_obj_get_child(chip_row, 0);
     lv_subject_t* visible = lv_xml_get_subject(nullptr, "temp_graph_chip_visible_0");
     REQUIRE(visible != nullptr);
     const int32_t visible_before = lv_subject_get_int(visible);
     CHECK(lv_obj_has_state(chip, LV_STATE_CHECKED) == (visible_before == 1));
-
     lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     settle();
     CHECK(lv_subject_get_int(visible) == 1 - visible_before);

@@ -48,14 +48,6 @@ struct ExternalSpoolSinkFixture : LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(ExternalSpoolSinkFixture,
-                 "ExternalSpoolSink: snapshot captures baseline when trackable",
-                 "[consumption_sink][external]") {
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture,
                  "ExternalSpoolSink: apply_delta decrements remaining_weight_g",
                  "[consumption_sink][external]") {
     ExternalSpoolSink sink;
@@ -83,39 +75,40 @@ TEST_CASE_METHOD(ExternalSpoolSinkFixture,
     CHECK(weight() < counted - 2.5f);
 }
 
-TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: unknown weight not trackable",
-                 "[consumption_sink][external]") {
-    helix::SlotInfo info;
-    info.material = "PLA";
-    info.remaining_weight_g = -1.0f;
-    helix::AmsStateTestAccess::seed_external_spool(info);
-
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: unknown material not trackable",
-                 "[consumption_sink][external]") {
-    helix::SlotInfo info;
-    info.material = "UnknownNovelMaterial9000";
-    info.remaining_weight_g = 1000.0f;
-    info.total_weight_g = 1000.0f;
-    helix::AmsStateTestAccess::seed_external_spool(info);
-
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture,
-                 "ExternalSpoolSink: no external spool info not trackable",
-                 "[consumption_sink][external]") {
-    helix::AmsState::instance().clear_external_spool_info();
-
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
+TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: spools it does not meter",
+                 "[consumption_sink][external][local_spool][1632]") {
+    struct Row {
+        const char* name;
+        const char* material; // null: no external spool at all
+        float weight_g;
+        int spoolman_id;
+        int local_spool_id;
+    };
+    // Spoolman and the printer's registry meter their own spools: counting here
+    // too would count every gram twice.
+    const Row rows[] = {
+        {"unknown weight", "PLA", -1.0f, 0, 0},
+        {"unknown material", "UnknownNovelMaterial9000", 1000.0f, 0, 0},
+        {"no external spool", nullptr, 0.0f, 0, 0},
+        {"Spoolman spool", "PLA", 1000.0f, 4, 0},
+        {"registry spool", "PLA", 1000.0f, 0, 7},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::AmsState::instance().clear_external_spool_info();
+        if (row.material != nullptr) {
+            helix::SlotInfo info;
+            info.material = row.material;
+            info.remaining_weight_g = row.weight_g;
+            info.total_weight_g = row.weight_g;
+            info.spoolman_id = row.spoolman_id;
+            info.local_spool_id = row.local_spool_id;
+            helix::AmsStateTestAccess::seed_external_spool(info);
+        }
+        ExternalSpoolSink sink;
+        sink.snapshot(0.0f);
+        CHECK_FALSE(sink.is_trackable());
+    }
 }
 
 TEST_CASE_METHOD(ExternalSpoolSinkFixture,
@@ -190,31 +183,17 @@ TEST_CASE_METHOD(ExternalSpoolSinkFixture,
           Catch::Approx(counted));
 }
 
-TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: Spoolman-linked spool not metered",
-                 "[consumption_sink][external][1632]") {
-    helix::SlotInfo info;
-    info.material = "PLA";
-    info.spoolman_id = 4;
-    info.remaining_weight_g = 1000.0f;
-    info.total_weight_g = 1000.0f;
-    helix::AmsStateTestAccess::seed_external_spool(info);
-
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    // The server tracks a linked spool's own consumption; a local meter would
-    // fight it.
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
 TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: linking mid-print pauses the meter",
-                 "[consumption_sink][external][1632]") {
+                 "[consumption_sink][external][local_spool][1632]") {
+    const bool registry = GENERATE(false, true);
+    CAPTURE(registry);
     ExternalSpoolSink sink;
     sink.snapshot(0.0f);
     REQUIRE(sink.is_trackable());
 
     helix::SlotInfo linked;
     linked.material = "PLA";
-    linked.spoolman_id = 4;
+    (registry ? linked.local_spool_id : linked.spoolman_id) = 4;
     linked.remaining_weight_g = 1000.0f;
     linked.total_weight_g = 1000.0f;
     helix::AmsStateTestAccess::seed_external_spool(linked);
@@ -222,46 +201,7 @@ TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: linking mid-print
     sink.apply_delta(1000.0f); // ~3 g consumed
 
     // Paused, not counting: the bypass lane carries no Metered record, and the
-    // shown weight is the binding's own, not a local decrement of it.
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
-    auto shown = helix::AmsState::instance().get_external_spool_info();
-    REQUIRE(shown.has_value());
-    CHECK(shown->remaining_weight_g == 1000.0f);
-}
-
-// A printer's own registry meters a spool it owns; the screen counting it too would count
-// every gram twice.
-TEST_CASE_METHOD(ExternalSpoolSinkFixture,
-                 "ExternalSpoolSink: a spool of the printer's registry is not metered",
-                 "[consumption_sink][external][local_spool]") {
-    helix::SlotInfo info;
-    info.material = "PLA";
-    info.local_spool_id = 7;
-    info.remaining_weight_g = 1000.0f;
-    info.total_weight_g = 1000.0f;
-    helix::AmsStateTestAccess::seed_external_spool(info);
-
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture,
-                 "ExternalSpoolSink: linking a registry spool mid-print pauses the meter",
-                 "[consumption_sink][external][local_spool]") {
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-
-    helix::SlotInfo linked;
-    linked.material = "PLA";
-    linked.local_spool_id = 7;
-    linked.remaining_weight_g = 1000.0f;
-    linked.total_weight_g = 1000.0f;
-    helix::AmsStateTestAccess::seed_external_spool(linked);
-
-    sink.apply_delta(1000.0f);
-
+    // shown weight is the binding's own.
     CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
     auto shown = helix::AmsState::instance().get_external_spool_info();
     REQUIRE(shown.has_value());

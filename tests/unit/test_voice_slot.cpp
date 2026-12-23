@@ -43,19 +43,6 @@ bool is_consistent(const NoteEvent& e) {
 
 } // namespace
 
-TEST_CASE("VoiceSlot: a published note starts on the next pending check", "[sound][voice_slot]") {
-    VoiceSlot slot;
-    REQUIRE_FALSE(slot.start_pending_note(44100.0f));
-
-    NoteEvent e = note_with_value(440.0f);
-    e.filter_type = 1;
-    slot.publish(e);
-    REQUIRE(slot.start_pending_note(44100.0f));
-    CHECK(slot.active.freq_hz == 440.0f);
-    CHECK(slot.filter.active);
-    CHECK_FALSE(slot.start_pending_note(44100.0f));
-}
-
 TEST_CASE("VoiceSlot: audio thread never snapshots a half-written note", "[sound][voice_slot]") {
     VoiceSlot slot;
     std::atomic<bool> done{false};
@@ -160,6 +147,7 @@ TEST_CASE("VoiceSlot: a retuned voice drops the last note's filter", "[sound][vo
 
     slot.retune(440.0f, 0.5f, 0.5f);
     REQUIRE(slot.start_pending_note(48000.0f));
+    CHECK_FALSE(slot.start_pending_note(48000.0f)); // a published note starts once
     CHECK(slot.active.freq_hz == 440.0f);
     CHECK(slot.active.filter_type == 0);
     CHECK_FALSE(slot.filter.active);

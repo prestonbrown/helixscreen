@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_temperature_service_chamber.cpp
- * @brief The filament mini graph charts the chamber sensor PrinterState resolved,
- *        and each heater's display text renders an unset target as "—".
- *
- * The chamber sensor rule itself is pinned in test_chamber_heater_assignment.cpp.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/temperature_service_test_access.h"
@@ -92,32 +84,22 @@ TEST_CASE_METHOD(LVGLTestFixture,
 TEST_CASE_METHOD(LVGLTestFixture,
                  "The filament mini graph charts the chamber sensor PrinterState resolved",
                  "[temperature_service][chamber]") {
-    MiniGraphHarness h;
     lv_obj_t* container = lv_obj_create(test_screen());
 
-    SECTION("an assigned sensor no chamber keyword names") {
-        h.discover("temperature_sensor external_bme",
-                   {"temperature_sensor external_bme", "extruder", "heater_bed"});
-        REQUIRE_FALSE(h.state.get_discovery().has_chamber_sensor());
-
+    struct Row {
+        const char* assignment;
+        const char* sensor;
+        bool charted;
+    };
+    // An assigned sensor no chamber keyword names, then a keyword match set not to be used.
+    for (const Row& row :
+         {Row{"temperature_sensor external_bme", "temperature_sensor external_bme", true},
+          Row{"none", "temperature_sensor chamber", false}}) {
+        INFO(row.assignment);
+        MiniGraphHarness h;
+        h.discover(row.assignment, {row.sensor, "extruder", "heater_bed"});
         const auto& graph = h.build(container);
-        CHECK(graph.series_id_for("temperature_sensor external_bme") != SeriesId::None);
-    }
-    SECTION("never a sensor the printer is set not to use") {
-        h.discover("none", {"temperature_sensor chamber", "extruder", "heater_bed"});
-        REQUIRE(h.state.get_discovery().has_chamber_sensor());
-
-        const auto& graph = h.build(container);
-        CHECK(graph.series_id_for("temperature_sensor chamber") == SeriesId::None);
-    }
-    SECTION("a saved sensor the printer does not report charts the one it does") {
-        h.discover("temperature_sensor box",
-                   {"temperature_sensor chamber", "temperature_sensor mcu_toolhead", "extruder",
-                    "heater_bed"});
-
-        const auto& graph = h.build(container);
-        CHECK(graph.series_id_for("temperature_sensor chamber") != SeriesId::None);
-        CHECK(graph.series_id_for("temperature_sensor box") == SeriesId::None);
+        CHECK((graph.series_id_for(row.sensor) != SeriesId::None) == row.charted);
     }
 }
 

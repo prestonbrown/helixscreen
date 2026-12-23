@@ -221,8 +221,7 @@ TEST_CASE_METHOD(SuspendWakeFixture, "A plain suspend and wake resumes the top v
     }
 }
 
-TEST_CASE_METHOD(SuspendWakeFixture,
-                 "A view pushed while asleep is suspended and the wake resumes it once",
+TEST_CASE_METHOD(SuspendWakeFixture, "A view shown while asleep sleeps too and wakes once",
                  "[nav][suspend_wake]") {
     push(overlay_a_);
     suspend();
@@ -238,23 +237,15 @@ TEST_CASE_METHOD(SuspendWakeFixture,
     REQUIRE(b_.log.fresh_activations() == 1);
     REQUIRE(b_.log.double_activations == 0);
     REQUIRE(b_.log.active);
-
-    // The view the suspend put to sleep is covered now: the push deactivated it
-    // as a navigation, so it is not left suspended, and the wake leaves it alone.
+    // The push deactivated the covered view as a navigation: the wake leaves it alone.
     REQUIRE(a_.log.wakes == 0);
     REQUIRE_FALSE(a_.log.asleep);
     REQUIRE_FALSE(a_.log.active);
-}
 
-TEST_CASE_METHOD(SuspendWakeFixture, "A covered view uncovered while asleep wakes once",
-                 "[nav][suspend_wake]") {
-    push(overlay_a_);
+    // Closing the top view asleep uncovers A, which is put straight back to sleep.
     suspend();
-    push(overlay_b_);
-
     NavigationManager::instance().go_back();
     drain();
-    // Restored by the close, then put back to sleep.
     REQUIRE(a_.log.fresh_activations() == 2);
     REQUIRE_FALSE(a_.log.active);
     REQUIRE(a_.log.asleep);
@@ -264,23 +255,86 @@ TEST_CASE_METHOD(SuspendWakeFixture, "A covered view uncovered while asleep wake
     REQUIRE(a_.log.active);
     REQUIRE(a_.log.double_activations == 0);
     // B was closed while asleep and has nothing to wake into.
-    REQUIRE(b_.log.wakes == 0);
+    REQUIRE(b_.log.wakes == 1);
     REQUIRE_FALSE(b_.log.active);
 }
 
-TEST_CASE_METHOD(SuspendWakeFixture,
-                 "The suspended view closed onto a lifecycle-less overlay is not woken",
+TEST_CASE_METHOD(SuspendWakeFixture, "A covered view uncovered while asleep wakes once",
                  "[nav][suspend_wake]") {
-    push(overlay_bare_);
+    push(overlay_a_);
+    suspend();
+    push(overlay_b_);
+    NavigationManager::instance().go_back();
+    drain();
+    REQUIRE(a_.log.fresh_activations() == 2); // restored by the close
+    wake();
+    CHECK(a_.log.wakes == 1);
+    CHECK(a_.log.active);
+    // A closed view opens again.
+    push(overlay_b_);
+    CHECK(NavigationManager::instance().is_panel_in_stack(overlay_b_));
+}
+
+TEST_CASE_METHOD(SuspendWakeFixture, "The suspended view closed while asleep is not woken",
+                 "[nav][suspend_wake]") {
+    bool onto_panel = false;
+    SECTION("closed onto a panel") {
+        onto_panel = true;
+    }
+    SECTION("closed onto a lifecycle-less overlay") {
+        push(overlay_bare_);
+    }
     push(overlay_a_);
     suspend();
     const int a_activations = a_.log.activations;
 
     NavigationManager::instance().go_back();
     drain();
+    REQUIRE_FALSE(a_.log.active);
+    if (onto_panel) {
+        // The close restored Home; asleep, it is suspended rather than drawing.
+        REQUIRE(home_.log.suspends == 1);
+        REQUIRE_FALSE(home_.log.active);
+    }
+
     wake();
     REQUIRE(a_.log.activations == a_activations);
     REQUIRE_FALSE(a_.log.active);
+    if (onto_panel) {
+        REQUIRE(home_.log.wakes == 1);
+        REQUIRE(home_.log.active);
+        REQUIRE(home_.log.double_activations == 0);
+    }
+}
+
+TEST_CASE_METHOD(SuspendWakeFixture, "A suspended view that goes away is forgotten",
+                 "[nav][suspend_wake]") {
+    auto& nav = NavigationManager::instance();
+
+    SECTION("its widget is deleted or its instance unregistered") {
+        push(overlay_a_);
+        suspend();
+        REQUIRE(nav.suspended_view() == &a_);
+        SECTION("widget deleted") {
+            lv_obj_delete(overlay_a_);
+            overlay_a_ = nullptr;
+        }
+        SECTION("instance unregistered") {
+            nav.unregister_overlay_instance(overlay_a_);
+        }
+        REQUIRE(nav.suspended_view() == nullptr);
+
+        const int a_activations = a_.log.activations;
+        wake();
+        REQUIRE(a_.log.activations == a_activations);
+    }
+    SECTION("the panel instance is replaced") {
+        suspend();
+        REQUIRE(nav.suspended_view() == &home_);
+        nav.register_panel_instance(PanelId::Home, nullptr);
+        REQUIRE(nav.suspended_view() == nullptr);
+        nav.register_panel_instance(PanelId::Home, &home_);
+    }
 }
 
 TEST_CASE_METHOD(SuspendWakeFixture, "A panel switched in under the suspended overlay stays put",
@@ -296,58 +350,6 @@ TEST_CASE_METHOD(SuspendWakeFixture, "A panel switched in under the suspended ov
     wake();
     REQUIRE(a_.log.wakes == 1);
     REQUIRE(a_.log.active);
-}
-
-TEST_CASE_METHOD(SuspendWakeFixture, "The suspended view closed while asleep is not woken",
-                 "[nav][suspend_wake]") {
-    push(overlay_a_);
-    suspend();
-    const int a_activations = a_.log.activations;
-
-    NavigationManager::instance().go_back();
-    drain();
-    REQUIRE_FALSE(a_.log.active);
-    // The close restored Home; asleep, it is suspended again rather than drawing.
-    REQUIRE(home_.log.suspends == 1);
-    REQUIRE_FALSE(home_.log.active);
-
-    wake();
-    REQUIRE(a_.log.activations == a_activations);
-    REQUIRE(home_.log.wakes == 1);
-    REQUIRE(home_.log.active);
-    REQUIRE(home_.log.double_activations == 0);
-}
-
-TEST_CASE_METHOD(SuspendWakeFixture, "Deleting the suspended view's widget forgets the record",
-                 "[nav][suspend_wake]") {
-    auto& nav = NavigationManager::instance();
-    push(overlay_a_);
-    suspend();
-    REQUIRE(nav.suspended_view() == &a_);
-
-    SECTION("widget deleted") {
-        lv_obj_delete(overlay_a_);
-        overlay_a_ = nullptr;
-    }
-    SECTION("instance unregistered") {
-        nav.unregister_overlay_instance(overlay_a_);
-    }
-    REQUIRE(nav.suspended_view() == nullptr);
-
-    const int a_activations = a_.log.activations;
-    wake();
-    REQUIRE(a_.log.activations == a_activations);
-}
-
-TEST_CASE_METHOD(SuspendWakeFixture, "Replacing the suspended panel instance forgets the record",
-                 "[nav][suspend_wake]") {
-    auto& nav = NavigationManager::instance();
-    suspend();
-    REQUIRE(nav.suspended_view() == &home_);
-
-    nav.register_panel_instance(PanelId::Home, nullptr);
-    REQUIRE(nav.suspended_view() == nullptr);
-    nav.register_panel_instance(PanelId::Home, &home_);
 }
 
 TEST_CASE_METHOD(SuspendWakeFixture, "Navigating away still reports NavigateAway",

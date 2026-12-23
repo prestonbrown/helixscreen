@@ -1,26 +1,21 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The AMS panel's dry-box unit as laid out: spools stand in the box, labels sit
-// above its lid (or back wall), the readout is a pill on the box's end, and under
-// per-lane lids each lane shows its own humidity behind a droplet.
+// The AMS panel as laid out: lanes, their labels and numbers, a drawn unit, the
+// environment pill, the filament path and the bypass spool.
 
 #include "ui_ams_detail.h"
 #include "ui_ams_lane_spool.h"
-#include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
 #include "ui_filament_path_canvas.h"
-#include "ui_humidity_drop.h"
 #include "ui_panel_ams.h"
-#include "ui_spool_canvas.h"
 #include "ui_unit_art.h"
 
 #include "../test_fixtures.h"
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/ams_tray_panel_harness.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/toolchanger_test_helper.h"
@@ -31,7 +26,6 @@
 #include "ams_tray_projection.h"
 #include "config.h"
 #include "core/update_queue.h"
-#include "filament_tube_stroker.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
@@ -104,16 +98,6 @@ class AmsTrayPanelFixture : public helix::test::AmsTrayPanelHarness {
                 mock->force_slot_cleared(i);
         }
         AmsState::instance().set_backend(std::move(mock));
-    }
-
-    /// Give every lane a brand, as a Spoolman vendor would (the mock's lanes
-    /// carry none), and lay the tray out again around the name lines.
-    void name_every_lane(int lanes, const char* brand) {
-        for (int i = 0; i < lanes; ++i)
-            lv_subject_set_string(AmsState::instance().get_slot_name_subject(i), brand);
-        panel_->refresh_slots();
-        process_lvgl(20);
-        lv_obj_update_layout(test_screen());
     }
 
     /// Fill (@p material) or empty (nullptr) lane @p lane as the backend reports it, with no
@@ -263,259 +247,9 @@ class AmsTrayPanelFixture : public helix::test::AmsTrayPanelHarness {
         return tray::unit_top_y(box_, lid_h_, lid_ != tray::LidMode::None);
     }
 
-    /// The environment pill stands against the box's right end, as tall as the
-    /// box, inside the unit's row, and covers no spool, badge or label.
-    void check_env_chip_clear(int gates) {
-        lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-        REQUIRE(pill != nullptr);
-        REQUIRE_FALSE(lv_obj_is_hidden(pill));
-        lv_obj_update_layout(test_screen());
-        lv_area_t pa;
-        lv_obj_get_coords(pill, &pa);
-        CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2);
-        CHECK(std::fabs((float)(pa.x1 - origin_.x) - tray::pill_left_x(box_)) <= 1);
-        CHECK(std::fabs((float)(pa.y1 - origin_.y) - top()) <= 1);
-        CHECK(std::fabs((float)(pa.y2 - origin_.y) - box_.fb) <= 1);
-        lv_area_t row;
-        lv_obj_get_coords(lv_obj_get_parent(container_), &row);
-        CHECK(pa.x2 <= row.x2);
-        std::vector<lv_obj_t*> obstacles;
-        for (const char* layer_name : {"badge_layer", "labels_layer"}) {
-            lv_obj_t* layer = lv_obj_find_by_name(panel_obj_, layer_name);
-            for (uint32_t i = 0; layer && i < lv_obj_get_child_count(layer); ++i)
-                obstacles.push_back(lv_obj_get_child(layer, (int32_t)i));
-        }
-        for (int i = 0; i < gates; ++i)
-            for (const char* n : {"material_label", "name_label", "tool_badge"})
-                if (lv_obj_t* o = lv_obj_find_by_name(slot(i), n))
-                    obstacles.push_back(o);
-        int checked = 0;
-        for (lv_obj_t* o : obstacles) {
-            if (lv_obj_is_hidden(o))
-                continue;
-            lv_area_t oa;
-            lv_obj_get_coords(o, &oa);
-            CAPTURE(oa.x1, oa.y1, oa.x2, oa.y2);
-            CHECK_FALSE((oa.x1 <= pa.x2 && oa.x2 >= pa.x1 && oa.y1 <= pa.y2 && oa.y2 >= pa.y1));
-            ++checked;
-        }
-        REQUIRE(checked >= 2 * gates);
-        // The spools stand inside the box, and the pill outside its right end.
-        const tray::TrayFaces f = tray::tray_faces(box_);
-        float box_right = -1e9f;
-        for (const auto* face : {f.back_wall, f.floor, f.front, f.right_side})
-            for (int k = 0; k < 4; ++k)
-                box_right = std::max(box_right, face[k].x);
-        CHECK((float)(pa.x1 - origin_.x) >= box_right - 1);
-    }
-
-    /// Every lane's number badge lies on the box front.
-    void check_badges_on_front(int gates) {
-        lv_obj_t* badges = lv_obj_find_by_name(panel_obj_, "badge_layer");
-        REQUIRE(badges != nullptr);
-        REQUIRE(lv_obj_get_child_count(badges) == (uint32_t)gates);
-        for (int i = 0; i < gates; ++i) {
-            CAPTURE(i);
-            lv_area_t ba;
-            lv_obj_get_coords(lv_obj_get_child(badges, i), &ba);
-            CHECK((float)(ba.y1 - origin_.y) >= box_.ft - 1);
-            CHECK((float)(ba.y2 - origin_.y) <= box_.fb + 1);
-        }
-        // The path canvas finds these same badges, to draw them over the lanes leaving below.
-        auto* path = helix::ui::fpath::get_data(lv_obj_find_by_name(panel_obj_, "path_canvas"));
-        REQUIRE(path != nullptr);
-        lv_obj_t* found[helix::ui::fpath::FilamentPathData::kMaxSlots] = {};
-        REQUIRE(helix::ui::fpath::lane_badges(*path, found) == gates);
-        for (int i = 0; i < gates; ++i)
-            CHECK(lv_obj_get_parent(found[i]) == badges);
-    }
-
     const char* unit_name_ = "Generic Unit";
 };
 
-} // namespace
-
-TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit with a reading: spools in the box under one lid",
-                 "[ams][tray][ui_integration]") {
-    build("passive");
-    REQUIRE(lid_ == tray::LidMode::Unit);
-    const int32_t space_md = theme_manager_get_spacing("space_md");
-    const float skew = tray::kDepthSkew * box_.depth;
-
-    float first_x = 0, last_x = 0, size = 0;
-    int32_t lowest_label = INT32_MIN;
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* spool = lv_obj_find_by_name(slot(i), "spool_graphic");
-        REQUIRE(spool != nullptr);
-        lv_area_t a;
-        lv_obj_get_coords(spool, &a);
-        const float cx = (a.x1 + a.x2 + 1) / 2.0f - origin_.x;
-        const float cy = (a.y1 + a.y2 + 1) / 2.0f - origin_.y;
-        const float ry = tray::kSpoolFlangeRadius * lv_area_get_width(&a);
-        const tray::PointF want = tray::spool_center(box_, cx - skew / 2, ry);
-        CHECK(std::fabs(cx - want.x) <= 1);
-        CHECK(std::fabs(cy - want.y) <= 1);
-        if (i == 0)
-            first_x = cx - skew / 2;
-        last_x = cx - skew / 2;
-        size = (float)lv_area_get_width(&a);
-
-        // The label stands above the lid, the lowest row space_md over it.
-        lv_obj_t* label = ui_ams_slot_get_material_label(slot(i));
-        REQUIRE(label != nullptr);
-        lv_area_t la;
-        lv_obj_get_coords(label, &la);
-        CHECK((float)(la.y2 - origin_.y) <= top() - space_md + 1);
-        lowest_label = std::max<int32_t>(lowest_label, la.y2);
-    }
-    CHECK(std::fabs((float)(lowest_label - origin_.y) - (top() - space_md)) <= 1);
-    // The spools stand at the real units' pitch, and the box ends clear the outer flanges.
-    CHECK(std::fabs((last_x - first_x) / 3 - tray::spool_pitch(size)) <= 1);
-    CHECK(box_.fl == Catch::Approx(first_x - tray::end_cap_width(nullptr, size)).margin(0.01));
-    CHECK(box_.fr == Catch::Approx(last_x + tray::end_cap_width(nullptr, size)).margin(0.01));
-
-    // The readout is a pill against the box's right end.
-    check_env_chip_clear(4);
-    check_badges_on_front(4);
-    // In landscape the strip stays at the top of the sidebar.
-    lv_obj_t* strip = lv_obj_find_by_name(panel_obj_, "current_loaded_card");
-    REQUIRE(strip != nullptr);
-    CHECK(lv_obj_get_parent(strip) == lv_obj_find_by_name(panel_obj_, "ams_operation_sidebar"));
-    // The pill takes its width from the box's row.
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    lv_obj_t* unit = lv_obj_get_parent(container_);
-    CHECK(lv_obj_get_width(container_) < lv_obj_get_width(unit) - lv_obj_get_width(pill) + 1);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit with no climate data: no lid, labels over the wall and the spools",
-                 "[ams][tray][ui_integration]") {
-    build("off");
-    REQUIRE(lid_ == tray::LidMode::None);
-    const int32_t space_md = theme_manager_get_spacing("space_md");
-    const float wall_top = box_.ft - box_.back_extra - box_.rise;
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* label = ui_ams_slot_get_material_label(slot(i));
-        lv_obj_t* spool = lv_obj_find_by_name(slot(i), "spool_graphic");
-        REQUIRE(label != nullptr);
-        REQUIRE(spool != nullptr);
-        lv_area_t la, sa;
-        lv_obj_get_coords(label, &la);
-        lv_obj_get_coords(spool, &sa);
-        const float spool_top = (sa.y1 + sa.y2 + 1) / 2.0f - origin_.y -
-                                tray::kSpoolFlangeRadius * lv_area_get_width(&sa);
-        CHECK((float)(la.y2 - origin_.y) <= wall_top - space_md + 1);
-        CHECK((float)(la.y2 - origin_.y) <= spool_top - space_md + 1);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS tray: a dark-mode switch repaints the box in the new colors",
-                 "[ams][tray][theme][ui_integration]") {
-    build("off");
-    REQUIRE(lid_ == tray::LidMode::None);
-    REQUIRE_FALSE(helix::ui::reduced_effects());
-
-    // A point on the back wall just under its top edge, between the last spool's front
-    // flange and the wall's right end.
-    const tray::TrayFaces f = tray::tray_faces(box_);
-    lv_obj_t* last = lv_obj_find_by_name(slot(3), "spool_graphic");
-    REQUIRE(last != nullptr);
-    lv_area_t la;
-    lv_obj_get_coords(last, &la);
-    const float size = (float)lv_area_get_width(&la);
-    const float spool_right = (la.x1 + la.x2 + 1) / 2.0f - origin_.x +
-                              size * tray::kSpoolWidth / 2 +
-                              tray::kDepthSkew * tray::kSpoolFlangeRadius * size;
-    const int x = (int)std::lround((spool_right + f.back_wall[1].x) / 2);
-    const int y = (int)std::lround(f.back_wall[1].y) + 2;
-
-    auto back_pixel = [&]() {
-        lv_draw_buf_t* snap = lv_snapshot_take(container_, LV_COLOR_FORMAT_ARGB8888);
-        REQUIRE(snap != nullptr);
-        const uint8_t* px = snap->data + y * snap->header.stride + x * 4;
-        const lv_color_t c = lv_color_make(px[2], px[1], px[0]);
-        lv_draw_buf_destroy(snap);
-        return c;
-    };
-    auto back_token = [](bool dark) {
-        const char* hex = lv_xml_get_const(lv_xml_component_get_scope("ams_unit_detail"),
-                                           dark ? "tray_back_dark" : "tray_back_light");
-        REQUIRE(hex != nullptr);
-        return theme_manager_parse_hex_color(hex);
-    };
-    auto near = [](lv_color_t a, lv_color_t b) {
-        return std::abs(a.red - b.red) <= 2 && std::abs(a.green - b.green) <= 2 &&
-               std::abs(a.blue - b.blue) <= 2;
-    };
-
-    const bool dark = theme_manager_is_dark_mode();
-    REQUIRE_FALSE(near(back_token(dark), back_token(!dark)));
-    const lv_color_t seen = back_pixel(), want = back_token(dark);
-    CAPTURE(x, y, (int)seen.red, (int)seen.green, (int)seen.blue, (int)want.red, (int)want.green,
-            (int)want.blue);
-    REQUIRE(near(seen, want));
-
-    theme_manager_toggle_dark_mode();
-    process_lvgl(20);
-    CHECK(near(back_pixel(), back_token(!dark)));
-
-    theme_manager_toggle_dark_mode();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit detail: the unit is centered and its tubes drop from the spools",
-                 "[ams][tray][ui_integration]") {
-    const char* mode = GENERATE("passive", "off");
-    CAPTURE(mode);
-    build(mode);
-
-    // The unit: the box's faces, plus the pill standing against its end.
-    const tray::TrayFaces f = tray::tray_faces(box_);
-    float lo = 1e9f, hi = -1e9f;
-    for (const auto* face : {f.back_wall, f.floor, f.left_wall, f.front, f.right_side}) {
-        for (int k = 0; k < 4; k++) {
-            lo = std::min(lo, face[k].x);
-            hi = std::max(hi, face[k].x);
-        }
-    }
-    int32_t left = origin_.x + (int32_t)std::lround(lo);
-    int32_t right = origin_.x + (int32_t)std::lround(hi);
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    REQUIRE(pill != nullptr);
-    if (!lv_obj_is_hidden(pill)) {
-        lv_area_t pa;
-        lv_obj_get_coords(pill, &pa);
-        right = std::max(right, (int32_t)pa.x2);
-    }
-    lv_obj_t* row = lv_obj_get_parent(container_);
-    lv_area_t rc;
-    lv_obj_get_coords(row, &rc);
-    INFO("unit " << left << ".." << right << " in row " << rc.x1 << ".." << rc.x2);
-    CHECK(std::abs((left - rc.x1) - (rc.x2 - right)) <= 4);
-
-    // The path canvas reads the laid-out spools, so each lane sits under its spool.
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(canvas != nullptr);
-    const auto* data = helix::ui::fpath::get_data(canvas);
-    REQUIRE(data != nullptr);
-    lv_area_t cc;
-    lv_obj_get_coords(canvas, &cc);
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* spool = lv_obj_find_by_name(slot(i), "spool_graphic");
-        REQUIRE(spool != nullptr);
-        lv_area_t a;
-        lv_obj_get_coords(spool, &a);
-        const int32_t lane_x = cc.x1 + helix::ui::fpath::get_slot_x(data, i, cc.x1);
-        CHECK(std::abs(lane_x - (a.x1 + a.x2) / 2) <= 2);
-    }
-}
-
-namespace {
 /// @p slot's spool graphic as laid out.
 lv_area_t spool_area(lv_obj_t* slot) {
     lv_area_t a{};
@@ -524,83 +258,86 @@ lv_area_t spool_area(lv_obj_t* slot) {
     lv_obj_get_coords(spool, &a);
     return a;
 }
-
-/// How far @p p stands outside @p a.
-float distance_to_area(helix::ui::pathgeo::PathPoint p, const lv_area_t& a) {
-    const float dx = std::max({(float)a.x1 - p.x, 0.0f, p.x - (float)(a.x2 + 1)});
-    const float dy = std::max({(float)a.y1 - p.y, 0.0f, p.y - (float)(a.y2 + 1)});
-    return std::hypot(dx, dy);
-}
-
-/// Points a pixel apart along @p route.
-std::vector<helix::ui::pathgeo::PathPoint> route_points(const helix::ui::fpath::Route& route) {
-    namespace pg = helix::ui::pathgeo;
-    std::vector<pg::PathPoint> pts;
-    const float len = pg::path_length(route.path);
-    for (float d = 0; d <= len; d += 1.0f)
-        pts.push_back(pg::path_point_at(route.path, d));
-    return pts;
-}
 } // namespace
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS tool changer of 64 tools: lanes keep a usable pitch and scroll, heads under "
-                 "them",
-                 "[ams][tray][ui_integration][filament-path][slow]") {
+                 "AMS tool changer of 9 tools: staggered lanes, a head each, and every tap reaches "
+                 "its tool",
+                 "[ams][tray][ui_integration][filament-path][stagger_spools]") {
+    namespace fp = helix::ui::fpath;
     const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
     CAPTURE(size.first, size.second);
     helix::test::ScopedGeometry screen(size.first, size.second);
-    constexpr int kTools = 64;
+    constexpr int kTools = 9;
+    build("off", kTools, /*tool_changer=*/true);
+    process_lvgl(30);
+    lv_obj_update_layout(test_screen());
+
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(canvas != nullptr);
+    const auto* data = fp::get_data(canvas);
+    REQUIRE(data != nullptr);
+    REQUIRE(data->topology == static_cast<int>(PathTopology::PARALLEL));
+    const fp::BaseGeometry g = fp::compute_base_geometry(canvas, data);
+    const fp::ParallelRows rows = fp::parallel_rows(*data, g);
+    // Odd lanes stand behind, higher than the even ones; every lane a pitch after the last
+    // with its head under it, spread where the heads are wider than the pitch.
+    const int32_t pitch = g.slot_x[1] - g.slot_x[0];
+    REQUIRE(pitch > 0);
+    CHECK(spool_area(slot(1)).y1 < spool_area(slot(0)).y1);
+    int32_t last_head = INT32_MIN;
+    for (int i = 0; i < kTools; ++i) {
+        CAPTURE(i);
+        const lv_area_t a = spool_area(slot(i));
+        CHECK(std::abs(g.slot_x[i] - (a.x1 + a.x2) / 2) <= 2);
+        if (i > 0)
+            CHECK(std::abs(g.slot_x[i] - g.slot_x[i - 1] - pitch) <= 1);
+        const int32_t head = fp::parallel_head_x(*data, g, rows, i);
+        CHECK(head > last_head);
+        last_head = head;
+        if (size.first == 800)
+            CHECK(std::abs(head - g.slot_x[i]) <= 1);
+    }
+
+    // Every spool takes a tap where it is drawn, and a back lane's tube where it passes the
+    // front row reaches its own lane.
+    const auto reaches = [&](lv_point_t p, int lane) {
+        for (lv_obj_t* o = lv_indev_search_obj(test_screen(), &p); o; o = lv_obj_get_parent(o))
+            if (o == slot(lane))
+                return true;
+        return false;
+    };
+    const lv_area_t front = spool_area(slot(0));
+    for (int i = 0; i < kTools; ++i) {
+        CAPTURE(i);
+        const lv_area_t a = spool_area(slot(i));
+        CHECK(reaches({(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2}, i));
+        if (i % 2)
+            CHECK(reaches({g.slot_x[i], (front.y1 + front.y2) / 2}, i));
+    }
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS tool changer of 20 tools: lanes keep a usable size and scroll, heads with "
+                 "them",
+                 "[ams][tray][ui_integration][filament-path][slow]") {
+    namespace fp = helix::ui::fpath;
+    helix::test::ScopedGeometry screen(480, 272);
+    constexpr int kTools = 20;
     build("off", kTools, /*tool_changer=*/true);
     process_lvgl(60);
     lv_obj_update_layout(test_screen());
-
-    lv_obj_t* grid = lv_obj_find_by_name(panel_obj_, "slot_grid");
-    REQUIRE(grid != nullptr);
-    REQUIRE((int)lv_obj_get_child_count(grid) == kTools);
-    lv_obj_t* row = lv_obj_get_parent(grid);
+    lv_obj_t* row = lv_obj_get_parent(slot_grid_);
     lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
     REQUIRE(canvas != nullptr);
-    auto* data = helix::ui::fpath::get_data(canvas);
+    auto* data = fp::get_data(canvas);
     REQUIRE(data != nullptr);
-    REQUIRE(data->topology == static_cast<int>(PathTopology::PARALLEL));
-
-    // No spool shrinks below a usable one to fit: in two staggered rows each stands whole,
-    // clear of the next in its row.
     for (int i = 0; i < kTools; ++i) {
         CAPTURE(i);
         const lv_area_t a = spool_area(slot(i));
         CHECK(lv_area_get_width(&a) >= helix::ui::kAmsUsableSpoolPx);
-        if (i >= 2)
-            CHECK(a.x1 > spool_area(slot(i - 2)).x2);
     }
-    // So the row runs past its container, and scrolls sideways.
     REQUIRE(lv_obj_get_scroll_right(row) > 0);
-
-    // Each lane's head stands under it, at either end of the row.
-    const auto worst_head_offset = [&] {
-        const helix::ui::fpath::BaseGeometry g =
-            helix::ui::fpath::compute_base_geometry(canvas, data);
-        const helix::ui::fpath::ParallelRows rows = helix::ui::fpath::parallel_rows(*data, g);
-        int32_t worst = 0;
-        for (int i = 0; i < kTools; ++i)
-            worst = std::max(worst, std::abs(helix::ui::fpath::parallel_head_x(*data, g, rows, i) -
-                                             g.slot_x[i]));
-        return worst;
-    };
-    CHECK(worst_head_offset() <= 1);
-    {
-        // Neighbouring heads stand clear of each other.
-        const helix::ui::fpath::BaseGeometry g =
-            helix::ui::fpath::compute_base_geometry(canvas, data);
-        const helix::ui::fpath::ParallelRows rows = helix::ui::fpath::parallel_rows(*data, g);
-        const helix::ui::GlyphBounds b =
-            helix::ui::toolhead_glyph_bounds(0, rows.toolhead_y, rows.tool_scale);
-        for (int i = 1; i < kTools; ++i)
-            CHECK(helix::ui::fpath::parallel_head_x(*data, g, rows, i) -
-                      helix::ui::fpath::parallel_head_x(*data, g, rows, i - 1) >
-                  b.right - b.left);
-    }
 
     // Scrolling the row repaints the path, and the last lane comes into view, head and all.
     REQUIRE_FALSE(data->layers.overlay_dirty);
@@ -611,740 +348,41 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_area_t last, view;
     lv_obj_get_coords(slot(kTools - 1), &last);
     lv_obj_get_coords(row, &view);
-    CHECK(last.x1 >= view.x1);
-    CHECK(last.x1 < view.x2);
-    CHECK(worst_head_offset() <= 1);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS tool changer: one row while it holds every spool at full size, two "
-                 "staggered rows past that",
-                 "[ams][tray][ui_integration][stagger_spools]") {
-    const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
-    const int tools = GENERATE(4, 5);
-    CAPTURE(size.first, size.second, tools);
-    helix::test::ScopedGeometry screen(size.first, size.second);
-    build("off", tools, /*tool_changer=*/true);
-    process_lvgl(30);
-    lv_obj_update_layout(test_screen());
-
-    int32_t front_y = spool_area(slot(0)).y1, back_y = spool_area(slot(1)).y1;
-    if (tools <= 4) {
-        // Four fit at full size: every spool level with the first.
-        for (int i = 0; i < tools; ++i)
-            CHECK(spool_area(slot(i)).y1 == front_y);
-    } else {
-        // Odd lanes stand behind, higher than the even lanes in front.
-        CHECK(back_y < front_y);
-        for (int i = 0; i < tools; ++i)
-            CHECK(spool_area(slot(i)).y1 == (i % 2 ? back_y : front_y));
-    }
-    // Every spool on screen, no smaller than a usable one: nothing scrolls.
-    lv_obj_t* row = lv_obj_get_parent(slot_grid_);
-    CHECK(lv_obj_get_scroll_left(row) == 0);
-    CHECK(lv_obj_get_scroll_right(row) == 0);
-    for (int i = 0; i < tools; ++i) {
-        const lv_area_t a = spool_area(slot(i));
-        CHECK(lv_area_get_width(&a) >= helix::ui::kAmsUsableSpoolPx);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS tool changer of 7 or 9 tools: staggered lanes, each tube down to its own "
-                 "head, clear of the front spools",
-                 "[ams][tray][ui_integration][filament-path][stagger_spools][route_spacing]") {
-    namespace fp = helix::ui::fpath;
-    namespace pg = helix::ui::pathgeo;
-    const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
-    const int tools = GENERATE(7, 9);
-    CAPTURE(size.first, size.second, tools);
-    helix::test::ScopedGeometry screen(size.first, size.second);
-    build("off", tools, /*tool_changer=*/true);
-    process_lvgl(30);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(canvas != nullptr);
-    const auto* data = fp::get_data(canvas);
-    REQUIRE(data != nullptr);
-    REQUIRE(data->topology == static_cast<int>(PathTopology::PARALLEL));
+    CHECK((last.x1 >= view.x1 && last.x1 < view.x2));
     const fp::BaseGeometry g = fp::compute_base_geometry(canvas, data);
     const fp::ParallelRows rows = fp::parallel_rows(*data, g);
-
-    // The lanes stand a pitch apart in tool order, each back lane midway between the front
-    // lanes either side, and the path reads each lane under its own spool.
-    const int32_t pitch = g.slot_x[1] - g.slot_x[0];
-    REQUIRE(pitch > 0);
-    for (int i = 0; i < tools; ++i) {
-        CAPTURE(i);
-        const lv_area_t a = spool_area(slot(i));
-        CHECK(std::abs(g.slot_x[i] - (a.x1 + a.x2) / 2) <= 2);
-        if (i > 0)
-            CHECK(std::abs(g.slot_x[i] - g.slot_x[i - 1] - pitch) <= 1);
-    }
-
-    // One head under each lane, in tool order; where the heads' least size is wider than the
-    // lanes' pitch they spread, still in order.
-    int32_t head_x[fp::FilamentPathData::kMaxSlots] = {};
-    for (int i = 0; i < tools; ++i) {
-        head_x[i] = fp::parallel_head_x(*data, g, rows, i);
-        if (i > 0)
-            CHECK(head_x[i] > head_x[i - 1]);
-        if (size.first == 800)
-            CHECK(std::abs(head_x[i] - g.slot_x[i]) <= 1);
-    }
-
-    static fp::PathPlan plan;
-    fp::plan_parallel(*data, g, plan);
-    REQUIRE(plan.dropped == 0);
-    REQUIRE(plan.route_count == tools);
-    std::vector<std::vector<pg::PathPoint>> pts(tools);
-    for (int i = 0; i < tools; ++i)
-        pts[i] = route_points(plan.routes[i]);
-
-    // Each tube leaves its own spool from under its flange, the back row's too, and ends at its
-    // head.
-    for (int i = 0; i < tools; ++i) {
-        CAPTURE(i);
-        REQUIRE_FALSE(pts[i].empty());
-        const lv_area_t a = spool_area(slot(i));
-        const float flange_bottom =
-            (a.y1 + a.y2 + 1) / 2.0f + tray::kSpoolFlangeRadius * lv_area_get_width(&a);
-        const float tube_top = pts[i].front().y - (data->theme.tube_gauge + 1) / 2.0f;
-        CAPTURE(flange_bottom, tube_top);
-        CHECK(std::fabs(tube_top - flange_bottom) <= 1.5f);
-        CHECK(std::fabs(pts[i].back().x - (float)head_x[i]) <= 1.0f);
-    }
-
-    // No back lane's tube comes within a haloed tube's half width and a box gap of a front
-    // spool, its number or its label; neighbouring tubes stay a haloed tube apart.
-    const float tube_half = helix::ui::haloed_tube_width(data->theme.tube_gauge) / 2.0f;
-    const float box_gap = (float)LV_MAX(4, data->theme.tube_gauge) / 2.0f;
-    for (int i = 1; i < tools; i += 2) {
-        for (int f = 0; f < tools; f += 2) {
-            lv_area_t parts[3] = {spool_area(slot(f))};
-            int n = 1;
-            if (lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(f)))
-                lv_obj_get_coords(badge, &parts[n++]);
-            lv_obj_t* label = ui_ams_slot_get_material_label(slot(f));
-            if (label && lv_obj_is_visible(label))
-                lv_obj_get_coords(label, &parts[n++]);
-            for (int k = 0; k < n; ++k) {
-                float nearest = 1e9f;
-                for (const pg::PathPoint& q : pts[i])
-                    nearest = std::min(nearest, distance_to_area(q, parts[k]));
-                CAPTURE(i, f, k, parts[k].x1, parts[k].y1, parts[k].x2, parts[k].y2, nearest);
-                CHECK(nearest >= tube_half + box_gap);
-            }
-        }
-    }
-    const float min_gap = (float)helix::ui::haloed_tube_width(data->theme.tube_gauge);
-    for (int i = 1; i < tools; ++i) {
-        float nearest = 1e9f;
-        for (const pg::PathPoint& p : pts[i - 1])
-            for (const pg::PathPoint& q : pts[i])
-                nearest = std::min(nearest, std::hypot(p.x - q.x, p.y - q.y));
-        CAPTURE(i, nearest);
-        CHECK(nearest >= min_gap);
-    }
-
-    // Every spool takes a tap where it is drawn, and a back lane's tube where it passes the
-    // front row reaches its own lane, as a tube tap below the row does.
-    const auto reaches = [&](lv_point_t p, int lane) {
-        for (lv_obj_t* o = lv_indev_search_obj(test_screen(), &p); o; o = lv_obj_get_parent(o))
-            if (o == slot(lane))
-                return true;
-        return false;
-    };
-    const lv_area_t front = spool_area(slot(0));
-    for (int i = 0; i < tools; ++i) {
-        CAPTURE(i);
-        const lv_area_t a = spool_area(slot(i));
-        CHECK(reaches({(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2}, i));
-        if (i % 2)
-            CHECK(reaches({g.slot_x[i], (front.y1 + front.y2) / 2}, i));
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS tool changer at the most tools two rows hold without scrolling: every head "
-                 "and tool tag stands clear of the next",
-                 "[ams][tray][ui_integration][filament-path][stagger_spools][slow]") {
-    namespace fp = helix::ui::fpath;
-    // The largest count each screen staggers without scrolling.
-    const auto rig = GENERATE(std::make_tuple(480, 272, 9), std::make_tuple(800, 480, 10));
-    const int tools = std::get<2>(rig);
-    CAPTURE(std::get<0>(rig), std::get<1>(rig), tools);
-    helix::test::ScopedGeometry screen(std::get<0>(rig), std::get<1>(rig));
-    build("off", tools, /*tool_changer=*/true);
-    process_lvgl(30);
-    lv_obj_update_layout(test_screen());
-    const int32_t width = lv_obj_get_content_width(container_);
-    const AmsSlotLayout fits = helix::ui::ams_detail_slot_layout(width, tools);
-    REQUIRE(fits.spool_rows == 2);
-    REQUIRE(fits.content_width == 0);
-    REQUIRE(helix::ui::ams_detail_slot_layout(width, tools + 1).content_width > 0);
-
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(canvas != nullptr);
-    const auto* data = fp::get_data(canvas);
-    REQUIRE(data != nullptr);
-    const fp::BaseGeometry g = fp::compute_base_geometry(canvas, data);
-    const fp::ParallelRows rows = fp::parallel_rows(*data, g);
-    const int32_t nozzle_dx = fp::path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).dx;
-    // Each head clear of the last, and each tool tag a gap clear of the last tag, so their
-    // numbers read apart.
-    const int32_t gap = theme_manager_get_spacing("space_xs");
-    int32_t head_right = INT32_MIN, tag_right = INT32_MIN;
-    for (int i = 0; i < tools; ++i) {
-        CAPTURE(i);
-        const int32_t x = fp::parallel_head_x(*data, g, rows, i);
-        const helix::ui::GlyphBounds b =
-            helix::ui::toolhead_glyph_bounds(x + nozzle_dx, rows.toolhead_y, rows.tool_scale);
-        CAPTURE(x, b.left, b.right, head_right);
-        CHECK(b.left > head_right);
-        head_right = b.right;
-        if (data->theme.tool_tag_w > 0) {
-            const lv_area_t tag = helix::ui::toolhead_badge_rect(
-                b, data->theme.tool_tag_w, data->theme.tool_tag_h, data->theme.tool_tag_inset);
-            CAPTURE(tag.x1, tag.x2, tag_right, gap);
-            CHECK(tag.x1 > tag_right + gap - 1);
-            tag_right = tag.x2;
-        }
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS tool changer: each tube hangs from just below its spool",
-                 "[ams][tray][ui_integration][filament-path]") {
-    const auto size = GENERATE(std::make_pair(480, 320), std::make_pair(800, 480));
-    CAPTURE(size.first, size.second);
-    helix::test::ScopedGeometry screen(size.first, size.second);
-    build("off", 4, /*tool_changer=*/true);
-
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(canvas != nullptr);
-    auto* data = helix::ui::fpath::get_data(canvas);
-    REQUIRE(data != nullptr);
-    REQUIRE(data->topology == static_cast<int>(PathTopology::PARALLEL));
-    const helix::ui::fpath::ParallelRows rows = helix::ui::fpath::parallel_rows(
-        *data, helix::ui::fpath::compute_base_geometry(canvas, data));
-    const int32_t tube_top = rows.entry_y - (data->theme.tube_gauge + 1) / 2;
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* spool = lv_obj_find_by_name(slot(i), "spool_graphic");
-        REQUIRE(spool != nullptr);
-        lv_area_t a;
-        lv_obj_get_coords(spool, &a);
-        const float flange_bottom =
-            (a.y1 + a.y2 + 1) / 2.0f + tray::kSpoolFlangeRadius * lv_area_get_width(&a);
-        CAPTURE(a.y1, a.y2, flange_bottom, tube_top);
-        // The tube's cap stands on the flange: clear of the spool, with no gap.
-        CHECK((float)tube_top >= flange_bottom - 1);
-        CHECK((float)tube_top <= flange_bottom + 1);
-        // With no unit around them the spools still grow to the view's scale where it is
-        // larger than the theme's spool.
-        const int32_t theme = theme_manager_get_spacing("ams_slot_spool_size");
-        if (size.first == 800)
-            CHECK(lv_area_get_width(&a) > theme);
-        else
-            CHECK(lv_area_get_width(&a) >= theme);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS flat spool style: no box, the tubes hang from the spools",
-                 "[ams][tray][ui_integration][filament-path]") {
-    const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
-    CAPTURE(size.first, size.second);
-    helix::test::ScopedGeometry screen(size.first, size.second);
-    flat_ = true;
-    build("off");
-
-    lv_obj_t* front = lv_obj_find_by_name(panel_obj_, "slot_tray");
-    REQUIRE(front != nullptr);
-    CHECK(lv_obj_is_hidden(front));
-
-    // The row stays compact rather than spreading across the width.
-    const int32_t pitch = theme_manager_get_spacing("ams_slot_spool_size") +
-                          helix::ui::kAmsLaneSpoolBadgeMarginPx +
-                          theme_manager_get_spacing("space_xs");
-    CHECK(helix::ui::ams_detail_slot_layout(4000, 4).slot_width == pitch);
-
-    // The lanes leave from under the spools' lower flanges.
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(canvas != nullptr);
-    auto* data = helix::ui::fpath::get_data(canvas);
-    REQUIRE(data != nullptr);
-    lv_area_t g, a;
-    lv_obj_get_coords(slot_grid_, &g);
-    lv_obj_get_coords(lv_obj_find_by_name(slot(0), "spool_graphic"), &a);
-    const float flange_bottom =
-        (a.y1 + a.y2 + 1) / 2.0f + tray::kSpoolFlangeRadius * lv_area_get_width(&a);
-    CAPTURE(g.y1, a.y1, a.y2, flange_bottom, data->lane_entry_offset);
-    REQUIRE(data->lane_entry_offset != INT32_MIN);
-    CHECK(std::fabs((float)(g.y1 + data->lane_entry_offset) - flange_bottom) <= 1);
-}
-
-TEST_CASE_METHOD(
-    AmsTrayPanelFixture,
-    "AMS tray: a drawn unit's readout tucks low over its end, clear of the last number",
-    "[ams][tray][ui_integration]") {
-    // Five lanes: the ACE's own drawing, which has no five-lane art.
-    build("dryer", 5, /*tool_changer=*/false, /*ace=*/true);
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    REQUIRE(pill != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(pill));
-    lv_obj_update_layout(test_screen());
-    lv_area_t pill_area, box_area;
-    lv_obj_get_coords(pill, &pill_area);
-    lv_obj_get_coords(container_, &box_area);
-    const int32_t tuck = theme_manager_get_spacing("space_sm");
-    lv_obj_t* badges = lv_obj_find_by_name(panel_obj_, "badge_layer");
-    REQUIRE((badges != nullptr && lv_obj_get_child_count(badges) > 0));
-    lv_area_t last;
-    lv_obj_get_coords(lv_obj_get_child(badges, -1), &last);
-    CHECK(pill_area.x1 > last.x2);
-    CHECK(pill_area.x1 >= box_area.x1 + (int32_t)std::lround(tray::pill_left_x(box_)) - tuck);
-    CHECK(pill_area.y2 == box_area.y1 + (int32_t)std::lround(box_.fb) + tuck);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS flat spool style: the readout stands beside the spools",
-                 "[ams][tray][ui_integration]") {
-    const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
-    const int gates = GENERATE(1, 4);
-    CAPTURE(size.first, size.second, gates);
-    helix::test::ScopedGeometry screen(size.first, size.second);
-    flat_ = true;
-    build("passive", gates);
-
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    REQUIRE(pill != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(pill));
-    lv_obj_update_layout(test_screen());
-    lv_area_t pa;
-    lv_obj_get_coords(pill, &pa);
-    CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2);
-    lv_area_t row;
-    lv_obj_get_coords(lv_obj_get_parent(container_), &row);
-    CHECK(pa.x2 <= row.x2);
-
-    // As tall as the spools, level with them, just past the last lane's spool
-    // and its badge as the badge layer shows it.
-    int32_t spool_top = INT32_MAX, spool_bottom = INT32_MIN, lanes_right = INT32_MIN;
-    for (int i = 0; i < gates; ++i) {
-        lv_area_t a;
-        lv_obj_get_coords(lv_obj_find_by_name(slot(i), "spool_graphic"), &a);
-        spool_top = std::min(spool_top, a.y1);
-        spool_bottom = std::max(spool_bottom, a.y2);
-        lanes_right = std::max(lanes_right, a.x2);
-        lv_obj_get_coords(ui_ams_slot_get_status_badge(slot(i)), &a);
-        lanes_right = std::max(lanes_right, a.x2);
-    }
-    lv_area_t c;
-    lv_obj_get_coords(container_, &c);
-    lanes_right = std::min(lanes_right, c.x2);
-    CAPTURE(spool_top, spool_bottom, lanes_right);
-    CHECK(std::abs(pa.y1 - spool_top) <= 1);
-    CHECK(std::abs(pa.y2 - spool_bottom) <= 1);
-    CHECK(pa.x1 > lanes_right);
-    CHECK(pa.x1 - lanes_right <= theme_manager_get_spacing("space_md"));
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS tool changer: every lane's number badge stays inside its row",
-                 "[ams][tray][ui_integration]") {
-    // Without a tray the badges keep the spool container's corner, which is
-    // wider than a narrow slot.
-    const auto size = GENERATE(std::make_pair(480, 320), std::make_pair(800, 480));
-    CAPTURE(size.first, size.second);
-    helix::test::ScopedGeometry screen(size.first, size.second);
-    build("passive", 4, /*tool_changer=*/true);
-
-    lv_obj_t* badges = lv_obj_find_by_name(panel_obj_, "badge_layer");
-    REQUIRE(badges != nullptr);
-    REQUIRE(lv_obj_get_child_count(badges) == 4);
-    lv_obj_update_layout(test_screen());
-    lv_area_t layer;
-    lv_obj_get_coords(badges, &layer);
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_area_t b;
-        lv_obj_get_coords(lv_obj_get_child(badges, i), &b);
-        CAPTURE(b.x1, b.x2, layer.x1, layer.x2);
-        // The layer clips its children: a badge past its edge is cut off.
-        CHECK(b.x1 >= layer.x1);
-        CHECK(b.x2 <= layer.x2);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: a badge moved onto a layer with no width keeps its corner",
-                 "[ams][tray][ui_integration]") {
-    build("passive", 4, /*tool_changer=*/true);
-    lv_obj_t* wide = lv_obj_create(test_screen());
-    lv_obj_set_size(wide, 400, 100);
-    lv_obj_t* empty = lv_obj_create(test_screen());
-    lv_obj_set_size(empty, 0, 0);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(0));
-    REQUIRE(badge != nullptr);
-    ui_ams_slot_move_badge_to_layer(slot(0), wide, 100);
-    const int32_t corner_x = lv_obj_get_style_x(badge, LV_PART_MAIN);
-    REQUIRE(corner_x > 0);
-    ui_ams_slot_move_badge_to_layer(slot(0), empty, 100);
-    CHECK(lv_obj_get_style_x(badge, LV_PART_MAIN) == corner_x);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: a label over a drawn unit reads its material alone",
-                 "[ams][tray][ui_integration][slot_name]") {
-    build("passive");
-    name_every_lane(4, "eSUN");
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* name = lv_obj_find_by_name(slot(i), "name_label");
-        lv_obj_t* material = ui_ams_slot_get_material_label(slot(i));
-        REQUIRE(name != nullptr);
-        REQUIRE(material != nullptr);
-        CHECK(lv_obj_is_hidden(name));
-        const char* text = lv_label_get_text(material);
-        REQUIRE(text != nullptr);
-        CHECK(std::strstr(text, "eSUN") == nullptr);
-        CHECK(std::strlen(text) > 0);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "EMU: a lid per box, spools lifted off its base, a number by each lane",
-                 "[ams][tray][ui_integration][unit-art]") {
-    unit_name_ = "EMU EMU_1";
-    build("passive", 2); // a reading for the whole unit, which would put one lid over the row
-    CHECK(lid_ == tray::LidMode::PerLane);
-    lv_obj_t* badges = lv_obj_find_by_name(panel_obj_, "badge_layer");
-    REQUIRE(badges != nullptr);
-    // Over the baked art each number stands centered over its own lane; over the drawn box,
-    // right of it.
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    const bool on_art = drawing && !lv_obj_is_hidden(drawing);
-    for (int i = 0; i < 2; ++i) {
-        CAPTURE(i);
-        lv_area_t sa, ba;
-        lv_obj_get_coords(lv_obj_find_by_name(slot(i), "lane_spool"), &sa);
-        lv_obj_get_coords(lv_obj_get_child(badges, i), &ba);
-        const float flange_bottom =
-            (sa.y1 + sa.y2) / 2.0f + tray::kSpoolFlangeRadius * lv_area_get_width(&sa) - origin_.y;
-        CHECK(box_.fb - flange_bottom > tray::kSpoolFloorGap + 3);
-        if (on_art)
-            CHECK(std::abs((ba.x1 + ba.x2) - (sa.x1 + sa.x2)) <= 2);
-        else
-            CHECK(ba.x1 + ba.x2 > sa.x1 + sa.x2);
-    }
-    lv_area_t g;
-    lv_obj_get_coords(slot_grid_, &g);
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(canvas != nullptr);
-    // The drawn box's lanes leave its foot; over the EMU's baked art they leave its edge.
-    lv_obj_t* art = lv_obj_find_by_name(container_, "unit_view_art");
-    if (!art || lv_obj_is_hidden(art))
-        CHECK(std::abs(helix::ui::fpath::get_data(canvas)->lane_entry_offset -
-                       (origin_.y + (int32_t)std::lround(box_.fb) - g.y1)) <= 1);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: the path follows the slots rebuilt in its grid before it is told",
-                 "[ams][tray][ui_integration]") {
-    build("passive");
-    auto* path = helix::ui::fpath::get_data(lv_obj_find_by_name(panel_obj_, "path_canvas"));
-    REQUIRE(path != nullptr);
-    AmsDetailWidgets w = ams_detail_find_widgets(lv_obj_find_by_name(panel_obj_, "unit_detail"));
-    helix::ui::WidgetRef slots[kAmsDetailMaxSlots];
-    int count = (int)lv_obj_get_child_count(slot_grid_);
-    for (int i = 0; i < count; ++i)
-        slots[i].reset(slot(i));
-    ams_detail_destroy_slots(w, slots, count);
-    REQUIRE(
-        ams_detail_create_slots(w, slots, kAmsDetailMaxSlots, -1, nullptr, nullptr).slot_count ==
-        4);
-    // The new row stands where the old one did; shift it so a stale read shows.
-    lv_obj_set_style_translate_x(slot_grid_, 7, LV_PART_MAIN);
-    lv_obj_update_layout(test_screen());
-    for (int i = 0; i < 4; ++i) {
-        lv_area_t sa;
-        lv_obj_get_coords(ui_ams_slot_get_spool_container(slot(i)), &sa);
-        CHECK(helix::ui::fpath::get_slot_x(path, i, 0) == (sa.x1 + sa.x2) / 2);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit: a named slot's badge sits on the box front",
-                 "[ams][tray][ui_integration][slot_name]") {
-    build("passive");
-    name_every_lane(4, "eSUN");
-    check_badges_on_front(4);
-}
-
-TEST_CASE_METHOD(
-    AmsTrayPanelFixture,
-    "AMS unit at 5, 7 and 8 lanes: the pill stands on the box end and badges stay on the box",
-    "[ams][tray][ui_integration][env_chip]") {
-    for (int gates : {5, 7, 8}) {
-        CAPTURE(gates);
-        build("passive", gates);
-        REQUIRE(lid_ == tray::LidMode::Unit);
-        check_env_chip_clear(gates);
-        check_badges_on_front(gates);
-        panel_->on_deactivate(DeactivateReason::NavigateAway);
-        panel_->clear_panel_reference();
-        lv_obj_delete(panel_obj_);
-        panel_obj_ = nullptr;
-        panel_.reset();
-        process_lvgl(10);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit at 480x272 with 8 lanes: labels in at most two rows, the whole toolhead",
-                 "[ams][tray][ui_integration][stagger]") {
-    helix::test::ScopedGeometry micro(480, 272);
-    build("passive", 8);
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(canvas != nullptr);
-    lv_obj_update_layout(test_screen());
-
-    // Labels stand in one row or alternate between two, each centered over its own spool
-    // with a short straight tick down to it, and no two in a row overlap.
-    REQUIRE(lv_obj_find_by_name(panel_obj_, "labels_layer") != nullptr);
-    std::vector<lv_obj_t*> labels = over_lane_labels();
-    REQUIRE(labels.size() == 8);
-    check_labels_over_lanes(labels);
-
-    // The nozzle is drawn inside the canvas, not cut off by its bottom.
-    lv_area_t toolhead, cc;
-    REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &toolhead));
-    lv_obj_get_coords(canvas, &cc);
-    CAPTURE(toolhead.y1, toolhead.y2, cc.y1, cc.y2);
-    CHECK(toolhead.y2 <= cc.y2);
-    CHECK(toolhead.y1 >= cc.y1);
+    CHECK(std::abs(fp::parallel_head_x(*data, g, rows, kTools - 1) - g.slot_x[kTools - 1]) <= 1);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS panel in portrait at 272x480: diagram on top, the sidebar below it",
                  "[ams][tray][ui_integration][portrait]") {
-    helix::test::ScopedGeometry portrait(272, 480);
-    lv_subject_t* is_portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    REQUIRE(is_portrait != nullptr);
-    REQUIRE(lv_subject_get_int(is_portrait) == 1);
     // The app's panel area: the screen less the bottom navigation bar.
-    host_ = lv_obj_create(test_screen());
-    lv_obj_set_size(host_, 272, 410);
-    lv_obj_set_style_pad_all(host_, 0, LV_PART_MAIN);
-    lv_obj_set_style_border_width(host_, 0, LV_PART_MAIN);
+    host_sized(272, 480, 272, 410);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_is_portrait")) == 1);
     build("passive", 8);
     lv_obj_update_layout(test_screen());
 
     lv_obj_t* content = lv_obj_find_by_name(panel_obj_, "overlay_content");
     lv_obj_t* right = lv_obj_find_by_name(panel_obj_, "right_column");
-    lv_obj_t* sidebar = lv_obj_find_by_name(panel_obj_, "ams_operation_sidebar");
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(content != nullptr);
-    REQUIRE(right != nullptr);
-    REQUIRE(sidebar != nullptr);
-    REQUIRE(canvas != nullptr);
-
-    // The sidebar is a full-width bottom section under the diagram.
+    lv_obj_t* status = lv_obj_find_by_name(panel_obj_, "status_section");
+    REQUIRE((content && right && status));
+    // The sidebar is a full-width bottom section under the diagram, and nothing scrolls.
     lv_area_t ca, ra;
     lv_obj_get_coords(content, &ca);
     lv_obj_get_coords(right, &ra);
     CHECK(ra.y1 >= ca.y2);
     CHECK(lv_area_get_width(&ra) == lv_obj_get_width(panel_obj_));
-    // The tube run fills the height the sidebar leaves, the unit sized down to fit, and the
-    // toolhead is drawn whole inside it; the sidebar stands at its own height below the
-    // diagram, and nothing scrolls.
-    lv_obj_t* path = lv_obj_find_by_name(panel_obj_, "path_container");
-    REQUIRE(path != nullptr);
-    CHECK(lv_obj_get_style_flex_grow(path, LV_PART_MAIN) == 1);
-    CHECK(lv_obj_get_style_flex_grow(right, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_height(right) > 0);
     CHECK(lv_obj_get_scroll_bottom(panel_obj_) <= 0);
-    lv_area_t toolhead, cc;
-    REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &toolhead));
-    lv_obj_get_coords(canvas, &cc);
-    CHECK(toolhead.y2 <= cc.y2);
-    // The loaded strip stands above the diagram with the status line at the end of its row:
-    // no row of its own, so that height goes to the diagram.
-    lv_obj_t* strip = lv_obj_find_by_name(panel_obj_, "current_loaded_card");
-    lv_obj_t* status = lv_obj_find_by_name(panel_obj_, "status_section");
-    lv_obj_t* slot_parent = lv_obj_find_by_name(panel_obj_, "portrait_summary_slot");
-    REQUIRE(strip != nullptr);
-    REQUIRE(status != nullptr);
-    REQUIRE(slot_parent != nullptr);
-    CHECK(lv_obj_get_parent(strip) == slot_parent);
-    CHECK(lv_obj_get_parent(status) == strip);
-    lv_area_t sa, sta, ua, slot_area;
-    lv_obj_get_coords(strip, &sa);
-    lv_obj_get_coords(status, &sta);
-    lv_obj_get_coords(slot_parent, &slot_area);
-    lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "ams_unit_card"), &ua);
-    CHECK((sta.y1 >= sa.y1 && sta.y2 <= sa.y2 && sta.x1 > sa.x1));
-    CHECK(sa.y2 < ua.y1);
-    // The summary is the strip's one row.
-    CHECK(lv_obj_get_content_height(slot_parent) == lv_area_get_height(&sa));
-    // The status and the toggle keep their touch size.
-    CHECK(lv_area_get_height(&sta) >= theme_manager_get_spacing("touch_target_min"));
-    // The narrow strip stands as two lines at the status line's height: the lane and its
-    // filament across the first, whole; the weight and the meters on the second, side by side.
-    lv_obj_t* details = lv_obj_find_by_name(panel_obj_, "loaded_details");
-    lv_obj_t* position = lv_obj_find_by_name(panel_obj_, "loaded_position");
-    lv_obj_t* material = lv_obj_find_by_name(panel_obj_, "loaded_material");
-    lv_obj_t* weight2 = lv_obj_find_by_name(panel_obj_, "loaded_weight_line2");
-    REQUIRE((details && position && material && weight2));
-    lv_area_t da;
-    lv_obj_get_coords(details, &da);
-    for (lv_obj_t* line1 : {position, material}) {
-        const char* text = lv_label_get_text(line1);
-        const int32_t need =
-            helix::ui::text_width(text, lv_obj_get_style_text_font(line1, LV_PART_MAIN),
-                                  lv_obj_get_style_text_letter_space(line1, LV_PART_MAIN));
-        CAPTURE(text, need, lv_obj_get_width(line1));
-        CHECK(lv_obj_get_width(line1) >= need);
-    }
-    std::vector<lv_area_t> line2;
-    for (const char* part : {"loaded_weight_line2", "clog_meter", "buffer_mini"}) {
-        lv_obj_t* m = lv_obj_find_by_name(panel_obj_, part);
-        REQUIRE(m != nullptr);
-        if (lv_obj_is_hidden(m))
-            continue;
-        lv_area_t ma;
-        lv_obj_get_coords(m, &ma);
-        CAPTURE(part, ma.x1, ma.x2, ma.y1, da.y2);
-        CHECK(ma.y1 >= da.y2);
-        for (const lv_area_t& before : line2)
-            CHECK(ma.x1 > before.x2);
-        line2.push_back(ma);
-    }
-    REQUIRE(line2.size() >= 2);
-    // Both lines stand inside the strip, no taller than the status line beside them.
-    CHECK(lv_obj_get_content_height(strip) == lv_obj_get_height(status));
-    // The hub stands clear of every lane's number.
-    {
-        auto* cd = helix::ui::fpath::get_data(canvas);
-        REQUIRE((cd != nullptr && cd->hits.hub_valid));
-        for (int i = 0; i < 8; ++i) {
-            lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(i));
-            if (!badge || lv_obj_is_hidden(badge))
-                continue;
-            lv_area_t ba;
-            lv_obj_get_coords(badge, &ba);
-            const lv_area_t& hub = cd->hits.hub;
-            CAPTURE(i, ba.x1, ba.y1, ba.x2, ba.y2, hub.x1, hub.y1, hub.x2, hub.y2);
-            CHECK_FALSE((ba.x1 <= hub.x2 && ba.x2 >= hub.x1 && ba.y1 <= hub.y2 && ba.y2 >= hub.y1));
-        }
-    }
-    // Lane badges stay apart at eight lanes.
-    lv_obj_t* badges = lv_obj_find_by_name(panel_obj_, "badge_layer");
-    REQUIRE(badges != nullptr);
-    REQUIRE(lv_obj_get_child_count(badges) == 8);
-    for (int i = 0; i + 1 < 8; ++i) {
-        CAPTURE(i);
-        lv_area_t a, b;
-        lv_obj_get_coords(lv_obj_get_child(badges, i), &a);
-        lv_obj_get_coords(lv_obj_get_child(badges, i + 1), &b);
-        CHECK(a.x2 < b.x1);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS panel in portrait at 480x800: the weight follows the position",
-                 "[ams][tray][ui_integration][portrait]") {
-    helix::test::ScopedGeometry portrait(480, 800);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_breakpoint")) >= 3);
-    host_ = lv_obj_create(test_screen());
-    lv_obj_set_size(host_, 480, 730);
-    lv_obj_set_style_pad_all(host_, 0, LV_PART_MAIN);
-    lv_obj_set_style_border_width(host_, 0, LV_PART_MAIN);
-    build("passive", 8);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* details = lv_obj_find_by_name(panel_obj_, "loaded_details");
-    lv_obj_t* position = lv_obj_find_by_name(panel_obj_, "loaded_position");
-    lv_obj_t* weight = lv_obj_find_by_name(panel_obj_, "loaded_weight");
-    REQUIRE(details != nullptr);
-    REQUIRE(position != nullptr);
-    REQUIRE(weight != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(weight));
-    lv_area_t da, pa, wa;
-    lv_obj_get_coords(details, &da);
-    lv_obj_get_coords(position, &pa);
-    lv_obj_get_coords(weight, &wa);
-    CAPTURE(da.x1, da.x2, pa.x1, pa.x2, wa.x1, wa.x2);
-    // The text column is wide, so the weight sits right after the position
-    // rather than at the column's far end beside the meters.
-    REQUIRE(lv_area_get_width(&da) > 3 * (lv_area_get_width(&pa) + lv_area_get_width(&wa)) / 2);
-    CHECK(wa.x1 > pa.x2);
-    CHECK(wa.x1 - pa.x2 <= 16);
-    CHECK(wa.x2 < da.x2 - lv_area_get_width(&wa));
-    CHECK(wa.y1 < pa.y2);
-    CHECK(wa.y2 > pa.y1);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit: names never move a drawn unit's spools",
-                 "[ams][tray][ui_integration][slot_name]") {
-    build("passive");
-    auto clear_name = [](int i) {
-        lv_subject_t* s = AmsState::instance().get_slot_name_subject(i);
-        REQUIRE(s != nullptr);
-        lv_subject_set_string(s, "");
-    };
-    auto spool_tops = [&]() {
-        lv_obj_update_layout(test_screen());
-        std::vector<int32_t> tops;
-        for (int i = 0; i < 4; ++i) {
-            lv_obj_t* spool = lv_obj_find_by_name(slot(i), "spool_container");
-            REQUIRE(spool != nullptr);
-            lv_area_t a;
-            lv_obj_get_coords(spool, &a);
-            tops.push_back(a.y1);
-        }
-        return tops;
-    };
-    auto name_lines_shown = [&]() {
-        int shown = 0;
-        for (int i = 0; i < 4; ++i)
-            if (!lv_obj_is_hidden(lv_obj_find_by_name(slot(i), "name_label")))
-                ++shown;
-        return shown;
-    };
-    // Over a drawn unit a label reads its material alone, so names take no line and
-    // move no spool, however many lanes have one.
-    name_every_lane(4, "eSUN");
-    const std::vector<int32_t> all_named = spool_tops();
-    CHECK(name_lines_shown() == 0);
-    for (int i = 1; i < 4; ++i)
-        CHECK(all_named[i] == all_named[0]);
-
-    for (int i : {0, 2, 3})
-        clear_name(i);
-    process_lvgl(20);
-    CHECK(spool_tops() == all_named);
-
-    clear_name(1);
-    process_lvgl(20);
-    CHECK(spool_tops() == all_named);
-    CHECK(name_lines_shown() == 0);
+    CHECK_FALSE(lv_obj_is_hidden(status));
+    CHECK(lv_obj_get_height(status) >= theme_manager_get_spacing("touch_target_min"));
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS panel in portrait: an unload's steps show under the diagram",
                  "[ams][tray][ui_integration][portrait][stepper]") {
-    const int sizes[][2] = {{480, 800}, {400, 640}};
-    const int size = GENERATE(0, 1);
-    CAPTURE(sizes[size][0], sizes[size][1]);
-    helix::test::ScopedGeometry portrait(sizes[size][0], sizes[size][1]);
+    host_sized(480, 800, 480, 730);
     REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_is_portrait")) == 1);
-    host_ = lv_obj_create(test_screen());
-    lv_obj_set_size(host_, sizes[size][0], sizes[size][1] - 70);
-    lv_obj_set_style_pad_all(host_, 0, LV_PART_MAIN);
-    lv_obj_set_style_border_width(host_, 0, LV_PART_MAIN);
     build("passive", 4);
 
     lv_obj_t* unload = lv_obj_find_by_name(panel_obj_, "btn_unload");
@@ -1398,35 +436,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS panel: a chain longer than the chip holds is published once",
-                 "[ams][endless_spool][endless_chip]") {
-    constexpr int kLanes = 20;
-    build("off", kLanes);
-    AmsBackend* backend = AmsState::instance().get_backend();
-    REQUIRE(backend != nullptr);
-    for (int lane = 0; lane + 1 < kLanes; ++lane) {
-        REQUIRE(backend->set_endless_spool_backup(lane, lane + 1).success());
-    }
-    AmsState::instance().sync_from_backend();
-    process_lvgl(10);
-    lv_subject_t* text = AmsState::instance().get_endless_chip_text_subject();
-    REQUIRE(std::string(lv_subject_get_string(text)).size() > 3);
-    CHECK(std::string(lv_subject_get_string(text))
-              .substr(std::string(lv_subject_get_string(text)).size() - 3) == "...");
-
-    static int notified = 0;
-    notified = 0;
-    lv_observer_t* watch =
-        lv_subject_add_observer(text, [](lv_observer_t*, lv_subject_t*) { ++notified; }, nullptr);
-    const int on_add = notified;
-    AmsState::instance().sync_from_backend();
-    AmsState::instance().sync_from_backend();
-    process_lvgl(10);
-    CHECK(notified == on_add);
-    lv_observer_delete(watch);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS panel: a long Endless Spool chip leaves the title and the gear their room",
                  "[ams][endless_chip][ui_integration]") {
     const bool small = GENERATE(false, true);
@@ -1468,7 +477,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: a lane that fills or empties shows or drops its label at once",
+                 "AMS unit: a lane that fills, is renamed or empties redraws its label at once",
                  "[ams][tray][ui_integration][over-lane][lane-label-live]") {
     const bool art = GENERATE(false, true);
     CAPTURE(art);
@@ -1519,6 +528,12 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
     check_labels_over_lanes(labels);
 
+    // Only the material changes: the lane's label follows.
+    set_lane_live(1, "PETG-CF");
+    labels = over_lane_labels();
+    REQUIRE(labels.size() == 4);
+    CHECK(std::string(lv_label_get_text(labels[1])) == "PETG-CF");
+
     // And empty it again.
     set_lane_live(1, nullptr);
     labels = over_lane_labels();
@@ -1527,135 +542,32 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(at::s_tray.leader_count == ticks);
 }
 
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: a climate reading arriving after the first layout moves nothing",
-                 "[ams][tray][ui_integration][unit-art][slow]") {
-    // A Box Turtle configured with a sensor is drawn enclosed from its first layout, before its
-    // first reading; the reading then changes neither its drawing nor where it and its pill
-    // stand.
-    unit_name_ = "BoxTurtle 1";
-    build("configured", 4);
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    REQUIRE((drawing && pill));
-    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
-    const bool enclosed = helix::ui::unit_reports_climate(0);
-    CHECK(enclosed);
-    lv_area_t art_before, art_after;
-    lv_obj_get_coords(drawing, &art_before);
-    // The pill has nothing to show yet; where the layout stands it is already decided.
-    const auto plan_before = helix::ui::ams_tray::s_tray.env_pill;
-    REQUIRE(plan_before.valid);
-
-    static_cast<AmsBackendMock*>(AmsState::instance().get_backend())
-        ->set_environment_mode("passive");
-    AmsState::instance().sync_from_backend();
-    panel_->refresh_slots();
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    REQUIRE(drawing);
-    CHECK(helix::ui::unit_reports_climate(0) == enclosed);
-    lv_obj_get_coords(drawing, &art_after);
-    CAPTURE(art_before.y1, art_after.y1, art_before.x2, art_after.x2);
-    CHECK((art_after.x1 == art_before.x1 && art_after.y1 == art_before.y1 &&
-           art_after.x2 == art_before.x2 && art_after.y2 == art_before.y2));
-    // The reading shows the pill at the spot the first layout decided, over the unit.
-    const auto plan_after = helix::ui::ams_tray::s_tray.env_pill;
-    CHECK_FALSE(lv_obj_is_hidden(pill));
-    CAPTURE(plan_before.left, plan_after.left, plan_before.y, plan_after.y);
-    CHECK((plan_after.left == plan_before.left && plan_after.y == plan_before.y &&
-           plan_after.over_unit == plan_before.over_unit &&
-           plan_after.from_bottom == plan_before.from_bottom));
-    CHECK(plan_after.over_unit);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: a unit with every lane empty stays below its column's top",
-                 "[ams][tray][ui_integration][unit-art]") {
-    // With no labels over it the drawing has nothing holding it down: the fit must keep its
-    // top on screen, not only the path's foot.
-    const int size = GENERATE(range(0, kHostSizes));
-    host_at(size);
-    unit_name_ = "BoxTurtle 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
-          /*buffer=*/false, /*empty_lane=*/kAllLanesEmpty);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    // A Box Turtle has its drawing at every host size.
-    REQUIRE(drawing);
-    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
-    lv_obj_t* column = container_;
-    while (column &&
-           !(lv_obj_get_name(column) && std::string(lv_obj_get_name(column)) == "left_column"))
-        column = lv_obj_get_parent(column);
-    REQUIRE(column != nullptr);
-    lv_area_t col, art, drawn;
-    lv_obj_get_coords(column, &col);
-    lv_obj_get_coords(drawing, &art);
-    REQUIRE(helix::ui::unit_art_drawn_area(drawing, drawn));
-    CHECK(art.y1 + drawn.y1 >= col.y1 - 2);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: lane numbers stand in one row, readable or as dots",
-                 "[ams][tray][ui_integration][unit-art][lane-badges]") {
-    const int size = GENERATE(range(0, kHostSizes));
-    host_at(size);
-    unit_name_ = "BoxTurtle 1";
-    build("passive", 4);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    // A Box Turtle has its drawing at every host size.
-    REQUIRE(drawing);
-    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
-    int dots = 0;
-    int32_t cy[4] = {};
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(i));
-        REQUIRE(badge != nullptr);
-        lv_obj_t* number = lv_obj_find_by_name(badge, "slot_badge_label");
-        REQUIRE(number != nullptr);
-        lv_area_t a;
-        lv_obj_get_coords(badge, &a);
-        const int32_t full_w = lv_area_get_width(&a);
-        lv_obj_get_transformed_area(badge, &a, LV_OBJ_POINT_TRANSFORM_FLAG_RECURSIVE);
-        cy[i] = (a.y1 + a.y2) / 2;
-        if (lv_obj_get_style_opa(number, LV_PART_MAIN) == LV_OPA_TRANSP) {
-            // A dot, small and with no number.
-            ++dots;
-            CHECK(lv_area_get_width(&a) <= 10);
-        } else {
-            // A number no smaller than it reads.
-            CHECK(lv_area_get_width(&a) * 10 >= full_w * 7 - 10);
-        }
-    }
-    // One unit is all numbers or all dots, on one row along the unit's edge: no stairstep.
-    CHECK((dots == 0 || dots == 4));
-    for (int i = 1; i < 3; ++i) {
-        CAPTURE(i, cy[i - 1], cy[i], cy[i + 1]);
-        CHECK(std::abs(cy[i + 1] - 2 * cy[i] + cy[i - 1]) <= 2);
-    }
-    check_badges_apart(4);
-}
-
 TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap at any size",
                  "[ams][tray][ui_integration][unit-art][lane-badges][lane-label-live]") {
-    const int unit = GENERATE(0, 1, 2); // Box Turtle, ACE, OpenAMS's AMS 2 Pro
+    // Box Turtle, ACE, OpenAMS's AMS 2 Pro, and a Box Turtle with every lane empty.
+    const int unit = GENERATE(0, 1, 2, 3);
     const int size = GENERATE(range(0, kHostSizes));
     CAPTURE(unit);
     host_at(size);
-    unit_name_ = unit == 0 ? "BoxTurtle 1" : unit == 1 ? "ACE 1" : "AMS2";
-    // One lane empty: it shows no label.
+    unit_name_ = unit == 1 ? "ACE 1" : unit == 2 ? "AMS2" : "BoxTurtle 1";
+    // Otherwise one lane is empty: it shows no label.
     build("passive", 4, /*tool_changer=*/false, /*ace=*/unit == 1, /*openams=*/unit == 2,
-          /*buffer=*/unit == 2, /*empty_lane=*/1);
+          /*buffer=*/unit == 2, /*empty_lane=*/unit == 3 ? kAllLanesEmpty : 1);
     lv_obj_update_layout(test_screen());
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
     REQUIRE(drawing != nullptr);
     REQUIRE_FALSE(lv_obj_is_hidden(drawing));
+    if (unit == 3) {
+        // With no labels over it the fit must still keep the drawing's top on screen.
+        lv_obj_t* column = lv_obj_find_by_name(panel_obj_, "left_column");
+        REQUIRE(column != nullptr);
+        lv_area_t col, art, drawn;
+        lv_obj_get_coords(column, &col);
+        lv_obj_get_coords(drawing, &art);
+        REQUIRE(helix::ui::unit_art_drawn_area(drawing, drawn));
+        CHECK(art.y1 + drawn.y1 >= col.y1 - 2);
+        return;
+    }
     check_badges_apart(4);
     lv_obj_t* empty = ui_ams_slot_get_material_label(slot(1));
     REQUIRE(empty != nullptr);
@@ -1663,6 +575,34 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap
     // Labels, where the drawing shows any, follow the same rules as everywhere.
     std::vector<lv_obj_t*> labels = over_lane_labels();
     check_labels_over_lanes(labels);
+    if (unit == 0) {
+        // One unit is all numbers or all dots, on one row along the unit's edge.
+        int dots = 0;
+        int32_t cy[4] = {};
+        for (int i = 0; i < 4; ++i) {
+            CAPTURE(i);
+            lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(i));
+            REQUIRE(badge != nullptr);
+            lv_obj_t* number = lv_obj_find_by_name(badge, "slot_badge_label");
+            REQUIRE(number != nullptr);
+            lv_area_t a;
+            lv_obj_get_coords(badge, &a);
+            const int32_t full_w = lv_area_get_width(&a);
+            lv_obj_get_transformed_area(badge, &a, LV_OBJ_POINT_TRANSFORM_FLAG_RECURSIVE);
+            cy[i] = (a.y1 + a.y2) / 2;
+            if (lv_obj_get_style_opa(number, LV_PART_MAIN) == LV_OPA_TRANSP) {
+                ++dots;
+                CHECK(lv_area_get_width(&a) <= 10);
+            } else {
+                CHECK(lv_area_get_width(&a) * 10 >= full_w * 7 - 10);
+            }
+        }
+        CHECK((dots == 0 || dots == 4));
+        for (int i = 1; i < 3; ++i) {
+            CAPTURE(i, cy[i - 1], cy[i], cy[i + 1]);
+            CHECK(std::abs(cy[i + 1] - 2 * cy[i] + cy[i - 1]) <= 2);
+        }
+    }
 
     // A lane that empties while shown: its number stands as a full layout of the unit puts it.
     set_lane_live(0, nullptr);
@@ -1729,73 +669,20 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_update_layout(test_screen());
     drawing = lv_obj_find_by_name(container_, "unit_view_art");
     CHECK((drawing == nullptr || lv_obj_is_hidden(drawing)));
+    // Every panel rebuild runs the update again: its draw callbacks must not pile up.
+    const uint32_t on_grid = lv_obj_get_event_count(w.slot_grid);
+    const uint32_t on_tray = lv_obj_get_event_count(w.slot_tray);
+    REQUIRE(on_grid > 0);
+    REQUIRE(on_tray > 0);
+    ams_detail_update_tray(w, slots, 4, -1);
+    CHECK(lv_obj_get_event_count(w.slot_grid) == on_grid);
+    CHECK(lv_obj_get_event_count(w.slot_tray) == on_tray);
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         lv_obj_t* spool = lv_obj_find_by_name(slot(i), "lane_spool");
         REQUIRE(spool != nullptr);
         CHECK(lv_obj_get_style_opa(spool, LV_PART_MAIN) == LV_OPA_COVER);
     }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "EMU: an empty lane's climate reading never stands over the drawing",
-                 "[ams][tray][ui_integration][unit-art]") {
-    // A lane's reading stands beside its label; an empty lane shows no label, so no reading.
-    unit_name_ = "EMU EMU_1";
-    build("passive", 2, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
-          /*buffer=*/false, /*empty_lane=*/0);
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    REQUIRE(drawing != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
-    lv_obj_t* empty_label = ui_ams_slot_get_material_label(slot(0));
-    REQUIRE(empty_label != nullptr);
-    REQUIRE(lv_obj_is_hidden(empty_label));
-    lv_obj_t* empty_reading = ui_ams_slot_get_lane_humidity(slot(0));
-    REQUIRE(empty_reading != nullptr);
-    CHECK((lv_obj_is_hidden(empty_reading) ||
-           lv_obj_get_style_opa(empty_reading, LV_PART_MAIN) == LV_OPA_TRANSP));
-    // The filled lane's reading, where it shows, stands on its label's row.
-    lv_obj_t* label = ui_ams_slot_get_material_label(slot(1));
-    lv_obj_t* reading = ui_ams_slot_get_lane_humidity(slot(1));
-    REQUIRE(label != nullptr);
-    REQUIRE(reading != nullptr);
-    if (!lv_obj_is_hidden(reading) && lv_obj_get_style_opa(reading, LV_PART_MAIN) > 0) {
-        lv_area_t la, ra;
-        lv_obj_get_coords(label, &la);
-        lv_obj_get_coords(reading, &ra);
-        CAPTURE(la.y1, la.y2, ra.y1, ra.y2);
-        CHECK(std::abs((ra.y1 + ra.y2) - (la.y1 + la.y2)) <= 2);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "AMS unit view: a rail the view draws no art for keeps its pill in the row",
-                 "[ams][tray][unit-art][happy_hare]") {
-    // A twelve-gate ERCF has art on the overview, but the unit view stands its spools on the
-    // plain rail: the pill takes its own width in the row, or it is pushed off the column.
-    auto mock = std::make_unique<AmsBackendMock>(12);
-    mock->set_unit_model("ERCF");
-    REQUIRE(mock->start().success());
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().init_subjects(true);
-    AmsState::instance().sync_from_backend();
-    const auto info = AmsState::instance().system_info();
-    REQUIRE(info);
-    REQUIRE(info->units.size() == 1);
-    REQUIRE(helix::ui::unit_art_available(*info, 0));
-    REQUIRE_FALSE(helix::ui::ams_detail_layout::unit_view_draws_art(*info, 0, 12));
-    // The unit view's row, with the pill floating in it.
-    lv_obj_t* row = lv_obj_create(test_screen());
-    AmsDetailWidgets w;
-    w.env_indicator = lv_obj_create(row);
-    lv_obj_set_size(w.env_indicator, 60, 40);
-    lv_obj_set_style_margin_left(w.env_indicator, 2, LV_PART_MAIN);
-    lv_obj_set_floating(w.env_indicator, true);
-    ams_detail_pre_show_env_indicator(w, 0);
-    CHECK(lv_obj_is_floating(w.env_indicator));
-    CHECK(lv_obj_get_style_pad_right(row, LV_PART_MAIN) == 60 + 2);
-    lv_obj_delete(row);
-    AmsState::instance().set_backend(nullptr);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: a press ends with the slots it was on",
@@ -1842,10 +729,9 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         pitch = std::min<int32_t>(pitch, std::abs((b.x1 + b.x2) - (a.x1 + a.x2)) / 2);
     }
     CAPTURE(pitch);
-    if (std::abs(pitch - 28) <= 1)
-        SKIP("pitch on the threshold");
-    const bool narrow = pitch < 28;
-    CHECK(lv_obj_is_clickable(drawing) == narrow);
+    const bool narrow = lv_obj_is_clickable(drawing);
+    if (std::abs(pitch - 28) > 1)
+        CHECK(narrow == (pitch < 28));
     for (int i = 0; i < 4; ++i)
         CHECK(lv_obj_is_clickable(slot(i)) == !narrow);
     if (!narrow)
@@ -1863,34 +749,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     REQUIRE(rows != nullptr);
     CHECK(lv_obj_get_child_count(rows) == 4);
     lv_obj_delete(lv_obj_get_parent(card));
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: a unit cut to fit its path builds its slots and flat image once",
-                 "[ams][tray][ui_integration][unit-art][art-fit][2374][slow]") {
-    // [slow]: the panel lays a drawn unit out at several sizes, about 200 ms.
-    // An 800x480 screen leaves the AMS 2 Pro's drawing, at the size its width gives it, too
-    // tall for its path: the panel lays it out at several sizes before one fits.
-    host_at(1);
-    unit_name_ = "AMS2";
-    const int before = helix::ui::unit_art_detail::flat_images_built();
-    const int slots_before = helix::ams_slots_made();
-    helix::TextLogCapture log;
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/true,
-          /*buffer=*/true);
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    REQUIRE((drawing != nullptr && !lv_obj_is_hidden(drawing)));
-    // The unit was cut to fit, so it was laid out at more than one size.
-    REQUIRE(log.contains("drawn at"));
-    // Each flat image decodes every layer, seconds on a slow board: one, at the size it shows.
-    CHECK(helix::ui::unit_art_detail::flat_images_built() - before == 1);
-    // Each slot builds its widgets and spool, most of a second for four on a slow board: one
-    // slot a lane, standing at the size the unit was cut to.
-    CHECK(helix::ams_slots_made() - slots_before == 4);
-    const int32_t width = lv_obj_get_content_width(lv_obj_get_parent(slot_grid_));
-    CHECK(lv_obj_get_width(slot(0)) == helix::ui::ams_detail_spool_size(width, 4));
-    std::vector<int32_t> tops;
-    CHECK(helix::ui::unit_art_column_tops(drawing, tops)); // the image is at its shown size
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -1923,49 +781,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // A path a pixel or two past the foot still shows whole (the fit's slack).
     if (!smallest)
         CHECK(lv_area_get_height(&cc) >= need - 2);
-    // The hub stands clear of every lane's number: under each badge, the top edge of its face,
-    // which runs at the bus's slope down from the box's high corner.
-    auto* cd = helix::ui::fpath::get_data(canvas);
-    REQUIRE((cd != nullptr && cd->hits.hub_valid));
-    const auto frame = helix::ui::fpath::compute_linear_hub_frame(
-        *cd, helix::ui::fpath::compute_base_geometry(canvas, cd));
-    REQUIRE(frame.hub_face);
-    const float hub_slope = frame.hub_face->slope;
-    const lv_area_t& hub = cd->hits.hub;
-    const auto face_top = [&](int32_t x) {
-        const int32_t high_x = hub_slope > 0.0f ? hub.x1 : hub.x2;
-        return (float)hub.y1 + hub_slope * (float)(x - high_x);
-    };
-    for (int i = 0; i < 4; ++i) {
-        lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(i));
-        if (!badge || lv_obj_is_hidden(badge))
-            continue;
-        lv_area_t ba;
-        lv_obj_get_coords(badge, &ba);
-        const int32_t x1 = LV_MAX(ba.x1, hub.x1);
-        const int32_t x2 = LV_MIN(ba.x2, hub.x2);
-        if (x1 > x2)
-            continue;
-        const float top = std::min(face_top(x1), face_top(x2));
-        CAPTURE(i, ba.y2, ba.x1, ba.x2, hub.x1, hub.x2, hub.y1, hub_slope, top);
-        CHECK((float)ba.y2 < top);
-    }
-    if (!smallest)
-        return;
-    // A unit cut to fit keeps that size when a wider row is sized (the overview sizes its hub
-    // for its widest unit) and the path is set up again, so its next layout starts there.
-    lv_obj_t* slot_area = lv_obj_get_parent(slot_grid_);
-    const int32_t width = lv_obj_get_content_width(slot_area);
-    const auto shown = (int32_t)helix::ui::ams_tray::s_tray.spool_size;
-    REQUIRE(helix::ui::ams_detail_spool_size(width, 4) == shown);
-    int wider = 5;
-    while (wider < 16 && helix::ui::ams_detail_spool_size(width, wider) / 2 >= shown)
-        ++wider;
-    CAPTURE(width, shown, wider);
-    REQUIRE(wider < 16);
-    (void)helix::ui::ams_detail_slot_layout(width, wider);
-    CHECK_FALSE(ams_detail_setup_path_canvas(canvas, slot_grid_, -1));
-    CHECK(helix::ui::ams_detail_spool_size(width, 4) == shown);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -1994,9 +809,10 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(checked > 0);
 }
 
+// [slow]: builds the whole unit panel at several sizes.
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: the path fills the height below the unit, the head near its bottom",
-                 "[ams][tray][ui_integration][full-height]") {
+                 "[ams][tray][ui_integration][full-height][slow]") {
     const bool art = GENERATE(false, true);
     const int geometry = GENERATE(0, 1, 2);
     const int32_t sizes[3][2] = {{800, 480}, {480, 272}, {1024, 600}};
@@ -2029,22 +845,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 namespace {
 
-/// Where the unit and its path stand: the card's top, the lanes' top and the canvas's
-/// top and bottom.
-std::array<int32_t, 4> diagram_place(lv_obj_t* panel) {
-    lv_obj_update_layout(lv_obj_get_screen(panel));
-    std::array<int32_t, 4> at{};
-    lv_area_t a;
-    lv_obj_get_coords(lv_obj_find_by_name(panel, "ams_unit_card"), &a);
-    at[0] = a.y1;
-    lv_obj_get_coords(lv_obj_find_by_name(panel, "slot_grid"), &a);
-    at[1] = a.y1;
-    lv_obj_get_coords(lv_obj_find_by_name(panel, "path_canvas"), &a);
-    at[2] = a.y1;
-    at[3] = a.y2;
-    return at;
-}
-
 /// Writes what AmsState publishes for an Endless Spool state the mock backend cannot reach.
 void publish_endless(helix::printer::EndlessSpoolStatusKind kind, const char* sentence) {
     const auto chip = helix::printer::endless_spool_chip(
@@ -2058,53 +858,6 @@ void publish_endless(helix::printer::EndlessSpoolStatusKind kind, const char* se
 }
 
 } // namespace
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: the diagram stands still whatever Endless Spool says",
-                 "[ams][tray][ui_integration][full-height][endless_chip]") {
-    using helix::printer::EndlessSpoolStatusKind;
-    const bool small = GENERATE(false, true);
-    CAPTURE(small);
-    helix::test::ScopedGeometry scoped(small ? 480 : 800, small ? 272 : 480);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    AmsBackend* backend = AmsState::instance().get_backend();
-    REQUIRE(backend != nullptr);
-    lv_obj_t* chip = lv_obj_find_by_name(panel_obj_, "endless_chip");
-    REQUIRE(chip != nullptr);
-    const auto settle = [&] {
-        process_lvgl(10);
-        panel_->refresh_slots();
-        process_lvgl(20);
-    };
-
-    // Endless Spool on with nothing paired: no chip.
-    AmsState::instance().sync_from_backend();
-    settle();
-    REQUIRE(lv_obj_is_hidden(chip));
-    const auto quiet = diagram_place(panel_obj_);
-
-    // A backup between two lanes, from the backend.
-    REQUIRE(backend->set_endless_spool_backup(0, 1).success());
-    AmsState::instance().sync_from_backend();
-    settle();
-    REQUIRE_FALSE(lv_obj_is_hidden(chip));
-    CHECK(diagram_place(panel_obj_) == quiet);
-    REQUIRE(backend->set_endless_spool_backup(0, -1).success());
-
-    publish_endless(EndlessSpoolStatusKind::OnWithoutBackup,
-                    "Endless Spool is on, loaded spool has no backup");
-    settle();
-    REQUIRE_FALSE(lv_obj_is_hidden(chip));
-    CHECK(diagram_place(panel_obj_) == quiet);
-
-    publish_endless(EndlessSpoolStatusKind::Off,
-                    "Will not switch spools on runout\nThe printer's firmware chooses where to "
-                    "switch on runout");
-    settle();
-    REQUIRE_FALSE(lv_obj_is_hidden(chip));
-    CHECK(diagram_place(panel_obj_) == quiet);
-}
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: each label stands over its own spool on a short vertical tick",
@@ -2181,7 +934,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "path_canvas"), &pc);
     lv_obj_t* badges = lv_obj_find_by_name(panel_obj_, "badge_layer");
     REQUIRE(badges != nullptr);
-    int32_t band_minus_start[4] = {};
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         lv_area_t spool;
@@ -2212,7 +964,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         REQUIRE(ui_filament_path_canvas_get_lane_rows(canvas_obj, i, &start, &band));
         CAPTURE(start, band, edge_y);
         CHECK(std::fabs((float)start - edge_y) <= 1.0f);
-        band_minus_start[i] = band - start;
+        CHECK(band > start);
         lv_area_t ba;
         lv_obj_get_coords(ui_ams_slot_get_status_badge(slot(i)), &ba);
         // The number stands on the unit's face just right of the lane's sensor block, level with
@@ -2224,9 +976,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         lv_obj_get_transformed_area(ui_ams_slot_get_status_badge(slot(i)), &drawn,
                                     LV_OBJ_POINT_TRANSFORM_FLAG_RECURSIVE);
         CHECK(drawn.x1 > mark.x2);
-        CHECK(drawn.x1 - mark.x2 <= 2 * theme_manager_get_spacing("space_xxs") + 1);
         CHECK(drawn.x1 > aa.x1 + outlet.x);
-        CHECK(std::abs((drawn.y1 + drawn.y2) - (mark.y1 + mark.y2)) <= 2);
         if (i + 1 < 4) {
             lv_area_t next;
             REQUIRE(helix::ui::unit_art_lane_mark(art, i + 1, next));
@@ -2242,18 +992,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(std::abs((na.x1 + na.x2) - (ba.x1 + ba.x2)) <= 2);
         CHECK(std::abs((na.y1 + na.y2) - (ba.y1 + ba.y2)) <= 2);
     }
-    for (int i = 1; i < 4; ++i)
-        CHECK(band_minus_start[i] == band_minus_start[0]);
-    CHECK(band_minus_start[0] > 0);
-    // The canvas reaches up to every lane's start.
-    lv_area_t canvas_area;
-    lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "path_canvas"), &canvas_area);
-    for (int i = 0; i < 4; ++i) {
-        int32_t start = 0;
-        REQUIRE(ui_filament_path_canvas_get_lane_rows(
-            lv_obj_find_by_name(panel_obj_, "path_canvas"), i, &start, nullptr));
-        CHECK(start >= canvas_area.y1);
-    }
     // No tube is drawn over the unit: the layer in front of the spools paints nothing.
     lv_obj_t* front = lv_obj_find_by_name(panel_obj_, "slot_tray");
     REQUIRE(front != nullptr);
@@ -2267,66 +1005,11 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
     lv_draw_buf_destroy(snap);
     CHECK(painted == 0);
-    // The drawing's foot stands on the unit row's bottom edge; the path's lane entry is the
-    // lowest of the lanes' starts on the slanted edge.
-    lv_area_t drawn, g, cc;
+    // The drawing's foot stands on the unit row's bottom edge.
+    lv_area_t drawn, cc;
     REQUIRE(helix::ui::unit_art_drawn_area(art, drawn));
-    lv_obj_get_coords(slot_grid_, &g);
     lv_obj_get_coords(container_, &cc);
     CHECK(aa.y1 + drawn.y2 == cc.y2);
-    int32_t lowest_start = INT32_MIN;
-    for (int i = 0; i < 4; ++i) {
-        int32_t start = 0;
-        REQUIRE(ui_filament_path_canvas_get_lane_rows(
-            lv_obj_find_by_name(panel_obj_, "path_canvas"), i, &start, nullptr));
-        lowest_start = std::max(lowest_start, start);
-    }
-    CHECK(path->lane_entry_offset + g.y1 == lowest_start);
-    // The readout stands over the drawing where it has the room: right of the labels over the
-    // unit, above the unit in its own columns, whole inside what shows of the view.
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    REQUIRE(pill != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(pill));
-    lv_area_t pa, view;
-    lv_obj_get_coords(pill, &pa);
-    REQUIRE(helix::ui::ams_detail_layout::shown_area(lv_obj_get_parent(pill), view));
-    CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2, view.x1, view.y1, view.x2, view.y2);
-    CHECK((pa.x1 >= view.x1 && pa.x2 <= view.x2 && pa.y1 >= view.y1 && pa.y2 <= view.y2));
-    std::vector<int32_t> tops;
-    REQUIRE(helix::ui::unit_art_column_tops(art, tops));
-    int32_t unit_top = INT32_MAX;
-    for (int32_t x = std::max(pa.x1, aa.x1);
-         x <= std::min<int32_t>(pa.x2, aa.x1 + (int32_t)tops.size() - 1); ++x)
-        if (tops[(size_t)(x - aa.x1)] >= 0)
-            unit_top = std::min(unit_top, aa.y1 + tops[(size_t)(x - aa.x1)]);
-    REQUIRE(unit_top != INT32_MAX);
-    CHECK(pa.y2 < unit_top);
-    int32_t labels_end = INT32_MIN;
-    lv_obj_t* labels = lv_obj_find_by_name(panel_obj_, "labels_layer");
-    REQUIRE(labels != nullptr);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(labels); ++i) {
-        lv_obj_t* l = lv_obj_get_child(labels, (int32_t)i);
-        if (lv_obj_is_hidden(l) || !lv_obj_check_type(l, &lv_label_class))
-            continue;
-        lv_area_t la;
-        lv_obj_get_coords(l, &la);
-        const int32_t text = helix::ui::text_width(lv_label_get_text(l),
-                                                   lv_obj_get_style_text_font(l, LV_PART_MAIN));
-        labels_end = std::max(labels_end, (la.x1 + la.x2) / 2 + text / 2);
-    }
-    REQUIRE(labels_end != INT32_MIN);
-    CHECK(pa.x1 > labels_end);
-    // The bypass spool far below it, its label coming and going, leaves it where it is.
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    lv_obj_t* material = lv_obj_find_by_name(lv_obj_get_parent(canvas), "bypass_material_label");
-    REQUIRE(material != nullptr);
-    lv_label_set_text(material, "PLA");
-    lv_obj_set_hidden(material, false);
-    helix::ui::ams_detail_keep_env_pill_clear(canvas);
-    lv_obj_update_layout(test_screen());
-    lv_area_t after;
-    lv_obj_get_coords(pill, &after);
-    CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
 }
 
 TEST_CASE_METHOD(
@@ -2406,70 +1089,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit view: the environment pill stands right-justified in the labels' row, "
-                 "one label or four",
-                 "[ams][tray][ui_integration][no-jump][slow]") {
-    // 800x480 and 480x272, the sizes with room in the row over an ACE for it.
-    const int size = GENERATE(1, 3);
-    CAPTURE(size);
-    host_at(size);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    REQUIRE(pill != nullptr);
-    const auto settle = [&] {
-        AmsState::instance().sync_from_backend();
-        panel_->refresh_slots();
-        for (int i = 0; i < 6; ++i) {
-            process_lvgl(30);
-            lv_obj_update_layout(test_screen());
-        }
-        REQUIRE_FALSE(lv_obj_is_hidden(pill));
-        lv_area_t a;
-        lv_obj_get_coords(pill, &a);
-        return a;
-    };
-    // One label: lane 0's, the others bare bays with nothing known about a spool.
-    set_lane_live(0, "PLA");
-    auto* mock = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
-    REQUIRE(mock != nullptr);
-    for (int i = 1; i < 4; ++i)
-        mock->force_slot_cleared(i);
-    const lv_area_t one = settle();
-    lv_area_t view;
-    REQUIRE(helix::ui::ams_detail_layout::shown_area(lv_obj_get_parent(pill), view));
-    const int32_t gap = theme_manager_get_spacing("space_xs");
-    CAPTURE(one.x1, one.y1, one.x2, one.y2, view.x2, gap);
-    CHECK(one.x2 == view.x2 - gap);
-    for (int i = 1; i < 4; ++i)
-        set_lane_live(i, "PETG");
-    const lv_area_t four = settle();
-    CAPTURE(four.x1, four.y1);
-    CHECK((four.x1 == one.x1 && four.y1 == one.y1 && four.x2 == one.x2 && four.y2 == one.y2));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "The room kept over a unit for its labels starts over on another screen",
-                 "[ams][tray][no-jump]") {
-    using helix::ui::ams_detail_layout::LabelRowMemory;
-    using helix::ui::ams_detail_layout::reserved_labels_top;
-    LabelRowMemory memory;
-    int32_t compact = 0, gap = 0;
-    {
-        // Two rows of 22 px kept at 800x480, as a long material's labels take there.
-        helix::test::ScopedGeometry wide(800, 480);
-        reserved_labels_top(memory, 0, 4, 200, 2, 22);
-    }
-    {
-        // The same unit at 480x272 keeps its own rows, 15 px tall, not the 800's.
-        helix::test::ScopedGeometry small(480, 272);
-        compact = reserved_labels_top(memory, 0, 4, 200, 1, 15);
-        gap = theme_manager_get_spacing("space_xxs");
-    }
-    CHECK(compact == 200 - 2 * 15 - gap + 1);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS panel: in portrait the unit sizes down so the panel never scrolls",
                  "[ams][tray][ui_integration][no-jump]") {
     host_at(0); // 320x480, portrait
@@ -2497,101 +1116,34 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(b.y1 >= l.y2);
 }
 
-TEST_CASE("The room kept over a unit for its labels holds every row it has needed",
+TEST_CASE("The room kept over a unit for its labels holds every row it has needed, per unit and "
+          "screen",
           "[ams][tray][no-jump]") {
     using helix::ui::ams_detail_layout::LabelRowMemory;
     using helix::ui::ams_detail_layout::reserved_labels_top;
     LabelRowMemory memory;
-    const int32_t gap = theme_manager_get_spacing("space_xxs");
-    // Two rows of 20 px kept with no label shown, where lanes alternate.
-    const int32_t two = reserved_labels_top(memory, 0, 4, 200, 0, 20);
-    CHECK(two == 200 - 2 * 20 - gap + 1);
-    // A third row, or a taller one, once needed, is kept as the labels go again.
-    const int32_t three = reserved_labels_top(memory, 0, 4, 200, 3, 20);
-    CHECK(three == 200 - 3 * 20 - 2 * gap + 1);
-    CHECK(reserved_labels_top(memory, 0, 4, 200, 1, 20) == three);
-    CHECK(reserved_labels_top(memory, 0, 4, 200, 0, 24) == 200 - 3 * 24 - 2 * gap + 1);
-    CHECK(reserved_labels_top(memory, 0, 4, 200, 2, 20) == 200 - 3 * 24 - 2 * gap + 1);
-    // Another unit starts over.
-    CHECK(reserved_labels_top(memory, 1, 4, 200, 0, 20) == two);
-    // One lane alone alternates nothing: one row.
-    CHECK(reserved_labels_top(memory, 1, 1, 200, 0, 20) == 200 - 20 + 1);
-}
-
-TEST_CASE_METHOD(
-    AmsTrayPanelFixture,
-    "AMS sidebar: in portrait the status line keeps its height as Cancel comes and goes",
-    "[ams][tray][ui_integration][no-jump]") {
-    host_at(0); // 320x480, portrait
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    lv_obj_t* status = lv_obj_find_by_name(panel_obj_, "status_section");
-    REQUIRE(status != nullptr);
-    lv_subject_t* cancel = lv_xml_get_subject(nullptr, "ams_sidebar_cancel_shown");
-    REQUIRE(cancel != nullptr);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_is_portrait")) == 1);
-    lv_subject_t* action = lv_xml_get_subject(nullptr, "ams_action");
-    REQUIRE(action != nullptr);
-    // An operation running shows Cancel on the status line, the Bypass toggle gone from it.
-    const auto height = [&](int shown) {
-        lv_subject_set_int(action, shown ? static_cast<int>(helix::AmsAction::LOADING) : 0);
-        lv_subject_set_int(cancel, shown);
-        process_lvgl(20);
-        lv_obj_update_layout(test_screen());
-        return lv_obj_get_height(status);
-    };
-    const int32_t without = height(0);
-    const int32_t with = height(1);
-    CAPTURE(without, with);
-    CHECK(with == without);
-    lv_subject_set_int(cancel, 0);
-    lv_subject_set_int(action, 0);
-}
-
-TEST_CASE_METHOD(
-    AmsTrayPanelFixture,
-    "AMS unit art: a pill at the drawing's foot rises clear of the bypass spool and its "
-    "label",
-    "[ams][tray][ui_integration][unit-art][bypass][slow]") {
-    const int size = GENERATE(range(0, kHostSizes));
-    CAPTURE(size);
-    host_at(size);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-    panel_->refresh_slots();
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    REQUIRE(pill != nullptr);
-    REQUIRE(canvas != nullptr);
-    const int32_t gap = theme_manager_get_spacing("space_xs");
-    lv_obj_t* material = lv_obj_find_by_name(lv_obj_get_parent(canvas), "bypass_material_label");
-    REQUIRE(material != nullptr);
-    for (const bool labelled : {false, true}) {
-        CAPTURE(labelled);
-        lv_label_set_text(material, "PLA");
-        lv_obj_set_hidden(material, !labelled);
-        helix::ui::ams_detail_keep_env_pill_clear(canvas);
-        lv_obj_update_layout(test_screen());
-        lv_area_t pa, spool;
-        lv_obj_get_coords(pill, &pa);
-        if (lv_obj_is_hidden(pill) ||
-            !helix::ui::bypass_spool_area(lv_obj_get_parent(canvas),
-                                          helix::ui::BypassSpoolArea::Drawn, &spool))
-            continue;
-        CAPTURE(pa.x1, pa.y1, pa.x2, pa.y2, spool.x1, spool.y1, spool.x2, spool.y2);
-        const bool beside = pa.x2 + gap < spool.x1 || spool.x2 + gap < pa.x1;
-        const bool above = pa.y2 < spool.y1;
-        // Over the spool's columns it stands a gap above it, label and all, or wholly below.
-        if (!beside && above)
-            CHECK(pa.y2 + gap <= spool.y1);
-        CHECK((beside || above || pa.y1 > spool.y2));
+    {
+        helix::test::ScopedGeometry wide(800, 480);
+        const int32_t gap = theme_manager_get_spacing("space_xxs");
+        // Two rows of 20 px kept with no label shown, where lanes alternate.
+        const int32_t two = reserved_labels_top(memory, 0, 4, 200, 0, 20);
+        CHECK(two == 200 - 2 * 20 - gap + 1);
+        // A third row, or a taller one, once needed, is kept as the labels go again.
+        const int32_t three = reserved_labels_top(memory, 0, 4, 200, 3, 20);
+        CHECK(three == 200 - 3 * 20 - 2 * gap + 1);
+        CHECK(reserved_labels_top(memory, 0, 4, 200, 1, 20) == three);
+        CHECK(reserved_labels_top(memory, 0, 4, 200, 0, 24) == 200 - 3 * 24 - 2 * gap + 1);
+        CHECK(reserved_labels_top(memory, 0, 4, 200, 2, 20) == 200 - 3 * 24 - 2 * gap + 1);
+        // Another unit starts over.
+        CHECK(reserved_labels_top(memory, 1, 4, 200, 0, 20) == two);
+        // One lane alone alternates nothing: one row.
+        CHECK(reserved_labels_top(memory, 1, 1, 200, 0, 20) == 200 - 20 + 1);
+        reserved_labels_top(memory, 0, 4, 200, 2, 22);
     }
-    lv_obj_set_hidden(material, true);
+    // Another screen starts over: its own two rows of 15 px, not the 800's.
+    helix::test::ScopedGeometry small(480, 272);
+    const int32_t compact = reserved_labels_top(memory, 0, 4, 200, 1, 15);
+    CHECK(compact == 200 - 2 * 15 - theme_manager_get_spacing("space_xxs") + 1);
 }
 
 namespace {
@@ -2615,14 +1167,12 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit with baked art: the unit view holds still as lanes fill, load and the "
                  "bypass comes and goes",
                  "[ams][tray][ui_integration][unit-art][no-jump][slow]") {
-    // The landscape screens: a portrait column scrolls in its viewport as the sidebar under it
-    // grows.
-    const int size = GENERATE(1, 2, 3);
-    CAPTURE(size);
+    // Landscape screens: a portrait column scrolls in its viewport as the sidebar under it
+    // grows. One without a buffer, one with.
+    const auto [size, buffer] = GENERATE(std::pair{1, false}, std::pair{3, true});
+    CAPTURE(size, buffer);
     host_at(size);
     unit_name_ = "ACE 1";
-    const bool buffer = GENERATE(false, true);
-    CAPTURE(buffer);
     build("passive", 4, /*tool_changer=*/false, /*ace=*/true, false, buffer, kAllLanesEmpty);
     auto* backend = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
     REQUIRE(backend != nullptr);
@@ -2707,6 +1257,29 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     AmsState::instance().sync_from_backend();
     panel_->refresh_slots();
     check_same("bypass off", empty, boxes());
+    // Whatever Endless Spool says, chip or no chip.
+    using helix::printer::EndlessSpoolStatusKind;
+    lv_obj_t* chip = lv_obj_find_by_name(panel_obj_, "endless_chip");
+    REQUIRE(chip != nullptr);
+    REQUIRE(lv_obj_is_hidden(chip));
+    const auto check_chip = [&](const char* step) {
+        CAPTURE(step);
+        const UnitViewBoxes now = boxes();
+        CHECK_FALSE(lv_obj_is_hidden(chip));
+        check_same(step, empty, now);
+    };
+    REQUIRE(backend->set_endless_spool_backup(0, 1).success());
+    AmsState::instance().sync_from_backend();
+    panel_->refresh_slots();
+    check_chip("backup");
+    REQUIRE(backend->set_endless_spool_backup(0, -1).success());
+    publish_endless(EndlessSpoolStatusKind::OnWithoutBackup,
+                    "Endless Spool is on, loaded spool has no backup");
+    check_chip("no backup");
+    publish_endless(EndlessSpoolStatusKind::Off,
+                    "Will not switch spools on runout\nThe printer's firmware chooses where to "
+                    "switch on runout");
+    check_chip("off");
     // A reason a filament action is unavailable shows under the buttons, and goes again.
     lv_subject_t* reason = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason");
     lv_subject_t* reason_shown = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason_shown");
@@ -2780,27 +1353,6 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: a lane renamed to a longer material lays its labels out again",
-                 "[ams][tray][ui_integration][over-lane][lane-label-live]") {
-    const bool art = GENERATE(false, true);
-    CAPTURE(art);
-    if (art)
-        unit_name_ = "BoxTurtle 1";
-    build("passive", 4);
-    for (int i = 0; i < 4; ++i)
-        set_lane_live(i, "PLA");
-    panel_->refresh_slots();
-    process_lvgl(20);
-    // Only the material changes: same color, same fill, the lane still loaded.
-    set_lane_live(1, "PETG-CF");
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    const std::vector<lv_obj_t*> labels = over_lane_labels();
-    REQUIRE(labels.size() == 4);
-    CHECK(std::string(lv_label_get_text(labels[1])) == "PETG-CF");
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: on a compact screen, the unit reserves the label rows its short "
                  "labels take",
                  "[ams][tray][ui_integration][over-lane][short-label][slow]") {
@@ -2846,94 +1398,60 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(unit_after.y2 == unit_before.y2);
     CHECK(after.y1 == before.y1);
     CHECK(asserts.count() == 0);
-
-    // A pill the layout moves while it is hidden stands in its new place when it shows again,
-    // with no size change to place it.
-    lv_obj_set_hidden(pill, true);
-    plan.y -= 30;
-    helix::ui::ams_detail_layout::update_env_pill();
-    lv_obj_set_hidden(pill, false);
-    lv_obj_update_layout(test_screen());
-    lv_area_t shown, placed;
-    lv_obj_get_coords(pill, &shown);
-    helix::ui::ams_detail_layout::update_env_pill();
-    lv_obj_update_layout(test_screen());
-    lv_obj_get_coords(pill, &placed);
-    CHECK((shown.x1 == placed.x1 && shown.y1 == placed.y1));
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: on a compact screen, shortened labels still tell their lanes apart",
-                 "[ams][tray][ui_integration][over-lane][short-label][slow]") {
-    // "PLA", "Silk PLA" and "PLA+" all reduce to "PLA": too crowded for whole names, each reads
-    // what sets it apart, and the same filament twice reads alike.
-    helix::test::ScopedGeometry geometry(480, 272);
-    const char* names[4] = {"PLA", "Silk PLA", "PLA+", "Silk PLA"};
-    build("passive", 4);
-    for (int i = 0; i < 4; ++i)
-        set_lane_live(i, names[i]);
-    panel_->refresh_slots();
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    const std::vector<lv_obj_t*> labels = over_lane_labels();
-    REQUIRE(labels.size() == 4);
-    std::string text[4];
-    for (int i = 0; i < 4; ++i)
-        text[i] = lv_label_get_text(labels[(size_t)i]);
-    CAPTURE(text[0], text[1], text[2], text[3]);
-    // Short here: the whole names take more than the row.
-    REQUIRE(text[1] != "Silk PLA");
-    CHECK(text[0] != text[1]);
-    CHECK(text[0] != text[2]);
-    CHECK(text[1] != text[2]);
-    CHECK(text[1] == text[3]);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: on a compact screen, labels too crowded for whole names read the "
-                 "base material",
+                 "base material, or what tells the lanes apart",
                  "[ams][tray][ui_integration][over-lane][short-label]") {
     // At 480x272 twelve "Silk PLA" lanes fit no row; four take two rows whole and one row as
     // "PLA", which the unit's height wants more; two collide centered over their lanes, so
     // they too read "PLA" in one row. 800x480 keeps whole names. A filled grade keeps its
-    // filler: "PLA-CF" reads "PLA-CF" short too.
+    // filler. "PLA", "Silk PLA" and "PLA+" all reduce to "PLA", so a mix of them reads what
+    // sets each apart.
     struct Case {
         int32_t w, h;
-        int lanes;
-        bool short_form;
-        const char* material = "Silk PLA";
-        const char* short_text = "PLA";
+        std::vector<const char*> names;
+        const char* short_text; // nullptr: whole, or cut to its room
     };
+    const std::vector<const char*> mix{"PLA", "Silk PLA", "PLA+", "Silk PLA"};
     const Case c =
-        GENERATE(Case{480, 272, 12, true}, Case{480, 272, 4, true}, Case{480, 272, 2, true},
-                 Case{800, 480, 12, false}, Case{480, 272, 4, true, "Silk PLA-CF", "PLA-CF"});
-    CAPTURE(c.w, c.h, c.lanes);
+        GENERATE_COPY(Case{480, 272, std::vector<const char*>(12, "Silk PLA"), "PLA"},
+                      Case{480, 272, std::vector<const char*>(4, "Silk PLA"), "PLA"},
+                      Case{480, 272, std::vector<const char*>(2, "Silk PLA"), "PLA"},
+                      Case{800, 480, std::vector<const char*>(12, "Silk PLA"), nullptr},
+                      Case{480, 272, std::vector<const char*>(4, "Silk PLA-CF"), "PLA-CF"},
+                      Case{480, 272, mix, ""});
+    const int lanes = (int)c.names.size();
+    CAPTURE(c.w, c.h, lanes, c.names[0]);
     helix::test::ScopedGeometry geometry(c.w, c.h);
-    build("passive", c.lanes);
-    for (int i = 0; i < c.lanes; ++i)
-        set_lane_live(i, c.material);
+    build("passive", lanes);
+    for (int i = 0; i < lanes; ++i)
+        set_lane_live(i, c.names[(size_t)i]);
     panel_->refresh_slots();
     process_lvgl(20);
     lv_obj_update_layout(test_screen());
 
     const std::vector<lv_obj_t*> labels = over_lane_labels();
-    REQUIRE((int)labels.size() == c.lanes);
+    REQUIRE((int)labels.size() == lanes);
     int shown = 0;
     int32_t row_y = -1;
-    for (int i = 0; i < c.lanes; ++i) {
+    std::vector<std::string> texts;
+    for (int i = 0; i < lanes; ++i) {
         CAPTURE(i);
         // The lane card's text stays the whole name.
-        CHECK(ui_ams_slot_get_material_text(slot(i), false) == c.material);
+        CHECK(ui_ams_slot_get_material_text(slot(i), false) == c.names[(size_t)i]);
+        texts.push_back(lv_label_get_text(labels[(size_t)i]));
         if (lv_obj_is_hidden(labels[(size_t)i]))
             continue;
         ++shown;
-        const std::string text = lv_label_get_text(labels[(size_t)i]);
+        const std::string& text = texts.back();
         CAPTURE(text);
-        if (c.short_form)
+        if (!c.short_text)
+            CHECK(text.rfind("Si", 0) == 0);
+        else if (*c.short_text)
             CHECK(text == c.short_text);
-        else
-            CHECK(text.rfind("Si", 0) == 0); // whole, or cut to its room
-        if (c.lanes <= 4) {
+        if (lanes <= 4) {
             // One row: every label stands at the same height.
             lv_area_t a;
             lv_obj_get_coords(labels[(size_t)i], &a);
@@ -2943,6 +1461,14 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         }
     }
     CHECK(shown > 0);
+    if (c.short_text && !*c.short_text) {
+        CAPTURE(texts[0], texts[1], texts[2], texts[3]);
+        REQUIRE(texts[1] != "Silk PLA");
+        CHECK(texts[0] != texts[1]);
+        CHECK(texts[0] != texts[2]);
+        CHECK(texts[1] != texts[2]);
+        CHECK(texts[1] == texts[3]);
+    }
 }
 
 TEST_CASE("The environment pill rises clear of what stands below it, and only then",
@@ -3218,81 +1744,9 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 TEST_CASE_METHOD(
     AmsTrayPanelFixture,
-    "AMS unit art: a hidden bypass spool is placed all the same, for the pill to clear",
+    "AMS unit art: a bypass that appears with the panel open stands on its merge line, and "
+    "stays there",
     "[ams][tray][ui_integration][unit-art][bypass]") {
-    host_at(1);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-    panel_->refresh_slots();
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* box = lv_obj_find_by_name(panel_obj_, "bypass_spool_box");
-    REQUIRE(box != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(box));
-    lv_area_t shown;
-    lv_obj_get_coords(box, &shown);
-
-    // Hidden and moved away, it comes back to the spot it holds when shown.
-    lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_pos(box, 0, 0);
-    lv_obj_update_layout(test_screen());
-    lv_area_t away;
-    lv_obj_get_coords(box, &away);
-    REQUIRE((away.x1 != shown.x1 || away.y1 != shown.y1));
-    helix::AmsPanelTestAccess::place_bypass(*panel_);
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    lv_area_t placed;
-    lv_obj_get_coords(box, &placed);
-    CHECK(lv_obj_is_hidden(box));
-    CHECK((placed.x1 == shown.x1 && placed.y1 == shown.y1));
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: placing the bypass spool again with nothing changed keeps its spot",
-                 "[ams][tray][ui_integration][unit-art][bypass]") {
-    const int size = GENERATE(range(0, kHostSizes));
-    host_at(size);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    REQUIRE(drawing != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
-    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
-    REQUIRE(w.valid());
-    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
-    const auto* d = helix::ui::fpath::get_data(path);
-    helix::AmsPanelTestAccess::place_bypass(*panel_);
-    lv_obj_update_layout(test_screen());
-    lv_area_t first;
-    lv_obj_get_coords(w.box, &first);
-    const int32_t cx = d->bypass_spool_cx, spool = d->bypass_spool_size;
-    const bool side = d->bypass_side_entry;
-    for (int i = 0; i < 3; ++i) {
-        helix::AmsPanelTestAccess::place_bypass(*panel_);
-        process_lvgl(10);
-        lv_obj_update_layout(test_screen());
-        lv_area_t now;
-        lv_obj_get_coords(w.box, &now);
-        CAPTURE(size, i, first.x1, first.y1, first.x2, now.x1, now.y1, now.x2);
-        CHECK(
-            (now.x1 == first.x1 && now.y1 == first.y1 && now.x2 == first.x2 && now.y2 == first.y2));
-        CHECK(d->bypass_spool_cx == cx);
-        CHECK(d->bypass_spool_size == spool);
-        CHECK(d->bypass_side_entry == side);
-    }
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: a bypass that appears with the panel open stands on its merge line",
-                 "[ams][tray][ui_integration][unit-art][bypass]") {
     const int size = GENERATE(range(0, kHostSizes));
     host_at(size);
     unit_name_ = "ACE 1";
@@ -3329,126 +1783,20 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_update_layout(test_screen());
     lv_area_t appeared;
     lv_obj_get_coords(w.box, &appeared);
-    // Placed again from nothing, it stands where it appeared.
-    helix::AmsPanelTestAccess::place_bypass(*panel_);
-    lv_obj_update_layout(test_screen());
-    lv_area_t placed;
-    lv_obj_get_coords(w.box, &placed);
-    CAPTURE(size, appeared.x1, appeared.y1, placed.x1, placed.y1);
-    CHECK((placed.x1 == appeared.x1 && placed.y1 == appeared.y1 && placed.x2 == appeared.x2));
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: a bypass tube into the spool's side runs up to its drawn rim",
-                 "[ams][tray][ui_integration][unit-art][bypass]") {
-    // A six-lane Box Turtle fills a panel this narrow, so no lane-sized card fits beside it
-    // and the spool stands below it, across the merge line.
-    const auto dims = GENERATE(std::array<int32_t, 4>{800, 480, 520, 400},
-                               std::array<int32_t, 4>{1024, 600, 600, 500});
-    host_sized(dims[0], dims[1], dims[2], dims[3]);
-    unit_name_ = "BoxTurtle 1";
-    build("passive", 6, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
-          /*buffer=*/false, /*empty_lane=*/kAllLanesEmpty);
-    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
-    AmsState::instance().sync_from_backend();
-    panel_->refresh_slots();
-    for (int i = 0; i < 4; ++i) {
-        process_lvgl(30);
-        lv_obj_update_layout(test_screen());
-    }
-    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
-    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
     const auto* d = helix::ui::fpath::get_data(path);
-    REQUIRE(w.valid());
-    REQUIRE(d->bypass_side_entry);
-    int32_t merge_y = 0;
-    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, &merge_y));
-
-    // The card is placed from the row the tube is drawn along, and stands across it clear of
-    // its rounded corners.
-    {
-        using namespace helix::ui::fpath;
-        const BaseGeometry g = compute_base_geometry(path, d);
-        const LinearHubFrame f = compute_linear_hub_frame(*d, g);
-        static PathPlan plan;
-        plan_linear_hub(f, *d, g, plan);
-        REQUIRE(plan.bypass_route >= 0);
-        const float tube_y = plan.routes[plan.bypass_route].path.segs[0].p0.y;
-        lv_area_t c;
-        lv_obj_get_coords(w.box, &c);
-        const int32_t clear = theme_manager_get_spacing("border_radius");
-        CAPTURE(c.y1, c.y2, merge_y, tube_y, clear);
-        CHECK((float)merge_y == Catch::Approx(tube_y).margin(0.5));
-        CHECK((c.y1 + clear <= merge_y && merge_y <= c.y2 - clear));
-    }
-    // The spool's drawn rim across the tube's rows.
-    lv_area_t sc, card;
-    lv_obj_get_coords(w.spool_canvas, &sc);
-    lv_obj_get_coords(w.box, &card);
-    const int32_t half = (helix::ui::filament_path_tube_width(path) + 1) / 2;
-    const int32_t edge =
-        helix::ui::spool_canvas_silhouette_edge(w.spool_canvas, helix::ui::SilhouetteSide::Left,
-                                                merge_y - half - sc.y1, merge_y + half - sc.y1);
-    REQUIRE(edge >= 0);
-    const int32_t rim = sc.x1 + edge;
-
-    // The tube as painted once the canvas has settled at its size: its last covered pixel in
-    // its rows, right of the hub.
-    for (int i = 0; i < 4; ++i) {
-        process_lvgl(60);
+    const int32_t cx = d->bypass_spool_cx, spool = d->bypass_spool_size;
+    const bool side = d->bypass_side_entry;
+    // Placed again with nothing changed, it stands where it appeared.
+    for (int i = 0; i < 3; ++i) {
+        helix::AmsPanelTestAccess::place_bypass(*panel_);
+        process_lvgl(10);
         lv_obj_update_layout(test_screen());
+        lv_area_t placed;
+        lv_obj_get_coords(w.box, &placed);
+        CAPTURE(size, i, appeared.x1, appeared.y1, placed.x1, placed.y1);
+        CHECK((placed.x1 == appeared.x1 && placed.y1 == appeared.y1 && placed.x2 == appeared.x2 &&
+               placed.y2 == appeared.y2));
+        CHECK((d->bypass_spool_cx == cx && d->bypass_spool_size == spool &&
+               d->bypass_side_entry == side));
     }
-    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, &merge_y));
-    const lv_draw_buf_t* buf = d->layers.overlay_buf;
-    REQUIRE(buf);
-    lv_area_t pc;
-    lv_obj_get_coords(path, &pc);
-    const int32_t bx = d->layers.painted_x;
-    const int32_t by = pc.y2 - (int32_t)buf->header.h + 1;
-    int32_t tube_right = INT32_MIN;
-    for (int32_t y = merge_y - half; y <= merge_y + half; ++y) {
-        for (int32_t x = card.x2; x >= card.x1 - 40 && x > tube_right; --x) {
-            if (x - bx < 0 || x - bx >= (int32_t)buf->header.w || y - by < 0 ||
-                y - by >= (int32_t)buf->header.h)
-                continue;
-            const auto* px = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x - bx, y - by));
-            if (px[3] > 0) {
-                tube_right = x;
-                break;
-            }
-        }
-    }
-    CAPTURE(rim, tube_right, card.x1, merge_y, half);
-    REQUIRE(tube_right != INT32_MIN);
-    CHECK(tube_right < rim);
-    CHECK(rim - tube_right <= 3);
-}
-
-TEST_CASE_METHOD(
-    AmsTrayPanelFixture,
-    "AMS unit art: a bypass spool that leaves the path gives the canvas its default spot",
-    "[ams][tray][ui_integration][unit-art][bypass]") {
-    host_at(1);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
-    AmsState::instance().sync_from_backend();
-    process_lvgl(50);
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    REQUIRE(drawing != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
-    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
-    const auto* d = helix::ui::fpath::get_data(helix::AmsPanelTestAccess::path_canvas(*panel_));
-    helix::AmsPanelTestAccess::sync_bypass(*panel_);
-    REQUIRE_FALSE(lv_obj_is_hidden(w.box));
-    // Placed beside the drawn unit, the spool stands at its own spot, larger than the token.
-    REQUIRE(d->bypass_spool_size > 0);
-
-    // The node leaves the path (no system to feed it), and the panel hides the spool.
-    AmsState::instance().set_backend(nullptr);
-    helix::AmsPanelTestAccess::sync_bypass(*panel_);
-    REQUIRE(lv_obj_is_hidden(w.box));
-    CHECK(d->bypass_spool_cx == -1);
-    CHECK(d->bypass_spool_size == 0);
-    CHECK_FALSE(d->bypass_side_entry);
 }

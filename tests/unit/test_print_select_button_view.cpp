@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_select_button_view.cpp
- * @brief Pure decision behind the file detail view's Print button: Print,
- * Queue or Disabled (+ reason) from the machine-held flag, the job_queue
- * component and macro analysis.
- *
- * Run with: ./build/bin/helix-tests "[print_select][button_view]"
- *
- * No fixture: compute_print_select_button_view() is a free function. The
- * panel wiring that maps the result onto subjects is covered in
- * test_print_select_start_blocked.cpp.
- */
+// Pure decision behind the file detail view's Print button. The panel wiring is covered in
+// test_print_select_start_blocked.cpp.
 
 #include "print_select_button_view.h"
 
@@ -23,124 +13,49 @@ using helix::ui::compute_print_select_button_view;
 using helix::ui::PrintSelectButtonInputs;
 using helix::ui::PrintSelectButtonMode;
 
-namespace {
-
-PrintSelectButtonInputs machine_held(bool job_queue_available) {
-    PrintSelectButtonInputs in;
-    in.machine_busy = true;
-    in.job_queue_available = job_queue_available;
-    return in;
-}
-
-/// The view the panel renders as "usable": a reason slot that is empty — in
-/// every mode, Queue included (queue mode's captions are contextual text the
-/// panel maps, not blocks).
-bool view_actionable(const helix::ui::PrintSelectButtonView& v) {
-    return v.blocked_reason[0] == '\0';
-}
-
-} // namespace
-
-TEST_CASE("button view: idle printer offers Print", "[print_select][button_view]") {
-    const auto v = compute_print_select_button_view({});
-    CHECK(v.mode == PrintSelectButtonMode::Print);
-    CHECK(view_actionable(v));
-}
-
-TEST_CASE("button view: machine held with job_queue offers Queue", "[print_select][button_view]") {
-    const auto v = compute_print_select_button_view(machine_held(true));
-    CHECK(v.mode == PrintSelectButtonMode::Queue);
-    CHECK(view_actionable(v));
-}
-
-TEST_CASE("button view: machine held without job_queue stays Disabled with today's reason",
-          "[print_select][button_view]") {
-    const auto v = compute_print_select_button_view(machine_held(false));
-    CHECK(v.mode == PrintSelectButtonMode::Print);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason) == "Printing: start after this job");
-}
-
-TEST_CASE("button view: macro analysis kills queue mode but the busy reason wins",
-          "[print_select][button_view]") {
-    // can_start_new_print() decides first, so a machine-held print carries the
-    // busy reason even when an analysis is also running. Analysis only names
-    // itself on an idle machine.
-    auto in = machine_held(true);
-    in.macro_analysis_running = true;
-    const auto v = compute_print_select_button_view(in);
-    CHECK(v.mode == PrintSelectButtonMode::Print);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason) == "Printing: start after this job");
-}
-
-TEST_CASE("button view: macro analysis disables an idle printer too",
-          "[print_select][button_view]") {
-    PrintSelectButtonInputs in;
-    in.macro_analysis_running = true;
-    const auto v = compute_print_select_button_view(in);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason) == "Analyzing data...");
-}
-
-TEST_CASE("button view: a pending file check holds Print, never a queue add",
-          "[print_select][button_view][file_check]") {
-    PrintSelectButtonInputs in;
-    in.file_check_pending = true;
-    const auto v = compute_print_select_button_view(in);
-    CHECK(v.mode == PrintSelectButtonMode::Print);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason) == "Checking file…");
-
-    auto queued = machine_held(true);
-    queued.file_check_pending = true;
-    const auto q = compute_print_select_button_view(queued);
-    CHECK(q.mode == PrintSelectButtonMode::Queue);
-    CHECK(view_actionable(q));
-}
-
-TEST_CASE("button view: a committed but unconfirmed start blocks without queueing",
-          "[print_select][button_view]") {
-    // The machine is not held here — the block is this app's own preparing
-    // job, so queue mode must not appear for it.
-    PrintSelectButtonInputs in;
-    in.print_start_committed = true;
-    in.job_queue_available = true;
-    const auto v = compute_print_select_button_view(in);
-    CHECK(v.mode == PrintSelectButtonMode::Print);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason) == "Printing: start after this job");
-}
-
-TEST_CASE("button view: an in-flight queue add keeps Queue mode but disables",
-          "[print_select][button_view][job_queue]") {
-    PrintSelectButtonInputs in = machine_held(true);
-    in.queue_add_in_flight = true;
-    const auto v = compute_print_select_button_view(in);
-    CHECK(v.mode == PrintSelectButtonMode::Queue);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason).find("Adding to queue") == 0);
-}
-
-TEST_CASE("button view: the print ending mid-flight still leaves the button disabled",
-          "[print_select][button_view][job_queue]") {
-    // The machine is idle here because the print ended while the add was on
-    // the wire; an actionable button in this state is a Print tap for the
-    // very file the add is about to queue.
-    PrintSelectButtonInputs in;
-    in.queue_add_in_flight = true;
-    const auto v = compute_print_select_button_view(in);
-    CHECK(v.mode == PrintSelectButtonMode::Queue);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason).find("Adding to queue") == 0);
-}
-
-TEST_CASE("button view: an in-flight add outranks the busy reason",
-          "[print_select][button_view][job_queue]") {
-    auto in = machine_held(false);
-    in.queue_add_in_flight = true;
-    const auto v = compute_print_select_button_view(in);
-    CHECK(v.mode == PrintSelectButtonMode::Queue);
-    CHECK_FALSE(view_actionable(v));
-    CHECK(std::string(v.blocked_reason).find("Adding to queue") == 0);
+TEST_CASE("button view: the mode and reason for each way the printer can be held",
+          "[print_select][button_view][job_queue][file_check]") {
+    constexpr auto kPrint = PrintSelectButtonMode::Print;
+    constexpr auto kQueue = PrintSelectButtonMode::Queue;
+    constexpr const char* kBusy = "Printing: start after this job";
+    constexpr const char* kAdding = "Adding to queue";
+    struct Row {
+        const char* name;
+        bool busy, queue, analyzing, checking, committed, adding;
+        PrintSelectButtonMode mode;
+        const char* reason; // empty: the button is usable
+    };
+    const Row rows[] = {
+        {"idle", false, false, false, false, false, false, kPrint, ""},
+        {"held, with job_queue", true, true, false, false, false, false, kQueue, ""},
+        {"held, no job_queue", true, false, false, false, false, false, kPrint, kBusy},
+        {"analysis ends queue mode, busy wins", true, true, true, false, false, false, kPrint,
+         kBusy},
+        {"analysis on an idle printer", false, false, true, false, false, false, kPrint,
+         "Analyzing data..."},
+        {"file check holds Print", false, false, false, true, false, false, kPrint,
+         "Checking file…"},
+        {"file check never holds a queue add", true, true, false, true, false, false, kQueue, ""},
+        // This app's own preparing job holds nothing to queue behind.
+        {"start committed, unconfirmed", false, true, false, false, true, false, kPrint, kBusy},
+        {"queue add in flight", true, true, false, false, false, true, kQueue, kAdding},
+        // An actionable button here would print the very file being queued.
+        {"print ended mid-add", false, false, false, false, false, true, kQueue, kAdding},
+        {"add in flight outranks busy", true, false, false, false, false, true, kQueue, kAdding},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        PrintSelectButtonInputs in;
+        in.machine_busy = row.busy;
+        in.job_queue_available = row.queue;
+        in.macro_analysis_running = row.analyzing;
+        in.file_check_pending = row.checking;
+        in.print_start_committed = row.committed;
+        in.queue_add_in_flight = row.adding;
+        const auto v = compute_print_select_button_view(in);
+        CHECK(v.mode == row.mode);
+        const std::string reason = v.blocked_reason;
+        CHECK(reason.empty() == (row.reason[0] == '\0'));
+        CHECK(reason.find(row.reason) == 0);
+    }
 }

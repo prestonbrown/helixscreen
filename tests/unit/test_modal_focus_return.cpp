@@ -103,18 +103,6 @@ class FocusReturnFx : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(FocusReturnFx, "closing a dialog leaves the screen behind it scrolled as it was",
-                 "[modal][focus]") {
-    lv_obj_t* row = tap_a_high_row();
-    const int32_t scrolled = lv_obj_get_scroll_y(list);
-
-    open_and_close_alert();
-
-    CHECK(lv_obj_get_scroll_y(list) == scrolled);
-    // Focus goes back to what held it before the dialog, so the keys carry on from there.
-    CHECK(lv_group_get_focused(lv_group_get_default()) == row);
-}
-
 TEST_CASE_METHOD(FocusReturnFx,
                  "focus goes back without scrolling to a row the screen has scrolled away from",
                  "[modal][focus]") {

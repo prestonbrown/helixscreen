@@ -28,6 +28,8 @@ setup() {
     FAKE_BIN="$BATS_TEST_TMPDIR/fake-tests"
     cat > "$FAKE_BIN" <<'EOF'
 #!/bin/sh
+# Listing is instant, so only a run can hang.
+case " $* " in *" --list-tests "*) exit 0 ;; esac
 i=""
 while [ $# -gt 0 ]; do
     [ "$1" = --shard-index ] && i=$2
@@ -200,7 +202,7 @@ token_of() { # <shard> <output>
 
 @test "a failing and a timed-out shard are reported, and their tokens come back" {
     live_pool
-    HANG_SECS=3 FAIL_SHARD=1 HANG_SHARD=4 run sweep 6 SHARD_TIMEOUT=1
+    HANG_SECS=3 FAIL_SHARD=1 HANG_SHARD=4 run sweep 6 SHARD_TIMEOUT=1 SHARD_RETRIES=0
     [ "$status" -ne 0 ]
     contains "Shard 1 had test failures" "$output"
     contains "Shard 4 failed (exit 124)" "$output"
@@ -227,13 +229,14 @@ EOF
 }
 
 @test "a shard that only a loaded host starves gets the stretched budget" {
-    HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=4
+    HANG_SECS=3 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=2 SHARD_RETRIES=0
     [ "$status" -ne 0 ]
     contains "Shard 2 failed (exit 124)" "$output"
 
-    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=4
+    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SECS=3 HANG_SHARD=2 \
+        run sweep 3 SHARD_TIMEOUT=2 SHARD_RETRIES=0
     [ "$status" -eq 0 ]
-    contains "stretches it to 7s" "$output"
+    contains "stretches it to 4s" "$output"
 }
 
 @test "a with-token that cannot start still runs its shards" {

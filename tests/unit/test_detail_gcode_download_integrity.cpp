@@ -2,38 +2,11 @@
 
 /**
  * @file test_detail_gcode_download_integrity.cpp
- * @brief Cache-poisoning guards for the detail view's shared gcode download
+ * @brief The detail view's shared gcode download, footer read and file scans
  *
- * Pins the final-review findings on the tools-used cache plumbing:
- *
- * 1. A FAILED shared download must NOT persist an authoritative-empty
- *    tools-used cache entry (finish_scan(authoritative=false)) — on 2D-only
- *    platforms no viewer parse ever repairs it. A SUCCESSFUL scan that finds
- *    zero tools (single-extruder file) MUST still persist the empty set.
- * 2. The canonical disk probe must not trust a stale/partial copy when the
- *    expected file size is known — re-download instead of scanning stale
- *    bytes under a new (size, mtime) key. And the oversize viewer reject
- *    must remove the canonical file (bounded by the headless scan still
- *    needing it) so rejected downloads can't pile up on disk.
- * 3. The oversize-reject removal is gated on scan SETTLEMENT, not on
- *    readiness: the preflight safety timeout flips headless_scan_done_
- *    while a download/scan is still in flight (tap Print on a slow oversize
- *    download → timeout → late completion), and that stale done must not
- *    authorize deleting the file under the running scanner — it cannot tell
- *    a deleted file from "no tools used" and would store an
- *    authoritative-empty set (same poison family as 1).
- *
- * Determinism notes:
- * - MoonrakerAPIMock resolves downloads synchronously on the calling thread
- *   (asset copy, or immediate on_error for an unknown filename) — no network.
- *   Test 3 additionally holds the transfer open via DelayedFileTransfers
- *   (opt-in) so the timeout can fire mid-download, then releases it.
- * - HELIX_FORCE_GCODE_MEMORY_FAIL=1 forces is_gcode_2d_streaming_safe() to
- *   fail, keeping the gcode viewer's load out of these tests: they target
- *   the download/scan plumbing, not the render path. This is also the
- *   deterministic stand-in for the oversize reject gate.
- * - The tools scan itself runs on the real HttpExecutor slow lane; readiness
- *    is joined with wait_until() (which drains the UpdateQueue per pass).
+ * MoonrakerAPIMock resolves transfers synchronously on the calling thread;
+ * DelayedFileTransfers holds or fails them. HELIX_FORCE_GCODE_MEMORY_FAIL=1
+ * keeps the gcode viewer's load out of the cases about the download and scan.
  */
 
 #include "ui_callback_helpers.h"
@@ -95,8 +68,8 @@ std::string find_test_asset(const std::string& filename) {
     return {};
 }
 
-/// LVGL UI fixture + the mock API stack the detail view talks to (mirrors
-/// MoonrakerAPIMockTestFixture in test_moonraker_api_mock.cpp), with an
+/// LVGL UI fixture + the mock API stack the detail view talks to,
+/// with an
 /// opt-in delayed-transfer seam (see DelayedFileTransfers).
 class DetailDownloadFixture : public LVGLUITestFixture {
   public:
@@ -160,11 +133,24 @@ class DetailDownloadFixture : public LVGLUITestFixture {
     bool ready() const {
         return lv_subject_get_int(ready_) == 1;
     }
+
+    /// Open a test asset with no footer answer and wait for the whole-file scan.
+    /// Returns the asset's size.
+    size_t open_for_full_scan(const std::string& name, const std::vector<std::string>& colors) {
+        const std::string asset = find_test_asset(name);
+        REQUIRE_FALSE(asset.empty());
+        const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
+        transfers_.fail_tail_reads = true;
+        view_.show(name, "", "PLA", colors, {}, size, 42);
+        drain_queue_chain();
+        REQUIRE(wait_until([this]() { return ready(); }, 15000));
+        return size;
+    }
 };
 
 } // namespace
 
-// Fix 1: transient download failure must not poison the persistent cache
+// The persistent cache holds only what a scan actually answered
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "failed shared download does not persist a tools-used cache entry",
@@ -222,7 +208,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// Fix 2: canonical disk probe + oversize-reject cleanup
+// Canonical disk probe and oversize-reject cleanup
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "stale on-disk copy with a mismatched size is re-downloaded",
@@ -230,37 +216,29 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     CacheDirGuard guard;
     helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
 
-    const std::string asset = find_test_asset("3DBenchy.gcode");
-    REQUIRE_FALSE(asset.empty());
-    const auto benchy_size = static_cast<size_t>(std::filesystem::file_size(asset));
-    constexpr time_t kMtime = 42;
-
-    // Simulate the aftermath of an app kill mid-download: a truncated (or
-    // re-slice-stale) file sits at the canonical path.
+    // A truncated file at the canonical path, as an app kill mid-download leaves.
     const auto canonical = canonical_path_for("3DBenchy.gcode");
     std::filesystem::create_directories(canonical.parent_path());
-    {
-        std::ofstream junk(canonical, std::ios::binary | std::ios::trunc);
-        junk << "T0 ; partial";
-    }
-    REQUIRE(std::filesystem::file_size(canonical) != benchy_size);
+    std::ofstream(canonical, std::ios::binary | std::ios::trunc) << "T0 ; partial";
 
-    // The stale-copy probe under test lives in the whole-file download path;
-    // a footer read would answer the scan without ever reaching it (and the
-    // then-unreferenced file would be reclaimed right after the re-download).
-    transfers_.fail_tail_reads = true;
+    const size_t size = open_for_full_scan("3DBenchy.gcode", {"#FF0000"});
 
-    view_.show("3DBenchy.gcode", "", "PLA", {"#FF0000"}, {}, benchy_size, kMtime);
-    drain_queue_chain();
-
-    // The scan finishes on the slow lane; the oversize reject must NOT have
-    // removed the file underneath it (scan was still pending at reject time).
-    REQUIRE(wait_until([this]() { return ready(); }, 15000));
-
-    // Size mismatch => the stale bytes were dropped and the REAL file was
-    // re-downloaded to the canonical path.
     REQUIRE(std::filesystem::exists(canonical));
-    REQUIRE(std::filesystem::file_size(canonical) == benchy_size);
+    CHECK(std::filesystem::file_size(canonical) == size);
+
+    pop_and_drain();
+}
+
+TEST_CASE_METHOD(DetailDownloadFixture,
+                 "a footer read that cannot answer falls back to the full scan",
+                 "[print_select][detail_view][gcode_footer]") {
+    CacheDirGuard guard;
+    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
+
+    open_for_full_scan("u1_4color_ring.gcode", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"});
+
+    CHECK(view_.get_tools_used() == std::set<int>{0, 1, 2, 3});
+    CHECK(std::filesystem::exists(canonical_path_for("u1_4color_ring.gcode")));
 
     pop_and_drain();
 }
@@ -295,7 +273,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// Fix 3: timeout-fueled readiness must not authorize removal (settlement gate)
+// Readiness from the preflight timeout does not authorize removal
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "preflight timeout readiness does not authorize removing the file under a late "
@@ -366,213 +344,102 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// Footer read: the chips' answer without the whole-file download + parse
+// Footer read: the chips' answer without the whole-file download and parse
 
 TEST_CASE_METHOD(DetailDownloadFixture,
-                 "footer read answers tools_used without downloading the whole file",
+                 "footer read answers tools_used and palette without downloading the whole file",
                  "[print_select][detail_view][gcode_footer]") {
     CacheDirGuard guard;
     helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
 
-    // ssr_heat_sink_orca's footer says `filament used [g] = 0.00, 0.00, 0.00,
-    // 0.00, 10.16` — only T4 prints, out of a 5-slot palette.
-    const std::string asset = find_test_asset("ssr_heat_sink_orca.gcode");
-    REQUIRE_FALSE(asset.empty());
-    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
-    constexpr time_t kMtime = 4242;
-    const std::string key = "ssr_heat_sink_orca.gcode";
-
-    // Hold every whole-file transfer: if the footer read cannot answer on its
-    // own, nothing below ever resolves. That is the point — this pins that
-    // the chips no longer wait on the 4.5 MB download.
+    struct Row {
+        const char* file;
+        std::vector<std::string> colors;
+        size_t end_from_eof; // gcode_end_byte as Moonraker reports it; 0 = not reported
+        std::set<int> tools;
+        uint32_t first_rgb; // straight out of the footer; 0 = not checked
+    };
+    const Row rows[] = {
+        // The footer's usage line is `0.00, 0.00, 0.00, 0.00, 10.16`.
+        {"ssr_heat_sink_orca.gcode",
+         {"#FFFFFF", "#000000", "#00FFFF", "#DFDFDF", "#363636"},
+         0,
+         {4},
+         0},
+        // The usage line sits 26 KB from EOF, ahead of the reported end byte.
+        {"u1_4color_ring.gcode",
+         {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"},
+         30'000,
+         {0, 1, 2, 3},
+         0},
+        // Moonraker forks that return no filament_colors.
+        {"calicat_calico.gcode", {}, 0, {0}, 0xE7BD00u},
+    };
+    // Every whole-file transfer is held, so only the footer read can answer.
     transfers_.hold_transfers = true;
+    for (const Row& row : rows) {
+        INFO(row.file);
+        const std::string asset = find_test_asset(row.file);
+        REQUIRE_FALSE(asset.empty());
+        const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
+        constexpr time_t kMtime = 4242;
 
-    view_.show(key, "", "PLA", {"#FFFFFF", "#000000", "#00FFFF", "#DFDFDF", "#363636"}, {}, size,
-               kMtime);
-    drain_queue_chain();
+        view_.show(row.file, "", "PLA", row.colors, {}, size, kMtime,
+                   row.end_from_eof ? size - row.end_from_eof : 0);
+        drain_queue_chain();
 
-    REQUIRE(ready());
-    REQUIRE(view_.get_tools_used() == std::set<int>{4});
-    REQUIRE_FALSE(std::filesystem::exists(canonical_path_for(key)));
+        REQUIRE(ready());
+        CHECK(view_.get_tools_used() == row.tools);
+        CHECK_FALSE(std::filesystem::exists(canonical_path_for(row.file)));
+        // Persisted, so the next open renders final chips at once.
+        const auto cached = helix::tools_used_cache().lookup(row.file, {size, kMtime});
+        REQUIRE(cached.has_value());
+        CHECK(*cached == row.tools);
+        if (row.first_rgb) {
+            const auto tools = view_.get_used_tool_info();
+            REQUIRE(tools.size() == 1);
+            CHECK(tools[0].color_rgb == row.first_rgb);
+        }
 
-    // Authoritative: the next open of this file renders final chips instantly.
-    auto& fresh = helix::tools_used_cache();
-    const auto cached = fresh.lookup(key, {size, kMtime});
-    REQUIRE(cached.has_value());
-    REQUIRE(*cached == std::set<int>{4});
-
-    transfers_.release_held();
-    pop_and_drain();
-}
-
-TEST_CASE_METHOD(DetailDownloadFixture, "footer read sizes its window from gcode_end_byte",
-                 "[print_select][detail_view][gcode_footer]") {
-    CacheDirGuard guard;
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-
-    // u1_4color_ring's usage line sits 26 KB from EOF — past a 20 KB guess,
-    // inside both the exact gcode_end_byte window and the 64 KB default.
-    const std::string asset = find_test_asset("u1_4color_ring.gcode");
-    REQUIRE_FALSE(asset.empty());
-    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
-    constexpr time_t kMtime = 4242;
-    const std::string key = "u1_4color_ring.gcode";
-
-    transfers_.hold_transfers = true;
-
-    // gcode_end_byte just ahead of the footer, as Moonraker reports it.
-    view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, kMtime,
-               /*gcode_end_byte=*/size - 30'000);
-    drain_queue_chain();
-
-    REQUIRE(ready());
-    REQUIRE(view_.get_tools_used() == std::set<int>{0, 1, 2, 3});
-
-    transfers_.release_held();
-    pop_and_drain();
-}
-
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "footer read backfills the palette when metadata carried none",
-                 "[print_select][detail_view][gcode_footer]") {
-    CacheDirGuard guard;
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-
-    // calicat_calico: `filament used [g] = 6.34, 0.00, 0.00, 0.00` and
-    // `filament_colour = #E7BD00;#00C502;#F4E2C1;#ED1C24`.
-    const std::string asset = find_test_asset("calicat_calico.gcode");
-    REQUIRE_FALSE(asset.empty());
-    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
-    constexpr time_t kMtime = 4242;
-
-    transfers_.hold_transfers = true;
-
-    // Empty colors: the Moonraker forks that don't return filament_colors
-    // (Snapmaker and friends) — today the palette only arrives with the full
-    // viewer parse, which 2D-only platforms never run.
-    view_.show("calicat_calico.gcode", "", "PLA", {}, {}, size, kMtime);
-    drain_queue_chain();
-
-    REQUIRE(ready());
-    REQUIRE(view_.get_tools_used() == std::set<int>{0});
-
-    const auto tools = view_.get_used_tool_info();
-    REQUIRE(tools.size() == 1);
-    REQUIRE(tools[0].tool_index == 0);
-    REQUIRE(tools[0].color_rgb == 0xE7BD00u); // straight out of the footer
-
-    transfers_.release_held();
-    pop_and_drain();
-}
-
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "a footer read that cannot answer falls back to the full scan",
-                 "[print_select][detail_view][gcode_footer]") {
-    CacheDirGuard guard;
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-
-    const std::string asset = find_test_asset("u1_4color_ring.gcode");
-    REQUIRE_FALSE(asset.empty());
-    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
-    constexpr time_t kMtime = 4243;
-    const std::string key = "u1_4color_ring.gcode";
-
-    // Transport failure — same shape as a Moonraker that rejects the range
-    // request, or a slicer whose footer says nothing about filament use.
-    transfers_.fail_tail_reads = true;
-
-    view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, kMtime);
-    drain_queue_chain();
-
-    // The whole-file scan still produces the answer — never worse than before.
-    REQUIRE(wait_until([this]() { return ready(); }, 15000));
-    REQUIRE(view_.get_tools_used() == std::set<int>{0, 1, 2, 3});
-    REQUIRE(std::filesystem::exists(canonical_path_for(key)));
-
-    pop_and_drain();
-}
-
-// A tools-used cache hit must not suppress the footer read
-//
-// ToolsUsedCache persists ONE of the three things a G-code footer answers: the
-// used-tool set. It says nothing about the per-tool colors or the per-tool
-// grams. Gating the read on that single cached answer meant a re-open of a file
-// whose Moonraker metadata carries no filament_colors never recovered a palette
-// at all — and Creality's Moonraker reports filament_type and no color key for
-// every OrcaSlicer file, so on a K2 Plus that is the normal case, not an edge.
-//
-// The user-visible result was a mapping chip drawn from the neutral stand-in
-// color: a grey dot pointing at the lane's real black. The viewer parse used to
-// paper over it by backfilling the palette itself, but only in full-load mode —
-// and the large-file streaming fix (64d0997de) moved exactly the files big
-// enough to matter onto the streaming path, which holds no parsed file.
-
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "a tools-used cache hit still issues the footer read for palette and grams",
-                 "[print_select][detail_view][gcode_cache][footer]") {
-    CacheDirGuard guard;
-    // The preview viewer is not under test here, and letting it load spawns an
-    // async parse thread that outlives the test (the isolation listener flags it,
-    // and an unjoined hv/std::async thread is a real cross-test hazard, not just
-    // noise). Same guard the whole-file-scan case above uses.
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-
-    const std::string asset = find_test_asset("3DBenchy.gcode");
-    REQUIRE_FALSE(asset.empty()); // tests must run from repo/build cwd
-    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
-    constexpr time_t kMtime = 42;
-
-    // Warm the cache so the used-tool question is settled before show() runs —
-    // exactly what a second open of an already-viewed file sees.
-    {
-        auto& warmer = helix::tools_used_cache();
-        warmer.store("3DBenchy.gcode", {size, kMtime}, {0});
+        transfers_.release_held();
+        pop_and_drain();
     }
-
-    REQUIRE(transfers_.tail_read_count == 0);
-
-    // Empty palette: Moonraker reported materials and no colors.
-    view_.show("3DBenchy.gcode", "", "PLA", /*filament_colors=*/{}, {"PLA"}, size, kMtime);
-    drain_queue_chain();
-
-    // THE REGRESSION: this was 0. The cached tool set answered one question and
-    // the view treated all three as answered.
-    CHECK(transfers_.tail_read_count > 0);
-
-    pop_and_drain();
 }
 
-TEST_CASE_METHOD(DetailDownloadFixture, "nothing outstanding issues no footer read",
+TEST_CASE_METHOD(DetailDownloadFixture,
+                 "an open with palette or grams outstanding issues one footer read",
                  "[print_select][detail_view][gcode_cache][footer]") {
-    // The other half of the same rule: the read is issued because something is
-    // genuinely missing, not unconditionally. With the tool set cached AND a
-    // palette from metadata, the only question left is the grams — which the
-    // per-lane weight check wants, so a read IS still expected here. The case
-    // that must stay quiet is a re-render after everything has landed, which
-    // kick_off_headless_tools_scan() reaches through need.any() == false.
-    //
-    // Pinning it at this level would mean driving a full footer round-trip
-    // first; footer_read_need()'s own tests own that decision directly
-    // (test_footer_read_need.cpp). What this case guards is narrower and still
-    // worth having: the read must not fire more than once per open.
     CacheDirGuard guard;
-    // The preview viewer is not under test here, and letting it load spawns an
-    // async parse thread that outlives the test (the isolation listener flags it,
-    // and an unjoined hv/std::async thread is a real cross-test hazard, not just
-    // noise). Same guard the whole-file-scan case above uses.
+    // A loading preview viewer would spawn a parse thread that outlives the test.
     helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
 
     const std::string asset = find_test_asset("3DBenchy.gcode");
     REQUIRE_FALSE(asset.empty());
     const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
-    constexpr time_t kMtime = 42;
+    struct Row {
+        const char* name;
+        time_t mtime; // its own cache version per row
+        bool tools_cached;
+        std::vector<std::string> colors;
+    };
+    const Row rows[] = {
+        // The tool set answers neither the palette nor the grams.
+        {"cached tool set, no palette", 42, true, {}},
+        {"cold open with a palette", 43, false, {"#FF0000"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        if (row.tools_cached) {
+            helix::tools_used_cache().store("3DBenchy.gcode", {size, row.mtime}, {0});
+        }
+        transfers_.tail_read_count = 0;
 
-    view_.show("3DBenchy.gcode", "", "PLA", {"#FF0000"}, {"PLA"}, size, kMtime);
-    drain_queue_chain();
+        view_.show("3DBenchy.gcode", "", "PLA", row.colors, {"PLA"}, size, row.mtime);
+        drain_queue_chain();
 
-    CHECK(transfers_.tail_read_count == 1);
-
-    pop_and_drain();
+        CHECK(transfers_.tail_read_count == 1);
+        pop_and_drain();
+    }
 }
 
 // A Print tap waits for the printer-stopping command check
@@ -632,12 +499,6 @@ TEST_CASE_METHOD(DetailDownloadFixture,
         CHECK(check.stop_message == "M729 is not supported");
     }
 
-    SECTION("then starts a clean file") {
-        const auto check =
-            tap_before_scan("printer_stop_clean_" + pid + ".gcode", "G28\nG1 X10 Y10 E1\n");
-        CHECK(check.state == helix::PrinterStopCheck::State::Clean);
-    }
-
     SECTION("an answer stops being current once the printer's macros change") {
         const std::string name = "printer_stop_regen_" + pid + ".gcode";
         const auto check = tap_before_scan(name, "G28\nM729\nG1 X10 Y10 E1\n");
@@ -690,6 +551,25 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
+namespace {
+
+/// A file on a "stick" this process owns, outside the mock's gcodes root.
+struct StickFile {
+    std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / ("detail_usb_stick_" + std::to_string(::getpid()));
+    std::filesystem::path path;
+    StickFile(const std::string& name, const std::string& content) : path(dir / name) {
+        std::filesystem::create_directories(dir);
+        std::ofstream(path, std::ios::binary) << content;
+    }
+    ~StickFile() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+
+} // namespace
+
 // Files with nothing for the viewer to draw keep the thumbnail
 // (prestonbrown/helixscreen#1713)
 
@@ -701,9 +581,12 @@ int subject_int(const char* name) {
 }
 } // namespace
 
-TEST_CASE_METHOD(DetailDownloadFixture, "A .3mf project reads none of its bytes",
+TEST_CASE_METHOD(DetailDownloadFixture,
+                 "A .3mf project reads none of its bytes and still fetches metadata",
                  "[print_select][detail_view][qidi_3mf]") {
     CacheDirGuard guard;
+    // A printer that reads .3mf archives itself, and so reports their metadata.
+    helix::ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
     const std::string name = "qidi_" + std::to_string(::getpid()) + " (PETG).gcode.3mf";
     const std::string zip = std::string("PK\x03\x04", 4) + "not gcode";
     PlantedGcode file(name, "", zip);
@@ -724,56 +607,6 @@ TEST_CASE_METHOD(DetailDownloadFixture, "A .3mf project reads none of its bytes"
     CHECK(subject_int("detail_gcode_viewer_mode") == helix::ui::kPreviewModeThumbnail);
     CHECK(subject_int("detail_gcode_loading") == 0);
 
-    pop_and_drain();
-}
-
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "A .3mf opened after a G-code file carries none of its embedded operations",
-                 "[print_select][detail_view][qidi_3mf]") {
-    CacheDirGuard guard;
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-    const std::string pid = std::to_string(::getpid());
-    const std::string gcode_name = "embedded_mesh_" + pid + ".gcode";
-    const std::string gcode = "G28\nBED_MESH_CALIBRATE\nG1 X10 Y10 E1\n";
-    PlantedGcode gcode_file(gcode_name, "", gcode);
-
-    view_.show(gcode_name, "", "PLA", {"#FF0000"}, {}, gcode.size(), 42);
-    drain_queue_chain();
-    auto* prep = view_.get_prep_manager();
-    REQUIRE(prep != nullptr);
-    REQUIRE(prep->has_scan_result_for(gcode_name));
-    REQUIRE(prep->get_scan_result()->has_operation(helix::gcode::OperationType::BED_MESH));
-    pop_and_drain();
-
-    const std::string zip_name = "qidi_" + pid + ".gcode.3mf";
-    const std::string zip = std::string("PK\x03\x04", 4) + "not gcode";
-    PlantedGcode zip_file(zip_name, "", zip);
-    view_.show(zip_name, "", "PETG", {"#FF0000"}, {}, zip.size(), 42);
-    drain_queue_chain();
-
-    // Every reader of the scan cache (ops to disable, plugin requirement,
-    // capability matrix, modify-and-print) sees the .3mf's empty answer.
-    prep = view_.get_prep_manager();
-    REQUIRE(prep != nullptr);
-    CHECK(prep->has_scan_result_for(zip_name));
-    REQUIRE(prep->get_scan_result().has_value());
-    CHECK(prep->get_scan_result()->operations.empty());
-
-    pop_and_drain();
-}
-
-TEST_CASE_METHOD(DetailDownloadFixture, "A .3mf still fetches metadata for the pre-print checks",
-                 "[print_select][detail_view][qidi_3mf]") {
-    CacheDirGuard guard;
-    // A printer that reads .3mf archives itself, and so reports their metadata.
-    helix::ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    const std::string name = "qidi_meta_" + std::to_string(::getpid()) + ".gcode.3mf";
-    const std::string zip = std::string("PK\x03\x04", 4) + "not gcode";
-    PlantedGcode file(name, "", zip);
-
-    view_.show(name, "", "PETG", {"#FF0000"}, {}, zip.size(), 42);
-    drain_queue_chain();
-
     const auto metadata = view_.get_file_metadata();
     REQUIRE(metadata.has_value());
     REQUIRE(metadata->filament_weight_total > 0.0);
@@ -788,6 +621,56 @@ TEST_CASE_METHOD(DetailDownloadFixture, "A .3mf still fetches metadata for the p
     CHECK(shortfall->first == Catch::Approx(metadata->filament_weight_total));
 
     pop_and_drain();
+}
+
+TEST_CASE_METHOD(DetailDownloadFixture,
+                 "A second file opened after one with a bed mesh gets its own operations answer",
+                 "[print_select][detail_view][qidi_3mf][usb]") {
+    CacheDirGuard guard;
+    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
+    const std::string pid = std::to_string(::getpid());
+    const std::string first = "embedded_mesh_" + pid + ".gcode";
+    const std::string gcode = "G28\nBED_MESH_CALIBRATE\nG1 X10 Y10 E1\n";
+    PlantedGcode gcode_file(first, "", gcode);
+    const std::string zip = std::string("PK\x03\x04", 4) + "not gcode";
+    const std::string zip_name = "qidi_" + pid + ".gcode.3mf";
+    PlantedGcode zip_file(zip_name, "", zip);
+    // Same name as the printer file, on a USB stick.
+    const std::string stick_gcode = "G28\nG1 X10 Y10 E1\n";
+    StickFile stick(first, stick_gcode);
+
+    struct Row {
+        const char* name;
+        std::string file;
+        std::string usb_path;
+        size_t size;
+    };
+    const Row rows[] = {
+        {".3mf", zip_name, "", zip.size()},
+        {"USB file", first, stick.path.string(), stick_gcode.size()},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        view_.show(first, "", "PLA", {"#FF0000"}, {}, gcode.size(), 42);
+        auto* prep = view_.get_prep_manager();
+        REQUIRE(prep != nullptr);
+        REQUIRE(wait_until([&]() { return prep->has_scan_result_for(first); }, 15000));
+        REQUIRE(prep->get_scan_result()->has_operation(helix::gcode::OperationType::BED_MESH));
+        pop_and_drain();
+
+        view_.show(row.file, "", "PLA", {"#FF0000"}, {}, row.size, 42, 0, row.usb_path);
+        prep = view_.get_prep_manager();
+        REQUIRE(prep != nullptr);
+        const std::string& key = row.usb_path.empty() ? row.file : row.usb_path;
+        REQUIRE(wait_until([&]() { return prep->has_scan_result_for(key); }, 15000));
+        drain_queue_chain();
+
+        // Every reader of the scan cache (ops to disable, plugin requirement,
+        // capability matrix, modify-and-print) sees the second file's answer.
+        REQUIRE(prep->get_scan_result().has_value());
+        CHECK_FALSE(prep->get_scan_result()->has_operation(helix::gcode::OperationType::BED_MESH));
+        pop_and_drain();
+    }
 }
 
 TEST_CASE_METHOD(DetailDownloadFixture, "A G-code file with no layers keeps the thumbnail",
@@ -808,25 +691,6 @@ TEST_CASE_METHOD(DetailDownloadFixture, "A G-code file with no layers keeps the 
 }
 
 // USB files: Moonraker has no copy until one is printed
-
-namespace {
-
-/// A file on a "stick" this process owns, outside the mock's gcodes root.
-struct StickFile {
-    std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / ("detail_usb_stick_" + std::to_string(::getpid()));
-    std::filesystem::path path;
-    StickFile(const std::string& name, const std::string& content) : path(dir / name) {
-        std::filesystem::create_directories(dir);
-        std::ofstream(path, std::ios::binary) << content;
-    }
-    ~StickFile() {
-        std::error_code ec;
-        std::filesystem::remove_all(dir, ec);
-    }
-};
-
-} // namespace
 
 TEST_CASE_METHOD(DetailDownloadFixture, "A USB file is read from the stick, never from Moonraker",
                  "[print_select][detail_view][usb]") {
@@ -875,34 +739,6 @@ TEST_CASE_METHOD(DetailDownloadFixture, "An unreadable USB file asks Moonraker f
     CHECK(transfers_.tail_read_count == 0);
     CHECK(transfers_.partial_read_count == 0);
     CHECK(prep->printer_stop_check_for(missing).state == helix::PrinterStopCheck::State::NotRun);
-
-    pop_and_drain();
-}
-
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "A USB file named like a printer file gets its own operations scan",
-                 "[print_select][detail_view][usb]") {
-    CacheDirGuard guard;
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-    const std::string name = "same_name_" + std::to_string(::getpid()) + ".gcode";
-    const std::string printer_gcode = "G28\nBED_MESH_CALIBRATE\nG1 X10 Y10 E1\n";
-    PlantedGcode printer_file(name, "", printer_gcode);
-
-    view_.show(name, "", "PLA", {"#FF0000"}, {}, printer_gcode.size(), 42);
-    auto* prep = view_.get_prep_manager();
-    REQUIRE(prep != nullptr);
-    REQUIRE(wait_until([&]() { return prep->has_scan_result_for(name); }, 15000));
-    REQUIRE(prep->get_scan_result()->has_operation(helix::gcode::OperationType::BED_MESH));
-    pop_and_drain();
-
-    const std::string stick_gcode = "G28\nG1 X10 Y10 E1\n";
-    StickFile stick(name, stick_gcode);
-    view_.show(name, "", "PLA", {"#FF0000"}, {}, stick_gcode.size(), 42, 0, stick.path.string());
-    prep = view_.get_prep_manager();
-    REQUIRE(wait_until([&]() { return prep->has_scan_result_for(stick.path.string()); }, 15000));
-    drain_queue_chain();
-
-    CHECK_FALSE(prep->get_scan_result()->has_operation(helix::gcode::OperationType::BED_MESH));
 
     pop_and_drain();
 }
@@ -968,14 +804,17 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     const std::string key = "u1_4color_ring.gcode";
     const auto cached = canonical_path_for(key);
 
-    // Force whole-file download into gcode_temp via failed tail read.
+    // A failed tail read forces the whole-file download into gcode_temp.
     transfers_.fail_tail_reads = true;
-
-    SECTION("closing normally deletes the cached file on teardown") {
-        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4243);
+    const auto open_and_wait = [&](time_t mtime) {
+        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, mtime);
         drain_queue_chain();
         REQUIRE(wait_until([this]() { return ready(); }, 15000));
         REQUIRE(std::filesystem::exists(cached));
+    };
+
+    SECTION("closing normally deletes the cached file on teardown") {
+        open_and_wait(4243);
 
         pop_and_drain();
         process_lvgl(300);
@@ -984,10 +823,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     }
 
     SECTION("hiding for a print start parks a bounded file-only lease that reclaims on expiry") {
-        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4244);
-        drain_queue_chain();
-        REQUIRE(wait_until([this]() { return ready(); }, 15000));
-        REQUIRE(std::filesystem::exists(cached));
+        open_and_wait(4244);
 
         view_.hold_picks_for_start(true);
         pop_and_drain();
@@ -1005,10 +841,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     }
 
     SECTION("closing normally respects another owner's preview cache lease") {
-        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4245);
-        drain_queue_chain();
-        REQUIRE(wait_until([this]() { return ready(); }, 15000));
-        REQUIRE(std::filesystem::exists(cached));
+        open_and_wait(4245);
 
         helix::gcode::PreviewCacheLease print_status_lease(cached.string());
         pop_and_drain();

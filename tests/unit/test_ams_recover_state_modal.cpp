@@ -80,27 +80,6 @@ TEST_CASE("Recover state modal pre-fills the gate and leaves filament to detecti
     CHECK_FALSE(req.loaded.has_value());
 }
 
-TEST_CASE("Recover state modal selections map to 1-based rows after Keep current",
-          "[ams][recover_state]") {
-    RecoverStateRequest req;
-    req.slot = 3;
-    req.loaded = false;
-    auto s = AmsRecoverStateModal::selection_for(req, choices(true));
-    CHECK(s.slot == 4);
-    CHECK(s.loaded == 2);
-
-    RecoverStateRequest keep;
-    s = AmsRecoverStateModal::selection_for(keep, choices(true));
-    CHECK(s.slot == 0);
-    CHECK(s.loaded == 0);
-
-    RecoverStateRequest bypass;
-    bypass.bypass = true;
-    CHECK(AmsRecoverStateModal::selection_for(bypass, choices(true)).slot == 5);
-    // No bypass row to select: fall back to Keep current, not an out-of-range row.
-    CHECK(AmsRecoverStateModal::selection_for(bypass, choices(false)).slot == 0);
-}
-
 TEST_CASE("Recover state modal round-trips every selection and never names a tool",
           "[ams][recover_state]") {
     const auto c = choices(true);

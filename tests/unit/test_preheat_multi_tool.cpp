@@ -29,7 +29,9 @@
 #include "temperature_controller.h"
 #include "tool_state.h"
 
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -40,89 +42,77 @@ namespace helix {
 void register_preheat_widget();
 } // namespace helix
 
-// Helper: build a vector of ToolInfo for testing
+// collect_preheat_heaters
 
-static std::vector<ToolInfo> make_test_tools(int count) {
+namespace {
+
+/// One tool per {extruder_name, heater_name}; a null leaves that name out.
+std::vector<ToolInfo> make_tools(const std::vector<std::pair<const char*, const char*>>& names) {
     std::vector<ToolInfo> tools;
-    for (int i = 0; i < count; ++i) {
+    for (const auto& [extruder, heater] : names) {
         ToolInfo t;
-        t.index = i;
-        t.name = "T" + std::to_string(i);
-        t.extruder_name = (i == 0) ? "extruder" : ("extruder" + std::to_string(i));
-        tools.push_back(t);
+        t.index = static_cast<int>(tools.size());
+        t.name = "T" + std::to_string(tools.size());
+        // ToolInfo names "extruder" by default.
+        t.extruder_name = extruder ? std::optional<std::string>(extruder) : std::nullopt;
+        if (heater) {
+            t.heater_name = heater;
+        }
+        tools.push_back(std::move(t));
     }
     return tools;
 }
 
-// collect_preheat_heaters: one target, or none
+} // namespace
 
-TEST_CASE("PreheatWidget: collect_preheat_heaters aims a target at one tool or none",
+TEST_CASE("PreheatWidget: collect_preheat_heaters reads the heaters the tools name",
           "[preheat][panel_widget]") {
-    const auto tools = make_test_tools(3);
-    struct Case {
-        int target;
+    const auto three =
+        make_tools({{"extruder", nullptr}, {"extruder1", nullptr}, {"extruder2", nullptr}});
+    // effective_heater() falls back to "extruder" for a tool with no name at all,
+    // so no tool here names it: a kept nameless tool shows up. The numbering has
+    // gaps so a fabricated name cannot match.
+    const auto own = make_tools({{"extruder5", nullptr},
+                                 {"extruder3", nullptr},
+                                 {nullptr, nullptr},         // skipped
+                                 {"extruder1", "extruder7"}, // heater_name wins
+                                 {nullptr, "extruder9"},
+                                 {"extruder2", nullptr}});
+    // AMS lanes sharing a heater collapse to it, without losing later hotends.
+    const auto lanes = make_tools({{"extruder", nullptr},
+                                   {"extruder1", nullptr},
+                                   {"extruder2", nullptr},
+                                   {"extruder", nullptr},
+                                   {"extruder2", nullptr}});
+    struct Row {
+        const char* name;
+        std::vector<ToolInfo> tools;
+        int target; ///< -1 is the only negative meaning "all"
         std::vector<std::string> want;
     };
-    // Out of range answers nothing, and -1 is the only negative meaning "all".
-    for (const Case& c : {Case{0, {"extruder"}}, Case{1, {"extruder1"}}, Case{2, {"extruder2"}},
-                          Case{5, {}}, Case{-2, {}}}) {
-        INFO("target " << c.target);
-        CHECK(PreheatWidget::collect_preheat_heaters(tools, c.target) == c.want);
+    const Row rows[] = {
+        {"first", three, 0, {"extruder"}},
+        {"middle", three, 1, {"extruder1"}},
+        {"last", three, 2, {"extruder2"}},
+        {"out of range", three, 5, {}},
+        {"other negative", three, -2, {}},
+        {"no tools", {}, -1, {}},
+        {"all, own names in tool order",
+         own,
+         -1,
+         {"extruder5", "extruder3", "extruder7", "extruder9", "extruder2"}},
+        {"all, shared lanes once", lanes, -1, {"extruder", "extruder1", "extruder2"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(PreheatWidget::collect_preheat_heaters(row.tools, row.target) == row.want);
     }
-    CHECK(PreheatWidget::collect_preheat_heaters({}, -1).empty());
-}
-
-// collect_preheat_heaters: 6-tool printer (Voron Stealth Changer)
-
-// Builds a tool whose heater names are written out rather than generated. An
-// expectation produced by the same rule as the fixture passes even when the code
-// under test fabricates names instead of reading the ones it was given, so the
-// names here are deliberately non-sequential and the assertions are literals.
-static void add_tool(std::vector<ToolInfo>& tools, const char* extruder, const char* heater) {
-    ToolInfo t;
-    t.index = static_cast<int>(tools.size());
-    t.name = "T" + std::to_string(tools.size());
-    // ToolInfo names "extruder" by default; a null here means no name at all.
-    t.extruder_name = extruder ? std::optional<std::string>(extruder) : std::nullopt;
-    if (heater) {
-        t.heater_name = heater;
-    }
-    tools.push_back(std::move(t));
-}
-
-TEST_CASE("PreheatWidget: collect_preheat_heaters reads each tool's own heater, in tool order",
-          "[preheat][panel_widget]") {
-    // effective_heater() falls back to "extruder" for a tool with no name at
-    // all, so no tool here names "extruder": a kept nameless tool shows up.
-    std::vector<ToolInfo> tools;
-    add_tool(tools, "extruder5", nullptr);     // plain first hotend
-    add_tool(tools, "extruder3", nullptr);     // gap in the numbering, on purpose
-    add_tool(tools, nullptr, nullptr);         // no extruder, no heater: skipped
-    add_tool(tools, "extruder1", "extruder7"); // heater_name outranks extruder_name
-    add_tool(tools, nullptr, "extruder9");     // heater only, no extruder
-    add_tool(tools, "extruder2", nullptr);
-
-    auto heaters = PreheatWidget::collect_preheat_heaters(tools, -1);
-
-    REQUIRE(heaters.size() == 5);
-    CHECK(heaters[0] == "extruder5");
-    CHECK(heaters[1] == "extruder3");
-    CHECK(heaters[2] == "extruder7");
-    CHECK(heaters[3] == "extruder9");
-    CHECK(heaters[4] == "extruder2");
 }
 
 // cycle_tool_target
 //
-// Drives the real PreheatWidget::cycle_tool_target() through
-// PreheatWidgetTestAccess. The function reads nothing but ToolState and writes
-// nothing but tool_target_, so it runs without an attached widget tree -
-// production only reaches it from tool_target_cb(), which needs one.
-//
-// The count it gates on is extruder_count(), not tool_count(): set_ams_topology()
-// expands ToolState's list to one entry per filament lane, and every lane on a
-// single-hotend printer feeds the same nozzle. Cycling over lanes would offer
-// "T0 / T1 / T2 / T3" as four names for one heater.
+// The function reads ToolState and writes tool_target_, so it runs without an
+// attached widget tree.
 
 namespace {
 
@@ -164,6 +154,43 @@ ToolTopology lane_topology(int lanes) {
     return topo;
 }
 
+/// A TemperatureController registered for widgets to find, for as long as it lives.
+struct SharedController {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPI api{client, get_printer_state()};
+    TemperatureController controller{get_printer_state(), &api};
+
+    SharedController() {
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+        helix::PanelWidgetManager::instance()
+            .register_shared_resource<helix::TemperatureController>(&controller);
+    }
+    ~SharedController() {
+        helix::PanelWidgetManager::instance()
+            .register_shared_resource<helix::TemperatureController>(
+                std::shared_ptr<TemperatureController>{});
+    }
+};
+
+} // namespace
+
+namespace {
+
+/// Four tools on a tool changer whose last two name no extruder, so they are
+/// heads (ToolState::physical_heads()) with nothing to heat.
+void seed_tools_without_heaters() {
+    auto& ts = ToolState::instance();
+    ts.deinit_subjects();
+    ts.init_subjects(false);
+    helix::PrinterDiscovery disc;
+    disc.parse_objects(nlohmann::json::array(
+        {"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3", "extruder", "extruder1"}));
+    ts.init_tools(disc);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(ts.physical_heads().size() == 4);
+    REQUIRE(ts.extruder_count() == 2);
+}
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target button cycles its own widget",
@@ -192,12 +219,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target follows the 
     ToolState::instance().set_ams_topology(topo);
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    TemperatureController controller(get_printer_state(), &api);
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        &controller);
+    const SharedController shared;
 
     PanelWidgetHarness<PreheatWidget> h(test_screen(), "preheat", get_printer_state());
     helix::ui::UpdateQueue::instance().drain_until_empty(); // the observers' first delivery
@@ -230,149 +252,50 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target follows the 
 
     ToolState::instance().clear_ams_topology();
     helix::ui::UpdateQueue::instance().drain_until_empty();
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        std::shared_ptr<TemperatureController>{});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "PreheatWidget: cycle_tool_target walks every nozzle in order, then wraps to all",
+                 "PreheatWidget: cycle_tool_target walks every heated nozzle, then wraps to all",
                  "[preheat][panel_widget]") {
-    // A cycle that skipped a nozzle, or stopped one short, would leave a hotend
-    // the user cannot aim a preheat at; the order is what the caption promises.
-    // The second lap starts where the first did, so the wrap left no residue.
-    seed_extruders(6);
-
-    PreheatWidget widget("preheat", get_printer_state());
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-
-    std::vector<int> seen;
-    for (int i = 0; i < 8; ++i) {
-        PreheatWidgetTestAccess::cycle(widget);
-        seen.push_back(PreheatWidgetTestAccess::tool_target(widget));
+    struct Row {
+        const char* name;
+        int extruders; ///< 0: four changer heads, the last two with no heater
+        int lanes;     ///< 0: no AMS
+        int start;     ///< a recycled widget carries a target over
+        std::vector<int> seen;
+    };
+    // The count gating the cycle is nozzles, not lanes: every lane on one hotend
+    // is another name for one heater.
+    const Row rows[] = {
+        {"six nozzles", 6, 0, -1, {0, 1, 2, 3, 4, 5, -1, 0}},
+        {"four lanes on one nozzle", 1, 4, 2, {-1, -1}},
+        {"two nozzles behind an AMS", 2, 8, -1, {0, 1, -1}},
+        {"heads with no heater", 0, 0, -1, {0, 1, -1}},
+    };
+    auto& ts = ToolState::instance();
+    for (const Row& row : rows) {
+        INFO(row.name);
+        if (row.extruders > 0) {
+            seed_extruders(row.extruders);
+        } else {
+            seed_tools_without_heaters();
+        }
+        if (row.lanes > 0) {
+            ts.set_ams_topology(lane_topology(row.lanes));
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            REQUIRE(ts.tool_count() == row.lanes);
+        }
+        PreheatWidget widget("preheat", get_printer_state());
+        PreheatWidgetTestAccess::set_tool_target(widget, row.start);
+        std::vector<int> seen;
+        for (size_t i = 0; i < row.seen.size(); ++i) {
+            PreheatWidgetTestAccess::cycle(widget);
+            seen.push_back(PreheatWidgetTestAccess::tool_target(widget));
+        }
+        CHECK(seen == row.seen);
+        ts.clear_ams_topology();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
     }
-
-    REQUIRE(seen == std::vector<int>{0, 1, 2, 3, 4, 5, -1, 0});
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: cycle_tool_target counts nozzles, not AMS lanes",
-                 "[preheat][panel_widget]") {
-    // A 4-lane AMS on a single hotend. tool_count() reports 4; every lane feeds
-    // the one heater, so the cycle must offer nothing but "all".
-    seed_extruders(1);
-    auto& ts = ToolState::instance();
-    ts.set_ams_topology(lane_topology(4));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    REQUIRE(ts.tool_count() == 4);
-    REQUIRE(ts.extruder_count() == 1);
-
-    // Seeded with a stale per-head target, as a recycled widget carries one onto
-    // a printer with fewer nozzles; however often it is pressed it stays "all".
-    PreheatWidget widget("preheat", get_printer_state());
-    PreheatWidgetTestAccess::set_tool_target(widget, 2);
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-
-    ts.clear_ams_topology();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PreheatWidget: cycle_tool_target still cycles two hotends behind an AMS",
-                 "[preheat][panel_widget]") {
-    // Paired with the case above: gating on extruder_count() must not disable
-    // the cycle wherever an AMS is present, only where the nozzles are one.
-    seed_extruders(2);
-    auto& ts = ToolState::instance();
-    ts.set_ams_topology(lane_topology(8));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    REQUIRE(ts.tool_count() == 8);
-    REQUIRE(ts.extruder_count() == 2);
-
-    PreheatWidget widget("preheat", get_printer_state());
-
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == 0);
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == 1);
-    // Wraps at the nozzle count, not the lane count.
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-
-    ts.clear_ams_topology();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-// collect_preheat_heaters: AMS lanes share a hotend
-//
-// set_ams_topology() expands ToolState's list to one entry per filament lane,
-// and every lane on a single-hotend printer resolves to the same heater. The
-// "all tools" preheat must send one target per heater, not one per lane. The
-// count it returns is also what the confirmation toast reports.
-
-TEST_CASE("PreheatWidget: collect_preheat_heaters keeps every distinct heater in tool order",
-          "[preheat][panel_widget]") {
-    // Lanes sharing a heater collapse to it, as set_ams_topology() leaves an
-    // AMS on one extruder; a collapse that kept only the first heater would
-    // stop heating a toolchanger's other hotends. Two extra lanes hang off
-    // existing heaters to prove the dedup removes duplicates rather than
-    // truncating the list.
-    auto tools = make_test_tools(3);
-    ToolInfo lane;
-    lane.index = 3;
-    lane.name = "T3";
-    lane.extruder_name = "extruder";
-    tools.push_back(lane);
-    lane.index = 4;
-    lane.name = "T4";
-    lane.extruder_name = "extruder2";
-    tools.push_back(lane);
-
-    auto heaters = PreheatWidget::collect_preheat_heaters(tools, -1);
-
-    REQUIRE(heaters.size() == 3);
-    REQUIRE(heaters[0] == "extruder");
-    REQUIRE(heaters[1] == "extruder1");
-    REQUIRE(heaters[2] == "extruder2");
-}
-
-// set_temperatures_multi: the "Preheat: ..." confirmation toast
-
-// Heads with no heater: a changer with more tools than enumerated extruders
-
-namespace {
-
-/// Four tools on a tool changer whose last two name no extruder, so they are
-/// heads (ToolState::physical_heads()) with nothing to heat.
-void seed_tools_without_heaters() {
-    auto& ts = ToolState::instance();
-    ts.deinit_subjects();
-    ts.init_subjects(false);
-    helix::PrinterDiscovery disc;
-    disc.parse_objects(nlohmann::json::array(
-        {"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3", "extruder", "extruder1"}));
-    ts.init_tools(disc);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(ts.physical_heads().size() == 4);
-    REQUIRE(ts.extruder_count() == 2);
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: cycle_tool_target skips heads with no heater",
-                 "[preheat][panel_widget]") {
-    seed_tools_without_heaters();
-    PreheatWidget widget("preheat", get_printer_state());
-
-    std::vector<int> seen;
-    for (int i = 0; i < 3; ++i) {
-        PreheatWidgetTestAccess::cycle(widget);
-        seen.push_back(PreheatWidgetTestAccess::tool_target(widget));
-    }
-    CHECK(seen == std::vector<int>{0, 1, -1});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -380,12 +303,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[preheat][panel_widget]") {
     seed_tools_without_heaters();
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    TemperatureController controller(get_printer_state(), &api);
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        &controller);
+    const SharedController shared;
 
     PreheatWidget widget("preheat", get_printer_state());
     // A target carried over from a list where index 2 was a head.
@@ -399,9 +317,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     PreheatWidgetTestAccess::set_tool_target(widget, 1);
     PreheatWidgetTestAccess::set_temperatures_multi(widget, 200, 60);
     CHECK(log.count_containing("Preheat: Tool 2 + bed set") >= 1);
-
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        std::shared_ptr<TemperatureController>{});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -441,12 +356,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: a refused nozzle target announ
                  "[preheat][panel_widget][indx][heat]") {
     seed_extruders(1);
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    TemperatureController controller(get_printer_state(), &api);
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        &controller);
+    const SharedController shared;
 
     // A shared-heater backend with no tool on the head refuses nozzle heat.
     helix::test::RegisteredBackend<helix::test::GcodeCaptureBackend<helix::AmsBackendIndx>> harness;
@@ -461,7 +371,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: a refused nozzle target announ
     helix::LogCapture log(64);
     PreheatWidgetTestAccess::set_temperatures_multi(widget, 200, 60);
     CHECK(log.count_containing("Preheat: all") == 0);
-
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        std::shared_ptr<TemperatureController>{});
 }

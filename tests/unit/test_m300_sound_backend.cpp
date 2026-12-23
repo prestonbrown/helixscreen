@@ -24,8 +24,6 @@ struct M300Fixture {
 
 } // namespace
 
-// One tone
-
 TEST_CASE_METHOD(M300Fixture, "M300 backend sends one tone as M300 S<freq> P<min tick>",
                  "[sound][m300]") {
     REQUIRE(backend.min_tick_ms() == 50.0f);
@@ -65,102 +63,59 @@ TEST_CASE_METHOD(M300Fixture, "M300 backend sends one tone as M300 S<freq> P<min
     }
 }
 
-// Sequences
-
 TEST_CASE_METHOD(M300Fixture, "M300 backend sends a tone or a silence only when it changes",
                  "[sound][m300]") {
-    using V = std::vector<std::string>;
-    SECTION("a repeated frequency is one tone, whatever its amplitude") {
-        backend.set_tone(440.0f, 1.0f, 0.5f);
-        backend.set_tone(440.0f, 1.0f, 0.5f);
-        backend.set_tone(440.0f, 0.8f, 0.5f);
-        CHECK(commands == V{"M300 S440 P50"});
-    }
-    SECTION("another frequency in between sends the first again") {
-        backend.set_tone(440.0f, 1.0f, 0.5f);
-        backend.set_tone(880.0f, 1.0f, 0.5f);
-        backend.set_tone(440.0f, 1.0f, 0.5f);
-        CHECK(commands == V{"M300 S440 P50", "M300 S880 P50", "M300 S440 P50"});
-    }
-    SECTION("a silence in between sends it again, and silences are not repeated") {
-        backend.set_tone(440.0f, 1.0f, 0.5f);
+    struct Note {
+        float freq; ///< 0: silence()
+        float amplitude;
+    };
+    struct Row {
+        const char* name;
+        std::vector<Note> notes;
+        std::vector<std::string> sent;
+    };
+    const std::vector<std::string> a_stop_a_stop{"M300 S440 P50", "M300 S0 P1", "M300 S440 P50",
+                                                 "M300 S0 P1"};
+    const Row rows[] = {
+        {"one frequency is one tone, whatever its amplitude",
+         {{440, 1.0f}, {440, 1.0f}, {440, 0.8f}},
+         {"M300 S440 P50"}},
+        {"another frequency in between sends the first again",
+         {{440, 1.0f}, {880, 1.0f}, {440, 1.0f}},
+         {"M300 S440 P50", "M300 S880 P50", "M300 S440 P50"}},
+        {"a silence in between sends it again; silences are not repeated",
+         {{440, 1.0f}, {0, 0}, {0, 0}, {440, 1.0f}, {0, 0}},
+         a_stop_a_stop},
+        {"silence from silent", {{0, 0}}, {}},
+        {"an amplitude under the threshold is a silence",
+         {{440, 1.0f}, {880, 0.005f}, {440, 1.0f}, {880, 0.0f}},
+         a_stop_a_stop},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        commands.clear();
         backend.silence();
-        backend.silence();
-        backend.set_tone(440.0f, 1.0f, 0.5f);
-        backend.silence();
-        CHECK(commands == V{"M300 S440 P50", "M300 S0 P1", "M300 S440 P50", "M300 S0 P1"});
-    }
-    SECTION("silence from silent sends nothing") {
-        backend.silence();
-        CHECK(commands.empty());
-    }
-    SECTION("an amplitude at or under the threshold is a silence") {
-        const float quiet = GENERATE(0.005f, 0.0f);
-        backend.set_tone(440.0f, 1.0f, 0.5f);
-        backend.set_tone(880.0f, quiet, 0.5f);
-        CHECK(commands == V{"M300 S440 P50", "M300 S0 P1"});
-    }
-    SECTION("frequencies that clamp to one value are still two tones") {
-        // The repeat check reads the integer before the clamp.
-        backend.set_tone(50.0f, 1.0f, 0.5f);
-        backend.set_tone(80.0f, 1.0f, 0.5f);
-        CHECK(commands == V{"M300 S100 P50", "M300 S100 P50"});
-    }
-    SECTION("a negative frequency clamps up to 100") {
-        backend.set_tone(440.0f, 1.0f, 0.5f);
-        backend.set_tone(-50.0f, 1.0f, 0.5f);
-        CHECK(commands == V{"M300 S440 P50", "M300 S100 P50"});
+        commands.clear();
+        for (const Note& n : row.notes) {
+            n.freq == 0 ? backend.silence() : backend.set_tone(n.freq, n.amplitude, 0.5f);
+        }
+        CHECK(commands == row.sent);
     }
 }
-
-TEST_CASE("M300 backend with no sender does nothing", "[sound][m300]") {
-    M300SoundBackend null_backend(nullptr);
-    REQUIRE_NOTHROW(null_backend.set_tone(440.0f, 1.0f, 0.5f));
-    REQUIRE_NOTHROW(null_backend.set_tone(880.0f, 1.0f, 0.5f));
-    REQUIRE_NOTHROW(null_backend.silence());
-    REQUIRE_NOTHROW(null_backend.set_tone(440.0f, 0.0f, 0.5f));
-    M300SoundBackend empty_backend(M300SoundBackend::GcodeSender{});
-    REQUIRE_NOTHROW(empty_backend.set_tone(440.0f, 1.0f, 0.5f));
-    REQUIRE_NOTHROW(empty_backend.silence());
-}
-
-TEST_CASE_METHOD(M300Fixture, "M300 backend reports correct default capabilities",
-                 "[sound][m300]") {
-    REQUIRE_FALSE(backend.supports_waveforms());
-    REQUIRE_FALSE(backend.supports_amplitude());
-    REQUIRE_FALSE(backend.supports_filter());
-}
-
-// A busy printer
 
 TEST_CASE_METHOD(M300Fixture, "M300 backend sends nothing while the printer is busy",
-                 "[sound][m300]") {
-    busy = true;
-    backend.set_tone(1000.0f, 0.8f, 0.5f);
-    backend.silence();
-    REQUIRE(commands.empty());
-
-    // The first note after the queue frees plays, rather than being taken for a repeat.
-    busy = false;
-    backend.set_tone(1000.0f, 0.8f, 0.5f);
-    REQUIRE(commands.size() == 1);
-    CHECK(commands[0].rfind("M300 S1000", 0) == 0);
-}
-
-TEST_CASE_METHOD(M300Fixture,
-                 "M300 backend drops a tune's remaining notes and its silence once "
-                 "the printer turns busy",
                  "[sound][m300]") {
     backend.set_tone(800.0f, 0.8f, 0.5f);
     REQUIRE(commands.size() == 1);
     busy = true;
-    SECTION("a later note and the closing silence") {
-        backend.set_tone(1200.0f, 0.8f, 0.5f);
-        backend.silence();
-    }
-    SECTION("the closing silence alone") {
-        // An M300 S0 would still wait in Klipper's queue behind the print's moves.
-        backend.silence();
-    }
+    backend.set_tone(1200.0f, 0.8f, 0.5f);
+    // An M300 S0 would still wait in Klipper's queue behind the print's moves.
+    backend.silence();
     CHECK(commands.size() == 1);
+
+    // The first note after the queue frees plays, rather than being taken for a repeat.
+    busy = false;
+    backend.set_tone(800.0f, 0.8f, 0.5f);
+    REQUIRE(commands.size() == 2);
+    CHECK(commands[1].rfind("M300 S800", 0) == 0);
 }

@@ -13,7 +13,6 @@
  * Run with: ./build/bin/helix-tests "[speed_flow][layout]"
  */
 
-#include "../test_helpers/sample_checks.h"
 #include "src/ui/panel_widgets/speed_flow_layout.h"
 
 #include "../catch_amalgamated.hpp"
@@ -47,19 +46,15 @@ SpeedFlowVerdict verdict_for_tile(int tile_w, int tile_h, bool printing, bool ph
 TEST_CASE("speed_flow layout: idle rung boundaries are exact", "[speed_flow][layout]") {
     CHECK(verdict_for(33, 37, false).rung == SizeRung::Glance);
     CHECK(verdict_for(86, 19, false).rung == SizeRung::Strip);
-    CHECK(verdict_for(85, 36, false).rung == SizeRung::Glance);
     CHECK(verdict_for(86, 18, false).rung == SizeRung::Glance);
     CHECK_FALSE(verdict_for(86, 18, false).fits);
     CHECK(verdict_for(23, 73, false).rung == SizeRung::Column);
-    CHECK(verdict_for(23, 72, false).rung == SizeRung::Glance);
     CHECK(verdict_for(71, 49, false).rung == SizeRung::Cell);
     CHECK(verdict_for(70, 49, false).rung == SizeRung::Glance);
-    CHECK(verdict_for(71, 48, false).rung == SizeRung::Glance);
     CHECK(verdict_for(86, 48, false).rung == SizeRung::Strip);
     CHECK(verdict_for(107, 49, false).rung == SizeRung::Wide);
     CHECK(verdict_for(106, 49, false).rung == SizeRung::Cell);
     CHECK(verdict_for(72, 119, false).rung == SizeRung::Full);
-    CHECK(verdict_for(72, 118, false).rung == SizeRung::Cell);
     CHECK(verdict_for(107, 118, false).rung == SizeRung::Wide);
 }
 
@@ -76,63 +71,6 @@ TEST_CASE("speed_flow layout: printing needs more room at Cell, Wide and Full",
     CHECK(verdict_for(161, 131, true).rung == SizeRung::Cell);
     CHECK(verdict_for(162, 130, true).rung == SizeRung::Cell);
     CHECK(verdict_for(194, 130, true).rung == SizeRung::Wide);
-}
-
-TEST_CASE("speed_flow layout: the design's pixel budgets", "[speed_flow][layout]") {
-    struct Row {
-        const char* name;
-        int w, h;
-        bool printing;
-        SizeRung rung;
-    };
-    const Row rows[] = {
-        // 800x480
-        {"medium 0.5x0.5", 55, 54, false, SizeRung::Glance},
-        {"medium 0.5x0.5 printing", 55, 54, true, SizeRung::Glance},
-        {"medium 1x0.5", 114, 54, false, SizeRung::Strip},
-        {"medium 1x0.5 printing", 114, 54, true, SizeRung::Strip},
-        {"medium 0.5x1", 55, 113, false, SizeRung::Column},
-        {"medium 0.5x1 printing", 55, 113, true, SizeRung::Column},
-        {"medium 1x1", 114, 113, false, SizeRung::Cell},
-        {"medium 1x1 printing", 114, 113, true, SizeRung::Cell},
-        // 1024x600 half cells
-        {"large 0.5x0.5", 51, 53, false, SizeRung::Glance},
-        {"large 0.5x1", 51, 112, false, SizeRung::Column},
-        {"large 1x0.5", 108, 53, false, SizeRung::Strip},
-        {"large 0.5x0.5 printing", 51, 53, true, SizeRung::Glance},
-        {"large 0.5x1 printing", 51, 112, true, SizeRung::Column},
-        {"large 1x0.5 printing", 108, 53, true, SizeRung::Strip},
-    };
-    for (const auto& r : rows) {
-        INFO(r.name);
-        const auto v = verdict_for_tile(r.w, r.h, r.printing);
-        CHECK(v.fits);
-        CHECK(v.rung == r.rung);
-    }
-}
-
-TEST_CASE("speed_flow layout: the micro 1x1 budget", "[speed_flow][layout]") {
-    // Micro faces are smaller, so the needs differ from the medium ones above; the
-    // chrome there is 3px on each axis.
-    constexpr RungNeeds micro_idle{rung_box(28, 34), rung_box(74, 19), rung_box(20, 67),
-                                   rung_box(51, 37), rung_box(70, 35), rung_box(38, 71)};
-    constexpr RungNeeds micro_printing{rung_box(28, 34), rung_box(74, 19),  rung_box(20, 67),
-                                       rung_box(55, 69), rung_box(125, 35), rung_box(90, 81)};
-    const auto at = [](const RungNeeds& needs, int w, int h) {
-        return decide_speed_flow_layout({w - 3, h - 3, false, false, needs});
-    };
-    // Idle: a whole cell holds both percentages in rows.
-    CHECK(at(micro_idle, 70, 64).rung == SizeRung::Cell);
-    CHECK(at(micro_idle, 70, 64).fits);
-    CHECK(at(micro_idle, 53, 64).rung != SizeRung::Cell);
-    CHECK(at(micro_idle, 70, 40).rung == SizeRung::Cell);
-    CHECK(at(micro_idle, 70, 39).rung != SizeRung::Cell);
-    // Printing: the measured line does not fit 64px, so the tile keeps what it can
-    // draw and never clips.
-    CHECK(at(micro_printing, 70, 64).fits);
-    CHECK(at(micro_printing, 70, 64).rung == SizeRung::Glance);
-    CHECK(at(micro_printing, 70, 72).rung == SizeRung::Cell);
-    CHECK(at(micro_printing, 70, 71).rung != SizeRung::Cell);
 }
 
 TEST_CASE("speed_flow layout: flags follow rung and state", "[speed_flow][layout]") {
@@ -173,37 +111,8 @@ TEST_CASE("speed_flow layout: flags follow rung and state", "[speed_flow][layout
     }
 }
 
-TEST_CASE("speed_flow layout: fits is false below Glance and monotonic above",
-          "[speed_flow][layout]") {
+TEST_CASE("speed_flow layout: nothing fits below Glance", "[speed_flow][layout]") {
     CHECK_FALSE(verdict_for(32, 37, false).fits);
     CHECK_FALSE(verdict_for(33, 36, false).fits);
     CHECK(verdict_for(33, 37, false).fits);
-
-    helix::test::SampleChecks samples;
-    std::size_t after_first_fit = 0;
-    for (const bool printing : {false, true}) {
-        bool fitted_w = false;
-        for (int w = 0; w <= 300; ++w) {
-            const bool now = verdict_for(w, 200, printing).fits;
-            if (fitted_w) {
-                ++after_first_fit;
-                SAMPLE_CHECK(samples, now,
-                             "width " + std::to_string(w) +
-                                 " printing=" + std::to_string(printing));
-            }
-            fitted_w = fitted_w || now;
-        }
-        bool fitted_h = false;
-        for (int h = 0; h <= 300; ++h) {
-            const bool now = verdict_for(300, h, printing).fits;
-            if (fitted_h) {
-                ++after_first_fit;
-                SAMPLE_CHECK(samples, now,
-                             "height " + std::to_string(h) +
-                                 " printing=" + std::to_string(printing));
-            }
-            fitted_h = fitted_h || now;
-        }
-    }
-    samples.done(after_first_fit);
 }

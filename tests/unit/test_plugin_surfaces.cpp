@@ -84,6 +84,9 @@ TEST_CASE_METHOD(SurfacesFx, "dialog: queued under an app modal, on_open after i
     settle();
     CHECK(events().empty());
     REQUIRE(lua("is_open = h.is_open()"));
+    lua_getglobal(rt->state(), "is_open");
+    CHECK_FALSE(lua_toboolean(rt->state(), -1)); // queued is not yet shown
+    lua_pop(rt->state(), 1);
 
     Modal::hide(app);
     settle();
@@ -101,7 +104,8 @@ TEST_CASE_METHOD(SurfacesFx, "dialog: close while queued -> cancelled, no on_ope
     CHECK(events() == "close:cancelled");
 }
 
-TEST_CASE_METHOD(SurfacesFx, "dialog: close while shown -> plugin", "[plugin][bindings][ui]") {
+TEST_CASE_METHOD(SurfacesFx, "dialog: on_close says whether the plugin or the user closed it",
+                 "[plugin][bindings][ui]") {
     REQUIRE(lua(kOpenDialog));
     settle();
     REQUIRE(lua("shown = h.is_open(); h:close()"));
@@ -110,49 +114,42 @@ TEST_CASE_METHOD(SurfacesFx, "dialog: close while shown -> plugin", "[plugin][bi
     lua_getglobal(rt->state(), "shown");
     CHECK(lua_toboolean(rt->state(), -1));
     lua_pop(rt->state(), 1);
-}
 
-TEST_CASE_METHOD(SurfacesFx, "dialog: backdrop tap -> user", "[plugin][bindings][ui]") {
     REQUIRE(lua(kOpenDialog));
     settle();
     lv_obj_t* dialog = ModalStack::instance().top_dialog();
     REQUIRE(dialog != nullptr);
     lv_obj_send_event(ModalStack::instance().backdrop_for(dialog), LV_EVENT_CLICKED, nullptr);
     settle();
-    CHECK(events() == "open,close:user");
+    CHECK(events() == "open,close:plugin,open,close:user");
 }
 
-TEST_CASE_METHOD(SurfacesFx, "dialog: a second dialog is an error naming the limit",
+TEST_CASE_METHOD(SurfacesFx, "dialog: a second one or another owner's component is an error",
                  "[plugin][bindings][ui]") {
+    REQUIRE(lua(R"(ok, err = pcall(helix.ui.dialog, "print_cancel_confirm_modal"))"));
+    CHECK(err().find("not owned") != std::string::npos);
     REQUIRE(lua(kOpenDialog));
     REQUIRE(lua(R"(ok, err = pcall(helix.ui.dialog, "widget-demo__ask"))"));
     CHECK(err().find("at most 1 dialog per plugin") != std::string::npos);
 }
 
-TEST_CASE_METHOD(SurfacesFx, "dialog: an unowned component is an error", "[plugin][bindings][ui]") {
-    REQUIRE(lua(R"(ok, err = pcall(helix.ui.dialog, "print_cancel_confirm_modal"))"));
-    CHECK(err().find("not owned") != std::string::npos);
-}
-
-TEST_CASE_METHOD(SurfacesFx, "overlay: on_open runs; plugin close reports plugin",
+TEST_CASE_METHOD(SurfacesFx, "overlay: on_open runs, on_close says who closed it",
                  "[plugin][bindings][ui]") {
-    REQUIRE(lua(R"(o = helix.ui.overlay("widget-demo__panel", {
+    const char* open = R"(o = helix.ui.overlay("widget-demo__panel", {
         on_open = function() rec("open") end,
-        on_close = function(how) rec("close:" .. how) end}))"));
+        on_close = function(how) rec("close:" .. how) end}))";
+    REQUIRE(lua(open));
     settle();
     REQUIRE(lua("o:close()"));
     settle();
     CHECK(events() == "open,close:plugin");
-}
 
-TEST_CASE_METHOD(SurfacesFx, "overlay: navigation back reports user", "[plugin][bindings][ui]") {
-    REQUIRE(lua(R"(o = helix.ui.overlay("widget-demo__panel", {
-        on_close = function(how) rec("close:" .. how) end}))"));
+    REQUIRE(lua(open));
     settle();
     REQUIRE(NavigationManager::instance().has_open_overlays());
     NavigationManager::instance().go_back();
     settle();
-    CHECK(events() == "close:user");
+    CHECK(events() == "open,close:plugin,open,close:user");
 }
 
 TEST_CASE_METHOD(SurfacesFx, "overlay: re-request while queued returns the same handle",
@@ -178,7 +175,7 @@ TEST_CASE_METHOD(SurfacesFx, "confirm: waits behind an app modal", "[plugin][bin
     CHECK(ModalStack::instance().top_visible_tag() == "widget-demo");
 }
 
-TEST_CASE_METHOD(SurfacesFx, "unload: shown and queued surfaces close, no callbacks",
+TEST_CASE_METHOD(SurfacesFx, "unload: the plugin's shown surfaces close",
                  "[plugin][bindings][ui]") {
     REQUIRE(lua(kOpenDialog));
     settle();

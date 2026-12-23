@@ -229,7 +229,8 @@ struct TagLinkFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(TagLinkFixture, "a tag naming a Spoolman spool links its lane like a pick",
+TEST_CASE_METHOD(TagLinkFixture,
+                 "a tag naming a Spoolman spool links its lane, and the next tag replaces it",
                  "[ams][tag_link]") {
     REQUIRE(linked() == 0);
     insert(kTaggedSpool);
@@ -240,6 +241,9 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag naming a Spoolman spool links its lane l
     CHECK(slot.material == "PETG");
     CHECK(count_containing(infos, "#" + std::to_string(kTaggedSpool)) == 1);
     CHECK(warnings.empty());
+
+    insert(kOtherSpool); // a new insert's tag replaces the link
+    CHECK(linked() == kOtherSpool);
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "a tag seen on a lane holding a registry spool leaves it",
@@ -259,13 +263,6 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag seen on a lane holding a registry spool 
     CHECK(warnings.empty());
 }
 
-TEST_CASE_METHOD(TagLinkFixture, "a new insert's tag replaces the lane's link", "[ams][tag_link]") {
-    insert(kTaggedSpool);
-    REQUIRE(linked() == kTaggedSpool);
-    insert(kOtherSpool);
-    CHECK(linked() == kOtherSpool);
-}
-
 TEST_CASE_METHOD(TagLinkFixture, "a tag naming no spool warns once and leaves the lane",
                  "[ams][tag_link]") {
     insert(kMissingSpool);
@@ -274,19 +271,6 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag naming no spool warns once and leaves th
     CHECK(linked() == 0);
     CHECK(count_containing(warnings, "#" + std::to_string(kMissingSpool)) == 1);
     CHECK(infos.empty());
-}
-
-TEST_CASE_METHOD(TagLinkFixture, "a spool picked while the tag stays seated is kept",
-                 "[ams][tag_link]") {
-    insert(kTaggedSpool);
-    REQUIRE(linked() == kTaggedSpool);
-
-    const auto pick = AmsState::instance().link_spool_to_slot(0, make_spool(kOtherSpool, "Sunlu"));
-    REQUIRE(pick.error.success());
-    frame();
-    frame();
-    CHECK(linked() == kOtherSpool);
-    CHECK(count_containing(infos, "#" + std::to_string(kTaggedSpool)) == 1);
 }
 
 TEST_CASE_METHOD(TagLinkFixture,
@@ -314,13 +298,6 @@ TEST_CASE_METHOD(TagLinkFixture, "a spool seated while Spoolman is away links wh
     CHECK(linked() == kTaggedSpool);
 }
 
-TEST_CASE_METHOD(TagLinkFixture, "a tag naming no spool leaves the lane alone", "[ams][tag_link]") {
-    insert(std::nullopt);
-    CHECK(linked() == 0);
-    CHECK(infos.empty());
-    CHECK(warnings.empty());
-}
-
 TEST_CASE_METHOD(TagLinkFixture, "a box dropping off the bus and back is not a new insert",
                  "[ams][tag_link]") {
     SECTION("a pick made while the tag was seated survives") {
@@ -332,9 +309,14 @@ TEST_CASE_METHOD(TagLinkFixture, "a box dropping off the bus and back is not a n
         frame();
         REQUIRE(linked() == kOtherSpool);
 
+        // Off the bus, seen by frames and by a single-slot update.
         backend->unit_absent = true;
+        backend->force_slot_status(0, SlotStatus::EMPTY);
         frame();
+        AmsState::instance().update_slot(0);
+        ui::UpdateQueue::instance().drain();
         backend->unit_absent = false;
+        backend->force_slot_status(0, SlotStatus::AVAILABLE);
         frame();
         CHECK(linked() == kOtherSpool);
         CHECK(count_containing(infos, "#" + std::to_string(kTaggedSpool)) == 1);
@@ -397,66 +379,9 @@ TEST_CASE_METHOD(TagLinkFixture, "a tag arriving in a single-slot update links i
     CHECK(linked() == kTaggedSpool);
 }
 
-TEST_CASE_METHOD(TagLinkFixture, "a single-slot update from a box off the bus is not a removal",
-                 "[ams][tag_link]") {
-    insert(kTaggedSpool);
-    REQUIRE(linked() == kTaggedSpool);
-    REQUIRE(AmsState::instance()
-                .link_spool_to_slot(0, make_spool(kOtherSpool, "Sunlu"))
-                .error.success());
-    frame();
-    REQUIRE(linked() == kOtherSpool);
-
-    backend->unit_absent = true;
-    backend->force_slot_status(0, SlotStatus::EMPTY);
-    frame();
-    AmsState::instance().update_slot(0);
-    ui::UpdateQueue::instance().drain();
-
-    backend->unit_absent = false;
-    backend->force_slot_status(0, SlotStatus::AVAILABLE);
-    frame();
-    CHECK(linked() == kOtherSpool);
-}
-
 // A tag that names no spool, reported by UID, and the pairings remembered for it.
 
 constexpr const char* kUid = "04A1B2C3D4E580";
-
-TEST_CASE_METHOD(TagLinkFixture, "a paired tag links its lane like a tag naming its spool",
-                 "[ams][tag_link][tag_pairing]") {
-    auto store = use_pairings();
-    store->pairings[kUid] = kTaggedSpool;
-    insert_uid(kUid);
-
-    CHECK(linked() == kTaggedSpool);
-    CHECK(backend->get_slot_info(0).brand == "Prusament");
-    CHECK(count_containing(infos, "#" + std::to_string(kTaggedSpool)) == 1);
-}
-
-TEST_CASE_METHOD(TagLinkFixture,
-                 "a spool picked while an unpaired tag is seated becomes its pairing, "
-                 "and the next insert of that tag links it",
-                 "[ams][tag_link][tag_pairing]") {
-    auto store = use_pairings();
-    // Readers spell a UID their own way; the pairing keys Spoolman's spelling.
-    insert_uid("04:a1:b2:c3:d4:e5:80");
-    REQUIRE(linked() == 0);
-    REQUIRE(store->pairings.empty());
-
-    pick(kOtherSpool);
-    CHECK(store->pairings == std::map<std::string, int>{{kUid, kOtherSpool}});
-
-    // Another spool goes in, then the paired one comes back.
-    insert_uid("04FFFFFFFFFF80");
-    SlotInfo slot = backend->get_slot_info(0);
-    slot.spoolman_id = 0;
-    helix::test::apply_edit(*backend, 0, slot);
-    frame();
-    REQUIRE(linked() == 0);
-    insert_uid(kUid);
-    CHECK(linked() == kOtherSpool);
-}
 
 TEST_CASE_METHOD(TagLinkFixture,
                  "a spool picked while a paired tag stays seated is kept and re-pairs it",
@@ -523,46 +448,32 @@ TEST_CASE_METHOD(TagLinkFixture,
     CHECK(linked() == kOtherSpool);
 }
 
-TEST_CASE_METHOD(TagLinkFixture, "with Spoolman away a seated tag pairs nothing",
-                 "[ams][tag_link][tag_pairing]") {
-    auto store = use_pairings();
-    store->pairings[kUid] = kTaggedSpool;
-    set_spoolman_available(false);
-    insert_uid(kUid);
-    CHECK(store->lookups == 0);
-    CHECK(linked() == 0);
-}
-
 TEST_CASE_METHOD(TagLinkFixture, "a pick whose pairing is not written stays on the lane",
                  "[ams][tag_link][tag_pairing]") {
+    // Failed leaves the old pairing to be read again; Conflict refuses the new one for good.
+    const bool conflict = GENERATE(false, true);
+    CAPTURE(conflict);
     auto store = use_pairings();
-    store->pairings[kUid] = kTaggedSpool;
-    insert_uid(kUid);
-    REQUIRE(linked() == kTaggedSpool);
-
-    store->refuse_pairs = helix::ams::PairResult::Failed;
-    pick(kOtherSpool);
-    // Long enough for the pairing to be read again, and answer the old spool.
-    for (int i = 0; i <= helix::ams::SpoolTagPairingTracker::kLookupRetryFrames + 2; ++i) {
-        frame();
+    if (!conflict) {
+        store->pairings[kUid] = kTaggedSpool;
     }
-    REQUIRE(store->lookups >= 2);
-    CHECK(linked() == kOtherSpool);
-    CHECK(store->pairings.at(kUid) == kTaggedSpool);
-}
-
-TEST_CASE_METHOD(TagLinkFixture, "a pairing Spoolman refuses for good keeps the pick",
-                 "[ams][tag_link][tag_pairing]") {
-    auto store = use_pairings();
-    store->refuse_pairs = helix::ams::PairResult::Conflict;
+    store->refuse_pairs =
+        conflict ? helix::ams::PairResult::Conflict : helix::ams::PairResult::Failed;
     insert_uid(kUid);
+    REQUIRE(linked() == (conflict ? 0 : kTaggedSpool));
     pick(kOtherSpool);
+    // Long enough for a pairing to be read again and answer the old spool.
     for (int i = 0; i <= helix::ams::SpoolTagPairingTracker::kLookupRetryFrames + 2; ++i) {
         frame();
     }
     CHECK(linked() == kOtherSpool);
-    CHECK(store->pair_calls == 1);
-    CHECK(store->lookups == 1);
+    if (conflict) {
+        CHECK(store->pair_calls == 1);
+        CHECK(store->lookups == 1);
+    } else {
+        CHECK(store->lookups >= 2);
+        CHECK(store->pairings.at(kUid) == kTaggedSpool);
+    }
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "a link made anywhere but a pick here is no pairing",

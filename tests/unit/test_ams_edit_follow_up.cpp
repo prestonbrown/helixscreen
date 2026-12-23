@@ -54,7 +54,8 @@ class FollowUpBackend : public AmsBackendMock, public IEditFollowUp {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "edit follow-up: offered, confirmed, run once",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "edit follow-up: runs once on yes, not on Not now or with no offer",
                  "[edit_follow_up]") {
     test::RegisteredBackend<FollowUpBackend> harness;
     SlotInfo before;
@@ -66,31 +67,24 @@ TEST_CASE_METHOD(LVGLUITestFixture, "edit follow-up: offered, confirmed, run onc
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
     CHECK_THAT(test::top_modal_text(), Catch::Matchers::ContainsSubstring("Tool 2 now holds PETG"));
     CHECK(harness->runs == 0);
-
     test::answer_top_modal("btn_primary");
     process_lvgl(20);
     CHECK(harness->runs == 1);
     CHECK(harness->last_slot == 1);
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "edit follow-up: Not now runs nothing", "[edit_follow_up]") {
-    test::RegisteredBackend<FollowUpBackend> harness;
-    ui::offer_edit_follow_up(1, SlotInfo{}, SlotInfo{});
+    ui::offer_edit_follow_up(1, before, after);
     process_lvgl(20);
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
     test::answer_top_modal("btn_secondary");
     process_lvgl(20);
-    CHECK(harness->runs == 0);
-}
+    CHECK(harness->runs == 1);
 
-TEST_CASE_METHOD(LVGLUITestFixture, "edit follow-up: no offer shows nothing", "[edit_follow_up]") {
-    test::RegisteredBackend<FollowUpBackend> harness;
     harness->offer = false;
-    const lv_obj_t* before = ModalStack::instance().top_dialog();
-    ui::offer_edit_follow_up(1, SlotInfo{}, SlotInfo{});
+    const lv_obj_t* top = ModalStack::instance().top_dialog();
+    ui::offer_edit_follow_up(1, before, after);
     process_lvgl(20);
-    CHECK(ModalStack::instance().top_dialog() == before);
-    CHECK(harness->runs == 0);
+    CHECK(ModalStack::instance().top_dialog() == top);
+    CHECK(harness->runs == 1);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "edit follow-up: a cleared slot asks the backend too",

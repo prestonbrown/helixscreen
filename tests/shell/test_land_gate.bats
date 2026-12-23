@@ -21,7 +21,7 @@ ALL_STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schem
 # stubs refuse to nest (FAKE_MAKE_DEPTH), so a stub that re-enters make fails
 # loudly instead of forking without bound.
 setup() {
-    export JOBPOOL=0
+    export JOBPOOL=0 LAND_GATE_POLL=0.02
     # A `make land-gate STAGES=...` rerun exports STAGES to every step it runs,
     # bats included; left set, it reaches the make fragments these tests drive.
     unset FAKE_MAKE_DEPTH LAND_GATE_ACTIVE STAGES

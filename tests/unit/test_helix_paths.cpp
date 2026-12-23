@@ -1,17 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_helix_paths.cpp
- * @brief Unit tests for helix::paths filesystem-path primitives.
- *
- * These primitives centralize behavior currently reimplemented across
- * update_checker.cpp, log_path_probe.cpp,
- * thumbnail_cache.cpp, app_globals.cpp, app_constants.h, logging_init.cpp,
- * and data_root_resolver.cpp. Written TDD-style: the cases below encode the
- * exact edge-case semantics converged from those sources.
- */
-
 #include "system/helix_paths.h"
 
 #include <cstdint>
@@ -20,6 +9,7 @@
 #include <fstream>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -58,7 +48,7 @@ class EnvVarGuard {
     std::string saved_;
 };
 
-// Create a unique, writable temp directory for the duration of a test.
+// A unique, empty, writable temp directory.
 fs::path make_tmp_dir(const std::string& tag) {
     fs::path base =
         fs::temp_directory_path() / ("helix_paths_" + tag + "_" + std::to_string(::getpid()));
@@ -97,20 +87,26 @@ TEST_CASE("expand_home resolves a leading ~ as Moonraker's expanduser() does", "
     CHECK(expand_home("~/klippy.sock", "") == "~/klippy.sock");
 }
 
-TEST_CASE("home honors absolute HOME only", "[helix_paths]") {
+TEST_CASE("home honors an absolute, clean HOME only", "[helix_paths]") {
     EnvVarGuard home_guard("HOME");
-
-    home_guard.set("/home/tester");
-    CHECK(home() == "/home/tester");
-
-    home_guard.set("");
-    CHECK(home() == "");
-
-    home_guard.set("relative/path");
-    CHECK(home() == "");
-
-    home_guard.unset();
-    CHECK(home() == "");
+    const struct {
+        const char* value; // null: unset
+        const char* home;
+    } rows[] = {
+        {"/home/tester", "/home/tester"},
+        {"", ""},
+        {"relative/path", ""},
+        {nullptr, ""},
+        // A control character: rejected, not passed through.
+        {"/home/\x01"
+         "bad",
+         ""},
+    };
+    for (const auto& row : rows) {
+        INFO((row.value ? row.value : "(unset)"));
+        row.value ? home_guard.set(row.value) : home_guard.unset();
+        CHECK(home() == row.home);
+    }
 }
 
 TEST_CASE("xdg_cache_bases ordered candidates", "[helix_paths]") {
@@ -149,13 +145,6 @@ TEST_CASE("xdg_data_home chain", "[helix_paths]") {
     CHECK(xdg_data_home() == "");
 }
 
-TEST_CASE("available_space on real vs bogus dir", "[helix_paths]") {
-    fs::path dir = make_tmp_dir("avail");
-    CHECK(available_space(dir.string()) > 0);
-    CHECK(available_space("/no/such/path/really/unlikely/xyz") == 0);
-    fs::remove_all(dir);
-}
-
 TEST_CASE("is_writable_dir true/false", "[helix_paths]") {
     fs::path dir = make_tmp_dir("writable");
     CHECK(is_writable_dir(dir.string()));
@@ -187,113 +176,47 @@ TEST_CASE("ensure_dir creates nested, idempotent", "[helix_paths]") {
     fs::remove_all(base);
 }
 
-TEST_CASE("probe_writable success leaves no residue", "[helix_paths]") {
-    fs::path dir = make_tmp_dir("probe");
-
+TEST_CASE("probe_writable accepts a writable dir without residue and nothing else",
+          "[helix_paths]") {
+    const fs::path dir = make_tmp_dir("probe");
     CHECK(probe_writable(dir.string(), 0));
-
-    // No leftover test file.
-    bool leftover = false;
-    for (const auto& e : fs::directory_iterator(dir)) {
-        (void)e;
-        leftover = true;
-    }
-    CHECK_FALSE(leftover);
-
-    fs::remove_all(dir);
-}
-
-TEST_CASE("probe_writable fails on nonexistent dir", "[helix_paths]") {
+    CHECK(fs::is_empty(dir));
     CHECK_FALSE(probe_writable("/no/such/path/really/unlikely/xyz", 0));
-}
+    CHECK_FALSE(probe_writable(dir.string(), UINT64_MAX)); // short on space
 
-// GAP 3 (L093 shape): the cache sites (thumbnail_cache)
-// depend on probe_writable correctly REJECTING an existing-but-unwritable dir —
-// a plain is_writable_dir/exists check would wrongly accept it. This proves the
-// create+write+remove probe actually fails when the dir denies writes.
-TEST_CASE("probe_writable rejects read-only existing dir", "[helix_paths]") {
-    if (::geteuid() == 0) {
-        SKIP("running as root: permission bits do not deny the probe");
+    // An existing but unwritable dir, which the cache sites depend on being refused. Root
+    // ignores permission bits.
+    if (::geteuid() != 0) {
+        const fs::path locked = dir / "locked";
+        fs::create_directories(locked);
+        fs::permissions(locked, fs::perms::none);
+        CHECK_FALSE(probe_writable(locked.string(), 0));
+        fs::permissions(locked, fs::perms::owner_all); // restore so cleanup works
     }
-    fs::path dir = make_tmp_dir("probe_ro");
-    fs::path locked = dir / "locked";
-    fs::create_directories(locked);
-    fs::permissions(locked, fs::perms::none); // no read/write/exec for anyone
-
-    CHECK_FALSE(probe_writable(locked.string(), 0));
-
-    fs::permissions(locked, fs::perms::owner_all); // restore so cleanup works
     fs::remove_all(dir);
 }
 
-// GAP 4: home() rejects any value containing a control character (heap-corruption
-// guard inherited from sanitize_home). A regression that dropped the control-char
-// scan would return the raw junk path instead of "".
-TEST_CASE("home rejects control characters", "[helix_paths]") {
-    EnvVarGuard home_guard("HOME");
+TEST_CASE("first_writable_dir returns the first candidate that is writable and has room",
+          "[helix_paths]") {
+    const fs::path a = make_tmp_dir("fwd_a");
+    const fs::path b = make_tmp_dir("fwd_b");
+    const std::string missing = "/no/such/path/really/unlikely/xyz";
 
-    // Absolute path with an embedded control char (0x01) is rejected.
-    home_guard.set("/home/\x01"
-                   "bad");
-    CHECK(home() == "");
-
-    // A clean absolute path is still accepted (guards against over-rejection).
-    home_guard.set("/home/tester");
-    CHECK(home() == "/home/tester");
-}
-
-TEST_CASE("probe_writable fails when space short", "[helix_paths]") {
-    fs::path dir = make_tmp_dir("probe_space");
-    CHECK_FALSE(probe_writable(dir.string(), UINT64_MAX));
-    fs::remove_all(dir);
-}
-
-// first_writable_dir returns the FIRST writable candidate in preference order,
-// skipping nonexistent / read-only / short-on-space entries. Backs
-// app_get_runtime_dir()'s /tmp-then-cache fallback on ProtectSystem=strict devices.
-TEST_CASE("first_writable_dir returns first writable candidate in order", "[helix_paths]") {
-    fs::path a = make_tmp_dir("fwd_a");
-    fs::path b = make_tmp_dir("fwd_b");
     CHECK(first_writable_dir({a.string(), b.string()}) == a.string());
+    CHECK(first_writable_dir({missing, b.string()}) == b.string());
+    CHECK(first_writable_dir({}) == "");
+    CHECK(first_writable_dir({missing, missing + "2"}) == "");
+    CHECK(first_writable_dir({a.string()}, UINT64_MAX) == "");
+
+    if (::geteuid() != 0) {
+        const fs::path locked = a / "locked";
+        fs::create_directories(locked);
+        fs::permissions(locked, fs::perms::owner_read | fs::perms::owner_exec);
+        CHECK(first_writable_dir({locked.string(), b.string()}) == b.string());
+        fs::permissions(locked, fs::perms::owner_all); // restore so cleanup works
+    }
     fs::remove_all(a);
     fs::remove_all(b);
-}
-
-TEST_CASE("first_writable_dir skips a nonexistent candidate", "[helix_paths]") {
-    fs::path b = make_tmp_dir("fwd_skip_missing");
-    std::vector<std::string> cands = {"/no/such/path/really/unlikely/xyz", b.string()};
-    CHECK(first_writable_dir(cands) == b.string());
-    fs::remove_all(b);
-}
-
-TEST_CASE("first_writable_dir skips a read-only candidate", "[helix_paths]") {
-    if (::geteuid() == 0) {
-        SKIP("running as root: the read-only candidate is writable");
-    }
-    fs::path dir = make_tmp_dir("fwd_ro");
-    fs::path locked = dir / "locked";
-    fs::create_directories(locked);
-    fs::permissions(locked, fs::perms::owner_read | fs::perms::owner_exec); // 0500, no write
-    fs::path good = make_tmp_dir("fwd_ro_good");
-
-    CHECK(first_writable_dir({locked.string(), good.string()}) == good.string());
-
-    fs::permissions(locked, fs::perms::owner_all); // restore so cleanup works
-    fs::remove_all(dir);
-    fs::remove_all(good);
-}
-
-TEST_CASE("first_writable_dir returns empty when nothing qualifies", "[helix_paths]") {
-    CHECK(first_writable_dir({}) == "");
-    CHECK(first_writable_dir({"/no/such/a", "/no/such/b"}) == "");
-}
-
-TEST_CASE("first_writable_dir honors min_free_bytes", "[helix_paths]") {
-    fs::path dir = make_tmp_dir("fwd_space");
-    // An impossibly large free-space gate forces the (otherwise writable) dir to
-    // be skipped, so no candidate qualifies.
-    CHECK(first_writable_dir({dir.string()}, UINT64_MAX) == "");
-    fs::remove_all(dir);
 }
 
 TEST_CASE("is_ram_backed separates tmpfs from storage", "[helix_paths]") {

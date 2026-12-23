@@ -22,34 +22,29 @@ constexpr double kFirst = 0.25;
 constexpr double kHeight = 0.2;
 } // namespace
 
-TEST_CASE("Layer line Z: a printing job shows the commanded Z", "[layer_line_z]") {
-    REQUIRE(layer_line_z_centimm(true, 65, 3, kFirst, kHeight) == 65);
-    // A Z-hop mid-print is still live Z: the geometry is not consulted.
-    REQUIRE(layer_line_z_centimm(true, 105, 3, kFirst, kHeight) == 105);
-    REQUIRE(layer_line_z_centimm(true, 65, 3, 0.0, 0.0) == 65);
-}
-
-TEST_CASE("Layer line Z: an ended job shows the layer's height, not the park height",
-          "[layer_line_z]") {
-    SECTION("cancelled on layer 1") {
-        REQUIRE(layer_line_z_centimm(false, kParkZ, 1, kFirst, kHeight) == 25);
-    }
-    SECTION("cancelled on layer 4") {
-        REQUIRE(layer_line_z_centimm(false, kParkZ, 4, kFirst, kHeight) == 85);
-    }
-    SECTION("complete: the top layer is the model's top") {
-        REQUIRE(layer_line_z_centimm(false, kParkZ, 6, kFirst, kHeight) == 125);
-    }
-    SECTION("unknown first layer height falls back to the layer height") {
-        REQUIRE(layer_line_z_centimm(false, kParkZ, 4, 0.0, kHeight) == 80);
-    }
-}
-
-TEST_CASE("Layer line Z: an ended job with nothing to compute shows no height", "[layer_line_z]") {
-    SECTION("geometry unknown") {
-        REQUIRE(layer_line_z_centimm(false, kParkZ, 3, 0.0, 0.0) == 0);
-    }
-    SECTION("no layer reached") {
-        REQUIRE(layer_line_z_centimm(false, kParkZ, 0, kFirst, kHeight) == 0);
+TEST_CASE("Layer line Z: live Z while printing, the layer's height once ended", "[layer_line_z]") {
+    struct Row {
+        const char* name;
+        bool printing;
+        int z;
+        int layer;
+        double first;
+        double height;
+        int want;
+    };
+    const Row rows[] = {
+        {"printing", true, 65, 3, kFirst, kHeight, 65},
+        {"Z-hop is still live Z", true, 105, 3, kFirst, kHeight, 105},
+        {"printing, geometry unknown", true, 65, 3, 0.0, 0.0, 65},
+        {"cancelled on layer 1", false, kParkZ, 1, kFirst, kHeight, 25},
+        {"cancelled on layer 4", false, kParkZ, 4, kFirst, kHeight, 85},
+        {"complete: the model's top", false, kParkZ, 6, kFirst, kHeight, 125},
+        {"first layer height unknown", false, kParkZ, 4, 0.0, kHeight, 80},
+        {"ended, geometry unknown", false, kParkZ, 3, 0.0, 0.0, 0},
+        {"ended, no layer reached", false, kParkZ, 0, kFirst, kHeight, 0},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        CHECK(layer_line_z_centimm(r.printing, r.z, r.layer, r.first, r.height) == r.want);
     }
 }

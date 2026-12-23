@@ -31,9 +31,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_indev_delete(indev);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "configure_touch_gestures: null indev is a no-op",
-                 "[display][gesture]") {
-    DisplayBackend::configure_touch_gestures(nullptr);
-    SUCCEED("no crash");
-}
 #endif

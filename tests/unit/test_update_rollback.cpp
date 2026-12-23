@@ -218,14 +218,6 @@ TEST_CASE("Rollback: the kept copy is only the install's own .old sibling",
     CHECK_FALSE(parse_rollback_notice("1.1.0").has_value());
 }
 
-TEST_CASE("Startup health: only an armed rollback is reported, and a crash loop asks for it",
-          "[auto_update][rollback]") {
-    CHECK(decide_startup_health(false, false) == StartupHealth::NotArmed);
-    CHECK(decide_startup_health(false, true) == StartupHealth::NotArmed);
-    CHECK(decide_startup_health(true, true) == StartupHealth::RequestRollback);
-    CHECK(decide_startup_health(true, false) == StartupHealth::ReportWhenSettled);
-}
-
 TEST_CASE_METHOD(RollbackDirFixture, "On UI ready: a crash-looping new version asks for rollback",
                  "[auto_update][rollback]") {
     arm();

@@ -51,40 +51,33 @@ ToolMapping mapped(int tool, int slot, int backend = 0) {
 
 } // namespace
 
-// chip_severity
-
-TEST_CASE("chip_severity: no lane, an empty lane and a different material block",
+TEST_CASE("chip_severity: a bad lane blocks, a stated color that differs warns",
           "[filament_chip]") {
-    const auto tool = make_tool(0, 0xFF0000, "PLA");
-    CHECK(chip_severity(tool, nullptr) == ChipSeverity::Block);
-
-    const auto empty = make_slot(0, 0xFF0000, "PLA", true);
-    CHECK(chip_severity(tool, &empty) == ChipSeverity::Block);
-
-    const auto petg = make_slot(0, 0xFF0000, "PETG");
-    CHECK(chip_severity(tool, &petg) == ChipSeverity::Block);
-}
-
-TEST_CASE("chip_severity: a colour that differs warns only when the file states a colour",
-          "[filament_chip]") {
-    const auto blue = make_slot(0, 0x0000FF, "PLA");
     REQUIRE(FilamentMapper::color_distance(0xFF0000, 0x0000FF) >
             FilamentMapper::kColorMatchTolerance);
-
-    CHECK(chip_severity(make_tool(0, 0xFF0000, "PLA"), &blue) == ChipSeverity::Warn);
-    CHECK(chip_severity(make_tool(0, 0xFF0000, "PLA", false), &blue) == ChipSeverity::Ok);
-}
-
-TEST_CASE("chip_severity: an exact match, and Auto resolved to a matching lane, are Ok",
-          "[filament_chip]") {
-    const auto red = make_slot(0, 0xFF0000, "pla");
-    CHECK(chip_severity(make_tool(0, 0xFF0000, "PLA"), &red) == ChipSeverity::Ok);
-
+    struct Row {
+        const char* name;
+        std::optional<AvailableSlot> slot;
+        bool color_known;
+        ChipSeverity severity;
+    };
+    const Row rows[] = {
+        {"no lane", std::nullopt, true, ChipSeverity::Block},
+        {"empty lane", make_slot(0, 0xFF0000, "PLA", true), true, ChipSeverity::Block},
+        {"other material", make_slot(0, 0xFF0000, "PETG"), true, ChipSeverity::Block},
+        {"other color", make_slot(0, 0x0000FF, "PLA"), true, ChipSeverity::Warn},
+        {"other color, file states none", make_slot(0, 0x0000FF, "PLA"), false, ChipSeverity::Ok},
+        {"exact, any case", make_slot(0, 0xFF0000, "pla"), true, ChipSeverity::Ok},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto tool = make_tool(0, 0xFF0000, "PLA", row.color_known);
+        CHECK(chip_severity(tool, row.slot ? &*row.slot : nullptr) == row.severity);
+    }
     // Auto: the caller resolves where the firmware will feed from, then asks.
-    std::vector<AvailableSlot> slots = {make_slot(0, 0x00FF00, "PETG"),
-                                        make_slot(1, 0xFF0000, "PLA")};
-    ToolMapping m = mapped(0, 1);
-    const auto* resolved = FilamentMapper::resolve_mapped_slot(m, slots);
+    const std::vector<AvailableSlot> slots = {make_slot(0, 0x00FF00, "PETG"),
+                                              make_slot(1, 0xFF0000, "PLA")};
+    const auto* resolved = FilamentMapper::resolve_mapped_slot(mapped(0, 1), slots);
     REQUIRE(resolved == &slots[1]);
     CHECK(chip_severity(make_tool(0, 0xFF0000, "PLA"), resolved) == ChipSeverity::Ok);
 }
@@ -113,66 +106,43 @@ TEST_CASE("Auto prints from the lane the routing sends the tool to",
     CHECK(FilamentMapper::resolve_printing_slot(mapped(1, 0), slots, to_head_0) == &slots[0]);
 }
 
-// chip_slot_label
-
-TEST_CASE("chip_slot_label: one unit prints the bare 1-based number", "[filament_chip]") {
-    std::vector<AvailableSlot> slots = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
-                                        make_slot(2, 0, "PLA"), make_slot(3, 0, "PLA")};
-    CHECK(chip_slot_label(slots[2], slots) == "3");
-}
-
-TEST_CASE("chip_slot_label: counting from zero renumbers the slot, not the unit",
-          "[filament_chip][numbering]") {
-    std::vector<AvailableSlot> one_unit = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA")};
-    ScopedZeroLaneNumbering zero;
-    CHECK(chip_slot_label(one_unit[0], one_unit) == "0");
-
-    std::vector<AvailableSlot> two_units = one_unit;
-    two_units[1].unit_index = 1;
-    two_units[1].local_slot_index = 0;
-    CHECK(chip_slot_label(two_units[1], two_units) ==
-          std::string("2") + helix::ui::kUnitSeparator + "0");
-}
-
-TEST_CASE("chip_slot_label: two units in one backend name the unit", "[filament_chip]") {
-    std::vector<AvailableSlot> slots = {
-        make_slot(0, 0, "PLA", false, 0, 0, 0), make_slot(1, 0, "PLA", false, 0, 0, 1),
-        make_slot(2, 0, "PLA", false, 0, 1, 0), make_slot(3, 0, "PLA", false, 0, 1, 1)};
-    CHECK(chip_slot_label(slots[2], slots) == std::string("2") + helix::ui::kUnitSeparator + "1");
-    CHECK(chip_slot_label(slots[1], slots) == std::string("1") + helix::ui::kUnitSeparator + "2");
-}
-
-TEST_CASE("chip_slot_label: two backends whose units are both index 0 still differ",
-          "[filament_chip]") {
-    std::vector<AvailableSlot> slots = {make_slot(0, 0, "PLA", false, 0, 0, 0),
-                                        make_slot(0, 0, "PLA", false, 1, 0, 0)};
-    CHECK(chip_slot_label(slots[0], slots) == std::string("1") + helix::ui::kUnitSeparator + "1");
-    CHECK(chip_slot_label(slots[1], slots) == std::string("2") + helix::ui::kUnitSeparator + "1");
-}
-
-TEST_CASE("slot_row_label: the dropdown names the unit the chip numbers", "[filament_chip]") {
-    // One unit: the lane alone.
-    std::vector<AvailableSlot> one = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA")};
-    CHECK(slot_row_label(one[1], one) == "Slot 2");
-
-    // Several units of one backend: the backend's own unit name.
-    auto a = make_slot(0, 0, "PLA", false, 0, 0, 0);
-    a.unit_display_name = "Turtle 1";
-    auto b = make_slot(4, 0, "PLA", false, 0, 1, 0);
-    b.unit_display_name = "Turtle 2";
-    std::vector<AvailableSlot> turtles = {a, b};
-    CHECK(chip_slot_label(turtles[1], turtles) == "2\xc2\xb7"
-                                                  "1");
-    CHECK(slot_row_label(turtles[1], turtles) == "Turtle 2 \xc2\xb7 Slot 1");
-
+TEST_CASE("chip and dropdown labels number the lane and name the unit", "[filament_chip]") {
+    const std::string sep = helix::ui::kUnitSeparator;
+    auto lane = [](int slot, int backend, int unit, int local, const char* unit_name = "") {
+        auto s = make_slot(slot, 0, "PLA", false, backend, unit, local);
+        s.unit_display_name = unit_name;
+        return s;
+    };
+    const std::vector<AvailableSlot> one = {lane(0, 0, 0, 0), lane(1, 0, 0, 1), lane(2, 0, 0, 2)};
+    const std::vector<AvailableSlot> units = {
+        lane(0, 0, 0, 0, "Turtle 1"), lane(1, 0, 0, 1, "Turtle 1"), lane(4, 0, 1, 0, "Turtle 2")};
     // Two single-unit backends: no unit names, so the chip's unit number.
-    std::vector<AvailableSlot> two = {make_slot(0, 0, "PLA", false, 0, 0, 0),
-                                      make_slot(0, 0, "PLA", false, 1, 0, 0)};
-    CHECK(chip_unit_number(two[0], two) == 1);
-    CHECK(chip_unit_number(two[1], two) == 2);
-    CHECK(slot_row_label(two[0], two) == "1 \xc2\xb7 Slot 1");
-    CHECK(slot_row_label(two[1], two) == "2 \xc2\xb7 Slot 1");
-    CHECK(slot_row_label(two[0], two) != slot_row_label(two[1], two));
+    const std::vector<AvailableSlot> backends = {lane(0, 0, 0, 0), lane(0, 1, 0, 0)};
+
+    struct Row {
+        const std::vector<AvailableSlot>* slots;
+        size_t at;
+        std::string chip, row;
+    };
+    const Row rows[] = {
+        {&one, 2, "3", "Slot 3"},
+        {&units, 1, "1" + sep + "2", "Turtle 1 " + sep + " Slot 2"},
+        {&units, 2, "2" + sep + "1", "Turtle 2 " + sep + " Slot 1"},
+        {&backends, 0, "1" + sep + "1", "1 " + sep + " Slot 1"},
+        {&backends, 1, "2" + sep + "1", "2 " + sep + " Slot 1"},
+    };
+    for (const auto& r : rows) {
+        INFO(r.row);
+        CHECK(chip_slot_label((*r.slots)[r.at], *r.slots) == r.chip);
+        CHECK(slot_row_label((*r.slots)[r.at], *r.slots) == r.row);
+    }
+    CHECK(chip_unit_number(backends[0], backends) == 1);
+    CHECK(chip_unit_number(backends[1], backends) == 2);
+
+    // Counting from zero renumbers the slot, not the unit.
+    ScopedZeroLaneNumbering zero;
+    CHECK(chip_slot_label(one[0], one) == "0");
+    CHECK(chip_slot_label(units[2], units) == "2" + sep + "0");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a tool changer's tools are picked by the name on the tool",
@@ -242,20 +212,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "a tool changer numbered with gaps names each 
     CHECK(ToolChangerTestAccess::head_label(changer, 1) == "T2");
 }
 
-// rank_slots_for_tool / slot_fit_text
-
-TEST_CASE("rank_slots_for_tool: tiers come in order and keep the input order inside one",
+TEST_CASE("rank_slots_for_tool: tiers keep input order and name the other tools",
           "[filament_chip]") {
-    const auto tool = make_tool(0, 0xFF0000, "PLA");
-    std::vector<AvailableSlot> slots = {
+    const std::vector<AvailableSlot> slots = {
         make_slot(0, 0xFF0000, "PLA", true), // empty
         make_slot(1, 0xFF0000, "PETG"),      // material differs
-        make_slot(2, 0x0000FF, "PLA"),       // colour differs
+        make_slot(2, 0x0000FF, "PLA"),       // color differs
         make_slot(3, 0xFF0000, "PLA"),       // exact
-        make_slot(4, 0x00FF00, "PLA"),       // colour differs
+        make_slot(4, 0x00FF00, "PLA"),       // color differs
         make_slot(5, 0xFE0000, "PLA"),       // exact
     };
-    const auto ranked = rank_slots_for_tool(tool, slots, {tool}, {mapped(0, 3)});
+    const auto t0 = make_tool(0, 0xFF0000, "PLA");
+    const auto ranked = rank_slots_for_tool(
+        t0, slots, {t0, make_tool(2, 0xFF0000, "PLA"), make_tool(3, 0xFF0000, "PLA")},
+        {mapped(0, 3), mapped(2, 3), mapped(3, 5)});
     REQUIRE(ranked.size() == slots.size());
 
     std::vector<std::size_t> order;
@@ -268,34 +238,17 @@ TEST_CASE("rank_slots_for_tool: tiers come in order and keep the input order ins
     CHECK(fits == std::vector<SlotFit>{SlotFit::Exact, SlotFit::Exact, SlotFit::ColorDiffers,
                                        SlotFit::ColorDiffers, SlotFit::MaterialDiffers,
                                        SlotFit::Empty});
-}
-
-TEST_CASE("rank_slots_for_tool: an unknown file colour never demotes a slot", "[filament_chip]") {
-    const auto tool = make_tool(0, 0x808080, "PLA", false);
-    std::vector<AvailableSlot> slots = {make_slot(0, 0x0000FF, "PLA"),
-                                        make_slot(1, 0xFF0000, "PLA")};
-    const auto ranked = rank_slots_for_tool(tool, slots, {tool}, {});
-    REQUIRE(ranked.size() == 2);
-    CHECK(ranked[0].slot_pos == 0);
-    CHECK(ranked[0].fit == SlotFit::Exact);
-    CHECK(ranked[1].fit == SlotFit::Exact);
-}
-
-TEST_CASE("rank_slots_for_tool: also_tools names the other tools on a slot, never self",
-          "[filament_chip]") {
-    const auto t0 = make_tool(0, 0xFF0000, "PLA");
-    const auto t2 = make_tool(2, 0xFF0000, "PLA");
-    const auto t3 = make_tool(3, 0xFF0000, "PLA");
-    std::vector<AvailableSlot> slots = {make_slot(0, 0xFF0000, "PLA"),
-                                        make_slot(1, 0xFF0000, "PLA")};
-    const std::vector<GcodeToolInfo> tools = {t0, t2, t3};
-    const std::vector<ToolMapping> mappings = {mapped(0, 0), mapped(2, 0), mapped(3, 1)};
-
-    const auto ranked = rank_slots_for_tool(t0, slots, tools, mappings);
-    REQUIRE(ranked.size() == 2);
-    REQUIRE(ranked[0].slot_pos == 0);
-    CHECK(ranked[0].also_tools == std::vector<int>{2});
+    CHECK(ranked[0].also_tools == std::vector<int>{2}); // never itself
     CHECK(ranked[1].also_tools == std::vector<int>{3});
+
+    // A file color nobody stated never demotes a slot.
+    const auto unknown = make_tool(0, 0x808080, "PLA", false);
+    const auto any = rank_slots_for_tool(
+        unknown, {make_slot(0, 0x0000FF, "PLA"), make_slot(1, 0xFF0000, "PLA")}, {unknown}, {});
+    REQUIRE(any.size() == 2);
+    CHECK(any[0].slot_pos == 0);
+    CHECK(any[0].fit == SlotFit::Exact);
+    CHECK(any[1].fit == SlotFit::Exact);
 }
 
 TEST_CASE("slot_fit_text: the reason, then the other tools sharing the slot", "[filament_chip]") {
@@ -314,10 +267,28 @@ TEST_CASE("slot_fit_text: the reason, then the other tools sharing the slot", "[
     CHECK(slot_fit_text(r) == "empty, also T1, T3");
 }
 
-// used_materials_text
-
-TEST_CASE("used_materials_text: the used tools' materials, deduplicated in tool order",
+TEST_CASE("the file's material strings: split, deduplicated and filtered to the used tools",
           "[filament_chip]") {
+    struct Row {
+        const char* types;
+        std::vector<std::string> split;
+        const char* text;
+    };
+    const Row rows[] = {
+        {"PLA;PLA;PETG", {"PLA", "PLA", "PETG"}, "PLA, PETG"},
+        {" PLA ; ;PETG", {"PLA", "", "PETG"}, "PLA, PETG"},
+        {"PLA", {"PLA"}, "PLA"},
+        {"ABS;ABS;", {"ABS", "ABS"}, "ABS"},
+        {";;PETG; ;", {"", "", "PETG", ""}, "PETG"},
+        {"", {}, ""},
+        {";;", {"", ""}, ""},
+    };
+    for (const auto& row : rows) {
+        INFO("'" << row.types << "'");
+        CHECK(split_filament_types(row.types) == row.split);
+        CHECK(filament_type_text(row.types) == row.text);
+    }
+
     const std::vector<std::string> mats = {"ABS", "ABS", "ABS", "ABS", "ABS-GF"};
     CHECK(used_materials_text(mats, std::set<int>{4}) == "ABS-GF");
     CHECK(used_materials_text(mats, std::set<int>{0, 4}) == "ABS, ABS-GF");
@@ -325,29 +296,6 @@ TEST_CASE("used_materials_text: the used tools' materials, deduplicated in tool 
     CHECK(used_materials_text({}, std::nullopt).empty());
     CHECK(used_materials_text({}, std::set<int>{0}).empty());
 }
-
-// split_filament_types / filament_type_text
-
-TEST_CASE("split_filament_types: one trimmed entry per tool, empties kept in place",
-          "[filament_chip]") {
-    CHECK(split_filament_types("PLA;PLA;PETG") == std::vector<std::string>{"PLA", "PLA", "PETG"});
-    CHECK(split_filament_types(" PLA ; ;PETG") == std::vector<std::string>{"PLA", "", "PETG"});
-    CHECK(split_filament_types("ABS") == std::vector<std::string>{"ABS"});
-    CHECK(split_filament_types("").empty());
-}
-
-TEST_CASE("filament_type_text: each material once, in tool order", "[filament_chip]") {
-    CHECK(filament_type_text("ABS;ABS;ABS;ABS") == "ABS");
-    CHECK(filament_type_text("PLA;PETG;PLA") == "PLA, PETG");
-    CHECK(filament_type_text("PLA") == "PLA");
-    CHECK(filament_type_text("ABS;ABS;") == "ABS");
-    CHECK(filament_type_text(";;PETG; ;") == "PETG");
-    CHECK(filament_type_text(" PLA; PETG ") == "PLA, PETG");
-    CHECK(filament_type_text("").empty());
-    CHECK(filament_type_text(";;").empty());
-}
-
-// loaded_severity
 
 TEST_CASE("loaded_severity: unknown and Swap are Ok; a Loaded material that differs blocks",
           "[filament_chip]") {

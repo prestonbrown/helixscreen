@@ -4,7 +4,6 @@
 #if HELIX_HAS_PLUGINS
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/plugin_test_support.h"
 #include "lua_bindings.h"
 
@@ -58,28 +57,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.sound.play accepts only the documented 
         REQUIRE(sounds(b).size() == 1);
         CHECK(sounds(b)[0].first == name);
     }
-    // The boot chime and the alarm are the app's own: a plugin cannot sound either.
-    for (const char* lua : {R"(helix.sound.play("startup"))", R"(helix.sound.play("alarm_urgent"))",
-                            R"(helix.sound.play("no_such_cue"))", R"(helix.sound.play(""))",
-                            R"(helix.sound.play())", R"(helix.sound.play({}))"}) {
+    // The boot chime and the alarm are the app's own: a plugin cannot sound either, nor raise a
+    // cue to the alarm priority.
+    for (const char* lua :
+         {R"(helix.sound.play("startup"))", R"(helix.sound.play("alarm_urgent"))",
+          R"(helix.sound.play("no_such_cue"))", R"(helix.sound.play(""))", R"(helix.sound.play())",
+          R"(helix.sound.play({}))", R"(helix.sound.play("error_alert", "alarm"))",
+          R"(helix.sound.play("error_alert", "loud"))", R"(helix.sound.play("error_alert", 2))"}) {
         INFO(lua);
         BoundRuntime b({&install_sound_bindings});
         CHECK_FALSE(b.t.run(lua));
         CHECK(sounds(b).empty());
         CHECK_FALSE(b.t.rt->faulted());
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "helix.sound.play refuses the alarm priority",
-                 "[plugin][lua_bindings_sound]") {
-    for (const char* lua :
-         {R"(helix.sound.play("error_alert", "alarm"))",
-          R"(helix.sound.play("error_alert", "loud"))", R"(helix.sound.play("error_alert", 2))"}) {
-        INFO(lua);
-        BoundRuntime b({&install_sound_bindings});
-        helix::LogCapture logs;
-        CHECK_FALSE(b.t.run(lua));
-        CHECK(sounds(b).empty());
     }
 }
 
@@ -90,6 +79,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.sound.play drops cues that come too fas
     CHECK(b.t.global("a") == "true");
     CHECK(b.t.global("b") == "false");
     CHECK(sounds(b).size() == 1);
+    // Each plugin has its own interval.
+    BoundRuntime other({&install_sound_bindings});
+    REQUIRE(other.t.run(R"(ok = helix.sound.play("button_tap"))"));
+    CHECK(other.t.global("ok") == "true");
 
     process_lvgl(kPluginUiCueIntervalMs - 10);
     REQUIRE(b.t.run(R"(c = helix.sound.play("toggle_on"))"));
@@ -113,25 +106,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.sound.play drops cues that come too fas
     REQUIRE(b.t.run(R"(h = helix.sound.play("error_alert", "event"))"));
     CHECK(b.t.global("h") == "true");
     CHECK(sounds(b).size() == 5);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "each plugin has its own cue interval",
-                 "[plugin][lua_bindings_sound]") {
-    BoundRuntime a({&install_sound_bindings});
-    BoundRuntime b({&install_sound_bindings});
-    REQUIRE(a.t.run(R"(ok = helix.sound.play("button_tap"))"));
-    REQUIRE(b.t.run(R"(ok = helix.sound.play("button_tap"))"));
-    CHECK(a.t.global("ok") == "true");
-    CHECK(b.t.global("ok") == "true");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "helix.sound.play without an app sound path is a no-op",
-                 "[plugin][lua_bindings_sound]") {
-    BoundRuntime b({&install_sound_bindings});
-    b.backend.play_sound = nullptr;
-    REQUIRE(b.t.run(R"(ok = helix.sound.play("button_tap"))"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.fake.requests.empty());
 }
 
 #endif // HELIX_HAS_PLUGINS

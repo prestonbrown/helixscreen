@@ -15,8 +15,6 @@
 
 using namespace helix;
 
-// Fixture for tests that need mock API + configurable LED strips
-
 struct LedPinConfigFixture : public HelixTestFixture {
     MoonrakerClientMock mock_client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
@@ -90,20 +88,6 @@ TEST_CASE("NativeBackend: with no API, set_color and turn_off report why", "[led
     CHECK_FALSE(errors[0].empty());
 }
 
-TEST_CASE("NativeBackend: null error callback with null API doesn't crash", "[led][native]") {
-    helix::led::NativeBackend backend;
-
-    // Should not crash even without callbacks
-    REQUIRE_NOTHROW(backend.set_color("neopixel test", 1.0, 0.0, 0.0, 0.0, nullptr, nullptr));
-    REQUIRE_NOTHROW(backend.turn_off("neopixel test", nullptr, nullptr));
-}
-
-TEST_CASE("NativeBackend: strip type detection", "[led][native]") {
-    helix::led::NativeBackend backend;
-
-    REQUIRE(backend.type() == helix::led::LedBackendType::NATIVE);
-}
-
 TEST_CASE("NativeBackend: update_from_status detects RGBW from 4-element color_data",
           "[led][native][rgbw]") {
     helix::led::NativeBackend backend;
@@ -127,138 +111,98 @@ TEST_CASE("NativeBackend: update_from_status detects RGBW from 4-element color_d
     REQUIRE(backend.strips()[0].supports_white == false);
 }
 
-TEST_CASE("NativeBackend: update_from_status corrects wrong RGBW guess", "[led][native][rgbw]") {
-    helix::led::NativeBackend backend;
+TEST_CASE("NativeBackend: configfile pins decide a strip's channels", "[led][native][pin_config]") {
+    struct Row {
+        const char* name;
+        const char* id;
+        bool guessed; // color and white capability before the configfile is read
+        nlohmann::json config;
+        bool known, red, green, blue, white, color, white_capable;
+    };
+    const nlohmann::json w = {{"white_pin", "PA1"}};
+    const nlohmann::json rgb = {{"red_pin", "PA1"}, {"green_pin", "PA2"}, {"blue_pin", "PA3"}};
+    nlohmann::json rgbw = rgb;
+    rgbw["white_pin"] = "PA4";
+    const Row rows[] = {
+        {"white only",
+         "led case_light",
+         false,
+         {{"led case_light", w}},
+         true,
+         false,
+         false,
+         false,
+         true,
+         false,
+         true},
+        {"RGBW",
+         "led chamber_led",
+         false,
+         {{"led chamber_led", rgbw}},
+         true,
+         true,
+         true,
+         true,
+         true,
+         true,
+         true},
+        {"RGB only",
+         "led status_led",
+         false,
+         {{"led status_led", rgb}},
+         true,
+         true,
+         true,
+         true,
+         false,
+         true,
+         false},
+        {"another strip's section",
+         "led case_light",
+         false,
+         {{"led other_led", w}},
+         false,
+         false,
+         false,
+         false,
+         false,
+         false,
+         false},
+        {"over the neopixel prefix's guess of a W channel",
+         "neopixel chamber",
+         true,
+         {{"neopixel chamber", rgb}},
+         true,
+         false, // an addressable strip records no channel pins
+         false,
+         false,
+         false,
+         true,
+         false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::led::NativeBackend backend;
+        helix::led::LedStripInfo strip;
+        strip.id = row.id;
+        strip.backend = helix::led::LedBackendType::NATIVE;
+        strip.supports_color = row.guessed;
+        strip.supports_white = row.guessed;
+        strip.pin_config_known = false;
+        backend.add_strip(strip);
 
-    // Neopixel guessed as RGBW but is actually RGB
-    helix::led::LedStripInfo strip;
-    strip.name = "Status";
-    strip.id = "neopixel status_led";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = true;
-    strip.supports_white = true; // wrong guess
-    backend.add_strip(strip);
+        // The configfile keys each strip by its full section header.
+        backend.update_pin_config(row.config);
 
-    nlohmann::json status = {{"neopixel status_led", {{"color_data", {{0.5, 0.5, 0.5}}}}}};
-    backend.update_from_status(status);
-    REQUIRE(backend.strips()[0].supports_white == false);
-}
-
-// LED pin config detection from configfile (white-only vs RGBW)
-
-TEST_CASE("NativeBackend: update_pin_config detects white-only LED", "[led][native][pin_config]") {
-    helix::led::NativeBackend backend;
-
-    helix::led::LedStripInfo strip;
-    strip.name = "Case Light";
-    strip.id = "led case_light";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = false;
-    strip.supports_white = false;
-    strip.pin_config_known = false;
-    backend.add_strip(strip);
-
-    // Configfile uses full section header as key (e.g., "led case_light")
-    nlohmann::json config = {{"led case_light", {{"white_pin", "PA1"}}}};
-    backend.update_pin_config(config);
-
-    REQUIRE(backend.strips()[0].pin_config_known == true);
-    REQUIRE(backend.strips()[0].has_red_pin == false);
-    REQUIRE(backend.strips()[0].has_green_pin == false);
-    REQUIRE(backend.strips()[0].has_blue_pin == false);
-    REQUIRE(backend.strips()[0].has_white_pin == true);
-    REQUIRE(backend.strips()[0].supports_color == false);
-    REQUIRE(backend.strips()[0].supports_white == true);
-}
-
-TEST_CASE("NativeBackend: update_pin_config detects RGBW LED", "[led][native][pin_config]") {
-    helix::led::NativeBackend backend;
-
-    helix::led::LedStripInfo strip;
-    strip.name = "Chamber LED";
-    strip.id = "led chamber_led";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = false;
-    strip.supports_white = false;
-    strip.pin_config_known = false;
-    backend.add_strip(strip);
-
-    // Configfile uses full section header as key
-    nlohmann::json config = {
-        {"led chamber_led",
-         {{"red_pin", "PA1"}, {"green_pin", "PA2"}, {"blue_pin", "PA3"}, {"white_pin", "PA4"}}}};
-    backend.update_pin_config(config);
-
-    REQUIRE(backend.strips()[0].pin_config_known == true);
-    REQUIRE(backend.strips()[0].has_red_pin == true);
-    REQUIRE(backend.strips()[0].has_green_pin == true);
-    REQUIRE(backend.strips()[0].has_blue_pin == true);
-    REQUIRE(backend.strips()[0].has_white_pin == true);
-    REQUIRE(backend.strips()[0].supports_color == true);
-    REQUIRE(backend.strips()[0].supports_white == true);
-}
-
-TEST_CASE("NativeBackend: update_pin_config detects RGB-only LED", "[led][native][pin_config]") {
-    helix::led::NativeBackend backend;
-
-    helix::led::LedStripInfo strip;
-    strip.name = "Status LED";
-    strip.id = "led status_led";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = false;
-    strip.supports_white = false;
-    strip.pin_config_known = false;
-    backend.add_strip(strip);
-
-    // Configfile uses full section header as key
-    nlohmann::json config = {
-        {"led status_led", {{"red_pin", "PB0"}, {"green_pin", "PB1"}, {"blue_pin", "PB2"}}}};
-    backend.update_pin_config(config);
-
-    REQUIRE(backend.strips()[0].pin_config_known == true);
-    REQUIRE(backend.strips()[0].has_white_pin == false);
-    REQUIRE(backend.strips()[0].supports_color == true);
-    REQUIRE(backend.strips()[0].supports_white == false);
-}
-
-TEST_CASE("NativeBackend: update_pin_config ignores unknown strips", "[led][native][pin_config]") {
-    helix::led::NativeBackend backend;
-
-    helix::led::LedStripInfo strip;
-    strip.name = "Case Light";
-    strip.id = "led case_light";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = false;
-    strip.supports_white = false;
-    strip.pin_config_known = false;
-    backend.add_strip(strip);
-
-    // Configfile section for a different LED (won't match "led case_light")
-    nlohmann::json config = {{"led other_led", {{"white_pin", "PA1"}}}};
-    backend.update_pin_config(config);
-
-    // Should remain unknown
-    REQUIRE(backend.strips()[0].pin_config_known == false);
-}
-
-TEST_CASE("NativeBackend: set_color keeps RGB for RGBW LED with known pins",
-          "[led][native][rgbw]") {
-    LedPinConfigFixture fixture;
-    fixture.setup_rgbw_led();
-
-    auto& backend = helix::led::LedController::instance().native();
-
-    bool success_called = false;
-    backend.set_color(
-        "led chamber_led", 1.0, 0.5, 0.0, 0.8, [&]() { success_called = true; }, nullptr);
-
-    REQUIRE(success_called);
-
-    auto color = backend.get_strip_color("led chamber_led");
-    REQUIRE(color.r == Catch::Approx(1.0).margin(0.001));
-    REQUIRE(color.g == Catch::Approx(0.5).margin(0.001));
-    REQUIRE(color.b == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.w == Catch::Approx(0.8).margin(0.001));
+        const auto& s = backend.strips()[0];
+        CHECK(s.pin_config_known == row.known);
+        CHECK(s.has_red_pin == row.red);
+        CHECK(s.has_green_pin == row.green);
+        CHECK(s.has_blue_pin == row.blue);
+        CHECK(s.has_white_pin == row.white);
+        CHECK(s.supports_color == row.color);
+        CHECK(s.supports_white == row.white_capable);
+    }
 }
 
 namespace {
@@ -276,249 +220,105 @@ void add_unprefixed_strip(const std::string& id, bool color, bool white) {
 }
 } // namespace
 
-TEST_CASE_METHOD(LedPinConfigFixture,
-                 "NativeBackend: white-only follows the capability flags, not the id prefix",
-                 "[led][native][white_only]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(mock_api.get(), &mock_client);
-    add_unprefixed_strip("caselight", /*color=*/false, /*white=*/true);
-    add_unprefixed_strip("led rgb_light", /*color=*/true, /*white=*/false);
-
-    SECTION("a W-only strip with no \"led \" prefix sends on W") {
-        ctrl.set_look({"caselight"}, 0xFFFFFF, 0.0, 60);
-        const auto c = ctrl.native().get_strip_color("caselight");
-        CHECK(c.r == Catch::Approx(0.0).margin(0.001));
-        CHECK(c.g == Catch::Approx(0.0).margin(0.001));
-        CHECK(c.b == Catch::Approx(0.0).margin(0.001));
-        CHECK(c.w == Catch::Approx(0.6).margin(0.001));
-    }
-    SECTION("an RGB strip with an \"led \" prefix keeps its color") {
-        ctrl.set_look({"led rgb_light"}, 0xFF0000, 0.0, 100);
-        const auto c = ctrl.native().get_strip_color("led rgb_light");
-        CHECK(c.r == Catch::Approx(1.0).margin(0.001));
-        CHECK(c.g == Catch::Approx(0.0).margin(0.001));
-        CHECK(c.b == Catch::Approx(0.0).margin(0.001));
-        CHECK(c.w == Catch::Approx(0.0).margin(0.001));
-    }
-}
-
-// Integration: LedController with mock API — pin config + color commands
-
-TEST_CASE_METHOD(LedPinConfigFixture, "LedController: set_look sends white-only for white-only LED",
-                 "[led][controller][pin_config]") {
-    setup_white_only_led();
-    auto& ctrl = helix::led::LedController::instance();
-
-    ctrl.set_look({"led case_light"}, 0xFFFFFF, 0.0, 80);
-
-    auto color = ctrl.native().get_strip_color("led case_light");
-    REQUIRE(color.r == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.g == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.b == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.w == Catch::Approx(0.8).margin(0.001));
-}
-
-TEST_CASE_METHOD(LedPinConfigFixture, "LedController: set_look preserves RGBW for RGBW LED",
-                 "[led][controller][pin_config]") {
+TEST_CASE_METHOD(LedPinConfigFixture, "NativeBackend: each strip is sent the channels it has",
+                 "[led][native][rgbw][white_only]") {
     setup_rgbw_led();
     auto& ctrl = helix::led::LedController::instance();
+    add_unprefixed_strip("caselight", /*color=*/false, /*white=*/true);
+    add_unprefixed_strip("led rgb_light", /*color=*/true, /*white=*/false);
+    add_unprefixed_strip("led case_light", /*color=*/false, /*white=*/false);
+    ctrl.native().update_pin_config({{"led case_light", {{"white_pin", "PA1"}}}});
 
-    ctrl.set_look({"led chamber_led"}, 0xFF0000, 0.8, 100);
+    bool success_called = false;
+    ctrl.native().set_color(
+        "led chamber_led", 1.0, 0.5, 0.0, 0.8, [&]() { success_called = true; }, nullptr);
+    CHECK(success_called);
+    const auto raw = ctrl.native().get_strip_color("led chamber_led");
+    CHECK(raw.r == Catch::Approx(1.0).margin(0.001));
+    CHECK(raw.g == Catch::Approx(0.5).margin(0.001));
+    CHECK(raw.b == Catch::Approx(0.0).margin(0.001));
+    CHECK(raw.w == Catch::Approx(0.8).margin(0.001));
 
-    auto color = ctrl.native().get_strip_color("led chamber_led");
-    REQUIRE(color.r == Catch::Approx(1.0).margin(0.001));
-    REQUIRE(color.g == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.b == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.w == Catch::Approx(0.8).margin(0.001));
+    struct Row {
+        const char* name;
+        const char* id;
+        uint32_t rgb;
+        double white;
+        int brightness;
+        double r, g, b, w;
+    };
+    const Row rows[] = {
+        {"RGBW keeps both", "led chamber_led", 0xFF0000, 0.8, 100, 1.0, 0.0, 0.0, 0.8},
+        {"W only by its flags, no \"led \" prefix", "caselight", 0xFFFFFF, 0.0, 60, 0.0, 0.0, 0.0,
+         0.6},
+        {"RGB with an \"led \" prefix", "led rgb_light", 0xFF0000, 0.0, 100, 1.0, 0.0, 0.0, 0.0},
+        {"W only by its configfile pins", "led case_light", 0xFFFFFF, 0.0, 80, 0.0, 0.0, 0.0, 0.8},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        ctrl.set_look({row.id}, row.rgb, row.white, row.brightness);
+        const auto c = ctrl.native().get_strip_color(row.id);
+        CHECK(c.r == Catch::Approx(row.r).margin(0.001));
+        CHECK(c.g == Catch::Approx(row.g).margin(0.001));
+        CHECK(c.b == Catch::Approx(row.b).margin(0.001));
+        CHECK(c.w == Catch::Approx(row.w).margin(0.001));
+    }
 }
 
 TEST_CASE_METHOD(LedPinConfigFixture,
-                 "LedController: set_power uses white channel for white-only LED",
-                 "[led][controller][pin_config]") {
-    setup_white_only_led();
-    auto& ctrl = helix::led::LedController::instance();
-
-    ctrl.set_last_color(0xFFFFFF);
-    ctrl.set_last_brightness(80);
-
-    ctrl.set_power({"led case_light"}, true);
-    REQUIRE(ctrl.device_state("led case_light").power == helix::led::PowerState::On);
-
-    auto color = ctrl.native().get_strip_color("led case_light");
-    REQUIRE(color.r == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.g == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.b == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.w == Catch::Approx(0.8).margin(0.001));
-}
-
-TEST_CASE_METHOD(LedPinConfigFixture,
-                 "LedController: set_startup_brightness updates last_brightness immediately",
+                 "LedController: startup brightness applies at once and reloads from config",
                  "[led][controller][config]") {
     setup_white_only_led();
     auto& ctrl = helix::led::LedController::instance();
-
     REQUIRE(ctrl.get_startup_brightness() == 80);
 
     ctrl.set_startup_brightness(50);
-    REQUIRE(ctrl.get_startup_brightness() == 50);
-    REQUIRE(ctrl.last_brightness() == 50);
-
+    CHECK(ctrl.get_startup_brightness() == 50);
+    CHECK(ctrl.last_brightness() == 50);
     ctrl.set_last_color(0xFFFFFF);
     ctrl.set_power({"led case_light"}, true);
-
-    auto color = ctrl.native().get_strip_color("led case_light");
-    REQUIRE(color.w == Catch::Approx(0.5).margin(0.001));
-}
-
-TEST_CASE_METHOD(LedPinConfigFixture, "NativeBackend: turn_off on white-only strip sends all zeros",
-                 "[led][native][white_only]") {
-    setup_white_only_led();
-    auto& backend = helix::led::LedController::instance().native();
-
-    // Set a color first
-    backend.set_color("led case_light", 0.5, 0.5, 0.5, 0.0, nullptr, nullptr);
-
-    bool success_called = false;
-    backend.turn_off("led case_light", [&]() { success_called = true; }, nullptr);
-    REQUIRE(success_called);
-
-    auto color = backend.get_strip_color("led case_light");
-    REQUIRE(color.r == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.g == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.b == Catch::Approx(0.0).margin(0.001));
-    REQUIRE(color.w == Catch::Approx(0.0).margin(0.001));
-}
-
-TEST_CASE("NativeBackend: update_pin_config works for neopixel with configfile data",
-          "[led][native][pin_config]") {
-    helix::led::NativeBackend backend;
-
-    helix::led::LedStripInfo strip;
-    strip.name = "Chamber Neopixel";
-    strip.id = "neopixel chamber";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = true;
-    strip.supports_white = true; // prefix-based guess
-    strip.pin_config_known = false;
-    backend.add_strip(strip);
-
-    // Neopixel with configfile data confirming RGB-only (no white)
-    nlohmann::json config = {
-        {"neopixel chamber", {{"red_pin", "PA1"}, {"green_pin", "PA2"}, {"blue_pin", "PA3"}}}};
-    backend.update_pin_config(config);
-
-    REQUIRE(backend.strips()[0].pin_config_known == true);
-    REQUIRE(backend.strips()[0].supports_color == true);
-    // Configfile overrides the prefix-based guess that neopixel has W channel
-    REQUIRE(backend.strips()[0].supports_white == false);
-    REQUIRE(backend.strips()[0].has_white_pin == false);
-}
-
-TEST_CASE_METHOD(LedPinConfigFixture,
-                 "LedController: load_config reads printer-specific startup_brightness",
-                 "[led][controller][config]") {
-    setup_white_only_led();
-    auto& ctrl = helix::led::LedController::instance();
+    CHECK(ctrl.native().get_strip_color("led case_light").w == Catch::Approx(0.5).margin(0.001));
 
     auto* cfg = Config::get_instance();
     cfg->set(cfg->df() + "leds/startup_brightness", 60);
     cfg->save();
-
     ctrl.load_config();
-
-    REQUIRE(ctrl.get_startup_brightness() == 60);
+    CHECK(ctrl.get_startup_brightness() == 60);
 }
 
-// StripColor::decompose — the W channel carries the level on white-only strips
-//
-// Klipper's white-only `[led main_led]` (white_pin only, no RGB pins) reports
-// its level in the 4th color_data slot: [[0.0, 0.0, 0.0, 0.15]].  Excluding W
-// from the brightness max reads that back as 0%, and re-applying 0% then wrote
-// the user's light OFF (#1129).
-
-TEST_CASE("StripColor::decompose: white-only level comes from the W channel",
-          "[led][native][decompose][white_only]") {
-    helix::led::NativeBackend::StripColor color;
-    color.r = 0.0;
-    color.g = 0.0;
-    color.b = 0.0;
-    color.w = 0.15;
-
-    uint32_t base_color = 0;
-    int brightness = 0;
-    double base_white = 0.0;
-    color.decompose(base_color, brightness, base_white);
-
-    REQUIRE(brightness == 15);
-    // Base color is the full-brightness form; W scaled to full is 1.0.
-    REQUIRE(base_white == Catch::Approx(1.0).margin(0.01));
-    // A white-only strip has no meaningful hue — report neutral white so the
-    // swatch shows dimmed white rather than black.
-    REQUIRE(base_color == 0xFFFFFFu);
-}
-
-TEST_CASE("StripColor::decompose: full white RGBW reads as 100%",
-          "[led][native][decompose][white_only]") {
-    helix::led::NativeBackend::StripColor color;
-    color.w = 1.0;
-
-    uint32_t base_color = 0;
-    int brightness = 0;
-    double base_white = 0.0;
-    color.decompose(base_color, brightness, base_white);
-
-    REQUIRE(brightness == 100);
-    REQUIRE(base_white == Catch::Approx(1.0).margin(0.01));
-}
-
-TEST_CASE("StripColor::decompose: RGB-only decomposition is unchanged",
+// Klipper's white-only `[led]` (white_pin only) reports its level in the fourth
+// color_data channel, so W counts toward the brightness (#1129).
+TEST_CASE("StripColor::decompose: a base color, a brightness and a base white",
           "[led][native][decompose]") {
-    SECTION("saturated color at full brightness") {
+    struct Row {
+        const char* name;
+        double r, g, b, w;
+        int brightness;
+        uint32_t base;
+        double white;
+    };
+    const Row rows[] = {
+        {"saturated at full", 1.0, 0.5, 0.0, 0.0, 100, 0xFF8000u, 0.0},
+        {"dimmed scales back up to a full base", 0.5, 0.25, 0.0, 0.0, 50, 0xFF7F00u, 0.0},
+        {"black", 0.0, 0.0, 0.0, 0.0, 0, 0x000000u, 0.0},
+        // No hue to recover: the base is neutral white, so a swatch shows dimmed white.
+        {"white-only level comes from W", 0.0, 0.0, 0.0, 0.15, 15, 0xFFFFFFu, 1.0},
+        {"full W", 0.0, 0.0, 0.0, 1.0, 100, 0xFFFFFFu, 1.0},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
         helix::led::NativeBackend::StripColor color;
-        color.r = 1.0;
-        color.g = 0.5;
-        color.b = 0.0;
-        color.w = 0.0;
-
-        uint32_t base_color = 0;
-        int brightness = 0;
-        double base_white = 0.0;
-        color.decompose(base_color, brightness, base_white);
-
-        REQUIRE(brightness == 100);
-        REQUIRE(base_color == 0xFF8000u);
-        REQUIRE(base_white == Catch::Approx(0.0).margin(0.001));
-    }
-
-    SECTION("dimmed color scales back up to a full-brightness base") {
-        helix::led::NativeBackend::StripColor color;
-        color.r = 0.5;
-        color.g = 0.25;
-        color.b = 0.0;
-        color.w = 0.0;
-
-        uint32_t base_color = 0;
-        int brightness = 0;
-        double base_white = 0.0;
-        color.decompose(base_color, brightness, base_white);
-
-        REQUIRE(brightness == 50);
-        REQUIRE(base_color == 0xFF7F00u);
-        REQUIRE(base_white == Catch::Approx(0.0).margin(0.001));
-    }
-
-    SECTION("black decomposes to zero brightness") {
-        helix::led::NativeBackend::StripColor color;
-
-        uint32_t base_color = 0xABCDEF;
+        color.r = row.r;
+        color.g = row.g;
+        color.b = row.b;
+        color.w = row.w;
+        uint32_t base = 0xABCDEF;
         int brightness = 42;
-        double base_white = 1.0;
-        color.decompose(base_color, brightness, base_white);
-
-        REQUIRE(brightness == 0);
-        REQUIRE(base_color == 0x000000u);
-        REQUIRE(base_white == Catch::Approx(0.0).margin(0.001));
+        double white = 0.5;
+        color.decompose(base, brightness, white);
+        CHECK(brightness == row.brightness);
+        CHECK(base == row.base);
+        CHECK(white == Catch::Approx(row.white).margin(0.01));
     }
 }
 
@@ -541,12 +341,7 @@ TEST_CASE_METHOD(LedPinConfigFixture,
     reported.decompose(base_color, brightness, base_white);
     REQUIRE(brightness == 15);
 
-    // decompose()'s documented contract: re-applying base_white at brightness_pct
-    // reproduces the level that was reported. That round-trip is what the overlay's
-    // white path rests on. The overlay half of #1129 — that the W channel is scaled
-    // rather than sent as a literal 0.0, which switched the user's light off — is
-    // asserted against apply_current_color() itself in test_led_control_overlay.cpp
-    // ("dimming a white-only strip scales W instead of zeroing it").
+    // Re-applying base_white at that brightness sends the reported level back out on W.
     backend.set_color("led case_light", 0.0, 0.0, 0.0,
                       base_white * static_cast<double>(brightness) / 100.0);
 

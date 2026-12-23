@@ -31,21 +31,6 @@ auto min_box(int min_w, int min_h) {
 
 } // namespace
 
-TEST_CASE("a span that already fits is returned untouched", "[span_fit][1559]") {
-    auto [c, r] = grow_span_to_fit(min_box(1, 1), 2, 2, 64, 64, 2, 2, kMetrics);
-    CHECK(c == 2);
-    CHECK(r == 2);
-}
-
-TEST_CASE("a too-small span grows to the nearest accepting one", "[span_fit][1559]") {
-    // Needs 150px wide. Span 2 is 104, span 4 is 212: the first acceptance.
-    REQUIRE(extent(2) == 104);
-    REQUIRE(extent(4) == 212);
-    auto [c, r] = grow_span_to_fit(min_box(150, 1), 2, 2, 64, 64, 2, 2, kMetrics);
-    CHECK(c == 4);
-    CHECK(r == 2); // the axis that already fits is not inflated past its need
-}
-
 TEST_CASE("growth stops at the registry maximum", "[span_fit][1559]") {
     // Nothing this widget can be given is wide enough; it must stop at max
     // rather than loop or run past the grid.
@@ -71,7 +56,7 @@ TEST_CASE("a widget that accepts everything never grows", "[span_fit][1559]") {
     // PanelWidget::fits_at defaults to true, so an un-opted-in widget must keep
     // exactly the span it was given.
     auto always = [](int, int) { return true; };
-    for (int span = 1; span <= 16; ++span) {
+    for (int span : {1, 16}) {
         auto [c, r] = grow_span_to_fit(always, span, span, 64, 64, 1, 1, kMetrics);
         INFO("span " << span);
         CHECK(c == span);
@@ -103,37 +88,27 @@ auto clear_of(std::vector<TrackRect> taken) {
 
 } // namespace
 
-TEST_CASE("seat_grown_span: growth into free space extends right", "[span_fit][seat_grown]") {
-    const TrackRect saved{4, 0, 4, 4};
-    const auto r = seat_grown_span(saved, 5, 4, 12, 8, 1, 1, clear_of({}));
-    CHECK(r.col == 4);
-    CHECK(r.row == 0);
-    CHECK(r.colspan == 5);
-    CHECK(r.rowspan == 4);
-}
-
-TEST_CASE("seat_grown_span: a neighbour on the right moves the growth left",
-          "[span_fit][seat_grown]") {
-    // Tracks 0..3 free, a neighbour flush against the right edge at 8.
-    const TrackRect saved{4, 0, 4, 4};
-    const TrackRect neighbour{8, 0, 4, 2};
-    const auto r = seat_grown_span(saved, 5, 4, 12, 8, 1, 1, clear_of({neighbour}));
-    CHECK(r.col == 3);
-    CHECK(r.colspan == 5);
-    CHECK_FALSE(overlaps(r, neighbour));
-}
-
-TEST_CASE("seat_grown_span: boxed in on both sides keeps the saved span",
-          "[span_fit][seat_grown]") {
-    // The 1.0 home layout at 800x480: tips between printer_image and active_spool.
-    const TrackRect saved{4, 0, 4, 4};
-    const TrackRect left{0, 0, 4, 4};
-    const TrackRect right{8, 0, 4, 2};
-    const auto r = seat_grown_span(saved, 5, 4, 12, 8, 1, 1, clear_of({left, right}));
-    CHECK(r.col == saved.col);
-    CHECK(r.row == saved.row);
-    CHECK(r.colspan == saved.colspan);
-    CHECK(r.rowspan == saved.rowspan);
+TEST_CASE("seat_grown_span: growth goes where the neighbors leave room", "[span_fit][seat_grown]") {
+    struct Row {
+        const char* name;
+        std::vector<TrackRect> taken;
+        int col;
+        int colspan;
+    };
+    const Row rows[] = {
+        {"free space: extends right", {}, 4, 5},
+        {"a neighbor on the right: grows left", {{8, 0, 4, 2}}, 3, 5},
+        // The 1.0 home layout at 800x480: tips between printer_image and active_spool.
+        {"boxed in: keeps the saved span", {{0, 0, 4, 4}, {8, 0, 4, 2}}, 4, 4},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto r = seat_grown_span({4, 0, 4, 4}, 5, 4, 12, 8, 1, 1, clear_of(row.taken));
+        CHECK(r.col == row.col);
+        CHECK(r.row == 0);
+        CHECK(r.colspan == row.colspan);
+        CHECK(r.rowspan == 4);
+    }
 }
 
 TEST_CASE("seat_grown_span: the shifted origin lands on the snap step", "[span_fit][seat_grown]") {

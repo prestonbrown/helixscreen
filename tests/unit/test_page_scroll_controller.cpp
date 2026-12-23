@@ -25,22 +25,26 @@ lv_obj_t* make_scroll_container(lv_obj_t* parent, int n, int32_t h) {
 }
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "PageScrollController attaches gutter to overflowing container",
+TEST_CASE_METHOD(LVGLUITestFixture, "PageScrollController adds a gutter and detach takes it back",
                  "[page_scroll_buttons][ui]") {
     lv_obj_t* c = make_scroll_container(test_screen(), 20, 60); // 1200px >> 200px
     REQUIRE(lv_obj_get_scroll_bottom(c) > 0);
+    const lv_scrollbar_mode_t original = lv_obj_get_scrollbar_mode(c);
 
     PageScrollController ctl;
     REQUIRE(ctl.attach(c));
     CHECK(ctl.gutter() != nullptr);
     CHECK(ctl.up_button() != nullptr);
     CHECK(ctl.down_button() != nullptr);
-
     lv_obj_update_layout(c);
-    // Content reflowed narrower than the container's inner width.
     CHECK(lv_obj_get_content_width(c) < 400);
-    // Native scrollbar suppressed while the gutter is active.
     CHECK(lv_obj_get_scrollbar_mode(c) == LV_SCROLLBAR_MODE_OFF);
+
+    ctl.detach();
+    process_lvgl(20); // flush lv_obj_delete_async
+    CHECK(ctl.gutter() == nullptr);
+    CHECK(lv_obj_get_style_pad_right(c, LV_PART_MAIN) == 0);
+    CHECK(lv_obj_get_scrollbar_mode(c) == original);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "PageScrollController disables up at top and pages down",
@@ -126,21 +130,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PageScrollController hides gutter when cont
     CHECK(lv_obj_is_hidden(ctl.gutter()));
     // No reserved padding while hidden — content keeps full width.
     CHECK(lv_obj_get_style_pad_right(c, LV_PART_MAIN) == 0);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "PageScrollController restores container on detach",
-                 "[page_scroll_buttons][ui]") {
-    lv_obj_t* c = make_scroll_container(test_screen(), 20, 60);
-    lv_scrollbar_mode_t original = lv_obj_get_scrollbar_mode(c);
-
-    PageScrollController ctl;
-    REQUIRE(ctl.attach(c));
-    ctl.detach();
-    process_lvgl(20); // flush lv_obj_delete_async
-
-    CHECK(ctl.gutter() == nullptr);
-    CHECK(lv_obj_get_style_pad_right(c, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_scrollbar_mode(c) == original);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "PageScrollController survives container deletion",

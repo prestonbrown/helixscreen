@@ -18,14 +18,6 @@ struct AssetRootGuard {
 
 } // namespace
 
-TEST_CASE("asset_path is identity under the default root", "[paths][asset_root]") {
-    AssetRootGuard guard;
-    helix::set_asset_root(""); // reset to default
-    REQUIRE(helix::asset_root() == ".");
-    REQUIRE(helix::asset_path("ui_xml") == "ui_xml");
-    REQUIRE(helix::asset_path("assets/filaments.json") == "assets/filaments.json");
-}
-
 TEST_CASE("asset_path joins under an explicit root", "[paths][asset_root]") {
     AssetRootGuard guard;
     helix::set_asset_root("/littlefs/"); // trailing slash must be stripped

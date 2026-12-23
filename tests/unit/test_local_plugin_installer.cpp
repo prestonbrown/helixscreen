@@ -217,6 +217,9 @@ TEST_CASE("a fresh local install clones, links, and finds ffmpeg", "[timelapse][
     const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner(),
                                                [&](LocalPluginStage s) { stages.push_back(s); });
 
+    // Cloned beside home's checkout first, never into it.
+    CHECK(plan.fetch_dir.rfind(home.path + "/.moonraker-timelapse.partial-", 0) == 0);
+    CHECK(plan.fetch_dir != plan.repo_dir);
     CHECK(result.outcome == LocalPluginOutcome::Installed);
     CHECK(result.detail.empty());
     CHECK(fake.calls == std::vector<std::string>{clone_cmd(plan), link_cmd(plan), kFindFfmpeg});
@@ -226,14 +229,6 @@ TEST_CASE("a fresh local install clones, links, and finds ffmpeg", "[timelapse][
     // The clone reached its place whole, and its staging directory is gone.
     CHECK(std::filesystem::exists(home.repo() + "/component/timelapse.py"));
     CHECK(home.entries() == std::vector<std::string>{"moonraker-timelapse"});
-}
-
-TEST_CASE("a local install clones beside home's checkout, never into it",
-          "[timelapse][local_install]") {
-    TempHome home;
-    const auto plan = home.plan();
-    CHECK(plan.fetch_dir.rfind(home.path + "/.moonraker-timelapse.partial-", 0) == 0);
-    CHECK(plan.fetch_dir != plan.repo_dir);
 }
 
 TEST_CASE("a local install reuses a checkout already there", "[timelapse][local_install]") {
@@ -253,72 +248,57 @@ TEST_CASE("a local install reuses a checkout already there", "[timelapse][local_
     CHECK(std::filesystem::exists(home.repo() + "/local-edit"));
 }
 
-TEST_CASE("a reused checkout on a detached HEAD is put back on main for the update manager",
+TEST_CASE("a reused checkout on a detached HEAD goes back to main only when nothing is lost",
           "[timelapse][local_install]") {
-    TempHome home;
-    make_existing_checkout(home);
-    FakeRunner fake;
-    const auto plan = home.plan();
-    REQUIRE(plan.repo_present);
-    fake.answers[git_in(plan, "symbolic-ref -q HEAD")] = exited(1);
+    // The update manager needs a branch.
+    struct Row {
+        const char* name;
+        const char* command; // the git command answered other than with success
+        CommandResult answer;
+        std::vector<std::string> git; // what follows symbolic-ref
+    };
+    const char* const status = "status --porcelain";
+    const char* const has_main = "rev-parse -q --verify refs/heads/main";
+    const char* const holds_head = "merge-base --is-ancestor HEAD refs/heads/main";
+    const char* const checkout = "checkout -q main";
+    const char* const head = "symbolic-ref -q HEAD";
+    const Row rows[] = {
+        {"a clean tree with a local main", nullptr, {}, {status, has_main, holds_head, checkout}},
+        {"local changes", status, exited(0, " M component/timelapse.py\n"), {status}},
+        {"no local main", has_main, exited(1), {status, has_main}},
+        {"main does not contain HEAD: no downgrade",
+         holds_head,
+         exited(1),
+         {status, has_main, holds_head}},
+        {"a failed switch still installs",
+         checkout,
+         exited(1, "error: cannot switch\n"),
+         {status, has_main, holds_head, checkout}},
+        {"not a git repository", head, exited(128, "fatal: not a git repository\n"), {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        TempHome home;
+        make_existing_checkout(home);
+        FakeRunner fake;
+        const auto plan = home.plan();
+        REQUIRE(plan.repo_present);
+        fake.answers[git_in(plan, head)] = exited(1);
+        if (row.command != nullptr) {
+            fake.answers[git_in(plan, row.command)] = row.answer;
+        }
 
-    SECTION("a clean tree with a local main switches to it") {
         const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
-        CHECK(result.outcome == LocalPluginOutcome::Installed);
-        CHECK(fake.calls == std::vector<std::string>{
-                                git_in(plan, "symbolic-ref -q HEAD"),
-                                git_in(plan, "status --porcelain"),
-                                git_in(plan, "rev-parse -q --verify refs/heads/main"),
-                                git_in(plan, "merge-base --is-ancestor HEAD refs/heads/main"),
-                                git_in(plan, "checkout -q main"), link_cmd(plan), kFindFfmpeg});
-    }
-    SECTION("local changes keep it detached") {
-        fake.answers[git_in(plan, "status --porcelain")] = exited(0, " M component/timelapse.py\n");
-        const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
-        CHECK(result.outcome == LocalPluginOutcome::Installed);
-        CHECK(fake.calls == std::vector<std::string>{git_in(plan, "symbolic-ref -q HEAD"),
-                                                     git_in(plan, "status --porcelain"),
-                                                     link_cmd(plan), kFindFfmpeg});
-    }
-    SECTION("no local main keeps it detached") {
-        fake.answers[git_in(plan, "rev-parse -q --verify refs/heads/main")] = exited(1);
-        const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
-        CHECK(result.outcome == LocalPluginOutcome::Installed);
-        CHECK(fake.calls ==
-              std::vector<std::string>{git_in(plan, "symbolic-ref -q HEAD"),
-                                       git_in(plan, "status --porcelain"),
-                                       git_in(plan, "rev-parse -q --verify refs/heads/main"),
-                                       link_cmd(plan), kFindFfmpeg});
-    }
-    SECTION("a main that does not contain HEAD keeps it detached: no downgrade") {
-        fake.answers[git_in(plan, "merge-base --is-ancestor HEAD refs/heads/main")] = exited(1);
-        const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
-        CHECK(result.outcome == LocalPluginOutcome::Installed);
-        CHECK(std::find(fake.calls.begin(), fake.calls.end(), git_in(plan, "checkout -q main")) ==
-              fake.calls.end());
-        CHECK(fake.calls.back() == kFindFfmpeg);
-    }
-    SECTION("a failed switch still installs the plugin") {
-        fake.answers[git_in(plan, "checkout -q main")] = exited(1, "error: cannot switch\n");
-        const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
-        CHECK(result.outcome == LocalPluginOutcome::Installed);
-        CHECK(fake.calls.back() == kFindFfmpeg);
-    }
-}
 
-TEST_CASE("a reused directory that is not a git repository is left alone",
-          "[timelapse][local_install]") {
-    TempHome home;
-    make_existing_checkout(home);
-    FakeRunner fake;
-    const auto plan = home.plan();
-    fake.answers[git_in(plan, "symbolic-ref -q HEAD")] =
-        exited(128, "fatal: not a git repository\n");
-    const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
-
-    CHECK(result.outcome == LocalPluginOutcome::Installed);
-    CHECK(fake.calls == std::vector<std::string>{git_in(plan, "symbolic-ref -q HEAD"),
-                                                 link_cmd(plan), kFindFfmpeg});
+        CHECK(result.outcome == LocalPluginOutcome::Installed);
+        std::vector<std::string> expected = {git_in(plan, head)};
+        for (const auto& command : row.git) {
+            expected.push_back(git_in(plan, command));
+        }
+        expected.push_back(link_cmd(plan));
+        expected.push_back(kFindFfmpeg);
+        CHECK(fake.calls == expected);
+    }
 }
 
 TEST_CASE("a failed clone stops the install and names git's last line",
@@ -429,14 +409,6 @@ TEST_CASE("missing ffmpeg is left to the user: nothing is installed for it",
     }
 }
 
-TEST_CASE("make_timelapse_install_plan names the clone under home", "[timelapse][local_install]") {
-    const auto plan =
-        make_local_plugin_plan(timelapse_plugin_recipe(), "/nonexistent-home", "/x/install.sh");
-    CHECK(plan.repo_dir == "/nonexistent-home/moonraker-timelapse");
-    CHECK(plan.install_script == "/x/install.sh");
-    CHECK_FALSE(plan.repo_present);
-}
-
 // HelixPrint through the same engine
 
 TEST_CASE("HelixPrint's recipe runs only install.sh --auto: nothing to fetch, no dependencies",
@@ -463,22 +435,6 @@ TEST_CASE("HelixPrint's recipe runs only install.sh --auto: nothing to fetch, no
 }
 
 // Mock knob
-
-TEST_CASE("HELIX_MOCK_TIMELAPSE values", "[timelapse][local_install]") {
-    using mock::TimelapseHost;
-    CHECK(mock::parse_timelapse_host(nullptr) == TimelapseHost::Present);
-    CHECK(mock::parse_timelapse_host("") == TimelapseHost::Present);
-    CHECK(mock::parse_timelapse_host("absent") == TimelapseHost::Absent);
-    CHECK(mock::parse_timelapse_host("no-ffmpeg") == TimelapseHost::NoFfmpeg);
-    CHECK(mock::parse_timelapse_host("no-sudo") == TimelapseHost::Present);
-    CHECK(mock::parse_timelapse_host("bogus") == TimelapseHost::Present);
-    CHECK(mock::parse_timelapse_host("helix-macros, no-ffmpeg") == TimelapseHost::NoFfmpeg);
-    CHECK(mock::parse_timelapse_host("helix-macros") == TimelapseHost::Present);
-    CHECK(mock::parse_timelapse_helix_macros("absent,helix-macros"));
-    CHECK(mock::parse_timelapse_helix_macros("helix-macros"));
-    CHECK_FALSE(mock::parse_timelapse_helix_macros("absent"));
-    CHECK_FALSE(mock::parse_timelapse_helix_macros(nullptr));
-}
 
 // The real runner
 

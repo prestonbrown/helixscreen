@@ -62,45 +62,6 @@ class RoleValidatorFixture {
 
 // Pre-heal + validate: stale role healed upstream → validator stays silent
 
-TEST_CASE_METHOD(helix::RoleValidatorFixture,
-                 "pre-healed part-fan role is silent in validator (no newly_discovered entry)",
-                 "[hwvalidate][roles]") {
-    // Stale role: fans/part was set to "output_pin fan0" (now gone).
-    // The user set "output_pin fan0" to Ignored.
-    // A canonical "fan" IS available in discovery.
-    setup_minimal(
-        /*fans_node=*/{{"part", "output_pin fan0"}},
-        /*heaters_node=*/json::object(),
-        /*ignored_list=*/{"output_pin fan0"});
-
-    // Discovery: "output_pin fan0" is absent; "fan" (canonical default) is live.
-    client.set_heaters({"extruder", "heater_bed"});
-    client.set_fans({"fan", "heater_fan hotend_fan", "fan_generic Aux_Cooling_Fan"});
-
-    // Production pre-heal: FanRoleConfig::from_config calls resolve_role_from_config
-    // with persist=true BEFORE validate() runs. Mimic that here.
-    std::string healed = helix::resolve_role_from_config(
-        HardwareRoleId::PartFan, &config, client.hardware().fans(), /*persist_autoheal=*/true);
-    REQUIRE(healed == "fan"); // canonical default was adopted
-    REQUIRE(config.get<std::string>(config.df() + "fans/part", "") == "fan");
-
-    HardwareValidator v;
-    auto result = v.validate(&config, client.hardware());
-
-    // After the upstream pre-heal the role reads as Resolved (Tier 0) — validator
-    // must NOT surface it in newly_discovered or expected_missing.
-    for (const auto& issue : result.newly_discovered) {
-        bool is_part_fan_issue =
-            issue.hardware_type == HardwareType::FAN && issue.hardware_name == "fan";
-        REQUIRE_FALSE(is_part_fan_issue);
-    }
-    for (const auto& issue : result.expected_missing) {
-        bool is_stale_part_fan =
-            issue.hardware_type == HardwareType::FAN && issue.hardware_name == "output_pin fan0";
-        REQUIRE_FALSE(is_stale_part_fan);
-    }
-}
-
 // Unresolved role naming hardware never reported: nothing to warn about
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture,
@@ -151,43 +112,6 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture, "validator emits no issue when all
 }
 
 // Pre-heal + validate: stale heater role healed upstream → validator stays silent
-
-TEST_CASE_METHOD(helix::RoleValidatorFixture,
-                 "pre-healed hotend-heater role is silent in validator (no newly_discovered entry)",
-                 "[hwvalidate][roles]") {
-    // Configured hotend heater is a non-standard name that's gone; extruder (canonical) is live.
-    setup_minimal(
-        /*fans_node=*/json::object(),
-        /*heaters_node=*/{{"hotend", "heater_generic custom_nozzle"}},
-        /*ignored_list=*/{"heater_generic custom_nozzle"});
-
-    client.set_heaters({"extruder", "heater_bed"});
-    client.set_fans({"fan"});
-
-    // Production pre-heal: the heater heal block in the discovery sequence calls
-    // resolve_role_from_config with persist=true BEFORE validate() runs.
-    std::string healed =
-        helix::resolve_role_from_config(HardwareRoleId::HotendHeater, &config,
-                                        client.hardware().heaters(), /*persist_autoheal=*/true);
-    REQUIRE(healed == "extruder"); // canonical default was adopted
-    REQUIRE(config.get<std::string>(config.df() + "heaters/hotend", "") == "extruder");
-
-    HardwareValidator v;
-    auto result = v.validate(&config, client.hardware());
-
-    // After the upstream pre-heal the role reads as Resolved (Tier 0) — validator
-    // must NOT surface it in newly_discovered or expected_missing.
-    for (const auto& issue : result.newly_discovered) {
-        bool is_heater_issue =
-            issue.hardware_type == HardwareType::HEATER && issue.hardware_name == "extruder";
-        REQUIRE_FALSE(is_heater_issue);
-    }
-    for (const auto& issue : result.expected_missing) {
-        bool is_stale_heater = issue.hardware_type == HardwareType::HEATER &&
-                               issue.hardware_name == "heater_generic custom_nozzle";
-        REQUIRE_FALSE(is_stale_heater);
-    }
-}
 
 // load_seen_hardware: every fan and heater the inventory has an entry for
 

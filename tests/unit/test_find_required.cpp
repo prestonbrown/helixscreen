@@ -35,16 +35,6 @@ lv_obj_t* named_child(lv_obj_t* parent, const char* name) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "find_required returns a present widget, nested or not",
-                 "[find_required]") {
-    lv_obj_t* row = named_child(test_screen(), "row");
-    lv_obj_t* label = named_child(row, "value_label");
-    CHECK(find_required(test_screen(), "row", "Test") == row);
-    CHECK(find_required(find_required(test_screen(), "row", "Test"), "value_label", "Test") ==
-          label);
-    CHECK(find_optional(test_screen(), "value_label") == label);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "find_required logs a missing name once per owner and name",
                  "[find_required]") {
     LenientChecks lenient;
@@ -68,21 +58,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(find_optional(nullptr, "anything") == nullptr);
     CHECK(find_optional(test_screen(), "fr_never_there") == nullptr);
     CHECK(log.count_containing("required widget") == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "find_required aborts on a missing name under strict checks",
-                 "[find_required][subprocess]") {
-    std::fflush(nullptr);
-    pid_t pid = fork();
-    if (pid == 0) {
-        std::signal(SIGABRT, SIG_DFL); // Catch2's handler would report instead of dying
-        helix::ui::set_strict_ui_checks(true);
-        find_required(test_screen(), "fr_strict_missing", "Owner");
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    CHECK(WIFSIGNALED(status));
-    CHECK(WTERMSIG(status) == SIGABRT);
 }

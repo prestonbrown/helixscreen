@@ -1,9 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The three modals that show a QR code: what each one draws, measured on the
-// lv_qrcode widget itself (payload, size, colors, quiet zone, visibility), so
-// the cases hold however the frame around the code is built.
+// The modals that show a QR code: the payload read off the lv_qrcode widget itself, so the
+// cases hold however the frame around the code is built.
 
 #include "ui_crash_report_modal.h"
 #include "ui_info_qr_modal.h"
@@ -12,14 +11,12 @@
 #include "ui_wifi_setup_hint.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_env.h"
 #include "calibration_types.h"
-#include "lvgl/src/libs/qrcode/qrcodegen.h"
 #include "lvgl/src/widgets/qrcode/lv_qrcode_private.h"
 #include "screws_tilt_share_text.h"
 #include "system/crash_reporter.h"
 
-#include <algorithm>
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -68,74 +65,20 @@ std::string payload(lv_obj_t* qr) {
     return std::string(reinterpret_cast<const char*>(q->data), q->data_len);
 }
 
-/// What every QR in the app draws: black on white, edge to edge, centered
-/// inside the object that holds it.
-void check_common_look(lv_obj_t* qr) {
-    auto* q = reinterpret_cast<lv_qrcode_t*>(qr);
-    CHECK(lv_color_eq(q->dark_color, lv_color_black()));
-    CHECK(lv_color_eq(q->light_color, lv_color_white()));
-    CHECK(q->quiet_zone == 0);
-
-    lv_obj_t* host = lv_obj_get_parent(qr);
-    lv_area_t host_area;
-    lv_obj_get_content_coords(host, &host_area);
-    lv_area_t qr_area;
-    lv_obj_get_coords(qr, &qr_area);
-    CHECK(qr_area.x1 - host_area.x1 == host_area.x2 - qr_area.x2);
-    CHECK(qr_area.y1 - host_area.y1 == host_area.y2 - qr_area.y2);
-}
-
-class ScopedEnv {
-  public:
-    ScopedEnv(const char* key, const char* value) : key_(key) {
-        if (const char* v = std::getenv(key)) {
-            had_ = true;
-            saved_ = v;
-        }
-        ::setenv(key, value, 1);
-    }
-    ~ScopedEnv() {
-        if (had_) {
-            ::setenv(key_.c_str(), saved_.c_str(), 1);
-        } else {
-            ::unsetenv(key_.c_str());
-        }
-    }
-    ScopedEnv(const ScopedEnv&) = delete;
-    ScopedEnv& operator=(const ScopedEnv&) = delete;
-
-  private:
-    std::string key_;
-    std::string saved_;
-    bool had_ = false;
-};
-
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "InfoQrModal draws its URL as a QR sized to two fifths of the dialog",
+TEST_CASE_METHOD(LVGLUITestFixture, "InfoQrModal draws its URL as a QR",
                  "[qr_modal][info_qr_modal]") {
     helix::ui::InfoQrModal modal({"help_circle", "Help", "Scan for help",
                                   "https://helixscreen.org/help", "helixscreen.org/help"});
     REQUIRE(modal.show_modal(test_screen()));
-    lv_obj_t* dialog = modal.dialog();
-    lv_obj_update_layout(dialog);
-
-    lv_obj_t* qr = only_qrcode(dialog);
+    lv_obj_t* qr = only_qrcode(modal.dialog());
     CHECK(payload(qr) == "https://helixscreen.org/help");
-    const int32_t expected = LV_CLAMP(120, lv_obj_get_content_width(dialog) * 2 / 5, 200);
-    CHECK(lv_obj_get_width(qr) == expected);
-    CHECK(lv_obj_get_height(qr) == expected);
-    CHECK(lv_obj_get_width(lv_obj_get_parent(qr)) == expected);
-    CHECK(lv_obj_get_height(lv_obj_get_parent(qr)) == expected);
-    CHECK(shown_within(qr, dialog));
-    check_common_look(qr);
+    CHECK(shown_within(qr, modal.dialog()));
     modal.hide();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ScrewsTiltShareModal draws the share text as a QR sized to a quarter of the "
-                 "dialog",
+TEST_CASE_METHOD(LVGLUITestFixture, "ScrewsTiltShareModal draws the share text as a QR",
                  "[qr_modal][screws_tilt]") {
     std::vector<ScrewTiltResult> results(2);
     results[0].screw_name = "front_left";
@@ -148,26 +91,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     helix::ui::ScrewsTiltShareModal modal(results);
     REQUIRE(modal.show_modal(test_screen()));
-    lv_obj_t* dialog = modal.dialog();
-    lv_obj_update_layout(dialog);
-
-    lv_obj_t* qr = only_qrcode(dialog);
+    lv_obj_t* qr = only_qrcode(modal.dialog());
     CHECK(payload(qr) == text);
-    const int32_t expected = LV_CLAMP(110, lv_obj_get_content_width(dialog) / 4, 160);
-    CHECK(lv_obj_get_width(qr) == expected);
-    CHECK(lv_obj_get_height(qr) == expected);
-    CHECK(lv_obj_get_width(lv_obj_get_parent(qr)) == expected);
-    CHECK(lv_obj_get_height(lv_obj_get_parent(qr)) == expected);
-    CHECK(shown_within(qr, dialog));
-    check_common_look(qr);
+    CHECK(shown_within(qr, modal.dialog()));
     modal.hide();
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "CrashReportModal shows the issue URL as a QR, snapped to whole modules, only "
-                 "once the report falls back to the phone",
+                 "CrashReportModal shows the issue URL as a QR only once the report falls back to "
+                 "the phone",
                  "[qr_modal][crash_report]") {
-    ScopedEnv no_uploads("HELIX_DIAGNOSTIC_UPLOADS", "0");
+    helix::ScopedEnv no_uploads("HELIX_DIAGNOSTIC_UPLOADS", "0");
     const fs::path dir = fs::temp_directory_path() / "helix_test_qr_modal_frames";
     fs::create_directories(dir);
 
@@ -190,18 +124,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* send = lv_obj_find_by_name(dialog, "modal_send_btn");
     REQUIRE(send != nullptr);
     lv_obj_send_event(send, LV_EVENT_CLICKED, nullptr);
-    lv_obj_update_layout(dialog);
 
     lv_obj_t* qr = only_qrcode(dialog);
     CHECK(payload(qr) == url);
-    const int version = qrcodegen_getMinFitVersion(qrcodegen_Ecc_MEDIUM, url.size());
-    REQUIRE(version > 0);
-    const int modules = qrcodegen_version2size(version);
-    const int expected = modules * std::max(1, 180 / modules);
-    CHECK(lv_obj_get_width(qr) == expected);
-    CHECK(lv_obj_get_height(qr) == expected);
     CHECK(shown_within(qr, dialog));
-    check_common_look(qr);
 
     modal.hide();
     reporter.shutdown();

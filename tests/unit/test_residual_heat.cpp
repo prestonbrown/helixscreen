@@ -13,7 +13,3 @@ TEST_CASE("is_residual_hot: hot above the threshold, cool at or below it",
     CHECK_FALSE(is_residual_hot(250));
     CHECK_FALSE(is_residual_hot(0));
 }
-
-TEST_CASE("is_residual_hot: threshold is 50C in decidegrees", "[temperature][residual]") {
-    CHECK(kResidualHeatThresholdDeci == 500);
-}

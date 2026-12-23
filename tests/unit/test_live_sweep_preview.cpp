@@ -92,18 +92,29 @@ struct SweepPlayer {
     }
 };
 
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview attaches on the first console line",
-                 "[sweep_preview][session]") {
+/// A preview fed by a source the case drives by hand.
+struct PreviewFixture : public LVGLTestFixture {
     SourceLog log;
     LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    preview.arm(target_for(plan), [](const std::vector<SweepPoint>&) {});
-    CHECK(preview.state() == LiveSweepPreview::State::ARMED);
-    CHECK(log.created == 0);
+    const SweepPlan plan{5.0f, 25.0f, 1.0f};
+    PreviewFixture() {
+        preview.set_source_factory(manual_factory(log));
+    }
+    void arm() {
+        preview.arm(target_for(plan), [](const std::vector<SweepPoint>&) {});
+    }
+};
 
+} // namespace
+
+TEST_CASE_METHOD(PreviewFixture, "LiveSweepPreview attaches on the first console line, if armed",
+                 "[sweep_preview][session]") {
+    preview.note_console_frequency(7.0f);
+    CHECK(log.created == 0);
+    CHECK(preview.state() == LiveSweepPreview::State::IDLE);
+
+    arm();
+    CHECK(preview.state() == LiveSweepPreview::State::ARMED);
     preview.note_console_frequency(NAN);
     preview.note_console_frequency(0.0f);
     preview.note_console_frequency(-3.0f);
@@ -117,35 +128,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview attaches on the first consol
     CHECK(log.socket_path == "/tmp/k.sock");
     CHECK(log.accel_chip == "adxl345");
     CHECK(log.plan.freq_start_hz == 5.0f);
-    CHECK(log.plan.freq_end_hz == 135.0f);
+    CHECK(log.plan.freq_end_hz == 25.0f);
     CHECK(log.plan.hz_per_sec == 1.0f);
 
     preview.stop();
     CHECK(preview.state() == LiveSweepPreview::State::IDLE);
     CHECK(log.stopped == 1);
+
+    // A stopped preview is armed no longer.
+    preview.note_console_frequency(7.0f);
+    CHECK(log.created == 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview creates nothing unless armed",
+TEST_CASE_METHOD(PreviewFixture, "LiveSweepPreview delivers every point and stops itself",
                  "[sweep_preview][session]") {
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    preview.note_console_frequency(7.0f);
-    CHECK(log.created == 0);
-    CHECK(preview.state() == LiveSweepPreview::State::IDLE);
-
-    preview.arm(target_for({5.0f, 135.0f, 1.0f}), [](const std::vector<SweepPoint>&) {});
-    preview.stop();
-    preview.note_console_frequency(7.0f);
-    CHECK(log.created == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview delivers every point and stops itself",
-                 "[sweep_preview][session]") {
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    const SweepPlan plan{5.0f, 25.0f, 1.0f};
     std::vector<size_t> sizes;
     std::vector<SweepPoint> last;
     preview.arm(target_for(plan), [&](const std::vector<SweepPoint>& points) {
@@ -167,12 +163,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview delivers every point and sto
     CHECK(preview.points().size() == 21);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview::stop drops points still queued",
+TEST_CASE_METHOD(PreviewFixture, "LiveSweepPreview::stop drops points still queued",
                  "[sweep_preview][session]") {
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    const SweepPlan plan{5.0f, 25.0f, 1.0f};
     int calls = 0;
     preview.arm(target_for(plan), [&](const std::vector<SweepPoint>&) { ++calls; });
 
@@ -193,12 +185,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview::stop drops points still que
     CHECK(preview.state() == LiveSweepPreview::State::IDLE);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview::stop from inside on_points is final",
+TEST_CASE_METHOD(PreviewFixture, "LiveSweepPreview::stop from inside on_points is final",
                  "[sweep_preview][session]") {
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    const SweepPlan plan{5.0f, 25.0f, 1.0f};
     int calls = 0;
     preview.arm(target_for(plan), [&](const std::vector<SweepPoint>&) {
         ++calls;
@@ -213,14 +201,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview::stop from inside on_points 
     CHECK(log.created == 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview ends on a source error",
+TEST_CASE_METHOD(PreviewFixture, "LiveSweepPreview ends on a source error",
                  "[sweep_preview][session]") {
     helix::LogCapture capture;
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    const SweepPlan plan{5.0f, 25.0f, 1.0f};
-    preview.arm(target_for(plan), [](const std::vector<SweepPoint>&) {});
+    arm();
 
     SweepPlayer player(spec_for(plan));
     player.play_until(preview, log, 8.0);
@@ -235,15 +219,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview ends on a source error",
     CHECK(capture.count_containing("subscribe failed") == 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview::finish stops after the grace",
+TEST_CASE_METHOD(PreviewFixture, "LiveSweepPreview::finish stops after the grace",
                  "[sweep_preview][session]") {
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    preview.arm(target_for(plan), [](const std::vector<SweepPoint>&) {});
+    const SweepPlan long_plan{5.0f, 135.0f, 1.0f};
+    preview.arm(target_for(long_plan), [](const std::vector<SweepPoint>&) {});
 
-    SweepPlayer player(spec_for(plan));
+    SweepPlayer player(spec_for(long_plan));
     player.play_until(preview, log, 1.7 + 35.0); // the drive reaches 40 Hz
     REQUIRE(preview.state() == LiveSweepPreview::State::STREAMING);
     preview.finish();
@@ -256,17 +237,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview::finish stops after the grac
     CHECK(log.stopped == 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview re-arms cleanly", "[sweep_preview][session]") {
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    const SweepPlan plan{5.0f, 25.0f, 1.0f};
-    preview.arm(target_for(plan), [](const std::vector<SweepPoint>&) {});
+TEST_CASE_METHOD(PreviewFixture, "LiveSweepPreview re-arms cleanly", "[sweep_preview][session]") {
+    arm();
     SweepPlayer player(spec_for(plan));
     player.play_until(preview, log, 8.0);
     REQUIRE_FALSE(preview.points().empty());
 
-    preview.arm(target_for(plan), [](const std::vector<SweepPoint>&) {});
+    arm();
     CHECK(log.stopped == 1);
     CHECK(preview.points().empty());
     CHECK(preview.state() == LiveSweepPreview::State::ARMED);
@@ -276,18 +253,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "LiveSweepPreview re-arms cleanly", "[sweep_pr
     CHECK(preview.state() == LiveSweepPreview::State::STREAMING);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "HELIX_SWEEP_PREVIEW_OFF keeps the preview idle",
+TEST_CASE_METHOD(PreviewFixture, "HELIX_SWEEP_PREVIEW_OFF keeps the preview idle",
                  "[sweep_preview][session]") {
     helix::ScopedEnv off("HELIX_SWEEP_PREVIEW_OFF", "1");
     helix::LogCapture capture;
-    SourceLog log;
-    LiveSweepPreview preview;
-    preview.set_source_factory(manual_factory(log));
-    preview.arm(target_for({5.0f, 25.0f, 1.0f}), [](const std::vector<SweepPoint>&) {});
+    arm();
     CHECK(preview.state() == LiveSweepPreview::State::IDLE);
     preview.note_console_frequency(5.0f);
     CHECK(log.created == 0);
-    preview.arm(target_for({5.0f, 25.0f, 1.0f}), [](const std::vector<SweepPoint>&) {});
+    arm();
     CHECK(capture.count_containing("HELIX_SWEEP_PREVIEW_OFF") == 1);
 }
 

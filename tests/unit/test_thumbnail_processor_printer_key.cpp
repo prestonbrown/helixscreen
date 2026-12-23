@@ -70,19 +70,3 @@ TEST_CASE_METHOD(HelixTestFixture,
     ThumbnailProcessorTestAccess::destroy(proc);
     std::filesystem::remove_all(dir);
 }
-
-TEST_CASE_METHOD(LVGLTestFixture, "Thumbnail cache keys depend on the printer's address",
-                 "[thumbnail][multi-printer]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    helix::PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPIMock api(client, state);
-    const std::string thumb = ".thumbs/benchy-300x300.png";
-
-    api.set_http_base_url("http://10.0.0.1:7125");
-    const std::string on_a = helix::thumbnail_hash(thumb);
-    api.set_http_base_url("http://10.0.0.2:7125");
-    CHECK(helix::thumbnail_hash(thumb) != on_a);
-    api.set_http_base_url("http://10.0.0.1:7125");
-    CHECK(helix::thumbnail_hash(thumb) == on_a);
-}

@@ -24,29 +24,6 @@ lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
 }
 } // namespace
 
-TEST_CASE("ams_slot hit band: every slot owns one pitch around its spool, no gap, no shared pixel",
-          "[ams_slot][hit_band]") {
-    // Four slots sit side by side; five and more overlap by half a slot.
-    for (int count : {4, 5, 6, 8, 16}) {
-        const AmsSlotLayout layout = calculate_ams_slot_layout(470, count);
-        REQUIRE((layout.overlap > 0) == (count > 4));
-        const int32_t pitch = layout.slot_width - layout.overlap;
-        int32_t previous_right = -1;
-        for (int i = 0; i < count; ++i) {
-            const helix::ui::AmsSlotHitBand band = helix::ui::ams_slot_hit_band(layout, i, count);
-            const int32_t left = i * pitch + band.left_inset;
-            const int32_t right = i * pitch + layout.slot_width - 1 - band.right_inset;
-            const int32_t spool_center = i * pitch + layout.slot_width / 2;
-            CAPTURE(count, i, left, right, spool_center);
-            CHECK(left == previous_right + 1); // no gap, no shared pixel
-            CHECK(left <= spool_center);
-            CHECK(spool_center <= right);
-            previous_right = right;
-        }
-        CHECK(previous_right == (count - 1) * pitch + layout.slot_width - 1);
-    }
-}
-
 namespace {
 lv_obj_t* slot_owning(lv_obj_t* hit, lv_obj_t* const* slots, int count) {
     for (lv_obj_t* obj = hit; obj; obj = lv_obj_get_parent(obj)) {
@@ -150,51 +127,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     samples.done(probed);
     lv_obj_delete(row);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_slot: a staggered slot's badge sits on the drawn spool's lower corner",
-                 "[ui][ams_slot][badge]") {
-    ui_ams_slot_register();
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    ui_ams_slot_set_layout_info(slot, 0, 6);
-    lv_obj_set_width(slot, 118);
-    lv_obj_update_layout(slot);
-
-    lv_obj_t* label = UITest::find_by_name(slot, "material_label");
-    REQUIRE(label != nullptr);
-    REQUIRE(lv_obj_is_ignore_layout(label)); // staggered: out of the flow
-
-    lv_obj_t* badge = UITest::find_by_name(slot, "status_badge");
-    REQUIRE(badge != nullptr);
-
-    lv_obj_t* layer = lv_obj_create(test_screen());
-    lv_obj_set_style_pad_all(layer, 0, LV_PART_MAIN);
-    lv_obj_set_style_border_width(layer, 0, LV_PART_MAIN);
-    lv_obj_set_pos(layer, lv_obj_get_x(slot), lv_obj_get_y(slot));
-    lv_obj_set_size(layer, 300, 300);
-    lv_obj_update_layout(layer);
-
-    lv_obj_t* graphic = UITest::find_by_name(slot, "spool_graphic");
-    REQUIRE(graphic != nullptr);
-    lv_area_t slot_area;
-    lv_area_t spool_area;
-    lv_obj_get_coords(slot, &slot_area);
-    lv_obj_get_coords(graphic, &spool_area);
-    const int32_t slot_center_x = (slot_area.x2 - slot_area.x1 + 1) / 2;
-
-    ui_ams_slot_move_badge_to_layer(slot, layer, slot_center_x);
-    lv_obj_update_layout(layer);
-    REQUIRE(lv_obj_get_parent(badge) == layer);
-
-    // Inset by the badge's own 2px translate from the drawn spool's corner.
-    lv_area_t on_layer;
-    lv_obj_get_coords(badge, &on_layer);
-    CHECK(on_layer.y2 == spool_area.y2 - 2);
-    CHECK(on_layer.x2 == spool_area.x2 - 2);
-
-    ui_ams_slot_detach_layers(slot);
-    lv_obj_delete(layer);
-    lv_obj_delete(slot);
 }

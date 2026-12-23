@@ -1,17 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_helix_macros_settings.cpp
- * @brief The Advanced panel's helper-macro rows and their restart queue
- *
- * The rows are driven by the helix_macros_status subject (all four detection
- * states plus the composed restart-pending one); the install/update actions
- * stage helix_macros.cfg over the Moonraker file API and own the timing of
- * the Klipper restart: immediately when idle, queued behind a one-time
- * print-complete offer when a print is active, and hard-refused (never
- * silently deferred) while a print holds the machine.
- */
+// The Advanced panel's helper-macro rows and their restart queue: staging restarts Klipper at
+// once when idle, queues a one-time offer for after a print, and refuses while a print holds the
+// machine.
 
 #include "ui_modal.h"
 #include "ui_panel_advanced.h"
@@ -31,7 +23,9 @@
 #include "printer_state.h"
 
 #include <algorithm>
+#include <iterator>
 #include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -41,6 +35,11 @@ using helix::ui::UpdateQueue;
 namespace {
 
 const char* kPrinterCfg = "[stepper_x]\nstep_pin: PF0\n";
+
+/// An installed pack older than the shipped one.
+const std::vector<std::string> kOutdatedPack = {
+    "gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_CLEAN_NOZZLE",
+    "gcode_macro HELIX_BED_MESH_IF_NEEDED"};
 
 /// Discovery snapshots that parse a real objects list (so the status is an
 /// observation, not UNKNOWN).
@@ -118,6 +117,17 @@ struct MacrosSettingsFixture : LVGLUITestFixture {
     void confirm_install() {
         answer_modal("btn_primary");
     }
+
+    /// Stages an install, or an update of an outdated pack, while a print holds the machine.
+    void stage_during_print(bool update = false) {
+        state().set_hardware(discovery_with(
+            update ? kOutdatedPack
+                   : std::vector<std::string>{"gcode_macro START_PRINT", "bed_mesh"}));
+        set_job_holds(1);
+        settle();
+        update ? tap_update_row() : tap_install_row();
+        confirm_install();
+    }
     void cancel_modal() {
         answer_modal("btn_secondary");
     }
@@ -125,37 +135,12 @@ struct MacrosSettingsFixture : LVGLUITestFixture {
 
 } // namespace
 
-// Status subject mapping (what the rows bind against)
-
-TEST_CASE_METHOD(MacrosSettingsFixture, "helix_macros_status maps every discovery state",
-                 "[advanced][macros][1271]") {
-    using S = helix::HelixMacrosStatus;
-
-    // No discovery yet: UNKNOWN, and no row offers anything.
-    REQUIRE(macros_status() == static_cast<int>(S::Unknown));
-
-    state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
-    REQUIRE(macros_status() == static_cast<int>(S::NotInstalled));
-
-    // Every section the bundled pack defines: the current version, active.
-    state().set_hardware(discovery_with(helix::MacroManager::pack_section_names()));
-    REQUIRE(macros_status() == static_cast<int>(S::Installed));
-
-    state().set_hardware(
-        discovery_with({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT",
-                        "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED"}));
-    REQUIRE(macros_status() == static_cast<int>(S::Outdated));
-
-    // A snapshot that consumed no objects list says UNKNOWN, not "absent".
-    state().set_hardware(helix::PrinterDiscovery{});
-    REQUIRE(macros_status() == static_cast<int>(S::Unknown));
-}
-
 TEST_CASE_METHOD(MacrosSettingsFixture,
                  "restart pending composes over not-installed and outdated, cleared by installed",
                  "[advanced][macros][1271]") {
     using S = helix::HelixMacrosStatus;
 
+    REQUIRE(macros_status() == static_cast<int>(S::Unknown)); // no discovery yet
     state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
     REQUIRE(macros_status() == static_cast<int>(S::NotInstalled));
 
@@ -165,16 +150,12 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
     // Fresh scenario for the update path: clear the flag, then stage an
     // update onto an Outdated base.
     state().plugin_status_state().set_helix_macros_restart_pending(false);
-    state().set_hardware(
-        discovery_with({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT",
-                        "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED"}));
+    state().set_hardware(discovery_with(kOutdatedPack));
     REQUIRE(macros_status() == static_cast<int>(S::Outdated)); // pending not yet set here
     state().plugin_status_state().set_helix_macros_restart_pending(true);
     REQUIRE(macros_status() == static_cast<int>(S::RestartPending));
     // A re-scan while the restart is still owed must not resolve the queue.
-    state().set_hardware(
-        discovery_with({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT",
-                        "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED"}));
+    state().set_hardware(discovery_with(kOutdatedPack));
     REQUIRE(macros_status() == static_cast<int>(S::RestartPending));
 
     // Discovery reporting the CURRENT pack active means a restart landed: the
@@ -186,9 +167,11 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
     // Pending set while the macros are active never masks the truth.
     state().plugin_status_state().set_helix_macros_restart_pending(true);
     REQUIRE(macros_status() == static_cast<int>(S::Installed));
-}
 
-// Install / update actions
+    // A snapshot that consumed no objects list says UNKNOWN, not "absent".
+    state().set_hardware(helix::PrinterDiscovery{});
+    REQUIRE(macros_status() == static_cast<int>(S::Unknown));
+}
 
 TEST_CASE_METHOD(MacrosSettingsFixture, "confirmed install stages files and restarts when idle",
                  "[advanced][macros][1271]") {
@@ -221,34 +204,20 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "cancelled install stages nothing and ne
 }
 
 TEST_CASE_METHOD(MacrosSettingsFixture,
-                 "install during a print stages files and queues the restart",
+                 "staging during a print queues the restart and offers it once the print ends",
                  "[advanced][macros][1271]") {
-    state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
-    set_job_holds(1);
-    settle();
+    const bool update = GENERATE(false, true);
+    CAPTURE(update);
+    stage_during_print(update);
 
-    tap_install_row();
-    confirm_install();
-
-    // Files landed; the restart did not, and the row says why.
+    // Files landed; the restart did not, and the row says why, over an outdated base too.
     CHECK(api_.get_uploaded_config("helix_macros.cfg").has_value());
     CHECK_FALSE(restart_sent());
-    CHECK(macros_status() == 3);
-    CHECK_FALSE(AdvancedPanelTestAccess::macro_restart_offer_made(panel));
-}
-
-TEST_CASE_METHOD(MacrosSettingsFixture, "print completion pops the one-time restart offer",
-                 "[advanced][macros][1271]") {
-    state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
-    set_job_holds(1);
-    settle();
-    tap_install_row();
-    confirm_install();
     REQUIRE(macros_status() == 3);
+    CHECK_FALSE(AdvancedPanelTestAccess::macro_restart_offer_made(panel));
 
     set_job_holds(0);
     settle();
-
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
     CHECK(AdvancedPanelTestAccess::macro_restart_offer_made(panel));
 
@@ -259,12 +228,7 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "print completion pops the one-time rest
 TEST_CASE_METHOD(MacrosSettingsFixture,
                  "declined offer keeps the pending truth and does not re-offer",
                  "[advanced][macros][1271]") {
-    state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
-    set_job_holds(1);
-    settle();
-    tap_install_row();
-    confirm_install();
-
+    stage_during_print();
     set_job_holds(0);
     settle();
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
@@ -284,12 +248,7 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
 TEST_CASE_METHOD(MacrosSettingsFixture,
                  "a print restarting before the offer is answered hard-refuses the restart",
                  "[advanced][macros][1271]") {
-    state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
-    set_job_holds(1);
-    settle();
-    tap_install_row();
-    confirm_install();
-
+    stage_during_print();
     set_job_holds(0);
     settle();
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
@@ -311,9 +270,7 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "update row offers only when outdated",
     CHECK(ModalStack::instance().stack_empty()); // NOT_INSTALLED: no update dialog
     CHECK_FALSE(restart_sent());
 
-    state().set_hardware(
-        discovery_with({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT",
-                        "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED"}));
+    state().set_hardware(discovery_with(kOutdatedPack));
     REQUIRE(macros_status() == 2);
 
     tap_update_row();
@@ -323,52 +280,6 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "update row offers only when outdated",
     // Update stages the new pack and restarts (no print active).
     CHECK(api_.get_uploaded_config("helix_macros.cfg").has_value());
     CHECK(restart_sent());
-}
-
-TEST_CASE_METHOD(MacrosSettingsFixture,
-                 "update staged during a print queues its restart and the offer fires",
-                 "[advanced][macros][1271]") {
-    // The outdated rung: discovery reports v2.0, the shipped pack is newer.
-    state().set_hardware(
-        discovery_with({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT",
-                        "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED"}));
-    REQUIRE(macros_status() == 2);
-    set_job_holds(1);
-    settle();
-
-    tap_update_row();
-    confirm_install();
-
-    // Files staged, restart queued: the base is Outdated, but the pending
-    // flag must mask it or the toast's after-the-print promise is a lie.
-    CHECK(api_.get_uploaded_config("helix_macros.cfg").has_value());
-    CHECK_FALSE(restart_sent());
-    REQUIRE(macros_status() == 3);
-
-    set_job_holds(0);
-    settle();
-
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    confirm_install(); // Restart Now
-    CHECK(restart_sent());
-}
-
-TEST_CASE_METHOD(MacrosSettingsFixture, "a host-side preparing job hard-refuses the restart too",
-                 "[advanced][macros][1271]") {
-    state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
-
-    // Preparing: job_holds_machine is 1 while print_active stays 0 - the
-    // machine is committed to a job the wire has not reported yet.
-    set_job_holds(1);
-    lv_subject_set_int(state().print_state().get_print_active_subject(), 0);
-    settle();
-
-    tap_install_row();
-    confirm_install();
-
-    CHECK(api_.get_uploaded_config("helix_macros.cfg").has_value());
-    CHECK_FALSE(restart_sent()); // refused: a restart through Preparing kills the job
-    CHECK(macros_status() == 3);
 }
 
 TEST_CASE_METHOD(MacrosSettingsFixture, "install row refuses to act on unknown status",
@@ -382,8 +293,6 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "install row refuses to act on unknown s
     CHECK_FALSE(restart_sent());
     CHECK_FALSE(api_.get_uploaded_config("helix_macros.cfg").has_value());
 }
-
-// Row visibility (the XML bind itself)
 
 TEST_CASE_METHOD(MacrosSettingsFixture, "helper macro rows follow helix_macros_status",
                  "[advanced][macros][1271][xml]") {
@@ -402,44 +311,21 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "helper macro rows follow helix_macros_s
     REQUIRE(installed_row != nullptr);
     REQUIRE(pending_row != nullptr);
 
-    auto hidden = [](lv_obj_t* o) { return lv_obj_is_hidden(o); };
     lv_subject_t* status = state().plugin_status_state().get_helix_macros_status_subject();
 
-    // UNKNOWN: everything hidden - no install button on a vacuum.
-    lv_subject_set_int(status, -1);
-    process_lvgl(20);
-    CHECK(hidden(install_row));
-    CHECK(hidden(update_row));
-    CHECK(hidden(installed_row));
-    CHECK(hidden(pending_row));
-
-    lv_subject_set_int(status, 0);
-    process_lvgl(20);
-    CHECK_FALSE(hidden(install_row));
-    CHECK(hidden(update_row));
-    CHECK(hidden(installed_row));
-    CHECK(hidden(pending_row));
-
-    lv_subject_set_int(status, 1);
-    process_lvgl(20);
-    CHECK(hidden(install_row));
-    CHECK(hidden(update_row));
-    CHECK_FALSE(hidden(installed_row));
-    CHECK(hidden(pending_row));
-
-    lv_subject_set_int(status, 2);
-    process_lvgl(20);
-    CHECK(hidden(install_row));
-    CHECK_FALSE(hidden(update_row));
-    CHECK(hidden(installed_row));
-    CHECK(hidden(pending_row));
-
-    lv_subject_set_int(status, 3);
-    process_lvgl(20);
-    CHECK(hidden(install_row));
-    CHECK(hidden(update_row));
-    CHECK(hidden(installed_row));
-    CHECK_FALSE(hidden(pending_row));
+    lv_obj_t* rows[] = {install_row, update_row, installed_row, pending_row};
+    // The row each status shows; UNKNOWN shows none: no install button on a vacuum.
+    const std::pair<int, lv_obj_t*> shown[] = {
+        {-1, nullptr}, {0, install_row}, {1, installed_row}, {2, update_row}, {3, pending_row}};
+    for (const auto& [value, row] : shown) {
+        CAPTURE(value);
+        lv_subject_set_int(status, value);
+        process_lvgl(20);
+        for (size_t i = 0; i < std::size(rows); ++i) {
+            CAPTURE(i);
+            CHECK(lv_obj_is_hidden(rows[i]) == (rows[i] != row));
+        }
+    }
 
     lv_obj_delete(root);
 }

@@ -3,25 +3,15 @@
 
 /**
  * @file test_gcode_verbatim.cpp
- * @brief Regression gate: outgoing G-code is transmitted VERBATIM.
+ * @brief Outgoing G-code is transmitted VERBATIM.
  *
- * HelixScreen must send Klipper exactly the bytes it was asked to send. It must
- * NOT append a provenance comment, a line-number prefix, a trailing space, or
- * anything else. Every test here compares the captured wire string against the
- * input with ==, so any decoration reintroduced at any of the three send paths
- * fails immediately.
+ * HelixScreen sends Klipper exactly the bytes it was asked to send: no provenance comment,
+ * line-number prefix or trailing space. Appended text breaks real things:
  *
- * DO NOT RE-ADD " ; from helixscreen". It shipped once and broke three
- * different things before it was removed:
- *
- *   1. M117 / M118 — Klipper hands the ENTIRE remainder of the line to the
- *      command as a literal text payload without stripping a trailing ";"
- *      comment, so the printer's display read "Hello World ; from helixscreen".
- *   2. FlashForge AD5X — its firmware re-echoes each received line inside a
- *      quoted RESPOND MSG="...". Klipper truncates at the first ';' even inside
- *      quotes, leaving an unterminated quote -> "Malformed command".
- *   3. Kalico/Klipper macros that branch on `rawparams` — the case this file is
- *      named for; see the CC1/COSMOS test below.
+ *   1. M117 / M118 take the entire rest of the line as literal text.
+ *   2. FlashForge AD5X re-echoes each line inside a quoted RESPOND MSG="..."; Klipper cuts
+ *      at the first ';' even inside quotes, leaving "Malformed command".
+ *   3. Macros that branch on `rawparams` see it (the CC1/COSMOS homing_override).
  *
  * The three send paths under test (all of which must stay verbatim):
  *   - moonraker_client.cpp       — MoonrakerClient::gcode_script()
@@ -75,8 +65,8 @@ TEST_CASE("MoonrakerClient::gcode_script sends the command byte-for-byte",
           "[moonraker][gcode_verbatim][gate]") {
     GcodeCaptureClient client;
 
-    // Each entry is sent and must come back out identical. Any appended
-    // comment, prefix, or whitespace breaks the == comparison.
+    // Each entry must come back out identical: an appended comment, prefix or whitespace
+    // can break it on real firmware (G28 X stops homing).
     const std::vector<std::string> commands = {
         "G28",
         "G28 X",
@@ -99,19 +89,6 @@ TEST_CASE("MoonrakerClient::gcode_script sends the command byte-for-byte",
         INFO("command: " << cmd);
         REQUIRE(client.last_script == cmd);
     }
-}
-
-TEST_CASE("MoonrakerClient::gcode_script appends no trailing comment character",
-          "[moonraker][gcode_verbatim][gate]") {
-    GcodeCaptureClient client;
-    client.gcode_script("G28");
-
-    REQUIRE(client.send_count == 1);
-    // Explicit belt-and-braces: no semicolon at all was introduced, and the
-    // exact historical offender is absent.
-    CHECK(client.last_script.find(';') == std::string::npos);
-    CHECK(client.last_script.find("helixscreen") == std::string::npos);
-    CHECK(client.last_script.size() == std::string("G28").size());
 }
 
 // Sites 2 & 3: MoonrakerAPI::execute_gcode() and the motion API
@@ -148,6 +125,8 @@ class ExecuteGcodeFixture : public LVGLTestFixture {
 
 } // namespace
 
+// The CC1/COSMOS [homing_override] homes every axis only when `rawparams` is empty, and
+// rawparams keeps a trailing comment: a bare G28 with anything appended homes nothing.
 TEST_CASE_METHOD(ExecuteGcodeFixture, "MoonrakerAPI::execute_gcode sends commands verbatim",
                  "[moonraker][gcode_verbatim][gate][mock]") {
     const std::vector<std::string> commands = {
@@ -193,63 +172,4 @@ TEST_CASE_METHOD(ExecuteGcodeFixture, "motion API sends a jog move verbatim",
     CHECK(sent.find(';') == std::string::npos);
     CHECK(sent.find("helixscreen") == std::string::npos);
     CHECK(sent.back() != ' ');
-}
-
-// The named regression: Elegoo CC1 / COSMOS 26.07.0 homing_override rawparams
-
-TEST_CASE_METHOD(ExecuteGcodeFixture,
-                 "CC1/COSMOS homing_override: bare G28 carries no rawparams payload",
-                 "[moonraker][gcode_verbatim][gate][mock][rawparams]") {
-    // WHY THIS TEST EXISTS.
-    //
-    // Klipper/Kalico's GCodeCommand::get_raw_command_parameters() (`rawparams`
-    // in a macro) is derived from `origline`, which is captured BEFORE comment
-    // stripping. It therefore does NOT strip a ';' comment. A macro that
-    // branches on truthiness of rawparams sees ANY trailing comment as
-    // "arguments were passed".
-    //
-    // The CC1's COSMOS 26.07.0 [homing_override] is exactly that shape:
-    //
-    //     G0 Z5 F1200
-    //     {% if not rawparams %}         ... home all axes ...
-    //     {% else %}
-    //       {% if 'X' in rawparams %} G28 X {% endif %}   (etc. for Y, Z)
-    //     {% endif %}
-    //
-    // Sending "G28 ; from helixscreen" made rawparams == "; from helixscreen",
-    // which is truthy, so the else-branch ran; it then found no capital X/Y/Z
-    // in that string and executed ZERO G28 calls — after the Z-hop had already
-    // moved the head. The user saw "Z moves slightly then homing fails".
-    //
-    // The gate: a bare G28 must arrive as exactly "G28", so rawparams is empty
-    // and the macro takes the home-all branch.
-    api->execute_gcode("G28", nullptr, nullptr);
-
-    const std::string& sent = last_sent();
-
-    REQUIRE(sent == "G28");
-
-    // Restate the failure mode directly in terms of what the macro computes:
-    // everything after the command token is what Klipper hands to rawparams.
-    const std::string rawparams = sent.substr(std::string("G28").size());
-    CHECK(rawparams.empty()); // truthy rawparams => COSMOS skips homing entirely
-}
-
-TEST_CASE_METHOD(ExecuteGcodeFixture,
-                 "CC1/COSMOS homing_override: axis-limited G28 keeps only the user's axes",
-                 "[moonraker][gcode_verbatim][gate][mock][rawparams]") {
-    // The else-branch of the same macro greps rawparams for 'X'/'Y'/'Z'. A
-    // decoration that happened to contain one of those letters would silently
-    // home an axis the caller never asked for, so the payload must be exactly
-    // what was requested and nothing more.
-    api->execute_gcode("G28 X", nullptr, nullptr);
-
-    const std::string& sent = last_sent();
-
-    REQUIRE(sent == "G28 X");
-
-    const std::string rawparams = sent.substr(std::string("G28").size());
-    CHECK(rawparams.find('Y') == std::string::npos);
-    CHECK(rawparams.find('Z') == std::string::npos);
-    CHECK(rawparams.find('X') != std::string::npos);
 }

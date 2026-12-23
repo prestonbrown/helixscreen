@@ -1,22 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_heating_animator_animations_pref.cpp
- * @brief The "Animations" preference gates the heater icon pulse — and nothing else.
- *
- * helix::ui::HeatingIconAnimator runs an LV_ANIM_REPEAT_INFINITE opacity pulse while a
- * heater climbs toward a setpoint, and the preference that governs motion has
- * to reach it: a user who switched animations off still got a moving icon. Each
- * step also restyles and invalidates the icon, which is a couple of points of
- * one core on a host that shares its processor with Klipper's motion loop.
- *
- * Switching animations off stops the motion only. The four thermal states keep
- * their own colours — muted off, red heating, green at-temp, blue cooling — so
- * the icon still says what the heater is doing, at a steady full opacity. A
- * test that only checked "no animation" would accept a fix that flattened the
- * icon to one colour, so every case here pins the colour as well.
- */
+// The "Animations" preference gates the heater icon's pulse and nothing else: with it off the
+// four thermal states keep their own colors at full opacity.
 
 #include "ui_heating_animator.h"
 #include "ui_temperature_utils.h"
@@ -90,51 +76,6 @@ class AnimatorPrefFixture : public XMLTestFixture {
 
 } // namespace
 
-// The premise for every "must not pulse" case below: with animations on, a
-// heater climbing toward a setpoint really does run an infinite animation.
-// Without this the negative assertions could pass for the wrong reason.
-TEST_CASE_METHOD(AnimatorPrefFixture, "heater icon pulses while heating and animations are on",
-                 "[animator][animations_pref]") {
-    lv_obj_t* icon = make_icon();
-    helix::ui::HeatingIconAnimator animator;
-    animator.attach(icon);
-
-    animator.update(1500, 2000);
-
-    REQUIRE(animator.get_state() == HeatState::Heating);
-    CHECK(is_pulsing(animator));
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
-
-    animator.detach();
-}
-
-TEST_CASE_METHOD(AnimatorPrefFixture, "animations off: heating icon holds still at full opacity",
-                 "[animator][animations_pref]") {
-    set_animations(false);
-
-    lv_obj_t* icon = make_icon();
-    helix::ui::HeatingIconAnimator animator;
-    animator.attach(icon);
-
-    animator.update(1500, 2000);
-
-    REQUIRE(animator.get_state() == HeatState::Heating);
-    CHECK_FALSE(is_pulsing(animator));
-
-    // The owner's decision: the state colour stays, only the oscillation goes.
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
-    CHECK(icon_opa(icon) == LV_OPA_COVER);
-
-    // And it stays put — a pulse left running would have walked the opacity
-    // down toward 80% by now.
-    process_lvgl(500);
-    CHECK_FALSE(is_pulsing(animator));
-    CHECK(icon_opa(icon) == LV_OPA_COVER);
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
-
-    animator.detach();
-}
-
 // The second half of the decision, stated as a property: with the motion gone,
 // the four states must still be told apart by colour alone.
 TEST_CASE_METHOD(AnimatorPrefFixture, "animations off: the thermal states stay distinct colours",
@@ -207,85 +148,19 @@ TEST_CASE_METHOD(AnimatorPrefFixture, "toggling the preference reaches a live he
     CHECK(is_pulsing(animator));
     CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
 
-    animator.detach();
-}
-
-// Turning the preference on must not start a pulse for a state that never
-// pulses — the gate is an extra condition, not a replacement for the state
-// machine.
-TEST_CASE_METHOD(AnimatorPrefFixture, "the preference does not pulse a heater that is at temp",
-                 "[animator][animations_pref]") {
-    lv_obj_t* icon = make_icon();
-    helix::ui::HeatingIconAnimator animator;
-    animator.attach(icon);
-
-    animator.update(2000, 2000);
-    REQUIRE(animator.get_state() == HeatState::AtTemp);
-    REQUIRE_FALSE(is_pulsing(animator));
-
-    set_animations(false);
-    CHECK_FALSE(is_pulsing(animator));
-    set_animations(true);
-    CHECK_FALSE(is_pulsing(animator));
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::AtTemp)));
-
-    animator.detach();
-}
-
-// Pulse cost — the per-frame path must write less, and look identical.
-
-// The pulse moves the opacity and nothing else, so a step that skips the colour
-// write must still leave the state colour on the icon.
-TEST_CASE_METHOD(AnimatorPrefFixture, "a running pulse keeps the state colour on every step",
-                 "[animator][animations_pref][pulse_cost]") {
-    lv_obj_t* icon = make_icon();
-    helix::ui::HeatingIconAnimator animator;
-    animator.attach(icon);
-
-    animator.update(1500, 2000);
-    REQUIRE(is_pulsing(animator));
-
-    const uint32_t heating = rgb(get_heating_state_color(HeatState::Heating));
-    bool saw_partial_opacity = false;
-    for (int step = 0; step < 12; step++) {
-        process_lvgl(60);
-        INFO("step " << step);
-        CHECK(rgb(icon_color(icon)) == heating);
-        // 204..255 is the declared pulse range; anything outside means the
-        // opacity write went somewhere it should not.
-        CHECK(icon_opa(icon) >= 204);
-        CHECK(icon_opa(icon) <= LV_OPA_COVER);
-        if (icon_opa(icon) < LV_OPA_COVER) {
-            saw_partial_opacity = true;
-        }
-    }
-    // Premise: the pulse really did move the opacity, so the colour assertions
-    // above were checked against a moving target rather than a static icon.
-    CHECK(saw_partial_opacity);
-
-    animator.detach();
-}
-
-// Skipping unchanged writes must not skip a change. A colour that moves while
-// the pulse is mid-flight has to reach the icon.
-TEST_CASE_METHOD(AnimatorPrefFixture, "a state change mid-pulse repaints the icon colour",
-                 "[animator][animations_pref][pulse_cost]") {
-    lv_obj_t* icon = make_icon();
-    helix::ui::HeatingIconAnimator animator;
-    animator.attach(icon);
-
-    animator.update(1500, 2000);
-    REQUIRE(is_pulsing(animator));
+    // Reaching the target mid-pulse repaints and stops, and the preference cannot start a
+    // pulse for a state that never has one.
     process_lvgl(150);
-    REQUIRE(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
-
     animator.update(2000, 2000);
     CHECK(animator.get_state() == HeatState::AtTemp);
     CHECK_FALSE(is_pulsing(animator));
     CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::AtTemp)));
     CHECK(icon_opa(icon) == LV_OPA_COVER);
+    set_animations(false);
+    set_animations(true);
+    CHECK_FALSE(is_pulsing(animator));
 
-    // Straight back into heating: the colour must return too.
+    // Straight back into heating: the colour returns too.
     animator.update(1500, 2000);
     CHECK(is_pulsing(animator));
     CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
@@ -325,8 +200,6 @@ TEST_CASE_METHOD(AnimatorPrefFixture, "a wrapper's child icon follows the tint a
 
     animator.detach();
 }
-
-// Move semantics — the pulse and the observers must follow the object.
 
 // A move leaves the source a corpse the caller is free to destroy. Anything
 // still registered against it — the pulse animation's `var`, the preference

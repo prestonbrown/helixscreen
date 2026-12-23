@@ -5,7 +5,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::AmsStatistics;
-using helix::CounterState;
 using helix::MaintenanceCounter;
 using helix::PauseCountdown;
 using helix::SwapPhase;
@@ -48,7 +47,7 @@ TEST_CASE("Statistics screens show only the figures a system keeps", "[statistic
     CHECK(times.back().value == "66.0 s");
 }
 
-TEST_CASE("A counter reads against its limit and colors by state", "[statistics]") {
+TEST_CASE("A counter reads against its limit", "[statistics]") {
     MaintenanceCounter blade;
     blade.count = 4001;
     blade.limit = 4000;
@@ -56,11 +55,6 @@ TEST_CASE("A counter reads against its limit and colors by state", "[statistics]
     MaintenanceCounter restarts;
     restarts.count = 9;
     CHECK(helix::counter_value_text(restarts) == "9");
-
-    CHECK(std::string(helix::counter_pill_variant(CounterState::Over)) == "danger");
-    CHECK(std::string(helix::counter_pill_variant(CounterState::Approaching)) == "warning");
-    CHECK(std::string(helix::counter_pill_variant(CounterState::Ok)) == "muted");
-    CHECK(std::string(helix::counter_pill_variant(CounterState::NoLimit)) == "muted");
 
     CHECK(helix::counters_over_text(0).empty());
     CHECK(helix::counters_over_text(2).find('2') != std::string::npos);

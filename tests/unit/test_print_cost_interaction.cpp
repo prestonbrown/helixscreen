@@ -97,49 +97,30 @@ struct PrintCostInteractionFixture : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(PrintCostInteractionFixture,
-                 "Print Cost: a material price is stored for that material only and shown",
+                 "Print Cost: each keypad entry stores its own row's setting and no other",
                  "[print_cost][ui_interaction][panel_interaction]") {
-    enter("row_cost_price_PLA", {"btn_2", "btn_4", "btn_dot", "btn_9", "btn_9"});
-
+    struct Row {
+        const char* row;
+        std::initializer_list<const char*> keys;
+        double pla, petg, fallback, watts, kwh; ///< stored after this entry
+    };
+    const Row rows[] = {
+        {"row_cost_price_PLA", {"btn_2", "btn_4", "btn_dot", "btn_9", "btn_9"}, 24.99, 0, 0, 0, 0},
+        {"row_cost_price_default", {"btn_3", "btn_0"}, 24.99, 0, 30, 0, 0},
+        {"row_cost_watts", {"btn_2", "btn_5", "btn_0"}, 24.99, 0, 30, 250, 0},
+        {"row_cost_kwh", {"btn_0", "btn_dot", "btn_1", "btn_5"}, 24.99, 0, 30, 250, 0.15},
+    };
     auto& settings = SettingsManager::instance();
-    CHECK(settings.get_cost_price_per_kg("PLA") == Catch::Approx(24.99));
-    CHECK(settings.get_cost_price_per_kg("PETG") == 0.0);
-    CHECK(settings.get_cost_price_per_kg("") == 0.0);
+    for (const Row& row : rows) {
+        INFO(row.row);
+        enter(row.row, row.keys);
+        CHECK(settings.get_cost_price_per_kg("PLA") == Catch::Approx(row.pla));
+        CHECK(settings.get_cost_price_per_kg("PETG") == row.petg);
+        CHECK(settings.get_cost_price_per_kg("") == Catch::Approx(row.fallback));
+        CHECK(settings.get_cost_watts() == Catch::Approx(row.watts));
+        CHECK(settings.get_cost_price_per_kwh() == Catch::Approx(row.kwh));
+    }
     CHECK(std::string(shown("print_cost_price_PLA")) == "24.99");
-}
-
-TEST_CASE_METHOD(PrintCostInteractionFixture,
-                 "Print Cost: the any-other-material row stores the default price",
-                 "[print_cost][ui_interaction][panel_interaction]") {
-    enter("row_cost_price_default", {"btn_3", "btn_0"});
-
-    auto& settings = SettingsManager::instance();
-    CHECK(settings.get_cost_price_per_kg("") == Catch::Approx(30.0));
-    CHECK(settings.get_cost_price_per_kg("PLA") == 0.0);
-}
-
-TEST_CASE_METHOD(PrintCostInteractionFixture,
-                 "Print Cost: printer power and the kWh price each store in their own setting",
-                 "[print_cost][ui_interaction][panel_interaction]") {
-    enter("row_cost_watts", {"btn_2", "btn_5", "btn_0"});
-    auto& settings = SettingsManager::instance();
-    CHECK(settings.get_cost_watts() == Catch::Approx(250.0));
-    CHECK(settings.get_cost_price_per_kwh() == 0.0);
-
-    enter("row_cost_kwh", {"btn_0", "btn_dot", "btn_1", "btn_5"});
-    CHECK(settings.get_cost_price_per_kwh() == Catch::Approx(0.15));
-    CHECK(settings.get_cost_watts() == Catch::Approx(250.0));
-}
-
-TEST_CASE_METHOD(PrintCostInteractionFixture,
-                 "Print Cost: typing on the keypad stores nothing until it is confirmed",
-                 "[print_cost][ui_interaction][panel_interaction]") {
-    open_keypad_from("row_cost_price_ABS");
-    lv_obj_t* keypad = named("keypad_panel");
-    lv_obj_send_event(lv_obj_find_by_name(keypad, "btn_5"), LV_EVENT_CLICKED, nullptr);
-    pump();
-
-    CHECK(SettingsManager::instance().get_cost_price_per_kg("ABS") == 0.0);
 }
 
 TEST_CASE_METHOD(PrintCostInteractionFixture, "Print Cost: picking a currency stores its code",

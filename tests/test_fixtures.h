@@ -193,53 +193,6 @@ class FullMoonrakerTestFixture : public MoonrakerTestFixture {
 };
 
 // ============================================================================
-// Test Helper Functions
-// ============================================================================
-
-namespace TestHelpers {
-
-/**
- * @brief Create a simple test label
- * @param parent Parent object
- * @param text Label text
- * @return Created label
- */
-inline lv_obj_t* create_test_label(lv_obj_t* parent, const char* text) {
-    lv_obj_t* label = lv_label_create(parent);
-    lv_label_set_text(label, text);
-    return label;
-}
-
-/**
- * @brief Create a simple test button
- * @param parent Parent object
- * @param text Button label text
- * @return Created button
- */
-inline lv_obj_t* create_test_button(lv_obj_t* parent, const char* text) {
-    lv_obj_t* btn = lv_button_create(parent);
-    lv_obj_t* label = lv_label_create(btn);
-    lv_label_set_text(label, text);
-    return btn;
-}
-
-/**
- * @brief Create a simple test textarea
- * @param parent Parent object
- * @param placeholder Placeholder text
- * @return Created textarea
- */
-inline lv_obj_t* create_test_textarea(lv_obj_t* parent, const char* placeholder = "") {
-    lv_obj_t* ta = lv_textarea_create(parent);
-    if (placeholder && placeholder[0] != '\0') {
-        lv_textarea_set_placeholder_text(ta, placeholder);
-    }
-    return ta;
-}
-
-} // namespace TestHelpers
-
-// ============================================================================
 // XMLTestFixture - For testing XML components with full theme/subject support
 // ============================================================================
 

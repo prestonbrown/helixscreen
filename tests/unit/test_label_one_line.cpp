@@ -67,204 +67,111 @@ void settle(lv_obj_t* label) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "text_small with dots and no height holds one line",
-                 "[ui_text][one_line]") {
-    lv_obj_t* label = build(*this, "one_line_default",
-                            std::string("<text_small name=\"l\" width=\"100%\" long_mode=\"dots\""
-                                        " text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    CHECK(lv_obj_get_height(label) == line_height("font_small"));
-    CHECK(ends_with_dots(label));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "text_body with dots and height=content holds one line",
-                 "[ui_text][one_line]") {
-    lv_obj_t* label = build(*this, "one_line_content",
-                            std::string("<text_body name=\"l\" width=\"100%\" height=\"content\""
-                                        " long_mode=\"dots\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    CHECK(lv_obj_get_height(label) == line_height("font_body"));
-    CHECK(ends_with_dots(label));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "an explicit px height opts a dotted label out",
-                 "[ui_text][one_line]") {
-    lv_obj_t* label = build(*this, "one_line_px",
-                            std::string("<text_small name=\"l\" width=\"100%\" height=\"57\""
-                                        " long_mode=\"dots\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    CHECK(lv_obj_get_height(label) == 57);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "style_max_height opts a dotted label out and lets it wrap",
-                 "[ui_text][one_line]") {
-    lv_obj_t* label = build(*this, "one_line_maxh",
-                            std::string("<text_small name=\"l\" width=\"100%\""
-                                        " style_max_height=\"200\" long_mode=\"dots\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    CHECK(lv_obj_get_height(label) > line_height("font_small"));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "max_lines lets a dotted label wrap to N lines, then dots",
-                 "[ui_text][one_line][max_lines]") {
-    lv_obj_t* label = build(*this, "max_lines_long",
-                            std::string("<text_small name=\"l\" width=\"100%\" long_mode=\"dots\""
-                                        " max_lines=\"2\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    settle(label);
-    const int32_t two_lines =
-        line_height("font_small") * 2 + lv_obj_get_style_text_line_space(label, LV_PART_MAIN);
-    CHECK(lv_obj_get_height(label) == two_lines);
-    CHECK(ends_with_dots(label));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "max_lines leaves text that fits at its own height",
-                 "[ui_text][one_line][max_lines]") {
-    lv_obj_t* label = build(*this, "max_lines_short",
-                            "<text_small name=\"l\" width=\"100%\" long_mode=\"dots\""
-                            " max_lines=\"2\" text=\"Short\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    settle(label);
-    CHECK(lv_obj_get_height(label) == line_height("font_small"));
-    CHECK_FALSE(ends_with_dots(label));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "max_lines below 1 still holds a dotted label to one line",
-                 "[ui_text][one_line][max_lines]") {
-    lv_obj_t* label = build(*this, "max_lines_zero",
-                            std::string("<text_small name=\"l\" width=\"100%\" long_mode=\"dots\""
-                                        " max_lines=\"0\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    settle(label);
-    CHECK(lv_obj_get_height(label) == line_height("font_small"));
-    CHECK(ends_with_dots(label));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "an explicit height opts a dotted label out of max_lines",
-                 "[ui_text][one_line][max_lines]") {
-    lv_obj_t* label = build(*this, "max_lines_px",
-                            std::string("<text_small name=\"l\" width=\"100%\" height=\"57\""
-                                        " long_mode=\"dots\" max_lines=\"2\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    settle(label);
-    CHECK(lv_obj_get_height(label) == 57);
-    CHECK(lv_label_get_max_lines(label) == 0);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "text_button honours max_lines",
-                 "[ui_text][one_line][max_lines]") {
-    lv_obj_t* label = build(*this, "max_lines_text_button",
-                            std::string("<text_button name=\"l\" width=\"100%\" long_mode=\"dots\""
-                                        " max_lines=\"2\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    settle(label);
-    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-    REQUIRE(font != nullptr);
-    CHECK(lv_obj_get_height(label) == lv_font_get_line_height(font) * 2 +
-                                          lv_obj_get_style_text_line_space(label, LV_PART_MAIN));
-    CHECK(ends_with_dots(label));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "wrap and scroll long modes are left at content height",
-                 "[ui_text][one_line]") {
-    SECTION("wrap") {
-        lv_obj_t* label = build(*this, "one_line_wrap",
-                                std::string("<text_small name=\"l\" width=\"100%\""
-                                            " long_mode=\"wrap\" text=\"") +
-                                    kLongText + "\"/>",
-                                "l");
+TEST_CASE_METHOD(XMLTestFixture, "a dotted label's height cap and the ways out of it",
+                 "[ui_text][one_line][max_lines][ui_button]") {
+    struct Row {
+        const char* tag;
+        const char* attrs;
+        const char* text;
+        const char* font; ///< theme font the label must have, or nullptr for its own
+        int lines;        ///< 0: wraps past one line
+        int px;           ///< explicit height that wins, or 0
+        bool dots;
+    };
+    const char* const dots = "width=\"100%\" long_mode=\"dots\"";
+    const Row rows[] = {
+        {"text_small", dots, kLongText, "font_small", 1, 0, true},
+        {"text_body", "width=\"100%\" height=\"content\" long_mode=\"dots\"", kLongText,
+         "font_body", 1, 0, true},
+        {"text_small", "width=\"100%\" height=\"57\" long_mode=\"dots\"", kLongText, nullptr, 1, 57,
+         true},
+        {"text_small", "width=\"100%\" style_max_height=\"200\" long_mode=\"dots\"", kLongText,
+         "font_small", 0, 0, false},
+        {"text_small", "width=\"100%\" long_mode=\"dots\" max_lines=\"2\"", kLongText, "font_small",
+         2, 0, true},
+        {"text_small", "width=\"100%\" long_mode=\"dots\" max_lines=\"2\"", "Short", "font_small",
+         1, 0, false},
+        {"text_small", "width=\"100%\" long_mode=\"dots\" max_lines=\"0\"", kLongText, "font_small",
+         1, 0, true},
+        {"text_small", "width=\"100%\" height=\"57\" long_mode=\"dots\" max_lines=\"2\"", kLongText,
+         nullptr, 2, 57, true},
+        {"text_small",
+         "width=\"100%\" long_mode=\"dots\" style_pad_top=\"5\" style_pad_bottom=\"3\"", kLongText,
+         "font_small", 1, 0, true},
+        {"text_button", "width=\"100%\" long_mode=\"dots\" max_lines=\"2\"", kLongText, nullptr, 2,
+         0, true},
+        {"ui_button", "width=\"90\" height=\"80\" long_mode=\"dots\"", kLongText, nullptr, 1, 0,
+         true},
+        {"text_small", "width=\"100%\" long_mode=\"wrap\"", kLongText, "font_small", 0, 0, false},
+        {"text_small", "width=\"100%\" long_mode=\"scroll\"", kLongText, "font_small", -1, 0,
+         false},
+    };
+    int index = 0;
+    for (const Row& row : rows) {
+        const std::string xml = std::string("<") + row.tag + " name=\"l\" " + row.attrs +
+                                " text=\"" + row.text + "\"/>";
+        CAPTURE(xml);
+        const std::string component = "one_line_row_" + std::to_string(index++);
+        lv_obj_t* label = build(*this, component.c_str(), xml, "l");
         REQUIRE(label != nullptr);
-        CHECK(lv_obj_get_height(label) > line_height("font_small"));
-        CHECK(lv_obj_get_style_height(label, LV_PART_MAIN) == LV_SIZE_CONTENT);
-    }
-    SECTION("scroll") {
-        lv_obj_t* label = build(*this, "one_line_scroll",
-                                std::string("<text_small name=\"l\" width=\"100%\""
-                                            " long_mode=\"scroll\" text=\"") +
-                                    kLongText + "\"/>",
-                                "l");
-        REQUIRE(label != nullptr);
-        CHECK(lv_obj_get_style_height(label, LV_PART_MAIN) == LV_SIZE_CONTENT);
-    }
-}
+        if (!lv_obj_check_type(label, &lv_label_class)) {
+            lv_obj_t* button = label;
+            label = nullptr;
+            for (uint32_t i = 0; i < lv_obj_get_child_count(button); ++i) {
+                lv_obj_t* child = lv_obj_get_child(button, static_cast<int32_t>(i));
+                if (lv_obj_check_type(child, &lv_label_class))
+                    label = child;
+            }
+            REQUIRE(label != nullptr);
+        }
+        settle(label);
 
-TEST_CASE_METHOD(XMLTestFixture, "the one-line height includes the label's padding",
-                 "[ui_text][one_line]") {
-    lv_obj_t* label = build(*this, "one_line_pad",
-                            std::string("<text_small name=\"l\" width=\"100%\""
-                                        " style_pad_top=\"5\" style_pad_bottom=\"3\""
-                                        " long_mode=\"dots\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
-    CHECK(lv_obj_get_height(label) == line_height("font_small") + 8);
-    CHECK(ends_with_dots(label));
+        const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+        REQUIRE(font != nullptr);
+        const int32_t line = row.font ? line_height(row.font) : lv_font_get_line_height(font);
+        const int32_t pad = lv_obj_get_style_space_top(label, LV_PART_MAIN) +
+                            lv_obj_get_style_space_bottom(label, LV_PART_MAIN);
+        if (row.px) {
+            CHECK(lv_obj_get_height(label) == row.px);
+            CHECK(lv_label_get_max_lines(label) == 0);
+            continue;
+        }
+        if (row.lines > 0) {
+            CHECK(lv_obj_get_height(label) ==
+                  line * row.lines +
+                      lv_obj_get_style_text_line_space(label, LV_PART_MAIN) * (row.lines - 1) +
+                      pad);
+        } else {
+            // wrap and scroll are left at content height
+            CHECK(lv_obj_get_style_height(label, LV_PART_MAIN) == LV_SIZE_CONTENT);
+            if (row.lines == 0)
+                CHECK(lv_obj_get_height(label) > line);
+        }
+        CHECK(ends_with_dots(label) == row.dots);
+    }
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "the one-line height follows a font and padding change",
                  "[ui_text][one_line]") {
-    lv_obj_t* label = build(*this, "one_line_refont",
-                            std::string("<text_small name=\"l\" width=\"100%\""
-                                        " long_mode=\"dots\" text=\"") +
-                                kLongText + "\"/>",
-                            "l");
-    REQUIRE(label != nullptr);
+    const std::string xml =
+        std::string("<text_small name=\"l\" width=\"100%\" long_mode=\"dots\" text=\"") +
+        kLongText + "\"/>";
     REQUIRE(line_height("font_heading") != line_height("font_small"));
+    const lv_font_t* heading = theme_manager_get_font("font_heading");
 
-    SECTION("local font") {
-        lv_obj_set_style_text_font(label, theme_manager_get_font("font_heading"), LV_PART_MAIN);
-        settle(label);
-        CHECK(lv_obj_get_height(label) == line_height("font_heading"));
-        CHECK(ends_with_dots(label));
-    }
-    SECTION("shared face style") {
-        helix::ui::apply_font_style(label, theme_manager_get_font("font_heading"));
-        settle(label);
-        CHECK(lv_obj_get_height(label) == line_height("font_heading"));
-    }
-    SECTION("padding") {
-        lv_obj_set_style_pad_bottom(label, 6, LV_PART_MAIN);
-        settle(label);
-        CHECK(lv_obj_get_height(label) == line_height("font_small") + 6);
-    }
-}
+    lv_obj_t* local = build(*this, "one_line_refont", xml, "l");
+    REQUIRE(local != nullptr);
+    lv_obj_set_style_text_font(local, heading, LV_PART_MAIN);
+    settle(local);
+    CHECK(lv_obj_get_height(local) == line_height("font_heading"));
+    CHECK(ends_with_dots(local));
+    lv_obj_set_style_pad_bottom(local, 6, LV_PART_MAIN);
+    settle(local);
+    CHECK(lv_obj_get_height(local) == line_height("font_heading") + 6);
 
-TEST_CASE_METHOD(XMLTestFixture, "ui_button with dots holds its label to one line",
-                 "[ui_text][one_line][ui_button]") {
-    lv_obj_t* btn = build(*this, "one_line_button",
-                          std::string("<ui_button name=\"b\" width=\"90\" height=\"80\""
-                                      " long_mode=\"dots\" text=\"") +
-                              kLongText + "\"/>",
-                          "b");
-    REQUIRE(btn != nullptr);
-    lv_obj_t* label = nullptr;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
-        lv_obj_t* child = lv_obj_get_child(btn, static_cast<int32_t>(i));
-        if (lv_obj_check_type(child, &lv_label_class)) {
-            label = child;
-        }
-    }
-    REQUIRE(label != nullptr);
-    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-    CHECK(lv_obj_get_height(label) == lv_font_get_line_height(font) +
-                                          lv_obj_get_style_space_top(label, LV_PART_MAIN) +
-                                          lv_obj_get_style_space_bottom(label, LV_PART_MAIN));
-    CHECK(ends_with_dots(label));
+    lv_obj_t* shared = build(*this, "one_line_reface", xml, "l");
+    REQUIRE(shared != nullptr);
+    helix::ui::apply_font_style(shared, heading);
+    settle(shared);
+    CHECK(lv_obj_get_height(shared) == line_height("font_heading"));
 }

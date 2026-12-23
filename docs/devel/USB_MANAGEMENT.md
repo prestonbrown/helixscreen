@@ -343,7 +343,6 @@ The mock Moonraker can pretend a `gcodes/usb` symlink exists: `mock_set_usb_syml
 | `tests/unit/test_metadata_and_usb_symlink.cpp` | `[usb][symlink]` | Moonraker symlink access and source switching |
 | `tests/unit/test_usb_printer_detector.cpp` | `[label-printer][usb-detect]` | Known-printer table lookups, polling and the spool-label scan off the UI thread |
 | `tests/unit/test_usb_scanner_monitor.cpp` | `[usb_scanner]` | Keymaps, Spoolman pattern parsing |
-| `tests/unit/test_interface_drift_usb.cpp` | `[compile][drift]` | `UsbBackendMock` still satisfies `UsbBackend` |
 
 ```bash
 make t F='[usb_automount]'

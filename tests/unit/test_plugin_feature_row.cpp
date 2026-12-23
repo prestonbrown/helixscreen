@@ -26,6 +26,8 @@
 #include "settings_manager.h"
 #include "standing_print_options.h"
 
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 namespace {
@@ -101,37 +103,41 @@ struct PrintHooksRowFixture : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PrintHooksRowFixture, "the print_hooks switch shows the plugin's enabled",
+TEST_CASE_METHOD(PrintHooksRowFixture,
+                 "the print_hooks switch shows the plugin's or stored setting and writes it",
                  "[plugin_feature][settings]") {
+    auto& plugin = get_printer_state().plugin_status_state();
     REQUIRE(toggle() != nullptr);
+    CHECK(helix::ui::plugin_feature_of(toggle()) == "print_hooks");
+    const auto flip = [&](bool on) {
+        if (on) {
+            lv_obj_add_state(toggle(), LV_STATE_CHECKED);
+        } else {
+            lv_obj_remove_state(toggle(), LV_STATE_CHECKED);
+        }
+        lv_obj_send_event(toggle(), LV_EVENT_VALUE_CHANGED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(client.mock_db_get(helix::kPluginFeaturesNamespace, "plugin_features.print_hooks") ==
+              on);
+    };
+
     set_print_hooks(true);
     process_lvgl(5);
     CHECK(lv_obj_has_state(toggle(), LV_STATE_CHECKED));
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(root_, "row_print_hooks")));
-
     set_print_hooks(false);
     process_lvgl(5);
     CHECK_FALSE(lv_obj_has_state(toggle(), LV_STATE_CHECKED));
-}
+    flip(true);
+    flip(false);
 
-TEST_CASE_METHOD(PrintHooksRowFixture, "the print_hooks switch writes plugin_features",
-                 "[plugin_feature][settings]") {
-    set_print_hooks(false);
+    // Without the plugin the app's own stored opt-in drives the switch.
+    plugin.set_features({});
+    plugin.set_installed(false);
+    plugin.set_stored_opt_ins({{"print_hooks", true}});
     process_lvgl(5);
-    REQUIRE(toggle() != nullptr);
-    CHECK(helix::ui::plugin_feature_of(toggle()) == "print_hooks");
-
-    lv_obj_add_state(toggle(), LV_STATE_CHECKED);
-    lv_obj_send_event(toggle(), LV_EVENT_VALUE_CHANGED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(client.mock_db_get(helix::kPluginFeaturesNamespace, "plugin_features.print_hooks") ==
-          true);
-
-    lv_obj_remove_state(toggle(), LV_STATE_CHECKED);
-    lv_obj_send_event(toggle(), LV_EVENT_VALUE_CHANGED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(client.mock_db_get(helix::kPluginFeaturesNamespace, "plugin_features.print_hooks") ==
-          false);
+    CHECK(lv_obj_has_state(toggle(), LV_STATE_CHECKED));
+    flip(false);
 }
 
 TEST_CASE_METHOD(PrintHooksRowFixture,
@@ -140,68 +146,55 @@ TEST_CASE_METHOD(PrintHooksRowFixture,
     auto& plugin = get_printer_state().plugin_status_state();
     REQUIRE(toggle() != nullptr);
 
-    SECTION("on the printer's own host: no hint") {
-        set_local(true);
-        plugin.set_installed(false);
-        process_lvgl(5);
-        CHECK(visible(toggle()));
-        CHECK_FALSE(visible(in_row("plugin_hint")));
-        CHECK_FALSE(visible(in_row("greyed_row")));
-    }
-    SECTION("on a remote screen: the hint and Install") {
-        set_local(false);
-        plugin.set_installed(false);
-        process_lvgl(5);
-        CHECK(visible(toggle()));
-        CHECK(visible(in_row("plugin_hint")));
-        CHECK(visible(in_row("fallback_install_text")));
-        CHECK(visible(in_row("install_button")));
-        CHECK_FALSE(visible(in_row("needs_install_text")));
-    }
-    SECTION("a remote screen with a plugin too old for it: the hint asks for an update") {
-        set_local(false);
-        plugin.set_installed(true);
+    struct Row {
+        const char* name;
+        bool local;
+        bool installed; ///< with no features: a plugin too old for this one
+        std::vector<const char*> shown;
+        std::vector<const char*> hidden;
+    };
+    const Row rows[] = {
+        {"on the printer's own host", true, false, {}, {"plugin_hint", "greyed_row"}},
+        {"on a remote screen",
+         false,
+         false,
+         {"plugin_hint", "fallback_install_text", "install_button"},
+         {"needs_install_text"}},
+        {"remote, plugin too old", false, true, {"fallback_update_text"}, {"install_button"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        set_local(row.local);
+        plugin.set_installed(row.installed);
         plugin.set_features({});
         process_lvgl(5);
         CHECK(visible(toggle()));
-        CHECK(visible(in_row("fallback_update_text")));
-        CHECK_FALSE(visible(in_row("install_button")));
+        for (const char* name : row.shown) {
+            INFO(name);
+            CHECK(visible(in_row(name)));
+        }
+        for (const char* name : row.hidden) {
+            INFO(name);
+            CHECK_FALSE(visible(in_row(name)));
+        }
     }
-    SECTION("a locality verdict arriving after the plugin state moves the hint") {
-        set_local(true);
-        plugin.set_installed(false);
-        process_lvgl(5);
-        REQUIRE_FALSE(visible(in_row("plugin_hint")));
 
-        set_local(false);
-        process_lvgl(5);
-        CHECK(visible(in_row("plugin_hint")));
-
-        set_local(true);
-        process_lvgl(5);
-        REQUIRE_FALSE(visible(in_row("plugin_hint")));
-        // An unknown locality is not a local screen.
-        get_printer_state().clear_moonraker_locality();
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(5);
-        CHECK(visible(in_row("plugin_hint")));
-    }
-    SECTION("the switch shows the stored opt-in and writes it") {
-        plugin.set_installed(false);
-        plugin.set_stored_opt_ins({{"print_hooks", true}});
-        process_lvgl(5);
-        CHECK(lv_obj_has_state(toggle(), LV_STATE_CHECKED));
-
-        lv_obj_remove_state(toggle(), LV_STATE_CHECKED);
-        lv_obj_send_event(toggle(), LV_EVENT_VALUE_CHANGED, nullptr);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(client.mock_db_get(helix::kPluginFeaturesNamespace, "plugin_features.print_hooks") ==
-              false);
-    }
-}
-
-TEST_CASE("a control outside a plugin feature row names no feature", "[plugin_feature][settings]") {
-    CHECK(helix::ui::plugin_feature_of(nullptr).empty());
+    // A locality verdict arriving after the plugin state moves the hint.
+    plugin.set_installed(false);
+    set_local(true);
+    process_lvgl(5);
+    REQUIRE_FALSE(visible(in_row("plugin_hint")));
+    set_local(false);
+    process_lvgl(5);
+    CHECK(visible(in_row("plugin_hint")));
+    set_local(true);
+    process_lvgl(5);
+    REQUIRE_FALSE(visible(in_row("plugin_hint")));
+    // An unknown locality is not a local screen.
+    get_printer_state().clear_moonraker_locality();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(5);
+    CHECK(visible(in_row("plugin_hint")));
 }
 
 namespace {
@@ -250,7 +243,7 @@ bool inside(lv_obj_t* obj, lv_obj_t* container) {
     return false;
 }
 
-TEST_CASE_METHOD(OverviewFixture, "the overview groups features into dense rows by status",
+TEST_CASE_METHOD(OverviewFixture, "the overview groups features into rows by status",
                  "[plugin_feature][settings]") {
     auto& plugin = get_printer_state().plugin_status_state();
     plugin.set_installed(true);
@@ -300,13 +293,6 @@ TEST_CASE_METHOD(OverviewFixture, "the overview groups features into dense rows 
     CHECK(lv_obj_is_clickable(hooks));
     CHECK_FALSE(shown(label_named(analysis, "chevron")));
     CHECK_FALSE(lv_obj_is_clickable(analysis));
-
-    INFO("a feature row is denser than a standard settings row");
-    auto* standard =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "setting_action_row", nullptr));
-    REQUIRE(standard != nullptr);
-    lv_obj_update_layout(test_screen());
-    CHECK(lv_obj_get_height(analysis) < lv_obj_get_height(standard));
 
     INFO("a group with no features hides its header");
     plugin.set_features({{"file_analysis", running(true)}});

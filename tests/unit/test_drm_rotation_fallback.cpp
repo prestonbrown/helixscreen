@@ -1,32 +1,15 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_drm_rotation_fallback.cpp
- * @brief Regression tests for DRM plane rotation fallback logic
- *
- * VC4 (Raspberry Pi with ultrawide panels) only supports 0/180 plane rotation.
- * Requesting 90/270 causes drmModeAtomicCommit to fail, breaking display init.
- * These tests verify that choose_drm_rotation_strategy() correctly decides
- * between hardware rotation, software fallback, or no rotation.
- *
- * DRM rotation bitmask bits (from drm_mode.h):
- *   DRM_MODE_ROTATE_0   = (1<<0) = 0x1
- *   DRM_MODE_ROTATE_90  = (1<<1) = 0x2
- *   DRM_MODE_ROTATE_180 = (1<<2) = 0x4
- *   DRM_MODE_ROTATE_270 = (1<<3) = 0x8
- */
+// DRM plane rotation: choose_drm_rotation_strategy() is pure logic, kept free of
+// HELIX_DISPLAY_DRM and libdrm headers.
 
-#include "../catch_amalgamated.hpp"
-
-// The function under test is pure logic, no DRM hardware needed.
-// Include it even without HELIX_DISPLAY_DRM — the enum and function
-// are deliberately kept hardware-independent for testability.
 #include "drm_rotation_strategy.h"
 #include "touch_calibration.h"
 
-// DRM rotation constants (mirrored from drm_mode.h so tests compile
-// without libdrm headers)
+#include "../catch_amalgamated.hpp"
+
+// Bits mirrored from drm_mode.h.
 static constexpr uint64_t kRot0 = (1 << 0);   // 0x1
 static constexpr uint64_t kRot90 = (1 << 1);  // 0x2
 static constexpr uint64_t kRot180 = (1 << 2); // 0x4
@@ -37,106 +20,56 @@ static constexpr uint64_t kMask0180 = kRot0 | kRot180;                   // 0x5 
 static constexpr uint64_t kMask0Only = kRot0;                            // 0x1
 static constexpr uint64_t kMaskNone = 0;                                 // no rotation property
 
-TEST_CASE("0° rotation always returns NONE", "[display][drm][rotation]") {
-    // No rotation needed — no hardware or software path required
-    REQUIRE(choose_drm_rotation_strategy(kRot0, kMaskAll) == DrmRotationStrategy::NONE);
-    REQUIRE(choose_drm_rotation_strategy(kRot0, kMask0180) == DrmRotationStrategy::NONE);
-    REQUIRE(choose_drm_rotation_strategy(kRot0, kMaskNone) == DrmRotationStrategy::NONE);
-}
-
-TEST_CASE("Hardware rotation when plane supports requested angle", "[display][drm][rotation]") {
-    // Full rotation support (mask=0xF), request 180° → use hardware
-    REQUIRE(choose_drm_rotation_strategy(kRot180, kMaskAll) == DrmRotationStrategy::HARDWARE);
-}
-
-TEST_CASE("90° and 270° never go to the plane, whatever its mask advertises",
-          "[display][drm][rotation]") {
-    // The plane's SRC and CRTC rectangles stay at the panel's own width and
-    // height, and LVGL keeps laying out at that resolution, so a quarter turn
-    // has nowhere coherent to land. amdgpu reports 0xF; Pi 3B vc4 reports 0x35.
-    static constexpr uint64_t kReflectX = (1 << 4);
-    static constexpr uint64_t kReflectY = (1 << 5);
-    static constexpr uint64_t kMaskPi3b = kRot0 | kRot180 | kReflectX | kReflectY; // 0x35
-
-    REQUIRE(choose_drm_rotation_strategy(kRot90, kMaskAll) == DrmRotationStrategy::SOFTWARE);
-    REQUIRE(choose_drm_rotation_strategy(kRot270, kMaskAll) == DrmRotationStrategy::SOFTWARE);
-    REQUIRE(choose_drm_rotation_strategy(kRot90, kRot90) == DrmRotationStrategy::SOFTWARE);
-    REQUIRE(choose_drm_rotation_strategy(kRot270, kRot270) == DrmRotationStrategy::SOFTWARE);
-
-    // The half turn on the same masks is the control: it still reaches the plane.
-    REQUIRE(choose_drm_rotation_strategy(kRot180, kMaskPi3b) == DrmRotationStrategy::HARDWARE);
-    REQUIRE(choose_drm_rotation_strategy(kRot90, kMaskPi3b) == DrmRotationStrategy::SOFTWARE);
-}
-
-TEST_CASE("Software fallback when plane lacks 90/270", "[display][drm][rotation]") {
-    // VC4 scenario: mask=0x5 (0°+180°), request 270° → must use software
-    REQUIRE(choose_drm_rotation_strategy(kRot270, kMask0180) == DrmRotationStrategy::SOFTWARE);
-    REQUIRE(choose_drm_rotation_strategy(kRot90, kMask0180) == DrmRotationStrategy::SOFTWARE);
-}
-
-TEST_CASE("Software fallback when no rotation property", "[display][drm][rotation]") {
-    // No rotation property at all (mask=0), any non-zero rotation → software
-    REQUIRE(choose_drm_rotation_strategy(kRot90, kMaskNone) == DrmRotationStrategy::SOFTWARE);
-    REQUIRE(choose_drm_rotation_strategy(kRot180, kMaskNone) == DrmRotationStrategy::SOFTWARE);
-    REQUIRE(choose_drm_rotation_strategy(kRot270, kMaskNone) == DrmRotationStrategy::SOFTWARE);
-}
-
-TEST_CASE("180° uses hardware when supported", "[display][drm][rotation]") {
-    // VC4 supports 180° — should use hardware path
-    REQUIRE(choose_drm_rotation_strategy(kRot180, kMask0180) == DrmRotationStrategy::HARDWARE);
-}
-
-TEST_CASE("180° falls back to software when only 0° supported", "[display][drm][rotation]") {
-    // Only 0° supported — 180° must use software
-    REQUIRE(choose_drm_rotation_strategy(kRot180, kMask0Only) == DrmRotationStrategy::SOFTWARE);
-}
-
-TEST_CASE("HARDWARE rotation clears LVGL rotation", "[display][drm][rotation]") {
-    // The plane rotates the scanout. LVGL rotating as well applies the
-    // transform twice, and two 180s cancel (prestonbrown/helixscreen#1275).
-    REQUIRE(lvgl_rotation_action_for(DrmRotationStrategy::HARDWARE) ==
-            LvglRotationAction::CLEAR_TO_ZERO);
-}
-
-TEST_CASE("SOFTWARE rotation applies the requested angle to LVGL", "[display][drm][rotation]") {
-    // The dumb-buffer flush callback reads lv_display_get_rotation() to decide
-    // whether to reverse the pixel array, so LVGL must carry the angle.
-    REQUIRE(lvgl_rotation_action_for(DrmRotationStrategy::SOFTWARE) ==
-            LvglRotationAction::APPLY_REQUESTED);
-}
-
-TEST_CASE("NONE clears LVGL rotation", "[display][drm][rotation]") {
-    REQUIRE(lvgl_rotation_action_for(DrmRotationStrategy::NONE) ==
-            LvglRotationAction::CLEAR_TO_ZERO);
-}
-
-TEST_CASE("EGL presentation rotates every angle on the GPU, whatever the plane advertises",
+// The plane's SRC and CRTC rectangles stay at the panel's own width and height while LVGL
+// keeps laying out at that resolution, so a quarter turn never goes to the plane, whatever
+// its mask advertises (amdgpu reports 0xF, Pi 3B vc4 0x35).
+TEST_CASE("the DRM rotation strategy follows angle, plane mask and presentation",
           "[display][drm][rotation][egl]") {
-    REQUIRE(choose_drm_rotation_strategy(kRot90, kMaskNone, true) == DrmRotationStrategy::GPU);
-    REQUIRE(choose_drm_rotation_strategy(kRot180, kMask0Only, true) == DrmRotationStrategy::GPU);
-    REQUIRE(choose_drm_rotation_strategy(kRot270, kMask0180, true) == DrmRotationStrategy::GPU);
-    REQUIRE(choose_drm_rotation_strategy(kRot0, kMaskNone, true) == DrmRotationStrategy::NONE);
+    using S = DrmRotationStrategy;
+    constexpr uint64_t kMaskPi3b = kRot0 | kRot180 | (1 << 4) | (1 << 5); // 0x35, with reflections
+    struct Row {
+        uint64_t angle;
+        uint64_t mask;
+        bool egl;
+        S strategy;
+    };
+    const Row rows[] = {
+        {kRot0, kMaskAll, false, S::NONE},        {kRot0, kMaskNone, false, S::NONE},
+        {kRot180, kMaskAll, false, S::HARDWARE},  {kRot180, kMask0180, false, S::HARDWARE},
+        {kRot180, kMaskPi3b, false, S::HARDWARE}, {kRot180, kMask0Only, false, S::SOFTWARE},
+        {kRot180, kMaskNone, false, S::SOFTWARE}, {kRot90, kMaskAll, false, S::SOFTWARE},
+        {kRot90, kRot90, false, S::SOFTWARE},     {kRot90, kMaskPi3b, false, S::SOFTWARE},
+        {kRot90, kMask0180, false, S::SOFTWARE},  {kRot90, kMaskNone, false, S::SOFTWARE},
+        {kRot270, kMaskAll, false, S::SOFTWARE},  {kRot270, kRot270, false, S::SOFTWARE},
+        {kRot0, kMaskNone, true, S::NONE},        {kRot90, kMaskNone, true, S::GPU},
+        {kRot180, kMask0Only, true, S::GPU},      {kRot270, kMask0180, true, S::GPU},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.angle, row.mask, row.egl);
+        CHECK(choose_drm_rotation_strategy(row.angle, row.mask, row.egl) == row.strategy);
+    }
 }
 
-TEST_CASE("GPU rotation hands LVGL the requested angle", "[display][drm][rotation][egl]") {
-    REQUIRE(lvgl_rotation_action_for(DrmRotationStrategy::GPU) ==
-            LvglRotationAction::APPLY_REQUESTED);
-}
-
-TEST_CASE("Only SOFTWARE needs FULL render mode", "[display][drm][rotation][egl]") {
-    // A partial-render buffer cannot be reversed in place. GPU rotation only changes
-    // presentation geometry, so it keeps the render mode.
-    REQUIRE_FALSE(drm_rotation_needs_full_render(DrmRotationStrategy::GPU));
-    REQUIRE(drm_rotation_needs_full_render(DrmRotationStrategy::SOFTWARE));
-    REQUIRE_FALSE(drm_rotation_needs_full_render(DrmRotationStrategy::HARDWARE));
-    REQUIRE_FALSE(drm_rotation_needs_full_render(DrmRotationStrategy::NONE));
-}
-
-TEST_CASE("Plane may not own rotation until touch follows it", "[display][drm][rotation]") {
-    // The plane may carry an angle now that DisplayBackendDRM transforms pointer
-    // samples itself instead of relying on LVGL's display rotation, which the
-    // HARDWARE path clears.
-    REQUIRE(plane_may_own_rotation());
+TEST_CASE("each DRM rotation strategy sets LVGL's rotation and render mode",
+          "[display][drm][rotation][egl]") {
+    // The plane rotating and LVGL rotating too applies the transform twice (#1275). The
+    // dumb-buffer flush reads LVGL's angle to reverse the pixels, which needs a full frame.
+    struct Row {
+        DrmRotationStrategy strategy;
+        LvglRotationAction action;
+        bool full_render;
+    };
+    const Row rows[] = {
+        {DrmRotationStrategy::NONE, LvglRotationAction::CLEAR_TO_ZERO, false},
+        {DrmRotationStrategy::HARDWARE, LvglRotationAction::CLEAR_TO_ZERO, false},
+        {DrmRotationStrategy::SOFTWARE, LvglRotationAction::APPLY_REQUESTED, true},
+        {DrmRotationStrategy::GPU, LvglRotationAction::APPLY_REQUESTED, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.strategy));
+        CHECK(lvgl_rotation_action_for(row.strategy) == row.action);
+        CHECK(drm_rotation_needs_full_render(row.strategy) == row.full_render);
+    }
 }
 
 TEST_CASE("The plane transform composes over an affine placed in panel space",

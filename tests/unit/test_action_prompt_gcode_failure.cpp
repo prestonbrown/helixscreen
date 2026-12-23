@@ -11,7 +11,7 @@
  * error callback marks the call caller-handled in
  * MoonrakerRequestTracker::route_response(), which records the message in
  * rpc_error_correlation and suppresses the independent `!!` GcodeError toast
- * for the same failure. Before this, the dialog simply vanished.
+ * for the same failure. Without its own report the dialog just vanishes.
  */
 
 #include "../helix_test_fixture.h"
@@ -54,23 +54,14 @@ TEST_CASE_METHOD(HelixTestFixture, "Action prompt gcode failure is surfaced to t
                  "[action_prompt][gcode_failure]") {
     ErrorNotificationWatcher watcher;
 
+    // Klipper's own wording is the whole value of the message.
     report_action_prompt_gcode_failure("Extruder not hot enough");
-
     REQUIRE(watcher.messages().size() == 1);
-    // Klipper's own wording is the whole value of the message: "something
-    // failed" tells the user nothing they cannot already see.
     CHECK(watcher.messages()[0].find("Extruder not hot enough") != std::string::npos);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "Action prompt gcode failure message is never blank",
-                 "[action_prompt][gcode_failure]") {
-    ErrorNotificationWatcher watcher;
 
     // A timeout or a dropped connection can leave the error body empty.
     report_action_prompt_gcode_failure("");
-
-    REQUIRE(watcher.messages().size() == 1);
-    CHECK_FALSE(watcher.messages()[0].empty());
-    // Not just the bare "Macro failed: " prefix with nothing after it.
-    CHECK(watcher.messages()[0].back() != ' ');
+    REQUIRE(watcher.messages().size() == 2);
+    CHECK_FALSE(watcher.messages()[1].empty());
+    CHECK(watcher.messages()[1].back() != ' '); // not a bare "Macro failed: " prefix
 }

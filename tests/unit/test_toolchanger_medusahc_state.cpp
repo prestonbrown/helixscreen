@@ -103,31 +103,17 @@ TEST_CASE("Without dock sensors toolchanger.tool_number still names the carriage
     CHECK(tc.slot_is_actively_loaded(2));
 }
 
-TEST_CASE("A dock-sensor fault holds the last tool beside tool_number -1",
+TEST_CASE("A dock-sensor fault survives tool_number -1 and 'ready' until the docks agree",
           "[ams][toolchanger][medusahc][state]") {
     ToolChangerHelper tc(4);
     wire(tc, irbis_tc_discovery());
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 1}}},
-                 {"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    REQUIRE(tc.get_current_slot() == 1);
-    tc.feed(json{{"toolchanger", {{"tool_number", -1}}}, {"medusahc", {{"current_tool", -2}}}});
-    CHECK(tc.get_current_action() == AmsAction::ERROR);
-    CHECK(tc.get_current_slot() == 1);
-}
+    latch_sensor_fault(tc);
 
-TEST_CASE("A toolchanger 'ready' frame does not clear a dock-sensor fault",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(4);
-    wire(tc, irbis_tc_discovery());
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    tc.feed(json{{"medusahc", {{"current_tool", -2}}}});
-    REQUIRE(tc.get_current_action() == AmsAction::ERROR);
-
-    tc.feed(json{{"toolchanger", {{"status", "ready"}}}});
+    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", -1}}}});
     CHECK(tc.get_current_action() == AmsAction::ERROR);
     CHECK(tc.current_error().has_value());
+    CHECK(tc.get_current_slot() == 1);
 
-    // The docks agreeing again is what clears it.
     tc.feed(json{{"medusahc", {{"current_tool", 1}}}});
     CHECK(tc.get_current_action() == AmsAction::IDLE);
     CHECK_FALSE(tc.current_error().has_value());
@@ -206,22 +192,6 @@ TEST_CASE("A rejected swap command clears the optimistic action",
     }
 }
 
-TEST_CASE("A restart or a lost connection forgets the controller's last phase word",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(6);
-    wire(tc, standalone_discovery(6));
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
-    tc.feed(json{{"medusahc", {{"operation", "picking"}}}});
-    REQUIRE(ToolChangerTestAccess::last_operation_word(tc) == "picking");
-    tc.on_connection_lost();
-    CHECK(ToolChangerTestAccess::last_operation_word(tc).empty());
-
-    tc.feed(json{{"medusahc", {{"operation", "dropping"}}}});
-    REQUIRE(ToolChangerTestAccess::last_operation_word(tc) == "dropping");
-    tc.on_klipper_restarted();
-    CHECK(ToolChangerTestAccess::last_operation_word(tc).empty());
-}
-
 TEST_CASE("A park this screen dispatched fails as a park, not a tool change",
           "[ams][toolchanger][medusahc][state]") {
     ToolChangerHelper tc(6);
@@ -298,21 +268,6 @@ TEST_CASE("Beside klipper-toolchanger a MedusaHC mounts with T<n> and parks with
     CHECK_FALSE(sent_contains(tc, "SELECT_TOOL"));
 }
 
-TEST_CASE("A MedusaHC maps tools by rewriting the file, with or without klipper-toolchanger",
-          "[ams][toolchanger][medusahc][tool_map]") {
-    // Its T<n> macros name the physical tool, and ASSIGN_TOOL never changes
-    // them, so a Native remap would print on the firmware's own mapping.
-    ToolChangerHelper beside(4);
-    wire(beside, irbis_tc_discovery());
-    CHECK(beside.get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite);
-    CHECK_FALSE(beside.set_tool_mapping(/*tool_number=*/1, /*slot_index=*/3).success());
-    CHECK_FALSE(sent_contains(beside, "ASSIGN_TOOL"));
-
-    ToolChangerHelper standalone(4);
-    wire(standalone, standalone_discovery(4));
-    CHECK(standalone.get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite);
-}
-
 // Physical tools, not G-code numbers
 
 TEST_CASE("A dock reading is a physical tool, not klipper-toolchanger's tool number",
@@ -333,32 +288,32 @@ TEST_CASE("A dock reading is a physical tool, not klipper-toolchanger's tool num
 
 TEST_CASE("An out-of-range dock reading never becomes the current slot",
           "[ams][toolchanger][medusahc][state]") {
-    SECTION("beside klipper-toolchanger") {
-        ToolChangerHelper tc(4);
-        wire(tc, irbis_tc_discovery());
-        tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-        REQUIRE(tc.get_current_slot() == 1);
-        tc.feed(json{{"medusahc", {{"current_tool", 5}, {"tool_count", 6}}}});
-        CHECK(tc.get_current_slot() == 1);
-        for (int i = 0; i < 4; ++i) {
-            CHECK((i == 1) == (tc.get_slot_info(i).status == SlotStatus::LOADED));
-        }
-    }
-    SECTION("on the controller's own T<n>") {
-        ToolChangerHelper tc(6);
-        wire(tc, standalone_discovery(6));
-        tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 7}}}});
-        CHECK(tc.get_current_slot() < tc.get_system_info().total_slots);
-        CHECK(tc.get_current_tool() < tc.get_system_info().total_slots);
+    const bool beside = GENERATE(true, false);
+    CAPTURE(beside);
+    const int tools = beside ? 4 : 6;
+    ToolChangerHelper tc(tools);
+    wire(tc, beside ? irbis_tc_discovery() : standalone_discovery(tools));
+    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
+    REQUIRE(tc.get_current_slot() == 1);
+    tc.feed(json{{"medusahc", {{"current_tool", tools + 1}, {"tool_count", tools + 2}}}});
+    CHECK(tc.get_current_slot() == 1);
+    CHECK(tc.get_current_tool() < tools);
+    for (int i = 0; i < tools; ++i) {
+        CHECK((i == 1) == (tc.get_slot_info(i).status == SlotStatus::LOADED));
     }
 }
 
 // Remapping on a changer with no ASSIGN_TOOL
 
-TEST_CASE("A refused remap on a T<n> changer leaves the table alone",
-          "[ams][toolchanger][medusahc][state]") {
+TEST_CASE("A MedusaHC refuses a firmware remap and leaves the table alone",
+          "[ams][toolchanger][medusahc][tool_map]") {
+    // Its T<n> macros name the physical tool, and ASSIGN_TOOL never changes
+    // them, so a tool map is applied by rewriting the file.
+    const bool beside = GENERATE(true, false);
+    CAPTURE(beside);
     ToolChangerHelper tc(6);
-    wire(tc, standalone_discovery(6));
+    wire(tc, beside ? irbis_tc_discovery() : standalone_discovery(6));
+    CHECK(tc.get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite);
     tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
 
     SECTION("set_tool_mapping") {

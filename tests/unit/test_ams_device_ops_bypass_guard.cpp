@@ -3,23 +3,14 @@
 
 /**
  * @file test_ams_device_ops_bypass_guard.cpp
- * @brief The Device Operations bypass switch runs the shared toggle policy.
+ * @brief The Device Operations bypass switch runs the shared toggle policy: no
+ *        toggle mid-print, and a loaded lane is unloaded before bypass is enabled.
+ *
+ * The cases send LV_EVENT_VALUE_CHANGED at the switch, which is what a tap and
+ * `helix-screen ctl click` produce. ctl reaches the handler even on a disabled
+ * widget, so the handler guards itself as well as the binding.
  *
  * Run with: ./build/bin/helix-tests "[ams][bypass-device-ops]"
- *
- * Three surfaces flip bypass: the AMS sidebar toggle, the home Bypass tile, and
- * the switch on this overlay. The first two delegate to BypassToggleController;
- * this one called enable_bypass()/disable_bypass() straight from its event
- * handler, so it had neither the print guard nor the unload-first chain. On a
- * backend with no filament-loaded refusal of its own (AD5X IFS) that meant a tap
- * mid-print reached the firmware, and on every backend it meant enabling bypass
- * with a lane loaded stranded that filament behind the external feed.
- *
- * Each case sends LV_EVENT_VALUE_CHANGED at the switch rather than clicking it:
- * that is what a tap produces once lv_switch has already flipped its own CHECKED
- * state, and it is also what `helix-screen ctl click` produces — ctl reaches the
- * handler even on a disabled widget, so the handler-side guard has to hold on
- * its own, not just the binding.
  */
 
 #include "ui_ams_device_operations_overlay.h"
@@ -50,6 +41,7 @@
 #include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -124,8 +116,7 @@ class GatedBackendMock : public helix::test::ChainingMockBackend {
 /// the backend, register with NavigationManager, push) and hand back the switch.
 ///
 /// The overlay is a process-lifetime singleton whose widgets belong to whichever
-/// test screen built it, so every case drops the previous instance first — same
-/// discipline as test_ams_env_overlay_unit_binding.cpp.
+/// test screen built it, so every case drops the previous instance first.
 class DeviceOpsBypassFixture : public LVGLUITestFixture {
   public:
     GatedBackendMock* backend = nullptr;
@@ -262,36 +253,31 @@ class DeviceOpsBypassFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(DeviceOpsBypassFixture, "Device Operations bypass switch dims while printing",
+TEST_CASE_METHOD(DeviceOpsBypassFixture,
+                 "Device Operations bypass switch is dimmed and refuses mid-print",
                  "[ui_integration][ams][bypass-device-ops]") {
     lv_obj_t* toggle = show_and_find_toggle();
     CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_DISABLED));
-
-    set_printing();
-    // The binding half of the guard, the same one panel_widget_bypass.xml
-    // carries. A job owns the toolhead: the switch must refuse the finger.
-    CHECK(lv_obj_has_state(toggle, LV_STATE_DISABLED));
-}
-
-TEST_CASE_METHOD(DeviceOpsBypassFixture,
-                 "Device Operations bypass switch refuses to reach the backend mid-print",
-                 "[ui_integration][ams][bypass-device-ops]") {
-    lv_obj_t* toggle = show_and_find_toggle();
     REQUIRE_FALSE(backend->is_bypass_active());
 
     set_printing();
+    // A job owns the toolhead: the switch is dimmed, and a tap that still arrives
+    // reaches neither the backend nor the switch's own state.
+    CHECK(lv_obj_has_state(toggle, LV_STATE_DISABLED));
     tap(toggle);
-
-    // THE REGRESSION ASSERTION: the handler ran its own print guard, so nothing
-    // reached the firmware: this handler must not call enable_bypass() directly.
     CHECK_FALSE(backend->is_bypass_active());
-    // ...and the switch does not sit there claiming bypass is on.
     CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 }
 
 TEST_CASE_METHOD(DeviceOpsBypassFixture,
-                 "Closing Device Operations mid-chain says the bypass was canceled",
-                 "[ui_integration][ams][bypass-device-ops]") {
+                 "Closing Device Operations mid-chain cancels the bypass and says so",
+                 "[ui_integration][ams][bypass-device-ops][overlay_retention]") {
+    const bool keep_tree = GENERATE(false, true);
+    CAPTURE(keep_tree);
+    std::optional<helix::test::KeptOverlayTrees> kept;
+    if (keep_tree) {
+        kept.emplace();
+    }
     std::vector<std::string> surfaced;
     helix::ui::set_test_notification_event_hook(
         [&surfaced](const helix::ui::NotificationEvent& e) { surfaced.push_back(e.message); });
@@ -306,52 +292,30 @@ TEST_CASE_METHOD(DeviceOpsBypassFixture,
         settle();
         process_lvgl(50);
     }
-    helix::ui::set_test_notification_event_hook(nullptr);
 
-    CHECK(std::find(surfaced.begin(), surfaced.end(), "Bypass canceled") != surfaced.end());
-}
-
-TEST_CASE_METHOD(DeviceOpsBypassFixture,
-                 "Closing Device Operations mid-chain cancels the bypass when the tree is kept",
-                 "[ui_integration][ams][bypass-device-ops][overlay_retention]") {
-    helix::test::KeptOverlayTrees kept;
-    std::vector<std::string> surfaced;
-    helix::ui::set_test_notification_event_hook(
-        [&surfaced](const helix::ui::NotificationEvent& e) { surfaced.push_back(e.message); });
-
-    lv_obj_t* toggle = show_and_find_toggle();
-    backend->close_gate();
-    tap(toggle);
-
-    NavigationManager::instance().go_back();
-    for (int i = 0; i < 20; ++i) {
-        settle();
-        process_lvgl(50);
-    }
-    REQUIRE(
-        helix::ui::OverlayRetention::instance().is_retained(&get_ams_device_operations_overlay()));
-
-    // The unload finishes with the overlay closed: nobody is waiting on a bypass.
-    backend->open_gate();
-    backend->wait_for_operation_thread();
-    for (int i = 0; i < 5; ++i) {
-        settle();
-        process_lvgl(20);
+    if (keep_tree) {
+        REQUIRE(helix::ui::OverlayRetention::instance().is_retained(
+            &get_ams_device_operations_overlay()));
+        // The unload finishes with the overlay closed: nobody is waiting on a bypass.
+        backend->open_gate();
+        backend->wait_for_operation_thread();
+        for (int i = 0; i < 5; ++i) {
+            settle();
+            process_lvgl(20);
+        }
+        CHECK_FALSE(backend->is_bypass_active());
     }
     helix::ui::set_test_notification_event_hook(nullptr);
 
     CHECK(std::find(surfaced.begin(), surfaced.end(), "Bypass canceled") != surfaced.end());
-    CHECK_FALSE(backend->is_bypass_active());
 }
 
 TEST_CASE_METHOD(DeviceOpsBypassFixture,
                  "Device Operations bypass switch unloads the lane before enabling",
                  "[ui_integration][ams][bypass-device-ops]") {
     // The mock boots with slot 0 loaded, and its enable_bypass() has no
-    // filament-loaded refusal of its own — the same shape as AD5X IFS. Enabling
-    // bypass on the spot for the tap below would leave this lane's filament
-    // stranded behind the external feed, which is what the #1229 chaining
-    // discipline exists to prevent.
+    // filament-loaded refusal of its own, as on AD5X IFS. Enabling bypass on the
+    // spot would strand this lane's filament behind the external feed (#1229).
     REQUIRE(backend->get_system_info().filament_loaded);
     REQUIRE(backend->get_slot_info(0).status == SlotStatus::LOADED);
 
@@ -369,9 +333,7 @@ TEST_CASE_METHOD(DeviceOpsBypassFixture,
     backend->wait_for_operation_thread();
     settle();
 
-    // The lane was unloaded on the way in. A direct
-    // enable_bypass() leaves slot 0 LOADED while current_slot flips to -2 —
-    // filament in a lane the firmware no longer feeds from.
+    // The lane was unloaded on the way in.
     CHECK(backend->get_slot_info(0).status == SlotStatus::AVAILABLE);
 
     // ...and the chain still finishes the job the user asked for, driven by the

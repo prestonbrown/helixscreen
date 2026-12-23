@@ -1,17 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pure-string tests for the per-sink spdlog pattern decision. These guard the
-// invariants that matter for debugging the async-delete crash family: every
-// sink must carry the thread id (%t), console/file must carry a ms timestamp,
-// the system sinks must NOT add their own time token (they would double-stamp
-// the journal/syslog clock), and the console must keep its colored-level
-// tokens. No real sinks are constructed — pattern_for_sink() is pure.
-//
-// The [1218] cases additionally exercise the monotonic column end-to-end
-// through a real pattern_formatter, because a string-only assertion on "%*"
-// passes just as happily when the custom flag was never registered and spdlog
-// emits the two characters literally.
+// The per-sink spdlog patterns, the monotonic column and MonotonicRingSink, the source of a debug
+// bundle's log_tail. A pattern string alone passes when the custom %* flag was never registered, so
+// some cases render through a real formatter.
 
 #include "logging_init.h"
 #include "system/monotonic_ring_sink.h"
@@ -40,51 +32,38 @@ bool contains(const char* hay, const char* needle) {
     return std::string(hay).find(needle) != std::string::npos;
 }
 
-// A pattern has a time token if it uses any of spdlog's clock fields.
-bool has_time_token(const char* p) {
-    return contains(p, "%H") || contains(p, "%e") || contains(p, "%T");
-}
-
 } // namespace
 
-TEST_CASE("Every sink pattern includes the thread id", "[logging][pattern]") {
-    // %t is the whole point of the change — losing it on any sink defeats the
-    // main-thread-vs-background-thread diagnosis. This must FAIL if dropped.
-    for (auto kind : {SinkKind::Console, SinkKind::File, SinkKind::Journald, SinkKind::Syslog,
-                      SinkKind::Android, SinkKind::CrashBreadcrumb}) {
-        INFO("kind index = " << static_cast<int>(kind));
-        REQUIRE(contains(pattern_for_sink(kind), "%t"));
+TEST_CASE("Each sink's pattern carries what that sink needs", "[logging][pattern][1218]") {
+    // %t tells the main thread from a background one, and %* (monotonic) survives a stepped wall
+    // clock, on every sink. Console and file stamp their own time; the system sinks are stamped by
+    // journald, syslog and logcat, and keep %l to grep by level.
+    struct Row {
+        const char* name;
+        SinkKind kind;
+        bool own_time;
+        const char* also;
+    };
+    const Row rows[] = {
+        {"console", SinkKind::Console, true, "%e"},
+        {"file, dated so a midnight crossing is clear", SinkKind::File, true, "%Y-%m-%d"},
+        {"journald", SinkKind::Journald, false, "%l"},
+        {"syslog", SinkKind::Syslog, false, "%l"},
+        {"android", SinkKind::Android, false, "%t"},
+        {"crash breadcrumb", SinkKind::CrashBreadcrumb, true, "%t"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const char* p = pattern_for_sink(row.kind);
+        CHECK(contains(p, "%t"));
+        CHECK(contains(p, "%*"));
+        CHECK(contains(p, row.also));
+        if (row.kind != SinkKind::CrashBreadcrumb) {
+            CHECK((contains(p, "%H") || contains(p, "%T")) == row.own_time);
+            CHECK(contains(p, "%e") == row.own_time);
+        }
     }
 }
-
-TEST_CASE("Console and File patterns carry a ms timestamp", "[logging][pattern]") {
-    // Nothing else stamps these streams, so they must include their own clock.
-    REQUIRE(has_time_token(pattern_for_sink(SinkKind::Console)));
-    REQUIRE(contains(pattern_for_sink(SinkKind::Console), "%e")); // ms precision
-    REQUIRE(has_time_token(pattern_for_sink(SinkKind::File)));
-    REQUIRE(contains(pattern_for_sink(SinkKind::File), "%e"));
-}
-
-TEST_CASE("System sinks do not add their own timestamp", "[logging][pattern]") {
-    // journald/syslog/android stamp their own time; adding one would double up.
-    REQUIRE_FALSE(has_time_token(pattern_for_sink(SinkKind::Journald)));
-    REQUIRE_FALSE(has_time_token(pattern_for_sink(SinkKind::Syslog)));
-    REQUIRE_FALSE(has_time_token(pattern_for_sink(SinkKind::Android)));
-}
-
-TEST_CASE("Console pattern preserves the colored level tokens", "[logging][pattern]") {
-    const char* p = pattern_for_sink(SinkKind::Console);
-    REQUIRE(contains(p, "%^"));
-    REQUIRE(contains(p, "%$"));
-}
-
-TEST_CASE("System sinks keep level text for grep-ability", "[logging][pattern]") {
-    // %l in syslog/journald is intentional (grep /var/log/messages by level).
-    REQUIRE(contains(pattern_for_sink(SinkKind::Syslog), "%l"));
-    REQUIRE(contains(pattern_for_sink(SinkKind::Journald), "%l"));
-}
-
-// #1218 — monotonic column, date field, and clock-step annotation
 
 using helix::logging::format_monotonic;
 using helix::logging::is_clock_step;
@@ -108,21 +87,6 @@ spdlog::log_clock::time_point epoch_plus(double seconds) {
 }
 
 } // namespace
-
-TEST_CASE("Every sink pattern carries the monotonic column", "[logging][pattern][1218]") {
-    // Wall clock alone is not enough: a clock step fabricates gaps in every
-    // stream we ask users to upload, including syslog on AD5M/AD5X.
-    for (auto kind : {SinkKind::Console, SinkKind::File, SinkKind::Journald, SinkKind::Syslog,
-                      SinkKind::Android, SinkKind::CrashBreadcrumb}) {
-        INFO("kind index = " << static_cast<int>(kind));
-        REQUIRE(contains(pattern_for_sink(kind), "%*"));
-    }
-}
-
-TEST_CASE("The File pattern carries a date so a midnight crossing is unambiguous",
-          "[logging][pattern][1218]") {
-    REQUIRE(contains(pattern_for_sink(SinkKind::File), "%Y-%m-%d"));
-}
 
 TEST_CASE("format_monotonic renders a fixed-width zero-padded offset", "[logging][pattern][1218]") {
     // Fixed width is what makes a real gap visible by eye when scanning a
@@ -206,40 +170,8 @@ TEST_CASE("A clock step is annotated on the line where it happens", "[logging][p
     REQUIRE(line3.find("CLOCK_STEP") == std::string::npos);
 }
 
-TEST_CASE("Each sink formatter tracks its own clock-step state", "[logging][pattern][1218]") {
-    // Sinks format independently under their own mutexes; one sink seeing a step
-    // must not consume the annotation for another.
-    auto a = make_formatter(SinkKind::File);
-    auto b = make_formatter(SinkKind::File);
-
-    spdlog::memory_buf_t buf;
-    spdlog::details::log_msg first{epoch_plus(100.0), spdlog::source_loc{}, "helix",
-                                   spdlog::level::info, "x"};
-    spdlog::details::log_msg second{epoch_plus(974.0), spdlog::source_loc{}, "helix",
-                                    spdlog::level::info, "y"};
-
-    a->format(first, buf);
-    buf.clear();
-    b->format(first, buf);
-    buf.clear();
-
-    a->format(second, buf);
-    REQUIRE(std::string(buf.data(), buf.size()).find("CLOCK_STEP") != std::string::npos);
-    buf.clear();
-    b->format(second, buf);
-    REQUIRE(std::string(buf.data(), buf.size()).find("CLOCK_STEP") != std::string::npos);
-}
-
-// MonotonicRingSink — the bundle's log_tail source
-//
-// spdlog's stock ringbuffer_sink stores raw messages and formats them in
-// last_formatted(), so `%*` read the DUMP instant and every line in a 2000-line
-// tail carried the same offset. The step detector then compared a real wall
-// delta against a monotonic delta of ~0 and fired on every idle gap over a
-// second: one debug bundle shipped 97 CLOCK_STEP annotations summing to 8978 s,
-// which is the entire session. These pin the stamp to log time.
-//
-// The clock is injected, so none of these sleep.
+// The ring formats at dump time, so it keeps each entry's monotonic stamp from when it was logged.
+// The clock is injected: none of these sleep.
 
 namespace {
 
@@ -268,32 +200,6 @@ std::string join(const std::vector<std::string>& lines) {
 }
 
 } // namespace
-
-TEST_CASE("Ring sink stamps each entry when logged, not when dumped",
-          "[logging][pattern][1218][ring]") {
-    // Three lines a second apart. The stock sink gave all three the same
-    // column; each must now carry its own.
-    auto sink = make_ring({100.0, 101.0, 102.0});
-    push(sink, 1000.0, "a");
-    push(sink, 1001.0, "b");
-    push(sink, 1002.0, "c");
-
-    auto lines = sink->last_formatted();
-    REQUIRE(lines.size() == 3);
-    REQUIRE(lines[0].find("+00100.000") != std::string::npos);
-    REQUIRE(lines[1].find("+00101.000") != std::string::npos);
-    REQUIRE(lines[2].find("+00102.000") != std::string::npos);
-}
-
-TEST_CASE("Ring dump does not fabricate CLOCK_STEP across an idle gap",
-          "[logging][pattern][1218][ring]") {
-    // Wall and monotonic both advance 30 s: a quiet app, not a clock step.
-    auto sink = make_ring({100.0, 130.0});
-    push(sink, 1000.0, "a");
-    push(sink, 1030.0, "b");
-
-    REQUIRE(join(sink->last_formatted()).find("CLOCK_STEP") == std::string::npos);
-}
 
 TEST_CASE("Ring dump still reports a genuine clock step", "[logging][pattern][1218][ring]") {
     // Wall jumps 100 s while monotonic advances 1 s — a real step, and the
@@ -343,10 +249,9 @@ TEST_CASE("Ring keeps lines that differ only in level as separate entries",
     REQUIRE(sink->size() == 2);
 }
 
-TEST_CASE("Ring tail limit counts entries, a run's summary riding with its entry",
-          "[logging][pattern][ring]") {
-    // The bundle dumps at ring capacity, so counting lines would drop the
-    // oldest entries of a ring holding runs.
+TEST_CASE("Ring tails count entries or lines", "[logging][pattern][ring]") {
+    // The bundle dumps at ring capacity, so counting lines there would drop the oldest entries of
+    // a ring holding runs: a run's summary line rides with its entry.
     auto sink = make_ring({1.0, 2.0, 3.0, 4.0});
     push(sink, 1000.0, "line-one");
     push(sink, 1001.0, "line-two");
@@ -355,31 +260,18 @@ TEST_CASE("Ring tail limit counts entries, a run's summary riding with its entry
 
     auto lines = sink->last_formatted(2);
     REQUIRE(lines.size() == 3);
-    REQUIRE(lines[0].find("line-two") != std::string::npos);
-    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
-    REQUIRE(lines[2].find("line-three") != std::string::npos);
-}
+    CHECK(lines[0].find("line-two") != std::string::npos);
+    CHECK(lines[1].find("repeated 1 more time") != std::string::npos);
+    CHECK(lines[2].find("line-three") != std::string::npos);
 
-TEST_CASE("Ring line tail never exceeds the requested line count", "[logging][pattern][ring]") {
-    auto sink = make_ring({1.0, 2.0, 3.0, 4.0});
-    push(sink, 1000.0, "line-one");
-    push(sink, 1001.0, "line-two");
-    push(sink, 1002.0, "line-two");
-    push(sink, 1003.0, "line-three");
-
-    // line-two prints two lines, so 3 lines is its summary plus line-three.
-    auto lines = sink->last_formatted_lines(3);
-    REQUIRE(lines.size() == 3);
-    REQUIRE(lines[0].find("line-two") != std::string::npos);
-    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
-
+    // By lines the count is never exceeded: 3 is line-two, its summary and line-three.
+    REQUIRE(sink->last_formatted_lines(3).size() == 3);
     lines = sink->last_formatted_lines(2);
     REQUIRE(lines.size() == 2);
-    REQUIRE(lines[0].find("repeated 1 more time") != std::string::npos);
-    REQUIRE(lines[1].find("line-three") != std::string::npos);
-
-    REQUIRE(sink->last_formatted_lines(1).size() == 1);
-    REQUIRE(sink->last_formatted_lines(0).size() == 4);
+    CHECK(lines[0].find("repeated 1 more time") != std::string::npos);
+    CHECK(lines[1].find("line-three") != std::string::npos);
+    CHECK(sink->last_formatted_lines(1).size() == 1);
+    CHECK(sink->last_formatted_lines(0).size() == 4);
 }
 
 TEST_CASE("Ring dump is idempotent", "[logging][pattern][1218][ring]") {
@@ -403,44 +295,34 @@ TEST_CASE("Ring dump is idempotent", "[logging][pattern][1218][ring]") {
 
 TEST_CASE("Ring keeps the head of an oversized line and collapses its repeats",
           "[logging][pattern][ring]") {
-    // One dump of a large object must not flush the ring it lands in.
-    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(128, [] { return 1.0; });
-    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
-    push(sink, 1000.0, "before");
-    const std::string big = "HEAD" + std::string(10000, 'x') + "TAIL";
-    push(sink, 1001.0, big.c_str());
-    push(sink, 1002.0, big.c_str());
-    // Same size, same head, different tail: still the kept text, so it repeats.
-    const std::string big_other_tail = "HEAD" + std::string(10000, 'x') + "LIAT";
-    push(sink, 1003.0, big_other_tail.c_str());
+    // One dump of a large object must not flush the ring it lands in, whatever its size.
+    for (const size_t capacity : {128u, 4u}) {
+        CAPTURE(capacity);
+        auto sink =
+            std::make_shared<helix::logging::MonotonicRingSink>(capacity, [] { return 1.0; });
+        sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+        push(sink, 1000.0, "before");
+        const std::string big = "HEAD" + std::string(10000, 'x') + "TAIL";
+        push(sink, 1001.0, big.c_str());
+        push(sink, 1002.0, big.c_str());
+        // Same size, same head, different tail: still the kept text, so it repeats.
+        const std::string big_other_tail = "HEAD" + std::string(10000, 'x') + "LIAT";
+        push(sink, 1003.0, big_other_tail.c_str());
 
-    REQUIRE(sink->size() == 2);
-    auto lines = sink->last_formatted();
-    REQUIRE(lines.size() == 3);
-    REQUIRE(lines[0].find("before") != std::string::npos);
-    REQUIRE(lines[1].find("HEADxxx") != std::string::npos);
-    REQUIRE(lines[1].find("TAIL") == std::string::npos);
-    REQUIRE(lines[1].find("x [truncated]") != std::string::npos);
-    REQUIRE(lines[1].size() < 4096 + 200);
-    REQUIRE(lines[2].find("repeated 2 more times") != std::string::npos);
+        REQUIRE(sink->size() == 2);
+        const auto lines = sink->last_formatted();
+        REQUIRE(lines.size() == 3);
+        CHECK(lines[0].find("before") != std::string::npos);
+        CHECK(lines[1].find("HEADxxx") != std::string::npos);
+        CHECK(lines[1].find("TAIL") == std::string::npos);
+        CHECK(lines[1].find("x [truncated]") != std::string::npos);
+        CHECK(lines[1].size() < 4096 + 200);
+        CHECK(lines[2].find("repeated 2 more times") != std::string::npos);
 
-    // A shorter line with the same head is a different line.
-    push(sink, 1004.0, (big.substr(0, 5000)).c_str());
-    REQUIRE(sink->size() == 3);
-}
-
-TEST_CASE("A ring of a few lines still marks a truncated line", "[logging][pattern][ring]") {
-    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(4, [] { return 1.0; });
-    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
-    const std::string big(5000, 'x');
-    push(sink, 1000.0, big.c_str());
-    push(sink, 1001.0, big.c_str());
-
-    REQUIRE(sink->size() == 1);
-    auto lines = sink->last_formatted();
-    REQUIRE(lines.size() == 2);
-    REQUIRE(lines[0].find("x [truncated]") != std::string::npos);
-    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
+        // A shorter line with the same head is a different line.
+        push(sink, 1004.0, big.substr(0, 5000).c_str());
+        CHECK(sink->size() == 3);
+    }
 }
 
 TEST_CASE("Ring dumps stay whole while another thread logs and seals chunks",

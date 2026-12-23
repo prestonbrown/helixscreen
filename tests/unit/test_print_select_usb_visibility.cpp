@@ -1,21 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_select_usb_visibility.cpp
- * @brief Widget-level regression coverage for the Rule #2 fix in
- *        ui_print_select_usb_source.cpp (imperative lv_obj_add_flag/
- *        remove_flag on source_selector -> print_source_usb_present /
- *        print_source_moonraker_usb_access + a bind_flag_if in
- *        print_select_panel.xml).
- *
- * test_metadata_and_usb_symlink.cpp already covers the C++ side (that the
- * class writes the right subjects, mutation-verified). This file builds the
- * real print_select_panel component and reads the real widget's `hidden`
- * flag, so it's the binding itself under test, not just the subject that
- * feeds it.
- */
-
 #include "ui_panel_print_select.h"
 
 #include "../test_fixtures.h"
@@ -56,57 +41,26 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     lv_obj_t* selector = source_selector(panel_obj);
 
-    // print_source_moonraker_usb_access is a process-wide static — another
-    // test case earlier in this binary may have already left it non-default
-    // (print_source_usb_present is reset below via the real on_drive_removed()
-    // API instead, since that's the thing under test). Reset explicitly
-    // rather than assume a pristine default: this test passed in isolation
-    // but failed once run alongside test_metadata_and_usb_symlink.cpp's cases
-    // for exactly this reason.
-    //
-    // check_moonraker_usb_symlink() (the real trigger for this subject) is
-    // private and goes through an async Moonraker file-list call; the
-    // class-level tests in test_metadata_and_usb_symlink.cpp already
-    // mutation-verify that set_moonraker_has_usb_access() writes this exact
-    // subject, so driving the subject directly here isolates the binding
-    // itself, which is what this file is for.
+    // The Moonraker-access subject is process-wide, so it is set here rather than assumed.
+    // The selector shows for a drive that Moonraker cannot already reach by symlink.
     lv_subject_t* access_subject = lv_xml_get_subject(nullptr, "print_source_moonraker_usb_access");
     REQUIRE(access_subject != nullptr);
     lv_subject_set_int(access_subject, 0);
 
-    // 1. Neither a drive present nor Moonraker access -> hidden (the default
-    //    both subjects start at, and the state a fresh boot begins in).
+    auto hidden_after = [&] {
+        process_lvgl(5);
+        return is_hidden(selector);
+    };
     panel.on_usb_drive_removed();
-    process_lvgl(5);
-    REQUIRE(is_hidden(selector));
-
-    // 2. A drive is inserted, no Moonraker access -> visible. Driven through
-    //    the real public entry point a background USB event uses, not a
-    //    direct subject write.
+    CHECK(hidden_after());
     panel.on_usb_drive_inserted();
-    process_lvgl(5);
-    REQUIRE_FALSE(is_hidden(selector));
-
-    // 3. Moonraker gains symlink access while the drive is still present ->
-    //    hidden again, even though the drive never left. This is a compound
-    //    condition: a single bind_flag_if_eq on
-    //    print_source_usb_present alone could never express this branch.
+    CHECK_FALSE(hidden_after());
     lv_subject_set_int(access_subject, 1);
-    process_lvgl(5);
-    REQUIRE(is_hidden(selector));
-
-    // 4. Moonraker access is revoked, drive still present -> visible again.
-    //    The selector needs a path back to visible here.
+    CHECK(hidden_after());
     lv_subject_set_int(access_subject, 0);
-    process_lvgl(5);
-    REQUIRE_FALSE(is_hidden(selector));
-
-    // 5. Drive removed while Moonraker access is also absent (already
-    //    covered by state 1, repeated here to confirm removal from state 4
-    //    lands on the same hidden result rather than some stuck state).
+    CHECK_FALSE(hidden_after());
     panel.on_usb_drive_removed();
-    process_lvgl(5);
-    REQUIRE(is_hidden(selector));
+    CHECK(hidden_after());
 }
 
 TEST_CASE_METHOD(XMLTestFixture,

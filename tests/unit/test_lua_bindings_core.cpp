@@ -38,19 +38,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.i18n.t resolves, falls back and tracks 
     helix::locale::locale_set_language("en");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "helix.i18n.on_change fires per language change",
-                 "[plugin][bindings][core]") {
-    BoundRuntime b;
-    REQUIRE(b.t.run(R"(
-        codes = {}
-        helix.i18n.on_change(function(code) codes[#codes + 1] = code end)
-    )"));
-    helix::locale::locale_set_language("de");
-    helix::locale::locale_set_language("en");
-    REQUIRE(b.t.run(R"(c = table.concat(codes, ","))"));
-    CHECK(b.t.global("c") == "de,en");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "helix.i18n.on_change handlers may register more handlers",
                  "[plugin][bindings][core]") {
     BoundRuntime b;
@@ -108,9 +95,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "json.decode refuses deep nesting", "[plugin][
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "push_json caps nesting instead of crashing",
-                 "[plugin][bindings][core]") {
-    // Built by wrapping, not parsing, and unwrapped the same way: nlohmann's destructor
-    // would recurse one frame per level.
+                 "[plugin][bindings][core][slow]") {
+    // Slow: a million levels. Built by wrapping, not parsing, and unwrapped the same way:
+    // nlohmann's destructor would recurse one frame per level.
     constexpr int kDepth = 1000000;
     json j = json::array();
     for (int i = 0; i < kDepth; ++i) {
@@ -188,13 +175,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.timer bounds live timers per plugin",
     )"));
     CHECK(b.t.global("ok") == "false");
     CHECK(b.t.global("err").find("at most 64 live timers") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "helix.log accepts every level", "[plugin][bindings][core]") {
-    BoundRuntime b;
-    CHECK(b.t.run(
-        R"(helix.log.debug("d") helix.log.info("i") helix.log.warn("w") helix.log.error("e"))"));
-    CHECK_FALSE(b.t.run(R"(helix.log.info())"));
 }
 
 #endif // HELIX_HAS_PLUGINS

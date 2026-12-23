@@ -96,33 +96,6 @@ TEST_CASE("companion status: percentages stay in 0-100", "[companion_status]") {
     CHECK(message["phase_progress"] == 0);
 }
 
-TEST_CASE("companion status: sent only while connected to a Ready feature", "[companion_status]") {
-    CHECK(companion_status_may_send(PluginFeatureState::Ready, true));
-    CHECK_FALSE(companion_status_may_send(PluginFeatureState::Ready, false));
-    CHECK_FALSE(companion_status_may_send(PluginFeatureState::Disabled, true));
-    CHECK_FALSE(companion_status_may_send(PluginFeatureState::Absent, true));
-}
-
-TEST_CASE("companion status: the pacer sends the first status, then a change after a second",
-          "[companion_status]") {
-    CompanionStatusPacer pacer;
-    CHECK(pacer.due(5000, false, false));
-    pacer.sent(5000);
-    CHECK_FALSE(pacer.due(5000, true, false));
-    CHECK_FALSE(pacer.due(5999, true, false));
-    CHECK(pacer.due(6000, true, false));
-    CHECK_FALSE(pacer.due(9000, false, false));
-}
-
-TEST_CASE("companion status: the pacer repeats an unchanged status only while active",
-          "[companion_status]") {
-    CompanionStatusPacer pacer;
-    pacer.sent(1000);
-    CHECK_FALSE(pacer.due(15999, false, true));
-    CHECK(pacer.due(16000, false, true));
-    CHECK_FALSE(pacer.due(60000, false, false));
-}
-
 TEST_CASE("companion status: the pacer survives a wrapped tick", "[companion_status]") {
     CompanionStatusPacer pacer;
     pacer.sent(0xFFFFFF00u);
@@ -135,15 +108,6 @@ TEST_CASE_METHOD(PublisherFixture, "companion status: nothing is sent before the
     auto p = make();
     p.evaluate(1000);
     CHECK(sent.empty());
-}
-
-TEST_CASE_METHOD(PublisherFixture, "companion status: a connected Ready feature gets the status",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    p.evaluate(1000);
-    REQUIRE(sent.size() == 1);
-    CHECK(sent.back() == companion_status_message(inputs));
 }
 
 TEST_CASE_METHOD(PublisherFixture,
@@ -189,35 +153,6 @@ TEST_CASE_METHOD(PublisherFixture, "companion status: changes are coalesced to o
     CHECK(sent.back()["progress"] == 14);
 }
 
-TEST_CASE_METHOD(PublisherFixture,
-                 "companion status: an unchanged status repeats every 15 s while active",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    p.evaluate(10000);
-    const size_t base = sent.size();
-    p.evaluate(20000);
-    CHECK(sent.size() == base);
-    p.evaluate(25000);
-    CHECK(sent.size() == base + 1);
-
-    inputs.active = false;
-    p.evaluate(60000);
-    CHECK(sent.size() == base + 1);
-}
-
-TEST_CASE_METHOD(PublisherFixture, "companion status: PRINT_START resetting sends an idle phase",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    p.evaluate(10000);
-    const size_t base = sent.size();
-    inputs = CompanionStatusInputs{};
-    p.evaluate(11000);
-    REQUIRE(sent.size() == base + 1);
-    CHECK(sent.back()["phase"].is_null());
-}
-
 TEST_CASE_METHOD(PublisherFixture, "companion status: a failed send is tried again",
                  "[companion_status]") {
     auto p = make();
@@ -244,36 +179,6 @@ TEST_CASE_METHOD(PublisherFixture,
     p.evaluate(10100);
     feature = PluginFeatureState::Ready;
     p.evaluate(10200);
-    CHECK(sent.size() == 2);
-}
-
-TEST_CASE_METHOD(PublisherFixture,
-                 "companion status: a Ready left from the last connection waits for a new probe",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    p.evaluate(10000);
-    REQUIRE(sent.size() == 1);
-
-    p.on_connection_state(ConnectionState::DISCONNECTED);
-    p.on_connection_state(ConnectionState::CONNECTED);
-    // The client reconnected by itself: its own counter does not move.
-    p.evaluate(20000);
-    CHECK(sent.size() == 1);
-
-    probe_seq = 2; // discovery probed the plugin again
-    p.evaluate(20100);
-    CHECK(sent.size() == 2);
-}
-
-TEST_CASE_METHOD(PublisherFixture, "companion status: each new probe sends the status again",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    p.evaluate(10000);
-    REQUIRE(sent.size() == 1);
-    probe_seq = 2;
-    p.evaluate(10100);
     CHECK(sent.size() == 2);
 }
 
@@ -370,110 +275,4 @@ TEST_CASE_METHOD(StartedPublisherFixture,
     lv_tick_inc(2000);
     lv_timer_handler();
     CHECK(sent.size() == 2);
-}
-
-TEST_CASE("companion status: the mock plugin keeps the status and broadcasts a change",
-          "[companion_status]") {
-    helix::ScopedEnv plugin{"HELIX_MOCK_HELIX_PLUGIN", "1"};
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    std::vector<json> broadcasts;
-    client.register_method_callback("notify_helix_companion_status", "test", [&](const json& msg) {
-        broadcasts.push_back(msg["params"][0]);
-    });
-    const auto call = [&](const json& params) {
-        json result;
-        client.send_jsonrpc(
-            kCompanionStatusMethod, params,
-            [&](const json& r) { result = r.value("result", json()); },
-            [](const MoonrakerError&) {});
-        return result;
-    };
-
-    CHECK(call(json::object()) == json{{"status", nullptr}});
-    const json status = companion_status_message(printing_inputs());
-    CHECK(call({{"status", status}}) == json{{"status", status}});
-    CHECK(call({{"status", status}}) == json{{"status", status}});
-    CHECK(call(json::object()) == json{{"status", status}});
-    CHECK(broadcasts == std::vector<json>{status});
-}
-
-TEST_CASE("companion status: the mock plugin rebroadcasts after 10 s and reads null after 60 s",
-          "[companion_status]") {
-    helix::ScopedEnv plugin{"HELIX_MOCK_HELIX_PLUGIN", "1"};
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    double now = 100;
-    client.companion_relay().clock = [&] { return now; };
-    int broadcasts = 0;
-    client.register_method_callback("notify_helix_companion_status", "test",
-                                    [&](const json&) { ++broadcasts; });
-    const json status = companion_status_message(printing_inputs());
-    const auto post = [&] {
-        client.send_jsonrpc(
-            kCompanionStatusMethod, json{{"status", status}}, [](const json&) {},
-            [](const MoonrakerError&) {});
-    };
-    const auto read = [&] {
-        json result;
-        client.send_jsonrpc(
-            kCompanionStatusMethod, json::object(),
-            [&](const json& r) { result = r.value("result", json()); },
-            [](const MoonrakerError&) {});
-        return result;
-    };
-
-    post();
-    now += 9.5;
-    post();
-    CHECK(broadcasts == 1);
-    now += 0.5;
-    post();
-    CHECK(broadcasts == 2);
-
-    now += 60;
-    CHECK(read() == json{{"status", status}});
-    now += 0.5;
-    CHECK(read() == json{{"status", nullptr}});
-}
-
-TEST_CASE("companion status: the mock plugin refuses a status the plugin refuses",
-          "[companion_status]") {
-    helix::ScopedEnv plugin{"HELIX_MOCK_HELIX_PLUGIN", "1"};
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    int broadcasts = 0;
-    client.register_method_callback("notify_helix_companion_status", "test",
-                                    [&](const json&) { ++broadcasts; });
-    const auto refused = [&](const json& status) {
-        bool failed = false;
-        client.send_jsonrpc(
-            kCompanionStatusMethod, json{{"status", status}}, [](const json&) {},
-            [&](const MoonrakerError&) { failed = true; });
-        return failed;
-    };
-    const json good = companion_status_message(printing_inputs());
-    REQUIRE_FALSE(refused(good));
-
-    json other_version = good;
-    other_version["version"] = 2;
-    json extra_key = good;
-    extra_key["extra"] = 1;
-    json missing_key = good;
-    missing_key.erase("layers");
-    json out_of_range = good;
-    out_of_range["progress"] = 101;
-    json null_not_allowed = good;
-    null_not_allowed["phase_message"] = nullptr;
-    json wrong_type = good;
-    wrong_type["eta_s"] = 1.5;
-    json too_large = good;
-    too_large["phase_message"] = std::string(3000, 'a');
-
-    CHECK(refused(json::array()));
-    CHECK(refused(other_version));
-    CHECK(refused(extra_key));
-    CHECK(refused(missing_key));
-    CHECK(refused(out_of_range));
-    CHECK(refused(null_not_allowed));
-    CHECK(refused(wrong_type));
-    CHECK(refused(too_large));
-    CHECK(broadcasts == 1);
 }

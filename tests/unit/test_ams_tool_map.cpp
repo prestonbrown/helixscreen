@@ -39,75 +39,70 @@ ToolMapDraft::Rules assign_rules(EndlessSpoolEditability es = EndlessSpoolEditab
 // The draft
 // ---------------------------------------------------------------------------
 
-TEST_CASE("Tool map draft: aiming a tool", "[ams][tool_map]") {
+TEST_CASE("Tool map draft: assign and groups, with undo and reset", "[ams][tool_map]") {
     const ToolMapState live{{0, 1, 2, 3}, {0, 1, 2, 3}};
+    ToolMapDraft draft(live, 4, assign_rules());
 
-    SECTION("assign moves only that tool, and two tools may share a gate") {
-        ToolMapDraft draft(live, 4, assign_rules());
-        CHECK_FALSE(draft.dirty());
-        REQUIRE(draft.assign_tool(2, 0));
-        CHECK(draft.current().tool_to_slot == Ints{0, 1, 0, 3});
-        CHECK(draft.dirty());
-        CHECK(draft.base() == live);
-    }
+    // Refused edits, and one that changes nothing, take no undo step.
+    CHECK_FALSE(draft.assign_tool(1, 1));
+    CHECK_FALSE(draft.assign_tool(4, 0));
+    CHECK_FALSE(draft.assign_tool(0, 4));
+    CHECK_FALSE(draft.assign_tool(-1, 0));
+    CHECK_FALSE(draft.set_runout_partner(0, 0));
+    CHECK_FALSE(draft.set_runout_partner(0, 4));
+    CHECK_FALSE(draft.can_undo());
+    CHECK_FALSE(draft.dirty());
 
-    SECTION("swap hands the lane's tool to the lane the first tool left") {
-        ToolMapDraft draft(live, 4, {ToolRemapShape::Swap, true, EndlessSpoolEditability::PerSlot});
-        REQUIRE(draft.assign_tool(0, 2));
-        CHECK(draft.current().tool_to_slot == Ints{2, 1, 0, 3});
-    }
+    // Two tools may share a gate; only the aimed tool moves.
+    REQUIRE(draft.assign_tool(2, 0));
+    CHECK(draft.current().tool_to_slot == Ints{0, 1, 0, 3});
+    CHECK(draft.dirty());
+    CHECK(draft.base() == live);
 
-    SECTION("aiming a tool where it already is takes no undo step") {
-        ToolMapDraft draft(live, 4, assign_rules());
-        CHECK_FALSE(draft.assign_tool(1, 1));
-        CHECK_FALSE(draft.can_undo());
-    }
+    REQUIRE(draft.set_runout_partner(3, 1));
+    CHECK(draft.current().endless_spool == Ints{0, 1, 2, 1});
+    // Gate 3 stays where it was, now alone, named by its own index.
+    REQUIRE(draft.set_runout_partner(1, 0));
+    CHECK(draft.current().endless_spool == Ints{0, 0, 2, 3});
 
-    SECTION("out of range and read-only tools are refused") {
-        ToolMapDraft draft(live, 4, assign_rules());
-        CHECK_FALSE(draft.assign_tool(4, 0));
-        CHECK_FALSE(draft.assign_tool(0, 4));
-        CHECK_FALSE(draft.assign_tool(-1, 0));
+    // Splitting out a group's lowest gate renames the rest by their lowest.
+    ToolMapDraft split({{0, 1, 2, 3}, {0, 0, 0, 3}}, 4, assign_rules());
+    REQUIRE(split.set_runout_partner(0, -1));
+    CHECK(split.current().endless_spool == Ints{0, 1, 1, 3});
 
-        ToolMapDraft read_only(live, 4,
-                               {ToolRemapShape::Assign, false, EndlessSpoolEditability::Group});
-        CHECK_FALSE(read_only.assign_tool(0, 1));
-        CHECK(read_only.current() == live);
-    }
+    ToolMapDraft read_only(live, 4,
+                           {ToolRemapShape::Assign, false, EndlessSpoolEditability::ReadOnly});
+    CHECK_FALSE(read_only.assign_tool(0, 1));
+    CHECK_FALSE(read_only.set_runout_partner(0, 1));
+    CHECK(read_only.current() == live);
+
+    // Reset stages the defaults, canonical, as one step.
+    ToolMapDraft undone({{1, 0, 2, 3}, {0, 0, 2, 3}}, 4, assign_rules());
+    const ToolMapState start = undone.current();
+    REQUIRE(undone.assign_tool(3, 2));
+    const ToolMapState edited = undone.current();
+    REQUIRE(undone.stage({{0, 1, 2, 3}, {5, 5, 7, 7}}));
+    CHECK(undone.current() == ToolMapState{{0, 1, 2, 3}, {0, 0, 2, 2}});
+    REQUIRE(undone.undo());
+    CHECK(undone.current() == edited);
+    REQUIRE(undone.undo());
+    CHECK(undone.current() == start);
+    CHECK_FALSE(undone.undo());
+    CHECK_FALSE(undone.dirty());
+
+    // Editing back to the base is clean, though undo remains.
+    REQUIRE(undone.assign_tool(3, 2));
+    REQUIRE(undone.assign_tool(3, 3));
+    CHECK_FALSE(undone.dirty());
+    CHECK(undone.can_undo());
+
+    // Defaults of the wrong size leave that half alone.
+    REQUIRE(undone.stage({{0, 1, 2}, {0, 1, 2, 3}}));
+    CHECK(undone.current().tool_to_slot == start.tool_to_slot);
+    CHECK(undone.current().endless_spool == Ints{0, 1, 2, 3});
 }
 
-TEST_CASE("Tool map draft: endless spool groups", "[ams][tool_map]") {
-    SECTION("joining a group takes the partner's group") {
-        ToolMapDraft draft({{0, 1, 2, 3}, {0, 1, 2, 3}}, 4, assign_rules());
-        REQUIRE(draft.set_runout_partner(3, 1));
-        CHECK(draft.current().endless_spool == Ints{0, 1, 2, 1});
-    }
-
-    SECTION("moving a gate leaves its old partners together") {
-        ToolMapDraft draft({{0, 1, 2, 3}, {0, 1, 2, 1}}, 4, assign_rules());
-        REQUIRE(draft.set_runout_partner(1, 0));
-        // Gate 3 stays where it was, now alone, named by its own index.
-        CHECK(draft.current().endless_spool == Ints{0, 0, 2, 3});
-    }
-
-    SECTION("splitting out a group's lowest gate renames the rest by their lowest") {
-        ToolMapDraft draft({{0, 1, 2, 3}, {0, 0, 0, 3}}, 4, assign_rules());
-        REQUIRE(draft.set_runout_partner(0, -1));
-        CHECK(draft.current().endless_spool == Ints{0, 1, 1, 3});
-    }
-
-    SECTION("a gate cannot partner itself; read-only refuses") {
-        ToolMapDraft draft({{0, 1}, {0, 1}}, 2, assign_rules());
-        CHECK_FALSE(draft.set_runout_partner(0, 0));
-        CHECK_FALSE(draft.set_runout_partner(0, 2));
-
-        ToolMapDraft read_only({{0, 1}, {0, 1}}, 2,
-                               assign_rules(EndlessSpoolEditability::ReadOnly));
-        CHECK_FALSE(read_only.set_runout_partner(0, 1));
-    }
-}
-
-TEST_CASE("Tool map draft: per-slot backups", "[ams][tool_map]") {
+TEST_CASE("Tool map draft: swap shape with per-slot backups", "[ams][tool_map]") {
     ToolMapDraft draft({{0, 1, 2}, {-1, -1, -1}}, 3,
                        {ToolRemapShape::Swap, true, EndlessSpoolEditability::PerSlot});
     REQUIRE(draft.set_runout_partner(0, 2));
@@ -115,38 +110,10 @@ TEST_CASE("Tool map draft: per-slot backups", "[ams][tool_map]") {
     REQUIRE(draft.set_runout_partner(0, -1));
     CHECK(draft.current().endless_spool == Ints{-1, -1, -1});
     CHECK_FALSE(draft.dirty());
-}
 
-TEST_CASE("Tool map draft: undo and reset", "[ams][tool_map]") {
-    const ToolMapState live{{1, 0, 2, 3}, {0, 0, 2, 3}};
-    ToolMapDraft draft(live, 4, assign_rules());
-
-    REQUIRE(draft.assign_tool(3, 2));
-    const ToolMapState after_edit = draft.current();
-
-    SECTION("reset stages the defaults, canonical, as one step") {
-        REQUIRE(draft.stage({{0, 1, 2, 3}, {5, 5, 7, 7}}));
-        CHECK(draft.current() == ToolMapState{{0, 1, 2, 3}, {0, 0, 2, 2}});
-
-        REQUIRE(draft.undo());
-        CHECK(draft.current() == after_edit);
-        REQUIRE(draft.undo());
-        CHECK(draft.current() == live);
-        CHECK_FALSE(draft.undo());
-        CHECK_FALSE(draft.dirty());
-    }
-
-    SECTION("defaults of the wrong size leave that half alone") {
-        REQUIRE(draft.stage({{0, 1, 2}, {0, 1, 2, 3}}));
-        CHECK(draft.current().tool_to_slot == after_edit.tool_to_slot);
-        CHECK(draft.current().endless_spool == Ints{0, 1, 2, 3});
-    }
-
-    SECTION("editing back to the base is clean, though undo remains") {
-        REQUIRE(draft.assign_tool(3, 3));
-        CHECK_FALSE(draft.dirty());
-        CHECK(draft.can_undo());
-    }
+    // A swap hands the lane's tool to the lane the first tool left.
+    REQUIRE(draft.assign_tool(0, 2));
+    CHECK(draft.current().tool_to_slot == Ints{2, 1, 0});
 }
 
 TEST_CASE("Tool map: canonical groups and the per-slot vector", "[ams][tool_map]") {

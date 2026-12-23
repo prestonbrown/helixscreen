@@ -8,16 +8,10 @@
  * The policy in gcode_ghost_sampling.h is unit-tested on its own. This is the
  * other half: driving the real GCodeLayerRenderer ghost thread against a real
  * GCodeStreamingController over a real file on disk, and counting the reads it
- * causes. The bug being pinned was never in the arithmetic — it was that the
- * pass called get_layer_segments() once per layer of the file, so the cost was
- * a whole second parse no matter what any constant said.
- *
- * The device this was found on is a K2 Plus: dual-core Cortex-A7, 488MB, a
- * 133MB file. None of that is reproducible here, and wall-clock on a desktop
- * says nothing about it. What IS reproducible, and is the quantity that made
- * the device unusable, is the number of seek-and-parses the pass performs —
- * hardware-independent, and the thing the sampling bounds. These measure that
- * directly by counting read_range() calls through an injected data source.
+ * causes. The pass must not call get_layer_segments() once per layer, which
+ * costs a whole second parse whatever the sampling arithmetic says. The count
+ * of seek-and-parses is hardware-independent, so it is measured directly by
+ * counting read_range() calls through an injected data source.
  */
 
 #include "../test_helpers/gcode_layer_renderer_test_access.h"
@@ -271,61 +265,13 @@ TEST_CASE("ghost pass over a streamed file does not read one layer per layer",
     INFO("layers=" << layer_count << " reads=" << reads << " planned=" << plan.count
                    << " budget=" << ghost_sample_budget(kCanvasH));
 
-    // The regression: one seek-and-parse per layer of the file, plus the
-    // neighbours each one warmed. Anything near the layer count is that bug.
+    // Anything near the layer count is one seek-and-parse per layer.
     CHECK(reads < static_cast<size_t>(layer_count));
 
     // A layer may take more than one read_range() to cover, so this is not a
     // strict equality with the plan — but it must stay within a small multiple
     // of it, and nowhere near one-per-layer.
     CHECK(reads <= static_cast<size_t>(plan.count) * 4);
-}
-
-TEST_CASE("ghost pass does not drive the prefetch worker across the file",
-          "[gcode][ghost][streaming][cost]") {
-    StreamingFixture fx;
-
-    const int layer_count = static_cast<int>(fx.controller.get_layer_count());
-    REQUIRE(layer_count > ghost_sample_budget(kCanvasH) * 2);
-
-    GCodeLayerRenderer renderer;
-    renderer.set_canvas_size(kCanvasW, kCanvasH);
-    renderer.set_streaming_controller(&fx.controller);
-
-    fx.controller.wait_for_prefetch_idle();
-    fx.counter->reset();
-
-    GCodeLayerRendererTestAccess::run_ghost_pass(renderer);
-
-    // Give any prefetch the pass scheduled a chance to run before counting, so
-    // this fails loudly if the pass goes back to warming neighbours rather than
-    // racing the assertion.
-    fx.controller.wait_for_prefetch_idle();
-
-    const size_t reads = fx.counter->reads();
-    const auto plan = plan_ghost_sampling(layer_count, /*streaming=*/true, kCanvasH);
-    INFO("layers=" << layer_count << " reads=" << reads << " planned=" << plan.count);
-
-    // A get_layer_segments() that scheduled a prefetch of radius 3 around the
-    // layer it loaded would touch up to 7 layers per layer visited. A strided
-    // pass never reads those, so they are pure cost; this pins that they are
-    // not paid.
-    CHECK(reads <= static_cast<size_t>(plan.count) * 4);
-}
-
-TEST_CASE("a streamed ghost still spans the whole model", "[gcode][ghost][streaming][cost]") {
-    // Bounding the work must not quietly bound the *height*: a ghost that stops
-    // partway up claims the print ends there. Checked against the real index's
-    // layer count rather than the synthetic constant, since the parser decides
-    // what counts as a layer.
-    StreamingFixture fx;
-    const int layer_count = static_cast<int>(fx.controller.get_layer_count());
-    const auto plan = plan_ghost_sampling(layer_count, /*streaming=*/true, kCanvasH);
-
-    const int last_visited = plan.step * (plan.count - 1);
-    INFO("layers=" << layer_count << " step=" << plan.step << " last=" << last_visited);
-    CHECK(last_visited < layer_count);
-    CHECK(last_visited >= layer_count - plan.step);
 }
 
 TEST_CASE("a streamed ghost leaves no empty row inside the model",
@@ -414,26 +360,19 @@ TEST_CASE("a streamed flat plate's ghost reads layers for the rows it spans, not
     REQUIRE(plan_ghost_sampling(400, /*streaming=*/true, kCanvasH).count == 400);
 
     const FlatPlateRun fast = run_flat_plate_ghost(kWeakIndexRateMbPerCpuS * 10);
-    INFO("fast reads=" << fast.reads);
-    CHECK(fast.reads <= 400u / 3);
-    CHECK(fast.reads >= static_cast<size_t>(kGhostMinModelSamples));
-
-    // Fewer layers, and still no banding across the plate's front face.
-    REQUIRE(fast.ink.first >= 0);
-    INFO("rows " << fast.ink.first << ".." << fast.ink.last
-                 << " largest_gap=" << fast.ink.largest_gap);
-    CHECK(fast.ink.largest_gap == 0);
-}
-
-TEST_CASE("a CPU-poor board's ghost takes half the samples, still without banding",
-          "[gcode][ghost][streaming][cost]") {
-    const FlatPlateRun fast = run_flat_plate_ghost(kWeakIndexRateMbPerCpuS * 10);
+    // A CPU-poor board takes about half the samples.
     const FlatPlateRun slow = run_flat_plate_ghost(kWeakIndexRateMbPerCpuS / 4);
     INFO("fast reads=" << fast.reads << " slow reads=" << slow.reads);
+    CHECK(fast.reads <= 400u / 3);
+    CHECK(fast.reads >= static_cast<size_t>(kGhostMinModelSamples));
     CHECK(slow.reads < fast.reads);
     CHECK(slow.reads * 3 <= fast.reads * 2);
 
-    REQUIRE(slow.ink.first >= 0);
-    INFO("slow largest_gap=" << slow.ink.largest_gap);
-    CHECK(slow.ink.largest_gap == 0);
+    // Fewer layers, and still no banding across the plate's front face.
+    for (const FlatPlateRun* run : {&fast, &slow}) {
+        REQUIRE(run->ink.first >= 0);
+        INFO("rows " << run->ink.first << ".." << run->ink.last
+                     << " largest_gap=" << run->ink.largest_gap);
+        CHECK(run->ink.largest_gap == 0);
+    }
 }

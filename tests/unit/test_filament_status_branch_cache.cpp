@@ -1,29 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_status_branch_cache.cpp
- * @brief update_status() may skip re-rendering an arm, but never a CHANGED arm;
- *        and the nozzle current/target text renders an unset target as "—".
- *
- * update_status() runs off the chamber-temperature observer, so it fires several
- * times a second for as long as the app is up — panel on screen or not. Two of
- * its arms render a constant string, and re-rendering those costs a
- * lv_translation_get(), which is a linear scan of the whole translation table,
- * plus two imperative icon writes. It now remembers which arm it last rendered
- * and returns early when a constant arm repeats.
- *
- * The failure that buys is a stuck status line: a cache is only safe if every
- * arm records itself. Miss one, and the next return to a constant arm early-outs
- * against a stale marker and the panel keeps showing the arm it left. The
- * interpolating arms are the easy ones to forget, because they return early and
- * never reach the bottom of the function.
- *
- * Reported shape (a Kalico Voron with min_extrude_temp: 10):
- * that printer sits in the Ready arm permanently, so the constant arm is the
- * steady state rather than a transient — 10,103 of the 13,310 lines the bundle
- * shipped were the one warning this lookup emitted.
- */
+// FilamentPanel::update_status() may skip re-rendering a constant arm, but never a changed one,
+// so every arm records itself; the interpolating arms return early and are the easy ones to
+// miss. An unset nozzle target renders as a dash.
 
 #include "ui_panel_filament.h"
 

@@ -131,86 +131,63 @@ TEST_CASE("live_sweep_target is the one gate", "[sweep_preview][target]") {
 TEST_CASE("layout_preview places points on the chart's axis", "[sweep_preview][target]") {
     const auto points = ramp_points();
 
-    SECTION("XYZ over the sweep's own range") {
-        const auto s = layout_preview(points, SweepColumn::XYZ, 5.0f, 135.0f);
-        REQUIRE(s.freqs.size() == 131);
-        REQUIRE(s.amps.size() == 131);
-        CHECK(s.freqs.front() == 5.0f);
-        CHECK(s.freqs.back() == 135.0f);
+    struct Row {
+        const char* name;
+        SweepColumn column;
+        float from, to;
+        size_t slots;
+        float per_hz; // the column's value at frequency f is per_hz * f
+    };
+    const Row rows[] = {
+        {"XYZ over the sweep's own range", SweepColumn::XYZ, 5.0f, 135.0f, 131, 3.0f},
+        {"the Y column", SweepColumn::Y, 5.0f, 135.0f, 131, 2.0f},
+        {"an off-grid axis takes the nearest point", SweepColumn::X, 5.2f, 134.2f, 130, 1.0f},
+        {"a slot halfway between two points takes the lower", SweepColumn::X, 5.5f, 135.5f, 131,
+         1.0f},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto s = layout_preview(points, row.column, row.from, row.to);
+        REQUIRE(s.freqs.size() == row.slots);
+        REQUIRE(s.amps.size() == row.slots);
         for (size_t i = 0; i < s.amps.size(); ++i) {
-            INFO(i);
-            CHECK(s.amps[i] == 3.0f * static_cast<float>(5 + i));
+            CAPTURE(i);
+            CHECK(s.freqs[i] == Catch::Approx(row.from + static_cast<float>(i)));
+            CHECK(s.amps[i] == row.per_hz * static_cast<float>(5 + i));
         }
-        CHECK(s.max_amp == 405.0f);
+        CHECK(s.max_amp == row.per_hz * static_cast<float>(4 + row.slots));
     }
+    CHECK(layout_preview(points, SweepColumn::X, 5.6f, 134.6f).amps.at(0) == 6.0f);
 
-    SECTION("X over a wider axis leaves NaN where nothing was swept") {
-        const auto s = layout_preview(points, SweepColumn::X, 0.0f, 200.0f);
-        REQUIRE(s.amps.size() == 201);
-        for (size_t i = 0; i < 5; ++i) {
-            CHECK(std::isnan(s.amps[i]));
-        }
-        CHECK(s.amps[5] == 5.0f);
-        CHECK(s.amps[135] == 135.0f);
-        for (size_t i = 136; i <= 200; ++i) {
-            CHECK(std::isnan(s.amps[i]));
-        }
-        CHECK(s.max_amp == 135.0f);
+    // Over a wider axis, what was not swept is NaN.
+    const auto wide = layout_preview(points, SweepColumn::X, 0.0f, 200.0f);
+    REQUIRE(wide.amps.size() == 201);
+    for (size_t i = 0; i < wide.amps.size(); ++i) {
+        CAPTURE(i);
+        CHECK(std::isnan(wide.amps[i]) == (i < 5 || i > 135));
     }
+    CHECK(wide.amps[5] == 5.0f);
+    CHECK(wide.amps[135] == 135.0f);
+    CHECK(wide.max_amp == 135.0f);
 
-    SECTION("an off-grid axis takes the nearest point") {
-        const auto a = layout_preview(points, SweepColumn::X, 5.2f, 134.2f);
-        REQUIRE(a.amps.size() == 130);
-        for (size_t i = 0; i < a.amps.size(); ++i) {
-            INFO(i);
-            CHECK(a.amps[i] == static_cast<float>(5 + i));
-        }
-        const auto b = layout_preview(points, SweepColumn::X, 5.6f, 134.6f);
-        REQUIRE_FALSE(b.amps.empty());
-        CHECK(b.amps[0] == 6.0f);
+    auto with_gap = points;
+    with_gap[10].clean = false; // 15 Hz
+    const auto gap = layout_preview(with_gap, SweepColumn::XYZ, 5.0f, 135.0f);
+    REQUIRE(gap.amps.size() == 131);
+    CHECK(std::isnan(gap.amps[10]));
+    CHECK(gap.amps[9] == 42.0f);
+    CHECK(gap.amps[11] == 48.0f);
+
+    const auto empty = layout_preview({}, SweepColumn::XYZ, 5.0f, 135.0f);
+    REQUIRE(empty.amps.size() == 131);
+    for (float a : empty.amps) {
+        CHECK(std::isnan(a));
     }
-
-    SECTION("a slot exactly between two points takes the lower one") {
-        const auto s = layout_preview(points, SweepColumn::X, 5.5f, 135.5f);
-        REQUIRE(s.amps.size() == 131);
-        for (size_t i = 0; i < s.amps.size(); ++i) {
-            INFO(i);
-            CHECK(s.amps[i] == static_cast<float>(5 + i));
-        }
-    }
-
-    SECTION("an unclean point is a gap") {
-        auto with_gap = points;
-        with_gap[10].clean = false; // 15 Hz
-        const auto s = layout_preview(with_gap, SweepColumn::XYZ, 5.0f, 135.0f);
-        REQUIRE(s.amps.size() == 131);
-        CHECK(std::isnan(s.amps[10]));
-        CHECK(s.amps[9] == 42.0f);
-        CHECK(s.amps[11] == 48.0f);
-    }
-
-    SECTION("the Y column") {
-        const auto s = layout_preview(points, SweepColumn::Y, 5.0f, 135.0f);
-        REQUIRE(s.amps.size() == 131);
-        for (size_t i = 0; i < s.amps.size(); ++i) {
-            INFO(i);
-            CHECK(s.amps[i] == 2.0f * static_cast<float>(5 + i));
-        }
-    }
-
-    SECTION("no points, or no axis") {
-        const auto empty = layout_preview({}, SweepColumn::XYZ, 5.0f, 135.0f);
-        REQUIRE(empty.amps.size() == 131);
-        for (float a : empty.amps) {
-            CHECK(std::isnan(a));
-        }
-        CHECK(empty.max_amp == 0.0f);
-
-        CHECK(layout_preview(points, SweepColumn::XYZ, 135.0f, 135.0f).amps.empty());
-        CHECK(layout_preview(points, SweepColumn::XYZ, 135.0f, 5.0f).freqs.empty());
-        CHECK(layout_preview(points, SweepColumn::XYZ, NAN, 135.0f).amps.empty());
-        CHECK(layout_preview(points, SweepColumn::XYZ, 5.0f, INFINITY).amps.empty());
-    }
+    CHECK(empty.max_amp == 0.0f);
+    CHECK(layout_preview(points, SweepColumn::XYZ, 135.0f, 135.0f).amps.empty());
+    CHECK(layout_preview(points, SweepColumn::XYZ, 135.0f, 5.0f).freqs.empty());
+    CHECK(layout_preview(points, SweepColumn::XYZ, NAN, 135.0f).amps.empty());
+    CHECK(layout_preview(points, SweepColumn::XYZ, 5.0f, INFINITY).amps.empty());
 }
 
 TEST_CASE("parse_klippy_uds_address reads /server/config", "[sweep_preview][target]") {

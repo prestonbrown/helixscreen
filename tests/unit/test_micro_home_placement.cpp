@@ -41,6 +41,8 @@
 #include "theme_manager.h"
 #include "tool_state.h"
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -169,10 +171,9 @@ const AuthoredAnchor kMicroAnchors[] = {
     {"temp_graph",       8,  4,  4, 4},
 };
 
-/// The medium table's fixed anchors: 800x480 is the regression guard for the
-/// larger tiers, where the whole-cell floor does not apply and placement is
-/// already correct. Tracks (4,2) to (7,3) are the spool slot, whose occupants
-/// depend on the printer's capabilities, so the test checks them separately.
+/// The medium table's fixed anchors, for the larger tiers, where the whole-cell
+/// floor does not apply. Tracks (4,2) to (7,3) are the spool slot: with no AMS,
+/// a filament sensor and an LED it takes filament beside the graph, then led.
 const AuthoredAnchor kMediumAnchors[] = {
     {"printer_image",    0, 0, 4, 4},
     {"temperature",      4, 0, 2, 2},
@@ -181,6 +182,8 @@ const AuthoredAnchor kMediumAnchors[] = {
     {"notifications",   10, 0, 2, 2},
     {"temp_graph",       8, 2, 4, 6},
     {"print_status",     0, 4, 8, 4},
+    {"filament",         6, 2, 2, 2},
+    {"led",              4, 2, 2, 2},
 };
 
 /// The micro@8x6 table's fixed anchors. Tracks (4,0) to (5,1) are the readout
@@ -191,18 +194,48 @@ const AuthoredAnchor kMicro8x6Anchors[] = {
     {"notifications",   6, 0, 2, 2},
     {"print_status",    0, 2, 8, 4},
 };
+
+/// One shipping geometry. content_w x content_h is the home content box measured
+/// at that panel resolution.
+struct PlacementRow {
+    const char* panel_id;
+    int screen_w, screen_h;
+    UiBreakpoint tier;
+    int content_w, content_h;
+    int cols, rows;
+    /// A track is below the micro tier's 34px nominal target, the condition the
+    /// whole-cell floor must measure rather than assume.
+    bool below_nominal;
+    const AuthoredAnchor* first;
+    const AuthoredAnchor* last;
+    /// Widgets this grid must not seat.
+    std::vector<const char*> absent;
+};
+
+const PlacementRow kRows[] = {
+    {"test_micro_home_480", 480, 272, UiBreakpoint::Micro, 430, 264, 12, 8, true,
+     std::begin(kMicroAnchors), std::end(kMicroAnchors), {}},
+    // The table switches these off here: auto-placement has no free track for them.
+    {"test_micro_home_320", 320, 240, UiBreakpoint::Micro, 270, 232, 8, 6, true,
+     std::begin(kMicro8x6Anchors), std::end(kMicro8x6Anchors), {"printer_image", "fan_stack"}},
+    {"test_medium_home_800", 800, 480, UiBreakpoint::Medium, 710, 466, 12, 8, false,
+     std::begin(kMediumAnchors), std::end(kMediumAnchors), {"ams"}},
+};
 // clang-format on
 
-TEST_CASE_METHOD(DefaultPlacementFixture, "micro default layout lands exactly at 480x272",
+TEST_CASE_METHOD(DefaultPlacementFixture, "The default home layout lands at its authored cells",
                  "[micro_home][panel_widget_manager]") {
+    const PlacementRow& row = kRows[GENERATE(0, 1, 2)];
+    CAPTURE(row.screen_w, row.screen_h);
+
     lv_display_t* disp = lv_display_get_default();
     REQUIRE(disp != nullptr);
-    ScopedResolution res(disp, 480, 272);
+    ScopedResolution res(disp, row.screen_w, row.screen_h);
     theme_manager_refresh_layout_constants(disp);
 
     lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
     REQUIRE(bp_subj != nullptr);
-    REQUIRE(lv_subject_get_int(bp_subj) == static_cast<int>(UiBreakpoint::Micro));
+    REQUIRE(lv_subject_get_int(bp_subj) == static_cast<int>(row.tier));
     REQUIRE(helix::GridLayout::gutter_px() > 0);
     require_font_tokens_distinct();
 
@@ -210,19 +243,17 @@ TEST_CASE_METHOD(DefaultPlacementFixture, "micro default layout lands exactly at
     PanelWidgetManager::instance().init_widget_subjects();
     seed_topology();
 
-    // The measured home content box at 480x272 (kShipping in
-    // test_widget_content_fits.cpp): a 12x8 grid with 34.0x31.25px tracks;
-    // the row track sits below the micro tier's 34px nominal target, which is
-    // the condition the whole-cell floor must measure, not assume.
-    lv_obj_t* container = make_grid_container(430, 264);
-    const GridDimensions dims = GridLayout::get_dimensions(UiBreakpoint::Micro, 430, 264);
-    REQUIRE(dims.cols == 12);
-    REQUIRE(dims.rows == 8);
-    const CellMetrics tracks = grid_cell_metrics(430, 264, dims.cols, dims.rows, 2);
-    REQUIRE(tracks.cell_h < 34.0f);
+    lv_obj_t* container = make_grid_container(row.content_w, row.content_h);
+    const GridDimensions dims = GridLayout::get_dimensions(row.tier, row.content_w, row.content_h);
+    REQUIRE(dims.cols == row.cols);
+    REQUIRE(dims.rows == row.rows);
+    if (row.below_nominal) {
+        const CellMetrics tracks =
+            grid_cell_metrics(row.content_w, row.content_h, dims.cols, dims.rows, 2);
+        REQUIRE(std::min(tracks.cell_w, tracks.cell_h) < 34.0f);
+    }
 
-    // The spool slot's occupants follow the capability subjects: no AMS
-    // (seed_topology()), a filament sensor and an LED.
+    // The slot occupants follow the capability subjects, so pin every one.
     helix::test::ScopedIntSubject dryer("home_dryer_available", 0);
     helix::test::ScopedIntSubject chamber("printer_has_chamber", 0);
     helix::test::ScopedIntSubject enclosed("printer_is_enclosed", 0);
@@ -230,110 +261,19 @@ TEST_CASE_METHOD(DefaultPlacementFixture, "micro default layout lands exactly at
     helix::test::ScopedIntSubject fil("filament_sensor_count", 1);
     helix::test::ScopedIntSubject spoolman("printer_has_spoolman", 0);
 
-    populate_fresh_defaults("test_micro_home_480", container);
+    populate_fresh_defaults(row.panel_id, container);
     lv_obj_update_layout(container);
     REQUIRE(grid_count_tracks(lv_obj_get_style_grid_column_dsc_array(container, LV_PART_MAIN)) ==
-            12);
+            row.cols);
 
-    for (const auto& a : kMicroAnchors) {
-        check_anchor(container, a);
+    for (const AuthoredAnchor* a = row.first; a != row.last; ++a) {
+        CAPTURE(a->id);
+        check_anchor(container, *a);
     }
-
-    PanelWidgetManager::instance().clear_panel_config("test_micro_home_480");
-}
-
-TEST_CASE_METHOD(DefaultPlacementFixture, "micro default layout lands exactly at 320x240",
-                 "[micro_home][panel_widget_manager]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    ScopedResolution res(disp, 320, 240);
-    theme_manager_refresh_layout_constants(disp);
-
-    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
-    REQUIRE(bp_subj != nullptr);
-    REQUIRE(lv_subject_get_int(bp_subj) == static_cast<int>(UiBreakpoint::Micro));
-    REQUIRE(helix::GridLayout::gutter_px() > 0);
-    require_font_tokens_distinct();
-
-    TestModeGuard test_mode_guard(get_runtime_config());
-    PanelWidgetManager::instance().init_widget_subjects();
-    seed_topology();
-
-    // Measured home content box at 320x240 (read off a live instance's
-    // "[PanelWidgetManager] Grid layout" line): an 8x6 grid with 32x37px
-    // tracks. The row axis has room to spare; the 32px column track is what
-    // the floor must measure here.
-    lv_obj_t* container = make_grid_container(270, 232);
-    const GridDimensions dims = GridLayout::get_dimensions(UiBreakpoint::Micro, 270, 232);
-    REQUIRE(dims.cols == 8);
-    REQUIRE(dims.rows == 6);
-    const CellMetrics tracks = grid_cell_metrics(270, 232, dims.cols, dims.rows, 2);
-    REQUIRE(tracks.cell_w < 34.0f);
-
-    populate_fresh_defaults("test_micro_home_320", container);
-    lv_obj_update_layout(container);
-    REQUIRE(grid_count_tracks(lv_obj_get_style_grid_column_dsc_array(container, LV_PART_MAIN)) ==
-            8);
-
-    for (const auto& a : kMicro8x6Anchors) {
-        check_anchor(container, a);
-    }
-
-    // The table switches these off on this grid rather than leaving them to
-    // auto-placement, which has no free track to give them.
-    for (const char* id : {"printer_image", "fan_stack"}) {
-        INFO("widget '" << id << "' placed on a full grid");
+    for (const char* id : row.absent) {
+        INFO("widget '" << id << "' placed");
         CHECK(lv_obj_find_by_name(container, id) == nullptr);
     }
 
-    PanelWidgetManager::instance().clear_panel_config("test_micro_home_320");
-}
-
-TEST_CASE_METHOD(DefaultPlacementFixture, "medium default layout is unchanged at 800x480",
-                 "[micro_home][panel_widget_manager]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    ScopedResolution res(disp, 800, 480);
-    theme_manager_refresh_layout_constants(disp);
-
-    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
-    REQUIRE(bp_subj != nullptr);
-    REQUIRE(lv_subject_get_int(bp_subj) == static_cast<int>(UiBreakpoint::Medium));
-    REQUIRE(helix::GridLayout::gutter_px() > 0);
-    require_font_tokens_distinct();
-
-    TestModeGuard test_mode_guard(get_runtime_config());
-    PanelWidgetManager::instance().init_widget_subjects();
-    seed_topology();
-
-    // The measured home content box at 800x480 (kShipping): a 12x8 grid.
-    lv_obj_t* container = make_grid_container(710, 466);
-    const GridDimensions dims = GridLayout::get_dimensions(UiBreakpoint::Medium, 710, 466);
-    REQUIRE(dims.cols == 12);
-    REQUIRE(dims.rows == 8);
-
-    // The spool slot's occupants follow the capability subjects, so pin every
-    // one it consults: with ams_slot_count at 0 (seed_topology()) it takes its
-    // second alternative, filament in the cell beside the graph, then led.
-    helix::test::ScopedIntSubject dryer("home_dryer_available", 0);
-    helix::test::ScopedIntSubject chamber("printer_has_chamber", 0);
-    helix::test::ScopedIntSubject enclosed("printer_is_enclosed", 0);
-    helix::test::ScopedIntSubject led("led_controllable", 1);
-    helix::test::ScopedIntSubject fil("filament_sensor_count", 1);
-    helix::test::ScopedIntSubject spoolman("printer_has_spoolman", 0);
-
-    populate_fresh_defaults("test_medium_home_800", container);
-    lv_obj_update_layout(container);
-    REQUIRE(grid_count_tracks(lv_obj_get_style_grid_column_dsc_array(container, LV_PART_MAIN)) ==
-            12);
-
-    for (const auto& a : kMediumAnchors) {
-        check_anchor(container, a);
-    }
-
-    CHECK(lv_obj_find_by_name(container, "ams") == nullptr);
-    check_anchor(container, {"filament", 6, 2, 2, 2});
-    check_anchor(container, {"led", 4, 2, 2, 2});
-
-    PanelWidgetManager::instance().clear_panel_config("test_medium_home_800");
+    PanelWidgetManager::instance().clear_panel_config(row.panel_id);
 }

@@ -29,14 +29,6 @@ using Access = WizardWifiStepTestAccess;
 
 namespace {
 
-/// Simulates a user tap on a dialog's backdrop, the dismissal route that
-/// reaches Modal::hide() without passing through hide_password_modal().
-void tap_backdrop(lv_obj_t* dialog) {
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
-}
-
 /// A step with its subjects live, which show_password_modal() writes the SSID
 /// into before building the dialog.
 class WizardWifiModalFixture : public LVGLUITestFixture {
@@ -57,49 +49,29 @@ class WizardWifiModalFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(WizardWifiModalFixture,
-                 "A backdrop tap on the password modal clears the step's cached pointer",
+                 "Closing the password modal clears the step's cached pointer",
                  "[wizard][wifi][modal_lifetime][1579]") {
+    enum class Close { BackdropTap, Escape, Page };
+    const Close close = GENERATE(Close::BackdropTap, Close::Escape, Close::Page);
+    CAPTURE(static_cast<int>(close));
     WizardWifiStep& s = step();
 
     s.show_password_modal("TestNetwork");
     lv_obj_t* dialog = Access::password_modal(s);
     REQUIRE(dialog != nullptr);
 
-    tap_backdrop(dialog);
+    if (close == Close::Page) {
+        s.hide_password_modal();
+    } else {
+        lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
+        REQUIRE(backdrop != nullptr);
+        uint32_t key = LV_KEY_ESC;
+        lv_obj_send_event(backdrop, close == Close::Escape ? LV_EVENT_KEY : LV_EVENT_CLICKED,
+                          close == Close::Escape ? &key : nullptr);
+    }
     process_lvgl(50);
 
     // The in-flight connect callback null-checks this before walking it.
-    REQUIRE(Access::password_modal(s) == nullptr);
-}
-
-TEST_CASE_METHOD(WizardWifiModalFixture,
-                 "ESC on the password modal clears the step's cached pointer",
-                 "[wizard][wifi][modal_lifetime][1579]") {
-    WizardWifiStep& s = step();
-
-    s.show_password_modal("TestNetwork");
-    lv_obj_t* dialog = Access::password_modal(s);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    uint32_t key = LV_KEY_ESC;
-    lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
-    process_lvgl(50);
-
-    REQUIRE(Access::password_modal(s) == nullptr);
-}
-
-TEST_CASE_METHOD(WizardWifiModalFixture, "hide_password_modal still clears the cached pointer",
-                 "[wizard][wifi][modal_lifetime][1579]") {
-    WizardWifiStep& s = step();
-
-    s.show_password_modal("TestNetwork");
-    REQUIRE(Access::password_modal(s) != nullptr);
-
-    s.hide_password_modal();
-    process_lvgl(50);
-
     REQUIRE(Access::password_modal(s) == nullptr);
 }
 

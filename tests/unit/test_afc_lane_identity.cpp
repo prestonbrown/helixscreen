@@ -26,33 +26,23 @@
 
 #include "../catch_amalgamated.hpp"
 
-// A lane that sorts ahead of the ones discovered first moves every slot index
-// when the units arrive. The boot query answers in one frame, so the current
-// lane is resolved before that reorder; it and the next lane must follow by name.
-TEST_CASE("AFC current and next lane survive the unit reorder by name",
-          "[ams][afc][mixed][reconciliation]") {
-    AmsBackendAfcTestHelper helper;
-    AfcTestAccess::initialize_slots(helper,
-                                    std::vector<std::string>{"lane1", "lane2", "lane3", "e0"});
-    helper.feed_afc_state({{"units", {"Box_Turtle Turtle_1", "Box_Turtle Tools"}},
-                           {"lanes", {"lane1", "lane2", "lane3", "e0"}},
-                           {"extruders", {"extruder"}}});
+namespace {
+/// Seeds and reads the slot indices system_info_ holds, which no frame sets directly.
+struct SlotIndexHelper : AmsBackendAfcTestHelper {
+    void seed(int current, int pending, int working) {
+        system_info_.current_slot = current;
+        system_info_.pending_target_slot = pending;
+        system_info_.operation_working_slot = working;
+    }
+    [[nodiscard]] const AmsSystemInfo& held() const {
+        return system_info_;
+    }
+};
 
-    auto unit = [](const nlohmann::json& lanes) {
-        return nlohmann::json{
-            {"lanes", lanes}, {"extruders", {"extruder"}}, {"hubs", {}}, {"buffers", {}}};
-    };
-    helper.feed_status_update({{"AFC", {{"current_load", "lane2"}, {"next_lane", "lane3"}}},
-                               {"AFC_BoxTurtle Turtle_1", unit({"lane1", "lane2", "lane3"})},
-                               {"AFC_BoxTurtle Tools", unit({"e0"})}});
-
-    const auto& slots = AfcTestAccess::slots(helper);
-    const auto info = helper.get_system_info();
-    REQUIRE(info.units.size() == 2);
-    REQUIRE(slots.name_of(0) == "e0");
-    CHECK(slots.name_of(info.current_slot) == "lane2");
-    CHECK(slots.name_of(info.next_slot) == "lane3");
+nlohmann::json unit_object(const nlohmann::json& lanes) {
+    return {{"lanes", lanes}, {"extruders", {"extruder"}}, {"hubs", {}}, {"buffers", {}}};
 }
+} // namespace
 
 // Each extruder publishes its own tool_start; the last one parsed must not
 // decide how far the current lane's filament reaches.
@@ -127,38 +117,45 @@ TEST_CASE("AFC toolhead decisions read the head they are about",
     }
 }
 
-namespace {
-/// Seeds and reads the slot indices system_info_ holds, which no frame sets directly.
-struct SlotIndexHelper : AmsBackendAfcTestHelper {
-    void seed(int current, int pending, int working) {
-        system_info_.current_slot = current;
-        system_info_.pending_target_slot = pending;
-        system_info_.operation_working_slot = working;
-    }
-    [[nodiscard]] const AmsSystemInfo& held() const {
-        return system_info_;
-    }
-};
-
-nlohmann::json unit_object(const nlohmann::json& lanes) {
-    return {{"lanes", lanes}, {"extruders", {"extruder"}}, {"hubs", {}}, {"buffers", {}}};
-}
-} // namespace
-
-// Every slot index follows its lane across the reorder, and one whose lane is gone
-// names nothing rather than whichever lane took its place.
-TEST_CASE("AFC pending and working slots follow their lanes; a vanished lane's index clears",
+// A lane that sorts ahead of the ones discovered first moves every slot index when the
+// units arrive. Each index follows its lane by name, and one whose lane is gone names
+// nothing rather than whichever lane took its place.
+TEST_CASE("AFC lane slot indices follow their lanes across the unit reorder",
           "[ams][afc][mixed][reconciliation]") {
+    const auto units = [](SlotIndexHelper& helper, const nlohmann::json& afc) {
+        nlohmann::json frame = {
+            {"AFC_BoxTurtle Turtle_1", unit_object({"lane1", "lane2", "lane3"})},
+            {"AFC_BoxTurtle Tools", unit_object({"e0"})}};
+        // An AFC object, even an empty one, settles the action and clears the pending slot.
+        if (!afc.is_null()) {
+            frame["AFC"] = afc;
+        }
+        helper.feed_status_update(frame);
+    };
+    const nlohmann::json names = {{"units", {"Box_Turtle Turtle_1", "Box_Turtle Tools"}},
+                                  {"lanes", {"lane1", "lane2", "lane3", "e0"}},
+                                  {"extruders", {"extruder"}}};
+    {
+        // The boot query answers in one frame: current and next resolve before the reorder.
+        SlotIndexHelper helper;
+        AfcTestAccess::initialize_slots(helper,
+                                        std::vector<std::string>{"lane1", "lane2", "lane3", "e0"});
+        helper.feed_afc_state(names);
+        units(helper, {{"current_load", "lane2"}, {"next_lane", "lane3"}});
+
+        const auto& slots = AfcTestAccess::slots(helper);
+        const auto info = helper.get_system_info();
+        REQUIRE(info.units.size() == 2);
+        REQUIRE(slots.name_of(0) == "e0");
+        CHECK(slots.name_of(info.current_slot) == "lane2");
+        CHECK(slots.name_of(info.next_slot) == "lane3");
+    }
     SlotIndexHelper helper;
     AfcTestAccess::initialize_slots(
         helper, std::vector<std::string>{"lane1", "lane2", "lane3", "e0", "ghost"});
-    helper.feed_afc_state({{"units", {"Box_Turtle Turtle_1", "Box_Turtle Tools"}},
-                           {"lanes", {"lane1", "lane2", "lane3", "e0"}},
-                           {"extruders", {"extruder"}}});
+    helper.feed_afc_state(names);
     helper.seed(/*current=*/4, /*pending=*/1, /*working=*/2);
-
-    helper.feed_status_update({{"AFC_BoxTurtle Turtle_1", unit_object({"lane1", "lane2", "lane3"})},
-                               {"AFC_BoxTurtle Tools", unit_object({"e0"})}});
+    units(helper, nullptr);
 
     const auto& slots = AfcTestAccess::slots(helper);
     REQUIRE(slots.name_of(0) == "e0");
@@ -227,56 +224,39 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC lanes badge the head their own extruder d
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-// Heads run in Klipper extruder order whatever order AFC lists its extruders in,
-// and an AFC_extruder section named apart from its extruder sorts by the extruder.
+// Heads run in Klipper extruder order whatever order AFC lists its extruders in, and an
+// AFC_extruder section named apart from its extruder sorts by the extruder. On a real
+// printer the configfile answer usually lands after the first frame.
 TEST_CASE("AFC heads follow Klipper extruder order, not AFC's list or section names",
           "[ams][afc][multi_extruder][heads]") {
-    AmsBackendAfcTestHelper helper;
-    AfcTestAccess::apply_configfile_topology(
-        helper, AmsBackendAfc::parse_configfile_topology(
-                    {{"result",
-                      {{"status",
-                        {{"configfile",
-                          {{"settings",
-                            {{"afc_extruder e0", {{"extruder_name", "extruder2"}}},
-                             {"afc_extruder e1", {{"extruder_name", "extruder"}}},
-                             {"afc_extruder e2", {{"extruder_name", "extruder1"}}}}}}}}}}}}));
-    helper.initialize_test_lanes(3);
-    helper.feed_afc_state({{"extruders", {"e1", "e0", "e2"}}});
-    helper.feed_afc_stepper("lane1", {{"extruder", "e0"}});
-    helper.feed_afc_stepper("lane2", {{"extruder", "e1"}});
-    helper.feed_afc_stepper("lane3", {{"extruder", "e2"}});
+    const auto topology = AmsBackendAfc::parse_configfile_topology(
+        {{"result",
+          {{"status",
+            {{"configfile",
+              {{"settings",
+                {{"afc_extruder e0", {{"extruder_name", "extruder2"}}},
+                 {"afc_extruder e1", {{"extruder_name", "extruder"}}},
+                 {"afc_extruder e2", {{"extruder_name", "extruder1"}}}}}}}}}}}});
+    for (const bool config_first : {true, false}) {
+        CAPTURE(config_first);
+        AmsBackendAfcTestHelper helper;
+        if (config_first) {
+            AfcTestAccess::apply_configfile_topology(helper, topology);
+        }
+        helper.initialize_test_lanes(3);
+        helper.feed_afc_state({{"extruders", {"e1", "e0", "e2"}}});
+        helper.feed_afc_stepper("lane1", {{"extruder", "e0"}});
+        helper.feed_afc_stepper("lane2", {{"extruder", "e1"}});
+        helper.feed_afc_stepper("lane3", {{"extruder", "e2"}});
+        if (!config_first) {
+            AfcTestAccess::apply_configfile_topology(helper, topology);
+        }
 
-    REQUIRE(helper.filament_head_count() == 3);
-    CHECK(helper.head_for_slot(0) == 2); // e0 drives extruder2
-    CHECK(helper.head_for_slot(1) == 0); // e1 drives extruder
-    CHECK(helper.head_for_slot(2) == 1); // e2 drives extruder1
-}
-
-// The usual order on a real printer: AFC's frame names the extruders before the
-// configfile query says which Klipper extruder each section drives.
-TEST_CASE("AFC heads reorder when configfile names the extruders after the frame",
-          "[ams][afc][multi_extruder][heads]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes(3);
-    helper.feed_afc_state({{"extruders", {"e1", "e0", "e2"}}});
-    helper.feed_afc_stepper("lane1", {{"extruder", "e0"}});
-    helper.feed_afc_stepper("lane2", {{"extruder", "e1"}});
-    helper.feed_afc_stepper("lane3", {{"extruder", "e2"}});
-    AfcTestAccess::apply_configfile_topology(
-        helper, AmsBackendAfc::parse_configfile_topology(
-                    {{"result",
-                      {{"status",
-                        {{"configfile",
-                          {{"settings",
-                            {{"afc_extruder e0", {{"extruder_name", "extruder2"}}},
-                             {"afc_extruder e1", {{"extruder_name", "extruder"}}},
-                             {"afc_extruder e2", {{"extruder_name", "extruder1"}}}}}}}}}}}}));
-
-    REQUIRE(helper.filament_head_count() == 3);
-    CHECK(helper.head_for_slot(0) == 2);
-    CHECK(helper.head_for_slot(1) == 0);
-    CHECK(helper.head_for_slot(2) == 1);
+        REQUIRE(helper.filament_head_count() == 3);
+        CHECK(helper.head_for_slot(0) == 2); // e0 drives extruder2
+        CHECK(helper.head_for_slot(1) == 0); // e1 drives extruder
+        CHECK(helper.head_for_slot(2) == 1); // e2 drives extruder1
+    }
 }
 
 namespace {
@@ -331,36 +311,44 @@ TEST_CASE("AFC head fed by several lanes with none seated names no lane",
     CHECK(view.heads[1].source_slot == 2);
 }
 
-// A head nothing is seated in has nothing to unload where its toolhead sensor,
-// reported fitted by AFC itself, reads clear, or where its only lane is empty.
-TEST_CASE("AFC head with nothing seated is no Unload target", "[ams][afc][multi_extruder][heads]") {
-    AmsBackendAfcTestHelper helper;
-    stage_two_heads(helper);
-
-    SECTION("its sensor, fitted per AFC_extruder.tool_start, reads clear") {
-        helper.feed_afc_extruder("extruder1",
-                                 {{"tool_start", "sht36:PA1"}, {"tool_start_status", false}});
-        CHECK(helper.head_has_filament(1) == std::optional<bool>(false));
-    }
-    SECTION("its only lane is empty, whatever the sensor reads") {
-        helper.feed_afc_stepper("lane3", {{"prep", false}, {"load", false}});
-        helper.feed_afc_extruder("extruder1", {{"tool_start_status", true}});
-        CHECK(helper.head_has_filament(1) == std::optional<bool>(false));
-    }
-    const auto view = helix::ui::read_filament_head_view(&helper, get_printer_state());
-    const auto unload = helix::ui::decide_head_picker_rows(view, helix::ui::HeadPickOp::Unload);
-    REQUIRE(unload.size() == 2);
-    CHECK(unload[0].enabled); // lane2 seated in extruder
-    CHECK_FALSE(unload[1].enabled);
-}
-
-// AFC publishes tool_start as the raw pin option. "buffer" borrows the buffer's
-// switch and registers no toolhead sensor, so its status never trips and says
-// nothing about the head.
-TEST_CASE("AFC head whose tool_start is the buffer is not read as empty",
+// A head nothing is seated in has nothing to unload where its toolhead sensor, reported
+// fitted by AFC itself, reads clear, or where its only lane is empty. tool_start "buffer"
+// borrows the buffer's switch and registers no toolhead sensor, so its status says nothing.
+TEST_CASE("AFC head with nothing seated is no Unload target unless nothing can tell",
           "[ams][afc][multi_extruder][heads]") {
-    AmsBackendAfcTestHelper helper;
-    stage_two_heads(helper);
-    helper.feed_afc_extruder("extruder1", {{"tool_start", "buffer"}, {"tool_start_status", false}});
-    CHECK(helper.head_has_filament(1) != std::optional<bool>(false));
+    struct Row {
+        const char* name;
+        const char* tool_start; ///< nullptr: not published
+        bool sensor;
+        bool lane_empty;
+        bool reads_empty;
+    };
+    const Row rows[] = {
+        {"fitted sensor reads clear", "sht36:PA1", false, false, true},
+        {"only lane empty, whatever the sensor reads", nullptr, true, true, true},
+        {"tool_start is the buffer", "buffer", false, false, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        AmsBackendAfcTestHelper helper;
+        stage_two_heads(helper);
+        if (row.lane_empty) {
+            helper.feed_afc_stepper("lane3", {{"prep", false}, {"load", false}});
+        }
+        nlohmann::json head = {{"tool_start_status", row.sensor}};
+        if (row.tool_start) {
+            head["tool_start"] = row.tool_start;
+        }
+        helper.feed_afc_extruder("extruder1", head);
+
+        CHECK((helper.head_has_filament(1) == std::optional<bool>(false)) == row.reads_empty);
+        if (row.reads_empty) {
+            const auto view = helix::ui::read_filament_head_view(&helper, get_printer_state());
+            const auto unload =
+                helix::ui::decide_head_picker_rows(view, helix::ui::HeadPickOp::Unload);
+            REQUIRE(unload.size() == 2);
+            CHECK(unload[0].enabled); // lane2 seated in extruder
+            CHECK_FALSE(unload[1].enabled);
+        }
+    }
 }

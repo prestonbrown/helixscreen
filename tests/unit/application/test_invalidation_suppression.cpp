@@ -68,59 +68,30 @@ bool one_disable_suppresses(lv_display_t* disp) {
 } // namespace
 
 TEST_CASE_METHOD(InvalidationSuppressionFixture,
-                 "InvalidationSuppression begin disables and end re-enables exactly once",
+                 "InvalidationSuppression leaves the count at 1 however begin and end are paired",
                  "[application][display][invalidation_suppression]") {
-    REQUIRE(lv_display_is_invalidation_enabled(display()));
-    REQUIRE(one_disable_suppresses(display()));
-    InvalidationSuppression suppression;
-
-    suppression.begin();
-    CHECK(suppression.active());
-    CHECK_FALSE(lv_display_is_invalidation_enabled(display()));
-
-    suppression.end();
-    CHECK_FALSE(suppression.active());
-    CHECK(lv_display_is_invalidation_enabled(display()));
-    CHECK(one_disable_suppresses(display()));
-}
-
-TEST_CASE_METHOD(InvalidationSuppressionFixture,
-                 "InvalidationSuppression end twice re-enables once",
-                 "[application][display][invalidation_suppression]") {
-    InvalidationSuppression suppression;
-    suppression.begin();
-    suppression.end();
-    suppression.end();
-
-    CHECK_FALSE(suppression.active());
-    CHECK(lv_display_is_invalidation_enabled(display()));
-    CHECK(one_disable_suppresses(display()));
-}
-
-TEST_CASE_METHOD(InvalidationSuppressionFixture,
-                 "InvalidationSuppression begin twice disables once",
-                 "[application][display][invalidation_suppression]") {
-    InvalidationSuppression suppression;
-    suppression.begin();
-    suppression.begin();
-    CHECK(suppression.active());
-    CHECK_FALSE(lv_display_is_invalidation_enabled(display()));
-
-    suppression.end();
-    CHECK_FALSE(suppression.active());
-    CHECK(lv_display_is_invalidation_enabled(display()));
-    CHECK(one_disable_suppresses(display()));
-}
-
-TEST_CASE_METHOD(InvalidationSuppressionFixture,
-                 "InvalidationSuppression end without begin changes nothing",
-                 "[application][display][invalidation_suppression]") {
-    InvalidationSuppression suppression;
-    suppression.end();
-
-    CHECK_FALSE(suppression.active());
-    CHECK(lv_display_is_invalidation_enabled(display()));
-    CHECK(one_disable_suppresses(display()));
+    struct Row {
+        const char* calls; ///< b: begin, e: end
+        bool no_display;
+    };
+    const Row rows[] = {{"be", false}, {"bee", false}, {"bbe", false}, {"e", false}, {"be", true}};
+    for (const Row& row : rows) {
+        CAPTURE(row.calls, row.no_display);
+        REQUIRE(one_disable_suppresses(display()));
+        if (row.no_display)
+            lv_display_set_default(nullptr);
+        InvalidationSuppression suppression;
+        for (const char* call = row.calls; *call; ++call) {
+            const bool begin = *call == 'b';
+            begin ? suppression.begin() : suppression.end();
+            const bool suppressing = begin && !row.no_display;
+            CHECK(suppression.active() == suppressing);
+            CHECK(lv_display_is_invalidation_enabled(display()) == !suppressing);
+        }
+        lv_display_set_default(display());
+        // Exactly 1: rendering is neither stuck off nor one disable short of turning off.
+        CHECK(one_disable_suppresses(display()));
+    }
 }
 
 TEST_CASE_METHOD(InvalidationSuppressionFixture,
@@ -143,19 +114,4 @@ TEST_CASE_METHOD(InvalidationSuppressionFixture,
     CHECK(one_disable_suppresses(display()));
     CHECK(lv_display_is_invalidation_enabled(other.get()));
     CHECK(one_disable_suppresses(other.get()));
-}
-
-TEST_CASE_METHOD(InvalidationSuppressionFixture,
-                 "InvalidationSuppression with no display does nothing",
-                 "[application][display][invalidation_suppression]") {
-    InvalidationSuppression suppression;
-    lv_display_set_default(nullptr);
-    suppression.begin();
-    const bool active_without_display = suppression.active();
-    suppression.end();
-    lv_display_set_default(display());
-
-    CHECK_FALSE(active_without_display);
-    CHECK(lv_display_is_invalidation_enabled(display()));
-    CHECK(one_disable_suppresses(display()));
 }

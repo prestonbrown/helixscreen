@@ -60,26 +60,13 @@ bool delete_hook_installed(lv_obj_t* obj, const void* panel) {
 
 } // namespace
 
-TEST_CASE_METHOD(PrintStatusPanelFixture,
-                 "PrintStatusPanel drops cached widget pointers when its tree is deleted",
-                 "[print_status][teardown][uaf]") {
-    // The tree must have actually populated the pointers under test, or the
-    // null checks below would pass for the wrong reason.
-    lv_obj_t* bar = PrintStatusPanelTestAccess::preparing_progress_widget(panel());
-    REQUIRE(bar != nullptr);
-    REQUIRE(panel().get_panel() != nullptr);
-
-    delete_widget_tree();
-
-    CHECK(PrintStatusPanelTestAccess::preparing_progress_widget(panel()) == nullptr);
-    CHECK(panel().get_panel() == nullptr);
-}
-
 TEST_CASE_METHOD(
     PrintStatusPanelFixture,
     "PrintStatusPanel queued print-start progress survives a drain after the tree dies",
     "[print_status][teardown][uaf]") {
+    // The tree must have populated the pointers, or the null checks pass for the wrong reason.
     REQUIRE(PrintStatusPanelTestAccess::preparing_progress_widget(panel()) != nullptr);
+    REQUIRE(panel().get_panel() != nullptr);
 
     // A print-start-progress change fires the panel's observe<int> observer
     // synchronously; the handler itself is queued. This is the pending lambda
@@ -97,6 +84,7 @@ TEST_CASE_METHOD(
     // subject, which has no widget subscribers left to notify.
     CHECK(PrintStatusPanelTestAccess::preparing_progress_subject_value(panel()) == 42);
     CHECK(PrintStatusPanelTestAccess::preparing_progress_widget(panel()) == nullptr);
+    CHECK(panel().get_panel() == nullptr);
 }
 
 // StaticPanelRegistry::destroy_all() runs before lv_deinit(), so in production

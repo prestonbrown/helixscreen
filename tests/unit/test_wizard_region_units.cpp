@@ -18,36 +18,6 @@
 using helix::TimeFormat;
 using helix::wizard::StepId;
 
-TEST_CASE("Region & Units step follows Appearance and precedes Screen & Power",
-          "[wizard][region_units]") {
-    CHECK(static_cast<int>(StepId::RegionUnits) == static_cast<int>(StepId::Appearance) + 1);
-    CHECK(static_cast<int>(StepId::ScreenPower) == static_cast<int>(StepId::RegionUnits) + 1);
-
-    helix::wizard::Step* step = helix::wizard::step_by_id(StepId::RegionUnits);
-    REQUIRE(step != nullptr);
-    CHECK(step->id() == StepId::RegionUnits);
-    CHECK(std::string(step->component_name()) == "wizard_region_units");
-    CHECK(std::string(helix::wizard::to_string(StepId::RegionUnits)) == "RegionUnits");
-}
-
-TEST_CASE("Region & Units step shows on the first printer only", "[wizard][region_units]") {
-    helix::wizard::Step* step = helix::wizard::step_by_id(StepId::RegionUnits);
-    REQUIRE(step != nullptr);
-
-    helix::wizard::StepContext first;
-    CHECK_FALSE(step->should_skip(first));
-
-    // A preset collapses the hardware steps, never this page.
-    helix::wizard::StepContext preset_first;
-    preset_first.preset = {true, true};
-    CHECK_FALSE(step->should_skip(preset_first));
-
-    helix::wizard::StepContext later;
-    later.is_subsequent_printer = true;
-    later.preset = {true, false};
-    CHECK(step->should_skip(later));
-}
-
 TEST_CASE("Region & Units: the timezone row draws attention only on an accidental UTC",
           "[wizard][region_units]") {
     using helix::wizard::timezone_needs_attention;

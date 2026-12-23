@@ -22,6 +22,7 @@
 #include "utils/network_validation.h"
 
 #include <arpa/inet.h>
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -176,6 +177,30 @@ TEST_CASE("moonraker auth: the WebSocket upgrade carries the key",
     }
     REQUIRE(server.connection_count() > 0);
     CHECK(server.last_upgrade_header(kApiKeyHeader) == "ws-secret");
+
+    SECTION("once connected, an observer fires at once and a request is answered") {
+        const auto up_by = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (std::chrono::steady_clock::now() < up_by &&
+               client->get_connection_state() != helix::ConnectionState::CONNECTED) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::atomic<int> observed{0};
+        client->add_connected_observer("test", [&observed] { ++observed; });
+        CHECK(observed == 1);
+        CHECK(client->remove_connected_observer("test"));
+        CHECK_FALSE(client->remove_connected_observer("test"));
+
+        server.on_method("printer.info", [](const json&) { return json{{"state", "ready"}}; });
+        std::atomic<bool> answered{false};
+        CHECK(client->send_jsonrpc("printer.info", json(), [&answered](const json&) {
+            answered = true;
+        }) != helix::kInvalidRequestId);
+        const auto reply_by = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (std::chrono::steady_clock::now() < reply_by && !answered) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        CHECK(answered);
+    }
 
     SECTION("a reconnect to a printer with no key sends none") {
         client->disconnect();

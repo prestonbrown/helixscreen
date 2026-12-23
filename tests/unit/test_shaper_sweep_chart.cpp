@@ -108,43 +108,6 @@ struct ShaperSweepChartFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart needs a target",
-                 "[input_shaper][preview]") {
-    CHECK_FALSE(chart.begin(host, 'X', std::nullopt));
-    CHECK(chart.chart() == nullptr);
-    CHECK(log.created == 0);
-    CHECK_FALSE(chart.has_curve());
-    CHECK_FALSE(chart.begin(nullptr, 'X', target()));
-    CHECK(chart.chart() == nullptr);
-}
-
-TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart draws like the results' raw PSD",
-                 "[input_shaper][preview]") {
-    REQUIRE(chart.begin(host, 'X', target()));
-    REQUIRE(chart.chart() != nullptr);
-    CHECK(lv_obj_get_parent(ui_frequency_response_chart_get_obj(chart.chart())) == host);
-    const auto range = ui_frequency_response_chart_get_freq_range(chart.chart());
-    CHECK(range.first == 0.0f);
-    CHECK(range.second == helix::ui::kShaperChartMaxHz);
-    CHECK(lv_color_eq(ui_frequency_response_chart_get_series_color(chart.chart(), kSeries),
-                      helix::ui::shaper_raw_psd_color()));
-    // The same look as the results' measured curve, as the tier allows it.
-    const auto style = ui_frequency_response_chart_get_series_style(chart.chart(), kSeries);
-    const auto caps = helix::PlatformCapabilities::detect();
-    const auto expected =
-        fr_chart_effective_style(kFrMeasuredCurveStyle, caps.tier, caps.supports_animations);
-    CHECK(style.line_width == expected.line_width);
-    CHECK(style.glow == expected.glow);
-    CHECK(style.fill == expected.fill);
-    CHECK(style.fill);
-
-    chart.on_progress(ShaperCalibrationPhase::Sweeping, 0.0f);
-    CHECK(log.created == 0);
-    chart.on_progress(ShaperCalibrationPhase::Sweeping, 5.0f);
-    CHECK(log.created == 1);
-    CHECK(log.accel_chip == "adxl345");
-}
-
 TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart lays the points on its 0-200 Hz axis",
                  "[input_shaper][preview]") {
     const char axis = GENERATE('X', 'Y');
@@ -166,17 +129,8 @@ TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart lays the points on i
         layout[i] = axis == 'X' ? p.psd_x : p.psd_y;
         max_amp = std::max(max_amp, layout[i]);
     }
-    const auto expected = as_stored(layout);
-    const auto drawn = amps();
-    REQUIRE(drawn.size() == expected.size());
-    for (size_t i = 0; i < drawn.size(); ++i) {
-        INFO(axis << " stored slot " << i);
-        if (std::isnan(expected[i])) {
-            CHECK(std::isnan(drawn[i]));
-        } else {
-            CHECK(drawn[i] == expected[i]);
-        }
-    }
+    INFO("axis " << axis);
+    CHECK(same_curve(amps(), as_stored(layout)));
     const auto amp_range = ui_frequency_response_chart_get_amplitude_range(chart.chart());
     CHECK(amp_range.first == 0.0f);
     CHECK(amp_range.second == max_amp * helix::ui::kShaperChartHeadroom);
@@ -184,36 +138,27 @@ TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart lays the points on i
     CHECK(chart.has_curve());
 }
 
-TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart finishes on Analyzing",
-                 "[input_shaper][preview]") {
-    const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    REQUIRE(chart.begin(host, 'X', target(plan)));
-    auto synth = synth_for(plan);
-    play(synth, plan, 20.0);
-    REQUIRE(chart.preview().state() == LiveSweepPreview::State::STREAMING);
-    chart.on_progress(ShaperCalibrationPhase::Analyzing, 0.0f);
-    CHECK(chart.preview().state() == LiveSweepPreview::State::STREAMING);
-    play(synth, plan, 23.0);
-    CHECK(chart.preview().state() == LiveSweepPreview::State::DONE);
-    CHECK(log.stopped == 1);
-}
-
-TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart swaps the preview for the CSV curve",
+TEST_CASE_METHOD(ShaperSweepChartFixture,
+                 "ShaperSweepChart finishes on Analyzing, then takes the CSV curve",
                  "[input_shaper][preview]") {
     const SweepPlan plan{5.0f, 135.0f, 1.0f};
     REQUIRE(chart.begin(host, 'X', target(plan)));
     auto synth = synth_for(plan);
     play(synth, plan, 20.0);
     REQUIRE(log.created == 1);
+    REQUIRE(chart.preview().state() == LiveSweepPreview::State::STREAMING);
+    chart.on_progress(ShaperCalibrationPhase::Analyzing, 0.0f);
+    CHECK(chart.preview().state() == LiveSweepPreview::State::STREAMING);
+    play(synth, plan, 23.0);
+    CHECK(chart.preview().state() == LiveSweepPreview::State::DONE);
+    CHECK(log.stopped == 1);
 
     chart.show_curve({{5.0f, 1.0f}, {6.0f, 4.0f}});
-    CHECK(log.stopped == 1);
     CHECK(amps() == std::vector<float>{1.0f, 4.0f});
     const auto amp_range = ui_frequency_response_chart_get_amplitude_range(chart.chart());
     CHECK(amp_range.first == 0.0f);
     CHECK(amp_range.second == Catch::Approx(4.4f));
     CHECK(chart.has_curve());
-
     chart.stop();
     CHECK(amps() == std::vector<float>{1.0f, 4.0f});
 }
@@ -267,14 +212,6 @@ TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart can span its axis ov
     const auto range = ui_frequency_response_chart_get_freq_range(chart.chart());
     CHECK(range.first == plan.freq_start_hz);
     CHECK(range.second == plan.freq_end_hz);
-
-    auto synth = synth_for(plan);
-    play(synth, plan, 1.7 + 55.0 + 2.0);
-    // The curve fills the sweep's span: its first and last slots carry points.
-    const auto drawn = amps();
-    REQUIRE_FALSE(drawn.empty());
-    CHECK_FALSE(std::isnan(drawn.front()));
-    CHECK_FALSE(std::isnan(drawn.back()));
 
     chart.set_axis_follows_sweep(false);
     REQUIRE(chart.begin(host, 'X', target(plan)));

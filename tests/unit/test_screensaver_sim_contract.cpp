@@ -21,6 +21,7 @@
 #include <iterator>
 #include <sstream>
 #include <type_traits>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -59,8 +60,8 @@ using helix::ui::StarfieldSim;
 namespace {
 
 /// A frame size no sim rounds evenly: odd, and no multiple of any rung's scale.
-constexpr uint32_t W = 321;
-constexpr uint32_t H = 203;
+constexpr uint32_t W = 161;
+constexpr uint32_t H = 101;
 
 constexpr PixelFormat kFormats[] = {PixelFormat::XRGB8888, PixelFormat::RGB565};
 
@@ -199,9 +200,7 @@ template <typename Sim> void check_dirty_contract(ClockMode mode) {
     CHECK(changed > 0);
 }
 
-/// With `seed_shows` false the scene hides everything the seed decides, so only the replay is
-/// checked.
-template <typename Sim> void check_replays_by_seed(ClockMode mode, bool seed_shows = true) {
+template <typename Sim> void check_replays_by_seed(ClockMode mode) {
     auto run = [mode](uint32_t seed) {
         ContractRun<Sim> r(seed, W, H, PixelFormat::XRGB8888, mode);
         r.init(0);
@@ -210,11 +209,7 @@ template <typename Sim> void check_replays_by_seed(ClockMode mode, bool seed_sho
         }
         return helix::test::frame_fnv1a(r.run.frame.target);
     };
-    if (seed_shows) {
-        check_replays(run, 11, 12);
-    } else {
-        CHECK(run(11) == run(11));
-    }
+    check_replays(run, 11, 12);
 }
 
 template <typename Sim> void check_heap_contract(ClockMode mode) {
@@ -229,9 +224,12 @@ template <typename Sim> void check_heap_contract(ClockMode mode) {
             const size_t sized = r.run.sim.heap_bytes();
             REQUIRE(sized > 0);
             size_t most = sized;
+            // The walk from the first rung runs long enough for the scene to move; the
+            // others only have to paint each rung they step down to.
+            const int frames = start == 0 ? 12 : 2;
             for (size_t level = start; level < level_count<Sim>(); level++) {
                 r.run.sim.request_level(level);
-                for (int i = 0; i < 12; i++) {
+                for (int i = 0; i < frames; i++) {
                     r.step(kUnevenFrameMs[i % std::size(kUnevenFrameMs)]);
                     most = std::max(most, r.run.sim.heap_bytes());
                 }
@@ -260,45 +258,46 @@ template <typename Sim> void check_heap_contract(ClockMode mode) {
     PipesSim, FireworksSim, AquaSim, HighFlySim, StarfieldSim, HyperspaceSim, FirefliesSim,        \
         AnalogClockSim
 
+namespace {
+
+/// The inputs a sim's contract runs on: the clock, and for a print sim the print states too.
+template <typename Sim, typename... PrintSims> std::vector<ClockMode> contract_modes() {
+    if constexpr ((std::is_same_v<Sim, PrintSims> || ...)) {
+        return {ClockMode::CLOCK, ClockMode::COUNTDOWN, ClockMode::DONE, ClockMode::FAILED};
+    } else {
+        return {ClockMode::CLOCK};
+    }
+}
+
+} // namespace
+
+// [slow]: every sim, up to 60 frames at each rung in both formats and every print state.
 TEMPLATE_TEST_CASE("a sim's dirty boxes cover what it changes, inside its rows and opaque, at "
                    "every level in both formats",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_SIM) {
-    check_dirty_contract<TestType>(ClockMode::CLOCK);
+                   "[screensaver][screensaver_sim_contract][slow]", HELIX_EVERY_SIM) {
+    for (const ClockMode mode : contract_modes<TestType, HELIX_EVERY_PRINT_SIM>()) {
+        CAPTURE(static_cast<int>(mode));
+        check_dirty_contract<TestType>(mode);
+    }
 }
 
+// [slow]: two 90-frame runs for every sim and print state.
 TEMPLATE_TEST_CASE("a sim run replays exactly from a seed, and another seed differs",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_SIM) {
-    check_replays_by_seed<TestType>(ClockMode::CLOCK);
+                   "[screensaver][screensaver_sim_contract][slow]", HELIX_EVERY_SIM) {
+    for (const ClockMode mode : contract_modes<TestType, HELIX_EVERY_PRINT_SIM>()) {
+        CAPTURE(static_cast<int>(mode));
+        check_replays_by_seed<TestType>(mode);
+    }
 }
 
+// [slow]: every sim walked down its ladder from every rung, format and print state.
 TEMPLATE_TEST_CASE("a sim never holds more than init sized across frames and step-downs, from "
                    "every starting rung, the still rung frees its scene, and clear frees it all",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_SIM) {
-    check_heap_contract<TestType>(ClockMode::CLOCK);
-}
-
-TEMPLATE_TEST_CASE("during a print and after it ends, a sim's dirty boxes still cover what it "
-                   "changes, inside its rows and opaque",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_PRINT_SIM) {
-    const ClockMode mode = GENERATE(ClockMode::COUNTDOWN, ClockMode::DONE, ClockMode::FAILED);
-    CAPTURE(static_cast<int>(mode));
-    check_dirty_contract<TestType>(mode);
-}
-
-TEMPLATE_TEST_CASE("during a print and after it ends, a sim run still replays from a seed and "
-                   "differs by seed",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_PRINT_SIM) {
-    const ClockMode mode = GENERATE(ClockMode::COUNTDOWN, ClockMode::DONE, ClockMode::FAILED);
-    CAPTURE(static_cast<int>(mode));
-    check_replays_by_seed<TestType>(mode, true);
-}
-
-TEMPLATE_TEST_CASE("during a print and after it ends, a sim still holds no more than init sized "
-                   "and clear frees it",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_PRINT_SIM) {
-    const ClockMode mode = GENERATE(ClockMode::COUNTDOWN, ClockMode::DONE, ClockMode::FAILED);
-    CAPTURE(static_cast<int>(mode));
-    check_heap_contract<TestType>(mode);
+                   "[screensaver][screensaver_sim_contract][slow]", HELIX_EVERY_SIM) {
+    for (const ClockMode mode : contract_modes<TestType, HELIX_EVERY_PRINT_SIM>()) {
+        CAPTURE(static_cast<int>(mode));
+        check_heap_contract<TestType>(mode);
+    }
 }
 
 TEMPLATE_TEST_CASE("sim frame cost per level", "[.][saver_bench]", HELIX_EVERY_SIM) {

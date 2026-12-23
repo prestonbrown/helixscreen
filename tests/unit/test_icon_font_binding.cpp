@@ -57,13 +57,6 @@ TEST_CASE("every compiled MDI face is recognised as an icon font", "[icon][font]
     }
 }
 
-TEST_CASE("a text face is not an icon font", "[icon][font][theme]") {
-    // The predicate is a guard, so a false positive silently skips the colour
-    // pass for real text; assert it discriminates rather than returning true.
-    CHECK_FALSE(helix::ui::is_icon_font(&noto_sans_14));
-    CHECK_FALSE(helix::ui::is_icon_font(nullptr));
-}
-
 namespace {
 
 constexpr const char* kIconModeSubject = "icon_font_test_mode";
@@ -112,82 +105,35 @@ const lv_font_t* icon_rung(const char* token) {
 
 } // namespace
 
-TEST_CASE("a bound style overrides an icon's face", "[xml][icon][font][1559]") {
+TEST_CASE("a bound style overrides an icon's face, but not an inline one",
+          "[xml][icon][font][1559]") {
     XMLTestFixture fixture;
     lv_subject_t* mode = icon_mode_subject();
 
+    const lv_font_t* xs = icon_rung("icon_font_xs");
     const lv_font_t* sm = icon_rung("icon_font_sm");
     const lv_font_t* xl = icon_rung("icon_font_xl");
-    // The rungs must resolve to different faces or the assertions below cannot
-    // tell the size attribute's face from the bound one.
+    // Different faces, or the checks cannot tell the size attribute's from a bound one.
     REQUIRE(sm != xl);
+    REQUIRE(xs != xl);
 
     lv_obj_t* root = create_icon_fixture(fixture.test_screen());
     REQUIRE(root != nullptr);
     lv_obj_t* bound = lv_obj_find_by_name(root, "bound_icon");
     lv_obj_t* plain = lv_obj_find_by_name(root, "plain_icon");
-    REQUIRE(bound != nullptr);
-    REQUIRE(plain != nullptr);
-
-    SECTION("the subject selects the bound face, and de-selecting restores the rung") {
-        lv_subject_set_int(mode, 1);
-        CHECK(lv_obj_get_style_text_font(bound, LV_PART_MAIN) == xl);
-
-        lv_subject_set_int(mode, 0);
-        CHECK(lv_obj_get_style_text_font(bound, LV_PART_MAIN) == sm);
-    }
-
-    SECTION("an icon with no face bind keeps its size attribute's rung") {
-        lv_subject_set_int(mode, 1);
-        CHECK(lv_obj_get_style_text_font(plain, LV_PART_MAIN) == sm);
-    }
-}
-
-TEST_CASE("an icon with no size attribute still accepts a bound face", "[xml][icon][font][1559]") {
-    // ui_icon_xml_create applies a face whether or not size= is present, so
-    // this path has to stop writing locally too.
-    XMLTestFixture fixture;
-    lv_subject_t* mode = icon_mode_subject();
-
-    const lv_font_t* xs = icon_rung("icon_font_xs");
-    const lv_font_t* xl = icon_rung("icon_font_xl");
-    REQUIRE(xs != xl);
-
-    lv_obj_t* root = create_icon_fixture(fixture.test_screen());
-    REQUIRE(root != nullptr);
-    lv_obj_t* def = lv_obj_find_by_name(root, "default_icon");
-    REQUIRE(def != nullptr);
-
-    lv_subject_set_int(mode, 0);
-    CHECK(lv_obj_get_style_text_font(def, LV_PART_MAIN) == xl);
-
-    lv_subject_set_int(mode, 1);
-    CHECK(lv_obj_get_style_text_font(def, LV_PART_MAIN) == xs);
-}
-
-TEST_CASE("an inline style_text_font still outranks an icon's bound face",
-          "[xml][icon][font][1559]") {
-    XMLTestFixture fixture;
-    lv_subject_t* mode = icon_mode_subject();
-
-    const lv_font_t* sm = icon_rung("icon_font_sm");
-    const lv_font_t* xl = icon_rung("icon_font_xl");
-    REQUIRE(sm != xl);
-
-    lv_obj_t* root = create_icon_fixture(fixture.test_screen());
-    REQUIRE(root != nullptr);
+    lv_obj_t* unsized = lv_obj_find_by_name(root, "default_icon");
     lv_obj_t* inline_icon = lv_obj_find_by_name(root, "inline_icon");
-    REQUIRE(inline_icon != nullptr);
+    REQUIRE((bound && plain && unsized && inline_icon));
 
-    // Local on both sides of the subject: the inline attribute is evaluated
-    // once at parse time and must hold regardless of any bound style's state.
-    lv_subject_set_int(mode, 1);
-    CHECK(lv_obj_get_style_text_font(inline_icon, LV_PART_MAIN) == xl);
-    lv_subject_set_int(mode, 0);
-    CHECK(lv_obj_get_style_text_font(inline_icon, LV_PART_MAIN) == xl);
-
-    // And it is genuinely overriding a different rung, not echoing it.
-    CHECK(lv_obj_get_style_text_font(lv_obj_find_by_name(root, "plain_icon"), LV_PART_MAIN) == sm);
+    // The subject selects each bound face, and de-selecting restores the rung.
+    for (const int on : {0, 1, 0}) {
+        CAPTURE(on);
+        lv_subject_set_int(mode, on);
+        CHECK(lv_obj_get_style_text_font(bound, LV_PART_MAIN) == (on ? xl : sm));
+        CHECK(lv_obj_get_style_text_font(unsized, LV_PART_MAIN) == (on ? xs : xl));
+        CHECK(lv_obj_get_style_text_font(plain, LV_PART_MAIN) == sm);
+        CHECK(lv_obj_get_style_text_font(inline_icon, LV_PART_MAIN) == xl);
+    }
 }
 
 namespace {

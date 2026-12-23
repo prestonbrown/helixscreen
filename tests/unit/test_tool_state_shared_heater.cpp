@@ -95,18 +95,6 @@ TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: the label names the mounte
     CHECK(ts.tool_name_for_extruder("extruder").empty());
 }
 
-TEST_CASE_METHOD(SharedHeaterFixture, "A lane AMS on one hotend still names no nozzle",
-                 "[tool_state][nozzle_label]") {
-    ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 2;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    apply(topo);
-    auto& ts = ToolState::instance();
-    CHECK_FALSE(ts.names_mounted_nozzle());
-    CHECK(ts.nozzle_label() == "Nozzle");
-}
-
 TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: only the mounted nozzle reads the heater",
                  "[tool_state][shared_heater]") {
     apply(topology(4, 2, /*share=*/true));

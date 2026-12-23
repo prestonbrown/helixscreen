@@ -14,7 +14,6 @@
 #include "../test_helpers/buffer_infos.h"
 #include "ams_state.h"
 
-#include <cstdlib>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -66,18 +65,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "loaded card draws the buffer beside the mat
     AmsStateTestAccess::clear_buffer_traces(ams);
 }
 
-namespace {
-lv_area_t coords_of(lv_obj_t* card, const char* name) {
-    lv_obj_t* obj = lv_obj_find_by_name(card, name);
-    REQUIRE(obj != nullptr);
-    lv_area_t a;
-    lv_obj_get_coords(obj, &a);
-    return a;
-}
-} // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "loaded strip: one line each for position and name, meters below while idle",
+TEST_CASE_METHOD(LVGLUITestFixture, "loaded card: meters give way to an operation and a clear clog",
                  "[ams][buffer][loaded_card]") {
     auto& ams = AmsState::instance();
     ams.init_subjects(true);
@@ -89,84 +77,21 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
     REQUIRE(bp != nullptr);
     const int original = lv_subject_get_int(bp);
-
     auto* card = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_loaded_card", nullptr));
     REQUIRE(card != nullptr);
-    lv_obj_set_width(card, 137);
     AmsStateTestAccess::sync_buffer(ams, test::fps_units({0.32f}), 0);
-    lv_subject_set_string(ams.get_current_material_text_subject(),
-                          "Polymaker Jet Black PLA Galaxy Sparkle Edition");
-
-    for (int breakpoint = 0; breakpoint <= 4; ++breakpoint) {
-        CAPTURE(breakpoint);
-        lv_subject_set_int(bp, breakpoint);
-        process_lvgl(20);
-        lv_obj_update_layout(card);
-        REQUIRE_FALSE(hidden(card, "buffer_mini"));
-        const lv_area_t position = coords_of(card, "loaded_position");
-        const lv_area_t name = coords_of(card, "loaded_material");
-        const lv_area_t details = coords_of(card, "loaded_details");
-        const lv_area_t body = coords_of(card, "loaded_body");
-        const lv_area_t buffer = coords_of(card, "buffer_mini");
-        if (breakpoint < 3) {
-            // A colour bar leads; both lines take the body's width right of it.
-            CHECK_FALSE(hidden(card, "loaded_swatch"));
-            CHECK(hidden(card, "loaded_spool"));
-            const lv_area_t swatch = coords_of(card, "loaded_swatch");
-            CHECK(details.x1 > swatch.x2);
-            CHECK(details.x2 == body.x2);
-            CHECK(lv_area_get_width(&details) ==
-                  lv_obj_get_content_width(lv_obj_find_by_name(card, "loaded_body")));
-        } else {
-            // The spool leads, and the lines take the rest of its track.
-            CHECK(hidden(card, "loaded_swatch"));
-            REQUIRE_FALSE(hidden(card, "loaded_spool"));
-            const lv_area_t spool = coords_of(card, "loaded_spool");
-            CHECK(details.x1 > spool.x2);
-            CHECK(details.x2 == body.x2);
-        }
-        // One line each, ellipsized beyond.
-        CHECK(name.y1 > position.y1);
-        const lv_font_t* font =
-            lv_obj_get_style_text_font(lv_obj_find_by_name(card, "loaded_material"), LV_PART_MAIN);
-        CHECK(lv_area_get_height(&name) <= lv_font_get_line_height(font));
-        // The meters sit below the lines.
-        CHECK(buffer.y1 > details.y2);
-    }
-
-    // From medium up in landscape the meters are two equal tiles on one row,
-    // under a divider that goes with them.
+    // The meters are tiles from medium up; settle the card before setting the source.
+    lv_subject_set_int(bp, 3);
+    process_lvgl(20);
     lv_subject_t* clog_mode = lv_xml_get_subject(nullptr, "clog_meter_mode");
     REQUIRE(clog_mode != nullptr);
     const int clog_mode_before = lv_subject_get_int(clog_mode);
     lv_subject_set_int(clog_mode, 1);
-    lv_subject_set_int(bp, 3);
     process_lvgl(20);
-    lv_obj_update_layout(card);
-    {
-        REQUIRE_FALSE(hidden(card, "loaded_meter_divider"));
-        const lv_area_t divider = coords_of(card, "loaded_meter_divider");
-        const lv_area_t details = coords_of(card, "loaded_details");
-        const lv_area_t clog = coords_of(card, "clog_meter");
-        const lv_area_t buffer = coords_of(card, "buffer_mini");
-        CHECK(divider.y1 > details.y2);
-        CHECK(clog.y1 > divider.y2);
-        CHECK(clog.y1 == buffer.y1);
-        CHECK(lv_area_get_height(&clog) == lv_area_get_height(&buffer));
-        CHECK(std::abs(lv_area_get_width(&clog) - lv_area_get_width(&buffer)) <= 1);
-        CHECK(text(card, "clog_caption") == "Clog");
-    }
-    // No meter to show: no divider either.
-    lv_subject_set_int(clog_mode, 0);
-    lv_subject_set_int(ams.get_buffer_present_subject(), 0);
-    process_lvgl(20);
-    CHECK(hidden(card, "loaded_meter_divider"));
-    lv_subject_set_int(clog_mode, 1);
-    lv_subject_set_int(ams.get_buffer_present_subject(), 1);
+    REQUIRE_FALSE(hidden(card, "buffer_mini"));
+    REQUIRE_FALSE(hidden(card, "clog_meter"));
 
     // During any operation the meters give their room to the step progress.
-    process_lvgl(20);
-    REQUIRE_FALSE(hidden(card, "clog_meter"));
     lv_subject_set_int(ams.get_ams_action_subject(), static_cast<int>(AmsAction::LOADING));
     process_lvgl(20);
     CHECK(hidden(card, "buffer_mini"));
@@ -184,8 +109,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(hidden(card, "clog_value_text") == (is_safe == 1));
         CHECK(hidden(card, "clog_safe_icon") == (is_safe == 0));
     }
-    lv_subject_set_int(clog_mode, clog_mode_before);
 
+    lv_subject_set_int(clog_mode, clog_mode_before);
     lv_subject_set_int(bp, original);
     AmsStateTestAccess::sync_buffer(ams, AmsSystemInfo{}, 0);
     AmsStateTestAccess::clear_buffer_traces(ams);

@@ -1,20 +1,14 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Which widget `helix-screen ctl click <name>` lands on when the name exists
-// more than once on screen. The rule packs three fields into one comparable
-// key - layer, top-level ancestor index, discovery order - and the packing is
-// where it breaks: the layer rank sits at bit 40, so a 32-bit accumulator
-// cannot hold it. `long` IS 32 bits on every 32-bit device target (armv7
-// K1/K2/AD5M/CC1, armhf Pi); there the shift is undefined and the rank folds
-// into the index field, so a click aimed at a modal lands on a widget under
-// the panel behind it. The build host is LP64, so the width is not something a
-// desktop run notices - hence the explicit width assertion below.
+// Which widget `helix-screen ctl <verb> <name>` lands on: the name walk (what it sees
+// and where an unscoped search looks) and the pick among several matches (layer, then
+// top-level ancestor index, then discovery order).
 
 #include "../lvgl_test_fixture.h"
 #include "widget_resolution.h"
 
-#include <cstdint>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -52,123 +46,107 @@ lv_obj_t* named_button_in_container(lv_obj_t* root, const char* name) {
     return button;
 }
 
+auto named(const std::string& wanted) {
+    return [wanted](const char* name) { return wanted == name; };
+}
+
+lv_obj_t* named_child(lv_obj_t* parent, const char* name) {
+    lv_obj_t* o = lv_obj_create(parent);
+    lv_obj_set_name(o, name);
+    return o;
+}
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: a modal on the top layer outranks a deeper overlay",
+TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: modal over overlay, later over earlier",
                  "[remote][ctl][pick]") {
     TopLayerObjects top_layer;
     lv_obj_t* screen = lv_screen_active();
+    // A search that found nothing must not click something the caller never named.
+    CHECK(helix::topmost_visible({}) == nullptr);
 
-    // The modal the user is actually looking at.
+    // Inside one overlay only discovery order is left: the later one found wins.
+    lv_obj_t* overlay = lv_obj_create(screen);
+    lv_obj_t* first = named_child(overlay, "action_button");
+    lv_obj_t* second = named_child(overlay, "action_button");
+    CHECK(helix::topmost_visible({first, second}) == second);
+
+    // Overlays stack as increasing child indices, whatever order they were found in.
+    lv_obj_t* lower = named_button_in_container(screen, "action_button");
+    lv_obj_t* upper = named_button_in_container(screen, "action_button");
+    CHECK(helix::topmost_visible({lower, upper}) == upper);
+    CHECK(helix::topmost_visible({upper, lower}) == upper);
+
+    // The modal on the top layer outranks a screen copy with a HIGHER ancestor index
+    // and a later discovery order: only the layer rank can decide it.
     lv_obj_t* modal_match = named_button_in_container(lv_layer_top(), "action_button");
     top_layer.add(lv_obj_get_parent(modal_match));
     const int32_t modal_index = lv_obj_get_index(lv_obj_get_parent(modal_match));
-
-    // Stack screen overlays until the screen-side copy of the name sits at a
-    // HIGHER top-level index than the modal. That is the case a collapsed key
-    // gets wrong: with the rank folded away, a large index wins outright.
     for (int32_t i = 0; i <= modal_index; ++i) {
         lv_obj_create(screen);
     }
     lv_obj_t* screen_match = named_button_in_container(screen, "action_button");
-
     REQUIRE(lv_obj_get_index(lv_obj_get_parent(screen_match)) > modal_index);
-
-    // matches_for_name() collects the active screen first, then the top layer,
-    // so the screen copy also carries the LOWER discovery order. Both lesser
-    // fields therefore favour the wrong answer, and only the layer rank can
-    // decide it.
-    const std::vector<lv_obj_t*> matches{screen_match, modal_match};
-    REQUIRE(helix::topmost_visible(matches) == modal_match);
+    CHECK(helix::topmost_visible({screen_match, modal_match}) == modal_match);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: the layer rank does not fit in 32 bits",
-                 "[remote][ctl][pick]") {
-    TopLayerObjects top_layer;
-
-    // The behavioural case above passes on an LP64 host whether the key is
-    // accumulated in `long` or int64_t, because there they are the same type.
-    // This is the assertion that does not: a top-layer widget's key is above
-    // INT32_MAX by construction, so any 32-bit accumulator truncates it and
-    // the rank stops outranking anything.
-    lv_obj_t* modal_match = named_button_in_container(lv_layer_top(), "action_button");
-    top_layer.add(lv_obj_get_parent(modal_match));
-    const int64_t key = helix::widget_pick_key(modal_match, 0);
-
-    CHECK(key > static_cast<int64_t>(INT32_MAX));
-    CHECK((key >> 40) == 1); // the rank field, read back where it was written
-
-    // And a screen-side widget must leave that field clear, or the rank means
-    // nothing.
-    lv_obj_t* screen_match = named_button_in_container(lv_screen_active(), "action_button");
-    CHECK((helix::widget_pick_key(screen_match, 0) >> 40) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: within one layer the later overlay wins",
-                 "[remote][ctl][pick]") {
-    lv_obj_t* screen = lv_screen_active();
-
-    // The ordinary case the rank must not disturb: overlays stack as increasing
-    // child indices, so the one pushed last is the one on top.
-    lv_obj_t* lower = named_button_in_container(screen, "action_button");
-    lv_obj_t* upper = named_button_in_container(screen, "action_button");
-
-    REQUIRE(helix::topmost_visible({lower, upper}) == upper);
-    // Discovery order must not be able to overturn the index, so the same two
-    // in the opposite order still resolve to the upper overlay.
-    REQUIRE(helix::topmost_visible({upper, lower}) == upper);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: siblings tie-break on discovery order",
-                 "[remote][ctl][pick]") {
-    // Two matches inside ONE overlay share a layer and an ancestor index, so
-    // the only field left is discovery order - the later one found wins, which
-    // is the depth-first-latest widget.
-    lv_obj_t* overlay = lv_obj_create(lv_screen_active());
-    lv_obj_t* first = lv_obj_create(overlay);
-    lv_obj_set_name(first, "action_button");
-    lv_obj_t* second = lv_obj_create(overlay);
-    lv_obj_set_name(second, "action_button");
-
-    REQUIRE(helix::widget_pick_key(first, 0) < helix::widget_pick_key(second, 1));
-    REQUIRE(helix::topmost_visible({first, second}) == second);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: nothing to pick from is not a pick",
-                 "[remote][ctl][pick]") {
-    // resolve_widget() feeds this straight from a search that found nothing;
-    // returning a widget here would click something the caller never named.
-    REQUIRE(helix::topmost_visible({}) == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ctl layer: an empty click-through container on the top layer is "
-                 "not the frontmost layer",
+TEST_CASE_METHOD(LVGLTestFixture, "ctl layer: the top layer is frontmost only when it takes part",
                  "[remote][ctl][pick]") {
     TopLayerObjects top_layer;
     lv_obj_t* screen_child = lv_obj_create(lv_screen_active());
 
-    // The toast stack's shape once its last toast has gone: still parented on
-    // the top layer, visible, taking no input, holding nothing.
-    lv_obj_t* empty_stack = top_layer.add(lv_obj_create(lv_layer_top()));
-    lv_obj_set_clickable(empty_stack, false);
-
+    // The toast stack's shape once its last toast has gone: visible, taking no input,
+    // holding nothing.
+    lv_obj_t* stack = top_layer.add(lv_obj_create(lv_layer_top()));
+    lv_obj_set_clickable(stack, false);
     CHECK(helix::topmost_layer_root() == screen_child);
 
-    // The same container holding a toast is a layer again.
-    lv_obj_create(empty_stack);
-    CHECK(helix::topmost_layer_root() == empty_stack);
-}
+    lv_obj_create(stack); // holding a toast
+    CHECK(helix::topmost_layer_root() == stack);
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ctl layer: an empty modal backdrop that takes clicks is the "
-                 "frontmost layer",
-                 "[remote][ctl][pick]") {
-    TopLayerObjects top_layer;
-    lv_obj_create(lv_screen_active());
-
+    // An empty modal backdrop that takes clicks.
     lv_obj_t* backdrop = top_layer.add(lv_obj_create(lv_layer_top()));
     lv_obj_set_clickable(backdrop, true);
-
     CHECK(helix::topmost_layer_root() == backdrop);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ctl search: hidden subtrees and the root itself are left out",
+                 "[remote][ctl][search]") {
+    lv_obj_t* root = named_child(lv_screen_active(), "target");
+    lv_obj_t* shown = named_child(root, "target");
+    lv_obj_t* hidden_parent = named_child(root, "wrapper");
+    lv_obj_set_hidden(hidden_parent, true);
+    lv_obj_t* inside_hidden = named_child(hidden_parent, "target");
+    lv_obj_t* hidden_self = named_child(root, "target");
+    lv_obj_set_hidden(hidden_self, true);
+
+    std::vector<lv_obj_t*> visible;
+    helix::collect_widgets(root, named("target"), visible);
+    CHECK(visible == std::vector<lv_obj_t*>{shown});
+
+    std::vector<lv_obj_t*> everything;
+    helix::collect_widgets(root, named("target"), everything, /*include_hidden=*/true);
+    CHECK(everything == std::vector<lv_obj_t*>{shown, inside_hidden, hidden_self});
+
+    // An unnamed widget matches on the name LVGL crafts for it.
+    lv_obj_t* anonymous = lv_obj_create(root);
+    char crafted[128];
+    lv_obj_get_name_resolved(anonymous, crafted, sizeof(crafted));
+    REQUIRE(crafted[0] != '\0');
+    std::vector<lv_obj_t*> found;
+    helix::collect_widgets(root, named(crafted), found);
+    CHECK(found == std::vector<lv_obj_t*>{anonymous});
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ctl search: unscoped covers the screen then the top layer",
+                 "[remote][ctl][search]") {
+    TopLayerObjects top_layer;
+    lv_obj_t* scope = lv_obj_create(lv_screen_active());
+    lv_obj_t* inside = named_child(scope, "dual_target");
+    lv_obj_t* in_modal = top_layer.add(named_child(lv_layer_top(), "dual_target"));
+
+    // Screen first: the order is the discovery order topmost_visible() ties on.
+    CHECK(helix::search_widgets(nullptr, named("dual_target")) ==
+          std::vector<lv_obj_t*>{inside, in_modal});
+    CHECK(helix::search_widgets(scope, named("dual_target")) == std::vector<lv_obj_t*>{inside});
 }

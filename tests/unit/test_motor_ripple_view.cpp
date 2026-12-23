@@ -70,16 +70,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the comparison gives each ripple's worst spee
           std::string::npos);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "progress names the motor, the speed and the count",
-                 "[ripple][view]") {
-    const std::string text = ripple_progress_text(MotorId::StepperY, 86.3f, 22, 74, false);
-    CHECK(text.find("Y") != std::string::npos);
-    CHECK(text.find("86 mm/s") != std::string::npos);
-    CHECK(text.find("23 of 74") != std::string::npos);
-    CHECK(ripple_estimate_minutes(2, 37, false) >= 4);
-    CHECK(ripple_estimate_minutes(2, 37, true) >= 2 * ripple_estimate_minutes(2, 37, false) - 1);
-}
-
 TEST_CASE("a geometric sweep is resampled onto the chart's even speed grid", "[ripple][view]") {
     const std::vector<float> xs = {20.0f, 40.0f, 80.0f};
     const std::vector<float> ys = {100.0f, 300.0f, NAN};

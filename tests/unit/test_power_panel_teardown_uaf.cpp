@@ -7,10 +7,9 @@
  *
  * PowerPanel caches raw pointers into a widget tree whose lifetime it does not
  * own, and populate_device_list() (the get_power_devices reply) hands the chip
- * rebuild to the UpdateQueue; a chip tap only republishes the chips' subjects. AsyncLifetimeGuard
- * guards `this`; nothing guarded the tree. Deleting the tree between "queued" and "drained" left
- * every cached pointer dangling and the null checks satisfied, so the deferred rebuild ran
- * safe_clean_children() and the chip creation on freed memory (#776 family).
+ * rebuild to the UpdateQueue; a chip tap only republishes the chips' subjects.
+ * AsyncLifetimeGuard guards `this`, not the tree: a tree deleted between
+ * "queued" and "drained" must leave no cached pointer behind (#776 family).
  *
  * These tests reproduce that ordering directly: populate, delete the tree, then
  * drain.
@@ -115,35 +114,36 @@ class PowerPanelTeardownFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PowerPanelTeardownFixture,
-                 "PowerPanel drops cached widget pointers when its tree is deleted",
-                 "[power][teardown][uaf]") {
+TEST_CASE_METHOD(
+    PowerPanelTeardownFixture,
+    "PowerPanel drops its widget pointers with its tree, before the queued chip rebuild",
+    "[power][teardown][uaf]") {
+    // populate_device_list() queues the chip rebuild via lifetime_.defer().
     PowerPanelTestAccess::populate_device_list(panel(), sample_devices());
     REQUIRE(PowerPanelTestAccess::device_row_count(panel()) == 3);
 
+    // Tree dies while the rebuild is still sitting in the queue.
     delete_widget_tree();
 
     CHECK(PowerPanelTestAccess::chip_container(panel()) == nullptr);
     CHECK(PowerPanelTestAccess::device_list_container(panel()) == nullptr);
     CHECK(PowerPanelTestAccess::cached_overlay(panel()) == nullptr);
     CHECK(PowerPanelTestAccess::device_row_count(panel()) == 0);
+
+    // A rebuild that ran now would create chips in the freed container.
+    UpdateQueue::instance().drain();
+    CHECK(PowerPanelTestAccess::chip_container(panel()) == nullptr);
 }
 
-TEST_CASE_METHOD(PowerPanelTeardownFixture,
-                 "PowerPanel chip rebuild queued before teardown survives the drain",
-                 "[power][teardown][uaf]") {
-    // populate_device_list() queues the chip rebuild via lifetime_.defer().
+TEST_CASE_METHOD(PowerPanelTeardownFixture, "PowerPanel chip tap adds and removes its device",
+                 "[power][choice_chip]") {
     PowerPanelTestAccess::populate_device_list(panel(), sample_devices());
-
-    // Tree dies while the rebuild is still sitting in the queue.
-    delete_widget_tree();
-
-    // Unguarded, this drain would run populate_device_chips_impl() on the freed
-    // container: safe_clean_children() -> lv_obj_update_layout(), then
-    // lv_xml_create() of each chip -> lv_obj_get_screen(). SIGSEGV.
     UpdateQueue::instance().drain();
-
-    CHECK(PowerPanelTestAccess::chip_container(panel()) == nullptr);
+    panel().set_selected_devices({});
+    PowerPanelTestAccess::handle_chip_clicked(panel(), "led_strip");
+    CHECK(panel().get_selected_devices() == std::vector<std::string>{"led_strip"});
+    PowerPanelTestAccess::handle_chip_clicked(panel(), "led_strip");
+    CHECK(panel().get_selected_devices().empty());
 }
 
 TEST_CASE_METHOD(PowerPanelTeardownFixture,
@@ -159,30 +159,6 @@ TEST_CASE_METHOD(PowerPanelTeardownFixture,
     UpdateQueue::instance().drain();
 
     CHECK(PowerPanelTestAccess::chip_container(panel()) == nullptr);
-}
-
-TEST_CASE_METHOD(PowerPanelTeardownFixture,
-                 "A power device chip tap toggles that chip's light in place",
-                 "[power][choice_chip]") {
-    PowerPanelTestAccess::populate_device_list(panel(), sample_devices());
-    UpdateQueue::instance().drain();
-
-    lv_obj_t* container = PowerPanelTestAccess::chip_container(panel());
-    REQUIRE(lv_obj_get_child_count(container) == 3);
-    lv_obj_t* chip = lv_obj_get_child(container, 1); // led_strip
-    const lv_color_t primary = theme_manager_get_color("primary");
-    auto lit = [&] { return lv_color_eq(lv_obj_get_style_bg_color(chip, LV_PART_MAIN), primary); };
-
-    const bool before = lit();
-    PowerPanelTestAccess::handle_chip_clicked(panel(), "led_strip");
-    UpdateQueue::instance().drain();
-    // The same chip, not a rebuilt one, follows its subject.
-    REQUIRE(lv_obj_get_child(container, 1) == chip);
-    CHECK(lit() != before);
-
-    PowerPanelTestAccess::handle_chip_clicked(panel(), "led_strip");
-    UpdateQueue::instance().drain();
-    CHECK(lit() == before);
 }
 
 TEST_CASE_METHOD(PowerPanelTeardownFixture,

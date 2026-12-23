@@ -161,6 +161,8 @@ CI_SHARDS=${CI_SHARDS:-8}
 CI_SHARD_TIMEOUT=${CI_SHARD_TIMEOUT:-600}
 LAND_GATE_LOGDIR=${LAND_GATE_LOGDIR:-build/land-gate}
 LAND_GATE_STEP_TIMEOUT=${LAND_GATE_STEP_TIMEOUT:-3600}
+# Seconds between checks while one lane waits on another.
+LAND_GATE_POLL=${LAND_GATE_POLL:-1}
 # Every finished gate appends "<epoch> <seconds> <PASS|FAIL> <sweeps where>
 # <judged SHA, +dirty when it was> <base SHA> <step>=<STATUS>:<seconds>...",
 # machine-wide, so the next one can say how long it will take from what gates
@@ -386,7 +388,7 @@ bats_halves() {
     local without=0 needs=0
     bats_half without || without=$?
     if [ -n "${APP_LANE_PID:-}" ]; then
-        while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep 1; done
+        while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep "$LAND_GATE_POLL"; done
     fi
     bats_half needs || needs=$?
     local rc
@@ -403,13 +405,12 @@ bats_halves() {
 # the sweep. It compiles against the headers splash-link's libhv build rewrites,
 # so splash-link waits for quality's row, or for the unit lane to die without one.
 wait_for_local_quality() {
-    local waited=0 pid=""
+    local t0=$SECONDS pid=""
     [ "$SWEEP_WHERE" = local ] || return 0
-    while [ ! -f "$ROWS_DIR/quality" ] && [ "$waited" -lt "$LAND_GATE_STEP_TIMEOUT" ]; do
+    while [ ! -f "$ROWS_DIR/quality" ] && [ $((SECONDS - t0)) -lt "$LAND_GATE_STEP_TIMEOUT" ]; do
         [ -n "$pid" ] || pid=$(cat "$UNIT_LANE_PIDFILE" 2>/dev/null || true)
         if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then break; fi
-        sleep 1
-        waited=$((waited + 1))
+        sleep "$LAND_GATE_POLL"
     done
 }
 
@@ -980,7 +981,7 @@ start_lane bats
 
 # A local C++ run waits for the app build: two makes in one tree race on its
 # objects and stamps.
-while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep 1; done
+while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep "$LAND_GATE_POLL"; done
 if [ "$SWEEP_WHERE" = local ]; then
     start_lane unit
     echo "${PIDS[-1]}" >"$UNIT_LANE_PIDFILE"

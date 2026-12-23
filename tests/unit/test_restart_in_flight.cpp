@@ -135,80 +135,93 @@ class RestartInFlightFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(RestartInFlightFixture, "A restart in flight refuses a second restart",
+TEST_CASE_METHOD(RestartInFlightFixture, "A second restart is refused until the first one is over",
                  "[recovery][restart_in_flight]") {
+    enum class Op { Klipper, Firmware };
+    enum class Then { Nothing, Ready, Deadline };
+    enum class Reply { Ok, Refused, Dropped };
+    struct Row {
+        const char* name;
+        Op first, second;
+        Reply reply;
+        Then then;
+        bool accepted;
+    };
+    const auto row = GENERATE(values<Row>({
+        {"Restart Klipper during a firmware restart", Op::Firmware, Op::Klipper, Reply::Ok,
+         Then::Nothing, false},
+        {"a second firmware restart", Op::Firmware, Op::Firmware, Reply::Ok, Then::Nothing, false},
+        {"klippy reported READY", Op::Klipper, Op::Klipper, Reply::Ok, Then::Ready, true},
+        {"READY never came", Op::Klipper, Op::Klipper, Reply::Ok, Then::Deadline, true},
+        // Moonraker answered and refused: the command never reached Klipper.
+        {"Restart Klipper was refused", Op::Klipper, Op::Klipper, Reply::Refused, Then::Nothing,
+         true},
+        {"the whole recovery chain failed", Op::Firmware, Op::Firmware, Reply::Refused,
+         Then::Nothing, true},
+        // Klipper going down fails every pending request, the restart's own reply among
+        // them, while the restart carries on.
+        {"Restart Klipper's reply dropped", Op::Klipper, Op::Klipper, Reply::Dropped, Then::Nothing,
+         false},
+        {"Firmware Restart's reply dropped", Op::Firmware, Op::Firmware, Reply::Dropped,
+         Then::Nothing, false},
+    }));
+    INFO(row.name);
     auto& estop = EmergencyStopOverlay::instance();
-
-    EmergencyStopOverlayTestAccess::firmware_restart(estop);
-    settle();
-    REQUIRE(counting_api.firmware_restarts == 1);
-
-    SECTION("Restart Klipper while a firmware restart is in flight") {
-        EmergencyStopOverlayTestAccess::restart_klipper(estop);
-        settle();
-        CHECK(counting_api.klipper_restarts == 0);
+    if (row.reply == Reply::Refused) {
+        counting_api.fail_with = MoonrakerError::json_rpc_error("printer.restart", "refused");
+    } else if (row.reply == Reply::Dropped) {
+        counting_api.fail_with = MoonrakerError::connection_lost("printer.restart");
     }
-    SECTION("A second Firmware Restart") {
-        EmergencyStopOverlayTestAccess::firmware_restart(estop);
+    auto press = [&](Op op) {
+        op == Op::Klipper ? EmergencyStopOverlayTestAccess::restart_klipper(estop)
+                          : EmergencyStopOverlayTestAccess::firmware_restart(estop);
         settle();
-        CHECK(counting_api.firmware_restarts == 1);
+    };
+    auto sent = [&](Op op) {
+        return op == Op::Klipper ? counting_api.klipper_restarts : counting_api.firmware_restarts;
+    };
+
+    press(row.first);
+    REQUIRE(sent(row.first) == 1);
+    if (row.then == Then::Ready) {
+        state().set_klippy_state_sync(KlippyState::READY);
+        settle();
+    } else if (row.then == Then::Deadline) {
+        lv_tick_inc(recovery_suppression::kRestartFlagTimeout + 1000);
     }
-    CHECK(toasted("A restart is already in progress"));
+
+    const int before = sent(row.second);
+    press(row.second);
+    CHECK(sent(row.second) == before + (row.accepted ? 1 : 0));
+    CHECK(toasted("A restart is already in progress") == !row.accepted);
 }
 
-TEST_CASE_METHOD(RestartInFlightFixture, "A restart is accepted again once klippy reports READY",
-                 "[recovery][restart_in_flight]") {
-    auto& estop = EmergencyStopOverlay::instance();
+// Restart Klipper asks Klippy to restart itself, so with the Klippy host gone it can
+// only fail; the recovery chain restarts the host from outside.
+TEST_CASE_METHOD(RestartInFlightFixture,
+                 "Restart Klipper escalates to the recovery chain when Klippy is not connected",
+                 "[recovery][restart_klipper]") {
+    struct Row {
+        int code;
+        const char* message;
+        int firmware_restarts;
+    };
+    // Klipper's own refusal is reported, not escalated.
+    const auto row =
+        GENERATE(values<Row>({{503, "Klippy Disconnected", 1}, {400, "Must home axis first", 0}}));
+    CAPTURE(row.code);
+    MoonrakerError err;
+    err.type = MoonrakerErrorType::JSON_RPC_ERROR;
+    err.code = row.code;
+    err.message = row.message;
+    err.method = "printer.restart";
+    counting_api.fail_with = err;
 
-    EmergencyStopOverlayTestAccess::restart_klipper(estop);
+    EmergencyStopOverlayTestAccess::restart_klipper(EmergencyStopOverlay::instance());
     settle();
+
     REQUIRE(counting_api.klipper_restarts == 1);
-
-    state().set_klippy_state_sync(KlippyState::READY);
-    settle();
-
-    EmergencyStopOverlayTestAccess::restart_klipper(estop);
-    settle();
-    CHECK(counting_api.klipper_restarts == 2);
-    CHECK_FALSE(toasted("A restart is already in progress"));
-}
-
-TEST_CASE_METHOD(RestartInFlightFixture, "A restart that never reports READY stops refusing",
-                 "[recovery][restart_in_flight]") {
-    auto& estop = EmergencyStopOverlay::instance();
-
-    EmergencyStopOverlayTestAccess::restart_klipper(estop);
-    settle();
-    REQUIRE(counting_api.klipper_restarts == 1);
-
-    lv_tick_inc(recovery_suppression::kRestartFlagTimeout + 1000);
-
-    EmergencyStopOverlayTestAccess::restart_klipper(estop);
-    settle();
-    CHECK(counting_api.klipper_restarts == 2);
-}
-
-TEST_CASE_METHOD(RestartInFlightFixture, "A restart that failed to send refuses nothing after it",
-                 "[recovery][restart_in_flight]") {
-    auto& estop = EmergencyStopOverlay::instance();
-    // Moonraker answered and refused: the command never reached Klipper.
-    counting_api.fail_with = MoonrakerError::json_rpc_error("printer.restart", "refused");
-
-    SECTION("Restart Klipper") {
-        EmergencyStopOverlayTestAccess::restart_klipper(estop);
-        settle();
-        EmergencyStopOverlayTestAccess::restart_klipper(estop);
-        settle();
-        CHECK(counting_api.klipper_restarts == 2);
-    }
-    SECTION("Firmware Restart, whose whole recovery chain failed") {
-        EmergencyStopOverlayTestAccess::firmware_restart(estop);
-        settle();
-        EmergencyStopOverlayTestAccess::firmware_restart(estop);
-        settle();
-        CHECK(counting_api.firmware_restarts == 2);
-    }
-    CHECK_FALSE(toasted("A restart is already in progress"));
+    CHECK(counting_api.firmware_restarts == row.firmware_restarts);
 }
 
 TEST_CASE_METHOD(RestartInFlightFixture,
@@ -238,31 +251,6 @@ TEST_CASE_METHOD(RestartInFlightFixture,
         settle();
         CHECK(counting_api.firmware_restarts == 0);
     }
-}
-
-TEST_CASE_METHOD(RestartInFlightFixture,
-                 "A restart whose reply the restart's own disconnect dropped is still in flight",
-                 "[recovery][restart_in_flight]") {
-    // Klipper going down fails every pending request with connection_lost,
-    // the restart's own reply among them, while the restart carries on.
-    auto& estop = EmergencyStopOverlay::instance();
-    counting_api.fail_with = MoonrakerError::connection_lost("printer.restart");
-
-    SECTION("Restart Klipper") {
-        for (int press = 0; press < 2; ++press) {
-            EmergencyStopOverlayTestAccess::restart_klipper(estop);
-            settle();
-        }
-        CHECK(counting_api.klipper_restarts == 1);
-    }
-    SECTION("Firmware Restart") {
-        EmergencyStopOverlayTestAccess::firmware_restart(estop);
-        settle();
-        EmergencyStopOverlayTestAccess::firmware_restart(estop);
-        settle();
-        CHECK(counting_api.firmware_restarts == 1);
-    }
-    CHECK(toasted("A restart is already in progress"));
 }
 
 TEST_CASE_METHOD(RestartInFlightFixture,

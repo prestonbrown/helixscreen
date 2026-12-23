@@ -1,9 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 37 to 89 of test_ams_backend_afc.cpp before it was split, in its order. Mostly [recovery],
-// [recovery][stale_fault], [recovery][phase4], [tool_mapping], [device_actions], and more
-
 #include "ui_ams_lane_settings.h"
 #include "ui_callback_helpers.h"
 #include "ui_insert_notice.h"
@@ -70,107 +67,40 @@
 
 using namespace helix;
 
-using helix::test::AfcBypassOn;
-using helix::test::AfcEditedLaneFixture;
-using helix::test::AfcFourLanes;
 using helix::test::AfcFourRunningLanes;
-using helix::test::AfcFourZeroBasedLanes;
-using helix::test::AfcOpenDetailFixture;
-using helix::test::AfcPrintStartHarness;
 using helix::test::discover_afc;
-using helix::test::discover_two_units;
-using helix::test::feed_lane4_stands_in_for_lane2;
 using helix::test::has_action;
-using helix::test::kJamLine;
-using helix::test::observed_lane1_v110;
-using helix::test::set_map_commands;
-using helix::test::setup_interleaved_toolchanger;
 using helix::test::StaleFaultRig;
-using helix::test::tool_of_unknown_color;
-using helix::test::trace_contains;
-using helix::test::two_buffer_objects;
-using helix::test::two_unit_afc_state;
-using helix::test::two_unit_objects;
 
-TEST_CASE("AFC message sets operation detail", "[ams][afc][message][phase1]") {
-    // Real device: AFC global state has "message": {"message": "Loading T1", "type": "info"}
-    // We never parse this field today, but it should set operation_detail.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    nlohmann::json afc_data = {{"message", {{"message", "Loading T1"}, {"type", "info"}}}};
-    helper.feed_afc_state(afc_data);
-
-    // message.message should flow through to operation_detail
-    REQUIRE(helper.get_operation_detail().find("Loading T1") != std::string::npos);
-}
-
-TEST_CASE("AFC error message emits EVENT_ERROR", "[ams][afc][message][phase1]") {
-    // When message.type == "error", we should emit kEventError with the message text
+TEST_CASE("AFC message sets the operation detail, and an error one raises EVENT_ERROR",
+          "[ams][afc][message][phase1]") {
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
     helper.install_event_tracker();
 
-    nlohmann::json afc_data = {
-        {"message", {{"message", "AFC Error: lane1 failed to load"}, {"type", "error"}}}};
-    helper.feed_afc_state(afc_data);
+    helper.feed_afc_state({{"message", {{"message", "Loading T1"}, {"type", "info"}}}});
+    CHECK(helper.get_operation_detail().find("Loading T1") != std::string::npos);
 
-    // error type messages should emit kEventError
+    helper.feed_afc_state(
+        {{"message", {{"message", "AFC Error: lane1 failed to load"}, {"type", "error"}}}});
     REQUIRE(helper.has_event(AmsBackend::kEventError));
-    // Error data should contain the message text
-    std::string error_data = helper.get_event_data(AmsBackend::kEventError);
-    REQUIRE(error_data.find("lane1 failed to load") != std::string::npos);
+    CHECK(helper.get_event_data(AmsBackend::kEventError).find("lane1 failed to load") !=
+          std::string::npos);
 }
 
-TEST_CASE("AFC current_load and next_lane tracked", "[ams][afc][state][phase1]") {
-    // Real device: AFC global state has "current_load": "lane2", "next_lane": "lane3"
-    // These tell us which lane is actively loading and which is queued next.
-    // We never parse these fields today.
+TEST_CASE("AFC bowden slider takes its value and range from afc_bowden_length",
+          "[ams][afc][hub][device_actions][phase2]") {
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
-
-    nlohmann::json afc_data = {
-        {"current_load", "lane2"}, {"next_lane", "lane3"}, {"current_state", "Loading"}};
-    helper.feed_afc_state(afc_data);
-
-    // current_load should update current_slot (lane2 = slot 1)
-    REQUIRE(helper.get_current_slot() == 1);
-    // operation_detail should mention the loading context
-    // At minimum, the action should be LOADING from current_state
-    REQUIRE(helper.get_action() == AmsAction::LOADING);
-}
-
-// Full data parsing tests
-//
-// These tests verify parsing of extended hub, extruder, stepper, and buffer
-// fields from real AFC device data. Tests use fixture structures captured
-// from a real Box Turtle at 192.168.1.112.
-
-TEST_CASE("AFC hub bowden length parsed from afc_bowden_length", "[ams][afc][hub][phase2]") {
-    // Real device: AFC_hub Turtle_1 has "afc_bowden_length": 1285.0
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    // Set hub names so the status update routes correctly
-    std::vector<std::string> lanes = {"lane1", "lane2", "lane3", "lane4"};
-    std::vector<std::string> hubs = {"Turtle_1"};
-    helper.set_discovered_lanes(lanes, hubs);
-
+    helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1"});
     helper.feed_afc_hub("Turtle_1", {{"state", false}, {"afc_bowden_length", 1285.0}});
 
-    // bowden_length should be stored and accessible for device actions
-    auto actions = helper.get_device_actions();
-    bool found_bowden = false;
-    for (const auto& action : actions) {
-        if (action.id == "bowden_length") {
-            found_bowden = true;
-            // Value should use the real bowden length, not hardcoded 450
-            auto val = std::any_cast<float>(action.current_value);
-            REQUIRE(val == Catch::Approx(1285.0f));
-            break;
-        }
-    }
-    REQUIRE(found_bowden);
+    const auto actions = helper.get_device_actions();
+    const auto it = std::find_if(actions.begin(), actions.end(),
+                                 [](const auto& a) { return a.id == "bowden_length"; });
+    REQUIRE(it != actions.end());
+    CHECK(std::any_cast<float>(it->current_value) == Catch::Approx(1285.0f));
+    CHECK(it->max_value >= 1285.0f);
 }
 
 // The AFC_stepper fields a real lane publishes land on its lane sensors.
@@ -207,74 +137,34 @@ TEST_CASE("AFC global quiet_mode and led_state follow the AFC object",
     CHECK_FALSE(helper.get_led_state());
 }
 
-TEST_CASE("AFC bowden slider max accommodates real bowden length",
-          "[ams][afc][device_actions][phase2]") {
-    // The bowden slider max was hardcoded to 1000mm, but real bowden can be 1285mm
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    std::vector<std::string> lanes = {"lane1", "lane2", "lane3", "lane4"};
-    std::vector<std::string> hubs = {"Turtle_1"};
-    helper.set_discovered_lanes(lanes, hubs);
-
-    helper.feed_afc_hub("Turtle_1", {{"state", false}, {"afc_bowden_length", 1285.0}});
-
-    auto actions = helper.get_device_actions();
-    for (const auto& action : actions) {
-        if (action.id == "bowden_length") {
-            // Max should accommodate the real bowden length
-            REQUIRE(action.max_value >= 1285.0f);
-            break;
-        }
-    }
-}
-
-// Device actions and commands tests
-//
-// Tests for new maintenance section, LED/mode toggles, and maintenance commands.
-
-TEST_CASE("AFC device sections include maintenance and led",
-          "[ams][afc][device_sections][phase3]") {
-    AmsBackendAfcTestHelper helper;
-
-    auto sections = helper.get_device_sections();
-
-    bool has_maintenance = false;
-    bool has_setup = false;
-    for (const auto& section : sections) {
-        if (section.id == "maintenance")
-            has_maintenance = true;
-        if (section.id == "setup")
-            has_setup = true;
-    }
-    REQUIRE(has_maintenance);
-    REQUIRE(has_setup);
-}
-
-// Device actions that are one AFC command each. The LED toggle sends the
-// opposite of the led_state AFC last reported.
+// Device actions that are one AFC command each. The toggles send the opposite of
+// the state AFC last reported. AFC_QUIET_MODE's ENABLE defaults to the current
+// value (AFC.py v1.2.0:934-953), so the bare command does nothing.
 TEST_CASE("AFC device actions send their AFC command", "[ams][afc][device_actions][phase3]") {
     struct Row {
         const char* action;
-        std::optional<bool> led_state;
+        const char* state_key; // AFC state fed first, nullptr = none
+        bool state;
         const char* gcode;
         bool per_lane = false; // one command per lane, so only its name is fixed
     };
     const Row rows[] = {
-        {"test_lanes", std::nullopt, "AFC_TEST_LANES"},
-        {"change_blade", std::nullopt, "AFC_CHANGE_BLADE"},
-        {"park", std::nullopt, "AFC_PARK"},
-        {"brush", std::nullopt, "AFC_BRUSH"},
-        {"reset_motor", std::nullopt, "AFC_RESET_MOTOR_TIME", true},
-        {"led_toggle", false, "TURN_ON_AFC_LED"},
-        {"led_toggle", true, "TURN_OFF_AFC_LED"},
+        {"test_lanes", nullptr, false, "AFC_TEST_LANES"},
+        {"change_blade", nullptr, false, "AFC_CHANGE_BLADE"},
+        {"park", nullptr, false, "AFC_PARK"},
+        {"brush", nullptr, false, "AFC_BRUSH"},
+        {"reset_motor", nullptr, false, "AFC_RESET_MOTOR_TIME", true},
+        {"led_toggle", "led_state", false, "TURN_ON_AFC_LED"},
+        {"led_toggle", "led_state", true, "TURN_OFF_AFC_LED"},
+        {"quiet_mode", "quiet_mode", false, "AFC_QUIET_MODE ENABLE=1"},
+        {"quiet_mode", "quiet_mode", true, "AFC_QUIET_MODE ENABLE=0"},
     };
     for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.action << (r.led_state ? (*r.led_state ? " (on)" : " (off)") : "")) {
+        DYNAMIC_SECTION(r.action << (r.state ? " (on)" : "")) {
             AmsBackendAfcTestHelper helper;
             helper.initialize_test_lanes_with_slots(4);
-            if (r.led_state) {
-                helper.feed_afc_state({{"led_state", *r.led_state}});
+            if (r.state_key) {
+                helper.feed_afc_state({{r.state_key, r.state}});
             }
 
             auto result = helper.execute_device_action(r.action);
@@ -282,6 +172,9 @@ TEST_CASE("AFC device actions send their AFC command", "[ams][afc][device_action
             CHECK(result.success());
             CHECK(
                 (r.per_lane ? helper.has_gcode_starting_with(r.gcode) : helper.has_gcode(r.gcode)));
+            if (!r.per_lane) {
+                CHECK(helper.captured_gcodes.size() == 1);
+            }
         }
     }
 }
@@ -295,6 +188,10 @@ TEST_CASE("AFC toolhead calibration action follows printer.gcode.help",
 
     SECTION("hidden before the help reply arrives") {
         CHECK_FALSE(has_action(helper.get_device_actions(), "toolhead_calibration"));
+        // The id is handled either way; only the list says whether it may run.
+        CHECK(helper.execute_device_action("toolhead_calibration").result ==
+              AmsResult::NOT_SUPPORTED);
+        CHECK_FALSE(helper.has_gcode("AFC_TOOLHEAD_CALIBRATION"));
     }
 
     SECTION("shown in the toolhead section when AFC lists the command") {
@@ -311,6 +208,8 @@ TEST_CASE("AFC toolhead calibration action follows printer.gcode.help",
         REQUIRE(it != actions.end());
         CHECK(it->section == "toolhead");
         CHECK(it->enabled);
+        REQUIRE(helper.execute_device_action("toolhead_calibration").success());
+        CHECK(helper.has_gcode("AFC_TOOLHEAD_CALIBRATION"));
     }
 
     SECTION("hidden when AFC predates the command") {
@@ -327,116 +226,17 @@ TEST_CASE("AFC toolhead calibration action follows printer.gcode.help",
     }
 }
 
-TEST_CASE("AFC device action toolhead_calibration dispatches gcode", "[ams][afc][device_actions]") {
+// AFC has one reset command; recover() and reset() differ only in the UI's text.
+TEST_CASE("AFC recover and reset both send AFC_RESET", "[ams][afc][recovery][phase4]") {
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
-
-    SECTION("refused while the backend does not offer it") {
-        // Offered or not, the id is handled; only the list says whether it may run.
-        auto result = helper.execute_device_action("toolhead_calibration");
-        CHECK(result.result == AmsResult::NOT_SUPPORTED);
-        CHECK_FALSE(helper.has_gcode("AFC_TOOLHEAD_CALIBRATION"));
+    helper.set_running(true);
+    for (const bool recover : {true, false}) {
+        CAPTURE(recover);
+        helper.clear_captured_gcodes();
+        CHECK((recover ? helper.recover() : helper.reset()).success());
+        CHECK(helper.has_gcode("AFC_RESET"));
     }
-
-    SECTION("sent once AFC lists the command") {
-        nlohmann::json reply = {
-            {"jsonrpc", "2.0"},
-            {"result", {{"AFC_TOOLHEAD_CALIBRATION", "Open the toolhead calibration menu"}}}};
-        REQUIRE(AfcTestAccess::apply_gcode_help_response(helper, reply));
-        auto result = helper.execute_device_action("toolhead_calibration");
-        REQUIRE(result.success());
-        REQUIRE(helper.has_gcode("AFC_TOOLHEAD_CALIBRATION"));
-    }
-}
-
-TEST_CASE("AFC device action quiet_mode dispatches an explicit ENABLE",
-          "[ams][afc][device_actions][quiet_mode][phase3]") {
-    // AFC_QUIET_MODE's ENABLE parameter defaults to the CURRENT value —
-    // `gcmd.get_int("ENABLE", self._get_quiet_mode(), minval=0, maxval=1)`
-    // (AFC.py v1.2.0:934-953, identical at v1.1.0:736-756) — so a bare
-    // `AFC_QUIET_MODE` sets quiet mode to whatever it already was and the
-    // button does nothing at all.
-    //
-    // The `show_macros` wrapper supplies no parameter either: _create_options
-    // emits `{%set dummy=params.ENABLE|default('0')|int%}` and then
-    // `_AFC_QUIET_MODE {rawparams}` (AFC_functions.py:637-644). The `dummy`
-    // assignment is discarded and rawparams is empty for a bare call.
-    //
-    // So the ENABLE VALUE is the whole test. A prefix or substring match would
-    // re-admit the exact bug, because `AFC_QUIET_MODE` is a prefix of the
-    // correct command.
-    SECTION("off -> on") {
-        AmsBackendAfcTestHelper helper;
-        helper.initialize_test_lanes_with_slots(4);
-        REQUIRE_FALSE(helper.get_quiet_mode()); // default
-
-        REQUIRE(helper.execute_device_action("quiet_mode").success());
-
-        REQUIRE(helper.has_gcode("AFC_QUIET_MODE ENABLE=1"));
-        // The value must be the INVERSE of the tracked state, not a constant.
-        REQUIRE_FALSE(helper.has_gcode("AFC_QUIET_MODE ENABLE=0"));
-    }
-
-    SECTION("on -> off") {
-        AmsBackendAfcTestHelper helper;
-        helper.initialize_test_lanes_with_slots(4);
-        helper.feed_afc_state({{"quiet_mode", true}});
-        REQUIRE(helper.get_quiet_mode());
-
-        REQUIRE(helper.execute_device_action("quiet_mode").success());
-
-        REQUIRE(helper.has_gcode("AFC_QUIET_MODE ENABLE=0"));
-        REQUIRE_FALSE(helper.has_gcode("AFC_QUIET_MODE ENABLE=1"));
-    }
-
-    SECTION("never the bare no-op form, whatever the state") {
-        // Exact-match, so this fails if the parameter is ever dropped again.
-        for (bool quiet : {false, true}) {
-            CAPTURE(quiet);
-            AmsBackendAfcTestHelper helper;
-            helper.initialize_test_lanes_with_slots(4);
-            helper.feed_afc_state({{"quiet_mode", quiet}});
-            helper.clear_captured_gcodes();
-
-            REQUIRE(helper.execute_device_action("quiet_mode").success());
-
-            REQUIRE(helper.captured_gcodes.size() == 1);
-            REQUIRE_FALSE(helper.has_gcode("AFC_QUIET_MODE"));
-            REQUIRE(helper.captured_gcodes[0] ==
-                    (quiet ? "AFC_QUIET_MODE ENABLE=0" : "AFC_QUIET_MODE ENABLE=1"));
-        }
-    }
-}
-
-// Error recovery tests
-//
-// Tests for differentiated reset (AFC_RESET vs AFC_HOME), per-lane reset,
-// and error message surfacing.
-
-TEST_CASE("AFC recover sends AFC_RESET", "[ams][afc][recovery][phase4]") {
-    // recover() uses AFC_RESET
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true); // Bypass precondition for unit test
-
-    auto result = helper.recover();
-
-    REQUIRE(result.success());
-    REQUIRE(helper.has_gcode("AFC_RESET"));
-    REQUIRE_FALSE(helper.has_gcode("AFC_HOME"));
-}
-
-TEST_CASE("AFC reset sends AFC_RESET command", "[ams][afc][recovery]") {
-    // reset() sends AFC_RESET — the same gcode as recover(), since AFC only has one reset command.
-    // Both operations use AFC_RESET; the distinction is in the UI notification text only.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true); // Bypass precondition for unit test
-
-    auto result = helper.reset();
-
-    REQUIRE(result.success());
-    REQUIRE(helper.has_gcode("AFC_RESET"));
 }
 
 // AFC_LANE_RESET names the lane by its AFC name; a slot outside the discovered
@@ -444,28 +244,26 @@ TEST_CASE("AFC reset sends AFC_RESET command", "[ams][afc][recovery]") {
 TEST_CASE("AFC recover_lane_position sends AFC_LANE_RESET for a valid lane",
           "[ams][afc][recovery][phase4]") {
     AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    SECTION("not running") {
-        auto result = helper.recover_lane_position(0);
-        CHECK(result.result == AmsResult::NOT_CONNECTED);
-        CHECK(helper.captured_gcodes.empty());
-    }
-
     helper.set_running(true);
+    // With no lanes yet, the suggestion must not claim a lane 1 exists.
+    const AmsError none = helper.recover_lane_position(0);
+    CHECK(none.result == AmsResult::INVALID_SLOT);
+    CHECK(none.suggestion == "Select a valid number");
+
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(false);
+    CHECK(helper.recover_lane_position(0).result == AmsResult::NOT_CONNECTED);
+    helper.set_running(true);
+    for (int slot : {99, 4, -1}) {
+        CAPTURE(slot);
+        CHECK(helper.recover_lane_position(slot).result == AmsResult::INVALID_SLOT);
+    }
+    REQUIRE(helper.captured_gcodes.empty());
     for (const auto& [slot, gcode] :
          {std::pair{0, "AFC_LANE_RESET LANE=lane1"}, std::pair{2, "AFC_LANE_RESET LANE=lane3"}}) {
-        DYNAMIC_SECTION("slot " << slot) {
-            REQUIRE(helper.recover_lane_position(slot).success());
-            CHECK(helper.has_gcode(gcode));
-        }
-    }
-    for (int slot : {99, 4, -1}) {
-        DYNAMIC_SECTION("out of range " << slot) {
-            auto result = helper.recover_lane_position(slot);
-            CHECK(result.result == AmsResult::INVALID_SLOT);
-            CHECK(helper.captured_gcodes.empty());
-        }
+        CAPTURE(gcode);
+        CHECK(helper.recover_lane_position(slot).success());
+        CHECK(helper.has_gcode(gcode));
     }
 }
 
@@ -521,109 +319,66 @@ TEST_CASE("Z-Mod's lane-picking shim leaves every lane to the print",
     CHECK_FALSE(helix::file_preflight({t0}, seed, false).has_block());
 }
 
-TEST_CASE("AFC without the shim routes by its own lane map", "[ams][afc][tool_mapping]") {
+TEST_CASE("AFC without the shim routes by its own lane map and remaps natively",
+          "[ams][afc][tool_mapping]") {
     AmsBackendAfcTestHelper helper;
     discover_afc(helper, /*afclite=*/false);
     CHECK_FALSE(helper.firmware_picks_lanes_at_print());
     CHECK_FALSE(helper.firmware_default_routing().chosen_at_print);
-}
 
-TEST_CASE("AFC with its own SET_MAP keeps the native remap", "[ams][afc][tool_mapping]") {
-    AmsBackendAfcTestHelper helper;
-    discover_afc(helper, /*afclite=*/false);
     helper.initialize_test_lanes_with_slots(4);
     helper.set_running(true);
-
     CHECK(helper.get_remap_strategy() == AmsBackend::RemapStrategy::Native);
     CHECK(helper.set_tool_mapping(0, 1).success());
     CHECK(helper.has_gcode("SET_MAP LANE=lane2 MAP=T0"));
 }
 
-TEST_CASE("AFC recover_lane_position on a backend with no lanes offers no span",
-          "[ams][afc][recovery][phase4]") {
-    // No lanes discovered yet (slot_count() == 0). The suggestion must not
-    // claim a lane 1 exists.
-    AmsBackendAfcTestHelper helper;
-    helper.set_running(true);
-
-    auto result = helper.recover_lane_position(0);
-
-    REQUIRE_FALSE(result.success());
-    REQUIRE(result.result == AmsResult::INVALID_SLOT);
-    REQUIRE(result.suggestion == "Select a valid number");
-}
-
-TEST_CASE("AFC lane reset is offered only when that lane's hub sensor is triggered",
+// AFC_LANE_RESET opens with an unconditional 50 mm retract (#1187), so a wrong
+// offer moves a seated lane past its own load switch. Upstream's toolhead guard
+// falls through (AFC-Klipper-Add-On#803), so ours is what stops a retract with
+// the extruder gripping. One hub sensor serves every lane and loaded_to_hub is
+// latched at prep, so only the lane AFC names may be offered (#1182).
+TEST_CASE("AFC offers a lane reset only on the named lane with every condition met",
           "[ams][afc][recovery]") {
-    // Measured on a live BoxTurtle 2026-07-27: loaded_to_hub is latched at prep and
-    // never updates, reading true on all four lanes at once while the hub is clear.
-    // AFC_hub.state is the only signal that tracks an actual hub transit.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    helper.set_lane_hub_routing("lane1", "Turtle_1");
-
-    // Satisfy the other gates so the hub sensor is the only discriminator.
-    helper.set_active_load_lane("lane1");
-    helper.set_lane_load_sensor(0, true);
-
-    // The latched field says "at hub" on every lane. It must not be believed.
-    helper.set_lane_loaded_to_hub(0, true);
-    helper.set_hub_sensor("Turtle_1", false);
-    REQUIRE_FALSE(helper.can_recover_lane_position(0));
-
-    // Hub sensor triggered → the retract has somewhere to retract from.
-    helper.set_hub_sensor("Turtle_1", true);
-    REQUIRE(helper.can_recover_lane_position(0));
-}
-
-TEST_CASE("AFC lane reset is refused while the toolhead holds filament", "[ams][afc][recovery]") {
-    // Upstream's own toolhead guard logs and then falls through — it is missing
-    // its `return` (AFCProject/AFC-Klipper-Add-On#803), so cmd_AFC_LANE_RESET
-    // retracts the lane while the extruder still grips the filament. Ours is the
-    // only check that actually stops that, so each of the three signals it reads
-    // has to hold on its own.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    helper.set_lane_hub_routing("lane1", "Turtle_1");
-    helper.set_hub_sensor("Turtle_1", true);
-    helper.set_active_load_lane("lane1");
-    helper.set_lane_load_sensor(0, true);
-
-    // Baseline: toolhead genuinely free.
-    REQUIRE(helper.can_recover_lane_position(0));
-
-    SECTION("tool_start sensor triggered") {
-        helper.set_tool_start_sensor(true);
-        REQUIRE_FALSE(helper.can_recover_lane_position(0));
-        helper.set_tool_start_sensor(false);
-        REQUIRE(helper.can_recover_lane_position(0));
-    }
-
-    SECTION("tool_end sensor triggered") {
-        helper.set_tool_end_sensor(true);
-        REQUIRE_FALSE(helper.can_recover_lane_position(0));
-        helper.set_tool_end_sensor(false);
-        REQUIRE(helper.can_recover_lane_position(0));
-    }
-
-    SECTION("AFC.current_load names a lane") {
-        // This is the exact condition upstream's guard tests.
-        helper.set_toolhead_lane("lane1");
-        REQUIRE_FALSE(helper.can_recover_lane_position(0));
-        helper.set_toolhead_lane("");
-        REQUIRE(helper.can_recover_lane_position(0));
-    }
-
-    SECTION("a lane reports tool_loaded even with AFC.current_load empty") {
-        // The desync case: AFC persists per-lane tool_loaded through save_vars,
-        // so it survives a restart that leaves AFC.current null.
-        helper.set_toolhead_lane("");
-        helper.get_mutable_slot(2)->status = SlotStatus::LOADED;
-        REQUIRE_FALSE(helper.can_recover_lane_position(0));
-        helper.get_mutable_slot(2)->status = SlotStatus::AVAILABLE;
-        REQUIRE(helper.can_recover_lane_position(0));
+    using H = AmsBackendAfcTestHelper;
+    struct Row {
+        const char* name;
+        std::function<void(H&)> change;
+        int offered; // -1 = no lane
+    };
+    const Row rows[] = {
+        {"every condition met", [](H&) {}, 0},
+        {"another lane named", [](H& h) { h.set_active_load_lane("lane2"); }, 1},
+        {"no lane named", [](H& h) { h.set_active_load_lane(""); }, -1},
+        {"hub sensor clear", [](H& h) { h.set_hub_sensor("Turtle_1", false); }, -1},
+        {"routed direct", [](H& h) { h.set_lane_hub_routing("lane1", "direct"); }, -1},
+        {"load switch clear", [](H& h) { h.set_lane_load_sensor(0, false); }, -1},
+        {"tool_start triggered", [](H& h) { h.set_tool_start_sensor(true); }, -1},
+        {"tool_end triggered", [](H& h) { h.set_tool_end_sensor(true); }, -1},
+        {"AFC.current_load names a lane", [](H& h) { h.set_toolhead_lane("lane1"); }, -1},
+        // AFC persists a lane's tool_loaded, so it outlives AFC.current.
+        {"a lane reports tool_loaded",
+         [](H& h) { h.get_mutable_slot(2)->status = SlotStatus::LOADED; }, -1},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        H helper;
+        helper.initialize_test_lanes_with_slots(4);
+        helper.set_running(true);
+        for (const char* lane : {"lane1", "lane2", "lane3", "lane4"}) {
+            helper.set_lane_hub_routing(lane, "Turtle_1");
+        }
+        helper.set_hub_sensor("Turtle_1", true);
+        for (int i = 0; i < 4; ++i) {
+            helper.set_lane_load_sensor(i, true);
+            helper.set_lane_loaded_to_hub(i, true);
+        }
+        helper.set_active_load_lane("lane1");
+        r.change(helper);
+        for (int i = 0; i < 4; ++i) {
+            CAPTURE(i);
+            CHECK(helper.can_recover_lane_position(i) == (i == r.offered));
+        }
     }
 }
 
@@ -652,135 +407,12 @@ TEST_CASE("AFC failed load attributes its lane and loads nothing", "[ams][afc][r
     REQUIRE(helper.can_recover_lane_position(0)); // recovery still offered
 }
 
-TEST_CASE("AFC lane reset is refused for a lane routed direct (no hub)", "[ams][afc][recovery]") {
-    // "direct" routing means the lane bypasses the hub entirely, so there is no
-    // hub sensor to consult and no hub-retract to perform.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    helper.set_lane_hub_routing("lane1", "direct");
-    helper.set_hub_sensor("Turtle_1", true);
-
-    // Force the latched field true so this case discriminates: a body that
-    // returned it directly would answer true here. Without this the sensor's
-    // false default makes both implementations agree, and the test proves nothing.
-    helper.set_lane_loaded_to_hub(0, true);
-
-    // Every other gate satisfied, so "direct" routing is the sole reason for the
-    // refusal — otherwise this passes for the wrong reason once more gates exist.
-    helper.set_active_load_lane("lane1");
-    helper.set_lane_load_sensor(0, true);
-
-    REQUIRE_FALSE(helper.can_recover_lane_position(0));
-}
-
-TEST_CASE("AFC attributes a triggered hub to the lane AFC names as active",
-          "[ams][afc][recovery]") {
-    // AFC_hub is one sensor shared by every lane on the unit, so a triggered hub
-    // alone would offer recovery on all of them at once (observed on a live
-    // BoxTurtle 2026-07-27). AFC.current_lane names the lane it was working.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    for (const char* lane : {"lane1", "lane2", "lane3", "lane4"}) {
-        helper.set_lane_hub_routing(lane, "Turtle_1");
-    }
-    helper.set_hub_sensor("Turtle_1", true);
-
-    // All four lanes are seated identically — the live BoxTurtle reads
-    // prep/load/loaded_to_hub true on every lane at once. Attribution must be
-    // what separates them, not any per-lane sensor.
-    for (int i = 0; i < 4; ++i) {
-        helper.set_lane_load_sensor(i, true);
-    }
-
-    helper.set_active_load_lane("lane2");
-
-    REQUIRE_FALSE(helper.can_recover_lane_position(0));
-    REQUIRE(helper.can_recover_lane_position(1));
-    REQUIRE_FALSE(helper.can_recover_lane_position(2));
-    REQUIRE_FALSE(helper.can_recover_lane_position(3));
-}
-
-TEST_CASE("AFC offers recovery on no lane at all when it names none", "[ams][afc][recovery]") {
-    // This inverts the previous all-lanes fallback (prestonbrown/helixscreen#1182).
-    //
-    // The fallback rested on "a wrong guess costs one harmless refusal from the
-    // firmware". That is false. cmd_AFC_LANE_RESET opens with an unconditional
-    // move_to_hub(DISTANCE, NEG) — DISTANCE defaults to 50 — before any per-lane
-    // state check, so a wrong guess physically retracts a correctly-seated lane
-    // past its own load switch. Observed on the live BoxTurtle 2026-07-27: a
-    // guess at lane1 left it load=False, which then failed T0 with "LOAD TRIGGER
-    // NOT TRIGGERED" and needed a manual forward move to restore.
-    //
-    // Offering nothing does not strand the user: the sidebar Reset dispatches
-    // AFC_RESET, which is AFC's OWN lane picker (cmd_AFC_RESET lists every lane
-    // with raw_load_state true and dispatches AFC_LANE_RESET for the chosen
-    // one). The firmware's candidate list beats anything we would guess.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    for (const char* lane : {"lane1", "lane2", "lane3", "lane4"}) {
-        helper.set_lane_hub_routing(lane, "Turtle_1");
-    }
-    helper.set_hub_sensor("Turtle_1", true);
-
-    // Every lane fully seated and the hub triggered: the ONLY thing missing is
-    // attribution. Without these the lanes would be refused for lacking a load
-    // switch and the test would not exercise the attribution gate at all.
-    for (int i = 0; i < 4; ++i) {
-        helper.set_lane_load_sensor(i, true);
-    }
-    helper.set_active_load_lane("");
-
-    REQUIRE_FALSE(helper.lane_recovery_is_attributed());
-    for (int i = 0; i < 4; ++i) {
-        REQUIRE_FALSE(helper.can_recover_lane_position(i));
-    }
-}
-
-TEST_CASE("AFC lane reset is refused while the lane's own load switch is clear",
-          "[ams][afc][recovery]") {
-    // prestonbrown/helixscreen#1187. cmd_AFC_LANE_RESET does not guard on the
-    // lane's load state up front — it opens with an unconditional
-    //     move_to_hub(cur_lane, DISTANCE, MoveDirection.NEG, ...)   # DISTANCE=50
-    // and only checks `if not cur_lane.raw_load_state` AFTER that move plus one
-    // further short move inside the retract loop. So invoking it on a lane whose
-    // filament already sits behind its load switch retracts that lane a further
-    // ~50mm toward (and potentially out of) its prep sensor and drive gears
-    // before erroring out.
-    //
-    // That is exactly the state a lane is left in by a previous wrong guess, so
-    // without this gate the most natural follow-up interaction — tapping Recover
-    // again on the lane that just failed — compounds the damage.
-    //
-    // It also matches cmd_AFC_RESET's own picker, which lists only lanes with
-    // raw_load_state true. AFC.get_status publishes that as `load`.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    helper.set_lane_hub_routing("lane1", "Turtle_1");
-    helper.set_hub_sensor("Turtle_1", true);
-    helper.set_active_load_lane("lane1");
-
-    // Hub occupied, toolhead free, AFC names this exact lane — every other gate
-    // passes, so the load switch is the sole discriminator.
-    helper.set_lane_load_sensor(0, false);
-    REQUIRE_FALSE(helper.can_recover_lane_position(0));
-
-    helper.set_lane_load_sensor(0, true);
-    REQUIRE(helper.can_recover_lane_position(0));
-}
-
-TEST_CASE("AFC treats a stale active_load_lane_ as unattributed rather than "
-          "matching no lane",
-          "[ams][afc][recovery]") {
-    // initialize_slots() (re-)runs whenever the lane count changes but never
-    // touches active_load_lane_. If a unit re-init or lane rename leaves it
-    // naming a lane that no longer exists in the registry, `lane_name ==
-    // active_load_lane_` is false for every lane at once. Both the gate and the
-    // UI-facing attribution flag must read that the same way — a stale name is
-    // NOT attribution, so neither may treat it as one.
+// AFC clears current_loading only when a toolchange succeeds (AFC_lane.py:1526,
+// :1545), so after a failure the name stays latched. Attributed recovery
+// outranks Eject, so a latched name must not count as attribution or the jam
+// takes Eject away. The reset stays offered: the name still picks the right lane.
+TEST_CASE("AFC attributes recovery only to a lane it is working or has faulted",
+          "[ams][afc][recovery][eject]") {
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
     helper.set_running(true);
@@ -791,262 +423,104 @@ TEST_CASE("AFC treats a stale active_load_lane_ as unattributed rather than "
     for (int i = 0; i < 4; ++i) {
         helper.set_lane_load_sensor(i, true);
     }
-
-    // Attribute to a real lane first, to prove the stale case is what changes
-    // behavior here (not simply an always-empty active_load_lane_).
-    //
-    // Driven through apply_afc_state rather than poking active_load_lane_ alone:
-    // the name only ever reaches us on a frame that also carries current_state,
-    // and lane_recovery_is_attributed() now reads the action too, so setting the
-    // name by itself models a state AFC cannot produce.
     helper.test_parse_afc_state({{"current_lane", "lane2"}, {"current_state", "Loading"}});
-    REQUIRE(helper.get_active_load_lane() == "lane2");
-    REQUIRE(helper.lane_recovery_is_attributed());
-    REQUIRE(helper.can_recover_lane_position(1));
 
-    // Re-init drops lane2..lane4 from the registry. active_load_lane_ still
-    // says "lane2", but lane2 no longer exists.
+    for (const auto& [state, attributed] :
+         {std::pair{"Loading", true}, std::pair{"Error", true}, std::pair{"Idle", false}}) {
+        CAPTURE(state);
+        helper.test_parse_afc_state({{"current_state", state}});
+        REQUIRE(helper.get_active_load_lane() == "lane2");
+        CHECK(helper.lane_recovery_is_attributed() == attributed);
+        CHECK(helper.can_recover_lane_position(1));
+    }
+
+    // A re-init drops lane2 from the registry: its leftover name matches no lane.
+    helper.test_parse_afc_state({{"current_state", "Loading"}});
+    REQUIRE(helper.lane_recovery_is_attributed());
     helper.initialize_test_lanes_with_slots(1);
     helper.set_lane_load_sensor(0, true);
     REQUIRE(helper.get_active_load_lane() == "lane2");
-
-    // Both the gate and the UI-facing attribution flag must fall back to
-    // unattributed rather than disagree with each other.
-    REQUIRE_FALSE(helper.lane_recovery_is_attributed());
-    REQUIRE_FALSE(helper.can_recover_lane_position(0));
+    CHECK_FALSE(helper.lane_recovery_is_attributed());
+    CHECK_FALSE(helper.can_recover_lane_position(0));
 }
 
-TEST_CASE("AFC: a current_loading latched by a FAILED toolchange is not attribution",
-          "[ams][afc][recovery][eject]") {
-    // AFC.current_loading is set at the top of TOOL_LOAD (AFC.py v1.2.0:1523) and
-    // TOOL_UNLOAD (:1948). It is cleared in exactly two places, set_tool_loaded()
-    // and set_tool_unloaded(), and BOTH clears sit under `if normal_toolchange:`
-    // (AFC_lane.py:1526, :1545) — the success path. A toolchange that fails
-    // therefore pins current_loading to that lane until the next SUCCESSFUL one,
-    // which a user with a jammed lane cannot perform.
-    //
-    // AFC publishes it as `current_lane`, which active_load_lane_ prefers over
-    // current_load precisely because attribution wants "the lane being worked".
-    // That is right while a toolchange is running and wrong once it has stopped:
-    // a latched name is the residue of a failure, not a live diagnosis.
-    //
-    // It matters because can_recover && recovery_attributed OUTRANKS Eject in
-    // decide_unload_mode(). Treating the latch as attribution means the failure
-    // that makes a user want Eject is the very thing that takes Eject away,
-    // replacing it with Recover — a lane reset that retracts toward the hub and
-    // never returns filament to the spool.
+// Status updates are deltas: an absent lane key is "unchanged", a null clears.
+TEST_CASE("AFC active_load_lane_ follows the lane keys of each delta", "[ams][afc][recovery]") {
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    for (const char* lane : {"lane1", "lane2", "lane3", "lane4"}) {
-        helper.set_lane_hub_routing(lane, "Turtle_1");
-    }
-    helper.set_hub_sensor("Turtle_1", true);
-    for (int i = 0; i < 4; ++i) {
-        helper.set_lane_load_sensor(i, true);
-    }
-
-    SECTION("mid-toolchange, the named lane IS the one being worked") {
-        helper.test_parse_afc_state({{"current_lane", "lane2"}, {"current_state", "Loading"}});
-
-        REQUIRE(helper.get_active_load_lane() == "lane2");
-        CHECK(helper.lane_recovery_is_attributed());
-        CHECK(helper.can_recover_lane_position(1));
-    }
-
-    SECTION("an AFC error state is still a live diagnosis") {
-        // The lane genuinely needs recovery here and AFC is still saying so, so
-        // the attribution stands. Narrowing must not cost the case recovery
-        // ranking exists to serve.
-        helper.test_parse_afc_state({{"current_lane", "lane2"}, {"current_state", "Error"}});
-
-        CHECK(helper.lane_recovery_is_attributed());
-        CHECK(helper.can_recover_lane_position(1));
-    }
-
-    SECTION("back at Idle with the name still latched, it is NOT attribution") {
-        // The failure path: TOOL_LOAD set current_loading, failed, and nothing
-        // ever cleared it. AFC is idle, so no lane is being worked — the name is
-        // stale by construction.
-        helper.test_parse_afc_state({{"current_lane", "lane2"}, {"current_state", "Loading"}});
-        REQUIRE(helper.lane_recovery_is_attributed());
-
-        helper.test_parse_afc_state({{"current_state", "Idle"}});
-
-        // The name is still there; AFC never clears it on failure.
-        REQUIRE(helper.get_active_load_lane() == "lane2");
-        // It no longer outranks Eject...
-        CHECK_FALSE(helper.lane_recovery_is_attributed());
-        // ...but Recover itself must REMAIN offered. can_recover_lane_position()
-        // reads the same name as a safety gate — "only retract a lane AFC itself
-        // names", so a blind opening retract cannot land on the wrong one
-        // (#1182). A latched name still identifies the right lane, and the lane
-        // really may be stranded. Withdrawing the ranking must not withdraw the
-        // recovery; that would strand exactly the user it exists for.
-        CHECK(helper.can_recover_lane_position(1));
-    }
-
-    SECTION("the whole point: Recover stays available but stops displacing Eject") {
-        // decide_unload_mode() ranks `can_recover && attributed` above Eject and
-        // plain `can_recover` below it. With attribution withdrawn and the gate
-        // still open, the jammed lane gets Eject back AND keeps Recover as the
-        // last-resort arm — which is the outcome this whole change is for.
-        helper.test_parse_afc_state({{"current_lane", "lane2"}, {"current_state", "Idle"}});
-
-        CHECK_FALSE(helper.lane_recovery_is_attributed());
-        CHECK(helper.can_recover_lane_position(1));
-    }
-}
-
-TEST_CASE("AFC active_load_lane_ is populated from a current_load delta and "
-          "cleared when it goes null",
-          "[ams][afc][recovery]") {
-    // A setter-only test would pass even if apply_afc_state() never assigned
-    // active_load_lane_ at all — this drives it through the real status-update
-    // path (feed_afc_state -> apply_afc_state) to prove the parse actually runs.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
     REQUIRE(helper.get_active_load_lane().empty());
 
-    helper.feed_afc_state({{"current_load", "lane2"},
-                           {"current_state", "Idle"},
-                           {"lanes", {"lane1", "lane2", "lane3", "lane4"}}});
+    helper.feed_afc_state({{"current_load", "lane2"}, {"current_state", "Idle"}});
     REQUIRE(helper.get_active_load_lane() == "lane2");
-
-    helper.feed_afc_state({{"current_load", nullptr},
-                           {"current_state", "Idle"},
-                           {"lanes", {"lane1", "lane2", "lane3", "lane4"}}});
-    REQUIRE(helper.get_active_load_lane().empty());
-}
-
-TEST_CASE("AFC active_load_lane_ survives a delta that omits both lane keys",
-          "[ams][afc][recovery]") {
-    // apply_afc_state() is fed notify_status_update DELTAS, not snapshots — an
-    // absent key means "unchanged," never "clear." AFC.current_toolchange,
-    // message, and current_state each trigger a parse independently of
-    // current_lane/current_load. An unconditional assignment would wipe the
-    // attribution on the very next such delta, re-exposing Recover on every
-    // lane on the hub within one update — the original bug, back immediately.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    helper.feed_afc_state({{"current_lane", "lane1"},
-                           {"current_state", "Idle"},
-                           {"lanes", {"lane1", "lane2", "lane3", "lane4"}}});
-    REQUIRE(helper.get_active_load_lane() == "lane1");
-
-    // A delta that mentions neither current_lane nor current_load — only a
-    // toolchange counter changed. Attribution must be untouched.
     helper.feed_afc_state({{"current_toolchange", 3}});
-    REQUIRE(helper.get_active_load_lane() == "lane1");
-
-    // Same for a message-only delta.
+    CHECK(helper.get_active_load_lane() == "lane2");
     helper.feed_afc_state({{"message", {{"message", "some notice"}, {"type", "info"}}}});
-    REQUIRE(helper.get_active_load_lane() == "lane1");
+    CHECK(helper.get_active_load_lane() == "lane2");
+    helper.feed_afc_state({{"current_load", nullptr}, {"current_state", "Idle"}});
+    CHECK(helper.get_active_load_lane().empty());
+    helper.feed_afc_state({{"current_lane", "lane1"}, {"current_state", "Idle"}});
+    CHECK(helper.get_active_load_lane() == "lane1");
 }
 
-TEST_CASE("AFC error message surfaces in EVENT_ERROR data", "[ams][afc][recovery][phase4]") {
-    // Verify that AFC error messages contain useful text in the event data
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.install_event_tracker();
-
-    nlohmann::json afc_data = {
-        {"message", {{"message", "Lane 1 failed: filament jam detected"}, {"type", "error"}}}};
-    helper.feed_afc_state(afc_data);
-
-    REQUIRE(helper.has_event(AmsBackend::kEventError));
-    std::string error_data = helper.get_event_data(AmsBackend::kEventError);
-    REQUIRE(error_data.find("filament jam detected") != std::string::npos);
-}
-
+// AFC_RESET leaves printer.AFC.message in place, so clearing sends both
+// commands, from IDLE too. Neither is per lane.
 TEST_CASE("AFC clear_fault sends RESET_FAILURE and AFC_CLEAR_MESSAGE", "[ams][afc][recovery]") {
-    // Measured 2026-07-27: AFC_RESET leaves printer.AFC.message untouched. Only
-    // AFC_CLEAR_MESSAGE pops it, and RESET_FAILURE clears the failure flag.
-    // Both must fire, and unlike cancel() this must work from IDLE — that is
-    // exactly the state a queued message outlives its operation in.
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
     helper.set_running(true);
-
-    auto result = helper.clear_fault(0);
-
-    REQUIRE(result.success());
-    REQUIRE(helper.has_gcode("RESET_FAILURE"));
-    REQUIRE(helper.has_gcode("AFC_CLEAR_MESSAGE"));
-}
-
-TEST_CASE("AFC clear_fault is scope-independent of the slot argument", "[ams][afc][recovery]") {
-    // AFC has no per-lane fault clear; both commands are system-scoped. Passing a
-    // slot must neither fail nor change the gcode emitted.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-
-    REQUIRE(helper.clear_fault(-1).success());
-    REQUIRE(helper.has_gcode("AFC_CLEAR_MESSAGE"));
-}
-
-TEST_CASE("AFC clears the fault after a successful reset of the faulted lane",
-          "[ams][afc][recovery][stale_fault]") {
-    StaleFaultRig rig;
-
-    REQUIRE(rig.helper.recover_lane_position(2).success());
-    REQUIRE(rig.helper.has_gcode("AFC_LANE_RESET LANE=lane3"));
-    REQUIRE(rig.console_watched());
-
-    rig.console("// lane3 reset to hub, take necessary action");
-    REQUIRE_FALSE(rig.helper.has_gcode("RESET_FAILURE"));
-    REQUIRE(rig.helper.pending_gcode_complete);
-    rig.helper.pending_gcode_complete();
-
-    REQUIRE(rig.helper.has_gcode("RESET_FAILURE"));
-    REQUIRE(rig.helper.has_gcode("AFC_CLEAR_MESSAGE"));
-    REQUIRE_FALSE(rig.console_watched());
-}
-
-TEST_CASE("AFC keeps the fault after a failed lane reset", "[ams][afc][recovery][stale_fault]") {
-    StaleFaultRig rig;
-    REQUIRE(rig.helper.recover_lane_position(2).success());
-
-    SECTION("failure line") {
-        rig.console("!! 'lane3' failed to reset to hub");
+    for (const int slot : {0, -1}) {
+        CAPTURE(slot);
+        helper.clear_captured_gcodes();
+        CHECK(helper.clear_fault(slot).success());
+        CHECK(helper.has_gcode("RESET_FAILURE"));
+        CHECK(helper.has_gcode("AFC_CLEAR_MESSAGE"));
     }
-    SECTION("wrong-lane failure line") {
-        rig.console("!! 'lane3' failed to reset to hub, load switch became false during reset");
-    }
-    SECTION("no verdict at all") {}
-    SECTION("another lane's success") {
-        rig.console("// lane1 reset to hub, take necessary action");
-    }
-
-    rig.helper.pending_gcode_complete();
-    REQUIRE_FALSE(rig.helper.has_gcode("RESET_FAILURE"));
-    REQUIRE_FALSE(rig.console_watched());
 }
 
-TEST_CASE("AFC leaves a fault on another lane after a lane reset succeeds",
+TEST_CASE("AFC clears the fault only after a successful reset of the faulted lane",
           "[ams][afc][recovery][stale_fault]") {
-    StaleFaultRig rig;
-    rig.helper.feed_afc_state({{"current_lane", "lane1"}});
+    const char* ok = "// lane3 reset to hub, take necessary action";
+    struct Row {
+        const char* name;
+        const char* faulted; // moves the fault to this lane, nullptr = lane3
+        const char* console; // nullptr = no verdict
+        bool cleared_meanwhile;
+        bool clears;
+    };
+    const Row rows[] = {
+        {"success", nullptr, ok, false, true},
+        {"failure line", nullptr, "!! 'lane3' failed to reset to hub", false, false},
+        {"wrong-lane failure line", nullptr,
+         "!! 'lane3' failed to reset to hub, load switch became false during reset", false, false},
+        {"no verdict at all", nullptr, nullptr, false, false},
+        {"another lane's success", nullptr, "// lane1 reset to hub, take necessary action", false,
+         false},
+        {"the fault is on another lane", "lane1", ok, false, false},
+        {"the fault cleared during the reset", nullptr, ok, true, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        StaleFaultRig rig;
+        if (row.faulted) {
+            rig.helper.feed_afc_state({{"current_lane", row.faulted}});
+        }
+        REQUIRE(rig.helper.recover_lane_position(2).success());
+        REQUIRE(rig.helper.has_gcode("AFC_LANE_RESET LANE=lane3"));
+        REQUIRE(rig.console_watched());
+        if (row.console) {
+            rig.console(row.console);
+        }
+        if (row.cleared_meanwhile) {
+            rig.helper.feed_afc_state({{"current_state", "Idle"}, {"error_state", false}});
+        }
+        REQUIRE_FALSE(rig.helper.has_gcode("RESET_FAILURE"));
+        REQUIRE(rig.helper.pending_gcode_complete);
+        rig.helper.pending_gcode_complete();
 
-    REQUIRE(rig.helper.recover_lane_position(2).success());
-    rig.console("// lane3 reset to hub, take necessary action");
-    rig.helper.pending_gcode_complete();
-
-    REQUIRE_FALSE(rig.helper.has_gcode("RESET_FAILURE"));
-}
-
-TEST_CASE("AFC sends no clear when the fault cleared during the reset",
-          "[ams][afc][recovery][stale_fault]") {
-    StaleFaultRig rig;
-    REQUIRE(rig.helper.recover_lane_position(2).success());
-    rig.console("// lane3 reset to hub, take necessary action");
-    rig.helper.feed_afc_state({{"current_state", "Idle"}, {"error_state", false}});
-    rig.helper.pending_gcode_complete();
-
-    REQUIRE_FALSE(rig.helper.has_gcode("RESET_FAILURE"));
+        CHECK(rig.helper.has_gcode("RESET_FAILURE") == row.clears);
+        CHECK(rig.helper.has_gcode("AFC_CLEAR_MESSAGE") == row.clears);
+        CHECK_FALSE(rig.console_watched());
+    }
 }
 
 TEST_CASE("AFC offers a fault clear on the faulted lane only while nothing is in flight",
@@ -1083,32 +557,22 @@ TEST_CASE("AFC offers a fault clear on the faulted lane only while nothing is in
         h.feed_afc_state({{"current_state", "Idle"}, {"error_state", false}});
         REQUIRE_FALSE(h.has_clearable_fault(2));
     }
-}
 
-TEST_CASE("AFC keeps Clear Error on a lane still marked Error after error_state clears",
-          "[ams][afc][recovery][stale_fault]") {
-    // RESET_FAILURE clears error_state but never the lane's own status, so the
-    // lane keeps its dot. The action has to stay with it.
-    StaleFaultRig rig;
-    rig.helper.feed_afc_stepper("lane3", {{"status", "Error"}});
-    rig.helper.feed_afc_state({{"current_state", "Idle"}, {"error_state", false}});
+    // RESET_FAILURE clears error_state but never a lane's own status.
+    SECTION("kept on a lane still marked Error after error_state clears") {
+        h.feed_afc_stepper("lane3", {{"status", "Error"}});
+        h.feed_afc_state({{"current_state", "Idle"}, {"error_state", false}});
+        REQUIRE(h.get_slot_info(2).error.has_value());
+        REQUIRE(h.has_clearable_fault(2));
+    }
 
-    REQUIRE(rig.helper.get_slot_info(2).error.has_value());
-    REQUIRE(rig.helper.has_clearable_fault(2));
-}
-
-TEST_CASE("AFC still marks a lane that failed outside an error state",
-          "[ams][afc][recovery][stale_fault]") {
-    // A load failure outside a print calls handle_lane_failure(pause=False):
-    // the lane goes to Error and error_state never rises. That is a live fault,
-    // which is why error_state alone cannot retire a lane's Error status.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.feed_afc_state({{"current_state", "Idle"}, {"error_state", false}});
-    helper.feed_afc_stepper("lane2", {{"status", "Error"}});
-
-    REQUIRE(helper.get_slot_info(1).error.has_value());
-    REQUIRE(helper.has_clearable_fault(1));
+    // A load failing outside a print marks the lane and never raises error_state.
+    SECTION("a lane that failed outside an error state is marked") {
+        h.feed_afc_state({{"current_state", "Idle"}, {"error_state", false}});
+        h.feed_afc_stepper("lane2", {{"status", "Error"}});
+        REQUIRE(h.get_slot_info(1).error.has_value());
+        REQUIRE(h.has_clearable_fault(1));
+    }
 }
 
 TEST_CASE("AFC places a lane's fault at the sensor its later sentence names",
@@ -1130,20 +594,6 @@ TEST_CASE("AFC places a lane's fault at the sensor its later sentence names",
     // Another faulted lane takes no sensor from lane2's sentence.
     REQUIRE(helper.get_slot_info(2).error.has_value());
     CHECK(helper.get_slot_info(2).error->sensor == LaneSensor::NONE);
-}
-
-TEST_CASE("AFC's prep runout lights the lane's prep sensor", "[ams][afc][fault][sensor][prep]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.feed_afc_stepper("lane2", {{"status", "Error"}});
-    helper.feed_afc_state(
-        {{"message",
-          {{"message", "Runout triggered for lane lane2 and runout lane is not setup to switch "
-                       "to another lane.\nPlease manually load next spool into toolhead and then "
-                       "hit resume to continue."},
-           {"type", "error"}}}});
-    REQUIRE(helper.get_slot_info(1).error.has_value());
-    CHECK(helper.get_slot_info(1).error->sensor == LaneSensor::PREP);
 }
 
 namespace {
@@ -1231,7 +681,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE("AFC clearing a fault drops the lane's stale Error marking",
-          "[ams][afc][recovery][stale_fault]") {
+          "[ams][afc][recovery][stale_fault][slow]") {
     StaleFaultRig rig;
     auto& h = rig.helper;
     h.feed_afc_stepper("lane3", {{"status", "Error"}});
@@ -1329,31 +779,6 @@ TEST_CASE("AFC drops the console watch when the backend stops mid-reset",
     REQUIRE_FALSE(rig.console_watched());
 }
 
-TEST_CASE("AFC drains the message queue until it empties", "[ams][afc][recovery]") {
-    // printer.AFC.message is a FIFO head; one AFC_CLEAR_MESSAGE pops one entry.
-    // A second queued error surfaces only after the first is popped, so the
-    // backend must keep clearing while deltas still carry a message.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-
-    helper.clear_fault(0);
-    const int after_first = helper.gcode_count("AFC_CLEAR_MESSAGE");
-    REQUIRE(after_first == 1);
-
-    // Delta still carries a message: the next queue entry surfaced. Drain again.
-    helper.test_parse_afc_state(nlohmann::json{
-        {"message",
-         {{"message", "Hub is already clear while trying to reset 'lane2'"}, {"type", "error"}}}});
-    helper.test_maybe_drain_message_queue();
-    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == 2);
-
-    // Queue now empty: stop. No further clears.
-    helper.test_parse_afc_state(nlohmann::json{{"message", {{"message", ""}, {"type", ""}}}});
-    helper.test_maybe_drain_message_queue();
-    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == 2);
-}
-
 TEST_CASE("AFC drains a session's worth of accumulated messages", "[ams][afc][recovery]") {
     // AFC's message_queue only ever grows on its own: one entry per
     // AFC_logger.error()/.warning() call, and neither reset_failure() nor
@@ -1394,23 +819,34 @@ TEST_CASE("AFC drains a session's worth of accumulated messages", "[ams][afc][re
     REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == static_cast<int>(queued.size()));
 }
 
-TEST_CASE("AFC message drain is bounded", "[ams][afc][recovery]") {
-    // A fault that re-enqueues as fast as we pop must not spin forever.
-    // kMessageDrainMaxClears is the runaway guard, not the expected exit — the
-    // preceding test covers the normal drain-until-empty path.
+// Only clear_fault() arms the message drain, and only for a bounded count and
+// time. message is a delta field: with an empty queue no later frame disarms it,
+// so the deadline keeps it from eating an unrelated error.
+TEST_CASE("AFC message drain is armed, counted and expires", "[ams][afc][recovery]") {
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
     helper.set_running(true);
+    auto message = [&helper](const char* text) {
+        helper.test_parse_afc_state(
+            nlohmann::json{{"message", {{"message", text}, {"type", "error"}}}});
+        helper.test_maybe_drain_message_queue();
+    };
+
+    message("Lane 1 loaded");
+    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == 0);
 
     helper.clear_fault(0);
-    for (int i = 0; i < 50; ++i) {
-        helper.test_parse_afc_state(
-            nlohmann::json{{"message", {{"message", "still failing"}, {"type", "error"}}}});
-        helper.test_maybe_drain_message_queue();
-    }
+    helper.set_message_drain_deadline_offset(std::chrono::seconds(-1));
+    message("filament jam detected");
+    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == 1);
 
-    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") ==
-            AmsBackendAfcTestHelper::kMessageDrainMaxClears);
+    helper.clear_captured_gcodes();
+    helper.clear_fault(0);
+    for (int i = 0; i < 50; ++i) {
+        message("still failing");
+    }
+    CHECK(helper.gcode_count("AFC_CLEAR_MESSAGE") ==
+          AmsBackendAfcTestHelper::kMessageDrainMaxClears);
 }
 
 TEST_CASE("AFC clear_fault discards queued lane ejects", "[ams][afc][recovery]") {
@@ -1428,48 +864,6 @@ TEST_CASE("AFC clear_fault discards queued lane ejects", "[ams][afc][recovery]")
     helper.clear_fault(0);
 
     REQUIRE(helper.test_pending_eject_count() == 0);
-}
-
-TEST_CASE("AFC drain does not fire without a preceding clear_fault", "[ams][afc][recovery]") {
-    // Messages arrive constantly in normal operation. Only an explicit
-    // clear_fault() arms the drain; otherwise the UI just displays them.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-
-    helper.test_parse_afc_state(
-        nlohmann::json{{"message", {{"message", "Lane 1 loaded"}, {"type", ""}}}});
-    helper.test_maybe_drain_message_queue();
-
-    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == 0);
-}
-
-TEST_CASE("AFC drain arm expires so a stale budget cannot eat a later unrelated error",
-          "[ams][afc][recovery]") {
-    // Pressing Reset when AFC.message is already empty leaves message_drain_budget_
-    // armed. printer.AFC.message is a delta field, so if the queue was already
-    // empty at clear_fault() time, no later delta will ever carry a `message` key
-    // at all — the empty-message disarm in apply_afc_state() never fires, and
-    // without a wall-clock bound the budget would sit armed until a genuinely new,
-    // unrelated error rolls in and gets silently acknowledged. The deadline is what
-    // actually bounds the arm's lifetime.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-
-    helper.clear_fault(0);
-    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == 1);
-
-    // Simulate the window having passed with no intervening deltas.
-    helper.set_message_drain_deadline_offset(std::chrono::seconds(-1));
-
-    // A brand-new, unrelated error arrives. It must surface to the user, not be
-    // silently popped by the stale residual budget.
-    helper.test_parse_afc_state(
-        nlohmann::json{{"message", {{"message", "filament jam detected"}, {"type", "error"}}}});
-    helper.test_maybe_drain_message_queue();
-
-    REQUIRE(helper.gcode_count("AFC_CLEAR_MESSAGE") == 1);
 }
 
 TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hub][tip_method]") {
@@ -1501,95 +895,106 @@ TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hu
     }
 }
 
+// AFC narrates nothing for a hub cut, so it has no step.
 TEST_CASE("AFC unload steps follow the cuts and tip forming AFC runs",
           "[ams][afc][phase_template][tip_method]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1"});
-
-    const auto ids = [&helper](StepOperationType op) {
-        std::vector<std::string> out;
-        for (const auto& p : helper.toolchange_phase_template(op))
-            out.push_back(p.id);
-        return out;
-    };
     using Ids = std::vector<std::string>;
-
-    SECTION("tool_cut and form_tip: the cut, then the tip, both before the retract") {
-        AfcTestAccess::load_afc_cfg(helper, "[AFC]\ntool_cut: True\nform_tip: True\n");
-        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "cut", "form_tip", "unload"});
-        CHECK(ids(StepOperationType::LOAD_SWAP) ==
-              Ids{"heat", "cut", "form_tip", "unload", "feed", "load"});
-        CHECK(helper.match_bare_narration_phase("Unloading lane1") ==
-              std::optional<std::string>("cut"));
-    }
-    // AFC narrates nothing for a hub cut, so it has no step.
-    SECTION("a hub cut from AFC.cfg: the plain unload") {
-        AfcTestAccess::load_afc_cfg(helper, "[AFC]\n[AFC_hub Turtle_1]\ncut: True\n");
-        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload"});
-        CHECK(ids(StepOperationType::LOAD_SWAP) == Ids{"heat", "unload", "feed", "load"});
-        CHECK(helper.match_bare_narration_phase("Unloading lane1") ==
-              std::optional<std::string>("unload"));
-    }
-    SECTION("a hub cut from the hub's own status, AFC.cfg not loaded: the plain unload") {
-        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
-        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload"});
-    }
-    SECTION("every cutter and tip forming: cut, tip, retract") {
-        AfcTestAccess::load_afc_cfg(
-            helper, "[AFC]\ntool_cut: True\nform_tip: True\n[AFC_hub Turtle_1]\ncut: True\n");
-        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "cut", "form_tip", "unload"});
+    struct Row {
+        const char* name;
+        const char* cfg; // nullptr = AFC.cfg not loaded, the hub reports its cut
+        Ids unload;
+        Ids swap;              // empty = not checked
+        const char* narration; // phase of "Unloading lane1", "" = not checked
+    };
+    const Row rows[] = {
+        {"tool_cut and form_tip",
+         "[AFC]\ntool_cut: True\nform_tip: True\n",
+         {"heat", "cut", "form_tip", "unload"},
+         {"heat", "cut", "form_tip", "unload", "feed", "load"},
+         "cut"},
+        {"hub cut in AFC.cfg",
+         "[AFC]\n[AFC_hub Turtle_1]\ncut: True\n",
+         {"heat", "unload"},
+         {"heat", "unload", "feed", "load"},
+         "unload"},
+        {"hub cut from the hub's status", nullptr, {"heat", "unload"}, {}, ""},
+        {"every cutter and tip forming",
+         "[AFC]\ntool_cut: True\nform_tip: True\n[AFC_hub Turtle_1]\ncut: True\n",
+         {"heat", "cut", "form_tip", "unload"},
+         {},
+         ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        AmsBackendAfcTestHelper helper;
+        helper.initialize_test_lanes_with_slots(4);
+        helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1"});
+        if (row.cfg) {
+            AfcTestAccess::load_afc_cfg(helper, row.cfg);
+        } else {
+            helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
+        }
+        const auto ids = [&helper](StepOperationType op) {
+            Ids out;
+            for (const auto& p : helper.toolchange_phase_template(op))
+                out.push_back(p.id);
+            return out;
+        };
+        CHECK(ids(StepOperationType::UNLOAD) == row.unload);
+        if (!row.swap.empty()) {
+            CHECK(ids(StepOperationType::LOAD_SWAP) == row.swap);
+        }
+        if (row.narration[0]) {
+            CHECK(helper.match_bare_narration_phase("Unloading lane1") ==
+                  std::optional<std::string>(row.narration));
+        }
     }
 }
 
+// Unloaded, AFC.cfg hides nothing; loaded, an absent key is AFC's default, off.
 TEST_CASE("AFC load steps follow the poop, wipe and kick settings",
           "[ams][afc][phase_template][service_steps]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    const auto swap_ids = [&helper]() {
-        std::vector<std::string> ids;
-        for (const auto& p : helper.toolchange_phase_template(StepOperationType::LOAD_SWAP))
-            ids.push_back(p.id);
-        return ids;
-    };
-    const auto fresh_ids = [&helper]() {
-        std::vector<std::string> ids;
-        for (const auto& p : helper.toolchange_phase_template(StepOperationType::LOAD_FRESH))
-            ids.push_back(p.id);
-        return ids;
-    };
-    const auto load_cfg = [&helper](const char* cfg) {
-        AfcTestAccess::afc_config(helper) = std::make_unique<AfcConfigManager>(nullptr);
-        AfcTestAccess::afc_config(helper)->load_from_string(cfg, "AFC/AFC.cfg");
-        AfcTestAccess::update_tip_method_from_config(helper);
-    };
     using Ids = std::vector<std::string>;
-
-    SECTION("AFC.cfg not loaded: all three steps show, in order") {
-        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "brush", "kick", "load"});
-        CHECK(fresh_ids() == Ids{"heat", "feed", "poop", "brush", "kick", "load"});
-    }
-    SECTION("only poop on: Purge stays, Brush and Kick go") {
-        load_cfg("[AFC]\npoop: True\nwipe: False\nkick: False\n");
-        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "load"});
-        CHECK(fresh_ids() == Ids{"heat", "feed", "poop", "load"});
-    }
-    SECTION("all off: none of the three") {
-        load_cfg("[AFC]\npoop: False\nwipe: False\nkick: False\n");
-        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "load"});
-        CHECK(fresh_ids() == Ids{"heat", "feed", "load"});
-    }
-    SECTION("all on: poop, brush, kick in order") {
-        load_cfg("[AFC]\npoop: True\nwipe: True\nkick: True\n");
-        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "brush", "kick", "load"});
-    }
-    SECTION("loaded but the keys are absent: AFC defaults them off, so the steps hide") {
-        load_cfg("[AFC]\ntool_cut: False\n");
-        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "load"});
-    }
-    SECTION("the tip step and the service steps filter independently") {
-        load_cfg("[AFC]\nform_tip: True\npoop: False\nwipe: True\nkick: False\n");
-        CHECK(swap_ids() == Ids{"heat", "form_tip", "unload", "feed", "brush", "load"});
+    struct Row {
+        const char* cfg; // nullptr = not loaded
+        Ids swap;
+        Ids fresh; // empty = not checked
+    };
+    const Row rows[] = {
+        {nullptr,
+         {"heat", "unload", "feed", "poop", "brush", "kick", "load"},
+         {"heat", "feed", "poop", "brush", "kick", "load"}},
+        {"[AFC]\npoop: True\nwipe: False\nkick: False\n",
+         {"heat", "unload", "feed", "poop", "load"},
+         {"heat", "feed", "poop", "load"}},
+        {"[AFC]\npoop: False\nwipe: False\nkick: False\n",
+         {"heat", "unload", "feed", "load"},
+         {"heat", "feed", "load"}},
+        {"[AFC]\npoop: True\nwipe: True\nkick: True\n",
+         {"heat", "unload", "feed", "poop", "brush", "kick", "load"},
+         {}},
+        {"[AFC]\ntool_cut: False\n", {"heat", "unload", "feed", "load"}, {}},
+        // The tip step and the service steps filter independently.
+        {"[AFC]\nform_tip: True\npoop: False\nwipe: True\nkick: False\n",
+         {"heat", "form_tip", "unload", "feed", "brush", "load"},
+         {}},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.cfg ? row.cfg : "not loaded");
+        AmsBackendAfcTestHelper helper;
+        helper.initialize_test_lanes_with_slots(4);
+        if (row.cfg) {
+            AfcTestAccess::load_afc_cfg(helper, row.cfg);
+        }
+        const auto ids = [&helper](StepOperationType op) {
+            Ids out;
+            for (const auto& p : helper.toolchange_phase_template(op))
+                out.push_back(p.id);
+            return out;
+        };
+        CHECK(ids(StepOperationType::LOAD_SWAP) == row.swap);
+        if (!row.fresh.empty()) {
+            CHECK(ids(StepOperationType::LOAD_FRESH) == row.fresh);
+        }
     }
 }

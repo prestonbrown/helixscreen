@@ -118,30 +118,21 @@ TEST_CASE_METHOD(AddPrinterFixture,
     }
 }
 
-TEST_CASE_METHOD(AddPrinterFixture, "Navigation: closing an overlay leaves an open modal visible",
+TEST_CASE_METHOD(AddPrinterFixture, "Navigation: navigating away leaves an open modal visible",
                  "[multi-printer][navigation]") {
+    const bool close_overlay = GENERATE(true, false);
+    CAPTURE(close_overlay);
     lv_obj_t* dialog =
         helix::ui::modal_confirm("Title", "Message", ModalSeverity::Info, "OK", [] {});
     REQUIRE(dialog != nullptr);
-    NavigationManager::instance().go_back();
-    drain();
-
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(backdrop));
-    Modal::hide(dialog);
-    drain();
-}
-
-TEST_CASE_METHOD(AddPrinterFixture, "Navigation: a panel switch leaves an open modal visible",
-                 "[multi-printer][navigation]") {
-    lv_obj_t* dialog =
-        helix::ui::modal_confirm("Title", "Message", ModalSeverity::Info, "OK", [] {});
-    REQUIRE(dialog != nullptr);
-    // The navbar-tap path: request_panel() runs switch_to_panel_impl().
-    REQUIRE(NavigationManager::instance().request_panel(
-                PanelId::Settings, NavigationManager::SwitchDispatch::Queued) ==
-            NavigationManager::PanelRequest::Switched);
+    if (close_overlay) {
+        NavigationManager::instance().go_back();
+    } else {
+        // The navbar-tap path: request_panel() runs switch_to_panel_impl().
+        REQUIRE(NavigationManager::instance().request_panel(
+                    PanelId::Settings, NavigationManager::SwitchDispatch::Queued) ==
+                NavigationManager::PanelRequest::Switched);
+    }
     drain();
 
     lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
@@ -233,70 +224,61 @@ const std::vector<std::string> kFullRestart = {"teardown", "rebuild", "home"};
 } // namespace
 
 TEST_CASE_METHOD(PickerSwitchFixture,
-                 "Printers list: picking a printer while printing shows the confirmation",
+                 "Printers list: picking a printer while printing asks before it switches",
                  "[multi-printer][navigation][switch_flow]") {
+    enum Answer { Confirm, Cancel, TapOutside };
+    const auto first_answer = GENERATE(Confirm, Cancel, TapOutside);
+    CAPTURE(first_answer);
     lv_obj_t* dialog = pick_and_expect_confirm("beta");
     CHECK(events_.empty());
 
+    if (first_answer != Confirm) {
+        if (first_answer == Cancel) {
+            click(dialog, "btn_secondary");
+        } else {
+            Modal::hide(dialog, ModalCloseReason::BackdropTap);
+            drain();
+        }
+        REQUIRE(Modal::get_top() == nullptr);
+        CHECK(events_.empty());
+        // The list is gone; the badge's switch path reaches the same flow, and asks again.
+        NavigationManager::instance().trigger_printer_switch("beta");
+        drain();
+        dialog = Modal::get_top();
+        REQUIRE(dialog != nullptr);
+    }
     click(dialog, "btn_primary");
 
     CHECK(events_ == kFullRestart);
     CHECK(cfg_->get_active_printer_id() == "beta");
 }
 
-TEST_CASE_METHOD(PickerSwitchFixture,
-                 "Printers list: a cancelled or dismissed confirmation lets the next pick ask",
-                 "[multi-printer][navigation][switch_flow]") {
-    const bool cancel = GENERATE(true, false);
-    lv_obj_t* dialog = pick_and_expect_confirm("beta");
-
-    if (cancel) {
-        click(dialog, "btn_secondary");
-    } else {
-        Modal::hide(dialog, ModalCloseReason::BackdropTap);
-        drain();
-    }
-    REQUIRE(Modal::get_top() == nullptr);
-    CHECK(events_.empty());
-
-    // The list is gone; the badge's switch path reaches the same flow.
-    NavigationManager::instance().trigger_printer_switch("beta");
-    drain();
-    REQUIRE(Modal::get_top() != nullptr);
-    click(Modal::get_top(), "btn_primary");
-    CHECK(events_ == kFullRestart);
-}
-
 TEST_CASE_METHOD(
     PickerSwitchFixture,
-    "Switch flow: a confirmation hidden without a dismissal does not block the next pick",
+    "Switch flow: a confirmation hidden without a dismissal is closed on the next pick",
     "[multi-printer][switch_flow]") {
+    const bool still_printing = GENERATE(true, false);
+    CAPTURE(still_printing);
     lv_obj_t* dialog = pick_and_expect_confirm("beta");
     lv_obj_set_hidden(ModalStack::instance().backdrop_for(dialog), true);
+    if (!still_printing) {
+        helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
+        drain();
+    }
 
     flow_.request_switch("beta");
     drain();
 
-    lv_obj_t* fresh = Modal::get_top();
-    REQUIRE(fresh != nullptr);
-    CHECK(fresh != dialog);
     CHECK(ModalStack::instance().backdrop_for(dialog) == nullptr);
-}
-
-TEST_CASE_METHOD(PickerSwitchFixture,
-                 "Switch flow: a hidden confirmation is closed, not left on the modal stack",
-                 "[multi-printer][switch_flow]") {
-    lv_obj_t* dialog = pick_and_expect_confirm("beta");
-    lv_obj_set_hidden(ModalStack::instance().backdrop_for(dialog), true);
-    helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
-    drain();
-
-    // Idle now, so the pick switches without asking and opens nothing new.
-    flow_.request_switch("beta");
-    drain();
-
-    CHECK(ModalStack::instance().empty());
-    CHECK(events_ == kFullRestart);
+    if (still_printing) {
+        lv_obj_t* fresh = Modal::get_top();
+        REQUIRE(fresh != nullptr);
+        CHECK(fresh != dialog);
+    } else {
+        // Idle now, so the pick switches without asking and opens nothing new.
+        CHECK(ModalStack::instance().empty());
+        CHECK(events_ == kFullRestart);
+    }
 }
 
 TEST_CASE_METHOD(PickerSwitchFixture,

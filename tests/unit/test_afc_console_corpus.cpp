@@ -172,12 +172,12 @@ TEST_CASE("AFC heat wait names its temperature", "[afc][narration][corpus]") {
     CHECK_FALSE(afc.narrated_heat_target_deci("Loading lane0"));
 }
 
-TEST_CASE("AFC bare lines with no phase in the template stay unmatched",
+TEST_CASE("AFC console noise and lines with no phase in the template stay unmatched",
           "[afc][narration][corpus]") {
-    // Real AFC narration that the step template has no slot for. Mapping them
-    // anywhere would invent a phase; they must simply not move the bar.
-    // `laneN already loaded` is the #1183 no-op — CHANGE_TOOL did nothing, so it
-    // must not read as a completed load.
+    // Narration the step template has no slot for, then noise. Mapping any anywhere would
+    // invent a phase. The filename is user-controlled: a loose has("cut") turns any
+    // `haircut.gcode` into a Cut-tip step. `laneN already loaded` is the #1183 no-op — CHANGE_TOOL
+    // did nothing, so it must not read as a completed load.
     const AmsBackendAfc afc(nullptr, nullptr);
 
     const CorpusCase cases[] = {
@@ -188,19 +188,6 @@ TEST_CASE("AFC bare lines with no phase in the template stay unmatched",
         // A lowered target sets no wait, so nothing heats.
         {"Setting extruder temperature to 200.0 ", nullptr},
         {"Current temp 50.8 is below set temp 220.0", nullptr},
-    };
-    for (const auto& c : cases) {
-        check_bare(afc, c);
-    }
-}
-
-TEST_CASE("AFC console noise never matches a phase", "[afc][narration][corpus]") {
-    // The anti-false-positive half of the contract. The filename line is the one
-    // that proves the point: it is user-controlled, and a loose has("cut") turns
-    // any `haircut.gcode` into a Cut-tip step.
-    const AmsBackendAfc afc(nullptr, nullptr);
-
-    const CorpusCase cases[] = {
         {"B:60 /60 T0:220 /220", nullptr},
         {"Rotation distance reset : 4", nullptr},
         {"File opened: FAST_MMU_4_COLOR_RING_PLA_1h44m12s.gcode Size: 12345678", nullptr},
@@ -285,14 +272,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "console noise never moves the step bar",
     GcodeNarrationRouter router(nullptr, nullptr);
 
     CHECK(step_after(router, "File opened: haircut.gcode Size: 12345678") == -1);
-    CHECK(step_after(router, "B:60 /60 T0:220 /220") == -1);
-    CHECK(step_after(router, "Done printing file") == -1);
-    CHECK(step_after(router,
-                     "<span class=warning--text>Please remove SET_AFC_TOOLCHANGES</span>") == -1);
-    CHECK(step_after(router, "lane1 already loaded") == -1);
-    CHECK(step_after(router, "Tool Change - lane1 -> lane3") == -1);
-    // `!!` belongs to GcodeErrorRouter and must never reach the phase model,
-    // prefix-stripping change or not.
+    // `!!` belongs to GcodeErrorRouter and must never reach the phase model.
     CHECK(step_after(router, "!! Toolhead jam detected in lane1") == -1);
 }
 

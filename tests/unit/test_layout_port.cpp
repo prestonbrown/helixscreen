@@ -135,35 +135,37 @@ TEST_CASE("legacy_grid_cols: ultrawide divides width and floors at 4", "[layout_
 
 // legacy_grid_rows — recovered from the layout, not from a table
 
-TEST_CASE("legacy_grid_rows: taken from the tallest placement", "[layout_port][grid]") {
-    std::vector<LegacyPlacement> saved = {
-        {"printer_image", 0, 0, 2, 2},
-        {"print_status", 0, 2, 2, 2}, // bottom edge at row 4
-        {"temperature", 2, 1, 1, 1},
+TEST_CASE("legacy_grid_rows: the tallest placed, enabled widget or the cached count",
+          "[layout_port][grid]") {
+    struct Row {
+        const char* name;
+        std::vector<LegacyPlacement> saved;
+        int cached;
+        int want;
     };
-    CHECK(legacy_grid_rows(saved) == 4);
-}
-
-TEST_CASE("legacy_grid_rows: the cached count is a floor, never a ceiling", "[layout_port][grid]") {
-    std::vector<LegacyPlacement> saved = {{"printer_image", 0, 0, 2, 2}};
-    CHECK(legacy_grid_rows(saved, 0) == 2);
-    CHECK(legacy_grid_rows(saved, 5) == 5); // hardware-gated widget had grown it
-    CHECK(legacy_grid_rows(saved, 1) == 2); // stale cache does not shrink the grid
-}
-
-TEST_CASE("legacy_grid_rows: unpositioned entries do not count", "[layout_port][grid]") {
-    std::vector<LegacyPlacement> saved = {{"printer_image", 0, 0, 2, 2},
-                                          {"temperature", -1, -1, 1, 1}};
-    CHECK(legacy_grid_rows(saved) == 2);
-}
-
-TEST_CASE("legacy_grid_rows: a disabled widget's stale row does not count", "[layout_port][grid]") {
-    std::vector<LegacyPlacement> saved = {
-        {"printer_image", 0, 0, 2, 2, true},
-        {"print_status", 0, 2, 2, 2, true}, // bottom edge at row 4
-        {"temp_stack", 2, 5, 1, 1, false},  // stale, below the real grid
+    const Row rows[] = {
+        {"tallest placement",
+         {{"printer_image", 0, 0, 2, 2}, {"print_status", 0, 2, 2, 2}, {"temperature", 2, 1, 1, 1}},
+         0,
+         4},
+        // A hardware-gated widget had grown the grid; a stale cache does not shrink it.
+        {"cache above the placements", {{"printer_image", 0, 0, 2, 2}}, 5, 5},
+        {"cache below the placements", {{"printer_image", 0, 0, 2, 2}}, 1, 2},
+        {"unpositioned entries",
+         {{"printer_image", 0, 0, 2, 2}, {"temperature", -1, -1, 1, 1}},
+         0,
+         2},
+        {"a disabled widget's stale row",
+         {{"printer_image", 0, 0, 2, 2, true},
+          {"print_status", 0, 2, 2, 2, true},
+          {"temp_stack", 2, 5, 1, 1, false}},
+         0,
+         4},
     };
-    CHECK(legacy_grid_rows(saved) == 4);
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(legacy_grid_rows(row.saved, row.cached) == row.want);
+    }
 }
 
 // port_legacy_layout
@@ -192,24 +194,43 @@ TEST_CASE("port_legacy_layout: a proportional grid reproduces the layout exactly
     CHECK_FALSE(any_overlap(out));
 }
 
-TEST_CASE("port_legacy_layout: widgets that were flush stay flush", "[layout_port][grid]") {
-    // The regression this whole approach exists for. 8 old columns onto 18 new
-    // tracks puts the shared boundary at 6.75 tracks. Rounding each widget's own
-    // edges independently lands them on different tracks and opens a sliver
-    // between two widgets the user had touching.
-    std::vector<LegacyPlacement> saved = {
+TEST_CASE("port_legacy_layout: an uneven grid keeps flush widgets flush and all inside",
+          "[layout_port][grid]") {
+    // 8 old columns onto 18 tracks puts the shared boundary at 6.75. Rounding each
+    // widget's edges independently would open a sliver between two that touched.
+    std::vector<LegacyPlacement> pair = {
         {"printer_image", 0, 0, 3, 1}, // supports half cells
         {"temperature", 3, 0, 5, 1},   // whole-cell only
     };
-    auto out = port_legacy_layout(saved, 8, 1, 18, 2);
-
-    const auto& a = by_id(out, "printer_image");
-    const auto& b = by_id(out, "temperature");
+    auto out = port_legacy_layout(pair, 8, 1, 18, 2);
+    const auto a = by_id(out, "printer_image");
+    const auto b = by_id(out, "temperature");
     REQUIRE(a.seated);
     REQUIRE(b.seated);
-    CHECK(a.col + a.colspan == b.col); // flush, no sliver
     CHECK(a.col == 0);
-    CHECK(b.col + b.colspan == 18); // and the pair still spans the whole grid
+    CHECK(a.col + a.colspan == b.col);
+    CHECK(b.col + b.colspan == 18);
+    CHECK_FALSE(any_overlap(out));
+
+    // Neither axis divides evenly onto 9x7.
+    std::vector<LegacyPlacement> saved = {
+        {"printer_image", 0, 0, 3, 3},
+        {"print_status", 3, 0, 5, 2},
+        {"temperature", 3, 2, 2, 1},
+        {"notifications", 5, 2, 3, 1},
+    };
+    out = port_legacy_layout(saved, 8, 3, 9, 7);
+    for (const auto& p : out) {
+        if (!p.seated)
+            continue;
+        INFO("widget " << p.id);
+        CHECK(p.col >= 0);
+        CHECK(p.row >= 0);
+        CHECK(p.colspan >= 1);
+        CHECK(p.rowspan >= 1);
+        CHECK(p.col + p.colspan <= 9);
+        CHECK(p.row + p.rowspan <= 7);
+    }
     CHECK_FALSE(any_overlap(out));
 }
 
@@ -328,32 +349,6 @@ TEST_CASE("port_legacy_layout: a disabled widget's edges never move an enabled o
     CHECK(ams.col == alone.col);
     CHECK(ams.colspan == alone.colspan);
     CHECK(ams.colspan == 6);
-    CHECK_FALSE(any_overlap(out));
-}
-
-TEST_CASE("port_legacy_layout: every seated widget lands inside the grid", "[layout_port][grid]") {
-    std::vector<LegacyPlacement> saved = {
-        {"printer_image", 0, 0, 3, 3},
-        {"print_status", 3, 0, 5, 2},
-        {"temperature", 3, 2, 2, 1},
-        {"notifications", 5, 2, 3, 1},
-    };
-    // A deliberately awkward target: 8x3 cells onto a 9x7-track grid, so
-    // neither axis divides evenly.
-    auto out = port_legacy_layout(saved, 8, 3, 9, 7);
-
-    for (const auto& p : out) {
-        if (!p.seated)
-            continue;
-        INFO("widget " << p.id << " at " << p.col << "," << p.row << " " << p.colspan << "x"
-                       << p.rowspan);
-        CHECK(p.col >= 0);
-        CHECK(p.row >= 0);
-        CHECK(p.colspan >= 1);
-        CHECK(p.rowspan >= 1);
-        CHECK(p.col + p.colspan <= 9);
-        CHECK(p.row + p.rowspan <= 7);
-    }
     CHECK_FALSE(any_overlap(out));
 }
 

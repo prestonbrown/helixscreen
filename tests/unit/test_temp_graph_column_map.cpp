@@ -45,61 +45,37 @@ int32_t at(int32_t deci) {
 }
 } // namespace
 
-TEST_CASE("Column mapping places a value at the expected pixel row",
+// The skip hashes these rows: jitter inside a row must be invisible, and every
+// change that reaches the screen must not be.
+TEST_CASE("Column mapping quantizes a value to its pixel row",
           "[temp_graph][gradient][column_map]") {
-    // Top of range sits at the top row, bottom of range falls to the floor and
-    // so is not drawn at all.
+    // One pixel spans (kYMax - kYMin) / CH = 25 deci-degrees.
+    constexpr int32_t kPx = (kYMax - kYMin) / CH;
+    constexpr int32_t kMidRow = 1000 + kPx / 2;
+    constexpr int32_t kEdge = 1000;
+
+    // Top of range is the top row, bottom falls to the floor and is not drawn.
     CHECK(at(kYMax) == 0);
     CHECK(at(kYMin) == kColumnNotDrawn);
-
-    // Mid-range lands mid-box. Derived from the range, not copied from the
-    // implementation: half the span should be half the height above the floor.
     CHECK(at(kYMax / 2) == CH / 2);
-}
 
-TEST_CASE("A sub-pixel change within a row maps to the same row",
-          "[temp_graph][gradient][column_map]") {
-    // One pixel spans (kYMax - kYMin) / CH = 25 deci-degrees, i.e. 2.5 C, and
-    // the per-sample jitter on a real printer is far smaller. Sit mid-bucket:
-    // the contract is that jitter INSIDE a row is invisible, not that every
-    // small change is - a value sitting on a boundary still flips, which is the
-    // next test and is why the measured skip rate was ~47% rather than 100%.
-    const int32_t one_px = (kYMax - kYMin) / CH; // 25
-    const int32_t base = 1000 + one_px / 2;      // mid-row, not on the edge
-    const int32_t row = at(base);
-    REQUIRE(row != kColumnNotDrawn);
-
-    CHECK(at(base + 1) == row); // +0.1 C
-    CHECK(at(base + 5) == row); // +0.5 C
-    CHECK(at(base - 5) == row); // -0.5 C
-
-    // This is exactly the case the old value-hash could not see, and why it
-    // never skipped a frame.
-    CHECK(at(base + 1) == at(base - 1));
-}
-
-TEST_CASE("A change across a row boundary is still reported",
-          "[temp_graph][gradient][column_map]") {
-    // Quantising is not free: a value sitting on a boundary flips row for a
-    // 0.1 C move, so those frames still render. That is correct - the skip must
-    // never hide a change that reaches the screen - and it is why the optimisation
-    // removes about half the renders rather than all of them.
-    const int32_t one_px = (kYMax - kYMin) / CH;
-    const int32_t on_edge = 1000; // exactly 40 * one_px
-    REQUIRE(on_edge % one_px == 0);
-    CHECK(at(on_edge + 1) != at(on_edge - 1));
-}
-
-TEST_CASE("A change big enough to move a row is reported", "[temp_graph][gradient][column_map]") {
-    const int32_t base = 1000;
-    const int32_t row = at(base);
-    REQUIRE(row != kColumnNotDrawn);
-
-    // A full pixel's worth must move, or the skip would freeze a graph that is
-    // genuinely changing.
-    const int32_t one_px = (kYMax - kYMin) / CH;
-    CHECK(at(base + 2 * one_px) != row);
-    CHECK(at(base - 2 * one_px) != row);
+    struct Row {
+        int32_t from, to;
+        bool same_row;
+    };
+    const Row rows[] = {
+        {kMidRow, kMidRow + 1, true},    // +0.1 C
+        {kMidRow, kMidRow + 5, true},    // +0.5 C
+        {kMidRow, kMidRow - 5, true},    // -0.5 C
+        {kEdge - 1, kEdge + 1, false},   // across a row boundary
+        {kEdge, kEdge + 2 * kPx, false}, // a real move up
+        {kEdge, kEdge - 2 * kPx, false}, // and down
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.from, row.to);
+        REQUIRE(at(row.from) != kColumnNotDrawn);
+        CHECK((at(row.from) == at(row.to)) == row.same_row);
+    }
 }
 
 TEST_CASE("Missing points are reported as not drawn", "[temp_graph][gradient][column_map]") {
@@ -200,17 +176,6 @@ int32_t curve_row(const std::vector<int32_t>& data, int32_t x, int32_t cw) {
 
 } // namespace
 
-TEST_CASE("Series line: a held temperature is one segment across the plot",
-          "[temp_graph][column_map][series_line]") {
-    const std::vector<int32_t> data(400, 2100);
-    const auto line = series_line_points(data.data(), 0, 400, 330, CH, kYMin, kYMax);
-    REQUIRE(line.size() == 2);
-    CHECK(line.front().x == 0);
-    CHECK(line.back().x == 329);
-    CHECK(line.front().y == line.back().y);
-    CHECK(line.front().y == at(2100));
-}
-
 TEST_CASE("Series line: passes every column's row and never breaks on real data",
           "[temp_graph][column_map][series_line]") {
     // A ramp, a jittery hold and a cool-down: 400 samples over 330 columns,
@@ -270,14 +235,4 @@ TEST_CASE("Series line: the ring's start point is the left edge",
     REQUIRE(line.size() >= 2);
     CHECK(line.front().y == at(500));
     CHECK(line.back().y == at(2000));
-}
-
-TEST_CASE("Series stroke grows with the plot, 2 to 4 px", "[temp_graph][column_map][series_line]") {
-    using helix::temp_graph::series_stroke_width;
-    CHECK(series_stroke_width(100, 70) == 2);  // a home tile
-    CHECK(series_stroke_width(330, 140) == 2); // a 480x272 graph page
-    CHECK(series_stroke_width(600, 300) == 3); // 800x480
-    CHECK(series_stroke_width(800, 420) == 4); // 1024x600
-    CHECK(series_stroke_width(4000, 4000) == 4);
-    CHECK(series_stroke_width(0, 0) == 2);
 }

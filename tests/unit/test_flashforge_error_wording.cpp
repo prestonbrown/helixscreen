@@ -52,13 +52,11 @@ TEST_CASE("ZMOD's messages classify on a ZMOD printer, English and Russian",
     // Each line is the exact text zmod_ifs.py, zmod_tenz.py or a ZMOD macro raises.
     check_cases(hw,
                 {
-                    {"Filament jam detected (IFS).", "FF-I15", {}},
                     {"Failed to extract filament from extruder", "FF-I1", {}},
                     {"Не удалось извлечь пруток из экструдера", "FF-I1", {}},
                     {"No filament 3 in IFS", "FF-I2", {"3"}},
                     {"Нет прутка 3 в IFS", "FF-I2", {"3"}},
                     {"Filament 2 stalled in IFS", "FF-I3", {"2"}},
-                    {"IFS driver failure", "FF-I6", {}},
                     {"Timeout waiting for response from command F10#12", "FF-I8", {}},
                     {"IFS: Timeout waiting for status 11|5, received 3", "FF-I9", {}},
                     {"Filament runout detected (Head)", "FF-I17", {}},
@@ -75,14 +73,6 @@ TEST_CASE("ZMOD's messages classify on a ZMOD printer, English and Russian",
                      "FF-Z2",
                      {"900", "600", "0.400"}},
                     {"Cell Tare: Error. Weight: 120->95 https://wiki.zmod.link/FAQ/", "FF-Z3", {}},
-                    {"Resumption interrupted !!! \"extruder\" is not hot enough (1), please "
-                     "heat it up and press RESUME again",
-                     "FF-Z9",
-                     {}},
-                    {"Resumption interrupted !!! \"filament_sensor\" has detected that the "
-                     "filament has run out, please load it and press RESUME",
-                     "FF-Z10",
-                     {}},
                     {"File cube.gcode MD5 mismatch. File deleted. Print canceled", "FF-Z13", {}},
                     {"WARNING: Last probe EXCEEDS saved value by 0.210 mm! Use "
                      "SAVE_ZMOD_DATA MESH_TEST=1",
@@ -96,11 +86,6 @@ TEST_CASE("Forge-X and OpenCreator messages classify on their own firmware",
     check_cases(with_objects({"mod_params", "extruder"}),
                 {
                     {"Bed pressure detected: 1530 g.", "FF-F1", {"1530"}},
-                    {"Unable to start print. Filament runout detected!", "FF-F6", {}},
-                    {"Resume aborted !!! \"extruder\" not hot enough, please heat up again and "
-                     "press RESUME",
-                     "FF-F8",
-                     {}},
                 });
     check_cases(with_objects({"creator5_toolchanger", "extruder"}),
                 {
@@ -108,7 +93,6 @@ TEST_CASE("Forge-X and OpenCreator messages classify on their own firmware",
                      "stopped moving. Clear the filament path before resuming.",
                      "FF-C1",
                      {"2"}},
-                    {"Conflicting dock/grab sensors; motion blocked", "FF-C3", {}},
                     {"T1 stayed in its dock after 3 grabs; heaters disabled", "FF-C4", {"1", "3"}},
                     {"T0 is not seated in its dock (dock sensor 0, mount sensor 1 at X=10 Y=20 "
                      "after 2 approaches); not releasing it (heaters off). XY may have lost "

@@ -15,39 +15,35 @@ namespace {
 constexpr uint64_t kMb = 1024ull * 1024ull;
 constexpr double kCc1Rate = 10.0;
 
-PreviewGateInputs cc1(bool printing) {
-    PreviewGateInputs in;
-    in.learned_rate = kCc1Rate;
-    in.printing = printing;
-    return in;
-}
 } // namespace
 
-TEST_CASE("preview gate: a CC1 mid-print shows the thumbnail for a 41MB file",
+TEST_CASE("preview gate: RAM first, then the CPU budget in auto mode only",
           "[gcode][preview_gate]") {
-    CHECK(decide_preview_gate(41 * kMb, cc1(true)) == PreviewGate::TooExpensive);
-    CHECK(decide_preview_gate(41 * kMb, cc1(false)) == PreviewGate::Build);
-    CHECK(decide_preview_gate(5 * kMb, cc1(true)) == PreviewGate::Build);
-}
-
-TEST_CASE("preview gate: an explicit render mode is the user's call", "[gcode][preview_gate]") {
-    PreviewGateInputs in = cc1(true);
-    in.auto_mode = false;
-    CHECK(decide_preview_gate(41 * kMb, in) == PreviewGate::Build);
-}
-
-TEST_CASE("preview gate: RAM refuses before CPU is considered", "[gcode][preview_gate]") {
-    PreviewGateInputs in = cc1(false);
-    in.memory_safe = false;
-    CHECK(decide_preview_gate(1 * kMb, in) == PreviewGate::TooLarge);
-    in.auto_mode = false;
-    CHECK(decide_preview_gate(1 * kMb, in) == PreviewGate::TooLarge);
-}
-
-TEST_CASE("preview gate: no learned rate never refuses on CPU", "[gcode][preview_gate]") {
-    PreviewGateInputs in = cc1(true);
-    in.learned_rate = 0.0;
-    CHECK(decide_preview_gate(500 * kMb, in) == PreviewGate::Build);
+    struct Row {
+        uint64_t mb;
+        double rate;
+        bool printing, auto_mode, memory_safe;
+        PreviewGate gate;
+    };
+    using G = PreviewGate;
+    const Row rows[] = {
+        {41, kCc1Rate, true, true, true, G::TooExpensive},
+        {41, kCc1Rate, false, true, true, G::Build},
+        {5, kCc1Rate, true, true, true, G::Build},
+        {41, kCc1Rate, true, false, true, G::Build}, // an explicit render mode
+        {1, kCc1Rate, false, true, false, G::TooLarge},
+        {1, kCc1Rate, false, false, false, G::TooLarge},
+        {500, 0.0, true, true, true, G::Build}, // no learned rate
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.mb, r.rate, r.printing, r.auto_mode, r.memory_safe);
+        PreviewGateInputs in;
+        in.learned_rate = r.rate;
+        in.printing = r.printing;
+        in.auto_mode = r.auto_mode;
+        in.memory_safe = r.memory_safe;
+        CHECK(decide_preview_gate(r.mb * kMb, in) == r.gate);
+    }
 }
 
 TEST_CASE("preview rate entry parses only a well-formed, positive rate", "[gcode][preview_gate]") {
@@ -67,34 +63,24 @@ TEST_CASE("preview rate entry parses only a well-formed, positive rate", "[gcode
     }
 }
 
-TEST_CASE("a learned preview rate counts only on the board and version that measured it",
+TEST_CASE("learned rates count only on the board and version that measured them",
           "[gcode][preview_gate]") {
-    helix::Config* config = helix::Config::get_instance();
-    const PreviewRateEntry entry{9.8, "board-a", "version-a"};
-    helix::ui::save_preview_rate(*config, entry);
-
-    CHECK(helix::ui::learned_preview_rate(*config, "board-a", "version-a") == 9.8);
-    CHECK(helix::ui::learned_preview_rate(*config, "board-b", "version-a") == 0.0);
-    CHECK(helix::ui::learned_preview_rate(*config, "board-a", "version-b") == 0.0);
-
-    config->get_json("/display").erase("gcode_preview_rate");
-    CHECK(helix::ui::learned_preview_rate(*config, "board-a", "version-a") == 0.0);
-}
-
-TEST_CASE("the 3D render rate is stored apart from the index rate, under the same key",
-          "[gcode][preview_gate]") {
+    // The 3D render rate is stored apart from the index rate, under the same key shape.
     helix::Config* config = helix::Config::get_instance();
     helix::ui::save_rate(*config, helix::ui::kRenderRatePath, {1500.0, "board-a", "version-a"});
     helix::ui::save_preview_rate(*config, {9.8, "board-a", "version-a"});
 
     CHECK(helix::ui::learned_rate(*config, helix::ui::kRenderRatePath, "board-a", "version-a") ==
           1500.0);
-    CHECK(helix::ui::learned_preview_rate(*config, "board-a", "version-a") == 9.8);
     CHECK(helix::ui::learned_rate(*config, helix::ui::kRenderRatePath, "board-b", "version-a") ==
           0.0);
+    CHECK(helix::ui::learned_preview_rate(*config, "board-a", "version-a") == 9.8);
+    CHECK(helix::ui::learned_preview_rate(*config, "board-b", "version-a") == 0.0);
+    CHECK(helix::ui::learned_preview_rate(*config, "board-a", "version-b") == 0.0);
 
     config->get_json("/display").erase("gcode_3d_rate");
     config->get_json("/display").erase("gcode_preview_rate");
+    CHECK(helix::ui::learned_preview_rate(*config, "board-a", "version-a") == 0.0);
 }
 
 TEST_CASE("decide_rate_record: idle rates are stored, print-time rates kept for the session",

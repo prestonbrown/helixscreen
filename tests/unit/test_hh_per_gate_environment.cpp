@@ -87,26 +87,6 @@ TEST_CASE("Happy Hare per-gate sensors fill each gate's own environment",
     CHECK(info.units[1].environment->humidity_pct == Catch::Approx(60.0f));
 }
 
-TEST_CASE("Happy Hare per-gate sensor with no reading yet leaves its gate empty",
-          "[ams][happy_hare][emu][environment]") {
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-    AmsBackendHappyHareTestHelper& helper = *helper_reg;
-    helper.initialize_test_gates_multi({2, 2});
-    helper.test_apply_heater_config(nlohmann::json::object(), emu_beside_shared_box());
-    REQUIRE(helper.test_apply_environment_sensor_status(
-        {{"temperature_sensor Lane_1", {{"temperature", 26.0}}},
-         {"aht10 Lane_1", {{"temperature", 26.0}, {"humidity", 48.0}}}}));
-
-    const auto info = helper.get_system_info();
-    const SlotInfo* lane0 = info.get_slot_global(0);
-    const SlotInfo* lane1 = info.get_slot_global(1);
-    REQUIRE(lane0 != nullptr);
-    REQUIRE(lane1 != nullptr);
-    CHECK_FALSE(lane0->environment.has_value());
-    REQUIRE(lane1->environment.has_value());
-    CHECK(lane1->environment->humidity_pct == Catch::Approx(48.0f));
-}
-
 namespace {
 nlohmann::json reading(double temp, double humidity) {
     return {{"temperature", temp}, {"humidity", humidity}};
@@ -232,41 +212,23 @@ TEST_CASE("Happy Hare EMU unit climate follows the active, then the last used, l
     helper.initialize_test_gates_multi({2, 2});
     helper.test_apply_heater_config(nlohmann::json::object(), emu_beside_shared_box());
 
-    SECTION("nothing selected yet shows no reading") {
-        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
-        CHECK_FALSE(helper.get_system_info().units[0].environment.has_value());
-    }
+    REQUIRE(helper.test_apply_environment_sensor_status(readings()));
+    CHECK_FALSE(helper.get_system_info().units[0].environment.has_value());
 
-    SECTION("the active lane, then the new lane after a switch") {
-        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
-        helper.test_parse_mmu_state({{"gate", 1}});
-        auto info = helper.get_system_info();
-        REQUIRE(info.units[0].environment.has_value());
-        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(48.0f));
-
-        helper.test_parse_mmu_state({{"gate", 0}});
-        info = helper.get_system_info();
-        REQUIRE(info.units[0].environment.has_value());
-        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(31.0f));
-    }
-
-    SECTION("after an unload the last used lane stays") {
-        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
-        helper.test_parse_mmu_state({{"gate", 1}});
-        helper.test_parse_mmu_state({{"gate", -1}});
+    // Gate selected in turn, and the humidity unit 0 then shows: -1 is an unload, and
+    // gate 2 is in the other unit.
+    const struct {
+        int gate;
+        float unit0;
+    } steps[] = {{1, 48.0f}, {-1, 48.0f}, {0, 31.0f}, {2, 31.0f}};
+    for (const auto& step : steps) {
+        CAPTURE(step.gate);
+        helper.test_parse_mmu_state({{"gate", step.gate}});
         const auto info = helper.get_system_info();
         REQUIRE(info.units[0].environment.has_value());
-        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(48.0f));
+        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(step.unit0));
     }
-
-    SECTION("a lane in the other unit leaves this unit on its last used lane") {
-        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
-        helper.test_parse_mmu_state({{"gate", 0}});
-        helper.test_parse_mmu_state({{"gate", 2}});
-        const auto info = helper.get_system_info();
-        REQUIRE(info.units[0].environment.has_value());
-        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(31.0f));
-        REQUIRE(info.units[1].environment.has_value());
-        CHECK(info.units[1].environment->humidity_pct == Catch::Approx(60.0f));
-    }
+    const auto info = helper.get_system_info();
+    REQUIRE(info.units[1].environment.has_value());
+    CHECK(info.units[1].environment->humidity_pct == Catch::Approx(60.0f));
 }

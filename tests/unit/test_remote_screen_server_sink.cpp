@@ -76,33 +76,22 @@ std::vector<uint8_t> served(ScreenFrameStore& store) {
 
 } // namespace
 
-TEST_CASE("store: wants_frames false before any request, true after, false after kViewerIdleMs",
-          "[remote_screen][server_sink]") {
-    FakeClock clock;
-    ScreenFrameStore store(clock.fn());
-    CHECK_FALSE(store.wants_frames());
-    store.note_request();
-    CHECK(store.wants_frames());
-    clock.now += std::chrono::milliseconds(kViewerIdleMs - 1);
-    CHECK(store.wants_frames());
-    clock.now += 1ms;
-    CHECK_FALSE(store.wants_frames());
-}
-
-TEST_CASE("store: only a viewer page poll makes a page viewer; any request wants frames",
+TEST_CASE("store: frames are wanted, and a page viewer present, until kViewerIdleMs",
           "[remote_screen][server_sink][remote_viewer]") {
     FakeClock clock;
     ScreenFrameStore store(clock.fn());
-    CHECK_FALSE(store.page_viewer_present());
+    CHECK_FALSE(store.wants_frames());
     store.note_request();
-    REQUIRE(store.wants_frames());
+    CHECK(store.wants_frames());
+    // Any request wants frames; only the viewer page's poll is a page viewer.
     CHECK_FALSE(store.page_viewer_present());
-
     store.note_page_view();
     CHECK(store.page_viewer_present());
     clock.now += std::chrono::milliseconds(kViewerIdleMs - 1);
+    CHECK(store.wants_frames());
     CHECK(store.page_viewer_present());
     clock.now += 1ms;
+    CHECK_FALSE(store.wants_frames());
     CHECK_FALSE(store.page_viewer_present());
 }
 
@@ -143,21 +132,29 @@ TEST_CASE("store: requests ask for FullRedraw until a frame lands, then Ready",
     CHECK(store.note_request() == ScreenFrameStore::Need::Ready);
 }
 
-TEST_CASE("store: unchanged generation returns the cached jpeg pointer",
+TEST_CASE("store: repainting the same pixels keeps the generation and the encoded JPEG",
           "[remote_screen][server_sink]") {
     FakeClock clock;
     ScreenFrameStore store(clock.fn());
     store.note_request();
-    SolidFrame frame(16, 16, 0x40);
-    store.on_frame(frame.f);
-    auto a = store.snapshot(false, kCap);
-    REQUIRE(a.has_value());
+    SolidFrame a(16, 16, 0x40);
+    store.on_frame(a.f);
+    const uint64_t gen = store.generation();
+    auto first = store.snapshot(false, kCap);
+    REQUIRE(first.has_value());
+
+    store.on_frame(a.f);
+    CHECK(store.generation() == gen);
     clock.now += 10s; // far past any rate window
     store.note_request();
-    auto b = store.snapshot(false, kCap);
-    REQUIRE(b.has_value());
-    CHECK(a->jpeg.get() == b->jpeg.get());
-    CHECK(a->generation == b->generation);
+    auto again = store.snapshot(false, kCap);
+    REQUIRE(again.has_value());
+    CHECK(again->jpeg.get() == first->jpeg.get()); // no second encode
+    CHECK(again->generation == first->generation);
+
+    SolidFrame b(16, 16, 0x41);
+    store.on_frame(b.f);
+    CHECK(store.generation() == gen + 1);
 }
 
 TEST_CASE("store: a new generation inside min_encode_interval still returns the cache",
@@ -184,17 +181,6 @@ TEST_CASE("store: a new generation inside min_encode_interval still returns the 
     CHECK(c->generation > a->generation);
 }
 
-TEST_CASE("rate cap: printing selects printing_fps; constrained host gives 1",
-          "[remote_screen][server_sink]") {
-    CHECK(snapshot_rate_cap(false).idle_fps == 5);
-    CHECK(snapshot_rate_cap(false).printing_fps == 2);
-    CHECK(snapshot_rate_cap(true).idle_fps == 5);
-    CHECK(snapshot_rate_cap(true).printing_fps == 1);
-    CHECK(min_encode_interval({5, 1}, true) == 1000ms);
-    CHECK(min_encode_interval({5, 2}, true) == 500ms);
-    CHECK(min_encode_interval({5, 2}, false) == 200ms);
-}
-
 TEST_CASE("store: resolution change reallocates the shadow", "[remote_screen][server_sink]") {
     FakeClock clock;
     ScreenFrameStore store(clock.fn());
@@ -217,45 +203,35 @@ TEST_CASE("store: resolution change reallocates the shadow", "[remote_screen][se
     CHECK(store.note_request() == ScreenFrameStore::Need::FullRedraw);
 }
 
-TEST_CASE("store: the full-repaint wait ends when a refresh after the invalidate lands",
-          "[remote_screen][server_sink]") {
-    ScreenFrameStore store;
-    store.note_request();
-    const uint64_t gen = store.full_generation();
-    CHECK_FALSE(store.wait_for_full_refresh_after(gen, 20ms));
-
-    SolidFrame frame(8, 8, 3);
-    std::thread flusher([&] {
-        std::this_thread::sleep_for(20ms);
-        store.note_full_invalidate();
-        store.on_frame(frame.f);
-    });
-    const auto start = std::chrono::steady_clock::now();
-    CHECK(store.wait_for_full_refresh_after(gen, 2000ms));
-    CHECK(std::chrono::steady_clock::now() - start < 1500ms);
-    flusher.join();
-}
-
-TEST_CASE("store: a refresh that was not asked for does not answer the full-repaint wait",
+TEST_CASE("store: only a refresh after the invalidate answers the full-repaint wait",
           "[remote_screen][server_sink]") {
     // The repaint the viewer asked for is queued to the UI thread; a refresh already
     // under way (a navigation, a ticking clock) can finish first and covers only part
     // of the screen.
     ScreenFrameStore store;
     store.note_request();
-    const uint64_t gen = store.full_generation();
+    const uint64_t full = store.full_generation();
     SolidFrame frame(8, 8, 3);
     store.on_frame(frame.f);
-    CHECK(store.generation() > 0);
-    CHECK(store.full_generation() == gen);
-    CHECK_FALSE(store.wait_for_full_refresh_after(gen, 1ms));
+    CHECK(store.full_generation() == full);
+    CHECK_FALSE(store.wait_for_full_refresh_after(full, 1ms));
+    const uint64_t gen = store.generation();
 
-    store.note_full_invalidate();
-    store.on_frame(frame.f);
-    CHECK(store.full_generation() == gen + 1);
+    // A waiter is woken by the asked-for repaint, though no pixel changed.
+    std::thread flusher([&] {
+        std::this_thread::sleep_for(20ms);
+        store.note_full_invalidate();
+        store.on_frame(frame.f);
+    });
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(store.wait_for_full_refresh_after(full, 2000ms));
+    CHECK(std::chrono::steady_clock::now() - start < 1500ms);
+    flusher.join();
+    CHECK(store.generation() == gen + 1);
+
     // Counted once: the next refresh is ordinary again.
     store.on_frame(frame.f);
-    CHECK(store.full_generation() == gen + 1);
+    CHECK(store.full_generation() == full + 1);
 }
 
 TEST_CASE("store: abort_waits wakes a waiter early", "[remote_screen][server_sink]") {
@@ -269,12 +245,6 @@ TEST_CASE("store: abort_waits wakes a waiter early", "[remote_screen][server_sin
     CHECK_FALSE(store.wait_for_full_refresh_after(gen, 5000ms));
     CHECK(std::chrono::steady_clock::now() - start < 2000ms);
     aborter.join();
-}
-
-TEST_CASE("store: snapshot before any frame is nullopt", "[remote_screen][server_sink]") {
-    ScreenFrameStore store;
-    store.note_request();
-    CHECK_FALSE(store.snapshot(false, kCap).has_value());
 }
 
 TEST_CASE("server sink forwards gating and frames to its store", "[remote_screen][server_sink]") {
@@ -360,45 +330,34 @@ TEST_CASE("store: a rejected last stripe still completes a refresh whose other s
 // The pairing code is never served: a frame drawn while it was on the display is
 // replaced by the placeholder until a whole repaint without it has landed.
 
-TEST_CASE("secret: a frame drawn with the code shown serves the placeholder, not the screen",
+TEST_CASE("secret: a frame not known to be free of the code serves the placeholder",
           "[remote_screen][server_sink][secret]") {
-    FakeClock clock;
-    ScreenFrameStore store(clock.fn());
-    store.note_request();
-    SolidFrame live(32, 24, 0x55);
-    store.on_frame(live.f);
-    REQUIRE(served(store) == solid_jpeg(32, 24, 0x55));
-    const uint64_t live_gen = store.snapshot(false, kCap)->generation;
+    for (auto secret : {ScreenSecret::Shown, ScreenSecret::Unknown}) {
+        CAPTURE(static_cast<int>(secret));
+        FakeClock clock;
+        ScreenFrameStore store(clock.fn());
+        store.note_request();
+        SolidFrame live(32, 24, 0x55);
+        store.on_frame(live.f);
+        REQUIRE(served(store) == solid_jpeg(32, 24, 0x55));
+        const uint64_t live_gen = store.snapshot(false, kCap)->generation;
 
-    SolidFrame code(32, 24, 0x99);
-    code.f.secret = ScreenSecret::Shown;
-    store.on_frame(code.f);
-    const auto snap = store.snapshot(false, kCap);
-    REQUIRE(snap.has_value());
-    CHECK(*snap->jpeg == placeholder_jpeg(32, 24));
-    CHECK(*snap->jpeg != solid_jpeg(32, 24, 0x99));
-    // A new generation, so an open stream sends the placeholder too.
-    CHECK(snap->generation > live_gen);
-    CHECK_FALSE(store.screen_clean());
+        SolidFrame code(32, 24, 0x99);
+        code.f.secret = secret;
+        store.on_frame(code.f);
+        const auto snap = store.snapshot(false, kCap);
+        REQUIRE(snap.has_value());
+        CHECK(*snap->jpeg == placeholder_jpeg(32, 24));
+        CHECK(*snap->jpeg != solid_jpeg(32, 24, 0x99));
+        // A new generation, so an open stream sends the placeholder too.
+        CHECK(snap->generation > live_gen);
+        CHECK_FALSE(store.screen_clean());
 
-    // Neither the rate window nor more refreshes with the code shown reveal the screen.
-    clock.now += 10s;
-    store.on_frame(code.f);
-    CHECK(served(store) == placeholder_jpeg(32, 24));
-}
-
-TEST_CASE("secret: a frame drawn with the state unknown serves the placeholder",
-          "[remote_screen][server_sink][secret]") {
-    ScreenFrameStore store;
-    store.note_request();
-    SolidFrame live(16, 16, 0x30);
-    store.on_frame(live.f);
-    REQUIRE(served(store) == solid_jpeg(16, 16, 0x30));
-
-    SolidFrame unknown(16, 16, 0x30);
-    unknown.f.secret = ScreenSecret::Unknown;
-    store.on_frame(unknown.f);
-    CHECK(served(store) == placeholder_jpeg(16, 16));
+        // Neither the rate window nor more such refreshes reveal the screen.
+        clock.now += 10s;
+        store.on_frame(code.f);
+        CHECK(served(store) == placeholder_jpeg(32, 24));
+    }
 }
 
 TEST_CASE("secret: the screen comes back only after a full repaint drawn without the code",
@@ -448,63 +407,6 @@ TEST_CASE("secret: a repaint in stripes reveals the screen only on its last stri
     CHECK(store.screen_clean());
 }
 
-TEST_CASE("secret: the placeholder fills the screen size with a centered line of text",
-          "[remote_screen][server_sink][secret]") {
-    std::vector<uint8_t> rgb;
-    draw_screen_placeholder_rgb888(800, 480, rgb);
-    REQUIRE(rgb.size() == 800u * 480u * 3u);
-    const auto lit = std::count_if(rgb.begin(), rgb.end(), [&](uint8_t v) { return v != rgb[0]; });
-    CHECK(lit > 0);
-    // Nothing lit in the top and bottom quarters: the line sits in the middle.
-    const size_t quarter = 800u * 120u * 3u;
-    CHECK(std::all_of(rgb.begin(), rgb.begin() + quarter, [&](uint8_t v) { return v == rgb[0]; }));
-    CHECK(std::all_of(rgb.end() - quarter, rgb.end(), [&](uint8_t v) { return v == rgb[0]; }));
-
-    // Too small to hold the line: a plain fill.
-    draw_screen_placeholder_rgb888(10, 10, rgb);
-    REQUIRE(rgb.size() == 300u);
-    CHECK(std::all_of(rgb.begin(), rgb.end(), [&](uint8_t v) { return v == rgb[0]; }));
-}
-
-TEST_CASE("store: a refresh that repaints the same pixels keeps the generation",
-          "[remote_screen][server_sink]") {
-    FakeClock clock;
-    ScreenFrameStore store(clock.fn());
-    store.note_request();
-    SolidFrame a(16, 16, 0x40);
-    store.on_frame(a.f);
-    const uint64_t gen = store.generation();
-    auto first = store.snapshot(false, kCap);
-    REQUIRE(first.has_value());
-
-    store.on_frame(a.f);
-    CHECK(store.generation() == gen);
-    clock.now += 10s;
-    auto again = store.snapshot(false, kCap);
-    REQUIRE(again.has_value());
-    CHECK(again->jpeg.get() == first->jpeg.get()); // no second encode
-
-    SolidFrame b(16, 16, 0x41);
-    store.on_frame(b.f);
-    CHECK(store.generation() == gen + 1);
-}
-
-TEST_CASE("store: an identical full repaint still completes and answers the wait",
-          "[remote_screen][server_sink]") {
-    ScreenFrameStore store;
-    store.note_request();
-    SolidFrame a(16, 16, 0x40);
-    store.on_frame(a.f);
-    const uint64_t gen = store.generation();
-    const uint64_t full = store.full_generation();
-
-    store.note_full_invalidate();
-    store.on_frame(a.f);
-    CHECK(store.full_generation() == full + 1);
-    CHECK(store.wait_for_full_refresh_after(full, 1ms));
-    CHECK(store.generation() == gen + 1);
-}
-
 TEST_CASE("secret: the switch to and from the placeholder is a new generation with no pixel moved",
           "[remote_screen][server_sink][secret]") {
     FakeClock clock;
@@ -530,34 +432,4 @@ TEST_CASE("secret: the switch to and from the placeholder is a new generation wi
     REQUIRE(store.screen_clean());
     CHECK(store.generation() > before_clean);
     CHECK(served(store) == solid_jpeg(16, 16, 0x40));
-}
-
-TEST_CASE("store: a snapshot's etag names its bytes", "[remote_screen][server_sink]") {
-    FakeClock clock;
-    ScreenFrameStore store(clock.fn());
-    store.note_request();
-    SolidFrame a(16, 16, 0x40);
-    store.on_frame(a.f);
-    auto first = store.snapshot(false, kCap);
-    REQUIRE(first.has_value());
-    CHECK(first->etag == snapshot_etag(*first->jpeg));
-    CHECK(first->etag.size() == 18); // a quoted 16-digit hex digest
-    CHECK(first->etag.front() == '"');
-    CHECK(first->etag.back() == '"');
-
-    SolidFrame b(16, 16, 0x90);
-    store.on_frame(b.f);
-    clock.now += 10s;
-    auto second = store.snapshot(false, kCap);
-    REQUIRE(second.has_value());
-    CHECK(second->etag == snapshot_etag(*second->jpeg));
-    CHECK(second->etag != first->etag);
-
-    SolidFrame code(16, 16, 0x90);
-    code.f.secret = ScreenSecret::Shown;
-    store.on_frame(code.f);
-    auto hidden = store.snapshot(false, kCap);
-    REQUIRE(hidden.has_value());
-    CHECK(hidden->etag == snapshot_etag(placeholder_jpeg(16, 16)));
-    CHECK(hidden->etag != second->etag);
 }

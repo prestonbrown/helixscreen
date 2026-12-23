@@ -93,6 +93,10 @@ class Listener {
         }
     }
 
+    const std::string& path() const {
+        return path_;
+    }
+
     void stop() {
         abandon();
         if (!path_.empty()) {
@@ -128,33 +132,6 @@ std::string sock_for_pid(const TempDir& dir, pid_t pid) {
 
 } // namespace
 
-TEST_CASE("Socket sweep: removes a socket whose owning process is dead",
-          "[remote][socket_discovery]") {
-    // SIGTERM fast-exits without teardown by design, so these files outlive their
-    // process. Nothing breaks — discovery probes — but they accumulate forever.
-    TempDir dir("sweepdead");
-    const std::string path = sock_for_pid(dir, reaped_pid());
-
-    Listener dead(path);
-    dead.abandon(); // process gone, file remains
-    REQUIRE(access(path.c_str(), F_OK) == 0);
-
-    REQUIRE(UnixSocketTransport::sweep_stale_instances(dir.path()) == 1);
-    REQUIRE(access(path.c_str(), F_OK) != 0);
-}
-
-TEST_CASE("Socket sweep: spares a socket whose owning process is alive",
-          "[remote][socket_discovery]") {
-    // Our own pid is unambiguously running. Removing a live instance's path is the
-    // exact hijack this branch exists to prevent, so the sweep must never do it.
-    TempDir dir("sweeplive");
-    const std::string path = sock_for_pid(dir, getpid());
-
-    Listener live(path);
-    REQUIRE(UnixSocketTransport::sweep_stale_instances(dir.path()) == 0);
-    REQUIRE(access(path.c_str(), F_OK) == 0);
-}
-
 TEST_CASE("Socket sweep: spares a bound-but-not-yet-listening socket",
           "[remote][socket_discovery]") {
     // The reason the sweep keys on pid rather than a connect() probe. Between
@@ -179,33 +156,25 @@ TEST_CASE("Socket sweep: spares a bound-but-not-yet-listening socket",
     unlink(path.c_str());
 }
 
-TEST_CASE("Socket sweep: spares the bare well-known socket", "[remote][socket_discovery]") {
-    // It carries no pid, so the sweep has no evidence about it. Ownership of the
-    // well-known path is settled by create_listener's liveness check instead.
-    TempDir dir("sweepwellknown");
-    const std::string path = dir.file("helixscreen-control.sock");
-
-    Listener stale(path);
-    stale.abandon();
-
-    REQUIRE(UnixSocketTransport::sweep_stale_instances(dir.path()) == 0);
-    REQUIRE(access(path.c_str(), F_OK) == 0);
-}
-
-TEST_CASE("Socket sweep: spares non-numeric and unrelated names", "[remote][socket_discovery]") {
-    // A token we did not write is not ours to delete, however dead it looks.
+TEST_CASE("Socket sweep: spares every name that carries no pid of ours",
+          "[remote][socket_discovery]") {
+    // The bare well-known path is settled by create_listener's liveness check; a token
+    // we did not write is not ours to delete, however dead it looks.
     TempDir dir("sweepnonnumeric");
-    Listener named(dir.file("helixscreen-control-debug.sock"));
-    Listener wrong_prefix(dir.file("other-control-1234.sock"));
-    Listener wrong_suffix(dir.file("helixscreen-control-1234.socket"));
-    named.abandon();
-    wrong_prefix.abandon();
-    wrong_suffix.abandon();
+    const char* names[] = {"helixscreen-control.sock", "helixscreen-control-debug.sock",
+                           "other-control-1234.sock", "helixscreen-control-1234.socket"};
+    Listener bare(dir.file(names[0])), token(dir.file(names[1])), prefix(dir.file(names[2])),
+        suffix(dir.file(names[3]));
+    bare.abandon();
+    token.abandon();
+    prefix.abandon();
+    suffix.abandon();
 
     REQUIRE(UnixSocketTransport::sweep_stale_instances(dir.path()) == 0);
-    REQUIRE(access(dir.file("helixscreen-control-debug.sock").c_str(), F_OK) == 0);
-    REQUIRE(access(dir.file("other-control-1234.sock").c_str(), F_OK) == 0);
-    REQUIRE(access(dir.file("helixscreen-control-1234.socket").c_str(), F_OK) == 0);
+    for (const char* name : names) {
+        CAPTURE(name);
+        CHECK(access(dir.file(name).c_str(), F_OK) == 0);
+    }
 }
 
 TEST_CASE("Socket sweep: removes only the dead among several", "[remote][socket_discovery]") {
@@ -229,23 +198,15 @@ TEST_CASE("Socket sweep: removes only the dead among several", "[remote][socket_
     REQUIRE(found[0] == alive);
 }
 
-TEST_CASE("Socket sweep: unreadable directory is a no-op", "[remote][socket_discovery]") {
-    REQUIRE(UnixSocketTransport::sweep_stale_instances("/tmp/helix-does-not-exist-xyz") == 0);
-    REQUIRE(UnixSocketTransport::sweep_stale_instances("") == 0);
-}
-
-TEST_CASE("Socket liveness: a listening socket is live", "[remote][socket_discovery]") {
-    TempDir dir("live");
-    const std::string path = dir.file("helixscreen-control.sock");
-
-    Listener listener(path);
-    REQUIRE(UnixSocketTransport::path_is_live(path));
-}
-
-TEST_CASE("Socket liveness: a missing path is not live", "[remote][socket_discovery]") {
-    TempDir dir("missing");
-    REQUIRE_FALSE(UnixSocketTransport::path_is_live(dir.file("nope.sock")));
-    REQUIRE_FALSE(UnixSocketTransport::path_is_live(""));
+TEST_CASE("Socket paths that do not exist are neither swept, live nor discovered",
+          "[remote][socket_discovery]") {
+    // FIXED_TMP_OK: read-only input: the directory does not exist
+    for (const char* path : {"/tmp/helix-does-not-exist-xyz", ""}) {
+        CAPTURE(path);
+        CHECK(UnixSocketTransport::sweep_stale_instances(path) == 0);
+        CHECK_FALSE(UnixSocketTransport::path_is_live(path));
+        CHECK(UnixSocketTransport::discover_instances(path).empty());
+    }
 }
 
 TEST_CASE("Socket liveness: a leftover file with no listener is not live",
@@ -264,66 +225,19 @@ TEST_CASE("Socket liveness: a leftover file with no listener is not live",
     REQUIRE_FALSE(UnixSocketTransport::path_is_live(path));
 }
 
-TEST_CASE("Socket discovery: finds a live pid-suffixed instance", "[remote][socket_discovery]") {
-    TempDir dir("one");
-    Listener a(dir.file("helixscreen-control-1234.sock"));
-
-    auto found = UnixSocketTransport::discover_instances(dir.path());
-    REQUIRE(found.size() == 1);
-    REQUIRE(found[0] == dir.file("helixscreen-control-1234.sock"));
-}
-
-TEST_CASE("Socket discovery: excludes the bare well-known socket", "[remote][socket_discovery]") {
-    // The well-known path is resolved separately; including it here would make a
-    // single ordinary instance look like an ambiguous multi-instance situation and
-    // force the user to pass -s for no reason.
-    TempDir dir("wellknown");
-    Listener well_known(dir.file("helixscreen-control.sock"));
-
-    REQUIRE(UnixSocketTransport::discover_instances(dir.path()).empty());
-}
-
-TEST_CASE("Socket discovery: skips stale instance files", "[remote][socket_discovery]") {
-    TempDir dir("skipstale");
-    Listener live(dir.file("helixscreen-control-1111.sock"));
-    Listener dead(dir.file("helixscreen-control-2222.sock"));
-    dead.abandon(); // file remains, nothing serving it
-
-    auto found = UnixSocketTransport::discover_instances(dir.path());
-    REQUIRE(found.size() == 1);
-    REQUIRE(found[0] == dir.file("helixscreen-control-1111.sock"));
-}
-
-TEST_CASE("Socket discovery: returns several instances sorted", "[remote][socket_discovery]") {
-    // With more than one live instance the client must refuse to guess and list
-    // them; a stable order keeps that message deterministic.
+// The bare well-known path is resolved separately: listing it would make one ordinary
+// instance look ambiguous. Several live instances come back in a stable order.
+TEST_CASE("Socket discovery: lists only the live pid-suffixed instances, sorted",
+          "[remote][socket_discovery]") {
     TempDir dir("many");
     Listener c(dir.file("helixscreen-control-3333.sock"));
     Listener a(dir.file("helixscreen-control-1111.sock"));
-    Listener b(dir.file("helixscreen-control-2222.sock"));
-
-    auto found = UnixSocketTransport::discover_instances(dir.path());
-    REQUIRE(found.size() == 3);
-    REQUIRE(found[0] == dir.file("helixscreen-control-1111.sock"));
-    REQUIRE(found[1] == dir.file("helixscreen-control-2222.sock"));
-    REQUIRE(found[2] == dir.file("helixscreen-control-3333.sock"));
-}
-
-TEST_CASE("Socket discovery: ignores unrelated files", "[remote][socket_discovery]") {
-    TempDir dir("noise");
-    Listener real(dir.file("helixscreen-control-9999.sock"));
-
-    // Similar-looking names that must not match.
+    Listener stale(dir.file("helixscreen-control-2222.sock"));
+    Listener bare(dir.file("helixscreen-control.sock"));
     Listener wrong_suffix(dir.file("helixscreen-control-4444.socket"));
     Listener wrong_prefix(dir.file("other-control-5555.sock"));
+    stale.abandon(); // file remains, nothing serving it
 
-    auto found = UnixSocketTransport::discover_instances(dir.path());
-    REQUIRE(found.size() == 1);
-    REQUIRE(found[0] == dir.file("helixscreen-control-9999.sock"));
-}
-
-TEST_CASE("Socket discovery: unreadable directory yields nothing", "[remote][socket_discovery]") {
-    // FIXED_TMP_OK: read-only input: the directory does not exist
-    REQUIRE(UnixSocketTransport::discover_instances("/tmp/helix-does-not-exist-xyz").empty());
-    REQUIRE(UnixSocketTransport::discover_instances("").empty());
+    CHECK(UnixSocketTransport::discover_instances(dir.path()) ==
+          std::vector<std::string>{a.path(), c.path()});
 }

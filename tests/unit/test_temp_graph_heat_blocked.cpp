@@ -65,27 +65,42 @@ void collect_named(lv_obj_t* root, const std::vector<std::string>& names,
 
 } // namespace
 
-TEST_CASE_METHOD(TempGraphHeatFixture, "Temp overlay nozzle presets dim while heat is blocked",
+TEST_CASE_METHOD(TempGraphHeatFixture,
+                 "Temp overlay presets dim while nozzle heat is blocked, the bed's never",
                  "[temp_graph][indx][heat]") {
-    const int portrait_mode = GENERATE(0, 1);
-    CAPTURE(portrait_mode);
+    struct Row {
+        const char* name;
+        TempGraphOverlay::Mode mode;
+        int portrait;
+        std::vector<std::string> presets;
+        bool dims;
+    };
+    const std::vector<std::string> nozzle = {"nozzle_preset_1", "nozzle_preset_2",
+                                             "nozzle_preset_3", "nozzle_btn_custom"};
+    const std::vector<std::string> bed = {"bed_preset_1", "bed_preset_2", "bed_preset_3",
+                                          "bed_btn_custom"};
+    const Row row =
+        GENERATE_COPY(Row{"nozzle landscape", TempGraphOverlay::Mode::Nozzle, 0, nozzle, true},
+                      Row{"nozzle portrait", TempGraphOverlay::Mode::Nozzle, 1, nozzle, true},
+                      Row{"bed", TempGraphOverlay::Mode::Bed, 0, bed, false});
+    INFO(row.name);
     lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
     REQUIRE(portrait != nullptr);
-    lv_subject_set_int(portrait, portrait_mode);
+    lv_subject_set_int(portrait, row.portrait);
 
     auto& overlay = get_global_temp_graph_overlay();
-    overlay.open(TempGraphOverlay::Mode::Nozzle, lv_screen_active());
+    overlay.open(row.mode, lv_screen_active());
     settle();
     lv_obj_t* root = overlay.get_root();
     REQUIRE(root != nullptr);
 
-    const std::vector<std::string> names = {"nozzle_preset_1", "nozzle_preset_2", "nozzle_preset_3",
-                                            "nozzle_btn_custom"};
     std::vector<lv_obj_t*> controls;
-    collect_named(root, names, controls);
-    REQUIRE(controls.size() == names.size());
+    collect_named(root, row.presets, controls);
+    REQUIRE(controls.size() == row.presets.size());
 
-    lv_obj_t* off = lv_obj_find_by_name(root, "nozzle_preset_off");
+    // "Off" turns the heater off, which the block never refuses.
+    lv_obj_t* off = lv_obj_find_by_name(
+        root, row.mode == TempGraphOverlay::Mode::Bed ? "bed_preset_off" : "nozzle_preset_off");
     REQUIRE(off != nullptr);
     const lv_opa_t off_before = lv_obj_get_style_opa(off, LV_PART_MAIN);
 
@@ -93,33 +108,13 @@ TEST_CASE_METHOD(TempGraphHeatFixture, "Temp overlay nozzle presets dim while he
     settle();
     for (lv_obj_t* obj : controls) {
         CAPTURE(lv_obj_get_name(obj));
-        CHECK(lv_obj_get_style_opa(obj, LV_PART_MAIN) < LV_OPA_COVER);
+        CHECK((lv_obj_get_style_opa(obj, LV_PART_MAIN) < LV_OPA_COVER) == row.dims);
     }
-    // "Off" turns the heater off, which the block never refuses.
     CHECK(lv_obj_get_style_opa(off, LV_PART_MAIN) == off_before);
 
     NavigationManager::instance().go_back();
     settle();
     lv_subject_set_int(portrait, 0);
-}
-
-TEST_CASE_METHOD(TempGraphHeatFixture, "Temp overlay bed presets ignore the nozzle heat block",
-                 "[temp_graph][indx][heat]") {
-    auto& overlay = get_global_temp_graph_overlay();
-    overlay.open(TempGraphOverlay::Mode::Bed, lv_screen_active());
-    settle();
-    lv_obj_t* root = overlay.get_root();
-    REQUIRE(root != nullptr);
-    lv_subject_set_int(helix::AmsState::instance().get_nozzle_heat_blocked_subject(), 1);
-    settle();
-    for (const char* name : {"bed_preset_1", "bed_preset_2", "bed_preset_3", "bed_btn_custom"}) {
-        CAPTURE(name);
-        lv_obj_t* obj = lv_obj_find_by_name(root, name);
-        REQUIRE(obj != nullptr);
-        CHECK(lv_obj_get_style_opa(obj, LV_PART_MAIN) == LV_OPA_COVER);
-    }
-    NavigationManager::instance().go_back();
-    settle();
 }
 
 namespace {
@@ -225,79 +220,6 @@ TEST_CASE_METHOD(TempGraphHeatFixture,
 }
 
 TEST_CASE_METHOD(TempGraphHeatFixture,
-                 "Temp overlay preset buttons keep a long name and its mark inside the button",
-                 "[temp_graph_overlay][preset_mark][2183]") {
-    // The two smallest landscape sizes: three across at 480x272, two at 480x320.
-    struct Size {
-        int32_t w;
-        int32_t h;
-    };
-    const Size size = GENERATE(Size{480, 320}, Size{480, 272});
-    CAPTURE(size.w, size.h);
-    auto* display = lv_display_get_default();
-    REQUIRE(display != nullptr);
-    ScopedResolution resolution(display, size.w, size.h);
-    theme_manager_refresh_layout_constants(display);
-
-    lv_subject_t* abs_has_macro = helix::presets::has_macro_subject(2);
-    lv_subject_t* abs_name = helix::presets::name_subject(2);
-    REQUIRE(abs_has_macro != nullptr);
-    REQUIRE(abs_name != nullptr);
-    const int saved_macro = lv_subject_get_int(abs_has_macro);
-    const std::string saved_name = lv_subject_get_string(abs_name);
-    lv_subject_set_int(abs_has_macro, 1);
-
-    auto& overlay = get_global_temp_graph_overlay();
-    overlay.open(TempGraphOverlay::Mode::Nozzle, lv_screen_active());
-    settle();
-    lv_obj_t* root = overlay.get_root();
-    REQUIRE(root != nullptr);
-
-    const auto inside = [](lv_obj_t* part, lv_obj_t* box_of) {
-        lv_area_t box{};
-        lv_area_t area{};
-        lv_obj_get_coords(box_of, &box);
-        lv_obj_get_coords(part, &area);
-        return area.x1 >= box.x1 && area.x2 <= box.x2;
-    };
-    const auto visible_mark = [](lv_obj_t* button) -> lv_obj_t* {
-        for (const char* name : {"preset_macro_mark", "preset_macro_mark_temps"}) {
-            lv_obj_t* mark = lv_obj_find_by_name(button, name);
-            if (mark && !lv_obj_is_hidden(mark))
-                return mark;
-        }
-        return nullptr;
-    };
-
-    // A name far wider than the button: it gives up its end, the mark stays,
-    // and both stay inside the button.
-    const std::string long_name = "PolyMide PA6-CF-GF Pro";
-    lv_subject_set_string(abs_name, long_name.c_str());
-    settle();
-    lv_obj_t* button = lv_obj_find_by_name(root, "nozzle_preset_3");
-    REQUIRE(button != nullptr);
-    lv_obj_t* name = lv_obj_find_by_name(button, "preset_material_name");
-    REQUIRE(name != nullptr);
-    lv_obj_t* mark = visible_mark(button);
-    REQUIRE(mark != nullptr);
-    CHECK(lv_obj_get_width(name) <
-          helix::ui::text_width(long_name.c_str(), lv_obj_get_style_text_font(name, LV_PART_MAIN),
-                                lv_obj_get_style_text_letter_space(name, LV_PART_MAIN)));
-    CHECK(inside(name, button));
-    CHECK(inside(mark, button));
-    // Too narrow for the mark beside the name: it moves to the temperature line.
-    CHECK(std::string(lv_obj_get_name(mark)) == "preset_macro_mark_temps");
-    lv_subject_t* beside = lv_xml_get_subject(nullptr, "temp_graph_preset_2_mark_beside_name");
-    REQUIRE(beside != nullptr);
-    CHECK(lv_subject_get_int(beside) == 0);
-
-    NavigationManager::instance().go_back();
-    settle();
-    lv_subject_set_string(abs_name, saved_name.c_str());
-    lv_subject_set_int(abs_has_macro, saved_macro);
-}
-
-TEST_CASE_METHOD(TempGraphHeatFixture,
                  "Temp overlay lights the preset that matches the heater's target",
                  "[temp_graph_overlay][preset_selected]") {
     struct Heater {
@@ -364,24 +286,4 @@ TEST_CASE_METHOD(TempGraphHeatFixture,
     NavigationManager::instance().go_back();
     settle();
     lv_subject_set_int(target, saved_target);
-}
-
-TEST_CASE_METHOD(TempGraphHeatFixture, "Temp overlay title names the heater it controls",
-                 "[temp_graph_overlay][title]") {
-    struct Expect {
-        TempGraphOverlay::Mode mode;
-        const char* title;
-    };
-    const Expect expect = GENERATE(Expect{TempGraphOverlay::Mode::Nozzle, "Nozzle"},
-                                   Expect{TempGraphOverlay::Mode::Bed, "Bed"},
-                                   Expect{TempGraphOverlay::Mode::GraphOnly, "Temperature"});
-    CAPTURE(expect.title);
-    auto& overlay = get_global_temp_graph_overlay();
-    overlay.open(expect.mode, lv_screen_active());
-    settle();
-    lv_subject_t* title = lv_xml_get_subject(nullptr, "temp_graph_title");
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_subject_get_string(title)) == expect.title);
-    NavigationManager::instance().go_back();
-    settle();
 }

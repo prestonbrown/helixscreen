@@ -176,37 +176,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "timelapse library swaps its grid for the empty state, and badges each card with its tap",
-    "[timelapse][videos]") {
-    TimelapseVideosOverlay overlay(nullptr);
-    overlay.init_subjects();
-    lv_obj_t* root = overlay.create(test_screen());
-    REQUIRE(root != nullptr);
-    lv_obj_t* grid = lv_obj_find_by_name(root, "video_grid_container");
-    lv_obj_t* empty = lv_obj_find_by_name(root, "video_grid_empty");
-    const char* attrs[] = {"filename", "a.mp4", "file_info", "", nullptr};
-    auto* card = static_cast<lv_obj_t*>(lv_xml_create(grid, "timelapse_video_card", attrs));
-    lv_obj_t* badge = card ? lv_obj_find_by_name(card, "play_overlay") : nullptr;
-    lv_obj_t* play = card ? lv_obj_find_by_name(card, "badge_play") : nullptr;
-    lv_obj_t* phone = card ? lv_obj_find_by_name(card, "badge_phone") : nullptr;
-    REQUIRE((grid && empty && badge && play && phone));
-    auto hidden = [](lv_obj_t* w) { return lv_obj_is_hidden(w); };
-    for (const int on : {1, 0}) {
-        lv_subject_set_int(lv_xml_get_subject(nullptr, "timelapse_videos_empty"), on);
-        CHECK(hidden(grid) == (on == 1));
-        CHECK(hidden(empty) == (on == 0));
-    }
-    // 0 = no badge, 1 = play here, 2 = watch on a phone
-    for (const int tap : {1, 2, 0}) {
-        lv_subject_set_int(lv_xml_get_subject(nullptr, "timelapse_videos_tap_badge"), tap);
-        CHECK(hidden(badge) == (tap == 0));
-        CHECK(hidden(play) == (tap != 1));
-        CHECK(hidden(phone) == (tap != 2));
-    }
-}
-
 // Leaving the overlay mid-extraction must not leave the queue waiting forever
 // on a finish that never comes.
 namespace {
@@ -222,38 +191,25 @@ void wait_for_extraction(const TimelapseVideosOverlay& overlay) {
 
 } // namespace
 
-// The path tried before Moonraker names its timelapse root is only a guess, so
-// a miss there must not stop the retry at the real root.
-TEST_CASE_METHOD(LVGLTestFixture, "timelapse: a frame missed before the root is known is retried",
+TEST_CASE_METHOD(LVGLTestFixture, "timelapse: a missed frame is final only once the root is known",
                  "[timelapse][extract]") {
     helix::http::HttpExecutor::fast().start();
     TimelapseVideosOverlay overlay(nullptr);
+    using Access = TimelapseVideosOverlayTestAccess;
 
-    SECTION("root not known yet: the miss is not remembered") {
-        TimelapseVideosOverlayTestAccess::start_extraction(overlay, "missing.mp4");
-        wait_for_extraction(overlay);
-        CHECK_FALSE(TimelapseVideosOverlayTestAccess::extraction_failed(overlay, "missing.mp4"));
-    }
-    SECTION("root known: the miss is final") {
-        TimelapseVideosOverlayTestAccess::apply_roots(
-            overlay, {root("timelapse", "/nonexistent/helix-test-timelapse", "rw")});
-        TimelapseVideosOverlayTestAccess::start_extraction(overlay, "missing.mp4");
-        wait_for_extraction(overlay);
-        CHECK(TimelapseVideosOverlayTestAccess::extraction_failed(overlay, "missing.mp4"));
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "timelapse: an extraction cut off by leaving still frees the queue",
-                 "[timelapse][extract]") {
-    helix::http::HttpExecutor::fast().start();
-    TimelapseVideosOverlay overlay(nullptr);
-    TimelapseVideosOverlayTestAccess::apply_roots(
-        overlay, {root("timelapse", "/nonexistent/helix-test-timelapse", "rw")});
-
-    TimelapseVideosOverlayTestAccess::start_extraction(overlay, "missing.mp4");
-    REQUIRE(TimelapseVideosOverlayTestAccess::extraction_busy(overlay));
-    TimelapseVideosOverlayTestAccess::invalidate_view_lifetime(overlay);
+    Access::start_extraction(overlay, "missing.mp4");
     wait_for_extraction(overlay);
-    CHECK_FALSE(TimelapseVideosOverlayTestAccess::extraction_busy(overlay));
+    CHECK_FALSE(Access::extraction_failed(overlay, "missing.mp4"));
+
+    Access::apply_roots(overlay, {root("timelapse", "/nonexistent/helix-test-timelapse", "rw")});
+    Access::start_extraction(overlay, "missing.mp4");
+    wait_for_extraction(overlay);
+    CHECK(Access::extraction_failed(overlay, "missing.mp4"));
+
+    // Cut off by leaving, the extraction still frees the queue.
+    Access::start_extraction(overlay, "other.mp4");
+    REQUIRE(Access::extraction_busy(overlay));
+    Access::invalidate_view_lifetime(overlay);
+    wait_for_extraction(overlay);
+    CHECK_FALSE(Access::extraction_busy(overlay));
 }

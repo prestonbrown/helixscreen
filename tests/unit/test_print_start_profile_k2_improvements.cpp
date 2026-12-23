@@ -19,63 +19,39 @@ TEST_CASE("PrintStartProfile: k2_improvements maps the mod's narration",
           "[profile][print][k2improvements]") {
     auto profile = PrintStartProfile::load("k2_improvements");
     REQUIRE(profile != nullptr);
+    REQUIRE_FALSE(profile->is_default());
 
-    PrintStartProfile::MatchResult result;
-
-    SECTION("Bed wait") {
-        REQUIRE(profile->try_match_pattern("// [START_PRINT]: Waiting for bed to reach 60C...",
-                                           result));
-        REQUIRE(result.phase == PrintStartPhase::HEATING_BED);
-    }
-
-    SECTION("Soak countdown is SOAKING, not a heating phase") {
-        REQUIRE(profile->try_match_pattern("// [START_PRINT]: Soaking: 4 min 0 sec left", result));
-        REQUIRE(result.phase == PrintStartPhase::SOAKING);
-    }
-
-    SECTION("M191 chamber wait, bed assist included, is chamber heating, not a soak") {
+    struct Row {
+        const char* line;
+        PrintStartPhase phase; ///< IDLE: not a step
+    };
+    const auto bed = PrintStartPhase::HEATING_BED;
+    const auto chamber = PrintStartPhase::HEATING_CHAMBER;
+    const auto none = PrintStartPhase::IDLE;
+    const Row rows[] = {
+        {"// [START_PRINT]: Waiting for bed to reach 60C...", bed},
+        {"// [START_PRINT]: Soaking: 4 min 0 sec left", PrintStartPhase::SOAKING},
         // M191 drives the bed to help the chamber; that is still the chamber's wait.
-        for (const char* line :
-             {"// [START_PRINT]: Waiting for chamber to reach 45C...",
-              "// The chamber heater alone can not reach 45.0c, using bed assist ..."}) {
-            REQUIRE(profile->try_match_pattern(line, result));
-            CHECK(result.phase == PrintStartPhase::HEATING_CHAMBER);
+        {"// [START_PRINT]: Waiting for chamber to reach 45C...", chamber},
+        {"// The chamber heater alone can not reach 45.0c, using bed assist ...", chamber},
+        {"// [START_PRINT]: Rehoming Z after reaching bedtemp/soak", PrintStartPhase::HOMING},
+        {"// [START_PRINT]: Carto meshing bed", PrintStartPhase::BED_MESH},
+        {"[GCODE]BOX_NOZZLE_CLEAN", PrintStartPhase::CLEANING},
+        {"[GCODE]BOX_GO_TO_EXTRUDE_POS", PrintStartPhase::PURGING},
+        // Echoed before anything moves, carrying BED_TEMP and EXTRUDER_TEMP.
+        {"// [START_PRINT]: Start print macro called with BED_TEMP=60 EXTRUDER_TEMP=220 "
+         "CHAMBER_TEMP=0 MATERIAL=PLA",
+         none},
+        {"[GCODE]BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='bench.gcode' BED_TEMP=60 "
+         "EXTRUDER_TEMP=220",
+         none},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.line);
+        PrintStartProfile::MatchResult r;
+        REQUIRE(profile->try_match_pattern(row.line, r) == (row.phase != none));
+        if (row.phase != none) {
+            CHECK(r.phase == row.phase);
         }
-    }
-
-    SECTION("Rehome after the soak") {
-        REQUIRE(profile->try_match_pattern(
-            "// [START_PRINT]: Rehoming Z after reaching bedtemp/soak", result));
-        REQUIRE(result.phase == PrintStartPhase::HOMING);
-    }
-
-    SECTION("Cartographer adaptive mesh") {
-        REQUIRE(profile->try_match_pattern("// [START_PRINT]: Carto meshing bed", result));
-        REQUIRE(result.phase == PrintStartPhase::BED_MESH);
-    }
-
-    SECTION("CFS macros still drive cleaning and purging") {
-        REQUIRE(profile->try_match_pattern("[GCODE]BOX_NOZZLE_CLEAN", result));
-        REQUIRE(result.phase == PrintStartPhase::CLEANING);
-        REQUIRE(profile->try_match_pattern("[GCODE]BOX_GO_TO_EXTRUDE_POS", result));
-        REQUIRE(result.phase == PrintStartPhase::PURGING);
-    }
-
-    SECTION("The macro's own parameter echo announces no phase") {
-        // START_PRINT echoes its arguments before doing anything. The string
-        // carries BED_TEMP and EXTRUDER_TEMP, so a pattern keyed on those bare
-        // tokens would enter two phases before the printer has moved and
-        // consume the real ones.
-        REQUIRE_FALSE(profile->try_match_pattern(
-            "// [START_PRINT]: Start print macro called with BED_TEMP=60 EXTRUDER_TEMP=220 "
-            "CHAMBER_TEMP=0 MATERIAL=PLA",
-            result));
-    }
-
-    SECTION("Our own pre-start command echo announces no phase") {
-        REQUIRE_FALSE(profile->try_match_pattern(
-            "[GCODE]BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='bench.gcode' "
-            "BED_TEMP=60 EXTRUDER_TEMP=220",
-            result));
     }
 }

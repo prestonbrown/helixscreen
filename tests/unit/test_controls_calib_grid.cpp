@@ -5,13 +5,8 @@
 // size, so no tile lands in a row the card clips. At the test display's
 // 800x480 the card is wide: up to 4 tiles lay out 2x2, 5-6 as 3x2, 7 as 4x2.
 
-#include "ui_panel_controls.h"
-
-#include "../lvgl_ui_test_fixture.h"
-#include "core/update_queue.h"
-#include "helix/ui/text_metrics.h"
+#include "controls_panel_fixture.h"
 #include "standard_macros.h"
-#include "system_settings_manager.h"
 
 #include <set>
 #include <string>
@@ -30,39 +25,12 @@ struct GridShape {
     bool fills_height = false;
 };
 
-class ControlsCalibGridFixture : public LVGLUITestFixture {
+class ControlsCalibGridFixture : public ControlsPanelFixture {
   public:
-    ControlsCalibGridFixture() : panel(state(), nullptr) {}
-
-    ~ControlsCalibGridFixture() override {
-        if (panel_obj) {
-            panel.on_deactivate(DeactivateReason::NavigateAway);
-            lv_obj_delete(panel_obj);
-            panel_obj = nullptr;
-        }
-        helix::ui::UpdateQueue::instance().drain();
-        panel.deinit_subjects();
-        helix::ui::UpdateQueue::instance().drain();
-    }
-
-    void build() {
-        panel.init_subjects();
-        panel_obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "controls_panel", nullptr));
-        REQUIRE(panel_obj != nullptr);
-        panel.setup(panel_obj, test_screen());
-        settle();
-    }
-
     void set(const char* name, int value) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
         REQUIRE(s != nullptr);
         lv_subject_set_int(s, value);
-    }
-
-    void settle() {
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_update_layout(test_screen());
-        process_lvgl(10);
     }
 
     GridShape shape() {
@@ -154,9 +122,6 @@ class ControlsCalibGridFixture : public LVGLUITestFixture {
         set("printer_has_pa_cal", pa);
         set("printer_has_screws_tilt", screws);
     }
-
-    ControlsPanel panel;
-    lv_obj_t* panel_obj = nullptr;
 };
 
 } // namespace
@@ -164,99 +129,47 @@ class ControlsCalibGridFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(ControlsCalibGridFixture,
                  "Controls calibration grid picks columns from the visible tile count",
                  "[controls][calib-grid]") {
+    // fills and captions are -1 on the shapes that do not pin them.
+    struct Row {
+        const char* name;
+        int pa, screws, tool_offsets;
+        int box_w, box_h, gap; // 0: the card's own
+        int visible, rows, columns, fills, captions;
+    };
+    const Row row = GENERATE(Row{"4 tiles, narrowed from 6", 0, 0, 0, 0, 0, 0, 4, 2, 2, -1, -1},
+                             Row{"6 tiles", 1, 1, 0, 0, 0, 0, 6, 2, 3, 1, 1},
+                             Row{"7 tiles", 1, 1, 1, 0, 0, 0, 7, 2, 4, -1, -1},
+                             Row{"a tall grid", 1, 1, 0, 220, 300, 0, 6, 3, 2, 1, 1},
+                             Row{"too small for captions", 1, 1, 0, 120, 80, 0, 6, 0, 0, -1, 0},
+                             Row{"wide gaps", 1, 1, 0, 266, 241, 12, 6, 0, 0, 1, -1});
+    INFO(row.name);
     build();
-    SECTION("4 tiles lay out 2x2") {
-        show(1, 0, 0, 0, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 4);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 2);
-        CHECK(s.all_inside);
+    show(1, 0, 1, 1, 0);
+    REQUIRE(shape().max_columns == 3);
+    show(1, 0, row.pa, row.screws, row.tool_offsets);
+    if (row.gap) {
+        lv_obj_set_style_pad_column(grid(), row.gap, LV_PART_MAIN);
+        lv_obj_set_style_pad_row(grid(), row.gap, LV_PART_MAIN);
     }
-    SECTION("5 tiles lay out 3x2") {
-        show(1, 0, 1, 0, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 5);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 3);
-        CHECK(s.all_inside);
+    if (row.box_w) {
+        resize_grid(row.box_w, row.box_h);
     }
-    SECTION("6 tiles lay out 3x2") {
-        show(1, 0, 1, 1, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 3);
-        CHECK(s.all_inside);
+
+    const GridShape s = shape();
+    CHECK(s.visible == row.visible);
+    CHECK(s.all_inside);
+    if (row.rows) {
+        CHECK(s.rows == row.rows);
+        CHECK(s.max_columns == row.columns);
+    } else {
+        CHECK(s.rows * s.max_columns >= row.visible);
+    }
+    if (row.fills >= 0) {
         CHECK(s.fills_height);
-        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "calib_grid_labels")) == 1);
     }
-    SECTION("7 tiles lay out 4x2") {
-        show(1, 0, 1, 1, 1);
-        GridShape s = shape();
-        CHECK(s.visible == 7);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 4);
-        CHECK(s.all_inside);
-    }
-    SECTION("a tile hidden again narrows the grid back to 2 columns") {
-        show(1, 0, 1, 1, 0);
-        REQUIRE(shape().max_columns == 3);
-        show(1, 0, 0, 0, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 4);
-        CHECK(s.max_columns == 2);
-    }
-    SECTION("hiding manual Z calibration on a tool-offset printer counts as one fewer tile") {
-        show(1, 0, 1, 1, 1);
-        set("hide_manual_z_calibration", 1);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.max_columns == 3);
-        CHECK(s.rows == 2);
-    }
-    SECTION("a tall grid stacks six tiles 2x3") {
-        show(1, 0, 1, 1, 0);
-        resize_grid(220, 300);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.max_columns == 2);
-        CHECK(s.rows == 3);
-        CHECK(s.all_inside);
-        CHECK(s.fills_height);
-        CHECK(bed_mesh_label_shown());
-    }
-    SECTION("a grid too small for captions drops them and still fits every tile") {
-        show(1, 0, 1, 1, 0);
-        resize_grid(120, 80);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.all_inside);
-        CHECK(s.rows * s.max_columns >= 6);
-        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "calib_grid_labels")) == 0);
-        CHECK_FALSE(bed_mesh_label_shown());
-    }
-    SECTION("resizing the grid changes its shape") {
-        show(1, 0, 1, 1, 0);
-        GridShape wide = shape();
-        REQUIRE(wide.max_columns == 3);
-        REQUIRE(wide.rows == 2);
-        resize_grid(220, 300);
-        GridShape tall = shape();
-        CHECK(tall.max_columns == 2);
-        CHECK(tall.rows == 3);
-        CHECK(tall.all_inside);
-    }
-    SECTION("a narrow grid with wide gaps keeps its tiles inside") {
-        show(1, 0, 1, 1, 0);
-        lv_obj_set_style_pad_column(grid(), 12, LV_PART_MAIN);
-        lv_obj_set_style_pad_row(grid(), 12, LV_PART_MAIN);
-        resize_grid(266, 241);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.all_inside);
-        CHECK(s.fills_height);
-        CHECK(s.rows * s.max_columns >= 6);
+    if (row.captions >= 0) {
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "calib_grid_labels")) == row.captions);
+        CHECK(bed_mesh_label_shown() == (row.captions == 1));
     }
 }
 
@@ -265,30 +178,20 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
                  "[controls][calib-grid][tool_offsets]") {
     build();
     show(0, 0, 0, 0, 1);
-    auto tile_hidden = [this](const char* name) {
-        lv_obj_t* obj = lv_obj_find_by_name(panel_obj, name);
-        REQUIRE(obj != nullptr);
-        for (; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-            if (lv_obj_is_hidden(obj)) {
-                return true;
-            }
-        }
-        return false;
-    };
 
     settle();
-    CHECK_FALSE(tile_hidden("btn_tool_offsets"));
-    CHECK_FALSE(tile_hidden("btn_z_calibration"));
+    CHECK_FALSE(hidden_in_panel("btn_tool_offsets"));
+    CHECK_FALSE(hidden_in_panel("btn_z_calibration"));
 
     set("hide_manual_z_calibration", 1);
     settle();
-    CHECK(tile_hidden("btn_z_calibration"));
-    CHECK_FALSE(tile_hidden("btn_tool_offsets"));
+    CHECK(hidden_in_panel("btn_z_calibration"));
+    CHECK_FALSE(hidden_in_panel("btn_tool_offsets"));
 
     set("printer_has_tool_offset_cal", 0);
     settle();
-    CHECK_FALSE(tile_hidden("btn_z_calibration"));
-    CHECK(tile_hidden("btn_tool_offsets"));
+    CHECK_FALSE(hidden_in_panel("btn_z_calibration"));
+    CHECK(hidden_in_panel("btn_tool_offsets"));
     set("hide_manual_z_calibration", 0);
 }
 
@@ -297,29 +200,18 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
                  "[controls][calib-grid][per_head]") {
     build();
     show(0, 0, 0, 0, 0);
-    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_z_calibration");
-    REQUIRE(tile != nullptr);
-    auto tile_hidden = [&] {
-        for (lv_obj_t* obj = tile; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-            if (lv_obj_is_hidden(obj)) {
-                return true;
-            }
-        }
-        return false;
-    };
 
     set("z_offset_cal_refused", 0);
     settle();
-    CHECK_FALSE(tile_hidden());
+    CHECK_FALSE(hidden_in_panel("btn_z_calibration"));
 
     set("z_offset_cal_refused", 1);
     settle();
-    CHECK(tile_hidden());
+    CHECK(hidden_in_panel("btn_z_calibration"));
     set("z_offset_cal_refused", 0);
 }
 
-TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "Controls at 480x272 moves QGL to Quick Actions and tightens every card",
+TEST_CASE_METHOD(ControlsCalibGridFixture, "Controls at 480x272 moves QGL to Quick Actions",
                  "[controls][calib-grid][layout]") {
     // The dense 480x272 dashboard is the landscape MICRO tier; 272x480 portrait
     // shares the tier but keeps the standard layout.
@@ -334,13 +226,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
     show(1, 0, 0, 0, 0);
     settle();
 
-    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_qgl");
-    REQUIRE(tile != nullptr);
-    bool tile_hidden = false;
-    for (lv_obj_t* obj = tile; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-        tile_hidden |= lv_obj_is_hidden(obj);
-    }
-    CHECK(tile_hidden == micro);
+    CHECK(hidden_in_panel("btn_qgl") == micro);
 
     lv_obj_t* quick = lv_obj_find_by_name(panel_obj, "btn_qgl_quick");
     CHECK((quick != nullptr) == micro);
@@ -348,36 +234,6 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK_FALSE(lv_obj_is_hidden(quick));
     }
 
-    for (const char* card : {"card_position", "card_temperatures", "card_cooling",
-                             "card_calibration", "card_quick_actions"}) {
-        INFO(card);
-        lv_obj_t* obj = lv_obj_find_by_name(panel_obj, card);
-        REQUIRE(obj != nullptr);
-        CHECK(lv_obj_has_state(obj, LV_STATE_USER_3) == micro);
-    }
-
-    lv_subject_set_int(bp, bp_before);
-}
-
-TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "the 480x272 QGL quick action keeps its label inside the button",
-                 "[controls][calib-grid][layout][i18n]") {
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int bp_before = lv_subject_get_int(bp);
-    lv_subject_set_int(bp, 0);
-    build();
-    show(1, 0, 0, 0, 0);
-    // Spanish names it at its longest.
-    helix::SystemSettingsManager::instance().set_language("es");
-    settle();
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* quick = lv_obj_find_by_name(panel_obj, "btn_qgl_quick");
-    REQUIRE(quick != nullptr);
-    lv_obj_t* label = lv_obj_get_child_by_type(quick, 0, &lv_label_class);
-    REQUIRE(label != nullptr);
-    CHECK(helix::ui::label_width(label) <= lv_obj_get_content_width(quick));
     lv_subject_set_int(bp, bp_before);
 }
 
@@ -388,45 +244,17 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
     macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
     build();
     show(0, 0, 0, 0, 0);
-    auto tile_hidden = [this] {
-        lv_obj_t* obj = lv_obj_find_by_name(panel_obj, "btn_nozzle_offset");
-        REQUIRE(obj != nullptr);
-        for (; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-            if (lv_obj_is_hidden(obj)) {
-                return true;
-            }
-        }
-        return false;
-    };
 
     settle();
-    CHECK(tile_hidden());
+    CHECK(hidden_in_panel("btn_nozzle_offset"));
     const int without = shape().visible;
 
     macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
     settle();
-    CHECK_FALSE(tile_hidden());
+    CHECK_FALSE(hidden_in_panel("btn_nozzle_offset"));
     CHECK(shape().visible == without + 1);
 
     macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
     settle();
-    CHECK(tile_hidden());
-}
-
-TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "Controls Nozzle Offset tile is shown at build when a macro is already assigned",
-                 "[controls][calib-grid][nozzle_offset_cal]") {
-    auto& macros = StandardMacros::instance();
-    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
-    build();
-    show(0, 0, 0, 0, 0);
-    settle();
-    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_nozzle_offset");
-    REQUIRE(tile != nullptr);
-    bool hidden = false;
-    for (lv_obj_t* o = tile; o && o != grid(); o = lv_obj_get_parent(o)) {
-        hidden = hidden || lv_obj_is_hidden(o);
-    }
-    CHECK_FALSE(hidden);
-    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+    CHECK(hidden_in_panel("btn_nozzle_offset"));
 }

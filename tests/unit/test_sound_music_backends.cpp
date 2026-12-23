@@ -61,20 +61,17 @@ class MusicBackendFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(MusicBackendFixture, "a single-voice buzzer refuses music", "[sound][tracker]") {
-    install(1);
+TEST_CASE_METHOD(MusicBackendFixture, "music plays only on a multi-voice backend",
+                 "[sound][tracker]") {
     auto& sm = SoundManager::instance();
-    CHECK_FALSE(sm.can_play_music());
-    sm.play_file(kSong);
-    CHECK_FALSE(sm.is_tracker_playing());
-}
-
-TEST_CASE_METHOD(MusicBackendFixture, "a multi-voice backend plays music", "[sound][tracker]") {
-    install(4);
-    auto& sm = SoundManager::instance();
-    CHECK(sm.can_play_music());
-    sm.play_file(kSong);
-    CHECK(sm.is_tracker_playing()); // the song loads: the buzzer case's refusal was the gate
+    for (const int voices : {1, 4}) {
+        CAPTURE(voices);
+        sm.shutdown();
+        install(voices);
+        CHECK(sm.can_play_music() == (voices > 1));
+        sm.play_file(kSong);
+        CHECK(sm.is_tracker_playing() == (voices > 1)); // the song loads: 1 voice is gated
+    }
 }
 
 #endif // HELIX_HAS_TRACKER

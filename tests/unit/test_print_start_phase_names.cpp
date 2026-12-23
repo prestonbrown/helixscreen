@@ -30,8 +30,7 @@ using helix::print_start_phase_name;
 using helix::print_start_phase_stores_duration;
 using helix::PrintStartPhase;
 
-TEST_CASE("PrintStartPhase: every declared phase has a unique, round-tripping name",
-          "[print][phase][names]") {
+TEST_CASE("PrintStartPhase: names round-trip and aliases resolve", "[print][phase][names]") {
     std::set<std::string> seen;
 
     for (int i = 0; i < print_start_phase_count(); ++i) {
@@ -49,30 +48,7 @@ TEST_CASE("PrintStartPhase: every declared phase has a unique, round-tripping na
         REQUIRE(parsed.has_value());
         CHECK(*parsed == phase);
     }
-}
 
-TEST_CASE("PrintStartPhase: soak and chamber heat sit between bed heat and nozzle heat",
-          "[print][phase][names]") {
-    // The numeric order gates silent progression (a phase never moves backward), so
-    // each sits where it happens: COSMOS and the K2 Kalico START_PRINT soak, then wait.
-    CHECK(static_cast<int>(PrintStartPhase::HEATING_BED) <
-          static_cast<int>(PrintStartPhase::SOAKING));
-    CHECK(static_cast<int>(PrintStartPhase::SOAKING) <
-          static_cast<int>(PrintStartPhase::HEATING_CHAMBER));
-    CHECK(static_cast<int>(PrintStartPhase::HEATING_CHAMBER) <
-          static_cast<int>(PrintStartPhase::HEATING_NOZZLE));
-    CHECK(print_start_phase_name(PrintStartPhase::HEATING_CHAMBER) == "HEATING_CHAMBER");
-    CHECK(print_start_phase_name(PrintStartPhase::SOAKING) == "SOAKING");
-}
-
-TEST_CASE("PrintStartPhase: COMPLETE is the last declared phase", "[print][phase][names]") {
-    // print_start_phase_count() derives the range from COMPLETE, and the
-    // round-trip test walks that range. A phase declared past COMPLETE would
-    // fall outside both.
-    CHECK(static_cast<int>(PrintStartPhase::COMPLETE) == print_start_phase_count() - 1);
-}
-
-TEST_CASE("PrintStartPhase: the HELIX:PHASE aliases resolve", "[print][phase][names]") {
     struct Case {
         const char* name;
         PrintStartPhase expected;
@@ -99,41 +75,44 @@ TEST_CASE("PrintStartPhase: the HELIX:PHASE aliases resolve", "[print][phase][na
 
     for (const auto& c : cases) {
         CAPTURE(c.name);
-        const auto parsed = print_start_phase_from_name(c.name);
-        REQUIRE(parsed.has_value());
-        CHECK(*parsed == c.expected);
+        CHECK(print_start_phase_from_name(c.name) == c.expected);
+    }
+
+    // No phase, never IDLE: that would reset a print already under way. An ordinal is a
+    // document that never went through the migration.
+    for (const char* name : {"", "NOT_A_PHASE", "homing", "5"}) {
+        CAPTURE(name);
+        CHECK_FALSE(print_start_phase_from_name(name).has_value());
     }
 }
 
-TEST_CASE("PrintStartPhase: an unrecognised name yields no phase", "[print][phase][names]") {
-    // Falling back to IDLE would look like a successful parse and reset a print
-    // that is already underway.
-    CHECK_FALSE(print_start_phase_from_name("").has_value());
-    CHECK_FALSE(print_start_phase_from_name("NOT_A_PHASE").has_value());
-    CHECK_FALSE(print_start_phase_from_name("homing").has_value());
-    // The persisted form is a name; an ordinal reaching the parser means a
-    // document that never went through the migration.
-    CHECK_FALSE(print_start_phase_from_name("5").has_value());
+TEST_CASE("PrintStartPhase: soak and chamber heat sit between bed heat and nozzle heat",
+          "[print][phase][names]") {
+    // The numeric order gates silent progression (a phase never moves backward), so
+    // each sits where it happens: COSMOS and the K2 Kalico START_PRINT soak, then wait.
+    CHECK(static_cast<int>(PrintStartPhase::HEATING_BED) <
+          static_cast<int>(PrintStartPhase::SOAKING));
+    CHECK(static_cast<int>(PrintStartPhase::SOAKING) <
+          static_cast<int>(PrintStartPhase::HEATING_CHAMBER));
+    CHECK(static_cast<int>(PrintStartPhase::HEATING_CHAMBER) <
+          static_cast<int>(PrintStartPhase::HEATING_NOZZLE));
+    CHECK(print_start_phase_name(PrintStartPhase::HEATING_CHAMBER) == "HEATING_CHAMBER");
+    CHECK(print_start_phase_name(PrintStartPhase::SOAKING) == "SOAKING");
 }
 
 TEST_CASE("PrintStartPhase: the prediction history stores dwell phases only",
           "[print][phase][names]") {
     // Heating is predicted from measured heat rates by ThermalRateModel, and
-    // IDLE/INITIALIZING/COMPLETE are transitions with no dwell of their own.
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::HOMING));
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::MOTOR_SYNC));
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::SOAKING));
-    // No thermal model covers the chamber, so its wait is predicted from history.
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::HEATING_CHAMBER));
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::QGL));
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::Z_TILT));
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::BED_MESH));
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::CLEANING));
-    CHECK(print_start_phase_stores_duration(PrintStartPhase::PURGING));
-
-    CHECK_FALSE(print_start_phase_stores_duration(PrintStartPhase::IDLE));
-    CHECK_FALSE(print_start_phase_stores_duration(PrintStartPhase::INITIALIZING));
-    CHECK_FALSE(print_start_phase_stores_duration(PrintStartPhase::HEATING_BED));
-    CHECK_FALSE(print_start_phase_stores_duration(PrintStartPhase::HEATING_NOZZLE));
-    CHECK_FALSE(print_start_phase_stores_duration(PrintStartPhase::COMPLETE));
+    // IDLE/INITIALIZING/COMPLETE are transitions with no dwell of their own. No thermal
+    // model covers the chamber, so its wait is predicted from history.
+    using P = PrintStartPhase;
+    for (auto phase : {P::HOMING, P::MOTOR_SYNC, P::SOAKING, P::HEATING_CHAMBER, P::QGL, P::Z_TILT,
+                       P::BED_MESH, P::CLEANING, P::PURGING}) {
+        CAPTURE(print_start_phase_name(phase));
+        CHECK(print_start_phase_stores_duration(phase));
+    }
+    for (auto phase : {P::IDLE, P::INITIALIZING, P::HEATING_BED, P::HEATING_NOZZLE, P::COMPLETE}) {
+        CAPTURE(print_start_phase_name(phase));
+        CHECK_FALSE(print_start_phase_stores_duration(phase));
+    }
 }

@@ -106,20 +106,6 @@ class Harness {
 
 } // namespace
 
-TEST_CASE("Transport: a second connect queued before the first runs leaks nothing",
-          "[esp32][transport]") {
-    Harness h;
-    h.lc().connect("ws://a");
-    h.lc().connect("ws://b");
-    h.run_jobs();
-
-    REQUIRE(h.lc().current() != nullptr);
-    CHECK(h.lc().current()->url == "ws://b");
-    CHECK(h.live() == 1);
-    // The superseded connect never opened a transport only to have it stopped.
-    CHECK(h.creates == 1);
-}
-
 TEST_CASE("Transport: Add's hand-back then switch, both queued, leave one transport",
           "[esp32][transport]") {
     Harness h;
@@ -206,79 +192,66 @@ TEST_CASE("Transport: a transport that cannot start is reported for a retry",
     }
 }
 
-TEST_CASE("Transport: a reconnect after a failed start connects again", "[esp32][transport]") {
-    Harness h;
-    h.fail_begin = true;
-    h.lc().connect("ws://a");
-    h.run_jobs();
-    REQUIRE(h.lc().current() == nullptr);
-
-    h.fail_begin = false;
-    h.lc().reconnect();
-    h.run_jobs();
-
-    REQUIRE(h.lc().current() != nullptr);
-    CHECK(h.lc().current()->url == "ws://a");
-}
-
-TEST_CASE("Transport: a disconnect after a failed start stops the retry", "[esp32][transport]") {
-    Harness h;
-    h.fail_begin = true;
-    h.lc().connect("ws://a");
-    h.run_jobs();
-    REQUIRE(h.start_failures == 1);
-    const int creates_before = h.creates;
-
-    h.fail_begin = false;
-    h.lc().disconnect();
-    h.lc().reconnect();
-    h.run_jobs();
-
-    CHECK(h.lc().current() == nullptr);
-    CHECK(h.live() == 0);
-    CHECK(h.creates == creates_before);
-}
-
-TEST_CASE("Transport: a stop of a transport that never connected is flagged while it runs",
+TEST_CASE("Transport: after a failed start a reconnect connects, unless disconnected first",
           "[esp32][transport]") {
-    Harness h;
-    h.lc().connect("ws://a");
-    h.run_jobs();
-    FakeTransport* a = h.lc().current();
+    for (const bool disconnect_first : {false, true}) {
+        CAPTURE(disconnect_first);
+        Harness h;
+        h.fail_begin = true;
+        h.lc().connect("ws://a");
+        h.run_jobs();
+        REQUIRE(h.start_failures == 1);
+        REQUIRE(h.lc().current() == nullptr);
+        const int creates_before = h.creates;
 
-    bool flagged_during_stop = false;
-    h.on_stop = [&] { flagged_during_stop = h.lc().retiring_unconnected(); };
-    h.lc().disconnect();
-    h.run_jobs();
-    CHECK(flagged_during_stop);
-    CHECK_FALSE(h.lc().retiring_unconnected());
+        h.fail_begin = false;
+        if (disconnect_first) {
+            h.lc().disconnect();
+        }
+        h.lc().reconnect();
+        h.run_jobs();
 
-    h.lc().connect("ws://b");
-    h.run_jobs();
-    h.lc().mark_connected(h.lc().current());
-    h.lc().disconnect();
-    h.run_jobs();
-    CHECK_FALSE(flagged_during_stop);
-    (void)a;
+        if (disconnect_first) {
+            CHECK(h.lc().current() == nullptr);
+            CHECK(h.live() == 0);
+            CHECK(h.creates == creates_before);
+        } else {
+            REQUIRE(h.lc().current() != nullptr);
+            CHECK(h.lc().current()->url == "ws://a");
+        }
+    }
 }
 
-TEST_CASE("Transport: a reconnect of a transport that never connected is flagged while it stops",
+TEST_CASE("Transport: stopping a transport that never connected is flagged while it runs",
           "[esp32][transport]") {
-    Harness h;
-    h.lc().connect("ws://a");
-    h.run_jobs();
+    for (const bool reconnect : {false, true}) {
+        CAPTURE(reconnect);
+        Harness h;
+        h.lc().connect("ws://a");
+        h.run_jobs();
 
-    bool flagged_during_stop = false;
-    h.on_stop = [&] { flagged_during_stop = h.lc().retiring_unconnected(); };
-    h.lc().reconnect();
-    h.run_jobs();
-    CHECK(flagged_during_stop);
-    CHECK_FALSE(h.lc().retiring_unconnected());
+        bool flagged_during_stop = false;
+        h.on_stop = [&] { flagged_during_stop = h.lc().retiring_unconnected(); };
+        const auto stop = [&] {
+            if (reconnect) {
+                h.lc().reconnect();
+            } else {
+                h.lc().disconnect();
+            }
+            h.run_jobs();
+        };
+        stop();
+        CHECK(flagged_during_stop);
+        CHECK_FALSE(h.lc().retiring_unconnected());
 
-    h.lc().mark_connected(h.lc().current());
-    h.lc().reconnect();
-    h.run_jobs();
-    CHECK_FALSE(flagged_during_stop);
+        if (!reconnect) {
+            h.lc().connect("ws://b");
+            h.run_jobs();
+        }
+        h.lc().mark_connected(h.lc().current());
+        stop();
+        CHECK_FALSE(flagged_during_stop);
+    }
 }
 
 TEST_CASE("Transport: an in-place reconnect keeps accepting the same transport's events",

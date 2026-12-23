@@ -16,39 +16,30 @@
 using helix::wizard::preference_rows;
 using helix::wizard::StepId;
 
-TEST_CASE("Preference rows: global rows only on the first printer", "[wizard][preferences]") {
-    CHECK(preference_rows(false, false, false, false).global);
-    CHECK_FALSE(preference_rows(true, false, false, false).global);
-}
-
-TEST_CASE("Preference rows: AMS rows follow what the backend does", "[wizard][preferences]") {
-    CHECK_FALSE(preference_rows(false, false, false, false).bypass_spool);
-    CHECK(preference_rows(false, true, false, false).bypass_spool);
-
-    CHECK_FALSE(preference_rows(false, false, false, false).keep_spool_info);
-    // Only where the lane record is a lane's only identity does the setting
-    // decide anything.
-    CHECK(preference_rows(false, false, true, false).keep_spool_info);
-}
-
-TEST_CASE("Preference rows: Sounds need a sound backend on the first printer",
+TEST_CASE("Preference rows follow the printer count and what the backends do",
           "[wizard][preferences]") {
-    CHECK_FALSE(preference_rows(false, false, false, false).sounds);
-    CHECK(preference_rows(false, false, false, true).sounds);
-    CHECK_FALSE(preference_rows(true, false, false, true).sounds);
-}
-
-TEST_CASE("Preferences step sits between FilamentSensor and Summary", "[wizard][preferences]") {
-    CHECK(static_cast<int>(StepId::Preferences) == static_cast<int>(StepId::FilamentSensor) + 1);
-    CHECK(static_cast<int>(StepId::Summary) == static_cast<int>(StepId::Preferences) + 1);
-
-    helix::wizard::Step* step = helix::wizard::step_by_id(StepId::Preferences);
-    REQUIRE(step != nullptr);
-    CHECK(step->id() == StepId::Preferences);
-
-    helix::wizard::StepContext first_run;
-    first_run.preset = {true, true};
-    CHECK_FALSE(step->should_skip(first_run));
+    struct Row {
+        const char* name;
+        bool subsequent, bypass_capable, lane_record_is_identity, sound_backend;
+        bool global, bypass_spool, keep_spool_info, sounds;
+    };
+    const Row rows[] = {
+        {"plain first printer", false, false, false, false, true, false, false, false},
+        {"added printer", true, false, false, false, false, false, false, false},
+        {"bypass backend", false, true, false, false, true, true, false, false},
+        {"lane record is the identity", false, false, true, false, true, false, true, false},
+        {"sound backend", false, false, false, true, true, false, false, true},
+        {"sound backend, added printer", true, false, false, true, false, false, false, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto r = preference_rows(row.subsequent, row.bypass_capable,
+                                       row.lane_record_is_identity, row.sound_backend);
+        CHECK(r.global == row.global);
+        CHECK(r.bypass_spool == row.bypass_spool);
+        CHECK(r.keep_spool_info == row.keep_spool_info);
+        CHECK(r.sounds == row.sounds);
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Preference rows write the same setting as their overlay twin",

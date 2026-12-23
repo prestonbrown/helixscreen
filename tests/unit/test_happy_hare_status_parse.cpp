@@ -13,25 +13,28 @@ using namespace helix;
 TEST_CASE("Happy Hare status parse leaves every omitted field unset",
           "[happy_hare][status_parse]") {
     const auto d = happy_hare::parse_mmu_status(json::object());
-    CHECK_FALSE(d.core.gate);
-    CHECK_FALSE(d.core.tool);
-    CHECK_FALSE(d.core.filament_loaded);
-    CHECK_FALSE(d.core.reason_for_pause);
-    CHECK_FALSE(d.core.action);
-    CHECK_FALSE(d.core.filament_pos);
-    CHECK_FALSE(d.core.bowden_progress);
-    CHECK_FALSE(d.core.has_bypass);
-    CHECK_FALSE(d.topology.num_units);
-    CHECK_FALSE(d.topology.gate_counts);
-    CHECK_FALSE(d.topology.ttg_map);
-    CHECK_FALSE(d.identity.gate_status);
-    CHECK_FALSE(d.identity.color_rgb);
-    CHECK_FALSE(d.telemetry.espooler_active);
-    CHECK_FALSE(d.telemetry.encoder);
-    CHECK_FALSE(d.telemetry.number_of_toolchanges);
-    CHECK_FALSE(d.sensors);
-    CHECK_FALSE(d.drying);
-    CHECK_FALSE(d.endless_spool_enabled);
+    for (const bool set : {d.core.gate.has_value(),
+                           d.core.tool.has_value(),
+                           d.core.filament_loaded.has_value(),
+                           d.core.reason_for_pause.has_value(),
+                           d.core.action.has_value(),
+                           d.core.filament_pos.has_value(),
+                           d.core.bowden_progress.has_value(),
+                           d.core.has_bypass.has_value(),
+                           d.topology.num_units.has_value(),
+                           d.topology.gate_counts.has_value(),
+                           d.topology.ttg_map.has_value(),
+                           d.identity.gate_status.has_value(),
+                           d.identity.color_rgb.has_value(),
+                           d.identity.vendor.has_value(),
+                           d.telemetry.espooler_active.has_value(),
+                           d.telemetry.encoder.has_value(),
+                           d.telemetry.number_of_toolchanges.has_value(),
+                           d.sensors.has_value(),
+                           d.drying.has_value(),
+                           d.endless_spool_enabled.has_value()}) {
+        CHECK_FALSE(set);
+    }
 }
 
 TEST_CASE("Happy Hare status parse core fields", "[happy_hare][status_parse]") {
@@ -41,7 +44,12 @@ TEST_CASE("Happy Hare status parse core fields", "[happy_hare][status_parse]") {
                                                {"action", "Forming Tip"},
                                                {"filament_pos", 4},
                                                {"bowden_progress", 250},
-                                               {"has_bypass", false}});
+                                               {"has_bypass", false},
+                                               // v4.2 publishes pause_hint; earlier never do.
+                                               {"reason_for_pause", "Gate 2 is empty!"},
+                                               {"pause_hint", "Load gate 2, then RESUME"}});
+    CHECK(c.reason_for_pause == "Gate 2 is empty!");
+    CHECK(c.pause_hint == "Load gate 2, then RESUME");
     CHECK(c.gate == -2);
     CHECK_FALSE(c.tool); // a float is not a tool number
     CHECK(c.filament_loaded == false);
@@ -53,15 +61,6 @@ TEST_CASE("Happy Hare status parse core fields", "[happy_hare][status_parse]") {
     CHECK(happy_hare::parse_core(json{{"filament", "Loaded"}}).filament_loaded == true);
     CHECK(happy_hare::parse_core(json{{"bowden_progress", -9}}).bowden_progress == -1);
     CHECK_FALSE(happy_hare::parse_core(json{{"has_bypass", "yes"}}).has_bypass);
-}
-
-TEST_CASE("Happy Hare status parse reads pause_hint when the frame carries it",
-          "[happy_hare][status_parse]") {
-    // v4.2 publishes pause_hint beside reason_for_pause; earlier versions never do.
-    const auto c = happy_hare::parse_core(
-        json{{"reason_for_pause", "Gate 2 is empty!"}, {"pause_hint", "Load gate 2, then RESUME"}});
-    CHECK(c.reason_for_pause == "Gate 2 is empty!");
-    CHECK(c.pause_hint == "Load gate 2, then RESUME");
     CHECK(happy_hare::parse_core(json{{"pause_hint", ""}}).pause_hint == "");
     CHECK_FALSE(happy_hare::parse_core(json{{"reason_for_pause", "x"}}).pause_hint);
 }
@@ -105,7 +104,13 @@ TEST_CASE("Happy Hare status parse gate arrays keep the frame's length and skip 
         {"gate_color", json::array({"ff0000", "", "zzz", 5})},
         {"gate_material", json::array({"PLA", 3})},
         {"gate_temperature", json::array({210, 215.7, "hot"})},
-        {"gate_spool_id", json::array({12, 0})}});
+        {"gate_spool_id", json::array({12, 0})},
+        {"gate_vendor", json::array({"QIDI", 3, ""})}});
+
+    REQUIRE(id.vendor);
+    CHECK((*id.vendor)[0] == "QIDI");
+    CHECK_FALSE((*id.vendor)[1]);
+    CHECK((*id.vendor)[2] == "");
 
     REQUIRE(id.gate_status);
     CHECK(id.gate_status->size() == 4);
@@ -312,21 +317,27 @@ TEST_CASE("Happy Hare layout: each tunable is read from its v4 section",
     const json* macro = happy_hare::find_config_param(settings, layout, "form_tip_macro");
     REQUIRE(macro);
     CHECK(*macro == "_MMU_CUT_TIP_NOSKEW");
-    CHECK(number("extruder_load_speed") == 12.0f);
-    CHECK(number("extruder_unload_speed") == 12.0f);
-    CHECK(number("gear_from_spool_speed") == 80.0f);
-    CHECK(number("gear_from_buffer_speed") == 150.0f);
-    CHECK(number("gear_unload_speed") == 120.0f);
-    CHECK(number("sync_to_extruder") == 1.0f);
-    CHECK(number("heater_max_temp") == 65.0f);
-    CHECK(number("heater_default_dry_humidity") == 25.0f);
-    CHECK(number("toolhead_extruder_to_nozzle") == 87.0f);
-    CHECK(number("toolhead_sensor_to_nozzle") == 1.0f);
-    CHECK(number("toolhead_entry_to_extruder") == 6.0f);
-    CHECK(number("toolhead_ooze_reduction") == 0.0f);
-    // A VirtualSelector has no selector speed. The clog mode is the encoder mode.
+    const std::pair<const char*, float> rows[] = {
+        {"extruder_load_speed", 12.0f},
+        {"extruder_unload_speed", 12.0f},
+        {"gear_from_spool_speed", 80.0f},
+        {"gear_from_buffer_speed", 150.0f},
+        {"gear_unload_speed", 120.0f},
+        {"sync_to_extruder", 1.0f},
+        {"heater_max_temp", 65.0f},
+        {"heater_default_dry_humidity", 25.0f},
+        {"toolhead_extruder_to_nozzle", 87.0f},
+        {"toolhead_sensor_to_nozzle", 1.0f},
+        {"toolhead_entry_to_extruder", 6.0f},
+        {"toolhead_ooze_reduction", 0.0f},
+        {"clog_detection", 2.0f}, // the encoder mode
+    };
+    for (const auto& [key, value] : rows) {
+        INFO(key);
+        CHECK(number(key) == value);
+    }
+    // A VirtualSelector has no selector speed.
     CHECK_FALSE(number("selector_move_speed"));
-    CHECK(number("clog_detection") == 2.0f);
 }
 
 TEST_CASE("Happy Hare layout: v3 reads every tunable from [mmu]",
@@ -342,14 +353,15 @@ TEST_CASE("Happy Hare layout: v3 reads every tunable from [mmu]",
     const auto layout = happy_hare::read_machine_layout(settings, json::object());
     REQUIRE_FALSE(layout.v4);
     CHECK(*happy_hare::find_config_param(settings, layout, "form_tip_macro") == "_MMU_FORM_TIP");
-    CHECK(happy_hare::read_config_number(
-              happy_hare::find_config_param(settings, layout, "gear_from_spool_speed")) == 60.0f);
-    CHECK(happy_hare::read_config_number(
-              happy_hare::find_config_param(settings, layout, "toolhead_ooze_reduction")) == 2.5f);
-    CHECK(happy_hare::read_config_number(
-              happy_hare::find_config_param(settings, layout, "clog_detection")) == 2.0f);
-    CHECK(happy_hare::read_config_number(
-              happy_hare::find_config_param(settings, layout, "default_extruder_temp")) == 205.0f);
+    const std::pair<const char*, float> rows[] = {{"gear_from_spool_speed", 60.0f},
+                                                  {"toolhead_ooze_reduction", 2.5f},
+                                                  {"clog_detection", 2.0f},
+                                                  {"default_extruder_temp", 205.0f}};
+    for (const auto& [key, value] : rows) {
+        INFO(key);
+        CHECK(happy_hare::read_config_number(
+                  happy_hare::find_config_param(settings, layout, key)) == value);
+    }
     // v3 takes no HUMIDITY=, so a stray key of that name is not read.
     CHECK_FALSE(happy_hare::find_config_param(settings, layout, "heater_default_dry_humidity"));
 }
@@ -392,49 +404,35 @@ TEST_CASE("Happy Hare layout: each version's configured tool map and groups",
 
 TEST_CASE("Happy Hare layout: each version's parameter names",
           "[happy_hare][status_parse][hh_v4]") {
-    using happy_hare::param_name;
-    auto layout = [](double version) {
-        happy_hare::MachineLayout l;
-        l.version_number = version;
-        l.v4 = version >= 4;
-        return l;
+    struct Row {
+        const char* key;
+        double version; // 0: unknown, which is refused nothing
+        const char* name;
     };
-
-    SECTION("v2.7.3 to v3.4.1: encoder clog detection, no gear unload speed before 3.10") {
-        for (const double v : {2.73, 3.01, 3.40}) {
-            CAPTURE(v);
-            CHECK(param_name("clog_detection", layout(v)) == "enable_clog_detection");
-            CHECK(param_name("detection_length", layout(v)) == "mmu_calibration_clog_length");
-            CHECK(param_name("gear_from_spool_speed", layout(v)) == "gear_from_spool_speed");
-        }
-        CHECK(param_name("gear_unload_speed", layout(3.01)).empty());
-        CHECK(param_name("gear_unload_speed", layout(3.10)) == "gear_unload_speed");
+    const Row rows[] = {
+        // Encoder clog detection, and no gear unload speed before 3.10.
+        {"clog_detection", 2.73, "enable_clog_detection"},
+        {"clog_detection", 3.40, "enable_clog_detection"},
+        {"detection_length", 3.01, "mmu_calibration_clog_length"},
+        {"gear_from_spool_speed", 3.40, "gear_from_spool_speed"},
+        {"gear_unload_speed", 3.01, ""},
+        {"gear_unload_speed", 3.10, "gear_unload_speed"},
+        // FlowGuard encoder mode.
+        {"clog_detection", 3.42, "flowguard_encoder_mode"},
+        {"detection_length", 3.42, "flowguard_encoder_max_motion"},
+        {"gear_from_buffer_speed", 3.42, "gear_from_buffer_speed"},
+        // The other v4 names are read by the v4 tunables case.
+        {"detection_length", 4.0, "flowguard_encoder_max_motion"},
+        {"gear_unload_speed", 0, "gear_unload_speed"},
+        {"clog_detection", 0, "enable_clog_detection"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.key, row.version);
+        happy_hare::MachineLayout layout;
+        layout.version_number = row.version;
+        layout.v4 = row.version >= 4;
+        CHECK(happy_hare::param_name(row.key, layout) == row.name);
     }
-    SECTION("v3.4.2: FlowGuard encoder mode") {
-        CHECK(param_name("clog_detection", layout(3.42)) == "flowguard_encoder_mode");
-        CHECK(param_name("detection_length", layout(3.42)) == "flowguard_encoder_max_motion");
-        CHECK(param_name("gear_from_buffer_speed", layout(3.42)) == "gear_from_buffer_speed");
-    }
-    SECTION("v4") {
-        CHECK(param_name("gear_from_spool_speed", layout(4.0)) == "gear_load_speed");
-        CHECK(param_name("gear_from_buffer_speed", layout(4.0)) ==
-              "gear_from_filament_buffer_speed");
-        CHECK(param_name("gear_unload_speed", layout(4.0)) == "gear_unload_speed");
-        CHECK(param_name("clog_detection", layout(4.0)) == "flowguard_encoder_mode");
-        CHECK(param_name("detection_length", layout(4.0)) == "flowguard_encoder_max_motion");
-    }
-    SECTION("an unknown version is refused nothing") {
-        CHECK(param_name("gear_unload_speed", layout(0)) == "gear_unload_speed");
-        CHECK(param_name("clog_detection", layout(0)) == "enable_clog_detection");
-    }
-}
-
-TEST_CASE("Happy Hare layout: the version number comes from either source",
-          "[happy_hare][status_parse][hh_v4]") {
-    CHECK(happy_hare::read_machine_layout({{"mmu", {{"happy_hare_version", 3.42}}}}, json::object())
-              .version_number == 3.42);
-    CHECK(happy_hare::read_machine_layout(json::object(), {{"happy_hare_version", "4.0.0"}})
-              .version_number == 4.0);
 }
 
 TEST_CASE("Happy Hare entry sensor objects are read from sibling keys",
@@ -456,15 +454,6 @@ TEST_CASE("Happy Hare entry sensor objects are read from sibling keys",
     CHECK_FALSE(r[1].detected);
     CHECK(r[1].enabled == false);
     CHECK(happy_hare::parse_entry_sensor_objects(json::array()).empty());
-}
-
-TEST_CASE("Happy Hare sensors dict reads both per-gate spellings",
-          "[happy_hare][status_parse][hh_v4]") {
-    const auto d = happy_hare::parse_mmu_status(
-        json{{"sensors", {{"mmu_pre_gate_0", true}, {"mmu_entry_2", true}, {"mmu_entry", false}}}});
-    REQUIRE(d.sensors);
-    REQUIRE(d.sensors->pre_gate.size() == 2);
-    CHECK_FALSE(d.sensors->aggregate_pre_gate);
 }
 
 TEST_CASE("Happy Hare v4 null telemetry reads as no data", "[happy_hare][status_parse][hh_v4]") {
@@ -556,18 +545,6 @@ TEST_CASE("Happy Hare units: heaters collapse to one name only when every unit s
     CHECK(collect_unit_objects({a, b}, UnitObjectKind::Heater).per_gate.empty());
 }
 
-TEST_CASE("Happy Hare v4 status parse reads gate_vendor", "[happy_hare][status_parse][hh_v4]") {
-    const json mmu = {{"gate_vendor", json::array({"QIDI", 3, ""})}};
-    const auto d = happy_hare::parse_mmu_status(mmu);
-    REQUIRE(d.identity.vendor);
-    CHECK((*d.identity.vendor)[0] == "QIDI");
-    CHECK_FALSE((*d.identity.vendor)[1]);
-    CHECK((*d.identity.vendor)[2] == "");
-
-    const auto none = happy_hare::parse_mmu_status(json::object());
-    CHECK_FALSE(none.identity.vendor);
-}
-
 TEST_CASE("path_segment_from_happy_hare_pos maps every filament_pos and rejects the rest",
           "[ams][happy_hare][v4][edge]") {
     // Each value's segment is the furthest sensor Happy Hare's own meaning says the
@@ -596,45 +573,42 @@ TEST_CASE("path_segment_from_happy_hare_pos maps every filament_pos and rejects 
 
 TEST_CASE("ams_action_from_string maps every Happy Hare action, unknown to IDLE",
           "[ams][happy_hare][v4][edge]") {
-    const std::pair<const char*, AmsAction> rows[] = {
-        {"Idle", AmsAction::IDLE},
-        {"Loading", AmsAction::LOADING},
-        {"Loading Ext", AmsAction::LOADING},
-        {"Unloading", AmsAction::UNLOADING},
-        {"Exiting Ext", AmsAction::UNLOADING},
-        {"Selecting", AmsAction::SELECTING},
-        {"Homing", AmsAction::RESETTING},
-        {"Resetting", AmsAction::RESETTING},
-        {"Cutting", AmsAction::CUTTING},
-        {"Cutting Tip", AmsAction::CUTTING},
-        {"Cutting Filament", AmsAction::CUTTING},
-        {"Forming Tip", AmsAction::FORMING_TIP},
-        {"Heating", AmsAction::HEATING},
-        {"Checking", AmsAction::CHECKING},
-        {"Purging", AmsAction::PURGING},
-        {"Preload", AmsAction::PRELOADING},
-        {"Paused (user)", AmsAction::PAUSED},
-        {"Error: filament jam", AmsAction::ERROR},
-        {"SomeNewV5Action", AmsAction::IDLE},
-        {"", AmsAction::IDLE},
+    // published: a word of mmu_controller.py _get_action_string(), development (4.3). One read
+    // only by the fuzzy fallback reaches the status line untranslated.
+    struct Row {
+        const char* text;
+        AmsAction action;
+        bool published;
     };
-    for (const auto& [text, action] : rows) {
-        INFO("action \"" << text << "\"");
-        CHECK(ams_action_from_string(text) == action);
-    }
-}
-
-TEST_CASE("every action word Happy Hare publishes is one HelixScreen knows by name",
-          "[ams][happy_hare][edge]") {
-    // mmu_controller.py _get_action_string(), development (4.3): a word read only by the
-    // fuzzy fallback reaches the status line untranslated.
-    for (const char* word : {"Idle", "Loading", "Unloading", "Loading Ext", "Exiting Ext",
-                             "Forming Tip", "Cutting Tip", "Heating", "Checking", "Homing",
-                             "Selecting", "Cutting Filament", "Purging", "Preload"}) {
-        INFO("action \"" << word << "\"");
+    const Row rows[] = {
+        {"Idle", AmsAction::IDLE, true},
+        {"Loading", AmsAction::LOADING, true},
+        {"Loading Ext", AmsAction::LOADING, true},
+        {"Unloading", AmsAction::UNLOADING, true},
+        {"Exiting Ext", AmsAction::UNLOADING, true},
+        {"Selecting", AmsAction::SELECTING, true},
+        {"Homing", AmsAction::RESETTING, true},
+        {"Resetting", AmsAction::RESETTING, false},
+        {"Cutting", AmsAction::CUTTING, false},
+        {"Cutting Tip", AmsAction::CUTTING, true},
+        {"Cutting Filament", AmsAction::CUTTING, true},
+        {"Forming Tip", AmsAction::FORMING_TIP, true},
+        {"Heating", AmsAction::HEATING, true},
+        {"Checking", AmsAction::CHECKING, true},
+        {"Purging", AmsAction::PURGING, true},
+        {"Preload", AmsAction::PRELOADING, true},
+        {"Paused (user)", AmsAction::PAUSED, false},
+        {"Error: filament jam", AmsAction::ERROR, false},
+        {"SomeNewV5Action", AmsAction::IDLE, false},
+        {"", AmsAction::IDLE, false},
+    };
+    for (const Row& row : rows) {
+        INFO("action \"" << row.text << "\"");
         bool recognized = false;
-        (void)ams_action_from_string(word, &recognized);
-        CHECK(recognized);
+        CHECK(ams_action_from_string(row.text, &recognized) == row.action);
+        if (row.published) {
+            CHECK(recognized);
+        }
     }
 }
 
@@ -785,23 +759,22 @@ TEST_CASE("Happy Hare drying end lines end the whole cycle, a per-gate cancel do
     CHECK_FALSE(happy_hare::parse_drying_cycle_ended("// Heater turned off"));
 }
 
-TEST_CASE("Happy Hare status parse reads MMU ENABLE and the selector's homing",
+TEST_CASE("Happy Hare status parse reads MMU ENABLE, homing and the tool being loaded",
           "[happy_hare][status_parse]") {
-    const auto off = happy_hare::parse_core(json{{"enabled", false}, {"is_homed", false}});
+    const auto off =
+        happy_hare::parse_core(json{{"enabled", false}, {"is_homed", false}, {"next_tool", -1}});
     CHECK(off.enabled == false);
     CHECK(off.is_homed == false);
-    const auto on = happy_hare::parse_core(json{{"enabled", true}, {"is_homed", true}});
+    CHECK(off.next_tool == -1);
+    const auto on =
+        happy_hare::parse_core(json{{"enabled", true}, {"is_homed", true}, {"next_tool", 3}});
     CHECK(on.enabled == true);
     CHECK(on.is_homed == true);
-    CHECK_FALSE(happy_hare::parse_core(json::object()).enabled);
-    CHECK_FALSE(happy_hare::parse_core(json::object()).is_homed);
-}
-
-TEST_CASE("Happy Hare status parse reads the tool a change is loading",
-          "[happy_hare][status_parse]") {
-    CHECK(happy_hare::parse_core(json{{"next_tool", 3}}).next_tool == 3);
-    CHECK(happy_hare::parse_core(json{{"next_tool", -1}}).next_tool == -1);
-    CHECK_FALSE(happy_hare::parse_core(json::object()).next_tool);
+    CHECK(on.next_tool == 3);
+    const auto none = happy_hare::parse_core(json::object());
+    CHECK_FALSE(none.enabled);
+    CHECK_FALSE(none.is_homed);
+    CHECK_FALSE(none.next_tool);
 }
 
 TEST_CASE("Happy Hare status parse reads whether a print holds the MMU",

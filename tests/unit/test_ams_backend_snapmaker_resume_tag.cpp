@@ -168,28 +168,19 @@ TEST_CASE("Snapmaker reader naming no tag keeps tag-read values while the lane's
 }
 
 // The list on the slot was the tag's, so the mode that described it goes when the list does.
-TEST_CASE("Snapmaker drops the mode an edit gave the tag's colors once the tag names one color",
+TEST_CASE("Snapmaker drops the mode an edit gave the tag's colors once the list goes",
           "[ams][snapmaker][rfid][filament_slot_override]") {
     HelixTestFixture fixture;
     helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
     auto& backend = *backend_reg;
     leave_an_unstated_mode_on_head0(backend_reg);
 
-    backend.fire_status(tag_on_head0());
-
-    const auto info = backend.get_slot_info(0);
-    CHECK(info.multi_color_hexes.empty());
-    CHECK(info.color_mode.empty());
-}
-
-TEST_CASE("Snapmaker drops the mode an edit gave the tag's colors once the reader names no tag",
-          "[ams][snapmaker][rfid][filament_slot_override]") {
-    HelixTestFixture fixture;
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-    leave_an_unstated_mode_on_head0(backend_reg);
-
-    backend.fire_status(kNoTagAnywhere);
+    SECTION("the tag names one color") {
+        backend.fire_status(tag_on_head0());
+    }
+    SECTION("the reader names no tag") {
+        backend.fire_status(kNoTagAnywhere);
+    }
 
     const auto info = backend.get_slot_info(0);
     CHECK(info.multi_color_hexes.empty());

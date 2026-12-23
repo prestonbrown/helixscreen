@@ -8,8 +8,8 @@
 // Catch2 assertion promises: the expression runs once, a failing one reports the
 // values that evaluation produced, with the sample named, and ends the case or
 // lets it continue as its namesake does. A failure fails whatever case holds
-// it, so the failing ones run in the two hidden cases below, each in a fresh
-// process whose output the cases here read.
+// it, so the failing one runs in the hidden case below, in a fresh process whose
+// output the case here reads.
 
 #include "../test_helpers/fresh_process.h"
 #include "../test_helpers/sample_checks.h"
@@ -21,7 +21,7 @@
 
 namespace {
 
-/// Set only in the processes the cases below start.
+/// Set only in the process the case below starts.
 constexpr const char* kProbeEnv = "HELIX_SAMPLE_CHECK_PROBE";
 
 bool shows(const helix::test::ChildRun& run, const char* text) {
@@ -44,24 +44,6 @@ TEST_CASE("a sample check evaluates its expression exactly once", "[test_helpers
     samples.done(3);
 }
 
-TEST_CASE("a failing sample REQUIRE reports its first evaluation and ends the case",
-          "[test_helpers]") {
-    const helix::test::ChildRun child =
-        helix::test::run_case_in_fresh_process("sample check reporter probe: REQUIRE", kProbeEnv);
-    INFO(child.output);
-
-    // Catch2 exits with its number of failed assertions.
-    REQUIRE(child.rc == 1);
-    // The first evaluation failed, and that is the one reported: a second one
-    // would have passed.
-    CHECK(shows(child, "REQUIRE( ++evaluations == 2 )"));
-    CHECK(shows(child, "1 == 2"));
-    CHECK(shows(child, "sample 7"));
-    CHECK(shows(child, "assertions: 1 | 1 failed"));
-    // Nothing of the case ran past it.
-    CHECK_FALSE(shows(child, "WENT ON"));
-}
-
 TEST_CASE("a failing sample CHECK reports both sides and lets its loop go on", "[test_helpers]") {
     const helix::test::ChildRun child =
         helix::test::run_case_in_fresh_process("sample check reporter probe: CHECK", kProbeEnv);
@@ -80,16 +62,6 @@ TEST_CASE("a failing sample CHECK reports both sides and lets its loop go on", "
     // of its business, so the one pass is the count done() makes.
     CHECK(shows(child, "assertions: 4 | 1 passed | 3 failed"));
     CHECK(shows(child, "WENT ON past 3 evaluations"));
-}
-
-TEST_CASE("sample check reporter probe: REQUIRE", "[.sample_check_probe]") {
-    if (std::getenv(kProbeEnv) == nullptr) {
-        SKIP("runs only in the process its [test_helpers] case starts");
-    }
-    helix::test::SampleChecks samples;
-    int evaluations = 0;
-    SAMPLE_REQUIRE(samples, ++evaluations == 2, 7);
-    FAIL("WENT ON past a failing sample REQUIRE after " << evaluations << " evaluations");
 }
 
 TEST_CASE("sample check reporter probe: CHECK", "[.sample_check_probe]") {

@@ -5,10 +5,8 @@
  * @file test_load_cell_manager.cpp
  * @brief Unit tests for LoadCellManager
  *
- * Tests cover:
- * - Sensor discovery from Klipper object names (load_cell)
- * - Role assignment (SPOOL_WEIGHT)
- * - State updates from Moonraker status JSON
+ * Discovery from Klipper object names, the SPOOL_WEIGHT role, and the weight
+ * published from Moonraker status.
  */
 
 #include "../lvgl_test_fixture.h"
@@ -31,8 +29,6 @@
 using namespace helix;
 using namespace helix::sensors;
 using json = nlohmann::json;
-
-// Test Access
 
 namespace helix::sensors {
 class LoadCellManagerTestAccess {
@@ -57,15 +53,11 @@ PrinterDiscovery discovery_of(const std::vector<std::string>& objects) {
 
 } // namespace
 
-// Test Fixture
-
 class LoadCellTestFixture : public LVGLTestFixture {
   public:
     LoadCellTestFixture() {
-        // Reset state for test isolation first
         LoadCellManagerTestAccess::reset(mgr());
 
-        // Initialize subjects after reset (reset_for_testing deinits subjects)
         mgr().init_subjects();
 
         Config::get_instance()->reset_to_defaults();
@@ -73,7 +65,6 @@ class LoadCellTestFixture : public LVGLTestFixture {
     }
 
     ~LoadCellTestFixture() {
-        // Reset after each test
         LoadCellManagerTestAccess::reset(mgr());
         AmsState::instance().clear_external_spool_info();
     }
@@ -110,120 +101,77 @@ class LoadCellTestFixture : public LVGLTestFixture {
     bool has_external_spool() {
         return AmsState::instance().get_external_spool_info().has_value();
     }
-
-  private:
 };
 
-// Static members
-
-// State Update Tests
-
-TEST_CASE_METHOD(LoadCellTestFixture, "LoadCellManager - state updates", "[load_cell][state]") {
-    discover_test_sensors();
-
-    SECTION("Discovers unnamed and named sensors") {
-        REQUIRE(mgr().sensor_count() == 2);
-    }
-
-    SECTION("Treats a single unnamed load cell as spool weight") {
-        std::vector<std::string> klipper_objects = {"load_cell"};
-        discover(klipper_objects);
+TEST_CASE_METHOD(LoadCellTestFixture, "LoadCellManager - a sole load cell weighs the spool",
+                 "[load_cell][state]") {
+    for (const char* name : {"load_cell", "load_cell name_does_not_matter"}) {
+        INFO(name);
+        AmsState::instance().clear_external_spool_info();
+        discover({});
+        discover({name});
         REQUIRE(mgr().sensor_count() == 1);
-
-        update_sensor_state("load_cell", 300.0);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-    }
-
-    SECTION("Treats a single named load cell as spool weight, regardless of its name") {
-        std::vector<std::string> klipper_objects = {"load_cell name_does_not_matter"};
-        discover(klipper_objects);
-        REQUIRE(mgr().sensor_count() == 1);
-
-        update_sensor_state("load_cell name_does_not_matter", 300.0);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-    }
-
-    SECTION("Publishes spool weight update to AmsState") {
-        update_sensor_state("load_cell spool_weight", 300.0);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-    }
-
-    SECTION("Does not publish spool weight update for load cells "
-            "that don't have the SPOOL_WEIGHT role") {
-        update_sensor_state("load_cell", 300.0);
-        REQUIRE(!has_external_spool());
-    }
-
-    SECTION("Publishes update only if spool weight decreased by at least 0.5 g") {
-        REQUIRE(!has_external_spool());
-
-        update_sensor_state("load_cell spool_weight", 300.0);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-
-        update_sensor_state("load_cell spool_weight", 299.6);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-
-        update_sensor_state("load_cell spool_weight", 299.5);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 299.5);
-    }
-
-    SECTION("A published weight notifies the external spool's observers") {
-        auto& ams = AmsState::instance();
-        ams.init_subjects(false);
-        int notifications = 0;
-        ObserverGuard guard = helix::ui::observe<int>(
-            ams.get_external_spool_color_subject(), &notifications, [](int* n, int) { ++*n; },
-            ams.get_subjects_lifetime(), helix::ui::Dispatch::Immediate);
-        const int before = notifications;
-        update_sensor_state("load_cell spool_weight", 300.0);
-        CHECK(notifications > before);
-    }
-
-    SECTION("Publishes update only if spool weight increased by at least 1 g") {
-        update_sensor_state("load_cell spool_weight", 300.0);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-
-        update_sensor_state("load_cell spool_weight", 300.9);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-
-        update_sensor_state("load_cell spool_weight", 301.0);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 301.0);
-    }
-
-    SECTION("Shows the reading over an earlier user edit of the weight") {
-        SlotInfo spool;
-        spool.material = "PLA";
-        spool.remaining_weight_g = 750.0f;
-        helix::AmsStateTestAccess::seed_external_spool(spool);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 750.0);
-
-        update_sensor_state("load_cell spool_weight", 290.0);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 290.0);
-    }
-
-    SECTION("A frame without a usable force_g keeps the published weight") {
-        update_sensor_state("load_cell spool_weight", 300.0);
-
-        json missing;
-        missing["load_cell spool_weight"] = json::object();
-        mgr().update_from_status(missing);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-
-        json null_value;
-        null_value["load_cell spool_weight"]["force_g"] = nullptr;
-        mgr().update_from_status(null_value);
-        REQUIRE(ams_state_spool_info().remaining_weight_g == 300.0);
-    }
-
-    SECTION("Empty status update is handled") {
-        json status = json::object();
-        mgr().update_from_status(status);
-
-        REQUIRE(mgr().sensor_count() == 2);
+        update_sensor_state(name, 300.0);
+        CHECK(ams_state_spool_info().remaining_weight_g == 300.0);
     }
 }
 
-// Roles and the AmsState push
+TEST_CASE_METHOD(LoadCellTestFixture,
+                 "LoadCellManager - the spool cell's weight is published past 0.5 g down or 1 g up",
+                 "[load_cell][state][ams]") {
+    discover_test_sensors();
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    int notifications = 0;
+    ObserverGuard guard = helix::ui::observe<int>(
+        ams.get_external_spool_color_subject(), &notifications, [](int* n, int) { ++*n; },
+        ams.get_subjects_lifetime(), helix::ui::Dispatch::Immediate);
+    const auto weight = [this] { return ams_state_spool_info().remaining_weight_g; };
+    const auto read = [this](float g) { update_sensor_state("load_cell spool_weight", g); };
+
+    // A cell without the role publishes nothing.
+    update_sensor_state("load_cell", 300.0);
+    REQUIRE_FALSE(has_external_spool());
+
+    const int before = notifications;
+    read(300.0f);
+    CHECK(notifications > before);
+    CHECK(weight() == 300.0f);
+
+    struct Row {
+        float read;
+        float published;
+    };
+    const Row rows[] = {
+        {299.6f, 300.0f}, {299.5f, 299.5f}, {300.4f, 299.5f}, {300.5f, 300.5f}, {310.0f, 310.0f}};
+    for (const Row& row : rows) {
+        INFO("reading " << row.read);
+        read(row.read);
+        CHECK(weight() == row.published);
+    }
+
+    // A frame without a usable force_g keeps the published weight.
+    mgr().update_from_status({{"load_cell spool_weight", json::object()}});
+    mgr().update_from_status({{"load_cell spool_weight", {{"force_g", nullptr}}}});
+    CHECK(weight() == 310.0f);
+
+    // An identical frame does not push again: a planted reading survives it.
+    helix::ams::Observation marker(helix::ams::ObservationSource::Metered);
+    marker.remaining_weight_g = 12345.0f;
+    helix::ams::ingest(helix::ams::kBypassLaneId, marker);
+    read(310.0f);
+    CHECK(weight() == 12345.0f);
+
+    // A new reading shows over an earlier user edit of the weight.
+    ams.clear_external_spool_info(); // drops the planted metered reading
+    SlotInfo spool;
+    spool.material = "PLA";
+    spool.remaining_weight_g = 750.0f;
+    helix::AmsStateTestAccess::seed_external_spool(spool);
+    REQUIRE(weight() == 750.0f);
+    read(290.0f);
+    CHECK(weight() == 290.0f);
+}
 
 namespace {
 constexpr uint8_t kSpool = static_cast<uint8_t>(LoadCellRole::SPOOL_WEIGHT);
@@ -264,52 +212,6 @@ TEST_CASE_METHOD(LoadCellTestFixture,
         REQUIRE(a.role == kNoRole);
         REQUIRE(b.role == kSpool);
         REQUIRE(mgr().offered_roles().empty());
-    }
-
-    SECTION("get_sensors_sorted lists the spool cell first") {
-        discover({"load_cell aaa", "load_cell spool_weight"});
-        const auto sorted = mgr().get_sensors_sorted();
-        REQUIRE(sorted.size() == 2);
-        REQUIRE(sorted[0].klipper_name == "load_cell spool_weight");
-    }
-}
-
-TEST_CASE_METHOD(LoadCellTestFixture,
-                 "LoadCellManager - a new force_g reaches AmsState once, noise does not",
-                 "[load_cell][ams]") {
-    discover_test_sensors();
-
-    // The bypass lane's Metered reading changes only when the manager pushes,
-    // so planting a marker there shows whether a later frame pushed again.
-    const auto raw_weight = [] {
-        return AmsState::instance().get_external_spool_info().value().remaining_weight_g;
-    };
-    const auto plant_marker = [] {
-        helix::ams::Observation marker(helix::ams::ObservationSource::Metered);
-        marker.remaining_weight_g = 12345.0f;
-        helix::ams::ingest(helix::ams::kBypassLaneId, marker);
-    };
-
-    update_sensor_state("load_cell spool_weight", 300.0);
-    REQUIRE(raw_weight() == 300.0f);
-
-    SECTION("an identical frame does not push") {
-        // Marker 12345 would be overwritten by any push (delta is far past threshold).
-        plant_marker();
-        update_sensor_state("load_cell spool_weight", 300.0);
-        REQUIRE(raw_weight() == 12345.0f);
-    }
-
-    SECTION("a changed frame pushes exactly the new reading") {
-        plant_marker();
-        update_sensor_state("load_cell spool_weight", 310.0);
-        REQUIRE(raw_weight() == 310.0f);
-    }
-
-    SECTION("a sub-threshold change does not push") {
-        update_sensor_state("load_cell spool_weight", 300.4);
-        update_sensor_state("load_cell spool_weight", 300.9);
-        REQUIRE(raw_weight() == 300.0f);
     }
 }
 

@@ -6,21 +6,23 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("screen_locality_for_host reports local for loopback", "[telemetry][locality]") {
-    CHECK(std::strcmp(helix::screen_locality_for_host("localhost"), "local") == 0);
-    CHECK(std::strcmp(helix::screen_locality_for_host("127.0.0.1"), "local") == 0);
-    CHECK(std::strcmp(helix::screen_locality_for_host("::1"), "local") == 0);
-}
-
-TEST_CASE("screen_locality_for_host reports remote for an off-box address",
-          "[telemetry][locality]") {
-    // 192.0.2.0/24 is TEST-NET-1 (RFC 5737) - guaranteed never assigned to a
-    // real interface, so this cannot accidentally match a build machine's IP.
-    CHECK(std::strcmp(helix::screen_locality_for_host("192.0.2.1"), "remote") == 0);
-}
-
-TEST_CASE("screen_locality_for_host reports remote for an empty host", "[telemetry][locality]") {
-    // An unconfigured host is not evidence of co-location. Defaulting to
-    // "local" would inflate exactly the statistic this field exists to measure.
-    CHECK(std::strcmp(helix::screen_locality_for_host(""), "remote") == 0);
+TEST_CASE("screen_locality_for_host reports local only for loopback", "[telemetry][locality]") {
+    struct Row {
+        const char* host;
+        const char* locality;
+    };
+    const Row rows[] = {
+        {"localhost", "local"},
+        {"127.0.0.1", "local"},
+        {"::1", "local"},
+        // TEST-NET-1 (RFC 5737): never assigned to a real interface.
+        {"192.0.2.1", "remote"},
+        // An unconfigured host is no evidence of co-location; "local" would inflate
+        // the statistic this field measures.
+        {"", "remote"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.host);
+        CHECK(std::strcmp(helix::screen_locality_for_host(row.host), row.locality) == 0);
+    }
 }

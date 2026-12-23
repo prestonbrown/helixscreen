@@ -1,18 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Task 6 (Phase 2 offline filament picker): grows /preset_materials from a
-// 4-string array to a 4-object array via a v18->v19 config migration, and
-// exercises MaterialSettingsManager::{set,get,clear}_preset_filament so a
-// later task can attach branded filament info to each of the 4 quick-material
-// preset slots.
-//
-// Migration tests mirror tests/unit/test_config_migrations.cpp exactly:
-// the migration function is a static function in config.cpp's anonymous
-// namespace, so it's exercised through the public Config::init() path, which
-// runs run_versioned_migrations() on an existing on-disk config. A sandboxed
-// HELIX_CONFIG_DIR keeps backup-restore search paths inside the temp dir so
-// nothing leaks from the host config.
+// /preset_materials holds one object per quick-material slot: the v18 to v19
+// migration from strings, and MaterialSettingsManager's per-slot filament. The
+// migration runs through the public Config::init() path, in a sandboxed
+// HELIX_CONFIG_DIR.
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/material_settings_manager_test_access.h"
@@ -91,59 +83,22 @@ class MigrationV19Fixture {
 TEST_CASE_METHOD(MigrationV19Fixture,
                  "Config migration v19: preset_materials strings become objects",
                  "[config][migration]") {
-    json v18 = {{"config_version", 18},
-                {"active_printer_id", "default"},
-                {"preset_materials", json::array({"PLA", "PETG", "ABS", "TPU"})}};
-    write_and_init(v18);
+    // A branded object beside the strings survives untouched.
+    const json branded = {{"type", "PLA"},        {"filament_id", "orca_bambu_pla_matte"},
+                          {"brand", "Bambu Lab"}, {"name", "PLA Matte"},
+                          {"nozzle", 220},        {"bed", 55}};
+    write_and_init({{"config_version", 18},
+                    {"active_printer_id", "default"},
+                    {"preset_materials", json::array({"PLA", branded, "ABS", "TPU"})}});
 
     REQUIRE(config.get<int>("/config_version") == kCurrentConfigVersion);
-    auto& arr = config.get_json("/preset_materials");
+    const json& arr = config.get_json("/preset_materials");
     REQUIRE(arr.is_array());
     REQUIRE(arr.size() == 4);
-    for (size_t i = 0; i < arr.size(); ++i) {
-        REQUIRE(arr[i].is_object());
-    }
-    REQUIRE(arr[0]["type"] == "PLA");
-    REQUIRE(arr[1]["type"] == "PETG");
-    REQUIRE(arr[2]["type"] == "ABS");
-    REQUIRE(arr[3]["type"] == "TPU");
-}
-
-TEST_CASE_METHOD(MigrationV19Fixture,
-                 "Config migration v19: idempotent on already-object preset_materials",
-                 "[config][migration]") {
-    // Seed at v18 (NOT kCurrentConfigVersion) so run_versioned_migrations' `version < 19`
-    // gate actually fires and migrate_v18_to_v19 runs against already-object data. This is
-    // the only way to exercise its is_string() skip-guard for real: seeding at v19 would
-    // never call the migration at all, making the test a no-op that proves nothing.
-    json v18 = {{"config_version", 18},
-                {"active_printer_id", "default"},
-                {"preset_materials", json::array({{{"type", "PLA"}},
-                                                  {{"type", "PLA"},
-                                                   {"filament_id", "orca_bambu_pla_matte"},
-                                                   {"brand", "Bambu Lab"},
-                                                   {"name", "PLA Matte"},
-                                                   {"nozzle", 220},
-                                                   {"bed", 55}},
-                                                  {{"type", "ABS"}},
-                                                  {{"type", "TPU"}}})}};
-    write_and_init(v18);
-
-    REQUIRE(config.get<int>("/config_version") == kCurrentConfigVersion);
-    auto& arr = config.get_json("/preset_materials");
-    REQUIRE(arr.is_array());
-    REQUIRE(arr.size() == 4);
-    for (size_t i = 0; i < arr.size(); ++i) {
-        REQUIRE(arr[i].is_object());
-    }
-    // Branded slot (index 1) must survive untouched -- migrate_v18_to_v19's is_string()
-    // guard should skip objects entirely rather than clobbering or re-wrapping them.
-    REQUIRE(arr[1]["type"] == "PLA");
-    REQUIRE(arr[1]["filament_id"] == "orca_bambu_pla_matte");
-    REQUIRE(arr[1]["brand"] == "Bambu Lab");
-    REQUIRE(arr[1]["name"] == "PLA Matte");
-    REQUIRE(arr[1]["nozzle"] == 220);
-    REQUIRE(arr[1]["bed"] == 55);
+    CHECK(arr[0] == json{{"type", "PLA"}});
+    CHECK(arr[1] == branded);
+    CHECK(arr[2] == json{{"type", "ABS"}});
+    CHECK(arr[3] == json{{"type", "TPU"}});
 }
 
 // MaterialSettingsManager::{set,get,clear}_preset_filament
@@ -160,7 +115,8 @@ struct PresetFilamentFixture : HelixTestFixture {
     }
 };
 
-TEST_CASE_METHOD(PresetFilamentFixture, "preset filament round-trips via config",
+TEST_CASE_METHOD(PresetFilamentFixture,
+                 "preset filament round-trips until a plain material replaces it",
                  "[material_settings]") {
     auto& mgr = MaterialSettingsManager::instance();
     mgr.init();
@@ -173,33 +129,19 @@ TEST_CASE_METHOD(PresetFilamentFixture, "preset filament round-trips via config"
     ef.bed_temp = 55;
 
     mgr.set_preset_filament(1, ef);
-    auto got = mgr.get_preset_filament(1);
+    const auto got = mgr.get_preset_filament(1);
     REQUIRE(got.has_value());
-    REQUIRE(got->filament_id == "orca_test_pla");
-    REQUIRE(got->brand == "Bambu Lab");
-    REQUIRE(got->nozzle == 220);
-    REQUIRE(got->bed == 55);
+    CHECK(got->filament_id == "orca_test_pla");
+    CHECK(got->brand == "Bambu Lab");
+    CHECK(got->nozzle == 220);
+    CHECK(got->bed == 55);
     // type kept in lockstep, slot 0 stays generic
-    REQUIRE(mgr.get_preset_materials()[1] == "PLA");
-    REQUIRE_FALSE(mgr.get_preset_filament(0).has_value());
-}
+    CHECK(mgr.get_preset_materials()[1] == "PLA");
+    CHECK_FALSE(mgr.get_preset_filament(0).has_value());
 
-TEST_CASE_METHOD(PresetFilamentFixture, "set_preset_material clears branding for that slot",
-                 "[material_settings]") {
-    auto& mgr = MaterialSettingsManager::instance();
-    mgr.init();
-    helix::printer::EffectiveFilament ef;
-    ef.id = "x";
-    ef.brand = "B";
-    ef.name = "N";
-    ef.type = "PETG";
-    ef.nozzle_recommended = 240;
-    ef.bed_temp = 70;
-    mgr.set_preset_filament(2, ef);
-    REQUIRE(mgr.get_preset_filament(2).has_value());
-    mgr.set_preset_material(2, "ABS"); // plain type-swap reverts to generic
-    REQUIRE_FALSE(mgr.get_preset_filament(2).has_value());
-    REQUIRE(mgr.get_preset_materials()[2] == "ABS");
+    mgr.set_preset_material(1, "ABS"); // a plain type swap reverts to generic
+    CHECK_FALSE(mgr.get_preset_filament(1).has_value());
+    CHECK(mgr.get_preset_materials()[1] == "ABS");
 }
 
 TEST_CASE_METHOD(PresetFilamentFixture, "load tolerates legacy bare-string preset_materials",

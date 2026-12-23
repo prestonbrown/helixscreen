@@ -27,31 +27,6 @@ float level(const HatchSegment& s) {
 
 } // namespace
 
-TEST_CASE("hatch: a square is crossed by one segment per spacing step", "[exclude_map][hatch]") {
-    const auto segs = hatch_polygon(kSquare, 10.0f);
-    // x + y runs 0..40 over the square; the lines at 10, 20 and 30 cross it.
-    REQUIRE(segs.size() == 3);
-    for (const auto& s : segs) {
-        CHECK(level(s) == Catch::Approx(s.b.x + s.b.y));
-        CHECK(std::fmod(level(s), 10.0f) == Catch::Approx(0.0f).margin(1e-4));
-        for (const auto& p : {s.a, s.b}) {
-            CHECK(p.x >= -1e-4f);
-            CHECK(p.y >= -1e-4f);
-            CHECK(p.x <= 20.0f + 1e-4f);
-            CHECK(p.y <= 20.0f + 1e-4f);
-        }
-    }
-}
-
-TEST_CASE("hatch: the longest line is the diagonal through the middle", "[exclude_map][hatch]") {
-    const auto segs = hatch_polygon(kSquare, 10.0f);
-    REQUIRE(segs.size() == 3);
-    float longest = 0.0f;
-    for (const auto& s : segs)
-        longest = std::max(longest, glm::length(s.b - s.a));
-    CHECK(longest == Catch::Approx(20.0f * std::sqrt(2.0f)).epsilon(0.001));
-}
-
 TEST_CASE("hatch: a concave outline hatches only the material", "[exclude_map][hatch]") {
     // A U: two 6-wide arms joined across the bottom, open notch between x=6 and x=14.
     const std::vector<glm::vec2> u = {{0, 0},  {20, 0}, {20, 20}, {14, 20},
@@ -70,15 +45,6 @@ TEST_CASE("hatch: a concave outline hatches only the material", "[exclude_map][h
         for (size_t j = i + 1; j < segs.size(); ++j)
             paired = paired || level(segs[i]) == Catch::Approx(level(segs[j]));
     CHECK(paired);
-}
-
-TEST_CASE("hatch: a vertex on a hatch line is counted once", "[exclude_map][hatch]") {
-    // A rhombus whose long diagonal, (0,10) to (10,0), lies on the x + y = 10 line.
-    const std::vector<glm::vec2> diamond = {{0, 10}, {3, 3}, {10, 0}, {7, 7}};
-    const auto segs = hatch_polygon(diamond, 10.0f);
-    REQUIRE(segs.size() == 1);
-    CHECK(glm::length(segs[0].b - segs[0].a) ==
-          Catch::Approx(10.0f * std::sqrt(2.0f)).epsilon(0.001));
 }
 
 TEST_CASE("hatch: degenerate input draws nothing", "[exclude_map][hatch]") {

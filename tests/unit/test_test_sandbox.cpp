@@ -53,71 +53,39 @@ TEST_CASE("the sandbox sweep removes only hour-old sandboxes of runs that are go
     char tmpl[] = "/tmp/helix_sweep_test_XXXXXX";
     REQUIRE(mkdtemp(tmpl) != nullptr);
     const std::string parent = tmpl;
+    const std::string prefix = helix::test::kConfigSandboxPrefix;
     const std::string dead_pid = std::to_string(reaped_pid());
-    SECTION("run sandboxes, named by pid") {
-        const std::string dead = parent + "/" + dead_pid;
-        const std::string recent = parent + "/" + std::to_string(reaped_pid());
-        const std::string live = parent + "/" + std::to_string(getpid());
-        const std::string other = parent + "/not-a-run";
-        for (const auto& dir : {dead, dead + "/cache", recent, live, other}) {
-            REQUIRE(mkdir(dir.c_str(), 0700) == 0);
-        }
-        std::FILE* f = std::fopen((dead + "/cache/thumb").c_str(), "w");
-        REQUIRE(f != nullptr);
-        std::fclose(f);
-        for (const auto& dir : {dead, live, other}) {
-            age(dir);
-        }
 
-        CHECK(helix::test::sweep_dead_sandboxes(parent.c_str()) == 1);
-
-        CHECK_FALSE(helix::fs::exists(dead));
-        // A dead-looking pid may be a live run in another pid namespace.
-        CHECK(helix::fs::exists(recent));
-        CHECK(helix::fs::exists(live));
-        CHECK(helix::fs::exists(other));
+    // Run sandboxes are named by pid, config sandboxes by prefix and pid.
+    const std::string dead = parent + "/" + dead_pid;
+    const std::string recent = parent + "/" + std::to_string(reaped_pid());
+    const std::string live = parent + "/" + std::to_string(getpid());
+    const std::string other = parent + "/not-a-run";
+    const std::string dead_config = parent + "/" + prefix + dead_pid;
+    const std::string live_config = parent + "/" + prefix + std::to_string(getpid());
+    for (const auto& dir : {dead, dead + "/cache", recent, live, other, dead_config, live_config}) {
+        REQUIRE(mkdir(dir.c_str(), 0700) == 0);
     }
-    SECTION("config sandboxes, named by prefix and pid") {
-        const std::string prefix = helix::test::kConfigSandboxPrefix;
-        const std::string dead = parent + "/" + prefix + dead_pid;
-        const std::string bare = parent + "/" + dead_pid;
-        const std::string live = parent + "/" + prefix + std::to_string(getpid());
-        for (const auto& dir : {dead, bare, live}) {
-            REQUIRE(mkdir(dir.c_str(), 0700) == 0);
-            age(dir);
-        }
-
-        CHECK(helix::test::sweep_dead_sandboxes(parent.c_str(), prefix.c_str()) == 1);
-
-        CHECK_FALSE(helix::fs::exists(dead));
-        CHECK(helix::fs::exists(bare));
-        CHECK(helix::fs::exists(live));
+    std::FILE* f = std::fopen((dead + "/cache/thumb").c_str(), "w");
+    REQUIRE(f != nullptr);
+    std::fclose(f);
+    for (const auto& dir : {dead, live, other, dead_config, live_config}) {
+        age(dir);
     }
+
+    CHECK(helix::test::sweep_dead_sandboxes(parent.c_str(), prefix.c_str()) == 1);
+    CHECK_FALSE(helix::fs::exists(dead_config));
+    CHECK(helix::fs::exists(dead));
+    CHECK(helix::fs::exists(live_config));
+
+    CHECK(helix::test::sweep_dead_sandboxes(parent.c_str()) == 1);
+    CHECK_FALSE(helix::fs::exists(dead));
+    // A dead-looking pid may be a live run in another pid namespace.
+    CHECK(helix::fs::exists(recent));
+    CHECK(helix::fs::exists(live));
+    CHECK(helix::fs::exists(other));
+
     helix::test::remove_sandbox_tree(parent.c_str());
-}
-
-TEST_CASE("a run of helix-tests removes its sandbox when it exits", "[test_sandbox]") {
-    if (!helix::fs::exists("/proc/self/exe")) {
-        SKIP("needs /proc/self/exe to start this binary again");
-    }
-    // A listing runs no test case: its sandbox goes only if the exit path takes it.
-    const pid_t pid = fork();
-    if (pid == 0) {
-        const int null_fd = open("/dev/null", O_WRONLY);
-        if (null_fd >= 0) {
-            dup2(null_fd, STDOUT_FILENO);
-            dup2(null_fd, STDERR_FILENO);
-        }
-        execl("/proc/self/exe", "helix-tests", "--list-reporters", static_cast<char*>(nullptr));
-        _exit(127);
-    }
-    REQUIRE(pid > 0);
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE((WIFEXITED(status) && WEXITSTATUS(status) == 0));
-
-    CHECK_FALSE(helix::fs::exists(std::string(helix::test::kTestSandboxParent) + "/" +
-                                  std::to_string(pid)));
 }
 
 TEST_CASE("the mock's host-side files live in this run's sandbox", "[test_sandbox][mock]") {

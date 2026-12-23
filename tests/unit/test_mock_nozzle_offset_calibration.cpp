@@ -123,22 +123,6 @@ struct NozzleCalFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(NozzleCalFixture, "mock: a step outside the calibration state is refused",
-                 "[mock][snapmaker][nozzle_offset]") {
-    bool failed = false;
-    std::string error;
-    client.send_jsonrpc(
-        "printer.gcode.script", json{{"script", "EXTRUDER_OFFSET_ACTION_HEAT TOOL_ID=T0"}},
-        [](const json&) {},
-        [&](const MoonrakerError& e) {
-            failed = true;
-            error = e.message;
-        });
-    process_lvgl(1300);
-    REQUIRE(failed);
-    CHECK(error.find("0003-0530-0000-0009") != std::string::npos);
-}
-
 TEST_CASE_METHOD(NozzleCalFixture, "mock: a full run saves new offsets and leaves the state",
                  "[mock][snapmaker][nozzle_offset]") {
     const auto before = client.impl().nozzle_offset(2);
@@ -280,15 +264,31 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: leaving a live run before disconnect e
     }
 }
 
-TEST_CASE_METHOD(NozzleCalFixture, "mock: reconcile forgets a pending exit once the state is free",
+TEST_CASE_METHOD(NozzleCalFixture,
+                 "mock: reconcile on a free state sends nothing and forgets an exit",
                  "[mock][snapmaker][nozzle_offset][reconcile]") {
+    std::vector<std::string> console;
+    client.register_method_callback("notify_gcode_response", "test_console",
+                                    [&console](const json& msg) {
+                                        for (const auto& p : msg.at("params")) {
+                                            if (p.is_string()) {
+                                                console.push_back(p.get<std::string>());
+                                            }
+                                        }
+                                    });
     reconcile();
     mark_exit_pending();
     REQUIRE(exit_pending());
 
     // The state ended some other way while we were gone.
     reconcile();
+    client.unregister_method_callback("notify_gcode_response", "test_console");
     CHECK_FALSE(exit_pending());
+    CHECK_FALSE(client.impl().nozzle_calibration_active());
+    // An EXIT outside the state would be refused with the firmware's fault.
+    for (const auto& line : console) {
+        CHECK(line.find("0003-0530-0000-0009") == std::string::npos);
+    }
 
     // So a later run from another screen is asked about, not ended.
     enter_state_elsewhere();
@@ -335,26 +335,6 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: a pending exit belongs to the printer 
     // Back on the printer it was left on, it is ours again.
     reconcile();
     CHECK(asked == 2);
-    CHECK_FALSE(client.impl().nozzle_calibration_active());
-}
-
-TEST_CASE_METHOD(NozzleCalFixture, "mock: connect-time reconcile sends nothing when idle",
-                 "[mock][snapmaker][nozzle_offset][reconcile]") {
-    std::vector<std::string> console;
-    client.register_method_callback("notify_gcode_response", "test_console",
-                                    [&console](const json& msg) {
-                                        for (const auto& p : msg.at("params")) {
-                                            if (p.is_string()) {
-                                                console.push_back(p.get<std::string>());
-                                            }
-                                        }
-                                    });
-    reconcile();
-    client.unregister_method_callback("notify_gcode_response", "test_console");
-    // An EXIT outside the state would be refused with the firmware's fault.
-    for (const auto& line : console) {
-        CHECK(line.find("0003-0530-0000-0009") == std::string::npos);
-    }
     CHECK_FALSE(client.impl().nozzle_calibration_active());
 }
 

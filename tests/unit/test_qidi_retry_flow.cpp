@@ -199,7 +199,11 @@ TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry never sits under a cause about an
     // fault whose reason names slot 3. The dialog reads the reason.
     status_push(
         json{{"enable_box", 1}, {"box_count", 1}, {"slot1", -1}, {"retry_step", "QDE_004_001_2"}});
-    REQUIRE(offers_retry(backend().current_error()));
+    const auto standing = backend().current_error();
+    REQUIRE(offers_retry(standing));
+    // With no print in view this grades as a warning, which a toast would dismiss on its
+    // own; a fault offering Retry stays until answered.
+    CHECK(standing->sticky);
     helix::test::set_wire_state(state(), helix::PrintJobState::PAUSED);
 
     SECTION("a cause naming another slot drops Retry") {
@@ -224,19 +228,6 @@ TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry never sits under a cause about an
         helix::AmsState::instance().refresh_fault_cause();
         CHECK(offers_retry(helix::AmsState::instance().standing_fault()));
     }
-}
-
-TEST_CASE_METHOD(QidiRetryFixture, "QIDI standing fault that offers Retry stays until answered",
-                 "[qidi][qidi_box][error-center]") {
-    // Slot 2 blocked with its step recorded, the print paused: the standing
-    // copy carries Retry. Graded with no print in view the same line is a
-    // warning, which a toast dismisses on its own; a fault with a Retry button
-    // on it cannot go before the user has answered.
-    status_push(
-        json{{"enable_box", 1}, {"box_count", 1}, {"slot1", -1}, {"retry_step", "QDE_004_001_2"}});
-    const auto ev = backend().current_error();
-    REQUIRE(offers_retry(ev));
-    CHECK(ev->sticky);
 }
 
 TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry shown by the router goes when the pause ends",

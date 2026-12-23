@@ -30,37 +30,12 @@ int32_t pad_bottom(lv_obj_t* obj) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "A ui_button keeps the theme's padding above micro",
+TEST_CASE_METHOD(XMLTestFixture, "A ui_button's vertical padding is trimmed only at micro",
                  "[ui_button][button_padding]") {
     // A bare lv_button carries the theme's button padding and nothing else.
     lv_obj_t* reference = lv_button_create(test_screen());
     const int32_t theme_pad = pad_top(reference);
     REQUIRE(theme_pad > 0);
-
-    for (const auto bp : {UiBreakpoint::Tiny, UiBreakpoint::Small, UiBreakpoint::Medium}) {
-        CAPTURE(to_int(bp));
-        helix::test::ScopedBreakpoint scoped(bp);
-        lv_obj_t* btn = make_button(test_screen());
-        REQUIRE(btn != nullptr);
-        CHECK(pad_top(btn) == theme_pad);
-        CHECK(pad_bottom(btn) == theme_pad);
-    }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "A micro ui_button trims its padding below the theme's",
-                 "[ui_button][button_padding]") {
-    lv_obj_t* reference = lv_button_create(test_screen());
-    const int32_t theme_pad = pad_top(reference);
-
-    helix::test::ScopedBreakpoint scoped(UiBreakpoint::Micro);
-    lv_obj_t* btn = make_button(test_screen());
-    REQUIRE(btn != nullptr);
-    CHECK(pad_top(btn) < theme_pad);
-    CHECK(pad_bottom(btn) < theme_pad);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "A ui_button's own padding style outranks the micro trim",
-                 "[ui_button][button_padding]") {
     // styles.action_cell is the AMS sidebar's action button: it sets its own pad_ver.
     const std::string xml = "<component><view extends=\"ui_button\" text=\"Go\">"
                             "<style name=\"styles.action_cell\"/></view></component>";
@@ -68,12 +43,27 @@ TEST_CASE_METHOD(XMLTestFixture, "A ui_button's own padding style outranks the m
     REQUIRE(lv_xml_register_component_from_data("test_padded_button", xml.c_str()) == LV_RESULT_OK);
     const int32_t own_pad = theme_manager_get_spacing("space_xxs");
 
-    for (const auto bp : {UiBreakpoint::Micro, UiBreakpoint::Small}) {
-        CAPTURE(to_int(bp));
-        helix::test::ScopedBreakpoint scoped(bp);
-        lv_obj_t* btn = create_component("test_padded_button");
+    enum class Expect { Theme, Trimmed, Own };
+    const struct {
+        UiBreakpoint bp;
+        Expect expect;
+    } rows[] = {
+        {UiBreakpoint::Tiny, Expect::Theme},   {UiBreakpoint::Small, Expect::Theme},
+        {UiBreakpoint::Medium, Expect::Theme}, {UiBreakpoint::Micro, Expect::Trimmed},
+        {UiBreakpoint::Micro, Expect::Own},    {UiBreakpoint::Small, Expect::Own},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(to_int(row.bp), static_cast<int>(row.expect));
+        helix::test::ScopedBreakpoint scoped(row.bp);
+        lv_obj_t* btn = row.expect == Expect::Own ? create_component("test_padded_button")
+                                                  : make_button(test_screen());
         REQUIRE(btn != nullptr);
-        CHECK(pad_top(btn) == own_pad);
-        CHECK(pad_bottom(btn) == own_pad);
+        if (row.expect == Expect::Trimmed) {
+            CHECK(pad_top(btn) < theme_pad);
+            CHECK(pad_bottom(btn) < theme_pad);
+        } else {
+            CHECK(pad_top(btn) == (row.expect == Expect::Own ? own_pad : theme_pad));
+            CHECK(pad_bottom(btn) == (row.expect == Expect::Own ? own_pad : theme_pad));
+        }
     }
 }

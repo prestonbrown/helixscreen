@@ -42,61 +42,33 @@ TEST_CASE_METHOD(BackdropFixture, "The keyboard-dismiss latch is consumed once",
     CHECK_FALSE(b.take_keyboard_dismiss());
 }
 
-TEST_CASE_METHOD(BackdropFixture, "retire deletes one overlay's backdrop, deferred",
+TEST_CASE_METHOD(BackdropFixture, "backdrops are retired, rekeyed and scrubbed per overlay",
                  "[navigation][nav_backdrop]") {
     OverlayBackdrop b;
-    lv_obj_t *a = make(), *a_bd = make(), *c = make(), *c_bd = make();
-    track(b, a, a_bd);
-    track(b, c, c_bd);
+    lv_obj_t *retired = make(), *retired_bd = make(), *old_root = make(), *rekeyed_bd = make();
+    lv_obj_t *new_root = make(), *scrubbed = make(), *scrubbed_bd = make();
+    lv_obj_t *rest = make(), *rest_bd = make();
+    track(b, retired, retired_bd);
+    track(b, old_root, rekeyed_bd);
+    track(b, scrubbed, scrubbed_bd);
+    track(b, rest, rest_bd);
 
-    b.retire(a);
-    CHECK(helix::test::widget_in_tree(a_bd));
-    process_lvgl(50);
-    CHECK_FALSE(helix::test::widget_in_tree(a_bd));
-    CHECK(helix::test::widget_in_tree(c_bd));
-
-    b.retire(a); // already gone: no-op
-}
-
-TEST_CASE_METHOD(BackdropFixture, "retire_all deletes every overlay's backdrop",
-                 "[navigation][nav_backdrop]") {
-    OverlayBackdrop b;
-    lv_obj_t *a = make(), *a_bd = make(), *c = make(), *c_bd = make();
-    track(b, a, a_bd);
-    track(b, c, c_bd);
-
-    b.retire_all();
-    process_lvgl(50);
-
-    CHECK_FALSE(helix::test::widget_in_tree(a_bd));
-    CHECK_FALSE(helix::test::widget_in_tree(c_bd));
-}
-
-TEST_CASE_METHOD(BackdropFixture, "scrub forgets a backdrop without deleting it",
-                 "[navigation][nav_backdrop]") {
-    OverlayBackdrop b;
-    lv_obj_t *a = make(), *a_bd = make();
-    track(b, a, a_bd);
-
-    b.scrub(a);
-    b.retire(a);
-    process_lvgl(50);
-
-    CHECK(helix::test::widget_in_tree(a_bd));
-}
-
-TEST_CASE_METHOD(BackdropFixture, "rekey moves a backdrop to the rebuilt overlay",
-                 "[navigation][nav_backdrop]") {
-    OverlayBackdrop b;
-    lv_obj_t *old_root = make(), *new_root = make(), *bd = make();
-    track(b, old_root, bd);
-
+    b.retire(retired);
+    CHECK(helix::test::widget_in_tree(retired_bd)); // deletion is deferred
+    b.retire(retired);                              // already gone: no-op
     b.rekey(old_root, new_root);
     b.retire(old_root);
+    b.scrub(scrubbed);
+    b.retire(scrubbed);
     process_lvgl(50);
-    CHECK(helix::test::widget_in_tree(bd));
+    CHECK_FALSE(helix::test::widget_in_tree(retired_bd));
+    CHECK(helix::test::widget_in_tree(rekeyed_bd));
+    CHECK(helix::test::widget_in_tree(rest_bd));
 
     b.retire(new_root);
+    b.retire_all();
     process_lvgl(50);
-    CHECK_FALSE(helix::test::widget_in_tree(bd));
+    CHECK_FALSE(helix::test::widget_in_tree(rekeyed_bd));
+    CHECK_FALSE(helix::test::widget_in_tree(rest_bd));
+    CHECK(helix::test::widget_in_tree(scrubbed_bd)); // forgotten, never deleted
 }

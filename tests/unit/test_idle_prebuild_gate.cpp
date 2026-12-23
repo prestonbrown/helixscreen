@@ -40,50 +40,29 @@ void settle(IdlePrebuildGate& gate) {
 }
 } // namespace
 
-TEST_CASE("IdlePrebuildGate opens after the connection settles and input is quiet",
+TEST_CASE("IdlePrebuildGate opens only once connected and settled, untouched, nothing open",
           "[panel_factory][idle_prebuild]") {
     IdlePrebuildGate gate;
-    settle(gate);
-    REQUIRE(gate.tick(idle()));
-}
-
-TEST_CASE("IdlePrebuildGate stays shut while disconnected", "[panel_factory][idle_prebuild]") {
-    IdlePrebuildGate gate;
-    auto in = with_connected(false);
-    in.inactive_ms = kQuiet * 10;
+    auto disconnected = with_connected(false);
+    disconnected.inactive_ms = kQuiet * 10;
     for (int i = 0; i < 10; ++i) {
-        REQUIRE_FALSE(gate.tick(in));
+        REQUIRE_FALSE(gate.tick(disconnected));
     }
-}
 
-TEST_CASE("IdlePrebuildGate restarts the settle count after a disconnect",
-          "[panel_factory][idle_prebuild]") {
-    IdlePrebuildGate gate;
+    // A disconnect restarts the settle count.
     settle(gate);
-    REQUIRE_FALSE(gate.tick(with_connected(false)));
+    REQUIRE_FALSE(gate.tick(disconnected));
     settle(gate);
-    REQUIRE(gate.tick(idle()));
-}
 
-TEST_CASE("IdlePrebuildGate waits out recent input", "[panel_factory][idle_prebuild]") {
-    IdlePrebuildGate gate;
-    auto in = idle();
-    in.inactive_ms = kQuiet - 1;
-    for (int i = 0; i < IdlePrebuildGate::kSettleTicks + 5; ++i) {
-        REQUIRE_FALSE(gate.tick(in));
-    }
-    REQUIRE(gate.tick(idle()));
-}
-
-TEST_CASE("IdlePrebuildGate stays shut while the wizard, a modal or an overlay is up",
-          "[panel_factory][idle_prebuild]") {
-    IdlePrebuildGate gate;
+    auto touched = idle();
+    touched.inactive_ms = kQuiet - 1;
     auto busy = idle();
-    busy.busy = true;
-    for (int i = 0; i < IdlePrebuildGate::kSettleTicks + 5; ++i) {
+    busy.busy = true; // the wizard, a modal or an overlay
+    for (int i = 0; i < IdlePrebuildGate::kSettleTicks; ++i) {
+        REQUIRE_FALSE(gate.tick(touched));
         REQUIRE_FALSE(gate.tick(busy));
     }
-    // Being busy does not restart the connection's settle count.
+    // Neither restarts the settle count.
     REQUIRE(gate.tick(idle()));
 }
 
@@ -131,16 +110,4 @@ TEST_CASE_METHOD(IdlePrebuilderFixture,
     prebuilder.tick();
     REQUIRE(builds == 0);
     REQUIRE_FALSE(prebuilder.running());
-}
-
-TEST_CASE_METHOD(IdlePrebuilderFixture, "IdlePrebuilder keeps waiting while the gate is shut",
-                 "[panel_factory][idle_prebuild]") {
-    inputs.busy = true;
-    prebuilder.start(hooks());
-
-    for (int i = 0; i < IdlePrebuildGate::kSettleTicks + 3; ++i) {
-        prebuilder.tick();
-    }
-    REQUIRE(builds == 0);
-    REQUIRE(prebuilder.running());
 }

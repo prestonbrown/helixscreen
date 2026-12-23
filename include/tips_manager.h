@@ -35,10 +35,8 @@ struct PrintingTip {
 /**
  * @brief Manager for 3D printing tips database
  *
- * Thread-safe singleton that loads, searches, and retrieves printing tips
- * from a JSON database. Supports filtering by category, tags, difficulty,
- * priority, and full-text search. Also provides random tip selection for
- * "tip of the day" features.
+ * Thread-safe singleton that loads and retrieves printing tips from a JSON
+ * database. Picks random tips without repeats for "tip of the day" features.
  */
 class TipsManager {
   private:
@@ -93,29 +91,6 @@ class TipsManager {
     bool init(const std::string& tips_path);
 
     /**
-     * @brief Get a random tip from the entire database
-     *
-     * @return Random PrintingTip, or empty tip if database is empty
-     */
-    PrintingTip get_random_tip();
-
-    /**
-     * @brief Get a random tip from a specific category
-     *
-     * @param category Category name (e.g., "klipper_features", "troubleshooting")
-     * @return Random tip from category, or empty tip if category not found
-     */
-    PrintingTip get_random_tip_by_category(const std::string& category);
-
-    /**
-     * @brief Get a random tip for a specific difficulty level
-     *
-     * @param difficulty Difficulty level ("beginner", "intermediate", "advanced")
-     * @return Random tip matching difficulty, or empty tip if none found
-     */
-    PrintingTip get_random_tip_by_difficulty(const std::string& difficulty);
-
-    /**
      * @brief Get a random unique tip (session-aware, no repeats)
      *
      * Returns a random tip that hasn't been shown yet in this session.
@@ -126,23 +101,6 @@ class TipsManager {
     PrintingTip get_random_unique_tip();
 
     /**
-     * @brief Reset viewed tips list
-     *
-     * Clears the session tracking so all tips can be shown again.
-     */
-    void reset_viewed_tips();
-
-    /**
-     * @brief Search tips by keyword (case-insensitive)
-     *
-     * Searches in tip title, content, and tags.
-     *
-     * @param keyword Keyword to search for
-     * @return Vector of matching tips (empty if no matches)
-     */
-    std::vector<PrintingTip> search_by_keyword(const std::string& keyword);
-
-    /**
      * @brief Get all tips in a category
      *
      * @param category Category name
@@ -151,50 +109,11 @@ class TipsManager {
     std::vector<PrintingTip> get_tips_by_category(const std::string& category);
 
     /**
-     * @brief Get tips with a specific tag
-     *
-     * @param tag Tag to filter by (e.g., "calibration", "speed", "quality")
-     * @return Vector of tips with tag (empty if no matches)
-     */
-    std::vector<PrintingTip> get_tips_by_tag(const std::string& tag);
-
-    /**
-     * @brief Get tips by difficulty level
-     *
-     * @param difficulty Difficulty level ("beginner", "intermediate", "advanced")
-     * @return Vector of tips matching difficulty (empty if no matches)
-     */
-    std::vector<PrintingTip> get_tips_by_difficulty(const std::string& difficulty);
-
-    /**
-     * @brief Get tips by priority level
-     *
-     * @param priority Priority level ("high", "medium", "low")
-     * @return Vector of tips matching priority (empty if no matches)
-     */
-    std::vector<PrintingTip> get_tips_by_priority(const std::string& priority);
-
-    /**
-     * @brief Get a specific tip by ID
-     *
-     * @param id Tip ID (e.g., "tip-001")
-     * @return PrintingTip if found, or empty tip if not found
-     */
-    PrintingTip get_tip_by_id(const std::string& id);
-
-    /**
      * @brief Get all category names
      *
      * @return Vector of category names
      */
     std::vector<std::string> get_all_categories();
-
-    /**
-     * @brief Get all unique tags
-     *
-     * @return Vector of all tags used across all tips
-     */
-    std::vector<std::string> get_all_tags();
 
     /**
      * @brief Get total number of tips

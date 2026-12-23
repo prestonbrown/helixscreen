@@ -28,59 +28,64 @@ lv_draw_buf_t dbuf_with_stride(uint32_t stride) {
 
 } // namespace
 
-TEST_CASE("select_flush_region walks the active buffer's stride in direct mode",
+TEST_CASE("select_flush_region picks the stride and origin for the render mode",
           "[display][1592]") {
-    // DRM dumb buffers carry a kernel-aligned pitch that exceeds width * bpp:
-    // a 100px-wide XRGB8888 row is 400 bytes tight, the kernel hands back 832.
-    const lv_area_t area = make_area(40, 20, 69, 39); // 30x20 dirty rect
-    lv_draw_buf_t dbuf = dbuf_with_stride(832);
-
-    const auto reg = helix::ColorTransform::select_flush_region(
-        &dbuf, area, LV_COLOR_FORMAT_XRGB8888, LV_DISPLAY_RENDER_MODE_DIRECT);
-
-    REQUIRE(reg.stride_bytes == 832);
-    // Direct mode flushes the whole-screen buffer, so the dirty rect sits at
-    // its absolute coordinates, not at the buffer origin.
-    REQUIRE(reg.x == 40);
-    REQUIRE(reg.y == 20);
-}
-
-TEST_CASE("select_flush_region covers full-render mode like direct", "[display][1592]") {
-    const lv_area_t area = make_area(5, 7, 44, 30);
-    lv_draw_buf_t dbuf = dbuf_with_stride(192);
-
-    const auto reg = helix::ColorTransform::select_flush_region(&dbuf, area, LV_COLOR_FORMAT_RGB565,
-                                                                LV_DISPLAY_RENDER_MODE_FULL);
-
-    REQUIRE(reg.stride_bytes == 192);
-    REQUIRE(reg.x == 5);
-    REQUIRE(reg.y == 7);
-}
-
-TEST_CASE("select_flush_region offsets from the area origin in partial mode", "[display][1592]") {
-    // Partial mode reshapes the draw buffer to the dirty area and flushes
-    // from its origin, so the rect's pixels start at (0,0) of px_map.
-    const lv_area_t area = make_area(40, 20, 69, 39);
-    lv_draw_buf_t dbuf = dbuf_with_stride(64);
-
-    const auto reg = helix::ColorTransform::select_flush_region(&dbuf, area, LV_COLOR_FORMAT_RGB565,
-                                                                LV_DISPLAY_RENDER_MODE_PARTIAL);
-
-    REQUIRE(reg.stride_bytes == 64);
-    REQUIRE(reg.x == 0);
-    REQUIRE(reg.y == 0);
-}
-
-TEST_CASE("select_flush_region falls back to the computed stride without a buffer",
-          "[display][1592]") {
-    const lv_area_t area = make_area(10, 4, 49, 23); // 40 px wide
-
-    const auto reg = helix::ColorTransform::select_flush_region(
-        nullptr, area, LV_COLOR_FORMAT_XRGB8888, LV_DISPLAY_RENDER_MODE_PARTIAL);
-
-    REQUIRE(reg.stride_bytes == lv_draw_buf_width_to_stride(40, LV_COLOR_FORMAT_XRGB8888));
-    REQUIRE(reg.x == 0);
-    REQUIRE(reg.y == 0);
+    struct Row {
+        const char* name;
+        lv_display_render_mode_t mode;
+        lv_color_format_t format;
+        uint32_t buffer_stride; // 0: no draw buffer
+        lv_area_t area;
+        uint32_t stride;
+        int x;
+        int y;
+    };
+    // DRM dumb buffers carry a kernel-aligned pitch above width * bpp. Direct and
+    // full modes flush the whole-screen buffer, so the rect sits at its absolute
+    // coordinates; partial mode flushes from the buffer's origin.
+    const Row rows[] = {
+        {"direct",
+         LV_DISPLAY_RENDER_MODE_DIRECT,
+         LV_COLOR_FORMAT_XRGB8888,
+         832,
+         {40, 20, 69, 39},
+         832,
+         40,
+         20},
+        {"full",
+         LV_DISPLAY_RENDER_MODE_FULL,
+         LV_COLOR_FORMAT_RGB565,
+         192,
+         {5, 7, 44, 30},
+         192,
+         5,
+         7},
+        {"partial",
+         LV_DISPLAY_RENDER_MODE_PARTIAL,
+         LV_COLOR_FORMAT_RGB565,
+         64,
+         {40, 20, 69, 39},
+         64,
+         0,
+         0},
+        {"no buffer",
+         LV_DISPLAY_RENDER_MODE_PARTIAL,
+         LV_COLOR_FORMAT_XRGB8888,
+         0,
+         {10, 4, 49, 23},
+         160,
+         0,
+         0},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        lv_draw_buf_t dbuf = dbuf_with_stride(row.buffer_stride);
+        const auto reg = helix::ColorTransform::select_flush_region(
+            row.buffer_stride ? &dbuf : nullptr, row.area, row.format, row.mode);
+        CHECK(reg.stride_bytes == row.stride);
+        CHECK(reg.x == row.x);
+        CHECK(reg.y == row.y);
+    }
 }
 
 TEST_CASE("region + apply_area transform the dirty rect, not the buffer origin",

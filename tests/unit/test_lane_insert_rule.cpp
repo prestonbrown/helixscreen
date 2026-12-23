@@ -1,7 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Whether the spool just inserted into a lane is the one that was there.
+// Whether the spool just inserted into a lane is the one that was there
+// (prestonbrown/helixscreen#1710).
 
 #include "lane_binding.h"
 
@@ -9,8 +10,6 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
-
-// classify_insert (prestonbrown/helixscreen#1710)
 
 namespace {
 
@@ -26,70 +25,6 @@ SpoolEvidence read(std::string material, std::optional<uint32_t> rgb) {
     return SpoolEvidence{"", std::move(material), rgb};
 }
 
-} // namespace
-
-TEST_CASE("an insert with no reading of the spool before it has no evidence",
-          "[lane][insert_rule]") {
-    CHECK(classify_insert(std::nullopt, tag("04A1")) == InsertVerdict::NoEvidence);
-    CHECK(classify_insert(std::nullopt, read("PLA", 0xFF0000)) == InsertVerdict::NoEvidence);
-}
-
-TEST_CASE("an untagged insert that reads nothing has no evidence", "[lane][insert_rule]") {
-    CHECK(classify_insert(read("PLA", 0xFF0000), SpoolEvidence{}) == InsertVerdict::NoEvidence);
-    CHECK(classify_insert(SpoolEvidence{}, SpoolEvidence{}) == InsertVerdict::NoEvidence);
-}
-
-TEST_CASE("a tag UID on both sides decides alone", "[lane][insert_rule]") {
-    SECTION("the same tag is the same spool even with its contents rewritten") {
-        CHECK(classify_insert(tag("04A1", "PLA", 0xFF0000), tag("04A1", "PETG", 0x0000FF)) ==
-              InsertVerdict::SameSpool);
-    }
-    SECTION("a new tag is a new spool even with identical contents") {
-        CHECK(classify_insert(tag("04A1", "PLA", 0xFF0000), tag("04B2", "PLA", 0xFF0000)) ==
-              InsertVerdict::DifferentSpool);
-    }
-}
-
-TEST_CASE("a tag on one side only falls through to material and colour", "[lane][insert_rule]") {
-    CHECK(classify_insert(tag("04A1", "PLA", 0xFF0000), read("PLA", 0xFF0000)) ==
-          InsertVerdict::SameSpool);
-    CHECK(classify_insert(read("PLA", 0xFF0000), tag("04A1", "PETG", 0xFF0000)) ==
-          InsertVerdict::DifferentSpool);
-    CHECK(classify_insert(tag("04A1"), read("PLA", 0xFF0000)) == InsertVerdict::NoEvidence);
-}
-
-TEST_CASE("identical material and colour are the same spool", "[lane][insert_rule]") {
-    CHECK(classify_insert(read("PLA", 0xFF0000), read("PLA", 0xFF0000)) ==
-          InsertVerdict::SameSpool);
-    SECTION("material compares without case") {
-        CHECK(classify_insert(read("petg", 0x00FF00), read("PETG", 0x00FF00)) ==
-              InsertVerdict::SameSpool);
-    }
-    SECTION("colour compares on RGB, ignoring any alpha byte") {
-        CHECK(classify_insert(read("PLA", 0xFF00FF00u), read("PLA", 0x0000FF00u)) ==
-              InsertVerdict::SameSpool);
-    }
-}
-
-TEST_CASE("any field read on both sides that differs is a different spool", "[lane][insert_rule]") {
-    CHECK(classify_insert(read("PLA", 0xFF0000), read("PETG", 0xFF0000)) ==
-          InsertVerdict::DifferentSpool);
-    CHECK(classify_insert(read("PLA", 0xFF0000), read("PLA", 0xFF0001)) ==
-          InsertVerdict::DifferentSpool);
-    SECTION("one differing field is enough when the other went unread") {
-        CHECK(classify_insert(read("PLA", std::nullopt), read("PETG", 0xFF0000)) ==
-              InsertVerdict::DifferentSpool);
-        CHECK(classify_insert(read("", 0xFF0000), read("PLA", 0x00FF00)) ==
-              InsertVerdict::DifferentSpool);
-    }
-    SECTION("a similar material family is still a different spool") {
-        CHECK(classify_insert(read("PLA", 0xFF0000), read("PLA-CF", 0xFF0000)) ==
-              InsertVerdict::DifferentSpool);
-    }
-}
-
-namespace {
-
 SpoolEvidence untagged_read(std::string material, std::optional<uint32_t> rgb) {
     SpoolEvidence e{"", std::move(material), rgb};
     e.tag_read_complete = true;
@@ -98,37 +33,50 @@ SpoolEvidence untagged_read(std::string material, std::optional<uint32_t> rgb) {
 
 } // namespace
 
-TEST_CASE("a finished tag read decides when a tag appears or disappears", "[lane][insert_rule]") {
-    SECTION("a tagged spool replacing an untagged one is a new spool") {
-        CHECK(classify_insert(untagged_read("PLA", 0xFF0000), tag("04A1", "PLA", 0xFF0000)) ==
-              InsertVerdict::DifferentSpool);
-    }
-    SECTION("an untagged spool replacing a tagged one is a new spool") {
-        CHECK(classify_insert(tag("04A1", "PLA", 0xFF0000), untagged_read("PLA", 0xFF0000)) ==
-              InsertVerdict::DifferentSpool);
-    }
-    SECTION("a read not yet finished falls through to material and colour") {
-        CHECK(classify_insert(tag("04A1", "PLA", 0xFF0000), read("PLA", 0xFF0000)) ==
-              InsertVerdict::SameSpool);
-        CHECK(classify_insert(read("PLA", 0xFF0000), tag("04A1", "PLA", 0xFF0000)) ==
-              InsertVerdict::SameSpool);
-    }
-    SECTION("two finished reads with no tag fall through to material and colour") {
-        CHECK(classify_insert(untagged_read("PLA", 0xFF0000), untagged_read("PLA", 0xFF0000)) ==
-              InsertVerdict::SameSpool);
-        CHECK(classify_insert(untagged_read("PLA", 0xFF0000), untagged_read("ABS", 0xFF0000)) ==
-              InsertVerdict::DifferentSpool);
-    }
-}
+TEST_CASE("an inserted spool is the same, a different one, or unknown", "[lane][insert_rule]") {
+    constexpr auto kSame = InsertVerdict::SameSpool;
+    constexpr auto kDifferent = InsertVerdict::DifferentSpool;
+    constexpr auto kNoEvidence = InsertVerdict::NoEvidence;
+    const auto red = read("PLA", 0xFF0000);
+    const auto tagged = tag("04A1", "PLA", 0xFF0000);
+    const auto untagged = untagged_read("PLA", 0xFF0000);
 
-TEST_CASE("material ignores surrounding whitespace", "[lane][insert_rule]") {
-    CHECK(classify_insert(read(" PLA ", 0xFF0000), read("pla", 0xFF0000)) ==
-          InsertVerdict::SameSpool);
-    CHECK(classify_insert(read("  ", 0xFF0000), read("", 0xFF0000)) == InsertVerdict::NoEvidence);
-}
-
-TEST_CASE("one matching field alone is not the same spool", "[lane][insert_rule]") {
-    CHECK(classify_insert(read("PLA", std::nullopt), read("PLA", 0xFF0000)) ==
-          InsertVerdict::NoEvidence);
-    CHECK(classify_insert(read("", 0xFF0000), read("", 0xFF0000)) == InsertVerdict::NoEvidence);
+    struct Row {
+        const char* name;
+        std::optional<SpoolEvidence> before;
+        SpoolEvidence now;
+        InsertVerdict want;
+    };
+    const Row rows[] = {
+        {"no spool read before", std::nullopt, tag("04A1"), kNoEvidence},
+        {"nothing read now", red, SpoolEvidence{}, kNoEvidence},
+        {"same tag, rewritten", tagged, tag("04A1", "PETG", 0x0000FF), kSame},
+        {"new tag, same contents", tagged, tag("04B2", "PLA", 0xFF0000), kDifferent},
+        {"tag before only, same look", tagged, red, kSame},
+        {"tag now only, other material", red, tag("04A1", "PETG", 0xFF0000), kDifferent},
+        {"tag alone against a read", tag("04A1"), red, kNoEvidence},
+        {"same material and color", red, red, kSame},
+        {"material case", read("petg", 0x00FF00), read("PETG", 0x00FF00), kSame},
+        {"material whitespace", read(" PLA ", 0xFF0000), read("pla", 0xFF0000), kSame},
+        {"blank material", read("  ", 0xFF0000), read("", 0xFF0000), kNoEvidence},
+        {"alpha byte ignored", read("PLA", 0xFF00FF00u), read("PLA", 0x0000FF00u), kSame},
+        {"other material", red, read("PETG", 0xFF0000), kDifferent},
+        {"one step of color", red, read("PLA", 0xFF0001), kDifferent},
+        {"color unread, material differs", read("PLA", std::nullopt), read("PETG", 0xFF0000),
+         kDifferent},
+        {"material unread, color differs", read("", 0xFF0000), read("PLA", 0x00FF00), kDifferent},
+        {"similar material family", red, read("PLA-CF", 0xFF0000), kDifferent},
+        {"only material matches", read("PLA", std::nullopt), red, kNoEvidence},
+        {"only color matches", read("", 0xFF0000), read("", 0xFF0000), kNoEvidence},
+        {"finished read, tag appears", untagged, tagged, kDifferent},
+        {"finished read, tag gone", tagged, untagged, kDifferent},
+        {"unfinished read, tag appears", red, tagged, kSame},
+        {"two finished untagged reads", untagged, untagged, kSame},
+        {"two finished reads, other material", untagged, untagged_read("ABS", 0xFF0000),
+         kDifferent},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(classify_insert(row.before, row.now) == row.want);
+    }
 }

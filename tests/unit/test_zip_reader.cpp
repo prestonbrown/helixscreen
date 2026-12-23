@@ -171,49 +171,46 @@ TEST_CASE("a tail read that misses part of the central directory says how much i
     CHECK(retried.size() == 7);
 }
 
-TEST_CASE("a tail too short to hold the end record is truncated, a non-zip is refused", "[zip]") {
-    const auto zip = archive("single_plate.gcode.3mf");
-    std::vector<ZipEntry> entries;
-    ZipError err = ZipError::None;
-    REQUIRE_FALSE(
-        parse_central_directory(zip.data() + zip.size() - 10, 10, zip.size(), entries, err));
-    CHECK(err == ZipError::Truncated);
-
-    const std::string text(4096, 'G');
-    REQUIRE_FALSE(parse_central_directory(reinterpret_cast<const uint8_t*>(text.data()),
-                                          text.size(), text.size(), entries, err));
-    CHECK(err == ZipError::NotZip);
-}
-
-TEST_CASE("ZIP64 archives and entries are refused", "[zip]") {
-    auto zip = archive("single_plate.gcode.3mf");
-    std::vector<ZipEntry> entries;
-    ZipError err = ZipError::None;
-
-    SECTION("an end record whose offset is the ZIP64 escape") {
-        const size_t e = eocd_of(zip);
-        std::memset(zip.data() + e + 16, 0xFF, 4);
-        REQUIRE_FALSE(parse_central_directory(zip.data(), zip.size(), zip.size(), entries, err));
-        CHECK(err == ZipError::Zip64);
-    }
-    SECTION("an entry whose sizes are the ZIP64 escape") {
-        const size_t e = eocd_of(zip);
-        const size_t cd = le32(zip.data() + e + 16);
-        std::memset(zip.data() + cd + 20, 0xFF, 8);
-        REQUIRE_FALSE(parse_central_directory(zip.data(), zip.size(), zip.size(), entries, err));
-        CHECK(err == ZipError::Zip64);
+TEST_CASE("a damaged or unsupported archive is refused with its reason", "[zip]") {
+    using Bytes = std::vector<uint8_t>;
+    struct Row {
+        const char* name;
+        void (*damage)(Bytes& zip, size_t cd); // cd: offset of the central directory
+        ZipError error;
+        bool tail = false; // the bytes are the end of a file of the undamaged size
+    };
+    const Row rows[] = {
+        {"too short for the end record",
+         [](Bytes& zip, size_t) { zip.erase(zip.begin(), zip.end() - 10); }, ZipError::Truncated,
+         true},
+        {"not a zip", [](Bytes& zip, size_t) { zip.assign(4096, 'G'); }, ZipError::NotZip},
+        {"end record with the ZIP64 offset escape",
+         [](Bytes& zip, size_t) { std::memset(zip.data() + eocd_of(zip) + 16, 0xFF, 4); },
+         ZipError::Zip64},
+        {"entry with the ZIP64 size escape",
+         [](Bytes& zip, size_t cd) { std::memset(zip.data() + cd + 20, 0xFF, 8); },
+         ZipError::Zip64},
+        {"encrypted entry (flag bit 0)", [](Bytes& zip, size_t cd) { zip[cd + 8] |= 0x01; },
+         ZipError::Encrypted},
+        {"entry data running past the central directory",
+         [](Bytes& zip, size_t cd) {
+             std::memset(zip.data() + cd + 20, 0xFF, 3);
+             zip[cd + 23] = 0x7F;
+         },
+         ZipError::NotZip},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto zip = archive("single_plate.gcode.3mf");
+        const size_t whole = zip.size();
+        row.damage(zip, le32(zip.data() + eocd_of(zip) + 16));
+        std::vector<ZipEntry> entries;
+        ZipError err = ZipError::None;
+        CHECK_FALSE(parse_central_directory(zip.data(), zip.size(), row.tail ? whole : zip.size(),
+                                            entries, err));
+        CHECK(err == row.error);
         CHECK(entries.empty());
     }
-}
-
-TEST_CASE("an encrypted entry is refused", "[zip]") {
-    auto zip = archive("single_plate.gcode.3mf");
-    const size_t cd = le32(zip.data() + eocd_of(zip) + 16);
-    zip[cd + 8] |= 0x01; // general purpose flag bit 0: encrypted
-    std::vector<ZipEntry> entries;
-    ZipError err = ZipError::None;
-    REQUIRE_FALSE(parse_central_directory(zip.data(), zip.size(), zip.size(), entries, err));
-    CHECK(err == ZipError::Encrypted);
 }
 
 TEST_CASE("a stored entry reads straight out of its local header's span", "[zip]") {
@@ -318,7 +315,7 @@ TEST_CASE("a sink that stops ends the inflate with an I/O error", "[zip]") {
     CHECK(err == ZipError::Io);
 }
 
-TEST_CASE("inflate_entry_to_string reads a small entry and refuses an oversized one", "[zip]") {
+TEST_CASE("inflate_entry_to_string reads a small entry and fails cleanly when it cannot", "[zip]") {
     const auto zip = archive("single_plate.gcode.3mf");
     const auto entries = entries_of(zip);
     const ZipEntry& info = entry_named(entries, helix::three_mf::kSliceInfoEntry);
@@ -334,24 +331,27 @@ TEST_CASE("inflate_entry_to_string reads a small entry and refuses an oversized 
     CHECK_FALSE(inflate_entry_to_string<RawInflate>(info, bytes, 100, xml, err));
     CHECK(err == ZipError::Truncated);
     CHECK(xml.empty());
+
+    // A fresh string: one with room already asks for no allocation.
+    std::string unreserved;
+    helix::try_reserve_fails_for_test() = true;
+    const bool ok = inflate_entry_to_string<RawInflate>(info, bytes, 64 * 1024, unreserved, err);
+    helix::try_reserve_fails_for_test() = false;
+    CHECK_FALSE(ok);
+    CHECK(err == ZipError::Inflate);
 }
 
-TEST_CASE("sliced_plates finds plate 9 alone in a project of many plates", "[three_mf]") {
-    const auto entries = entries_of(archive("single_plate.gcode.3mf"));
-    const auto plates = sliced_plates(entries);
-    REQUIRE(plates.size() == 1);
-    CHECK(plates[0].index == 9);
-    REQUIRE(plates[0].gcode);
-    CHECK(plates[0].gcode->name == "Metadata/plate_9.gcode");
-    REQUIRE(plates[0].md5);
-    CHECK(plates[0].md5->name == "Metadata/plate_9.gcode.md5");
-    REQUIRE(plates[0].thumb);
-    CHECK(plates[0].thumb->name == "Metadata/plate_9.png");
-    REQUIRE(plates[0].thumb_small);
-    CHECK(plates[0].thumb_small->name == "Metadata/plate_9_small.png");
-}
+TEST_CASE("sliced_plates lists the sliced plates of an archive in order", "[three_mf]") {
+    const auto single_entries = entries_of(archive("single_plate.gcode.3mf"));
+    const auto single = sliced_plates(single_entries);
+    REQUIRE(single.size() == 1); // plate 9 alone in a project of many plates
+    CHECK(single[0].index == 9);
+    REQUIRE((single[0].gcode && single[0].md5 && single[0].thumb && single[0].thumb_small));
+    CHECK(single[0].gcode->name == "Metadata/plate_9.gcode");
+    CHECK(single[0].md5->name == "Metadata/plate_9.gcode.md5");
+    CHECK(single[0].thumb->name == "Metadata/plate_9.png");
+    CHECK(single[0].thumb_small->name == "Metadata/plate_9_small.png");
 
-TEST_CASE("sliced_plates lists several plates in order, and none for a project", "[three_mf]") {
     const auto multi_entries = entries_of(archive("multi_plate.gcode.3mf"));
     const auto multi = sliced_plates(multi_entries);
     REQUIRE(multi.size() == 2);
@@ -390,9 +390,8 @@ TEST_CASE("parse_slice_info reads the asked-for plate's block", "[three_mf]") {
 
     CHECK_FALSE(parse_slice_info(single, 1, info));
     CHECK_FALSE(parse_slice_info("", 9, info));
-}
 
-TEST_CASE("parse_slice_info tells a multi-plate archive's plates apart", "[three_mf]") {
+    // An archive of several plates keeps them apart.
     const auto zip = archive("multi_plate.gcode.3mf");
     const auto entries = entries_of(zip);
     const ZipEntry& e = entry_named(entries, helix::three_mf::kSliceInfoEntry);
@@ -437,21 +436,6 @@ TEST_CASE("extracted_gcode_name names one plate's G-code beside its archive", "[
     CHECK(extracted_gcode_name("a.b/Part.gcode.3mf", 12, true) == "a.b/Part_plate12.gcode");
 }
 
-TEST_CASE("a central record whose data runs past the central directory is refused", "[zip]") {
-    auto zip = archive("single_plate.gcode.3mf");
-    const size_t cd = le32(zip.data() + eocd_of(zip) + 16);
-    // The first record's compressed size, made to overrun everything after it.
-    zip[cd + 20] = 0xFF;
-    zip[cd + 21] = 0xFF;
-    zip[cd + 22] = 0xFF;
-    zip[cd + 23] = 0x7F;
-    std::vector<ZipEntry> entries;
-    ZipError err = ZipError::None;
-    REQUIRE_FALSE(parse_central_directory(zip.data(), zip.size(), zip.size(), entries, err));
-    CHECK(err == ZipError::NotZip);
-    CHECK(entries.empty());
-}
-
 TEST_CASE("an entry larger than the caller holds is refused before it is read", "[zip]") {
     ZipEntry big;
     big.csize = 10;
@@ -463,22 +447,6 @@ TEST_CASE("an entry larger than the caller holds is refused before it is read", 
     big.csize = 4096;
     big.usize = 4096;
     CHECK(helix::zip::entry_fits(big, 4096));
-}
-
-TEST_CASE("inflate_entry_to_string fails cleanly when it cannot reserve the output", "[zip]") {
-    const auto zip = archive("single_plate.gcode.3mf");
-    const auto entries = entries_of(zip);
-    const ZipEntry& info = entry_named(entries, helix::three_mf::kSliceInfoEntry);
-    ZipError err = ZipError::None;
-    const auto bytes =
-        entry_bytes(zip.data() + info.lh_offset, zip.size() - info.lh_offset, info, err);
-    REQUIRE(err == ZipError::None);
-    helix::try_reserve_fails_for_test() = true;
-    std::string out;
-    const bool ok = inflate_entry_to_string<RawInflate>(info, bytes, 64 * 1024, out, err);
-    helix::try_reserve_fails_for_test() = false;
-    CHECK_FALSE(ok);
-    CHECK(err == ZipError::Inflate);
 }
 
 TEST_CASE("parse_slice_info ignores slot and plate numbers no print can have", "[three_mf]") {
@@ -580,69 +548,64 @@ TEST_CASE("parse_model_settings cuts a long name at a character boundary",
     CHECK(plates[0].name.size() <= helix::three_mf::kMaxPlateNameBytes);
 }
 
-TEST_CASE("sliced_plates follows a plate's G-code pointer", "[three_mf][model_settings]") {
-    const auto entries = named_entries({"Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5",
-                                        "Metadata/first.gcode", "Metadata/first.gcode.md5",
-                                        "Metadata/render_1.png", "Metadata/plate_1.png"});
-    const auto plates = sliced_plates(
-        entries, {plate_settings(1, "Metadata/first.gcode", "/Metadata/render_1.png", "Benchy")});
-    REQUIRE(plates.size() == 1);
-    CHECK(plates[0].index == 1);
-    CHECK(plates[0].name == "Benchy");
-    REQUIRE(plates[0].gcode);
-    CHECK(plates[0].gcode->name == "Metadata/first.gcode");
-    // The checksum is the one beside the entry the G-code comes from.
-    REQUIRE(plates[0].md5);
-    CHECK(plates[0].md5->name == "Metadata/first.gcode.md5");
-    REQUIRE(plates[0].thumb);
-    CHECK(plates[0].thumb->name == "Metadata/render_1.png");
-}
-
-TEST_CASE("sliced_plates falls back to plate names when a pointer names nothing",
+TEST_CASE("sliced_plates resolves each plate's entries from its pointers, else its number",
           "[three_mf][model_settings]") {
-    const auto entries = named_entries(
+    struct Plate {
+        int index;
+        const char *gcode, *md5, *thumb, *name; // "" for none
+    };
+    struct Row {
+        const char* name;
+        std::vector<ZipEntry> entries;
+        std::vector<PlateSettings> settings;
+        std::vector<Plate> plates;
+    };
+    const auto one_plate = named_entries(
         {"Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5", "Metadata/plate_1.png"});
-
-    SECTION("the pointed-at entries are missing") {
-        const auto plates = sliced_plates(
-            entries, {plate_settings(1, "Metadata/gone.gcode", "Metadata/gone.png", "Named")});
-        REQUIRE(plates.size() == 1);
-        REQUIRE(plates[0].gcode);
-        CHECK(plates[0].gcode->name == "Metadata/plate_1.gcode");
-        REQUIRE(plates[0].md5);
-        CHECK(plates[0].md5->name == "Metadata/plate_1.gcode.md5");
-        REQUIRE(plates[0].thumb);
-        CHECK(plates[0].thumb->name == "Metadata/plate_1.png");
-        CHECK(plates[0].name == "Named"); // the name still applies
+    const Row rows[] = {
+        {"pointers followed, the checksum beside the pointed G-code",
+         named_entries({"Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5",
+                        "Metadata/first.gcode", "Metadata/first.gcode.md5", "Metadata/render_1.png",
+                        "Metadata/plate_1.png"}),
+         {plate_settings(1, "Metadata/first.gcode", "/Metadata/render_1.png", "Benchy")},
+         {{1, "Metadata/first.gcode", "Metadata/first.gcode.md5", "Metadata/render_1.png",
+           "Benchy"}}},
+        {"pointed-at entries missing, the name still applies",
+         one_plate,
+         {plate_settings(1, "Metadata/gone.gcode", "Metadata/gone.png", "Named")},
+         {{1, "Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5", "Metadata/plate_1.png",
+           "Named"}}},
+        {"no model_settings",
+         one_plate,
+         {},
+         {{1, "Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5", "Metadata/plate_1.png", ""}}},
+        {"pointed G-code with no checksum of its own",
+         named_entries(
+             {"Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5", "Metadata/other.gcode"}),
+         {plate_settings(1, "Metadata/other.gcode")},
+         {{1, "Metadata/other.gcode", "", "", ""}}},
+        {"out of order, plate 4 printing plate_2's entry, plate 5 unlisted",
+         named_entries({"Metadata/plate_1.gcode", "Metadata/plate_2.gcode",
+                        "Metadata/plate_3.gcode", "Metadata/plate_5.gcode"}),
+         {plate_settings(3, "Metadata/plate_3.gcode"), plate_settings(4, "Metadata/plate_2.gcode"),
+          plate_settings(1, "Metadata/plate_1.gcode")},
+         {{1, "Metadata/plate_1.gcode", "", "", ""},
+          {3, "Metadata/plate_3.gcode", "", "", ""},
+          {4, "Metadata/plate_2.gcode", "", "", ""},
+          {5, "Metadata/plate_5.gcode", "", "", ""}}},
+    };
+    auto name_of = [](const ZipEntry* e) { return e ? e->name : std::string(); };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto plates = sliced_plates(row.entries, row.settings);
+        REQUIRE(plates.size() == row.plates.size());
+        for (size_t i = 0; i < plates.size(); ++i) {
+            CAPTURE(i);
+            CHECK(plates[i].index == row.plates[i].index);
+            CHECK(name_of(plates[i].gcode) == row.plates[i].gcode);
+            CHECK(name_of(plates[i].md5) == row.plates[i].md5);
+            CHECK(name_of(plates[i].thumb) == row.plates[i].thumb);
+            CHECK(plates[i].name == row.plates[i].name);
+        }
     }
-    SECTION("no model_settings at all") {
-        const auto plates = sliced_plates(entries);
-        REQUIRE(plates.size() == 1);
-        CHECK(plates[0].gcode->name == "Metadata/plate_1.gcode");
-        CHECK(plates[0].name.empty());
-    }
-    SECTION("a pointed G-code without a checksum of its own takes none") {
-        const auto with_other = named_entries(
-            {"Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5", "Metadata/other.gcode"});
-        const auto plates = sliced_plates(with_other, {plate_settings(1, "Metadata/other.gcode")});
-        REQUIRE(plates.size() == 1);
-        CHECK(plates[0].gcode->name == "Metadata/other.gcode");
-        CHECK(plates[0].md5 == nullptr);
-    }
-}
-
-TEST_CASE("sliced_plates keeps plate order and gives a pointed entry to one plate",
-          "[three_mf][model_settings]") {
-    const auto entries = named_entries({"Metadata/plate_1.gcode", "Metadata/plate_2.gcode",
-                                        "Metadata/plate_3.gcode", "Metadata/plate_5.gcode"});
-    // model_settings lists plates out of order, and plate 4 prints plate_2's entry.
-    const auto plates = sliced_plates(entries, {plate_settings(3, "Metadata/plate_3.gcode"),
-                                                plate_settings(4, "Metadata/plate_2.gcode"),
-                                                plate_settings(1, "Metadata/plate_1.gcode")});
-    REQUIRE(plates.size() == 4);
-    CHECK(plates[0].index == 1);
-    CHECK(plates[1].index == 3);
-    CHECK(plates[2].index == 4);
-    CHECK(plates[2].gcode->name == "Metadata/plate_2.gcode");
-    CHECK(plates[3].index == 5); // named, absent from model_settings
 }

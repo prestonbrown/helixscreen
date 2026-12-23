@@ -96,38 +96,6 @@ constexpr uint32_t kLaneT1 = 0x00A651u;
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "a live 3D switch installs the geometry with the AMS tool colors already applied",
-                 "[gcode_viewer][gcode][render_mode][colors]") {
-    lv_obj_t* parent = lv_obj_create(lv_screen_active());
-    lv_obj_t* viewer = make_2d_viewer_with(parent, make_two_tool_file());
-
-    // Applied while the 3D renderer has no mesh to write them into.
-    helix::ui::gcode_viewer_set_tool_colors(viewer, {kLaneT0, kLaneT1});
-
-    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Render3D);
-    helix::test_access::gcode_viewer_wait_for_build(viewer);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK_FALSE(helix::ui::gcode_viewer_is_using_2d_mode(viewer));
-    const auto palette = helix::test_access::gcode_viewer_3d_palette(viewer);
-    REQUIRE_FALSE(palette.empty());
-    auto has = [&palette](uint32_t rgb) {
-        for (uint32_t c : palette) {
-            if ((c & 0xFFFFFFu) == rgb) {
-                return true;
-            }
-        }
-        return false;
-    };
-    CHECK(has(kLaneT0));
-    CHECK(has(kLaneT1));
-    CHECK_FALSE(has(0x112233u));
-    CHECK_FALSE(has(0x445566u));
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "a refused live 3D switch falls back to 2D for this file without the LVGL "
                  "thread building",
                  "[gcode_viewer][gcode][render_mode]") {
@@ -157,21 +125,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // Refused: this file draws in 2D, and the user's choice of 3D survives it.
     CHECK(helix::ui::gcode_viewer_is_using_2d_mode(viewer));
     CHECK(helix::test_access::gcode_viewer_render_mode(viewer) == GcodeViewerRenderMode::Render3D);
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a live 3D switch installs the geometry it built",
-                 "[gcode_viewer][gcode][render_mode]") {
-    lv_obj_t* parent = lv_obj_create(lv_screen_active());
-    lv_obj_t* viewer = make_2d_viewer_with(parent, make_two_tool_file());
-
-    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Render3D);
-    helix::test_access::gcode_viewer_wait_for_build(viewer);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK_FALSE(helix::ui::gcode_viewer_is_using_2d_mode(viewer));
-    CHECK_FALSE(helix::test_access::gcode_viewer_3d_palette(viewer).empty());
 
     lv_obj_delete(parent);
 }

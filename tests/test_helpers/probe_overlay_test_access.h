@@ -28,6 +28,9 @@ struct ProbeOverlayTestAccess {
     static std::string edit_value(ProbeOverlay& o) {
         return o.probe_config_edit_value_buf_;
     }
+    static bool applying(const ProbeOverlay& o) {
+        return o.applier_.busy();
+    }
     static void save(ProbeOverlay& o) {
         o.handle_config_save();
     }

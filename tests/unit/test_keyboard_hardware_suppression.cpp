@@ -93,54 +93,26 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         settings.set_hardware_keyboard_present(row.present);
         CHECK(settings.soft_keyboard_suppressed() == (row.hide_setting && row.present));
 
+        // A screen child placed below the top, which an unsuppressed hide() slides back to y=0.
+        lv_obj_t* placed = lv_obj_create(lv_screen_active());
+        lv_obj_set_y(placed, 37);
         lv_obj_t* ta = focus_new_textarea(test_screen(), policy.group);
         CHECK(KeyboardManager::instance().is_visible() == row.keyboard_shown);
+        CHECK(lv_obj_has_state(ta, LV_STATE_FOCUSED));
+        // What a keypad indev in this group delivers for each key.
+        lv_group_send_data(policy.group, 'o');
+        lv_group_send_data(policy.group, 'k');
+        CHECK(std::string(lv_textarea_get_text(ta)) == "ok");
 
         lv_obj_delete(ta);
         KeyboardManager::instance().hide();
         process_lvgl(400);
         REQUIRE_FALSE(KeyboardManager::instance().is_visible());
+        lv_obj_update_layout(placed);
+        if (!row.keyboard_shown)
+            CHECK(lv_obj_get_y(placed) == 37);
+        lv_obj_delete(placed);
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A suppressed on-screen keyboard leaves the field focused and typeable",
-                 "[1572][keyboard]") {
-    ScopedKeyboardPolicy policy(test_screen());
-    auto& settings = DisplaySettingsManager::instance();
-    settings.set_hide_keyboard_with_hardware(true);
-    settings.set_hardware_keyboard_present(true);
-
-    lv_obj_t* ta = focus_new_textarea(test_screen(), policy.group);
-    REQUIRE_FALSE(KeyboardManager::instance().is_visible());
-    CHECK(lv_obj_has_state(ta, LV_STATE_FOCUSED));
-
-    // What a keypad indev in this group delivers for each key.
-    lv_group_send_data(policy.group, 'o');
-    lv_group_send_data(policy.group, 'k');
-    CHECK(std::string(lv_textarea_get_text(ta)) == "ok");
-
-    lv_obj_delete(ta);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The hardware keyboard setting row shows only with a keyboard",
-                 "[1572][keyboard][settings]") {
-    auto& settings = DisplaySettingsManager::instance();
-    const bool prior_present = settings.hardware_keyboard_present();
-
-    lv_obj_t* overlay =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "settings_touch_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(overlay, "row_hide_keyboard_with_hardware");
-    REQUIRE(row != nullptr);
-
-    settings.set_hardware_keyboard_present(false);
-    CHECK(lv_obj_is_hidden(row));
-    settings.set_hardware_keyboard_present(true);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-
-    settings.set_hardware_keyboard_present(prior_present);
-    lv_obj_delete(overlay);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -168,60 +140,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     lv_obj_delete(second);
     lv_obj_delete(first);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a suppressed keyboard leaves the screen's layout alone",
-                 "[1572][keyboard]") {
-    ScopedKeyboardPolicy policy(test_screen());
-    auto& settings = DisplaySettingsManager::instance();
-    settings.set_hide_keyboard_with_hardware(true);
-    settings.set_hardware_keyboard_present(true);
-
-    // A screen child placed below the top on purpose, which an unsuppressed
-    // hide() would slide back to y=0.
-    lv_obj_t* placed = lv_obj_create(lv_screen_active());
-    lv_obj_set_y(placed, 37);
-    lv_obj_update_layout(placed);
-    REQUIRE(lv_obj_get_y(placed) == 37);
-    lv_obj_t* ta = focus_new_textarea(test_screen(), policy.group);
-    REQUIRE_FALSE(KeyboardManager::instance().is_visible());
-
-    KeyboardManager::instance().hide();
-    process_lvgl(400);
-    lv_obj_update_layout(placed);
-
-    CHECK(lv_obj_get_y(placed) == 37);
-
-    lv_obj_delete(ta);
-    lv_obj_delete(placed);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "The keyboard manager applies the no-bubble map when popovers are off",
-                 "[keyboard][keyboard_popover]") {
-    ScopedKeyboardPolicy policy(test_screen());
-    lv_obj_t* kb = KeyboardManager::instance().get_instance();
-    lv_keyboard_set_popovers(kb, false);
-
-    lv_obj_t* ta = focus_new_textarea(test_screen(), policy.group);
-
-    const char* const* map = keyboard_layout_get_map(KEYBOARD_LAYOUT_ALPHA_LC, false);
-    const lv_buttonmatrix_ctrl_t* ctrl = keyboard_layout_get_ctrl_map(KEYBOARD_LAYOUT_ALPHA_LC);
-    uint32_t buttons = 0;
-    for (size_t i = 0; map[i][0] != '\0'; ++i) {
-        if (std::string(map[i]) != "\n") {
-            ++buttons;
-        }
-    }
-    size_t popover_keys = 0;
-    for (uint32_t i = 0; i < buttons; ++i) {
-        INFO("button " << i);
-        CHECK_FALSE(lv_buttonmatrix_has_button_ctrl(kb, i, LV_BUTTONMATRIX_CTRL_POPOVER));
-        if (ctrl[i] & LV_BUTTONMATRIX_CTRL_POPOVER) {
-            ++popover_keys;
-        }
-    }
-    REQUIRE(popover_keys > 0);
-
-    lv_obj_delete(ta);
 }

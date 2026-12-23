@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Firmware Update page's start path: a confirmed Install goes through a fresh
-// print_stats query, and only one start can be in flight. The printer is a stock
-// U1 with the unverified-apply flag set, the USB stick a temp directory, and the
-// flasher a fake runner: nothing here runs a vendor script.
+// The Firmware Update page's start path, on a stock U1 with a temp directory as the USB stick
+// and a fake runner as the flasher: nothing here runs a vendor script.
 
 #include "ui_settings_firmware_update.h"
 

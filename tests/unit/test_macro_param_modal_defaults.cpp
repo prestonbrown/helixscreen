@@ -1,15 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_macro_param_modal_defaults.cpp
- * @brief The parameter modal's save mode edits a macro's saved defaults: same
- *        fields as a run, but titled "Default Parameters", Save in place of
- *        Run, an "Ask for parameters" toggle under the fields, and nothing
- *        executed.
- *
- * Run with: ./build/bin/helix-tests "[macro_param_defaults_modal]"
- */
+// The parameter modal's save mode edits a macro's saved defaults and runs nothing.
 
 #include "../lvgl_ui_test_fixture.h"
 #include "display_settings_manager.h"
@@ -140,91 +132,63 @@ class SaveModeFixture : public LVGLUITestFixture {
     bool prev_animations_ = true;
 };
 
-TEST_CASE_METHOD(SaveModeFixture, "Save mode shows the defaults furniture and hides the run's",
+TEST_CASE_METHOD(SaveModeFixture, "Save mode and run mode each show their own title and buttons",
                  "[macro][macro_params][macro_param_defaults_modal]") {
-    show_defaults({});
+    const bool save = GENERATE(true, false);
+    CAPTURE(save);
+    save ? show_defaults({}) : show_run();
 
-    CHECK(lv_obj_is_hidden(widget("modal_title")));
-    CHECK_FALSE(lv_obj_is_hidden(widget("modal_title_save")));
-    CHECK(lv_obj_is_hidden(widget("run_button_row")));
-    CHECK_FALSE(lv_obj_is_hidden(widget("save_button_row")));
-    CHECK_FALSE(lv_obj_is_hidden(widget("save_extras")));
-    lv_obj_t* ask = widget("ask_row");
-    CHECK(lv_obj_has_state(lv_obj_find_by_name(ask, "toggle"), LV_STATE_CHECKED));
+    for (const char* name : {"modal_title_save", "save_button_row", "save_extras"}) {
+        INFO(name);
+        CHECK(lv_obj_is_hidden(widget(name)) == !save);
+    }
+    for (const char* name : {"modal_title", "run_button_row"}) {
+        INFO(name);
+        CHECK(lv_obj_is_hidden(widget(name)) == save);
+    }
 }
 
-TEST_CASE_METHOD(SaveModeFixture, "The modal names its macro under the title",
+TEST_CASE_METHOD(SaveModeFixture,
+                 "The free-form run prompt names its macro and runs only KEY=VALUE text",
                  "[macro][macro_params][macro_param_defaults_modal]") {
-    show_run();
-    CHECK(std::string(lv_label_get_text(widget("modal_subtitle"))) == "MY_MACRO");
-    modal.hide();
-    process_lvgl(20);
-    show_unknown_run({});
+    show_unknown_run({{"PURGE", "1"}});
     CHECK(std::string(lv_label_get_text(widget("modal_subtitle"))) == "PY_LOAD");
-}
+    CHECK(field_texts() == std::vector<std::string>{"PURGE=1"});
 
-TEST_CASE_METHOD(SaveModeFixture, "Run mode shows none of the save-mode furniture",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    show_run();
-
-    CHECK_FALSE(lv_obj_is_hidden(widget("modal_title")));
-    CHECK(lv_obj_is_hidden(widget("modal_title_save")));
-    CHECK_FALSE(lv_obj_is_hidden(widget("run_button_row")));
-    CHECK(lv_obj_is_hidden(widget("save_button_row")));
-    CHECK(lv_obj_is_hidden(widget("save_extras")));
-}
-
-TEST_CASE_METHOD(SaveModeFixture, "Saved values prefill the fields and Save hands back the record",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    show_defaults({{"TEMP", "210"}, {"SPEED", "40"}});
-
-    CHECK(field_texts() == std::vector<std::string>{"210", "40"});
-
-    press_primary("save_button_row");
+    lv_textarea_set_text(widget("field_input"), "PURGE=1 wipe");
+    press_primary("run_button_row");
     process_lvgl(20);
+    CHECK(runs == 0);
+    REQUIRE(modal.dialog() != nullptr);
 
-    CHECK(saves == 1);
-    CHECK(runs == 0); // Save runs nothing
-    CHECK(saved_record.values == ParamValues{{"TEMP", "210"}, {"SPEED", "40"}});
-    CHECK(saved_record.ask_for_params);
+    lv_textarea_set_text(widget("field_input"), "PURGE=1");
+    press_primary("run_button_row");
+    process_lvgl(20);
+    CHECK(runs == 1);
+    CHECK(run_result.params == ParamValues{{"PURGE", "1"}});
 }
 
 TEST_CASE_METHOD(SaveModeFixture, "An edited field and a toggled Ask both reach the saved record",
                  "[macro][macro_params][macro_param_defaults_modal]") {
     show_defaults({{"TEMP", "210"}, {"SPEED", "40"}});
+    CHECK(field_texts() == std::vector<std::string>{"210", "40"});
 
     lv_obj_t* ask = widget("ask_row");
     REQUIRE(lv_obj_has_state(lv_obj_find_by_name(ask, "toggle"), LV_STATE_CHECKED));
     tap(lv_obj_find_by_name(ask, "toggle"));
 
     lv_textarea_set_text(widget("field_input"), "220");
+    // An emptied field is not saved as a value.
+    lv_obj_t* second = lv_obj_get_child(widget("param_list"), 1);
+    lv_textarea_set_text(lv_obj_find_by_name(second, "field_input"), "");
 
     press_primary("save_button_row");
     process_lvgl(20);
 
     CHECK(saves == 1);
-    CHECK(saved_record.values == ParamValues{{"TEMP", "220"}, {"SPEED", "40"}});
+    CHECK(runs == 0);
+    CHECK(saved_record.values == ParamValues{{"TEMP", "220"}});
     CHECK_FALSE(saved_record.ask_for_params);
-}
-
-TEST_CASE_METHOD(SaveModeFixture, "A record saved with Ask off reopens with the toggle off",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    show_defaults({}, /*ask=*/false);
-
-    lv_obj_t* ask = widget("ask_row");
-    CHECK_FALSE(lv_obj_has_state(lv_obj_find_by_name(ask, "toggle"), LV_STATE_CHECKED));
-}
-
-TEST_CASE_METHOD(SaveModeFixture, "An emptied field is not saved as a value",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    show_defaults({{"TEMP", "210"}, {"SPEED", "40"}});
-
-    lv_textarea_set_text(widget("field_input"), "");
-
-    press_primary("save_button_row");
-    process_lvgl(20);
-
-    CHECK(saved_record.values == ParamValues{{"SPEED", "40"}});
 }
 
 TEST_CASE_METHOD(SaveModeFixture, "A press on the closing dialog reaches nothing",
@@ -241,8 +205,6 @@ TEST_CASE_METHOD(SaveModeFixture, "A press on the closing dialog reaches nothing
     CHECK(runs == 0);
 }
 
-// UNKNOWN macros: the free-form KEY=VALUE text
-
 TEST_CASE_METHOD(SaveModeFixture, "An UNKNOWN macro's saved values prefill one free-form field",
                  "[macro][macro_params][macro_param_defaults_modal]") {
     show_unknown_defaults({{"PURGE", "1"}, {"LANE", "lane2"}}, /*ask=*/false);
@@ -253,54 +215,23 @@ TEST_CASE_METHOD(SaveModeFixture, "An UNKNOWN macro's saved values prefill one f
         lv_obj_has_state(lv_obj_find_by_name(widget("ask_row"), "toggle"), LV_STATE_CHECKED));
 }
 
-TEST_CASE_METHOD(SaveModeFixture, "Saving free-form text stores its pairs with uppercased keys",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    show_unknown_defaults({});
-
-    lv_textarea_set_text(widget("field_input"), "purge=1  Lane=lane2 SKIP=");
-    press_primary("save_button_row");
-    process_lvgl(20);
-
-    CHECK(saves == 1);
-    CHECK(runs == 0);
-    CHECK(saved_record.values == ParamValues{{"LANE", "lane2"}, {"PURGE", "1"}});
-    CHECK(saved_record.ask_for_params);
-}
-
-TEST_CASE_METHOD(SaveModeFixture, "Free-form text that is not KEY=VALUE refuses to save",
+TEST_CASE_METHOD(SaveModeFixture, "Free-form text saves its pairs, once it is all KEY=VALUE",
                  "[macro][macro_params][macro_param_defaults_modal]") {
     show_unknown_defaults({{"PURGE", "1"}});
 
     lv_textarea_set_text(widget("field_input"), "PURGE=1 wipe");
     press_primary("save_button_row");
     process_lvgl(20);
-
     CHECK(saves == 0);
     // Still open, so the user can fix what they typed.
     REQUIRE(modal.dialog() != nullptr);
     CHECK(field_texts() == std::vector<std::string>{"PURGE=1 wipe"});
-}
 
-TEST_CASE_METHOD(SaveModeFixture, "The free-form run prompt starts with the saved values",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    show_unknown_run({{"PURGE", "1"}});
-
-    CHECK(field_texts() == std::vector<std::string>{"PURGE=1"});
-    press_primary("run_button_row");
+    lv_textarea_set_text(widget("field_input"), "purge=1  Lane=lane2 SKIP=");
+    press_primary("save_button_row");
     process_lvgl(20);
-
-    CHECK(runs == 1);
-    CHECK(run_result.params == ParamValues{{"PURGE", "1"}});
-}
-
-TEST_CASE_METHOD(SaveModeFixture, "The free-form run prompt refuses text that is not KEY=VALUE",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    show_unknown_run({});
-
-    lv_textarea_set_text(widget("field_input"), "PURGE=1 wipe");
-    press_primary("run_button_row");
-    process_lvgl(20);
-
+    CHECK(saves == 1);
     CHECK(runs == 0);
-    REQUIRE(modal.dialog() != nullptr);
+    CHECK(saved_record.values == ParamValues{{"LANE", "lane2"}, {"PURGE", "1"}});
+    CHECK(saved_record.ask_for_params);
 }

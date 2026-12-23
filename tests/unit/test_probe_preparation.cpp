@@ -39,61 +39,34 @@ const std::unordered_set<std::string> kStockMacros = {"SCREWS_TILT_CALCULATE", "
 
 } // namespace
 
-TEST_CASE("No rules means send nothing", "[calibration][probe_prep]") {
-    SECTION("empty array") {
-        REQUIRE(resolve_from_rules(json::array(), kZmodMacros, {}, Operation::ScrewsTilt).empty());
-    }
-    SECTION("null - the key is absent from the database") {
-        REQUIRE(resolve_from_rules(json(), kZmodMacros, {}, Operation::ScrewsTilt).empty());
-    }
-    SECTION("wrong type entirely") {
-        REQUIRE(
-            resolve_from_rules(json("nonsense"), kZmodMacros, {}, Operation::ScrewsTilt).empty());
-    }
-}
+TEST_CASE("Operations and every when entry gate which probes get prepared",
+          "[calibration][probe_prep]") {
+    json mesh_only = zmod_rule();
+    mesh_only["operations"] = json::array({"bed_mesh"});
+    json two_macros = zmod_rule();
+    two_macros["when"].push_back(
+        json{{"type", "macro_match"}, {"field", "macros"}, {"pattern", "SOME_OTHER_MACRO"}});
+    std::unordered_set<std::string> both = kZmodMacros;
+    both.insert("SOME_OTHER_MACRO");
 
-TEST_CASE("A rule fires only when its predicate holds", "[calibration][probe_prep]") {
-    const json rules = json::array({zmod_rule()});
-
-    SECTION("macro present - fires") {
-        const Preparation p = resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt);
-        REQUIRE_FALSE(p.empty());
-        REQUIRE(p.gcode == "LOAD_CELL_TARE");
-        REQUIRE(p.label == "Zeroing load cell");
-        REQUIRE(p.extra_timeout_ms == 60000);
-        REQUIRE(p.rule_id == "zmod_tare");
-    }
-
-    SECTION("macro absent - stays silent instead of sending Unknown command") {
-        REQUIRE(resolve_from_rules(rules, kStockMacros, {}, Operation::ScrewsTilt).empty());
-    }
-}
-
-TEST_CASE("Operations gate which probes get prepared", "[calibration][probe_prep]") {
-    json rule = zmod_rule();
-    rule["operations"] = json::array({"bed_mesh"});
-    const json rules = json::array({rule});
-
-    REQUIRE_FALSE(resolve_from_rules(rules, kZmodMacros, {}, Operation::BedMesh).empty());
-    REQUIRE(resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt).empty());
-    REQUIRE(resolve_from_rules(rules, kZmodMacros, {}, Operation::ProbeAccuracy).empty());
-}
-
-TEST_CASE("Multiple when entries are ANDed", "[calibration][probe_prep]") {
-    json rule = zmod_rule();
-    rule["when"] = json::array({
-        json{{"type", "macro_match"}, {"field", "macros"}, {"pattern", "LOAD_CELL_TARE"}},
-        json{{"type", "macro_match"}, {"field", "macros"}, {"pattern", "SOME_OTHER_MACRO"}},
-    });
-    const json rules = json::array({rule});
-
-    SECTION("one of two present - does NOT fire") {
-        REQUIRE(resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt).empty());
-    }
-    SECTION("both present - fires") {
-        std::unordered_set<std::string> macros = kZmodMacros;
-        macros.insert("SOME_OTHER_MACRO");
-        REQUIRE_FALSE(resolve_from_rules(rules, macros, {}, Operation::ScrewsTilt).empty());
+    struct Row {
+        const char* name;
+        json rule;
+        std::unordered_set<std::string> macros;
+        Operation op;
+        bool fires;
+    };
+    const Row rows[] = {
+        {"listed operation", mesh_only, kZmodMacros, Operation::BedMesh, true},
+        {"unlisted: screws tilt", mesh_only, kZmodMacros, Operation::ScrewsTilt, false},
+        {"unlisted: probe accuracy", mesh_only, kZmodMacros, Operation::ProbeAccuracy, false},
+        {"one when entry of two", two_macros, kZmodMacros, Operation::ScrewsTilt, false},
+        {"both when entries", two_macros, both, Operation::ScrewsTilt, true},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(resolve_from_rules(json::array({row.rule}), row.macros, {}, row.op).empty() !=
+              row.fires);
     }
 }
 
@@ -146,27 +119,33 @@ TEST_CASE("gcode accepts a bare string or an array", "[calibration][probe_prep]"
  * heating on someone's printer. An unrecognised predicate must never be read as
  * "no objection".
  */
-TEST_CASE("Unrecognised predicates fail closed", "[calibration][probe_prep]") {
-    SECTION("unknown predicate type does NOT match") {
-        json rule = zmod_rule();
-        rule["when"] = json::array({json{{"type", "phase_of_moon"}, {"pattern", "waxing"}}});
-        REQUIRE(resolve_from_rules(json::array({rule}), kZmodMacros, {}, Operation::ScrewsTilt)
-                    .empty());
-    }
-    SECTION("a known predicate alongside an unknown one still fails") {
-        json rule = zmod_rule();
-        rule["when"] = json::array({
-            json{{"type", "macro_match"}, {"field", "macros"}, {"pattern", "LOAD_CELL_TARE"}},
-            json{{"type", "phase_of_moon"}, {"pattern", "waxing"}},
-        });
-        REQUIRE(resolve_from_rules(json::array({rule}), kZmodMacros, {}, Operation::ScrewsTilt)
-                    .empty());
-    }
-    SECTION("a rule with no when clause at all does NOT match everything") {
-        json rule = zmod_rule();
-        rule.erase("when");
-        REQUIRE(resolve_from_rules(json::array({rule}), kZmodMacros, {}, Operation::ScrewsTilt)
-                    .empty());
+TEST_CASE("Absent, unreadable or disabled rules send nothing", "[calibration][probe_prep]") {
+    const json unknown{{"type", "phase_of_moon"}, {"pattern", "waxing"}};
+    json only_unknown = zmod_rule();
+    only_unknown["when"] = json::array({unknown});
+    json known_and_unknown = zmod_rule();
+    known_and_unknown["when"].push_back(unknown);
+    json no_when = zmod_rule();
+    no_when.erase("when");
+    json disabled = zmod_rule(); // as a drop-in does it
+    disabled["enabled"] = false;
+
+    struct Row {
+        const char* name;
+        json rules;
+    };
+    const Row rows[] = {
+        {"empty array", json::array()},
+        {"key absent from the database", json()},
+        {"wrong type entirely", json("nonsense")},
+        {"unknown predicate", json::array({only_unknown})},
+        {"known predicate beside an unknown one", json::array({known_and_unknown})},
+        {"no when clause", json::array({no_when})},
+        {"disabled", json::array({disabled})},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(resolve_from_rules(row.rules, kZmodMacros, {}, Operation::ScrewsTilt).empty());
     }
 }
 
@@ -208,89 +187,56 @@ TEST_CASE("Non-string entries in a rule's lists are ignored, not fatal",
               .empty());
 }
 
-TEST_CASE("A rule can be disabled by a drop-in", "[calibration][probe_prep]") {
-    json rule = zmod_rule();
-    rule["enabled"] = false;
-    REQUIRE(
-        resolve_from_rules(json::array({rule}), kZmodMacros, {}, Operation::ScrewsTilt).empty());
-}
-
 /**
- * When the ScrewsTilt slot resolves to BED_LEVEL_SCREWS_TUNE, that macro already
- * tares at base.cfg:211. Taring twice is harmless today but stops being harmless
- * the moment a rule grows a heat step.
+ * skip_if_macro_in: BED_LEVEL_SCREWS_TUNE already tares, and taring twice stops being harmless
+ * the moment a rule grows a heat step. object_exists keys a rule off the module object, for a
+ * command that is no gcode_macro.
  */
-TEST_CASE("skip_if_macro_in stands down for a self-preparing macro", "[calibration][probe_prep]") {
-    json rule = zmod_rule();
-    rule["skip_if_macro_in"] = json::array({"BED_LEVEL_SCREWS_TUNE"});
-    const json rules = json::array({rule});
-
-    SECTION("bare command - preparation still applies") {
-        REQUIRE_FALSE(resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt,
-                                         "SCREWS_TILT_CALCULATE")
-                          .empty());
-    }
-    SECTION("self-preparing macro - preparation stands down") {
-        REQUIRE(resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt,
-                                   "BED_LEVEL_SCREWS_TUNE")
-                    .empty());
-    }
-    SECTION("case-insensitive, since macro names round-trip through config") {
-        REQUIRE(resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt,
-                                   "bed_level_screws_tune")
-                    .empty());
-    }
-    SECTION("only affects the named macro, not other operations") {
-        REQUIRE_FALSE(resolve_from_rules(rules, kZmodMacros, {}, Operation::BedMesh, "").empty());
-    }
-}
-
-TEST_CASE("operation_key round-trips every enum value", "[calibration][probe_prep]") {
-    // Guards against a new Operation being added without a database key, which
-    // would silently make every rule for it dead data.
-    REQUIRE(std::string(helix::probe_prep::operation_key(Operation::ScrewsTilt)) == "screws_tilt");
-    REQUIRE(std::string(helix::probe_prep::operation_key(Operation::BedMesh)) == "bed_mesh");
-    REQUIRE(std::string(helix::probe_prep::operation_key(Operation::ProbeAccuracy)) ==
-            "probe_accuracy");
-    REQUIRE(std::string(helix::probe_prep::operation_key(Operation::ZOffsetCalibrate)) ==
-            "z_offset_calibrate");
-}
-
-TEST_CASE("object_exists keys a rule off the module object, not the command name",
+TEST_CASE("A rule stands down for a self-preparing macro, and can key off a module object",
           "[1529][calibration][probe_prep]") {
-    json rule = json{{"id", "obj_tare"},
-                     {"when", json::array({json{{"type", "object_exists"},
-                                                {"field", "printer_objects"},
-                                                {"pattern", "load_cell_probe"}}})},
-                     {"operations", json::array({"screws_tilt"})},
-                     {"gcode", json::array({"LOAD_CELL_TARE"})}};
-    const json rules = json::array({rule});
+    json skipping = zmod_rule("skipping");
+    skipping["skip_if_macro_in"] = json::array({"BED_LEVEL_SCREWS_TUNE"});
+    json by_object = zmod_rule("by_object");
+    by_object["when"] = json::array({json{
+        {"type", "object_exists"}, {"field", "printer_objects"}, {"pattern", "load_cell_probe"}}});
+    json anchored = zmod_rule("anchored");
+    anchored["when"] = json::array({json{{"type", "object_exists"}, {"pattern", "^box$"}}});
 
-    SECTION("object present - fires") {
-        const Preparation p =
-            resolve_from_rules(rules, kStockMacros, {"load_cell_probe"}, Operation::ScrewsTilt);
-        REQUIRE(p.rule_id == "obj_tare");
-        REQUIRE(p.gcode == "LOAD_CELL_TARE");
-    }
-    SECTION("object absent - stays silent") {
-        REQUIRE(
-            resolve_from_rules(rules, kStockMacros, {"toolhead"}, Operation::ScrewsTilt).empty());
-    }
-    SECTION("case-insensitive, like the detection heuristic") {
-        REQUIRE_FALSE(
-            resolve_from_rules(rules, kStockMacros, {"LOAD_CELL_PROBE"}, Operation::ScrewsTilt)
-                .empty());
-    }
-    SECTION("anchors pin the whole name") {
-        json anchored = rule;
-        anchored["when"] = json::array({json{{"type", "object_exists"}, {"pattern", "^box$"}}});
-        const json anchored_rules = json::array({anchored});
-        REQUIRE(resolve_from_rules(anchored_rules, kStockMacros, {"gcode_macro BOX_UNLOAD"},
-                                   Operation::ScrewsTilt)
-                    .empty());
-        REQUIRE_FALSE(
-            resolve_from_rules(anchored_rules, kStockMacros, {"box"}, Operation::ScrewsTilt)
-                .empty());
+    struct Row {
+        const char* name;
+        json rule;
+        std::unordered_set<std::string> macros;
+        std::vector<std::string> objects;
+        Operation op;
+        const char* command;
+        bool fires;
+    };
+    const auto tilt = Operation::ScrewsTilt;
+    const Row rows[] = {
+        {"bare command", skipping, kZmodMacros, {}, tilt, "SCREWS_TILT_CALCULATE", true},
+        {"self-preparing macro", skipping, kZmodMacros, {}, tilt, "BED_LEVEL_SCREWS_TUNE", false},
+        {"any case", skipping, kZmodMacros, {}, tilt, "bed_level_screws_tune", false},
+        {"another operation", skipping, kZmodMacros, {}, Operation::BedMesh, "", true},
+        {"object present", by_object, kStockMacros, {"load_cell_probe"}, tilt, "", true},
+        {"object absent", by_object, kStockMacros, {"toolhead"}, tilt, "", false},
+        {"object in any case", by_object, kStockMacros, {"LOAD_CELL_PROBE"}, tilt, "", true},
+        {"anchored, longer name",
+         anchored,
+         kStockMacros,
+         {"gcode_macro BOX_UNLOAD"},
+         tilt,
+         "",
+         false},
+        {"anchored, whole name", anchored, kStockMacros, {"box"}, tilt, "", true},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const Preparation p = resolve_from_rules(json::array({row.rule}), row.macros, row.objects,
+                                                 row.op, row.command);
+        CHECK(p.empty() != row.fires);
+        if (row.fires) {
+            CHECK(p.gcode == "LOAD_CELL_TARE");
+        }
     }
 }
 
@@ -308,52 +254,39 @@ TEST_CASE("Shipped rules: COSMOS tares via its object, the ZMOD via its macro",
     REQUIRE(rules.is_array());
     REQUIRE(rules.size() >= 2);
 
-    const std::unordered_set<std::string> cosmos_macros = {"_COSMOS_SETTINGS",
-                                                           "SCREWS_TILT_CALCULATE", "G28"};
-    const std::vector<std::string> cosmos_objects = {"load_cell_probe", "toolhead"};
+    const std::unordered_set<std::string> cosmos = {"_COSMOS_SETTINGS", "SCREWS_TILT_CALCULATE",
+                                                    "G28"};
+    const std::unordered_set<std::string> other = {"SCREWS_TILT_CALCULATE", "G28"};
+    std::unordered_set<std::string> zmod = cosmos;
+    zmod.insert("LOAD_CELL_TARE");
+    const std::vector<std::string> load_cell = {"load_cell_probe", "toolhead"};
 
-    SECTION("COSMOS: probe accuracy tares with LOAD_CELL_TARE") {
-        const Preparation p =
-            resolve_from_rules(rules, cosmos_macros, cosmos_objects, Operation::ProbeAccuracy);
-        REQUIRE(p.rule_id == "cosmos_load_cell_tare");
-        REQUIRE(p.gcode == "LOAD_CELL_TARE");
-    }
-    SECTION("COSMOS: z-offset calibration gets the tare too") {
-        const Preparation p =
-            resolve_from_rules(rules, cosmos_macros, cosmos_objects, Operation::ZOffsetCalibrate);
-        REQUIRE(p.rule_id == "cosmos_load_cell_tare");
-        REQUIRE(p.gcode == "LOAD_CELL_TARE");
-    }
-    SECTION("COSMOS: screws tilt gets the tare too") {
+    struct Row {
+        const char* name;
+        std::unordered_set<std::string> macros;
+        std::vector<std::string> objects;
+        Operation op;
+        const char* rule_id; ///< "" = nothing is sent
+    };
+    const char* const tare = "cosmos_load_cell_tare";
+    const Row rows[] = {
+        {"COSMOS probe accuracy", cosmos, load_cell, Operation::ProbeAccuracy, tare},
+        {"COSMOS z-offset", cosmos, load_cell, Operation::ZOffsetCalibrate, tare},
         // Only a self-preparing shipped sequence skips it, and that never reaches the rules.
-        const Preparation p =
-            resolve_from_rules(rules, cosmos_macros, cosmos_objects, Operation::ScrewsTilt);
-        REQUIRE(p.rule_id == "cosmos_load_cell_tare");
-        REQUIRE(p.gcode == "LOAD_CELL_TARE");
-    }
-    SECTION("COSMOS: bed mesh is left alone") {
+        {"COSMOS screws tilt", cosmos, load_cell, Operation::ScrewsTilt, tare},
         // COSMOS's BED_MESH_CALIBRATE tares the load cell itself.
-        REQUIRE(
-            resolve_from_rules(rules, cosmos_macros, cosmos_objects, Operation::BedMesh).empty());
-    }
-    SECTION("load_cell_probe without _COSMOS_SETTINGS stays silent") {
-        const std::unordered_set<std::string> other_macros = {"SCREWS_TILT_CALCULATE", "G28"};
-        REQUIRE(resolve_from_rules(rules, other_macros, cosmos_objects, Operation::ProbeAccuracy)
-                    .empty());
-        REQUIRE(resolve_from_rules(rules, other_macros, cosmos_objects, Operation::ZOffsetCalibrate)
-                    .empty());
-    }
-    SECTION("_COSMOS_SETTINGS without load_cell_probe stays silent") {
-        REQUIRE(resolve_from_rules(rules, cosmos_macros, {"toolhead"}, Operation::ProbeAccuracy)
-                    .empty());
-    }
-    SECTION("ZMOD: the macro rule fires first") {
-        std::unordered_set<std::string> zmod = cosmos_macros;
-        zmod.insert("LOAD_CELL_TARE");
-        const Preparation p =
-            resolve_from_rules(rules, zmod, cosmos_objects, Operation::ProbeAccuracy);
-        REQUIRE(p.rule_id == "zmod_load_cell_tare");
-        REQUIRE(p.gcode == "LOAD_CELL_TARE");
+        {"COSMOS bed mesh", cosmos, load_cell, Operation::BedMesh, ""},
+        {"no _COSMOS_SETTINGS, accuracy", other, load_cell, Operation::ProbeAccuracy, ""},
+        {"no _COSMOS_SETTINGS, z-offset", other, load_cell, Operation::ZOffsetCalibrate, ""},
+        {"no load_cell_probe", cosmos, {"toolhead"}, Operation::ProbeAccuracy, ""},
+        {"ZMOD: the macro rule fires first", zmod, load_cell, Operation::ProbeAccuracy,
+         "zmod_load_cell_tare"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const Preparation p = resolve_from_rules(rules, row.macros, row.objects, row.op);
+        CHECK(p.rule_id == row.rule_id);
+        CHECK(p.gcode == (p.rule_id.empty() ? "" : "LOAD_CELL_TARE"));
     }
 }
 

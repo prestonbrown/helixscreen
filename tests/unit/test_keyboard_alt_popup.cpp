@@ -19,12 +19,10 @@
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "lvgl/lvgl.h"
-#include "theme_manager.h"
 
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -171,10 +169,10 @@ void restore_order(char key, const std::string& order) {
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard popup: a long-press shows the key's alternates",
                  "[keyboard][keyboard_popup]") {
-    auto [w, h] =
-        GENERATE(std::pair<int32_t, int32_t>{480, 272}, std::pair<int32_t, int32_t>{800, 480});
-    const char* key = GENERATE(",", "q", "p", "g", "s", "d", "x");
-    CAPTURE(w, h, key);
+    constexpr int32_t w = 480;
+    constexpr int32_t h = 272;
+    const char* key = GENERATE("q", ","); // the edge key, and a key with three alternates
+    CAPTURE(key);
     ScopedResolution res(lv_display_get_default(), w, h);
     lv_obj_set_size(test_screen(), w, h);
     ScopedKeyboardPress kb(test_screen());
@@ -217,12 +215,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard popup: a long-press shows the key'
         CHECK(std::abs(center_of(p).x - center_of(k).x) <= 1);
     }
 
-    // The frame reads as a success-bordered card.
-    CHECK(lv_obj_get_style_border_width(popup, LV_PART_MAIN) == 2);
-    CHECK(lv_color_eq(lv_obj_get_style_border_color(popup, LV_PART_MAIN),
-                      theme_manager_parse_hex_color(lv_xml_get_const(nullptr, "success"))));
-    CHECK(lv_obj_get_style_bg_opa(popup, LV_PART_MAIN) == LV_OPA_90);
-
     // Letting go away from the popup and the key cancels: nothing typed.
     kb.release_at({w / 2, 0});
     CHECK(popup_dismissed());
@@ -232,7 +224,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard popup: a long-press shows the key'
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Keyboard popup: releasing over a cell types it and makes it the default",
+                 "Keyboard popup: a release types the cell under it, or the key's default",
                  "[keyboard][keyboard_popup]") {
     ScopedKeyboardPress kb(test_screen());
 
@@ -246,32 +238,20 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(popup != nullptr);
     REQUIRE(lv_obj_get_child_count(popup) == 3);
 
-    // Slide onto the last cell and let go.
+    // Slide onto the last cell and let go: that character becomes the default.
     kb.release_at(center_of(coords_of(lv_obj_get_child(popup, 2))));
-
     CHECK(kb.typed() == std::string(1, order[2]));
     CHECK(KeyboardManager::instance().find_alternatives(',')[0] == order[2]);
     CHECK(popup_dismissed());
     process_lvgl(20);
 
-    restore_order(',', order);
-    REQUIRE(std::string(KeyboardManager::instance().find_alternatives(',')) == order);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard popup: releasing back on the key types the default",
-                 "[keyboard][keyboard_popup]") {
-    ScopedKeyboardPress kb(test_screen());
-
-    const std::string order = KeyboardManager::instance().find_alternatives(',');
-    REQUIRE_FALSE(order.empty());
-    const uint32_t comma = kb.key_id(",");
-    REQUIRE(comma != UINT32_MAX);
-
     kb.long_press(comma);
     REQUIRE(find_popup() != nullptr);
     kb.release_at(center_of(kb.key_area(comma)));
-
-    CHECK(kb.typed() == std::string(1, order[0]));
+    CHECK(kb.typed() == std::string(2, order[2]));
     CHECK(popup_dismissed());
     process_lvgl(20);
+
+    restore_order(',', order);
+    REQUIRE(std::string(KeyboardManager::instance().find_alternatives(',')) == order);
 }

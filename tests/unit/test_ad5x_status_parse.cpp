@@ -127,23 +127,24 @@ TEST_CASE("AD5X IFS_STATUS object reads Chan and Ports independently, Ports all 
 
 TEST_CASE("AD5X zmod_ifs object reads available only when the frame states it",
           "[ad5x][status_parse][2240]") {
-    // Older Z-Mod, and every diff frame where it did not change, say nothing.
-    ad5x::ZColorSilentResult missing;
-    ad5x::read_ifs_status_object(json{{"Chan", 1}, {"Ports", {true, false, false, false}}},
-                                 missing);
-    CHECK_FALSE(missing.ifs_available.has_value());
-
-    ad5x::ZColorSilentResult up;
-    ad5x::read_ifs_status_object(json{{"available", true}}, up);
-    CHECK(up.ifs_available == std::optional<bool>(true));
-
-    // The link-down shape: stale Ports and Chan beside available=false. The
-    // reader still hands the reading on; the backend decides it is stale.
-    ad5x::ZColorSilentResult down;
-    ad5x::read_ifs_status_object(
-        json{{"available", false}, {"Chan", 1}, {"Ports", {true, false, false, false}}}, down);
-    CHECK(down.ifs_available == std::optional<bool>(false));
-    CHECK(down.ifs_ports);
+    struct Row {
+        const char* frame;
+        std::optional<bool> available;
+    };
+    // The link-down shape keeps stale Ports and Chan beside available=false: the reader
+    // still hands the reading on, and the backend decides it is stale.
+    const Row rows[] = {
+        {R"({"Chan":1,"Ports":[true,false,false,false]})", std::nullopt},
+        {R"({"available":true})", true},
+        {R"({"available":false,"Chan":1,"Ports":[true,false,false,false]})", false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.frame);
+        ad5x::ZColorSilentResult result;
+        ad5x::read_ifs_status_object(json::parse(row.frame), result);
+        CHECK(result.ifs_available == row.available);
+        CHECK(result.ifs_ports.has_value() == (row.available != std::optional<bool>(true)));
+    }
 }
 
 TEST_CASE("AD5X ifs_materials object files string-keyed slots and blanks the ? sentinel",
@@ -174,8 +175,8 @@ TEST_CASE("AD5X module colour normalisation", "[ad5x][status_parse]") {
     CHECK(ad5x::normalize_module_color_hex("#GGGGGG").empty());
 }
 
-TEST_CASE("AD5X ifs module object discards loaded_channels with a non-integer entry",
-          "[ad5x][status_parse]") {
+TEST_CASE("AD5X ifs module object takes only whole lists of channels, each in 1..kDefaultPorts",
+          "[ad5x][status_parse][2044]") {
     auto obj = ad5x::parse_ifs_module_object(
         json{{"loaded_channels", {0, 1, 4, 7}}, {"active_channel", 4}, {"activity", "loading"}});
     REQUIRE(obj.loaded_ports);
@@ -185,34 +186,22 @@ TEST_CASE("AD5X ifs module object discards loaded_channels with a non-integer en
     CHECK_FALSE(obj.error);
 
     CHECK_FALSE(ad5x::parse_ifs_module_object(json{{"loaded_channels", {1, "2"}}}).loaded_ports);
-}
 
-TEST_CASE("AD5X ifs module object ignores a loaded channel outside 1..kDefaultPorts",
-          "[ad5x][status_parse][2044]") {
-    // Each accepted channel sets one byte at index channel - 1, so the range
-    // check is all that keeps a bad reading from writing outside the
-    // four-entry array. A dropped check fails no assertion here: the writes in
-    // the first two sections land beside the array on the stack, where only
-    // the sanitizer sees them, and the last section's write misses the stack
-    // and kills the process with SIGSEGV.
-    const std::array<bool, ad5x::kDefaultPorts> none{};
-    SECTION("0, a negative and a port past the last mark nothing") {
-        const auto obj = ad5x::parse_ifs_module_object(json{{"loaded_channels", {0, 2, 5, -1}}});
-        REQUIRE(obj.loaded_ports);
-        CHECK(*obj.loaded_ports == std::array<bool, 4>{false, true, false, false});
-    }
-    SECTION("each out-of-range reading alone leaves the ports as they were") {
-        for (int channel : {0, 5, -1}) {
-            INFO("channel " << channel);
-            const auto obj = ad5x::parse_ifs_module_object(json{{"loaded_channels", {channel}}});
-            REQUIRE(obj.loaded_ports);
-            CHECK(*obj.loaded_ports == none);
-        }
-    }
-    SECTION("a reading far past the array marks nothing") {
-        const auto obj = ad5x::parse_ifs_module_object(json{{"loaded_channels", {100000000}}});
-        REQUIRE(obj.loaded_ports);
-        CHECK(*obj.loaded_ports == none);
+    // Each accepted channel writes at index channel - 1, so the range check is all that
+    // keeps a bad reading inside the four-entry array. Only the sanitizer sees a near miss;
+    // the far one crashes.
+    struct Row {
+        int channel;
+        std::array<bool, ad5x::kDefaultPorts> ports;
+    };
+    const Row rows[] = {
+        {2, {false, true, false, false}}, {0, {}}, {5, {}}, {-1, {}}, {100000000, {}},
+    };
+    for (const Row& row : rows) {
+        INFO("channel " << row.channel);
+        const auto one = ad5x::parse_ifs_module_object(json{{"loaded_channels", {row.channel}}});
+        REQUIRE(one.loaded_ports);
+        CHECK(*one.loaded_ports == row.ports);
     }
 }
 

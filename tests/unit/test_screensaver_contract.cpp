@@ -159,11 +159,12 @@ TEMPLATE_TEST_CASE_METHOD(SaverFixture,
 // Every canvas saver
 
 TEMPLATE_TEST_CASE_METHOD(SaverFixture,
-                          "a canvas saver draws in its canvas format with its sim's ladder",
+                          "a canvas saver draws in its canvas format and follows its sim's ladder",
                           "[screensaver][screensaver_contract]", HELIX_CANVAS_SAVERS) {
     const auto& levels = SimOf<TestType>::kLevels;
     TestType ss;
     ScreensaverStopOnExit<TestType> stop_on_exit{ss};
+    SaverTestAccess::set_fixed_seed(ss, 4);
     ss.start();
     REQUIRE(ss.is_active());
     const lv_draw_buf_t* buf = lv_canvas_get_draw_buf(SaverTestAccess::canvas(ss));
@@ -179,17 +180,6 @@ TEMPLATE_TEST_CASE_METHOD(SaverFixture,
         CHECK(levels[i].period_ms >= levels[i - 1].period_ms);
     }
     advance_saver(ss, 33);
-    CHECK(ss.is_active());
-}
-
-TEMPLATE_TEST_CASE_METHOD(SaverFixture, "a canvas saver's level request reaches its frame period",
-                          "[screensaver][screensaver_contract]", HELIX_CANVAS_SAVERS) {
-    const auto& levels = SimOf<TestType>::kLevels;
-    TestType ss;
-    ScreensaverStopOnExit<TestType> stop_on_exit{ss};
-    SaverTestAccess::set_fixed_seed(ss, 4);
-    ss.start();
-    REQUIRE(ss.is_active());
 
     const size_t last = std::size(levels) - 1;
     ss.request_level(last);

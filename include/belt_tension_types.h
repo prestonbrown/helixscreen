@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "hann_windowed_signal.h"
-
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -184,10 +182,6 @@ struct BeltComparison {
 
 // Analysis Functions
 
-/// Calculate Pearson correlation between two PSD curves (returns 0-100)
-float calculate_similarity(const std::vector<std::pair<float, float>>& curve_a,
-                           const std::vector<std::pair<float, float>>& curve_b);
-
 // Accelerometer Data Processing
 
 /// Single accelerometer sample from Klipper CSV
@@ -199,19 +193,6 @@ struct AccelSample {
 /// Parse Klipper raw CSV accelerometer data
 /// Format: #time,accel_x,accel_y,accel_z
 std::vector<AccelSample> parse_accel_csv(const std::string& csv_data);
-
-/// Compute PSD via DFT from accelerometer samples.
-///
-/// Returns vector of (frequency_hz, power) pairs. Bin i sits at
-/// (i+1)*resolution - there is no DC bin.
-///
-/// @param max_freq_hz Highest frequency to compute, clamped to Nyquist. The
-///        default preserves the original 250 Hz behaviour. Harmonic analysis
-///        needs roughly n_harmonics * f0 of bandwidth or the upper harmonics
-///        fall outside the array.
-std::vector<std::pair<float, float>> compute_psd(const std::vector<AccelSample>& samples,
-                                                 float sample_rate = 3200.0f,
-                                                 float max_freq_hz = 250.0f);
 
 /// Peak frequency search result
 struct PeakResult {

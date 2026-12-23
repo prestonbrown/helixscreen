@@ -108,22 +108,12 @@ TEST_CASE_METHOD(ChamberPanelFixture, "print status chamber chip follows the eff
          {"temperature_fan chamber_fan", {{"target", 0.0}}}});
     REQUIRE(lv_subject_get_int(temps.get_chamber_effective_target_subject()) == 0);
     CHECK(chip() == "30°");
-}
 
-TEST_CASE_METHOD(ChamberPanelFixture,
-                 "print status chamber chip recomputes when only the target moves",
-                 "[print_status][chamber][m141]") {
-    auto& temps = get_printer_state().temperature_state();
-
-    temps.update_from_status(
-        {{"heater_generic chamber_heater", {{"temperature", 36.1}, {"target", 0.0}}},
-         {"temperature_fan chamber_fan", {{"target", 30.0}}}});
-    REQUIRE(lv_subject_get_int(temps.get_chamber_mode_subject()) == ChamberMode::Maintaining);
+    // Same temperature and mode, only the setpoint moves (M141 S32 landing mid-print):
+    // neither the chamber temp nor the mode subject fires, only the setpoint observer.
+    temps.update_from_status({{"heater_generic chamber_heater", {{"temperature", 36.1}}},
+                              {"temperature_fan chamber_fan", {{"target", 30.0}}}});
     REQUIRE(chip() == "36 / 30°");
-
-    // Same temperature and mode, only the setpoint moves (M141 S32 landing
-    // mid-print): neither the chamber temp nor the mode subject fires, so this
-    // recomputes only through the setpoint observer.
     temps.update_from_status({{"temperature_fan chamber_fan", {{"target", 32.0}}}});
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(lv_subject_get_int(temps.get_chamber_temp_subject()) == 361);

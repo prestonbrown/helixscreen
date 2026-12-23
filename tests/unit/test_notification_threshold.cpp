@@ -3,25 +3,7 @@
 
 /**
  * @file test_notification_threshold.cpp
- * @brief Minimum toast severity threshold (prestonbrown/helixscreen#1213).
- *
- * Every NOTIFY_* call becomes a toast today. A user setting now gates which
- * severities interrupt: the rest still go to history (nothing is lost), only
- * the toast is suppressed. The ladder is three rungs:
- *
- *   index 0  "All"               threshold INFO    everything shows
- *   index 1  "Warnings & errors" threshold WARNING INFO and SUCCESS suppressed
- *   index 2  "Errors only"       threshold ERROR   only ERROR shows
- *
- * SUCCESS is treated as info-tier: it sits between INFO and WARNING in the enum
- * (INFO=0, SUCCESS=1, WARNING=2, ERROR=3), so the "Warnings" rung suppresses it
- * too. This is deliberate - the SUCCESS toasts people complain about ("Klipper
- * is ready" after they flip the power switch) are exactly the interruption this
- * setting exists to quiet, and print-completion already has its own setting
- * (`completion_alert`).
- *
- * These tests cover the pure mapping. The wiring (atomic cache, toast-site
- * gates, settings subject) lives in ui_notification.cpp / SafetySettingsManager.
+ * @brief The minimum toast severity setting (#1213). Suppressed toasts still go to history.
  */
 
 #include "ui_toast_manager.h"
@@ -44,44 +26,29 @@ constexpr int WARNING = 2;
 constexpr int kErrorSev = 3;
 } // namespace
 
-TEST_CASE("setting index maps to a minimum severity threshold", "[notifications][1213]") {
+TEST_CASE("The setting index picks which severities raise a toast", "[notifications][1213]") {
     using helix::ui::notifications::min_toast_severity_for_index;
-    CHECK(min_toast_severity_for_index(0) == INFO);      // "All"
-    CHECK(min_toast_severity_for_index(1) == WARNING);   // "Warnings & errors"
-    CHECK(min_toast_severity_for_index(2) == kErrorSev); // "Errors only"
-}
-
-TEST_CASE("an out-of-range setting index never silently suppresses errors",
-          "[notifications][1213]") {
-    using helix::ui::notifications::min_toast_severity_for_index;
-    // Defensive: a corrupt or unknown value falls back to "All" (INFO), since
-    // silently swallowing an error toast is worse than showing one too many.
-    CHECK(min_toast_severity_for_index(-1) == INFO);
-    CHECK(min_toast_severity_for_index(3) == INFO);
-    CHECK(min_toast_severity_for_index(99) == INFO);
-}
-
-TEST_CASE("'All' shows every severity", "[notifications][1213]") {
     using helix::ui::notifications::severity_meets_threshold;
-    for (int sev : {INFO, SUCCESS, WARNING, kErrorSev}) {
-        CHECK(severity_meets_threshold(sev, 0));
+    struct Row {
+        int index, minimum;
+        bool shows[4]; // INFO, SUCCESS, WARNING, ERROR
+    };
+    const Row rows[] = {
+        {0, INFO, {true, true, true, true}},         // "All"
+        {1, WARNING, {false, false, true, true}},    // "Warnings & errors"
+        {2, kErrorSev, {false, false, false, true}}, // "Errors only"
+        {-1, INFO, {true, true, true, true}},        // unknown values fall back to "All":
+        {3, INFO, {true, true, true, true}},         // swallowing an error is worse than
+        {99, INFO, {true, true, true, true}},        // showing one too many
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.index);
+        CHECK(min_toast_severity_for_index(row.index) == row.minimum);
+        for (int sev : {INFO, SUCCESS, WARNING, kErrorSev}) {
+            CAPTURE(sev);
+            CHECK(severity_meets_threshold(sev, row.index) == row.shows[sev]);
+        }
     }
-}
-
-TEST_CASE("'Warnings & errors' suppresses INFO and SUCCESS (info-tier)", "[notifications][1213]") {
-    using helix::ui::notifications::severity_meets_threshold;
-    CHECK_FALSE(severity_meets_threshold(INFO, 1));
-    CHECK_FALSE(severity_meets_threshold(SUCCESS, 1)); // info-tier, suppressed
-    CHECK(severity_meets_threshold(WARNING, 1));
-    CHECK(severity_meets_threshold(kErrorSev, 1));
-}
-
-TEST_CASE("'Errors only' shows only ERROR", "[notifications][1213]") {
-    using helix::ui::notifications::severity_meets_threshold;
-    CHECK_FALSE(severity_meets_threshold(INFO, 2));
-    CHECK_FALSE(severity_meets_threshold(SUCCESS, 2));
-    CHECK_FALSE(severity_meets_threshold(WARNING, 2));
-    CHECK(severity_meets_threshold(kErrorSev, 2));
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "transient success toast honours init and the minimum severity",

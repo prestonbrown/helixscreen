@@ -20,55 +20,35 @@ TEST_CASE("PrintStartProfile: k2_jacobean maps the firmware's narration",
     REQUIRE(profile != nullptr);
     REQUIRE_FALSE(profile->is_default());
 
-    PrintStartProfile::MatchResult result;
-
-    SECTION("Preheat and the bed wait are bed heating") {
-        for (const char* line : {"[START_PRINT]: Preheating: Nozzle=140C Bed=60.0C Chamber=0.0C",
-                                 "[START_PRINT]: Waiting for bed to reach 60.0°C..."}) {
-            INFO(line);
-            REQUIRE(profile->try_match_pattern(line, result));
-            CHECK(result.phase == PrintStartPhase::HEATING_BED);
+    struct Row {
+        const char* line;
+        PrintStartPhase phase; ///< IDLE: not a step
+    };
+    const auto bed = PrintStartPhase::HEATING_BED;
+    const auto chamber = PrintStartPhase::HEATING_CHAMBER;
+    const auto nozzle = PrintStartPhase::HEATING_NOZZLE;
+    const auto none = PrintStartPhase::IDLE;
+    const Row rows[] = {
+        {"[START_PRINT]: Preheating: Nozzle=140C Bed=60.0C Chamber=0.0C", bed},
+        {"[START_PRINT]: Waiting for bed to reach 60.0°C...", bed},
+        {"[START_PRINT]: Soaking: 4 min 0 sec left", PrintStartPhase::SOAKING},
+        {"[START_PRINT]: Using aux fans for bed-assisted chamber heating...", chamber},
+        {"[START_PRINT]: Waiting for chamber to reach minimum 40.0°C (target 50.0°C)...", chamber},
+        {"[START_PRINT]: Meshing bed", PrintStartPhase::BED_MESH},
+        {"[START_PRINT]: Waiting for nozzle to reach 140C before probing...", nozzle},
+        {"[START_PRINT]: Setting extruder to 220.0°C...", nozzle},
+        // Echoed before anything moves, carrying every temperature name.
+        {"[START_PRINT]: Start print macro called with {'EXTRUDER_TEMP': '220', 'BED_TEMP': '60', "
+         "'MATERIAL': 'PLA', 'CHAMBER_TEMP': '0', 'MIN_CHAMBER_TEMP': '0'}",
+         none},
+        {"[START_PRINT]: Setting Z offset of 0.0 for PLA", none},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.line);
+        PrintStartProfile::MatchResult r;
+        REQUIRE(profile->try_match_pattern(row.line, r) == (row.phase != none));
+        if (row.phase != none) {
+            CHECK(r.phase == row.phase);
         }
-    }
-
-    SECTION("The soak countdown is SOAKING") {
-        REQUIRE(profile->try_match_pattern("[START_PRINT]: Soaking: 4 min 0 sec left", result));
-        CHECK(result.phase == PrintStartPhase::SOAKING);
-    }
-
-    SECTION("The chamber wait, bed assist included, is chamber heating") {
-        for (const char* line :
-             {"[START_PRINT]: Using aux fans for bed-assisted chamber heating...",
-              "[START_PRINT]: Waiting for chamber to reach minimum 40.0°C (target 50.0°C)..."}) {
-            INFO(line);
-            REQUIRE(profile->try_match_pattern(line, result));
-            CHECK(result.phase == PrintStartPhase::HEATING_CHAMBER);
-        }
-    }
-
-    SECTION("The adaptive mesh") {
-        REQUIRE(profile->try_match_pattern("[START_PRINT]: Meshing bed", result));
-        CHECK(result.phase == PrintStartPhase::BED_MESH);
-    }
-
-    SECTION("The nozzle waits are nozzle heating") {
-        for (const char* line :
-             {"[START_PRINT]: Waiting for nozzle to reach 140C before probing...",
-              "[START_PRINT]: Setting extruder to 220.0°C..."}) {
-            INFO(line);
-            REQUIRE(profile->try_match_pattern(line, result));
-            CHECK(result.phase == PrintStartPhase::HEATING_NOZZLE);
-        }
-    }
-
-    SECTION("The macro's own parameter echo announces no phase") {
-        // It carries BED_TEMP, EXTRUDER_TEMP and CHAMBER_TEMP before anything
-        // has moved.
-        REQUIRE_FALSE(profile->try_match_pattern(
-            "[START_PRINT]: Start print macro called with {'EXTRUDER_TEMP': '220', "
-            "'BED_TEMP': '60', 'MATERIAL': 'PLA', 'CHAMBER_TEMP': '0', 'MIN_CHAMBER_TEMP': '0'}",
-            result));
-        REQUIRE_FALSE(
-            profile->try_match_pattern("[START_PRINT]: Setting Z offset of 0.0 for PLA", result));
     }
 }

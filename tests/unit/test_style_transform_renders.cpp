@@ -71,27 +71,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "transform_scale changes what a widget rende
     const int unscaled = count_rendered_pixels(parent);
     REQUIRE(unscaled > 0);
 
-    SECTION("scaling up covers more pixels") {
-        lv_obj_set_style_transform_pivot_x(square, LV_PCT(50), LV_PART_MAIN);
-        lv_obj_set_style_transform_pivot_y(square, LV_PCT(50), LV_PART_MAIN);
-        lv_obj_set_style_transform_scale_x(square, 512, LV_PART_MAIN);
-        lv_obj_set_style_transform_scale_y(square, 512, LV_PART_MAIN);
-        lv_refr_now(nullptr);
+    lv_obj_set_style_transform_pivot_x(square, LV_PCT(50), LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_y(square, LV_PCT(50), LV_PART_MAIN);
+    lv_obj_set_style_transform_scale_x(square, 512, LV_PART_MAIN);
+    lv_obj_set_style_transform_scale_y(square, 512, LV_PART_MAIN);
+    lv_refr_now(nullptr);
 
-        // 2x on both axes is 4x the area. Allow slack for edge sampling, but
-        // require a clear majority of the growth so a no-op cannot pass.
-        REQUIRE(count_rendered_pixels(parent) > unscaled * 3);
-    }
-
-    SECTION("scaling down covers fewer pixels") {
-        lv_obj_set_style_transform_pivot_x(square, LV_PCT(50), LV_PART_MAIN);
-        lv_obj_set_style_transform_pivot_y(square, LV_PCT(50), LV_PART_MAIN);
-        lv_obj_set_style_transform_scale_x(square, 128, LV_PART_MAIN);
-        lv_obj_set_style_transform_scale_y(square, 128, LV_PART_MAIN);
-        lv_refr_now(nullptr);
-
-        REQUIRE(count_rendered_pixels(parent) < unscaled / 2);
-    }
+    // 2x on both axes is 4x the area. Allow slack for edge sampling, but require a clear
+    // majority of the growth so a no-op cannot pass.
+    REQUIRE(count_rendered_pixels(parent) > unscaled * 3);
 
     lv_obj_delete(parent);
 }

@@ -36,18 +36,6 @@ WaitLine classify_window_at(const std::string& file, size_t pos, size_t window =
 
 } // namespace
 
-TEST_CASE("the waiting line is the one that starts at the print position", "[wait_line]") {
-    const WaitLine line = classify_window_at(kU1File, kU1Position);
-    CHECK(line.kind == WaitKind::TemperatureWait);
-    CHECK(line.sensor == "heater_generic dragonbreath");
-    REQUIRE(line.minimum);
-    CHECK(*line.minimum == Catch::Approx(35));
-    CHECK_FALSE(line.maximum);
-
-    // The line before the position is the one that already returned.
-    CHECK(classify_window_at(kU1File, kU1File.find("M106")).kind == WaitKind::Other);
-}
-
 TEST_CASE("the first line at the position ends at its newline, or at the file's end",
           "[wait_line]") {
     CHECK(first_line_at_position("M190 S100\nG28\n", 256) == "M190 S100");
@@ -74,93 +62,60 @@ TEST_CASE("a line longer than the window is read only when its command is whole"
     CHECK(m191.target.value_or(0) == Catch::Approx(60));
 }
 
-TEST_CASE("heater waits name their heater and temperature", "[wait_line]") {
-    SECTION("M109 with a tool") {
-        const WaitLine l = classify_wait_line("M109 T1 S250");
-        CHECK(l.kind == WaitKind::M109);
-        CHECK(l.tool == std::optional<int>(1));
-        CHECK(l.target.value_or(0) == Catch::Approx(250));
-    }
-    SECTION("M109 with no tool waits on the active one") {
-        const WaitLine l = classify_wait_line("M109 S200");
-        CHECK(l.kind == WaitKind::M109);
-        CHECK_FALSE(l.tool);
-        CHECK(l.target.value_or(0) == Catch::Approx(200));
-    }
-    SECTION("M109 R is no target: Klipper waits on S alone") {
-        const WaitLine l = classify_wait_line("M109 R215 T0");
-        CHECK(l.kind == WaitKind::M109);
-        CHECK(l.tool == std::optional<int>(0));
-        CHECK_FALSE(l.target);
-    }
-    SECTION("M190") {
-        const WaitLine l = classify_wait_line("M190 S100");
-        CHECK(l.kind == WaitKind::M190);
-        CHECK(l.target.value_or(0) == Catch::Approx(100));
-        CHECK_FALSE(l.tool);
-    }
-    SECTION("M191") {
-        const WaitLine l = classify_wait_line("M191 S60");
-        CHECK(l.kind == WaitKind::M191);
-        CHECK(l.target.value_or(0) == Catch::Approx(60));
-        CHECK(l.sensor.empty());
-    }
-    SECTION("lower case, leading whitespace, a trailing comment") {
-        const WaitLine l = classify_wait_line("  \tm191 s45 ; chamber T3\r");
-        CHECK(l.kind == WaitKind::M191);
-        CHECK(l.target.value_or(0) == Catch::Approx(45));
-        CHECK_FALSE(l.tool); // a T in the comment is not a parameter
-    }
-    SECTION("no temperature") {
-        const WaitLine l = classify_wait_line("M190");
-        CHECK(l.kind == WaitKind::M190);
-        CHECK_FALSE(l.target);
-    }
-}
-
-TEST_CASE("TEMPERATURE_WAIT names its sensor and bounds", "[wait_line]") {
-    SECTION("MINIMUM on a quoted sensor, lower-cased") {
-        const WaitLine l = classify_wait_line(
-            "TEMPERATURE_WAIT SENSOR=\"heater_generic DragonBreath\" MINIMUM=35");
-        CHECK(l.kind == WaitKind::TemperatureWait);
-        CHECK(l.sensor == "heater_generic dragonbreath");
-        CHECK(l.minimum.value_or(0) == Catch::Approx(35));
-        CHECK_FALSE(l.maximum);
-        CHECK_FALSE(l.tool);
-        CHECK_FALSE(l.target);
-    }
-    SECTION("MAXIMUM only") {
-        const WaitLine l = classify_wait_line("TEMPERATURE_WAIT SENSOR=chamber MAXIMUM=80");
-        CHECK(l.kind == WaitKind::TemperatureWait);
-        CHECK(l.sensor == "chamber");
-        CHECK_FALSE(l.minimum);
-        CHECK(l.maximum.value_or(0) == Catch::Approx(80));
-    }
-    SECTION("both bounds, lower case") {
-        const WaitLine l =
-            classify_wait_line("temperature_wait sensor=temperature_sensor minimum=30 maximum=50");
-        CHECK(l.kind == WaitKind::TemperatureWait);
-        CHECK(l.sensor == "temperature_sensor");
-        CHECK(l.minimum.value_or(0) == Catch::Approx(30));
-        CHECK(l.maximum.value_or(0) == Catch::Approx(50));
-    }
-    SECTION("an extruder sensor names its tool") {
-        CHECK(classify_wait_line("TEMPERATURE_WAIT SENSOR=extruder MINIMUM=200").tool ==
-              std::optional<int>(0));
-        CHECK(classify_wait_line("TEMPERATURE_WAIT SENSOR=extruder2 MINIMUM=200").tool ==
-              std::optional<int>(2));
-        CHECK_FALSE(classify_wait_line("TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=60").tool);
-        CHECK_FALSE(
-            classify_wait_line("TEMPERATURE_WAIT SENSOR=\"extruder_stepper x\" MINIMUM=60").tool);
-    }
-}
-
-TEST_CASE("lines that are no heater wait are Other", "[wait_line]") {
-    for (const char* text : {"", "   ", "; just a comment", "  ;M109 S200",
-                             "PRINT_START BED=100 CHAMBER=60", "M1910 S5", "M10 S5", "M104 S200",
-                             "M140 S60", "TEMPERATURE_WAITX SENSOR=a MINIMUM=1", "G28"}) {
-        INFO("line=" << text);
-        CHECK(classify_wait_line(text).kind == WaitKind::Other);
+TEST_CASE("a line is classified with its tool, target, sensor and bounds", "[wait_line]") {
+    const std::optional<double> no = std::nullopt;
+    const std::optional<int> active = std::nullopt;
+    const struct {
+        const char* line;
+        WaitKind kind;
+        std::optional<int> tool;
+        std::optional<double> target;
+        const char* sensor;
+        std::optional<double> minimum, maximum;
+    } rows[] = {
+        {"M109 T1 S250", WaitKind::M109, 1, 250, "", no, no},
+        {"M109 S200", WaitKind::M109, active, 200, "", no, no},
+        // Klipper waits on S alone.
+        {"M109 R215 T0", WaitKind::M109, 0, no, "", no, no},
+        {"M190 S100", WaitKind::M190, active, 100, "", no, no},
+        {"M190", WaitKind::M190, active, no, "", no, no},
+        {"M191 S60", WaitKind::M191, active, 60, "", no, no},
+        {"  \tm191 s45 ; chamber T3\r", WaitKind::M191, active, 45, "", no, no},
+        {"TEMPERATURE_WAIT SENSOR=\"heater_generic DragonBreath\" MINIMUM=35",
+         WaitKind::TemperatureWait, active, no, "heater_generic dragonbreath", 35, no},
+        {"TEMPERATURE_WAIT SENSOR=chamber MAXIMUM=80", WaitKind::TemperatureWait, active, no,
+         "chamber", no, 80},
+        {"temperature_wait sensor=temperature_sensor minimum=30 maximum=50",
+         WaitKind::TemperatureWait, active, no, "temperature_sensor", 30, 50},
+        {"TEMPERATURE_WAIT SENSOR=extruder MINIMUM=200", WaitKind::TemperatureWait, 0, no,
+         "extruder", 200, no},
+        {"TEMPERATURE_WAIT SENSOR=extruder2 MINIMUM=200", WaitKind::TemperatureWait, 2, no,
+         "extruder2", 200, no},
+        {"TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=60", WaitKind::TemperatureWait, active, no,
+         "heater_bed", 60, no},
+        {"TEMPERATURE_WAIT SENSOR=\"extruder_stepper x\" MINIMUM=60", WaitKind::TemperatureWait,
+         active, no, "extruder_stepper x", 60, no},
+        {"", WaitKind::Other, active, no, "", no, no},
+        {"   ", WaitKind::Other, active, no, "", no, no},
+        {"; just a comment", WaitKind::Other, active, no, "", no, no},
+        {"  ;M109 S200", WaitKind::Other, active, no, "", no, no},
+        {"PRINT_START BED=100 CHAMBER=60", WaitKind::Other, active, no, "", no, no},
+        {"M1910 S5", WaitKind::Other, active, no, "", no, no},
+        {"M10 S5", WaitKind::Other, active, no, "", no, no},
+        {"M104 S200", WaitKind::Other, active, no, "", no, no},
+        {"M140 S60", WaitKind::Other, active, no, "", no, no},
+        {"TEMPERATURE_WAITX SENSOR=a MINIMUM=1", WaitKind::Other, active, no, "", no, no},
+        {"G28", WaitKind::Other, active, no, "", no, no},
+    };
+    for (const auto& row : rows) {
+        INFO("line=" << row.line);
+        const WaitLine l = classify_wait_line(row.line);
+        CHECK(l.kind == row.kind);
+        CHECK(l.tool == row.tool);
+        CHECK(l.target == row.target);
+        CHECK(l.sensor == row.sensor);
+        CHECK(l.minimum == row.minimum);
+        CHECK(l.maximum == row.maximum);
     }
 }
 

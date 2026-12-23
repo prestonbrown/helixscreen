@@ -105,76 +105,36 @@ class FileProviderGenFixture {
 } // namespace
 
 TEST_CASE_METHOD(FileProviderGenFixture,
-                 "FileProvider discards a superseded (stale-generation) success response",
+                 "FileProvider discards a superseded (stale-generation) response",
                  "[fileprovider][print_select]") {
     REQUIRE(provider_.is_ready()); // mock client is CONNECTED
 
     std::vector<std::string> delivered;
+    int error_calls = 0;
     provider_.set_on_files_ready([&delivered](std::vector<PrintFileData>&& files) {
         for (auto& f : files) {
             delivered.push_back(f.filename);
         }
     });
-
-    // Two refreshes: the second supersedes the first (bumps the generation).
-    provider_.refresh_files("");
-    provider_.refresh_files("");
-
-    auto* cap = api_->capturing;
-    REQUIRE(cap->success_cbs.size() == 2);
-
-    // Deliver the FIRST (now stale) response after the second was issued.
-    cap->success_cbs[0](one_file("first.gcode"));
-    REQUIRE(delivered.empty()); // discarded — callback must not fire
-
-    // Deliver the SECOND (live) response — only its data reaches on_files_ready.
-    cap->success_cbs[1](one_file("second.gcode"));
-    REQUIRE_FALSE(delivered.empty());
-    REQUIRE(std::find(delivered.begin(), delivered.end(), "second.gcode") != delivered.end());
-    REQUIRE(std::find(delivered.begin(), delivered.end(), "first.gcode") == delivered.end());
-}
-
-TEST_CASE_METHOD(FileProviderGenFixture,
-                 "FileProvider discards a superseded (stale-generation) error response",
-                 "[fileprovider][print_select]") {
-    REQUIRE(provider_.is_ready());
-
-    int error_calls = 0;
     provider_.set_on_error([&error_calls](const std::string&) { ++error_calls; });
 
-    provider_.refresh_files(""); // gen 1
-    provider_.refresh_files(""); // gen 2 supersedes gen 1
-
-    auto* cap = api_->capturing;
-    REQUIRE(cap->error_cbs.size() == 2);
-
-    // The stale (gen-1) error must be swallowed.
-    cap->error_cbs[0](MoonrakerError{});
-    REQUIRE(error_calls == 0);
-
-    // The live (gen-2) error propagates.
-    cap->error_cbs[1](MoonrakerError{});
-    REQUIRE(error_calls == 1);
-}
-
-TEST_CASE_METHOD(FileProviderGenFixture,
-                 "FileProvider delivers a single non-superseded response normally",
-                 "[fileprovider][print_select]") {
-    REQUIRE(provider_.is_ready());
-
-    std::vector<std::string> delivered;
-    provider_.set_on_files_ready([&delivered](std::vector<PrintFileData>&& files) {
-        for (auto& f : files) {
-            delivered.push_back(f.filename);
-        }
-    });
-
+    // Each refresh supersedes the ones before it.
+    provider_.refresh_files("");
     provider_.refresh_files("");
     auto* cap = api_->capturing;
-    REQUIRE(cap->success_cbs.size() == 1);
+    REQUIRE(cap->success_cbs.size() == 2);
+    REQUIRE(cap->error_cbs.size() == 2);
 
-    cap->success_cbs[0](one_file("only.gcode"));
-    REQUIRE(std::find(delivered.begin(), delivered.end(), "only.gcode") != delivered.end());
+    cap->success_cbs[0](one_file("first.gcode"));
+    cap->error_cbs[0](MoonrakerError{});
+    REQUIRE(delivered.empty());
+    REQUIRE(error_calls == 0);
+
+    cap->success_cbs[1](one_file("second.gcode"));
+    REQUIRE(std::find(delivered.begin(), delivered.end(), "second.gcode") != delivered.end());
+    REQUIRE(std::find(delivered.begin(), delivered.end(), "first.gcode") == delivered.end());
+    cap->error_cbs[1](MoonrakerError{});
+    REQUIRE(error_calls == 1);
 }
 
 TEST_CASE_METHOD(FileProviderGenFixture,

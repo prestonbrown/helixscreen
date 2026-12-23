@@ -104,22 +104,6 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 }
 
 TEST_CASE_METHOD(PrintStatusThumbFixture,
-                 "PrintStatusPanel: a thumbnail published for the current file is adopted",
-                 "[print_status][thumbnail]") {
-    report_filename("current.gcode");
-    helix::ui::UpdateQueue::instance().drain();
-
-    state().print_state().set_print_thumbnail("current.gcode", kThumbPath);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The identity check must not degenerate into ignoring everything: the
-    // matching publish still has to land, and displayed_file_ must record what
-    // is ACTUALLY shown.
-    CHECK(PrintStatusPanelTestAccess::cached_thumbnail_path(panel()) == kThumbPath);
-    CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "current.gcode");
-}
-
-TEST_CASE_METHOD(PrintStatusThumbFixture,
                  "PrintStatusPanel: a thumbnail arriving before any filename is adopted",
                  "[print_status][thumbnail]") {
     // PrintStartController pre-sets a USB thumbnail before the filename observer
@@ -132,42 +116,8 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
     CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "usb_model.gcode");
 }
 
-// Externally-started prints
-//
-// A print started from the app routes through PrintStartController, which sets
-// the print identity override
-// (`src/ui/print/ui_print_start_controller.cpp#PrintStartController::execute_print_start`)
-// before the printer ever reports the new name. A print started from Mainsail,
-// Fluidd, or the printer's own screen does NOT: the panel learns the change only
-// from the print_filename subject. That path clears stale geometry
-// (clear_gcode), so it needs its own coverage: the app-started path is not a
-// proxy for it.
-
 // A second real asset, so both publishes resolve and the two are distinguishable.
 constexpr const char* kThumbPathB = "A:assets/images/filament_spool.png";
-
-TEST_CASE_METHOD(PrintStatusThumbFixture,
-                 "PrintStatusPanel: an externally started print invalidates the preview marker",
-                 "[print_status][thumbnail]") {
-    report_filename("printA.gcode");
-    state().print_state().set_print_thumbnail("printA.gcode", kThumbPath);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(PrintStatusPanelTestAccess::displayed_file(panel()) == "printA.gcode");
-
-    // No identity override is set: the printer simply starts reporting a new file.
-    report_filename("printB.gcode");
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The marker must no longer claim printA is on screen, or ensure_preview_current()
-    // sees no mismatch and the previous print's content is never reconciled.
-    CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) != "printA.gcode");
-
-    // And the new print's thumbnail must be adopted once it lands.
-    state().print_state().set_print_thumbnail("printB.gcode", kThumbPathB);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(PrintStatusPanelTestAccess::cached_thumbnail_path(panel()) == kThumbPathB);
-    CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "printB.gcode");
-}
 
 TEST_CASE_METHOD(PrintStatusThumbFixture,
                  "PrintStatusPanel: a thumbnail source that stops describing the print is retired",

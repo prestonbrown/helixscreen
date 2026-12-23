@@ -200,32 +200,7 @@ TEST_CASE("filament accounting: a printer with two tools publishes each one's ex
     CHECK(toolhead->values[1].second.tool == 1);
 }
 
-TEST_CASE("filament accounting: the spool map record", "[plugin_filament]") {
-    FeedSignal sig{"save_variables",
-                   {"variables", "active_tool"},
-                   {{"0", feed(0, 0, 21, 0.003f)}, {"1", feed(1, 1, 0)}}};
-    const json record = filament_spools_record(false, true, true, {sig});
-    CHECK(record["version"] == kFilamentSpoolsVersion);
-    CHECK(record["manages_active_spool"] == false);
-    CHECK(record["printer_switches_active_spool"] == true);
-    CHECK(record["macros_set_active_spool"] == true);
-    REQUIRE(record["signals"].size() == 1);
-    const json& s = record["signals"][0];
-    CHECK(s["object"] == "save_variables");
-    CHECK(s["path"] == json::array({"variables", "active_tool"}));
-    CHECK(s["values"]["0"]["spool_id"] == 21);
-    CHECK(s["values"]["0"]["grams_per_mm"].get<double>() == Catch::Approx(0.003));
-    INFO("an unlinked feed names no spool and no weight");
-    CHECK(s["values"]["1"]["spool_id"].is_null());
-    CHECK_FALSE(s["values"]["1"].contains("grams_per_mm"));
-
-    INFO("only the fallback's sender writes it, and only once it says something");
-    CHECK(writes_filament_spools_record(FallbackSenderRole::Sender, {sig}));
-    CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Standby, {sig}));
-    CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Sender, {}));
-}
-
-TEST_CASE("filament accounting: the spool map record, whole", "[plugin_filament][json]") {
+TEST_CASE("filament accounting: the spool map record", "[plugin_filament][json]") {
     FeedSignal sig{"save_variables",
                    {"variables", "active_tool"},
                    {{"0", feed(0, 0, 21, 0.25f)}, {"1", feed(1, 1, 0)}}};
@@ -251,23 +226,11 @@ TEST_CASE("filament accounting: the spool map record, whole", "[plugin_filament]
                {"printer_switches_active_spool", false},
                {"macros_set_active_spool", false},
                {"signals", json::array()}});
-}
 
-TEST_CASE("filament accounting: a usage reply keeps its object entries",
-          "[plugin_filament][json]") {
-    const json spools = json::array(
-        {7, json{{"tool", 1}, {"lane", 2}, {"spool_id", 9}, {"mm", 12.5}, {"grams", 0.5}},
-         json{{"tool", 3}}});
-    const auto usage = parse_filament_usage(json{{"record", {{"spools", spools}}}});
-    REQUIRE(usage.size() == 2);
-    CHECK(usage[0].tool == 1);
-    CHECK(usage[0].lane == 2);
-    CHECK(usage[0].spool_id == 9);
-    CHECK(usage[0].mm == Catch::Approx(12.5));
-    CHECK(usage[0].grams == std::optional<double>(0.5));
-    CHECK(usage[1].tool == 3);
-    CHECK(usage[1].lane == -1);
-    CHECK_FALSE(usage[1].grams.has_value());
+    INFO("only the fallback's sender writes it, and only once it says something");
+    CHECK(writes_filament_spools_record(FallbackSenderRole::Sender, {sig}));
+    CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Standby, {sig}));
+    CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Sender, {}));
 }
 
 TEST_CASE("filament accounting: SpoolLink firmware switches the spool itself",
@@ -330,6 +293,7 @@ TEST_CASE("filament accounting: a job's per-spool record", "[plugin_filament]") 
     REQUIRE(usage[0].grams);
     CHECK(*usage[0].grams == Catch::Approx(12.47));
     CHECK(usage[1].tool == -1);
+    CHECK(usage[1].lane == -1);
     CHECK(usage[1].spool_id == 0);
     CHECK_FALSE(usage[1].grams);
 
@@ -459,19 +423,17 @@ struct OptInsFx : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(OptInsFx, "filament accounting: a failed first read leaves the fallback off",
+TEST_CASE_METHOD(OptInsFx, "filament accounting: the fallback acts only on a record it read",
                  "[plugin_filament]") {
+    INFO("nothing read yet: no switching");
+    CHECK(sender() == FilamentAccountingSender::None);
+
     MoonrakerError lost;
     lost.type = MoonrakerErrorType::TIMEOUT;
     client.fail_on("server.database.get_item", lost);
     controller->read_opt_ins();
     drain();
-    CHECK(sender() == FilamentAccountingSender::None);
-}
-
-TEST_CASE_METHOD(OptInsFx, "filament accounting: the fallback acts only on a record it read",
-                 "[plugin_filament]") {
-    INFO("nothing read yet: no switching");
+    INFO("a failed first read leaves it off");
     CHECK(sender() == FilamentAccountingSender::None);
 
     read(json::object());
@@ -484,8 +446,6 @@ TEST_CASE_METHOD(OptInsFx, "filament accounting: the fallback acts only on a rec
 
     read(json::object());
     REQUIRE(sender() == FilamentAccountingSender::App);
-    MoonrakerError lost;
-    lost.type = MoonrakerErrorType::TIMEOUT;
     client.fail_on("server.database.get_item", lost);
     controller->read_opt_ins();
     drain();
@@ -502,31 +462,7 @@ TEST_CASE_METHOD(OptInsFx, "filament accounting: the fallback acts only on a rec
 }
 
 TEST_CASE_METHOD(OptInsFx,
-                 "filament accounting: each plugin probe reads the opt-ins as they are now",
-                 "[plugin_filament]") {
-    auto& status = get_printer_state().plugin_status_state();
-    const auto probe = [&status] {
-        lv_subject_set_int(status.get_helix_plugin_probe_seq_subject(),
-                           lv_subject_get_int(status.get_helix_plugin_probe_seq_subject()) + 1);
-    };
-
-    client.respond_to("server.database.get_item",
-                      plugin_features_reply(json{{kFilamentAccountingFeature, true}}));
-    probe();
-    drain();
-    INFO("a record switched on, read at the probe");
-    CHECK(sender() == FilamentAccountingSender::App);
-
-    client.respond_to("server.database.get_item",
-                      plugin_features_reply(json{{kFilamentAccountingFeature, false}}));
-    probe();
-    drain();
-    INFO("the user's false, set since the last probe");
-    CHECK(sender() == FilamentAccountingSender::None);
-}
-
-TEST_CASE_METHOD(OptInsFx,
-                 "filament accounting: a job start reads the opt-ins and a job's end does not",
+                 "filament accounting: a job start and each plugin probe read the opt-ins",
                  "[plugin_filament]") {
     auto& print_active = get_printer_state().print_state();
     const auto job = [&](bool running) {
@@ -552,6 +488,20 @@ TEST_CASE_METHOD(OptInsFx,
     INFO("the job ends: nothing is read, and the last read stands");
     CHECK(sender() == FilamentAccountingSender::App);
     CHECK(reads() == 1);
+
+    // Every plugin probe reads the record as it is then.
+    auto& status = get_printer_state().plugin_status_state();
+    const auto probe = [&status, this](bool value) {
+        client.respond_to("server.database.get_item",
+                          plugin_features_reply(json{{kFilamentAccountingFeature, value}}));
+        lv_subject_set_int(status.get_helix_plugin_probe_seq_subject(),
+                           lv_subject_get_int(status.get_helix_plugin_probe_seq_subject()) + 1);
+        drain();
+    };
+    probe(false);
+    CHECK(sender() == FilamentAccountingSender::None);
+    probe(true);
+    CHECK(sender() == FilamentAccountingSender::App);
 }
 
 TEST_CASE_METHOD(OptInsFx, "filament accounting: a disconnect forgets the opt-ins read",

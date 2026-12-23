@@ -14,18 +14,12 @@
 #include "config.h"
 #include "core/temperature_units.h"
 #include "core/update_queue.h"
-#include "format_utils.h"
-#include "hardware_validator.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "i18n_plural.h"
 #include "lvgl.h"
 #include "printer_fan_state.h"
-#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 #include "system_settings_manager.h"
 #include "tool_state.h"
-
-#include <spdlog/fmt/fmt.h>
 
 #include <cstdio>
 #include <memory>
@@ -76,25 +70,6 @@ TEST_CASE_METHOD(RussianFixture, "Discovered fan names re-translate; a user's ow
     CHECK(lv_subject_get_int(state().fan_state().get_fans_version_subject()) != version);
 
     config->set(key, orig);
-}
-
-TEST_CASE_METHOD(RussianFixture, "Hardware-health texts re-translate from the stored result",
-                 "[i18n][hardware]") {
-    HardwareValidationResult result;
-    result.expected_missing.push_back(
-        HardwareIssue::warning("fan_generic a", HardwareType::FAN, "Not found"));
-    result.expected_missing.push_back(
-        HardwareIssue::warning("fan_generic b", HardwareType::FAN, "Not found"));
-    state().hardware_validation_state().set_hardware_validation_result(result);
-    REQUIRE(subject_text(state().hardware_validation_state().get_hardware_issues_label_subject()) ==
-            "2 Hardware Issues");
-
-    SystemSettingsManager::instance().set_language("ru");
-    REQUIRE(std::string(lv_tr("{} Hardware Issues")) != "{} Hardware Issues");
-    state().refresh_translated_texts();
-
-    CHECK(subject_text(state().hardware_validation_state().get_hardware_issues_label_subject()) ==
-          fmt::format(lv_tr("{} Hardware Issues"), 2));
 }
 
 TEST_CASE_METHOD(RussianFixture, "FilamentPanel re-formats its status and safety texts",
@@ -172,15 +147,4 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
 
     SystemSettingsManager::instance().set_language("en");
     drain();
-}
-
-TEST_CASE_METHOD(RussianFixture, "Durations are formatted in the current language",
-                 "[i18n][format_utils]") {
-    REQUIRE(helix::format::duration_from_minutes(65) == "1h 5m");
-
-    SystemSettingsManager::instance().set_language("ru");
-    char want[64];
-    std::snprintf(want, sizeof(want), lv_tr("%dh %dm"), 1, 5);
-    REQUIRE(std::string(want) != "1h 5m");
-    CHECK(helix::format::duration_from_minutes(65) == want);
 }

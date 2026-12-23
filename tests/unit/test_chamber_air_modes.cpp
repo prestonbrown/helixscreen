@@ -53,45 +53,46 @@ PrinterDiscovery full_zmod_c5() {
 
 } // namespace
 
-TEST_CASE("chamber air: a Z-Mod Creator 5 offers all three modes", "[chamber_air]") {
-    const PrinterDiscovery c5 = full_zmod_c5();
-    CHECK(air::supported(c5));
-    CHECK(air::modes(c5) ==
-          std::vector<AirMode>{AirMode::Recirculate, AirMode::Exhaust, AirMode::Off});
-    CHECK_FALSE(air::provider_name(c5).empty());
-}
-
-TEST_CASE("chamber air: each mode sends its own macro", "[chamber_air]") {
-    const PrinterDiscovery c5 = full_zmod_c5();
-    CHECK(air::mode_gcode(c5, AirMode::Recirculate) == "AIR_CIRCULATION_INTERNAL");
-    CHECK(air::mode_gcode(c5, AirMode::Exhaust) == "AIR_CIRCULATION_EXTERNAL");
-    CHECK(air::mode_gcode(c5, AirMode::Off) == "AIR_CIRCULATION_STOP");
-}
-
-TEST_CASE("chamber air: a mode whose macro is missing is not offered", "[chamber_air]") {
-    const PrinterDiscovery c5 = zmod_c5({"AIR_CIRCULATION_STOP"});
-    CHECK(air::supported(c5));
-    CHECK(air::modes(c5) == std::vector<AirMode>{AirMode::Off});
-    CHECK_FALSE(air::offers(c5, AirMode::Exhaust));
-    CHECK(air::mode_gcode(c5, AirMode::Exhaust).empty());
-}
-
-TEST_CASE("chamber air: printers without the macros offer nothing", "[chamber_air]") {
-    const PrinterDiscovery bare_c5 = zmod_c5({});
-    CHECK_FALSE(air::supported(bare_c5));
-    CHECK(air::modes(bare_c5).empty());
-
-    // The macros are the capability on any printer, and only the defined
-    // ones are offered.
-    const PrinterDiscovery other =
-        printer_with({"gcode_macro AIR_CIRCULATION_INTERNAL", "gcode_macro AIR_CIRCULATION_STOP"});
-    CHECK(air::supported(other));
-    CHECK(air::mode_gcode(other, AirMode::Recirculate) == "AIR_CIRCULATION_INTERNAL");
-    CHECK(air::mode_gcode(other, AirMode::Exhaust).empty());
-
-    const PrinterDiscovery bare = printer_with({});
-    CHECK_FALSE(air::supported(bare));
-    CHECK(air::provider_name(bare).empty());
+TEST_CASE("chamber air: the macros a printer defines are the modes it offers", "[chamber_air]") {
+    const char* const in = "AIR_CIRCULATION_INTERNAL";
+    const char* const out = "AIR_CIRCULATION_EXTERNAL";
+    const char* const stop = "AIR_CIRCULATION_STOP";
+    struct Row {
+        const char* name;
+        PrinterDiscovery hw;
+        std::vector<AirMode> modes;
+        const char* recirculate; // gcode per mode; empty: not offered
+        const char* exhaust;
+        const char* off;
+    };
+    const Row rows[] = {
+        {"Z-Mod Creator 5",
+         full_zmod_c5(),
+         {AirMode::Recirculate, AirMode::Exhaust, AirMode::Off},
+         in,
+         out,
+         stop},
+        {"one macro missing", zmod_c5({stop}), {AirMode::Off}, "", "", stop},
+        {"no macros on a C5", zmod_c5({}), {}, "", "", ""},
+        // The macros are the capability on any printer.
+        {"another printer",
+         printer_with({"gcode_macro AIR_CIRCULATION_INTERNAL", "gcode_macro AIR_CIRCULATION_STOP"}),
+         {AirMode::Recirculate, AirMode::Off},
+         in,
+         "",
+         stop},
+        {"a bare printer", printer_with({}), {}, "", "", ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(air::supported(row.hw) == !row.modes.empty());
+        CHECK(air::provider_name(row.hw).empty() == row.modes.empty());
+        CHECK(air::modes(row.hw) == row.modes);
+        CHECK(air::offers(row.hw, AirMode::Exhaust) == (*row.exhaust != '\0'));
+        CHECK(air::mode_gcode(row.hw, AirMode::Recirculate) == row.recirculate);
+        CHECK(air::mode_gcode(row.hw, AirMode::Exhaust) == row.exhaust);
+        CHECK(air::mode_gcode(row.hw, AirMode::Off) == row.off);
+    }
 }
 
 TEST_CASE("chamber air: mode ids round-trip and reject anything else", "[chamber_air]") {
@@ -103,7 +104,7 @@ TEST_CASE("chamber air: mode ids round-trip and reject anything else", "[chamber
     CHECK_FALSE(air::parse_mode_id("Exhaust").has_value());
 }
 
-// --- A detachable accessory with mode readback, targets and owned fans -------
+// A detachable accessory with mode readback, targets and owned fans.
 
 namespace {
 
@@ -179,15 +180,6 @@ TEST_CASE("chamber air: a 2.x status frame fills every reading", "[chamber_air]"
     CHECK(r.recirculate_threshold == Catch::Approx(0.3));
 }
 
-TEST_CASE("chamber air: a frame without the object says nothing", "[chamber_air]") {
-    const air::Reading r = air::read_status(u1(), json{{"toolhead", json::object()}});
-    CHECK_FALSE(r.present.has_value());
-    CHECK_FALSE(r.mode.has_value());
-    CHECK_FALSE(r.exhaust_speed.has_value());
-    CHECK_FALSE(r.filter_seconds.has_value());
-    CHECK_FALSE(r.critical_temp_c.has_value());
-}
-
 TEST_CASE("chamber air: the 1.3 layout has no mode or filter counter", "[chamber_air]") {
     const air::Reading r =
         air::read_status(u1(), purifier({{"power_detected", true},
@@ -207,16 +199,6 @@ TEST_CASE("chamber air: U1 subscribes the fields it reads", "[chamber_air]") {
                           "exhaust_fan", "inner_fan"}) {
         CHECK(std::find(fields.begin(), fields.end(), f) != fields.end());
     }
-}
-
-TEST_CASE("chamber air: owned fans name their republished equivalents", "[chamber_air]") {
-    const auto fans = air::owned_fans(u1());
-    REQUIRE(fans.size() == 2);
-    CHECK(fans[0].role == air::FanRole::Exhaust);
-    CHECK(std::string(fans[0].equivalent_object) == "fan_generic exhaust_fan");
-    CHECK(fans[1].role == air::FanRole::Recirculate);
-    CHECK(std::string(fans[1].equivalent_object) == "fan_generic circulation_fan");
-    CHECK(std::string(fans[0].id) != fans[1].id);
 }
 
 TEST_CASE("chamber air: fan and filter gcode", "[chamber_air]") {

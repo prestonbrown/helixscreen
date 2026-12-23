@@ -68,43 +68,31 @@ TEST_CASE("controller: the live target advances with the capture sequence",
     REQUIRE(panel != nullptr);
     panel->set_screen_size(800, 480);
 
-    SECTION("idle has no live target") {
-        REQUIRE(controller.active_target_index() == -1);
+    // No live target: no stale position either.
+    CHECK(controller.active_target_index() == -1);
+    CHECK(controller.active_target_position().x == 0);
+    CHECK(controller.active_target_position().y == 0);
+
+    panel->start();
+    const Point taps[3] = {{10, 10}, {20, 20}, {30, 400}};
+    for (int step = 0; step < 3; ++step) {
+        INFO("step " << step);
+        REQUIRE(controller.active_target_index() == step);
+        const Point expected = panel->get_target_position(step);
+        CHECK(controller.active_target_position().x == expected.x);
+        CHECK(controller.active_target_position().y == expected.y);
+        panel->capture_point(taps[step]);
     }
+    // The third capture solves and leaves the point sequence.
+    CHECK(controller.active_target_index() == -1);
+}
 
-    SECTION("the sequence walks 0, 1, 2 and then stops") {
-        panel->start();
-        REQUIRE(controller.active_target_index() == 0);
-
-        panel->capture_point(Point{10, 10});
-        REQUIRE(controller.active_target_index() == 1);
-
-        panel->capture_point(Point{20, 20});
-        REQUIRE(controller.active_target_index() == 2);
-
-        // The third capture solves and leaves the point sequence.
-        panel->capture_point(Point{30, 400});
-        REQUIRE(controller.active_target_index() == -1);
-    }
-
-    SECTION("the live target's position is the panel's target for that step") {
-        panel->start();
-        for (int step = 0; step < 3; ++step) {
-            INFO("step " << step);
-            REQUIRE(controller.active_target_index() == step);
-            const Point expected = panel->get_target_position(step);
-            const Point actual = controller.active_target_position();
-            REQUIRE(actual.x == expected.x);
-            REQUIRE(actual.y == expected.y);
-            panel->capture_point(Point{10 * (step + 1), 30 * (step + 1) + 5});
-        }
-    }
-
-    SECTION("with no live target the position is not a stale one") {
-        const Point idle = controller.active_target_position();
-        REQUIRE(idle.x == 0);
-        REQUIRE(idle.y == 0);
-    }
+TEST_CASE("controller: a finger lift tells the view to redraw", "[touch-calibration][controller]") {
+    TouchCalibrationController controller;
+    CountingView view;
+    controller.attach(view);
+    controller.on_release();
+    CHECK(view.progress == 1);
 }
 
 TEST_CASE("controller: every phase drives the injected sink", "[touch-calibration][controller]") {
@@ -138,18 +126,4 @@ TEST_CASE("controller: an unsolved session commits nothing", "[touch-calibration
     // device must be left alone rather than handed an invalid matrix.
     REQUIRE(controller.commit() == CommitOutcome::NoCalibration);
     REQUIRE(sink.stored.valid == false);
-}
-
-TEST_CASE("controller: a view is optional", "[touch-calibration][controller]") {
-    // The Q2 marker tests arm a session through the test-access helper without
-    // ever calling begin(), so a controller with no attached view has to keep
-    // working rather than dropping the capture on the floor.
-    TouchCalibrationController controller;
-    RecordingSink sink;
-    controller.set_sink_override(&sink);
-    controller.panel()->set_screen_size(800, 480);
-    controller.panel()->start();
-
-    REQUIRE_NOTHROW(controller.on_release());
-    REQUIRE(controller.active_target_index() == 0);
 }

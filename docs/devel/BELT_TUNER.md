@@ -99,7 +99,7 @@ BeltPluckController (ui_belt_pluck.h)    the bp_* subjects; reads on the stream'
 Supporting units: `BeltCaptureWriter` (`belt_capture.h`, gated on
 `HELIX_BELT_CAPTURE_DIR`: every resolved event, accepted or refused, in the fixture format),
 `belt_dsp_probe` (`belt_dsp_probe.h`, the time one pluck read takes, for a hardware-speed
-gate), `belt_live_data.h` (the match and trace values a display would draw),
+gate),
 `KlippyFrameDecoder` (`klippy_frame_decoder.h`), and `screen_locality` (co-location
 telemetry).
 

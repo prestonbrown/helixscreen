@@ -64,28 +64,11 @@ inline void settle() {
 }
 } // namespace
 
-TEST_CASE("MoonrakerClient install-once: callbacks installed on first connect, not before",
+TEST_CASE("MoonrakerClient install-once: repeated connect/disconnect never reinstalls or crashes",
           "[moonraker][connection][reconnect][eventloop][slow]") {
     // Default-construct: supplying a loop sets is_loop_owner=false, so the
     // connect() below spawns an event-loop thread that ~WebSocketClient never
     // joins, freeing the client's members under it (#1146).
-    MoonrakerClient client;
-
-    // No callbacks installed until the first connect().
-    REQUIRE(MoonrakerClientTestAccess::callbacks_installed(client) == false);
-
-    client.connect(kBadUrl, []() {}, []() {});
-    REQUIRE(MoonrakerClientTestAccess::callbacks_installed(client) == true);
-
-    client.disconnect();
-    // Disconnect must NOT tear down the install-once state — the trampolines stay
-    // installed for the lifetime of the client.
-    REQUIRE(MoonrakerClientTestAccess::callbacks_installed(client) == true);
-}
-
-TEST_CASE("MoonrakerClient install-once: repeated connect/disconnect never reinstalls or crashes",
-          "[moonraker][connection][reconnect][eventloop][slow]") {
-    // Default-construct, as in the TEST_CASE above (#1146).
     MoonrakerClient client;
 
     // Repeated connect/disconnect against unreachable hosts, alternating URLs to mimic a

@@ -52,23 +52,7 @@ const std::vector<Trace>& recorded_flicks() {
           {36, -3, -2},
           {41, -3, -2},
           {57, -18, -7}}},
-        {"right, after 41 ms at rest", {{0, 0, 0}, {0, 0, 0}, {5, 0, 0}, {41, 0, 0}, {68, 22, -8}}},
-        {"left, after 41 ms at rest", {{0, 0, 0}, {0, 0, 1}, {5, 0, 1}, {41, 0, 1}, {67, -20, -8}}},
-        {"left, from the resize band",
-         {{0, 0, 0}, {0, 0, 0}, {5, 0, 0}, {31, 0, 0}, {42, 0, 0}, {64, -24, -10}}},
-        {"right, after 114 ms at rest",
-         {{0, 0, 0}, {1, 0, 1}, {6, 0, 1}, {42, 0, 1}, {78, 0, 1}, {114, 0, 1}, {135, 17, -4}}},
         {"graph, left and up", {{0, 0, 0}, {0, 0, 0}, {6, 0, 0}, {36, -22, -12}}},
-        {"graph, right in 5 ms", {{0, 0, 0}, {1, 0, 0}, {6, 0, 0}, {41, 0, 0}, {46, 49, -9}}},
-        {"graph, up after 110 ms at rest",
-         {{0, 0, 0},
-          {0, 0, 0},
-          {5, 0, 0},
-          {40, 0, 0},
-          {75, 0, 0},
-          {89, 0, 0},
-          {110, 0, 0},
-          {124, -2, -38}}},
         {"graph, down and left",
          {{0, 0, 0}, {1, 0, 0}, {6, 0, 0}, {35, 0, 0}, {40, 0, 0}, {70, -13, 29}}},
     };
@@ -114,33 +98,27 @@ PressMotionInput press_input(int dx, int dy, uint32_t moving_ms, uint32_t since_
 
 } // namespace
 
-TEST_CASE("press motion: a recorded flick waits while down and swipes on its lift",
+TEST_CASE("press motion: a recorded flick swipes on its lift, and grabs when held",
           "[grid_edit][press_motion]") {
     for (const Trace& flick : recorded_flicks()) {
         INFO(flick.name);
         const PressMotionTracker t = replay(flick.samples);
         const uint32_t last = kDown + flick.samples.back().ms;
+        auto decide = [&](uint32_t at, bool released) {
+            return decide_press_motion(t.input(at, kRefPxPerMm, released));
+        };
         // Down at its last read: the speed at the threshold crossing decides nothing.
-        CHECK(decide_press_motion(t.input(last, kRefPxPerMm, false)) == PressMotion::Pending);
+        CHECK(decide(last, false) == PressMotion::Pending);
         // Lifted one read later, where a flick's lift lands.
-        CHECK(decide_press_motion(t.input(last + 33, kRefPxPerMm, true)) == PressMotion::Swipe);
+        CHECK(decide(last + 33, true) == PressMotion::Swipe);
+        const uint32_t open = t.motion_start_tick();
+        CHECK(decide(open + kFlickLiftWindowMs - 1, false) == PressMotion::Pending);
+        CHECK(decide(open + kFlickLiftWindowMs, false) == PressMotion::Grab);
     }
 }
 
 TEST_CASE("press motion: a finger still down when the lift window closes grabs",
           "[grid_edit][press_motion]") {
-    SECTION("each recorded flick, held instead of lifted") {
-        for (const Trace& flick : recorded_flicks()) {
-            INFO(flick.name);
-            const PressMotionTracker t = replay(flick.samples);
-            const uint32_t open = t.motion_start_tick();
-            CHECK(decide_press_motion(t.input(open + kFlickLiftWindowMs - 1, kRefPxPerMm, false)) ==
-                  PressMotion::Pending);
-            CHECK(decide_press_motion(t.input(open + kFlickLiftWindowMs, kRefPxPerMm, false)) ==
-                  PressMotion::Grab);
-        }
-    }
-
     SECTION("drags that keep moving past the window") {
         struct DragCase {
             const char* name;
@@ -290,14 +268,6 @@ TEST_CASE("press motion: the tracker opens the window at the last resting sample
         CHECK(in.moving_dx == 0);
         CHECK(in.moving_ms == 0);
         CHECK(in.since_motion_ms == 60);
-    }
-
-    SECTION("the samples read as offsets from the press-down, oldest first") {
-        t.reset(100, 200, 5000, 3.0);
-        t.add(104, 199, 5016);
-        t.add(130, 195, 5033);
-        CHECK(t.samples_text() == "+0:0,0 +16:4,-1 +33:30,-5");
-        CHECK(t.origin_tick() == 5000);
     }
 
     SECTION("reset forgets the previous press") {

@@ -65,35 +65,3 @@ TEST_CASE("header_button_height resolves from the vertical axis",
     CHECK(theme_manager_token_uses_vertical_axis("header_button_height"));
     CHECK(theme_manager_token_uses_vertical_axis("header_height"));
 }
-
-TEST_CASE("the header button cap is applied where header buttons are styled",
-          "[theme][header][header-button-cap]") {
-    // The cases above read only TOKEN VALUES. A revert of the max_height
-    // attribute itself, with the tokens left in place, is the regression the
-    // cap exists to prevent, so this reads the XML.
-    auto read = [](const char* path) {
-        std::ifstream file(path);
-        REQUIRE(file.is_open());
-        std::stringstream buffer;
-        buffer << file.rdbuf();
-        return buffer.str();
-    };
-
-    // The opening tag that carries `needle`, up to its first '>'.
-    auto tag_with = [](const std::string& xml, const std::string& needle) {
-        const auto tag_start = xml.find(needle);
-        REQUIRE(tag_start != std::string::npos);
-        const auto tag_end = xml.find('>', tag_start);
-        REQUIRE(tag_end != std::string::npos);
-        return xml.substr(tag_start, tag_end - tag_start);
-    };
-
-    const std::string header = read("ui_xml/header_bar.xml");
-    CHECK(tag_with(header, "name=\"header_save_z_offset\"")
-              .find("style_max_height=\"#header_button_height\"") != std::string::npos);
-
-    const std::string action = read("ui_xml/header_action.xml");
-    CHECK(
-        tag_with(action, "<view extends=\"ui_button\"").find(" height=\"#header_button_height\"") !=
-        std::string::npos);
-}

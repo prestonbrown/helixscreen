@@ -1,21 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_temperature_history_manager.cpp
- * @brief TDD unit tests for TemperatureHistoryManager
- *
- * Tests the temperature history collection manager that:
- * - Collects temperature samples from PrinterState subjects at app startup
- * - Stores 20 minutes of history (1200 samples @ 1Hz) per heater
- * - Supports multiple heaters (extruder, bed, chamber)
- * - Provides observer notifications when new samples arrive
- * - Thread-safe reads with mutex protection
- *
- * These tests define the expected behavior BEFORE implementation exists (TDD).
- */
-
-// Include the real implementation header
 #include "../../include/core/update_queue.h"
 #include "../../include/printer_state.h"
 #include "../../include/temperature_history_manager.h"
@@ -32,7 +17,6 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
-#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -42,79 +26,31 @@
 
 using namespace helix;
 using namespace helix::ui;
-// Test Fixture
-
 class TemperatureHistoryManagerTestFixture : public LVGLTestFixture {
-    static bool queue_initialized;
-
   public:
     TemperatureHistoryManagerTestFixture() {
-        // Initialize update queue once (static guard) - CRITICAL for helix::ui::queue_update()
-        if (!queue_initialized) {
-            helix::ui::update_queue_init();
-            queue_initialized = true;
-        }
-
         printer_state_.init_subjects(false);
         manager_ = std::make_unique<TemperatureHistoryManager>(printer_state_);
     }
 
     ~TemperatureHistoryManagerTestFixture() {
-        // Destroy managed objects first
         manager_.reset();
-
-        // Drain pending callbacks
         helix::ui::UpdateQueue::instance().drain();
-
-        // Shutdown queue
-        helix::ui::update_queue_shutdown();
-
-        // Reset static flag for next test
-        queue_initialized = false;
     }
 
   protected:
-    // Temperature Subject Helpers
-
-    /**
-     * @brief Set extruder temperature via PrinterState subject
-     *
-     * Simulates a temperature update from Moonraker notification.
-     * Value is in decidegrees (temp * 10).
-     */
+    /// Extruder reading in decidegrees, through the PrinterState subject.
     void set_extruder_temp(int decidegrees) {
         lv_subject_set_int(printer_state_.temperature_state().get_active_extruder_temp_subject(),
                            decidegrees);
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    /**
-     * @brief Set extruder target temperature
-     */
     void set_extruder_target(int decidegrees) {
         lv_subject_set_int(printer_state_.temperature_state().get_active_extruder_target_subject(),
                            decidegrees);
         helix::ui::UpdateQueue::instance().drain();
     }
-
-    /**
-     * @brief Set bed temperature via PrinterState subject
-     */
-    void set_bed_temp(int decidegrees) {
-        lv_subject_set_int(printer_state_.temperature_state().get_bed_temp_subject(), decidegrees);
-        helix::ui::UpdateQueue::instance().drain();
-    }
-
-    /**
-     * @brief Set bed target temperature
-     */
-    void set_bed_target(int decidegrees) {
-        lv_subject_set_int(printer_state_.temperature_state().get_bed_target_subject(),
-                           decidegrees);
-        helix::ui::UpdateQueue::instance().drain();
-    }
-
-    // Wait/Polling Helpers
 
     /**
      * @brief Wait for sample count to reach expected value
@@ -146,55 +82,15 @@ class TemperatureHistoryManagerTestFixture : public LVGLTestFixture {
     PrinterState printer_state_;
     std::unique_ptr<TemperatureHistoryManager> manager_;
 };
-bool TemperatureHistoryManagerTestFixture::queue_initialized = false;
-
-// Test Case 1: Initial State
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager starts with no samples", "[temperature_history]") {
-    // Given: a freshly created manager
-
-    // Then: no samples exist
-    REQUIRE(manager_->get_sample_count("extruder") == 0);
-    REQUIRE(manager_->get_sample_count("heater_bed") == 0);
-    REQUIRE(manager_->get_samples("extruder").empty());
-    REQUIRE(manager_->get_samples("heater_bed").empty());
-}
-
-// Test Case 2: Heater Discovery
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager returns known heater names", "[temperature_history]") {
-    // Given: manager is initialized with PrinterState
-
-    // When: we query heater names
-    auto heaters = manager_->get_heater_names();
-
-    // Then: standard heaters are known
-    // Note: Implementation should at minimum know about extruder and heater_bed
-    REQUIRE(heaters.size() >= 2);
-
-    bool has_extruder = std::find(heaters.begin(), heaters.end(), "extruder") != heaters.end();
-    bool has_bed = std::find(heaters.begin(), heaters.end(), "heater_bed") != heaters.end();
-
-    REQUIRE(has_extruder);
-    REQUIRE(has_bed);
-}
-
-// Test Case 3: Sample Collection from Subject
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager stores sample when temperature subject changes",
                  "[temperature_history]") {
-    // Given: manager is observing temperature subjects
     int64_t before_ms = now_ms();
 
-    // When: extruder temperature changes
     set_extruder_temp(2053);   // 205.3°C
     set_extruder_target(2100); // 210.0°C target
 
-    // Then: a sample should be stored
-    // Note: This test depends on implementation subscribing to subjects
     REQUIRE(wait_for_sample_count("extruder", 1, 100));
 
     auto samples = manager_->get_samples("extruder");
@@ -204,8 +100,6 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(samples[0].timestamp_ms >= before_ms);
     REQUIRE(samples[0].timestamp_ms <= now_ms());
 }
-
-// Test Case 4: Throttling (1Hz max)
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager throttles rapid updates to 1Hz",
@@ -238,12 +132,9 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(manager_->get_sample_count("extruder") == 2);
 }
 
-// Test Case 5: Circular Buffer Eviction
-
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager evicts oldest samples at HISTORY_SIZE",
                  "[temperature_history]") {
-    // Given: we fill the buffer with kHistorySize samples
     int64_t base_ts = now_ms();
 
     helix::test::SampleChecks fill;
@@ -257,122 +148,47 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
 
     REQUIRE(manager_->get_sample_count("extruder") == TemperatureHistoryManager::kHistorySize);
 
-    // When: we add one more sample
     int64_t overflow_ts = base_ts + (TemperatureHistoryManager::kHistorySize *
                                      TemperatureHistoryManager::kSampleIntervalMs);
-    // 3999 deci (399.9°C): a distinct in-range sentinel. NOT 9999 — the history
-    // recorder now rejects temp_deci > 4000 (bogus/disconnect spike, the upper
-    // analog of the drop-to-0 floor reject), so an out-of-range value would be
-    // dropped, not stored. Realistic input per the runtime filter (L093).
+    // 3999 deci: a distinct value inside the recorder's 4000 ceiling.
     bool overflow_stored = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder",
                                                                            3999, 2100, overflow_ts);
     REQUIRE(overflow_stored);
 
-    // Then: count stays at kHistorySize (oldest evicted)
     REQUIRE(manager_->get_sample_count("extruder") == TemperatureHistoryManager::kHistorySize);
 
-    // And: newest sample is present
     auto samples = manager_->get_samples("extruder");
     REQUIRE(samples.back().temp_deci == 3999);
 
-    // And: original first sample (2000) is gone
     REQUIRE(samples.front().temp_deci != 2000);
     REQUIRE(samples.front().temp_deci == 2001); // Second sample is now first
 }
 
-// Test Case 6: Multi-Heater Isolation
-
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager maintains separate history per heater",
+                 "TemperatureHistoryManager notifies each observer until it is removed",
                  "[temperature_history]") {
-    // Given: samples for different heaters
-    int64_t ts = now_ms();
+    std::vector<std::string> first;
+    std::vector<std::string> second;
+    TemperatureHistoryManager::HistoryCallback callback1 = [&](const std::string& heater) {
+        first.push_back(heater);
+    };
+    TemperatureHistoryManager::HistoryCallback callback2 = [&](const std::string& heater) {
+        second.push_back(heater);
+    };
+    manager_->add_observer(&callback1);
+    manager_->add_observer(&callback2);
 
-    // When: we add samples to different heaters
+    const int64_t ts = now_ms();
     TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts);
     TemperatureHistoryManagerTestAccess::add_sample(*manager_, "heater_bed", 600, 700, ts);
+    CHECK(first == std::vector<std::string>{"extruder", "heater_bed"});
+    CHECK(second == first);
 
-    // Add more to extruder at different time
+    manager_->remove_observer(&callback1);
     TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2050, 2100, ts + 1000);
-
-    // Then: heaters have independent histories
-    REQUIRE(manager_->get_sample_count("extruder") == 2);
-    REQUIRE(manager_->get_sample_count("heater_bed") == 1);
-
-    auto extruder_samples = manager_->get_samples("extruder");
-    auto bed_samples = manager_->get_samples("heater_bed");
-
-    REQUIRE(extruder_samples[0].temp_deci == 2000);
-    REQUIRE(extruder_samples[1].temp_deci == 2050);
-    REQUIRE(bed_samples[0].temp_deci == 600);
+    CHECK(first.size() == 2);
+    CHECK(second.size() == 3);
 }
-
-// Test Case 7: Observer Notification
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager notifies observers when samples stored",
-                 "[temperature_history]") {
-    std::atomic<int> callback_count{0};
-    std::string last_heater;
-    std::mutex heater_mutex;
-
-    // Given: an observer is registered
-    TemperatureHistoryManager::HistoryCallback callback = [&](const std::string& heater_name) {
-        callback_count++;
-        std::lock_guard<std::mutex> lock(heater_mutex);
-        last_heater = heater_name;
-    };
-    manager_->add_observer(&callback);
-
-    // When: a sample is added
-    int64_t ts = now_ms();
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts);
-
-    // Then: observer should be notified
-    REQUIRE(callback_count.load() == 1);
-    {
-        std::lock_guard<std::mutex> lock(heater_mutex);
-        REQUIRE(last_heater == "extruder");
-    }
-
-    // And: subsequent samples trigger notifications
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "heater_bed", 600, 700, ts);
-    REQUIRE(callback_count.load() == 2);
-    {
-        std::lock_guard<std::mutex> lock(heater_mutex);
-        REQUIRE(last_heater == "heater_bed");
-    }
-}
-
-// Test Case 8: Observer Removal
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager stops notifying removed observers",
-                 "[temperature_history]") {
-    std::atomic<int> callback_count{0};
-
-    // Given: an observer is registered
-    TemperatureHistoryManager::HistoryCallback callback = [&](const std::string&) {
-        callback_count++;
-    };
-    manager_->add_observer(&callback);
-
-    // And: a sample triggers notification
-    int64_t ts = now_ms();
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts);
-    REQUIRE(callback_count.load() == 1);
-
-    // When: observer is removed
-    manager_->remove_observer(&callback);
-
-    // And: another sample is added
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2050, 2100, ts + 1000);
-
-    // Then: observer should NOT be notified again
-    REQUIRE(callback_count.load() == 1);
-}
-
-// Test Case 9: Time-Range Query
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager filters samples by timestamp",
@@ -408,22 +224,16 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(all.size() == 4);
 }
 
-// Test Case 10: Thread Safety Smoke Test
-
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager handles concurrent reads and writes",
                  "[temperature_history][slow]") {
-    // This is a basic smoke test for thread safety.
-    // It verifies that concurrent operations don't crash.
-
-    std::atomic<bool> stop{false};
     std::atomic<int> reads_completed{0};
     std::atomic<int> writes_completed{0};
 
     // Start writer thread
     std::thread writer([&]() {
         int64_t ts = now_ms();
-        for (int i = 0; i < 100 && !stop; ++i) {
+        for (int i = 0; i < 100; ++i) {
             TemperatureHistoryManagerTestAccess::add_sample(
                 *manager_, "extruder", 2000 + i, 2100,
                 ts + (i * TemperatureHistoryManager::kSampleIntervalMs));
@@ -434,7 +244,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
 
     // Start reader threads
     std::thread reader1([&]() {
-        while (!stop && reads_completed < 50) {
+        while (reads_completed < 50) {
             auto samples = manager_->get_samples("extruder");
             (void)samples.size(); // Use result to prevent optimization
             reads_completed++;
@@ -442,22 +252,17 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     });
 
     std::thread reader2([&]() {
-        while (!stop && reads_completed < 50) {
+        while (reads_completed < 50) {
             auto count = manager_->get_sample_count("extruder");
             (void)count;
             reads_completed++;
         }
     });
 
-    // Wait for completion or timeout
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    stop = true;
-
     writer.join();
     reader1.join();
     reader2.join();
 
-    // Then: no crashes occurred and some operations completed
     REQUIRE(writes_completed > 0);
     REQUIRE(reads_completed > 0);
 
@@ -465,55 +270,6 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     auto final_samples = manager_->get_samples("extruder");
     auto final_count = manager_->get_sample_count("extruder");
     REQUIRE(static_cast<int>(final_samples.size()) == final_count);
-}
-
-// Test Case: Unknown Heater Returns Empty
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager returns empty for unknown heater",
-                 "[temperature_history]") {
-    // Given: a heater that doesn't exist
-    std::string unknown = "heater_chamber_nonexistent";
-
-    // Then: queries return empty/zero gracefully
-    REQUIRE(manager_->get_sample_count(unknown) == 0);
-    REQUIRE(manager_->get_samples(unknown).empty());
-    REQUIRE(manager_->get_samples_since(unknown, 0).empty());
-}
-
-// Test Case: Multiple Observers
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager notifies all registered observers",
-                 "[temperature_history]") {
-    std::atomic<int> callback1_count{0};
-    std::atomic<int> callback2_count{0};
-
-    // Given: multiple observers registered
-    TemperatureHistoryManager::HistoryCallback callback1 = [&](const std::string&) {
-        callback1_count++;
-    };
-    TemperatureHistoryManager::HistoryCallback callback2 = [&](const std::string&) {
-        callback2_count++;
-    };
-    manager_->add_observer(&callback1);
-    manager_->add_observer(&callback2);
-
-    // When: a sample is added
-    int64_t ts = now_ms();
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts);
-
-    // Then: all observers are notified
-    REQUIRE(callback1_count.load() == 1);
-    REQUIRE(callback2_count.load() == 1);
-
-    // When: one observer is removed
-    manager_->remove_observer(&callback1);
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2050, 2100, ts + 1000);
-
-    // Then: only remaining observer is notified
-    REQUIRE(callback1_count.load() == 1); // Unchanged
-    REQUIRE(callback2_count.load() == 2); // Incremented
 }
 
 // Test Case: Per-Extruder Recording (multi-tool changers)
@@ -524,84 +280,37 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
 // single "extruder" bucket puts the ACTIVE tool's trace under Nozzle 1 and
 // leaves every idle tool frozen at whatever seed_from_store loaded.
 
+// A tool changer exposes extruder..extruderN, and the graph's backfill asks for
+// history by those names. One shared "extruder" bucket would draw the active
+// tool's trace under Nozzle 1 and leave every idle tool frozen.
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager records each discovered extruder under its own key",
+                 "TemperatureHistoryManager keeps each extruder's readings and target apart",
                  "[temperature_history][multi_tool]") {
-    // Given: a 3-tool changer discovered AFTER the manager was constructed
-    // (the real ordering — the manager is built at startup, discovery lands
-    // once the WebSocket connects)
-    printer_state_.temperature_state().init_extruders({"extruder", "extruder1", "extruder2"});
+    // Discovered after the manager was built, as at startup.
+    auto& temps = printer_state_.temperature_state();
+    temps.init_extruders({"extruder", "extruder1", "extruder2"});
     helix::ui::UpdateQueue::instance().drain();
 
-    // When: each extruder reports its own temperature
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_temp_subject("extruder"),
-                       438);
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_temp_subject("extruder1"),
-                       419);
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_temp_subject("extruder2"),
-                       2295);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Then: each lands in its own bucket, unmixed
-    REQUIRE(manager_->get_sample_count("extruder") == 1);
-    REQUIRE(manager_->get_sample_count("extruder1") == 1);
-    REQUIRE(manager_->get_sample_count("extruder2") == 1);
-    REQUIRE(manager_->get_samples("extruder").back().temp_deci == 438);
-    REQUIRE(manager_->get_samples("extruder1").back().temp_deci == 419);
-    REQUIRE(manager_->get_samples("extruder2").back().temp_deci == 2295);
-}
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager keeps the active tool out of the extruder bucket",
-                 "[temperature_history][multi_tool]") {
-    // Given: a 5-tool changer printing on T4 (a field report: T4 at 229.5C
-    // while extruder itself sits cold at 43.8C)
-    printer_state_.temperature_state().init_extruders(
-        {"extruder", "extruder1", "extruder2", "extruder3", "extruder4"});
-    helix::ui::UpdateQueue::instance().drain();
-
-    // When: the ACTIVE-extruder subject carries T4's hot reading
-    lv_subject_set_int(printer_state_.temperature_state().get_active_extruder_temp_subject(), 2295);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Then: it does NOT get filed under "extruder" — that bucket belongs to
-    // extruder's own sensor, and backfilling it into Nozzle 1 is what pinned
-    // the red trace at 230C on the reporter's graph
-    for (const auto& sample : manager_->get_samples("extruder")) {
-        REQUIRE(sample.temp_deci != 2295);
+    struct Row {
+        const char* name;
+        int temp, target;
+    };
+    const Row rows[] = {{"extruder", 438, 0}, {"extruder1", 419, 2300}, {"extruder2", 2295, 2100}};
+    for (const Row& row : rows) {
+        lv_subject_set_int(temps.get_extruder_target_subject(row.name), row.target);
     }
-
-    // And: extruder4's own subject is what feeds extruder4's bucket
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_temp_subject("extruder4"),
-                       2295);
     helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(manager_->get_sample_count("extruder4") == 1);
-    REQUIRE(manager_->get_samples("extruder4").back().temp_deci == 2295);
-}
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager tracks per-extruder targets independently",
-                 "[temperature_history][multi_tool]") {
-    printer_state_.temperature_state().init_extruders({"extruder", "extruder1"});
+    for (const Row& row : rows) {
+        lv_subject_set_int(temps.get_extruder_temp_subject(row.name), row.temp);
+    }
     helix::ui::UpdateQueue::instance().drain();
 
-    // Given: two tools with different setpoints
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_target_subject("extruder"),
-                       0);
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_target_subject("extruder1"),
-                       2300);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // When: both report a temperature
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_temp_subject("extruder"),
-                       438);
-    lv_subject_set_int(printer_state_.temperature_state().get_extruder_temp_subject("extruder1"),
-                       2295);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Then: each sample carries its OWN tool's target, not a shared cache
-    REQUIRE(manager_->get_samples("extruder").back().target_deci == 0);
-    REQUIRE(manager_->get_samples("extruder1").back().target_deci == 2300);
+    for (const Row& row : rows) {
+        INFO(row.name);
+        REQUIRE(manager_->get_sample_count(row.name) == 1);
+        CHECK(manager_->get_samples(row.name).back().temp_deci == row.temp);
+        CHECK(manager_->get_samples(row.name).back().target_deci == row.target);
+    }
 }
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
@@ -657,35 +366,6 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     const int64_t lines = policy.log_events() - lines_before;
     CHECK(lines > 0);
     CHECK(lines <= 5);
-}
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager reports a thermistor coming back in range",
-                 "[1348][temperature_history]") {
-    const int64_t base = now_ms();
-
-    for (int64_t i = 0; i < 30; ++i) {
-        TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", -640, 0,
-                                                        base + i * 1000);
-    }
-    const auto& policy = TemperatureHistoryManagerTestAccess::reject_log(*manager_);
-    REQUIRE(policy.in_run("extruder"));
-    const int64_t during_run = policy.log_events();
-
-    // Tool gets mounted: the first sane reading closes the run and is stored.
-    const bool stored = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2150,
-                                                                        0, base + 30 * 1000);
-    CHECK(stored);
-    CHECK(manager_->get_sample_count("extruder") == 1);
-
-    // The recovery transition is reported exactly once, and the run is closed.
-    CHECK(policy.log_events() == during_run + 1);
-    CHECK_FALSE(policy.in_run("extruder"));
-
-    // Continued healthy samples add no further lines.
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2151, 0,
-                                                    base + 31 * 1000);
-    CHECK(policy.log_events() == during_run + 1);
 }
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,

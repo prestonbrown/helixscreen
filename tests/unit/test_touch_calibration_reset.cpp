@@ -3,22 +3,11 @@
 
 /**
  * @file test_touch_calibration_reset.cpp
- * @brief Per-session reset of TouchCalibrationPanel (issue #943)
+ * @brief Per-session reset of TouchCalibrationPanel (#943)
  *
- * The Settings-launched calibration overlay reuses a persistent singleton
- * TouchCalibrationPanel across invocations. The first-run wizard builds a
- * fresh panel each time, so it always starts clean. The Settings path did not
- * reset per-session state on re-show, so the SECOND time a user opened
- * Settings -> Touch Calibration, stale state (an armed press-debounce gate, a
- * half-filled sample buffer, a non-IDLE state-machine position) made the
- * calibration misbehave.
- *
- * TouchCalibrationPanel::reset() returns ALL per-session mutable state to its
- * fresh-constructed baseline. The overlay's show() calls it so every show
- * starts clean — exactly like a freshly built wizard panel.
- *
- * These tests drive a panel into a dirty mid-session state, call reset(), and
- * assert the panel is back to a clean start.
+ * The Settings-launched overlay reuses one TouchCalibrationPanel, so show() calls reset() to
+ * return all per-session state (debounce gate, sample buffer, state machine) to what a fresh
+ * panel has.
  */
 
 #include "../test_helpers/touch_calibration_panel_test_access.h"
@@ -70,6 +59,10 @@ class TouchCalibrationResetFixture {
 TEST_CASE_METHOD(TouchCalibrationResetFixture,
                  "TouchCalibrationPanel::reset clears mid-point session state",
                  "[touch][calibration][reset]") {
+    // Unlike cancel(), reset() reports nothing: show() has no completion to give.
+    bool callback_fired = false;
+    panel_->set_completion_callback([&](const TouchCalibration*) { callback_fired = true; });
+
     // Drive the panel into a genuine mid-session state: POINT_1 with one sample
     // committed and a press captured-but-not-yet-committed.
     panel_->start();
@@ -96,6 +89,7 @@ TEST_CASE_METHOD(TouchCalibrationResetFixture,
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::IDLE);
     REQUIRE(current_sample_count() == 0);
     REQUIRE_FALSE(press_pending());
+    CHECK_FALSE(callback_fired);
 }
 
 // reset() from VERIFY (a completed-but-not-accepted session)
@@ -134,22 +128,4 @@ TEST_CASE_METHOD(TouchCalibrationResetFixture,
     panel_->on_press(Point{100, 120});
     panel_->on_release();
     REQUIRE(current_sample_count() == 1);
-}
-
-// reset() does not fire the completion callback (unlike cancel())
-TEST_CASE_METHOD(TouchCalibrationResetFixture,
-                 "TouchCalibrationPanel::reset does not invoke completion callback",
-                 "[touch][calibration][reset]") {
-    bool callback_fired = false;
-    panel_->set_completion_callback([&](const TouchCalibration*) { callback_fired = true; });
-
-    panel_->start();
-    panel_->on_press(Point{100, 120});
-    panel_->on_release();
-
-    panel_->reset();
-
-    // reset() is a silent fresh-start; it must NOT report a cancellation the way
-    // cancel() does (the overlay show() path has no completion to report yet).
-    REQUIRE_FALSE(callback_fired);
 }

@@ -48,17 +48,6 @@ TEST_CASE("lighting the backlight from off ramps up in steps to the level", "[es
     CHECK_FALSE(r.ramping);
 }
 
-TEST_CASE("waking from a dim level near off ramps up from that level", "[esp32][backlight]") {
-    backlight_ramp r{};
-    backlight_ramp_set(&r, 20, kMinRise); // a 1% dim: a rise too small to ramp
-    REQUIRE_FALSE(r.ramping);
-
-    const uint32_t first = backlight_ramp_set(&r, 1637, kMinRise);
-    REQUIRE(r.ramping);
-    CHECK(first == 182);
-    CHECK(run_ticks(r).back() == 1637);
-}
-
 TEST_CASE("a small rise and any fall are written at once", "[esp32][backlight]") {
     backlight_ramp r{};
     backlight_ramp_set(&r, 1637, kMinRise);

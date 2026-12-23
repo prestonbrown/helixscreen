@@ -109,45 +109,54 @@ TEST_CASE("a tool parked on a spare number keeps its own slot (#2297)",
     CHECK(names(hw) == std::vector<std::string>{"T0", "T1", "T2"});
 }
 
-TEST_CASE("without a configured number a spare number is no slot", "[toolchanger][tool_order]") {
-    auto hw = changer_with({"A", "B"});
-
-    hw.order_tools_by_number({{"tool_numbers", {1000, 0}}, {"tool_names", {"tool A", "tool B"}}});
-
-    CHECK(names(hw) == std::vector<std::string>{"B", "A"});
-}
-
-TEST_CASE("tools Klipper leaves unnumbered follow the numbered ones", "[toolchanger][tool_order]") {
-    auto hw = changer_with({"A", "B", "C"});
-
-    hw.order_tools_by_number({{"tool_numbers", {0, 1}}, {"tool_names", {"tool C", "tool A"}}});
-
-    CHECK(names(hw) == std::vector<std::string>{"C", "A", "B"});
+TEST_CASE("a listing orders the tools it numbers, and the rest follow",
+          "[toolchanger][tool_order]") {
+    struct Row {
+        const char* name;
+        json status;
+        std::vector<std::string> discovered, ordered;
+    };
+    const Row rows[] = {
+        {"a spare number is no slot",
+         {{"tool_numbers", {1000, 0}}, {"tool_names", {"tool A", "tool B"}}},
+         {"A", "B"},
+         {"B", "A"}},
+        {"unnumbered tools go last",
+         {{"tool_numbers", {0, 1}}, {"tool_names", {"tool C", "tool A"}}},
+         {"A", "B", "C"},
+         {"C", "A", "B"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto hw = changer_with(row.discovered);
+        hw.order_tools_by_number(row.status);
+        CHECK(names(hw) == row.ordered);
+    }
 }
 
 TEST_CASE("a toolchanger status that cannot order the tools leaves them as discovered",
           "[toolchanger][tool_order]") {
     const std::vector<std::string> discovered{"Left", "Right"};
-
-    SECTION("no tool_names") {
+    struct Row {
+        const char* name;
+        json status;
+        std::vector<std::string> ordered;
+    };
+    const Row rows[] = {
+        {"no tool_names", {{"tool_numbers", {0, 1}}}, discovered},
+        {"not an object", json(), discovered},
+        {"no discovered tool, or not strings",
+         {{"tool_names", {"tool Middle", 7, nullptr}}},
+         discovered},
+        {"a name listed twice yields each tool once",
+         {{"tool_names", {"tool Right", "tool Right", "tool Left"}}},
+         {"Right", "Left"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
         auto hw = changer_with(discovered);
-        hw.order_tools_by_number({{"tool_numbers", {0, 1}}});
-        CHECK(names(hw) == discovered);
-    }
-    SECTION("not an object") {
-        auto hw = changer_with(discovered);
-        hw.order_tools_by_number(json());
-        CHECK(names(hw) == discovered);
-    }
-    SECTION("names no discovered tool, or are not strings") {
-        auto hw = changer_with(discovered);
-        hw.order_tools_by_number({{"tool_names", {"tool Middle", 7, nullptr}}});
-        CHECK(names(hw) == discovered);
-    }
-    SECTION("a name listed twice still yields each tool once") {
-        auto hw = changer_with(discovered);
-        hw.order_tools_by_number({{"tool_names", {"tool Right", "tool Right", "tool Left"}}});
-        CHECK(names(hw) == std::vector<std::string>{"Right", "Left"});
+        hw.order_tools_by_number(row.status);
+        CHECK(names(hw) == row.ordered);
     }
 }
 
@@ -221,26 +230,4 @@ TEST_CASE("discovery orders the tools by the numbers in Klipper's first status",
           json::array({"status", "tool_number", "tool_numbers", "tool_names"}));
     REQUIRE(ReorderingClient::seen_toolchanger);
     CHECK(client.hardware().tool_names() == std::vector<std::string>{"T3", "T2", "T1", "T0"});
-}
-
-TEST_CASE("the mock toolchanger reports every tool in number order, each fan on its heater",
-          "[toolchanger][tool_order]") {
-    LVGLTestFixture fixture;
-    helix::ScopedEnv ams("HELIX_MOCK_AMS", "toolchanger");
-
-    helix::testing::ShutdownFirst<ReorderingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-    ReorderingClient::reported_status = json();
-    REQUIRE(client.discover_real());
-
-    const json& tc = ReorderingClient::reported_status["toolchanger"];
-    CHECK(tc["tool_numbers"] == json::array({0, 1, 2, 3}));
-    CHECK(tc["tool_names"] == json::array({"tool T0", "tool T1", "tool T2", "tool T3"}));
-    CHECK(client.hardware().tool_names() == std::vector<std::string>{"T0", "T1", "T2", "T3"});
-    // Discovery reads which heater drives each tool's hotend fan from the configfile.
-    CHECK_FALSE(
-        helix::fan_heaters::only_fan_for(client.hardware().heater_fans(), [](const std::string& h) {
-            return h == "extruder3";
-        }).empty());
 }

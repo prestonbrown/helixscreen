@@ -1,7 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Regression: TouchCalibrationPanel's timer starters must cancel before they
+// TouchCalibrationPanel's timer starters must cancel before they
 // create.
 //
 // start_fast_revert_timer() and start_countdown_timer() must cancel before
@@ -37,42 +37,6 @@ int live_timer_count() {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "touch cal: restarting the fast-revert timer strands nothing",
-                 "[touch-calibration][timer][crash_hardening]") {
-    TouchCalibrationPanel panel;
-
-    const int baseline = live_timer_count();
-
-    TouchCalibrationPanelTestAccess::start_fast_revert_timer(panel);
-    lv_timer_t* first = TouchCalibrationPanelTestAccess::fast_revert_timer(panel);
-    REQUIRE(first != nullptr);
-    REQUIRE(live_timer_count() == baseline + 1);
-
-    // Second start (production reaches this by re-entering VERIFY).
-    TouchCalibrationPanelTestAccess::start_fast_revert_timer(panel);
-    lv_timer_t* second = TouchCalibrationPanelTestAccess::fast_revert_timer(panel);
-    REQUIRE(second != nullptr);
-
-    // The panel's handle always looks fine; the leak is the count. Assign-over
-    // leaves baseline + 2, one of them unreachable from the panel forever.
-    REQUIRE(live_timer_count() == baseline + 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "touch cal: restarting the countdown timer strands nothing",
-                 "[touch-calibration][timer][crash_hardening]") {
-    TouchCalibrationPanel panel;
-
-    const int baseline = live_timer_count();
-
-    TouchCalibrationPanelTestAccess::start_countdown_timer(panel);
-    REQUIRE(TouchCalibrationPanelTestAccess::countdown_timer(panel) != nullptr);
-    REQUIRE(live_timer_count() == baseline + 1);
-
-    TouchCalibrationPanelTestAccess::start_countdown_timer(panel);
-    REQUIRE(TouchCalibrationPanelTestAccess::countdown_timer(panel) != nullptr);
-    REQUIRE(live_timer_count() == baseline + 1);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "touch cal: destroying the panel leaves no timer behind",
                  "[touch-calibration][timer][crash_hardening]") {

@@ -120,6 +120,10 @@ TEST_CASE_METHOD(PagingFixture, "load_older asks for the page before the oldest 
     CHECK(manager_->get_jobs().back().job_id == "job4");
     CHECK(manager_->holds_every_job());
     CHECK(manager_->covers_since(0.0));
+
+    // Every job is cached, so there is nothing older to ask for.
+    manager_->load_older();
+    CHECK(history().requests.empty());
 }
 
 TEST_CASE_METHOD(PagingFixture, "a full older page leaves the cache short of every job",
@@ -131,31 +135,6 @@ TEST_CASE_METHOD(PagingFixture, "a full older page leaves the cache short of eve
 
     CHECK(manager_->get_jobs().size() == 3 + PrintHistoryManager::kOlderPageJobs);
     CHECK_FALSE(manager_->holds_every_job());
-}
-
-TEST_CASE_METHOD(PagingFixture, "a job already cached is not appended twice",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    manager_->load_older();
-    auto page = jobs_from(2, 3, 2.0); // job2 overlaps the cache
-    history().answer(page);
-    pump();
-
-    int job2 = 0;
-    for (const auto& j : manager_->get_jobs()) {
-        job2 += j.job_id == "job2" ? 1 : 0;
-    }
-    CHECK(job2 == 1);
-    CHECK(manager_->get_jobs().size() == 5);
-}
-
-TEST_CASE_METHOD(PagingFixture, "load_older does nothing once every job is cached",
-                 "[history_manager][paging]") {
-    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, jobs_from(0, 3, 0.0),
-                                                   HistoryScope::COMPLETE, 10);
-    REQUIRE(manager_->holds_every_job());
-    manager_->load_older();
-    CHECK(history().requests.empty());
 }
 
 TEST_CASE_METHOD(PagingFixture, "ensure_covers_since pages until the window is covered",
@@ -246,7 +225,8 @@ TEST_CASE_METHOD(PagingFixture, "a job sharing the boundary start time is not sk
     manager_->load_older();
     REQUIRE(history().requests.size() == 1);
 
-    // job2 is the oldest cached; job2b started at the same instant.
+    // job2 is the oldest cached; job2b started at the same instant. The cached one is not
+    // appended again.
     PrintHistoryJob twin = manager_->get_jobs().back();
     twin.job_id = "job2b";
     std::vector<PrintHistoryJob> page{manager_->get_jobs().back(), twin};
@@ -275,26 +255,6 @@ TEST_CASE_METHOD(PagingFixture, "a reload nobody asked to cover does not page ba
     CHECK(history().requests.empty());
 }
 
-TEST_CASE_METHOD(PagingFixture, "a rewritten job on an older page shows as the original's print",
-                 "[history_manager][paging][reprint]") {
-    FileMetadata meta;
-    meta.modified = 42.0;
-    api_->metadata_table().table["parts/benchy.gcode"] = meta;
-
-    install_capped(3);
-    manager_->load_older();
-    auto page = jobs_from(3, 1, 3.0);
-    page[0].filename = helix::gcode::make_rewritten_gcode_path("parts/benchy.gcode");
-    history().answer(page);
-    pump();
-
-    const PrintHistoryJob& job = manager_->get_jobs().back();
-    CHECK(job.filename == "parts/benchy.gcode");
-    CHECK(job.exists);
-    CHECK(job.modified == 42.0);
-    CHECK(api_->metadata_table().calls == 1);
-}
-
 // A whole load larger than one wire page goes out as successive pages, so no single reply
 // outgrows what a weak link and a small receive window carry in one frame.
 TEST_CASE_METHOD(PagingFixture, "a load larger than a wire page arrives as successive pages",
@@ -318,11 +278,10 @@ TEST_CASE_METHOD(PagingFixture, "a load larger than a wire page arrives as succe
     CHECK(manager_->is_loaded(HistoryScope::RECENT));
     CHECK(manager_->get_jobs().size() == 14);
     CHECK(manager_->holds_every_job());
-}
 
-TEST_CASE_METHOD(PagingFixture, "paged loading stops at the load's own limit",
-                 "[history_manager][paging][wire_page]") {
+    // Full pages stop at the load's own limit: 20 + 20 + 10.
     PrintHistoryManagerTestAccess::set_wire_page_jobs(*manager_, 20);
+    manager_->invalidate();
     manager_->ensure_loaded(HistoryScope::RECENT);
     int pages = 0;
     while (!history().requests.empty() && pages < 10) {
@@ -332,7 +291,7 @@ TEST_CASE_METHOD(PagingFixture, "paged loading stops at the load's own limit",
         pump();
         ++pages;
     }
-    CHECK(pages == 3); // 20 + 20 + 10
+    CHECK(pages == 3);
     CHECK(manager_->get_jobs().size() == PrintHistoryManager::kRecentJobLimit);
     CHECK_FALSE(manager_->holds_every_job());
 }

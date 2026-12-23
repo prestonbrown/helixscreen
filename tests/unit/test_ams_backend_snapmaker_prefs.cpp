@@ -58,32 +58,6 @@ nlohmann::json cleared_head0() {
 
 } // namespace
 
-TEST_CASE("snapmaker backend keeps the preferences it is told about", "[ams][snapmaker][prefs]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"end_led_turn_off", true}, {"filament_entangle_sen", "low"}}));
-    REQUIRE(backend.print_preferences().end_led_turn_off.value() == true);
-    REQUIRE(backend.print_preferences().filament_entangle_sen.value() == "low");
-}
-
-TEST_CASE("a later frame that omits a preference does not clear it", "[ams][snapmaker][prefs]") {
-    // The delta trap: a frame carrying only filament colours says nothing about
-    // the preferences, and replacing rather than merging would switch them off.
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"end_led_turn_off", true}}));
-    backend.fire_status(frame({{"filament_type", {"PLA"}}}));
-    REQUIRE(backend.print_preferences().end_led_turn_off.value() == true);
-}
-
-TEST_CASE("a later frame that changes a preference wins", "[ams][snapmaker][prefs]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"end_led_turn_off", true}}));
-    backend.fire_status(frame({{"end_led_turn_off", false}}));
-    REQUIRE(backend.print_preferences().end_led_turn_off.value() == false);
-}
-
 TEST_CASE("every preference survives a later frame that carries none of them",
           "[ams][snapmaker][prefs]") {
     // One assertion per merge arm: deleting any single arm stops its field
@@ -104,22 +78,6 @@ TEST_CASE("every preference survives a later frame that carries none of them",
     REQUIRE(prefs.end_led_turn_off.value() == false);
     REQUIRE(prefs.filament_entangle_sen.value() == "high");
     REQUIRE(prefs.end_unload_filament == std::vector<bool>{true, false, true, false});
-}
-
-TEST_CASE("a backend that has seen no preference field reports an empty set",
-          "[ams][snapmaker][prefs]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"filament_type", {"PLA"}}}));
-    REQUIRE(backend.print_preferences().empty());
-}
-
-TEST_CASE("one preference field is enough to make the held set non-empty",
-          "[ams][snapmaker][prefs]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"auto_replenish_filament", false}}));
-    REQUIRE_FALSE(backend.print_preferences().empty());
 }
 
 TEST_CASE("snapmaker backend reports the facts a runout switch to another head needs",

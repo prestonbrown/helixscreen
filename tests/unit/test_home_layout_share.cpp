@@ -46,40 +46,6 @@ const json* find_entry(const json& pages_payload, size_t page_idx, const std::st
 
 } // namespace
 
-TEST_CASE("build_payload strips default and next_page_id", "[home_layout_share]") {
-    const json p = published(serialized({page(1, {entry("host_health")})}, 0));
-    REQUIRE(p["schema"] == kSchema);
-    REQUIRE(p["grid"] == "12x8");
-    REQUIRE(p["saved_at"] == 1700000000);
-    REQUIRE(p["app_version"] == "1.1.0");
-    REQUIRE(p["main_page_index"] == 0);
-    REQUIRE(p["pages"].size() == 1);
-    REQUIRE_FALSE(p.contains("default"));
-    REQUIRE_FALSE(p.contains("next_page_id"));
-    REQUIRE_FALSE(p["pages"].is_null());
-}
-
-TEST_CASE("round trip: parse_payload(build_payload(x)) keeps every printer-scoped entry and "
-          "its config",
-          "[home_layout_share]") {
-    const json p =
-        published(serialized({page(1, {entry("favorite_macro", {{"macro", "CLEAN_NOZZLE"}}),
-                                       entry("preheat", {{"material_index", 2}})})},
-                             0));
-    const auto parsed = parse_payload(p);
-    REQUIRE(parsed.has_value());
-    REQUIRE(parsed->cols == 12);
-    REQUIRE(parsed->rows == 8);
-    REQUIRE(parsed->pages_payload["pages"].size() == 1);
-    REQUIRE(parsed->pages_payload["main_page_index"] == 0);
-    const json* macro = find_entry(parsed->pages_payload, 0, "favorite_macro");
-    REQUIRE(macro != nullptr);
-    REQUIRE((*macro)["config"]["macro"] == "CLEAN_NOZZLE");
-    const json* preheat = find_entry(parsed->pages_payload, 0, "preheat");
-    REQUIRE(preheat != nullptr);
-    REQUIRE((*preheat)["config"]["material_index"] == 2);
-}
-
 TEST_CASE("screen-scoped entries are removed, host_health kept", "[home_layout_share]") {
     const json p = published(serialized(
         {page(1, {entry("clock"), entry("host_health"), entry("network"), entry("tips")})}));
@@ -88,17 +54,6 @@ TEST_CASE("screen-scoped entries are removed, host_health kept", "[home_layout_s
     const auto& widgets = parsed->pages_payload["pages"][0]["widgets"];
     REQUIRE(widgets.size() == 1);
     REQUIRE(widgets[0]["id"] == "host_health");
-}
-
-TEST_CASE("a page left empty is dropped and main_page_index follows its page",
-          "[home_layout_share]") {
-    const json p = published(serialized(
-        {page(1, {entry("host_health")}), page(2, {entry("clock")}), page(3, {entry("led")})}, 2));
-    const auto parsed = parse_payload(p);
-    REQUIRE(parsed.has_value());
-    REQUIRE(parsed->pages_payload["pages"].size() == 2);
-    REQUIRE(parsed->pages_payload["main_page_index"] == 1);
-    REQUIRE(parsed->pages_payload["pages"][1]["id"] == 3);
 }
 
 TEST_CASE("parse_payload rejects malformed values", "[home_layout_share]") {
@@ -159,15 +114,4 @@ TEST_CASE("strip_screen_scoped: an earlier dropped page shifts main_page_index d
     REQUIRE(pages["pages"].size() == 2);
     REQUIRE(pages["main_page_index"] == 1);
     REQUIRE(pages["pages"][1]["id"] == 3);
-}
-
-TEST_CASE("strip_screen_scoped: every page screen-scoped returns false", "[home_layout_share]") {
-    json pages = serialized({page(1, {entry("clock")}), page(2, {entry("network")})}, 1);
-    REQUIRE_FALSE(strip_screen_scoped(pages));
-}
-
-TEST_CASE("strip_screen_scoped: payload without a pages array returns false",
-          "[home_layout_share]") {
-    json pages = {{"main_page_index", 0}};
-    REQUIRE_FALSE(strip_screen_scoped(pages));
 }

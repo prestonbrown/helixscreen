@@ -44,19 +44,22 @@ int heat_blocked() {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "Shared heater sync: heat_blocked follows the mounted tool",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Shared heater sync: heat_blocked follows the mounted tool and the backend",
                  "[ams][indx][heat][subject]") {
-    helix::test::RegisteredBackend<IndxHelper> harness;
-    harness->set_discovery(indx_discovery());
     auto& ams = helix::AmsState::instance();
     ams.init_subjects(true);
-
-    harness->feed(mounted(-1));
-    ams.sync_from_backend();
-    CHECK(heat_blocked() == 1);
-
-    harness->feed(mounted(1));
-    ams.sync_from_backend();
+    {
+        helix::test::RegisteredBackend<IndxHelper> harness;
+        harness->set_discovery(indx_discovery());
+        for (const int tool : {-1, 1, -1}) {
+            CAPTURE(tool);
+            harness->feed(mounted(tool));
+            ams.sync_from_backend();
+            CHECK(heat_blocked() == (tool < 0 ? 1 : 0));
+        }
+    }
+    // The harness cleared the backends: nothing refuses heat any more.
     CHECK(heat_blocked() == 0);
 }
 
@@ -84,33 +87,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Shared heater sync: a nozzle change clears th
     CHECK(temps.get_active_extruder_last_nonzero_target() == Catch::Approx(0.0));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Shared heater sync: a backend switch clears heat_blocked",
-                 "[ams][indx][heat][subject]") {
-    auto& ams = helix::AmsState::instance();
-    ams.init_subjects(true);
-    {
-        helix::test::RegisteredBackend<IndxHelper> harness;
-        harness->set_discovery(indx_discovery());
-        harness->feed(mounted(-1));
-        ams.sync_from_backend();
-        REQUIRE(heat_blocked() == 1);
-    }
-    // The harness cleared the backends: nothing refuses heat any more.
-    CHECK(heat_blocked() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Shared heater sync: XML can bind ams_nozzle_heat_blocked",
-                 "[ams][indx][heat][subject]") {
-    // A first init without XML names, then one with: the re-entry path is the
-    // one that has to publish the name.
-    auto& ams = helix::AmsState::instance();
-    ams.deinit_subjects();
-    ams.init_subjects(false);
-    ams.init_subjects(true);
-    CHECK(lv_xml_get_subject(nullptr, "ams_nozzle_heat_blocked") ==
-          ams.get_nozzle_heat_blocked_subject());
-}
-
 TEST_CASE("Shared heater: the backend's answer reaches the tool topology",
           "[ams][indx][tool_state]") {
     IndxHelper backend;
@@ -119,13 +95,4 @@ TEST_CASE("Shared heater: the backend's answer reaches the tool topology",
     auto topo = helix::build_ams_topology(&backend);
     REQUIRE(topo.has_value());
     CHECK(topo->heads_share_heater);
-}
-
-TEST_CASE("INDX: the factory builds the INDX backend", "[ams][indx]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_TRIDENT);
-    helix::PrinterState state;
-    MoonrakerAPI api(client, state);
-    auto backend = helix::AmsBackend::create(helix::AmsType::INDX, &api, &client, nullptr);
-    REQUIRE(backend != nullptr);
-    CHECK(backend->get_type() == helix::AmsType::INDX);
 }

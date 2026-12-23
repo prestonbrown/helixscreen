@@ -89,10 +89,17 @@ struct SecurityInteractionFixture : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(SecurityInteractionFixture,
-                 "Security: Set PIN stores the PIN once the confirmation matches",
+                 "Security: Set PIN stores the PIN only once the confirmation matches",
                  "[security_settings][ui_interaction][panel_interaction]") {
     REQUIRE_FALSE(LockManager::instance().has_pin());
 
+    tap("row_set_pin");
+    type_pin("4821");
+    type_pin("4822");
+    CHECK_FALSE(LockManager::instance().has_pin());
+
+    PinEntryModal::dismiss();
+    pump();
     tap("row_set_pin");
     type_pin("4821");
     CHECK_FALSE(LockManager::instance().has_pin()); // the confirmation is still owed
@@ -102,53 +109,24 @@ TEST_CASE_METHOD(SecurityInteractionFixture,
     CHECK(accepts("4821"));
 }
 
-TEST_CASE_METHOD(SecurityInteractionFixture, "Security: a mismatched confirmation stores no PIN",
-                 "[security_settings][ui_interaction][panel_interaction]") {
-    tap("row_set_pin");
-    type_pin("4821");
-    type_pin("4822");
-
-    CHECK_FALSE(LockManager::instance().has_pin());
-}
-
-TEST_CASE_METHOD(SecurityInteractionFixture, "Security: Remove PIN with the wrong PIN keeps it",
+TEST_CASE_METHOD(SecurityInteractionFixture, "Security: Remove PIN needs the right PIN",
                  "[security_settings][ui_interaction][panel_interaction]") {
     REQUIRE(LockManager::instance().set_pin("4821"));
     const std::string record = LockManagerTestAccess::pin_hash(LockManager::instance());
 
     tap("row_remove_pin");
     type_pin("0000");
-
-    CHECK(LockManager::instance().has_pin());
     CHECK(LockManagerTestAccess::pin_hash(LockManager::instance()) == record);
-}
 
-TEST_CASE_METHOD(SecurityInteractionFixture, "Security: Remove PIN with the right PIN removes it",
-                 "[security_settings][ui_interaction][panel_interaction]") {
-    REQUIRE(LockManager::instance().set_pin("4821"));
-
+    PinEntryModal::dismiss();
+    pump();
     tap("row_remove_pin");
     type_pin("4821");
-
     CHECK_FALSE(LockManager::instance().has_pin());
 }
 
 TEST_CASE_METHOD(SecurityInteractionFixture,
                  "Security: Change PIN asks for the current PIN, then sets the new one",
-                 "[security_settings][ui_interaction][panel_interaction]") {
-    REQUIRE(LockManager::instance().set_pin("4821"));
-
-    tap("row_change_pin");
-    type_pin("4821"); // current
-    type_pin("9034"); // new
-    type_pin("9034"); // confirm
-
-    CHECK(accepts("9034"));
-    CHECK_FALSE(accepts("4821"));
-}
-
-TEST_CASE_METHOD(SecurityInteractionFixture,
-                 "Security: Change PIN with the wrong current PIN changes nothing",
                  "[security_settings][ui_interaction][panel_interaction]") {
     REQUIRE(LockManager::instance().set_pin("4821"));
     const std::string record = LockManagerTestAccess::pin_hash(LockManager::instance());
@@ -158,8 +136,16 @@ TEST_CASE_METHOD(SecurityInteractionFixture,
     // If this were taken for the new PIN, these two entries would store it.
     type_pin("9034");
     type_pin("9034");
-
     CHECK(LockManagerTestAccess::pin_hash(LockManager::instance()) == record);
+
+    PinEntryModal::dismiss();
+    pump();
+    tap("row_change_pin");
+    type_pin("4821"); // current
+    type_pin("9034"); // new
+    type_pin("9034"); // confirm
+    CHECK(accepts("9034"));
+    CHECK_FALSE(accepts("4821"));
 }
 
 TEST_CASE_METHOD(SecurityInteractionFixture,

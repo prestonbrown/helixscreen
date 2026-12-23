@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -137,6 +138,20 @@ TEST_CASE("Spool tag controller: the Sender holds the prompt lease and renews it
     CHECK(rig.screen() == kNative);
 }
 
+TEST_CASE("Spool tag controller: a lease the source dropped is claimed again", "[spool_tags]") {
+    Rig rig;
+    rig.push();
+    // A Klipper restart: the source comes back with no lease.
+    rig.producer = helix::mock::LanetagMockProducer{};
+    rig.push();
+    CHECK(rig.screen().empty());
+    rig.advance(st::kReclaimS - 1);
+    CHECK(rig.leases().size() == 1);
+    rig.advance(1);
+    CHECK(rig.leases().size() == 2);
+    CHECK(rig.screen() == kNative);
+}
+
 TEST_CASE("Spool tag controller: the lease is given back when the setting or session ends",
           "[spool_tags]") {
     Rig rig;
@@ -173,20 +188,6 @@ TEST_CASE("Spool tag controller: only the Sender of a contract-1 source takes th
         CHECK_FALSE(rig.controller.available());
         CHECK(rig.leases().empty());
     }
-}
-
-TEST_CASE("Spool tag controller: a lease the source dropped is claimed again", "[spool_tags]") {
-    Rig rig;
-    rig.push();
-    // A Klipper restart: the source comes back with no lease.
-    rig.producer = helix::mock::LanetagMockProducer{};
-    rig.push();
-    CHECK(rig.screen().empty());
-    rig.advance(st::kReclaimS - 1);
-    CHECK(rig.leases().size() == 1);
-    rig.advance(1);
-    CHECK(rig.leases().size() == 2);
-    CHECK(rig.screen() == kNative);
 }
 
 TEST_CASE("Spool tag controller: the source assigns a pick in its offer, this screen the rest",
@@ -346,6 +347,11 @@ TEST_CASE("Spool tag controller: a pick for a new tag makes its registry spool f
         CHECK(rig.endpoints() == Endpoints{"create_spool", "assign"});
         CHECK(rig.applied_refs == std::vector<std::string>{"1"});
     }
+    SECTION("made on request, for the tag shown") {
+        rig.controller.create_spool();
+        REQUIRE(rig.endpoints() == Endpoints{"create_spool"});
+        CHECK(rig.calls.back()["params"] == json{{"uid", "04A1B2C3D4E5F6"}});
+    }
     SECTION("the printer switched before the spool was made") {
         rig.hold = true;
         CHECK(rig.controller.pick(5, "T5"));
@@ -381,14 +387,6 @@ TEST_CASE("Spool tag controller: with no registry spool made the tag alone goes 
     }
     CHECK(rig.applied_refs == std::vector<std::string>{""});
     CHECK(rig.calls.back()["params"]["spool"].is_null());
-}
-
-TEST_CASE("Spool tag controller: a spool made on request is made for the tag shown",
-          "[spool_tags][local_spools]") {
-    RegistryRig rig;
-    rig.controller.create_spool();
-    REQUIRE(rig.endpoints() == Endpoints{"create_spool"});
-    CHECK(rig.calls.back()["params"] == json{{"uid", "04A1B2C3D4E5F6"}});
 }
 
 TEST_CASE("Spool tag controller: a pick for a tag that another has replaced makes no spool and "
@@ -523,26 +521,30 @@ TEST_CASE("Spool tag prompt: a read is offered once, by picker or toast, and clo
 }
 
 TEST_CASE("Spool tag reader row: names the reader, or says why there is none", "[spool_tags]") {
-    st::ScanState s;
-    s.enabled = true;
-    s.reader_state = "connected";
-    s.reader = "ACS ACR1552U";
-    CHECK(st::reader_status_text(s) == "ACS ACR1552U");
-
-    s.reader_state = "error";
-    s.reader_error = "USB permission denied";
-    const std::string error = st::reader_status_text(s);
-    CHECK(error.find("USB permission denied") != std::string::npos);
-
-    s.reader_state = "searching";
-    const std::string searching = st::reader_status_text(s);
-    CHECK(searching.find("ACS") == std::string::npos);
-    CHECK(searching != error);
-
-    // Scanning switched off says so, whatever the reader is doing.
-    s.reader_state = "connected";
-    s.enabled = false;
-    const std::string off = st::reader_status_text(s);
-    CHECK(off != "ACS ACR1552U");
-    CHECK(off != searching);
+    struct Row {
+        bool enabled;
+        const char* state;
+        const char* shows; // part of the text, "" when it is only its own wording
+    };
+    const Row rows[] = {
+        {true, "connected", "ACS ACR1552U"},
+        {true, "error", "USB permission denied"},
+        {true, "searching", ""},
+        // Scanning switched off says so, whatever the reader is doing.
+        {false, "connected", ""},
+    };
+    std::set<std::string> texts;
+    for (const Row& r : rows) {
+        CAPTURE(r.enabled, r.state);
+        st::ScanState s;
+        s.enabled = r.enabled;
+        s.reader_state = r.state;
+        s.reader = "ACS ACR1552U";
+        s.reader_error = "USB permission denied";
+        const std::string text = st::reader_status_text(s);
+        CHECK(text.find(r.shows) != std::string::npos);
+        CHECK((text.find("ACS") != std::string::npos) == (r.shows == std::string("ACS ACR1552U")));
+        texts.insert(text);
+    }
+    CHECK(texts.size() == std::size(rows));
 }

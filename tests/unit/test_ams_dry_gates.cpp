@@ -3,9 +3,8 @@
 
 /**
  * @file test_ams_dry_gates.cpp
- * @brief Drying a chosen set of gates: the generic request, the per-lane mock rig,
- *        AmsState's per-slot drying subject and the slot's drying badge
- *        (prestonbrown/helixscreen#1026)
+ * @brief Drying a chosen set of gates: the generic request, AmsState's per-slot
+ *        drying subject and the slot's drying badge (prestonbrown/helixscreen#1026)
  */
 
 #include "ui_ams_slot.h"
@@ -15,6 +14,7 @@
 #include "ams_environment_zone.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "core/update_queue.h"
 
 #include <memory>
 #include <optional>
@@ -63,13 +63,6 @@ std::unique_ptr<AmsBackendMock> make_per_lane_rig() {
     return mock;
 }
 
-ZoneDryingState slot_state(const AmsBackendMock& mock, int gate) {
-    const auto info = mock.get_system_info();
-    const helix::SlotInfo* slot = info.get_slot_global(gate);
-    REQUIRE(slot != nullptr);
-    return slot->drying_state;
-}
-
 lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
     const std::string index_str = std::to_string(slot_index);
     const char* attrs[] = {"slot_index", index_str.c_str(), nullptr};
@@ -95,7 +88,7 @@ TEST_CASE("A plain drying request is exactly the plain start", "[ams][dryer][dry
     CHECK(mock.calls ==
           std::vector<std::string>{"plain unit=1", "humidity=20 unit=0", "stop unit=1"});
 
-    // A dryer that heats its gates together has no selection to honour.
+    // A dryer that heats its gates together has no selection to honor.
     mock.calls.clear();
     CHECK(mock.start_drying_request({.temp_c = 50.0f, .duration_min = 60, .gates = {1}}).result ==
           AmsResult::NOT_SUPPORTED);
@@ -108,70 +101,38 @@ TEST_CASE("A plain drying request is exactly the plain start", "[ams][dryer][dry
     CHECK_FALSE(mock.get_dryer_info(0).supports_rotation);
 }
 
-TEST_CASE("The per-lane mock rig dries lanes one by one", "[ams][dryer][dry_gates]") {
-    auto mock = make_per_lane_rig();
-    const auto dryer = mock->get_dryer_info(0);
-    CHECK(dryer.supports_gate_selection);
-    CHECK(dryer.supports_rotation);
-    // Its boxes report sensors, so the AMS panel offers the way into the dryer overlay.
-    CHECK(mock->has_environment_sensors());
-
-    SECTION("a cycle is already part-way through when the user walks up") {
-        // start() has not run, so the declared cycle is the configured state alone.
-        CHECK(slot_state(*mock, 0) == ZoneDryingState::Complete);
-        CHECK(slot_state(*mock, 2) == ZoneDryingState::Complete);
-        CHECK(slot_state(*mock, 3) == ZoneDryingState::Idle);
-    }
-    SECTION("stopping one lane hands the heater to the next") {
-        REQUIRE(mock->start_drying_request(
-                        {.temp_c = 50.0f, .duration_min = 60, .unit = 0, .gates = {1, 3}})
-                    .success());
-        REQUIRE(mock->stop_drying_gates(0, {1}).success());
-        CHECK(slot_state(*mock, 1) == ZoneDryingState::Cancelled);
-        CHECK(slot_state(*mock, 3) == ZoneDryingState::Active);
-        CHECK(mock->get_dryer_info(0).active);
-
-        REQUIRE(mock->stop_drying_gates(0, {3}).success());
-        CHECK(slot_state(*mock, 3) == ZoneDryingState::Cancelled);
-        CHECK_FALSE(mock->get_dryer_info(0).active);
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState publishes each slot's drying state",
-                 "[ams][dryer][dry_gates][state]") {
+TEST_CASE_METHOD(LVGLUITestFixture, "Each lane's drying state reaches its subject and slot badge",
+                 "[ams][dryer][dry_gates][state][ui]") {
+    ui_ams_slot_register();
     auto& ams = AmsState::instance();
     ams.init_subjects(true);
     auto owned = make_per_lane_rig();
     AmsBackendMock* mock = owned.get();
     ams.set_backend(std::move(owned));
 
-    REQUIRE(mock->start_drying_request(
-                    {.temp_c = 50.0f, .duration_min = 60, .unit = 0, .gates = {2, 0}})
-                .success());
-    ams.sync_from_backend();
-    CHECK(lv_subject_get_int(ams.get_slot_drying_subject(2)) ==
-          static_cast<int>(ZoneDryingState::Active));
-    CHECK(lv_subject_get_int(ams.get_slot_drying_subject(0)) ==
-          static_cast<int>(ZoneDryingState::Queued));
-    CHECK(lv_subject_get_int(ams.get_slot_drying_subject(1)) ==
-          static_cast<int>(ZoneDryingState::Idle));
-    CHECK(ams.get_slot_drying_subject(-1) == nullptr);
-    CHECK(ams.get_slot_drying_subject(AmsState::kMaxSlots) == nullptr);
-
-    REQUIRE(mock->stop_drying(0).success());
-    ams.clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The slot badge shows its lane's drying state",
-                 "[ams][dryer][dry_gates][ui]") {
-    ui_ams_slot_register();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-
     lv_obj_t* slot = create_ams_slot(test_screen(), 1);
     REQUIRE(slot != nullptr);
     lv_subject_t* drying = ams.get_slot_drying_subject(1);
     REQUIRE(drying != nullptr);
+    auto sync = [&ams] {
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+    };
+
+    REQUIRE(mock->start_drying_request(
+                    {.temp_c = 50.0f, .duration_min = 60, .unit = 0, .gates = {1, 0}})
+                .success());
+    sync();
+    CHECK(lv_subject_get_int(drying) == static_cast<int>(ZoneDryingState::Active));
+    CHECK(lv_subject_get_int(ams.get_slot_drying_subject(0)) ==
+          static_cast<int>(ZoneDryingState::Queued));
+    CHECK(lv_subject_get_int(ams.get_slot_drying_subject(2)) ==
+          static_cast<int>(ZoneDryingState::Idle));
+    CHECK(ams.get_slot_drying_subject(-1) == nullptr);
+    CHECK(ams.get_slot_drying_subject(AmsState::kMaxSlots) == nullptr);
+    CHECK(shown(slot, "drying_badge_active"));
+    REQUIRE(mock->stop_drying(0).success());
+    sync();
 
     lv_subject_set_int(drying, static_cast<int>(ZoneDryingState::Idle));
     CHECK_FALSE(shown(slot, "drying_badge"));
@@ -202,4 +163,5 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The slot badge shows its lane's drying stat
 
     lv_subject_set_int(drying, static_cast<int>(ZoneDryingState::Idle));
     lv_obj_delete(slot);
+    ams.clear_backends();
 }

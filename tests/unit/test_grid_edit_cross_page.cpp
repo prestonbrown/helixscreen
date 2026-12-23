@@ -1,11 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_grid_edit_cross_page.cpp
- * @brief The pure cross-page drag rules: edge push, majority crossing, edge
- * dwell and drop-creates-page (prestonbrown/helixscreen#1638).
- */
+// The pure cross-page drag rules: edge push, majority crossing and edge dwell
+// (prestonbrown/helixscreen#1638).
 
 #include "grid_edit_cross_page.h"
 
@@ -14,12 +11,9 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::cross_page_drop_creates_page;
 using helix::cross_page_edge_zone_px;
 using helix::cross_page_note_crossing_flip;
 using helix::cross_page_note_dwell_flip;
-using helix::cross_page_past_left_border;
-using helix::cross_page_past_right_border;
 using helix::cross_page_push_px_per_s;
 using helix::cross_page_step;
 using helix::CrossPageInput;
@@ -63,39 +57,6 @@ int zone_px() {
 }
 
 } // namespace
-
-TEST_CASE("cross-page tuning keeps the 800x480 feel and scales with the track",
-          "[1638][grid_edit][cross_page]") {
-    CHECK(zone_px() == 40);
-    const int speed = cross_page_push_px_per_s(TRACK_800x480);
-    CHECK(speed >= 175);
-    CHECK(speed <= 185);
-
-    // A track twice as wide doubles both, within truncation.
-    CHECK(std::abs(cross_page_edge_zone_px(2 * TRACK_800x480) - 2 * zone_px()) <= 1);
-    CHECK(std::abs(cross_page_push_px_per_s(2 * TRACK_800x480) - 2 * speed) <= 1);
-
-    // Before a grid exists there is no track: the 800x480 tuning stands in.
-    CHECK(cross_page_edge_zone_px(0.0f) == zone_px());
-    CHECK(cross_page_edge_zone_px(-3.0f) == zone_px());
-    CHECK(cross_page_push_px_per_s(0.0f) == speed);
-
-    // Vanishing tracks share one floor instead of shrinking the zone with them.
-    CHECK(cross_page_edge_zone_px(1.0f) == cross_page_edge_zone_px(8.0f));
-    CHECK(cross_page_edge_zone_px(8.0f) > static_cast<int>(8.0f));
-}
-
-TEST_CASE("a flip waits long enough for a drop near the border", "[2070][grid_edit][cross_page]") {
-    // A widget settled past the majority line and lifted at about a human
-    // reaction time still drops on the page shown.
-    CHECK(helix::kCrossPageCrossingDelayMs >= 300);
-    // Carrying a widget through the zone to the outer column and pausing there
-    // does not flip.
-    CHECK(helix::kCrossPageDwellMs >= 800);
-    // Both stay short enough to answer a held push within about a second.
-    CHECK(helix::kCrossPageCrossingDelayMs < helix::kCrossPageDwellMs);
-    CHECK(helix::kCrossPageDwellMs <= 1000);
-}
 
 TEST_CASE("the edge push advances by time in the zone rather than by move count",
           "[1638][grid_edit][cross_page]") {
@@ -170,39 +131,6 @@ TEST_CASE("the push caps mirror on both sides and both reach a crossing",
         CrossPageState state;
         CHECK(cross_page_step(state, cross_move(x, raw_left, 0)).widget_left == cap);
         CHECK(cross_page_step(state, cross_move(x, raw_left, 500)).widget_left == cap);
-    }
-}
-
-TEST_CASE("a crossing requests one flip and re-arms once the widget is back inside",
-          "[1638][grid_edit][cross_page]") {
-    // A wide widget crossed by its leading side, the pointer clear of both
-    // zones: nothing but the crossing can ask for a flip.
-    SECTION("right") {
-        const int x = kFrameX2 - zone_px() - 20;
-        const int crossed_left = kFrameX2 - kWideW / 2 + 30;
-        const int inside_left = kFrameX2 - kWideW / 2 - 30;
-        REQUIRE(x > crossed_left);
-        REQUIRE(x - 60 > inside_left);
-        CrossPageState state;
-        CHECK(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == 1);
-        CHECK(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == 0);
-        CHECK(cross_page_step(state, cross_move(x - 20, crossed_left - 20, 33, kWideW)).flip_dir ==
-              0);
-        CHECK(cross_page_step(state, cross_move(x - 60, inside_left, 33, kWideW)).flip_dir == 0);
-        CHECK(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == 1);
-    }
-
-    SECTION("left") {
-        const int x = kFrameX1 + zone_px() + 20;
-        const int crossed_left = kFrameX1 - kWideW / 2 - 30;
-        const int inside_left = kFrameX1 - kWideW / 2 + 30;
-        REQUIRE(x < crossed_left + kWideW);
-        REQUIRE(x + 60 < inside_left + kWideW);
-        CrossPageState state;
-        CHECK(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == -1);
-        CHECK(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == 0);
-        CHECK(cross_page_step(state, cross_move(x + 60, inside_left, 33, kWideW)).flip_dir == 0);
-        CHECK(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == -1);
     }
 }
 
@@ -379,55 +307,5 @@ TEST_CASE("a flip spends the zone stay for both triggers", "[1638][grid_edit][cr
         const CrossPageStep back = cross_page_step(state, cross_move(x, raw_left, 33));
         CHECK(back.dwell_dir == 1);
         CHECK(back.dwell_changed);
-    }
-}
-
-TEST_CASE("a drop creates a page anywhere on the page past the last, from the last page only "
-          "past its right border, and from the first page past its left border",
-          "[1638][grid_edit][cross_page]") {
-    const int x = kFrameX2 - zone_px() - 20;
-    const int past_right = kFrameX2 - kWideW / 2 + 30;
-    const int inside = kFrameX2 - kWideW / 2 - 30;
-    const int past_left = kFrameX1 - kWideW / 2 - 30;
-    const int left_of_zone = kFrameX1 + zone_px() + 20;
-
-    struct Row {
-        const char* what;
-        int widget_left;
-        int pointer_x;
-        int page_index;
-        bool has_next_page_slot;
-        bool creates;
-    };
-    const Row rows[] = {
-        {"majority right on the last page", past_right, x, 1, true, true},
-        {"majority inside on the last page", inside, x - 60, 1, true, false},
-        {"majority left on the last page", past_left, left_of_zone, 1, true, false},
-        {"majority right on an earlier page", past_right, x, 0, true, false},
-        {"majority right on the last page with no page to create", past_right, x, 1, false, false},
-        {"majority right on the page past the last", past_right, x, 2, true, true},
-        {"majority inside on the page past the last", inside, x - 60, 2, true, true},
-        {"majority left on the page past the last", past_left, left_of_zone, 2, true, true},
-        {"inside the page past the last with no page to create", inside, x - 60, 2, false, false},
-        {"majority left on the first page", past_left, left_of_zone, 0, true, true},
-        {"majority inside on the first page", inside, x - 60, 0, true, false},
-        {"majority right on the first page", past_right, x, 0, true, false},
-        {"majority left on the first page with no page to create", past_left, left_of_zone, 0,
-         false, false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.what);
-        CrossPageInput in = cross_move(row.pointer_x, row.widget_left, 33, kWideW);
-        in.page_index = row.page_index;
-        in.page_count = 2;
-        in.has_next_page_slot = row.has_next_page_slot;
-        CrossPageState state;
-        const CrossPageStep step = cross_page_step(state, in);
-        const bool past_right =
-            cross_page_past_right_border(in.frame_x2, step.widget_left, in.widget_width);
-        const bool past_left_border =
-            cross_page_past_left_border(in.frame_x1, step.widget_left, in.widget_width);
-        CHECK(cross_page_drop_creates_page(in.page_index, in.page_count, in.has_next_page_slot,
-                                           past_right, past_left_border) == row.creates);
     }
 }

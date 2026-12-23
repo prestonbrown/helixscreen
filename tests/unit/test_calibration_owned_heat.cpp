@@ -21,7 +21,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::CalibrationOwnedHeat;
-using helix::owned_heat_may_clear;
 using json = nlohmann::json;
 
 namespace {
@@ -58,15 +57,6 @@ class OwnedHeatFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE("owned heat may be cleared only while it is still the run's", "[heater_hold]") {
-    CHECK(owned_heat_may_clear(60, 60, false));
-    CHECK(owned_heat_may_clear(60, 0, false));  // our send, unreported yet
-    CHECK(owned_heat_may_clear(0, 200, false)); // firmware chose the target
-    CHECK_FALSE(owned_heat_may_clear(60, 80, false));
-    CHECK_FALSE(owned_heat_may_clear(60, 60, true));
-    CHECK_FALSE(owned_heat_may_clear(0, 0, true));
-}
 
 TEST_CASE_METHOD(OwnedHeatFixture, "owned heat holds only what it will clear", "[heater_hold]") {
     REQUIRE_FALSE(heat.held());

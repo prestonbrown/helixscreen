@@ -9,59 +9,39 @@
 
 #include "../catch_amalgamated.hpp"
 
-// A caller that computes a default into the buffer and then registers the subject
-// passes the buffer as its own initial value. snprintf() with overlapping source and
-// destination is undefined behaviour and empties the buffer on glibc, so the seeded
-// default is lost and the widget renders blank. The wizard's Moonraker host/port
-// fields did exactly that: the localhost default was resolved correctly, then
-// discarded, which also suppressed the localhost auto-probe that keys off it.
+// A caller that computes a default into the buffer and then registers the subject passes the
+// buffer as its own initial value. snprintf() with overlapping source and destination is
+// undefined behavior and empties the buffer on glibc, so the widget would render blank.
 //
 // Each published subject lives on the stack, so a SubjectManager declared after it
 // withdraws its name and debug-registry entry before the storage goes away.
-TEST_CASE_METHOD(LVGLTestFixture, "string subject keeps a pre-seeded buffer",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "string subject keeps a pre-seeded buffer and adopts a distinct initial value",
                  "[subjects][registry]") {
-    helix::Subject subject;
+    helix::Subject seeded;
+    helix::Subject distinct;
+    helix::Subject sized;
     char buffer[32];
+    char other[32];
+    std::array<char, 32> array{};
+    SubjectManager manager;
 
     snprintf(buffer, sizeof(buffer), "127.0.0.1");
-    SubjectManager manager;
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(subject, buffer, buffer, "seed_self_ref");
-    manager.register_subject(&subject, "seed_self_ref");
+    UI_SUBJECT_INIT_AND_REGISTER_STRING(seeded, buffer, buffer, "seed_self_ref");
+    manager.register_subject(&seeded, "seed_self_ref");
+    CHECK(std::string(lv_subject_get_string(&seeded)) == "127.0.0.1");
 
-    CHECK(std::string(buffer) == "127.0.0.1");
-    CHECK(std::string(lv_subject_get_string(&subject)) == "127.0.0.1");
-}
+    snprintf(other, sizeof(other), "stale");
+    UI_SUBJECT_INIT_AND_REGISTER_STRING(distinct, other, "fresh", "seed_distinct");
+    manager.register_subject(&distinct, "seed_distinct");
+    CHECK(std::string(lv_subject_get_string(&distinct)) == "fresh");
 
-// The ordinary case must keep working: a distinct initial value overwrites whatever
-// the buffer happened to hold.
-TEST_CASE_METHOD(LVGLTestFixture, "string subject adopts a distinct initial value",
-                 "[subjects][registry]") {
-    helix::Subject subject;
-    char buffer[32];
-
-    snprintf(buffer, sizeof(buffer), "stale");
-    SubjectManager manager;
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(subject, buffer, "fresh", "seed_distinct");
-    manager.register_subject(&subject, "seed_distinct");
-
-    CHECK(std::string(buffer) == "fresh");
-    CHECK(std::string(lv_subject_get_string(&subject)) == "fresh");
-}
-
-// Same two cases for the explicit-size variant used with std::array-backed buffers.
-TEST_CASE_METHOD(LVGLTestFixture, "sized string subject keeps a pre-seeded buffer",
-                 "[subjects][registry]") {
-    helix::Subject subject;
-    std::array<char, 32> buffer{};
-    SubjectManager manager;
-
-    snprintf(buffer.data(), buffer.size(), "7125");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING_N(subject, buffer.data(), buffer.size(), buffer.data(),
+    // The explicit-size macro for std::array-backed buffers has its own guard.
+    snprintf(array.data(), array.size(), "7125");
+    UI_SUBJECT_INIT_AND_REGISTER_STRING_N(sized, array.data(), array.size(), array.data(),
                                           "seed_self_ref_n");
-    manager.register_subject(&subject, "seed_self_ref_n");
-
-    CHECK(std::string(buffer.data()) == "7125");
-    CHECK(std::string(lv_subject_get_string(&subject)) == "7125");
+    manager.register_subject(&sized, "seed_self_ref_n");
+    CHECK(std::string(lv_subject_get_string(&sized)) == "7125");
 }
 
 namespace {

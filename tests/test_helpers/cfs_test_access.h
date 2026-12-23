@@ -54,10 +54,6 @@ class CfsTestAccess {
         // wrote only this map would leave the lane reading empty.
         helix::test::file_override_as_lane_records(b, slot_index, ovr);
     }
-    static void erase_override(helix::printer::AmsBackendCfs& b, int slot_index) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.overrides_.erase(slot_index);
-    }
     static std::optional<helix::ams::FilamentSlotOverride>
     get_override(const helix::printer::AmsBackendCfs& b, int slot_index) {
         std::lock_guard<std::mutex> lock(b.mutex_);
@@ -149,11 +145,6 @@ class CfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.system_info_.current_slot = slot;
     }
-    static void set_last_rfid_uid(helix::printer::AmsBackendCfs& b, int slot_index,
-                                  const std::string& uid) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.rfid_tracker_.observe(slot_index, uid);
-    }
     static void set_macro_variant_k1(helix::printer::AmsBackendCfs& b) {
         b.macro_variant_ = helix::printer::CfsMacroVariant::K1;
     }
@@ -199,17 +190,6 @@ class CfsTestAccess {
     static AmsError call_dispatch_action_script(helix::printer::AmsBackendCfs& b,
                                                 std::string gcode) {
         return b.dispatch_action_script(std::move(gcode));
-    }
-
-    /// Send @p gcode through the base dispatcher's caller-policy branch (the
-    /// one CFS takes: an on_error, silent=false) with a caller-chosen
-    /// on_complete, so a test can watch where and when completion runs.
-    static AmsError dispatch_with_completion(helix::printer::AmsBackendCfs& b, std::string gcode,
-                                             helix::SharedCallback<void()> on_complete) {
-        return b.ensure_homed_then(
-            std::move(gcode), std::move(on_complete), [](const MoonrakerError&) {},
-            IMoonrakerAPI::kAmsOperationTimeoutMs,
-            /*skip_homing=*/true, /*silent=*/false);
     }
 
     /// Put the backend in the state dispatch leaves it in: action set, phase
@@ -264,13 +244,6 @@ class CfsTestAccess {
     /// callback body, without its unwind sends).
     static void fail_action(helix::printer::AmsBackendCfs& b, const MoonrakerError& err) {
         b.abort_action_state(err);
-    }
-
-    /// Run the real on_started (declaration restore + initial query; the
-    /// Moonraker query itself is null-guarded in test constructions).
-    /// on_started() with the store's first read left unlanded on the queue.
-    static void call_on_started_unread(helix::printer::AmsBackendCfs& b) {
-        b.on_started();
     }
 
     static void call_on_started(helix::printer::AmsBackendCfs& b) {

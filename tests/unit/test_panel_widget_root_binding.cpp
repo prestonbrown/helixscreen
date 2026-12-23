@@ -38,33 +38,26 @@ struct RootSpy : PanelWidget {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "PanelWidget binds the root around attach and detach",
-                 "[panel_widget][root_binding]") {
-    RootSpy w;
-    lv_obj_t* a = lv_obj_create(test_screen());
-
-    w.attach_tile(a, test_screen());
-    CHECK(w.root() == a);
-    CHECK(w.root_in_attach == a);
-    CHECK(w.user_data_in_attach == &w);
-    CHECK(lv_obj_get_user_data(a) == &w);
-
-    w.detach_tile();
-    CHECK(w.user_data_in_detach == &w);
-    CHECK(w.root() == nullptr);
-    CHECK(lv_obj_get_user_data(a) == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PanelWidget rebinds a recycled instance to the new root",
+TEST_CASE_METHOD(LVGLTestFixture, "PanelWidget binds each root it is given and announces sizes",
                  "[panel_widget][root_binding]") {
     RootSpy w;
     lv_obj_t* a = lv_obj_create(test_screen());
     lv_obj_t* b = lv_obj_create(test_screen());
 
     w.attach_tile(a, test_screen());
-    w.detach_tile();
-    w.attach_tile(b, test_screen());
+    CHECK(w.root() == a);
+    CHECK(w.root_in_attach == a);
+    CHECK(w.user_data_in_attach == &w);
+    w.notify_size_changed(2, 2, 123, 45);
+    CHECK(w.sizes == 1);
+    CHECK(w.last_w == 123);
 
+    w.detach_tile();
+    CHECK(w.user_data_in_detach == &w);
+    CHECK(w.root() == nullptr);
+    CHECK(lv_obj_get_user_data(a) == nullptr);
+
+    w.attach_tile(b, test_screen()); // recycled onto a new root
     CHECK(w.attaches == 2);
     CHECK(w.user_data_in_attach == &w);
     CHECK(lv_obj_get_user_data(b) == &w);
@@ -82,15 +75,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "PanelWidget root survives a raw tree delete b
     CHECK(w.root() == nullptr);
     w.detach_tile(); // must not touch the freed object
     CHECK(w.root() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PanelWidget size announcements reach a bound widget",
-                 "[panel_widget][root_binding]") {
-    RootSpy w;
-    lv_obj_t* a = lv_obj_create(test_screen());
-    w.attach_tile(a, test_screen());
-    w.notify_size_changed(2, 2, 123, 45);
-    CHECK(w.sizes == 1);
-    CHECK(w.last_w == 123);
-    w.detach_tile();
 }

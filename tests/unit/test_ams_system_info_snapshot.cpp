@@ -122,10 +122,6 @@ struct BigFleet : SnapshotFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SnapshotFixture, "AMS sync: a slot change costs one backend read", "[ams][1777]") {
-    CHECK(sync_a_change() == 1);
-}
-
 TEST_CASE_METHOD(SnapshotFixture, "AMS system_info: one reading until the backend changes",
                  "[ams][1777]") {
     auto& ams = AmsState::instance();
@@ -210,47 +206,5 @@ TEST_CASE_METHOD(SnapshotFixture, "AMS sync: the mini status reads nothing more"
     drain();
 
     CHECK(sync_a_change() == 1);
-    lv_obj_delete(w);
-}
-
-TEST_CASE_METHOD(BigFleet, "AMS slots_version observers: cost per synced change bench",
-                 "[.][bench][ams][1777]") {
-    // The per-bump work of the mini status, the print-select detail view (three
-    // collect_available_slots) and the print-status preview (routed_tool_colors).
-    auto& ams = AmsState::instance();
-    ui_ams_mini_status_init();
-    lv_obj_t* w = ui_ams_mini_status_create(test_screen(), 60);
-    ui_ams_mini_status_set_width(w, 260);
-    drain();
-    int listener = 0;
-    ObserverGuard guard = helix::ui::observe<int>(
-        ams.get_slots_version_subject(), &listener,
-        [](int*, int) {
-            auto& state = AmsState::instance();
-            for (int i = 0; i < 3; ++i)
-                (void)state.collect_available_slots();
-            (void)state.routed_tool_colors();
-        },
-        ams.get_subjects_lifetime());
-
-    constexpr int kRuns = 1000;
-    const auto c0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < kRuns; ++i)
-        (void)mock->get_system_info();
-    const auto c1 = std::chrono::steady_clock::now();
-    const double copy_us = std::chrono::duration<double, std::micro>(c1 - c0).count() / kRuns;
-    WARN("BENCH one system info copy, 12x4 fleet: " << copy_us << " us");
-
-    for (int i = 0; i < 50; ++i)
-        sync_a_change();
-    const int reads = mock->reads;
-    const auto t0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < kRuns; ++i)
-        sync_a_change();
-    const auto t1 = std::chrono::steady_clock::now();
-    const double us = std::chrono::duration<double, std::micro>(t1 - t0).count() / kRuns;
-    WARN("BENCH synced change, 12x4 fleet: " << us << " us/tick, backend reads/tick "
-                                             << (mock->reads - reads) / double(kRuns));
-    guard.reset();
     lv_obj_delete(w);
 }

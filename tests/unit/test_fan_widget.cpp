@@ -30,39 +30,31 @@ std::string name_shown(PanelWidgetHarness<FanWidget>& tile) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A fan tile takes its name from the fan list once the printer reports its fans",
+TEST_CASE_METHOD(LVGLUITestFixture, "A fan tile takes its name from the fan list",
                  "[panel_widget][fan_widget][2204]") {
     ScopedRuntimeConfig runtime_config;
     get_runtime_config()->test_mode = true;
     PanelWidgetManager::instance().init_widget_subjects();
     auto& fans = get_printer_state().fan_state();
     REQUIRE(fans.get_fans().empty());
+    const HarnessConfig config{nlohmann::json{{"fan", "fan_generic exhaust_fan"}}};
 
     // The saved layout names the Klipper object, and no fan is known yet.
-    PanelWidgetHarness<FanWidget> tile(
-        test_screen(), HarnessConfig{nlohmann::json{{"fan", "fan_generic exhaust_fan"}}}, "fan");
-    CHECK(name_shown(tile) == "fan_generic exhaust_fan");
+    PanelWidgetHarness<FanWidget> early(test_screen(), config, "fan");
+    CHECK(name_shown(early) == "fan_generic exhaust_fan");
 
     fans.init_fans({"fan", "fan_generic exhaust_fan"});
     helix::ui::UpdateQueue::instance().drain();
-
-    // The setup reached the list: the fan is there under its own name.
     REQUIRE(fans.get_fans().size() == 2);
-    CHECK(name_shown(tile) == "Exhaust Fan");
-}
+    CHECK(name_shown(early) == "Exhaust Fan");
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A fan tile attached after the fans are known shows the fan's name at once",
-                 "[panel_widget][fan_widget][2204]") {
-    ScopedRuntimeConfig runtime_config;
-    get_runtime_config()->test_mode = true;
-    PanelWidgetManager::instance().init_widget_subjects();
-    auto& fans = get_printer_state().fan_state();
-    fans.init_fans({"fan", "fan_generic exhaust_fan"});
+    // A tile attached now shows the name at once.
+    PanelWidgetHarness<FanWidget> late(test_screen(), config, "fan");
+    CHECK(name_shown(late) == "Exhaust Fan");
 
-    PanelWidgetHarness<FanWidget> tile(
-        test_screen(), HarnessConfig{nlohmann::json{{"fan", "fan_generic exhaust_fan"}}}, "fan");
-
-    CHECK(name_shown(tile) == "Exhaust Fan");
+    // Configuring it offers every fan.
+    late.widget().on_edit_configure();
+    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "fan_list");
+    REQUIRE(list != nullptr);
+    CHECK(lv_obj_get_child_count(list) == 2);
 }

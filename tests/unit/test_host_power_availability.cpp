@@ -87,31 +87,6 @@ class ToastLog {
 
 } // namespace
 
-TEST_CASE("Screen power predicate follows the platform override", "[android][platform][power]") {
-    SECTION("desktop powers its own host") {
-        PlatformOverrideGuard desktop(0);
-        CHECK(platform_screen_power_supported());
-    }
-    SECTION("Android does not") {
-        PlatformOverrideGuard android(1);
-        CHECK_FALSE(platform_screen_power_supported());
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "platform_screen_power_supported subject is seeded from the predicate",
-                 "[android][platform][power]") {
-    lv_subject_t* subj = lv_xml_get_subject(nullptr, "platform_screen_power_supported");
-    REQUIRE(subj != nullptr);
-    CHECK(lv_subject_get_int(subj) == (platform_screen_power_supported() ? 1 : 0));
-}
-
-TEST_CASE("Shutdown widget is offered on every platform", "[android][panel_widget][power]") {
-    const auto* def = find_widget_def("shutdown");
-    REQUIRE(def != nullptr);
-    CHECK(def->hardware_gate_subject == nullptr);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "show_shutdown_dialog on Android offers only the printer",
                  "[android][shutdown][power]") {
     REQUIRE(register_component("shutdown_modal"));

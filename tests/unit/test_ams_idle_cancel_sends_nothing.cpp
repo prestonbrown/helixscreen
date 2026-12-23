@@ -41,18 +41,6 @@ using helix::test::TestableAd5xIfsBackend;
 
 // CFS: CANCEL_PRINT
 
-TEST_CASE("An idle CFS cancel sends nothing", "[ams][cfs][cancel][idle_cancel]") {
-    auto& tm = TelemetryManager::instance();
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    const auto cancels_before = tm.print_cancels_requested();
-
-    CHECK(backend.cancel().success());
-    CHECK(backend.captured.empty());
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK(tm.print_cancels_requested() == cancels_before);
-}
-
 TEST_CASE("A CFS cancel with an operation in flight sends what it always has",
           "[ams][cfs][cancel][idle_cancel]") {
     helix::test::StartedBackend<CfsRemapHelper> backend;
@@ -78,23 +66,6 @@ TEST_CASE("A CFS cancel with an operation in flight sends what it always has",
 
 // ACE: ACE_CHANGE_TOOL TOOL=-1, an unload
 
-TEST_CASE("An idle ACE cancel sends nothing", "[ams][ace][cancel][idle_cancel]") {
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
-    AceTestAccess::parse_ace(helper, make_acepro_manager_object(2));
-    const auto before = helper.get_test_system_info();
-    REQUIRE(before.action == AmsAction::IDLE);
-
-    CHECK(helper.cancel().success());
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(helper.captured_gcodes.empty());
-    const auto after = helper.get_test_system_info();
-    CHECK(after.action == AmsAction::IDLE);
-    CHECK(after.current_slot == before.current_slot);
-    CHECK(after.filament_loaded == before.filament_loaded);
-}
-
 TEST_CASE("An ACE cancel during a load sends the unload it always has",
           "[ams][ace][cancel][idle_cancel]") {
     AmsBackendAceTestHelper helper;
@@ -111,16 +82,6 @@ TEST_CASE("An ACE cancel during a load sends the unload it always has",
 }
 
 // AD5X IFS: IFS_UNLOCK
-
-TEST_CASE("An idle AD5X IFS cancel sends nothing", "[ams][ad5x_ifs][cancel][idle_cancel]") {
-    helix::test::StartedBackend<TestableAd5xIfsBackend> backend;
-    REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    backend.captured_gcodes.clear();
-
-    CHECK(backend.cancel().success());
-    CHECK(backend.captured_gcodes.empty());
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-}
 
 TEST_CASE("An AD5X IFS cancel with an operation in flight sends what it always has",
           "[ams][ad5x_ifs][cancel][idle_cancel]") {

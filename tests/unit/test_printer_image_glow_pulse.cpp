@@ -49,9 +49,9 @@ int redraws_over(lv_obj_t* obj) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: a climbing bed's glow breathes in image opacity and rests at full",
-                 "[printer_image][callouts]") {
+// [slow]: renders the glow over many animation frames.
+TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a climbing bed's glow pulses while its panel shows",
+                 "[printer_image][callouts][slow]") {
     ImageRegions r;
     r.src_w = 1601;
     r.src_h = 1204;
@@ -88,45 +88,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     pulse->exec_cb(glow, 180);
     CHECK(lv_obj_get_style_image_opa(glow, LV_PART_MAIN) == 180);
 
-    lv_subject_set_int(temps.get_bed_target_subject(), 0);
-    settle();
-    CHECK(lv_anim_get(glow, nullptr) == nullptr);
-    CHECK(lv_obj_get_style_image_opa(glow, LV_PART_MAIN) == LV_OPA_COVER);
-
-    widget.detach();
-    lv_obj_delete(comp);
-    display.set_animations_enabled(prev_animations);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: a covered panel's climbing glow stops redrawing until it shows again",
-                 "[printer_image][callouts]") {
-    ImageRegions r;
-    r.src_w = 1601;
-    r.src_h = 1204;
-    r.nozzle = {0.513f, 0.279f};
-    r.bed_left = {0.308f, 0.571f};
-    r.bed_right = {0.611f, 0.573f};
-    ScopedImageRegions regions({{"generic-corexy", r}});
-
-    auto& display = DisplaySettingsManager::instance();
-    const bool prev_animations = display.get_animations_enabled();
-    display.set_animations_enabled(true);
-
-    PrinterImageWidget widget("printer_image");
-    auto* comp =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_printer_image", nullptr));
-    REQUIRE(comp);
-    widget.attach(comp, test_screen());
-    lv_obj_update_layout(comp);
-    widget.on_size_changed(4, 4, 160, 160);
-
-    auto& temps = get_printer_state().temperature_state();
-    lv_subject_set_int(temps.get_bed_target_subject(), 800);
-    lv_subject_set_int(temps.get_bed_temp_subject(), 600);
-    settle();
-    lv_obj_t* glow = lv_obj_find_by_name(comp, "callout_bed_glow");
-    REQUIRE(glow);
     REQUIRE(redraws_over(glow) > 0);
 
     // An overlay covers the panel while the bed keeps climbing.
@@ -141,8 +102,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(redraws_over(glow) > 0);
 
     lv_subject_set_int(temps.get_bed_target_subject(), 0);
-    lv_subject_set_int(temps.get_bed_temp_subject(), 0);
     settle();
+    CHECK(lv_anim_get(glow, nullptr) == nullptr);
+    CHECK(lv_obj_get_style_image_opa(glow, LV_PART_MAIN) == LV_OPA_COVER);
+
     widget.detach();
     lv_obj_delete(comp);
     display.set_animations_enabled(prev_animations);

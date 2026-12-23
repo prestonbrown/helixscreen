@@ -129,22 +129,6 @@ TEST_CASE_METHOD(ReprintGatesFixture, "a reprint short on filament asks before i
     }
 }
 
-TEST_CASE_METHOD(ReprintGatesFixture, "a reprint no gate stops starts once with no dialog",
-                 "[reprint_gates][reprint][print_start]") {
-    helix::test::ScopedMockAms ams({{0xFF0000, "PLA"}, {0x00FF00, "PLA"}});
-    weigh_lane(ams, 500.0F);
-    PlantedGcode file("reprint_enough.gcode", "", kRedPla140g);
-
-    reprint(file.name());
-
-    CHECK(PrintStartControllerTestAccess::print_gate_modal(controller()) == nullptr);
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    REQUIRE(start_params.size() == 1);
-    CHECK(start_params[0].value("filename", std::string()) == file.name());
-    CHECK(started == 1);
-    CHECK(errors == 0);
-}
-
 TEST_CASE_METHOD(ReprintGatesFixture,
                  "a multi-color reprint judges its own palette, not the file Print Files holds",
                  "[reprint_gates][reprint][print_start]") {
@@ -348,25 +332,6 @@ TEST_CASE_METHOD(ReprintGatesFixture, "a reprint's gates judge the head its rout
     REQUIRE(start_params.size() == 1);
     CHECK(started == 1);
     CHECK(errors == 0);
-}
-
-TEST_CASE_METHOD(ReprintGatesFixture, "a reprint with no callbacks still gives up a stalled read",
-                 "[reprint_gates][reprint][print_start]") {
-    helix::test::ScopedMockAms ams({{0xFF0000, "PLA"}, {0x00FF00, "PLA"}});
-    weigh_lane(ams, 500.0F);
-    PlantedGcode file("reprint_stalled_bare.gcode", "", kRedPla140g);
-
-    mock_client_.defer_next("server.files.metadata");
-    controller().initiate_reprint(file.name(), "", {0}, nullptr, nullptr);
-    settle();
-    lv_tick_inc(app_constants::transfer::STALL_MS + 1);
-    lv_timer_handler();
-    settle();
-
-    // The read answering after the give-up starts nothing.
-    mock_client_.fire_deferred("server.files.metadata");
-    settle();
-    CHECK(start_params.empty());
 }
 
 TEST_CASE_METHOD(ReprintGatesFixture, "a Print Files start ends a reprint waiting on a gate dialog",

@@ -215,17 +215,6 @@ void ui_ams_slot_move_badge_to_layer(lv_obj_t* obj, lv_obj_t* badge_layer, int32
  */
 void ui_ams_slot_set_pulsing(lv_obj_t* obj, bool pulsing);
 
-/**
- * @brief Forcibly clear the highlight ring on a slot
- *
- * Removes the border highlight and blocks automatic re-highlighting until
- * set_pulsing() is called. Use this during swap operations where the slot
- * being unloaded should lose its highlight but NOT pulse.
- *
- * @param obj The ams_slot widget
- */
-void ui_ams_slot_clear_highlight(lv_obj_t* obj);
-
 #ifdef __cplusplus
 }
 #endif

@@ -79,12 +79,14 @@ p=$(cat "$DEV/svc.pid" 2>/dev/null)
 i=0; while [ -e "$DEV/proc/$p" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
 # The runner and the printer-side call that is stopping the service both die here.
 if [ -n "${FAKE_KILL_AT_STOP:-}" ]; then
-    kill -9 "$(cat "$RUNNER_PID")"
+    runner=$(cat "$RUNNER_PID")
+    call=""
     p=$$
-    while [ "$p" -gt 1 ]; do
-        if tr '\000' ' ' <"/proc/$p/cmdline" | grep -q stoparm; then kill -9 "$p"; break; fi
+    while [ "$p" -gt 1 ] && [ "$p" != "$runner" ]; do
+        ! tr '\000' ' ' <"/proc/$p/cmdline" | grep -q stoparm || call="$call $p"
         p=$(sed 's/.*) //' "/proc/$p/stat" | awk '{ print $2 }')
     done
+    kill -9 "$runner" $call
 fi
 SH
     chmod +x "$FIX/fakeapp" "$DEV/svc/start" "$DEV/svc/stop"

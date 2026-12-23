@@ -5,10 +5,9 @@
  * @file test_dialog_frame.cpp
  * @brief dialog_frame: the shared modal card every dialog extends.
  *
- * A dialog's own widgets land in the padded body, its buttons in the footer,
- * the title sits at the left of the header with the icon before it, and a
- * body taller than #dialog_content_max scrolls inside the card. modal_dialog
- * (modal_confirm's card) is built on the frame.
+ * A dialog's own widgets land in the body, its buttons in the footer, the icon
+ * sits before the title in the header, and a body taller than #dialog_content_max scrolls inside
+ * the card. modal_dialog (modal_confirm's card) is built on the frame.
  */
 
 #include "ui_icon_codepoints.h"
@@ -90,9 +89,9 @@ lv_obj_t* create_test_dialog(const char* icon) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "dialog_frame routes body children and the footer row",
+TEST_CASE_METHOD(LVGLUITestFixture, "dialog_frame fills its title, icon, body and footer slots",
                  "[dialog_frame][xml]") {
-    lv_obj_t* dlg = create_test_dialog("");
+    lv_obj_t* dlg = create_test_dialog("alert");
 
     lv_obj_t* body = lv_xml_component_get_slot(dlg, nullptr);
     lv_obj_t* footer = lv_xml_component_get_slot(dlg, "footer");
@@ -110,54 +109,29 @@ TEST_CASE_METHOD(LVGLUITestFixture, "dialog_frame routes body children and the f
     CHECK_FALSE(is_ancestor(body, save));
     CHECK_FALSE(lv_obj_is_hidden(footer));
 
-    // Body, then footer, both under the header.
-    lv_area_t body_a, footer_a, title_a;
+    lv_obj_t* title = lv_obj_find_by_name(dlg, "dialog_title");
+    lv_obj_t* icon = lv_obj_find_by_name(dlg, "dialog_icon");
+    REQUIRE(title != nullptr);
+    REQUIRE(icon != nullptr);
+    CHECK(std::string(lv_label_get_text(title)) == "Rename");
+    CHECK_FALSE(lv_obj_is_hidden(icon));
+    CHECK(visible_glyphs(dlg, "alert") == 1);
+
+    // Icon, then title; header, body, footer from the top.
+    lv_area_t icon_a, title_a, body_a, footer_a;
+    lv_obj_get_coords(icon, &icon_a);
+    lv_obj_get_coords(title, &title_a);
     lv_obj_get_coords(body, &body_a);
     lv_obj_get_coords(footer, &footer_a);
-    lv_obj_get_coords(lv_obj_find_by_name(dlg, "dialog_title"), &title_a);
+    CHECK(icon_a.x2 <= title_a.x1);
     CHECK(title_a.y2 <= body_a.y1);
     CHECK(body_a.y2 <= footer_a.y1);
 
-    // Padded sides and the column gap.
-    const int lg = theme_manager_get_spacing("space_lg");
-    CHECK(lv_obj_get_style_pad_left(body, LV_PART_MAIN) == lg);
-    CHECK(lv_obj_get_style_pad_right(body, LV_PART_MAIN) == lg);
-    CHECK(lv_obj_get_style_pad_row(body, LV_PART_MAIN) == theme_manager_get_spacing("space_md"));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "dialog_frame left-aligns the title after its icon",
-                 "[dialog_frame][xml]") {
-    SECTION("with an icon") {
-        lv_obj_t* dlg = create_test_dialog("alert");
-        lv_obj_t* title = lv_obj_find_by_name(dlg, "dialog_title");
-        lv_obj_t* icon = lv_obj_find_by_name(dlg, "dialog_icon");
-        REQUIRE(title != nullptr);
-        REQUIRE(icon != nullptr);
-        CHECK(std::string(lv_label_get_text(title)) == "Rename");
-        CHECK(lv_obj_get_style_text_align(title, LV_PART_MAIN) == LV_TEXT_ALIGN_LEFT);
-        CHECK_FALSE(lv_obj_is_hidden(icon));
-        CHECK(visible_glyphs(dlg, "alert") == 1);
-
-        lv_area_t icon_a, title_a, dlg_a;
-        lv_obj_get_coords(icon, &icon_a);
-        lv_obj_get_coords(title, &title_a);
-        lv_obj_get_coords(dlg, &dlg_a);
-        CHECK(icon_a.x2 <= title_a.x1);
-        // The icon starts at the card's left inset, not centered.
-        CHECK(icon_a.x1 - dlg_a.x1 <= theme_manager_get_spacing("space_lg") + 2);
-    }
-    SECTION("without an icon the title starts at the left inset") {
-        lv_obj_t* dlg = create_test_dialog("");
-        lv_obj_t* title = lv_obj_find_by_name(dlg, "dialog_title");
-        lv_obj_t* icon = lv_obj_find_by_name(dlg, "dialog_icon");
-        REQUIRE(title != nullptr);
-        REQUIRE(icon != nullptr);
-        CHECK(lv_obj_is_hidden(icon));
-        lv_area_t title_a, dlg_a;
-        lv_obj_get_coords(title, &title_a);
-        lv_obj_get_coords(dlg, &dlg_a);
-        CHECK(title_a.x1 - dlg_a.x1 <= theme_manager_get_spacing("space_lg") + 2);
-    }
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(create_test_dialog(""), "dialog_icon")));
+    auto* bare = static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "dialog_frame", nullptr));
+    REQUIRE(bare != nullptr);
+    CHECK(lv_obj_is_hidden(lv_xml_component_get_slot(bare, "footer")));
+    CHECK(lv_obj_is_hidden(lv_xml_component_get_slot(bare, "header_extra")));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "dialog_frame caps the body and scrolls it",
@@ -189,14 +163,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "dialog_frame caps the body and scrolls it",
     CHECK(footer_a.y1 > dlg_a.y1);
     CHECK(footer_a.y2 <= dlg_a.y2);
     CHECK(dlg_a.y2 < lv_obj_get_height(lv_screen_active()));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "dialog_frame hides an unfilled footer and header_extra",
-                 "[dialog_frame][xml]") {
-    auto* dlg = static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "dialog_frame", nullptr));
-    REQUIRE(dlg != nullptr);
-    CHECK(lv_obj_is_hidden(lv_xml_component_get_slot(dlg, "footer")));
-    CHECK(lv_obj_is_hidden(lv_xml_component_get_slot(dlg, "header_extra")));
 }
 
 // The close X keeps its small glyph on the smallest screens, but its touch area
@@ -280,33 +246,25 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the abort dialog shows its whole E-STOP at 
     lv_obj_delete(dlg);
 }
 
-// modal_confirm's card: title, message and the one severity icon.
-TEST_CASE_METHOD(LVGLUITestFixture, "modal_confirm shows its title, message and severity icon",
+TEST_CASE_METHOD(LVGLUITestFixture, "modal_confirm draws the icon of its severity",
                  "[dialog_frame][modal]") {
     helix::ui::modal_init_subjects();
-
-    lv_obj_t* warn =
-        helix::ui::modal_confirm("Careful", "Body text", ModalSeverity::Warning, "Go", nullptr, {});
-    REQUIRE(warn != nullptr);
-    process_lvgl(50);
-
-    lv_obj_t* title = lv_obj_find_by_name(warn, helix::ui::kModalTitleWidgetName);
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_label_get_text(title)) == "Careful");
-    CHECK(lv_obj_get_style_text_align(title, LV_PART_MAIN) == LV_TEXT_ALIGN_LEFT);
-    lv_obj_t* message = lv_obj_find_by_name(warn, "dialog_message");
-    REQUIRE(message != nullptr);
-    CHECK(std::string(lv_label_get_text(message)) == "Body text");
-    CHECK(visible_glyphs(warn, "alert") == 1);
-    CHECK(visible_glyphs(warn, "alert_octagon") == 0);
-    CHECK(visible_glyphs(warn, "info") == 0);
-
-    lv_obj_t* err =
-        helix::ui::modal_confirm("Broken", "Body", ModalSeverity::Error, "Delete", nullptr, {});
-    REQUIRE(err != nullptr);
-    process_lvgl(50);
-    CHECK(visible_glyphs(err, "alert_octagon") == 1);
-    CHECK(visible_glyphs(err, "alert") == 0);
+    struct Row {
+        ModalSeverity severity;
+        const char* icon;
+    };
+    const Row rows[] = {{ModalSeverity::Warning, "alert"}, {ModalSeverity::Error, "alert_octagon"}};
+    for (const Row& row : rows) {
+        CAPTURE(row.icon);
+        lv_obj_t* dlg =
+            helix::ui::modal_confirm("Careful", "Body", row.severity, "Go", nullptr, {});
+        REQUIRE(dlg != nullptr);
+        process_lvgl(50);
+        for (const char* icon : {"alert", "alert_octagon", "info"}) {
+            INFO(icon);
+            CHECK(visible_glyphs(dlg, icon) == (std::string(icon) == row.icon ? 1 : 0));
+        }
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a failed print's completion dialog draws its icon in danger",

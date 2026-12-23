@@ -135,19 +135,14 @@ TEST_CASE("Inventory: what goes missing warns, by state", "[inventory]") {
     SECTION("Re-pointing the role settles a Seen object") {
         const auto items = inv.classify({}, {}, PrinterDiscovery{});
         CHECK(find_item(items, "heater_fan hotend_fan") == nullptr);
+        inv.record_discovery({{"heater_fan hotend_fan", Kind::Fan}}, {});
+        CHECK(inv.stored("heater_fan hotend_fan") == Stored::Acknowledged);
     }
 
     SECTION("An object that comes back stops warning") {
         const auto items = inv.classify({{"neopixel lights", Kind::Led}}, {}, PrinterDiscovery{});
         CHECK_FALSE(find_item(items, "neopixel lights")->missing());
     }
-}
-
-TEST_CASE("Inventory: a Seen object whose role is dropped becomes Acknowledged", "[inventory]") {
-    Inventory inv;
-    inv.set("fan_generic aux", Stored::Seen);
-    inv.record_discovery({{"fan_generic aux", Kind::Fan}}, {});
-    CHECK(inv.stored("fan_generic aux") == Stored::Acknowledged);
 }
 
 TEST_CASE("Inventory: the missing notice gate hands each name out once per boot", "[inventory]") {

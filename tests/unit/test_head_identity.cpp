@@ -53,72 +53,6 @@ struct ToolStateFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("A head that is its own tool is named and numbered as that tool", "[head-identity]") {
-    // klipper-toolchanger, a U1, MedusaHC, INDX: every tool is a head, and the
-    // head's labels are the tool's, letter for letter.
-    std::vector<ToolInfo> tools = {tool_on(0, "extruder"), tool_on(1, "extruder1"),
-                                   tool_on(2, "extruder2"), tool_on(3, "extruder3")};
-    tools[1].name = "Left";
-    for (const bool shared : {false, true}) {
-        const auto heads = helix::physical_heads(tools, shared);
-        REQUIRE(heads.size() == tools.size());
-        for (int i = 0; i < static_cast<int>(heads.size()); ++i) {
-            CAPTURE(shared, i);
-            const HeadIdentity head = helix::head_identity(tools, heads, i, 2, false);
-            CHECK(head.name == tools[static_cast<size_t>(i)].name);
-            CHECK(head.index == i);
-            CHECK(head.lane_code.empty());
-            for (const auto style : {ToolNumberStyle::Physical, ToolNumberStyle::Gcode}) {
-                const std::string& name = tools[static_cast<size_t>(i)].name;
-                CHECK(helix::ui::head_name_label(LaneNoun::Tool, style, head) ==
-                      helix::ui::tool_name_label(LaneNoun::Tool, style, name, i));
-                CHECK(helix::ui::head_badge_label(style, head) ==
-                      helix::ui::tool_badge_label(style, name, i));
-                CHECK(helix::ui::head_number_text(style, head) ==
-                      helix::ui::tool_number_text(style, name, i));
-                for (const ToolLabelForm form : helix::ui::kToolLabelForms) {
-                    CHECK(label(head, style, form) ==
-                          helix::ui::tool_label_in_form(LaneNoun::Tool, style, name, i, form));
-                }
-            }
-        }
-    }
-    CHECK(label(helix::head_identity(tools, helix::physical_heads(tools), 2, 0, false),
-                ToolNumberStyle::Physical, ToolLabelForm::Full) == "Tool 3 (T2)");
-}
-
-TEST_CASE("Where tool numbers name lanes a head goes by its extruder, its lane beside it",
-          "[head-identity]") {
-    // T0 alone on extruder, T1..T3 through a hub into extruder2 (no extruder1),
-    // T4 alone on extruder3.
-    const std::vector<ToolInfo> tools = {tool_on(0, "extruder"), tool_on(1, "extruder2"),
-                                         tool_on(2, "extruder2"), tool_on(3, "extruder2"),
-                                         tool_on(4, "extruder3")};
-    const auto heads = helix::physical_heads(tools, false, true);
-    REQUIRE(heads.size() == 3);
-
-    // Lane T3 is mounted on the second head, which is extruder2's.
-    const HeadIdentity second = helix::head_identity(tools, heads, 1, 3, true);
-    CHECK(second.name.empty());
-    CHECK(second.index == 2);
-    CHECK(second.lane_code == "T3");
-    CHECK(label(second, ToolNumberStyle::Gcode, ToolLabelForm::Code) == "E3");
-
-    // A head fed by one lane is still a head of lanes: the third head is not "T4".
-    const HeadIdentity third = helix::head_identity(tools, heads, 2, 3, true);
-    CHECK(third.lane_code == "T4");
-    CHECK(label(third, ToolNumberStyle::Gcode, ToolLabelForm::Code) == "E4");
-
-    // A single head fed by lanes is extruder's, whichever lane it holds.
-    const std::vector<ToolInfo> one = {tool_on(0, "extruder"), tool_on(1, "extruder")};
-    const auto one_head = helix::physical_heads(one, false, true);
-    REQUIRE(one_head.size() == 1);
-    const HeadIdentity only = helix::head_identity(one, one_head, 0, 1, true);
-    CHECK(only.index == 0);
-    CHECK(only.lane_code == "T1");
-    CHECK(helix::head_identity(one, one_head, 1, 1, true).index == -1);
-}
-
 TEST_CASE("Every head label in each style and numbering, lane rig or tool changer",
           "[head-identity]") {
     struct Row {
@@ -162,53 +96,23 @@ TEST_CASE("Every head label in each style and numbering, lane rig or tool change
         CHECK(helix::ui::head_badge_label(r.style, head) == r.badge);
         CHECK(helix::ui::head_number_text(r.style, head) == r.badge);
     }
-}
 
-TEST_CASE_METHOD(ToolStateFixture,
-                 "Lanes on a tool changer name each head by its extruder through every rebuild",
-                 "[head-identity][tool-state][ams-topology]") {
-    // klipper-toolchanger tools T0..T6 sit on the heads, but T<n> loads lane
-    // T<n>: the changer's T5 does not select the sixth head here.
-    auto& ts = ToolState::instance();
-    ts.init_tools(helix::test::make_head_discovery(7));
-    // Lane 9 is mounted on the sixth head; lane 14 is seated in the parked seventh.
-    ts.set_ams_topology(helix::test::make_hub_topology(9, {14}));
-    UpdateQueue::instance().drain();
-
-    const auto check = [&] {
-        const auto& heads = ts.physical_heads();
-        REQUIRE(heads.size() == 7);
-        const HeadIdentity sixth = ts.head_identity(heads[5]);
-        CHECK(sixth.name.empty());
-        CHECK(sixth.index == 5);
-        CHECK(sixth.lane_code == "T9");
-        const HeadIdentity seventh = ts.head_identity(heads[6]);
-        CHECK(seventh.index == 6);
-        CHECK(seventh.lane_code == "T14");
-    };
-    check();
-
-    // A remap rebuilds the tools from the lane list itself.
-    auto topo = helix::test::make_hub_topology(9, {14});
-    topo.tool_to_slot[0] = 1;
-    topo.tool_to_slot[1] = 0;
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-    check();
-
-    // The heated heads are the same heads.
-    const auto heated = ts.heated_heads();
-    REQUIRE(heated.size() == 7);
-    CHECK(ts.head_identity(heated[5]).lane_code == "T9");
-
-    // The tool chooser: the head over the lane it holds.
-    const auto& model = helix::ui::ToolHeadsModel::instance();
-    CHECK(model.picker_lines(5, ToolLabelForm::Short).first == "6");
-    CHECK(model.picker_lines(5, ToolLabelForm::Short).second == "T9");
-    CHECK(model.picker_lines(5, ToolLabelForm::Full).first == "Tool 6");
-    CHECK(model.picker_lines(5, ToolLabelForm::Full).second == "T9");
-    CHECK(model.row_label(5, true) == "Tool 6");
-    CHECK(model.row_label(5, false) == "E6");
+    // A head that is its own tool (klipper-toolchanger, a U1, MedusaHC, INDX) keeps that
+    // tool's name.
+    helix::ui::set_lane_numbering_from_zero(false);
+    std::vector<ToolInfo> named = tools;
+    named[1].name = "Left";
+    const auto heads = helix::physical_heads(named, true);
+    REQUIRE(heads.size() == named.size());
+    const HeadIdentity left = helix::head_identity(named, heads, 1, 0, false);
+    CHECK(left.name == "Left");
+    CHECK(left.index == 1);
+    CHECK(left.lane_code.empty());
+    CHECK(label(left, ToolNumberStyle::Physical, ToolLabelForm::Full) == "Left (T1)");
+    CHECK(label(left, ToolNumberStyle::Physical, ToolLabelForm::Short) == "2");
+    CHECK(helix::ui::head_name_label(LaneNoun::Tool, ToolNumberStyle::Physical, left) == "Left");
+    CHECK(helix::ui::head_badge_label(ToolNumberStyle::Physical, left) == "Left");
+    CHECK(helix::ui::head_number_text(ToolNumberStyle::Gcode, left) == "T1");
 }
 
 TEST_CASE_METHOD(ToolStateFixture,
@@ -256,6 +160,20 @@ TEST_CASE_METHOD(ToolStateFixture,
     }
     CHECK(label(ts.head_identity(heads[2]), ToolNumberStyle::Physical, ToolLabelForm::Full) ==
           "Tool 3 (E3)");
+
+    // A remap rebuilds the tools from the lane list itself, and the heads keep their lanes.
+    auto remapped = helix::test::make_lb6lez44_topology();
+    std::swap(remapped.tool_to_slot[0], remapped.tool_to_slot[1]);
+    ts.set_ams_topology(remapped);
+    UpdateQueue::instance().drain();
+    REQUIRE(ts.physical_heads().size() == 6);
+    for (size_t i = 0; i < 6; ++i) {
+        CAPTURE(i);
+        CHECK(ts.head_identity(ts.physical_heads()[i]).lane_code == lanes[i]);
+    }
+    const auto heated = ts.heated_heads();
+    REQUIRE(heated.size() == 6);
+    CHECK(ts.head_identity(heated[2]).lane_code == "T0");
 
     const auto& model = helix::ui::ToolHeadsModel::instance();
     CHECK(model.picker_lines(2, ToolLabelForm::Short).first == "3");

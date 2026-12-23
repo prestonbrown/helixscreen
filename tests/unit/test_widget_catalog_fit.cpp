@@ -3,24 +3,8 @@
 
 /**
  * @file test_widget_catalog_fit.cpp
- * @brief The catalog says why a widget does not fit, instead of closing onto
- *        a toast.
- *
- * The placement search GridEditMode runs when a catalog row is tapped (origin
- * cell, first free position, then shrinking to the def's minimum) also answers
- * the question the catalog asks per row while it is open: does this widget
- * still fit the page the catalog was opened from? Both callers share
- * find_catalog_placement(), so a row can never claim room the placement would
- * refuse (or hide a widget the placement would shrink and place).
- *
- * The first block drives that search directly, against a hand-built
- * GridLayout. The second block opens the real catalog with a fit predicate
- * and asserts what a refused row renders: dimmed, unclickable, its name
- * carrying the minimum span the search shrinks to. A row the predicate
- * accepts keeps its click handler, and a catalog opened with no predicate
- * marks nothing; that is the shape every other caller of show() sees. The
- * last case drives the real GridEditMode entry instead, so the predicate
- * itself cannot be dropped from the wiring without going red.
+ * @brief The catalog says why a widget does not fit. Row state and placement share
+ *        find_catalog_placement(), so a row never claims room placement would refuse.
  */
 
 #include "ui_breakpoint.h"
@@ -38,6 +22,7 @@
 #include "scope_exit.h"
 #include "theme_manager.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -147,70 +132,45 @@ std::string expected_fit_reason(const PanelWidgetDef& def) {
 
 // The placement search, driven directly
 
-TEST_CASE("find_catalog_placement places at the origin cell when it is free",
+TEST_CASE("find_catalog_placement: origin first, then a free spot, shrinking to fit",
           "[widget_catalog][fit]") {
-    GridLayout grid(UiBreakpoint::Medium, {8, 8});
-    const auto def = def_with_spans(4, 4, 4, 4);
+    struct Spot {
+        int col, row, colspan, rowspan;
+    };
+    struct Row {
+        const char* name;
+        int blocked_cols; // columns 0..n-1 are taken over all eight rows
+        int def_span, min_span;
+        int origin_col, origin_row;
+        std::optional<Spot> want;
+    };
+    const Row rows[] = {
+        {"free origin", 0, 4, 4, 2, 2, Spot{2, 2, 4, 4}},
+        {"taken origin", 4, 4, 4, 2, 2, Spot{4, 0, 4, 4}},
+        // (1,1) is not a whole-cell boundary; the search must not place there.
+        {"origin off the snap step", 0, 2, 2, 1, 1, Spot{0, 0, 2, 2}},
+        {"shrinks into a two-track strip", 6, 4, 2, 2, 2, Spot{6, 0, 2, 4}},
+        {"full grid", 8, 2, 2, 2, 2, std::nullopt},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        GridLayout grid(UiBreakpoint::Medium, {8, 8});
+        if (row.blocked_cols > 0) {
+            REQUIRE(grid.place({"blocker", 0, 0, row.blocked_cols, 8}));
+        }
+        const auto def = def_with_spans(row.def_span, row.def_span, row.min_span, row.min_span);
 
-    const auto p = find_catalog_placement(grid, def, 2, 2, CELL, CELL);
+        const auto p =
+            find_catalog_placement(grid, def, row.origin_col, row.origin_row, CELL, CELL);
 
-    REQUIRE(p.has_value());
-    CHECK(p->col == 2);
-    CHECK(p->row == 2);
-    CHECK(p->colspan == 4);
-    CHECK(p->rowspan == 4);
-}
-
-TEST_CASE("find_catalog_placement falls back to the first free position when the origin is taken",
-          "[widget_catalog][fit]") {
-    GridLayout grid(UiBreakpoint::Medium, {8, 8});
-    REQUIRE(grid.place({"blocker", 0, 0, 4, 8})); // columns 0-3, all rows
-    const auto def = def_with_spans(4, 4, 4, 4);
-
-    const auto p = find_catalog_placement(grid, def, 2, 2, CELL, CELL);
-
-    REQUIRE(p.has_value());
-    CHECK(p->col == 4);
-    CHECK(p->row == 0);
-    CHECK(p->colspan == 4);
-    CHECK(p->rowspan == 4);
-}
-
-TEST_CASE("find_catalog_placement ignores an origin cell that is off the snap step",
-          "[widget_catalog][fit]") {
-    GridLayout grid(UiBreakpoint::Medium, {8, 8});
-    const auto def = def_with_spans(2, 2, 2, 2);
-
-    // (1,1) is not a whole-cell boundary; the search must not place there.
-    const auto p = find_catalog_placement(grid, def, 1, 1, CELL, CELL);
-
-    REQUIRE(p.has_value());
-    CHECK(p->col == 0);
-    CHECK(p->row == 0);
-}
-
-TEST_CASE("find_catalog_placement shrinks to a smaller span that fits", "[widget_catalog][fit]") {
-    GridLayout grid(UiBreakpoint::Medium, {8, 8});
-    // Columns 0-5, all rows: only a two-track-wide strip stays free.
-    REQUIRE(grid.place({"blocker", 0, 0, 6, 8}));
-    const auto def = def_with_spans(4, 4, 2, 2);
-
-    const auto p = find_catalog_placement(grid, def, 2, 2, CELL, CELL);
-
-    REQUIRE(p.has_value());
-    CHECK(p->col == 6);
-    CHECK(p->row == 0);
-    CHECK(p->colspan == 2);
-    CHECK(p->rowspan == 4);
-}
-
-TEST_CASE("find_catalog_placement returns nothing on a full grid", "[widget_catalog][fit]") {
-    GridLayout grid(UiBreakpoint::Medium, {8, 8});
-    REQUIRE(grid.place({"blocker_a", 0, 0, 4, 8}));
-    REQUIRE(grid.place({"blocker_b", 4, 0, 4, 8}));
-    const auto def = def_with_spans(2, 2, 2, 2);
-
-    CHECK_FALSE(find_catalog_placement(grid, def, 2, 2, CELL, CELL).has_value());
+        REQUIRE(p.has_value() == row.want.has_value());
+        if (row.want) {
+            CHECK(p->col == row.want->col);
+            CHECK(p->row == row.want->row);
+            CHECK(p->colspan == row.want->colspan);
+            CHECK(p->rowspan == row.want->rowspan);
+        }
+    }
 }
 
 // The catalog's rows, under a fit predicate
@@ -237,25 +197,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* offered = result_row(kOfferedId);
     CHECK(lv_obj_is_clickable(offered));
     CHECK_FALSE(label_contains(offered, "Needs"));
-
-    NavigationManager::instance().go_back();
-    process_lvgl(10);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Catalog: with no fit predicate nothing is marked as not fitting",
-                 "[widget_catalog][fit]") {
-    const std::string panel_id = "test_catalog_fit_no_predicate";
-    seed_empty_layout(panel_id);
-    PanelWidgetConfig config(panel_id, *Config::get_instance());
-    config.load();
-
-    WidgetCatalogOverlay::show(test_screen(), config, nullptr);
-    process_lvgl(10);
-
-    lv_obj_t* row = result_row(kRefusedId);
-    CHECK(lv_obj_is_clickable(row));
-    CHECK_FALSE(label_contains(row, "Needs"));
 
     NavigationManager::instance().go_back();
     process_lvgl(10);

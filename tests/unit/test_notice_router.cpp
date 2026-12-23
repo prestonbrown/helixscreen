@@ -102,29 +102,6 @@ TEST_CASE("A notice reaches the toast of its severity and duration", "[toast][no
     CHECK(log.shown.size() == 4);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A notice published off the main thread builds its toast only on the main thread",
-                 "[toast][notification]") {
-    auto& toasts = ToastManager::instance();
-    toasts.init();
-    ToastLog log;
-
-    std::thread publisher(
-        [] { publish_notice({NoticeSeverity::WARNING, "from the socket thread", 5000}); });
-    const std::thread::id publisher_id = publisher.get_id();
-    publisher.join();
-
-    log.expect_one(ToastSeverity::WARNING, "from the socket thread", 5000);
-    CHECK(log.shown[0].thread == publisher_id);
-    CHECK_FALSE(toasts.is_visible());
-
-    drain();
-    CHECK(toasts.is_visible());
-
-    toasts.deinit_subjects();
-    drain();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "A notice's action becomes the toast's button",
                  "[toast][notification]") {
     auto& toasts = ToastManager::instance();

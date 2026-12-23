@@ -20,51 +20,37 @@
 
 using helix::SubjectName;
 
-TEST_CASE("SubjectName: equal text shares one node", "[subject_name]") {
-    const size_t before = SubjectName::pool_size();
-    std::string text = "subject_name_probe_shared_node";
-    SubjectName a(text);
-    SubjectName b(text.c_str());
-
-    CHECK(a == b);
-    CHECK(a.c_str() == b.c_str());
-    CHECK(a == std::string_view("subject_name_probe_shared_node"));
-    CHECK(SubjectName::pool_size() == before + 1);
-
-    SubjectName other("subject_name_probe_other");
-    CHECK(other != a);
-    CHECK(SubjectName::pool_size() == before + 2);
-}
-
-TEST_CASE("SubjectName: the last handle frees the node", "[subject_name]") {
+TEST_CASE("SubjectName: one node per text, shared by its handles and freed with the last",
+          "[subject_name]") {
     const size_t before = SubjectName::pool_size();
     {
-        SubjectName a("subject_name_probe_freed");
-        SubjectName copy = a;
-        a = SubjectName();
-        CHECK(SubjectName::find("subject_name_probe_freed") == copy);
-        CHECK(copy.view() == "subject_name_probe_freed");
-        SubjectName moved = std::move(copy);
+        std::string text = "subject_name_probe_shared_node";
+        SubjectName a(text);
+        SubjectName b(text.c_str());
+        CHECK(a == b);
+        CHECK(a.c_str() == b.c_str());
+        CHECK(a == std::string_view("subject_name_probe_shared_node"));
         CHECK(SubjectName::pool_size() == before + 1);
-        CHECK(moved.view() == "subject_name_probe_freed");
+        SubjectName other("subject_name_probe_other");
+        CHECK(other != a);
+        CHECK(SubjectName::pool_size() == before + 2);
+
+        b = SubjectName();
+        SubjectName moved = std::move(a);
+        CHECK(SubjectName::find(text) == moved);
+        CHECK(moved.view() == text);
+        CHECK(SubjectName::pool_size() == before + 2);
     }
     CHECK(SubjectName::pool_size() == before);
-    CHECK(SubjectName::find("subject_name_probe_freed") == SubjectName());
-}
-
-TEST_CASE("SubjectName: find never interns", "[subject_name]") {
-    const size_t before = SubjectName::pool_size();
-    SubjectName missing = SubjectName::find("subject_name_probe_never_interned");
-    CHECK(missing == SubjectName());
+    // find never interns.
+    CHECK(SubjectName::find("subject_name_probe_shared_node") == SubjectName());
     CHECK(SubjectName::pool_size() == before);
-}
 
-TEST_CASE("SubjectName: no name reads as empty text", "[subject_name]") {
+    // No name reads as empty text.
     SubjectName none;
-    SubjectName from_null(static_cast<const char*>(nullptr));
     CHECK(none.empty());
     CHECK(std::string(none.c_str()).empty());
-    CHECK(from_null == none);
+    CHECK(SubjectName(static_cast<const char*>(nullptr)) == none);
     SubjectName blank("");
     CHECK(blank.empty());
     CHECK(blank != none);

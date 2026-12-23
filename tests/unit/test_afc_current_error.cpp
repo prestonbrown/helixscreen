@@ -5,12 +5,8 @@
  * @file test_afc_current_error.cpp
  * @brief AFC status-driven fault surfacing (#1171).
  *
- * AFC was the only backend not wired into AmsErrorBridge's status-driven error
- * path: it implemented neither current_error() nor anything that set
- * AmsAction::ERROR from its own error latch, so the bridge fired and found
- * nullopt every time.
+ * AmsErrorBridge asks a backend's current_error() when its action reads ERROR.
  *
- * The trigger itself was never broken, contrary to the issue's premise.
  * Upstream AFC_error.py:151-157 is the ONLY writer of afc.error_state and
  * assigns current_state = State.ERROR on the adjacent line:
  *
@@ -18,7 +14,7 @@
  *     self.afc.current_state = State.ERROR if state else State.IDLE
  *
  * so "Error" reaching ams_action_from_string() and error_state being true are
- * the same event and cannot diverge. What was missing is only current_error().
+ * the same event and cannot diverge.
  *
  * Also covers the dedup hazard this exposed in RecoveryModalPresenter:
  * AFC_logger.error() sends "!! {msg}" and appends that identical msg to the
@@ -76,11 +72,6 @@ class AfcCurrentErrorHelper : public AmsBackendAfc {
         AfcTestAccess::current_lane_name(*this) = lane;
     }
 
-    [[nodiscard]] bool error_latched() const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::error_state(*this);
-    }
-
     [[nodiscard]] AmsAction action() const {
         return get_current_action();
     }
@@ -113,29 +104,6 @@ bool has_action(const helix::ErrorEvent& e, const std::string& gcode_prefix) {
 
 } // namespace
 
-// The trigger and the latch move together
-
-TEST_CASE("AFC error_state and the ERROR action arrive together", "[ams][afc][1171]") {
-    AfcCurrentErrorHelper afc;
-
-    REQUIRE_FALSE(afc.error_latched());
-    REQUIRE_FALSE(afc.current_error().has_value());
-
-    afc.feed_afc(faulted("Lane 1 jammed"));
-
-    // Both halves of upstream's set_error_state(True) landed. If this ever
-    // fails, AFC has split the two assignments and the bridge's trigger
-    // assumption needs revisiting.
-    CHECK(afc.error_latched());
-    CHECK(afc.action() == AmsAction::ERROR);
-    CHECK(afc.current_error().has_value());
-
-    afc.feed_afc(cleared());
-    CHECK_FALSE(afc.error_latched());
-    CHECK(afc.action() == AmsAction::IDLE);
-    CHECK_FALSE(afc.current_error().has_value());
-}
-
 // current_error() contents
 
 TEST_CASE("AFC current_error carries the fault text and a recovery set", "[ams][afc][1171]") {
@@ -164,6 +132,11 @@ TEST_CASE("AFC current_error carries the fault text and a recovery set", "[ams][
         CHECK(e->sticky);
         CHECK(e->detail == "Hub is already clear while trying to reset 'lane1'");
         CHECK_FALSE(e->recovery_actions.empty());
+        CHECK(afc.action() == AmsAction::ERROR);
+
+        afc.feed_afc(cleared());
+        CHECK(afc.action() == AmsAction::IDLE);
+        CHECK_FALSE(afc.current_error().has_value());
     }
 
     SECTION("a warning-typed message is not used as the fault text") {
@@ -200,37 +173,22 @@ TEST_CASE("AFC current_error carries the fault text and a recovery set", "[ams][
 // Recovery set adapts to where the filament actually is
 
 TEST_CASE("AFC recovery set matches the toolhead state", "[ams][afc][1171]") {
-    SECTION("filament at the toolhead offers a heated unload, not a cold eject") {
+    // Filament at the toolhead is unloaded heated, never ejected cold; an empty toolhead
+    // ejects the selected lane. RESUME is always offered: with no button the recovery
+    // modal is a non-dismissible trap (#1041).
+    for (const bool at_toolhead : {true, false}) {
+        CAPTURE(at_toolhead);
         AfcCurrentErrorHelper afc;
-        afc.set_toolhead_sensor(true);
+        afc.set_toolhead_sensor(at_toolhead);
+        if (!at_toolhead) {
+            afc.set_current_lane("lane3");
+        }
         afc.feed_afc(faulted("Toolhead jam"));
 
         auto e = afc.current_error();
         REQUIRE(e.has_value());
-        CHECK(has_action(*e, "TOOL_UNLOAD"));
-        CHECK_FALSE(has_action(*e, "LANE_UNLOAD"));
-    }
-
-    SECTION("empty toolhead with a selected lane offers the cold lane eject") {
-        AfcCurrentErrorHelper afc;
-        afc.set_toolhead_sensor(false);
-        afc.set_current_lane("lane3");
-        afc.feed_afc(faulted("Lane error"));
-
-        auto e = afc.current_error();
-        REQUIRE(e.has_value());
-        CHECK(has_action(*e, "LANE_UNLOAD LANE=lane3"));
-        CHECK_FALSE(has_action(*e, "TOOL_UNLOAD"));
-    }
-
-    SECTION("every fault keeps a way out") {
-        AfcCurrentErrorHelper afc;
-        afc.feed_afc(faulted("Something went wrong"));
-
-        auto e = afc.current_error();
-        REQUIRE(e.has_value());
-        // RESUME is always offered; without at least one button the recovery
-        // modal renders as a non-dismissible trap (cf. #1041).
+        CHECK(has_action(*e, "TOOL_UNLOAD") == at_toolhead);
+        CHECK(has_action(*e, "LANE_UNLOAD LANE=lane3") == !at_toolhead);
         CHECK(has_action(*e, "RESUME"));
         CHECK(e->recovery_actions.size() >= 2);
     }

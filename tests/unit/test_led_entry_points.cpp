@@ -71,14 +71,6 @@ struct EntryFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(EntryFixture, "light chip follows the chamber light", "[led][entry]") {
-    auto& ctrl = LedController::instance();
-    ctrl.update_from_status({{"neopixel sb_leds", {{"color_data", {{1.0, 1.0, 1.0, 0.0}}}}}});
-    CHECK_FALSE(helix::led::chamber_light_on());
-    ctrl.update_from_status({{"neopixel chamber_light", {{"color_data", {{1.0, 1.0, 1.0, 0.0}}}}}});
-    CHECK(helix::led::chamber_light_on());
-}
-
 TEST_CASE_METHOD(EntryFixture, "the LED controls tile opens on the last focused device",
                  "[led][entry]") {
     REQUIRE(helix::open_led_control_overlay(test_screen(), "neopixel sb_leds") != nullptr);
@@ -127,84 +119,57 @@ TEST_CASE_METHOD(EntryFixture, "a light button's › opens the overlay on that b
 }
 
 TEST_CASE_METHOD(EntryFixture,
-                 "with no home light button, the print-status light toggles only the chamber light",
-                 "[led][entry]") {
-    helix::test::ScopedHomeLayout layout(nlohmann::json::array());
-    auto& ctrl = LedController::instance();
-    PrintLightTimelapseControls controls;
-    controls.handle_light_button();
-    drain();
-    CHECK(ctrl.native().has_strip_color("neopixel chamber_light"));
-    CHECK_FALSE(ctrl.native().has_strip_color("neopixel sb_leds"));
-}
-
-TEST_CASE_METHOD(EntryFixture,
-                 "the print-status light drives the light the home light button drives",
-                 "[led][entry][light_button]") {
-    helix::test::ScopedHomeLayout layout(
-        nlohmann::json::array({helix::test::placed_light("led", 0)}));
-    auto* cfg = Config::get_instance();
-    cfg->set(cfg->df() + kLightButtonPendingPath, std::string("neopixel sb_leds"));
-    auto& ctrl = LedController::instance();
-    PrintLightTimelapseControls controls;
-    controls.handle_light_button();
-    drain();
-    CHECK(ctrl.native().has_strip_color("neopixel sb_leds"));
-    CHECK_FALSE(ctrl.native().has_strip_color("neopixel chamber_light"));
-}
-
-TEST_CASE_METHOD(EntryFixture, "the print-status light icon shows the home light button's light",
+                 "the print-status light and chip follow the home light button, else the chamber",
                  "[led][entry][light_button]") {
     constexpr const char* kBulbOff = "\xF3\xB0\x8C\xB6";
     constexpr const char* kBulbOn = "\xF3\xB0\x9B\xA8";
+    struct Case {
+        bool home_button; ///< a home light button set to sb_leds
+        const char* driven;
+        const char* other;
+    };
+    const Case c = GENERATE(Case{false, "neopixel chamber_light", "neopixel sb_leds"},
+                            Case{true, "neopixel sb_leds", "neopixel chamber_light"});
+    CAPTURE(c.home_button);
     helix::test::ScopedHomeLayout layout(
-        nlohmann::json::array({helix::test::placed_light("led", 0)}));
-    auto* cfg = Config::get_instance();
-    cfg->set(cfg->df() + kLightButtonPendingPath, std::string("neopixel sb_leds"));
+        c.home_button ? nlohmann::json::array({helix::test::placed_light("led", 0)})
+                      : nlohmann::json::array());
+    if (c.home_button) {
+        auto* cfg = Config::get_instance();
+        cfg->set(cfg->df() + kLightButtonPendingPath, std::string(c.driven));
+    }
     auto& ctrl = LedController::instance();
+    const auto report = [&](const char* id, double level) {
+        ctrl.update_from_status({{id, {{"color_data", {{level, level, level, 0.0}}}}}});
+        drain();
+    };
+    {
+        PrintLightTimelapseControls press;
+        press.handle_light_button();
+        drain();
+    }
+    CHECK(ctrl.native().has_strip_color(c.driven));
+    CHECK_FALSE(ctrl.native().has_strip_color(c.other));
+    report(c.driven, 0.0);
+
     PrintLightTimelapseControls controls;
     controls.init_subjects();
     lv_subject_t* icon = lv_xml_get_subject(nullptr, "light_button_icon");
     REQUIRE(icon != nullptr);
     drain();
-    REQUIRE(std::string(lv_subject_get_string(icon)) == kBulbOff);
+    const auto shows = [&] { return std::string(lv_subject_get_string(icon)); };
+    REQUIRE(shows() == kBulbOff);
 
-    ctrl.update_from_status({{"neopixel chamber_light", {{"color_data", {{1.0, 1.0, 1.0, 0.0}}}}}});
-    drain();
-    CHECK(std::string(lv_subject_get_string(icon)) == kBulbOff);
-
-    ctrl.update_from_status({{"neopixel sb_leds", {{"color_data", {{1.0, 1.0, 1.0, 0.0}}}}}});
-    drain();
-    CHECK(std::string(lv_subject_get_string(icon)) == kBulbOn);
-}
-
-TEST_CASE_METHOD(
-    EntryFixture,
-    "with no home light button, the print-status light button shows the chamber light's state",
-    "[led][entry]") {
-    helix::test::ScopedHomeLayout layout(nlohmann::json::array());
-    constexpr const char* kBulbOff = "\xF3\xB0\x8C\xB6";
-    constexpr const char* kBulbOn = "\xF3\xB0\x9B\xA8";
-    auto& ctrl = LedController::instance();
-    PrintLightTimelapseControls controls;
-    controls.init_subjects();
-    lv_subject_t* icon = lv_xml_get_subject(nullptr, "light_button_icon");
-    REQUIRE(icon != nullptr);
-    drain();
-    REQUIRE(std::string(lv_subject_get_string(icon)) == kBulbOff);
-
-    // Another light coming on is not the chamber light.
-    ctrl.update_from_status({{"neopixel sb_leds", {{"color_data", {{1.0, 1.0, 1.0, 0.0}}}}}});
-    drain();
-    CHECK(std::string(lv_subject_get_string(icon)) == kBulbOff);
-
-    ctrl.update_from_status({{"neopixel chamber_light", {{"color_data", {{1.0, 1.0, 1.0, 0.0}}}}}});
-    drain();
-    CHECK(std::string(lv_subject_get_string(icon)) == kBulbOn);
-
-    ctrl.update_from_status({{"neopixel chamber_light", {{"color_data", {{0.0, 0.0, 0.0, 0.0}}}}}});
-    drain();
-    CHECK(std::string(lv_subject_get_string(icon)) == kBulbOff);
+    // Another light coming on moves no icon; the chip is the chamber light's alone.
+    report(c.other, 1.0);
+    CHECK(shows() == kBulbOff);
+    CHECK(helix::led::chamber_light_on() == c.home_button);
+    report(c.driven, 1.0);
+    CHECK(shows() == kBulbOn);
+    CHECK(helix::led::chamber_light_on());
+    report(c.driven, 0.0);
+    CHECK(shows() == kBulbOff);
+    CHECK(helix::led::chamber_light_on() == c.home_button);
 
     controls.deinit_subjects();
 }

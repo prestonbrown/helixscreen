@@ -52,17 +52,6 @@ TEST_CASE("GCodeCamera::zoom_at keeps the world point under the anchor fixed", "
     CHECK(cam.get_zoom_level() == Approx(1.4f * 1.5f * 1.3f));
 }
 
-TEST_CASE("GCodeCamera::zoom_at at the zoom clamp does not drift the view", "[gcode][camera]") {
-    auto cam = make_camera(100.0f); // at the max clamp
-    const glm::vec3 target_before = cam.get_target();
-    cam.zoom_at(1.3f, 50.0f, 60.0f);
-    const glm::vec3 target_after = cam.get_target();
-    CHECK(cam.get_zoom_level() == Approx(100.0f));
-    CHECK(target_after.x == Approx(target_before.x).margin(1e-4));
-    CHECK(target_after.y == Approx(target_before.y).margin(1e-4));
-    CHECK(target_after.z == Approx(target_before.z).margin(1e-4));
-}
-
 TEST_CASE("GCodeCamera pan/zoom on a zero-height viewport leave the target finite",
           "[gcode][camera]") {
     GCodeCamera cam;

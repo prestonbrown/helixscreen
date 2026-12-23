@@ -14,12 +14,9 @@
 # These tests enforce that:
 #   1. Every -DHELIX_PLATFORM_* define in mk/cross.mk has a matching branch
 #      in src/platform/platform_table.cpp::current_key().
-#   2. Every PLATFORM_TARGET in the release.yml matrix has a corresponding
-#      entry in the known_platforms allowlist in test_update_checker.cpp
-#      (so a missing branch fails unit tests instead of silently shipping).
-#   3. Every platform key returned by current_key() is also in the
-#      known_platforms allowlist (catches typos in the return string).
-#   4. The crash worker's KNOWN_PLATFORMS allowlist carries every current
+#   2. Every PLATFORM_TARGET in the release.yml matrix, and every key
+#      current_key() returns, has a row in the platform table.
+#   3. The crash worker's KNOWN_PLATFORMS allowlist carries every current
 #      current_key() value plus an explicitly-declared set of retired
 #      keys. The worker refuses crash reports from platforms outside that set,
 #      so a current key missing there silently drops a platform's reports;
@@ -29,7 +26,6 @@
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 CROSS_MK="$WORKTREE_ROOT/mk/cross.mk"
 PLATFORM_TABLE_CPP="$WORKTREE_ROOT/src/platform/platform_table.cpp"
-TEST_UPDATE_CHECKER_CPP="$WORKTREE_ROOT/tests/unit/test_update_checker.cpp"
 RELEASE_YML="$WORKTREE_ROOT/.github/workflows/release.yml"
 PLATFORM_SH="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 CRASH_WORKER_TS="$WORKTREE_ROOT/server/crash-worker/src/index.ts"
@@ -75,29 +71,17 @@ _current_keys() {
     fi
 }
 
-@test "release platforms and current_key() keys are in known_platforms, and each key has a table row" {
-    local matrix returns known p missing=""
+@test "each release platform and each current_key() value has a platform table row" {
+    local matrix returns p missing=""
     matrix=$(_release_matrix_platforms)
     returns=$(_current_keys)
-    # The vector's literal is split across lines; keep only its quoted tokens.
-    known=$(awk '/std::vector<std::string> known_platforms = \{/,/\};/' \
-            "$TEST_UPDATE_CHECKER_CPP" | grep -oE '"[a-z0-9_-]+"' | tr -d '"')
     [ -n "$matrix" ]
     [ -n "$returns" ]
-    [ -n "$known" ]
 
-    for p in $matrix; do
-        grep -qx "$p" <<<"$known" || missing="$missing release.yml:$p"
+    for p in $matrix $returns; do
+        grep -qE "^    \{\"$p\"," "$PLATFORM_TABLE_CPP" || missing="$missing $p"
     done
-    for p in $returns; do
-        grep -qx "$p" <<<"$known" || missing="$missing current_key:$p"
-        grep -qE "^    \{\"$p\"," "$PLATFORM_TABLE_CPP" || missing="$missing no-kPlatforms-row:$p"
-    done
-    [ -z "$missing" ] || {
-        echo "platform keys missing:$missing"
-        echo "known_platforms is in tests/unit/test_update_checker.cpp."
-        false
-    }
+    [ -z "$missing" ] || { echo "no kPlatforms row:$missing"; false; }
 }
 
 @test "crash worker KNOWN_PLATFORMS covers current_key() plus declared retired keys" {

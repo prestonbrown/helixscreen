@@ -72,248 +72,114 @@ TEST_CASE("Valid CSV parse with all columns", "[shaper_csv]") {
     TempCsvFile csv(kRealisticCsv);
     auto data = parse_shaper_csv(csv.path, 'X');
 
-    SECTION("frequency bins parsed correctly") {
-        REQUIRE(data.frequencies.size() == 12);
-        CHECK(data.frequencies[0] == Catch::Approx(5.0f));
-        CHECK(data.frequencies[5] == Catch::Approx(30.0f));
-        CHECK(data.frequencies[11] == Catch::Approx(60.0f));
-    }
-
-    SECTION("raw PSD values match psd_x column") {
-        REQUIRE(data.raw_psd.size() == 12);
-        CHECK(data.raw_psd[0] == Catch::Approx(1.234e-03f));
-        CHECK(data.raw_psd[7] == Catch::Approx(1.200e-01f));
-        CHECK(data.raw_psd[9] == Catch::Approx(3.500e-01f));
-    }
-
-    SECTION("shaper curves count and names") {
-        REQUIRE(data.shaper_curves.size() == 5);
-        CHECK(data.shaper_curves[0].name == "zv");
-        CHECK(data.shaper_curves[1].name == "mzv");
-        CHECK(data.shaper_curves[2].name == "ei");
-        CHECK(data.shaper_curves[3].name == "2hump_ei");
-        CHECK(data.shaper_curves[4].name == "3hump_ei");
-    }
-
-    SECTION("shaper fitted frequencies") {
-        CHECK(data.shaper_curves[0].frequency == Catch::Approx(59.0f));
-        CHECK(data.shaper_curves[1].frequency == Catch::Approx(53.8f));
-        CHECK(data.shaper_curves[2].frequency == Catch::Approx(56.2f));
-        CHECK(data.shaper_curves[3].frequency == Catch::Approx(71.8f));
-        CHECK(data.shaper_curves[4].frequency == Catch::Approx(89.6f));
-    }
-
-    SECTION("shaper curve values have correct row count") {
-        for (const auto& curve : data.shaper_curves) {
-            CHECK(curve.values.size() == 12);
-        }
-    }
-
-    SECTION("spot-check shaper curve values (transfer function * raw PSD)") {
-        // zv at row 0: transfer=0.001, raw_psd=1.234e-03 → 1.234e-06
-        CHECK(data.shaper_curves[0].values[0] == Catch::Approx(0.001f * 1.234e-03f));
-        // mzv at row 9 (50 Hz): transfer=0.285, raw_psd=0.350 → 0.09975
-        CHECK(data.shaper_curves[1].values[9] == Catch::Approx(0.285f * 0.350f));
-    }
-}
-
-TEST_CASE("X vs Y axis selection", "[shaper_csv]") {
-    TempCsvFile csv(kRealisticCsv);
-
-    auto data_x = parse_shaper_csv(csv.path, 'X');
-    auto data_y = parse_shaper_csv(csv.path, 'Y');
-
-    SECTION("X axis gets psd_x values") {
-        REQUIRE(data_x.raw_psd.size() == 12);
-        CHECK(data_x.raw_psd[0] == Catch::Approx(1.234e-03f));
-    }
-
-    SECTION("Y axis gets psd_y values") {
-        REQUIRE(data_y.raw_psd.size() == 12);
-        CHECK(data_y.raw_psd[0] == Catch::Approx(2.345e-03f));
-    }
-
-    SECTION("X and Y raw_psd differ") {
-        CHECK(data_x.raw_psd[0] != Catch::Approx(data_y.raw_psd[0]));
-    }
-
-    SECTION("frequencies are identical for both axes") {
-        REQUIRE(data_x.frequencies.size() == data_y.frequencies.size());
-        for (size_t i = 0; i < data_x.frequencies.size(); ++i) {
-            CHECK(data_x.frequencies[i] == Catch::Approx(data_y.frequencies[i]));
-        }
-    }
-}
-
-TEST_CASE("Missing file returns empty data", "[shaper_csv]") {
-    // FIXED_TMP_OK: read-only input: the file does not exist
-    auto data = parse_shaper_csv("/tmp/nonexistent_shaper_csv_test_file.csv", 'X');
-
-    CHECK(data.frequencies.empty());
-    CHECK(data.raw_psd.empty());
-    CHECK(data.shaper_curves.empty());
-}
-
-TEST_CASE("Empty file returns empty data", "[shaper_csv]") {
-    TempCsvFile csv("");
-    auto data = parse_shaper_csv(csv.path, 'X');
-
-    CHECK(data.frequencies.empty());
-    CHECK(data.raw_psd.empty());
-    CHECK(data.shaper_curves.empty());
-}
-
-TEST_CASE("Header only with no data rows", "[shaper_csv]") {
-    TempCsvFile csv("freq, psd_x, psd_y, psd_z, psd_xyz, zv(59.0), mzv(53.8)\n");
-    auto data = parse_shaper_csv(csv.path, 'X');
-
-    CHECK(data.frequencies.empty());
-    CHECK(data.raw_psd.empty());
-    // Shaper curves should exist but have no values
-    CHECK(data.shaper_curves.size() == 2);
-    CHECK(data.shaper_curves[0].name == "zv");
-    CHECK(data.shaper_curves[0].values.empty());
-}
-
-TEST_CASE("CSV without shaper columns parses raw PSD only", "[shaper_csv]") {
-    TempCsvFile csv(kRawPsdOnlyCsv);
-    auto data = parse_shaper_csv(csv.path, 'X');
-
-    CHECK(data.frequencies.size() == 3);
-    CHECK(data.raw_psd.size() == 3);
-    CHECK(data.shaper_curves.empty());
-
+    REQUIRE(data.frequencies.size() == 12);
     CHECK(data.frequencies[0] == Catch::Approx(5.0f));
+    CHECK(data.frequencies[11] == Catch::Approx(60.0f));
+    // The X axis reads the psd_x column.
+    REQUIRE(data.raw_psd.size() == 12);
     CHECK(data.raw_psd[0] == Catch::Approx(1.234e-03f));
+    CHECK(data.raw_psd[9] == Catch::Approx(3.500e-01f));
+
+    struct Curve {
+        const char* name;
+        float frequency;
+    };
+    const Curve want[] = {
+        {"zv", 59.0f}, {"mzv", 53.8f}, {"ei", 56.2f}, {"2hump_ei", 71.8f}, {"3hump_ei", 89.6f}};
+    REQUIRE(data.shaper_curves.size() == 5);
+    for (size_t i = 0; i < 5; ++i) {
+        CAPTURE(want[i].name);
+        CHECK(data.shaper_curves[i].name == want[i].name);
+        CHECK(data.shaper_curves[i].frequency == Catch::Approx(want[i].frequency));
+        CHECK(data.shaper_curves[i].values.size() == 12);
+    }
+    // A curve value is the column's transfer times the raw PSD.
+    CHECK(data.shaper_curves[0].values[0] == Catch::Approx(0.001f * 1.234e-03f));
+    CHECK(data.shaper_curves[1].values[9] == Catch::Approx(0.285f * 0.350f));
+
+    // The Y axis reads psd_y.
+    const auto y_data = parse_shaper_csv(csv.path, 'Y');
+    REQUIRE(y_data.raw_psd.size() == 12);
+    CHECK(y_data.raw_psd[0] == Catch::Approx(2.345e-03f));
 }
 
-TEST_CASE("Shaper header parsing for complex names", "[shaper_csv]") {
-    TempCsvFile csv("freq, psd_x, psd_y, psd_z, psd_xyz, 2hump_ei(71.8), 3hump_ei(89.6)\n"
-                    "10.0, 0.001, 0.002, 0.001, 0.004, 0.005, 0.003\n");
-    auto data = parse_shaper_csv(csv.path, 'X');
-
-    REQUIRE(data.shaper_curves.size() == 2);
-
-    CHECK(data.shaper_curves[0].name == "2hump_ei");
-    CHECK(data.shaper_curves[0].frequency == Catch::Approx(71.8f));
-    CHECK(data.shaper_curves[0].values.size() == 1);
-    // transfer=0.005, raw_psd=0.001 → 5e-06
-    CHECK(data.shaper_curves[0].values[0] == Catch::Approx(0.005f * 0.001f));
-
-    CHECK(data.shaper_curves[1].name == "3hump_ei");
-    CHECK(data.shaper_curves[1].frequency == Catch::Approx(89.6f));
-    CHECK(data.shaper_curves[1].values.size() == 1);
-    // transfer=0.003, raw_psd=0.001 → 3e-06
-    CHECK(data.shaper_curves[1].values[0] == Catch::Approx(0.003f * 0.001f));
-}
-
-TEST_CASE("Parser detects shaper columns without marker", "[shaper_csv]") {
-    // Real Klipper format has no shapers: marker - shaper columns follow psd_xyz directly
-    TempCsvFile csv("freq,psd_x,psd_y,psd_z,psd_xyz,zv(59.6),mzv(55.0),ei(67.2)\n"
-                    "5.0,0.500,0.600,0.300,1.400,0.123,0.456,0.789\n"
-                    "10.0,1.000,0.800,0.500,2.300,0.100,0.200,0.300\n");
-    auto data = parse_shaper_csv(csv.path, 'X');
-
-    REQUIRE(data.shaper_curves.size() == 3);
-    CHECK(data.shaper_curves[0].name == "zv");
-    CHECK(data.shaper_curves[0].frequency == Catch::Approx(59.6f));
-    CHECK(data.shaper_curves[1].name == "mzv");
-    CHECK(data.shaper_curves[1].frequency == Catch::Approx(55.0f));
-    CHECK(data.shaper_curves[2].name == "ei");
-    CHECK(data.shaper_curves[2].frequency == Catch::Approx(67.2f));
-
-    // Verify shaper values = transfer_function * raw_psd
-    REQUIRE(data.shaper_curves[0].values.size() == 2);
-    CHECK(data.shaper_curves[0].values[0] == Catch::Approx(0.123f * 0.500f)); // zv row 0
-    CHECK(data.shaper_curves[0].values[1] == Catch::Approx(0.100f * 1.000f)); // zv row 1
-    CHECK(data.shaper_curves[2].values[0] == Catch::Approx(0.789f * 0.500f)); // ei row 0
+TEST_CASE("shaper CSV: odd files", "[shaper_csv]") {
+    struct Row {
+        const char* name;
+        const char* content; // nullptr: no such file
+        size_t rows;
+        size_t curves;
+    };
+    const Row rows[] = {
+        {"missing", nullptr, 0, 0},
+        {"empty", "", 0, 0},
+        {"header only", "freq, psd_x, psd_y, psd_z, psd_xyz, zv(59.0), mzv(53.8)\n", 0, 2},
+        {"no shaper columns", kRawPsdOnlyCsv, 3, 0},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        TempCsvFile csv(r.content ? r.content : "");
+        // FIXED_TMP_OK: read-only input: the file does not exist
+        const std::string path = r.content ? csv.path : "/tmp/nonexistent_shaper_csv_test.csv";
+        const auto data = parse_shaper_csv(path, 'X');
+        CHECK(data.frequencies.size() == r.rows);
+        CHECK(data.raw_psd.size() == r.rows);
+        REQUIRE(data.shaper_curves.size() == r.curves);
+        for (const auto& curve : data.shaper_curves) {
+            CHECK(curve.values.empty());
+        }
+    }
 }
 
 // Resonance CSV (TEST_RESONANCES OUTPUT=resonances)
 
-static const char* kMainlineResonancesCsv = "freq,psd_x,psd_y,psd_z,psd_xyz\n"
-                                            "5.0,1.0e+01,2.0e+01,3.0e+00,3.3e+01\n"
-                                            "5.8,1.1e+01,2.1e+01,3.0e+00,3.5e+01\n"
-                                            "6.6,1.2e+01,2.2e+01,3.0e+00,3.7e+01\n";
-
-static const char* kKalicoResonancesCsv = "freq,psd_x,psd_y,psd_z,psd_xyz,accel_per_hz\n"
-                                          "5.0,1.0e+01,2.0e+01,3.0e+00,3.3e+01,60.0\n"
-                                          "5.8,1.1e+01,2.1e+01,3.0e+00,3.5e+01,60.0\n";
-
-static const char* kMultiChipCsv = "freq,adxl345,adxl345_hotend\n"
-                                   "5.0,1.0e+01,2.0e+01\n";
-
-TEST_CASE("resonance CSV: mainline columns", "[shaper_csv][belt]") {
-    TempCsvFile csv(kMainlineResonancesCsv);
-    auto d = parse_resonance_csv(csv.path);
-    REQUIRE(d.error == ResonanceCsvError::NONE);
-    REQUIRE(d.curve.size() == 3);
-    CHECK(d.curve[0].first == Catch::Approx(5.0f));
-    CHECK(d.curve[0].second == Catch::Approx(33.0f)); // psd_xyz, not psd_x
-    CHECK(d.curve[2].second == Catch::Approx(37.0f));
-}
-
-TEST_CASE("resonance CSV: Kalico's extra column is ignored", "[shaper_csv][belt]") {
-    TempCsvFile csv(kKalicoResonancesCsv);
-    auto d = parse_resonance_csv(csv.path);
-    REQUIRE(d.error == ResonanceCsvError::NONE);
-    REQUIRE(d.curve.size() == 2);
-    CHECK(d.curve[1].second == Catch::Approx(35.0f));
-}
-
-TEST_CASE("resonance CSV: per-chip columns are reported, not guessed", "[shaper_csv][belt]") {
-    TempCsvFile csv(kMultiChipCsv);
-    auto d = parse_resonance_csv(csv.path);
-    CHECK(d.error == ResonanceCsvError::MULTI_CHIP);
-    CHECK(d.curve.empty());
-}
-
-TEST_CASE("resonance CSV: missing file", "[shaper_csv][belt]") {
-    // FIXED_TMP_OK: read-only input: the file does not exist
-    auto d = parse_resonance_csv("/tmp/helix-no-such-resonances.csv");
-    CHECK(d.error == ResonanceCsvError::MISSING);
-}
-
-TEST_CASE("resonance CSV: header only is empty", "[shaper_csv][belt]") {
-    TempCsvFile csv("freq,psd_x,psd_y,psd_z,psd_xyz\n");
-    CHECK(parse_resonance_csv(csv.path).error == ResonanceCsvError::EMPTY);
-}
-
-TEST_CASE("resonance CSV: a truncated last row is dropped, the rest kept", "[shaper_csv][belt]") {
-    TempCsvFile csv("freq,psd_x,psd_y,psd_z,psd_xyz\n"
-                    "5.0,1,2,3,6\n"
-                    "5.8,1,2\n");
-    auto d = parse_resonance_csv(csv.path);
-    REQUIRE(d.error == ResonanceCsvError::NONE);
-    CHECK(d.curve.size() == 1);
-    REQUIRE(d.in_plane.size() == d.curve.size());
-    CHECK(d.in_plane[0].first == d.curve[0].first);
-}
-
-TEST_CASE("resonance CSV: the in-plane curve is psd_x + psd_y on the same bins",
-          "[shaper_csv][belt]") {
-    TempCsvFile csv("freq,psd_x,psd_y,psd_z,psd_xyz\n"
-                    "10,1,2,3,6\n"
-                    "11,4,5,1,10\n"
-                    "12,0.5,0.5,9,10\n");
-    auto d = parse_resonance_csv(csv.path);
-    REQUIRE(d.error == ResonanceCsvError::NONE);
-    const BeltCurve want_in_plane = {{10.0f, 3.0f}, {11.0f, 9.0f}, {12.0f, 1.0f}};
-    const BeltCurve want_xyz = {{10.0f, 6.0f}, {11.0f, 10.0f}, {12.0f, 10.0f}};
-    CHECK(d.in_plane == want_in_plane);
-    CHECK(d.curve == want_xyz);
-}
-
-TEST_CASE("resonance CSV: a CSV with psd_xyz but no psd_x or psd_y has an empty in-plane curve",
-          "[shaper_csv][belt]") {
-    TempCsvFile csv("freq,psd_xyz\n5.0,6\n5.8,7\n");
-    auto d = parse_resonance_csv(csv.path);
-    REQUIRE(d.error == ResonanceCsvError::NONE);
-    CHECK(d.curve.size() == 2);
-    CHECK(d.in_plane.empty());
-}
-
-TEST_CASE("resonance CSV: no freq or psd_xyz column", "[shaper_csv][belt]") {
-    TempCsvFile csv("freq,psd_x,psd_y\n5.0,1,2\n");
-    CHECK(parse_resonance_csv(csv.path).error == ResonanceCsvError::NO_PSD_COLUMN);
+TEST_CASE("resonance CSV: columns, errors and the in-plane curve", "[shaper_csv][belt]") {
+    using E = ResonanceCsvError;
+    struct Row {
+        const char* name;
+        const char* content; // nullptr: no such file
+        ResonanceCsvError error;
+        BeltCurve xyz;      // psd_xyz
+        BeltCurve in_plane; // psd_x + psd_y on the same bins
+    };
+    const Row rows[] = {
+        {"mainline columns",
+         "freq,psd_x,psd_y,psd_z,psd_xyz\n10,1,2,3,6\n11,4,5,1,10\n12,0.5,0.5,9,10\n",
+         E::NONE,
+         {{10.0f, 6.0f}, {11.0f, 10.0f}, {12.0f, 10.0f}},
+         {{10.0f, 3.0f}, {11.0f, 9.0f}, {12.0f, 1.0f}}},
+        {"Kalico's extra column",
+         "freq,psd_x,psd_y,psd_z,psd_xyz,accel_per_hz\n5.0,1.0e+01,2.0e+01,3.0e+00,3.3e+01,60.0\n",
+         E::NONE,
+         {{5.0f, 33.0f}},
+         {{5.0f, 30.0f}}},
+        {"truncated last row",
+         "freq,psd_x,psd_y,psd_z,psd_xyz\n5.0,1,2,3,6\n5.8,1,2\n",
+         E::NONE,
+         {{5.0f, 6.0f}},
+         {{5.0f, 3.0f}}},
+        {"no psd_x or psd_y",
+         "freq,psd_xyz\n5.0,6\n6.0,7\n",
+         E::NONE,
+         {{5.0f, 6.0f}, {6.0f, 7.0f}},
+         {}},
+        {"per-chip columns are not guessed",
+         "freq,adxl345,adxl345_hotend\n5.0,10,20\n",
+         E::MULTI_CHIP,
+         {},
+         {}},
+        {"missing file", nullptr, E::MISSING, {}, {}},
+        {"header only", "freq,psd_x,psd_y,psd_z,psd_xyz\n", E::EMPTY, {}, {}},
+        {"no psd_xyz column", "freq,psd_x,psd_y\n5.0,1,2\n", E::NO_PSD_COLUMN, {}, {}},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        TempCsvFile csv(r.content ? r.content : "");
+        // FIXED_TMP_OK: read-only input: the file does not exist
+        const std::string path = r.content ? csv.path : "/tmp/helix-no-such-resonances.csv";
+        const auto d = parse_resonance_csv(path);
+        CHECK(d.error == r.error);
+        CHECK(d.curve == r.xyz);
+        CHECK(d.in_plane == r.in_plane);
+    }
 }

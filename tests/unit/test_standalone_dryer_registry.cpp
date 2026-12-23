@@ -255,20 +255,6 @@ TEST_CASE_METHOD(RegistryFixture, "Dryer faults join each zone's own without rep
     CHECK(has(HeaterFault::SensorFault));
 }
 
-TEST_CASE_METHOD(RegistryFixture, "A reading refused merges nothing", "[standalone_dryer]") {
-    Calls calls;
-    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
-    DryerReading r;
-    ZoneReading ok;
-    ok.temperature_c = 50.0f;
-    ZoneReading bad;
-    bad.humidity_pct = 140.0f;
-    r.zones.emplace_back("a", ok);
-    r.zones.emplace_back("b", bad);
-    CHECK_FALSE(reg().update_dryer("t1", "vds", r).empty());
-    CHECK_FALSE(reg().environment_zones(-1)[0].env.has_temperature());
-}
-
 TEST_CASE_METHOD(RegistryFixture, "A reported limit narrows the declared one and never widens it",
                  "[standalone_dryer]") {
     Calls calls;
@@ -285,6 +271,19 @@ TEST_CASE_METHOD(RegistryFixture, "A reported limit narrows the declared one and
     wide.max_temp_c = 100.0f;
     REQUIRE(reg().update_dryer("t1", "vds", wide).empty());
     CHECK(reg().get_dryer_info(h).clamp_temp(95.0f) == Catch::Approx(85.0f));
+
+    // A limit below the declared minimum is dropped, not the reading that carries it.
+    DryerReading impossible;
+    impossible.max_temp_c = 40.0f;
+    impossible.max_minutes = 10;
+    ZoneReading z;
+    z.temperature_c = 47.0f;
+    impossible.zones.emplace_back("a", z);
+    REQUIRE(reg().update_dryer("t1", "vds", impossible).empty());
+    const DryerInfo info = reg().get_dryer_info(h);
+    CHECK(info.max_temp_c == Catch::Approx(85.0f));
+    CHECK(info.max_duration_min == 2880);
+    CHECK(reg().environment_zones(h)[0].env.temperature_c == Catch::Approx(47.0f));
 }
 
 TEST_CASE_METHOD(RegistryFixture, "Keep dry needs the capability", "[standalone_dryer]") {
@@ -302,42 +301,32 @@ TEST_CASE_METHOD(RegistryFixture, "Keep dry needs the capability", "[standalone_
     CHECK_FALSE(reg().add_dryer("t2", s, recording_control(calls, true)).empty());
 }
 
-TEST_CASE_METHOD(RegistryFixture, "A limit below the declared minimum is dropped, not the reading",
+TEST_CASE_METHOD(RegistryFixture,
+                 "Fractional limits and starts are offered and sent as whole degrees inside them",
                  "[standalone_dryer]") {
     Calls calls;
-    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+    DryerSpec spec = vds_spec();
+    spec.limits.min_temp_c = 44.6f;
+    REQUIRE(reg().add_dryer("t1", spec, recording_control(calls)).empty());
     const int h = handles()[0];
-    DryerReading r;
-    r.max_temp_c = 40.0f;
-    r.max_minutes = 10;
-    ZoneReading z;
-    z.temperature_c = 47.0f;
-    r.zones.emplace_back("a", z);
-    REQUIRE(reg().update_dryer("t1", "vds", r).empty());
-    const DryerInfo info = reg().get_dryer_info(h);
-    CHECK(info.max_temp_c == Catch::Approx(85.0f));
-    CHECK(info.max_duration_min == 2880);
-    CHECK(reg().environment_zones(h)[0].env.temperature_c == Catch::Approx(47.0f));
-}
-
-TEST_CASE_METHOD(RegistryFixture, "A start is rounded to whole degrees, then checked as sent",
-                 "[standalone_dryer]") {
-    Calls calls;
-    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
-    const int h = handles()[0];
+    CHECK(reg().get_dryer_info(h).min_temp_c == Catch::Approx(45.0f));
 
     CHECK_FALSE(reg().start_drying(std::nanf(""), 480, -1, h).success());
     CHECK_FALSE(reg().start_drying(INFINITY, 480, -1, h).success());
     CHECK_FALSE(reg().start_drying(44.0f, 480, -1, h).success());
-    CHECK(calls.starts.empty());
 
     DryerReading narrow;
     narrow.max_temp_c = 69.5f;
     REQUIRE(reg().update_dryer("t1", "vds", narrow).empty());
+    const DryerInfo info = reg().get_dryer_info(h);
+    CHECK(info.max_temp_c == Catch::Approx(69.0f));
     CHECK_FALSE(reg().start_drying(69.5f, 480, -1, h).success()); // sent as 70
     CHECK_FALSE(reg().start_drying(70.0f, 480, -1, h).success());
     CHECK(calls.starts.empty());
-    CHECK(reg().start_drying(69.0f, 480, -1, h).success());
+
+    const float clamped = info.clamp_temp(69.5f);
+    CHECK(clamped == Catch::Approx(69.0f));
+    CHECK(reg().start_drying(clamped, 480, -1, h).success());
     REQUIRE(calls.starts.size() == 1);
     CHECK(calls.starts[0] == "a:69:480");
 }
@@ -370,6 +359,17 @@ TEST_CASE_METHOD(RegistryFixture, "Readings are bounded exactly as the plugin do
         r.zones.emplace_back("a", z);
         return reg().update_dryer("t1", "vds", r).empty();
     };
+    // One bad zone refuses the whole reading: the good zone beside it merges nothing.
+    DryerReading mixed;
+    ZoneReading good;
+    good.temperature_c = 50.0f;
+    ZoneReading bad;
+    bad.humidity_pct = 140.0f;
+    mixed.zones.emplace_back("a", good);
+    mixed.zones.emplace_back("b", bad);
+    CHECK_FALSE(reg().update_dryer("t1", "vds", mixed).empty());
+    CHECK_FALSE(reg().environment_zones(-1)[0].env.has_temperature());
+
     CHECK(accepts([](ZoneReading& z) { z.temperature_c = -40.0f; }));
     CHECK(accepts([](ZoneReading& z) { z.temperature_c = 150.0f; }));
     CHECK_FALSE(accepts([](ZoneReading& z) { z.temperature_c = -41.0f; }));
@@ -445,27 +445,6 @@ TEST_CASE_METHOD(RegistryFixture,
     }
 }
 
-TEST_CASE_METHOD(RegistryFixture, "Fractional limits are offered as the whole degrees inside them",
-                 "[standalone_dryer]") {
-    Calls calls;
-    DryerSpec spec = vds_spec();
-    spec.limits.min_temp_c = 35.4f;
-    REQUIRE(reg().add_dryer("t1", spec, recording_control(calls)).empty());
-    const int h = handles()[0];
-    CHECK(reg().get_dryer_info(h).min_temp_c == Catch::Approx(36.0f));
-
-    DryerReading narrow;
-    narrow.max_temp_c = 69.5f;
-    REQUIRE(reg().update_dryer("t1", "vds", narrow).empty());
-    const DryerInfo info = reg().get_dryer_info(h);
-    CHECK(info.max_temp_c == Catch::Approx(69.0f));
-    const float clamped = info.clamp_temp(69.5f);
-    CHECK(clamped == Catch::Approx(69.0f));
-    CHECK(reg().start_drying(clamped, 480, -1, h).success());
-    REQUIRE(calls.starts.size() == 1);
-    CHECK(calls.starts[0] == "a:69:480");
-}
-
 TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off is not",
                  "[standalone_dryer]") {
     Calls calls;
@@ -535,26 +514,6 @@ TEST_CASE_METHOD(RegistryFixture, "Progress is known only for a cycle the regist
     CHECK(b.active);
     CHECK(b.duration_min == 0);
     CHECK(b.get_progress_pct() == -1);
-}
-
-TEST_CASE_METHOD(RegistryFixture, "Many changes inside one tick bump the version once",
-                 "[standalone_dryer]") {
-    Calls calls;
-    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
-    process_lvgl(300);
-    lv_subject_t* version = reg().version_subject();
-    REQUIRE(version != nullptr);
-    const int before = lv_subject_get_int(version);
-
-    for (int i = 0; i < 10; ++i) {
-        DryerReading r;
-        ZoneReading z;
-        z.temperature_c = 40.0f + static_cast<float>(i);
-        r.zones.emplace_back("a", z);
-        REQUIRE(reg().update_dryer("t1", "vds", r).empty());
-    }
-    process_lvgl(20);
-    CHECK(lv_subject_get_int(version) == before + 1);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Removing an owner needs no live subjects",

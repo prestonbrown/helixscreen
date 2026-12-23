@@ -40,17 +40,34 @@ json both_lanes(const json& lane1, const json& lane2 = json::object()) {
 
 } // namespace
 
-TEST_CASE("AFC lane_data null spool_id unlinks one lane and leaves the other", "[ams][afc][1195]") {
+TEST_CASE("AFC lane_data unlink takes the spool's details off one lane and leaves the other",
+          "[ams][afc][1195][spoolman]") {
     helix::test::RegisteredBackend<AmsBackendAfc> afc_reg(nullptr, nullptr);
     AmsBackendAfc& afc = *afc_reg;
     helix::test::init_afc_lanes(afc, {"lane1", "lane2"});
-    feed_lane_data(afc, both_lanes(lane_record(42), lane_record(99)));
 
+    feed_lane_data(afc, both_lanes(lane_record(42), lane_record(99)));
+    // A record without spool_id says nothing about the link.
     feed_lane_data(afc, both_lanes(json{{"material", "PETG"}}));
     CHECK(afc.get_slot_info(0).spoolman_id == 42);
 
+    SpoolInfo spool;
+    spool.id = 42;
+    spool.vendor = "Polymaker";
+    spool.filament_name = "PolyLite PLA";
+    spool.filament_id = 7;
+    spool.vendor_id = 5;
+    helix::test::spool_states(afc, 0, spool);
+    // A status frame paints what Spoolman states about the linked spool.
+    helix::test::feed_lane_status(afc, "lane1", json{{"spool_id", 42}});
+    REQUIRE(afc.get_slot_info(0).spoolman_id == 42);
+    REQUIRE(afc.get_slot_info(0).brand == "Polymaker");
+    REQUIRE(afc.get_slot_info(0).spoolman_vendor_id == 5);
+
     feed_lane_data(afc, both_lanes(lane_record(nullptr)));
     CHECK(afc.get_slot_info(0).spoolman_id == 0);
+    CHECK(afc.get_slot_info(0).brand.empty());
+    CHECK(afc.get_slot_info(0).spoolman_vendor_id == 0);
     CHECK(afc.get_slot_info(1).spoolman_id == 99);
 }
 
@@ -117,8 +134,8 @@ TEST_CASE("AFC lane_data defers to Klipper discovery for the lane set",
 
 TEST_CASE("AFC lane_data still bootstraps when discovery found no lanes",
           "[ams][afc][lane-data-race]") {
-    // Without AFC_stepper/AFC_lane objects to enumerate, the database is the
-    // only lane source there is, so deference must not become a refusal.
+    // Without AFC_stepper/AFC_lane objects to enumerate, the database is the only lane
+    // source there is. The unit is called AFC until AFC.units arrives.
     AmsBackendAfc afc(nullptr, nullptr);
     REQUIRE(afc.get_system_info().total_slots == 0);
 
@@ -126,6 +143,8 @@ TEST_CASE("AFC lane_data still bootstraps when discovery found no lanes",
 
     CHECK(afc.get_system_info().total_slots == 2);
     CHECK(afc.get_slot_info(1).spoolman_id == 2);
+    REQUIRE(afc.get_system_info().units.size() == 1);
+    CHECK(afc.get_system_info().units[0].name == "AFC");
 }
 
 // With no filament system AmsState keeps the bypass spool's record at
@@ -167,46 +186,10 @@ TEST_CASE("AFC status material null clears the lane's material", "[ams][afc][byp
 
 // AFC.units names the hardware, and it has not arrived when lane data is all
 // the backend has: the unit it bootstraps is AFC's own, never one model's.
-TEST_CASE("AFC lane_data bootstrap names the unit after AFC until AFC.units arrives",
-          "[ams][afc][lane-data-race]") {
-    AmsBackendAfc afc(nullptr, nullptr);
-
-    feed_lane_data(afc, json{{"lane1", lane_record(1)}});
-
-    REQUIRE(afc.get_system_info().units.size() == 1);
-    CHECK(afc.get_system_info().units[0].name == "AFC");
-}
-
 // A linked spool's brand and vendor are Spoolman's word alone: no edit
 // declares them and the record keeps them only while the link stands. The
 // unlink can arrive through lane_data, whose record states neither, so that
 // paint has to take them off rather than leave the unlinked spool's on show.
-TEST_CASE("AFC lane_data unlink takes the spool's own details off the lane",
-          "[ams][afc][1195][spoolman]") {
-    helix::test::RegisteredBackend<AmsBackendAfc> afc_reg(nullptr, nullptr);
-    AmsBackendAfc& afc = *afc_reg;
-    helix::test::init_afc_lanes(afc, {"lane1", "lane2"});
-
-    feed_lane_data(afc, both_lanes(lane_record(42)));
-    SpoolInfo spool;
-    spool.id = 42;
-    spool.vendor = "Polymaker";
-    spool.filament_name = "PolyLite PLA";
-    spool.filament_id = 7;
-    spool.vendor_id = 5;
-    helix::test::spool_states(afc, 0, spool);
-    // A status frame paints what Spoolman states about the linked spool.
-    helix::test::feed_lane_status(afc, "lane1", json{{"spool_id", 42}});
-    REQUIRE(afc.get_slot_info(0).spoolman_id == 42);
-    REQUIRE(afc.get_slot_info(0).brand == "Polymaker");
-    REQUIRE(afc.get_slot_info(0).spoolman_vendor_id == 5);
-
-    feed_lane_data(afc, both_lanes(lane_record(nullptr)));
-    CHECK(afc.get_slot_info(0).spoolman_id == 0);
-    CHECK(afc.get_slot_info(0).brand.empty());
-    CHECK(afc.get_slot_info(0).spoolman_vendor_id == 0);
-}
-
 // An engaged bypass is the external spool's path. Lane data that finds a lane
 // loaded must not seat that lane over it.
 TEST_CASE("AFC lane_data does not seat a loaded lane over an engaged bypass",

@@ -33,6 +33,7 @@
 #include "z_offset_utils.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -43,6 +44,42 @@ namespace {
 
 /// No widgets: these cases drive the run and its subjects directly.
 using ToolCalPanelFixture = helix::test::ToolchangerPanelFixture<LVGLTestFixture>;
+
+/// An open panel on a probe-calibrating printer, with a clean script history.
+struct ToolCalSaveFixture : ToolCalPanelFixture {
+    std::optional<helix::ui::ToolOffsetCalibrationPanel> panel;
+
+    void open_panel(double babystep_mm, bool dirty_tool) {
+        helix::PrinterState& ps = get_printer_state();
+        helix::PrinterStateTestAccess::pin_z_offset_strategy(
+            ps, helix::ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+        ps.update_from_status(json{
+            {"gcode_move", json{{"homing_origin", json::array({0.0, 0.0, babystep_mm, 0.0})}}}});
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) ==
+                static_cast<int>(babystep_mm * 1000 + 0.5));
+        if (dirty_tool) {
+            helix::ToolState::instance().set_tool_offset_local(1, helix::Axis::X, -120);
+        }
+        REQUIRE(helix::ToolState::instance().dirty_tool_indices().empty() != dirty_tool);
+        panel.emplace();
+        panel->init_subjects();
+        panel->on_activate();
+        client->clear_gcode_script_history();
+    }
+    bool sent_has(const std::string& part) {
+        const auto& h = client->gcode_script_history();
+        return std::any_of(h.begin(), h.end(), [&part](const std::string& script) {
+            return script.find(part) != std::string::npos;
+        });
+    }
+    ~ToolCalSaveFixture() override {
+        if (panel) {
+            panel->on_deactivate(DeactivateReason::NavigateAway);
+            panel->cleanup();
+        }
+    }
+};
 
 } // namespace
 
@@ -114,97 +151,56 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Stop drops the run's c
 }
 
 TEST_CASE_METHOD(ToolCalPanelFixture,
-                 "tool offset panel: an rpc timeout under a busy printer waits for the idle edge",
+                 "tool offset panel: an rpc timeout fails an idle run and waits out a busy one",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     // Moonraker never times out printer.gcode.script; our ceiling firing while
     // Klipper still reports idle_timeout "Printing" means the macro is still
-    // running. Failing the run there re-enabled Save under a blocked queue.
+    // running, and failing the run there re-enables Save under a blocked queue.
+    enum class Printer { Idle, Busy, BusyAgainByTheIdleEdge };
+    const Printer printer = GENERATE(Printer::Idle, Printer::Busy, Printer::BusyAgainByTheIdleEdge);
+    CAPTURE(static_cast<int>(printer));
+    const char* complete = "Calibration complete - save to keep the offsets";
     helix::PrinterState& ps = get_printer_state();
+    const auto report = [&ps](const char* state) {
+        ps.update_from_status(json{{"idle_timeout", json{{"state", state}}}});
+    };
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+
     helix::ui::ToolOffsetCalibrationPanel panel;
     panel.init_subjects();
     panel.on_activate();
     panel.begin_run();
     REQUIRE(panel.is_calibration_active());
 
-    ps.update_from_status(json{{"idle_timeout", json{{"state", "Printing"}}}});
-    helix::ui::UpdateQueue::instance().drain();
+    report(printer == Printer::Idle ? "Ready" : "Printing");
+    drain();
     panel.on_run_rpc_error(MoonrakerError::timeout("printer.gcode.script", 1));
     helix::ui::UpdateQueue::instance().drain();
+    const auto status = [&panel] {
+        return std::string(lv_subject_get_string(panel.get_status_subject()));
+    };
 
-    // Still a run: Save stays disabled, and the status says why.
-    CHECK(panel.is_calibration_active());
-    CHECK(lv_subject_get_int(panel.get_active_subject()) == 1);
-    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) ==
-          "Calibration may still be running — response timed out");
-
-    // The printer going idle is the completion.
-    ps.update_from_status(json{{"idle_timeout", json{{"state", "Ready"}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    if (printer == Printer::Idle) {
+        CHECK(status() != complete);
+    } else {
+        // Still a run: Save stays disabled, and the status says why.
+        CHECK(panel.is_calibration_active());
+        CHECK(lv_subject_get_int(panel.get_active_subject()) == 1);
+        CHECK(status() == "Calibration may still be running — response timed out");
+        if (printer == Printer::BusyAgainByTheIdleEdge) {
+            // observe<int> defers, so the handler runs with a printer busy again.
+            report("Ready");
+            report("Printing");
+            drain();
+            CHECK(panel.is_calibration_active());
+            CHECK(lv_subject_get_int(panel.get_active_subject()) == 1);
+        }
+        report("Ready");
+        drain();
+        CHECK(status() == complete);
+    }
     CHECK_FALSE(panel.is_calibration_active());
     CHECK(lv_subject_get_int(panel.get_active_subject()) == 0);
-    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) ==
-          "Calibration complete - save to keep the offsets");
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
-}
-
-TEST_CASE_METHOD(ToolCalPanelFixture,
-                 "tool offset panel: a printer busy again by the idle edge keeps waiting",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // observe<int> defers through the UpdateQueue, so the handler runs with
-    // the value the notification carried. A printer busy again by then is still
-    // working through the macro, and completing the run would re-enable Save
-    // under a queue it still blocks.
-    helix::PrinterState& ps = get_printer_state();
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    panel.begin_run();
-    REQUIRE(panel.is_calibration_active());
-
-    ps.update_from_status(json{{"idle_timeout", json{{"state", "Printing"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    panel.on_run_rpc_error(MoonrakerError::timeout("printer.gcode.script", 1));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(panel.is_calibration_active());
-
-    // Idle then busy again, both before the deferred handler runs.
-    ps.update_from_status(json{{"idle_timeout", json{{"state", "Ready"}}}});
-    ps.update_from_status(json{{"idle_timeout", json{{"state", "Printing"}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(panel.is_calibration_active());
-    CHECK(lv_subject_get_int(panel.get_active_subject()) == 1);
-
-    // The next real idle edge still finishes it.
-    ps.update_from_status(json{{"idle_timeout", json{{"state", "Ready"}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK_FALSE(panel.is_calibration_active());
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
-}
-
-TEST_CASE_METHOD(ToolCalPanelFixture,
-                 "tool offset panel: an rpc timeout under an idle printer fails",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // No macro running behind the silence: nothing to wait for.
-    helix::PrinterState& ps = get_printer_state();
-    ps.update_from_status(json{{"idle_timeout", json{{"state", "Ready"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    panel.begin_run();
-    REQUIRE(panel.is_calibration_active());
-
-    panel.on_run_rpc_error(MoonrakerError::timeout("printer.gcode.script", 1));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(panel.is_calibration_active());
-    CHECK(lv_subject_get_int(panel.get_active_subject()) == 0);
-    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) !=
-          "Calibration complete - save to keep the offsets");
 
     panel.on_deactivate(DeactivateReason::NavigateAway);
     panel.cleanup();
@@ -244,30 +240,18 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: no tools is a refusal,
     panel.cleanup();
 }
 
-TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Save commits a pending babystep too",
+TEST_CASE_METHOD(ToolCalSaveFixture, "tool offset panel: Save commits a pending babystep too",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     // The SAVE_CONFIG a tool save ends in restarts Klipper, which resets
-    // homing_origin: a babystep not applied in that same restart is lost, while
-    // its pending delta went on being shown. Save must apply it, as the header
-    // and Controls saves do, once the user has turned Z-offset saving on.
+    // homing_origin: a babystep not applied in that same restart is lost. Save
+    // applies it once the user has turned Z-offset saving on.
     auto& settings = helix::SettingsManager::instance();
     settings.init_subjects();
     settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Show));
-    helix::PrinterState& ps = get_printer_state();
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        ps, helix::ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-    ps.update_from_status(
-        json{{"gcode_move", json{{"homing_origin", json::array({0.0, 0.0, 0.05, 0.0})}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) == 50);
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    client->clear_gcode_script_history();
+    open_panel(0.05, /*dirty_tool=*/false);
     // The Save button's confirmation reads the facts again, so a Z-only save reaches here
     // when the tools went clean while its dialog was up.
-    panel.send_save();
+    panel->send_save();
     // The apply's success callback sends SAVE_CONFIG; pump until both are out.
     REQUIRE(pump_until([&] { return client->gcode_script_history().size() >= 2; }, 50));
 
@@ -278,19 +262,17 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Save commits a pending
     // Saving only the machine-wide Z adjustment calibrated no tool.
     auto& history = helix::calibration::CalibrationHistory::instance();
     history.clear();
+    helix::PrinterState& ps = get_printer_state();
     ps.set_klippy_state_sync(helix::KlippyState::STARTUP);
     ps.set_klippy_state_sync(helix::KlippyState::READY);
     for (int i = 0; i < 50; ++i) {
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
     CHECK(history.entry("tool_offsets") == nullptr);
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
     settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
 }
 
-TEST_CASE_METHOD(ToolCalPanelFixture,
+TEST_CASE_METHOD(ToolCalSaveFixture,
                  "tool offset panel: Save leaves the babystep alone while Z-offset saving is off",
                  "[ui_integration][toolchanger][tool_offset_cal][save-toggle]") {
     // A toolchanger defaults to saving off: the tool offsets still save, the
@@ -299,110 +281,47 @@ TEST_CASE_METHOD(ToolCalPanelFixture,
     settings.init_subjects();
     settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
     REQUIRE_FALSE(helix::zoffset::save_enabled());
-
-    helix::PrinterState& ps = get_printer_state();
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        ps, helix::ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-    ps.update_from_status(
-        json{{"gcode_move", json{{"homing_origin", json::array({0.0, 0.0, 0.05, 0.0})}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    helix::ToolState::instance().set_tool_offset_local(1, helix::Axis::X, -120);
-    REQUIRE_FALSE(helix::ToolState::instance().dirty_tool_indices().empty());
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    client->clear_gcode_script_history();
-    panel.send_save();
+    open_panel(0.05, /*dirty_tool=*/true);
+    panel->send_save();
     REQUIRE(pump_until([&] { return !client->gcode_script_history().empty(); }, 50));
-
-    const auto& hist = client->gcode_script_history();
-    CHECK(std::any_of(hist.begin(), hist.end(), [](const std::string& script) {
-        return script.find("gcode_x_offset") != std::string::npos;
-    }));
-    for (const auto& script : hist) {
-        CHECK(script.find("Z_OFFSET_APPLY") == std::string::npos);
-    }
+    CHECK(sent_has("gcode_x_offset"));
+    CHECK_FALSE(sent_has("Z_OFFSET_APPLY"));
 
     // klipper-toolchanger commits the tool parameters with SAVE_CONFIG, whose
     // restart resets the live offset; the unsaved babystep comes back after it.
-    auto saved = [&] {
-        const auto& h = client->gcode_script_history();
-        return std::find(h.begin(), h.end(), "SAVE_CONFIG") != h.end();
-    };
-    REQUIRE(pump_until(saved, 50));
+    REQUIRE(pump_until([&] { return sent_has("SAVE_CONFIG"); }, 50));
+    helix::PrinterState& ps = get_printer_state();
     ps.set_klippy_state_sync(helix::KlippyState::STARTUP);
     ps.set_klippy_state_sync(helix::KlippyState::READY);
-    auto restored = [&] {
-        const auto& h = client->gcode_script_history();
-        return std::find(h.begin(), h.end(), "SET_GCODE_OFFSET Z=0.050") != h.end();
-    };
-    REQUIRE(pump_until(restored, 50));
+    REQUIRE(pump_until([&] { return sent_has("SET_GCODE_OFFSET Z=0.050"); }, 50));
     const auto& after = client->gcode_script_history();
     const auto save_at = std::find(after.begin(), after.end(), "SAVE_CONFIG");
     REQUIRE(save_at != after.end());
     CHECK(std::find(save_at, after.end(), "SET_GCODE_OFFSET Z=0.050") != after.end());
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
 }
 
-TEST_CASE_METHOD(ToolCalPanelFixture,
+TEST_CASE_METHOD(ToolCalSaveFixture,
                  "tool offset panel: Save applies no babystep when none is pending",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
-    helix::PrinterState& ps = get_printer_state();
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        ps, helix::ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-    REQUIRE(lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) == 0);
-
-    // A dirty tool, so the save has real work to do: without one it sends
-    // nothing at all and "no babystep was applied" is true of an empty run.
-    helix::ToolState::instance().set_tool_offset_local(1, helix::Axis::X, -120);
-    REQUIRE_FALSE(helix::ToolState::instance().dirty_tool_indices().empty());
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    client->clear_gcode_script_history();
-    panel.send_save();
+    // A dirty tool, so the save has real work to do.
+    open_panel(0.0, /*dirty_tool=*/true);
+    panel->send_save();
     REQUIRE(pump_until([&] { return !client->gcode_script_history().empty(); }, 50));
-
-    const auto& hist = client->gcode_script_history();
-    CHECK(std::any_of(hist.begin(), hist.end(), [](const std::string& script) {
-        return script.find("gcode_x_offset") != std::string::npos;
-    }));
-    for (const auto& script : hist) {
-        CHECK(script.find("Z_OFFSET_APPLY") == std::string::npos);
-    }
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
+    CHECK(sent_has("gcode_x_offset"));
+    CHECK_FALSE(sent_has("Z_OFFSET_APPLY"));
 }
 
-TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Save with nothing dirty sends nothing",
+TEST_CASE_METHOD(ToolCalSaveFixture, "tool offset panel: Save with nothing dirty sends nothing",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
-    // A reconnect between the confirmation and the send re-seeds the baselines.
-    // Trusting what save_offsets() saw would send no gcode and still report a
-    // successful save.
-    helix::PrinterState& ps = get_printer_state();
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        ps, helix::ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-    REQUIRE(lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) == 0);
-    REQUIRE(helix::ToolState::instance().dirty_tool_indices().empty());
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    client->clear_gcode_script_history();
-    const std::string status_before(lv_subject_get_string(panel.get_status_subject()));
-    panel.send_save();
+    // A reconnect between the confirmation and the send re-seeds the baselines,
+    // so the send cannot trust what save_offsets() saw.
+    open_panel(0.0, /*dirty_tool=*/false);
+    const std::string status_before(lv_subject_get_string(panel->get_status_subject()));
+    panel->send_save();
     pump_until([] { return false; }, 20);
 
     CHECK(client->gcode_script_history().empty());
-    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) == status_before);
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
+    CHECK(std::string(lv_subject_get_string(panel->get_status_subject())) == status_before);
 }
 
 TEST_CASE_METHOD(ToolCalPanelFixture,

@@ -124,74 +124,43 @@ struct Fixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a tap on an object reports that object to the tap callback",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "each gesture on the viewer reports through the matching callback",
                  "[gcode_viewer][gcode][input][pick]") {
-    Fixture f;
-    const auto cube1 = find_local_pixel(*f.renderer, "cube1");
-    const auto cube2 = find_local_pixel(*f.renderer, "cube2");
-    REQUIRE(cube1.has_value());
-    REQUIRE(cube2.has_value());
+    enum class Gesture { Tap, Drag, Hold };
+    const struct {
+        const char* name;
+        const char* at; // object under the finger, "" for empty space
+        Gesture gesture;
+        std::vector<std::string> taps;
+        std::vector<std::string> long_presses;
+    } rows[] = {
+        {"tap on cube1", "cube1", Gesture::Tap, {"cube1"}, {}},
+        {"tap on cube2", "cube2", Gesture::Tap, {"cube2"}, {}},
+        {"tap on empty space", "", Gesture::Tap, {""}, {}},
+        {"a press that travels", "cube1", Gesture::Drag, {}, {}},
+        {"a held press", "cube2", Gesture::Hold, {}, {"cube2"}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        Fixture f;
+        const auto local = find_local_pixel(*f.renderer, row.at);
+        REQUIRE(local.has_value());
 
-    ScopedPointerIndev indev;
-    const lv_point_t p1 = Fixture::screen(*cube1);
-    indev.press(p1.x, p1.y);
-    indev.release(p1.x, p1.y);
+        ScopedPointerIndev indev;
+        const lv_point_t p = Fixture::screen(*local);
+        int end_x = p.x;
+        indev.press(p.x, p.y);
+        if (row.gesture == Gesture::Drag) {
+            end_x += 40;
+            indev.move(end_x, p.y);
+        } else if (row.gesture == Gesture::Hold) {
+            lv_tick_inc(1100);
+            lv_timer_handler_safe();
+        }
+        indev.release(end_x, p.y);
 
-    const lv_point_t p2 = Fixture::screen(*cube2);
-    indev.press(p2.x, p2.y);
-    indev.release(p2.x, p2.y);
-
-    REQUIRE(f.taps.taps.size() == 2);
-    CHECK(f.taps.taps[0] == "cube1");
-    CHECK(f.taps.taps[1] == "cube2");
-    CHECK(f.taps.long_presses.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a tap on empty space reports an empty name",
-                 "[gcode_viewer][gcode][input][pick]") {
-    Fixture f;
-    const auto empty = find_local_pixel(*f.renderer, "");
-    REQUIRE(empty.has_value());
-
-    ScopedPointerIndev indev;
-    const lv_point_t p = Fixture::screen(*empty);
-    indev.press(p.x, p.y);
-    indev.release(p.x, p.y);
-
-    REQUIRE(f.taps.taps.size() == 1);
-    CHECK(f.taps.taps[0].empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a press that travels is not a tap",
-                 "[gcode_viewer][gcode][input][pick]") {
-    Fixture f;
-    const auto cube1 = find_local_pixel(*f.renderer, "cube1");
-    REQUIRE(cube1.has_value());
-
-    ScopedPointerIndev indev;
-    const lv_point_t p = Fixture::screen(*cube1);
-    indev.press(p.x, p.y);
-    indev.move(p.x + 40, p.y);
-    indev.release(p.x + 40, p.y);
-
-    CHECK(f.taps.taps.empty());
-    CHECK(f.taps.long_presses.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a held press reports through the long-press callback only",
-                 "[gcode_viewer][gcode][input][pick]") {
-    Fixture f;
-    const auto cube2 = find_local_pixel(*f.renderer, "cube2");
-    REQUIRE(cube2.has_value());
-
-    ScopedPointerIndev indev;
-    const lv_point_t p = Fixture::screen(*cube2);
-    indev.press(p.x, p.y);
-    lv_tick_inc(1100);
-    lv_timer_handler_safe();
-    indev.release(p.x, p.y);
-
-    REQUIRE(f.taps.long_presses.size() == 1);
-    CHECK(f.taps.long_presses[0] == "cube2");
-    CHECK(f.taps.taps.empty());
+        CHECK(f.taps.taps == row.taps);
+        CHECK(f.taps.long_presses == row.long_presses);
+    }
 }

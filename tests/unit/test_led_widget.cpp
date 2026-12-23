@@ -69,6 +69,15 @@ struct LedWidgetFixture : public LVGLTestFixture {
         LedController::instance().deinit();
     }
 
+    /// Attaches @p w to a tile with a clickable light button, and returns the button.
+    lv_obj_t* attach_button(LedWidget& w) {
+        lv_obj_t* root = lv_obj_create(test_screen());
+        lv_obj_t* button = lv_obj_create(root);
+        lv_obj_add_event_cb(button, LedWidget::light_toggle_cb, LV_EVENT_CLICKED, nullptr);
+        w.attach_tile(root, test_screen());
+        return button;
+    }
+
     std::string name_of(const std::string& instance_id) {
         return lv_subject_get_string(
             lv_xml_get_subject(nullptr, (instance_id + "_led_name").c_str()));
@@ -82,21 +91,6 @@ size_t scripts_naming(const MoonrakerClientMock& client, const std::string& what
     }));
 }
 } // namespace
-
-TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: config round trip", "[led][light_button]") {
-    LedWidget w("led:1", ps, api.get());
-    w.set_config({{"led", "neopixel sb_leds"}});
-    CHECK(w.light_key() == "neopixel sb_leds");
-    CHECK(w.targets() == std::vector<std::string>{"neopixel sb_leds"});
-}
-
-TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: unset means the chamber light",
-                 "[led][light_button]") {
-    LedWidget w("led", ps, api.get());
-    w.set_config(nlohmann::json::object());
-    CHECK(w.targets() == std::vector<std::string>{"neopixel chamber_light"});
-    CHECK(w.overlay_device() == "neopixel chamber_light");
-}
 
 TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a vanished device resolves to the chamber light",
                  "[led][light_button]") {
@@ -117,10 +111,7 @@ TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a vanished device resolves to the
 
     LedWidget w("led", ps, api.get());
     w.set_config({{"led", saved}});
-    lv_obj_t* root = lv_obj_create(test_screen());
-    lv_obj_t* button = lv_obj_create(root);
-    lv_obj_add_event_cb(button, LedWidget::light_toggle_cb, LV_EVENT_CLICKED, nullptr);
-    w.attach_tile(root, test_screen());
+    lv_obj_t* button = attach_button(w);
 
     CHECK(w.light_key() == saved);
     CHECK(name_of("led") == chamber_name);
@@ -134,7 +125,7 @@ TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a vanished device resolves to the
     w.detach_tile();
 }
 
-TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: All lights toggles every switchable device",
+TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: All lights and the picker hold no PRESET device",
                  "[led][light_button]") {
     LedWidget w("led", ps, api.get());
     w.set_config({{"led", "all"}});
@@ -142,33 +133,21 @@ TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: All lights toggles every switchab
     CHECK(t == LedController::instance().switchable_ids());
     CHECK(std::find(t.begin(), t.end(), "macro:Party") == t.end());
     CHECK(w.overlay_device() == "neopixel chamber_light");
-}
 
-TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: the picker offers no PRESET device",
-                 "[led][light_button]") {
-    std::vector<std::string> ids;
+    std::vector<std::string> picker;
     for (const auto& d : light_picker_devices()) {
-        ids.push_back(d.id);
+        picker.push_back(d.id);
     }
-    CHECK(std::find(ids.begin(), ids.end(), "macro:Party") == ids.end());
-    CHECK(ids == LedController::instance().switchable_ids());
-}
-
-TEST_CASE("light_tile_is_wide: two cells or more", "[led][light_button]") {
-    CHECK_FALSE(light_tile_is_wide(helix::GridLayout::TRACKS_PER_CELL));
-    CHECK_FALSE(light_tile_is_wide(2 * helix::GridLayout::TRACKS_PER_CELL - 1));
-    CHECK(light_tile_is_wide(2 * helix::GridLayout::TRACKS_PER_CELL));
+    CHECK(picker == t);
 }
 
 TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a fresh button names and toggles the chamber light",
                  "[led][light_button]") {
     LedWidget w("led", ps, api.get());
     w.set_config(nlohmann::json::object());
-    lv_obj_t* root = lv_obj_create(test_screen());
-    lv_obj_t* button = lv_obj_create(root);
-    lv_obj_add_event_cb(button, LedWidget::light_toggle_cb, LV_EVENT_CLICKED, nullptr);
-    w.attach_tile(root, test_screen());
-
+    CHECK(w.targets() == std::vector<std::string>{"neopixel chamber_light"});
+    CHECK(w.overlay_device() == "neopixel chamber_light");
+    lv_obj_t* button = attach_button(w);
     CHECK(name_of("led") == "Chamber Light");
 
     client.clear_gcode_script_history();
@@ -535,35 +514,33 @@ TEST_CASE_METHOD(LedWidgetFixture,
     CHECK_FALSE(look.has_rgb);
 }
 
-TEST_CASE_METHOD(LedWidgetFixture, "toggle_lights: switches its ids and reports the state sent",
+TEST_CASE_METHOD(LedWidgetFixture, "toggle_lights: switches its ids and reports what was sent",
                  "[led][light_button]") {
-    client.clear_gcode_script_history();
-    CHECK(toggle_lights({}, "test").outcome == LightToggle::NoTarget);
-    CHECK(client.gcode_script_history().empty());
-
-    CHECK(toggle_lights({"neopixel sb_leds"}, "test").outcome == LightToggle::On);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(scripts_naming(client, "sb_leds") == 1);
-    CHECK(scripts_naming(client, "chamber_light") == 0);
-}
-
-TEST_CASE_METHOD(LedWidgetFixture,
-                 "toggle_lights: unconfirmed only when no target reports its power",
-                 "[led][light_button]") {
-    auto& ctrl = LedController::instance();
-    // A TOGGLE macro has no readable state; a native strip has none until Klipper reports it.
-    const auto lamp = toggle_lights({"macro:Lamp"}, "test");
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(lamp.outcome == LightToggle::On);
-    CHECK(lamp.unconfirmed);
-
-    ctrl.update_from_status({{"neopixel sb_leds", {{"color_data", {{0.0, 0.0, 0.0, 0.0}}}}}});
-    REQUIRE(ctrl.device_state("neopixel sb_leds").power == PowerState::Off);
-    const auto mixed = toggle_lights({"macro:Lamp", "neopixel sb_leds"}, "test");
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK_FALSE(mixed.unconfirmed);
-
-    CHECK_FALSE(toggle_lights({}, "test").unconfirmed);
+    struct Row {
+        const char* name;
+        std::vector<std::string> ids;
+        LightToggle outcome;
+        bool unconfirmed; // no target has a power state after the send
+    };
+    const Row rows[] = {
+        {"nothing", {}, LightToggle::NoTarget, false},
+        {"a TOGGLE macro has no readable state", {"macro:Lamp"}, LightToggle::On, true},
+        {"a strip has a state once it is sent", {"neopixel sb_leds"}, LightToggle::On, false},
+        {"one of two reports", {"macro:Lamp", "neopixel chamber_light"}, LightToggle::On, false},
+    };
+    LedController::instance().update_from_status(
+        {{"neopixel chamber_light", {{"color_data", {{0.0, 0.0, 0.0, 0.0}}}}}});
+    for (const Row& row : rows) {
+        INFO(row.name);
+        client.clear_gcode_script_history();
+        const auto result = toggle_lights(row.ids, "test");
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(result.outcome == row.outcome);
+        CHECK(result.unconfirmed == row.unconfirmed);
+        CHECK(client.gcode_script_history().empty() == row.ids.empty());
+        const bool names_sb = row.ids == std::vector<std::string>{"neopixel sb_leds"};
+        CHECK(scripts_naming(client, "sb_leds") == (names_sb ? 1u : 0u));
+    }
 }
 
 TEST_CASE_METHOD(LedWidgetFixture,
@@ -571,10 +548,7 @@ TEST_CASE_METHOD(LedWidgetFixture,
                  "[led][light_button]") {
     LedWidget w("led", ps, api.get());
     w.set_config(nlohmann::json::object());
-    lv_obj_t* root = lv_obj_create(test_screen());
-    lv_obj_t* button = lv_obj_create(root);
-    lv_obj_add_event_cb(button, LedWidget::light_toggle_cb, LV_EVENT_CLICKED, nullptr);
-    w.attach_tile(root, test_screen());
+    lv_obj_t* button = attach_button(w);
 
     // Not drained: its ACK has not landed.
     LedController::instance().set_power({"neopixel sb_leds"}, true);

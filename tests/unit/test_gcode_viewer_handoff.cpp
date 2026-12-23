@@ -56,69 +56,6 @@ std::string plant_temp_gcode(const std::string& key) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "GCodeViewer handoff: move-only transfer moves ParsedGCodeFile without copying",
-                 "[gcode_viewer][gcode_handoff]") {
-    helix::test::ScopedCacheDir cache;
-    lv_obj_t* src = helix::ui::gcode_viewer_create(test_screen());
-    lv_obj_t* dst = helix::ui::gcode_viewer_create(test_screen());
-    REQUIRE(src != nullptr);
-    REQUIRE(dst != nullptr);
-
-    // Keep 2D mode so adopt does not spawn a background 3D build thread.
-    helix::ui::gcode_viewer_set_render_mode(src, helix::GcodeViewerRenderMode::Layer2D);
-    helix::ui::gcode_viewer_set_render_mode(dst, helix::GcodeViewerRenderMode::Layer2D);
-
-    int cleared = 0;
-    helix::ui::gcode_viewer_set_clear_callback(
-        src, [](lv_obj_t*, void* ud) { ++(*static_cast<int*>(ud)); }, &cleared);
-
-    int loaded = 0;
-    bool loaded_ok = false;
-    struct LoadTrack {
-        int* count;
-        bool* ok;
-    } track{&loaded, &loaded_ok};
-    helix::ui::gcode_viewer_set_load_callback(
-        dst,
-        [](lv_obj_t*, void* ud, bool success) {
-            auto* t = static_cast<LoadTrack*>(ud);
-            ++(*t->count);
-            *t->ok = success;
-        },
-        &track);
-
-    auto file = make_minimal_gcode_file("subdir/part.gcode");
-    const helix::gcode::ParsedGCodeFile* original_ptr = file.get();
-    helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
-    REQUIRE(helix::ui::gcode_viewer_has_content(src));
-    REQUIRE(helix::ui::gcode_viewer_get_parsed_file(src) == original_ptr);
-
-    const std::string temp_path = plant_temp_gcode("subdir/part.gcode");
-    REQUIRE(helix::ui::gcode_viewer_park_handoff(src, "subdir/part.gcode", temp_path));
-
-    // Source is cleared immediately so only one copy lives in RAM.
-    CHECK_FALSE(helix::ui::gcode_viewer_has_content(src));
-    CHECK(helix::ui::gcode_viewer_get_parsed_file(src) == nullptr);
-    CHECK(cleared == 1);
-    CHECK(helix::ui::gcode_viewer_has_handoff_for("subdir/part.gcode"));
-    CHECK(helix::gcode::preview_cache_in_use(temp_path));
-
-    // Adoption moves the exact same ParsedGCodeFile pointer into dst.
-    std::string adopted_path;
-    REQUIRE(helix::ui::gcode_viewer_adopt_handoff(dst, "subdir/part.gcode", &adopted_path));
-    CHECK(adopted_path == temp_path);
-    CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("subdir/part.gcode"));
-    CHECK(helix::ui::gcode_viewer_has_content(dst));
-    CHECK(helix::ui::gcode_viewer_get_parsed_file(dst) == original_ptr);
-    CHECK(loaded == 1);
-    CHECK(loaded_ok);
-    // Adopting transfers lease responsibility to caller without unlinking the file.
-    CHECK(std::filesystem::exists(temp_path));
-
-    helix::ui::gcode_viewer_clear(dst);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "GCodeViewer handoff: empty viewer parks nothing and drop rules clear the slot",
                  "[gcode_viewer][gcode_handoff]") {
     helix::test::ScopedCacheDir cache;
@@ -222,6 +159,7 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
 
         CHECK(transfers_.held_count() == 0);
         CHECK(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(src));
         CHECK(helix::ui::gcode_viewer_get_parsed_file(viewer) == original_ptr);
         CHECK(controller.gcode_displayed_file() == kFile);
         CHECK(shown_viewer);
@@ -275,20 +213,6 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
 
         controller.on_print_ended();
         CHECK_FALSE(std::filesystem::exists(temp_path));
-    }
-
-    SECTION("a parked slot for a different file is discarded on ensure_current") {
-        auto file = make_minimal_gcode_file("other.gcode");
-        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
-        const std::string other_temp = plant_temp_gcode("other.gcode");
-        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, "other.gcode", other_temp));
-        REQUIRE(helix::ui::gcode_viewer_has_handoff_for("other.gcode"));
-
-        controller.ensure_current();
-
-        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff());
-        CHECK_FALSE(std::filesystem::exists(other_temp));
-        controller.cancel_pending_load();
     }
 
     SECTION("when /display/gcode_3d_enabled is false, try_adopt discards the parked slot") {

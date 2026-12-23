@@ -329,15 +329,15 @@ These are the checks a new widget in this family has to pass. The ones with a ga
   text, such as `BedMeshState`, exposes `retranslate()` for the same purpose.
 - **Classify every control against the toolhead-safety census.** A control that commands
   the toolhead or starts a print carries `moves_machine="true"` (see
-  [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md#moves_machine)). `tests/unit/test_job_holds_machine.cpp`
-  walks every XML file that declares a control and fails unless the file is a row of
-  `kGuardedFiles` (with the guard count) or `kNoMachineControlFiles`. The family's rows:
+  [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md#moves_machine)). `scripts/check_toolhead_census.py`
+  walks every XML file that declares a control and fails unless the file has a row in
+  `scripts/toolhead_census.txt`, with its guard count or `-` for none. The family's rows:
   `panel_widget_z_offset.xml` has two guards (Save and the steppers),
   `panel_widget_toolhead.xml` six (the plate, Move here, Home All and the three preset
   slots), `panel_widget_bed_mesh_tile.xml` one
   (Calibrate); `panel_widget_speed_flow.xml`, `speed_flow_part.xml`,
-  `panel_widget_host_health.xml` and `panel_widget_dryer.xml` command no motion and are in
-  `kNoMachineControlFiles`. The send layer is the
+  `panel_widget_host_health.xml` and `panel_widget_dryer.xml` command no motion and have
+  `-` rows. The send layer is the
   guarantee; the disabled state is the courtesy.
 - **Give a gate subject an owner row.** A widget with a `hardware_gate_subject` needs that
   name in `gate_subject_lifetime()` (`src/ui/home/panel_widget_manager.cpp#gate_subject_lifetime`),

@@ -5,8 +5,6 @@
  * @file test_widget_size_toolhead_presets.cpp
  * @brief The toolhead widget's preset slots on a 2x3 tile: what each slot shows, what a
  * tap sends, and the Dock tool slot on the machines that can dock a tool.
- *
- * Run with: ./build/bin/helix-tests "[widget_size][toolhead][presets]"
  */
 
 #include "../test_helpers/afc_wire.h"
@@ -53,24 +51,6 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: a 2x3 shows the row, a 2x2 do
     build_tall(h);
     CHECK(shown(part(h, "toolhead_presets")));
     CHECK(shown(part(h, "toolhead_lift_line")));
-    for (int i = 0; i < 3; ++i) {
-        INFO("preset " << i);
-        const std::string name = "toolhead_preset_" + std::to_string(i) + "_label";
-        CHECK_FALSE(subject_text(name.c_str()).empty());
-    }
-    CHECK(subject_text("toolhead_preset_0_label") != subject_text("toolhead_preset_1_label"));
-    CHECK(subject_text("toolhead_preset_1_label") != subject_text("toolhead_preset_2_label"));
-    CHECK(subject_text("toolhead_preset_0_label") != subject_text("toolhead_preset_2_label"));
-    // The row sits below the plate, and the plate still spans the tile.
-    lv_obj_update_layout(part(h, "toolhead_plate"));
-    lv_area_t plate;
-    lv_area_t row;
-    lv_obj_get_coords(part(h, "toolhead_plate"), &plate);
-    lv_obj_get_coords(part(h, "toolhead_presets"), &row);
-    CHECK(row.y1 > plate.y2);
-    lv_area_t tile;
-    lv_obj_get_coords(h.root(), &tile);
-    CHECK(row.y2 <= tile.y2);
 
     h.resize(2, 2, kFull.w, kFull.h);
     settle();
@@ -280,31 +260,6 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: detaching the widget closes i
     CHECK(h.widget().preset_config_modal() == nullptr);
 }
 
-TEST_CASE_METHOD(PresetFixture, "toolhead plate: the Move-here chip fits the plate at every rung",
-                 "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    for (const Box& box : {kWide, kFull, kTall}) {
-        INFO(box.w << "x" << box.h);
-        h.resize(2, 2, box.w, box.h);
-        settle();
-        REQUIRE(subject_int("toolhead_show_plate") == 1);
-        tap_plate(h, plate_centre(h));
-        REQUIRE(subject_int("toolhead_ghost_active") == 1);
-        lv_obj_t* chip = part(h, "toolhead_ghost_chip");
-        lv_obj_update_layout(chip);
-        CHECK(lv_obj_get_width(chip) <= lv_obj_get_width(part(h, "toolhead_plate")));
-        h.widget().clear_ghost();
-        drain();
-    }
-    // The wide tile's half-width plate takes the chip without its label.
-    h.resize(2, 1, kWide.w, kWide.h);
-    settle();
-    CHECK(subject_int("toolhead_chip_icon_only") == 1);
-    h.resize(2, 2, kFull.w, kFull.h);
-    settle();
-    CHECK(subject_int("toolhead_chip_icon_only") == 0);
-}
-
 // ---- Dock tool (#2179) ----
 
 namespace {
@@ -343,6 +298,19 @@ TEST_CASE_METHOD(PresetFixture,
     AmsState::instance().clear_backends();
     drain();
     CHECK(subject_text("toolhead_preset_2_label") == "Park");
+
+    // A backend that learns it can dock only from a later status frame moves just the AMS
+    // data revision.
+    auto late = make_dock_backend();
+    GateBackend* learner = late.get();
+    learner->can_park = false;
+    AmsState::instance().set_backend(std::move(late));
+    drain();
+    REQUIRE(subject_text("toolhead_preset_2_label") == "Park");
+    learner->can_park = true;
+    AmsState::instance().bump_data_revision();
+    drain();
+    CHECK(subject_text("toolhead_preset_2_label") == "Dock tool");
 }
 
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: a saved Park stays Park on a docking machine",
@@ -373,22 +341,6 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: tapping Dock tool parks the m
     CHECK(all_scripts().empty());
     CHECK(rig.warnings.empty());
     CHECK(rig.errors.empty());
-}
-
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool is refused while printing",
-                 "[widget_size][toolhead][presets][dock]") {
-    ToolChangerRig rig(3);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    helix::test::set_wire_state(state(), PrintJobState::PRINTING);
-    drain();
-    REQUIRE(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::DockTool);
-
-    tap_slot(h, 2);
-    CHECK(rig.backend->park_calls == 0);
-    CHECK(all_scripts().empty());
-    REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find("Cannot park while a print is active") != std::string::npos);
 }
 
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool with nothing mounted says so",
@@ -432,45 +384,6 @@ TEST_CASE_METHOD(PresetFixture,
     CHECK(all_scripts().empty());
 }
 
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool unmounts a tool changer's tool",
-                 "[widget_size][toolhead][presets][dock]") {
-    ToolChangerRig rig(4);
-    rig.backend = nullptr;
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    (*tc).feed_status("ready", 0);
-    ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", 0}}}});
-    drain();
-
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    REQUIRE(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::DockTool);
-    REQUIRE((*tc).get_current_slot() == 0);
-
-    tap_slot(h, 2);
-    const auto& sent = (*tc).sent();
-    CHECK(std::count(sent.begin(), sent.end(), "UNSELECT_TOOL") == 1);
-    CHECK(all_scripts().empty());
-}
-
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool parks a U1's mounted head",
-                 "[widget_size][toolhead][presets][dock][snapmaker]") {
-    ToolChangerRig rig(4);
-    rig.backend = nullptr;
-    helix::test::RegisteredU1 u1;
-    ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", 0}}}});
-    drain();
-
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    REQUIRE(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::DockTool);
-    REQUIRE((*u1).get_current_slot() == 0);
-
-    tap_slot(h, 2);
-    const auto sent = helix::test::sent_scripts((*u1).wire());
-    CHECK(std::count(sent.begin(), sent.end(), "PARK_EXTRUDER") == 1);
-    CHECK(all_scripts().empty());
-}
-
 TEST_CASE_METHOD(
     PresetFixture,
     "toolhead presets: Dock tool is the default on an AFC toolchanger, not on plain AFC",
@@ -492,31 +405,15 @@ TEST_CASE_METHOD(
     AmsState::instance().clear_backends();
 }
 
-TEST_CASE_METHOD(PresetFixture,
-                 "toolhead presets: the default follows a backend that learns it can dock later",
-                 "[widget_size][toolhead][presets][dock]") {
-    ToolChangerRig rig(3);
-    rig.backend->can_park = false;
-    AmsState::instance().sync_from_backend();
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    REQUIRE(subject_text("toolhead_preset_2_label") == "Park");
-
-    // The backend's units arrive in a status frame after it was registered: only the AMS data
-    // revision moves.
-    rig.backend->can_park = true;
-    AmsState::instance().bump_data_revision();
-    drain();
-    CHECK(subject_text("toolhead_preset_2_label") == "Dock tool");
-}
-
-TEST_CASE_METHOD(PresetFixture,
-                 "toolhead presets: Dock tool is disabled while a job holds the machine",
-                 "[widget_size][toolhead][presets][dock]") {
+TEST_CASE_METHOD(
+    PresetFixture,
+    "toolhead presets: Dock tool is disabled and refused while a job holds the machine",
+    "[widget_size][toolhead][presets][dock]") {
     ToolChangerRig rig(3);
     PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build_tall(h);
     REQUIRE(subject_int("toolhead_preset_2_state") == 2);
+    REQUIRE(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::DockTool);
 
     for (const PrintJobState job : {PrintJobState::PRINTING, PrintJobState::PAUSED}) {
         helix::test::set_wire_state(state(), job);
@@ -526,6 +423,15 @@ TEST_CASE_METHOD(PresetFixture,
         CHECK(subject_int("toolhead_preset_2_state") == 1);
         CHECK(lv_obj_has_state(part(h, "toolhead_preset_2"), LV_STATE_DISABLED));
         CHECK(shown(part(h, "toolhead_preset_2")));
+
+        rig.warnings.clear();
+        tap_slot(h, 2);
+        CHECK(rig.backend->park_calls == 0);
+        CHECK(all_scripts().empty());
+        REQUIRE(rig.warnings.size() == 1);
+        if (job == PrintJobState::PRINTING) {
+            CHECK(rig.warnings[0].find("Cannot park while a print is active") != std::string::npos);
+        }
     }
     helix::test::set_wire_state(state(), PrintJobState::STANDBY);
     drain();

@@ -96,9 +96,6 @@ class HappyHareTestAccess {
     template <class B> static auto& num_units(B& b) {
         return b.num_units_;
     }
-    template <class B> static auto& per_unit_gate_counts(B& b) {
-        return b.per_unit_gate_counts_;
-    }
     template <class B> static auto& config_default_ttg_map(B& b) {
         return b.config_default_ttg_map_;
     }
@@ -111,17 +108,11 @@ class HappyHareTestAccess {
     template <class B> static auto& active_unit(B& b) {
         return b.active_unit_;
     }
-    template <class B> static auto& gate_status_raw(B& b) {
-        return b.gate_status_raw_;
-    }
     template <class B> static auto& led_exit_effect(B& b) {
         return b.led_exit_effect_;
     }
     template <class B> static auto& espooler_active(B& b) {
         return b.espooler_active_;
-    }
-    template <class B> static auto& flowguard_encoder_mode(B& b) {
-        return b.flowguard_encoder_mode_;
     }
 
     /// Namespace the override store was pointed at, or empty when no store was

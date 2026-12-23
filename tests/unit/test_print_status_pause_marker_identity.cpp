@@ -66,64 +66,44 @@ constexpr const char* kPrintB = "xyz-10mm-calibration-cube.gcode";
 } // namespace
 
 TEST_CASE_METHOD(PrintStatusPreviewFixture,
-                 "Print status: a gcode load for the current print shows its pause markers",
-                 "[print_status][pause_markers][1509][slow]") {
-    report_print(kPrintA);
-    start_fetch(kPrintA);
-    land(kPrintA);
-
-    REQUIRE_FALSE(state_.print_state().get_scheduled_pauses().empty());
-    CHECK(state_.print_state().pause_markers_match_current_file());
-    CHECK(gcode_displayed_file() == kPrintA);
-}
-
-TEST_CASE_METHOD(PrintStatusPreviewFixture,
                  "Print status: a superseded print's gcode load cannot mark the new print",
                  "[print_status][pause_markers][1509][slow]") {
-    report_print(kPrintA);
-    start_fetch(kPrintA);
+    // The stale print is cancelled and the other started while its download is running.
+    const bool stale_lands_first = GENERATE(true, false);
+    CAPTURE(stale_lands_first);
+    const char* stale = stale_lands_first ? kPrintA : kPrintB;
+    const char* fresh = stale_lands_first ? kPrintB : kPrintA;
+    report_print(stale);
+    start_fetch(stale);
+    report_print(fresh);
+    start_fetch(fresh);
 
-    // A is cancelled and B started while A's download is still running.
-    report_print(kPrintB);
-    start_fetch(kPrintB);
-
-    SECTION("A lands while B is still downloading") {
-        land_dropped(kPrintA);
-
-        // A's load never reached the viewer: neither print has anything
-        // displayed yet, its scan was never published, and the widget itself
-        // holds no geometry - not just the panel's own bookkeeping.
+    const auto widget_file = [this] {
+        const char* raw = helix::ui::gcode_viewer_get_filename(viewer_);
+        return std::string(raw ? raw : "");
+    };
+    if (stale_lands_first) {
+        land_dropped(stale);
         CHECK(state_.print_state().get_scheduled_pauses().empty());
         CHECK(gcode_displayed_file().empty());
         CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer_));
 
-        land(kPrintB);
+        land(fresh);
+        CHECK(state_.print_state().get_scheduled_pauses().empty()); // this file carries none
+        CHECK(gcode_displayed_file() == fresh);
+    } else {
+        land(fresh);
+        REQUIRE_FALSE(state_.print_state().get_scheduled_pauses().empty());
+        CHECK(state_.print_state().pause_markers_match_current_file());
+        CHECK(gcode_displayed_file() == fresh);
+        const int version = pause_markers_version();
+        const std::string held = widget_file();
 
-        // B's own load is the only one that ever applied: kPrintB carries no
-        // pauses, and its displayed-file name is its own, not A's.
-        CHECK(state_.print_state().get_scheduled_pauses().empty());
-        CHECK(gcode_displayed_file() == kPrintB);
-    }
-
-    SECTION("A lands after B has loaded") {
-        land(kPrintB);
-        CHECK(gcode_displayed_file() == kPrintB);
-        const int version_after_b = pause_markers_version();
-        const char* widget_file_raw = helix::ui::gcode_viewer_get_filename(viewer_);
-        const std::string widget_file_after_b = widget_file_raw ? widget_file_raw : "";
-
-        land_dropped(kPrintA);
-
-        // A's late load is dropped before it reaches the viewer: B's own
-        // geometry and pause markers, published above, are untouched by it -
-        // including the widget's own record of which file it holds, not just
-        // the panel's copy of that name.
-        CHECK(pause_markers_version() == version_after_b);
-        CHECK(state_.print_state().get_scheduled_pauses().empty());
-        CHECK(gcode_displayed_file() == kPrintB);
-        widget_file_raw = helix::ui::gcode_viewer_get_filename(viewer_);
-        CHECK((widget_file_raw ? std::string(widget_file_raw) : std::string()) ==
-              widget_file_after_b);
+        land_dropped(stale);
+        CHECK(pause_markers_version() == version);
+        CHECK_FALSE(state_.print_state().get_scheduled_pauses().empty());
+        CHECK(gcode_displayed_file() == fresh);
+        CHECK(widget_file() == held);
     }
 }
 

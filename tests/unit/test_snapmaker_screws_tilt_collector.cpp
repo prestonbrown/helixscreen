@@ -203,79 +203,65 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
                  "[calibration][screws_tilt][auto_screws]") {
     set_module_results();
 
-    SECTION("the not-removed error refuses with removal instructions") {
-        mock_client_.force_next_gcode_error(
-            MoonrakerErrorType::JSON_RPC_ERROR,
-            "Klippy Host Error: '0003-0530-0000-0011: The plate has not been removed'",
-            "DETECT_BED_PLATE");
+    struct Row {
+        const char* error;
+        const char* says;
+        bool plate;
+    };
+    // An error we cannot classify also refuses: it is not evidence the sheet is off.
+    const Row rows[] = {
+        {"Klippy Host Error: '0003-0530-0000-0011: The plate has not been removed'",
+         "Remove the PEI sheet", true},
+        {"inductance coil fault", "inductance coil fault", false},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.error);
+        mock_client_.clear_gcode_script_history();
+        error_received_.store(false);
+        mock_client_.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, r.error,
+                                            "DETECT_BED_PLATE");
 
         start_collection();
 
         REQUIRE(error_received_.load());
-        REQUIRE_FALSE(result_received_.load());
-        REQUIRE(captured_error_.find("Remove the PEI sheet") != std::string::npos);
-        REQUIRE_FALSE(sent(snapmaker::screws_tilt::kCmdProbeReferencePoints));
-        REQUIRE(sent(snapmaker::screws_tilt::kCmdExit));
-    }
-
-    SECTION("an error we cannot classify also refuses - it is not evidence the sheet is off") {
-        mock_client_.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR,
-                                            "inductance coil fault", "DETECT_BED_PLATE");
-
-        start_collection();
-
-        REQUIRE(error_received_.load());
-        REQUIRE_FALSE(result_received_.load());
-        REQUIRE(captured_error_.find("DETECT_BED_PLATE") != std::string::npos);
-        REQUIRE(captured_error_.find("inductance coil fault") != std::string::npos);
-        REQUIRE_FALSE(captured_error_.find("Remove the PEI sheet") != std::string::npos);
-        REQUIRE_FALSE(sent(snapmaker::screws_tilt::kCmdProbeReferencePoints));
-        REQUIRE(sent(snapmaker::screws_tilt::kCmdExit));
+        CHECK_FALSE(result_received_.load());
+        CHECK(captured_error_.find(r.says) != std::string::npos);
+        CHECK((captured_error_.find("Remove the PEI sheet") != std::string::npos) == r.plate);
+        if (!r.plate) {
+            CHECK(captured_error_.find("DETECT_BED_PLATE") != std::string::npos);
+        }
+        CHECK_FALSE(sent(snapmaker::screws_tilt::kCmdProbeReferencePoints));
+        CHECK(sent(snapmaker::screws_tilt::kCmdExit));
     }
 }
 
-// Dialect dispatch in calculate_screws_tilt()
-
 TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
-                 "calculate_screws_tilt dispatches on the screws-tilt dialect",
+                 "calculate_screws_tilt sends the standard command without the U1 module",
                  "[calibration][screws_tilt][auto_screws]") {
-    SECTION("SnapmakerAuto runs the five-command sequence") {
-        REQUIRE(mock_client_.hardware().screws_tilt_dialect() == ScrewsTiltDialect::SnapmakerAuto);
-        set_module_results();
+    // A printer without the U1's module: the default mock hardware.
+    MoonrakerClientMock stock_client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
+    PrinterState stock_state;
+    stock_state.init_subjects(false);
+    stock_state.set_klippy_state_sync(helix::KlippyState::READY);
+    MoonrakerAPI stock_api(stock_client, stock_state);
+    REQUIRE(stock_client.hardware().screws_tilt_dialect() == ScrewsTiltDialect::Standard);
 
-        start_collection();
+    std::atomic<bool> stock_done{false};
+    stock_api.advanced().calculate_screws_tilt(
+        [&](const std::vector<ScrewTiltResult>&) { stock_done.store(true); },
+        [](const MoonrakerError&) {});
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
-        REQUIRE(result_received_.load());
-        REQUIRE(sent(snapmaker::screws_tilt::kCmdEntry));
-        REQUIRE_FALSE(sent_containing("SCREWS_TILT_CALCULATE"));
-    }
-
-    SECTION("Standard sends SCREWS_TILT_CALCULATE and no auto commands") {
-        // A printer without the U1's module: the default mock hardware.
-        MoonrakerClientMock stock_client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
-        PrinterState stock_state;
-        stock_state.init_subjects(false);
-        stock_state.set_klippy_state_sync(helix::KlippyState::READY);
-        MoonrakerAPI stock_api(stock_client, stock_state);
-        REQUIRE(stock_client.hardware().screws_tilt_dialect() == ScrewsTiltDialect::Standard);
-
-        std::atomic<bool> stock_done{false};
-        stock_api.advanced().calculate_screws_tilt(
-            [&](const std::vector<ScrewTiltResult>&) { stock_done.store(true); },
-            [](const MoonrakerError&) {});
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-
-        // The standard command may carry probe preparation, so match on the
-        // command appearing in a script rather than an exact history entry.
-        bool saw_standard = false;
-        for (const auto& script : stock_client.gcode_script_history()) {
-            if (script.find("SCREWS_TILT_CALCULATE") != std::string::npos) {
-                saw_standard = true;
-            }
-            REQUIRE(script.find("AUTO_SCREWS_TILT_ADJUST") == std::string::npos);
+    // The standard command may carry probe preparation, so match on the
+    // command appearing in a script rather than an exact history entry.
+    bool saw_standard = false;
+    for (const auto& script : stock_client.gcode_script_history()) {
+        if (script.find("SCREWS_TILT_CALCULATE") != std::string::npos) {
+            saw_standard = true;
         }
-        REQUIRE(saw_standard);
+        REQUIRE(script.find("AUTO_SCREWS_TILT_ADJUST") == std::string::npos);
     }
+    REQUIRE(saw_standard);
 }
 
 // Connect-time reconciliation of a leftover state
@@ -284,42 +270,32 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
                  "reconcile_on_connect clears stale states and leaves in-flight ones",
                  "[calibration][screws_tilt][auto_screws]") {
     const json held = {{"machine_state_manager", {{"main_state", 8}}}};
+    struct Row {
+        json snapshot;
+        const char* probe_step;
+        bool exits;
+    };
+    const Row rows[] = {
+        {held, "adjust_idle", true},
+        {held, "adjust_probing", false}, // work in flight is left to its driver
+        {{{"machine_state_manager", {{"main_state", 0}}}}, "adjust_idle", false},
+        {json::object(), "adjust_idle", false},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.snapshot.dump(), r.probe_step);
+        mock_client_.clear_gcode_script_history();
+        mock_client_.set_object_status("auto_screws_tilt_adjust", {{"probe_step", r.probe_step}});
 
-    SECTION("a stale probe step gets the wizard's own exit, not a bare state restore") {
-        mock_client_.set_object_status("machine_state_manager", {{"main_state", 8}});
-        mock_client_.set_object_status("auto_screws_tilt_adjust", {{"probe_step", "adjust_idle"}});
-
-        snapmaker::screws_tilt::reconcile_on_connect(mock_client_, held);
+        snapmaker::screws_tilt::reconcile_on_connect(mock_client_, r.snapshot);
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
-        // The bare EXIT_TO_IDLE form leaves idle_timeout at the wizard's
-        // pause value, so heaters and steppers never idle out. The macro
-        // exit restores the timeout, clears probe_step and lifts Z as well.
-        REQUIRE(sent(snapmaker::screws_tilt::kCmdExit));
-        REQUIRE_FALSE(sent_containing("EXIT_TO_IDLE REQ_FROM_STATE"));
-    }
-
-    SECTION("work in flight is left to its driver") {
-        mock_client_.set_object_status("machine_state_manager", {{"main_state", 8}});
-        mock_client_.set_object_status("auto_screws_tilt_adjust",
-                                       {{"probe_step", "adjust_probing"}});
-
-        snapmaker::screws_tilt::reconcile_on_connect(mock_client_, held);
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-
-        REQUIRE(mock_client_.gcode_script_history().empty());
-    }
-
-    SECTION("a state that is not held sends nothing") {
-        const json idle = {{"machine_state_manager", {{"main_state", 0}}}};
-        snapmaker::screws_tilt::reconcile_on_connect(mock_client_, idle);
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        REQUIRE(mock_client_.gcode_script_history().empty());
-    }
-
-    SECTION("no machine_state_manager in the snapshot sends nothing") {
-        snapmaker::screws_tilt::reconcile_on_connect(mock_client_, json::object());
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        REQUIRE(mock_client_.gcode_script_history().empty());
+        if (r.exits) {
+            // The macro exit restores idle_timeout, clears probe_step and lifts Z; the
+            // bare EXIT_TO_IDLE form leaves heaters and steppers never idling out.
+            CHECK(sent(snapmaker::screws_tilt::kCmdExit));
+            CHECK_FALSE(sent_containing("EXIT_TO_IDLE REQ_FROM_STATE"));
+        } else {
+            CHECK(mock_client_.gcode_script_history().empty());
+        }
     }
 }

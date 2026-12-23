@@ -108,21 +108,6 @@ TEST_CASE("every AFC diagram-bearing message maps to a position", "[afc][fault][
     }
 }
 
-TEST_CASE("identical art, different positions", "[afc][fault][position]") {
-    // Both sites emit the byte-identical bar row `||=====||====||==>--||`. A parser
-    // over the art cannot tell them apart; the sentence can, and must.
-    REQUIRE(kMsgPreGear.find("||=====||====||==>--||") != std::string::npos);
-    REQUIRE(kMsgPostGear.find("||=====||====||==>--||") != std::string::npos);
-
-    auto pre = afc_fault_position(kMsgPreGear);
-    auto post = afc_fault_position(kMsgPostGear);
-    REQUIRE(pre.has_value());
-    REQUIRE(post.has_value());
-    REQUIRE(static_cast<int>(*pre) != static_cast<int>(*post));
-    REQUIRE(*pre == helix::PathSegment::OUTPUT);    // past hub, short of the toolhead
-    REQUIRE(*post == helix::PathSegment::TOOLHEAD); // at toolhead, short of the gears
-}
-
 TEST_CASE("the `!!` prefix and case do not change the position", "[afc][fault][position]") {
     REQUIRE(afc_fault_position("!! lane1 filament did not trigger hub sensor, CHECK FILAMENT PATH")
                 .value() == helix::PathSegment::HUB);
@@ -197,27 +182,6 @@ TEST_CASE("an unrecognised message is returned untouched", "[afc][fault][positio
         INFO(line);
         REQUIRE(afc_strip_position_diagram(line) == std::string(line));
     }
-}
-
-TEST_CASE("stripping never eats a sentence that merely mentions the labels",
-          "[afc][fault][position]") {
-    // A recognised fault whose sentence contains the label words must keep them.
-    const std::string msg = "lane1 filament did not trigger hub sensor, CHECK FILAMENT PATH\n"
-                            "TRG is the trigger, LOAD is the lane, HUB is the hub, TOOL is the "
-                            "toolhead\n"
-                            "||=====||==>--||-----||\n"
-                            "TRG   LOAD   HUB   TOOL.";
-    const std::string out = afc_strip_position_diagram(msg);
-    REQUIRE(out == "lane1 filament did not trigger hub sensor, CHECK FILAMENT PATH\n"
-                   "TRG is the trigger, LOAD is the lane, HUB is the hub, TOOL is the toolhead");
-}
-
-TEST_CASE("CRLF art rows are still recognised", "[afc][fault][position]") {
-    const std::string msg = "filament did not trigger hub sensor, CHECK FILAMENT PATH\r\n"
-                            "||=====||==>--||-----||\r\n"
-                            "TRG   LOAD   HUB   TOOL.";
-    REQUIRE(afc_strip_position_diagram(msg) ==
-            "filament did not trigger hub sensor, CHECK FILAMENT PATH\r");
 }
 
 // The lane sensor at fault

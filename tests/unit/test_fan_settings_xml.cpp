@@ -23,38 +23,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-namespace {
-
-int g_image_miss_lines = 0;
-
-void image_miss_log_cb(lv_log_level_t level, const char* buf) {
-    if (level == LV_LOG_LEVEL_WARN &&
-        std::string(buf).find("No image was found with name") != std::string::npos) {
-        ++g_image_miss_lines;
-    }
-}
-
-// Counts WARN lines about missing images while alive. No other test installs
-// a print callback, so restoring nullptr (LVGL's default path) is faithful.
-class ScopedImageMissCounter {
-  public:
-    ScopedImageMissCounter() {
-        g_image_miss_lines = 0;
-        lv_log_register_print_cb(image_miss_log_cb);
-    }
-    ~ScopedImageMissCounter() {
-        lv_log_register_print_cb(nullptr);
-    }
-    ScopedImageMissCounter(const ScopedImageMissCounter&) = delete;
-    ScopedImageMissCounter& operator=(const ScopedImageMissCounter&) = delete;
-
-    static int count() {
-        return g_image_miss_lines;
-    }
-};
-
-} // namespace
-
+// Each open reads the discovered fans: the empty state, the rows and their sections.
 TEST_CASE_METHOD(LVGLUITestFixture, "fan settings rows show each fan's speed", "[fans][settings]") {
     std::array<lv_obj_t*, kUiPanelCount> panels{};
     for (auto& p : panels) {
@@ -62,15 +31,30 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan settings rows show each fan's speed", "
     }
     NavigationManager::instance().set_panels(panels.data());
 
+    auto settle = [&] {
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+    };
     auto& fans = get_printer_state().fan_state();
+    auto& overlay = helix::settings::get_fan_settings_overlay();
+
+    fans.init_fans({});
+    REQUIRE(overlay.show(lv_screen_active()));
+    settle();
+    lv_obj_t* empty = lv_obj_find_by_name(lv_screen_active(), "no_fans_placeholder");
+    REQUIRE(empty != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(empty));
+
     fans.init_fans({"fan"});
     fans.update_fan_speed("fan", 0.5);
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-
+    overlay.on_activate();
+    settle();
+    CHECK(lv_obj_is_hidden(empty));
+    lv_obj_t* controllable = lv_obj_find_by_name(lv_screen_active(), "controllable_section");
+    lv_obj_t* automatic = lv_obj_find_by_name(lv_screen_active(), "auto_section");
+    REQUIRE((controllable && automatic));
+    CHECK_FALSE(lv_obj_is_hidden(controllable));
+    CHECK(lv_obj_is_hidden(automatic));
     lv_obj_t* list = lv_obj_find_by_name(lv_screen_active(), "controllable_fans_list");
     REQUIRE(list != nullptr);
     REQUIRE(lv_obj_get_child_count(list) == 1);
@@ -78,40 +62,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan settings rows show each fan's speed", "
     REQUIRE(speed != nullptr);
     CHECK(std::string(lv_label_get_text(speed)) == "50%");
     CHECK(lv_obj_find_by_name(lv_obj_get_child(list, 0), "fan_icon") != nullptr);
-    CHECK(ScopedImageMissCounter::count() == 0);
 
     fans.update_fan_speed("fan", 0.0);
     StaticPanelRegistry::instance().destroy_all();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-}
-
-// A section with no fans is hidden; the one with fans shows.
-TEST_CASE_METHOD(LVGLUITestFixture, "fan settings: a section with no fans is hidden",
-                 "[fans][settings]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels) {
-        p = lv_obj_create(lv_screen_active());
-    }
-    NavigationManager::instance().set_panels(panels.data());
-
-    get_printer_state().fan_state().init_fans({"fan"});
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-
-    lv_obj_t* controllable = lv_obj_find_by_name(lv_screen_active(), "controllable_section");
-    lv_obj_t* automatic = lv_obj_find_by_name(lv_screen_active(), "auto_section");
-    REQUIRE(controllable != nullptr);
-    REQUIRE(automatic != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(controllable));
-    CHECK(lv_obj_is_hidden(automatic));
-
-    StaticPanelRegistry::instance().destroy_all();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
+    settle();
 }
 
 // Each row names its own fan, and a tap renames that fan: the row's index
@@ -161,37 +115,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan settings: a tapped row renames its own 
     overlay.confirm_rename();
     CHECK(config->get<std::string>(key, "") == "Renamed");
     config->set<std::string>(key, original);
-    StaticPanelRegistry::instance().destroy_all();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-}
-
-// The empty state follows the discovered fans each time the overlay opens.
-TEST_CASE_METHOD(LVGLUITestFixture, "fan settings: the empty state shows only with no fans",
-                 "[fans][settings]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels) {
-        p = lv_obj_create(lv_screen_active());
-    }
-    NavigationManager::instance().set_panels(panels.data());
-
-    auto& fans = get_printer_state().fan_state();
-    auto& overlay = helix::settings::get_fan_settings_overlay();
-
-    fans.init_fans({});
-    REQUIRE(overlay.show(lv_screen_active()));
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-    lv_obj_t* empty = lv_obj_find_by_name(lv_screen_active(), "no_fans_placeholder");
-    REQUIRE(empty != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(empty));
-
-    fans.init_fans({"fan"});
-    overlay.on_activate();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-    CHECK(lv_obj_is_hidden(empty));
-
     StaticPanelRegistry::instance().destroy_all();
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(20);

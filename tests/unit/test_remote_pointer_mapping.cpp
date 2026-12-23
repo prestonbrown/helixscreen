@@ -24,6 +24,7 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::remote::pointer_long_press_hold_ms;
 using helix::remote::remote_image_to_indev_point;
 using helix::remote::RemotePointer;
 using namespace std::chrono_literals;
@@ -145,4 +146,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(indev->long_press_time == 1000);
 
     helix_test::reset_input_settings_to_defaults();
+}
+
+TEST_CASE("long_press hold is the configured threshold plus a sampling margin",
+          "[remote][long_press]") {
+    // LVGL counts from the sample that first reports the press, so a hold of exactly
+    // the threshold would race the indev timer and land as a click.
+    CHECK(pointer_long_press_hold_ms(300) == 550);
+    CHECK(pointer_long_press_hold_ms(1500) == 1750);
+    CHECK(pointer_long_press_hold_ms(0) == 750); // unset: settings not loaded yet
+    CHECK(pointer_long_press_hold_ms(1) == 550); // floor
 }

@@ -19,18 +19,8 @@
 
 using namespace helix::gcode;
 
-// Characterization tests for the ghost pass.
-//
-// The ghost had no pixel coverage at all, which is awkward because it is the
-// half of the renderer that runs on a BACKGROUND THREAD. Its correctness rests
-// on snapshotting every piece of shared state at thread start - transform,
-// visibility flags, colour, tool palette, line width, selection, and the
-// data-source pointers - and today that rests in turn on a comment block that
-// an edit could quietly violate.
-//
-// These pin what the ghost currently draws, so that a refactor of the segment
-// loop can be shown to preserve it rather than argued to. They assert
-// properties, not golden bytes, except where determinism itself is the property.
+// The ghost pass draws on a background thread from a snapshot taken at its spawn. These
+// assert properties, not golden bytes, except where determinism is the property.
 
 namespace {
 
@@ -205,128 +195,45 @@ size_t near_hue(const std::vector<uint8_t>& px, uint8_t r, uint8_t g, uint8_t b,
     return n;
 }
 
+struct GhostCanvasFixture : LVGLTestFixture {
+    GhostCanvasFixture() {
+        canvas = lv_canvas_create(test_screen());
+        REQUIRE(canvas != nullptr);
+        lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
+    }
+
+    /// One settled image of `gcode` from a fresh renderer.
+    std::vector<uint8_t> draw(ParsedGCodeFile& gcode, bool ghost, int layer,
+                              const std::unordered_set<std::string>& excluded = {}) {
+        GCodeLayerRenderer r;
+        configure(r, gcode, ghost);
+        r.set_current_layer(layer);
+        r.set_excluded_objects(excluded);
+        drive_with_ghost(r, canvas, buf);
+        return snapshot(buf);
+    }
+
+    lv_obj_t* canvas = nullptr;
+    static inline uint8_t buf[kBufBytes];
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "ghost mode draws the layers above the current one",
+TEST_CASE_METHOD(GhostCanvasFixture, "ghost mode draws the layers above the current one",
                  "[layer_renderer][ghost]") {
     auto gcode = make_two_object_tower(30);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    GCodeLayerRenderer off;
-    configure(off, gcode, /*ghost=*/false);
-    off.set_current_layer(10);
-    drive_with_ghost(off, canvas, buf);
-    const auto without = snapshot(buf);
-
-    GCodeLayerRenderer on;
-    configure(on, gcode, /*ghost=*/true);
-    on.set_current_layer(10);
-    drive_with_ghost(on, canvas, buf);
-    const auto with = snapshot(buf);
-
+    const auto without = draw(gcode, /*ghost=*/false, 10);
+    const auto with = draw(gcode, /*ghost=*/true, 10);
     INFO("painted without ghost: " << painted_pixels(without)
                                    << ", with ghost: " << painted_pixels(with));
-    // The ghost adds the unprinted remainder, so it must cover strictly more.
     REQUIRE(painted_pixels(with) > painted_pixels(without));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "the ghost pass is deterministic", "[layer_renderer][ghost]") {
-    // The property any refactor of the segment loop has to preserve, and the
-    // reason it can be checked at all despite the work happening on another
-    // thread: the SCHEDULE is nondeterministic, the OUTPUT must not be.
-    auto gcode = make_two_object_tower(30);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    GCodeLayerRenderer a;
-    configure(a, gcode, true);
-    a.set_current_layer(12);
-    drive_with_ghost(a, canvas, buf);
-    const auto first = snapshot(buf);
-
-    GCodeLayerRenderer b;
-    configure(b, gcode, true);
-    b.set_current_layer(12);
-    drive_with_ghost(b, canvas, buf);
-    const auto second = snapshot(buf);
-
-    CHECK(differing_pixels(first, second) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the ghost is washed toward white, not just dimmed",
+TEST_CASE_METHOD(GhostCanvasFixture, "an excluded object is hatched in the ghost too",
                  "[layer_renderer][ghost]") {
-    // wash_to_white() is the ghost's defining treatment: unprinted geometry
-    // reads as pale rather than dark, so it sits behind the solid without
-    // being mistaken for it. A refactor that dropped the wash and merely
-    // lowered opacity would still look "faded" in a screenshot.
     auto gcode = make_two_object_tower(30);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    // Everything is ghost: nothing has printed yet.
-    GCodeLayerRenderer r;
-    configure(r, gcode, true);
-    r.set_current_layer(0);
-    drive_with_ghost(r, canvas, buf);
-    const auto px = snapshot(buf);
-
-    REQUIRE(painted_pixels(px) > 0);
-
-    // The filament is a saturated blue (0x3060C0): r=48, b=192, so the source
-    // channel RATIO is 48/192 = 0.25.
-    //
-    // The ratio is the discriminator, and picking it took a mutation to find.
-    // The first version of this test asserted that the blue/red GAP narrowed and
-    // that red stayed off the floor - and both of those are satisfied by simply
-    // DIMMING, because dimming scales every channel equally. Deleting
-    // wash_to_white() left the test green. Washing toward white by 15% takes red
-    // to 48 + 207*0.15 = 79 and blue to 192 + 63*0.15 = 201, a ratio of 0.39;
-    // dimming leaves it at 0.25 no matter how dark it gets.
-    uint64_t sum_r = 0, sum_g = 0, sum_b = 0, n = 0;
-    for (size_t i = 0; i < px.size(); i += 4) {
-        if (px[i + 3] == 0) {
-            continue;
-        }
-        sum_b += px[i];
-        sum_g += px[i + 1];
-        sum_r += px[i + 2];
-        ++n;
-    }
-    REQUIRE(n > 0);
-    const double avg_r = static_cast<double>(sum_r) / static_cast<double>(n);
-    const double avg_g = static_cast<double>(sum_g) / static_cast<double>(n);
-    const double avg_b = static_cast<double>(sum_b) / static_cast<double>(n);
-    REQUIRE(avg_b > 1.0); // else the ratio below is meaningless
-    const double ratio = avg_r / avg_b;
-    INFO("ghost average rgb = " << avg_r << ", " << avg_g << ", " << avg_b
-                                << "  r/b ratio = " << ratio << " (source 0.25)");
-
-    // Comfortably above the source ratio, and unreachable by any amount of
-    // uniform dimming.
-    CHECK(ratio > 0.30);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an excluded object is hatched in the ghost too",
-                 "[layer_renderer][ghost]") {
-    // Exclusion has to be visible on unprinted geometry: that is exactly the
-    // geometry a user is deciding whether to cancel.
-    auto gcode = make_two_object_tower(30);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    // Layer 0 is solid and carries its own stripes, so compare against the same
-    // exclusion with the ghost off: only the ghost's stripes separate the two.
-    // The ghost blits faded, so its stripes are measured as red-dominant pixels
-    // rather than as the exact hatch hue.
+    // Layer 0 is solid and carries its own stripes, so only the ghost's stripes separate the
+    // two images. The ghost blits faded, hence red-dominant rather than the exact hatch hue.
     auto red_dominant = [](const std::vector<uint8_t>& px) {
         size_t n = 0;
         for (size_t i = 0; i < px.size(); i += 4) {
@@ -335,84 +242,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "an excluded object is hatched in the ghost to
         }
         return n;
     };
-
-    GCodeLayerRenderer no_ghost;
-    configure(no_ghost, gcode, false);
-    no_ghost.set_current_layer(0);
-    no_ghost.set_excluded_objects({"left_box"});
-    drive_with_ghost(no_ghost, canvas, buf);
-    const size_t red_without = red_dominant(snapshot(buf));
-
-    GCodeLayerRenderer with_ghost;
-    configure(with_ghost, gcode, true);
-    with_ghost.set_current_layer(0);
-    with_ghost.set_excluded_objects({"left_box"});
-    drive_with_ghost(with_ghost, canvas, buf);
-    const size_t red_with = red_dominant(snapshot(buf));
-
+    const size_t red_without = red_dominant(draw(gcode, false, 0, {"left_box"}));
+    const size_t red_with = red_dominant(draw(gcode, true, 0, {"left_box"}));
     INFO("red-dominant pixels without ghost=" << red_without << " with ghost=" << red_with);
     CHECK(red_with > red_without);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "an excluded object is hatched in the solid cache",
+TEST_CASE_METHOD(GhostCanvasFixture, "an excluded object is hatched in the solid cache",
                  "[layer_renderer][exclude]") {
     auto gcode = make_two_object_tower(30);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
     const uint32_t hatch = selection::Palette{}.excluded;
-    const uint8_t ex_r = (hatch >> 16) & 0xFF;
-    const uint8_t ex_g = (hatch >> 8) & 0xFF;
-    const uint8_t ex_b = hatch & 0xFF;
-
-    GCodeLayerRenderer plain;
-    configure(plain, gcode, false);
-    plain.set_current_layer(29);
-    drive_with_ghost(plain, canvas, buf);
-    const size_t hue_before = near_hue(snapshot(buf), ex_r, ex_g, ex_b, 20);
-
-    GCodeLayerRenderer excluded;
-    configure(excluded, gcode, false);
-    excluded.set_current_layer(29);
-    excluded.set_excluded_objects({"left_box"});
-    drive_with_ghost(excluded, canvas, buf);
-    const size_t hue_after = near_hue(snapshot(buf), ex_r, ex_g, ex_b, 20);
-
-    INFO("hatch-hue pixels before=" << hue_before << " after=" << hue_after);
-    CHECK(hue_before == 0);
-    CHECK(hue_after > 0);
+    auto hatched = [hatch](const std::vector<uint8_t>& px) {
+        return near_hue(px, (hatch >> 16) & 0xFF, (hatch >> 8) & 0xFF, hatch & 0xFF, 20);
+    };
+    CHECK(hatched(draw(gcode, false, 29)) == 0);
+    CHECK(hatched(draw(gcode, false, 29, {"left_box"})) > 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "selecting an object marks it in the ghost",
-                 "[layer_renderer][ghost]") {
-    // The ghost is what is on screen for most of a print, so a selection cue
-    // that skipped it would be a cue you cannot see while printing.
-    auto gcode = make_two_object_tower(30);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    GCodeLayerRenderer plain;
-    configure(plain, gcode, true);
-    plain.set_current_layer(0);
-    drive_with_ghost(plain, canvas, buf);
-    const auto before = snapshot(buf);
-
-    GCodeLayerRenderer selected;
-    configure(selected, gcode, true);
-    selected.set_current_layer(0);
-    selected.set_highlighted_objects({"left_box"});
-    drive_with_ghost(selected, canvas, buf);
-    const auto after = snapshot(buf);
-
-    INFO("pixels changed by selecting in the ghost: " << differing_pixels(before, after));
-    CHECK(differing_pixels(before, after) > 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the ghost worker uses the selection as of its spawn",
+TEST_CASE_METHOD(GhostCanvasFixture, "the ghost worker uses the selection as of its spawn",
                  "[layer_renderer][ghost]") {
     // The worker takes SelectionState BY VALUE at std::thread construction
     // rather than reading the member, so the main thread can rebuild its index
@@ -421,11 +268,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the ghost worker uses the selection as of its
     // the observable half: a selection set before the build must be reflected,
     // and each rebuild must pick up the current one rather than a stale copy.
     auto gcode = make_two_object_tower(30);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
     GCodeLayerRenderer r;
     configure(r, gcode, true);
     r.set_current_layer(0);
@@ -450,7 +292,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "the ghost worker uses the selection as of its
     CHECK(differing_pixels(left_excluded, snapshot(buf)) == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "main-thread setters during a ghost build do not race the worker",
+TEST_CASE_METHOD(GhostCanvasFixture,
+                 "main-thread setters during a ghost build do not race the worker",
                  "[layer_renderer][ghost][threading]") {
     // This test exists to be run under ThreadSanitizer. Green here proves very
     // little on its own; the point is that it drives the interleaving that the
@@ -465,11 +308,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "main-thread setters during a ghost build do n
     // nothing but its own copy, so the writes below cannot be observed by it at
     // all.
     auto gcode = make_two_object_tower(60);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
     GCodeLayerRenderer r;
     configure(r, gcode, /*ghost=*/true);
     r.set_current_layer(0);

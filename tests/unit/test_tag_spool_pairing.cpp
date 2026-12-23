@@ -36,18 +36,6 @@ TEST_CASE("a UID is looked up once and its answer kept", "[ams][tag_pairing]") {
     CHECK_FALSE(t.needs_lookup("04B2"));
 }
 
-TEST_CASE("an unanswered lookup is offered again after a wait", "[ams][tag_pairing]") {
-    SpoolTagPairingTracker t;
-    t.begin_lookup(kUid);
-    t.finish_lookup(kUid, TagPairingLookup{false, std::nullopt});
-    for (int i = 0; i < SpoolTagPairingTracker::kLookupRetryFrames - 1; ++i) {
-        (void)t.observe(0, kUid);
-    }
-    CHECK_FALSE(t.needs_lookup(kUid));
-    (void)t.observe(0, kUid);
-    CHECK(t.needs_lookup(kUid));
-}
-
 TEST_CASE("a lane keeps the spool its tag resolved to on the insert", "[ams][tag_pairing]") {
     SpoolTagPairingTracker t;
     (void)t.observe(0, kUid);
@@ -106,18 +94,27 @@ TEST_CASE("a pick made before the answer is in pairs once it is", "[ams][tag_pai
     }
 }
 
-TEST_CASE("a refused pairing is looked up again, a conflicting one is not", "[ams][tag_pairing]") {
+TEST_CASE("an unanswered or refused pairing is looked up again, a conflicting one is not",
+          "[ams][tag_pairing]") {
     SpoolTagPairingTracker t;
-    t.paired(kUid, 9);
-    t.pair_failed(kUid);
-    CHECK_FALSE(t.paired_spool(kUid).has_value());
-    for (int i = 0; i < SpoolTagPairingTracker::kLookupRetryFrames; ++i) {
-        (void)t.observe(0, kUid);
-    }
-    CHECK(t.needs_lookup(kUid));
-
+    t.begin_lookup(kUid);
+    t.finish_lookup(kUid, TagPairingLookup{false, std::nullopt});
     t.paired("04B2", 9);
-    t.pair_conflict("04B2");
+    t.pair_failed("04B2");
     CHECK_FALSE(t.paired_spool("04B2").has_value());
+    for (int i = 0; i < SpoolTagPairingTracker::kLookupRetryFrames - 1; ++i) {
+        (void)t.observe(0, kUid);
+        (void)t.observe(1, "04B2");
+    }
+    CHECK_FALSE(t.needs_lookup(kUid));
     CHECK_FALSE(t.needs_lookup("04B2"));
+    (void)t.observe(0, kUid);
+    (void)t.observe(1, "04B2");
+    CHECK(t.needs_lookup(kUid));
+    CHECK(t.needs_lookup("04B2"));
+
+    t.paired("04C3", 9);
+    t.pair_conflict("04C3");
+    CHECK_FALSE(t.paired_spool("04C3").has_value());
+    CHECK_FALSE(t.needs_lookup("04C3"));
 }

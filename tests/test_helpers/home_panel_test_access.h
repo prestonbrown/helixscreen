@@ -183,13 +183,6 @@ struct HomePanelTestAccess {
         return panel.next_page_container_;
     }
 
-    /// True once a PRESSED the grid handlers received has recorded where its
-    /// press landed: the press handler records every press that reaches
-    /// carousel_host.
-    static bool press_tracked(const HomePanel& panel) {
-        return panel.press_point_valid_;
-    }
-
     /// The page the panel treats as active, as on_page_changed() last set it.
     static int active_page(const HomePanel& panel) {
         return panel.active_page_index_;

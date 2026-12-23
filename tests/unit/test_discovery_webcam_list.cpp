@@ -10,24 +10,21 @@
  * verdicts discovery attaches (service down, absolute URL unreachable). The
  * auto-pick is derived from that list, so the two can never disagree.
  *
- * Drives the REAL discovery sequence against a mock transport that scripts
- * server.webcams.list, the same technique as test_discovery_machine_name.cpp.
+ * Drives the REAL discovery sequence against a scripted server.webcams.list.
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/failing_discovery_client.h"
 #include "app_globals.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
-#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
-#include "test_helpers/mock_client_subclass.h"
 #include "webcam_selection.h"
 
 #include <chrono>
 #include <functional>
-#include <optional>
 #include <string>
 #include <thread>
 
@@ -37,52 +34,6 @@ using json = nlohmann::json;
 
 namespace {
 
-class WebcamListClient : public helix::testing::MockClientSubclass {
-  public:
-    explicit WebcamListClient(json webcams) : webcams_(std::move(webcams)) {}
-
-    void discover_printer_real() {
-        MoonrakerClient::discover_printer([]() {}, [](const std::string&) {});
-    }
-
-    helix::RequestId send_jsonrpc(const std::string& method, const json& params,
-                                  helix::SharedCallback<void(const json&)> cb) override {
-        if (auto scripted = scripted_reply(method)) {
-            if (cb) {
-                cb(*scripted);
-            }
-            return 0;
-        }
-        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(cb));
-    }
-
-    helix::RequestId send_jsonrpc(
-        const std::string& method, const json& params,
-        helix::SharedCallback<void(const json&)> success_cb,
-        helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms = 0,
-        bool silent = false,
-        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
-        if (auto scripted = scripted_reply(method)) {
-            if (success_cb) {
-                success_cb(*scripted);
-            }
-            return 0;
-        }
-        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
-                                                 std::move(error_cb), timeout_ms, silent, intent);
-    }
-
-  private:
-    std::optional<json> scripted_reply(const std::string& method) const {
-        if (method == "server.webcams.list") {
-            return json{{"jsonrpc", "2.0"}, {"result", {{"webcams", webcams_}}}};
-        }
-        return std::nullopt;
-    }
-
-    json webcams_;
-};
-
 json cam(const std::string& name, const std::string& service, const std::string& stream,
          const std::string& snapshot, bool enabled = true) {
     return json{{"name", name},         {"service", service},
@@ -91,9 +42,10 @@ json cam(const std::string& name, const std::string& service, const std::string&
 }
 
 struct DiscoveryRun {
-    explicit DiscoveryRun(json webcams) : client(std::move(webcams)) {
+    explicit DiscoveryRun(const json& webcams) {
+        client.replies["server.webcams.list"] = {{"webcams", webcams}};
         client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-        client.discover_printer_real();
+        client.discover([]() {}, [](const std::string&) {});
         // The reachability probes run on an HTTP worker, which hands the list to
         // the update queue; publishing it there defers once more. Wait for the
         // worker, then drain both hops.
@@ -110,7 +62,7 @@ struct DiscoveryRun {
         get_printer_state().capabilities_state().set_webcam_available(false);
         helix::ui::UpdateQueue::instance().drain();
     }
-    helix::testing::ShutdownFirst<WebcamListClient> client;
+    helix::testing::ShutdownFirst<helix::test::FailingDiscoveryClient> client;
 };
 
 } // namespace
@@ -166,28 +118,6 @@ TEST_CASE("webcam discovery skips HelixScreen's own screen entry",
         CHECK(caps.get_webcams().empty());
         CHECK(caps.get_webcam_snapshot_url() != "/helixscreen/screen/snapshot.jpg");
     }
-}
-
-TEST_CASE("Mock webcam spec parses into a Moonraker-shaped list", "[mock][webcam][camera]") {
-    auto cams = MoonrakerClientMock::Impl::parse_mock_webcams("Nozzle,Bed,Chamber:webrtc-go2rtc");
-    REQUIRE(cams.size() == 3);
-    CHECK(cams[0].name == "Nozzle");
-    CHECK(cams[0].service == "mjpegstreamer");
-    CHECK(cams[0].stream_url == "/webcam/?action=stream");
-    CHECK(cams[1].stream_url == "/webcam2/?action=stream");
-    CHECK(cams[2].name == "Chamber");
-    CHECK(cams[2].service == "webrtc-go2rtc");
-    CHECK(cams[2].snapshot_url == "/webcam3/?action=snapshot");
-    CHECK(MoonrakerClientMock::Impl::parse_mock_webcams(nullptr).empty());
-    CHECK(MoonrakerClientMock::Impl::parse_mock_webcams("").empty());
-
-    auto local = MoonrakerClientMock::Impl::parse_mock_webcams(
-        "Bed:ustreamer=http://127.0.0.1:8099/stream,Nozzle");
-    REQUIRE(local.size() == 2);
-    CHECK(local[0].name == "Bed");
-    CHECK(local[0].service == "ustreamer");
-    CHECK(local[0].stream_url == "http://127.0.0.1:8099/stream");
-    CHECK(local[1].stream_url == "/webcam2/?action=stream");
 }
 
 TEST_CASE("Discovery marks an unreachable absolute snapshot URL and moves on",

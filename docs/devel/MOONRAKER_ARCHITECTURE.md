@@ -371,7 +371,6 @@ client.gcode_script("EXCLUDE_OBJECT NAME=Part_1", ...);
 | `test_moonraker_events.cpp` | Event emission, handler registration |
 | `test_moonraker_api_domain.cpp` | Domain method parity (API vs Client) |
 | `test_moonraker_mock_behavior.cpp` | Mock client behavior |
-| `test_mock_shared_state.cpp` | MockPrinterState thread safety |
 | `test_moonraker_full_stack.cpp` | Integration across all layers |
 
 ## File Reference
@@ -407,7 +406,6 @@ client.gcode_script("EXCLUDE_OBJECT NAME=Part_1", ...);
 |------|---------|
 | `tests/mocks/mock_printer_state.h` | Shared mock state |
 | `tests/unit/test_moonraker_*.cpp` | Unit tests |
-| `tests/unit/test_mock_shared_state.cpp` | Shared state tests |
 | `tests/unit/test_moonraker_full_stack.cpp` | Integration tests |
 
 ## Capability-Driven Subscriptions

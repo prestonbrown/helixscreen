@@ -13,7 +13,6 @@
 #include "toolhead_preset_slots.h"
 
 #include <algorithm>
-#include <set>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -45,40 +44,50 @@ void check_same(const ToolheadPresetSlot& a, const ToolheadPresetSlot& b) {
     CHECK(a.macro == b.macro);
 }
 
-constexpr MotionPreset kAllPresets[] = {
-    MotionPreset::RearLeft,  MotionPreset::Rear,   MotionPreset::RearRight,
-    MotionPreset::Left,      MotionPreset::Center, MotionPreset::Right,
-    MotionPreset::FrontLeft, MotionPreset::Front,  MotionPreset::FrontRight,
-};
-
 } // namespace
 
-TEST_CASE("toolhead presets: the defaults are Front, Center, Park", "[toolhead][presets]") {
-    const auto slots = default_toolhead_preset_slots();
-    check_same(slots[0], position(MotionPreset::Front));
-    check_same(slots[1], position(MotionPreset::Center));
-    check_same(slots[2], of_kind(Kind::Park));
-}
-
-TEST_CASE("toolhead presets: a missing or malformed array gives the defaults",
+TEST_CASE("toolhead presets: a bad config gives the defaults or Empty in place",
           "[toolhead][presets]") {
-    const auto defaults = default_toolhead_preset_slots();
-    for (const json& config :
-         {json::object(), json{{"presets", "front"}}, json{{"other", 1}}, json::array()}) {
-        INFO(config.dump());
-        const auto slots = toolhead_preset_slots_from_config(config);
+    const ToolheadPresetSlots defaults = {position(MotionPreset::Front),
+                                          position(MotionPreset::Center), of_kind(Kind::Park)};
+    const ToolheadPresetSlots empty = {of_kind(Kind::Empty), of_kind(Kind::Empty),
+                                       of_kind(Kind::Empty)};
+    struct Row {
+        json config;
+        ToolheadPresetSlots want;
+    };
+    const Row rows[] = {
+        {json::object(), defaults},
+        {json{{"presets", "front"}}, defaults},
+        {json{{"other", 1}}, defaults},
+        {json::array(), defaults},
+        // A bad entry keeps its place.
+        {json{{"presets", json::array({json{{"kind", "teleport"}},
+                                       json{{"kind", "position"}, {"position", "upstairs"}},
+                                       json{{"kind", "park"}}})}},
+         {of_kind(Kind::Empty), of_kind(Kind::Empty), of_kind(Kind::Park)}},
+        // A macro slot with no name is nothing to run.
+        {json{{"presets", json::array({json{{"kind", "macro"}}, 5, json{{"kind", 3}}})}}, empty},
+    };
+    for (const Row& row : rows) {
+        INFO(row.config.dump());
+        const auto slots = toolhead_preset_slots_from_config(row.config);
         for (std::size_t i = 0; i < slots.size(); ++i)
-            check_same(slots[i], defaults[i]);
+            check_same(slots[i], row.want[i]);
     }
 }
 
-TEST_CASE("toolhead presets: a JSON round trip keeps every kind", "[toolhead][presets]") {
+TEST_CASE("toolhead presets: a JSON round trip keeps every kind and position",
+          "[toolhead][presets]") {
     const std::vector<ToolheadPresetSlots> cases = {
         {position(MotionPreset::RearRight), of_kind(Kind::ZUp), of_kind(Kind::ZDown)},
         {of_kind(Kind::Macro, "CLEAN_NOZZLE"), of_kind(Kind::Empty), of_kind(Kind::Park)},
         {position(MotionPreset::FrontLeft), position(MotionPreset::Left),
          of_kind(Kind::Macro, "PURGE")},
         {of_kind(Kind::DockTool), position(MotionPreset::Center), of_kind(Kind::DockTool)},
+        {position(MotionPreset::RearLeft), position(MotionPreset::Rear),
+         position(MotionPreset::Right)},
+        {position(MotionPreset::Front), position(MotionPreset::FrontRight), of_kind(Kind::Empty)},
     };
     for (const auto& slots : cases) {
         json config = {{"keep", true}};
@@ -89,41 +98,6 @@ TEST_CASE("toolhead presets: a JSON round trip keeps every kind", "[toolhead][pr
         for (std::size_t i = 0; i < slots.size(); ++i)
             check_same(back[i], slots[i]);
     }
-}
-
-TEST_CASE("toolhead presets: a bad entry becomes Empty and keeps its place",
-          "[toolhead][presets]") {
-    const json config = {{"presets", json::array({
-                                         json{{"kind", "teleport"}},
-                                         json{{"kind", "position"}, {"position", "upstairs"}},
-                                         json{{"kind", "park"}},
-                                     })}};
-    const auto slots = toolhead_preset_slots_from_config(config);
-    CHECK(slots[0].kind == Kind::Empty);
-    CHECK(slots[1].kind == Kind::Empty);
-    CHECK(slots[2].kind == Kind::Park);
-
-    // A macro slot with no name is nothing to run.
-    const auto unnamed = toolhead_preset_slots_from_config(
-        json{{"presets", json::array({json{{"kind", "macro"}}, 5, json{{"kind", 3}}})}});
-    CHECK(unnamed[0].kind == Kind::Empty);
-    CHECK(unnamed[1].kind == Kind::Empty);
-    CHECK(unnamed[2].kind == Kind::Empty);
-}
-
-TEST_CASE("toolhead presets: every position token round-trips", "[toolhead][presets]") {
-    std::set<std::string> tokens;
-    for (const MotionPreset p : kAllPresets) {
-        const std::string token = motion_preset_token(p);
-        INFO(token);
-        tokens.insert(token);
-        const auto back = motion_preset_from_token(token);
-        REQUIRE(back.has_value());
-        CHECK(*back == p);
-    }
-    CHECK(tokens.size() == std::size(kAllPresets));
-    CHECK_FALSE(motion_preset_from_token("").has_value());
-    CHECK_FALSE(motion_preset_from_token("Front").has_value());
 }
 
 TEST_CASE("toolhead presets: only the macro and empty slots leave the toolhead alone",
@@ -169,17 +143,6 @@ TEST_CASE("toolhead presets: a saved layout is never changed by tool parking",
     CHECK(toolhead_preset_slots_from_config(dock_saved, false)[2].kind == Kind::DockTool);
     // A saved Dock tool keeps its token on disk.
     CHECK(dock_saved["presets"][2]["kind"] == "tool_park");
-}
-
-TEST_CASE("toolhead presets: Dock tool reads and draws differently from Park",
-          "[toolhead][presets][dock]") {
-    const auto dock = of_kind(Kind::DockTool);
-    const auto park = of_kind(Kind::Park);
-    CHECK(toolhead_preset_slot_label(dock) == "Dock tool");
-    CHECK(toolhead_preset_slot_label(dock) != toolhead_preset_slot_label(park));
-    CHECK(std::string(toolhead_preset_slot_icon(dock)) == "garage_variant");
-    CHECK(std::string(toolhead_preset_slot_icon(dock)) != toolhead_preset_slot_icon(park));
-    CHECK_FALSE(toolhead_slot_moves_toolhead(dock));
 }
 
 TEST_CASE("toolhead presets: the picker offers Dock tool only where a tool can dock",

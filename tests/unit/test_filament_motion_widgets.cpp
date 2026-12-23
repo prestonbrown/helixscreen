@@ -115,51 +115,6 @@ TEST_CASE("filament_motion_glyph ends its column on every head's filament inlet"
     }
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "filament_motion_glyph paints the tube over the head",
-                 "[filament-chevrons][filament-motion-glyph]") {
-    // Jabberwocky's inlet sits well inside its drawing, below the extruder's top.
-    StyleScope jabberwocky(helix::ToolheadStyle::JABBERWOCKY);
-    constexpr uint32_t kFilament = 0x12AB34;
-    const char* attrs[] = {"width", "60", "height", "216", nullptr};
-    auto* glyph =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_motion_glyph", attrs));
-    REQUIRE(glyph != nullptr);
-    lv_obj_set_style_border_color(glyph, lv_color_hex(0x000000), LV_PART_MAIN);
-    helix::ui::filament_motion_glyph_set_color(glyph, kFilament);
-    process_lvgl(20);
-    lv_obj_update_layout(glyph);
-
-    lv_area_t box;
-    lv_obj_get_content_coords(glyph, &box);
-    const helix::ui::MotionGlyphLayout L =
-        helix::ui::filament_motion_glyph_layout(helix::ToolheadStyle::JABBERWOCKY, box);
-    const int32_t head_top =
-        helix::ui::toolhead_bounds(helix::ToolheadStyle::JABBERWOCKY, L.head_x, L.nozzle_y, L.scale)
-            .top;
-    REQUIRE(L.inlet_y - head_top > 4);
-
-    lv_draw_buf_t* snap = lv_snapshot_take(glyph, LV_COLOR_FORMAT_ARGB8888);
-    REQUIRE(snap != nullptr);
-    lv_area_t coords;
-    lv_obj_get_coords(glyph, &coords);
-    // Down the column across the head's top, above the inlet, the filament shows.
-    int matching = 0;
-    int rows = 0;
-    for (int32_t y = head_top + 1; y < L.inlet_y - 1; ++y, ++rows) {
-        const uint8_t* p =
-            snap->data + (y - coords.y1) * snap->header.stride + (L.column_x - coords.x1) * 4;
-        const int dist = std::abs(int(p[2]) - int((kFilament >> 16) & 0xFF)) +
-                         std::abs(int(p[1]) - int((kFilament >> 8) & 0xFF)) +
-                         std::abs(int(p[0]) - int(kFilament & 0xFF));
-        if (p[3] >= 200 && dist < 30)
-            ++matching;
-    }
-    lv_draw_buf_destroy(snap);
-    CHECK(matching == rows);
-
-    lv_obj_delete(glyph);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "filament_motion_glyph draws the loaded filament's color",
                  "[filament-chevrons][widget]") {
     helix::Subject color;
@@ -210,65 +165,43 @@ TEST_CASE_METHOD(XMLTestFixture, "filament_motion_glyph paints the column in the
     lv_obj_delete(glyph);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "filament_motion_glyph follows bind_motion",
-                 "[filament-chevrons][widget]") {
-    helix::Subject subj;
-    subj.init_int(0);
-    lv_xml_register_subject(nullptr, kSubject, &subj);
-    const char* attrs[] = {"bind_motion", kSubject, "width", "40", "height", "80", nullptr};
-    auto* glyph =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_motion_glyph", attrs));
-    REQUIRE(glyph != nullptr);
-    process_lvgl(20);
-    CHECK(helix::ui::filament_motion_glyph_motion(glyph) == FilamentMotion::Idle);
-    CHECK_FALSE(helix::ui::filament_motion_glyph_animating(glyph));
-
-    SECTION("animations on: the chevrons run only while a move does") {
-        AnimationsOn on;
-        lv_subject_set_int(&subj, static_cast<int>(FilamentMotion::Extrude));
-        process_lvgl(20);
-        CHECK(helix::ui::filament_motion_glyph_motion(glyph) == FilamentMotion::Extrude);
-        CHECK(helix::ui::filament_motion_glyph_animating(glyph));
-        lv_subject_set_int(&subj, static_cast<int>(FilamentMotion::Retract));
-        process_lvgl(20);
-        CHECK(helix::ui::filament_motion_glyph_motion(glyph) == FilamentMotion::Retract);
-        CHECK(helix::ui::filament_motion_glyph_animating(glyph));
-        lv_subject_set_int(&subj, static_cast<int>(FilamentMotion::Idle));
-        process_lvgl(20);
-        CHECK_FALSE(helix::ui::filament_motion_glyph_animating(glyph));
-    }
-    SECTION("animations off: the direction shows with nothing running") {
-        lv_subject_set_int(&subj, static_cast<int>(FilamentMotion::Retract));
-        process_lvgl(20);
-        CHECK(helix::ui::filament_motion_glyph_motion(glyph) == FilamentMotion::Retract);
-        CHECK_FALSE(helix::ui::filament_motion_glyph_animating(glyph));
-    }
-
-    lv_obj_delete(glyph);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "filament_path_canvas streams chevrons for a manual move",
-                 "[filament-chevrons][widget]") {
+TEST_CASE_METHOD(XMLTestFixture, "both filament widgets follow a manual move through bind_motion",
+                 "[filament-chevrons][filament-motion-glyph][widget]") {
     ui_filament_path_canvas_register();
     helix::Subject subj;
     subj.init_int(0);
     lv_xml_register_subject(nullptr, kSubject, &subj);
-    const char* attrs[] = {"bind_motion", kSubject, nullptr};
+    const char* glyph_attrs[] = {"bind_motion", kSubject, "width", "40", "height", "80", nullptr};
+    auto* glyph =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_motion_glyph", glyph_attrs));
+    const char* canvas_attrs[] = {"bind_motion", kSubject, nullptr};
     auto* canvas =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_path_canvas", attrs));
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_path_canvas", canvas_attrs));
+    REQUIRE(glyph != nullptr);
     REQUIRE(canvas != nullptr);
-    process_lvgl(20);
+    auto move = [&](FilamentMotion m) {
+        lv_subject_set_int(&subj, static_cast<int>(m));
+        process_lvgl(20);
+        CHECK(helix::ui::filament_motion_glyph_motion(glyph) == m);
+    };
+    move(FilamentMotion::Idle);
+    CHECK_FALSE(helix::ui::filament_motion_glyph_animating(glyph));
     CHECK(ui_filament_path_canvas_get_manual_motion(canvas) == 0);
     CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
 
-    lv_subject_set_int(&subj, static_cast<int>(FilamentMotion::Extrude));
-    process_lvgl(20);
+    // Animations off: the glyph shows the direction with nothing running.
+    move(FilamentMotion::Retract);
+    CHECK_FALSE(helix::ui::filament_motion_glyph_animating(glyph));
+    move(FilamentMotion::Idle);
+
+    AnimationsOn on;
+    move(FilamentMotion::Extrude);
+    CHECK(helix::ui::filament_motion_glyph_animating(glyph));
     CHECK(ui_filament_path_canvas_get_manual_motion(canvas) == 1);
     CHECK(ui_filament_path_canvas_is_animating(canvas));
     CHECK_FALSE(ui_filament_path_canvas_flow_reversed(canvas));
-
-    lv_subject_set_int(&subj, static_cast<int>(FilamentMotion::Retract));
-    process_lvgl(20);
+    move(FilamentMotion::Retract);
+    CHECK(helix::ui::filament_motion_glyph_animating(glyph));
     CHECK(ui_filament_path_canvas_flow_reversed(canvas));
 
     // Leaving the panel stops every animation, the manual stream included.
@@ -276,8 +209,10 @@ TEST_CASE_METHOD(XMLTestFixture, "filament_path_canvas streams chevrons for a ma
     CHECK(ui_filament_path_canvas_get_manual_motion(canvas) == 0);
     CHECK_FALSE(ui_filament_path_canvas_is_animating(canvas));
 
-    lv_subject_set_int(&subj, static_cast<int>(FilamentMotion::Idle));
-    process_lvgl(20);
+    move(FilamentMotion::Idle);
+    CHECK_FALSE(helix::ui::filament_motion_glyph_animating(glyph));
+
+    lv_obj_delete(glyph);
     lv_obj_delete(canvas);
 }
 

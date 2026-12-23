@@ -6,80 +6,78 @@
 //                 is production firmware code; this gate only scans include/ and src/, so
 //                 a firmware/ include reads to it as no include at all.
 
-/**
- * @file test_esp32_console_command.cpp
- * @brief The K-Touch serial console's command grammar (snap, notes, stack, snapline, tap, ota).
- */
-
 #include "firmware/helixscreen-esp32/main/console_command.h"
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("Console command: bare words", "[esp32][console]") {
-    CHECK(console_parse_line("snap").kind == CONSOLE_CMD_SNAP);
-    CHECK(console_parse_line("notes").kind == CONSOLE_CMD_NOTES);
-    CHECK(console_parse_line("stack").kind == CONSOLE_CMD_STACK);
-    CHECK(console_parse_line("snap ").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("stacks").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("").kind == CONSOLE_CMD_NONE);
-}
+TEST_CASE("Console command grammar", "[esp32][console]") {
+    struct Row {
+        const char* line;
+        console_cmd_kind kind;
+        int a;
+        int b;
+    };
+    const Row rows[] = {
+        {"snap", CONSOLE_CMD_SNAP, 0, 0},
+        {"notes", CONSOLE_CMD_NOTES, 0, 0},
+        {"stack", CONSOLE_CMD_STACK, 0, 0},
+        {"tap 208 110", CONSOLE_CMD_TAP, 208, 110},
+        {"tap  0   32767", CONSOLE_CMD_TAP, 0, 32767},
+        {"down 518 271", CONSOLE_CMD_DOWN, 518, 271},
+        {"up", CONSOLE_CMD_UP, 0, 0},
+        {"snapline 1234", CONSOLE_CMD_SNAPLINE, 1234, 0},
+        {"snapline 0", CONSOLE_CMD_SNAPLINE, 0, 0},
+        {"snapline 2147483647", CONSOLE_CMD_SNAPLINE, 2147483647, 0},
+        {"ota stable", CONSOLE_CMD_OTA, 0, 0},
+        {"ota beta", CONSOLE_CMD_OTA, 1, 0},
+        {"ota dev", CONSOLE_CMD_OTA, 2, 0},
+    };
+    for (const Row& row : rows) {
+        INFO(row.line);
+        const console_cmd cmd = console_parse_line(row.line);
+        REQUIRE(cmd.kind == row.kind);
+        CHECK(cmd.a == row.a);
+        if (row.b != 0) {
+            CHECK(cmd.b == row.b);
+        }
+    }
 
-TEST_CASE("Console command: tap X Y", "[esp32][console]") {
-    const console_cmd cmd = console_parse_line("tap 208 110");
-    CHECK(cmd.kind == CONSOLE_CMD_TAP);
-    CHECK(cmd.a == 208);
-    CHECK(cmd.b == 110);
-
-    const console_cmd spaced = console_parse_line("tap  0   32767");
-    CHECK(spaced.kind == CONSOLE_CMD_TAP);
-    CHECK(spaced.a == 0);
-    CHECK(spaced.b == 32767);
-}
-
-TEST_CASE("Console command: down X Y and up", "[esp32][console]") {
-    const console_cmd down = console_parse_line("down 518 271");
-    CHECK(down.kind == CONSOLE_CMD_DOWN);
-    CHECK(down.a == 518);
-    CHECK(down.b == 271);
-    CHECK(console_parse_line("up").kind == CONSOLE_CMD_UP);
-    CHECK(console_parse_line("up ").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("down 1").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("down 1 2 3").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("down 1 32768").kind == CONSOLE_CMD_NONE);
-}
-
-TEST_CASE("Console command: snapline N", "[esp32][console]") {
-    const console_cmd cmd = console_parse_line("snapline 1234");
-    CHECK(cmd.kind == CONSOLE_CMD_SNAPLINE);
-    CHECK(cmd.a == 1234);
-    CHECK(console_parse_line("snapline 0").a == 0);
-    CHECK(console_parse_line("snapline 2147483647").kind == CONSOLE_CMD_SNAPLINE);
-}
-
-TEST_CASE("Console command: ota CHANNEL", "[esp32][console]") {
-    CHECK(console_parse_line("ota stable").kind == CONSOLE_CMD_OTA);
-    CHECK(console_parse_line("ota stable").a == 0);
-    CHECK(console_parse_line("ota beta").a == 1);
-    CHECK(console_parse_line("ota dev").a == 2);
-    for (const char* line : {"ota", "ota ", "ota alpha", "ota dev ", "ota  dev", "otadev"}) {
+    // Trailing or doubled spaces, bad arguments and out-of-range numbers are no command.
+    for (const char* line : {"",
+                             "snap ",
+                             "stacks",
+                             "snapfoo 1",
+                             "\x01\xff",
+                             "up ",
+                             "down 1",
+                             "down 1 2 3",
+                             "down 1 32768",
+                             "tap",
+                             "tap 1",
+                             "tap 1 2 3",
+                             "tap 1 2x",
+                             "tap x 2",
+                             "tap1 2",
+                             "tap -1 5",
+                             "tap +1 5",
+                             "tap 1 -5",
+                             "tap 32768 1",
+                             "tap 1 32768",
+                             "snapline",
+                             "snapline ",
+                             "snapline x",
+                             "snapline5",
+                             "snapline 5 ",
+                             "snapline -1",
+                             "snapline 2147483648",
+                             "snapline 99999999999999999999",
+                             "ota",
+                             "ota ",
+                             "ota alpha",
+                             "ota dev ",
+                             "ota  dev",
+                             "otadev"}) {
         INFO(line);
         CHECK(console_parse_line(line).kind == CONSOLE_CMD_NONE);
     }
-}
-
-TEST_CASE("Console command: garbage is no command", "[esp32][console]") {
-    for (const char* line :
-         {"tap", "tap 1", "tap 1 2 3", "tap 1 2x", "tap x 2", "tap1 2", "tap -1 5", "tap +1 5",
-          "tap 1 -5", "snapline", "snapline ", "snapline x", "snapline5", "snapline 5 ",
-          "snapline -1", "\x01\xff", "snapfoo 1"}) {
-        INFO(line);
-        CHECK(console_parse_line(line).kind == CONSOLE_CMD_NONE);
-    }
-}
-
-TEST_CASE("Console command: out-of-range numbers are no command", "[esp32][console]") {
-    CHECK(console_parse_line("tap 32768 1").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("tap 1 32768").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("snapline 2147483648").kind == CONSOLE_CMD_NONE);
-    CHECK(console_parse_line("snapline 99999999999999999999").kind == CONSOLE_CMD_NONE);
 }

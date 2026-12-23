@@ -262,9 +262,8 @@ TEST_CASE_METHOD(LanguageSwitchFixture,
     CHECK(shows(lv_tr("Hotend")));
 }
 
-// Only a real switch runs the handler: registering, or re-selecting the same
-// language, must not re-render everything that watches it.
-TEST_CASE_METHOD(LanguageSwitchFixture, "observe_language_change fires when numbering changes",
+TEST_CASE_METHOD(LanguageSwitchFixture,
+                 "observe_language_change fires on a real switch or numbering change only",
                  "[i18n][observer][numbering]") {
     struct Owner {
         int renders = 0;
@@ -273,7 +272,7 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "observe_language_change fires when numb
         helix::ui::observe_language_change(&owner, [](Owner* o) { ++o->renders; });
     auto drain = []() { helix::ui::UpdateQueue::instance().drain_until_empty(); };
     drain();
-    CHECK(owner.renders == 0);
+    CHECK(owner.renders == 0); // registering renders nothing
 
     auto& settings = SettingsManager::instance();
     settings.set_number_lanes_from_zero(true);
@@ -287,6 +286,17 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "observe_language_change fires when numb
     drain();
     CHECK(owner.renders == 2);
     CHECK(helix::ui::lane_number(0) == 1);
+
+    auto& system = SystemSettingsManager::instance();
+    system.set_language("ru");
+    drain();
+    CHECK(owner.renders == 3);
+    system.set_language("ru");
+    drain();
+    CHECK(owner.renders == 3);
+    system.set_language("en");
+    drain();
+    CHECK(owner.renders == 4);
 }
 
 // Slot badges repaint on slots_version, and a renumber changes no slot data.
@@ -318,29 +328,6 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "a lane badge shows zero but not a missi
     CHECK(ams_draw::lane_badge_text(0) == "0");
     CHECK(ams_draw::lane_badge_text(3) == "3");
     CHECK(ams_draw::lane_badge_text(-1).empty());
-}
-
-TEST_CASE_METHOD(LanguageSwitchFixture, "observe_language_change fires on a real switch only",
-                 "[i18n][observer]") {
-    struct Owner {
-        int renders = 0;
-    } owner;
-    ObserverGuard guard =
-        helix::ui::observe_language_change(&owner, [](Owner* o) { ++o->renders; });
-    auto drain = []() { helix::ui::UpdateQueue::instance().drain_until_empty(); };
-    drain();
-    CHECK(owner.renders == 0);
-
-    auto& settings = SystemSettingsManager::instance();
-    settings.set_language("ru");
-    drain();
-    CHECK(owner.renders == 1);
-    settings.set_language("ru");
-    drain();
-    CHECK(owner.renders == 1);
-    settings.set_language("en");
-    drain();
-    CHECK(owner.renders == 2);
 }
 
 // The tag is what keeps a C++-written placeholder translatable: set as plain

@@ -3,6 +3,9 @@
 #include "printer_discovery.h"
 #include "z_offset_calibration_approach.h"
 
+#include <optional>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -29,104 +32,59 @@ AxisBounds bounds(float x_min, float x_max, float y_min, float y_max, float z_ma
     return b;
 }
 
-/// A 350mm bed whose travel runs past the plate on the right.
-ApproachInputs plate_350(ReadingPoint point, bool homed) {
-    ApproachInputs in;
-    in.all_homed = homed;
-    in.plate = bounds(0.0f, 350.0f, 0.0f, 350.0f);
-    in.gcode_travel = bounds(-2.0f, 360.0f, -2.0f, 352.0f);
-    in.point = point;
-    return in;
-}
-
 } // namespace
 
-TEST_CASE("Z-offset approach: a homed printer still moves to the plate centre",
+TEST_CASE("Z-offset approach: homes if needed, then puts the reading point over the plate center",
           "[zoffset_center]") {
-    const auto a = calibration_approach(plate_350(ReadingPoint::Nozzle, true));
-    REQUIRE(a.nozzle.has_value());
-    CHECK(*a.nozzle->x == Catch::Approx(175.0));
-    CHECK(*a.nozzle->y == Catch::Approx(175.0));
-    CHECK(a.gcode == "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\n");
-}
-
-TEST_CASE("Z-offset approach: an unhomed printer homes before the move", "[zoffset_center]") {
-    const auto a = calibration_approach(plate_350(ReadingPoint::Nozzle, false));
-    CHECK(a.gcode == "G28\nG90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\n");
-}
-
-TEST_CASE("Z-offset approach: the plate centre is not the travel centre", "[zoffset_center]") {
-    auto in = plate_350(ReadingPoint::Nozzle, true);
-    in.plate = bounds(20.0f, 220.0f, 10.0f, 210.0f);
-    const auto a = calibration_approach(in);
-    REQUIRE(a.nozzle.has_value());
-    CHECK(*a.nozzle->x == Catch::Approx(120.0));
-    CHECK(*a.nozzle->y == Catch::Approx(110.0));
-}
-
-TEST_CASE("Z-offset approach: a probe reading puts the probe on centre", "[zoffset_center]") {
-    auto in = plate_350(ReadingPoint::Probe, true);
-    in.probe_offset = ProbeXYOffset{-40.0, -10.0};
-    const auto a = calibration_approach(in);
-    REQUIRE(a.nozzle.has_value());
-    // probe = nozzle + offset, so the nozzle sits at centre - offset.
-    CHECK(*a.nozzle->x == Catch::Approx(215.0));
-    CHECK(*a.nozzle->y == Catch::Approx(185.0));
-    CHECK(a.gcode == "G90\nG1 Z5.0 F600\nG1 X215.0 Y185.0 F6000\n");
-}
-
-TEST_CASE("Z-offset approach: a nozzle reading ignores the probe offset", "[zoffset_center]") {
-    auto in = plate_350(ReadingPoint::Nozzle, true);
-    in.probe_offset = ProbeXYOffset{-40.0, -10.0};
-    const auto a = calibration_approach(in);
-    REQUIRE(a.nozzle.has_value());
-    CHECK(*a.nozzle->x == Catch::Approx(175.0));
-    CHECK(*a.nozzle->y == Catch::Approx(175.0));
-}
-
-TEST_CASE("Z-offset approach: an unknown probe offset reads as a probe at the nozzle",
-          "[zoffset_center]") {
-    const auto a = calibration_approach(plate_350(ReadingPoint::Probe, true));
-    REQUIRE(a.nozzle.has_value());
-    CHECK(*a.nozzle->x == Catch::Approx(175.0));
-    CHECK(*a.nozzle->y == Catch::Approx(175.0));
-}
-
-TEST_CASE("Z-offset approach: the nozzle target stays inside travel", "[zoffset_center]") {
-    auto in = plate_350(ReadingPoint::Probe, true);
-    in.plate = bounds(0.0f, 220.0f, 0.0f, 220.0f);
-    in.gcode_travel = bounds(0.0f, 230.0f, 0.0f, 230.0f);
-    in.probe_offset = ProbeXYOffset{-150.0, 200.0};
-    const auto a = calibration_approach(in);
-    REQUIRE(a.nozzle.has_value());
-    CHECK(*a.nozzle->x <= 230.0);
-    CHECK(*a.nozzle->x > 229.0);
-    CHECK(*a.nozzle->y >= 0.0);
-    CHECK(*a.nozzle->y < 1.0);
-}
-
-TEST_CASE("Z-offset approach: a short Z axis lifts no higher than its travel", "[zoffset_center]") {
-    auto in = plate_350(ReadingPoint::Nozzle, true);
-    in.gcode_travel = bounds(0.0f, 350.0f, 0.0f, 350.0f, 3.0f);
-    const auto a = calibration_approach(in);
-    CHECK(a.gcode.find("G1 Z5.0") == std::string::npos);
-    CHECK(a.gcode.find("G1 Z2.9") != std::string::npos);
-}
-
-TEST_CASE("Z-offset approach: an unknown plate sends no move", "[zoffset_center]") {
-    SECTION("homed: nothing at all") {
+    using R = ReadingPoint;
+    struct Row {
+        const char* name;
+        bool homed;
+        AxisBounds plate, travel;
+        std::optional<ProbeXYOffset> offset;
+        R point;
+        const char* gcode;
+    };
+    // A 350mm plate in travel that runs past it on the right.
+    const AxisBounds plate = bounds(0.0f, 350.0f, 0.0f, 350.0f);
+    const AxisBounds travel = bounds(-2.0f, 360.0f, -2.0f, 352.0f);
+    const ProbeXYOffset probe{-40.0, -10.0};
+    const char* center = "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\n";
+    const Row rows[] = {
+        {"homed", true, plate, travel, std::nullopt, R::Nozzle, center},
+        {"unhomed", false, plate, travel, std::nullopt, R::Nozzle,
+         "G28\nG90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\n"},
+        {"plate center, not travel center", true, bounds(20.0f, 220.0f, 10.0f, 210.0f), travel,
+         std::nullopt, R::Nozzle, "G90\nG1 Z5.0 F600\nG1 X120.0 Y110.0 F6000\n"},
+        // probe = nozzle + offset, so the nozzle sits at center - offset.
+        {"probe reading", true, plate, travel, probe, R::Probe,
+         "G90\nG1 Z5.0 F600\nG1 X215.0 Y185.0 F6000\n"},
+        {"nozzle reading ignores the offset", true, plate, travel, probe, R::Nozzle, center},
+        {"unknown probe offset", true, plate, travel, std::nullopt, R::Probe, center},
+        {"clamped inside travel", true, bounds(0.0f, 220.0f, 0.0f, 220.0f),
+         bounds(0.0f, 230.0f, 0.0f, 230.0f), ProbeXYOffset{-150.0, 200.0}, R::Probe,
+         "G90\nG1 Z5.0 F600\nG1 X230.0 Y0.0 F6000\n"},
+        {"short Z axis", true, plate, bounds(0.0f, 350.0f, 0.0f, 350.0f, 3.0f), std::nullopt,
+         R::Nozzle, "G90\nG1 Z2.9 F600\nG1 X175.0 Y175.0 F6000\n"},
+        {"unknown plate, homed", true, {}, {}, std::nullopt, R::Nozzle, ""},
+        {"unknown plate, unhomed", false, {}, {}, std::nullopt, R::Nozzle, "G28\n"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
         ApproachInputs in;
-        in.all_homed = true;
+        in.all_homed = row.homed;
+        in.plate = row.plate;
+        in.gcode_travel = row.travel;
+        in.probe_offset = row.offset;
+        in.point = row.point;
         const auto a = calibration_approach(in);
-        CHECK_FALSE(a.nozzle.has_value());
-        CHECK(a.gcode.empty());
-    }
-    SECTION("unhomed: only the homing") {
-        ApproachInputs in;
-        in.all_homed = false;
-        const auto a = calibration_approach(in);
-        CHECK_FALSE(a.nozzle.has_value());
-        CHECK(a.gcode == "G28\n");
+        CHECK(a.gcode == row.gcode);
+        CHECK(a.nozzle.has_value() == row.plate.has_x);
+        // The edge margin is below the G-code's one decimal.
+        if (row.travel.has_x && a.nozzle) {
+            CHECK(*a.nozzle->x <= row.travel.x_max - 0.01);
+            CHECK(*a.nozzle->y >= row.travel.y_min + 0.01);
+        }
     }
 }
 
@@ -151,79 +109,88 @@ TEST_CASE("Z-offset run strategy: a scanning probe runs its own calibration on a
 
 TEST_CASE("PrinterDiscovery: the probe XY offset comes from the probe's config section",
           "[zoffset_center]") {
-    helix::PrinterDiscovery hw;
-
-    SECTION("[probe]") {
-        hw.parse_probe_xy_offset(json{{"probe", {{"x_offset", -40.0}, {"y_offset", -10.0}}}});
-        REQUIRE(hw.probe_xy_offset().has_value());
-        CHECK(hw.probe_xy_offset()->x == Catch::Approx(-40.0));
-        CHECK(hw.probe_xy_offset()->y == Catch::Approx(-10.0));
-    }
-    SECTION("[bltouch], one axis set") {
-        hw.parse_probe_xy_offset(json{{"bltouch", {{"x_offset", 25.5}}}});
-        REQUIRE(hw.probe_xy_offset().has_value());
-        CHECK(hw.probe_xy_offset()->x == Catch::Approx(25.5));
-        CHECK(hw.probe_xy_offset()->y == Catch::Approx(0.0));
-    }
-    SECTION("a named [probe_eddy_current]") {
-        hw.parse_probe_xy_offset(json{{"probe_eddy_current btt", {{"y_offset", 18.0}}}});
-        REQUIRE(hw.probe_xy_offset().has_value());
-        CHECK(hw.probe_xy_offset()->y == Catch::Approx(18.0));
-    }
-    SECTION("Kalico's [dockable_probe]") {
-        hw.parse_probe_xy_offset(json{{"dockable_probe", {{"x_offset", 0.0}, {"y_offset", 25.0}}}});
-        REQUIRE(hw.probe_xy_offset().has_value());
-        CHECK(hw.probe_xy_offset()->y == Catch::Approx(25.0));
-    }
-    SECTION("a RevH [beacon] that also carries its accelerometer") {
-        hw.parse_probe_xy_offset(json{{"beacon",
-                                       {{"x_offset", 0.0},
-                                        {"y_offset", 20.0},
-                                        {"accel_scale", "2g"},
-                                        {"accel_axes_map", "x,y,z"}}}});
-        REQUIRE(hw.probe_xy_offset().has_value());
-        CHECK(hw.probe_xy_offset()->y == Catch::Approx(20.0));
-    }
-    SECTION("no probe section") {
-        hw.parse_probe_xy_offset(json{{"stepper_x", {{"position_max", 235.0}}}});
-        CHECK_FALSE(hw.probe_xy_offset().has_value());
-    }
-    SECTION("a later parse without a probe clears the offset") {
-        hw.parse_probe_xy_offset(json{{"probe", {{"x_offset", -40.0}}}});
-        hw.parse_probe_xy_offset(json::object());
-        CHECK_FALSE(hw.probe_xy_offset().has_value());
-    }
-    SECTION("clear() forgets the offset, so a different printer starts unknown") {
-        hw.parse_probe_xy_offset(json{{"probe", {{"x_offset", -40.0}}}});
-        REQUIRE(hw.probe_xy_offset().has_value());
-        hw.clear();
-        CHECK_FALSE(hw.probe_xy_offset().has_value());
+    struct Row {
+        const char* name;
+        std::vector<json> parses; // in order
+        bool clear;               // then clear()
+        std::optional<ProbeXYOffset> offset;
+    };
+    const json probe = {{"probe", {{"x_offset", -40.0}, {"y_offset", -10.0}}}};
+    const Row rows[] = {
+        {"[probe]", {probe}, false, ProbeXYOffset{-40.0, -10.0}},
+        {"[bltouch], one axis set",
+         {{{"bltouch", {{"x_offset", 25.5}}}}},
+         false,
+         ProbeXYOffset{25.5, 0.0}},
+        {"named [probe_eddy_current]",
+         {{{"probe_eddy_current btt", {{"y_offset", 18.0}}}}},
+         false,
+         ProbeXYOffset{0.0, 18.0}},
+        {"Kalico [dockable_probe]",
+         {{{"dockable_probe", {{"x_offset", 0.0}, {"y_offset", 25.0}}}}},
+         false,
+         ProbeXYOffset{0.0, 25.0}},
+        {"RevH [beacon] with its accelerometer",
+         {{{"beacon",
+            {{"x_offset", 0.0},
+             {"y_offset", 20.0},
+             {"accel_scale", "2g"},
+             {"accel_axes_map", "x,y,z"}}}}},
+         false,
+         ProbeXYOffset{0.0, 20.0}},
+        {"no probe section", {{{"stepper_x", {{"position_max", 235.0}}}}}, false, std::nullopt},
+        {"a later parse without a probe", {probe, json::object()}, false, std::nullopt},
+        {"clear(): a different printer starts unknown", {probe}, true, std::nullopt},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::PrinterDiscovery hw;
+        for (const auto& config : row.parses) {
+            hw.parse_probe_xy_offset(config);
+        }
+        if (row.clear) {
+            hw.clear();
+        }
+        const auto got = hw.probe_xy_offset();
+        REQUIRE(got.has_value() == row.offset.has_value());
+        if (got) {
+            CHECK(got->x == Catch::Approx(row.offset->x));
+            CHECK(got->y == Catch::Approx(row.offset->y));
+        }
     }
 }
 
-// --- reference tool gate --------------------------------------------------
-
-TEST_CASE("Z-offset tool gate: asks unless the probe's reference tool is mounted",
+TEST_CASE("Z-offset tool gate: another tool than the probe's reference asks, or is refused",
           "[zoffset_cal][reference_tool]") {
     using S = ZOffsetCalibrationStrategy;
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, 0) == ToolGate::Proceed);
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, 2) == ToolGate::ConfirmFirst);
-    CHECK(reference_tool_gate(S::ENDSTOP, 0, 1) == ToolGate::ConfirmFirst);
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, -1) == ToolGate::ConfirmFirst); // unknown
-    // No reference tool leaves calibration as it was.
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, std::nullopt, -1) == ToolGate::Proceed);
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, std::nullopt, 3) == ToolGate::Proceed);
-    // A firmware-managed printer runs no calibrate command of ours.
-    CHECK(reference_tool_gate(S::FIRMWARE_MANAGED, 0, 2) == ToolGate::Proceed);
-}
-
-TEST_CASE("Z-offset tool gate: a probe on the reference tool's head refuses other tools",
-          "[zoffset_cal][reference_tool]") {
-    using S = ZOffsetCalibrationStrategy;
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, 0, true) == ToolGate::Proceed);
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, 1, true) == ToolGate::Refuse);
-    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, -1, true) == ToolGate::Refuse);
-    CHECK(reference_tool_gate(S::FIRMWARE_MANAGED, 0, 1, true) == ToolGate::Proceed);
+    using G = ToolGate;
+    struct Row {
+        S strategy;
+        std::optional<int> reference;
+        int active;
+        bool required; // the probe rides the reference tool's head
+        G gate;
+    };
+    const Row rows[] = {
+        {S::PROBE_CALIBRATE, 0, 0, false, G::Proceed},
+        {S::PROBE_CALIBRATE, 0, 2, false, G::ConfirmFirst},
+        {S::ENDSTOP, 0, 1, false, G::ConfirmFirst},
+        {S::PROBE_CALIBRATE, 0, -1, false, G::ConfirmFirst}, // unknown tool
+        {S::PROBE_CALIBRATE, std::nullopt, -1, false, G::Proceed},
+        {S::PROBE_CALIBRATE, std::nullopt, 3, false, G::Proceed},
+        // A firmware-managed printer runs no calibrate command of ours.
+        {S::FIRMWARE_MANAGED, 0, 2, false, G::Proceed},
+        {S::PROBE_CALIBRATE, 0, 0, true, G::Proceed},
+        {S::PROBE_CALIBRATE, 0, 1, true, G::Refuse},
+        {S::PROBE_CALIBRATE, 0, -1, true, G::Refuse},
+        {S::FIRMWARE_MANAGED, 0, 1, true, G::Proceed},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(static_cast<int>(row.strategy), row.reference.value_or(-1), row.active,
+                row.required);
+        CHECK(reference_tool_gate(row.strategy, row.reference, row.active, row.required) ==
+              row.gate);
+    }
 }
 
 TEST_CASE("Z-offset calibration command: strategy and probe pick the command and reading point",

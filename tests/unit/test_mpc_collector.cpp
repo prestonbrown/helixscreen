@@ -63,8 +63,6 @@ class MPCCalibrateTestFixture : public LVGLTestFixture {
     std::vector<std::string> progress_descriptions_;
 };
 
-// Tests
-
 // Kalico sends the result as one respond_info: one message of "// " lines. The fan
 // list is empty without a cooling_fan, and its %.6g can print exponents.
 TEST_CASE_METHOD(MPCCalibrateTestFixture,
@@ -139,77 +137,54 @@ TEST_CASE_METHOD(MPCCalibrateTestFixture, "MPC calibrate collector reports progr
         "sensor_responsiveness=0.1 [K/s/K]\nambient_transfer=0.05 [W/K]");
 }
 
-TEST_CASE_METHOD(MPCCalibrateTestFixture, "MPC calibrate collector handles unknown command error",
-                 "[mpc_collector]") {
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 200, 3, [this](const MPCResult&) { result_received_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_received_.store(true);
-        });
-
-    mock_client_.dispatch_gcode_response("Unknown command: \"MPC_CALIBRATE\"");
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-    REQUIRE(captured_error_.find("MPC_CALIBRATE") != std::string::npos);
-}
-
-TEST_CASE_METHOD(MPCCalibrateTestFixture, "MPC calibrate collector handles Klipper error",
-                 "[mpc_collector]") {
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 200, 3, [this](const MPCResult&) { result_received_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_received_.store(true);
-        });
-
-    mock_client_.dispatch_gcode_response("!! Error: heater extruder not heating at expected rate");
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-    REQUIRE(captured_error_.find("Error") != std::string::npos);
-}
-
 TEST_CASE_METHOD(MPCCalibrateTestFixture,
-                 "MPC calibrate collector ignores unrelated gcode responses", "[mpc_collector]") {
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 200, 3, [this](const MPCResult&) { result_received_.store(true); },
-        [this](const MoonrakerError& err) { error_received_.store(true); });
+                 "MPC calibrate collector answers once, and only for lines of its own",
+                 "[mpc_collector]") {
+    const std::string done = "Finished MPC calibration\nblock_heat_capacity=18 [J/K]\n"
+                             "sensor_responsiveness=0.1 [K/s/K]\nambient_transfer=0.05 [W/K]";
+    const struct {
+        const char* name;
+        std::vector<std::string> lines;
+        int successes, errors;
+        const char* error_names;
+    } rows[] = {
+        {"unknown command", {"Unknown command: \"MPC_CALIBRATE\""}, 0, 1, "MPC_CALIBRATE"},
+        {"Klipper error",
+         {"!! Error: heater extruder not heating at expected rate"},
+         0,
+         1,
+         "Error"},
+        {"unrelated lines", {"ok", "T:200.0 /200.0 B:60.0 /60.0", "echo: M104 S200"}, 0, 0, ""},
+        {"after the result",
+         {done, "Finished MPC calibration heater=extruder", "!! Error: x"},
+         1,
+         0,
+         ""},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        int successes = 0, errors = 0;
+        std::string error;
+        api_->advanced().start_mpc_calibrate(
+            "extruder", 200, 3, [&](const MPCResult&) { ++successes; },
+            [&](const MoonrakerError& err) {
+                ++errors;
+                error = err.message;
+            });
 
-    mock_client_.dispatch_gcode_response("ok");
-    mock_client_.dispatch_gcode_response("T:200.0 /200.0 B:60.0 /60.0");
-    mock_client_.dispatch_gcode_response("echo: M104 S200");
+        for (const auto& line : r.lines) {
+            mock_client_.dispatch_gcode_response(line);
+        }
+        CHECK(successes == r.successes);
+        CHECK(errors == r.errors);
+        CHECK(error.find(r.error_names) != std::string::npos);
 
-    REQUIRE_FALSE(result_received_.load());
-    REQUIRE_FALSE(error_received_.load());
-
-    // Complete the collector to clean up
-    mock_client_.dispatch_gcode_response(
-        "Finished MPC calibration\nblock_heat_capacity=18 [J/K]\n"
-        "sensor_responsiveness=0.1 [K/s/K]\nambient_transfer=0.05 [W/K]");
-}
-
-TEST_CASE_METHOD(MPCCalibrateTestFixture,
-                 "MPC calibrate collector does not double-invoke callbacks", "[mpc_collector]") {
-    int success_count = 0;
-    int error_count = 0;
-
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 200, 3, [&](const MPCResult&) { ++success_count; },
-        [&](const MoonrakerError&) { ++error_count; });
-
-    // Send first complete result
-    mock_client_.dispatch_gcode_response(
-        "Finished MPC calibration\nblock_heat_capacity=18 [J/K]\n"
-        "sensor_responsiveness=0.1 [K/s/K]\nambient_transfer=0.05 [W/K]");
-
-    // Try to send a second result or error — should be ignored
-    mock_client_.dispatch_gcode_response("Finished MPC calibration heater=extruder");
-    mock_client_.dispatch_gcode_response("!! Error: something went wrong");
-
-    REQUIRE(success_count == 1);
-    REQUIRE(error_count == 0);
+        // A collector still listening would leak its callbacks into the next row
+        if (r.successes + r.errors == 0) {
+            mock_client_.dispatch_gcode_response("!! Error: end of row");
+        }
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
 }
 
 TEST_CASE_METHOD(MPCCalibrateTestFixture,

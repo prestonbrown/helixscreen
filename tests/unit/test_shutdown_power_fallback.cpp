@@ -4,6 +4,7 @@
 #include "../../src/ui/panel_widgets/shutdown_widget.h"
 #include "../helix_test_fixture.h"
 
+#include <functional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -25,82 +26,45 @@
  */
 class ShutdownFallbackFixture : public HelixTestFixture {};
 
-TEST_CASE_METHOD(ShutdownFallbackFixture, "Same-host machine action failure falls back to local",
-                 "[shutdown][power]") {
-    SECTION("reboot failure runs the local action") {
-        int calls = 0;
-        const helix::PowerResult handled = helix::handle_machine_power_failure(
-            "sudo: not found", /*is_reboot=*/true, /*allow_local_fallback=*/true, [&calls]() {
-                ++calls;
-                return helix::PowerResult::Dispatched;
-            });
-
-        CHECK(calls == 1);
-        CHECK(handled == helix::PowerResult::Dispatched);
-    }
-
-    SECTION("shutdown failure runs the local action") {
-        int calls = 0;
-        const helix::PowerResult handled = helix::handle_machine_power_failure(
-            "sudo: not found", /*is_reboot=*/false, /*allow_local_fallback=*/true, [&calls]() {
-                ++calls;
-                return helix::PowerResult::Dispatched;
-            });
-
-        CHECK(calls == 1);
-        CHECK(handled == helix::PowerResult::Dispatched);
-    }
-
-    SECTION("a local action that itself fails reports failure") {
-        int calls = 0;
-        const helix::PowerResult handled = helix::handle_machine_power_failure(
-            "sudo: not found", /*is_reboot=*/true, /*allow_local_fallback=*/true, [&calls]() {
-                ++calls;
-                return helix::PowerResult::Failed;
-            });
-
-        CHECK(calls == 1);
-        CHECK(handled == helix::PowerResult::Failed);
-    }
-}
-
-TEST_CASE_METHOD(ShutdownFallbackFixture, "Remote-printer machine action failure stays remote",
-                 "[shutdown][power]") {
-    // Dual-scope "Printer" target: the failing host is NOT this one. Powering
-    // this device down instead would kill the screen and leave the printer up.
-    int calls = 0;
-    const helix::PowerResult handled = helix::handle_machine_power_failure(
-        "Klippy Request Timed Out", /*is_reboot=*/true, /*allow_local_fallback=*/false, [&calls]() {
-            ++calls;
-            return helix::PowerResult::Dispatched;
-        });
-
-    CHECK(calls == 0);
-    CHECK(handled == helix::PowerResult::Failed);
-}
-
-TEST_CASE_METHOD(ShutdownFallbackFixture, "Missing local action is not invoked",
-                 "[shutdown][power]") {
-    // Defensive: an empty std::function must not be called even when the
-    // fallback is permitted.
-    CHECK(helix::handle_machine_power_failure("boom", /*is_reboot=*/true,
-                                              /*allow_local_fallback=*/true,
-                                              {}) == helix::PowerResult::Failed);
-}
-
 TEST_CASE_METHOD(ShutdownFallbackFixture,
-                 "Same-host fallback refused by polkit reports the missing permission",
+                 "A failed machine action runs the local one only where allowed",
                  "[shutdown][power]") {
-    int calls = 0;
-    const helix::PowerResult handled =
-        helix::handle_machine_power_failure("sudo: a password is required", /*is_reboot=*/false,
-                                            /*allow_local_fallback=*/true, [&calls]() {
-                                                ++calls;
-                                                return helix::PowerResult::NotAuthorized;
-                                            });
-
-    CHECK(calls == 1);
-    CHECK(handled == helix::PowerResult::NotAuthorized);
+    using helix::PowerResult;
+    struct Row {
+        const char* name;
+        bool is_reboot;
+        bool allow_local;
+        bool has_local;
+        PowerResult local_result;
+        int calls;
+        PowerResult handled;
+    };
+    const Row rows[] = {
+        {"same host, reboot", true, true, true, PowerResult::Dispatched, 1,
+         PowerResult::Dispatched},
+        {"same host, shutdown", false, true, true, PowerResult::Dispatched, 1,
+         PowerResult::Dispatched},
+        {"the local action fails", true, true, true, PowerResult::Failed, 1, PowerResult::Failed},
+        {"refused by polkit", false, true, true, PowerResult::NotAuthorized, 1,
+         PowerResult::NotAuthorized},
+        // Powering this device down would kill the screen and leave the printer up.
+        {"remote printer", true, false, true, PowerResult::Dispatched, 0, PowerResult::Failed},
+        {"no local action", true, true, false, PowerResult::Dispatched, 0, PowerResult::Failed},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        int calls = 0;
+        std::function<PowerResult()> local;
+        if (r.has_local) {
+            local = [&]() {
+                ++calls;
+                return r.local_result;
+            };
+        }
+        CHECK(helix::handle_machine_power_failure("sudo: not found", r.is_reboot, r.allow_local,
+                                                  local) == r.handled);
+        CHECK(calls == r.calls);
+    }
 }
 
 TEST_CASE("Machine power failure toast text", "[shutdown][power]") {

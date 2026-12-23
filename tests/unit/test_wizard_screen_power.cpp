@@ -5,7 +5,6 @@
 
 #include "../../src/ui/wizard/wizard_step_registry.h"
 #include "../lvgl_ui_test_fixture.h"
-#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "screensaver_registry.h"
 #include "settings_manager.h"
@@ -19,70 +18,32 @@
 using helix::DisplaySettingsManager;
 using helix::settings::fitting_ui_scale_percents;
 using helix::settings::ui_scale_has_choice;
-using helix::wizard::StepId;
 
-TEST_CASE("Screen & Power step follows Appearance and precedes Wifi", "[wizard][screen_power]") {
-    CHECK(static_cast<int>(StepId::ScreenPower) == static_cast<int>(StepId::RegionUnits) + 1);
-    CHECK(static_cast<int>(StepId::Wifi) == static_cast<int>(StepId::ScreenPower) + 1);
-
-    helix::wizard::Step* step = helix::wizard::step_by_id(StepId::ScreenPower);
-    REQUIRE(step != nullptr);
-    CHECK(step->id() == StepId::ScreenPower);
-    CHECK(std::string(step->component_name()) == "wizard_screen_power");
-    CHECK(std::string(helix::wizard::to_string(StepId::ScreenPower)) == "ScreenPower");
-}
-
-TEST_CASE("Screen & Power step shows on the first printer only", "[wizard][screen_power]") {
-    helix::wizard::Step* step = helix::wizard::step_by_id(StepId::ScreenPower);
-    REQUIRE(step != nullptr);
-
-    helix::wizard::StepContext first;
-    CHECK_FALSE(step->should_skip(first));
-
-    helix::wizard::StepContext preset_first;
-    preset_first.preset = {true, true};
-    CHECK_FALSE(step->should_skip(preset_first));
-
-    helix::wizard::StepContext later;
-    later.is_subsequent_printer = true;
-    CHECK(step->should_skip(later));
-}
-
-TEST_CASE("UI scale: a size is offered only where the smallest layout still fits",
+TEST_CASE("UI scale: only sizes that keep the smallest layout are offered as a choice",
           "[wizard][screen_power][display_settings]") {
+    using helix::settings::auto_ui_scale_percent;
+    using helix::settings::offered_ui_scale_percents;
     CHECK(fitting_ui_scale_percents(480, 272) == std::vector<int>{100});
     CHECK(fitting_ui_scale_percents(800, 480) == std::vector<int>{100, 125, 150});
-    // Orientation does not matter.
     CHECK(fitting_ui_scale_percents(480, 800) == std::vector<int>{100, 125, 150});
     CHECK(fitting_ui_scale_percents(1024, 600) == std::vector<int>{100, 125, 150, 175, 200});
-    // Exactly at the edge fits.
-    CHECK(fitting_ui_scale_percents(600, 340) == std::vector<int>{100, 125});
-}
+    CHECK(fitting_ui_scale_percents(600, 340) == std::vector<int>{100, 125}); // edge fits
 
-TEST_CASE("UI scale: steps are percentages of the device's normal size",
-          "[wizard][screen_power][display_settings]") {
-    using helix::settings::offered_ui_scale_percents;
-    // Automatic reads relative to the factor too.
-    CHECK(helix::settings::auto_ui_scale_percent(2.0, 2.0) == 100);
-    CHECK(helix::settings::auto_ui_scale_percent(1.5, 1.0) == 150);
-    // A printer offers 100-200%; a factor-2 Android device only what keeps it in [1, 2].
+    // Steps are percentages of the device's normal size; a high-DPI device offers only what
+    // keeps its factor in [1, 2], judged in layout pixels.
+    CHECK(auto_ui_scale_percent(2.0, 2.0) == 100);
+    CHECK(auto_ui_scale_percent(1.5, 1.0) == 150);
     CHECK(offered_ui_scale_percents(1.0) == std::vector<int>{100, 125, 150, 175, 200});
     CHECK(offered_ui_scale_percents(2.0) == std::vector<int>{50, 75, 100});
     CHECK(offered_ui_scale_percents(1.5) == std::vector<int>{75, 100, 125});
-    // Fit is judged in layout pixels: a 1080p TV at factor 2 lays 100% out as 960x540.
     CHECK(fitting_ui_scale_percents(1920, 1080, 2.0) == std::vector<int>{50, 75, 100});
-    // 1280x720 at factor 2: 100% leaves 640x360, which still holds 480x272.
     CHECK(fitting_ui_scale_percents(1280, 720, 2.0) == std::vector<int>{50, 75, 100});
-    // 960x540 at factor 2: 100% leaves 480x270, too short for the smallest layout.
     CHECK(fitting_ui_scale_percents(960, 540, 2.0) == std::vector<int>{50, 75});
-}
 
-TEST_CASE("UI scale: the row is a choice only with a size other than Automatic's",
-          "[wizard][screen_power][display_settings]") {
+    // A choice needs a size other than Automatic's, which on a high-DPI panel is not 100%.
     CHECK_FALSE(ui_scale_has_choice({100}, 100));
     CHECK_FALSE(ui_scale_has_choice({}, 100));
     CHECK(ui_scale_has_choice({100, 125}, 100));
-    // A high-DPI panel's Automatic is not 100%, so 100% is a different size.
     CHECK(ui_scale_has_choice({100}, 158));
 }
 

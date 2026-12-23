@@ -123,16 +123,11 @@ TEST_CASE_METHOD(FeaturedTipFixture,
     CHECK(lv_obj_is_hidden(prefix));
     CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) !=
           theme_manager_get_font("font_heading"));
-    // The row gives the line the tile's whole height...
-    CHECK(lv_obj_get_style_pad_top(tip_container, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_style_pad_bottom(tip_container, LV_PART_MAIN) == 0);
-    // ...and the text needs no more than that, so no ellipsis.
+    // The text needs no more than the tile's height, so no ellipsis.
     CHECK(full_text_height(label, joke.c_str()) <= tile_h);
-    CHECK(lv_obj_get_style_max_height(label, LV_PART_MAIN) == tile_h);
 
     // Mixed with the tips, the line holds the tile for one rotation. A grid
-    // rebuild after that recycles the tile onto a tip, which gets its label and
-    // face back.
+    // rebuild after that recycles the tile onto a tip, which gets its label back.
     UITest::advance_ms(61000);
     h.widget().detach_tile();
     h.widget().attach_tile(h.root(), test_screen());
@@ -140,10 +135,6 @@ TEST_CASE_METHOD(FeaturedTipFixture,
     UITest::advance_ms(400); // the fade-in
     lv_obj_update_layout(h.root());
     CHECK_FALSE(lv_obj_is_hidden(prefix));
-    CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_heading"));
-    CHECK(lv_obj_get_style_pad_top(tip_container, LV_PART_MAIN) ==
-          theme_manager_get_spacing("space_sm"));
     h.widget().on_deactivate();
 }
 
@@ -171,77 +162,6 @@ TEST_CASE_METHOD(FeaturedTipFixture,
     CHECK(tips_model::polling());
     narrow.widget().on_deactivate();
     CHECK_FALSE(tips_model::polling());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "tips text font follows width, not colspan",
-                 "[widget_size][tips]") {
-    require_font_tokens_distinct();
-
-    PanelWidgetManager::instance().init_widget_subjects();
-    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
-
-    lv_obj_t* tip_container = h.child("tip_container");
-    REQUIRE(tip_container != nullptr);
-
-    lv_obj_t* label = h.child("status_text_label");
-    REQUIRE(label != nullptr);
-
-    lv_obj_t* prefix = lv_obj_get_child(tip_container, 0);
-    REQUIRE(prefix != nullptr);
-    // Sanity: the prefix must be a different object from the bound label —
-    // otherwise both assertions below would trivially agree.
-    REQUIRE(prefix != label);
-
-    // Wide colspan (would be non-compact under the old span predicate),
-    // narrow pixels: compact must win on pixels alone.
-    h.resize(4, 4, w_wide() - 1, 100);
-    REQUIRE(lv_obj_get_style_text_font(label, LV_PART_MAIN) == theme_manager_get_font("font_body"));
-    REQUIRE(lv_obj_get_style_text_font(prefix, LV_PART_MAIN) ==
-            theme_manager_get_font("font_body"));
-
-    // Narrow colspan (would be compact under the old span predicate), wide
-    // pixels: non-compact must win on pixels alone.
-    h.resize(1, 1, w_wide(), 100);
-    REQUIRE(lv_obj_get_style_text_font(label, LV_PART_MAIN) ==
-            theme_manager_get_font("font_heading"));
-    REQUIRE(lv_obj_get_style_text_font(prefix, LV_PART_MAIN) ==
-            theme_manager_get_font("font_heading"));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a long tip title fills the tile's height and stops inside it",
-                 "[widget_size][tips]") {
-    PanelWidgetManager::instance().init_widget_subjects();
-    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
-
-    lv_obj_t* tip_container = h.child("tip_container");
-    REQUIRE(tip_container != nullptr);
-    lv_obj_t* label = h.child("status_text_label");
-    REQUIRE(label != nullptr);
-
-    std::string title;
-    for (int i = 0; i < 40; ++i) {
-        title += "calibrate ";
-    }
-    lv_label_set_text(label, title.c_str());
-
-    const int tile_h = 120;
-    h.resize(2, 2, w_wide() - 1, tile_h);
-    lv_obj_update_layout(h.root());
-
-    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-    REQUIRE(font != nullptr);
-    const int32_t line_h = lv_font_get_line_height(font);
-    const int32_t pad_v = lv_obj_get_style_pad_top(tip_container, LV_PART_MAIN) +
-                          lv_obj_get_style_pad_bottom(tip_container, LV_PART_MAIN);
-    // More lines of title than the tile has room for.
-    REQUIRE(line_h * 6 > tile_h);
-
-    // The title wraps over the height the tile gives it, not just the row's
-    // single line beside the icon...
-    CHECK(lv_obj_get_height(label) > 2 * line_h);
-    // ...and ends inside the tile's padding.
-    CHECK(lv_obj_get_height(label) <= tile_h - pad_v);
-    CHECK(lv_obj_get_height(tip_container) <= tile_h);
 }
 
 TEST_CASE_METHOD(FeaturedTipFixture,

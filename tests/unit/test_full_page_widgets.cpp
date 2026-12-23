@@ -54,21 +54,26 @@ using helix::TrackRect;
 
 TEST_CASE("cell_fills_extra_page: only a whole grid on a page other than the main one",
           "[full_page][layout]") {
-    constexpr int kCols = 12;
-    constexpr int kRows = 8;
-    const TrackRect whole{0, 0, kCols, kRows};
-
-    CHECK(cell_fills_extra_page(1, 0, whole, kCols, kRows));
-    // The main page is never a full page, wherever it sits in the page order.
-    CHECK_FALSE(cell_fills_extra_page(0, 0, whole, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(2, 2, whole, kCols, kRows));
-    CHECK(cell_fills_extra_page(0, 2, whole, kCols, kRows));
-    // One track short on either axis, or shifted off the origin, is a tile.
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 0, kCols - 1, kRows}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 0, kCols, kRows - 1}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {1, 0, kCols, kRows}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 1, kCols, kRows}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 0, 0, 0}, 0, 0));
+    // The main page is never a full page, wherever it sits in the page order. One track short on
+    // either axis, or shifted off the origin, is a tile.
+    const struct {
+        int page;
+        int main_page;
+        TrackRect rect;
+        int cols;
+        int rows;
+        bool fills;
+    } cases[] = {
+        {1, 0, {0, 0, 12, 8}, 12, 8, true},  {0, 2, {0, 0, 12, 8}, 12, 8, true},
+        {0, 0, {0, 0, 12, 8}, 12, 8, false}, {2, 2, {0, 0, 12, 8}, 12, 8, false},
+        {1, 0, {0, 0, 11, 8}, 12, 8, false}, {1, 0, {0, 0, 12, 7}, 12, 8, false},
+        {1, 0, {1, 0, 12, 8}, 12, 8, false}, {1, 0, {0, 1, 12, 8}, 12, 8, false},
+        {1, 0, {0, 0, 0, 0}, 0, 0, false},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.page, c.main_page, c.cols, c.rows);
+        CHECK(cell_fills_extra_page(c.page, c.main_page, c.rect, c.cols, c.rows) == c.fills);
+    }
 }
 
 namespace {
@@ -342,44 +347,30 @@ TEST_CASE_METHOD(FullPageFixture, "a view released under an overlay hears when t
     CHECK(content.root == nullptr);
     CHECK(content.left == 0);
 
-    // The navbar leaves from under the overlay: the home panel deactivates again.
-    nav.set_active(PanelId::Settings);
-    drain();
-    tile->on_deactivate();
-    CHECK(content.left == 1);
-    nav.set_active(PanelId::Home);
-    drain();
+    SECTION("the navbar leaves from under the overlay") {
+        // The home panel deactivates again.
+        nav.set_active(PanelId::Settings);
+        drain();
+        tile->on_deactivate();
+        CHECK(content.left == 1);
+        nav.set_active(PanelId::Home);
+        drain();
 
-    // Shown again, then swiped away with nothing covering it: an ordinary leave.
-    tile->on_activate();
-    drain();
-    REQUIRE(content.root != nullptr);
-    tile->on_deactivate();
-    tile->on_deactivate();
-    CHECK(content.left == 1);
-}
-
-TEST_CASE_METHOD(FullPageFixture, "a tile detached under an overlay forgets the cover",
-                 "[full_page][host]") {
-    auto& nav = NavigationManager::instance();
-    CountingContent content;
-    auto tile = place(std::make_unique<CountingTile>(content), 1, /*fills=*/true);
-    tile->on_activate();
-    drain();
-    lv_obj_t* overlay = lv_obj_create(lv_screen_active());
-    nav.register_overlay_instance(overlay, nullptr);
-    nav.push_overlay(overlay);
-    drain();
-    REQUIRE(nav.main_panel_deactivated_for_overlay());
-    tile->on_deactivate();
-    drain();
-    REQUIRE(content.root == nullptr);
-
-    // A layout rebuild detaches the tile; whatever hides it next is no longer
-    // the page the overlay covered, so the view hears no leave.
-    tile->detach();
-    tile->on_deactivate();
-    CHECK(content.left == 0);
+        // Shown again, then swiped away with nothing covering it: an ordinary leave.
+        tile->on_activate();
+        drain();
+        REQUIRE(content.root != nullptr);
+        tile->on_deactivate();
+        tile->on_deactivate();
+        CHECK(content.left == 1);
+    }
+    SECTION("a detached tile forgets the cover") {
+        // A layout rebuild detaches the tile; whatever hides it next is not the page the
+        // overlay covered, so the view hears no leave.
+        tile->detach();
+        tile->on_deactivate();
+        CHECK(content.left == 0);
+    }
 }
 
 TEST_CASE_METHOD(FullPageFixture, "a tile that never hosted never resolves its view",

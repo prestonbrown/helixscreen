@@ -434,8 +434,6 @@ endif
 #
 # Group 2: Test-specific conflicts
 # - ui_switch.o: test_ui_switch.cpp includes the .cpp directly for unit testing
-# - ui_button.o: test_ui_button_defer_reuse.cpp includes the .cpp directly to
-#   reach anonymous-namespace internals (defer_button_contrast_update, #924)
 #
 # Group 3: remote_client.o — undocumented, and no conflict was found
 #   `nm -g --defined-only` over remote_client.o intersected against every object
@@ -449,7 +447,6 @@ endif
 TEST_APP_OBJS := $(filter-out \
     $(OBJ_DIR)/main.o \
     $(OBJ_DIR)/ui/components/ui_switch.o \
-    $(OBJ_DIR)/ui/components/ui_button.o \
     $(OBJ_DIR)/remote/remote_client.o \
     ,$(APP_OBJS) $(APP_C_OBJS))
 
@@ -1128,21 +1125,6 @@ test-smoke: test-build
 	@$(call run_snapshot,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	"$${helix_run_bin:-$(TEST_BIN)}" "[config],[navigation],[ui_theme],[parser]" "~[slow]" "~[.]"; \
 	$(call report_test_result,Smoke tests)
-
-# Slow Test Candidates (>500ms) - Tag with [slow] incrementally
-# Based on timing analysis, these tests are candidates for [slow] tagging:
-#
-# Connection retry tests (~5s each):
-#   - test_moonraker_client.cpp: "Multiple rapid retries all work correctly"
-#   - test_moonraker_client.cpp: "Moonraker connection retries work correctly"
-#
-# Mock print simulation tests (~2-4s each):
-#   - test_mock_print_simulation.cpp: All phase behavior tests
-#   - test_mock_print_simulation.cpp: Progress and layer tracking tests
-#
-# To tag a test as slow, add [slow] to its tags:
-#   TEST_CASE("My slow test", "[feature][slow]") { ... }
-#
 
 # Unified test binary - uses automatic app object discovery
 # No more manual dependency lists! New source files are automatically included.

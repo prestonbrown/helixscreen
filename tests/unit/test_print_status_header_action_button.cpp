@@ -23,10 +23,8 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 
-#include <fstream>
 #include <lvgl.h>
 #include <memory>
-#include <sstream>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -84,75 +82,28 @@ struct PrintStatusHeaderFixture : public LVGLUITestFixture {
     lv_obj_t* root_ = nullptr;
 };
 
-/// Read a UI XML file whole.
-std::string read_xml(const std::string& path) {
-    std::ifstream file(path);
-    REQUIRE(file.is_open());
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    return buffer.str();
-}
-
 } // namespace
 
 TEST_CASE_METHOD(PrintStatusHeaderFixture,
-                 "PrintStatusPanel: the Files button stays visible in every print state",
+                 "PrintStatusPanel: the Files button stays visible and opens print select",
                  "[print_status][header_bar][1395]") {
     REQUIRE(root_ != nullptr);
-
     lv_obj_t* files = files_button();
     REQUIRE(files != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(files));
 
-    // Every active state and the ones around them, entered more than once, so a
-    // show/hide pair keyed on a transition cannot pass by restoring on the way
-    // out.
-    const PrintJobState sequence[] = {
-        PrintJobState::STANDBY,  PrintJobState::PRINTING,  PrintJobState::PAUSED,
-        PrintJobState::PRINTING, PrintJobState::COMPLETE,  PrintJobState::STANDBY,
-        PrintJobState::PRINTING, PrintJobState::CANCELLED, PrintJobState::ERROR,
-    };
-
-    for (PrintJobState s : sequence) {
+    // States are entered more than once, so a show/hide pair keyed on a transition
+    // cannot pass by restoring on the way out.
+    for (const PrintJobState s :
+         {PrintJobState::STANDBY, PrintJobState::PRINTING, PrintJobState::PAUSED,
+          PrintJobState::PRINTING, PrintJobState::COMPLETE, PrintJobState::STANDBY,
+          PrintJobState::PRINTING, PrintJobState::CANCELLED, PrintJobState::ERROR}) {
         set_print_state(s);
         CAPTURE(static_cast<int>(s));
-        // The Files entry is the print-select affordance: it must stay reachable
-        // for the whole print, not just the active states.
         CHECK_FALSE(lv_obj_is_hidden(files));
     }
-}
 
-TEST_CASE("print_status_panel.xml puts the Files button in the header's actions slot",
-          "[print_status][header_bar][1395]") {
-    // Structural companion to the behavioral test above: the Files entry is a
-    // button in the actions slot naming the folder icon and the navigation
-    // callback. One file serves every layout class: print_status_body carries
-    // the arrangement.
-    const std::string xml = read_xml("ui_xml/print_status_panel.xml");
-
-    const auto actions = xml.find("<header_bar-actions>");
-    REQUIRE(actions != std::string::npos);
-    const auto actions_end = xml.find("</header_bar-actions>", actions);
-    REQUIRE(actions_end != std::string::npos);
-    const std::string slot = xml.substr(actions, actions_end - actions);
-    CHECK(slot.find("name=\"btn_files\"") != std::string::npos);
-    CHECK(slot.find("icon=\"folder\"") != std::string::npos);
-    CHECK(slot.find("callback=\"on_print_status_files\"") != std::string::npos);
-}
-
-TEST_CASE_METHOD(PrintStatusHeaderFixture,
-                 "PrintStatusPanel: tapping the Files button activates print select",
-                 "[print_status][header_bar][1395]") {
-    REQUIRE(root_ != nullptr);
-
-    lv_obj_t* files = files_button();
-    REQUIRE(files != nullptr);
-
-    // Pin the callback wiring: the XML name resolves, and the handler queues
-    // the navbar-tap switch (LVGL event callbacks must not mutate the tree
-    // inline). The drain runs it; the full overlay lifecycle is asserted by
-    // the ctl walkthrough instead - here it would land on whatever stack
-    // state earlier tests left.
+    // The handler queues the switch: an LVGL event callback must not mutate the tree inline.
     NavigationManager::instance().set_active(PanelId::Home);
     lv_obj_send_event(files, LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();

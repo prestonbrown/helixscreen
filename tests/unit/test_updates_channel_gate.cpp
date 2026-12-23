@@ -111,14 +111,6 @@ struct UpdatesChannelGateFixture : public LVGLUITestFixture {
         return dd;
     }
 
-    /// The option label at `index`, read back off the widget rather than the XML.
-    static std::string option_at(lv_obj_t* dd, uint32_t index) {
-        lv_dropdown_set_selected(dd, index);
-        char buf[32] = {};
-        lv_dropdown_get_selected_str(dd, buf, sizeof(buf));
-        return std::string(buf);
-    }
-
     lv_obj_t* root_ = nullptr;
 };
 
@@ -127,28 +119,26 @@ struct UpdatesChannelGateFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(UpdatesChannelGateFixture, "Updates overlay update-surface visibility gates",
                  "[settings][updates][update][channel]") {
     REQUIRE(root_ != nullptr);
-
-    SECTION("every install gets the channel picker") {
-        set_gates(/*update_settings=*/1);
-        CHECK_FALSE(hidden("container_update_channel"));
-        CHECK_FALSE(hidden("container_check_updates"));
-    }
-
-    SECTION("a build that follows only Stable hides the channel picker") {
-        set_gates(/*update_settings=*/1);
-        set_channels_supported(0);
-        CHECK(hidden("container_update_channel"));
-        CHECK_FALSE(hidden("container_check_updates"));
-        set_channels_supported(1);
-        CHECK_FALSE(hidden("container_update_channel"));
-    }
-
-    SECTION("firmware-managed hides the channel picker") {
-        // Checking is suppressed, so the picker has nothing to pick between: it
-        // goes with the rest of the update surface.
-        set_gates(/*update_settings=*/0);
-        CHECK(hidden("container_update_channel"));
-        CHECK(hidden("container_check_updates"));
+    struct Row {
+        const char* name;
+        int update_settings;
+        int channels_supported;
+        bool channel_hidden;
+        bool check_hidden;
+    };
+    const Row rows[] = {
+        {"every install gets the channel picker", 1, 1, false, false},
+        {"a build that follows only Stable", 1, 0, true, false},
+        {"channels supported again", 1, 1, false, false},
+        // Checking is suppressed, so the picker goes with the rest of the surface.
+        {"firmware-managed", 0, 1, true, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        set_gates(row.update_settings);
+        set_channels_supported(row.channels_supported);
+        CHECK(hidden("container_update_channel") == row.channel_hidden);
+        CHECK(hidden("container_check_updates") == row.check_hidden);
     }
 }
 
@@ -167,27 +157,22 @@ TEST_CASE("The iOS app follows Stable whatever channel is stored",
     system.set_update_channel(before);
 }
 
-TEST_CASE_METHOD(UpdatesChannelGateFixture, "The update channel picker offers every channel",
+TEST_CASE_METHOD(UpdatesChannelGateFixture,
+                 "The update channel picker offers every channel and shows the one given",
                  "[settings][updates][update][channel]") {
     REQUIRE(root_ != nullptr);
     set_gates(/*update_settings=*/1);
     lv_obj_t* dd = dropdown("row_update_channel");
-    // /update/channel is the picker's index.
     REQUIRE(lv_dropdown_get_option_count(dd) == 3);
-    CHECK(option_at(dd, 0) == "Stable");
-    CHECK(option_at(dd, 1) == "Beta");
-    CHECK(option_at(dd, 2) == "Dev");
-}
-
-TEST_CASE_METHOD(UpdatesChannelGateFixture, "Update channel picker shows the channel it is given",
-                 "[settings][updates][update][channel]") {
-    REQUIRE(root_ != nullptr);
-    set_gates(/*update_settings=*/1);
-    for (const int channel : {1, 0, 2}) {
-        UpdatesSettingsOverlay::sync_update_channel_rows(root_, channel);
+    // /update/channel is the picker's index.
+    const std::pair<int, const char*> rows[] = {{1, "Beta"}, {0, "Stable"}, {2, "Dev"}};
+    for (const auto& [channel, label] : rows) {
         INFO("channel " << channel);
-        CHECK(lv_dropdown_get_selected(dropdown("row_update_channel")) ==
-              static_cast<uint32_t>(channel));
+        UpdatesSettingsOverlay::sync_update_channel_rows(root_, channel);
+        CHECK(lv_dropdown_get_selected(dd) == static_cast<uint32_t>(channel));
+        char shown[32] = {};
+        lv_dropdown_get_selected_str(dd, shown, sizeof(shown));
+        CHECK(std::string(shown) == label);
     }
 }
 

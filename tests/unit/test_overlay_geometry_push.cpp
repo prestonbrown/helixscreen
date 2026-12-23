@@ -5,7 +5,7 @@
  * @file test_overlay_geometry_push.cpp
  * @brief Portrait overlays are top-anchored, stop above the nav bar, and slide on X
  *
- * The pure formula is covered by test_overlay_height_portrait.cpp. This file
+ * The pure formula is covered by test_overlay_width_portrait.cpp. This file
  * covers the wiring: ui_set_overlay_geometry() writing height and alignment
  * onto the widget in portrait, and leaving both alone in landscape.
  *
@@ -22,34 +22,16 @@
 #include "display_settings_manager.h"
 #include "layout_manager.h"
 #include "lvgl/lvgl.h"
-#include "panel_lifecycle.h"
 #include "theme_manager.h"
 
 #include <array>
+#include <cstdlib>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
 
 namespace {
-
-class FakeOverlay : public IPanelLifecycle {
-  public:
-    explicit FakeOverlay(const char* name, bool destination = false)
-        : name_(name), destination_(destination) {}
-    void on_activate() override {}
-    void on_deactivate(DeactivateReason) override {}
-    const char* get_name() const override {
-        return name_;
-    }
-    bool is_destination() const override {
-        return destination_;
-    }
-
-  private:
-    const char* name_;
-    bool destination_;
-};
 
 /// LVGLTestFixture owns the UpdateQueue lifecycle that push_overlay() defers through.
 class OverlayGeometryFixture : public LVGLTestFixture {
@@ -88,6 +70,18 @@ TEST_CASE_METHOD(OverlayGeometryFixture, "Landscape overlay geometry is untouche
 
     CHECK(lv_obj_get_height(w) == height_before);
     CHECK(lv_obj_get_style_align(w, LV_PART_MAIN) == LV_ALIGN_RIGHT_MID);
+}
+
+TEST_CASE_METHOD(OverlayGeometryFixture, "Portrait overlays are top-anchored above the nav bar",
+                 "[navigation][overlay-geometry][portrait]") {
+    lv_display_set_resolution(lv_display_get_default(), 480, 800);
+    lv_obj_t* w = lv_obj_create(lv_screen_active());
+    ui_set_overlay_geometry(w, /*is_destination=*/true);
+    lv_obj_update_layout(w);
+
+    const char* nav = lv_xml_get_const(nullptr, "button_height_lg");
+    CHECK(lv_obj_get_height(w) == 800 - (nav ? std::atoi(nav) : 70));
+    CHECK(lv_obj_get_style_align(w, LV_PART_MAIN) == LV_ALIGN_TOP_MID);
 }
 
 TEST_CASE_METHOD(OverlayGeometryFixture, "Portrait overlays slide in and out on the X axis",

@@ -141,16 +141,60 @@ TEST_CASE_METHOD(NoDetailFixture, "a controller with a prep manager and facts ne
     }
 }
 
-TEST_CASE_METHOD(NoDetailFixture, "a busy printer ends the start through the cancelled callback",
+TEST_CASE_METHOD(NoDetailFixture, "a start that cannot go ends through the cancelled callback once",
                  "[print_start_controller]") {
     controller->set_file_facts(facts_for("cube.gcode"));
     controller->set_file("cube.gcode", "", {"#FF0000"});
+
+    // A busy printer.
     set_wire_state(get_printer_state(), PrintJobState::PRINTING);
     drain();
-
     controller->initiate();
     drain();
     CHECK(cancelled == 1);
+    set_wire_state(get_printer_state(), PrintJobState::STANDBY);
+    drain();
+
+    // No prep manager.
+    helix::ui::PrintStartController bare(get_printer_state(), api.get());
+    int bare_cancelled = 0;
+    bare.set_on_print_cancelled([&bare_cancelled]() { ++bare_cancelled; });
+    bare.set_file("cube.gcode", "", {});
+    PrintStartControllerTestAccess::execute(bare);
+    drain();
+    CHECK(bare_cancelled == 1);
+
+    // A filament operation under way.
+    auto unloading = std::make_unique<helix::RunningOpBackend>();
+    unloading->action = helix::AmsAction::UNLOADING;
+    unloading->running = helix::StepOperationType::UNLOAD;
+    helix::AmsState::instance().set_backend(std::move(unloading));
+    struct Unset {
+        ~Unset() {
+            helix::AmsState::instance().set_backend(nullptr);
+        }
+    } unset;
+    // The refusal is what says so; a start that went on would end for some other reason
+    // with some other notice.
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& m) { warnings.push_back(m); });
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::set_test_notification_warning_hook(nullptr);
+        }
+    } unhook;
+
+    controller->initiate();
+    drain();
+    CHECK(cancelled == 2);
+    CHECK(std::count(warnings.begin(), warnings.end(),
+                     "Wait for the current filament operation to finish") == 1);
+    bool reprint_failed = false;
+    controller->initiate_reprint("cube.gcode", "", {0}, nullptr,
+                                 [&reprint_failed]() { reprint_failed = true; });
+    drain();
+    CHECK(reprint_failed);
     CHECK(started == 0);
 }
 
@@ -173,56 +217,6 @@ TEST_CASE_METHOD(NoDetailFixture, "a start_print answer decides started or cance
         CHECK(started == 1);
         CHECK(cancelled == 0);
     }
-}
-
-TEST_CASE_METHOD(NoDetailFixture, "a missing prep manager ends the start through cancelled",
-                 "[print_start_controller]") {
-    helix::ui::PrintStartController bare(get_printer_state(), api.get());
-    int bare_cancelled = 0;
-    bare.set_on_print_cancelled([&bare_cancelled]() { ++bare_cancelled; });
-    bare.set_file("cube.gcode", "", {});
-    PrintStartControllerTestAccess::execute(bare);
-    drain();
-    CHECK(bare_cancelled == 1);
-}
-
-TEST_CASE_METHOD(NoDetailFixture, "a filament operation under way refuses the start",
-                 "[print_start_controller]") {
-    controller->set_file_facts(facts_for("cube.gcode"));
-    controller->set_file("cube.gcode", "", {"#FF0000"});
-    auto unloading = std::make_unique<helix::RunningOpBackend>();
-    unloading->action = helix::AmsAction::UNLOADING;
-    unloading->running = helix::StepOperationType::UNLOAD;
-    helix::AmsState::instance().set_backend(std::move(unloading));
-    struct Unset {
-        ~Unset() {
-            helix::AmsState::instance().set_backend(nullptr);
-        }
-    } unset;
-
-    // The refusal is what says so; a start that went on would end for some
-    // other reason with some other notice.
-    std::vector<std::string> warnings;
-    helix::ui::set_test_notification_warning_hook(
-        [&warnings](const std::string& m) { warnings.push_back(m); });
-    struct Unhook {
-        ~Unhook() {
-            helix::ui::set_test_notification_warning_hook(nullptr);
-        }
-    } unhook;
-
-    controller->initiate();
-    drain();
-    CHECK(cancelled == 1);
-    CHECK(started == 0);
-    CHECK(std::count(warnings.begin(), warnings.end(),
-                     "Wait for the current filament operation to finish") == 1);
-
-    bool reprint_failed = false;
-    controller->initiate_reprint("cube.gcode", "", {0}, nullptr,
-                                 [&reprint_failed]() { reprint_failed = true; });
-    drain();
-    CHECK(reprint_failed);
 }
 
 namespace {
@@ -276,48 +270,37 @@ class HeldStartFixture : public NoDetailFixture {
 } // namespace
 
 TEST_CASE_METHOD(HeldStartFixture,
-                 "a start held for the lane table still goes when nothing ends it",
+                 "a start held for the lane table goes unless Stop or the printer ends it",
                  "[print_start_controller][lane_pa]") {
     PrintStartControllerTestAccess::execute(*controller);
     drain();
+    auto& print = get_printer_state().print_state();
+    REQUIRE(print.has_preparing_job());
     CHECK(print_starts == 0);
-    outwait_table();
-    CHECK(print_starts == 1);
-    CHECK(cancelled == 0);
-}
+    int starts = 0;
+    int cancels = 0;
 
-TEST_CASE_METHOD(HeldStartFixture, "Stop during the lane table wait keeps the print from starting",
-                 "[print_start_controller][lane_pa]") {
-    PrintStartControllerTestAccess::execute(*controller);
-    drain();
-    REQUIRE(get_printer_state().print_state().has_preparing_job());
-
-    SECTION("the job is withdrawn") {
-        get_printer_state().print_state().retire_preparing(helix::PreparingExit::Cancelled);
+    SECTION("nothing ends it") {
+        starts = 1;
+    }
+    SECTION("Stop: the job is withdrawn") {
+        print.retire_preparing(helix::PreparingExit::Cancelled);
+        cancels = 1;
     }
     SECTION("another job began preparing in the wait") {
-        get_printer_state().print_state().retire_preparing(helix::PreparingExit::Cancelled);
-        get_printer_state().print_state().begin_preparing(
-            helix::PrintJobRef{"other.gcode", "", ""});
+        print.retire_preparing(helix::PreparingExit::Cancelled);
+        print.begin_preparing(helix::PrintJobRef{"other.gcode", "", ""});
+        cancels = 1;
     }
-    outwait_table();
-    CHECK(print_starts == 0);
-    CHECK(cancelled == 1);
-}
-
-TEST_CASE_METHOD(HeldStartFixture, "a start held for the lane table ends when the printer goes",
-                 "[print_start_controller][lane_pa]") {
-    PrintStartControllerTestAccess::execute(*controller);
-    drain();
-
-    SECTION("the applier detaches: the start reports canceled") {
+    SECTION("the applier detaches") {
         helix::lane_pa::applier().detach();
         drain();
-        CHECK(cancelled == 1);
+        cancels = 1;
     }
     SECTION("the controller is gone first: nothing is left to report to") {
         controller.reset();
     }
     outwait_table();
-    CHECK(print_starts == 0);
+    CHECK(print_starts == starts);
+    CHECK(cancelled == cancels);
 }

@@ -2,6 +2,10 @@
 
 #include "preprint_checklist.h"
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -13,60 +17,72 @@ int K(P p) {
 }
 } // namespace
 
-TEST_CASE("done rows keep order and actual seconds", "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.done_in_order = {P::HOMING, P::HEATING_BED};
-    in.actual_seconds = {{K(P::HOMING), 12}, {K(P::HEATING_BED), 95}};
-    in.current = P::QGL;
-    auto rows = build_preprint_checklist(in);
-    REQUIRE(rows.size() == 3);
-    CHECK(rows[0].phase == P::HOMING);
-    CHECK(rows[0].status == PreprintStepStatus::Done);
-    CHECK(rows[0].seconds == 12);
-    CHECK(rows[1].seconds == 95);
-    CHECK(rows[2].status == PreprintStepStatus::Current);
-}
-
-TEST_CASE("current row shows predicted minus elapsed, floored at 0", "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.current = P::QGL;
-    in.predicted_seconds = {{K(P::QGL), 60}};
-    in.current_elapsed_seconds = 45;
-    CHECK(build_preprint_checklist(in)[0].seconds == 15);
-    in.current_elapsed_seconds = 90;
-    CHECK(build_preprint_checklist(in)[0].seconds == 0);
-}
-
-TEST_CASE("no expected order means no upcoming rows", "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.done_in_order = {P::HOMING};
-    in.current = P::HEATING_BED;
-    in.predicted_seconds = {{K(P::BED_MESH), 30}};
-    auto rows = build_preprint_checklist(in);
-    CHECK(rows.size() == 2);
-}
-
-TEST_CASE("upcoming rows skip done and current", "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.done_in_order = {P::HOMING};
-    in.current = P::HEATING_BED;
-    in.expected_order = {P::HOMING, P::HEATING_BED, P::QGL, P::BED_MESH};
-    in.predicted_seconds = {{K(P::QGL), 70}};
-    auto rows = build_preprint_checklist(in);
-    REQUIRE(rows.size() == 4);
-    CHECK(rows[2].phase == P::QGL);
-    CHECK(rows[2].status == PreprintStepStatus::Upcoming);
-    CHECK(rows[2].seconds == 70);
-    CHECK(rows[3].phase == P::BED_MESH);
-}
-
-TEST_CASE("unpredicted upcoming row has seconds -1", "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.current = P::HOMING;
-    in.expected_order = {P::HOMING, P::QGL};
-    auto rows = build_preprint_checklist(in);
-    REQUIRE(rows.size() == 2);
-    CHECK(rows[1].seconds == -1);
+TEST_CASE("the checklist lists done, current and upcoming steps", "[preprint_checklist]") {
+    struct Row {
+        const char* name;
+        PreprintChecklistInput in;
+        const char* rows; ///< "PHASE status seconds; " per row; -1 is unknown
+        int step;         ///< the current row's position, 0 with none
+        int count;
+    };
+    auto input = [](std::vector<P> done, P current, std::vector<P> expected = {}) {
+        PreprintChecklistInput in;
+        in.done_in_order = std::move(done);
+        in.current = current;
+        in.expected_order = std::move(expected);
+        return in;
+    };
+    auto timed = input({P::HOMING, P::HEATING_BED}, P::QGL);
+    timed.actual_seconds = {{K(P::HOMING), 12}, {K(P::HEATING_BED), 95}};
+    auto early = input({}, P::QGL);
+    early.predicted_seconds = {{K(P::QGL), 60}};
+    early.current_elapsed_seconds = 45;
+    auto late = early;
+    late.current_elapsed_seconds = 90;
+    auto unordered = input({P::HOMING}, P::HEATING_BED);
+    unordered.predicted_seconds = {{K(P::BED_MESH), 30}};
+    auto ahead =
+        input({P::HOMING}, P::HEATING_BED, {P::HOMING, P::HEATING_BED, P::QGL, P::BED_MESH});
+    ahead.predicted_seconds = {{K(P::QGL), 70}};
+    // A G28 on an already homed printer never shows: a step the collector never
+    // saw is not claimed as done.
+    auto unseen = input({P::HEATING_BED}, P::HEATING_NOZZLE,
+                        {P::HOMING, P::HEATING_BED, P::HEATING_NOZZLE, P::PURGING});
+    unseen.actual_seconds = {{K(P::HEATING_BED), 23}};
+    const Row rows[] = {
+        {"done keep order and time", timed, "HOMING done 12; HEATING_BED done 95; QGL now -1; ", 3,
+         3},
+        {"current counts down", early, "QGL now 15; ", 1, 1},
+        {"and stops at zero", late, "QGL now 0; ", 1, 1},
+        {"no expected order", unordered, "HOMING done 0; HEATING_BED now -1; ", 2, 2},
+        {"upcoming skip done and current", ahead,
+         "HOMING done 0; HEATING_BED now -1; QGL next 70; BED_MESH next -1; ", 2, 4},
+        {"IDLE, INITIALIZING and COMPLETE never appear",
+         input({P::IDLE, P::INITIALIZING, P::HOMING}, P::COMPLETE,
+               {P::INITIALIZING, P::COMPLETE, P::IDLE}),
+         "HOMING done 0; ", 0, 0},
+        {"an expected step passed unseen drops", unseen,
+         "HEATING_BED done 23; HEATING_NOZZLE now -1; PURGING next -1; ", 2, 3},
+        {"an unseen step after every done one stays",
+         input({P::HOMING}, P::HEATING_BED, {P::HOMING, P::HEATING_BED, P::QGL, P::HEATING_NOZZLE}),
+         "HOMING done 0; HEATING_BED now -1; QGL next -1; HEATING_NOZZLE next -1; ", 2, 4},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto got = build_preprint_checklist(row.in);
+        std::string text;
+        for (const auto& r : got) {
+            text += std::string(print_start_phase_name(r.phase)) +
+                    (r.status == PreprintStepStatus::Done      ? " done "
+                     : r.status == PreprintStepStatus::Current ? " now "
+                                                               : " next ") +
+                    std::to_string(r.seconds) + "; ";
+        }
+        CHECK(text == row.rows);
+        const auto pos = preprint_step_position(got);
+        CHECK(pos.index == row.step);
+        CHECK(pos.count == row.count);
+    }
 }
 
 TEST_CASE("over eight rows drops oldest done, never current", "[preprint_checklist]") {
@@ -87,60 +103,4 @@ TEST_CASE("over eight rows drops oldest done, never current", "[preprint_checkli
     cur_last.expected_order = {P::CLEANING, P::PURGING};
     cur_last.done_in_order.push_back(P::HOMING); // duplicate ignored
     CHECK(build_preprint_checklist(cur_last).size() == kPreprintChecklistMaxRows);
-}
-
-TEST_CASE("IDLE INITIALIZING COMPLETE never appear", "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.done_in_order = {P::IDLE, P::INITIALIZING, P::HOMING};
-    in.current = P::COMPLETE;
-    in.expected_order = {P::INITIALIZING, P::COMPLETE, P::IDLE};
-    auto rows = build_preprint_checklist(in);
-    REQUIRE(rows.size() == 1);
-    CHECK(rows[0].phase == P::HOMING);
-}
-
-TEST_CASE("step position counts rows", "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.done_in_order = {P::HOMING};
-    in.current = P::HEATING_BED;
-    in.expected_order = {P::QGL, P::BED_MESH};
-    auto pos = preprint_step_position(build_preprint_checklist(in));
-    CHECK(pos.index == 2);
-    CHECK(pos.count == 4);
-    auto none = preprint_step_position({});
-    CHECK(none.index == 0);
-    CHECK(none.count == 0);
-}
-
-// A G28 on a printer that is already homed leaves homed_axes at "xyz", so the
-// collector never sees the homing step the start macro runs first. A step the
-// collector never saw is not claimed as done.
-TEST_CASE("an expected step the sequence passed unseen drops from the list",
-          "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.done_in_order = {P::HEATING_BED};
-    in.actual_seconds = {{K(P::HEATING_BED), 23}};
-    in.current = P::HEATING_NOZZLE;
-    in.expected_order = {P::HOMING, P::HEATING_BED, P::HEATING_NOZZLE, P::PURGING};
-    auto rows = build_preprint_checklist(in);
-    REQUIRE(rows.size() == 3);
-    CHECK(rows[0].phase == P::HEATING_BED);
-    CHECK(rows[0].status == PreprintStepStatus::Done);
-    CHECK(rows[0].seconds == 23);
-    CHECK(rows[1].phase == P::HEATING_NOZZLE);
-    CHECK(rows[1].status == PreprintStepStatus::Current);
-    CHECK(rows[2].phase == P::PURGING);
-    CHECK(rows[2].status == PreprintStepStatus::Upcoming);
-}
-
-TEST_CASE("an unseen expected step after every done one is still upcoming",
-          "[preprint_checklist]") {
-    PreprintChecklistInput in;
-    in.done_in_order = {P::HOMING};
-    in.current = P::HEATING_BED;
-    in.expected_order = {P::HOMING, P::HEATING_BED, P::QGL, P::HEATING_NOZZLE};
-    auto rows = build_preprint_checklist(in);
-    REQUIRE(rows.size() == 4);
-    CHECK(rows[2].phase == P::QGL);
-    CHECK(rows[2].status == PreprintStepStatus::Upcoming);
 }

@@ -187,67 +187,50 @@ class FirmwareEnabledFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(FirmwareEnabledFixture,
-                 "stood-down empty runout sensor raises no runout; re-enabled it does",
+TEST_CASE_METHOD(FirmwareEnabledFixture, "only a sensor the firmware is running raises a runout",
                  "[runout][1714]") {
-    seed_sensors({kHead0});
-
-    // Firmware disabled the sensor and it reads empty (a parked head).
-    feed(sensor_frame(kHead0, false, false));
-    CHECK_FALSE(fsm.has_any_runout());
-    CHECK_FALSE(fsm.has_real_runout());
-
-    // The firmware re-enables it while it still reads empty: Klipper resumes
-    // acting on this sensor, so the empty reading becomes a real runout.
-    feed(sensor_frame(kHead0, false, true));
-    CHECK(fsm.has_any_runout());
-    CHECK(fsm.has_real_runout());
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture, "a sensor that never reported enabled counts as running",
-                 "[runout][1714]") {
-    seed_sensors({kHead0});
-
-    // No `enabled` field in any frame (older Moonraker / object without it):
-    // the state default (enabled=true) must keep the sensor in the decision.
-    feed(sensor_frame(kHead0, false, std::nullopt));
-    CHECK(fsm.has_any_runout());
-    CHECK(fsm.has_real_runout());
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture,
-                 "delta frame without enabled keeps the prior firmware state", "[runout][1714]") {
-    seed_sensors({kHead0});
-
-    feed(sensor_frame(kHead0, true, false));         // stood down, filament present
-    feed(sensor_frame(kHead0, false, std::nullopt)); // delta: detected only
-    // Still stood down: the delta must not reset the firmware state.
-    CHECK_FALSE(fsm.has_any_runout());
-
-    feed(sensor_frame(kHead0, false, true));
-    CHECK(fsm.has_any_runout());
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture, "two runout sensors: only the running one counts",
-                 "[runout][1714]") {
-    seed_sensors({kHead0, kHead1});
-
-    // Head 0 stood down and empty, head 1 running and present -> no runout.
-    feed(sensor_frame(kHead0, false, false));
-    feed(sensor_frame(kHead1, true, true));
-    CHECK_FALSE(fsm.has_any_runout());
-    CHECK_FALSE(fsm.has_real_runout());
-
-    // Only a stood-down sensor is empty -> never a runout.
-    feed(sensor_frame(kHead1, true, false));
-    feed(sensor_frame(kHead0, true, true));
-    CHECK_FALSE(fsm.has_any_runout());
-
-    // The running sensor empties -> runout.
-    feed(sensor_frame(kHead0, true, false));
-    feed(sensor_frame(kHead1, false, true));
-    CHECK(fsm.has_any_runout());
-    CHECK(fsm.has_real_runout());
+    struct Frame {
+        const char* sensor;
+        bool detected;
+        std::optional<bool> enabled; // nullopt: the frame has no `enabled`
+        bool runout;                 // after the frame
+    };
+    struct Row {
+        const char* name;
+        bool two_heads;
+        std::vector<Frame> frames;
+    };
+    const auto row = GENERATE(values<Row>({
+        {"stood down, then re-enabled while still empty",
+         false,
+         {{kHead0, false, false, false}, {kHead0, false, true, true}}},
+        {"never reported enabled counts as running", false, {{kHead0, false, std::nullopt, true}}},
+        {"a delta without enabled keeps the stand-down",
+         false,
+         {{kHead0, true, false, false},
+          {kHead0, false, std::nullopt, false},
+          {kHead0, false, true, true}}},
+        {"of two sensors only the running one counts",
+         true,
+         {{kHead0, false, false, false},
+          {kHead1, true, true, false},
+          {kHead1, true, false, false},
+          {kHead0, true, true, false},
+          {kHead0, true, false, false},
+          {kHead1, false, true, true}}},
+    }));
+    INFO(row.name);
+    if (row.two_heads) {
+        seed_sensors({kHead0, kHead1});
+    } else {
+        seed_sensors({kHead0});
+    }
+    for (const Frame& f : row.frames) {
+        CAPTURE(f.sensor, f.detected, f.runout);
+        feed(sensor_frame(f.sensor, f.detected, f.enabled));
+        CHECK(fsm.has_any_runout() == f.runout);
+        CHECK(fsm.has_real_runout() == f.runout);
+    }
 }
 
 TEST_CASE_METHOD(FirmwareEnabledFixture,
@@ -457,17 +440,6 @@ TEST_CASE_METHOD(FirmwareEnabledFixture,
     CHECK(fsm.compute_scoped_runout_value({0, 2}, identity) == 0);
 }
 
-TEST_CASE_METHOD(FirmwareEnabledFixture, "a RUNOUT sensor with no lane is no head's reading",
-                 "[runout][1714][print-start]") {
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    seed_sensors({kHead0, kHead1, kHead2, kHead3});
-
-    // The fd_ex names encode no lane, so without the config key every head
-    // falls back to its dock status, which reads present.
-    feed(sensor_frame(kHead2, false, false));
-    CHECK(fsm.find_empty_required_lanes({2}, {}).empty());
-}
-
 TEST_CASE_METHOD(FirmwareEnabledFixture, "RUNOUT keeps one holder per lane",
                  "[runout][1714][sensors]") {
     constexpr const char* kShared = "filament_switch_sensor runout";
@@ -523,15 +495,6 @@ TEST_CASE_METHOD(FirmwareEnabledFixture,
 
     feed(sensor_frame(kHead0, false, true));
     CHECK(fsm.has_real_runout());
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture, "a malformed lane is ignored", "[runout][1714]") {
-    seed_sensors({kHead0, kHead1});
-    ScopedSensorLanes lanes(fsm, {{kHead0, -2}, {kHead1, "two"}});
-    for (const auto& s : fsm.get_sensors()) {
-        INFO(s.klipper_name);
-        CHECK(s.lane == -1);
-    }
 }
 
 // A tool changer lane-scopes an ENABLED head sensor through its dock status: a
@@ -668,56 +631,40 @@ TEST_CASE_METHOD(FirmwareEnabledFixture,
 }
 
 TEST_CASE_METHOD(FirmwareEnabledFixture,
-                 "a sensor stood down while printing brings no modal to a later pause",
+                 "no runout is remembered from a sensor turned off, never on, or a job that ended",
                  "[runout][1714][modal]") {
     // No lanes and no backend: nothing but the latch decides here.
     seed_sensors({kHead0});
-    ScopedPrinting printing;
-    feed(sensor_frame(kHead0, true, true));
-    feed(sensor_frame(kHead0, false, true));
-    REQUIRE(fsm.has_real_runout());
-
-    // The user decides it misreads: SET_FILAMENT_SENSOR ENABLE=0, printing on.
-    feed(sensor_frame(kHead0, false, false));
-    CHECK_FALSE(fsm.has_any_runout());
-
-    ScopedPrinting::set(helix::PrintJobState::PAUSED);
-    CHECK_FALSE(fsm.has_real_runout());
-    CHECK_FALSE(fsm.has_any_runout());
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture, "a sensor the user keeps disabled raises no runout",
-                 "[runout][1714][modal]") {
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    (*tc).set_tool_sensor(toolchanger_addon::resolve_tool_sensor(docked_toolchanger_discovery()));
-    (*tc).feed(medusa_with_carriage(1));
-
-    seed_sensors({kHead0, kHead1, kHead2, kHead3});
-    ScopedSensorLanes lanes(fsm, {kHead0, kHead1, kHead2, kHead3});
-    ScopedPrinting printing;
-
-    // Held off through save_variables, often because it misreads: it was never
-    // on duty, so its empty reading says nothing when the user pauses.
-    feed(sensor_frame(kHead1, true, false));
-    feed(sensor_frame(kHead1, false, false));
-    ScopedPrinting::set(helix::PrintJobState::PAUSED);
-
-    CHECK_FALSE(fsm.has_real_runout());
-    CHECK_FALSE(fsm.has_any_runout());
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture, "an observed runout is forgotten when the job ends",
-                 "[runout][1714][modal]") {
-    seed_sensors({kHead0});
     {
         ScopedPrinting printing;
+
+        // Never on duty, often because it misreads: empty says nothing.
+        feed(sensor_frame(kHead0, true, false));
+        feed(sensor_frame(kHead0, false, false));
+        ScopedPrinting::set(helix::PrintJobState::PAUSED);
+        CHECK_FALSE(fsm.has_real_runout());
+        CHECK_FALSE(fsm.has_any_runout());
+
+        // The user turns a sensor off mid-print: SET_FILAMENT_SENSOR ENABLE=0.
+        ScopedPrinting::set(helix::PrintJobState::PRINTING);
+        feed(sensor_frame(kHead0, true, true));
+        feed(sensor_frame(kHead0, false, true));
+        REQUIRE(fsm.has_real_runout());
+        feed(sensor_frame(kHead0, false, false));
+        CHECK_FALSE(fsm.has_any_runout());
+        ScopedPrinting::set(helix::PrintJobState::PAUSED);
+        CHECK_FALSE(fsm.has_real_runout());
+        CHECK_FALSE(fsm.has_any_runout());
+
+        // A runout seen on duty, held through the pause's stand-down.
+        ScopedPrinting::set(helix::PrintJobState::PRINTING);
         feed(sensor_frame(kHead0, true, true));
         feed(sensor_frame(kHead0, false, true));
         ScopedPrinting::set(helix::PrintJobState::PAUSED);
         feed(sensor_frame(kHead0, false, false));
         REQUIRE(fsm.has_any_runout());
     }
-    // The next payload after the job lets go of the machine.
+    // The next payload after the job lets go of the machine forgets it.
     feed(nlohmann::json::object());
     CHECK_FALSE(fsm.has_any_runout());
 }

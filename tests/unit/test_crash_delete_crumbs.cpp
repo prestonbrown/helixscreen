@@ -1,23 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_crash_delete_crumbs.cpp
- * @brief async_d / sync_d crumbs carry the widget name (#960).
- *
- * One debug bundle's final breadcrumb before a glibc heap abort was:
- *
- *     crumb:1827960 async_d lv_obj 57241184
- *
- * which identified nothing — every teardown crumb in that trace read the same
- * way, and "a plain container was deleted" does not point at a file. The XML
- * name does, so the crumb now carries "<class>:<name>".
- *
- * Lives in its own file rather than test_crash_handler.cpp because it needs
- * LVGL up to create a named widget, and that file is deliberately LVGL-free.
- * The pipe/dump helper is duplicated for the same reason
- * test_gcode_layer_renderer.cpp duplicates it.
- */
+// async_d / sync_d crumbs carry "<class>:<name>" (#960). Apart from
+// test_crash_handler.cpp because a named widget needs LVGL up.
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/breadcrumb_capture.h"
@@ -31,8 +16,7 @@
 
 namespace {
 
-/// The ring holds 256 slots; fill it so the crumb under test is unambiguously
-/// last regardless of what earlier tests left behind.
+/// Fill the 256-slot ring so the crumb under test is unambiguously last.
 void drain_ring() {
     for (int i = 0; i < 256; ++i) {
         crash_handler::breadcrumb::note("drain", "drain");
@@ -41,44 +25,29 @@ void drain_ring() {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "Crash: delete crumbs carry the widget name",
+TEST_CASE_METHOD(LVGLTestFixture, "Crash: delete crumbs name a widget that has a name",
                  "[telemetry][crash][960]") {
     drain_ring();
-
     lv_obj_t* named = lv_obj_create(lv_screen_active());
-    REQUIRE(named != nullptr);
     lv_obj_set_name(named, "print_card_thumb");
+    lv_obj_t* anon = lv_obj_create(lv_screen_active());
 
     helix_crash_note_async_del(named, "lv_obj");
-
     auto lines = helix::capture_breadcrumb_lines();
     REQUIRE_FALSE(lines.empty());
-    const std::string& last = lines.back();
-    CHECK(last.find("async_d") != std::string::npos);
-    CHECK(last.find("lv_obj:print_card_thumb") != std::string::npos);
+    CHECK(lines.back().find("async_d") != std::string::npos);
+    CHECK(lines.back().find("lv_obj:print_card_thumb") != std::string::npos);
 
-    lv_obj_delete(named);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Crash: delete crumbs fall back to the bare class when unnamed",
-                 "[telemetry][crash][960]") {
-    // Most widgets have no XML name. Emitting a dangling ":" for them would add
-    // noise to every teardown burst, so the bare class must survive unchanged.
-    drain_ring();
-
-    lv_obj_t* anon = lv_obj_create(lv_screen_active());
-    REQUIRE(anon != nullptr);
-
+    // Unnamed: the bare class, with no dangling ":".
     helix_crash_note_sync_del(anon, "lv_obj");
-
-    auto lines = helix::capture_breadcrumb_lines();
+    lines = helix::capture_breadcrumb_lines();
     REQUIRE_FALSE(lines.empty());
-    const std::string& last = lines.back();
-    CHECK(last.find("sync_d") != std::string::npos);
-    CHECK(last.find("lv_obj") != std::string::npos);
-    CHECK(last.find("lv_obj:") == std::string::npos);
+    CHECK(lines.back().find("sync_d") != std::string::npos);
+    CHECK(lines.back().find("lv_obj") != std::string::npos);
+    CHECK(lines.back().find("lv_obj:") == std::string::npos);
 
     lv_obj_delete(anon);
+    lv_obj_delete(named);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Crash: an over-long widget name cannot overrun the crumb slot",

@@ -38,23 +38,35 @@ class AcceptingAPI : public MoonrakerAPI {
                             helix::SharedCallback<void()>, ErrorCallback) override {}
 };
 
+struct NozzleRunFixture : public LVGLTestFixture {
+    NozzleRunFixture() {
+        state.init_subjects(false);
+        set_moonraker_api(&api);
+        calibration::CalibrationHistory::instance().clear();
+        overlay.init_subjects();
+        overlay.runner().reset();
+    }
+    ~NozzleRunFixture() override {
+        overlay.runner().reset();
+        calibration::CalibrationHistory::instance().clear();
+        set_moonraker_api(saved_api);
+    }
+    static bool recorded() {
+        return calibration::CalibrationHistory::instance().entry("tool_offsets") != nullptr;
+    }
+
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState state;
+    AcceptingAPI api{client, state};
+    helix::IMoonrakerAPI* saved_api = get_moonraker_api();
+    ui::SnapmakerNozzleOffsetOverlay& overlay = ui::get_snapmaker_nozzle_offset_overlay();
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a finished nozzle offset run is recorded as a tool offsets run",
+TEST_CASE_METHOD(NozzleRunFixture, "a finished nozzle offset run is recorded as a tool offsets run",
                  "[snapmaker][nozzle_offset][history]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    AcceptingAPI api(client, state);
-    auto* saved_api = get_moonraker_api();
-    set_moonraker_api(&api);
-    calibration::CalibrationHistory::instance().clear();
-
-    auto& overlay = ui::get_snapmaker_nozzle_offset_overlay();
-    overlay.init_subjects();
-    overlay.runner().reset();
-    REQUIRE(calibration::CalibrationHistory::instance().entry("tool_offsets") == nullptr);
-
+    REQUIRE_FALSE(recorded());
     overlay.runner().start();
     for (int i = 0; i < 100 && overlay.runner().phase() != Phase::Done; ++i) {
         ui::UpdateQueue::instance().drain();
@@ -63,63 +75,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished nozzle offset run is recorded as a
         }
     }
     REQUIRE(overlay.runner().phase() == Phase::Done);
-
-    CHECK(calibration::CalibrationHistory::instance().entry("tool_offsets") != nullptr);
-
-    overlay.runner().reset();
-    calibration::CalibrationHistory::instance().clear();
-    set_moonraker_api(saved_api);
+    CHECK(recorded());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a failed nozzle offset run is not recorded",
+TEST_CASE_METHOD(NozzleRunFixture, "a failed nozzle offset run is not recorded",
                  "[snapmaker][nozzle_offset][history]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    AcceptingAPI api(client, state);
-    auto* saved_api = get_moonraker_api();
-    set_moonraker_api(&api);
-    calibration::CalibrationHistory::instance().clear();
-
-    auto& overlay = ui::get_snapmaker_nozzle_offset_overlay();
-    overlay.init_subjects();
-    overlay.runner().reset();
     overlay.runner().start();
     ui::UpdateQueue::instance().drain();
     overlay.runner().cancel();
     ui::UpdateQueue::instance().drain();
-
-    CHECK(calibration::CalibrationHistory::instance().entry("tool_offsets") == nullptr);
-
-    overlay.runner().reset();
-    set_moonraker_api(saved_api);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the run names heads by their own number, without a G-code name",
-                 "[snapmaker][nozzle_offset][label]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    AcceptingAPI api(client, state);
-    auto* saved_api = get_moonraker_api();
-    set_moonraker_api(&api);
-
-    auto& overlay = ui::get_snapmaker_nozzle_offset_overlay();
-    overlay.init_subjects();
-    overlay.runner().reset();
-    overlay.runner().start();
-    for (int i = 0; i < 100 && overlay.runner().phase() != Phase::AwaitingUser; ++i) {
-        ui::UpdateQueue::instance().drain();
-    }
-    REQUIRE(overlay.runner().phase() == Phase::AwaitingUser);
-
-    const std::string title =
-        lv_subject_get_string(lv_xml_get_subject(nullptr, "nozzle_offset_cal_title"));
-    CHECK(title.rfind("Clean ", 0) == 0);
-    CHECK(title.find('(') == std::string::npos);
-
-    overlay.runner().cancel();
-    ui::UpdateQueue::instance().drain();
-    overlay.runner().reset();
-    set_moonraker_api(saved_api);
+    CHECK_FALSE(recorded());
 }

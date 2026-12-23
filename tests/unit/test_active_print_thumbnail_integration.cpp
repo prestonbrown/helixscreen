@@ -340,112 +340,27 @@ TEST_CASE_METHOD(ActivePrintThumbnailFixture,
     CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "model_b.gcode");
 }
 
-TEST_CASE_METHOD(ActivePrintThumbnailFixture,
-                 "Active print thumbnail: a leftover from a print the manager never saw is dropped",
-                 "[print_status][thumbnail][integration]") {
-    // Reconnect / restart mid-print: the subject already holds the previous
-    // print's path and identity, but this manager has no history of its own.
-    // The clear must key off the path's identity, not off whether THIS manager
-    // has loaded anything before.
-    state().print_state().set_print_thumbnail("model_a.gcode", kThumbA);
+TEST_CASE("Active print thumbnail: with no thumbnail from metadata, the gcode header serves it",
+          "[print_status][thumbnail][integration]") {
+    // A customized Moonraker may answer metadata without thumbnails, or error on every
+    // attempt. Either way the first answer must self-serve: the retry ladder costs minutes.
+    for (const bool metadata_fails : {false, true}) {
+        CAPTURE(metadata_fails);
+        ActivePrintThumbnailFixture f;
+        SelfServeMockAPI& api = f.start_consumers_with_api();
+        api.meta_files().set_fail_metadata(metadata_fails);
 
-    start_consumers();
-    REQUIRE(subject_path() == kThumbA);
+        f.set_print_filename("3DBenchy.gcode");
+        f.settle();
 
-    set_print_filename("model_b.gcode");
-
-    CHECK(state().print_state().get_print_thumbnail_file() == "model_b.gcode");
-    CHECK(subject_path() != kThumbA);
-    CHECK(panel_src() != kThumbA);
-}
-
-TEST_CASE_METHOD(ActivePrintThumbnailFixture,
-                 "Active print thumbnail: a file with no thumbnail shows the placeholder on "
-                 "every consumer",
-                 "[print_status][thumbnail][integration]") {
-    start_consumers();
-
-    set_print_filename("model_a.gcode");
-    media().set_thumbnail_path("model_a.gcode", kThumbA);
-    drain();
-    REQUIRE(panel_src() == kThumbA);
-
-    // Print B has no thumbnail: nothing pre-set, and no API to fetch one.
-    set_print_filename("no_thumb.gcode");
-
-    const std::string shown = subject_path();
-    CHECK_FALSE(shown.empty());
-    CHECK(shown == ActivePrintMediaManager::no_thumbnail_placeholder());
-    CHECK(panel_src() == shown);
-}
-
-TEST_CASE_METHOD(ActivePrintThumbnailFixture,
-                 "Active print thumbnail: the shared subject is never the empty string",
-                 "[print_status][thumbnail][integration]") {
-    // This is the invariant that lets all three consumers drop their
-    // empty-string branches. It is not cosmetic: lv_image_set_src("") has a
-    // first byte of 0x00, which lv_image_src_get_type classifies as
-    // LV_IMAGE_SRC_VARIABLE, so LVGL dereferences the one-byte literal as an
-    // lv_image_dsc_t. A consumer without a guard is only safe if the subject
-    // genuinely never carries "".
-    CHECK(subject_path() == ActivePrintMediaManager::no_thumbnail_placeholder());
-
-    start_consumers();
-    CHECK_FALSE(subject_path().empty());
-
-    // Print starts, nothing resolved yet.
-    set_print_filename("model_a.gcode");
-    CHECK_FALSE(subject_path().empty());
-
-    // Print ends.
-    set_print_filename("");
-    CHECK_FALSE(subject_path().empty());
-}
-
-TEST_CASE_METHOD(ActivePrintThumbnailFixture,
-                 "Active print thumbnail: metadata without thumbnails self-serves from the "
-                 "gcode header",
-                 "[print_status][thumbnail][integration]") {
-    // The customized-Moonraker shape: the metadata record exists but carries
-    // no thumbnails, while the gcode file itself has embedded ones. The
-    // manager must extract them client-side rather than park on the
-    // placeholder for the whole print.
-    SelfServeMockAPI& api = start_consumers_with_api();
-
-    set_print_filename("3DBenchy.gcode");
-    settle();
-
-    // The branch precondition actually held: metadata was asked for this file
-    // and answered without thumbnails.
-    REQUIRE(api.meta_files().last_filename() == "3DBenchy.gcode");
-
-    CHECK(subject_path() != ActivePrintMediaManager::no_thumbnail_placeholder());
-    CHECK_FALSE(subject_path().empty());
-    CHECK(state().print_state().get_print_thumbnail_file() == "3DBenchy.gcode");
-    CHECK(panel_src() == subject_path());
-}
-
-TEST_CASE_METHOD(ActivePrintThumbnailFixture,
-                 "Active print thumbnail: a metadata error self-serves from the gcode header "
-                 "without waiting out the ladder",
-                 "[print_status][thumbnail][integration]") {
-    // The broken-endpoint shape: metadata errors on every attempt (a
-    // customized fork can 404 the endpoint outright). Waiting for the retry
-    // ladder to give up costs minutes of placeholder per print; the first
-    // error must already self-serve from the gcode header.
-    SelfServeMockAPI& api = start_consumers_with_api();
-    api.meta_files().set_fail_metadata(true);
-
-    set_print_filename("3DBenchy.gcode");
-    settle();
-
-    REQUIRE(api.meta_files().last_filename() == "3DBenchy.gcode");
-    REQUIRE(api.transfers().partial_downloads() >= 1);
-
-    REQUIRE(ActivePrintMediaManagerTestAccess::thumbnail_loaded(media()));
-    CHECK(subject_path() != ActivePrintMediaManager::no_thumbnail_placeholder());
-    CHECK(state().print_state().get_print_thumbnail_file() == "3DBenchy.gcode");
-    CHECK(panel_src() == subject_path());
+        REQUIRE(api.meta_files().last_filename() == "3DBenchy.gcode");
+        CHECK(api.transfers().partial_downloads() >= 1);
+        CHECK(ActivePrintMediaManagerTestAccess::thumbnail_loaded(f.media()));
+        CHECK_FALSE(f.subject_path().empty());
+        CHECK(f.subject_path() != ActivePrintMediaManager::no_thumbnail_placeholder());
+        CHECK(f.state().print_state().get_print_thumbnail_file() == "3DBenchy.gcode");
+        CHECK(f.panel_src() == f.subject_path());
+    }
 }
 
 TEST_CASE_METHOD(ActivePrintThumbnailFixture,

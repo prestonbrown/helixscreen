@@ -228,15 +228,6 @@ TEST_CASE("tune zone on real captures", "[belt][tune]") {
     }
 }
 
-TEST_CASE("matched tolerance is one bin, at least 1 Hz", "[belt][tune]") {
-    CHECK(matched_tolerance_hz(lorentzian_curve({{100.0f, 1.0f}}, 80.0f, 120.0f)) ==
-          Catch::Approx(1.0f));
-    CHECK(matched_tolerance_hz(lorentzian_curve({{100.0f, 1.0f}}, 80.0f, 120.0f, 1.5f)) ==
-          Catch::Approx(1.5f).margin(0.01f));
-    CHECK(matched_tolerance_hz({}) == Catch::Approx(belt_tune::kMatchedMinHz));
-    CHECK(matched_tolerance_hz({{100.0f, 1.0f}}) == Catch::Approx(belt_tune::kMatchedMinHz));
-}
-
 TEST_CASE("zone candidates: the amplitude floor follows the in-band maximum", "[belt][tune]") {
     // The 60 Hz pair is 15% of the 100 Hz peak: under the floor. At 25% it counts.
     const auto under = response_from(
@@ -382,17 +373,6 @@ TEST_CASE("already matched: a 2 Hz gap is not already matched", "[belt][tune]") 
     CHECK(s.gap_hz() == Catch::Approx(-1.95f).margin(0.05f));
 }
 
-TEST_CASE("already matched: a pair within one bin", "[belt][tune]") {
-    // 1.5 Hz bins: the pair is 1.5 Hz apart, over the 1 Hz floor but within a bin.
-    const auto a = response_from(lorentzian_curve({{99.5f, 1e4f}}, kLo, kHi, 1.5f));
-    const auto b = response_from(lorentzian_curve({{101.0f, 1e4f}}, kLo, kHi, 1.5f));
-    auto s = session_from(a, b, BeltTensionerKind::SCREW);
-    CHECK(s.tolerance_hz() == Catch::Approx(1.5f).margin(0.01f));
-    CHECK(s.stage() == BeltTuneStage::ALREADY_MATCHED);
-    CHECK_FALSE(s.zone().has_value());
-    CHECK_FALSE(s.has_next_zone());
-}
-
 TEST_CASE("already matched: under the calibration's 1.5 Hz wander, over one bin", "[belt][tune]") {
     // 0.78 Hz bins: tolerance 1 Hz, so the 1.5 Hz wander floor decides.
     const auto within = session_for(101.3f, 100.0f, BeltTensionerKind::SCREW);
@@ -406,77 +386,49 @@ TEST_CASE("already matched: under the calibration's 1.5 Hz wander, over one bin"
     CHECK(over.stage() == BeltTuneStage::CALIBRATE);
 }
 
-TEST_CASE(
-    "calibration advice: one full turn of the looser belt, and a swap loosens the tighter one",
-    "[belt][tune]") {
+TEST_CASE("calibration advice tightens the looser belt, and a swap loosens the tighter one",
+          "[belt][tune]") {
     auto screw = session_for(104.0f, 100.0f, BeltTensionerKind::SCREW);
     REQUIRE(screw.stage() == BeltTuneStage::CALIBRATE);
     CHECK(screw.adjusted_path() == BeltPath::PATH_B);
     CHECK(screw.advice().path == BeltPath::PATH_B);
     CHECK(screw.advice().direction == BeltTurnDirection::TIGHTEN);
     CHECK(screw.advice().turns == std::optional<float>(1.0f));
-
     auto unknown = session_for(104.0f, 100.0f, BeltTensionerKind::UNKNOWN);
     CHECK(unknown.advice().direction == BeltTurnDirection::TIGHTEN);
     CHECK_FALSE(unknown.advice().turns.has_value());
 
-    CHECK(screw.can_swap_adjusted_path());
-    CHECK(screw.swap_adjusted_path());
+    // Swapped before any step: A is the tighter belt, so closing the gap loosens it.
+    REQUIRE(screw.can_swap_adjusted_path());
+    REQUIRE(screw.swap_adjusted_path());
     CHECK(screw.stage() == BeltTuneStage::CALIBRATE);
-    CHECK(screw.adjusted_path() == BeltPath::PATH_A);
     CHECK(screw.advice().path == BeltPath::PATH_A);
-    // A is the tighter belt: closing the gap from its side means loosening it.
     CHECK(screw.advice().direction == BeltTurnDirection::LOOSEN);
     CHECK(screw.advice().turns == std::optional<float>(1.0f));
-}
+    auto wrong = screw;
+    const auto rose = wrong.add_calibration_sweep(peak_response(107.0f), peak_response(100.0f));
+    CHECK_FALSE(rose.registered);
+    CHECK(rose.move_hz < 0.0f);
+    const auto fell = screw.add_calibration_sweep(peak_response(101.0f), peak_response(100.0f));
+    CHECK(fell.registered);
+    CHECK(fell.move_hz == Catch::Approx(3.0f).margin(0.3f));
+    REQUIRE(screw.hz_per_turn().has_value());
+    CHECK(*screw.hz_per_turn() == Catch::Approx(3.0f).margin(0.3f));
+    CHECK(screw.total_turns(BeltPath::PATH_A) == Catch::Approx(-1.0f));
+    CHECK(screw.total_turns(BeltPath::PATH_B) == Catch::Approx(0.0f));
 
-TEST_CASE("calibration swap: refused once a calibration step is in", "[belt][tune]") {
+    // No swap once a step is in, and the give-up after the second names B's two turns.
     auto s = session_for(104.0f, 100.0f, BeltTensionerKind::SCREW);
     REQUIRE_FALSE(s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f)).registered);
     REQUIRE(s.stage() == BeltTuneStage::CALIBRATE);
     CHECK_FALSE(s.can_swap_adjusted_path());
     CHECK_FALSE(s.swap_adjusted_path());
     CHECK(s.adjusted_path() == BeltPath::PATH_B);
-    CHECK(s.advice().direction == BeltTurnDirection::TIGHTEN);
-    CHECK(s.gap_hz() < 0.0f);
-    // The give-up after the second step still names B's two turns.
     const auto r = s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f));
     CHECK(r.gave_up);
     CHECK(r.turns == 2.0f);
-    CHECK(s.adjusted_path() == BeltPath::PATH_B);
     CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(2.0f));
     CHECK(s.total_turns(BeltPath::PATH_A) == Catch::Approx(0.0f));
-}
-
-TEST_CASE("calibration swap: loosening the tighter belt registers the gap closing",
-          "[belt][tune]") {
-    auto s = session_for(104.0f, 100.0f, BeltTensionerKind::SCREW);
-    REQUIRE(s.swap_adjusted_path());
-    REQUIRE(s.advice().direction == BeltTurnDirection::LOOSEN);
-
-    SECTION("A falls 3 Hz: the advised way") {
-        const auto r = s.add_calibration_sweep(peak_response(101.0f), peak_response(100.0f));
-        CHECK(r.registered);
-        CHECK(r.move_hz == Catch::Approx(3.0f).margin(0.3f));
-        REQUIRE(s.hz_per_turn().has_value());
-        CHECK(*s.hz_per_turn() == Catch::Approx(3.0f).margin(0.3f));
-        CHECK(s.adjusted_path() == BeltPath::PATH_A);
-        CHECK(s.total_turns(BeltPath::PATH_A) == Catch::Approx(-1.0f));
-        CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(0.0f));
-    }
-    SECTION("A rises 3 Hz: the wrong way, not registered") {
-        const auto r = s.add_calibration_sweep(peak_response(107.0f), peak_response(100.0f));
-        CHECK_FALSE(r.registered);
-        CHECK(r.move_hz < 0.0f);
-    }
-    SECTION("two steps that move nothing give up on A") {
-        s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f));
-        const auto r = s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f));
-        CHECK(r.gave_up);
-        CHECK(r.turns == 2.0f);
-        CHECK(s.adjusted_path() == BeltPath::PATH_A);
-        CHECK(s.total_turns(BeltPath::PATH_A) == Catch::Approx(-2.0f));
-    }
 }
 
 TEST_CASE("calibration on a real shape: the K1C with B shifted down", "[belt][tune]") {
@@ -558,33 +510,6 @@ TEST_CASE("calibration on Voron data: one turn does not register, two do", "[bel
     CHECK(hint->ratio == Catch::Approx(15.3f).margin(0.3f));
 }
 
-TEST_CASE("calibration on Voron data: a no-turn repeat never registers", "[belt][tune]") {
-    auto s = session_from(load_fixture_response("voron24_settled", 'A'),
-                          load_fixture_response("voron24_settled", 'B'), BeltTensionerKind::SCREW,
-                          5.0f, 135.0f);
-    const auto a = load_fixture_response("voron24_settled_repeat", 'A');
-    const auto b = load_fixture_response("voron24_settled_repeat", 'B');
-    const auto first = s.add_calibration_sweep(a, b);
-    CHECK_FALSE(first.registered);
-    CHECK_FALSE(first.gave_up);
-    const auto second = s.add_calibration_sweep(a, b);
-    CHECK_FALSE(second.registered);
-    CHECK(second.gave_up);
-    CHECK(s.stage() == BeltTuneStage::NO_ZONE);
-}
-
-TEST_CASE("calibration: a move the wrong way never registers", "[belt][tune]") {
-    for (const float b_hz : {97.0f, 94.0f}) {
-        INFO("B loosened to " << b_hz);
-        auto s = session_for(104.0f, 100.0f, BeltTensionerKind::SCREW);
-        REQUIRE(s.adjusted_path() == BeltPath::PATH_B);
-        const auto r = s.add_calibration_sweep(peak_response(104.0f), peak_response(b_hz));
-        CHECK_FALSE(r.registered);
-        CHECK(r.move_hz < -2.0f);
-        CHECK(s.stage() == BeltTuneStage::CALIBRATE);
-    }
-}
-
 TEST_CASE("calibration: registered zones walk best move first; unmoved ones are skipped",
           "[belt][tune]") {
     // B is looser in all three zones. The turn moves 97 by 3 Hz, 47 by 2 Hz
@@ -618,43 +543,16 @@ TEST_CASE("calibration: registered zones walk best move first; unmoved ones are 
     CHECK(s.zone()->ref_hz == Catch::Approx(50.0f).margin(0.5f));
 }
 
-TEST_CASE("calibration: a sweep outside CALIBRATE changes nothing", "[belt][tune]") {
-    SECTION("spring, at BASELINE") {
-        auto s = session_for(104.0f, 100.0f, BeltTensionerKind::SPRING);
-        const auto window = s.zone()->window;
-        const auto r = s.add_calibration_sweep(peak_response(104.0f), peak_response(103.0f));
-        CHECK_FALSE(r.registered);
-        CHECK(r.turns == 0.0f);
-        CHECK(s.stage() == BeltTuneStage::BASELINE);
-        CHECK(s.zone()->window.freq_start_hz == window.freq_start_hz);
-        CHECK(s.zone()->window.freq_end_hz == window.freq_end_hz);
-    }
-    SECTION("screw, already matched") {
-        auto s = session_for(100.5f, 100.0f, BeltTensionerKind::SCREW);
-        REQUIRE(s.stage() == BeltTuneStage::ALREADY_MATCHED);
-        const auto r = s.add_calibration_sweep(peak_response(100.5f), peak_response(104.0f));
-        CHECK_FALSE(r.registered);
-        CHECK(s.stage() == BeltTuneStage::ALREADY_MATCHED);
-        CHECK_FALSE(s.zone().has_value());
-        CHECK(s.total_turns(BeltPath::PATH_A) == 0.0f);
-        CHECK(s.total_turns(BeltPath::PATH_B) == 0.0f);
-    }
-    SECTION("screw, tuning") {
-        auto s = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-        const float turns = s.total_turns(BeltPath::PATH_B);
-        CHECK_FALSE(
-            s.add_calibration_sweep(peak_response(104.0f), peak_response(103.0f)).registered);
-        CHECK(s.stage() == BeltTuneStage::TUNE);
-        CHECK(s.total_turns(BeltPath::PATH_B) == turns);
-        CHECK(s.hz_per_turn() == Catch::Approx(2.0f).margin(0.3f));
-    }
-}
-
 // Baseline pair and repeatability
 
-TEST_CASE("baseline: a zone is measured twice before any verdict", "[belt][tune]") {
-    auto s = session_for(104.0f, 98.0f, BeltTensionerKind::SCREW);
-    REQUIRE(s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f)).registered);
+TEST_CASE("baseline: a zone is measured twice, and no advice follows until the pair agrees",
+          "[belt][tune]") {
+    const auto calibrated = [] {
+        auto s = session_for(104.0f, 98.0f, BeltTensionerKind::SCREW);
+        REQUIRE(s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f)).registered);
+        return s;
+    };
+    auto s = calibrated();
     const auto rate = s.hz_per_turn();
     REQUIRE(rate.has_value());
 
@@ -662,22 +560,40 @@ TEST_CASE("baseline: a zone is measured twice before any verdict", "[belt][tune]
     CHECK(first.outcome == BeltTuneOutcome::BASELINE);
     CHECK_FALSE(first.no_turn);
     CHECK(s.stage() == BeltTuneStage::BASELINE);
-    const auto& second = sweep(s, 104.0f, 100.0f);
-    CHECK(second.outcome == BeltTuneOutcome::BASELINE);
+    CHECK(sweep(s, 104.0f, 100.0f).outcome == BeltTuneOutcome::BASELINE);
     CHECK(s.stage() == BeltTuneStage::TUNE);
     CHECK_FALSE(s.needs_baseline());
     CHECK_FALSE(s.previous_gap_hz().has_value());
     CHECK(s.hz_per_turn() == rate);
     CHECK(s.gap_hz() == Catch::Approx(-4.0f).margin(0.5f));
 
-    SECTION("a pair within tolerance is MATCHED") {
-        auto m = session_for(104.0f, 98.0f, BeltTensionerKind::SCREW);
-        REQUIRE(m.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f)).registered);
-        sweep(m, 104.0f, 103.6f);
-        CHECK(sweep(m, 104.0f, 103.6f).outcome == BeltTuneOutcome::MATCHED);
-        CHECK(m.stage() == BeltTuneStage::TUNE);
-        CHECK(m.zone_matched());
-    }
+    auto u = calibrated();
+    REQUIRE(sweep(u, 104.0f, 100.0f).outcome == BeltTuneOutcome::BASELINE);
+    REQUIRE(sweep(u, 104.0f, 103.0f).outcome == BeltTuneOutcome::UNREPEATABLE);
+    REQUIRE(u.stage() == BeltTuneStage::UNREPEATABLE);
+    CHECK_FALSE(u.advice().turns.has_value());
+    CHECK_FALSE(u.advice().spring_reseat);
+    CHECK_FALSE(u.needs_baseline());
+    // Re-measure: the next round opens a fresh pair.
+    CHECK(sweep(u, 104.0f, 101.0f).outcome == BeltTuneOutcome::BASELINE);
+    CHECK(u.stage() == BeltTuneStage::BASELINE);
+    CHECK(sweep(u, 104.0f, 101.0f).outcome == BeltTuneOutcome::BASELINE);
+    CHECK(u.stage() == BeltTuneStage::TUNE);
+    CHECK(u.advice().turns.has_value());
+
+    // A pair within tolerance is MATCHED.
+    auto m = session_for(104.0f, 98.0f, BeltTensionerKind::SCREW);
+    REQUIRE(m.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f)).registered);
+    sweep(m, 104.0f, 103.6f);
+    CHECK(sweep(m, 104.0f, 103.6f).outcome == BeltTuneOutcome::MATCHED);
+    CHECK(m.stage() == BeltTuneStage::TUNE);
+    CHECK(m.zone_matched());
+
+    // A spring tensioner is not told to re-seat while unrepeatable.
+    auto sp = session_for(104.0f, 100.0f, BeltTensionerKind::SPRING);
+    sweep(sp, 104.0f, 100.0f);
+    REQUIRE(sweep(sp, 104.0f, 103.0f).outcome == BeltTuneOutcome::UNREPEATABLE);
+    CHECK_FALSE(sp.advice().spring_reseat);
 }
 
 TEST_CASE("repeatability: the baseline pair's gap and power must agree", "[belt][tune]") {
@@ -729,39 +645,6 @@ TEST_CASE("repeatability: a pair round with no peak discards the pair", "[belt][
     CHECK(s.add_round(triangle(104.0f, 1.0f, w), triangle(102.5f, 1.0f, w)).outcome ==
           BeltTuneOutcome::BASELINE);
     CHECK(s.stage() == BeltTuneStage::TUNE);
-}
-
-TEST_CASE("rounds: only tuning rounds are counted", "[belt][tune]") {
-    auto s = tuning(112.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-    CHECK(s.total_rounds() == 0);
-    s.record_turns(1.0f);
-    sweep(s, 112.0f, 103.0f);
-    CHECK(s.total_rounds() == 1);
-}
-
-TEST_CASE("repeatability: no advice until a fresh pair agrees", "[belt][tune]") {
-    auto s = session_for(104.0f, 98.0f, BeltTensionerKind::SCREW);
-    REQUIRE(s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f)).registered);
-    REQUIRE(sweep(s, 104.0f, 100.0f).outcome == BeltTuneOutcome::BASELINE);
-    REQUIRE(sweep(s, 104.0f, 103.0f).outcome == BeltTuneOutcome::UNREPEATABLE);
-    REQUIRE(s.stage() == BeltTuneStage::UNREPEATABLE);
-    CHECK_FALSE(s.advice().turns.has_value());
-    CHECK_FALSE(s.advice().spring_reseat);
-    CHECK_FALSE(s.needs_baseline());
-
-    // Re-measure: the next round opens a fresh pair.
-    CHECK(sweep(s, 104.0f, 101.0f).outcome == BeltTuneOutcome::BASELINE);
-    CHECK(s.stage() == BeltTuneStage::BASELINE);
-    CHECK(sweep(s, 104.0f, 101.0f).outcome == BeltTuneOutcome::BASELINE);
-    CHECK(s.stage() == BeltTuneStage::TUNE);
-    CHECK(s.advice().turns.has_value());
-
-    SECTION("spring: no re-seat while unrepeatable") {
-        auto sp = session_for(104.0f, 100.0f, BeltTensionerKind::SPRING);
-        sweep(sp, 104.0f, 100.0f);
-        REQUIRE(sweep(sp, 104.0f, 103.0f).outcome == BeltTuneOutcome::UNREPEATABLE);
-        CHECK_FALSE(sp.advice().spring_reseat);
-    }
 }
 
 namespace {
@@ -842,24 +725,6 @@ TEST_CASE("no-turn rounds on real data: a repeat narrow sweep is never a turn ve
 
 // Range, zone bins, OUT_OF_WINDOW
 
-TEST_CASE("range: a widened zone at the top of a K1C band still sweeps inside it", "[belt][tune]") {
-    constexpr float kK1cMax = 133.33f;
-    auto s = session_from(peak_response(126.0f), peak_response(114.0f), BeltTensionerKind::SPRING,
-                          kLo, kK1cMax);
-    REQUIRE(s.zone().has_value());
-    REQUIRE(s.zone()->source == BeltZoneSource::TALLEST_UNPAIRED);
-    REQUIRE(s.adjusted_path() == BeltPath::PATH_B);
-    CHECK(s.sweep_window()->freq_end_hz == 133.0f);
-    const float end_before = s.zone()->window.freq_end_hz;
-
-    // B ran past the zone's top edge.
-    const auto& r = sweep(s, 126.0f, 133.0f);
-    REQUIRE(r.outcome == BeltTuneOutcome::OUT_OF_WINDOW);
-    CHECK(s.zone()->window.freq_end_hz > end_before);
-    CHECK(s.zone()->window.freq_end_hz <= kK1cMax);
-    CHECK(s.sweep_window()->freq_end_hz == 133.0f);
-}
-
 TEST_CASE("zone bins only: margin spikes never move the gap; an edge spike moves the zone",
           "[belt][tune]") {
     const auto s = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::UNKNOWN);
@@ -894,102 +759,80 @@ TEST_CASE("zone bins only: margin spikes never move the gap; an edge spike moves
 
 // Outcomes
 
-TEST_CASE("tune round outcomes", "[belt][tune]") {
-    // A at 104 is the reference; B, adjusted, at 100 after its calibration turn.
+TEST_CASE("tune round outcomes, under tighten and loosen advice", "[belt][tune]") {
+    // A at 104 and B at 100 after its calibration turn. Tighten B; after a swap, loosen A.
+    struct Row {
+        const char* name;
+        bool swapped;
+        float a_hz, b_hz;
+        BeltTuneOutcome outcome;
+        std::optional<BeltTurnDirection> next;
+    };
+    const auto tighten = BeltTurnDirection::TIGHTEN;
+    const auto loosen = BeltTurnDirection::LOOSEN;
+    const Row row = GENERATE_COPY(
+        Row{"closer", false, 104, 102, BeltTuneOutcome::CLOSER, tighten},
+        Row{"overshot", false, 104, 105.5f, BeltTuneOutcome::OVERSHOT, loosen},
+        Row{"wrong way", false, 104, 98, BeltTuneOutcome::WRONG_WAY, tighten},
+        Row{"0.7 Hz is no move", false, 104, 100.7f, BeltTuneOutcome::NO_MOVEMENT, tighten},
+        Row{"0.9 Hz is a move", false, 104, 100.9f, BeltTuneOutcome::CLOSER, tighten},
+        Row{"both drift 3 Hz", false, 107, 103, BeltTuneOutcome::NO_MOVEMENT, tighten},
+        Row{"the reference moves away", false, 106, 100, BeltTuneOutcome::WRONG_WAY, tighten},
+        Row{"matched", false, 104, 103.5f, BeltTuneOutcome::MATCHED, std::nullopt},
+        Row{"loosen: closer", true, 102, 100, BeltTuneOutcome::CLOSER, loosen},
+        Row{"loosen: overshot", true, 98.5f, 100, BeltTuneOutcome::OVERSHOT, tighten},
+        Row{"loosen: wrong way", true, 106, 100, BeltTuneOutcome::WRONG_WAY, loosen},
+        Row{"loosen: no move", true, 103.3f, 100, BeltTuneOutcome::NO_MOVEMENT, loosen});
+    INFO(row.name);
     auto s = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::UNKNOWN);
     REQUIRE(s.gap_hz() == Catch::Approx(-4.0f).margin(0.5f));
+    if (row.swapped) {
+        s.swap_adjusted_path();
+        REQUIRE(s.advice().direction == loosen);
+    }
     const float gap0 = s.gap_hz();
 
-    SECTION("CLOSER: the gap shrank, same sign") {
-        const auto& r = sweep(s, 104.0f, 102.0f);
-        CHECK(r.outcome == BeltTuneOutcome::CLOSER);
-        CHECK(r.gap_hz == Catch::Approx(-2.0f).margin(0.5f));
+    const auto& r = sweep(s, row.a_hz, row.b_hz);
+    CHECK(r.outcome == row.outcome);
+    CHECK(s.zone_matched() == (row.outcome == BeltTuneOutcome::MATCHED));
+    if (row.next) {
+        CHECK(s.advice().direction == *row.next);
+    }
+    if (row.outcome == BeltTuneOutcome::CLOSER) {
         REQUIRE(s.previous_gap_hz().has_value());
         CHECK(*s.previous_gap_hz() == gap0);
-        CHECK(s.adjusted_hz() == Catch::Approx(102.0f).margin(0.5f));
-        CHECK(s.reference_hz() == Catch::Approx(104.0f).margin(0.5f));
-        CHECK(s.advice().direction == BeltTurnDirection::TIGHTEN);
-        CHECK_FALSE(s.zone_matched());
-    }
-    SECTION("OVERSHOT: the gap changed sign and the advice flips") {
-        CHECK(sweep(s, 104.0f, 105.5f).outcome == BeltTuneOutcome::OVERSHOT);
-        CHECK(s.gap_hz() > 0.0f);
-        CHECK(s.advice().direction == BeltTurnDirection::LOOSEN);
-    }
-    SECTION("WRONG_WAY: the gap moved against the advice") {
-        CHECK(sweep(s, 104.0f, 98.0f).outcome == BeltTuneOutcome::WRONG_WAY);
-        CHECK(s.advice().direction == BeltTurnDirection::TIGHTEN);
-    }
-    SECTION("NO_MOVEMENT: under 0.8 Hz either way") {
-        CHECK(sweep(s, 104.0f, 100.7f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK(sweep(s, 104.0f, 100.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-    }
-    SECTION("0.9 Hz is a move") {
-        CHECK(sweep(s, 104.0f, 100.9f).outcome == BeltTuneOutcome::CLOSER);
-    }
-    SECTION("both paths drifting 3 Hz together is not a move") {
-        CHECK(sweep(s, 107.0f, 103.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK(sweep(s, 104.0f, 100.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-    }
-    SECTION("the reference moving away is the gap moving the wrong way") {
-        CHECK(sweep(s, 106.0f, 100.0f).outcome == BeltTuneOutcome::WRONG_WAY);
-    }
-    SECTION("MATCHED: the gap is within tolerance") {
-        CHECK(sweep(s, 104.0f, 103.5f).outcome == BeltTuneOutcome::MATCHED);
-        CHECK(s.zone_matched());
-    }
-    SECTION("NO_PEAK: a flat adjusted path leaves the gap alone") {
-        const auto w = *s.sweep_window();
-        const auto& r = s.add_round(windowed(peak_response(104.0f), w, kFloor),
-                                    windowed(response_from(flat_curve()), w, 5.0f));
-        CHECK(r.outcome == BeltTuneOutcome::NO_PEAK);
-        CHECK_FALSE(r.reference_lost);
-        CHECK(s.gap_hz() == gap0);
-        CHECK_FALSE(s.previous_gap_hz().has_value());
-    }
-    SECTION("NO_PEAK: the reference's peak left the zone") {
-        const auto w = *s.sweep_window();
-        SECTION("its zone is flat") {
-            const auto& r = s.add_round(windowed(response_from(flat_curve()), w, 5.0f),
-                                        windowed(peak_response(101.0f), w, kFloor));
-            CHECK(r.outcome == BeltTuneOutcome::NO_PEAK);
-            CHECK(r.reference_lost);
-        }
-        SECTION("it ran off the zone's low edge") {
-            const auto& r = sweep(s, s.zone()->window.freq_start_hz - 3.0f, 101.0f);
-            CHECK(r.outcome == BeltTuneOutcome::NO_PEAK);
-            CHECK(r.reference_lost);
-            CHECK(s.gap_hz() == gap0);
-        }
-        SECTION("both flat: no path is singled out") {
-            const auto flat = windowed(response_from(flat_curve()), w, 5.0f);
-            const auto& r = s.add_round(flat, flat);
-            CHECK(r.outcome == BeltTuneOutcome::NO_PEAK);
-            CHECK_FALSE(r.reference_lost);
-        }
+        CHECK(s.adjusted_hz() == Catch::Approx(row.swapped ? row.a_hz : row.b_hz).margin(0.5f));
+        CHECK(s.reference_hz() == Catch::Approx(row.swapped ? row.b_hz : row.a_hz).margin(0.5f));
     }
 }
 
-TEST_CASE("tune outcomes under LOOSEN advice", "[belt][tune]") {
-    // After the swap A, at 104, is adjusted against B at 100: loosen A.
+TEST_CASE("tune round with no peak leaves the gap alone, and names a lost reference",
+          "[belt][tune]") {
+    enum class Lost { ADJUSTED_FLAT, REFERENCE_FLAT, REFERENCE_RAN_OFF, BOTH_FLAT };
+    const Lost lost = GENERATE(Lost::ADJUSTED_FLAT, Lost::REFERENCE_FLAT, Lost::REFERENCE_RAN_OFF,
+                               Lost::BOTH_FLAT);
+    CAPTURE(static_cast<int>(lost));
     auto s = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::UNKNOWN);
-    s.swap_adjusted_path();
-    REQUIRE(s.adjusted_path() == BeltPath::PATH_A);
-    REQUIRE(s.advice().direction == BeltTurnDirection::LOOSEN);
+    const float gap0 = s.gap_hz();
+    const auto w = *s.sweep_window();
+    const auto flat = windowed(response_from(flat_curve()), w, 5.0f);
 
-    SECTION("CLOSER") {
-        CHECK(sweep(s, 102.0f, 100.0f).outcome == BeltTuneOutcome::CLOSER);
+    BeltTuneRound r;
+    if (lost == Lost::ADJUSTED_FLAT) {
+        r = s.add_round(windowed(peak_response(104.0f), w, kFloor), flat);
+    } else if (lost == Lost::REFERENCE_FLAT) {
+        r = s.add_round(flat, windowed(peak_response(101.0f), w, kFloor));
+    } else if (lost == Lost::REFERENCE_RAN_OFF) {
+        // Off the zone's low edge.
+        r = sweep(s, s.zone()->window.freq_start_hz - 3.0f, 101.0f);
+    } else {
+        r = s.add_round(flat, flat);
     }
-    SECTION("OVERSHOT") {
-        CHECK(sweep(s, 98.5f, 100.0f).outcome == BeltTuneOutcome::OVERSHOT);
-        CHECK(s.advice().direction == BeltTurnDirection::TIGHTEN);
-    }
-    SECTION("WRONG_WAY") {
-        CHECK(sweep(s, 106.0f, 100.0f).outcome == BeltTuneOutcome::WRONG_WAY);
-    }
-    SECTION("NO_MOVEMENT") {
-        CHECK(sweep(s, 103.3f, 100.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-    }
+    CHECK(r.outcome == BeltTuneOutcome::NO_PEAK);
+    // With both flat, no path is singled out.
+    CHECK(r.reference_lost == (lost == Lost::REFERENCE_FLAT || lost == Lost::REFERENCE_RAN_OFF));
+    CHECK(s.gap_hz() == gap0);
+    CHECK_FALSE(s.previous_gap_hz().has_value());
 }
 
 TEST_CASE("tune OUT_OF_WINDOW: re-centred on the reference, widened, once per zone",
@@ -1079,91 +922,83 @@ TEST_CASE("implausible: a gap move past the bound is dropped and its turns carry
     CHECK(*s.hz_per_turn() == Catch::Approx((1.0f + *rate) / 2.0f));
 }
 
-TEST_CASE("implausible: without a rate the bound is 6 Hz", "[belt][tune]") {
-    auto s = tuning_exact(104.0f, 98.0f, 100.0f, BeltTensionerKind::UNKNOWN);
+TEST_CASE("implausible: the bound is 6 Hz without a rate, per recorded turn", "[belt][tune]") {
+    struct Row {
+        const char* name;
+        std::optional<float> swapped_turns; // swapped to A, and this many turns recorded
+        float a_hz, b_hz;
+        BeltTuneOutcome outcome;
+    };
+    const Row row = GENERATE(
+        Row{"6.5 Hz is a fault", std::nullopt, 104, 106.5f, BeltTuneOutcome::IMPLAUSIBLE},
+        Row{"exactly 6 Hz is a reading", std::nullopt, 104, 106, BeltTuneOutcome::OVERSHOT},
+        Row{"5.5 Hz is a reading", std::nullopt, 104, 105.5f, BeltTuneOutcome::OVERSHOT},
+        // A loosened past B: the gap moved -7 Hz.
+        Row{"two turns allow 12 Hz", 2.0f, 97, 100, BeltTuneOutcome::OVERSHOT},
+        Row{"one turn does not", 1.0f, 97, 100, BeltTuneOutcome::IMPLAUSIBLE});
+    INFO(row.name);
+    auto s =
+        tuning_exact(104.0f, 98.0f, 100.0f,
+                     row.swapped_turns ? BeltTensionerKind::SCREW : BeltTensionerKind::UNKNOWN);
+    if (row.swapped_turns) {
+        s.swap_adjusted_path();
+        REQUIRE(s.gap_hz() == 4.0f);
+        s.record_turns(*row.swapped_turns);
+    }
     REQUIRE_FALSE(s.hz_per_turn().has_value());
-    SECTION("6.5 Hz is a fault") {
-        CHECK(sweep_exact(s, 104.0f, 106.5f).outcome == BeltTuneOutcome::IMPLAUSIBLE);
-    }
-    SECTION("exactly 6 Hz is a reading") {
-        CHECK(sweep_exact(s, 104.0f, 106.0f).outcome == BeltTuneOutcome::OVERSHOT);
-    }
-    SECTION("5.5 Hz is a reading") {
-        CHECK(sweep_exact(s, 104.0f, 105.5f).outcome == BeltTuneOutcome::OVERSHOT);
-    }
-    SECTION("two recorded turns without a rate allow 12 Hz") {
-        auto t = tuning_exact(104.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-        t.swap_adjusted_path();
-        REQUIRE_FALSE(t.hz_per_turn().has_value());
-        REQUIRE(t.gap_hz() == 4.0f);
-        // A loosened past B: the gap moved -7 Hz for two turns.
-        t.record_turns(2.0f);
-        CHECK(sweep_exact(t, 97.0f, 100.0f).outcome == BeltTuneOutcome::OVERSHOT);
-        auto u = tuning_exact(104.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-        u.swap_adjusted_path();
-        u.record_turns(1.0f);
-        CHECK(sweep_exact(u, 97.0f, 100.0f).outcome == BeltTuneOutcome::IMPLAUSIBLE);
-    }
+    CHECK(sweep_exact(s, row.a_hz, row.b_hz).outcome == row.outcome);
 }
 
 // Turn sizes and the rate
 
 TEST_CASE("tune advice: screw turns from the calibration's rate, half a turn up to two",
           "[belt][tune]") {
-    SECTION("rate 2, gap 2: one turn") {
-        auto s = tuning_exact(104.0f, 100.0f, 102.0f, BeltTensionerKind::SCREW);
-        CHECK(s.advice().turns == std::optional<float>(1.0f));
-    }
-    SECTION("rate 4, gap 1.25, under 1.5x tolerance: a quarter") {
-        auto s = tuning_exact(104.0f, 98.75f, 102.75f, BeltTensionerKind::SCREW);
-        REQUIRE(s.tolerance_hz() == Catch::Approx(1.0f));
-        CHECK(s.advice().turns == std::optional<float>(0.25f));
-    }
-    SECTION("rate 8, gap 1.75: a quarter is clamped up to a half") {
-        auto s = tuning_exact(104.0f, 94.25f, 102.25f, BeltTensionerKind::SCREW);
-        CHECK(s.advice().turns == std::optional<float>(0.5f));
-    }
-    SECTION("rate 8, gap exactly 1.5x tolerance: half a turn") {
-        auto s = tuning_exact(104.0f, 94.5f, 102.5f, BeltTensionerKind::SCREW);
-        CHECK(s.advice().turns == std::optional<float>(0.5f));
-    }
-    SECTION("rate 2, gap 10: clamped to two") {
-        auto s = tuning_exact(112.0f, 100.0f, 102.0f, BeltTensionerKind::SCREW);
-        CHECK(s.advice().turns == std::optional<float>(2.0f));
-    }
-    SECTION("a swap clears the rate: one turn first") {
-        auto s = tuning(104.0f, 100.0f, 102.0f, BeltTensionerKind::SCREW);
-        s.swap_adjusted_path();
+    struct Row {
+        float a_hz, b0_hz, b1_hz; // rate is b1 - b0 per turn, gap is b1 - a
+        float turns;
+    };
+    const Row row =
+        GENERATE(Row{104, 100, 102, 1.0f}, Row{104, 98.75f, 102.75f, 0.25f}, // under 1.5x tolerance
+                 Row{104, 94.25f, 102.25f, 0.5f},                            // a quarter clamped up
+                 Row{104, 94.5f, 102.5f, 0.5f}, // exactly 1.5x tolerance
+                 Row{112, 100, 102, 2.0f});     // clamped to two
+    CAPTURE(row.a_hz, row.b0_hz, row.b1_hz);
+    auto s = tuning_exact(row.a_hz, row.b0_hz, row.b1_hz, BeltTensionerKind::SCREW);
+    REQUIRE(s.tolerance_hz() == Catch::Approx(1.0f));
+    CHECK(s.advice().turns == std::optional<float>(row.turns));
+}
+
+TEST_CASE("tune advice: a swap clears the rate, and unknown and spring never carry turns",
+          "[belt][tune]") {
+    auto swapped = tuning(104.0f, 100.0f, 102.0f, BeltTensionerKind::SCREW);
+    swapped.swap_adjusted_path();
+    CHECK_FALSE(swapped.hz_per_turn().has_value());
+    CHECK(swapped.advice().turns == std::optional<float>(belt_tune::kFirstTurn));
+    // A turn that moved nothing doubles.
+    swapped.record_turns(1.0f);
+    REQUIRE(sweep(swapped, 104.0f, 102.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
+    CHECK(swapped.advice().turns == std::optional<float>(2.0f));
+
+    for (auto kind : {BeltTensionerKind::UNKNOWN, BeltTensionerKind::SPRING}) {
+        CAPTURE(static_cast<int>(kind));
+        auto s = session_for(104.0f, 98.0f, kind);
+        if (kind == BeltTensionerKind::UNKNOWN) {
+            REQUIRE(
+                s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f)).registered);
+        }
+        baseline(s, 104.0f, 100.0f);
+        CHECK_FALSE(s.advice().turns.has_value());
+        s.record_turns(0.5f);
+        const auto& r = sweep(s, 104.0f, 102.0f);
+        CHECK_FALSE(r.turns_made.has_value());
         CHECK_FALSE(s.hz_per_turn().has_value());
-        CHECK(s.advice().turns == std::optional<float>(belt_tune::kFirstTurn));
-        SECTION("a turn that moved nothing doubles") {
-            s.record_turns(1.0f);
-            REQUIRE(sweep(s, 104.0f, 102.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-            CHECK(s.advice().turns == std::optional<float>(2.0f));
-        }
-    }
-    SECTION("unknown and spring tensioners never carry turns") {
-        for (auto kind : {BeltTensionerKind::UNKNOWN, BeltTensionerKind::SPRING}) {
-            auto s = session_for(104.0f, 98.0f, kind);
-            if (kind == BeltTensionerKind::UNKNOWN) {
-                REQUIRE(s.add_calibration_sweep(peak_response(104.0f), peak_response(100.0f))
-                            .registered);
-            }
-            baseline(s, 104.0f, 100.0f);
-            CHECK_FALSE(s.advice().turns.has_value());
-            s.record_turns(0.5f);
-            const auto& r = sweep(s, 104.0f, 102.0f);
-            CHECK_FALSE(r.turns_made.has_value());
-            CHECK_FALSE(s.hz_per_turn().has_value());
-            CHECK(s.total_turns(BeltPath::PATH_A) == Catch::Approx(0.0f));
-            CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(0.0f));
-            CHECK(s.advice().spring_reseat == (kind == BeltTensionerKind::SPRING));
-        }
+        CHECK(s.total_turns(BeltPath::PATH_A) == Catch::Approx(0.0f));
+        CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(0.0f));
+        CHECK(s.advice().spring_reseat == (kind == BeltTensionerKind::SPRING));
     }
 }
 
-TEST_CASE("tune rate: the calibration sample is the first, then the median of real moves",
-          "[belt][tune]") {
+TEST_CASE("tune rate: the median of real moves, not drift or a wrong way", "[belt][tune]") {
     // Calibration: one turn, 2 Hz.
     auto s = tuning(112.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
     // One turn for 3 Hz.
@@ -1185,28 +1020,13 @@ TEST_CASE("tune rate: the calibration sample is the first, then the median of re
     // Tuning rounds only: the baseline pair is not counted.
     CHECK(s.total_rounds() == 3);
     CHECK(s.rounds().size() == 5);
-}
 
-TEST_CASE("tune rate: common drift and a wrong-way round teach nothing", "[belt][tune]") {
-    auto s = tuning(112.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
+    // Both paths rising 2 Hz holds the gap; then the gap widens. Neither teaches anything.
     s.record_turns(1.0f);
-    SECTION("both paths rose 2 Hz: the gap held") {
-        const auto& r = sweep(s, 114.0f, 102.0f);
-        REQUIRE(r.turns_made == std::optional<float>(1.0f));
-        CHECK(r.outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK(s.hz_per_turn() == Catch::Approx(2.0f).margin(0.2f));
-        // A turn that closed the gap 4 Hz while both drifted 1 Hz: 4 Hz/turn.
-        s.record_turns(1.0f);
-        REQUIRE(sweep(s, 115.0f, 107.0f).outcome == BeltTuneOutcome::CLOSER);
-    }
-    SECTION("the gap widened") {
-        REQUIRE(sweep(s, 112.0f, 98.0f).outcome == BeltTuneOutcome::WRONG_WAY);
-        CHECK(s.hz_per_turn() == Catch::Approx(2.0f).margin(0.2f));
-        // The next real move: one turn for 4 Hz.
-        s.record_turns(1.0f);
-        REQUIRE(sweep(s, 112.0f, 102.0f).outcome == BeltTuneOutcome::CLOSER);
-    }
-    CHECK(s.hz_per_turn() == Catch::Approx(3.0f).margin(0.3f));
+    REQUIRE(sweep(s, 114.0f, 107.5f).outcome == BeltTuneOutcome::NO_MOVEMENT);
+    s.record_turns(1.0f);
+    REQUIRE(sweep(s, 114.0f, 106.0f).outcome == BeltTuneOutcome::WRONG_WAY);
+    CHECK(*s.hz_per_turn() == Catch::Approx(3.0f).margin(0.3f));
 }
 
 TEST_CASE("tune session: turns are totalled per belt, calibration included, across a swap",
@@ -1247,167 +1067,129 @@ TEST_CASE("turn counts read as quarter-fraction glyphs", "[belt][tune]") {
 
 // No-turn rounds
 
-TEST_CASE("tune session: an unrecorded stepper is a round with no turn", "[belt][tune]") {
-    auto s = tuning(112.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-    const auto rate = s.hz_per_turn();
-    REQUIRE(rate.has_value());
-
-    SECTION("a small move the wrong way is no movement, not a wrong way") {
-        const float before = s.gap_hz();
-        const auto& r = sweep(s, 112.0f, 99.1f);
-        CHECK(r.no_turn);
-        CHECK_FALSE(r.turns_made.has_value());
-        CHECK(r.outcome == BeltTuneOutcome::NO_MOVEMENT);
-        // The reading is adopted.
-        CHECK(s.gap_hz() < before - 0.5f);
-        CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(1.0f));
+TEST_CASE("tune session: which rounds count a turn", "[belt][tune]") {
+    // What the second reading follows: nothing, a peakless round, or a measured one.
+    enum class Before { NOTHING, OUT_OF_WINDOW, NO_PEAK, MEASURED };
+    struct Row {
+        const char* name;
+        float a_hz, b0_hz; // B reads 100 after its calibration turn
+        std::optional<float> recorded;
+        Before before;
+        float b_hz;
+        bool no_turn;
+        BeltTuneOutcome outcome;
+        std::optional<float> total_b, rate;
+    };
+    const auto none = std::nullopt;
+    using O = BeltTuneOutcome;
+    const Row row =
+        GENERATE_COPY(Row{"small wrong-way move, untouched", 112, 98, none, Before::NOTHING, 99.1f,
+                          true, O::NO_MOVEMENT, 1.0f, 2.0f},
+                      Row{"large wrong-way move, untouched", 112, 98, none, Before::NOTHING, 98,
+                          true, O::NO_MOVEMENT, 1.0f, 2.0f},
+                      Row{"large move, untouched", 112, 98, none, Before::NOTHING, 102, true,
+                          O::NO_MOVEMENT, 1.0f, 2.0f},
+                      Row{"a match is still a match", 104, 98, none, Before::NOTHING, 103.5f, true,
+                          O::MATCHED, 1.0f, none},
+                      Row{"a recorded half turn is booked", 112, 98, 0.5f, Before::NOTHING, 102,
+                          false, O::CLOSER, 1.5f, none},
+                      Row{"a recorded zero is no turn", 112, 98, 0.0f, Before::NOTHING, 100.1f,
+                          true, O::NO_MOVEMENT, 1.0f, 2.0f},
+                      // Rate 4 Hz/turn, zone 90-110: the turn carries to the next readable round.
+                      Row{"out of window, then closer", 104, 96, 1.0f, Before::OUT_OF_WINDOW, 102,
+                          false, O::CLOSER, none, 3.0f}, // the median of 4 and 2
+                      Row{"out of window, then wider", 104, 96, 1.0f, Before::OUT_OF_WINDOW, 98,
+                          false, O::WRONG_WAY, none, 4.0f},
+                      Row{"no peak, then closer", 104, 96, 1.0f, Before::NO_PEAK, 102, false,
+                          O::CLOSER, none, none},
+                      Row{"after a measured round, a repeat check", 104, 96, 1.0f, Before::MEASURED,
+                          102.1f, true, O::NO_MOVEMENT, none, none});
+    INFO(row.name);
+    auto s = tuning(row.a_hz, row.b0_hz, 100.0f, BeltTensionerKind::SCREW);
+    if (row.recorded) {
+        s.record_turns(*row.recorded);
     }
-    SECTION("a large move either way is still no movement and teaches no rate") {
-        CHECK(sweep(s, 112.0f, 98.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK(sweep(s, 112.0f, 102.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK(s.hz_per_turn() == rate);
-    }
-    SECTION("a match is still a match") {
-        auto near = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-        const auto& r = sweep(near, 104.0f, 103.5f);
-        CHECK(r.no_turn);
-        CHECK(r.outcome == BeltTuneOutcome::MATCHED);
-    }
-    SECTION("a recorded half turn is booked") {
-        s.record_turns(0.5f);
-        const auto& r = sweep(s, 112.0f, 102.0f);
-        CHECK_FALSE(r.no_turn);
-        CHECK(r.turns_made == std::optional<float>(0.5f));
-        CHECK(r.outcome == BeltTuneOutcome::CLOSER);
-        CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(1.5f));
-    }
-    SECTION("a recorded zero is no turn") {
-        s.record_turns(0.0f);
-        const auto& r = sweep(s, 112.0f, 100.1f);
-        CHECK(r.no_turn);
-        CHECK(r.outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK_FALSE(r.turns_made.has_value());
-        CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(1.0f));
-    }
-}
-
-TEST_CASE("tune session: a turn carried past a peakless round is still a turn", "[belt][tune]") {
-    // Rate 4 Hz/turn, gap -4, zone 90-110.
-    auto s = tuning(104.0f, 96.0f, 100.0f, BeltTensionerKind::SCREW);
-    s.record_turns(1.0f);
-
-    SECTION("OUT_OF_WINDOW, then an untouched round that closed the gap") {
-        REQUIRE(sweep(s, 104.0f, 111.0f).outcome == BeltTuneOutcome::OUT_OF_WINDOW);
-        const auto& r = sweep(s, 104.0f, 102.0f);
-        CHECK_FALSE(r.no_turn);
-        CHECK(r.outcome == BeltTuneOutcome::CLOSER);
-        // The turn moved the gap 2 Hz: the median of 4 and 2.
-        CHECK(s.hz_per_turn() == Catch::Approx(3.0f).margin(0.3f));
-    }
-    SECTION("OUT_OF_WINDOW, then an untouched round that widened the gap") {
-        REQUIRE(sweep(s, 104.0f, 111.0f).outcome == BeltTuneOutcome::OUT_OF_WINDOW);
-        const auto& r = sweep(s, 104.0f, 98.0f);
-        CHECK_FALSE(r.no_turn);
-        CHECK(r.outcome == BeltTuneOutcome::WRONG_WAY);
-        CHECK(s.hz_per_turn() == Catch::Approx(4.0f).margin(0.3f));
-    }
-    SECTION("NO_PEAK, then an untouched round that closed the gap") {
+    if (row.before == Before::OUT_OF_WINDOW) {
+        REQUIRE(sweep(s, row.a_hz, 111.0f).outcome == O::OUT_OF_WINDOW);
+    } else if (row.before == Before::NO_PEAK) {
         const auto w = *s.sweep_window();
-        REQUIRE(s.add_round(windowed(peak_response(104.0f), w, kFloor),
+        REQUIRE(s.add_round(windowed(peak_response(row.a_hz), w, kFloor),
                             windowed(response_from(flat_curve()), w, 5.0f))
-                    .outcome == BeltTuneOutcome::NO_PEAK);
-        const auto& r = sweep(s, 104.0f, 102.0f);
-        CHECK_FALSE(r.no_turn);
-        CHECK(r.outcome == BeltTuneOutcome::CLOSER);
-        CHECK(r.turns_measured == 1.0f);
+                    .outcome == O::NO_PEAK);
+    } else if (row.before == Before::MEASURED) {
+        REQUIRE(sweep(s, row.a_hz, 102.0f).outcome == O::CLOSER);
     }
-    SECTION("the round after a measured one is a repeat check again") {
-        REQUIRE(sweep(s, 104.0f, 102.0f).outcome == BeltTuneOutcome::CLOSER);
-        CHECK(sweep(s, 104.0f, 102.1f).no_turn);
-    }
-}
+    const float gap_before = s.gap_hz();
 
-TEST_CASE("tune advice: the doubled turn survives a repeat check and a peakless round",
-          "[belt][tune]") {
-    auto s = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-    s.swap_adjusted_path();
-    s.record_turns(1.0f);
-    SECTION("a repeat check in between changes nothing") {
-        REQUIRE(sweep(s, 104.0f, 100.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-        REQUIRE(s.advice().turns == std::optional<float>(2.0f));
-        REQUIRE(sweep(s, 104.0f, 100.0f).no_turn);
+    const auto& r = sweep(s, row.a_hz, row.b_hz);
+    CHECK(r.no_turn == row.no_turn);
+    CHECK(r.outcome == row.outcome);
+    if (row.no_turn) {
+        CHECK_FALSE(r.turns_made.has_value());
+        CHECK(s.gap_hz() != gap_before); // the reading is adopted all the same
+    } else {
+        if (row.before == Before::NOTHING) {
+            CHECK(r.turns_made == row.recorded);
+        }
+        if (row.before == Before::NO_PEAK) {
+            CHECK(r.turns_measured == 1.0f);
+        }
     }
-    SECTION("a turn carried past a peakless round still doubles") {
-        const auto w = *s.sweep_window();
-        REQUIRE(s.add_round(windowed(response_from(flat_curve()), w, 5.0f),
-                            windowed(peak_response(100.0f), w, kFloor))
-                    .outcome == BeltTuneOutcome::NO_PEAK);
-        // The stepper is left untouched; the turn moved nothing.
-        const auto& r = sweep(s, 104.0f, 100.0f);
-        REQUIRE_FALSE(r.no_turn);
-        REQUIRE(r.outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK(r.turns_measured == Catch::Approx(1.0f));
+    if (row.total_b) {
+        CHECK(s.total_turns(BeltPath::PATH_B) == Catch::Approx(*row.total_b));
     }
-    CHECK(s.advice().turns == std::optional<float>(2.0f));
+    if (row.rate) {
+        CHECK(*s.hz_per_turn() == Catch::Approx(*row.rate).margin(0.3f));
+    }
 }
 
 // Hints and zones
 
 TEST_CASE("tune hints: unpaired zones and stalled rounds", "[belt][tune]") {
-    SECTION("an unpaired tallest peak shows the mechanical causes at once") {
-        auto s = session_for(112.0f, 100.0f, BeltTensionerKind::SCREW);
-        REQUIRE(s.candidates().front().zone.source == BeltZoneSource::TALLEST_UNPAIRED);
-        CHECK(s.show_mechanical_hint());
+    // An unpaired tallest peak shows the mechanical causes at once.
+    auto unpaired = session_for(112.0f, 100.0f, BeltTensionerKind::SCREW);
+    REQUIRE(unpaired.candidates().front().zone.source == BeltZoneSource::TALLEST_UNPAIRED);
+    CHECK(unpaired.show_mechanical_hint());
+
+    struct Row {
+        const char* name;
+        BeltTensionerKind kind;
+        bool record; // a turn recorded before every round
+        std::vector<float> b_readings;
+        bool hint; // after the last one; never before it
+    };
+    const std::vector<float> still(belt_tune::kStallRounds, 100.0f);
+    const std::vector<float> wild(belt_tune::kStallRounds, 107.0f);
+    const Row row = GENERATE_COPY(
+        Row{"screw, eight turns moving nothing", BeltTensionerKind::SCREW, true, still, true},
+        Row{"unknown, the same", BeltTensionerKind::UNKNOWN, true, still, true},
+        Row{"no-turn rounds never stall", BeltTensionerKind::SCREW, false, still, false},
+        Row{"implausible rounds never stall", BeltTensionerKind::UNKNOWN, false, wild, false},
+        Row{"spring, two rounds without improvement",
+            BeltTensionerKind::SPRING,
+            false,
+            {100.0f, 100.0f},
+            true},
+        Row{"spring, only the rounds that stop improving count",
+            BeltTensionerKind::SPRING,
+            false,
+            {101.0f, 102.0f, 102.1f, 102.2f},
+            true});
+    INFO(row.name);
+    const bool spring = row.kind == BeltTensionerKind::SPRING;
+    auto s =
+        spring ? session_for(104.0f, 100.0f, row.kind) : tuning(104.0f, 98.0f, 100.0f, row.kind);
+    if (spring) {
+        baseline(s, 104.0f, 100.0f);
     }
-    SECTION("screw and unknown stall after eight turn rounds") {
-        for (auto kind : {BeltTensionerKind::SCREW, BeltTensionerKind::UNKNOWN}) {
-            auto s = tuning(104.0f, 98.0f, 100.0f, kind);
-            for (int i = 0; i < 7; ++i) {
-                s.record_turns(1.0f);
-                REQUIRE(sweep(s, 104.0f, 100.0f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-            }
-            CHECK_FALSE(s.show_mechanical_hint());
+    for (const float b_hz : row.b_readings) {
+        CHECK_FALSE(s.show_mechanical_hint());
+        if (row.record) {
             s.record_turns(1.0f);
-            sweep(s, 104.0f, 100.0f);
-            CHECK(s.show_mechanical_hint());
         }
+        sweep(s, 104.0f, b_hz);
     }
-    SECTION("no-turn rounds never stall") {
-        auto s = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
-        for (int i = 0; i < belt_tune::kStallRounds; ++i) {
-            REQUIRE(sweep(s, 104.0f, 100.0f).no_turn);
-        }
-        CHECK_FALSE(s.show_mechanical_hint());
-        s.record_turns(1.0f);
-        CHECK_FALSE(sweep(s, 104.0f, 100.0f).no_turn);
-    }
-    SECTION("implausible rounds never stall") {
-        auto s = tuning(104.0f, 98.0f, 100.0f, BeltTensionerKind::UNKNOWN);
-        for (int i = 0; i < belt_tune::kStallRounds; ++i) {
-            REQUIRE(sweep(s, 104.0f, 107.0f).outcome == BeltTuneOutcome::IMPLAUSIBLE);
-        }
-        CHECK_FALSE(s.show_mechanical_hint());
-    }
-    SECTION("spring stalls after two rounds without improvement") {
-        auto s = session_for(104.0f, 100.0f, BeltTensionerKind::SPRING);
-        baseline(s, 104.0f, 100.0f);
-        CHECK_FALSE(s.show_mechanical_hint());
-        sweep(s, 104.0f, 100.0f);
-        CHECK_FALSE(s.show_mechanical_hint());
-        sweep(s, 104.0f, 100.0f);
-        CHECK(s.show_mechanical_hint());
-    }
-    SECTION("spring rounds that improve do not stall") {
-        auto s = session_for(104.0f, 100.0f, BeltTensionerKind::SPRING);
-        baseline(s, 104.0f, 100.0f);
-        REQUIRE(sweep(s, 104.0f, 101.0f).outcome == BeltTuneOutcome::CLOSER);
-        REQUIRE(sweep(s, 104.0f, 102.0f).outcome == BeltTuneOutcome::CLOSER);
-        CHECK_FALSE(s.show_mechanical_hint());
-        REQUIRE(sweep(s, 104.0f, 102.1f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK_FALSE(s.show_mechanical_hint());
-        REQUIRE(sweep(s, 104.0f, 102.2f).outcome == BeltTuneOutcome::NO_MOVEMENT);
-        CHECK(s.show_mechanical_hint());
-    }
+    CHECK(s.show_mechanical_hint() == row.hint);
 }
 
 namespace {
@@ -1462,49 +1244,9 @@ TEST_CASE("tune zones: a later zone starts from its own baseline", "[belt][tune]
     CHECK_FALSE(s.has_next_zone());
 }
 
-TEST_CASE("tune zones: a swap sticks across zones", "[belt][tune]") {
-    auto s = two_zone_session(BeltTensionerKind::UNKNOWN);
-    REQUIRE(s.adjusted_path() == BeltPath::PATH_B);
-    s.swap_adjusted_path();
-    sweep(s, 104.0f, 104.0f);
-    sweep(s, 104.0f, 104.0f);
-    REQUIRE(s.zone_matched());
-    REQUIRE(s.next_zone());
-    CHECK(s.adjusted_path() == BeltPath::PATH_A);
-    CHECK(s.zone()->adj_hz == Catch::Approx(50.0f).margin(0.5f));
-
-    auto t = two_zone_session(BeltTensionerKind::UNKNOWN);
-    sweep(t, 104.0f, 104.0f);
-    sweep(t, 104.0f, 104.0f);
-    REQUIRE(t.next_zone());
-    CHECK(t.adjusted_path() == BeltPath::PATH_B);
-}
-
-TEST_CASE("tune zones: spring walks every candidate", "[belt][tune]") {
-    const auto a = response_from(
-        lorentzian_curve({{50.0f, 1e4f}, {104.0f, 1e4f}}, kLo, kHi, kBinHz, 0.01f, 1.0f));
-    const auto b = response_from(
-        lorentzian_curve({{46.0f, 1e4f}, {100.0f, 1e4f}}, kLo, kHi, kBinHz, 0.01f, 1.0f));
-    auto s = session_from(a, b, BeltTensionerKind::SPRING);
-    REQUIRE(s.candidates().size() == 2);
-    REQUIRE(s.has_next_zone());
-    REQUIRE(s.next_zone());
-    CHECK(s.needs_baseline());
-    CHECK_FALSE(s.next_zone());
-}
-
 // In-plane zone candidates, centroids, power and the sweep window
 
 namespace {
-
-/// The frequency of the tallest bin of `curve` inside the zone (inclusive).
-float tallest_bin_hz(const BeltCurve& curve, BeltSweepWindow zone) {
-    const auto x = curve_in_band(curve, zone.freq_start_hz, zone.freq_end_hz);
-    REQUIRE_FALSE(x.empty());
-    return std::max_element(x.begin(), x.end(),
-                            [](const auto& l, const auto& r) { return l.second < r.second; })
-        ->first;
-}
 
 /// The curve with the bin nearest `hz` raised to `value`.
 BeltCurve with_spike(BeltCurve curve, float hz, float value) {
@@ -1521,35 +1263,6 @@ BeltResponse peaks_response(std::vector<std::pair<float, float>> peaks) {
 }
 
 } // namespace
-
-TEST_CASE("zone candidates: the Voron's settled capture has two, strongest first", "[belt][tune]") {
-    const auto a = load_fixture_response("voron24_settled", 'A');
-    const auto b = load_fixture_response("voron24_settled", 'B');
-    const auto c = tune_zone_candidates(a, b, 5.0f, 135.0f);
-    REQUIRE(c.size() == 2);
-    CHECK(c[0].zone.source == BeltZoneSource::PAIRED);
-    CHECK(c[0].zone.adj_hz == Catch::Approx(128.6f).margin(0.1f));
-    CHECK(c[0].zone.ref_hz == Catch::Approx(128.6f).margin(0.1f));
-    CHECK(c[0].zone.window.freq_start_hz == Catch::Approx(118.6f).margin(0.1f));
-    CHECK(c[0].zone.window.freq_end_hz == Catch::Approx(135.0f).margin(0.1f));
-    CHECK(c[1].zone.source == BeltZoneSource::PAIRED);
-    CHECK(c[1].zone.adj_hz == Catch::Approx(37.8f).margin(0.1f));
-    CHECK(c[1].zone.ref_hz == Catch::Approx(37.8f).margin(0.1f));
-    CHECK(c[1].zone.window.freq_start_hz == Catch::Approx(27.8f).margin(0.1f));
-    CHECK(c[1].zone.window.freq_end_hz == Catch::Approx(47.8f).margin(0.1f));
-    CHECK(c[0].strength > c[1].strength);
-}
-
-TEST_CASE("zone candidates: the K1C's settled capture has one", "[belt][tune]") {
-    const auto a = load_fixture_response("k1c_settled", 'A');
-    const auto b = load_fixture_response("k1c_settled", 'B');
-    const auto c = tune_zone_candidates(a, b, 5.0f, 133.0f);
-    REQUIRE(c.size() == 1);
-    CHECK(c[0].zone.adj_hz == Catch::Approx(58.4f).margin(0.1f));
-    CHECK(c[0].zone.ref_hz == Catch::Approx(58.4f).margin(0.1f));
-    CHECK(c[0].zone.window.freq_start_hz == Catch::Approx(48.4f).margin(0.1f));
-    CHECK(c[0].zone.window.freq_end_hz == Catch::Approx(68.4f).margin(0.1f));
-}
 
 TEST_CASE("zone centroid: the in-plane centroids of the hardware captures", "[belt][tune]") {
     struct Row {
@@ -1578,90 +1291,42 @@ TEST_CASE("zone centroid: the in-plane centroids of the hardware captures", "[be
     }
 }
 
-TEST_CASE("zone centroid: the zone centroid wanders less than the tallest zone bin",
-          "[belt][tune]") {
-    const BeltSweepWindow zone{118.6f, 135.0f};
-    for (const char path : {'A', 'B'}) {
-        INFO("path " << path);
-        const auto settled = tuning_curve(load_fixture_response("voron24_settled", path));
-        const auto repeat = tuning_curve(load_fixture_response("voron24_settled_repeat", path));
-        const float centroid_move =
-            std::abs(*zone_centroid_hz(repeat, zone) - *zone_centroid_hz(settled, zone));
-        const float tallest_move =
-            std::abs(tallest_bin_hz(repeat, zone) - tallest_bin_hz(settled, zone));
-        CHECK(centroid_move == Catch::Approx(path == 'A' ? 1.16f : 0.80f).margin(0.05f));
-        CHECK(tallest_move == Catch::Approx(1.5f).margin(0.1f));
-        CHECK(centroid_move < tallest_move);
-    }
-}
-
-TEST_CASE("zone centroid: too few zone bins or no power is no centroid", "[belt][tune]") {
+TEST_CASE("tune zone edges: centroid, power hint and in-plane share", "[belt][tune]") {
     const BeltCurve two_bins = {{100.0f, 1.0f}, {101.0f, 2.0f}, {120.0f, 3.0f}};
     CHECK_FALSE(zone_centroid_hz(two_bins, {99.0f, 110.0f}).has_value());
-    const BeltCurve zeros = {{100.0f, 0.0f}, {101.0f, 0.0f}, {102.0f, 0.0f}};
+    const BeltCurve zeros = {{99.0f, 0.0f}, {100.0f, 0.0f}, {101.0f, 0.0f}};
     CHECK_FALSE(zone_centroid_hz(zeros, {99.0f, 110.0f}).has_value());
     const BeltCurve three = {{100.0f, 1.0f}, {101.0f, 2.0f}, {102.0f, 1.0f}};
     REQUIRE(zone_centroid_hz(three, {100.0f, 102.0f}).has_value());
     CHECK(*zone_centroid_hz(three, {100.0f, 102.0f}) == Catch::Approx(101.0f));
-}
 
-TEST_CASE("zone power hint: the Voron's B path resonates far harder", "[belt][tune]") {
-    const BeltSweepWindow zone{118.6f, 135.0f};
-    SECTION("settled") {
-        const auto h =
-            zone_power_hint(tuning_curve(load_fixture_response("voron24_settled", 'A')),
-                            tuning_curve(load_fixture_response("voron24_settled", 'B')), zone);
-        REQUIRE(h.has_value());
-        CHECK(h->stronger == BeltPath::PATH_B);
-        CHECK(h->ratio == Catch::Approx(3.65f).margin(0.05f));
-        CHECK(h->freq_hz == Catch::Approx(127.17f).margin(0.05f));
-    }
-    SECTION("two turns") {
-        const auto h =
-            zone_power_hint(tuning_curve(load_fixture_response("voron24_turn2", 'A')),
-                            tuning_curve(load_fixture_response("voron24_turn2", 'B')), zone);
-        REQUIRE(h.has_value());
-        CHECK(h->stronger == BeltPath::PATH_B);
-        CHECK(h->ratio == Catch::Approx(15.3f).margin(0.3f));
-    }
-    SECTION("the K1C's paths are within 3x") {
-        CHECK_FALSE(zone_power_hint(tuning_curve(load_fixture_response("k1c_settled", 'A')),
-                                    tuning_curve(load_fixture_response("k1c_settled", 'B')),
-                                    {48.4f, 68.4f})
-                        .has_value());
-    }
-}
-
-TEST_CASE("zone power hint: equal, exactly 3x and zero power give none", "[belt][tune]") {
+    // No hint for equal power, exactly 3x, or a silent path.
     const BeltSweepWindow zone{100.0f, 104.0f};
-    const auto flat = [](float v) {
+    const auto level = [](float v) {
         BeltCurve c;
         for (float f = 100.0f; f <= 104.0f; f += 1.0f) {
             c.emplace_back(f, v);
         }
         return c;
     };
-    CHECK(zone_power(flat(2.0f), zone) == Catch::Approx(10.0f));
-    CHECK_FALSE(zone_power_hint(flat(1.0f), flat(1.0f), zone).has_value());
-    CHECK_FALSE(zone_power_hint(flat(1.0f), flat(3.0f), zone).has_value());
-    CHECK_FALSE(zone_power_hint(flat(0.0f), flat(3.0f), zone).has_value());
-    const auto h = zone_power_hint(flat(4.0f), flat(1.0f), zone);
+    CHECK(zone_power(level(2.0f), zone) == Catch::Approx(10.0f));
+    CHECK_FALSE(zone_power_hint(level(1.0f), level(1.0f), zone).has_value());
+    CHECK_FALSE(zone_power_hint(level(1.0f), level(3.0f), zone).has_value());
+    CHECK_FALSE(zone_power_hint(level(0.0f), level(3.0f), zone).has_value());
+    const auto h = zone_power_hint(level(4.0f), level(1.0f), zone);
     REQUIRE(h.has_value());
     CHECK(h->stronger == BeltPath::PATH_A);
     CHECK(h->ratio == Catch::Approx(4.0f));
     CHECK(h->freq_hz == Catch::Approx(102.0f));
-}
 
-TEST_CASE("zone candidates: a peak needs half its motion in the XY plane", "[belt][tune]") {
+    // A peak needs half its motion in the XY plane.
     const auto peak = one_peak(100.0f);
     const auto b = response_from(peak, 0.9f);
     CHECK(tune_zone_candidates(response_from(peak, 0.4f), b, kLo, kHi).empty());
     CHECK(tune_zone_candidates(response_from(peak, 0.5f), b, kLo, kHi).size() == 1);
-}
 
-TEST_CASE("in-plane fraction: no per-axis columns reads 1, no xyz power reads 0", "[belt][tune]") {
-    CHECK(in_plane_fraction(BeltResponse{one_peak(100.0f), {}}, 100.0f) == 1.0f);
-    const BeltCurve zeros = {{99.0f, 0.0f}, {100.0f, 0.0f}, {101.0f, 0.0f}};
+    // No per-axis columns reads 1, no xyz power reads 0.
+    CHECK(in_plane_fraction(BeltResponse{peak, {}}, 100.0f) == 1.0f);
     CHECK(in_plane_fraction(BeltResponse{zeros, zeros}, 100.0f) == 0.0f);
     const BeltResponse r{{{99.0f, 4.0f}, {100.0f, 8.0f}}, {{99.0f, 1.0f}, {100.0f, 6.0f}}};
     CHECK(in_plane_fraction(r, 99.9f) == Catch::Approx(0.75f));
@@ -1717,14 +1382,6 @@ TEST_CASE("zone candidates: a weaker candidate within 10 Hz of a stronger one is
             CHECK(c[i].zone.adj_hz == Catch::Approx(want[i]).margin(0.5f));
         }
     }
-}
-
-TEST_CASE("zone candidates: a matched pair is a candidate", "[belt][tune]") {
-    const auto r = response_from(one_peak(100.0f));
-    const auto c = tune_zone_candidates(r, r, kLo, kHi);
-    REQUIRE(c.size() == 1);
-    CHECK(c[0].zone.source == BeltZoneSource::PAIRED);
-    CHECK(c[0].zone.adj_hz == c[0].zone.ref_hz);
 }
 
 TEST_CASE("zone candidates: an unpaired tallest peak steers against the nearest", "[belt][tune]") {

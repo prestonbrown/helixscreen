@@ -51,40 +51,32 @@ TEST_CASE("split_bonjour_service_type separates type and domain", "[bonjour]") {
     CHECK(udp.domain == "example.com.");
 }
 
-TEST_CASE("bonjour_printers lists only resolved services, once each", "[bonjour]") {
-    BonjourService named = service("Voron", "voron.local.", 7125, {"fe80::1", "192.168.1.20"});
+TEST_CASE("bonjour_printers lists resolved services once each, named from TXT", "[bonjour]") {
+    BonjourService named = service("A", "voron.local.", 7125, {"fe80::1", "192.168.1.20"});
+    named.txt.product = "Generic";
     named.txt.model_name = "Voron 2.4";
+    BonjourService product_only = service("B", "b.local.", 7125, {"10.0.0.1"});
+    product_only.txt.product = "Prusa Core One";
 
     const auto printers = bonjour_printers({
         named,
         service("Pending", "", 0, {}),                               // not resolved yet
         service("NoV4", "v6only.local.", 7125, {"fe80::9"}),         // no IPv4 address
         service("Twin", "voron-eth.local.", 7125, {"192.168.1.20"}), // same IP:port
+        product_only,
         service("Trident", "trident.local.", 7126, {"192.168.1.30"}),
     });
 
-    REQUIRE(printers.size() == 2);
+    REQUIRE(printers.size() == 3);
     CHECK(printers[0].name == "Voron 2.4");
     CHECK(printers[0].hostname == "voron.local.");
     CHECK(printers[0].ip_address == "192.168.1.20");
     CHECK(printers[0].port == 7125);
     CHECK(printers[0].model == "Voron 2.4");
-    CHECK(printers[1].name == "trident");
-    CHECK(printers[1].ip_address == "192.168.1.30");
-    CHECK(printers[1].port == 7126);
-}
-
-TEST_CASE("bonjour_printers names a printer from TXT ty, then product", "[bonjour]") {
-    BonjourService product_only = service("A", "a.local.", 7125, {"10.0.0.1"});
-    product_only.txt.product = "Prusa Core One";
-    BonjourService both = service("B", "b.local.", 7125, {"10.0.0.2"});
-    both.txt.product = "Generic";
-    both.txt.model_name = "Voron 2.4";
-
-    const auto printers = bonjour_printers({product_only, both});
-    REQUIRE(printers.size() == 2);
-    CHECK(printers[0].name == "Prusa Core One");
-    CHECK(printers[1].name == "Voron 2.4");
+    CHECK(printers[1].name == "Prusa Core One");
+    CHECK(printers[2].name == "trident");
+    CHECK(printers[2].ip_address == "192.168.1.30");
+    CHECK(printers[2].port == 7126);
 }
 
 TEST_CASE("discovered_printers_differ compares the set of IP and port", "[bonjour]") {

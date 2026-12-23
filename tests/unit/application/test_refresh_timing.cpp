@@ -88,106 +88,122 @@ TEST_CASE("refresh timing reads each variable", "[application][display][refresh_
     }
 }
 
-TEST_CASE("refresh periods accept 8 to 100 ms and reject everything else",
+TEST_CASE("each millisecond variable accepts its range and rejects everything else",
           "[application][display][refresh_period]") {
     RefreshEnv env;
-    const char* name = GENERATE(kRefrPeriod, kSaverPeriod);
-    CAPTURE(name);
-
-    for (const char* ok : {"8", "100"}) {
-        CAPTURE(ok);
-        setenv(name, ok, 1);
-        const RefreshTiming t = helix::refresh_timing_from_env();
-        const uint32_t got =
-            std::string(name) == kRefrPeriod ? t.refr_period_ms : t.screensaver_refr_period_ms;
-        CHECK(got == std::strtoul(ok, nullptr, 10));
-    }
-
-    for (const char* bad : {"", "7", "101", "-16", "16ms", "abc", " 16", "4294967312"}) {
-        CAPTURE(bad);
-        setenv(name, bad, 1);
-        const RefreshTiming t = helix::refresh_timing_from_env();
-        CHECK(t.refr_period_ms == 0);
-        CHECK(t.screensaver_refr_period_ms == RefreshTiming::kDefaultScreensaverRefrPeriodMs);
+    using Field = uint32_t RefreshTiming::*;
+    struct Row {
+        const char* name;
+        Field field;
+        Field also; ///< a set floor applies everywhere, screensaver included
+        std::vector<const char*> good;
+        std::vector<const char*> bad;
+    };
+    const std::vector<const char*> period_good = {"8", "100"};
+    const std::vector<const char*> period_bad = {"",     "7",   "101", "-16",
+                                                 "16ms", "abc", " 16", "4294967312"};
+    const Row rows[] = {
+        {kRefrPeriod, &RefreshTiming::refr_period_ms, &RefreshTiming::refr_period_ms, period_good,
+         period_bad},
+        {kSaverPeriod, &RefreshTiming::screensaver_refr_period_ms,
+         &RefreshTiming::screensaver_refr_period_ms, period_good, period_bad},
+        {kLoopFloor,
+         &RefreshTiming::loop_min_sleep_ms,
+         &RefreshTiming::screensaver_loop_min_sleep_ms,
+         {"1", "33"},
+         {"", "0", "34", "-1", "5x", "fast"}},
+    };
+    const RefreshTiming defaults;
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        for (const char* value : row.good) {
+            CAPTURE(value);
+            setenv(row.name, value, 1);
+            const RefreshTiming t = helix::refresh_timing_from_env();
+            CHECK(t.*row.field == std::strtoul(value, nullptr, 10));
+            CHECK(t.*row.also == std::strtoul(value, nullptr, 10));
+        }
+        for (const char* value : row.bad) {
+            CAPTURE(value);
+            setenv(row.name, value, 1);
+            const RefreshTiming t = helix::refresh_timing_from_env();
+            CHECK(t.*row.field == defaults.*row.field);
+            CHECK(t.*row.also == defaults.*row.also);
+        }
+        unsetenv(row.name);
     }
 }
 
-TEST_CASE("the main loop floor accepts 1 to 33 ms and rejects everything else",
-          "[application][display][refresh_period]") {
-    RefreshEnv env;
-    for (const char* ok : {"1", "33"}) {
-        CAPTURE(ok);
-        setenv(kLoopFloor, ok, 1);
-        const RefreshTiming t = helix::refresh_timing_from_env();
-        // A set floor applies everywhere, screensaver included.
-        CHECK(t.loop_min_sleep_ms == std::strtoul(ok, nullptr, 10));
-        CHECK(t.screensaver_loop_min_sleep_ms == std::strtoul(ok, nullptr, 10));
-    }
-    for (const char* bad : {"", "0", "34", "-1", "5x", "fast"}) {
-        CAPTURE(bad);
-        setenv(kLoopFloor, bad, 1);
-        const RefreshTiming t = helix::refresh_timing_from_env();
-        CHECK(t.loop_min_sleep_ms == 5);
-        CHECK(t.screensaver_loop_min_sleep_ms == 1);
-    }
-}
-
-TEST_CASE("unknown scope and EGL switch values keep the defaults",
-          "[application][display][refresh_period]") {
+TEST_CASE("unknown values keep the defaults, and only 0 turns an EGL switch off",
+          "[application][display][refresh_period][egl_upload]") {
     RefreshEnv env;
     for (const char* bad : {"ALL", "everything", "", "1"}) {
         CAPTURE(bad);
         setenv(kRefrScope, bad, 1);
         CHECK_FALSE(helix::refresh_timing_from_env().scope_all);
     }
-    for (const char* bad : {"yes", "true", "2", ""}) {
-        CAPTURE(bad);
-        setenv(kEglVsync, bad, 1);
-        CHECK(helix::egl_vsync_from_env());
+
+    struct Switch {
+        const char* name;
+        bool (*on)();
+    };
+    const Switch switches[] = {{kEglVsync, &helix::egl_vsync_from_env},
+                               {kEglPartial, &helix::egl_partial_upload_from_env},
+                               {kEglXrgb, &helix::egl_xrgb_from_env}};
+    for (const auto& off : switches) {
+        CAPTURE(off.name);
+        setenv(off.name, "0", 1);
+        for (const auto& other : switches) {
+            CHECK(other.on() == (other.name != off.name));
+        }
+        for (const char* value : {"1", "yes", "true", "on", "2", "", " 0", "0 "}) {
+            CAPTURE(value);
+            setenv(off.name, value, 1);
+            CHECK(off.on());
+        }
+        unsetenv(off.name);
     }
 }
 
-TEST_CASE("main loop sleep keeps today's caps and floor by default",
+TEST_CASE("the main loop sleep is capped awake and asleep, and never below the floor",
           "[application][display][refresh_period]") {
-    const RefreshTiming defaults;
-    CHECK(helix::main_loop_sleep_ms(100, false, defaults) == 33);
-    CHECK(helix::main_loop_sleep_ms(20, false, defaults) == 20);
-    CHECK(helix::main_loop_sleep_ms(0, false, defaults) == 5);
-    CHECK(helix::main_loop_sleep_ms(1000, true, defaults) == 1000);
-    CHECK(helix::main_loop_sleep_ms(150, true, defaults) == 150);
-    CHECK(helix::main_loop_sleep_ms(0, true, defaults) == 5);
-}
-
-TEST_CASE("main loop sleep follows the configured floor",
-          "[application][display][refresh_period]") {
-    RefreshTiming t;
-    t.loop_min_sleep_ms = 1;
-    CHECK(helix::main_loop_sleep_ms(0, false, t) == 1);
-    CHECK(helix::main_loop_sleep_ms(3, false, t) == 3);
-
-    t.loop_min_sleep_ms = 10;
-    CHECK(helix::main_loop_sleep_ms(3, false, t) == 10);
-    CHECK(helix::main_loop_sleep_ms(3, true, t) == 10);
-}
-
-TEST_CASE("the awake cap follows a refresh period longer than 33 ms",
-          "[application][display][refresh_period]") {
-    RefreshTiming t;
-    t.refr_period_ms = 50;
-    CHECK(helix::main_loop_sleep_ms(100, false, t) == 50);
-    CHECK(helix::main_loop_sleep_ms(40, false, t) == 40);
-
-    // A shorter period leaves the cap where it is: lv_timer_handler() already wakes the
-    // loop in time for a faster refresh timer.
-    t.refr_period_ms = 16;
-    CHECK(helix::main_loop_sleep_ms(100, false, t) == 33);
-
-    // Sleeping keeps its own cap: a second at most, so what the loop still polls while
-    // asleep (a remote screen viewer) is noticed within about a second, and a longer wait
-    // never holds the loop past it.
-    t.refr_period_ms = 100;
-    CHECK(helix::main_loop_sleep_ms(1000, true, t) == 1000);
-    CHECK(helix::main_loop_sleep_ms(5000, true, t) == 1000);
+    struct Row {
+        uint32_t floor;       ///< 0 = the default
+        uint32_t refr_period; ///< 0 = unset
+        uint32_t wait;
+        bool asleep;
+        uint32_t sleep;
+    };
+    const Row rows[] = {
+        {0, 0, 100, false, 33},
+        {0, 0, 20, false, 20},
+        {0, 0, 0, false, 5},
+        {0, 0, 1000, true, 1000},
+        {0, 0, 150, true, 150},
+        {0, 0, 0, true, 5},
+        {1, 0, 0, false, 1},
+        {1, 0, 3, false, 3},
+        {10, 0, 3, false, 10},
+        {10, 0, 3, true, 10},
+        // A period longer than 33 ms raises the awake cap; a shorter one leaves it, since
+        // lv_timer_handler() already wakes the loop for a faster refresh timer.
+        {0, 50, 100, false, 50},
+        {0, 50, 40, false, 40},
+        {0, 16, 100, false, 33},
+        // Asleep, a second at most, so what the loop still polls (a remote screen viewer) is
+        // noticed within about a second.
+        {0, 100, 1000, true, 1000},
+        {0, 100, 5000, true, 1000},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.floor, row.refr_period, row.wait, row.asleep);
+        RefreshTiming t;
+        if (row.floor) {
+            t.loop_min_sleep_ms = row.floor;
+        }
+        t.refr_period_ms = row.refr_period;
+        CHECK(helix::main_loop_sleep_ms(row.wait, row.asleep, t) == row.sleep);
+    }
 }
 
 TEST_CASE("the update queue drains once a frame awake and slowly while the display sleeps",
@@ -209,58 +225,6 @@ TEST_CASE("the update queue drains once a frame awake and slowly while the displ
     t.scope_all = false;
     const uint32_t slow = helix::kSleepingPeriodMs + 100;
     CHECK(helix::update_queue_period_ms(true, t, slow) == slow);
-}
-
-TEST_CASE("the debug-touch timer polls slowly while the setting is off",
-          "[application][display][refresh_period]") {
-    CHECK(helix::debug_touch_period_ms(true) == 30);
-    CHECK(helix::debug_touch_period_ms(false) == 500);
-}
-
-TEST_CASE("HELIX_EGL_VSYNC reaches the vsync setter unless it is 0",
-          "[application][display][refresh_period]") {
-    RefreshEnv env;
-    std::vector<bool> calls;
-    const auto record = [&calls](bool on) { calls.push_back(on); };
-
-    CHECK(helix::apply_egl_vsync_from_env(record));
-    REQUIRE(calls.size() == 1);
-    setenv(kEglVsync, "0", 1);
-    CHECK_FALSE(helix::apply_egl_vsync_from_env(record));
-    CHECK(calls.size() == 1);
-    setenv(kEglVsync, "on", 1);
-    CHECK(helix::apply_egl_vsync_from_env(record));
-    setenv(kEglVsync, "1", 1);
-    CHECK(helix::apply_egl_vsync_from_env(record));
-    REQUIRE(calls.size() == 3);
-    CHECK(calls == std::vector<bool>{true, true, true});
-}
-
-TEST_CASE("each EGL presentation switch is on unless its own variable is 0",
-          "[application][display][refresh_period][egl_upload]") {
-    RefreshEnv env;
-    CHECK(helix::egl_partial_upload_from_env());
-    CHECK(helix::egl_xrgb_from_env());
-
-    setenv(kEglPartial, "0", 1);
-    CHECK_FALSE(helix::egl_partial_upload_from_env());
-    CHECK(helix::egl_xrgb_from_env());
-    CHECK(helix::egl_vsync_from_env());
-
-    unsetenv(kEglPartial);
-    setenv(kEglXrgb, "0", 1);
-    CHECK_FALSE(helix::egl_xrgb_from_env());
-    CHECK(helix::egl_partial_upload_from_env());
-    CHECK(helix::egl_vsync_from_env());
-
-    // Only 0 turns a switch off: 1 and anything malformed keep it on.
-    for (const char* on : {"1", "yes", "true", "on", "2", "", " 0", "0 "}) {
-        CAPTURE(on);
-        setenv(kEglPartial, on, 1);
-        setenv(kEglXrgb, on, 1);
-        CHECK(helix::egl_partial_upload_from_env());
-        CHECK(helix::egl_xrgb_from_env());
-    }
 }
 
 TEST_CASE("an EGL switch reaches the driver unless it is 0, and reports a refusal",

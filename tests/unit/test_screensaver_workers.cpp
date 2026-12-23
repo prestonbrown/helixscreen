@@ -6,7 +6,6 @@
 #include "../test_helpers/thread_probes.h"
 #include "screensaver_workers.h"
 
-#include <atomic>
 #include <set>
 #include <thread>
 #include <vector>
@@ -37,22 +36,35 @@ TEST_CASE("saver workers run every lane once per job and return after the last",
     }
 }
 
-TEST_CASE("saver workers run fewer lanes when asked, and never more than they have",
+TEST_CASE("saver workers run as many lanes as asked, and never more than they have",
           "[screensaver][saver_workers]") {
-    SaverWorkers workers(3);
-    std::atomic<int> calls{0};
-    std::vector<int> ran(4, 0);
-    const auto job = [&](size_t lane) {
-        calls++;
-        ran[lane]++;
+    struct Row {
+        const char* name;
+        size_t have;
+        size_t asked;
+        std::vector<int> ran;
     };
-    workers.run(2, job);
-    CHECK(ran == std::vector<int>{1, 1, 0, 0});
-    workers.run(1, job);
-    CHECK(ran == std::vector<int>{2, 1, 0, 0});
-    workers.run(4, job);
-    CHECK(ran == std::vector<int>{3, 2, 1, 0});
-    CHECK(calls == 6);
+    const Row rows[] = {
+        {"two of three", 3, 2, {1, 1, 0}},
+        {"one of three", 3, 1, {1, 0, 0}},
+        {"four of three", 3, 4, {1, 1, 1}},
+        {"three of one", 1, 3, {1, 0, 0}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        SaverWorkers workers(row.have);
+        CHECK(workers.lanes() == row.have);
+        std::vector<int> ran(3, 0);
+        std::thread::id first_on;
+        workers.run(row.asked, [&](size_t lane) {
+            ran[lane]++;
+            if (lane == 0) {
+                first_on = std::this_thread::get_id();
+            }
+        });
+        CHECK(ran == row.ran);
+        CHECK(first_on == std::this_thread::get_id());
+    }
 }
 
 TEST_CASE("saver workers run on the lanes that started when the system refuses a thread",
@@ -65,14 +77,6 @@ TEST_CASE("saver workers run on the lanes that started when the system refuses a
     std::vector<int> ran(3, 0);
     workers.run(3, [&](size_t lane) { ran[lane]++; });
     CHECK(ran == std::vector<int>{1, first_failing > 1 ? 1 : 0, 0});
-}
-
-TEST_CASE("one saver lane is the caller alone", "[screensaver][saver_workers]") {
-    SaverWorkers workers(1);
-    CHECK(workers.lanes() == 1);
-    std::thread::id on;
-    workers.run(3, [&](size_t) { on = std::this_thread::get_id(); });
-    CHECK(on == std::this_thread::get_id());
 }
 
 #if defined(__linux__)

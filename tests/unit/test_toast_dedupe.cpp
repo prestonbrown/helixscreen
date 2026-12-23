@@ -17,65 +17,44 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("Toast dedupe: identical active toast is refreshed, not duplicated", "[toast][dedupe]") {
-    auto& tm = ToastManager::instance();
-    ToastManagerTestAccess::clear(tm);
-
-    ToastManagerTestAccess::inject(tm, ToastSeverity::ERROR, "Jog failed: busy", false);
-    CHECK(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::ERROR, "Jog failed: busy"));
-
-    ToastManagerTestAccess::clear(tm);
-}
-
-TEST_CASE("Toast dedupe: different message or severity does not match", "[toast][dedupe]") {
-    auto& tm = ToastManager::instance();
-    ToastManagerTestAccess::clear(tm);
-    ToastManagerTestAccess::inject(tm, ToastSeverity::ERROR, "Jog failed: busy", false);
-
-    CHECK_FALSE(
-        ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::WARNING, "Jog failed: busy"));
-    CHECK_FALSE(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::ERROR, "Other error"));
-    ToastManagerTestAccess::clear(tm);
-}
-
 namespace {
 void action_a(void*) {}
 void action_b(void*) {}
 } // namespace
 
-TEST_CASE("Toast dedupe: an action toast folds only into the same action on the same target",
-          "[toast][dedupe]") {
+TEST_CASE("Toast dedupe: only the same live toast folds", "[toast][dedupe]") {
     auto& tm = ToastManager::instance();
     ToastManagerTestAccess::clear(tm);
+    const char* busy = "Jog failed: busy";
+    ToastManagerTestAccess::inject(tm, ToastSeverity::ERROR, busy, false);
+    CHECK(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::ERROR, busy));
+    CHECK_FALSE(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::WARNING, busy));
+    CHECK_FALSE(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::ERROR, "Other error"));
+
+    ToastManagerTestAccess::clear(tm);
+    ToastManagerTestAccess::inject(tm, ToastSeverity::ERROR, busy, /*exiting=*/true);
+    CHECK_FALSE(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::ERROR, busy));
+
+    // An action toast folds only into the same action on the same target.
+    ToastManagerTestAccess::clear(tm);
+    const char* ask = "Same spool in Gate 5?";
     int lane_5 = 5;
     int lane_6 = 6;
-    ToastManagerTestAccess::inject_action(tm, ToastSeverity::INFO, "Same spool in Gate 5?",
-                                          action_a, &lane_5);
-
-    CHECK(ToastManagerTestAccess::refresh_action_duplicate(
-        tm, ToastSeverity::INFO, "Same spool in Gate 5?", action_a, &lane_5));
-    // Same words, different question: each keeps its own button.
-    CHECK_FALSE(ToastManagerTestAccess::refresh_action_duplicate(
-        tm, ToastSeverity::INFO, "Same spool in Gate 5?", action_a, &lane_6));
-    CHECK_FALSE(ToastManagerTestAccess::refresh_action_duplicate(
-        tm, ToastSeverity::INFO, "Same spool in Gate 5?", action_b, &lane_5));
-    // A plain toast never absorbs an action toast's message, nor the reverse.
-    CHECK_FALSE(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::INFO,
-                                                          "Same spool in Gate 5?"));
+    ToastManagerTestAccess::inject_action(tm, ToastSeverity::INFO, ask, action_a, &lane_5);
+    const auto folds = [&](void (*action)(void*), void* target) {
+        return ToastManagerTestAccess::refresh_action_duplicate(tm, ToastSeverity::INFO, ask,
+                                                                action, target);
+    };
+    CHECK(folds(action_a, &lane_5));
+    CHECK_FALSE(folds(action_a, &lane_6));
+    CHECK_FALSE(folds(action_b, &lane_5));
+    // A plain toast never absorbs an action toast's message.
+    CHECK_FALSE(ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::INFO, ask));
     ToastManagerTestAccess::clear(tm);
 }
 
-TEST_CASE("Toast dedupe: exiting toasts don't match", "[toast][dedupe]") {
-    auto& tm = ToastManager::instance();
-    ToastManagerTestAccess::clear(tm);
-    ToastManagerTestAccess::inject(tm, ToastSeverity::ERROR, "Jog failed: busy", true);
-
-    CHECK_FALSE(
-        ToastManagerTestAccess::refresh_duplicate(tm, ToastSeverity::ERROR, "Jog failed: busy"));
-    ToastManagerTestAccess::clear(tm);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Toast lifecycle: nested button resolves to its toast",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Toast lifecycle: a button resolves to its toast, a stranger to none",
                  "[toast][lifecycle]") {
     auto& tm = ToastManager::instance();
     ToastManagerTestAccess::clear(tm);
@@ -83,60 +62,25 @@ TEST_CASE_METHOD(LVGLTestFixture, "Toast lifecycle: nested button resolves to it
     lv_obj_t* stack = lv_obj_create(lv_layer_top());
     lv_obj_t* toast = lv_obj_create(stack);
     lv_obj_t* action_btn = lv_obj_create(toast);
+    lv_obj_t* outsider = lv_obj_create(lv_layer_top());
     ToastManagerTestAccess::inject_widget(tm, toast, ToastSeverity::ERROR, "Switched printers");
 
-    auto it = ToastManagerTestAccess::find_owning_toast(tm, action_btn);
-    REQUIRE(it != ToastManagerTestAccess::list_end(tm));
-    CHECK(it->widget == toast);
+    const auto found = [&tm](lv_obj_t* node) {
+        auto it = ToastManagerTestAccess::find_owning_toast(tm, node);
+        return it == ToastManagerTestAccess::list_end(tm) ? nullptr : it->widget;
+    };
+    CHECK(found(action_btn) == toast);
+    CHECK(found(toast) == toast); // the close-button walk starts at the root
+    CHECK(found(outsider) == nullptr);
+    CHECK(found(lv_obj_create(outsider)) == nullptr);
+    CHECK(found(nullptr) == nullptr);
 
-    // The toast root itself resolves too (close-button walk starts there).
-    CHECK(ToastManagerTestAccess::find_owning_toast(tm, toast)->widget == toast);
-
+    // Erased from the list while the widget lives on, as after a printer switch.
     ToastManagerTestAccess::clear(tm);
-    lv_obj_delete(stack);
-}
+    CHECK(found(action_btn) == nullptr);
 
-TEST_CASE_METHOD(LVGLTestFixture, "Toast lifecycle: node outside any toast resolves to end",
-                 "[toast][lifecycle]") {
-    auto& tm = ToastManager::instance();
-    ToastManagerTestAccess::clear(tm);
-
-    lv_obj_t* stack = lv_obj_create(lv_layer_top());
-    lv_obj_t* toast = lv_obj_create(stack);
-    ToastManagerTestAccess::inject_widget(tm, toast, ToastSeverity::ERROR, "msg");
-    lv_obj_t* outsider = lv_obj_create(lv_layer_top());
-    lv_obj_t* outsider_child = lv_obj_create(outsider);
-
-    CHECK(ToastManagerTestAccess::find_owning_toast(tm, outsider) ==
-          ToastManagerTestAccess::list_end(tm));
-    CHECK(ToastManagerTestAccess::find_owning_toast(tm, outsider_child) ==
-          ToastManagerTestAccess::list_end(tm));
-    CHECK(ToastManagerTestAccess::find_owning_toast(tm, nullptr) ==
-          ToastManagerTestAccess::list_end(tm));
-
-    ToastManagerTestAccess::clear(tm);
     lv_obj_delete(stack);
     lv_obj_delete(outsider);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Toast lifecycle: button of an erased toast resolves to end",
-                 "[toast][lifecycle]") {
-    auto& tm = ToastManager::instance();
-    ToastManagerTestAccess::clear(tm);
-
-    lv_obj_t* stack = lv_obj_create(lv_layer_top());
-    lv_obj_t* toast = lv_obj_create(stack);
-    lv_obj_t* action_btn = lv_obj_create(toast);
-    ToastManagerTestAccess::inject_widget(tm, toast, ToastSeverity::ERROR, "msg");
-
-    // The entry is gone from active_ while the widget is still alive — the
-    // printer-switch state. The button must resolve to end(), not into freed
-    // list memory.
-    ToastManagerTestAccess::clear(tm);
-    CHECK(ToastManagerTestAccess::find_owning_toast(tm, action_btn) ==
-          ToastManagerTestAccess::list_end(tm));
-
-    lv_obj_delete(stack);
 }
 
 namespace {

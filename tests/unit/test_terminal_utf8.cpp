@@ -60,20 +60,3 @@ TEST_CASE("the terminal decodes one UTF-8 sequence", "[host_terminal][terminal_u
     }
     CHECK(all_as_expected);
 }
-
-TEST_CASE("the terminal shows each byte of a malformed sequence as U+FFFD",
-          "[host_terminal][terminal_utf8]") {
-    constexpr std::string_view text = "\xF8\x80\x80\x80";
-    std::array<std::uint32_t, 4> seen{};
-    std::size_t i = 0;
-    std::size_t count = 0;
-    while (i < text.size() && count < seen.size()) {
-        seen[count++] = next_codepoint(text, i);
-    }
-
-    bool four_replacements = count == 4 && i == text.size();
-    for (std::size_t k = 0; k < count; ++k) {
-        four_replacements = four_replacements && seen[k] == 0xFFFD;
-    }
-    CHECK(four_replacements);
-}

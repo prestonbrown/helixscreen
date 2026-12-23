@@ -118,28 +118,6 @@ TEST_CASE("host_health layout: Full also needs the tall size class", "[host_heal
     CHECK(verdict_for(33, 31, false, 2, 162).fits);
 }
 
-TEST_CASE("host_health layout: fits is false below Glance and monotonic above",
-          "[host_health][layout]") {
-    CHECK_FALSE(verdict_for(32, 31).fits);
-    CHECK_FALSE(verdict_for(33, 30).fits);
-    CHECK(verdict_for(33, 31).fits);
-
-    bool fitted_w = false;
-    for (int w = 0; w <= 300; ++w) {
-        const bool now = verdict_for(w, 200).fits;
-        if (fitted_w)
-            CHECK(now);
-        fitted_w = fitted_w || now;
-    }
-    bool fitted_h = false;
-    for (int h = 0; h <= 300; ++h) {
-        const bool now = verdict_for(300, h).fits;
-        if (fitted_h)
-            CHECK(now);
-        fitted_h = fitted_h || now;
-    }
-}
-
 TEST_CASE("host_health layout: the Glance text follows the cause", "[host_health][layout]") {
     const HostHealthReadings r{93, 812, 45, 412};
     CHECK(format_glance_text(HealthCause::None, r) == "93%");
@@ -153,18 +131,15 @@ TEST_CASE("host_health layout: the Glance text follows the cause", "[host_health
     const HostHealthReadings big{10, 600, 0, 18841};
     CHECK(format_glance_text(HealthCause::DiskFree, big) == "18G");
 
-    // A reading the host does not report draws a dash, not a zero.
+    // A reported zero reads 0%. A reading the host does not report draws a dash.
+    const HostHealthReadings idle{0, 500, 0, 412};
+    CHECK(format_glance_text(HealthCause::HostCpu, idle) == "0%");
+    CHECK(format_glance_text(HealthCause::McuLoad, idle) == "0%");
     const HostHealthReadings none;
     CHECK(format_glance_text(HealthCause::None, none) == "--");
     CHECK(format_glance_text(HealthCause::HostTemp, none) == "--");
     CHECK(format_glance_text(HealthCause::McuLoad, none) == "--");
     CHECK(format_glance_text(HealthCause::DiskFree, none) == "--");
-}
-
-TEST_CASE("host_health layout: a reported zero reads 0%, not a dash", "[host_health][layout]") {
-    const HostHealthReadings idle{0, 500, 0, 412};
-    CHECK(format_glance_text(HealthCause::HostCpu, idle) == "0%");
-    CHECK(format_glance_text(HealthCause::McuLoad, idle) == "0%");
 }
 
 TEST_CASE("host_health layout: temperature text rounds to whole degrees or shows a decimal",

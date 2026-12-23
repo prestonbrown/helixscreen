@@ -25,7 +25,7 @@ namespace mz = helix::material_zoffset;
 namespace {
 
 /// A printer whose objects list carries the given objects and gcode macros.
-PrinterDiscovery printer_with(std::initializer_list<const char*> macros, bool save_variables) {
+PrinterDiscovery printer_with(const std::vector<const char*>& macros, bool save_variables) {
     json objects = json::array({"gcode_move", "toolhead", "bed_mesh"});
     if (save_variables) {
         objects.push_back("save_variables");
@@ -56,88 +56,98 @@ json vars_frame(const json& vars) {
 // Detection
 
 TEST_CASE("material zoffset: which printers get a row", "[material_zoffset]") {
-    SECTION("a plain printer has none") {
-        auto hw = printer_with({"START_PRINT"}, true);
-        CHECK_FALSE(mz::supported(hw));
-        CHECK(mz::required_status_objects(hw).empty());
-        CHECK_FALSE(mz::write_plan(hw, {}, "PLA", 50).has_value());
-    }
-    SECTION("_START_PRINT_VARS: no save_variables needed, applied by the start macro itself") {
-        auto hw = vars_printer();
-        CHECK(mz::supported(hw));
-        CHECK(mz::write_ready(hw));
-        CHECK_FALSE(mz::reports_application(hw));
-        CHECK(mz::required_status_objects(hw) ==
-              std::vector<std::string>{"gcode_macro _START_PRINT_VARS"});
-    }
-    SECTION("HelixScreen's macro reads save_variables, meshes and its own record") {
-        auto hw = helix_printer();
-        CHECK(mz::supported(hw));
-        CHECK(mz::write_ready(hw));
-        CHECK(mz::reports_application(hw));
-        auto objs = mz::required_status_objects(hw);
-        CHECK(std::find(objs.begin(), objs.end(), "save_variables") != objs.end());
-        CHECK(std::find(objs.begin(), objs.end(), "bed_mesh") != objs.end());
-        CHECK(std::find(objs.begin(), objs.end(), "gcode_macro _HELIX_MATERIAL") != objs.end());
-    }
-    SECTION("HelixScreen's macro without [save_variables] matches but cannot write yet") {
-        auto hw = helix_printer(false);
-        CHECK(mz::supported(hw));
-        CHECK_FALSE(mz::write_ready(hw));
-    }
-    SECTION("both: the start macro's own store wins") {
-        auto hw = printer_with({"_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"}, true);
-        auto plan = mz::write_plan(hw, {}, "PLA", 50);
-        REQUIRE(plan.has_value());
-        CHECK(plan->edits_config_file);
-    }
-    SECTION("firmware that owns the Z offset gets no row") {
-        // ZMOD's macro, and a renaming SET_GCODE_OFFSET wrapper.
-        for (const char* owner : {"SAVE_ZMOD_DATA", "SET_GCODE_OFFSET"}) {
-            CAPTURE(owner);
-            auto hw = printer_with({owner, "_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"}, true);
-            CHECK_FALSE(mz::supported(hw));
-            CHECK(mz::required_status_objects(hw).empty());
+    struct Row {
+        const char* name;
+        std::vector<const char*> macros;
+        bool save_variables;
+        bool supported, write_ready, reports_application;
+        std::vector<std::string> status; // objects it has to subscribe to
+    };
+    const std::vector<std::string> helix{"save_variables", "bed_mesh",
+                                         "gcode_macro _HELIX_MATERIAL"};
+    const std::vector<const char*> helix_macros{"_HELIX_STATE", "HELIX_MATERIAL_OFFSET",
+                                                "_HELIX_MATERIAL"};
+    const Row rows[] = {
+        {"plain", {"START_PRINT"}, true, false, false, false, {}},
+        {"_START_PRINT_VARS",
+         {"START_PRINT", "_START_PRINT_VARS"},
+         false,
+         true,
+         true,
+         false,
+         {"gcode_macro _START_PRINT_VARS"}},
+        {"HelixScreen's macro", helix_macros, true, true, true, true, helix},
+        {"no [save_variables]", helix_macros, false, true, false, true, helix},
+        // Firmware that owns the Z offset: ZMOD's macro, a renaming SET_GCODE_OFFSET wrapper.
+        {"ZMOD",
+         {"SAVE_ZMOD_DATA", "_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"},
+         true,
+         false,
+         false,
+         false,
+         {}},
+        {"wrapper",
+         {"SET_GCODE_OFFSET", "_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"},
+         true,
+         false,
+         false,
+         false,
+         {}},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto hw = printer_with(r.macros, r.save_variables);
+        CHECK(mz::supported(hw) == r.supported);
+        CHECK(mz::write_ready(hw) == r.write_ready);
+        CHECK(mz::reports_application(hw) == r.reports_application);
+        const auto objs = mz::required_status_objects(hw);
+        CHECK(objs.empty() == r.status.empty());
+        for (const auto& wanted : r.status) {
+            CHECK(std::find(objs.begin(), objs.end(), wanted) != objs.end());
+        }
+        if (!r.supported) {
             CHECK_FALSE(mz::write_plan(hw, {}, "PLA", 50).has_value());
             CHECK(mz::start_hint_gcode(hw, "PLA", "a.gcode").empty());
         }
     }
+    // With both stores the start macro's own wins.
+    const auto both = mz::write_plan(
+        printer_with({"_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"}, true), {}, "PLA", 50);
+    REQUIRE(both.has_value());
+    CHECK(both->edits_config_file);
 }
 
 TEST_CASE("material zoffset: each setup step stays until it is done or not needed",
           "[material_zoffset][pa_tuner][material_setup]") {
-    SECTION("the helper call is what HelixScreen's row and a printer with no row need") {
-        CHECK(mz::helper_call_macro(helix_printer()) == "HELIX_MATERIAL_OFFSET");
-        CHECK(mz::helper_call_macro(printer_with({"START_PRINT"}, true)) ==
-              "HELIX_MATERIAL_OFFSET");
-        CHECK(mz::helper_call_macro(vars_printer()).empty());
-        CHECK(mz::helper_call_macro(printer_with({"SAVE_ZMOD_DATA"}, true)).empty());
-    }
-    const std::string helper = "HELIX_MATERIAL_OFFSET";
-    SECTION("installing the macros leaves the PRINT_START and slicer steps up") {
-        const auto before = mz::setup_steps(false, helper, std::nullopt, false);
-        CHECK(before.install);
-        CHECK(before.print_start);
-        CHECK(before.slicer);
-        const auto after = mz::setup_steps(true, helper, false, false);
-        CHECK_FALSE(after.install);
-        CHECK(after.print_start);
-        CHECK(after.slicer);
-    }
-    SECTION("an unread PRINT_START keeps its step; one that calls the helper clears it") {
-        CHECK(mz::setup_steps(true, helper, std::nullopt, false).print_start);
-        const auto done = mz::setup_steps(true, helper, true, false);
-        CHECK_FALSE(done.print_start);
-        CHECK(done.slicer);
-    }
-    SECTION("the slicer step goes once the owner says it is done") {
-        CHECK_FALSE(mz::setup_steps(true, helper, true, true).slicer);
-    }
-    SECTION("a start macro that keeps the table itself needs neither") {
-        const auto vars = mz::setup_steps(true, "", std::nullopt, false);
-        CHECK_FALSE(vars.install);
-        CHECK_FALSE(vars.print_start);
-        CHECK_FALSE(vars.slicer);
+    // The helper call is what HelixScreen's row and a printer with no row need.
+    CHECK(mz::helper_call_macro(helix_printer()) == "HELIX_MATERIAL_OFFSET");
+    CHECK(mz::helper_call_macro(printer_with({"START_PRINT"}, true)) == "HELIX_MATERIAL_OFFSET");
+    CHECK(mz::helper_call_macro(vars_printer()).empty());
+    CHECK(mz::helper_call_macro(printer_with({"SAVE_ZMOD_DATA"}, true)).empty());
+
+    struct Row {
+        const char* name;
+        bool installed;
+        const char* helper;
+        std::optional<bool> start_calls; // unread until PRINT_START was looked at
+        bool slicer_done;
+        bool install, print_start, slicer;
+    };
+    const char* h = "HELIX_MATERIAL_OFFSET";
+    const Row rows[] = {
+        {"nothing yet", false, h, std::nullopt, false, true, true, true},
+        {"installed", true, h, false, false, false, true, true},
+        {"PRINT_START unread", true, h, std::nullopt, false, false, true, true},
+        {"PRINT_START calls it", true, h, true, false, false, false, true},
+        {"slicer done", true, h, true, true, false, false, false},
+        {"start macro keeps the table", true, "", std::nullopt, false, false, false, false},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto steps = mz::setup_steps(r.installed, r.helper, r.start_calls, r.slicer_done);
+        CHECK(steps.install == r.install);
+        CHECK(steps.print_start == r.print_start);
+        CHECK(steps.slicer == r.slicer);
     }
 }
 
@@ -232,6 +242,10 @@ TEST_CASE("material zoffset: which entry a material uses", "[material_zoffset]")
         CHECK(mz::material_key(vars, "PETG-CF") == "petg-cf");
         CHECK_FALSE(mz::material_key(vars, "PLA PRO").has_value());
         CHECK_FALSE(mz::material_key(vars, "PLA:1").has_value());
+        // The macro's probe offset is not a material.
+        CHECK_FALSE(mz::material_key(vars, "PROBE").has_value());
+        CHECK_FALSE(mz::material_key(vars, " probe ").has_value());
+        CHECK(mz::material_key(vars, "PROBE2") == "probe2");
         // The macro's Jinja maps '-', ' ', '+' and '.' to '_'.
         CHECK(mz::material_key(helix, "PETG-CF") == "petg_cf");
         CHECK(mz::material_key(helix, "PLA+") == "pla_");
@@ -368,14 +382,4 @@ TEST_CASE("material zoffset: the material a fresh mesh belongs to", "[material_z
     CHECK(mz::closest_material(list, mz::usual_bed_temp("PLA") - 3) == "PLA");
     CHECK(mz::closest_material(list, mz::usual_bed_temp("ABS") + 10) == "ABS");
     CHECK(mz::closest_material({"NOT-A-MATERIAL"}, 60).empty());
-}
-
-TEST_CASE("material_key: the macro's probe offset is not a material", "[material_zoffset]") {
-    helix::PrinterDiscovery vars;
-    nlohmann::json objects =
-        nlohmann::json::array({"gcode_macro START_PRINT", "gcode_macro _START_PRINT_VARS"});
-    vars.parse_objects(objects);
-    CHECK_FALSE(mz::material_key(vars, "PROBE").has_value());
-    CHECK_FALSE(mz::material_key(vars, " probe ").has_value());
-    CHECK(mz::material_key(vars, "PROBE2") == "probe2");
 }

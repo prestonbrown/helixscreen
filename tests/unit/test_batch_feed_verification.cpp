@@ -96,33 +96,6 @@ struct RecordingFakeClient : helix::test::FakeMoonrakerClient {
 
 } // namespace
 
-TEST_CASE_METHOD(MockBatchFixture, "Mock walks each head to its terminal channel state",
-                 "[ams][batch][mock]") {
-    REQUIRE(backend().load_filament_batch({0, 1}).success());
-    pump_until_idle();
-
-    CHECK(backend().channel_snapshot(0).state == "load_finish");
-    CHECK(backend().channel_snapshot(1).state == "load_finish");
-}
-
-TEST_CASE_METHOD(MockBatchFixture, "Mock can fail a named head", "[ams][batch][mock]") {
-    helix::ScopedEnv fail_slot("HELIX_MOCK_BATCH_FAIL_SLOT", "1");
-    REQUIRE(backend().load_filament_batch({0, 1}).success());
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(backend().channel_snapshot(0).state == "load_finish");
-    CHECK(backend().channel_snapshot(1).state == "load_fail");
-}
-
-TEST_CASE_METHOD(MockBatchFixture, "Mock walks an unload through its heat step",
-                 "[ams][batch][mock]") {
-    REQUIRE(backend().unload_filament_batch({2}).success());
-    pump_until_idle();
-
-    CHECK(backend().channel_snapshot(2).state == "unload_finish");
-    CHECK_FALSE(backend().channel_snapshot(2).filament_detected);
-}
-
 TEST_CASE_METHOD(MockBatchFixture, "A batch advances its cursor as heads finish", "[ams][batch]") {
     REQUIRE(backend().load_filament_batch({0, 1}).success());
     pump_until_idle();
@@ -205,6 +178,12 @@ TEST_CASE_METHOD(MockBatchFixture, "A failed head stops the batch at its cursor"
     CHECK(plan.cursor == 1); // head 0 finished, head 1 did not
     CHECK_FALSE(plan.active);
     CHECK(backend().get_system_info().operation_detail.find("2") != std::string::npos);
+    // Firmware without AUTO_FEEDING_BATCH has no interlock to clear, so the recovery
+    // must not send the macro.
+    const auto& history = mock_client.gcode_script_history();
+    CHECK(std::none_of(history.begin(), history.end(), [](const std::string& line) {
+        return line.find("AUTO_FEEDING_BATCH") != std::string::npos;
+    }));
 }
 
 TEST_CASE_METHOD(MockBatchFixture, "A failed head ends the firmware batch", "[ams][batch]") {
@@ -272,21 +251,6 @@ TEST_CASE_METHOD(MockBatchFixture, "A stale batch RPC failure leaves the interlo
     CHECK(std::count(history.begin(), history.end(), "AUTO_FEEDING_BATCH ACTION=END") == 1);
 }
 
-TEST_CASE_METHOD(MockBatchFixture, "Without the macro nothing extra is sent", "[ams][batch]") {
-    helix::SnapmakerTestAccess::set_use_batch_macro(backend(), false);
-    helix::ScopedEnv fail_slot("HELIX_MOCK_BATCH_FAIL_SLOT", "0");
-    REQUIRE(backend().load_filament_batch({0}).success());
-    // Fail case: single drain, same reason as above.
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Firmware without AUTO_FEEDING_BATCH has no interlock to clear, so the
-    // recovery must not invent the macro out of thin air.
-    const auto& history = mock_client.gcode_script_history();
-    CHECK(std::none_of(history.begin(), history.end(), [](const std::string& line) {
-        return line.find("AUTO_FEEDING_BATCH") != std::string::npos;
-    }));
-}
-
 TEST_CASE_METHOD(MockBatchFixture, "The AUTO_FEEDING_BATCH shape advances the cursor too",
                  "[ams][batch]") {
     // Discovery never runs in a unit test, so the capability cache starts
@@ -308,156 +272,103 @@ TEST_CASE_METHOD(MockBatchFixture, "The AUTO_FEEDING_BATCH shape advances the cu
 }
 
 TEST_CASE("A stranded batch interlock is cleared at connect", "[ams][batch]") {
-    RecordingFakeClient client;
-    auto status = nlohmann::json::parse(
-        R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true,"extruder0_temp":0,
-            "extruder1_temp":0,"extruder2_temp":0,"extruder3_temp":0},
-            "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})");
-    status.update(settled_feeds());
-
-    helix::batch_feeding::reconcile_on_connect(client, status, "gcode_macro AUTO_FEEDING_BATCH");
-
-    CHECK(client.sent_contains("AUTO_FEEDING_BATCH ACTION=END"));
-}
-
-TEST_CASE("A batch another client is running is left alone at connect", "[ams][batch]") {
-    // Fluidd or a phone app running AUTO_FEEDING_BATCH leaves print_stats
-    // standby and this process holds no plan, so every other guard reads idle.
-    RecordingFakeClient client;
-    nlohmann::json status = {
-        {"gcode_macro AUTO_FEEDING_BATCH", {{"doing", true}}},
-        {"print_stats", {{"state", "standby"}}},
-        {"virtual_sdcard", {{"is_active", false}}},
+    struct Row {
+        const char* name;
+        const char* object;
+        const char* status;
     };
-    status.update(settled_feeds());
-    status["filament_feed right"]["extruder3"]["channel_state"] = "load_feeding";
-
-    helix::batch_feeding::reconcile_on_connect(client, status, "gcode_macro AUTO_FEEDING_BATCH");
-
-    CHECK(client.sent_gcode.empty());
-}
-
-TEST_CASE("A snapshot without feed channels cannot vouch for an idle feeder", "[ams][batch]") {
-    RecordingFakeClient client;
-    const nlohmann::json status = {
-        {"gcode_macro AUTO_FEEDING_BATCH", {{"doing", true}}},
-        {"print_stats", {{"state", "standby"}}},
-        {"virtual_sdcard", {{"is_active", false}}},
+    const Row rows[] = {
+        {"idle", "gcode_macro AUTO_FEEDING_BATCH",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true,"extruder0_temp":0,
+             "extruder1_temp":0,"extruder2_temp":0,"extruder3_temp":0},
+             "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})"},
+        // virtual_sdcard is a second veto and is absent on some setups.
+        {"null virtual_sdcard", "gcode_macro AUTO_FEEDING_BATCH",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true},
+             "print_stats":{"state":"standby"},"virtual_sdcard":null})"},
+        // Klipper keeps the config's case in status object keys.
+        {"lowercase object key", "gcode_macro auto_feeding_batch",
+         R"({"gcode_macro auto_feeding_batch":{"doing":true},
+             "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})"},
     };
-
-    helix::batch_feeding::reconcile_on_connect(client, status, "gcode_macro AUTO_FEEDING_BATCH");
-
-    CHECK(client.sent_gcode.empty());
-}
-
-TEST_CASE("A batch interlock during a print is left alone", "[ams][batch]") {
-    RecordingFakeClient client;
-    const auto status = nlohmann::json::parse(
-        R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true},
-            "print_stats":{"state":"printing"},"virtual_sdcard":{"is_active":true}})");
-
-    helix::batch_feeding::reconcile_on_connect(client, status, "gcode_macro AUTO_FEEDING_BATCH");
-
-    CHECK_FALSE(client.sent_contains("AUTO_FEEDING_BATCH"));
-}
-
-TEST_CASE("This session's own live batch is left alone", "[ams][batch]") {
-    // A filament batch never leaves print_stats standby, so a mid-batch
-    // reconnect lands here with every print guard reading idle — exactly the
-    // shape that clears a stranded interlock. Only the caller's "this process
-    // dispatched a live batch" vouches for the interlock.
-    RecordingFakeClient client;
-    const nlohmann::json status = {
-        {"gcode_macro AUTO_FEEDING_BATCH", {{"doing", true}}},
-        {"print_stats", {{"state", "standby"}}},
-        {"virtual_sdcard", {{"is_active", false}}},
-    };
-
-    helix::batch_feeding::reconcile_on_connect(client, status, "gcode_macro AUTO_FEEDING_BATCH",
-                                               /*local_batch_active=*/true);
-
-    CHECK(client.sent_gcode.empty());
-}
-
-TEST_CASE("No doing variable in the payload is a no-op", "[ams][batch]") {
-    RecordingFakeClient client;
-    const auto status = nlohmann::json::parse(
-        R"({"print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})");
-
-    helix::batch_feeding::reconcile_on_connect(client, status, "gcode_macro AUTO_FEEDING_BATCH");
-
-    CHECK(client.sent_gcode.empty());
-}
-
-TEST_CASE("A non-bool doing variable is a no-op that does not throw", "[ams][batch]") {
-    // `doing` is a save-variable: nothing pins its JSON type across firmware
-    // versions, and .value("doing", false) throws type_error.302 on any
-    // non-bool, unwinding through the subscribe response callback.
-    for (const auto& doing : {nlohmann::json(1), nlohmann::json("1"), nlohmann::json(nullptr)}) {
+    for (const Row& row : rows) {
+        INFO(row.name);
         RecordingFakeClient client;
-        const nlohmann::json status = {
-            {"gcode_macro AUTO_FEEDING_BATCH", {{"doing", doing}}},
-            {"print_stats", {{"state", "standby"}}},
-            {"virtual_sdcard", {{"is_active", false}}},
-        };
+        auto status = nlohmann::json::parse(row.status);
+        status.update(settled_feeds());
 
-        REQUIRE_NOTHROW(helix::batch_feeding::reconcile_on_connect(
-            client, status, "gcode_macro AUTO_FEEDING_BATCH"));
+        REQUIRE_NOTHROW(helix::batch_feeding::reconcile_on_connect(client, status, row.object));
 
-        CHECK(client.sent_gcode.empty());
+        CHECK(client.sent_contains("AUTO_FEEDING_BATCH ACTION=END"));
     }
 }
 
-TEST_CASE("An unreadable print state leaves the interlock alone", "[ams][batch]") {
-    // Klipper publishes an object as null until its first get_status has run,
-    // and chained .value() on a null throws rather than yielding the default.
-    // An unconfirmable print state must read as "cannot confirm" and send
-    // nothing: a stranded interlock is recoverable, ending a live batch is not.
-    for (const auto& print_stats :
-         {nlohmann::json(nullptr), nlohmann::json(7), nlohmann::json{{"state", 3}}}) {
+// A stranded interlock is recoverable and ending a live batch is not, so anything that
+// cannot be confirmed idle sends nothing.
+TEST_CASE("A connect snapshot that cannot be confirmed idle sends nothing", "[ams][batch]") {
+    enum class Feeds { Absent, Settled, OneFeeding };
+    struct Row {
+        const char* name;
+        const char* status;
+        Feeds feeds;
+        bool local_batch;
+    };
+    constexpr const char* kIdle = R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true},
+        "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})";
+    const Row rows[] = {
+        // Fluidd or a phone app running the batch leaves print_stats standby.
+        {"another client's batch", kIdle, Feeds::OneFeeding, false},
+        {"no feed channels", kIdle, Feeds::Absent, false},
+        // A mid-batch reconnect reads idle everywhere; only the local flag vouches.
+        {"this session's own batch", kIdle, Feeds::Settled, true},
+        {"printing",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true},
+             "print_stats":{"state":"printing"},"virtual_sdcard":{"is_active":true}})",
+         Feeds::Settled, false},
+        {"no doing variable",
+         R"({"print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})",
+         Feeds::Settled, false},
+        // `doing` is a save-variable: nothing pins its JSON type.
+        {"doing is 1",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":1},
+             "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})",
+         Feeds::Settled, false},
+        {"doing is a string",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":"1"},
+             "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})",
+         Feeds::Settled, false},
+        {"doing is null",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":null},
+             "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})",
+         Feeds::Settled, false},
+        // Klipper publishes an object as null until its first get_status has run.
+        {"print_stats null",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true},
+             "print_stats":null,"virtual_sdcard":{"is_active":false}})",
+         Feeds::Settled, false},
+        {"print_stats a number",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true},
+             "print_stats":7,"virtual_sdcard":{"is_active":false}})",
+         Feeds::Settled, false},
+        {"print state a number",
+         R"({"gcode_macro AUTO_FEEDING_BATCH":{"doing":true},
+             "print_stats":{"state":3},"virtual_sdcard":{"is_active":false}})",
+         Feeds::Settled, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
         RecordingFakeClient client;
-        const nlohmann::json status = {
-            {"gcode_macro AUTO_FEEDING_BATCH", {{"doing", true}}},
-            {"print_stats", print_stats},
-            {"virtual_sdcard", {{"is_active", false}}},
-        };
+        auto status = nlohmann::json::parse(row.status);
+        if (row.feeds != Feeds::Absent) {
+            status.update(settled_feeds());
+        }
+        if (row.feeds == Feeds::OneFeeding) {
+            status["filament_feed right"]["extruder3"]["channel_state"] = "load_feeding";
+        }
 
         REQUIRE_NOTHROW(helix::batch_feeding::reconcile_on_connect(
-            client, status, "gcode_macro AUTO_FEEDING_BATCH"));
+            client, status, "gcode_macro AUTO_FEEDING_BATCH", row.local_batch));
 
         CHECK(client.sent_gcode.empty());
     }
-}
-
-TEST_CASE("A null virtual_sdcard does not stop an otherwise idle cleanup", "[ams][batch]") {
-    // print_stats is the authoritative state; virtual_sdcard is a second veto
-    // and is absent on some setups, so an unreadable one must not throw and
-    // must not suppress the cleanup a confirmed-idle print state allows.
-    RecordingFakeClient client;
-    nlohmann::json status = {
-        {"gcode_macro AUTO_FEEDING_BATCH", {{"doing", true}}},
-        {"print_stats", {{"state", "standby"}}},
-        {"virtual_sdcard", nullptr},
-    };
-    status.update(settled_feeds());
-
-    REQUIRE_NOTHROW(helix::batch_feeding::reconcile_on_connect(client, status,
-                                                               "gcode_macro AUTO_FEEDING_BATCH"));
-
-    CHECK(client.sent_contains("AUTO_FEEDING_BATCH ACTION=END"));
-}
-
-TEST_CASE("The reconcile reads the macro under the config-case object key", "[ams][batch]") {
-    // Klipper preserves the config's case in status object keys, so a printer
-    // with [gcode_macro auto_feeding_batch] publishes its state under the
-    // lowercase spelling the discovery hands us.
-    RecordingFakeClient client;
-    auto status = nlohmann::json::parse(
-        R"({"gcode_macro auto_feeding_batch":{"doing":true},
-            "print_stats":{"state":"standby"},"virtual_sdcard":{"is_active":false}})");
-    status.update(settled_feeds());
-
-    helix::batch_feeding::reconcile_on_connect(client, status, "gcode_macro auto_feeding_batch");
-
-    CHECK(client.sent_contains("AUTO_FEEDING_BATCH ACTION=END"));
 }

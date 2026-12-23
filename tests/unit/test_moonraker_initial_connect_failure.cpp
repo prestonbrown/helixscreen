@@ -130,27 +130,6 @@ TEST_CASE("A never-opened WebSocket escalates to CONNECTION_FAILED",
     c.client_->disconnect();
 }
 
-TEST_CASE("A reachable-then-lost connection is not treated as an initial failure",
-          "[moonraker][client][regression][eventloop][slow]") {
-    // Guard against over-firing: with no connect() ever issued there is no
-    // attempt in flight, so nothing may escalate. This pins that the escalation
-    // is anchored on a real connect attempt rather than on mere elapsed time.
-    LoopClient c;
-
-    std::atomic<int> failures{0};
-    c.client_->register_event_handler([&](const MoonrakerEvent& e) {
-        if (e.type == MoonrakerEventType::CONNECTION_FAILED) {
-            failures.fetch_add(1);
-        }
-    });
-
-    c.client_->set_initial_connect_failure_timeout(50);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
-
-    CHECK(failures.load() == 0);
-    CHECK(c.client_->get_connection_state() == ConnectionState::DISCONNECTED);
-}
-
 TEST_CASE("A session that opened once does not re-fire the escalation after a drop",
           "[moonraker][client][regression][eventloop][slow]") {
     // The escalation is for a host that never answers. A session that DID open

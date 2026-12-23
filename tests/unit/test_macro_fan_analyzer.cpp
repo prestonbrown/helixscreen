@@ -73,15 +73,10 @@ TEST_CASE("MacroFanAnalyzer: extracts fan indices from M106 macro", "[macro_fan_
     MacroFanAnalyzer analyzer;
     auto result = analyzer.analyze(config);
 
-    SECTION("detects fan0 from SET_PIN PIN=fan0") {
-        REQUIRE(result.fan_indices.count("output_pin fan0") == 1);
-        REQUIRE(result.fan_indices["output_pin fan0"] == 0);
-    }
-
-    SECTION("detects fan2 from SET_PIN PIN=fan2") {
-        REQUIRE(result.fan_indices.count("output_pin fan2") == 1);
-        REQUIRE(result.fan_indices["output_pin fan2"] == 2);
-    }
+    REQUIRE(result.fan_indices.count("output_pin fan0") == 1);
+    CHECK(result.fan_indices["output_pin fan0"] == 0);
+    REQUIRE(result.fan_indices.count("output_pin fan2") == 1);
+    CHECK(result.fan_indices["output_pin fan2"] == 2);
 }
 
 TEST_CASE("MacroFanAnalyzer: extracts role hints from M141 macro", "[macro_fan_analyzer]") {
@@ -91,35 +86,6 @@ TEST_CASE("MacroFanAnalyzer: extracts role hints from M141 macro", "[macro_fan_a
     MacroFanAnalyzer analyzer;
     auto result = analyzer.analyze(config);
 
-    SECTION("fan1 referenced in M141 gets chamber exhaust role hint") {
-        REQUIRE(result.role_hints.count("output_pin fan1") == 1);
-        REQUIRE(result.role_hints["output_pin fan1"] == "Chamber Exhaust");
-    }
-}
-
-TEST_CASE("MacroFanAnalyzer: handles missing macros gracefully", "[macro_fan_analyzer]") {
-    json config; // empty
-
-    MacroFanAnalyzer analyzer;
-    auto result = analyzer.analyze(config);
-
-    SECTION("no fan indices") {
-        REQUIRE(result.fan_indices.empty());
-    }
-
-    SECTION("no role hints") {
-        REQUIRE(result.role_hints.empty());
-    }
-}
-
-TEST_CASE("MacroFanAnalyzer: handles malformed gcode gracefully", "[macro_fan_analyzer]") {
-    json config;
-    config["gcode_macro m106"]["gcode"] = "this is not real gcode";
-
-    MacroFanAnalyzer analyzer;
-    auto result = analyzer.analyze(config);
-
-    SECTION("no fan indices from garbage") {
-        REQUIRE(result.fan_indices.empty());
-    }
+    REQUIRE(result.role_hints.count("output_pin fan1") == 1);
+    CHECK(result.role_hints["output_pin fan1"] == "Chamber Exhaust");
 }

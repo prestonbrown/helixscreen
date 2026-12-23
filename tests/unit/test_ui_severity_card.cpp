@@ -3,11 +3,7 @@
 
 /**
  * @file test_ui_severity_card.cpp
- * @brief Unit tests for ui_severity_card.cpp - Reactive severity card widget
- *
- * Tests cover:
- * - Severity card border color matches shared style from ThemeManager
- * - Severity card border color updates reactively when theme changes
+ * @brief Severity card and row widgets: theme-driven borders and per-severity icons.
  */
 
 #include "ui_nav_manager.h"
@@ -28,10 +24,6 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
-
-// Reactive severity card: severity_card widgets update their border color when the
-// theme changes. They use shared styles from ThemeManager, which update in place
-// when the theme mode changes.
 
 static ThemePalette make_base_test_palette() {
     ThemePalette p = {};
@@ -54,176 +46,49 @@ static ThemePalette make_base_test_palette() {
     return p;
 }
 
-// Helper to create a test palette with a specific warning color
-static ThemePalette make_test_palette_with_warning(lv_color_t warning_color) {
-    ThemePalette p = {};
-    p.screen_bg = lv_color_hex(0x121212);
-    p.overlay_bg = lv_color_hex(0x1E1E1E);
-    p.card_bg = lv_color_hex(0x2D2D2D);
-    p.elevated_bg = lv_color_hex(0x424242);
-    p.border = lv_color_hex(0x424242);
-    p.text = lv_color_hex(0xE0E0E0);
-    p.text_muted = lv_color_hex(0xB0B0B0);
-    p.text_subtle = lv_color_hex(0x757575);
-    p.primary = lv_color_hex(0xFF5722);
-    p.secondary = lv_color_hex(0xFF8A65);
-    p.tertiary = lv_color_hex(0xFFAB91);
-    p.info = lv_color_hex(0x42A5F5);
-    p.success = lv_color_hex(0x66BB6A);
-    p.warning = warning_color;
-    p.danger = lv_color_hex(0xEF5350);
-    p.focus = lv_color_hex(0x4FC3F7);
-    return p;
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_severity_card: border color matches shared severity style",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ui_severity_card: each severity's border follows the theme palette",
                  "[reactive-severity][reactive]") {
-    const char* attrs[] = {"severity", "info", nullptr};
-    lv_obj_t* card = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs));
-    REQUIRE(card != nullptr);
+    struct Card {
+        const char* severity;
+        StyleRole role;
+        uint32_t themed;
+        lv_obj_t* obj = nullptr;
+    };
+    Card cards[] = {{"info", StyleRole::SeverityInfo, 0x0000FF},
+                    {"warning", StyleRole::SeverityWarning, 0xFFFF00},
+                    {"error", StyleRole::SeverityDanger, 0xFF0000},
+                    {"success", StyleRole::SeveritySuccess, 0x00FF00}};
+    for (auto& card : cards) {
+        CAPTURE(card.severity);
+        const char* attrs[] = {"severity", card.severity, nullptr};
+        card.obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs));
+        REQUIRE(card.obj != nullptr);
 
-    lv_color_t card_border_color = lv_obj_get_style_border_color(card, LV_PART_MAIN);
-
-    lv_style_t* severity_style = ThemeManager::instance().get_style(StyleRole::SeverityInfo);
-    REQUIRE(severity_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(severity_style, LV_STYLE_BORDER_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(card_border_color, value.color));
-
-    lv_obj_delete(card);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_severity_card: border color updates on theme change",
-                 "[reactive-severity][reactive]") {
-    const char* attrs[] = {"severity", "warning", nullptr};
-    lv_obj_t* card = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs));
-    REQUIRE(card != nullptr);
-
-    lv_color_t before = lv_obj_get_style_border_color(card, LV_PART_MAIN);
-
-    uint32_t before_rgb = lv_color_to_u32(before) & 0x00FFFFFF;
-    INFO("Initial severity card border color: 0x" << std::hex << before_rgb);
-
-    // A different warning color (bright magenta) makes the change visible.
-    ThemePalette dark_palette = make_test_palette_with_warning(lv_color_hex(0xFF00FF));
-    dark_palette.border_radius = 8;
-    dark_palette.border_opacity = 100;
-    auto& tm = ThemeManager::instance();
-    tm.preview_palette(dark_palette);
-
-    lv_obj_report_style_change(nullptr);
-
-    lv_color_t after = lv_obj_get_style_border_color(card, LV_PART_MAIN);
-
-    uint32_t after_rgb = lv_color_to_u32(after) & 0x00FFFFFF;
-    INFO("After theme change severity card border color: 0x" << std::hex << after_rgb);
+        lv_style_t* shared = ThemeManager::instance().get_style(card.role);
+        REQUIRE(shared != nullptr);
+        lv_style_value_t value;
+        REQUIRE(lv_style_get_prop(shared, LV_STYLE_BORDER_COLOR, &value) == LV_STYLE_RES_FOUND);
+        CHECK(lv_color_eq(lv_obj_get_style_border_color(card.obj, LV_PART_MAIN), value.color));
+    }
 
     // An inline style would not follow the theme; only the shared style does.
-    REQUIRE_FALSE(lv_color_eq(before, after));
-
-    lv_obj_delete(card);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ui_severity_card: style matches shared style after theme change",
-                 "[reactive-severity][reactive]") {
-    const char* attrs[] = {"severity", "error", nullptr};
-    lv_obj_t* card = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs));
-    REQUIRE(card != nullptr);
-
-    // error maps to the danger style
-    lv_style_t* shared_style = ThemeManager::instance().get_style(StyleRole::SeverityDanger);
-    REQUIRE(shared_style != nullptr);
-
-    ThemePalette dark_palette = make_base_test_palette();
-    dark_palette.danger = lv_color_hex(0xFF1493); // HOT PINK
-    dark_palette.border_radius = 8;
-    dark_palette.border_opacity = 100;
-    auto& tm = ThemeManager::instance();
-    tm.preview_palette(dark_palette);
+    ThemePalette palette = make_base_test_palette();
+    palette.info = lv_color_hex(0x0000FF);
+    palette.warning = lv_color_hex(0xFFFF00);
+    palette.danger = lv_color_hex(0xFF0000);
+    palette.success = lv_color_hex(0x00FF00);
+    palette.border_radius = 8;
+    palette.border_opacity = 100;
+    ThemeManager::instance().preview_palette(palette);
     lv_obj_report_style_change(nullptr);
 
-    lv_style_value_t style_value;
-    lv_style_res_t res = lv_style_get_prop(shared_style, LV_STYLE_BORDER_COLOR, &style_value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    lv_color_t card_color = lv_obj_get_style_border_color(card, LV_PART_MAIN);
-
-    uint32_t style_rgb = lv_color_to_u32(style_value.color) & 0x00FFFFFF;
-    uint32_t card_rgb = lv_color_to_u32(card_color) & 0x00FFFFFF;
-    INFO("Shared style border_color: 0x" << std::hex << style_rgb);
-    INFO("Severity card actual border_color: 0x" << std::hex << card_rgb);
-
-    // The card uses the shared style, so it carries the updated color.
-    REQUIRE(lv_color_eq(card_color, style_value.color));
-
-    lv_obj_delete(card);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ui_severity_card: multiple cards update together on theme change",
-                 "[reactive-severity][reactive]") {
-    const char* attrs_info[] = {"severity", "info", nullptr};
-    const char* attrs_warning[] = {"severity", "warning", nullptr};
-    const char* attrs_error[] = {"severity", "error", nullptr};
-    const char* attrs_success[] = {"severity", "success", nullptr};
-
-    lv_obj_t* card_info =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs_info));
-    lv_obj_t* card_warning =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs_warning));
-    lv_obj_t* card_error =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs_error));
-    lv_obj_t* card_success =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "severity_card", attrs_success));
-
-    REQUIRE(card_info != nullptr);
-    REQUIRE(card_warning != nullptr);
-    REQUIRE(card_error != nullptr);
-    REQUIRE(card_success != nullptr);
-
-    lv_color_t before_info = lv_obj_get_style_border_color(card_info, LV_PART_MAIN);
-    lv_color_t before_warning = lv_obj_get_style_border_color(card_warning, LV_PART_MAIN);
-    lv_color_t before_error = lv_obj_get_style_border_color(card_error, LV_PART_MAIN);
-    lv_color_t before_success = lv_obj_get_style_border_color(card_success, LV_PART_MAIN);
-
-    // Every semantic color changes.
-    ThemePalette dark_palette = make_base_test_palette();
-    dark_palette.success = lv_color_hex(0x00FF00); // BRIGHT GREEN
-    dark_palette.warning = lv_color_hex(0xFFFF00); // BRIGHT YELLOW
-    dark_palette.danger = lv_color_hex(0xFF0000);  // PURE RED
-    dark_palette.info = lv_color_hex(0x0000FF);    // PURE BLUE
-    dark_palette.border_radius = 8;
-    dark_palette.border_opacity = 100;
-    auto& tm = ThemeManager::instance();
-    tm.preview_palette(dark_palette);
-    lv_obj_report_style_change(nullptr);
-
-    lv_color_t after_info = lv_obj_get_style_border_color(card_info, LV_PART_MAIN);
-    lv_color_t after_warning = lv_obj_get_style_border_color(card_warning, LV_PART_MAIN);
-    lv_color_t after_error = lv_obj_get_style_border_color(card_error, LV_PART_MAIN);
-    lv_color_t after_success = lv_obj_get_style_border_color(card_success, LV_PART_MAIN);
-
-    // Every card follows the theme.
-    REQUIRE_FALSE(lv_color_eq(before_info, after_info));
-    REQUIRE_FALSE(lv_color_eq(before_warning, after_warning));
-    REQUIRE_FALSE(lv_color_eq(before_error, after_error));
-    REQUIRE_FALSE(lv_color_eq(before_success, after_success));
-
-    // Each severity keeps a distinct color.
-    REQUIRE_FALSE(lv_color_eq(after_info, after_warning));
-    REQUIRE_FALSE(lv_color_eq(after_info, after_error));
-    REQUIRE_FALSE(lv_color_eq(after_info, after_success));
-    REQUIRE_FALSE(lv_color_eq(after_warning, after_error));
-    REQUIRE_FALSE(lv_color_eq(after_warning, after_success));
-    REQUIRE_FALSE(lv_color_eq(after_error, after_success));
-
-    lv_obj_delete(card_info);
-    lv_obj_delete(card_warning);
-    lv_obj_delete(card_error);
-    lv_obj_delete(card_success);
+    for (const auto& card : cards) {
+        CAPTURE(card.severity);
+        CHECK(lv_color_eq(lv_obj_get_style_border_color(card.obj, LV_PART_MAIN),
+                          lv_color_hex(card.themed)));
+        lv_obj_delete(card.obj);
+    }
 }
 
 // Severity Icon Selection
@@ -260,21 +125,6 @@ static std::string visible_icon_name(lv_obj_t* row) {
     return found;
 }
 
-/// Glyphs of the warning and error icons on @p warning_row and @p error_row.
-static void require_distinct_critical_glyphs(lv_obj_t* warning_row, lv_obj_t* error_row) {
-    lv_obj_t* warning_icon = lv_obj_find_by_name(warning_row, "icon_warning");
-    lv_obj_t* error_icon = lv_obj_find_by_name(error_row, "icon_error");
-    REQUIRE(warning_icon != nullptr);
-    REQUIRE(error_icon != nullptr);
-
-    std::string warning_glyph = lv_label_get_text(warning_icon);
-    std::string error_glyph = lv_label_get_text(error_icon);
-
-    REQUIRE_FALSE(warning_glyph.empty());
-    REQUIRE_FALSE(error_glyph.empty());
-    REQUIRE(warning_glyph != error_glyph);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "ui_severity_card: finalize unhides one icon per severity",
                  "[reactive-severity][hardware]") {
     struct Expectation {
@@ -286,29 +136,25 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ui_severity_card: finalize unhides one icon
                                  {"error", "icon_error"},
                                  {"success", "icon_success"}};
 
+    std::string warning_glyph;
+    std::string error_glyph;
     for (const auto& c : cases) {
         INFO("severity=" << c.severity);
         lv_obj_t* row = make_severity_row(test_screen(), c.severity);
         REQUIRE(row != nullptr);
 
         REQUIRE(visible_icon_name(row) == c.icon_name);
+        const std::string glyph = lv_label_get_text(lv_obj_find_by_name(row, c.icon_name));
+        REQUIRE_FALSE(glyph.empty());
+        if (std::string(c.severity) == "warning") {
+            warning_glyph = glyph;
+        } else if (std::string(c.severity) == "error") {
+            error_glyph = glyph;
+        }
 
         lv_obj_delete(row);
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ui_severity_card: critical and warning rows use distinct glyphs",
-                 "[reactive-severity][hardware]") {
-    lv_obj_t* warning_row = make_severity_row(test_screen(), "warning");
-    lv_obj_t* error_row = make_severity_row(test_screen(), "error");
-    REQUIRE(warning_row != nullptr);
-    REQUIRE(error_row != nullptr);
-
-    require_distinct_critical_glyphs(warning_row, error_row);
-
-    lv_obj_delete(warning_row);
-    lv_obj_delete(error_row);
+    CHECK(warning_glyph != error_glyph);
 }
 
 // notification_history_item: the same four-icon column, bound to a subject
@@ -387,17 +233,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(visible_icon_name(bound.row) == "icon_error");
     CHECK(lv_color_eq(lv_obj_get_style_border_color(bound.row, LV_PART_MAIN),
                       theme_manager_get_color("danger")));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "notification_history_item: critical and warning rows use distinct glyphs",
-                 "[reactive-severity][notification_history]") {
-    BoundHistoryRow warning(test_screen(), 2);
-    BoundHistoryRow error(test_screen(), 3);
-    REQUIRE(warning.row != nullptr);
-    REQUIRE(error.row != nullptr);
-
-    require_distinct_critical_glyphs(warning.row, error.row);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

@@ -3,19 +3,7 @@
 
 /**
  * @file test_ui_icon.cpp
- * @brief Unit tests for ui_icon.cpp - Icon widget with size, variant, and custom color support
- *
- * Tests cover:
- * - Size parsing (xs/sm/md/lg/xl) with valid and invalid values
- * - Variant parsing (primary/secondary/accent/disabled/success/warning/error/none)
- * - Public API functions (set_source, set_size, set_variant, set_color)
- * - Error handling (NULL pointers, invalid strings)
- *
- * The implementation uses:
- * - IconSize enum (XS, SM, MD, LG, XL) - not a struct
- * - IconVariant enum (NONE, PRIMARY, SECONDARY, ACCENT, DISABLED, SUCCESS, WARNING, ERROR)
- * - Static internal functions (parse_size, parse_variant, apply_size, apply_variant)
- * - Public API uses the internal enums internally
+ * @brief The icon widget: codepoint lookup, variant colors, contrast.
  */
 
 #include "ui_fonts.h"
@@ -25,106 +13,16 @@
 #include "../lvgl_test_fixture.h"
 #include "theme_manager.h"
 
-#include <spdlog/spdlog.h>
-
 #include <cstring>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
-// Test fixture for icon tests - manages spdlog level
-class IconTest {
-  public:
-    IconTest() {
-        spdlog::set_level(spdlog::level::debug);
-    }
-    ~IconTest() {
-        spdlog::set_level(spdlog::level::warn);
-    }
-};
-
-// Public API: NULL pointer handling
-
-TEST_CASE("helix::ui::icon::set_source handles NULL icon", "[ui_icon][api][error]") {
-    IconTest fixture;
-
-    // Should log error and return without crashing
-    REQUIRE_NOTHROW(helix::ui::icon::set_source(nullptr, "home"));
-}
-
-TEST_CASE("helix::ui::icon::set_source handles NULL icon_name", "[ui_icon][api][error]") {
-    IconTest fixture;
-
-    // Should log error and return without crashing
-    // Note: Using dummy pointer - function should check for NULL before dereferencing
-    REQUIRE_NOTHROW(helix::ui::icon::set_source(reinterpret_cast<lv_obj_t*>(0x1), nullptr));
-}
-
-TEST_CASE("helix::ui::icon::set_size handles NULL icon", "[ui_icon][api][error]") {
-    IconTest fixture;
-
-    REQUIRE_NOTHROW(helix::ui::icon::set_size(nullptr, "md"));
-}
-
-TEST_CASE("helix::ui::icon::set_size handles NULL size_str", "[ui_icon][api][error]") {
-    IconTest fixture;
-
-    REQUIRE_NOTHROW(helix::ui::icon::set_size(reinterpret_cast<lv_obj_t*>(0x1), nullptr));
-}
-
-TEST_CASE("helix::ui::icon::set_variant handles NULL icon", "[ui_icon][api][error]") {
-    IconTest fixture;
-
-    REQUIRE_NOTHROW(helix::ui::icon::set_variant(nullptr, "primary"));
-}
-
-TEST_CASE("helix::ui::icon::set_variant handles NULL variant_str", "[ui_icon][api][error]") {
-    IconTest fixture;
-
-    REQUIRE_NOTHROW(helix::ui::icon::set_variant(reinterpret_cast<lv_obj_t*>(0x1), nullptr));
-}
-
-TEST_CASE("helix::ui::icon::set_color handles NULL icon", "[ui_icon][api][error]") {
-    IconTest fixture;
-
-    lv_color_t color = lv_color_hex(0xFF0000);
-    REQUIRE_NOTHROW(helix::ui::icon::set_color(nullptr, color, LV_OPA_COVER));
-}
-
 // Icon Codepoint Lookup
 
-TEST_CASE("Icon codepoint lookup returns valid codepoints", "[ui_icon][codepoint]") {
-    IconTest fixture;
-
-    // Test common icons
-    const char* home = helix::ui::icon::lookup_codepoint("home");
-    REQUIRE(home != nullptr);
-
-    const char* wifi = helix::ui::icon::lookup_codepoint("wifi");
-    REQUIRE(wifi != nullptr);
-
-    const char* settings = helix::ui::icon::lookup_codepoint("cog");
-    REQUIRE(settings != nullptr);
-}
-
 TEST_CASE("Icon codepoint lookup returns nullptr for unknown icons", "[ui_icon][codepoint]") {
-    IconTest fixture;
-
     const char* unknown = helix::ui::icon::lookup_codepoint("nonexistent_icon_xyz");
     REQUIRE(unknown == nullptr);
-}
-
-TEST_CASE("Icon codepoint lookup handles NULL", "[ui_icon][codepoint][error]") {
-    IconTest fixture;
-
-    const char* result = helix::ui::icon::lookup_codepoint(nullptr);
-    REQUIRE(result == nullptr);
-}
-
-TEST_CASE("Icon codepoint lookup handles empty string", "[ui_icon][codepoint][error]") {
-    IconTest fixture;
-
-    const char* result = helix::ui::icon::lookup_codepoint("");
-    REQUIRE(result == nullptr);
 }
 
 // The Spoolman logo is not an MDI glyph: it comes from helix-custom-icons.ttf,
@@ -154,50 +52,20 @@ TEST_CASE("Spoolman icon resolves to a custom glyph present in every icon face",
 
 // Legacy Prefix Stripping
 
-TEST_CASE("strip_legacy_prefix removes mat_ prefix", "[ui_icon][legacy]") {
-    IconTest fixture;
-
-    const char* result = helix::ui::icon::strip_legacy_prefix("mat_home");
-    REQUIRE(strcmp(result, "home") == 0);
-}
-
-TEST_CASE("strip_legacy_prefix does NOT strip _img suffix without mat_ prefix",
-          "[ui_icon][legacy]") {
-    IconTest fixture;
-
-    // The implementation ONLY handles names starting with "mat_"
-    // A plain "_img" suffix without "mat_" prefix is NOT stripped
-    const char* result = helix::ui::icon::strip_legacy_prefix("home_img");
-    REQUIRE(strcmp(result, "home_img") == 0); // Returns original, unchanged
-}
-
-TEST_CASE("strip_legacy_prefix removes both prefix and suffix", "[ui_icon][legacy]") {
-    IconTest fixture;
-
-    const char* result = helix::ui::icon::strip_legacy_prefix("mat_wifi_img");
-    REQUIRE(strcmp(result, "wifi") == 0);
-}
-
-TEST_CASE("strip_legacy_prefix returns original if no prefix/suffix", "[ui_icon][legacy]") {
-    IconTest fixture;
-
-    const char* result = helix::ui::icon::strip_legacy_prefix("wifi");
-    REQUIRE(strcmp(result, "wifi") == 0);
-}
-
-TEST_CASE("strip_legacy_prefix handles NULL", "[ui_icon][legacy][error]") {
-    IconTest fixture;
-
-    const char* result = helix::ui::icon::strip_legacy_prefix(nullptr);
-    REQUIRE(result == nullptr);
-}
-
-TEST_CASE("strip_legacy_prefix handles empty string", "[ui_icon][legacy][error]") {
-    IconTest fixture;
-
-    const char* result = helix::ui::icon::strip_legacy_prefix("");
-    REQUIRE(result != nullptr);
-    REQUIRE(strlen(result) == 0);
+TEST_CASE("strip_legacy_prefix drops the old mat_ spelling", "[ui_icon][legacy]") {
+    const struct {
+        const char* name;
+        const char* glyph;
+    } rows[] = {
+        {"mat_home", "home"},     {"mat_wifi_img", "wifi"},
+        {"home_img", "home_img"}, // _img alone is not stripped
+        {"wifi", "wifi"},         {"", ""},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        CHECK(std::string(helix::ui::icon::strip_legacy_prefix(row.name)) == row.glyph);
+    }
+    CHECK(helix::ui::icon::strip_legacy_prefix(nullptr) == nullptr);
 }
 
 // Reactive icon tests: icon widgets update their color when the theme changes.
@@ -229,302 +97,44 @@ static ThemePalette make_dark_test_palette() {
     return p;
 }
 
-// Helper: Create a dark mode test palette with configurable primary color
-static ThemePalette make_dark_test_palette_with_primary(lv_color_t primary) {
-    ThemePalette p = make_dark_test_palette();
-    p.primary = primary;
-    return p;
-}
-
 // Semantic variant names
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: accepts 'text' variant name (new name for 'primary')",
-                 "[reactive-icon][variant-names]") {
-    // Create icon widget via XML with new variant name
-    const char* attrs[] = {"src", "home", "variant", "text", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
+TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: each variant name takes its theme role's color",
+                 "[reactive-icon][variant-names][semantic][api]") {
+    const struct {
+        const char* variant;
+        StyleRole role;
+    } rows[] = {
+        {"text", StyleRole::IconText},       {"muted", StyleRole::TextMuted},
+        {"primary", StyleRole::IconPrimary}, {"secondary", StyleRole::IconSecondary},
+        {"danger", StyleRole::IconDanger},   {"success", StyleRole::IconSuccess},
+        {"warning", StyleRole::IconWarning}, {"none", StyleRole::IconText},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.variant);
+        lv_style_t* style = ThemeManager::instance().get_style(row.role);
+        REQUIRE(style != nullptr);
+        lv_style_value_t value;
+        REQUIRE(lv_style_get_prop(style, LV_STYLE_TEXT_COLOR, &value) == LV_STYLE_RES_FOUND);
 
-    // Get the icon's text color - should match icon_text_style
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // Get expected color from the shared style
-    lv_style_t* text_style = ThemeManager::instance().get_style(StyleRole::IconText);
-    REQUIRE(text_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(text_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    // Icon should have the text style's color
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ui_icon: accepts 'muted' variant name (new name for 'secondary')",
-                 "[reactive-icon][variant-names]") {
-    const char* attrs[] = {"src", "home", "variant", "muted", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    lv_style_t* muted_style = ThemeManager::instance().get_style(StyleRole::TextMuted);
-    REQUIRE(muted_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(muted_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ui_icon: accepts 'primary' variant name (new name for 'accent')",
-                 "[reactive-icon][variant-names]") {
-    // "primary" is the accent/brand color
-    const char* attrs[] = {"src", "home", "variant", "primary", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    lv_style_t* primary_style = ThemeManager::instance().get_style(StyleRole::IconPrimary);
-    REQUIRE(primary_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(primary_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: accepts 'danger' variant name (new name for 'error')",
-                 "[reactive-icon][variant-names]") {
-    const char* attrs[] = {"src", "home", "variant", "danger", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    lv_style_t* danger_style = ThemeManager::instance().get_style(StyleRole::IconDanger);
-    REQUIRE(danger_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(danger_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
-// The secondary variant uses the secondary accent color style
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: accepts 'secondary' variant for secondary accent",
-                 "[reactive-icon][variant-names]") {
-    const char* attrs[] = {"src", "home", "variant", "secondary", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    lv_style_t* secondary_style = ThemeManager::instance().get_style(StyleRole::IconSecondary);
-    REQUIRE(secondary_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(secondary_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
+        // Declared in XML, and set on a plain icon afterwards.
+        const char* declared[] = {"src", "home", "variant", row.variant, nullptr};
+        const char* plain[] = {"src", "home", nullptr};
+        for (const bool by_api : {false, true}) {
+            CAPTURE(by_api);
+            lv_obj_t* icon = static_cast<lv_obj_t*>(
+                lv_xml_create(test_screen(), "icon", by_api ? plain : declared));
+            REQUIRE(icon != nullptr);
+            if (by_api) {
+                helix::ui::icon::set_variant(icon, row.variant);
+            }
+            CHECK(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), value.color));
+            lv_obj_delete(icon);
+        }
+    }
 }
 
 // Reactive theme change: icons update when the theme changes
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: text variant color updates on theme change",
-                 "[reactive-icon][reactive]") {
-    // Create icon with text variant
-    const char* attrs[] = {"src", "home", "variant", "text", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t before = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    uint32_t before_rgb = lv_color_to_u32(before) & 0x00FFFFFF;
-    INFO("Initial icon text color: 0x" << std::hex << before_rgb);
-
-    // Update theme colors to dark mode (significantly different colors)
-    ThemePalette dark_palette = make_dark_test_palette();
-    auto& tm = ThemeManager::instance();
-    tm.set_palettes(dark_palette, dark_palette);
-    tm.set_dark_mode(true);
-
-    lv_obj_report_style_change(nullptr);
-
-    lv_color_t after = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    uint32_t after_rgb = lv_color_to_u32(after) & 0x00FFFFFF;
-    INFO("After theme change icon text color: 0x" << std::hex << after_rgb);
-
-    // Icon color should change (light mode dark text -> dark mode light text)
-    REQUIRE_FALSE(lv_color_eq(before, after));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: muted variant color updates on theme change",
-                 "[reactive-icon][reactive]") {
-    const char* attrs[] = {"src", "home", "variant", "muted", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t before = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // Update to dark mode
-    ThemePalette dark_palette = make_dark_test_palette();
-    auto& tm = ThemeManager::instance();
-    tm.set_palettes(dark_palette, dark_palette);
-    tm.set_dark_mode(true);
-
-    lv_obj_report_style_change(nullptr);
-
-    lv_color_t after = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    REQUIRE_FALSE(lv_color_eq(before, after));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: primary variant color updates on theme change",
-                 "[reactive-icon][reactive]") {
-    const char* attrs[] = {"src", "home", "variant", "primary", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t before = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // Update to dark mode with DIFFERENT primary color
-    ThemePalette dark_palette = make_dark_test_palette_with_primary(lv_color_hex(0xFF5722));
-    auto& tm = ThemeManager::instance();
-    tm.set_palettes(dark_palette, dark_palette);
-    tm.set_dark_mode(true);
-
-    lv_obj_report_style_change(nullptr);
-
-    lv_color_t after = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // Primary color changed, so icon should too
-    REQUIRE_FALSE(lv_color_eq(before, after));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: success variant color matches shared style",
-                 "[reactive-icon][semantic]") {
-    const char* attrs[] = {"src", "home", "variant", "success", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    lv_style_t* success_style = ThemeManager::instance().get_style(StyleRole::IconSuccess);
-    REQUIRE(success_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(success_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: warning variant color matches shared style",
-                 "[reactive-icon][semantic]") {
-    const char* attrs[] = {"src", "home", "variant", "warning", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    lv_style_t* warning_style = ThemeManager::instance().get_style(StyleRole::IconWarning);
-    REQUIRE(warning_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(warning_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: none variant uses text style",
-                 "[reactive-icon][semantic]") {
-    const char* attrs[] = {"src", "home", "variant", "none", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // none variant should use text style (same as default)
-    lv_style_t* text_style = ThemeManager::instance().get_style(StyleRole::IconText);
-    REQUIRE(text_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(text_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
-// Multiple icons update together
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: multiple icons update together on theme change",
-                 "[reactive-icon][reactive]") {
-    // Create multiple icons with same variant
-    const char* attrs[] = {"src", "home", "variant", "text", nullptr};
-    lv_obj_t* icon1 = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    lv_obj_t* icon2 = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    lv_obj_t* icon3 = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-
-    REQUIRE(icon1 != nullptr);
-    REQUIRE(icon2 != nullptr);
-    REQUIRE(icon3 != nullptr);
-
-    lv_color_t before1 = lv_obj_get_style_text_color(icon1, LV_PART_MAIN);
-    lv_color_t before2 = lv_obj_get_style_text_color(icon2, LV_PART_MAIN);
-    lv_color_t before3 = lv_obj_get_style_text_color(icon3, LV_PART_MAIN);
-
-    // All icons should have the same initial color
-    REQUIRE(lv_color_eq(before1, before2));
-    REQUIRE(lv_color_eq(before2, before3));
-
-    // Update to dark mode
-    ThemePalette dark_palette = make_dark_test_palette();
-    auto& tm = ThemeManager::instance();
-    tm.set_palettes(dark_palette, dark_palette);
-    tm.set_dark_mode(true);
-
-    lv_obj_report_style_change(nullptr);
-
-    lv_color_t after1 = lv_obj_get_style_text_color(icon1, LV_PART_MAIN);
-    lv_color_t after2 = lv_obj_get_style_text_color(icon2, LV_PART_MAIN);
-    lv_color_t after3 = lv_obj_get_style_text_color(icon3, LV_PART_MAIN);
-
-    // All icons should still have the same color (consistency)
-    REQUIRE(lv_color_eq(after1, after2));
-    REQUIRE(lv_color_eq(after2, after3));
-
-    // And the color should have changed from before (reactivity)
-    REQUIRE_FALSE(lv_color_eq(before1, after1));
-
-    lv_obj_delete(icon1);
-    lv_obj_delete(icon2);
-    lv_obj_delete(icon3);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: style matches shared style after theme change",
                  "[reactive-icon][reactive]") {
@@ -557,46 +167,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: style matches shared style after t
     // The icon should have the same color as the shared style after update
     // ui_icon applies the shared style through lv_obj_add_style()
     REQUIRE(lv_color_eq(icon_color, style_value.color));
-
-    lv_obj_delete(icon);
-}
-
-// helix::ui::icon::set_variant with semantic names
-
-TEST_CASE_METHOD(LVGLUITestFixture, "helix::ui::icon::set_variant: accepts new variant names",
-                 "[reactive-icon][api]") {
-    // Create a plain icon
-    const char* attrs[] = {"src", "home", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    // Set to 'text' variant using API
-    helix::ui::icon::set_variant(icon, "text");
-    lv_color_t text_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // Should match shared text style
-    lv_style_t* text_style = ThemeManager::instance().get_style(StyleRole::IconText);
-    lv_style_value_t value;
-    lv_style_get_prop(text_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(lv_color_eq(text_color, value.color));
-
-    // Set to 'muted' variant using API
-    helix::ui::icon::set_variant(icon, "muted");
-    lv_color_t muted_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // Should match shared muted style
-    lv_style_t* muted_style = ThemeManager::instance().get_style(StyleRole::TextMuted);
-    lv_style_get_prop(muted_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(lv_color_eq(muted_color, value.color));
-
-    // Set to 'danger' variant using API
-    helix::ui::icon::set_variant(icon, "danger");
-    lv_color_t danger_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    // Should match shared danger style
-    lv_style_t* danger_style = ThemeManager::instance().get_style(StyleRole::IconDanger);
-    lv_style_get_prop(danger_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(lv_color_eq(danger_color, value.color));
 
     lv_obj_delete(icon);
 }

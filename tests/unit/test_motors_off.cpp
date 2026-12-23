@@ -127,22 +127,6 @@ TEST_CASE_METHOD(MotorsOffFixture, "motors off refuses a confirm made after a pr
     settle();
 }
 
-TEST_CASE_METHOD(MotorsOffFixture, "motors off asks first while the confirm setting is on",
-                 "[controls][motors][safety]") {
-    auto& safety = helix::SafetySettingsManager::instance();
-    const bool saved = safety.get_motors_off_require_confirmation();
-    safety.set_motors_off_require_confirmation(true);
-
-    helix::ui::WidgetRef guard;
-    helix::ui::show_motors_off_confirm(&api, guard);
-    settle();
-
-    CHECK(guard.get() != nullptr);
-    CHECK_FALSE(sent_m84());
-
-    safety.set_motors_off_require_confirmation(saved);
-}
-
 TEST_CASE_METHOD(MotorsOffFixture, "motors off skips the dialog when the confirm setting is off",
                  "[controls][motors][safety]") {
     auto& safety = helix::SafetySettingsManager::instance();

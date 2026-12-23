@@ -59,12 +59,17 @@ class ScopedMoonrakerHost {
 } // namespace
 
 TEST_CASE_METHOD(PrintStatusPreviewFixture,
-                 "Print status: a download that lands after the tree is destroyed shows nothing",
+                 "Print status: a download that outlives its tree shows nothing",
                  "[print_status][preview_fetch][slow]") {
     report_print(kPrintA);
     start_fetch(kPrintA);
+    const bool new_tree = GENERATE(false, true);
+    CAPTURE(new_tree);
 
     PrintStatusPanelTestAccess::ui_destroyed(*panel_);
+    if (new_tree) {
+        PrintStatusPanelTestAccess::set_gcode_viewer(*panel_, viewer_);
+    }
     land_dropped(kPrintA);
 
     CHECK(gcode_displayed_file().empty());
@@ -72,41 +77,33 @@ TEST_CASE_METHOD(PrintStatusPreviewFixture,
 }
 
 TEST_CASE_METHOD(PrintStatusPreviewFixture,
-                 "Print status: a cached copy of the wrong size is downloaded again",
+                 "Print status: only this printer's right-sized cached copy is reused",
                  "[print_status][preview_fetch][slow]") {
     report_print(kPrintA);
-
-    // Seed the cache with a copy the server's file cannot match.
-    start_fetch(kPrintA);
-    const auto cache_root = cache_.dir;
-    REQUIRE(transfers_.release(kPrintA));
-    drain();
-    const auto copy = cached_copy(cache_root);
-    REQUIRE_FALSE(copy.empty());
-    {
-        std::ofstream truncated(copy, std::ios::binary | std::ios::trunc);
-        truncated << "partial";
-    }
-
-    const size_t held_before = transfers_.held_count();
-    PrintStatusPanelTestAccess::load_gcode_for_viewing(*panel_, kPrintA);
-    drain();
-
-    CHECK(transfers_.held_count() == held_before + 1);
-}
-
-TEST_CASE_METHOD(PrintStatusPreviewFixture,
-                 "Print status: a cached copy of the right size is not downloaded again",
-                 "[print_status][preview_fetch][slow]") {
-    report_print(kPrintA);
+    ScopedMoonrakerHost first("printer-one.local");
     start_fetch(kPrintA);
     land(kPrintA);
-    REQUIRE_FALSE(cached_copy(cache_.dir).empty());
+    const auto copy = cached_copy(cache_.dir);
+    REQUIRE_FALSE(copy.empty());
+    const auto load = [&] {
+        PrintStatusPanelTestAccess::load_gcode_for_viewing(*panel_, kPrintA);
+        drain();
+    };
 
-    PrintStatusPanelTestAccess::load_gcode_for_viewing(*panel_, kPrintA);
+    load();
+    CHECK(transfers_.held_count() == 0);
+
+    // A copy the server's file cannot match is downloaded again.
+    { std::ofstream(copy, std::ios::binary | std::ios::trunc) << "partial"; }
+    load();
+    REQUIRE(transfers_.held_count() == 1);
+    REQUIRE(transfers_.release(kPrintA));
     drain();
 
-    CHECK(transfers_.held_count() == 0);
+    // So is a same-named file on another printer.
+    ScopedMoonrakerHost second("printer-two.local");
+    load();
+    CHECK(transfers_.held_count() == 1);
 }
 
 TEST_CASE_METHOD(PrintStatusPreviewFixture,
@@ -143,39 +140,6 @@ TEST_CASE_METHOD(PrintStatusPreviewFixture,
     // The one transfer serves the reopened tree.
     land(kPrintA);
     CHECK(gcode_displayed_file() == kPrintA);
-}
-
-TEST_CASE_METHOD(PrintStatusPreviewFixture,
-                 "Print status: a download started before a close is not loaded into a new tree",
-                 "[print_status][preview_fetch][slow]") {
-    report_print(kPrintA);
-    start_fetch(kPrintA);
-
-    PrintStatusPanelTestAccess::ui_destroyed(*panel_);
-    PrintStatusPanelTestAccess::set_gcode_viewer(*panel_, viewer_);
-    land_dropped(kPrintA);
-
-    CHECK(gcode_displayed_file().empty());
-    CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer_));
-}
-
-TEST_CASE_METHOD(PrintStatusPreviewFixture,
-                 "Print status: another printer's copy of a same-named file is not reused",
-                 "[print_status][preview_fetch][slow]") {
-    report_print(kPrintA);
-    {
-        ScopedMoonrakerHost first("printer-one.local");
-        start_fetch(kPrintA);
-        land(kPrintA);
-        REQUIRE_FALSE(cached_copy(cache_.dir).empty());
-    }
-
-    ScopedMoonrakerHost second("printer-two.local");
-    const size_t held_before = transfers_.held_count();
-    PrintStatusPanelTestAccess::load_gcode_for_viewing(*panel_, kPrintA);
-    drain();
-
-    CHECK(transfers_.held_count() == held_before + 1);
 }
 
 TEST_CASE_METHOD(PrintStatusPreviewFixture,

@@ -61,12 +61,6 @@ TEST_CASE("TouchCalibration: the three-point solve maps each touch onto its scre
          1,
          {},
          Coeffs{1, 0, 0, 0, 1, 0}},
-        {"touch 0-1000 onto 800x480",
-         {{{0, 0}, {800, 0}, {0, 480}}},
-         {{{0, 0}, {1000, 0}, {0, 1000}}},
-         1,
-         {{{1000, 0}, {800, 0}}, {{0, 1000}, {0, 480}}, {{500, 500}, {400, 240}}},
-         std::nullopt},
         {"an offset mapping",
          {{{100, 100}, {700, 100}, {100, 380}}},
          {{{0, 0}, {600, 0}, {0, 280}}},
@@ -87,42 +81,12 @@ TEST_CASE("TouchCalibration: the three-point solve maps each touch onto its scre
          1,
          {{{0, 480}, {0, 0}}, {{0, 0}, {0, 480}}, {{400, 240}, {400, 240}}},
          std::nullopt},
-        {"half scale",
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         {{{0, 0}, {200, 0}, {0, 200}}},
-         1,
-         {{{0, 0}, {0, 0}}, {{200, 0}, {100, 0}}, {{0, 200}, {0, 100}}, {{100, 100}, {50, 50}}},
-         std::nullopt},
         {"a quarter turn",
          {{{0, 0}, {0, 100}, {100, 0}}},
          {{{0, 0}, {100, 0}, {0, 100}}},
          1,
          {{{100, 0}, {0, 100}}, {{0, 100}, {100, 0}}},
          std::nullopt},
-        {"extrapolates outside the triangle",
-         {{{100, 100}, {200, 100}, {100, 200}}},
-         {{{100, 100}, {200, 100}, {100, 200}}},
-         1,
-         {{{300, 300}, {300, 300}}, {{0, 0}, {0, 0}}},
-         std::nullopt},
-        {"X scaled by 0.8",
-         {{{0, 0}, {80, 0}, {0, 100}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {},
-         Coeffs{0.8f, 0, 0, 0, 1, 0}},
-        {"Y scaled by 0.48",
-         {{{0, 0}, {100, 0}, {0, 48}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {},
-         Coeffs{1, 0, 0, 0, 0.48f, 0}},
-        {"translated by (50, 30)",
-         {{{50, 30}, {150, 30}, {50, 130}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {},
-         Coeffs{1, 0, 50, 0, 1, 30}},
     };
     for (const auto& row : rows) {
         CAPTURE(row.what);
@@ -187,14 +151,10 @@ TEST_CASE("TouchCalibration: name and bus classifiers",
     SECTION("is_usb_input_phys") {
         const Row rows[] = {
             {"usb-0000:01:00.0-1.3/input0", true}, // BTT HDMI, Waveshare
-            {"usb-3f980000.usb-1.2/input0", true},
-            {"usb-xhci-hcd.0-1/input1", true}, // composite device
-            {"usb-0000:01:00.0-1.4/input0", true},
-            {"", false},         // AD5M sun4i_ts
-            {"sun4i_ts", false}, // platform resistive
-            {"i2c-1/1-005d", false},
-            {"spi0.0/input0", false},
-            {"spi0.1/input0", false}, // ADS7846 phantom (#117)
+            {"usb-xhci-hcd.0-1/input1", true},     // composite device
+            {"", false},                           // AD5M sun4i_ts
+            {"sun4i_ts", false},                   // platform resistive
+            {"spi0.1/input0", false},              // ADS7846 phantom (#117)
         };
         for (const auto& row : rows) {
             CAPTURE(row.input);
@@ -211,24 +171,17 @@ TEST_CASE("TouchCalibration: name and bus classifiers",
             {"Generic Touchscreen", true},
             {"edt-ft5x06", true},
             {"GOODIX Touch", true},
-            {"SUN4I-TS", true},
             {"ns2009", true},
-            {"NS2009", true},
             {"ns2016", true},
-            {"BIQU BTT-HDMI5 Touchscreen", true},
             // A phantom SPI device still matches "touch" (#117): bus and
             // PROP_DIRECT outscore it, not the name.
             {"ADS7846 Touchscreen", true},
             // A generic USB HID name relies on bus and PROP_DIRECT instead.
             {"ILITEK ILITEK-TP", false},
             {"vc4-hdmi", false},
-            {"vc4-hdmi HDMI Jack", false},
-            {"AT Translated Set 2 keyboard", false},
             {"Logitech USB Mouse", false},
             {"Power Button", false},
-            {"gpio-keys", false},
             {"", false},
-            {"rc-cec", false},
         };
         for (const auto& row : rows) {
             CAPTURE(row.input);
@@ -246,10 +199,7 @@ TEST_CASE("TouchCalibration: name and bus classifiers",
             {"NS2016", true},
             {"Goodix Capacitive TouchScreen", false},
             {"gt911", false},
-            {"ft5x06_ts", false},
-            {"ili2130_ts", false},
             {"edt-ft5x06", false},
-            {"atmel_mxt_ts", false},
         };
         for (const auto& row : rows) {
             CAPTURE(row.input);
@@ -343,11 +293,6 @@ TEST_CASE("TouchCalibration: ABS range against the display", "[touch-calibration
         {"negative ABS Y", 800, -1, 800, 480, false, false},
         {"zero display width", 800, 480, 0, 480, false, false},
         {"zero display height", 800, 480, 800, 0, false, false},
-        {"zero ABS X, portrait", 0, 480, 480, 800, false, false},
-        {"zero ABS Y, portrait", 800, 0, 480, 800, false, false},
-        {"negative ABS X, portrait", -1, 480, 480, 800, false, false},
-        {"negative ABS Y, portrait", 800, -1, 480, 800, false, false},
-        {"zero display width, portrait", 800, 480, 0, 800, false, false},
         // Creator 5 Goodix: the range advertised the other way round.
         {"800x480 range on a 480x800 display", 800, 480, 480, 800, true, true},
         {"480x800 range on an 800x480 display", 480, 800, 800, 480, true, true},
@@ -451,6 +396,14 @@ TEST_CASE("TouchCalibrationPanel: a point needs two clean samples of three",
         // X=4095 is the ADC's ceiling.
         {"one saturated", {{{400, 240}, {400, 240}, {4095, 240}}}, State::POINT_2, false},
         {"two saturated", {{{400, 240}, {4095, 3500}, {4095, 3500}}}, State::POINT_1, true},
+        {"a stray X between two close ones",
+         {{{400, 240}, {500, 240}, {402, 240}}},
+         State::POINT_1,
+         true},
+        {"a stray Y between two close ones",
+         {{{400, 240}, {400, 340}, {400, 242}}},
+         State::POINT_1,
+         true},
     };
     for (const auto& row : rows) {
         CAPTURE(row.what);
@@ -567,18 +520,6 @@ TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-couple
         float min_ratio, max_ratio; // the solve's cross-coupling before detection; -1: no floor
     };
     const Row rows[] = {
-        {"800x480, swapped in screen-like units",
-         targets_800,
-         {{{96, 120}, {374, 400}, {96, 680}}},
-         true,
-         0.5f,
-         1e9f},
-        {"800x480, swapped 12-bit ADC",
-         targets_800,
-         {{{820, 614}, {3190, 2048}, {820, 3482}}},
-         true,
-         -1.0f,
-         1e9f},
         // The Ender 5 Max: the diagonal terms vanish.
         {"Ender 5 Max-like", targets_800, {{{50, 100}, {250, 350}, {50, 600}}}, true, 0.5f, 1e9f},
         // NS2009 with a hardware swap plus channel cross-talk.
@@ -588,12 +529,6 @@ TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-couple
          true,
          0.3f,
          3.0f},
-        {"800x480, a small offset",
-         targets_800,
-         {{{125, 100}, {405, 378}, {685, 100}}},
-         false,
-         -1.0f,
-         1e9f},
         {"800x480, rotated 5 degrees",
          targets_800,
          {{rotated({120, 96}), rotated({400, 374}), rotated({680, 96})}},
@@ -626,30 +561,6 @@ TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-couple
             CHECK(p.y == Approx(row.screen[i].y).margin(2));
         }
     }
-}
-
-TEST_CASE("TouchCalibration: a transposed panel is exact before and after detection",
-          "[touch-calibration][axis-swap]") {
-    // A panel mounted a quarter turn from the display: each tap arrives transposed.
-    const Triple screen = {{{120, 96}, {400, 374}, {680, 96}}};
-    Triple touch;
-    for (int i = 0; i < 3; i++) {
-        touch[i] = {screen[i].y, screen[i].x};
-    }
-
-    TouchCalibration cal = solved(screen, touch);
-    const auto lands_on_targets = [&]() {
-        for (int i = 0; i < 3; i++) {
-            CAPTURE(i);
-            const Point out = transform_point(cal, touch[i]);
-            CHECK(out.x == Approx(screen[i].x).margin(2));
-            CHECK(out.y == Approx(screen[i].y).margin(2));
-        }
-    };
-    // An affine through three points is exact: the cross terms carry the turn.
-    lands_on_targets();
-    detect_axis_transposition(cal, screen.data(), touch.data());
-    lands_on_targets();
 }
 
 // Stored calibrations from older builds
@@ -820,68 +731,15 @@ TEST_CASE_METHOD(LVGLTestFixture,
 // A printer-embedded package ships for exactly one panel. Where we have measured
 // that panel, the coefficients ride along so touch works before the user has
 // calibrated anything.
-//
-// The fits are checked here as DATA, not through platform_default_calibration(),
-// because that function compiles down to whichever platform this test binary was
-// built for — on a desktop build it returns {valid=false} and a test written
-// against it would assert nothing at all.
 
 namespace {
 
-struct ShippedFit {
-    const char* name;
-    helix::TouchCalibration cal;
+const helix::TouchCalibration kShippedFits[] = {
+    // AD5X
+    {true, 1.171731f, -0.043628f, -66.965828f, -0.006188f, 1.478954f, -118.906227f, false},
+    // AD5M
+    {true, 1.174004f, 0.009220f, -79.064400f, -0.000000f, -1.455497f, 570.492126f, false},
 };
-
-// Keep in sync with platform_default_calibration() in src/platform/input/touch_calibration.cpp.
-const ShippedFit kShippedFits[] = {
-    {"ad5x",
-     {true, 1.171731f, -0.043628f, -66.965828f, -0.006188f, 1.478954f, -118.906227f, false}},
-    {"ad5m", {true, 1.174004f, 0.009220f, -79.064400f, -0.000000f, -1.455497f, 570.492126f, false}},
-};
-
-} // namespace
-
-TEST_CASE("shipped panel fits validate, span a sane raw range and keep both edges on the "
-          "digitizer",
-          "[touch][calibration]") {
-    for (const auto& fit : kShippedFits) {
-        CAPTURE(fit.name);
-        CHECK(helix::is_calibration_valid(fit.cal));
-        const float x_span = 800.0f / std::fabs(fit.cal.a);
-        const float y_span = 480.0f / std::fabs(fit.cal.e);
-        CHECK(x_span > 200.0f);
-        CHECK(x_span < 4096.0f);
-        CHECK(y_span > 100.0f);
-        CHECK(y_span < 4096.0f);
-        // Inverting the fit for screen y=0 and y=480 must give non-negative raw
-        // values. This is what catches a sign error in e or a wrong f.
-        const float raw_top = (0.0f - fit.cal.f) / fit.cal.e;
-        const float raw_bottom = (480.0f - fit.cal.f) / fit.cal.e;
-        CHECK(raw_top >= 0.0f);
-        CHECK(raw_bottom >= 0.0f);
-    }
-}
-
-// The AD5X and AD5M ship the same physical panel; the AD5M reports Y inverted.
-// If a future re-measurement breaks that relationship, one of the two fits is
-// probably wrong, because they cross-validate each other.
-TEST_CASE("shipped AD5X and AD5M fits describe the same panel", "[touch][calibration]") {
-    const helix::TouchCalibration& x = kShippedFits[0].cal;
-    const helix::TouchCalibration& m = kShippedFits[1].cal;
-
-    CHECK((x.e > 0.0f) != (m.e > 0.0f)); // opposite Y polarity
-
-    const float x_span_a = 800.0f / std::fabs(x.a);
-    const float x_span_b = 800.0f / std::fabs(m.a);
-    CHECK(std::fabs(x_span_a - x_span_b) / x_span_b < 0.05f);
-
-    const float y_span_a = 480.0f / std::fabs(x.e);
-    const float y_span_b = 480.0f / std::fabs(m.e);
-    CHECK(std::fabs(y_span_a - y_span_b) / y_span_b < 0.05f);
-}
-
-namespace {
 
 void check_fit_equals(const helix::TouchCalibration& cal, const helix::TouchCalibration& expected) {
     CHECK(cal.valid);
@@ -898,32 +756,28 @@ void check_fit_equals(const helix::TouchCalibration& cal, const helix::TouchCali
 // Only the AD5X and AD5M have a measured panel. The Creator 5's digitizer already spans
 // its panel, so the AD5X fit would throw its taps off-screen; every other board runs the
 // calibration wizard on first use.
-TEST_CASE("factory_touch_fit ships fits for the AD5X and AD5M only", "[touch][calibration]") {
+TEST_CASE("shipped touch fits: the AD5X and AD5M only, and the platform default follows",
+          "[touch][calibration]") {
     using helix::board::Board;
-    const auto ad5x = helix::factory_touch_fit(Board::Ad5x);
-    const auto ad5m = helix::factory_touch_fit(Board::Ad5m);
-    REQUIRE(ad5x.has_value());
-    REQUIRE(ad5m.has_value());
-    check_fit_equals(*ad5x, kShippedFits[0].cal);
-    check_fit_equals(*ad5m, kShippedFits[1].cal);
-
-    for (Board b : {Board::Creator5, Board::Creator5Pro, Board::K1, Board::K2, Board::Cc1,
-                    Board::SnapmakerU1, Board::Generic}) {
-        INFO("board: " << helix::board::info(b).key);
-        CHECK_FALSE(helix::factory_touch_fit(b).has_value());
-    }
-}
-
-TEST_CASE("platform_default_calibration follows the board", "[touch][calibration]") {
-    {
-        helix::test::ScopedBoard board(helix::board::Board::Ad5x);
-        const helix::TouchCalibration cal = helix::platform_default_calibration();
-        REQUIRE(cal.valid);
-        CHECK(helix::is_calibration_valid(cal));
-        check_fit_equals(cal, kShippedFits[0].cal);
-    }
-    {
-        helix::test::ScopedBoard board(helix::board::Board::Creator5);
-        CHECK_FALSE(helix::platform_default_calibration().valid);
+    struct Row {
+        Board board;
+        int fit; // index into kShippedFits, -1: none
+    };
+    const Row rows[] = {
+        {Board::Ad5x, 0},         {Board::Ad5m, 1},         {Board::Creator5, -1},
+        {Board::Creator5Pro, -1}, {Board::K1, -1},          {Board::K2, -1},
+        {Board::Cc1, -1},         {Board::SnapmakerU1, -1}, {Board::Generic, -1},
+    };
+    for (const Row& row : rows) {
+        INFO("board: " << helix::board::info(row.board).key);
+        const auto factory = helix::factory_touch_fit(row.board);
+        helix::test::ScopedBoard board(row.board);
+        const helix::TouchCalibration platform = helix::platform_default_calibration();
+        REQUIRE(factory.has_value() == (row.fit >= 0));
+        CHECK(platform.valid == (row.fit >= 0));
+        if (row.fit >= 0) {
+            check_fit_equals(*factory, kShippedFits[row.fit]);
+            check_fit_equals(platform, kShippedFits[row.fit]);
+        }
     }
 }

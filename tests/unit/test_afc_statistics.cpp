@@ -53,6 +53,21 @@ const helix::MaintenanceCounter* find(const helix::AmsStatistics& s, const std::
     return nullptr;
 }
 
+struct StatisticsFixture : LVGLTestFixture {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState state;
+    MoonrakerAPIMock api{client, state};
+
+    StatisticsFixture() {
+        state.init_subjects(false);
+    }
+
+    void settle() {
+        process_lvgl(10);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+};
+
 } // namespace
 
 TEST_CASE("AFC statistics read each extruder's blade and toolchanges", "[statistics][afc]") {
@@ -117,23 +132,14 @@ TEST_CASE("AFC blade resets name the extruder, and nothing else", "[statistics][
     CHECK(helix::afc::counter_reset_gcode("cutter_blade").empty());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC fetches its statistics once when a print ends",
+TEST_CASE_METHOD(StatisticsFixture, "AFC fetches its statistics once when a print ends",
                  "[statistics][afc]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPIMock api(client, state);
     helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
     client.mock_db_set("afc_stats", "error_stats", {{"changes_without_error", 7}});
     AmsBackendAfcTestHelper helper(&api, &client);
     AfcTestAccess::watch_print_lifecycle(helper);
     const auto* stats = helper.as<helix::IAmsStatistics>();
     REQUIRE(stats != nullptr);
-    const auto settle = [this] {
-        process_lvgl(10);
-        helix::ui::UpdateQueue::instance().drain();
-    };
-
     helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
     settle();
     CHECK_FALSE(stats->get_statistics().available);
@@ -156,13 +162,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC fetches its statistics once when a print 
     helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
+TEST_CASE_METHOD(StatisticsFixture,
                  "An AFC blade reset reads 0 until AFC's database writer catches up",
                  "[statistics][afc]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPIMock api(client, state);
     const auto blade = [](int64_t cuts) {
         return nlohmann::json{{"cut", {{"cut_total", 9000}, {"cut_total_since_changed", cuts}}}};
     };
@@ -170,10 +172,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     AmsBackendAfcTestHelper helper(&api, &client);
     auto* stats = helper.as<helix::IAmsStatistics>();
     REQUIRE(stats != nullptr);
-    const auto settle = [this] {
-        process_lvgl(10);
-        helix::ui::UpdateQueue::instance().drain();
-    };
     const auto cuts = [&] {
         const auto statistics = stats->get_statistics();
         const auto* c = find(statistics, "blade:extruder");
@@ -207,12 +205,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(cuts() == 4500);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC's blade limit is the tool_cut_threshold its config sets",
+TEST_CASE_METHOD(StatisticsFixture, "AFC's blade limit is the tool_cut_threshold its config sets",
                  "[statistics][afc][cut_threshold]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPIMock api(client, state);
     client.mock_db_set("afc_stats", "extruder",
                        {{"cut", {{"cut_total", 9000}, {"cut_total_since_changed", 4001}}}});
     AmsBackendAfcTestHelper helper(&api, &client);
@@ -220,8 +214,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC's blade limit is the tool_cut_threshold i
     REQUIRE(stats != nullptr);
     const auto limit = [&] {
         stats->refresh_statistics();
-        process_lvgl(10);
-        helix::ui::UpdateQueue::instance().drain();
+        settle();
         const auto statistics = stats->get_statistics();
         const auto* c = find(statistics, "blade:extruder");
         REQUIRE(c != nullptr);

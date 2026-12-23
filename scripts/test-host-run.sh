@@ -196,7 +196,7 @@ KILL_GRACE_SECS="${HELIX_TEST_KILL_GRACE_SECS:-15}"      # TERM to KILL, stoppin
 CLIENT_GRACE_SECS="${HELIX_TEST_CLIENT_GRACE_SECS:-$((RECONNECT_SECS + 60))}"  # no ping this long: stop the job
 CLIENT_GONE_SECS="${HELIX_TEST_CLIENT_GONE_SECS:-30}"    # the run's connection closed this long ago: stop the job
 WATCHDOG_POLL_SECS="${HELIX_TEST_WATCHDOG_POLL_SECS:-5}" # how often the watchdog looks
-PING_SECS=2                                              # between the run's pings to its follow
+PING_SECS="${HELIX_TEST_PING_SECS:-2}"                   # between the run's pings to its follow
 MAIN_PID=$$
 
 # --probe: offloading pays when the test host is on the LAN, or when the bytes
@@ -986,7 +986,7 @@ while :; do
     size=\$(( \$( { wc -c < log; } 2>/dev/null || echo 0) ))
     if [ "\$size" -gt "\$off" ]; then tail -c +\$((off + 1)) log | head -c \$((size - off)); off=\$size; fi
     [ "\$fin" = 0 ] || exit 0
-    if [ "\$alive" = 0 ]; then sleep 1; [ -e rc ] || exit 4; fi
+    if [ "\$alive" = 0 ] && [ ! -e rc ]; then sleep 1; [ -e rc ] || exit 4; fi
     # A ping is the run still following (the watchdog reads heartbeat); the
     # input closing is the run gone (client-gone), so nobody reads this.
     if IFS= read -r -t 1 _ping; then

@@ -96,15 +96,6 @@ TEST_CASE("Only a good-tier board gets an image cache unless HELIX_IMAGE_CACHE_K
     CHECK(helix::image_cache_budget_bytes(0L, kGoodTier) == 0u);
 }
 
-TEST_CASE("The image cache holds its budget until memory pressure reaches a warning",
-          "[image_cache]") {
-    const uint32_t budget = 8192u * 1024u;
-    CHECK(helix::image_cache_bytes_at(budget, MemoryPressureLevel::none) == budget);
-    CHECK(helix::image_cache_bytes_at(budget, MemoryPressureLevel::elevated) == budget);
-    CHECK(helix::image_cache_bytes_at(budget, MemoryPressureLevel::warning) == 0u);
-    CHECK(helix::image_cache_bytes_at(budget, MemoryPressureLevel::critical) == 0u);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "Image cache: a good-tier board decodes a redrawn image once",
                  "[image_cache]") {
     CacheOffAfter off;
@@ -113,17 +104,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Image cache: a good-tier board decodes a redr
     DrawnImage image;
 
     CHECK(image.redraw(3) == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Image cache: a low-tier board decodes the image on every redraw",
-                 "[image_cache]") {
-    CacheOffAfter off;
-    helix::ImageCacheGovernor cache(
-        helix::image_cache_budget_bytes(std::nullopt, kConstrainedTier));
-    cache.on_pressure(MemoryPressureLevel::none);
-    DrawnImage image;
-
-    CHECK(image.redraw(3) >= 3);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

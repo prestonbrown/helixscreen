@@ -90,26 +90,6 @@ class SpaghettiDetectionModal : public Modal {
     /// a snapshot that appears when it lands (dropped if the modal closed first).
     void request_camera_frame(const helix::CameraFrameSources& sources);
 
-    // Test hooks (bypass LVGL button events):
-    void invoke_resume_for_test() {
-        if (on_resume_)
-            on_resume_();
-        hide();
-    }
-    void invoke_abort_for_test() {
-        if (on_abort_)
-            on_abort_();
-        hide();
-    }
-    void invoke_tune_for_test() { // Tune does not hide (mirrors on_tertiary())
-        if (on_tune_)
-            on_tune_();
-    }
-    void invoke_disable_for_test() { // Disable does not hide (mirrors on_tune)
-        if (on_disable_)
-            on_disable_();
-    }
-
   protected:
     void on_show() override;
     /// Resume and turning detection off let the print go on: declined.

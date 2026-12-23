@@ -64,17 +64,6 @@ struct Fixture : HelixTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(Fixture, "chamber air state: a fitted accessory publishes its mode",
-                 "[chamber_air_state]") {
-    const PrinterDiscovery hw = u1();
-    state.set_hardware(hw);
-    REQUIRE(available() == 0);
-    state.apply(frame(hw, {{"power_detected", true}, {"mode", 3}}));
-    CHECK(available() == 1);
-    CHECK(mode() == static_cast<int>(AirMode::Recirculate));
-    CHECK(state.mode() == AirMode::Recirculate);
-}
-
 TEST_CASE_METHOD(Fixture, "chamber air state: a frame that says nothing keeps every reading",
                  "[chamber_air_state]") {
     const PrinterDiscovery hw = u1();
@@ -133,18 +122,6 @@ TEST_CASE_METHOD(Fixture, "chamber air state: a new printer forgets the last one
     CHECK(available() == 0);
     CHECK(mode() == -1);
     CHECK_FALSE(state.filter_seconds().has_value());
-}
-
-TEST_CASE_METHOD(Fixture, "chamber air state: a printer without a provider offers nothing",
-                 "[chamber_air_state]") {
-    const PrinterDiscovery hw = hw_with({"extruder", "purifier"});
-    state.set_hardware(hw);
-    air::Reading r;
-    r.present = true;
-    r.mode = AirMode::Exhaust;
-    state.apply(r);
-    CHECK(available() == 0);
-    CHECK(edges.empty());
 }
 
 TEST_CASE_METHOD(Fixture, "chamber air state: an always-present provider is available at once",

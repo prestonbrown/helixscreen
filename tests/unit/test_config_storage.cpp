@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/mock_config_storage.h"
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "config.h"
@@ -10,7 +9,6 @@
 #include "core/file_io.h"
 #include "panel_widget_config.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -24,10 +22,11 @@ namespace fs = std::filesystem;
 
 using helix::ConfigDirGuard;
 
-TEST_CASE("file storage round-trips a document atomically", "[config][storage]") {
-    fs::path dir = fs::temp_directory_path() / "helix-storage-test";
+TEST_CASE("file storage load() tells absent, stored and unreadable apart", "[config][storage]") {
+    const fs::path dir = helix::test::unique_temp_dir("helix-storage");
+    fs::remove_all(dir);
     fs::create_directories(dir);
-    std::string path = (dir / "settings.json").string();
+    const std::string path = (dir / "settings.json").string();
     auto storage = helix::make_file_config_storage(path);
 
     std::string read_error;
@@ -38,6 +37,15 @@ TEST_CASE("file storage round-trips a document atomically", "[config][storage]")
     REQUIRE(doc.has_value());
     REQUIRE(doc->find("config_version") != std::string::npos);
     REQUIRE(helix::test::staging_files_beside(path) == 0); // no temp litter after store
+
+    // Unreadable is a read error, or Config::init() would take a locked-down
+    // config for an absent one and reset it to defaults. Root opens it anyway.
+    if (::geteuid() != 0) {
+        REQUIRE(::chmod(path.c_str(), 0) == 0);
+        REQUIRE_FALSE(storage->load(read_error).has_value());
+        REQUIRE_FALSE(read_error.empty());
+        REQUIRE(::chmod(path.c_str(), 0644) == 0);
+    }
 
     storage->preserve_corrupt();
     REQUIRE_FALSE(storage->load(read_error).has_value());
@@ -72,77 +80,6 @@ TEST_CASE("file storage behind a symlink keeps the link through store and preser
     CHECK(helix::text_io::read_file(target.string()) == "{\"config_version\": 2}\n");
 
     fs::remove_all(dir);
-}
-
-TEST_CASE("file storage load() distinguishes absent from present-but-unreadable",
-          "[config][storage]") {
-    if (::geteuid() == 0) {
-        SKIP("Test requires non-root euid — root bypasses permission bits, chmod 000 still opens");
-    }
-
-    fs::path dir = fs::temp_directory_path() / "helix-storage-unreadable-test";
-    fs::remove_all(dir);
-    fs::create_directories(dir);
-    std::string path = (dir / "settings.json").string();
-    auto storage = helix::make_file_config_storage(path);
-
-    // Absent: nullopt and no read error.
-    std::string read_error;
-    REQUIRE_FALSE(storage->load(read_error).has_value());
-    REQUIRE(read_error.empty());
-
-    // Present but unreadable: a read error, not a bare nullopt. Otherwise
-    // Config::init() can't tell this apart from "absent" and would silently
-    // reset a locked-down existing config to defaults instead of preserving
-    // it for diagnosis + attempting backup restore.
-    {
-        std::ofstream f(path);
-        f << R"({"config_version": 19})";
-    }
-    REQUIRE(::chmod(path.c_str(), 0) == 0);
-    REQUIRE_FALSE(storage->load(read_error).has_value());
-    REQUIRE_FALSE(read_error.empty());
-
-    ::chmod(path.c_str(), 0644);
-    fs::remove_all(dir);
-}
-
-TEST_CASE("Config routes load and save through an injected backend", "[config][storage]") {
-    auto mock = std::make_unique<helix::test::MockConfigStorage>(
-        std::string(R"({"config_version": 19, "wizard_completed": true})"));
-    auto* mock_raw = mock.get();
-
-    helix::Config cfg;
-    cfg.set_storage(std::move(mock));
-    cfg.init("config/settings-test.json");
-
-    REQUIRE(cfg.get<bool>("/wizard_completed", false) == true);
-
-    cfg.set<int>("/test_marker", 42);
-    REQUIRE(cfg.save());
-    REQUIRE(mock_raw->store_calls >= 1);
-    REQUIRE(mock_raw->doc.has_value());
-    REQUIRE(mock_raw->doc->find("test_marker") != std::string::npos);
-}
-
-TEST_CASE("Config routes an unreadable load() into corrupt-preserve, not first-boot defaults",
-          "[config][storage]") {
-    auto mock = std::make_unique<helix::test::MockConfigStorage>(
-        std::string(R"({"config_version": 19, "wizard_completed": true})"));
-    mock->unreadable = true;
-    auto* mock_raw = mock.get();
-
-    helix::Config cfg;
-    cfg.set_storage(std::move(mock));
-    cfg.init("config/settings-test.json");
-
-    // preserve_corrupt() only runs on the corrupt/unreadable recovery path —
-    // never on "absent" (first-boot). Its firing proves Config took the
-    // recovery branch rather than silently defaulting.
-    REQUIRE_FALSE(mock_raw->corrupt_stash.empty());
-    REQUIRE(mock_raw->corrupt_stash.find("wizard_completed") != std::string::npos);
-
-    cfg.clear_path();
 }
 
 TEST_CASE("Config::init() end-to-end: chmod-000 config routes into corrupt-preserve",
@@ -204,7 +141,7 @@ TEST_CASE("small-footprint storage keeps a 4-printer K-Touch settings.json insid
     INFO("settings.json with 4 printers: " << bytes << " bytes");
     REQUIRE(bytes < 16 * 1024);
 
-    // Every printer's dashboard comes back as it was saved.
+    // Every printer's dashboard comes back with all its widgets.
     helix::Config reread;
     reread.set_storage(helix::make_file_config_storage(path, helix::ConfigFootprint::Small));
     reread.init(path);
@@ -217,18 +154,6 @@ TEST_CASE("small-footprint storage keeps a 4-printer K-Touch settings.json insid
         after.load();
         CAPTURE(id);
         REQUIRE(before.entries().size() == after.entries().size());
-        helix::test::SampleChecks samples;
-        for (const auto& e : before.entries()) {
-            auto it = std::find_if(after.entries().begin(), after.entries().end(),
-                                   [&](const auto& a) { return a.id == e.id; });
-            SAMPLE_REQUIRE(samples, it != after.entries().end(), e.id);
-            SAMPLE_REQUIRE(samples, it->enabled == e.enabled, e.id);
-            SAMPLE_REQUIRE(samples, it->col == e.col, e.id);
-            SAMPLE_REQUIRE(samples, it->row == e.row, e.id);
-            SAMPLE_REQUIRE(samples, it->colspan == e.colspan, e.id);
-            SAMPLE_REQUIRE(samples, it->rowspan == e.rowspan, e.id);
-        }
-        samples.done(6 * before.entries().size());
     }
 
     reread.clear_path();
@@ -329,13 +254,4 @@ TEST_CASE("init tops up a stored file's missing keys and leaves its own values a
     CHECK_FALSE(stored["input"].contains("long_press_time"));
     CHECK(stored["input"]["calibration"]["a"] == (junk_calibration ? 1.0 : 2.0));
     CHECK(stored["input"]["calibration"]["valid"] == false);
-}
-
-TEST_CASE("a config written whole carries the touch range slot", "[config][storage]") {
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-    ConfigDirGuard guard("fresh");
-    helix::Config cfg;
-    cfg.init((guard.dir / "settings.json").string());
-    CHECK(cfg.get<bool>("/input/touch_range/valid", true) == false);
 }

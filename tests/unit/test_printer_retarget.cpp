@@ -135,6 +135,7 @@ TEST_CASE_METHOD(RetargetFixture, "Retarget: connects to the active printer as a
     CHECK(client_->get_last_url() == "ws://10.0.0.2:7126/websocket");
     CHECK_FALSE(helix::AmsState::instance().get_backend() != nullptr);
     CHECK(shown_name() == "Beta");
+    CHECK(helix::active_printer_http_url() == "http://10.0.0.2:7126");
 }
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: the old printer's spool source goes with it",
@@ -171,22 +172,15 @@ TEST_CASE_METHOD(RetargetFixture, "Retarget: a spool change still on its way end
     CHECK(toasts.shown[0].message == "Gate 1: Not saved: the printer changed.");
 }
 
-TEST_CASE_METHOD(RetargetFixture, "Retarget: a transport that cannot start reports failure",
+TEST_CASE_METHOD(RetargetFixture,
+                 "Retarget: a transport that cannot start fails, with no collector",
                  "[multi-printer][retarget]") {
     client_->connect_result = -1;
 
     CHECK_FALSE(helix::retarget_printer_connection());
     CHECK(client_->get_last_url() == "ws://10.0.0.2:7126/websocket");
-}
-
-TEST_CASE_METHOD(RetargetFixture, "Retarget: the active printer's WebSocket URL",
-                 "[multi-printer][retarget]") {
-    CHECK(helix::active_printer_ws_url() == "ws://10.0.0.2:7126/websocket");
-}
-
-TEST_CASE_METHOD(RetargetFixture, "Retarget: the active printer's HTTP base URL",
-                 "[multi-printer][retarget]") {
-    CHECK(helix::active_printer_http_url() == "http://10.0.0.2:7126");
+    CHECK_FALSE(helix::connect_active_printer());
+    CHECK(manager_.print_start_collector() == nullptr);
 }
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: a printer with no saved host takes the default",
@@ -270,90 +264,56 @@ TEST_CASE_METHOD(RetargetFixture, "Connect: every connection tracks why its prin
     CHECK(gcode_taps(helix::PrintStopReasonTracker::kHandlerName) == 1);
 }
 
+// An unreachable new printer never sends a status, so what A left must not stand in for it.
 TEST_CASE_METHOD(RetargetFixture,
-                 "Retarget: the next printer's hardware is undiscovered until its own pass",
-                 "[multi-printer][retarget]") {
-    auto& caps = get_printer_state().capabilities_state();
+                 "Retarget: nothing of the previous printer stands in for the next",
+                 "[multi-printer][retarget][chamber_air][firmware_activity]") {
+    auto& ps = get_printer_state();
+    auto& caps = ps.capabilities_state();
     REQUIRE(helix::connect_active_printer());
     caps.set_hardware_discovered(true);
 
-    REQUIRE(helix::retarget_printer_connection());
-    CHECK(lv_subject_get_int(caps.subject(helix::Capability::HardwareDiscovered)) == 0);
-}
-
-TEST_CASE_METHOD(RetargetFixture, "Connect: a transport that cannot start gets no collector",
-                 "[multi-printer][retarget]") {
-    client_->connect_result = -1;
-
-    CHECK_FALSE(helix::connect_active_printer());
-    CHECK(manager_.print_start_collector() == nullptr);
-}
-
-TEST_CASE_METHOD(RetargetFixture,
-                 "Retarget: the previous printer's job, message, temperatures and history go",
-                 "[multi-printer][retarget]") {
-    // An unreachable new printer never sends a status, so what A left must not stand in for it.
-    auto& ps = get_printer_state();
     helix::test::set_wire_state(ps, helix::PrintJobState::COMPLETE);
     ps.update_from_status(
         nlohmann::json{{"display_status", {{"message", "Your part is finished!"}}},
                        {"heater_bed", {{"temperature", 61.0}, {"target", 60.0}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(ps.print_state().get_print_job_state() == helix::PrintJobState::COMPLETE);
-    REQUIRE(std::string(lv_subject_get_string(ps.print_state().get_display_message_subject())) ==
-            "Your part is finished!");
-    REQUIRE(lv_subject_get_int(ps.temperature_state().get_bed_temp_subject()) != 0);
-
-    PrintHistoryManager history(nullptr, nullptr);
-    PrintHistoryJob job;
-    job.filename = "benchy.gcode";
-    helix::PrintHistoryManagerTestAccess::set_loaded_jobs(history, {job});
-    set_print_history_manager(&history);
-    REQUIRE_FALSE(history.get_jobs().empty());
-
-    helix::retarget_printer_connection();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK(ps.print_state().get_print_job_state() == helix::PrintJobState::STANDBY);
-    CHECK(
-        std::string(lv_subject_get_string(ps.print_state().get_display_message_subject())).empty());
-    CHECK(lv_subject_get_int(ps.temperature_state().get_bed_temp_subject()) == 0);
-    CHECK(history.get_jobs().empty());
-    set_print_history_manager(nullptr);
-}
-
-TEST_CASE_METHOD(RetargetFixture, "Retarget: the previous printer's chamber air controls go",
-                 "[multi-printer][retarget][chamber_air]") {
-    auto& ps = get_printer_state();
     helix::PrinterDiscovery u1;
     u1.parse_objects(nlohmann::json::array({"purifier", "fm175xx_reader", "tool"}));
     ps.chamber_air().set_hardware(u1);
     ps.chamber_air().apply(helix::chamber_air::read_status(
         u1, nlohmann::json{{"purifier", {{"power_detected", true}, {"mode", 1}}}}));
+    ps.print_state().set_firmware_activity("Calibrating motor vibration compensation", true);
+    caps.set_motor_compensation(true, true);
+    PrintHistoryManager history(nullptr, nullptr);
+    PrintHistoryJob job;
+    job.filename = "benchy.gcode";
+    helix::PrintHistoryManagerTestAccess::set_loaded_jobs(history, {job});
+    set_print_history_manager(&history);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(ps.print_state().get_print_job_state() == helix::PrintJobState::COMPLETE);
+    REQUIRE(std::string(lv_subject_get_string(ps.print_state().get_display_message_subject())) ==
+            "Your part is finished!");
+    REQUIRE(lv_subject_get_int(ps.temperature_state().get_bed_temp_subject()) != 0);
     REQUIRE(lv_subject_get_int(ps.chamber_air().available_subject()) == 1);
+    REQUIRE(lv_subject_get_int(ps.print_state().get_firmware_activity_shown_subject()) == 1);
+    REQUIRE_FALSE(history.get_jobs().empty());
 
-    helix::retarget_printer_connection();
+    REQUIRE(helix::retarget_printer_connection());
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
+    CHECK(lv_subject_get_int(caps.subject(helix::Capability::HardwareDiscovered)) == 0);
+    CHECK(ps.print_state().get_print_job_state() == helix::PrintJobState::STANDBY);
+    CHECK(
+        std::string(lv_subject_get_string(ps.print_state().get_display_message_subject())).empty());
+    CHECK(lv_subject_get_int(ps.temperature_state().get_bed_temp_subject()) == 0);
+    CHECK(history.get_jobs().empty());
     CHECK(lv_subject_get_int(ps.chamber_air().available_subject()) == 0);
     CHECK(lv_subject_get_int(ps.chamber_air().mode_subject()) == -1);
-}
-
-TEST_CASE_METHOD(RetargetFixture,
-                 "Retarget: the previous printer's routine and motor compensation are forgotten",
-                 "[multi-printer][retarget][firmware_activity]") {
-    auto& ps = get_printer_state();
-    ps.print_state().set_firmware_activity("Calibrating motor vibration compensation", true);
-    ps.capabilities_state().set_motor_compensation(true, true);
-    REQUIRE(lv_subject_get_int(ps.print_state().get_firmware_activity_shown_subject()) == 1);
-
-    helix::retarget_printer_connection();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
     CHECK(lv_subject_get_int(ps.print_state().get_firmware_activity_shown_subject()) == 0);
     CHECK(lv_subject_get_int(ps.print_state().get_machine_motion_blocked_subject()) == 0);
-    CHECK_FALSE(ps.capabilities_state().motor_compensation_on());
-    CHECK_FALSE(ps.capabilities_state().motor_compensation_calibrated());
+    CHECK_FALSE(caps.motor_compensation_on());
+    CHECK_FALSE(caps.motor_compensation_calibrated());
+    set_print_history_manager(nullptr);
 }
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: the previous printer's M300 beeper is dropped",

@@ -114,12 +114,12 @@ TEST_CASE_METHOD(ProbeEditFixture, "a probe config edit that took reports no err
         15000));
     // Let the check that follows the restart finish: a failure raises the error the case
     // rules out.
-    wait_until(
+    REQUIRE(wait_until(
         [this]() {
             helix::ui::UpdateQueue::instance().drain();
-            return !errors_.empty();
+            return !ProbeOverlayTestAccess::applying(overlay_);
         },
-        2000);
+        15000));
     helix::set_ui_request_handler(helix::UiRequestKind::ExpectKlippyRestart, previous);
     CHECK(errors_.empty());
     CHECK(g_restarts_announced.load() == 1);

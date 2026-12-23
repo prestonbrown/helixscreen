@@ -509,9 +509,8 @@ decision table, the module cases and the no-bare-`IFS_UNLOAD` sweep in
 `tests/unit/test_ams_ad5x_ifs_module.cpp`, the native ZMOD cases (file read, eject) in
 `tests/unit/test_ams_backend_ad5x_ifs.cpp` and its numbered parts (one file split in its own
 order), the picker, dialog and sidebar dispatch in
-`tests/unit/test_unload_lane_choice.cpp`, the Filament panel route in
-`tests/unit/test_filament_panel_op_slot.cpp`, and the mock knobs in
-`tests/unit/test_mock_ifs_module_env.cpp`.
+`tests/unit/test_unload_lane_choice.cpp`, and the Filament panel route in
+`tests/unit/test_filament_panel_op_slot.cpp`.
 
 **"Empty" for row 3 is the switch pair, not `head_filament_`** (`head_empty_for_unload_routing_locked()`):
 

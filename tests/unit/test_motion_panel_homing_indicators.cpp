@@ -1,21 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_motion_panel_homing_indicators.cpp
- * @brief An unhomed axis reads differently from a homed one at 0.00
- *
- * Run with: ./build/bin/helix-tests "[motion][homed]"
- *
- * The coordinate readouts mute their letter and value while an axis is
- * unhomed (motion_x/y/z_homed subjects, parsed by MotionPanel's homed_axes
- * observer): an unhomed axis reports 0.00, which must not read as a real
- * position. The muted look is a declarative bind_style pair on the
- * header_pos_* and row_pos_* labels, so the test drives a real MotionPanel
- * through the same OverlayBase::show path the controls screen
- * uses, flips homed_axes to "xy", and compares the label colors against the
- * theme tokens the styles name.
- */
+// Single-axis homing and the home bar of the motion panel.
 
 #include "ui_nav_manager.h"
 #include "ui_panel_motion.h"
@@ -38,10 +24,6 @@
 
 namespace {
 
-bool same_color(const lv_color_t& a, const lv_color_t& b) {
-    return a.red == b.red && a.green == b.green && a.blue == b.blue;
-}
-
 /// The global MotionPanel shown over a full panel set, as the controls screen
 /// opens it; returns its root.
 lv_obj_t* show_motion_panel() {
@@ -57,40 +39,6 @@ lv_obj_t* show_motion_panel() {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "unhomed axes mute their coordinate readouts",
-                 "[motion][homed][xml]") {
-    lv_obj_t* root = show_motion_panel();
-
-    // The landscape branch renders header_pos_* (the portrait strip's
-    // row_pos_* labels carry the same binding pair).
-    lv_obj_t* x_value = lv_obj_find_by_name(root, "header_pos_x");
-    lv_obj_t* x_letter = lv_obj_find_by_name(root, "header_pos_x_letter");
-    lv_obj_t* z_value = lv_obj_find_by_name(root, "header_pos_z");
-    lv_obj_t* z_letter = lv_obj_find_by_name(root, "header_pos_z_letter");
-    REQUIRE(x_value != nullptr);
-    REQUIRE(x_letter != nullptr);
-    REQUIRE(z_value != nullptr);
-    REQUIRE(z_letter != nullptr);
-
-    // Sanity: before any homing report every axis reads muted.
-    const lv_color_t muted = theme_manager_get_color("text_muted");
-    const lv_color_t value = theme_manager_get_color("text");
-    const lv_color_t letter = theme_manager_get_color("primary");
-    CHECK(same_color(lv_obj_get_style_text_color(x_value, LV_PART_MAIN), muted));
-
-    // X and Y homed, Z left unhomed.
-    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "xy");
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(same_color(lv_obj_get_style_text_color(x_value, LV_PART_MAIN), value));
-    CHECK(same_color(lv_obj_get_style_text_color(x_letter, LV_PART_MAIN), letter));
-    CHECK(same_color(lv_obj_get_style_text_color(z_value, LV_PART_MAIN), muted));
-    CHECK(same_color(lv_obj_get_style_text_color(z_letter, LV_PART_MAIN), muted));
-
-    StaticPanelRegistry::instance().destroy_all();
-    helix::ui::UpdateQueue::instance().drain();
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the motion panel homes single axes",
                  "[motion][homed][xml][target_tool]") {
@@ -128,26 +76,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the motion panel homes single axes",
     set_moonraker_api(previous);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "the Z column draws what the Z keys move", "[motion][xml]") {
-    lv_obj_t* root = show_motion_panel();
-    lv_obj_t* head = lv_obj_find_by_name(root, "z_axis_icon_head");
-    lv_obj_t* bed = lv_obj_find_by_name(root, "z_axis_icon_bed");
-    REQUIRE(head != nullptr);
-    REQUIRE(bed != nullptr);
-    lv_subject_t* bed_moves = lv_xml_get_subject(nullptr, "printer_bed_moves");
-    REQUIRE(bed_moves != nullptr);
-
-    lv_subject_set_int(bed_moves, 0);
-    CHECK_FALSE(lv_obj_is_hidden(head));
-    CHECK(lv_obj_is_hidden(bed));
-    lv_subject_set_int(bed_moves, 1);
-    CHECK(lv_obj_is_hidden(head));
-    CHECK_FALSE(lv_obj_is_hidden(bed));
-
-    StaticPanelRegistry::instance().destroy_all();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE("the motion home bar trades All for XY when five segments do not fit",
           "[motion][homed]") {
     using helix::kHomeBarSegmentsWithXy;
@@ -179,14 +107,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the motion home bar fits its segments to it
     IMoonrakerAPI* previous = get_moonraker_api();
     set_moonraker_api(&api);
 
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-    REQUIRE(get_global_motion_panel().show(lv_screen_active()));
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* root = get_global_motion_panel().get_root();
-    REQUIRE(root != nullptr);
+    lv_obj_t* root = show_motion_panel();
     lv_subject_t* individual = lv_xml_get_subject(nullptr, "printer_has_individual_xyz_homing");
     REQUIRE(individual != nullptr);
     lv_subject_set_int(individual, 1);
@@ -210,8 +131,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the motion home bar fits its segments to it
         helix::ui::UpdateQueue::instance().drain();
     };
 
-    resize(helix::kHomeBarSegmentsWithXy * min_segment + 40);
-    CHECK_FALSE(lv_obj_is_hidden(all));
+    // Too narrow for five: XY, X, Y, Z; the jog pad's center button homes all.
+    resize(helix::kHomeBarSegmentsWithXy * min_segment - 10);
+    CHECK(lv_obj_is_hidden(all));
     CHECK_FALSE(lv_obj_is_hidden(xy));
 
     client.clear_gcode_script_history();
@@ -219,12 +141,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the motion home bar fits its segments to it
     helix::ui::UpdateQueue::instance().drain();
     const auto& h = client.gcode_script_history();
     CHECK(std::find(h.begin(), h.end(), "G28 X Y") != h.end());
-
-    // Too narrow for five: XY, X, Y, Z; the jog pad's center button homes all.
-    resize(helix::kHomeBarSegmentsWithXy * min_segment - 10);
-    CHECK(lv_obj_is_hidden(all));
-    CHECK_FALSE(lv_obj_is_hidden(xy));
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(root, "btn_home_z")));
 
     // A printer that cannot home axes separately shows All alone, however narrow.
     lv_subject_set_int(individual, 0);

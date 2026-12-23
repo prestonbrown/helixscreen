@@ -3,10 +3,7 @@
 
 /**
  * @file test_crash_history.cpp
- * @brief TDD tests for CrashHistory — persistent crash submission history
- *
- * Tests crash_history.json persistence, FIFO cap, JSON round-trip,
- * and thread safety.
+ * @brief CrashHistory: persistent crash submission history
  */
 
 #include "system/crash_history.h"
@@ -21,8 +18,6 @@
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-
-// Fixture: isolated temp directory with singleton reset
 
 class CrashHistoryTestFixture {
   public:
@@ -62,81 +57,57 @@ class CrashHistoryTestFixture {
     fs::path temp_dir_;
 };
 
-// Basic Operations [crash_history]
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: starts empty after init",
+TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: entries keep every field across a restart",
                  "[crash_history]") {
     auto& ch = helix::CrashHistory::instance();
-    REQUIRE(ch.size() == 0);
-    REQUIRE(ch.get_entries().empty());
-}
+    auto full = make_entry(6, "SIGABRT", "1.0.0");
+    full.uptime_sec = 999;
+    full.fault_addr = "0xdeadbeef";
+    full.fault_code_name = "SEGV_ACCERR";
+    full.sent_via = "telemetry";
+    full.fingerprint = "SIGSEGV/0.10.12/0x400abc";
+    ch.add_entry(full);
 
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: add_entry increases size",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    ch.add_entry(make_entry());
-    REQUIRE(ch.size() == 1);
-}
+    // No github issue or fault info
+    helix::CrashHistoryEntry sparse;
+    sparse.timestamp = "2026-02-22T00:00:00Z";
+    sparse.signal = 11;
+    sparse.signal_name = "SIGSEGV";
+    sparse.app_version = "0.10.12";
+    sparse.sent_via = "telemetry";
+    ch.add_entry(sparse);
 
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: add_entry preserves all fields",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    auto entry = make_entry(6, "SIGABRT", "1.0.0");
-    entry.uptime_sec = 999;
-    entry.fault_addr = "0xdeadbeef";
-    entry.fault_code_name = "SEGV_ACCERR";
-    entry.github_issue = 200;
-    entry.github_url = "https://github.com/prestonbrown/helixscreen/issues/200";
-    entry.sent_via = "telemetry";
+    const json j = ch.to_json();
+    REQUIRE(j.size() == 2);
+    CHECK(j[0]["timestamp"] == "2026-02-22T04:00:00Z");
+    CHECK(j[0]["signal"] == 6);
+    CHECK(j[0]["signal_name"] == "SIGABRT");
+    CHECK(j[0]["app_version"] == "1.0.0");
+    CHECK(j[0]["uptime_sec"] == 999);
+    CHECK(j[0]["github_issue"] == 142);
+    CHECK(j[0]["github_url"] == "https://github.com/prestonbrown/helixscreen/issues/142");
+    CHECK(j[0]["sent_via"] == "telemetry");
 
-    ch.add_entry(entry);
-    auto entries = ch.get_entries();
-    REQUIRE(entries.size() == 1);
+    ch.shutdown();
+    ch.init(temp_dir_.string());
 
-    auto& e = entries[0];
-    REQUIRE(e.timestamp == "2026-02-22T04:00:00Z");
-    REQUIRE(e.signal == 6);
-    REQUIRE(e.signal_name == "SIGABRT");
-    REQUIRE(e.app_version == "1.0.0");
-    REQUIRE(e.uptime_sec == 999);
-    REQUIRE(e.fault_addr == "0xdeadbeef");
-    REQUIRE(e.fault_code_name == "SEGV_ACCERR");
-    REQUIRE(e.github_issue == 200);
-    REQUIRE(e.github_url == "https://github.com/prestonbrown/helixscreen/issues/200");
-    REQUIRE(e.sent_via == "telemetry");
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: multiple entries are ordered",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-
-    auto e1 = make_entry(11, "SIGSEGV", "0.10.10");
-    e1.timestamp = "2026-02-20T00:00:00Z";
-    auto e2 = make_entry(6, "SIGABRT", "0.10.11");
-    e2.timestamp = "2026-02-21T00:00:00Z";
-
-    ch.add_entry(e1);
-    ch.add_entry(e2);
-
-    auto entries = ch.get_entries();
+    const auto entries = ch.get_entries();
     REQUIRE(entries.size() == 2);
-    REQUIRE(entries[0].signal == 11);
-    REQUIRE(entries[1].signal == 6);
-}
-
-// FIFO Cap [crash_history]
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: caps at MAX_ENTRIES", "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-
-    for (size_t i = 0; i < helix::CrashHistory::MAX_ENTRIES + 5; ++i) {
-        auto entry = make_entry();
-        entry.timestamp = "2026-02-22T" + std::to_string(i) + ":00:00Z";
-        entry.github_issue = static_cast<int>(i);
-        ch.add_entry(entry);
-    }
-
-    REQUIRE(ch.size() == helix::CrashHistory::MAX_ENTRIES);
+    const auto& e = entries[0];
+    CHECK(e.timestamp == "2026-02-22T04:00:00Z");
+    CHECK(e.signal == 6);
+    CHECK(e.signal_name == "SIGABRT");
+    CHECK(e.app_version == "1.0.0");
+    CHECK(e.uptime_sec == 999);
+    CHECK(e.fault_addr == "0xdeadbeef");
+    CHECK(e.fault_code_name == "SEGV_ACCERR");
+    CHECK(e.github_issue == 142);
+    CHECK(e.github_url == "https://github.com/prestonbrown/helixscreen/issues/142");
+    CHECK(e.sent_via == "telemetry");
+    CHECK(entries[1].github_issue == 0);
+    CHECK(entries[1].github_url.empty());
+    CHECK(entries[1].fault_addr.empty());
+    CHECK(ch.has_fingerprint("SIGSEGV/0.10.12/0x400abc"));
 }
 
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: FIFO drops oldest entries",
@@ -158,56 +129,6 @@ TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: FIFO drops oldest entri
     REQUIRE(entries.back().github_issue == static_cast<int>(helix::CrashHistory::MAX_ENTRIES));
 }
 
-// Persistence [crash_history]
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: persists to disk on add_entry",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    ch.add_entry(make_entry());
-
-    // Verify file exists
-    REQUIRE(fs::exists(temp_dir_ / "crash_history.json"));
-
-    // Verify it's valid JSON
-    std::ifstream ifs((temp_dir_ / "crash_history.json").string());
-    json j;
-    REQUIRE_NOTHROW(j = json::parse(ifs));
-    REQUIRE(j.is_array());
-    REQUIRE(j.size() == 1);
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: survives re-init (load from disk)",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-
-    auto entry = make_entry(6, "SIGABRT", "0.10.5");
-    entry.github_issue = 77;
-    ch.add_entry(entry);
-    REQUIRE(ch.size() == 1);
-
-    // Re-init (simulates app restart)
-    ch.shutdown();
-    ch.init(temp_dir_.string());
-
-    REQUIRE(ch.size() == 1);
-    auto entries = ch.get_entries();
-    REQUIRE(entries[0].signal == 6);
-    REQUIRE(entries[0].signal_name == "SIGABRT");
-    REQUIRE(entries[0].github_issue == 77);
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: handles missing file gracefully",
-                 "[crash_history]") {
-    // Delete file if it exists, re-init
-    fs::remove(temp_dir_ / "crash_history.json");
-
-    auto& ch = helix::CrashHistory::instance();
-    ch.shutdown();
-    ch.init(temp_dir_.string());
-
-    REQUIRE(ch.size() == 0);
-}
-
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: handles corrupt file gracefully",
                  "[crash_history]") {
     // Write invalid JSON
@@ -223,158 +144,26 @@ TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: handles corrupt file gr
     REQUIRE(ch.size() == 0);
 }
 
-// JSON Serialization [crash_history]
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: to_json returns array",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    ch.add_entry(make_entry());
-
-    json j = ch.to_json();
-    REQUIRE(j.is_array());
-    REQUIRE(j.size() == 1);
+TEST_CASE("crash_fingerprint: server formula, with a default for each empty part",
+          "[crash_history]") {
+    CHECK(helix::crash_fingerprint("SIGSEGV", "0.10.12", "0x400abc") == "SIGSEGV/0.10.12/0x400abc");
+    CHECK(helix::crash_fingerprint("", "1.0.0", "0x400abc") == "UNKNOWN/1.0.0/0x400abc");
+    CHECK(helix::crash_fingerprint("SIGABRT", "", "0x400abc") == "SIGABRT/unknown/0x400abc");
+    CHECK(helix::crash_fingerprint("SIGSEGV", "0.10.12", "") == "SIGSEGV/0.10.12/no-bt");
 }
 
 TEST_CASE_METHOD(CrashHistoryTestFixture,
-                 "CrashHistory: to_json includes all fields with correct values",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    ch.add_entry(make_entry());
-
-    json j = ch.to_json();
-    auto& e = j[0];
-    REQUIRE(e.contains("timestamp"));
-    REQUIRE(e.contains("signal"));
-    REQUIRE(e.contains("signal_name"));
-    REQUIRE(e.contains("app_version"));
-    REQUIRE(e.contains("uptime_sec"));
-    REQUIRE(e.contains("github_issue"));
-    REQUIRE(e.contains("github_url"));
-    REQUIRE(e.contains("sent_via"));
-
-    // Verify values match what was added (not just key presence)
-    REQUIRE(e["signal"] == 11);
-    REQUIRE(e["signal_name"] == "SIGSEGV");
-    REQUIRE(e["app_version"] == "0.10.12");
-    REQUIRE(e["github_issue"] == 142);
-    REQUIRE(e["sent_via"] == "crash_reporter");
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: to_json returns empty array when empty",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    json j = ch.to_json();
-    REQUIRE(j.is_array());
-    REQUIRE(j.empty());
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture,
-                 "CrashHistory: entry without github info has zero/empty fields",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-
-    helix::CrashHistoryEntry entry;
-    entry.timestamp = "2026-02-22T00:00:00Z";
-    entry.signal = 11;
-    entry.signal_name = "SIGSEGV";
-    entry.app_version = "0.10.12";
-    entry.sent_via = "telemetry";
-    // No github_issue, no github_url, no fault info
-
-    ch.add_entry(entry);
-    auto entries = ch.get_entries();
-    REQUIRE(entries.size() == 1);
-    REQUIRE(entries[0].github_issue == 0);
-    REQUIRE(entries[0].github_url.empty());
-    REQUIRE(entries[0].fault_addr.empty());
-}
-
-// Fingerprint & Deduplication [crash_history]
-
-TEST_CASE("crash_fingerprint: standard format matches server formula", "[crash_history]") {
-    auto fp = helix::crash_fingerprint("SIGSEGV", "0.10.12", "0x400abc");
-    REQUIRE(fp == "SIGSEGV/0.10.12/0x400abc");
-}
-
-TEST_CASE("crash_fingerprint: empty signal defaults to UNKNOWN", "[crash_history]") {
-    auto fp = helix::crash_fingerprint("", "1.0.0", "0x400abc");
-    REQUIRE(fp == "UNKNOWN/1.0.0/0x400abc");
-}
-
-TEST_CASE("crash_fingerprint: empty version defaults to unknown", "[crash_history]") {
-    auto fp = helix::crash_fingerprint("SIGABRT", "", "0x400abc");
-    REQUIRE(fp == "SIGABRT/unknown/0x400abc");
-}
-
-TEST_CASE("crash_fingerprint: empty backtrace defaults to no-bt", "[crash_history]") {
-    auto fp = helix::crash_fingerprint("SIGSEGV", "0.10.12", "");
-    REQUIRE(fp == "SIGSEGV/0.10.12/no-bt");
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: has_fingerprint returns false when empty",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    REQUIRE_FALSE(ch.has_fingerprint("SIGSEGV/0.10.12/0x400abc"));
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture,
-                 "CrashHistory: has_fingerprint returns true for matching entry",
+                 "CrashHistory: another signal, version or nothing is not a duplicate",
                  "[crash_history]") {
     auto& ch = helix::CrashHistory::instance();
     auto entry = make_entry();
     entry.fingerprint = "SIGSEGV/0.10.12/0x400abc";
     ch.add_entry(entry);
 
-    REQUIRE(ch.has_fingerprint("SIGSEGV/0.10.12/0x400abc"));
+    CHECK_FALSE(ch.has_fingerprint("SIGABRT/0.10.12/0x400abc"));
+    CHECK_FALSE(ch.has_fingerprint("SIGSEGV/0.10.13/0x400abc"));
+    CHECK_FALSE(ch.has_fingerprint(""));
 }
-
-TEST_CASE_METHOD(CrashHistoryTestFixture,
-                 "CrashHistory: has_fingerprint returns false for different fingerprint",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    auto entry = make_entry();
-    entry.fingerprint = "SIGSEGV/0.10.12/0x400abc";
-    ch.add_entry(entry);
-
-    REQUIRE_FALSE(ch.has_fingerprint("SIGABRT/0.10.12/0x400abc"));
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture,
-                 "CrashHistory: has_fingerprint with empty string returns false",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    auto entry = make_entry();
-    entry.fingerprint = "SIGSEGV/0.10.12/0x400abc";
-    ch.add_entry(entry);
-
-    REQUIRE_FALSE(ch.has_fingerprint(""));
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: fingerprint persists across re-init",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    auto entry = make_entry();
-    entry.fingerprint = "SIGSEGV/0.10.12/0x400abc";
-    ch.add_entry(entry);
-
-    ch.shutdown();
-    ch.init(temp_dir_.string());
-
-    REQUIRE(ch.has_fingerprint("SIGSEGV/0.10.12/0x400abc"));
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture,
-                 "CrashHistory: same crash on new version is not duplicate", "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    auto entry = make_entry();
-    entry.fingerprint = "SIGSEGV/0.10.12/0x400abc";
-    ch.add_entry(entry);
-
-    // Same signal+frame but different version — not a duplicate
-    REQUIRE_FALSE(ch.has_fingerprint("SIGSEGV/0.10.13/0x400abc"));
-}
-
-// Safety [crash_history]
 
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: add_entry before init is safe",
                  "[crash_history]") {

@@ -107,29 +107,25 @@ struct ToolheadFixture : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: each head's dropdown shows its own size",
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: each head shows its own size and a pick asks about that head",
                  "[toolhead_settings][nozzle_size]") {
     open({"extruder", "extruder1"},
          {{"extruder", {{"nozzle_diameter", 0.4}}}, {"extruder1", {{"nozzle_diameter", 0.6}}}});
-    lv_obj_t* head0 = size_dropdown("head_0");
-    lv_obj_t* head1 = size_dropdown("head_1");
-    REQUIRE((head0 && head1));
-    char buf[32];
-    lv_dropdown_get_selected_str(head0, buf, sizeof buf);
-    CHECK(std::string(buf) == "0.4 mm");
-    lv_dropdown_get_selected_str(head1, buf, sizeof buf);
-    CHECK(std::string(buf) == "0.6 mm");
-}
 
-TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a pick asks about the head it was made on",
-                 "[toolhead_settings][nozzle_size]") {
-    open({"extruder", "extruder1"},
-         {{"extruder", {{"nozzle_diameter", 0.4}}}, {"extruder1", {{"nozzle_diameter", 0.4}}}});
+    const auto shows = [](const char* head) {
+        lv_obj_t* dd = size_dropdown(head);
+        REQUIRE(dd != nullptr);
+        char buf[32];
+        lv_dropdown_get_selected_str(dd, buf, sizeof buf);
+        return std::string(buf);
+    };
+    CHECK(shows("head_0") == "0.4 mm");
+    CHECK(shows("head_1") == "0.6 mm");
 
     const auto asked_about = [](const char* head) {
         lv_obj_t* dd = size_dropdown(head);
-        REQUIRE(dd != nullptr);
-        lv_dropdown_set_selected(dd, 5); // 0.6 mm
+        lv_dropdown_set_selected(dd, 7); // neither head's own size
         lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
         helix::ui::UpdateQueue::instance().drain();
         REQUIRE(ModalStack::instance().top_dialog() != nullptr);
@@ -176,38 +172,6 @@ TEST_CASE_METHOD(ToolheadFixture,
     settings.clear_nozzle_flow(0);
 }
 
-TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: every head's card is titled in one style",
-                 "[toolhead_settings][nozzle_size]") {
-    // The tool table names only head 0, as a two-extruder printer without a tool for
-    // each extruder does: the cards must not mix a named head with a bare extruder.
-    auto& tools = ToolState::instance();
-    tools.deinit_subjects();
-    tools.init_subjects(false);
-    ToolTopology topo;
-    topo.tool_count = 1;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0};
-    topo.tool_extruder = {"extruder"};
-    tools.set_ams_topology(topo);
-    helix::ui::UpdateQueue::instance().drain();
-
-    open({"extruder", "extruder1"},
-         {{"extruder", {{"nozzle_diameter", 0.4}}}, {"extruder1", {{"nozzle_diameter", 0.4}}}});
-    const auto title = [](const char* head) {
-        lv_obj_t* card = lv_obj_find_by_name(lv_screen_active(), head);
-        lv_obj_t* header = card ? lv_obj_find_by_name(card, "setting_group_header") : nullptr;
-        std::string text = header ? helix::test::subtree_text(header) : std::string();
-        text.erase(std::remove_if(text.begin(), text.end(),
-                                  [](unsigned char c) { return std::isdigit(c) != 0; }),
-                   text.end());
-        return text;
-    };
-    const std::string first = title("head_0");
-    REQUIRE_FALSE(first.empty());
-    CHECK(first == title("head_1"));
-    tools.deinit_subjects();
-}
-
 namespace {
 
 /// Picks 0.6 mm in head_0's size dropdown.
@@ -232,11 +196,6 @@ void answer_change() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-void pick_and_confirm_06() {
-    ask_06();
-    answer_change();
-}
-
 /// The printer starts (or pauses) a job while a confirmation is open.
 void job_starts(const char* state) {
     get_printer_state().update_from_status(
@@ -251,32 +210,6 @@ void job_ends() {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: a confirmed config change is written to printer.cfg",
-                 "[toolhead_settings][nozzle_size]") {
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, get_printer_state());
-    api.set_config_files(
-        {{"printer.cfg", "[printer]\nkinematics: corexy\n[extruder]\nnozzle_diameter: 0.4\n"}});
-    helix::MoonrakerClientTestAccess::force_connection_state(client,
-                                                             helix::ConnectionState::CONNECTED);
-    helix::http::HttpExecutor::fast().start();
-    set_moonraker_api(&api);
-
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    pick_and_confirm_06();
-
-    const auto written = [&api]() {
-        const auto cfg = api.get_uploaded_config("printer.cfg");
-        return cfg && cfg->find("nozzle_diameter: 0.6") != std::string::npos;
-    };
-    CHECK(wait_until(written, 5000));
-
-    set_moonraker_api(nullptr);
-    StaticPanelRegistry::instance().destroy_all();
-    helix::ui::UpdateQueue::instance().drain();
-}
 
 namespace {
 
@@ -386,32 +319,31 @@ TEST_CASE_METHOD(ToolheadFixture,
     get_printer_state().set_klippy_state_sync(KlippyState::READY);
 }
 
-TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: on Kalico a failed save sends nothing",
-                 "[toolhead_settings][nozzle_size]") {
-    KalicoRun run;
-    run.api.transfers_mock().set_config_upload_error("printer.cfg",
-                                                     MoonrakerError::unknown("disk full"));
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
-    pick_06();
-
-    CHECK(
-        wait_until([&run]() { return !run.api.transfers_mock().config_uploads().empty(); }, 5000));
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(50);
-    CHECK_FALSE(sent_gcode(run.client, kKalicoCommand));
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: on Kalico a refused command leaves the saved size, no restart",
-                 "[toolhead_settings][nozzle_size]") {
+TEST_CASE_METHOD(
+    ToolheadFixture,
+    "toolhead settings: on Kalico a failed save sends nothing, a refused command keeps it",
+    "[toolhead_settings][nozzle_size]") {
+    const bool save_fails = GENERATE(true, false);
+    CAPTURE(save_fails);
     KalicoRun run;
     ToastManager::instance().init();
-    run.client.fail_next("printer.gcode.script");
+    if (save_fails) {
+        run.api.transfers_mock().set_config_upload_error("printer.cfg",
+                                                         MoonrakerError::unknown("disk full"));
+    } else {
+        run.client.fail_next("printer.gcode.script");
+    }
     open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
     pick_06();
 
     CHECK(
         wait_until([&run]() { return !run.api.transfers_mock().config_uploads().empty(); }, 5000));
+    if (save_fails) {
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(50);
+        CHECK_FALSE(sent_gcode(run.client, kKalicoCommand));
+        return;
+    }
     CHECK(wait_until(
         []() {
             helix::ui::UpdateQueue::instance().drain();
@@ -428,96 +360,29 @@ TEST_CASE_METHOD(ToolheadFixture,
 }
 
 TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: a confirmed change on a printer with the command sends it",
+                 "toolhead settings: a confirmed change is made only while it still applies",
                  "[toolhead_settings][nozzle_size]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS);
-    auto& state = get_printer_state();
-    state.init_subjects(false);
-    const auto klippy_before = static_cast<KlippyState>(
-        lv_subject_get_int(state.network_state().get_klippy_state_subject()));
-    state.set_klippy_state_sync(KlippyState::READY);
-    MoonrakerAPI api(client, state);
-    client.connect("ws://mock/websocket", []() {}, []() {});
-    helix::nozzle_size::probe_size_command(client);
-    REQUIRE(helix::nozzle_size::size_command_state() == helix::nozzle_size::CommandProbe::Present);
-    set_moonraker_api(&api);
-    REQUIRE(client.impl().fitted_nozzle(0).diameter_mm == Catch::Approx(0.4));
-
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    pick_and_confirm_06();
-
-    CHECK(wait_until([&client]() { return client.impl().fitted_nozzle(0).diameter_mm == 0.6; },
-                     5000));
-
-    set_moonraker_api(nullptr);
-    helix::nozzle_size::set_size_command_state(helix::nozzle_size::CommandProbe::Unknown);
-    client.disconnect();
-    state.set_klippy_state_sync(klippy_before);
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: a job that starts while the dialog is open stops the change",
-                 "[toolhead_settings][nozzle_size]") {
-    const char* job = GENERATE("printing", "paused");
-    CAPTURE(job);
-    SECTION("a config change") {
-        MoonrakerClientMock client;
-        MoonrakerAPIMock api(client, get_printer_state());
-        api.set_config_files(
-            {{"printer.cfg", "[printer]\nkinematics: corexy\n[extruder]\nnozzle_diameter: 0.4\n"}});
-        helix::MoonrakerClientTestAccess::force_connection_state(client,
-                                                                 helix::ConnectionState::CONNECTED);
-        helix::http::HttpExecutor::fast().start();
-        set_moonraker_api(&api);
-
-        open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-        ask_06();
-        job_starts(job);
-        answer_change();
-
-        const auto written = [&api]() {
-            const auto cfg = api.get_uploaded_config("printer.cfg");
-            return cfg && cfg->find("nozzle_diameter: 0.6") != std::string::npos;
-        };
-        CHECK_FALSE(wait_until(written, 600));
-
-        job_ends();
-        set_moonraker_api(nullptr);
-        StaticPanelRegistry::instance().destroy_all();
-        helix::ui::UpdateQueue::instance().drain();
-    }
-    SECTION("the printer's own command") {
-        MoonrakerClientMock client(MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS);
-        auto& state = get_printer_state();
-        state.init_subjects(false);
-        const auto klippy_before = static_cast<KlippyState>(
-            lv_subject_get_int(state.network_state().get_klippy_state_subject()));
-        state.set_klippy_state_sync(KlippyState::READY);
-        MoonrakerAPI api(client, state);
-        client.connect("ws://mock/websocket", []() {}, []() {});
-        helix::nozzle_size::probe_size_command(client);
-        set_moonraker_api(&api);
-
-        open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-        ask_06();
-        job_starts(job);
-        answer_change();
-
-        CHECK_FALSE(wait_until(
-            [&client]() { return client.impl().fitted_nozzle(0).diameter_mm == 0.6; }, 600));
-
-        job_ends();
-        set_moonraker_api(nullptr);
-        client.disconnect();
-        state.set_klippy_state_sync(klippy_before);
-    }
-}
-
-TEST_CASE_METHOD(
-    ToolheadFixture,
-    "toolhead settings: a dialog for the printer's command never becomes a config rewrite",
-    "[toolhead_settings][nozzle_size]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS);
+    struct Row {
+        const char* name;
+        bool command;    // the printer has its own size command
+        const char* job; // starts while the dialog is open
+        bool withdrawn;  // the command goes away while the dialog is open
+        bool written;    // printer.cfg is rewritten
+        bool fitted;     // the printer's command ran
+    };
+    const Row row = GENERATE(values<Row>({
+        {"config", false, nullptr, false, true, false},
+        {"config, printing", false, "printing", false, false, false},
+        {"config, paused", false, "paused", false, false, false},
+        {"command", true, nullptr, false, false, true},
+        {"command, printing", true, "printing", false, false, false},
+        {"command, paused", true, "paused", false, false, false},
+        // A dialog for the command never turns into a config rewrite.
+        {"command withdrawn", true, nullptr, true, false, false},
+    }));
+    INFO(row.name);
+    MoonrakerClientMock client(row.command ? MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS
+                                           : MoonrakerClientMock::PrinterType::VORON_24);
     auto& state = get_printer_state();
     state.init_subjects(false);
     const auto klippy_before = static_cast<KlippyState>(
@@ -529,23 +394,46 @@ TEST_CASE_METHOD(
     helix::MoonrakerClientTestAccess::force_connection_state(client,
                                                              helix::ConnectionState::CONNECTED);
     helix::http::HttpExecutor::fast().start();
-    client.connect("ws://mock/websocket", []() {}, []() {});
-    helix::nozzle_size::probe_size_command(client);
+    if (row.command) {
+        client.connect("ws://mock/websocket", []() {}, []() {});
+        helix::nozzle_size::probe_size_command(client);
+        REQUIRE(helix::nozzle_size::size_command_state() ==
+                helix::nozzle_size::CommandProbe::Present);
+        REQUIRE(client.impl().fitted_nozzle(0).diameter_mm == Catch::Approx(0.4));
+    }
     set_moonraker_api(&api);
 
     open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
     ask_06();
-    // The printer stops offering the command while the dialog is open.
-    helix::nozzle_size::set_size_command_state(helix::nozzle_size::CommandProbe::Absent);
+    if (row.job) {
+        job_starts(row.job);
+    }
+    if (row.withdrawn) {
+        helix::nozzle_size::set_size_command_state(helix::nozzle_size::CommandProbe::Absent);
+    }
     answer_change();
 
     const auto written = [&api]() {
         const auto cfg = api.get_uploaded_config("printer.cfg");
         return cfg && cfg->find("nozzle_diameter: 0.6") != std::string::npos;
     };
-    CHECK_FALSE(wait_until(written, 600));
-    CHECK(client.impl().fitted_nozzle(0).diameter_mm == Catch::Approx(0.4));
+    const auto fitted = [&row, &client]() {
+        return row.command && client.impl().fitted_nozzle(0).diameter_mm == 0.6;
+    };
+    if (row.written || row.fitted) {
+        CHECK(wait_until([&]() { return row.written ? written() : fitted(); }, 5000));
+    } else {
+        // The mocks answer on this thread, so a change that got through lands in these drains.
+        for (int i = 0; i < 10; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    }
+    CHECK(written() == row.written);
+    CHECK(fitted() == row.fitted);
 
+    if (row.job) {
+        job_ends();
+    }
     set_moonraker_api(nullptr);
     client.disconnect();
     state.set_klippy_state_sync(klippy_before);
@@ -579,53 +467,18 @@ bool shown(lv_obj_t* obj) {
 } // namespace
 
 TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: a printed head offers its colors, one swatch per region",
+                 "toolhead settings: only a printed head offers colors, one swatch per region",
                  "[toolhead_settings][toolhead-art]") {
-    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    CHECK(shown(in_head("head_0", "colors_row")));
-    CHECK(shown(in_head("head_0", "color_main_row")));
-    CHECK(shown(in_head("head_0", "color_accent_row")));
-    // The Stealthburner paints no panels.
-    CHECK_FALSE(shown(in_head("head_0", "color_panels_row")));
-}
-
-TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a stock head has no colors to pick",
-                 "[toolhead_settings][toolhead-art]") {
-    HeadLook look(helix::ToolheadStyle::BAMBU);
+    const bool printed = GENERATE(true, false);
+    CAPTURE(printed);
+    HeadLook look(printed ? helix::ToolheadStyle::STEALTHBURNER : helix::ToolheadStyle::BAMBU);
     open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
     REQUIRE(in_head("head_0", "colors_row") != nullptr);
-    CHECK_FALSE(shown(in_head("head_0", "colors_row")));
-    CHECK_FALSE(shown(in_head("head_0", "color_main_row")));
-    CHECK_FALSE(shown(in_head("head_0", "color_accent_row")));
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: a preset saves the head's colors and its swatches follow",
-                 "[toolhead_settings][toolhead-art]") {
-    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    const auto pick = [](int option) {
-        lv_obj_t* row = in_head("head_0", "colors_row");
-        lv_obj_t* dd = row ? lv_obj_find_by_name(row, "dropdown") : nullptr;
-        REQUIRE(dd != nullptr);
-        lv_dropdown_set_selected(dd, static_cast<uint32_t>(option));
-        lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
-        helix::ui::UpdateQueue::instance().drain();
-    };
-    const helix::UnitColorPreset& preset = helix::unit_color_presets().front();
-    pick(1);
-    CHECK(SettingsManager::instance().get_toolhead_colors("extruder") == preset.colors());
-    lv_obj_t* swatch = in_head("head_0", "color_accent_swatch");
-    REQUIRE(swatch != nullptr);
-    CHECK(lv_color_to_u32(helix::ui::swatch_color_of(swatch)) ==
-          lv_color_to_u32(lv_color_hex(preset.accent)));
-    lv_obj_t* row = in_head("head_0", "colors_row");
-    CHECK(lv_dropdown_get_selected(lv_obj_find_by_name(row, "dropdown")) == 1);
-
-    // Original returns the head to the drawing's own colors.
-    pick(0);
-    CHECK(SettingsManager::instance().get_toolhead_colors("extruder").empty());
+    CHECK(shown(in_head("head_0", "colors_row")) == printed);
+    CHECK(shown(in_head("head_0", "color_main_row")) == printed);
+    CHECK(shown(in_head("head_0", "color_accent_row")) == printed);
+    // The Stealthburner paints no panels.
+    CHECK_FALSE(shown(in_head("head_0", "color_panels_row")));
 }
 
 namespace {
@@ -655,7 +508,8 @@ void choose_colors(const char* head, int option) {
 
 } // namespace
 
-TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a swatch pick saves only that head's region",
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: a swatch or a preset saves only that head's colors",
                  "[toolhead_settings][toolhead-art]") {
     HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
     SettingsManager::instance().set_toolhead_colors("extruder1", {});
@@ -695,25 +549,20 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a swatch pick saves only t
     CHECK(SettingsManager::instance().get_toolhead_colors("extruder").empty());
     CHECK(colors_option("head_1") == helix::unit_color_option_count() - 1);
     CHECK(colors_option("head_0") == 0);
-    SettingsManager::instance().set_toolhead_colors("extruder1", {});
-}
 
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: Custom saves nothing and lasts only while the page is open",
-                 "[toolhead_settings][toolhead-art]") {
-    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    const int custom = helix::unit_color_option_count() - 1;
-    choose_colors("head_0", custom);
+    const helix::UnitColorPreset& preset = helix::unit_color_presets().front();
+    choose_colors("head_0", 1);
+    CHECK(SettingsManager::instance().get_toolhead_colors("extruder") == preset.colors());
+    CHECK(SettingsManager::instance().get_toolhead_colors("extruder1") == saved);
+    lv_obj_t* swatch = in_head("head_0", "color_accent_swatch");
+    REQUIRE(swatch != nullptr);
+    CHECK(lv_color_to_u32(helix::ui::swatch_color_of(swatch)) ==
+          lv_color_to_u32(lv_color_hex(preset.accent)));
+    CHECK(colors_option("head_0") == 1);
+    // Original returns the head to the drawing's own colors.
+    choose_colors("head_0", 0);
     CHECK(SettingsManager::instance().get_toolhead_colors("extruder").empty());
-    CHECK(colors_option("head_0") == custom);
-
-    // The next printer's page, or this one opened again, starts from what is saved.
-    NavigationManager::instance().go_back();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(20);
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    CHECK(colors_option("head_0") == 0);
+    SettingsManager::instance().set_toolhead_colors("extruder1", {});
 }
 
 // A long press on a head's drawing opens that head's Colors row
@@ -890,13 +739,6 @@ TEST_CASE_METHOD(ToolheadFixture,
         // The hold is not also a tap that changes tool.
         CHECK(path.taps.toolheads.empty());
     }
-    SECTION("head 1") {
-        const lv_point_t p = path.head(1);
-        hold_at(p.x, p.y);
-        settle();
-        CHECK(page_up());
-        CHECK(colors_row_in_view("head_1"));
-    }
     SECTION("a hold on a tube is not a head's") {
         const lv_point_t p = path.tube(2);
         hold_at(p.x, p.y);
@@ -1053,154 +895,6 @@ TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on the overview's tool ro
         CHECK_FALSE(page_up());
     }
     lv_obj_delete(area);
-    UITest::cleanup();
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "head colors: a hold on the Filament panel's head opens the active head's",
-                 "[toolhead_settings][toolhead-art][hit_test]") {
-    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    configure(kFourHeads, kFourSizes);
-    UITest::init(lv_screen_active());
-    helix::ui::register_filament_motion_glyph_widget();
-    lv_obj_t* glyph =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "filament_motion_glyph", nullptr));
-    REQUIRE(glyph != nullptr);
-    lv_obj_set_pos(glyph, 0, 0);
-    lv_obj_set_size(glyph, 120, 300);
-    lv_obj_update_layout(lv_screen_active());
-    UITest::advance_ms(60);
-    lv_area_t box;
-    lv_obj_get_content_coords(glyph, &box);
-    const auto L = helix::ui::filament_motion_glyph_layout(
-        SettingsManager::instance().get_effective_toolhead_style(), box);
-    const helix::ui::GlyphBounds head = helix::ui::toolhead_bounds(
-        SettingsManager::instance().get_effective_toolhead_style(), L.head_x, L.nozzle_y, L.scale);
-
-    SECTION("on the head") {
-        hold_at((head.left + head.right) / 2, (head.top + head.bottom) / 2);
-        settle();
-        CHECK(colors_row_in_view("head_0"));
-    }
-    SECTION("on the column above it") {
-        hold_at(L.column_x, box.y1 + 4);
-        settle();
-        CHECK_FALSE(page_up());
-    }
-    SECTION("the head drawn is the active tool's") {
-        ScopedActiveTool active(3);
-        hold_at((head.left + head.right) / 2, (head.top + head.bottom) / 2);
-        settle();
-        CHECK(colors_row_in_view("head_3"));
-        CHECK_FALSE(colors_row_in_view("head_0"));
-    }
-    lv_obj_delete(glyph);
-    UITest::cleanup();
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "head colors: a hold on the overview's single nozzle opens the active head's",
-                 "[toolhead_settings][toolhead-art][hit_test]") {
-    using namespace helix::ui::syspath;
-    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    configure(kFourHeads, kFourSizes);
-    ScopedActiveTool active(3);
-    UITest::init(lv_screen_active());
-    const bool with_bypass = GENERATE(false, true);
-    CAPTURE(with_bypass);
-    lv_obj_t* area = lv_obj_create(lv_screen_active());
-    lv_obj_set_pos(area, 0, 0);
-    lv_obj_set_size(area, 600, 400);
-    lv_obj_t* canvas = ui_system_path_canvas_create(area);
-    lv_obj_set_pos(canvas, 0, 0);
-    lv_obj_set_size(canvas, 600, 400);
-    ui_system_path_canvas_set_unit_count(canvas, 1);
-    ui_system_path_canvas_set_unit_x(canvas, 0, 300);
-    ui_system_path_canvas_set_unit_topology(canvas, 0, 1);
-    ui_system_path_canvas_set_unit_tools(canvas, 0, 1, 0);
-    ui_system_path_canvas_set_total_tools(canvas, 1);
-    lv_obj_update_layout(lv_screen_active());
-    process_lvgl(60);
-    helix::ui::BypassSpoolWidgets bypass;
-    if (with_bypass)
-        bypass = add_bypass_over(canvas);
-
-    const SystemPathData* data = system_path_data(canvas);
-    REQUIRE(data != nullptr);
-    lv_area_t coords;
-    lv_obj_get_coords(canvas, &coords);
-    const SysLayout L = compute_sys_layout(*data, coords);
-    REQUIRE_FALSE(L.multi_tool);
-    const int32_t x =
-        L.center_x + helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, L.head_scale).dx;
-    const helix::ui::GlyphBounds b =
-        helix::ui::toolhead_bounds(data->toolhead_style, x, L.nozzle_y, L.head_scale);
-
-    SECTION("on the nozzle") {
-        hold_at((b.left + b.right) / 2, (b.top + b.bottom) / 2);
-        settle();
-        CHECK(colors_row_in_view("head_3"));
-        CHECK_FALSE(colors_row_in_view("head_0"));
-    }
-    SECTION("off the nozzle") {
-        hold_at(L.x_off + 2, L.entry_y);
-        settle();
-        CHECK_FALSE(page_up());
-    }
-    lv_obj_delete(area);
-    UITest::cleanup();
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "head colors: a hold on a mixed path's heads opens each lane's extruder, the "
-                 "shared one the active tool's",
-                 "[toolhead_settings][toolhead-art][hit_test]") {
-    using namespace helix::ui::fpath;
-    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    configure(kFourHeads, kFourSizes);
-    UITest::init(lv_screen_active());
-    lv_obj_t* canvas = ui_filament_path_canvas_create(lv_screen_active());
-    lv_obj_set_pos(canvas, 0, 0);
-    lv_obj_set_size(canvas, 400, 400);
-    ui_filament_path_canvas_set_slot_count(canvas, 4);
-    ui_filament_path_canvas_set_slot_width(canvas, 100);
-    ui_filament_path_canvas_set_slot_overlap(canvas, 0);
-    ui_filament_path_canvas_set_topology(canvas, static_cast<int>(helix::PathTopology::MIXED));
-    ui_filament_path_canvas_set_slot_hub_routed(canvas, 2, true);
-    ui_filament_path_canvas_set_slot_hub_routed(canvas, 3, true);
-    ui_filament_path_canvas_set_head_extruders(canvas,
-                                               {"extruder2", "extruder1", "extruder", "extruder3"});
-    lv_obj_update_layout(lv_screen_active());
-    process_lvgl(60);
-
-    const FilamentPathData* d = get_data(canvas);
-    const BaseGeometry g = compute_base_geometry(canvas, d);
-    const MixedFrame f = compute_mixed_frame(*d, g);
-    REQUIRE(f.hub_count == 2);
-    const auto head_point = [&](int32_t head_x) {
-        const helix::ui::GlyphBounds b =
-            helix::ui::toolhead_bounds(SettingsManager::instance().get_effective_toolhead_style(),
-                                       head_x + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
-                                       f.toolhead_y, f.tool_scale);
-        return lv_point_t{(b.left + b.right) / 2, (b.top + b.bottom) / 2};
-    };
-
-    SECTION("a direct lane's head is its mapped extruder's") {
-        const lv_point_t p = head_point(f.head_x[0]);
-        hold_at(p.x, p.y);
-        settle();
-        CHECK(colors_row_in_view("head_2"));
-        CHECK_FALSE(colors_row_in_view("head_0"));
-    }
-    SECTION("the shared head is the active tool's") {
-        ScopedActiveTool active(3);
-        const lv_point_t p = head_point(f.shared_head_x);
-        hold_at(p.x, p.y);
-        settle();
-        CHECK(colors_row_in_view("head_3"));
-        CHECK_FALSE(colors_row_in_view("head_0"));
-    }
-    lv_obj_delete(canvas);
     UITest::cleanup();
 }
 

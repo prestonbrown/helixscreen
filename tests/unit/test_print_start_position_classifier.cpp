@@ -72,81 +72,28 @@ size_t first_index_of(const std::vector<PositionActivity>& tl, PositionActivity 
 // nozzle wipe → center Z probes (ACCURATE_G28) → 4-corner mesh validation
 // (full-chain prints) → serpentine mesh sweep.
 
-TEST_CASE("Position classifier tracks the pre-fix K1C prep chain", "[print][collector][position]") {
-    auto corpus = load_window("prefetch_d");
-    PrintStartPositionClassifier c;
-    c.set_bounds(5.0f, 215.0f, 5.0f, 215.0f);
-    auto tl = replay(c, corpus);
+TEST_CASE("Position classifier tracks the captured prep chains", "[print][collector][position]") {
+    // The flowrate print started through the pre-start gcode block, whose CX_ROUGH_G28 still
+    // runs the levelling calibration: the same chain as the stock macro.
+    for (const char* window : {"prefetch_d", "prefetch_a", "flowrate"}) {
+        CAPTURE(window);
+        PrintStartPositionClassifier c;
+        c.set_bounds(5.0f, 215.0f, 5.0f, 215.0f);
+        const auto tl = replay(c, load_window(window));
 
-    size_t wipe = first_index_of(tl, PositionActivity::WIPE);
-    size_t center = first_index_of(tl, PositionActivity::CENTER_PROBE);
-    size_t corner = first_index_of(tl, PositionActivity::CORNER_PROBE);
-    size_t raster = first_index_of(tl, PositionActivity::RASTER);
-
-    REQUIRE(wipe != SIZE_MAX);
-    REQUIRE(center != SIZE_MAX);
-    REQUIRE(corner != SIZE_MAX);
-    REQUIRE(raster != SIZE_MAX);
-
-    // The observed chain order: wipe → center probes → corners → sweep.
-    CHECK(wipe < center);
-    CHECK(center < corner);
-    CHECK(corner < raster);
-    // RASTER latches through the end of the sweep.
-    CHECK(tl.back() == PositionActivity::RASTER);
-}
-
-TEST_CASE("Position classifier tracks a second pre-fix print identically",
-          "[print][collector][position]") {
-    auto corpus = load_window("prefetch_a");
-    PrintStartPositionClassifier c;
-    c.set_bounds(5.0f, 215.0f, 5.0f, 215.0f);
-
-    auto tl = replay(c, corpus);
-
-    size_t wipe = first_index_of(tl, PositionActivity::WIPE);
-    size_t center = first_index_of(tl, PositionActivity::CENTER_PROBE);
-    size_t corner = first_index_of(tl, PositionActivity::CORNER_PROBE);
-    size_t raster = first_index_of(tl, PositionActivity::RASTER);
-
-    REQUIRE(wipe != SIZE_MAX);
-    REQUIRE(center != SIZE_MAX);
-    REQUIRE(corner != SIZE_MAX);
-    REQUIRE(raster != SIZE_MAX);
-
-    // The observed chain order: wipe → center probes → corners → sweep.
-    CHECK(wipe < center);
-    CHECK(center < corner);
-    CHECK(corner < raster);
-    // RASTER latches through the end of the sweep.
-    CHECK(tl.back() == PositionActivity::RASTER);
-}
-
-TEST_CASE("Position classifier tracks the flowrate print prep chain",
-          "[print][collector][position]") {
-    auto corpus = load_window("flowrate");
-    PrintStartPositionClassifier c;
-    c.set_bounds(5.0f, 215.0f, 5.0f, 215.0f);
-
-    auto tl = replay(c, corpus);
-
-    size_t wipe = first_index_of(tl, PositionActivity::WIPE);
-    size_t center = first_index_of(tl, PositionActivity::CENTER_PROBE);
-    size_t corner = first_index_of(tl, PositionActivity::CORNER_PROBE);
-    size_t raster = first_index_of(tl, PositionActivity::RASTER);
-
-    // This print started through the pre-start gcode block, whose
-    // CX_ROUGH_G28 still runs the levelling calibration: the same
-    // wipe → center → corner-tour → sweep chain as the stock macro.
-    REQUIRE(wipe != SIZE_MAX);
-    REQUIRE(center != SIZE_MAX);
-    REQUIRE(corner != SIZE_MAX);
-    REQUIRE(raster != SIZE_MAX);
-
-    CHECK(wipe < center);
-    CHECK(center < corner);
-    CHECK(corner < raster);
-    CHECK(tl.back() == PositionActivity::RASTER);
+        const size_t wipe = first_index_of(tl, PositionActivity::WIPE);
+        const size_t center = first_index_of(tl, PositionActivity::CENTER_PROBE);
+        const size_t corner = first_index_of(tl, PositionActivity::CORNER_PROBE);
+        const size_t raster = first_index_of(tl, PositionActivity::RASTER);
+        REQUIRE(wipe != SIZE_MAX);
+        REQUIRE(center != SIZE_MAX);
+        REQUIRE(corner != SIZE_MAX);
+        REQUIRE(raster != SIZE_MAX);
+        CHECK(wipe < center);
+        CHECK(center < corner);
+        CHECK(corner < raster);
+        CHECK(tl.back() == PositionActivity::RASTER); // latches through the sweep
+    }
 }
 
 TEST_CASE("Position classifier stays silent without mesh bounds", "[print][collector][position]") {

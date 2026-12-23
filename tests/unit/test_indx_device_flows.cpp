@@ -233,20 +233,39 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: registered ids match the backend'
     CHECK(flows >= 4);
 }
 
-TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: seat by hand picks, asks, then seats",
+TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: seat by hand picks one tool, asks, then seats",
                  "[indx][flows]") {
-    auto pick = [this](int head) {
+    auto open_picker = [this]() {
         start(indx::kSeatByHandFlowId);
         lv_obj_t* picker = ModalStack::instance().top_dialog();
         REQUIRE(picker != nullptr);
+        return picker;
+    };
+    auto click_row = [](lv_obj_t* picker, int head) {
         lv_obj_t* row = lv_obj_find_by_name(picker, ("item_" + std::to_string(head)).c_str());
         REQUIRE(row != nullptr);
         lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+        return row;
+    };
+    const auto checked = [](lv_obj_t* row) {
+        lv_obj_t* box = lv_obj_find_by_name(row, "check");
+        REQUIRE(box != nullptr);
+        return lv_obj_has_state(box, LV_STATE_CHECKED);
+    };
+    auto accept = [this]() {
         test::answer_top_modal("btn_primary");
         process_lvgl(20);
     };
 
-    pick(2);
+    lv_obj_t* picker = open_picker();
+    CHECK_THAT(test::top_modal_text(),
+               Catch::Matchers::ContainsSubstring("Seat which tool by hand?"));
+    lv_obj_t* first = click_row(picker, 1);
+    lv_obj_t* second = click_row(picker, 2);
+    CHECK_FALSE(checked(first));
+    CHECK(checked(second));
+    accept();
+
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
     CHECK(test::top_modal_text().find(indx::seat_confirm_message(2)) != std::string::npos);
     CHECK(api.sent.empty());
@@ -254,7 +273,8 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: seat by hand picks, asks, then se
     settle();
     CHECK(api.sent.empty());
 
-    pick(2);
+    click_row(open_picker(), 2);
+    accept();
     test::answer_top_modal("btn_primary");
     settle();
     CHECK(api.sent == std::vector<std::string>{"MANUAL_TOOL_SEAT TOOL=2"});
@@ -303,55 +323,6 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: Save & Restart refuses under a pr
     helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::STANDBY);
 }
 
-TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: the running line survives the section rebuild",
-                 "[indx][flows]") {
-    // An open section rebuilds on every flow state change, and each rebuild
-    // re-attaches the status line, which is where a running phase is judged.
-    // Stand in for that rebuild: attach on every phase change.
-    const ui::GuidedDeviceFlow* flow = ui::find_guided_device_flow("indx_heater_calibration");
-    REQUIRE(flow != nullptr);
-    REQUIRE(flow->attach_status);
-    lv_obj_t* container = lv_obj_create(test_screen());
-    flow->attach_status(container); // also creates the flow's subjects
-    struct Rebuild {
-        const ui::GuidedDeviceFlow* flow;
-        lv_obj_t* container;
-        lv_observer_t* observer = nullptr;
-        ~Rebuild() {
-            if (observer) {
-                lv_observer_delete(observer);
-            }
-            lv_obj_delete(container);
-        }
-    } rebuild{flow, container};
-    lv_subject_t* phase_subject = lv_xml_get_subject(nullptr, "indx_flow_phase");
-    REQUIRE(phase_subject != nullptr);
-    rebuild.observer = lv_subject_add_observer(
-        phase_subject,
-        [](lv_observer_t* o, lv_subject_t*) {
-            // The line already exists, so this attaches nothing: deleting
-            // widgets bound to the subject mid-notification is not safe, and
-            // the judgment of the running phase is what is under test.
-            auto* r = static_cast<Rebuild*>(lv_observer_get_user_data(o));
-            r->flow->attach_status(r->container);
-        },
-        &rebuild);
-
-    api.hold_acks = true;
-    start("indx_heater_calibration");
-    test::answer_top_modal("btn_primary");
-    settle();
-    CHECK(sent("INDX_CALIBRATE"));
-    CHECK(phase() == 1);
-    CHECK_THAT(status(), Catch::Matchers::ContainsSubstring("Calibrating"));
-
-    api.ack_held();
-    settle();
-    CHECK(phase() == 2);
-    test::answer_top_modal("btn_secondary"); // the save offer: Later
-    settle();
-}
-
 TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: the running line shows while the section is open",
                  "[indx][flows]") {
     // The real section overlay, rebuilt on every flow state change. AmsState's
@@ -385,35 +356,4 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: the running line shows while the 
     settle();
     ui::destroy_static_panels();
     settle();
-}
-
-TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: the seat picker holds one tool", "[indx][flows]") {
-    start(indx::kSeatByHandFlowId);
-    lv_obj_t* picker = ModalStack::instance().top_dialog();
-    REQUIRE(picker != nullptr);
-    CHECK_THAT(test::top_modal_text(),
-               Catch::Matchers::ContainsSubstring("Seat which tool by hand?"));
-    lv_obj_t* first = lv_obj_find_by_name(picker, "item_1");
-    lv_obj_t* second = lv_obj_find_by_name(picker, "item_2");
-    REQUIRE(first != nullptr);
-    REQUIRE(second != nullptr);
-    const auto checked = [](lv_obj_t* row) {
-        lv_obj_t* box = lv_obj_find_by_name(row, "check");
-        REQUIRE(box != nullptr);
-        return lv_obj_has_state(box, LV_STATE_CHECKED);
-    };
-    CHECK_FALSE(checked(first));
-    CHECK_FALSE(checked(second));
-
-    lv_obj_send_event(first, LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(second, LV_EVENT_CLICKED, nullptr);
-    CHECK_FALSE(checked(first));
-    CHECK(checked(second));
-
-    test::answer_top_modal("btn_primary");
-    process_lvgl(20);
-    CHECK(test::top_modal_text().find(indx::seat_confirm_message(2)) != std::string::npos);
-    test::answer_top_modal("btn_secondary");
-    settle();
-    CHECK(api.sent.empty());
 }

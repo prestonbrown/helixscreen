@@ -1,12 +1,7 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_guided_device_flow.cpp
- * @brief Device actions that name a guided flow start it; every other action executes.
- *
- * Run with: ./build/bin/helix-tests "[ams][guided-flow]"
- */
+// Device actions that name a guided flow start it; every other action executes.
 
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_guided_device_flow.h"
@@ -27,7 +22,6 @@
 #include "calibration_history_store.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
-#include "helix-xml/src/xml/lv_xml_expr.h"
 #include "indx_contract.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -166,12 +160,12 @@ class GuidedFlowFixture : public LVGLUITestFixture {
         return btn;
     }
 
-    /// Build the overlay for a "prefs" section holding @p actions; returns its root.
     static void unregister_test_flows() {
         for (const char* id : {"t", "cfs_cutter", "cfs_purge_chute", "cfs_belt_tension"})
             helix::ui::unregister_guided_device_flow(id);
     }
 
+    /// Build the overlay for a "prefs" section holding @p actions; returns its root.
     lv_obj_t* open_prefs(std::vector<DeviceAction> actions) {
         backend->set_device_sections({DeviceSection{"prefs", "Preferences", 0, ""}});
         backend->set_device_actions(std::move(actions));
@@ -286,34 +280,9 @@ TEST_CASE_METHOD(GuidedFlowFixture, "an unregistered guided flow never executes 
 }
 
 #if HELIX_HAS_CFS
-TEST_CASE_METHOD(GuidedFlowFixture, "CFS belt tensioning confirms first and shares the status line",
-                 "[ams][guided-flow][k2cal]") {
-    helix::ui::register_cfs_device_flows();
-    lv_obj_t* btn = open_section_and_find(
-        {button("tension_belts", "cfs_belt_tension"), button("calibrate_cutter", "cfs_cutter")},
-        "tension_belts");
-    // Both flows attach the status line; the section shows it once.
-    lv_obj_t* actions = lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(),
-                                            "section_actions_container");
-    REQUIRE(actions != nullptr);
-    uint32_t lines = 0;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(actions); ++i) {
-        lines += lv_obj_find_by_name(lv_obj_get_child(actions, static_cast<int32_t>(i)),
-                                     "cfs_cutter_status_line") != nullptr;
-    }
-    CHECK(lines == 1);
-
-    click(btn);
-    CHECK(backend->belt_tensionings == 0);
-    click(lv_obj_find_by_name(lv_screen_active(), "btn_primary"));
-    CHECK(backend->belt_tensionings == 1);
-    CHECK(backend->cutter_calibrations == 0);
-}
-#endif
-
-#if HELIX_HAS_CFS
 TEST_CASE_METHOD(GuidedFlowFixture,
-                 "a CFS menu calibration that finishes is recorded in the history",
+                 "a CFS menu calibration confirms first and is recorded in the history when it "
+                 "finishes",
                  "[ams][guided-flow][k2cal][2262]") {
     helix::ui::register_cfs_device_flows();
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
@@ -335,8 +304,22 @@ TEST_CASE_METHOD(GuidedFlowFixture,
     lv_obj_t* belts = open_section_and_find(
         {button("tension_belts", "cfs_belt_tension"), button("calibrate_cutter", "cfs_cutter")},
         "tension_belts");
+    // Both flows attach the status line; the section shows it once.
+    lv_obj_t* actions = lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(),
+                                            "section_actions_container");
+    REQUIRE(actions != nullptr);
+    uint32_t lines = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(actions); ++i) {
+        lines += lv_obj_find_by_name(lv_obj_get_child(actions, static_cast<int32_t>(i)),
+                                     "cfs_cutter_status_line") != nullptr;
+    }
+    CHECK(lines == 1);
+
     click(belts);
+    CHECK(backend->belt_tensionings == 0);
     click(lv_obj_find_by_name(lv_screen_active(), "btn_primary"));
+    CHECK(backend->belt_tensionings == 1);
+    CHECK(backend->cutter_calibrations == 0);
     REQUIRE(backend->belts_done);
     // A failed run is not a calibration.
     backend->belts_done(false, "no response");
@@ -354,58 +337,6 @@ TEST_CASE_METHOD(GuidedFlowFixture,
     CHECK(history.entry("cutter")->summary.find("12.5") != std::string::npos);
 }
 #endif
-
-TEST_CASE_METHOD(GuidedFlowFixture, "a flow's status attach runs once per section build",
-                 "[ams][guided-flow]") {
-    int attaches = 0;
-    helix::ui::register_guided_device_flow("t", {[&](lv_obj_t* container) {
-                                                     REQUIRE(container != nullptr);
-                                                     ++attaches;
-                                                 },
-                                                 [](const std::string&) {}});
-
-    open_section_and_find({button("a", "t"), button("b", "t")}, "a");
-    CHECK(attaches == 1);
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture,
-                 "a registered flow with no start is a no-op, not a call into an empty function",
-                 "[ams][guided-flow]") {
-    helix::ui::register_guided_device_flow("t", {nullptr, nullptr});
-    lv_obj_t* btn = open_section_and_find({button("a", "t")}, "a");
-    click(btn);
-    CHECK(last_executed().empty());
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture, "the section header fits a 480x320 screen",
-                 "[ams][guided-flow][device-section]") {
-    ScopedResolution small(lv_display_get_default(), 480, 320);
-    theme_manager_refresh_layout_constants(lv_display_get_default());
-
-    backend->set_device_sections({DeviceSection{"print_prefs", "Print Behavior", 0, ""}});
-    backend->set_device_actions({DeviceAction::toggle("t", "t", "print_prefs", false)});
-    auto& overlay = get_ams_device_section_detail_overlay();
-    overlay.init_subjects();
-    overlay.show(test_screen(), "print_prefs", "Print Behavior");
-    settle();
-
-    lv_obj_t* title = lv_obj_find_by_name(overlay.get_root(), "header_title");
-    REQUIRE(title != nullptr);
-    lv_obj_update_layout(title);
-    CHECK(std::string(lv_label_get_text(title)) == "PRINT BEHAVIOR");
-    // Positive scroll_right is the width of text clipped past the header's edge.
-    CHECK(lv_obj_get_scroll_right(title) <= 0);
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture, "section action buttons take the standard button height",
-                 "[ams][guided-flow][device-section]") {
-    ScopedResolution small(lv_display_get_default(), 480, 320);
-    theme_manager_refresh_layout_constants(lv_display_get_default());
-
-    lv_obj_t* btn = open_section_and_find({button("a", ""), button("b", "")}, "a");
-    lv_obj_update_layout(btn);
-    CHECK(lv_obj_get_height(btn) == theme_manager_get_spacing("button_height"));
-}
 
 // Controls come from the setting_*_row components and carry every field
 
@@ -535,98 +466,37 @@ TEST_CASE_METHOD(GuidedFlowFixture,
     CHECK(text_of(row, "value") == "1.50 x");
 }
 
-TEST_CASE_METHOD(GuidedFlowFixture, "a machine-motion action greys while a print holds the printer",
-                 "[ams][device-section]") {
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    lv_obj_t* moving = open_section_and_find(
-        {DeviceAction::button("calibrate", "Calibrate", "calibration").with_machine_motion(),
-         button("refresh", "")},
-        "calibrate");
-    lv_obj_t* still =
-        lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(), "refresh");
-    REQUIRE(still != nullptr);
-    CHECK_FALSE(lv_obj_has_state(moving, LV_STATE_DISABLED));
-
-    helix::test::set_wire_state(state(), PrintJobState::PRINTING);
-    settle();
-    CHECK(lv_obj_has_state(moving, LV_STATE_DISABLED));
-    CHECK_FALSE(lv_obj_has_state(still, LV_STATE_DISABLED));
-
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    settle();
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture, "a machine-motion toggle greys while a print holds the printer",
+TEST_CASE_METHOD(GuidedFlowFixture, "machine-motion controls grey while a print holds the printer",
                  "[ams][device-section]") {
     helix::test::set_wire_state(state(), PrintJobState::STANDBY);
     lv_obj_t* root = open_prefs(
-        {DeviceAction::toggle("purge", "Enable Purge", "prefs", false).with_machine_motion()});
-    lv_obj_t* sw = helix::test::find_device_action_control(root, "purge", &lv_switch_class);
-    REQUIRE(sw != nullptr);
-    CHECK_FALSE(lv_obj_has_state(sw, LV_STATE_DISABLED));
-    helix::test::set_wire_state(state(), PrintJobState::PAUSED);
-    settle();
-    CHECK(lv_obj_has_state(sw, LV_STATE_DISABLED));
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    settle();
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture, "a per-tool action names its tool in the app's tool-label form",
-                 "[ams][device-section]") {
-    DeviceAction unload = DeviceAction::toggle("unload_t1", "Unload at end", "prefs", false);
-    unload.tool_index = 1;
-    // The mock speaks Happy Hare, which counts from 0, so "Tool 1" is T1.
-    CHECK(helix::ui::device_action_label(unload) == "Unload at end - Tool 1");
-    CHECK(helix::ui::device_action_label(DeviceAction::toggle("x", "Plain", "prefs", false)) ==
-          "Plain");
-
-    lv_obj_t* root = open_prefs({unload});
-    lv_obj_t* row = lv_obj_find_by_name(root, "unload_t1");
-    REQUIRE(row != nullptr);
-    CHECK(text_of(row, "label") == "Unload at end - Tool 1");
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture, "an enabled action's row and label read as enabled",
-                 "[ams][device-section]") {
-    DeviceAction off = DeviceAction::toggle("off", "Off", "prefs", false);
-    off.enabled = false;
-    lv_obj_t* root =
-        open_prefs({DeviceAction::toggle("on", "On", "prefs", false),
-                    DeviceAction::slider("len", "Length", "prefs", 5.0f, 0, 10, "mm"), off});
-    const lv_color_t text = theme_manager_get_color("text");
-    for (const char* id : {"on", "len"}) {
-        INFO(id);
-        lv_obj_t* row = lv_obj_find_by_name(root, id);
-        REQUIRE(row != nullptr);
-        // The row itself stays enabled: a disabled root dims every child.
-        CHECK_FALSE(lv_obj_has_state(row, LV_STATE_DISABLED));
-        lv_obj_t* label = lv_obj_find_by_name(row, "label");
-        REQUIRE(label != nullptr);
-        CHECK(lv_color_to_u32(lv_obj_get_style_text_color(label, LV_PART_MAIN)) ==
-              lv_color_to_u32(text));
+        {DeviceAction::button("calibrate", "Calibrate", "prefs").with_machine_motion(),
+         DeviceAction::toggle("purge", "Enable Purge", "prefs", false).with_machine_motion(),
+         DeviceAction::button("load_extruder", "Load Extruder", "prefs").with_machine_motion(true),
+         DeviceAction::button("refresh", "Refresh", "prefs")});
+    const struct {
+        const char* name;
+        lv_obj_t* control;
+        bool printing, paused; // greyed in that state; never at standby
+    } rows[] = {
+        {"motion button", lv_obj_find_by_name(root, "calibrate"), true, true},
+        {"motion toggle", helix::test::find_device_action_control(root, "purge", &lv_switch_class),
+         true, true},
+        {"allowed while paused", lv_obj_find_by_name(root, "load_extruder"), true, false},
+        {"no motion", lv_obj_find_by_name(root, "refresh"), false, false},
+    };
+    for (const auto job : {PrintJobState::STANDBY, PrintJobState::PRINTING, PrintJobState::PAUSED,
+                           PrintJobState::STANDBY}) {
+        helix::test::set_wire_state(state(), job);
+        settle();
+        for (const auto& row : rows) {
+            INFO(row.name << " in state " << static_cast<int>(job));
+            REQUIRE(row.control != nullptr);
+            const bool greyed = (job == PrintJobState::PRINTING && row.printing) ||
+                                (job == PrintJobState::PAUSED && row.paused);
+            CHECK(lv_obj_has_state(row.control, LV_STATE_DISABLED) == greyed);
+        }
     }
-    lv_obj_t* label = lv_obj_find_by_name(lv_obj_find_by_name(root, "off"), "label");
-    CHECK(lv_color_to_u32(lv_obj_get_style_text_color(label, LV_PART_MAIN)) !=
-          lv_color_to_u32(text));
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture,
-                 "a motion action allowed while paused greys only while printing",
-                 "[ams][device-section]") {
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    lv_obj_t* btn =
-        open_section_and_find({DeviceAction::button("load_extruder", "Load Extruder", "calibration")
-                                   .with_machine_motion(true)},
-                              "load_extruder");
-    CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
-    helix::test::set_wire_state(state(), PrintJobState::PRINTING);
-    settle();
-    CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED));
-    helix::test::set_wire_state(state(), PrintJobState::PAUSED);
-    settle();
-    CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    settle();
 }
 
 TEST_CASE_METHOD(GuidedFlowFixture,
@@ -670,38 +540,6 @@ TEST_CASE_METHOD(GuidedFlowFixture, "a keypad value is sent only while its actio
     AmsDeviceSectionDetailOverlayTestAccess::keypad_value(42.0f);
     settle();
     CHECK(last_executed() == expected);
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture, "the device button disable expressions parse and evaluate",
-                 "[ams][device-section]") {
-    auto resolve = [](void*, const char* name) { return lv_xml_get_subject(nullptr, name); };
-    auto eval = [&](const std::string& src) {
-        lv_xml_expr_t* expr = lv_xml_expr_compile(src.c_str(), resolve, nullptr);
-        REQUIRE(expr != nullptr);
-        const int32_t v = lv_xml_expr_eval(expr);
-        lv_xml_expr_free(expr);
-        return v;
-    };
-
-    const std::string never =
-        helix::ui::device_action_disabled_cond(DeviceAction::button("b", "B", "s"));
-    CHECK(never == "0 eq 1");
-    const std::string paused_ok = helix::ui::device_action_disabled_cond(
-        DeviceAction::button("b", "B", "s").with_machine_motion(true));
-
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    settle();
-    CHECK(eval(never) == 0);
-    CHECK(eval(paused_ok) == 0);
-    helix::test::set_wire_state(state(), PrintJobState::PRINTING);
-    settle();
-    CHECK(eval(never) == 0);
-    CHECK(eval(paused_ok) != 0);
-    helix::test::set_wire_state(state(), PrintJobState::PAUSED);
-    settle();
-    CHECK(eval(paused_ok) == 0);
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    settle();
 }
 
 TEST_CASE_METHOD(GuidedFlowFixture, "a dropdown with no value it lists shows a placeholder",

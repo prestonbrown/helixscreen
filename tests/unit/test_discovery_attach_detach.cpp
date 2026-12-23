@@ -81,11 +81,12 @@ struct ScratchSentinelDir {
 
 } // namespace
 
-TEST_CASE("connection features subscribe, and a second attach does not double up",
+TEST_CASE("connection features subscribe once however often attached, and detach takes all",
           "[discovery_attach][threading]") {
     lv_init_safe();
     ScratchSentinelDir scratch;
     FakeMoonrakerClient client;
+    const auto before = client.live_handlers();
 
     attach_connection_features(client);
     CHECK(client.handler_count(TIMELAPSE, kTimelapseHandler) == 1);
@@ -97,6 +98,7 @@ TEST_CASE("connection features subscribe, and a second attach does not double up
     CHECK(client.live_handlers() == once);
 
     detach_connection_features(client);
+    CHECK(client.live_handlers() == before);
 }
 
 TEST_CASE("a repeat attach delivers a timelapse event once",
@@ -117,19 +119,6 @@ TEST_CASE("a repeat attach delivers a timelapse event once",
 
     state.detach(client);
     state.deinit_subjects();
-}
-
-TEST_CASE("detach leaves nothing subscribed", "[discovery_attach][threading]") {
-    lv_init_safe();
-    ScratchSentinelDir scratch;
-    FakeMoonrakerClient client;
-    const auto before = client.live_handlers();
-
-    attach_connection_features(client);
-    REQUIRE(client.live_handlers() != before);
-    detach_connection_features(client);
-
-    CHECK(client.live_handlers() == before);
 }
 
 TEST_CASE("a sentinel naming a running install.sh survives a reconnect",
@@ -233,40 +222,32 @@ TEST_CASE("detach before a fresh sentinel's recheck takes the recheck with it",
     CHECK(fs::exists(scratch.sentinel()));
 }
 
-TEST_CASE("a sentinel dated in the future is stale, not fresh",
+TEST_CASE("a surviving self-restart sentinel is cleared once and Moonraker is told to refresh",
           "[discovery_attach][update_checker][sentinel]") {
     ScratchSentinelDir scratch;
-    FakeMoonrakerClient client;
-    // Written before a reboot onto a clock that is behind.
-    REQUIRE(UpdateChecker::write_self_restart_sentinel());
-    fs::last_write_time(scratch.sentinel(),
-                        fs::file_time_type::clock::now() + std::chrono::hours(3));
+    struct Row {
+        const char* name;
+        std::chrono::seconds age; // negative: written before a reboot onto a clock that is behind
+    };
+    const Row rows[] = {{"a minute old", std::chrono::seconds(60)},
+                        {"dated in the future", std::chrono::hours(-3)}};
+    for (const Row& row : rows) {
+        INFO(row.name);
+        FakeMoonrakerClient client;
+        REQUIRE(UpdateChecker::write_self_restart_sentinel());
+        fs::last_write_time(scratch.sentinel(), fs::file_time_type::clock::now() - row.age);
 
-    UpdateChecker::instance().on_connected(client);
-    CHECK_FALSE(fs::exists(scratch.sentinel()));
-    CHECK(client.rpc_count("machine.update.refresh") == 1);
+        UpdateChecker::instance().on_connected(client);
+        CHECK_FALSE(fs::exists(scratch.sentinel()));
+        CHECK(client.rpc_count("machine.update.refresh") == 1);
+        const auto* refresh = client.last_rpc();
+        REQUIRE(refresh != nullptr);
+        CHECK(refresh->params["name"] == "helixscreen");
 
-    UpdateChecker::instance().detach(client);
-}
+        // A reconnect with no sentinel left asks for nothing.
+        UpdateChecker::instance().on_connected(client);
+        CHECK(client.rpc_count("machine.update.refresh") == 1);
 
-TEST_CASE("a surviving self-restart sentinel is cleared once and Moonraker is told to refresh",
-          "[discovery_attach][update_checker]") {
-    ScratchSentinelDir scratch;
-    FakeMoonrakerClient client;
-    REQUIRE(UpdateChecker::write_self_restart_sentinel());
-    REQUIRE(fs::exists(scratch.sentinel()));
-    scratch.age_sentinel();
-
-    UpdateChecker::instance().on_connected(client);
-    CHECK_FALSE(fs::exists(scratch.sentinel()));
-    CHECK(client.rpc_count("machine.update.refresh") == 1);
-    const auto* refresh = client.last_rpc();
-    REQUIRE(refresh != nullptr);
-    CHECK(refresh->params["name"] == "helixscreen");
-
-    // A reconnect with no sentinel left asks for nothing.
-    UpdateChecker::instance().on_connected(client);
-    CHECK(client.rpc_count("machine.update.refresh") == 1);
-
-    UpdateChecker::instance().detach(client);
+        UpdateChecker::instance().detach(client);
+    }
 }

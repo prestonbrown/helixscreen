@@ -4,172 +4,62 @@
 #include "../../src/api/moonraker_api_internal.h"
 #include "hv/requests.h"
 
+#include <memory>
+#include <optional>
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace moonraker_internal;
 
-// handle_http_response() tests
-
-TEST_CASE("handle_http_response", "[api][http]") {
-    MoonrakerError captured;
-    bool error_called = false;
-    auto on_error = [&](const MoonrakerError& e) {
-        captured = e;
-        error_called = true;
+TEST_CASE("handle_http_response reports success or the error type for the status", "[api][http]") {
+    using Type = MoonrakerErrorType;
+    const struct {
+        const char* name;
+        int status; // 0: no response at all
+        int expected;
+        int also_expected; // nonzero: call the list overload with both
+        std::optional<Type> error;
+    } rows[] = {
+        {"no response", 0, 200, 0, Type::CONNECTION_LOST},
+        {"no response, list", 0, 200, 206, Type::CONNECTION_LOST},
+        {"200", 200, 200, 0, std::nullopt},
+        {"expected 201", 201, 201, 0, std::nullopt},
+        {"200 of 200 or 206", 200, 200, 206, std::nullopt},
+        {"206 of 200 or 206", 206, 200, 206, std::nullopt},
+        {"404 of 200 or 206", 404, 200, 206, Type::FILE_NOT_FOUND},
+        {"404", 404, 200, 0, Type::FILE_NOT_FOUND},
+        {"401", 401, 200, 0, Type::PERMISSION_DENIED},
+        {"403", 403, 200, 0, Type::PERMISSION_DENIED},
+        {"500", 500, 200, 0, Type::UNKNOWN},
     };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        std::shared_ptr<HttpResponse> resp;
+        if (row.status != 0) {
+            resp = std::make_shared<HttpResponse>();
+            resp->status_code = static_cast<http_status>(row.status);
+        }
+        auto handle = [&](const MoonrakerAPI::ErrorCallback& cb) {
+            return row.also_expected != 0
+                       ? handle_http_response(resp, "test_method", cb,
+                                              {row.expected, row.also_expected})
+                       : handle_http_response(resp, "test_method", cb, row.expected);
+        };
+        std::optional<MoonrakerError> captured;
+        const bool ok = handle([&](const MoonrakerError& e) { captured = e; });
 
-    auto reset = [&]() {
-        captured = MoonrakerError{};
-        error_called = false;
-    };
-
-    SECTION("null response -> CONNECTION_LOST") {
-        // null HttpResponsePtr should trigger on_error with CONNECTION_LOST
-        std::shared_ptr<HttpResponse> null_resp = nullptr;
-
-        bool result = handle_http_response(null_resp, "test_method", on_error);
-
-        REQUIRE_FALSE(result);
-        REQUIRE(error_called);
-        REQUIRE(captured.type == MoonrakerErrorType::CONNECTION_LOST);
-        REQUIRE(captured.method == "test_method");
-        REQUIRE(captured.message.find("No response") != std::string::npos);
-    }
-
-    SECTION("404 -> FILE_NOT_FOUND") {
-        // 404 status should map to FILE_NOT_FOUND
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_NOT_FOUND;
-
-        bool result = handle_http_response(resp, "download_file", on_error);
-
-        REQUIRE_FALSE(result);
-        REQUIRE(error_called);
-        REQUIRE(captured.type == MoonrakerErrorType::FILE_NOT_FOUND);
-        REQUIRE(captured.code == 404);
-    }
-
-    SECTION("401 -> PERMISSION_DENIED") {
-        // 401 unauthorized maps to PERMISSION_DENIED (closest semantic match)
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_UNAUTHORIZED;
-
-        bool result = handle_http_response(resp, "upload_file", on_error);
-
-        REQUIRE_FALSE(result);
-        REQUIRE(error_called);
-        REQUIRE(captured.type == MoonrakerErrorType::PERMISSION_DENIED);
-        REQUIRE(captured.code == 401);
-    }
-
-    SECTION("403 -> PERMISSION_DENIED") {
-        // 403 status should map to PERMISSION_DENIED
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_FORBIDDEN;
-
-        bool result = handle_http_response(resp, "api_call", on_error);
-
-        REQUIRE_FALSE(result);
-        REQUIRE(error_called);
-        REQUIRE(captured.type == MoonrakerErrorType::PERMISSION_DENIED);
-        REQUIRE(captured.code == 403);
-    }
-
-    SECTION("500 -> UNKNOWN") {
-        // 5xx status codes map to UNKNOWN
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_INTERNAL_SERVER_ERROR;
-
-        bool result = handle_http_response(resp, "api_call", on_error);
-
-        REQUIRE_FALSE(result);
-        REQUIRE(error_called);
-        REQUIRE(captured.type == MoonrakerErrorType::UNKNOWN);
-        REQUIRE(captured.code == 500);
-    }
-
-    SECTION("200 -> success, no error") {
-        // Expected success code returns true, no error callback
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_OK;
-
-        bool result = handle_http_response(resp, "download_file", on_error);
-
-        REQUIRE(result);
-        REQUIRE_FALSE(error_called);
-    }
-
-    SECTION("custom expected code (201)") {
-        // Can pass 201 as expected, 201 returns true
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_CREATED;
-
-        bool result = handle_http_response(resp, "upload_file", on_error, 201);
-
-        REQUIRE(result);
-        REQUIRE_FALSE(error_called);
-    }
-
-    SECTION("custom expected code (206)") {
-        // Partial content for range requests
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_PARTIAL_CONTENT;
-
-        bool result = handle_http_response(resp, "download_file_partial", on_error, 206);
-
-        REQUIRE(result);
-        REQUIRE_FALSE(error_called);
-    }
-
-    SECTION("multiple expected codes (200 or 206)") {
-        // For downloads that accept either 200 or 206
-        auto resp200 = std::make_shared<HttpResponse>();
-        resp200->status_code = HTTP_STATUS_OK;
-
-        auto resp206 = std::make_shared<HttpResponse>();
-        resp206->status_code = HTTP_STATUS_PARTIAL_CONTENT;
-
-        // Can use initializer_list for multiple expected codes
-        bool result1 = handle_http_response(resp200, "download", on_error, {200, 206});
-        REQUIRE(result1);
-        REQUIRE_FALSE(error_called);
-
-        reset();
-        bool result2 = handle_http_response(resp206, "download", on_error, {200, 206});
-        REQUIRE(result2);
-        REQUIRE_FALSE(error_called);
-    }
-
-    SECTION("multiple expected codes - failure") {
-        // 404 is not in {200, 206}
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_NOT_FOUND;
-
-        bool result = handle_http_response(resp, "download", on_error, {200, 206});
-
-        REQUIRE_FALSE(result);
-        REQUIRE(error_called);
-        REQUIRE(captured.type == MoonrakerErrorType::FILE_NOT_FOUND);
-    }
-
-    SECTION("null callback is safe") {
-        // Should not crash with null callback
-        auto resp = std::make_shared<HttpResponse>();
-        resp->status_code = HTTP_STATUS_NOT_FOUND;
-
-        bool result = handle_http_response(resp, "test", nullptr);
-
-        REQUIRE_FALSE(result);
-        // No crash = success
-    }
-
-    SECTION("null callback with null response") {
-        // Double null case
-        std::shared_ptr<HttpResponse> null_resp = nullptr;
-
-        bool result = handle_http_response(null_resp, "test", nullptr);
-
-        REQUIRE_FALSE(result);
-        // No crash = success
+        CHECK(ok == !row.error);
+        REQUIRE(captured.has_value() == row.error.has_value());
+        if (captured) {
+            CHECK(captured->type == *row.error);
+            CHECK(captured->method == "test_method");
+            if (row.status != 0) {
+                CHECK(captured->code == row.status);
+            } else {
+                CHECK(captured->message.find("No response") != std::string::npos);
+            }
+        }
+        CHECK(handle(nullptr) == ok); // no callback is safe
     }
 }

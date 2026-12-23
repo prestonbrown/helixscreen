@@ -66,22 +66,25 @@ class LabelPrinterSettingsOverlayTestAccess {
 
 } // namespace helix::settings
 
-TEST_CASE("A complete mDNS record keeps its TXT rp on the discovered printer", "[label][ipp_rp]") {
+TEST_CASE("mDNS TXT entries become the discovered printer's resource path", "[label][ipp_rp]") {
     MdnsTxtFields txt;
-    txt.model_name = "Canon TS8300 series";
-    txt.resource_path = "printers/Canon_TS8350";
+    apply_mdns_txt_entry(txt, "rp", "printers/Canon_TS8350");
+    apply_mdns_txt_entry(txt, "ty", "Canon TS8300 series");
+    apply_mdns_txt_entry(txt, "product", "(Canon TS8300)");
+    apply_mdns_txt_entry(txt, "rp", ""); // an empty value does not overwrite a known one
+    CHECK(txt.model_name == "Canon TS8300 series");
+    CHECK(txt.product == "(Canon TS8300)");
 
     auto printer =
         make_discovered_printer("Canon TS8300 series", "nas.local", "192.168.2.3", 631, txt);
-
-    REQUIRE(printer.name == "Canon TS8300 series");
-    REQUIRE(printer.hostname == "nas.local");
-    REQUIRE(printer.ip_address == "192.168.2.3");
-    REQUIRE(printer.port == 631);
-    REQUIRE(printer.resource_path == "printers/Canon_TS8350");
+    CHECK(printer.name == "Canon TS8300 series");
+    CHECK(printer.hostname == "nas.local");
+    CHECK(printer.ip_address == "192.168.2.3");
+    CHECK(printer.port == 631);
+    CHECK(printer.resource_path == "printers/Canon_TS8350");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Selecting a discovered IPP printer in settings stores its rp",
+TEST_CASE_METHOD(LVGLTestFixture, "Selecting a discovered IPP printer stores it and targets its rp",
                  "[label][ipp_rp]") {
     LabelSettingsScope scope;
     settings::LabelPrinterSettingsOverlay overlay;
@@ -92,84 +95,43 @@ TEST_CASE_METHOD(LVGLTestFixture, "Selecting a discovered IPP printer in setting
 
     auto& settings = LabelPrinterSettingsManager::instance();
     REQUIRE(settings.get_printer_address() == "192.168.2.3");
-    REQUIRE(settings.get_printer_protocol() == "ipp");
-    REQUIRE(settings.get_ipp_resource_path() == "printers/Canon_TS8350");
-}
-
-TEST_CASE("mDNS TXT rp is kept as the resource path", "[label][ipp_rp]") {
-    MdnsTxtFields fields;
-    apply_mdns_txt_entry(fields, "rp", "printers/Canon_TS8350");
-    apply_mdns_txt_entry(fields, "ty", "Canon TS8300 series");
-    apply_mdns_txt_entry(fields, "product", "(Canon TS8300)");
-
-    REQUIRE(fields.resource_path == "printers/Canon_TS8350");
-    REQUIRE(fields.model_name == "Canon TS8300 series");
-    REQUIRE(fields.product == "(Canon TS8300)");
-
-    SECTION("an empty value does not overwrite a known one") {
-        apply_mdns_txt_entry(fields, "rp", "");
-        REQUIRE(fields.resource_path == "printers/Canon_TS8350");
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Discovered rp flows into the settings and the IPP target",
-                 "[label][ipp_rp]") {
-    LabelSettingsScope scope;
-    auto& settings = LabelPrinterSettingsManager::instance();
-
-    save_discovered_network_printer(discovered("192.168.2.3", 631, "printers/Canon_TS8350"), "ipp");
-
-    REQUIRE(settings.get_printer_address() == "192.168.2.3");
-    REQUIRE(settings.get_printer_port() == 631);
-    REQUIRE(settings.get_printer_protocol() == "ipp");
-    REQUIRE(settings.get_ipp_resource_path() == "printers/Canon_TS8350");
+    CHECK(settings.get_printer_port() == 631);
+    CHECK(settings.get_printer_protocol() == "ipp");
+    CHECK(settings.get_ipp_resource_path() == "printers/Canon_TS8350");
 
     IppPrinter printer;
     apply_ipp_target(printer);
-    REQUIRE(printer.resource_path() == "printers/Canon_TS8350");
+    CHECK(printer.resource_path() == "printers/Canon_TS8350");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "IPP target falls back to ipp/print without an rp",
+TEST_CASE_METHOD(LVGLTestFixture, "the IPP target takes the printer's rp, or ipp/print without one",
                  "[label][ipp_rp]") {
+    struct Row {
+        const char* name;
+        const char* ip;
+        uint16_t port;
+        const char* rp;
+        const char* typed_after; ///< address typed in after the save, or nullptr
+        const char* target;
+    };
+    const Row row = GENERATE(values<Row>({
+        {"no rp, zero SRV port", "192.168.2.15", 0, "", nullptr, "ipp/print"},
+        {"typed address after a CUPS share", "192.168.2.3", 631, "printers/Canon_TS8350",
+         "192.168.2.15", "ipp/print"},
+        {"same address typed again", "192.168.2.3", 631, "printers/Canon_TS8350", "192.168.2.3",
+         "printers/Canon_TS8350"},
+        {"leading slash", "192.168.2.3", 631, "/printers/Canon_TS8350", nullptr,
+         "printers/Canon_TS8350"},
+    }));
+    INFO(row.name);
     LabelSettingsScope scope;
     auto& settings = LabelPrinterSettingsManager::instance();
-
-    SECTION("a discovered printer that advertises no rp, on a zero SRV port") {
-        save_discovered_network_printer(discovered("192.168.2.15", 0, ""), "ipp");
-        REQUIRE(settings.get_printer_port() == 631);
-        REQUIRE(settings.get_ipp_resource_path().empty());
-    }
-
-    SECTION("a printer typed in by address after a CUPS share was selected") {
-        save_discovered_network_printer(discovered("192.168.2.3", 631, "printers/Canon_TS8350"),
-                                        "ipp");
-        settings.set_printer_address("192.168.2.15");
-        REQUIRE(settings.get_ipp_resource_path().empty());
-    }
+    save_discovered_network_printer(discovered(row.ip, row.port, row.rp), "ipp");
+    CHECK(settings.get_printer_port() == 631);
+    if (row.typed_after)
+        settings.set_printer_address(row.typed_after);
 
     IppPrinter printer;
     apply_ipp_target(printer);
-    REQUIRE(printer.resource_path() == "ipp/print");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Re-saving the same address keeps its rp", "[label][ipp_rp]") {
-    LabelSettingsScope scope;
-    auto& settings = LabelPrinterSettingsManager::instance();
-
-    save_discovered_network_printer(discovered("192.168.2.3", 631, "printers/Canon_TS8350"), "ipp");
-    settings.set_printer_address("192.168.2.3");
-
-    REQUIRE(settings.get_ipp_resource_path() == "printers/Canon_TS8350");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A leading slash in rp is normalized at the IPP target",
-                 "[label][ipp_rp]") {
-    LabelSettingsScope scope;
-
-    save_discovered_network_printer(discovered("192.168.2.3", 631, "/printers/Canon_TS8350"),
-                                    "ipp");
-
-    IppPrinter printer;
-    apply_ipp_target(printer);
-    REQUIRE(printer.resource_path() == "printers/Canon_TS8350");
+    CHECK(printer.resource_path() == row.target);
 }

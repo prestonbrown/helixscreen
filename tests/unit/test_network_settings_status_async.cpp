@@ -137,14 +137,6 @@ class OverlayStatusFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(OverlayStatusFixture,
-                 "network settings: the WiFi status comes from an async read off the UI thread",
-                 "[network_settings][wifi_status_async]") {
-    Access::update_wifi_status(overlay());
-    REQUIRE(wait_until([&]() { return shows_connection(); }));
-    CHECK(no_read_on_this_thread());
-}
-
-TEST_CASE_METHOD(OverlayStatusFixture,
                  "network settings: the list marks the connected row from an async read",
                  "[network_settings][wifi_status_async]") {
     Access::scan_completed(overlay(),

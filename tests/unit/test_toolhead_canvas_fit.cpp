@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <iterator>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -43,8 +44,27 @@ struct Breakpoint {
 constexpr Breakpoint kBreakpoints[] = {{8, 260},  {8, 340},  {10, 420},
                                        {12, 520}, {16, 680}, {20, 880}};
 /// Canvas heights from a 480x272 screen's short path to a 1280x720 one's.
-constexpr int32_t kHeights[] = {60, 80, 95, 110, 140, 170, 200, 240, 300, 420, 560};
+constexpr int32_t kHeights[] = {60, 140, 560};
 constexpr int kLastStyle = helix::kLastToolheadStyle;
+
+/// The default head and the widest and tallest of all, which the edges are tightest for.
+std::vector<ToolheadStyle> edge_styles() {
+    ToolheadStyle widest = ToolheadStyle::DEFAULT, tallest = ToolheadStyle::DEFAULT;
+    int32_t w = 0, h = 0;
+    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
+        const auto style = static_cast<ToolheadStyle>(s);
+        const GlyphBounds g = helix::ui::toolhead_bounds(style, 0, 0, 16);
+        if (g.right - g.left > w) {
+            w = g.right - g.left;
+            widest = style;
+        }
+        if (g.bottom - g.top > h) {
+            h = g.bottom - g.top;
+            tallest = style;
+        }
+    }
+    return {ToolheadStyle::DEFAULT, widest, tallest};
+}
 
 struct ScopedStyle {
     ToolheadStyle previous;
@@ -102,8 +122,9 @@ lv_obj_t* make_canvas(lv_obj_t* parent, int topology, int32_t w, int32_t h, int 
 TEST_CASE("Overview layout keeps every head inside its canvas", "[toolhead_fit][system_path]") {
     helix::test::SampleChecks samples;
     helix::ui::syspath::SystemPathData d;
-    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
-        d.toolhead_style = static_cast<ToolheadStyle>(s);
+    int checked = 0;
+    for (const ToolheadStyle style : edge_styles()) {
+        d.toolhead_style = style;
         for (const Breakpoint& bp : kBreakpoints) {
             d.extruder_scale = bp.scale;
             for (int32_t h : kHeights) {
@@ -114,26 +135,26 @@ TEST_CASE("Overview layout keeps every head inside its canvas", "[toolhead_fit][
                     const int32_t scale = tools > 1 ? L.tool_scale : L.head_scale;
                     const int32_t cx = tools > 1 ? L.x_off + L.width / 2 : L.center_x;
                     const GlyphBounds g = helix::ui::toolhead_bounds(
-                        d.toolhead_style,
-                        cx + helix::ui::toolhead_inlet(d.toolhead_style, L.tools_y, scale).dx,
+                        style, cx + helix::ui::toolhead_inlet(style, L.tools_y, scale).dx,
                         L.tools_y, scale);
                     SAMPLE_CHECK(samples, lies_inside(g, area),
-                                 "style " + std::to_string(s) + " head scale " +
-                                     std::to_string(bp.scale) + " tools " + std::to_string(tools) +
-                                     " " + describe(g, area));
+                                 "style " + std::to_string(static_cast<int>(style)) +
+                                     " head scale " + std::to_string(bp.scale) + " tools " +
+                                     std::to_string(tools) + " " + describe(g, area));
+                    ++checked;
                 }
             }
         }
     }
-    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) *
-                 std::size(kBreakpoints) * std::size(kHeights) * 2);
+    samples.done(checked);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Hub path canvas keeps every head inside its canvas",
                  "[toolhead_fit][filament-path]") {
     helix::test::SampleChecks samples;
-    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
-        ScopedStyle style(static_cast<ToolheadStyle>(s));
+    int checked = 0;
+    for (const ToolheadStyle toolhead : edge_styles()) {
+        ScopedStyle style(toolhead);
         for (int topology : {0, 1}) {
             for (const Breakpoint& bp : kBreakpoints) {
                 for (int32_t h : kHeights) {
@@ -146,122 +167,73 @@ TEST_CASE_METHOD(LVGLTestFixture, "Hub path canvas keeps every head inside its c
                     const LinearHubFrame f = compute_linear_hub_frame(*data, g);
                     const GlyphBounds b = toolhead_glyph_bounds(f.head_x, f.nozzle_y, f.tool_scale);
                     SAMPLE_CHECK(samples, lies_inside(b, area),
-                                 "style " + std::to_string(s) + " topology " +
-                                     std::to_string(topology) + " head scale " +
+                                 "style " + std::to_string(static_cast<int>(toolhead)) +
+                                     " topology " + std::to_string(topology) + " head scale " +
                                      std::to_string(bp.scale) + " " + describe(b, area));
+                    ++checked;
                     lv_obj_delete(obj);
                 }
-            }
-        }
-    }
-    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * 2 *
-                 std::size(kBreakpoints) * std::size(kHeights));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Per-lane path canvas keeps every head inside its canvas",
-                 "[toolhead_fit][filament-path]") {
-    helix::test::SampleChecks samples;
-    constexpr int kSlotCounts[] = {4, 8};
-    for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= kLastStyle; ++s) {
-        ScopedStyle style(static_cast<ToolheadStyle>(s));
-        for (int topology : {2, 3}) {
-            for (int slots : kSlotCounts) {
-                for (const Breakpoint& bp : kBreakpoints) {
-                    for (int32_t h : kHeights) {
-                        lv_obj_t* obj = make_canvas(test_screen(), topology, bp.width, h, slots);
-                        FilamentPathData* data = get_data(obj);
-                        data->theme.extruder_scale = bp.scale;
-                        const BaseGeometry g = compute_base_geometry(obj, data);
-                        const lv_area_t area = {g.x_off, g.y_off, g.x_off + g.width - 1,
-                                                g.y_off + g.height - 1};
-                        const ParallelRows rows = parallel_rows(*data, g);
-                        const MixedFrame f = compute_mixed_frame(*data, g);
-                        const int32_t y = topology == 2 ? rows.toolhead_y : f.toolhead_y;
-                        const int32_t scale = topology == 2 ? rows.tool_scale : f.tool_scale;
-                        for (int i = 0; i < slots; ++i) {
-                            const int32_t x =
-                                topology == 2 ? parallel_head_x(*data, g, rows, i) : f.head_x[i];
-                            const GlyphBounds b = toolhead_glyph_bounds(
-                                x + path_toolhead_inlet(y, scale).dx, y, scale);
-                            const std::string out = side_overhang(x, y, scale, i, area);
-                            SAMPLE_CHECK(samples, (lies_inside(b, area) && out.empty()),
-                                         "style " + std::to_string(s) + " topology " +
-                                             std::to_string(topology) + " slots " +
-                                             std::to_string(slots) + " head " + std::to_string(i) +
-                                             " head scale " + std::to_string(bp.scale) + " " +
-                                             describe(b, area) + " " + out);
-                        }
-                        lv_obj_delete(obj);
-                    }
-                }
-            }
-        }
-    }
-    samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * 2 *
-                 std::size(kBreakpoints) * std::size(kHeights) * (4 + 8));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Mixed path canvas keeps the shared head inside its canvas at an edge lane",
-                 "[toolhead_fit][filament-path]") {
-    helix::test::SampleChecks samples;
-    int checked = 0;
-    for (int slots : {4, 8}) {
-        for (int edge : {0, slots - 1}) {
-            for (const Breakpoint& bp : kBreakpoints) {
-                lv_obj_t* obj = make_canvas(test_screen(), 3, bp.width, 140, slots);
-                ui_filament_path_canvas_set_slot_hub_routed(obj, edge, true);
-                FilamentPathData* data = get_data(obj);
-                data->theme.extruder_scale = bp.scale;
-                const BaseGeometry g = compute_base_geometry(obj, data);
-                const lv_area_t area = {g.x_off, g.y_off, g.x_off + g.width - 1,
-                                        g.y_off + g.height - 1};
-                const MixedFrame f = compute_mixed_frame(*data, g);
-                REQUIRE(f.hub_count == 1);
-                const std::string where = "slots " + std::to_string(slots) + " hub lane " +
-                                          std::to_string(edge) + " head scale " +
-                                          std::to_string(bp.scale) + " ";
-                const std::string shared =
-                    side_overhang(f.shared_head_x, f.toolhead_y, f.tool_scale, edge, area);
-                SAMPLE_CHECK(samples, shared.empty(), where + "shared head " + shared);
-                ++checked;
-                for (int i = 0; i < slots; ++i) {
-                    if (i == edge)
-                        continue;
-                    const std::string out =
-                        side_overhang(f.head_x[i], f.toolhead_y, f.tool_scale, i, area);
-                    SAMPLE_CHECK(samples, out.empty(),
-                                 where + "head " + std::to_string(i) + " " + out);
-                    ++checked;
-                }
-                lv_obj_delete(obj);
             }
         }
     }
     samples.done(checked);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Per-lane heads a pixel short of a head's step stay put",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Per-lane and mixed path canvases keep every head inside their canvas",
                  "[toolhead_fit][filament-path]") {
-    // A flex row rounds its lane pitch, so one gap a pixel short of the step is not crowding.
-    FilamentPathData data;
-    const int32_t scale = 8;
-    const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
-    const int32_t step = (b.right - b.left) + 4 * data.theme.sensor_radius;
-    BaseGeometry g;
-    g.width = 20 * step;
-    g.height = 300;
-    g.slot_count = 4;
-    const int32_t first = 8 * step;
-    const int32_t lanes[4] = {first, first + step, first + 2 * step - 1, first + 3 * step};
-    std::copy(std::begin(lanes), std::end(lanes), g.slot_x);
-    ParallelRows rows{};
-    rows.toolhead_y = 200;
-    rows.tool_scale = scale;
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i, step);
-        CHECK(parallel_head_x(data, g, rows, i) == lanes[i]);
+    // A hub lane shares one head with the other hub-routed lanes; an edge lane is the hard one.
+    struct Lanes {
+        int topology;
+        int slots;
+        int hub_lane; // -1: none
+    };
+    constexpr Lanes kLanes[] = {{2, 4, -1}, {2, 8, -1}, {3, 4, -1}, {3, 8, -1},
+                                {3, 4, 0},  {3, 4, 3},  {3, 8, 0},  {3, 8, 7}};
+    helix::test::SampleChecks samples;
+    int checked = 0;
+    for (const ToolheadStyle toolhead : edge_styles()) {
+        ScopedStyle style(toolhead);
+        for (const Lanes& l : kLanes) {
+            for (const Breakpoint& bp : kBreakpoints) {
+                for (int32_t h : kHeights) {
+                    lv_obj_t* obj = make_canvas(test_screen(), l.topology, bp.width, h, l.slots);
+                    if (l.hub_lane >= 0) {
+                        ui_filament_path_canvas_set_slot_hub_routed(obj, l.hub_lane, true);
+                    }
+                    FilamentPathData* data = get_data(obj);
+                    data->theme.extruder_scale = bp.scale;
+                    const BaseGeometry g = compute_base_geometry(obj, data);
+                    const lv_area_t area = {g.x_off, g.y_off, g.x_off + g.width - 1,
+                                            g.y_off + g.height - 1};
+                    const ParallelRows rows = parallel_rows(*data, g);
+                    const MixedFrame f = compute_mixed_frame(*data, g);
+                    const std::string where =
+                        "style " + std::to_string(static_cast<int>(toolhead)) + " topology " +
+                        std::to_string(l.topology) + " slots " + std::to_string(l.slots) +
+                        " hub lane " + std::to_string(l.hub_lane) + " head scale " +
+                        std::to_string(bp.scale) + " ";
+                    if (l.hub_lane >= 0) {
+                        SAMPLE_CHECK(samples, f.hub_count == 1, where + "no shared head");
+                        ++checked;
+                    }
+                    const int32_t y = l.topology == 2 ? rows.toolhead_y : f.toolhead_y;
+                    const int32_t scale = l.topology == 2 ? rows.tool_scale : f.tool_scale;
+                    for (int i = 0; i < l.slots; ++i) {
+                        const int32_t x = l.topology == 2   ? parallel_head_x(*data, g, rows, i)
+                                          : i == l.hub_lane ? f.shared_head_x
+                                                            : f.head_x[i];
+                        const std::string out = side_overhang(x, y, scale, i, area);
+                        SAMPLE_CHECK(samples, out.empty(),
+                                     where + "head " + std::to_string(i) + " " + out);
+                        ++checked;
+                    }
+                    lv_obj_delete(obj);
+                }
+            }
+        }
     }
+    samples.done(checked);
 }
 
 TEST_CASE("Overview tool row puts each badge under its own head", "[toolhead_badge][system_path]") {

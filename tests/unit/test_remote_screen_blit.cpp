@@ -49,78 +49,47 @@ struct Target {
 
 } // namespace
 
-TEST_CASE("blit: every src x dst format pair converts one known pixel", "[remote_screen][blit]") {
-    SECTION("BGRA to 32bpp copies the bytes") {
-        const std::vector<uint8_t> src = {0x11, 0x22, 0x33, 0x44};
-        Target t(1, 1, 32);
-        auto r = blit_remote_frame(
-            frame_of(src.data(), 0, 0, 0, 0, 4, RemoteScreenPixelFormat::BGRA8888, 1, 1), t.view);
-        REQUIRE(r.status == BlitStatus::Copied);
-        CHECK(t.bytes == src);
-    }
-    SECTION("RGB565 pure red to 32bpp expands to opaque BGRA red") {
-        const std::vector<uint8_t> src = {0x00, 0xF8}; // 0xF800 little-endian
-        Target t(1, 1, 32);
-        auto r = blit_remote_frame(
-            frame_of(src.data(), 0, 0, 0, 0, 2, RemoteScreenPixelFormat::RGB565, 1, 1), t.view);
-        REQUIRE(r.status == BlitStatus::Copied);
-        CHECK(t.bytes == std::vector<uint8_t>{0x00, 0x00, 0xFF, 0xFF});
-    }
-    SECTION("RGB565 to 16bpp copies verbatim") {
-        const std::vector<uint8_t> src = {0x34, 0x12};
-        Target t(1, 1, 16);
-        auto r = blit_remote_frame(
-            frame_of(src.data(), 0, 0, 0, 0, 2, RemoteScreenPixelFormat::RGB565, 1, 1), t.view);
-        REQUIRE(r.status == BlitStatus::Copied);
-        CHECK(t.bytes == src);
-    }
-    SECTION("BGRA to 16bpp packs RGB565 little-endian") {
-        const std::vector<uint8_t> src = {0x10, 0x20, 0xF0, 0xFF}; // B, G, R, A
-        Target t(1, 1, 16);
-        auto r = blit_remote_frame(
-            frame_of(src.data(), 0, 0, 0, 0, 4, RemoteScreenPixelFormat::BGRA8888, 1, 1), t.view);
-        REQUIRE(r.status == BlitStatus::Copied);
-        const uint16_t p =
-            static_cast<uint16_t>(((0xF0 >> 3) << 11) | ((0x20 >> 2) << 5) | (0x10 >> 3));
-        CHECK(t.bytes ==
-              std::vector<uint8_t>{static_cast<uint8_t>(p & 0xFF), static_cast<uint8_t>(p >> 8)});
-    }
-}
-
-TEST_CASE("blit: an RGB888 capture copies straight into a 24bpp target", "[remote_screen][blit]") {
-    const std::vector<uint8_t> src = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66}; // two B,G,R pixels
-    Target t(2, 1, 24);
-    auto r = blit_remote_frame(
-        frame_of(src.data(), 0, 0, 1, 0, 6, RemoteScreenPixelFormat::RGB888, 2, 1), t.view);
-    REQUIRE(r.status == BlitStatus::Copied);
-    CHECK(t.bytes == src);
-}
-
-TEST_CASE("blit: pairs with no conversion are refused and write nothing", "[remote_screen][blit]") {
-    struct Pair {
+TEST_CASE("blit: each source format converts into each target depth or is refused",
+          "[remote_screen][blit]") {
+    using F = RemoteScreenPixelFormat;
+    struct Row {
         const char* name;
-        RemoteScreenPixelFormat fmt;
-        int src_bpp;
+        F fmt;
+        std::vector<uint8_t> src;
         int dst_bpp;
+        std::vector<uint8_t> out; // empty: the pair is refused
     };
-    // An RGB888 source into 16 or 32bpp would be read at the wrong stride, and a
-    // 16 or 32bpp source into 24bpp written at one.
-    const Pair pairs[] = {
-        {"RGB888 into 16bpp", RemoteScreenPixelFormat::RGB888, 3, 16},
-        {"RGB888 into 32bpp", RemoteScreenPixelFormat::RGB888, 3, 32},
-        {"RGB565 into 24bpp", RemoteScreenPixelFormat::RGB565, 2, 24},
-        {"BGRA into 24bpp", RemoteScreenPixelFormat::BGRA8888, 4, 24},
+    const Row rows[] = {
+        {"BGRA to 32bpp", F::BGRA8888, {0x11, 0x22, 0x33, 0x44}, 32, {0x11, 0x22, 0x33, 0x44}},
+        {"RGB565 red to 32bpp", F::RGB565, {0x00, 0xF8}, 32, {0x00, 0x00, 0xFF, 0xFF}},
+        {"RGB565 to 16bpp", F::RGB565, {0x34, 0x12}, 16, {0x34, 0x12}},
+        {"BGRA to 16bpp", F::BGRA8888, {0x10, 0x20, 0xF0, 0xFF}, 16, {0x02, 0xF1}},
+        {"RGB888 to 24bpp",
+         F::RGB888,
+         {0x11, 0x22, 0x33, 0x44, 0x55, 0x66},
+         24,
+         {0x11, 0x22, 0x33, 0x44, 0x55, 0x66}},
+        // Each would read or write at the wrong stride.
+        {"RGB888 into 16bpp", F::RGB888, std::vector<uint8_t>(12, 0x7E), 16, {}},
+        {"RGB888 into 32bpp", F::RGB888, std::vector<uint8_t>(12, 0x7E), 32, {}},
+        {"RGB565 into 24bpp", F::RGB565, std::vector<uint8_t>(8, 0x7E), 24, {}},
+        {"BGRA into 24bpp", F::BGRA8888, std::vector<uint8_t>(16, 0x7E), 24, {}},
     };
-    for (const auto& p : pairs) {
-        DYNAMIC_SECTION(p.name) {
-            // Exactly one row of source: a refused pair must not read past it.
-            std::vector<uint8_t> src(static_cast<size_t>(4 * p.src_bpp), 0x7E);
-            Target t(4, 1, p.dst_bpp);
-            auto f =
-                frame_of(src.data(), 0, 0, 3, 0, static_cast<uint32_t>(4 * p.src_bpp), p.fmt, 4, 1);
-            f.px_map_len = src.size();
-            CHECK(blit_remote_frame(f, t.view).status == BlitStatus::UnknownFormat);
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const int width = static_cast<int>(row.src.size()) / remote_frame_src_bpp(row.fmt);
+        Target t(width, 1, row.dst_bpp);
+        auto f = frame_of(row.src.data(), 0, 0, width - 1, 0, static_cast<uint32_t>(row.src.size()),
+                          row.fmt, width, 1);
+        f.px_map_len = row.src.size();
+        const BlitResult r = blit_remote_frame(f, t.view);
+        CHECK_FALSE(r.changed); // compare is off
+        if (row.out.empty()) {
+            CHECK(r.status == BlitStatus::UnknownFormat);
             CHECK(t.bytes == std::vector<uint8_t>(t.bytes.size(), 0));
+        } else {
+            CHECK(r.status == BlitStatus::Copied);
+            CHECK(t.bytes == row.out);
         }
     }
 }
@@ -143,26 +112,37 @@ TEST_CASE("blit: partial-mode origin reads the rect's own row 0", "[remote_scree
     CHECK(t.bytes[at + t.view.stride] == src[16]); // second rect row comes from source row 1
 }
 
-TEST_CASE("blit: px_map_len smaller than the rect is SourceOutOfBounds and writes nothing",
+TEST_CASE("blit: a rect that would leave the source or target writes nothing",
           "[remote_screen][blit]") {
-    std::vector<uint8_t> src(8 * 8 * 4, 0xAB);
-    auto f = frame_of(src.data(), 0, 0, 7, 7, 32, RemoteScreenPixelFormat::BGRA8888, 8, 8);
-    f.px_map_len = src.size() - 1;
-    Target t(8, 8, 32);
-    auto r = blit_remote_frame(f, t.view);
-    CHECK(r.status == BlitStatus::SourceOutOfBounds);
-    CHECK(t.bytes == std::vector<uint8_t>(t.bytes.size(), 0));
-}
-
-TEST_CASE("blit: target len smaller than stride*h is TargetOutOfBounds and writes nothing",
-          "[remote_screen][blit]") {
-    std::vector<uint8_t> src(8 * 8 * 4, 0xAB);
-    auto f = frame_of(src.data(), 0, 6, 7, 7, 32, RemoteScreenPixelFormat::BGRA8888, 8, 8);
-    Target t(8, 8, 32);
-    t.view.len = static_cast<size_t>(t.view.stride) * 8 - 1;
-    auto r = blit_remote_frame(f, t.view);
-    CHECK(r.status == BlitStatus::TargetOutOfBounds);
-    CHECK(t.bytes == std::vector<uint8_t>(t.bytes.size(), 0));
+    constexpr size_t kBytes = 8 * 8 * 4;
+    struct Row {
+        const char* name;
+        int32_t y1, y2;
+        size_t px_map_len; // 0: inferred from stride and display height
+        int32_t origin;    // px_map_x and px_map_y
+        size_t target_len;
+        BlitStatus status;
+    };
+    const Row rows[] = {
+        {"source one byte short", 0, 7, kBytes - 1, 0, kBytes, BlitStatus::SourceOutOfBounds},
+        // The display is 8 rows, the renderer's buffer only 3.
+        {"past px_map_len", 5, 6, 3 * 32, 0, kBytes, BlitStatus::SourceOutOfBounds},
+        {"before the source origin", 0, 3, 0, 4, kBytes, BlitStatus::BeforeOrigin},
+        {"target one byte short", 6, 7, 0, 0, kBytes - 1, BlitStatus::TargetOutOfBounds},
+    };
+    const std::vector<uint8_t> src(kBytes, 0xAB);
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto f =
+            frame_of(src.data(), 0, row.y1, 7, row.y2, 32, RemoteScreenPixelFormat::BGRA8888, 8, 8);
+        f.px_map_len = row.px_map_len;
+        f.px_map_x = row.origin;
+        f.px_map_y = row.origin;
+        Target t(8, 8, 32);
+        t.view.len = row.target_len;
+        CHECK(blit_remote_frame(f, t.view).status == row.status);
+        CHECK(t.bytes == std::vector<uint8_t>(t.bytes.size(), 0));
+    }
 }
 
 TEST_CASE("blit: rect clamped at the right/bottom edge reports the clamped w/h",
@@ -228,14 +208,4 @@ TEST_CASE("blit: with compare on, changed says whether any written byte differed
             CHECK_FALSE(blit_remote_frame(f, t.view).changed);
         }
     }
-}
-
-TEST_CASE("blit: with compare off, changed stays false", "[remote_screen][blit]") {
-    const std::vector<uint8_t> src = {0x11, 0x22, 0x33, 0x44};
-    Target t(1, 1, 32);
-    auto r = blit_remote_frame(
-        frame_of(src.data(), 0, 0, 0, 0, 4, RemoteScreenPixelFormat::BGRA8888, 1, 1), t.view);
-    REQUIRE(r.status == BlitStatus::Copied);
-    CHECK(t.bytes == src);
-    CHECK_FALSE(r.changed);
 }

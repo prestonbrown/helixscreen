@@ -4,17 +4,8 @@
  * @file test_ams_runout_surface.cpp
  * @brief Who gets to tell the user about a filament runout (#1250).
  *
- * Run with: ./build/bin/helix-tests "[1250][runout-surface]"
- *
- * Two things are pinned here.
- *
- * 1. `AmsState`'s `ams_filament_runout` indicator. The underlying
- *    `AmsSystemInfo::filament_runout` is a STICKY LATCH on the CFS — it mirrors
- *    `box.filament_useup`, which only `BoxAction.extruder_extrude` ever clears,
- *    and which a live K2 Plus was observed holding at 1 while idle in standby.
- *    Gating the indicator on level-and-paused therefore lit it on every
- *    unrelated pause forever after. The indicator now needs a transition
- *    witnessed during a job.
+ * 1. `AmsState`'s `ams_filament_runout` indicator needs a transition witnessed during a job:
+ *    `AmsSystemInfo::filament_runout` is a sticky latch on the CFS (`box.filament_useup`).
  *
  * 2. `RuntimeConfig::should_show_runout_modal()`. It answers "does this backend
  *    raise its own runout fault?", not "is this a hub AMS?", so a hub backend
@@ -22,7 +13,6 @@
  */
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/trait_probe_backend.h"
 #include "ams_backend_ace.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
@@ -135,134 +125,71 @@ int indicator() {
 
 } // namespace
 
-// 1. ams_filament_runout — edge, not level
+// 1. ams_filament_runout: an edge, not a level. PrinterState's subjects come first in each case:
+// AmsState observes print_state_enum.
 
-TEST_CASE_METHOD(LVGLTestFixture, "Stale filament_useup latch is not a runout",
+TEST_CASE_METHOD(LVGLTestFixture, "A runout latch already high or raised while idle never lights",
                  "[1250][runout-surface][ams]") {
     auto& ams = AmsState::instance();
-    // PrinterState first: AmsState observes its print_state_enum subject, and an
-    // uninitialized subject swallows lv_subject_set_int without complaint. Same
-    // order as production (subject_initializer.cpp).
     get_printer_state().init_subjects(false);
     ams.init_subjects(false);
+    auto to = [&](PrintJobState state) {
+        set_print_state(state);
+        ams.sync_from_backend();
+    };
+
+    // A K2 Plus holds filament_useup at 1 in standby; the first sample is not an edge.
     auto* backend = install(AmsType::CFS);
-
-    // The latch is already set before we ever look at this printer — exactly the
-    // live K2 Plus reading (`filament_useup: 1` at `print_stats.state: standby`).
     backend->set_runout(true);
-    set_print_state(PrintJobState::STANDBY);
-    ams.sync_from_backend(); // first sample seeds the level; it is not an edge
-
-    SECTION("an unrelated pause does not light the indicator") {
-        // A user pause, an M600, a CFS fault pausing via BoxError.handle_event —
-        // all of them land here, and none of them is a runout.
-        set_print_state(PrintJobState::PAUSED);
-        ams.sync_from_backend();
+    to(PrintJobState::STANDBY);
+    for (auto state : {PrintJobState::PAUSED, PrintJobState::PRINTING, PrintJobState::PAUSED}) {
+        to(state);
         CHECK(indicator() == 0);
     }
 
-    SECTION("a whole print cycle with the latch stuck high stays dark") {
-        set_print_state(PrintJobState::PRINTING);
-        ams.sync_from_backend();
-        CHECK(indicator() == 0);
-        set_print_state(PrintJobState::PAUSED);
-        ams.sync_from_backend();
-        CHECK(indicator() == 0);
-    }
-
-    ams.set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A genuine runout lights the indicator",
-                 "[1250][runout-surface][ams]") {
-    auto& ams = AmsState::instance();
-    // PrinterState first: AmsState observes its print_state_enum subject, and an
-    // uninitialized subject swallows lv_subject_set_int without complaint. Same
-    // order as production (subject_initializer.cpp).
-    get_printer_state().init_subjects(false);
-    ams.init_subjects(false);
-    auto* backend = install(AmsType::CFS);
-
-    backend->set_runout(false);
-    set_print_state(PrintJobState::PRINTING);
-    ams.sync_from_backend(); // seed: no runout, job running
-
-    // Spool runs out mid-print. The box asserts the latch; the firmware pauses.
+    // Pulled by hand on an idle machine; pausing later does not make it a runout.
+    backend = install(AmsType::CFS);
+    to(PrintJobState::STANDBY);
     backend->set_runout(true);
-    ams.sync_from_backend();
-    CHECK(indicator() == 0); // armed, but not paused yet
-
-    set_print_state(PrintJobState::PAUSED);
-    ams.sync_from_backend();
-    CHECK(indicator() == 1);
-
-    SECTION("resuming clears it, and the sticky latch cannot resurrect it") {
-        set_print_state(PrintJobState::PRINTING);
-        ams.sync_from_backend();
-        CHECK(indicator() == 0);
-
-        // filament_useup is STILL 1 here — the box only clears it on a
-        // successful extrude, and nothing clears it when the job ends. This is
-        // the case the old level-and-paused gate got wrong.
-        set_print_state(PrintJobState::PAUSED);
-        ams.sync_from_backend();
-        CHECK(indicator() == 0);
-    }
-
-    SECTION("the backend withdrawing the flag clears it") {
-        backend->set_runout(false);
-        ams.sync_from_backend();
-        CHECK(indicator() == 0);
-    }
-
-    ams.set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Runout raised while already paused counts (AD5X path)",
-                 "[1250][runout-surface][ams]") {
-    auto& ams = AmsState::instance();
-    // PrinterState first: AmsState observes its print_state_enum subject, and an
-    // uninitialized subject swallows lv_subject_set_int without complaint. Same
-    // order as production (subject_initializer.cpp).
-    get_printer_state().init_subjects(false);
-    ams.init_subjects(false);
-    // AmsBackendAd5xIfs::evaluate_runout_locked() only ever raises while the job
-    // is PAUSED, so the arming edge must be accepted in that state too.
-    auto* backend = install(AmsType::AD5X_IFS);
-
-    backend->set_runout(false);
-    set_print_state(PrintJobState::PAUSED);
-    ams.sync_from_backend(); // seed
-
-    backend->set_runout(true);
-    ams.sync_from_backend();
-    CHECK(indicator() == 1);
-
-    ams.set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A runout edge outside a job never arms",
-                 "[1250][runout-surface][ams]") {
-    auto& ams = AmsState::instance();
-    // PrinterState first: AmsState observes its print_state_enum subject, and an
-    // uninitialized subject swallows lv_subject_set_int without complaint. Same
-    // order as production (subject_initializer.cpp).
-    get_printer_state().init_subjects(false);
-    ams.init_subjects(false);
-    auto* backend = install(AmsType::CFS);
-
-    backend->set_runout(false);
-    set_print_state(PrintJobState::STANDBY);
-    ams.sync_from_backend(); // seed
-
-    // Filament pulled out by hand on an idle machine. Real transition, no job.
-    backend->set_runout(true);
-    ams.sync_from_backend();
+    to(PrintJobState::STANDBY);
+    CHECK(indicator() == 0);
+    to(PrintJobState::PAUSED);
     CHECK(indicator() == 0);
 
-    // Pausing something later must not retroactively make it a runout.
-    set_print_state(PrintJobState::PAUSED);
-    ams.sync_from_backend();
+    ams.set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "A runout during a job or a pause lights until the resume",
+                 "[1250][runout-surface][ams]") {
+    auto& ams = AmsState::instance();
+    get_printer_state().init_subjects(false);
+    ams.init_subjects(false);
+    auto to = [&](PrintJobState state) {
+        set_print_state(state);
+        ams.sync_from_backend();
+    };
+
+    auto* backend = install(AmsType::CFS);
+    to(PrintJobState::PRINTING);
+    backend->set_runout(true);
+    to(PrintJobState::PRINTING);
+    CHECK(indicator() == 0); // armed, not paused yet
+    to(PrintJobState::PAUSED);
+    CHECK(indicator() == 1);
+    to(PrintJobState::PRINTING);
+    CHECK(indicator() == 0);
+    // The latch is still high, and cannot bring it back.
+    to(PrintJobState::PAUSED);
+    CHECK(indicator() == 0);
+
+    // AD5X IFS only ever raises while the job is already paused.
+    backend = install(AmsType::AD5X_IFS);
+    to(PrintJobState::PAUSED);
+    backend->set_runout(true);
+    to(PrintJobState::PAUSED);
+    CHECK(indicator() == 1);
+    backend->set_runout(false);
+    to(PrintJobState::PAUSED);
     CHECK(indicator() == 0);
 
     ams.set_backend(nullptr);
@@ -273,9 +200,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "A runout edge outside a job never arms",
 TEST_CASE_METHOD(LVGLTestFixture, "Generic runout modal defers only to backends that speak",
                  "[1250][runout-surface][runtime-config]") {
     auto& ams = AmsState::instance();
-    // PrinterState first: AmsState observes its print_state_enum subject, and an
-    // uninitialized subject swallows lv_subject_set_int without complaint. Same
-    // order as production (subject_initializer.cpp).
     get_printer_state().init_subjects(false);
     ams.init_subjects(false);
     auto* cfg = get_runtime_config();
@@ -311,18 +235,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Generic runout modal defers only to backends 
             ams.sync_from_backend();
             CHECK(cfg->should_show_runout_modal());
         }
-    }
-
-    SECTION("ownership follows the backend's trait, not its type") {
-        BackendTraits owns;
-        owns.raises_runout_fault = true;
-        ams.set_backend(std::make_unique<helix::test::TraitProbeBackend>(owns));
-        ams.sync_from_backend();
-        CHECK_FALSE(cfg->should_show_runout_modal());
-
-        ams.set_backend(std::make_unique<helix::test::TraitProbeBackend>(BackendTraits{}));
-        ams.sync_from_backend();
-        CHECK(cfg->should_show_runout_modal());
     }
 
     SECTION("bypass active — the external spool's own sensor is what matters") {

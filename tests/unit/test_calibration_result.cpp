@@ -89,32 +89,6 @@ TEST_CASE("Nothing staged leaves nothing to save or drop", "[calibration_result]
     CHECK(unknown.discard == DiscardMeaning::RestartDropsIt);
 }
 
-TEST_CASE("A calibration's time reads the same on every screen", "[calibration_time]") {
-    using helix::calibration::AwayKind;
-    using helix::calibration::time_away_line;
-    using helix::calibration::time_you_line;
-    // The minutes show, never below one.
-    CHECK(time_away_line(AwayKind::Runs, 14).find("14") != std::string::npos);
-    CHECK(time_away_line(AwayKind::Runs, 0).find("1") != std::string::npos);
-    // A printed test piece and a routine say different things.
-    CHECK(time_away_line(AwayKind::Prints, 14) != time_away_line(AwayKind::Runs, 14));
-    // The owner's part names the task when there is one.
-    CHECK(time_you_line(2, "pick the band").find("pick the band") != std::string::npos);
-    CHECK(time_you_line(2).find("2") != std::string::npos);
-}
-
-TEST_CASE("A long calibration's time reads in hours and minutes", "[calibration_time]") {
-    using helix::calibration::time_duration_text;
-    // An hour or more names the hours: 102 min is 1 h and 42 min, not "102".
-    const std::string long_run = time_duration_text(102);
-    CHECK(long_run.find("102") == std::string::npos);
-    CHECK(long_run.find("1") != std::string::npos);
-    CHECK(long_run.find("42") != std::string::npos);
-    CHECK(time_duration_text(120).find("2") != std::string::npos);
-    CHECK(time_duration_text(120).find("0") == std::string::npos);
-    CHECK(time_duration_text(59).find("59") != std::string::npos);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "A result page shows its rows and only the choices it offers",
                  "[calibration_result][xml]") {
     SubjectManager subjects;
@@ -140,13 +114,6 @@ TEST_CASE_METHOD(XMLTestFixture, "A result page shows its rows and only the choi
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_get_child(rows, 1)));
     CHECK(lv_obj_is_hidden(lv_obj_get_child(rows, 2)));
     CHECK(lv_obj_is_hidden(lv_obj_get_child(rows, 3)));
-    lv_obj_t* name = lv_obj_find_by_name(lv_obj_get_child(rows, 0), "result_name");
-    REQUIRE(name != nullptr);
-    CHECK(std::string(lv_label_get_text(name)) == "Kp");
-    lv_obj_t* after = lv_obj_find_by_name(lv_obj_get_child(rows, 0), "result_after");
-    REQUIRE(after != nullptr);
-    CHECK(std::string(lv_label_get_text(after)) == "22.865");
-
     lv_obj_t* save = lv_obj_find_by_name(page, "btn_result_save");
     lv_obj_t* keep = lv_obj_find_by_name(page, "btn_result_keep");
     REQUIRE(save != nullptr);

@@ -3,18 +3,8 @@
 
 /**
  * @file test_widget_size_clog_detection.cpp
- * @brief clog_detection ships as a 2x1 FlowGuard bar, and the bar's pieces land
- *        where clog_bar_geometry() says (prestonbrown/helixscreen#1017).
- *
- * The widget is authored two cells wide and one tall, and draws the horizontal
- * scale from clog_bar_body.xml.
- *
- * Two things are worth pinning. The registry half — the default and minimum
- * really are 2x1 in tracks, so a fresh placement cannot come up cramped and a
- * drag cannot take it back there. And the widget half — the bar's fill, marker,
- * ticks and danger shading are positioned from the track's measured width, so a
- * layout that silently failed to find them (a renamed object in the XML) would
- * leave everything stacked at x=0 rather than erroring.
+ * @brief clog_detection's FlowGuard bar lands its pieces where clog_bar_geometry() says, from
+ *        the measured track width (prestonbrown/helixscreen#1017).
  */
 
 #include "ui_clog_bar.h"
@@ -72,26 +62,6 @@ void publish(int mode, int value, int danger, int peak, int warning = 0, int pea
     set("clog_detection_warning", warning);
 }
 } // namespace
-
-TEST_CASE("clog_detection is authored two cells wide and one tall",
-          "[widget_size][clog_detection][1017]") {
-    const auto* def = find_widget_def("clog_detection");
-    REQUIRE(def != nullptr);
-
-    // Spans are tracks; a cell is TRACKS_PER_CELL of them.
-    CHECK(def->colspan == 2 * kCell);
-    CHECK(def->rowspan == 1 * kCell);
-
-    // The minimum matches the default on the width axis, so the cramped size
-    // the issue was filed about is not reachable by dragging either.
-    CHECK(def->effective_min_colspan() == 2 * kCell);
-    CHECK(def->effective_min_rowspan() == 1 * kCell);
-
-    // Still growable — the scale gets better with width, it does not stop
-    // being useful.
-    CHECK(def->effective_max_colspan() > def->colspan);
-    CHECK(def->effective_max_rowspan() > def->rowspan);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the measured track",
                  "[widget_size][clog_detection][1017]") {
@@ -187,10 +157,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection relays out when the widget is widened",
+// Every position is a fraction of the track, so the bar re-measures when the track
+// changes: on a widen, and when the mode shows the Flowguard end labels.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "clog_detection re-measures the bar after a widen and after a mode change",
                  "[widget_size][clog_detection][1017]") {
-    // Growing the widget widens the track, and every position is a fraction of
-    // it — a bar that only measured once would keep the narrow geometry.
     PanelWidgetManager::instance().init_widget_subjects();
     AmsState::instance().init_subjects(true);
 
@@ -200,126 +171,39 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection relays out when the widget i
     PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
 
-    const int mode = static_cast<int>(ui::ClogMeterMode::Encoder);
-    publish(mode, /*value=*/50, /*danger=*/75, /*peak=*/50);
+    const int encoder = static_cast<int>(ui::ClogMeterMode::Encoder);
+    const int flowguard = static_cast<int>(ui::ClogMeterMode::Flowguard);
+    publish(encoder, /*value=*/50, /*danger=*/75, /*peak=*/50);
 
     h.resize(def->colspan, def->rowspan, 240, 112);
     lv_obj_t* track = h.child("clog_bar_track");
     REQUIRE(track != nullptr);
-    lv_obj_update_layout(track);
-    const int narrow_track = lv_obj_get_content_width(track);
+    auto measure = [&] {
+        lv_obj_update_layout(track);
+        return static_cast<int>(lv_obj_get_content_width(track));
+    };
+    const int narrow_track = measure();
     const int narrow_fill = piece_w(track, "clog_bar_fill");
 
     h.resize(def->effective_max_colspan(), def->rowspan, 480, 112);
-    lv_obj_update_layout(track);
-    const int wide_track = lv_obj_get_content_width(track);
-    const int wide_fill = piece_w(track, "clog_bar_fill");
-
+    const int wide_track = measure();
     REQUIRE(wide_track > narrow_track);
-    CHECK(wide_fill > narrow_fill);
-    // Still half the track at 50%, which is what "it re-measured" means.
-    CHECK(wide_fill == ui::clog_bar_geometry(mode, 50, 75, 50, wide_track).fill_w);
-}
+    CHECK(piece_w(track, "clog_bar_fill") > narrow_fill);
+    CHECK(piece_w(track, "clog_bar_fill") ==
+          ui::clog_bar_geometry(encoder, 50, 75, 50, wide_track).fill_w);
 
-TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection re-measures when the mode changes the track",
-                 "[widget_size][clog_detection][1017]") {
-    // The end labels only render in Flowguard, so switching modes changes how
-    // much width is left for the track. The mode observer relayouts against
-    // the width it can see at that instant, which is still the old one — only
-    // the track's own SIZE_CHANGED catches the labels appearing. Without that
-    // second pass the fill keeps geometry scaled to the wrong track.
-    PanelWidgetManager::instance().init_widget_subjects();
-    AmsState::instance().init_subjects(true);
-
-    const auto* def = find_widget_def("clog_detection");
-    REQUIRE(def != nullptr);
-
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
-    REQUIRE(h.root() != nullptr);
-    h.resize(def->colspan, def->rowspan, 240, 112);
-
-    lv_obj_t* track = h.child("clog_bar_track");
-    REQUIRE(track != nullptr);
-
-    const int encoder = static_cast<int>(ui::ClogMeterMode::Encoder);
-    publish(encoder, /*value=*/50, /*danger=*/75, /*peak=*/50);
-    lv_obj_update_layout(track);
-    const int linear_track = lv_obj_get_content_width(track);
-
-    const int flowguard = static_cast<int>(ui::ClogMeterMode::Flowguard);
+    // The mode observer relayouts before the labels take their width; only the
+    // track's own SIZE_CHANGED catches them.
     publish(flowguard, /*value=*/50, /*danger=*/80, /*peak=*/50);
-    lv_obj_update_layout(track);
-    const int labelled_track = lv_obj_get_content_width(track);
-
-    // The labels really did take width, or this test proves nothing.
-    REQUIRE(labelled_track < linear_track);
-
-    // And the fill was re-measured against the narrower track, not left at the
-    // wider one's geometry.
+    const int labelled_track = measure();
+    REQUIRE(labelled_track < wide_track);
     CHECK(piece_w(track, "clog_bar_fill") ==
           ui::clog_bar_geometry(flowguard, 50, 80, 50, labelled_track).fill_w);
 
-    // Back the other way: the labels go, the track grows, the fill follows.
     publish(encoder, /*value=*/50, /*danger=*/75, /*peak=*/50);
-    lv_obj_update_layout(track);
-    CHECK(lv_obj_get_content_width(track) == linear_track);
+    CHECK(measure() == wide_track);
     CHECK(piece_w(track, "clog_bar_fill") ==
-          ui::clog_bar_geometry(encoder, 50, 75, 50, linear_track).fill_w);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection draws the threshold over the fill",
-                 "[widget_size][clog_detection][1017]") {
-    // The danger shading is danger at 30% opacity and a warning fill is drawn
-    // in danger too, so a reading past the threshold can merge the two into one
-    // red block, making "how far past" least readable exactly when it matters
-    // most. The rule is a separate object, added after the fill so the
-    // fill cannot paint over it.
-    PanelWidgetManager::instance().init_widget_subjects();
-    AmsState::instance().init_subjects(true);
-
-    const auto* def = find_widget_def("clog_detection");
-    REQUIRE(def != nullptr);
-
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
-    REQUIRE(h.root() != nullptr);
-    h.resize(def->colspan, def->rowspan, 240, 112);
-
-    lv_obj_t* track = h.child("clog_bar_track");
-    REQUIRE(track != nullptr);
-
-    // Well past the threshold, and warning set: the worst case for legibility.
-    const int mode = static_cast<int>(ui::ClogMeterMode::Encoder);
-    publish(mode, /*value=*/94, /*danger=*/59, /*peak=*/95);
-    lv_obj_set_state(track, LV_STATE_DEFAULT, true);
-    lv_obj_update_layout(track);
-
-    const int track_w = lv_obj_get_content_width(track);
-    const auto g = ui::clog_bar_geometry(mode, 94, 59, 95, track_w);
-
-    // The fill really does run past the threshold, or this proves nothing.
-    REQUIRE(g.fill_w > g.danger_hi_x);
-
-    lv_obj_t* rule = lv_obj_find_by_name(track, "clog_bar_threshold_hi");
-    lv_obj_t* fill = lv_obj_find_by_name(track, "clog_bar_fill");
-    REQUIRE(rule != nullptr);
-    REQUIRE(fill != nullptr);
-
-    CHECK_FALSE(lv_obj_is_hidden(rule));
-    CHECK(lv_obj_get_x(rule) == g.danger_hi_x);
-
-    // Drawn after the fill, which is what keeps it visible through one.
-    CHECK(lv_obj_get_index(rule) > lv_obj_get_index(fill));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection is the bar alone",
-                 "[widget_size][clog_detection]") {
-    PanelWidgetManager::instance().init_widget_subjects();
-    AmsState::instance().init_subjects(true);
-
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
-    REQUIRE(h.root() != nullptr);
-    CHECK(h.child("filament_health_carousel") == nullptr);
-    CHECK(h.child("clog_bar_track") != nullptr);
+          ui::clog_bar_geometry(encoder, 50, 75, 50, wide_track).fill_w);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

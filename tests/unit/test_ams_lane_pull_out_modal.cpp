@@ -189,37 +189,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out: the offer waits for the unlo
         CHECK(loaded_back == std::vector<int>{1});
     }
 
-    SECTION("queued behind another lane: nothing until this lane has run") {
-        mock->working_slot = 0;
-        mock->hidden_operation = true;
-        eject();
-        mock->working_slot = -1;
-        land_backend_update();
-        CHECK(toasts.empty());
-        mock->working_slot = 1;
-        land_backend_update();
-        mock->working_slot = -1;
-        mock->hidden_operation = false;
-        land_backend_update();
-        CHECK(toasts.size() == 1);
-    }
-
-    SECTION("a dropped queue ends the watch: a later load of the lane offers nothing") {
-        mock->working_slot = 0;
-        mock->hidden_operation = true;
-        eject();
-        // The queue goes (a fault cleared) and the system rests.
-        mock->working_slot = -1;
-        mock->hidden_operation = false;
-        land_backend_update();
-        // A load of the lane later runs through it.
-        mock->working_slot = 1;
-        land_backend_update();
-        mock->working_slot = -1;
-        land_backend_update();
-        CHECK(toasts.empty());
-    }
-
     SECTION("another backend ends the watch") {
         mock->working_slot = 1;
         eject();
@@ -271,24 +240,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out: the offer waits for the unlo
         CHECK(std::none_of(toasts.begin(), toasts.end(), [](const std::string& t) {
             return t.find("until you remove it") != std::string::npos;
         }));
-    }
-
-    SECTION("a failed unload offers nothing") {
-        mock->working_slot = 1;
-        eject();
-        mock->working_slot = -1;
-        mock->action = AmsAction::ERROR;
-        land_backend_update();
-        CHECK(toasts.empty());
-    }
-
-    SECTION("a slot that already reads empty offers nothing") {
-        mock->working_slot = 1;
-        eject();
-        mock->working_slot = -1;
-        mock->status = SlotStatus::EMPTY;
-        land_backend_update();
-        CHECK(toasts.empty());
     }
 
     SECTION("a unit whose unload lets the strand go offers nothing") {

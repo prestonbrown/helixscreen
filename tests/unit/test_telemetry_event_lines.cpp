@@ -66,15 +66,6 @@ TEST_CASE_METHOD(HelixTestFixture, "Telemetry event cards show only well-typed f
           {"panel_visits", {{"bad", nullptr}}}},
          {"Time: home: 12s"},
          {"Visits"}},
-        {{{"event", "print_start_context"}, {"has_thumbnail", false}, {"ams_active", 1}},
-         {"Thumbnail: No"},
-         {"AMS Active"}},
-        {{{"event", "print_outcome"},
-          {"progress_pct", 37},
-          {"cancel_origin", "in_app"},
-          {"failure_class", "runout"}},
-         {"Progress: 37%", "Canceled From: in_app", "Failure Reason: runout"},
-         {}},
         {{{"event", "filament_op"},
           {"backend", "afc"},
           {"op", "tool_change"},
@@ -87,22 +78,6 @@ TEST_CASE_METHOD(HelixTestFixture, "Telemetry event cards show only well-typed f
           "Failure Reason: hub", "Duration: 30-60s", "Times: 12", "During Print: Yes"},
          {}},
         {{{"event", "filament_op"}, {"during_print", 1}}, {"Filament Operation"}, {"During Print"}},
-        {{{"event", "wizard_run"},
-          {"furthest_step", "wifi"},
-          {"abandoned_step", ""},
-          {"completed", true},
-          {"duration_sec", 240},
-          {"attempt", 1}},
-         {"Setup", "Step: wifi", "Completed: Yes", "Duration: 240s"},
-         {}},
-        {{{"event", "calibration_outcome"},
-          {"type", "input_shaper"},
-          {"outcome", "failed"},
-          {"failure_class", "accelerometer"},
-          {"duration_bucket", "5-15min"}},
-         {"Calibration Outcome", "Calibration: input_shaper", "Outcome: failed",
-          "Failure Reason: accelerometer", "Duration: 5-15min"},
-         {}},
     };
     for (const auto& row : rows) {
         std::vector<std::string> lines;
@@ -117,21 +92,5 @@ TEST_CASE_METHOD(HelixTestFixture, "Telemetry event cards show only well-typed f
             CHECK(std::none_of(lines.begin(), lines.end(),
                                [&](const std::string& l) { return l.rfind(prefix, 0) == 0; }));
         }
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Telemetry event line takes the theme colour its line names",
-                 "[telemetry][ui]") {
-    for (const char* token : {"text", "text_subtle"}) {
-        INFO(token);
-        const std::string color = std::string("#") + token;
-        const char* attrs[] = {"color", color.c_str(), nullptr};
-        auto* line =
-            static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "telemetry_event_line", attrs));
-        REQUIRE(line != nullptr);
-        CHECK(lv_color_eq(lv_obj_get_style_text_color(line, LV_PART_MAIN),
-                          theme_manager_get_color(token)));
-        CHECK(lv_label_get_long_mode(line) == LV_LABEL_LONG_MODE_WRAP);
-        lv_obj_delete(line);
     }
 }

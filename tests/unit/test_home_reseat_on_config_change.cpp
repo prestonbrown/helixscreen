@@ -84,45 +84,67 @@ struct ScopedHomeLayout {
     }
 };
 
+// The main page auto-places every registered widget, so their subjects must exist, and
+// before the stubs take over two of the factories.
+struct WidgetSubjects : XMLTestFixture {
+    WidgetSubjects() {
+        helix::test::init_panel_widget_subjects();
+        lv_xml_register_component_from_data(
+            "test_home_reseat_stub",
+            "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+    }
+};
+
+struct ReseatFixture : WidgetSubjects {
+    ScopedWidgetFactory shutdown_stub{"shutdown", stub_factory()};
+    ScopedWidgetFactory lock_stub{"lock", stub_factory()};
+    ScopedHomeLayout home;
+    HomePanel& panel = get_global_home_panel();
+    lv_obj_t* container = nullptr; ///< the second page
+
+    void build_two_pages() {
+        lv_obj_t* main_container = lv_obj_create(test_screen());
+        container = lv_obj_create(test_screen());
+        for (lv_obj_t* c : {main_container, container}) {
+            lv_obj_set_size(c, 800, 480);
+            lv_obj_update_layout(c);
+        }
+        HomePanelTestAccess::set_page_containers(panel, {main_container, container});
+    }
+
+    /// Apply `widgets` to the second page as an edit of the saved layout does.
+    void change(const nlohmann::json& widgets) {
+        home.set(layout(widgets));
+        PanelWidgetManager::instance().notify_config_changed("home");
+        helix::ui::UpdateQueue::instance().drain();
+        lv_obj_update_layout(container);
+    }
+
+    lv_obj_t* tile(const char* id) {
+        return lv_obj_find_by_name(container, id);
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture,
+TEST_CASE_METHOD(ReseatFixture,
                  "Home config change: moved widgets keep their tiles, a new widget set rebuilds",
                  "[home][reseat]") {
-    // The main page auto-places every registered widget, so their subjects must exist.
-    helix::test::init_panel_widget_subjects();
-    lv_xml_register_component_from_data(
-        "test_home_reseat_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
     REQUIRE(helix::GridLayout::gutter_px() > 0);
-    ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", stub_factory());
-    ScopedHomeLayout home;
     home.set(layout({entry("shutdown", true, 0, 0), entry("lock", true, 2 * kTpc, 0)}));
-
-    HomePanel& panel = get_global_home_panel();
-    lv_obj_t* main_container = lv_obj_create(test_screen());
-    lv_obj_t* container = lv_obj_create(test_screen());
-    for (lv_obj_t* c : {main_container, container}) {
-        lv_obj_set_size(c, 800, 480);
-        lv_obj_update_layout(c);
-    }
-    HomePanelTestAccess::set_page_containers(panel, {main_container, container});
+    build_two_pages();
     HomePanelTestAccess::register_config_rebuild_callback(panel);
     HomePanelTestAccess::populate(panel);
     lv_obj_update_layout(container);
-    lv_obj_t* shutdown = lv_obj_find_by_name(container, "shutdown");
-    lv_obj_t* lock = lv_obj_find_by_name(container, "lock");
+    lv_obj_t* shutdown = tile("shutdown");
+    lv_obj_t* lock = tile("lock");
     REQUIRE(shutdown != nullptr);
     REQUIRE(lock != nullptr);
 
     // Same widgets, swapped: the tiles move, nothing is rebuilt.
-    home.set(layout({entry("shutdown", true, 2 * kTpc, 0), entry("lock", true, 0, 0)}));
-    PanelWidgetManager::instance().notify_config_changed("home");
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_update_layout(container);
-    CHECK(lv_obj_find_by_name(container, "shutdown") == shutdown);
-    CHECK(lv_obj_find_by_name(container, "lock") == lock);
+    change({entry("shutdown", true, 2 * kTpc, 0), entry("lock", true, 0, 0)});
+    CHECK(tile("shutdown") == shutdown);
+    CHECK(tile("lock") == lock);
     CHECK(lv_obj_get_style_grid_cell_column_pos(shutdown, LV_PART_MAIN) == 2 * kTpc);
     CHECK(lv_obj_get_style_grid_cell_column_pos(lock, LV_PART_MAIN) == 0);
 
@@ -133,34 +155,25 @@ TEST_CASE_METHOD(XMLTestFixture,
         saver.set_panel_id("home");
         saver.save_widget_config_for_test({{"style", "compact"}});
     }
-    home.set(layout({entry("shutdown", true, 0, 0), entry("lock", true, 2 * kTpc, 0)}));
-    PanelWidgetManager::instance().notify_config_changed("home");
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_update_layout(container);
-    lv_obj_t* after_save = lv_obj_find_by_name(container, "lock");
+    change({entry("shutdown", true, 0, 0), entry("lock", true, 2 * kTpc, 0)});
+    lv_obj_t* after_save = tile("lock");
     REQUIRE(after_save != nullptr);
     CHECK(after_save != lock);
-    shutdown = lv_obj_find_by_name(container, "shutdown");
+    shutdown = tile("shutdown");
     REQUIRE(shutdown != nullptr);
 
     // One widget dropped: the page is built again.
-    home.set(layout({entry("shutdown", true, 2 * kTpc, 0), entry("lock", false, 0, 0)}));
-    PanelWidgetManager::instance().notify_config_changed("home");
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_update_layout(container);
-    CHECK(lv_obj_find_by_name(container, "lock") == nullptr);
-    lv_obj_t* rebuilt = lv_obj_find_by_name(container, "shutdown");
+    change({entry("shutdown", true, 2 * kTpc, 0), entry("lock", false, 0, 0)});
+    CHECK(tile("lock") == nullptr);
+    lv_obj_t* rebuilt = tile("shutdown");
     REQUIRE(rebuilt != nullptr);
     CHECK(rebuilt != shutdown);
 
     // Same widget, new per-widget config: built again with it.
     nlohmann::json configured = entry("shutdown", true, 2 * kTpc, 0);
     configured["config"] = {{"style", "compact"}};
-    home.set(layout({configured, entry("lock", false, 0, 0)}));
-    PanelWidgetManager::instance().notify_config_changed("home");
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_update_layout(container);
-    lv_obj_t* reconfigured = lv_obj_find_by_name(container, "shutdown");
+    change({configured, entry("lock", false, 0, 0)});
+    lv_obj_t* reconfigured = tile("shutdown");
     REQUIRE(reconfigured != nullptr);
     CHECK(reconfigured != rebuilt);
 
@@ -168,23 +181,15 @@ TEST_CASE_METHOD(XMLTestFixture,
     HomePanelTestAccess::clear_page_containers(panel);
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
+TEST_CASE_METHOD(ReseatFixture,
                  "Home config change: a new page count rebuilds the carousel to match",
                  "[home][reseat][web_setup]") {
-    helix::test::init_panel_widget_subjects();
-    lv_xml_register_component_from_data(
-        "test_home_reseat_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
     REQUIRE(lv_xml_register_component_from_file("A:ui_xml/components/home_page_container.xml") ==
             LV_RESULT_OK);
     REQUIRE(lv_xml_register_component_from_file("A:ui_xml/components/home_next_page_slot.xml") ==
             LV_RESULT_OK);
-    ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", stub_factory());
-    ScopedHomeLayout home;
     home.set(layout({entry("shutdown", true, 0, 0)}));
 
-    HomePanel& panel = get_global_home_panel();
     lv_obj_t* root = lv_obj_create(test_screen());
     lv_obj_set_size(root, 800, 480);
     lv_obj_t* host = lv_obj_create(root);
@@ -223,32 +228,18 @@ TEST_CASE_METHOD(XMLTestFixture,
     helix::ui::UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
+TEST_CASE_METHOD(ReseatFixture,
                  "Home theme change: new spacing and separate cards re-lay the pages live",
                  "[home][reseat][theme]") {
-    helix::test::init_panel_widget_subjects();
-    lv_xml_register_component_from_data(
-        "test_home_reseat_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
-    ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", stub_factory());
-    ScopedHomeLayout home;
     // Touching widgets: fused, they share one card.
     home.set(layout({entry("shutdown", true, 0, 0), entry("lock", true, kTpc, 0)}));
 
-    HomePanel& panel = get_global_home_panel();
-    lv_obj_t* main_container = lv_obj_create(test_screen());
-    lv_obj_t* container = lv_obj_create(test_screen());
-    for (lv_obj_t* c : {main_container, container}) {
-        lv_obj_set_size(c, 800, 480);
-        lv_obj_update_layout(c);
-    }
-    HomePanelTestAccess::set_page_containers(panel, {main_container, container});
+    build_two_pages();
     HomePanelTestAccess::populate(panel);
     HomePanelTestAccess::observe_theme_look(panel);
 
     // Card backgrounds are the container's unnamed children.
-    auto cards = [container]() {
+    auto cards = [this]() {
         int n = 0;
         for (uint32_t i = 0; i < lv_obj_get_child_count(container); ++i) {
             if (!lv_obj_get_name(lv_obj_get_child(container, static_cast<int32_t>(i)))) {

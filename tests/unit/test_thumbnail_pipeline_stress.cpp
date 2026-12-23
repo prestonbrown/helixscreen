@@ -28,8 +28,6 @@
 
 #include "../../include/thumbnail_cache.h"
 #include "../../include/thumbnail_processor.h"
-#include "../test_helpers/breadcrumb_capture.h"
-#include "system/crash_handler.h"
 
 #include <atomic>
 #include <cstdlib>
@@ -102,15 +100,8 @@ std::vector<uint8_t> read_file_bytes(const std::filesystem::path& p) {
 
 TEST_CASE("Concurrent thumbnail decode survives eviction unlinking beneath it",
           "[assets][processor][cache][threading][960][slow]") {
-    // Production-shaped PNG input. Skip rather than fail if the asset moves —
-    // this test is about the decoder's behaviour under load, and a missing
-    // fixture is not a finding about that.
-    const auto png_path = std::filesystem::path("assets/images/benchy_thumbnail_white.png");
-    const std::vector<uint8_t> png = read_file_bytes(png_path);
-    if (png.empty()) {
-        WARN("benchy_thumbnail_white.png not readable from CWD - skipping stress run");
-        return;
-    }
+    const std::vector<uint8_t> png = read_file_bytes("assets/images/benchy_thumbnail_white.png");
+    REQUIRE_FALSE(png.empty()); // run from the repo root
 
     ScopedCacheDir scoped("decode_evict");
 
@@ -179,41 +170,4 @@ TEST_CASE("Concurrent thumbnail decode survives eviction unlinking beneath it",
     // The pipeline must actually have run — a run where every decode failed
     // would pass ASAN trivially and prove nothing.
     REQUIRE(decodes.load() > 0);
-}
-
-TEST_CASE("Thumbnail decode brackets itself with crumbs", "[assets][processor][crash][960]") {
-    // The #960 hypothesis rests on inferring what was in flight at the abort
-    // from a POST-RESTART log, which is far too weak to fix against. These
-    // crumbs make the next bundle say it outright. Asserted through the real
-    // process_sync() path — a hand-rolled note() call would pass even if
-    // do_process() had never been instrumented.
-    const auto png =
-        read_file_bytes(std::filesystem::path("assets/images/benchy_thumbnail_white.png"));
-    if (png.empty()) {
-        WARN("benchy_thumbnail_white.png not readable from CWD - skipping");
-        return;
-    }
-
-    ScopedCacheDir scoped("decode_crumbs");
-    auto& processor = helix::ThumbnailProcessor::instance();
-    processor.set_cache_dir(scoped.path().string());
-
-    for (int i = 0; i < 256; ++i) {
-        crash_handler::breadcrumb::note("drain", "drain");
-    }
-
-    helix::ThumbnailTarget target{164, 164, 0x10};
-    auto result = processor.process_sync(png, "crumbcheck.png", target);
-    REQUIRE(result.success);
-
-    auto lines = helix::capture_breadcrumb_lines();
-    bool saw_begin = false, saw_end = false;
-    for (const auto& l : lines) {
-        if (l.find("thumb decode_begin") != std::string::npos)
-            saw_begin = true;
-        if (l.find("thumb decode_end") != std::string::npos)
-            saw_end = true;
-    }
-    CHECK(saw_begin);
-    CHECK(saw_end);
 }

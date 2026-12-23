@@ -164,16 +164,30 @@ TEST_CASE("A lane record keeps translucency beside an #RRGGBB color", "[transluc
     CHECK_FALSE(ams::record_observation(silent->second).translucent.has_value());
 }
 
-TEST_CASE("The external spool read from its record keeps the record's translucency",
+TEST_CASE("The external spool keeps its translucency through its record",
           "[translucent][lane_data][external_spool]") {
+    const struct {
+        const char* name;
+        bool translucent;
+    } rows[] = {{"translucent", true}, {"opaque", false}};
+    for (const auto& row : rows) {
+        INFO(row.name);
+        SlotInfo spool;
+        spool.material = "PETG";
+        spool.color_rgb = 0xE8E8FF;
+        spool.translucent = row.translucent;
+        const FilamentSlotOverride record = ams::external_lane_record(spool);
+        CHECK(record.translucent == std::optional<bool>(row.translucent));
+
+        const auto stored = ams::from_lane_data_record(ams::to_lane_data_record(0, record));
+        REQUIRE(stored.has_value());
+        CHECK(ams::external_spool_from_record(stored->second).translucent == row.translucent);
+    }
+
+    // A record that says nothing about translucency is opaque.
     FilamentSlotOverride record;
-    record.material = "PETG";
     record.color_rgb = 0xE8E8FF;
     record.color_set = true;
-    record.translucent = true;
-    CHECK(ams::external_spool_from_record(record).translucent);
-
-    record.translucent = std::nullopt;
     CHECK_FALSE(ams::external_spool_from_record(record).translucent);
 
     // Translucency belongs to a color: a record with none states no paint.
@@ -182,52 +196,36 @@ TEST_CASE("The external spool read from its record keeps the record's translucen
     CHECK_FALSE(ams::external_spool_from_record(record).translucent);
 }
 
-TEST_CASE("The external spool's record keeps a translucent spool's translucency",
-          "[translucent][lane_data][external_spool]") {
-    SlotInfo spool;
-    spool.material = "PETG";
-    spool.color_rgb = 0xE8E8FF;
-    spool.translucent = true;
-    const FilamentSlotOverride record = ams::external_lane_record(spool);
-    CHECK(record.translucent == std::optional<bool>(true));
-
-    // Through the database and back.
-    const auto stored = ams::from_lane_data_record(ams::to_lane_data_record(0, record));
-    REQUIRE(stored.has_value());
-    CHECK(ams::external_spool_from_record(stored->second).translucent);
-
-    spool.translucent = false;
-    CHECK(ams::external_lane_record(spool).translucent == std::optional<bool>(false));
-}
-
 TEST_CASE("Translucency goes with the color its source stated", "[translucent][lane_resolver]") {
+    const struct {
+        const char* name;
+        ams::ObservationSource source;
+        std::optional<uint32_t> color;
+        std::optional<bool> translucent;
+        bool expected;
+    } rows[] = {
+        {"a stronger source naming the same color keeps it", ams::ObservationSource::Firmware,
+         0xE8E8FF, std::nullopt, true},
+        {"a stronger source naming another color is another filament",
+         ams::ObservationSource::Firmware, 0x101010, std::nullopt, false},
+        {"an edit unchecking it wins", ams::ObservationSource::Pending, std::nullopt, false, false},
+    };
     ams::Observation record(ams::ObservationSource::Record);
     record.color_rgb = 0xE8E8FF;
     record.translucent = true;
-
-    SECTION("a stronger source naming the same color keeps it") {
-        ams::Observation firmware(ams::ObservationSource::Firmware);
-        firmware.color_rgb = 0xE8E8FF;
+    for (const auto& row : rows) {
+        INFO(row.name);
+        ams::Observation stronger(row.source);
+        stronger.color_rgb = row.color;
+        stronger.translucent = row.translucent;
         ams::LaneSources sources;
         sources.record = record;
-        sources.firmware = firmware;
-        CHECK(ams::resolve(sources).translucent == std::optional<bool>(true));
-    }
-    SECTION("a stronger source naming another color is another filament") {
-        ams::Observation firmware(ams::ObservationSource::Firmware);
-        firmware.color_rgb = 0x101010;
-        ams::LaneSources sources;
-        sources.record = record;
-        sources.firmware = firmware;
-        CHECK(ams::resolve(sources).translucent == std::optional<bool>(false));
-    }
-    SECTION("an edit unchecking it wins") {
-        ams::Observation pending(ams::ObservationSource::Pending);
-        pending.translucent = false;
-        ams::LaneSources sources;
-        sources.record = record;
-        sources.pending = pending;
-        CHECK(ams::resolve(sources).translucent == std::optional<bool>(false));
+        if (row.source == ams::ObservationSource::Firmware) {
+            sources.firmware = stronger;
+        } else {
+            sources.pending = stronger;
+        }
+        CHECK(ams::resolve(sources).translucent == std::optional<bool>(row.expected));
     }
 }
 

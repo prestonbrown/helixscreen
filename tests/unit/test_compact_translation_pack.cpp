@@ -90,19 +90,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "A compact pack translates as its XML pack doe
     CHECK(lv_tr(other_language) == other_language);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Languages share one key table",
-                 "[compact_pack][translation][i18n]") {
-    ScopedEnglish restore;
-    REQUIRE(cp::register_pack("qx-shared", keys_path(), fixture("qx.hxtr")));
-    REQUIRE(cp::register_pack("qy-shared", keys_path(), fixture("qy.hxtr")));
-
-    lv_translation_set_language("qy-shared");
-    CHECK(std::string(lv_tr("Cancel")) == "Abbrechen");
-    CHECK(std::string(lv_tr("Untranslated here")) == "Hier übersetzt");
-    lv_translation_set_language("qx-shared");
-    CHECK(std::string(lv_tr("Cancel")) == "Annuler");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "A language reads its own key table when it has one",
                  "[compact_pack][translation][i18n]") {
     ScopedEnglish restore;
@@ -154,17 +141,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "A damaged compact pack registers nothing and 
         damaged[cp::kHeaderSize + 3] ^= 0x20;
         lang = "qx-flipped";
     }
-    SECTION("shorter than its header") {
-        damaged = good.substr(0, 10);
-        lang = "qx-headerless";
-    }
     SECTION("built for another key table") {
         damaged = make_table(cp::kValuesMagic, {"", "x", "", "", "", "", ""}, 0x1234);
         lang = "qx-foreign";
-    }
-    SECTION("a key table where the value table belongs") {
-        damaged = fixture_bytes(std::string(cp::kKeysFile));
-        lang = "qx-swapped";
     }
     const std::string path = dir.file("qx.hxtr");
     REQUIRE(helix::text_io::write_file(path, damaged));

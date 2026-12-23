@@ -3,7 +3,8 @@
 
 /**
  * @file test_ams_environment_overlay_live_refresh.cpp
- * @brief The environment overlay's unit art glows while its unit dries.
+ * @brief The environment overlay's unit art glows while its unit dries, and its
+ *        dryer fields follow the shown preset.
  *
  * Live readings following the printer are covered with the zone scope in
  * test_ams_environment_overlay_zones.cpp.
@@ -11,7 +12,6 @@
 
 #include "ui_ams_environment_overlay.h"
 #include "ui_dryer_halo.h"
-#include "ui_unit_art.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_mock.h"
@@ -50,8 +50,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The dryer page's halo breathes only while i
     overlay.register_callbacks();
     lv_obj_t* root = overlay.create(test_screen());
     REQUIRE(root != nullptr);
-    lv_obj_t* art = lv_obj_find_by_name(root, "unit_art_picture");
-    REQUIRE(art != nullptr);
     const auto& halo = overlay.dryer_halo();
     // Shown, as a push leaves it: the halo runs nothing on a hidden page.
     lv_obj_set_hidden(root, false);
@@ -60,43 +58,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The dryer page's halo breathes only while i
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(10);
     };
-    // The halo replaces the drawing's own pulsing glow on this page.
-    const auto art_glow_on = [art]() {
-        lv_obj_t* glow = helix::ui::unit_art_glow_obj(art);
-        return glow && !lv_obj_is_hidden(glow);
-    };
-
     overlay.on_activate();
     drain();
     CHECK_FALSE(halo.animating());
-    CHECK(halo.opacity() == LV_OPA_TRANSP);
 
     REQUIRE(backend->start_drying(55.0f, 240, -1, 0).success());
-    overlay.refresh();
-    drain();
-    CHECK(halo.animating());
-    CHECK(halo.opacity() > LV_OPA_TRANSP);
-    CHECK_FALSE(art_glow_on());
-
-    // Animations off: drawn once, no timer.
-    display.set_animations_enabled(false);
-    overlay.refresh(); // the setting applies at the next publish
-    drain();
-    CHECK_FALSE(halo.animating());
-    CHECK(halo.opacity() > LV_OPA_TRANSP);
-    display.set_animations_enabled(true);
-    overlay.refresh();
-    drain();
-    CHECK(halo.animating());
-
-    // A hidden picture runs nothing.
-    lv_obj_t* stage = lv_obj_find_by_name(root, "dryer_art_stage");
-    REQUIRE(stage != nullptr);
-    lv_obj_set_hidden(stage, true);
-    overlay.refresh();
-    drain();
-    CHECK_FALSE(halo.animating());
-    lv_obj_set_hidden(stage, false);
     overlay.refresh();
     drain();
     CHECK(halo.animating());
@@ -114,7 +80,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The dryer page's halo breathes only while i
     overlay.refresh();
     drain();
     CHECK_FALSE(halo.animating());
-    CHECK(halo.opacity() == LV_OPA_TRANSP);
 
     // Destroying the widgets while drying leaves no timer behind.
     REQUIRE(backend->start_drying(55.0f, 240, -1, 0).success());

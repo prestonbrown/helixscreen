@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -183,110 +184,102 @@ TEST_CASE("OTA select: a board takes only the image its flash layout names", "[o
 }
 
 TEST_CASE("OTA select: a manifest whose signature does not hold is refused", "[ota_update]") {
+    using Sig = helix::release_signature::Verdict;
     const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 5000);
     const std::string sig = sign_for(manifest, "stable");
+    std::string tampered = manifest;
+    tampered.replace(tampered.find("1.3.0"), 5, "9.3.0");
+    const helix::test::MinisignTestKey other(0x77);
 
-    SECTION("a byte of the manifest changed after signing") {
-        std::string tampered = manifest;
-        tampered.replace(tampered.find("1.3.0"), 5, "9.3.0");
-        const Selection s = select_from(tampered, sig);
-        CHECK(s.verdict == Verdict::BadSignature);
-        CHECK(s.signature == helix::release_signature::Verdict::BadSignature);
-        CHECK(s.release.version.empty());
-    }
-    SECTION("signed by a key this build does not trust") {
-        const helix::test::MinisignTestKey other(0x77);
-        const Selection s =
-            select_from(manifest, other.sign(manifest, "file:manifest.json channel:stable"));
-        CHECK(s.verdict == Verdict::BadSignature);
-        CHECK(s.signature == helix::release_signature::Verdict::WrongKey);
-    }
-    SECTION("no signature at all") {
-        CHECK(select_from(manifest, "").verdict == Verdict::BadSignature);
-    }
-}
-
-TEST_CASE("OTA select: a manifest signed for another channel is refused", "[ota_update]") {
-    const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 5000);
-    const Selection s = select_from(manifest, sign_for(manifest, "dev"), "stable");
-    CHECK(s.verdict == Verdict::BadSignature);
-    CHECK(s.signature == helix::release_signature::Verdict::WrongChannel);
-}
-
-TEST_CASE("OTA select: an older version is offered only once the user confirmed it",
-          "[ota_update]") {
-    const std::string manifest = manifest_json("1.2.0", std::string(64, 'a'), 5000);
-    const std::string sig = sign_for(manifest, "stable");
-    const auto confirmed = [&](const std::string& installed) {
-        return select_from(manifest, sig, "stable", installed, kSlotBytes,
-                           DowngradePolicy::AllowConfirmed);
+    struct Row {
+        const char* name;
+        std::string manifest, sig;
+        std::optional<Sig> why; // unset = not pinned
     };
-
-    const Selection older = confirmed("1.3.0-beta.2");
-    CHECK(older.verdict == Verdict::Available);
-    CHECK(older.downgrade);
-    CHECK(older.release.app.size == 5000);
-    // Confirming a downgrade never reinstalls the same version or marks an update as one.
-    CHECK(confirmed("1.2.0").verdict == Verdict::UpToDate);
-    const Selection newer = confirmed("1.1.0");
-    CHECK(newer.verdict == Verdict::Available);
-    CHECK_FALSE(newer.downgrade);
+    const Row rows[] = {
+        {"a byte changed after signing", tampered, sig, Sig::BadSignature},
+        {"an untrusted key", manifest, other.sign(manifest, "file:manifest.json channel:stable"),
+         Sig::WrongKey},
+        {"signed for another channel", manifest, sign_for(manifest, "dev"), Sig::WrongChannel},
+        {"no signature", manifest, "", std::nullopt},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const Selection s = select_from(row.manifest, row.sig);
+        CHECK(s.verdict == Verdict::BadSignature);
+        CHECK(s.release.version.empty());
+        if (row.why) {
+            CHECK(s.signature == *row.why);
+        }
+    }
 }
 
-TEST_CASE("OTA select: only a newer version is offered", "[ota_update]") {
+TEST_CASE("OTA select: only a newer version is offered, or an older one once confirmed",
+          "[ota_update]") {
     const std::string manifest = manifest_json("1.2.0", std::string(64, 'a'), 5000);
     const std::string sig = sign_for(manifest, "stable");
-
-    CHECK(select_from(manifest, sig, "stable", "1.2.0").verdict == Verdict::UpToDate);
-    CHECK(select_from(manifest, sig, "stable", "1.2.1").verdict == Verdict::Downgrade);
-    // A prerelease of 1.2.0 sorts below 1.2.0, so the release is an update for it.
-    CHECK(select_from(manifest, sig, "stable", "1.2.0-beta.3").verdict == Verdict::Available);
-    CHECK(select_from(manifest, sig, "stable", "not-a-version").verdict == Verdict::UnknownVersion);
-}
-
-TEST_CASE("OTA select: the tag must be the signed version's", "[ota_update]") {
-    const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 5000, "v1.1.0");
-    CHECK(select_from(manifest, sign_for(manifest, "stable")).verdict == Verdict::Malformed);
-}
-
-TEST_CASE("OTA select: an image larger than the slot is refused before any download",
-          "[ota_update]") {
-    const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), kSlotBytes + 1);
-    const std::string sig = sign_for(manifest, "stable");
-    CHECK(select_from(manifest, sig).verdict == Verdict::TooLarge);
-    CHECK(select_from(manifest, sig, "stable", "1.2.0", kSlotBytes + 1).verdict ==
-          Verdict::Available);
-}
-
-TEST_CASE("OTA select: an unusable or missing app entry is refused", "[ota_update]") {
-    SECTION("sha256 is not 64 lowercase hex") {
-        const std::string manifest = manifest_json("1.3.0", std::string(64, 'A'), 5000);
-        CHECK(select_from(manifest, sign_for(manifest, "stable")).verdict ==
-              Verdict::BadImageEntry);
-    }
-    SECTION("size is zero") {
-        const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 0);
-        CHECK(select_from(manifest, sign_for(manifest, "stable")).verdict ==
-              Verdict::BadImageEntry);
-    }
-    SECTION("the release has no app image for this board") {
-        const std::string manifest =
-            R"({"version":"1.3.0","tag":"v1.3.0","assets":{"esp32-ktouch":{"url":"https://x/z.zip"}}})";
-        CHECK(select_from(manifest, sign_for(manifest, "stable")).verdict == Verdict::NoBuild);
-    }
-    SECTION("the file name would leave the release's directory") {
-        const std::string manifest =
-            R"({"version":"1.3.0","tag":"v1.3.0","assets":{"esp32-ktouch":{"app":{"url":"https://x/a%2F..%2Fb.bin","sha256":")" +
-            std::string(64, 'a') + R"(","size":5}}}})";
-        CHECK(select_from(manifest, sign_for(manifest, "stable")).verdict ==
-              Verdict::BadImageEntry);
+    constexpr auto kRefuse = DowngradePolicy::Refuse;
+    constexpr auto kConfirmed = DowngradePolicy::AllowConfirmed;
+    struct Row {
+        const char* installed;
+        DowngradePolicy policy;
+        Verdict verdict;
+        bool downgrade;
+    };
+    const Row rows[] = {
+        {"1.2.0", kRefuse, Verdict::UpToDate, false},
+        {"1.2.1", kRefuse, Verdict::Downgrade, false},
+        // A prerelease of 1.2.0 sorts below 1.2.0, so the release is an update for it.
+        {"1.2.0-beta.3", kRefuse, Verdict::Available, false},
+        {"not-a-version", kRefuse, Verdict::UnknownVersion, false},
+        {"1.3.0-beta.2", kConfirmed, Verdict::Available, true},
+        {"1.2.0", kConfirmed, Verdict::UpToDate, false},
+        {"1.1.0", kConfirmed, Verdict::Available, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.installed, row.policy == kConfirmed);
+        const Selection s =
+            select_from(manifest, sig, "stable", row.installed, kSlotBytes, row.policy);
+        CHECK(s.verdict == row.verdict);
+        if (s.verdict == Verdict::Available) {
+            CHECK(s.downgrade == row.downgrade);
+            CHECK(s.release.app.size == 5000);
+        }
     }
 }
 
-TEST_CASE("OTA select: a manifest over the size cap is refused unread", "[ota_update]") {
-    std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 5000);
-    manifest.append(kMaxManifestBytes, ' ');
-    CHECK(select_from(manifest, sign_for(manifest, "stable")).verdict == Verdict::Malformed);
+TEST_CASE("OTA select: an unusable manifest or app entry is refused", "[ota_update]") {
+    const std::string sha(64, 'a');
+    std::string oversized = manifest_json("1.3.0", sha, 5000);
+    oversized.append(kMaxManifestBytes, ' ');
+    const std::string too_large = manifest_json("1.3.0", sha, kSlotBytes + 1);
+    struct Row {
+        const char* name;
+        std::string manifest;
+        Verdict verdict;
+    };
+    const Row rows[] = {
+        {"tag is not the version's", manifest_json("1.3.0", sha, 5000, "v1.1.0"),
+         Verdict::Malformed},
+        {"manifest over the size cap", oversized, Verdict::Malformed},
+        {"image larger than the slot", too_large, Verdict::TooLarge},
+        {"sha256 not lowercase hex", manifest_json("1.3.0", std::string(64, 'A'), 5000),
+         Verdict::BadImageEntry},
+        {"size zero", manifest_json("1.3.0", sha, 0), Verdict::BadImageEntry},
+        {"no app image for this board",
+         R"({"version":"1.3.0","tag":"v1.3.0","assets":{"esp32-ktouch":{"url":"https://x/z.zip"}}})",
+         Verdict::NoBuild},
+        {"file name leaves the release's directory",
+         R"({"version":"1.3.0","tag":"v1.3.0","assets":{"esp32-ktouch":{"app":{"url":"https://x/a%2F..%2Fb.bin","sha256":")" +
+             sha + R"(","size":5}}}})",
+         Verdict::BadImageEntry},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(select_from(row.manifest, sign_for(row.manifest, "stable")).verdict == row.verdict);
+    }
+    CHECK(select_from(too_large, sign_for(too_large, "stable"), "stable", "1.2.0", kSlotBytes + 1)
+              .verdict == Verdict::Available);
 }
 
 TEST_CASE("OTA apply: a good image is written whole and activated", "[ota_update]") {
@@ -303,93 +296,59 @@ TEST_CASE("OTA apply: a good image is written whole and activated", "[ota_update
     CHECK(slot.aborts == 0);
 }
 
-TEST_CASE("OTA apply: an image that does not hash to the manifest is never activated",
-          "[ota_update]") {
+TEST_CASE("OTA apply: a bad or cancelled download is never activated", "[ota_update]") {
+    static const std::atomic<bool> cancelled{true};
+    struct Row {
+        const char* name;
+        void (*arrange)(FakeSource&, FakeSlot&, ApplyOptions&);
+        ApplyResult result;
+        int begins, aborts;
+    };
+    const Row rows[] = {
+        {"one byte differs", [](auto& src, auto&, auto&) { src.body[6000] ^= 0x01; },
+         ApplyResult::HashMismatch, 1, 1},
+        {"ends early, no declared length",
+         [](auto& src, auto&, auto&) {
+             src.body.resize(9000);
+             src.declared = -1;
+         },
+         ApplyResult::Truncated, 1, 1},
+        {"connection fails partway", [](auto& src, auto&, auto&) { src.fail_after = 4000; },
+         ApplyResult::ReadFailed, 1, 1},
+        {"longer than the manifest's size",
+         [](auto& src, auto&, auto&) {
+             src.body += "trailing";
+             src.declared = -1;
+         },
+         ApplyResult::TooLong, 1, 1},
+        {"another declared length", [](auto& src, auto&, auto&) { src.declared = 20000; },
+         ApplyResult::LengthMismatch, 0, 0},
+        {"the GET fails", [](auto& src, auto&, auto&) { src.open_ok = false; },
+         ApplyResult::OpenFailed, 0, 0},
+        {"the slot refuses at finish", [](auto&, auto& slot, auto&) { slot.finish_ok = false; },
+         ApplyResult::FinishFailed, 1, 0},
+        {"cancelled before the first read",
+         [](auto&, auto&, auto& options) { options.cancel = &cancelled; }, ApplyResult::Cancelled,
+         0, 0},
+    };
     const std::string bytes = image_bytes(10000);
-    std::string corrupt = bytes;
-    corrupt[6000] ^= 0x01;
-    FakeSource src;
-    src.body = corrupt;
-    FakeSlot slot;
-
-    CHECK(apply_from(entry_for(bytes), src, slot) == ApplyResult::HashMismatch);
-    CHECK(slot.aborts == 1);
-    CHECK(slot.finishes == 0);
-    CHECK(slot.activations == 0);
-}
-
-TEST_CASE("OTA apply: a truncated download is never activated", "[ota_update]") {
-    const std::string bytes = image_bytes(10000);
-
-    SECTION("the body ends early with no declared length") {
-        FakeSource src;
-        src.body = bytes.substr(0, 9000);
-        src.declared = -1;
-        FakeSlot slot;
-        CHECK(apply_from(entry_for(bytes), src, slot) == ApplyResult::Truncated);
-        CHECK(slot.aborts == 1);
-        CHECK(slot.activations == 0);
-    }
-    SECTION("the connection fails partway") {
+    for (const Row& row : rows) {
+        INFO(row.name);
         FakeSource src;
         src.body = bytes;
-        src.fail_after = 4000;
         FakeSlot slot;
-        CHECK(apply_from(entry_for(bytes), src, slot) == ApplyResult::ReadFailed);
-        CHECK(slot.aborts == 1);
-        CHECK(slot.activations == 0);
-    }
-}
-
-TEST_CASE("OTA apply: a body longer than the manifest's size is cut off", "[ota_update]") {
-    const std::string bytes = image_bytes(10000);
-    FakeSource src;
-    src.body = bytes + "trailing";
-    src.declared = -1;
-    FakeSlot slot;
-
-    CHECK(apply_from(entry_for(bytes), src, slot) == ApplyResult::TooLong);
-    CHECK(slot.written.size() <= bytes.size());
-    CHECK(slot.aborts == 1);
-    CHECK(slot.activations == 0);
-}
-
-TEST_CASE("OTA apply: a declared length other than the manifest's writes nothing", "[ota_update]") {
-    const std::string bytes = image_bytes(10000);
-    FakeSource src;
-    src.body = bytes;
-    src.declared = 20000;
-    FakeSlot slot;
-
-    CHECK(apply_from(entry_for(bytes), src, slot) == ApplyResult::LengthMismatch);
-    CHECK(slot.begins == 0);
-    CHECK(slot.written.empty());
-}
-
-TEST_CASE("OTA apply: a failed GET, a refused image and a cancel leave the slot inactive",
-          "[ota_update]") {
-    const std::string bytes = image_bytes(10000);
-    FakeSource src;
-    src.body = bytes;
-    FakeSlot slot;
-
-    SECTION("the GET fails") {
-        src.open_ok = false;
-        CHECK(apply_from(entry_for(bytes), src, slot) == ApplyResult::OpenFailed);
-        CHECK(slot.begins == 0);
-    }
-    SECTION("the slot refuses the image at finish") {
-        slot.finish_ok = false;
-        CHECK(apply_from(entry_for(bytes), src, slot) == ApplyResult::FinishFailed);
-        CHECK(slot.activations == 0);
-    }
-    SECTION("cancelled before the first read") {
-        const std::atomic<bool> cancel{true};
         ApplyOptions options;
-        options.cancel = &cancel;
-        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::Cancelled);
-        CHECK(slot.begins == 0);
+        row.arrange(src, slot, options);
+
+        CHECK(apply_from(entry_for(bytes), src, slot, options) == row.result);
+        CHECK(slot.begins == row.begins);
+        CHECK(slot.aborts == row.aborts);
+        CHECK(slot.finishes == (row.result == ApplyResult::FinishFailed ? 1 : 0));
         CHECK(slot.activations == 0);
+        CHECK(slot.written.size() <= bytes.size());
+        if (row.begins == 0) {
+            CHECK(slot.written.empty());
+        }
     }
 }
 

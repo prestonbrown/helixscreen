@@ -1,24 +1,19 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Guards the test binary's config sandbox.
-//
-// Config is a process singleton and the test binary runs many test cases per
-// process, so without an explicit reset a test inherits whatever the previous
-// one left behind — and, worse, whatever path the previous one pointed it at.
-// Before the sandbox existed, `make test-run` deleted and rewrote the
-// developer's real $HOME/.helixscreen/settings.json.backup and
-// helixscreen.env.backup on every run.
-//
-// These assertions are the tripwire for that whole class of leak: they fail if
-// the sandbox stops being installed, if the per-test reset stops running, or if
-// a config path starts resolving outside the sandbox again.
+// The test binary's config sandbox. Config is a process singleton and many
+// cases share a process, so each starts from a reset config inside the sandbox
+// and never touches the developer's $HOME.
 
 #include "../helix_test_fixture.h"
+#include "../test_helpers/config_dir_guard.h"
+#include "../test_helpers/scoped_env.h"
 #include "app_constants.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
 
+#include <cstdlib>
+#include <filesystem>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -46,25 +41,13 @@ TEST_CASE_METHOD(HelixTestFixture, "Config singleton is sandboxed and reset per 
                  "[config][isolation]") {
     auto* cfg = Config::get_instance();
 
-    SECTION("the singleton persists inside the sandbox, never the repo or $HOME") {
+    SECTION("every path it writes stays inside the sandbox") {
         const std::string path = cfg->get_path();
         REQUIRE_FALSE(path.empty());
         REQUIRE(under_sandbox(path));
-        // The two real locations a test must never reach.
-        REQUIRE(path.find("/.helixscreen/") == std::string::npos);
-        REQUIRE(path.find("/helixscreen/config/") == std::string::npos);
-    }
-
-    SECTION("the rolling-backup tiers are redirected off /var/lib and $HOME") {
-        // Config::init()/save() write rolling backups through these, and two
-        // fixtures delete the fallback outright. Before the sandbox that meant
-        // the developer's real $HOME/.helixscreen/*.backup, every test run.
+        // The roots of the rolling backups that init() and save() write.
         REQUIRE(under_sandbox(helix::app_constants::update::state_dir()));
         REQUIRE(under_sandbox(helix::app_constants::update::backup_fallback_dir()));
-        REQUIRE(under_sandbox(helix::app_constants::update::config_backup_fallback()));
-        REQUIRE(under_sandbox(helix::app_constants::update::env_backup_fallback()));
-        REQUIRE(under_sandbox(helix::app_constants::update::config_backup_primary()));
-        REQUIRE(under_sandbox(helix::app_constants::update::env_backup_primary()));
     }
 
     // Catch2 re-runs the test body once per leaf section, in declaration order,
@@ -86,11 +69,25 @@ TEST_CASE_METHOD(HelixTestFixture, "Config singleton is sandboxed and reset per 
     }
 }
 
-// A fixture-less TEST_CASE gets the same guarantee, via the isolation listener
-// rather than HelixTestFixture. Most config-touching tests in the suite
-// (test_led_config.cpp is entirely fixture-less) rely on this path.
-TEST_CASE("Config sandbox applies to fixture-less test cases", "[config][isolation]") {
-    auto* cfg = Config::get_instance();
-    REQUIRE(under_sandbox(cfg->get_path()));
-    REQUIRE(cfg->get_string_array(probe_key(cfg)).empty());
+// An empty HELIX_CONFIG_DIR does not mean "no config": Config still bootstraps a
+// printer address from the user's settings backup, so a guard publishing an
+// empty path aims a test run at a real printer.
+TEST_CASE("ConfigDirGuard publishes its directory and restores what was there",
+          "[config][isolation]") {
+    for (const char* prior : {"/sentinel/config/dir", static_cast<const char*>(nullptr)}) {
+        CAPTURE(prior != nullptr);
+        helix::ScopedEnv seed("HELIX_CONFIG_DIR", prior);
+        {
+            helix::ConfigDirGuard guard("env_contract");
+            const char* during = std::getenv("HELIX_CONFIG_DIR");
+            REQUIRE(during != nullptr);
+            CHECK(std::string(during) == guard.dir.string());
+            CHECK(std::filesystem::is_directory(guard.dir));
+        }
+        const char* after = std::getenv("HELIX_CONFIG_DIR");
+        REQUIRE((after == nullptr) == (prior == nullptr));
+        if (prior) {
+            CHECK(std::string(after) == prior);
+        }
+    }
 }

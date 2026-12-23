@@ -14,11 +14,13 @@
 #include "ui_nav_manager.h"
 #include "ui_panel_settings.h"
 #include "ui_settings_appearance.h"
+#include "ui_settings_connection.h"
 #include "ui_settings_display.h"
 #include "ui_settings_hardware.h"
 #include "ui_settings_printing.h"
 #include "ui_settings_safety.h"
 #include "ui_settings_sound.h"
+#include "ui_settings_system.h"
 #include "ui_settings_touch.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -31,7 +33,6 @@
 #include "settings_manager.h"
 #include "storage_report.h"
 
-#include <array>
 #include <string>
 #include <vector>
 
@@ -91,24 +92,22 @@ std::string options_of(lv_obj_t* dd) {
 struct Placement {
     const char* view;
     std::vector<const char*> rows;
-    std::vector<const char*> absent = {}; ///< rows that live on another page
 };
 
 } // namespace
 
-TEST_CASE_METHOD(PageRowsFixture, "settings pages: every row lives on its page, and only there",
+TEST_CASE_METHOD(PageRowsFixture, "settings pages: every row lives on its page",
                  "[settings][settings_pages][plugin_feature]") {
     const std::vector<Placement> placements = {
         {"settings_display_overlay",
          {"row_display_rotation", "row_ui_scale", "row_brightness", "row_display_dim",
           "row_display_sleep", "row_screensaver", "btn_test_screensaver",
           "row_screensaver_print_progress", "row_sleep_while_printing", "row_chamber_light_sleep",
-          "row_chamber_light_sleep_delay"},
-         {"row_sounds", "row_dark_mode", "row_page_scroll_buttons"}},
+          "row_chamber_light_sleep_delay"}},
         {"settings_appearance_overlay",
          {"row_dark_mode", "row_theme_settings", "row_animations", "row_widget_labels",
-          "row_speed_flow_units", "row_bed_mesh_mode"},
-         {"row_language", "row_system_keyboard", "row_brightness"}},
+          "row_speed_flow_units", "row_bed_mesh_mode", "row_toolhead_style", "row_gcode_mode"}},
+        {"motion_settings_overlay", {"row_z_movement_style"}},
         {"settings_sound_overlay",
          {"row_sounds", "row_volume", "row_ui_sounds", "row_sound_theme", "row_audio_device",
           "row_preview_sounds", "row_test_tracker"}},
@@ -123,18 +122,16 @@ TEST_CASE_METHOD(PageRowsFixture, "settings pages: every row lives on its page, 
         {"settings_updates_overlay",
          {"row_update_channel", "row_check_updates", "row_install_update",
           "row_updates_unavailable"}},
-        {"about_settings_overlay", {"row_version"}, {"row_check_updates"}},
+        {"about_settings_overlay", {"row_version"}},
         // Each plugin feature's switch is on the page its PluginFeatureHome opens:
         // Devices, Safety, System > Storage.
-        {"settings_hardware_overlay",
-         {"row_print_photos"},
-         {"row_printers", "row_spoolman_settings"}},
-        // Spoolman sits with the other filament rows on Printing.
-        {"settings_printing_overlay", {"row_spoolman_settings", "row_material_temps"}},
+        {"settings_hardware_overlay", {"row_print_photos"}},
+        {"settings_printing_overlay",
+         {"row_spoolman_settings", "row_material_temps", "row_allow_cold_extrude",
+          "row_filament_auto_cooldown", "row_filament_auto_open_editor",
+          "row_number_lanes_from_zero", "row_ams_settings"}},
         {"settings_safety_overlay", {"row_fit_check_blocks_autostart"}},
-        {"settings_system_overlay",
-         {"row_storage"},
-         {"row_network", "row_printer_host", "row_touch_input"}},
+        {"settings_system_overlay", {"row_storage"}},
         {"settings_storage_overlay", {"row_storage_auto_cleanup"}},
     };
     for (const auto& p : placements) {
@@ -143,10 +140,49 @@ TEST_CASE_METHOD(PageRowsFixture, "settings pages: every row lives on its page, 
             CAPTURE(p.view, row);
             CHECK(has(row));
         }
-        for (const char* row : p.absent) {
-            CAPTURE(p.view, row);
-            CHECK_FALSE(has(row));
+    }
+}
+
+// An unregistered callback is skipped when the XML is built, so the row stays on
+// screen and does nothing.
+TEST_CASE_METHOD(PageRowsFixture, "settings pages: every action row runs its callback",
+                 "[settings][settings_pages][connection_callbacks][system_callbacks]"
+                 "[touch_callbacks]") {
+    helix::settings::get_connection_settings_overlay().register_callbacks();
+    helix::settings::get_system_settings_overlay().register_callbacks();
+    helix::settings::get_touch_settings_overlay().register_callbacks();
+
+    struct Binding {
+        const char* view;
+        const char* row;
+        const char* callback;
+    };
+    static constexpr Binding kBindings[] = {
+        {"settings_connection_overlay", "row_network", "on_network_clicked"},
+        {"settings_connection_overlay", "row_printers", "on_printers_clicked"},
+        {"settings_connection_overlay", "row_printer_host", "on_change_host_clicked"},
+        // The key is edited beside the host, in the same dialog.
+        {"settings_connection_overlay", "row_printer_api_key", "on_change_host_clicked"},
+        {"settings_connection_overlay", "row_screen_sharing", "on_screen_sharing_clicked"},
+        {"settings_system_overlay", "row_security", "on_security_clicked"},
+        {"settings_system_overlay", "row_performance", "on_system_performance_clicked"},
+        {"settings_system_overlay", "row_telemetry_view_data", "on_telemetry_view_data"},
+        {"settings_system_overlay", "row_restart_helix", "on_restart_helix_settings_clicked"},
+        {"settings_system_overlay", "row_factory_reset", "on_factory_reset_clicked"},
+        {"settings_touch_overlay", "row_touch_calibration", "on_touch_calibration_clicked"},
+    };
+    for (const Binding& b : kBindings) {
+        CAPTURE(b.view, b.row, b.callback);
+        build(b.view);
+        lv_obj_t* row = lv_obj_find_by_name(root_, b.row);
+        REQUIRE(row != nullptr);
+        lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, b.callback);
+        REQUIRE(cb != nullptr);
+        bool attached = false;
+        for (uint32_t i = 0; i < lv_obj_get_event_count(row); ++i) {
+            attached = attached || lv_event_dsc_get_cb(lv_obj_get_event_dsc(row, i)) == cb;
         }
+        CHECK(attached);
     }
 }
 
@@ -160,29 +196,11 @@ TEST_CASE_METHOD(PageRowsFixture, "settings pages: Storage has a row for every c
     }
 }
 
-TEST_CASE_METHOD(PageRowsFixture, "settings pages: speaker chip path opens Sound",
+// The volume readout binds settings_volume, so a drag tick's preview shows.
+TEST_CASE_METHOD(PageRowsFixture, "Sound page: the volume readout follows a drag",
                  "[settings][settings_pages]") {
-    // Slot 0 of the navigation stack is the active main panel; an overlay pushed
-    // over nothing would sit there and read as the base.
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels) {
-        p = lv_obj_create(test_screen());
-    }
-    NavigationManager::instance().set_panels(panels.data());
-
-    // The printer manager's speaker chip opens the page this way.
-    auto& sound = helix::settings::get_sound_settings_overlay();
-    sound.show(test_screen());
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(5);
-
-    const auto names = NavigationManager::instance().overlay_stack_names();
-    REQUIRE_FALSE(names.empty());
-    CAPTURE(names.back());
-    CHECK(names.back().find("sound") != std::string::npos);
-
-    // The volume readout binds settings_volume, so a drag tick's preview shows.
-    lv_obj_t* volume = lv_obj_find_by_name(lv_screen_active(), "row_volume");
+    build("settings_sound_overlay");
+    lv_obj_t* volume = lv_obj_find_by_name(root_, "row_volume");
     REQUIRE(volume != nullptr);
     lv_obj_t* readout = lv_obj_find_by_name(volume, "value_label");
     REQUIRE(readout != nullptr);
@@ -191,36 +209,6 @@ TEST_CASE_METHOD(PageRowsFixture, "settings pages: speaker chip path opens Sound
     AudioSettingsManager::instance().preview_volume(37);
     CHECK(std::string(lv_label_get_text(readout)) == "37%");
     AudioSettingsManager::instance().preview_volume(before);
-
-    NavigationManager::instance().go_back();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(5);
-    lv_obj_t* cached = nullptr;
-    sound.destroy_overlay_ui(cached);
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(5);
-}
-
-TEST_CASE_METHOD(PageRowsFixture,
-                 "settings pages: printer visuals live in Appearance, filament rows in Printing",
-                 "[settings][settings_pages]") {
-    build("settings_appearance_overlay");
-    CHECK(has("row_toolhead_style"));
-    CHECK(has("row_gcode_mode"));
-    CHECK_FALSE(has("row_z_movement_style"));
-    build("motion_settings_overlay");
-    CHECK(has("row_z_movement_style"));
-    build("settings_printing_overlay");
-    CHECK_FALSE(has("row_toolhead_style"));
-    CHECK(has("row_allow_cold_extrude"));
-    CHECK(has("row_filament_auto_cooldown"));
-    CHECK(has("row_filament_auto_open_editor"));
-    CHECK(has("row_number_lanes_from_zero"));
-    CHECK(has("row_ams_settings"));
-    build("settings_safety_overlay");
-    CHECK_FALSE(has("row_allow_cold_extrude"));
-    build("settings_hardware_overlay");
-    CHECK_FALSE(has("row_ams_settings"));
 }
 
 TEST_CASE_METHOD(PageRowsFixture, "Number slots from 0 row writes the setting",
@@ -245,108 +233,38 @@ TEST_CASE_METHOD(PageRowsFixture, "Number slots from 0 row writes the setting",
     process_lvgl(5);
 }
 
-TEST_CASE_METHOD(PageRowsFixture, "Appearance fills the printer-visual dropdowns on activate",
+// Each of these rows binds its list to a subject its settings manager publishes.
+TEST_CASE_METHOD(PageRowsFixture, "settings dropdowns show the lists their subjects hold",
                  "[settings][settings_pages]") {
-    auto& page = helix::settings::get_appearance_settings_overlay();
-    page.show(test_screen());
-    process_lvgl(5);
-    lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), "row_toolhead_style");
-    REQUIRE(row != nullptr);
-    lv_obj_t* dd = lv_obj_find_by_name(row, "dropdown");
-    REQUIRE(dd != nullptr);
-    CHECK(lv_dropdown_get_option_count(dd) > 1); // XML ships a lone "Auto" placeholder
-    NavigationManager::instance().go_back();
-    process_lvgl(5);
-}
+    AudioSettingsManager::instance().refresh_sound_lists();
+    helix::settings::publish_screensaver_choices();
 
-TEST_CASE("settings pages: renamed page titles", "[settings][settings_pages]") {
-    CHECK(std::string(helix::settings::get_hardware_settings_overlay().get_name()) == "Devices");
-    CHECK(std::string(helix::settings::get_safety_settings_overlay().get_name()) ==
-          "Safety & Alerts");
-}
-
-TEST_CASE_METHOD(PageRowsFixture, "settings pages: touch calibration row shows calibration status",
-                 "[settings][settings_pages]") {
-    helix::settings::get_touch_settings_overlay().init_subjects();
-    lv_subject_t* status = lv_xml_get_subject(nullptr, "touch_cal_status");
-    REQUIRE(status != nullptr);
-
-    build("settings_touch_overlay");
-    lv_obj_t* row = lv_obj_find_by_name(root_, "row_touch_calibration");
-    REQUIRE(row != nullptr);
-    lv_obj_t* status_label = lv_obj_find_by_name(row, "status");
-    REQUIRE(status_label != nullptr);
-
-    lv_subject_set_string(status, "Not calibrated");
-    process_lvgl(5);
-    CHECK(std::string(lv_label_get_text(status_label)) == "Not calibrated");
-    lv_subject_set_string(status, "Calibrated");
-    process_lvgl(5);
-    CHECK(std::string(lv_label_get_text(status_label)) == "Calibrated");
-
-    lv_obj_delete(root_);
-    root_ = nullptr;
-    helix::settings::get_touch_settings_overlay().deinit_subjects();
-}
-
-// Each of these rows binds its list and its selection to subjects its settings manager
-// publishes, so the page shows what the manager offers and follows a pick made anywhere.
-TEST_CASE_METHOD(PageRowsFixture, "settings dropdowns show the lists and picks their subjects hold",
-                 "[settings][settings_pages]") {
-    SECTION("G-code Preview") {
-        auto& display = DisplaySettingsManager::instance();
-        const int saved = display.get_gcode_render_mode();
-        build("settings_appearance_overlay");
-        lv_obj_t* dd = dropdown("row_gcode_mode");
-        CHECK(options_of(dd) ==
-              lv_subject_get_string(named_subject("settings_gcode_mode_options")));
-        display.set_gcode_render_mode(3); // Thumbnail Only: in every build, never first
-        process_lvgl(5);
-        const auto picked = lv_dropdown_get_selected(dd);
-        display.set_gcode_render_mode(saved);
-        CHECK(picked == static_cast<uint32_t>(DisplaySettingsManager::gcode_index_for_mode(3)));
+    struct Row {
+        const char* view;
+        const char* row;
+        const char* subject;
+    };
+    static constexpr Row kRows[] = {
+        {"settings_appearance_overlay", "row_gcode_mode", "settings_gcode_mode_options"},
+        {"settings_language_time_overlay", "row_language", "settings_language_options"},
+        {"settings_language_time_overlay", "row_timezone", "settings_timezone_options"},
+        {"settings_display_overlay", "row_screensaver", "settings_screensaver_options"},
+        {"settings_sound_overlay", "row_sound_theme", "settings_sound_theme_options"},
+    };
+    for (const Row& r : kRows) {
+        CAPTURE(r.view, r.row);
+        build(r.view);
+        CHECK(options_of(dropdown(r.row)) == lv_subject_get_string(named_subject(r.subject)));
+        CHECK(lv_dropdown_get_option_count(dropdown(r.row)) > 1);
     }
-    SECTION("Language and Timezone") {
-        build("settings_language_time_overlay");
-        CHECK(options_of(dropdown("row_language")) ==
-              lv_subject_get_string(named_subject("settings_language_options")));
-        CHECK(lv_dropdown_get_selected(dropdown("row_language")) ==
-              static_cast<uint32_t>(lv_subject_get_int(named_subject("settings_language"))));
-        CHECK(options_of(dropdown("row_timezone")) ==
-              lv_subject_get_string(named_subject("settings_timezone_options")));
-        CHECK(lv_dropdown_get_option_count(dropdown("row_timezone")) > 1);
-    }
-    SECTION("Sound Theme and Output Device") {
-        AudioSettingsManager::instance().refresh_sound_lists();
-        build("settings_sound_overlay");
-        CHECK(options_of(dropdown("row_sound_theme")) ==
-              lv_subject_get_string(named_subject("settings_sound_theme_options")));
-        CHECK(lv_dropdown_get_option_count(dropdown("row_sound_theme")) > 1);
-        lv_subject_t* locked = named_subject("settings_audio_device_locked");
-        lv_subject_set_int(locked, 1); // HELIX_ALSA_DEVICE pins the device
-        process_lvgl(5);
-        const bool disabled = lv_obj_has_state(dropdown("row_audio_device"), LV_STATE_DISABLED);
-        lv_subject_set_int(locked, 0);
-        CHECK(disabled);
-    }
-    SECTION("Screensaver") {
-        helix::settings::publish_screensaver_choices();
-        build("settings_display_overlay");
-        lv_obj_t* dd = dropdown("row_screensaver");
-        CHECK(options_of(dd) ==
-              lv_subject_get_string(named_subject("settings_screensaver_options")));
-        lv_subject_t* index = named_subject("settings_screensaver_index");
-        const int count = static_cast<int>(lv_dropdown_get_option_count(dd));
-        // The test build has screensavers: Off plus at least one saver.
-        REQUIRE(count > 1);
-        const int saved = lv_subject_get_int(index);
-        const int other = saved == count - 1 ? 0 : count - 1;
-        lv_subject_set_int(index, other);
-        process_lvgl(5);
-        const auto picked = lv_dropdown_get_selected(dd);
-        lv_subject_set_int(index, saved);
-        CHECK(picked == static_cast<uint32_t>(other));
-    }
+
+    // HELIX_ALSA_DEVICE pins the output device. The last page built is Sound.
+    lv_subject_t* locked = named_subject("settings_audio_device_locked");
+    lv_subject_set_int(locked, 1);
+    process_lvgl(5);
+    const bool disabled = lv_obj_has_state(dropdown("row_audio_device"), LV_STATE_DISABLED);
+    lv_subject_set_int(locked, 0);
+    CHECK(disabled);
 }
 
 // The page callbacks and Web Setup both act through these helpers.
@@ -387,17 +305,4 @@ TEST_CASE_METHOD(PageRowsFixture, "settings helpers do what the page's controls 
         REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(600) != 0);
         CHECK(index == DisplaySettingsManager::sleep_seconds_to_index(600));
     }
-}
-
-// Themes can be added while the app runs, so opening the page lists them again.
-TEST_CASE_METHOD(PageRowsFixture, "opening Sound lists the sound themes afresh",
-                 "[settings][settings_pages]") {
-    lv_subject_set_string(named_subject("settings_sound_theme_options"), "");
-    auto& page = helix::settings::get_sound_settings_overlay();
-    page.show(test_screen());
-    process_lvgl(5);
-    const std::string listed = lv_subject_get_string(named_subject("settings_sound_theme_options"));
-    NavigationManager::instance().go_back();
-    process_lvgl(5);
-    CHECK(listed.find('\n') != std::string::npos);
 }

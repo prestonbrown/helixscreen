@@ -31,13 +31,15 @@ namespace {
 
 class LaneRigFixture : public BusyGuardFixture {
   public:
-    LaneRigFixture() {
+    explicit LaneRigFixture(bool topology = true) {
         state.set_hardware(test::make_lb6lez44_discovery());
         auto& ts = ToolState::instance();
         ts.deinit_subjects();
         ts.init_subjects(true);
         ts.init_tools(state.get_discovery());
-        ts.set_ams_topology(test::make_lb6lez44_topology());
+        if (topology) {
+            ts.set_ams_topology(test::make_lb6lez44_topology());
+        }
         ui::UpdateQueue::instance().drain();
         mock_client.clear_gcode_script_history();
     }
@@ -57,22 +59,8 @@ class LaneRigFixture : public BusyGuardFixture {
 
 /// A lane rig on a first connect: the printer's tool offsets arrive before the
 /// AFC backend's first topology.
-class LaneRigFirstConnectFixture : public BusyGuardFixture {
-  public:
-    LaneRigFirstConnectFixture() {
-        state.set_hardware(test::make_lb6lez44_discovery());
-        auto& ts = ToolState::instance();
-        ts.deinit_subjects();
-        ts.init_subjects(true);
-        ts.init_tools(state.get_discovery());
-        ui::UpdateQueue::instance().drain();
-        mock_client.clear_gcode_script_history();
-    }
-    ~LaneRigFirstConnectFixture() override {
-        ToolState::instance().clear_ams_topology();
-        ToolState::instance().deinit_subjects();
-        ui::UpdateQueue::instance().drain();
-    }
+struct LaneRigFirstConnectFixture : LaneRigFixture {
+    LaneRigFirstConnectFixture() : LaneRigFixture(false) {}
 };
 
 } // namespace

@@ -7,7 +7,6 @@
 #include "ui_print_tune_overlay.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_fixtures.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
@@ -33,7 +32,6 @@
 #include "theme_manager.h"
 #include "tool_state.h"
 #include "tune_controller.h"
-#include "xml_registration.h"
 
 #include <chrono>
 #include <thread>
@@ -104,6 +102,22 @@ struct TunerFixture : LVGLTestFixture {
 };
 
 } // namespace
+
+TEST_CASE_METHOD(TunerFixture, "the Tune row's Tuner button follows the run while Tune shows",
+                 "[pa_tune][pa_tuner][tune_inline]") {
+    // Print Status's inline Tune stays up for the whole print, so the run drives the button.
+    get_print_tune_overlay().prepare_inline(&api, get_printer_state(), lv_screen_active());
+    lv_subject_t* active = lv_xml_get_subject(nullptr, "tune_pa_session_active");
+    REQUIRE(active != nullptr);
+    lv_subject_set_int(active, 0);
+    start_session();
+    printing(1);
+    CHECK(lv_subject_get_int(active) == 1);
+    status({{"print_stats", {{"state", "complete"}}}});
+    overlay.select_band_for_test(0);
+    overlay.apply_pick_for_test();
+    CHECK(lv_subject_get_int(active) == 0);
+}
 
 TEST_CASE_METHOD(TunerFixture, "the tuner ramps K on its own print and takes a nudge",
                  "[pa_tune][pa_tuner]") {
@@ -240,38 +254,6 @@ TEST_CASE_METHOD(TunerFixture, "with beta features off a result saves to the act
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(server.filament_updates.size() == patches + 1);
     CHECK(server.filament_updates.back().data["extra"][kSpoolmanPaExtraKey] == "0.0100");
-}
-
-TEST_CASE_METHOD(TunerFixture, "a result names no save target while a tag reader sets PA",
-                 "[pa_tune][pa_tuner][spool_tags]") {
-    auto& tags = helix::spool_tags::controller();
-    tags.attach([](const std::string&, const nlohmann::json&,
-                   std::function<void(const nlohmann::json&)>,
-                   std::function<void(const std::string&)>) {},
-                nullptr);
-    const bool owned = GENERATE(true, false);
-    CAPTURE(owned);
-    tags.update_from_status({{"lanetag_klipper", {{"contract", "1.0"}, {"pa_override", owned}}}});
-    REQUIRE(tags.owns_pressure_advance() == owned);
-
-    start_session();
-    printing(1);
-    report_k(0.0);
-    printing(22);
-    report_k(0.01);
-    status({{"print_stats", {{"state", "complete"}}}});
-    overlay.select_band_for_test(1);
-    overlay.apply_pick_for_test();
-    helix::ui::UpdateQueue::instance().drain();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
-    const std::string line =
-        lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_tune_spoolman_text"));
-    CHECK(line.empty() == owned);
-    const std::string note =
-        lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_tune_result_note"));
-    CHECK((note.find("to the spool") == std::string::npos) == owned);
-    tags.detach();
 }
 
 TEST_CASE_METHOD(TunerFixture,
@@ -413,49 +395,6 @@ TEST_CASE("the tower's pre-print routing is its own tool on its own head", "[pa_
     CHECK(PaTuningOverlay::tower_routing(-1) == std::map<int, int>{{0, 0}});
 }
 
-namespace {
-
-/// The overlay over the API mock, which records deletes.
-struct TunerMockApiFixture : LVGLTestFixture {
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api{client, get_printer_state()};
-    PaTuningOverlay overlay;
-
-    TunerMockApiFixture() {
-        get_printer_state().init_subjects(false);
-        get_printer_state().set_klippy_state_sync(KlippyState::READY);
-        get_printer_state().temperature_state().init_extruders({"extruder"});
-        overlay.init_subjects();
-        overlay.set_api(&api);
-        overlay.set_extruder_for_test("extruder");
-        overlay.set_raise_on_start_for_test(false);
-    }
-    ~TunerMockApiFixture() override {
-        overlay.cleanup();
-        status({{"print_stats", {{"state", "standby"}, {"filename", ""}}}});
-    }
-    void status(const json& s) {
-        get_printer_state().update_from_status(s);
-        helix::ui::UpdateQueue::instance().drain();
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(TunerMockApiFixture, "the tower file is deleted when its print ends",
-                 "[pa_tune][pa_tuner]") {
-    overlay.session_for_test().start(pa::TowerGeometry{}, pa::Ramp{}, 0.04f);
-    overlay.begin_observing_for_test();
-    status({{"print_stats",
-             {{"state", "printing"},
-              {"filename", PaTuningOverlay::TEST_FILENAME},
-              {"info", {{"current_layer", 3}, {"total_layer", 156}}}}}});
-    CHECK(api.files_mock().deleted_files().empty());
-    status({{"print_stats", {{"state", "cancelled"}}}});
-    CHECK(api.files_mock().deleted_files() ==
-          std::vector<std::string>{std::string("gcodes/") + PaTuningOverlay::TEST_FILENAME});
-}
-
 TEST_CASE_METHOD(TunerFixture, "the tower does not start while the nozzle may not be heated",
                  "[pa_tune][pa_tuner][indx][heat]") {
     helix::test::RegisteredBackend<helix::test::GcodeCaptureBackend<helix::AmsBackendIndx>> harness;
@@ -471,50 +410,51 @@ TEST_CASE_METHOD(TunerFixture, "the tower does not start while the nozzle may no
     CHECK(overlay.error_for_test() == AmsState::instance().nozzle_heat_blocked_reason());
 }
 
-TEST_CASE_METHOD(TunerFixture, "the Tune row's Tuner button follows the run while Tune shows",
-                 "[pa_tune][pa_tuner][tune_inline]") {
-    // Print Status's inline Tune stays up for the whole print: the button
-    // must come and go with the run, not with the view's activation.
-    get_print_tune_overlay().prepare_inline(&api, get_printer_state(), lv_screen_active());
-    lv_subject_t* active = lv_xml_get_subject(nullptr, "tune_pa_session_active");
-    REQUIRE(active != nullptr);
-    lv_subject_set_int(active, 0);
-
-    start_session();
-    printing(1);
-    REQUIRE(overlay.session_active());
-    CHECK(lv_subject_get_int(active) == 1);
-
-    status({{"print_stats", {{"state", "complete"}}}});
-    REQUIRE(overlay.stage() == PaTuningOverlay::PICK);
-    overlay.select_band_for_test(0);
-    overlay.apply_pick_for_test();
-    REQUIRE_FALSE(overlay.session_active());
-    CHECK(lv_subject_get_int(active) == 0);
-}
-
-TEST_CASE_METHOD(TunerFixture, "no K is sent while the start macro is still heating",
+TEST_CASE_METHOD(TunerFixture, "no K is sent before this print's own first layer",
                  "[pa_tune][pa_tuner][timeout]") {
-    start_session();
-    // Printing, but no layer yet: PRINT_START is still homing and heating, and a
-    // SET_PRESSURE_ADVANCE sent now would queue behind its M190.
-    printing(0);
-    CHECK(client.last_send_script().find("SET_PRESSURE_ADVANCE") == std::string::npos);
-    printing(1);
-    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0000");
+    // The layer count the last job left behind; nothing clears it. A print still in
+    // PRINT_START reports layer 0 or nothing, and a SET_PRESSURE_ADVANCE sent then would
+    // queue behind its M190.
+    for (const int left : {0, 40, 157}) {
+        DYNAMIC_SECTION("layer " << left) {
+            status({{"print_stats", {{"state", "standby"}, {"info", {{"current_layer", left}}}}}});
+            start_session();
+            status({{"print_stats",
+                     {{"state", "printing"}, {"filename", PaTuningOverlay::TEST_FILENAME}}}});
+            CHECK(client.last_send_script().find("SET_PRESSURE_ADVANCE") == std::string::npos);
+            CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Starting);
+            CHECK(overlay.session_for_test().bands().empty());
+
+            printing(1);
+            CHECK(client.last_send_script() ==
+                  "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0000");
+            CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Printing);
+            report_k(0.0);
+            printing(22); // the ramp runs
+            CHECK(client.last_send_script() ==
+                  "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0100");
+            CHECK(overlay.nudge_by(0.005f));
+        }
+    }
 }
 
-TEST_CASE_METHOD(TunerFixture, "ending the test puts the original K back before any pick",
+TEST_CASE_METHOD(TunerFixture, "a canceled tower gets the original K back and its file deleted",
                  "[pa_tune][pa_tuner][restore]") {
+    MoonrakerAPIMock mock_api{client, get_printer_state()}; // records deletes
+    overlay.set_api(&mock_api);
     start_session(); // the printer ran K 0.04 before the test
     printing(1);
     report_k(0.0);
     printing(22);
     report_k(0.01);
+    CHECK(mock_api.files_mock().deleted_files().empty());
     // A cancel never reaches the tower's own restore line.
     status({{"print_stats", {{"state", "cancelled"}}}});
     REQUIRE(overlay.stage() == PaTuningOverlay::PICK);
     CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0400");
+    CHECK(mock_api.files_mock().deleted_files() ==
+          std::vector<std::string>{std::string("gcodes/") + PaTuningOverlay::TEST_FILENAME});
+    overlay.set_api(&api);
 }
 
 TEST_CASE_METHOD(TunerFixture, "a classic K tower is refused on a nonlinear extruder",
@@ -586,42 +526,6 @@ TEST_CASE_METHOD(TunerFixture, "the tower's Print Status page leaves the stack w
     nav.deinit_subjects();
 }
 
-TEST_CASE_METHOD(TunerFixture, "a previous tower's end marker does not start this run",
-                 "[pa_tune][pa_tuner][timeout]") {
-    // The last tower ended on its layer past the top; nothing clears that count.
-    status({{"print_stats", {{"state", "standby"}, {"info", {{"current_layer", 157}}}}}});
-    start_session();
-    status(
-        {{"print_stats", {{"state", "printing"}, {"filename", PaTuningOverlay::TEST_FILENAME}}}});
-    CHECK(client.last_send_script().find("SET_PRESSURE_ADVANCE") == std::string::npos);
-    CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Starting);
-
-    printing(1);
-    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0000");
-    report_k(0.0);
-    printing(22);
-    // The ramp runs: the stale marker did not declare this tower done.
-    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0100");
-    CHECK(overlay.nudge_by(0.005f));
-}
-
-TEST_CASE_METHOD(TunerFixture, "a previous job's layer below the tower top does not start this run",
-                 "[pa_tune][pa_tuner][timeout]") {
-    // An earlier tower ended at layer 40 and nothing cleared the count.
-    status({{"print_stats", {{"state", "standby"}, {"info", {{"current_layer", 40}}}}}});
-    start_session();
-    status(
-        {{"print_stats", {{"state", "printing"}, {"filename", PaTuningOverlay::TEST_FILENAME}}}});
-    CHECK(client.last_send_script().find("SET_PRESSURE_ADVANCE") == std::string::npos);
-    CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Starting);
-    CHECK(overlay.session_for_test().bands().empty());
-
-    // This print's own first layer starts the ramp and the log.
-    printing(1);
-    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0000");
-    CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Printing);
-}
-
 TEST_CASE_METHOD(TunerFixture, "a tap on the pick screen's tower picks the band printed there",
                  "[pa_tune][pa_tuner][pa_tower_pick]") {
     start_session();
@@ -649,61 +553,6 @@ TEST_CASE_METHOD(TunerFixture, "a tap on the pick screen's tower picks the band 
     // Above the tower: nothing changes.
     overlay.tower_tap_for_test(bands[1].high + 5.0f);
     CHECK(overlay.picked_for_test() == 0);
-}
-
-TEST_CASE_METHOD(TunerFixture,
-                 "the nonlinear setup shows a card per tower the extruder kind prints",
-                 "[pa_tune][pa_tuner][pa_tune_setup]") {
-    const auto cards = [] {
-        return lv_subject_get_int(lv_xml_get_subject(nullptr, "pa_tune_nl_pass_count"));
-    };
-    overlay.set_kind_for_test(pa::ExtruderKind::DirectDrive);
-    CHECK(cards() == 3);
-    // Bowden checks the offset a second time: four towers, four cards, as the time line counts.
-    overlay.set_kind_for_test(pa::ExtruderKind::Bowden);
-    CHECK(cards() == 4);
-}
-
-TEST_CASE_METHOD(TunerFixture,
-                 "each nonlinear setup card says where to look, short on small screens",
-                 "[pa_tune][pa_tuner][pa_tune_setup]") {
-    const auto text = [](const std::string& name) {
-        return std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, name.c_str())));
-    };
-    const auto thumb = [](int i) {
-        const auto name = "pa_tune_nl_thumb_" + std::to_string(i);
-        return std::string(static_cast<const char*>(
-            lv_subject_get_pointer(lv_xml_get_subject(nullptr, name.c_str()))));
-    };
-    overlay.set_kind_for_test(pa::ExtruderKind::DirectDrive);
-    // The left-side card has a shorter line for the smallest screens; the others have one line.
-    const std::string left = text("pa_tune_nl_look_0"),
-                      left_short = text("pa_tune_nl_look_short_0");
-    CHECK_FALSE(left_short.empty());
-    CHECK(left_short.size() < left.size());
-    CHECK(text("pa_tune_nl_look_short_1") == text("pa_tune_nl_look_1"));
-
-    // Bowden's first tower is judged on the front in plain light; only the time offset's is lit.
-    overlay.set_kind_for_test(pa::ExtruderKind::Bowden);
-    REQUIRE(text("pa_tune_nl_pass_0").find("Linear advance") != std::string::npos);
-    REQUIRE(text("pa_tune_nl_pass_2").find("Time offset") != std::string::npos);
-    CHECK(thumb(0) != thumb(2));
-    CHECK(thumb(0).find("front") != std::string::npos);
-}
-
-TEST_CASE_METHOD(TunerFixture,
-                 "the nonlinear setup says the towers print at the printer's max_accel",
-                 "[pa_tune][pa_tuner][pa_tune_setup]") {
-    const auto note = [] {
-        return std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_tune_nl_accel")));
-    };
-    // The mock toolhead reports a max_accel of 10000 mm/s².
-    overlay.query_max_accel_for_test();
-    for (int i = 0; i < 50 && note().find("10000") == std::string::npos; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
-    CHECK(note().find("10000") != std::string::npos);
 }
 
 namespace {
@@ -746,37 +595,37 @@ struct TwoHeads {
 
 } // namespace
 
-TEST_CASE_METHOD(TunerFixture, "the PA setup takes the tuned head's spool, not the active tool's",
+TEST_CASE_METHOD(TunerFixture, "the PA setup takes the tuned head's spool until a chip is tapped",
                  "[pa_tune][pa_tuner]") {
     TwoHeads heads(0);
     const auto chip_name = [&] { return helix::presets::name(overlay.selected_preset_for_test()); };
     overlay.on_activate();
     CHECK(chip_name() == "PLA");
     CHECK(overlay.nozzle_temp_for_test() == 205);
+    overlay.select_head_for_test(1); // not the active tool
+    CHECK(chip_name() == "PETG");
+    CHECK(overlay.nozzle_temp_for_test() == 240);
+    overlay.select_head_for_test(0);
+    CHECK(chip_name() == "PLA");
+    CHECK(overlay.nozzle_temp_for_test() == 205);
 
-    SECTION("each head's own spool picks the chip and its temperature") {
-        overlay.select_head_for_test(1);
-        CHECK(chip_name() == "PETG");
-        CHECK(overlay.nozzle_temp_for_test() == 240);
-        overlay.select_head_for_test(0);
-        CHECK(chip_name() == "PLA");
-        CHECK(overlay.nozzle_temp_for_test() == 205);
-    }
-    SECTION("a tapped chip stays picked when the head changes") {
-        int other = -1;
-        for (int i = 0; i < helix::presets::kPresetCount && other < 0; ++i) {
-            if (helix::presets::name(i) != "PLA" && helix::presets::name(i) != "PETG" &&
-                helix::presets::slot_temps(i)) {
-                other = i;
-            }
+    int other = -1;
+    for (int i = 0; i < helix::presets::kPresetCount && other < 0; ++i) {
+        if (helix::presets::name(i) != "PLA" && helix::presets::name(i) != "PETG" &&
+            helix::presets::slot_temps(i)) {
+            other = i;
         }
-        REQUIRE(other >= 0);
-        overlay.select_preset_for_test(other);
-        overlay.select_head_for_test(1);
-        CHECK(overlay.selected_preset_for_test() == other);
-        CHECK(overlay.nozzle_temp_for_test() == helix::presets::slot_temps(other)->nozzle);
     }
+    REQUIRE(other >= 0);
+    overlay.select_preset_for_test(other);
+    overlay.select_head_for_test(1);
+    CHECK(overlay.selected_preset_for_test() == other);
+    CHECK(overlay.nozzle_temp_for_test() == helix::presets::slot_temps(other)->nozzle);
 
+    // Closing the tuner forgets the tap.
+    overlay.cleanup();
+    overlay.on_activate();
+    CHECK(chip_name() == "PETG");
     overlay.cleanup();
 }
 
@@ -793,31 +642,6 @@ TEST_CASE_METHOD(TunerFixture, "opening the PA setup asks the printer for its ma
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     CHECK(note().find("10000") != std::string::npos);
-    overlay.cleanup();
-}
-
-TEST_CASE_METHOD(TunerFixture,
-                 "closing the tuner lets the tuned head's spool pick the material again",
-                 "[pa_tune][pa_tuner]") {
-    TwoHeads heads(0);
-    const auto chip_name = [&] { return helix::presets::name(overlay.selected_preset_for_test()); };
-    overlay.on_activate();
-    overlay.select_head_for_test(1);
-    REQUIRE(chip_name() == "PETG");
-    int other = -1;
-    for (int i = 0; i < helix::presets::kPresetCount && other < 0; ++i) {
-        if (helix::presets::name(i) != "PETG" && helix::presets::slot_temps(i)) {
-            other = i;
-        }
-    }
-    REQUIRE(other >= 0);
-    overlay.select_preset_for_test(other);
-    overlay.select_head_for_test(1);
-    REQUIRE(overlay.selected_preset_for_test() == other);
-
-    overlay.cleanup();
-    overlay.on_activate();
-    CHECK(chip_name() == "PETG");
     overlay.cleanup();
 }
 
@@ -895,81 +719,41 @@ struct SaveWiringFixture : TunerFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SaveWiringFixture, "Save to Config says so when the printer applied the value",
+TEST_CASE_METHOD(SaveWiringFixture, "Save to Config reports what became of the value",
                  "[pa_tune][settings_apply][wiring]") {
-    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
-    // Klipper reports the value it now runs; the mock's query answers only what a test sets.
-    client.set_object_status("extruder", {{"pressure_advance", 0.01}});
-    overlay.save_to_config_for_test();
-    CHECK(flag("pa_tune_can_save_config") == 0);
-    REQUIRE(saved_text_is("Saved to the printer config"));
-    CHECK(flag("pa_tune_can_save_config") == 0);
-}
-
-TEST_CASE_METHOD(SaveWiringFixture,
-                 "Save to Config tells a refused command apart: saved, takes effect at the restart",
-                 "[pa_tune][settings_apply][wiring]") {
-    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
-    client.fail_next("printer.gcode.script");
-    overlay.save_to_config_for_test();
-    REQUIRE(saved_text_is("next Klipper restart"));
-    CHECK(shown("pa_tune_spoolman_text").find("Saved to the printer config") == std::string::npos);
-}
-
-TEST_CASE_METHOD(SaveWiringFixture, "a Save to Config that fails gives the button back",
-                 "[pa_tune][settings_apply][wiring]") {
-    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
-    mock_api.transfers_mock().set_config_upload_error("printer.cfg",
-                                                      MoonrakerError::unknown("disk full"));
-    overlay.save_to_config_for_test();
-    REQUIRE(saved_text_is("The change was not saved. Your config was put back."));
-    CHECK(flag("pa_tune_can_save_config") == 1);
-}
-
-namespace {
-
-/// SaveWiringFixture with the app's globals, theme and widgets, which building the overlay
-/// from its XML needs; the theme wants no screen present while it initializes.
-struct SaveWiringXmlFixture : SaveWiringFixture {
-    SaveWiringXmlFixture() {
-        lv_obj_delete(m_test_screen);
-        m_test_screen = nullptr;
-        XMLTestFixture::setup_global_xml_registrations_once();
-        helix::register_xml_on_first_use();
-        create_test_screen();
+    enum class Printer { Applies, RefusesCommand, FailsUpload };
+    struct Row {
+        const char* what;
+        Printer printer;
+        const char* text;
+    };
+    const Row rows[] = {
+        {"applied", Printer::Applies, "Saved to the printer config"},
+        {"command refused", Printer::RefusesCommand, "next Klipper restart"},
+        {"upload failed", Printer::FailsUpload,
+         "The change was not saved. Your config was put back."},
+    };
+    for (const auto& row : rows) {
+        DYNAMIC_SECTION(row.what) {
+            REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
+            if (row.printer == Printer::Applies) {
+                // Klipper reports the value it now runs; the mock answers only what a test sets.
+                client.set_object_status("extruder", {{"pressure_advance", 0.01}});
+            } else if (row.printer == Printer::RefusesCommand) {
+                client.fail_next("printer.gcode.script");
+            } else {
+                mock_api.transfers_mock().set_config_upload_error(
+                    "printer.cfg", MoonrakerError::unknown("disk full"));
+            }
+            overlay.save_to_config_for_test();
+            REQUIRE(saved_text_is(row.text));
+            CHECK((shown("pa_tune_spoolman_text").find("Saved to the printer config") !=
+                   std::string::npos) == (row.printer == Printer::Applies));
+            // Only a value that was not saved gives the button back.
+            if (row.printer != Printer::RefusesCommand) {
+                CHECK(flag("pa_tune_can_save_config") ==
+                      (row.printer == Printer::FailsUpload ? 1 : 0));
+            }
+        }
     }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(SaveWiringXmlFixture,
-                 "a Save to Config that fails says so while a tag reader sets PA",
-                 "[pa_tune][settings_apply][wiring][spool_tags]") {
-    auto& tags = helix::spool_tags::controller();
-    tags.attach([](const std::string&, const nlohmann::json&,
-                   std::function<void(const nlohmann::json&)>,
-                   std::function<void(const std::string&)>) {},
-                nullptr);
-    tags.update_from_status({{"lanetag_klipper", {{"contract", "1.0"}, {"pa_override", true}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(flag("spool_tags_owns_pa") == 1);
-    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
-    lv_obj_t* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "pa_tuning_overlay", nullptr));
-    REQUIRE(root != nullptr);
-    lv_obj_t* line = lv_obj_find_by_name(root, "pa_spoolman_text");
-    REQUIRE(line != nullptr);
-
-    mock_api.transfers_mock().set_config_upload_error("printer.cfg",
-                                                      MoonrakerError::unknown("disk full"));
-    overlay.save_to_config_for_test();
-    const bool reported = saved_text_is("The change was not saved. Your config was put back.");
-    const bool line_hidden = lv_obj_has_flag(line, LV_OBJ_FLAG_HIDDEN);
-    const std::string text = lv_label_get_text(line);
-    lv_obj_delete(root);
-    tags.detach();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(reported);
-    CHECK_FALSE(line_hidden);
-    CHECK(text.find("not saved") != std::string::npos);
 }

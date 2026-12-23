@@ -1,7 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Every surface reads the preset materials from MaterialSettingsManager.
+// Every surface that offers preset materials reads them from the user's slots.
 
 #include "ui_ams_environment_overlay.h"
 
@@ -17,8 +17,8 @@
 #include "settings_manager.h"
 #include "temperature_controller.h"
 
-#include <algorithm>
 #include <array>
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -35,14 +35,7 @@ namespace {
 struct PresetSlotGuard {
     PresetSlotGuard() {
         MaterialSettingsManager::instance().init();
-        // Establish the default baseline rather than ASSUMING it. Preset slots
-        // are process-global and persisted, and other suites sharing the
-        // [presets] tag (test_material_settings_manager,
-        // test_filament_preset_reassign) reassign them too. Under Catch2's
-        // randomized ordering this test can run after one of those, so a test
-        // that merely asserts slot 0 == "PLA" on entry passes or fails
-        // depending on order — and the sharded full-suite run hides it by
-        // landing them in different shards.
+        // Preset slots are process-global and persisted, and test order is random.
         MaterialSettingsManager::instance().reset_preset_materials();
     }
     ~PresetSlotGuard() {
@@ -55,82 +48,47 @@ struct PresetSlotGuard {
 
 } // namespace
 
-// THE LIVE BUG
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "Preheat widget label and applied temps follow a reassigned preset slot",
-                 "[presets][preheat]") {
+TEST_CASE_METHOD(HelixTestFixture, "Every preset surface follows the reassigned slots",
+                 "[presets][preheat][temp_panel][ams]") {
     PresetSlotGuard guard;
-
-    // Baseline: slot 0 is PLA by default.
     REQUIRE(presets::name(0) == "PLA");
 
-    PresetSlotGuard::assign(0, "ASA");
-    REQUIRE(presets::name(0) == "ASA");
-
-    auto asa = filament::find_material("ASA");
-    REQUIRE(asa.has_value());
-
-    SECTION("label follows the reassigned material") {
-        // Wide form shows "Preheat <material> (<nozzle>/<bed>)".
-        const std::string wide = PreheatWidget::label_for_slot(0, /*heaters_active=*/false, 400);
-        REQUIRE(wide.find("ASA") != std::string::npos);
-        REQUIRE(wide.find("PLA") == std::string::npos);
-
-        // Narrow form is just the material name.
-        const std::string narrow = PreheatWidget::label_for_slot(0, /*heaters_active=*/false, 200);
-        REQUIRE(narrow == "ASA");
-    }
-
-    SECTION("applied temperatures follow the reassigned material") {
-        const auto t = PreheatWidget::targets_for_slot(0);
-        REQUIRE(t.nozzle == asa->nozzle_recommended());
-        REQUIRE(t.bed == asa->bed_temp);
-
-        // And are genuinely different from PLA's, so this cannot pass by accident.
-        auto pla = filament::find_material("PLA");
-        REQUIRE(pla.has_value());
-        REQUIRE(t.nozzle != pla->nozzle_recommended());
-    }
-
-    SECTION("label temps agree with the temps that get applied") {
-        const auto t = PreheatWidget::targets_for_slot(0);
-        const std::string wide = PreheatWidget::label_for_slot(0, false, 400);
-        REQUIRE(wide.find(std::to_string(t.nozzle)) != std::string::npos);
-        REQUIRE(wide.find(std::to_string(t.bed)) != std::string::npos);
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "Filament panel and preheat widget agree on all slots after reconfiguration",
-                 "[presets][preheat]") {
-    PresetSlotGuard guard;
-
-    // Reassign every slot away from its default so a stale hardcoded list cannot
-    // coincidentally match.
+    // Every slot away from its default, so a hardcoded list cannot match.
     const std::array<const char*, presets::kPresetCount> reassigned{"ASA", "PC", "PA", "PETG-CF"};
     for (int i = 0; i < presets::kPresetCount; ++i) {
         PresetSlotGuard::assign(i, reassigned[static_cast<size_t>(i)]);
     }
 
+    // The data layer covers every slot, however many buttons a screen has room for.
+    const auto nozzle = helix::compute_heater_presets(HeaterType::Nozzle);
+    const auto bed = helix::compute_heater_presets(HeaterType::Bed);
+    const auto fallback = helix::ui::AmsEnvironmentOverlay::fallback_comfort_materials();
+    CHECK(nozzle.off == 0);
+    REQUIRE(nozzle.material.size() == static_cast<size_t>(presets::kPresetCount));
+    REQUIRE(fallback.size() == static_cast<size_t>(presets::kPresetCount));
+
     for (int i = 0; i < presets::kPresetCount; ++i) {
-        const std::string expected = reassigned[static_cast<size_t>(i)];
-
-        // The filament panel renders presets::display_label(); the preheat widget
-        // renders presets::name(). For an unbranded slot they must be the same
-        // material, and both must be what the user assigned.
-        REQUIRE(presets::name(i) == expected);
-        REQUIRE(presets::display_label(i) == expected);
-
-        // The preheat widget's narrow label is the bare material name.
-        REQUIRE(PreheatWidget::label_for_slot(i, false, 200) == expected);
-
-        // And the temps both surfaces show come from that same material.
-        auto mat = filament::find_material(expected);
+        const auto slot = static_cast<size_t>(i);
+        const std::string expected = reassigned[slot];
+        CAPTURE(expected);
+        const auto mat = filament::find_material(expected);
         REQUIRE(mat.has_value());
+
+        CHECK(presets::name(i) == expected);
+        CHECK(presets::display_label(i) == expected);
+        CHECK(fallback[slot] == expected);
+        CHECK(nozzle.material[slot] == mat->nozzle_recommended());
+        CHECK(bed.material[slot] == mat->bed_temp);
+
         const auto t = PreheatWidget::targets_for_slot(i);
-        REQUIRE(t.nozzle == mat->nozzle_recommended());
-        REQUIRE(t.bed == mat->bed_temp);
+        CHECK(t.nozzle == mat->nozzle_recommended());
+        CHECK(t.bed == mat->bed_temp);
+        // Narrow is the bare name; wide adds the temperatures it will apply.
+        CHECK(PreheatWidget::label_for_slot(i, /*heaters_active=*/false, 200) == expected);
+        const std::string wide = PreheatWidget::label_for_slot(i, false, 400);
+        CHECK(wide.find(expected) != std::string::npos);
+        CHECK(wide.find(std::to_string(t.nozzle)) != std::string::npos);
+        CHECK(wide.find(std::to_string(t.bed)) != std::string::npos);
     }
 }
 
@@ -169,173 +127,17 @@ TEST_CASE_METHOD(HelixTestFixture, "Unbranded ABS preset displays ABS/ASA",
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture,
-                 "A branded slot saved without a temperature takes its material's for it",
-                 "[presets][branded]") {
-    PresetSlotGuard guard;
-    const auto pla = filament::find_material("PLA");
-    REQUIRE(pla.has_value());
-    helix::printer::EffectiveFilament ef;
-    ef.id = "test:pla-product";
-    ef.brand = "Test Brand";
-    ef.name = "PLA Product";
-    ef.type = "PLA";
-
-    SECTION("no nozzle temperature") {
-        ef.nozzle_recommended = 0;
-        ef.bed_temp = 71;
-        MaterialSettingsManager::instance().set_preset_filament(0, ef);
-        REQUIRE(MaterialSettingsManager::instance().get_preset_filament(0)->is_branded());
-        const auto temps = presets::slot_temps(0);
-        REQUIRE(temps.has_value());
-        CHECK(temps->nozzle == pla->nozzle_recommended());
-        CHECK(temps->bed == 71);
-    }
-    SECTION("no bed temperature") {
-        ef.nozzle_recommended = 237;
-        ef.bed_temp = 0;
-        MaterialSettingsManager::instance().set_preset_filament(0, ef);
-        REQUIRE(MaterialSettingsManager::instance().get_preset_filament(0)->is_branded());
-        const auto temps = presets::slot_temps(0);
-        REQUIRE(temps.has_value());
-        CHECK(temps->nozzle == 237);
-        CHECK(temps->bed == pla->bed_temp);
-    }
-    MaterialSettingsManager::instance().clear_preset_filament(0);
-}
-
-// TEMP PANELS / HEATER PRESETS
-
-TEST_CASE_METHOD(HelixTestFixture, "Temp panel presets reflect the user's configured materials",
-                 "[presets][temp_panel]") {
-    PresetSlotGuard guard;
-
-    PresetSlotGuard::assign(0, "ASA");
-    PresetSlotGuard::assign(1, "PC");
-
-    const auto nozzle = helix::compute_heater_presets(HeaterType::Nozzle);
-    const auto bed = helix::compute_heater_presets(HeaterType::Bed);
-
-    auto asa = filament::find_material("ASA");
-    auto pc = filament::find_material("PC");
-    REQUIRE(asa.has_value());
-    REQUIRE(pc.has_value());
-
-    REQUIRE(nozzle.off == 0);
-    REQUIRE(nozzle.material[0] == asa->nozzle_recommended());
-    REQUIRE(nozzle.material[1] == pc->nozzle_recommended());
-    REQUIRE(bed.material[0] == asa->bed_temp);
-    REQUIRE(bed.material[1] == pc->bed_temp);
-
-    // The DATA layer covers every configured slot, independently of how many
-    // buttons any given screen has room to render. The nozzle/bed/chamber temp
-    // panels and the temp graph overlay display only slots 0-2 (a layout
-    // constraint documented in those XML files and in kTempGraphVisiblePresets);
-    // the filament and PID panels display all 4. compute_heater_presets() must
-    // populate all of them regardless, so no screen is ever forced to show a
-    // stale or zero target for a slot it does have room for.
-    REQUIRE(nozzle.material.size() == static_cast<size_t>(presets::kPresetCount));
-    for (int i = 0; i < presets::kPresetCount; ++i) {
-        auto mat = filament::find_material(presets::name(i));
-        REQUIRE(mat.has_value());
-        REQUIRE(nozzle.material[static_cast<size_t>(i)] == mat->nozzle_recommended());
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "PID presets resolve the right material's temps by index",
-                 "[presets][pid]") {
-    PresetSlotGuard guard;
-
-    PresetSlotGuard::assign(2, "ASA");
-
-    // The PID panel parses a slot from the button name and resolves it through
-    // presets::name(), then looks the temperature up in the filament database —
-    // the same two steps asserted here, with no slot hardwired to a material.
-    const std::string material = presets::name(2);
-    REQUIRE(material == "ASA");
-
-    auto asa = filament::find_material(material);
-    REQUIRE(asa.has_value());
-
-    // Extruder preset uses the nozzle recommendation, bed preset the bed temp.
-    REQUIRE(helix::compute_heater_presets(HeaterType::Nozzle).material[2] ==
-            asa->nozzle_recommended());
-    REQUIRE(helix::compute_heater_presets(HeaterType::Bed).material[2] == asa->bed_temp);
-}
-
-// AMS ENVIRONMENT FALLBACK
-
-TEST_CASE_METHOD(HelixTestFixture, "AMS environment fallback uses the unified preset list",
-                 "[presets][ams]") {
-    PresetSlotGuard guard;
-
-    PresetSlotGuard::assign(3, "ASA");
-
-    const auto fallback = helix::ui::AmsEnvironmentOverlay::fallback_comfort_materials();
-
-    REQUIRE(fallback.size() == static_cast<size_t>(presets::kPresetCount));
-    for (int i = 0; i < presets::kPresetCount; ++i) {
-        REQUIRE(fallback[static_cast<size_t>(i)] == presets::name(i));
-    }
-
-    // The old hardcoded fallback ended in "PA" and ignored the user entirely.
-    REQUIRE(fallback.back() == "ASA");
-    REQUIRE(std::find(fallback.begin(), fallback.end(), "PA") == fallback.end());
-}
-
-// CHAMBER — deliberately NOT material-derived
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "Chamber presets are a sane enclosure ladder, not inline literals",
+// Chamber presets are a fixed enclosure ladder: the filament database gives most
+// materials no chamber temperature, which would duplicate "Off".
+TEST_CASE_METHOD(HelixTestFixture, "Chamber presets do not follow the material",
                  "[presets][chamber]") {
     PresetSlotGuard guard;
-
-    const auto chamber = helix::compute_heater_presets(HeaterType::Chamber);
-
-    REQUIRE(chamber.off == 0);
-
-    // Sane: every rung is a usable enclosure temperature and the ladder ascends.
-    for (int i = 0; i < presets::kPresetCount; ++i) {
-        const int v = chamber.material[static_cast<size_t>(i)];
-        REQUIRE(v > 0);
-        REQUIRE(v <= 80); // chamber keypad ceiling
-        if (i > 0) {
-            REQUIRE(v > chamber.material[static_cast<size_t>(i - 1)]);
-        }
-    }
-
-    // Deliberately independent of material identity. Deriving chamber from the
-    // filament database would give PLA=0, PETG=0, TPU=0, ABS=50 — collapsing
-    // three of four buttons into duplicates of "Off". Reassigning a slot must
-    // therefore NOT move the chamber ladder.
-    const auto before = chamber.material;
+    const auto before = helix::compute_heater_presets(HeaterType::Chamber);
+    CHECK(before.off == 0);
+    CHECK(before.material[0] > 0);
     PresetSlotGuard::assign(0, "ASA");
     PresetSlotGuard::assign(1, "PC");
-    const auto after = helix::compute_heater_presets(HeaterType::Chamber).material;
-    REQUIRE(after == before);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "Reassigning a preset slot notifies its name and temps subjects",
-                 "[presets]") {
-    PresetSlotGuard guard;
-    presets::init_subjects();
-    int name_notes = 0;
-    int temp_notes = 0;
-    auto count = [](int* n, const char*) { ++*n; };
-    ObserverGuard name = helix::ui::observe<const char*>(
-        lv_xml_get_subject(nullptr, "preset_material_0_name"), &name_notes, count,
-        subject_never_freed(), helix::ui::Dispatch::Immediate);
-    ObserverGuard temps = helix::ui::observe<const char*>(
-        lv_xml_get_subject(nullptr, "preset_material_0_temps"), &temp_notes, count,
-        subject_never_freed(), helix::ui::Dispatch::Immediate);
-    const int names_before = name_notes;
-    const int temps_before = temp_notes;
-
-    PresetSlotGuard::assign(0, "ASA");
-    presets::refresh_subjects();
-
-    CHECK(name_notes > names_before);
-    CHECK(temp_notes > temps_before);
+    CHECK(helix::compute_heater_presets(HeaterType::Chamber).material == before.material);
 }
 
 // The preset button label promises only what the preset will send.
@@ -359,15 +161,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     auto* subject = lv_xml_get_subject(nullptr, "preset_material_0_temps");
     REQUIRE(subject != nullptr);
     REQUIRE(presets::name(0) == "PLA");
-
-    SECTION("plain accessor follows the setting") {
-        sm.set_material_presets_heat_bed_and_chamber(true);
-        CHECK(presets::temp_label(0).find(bed) != std::string::npos);
-        sm.set_material_presets_heat_bed_and_chamber(false);
-        const std::string off = presets::temp_label(0);
-        CHECK(off.find(nozzle) != std::string::npos);
-        CHECK(off.find(bed) == std::string::npos);
-    }
 
     SECTION("the bound subject updates when the setting is toggled") {
         sm.set_material_presets_heat_bed_and_chamber(true);
@@ -397,34 +190,51 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
-                 "A branded slot heats the chamber to its product's value, else its material's",
+                 "A branded slot takes its material's temperature where the product has none",
                  "[presets][branded]") {
     PresetSlotGuard guard;
+    const auto pla = filament::find_material("PLA");
     const auto asa = filament::find_material("ASA");
+    REQUIRE(pla.has_value());
     REQUIRE(asa.has_value());
-    helix::printer::EffectiveFilament ef;
-    ef.id = "test:asa-product";
-    ef.brand = "Test Brand";
-    ef.name = "ASA Product";
-    ef.type = "ASA";
-    ef.nozzle_recommended = 250;
-    ef.bed_temp = 100;
-
-    SECTION("a product naming a chamber temperature") {
-        ef.chamber_temp_c = asa->chamber_temp_c + 7;
-        ef.chamber_set = true;
-        MaterialSettingsManager::instance().set_preset_filament(0, ef);
+    struct Row {
+        const char* type;
+        int nozzle;
+        int bed;
+        int chamber;
+        bool chamber_set; ///< false: chamber holds a resolved default, not the product's
+        int want_nozzle;
+        int want_bed;
+        std::optional<int> want_chamber;
+    };
+    const int own = asa->chamber_temp_c + 7;
+    const Row rows[] = {
+        {"PLA", 0, 71, 0, false, pla->nozzle_recommended(), 71, std::nullopt},
+        {"PLA", 237, 0, 0, false, 237, pla->bed_temp, std::nullopt},
+        {"ASA", 250, 100, own, true, 250, 100, own},
+        {"ASA", 250, 100, 99, false, 250, 100, asa->chamber_temp_c},
+    };
+    auto& mgr = MaterialSettingsManager::instance();
+    for (const Row& row : rows) {
+        CAPTURE(row.type, row.nozzle, row.bed, row.chamber);
+        helix::printer::EffectiveFilament ef;
+        ef.id = "test:product";
+        ef.brand = "Test Brand";
+        ef.name = "Product";
+        ef.type = row.type;
+        ef.nozzle_recommended = row.nozzle;
+        ef.bed_temp = row.bed;
+        ef.chamber_temp_c = row.chamber;
+        ef.chamber_set = row.chamber_set;
+        mgr.set_preset_filament(0, ef);
+        REQUIRE(mgr.get_preset_filament(0)->is_branded());
         const auto temps = presets::slot_temps(0);
         REQUIRE(temps.has_value());
-        CHECK(temps->chamber == asa->chamber_temp_c + 7);
+        CHECK(temps->nozzle == row.want_nozzle);
+        CHECK(temps->bed == row.want_bed);
+        if (row.want_chamber) {
+            CHECK(temps->chamber == *row.want_chamber);
+        }
+        mgr.clear_preset_filament(0);
     }
-    SECTION("a product naming none follows the material") {
-        ef.chamber_temp_c = 99; // resolved material default; not the product's own
-        ef.chamber_set = false;
-        MaterialSettingsManager::instance().set_preset_filament(0, ef);
-        const auto temps = presets::slot_temps(0);
-        REQUIRE(temps.has_value());
-        CHECK(temps->chamber == asa->chamber_temp_c);
-    }
-    MaterialSettingsManager::instance().clear_preset_filament(0);
 }

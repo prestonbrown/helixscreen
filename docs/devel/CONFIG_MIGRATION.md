@@ -233,7 +233,7 @@ See the testing section below.
 
 ## Testing Migrations
 
-Each step has its own file, `tests/unit/test_config_migration_v<N>.cpp`, tagged
+Ladder steps are tested in `tests/unit/test_config_migrations.cpp`, tagged
 `[config][migration]`. Loading and stamping through `Config::init()` is covered in
 `tests/unit/test_config.cpp` under `[core][config][migration][versioning]`.
 
@@ -241,9 +241,9 @@ Each step has its own file, `tests/unit/test_config_migration_v<N>.cpp`, tagged
 
 A step's test builds a document stamped with the version before the step, calls
 `helix::config::detail::run_versioned_migrations(config, "")`, and asserts on the result and
-on `config_version == kCurrentConfigVersion`. `tests/unit/test_config_migration_v36.cpp` is
-the shape. The ladder runs every later step too, so a fixture another step would touch has to
-be one that step leaves alone.
+on `config_version == kCurrentConfigVersion`. The `migrate()` helper in
+`tests/unit/test_config_migrations.cpp` does the stamping and the call. The ladder runs every
+later step too, so a fixture another step would touch has to be one that step leaves alone.
 
 Reach for `Config::init()` on a temp file only for what happens around the ladder: loading,
 the version stamp, the pre-migration snapshot or a document below the floor.

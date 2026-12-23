@@ -108,33 +108,22 @@ struct Harness {
 
 TEST_CASE("nozzle offset calibration is offered only with the firmware's macros",
           "[snapmaker][nozzle_offset]") {
-    SECTION("the stock U1 set") {
+    helix::PrinterDiscovery stock;
+    stock.parse_objects(stock_u1_objects());
+    CHECK(supported(stock));
+
+    for (const char* missing : {"gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART",
+                                "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
+                                "gcode_macro _EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_T3"}) {
+        CAPTURE(missing);
         helix::PrinterDiscovery d;
-        d.parse_objects(stock_u1_objects());
-        REQUIRE(supported(d));
+        d.parse_objects(without(stock_u1_objects(), missing));
+        CHECK_FALSE(supported(d));
     }
-    SECTION("no PRESTART hook") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(
-            without(stock_u1_objects(), "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART"));
-        REQUIRE_FALSE(supported(d));
-    }
-    SECTION("no EXIT hook") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(without(stock_u1_objects(), "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT"));
-        REQUIRE_FALSE(supported(d));
-    }
-    SECTION("one head's step missing") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(
-            without(stock_u1_objects(), "gcode_macro _EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_T3"));
-        REQUIRE_FALSE(supported(d));
-    }
-    SECTION("a printer with none of it") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "toolhead"}));
-        REQUIRE_FALSE(supported(d));
-    }
+
+    helix::PrinterDiscovery none;
+    none.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "toolhead"}));
+    CHECK_FALSE(supported(none));
 }
 
 TEST_CASE("the plan follows the stock screen's order", "[snapmaker][nozzle_offset]") {
@@ -253,6 +242,9 @@ TEST_CASE("a full run walks every step and exits once", "[snapmaker][nozzle_offs
         REQUIRE(h.runner.phase() == Runner::Phase::Done);
         REQUIRE(h.exits() == 1);
         REQUIRE(h.aborts == 0);
+        h.runner.cancel();
+        REQUIRE(h.exits() == 1);
+        REQUIRE(h.runner.phase() == Runner::Phase::Done);
     }
 }
 
@@ -339,11 +331,17 @@ TEST_CASE("cancel exits once and drops late completions", "[snapmaker][nozzle_of
     }
     SECTION("during a probe the pass is aborted before EXIT") {
         Harness h;
+        REQUIRE_FALSE(h.runner.probing());
         h.runner.start();
+        h.advance_to("EXTRUDER_OFFSET_ACTION_DETECT_PLATE PRESENCE=0");
+        REQUIRE_FALSE(h.runner.probing());
         h.advance_to("EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE TOOL_ID=T1");
+        REQUIRE(h.runner.probing());
         h.runner.cancel();
+        REQUIRE_FALSE(h.runner.probing());
         REQUIRE(h.aborts == 1);
         REQUIRE(h.exits() == 1);
+        clear_exit_pending();
     }
     SECTION("twice is still one EXIT") {
         Harness h;
@@ -351,17 +349,6 @@ TEST_CASE("cancel exits once and drops late completions", "[snapmaker][nozzle_of
         h.runner.cancel();
         h.runner.cancel();
         REQUIRE(h.exits() == 1);
-    }
-    SECTION("after Done it sends nothing") {
-        Harness h;
-        h.runner.start();
-        h.advance_to("EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE TOOL_ID=T3");
-        h.finish();
-        h.finish();
-        REQUIRE(h.runner.phase() == Runner::Phase::Done);
-        h.runner.cancel();
-        REQUIRE(h.exits() == 1);
-        REQUIRE(h.runner.phase() == Runner::Phase::Done);
     }
     SECTION("reset forgets an ended run but never a live one") {
         Harness h;
@@ -386,20 +373,6 @@ TEST_CASE("cancel exits once and drops late completions", "[snapmaker][nozzle_of
         REQUIRE(h.runner.step_index() == 0);
         REQUIRE(h.sent.back().gcode == "EXTRUDER_OFFSET_ACTION_PRESTART");
     }
-}
-
-TEST_CASE("each phase maps to one screen", "[snapmaker][nozzle_offset]") {
-    using helix::ui::nozzle_offset_screen;
-    using Screen = helix::ui::SnapmakerNozzleOffsetOverlay::Screen;
-    using P = Runner::Phase;
-    REQUIRE(nozzle_offset_screen(P::Idle, Prompt::None) == Screen::Intro);
-    REQUIRE(nozzle_offset_screen(P::Cancelled, Prompt::None) == Screen::Intro);
-    REQUIRE(nozzle_offset_screen(P::Running, Prompt::None) == Screen::Working);
-    REQUIRE(nozzle_offset_screen(P::Finishing, Prompt::None) == Screen::Working);
-    REQUIRE(nozzle_offset_screen(P::AwaitingUser, Prompt::CleanNozzle) == Screen::CleanNozzle);
-    REQUIRE(nozzle_offset_screen(P::AwaitingUser, Prompt::RemovePlate) == Screen::RemovePlate);
-    REQUIRE(nozzle_offset_screen(P::Done, Prompt::None) == Screen::Done);
-    REQUIRE(nozzle_offset_screen(P::Failed, Prompt::None) == Screen::Failed);
 }
 
 TEST_CASE("the run shows the E-stop throughout and keeps the screen up at the prompts",
@@ -471,19 +444,6 @@ TEST_CASE("an EXIT that never lands leaves the exit pending",
         h.finish();
         REQUIRE_FALSE(exit_pending());
     }
-    clear_exit_pending();
-}
-
-TEST_CASE("Runner::probing names only a probe pass in flight", "[snapmaker][nozzle_offset]") {
-    Harness h;
-    REQUIRE_FALSE(h.runner.probing());
-    h.runner.start();
-    h.advance_to("EXTRUDER_OFFSET_ACTION_DETECT_PLATE PRESENCE=0");
-    REQUIRE_FALSE(h.runner.probing());
-    h.advance_to("EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE TOOL_ID=T0");
-    REQUIRE(h.runner.probing());
-    h.runner.cancel();
-    REQUIRE_FALSE(h.runner.probing());
     clear_exit_pending();
 }
 

@@ -8,38 +8,23 @@
 using json = nlohmann::json;
 using namespace helix;
 
-TEST_CASE("zmod_color slots are indexed by their 1-based ID", "[zmod_color]") {
-    const json obj = {
-        {"slots", json::array({{{"ID", "2"}, {"Material", "PETG"}, {"HEX", "0ACC38"}},
-                               {{"ID", 1}, {"Material", "PLA"}, {"HEX", "FFFFFF"}}})}};
-    auto slots = zmod_color::parse_slots(obj, 4);
-    REQUIRE(slots.has_value());
-    REQUIRE(slots->size() == 4);
-    REQUIRE((*slots)[0].has_value());
-    CHECK((*slots)[0]->material == "PLA");
-    CHECK((*slots)[1]->material == "PETG");
-    CHECK((*slots)[1]->hex == "0ACC38");
-    CHECK_FALSE((*slots)[2].has_value());
-}
-
-TEST_CASE("zmod_color's '?' material reads as unset", "[zmod_color]") {
-    const json obj = {{"slots", json::array({{{"ID", "1"}, {"Material", "?"}, {"HEX", ""}}})}};
-    auto slots = zmod_color::parse_slots(obj, 4);
-    REQUIRE(slots.has_value());
-    REQUIRE((*slots)[0].has_value());
-    CHECK((*slots)[0]->material.empty());
-}
-
-TEST_CASE("zmod_color drops out-of-range and malformed slot IDs", "[zmod_color]") {
-    const json obj = {{"slots", json::array({{{"ID", "0"}, {"Material", "PLA"}},
+TEST_CASE("zmod_color slots are indexed by ID, unset and malformed ones left out", "[zmod_color]") {
+    const json obj = {{"slots", json::array({{{"ID", "2"}, {"Material", "PETG"}, {"HEX", "0ACC38"}},
+                                             {{"ID", 1}, {"Material", "PLA"}, {"HEX", "FFFFFF"}},
+                                             {{"ID", "3"}, {"Material", "?"}, {"HEX", ""}},
+                                             {{"ID", "0"}, {"Material", "PLA"}},
                                              {{"ID", "5"}, {"Material", "PLA"}},
                                              {{"ID", "x"}, {"Material", "PLA"}},
                                              "not an object"})}};
     auto slots = zmod_color::parse_slots(obj, 4);
     REQUIRE(slots.has_value());
-    for (const auto& s : *slots) {
-        CHECK_FALSE(s.has_value());
-    }
+    REQUIRE(slots->size() == 4);
+    REQUIRE(((*slots)[0] && (*slots)[1] && (*slots)[2]));
+    CHECK((*slots)[0]->material == "PLA");
+    CHECK((*slots)[1]->material == "PETG");
+    CHECK((*slots)[1]->hex == "0ACC38");
+    CHECK((*slots)[2]->material.empty()); // zmod_color's '?'
+    CHECK_FALSE((*slots)[3].has_value());
 }
 
 TEST_CASE("A zmod_color frame without slots is no news", "[zmod_color]") {

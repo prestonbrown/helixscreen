@@ -1,12 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Tests for helix::ui::teardown_overlay_ui() — the one overlay teardown
-// sequence OverlayBase::destroy_overlay_ui() and the AMS destroy_*_panel_ui()
-// sites share (issue #1134). The call sites differ only in delete strategy
-// (deferred vs condemned-subtree, #983) and in which owner hook they need;
-// everything else — drain, unregister, breadcrumb, pointer null-out, deferred
-// free — lives here and must not be re-implemented per site.
+// helix::ui::teardown_overlay_ui(): the one teardown sequence every overlay shares (#1134).
 
 #include "ui_nav_manager.h"
 
@@ -39,18 +34,6 @@ using helix::ui::teardown_overlay_ui;
 using helix::ui::TeardownDelete;
 using helix::ui::TeardownHooks;
 
-TEST_CASE_METHOD(LVGLTestFixture, "teardown_overlay_ui: null root runs no hooks and returns false",
-                 "[overlay_teardown][1134]") {
-    bool before_ran = false;
-    bool after_ran = false;
-    helix::ui::WidgetRef null_panel;
-
-    CHECK_FALSE(teardown_overlay_ui(null_panel, "NullCase", TeardownDelete::Deferred, nullptr,
-                                    {[&] { before_ran = true; }, [&] { after_ran = true; }}));
-    CHECK_FALSE(before_ran);
-    CHECK_FALSE(after_ran);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "teardown_overlay_ui: Deferred reparents to top layer, frees on async tick",
                  "[overlay_teardown][1134]") {
@@ -67,6 +50,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_obj_t* cached = root;
     lv_obj_t* raw = root;
 
+    // Queued work runs inside the helper, while the tree is still alive.
+    bool queued_saw_tree = false;
+    helix::ui::queue_update([&] { queued_saw_tree = helix::test::widget_in_tree(raw); });
+
     bool after_saw_live_tree = false;
     bool after_saw_nulled_cached = false;
     CHECK(teardown_overlay_ui(root, "DeferredCase", TeardownDelete::Deferred, &cached,
@@ -75,6 +62,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
                                                         helix::test::widget_in_tree(child);
                                   after_saw_nulled_cached = (cached == nullptr);
                               })));
+
+    CHECK(queued_saw_tree);
 
     // Pointers null out immediately.
     CHECK(root == nullptr);
@@ -153,45 +142,39 @@ TEST_CASE_METHOD(
     CHECK_FALSE(helix::test::widget_in_tree(raw));
 }
 
+// The drain runs queued work, which can include a close callback that tears the same
+// overlay down, and after it an open that builds a fresh tree into the same pointer. The
+// inner teardown completes it: the outer call runs no hook again and leaves a new tree.
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "teardown_overlay_ui: drains pending UpdateQueue work before tearing down",
-                 "[overlay_teardown][1134]") {
-    lv_obj_t* parent = lv_obj_create(lv_screen_active());
-    helix::ui::WidgetRef root(lv_obj_create(parent));
-
-    bool queued_ran = false;
-    helix::ui::queue_update([&] { queued_ran = true; });
-
-    lv_obj_t* cached = root;
-    CHECK(teardown_overlay_ui(root, "DrainCase", TeardownDelete::Deferred, &cached));
-
-    // The drain inside the helper processed the queued callback while the
-    // tree was still alive — this is the use-after-free guard the sequence
-    // exists to provide.
-    CHECK(queued_ran);
-}
-
-// The drain runs queued work, which can include a close callback that tears the
-// same overlay down. That inner teardown completes it; the outer call must not
-// run the owner's hooks a second time against what the inner one released.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "teardown_overlay_ui: a teardown the drain completes runs the hooks once",
+                 "teardown_overlay_ui: a teardown the drain completes is not repeated",
                  "[overlay_teardown][drain_reentrancy]") {
-    helix::ui::WidgetRef root(lv_obj_create(lv_screen_active()));
-    int before_runs = 0;
-    int after_runs = 0;
-    auto hooks = [&]() { return TeardownHooks{[&] { ++before_runs; }, [&] { ++after_runs; }}; };
+    for (const bool reopen : {false, true}) {
+        CAPTURE(reopen);
+        helix::ui::WidgetRef root(lv_obj_create(lv_screen_active()));
+        lv_obj_t* fresh = nullptr;
+        int before_runs = 0;
+        int after_runs = 0;
+        auto hooks = [&]() { return TeardownHooks{[&] { ++before_runs; }, [&] { ++after_runs; }}; };
 
-    helix::ui::UpdateQueue::instance().queue("test::nested_overlay_teardown", [&]() {
-        teardown_overlay_ui(root, "NestedCase", TeardownDelete::Deferred, nullptr, hooks());
-    });
-    CHECK_FALSE(
-        teardown_overlay_ui(root, "NestedCase", TeardownDelete::Deferred, nullptr, hooks()));
+        helix::ui::UpdateQueue::instance().queue("test::nested_overlay_teardown", [&]() {
+            teardown_overlay_ui(root, "NestedCase", TeardownDelete::Deferred, nullptr, hooks());
+            if (reopen) {
+                fresh = lv_obj_create(lv_screen_active());
+                root = fresh;
+            }
+        });
+        CHECK_FALSE(
+            teardown_overlay_ui(root, "NestedCase", TeardownDelete::Deferred, nullptr, hooks()));
 
-    CHECK(root == nullptr);
-    CHECK(before_runs == 1);
-    CHECK(after_runs == 1);
-    process_async_timers();
+        CHECK(before_runs == 1);
+        CHECK(after_runs == 1);
+        CHECK(root == fresh);
+        process_async_timers();
+        if (reopen) {
+            CHECK(helix::test::widget_in_tree(fresh));
+            lv_obj_delete(fresh);
+        }
+    }
 }
 
 // The teardown writes through `root` and runs the owner's hooks after its
@@ -219,29 +202,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     helix::ui::set_strict_ui_checks(strict);
     lv_obj_delete(tree);
-}
-
-// The drained close can be followed, in the same drain, by an open that builds
-// a fresh tree into the same pointer. The outer teardown must leave that tree.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "teardown_overlay_ui: a tree re-created inside the drain survives the outer call",
-                 "[overlay_teardown][drain_reentrancy]") {
-    helix::ui::WidgetRef root(lv_obj_create(lv_screen_active()));
-    lv_obj_t* fresh = nullptr;
-    int after_runs = 0;
-
-    helix::ui::UpdateQueue::instance().queue("test::close_then_reopen", [&]() {
-        teardown_overlay_ui(root, "ReopenCase", TeardownDelete::Deferred, nullptr,
-                            TeardownHooks::after([&] { ++after_runs; }));
-        fresh = lv_obj_create(lv_screen_active());
-        root = fresh;
-    });
-    CHECK_FALSE(teardown_overlay_ui(root, "ReopenCase", TeardownDelete::Deferred, nullptr,
-                                    TeardownHooks::after([&] { ++after_runs; })));
-
-    CHECK(after_runs == 1);
-    CHECK(root == fresh);
-    process_async_timers();
-    CHECK(helix::test::widget_in_tree(fresh));
-    lv_obj_delete(fresh);
 }

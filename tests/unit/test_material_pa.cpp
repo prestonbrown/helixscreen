@@ -67,6 +67,9 @@ TEST_CASE("material pa: the key is the Z offset macro's key", "[material_pa]") {
     // Anything the macro's replace chain leaves outside [a-z0-9_] cannot be stored.
     CHECK_FALSE(mpa::storage_key("PLA/CF").has_value());
     CHECK_FALSE(mpa::storage_key("PLA\"").has_value());
+    // A material with no key writes nothing.
+    CHECK(mpa::save_gcode("", mpa::linear_entry(0.04f)).empty());
+    CHECK(mpa::save_gcode("PLA/CF", mpa::linear_entry(0.04f)).empty());
 }
 
 TEST_CASE("material pa: a linear result writes K, its model and the switch", "[material_pa]") {
@@ -78,6 +81,8 @@ TEST_CASE("material pa: a linear result writes K, its model and the switch", "[m
         "SAVE_VARIABLE VARIABLE=helix_material_pa_enabled VALUE=1",
     };
     CHECK(lines == expected);
+    CHECK(mpa::enable_gcode(true) == "SAVE_VARIABLE VARIABLE=helix_material_pa_enabled VALUE=1");
+    CHECK(mpa::enable_gcode(false) == "SAVE_VARIABLE VARIABLE=helix_material_pa_enabled VALUE=0");
 }
 
 TEST_CASE("material pa: a nonlinear result writes every parameter, the model cleared first "
@@ -106,16 +111,6 @@ TEST_CASE("material pa: a nonlinear result writes every parameter, the model cle
     v.model = pa::ModelKind::Recipr;
     CHECK(script_lines(mpa::save_gcode("PLA", mpa::nonlinear_entry(v)))[6] ==
           "SAVE_VARIABLE VARIABLE=helix_pa_pla_model VALUE='\"recipr\"'");
-}
-
-TEST_CASE("material pa: a material with no key writes nothing", "[material_pa]") {
-    CHECK(mpa::save_gcode("", mpa::linear_entry(0.04f)).empty());
-    CHECK(mpa::save_gcode("PLA/CF", mpa::linear_entry(0.04f)).empty());
-}
-
-TEST_CASE("material pa: the switch", "[material_pa]") {
-    CHECK(mpa::enable_gcode(true) == "SAVE_VARIABLE VARIABLE=helix_material_pa_enabled VALUE=1");
-    CHECK(mpa::enable_gcode(false) == "SAVE_VARIABLE VARIABLE=helix_material_pa_enabled VALUE=0");
 }
 
 TEST_CASE("material pa: offered only where HelixScreen's macro applies it", "[material_pa]") {

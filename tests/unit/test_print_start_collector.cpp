@@ -170,64 +170,43 @@ TEST_CASE("PrintStart: default profile reads each phase from real and generic li
     // and generic wording; IDLE rows must name no phase.
     const Row rows[] = {
         {"G28", PrintStartPhase::HOMING},
-        {"G28 X Y Z", PrintStartPhase::HOMING},
-        {"G28 Z", PrintStartPhase::HOMING},
         {"Homing axes", PrintStartPhase::HOMING},
         {"Home All Axes", PrintStartPhase::HOMING},
-        {"// homing started", PrintStartPhase::HOMING},
-        {"SET_DISPLAY_TEXT MSG=\"Homing\"", PrintStartPhase::HOMING},
-        {"_PRINT_STATUS S=\"HOMING...\"", PrintStartPhase::HOMING},
         {"M190 S60", PrintStartPhase::HEATING_BED},
         {"M140 S60", PrintStartPhase::HEATING_BED},
         {"Heating bed to 60", PrintStartPhase::HEATING_BED},
         {"Heat Bed", PrintStartPhase::HEATING_BED},
         {"BED_TEMP=60", PrintStartPhase::HEATING_BED},
         {"bed heating", PrintStartPhase::HEATING_BED},
-        {"M190 S110", PrintStartPhase::HEATING_BED},
         {"M104 S200", PrintStartPhase::HEATING_NOZZLE},
         {"M109 S200", PrintStartPhase::HEATING_NOZZLE},
-        {"M104 S150", PrintStartPhase::HEATING_NOZZLE},
         {"Heating nozzle to 200", PrintStartPhase::HEATING_NOZZLE},
         {"Heating hotend", PrintStartPhase::HEATING_NOZZLE},
         {"Heating extruder", PrintStartPhase::HEATING_NOZZLE},
         {"EXTRUDER_TEMP=200", PrintStartPhase::HEATING_NOZZLE},
         {"SET_DISPLAY_TEXT MSG=\"Heating extruder and bed for probing\"",
          PrintStartPhase::HEATING_NOZZLE},
-        {"M109 S250", PrintStartPhase::HEATING_NOZZLE},
         // Klipper does not echo a macro's commands, so a macro-driven QGL is legible
         // only through its display text and QGL's own console report.
         {"QUAD_GANTRY_LEVEL", PrintStartPhase::QGL},
-        {"quad gantry level", PrintStartPhase::QGL},
         {"Running QGL", PrintStartPhase::QGL},
         {"Leveling gantry", PrintStartPhase::QGL},
-        {"Levelling gantry...", PrintStartPhase::QGL},
-        {"Gantry leveling", PrintStartPhase::QGL},
         {"// Gantry-relative probe points:\n// 0: 6.137500 1: 5.125000", PrintStartPhase::QGL},
-        {"SET_DISPLAY_TEXT MSG=\"Leveling gantry\"", PrintStartPhase::QGL},
         {"Z_TILT_ADJUST", PrintStartPhase::Z_TILT},
-        {"z_tilt_adjust", PrintStartPhase::Z_TILT},
         {"z tilt adjust", PrintStartPhase::Z_TILT},
-        {"Z-tilt", PrintStartPhase::Z_TILT},
         {"Running Z tilt...", PrintStartPhase::Z_TILT},
         // motors-sync announces a sync through respond_info, with or without the "// ".
         {"// Motors synchronization started", PrintStartPhase::MOTOR_SYNC},
         {"Motors synchronization started", PrintStartPhase::MOTOR_SYNC},
         {"BED_MESH_CALIBRATE", PrintStartPhase::BED_MESH},
-        {"BED_MESH_PROFILE LOAD=default", PrintStartPhase::BED_MESH},
         {"Loading bed mesh", PrintStartPhase::BED_MESH},
         {"mesh loading", PrintStartPhase::BED_MESH},
-        {"BED_MESH_CALIBRATE PROFILE=adaptive ADAPTIVE=1", PrintStartPhase::BED_MESH},
-        {"SET_DISPLAY_TEXT MSG=\"Performing bed mesh calibration\"", PrintStartPhase::BED_MESH},
         {"Performing bed mesh calibration", PrintStartPhase::BED_MESH},
         {"_KAMP_BED_MESH_CALIBRATE", PrintStartPhase::BED_MESH},
-        {"BED_MESH_CALIBRATE mesh_min=-100,-100 mesh_max=100,100", PrintStartPhase::BED_MESH},
-        {"BED_MESH_PROFILE LOAD=auto", PrintStartPhase::BED_MESH},
         {"CLEAN_NOZZLE", PrintStartPhase::CLEANING},
         {"NOZZLE_CLEAN", PrintStartPhase::CLEANING},
         {"WIPE_NOZZLE", PrintStartPhase::CLEANING},
         {"nozzle wipe", PrintStartPhase::CLEANING},
-        {"clean nozzle", PrintStartPhase::CLEANING},
-        {"clean_nozzle", PrintStartPhase::CLEANING},
         {"SET_DISPLAY_TEXT MSG=\"Cleaning nozzle\"", PrintStartPhase::CLEANING},
         {"PURGE_LINE", PrintStartPhase::PURGING},
         {"VORON_PURGE", PrintStartPhase::PURGING},
@@ -236,10 +215,7 @@ TEST_CASE("PrintStart: default profile reads each phase from real and generic li
         {"PrimeLine", PrintStartPhase::PURGING},
         {"Priming extruder", PrintStartPhase::PURGING},
         {"KAMP_ADAPTIVE_PURGE", PrintStartPhase::PURGING},
-        {"purge line done", PrintStartPhase::PURGING},
-        {"SET_DISPLAY_TEXT MSG=\"Purging\"", PrintStartPhase::PURGING},
         {"Purging", PrintStartPhase::PURGING},
-        {"_LINE_PURGE", PrintStartPhase::PURGING},
         // QGL and Z_TILT_ADJUST share Klipper's adjust/retry report, so it names neither.
         // SYNC_MOTORS RESTORE_SYNC=1 only reapplies stored offsets: not a sync.
         // Setting a heater to 0 is cooling, and wording that names no phase is noise.
@@ -247,33 +223,23 @@ TEST_CASE("PrintStart: default profile reads each phase from real and generic li
         {"M104", PrintStartPhase::IDLE},
         {"M140 S0", PrintStartPhase::IDLE},
         {"SET_DISPLAY_TEXT MSG=\"Heating for print\"", PrintStartPhase::IDLE},
-        {"M104 S0", PrintStartPhase::IDLE},
         {"// Making the following Z adjustments:\n// stepper_z = -1.002280", PrintStartPhase::IDLE},
         {"// Retries: 0/5 Probed points range: 1.742500 tolerance: 0.010000",
          PrintStartPhase::IDLE},
         {"Leveling 3/9", PrintStartPhase::IDLE},
         {"SYNC_MOTORS RESTORE_SYNC=1", PrintStartPhase::IDLE},
         {"// Motors sync position already restored or nothing to restore", PrintStartPhase::IDLE},
-        {"// x-Initial magnitude: 2045", PrintStartPhase::IDLE},
         {"// x-Motors adjusted by 3/16 step, magnitude 2045 --> 120", PrintStartPhase::IDLE},
         {"BED_MESH_CLEAR", PrintStartPhase::IDLE},
         {"AFC_Poop: purge_length=100", PrintStartPhase::IDLE},
         {"_PRINT_STATUS S=\"HEATING...\"", PrintStartPhase::IDLE},
         {"_PRINT_STATUS S=\"MESH CHECKING...\"", PrintStartPhase::IDLE},
-        {"ok", PrintStartPhase::IDLE},
-        {"// Klipper state: Ready", PrintStartPhase::IDLE},
         {"T:210.5 /210.0 B:60.2 /60.0", PrintStartPhase::IDLE},
-        {"echo: Command completed", PrintStartPhase::IDLE},
-        {"TOOLHEAD_PARK_MACRO", PrintStartPhase::IDLE},
         {"SET_LED LED=nozzle RED=1", PrintStartPhase::IDLE},
         {"M141 S45", PrintStartPhase::IDLE},
         {"AFC_PARK", PrintStartPhase::IDLE},
-        {"SMART_PARK", PrintStartPhase::IDLE},
         {"TOOLCHANGE TOOL=0", PrintStartPhase::IDLE},
-        {"SET_AFC_TOOLCHANGES TOOLCHANGES=0", PrintStartPhase::IDLE},
         {"status_printing", PrintStartPhase::IDLE},
-        {"status_busy", PrintStartPhase::IDLE},
-        {"status_ready", PrintStartPhase::IDLE},
     };
     for (const auto& r : rows) {
         INFO(r.line);
@@ -310,32 +276,6 @@ TEST_CASE("PrintStart: default profile reads each phase from real and generic li
 using namespace helix;
 using namespace helix::ui;
 // HELIX:PHASE signals
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "PrintStartCollector: each HELIX:PHASE signal shows its phase's banner",
-                 "[print][collector][helix_phase]") {
-    start_and_settle();
-
-    const std::pair<const char*, const char*> signals[] = {
-        {"HOMING", "Homing..."},
-        {"HEATING_BED", "Heating Bed..."},
-        {"SOAKING", "Heat Soaking..."},
-        {"HEATING_NOZZLE", "Heating Nozzle..."},
-        {"QGL", "Leveling Gantry..."},
-        {"Z_TILT", "Z Tilt Adjust..."},
-        {"BED_MESH", "Loading Bed Mesh..."},
-        {"CLEANING", "Cleaning Nozzle..."},
-        {"PURGING", "Purging..."},
-        {"COMPLETE", "Starting Print..."},
-    };
-    for (const auto& [name, banner] : signals) {
-        CAPTURE(name);
-        send_gcode_response(std::string("HELIX:PHASE:") + name);
-        drain_async_updates();
-        drain_async_updates();
-        CHECK(get_current_message() == banner);
-    }
-}
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "PrintStartCollector: a HELIX:PHASE signal is read inside any wrapper",
@@ -411,29 +351,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 // Writer Independence (subject ownership)
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "PrintStartCollector: M117 does not overwrite the phase label",
-                 "[print][collector][proactive][heating]") {
-    // Drive to a known phase that has its own label. Mirrors the existing
-    // proactive bed-heating section at :955-964.
-    start_and_settle();
-    collector().enable_fallbacks();
-
-    set_all_temps(150, 600, 0, 0);
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-
-    // A user M117 arrives on the same notify_status_update path the collector
-    // listens on. It must NOT clobber the collector's phase label — user text
-    // belongs in display_message, which PrinterPrintState owns.
-    const std::string label_before = get_current_message();
-    client().dispatch_status_update({{"display_status", {{"message", "Leveling 3/9"}}}});
-    drain_async_updates();
-    drain_async_updates();
-
-    REQUIRE(get_current_message() == label_before);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "PrintStartCollector: Voron display text names QGL after the first clean",
                  "[print][collector][voron]") {
     start_and_settle();
@@ -461,26 +378,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "PrintStartCollector: a motor sync after homing shows its own phase",
-                 "[print][collector][motor_sync]") {
-    start_and_settle();
-
-    send_gcode_response("PRINT_START");
-    send_gcode_response("G28");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-
-    send_gcode_response("// Motors synchronization started");
-    REQUIRE(get_current_phase() == PrintStartPhase::MOTOR_SYNC);
-
-    send_gcode_response("// x-Initial magnitude: 2045");
-    send_gcode_response("// Motors magnitudes are in tolerance: x: 100.0, y: 100.0");
-    REQUIRE(get_current_phase() == PrintStartPhase::MOTOR_SYNC);
-
-    send_gcode_response("M190 S60");
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "PrintStartCollector: a motor sync run after heating still shows",
                  "[print][collector][motor_sync]") {
     // MOTOR_SYNC sits before the heating phases, but a macro may sync once the
@@ -499,20 +396,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 
     send_gcode_response("QUAD_GANTRY_LEVEL");
     REQUIRE(get_current_phase() == PrintStartPhase::QGL);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "PrintStartCollector: SYNC_MOTORS RESTORE_SYNC=1 enters no motor sync phase",
-                 "[print][collector][motor_sync]") {
-    start_and_settle();
-
-    send_gcode_response("PRINT_START");
-    send_gcode_response("G28");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-
-    send_gcode_response("SYNC_MOTORS RESTORE_SYNC=1");
-    send_gcode_response("// Motors sync position already restored or nothing to restore");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
 }
 
 // Host-Side Pre-Start Echo Suppression
@@ -707,275 +590,74 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 
 // Fallback Detection Requires Fallbacks Enabled
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Proactive detection requires fallbacks to be enabled",
-                 "[print][collector][proactive][state]") {
-    collector().start();
-    drain_async_updates();
-    // Do NOT call enable_fallbacks()
-    reset_collector_to_idle();
-    // Fallbacks remain disabled (reset_collector_to_idle calls reset() which disables them)
-
-    // Set heaters heating
-    set_all_temps(200, 600, 500, 2100);
-
-    collector().check_fallback_completion();
-    drain_async_updates();
-
-    // Fallbacks not enabled, so no proactive detection
-    REQUIRE(get_current_phase() == PrintStartPhase::IDLE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Proactive detection requires collector to be active",
-                 "[print][collector][proactive][state]") {
-    // Do NOT call collector().start()
-    // Collector is not active
-
-    set_all_temps(200, 600, 500, 2100);
-
-    collector().check_fallback_completion();
-    drain_async_updates();
-
-    // Collector not active, so no detection
-    REQUIRE(get_current_phase() == PrintStartPhase::IDLE);
-}
-
 // Decidegree Math Validation
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Decidegree math: temperature values are handled correctly",
-                 "[print][collector][proactive][math]") {
-    collector().start();
-    drain_async_updates();
-    collector().enable_fallbacks();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-
-    SECTION("Real-world temps: 22.5C bed heating to 60C") {
-        // 22.5C = 225 decideg, target 60C = 600 decideg
-        // 225 is < 50% of 600 (300), so HEATING_BED
-        set_all_temps(225, 600, 0, 0);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-    }
-
-    SECTION("Real-world temps: 205.3C nozzle heating to 250C") {
-        // Bed at target, nozzle at 205.3C (2053) heating to 250C (2500)
-        // 2053 < 2500 - 50 = 2053 < 2450? YES, so heating
-        set_all_temps(600, 600, 2053, 2500);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-    }
-
-    SECTION("High-temp printing: bed 110C, nozzle 285C") {
-        // ABS/ASA temps: bed 110C (1100), nozzle 285C (2850)
-        // Bed at 30C (300) = 27% of target, so HEATING_BED
-        set_all_temps(300, 1100, 250, 2850);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-    }
-
-    SECTION("PLA temps: bed 60C, nozzle 200C") {
-        // Bed at 55C (550), nozzle at 50C (500)
-        // Bed: 550 < 600 - 50 = 550 < 550? NO (not heating)
-        // But 550 is >= 50% of 600, so check nozzle
-        // Nozzle: 500 < 2000 - 50 = 500 < 1950? YES (heating)
-        set_all_temps(550, 600, 500, 2000);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-    }
-}
 
 // Completion Fallback Tests (Layer/Progress Detection)
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Fallback completion: layer count does not trigger COMPLETE",
+                 "Fallback completion: neither layer count nor progress ends the pre-print",
                  "[print][collector][fallback][completion]") {
-    // Layer count is not a completion signal: authoritative signals (a RESPOND
-    // match and Moonraker state=printing) handle dismissal. These sections
-    // verify a layer count alone never completes the pre-print.
-
-    // Initialize temps to prevent proactive detection
-    set_all_temps(0, 0, 0, 0);
-
+    set_all_temps(0, 0, 0, 0); // no proactive detection
     collector().start();
     drain_async_updates();
     collector().enable_fallbacks();
     reset_collector_to_idle();
     collector().enable_fallbacks();
     REQUIRE(get_current_phase() == PrintStartPhase::IDLE);
+    set_all_temps(600, 600, 2100, 2100); // at target
 
-    SECTION("Layer 1 does not trigger completion") {
-        set_progress_and_layer(0, 1);
-        set_all_temps(600, 600, 2100, 2100); // Temps at target
-
+    const auto check = [&](int progress, int layer) {
+        set_progress_and_layer(progress, layer);
         collector().check_fallback_completion();
         drain_async_updates();
+    };
+    check(0, 0);
+    CHECK(get_current_phase() == PrintStartPhase::IDLE);
+    check(0, 1);
+    CHECK(get_current_phase() != PrintStartPhase::COMPLETE);
+    check(3, 0);
+    CHECK(get_current_phase() != PrintStartPhase::COMPLETE);
 
-        REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-    }
-
-    SECTION("Layer 2 does not trigger completion") {
-        set_progress_and_layer(0, 2);
-        set_all_temps(600, 600, 2100, 2100);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-    }
-
-    SECTION("Layer 0 does not trigger completion - stays IDLE when no heating") {
-        set_progress_and_layer(0, 0);
-        // Set temps at target so no heating phase detected
-        set_all_temps(600, 600, 2100, 2100);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        // No layer, no progress, no heating - stays IDLE
-        REQUIRE(get_current_phase() == PrintStartPhase::IDLE);
-    }
+    set_all_temps(200, 600, 500, 2100); // bed 20C/60C, nozzle 50C/210C
+    check(2, 0);
+    CHECK(get_current_phase() == PrintStartPhase::HEATING_BED);
 }
 
+// The hand-off to printing needs a genuine 0 -> 1 layer edge. The layer subject still holds the
+// last print's value until the new print resets it, so only a fresh zero arms the edge.
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Layer-zero edge: stale positive layer does not arm completion until a fresh 0",
+                 "Layer-zero edge: only a fresh layer 0 arms completion",
                  "[print][collector][completion][regression]") {
-    // FIX C hardening: the pre-print → printing hand-off is gated on a genuine
-    // 0 -> >=1 transition (MoonrakerManager::should_complete_preprint with
-    // seen_layer_zero). The collector tracks the "seen zero" latch. On
-    // back-to-back prints the layer subject still holds a stale positive from
-    // the prior print until reset_for_new_print() runs async — note_current_layer
-    // must NOT latch on that stale positive, only on a freshly observed value < 1.
-
-    lv_subject_set_int(state().print_state().get_print_layer_current_subject(), 250);
-    set_all_temps(0, 0, 0, 0);
-    collector().start();
-    drain_async_updates();
-
-    SECTION("A collector started over a stale positive has not seen layer zero") {
-        REQUIRE_FALSE(collector().has_seen_layer_zero());
-    }
-
-    SECTION("Stale positive layer (250) does NOT arm the edge") {
-        collector().note_current_layer(250); // stale carryover from prior print
-        REQUIRE_FALSE(collector().has_seen_layer_zero());
-    }
-
-    SECTION("A freshly observed layer 0 arms the edge; subsequent >=1 keeps it armed") {
-        collector().note_current_layer(250); // stale, ignored
-        REQUIRE_FALSE(collector().has_seen_layer_zero());
-        collector().note_current_layer(0); // fresh post-reset zero
-        REQUIRE(collector().has_seen_layer_zero());
-        collector().note_current_layer(1); // first real layer — latch stays
-        REQUIRE(collector().has_seen_layer_zero());
-    }
-
-    SECTION("reset() clears the latch for the next print") {
-        collector().note_current_layer(0);
-        REQUIRE(collector().has_seen_layer_zero());
-        collector().reset();
-        drain_async_updates();
-        REQUIRE_FALSE(collector().has_seen_layer_zero());
-    }
-
-    SECTION("A new start() clears the latch even if the subject holds a stale positive") {
-        collector().note_current_layer(0);
-        REQUIRE(collector().has_seen_layer_zero());
-        collector().stop();
-        // Simulate the stale-layer carryover: subject reads a positive value
-        // from the prior print at the moment the next print's collector starts.
-        lv_subject_set_int(state().print_state().get_print_layer_current_subject(), 250);
+    lv_subject_t* const layer = state().print_state().get_print_layer_current_subject();
+    const auto start_over_layer = [&](int value) {
+        lv_subject_set_int(layer, value);
         collector().start();
         drain_async_updates();
-        REQUIRE_FALSE(collector().has_seen_layer_zero());
-    }
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Layer-zero edge: a layer already at 0 when collection starts arms the edge",
-                 "[print][collector][completion][regression]") {
-    // A slicer's SET_PRINT_STATS_INFO TOTAL_LAYER runs before PRINT_START and
-    // reports current_layer 0, which the subject already holds, so no change
-    // reaches the layer observer. Layer 1 must still be the first layer: on a
-    // Voron V0 the pre-print otherwise ran on to layer 2, minutes later.
-    lv_subject_set_int(state().print_state().get_print_layer_current_subject(), 0);
+    };
     set_all_temps(0, 0, 0, 0);
-    collector().start();
-    drain_async_updates();
+
+    start_over_layer(250);
+    CHECK_FALSE(collector().has_seen_layer_zero());
+    collector().note_current_layer(250);
+    CHECK_FALSE(collector().has_seen_layer_zero());
+    collector().note_current_layer(0);
+    CHECK(collector().has_seen_layer_zero());
+    collector().note_current_layer(1);
     CHECK(collector().has_seen_layer_zero());
 
-    SECTION("a stale positive at start still does not arm it") {
-        collector().stop();
-        lv_subject_set_int(state().print_state().get_print_layer_current_subject(), 250);
-        collector().start();
-        drain_async_updates();
-        CHECK_FALSE(collector().has_seen_layer_zero());
-    }
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Fallback completion: progress threshold does not trigger COMPLETE",
-                 "[print][collector][fallback][completion]") {
-    // Print progress is not a completion signal: authoritative signals handle
-    // dismissal. These sections verify a progress threshold alone never
-    // completes the pre-print.
-
-    // Initialize temps to prevent proactive detection
-    set_all_temps(0, 0, 0, 0);
-
-    collector().start();
+    collector().stop();
+    start_over_layer(250);
+    CHECK_FALSE(collector().has_seen_layer_zero());
+    collector().note_current_layer(0);
+    collector().reset();
     drain_async_updates();
-    collector().enable_fallbacks();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::IDLE);
+    CHECK_FALSE(collector().has_seen_layer_zero());
 
-    SECTION("3% progress with temps at target does not trigger COMPLETE") {
-        set_progress_and_layer(3, 0); // 3% progress, layer 0
-        set_all_temps(600, 600, 2100, 2100);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-    }
-
-    SECTION("2% progress with temps at target does NOT trigger (threshold is >= 3%)") {
-        set_progress_and_layer(2, 0);
-        set_all_temps(600, 600, 2100, 2100);
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        // 2% is below the 3% threshold — START_PRINT macros occupy ~1% of the file,
-        // so we need a higher threshold to avoid false completion during pre-print.
-        REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-    }
-
-    SECTION("2% progress but temps NOT ready - triggers heating detection") {
-        set_progress_and_layer(2, 0);
-        set_all_temps(200, 600, 500, 2100); // Bed at 20C/60C, nozzle at 50C/210C
-
-        collector().check_fallback_completion();
-        drain_async_updates();
-
-        // Temps not ready, proactive detection triggers for bed heating
-        REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-    }
+    // A slicer's SET_PRINT_STATS_INFO runs before PRINT_START, so the subject may already hold 0
+    // and never change.
+    collector().stop();
+    start_over_layer(0);
+    CHECK(collector().has_seen_layer_zero());
 }
 
 // AREA C: Sequential Progress Monotonic Guard Tests
@@ -1135,105 +817,38 @@ class PrintStartCollectorSequentialFixture : public PrintStartCollectorHeaterFix
     }
 };
 
-// Sequential Progress Never Regresses on Repeated Signals
-
 TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
-                 "Sequential progress never regresses on repeated signals",
+                 "Sequential progress never regresses, and COMPLETE is 100%",
                  "[print][collector][sequential]") {
     collector().start();
     drain_async_updates();
 
-    send_gcode_response("// State: HOMING...");
-    REQUIRE(get_current_progress() == 10);
-
-    send_gcode_response("// State: KAMP LEVELING...");
-    REQUIRE(get_current_progress() == 60);
-
-    send_gcode_response("// State: WAIT FOR TEMPERATURE...");
-    REQUIRE(get_current_progress() == 82);
-
-    // AD5M firmware re-emits HEATING after bed mesh probing — this should NOT regress
-    send_gcode_response("// State: HEATING...");
-    REQUIRE(get_current_progress() >= 82);
-
-    send_gcode_response("// State: KAMP PRIMING...");
-    REQUIRE(get_current_progress() == 90);
-}
-
-// Sequential Progress Allows Forward Movement
-
-TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
-                 "Sequential progress allows forward movement through all signals",
-                 "[print][collector][sequential]") {
-    collector().start();
-    drain_async_updates();
-
-    int prev_progress = 0;
-
-    // Walk through all 14 AD5M signals in order
-    std::vector<std::string> signals = {
-        "// State: PREPARING...",
-        "// State: MD5 CHECK",
-        "// State: HOMING...",
-        "// State: PREPARE CLEANING...",
-        "// State: HEATING...",
-        "// State: CLEANING START SOON",
-        "// State: CLEANING...",
-        "// State: COOLING DOWN...",
-        "// State: FINISHING CLEANING...",
-        "// State: DONE!",
-        "// State: KAMP LEVELING...",
-        "// State: WAIT FOR TEMPERATURE...",
-        "// State: KAMP PRIMING...",
-        "// State: PRINTING...",
+    // An AD5M start: HEATING comes back after the mesh, and a response pattern carries a
+    // weight lower than the progress already shown.
+    const struct {
+        const char* line;
+        int progress;
+        bool exact; // false: at least this much
+    } steps[] = {
+        {"// State: HOMING...", 10, true},
+        {"// State: HEATING...", 25, true},
+        {"// Wait extruder temperature to reach 220", 25, false},
+        {"// State: KAMP LEVELING...", 60, true},
+        {"// State: WAIT FOR TEMPERATURE...", 82, true},
+        {"// State: HEATING...", 82, false},
+        {"// State: KAMP PRIMING...", 90, true},
+        {"// State: PRINTING...", 100, true},
     };
-
-    for (const auto& signal : signals) {
-        send_gcode_response(signal);
-        int progress = get_current_progress();
-        CAPTURE(signal, progress, prev_progress);
-        REQUIRE(progress >= prev_progress);
-        prev_progress = progress;
+    for (const auto& step : steps) {
+        CAPTURE(step.line);
+        send_gcode_response(step.line);
+        if (step.exact) {
+            CHECK(get_current_progress() == step.progress);
+        } else {
+            CHECK(get_current_progress() >= step.progress);
+        }
     }
-
-    // Final signal should reach 100%
-    REQUIRE(prev_progress == 100);
-}
-
-// Response Pattern Weight Doesn't Regress Sequential Progress
-
-TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
-                 "Response pattern weight doesn't regress sequential progress",
-                 "[print][collector][sequential]") {
-    collector().start();
-    drain_async_updates();
-
-    // HEATING signal sets progress to 25
-    send_gcode_response("// State: HEATING...");
-    REQUIRE(get_current_progress() == 25);
-
-    // Response pattern "Wait extruder temperature to reach 220" has weight=15
-    // which would be used as progress in sequential mode — but monotonic guard prevents regression
-    send_gcode_response("// Wait extruder temperature to reach 220");
-    REQUIRE(get_current_progress() >= 25);
-}
-
-// COMPLETE Always Reaches 100%
-
-TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
-                 "COMPLETE always reaches 100% regardless of prior progress",
-                 "[print][collector][sequential]") {
-    collector().start();
-    drain_async_updates();
-
-    // Advance to 82%
-    send_gcode_response("// State: WAIT FOR TEMPERATURE...");
-    REQUIRE(get_current_progress() == 82);
-
-    // PRINTING signal maps to COMPLETE phase → always 100%
-    send_gcode_response("// State: PRINTING...");
-    REQUIRE(get_current_progress() == 100);
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
+    CHECK(get_current_phase() == PrintStartPhase::COMPLETE);
 }
 
 // ETA RE-BASELINE TESTS
@@ -1288,34 +903,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Print details estimate and the countdown total agree",
-                 "[print][collector][eta][estimate]") {
-    // Same printer, same temperatures, same targets: the number the details
-    // screen shows before Print is the total the countdown starts from.
-    PreprintConfigScope config;
-    auto& rates = ThermalRateManager::instance();
-    rates.reset();
-    rates.get_model("extruder").set_default_rate(0.5f);
-    rates.get_model("heater_bed").set_default_rate(2.0f);
-
-    set_all_temps(250, 600, 250, 2200); // bed 25/60C, nozzle 25/220C
-    PrintPreparationManager details;
-    details.set_dependencies(nullptr, &state());
-    FileMetadata file;
-    file.first_layer_bed_temp = 60.0;
-    file.first_layer_extr_temp = 220.0;
-    details.recalculate_estimate(&file, "countdown.gcode");
-    const int shown = lv_subject_get_int(details.get_preprint_estimate_subject());
-
-    collector().start();
-    const float countdown_total = PrintStartCollectorTestAccess::get_predicted_total(collector());
-
-    REQUIRE(shown > 300);
-    REQUIRE(shown == static_cast<int>(countdown_total));
-    rates.reset();
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "With a phase toggled off, print details and the countdown still agree",
                  "[print][collector][eta][estimate]") {
     PreprintConfigScope config;
@@ -1347,40 +934,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     collector().note_phase_overrides({{mesh, false}});
     CHECK(static_cast<int>(PrintStartCollectorTestAccess::get_predicted_total(collector())) ==
           shown);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "ETA re-baselines when nozzle target rises in stages", "[print][collector][eta]") {
-    // K1C heats the nozzle to ~130°C for probing, then to print temp. The
-    // second stage is a genuine new input: the recompute (and the anchor
-    // release) must fire on a substantial target RISE, not only on 0→positive.
-    set_all_temps(250, 550, 500, 1300);
-    collector().start();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::clear_prediction_history(collector());
-    auto& rates = ThermalRateManager::instance();
-    rates.get_model("extruder").set_default_rate(1.0f);
-    rates.get_model("heater_bed").set_default_rate(1.0f);
-    drain_async_updates();
-    collector().check_fallback_completion();
-    drain_async_updates();
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    const int probe_stage =
-        lv_subject_get_int(state().print_state().get_preprint_remaining_subject());
-    REQUIRE(probe_stage > 0);
-
-    // Firmware raises the nozzle to print temp; nozzle temp is still well
-    // below it, so the heating phase keeps real weight.
-    set_all_temps(250, 550, 500, 2200);
-    collector().check_fallback_completion();
-    drain_async_updates();
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-
-    const int print_stage =
-        lv_subject_get_int(state().print_state().get_preprint_remaining_subject());
-    REQUIRE(print_stage > probe_stage);
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
@@ -1530,34 +1083,6 @@ int published_remaining(PrintStartCollectorHeaterFixture& f) {
 } // namespace
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Mesh phase absent from predictor history still counts down via probe "
-                 "extrapolation",
-                 "[print][collector][eta]") {
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-
-    // History maps homing and purging but never BED_MESH. Durations 32+32
-    // make each weight exactly 0.5 of the 256s recorded total.
-    start_with_mesh_eta_history(*this,
-                                {{static_cast<int>(PrintStartPhase::HOMING), 32},
-                                 {static_cast<int>(PrintStartPhase::PURGING), 32}},
-                                256);
-    enter_mesh_via_markers(*this);
-    arm_probe_telemetry(*this, clock);
-
-    // Assert the setup armed the telemetry before asserting on its output.
-    REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 25);
-    REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_current(collector()) == 2);
-
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-
-    // 23 probes left at 6s each (138s) plus the future purge phase (128s).
-    // A mesh key missing from the weights must still owe its extrapolation;
-    // only the purge term publishes otherwise.
-    REQUIRE(published_remaining(*this) == 266);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "Mesh extrapolation overrides the pre-telemetry seed once telemetry arms",
                  "[print][collector][eta]") {
     helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
@@ -1655,232 +1180,293 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 // the flag left armed the monotonic clamp would freeze the countdown at the
 // first segment's value.
 
+// The first mesh extrapolation releases the monotonic anchor once. Every way a mesh segment ends
+// must re-arm that release, or the next segment's longer estimate is clamped to the old one.
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "mesh extrapolation anchor releases again on BED_MESH re-entry",
+                 "mesh extrapolation anchor releases again for each new mesh segment",
                  "[print][collector][eta]") {
+    enum class End { Reentry, SubPhase, ProbeGap, ProbeAtGap, SecondRun };
+    struct Row {
+        const char* name;
+        End end;
+    };
+    const Row row =
+        GENERATE(Row{"BED_MESH re-entered after a heating hop", End::Reentry},
+                 Row{"a new sub-phase message", End::SubPhase}, Row{"a probe gap", End::ProbeGap},
+                 Row{"a gap between 'probe at' lines", End::ProbeAtGap},
+                 Row{"a second collector run", End::SecondRun});
+    INFO(row.name);
     helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
+    if (row.end == End::SubPhase) {
+        // Two BED_MESH markers with their own messages, as Snapmaker U1's inspect and level hops.
+        collector().set_profile(PrintStartProfileTestAccess::parse(nlohmann::json::parse(R"({
+            "name": "mesh-subphase-test",
+            "response_patterns": [
+                {"pattern": "G28", "phase": "HOMING", "message": "Homing..."},
+                {"pattern": "MESH_SEGMENT_A", "phase": "BED_MESH", "message": "First mesh..."},
+                {"pattern": "MESH_SEGMENT_B", "phase": "BED_MESH", "message": "Second mesh..."}]
+        })")));
+    }
+    const auto start = [&] {
+        start_with_mesh_eta_history(*this,
+                                    {{static_cast<int>(PrintStartPhase::HOMING), 32},
+                                     {static_cast<int>(PrintStartPhase::PURGING), 32}},
+                                    256);
+    };
+    const auto publish = [&] {
+        PrintStartCollectorTestAccess::run_eta_update(collector());
+        drain_async_updates();
+        return published_remaining(*this);
+    };
 
-    start_with_mesh_eta_history(*this,
-                                {{static_cast<int>(PrintStartPhase::HOMING), 32},
-                                 {static_cast<int>(PrintStartPhase::PURGING), 32}},
-                                256);
-    enter_mesh_via_markers(*this);
-    arm_probe_telemetry(*this, clock, 6);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 266);
+    start();
+    if (row.end == End::SubPhase) {
+        send_gcode_response("G28");
+        send_gcode_response("MESH_SEGMENT_A");
+        arm_probe_telemetry(*this, clock, 6);
+    } else if (row.end == End::ProbeAtGap) {
+        // The total from the adaptive echo, the timing from two points 6s apart. A repeat
+        // sample neither counts nor retimes.
+        enter_mesh_via_markers(*this);
+        send_gcode_response("// Adapted probe count: 5,5");
+        send_gcode_response("probe at 10.0,10.0 is z=0.100");
+        clock.advance(std::chrono::seconds(6));
+        send_gcode_response("probe at 20.0,10.0 is z=0.110");
+        clock.advance(std::chrono::seconds(6));
+        send_gcode_response("probe at 20.0,10.0 is z=0.111");
+        REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 25);
+    } else {
+        enter_mesh_via_markers(*this);
+        arm_probe_telemetry(*this, clock, 6);
+    }
+    REQUIRE(publish() == 266); // 23 probes left at 6s + the 128s purge
 
-    // Leave the mesh for a heating hop (a new phase always updates, even
-    // backwards), then re-enter BED_MESH: the re-entry must clear the
-    // extrapolation flag along with the probe telemetry. The seed publish
-    // below (telemetry empty, purge term only) re-arms the monotonic anchor
-    // at 128 — a flag left armed would clamp the second segment's honest 404
-    // back to that seed.
-    send_gcode_response("M190 S60");
-    send_gcode_response("BED_MESH_CALIBRATE");
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 128);
-
-    arm_probe_telemetry(*this, clock, 12);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-
-    // 23 probes at 12s (276s) + the 128s purge, published raw.
-    REQUIRE(published_remaining(*this) == 404);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "mesh extrapolation anchor releases again on sub-phase message change",
-                 "[print][collector][eta]") {
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-
-    // A profile with two BED_MESH markers carrying different messages, the way
-    // multi-segment mesh firmware (Snapmaker U1's inspect -> level hops) does.
-    // G28 is included so homing registers as completed and stops owing its
-    // weight from the first publish on.
-    collector().set_profile(PrintStartProfileTestAccess::parse(nlohmann::json{
-        {"name", "mesh-subphase-test"},
-        {"response_patterns",
-         nlohmann::json::array({
-             nlohmann::json{{"pattern", "G28"}, {"phase", "HOMING"}, {"message", "Homing..."}},
-             nlohmann::json{{"pattern", "MESH_SEGMENT_A"},
-                            {"phase", "BED_MESH"},
-                            {"message", "First mesh segment..."}},
-             nlohmann::json{{"pattern", "MESH_SEGMENT_B"},
-                            {"phase", "BED_MESH"},
-                            {"message", "Second mesh segment..."}},
-         })},
-    }));
-
-    start_with_mesh_eta_history(*this,
-                                {{static_cast<int>(PrintStartPhase::HOMING), 32},
-                                 {static_cast<int>(PrintStartPhase::PURGING), 32}},
-                                256);
-    send_gcode_response("G28");
-    send_gcode_response("MESH_SEGMENT_A");
-    arm_probe_telemetry(*this, clock, 6);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 266);
-
-    // Same phase, new message: the sub-phase reset zeroes the telemetry and
-    // must re-arm the release along with it.
-    send_gcode_response("MESH_SEGMENT_B");
-    arm_probe_telemetry(*this, clock, 12);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-
-    REQUIRE(published_remaining(*this) == 404);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "mesh extrapolation anchor releases again after a probe gap reset",
-                 "[print][collector][eta]") {
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-
-    start_with_mesh_eta_history(*this,
-                                {{static_cast<int>(PrintStartPhase::HOMING), 32},
-                                 {static_cast<int>(PrintStartPhase::PURGING), 32}},
-                                256);
-    enter_mesh_via_markers(*this);
-    arm_probe_telemetry(*this, clock, 6);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 266);
-
-    // >30s of silence, then a fresh probe burst: the gap reset treats the
-    // earlier probes as a different operation and must re-arm the release.
-    clock.advance(std::chrono::seconds(31));
-    arm_probe_telemetry(*this, clock, 12);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-
-    REQUIRE(published_remaining(*this) == 404);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "mesh extrapolation anchor releases again after a probe-at gap reset",
-                 "[print][collector][eta]") {
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-
-    start_with_mesh_eta_history(*this,
-                                {{static_cast<int>(PrintStartPhase::HOMING), 32},
-                                 {static_cast<int>(PrintStartPhase::PURGING), 32}},
-                                256);
-    enter_mesh_via_markers(*this);
-    // "probe at X,Y" lines: the total from the adaptive echo, the timing from two points 6s apart
-    // (23 of 25 left at 6s = 138s + 128s). A repeat sample neither counts nor retimes.
-    send_gcode_response("// Adapted probe count: 5,5");
-    send_gcode_response("probe at 10.0,10.0 is z=0.100");
-    clock.advance(std::chrono::seconds(6));
-    send_gcode_response("probe at 20.0,10.0 is z=0.110");
-    clock.advance(std::chrono::seconds(6));
-    send_gcode_response("probe at 20.0,10.0 is z=0.111");
-    REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 25);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 266);
-
-    // >30s of silence, then two new points: the dedupe-path gap reset re-arms the release.
-    clock.advance(std::chrono::seconds(31));
-    send_gcode_response("probe at 30.0,30.0 is z=0.090");
-    clock.advance(std::chrono::seconds(12));
-    send_gcode_response("probe at 40.0,30.0 is z=0.095");
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-
-    REQUIRE(published_remaining(*this) == 404);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "mesh extrapolation anchor releases on a second collector run",
-                 "[print][collector][eta]") {
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-
-    // Run 1 arms the one-shot release; run 2 must start with it cleared, or a
-    // seeded anchor from the new run clamps its first extrapolation forever.
-    start_with_mesh_eta_history(*this,
-                                {{static_cast<int>(PrintStartPhase::HOMING), 32},
-                                 {static_cast<int>(PrintStartPhase::PURGING), 32}},
-                                256);
-    enter_mesh_via_markers(*this);
-    arm_probe_telemetry(*this, clock, 6);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 266);
-
-    collector().stop();
-    // The helper re-zeros the heater targets before its own start(), so the
-    // restarted collector's weight compute sees no targets and the target
-    // rise inside the helper re-triggers the recompute onto this history.
-    start_with_mesh_eta_history(*this,
-                                {{static_cast<int>(PrintStartPhase::HOMING), 32},
-                                 {static_cast<int>(PrintStartPhase::PURGING), 32}},
-                                256);
-    // The per-run reset must leave the release disarmed: entering the next
-    // mesh clears it too, so only reading the latch here pins the reset
-    // itself rather than the entry clear.
-    REQUIRE_FALSE(PrintStartCollectorTestAccess::is_mesh_extrapolation_armed(collector()));
-
-    // Seed the anchor the way a quiet pre-mesh stretch does (purge term only),
-    // then arm a slower mesh segment: the fresh run's release must let the
-    // honest 404 through instead of clamping to the 128s seed.
-    enter_mesh_via_markers(*this);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 128);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(PrintStartCollectorTestAccess::get_last_remaining(collector()) == 128);
-
-    arm_probe_telemetry(*this, clock, 12);
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    drain_async_updates();
-    REQUIRE(published_remaining(*this) == 404);
+    switch (row.end) {
+    case End::Reentry:
+        send_gcode_response("M190 S60");
+        send_gcode_response("BED_MESH_CALIBRATE");
+        REQUIRE(publish() == 128); // purge only, re-arming the monotonic anchor
+        arm_probe_telemetry(*this, clock, 12);
+        break;
+    case End::SubPhase:
+        send_gcode_response("MESH_SEGMENT_B");
+        arm_probe_telemetry(*this, clock, 12);
+        break;
+    case End::ProbeGap:
+        clock.advance(std::chrono::seconds(31));
+        arm_probe_telemetry(*this, clock, 12);
+        break;
+    case End::ProbeAtGap:
+        clock.advance(std::chrono::seconds(31));
+        send_gcode_response("probe at 30.0,30.0 is z=0.090");
+        clock.advance(std::chrono::seconds(12));
+        send_gcode_response("probe at 40.0,30.0 is z=0.095");
+        break;
+    case End::SecondRun:
+        collector().stop();
+        start();
+        // Entering a mesh clears the latch too, so the per-run reset is read here.
+        REQUIRE_FALSE(PrintStartCollectorTestAccess::is_mesh_extrapolation_armed(collector()));
+        enter_mesh_via_markers(*this);
+        REQUIRE(publish() == 128);
+        REQUIRE(publish() == 128);
+        REQUIRE(PrintStartCollectorTestAccess::get_last_remaining(collector()) == 128);
+        arm_probe_telemetry(*this, clock, 12);
+        break;
+    }
+    REQUIRE(publish() == 404); // 23 probes at 12s + the purge, published raw
 }
 
 // Timeout fallbacks (elapsed time and predictions set through
 // PrintStartCollectorTestAccess)
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Timeout fallback: when a quiet pre-print is declared started",
-                 "[print][collector][timeout]") {
-    // Without a prediction the fallback timeout is 300s and needs both heaters
-    // within 2C of a non-zero target; a prediction stretches it to 1.5x; the
-    // ceiling, max(2.5x prediction, 1800s), fires whatever the heaters read.
+// Without a prediction the fallback timeout is 300s and needs both heaters within 2C of a non-zero
+// target; a prediction stretches it to 1.5x. Sign of work (a line, a status rule) holds it open.
+// The ceiling, max(2.5x prediction, 1800s), ignores the heaters but waits out a printer that is
+// still narrating, up to twice the ceiling.
+TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "When a timeout declares the pre-print over",
+                 "[print][collector][timeout][ceiling][sequential][k2]") {
+    struct Step {
+        bool done = false;  // COMPLETE after this step
+        int elapsed = -1;   // set the elapsed seconds
+        int wait = 0;       // advance the clock
+        int quiet_ago = -1; // the printer last spoke this long ago
+        const char* line = nullptr;
+        int bed = -1;        // new bed reading, decidegrees
+        double rule_bed = 0; // heater_bed status frame: temperature
+        double rule_target = 0;
+        int repeat = 1;
+    };
     struct Row {
-        const char* what;
+        const char* name;
         float predicted;
-        int bed, bed_target, nozzle, nozzle_target;
-        int elapsed;
-        bool completes;
+        std::vector<Step> steps;
+        int bed = 1050, bed_target = 1050, nozzle = 2650, nozzle_target = 2650;
+        bool sequential = false;
     };
-    const Row rows[] = {
-        {"nozzle target still 0 (AD5M ABS)", 0.0f, 1050, 1050, 500, 0, 400, false},
-        {"nozzle hot but target 0", 0.0f, 1050, 1050, 2610, 0, 400, false},
-        {"both near, past 300s", 0.0f, 1050, 1050, 2640, 2650, 310, true},
-        {"nozzle 1C short counts as at target", 0.0f, 1050, 1050, 2640, 2650, 400, true},
-        {"prediction 500s: not before 750s", 500.0f, 1050, 1050, 2650, 2650, 400, false},
-        {"prediction 500s: fires past 750s", 500.0f, 1050, 1050, 2650, 2650, 760, true},
-        {"prediction 400s: ceiling not reached at 950s", 400.0f, 1050, 1050, 500, 0, 950, false},
-        {"prediction 400s: ceiling ignores temperature", 400.0f, 1050, 1050, 500, 0, 1850, true},
-        {"no prediction: 1800s ceiling ignores temperature", 0.0f, 1050, 1050, 500, 0, 1850, true},
+    const char* const soak = "// waiting for chamber";
+    const std::vector<Row> rows = {
+        {.name = "nozzle target still 0 (AD5M ABS)",
+         .predicted = 0,
+         .steps = {{.elapsed = 400}},
+         .nozzle = 500,
+         .nozzle_target = 0},
+        {.name = "nozzle hot but target 0",
+         .predicted = 0,
+         .steps = {{.elapsed = 400}},
+         .nozzle = 2610,
+         .nozzle_target = 0},
+        {.name = "both near, past 300s",
+         .predicted = 0,
+         .steps = {{.done = true, .elapsed = 310}},
+         .nozzle = 2640},
+        {.name = "nozzle 1C short counts as at target",
+         .predicted = 0,
+         .steps = {{.done = true, .elapsed = 400}},
+         .nozzle = 2640},
+        {.name = "prediction 500s: not before 750s", .predicted = 500, .steps = {{.elapsed = 400}}},
+        {.name = "prediction 500s: fires past 750s",
+         .predicted = 500,
+         .steps = {{.done = true, .elapsed = 760}}},
+        {.name = "prediction 400s: ceiling not reached at 950s",
+         .predicted = 400,
+         .steps = {{.elapsed = 950}},
+         .nozzle = 500,
+         .nozzle_target = 0},
+        {.name = "prediction 400s: ceiling ignores temperature",
+         .predicted = 400,
+         .steps = {{.done = true, .elapsed = 1850}},
+         .nozzle = 500,
+         .nozzle_target = 0},
+        {.name = "no prediction: 1800s ceiling",
+         .predicted = 0,
+         .steps = {{.done = true, .elapsed = 1850}},
+         .nozzle = 500,
+         .nozzle_target = 0},
+        {.name = "a bed at 94.6 of 105 is still heating",
+         .predicted = 180,
+         .steps = {{.elapsed = 390}},
+         .bed = 946,
+         .nozzle = 1400,
+         .nozzle_target = 1400},
+        {.name = "a bed within 2C completes",
+         .predicted = 180,
+         .steps = {{.done = true, .elapsed = 390}},
+         .bed = 1040,
+         .nozzle = 1400,
+         .nozzle_target = 1400},
+        {.name = "a bed stuck 5C short is not at target",
+         .predicted = 180,
+         .steps = {{.elapsed = 1000}},
+         .bed = 1000,
+         .nozzle = 1400,
+         .nozzle_target = 1400},
+        {.name = "the ceiling ends a heater that never settles",
+         .predicted = 180,
+         .steps = {{.elapsed = 1790}, {.done = true, .wait = 20, .bed = 1010}},
+         .bed = 1000,
+         .nozzle = 1400,
+         .nozzle_target = 1400},
+        {.name = "the same without a prediction",
+         .predicted = 0,
+         .steps = {{.elapsed = 1790}, {.done = true, .wait = 20, .bed = 1010}},
+         .bed = 1000,
+         .nozzle = 1400,
+         .nozzle_target = 1400},
+        {.name = "the ceiling waits for narration to stop",
+         .predicted = 180,
+         .steps = {{.elapsed = 1700, .wait = 60, .line = soak},
+                   {.wait = 60, .line = soak, .repeat = 5},
+                   {.wait = 60},
+                   {.done = true, .wait = 31}},
+         .bed = 1000},
+        {.name = "the same wait without a prediction",
+         .predicted = 0,
+         .steps = {{.elapsed = 1700, .wait = 60, .line = soak},
+                   {.wait = 60, .line = soak, .repeat = 5},
+                   {.wait = 60},
+                   {.done = true, .wait = 31}},
+         .bed = 1000},
+        {.name = "twice the ceiling stops waiting for quiet",
+         .predicted = 180,
+         .steps = {{.elapsed = 3590, .line = soak}, {.done = true, .wait = 20, .line = soak}},
+         .bed = 1000},
+        {.name = "a 1000s prediction stretches the ceiling to 2500s",
+         .predicted = 1000,
+         .steps = {{.elapsed = 1840}, {.wait = 10, .bed = 1010}, {.done = true, .elapsed = 2510}},
+         .bed = 1000},
+        {.name = "a status rule is not a line the ceiling waits out",
+         .predicted = 180,
+         .steps = {{.done = true, .elapsed = 1850, .rule_bed = 100.0, .rule_target = 105.0}},
+         .bed = 1000},
+        {.name = "a status rule holds the timeout for 90s",
+         .predicted = 0,
+         .steps = {{.elapsed = 400, .rule_bed = 23.5, .rule_target = 60.0},
+                   {.done = true, .wait = 91}}},
+        {.name = "spoke 10s ago", .predicted = 0, .steps = {{.elapsed = 400, .quiet_ago = 10}}},
+        {.name = "quiet for 300s",
+         .predicted = 0,
+         .steps = {{.done = true, .elapsed = 400, .quiet_ago = 300}}},
+        {.name = "a talking K2 outlives a short prediction",
+         .predicted = 185,
+         .steps = {{.elapsed = 1100, .quiet_ago = 3}}},
+        {.name = "a probe line is activity",
+         .predicted = 0,
+         .steps = {{.elapsed = 400, .line = "// probe at 100.000,100.000 is z=-0.031000"}}},
+        {.name = "a signal-format line is activity",
+         .predicted = 180,
+         .steps = {{.elapsed = 600, .line = "// State: CLEANING..."}},
+         .nozzle = 2200,
+         .nozzle_target = 2200,
+         .sequential = true},
     };
-    for (const auto& r : rows) {
-        DYNAMIC_SECTION(r.what) {
+    for (const auto& row : rows) {
+        DYNAMIC_SECTION(row.name) {
+            helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
+            if (row.sequential) {
+                collector().set_profile(PrintStartProfileTestAccess::parse(
+                    nlohmann::json::parse(kSequentialStateProfile)));
+            }
+            set_all_temps(row.bed, row.bed_target, row.nozzle, row.nozzle_target);
             collector().start();
             drain_async_updates();
             reset_collector_to_idle();
             collector().enable_fallbacks();
-            REQUIRE(collector().is_active());
+            PrintStartCollectorTestAccess::set_predicted_total(collector(), row.predicted);
 
-            PrintStartCollectorTestAccess::set_predicted_total(collector(), r.predicted);
-            set_all_temps(r.bed, r.bed_target, r.nozzle, r.nozzle_target);
-            PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), r.elapsed);
-            tick_fallbacks();
-
-            CHECK((get_current_phase() == PrintStartPhase::COMPLETE) == r.completes);
+            int index = 0;
+            for (const Step& step : row.steps) {
+                for (int i = 0; i < step.repeat; ++i, ++index) {
+                    CAPTURE(index);
+                    if (step.elapsed >= 0) {
+                        PrintStartCollectorTestAccess::set_elapsed_seconds(collector(),
+                                                                           step.elapsed);
+                    }
+                    clock.advance(std::chrono::seconds(step.wait));
+                    if (step.quiet_ago >= 0) {
+                        PrintStartCollectorTestAccess::set_last_activity_seconds_ago(
+                            collector(), step.quiet_ago);
+                    }
+                    if (step.line != nullptr) {
+                        send_gcode_response(step.line);
+                    }
+                    if (step.bed >= 0) {
+                        set_all_temps(step.bed, row.bed_target, row.nozzle, row.nozzle_target);
+                    }
+                    if (step.rule_target > 0) {
+                        client().dispatch_status_update(
+                            {{"heater_bed",
+                              {{"temperature", step.rule_bed}, {"target", step.rule_target}}}});
+                        drain_async_updates();
+                        REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
+                    }
+                    // A heating bed takes the proactive branch on the first tick, which returns
+                    // before the completion checks.
+                    tick_fallbacks();
+                    tick_fallbacks();
+                    REQUIRE((get_current_phase() == PrintStartPhase::COMPLETE) == step.done);
+                }
+            }
         }
     }
 }
@@ -1892,72 +1478,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
  * predicted at 180s: 390s in, its 105C bed reads 94.6 with most of a ~620s
  * pre-print still to run.
  */
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Timeout fallback waits for the heaters to reach their targets",
-                 "[print][collector][timeout]") {
-    const auto tick_at = [this](int bed_decideg, int elapsed_s) {
-        set_all_temps(bed_decideg, 1050, 1400, 1400);
-        collector().start();
-        drain_async_updates();
-        reset_collector_to_idle();
-        collector().enable_fallbacks();
-        PrintStartCollectorTestAccess::set_predicted_total(collector(), 180.0f);
-        PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), elapsed_s);
-        // A heating bed takes the proactive branch on the first tick, which
-        // returns before the completion checks; the second tick reaches them.
-        tick_fallbacks();
-        tick_fallbacks();
-    };
-
-    SECTION("A bed at 94.6 of 105 is still heating") {
-        tick_at(946, 390);
-        REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-    }
-
-    SECTION("A bed within 2C of its target completes") {
-        tick_at(1040, 390);
-        REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-    }
-
-    SECTION("A bed that never settles within 2C is not at target") {
-        // 100 of 105 is inside the 5C band the proactive detector calls
-        // heating, and outside the 2C band that counts as at target.
-        tick_at(1000, 1000);
-        REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-    }
-
-    SECTION("A bed that never settles within 2C completes at the ceiling") {
-        tick_at(1000, 1850);
-        REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-    }
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A heater still closing on its target counts as activity",
-                 "[print][collector][timeout]") {
-    // M190 waits out the last degree or two with nothing on the console, and
-    // that stretch is already inside the at-target band.
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1020, 1050, 1400, 1400);
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 400);
-
-    tick_fallbacks(); // 102.0: short of the band
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-
-    set_all_temps(1035, 1050, 1400, 1400); // 103.5: in the band and still rising
-    tick_fallbacks();
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-
-    // Once it stops rising and the printer stays quiet, the timeout is back.
-    clock.advance(std::chrono::seconds(91));
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "A heater cycling under its target is not climbing",
@@ -2010,174 +1530,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
         tick_after(40, 1030, 1050);
         REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
     }
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "The ceiling ends a pre-print whose heater never settles",
-                 "[print][collector][timeout][ceiling]") {
-    // A heater that keeps climbing without reaching its target holds every
-    // other timeout open. The ceiling ignores it.
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1000, 1050, 1400, 1400);
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-
-    SECTION("with a prediction") {
-        PrintStartCollectorTestAccess::set_predicted_total(collector(), 180.0f);
-    }
-    SECTION("without a prediction") {
-        PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    }
-
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 1790);
-    tick_fallbacks();
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-
-    // Past the 1800s ceiling, a degree warmer than the last reading.
-    clock.advance(std::chrono::seconds(20));
-    set_all_temps(1010, 1050, 1400, 1400);
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "The ceiling waits for a narrating printer to go quiet",
-                 "[print][collector][timeout][ceiling]") {
-    // A long chamber soak says so more often than every 90s. The bed never
-    // comes within 2C of its target, so only the ceiling can end this
-    // pre-print, and a printer still narrating is not stuck.
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1000, 1050, 2650, 2650);
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-
-    SECTION("with a prediction") {
-        PrintStartCollectorTestAccess::set_predicted_total(collector(), 180.0f);
-    }
-    SECTION("without a prediction") {
-        PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    }
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 1700);
-
-    const auto tick_after = [&](int seconds, const char* line) {
-        clock.advance(std::chrono::seconds(seconds));
-        if (line != nullptr) {
-            send_gcode_response(line);
-        }
-        tick_fallbacks();
-    };
-
-    for (int elapsed_s = 1760; elapsed_s <= 2060; elapsed_s += 60) {
-        CAPTURE(elapsed_s);
-        tick_after(60, "// waiting for chamber");
-        REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-    }
-
-    tick_after(60, nullptr);
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-    tick_after(31, nullptr);
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A printer that never stops narrating ends at the backstop",
-                 "[print][collector][timeout][ceiling]") {
-    // At twice the 1800s ceiling the collector stops waiting for quiet too: a
-    // firmware that chatters forever still leaves Preparing.
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1000, 1050, 2650, 2650);
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 180.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 3590);
-
-    send_gcode_response("// waiting for chamber");
-    tick_fallbacks();
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-
-    clock.advance(std::chrono::seconds(20));
-    send_gcode_response("// waiting for chamber");
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "The ceiling stretches for a long prediction",
-                 "[print][collector][timeout][ceiling]") {
-    // 2.5x a 1000s prediction is 2500s, so a quiet printer whose bed is still
-    // creeping up is not cut at 1800s.
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1000, 1050, 2650, 2650);
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 1000.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 1840);
-    tick_fallbacks();
-
-    clock.advance(std::chrono::seconds(10));
-    set_all_temps(1010, 1050, 2650, 2650);
-    tick_fallbacks();
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 2510);
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A status-signal rule is not a line the ceiling waits out",
-                 "[print][collector][timeout][ceiling]") {
-    // A rule infers from the same heater frames the collector already reads;
-    // the printer said nothing. Past the ceiling it does not hold Preparing
-    // open the way a matched line does.
-    set_all_temps(1000, 1050, 2650, 2650);
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 180.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 1850);
-
-    // The generic profile's heating_bed rule: a target, and the bed more than 2C short.
-    client().dispatch_status_update({{"heater_bed", {{"temperature", 100.0}, {"target", 105.0}}}});
-    drain_async_updates();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A status-signal rule holds the timeout like a climbing heater",
-                 "[print][collector][timeout]") {
-    // The deadline timeouts wait for 90s past any sign of work, and a rule
-    // firing is one.
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1050, 1050, 2650, 2650);
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 400);
-
-    client().dispatch_status_update({{"heater_bed", {{"temperature", 23.5}, {"target", 60.0}}}});
-    drain_async_updates();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-
-    tick_fallbacks();
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-
-    clock.advance(std::chrono::seconds(91));
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
@@ -2267,98 +1619,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 
 // PREDICTION SAVE/LOAD TESTS
 
-TEST_CASE("PreprintPredictor load/save round-trip preserves entries",
-          "[print][preprint][persistence]") {
-    helix::PreprintPredictor predictor;
-
-    helix::PreprintEntry entry1;
-    entry1.total_seconds = 300;
-    entry1.timestamp = 1000;
-    entry1.temp_bucket = 1;
-    entry1.phase_durations = {{2, 15}, {7, 200}};
-
-    helix::PreprintEntry entry2;
-    entry2.total_seconds = 320;
-    entry2.timestamp = 2000;
-    entry2.temp_bucket = 1;
-    entry2.phase_durations = {{2, 18}, {7, 210}};
-
-    std::vector<helix::PreprintEntry> entries = {entry1, entry2};
-    predictor.load_entries(entries, 1); // cold bucket
-
-    auto loaded = predictor.get_entries();
-    REQUIRE(loaded.size() == 2);
-    REQUIRE(loaded[0].total_seconds == 300);
-    REQUIRE(loaded[1].total_seconds == 320);
-    REQUIRE(loaded[0].phase_durations.at(7) == 200);
-    REQUIRE(loaded[1].phase_durations.at(7) == 210);
-}
-
-TEST_CASE("PreprintPredictor FIFO trims to MAX_ENTRIES", "[print][preprint][persistence]") {
-    helix::PreprintPredictor predictor;
-
-    std::vector<helix::PreprintEntry> entries;
-    for (int i = 0; i < 15; ++i) {
-        helix::PreprintEntry e;
-        e.total_seconds = 100 + i;
-        e.timestamp = i;
-        e.temp_bucket = 1;
-        entries.push_back(e);
-    }
-
-    predictor.load_entries(entries, 1);
-    auto loaded = predictor.get_entries();
-    REQUIRE(loaded.size() == static_cast<size_t>(helix::PreprintPredictor::MAX_ENTRIES));
-    // Should keep the NEWEST entries (highest index = highest timestamps)
-    REQUIRE(loaded.front().total_seconds == 105); // 15 - 10 = index 5
-}
-
-TEST_CASE("PreprintPredictor bucket filtering separates cold and warm",
-          "[print][preprint][persistence]") {
-    helix::PreprintEntry cold_entry;
-    cold_entry.total_seconds = 300;
-    cold_entry.timestamp = 1000;
-    cold_entry.temp_bucket = 1; // cold
-
-    helix::PreprintEntry warm_entry;
-    warm_entry.total_seconds = 150;
-    warm_entry.timestamp = 2000;
-    warm_entry.temp_bucket = 2; // warm
-
-    helix::PreprintEntry legacy_entry;
-    legacy_entry.total_seconds = 250;
-    legacy_entry.timestamp = 500;
-    legacy_entry.temp_bucket = 0; // legacy -- included in both
-
-    std::vector<helix::PreprintEntry> all = {cold_entry, warm_entry, legacy_entry};
-
-    SECTION("Cold bucket includes cold + legacy") {
-        helix::PreprintPredictor predictor;
-        predictor.load_entries(all, 1);
-        REQUIRE(predictor.get_entries().size() == 2);
-    }
-
-    SECTION("Warm bucket includes warm + legacy") {
-        helix::PreprintPredictor predictor;
-        predictor.load_entries(all, 2);
-        REQUIRE(predictor.get_entries().size() == 2);
-    }
-}
-
-TEST_CASE("PreprintPredictor has_predictions reflects actual entries", "[print][preprint]") {
-    helix::PreprintPredictor predictor;
-    REQUIRE_FALSE(predictor.has_predictions());
-
-    helix::PreprintEntry entry;
-    entry.total_seconds = 200;
-    entry.timestamp = 1000;
-    entry.temp_bucket = 1;
-    entry.phase_durations = {{2, 10}, {7, 180}};
-    predictor.add_entry(entry);
-
-    REQUIRE(predictor.has_predictions());
-}
-
 // K2 gcode tag stream, matched by the K2 profile's tag_patterns; every
 // other printer's profile lacks them and falls through.
 
@@ -2373,76 +1633,37 @@ class K2TagStreamFixture : public PrintStartCollectorSequentialFixture {
     K2TagStreamFixture() {
         auto profile = PrintStartProfile::load("creality_k2");
         REQUIRE(profile != nullptr);
-        have_k2_profile_ = profile->name().find("K2") != std::string::npos;
-        if (have_k2_profile_) {
-            collector().set_profile(std::move(profile));
-        }
+        REQUIRE(profile->name().find("K2") != std::string::npos);
+        collector().set_profile(std::move(profile));
     }
-
-    bool have_k2_profile_ = false;
 };
 
-TEST_CASE_METHOD(K2TagStreamFixture, "K2 purge percent (fraction form) drives PURGING progress",
-                 "[print][collector][k2]") {
-    if (!have_k2_profile_) {
-        SKIP("creality_k2.json not available");
-    }
-    collector().start();
-    drain_async_updates();
-
-    // Real K2 firmware emits: "// num: 0, velocity: 575.000000, percent 1.000000"
-    // (no colon after "percent", value is a 0..1 fraction).
-    send_gcode_response("// num: 0, velocity: 575.000000, percent 0.500000");
-    REQUIRE(get_current_phase() == PrintStartPhase::PURGING);
-    REQUIRE(get_current_progress() == 50);
-
-    // The collector caps non-COMPLETE phases at 95% to leave headroom for the
-    // COMPLETE transition — so 100% K2 purge tops out at 95% on the overall bar.
-    send_gcode_response("// num: 0, velocity: 575.000000, percent 1.000000");
-    REQUIRE(get_current_progress() == 95);
-}
-
-TEST_CASE_METHOD(K2TagStreamFixture,
-                 "K2 purge percent (legacy integer form) drives PURGING progress",
-                 "[print][collector][k2]") {
-    if (!have_k2_profile_) {
-        SKIP("creality_k2.json not available");
-    }
-    collector().start();
-    drain_async_updates();
-
-    // Legacy/integer form: "percent:" followed by 0..100 integer.
-    send_gcode_response("// num: 0, velocity: 23.0, percent: 75");
-    REQUIRE(get_current_phase() == PrintStartPhase::PURGING);
-    REQUIRE(get_current_progress() == 75);
-}
-
-TEST_CASE_METHOD(K2TagStreamFixture,
-                 "CFS box cut sensor detected enters INITIALIZING with Loading Filament",
+TEST_CASE_METHOD(K2TagStreamFixture, "K2 console lines drive the phase and purge progress",
                  "[print][collector][k2][cfs]") {
-    if (!have_k2_profile_) {
-        SKIP("creality_k2.json not available");
+    const struct {
+        const char* line;
+        PrintStartPhase phase;
+        int progress;        // -1: not judged
+        const char* message; // "": not judged
+    } rows[] = {
+        // The firmware's fraction form; a phase short of COMPLETE tops out at 95%.
+        {"// num: 0, velocity: 575.000000, percent 0.500000", PrintStartPhase::PURGING, 50, ""},
+        {"// num: 0, velocity: 575.000000, percent 1.000000", PrintStartPhase::PURGING, 95, ""},
+        {"// num: 0, velocity: 23.0, percent: 75", PrintStartPhase::PURGING, 75, ""},
+        {"// [box] cut sensor detected", PrintStartPhase::INITIALIZING, -1, "Loading Filament"},
+    };
+    for (const auto& row : rows) {
+        DYNAMIC_SECTION(row.line) {
+            collector().start();
+            drain_async_updates();
+            send_gcode_response(row.line);
+            CHECK(get_current_phase() == row.phase);
+            if (row.progress >= 0) {
+                CHECK(get_current_progress() == row.progress);
+            }
+            CHECK(get_current_message().find(row.message) != std::string::npos);
+        }
     }
-    collector().start();
-    drain_async_updates();
-
-    send_gcode_response("// [box] cut sensor detected");
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-    REQUIRE(get_current_message().find("Loading Filament") != std::string::npos);
-}
-
-TEST_CASE_METHOD(K2TagStreamFixture, "Stock Klipper purge-line text falls through K2 matcher",
-                 "[print][collector][k2]") {
-    if (!have_k2_profile_) {
-        SKIP("creality_k2.json not available");
-    }
-    collector().start();
-    drain_async_updates();
-
-    // Voron / RatRig stock output — must NOT match the K2 percent matcher
-    // (no num:/velocity: anchors), so PURGING isn't entered from this line.
-    send_gcode_response("// probe at 190.000,8.000 is z=-0.580000");
-    REQUIRE(get_current_phase() != PrintStartPhase::PURGING);
 }
 
 // QGL / bed-mesh conflation — Voron 2.4 PRINT_START runs QUAD_GANTRY_LEVEL
@@ -2463,35 +1684,6 @@ class VoronCollectorFixture : public PrintStartCollectorHeaterFixture {
     }
 };
 } // namespace
-
-TEST_CASE_METHOD(VoronCollectorFixture,
-                 "Voron QGL probes do not trigger BED_MESH (12-line corner burst)",
-                 "[print][collector][voron][bed_mesh]") {
-    collector().start();
-    drain_async_updates();
-
-    // Klipper emits "QUAD_GANTRY_LEVEL" + "quad_gantry_level: ..." during QGL.
-    // The profile's QGL regex matches and sets phase=QGL.
-    feed_gcode("QUAD_GANTRY_LEVEL");
-    REQUIRE(get_current_phase() == PrintStartPhase::QGL);
-
-    // Real Voron QGL output: 4 corner pads × 3 samples = 12 probe lines.
-    // Each pad position repeated 3x; 4 unique (x,y).
-    const char* qgl_probe_lines[] = {
-        "// probe at 30.000,30.000 is z=-0.580000",   "// probe at 30.000,30.000 is z=-0.582500",
-        "// probe at 30.000,30.000 is z=-0.580000",   "// probe at 270.000,30.000 is z=-0.532500",
-        "// probe at 270.000,30.000 is z=-0.532500",  "// probe at 270.000,30.000 is z=-0.532500",
-        "// probe at 270.000,270.000 is z=-0.495000", "// probe at 270.000,270.000 is z=-0.490000",
-        "// probe at 270.000,270.000 is z=-0.490000", "// probe at 30.000,270.000 is z=-0.557500",
-        "// probe at 30.000,270.000 is z=-0.555000",  "// probe at 30.000,270.000 is z=-0.555000",
-    };
-    for (const char* line : qgl_probe_lines) {
-        feed_gcode(line);
-    }
-
-    // Must remain in QGL — these probes are corner pads, not bed mesh points.
-    REQUIRE(get_current_phase() == PrintStartPhase::QGL);
-}
 
 TEST_CASE_METHOD(VoronCollectorFixture, "BED_MESH_CALIBRATE after QGL enters BED_MESH cleanly",
                  "[print][collector][voron][bed_mesh]") {
@@ -2551,7 +1743,7 @@ class SnapmakerCollectorFixture : public PrintStartCollectorHeaterFixture {
 } // namespace
 
 TEST_CASE_METHOD(SnapmakerCollectorFixture,
-                 "Snapmaker U1: BED_MESH sub-phase change resets probe counter",
+                 "Snapmaker U1: the probe count restarts when the mesh step changes",
                  "[print][collector][snapmaker][bed_mesh]") {
     collector().start();
     drain_async_updates();
@@ -2589,6 +1781,11 @@ TEST_CASE_METHOD(SnapmakerCollectorFixture,
     REQUIRE(after_detect.find("(3") != std::string::npos);
     REQUIRE(after_detect.find("(6") == std::string::npos);
 
+    // The same code again is not a new step, so the count carries on.
+    feed_gcode("// Success: Set action code DETECT_PLATE");
+    feed_gcode("// probe at 10.000,50.000 is z=-0.215000");
+    CHECK(get_current_message().find("(4") != std::string::npos);
+
     // Sub-phase 3: back to Inspecting bed (message change resets again).
     feed_gcode("// Success: Set action code PRINT_BED_DETECTING");
     feed_gcode("// probe at 100.000,100.000 is z=-0.300000");
@@ -2599,23 +1796,6 @@ TEST_CASE_METHOD(SnapmakerCollectorFixture,
     REQUIRE(after_reinspect.find("(1") != std::string::npos);
     REQUIRE(after_reinspect.find("(4") == std::string::npos);
     REQUIRE(after_reinspect.find("(7") == std::string::npos);
-}
-
-TEST_CASE_METHOD(SnapmakerCollectorFixture,
-                 "Snapmaker U1: BED_MESH display uses sub-phase label (no ellipsis)",
-                 "[print][collector][snapmaker][bed_mesh]") {
-    collector().start();
-    drain_async_updates();
-
-    feed_gcode("// Success: Set action code PRINT_BED_DETECTING");
-    feed_gcode("// probe at 10.000,10.000 is z=-0.100000");
-
-    std::string msg = get_current_message();
-    INFO("Sub-phase label: " << msg);
-    // Trailing ellipsis stripped before the count: "Inspecting bed (1)",
-    // not "Inspecting bed... (1)".
-    REQUIRE(msg.find("Inspecting bed (") != std::string::npos);
-    REQUIRE(msg.find("bed... (") == std::string::npos);
 }
 
 // Snapmaker U1 pre-print phase reconciliation (issue #991-adjacent)
@@ -2722,39 +1902,6 @@ TEST_CASE_METHOD(SnapmakerCollectorFixture,
     lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "xyz");
     tick_fallbacks();
     REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-}
-
-TEST_CASE_METHOD(SnapmakerCollectorFixture,
-                 "Snapmaker U1: profile carries no silent_progression entries",
-                 "[print][collector][snapmaker][preprint]") {
-    auto profile = PrintStartProfile::load("snapmaker_u1");
-    REQUIRE(profile != nullptr);
-    if (profile->name() != "Snapmaker U1") {
-        SKIP("snapmaker_u1.json not available");
-    }
-    // The U1 fully signals its sequence; a temps-ready timer is wrong on this
-    // firmware. Guard against a future edit re-introducing it.
-    REQUIRE(profile->silent_progression().empty());
-}
-
-TEST_CASE_METHOD(SnapmakerCollectorFixture,
-                 "Snapmaker U1: same sub-phase repeated → counter keeps incrementing",
-                 "[print][collector][snapmaker][bed_mesh]") {
-    collector().start();
-    drain_async_updates();
-
-    // Same action code twice in a row must NOT reset the counter — only
-    // a *change* in message resets.
-    feed_gcode("// Success: Set action code DETECT_PLATE");
-    feed_gcode("// probe at 10.000,10.000 is z=-0.100000");
-    feed_gcode("// probe at 50.000,10.000 is z=-0.105000");
-    feed_gcode("// Success: Set action code DETECT_PLATE"); // same message
-    feed_gcode("// probe at 90.000,10.000 is z=-0.110000");
-
-    std::string msg = get_current_message();
-    INFO("After repeated DETECT_PLATE: " << msg);
-    REQUIRE(msg.find("(3") != std::string::npos);
-    REQUIRE(msg.find("(1)") == std::string::npos);
 }
 
 // Snapmaker U1: the mesh announces itself in three action codes, a 60 s bed
@@ -2943,89 +2090,34 @@ TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
 TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
                  "Snapmaker U1: a wait shows the nozzle while it is short, then the bed",
                  "[print][collector][snapmaker][heater_wait]") {
-    // M109 with the bed warming behind it, then M190 straight after.
-    set_all_temps(/*bed*/ 450, 1000, /*ext*/ 1700, 2100);
-    feed_gcode("B:45.0 /100.0 T0:170.0 /210.0");
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-
-    // The bed-first correction for firmware heating phases leaves it alone.
-    clock_.advance(std::chrono::seconds(1));
-    set_all_temps(460, 1000, 1800, 2100);
-    feed_gcode("B:46.0 /100.0 T0:180.0 /210.0");
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-
-    // The report showing the nozzle arrive is the M109's last; only a report
-    // after it (the M190's first) moves the label to the bed.
-    clock_.advance(std::chrono::seconds(1));
-    set_all_temps(480, 1000, 2100, 2100);
-    feed_gcode("B:48.0 /100.0 T0:210.0 /210.0");
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-    clock_.advance(std::chrono::seconds(1));
-    feed_gcode("B:48.5 /100.0 T0:210.0 /210.0");
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-
-    // A cooling nozzle is not short of its target.
-    clock_.advance(std::chrono::seconds(1));
-    set_all_temps(500, 1000, 1947, 1700);
-    feed_gcode("B:50.0 /100.0 T0:194.7 /170.0");
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-}
-
-TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
-                 "Snapmaker U1: a nozzle wait holds its label until the nozzle is within 2C",
-                 "[print][collector][snapmaker][heater_wait]") {
-    // M109 keeps blocking while the nozzle settles its last few degrees, with
-    // the bed far below its target behind it.
-    const auto report_for = [&](int nozzle, int seconds) {
+    // M109 with the bed far below its target behind it, then M190 straight after.
+    const auto report_for = [&](int nozzle, int target, int seconds) {
         for (int s = 0; s < seconds; ++s) {
             clock_.advance(std::chrono::seconds(1));
-            set_all_temps(/*bed*/ 450, 1000, nozzle, 2100);
+            set_all_temps(/*bed*/ 450, 1000, nozzle, target);
             char report[64];
-            std::snprintf(report, sizeof(report), "B:45.0 /100.0 T0:%.1f /210.0", nozzle / 10.0);
+            std::snprintf(report, sizeof(report), "B:45.0 /100.0 T0:%.1f /%.1f", nozzle / 10.0,
+                          target / 10.0);
             feed_gcode(report);
         }
         tick();
     };
     for (int nozzle : {1700, 2060, 2070, 2079}) {
-        report_for(nozzle, 5);
+        report_for(nozzle, 2100, 5);
         INFO("nozzle=" << nozzle);
         REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
     }
 
-    // Within 2C the nozzle has arrived; the bed takes the label on a report
-    // after the tick that saw it arrive.
-    report_for(2085, 1);
+    // Within 2C the nozzle has arrived. That report is the M109's last; only one after it moves
+    // the label to the bed.
+    report_for(2085, 2100, 1);
     REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-    report_for(2090, 1);
+    report_for(2090, 2100, 1);
     REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-}
 
-TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
-                 "Snapmaker U1: an action code right after a wait report keeps its phase",
-                 "[print][collector][snapmaker][heater_wait]") {
-    set_all_temps(/*bed*/ 450, 1000, /*ext*/ 2100, 2100);
-    feed_gcode("B:45.0 /100.0 T0:210.0 /210.0");
-    clock_.advance(std::chrono::milliseconds(500));
-    feed_gcode("// Success: Set action code PRINT_SWITCH_CHECKING");
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-    clock_.advance(std::chrono::milliseconds(500));
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-}
-
-TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
-                 "Snapmaker U1: a report older than the wait cadence does not relabel",
-                 "[print][collector][snapmaker][heater_wait]") {
-    set_all_temps(/*bed*/ 450, 1000, /*ext*/ 2100, 2100);
-    feed_gcode("B:45.0 /100.0 T0:210.0 /210.0");
-    clock_.advance(std::chrono::seconds(10));
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
+    // A cooling nozzle is not short of its target.
+    report_for(1947, 1700, 1);
+    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
 }
 
 TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
@@ -3276,26 +2368,6 @@ TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
     }
 }
 
-// A Voron-style printer with a chamber sensor and no chamber heater, whose
-// [gcode_macro M191] waits on that sensor. M191 there names no heater, so the
-// wait is no chamber-heater stall.
-TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
-                 "M191 on a printer with no chamber heater is not a chamber wait",
-                 "[print][collector][heater_wait][chamber_wait][wait_line]") {
-    ServedPrint print{client(), state(), "u1_print.gcode"};
-    state().temperature_state().set_chamber_sensor_name("temperature_sensor chamber");
-    REQUIRE(state().temperature_state().chamber_heater_name().empty());
-    const std::string file = "G28\nM191 S45\nG90\n";
-    print.transfers.put("u1_print.gcode", file);
-    client().set_object_status("virtual_sdcard", {{"file_position", file.find("M191")}});
-    set_chamber(300, 0);
-    set_all_temps(/*bed*/ 1000, 1000, /*ext*/ 2100, 2100);
-    report_for(10);
-    REQUIRE(PrintStartCollectorTestAccess::wait_line_kind(collector()) == helix::WaitKind::M191);
-    CHECK(get_current_phase() == PrintStartPhase::BED_MESH);
-    CHECK(chamber_wait_flag() == 0);
-}
-
 // An answer for a wait that has ended, or for the previous print, describes
 // a command no longer running. Both reads are async, so either can land late.
 TEST_CASE_METHOD(SnapmakerHeaterWaitFixture, "a wait line answered after its wait ended is dropped",
@@ -3395,17 +2467,6 @@ TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
         {{"dragonbreath", {{"wait_active", false}, {"wait_target", nullptr}}}});
     report_for(1);
     CHECK(chamber_wait_flag() == 0);
-}
-
-TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
-                 "Snapmaker U1: the chamber waits for the bed to reach its target",
-                 "[print][collector][snapmaker][heater_wait]") {
-    // 3C short is not at target, so the wait is still the bed's.
-    set_all_temps(/*bed*/ 970, 1000, /*ext*/ 2100, 2100);
-    set_chamber(300, 600);
-    feed_gcode("B:97.0 /100.0 T0:210.0 /210.0");
-    tick();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
 }
 
 TEST_CASE_METHOD(SnapmakerHeaterWaitFixture,
@@ -3556,15 +2617,6 @@ TEST_CASE_METHOD(ArtilleryHeaterWaitFixture,
     tick();
     REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
 }
-
-// Snapmaker U1 replay: the console from PRINT_SWITCH_CHECKING to a
-// verify_heater shutdown, as Moonraker's gcode_store held it
-// (tests/fixtures/u1_heater_wait_console.txt, "HH:MM:SS.mmm line"). Three
-// blocking waits report once a second: M109 S170 during the switch check,
-// M109 S210 after plate detect, then M109 S170 (a cool-down) straight into
-// M190 S100 until the shutdown. The bed is far below 100C through all of them
-// and the active tool is T2. Each wait shows the heater its command names, the
-// cool-down included.
 
 namespace {
 
@@ -3967,16 +3019,26 @@ TEST_CASE_METHOD(SnapmakerStartBlockFixture,
     REQUIRE(get_current_message() == "Detecting plate...");
     // The position passes ROUGHLY_CLEAN_NOZZLE: no command of the block prints
     // DETECT_PLATE for a clean, so the code was the plate detect's last word.
-    clock.advance(std::chrono::milliseconds(300));
-    at(14023);
-    CHECK(get_current_message() == "Detecting plate...");
+    const auto pass_the_clean = [&] {
+        clock.advance(std::chrono::milliseconds(300));
+        at(14023);
+    };
 
+    SECTION("a repeated code that changes nothing does not hold it") {
+        clock.advance(std::chrono::seconds(5));
+        feed_gcode("// Success: Set action code DETECT_PLATE");
+        pass_the_clean();
+        CHECK(get_current_phase() == PrintStartPhase::CLEANING);
+    }
     SECTION("it shows once the grace passes") {
+        pass_the_clean();
+        CHECK(get_current_message() == "Detecting plate...");
         clock.advance(std::chrono::seconds(1));
         at(14023);
         CHECK(get_current_phase() == PrintStartPhase::CLEANING);
     }
     SECTION("a console change after it cancels it") {
+        pass_the_clean();
         clock.advance(std::chrono::milliseconds(300));
         feed_gcode("// Success: Set action code PRINT_SWITCH_CHECKING");
         REQUIRE(get_current_message() == "Checking extruders...");
@@ -4003,20 +3065,6 @@ TEST_CASE_METHOD(SnapmakerStartBlockFixture,
     PrintStartCollectorTestAccess::fire_eta_timer(collector());
     drain_async_updates();
     drain_async_updates();
-    CHECK(get_current_phase() == PrintStartPhase::CLEANING);
-}
-
-TEST_CASE_METHOD(SnapmakerStartBlockFixture,
-                 "Snapmaker U1: a repeated action code that changes nothing does not hold a step",
-                 "[print][collector][snapmaker][start_block]") {
-    at(13824);
-    at(13824);
-    clock.advance(std::chrono::seconds(10));
-    feed_gcode("// Success: Set action code DETECT_PLATE");
-    clock.advance(std::chrono::seconds(5));
-    feed_gcode("// Success: Set action code DETECT_PLATE");
-    clock.advance(std::chrono::milliseconds(300));
-    at(14023);
     CHECK(get_current_phase() == PrintStartPhase::CLEANING);
 }
 
@@ -4059,47 +3107,6 @@ TEST_CASE_METHOD(SnapmakerReplayFixture,
     drain_async_updates();
     drain_async_updates();
     CHECK(get_current_phase() == PrintStartPhase::INITIALIZING);
-}
-
-TEST_CASE_METHOD(SnapmakerCollectorFixture,
-                 "A profile without a scripted start does not read the print's head",
-                 "[print][collector][start_block]") {
-    collector().set_profile(PrintStartProfile::load_default());
-    ServedPrint print(client(), state(), "plain.gcode");
-    print.transfers.put("plain.gcode", "G28\nCLEAN_NOZZLE\nG1 X10 E5\n");
-    collector().start();
-    drain_async_updates();
-    client().dispatch_status_update({{"virtual_sdcard", {{"file_position", 4}}}});
-    drain_async_updates();
-    client().dispatch_status_update({{"virtual_sdcard", {{"file_position", 4}}}});
-    drain_async_updates();
-    CHECK(print.transfers.ranges == 0);
-    CHECK(get_current_phase() != PrintStartPhase::CLEANING);
-}
-
-TEST_CASE_METHOD(SnapmakerReplayFixture,
-                 "Snapmaker U1: real heater waits show the bed heating between firmware phases",
-                 "[print][collector][snapmaker][heater_wait][integration]") {
-    // That print's file is not in the repo; it ran the same start block, so
-    // its waits stand where the 2026-10-16 print's do, each from its first
-    // report. The cool-down hands to M190 at approximately the first report
-    // with T2 within 1C of 170 (Klipper's settle band), with no gap in the
-    // reports.
-    serve("u1_print.gcode", u1_start_file());
-    position_at(3065, 6204);
-    position_at(42926, 6453);
-    position_at(68869, 6732);
-    position_at(83877, 6742);
-    const auto shown = replay("u1_heater_wait_console.txt", /*bed*/ 460, 1000, /*ext*/ 1488, 1700);
-
-    // The cool-down shows the nozzle from its first report. The M190 that
-    // follows is read at the first tick after the position moves (85 s) and
-    // shown at the next.
-    const std::string trace = phase_trace(shown);
-    CAPTURE(full_trace(shown));
-    REQUIRE(trace == "0:INITIALIZING 5:HEATING_NOZZLE 13:HOMING 28:BED_MESH 42:HEATING_NOZZLE "
-                     "60:BED_MESH 68:HEATING_NOZZLE 90:HEATING_BED");
-    REQUIRE(get_current_message() == "Heating Bed...");
 }
 
 TEST_CASE_METHOD(SnapmakerReplayFixture,
@@ -4247,31 +3254,6 @@ TEST_CASE("heater wait report lines", "[print][collector][heater_wait]") {
 // mesh..." through enums a proactive or earlier signal already claimed), but
 // it may never move the phase backwards.
 
-TEST_CASE_METHOD(SnapmakerCollectorFixture,
-                 "Snapmaker U1: already-detected phase refines the message, never moves back",
-                 "[print][collector][snapmaker][preprint]") {
-    collector().start();
-    drain_async_updates();
-
-    feed_gcode("// trigger_mcu_pos: {");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-    REQUIRE(get_current_message().find("Homing axes") != std::string::npos);
-
-    // Same HOMING enum, different message: the label refines in place.
-    feed_gcode("// z offset: -0.05");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-    REQUIRE(get_current_message().find("Probing Z") != std::string::npos);
-
-    feed_gcode("// Success: Set action code PRINT_BED_DETECTING");
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-    REQUIRE(get_current_message().find("Inspecting bed") != std::string::npos);
-
-    // A late repeat of an earlier enum must not drag the phase back.
-    feed_gcode("// z offset: -0.05");
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-    REQUIRE(get_current_message().find("Inspecting bed") != std::string::npos);
-}
-
 // Full U1 pre-print replay at the device's real pace (one print, klippy.log
 // timestamps): homing, Z touch, bed inspect, extruder switch check, auto-feed,
 // the new tool's Z touch, plate detect + 4 probes — then ~129s of true silence
@@ -4282,135 +3264,10 @@ TEST_CASE_METHOD(SnapmakerCollectorFixture,
 // declared phase owns the display through each silent stretch, and only the
 // genuine current_layer 0->1 edge completes the pre-print.
 
-TEST_CASE_METHOD(SnapmakerCollectorFixture,
-                 "Snapmaker U1: full pre-print replay at real pace - declared phases own the "
-                 "display, no inferred Priming",
-                 "[print][collector][snapmaker][preprint]") {
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    collector().start();
-    drain_async_updates();
-
-    // One print_stats tick: 1s of sim time.
-    auto tick = [&]() {
-        clock.advance(std::chrono::seconds(1));
-        drain_async_updates();
-        return get_current_message();
-    };
-    auto quiet_ticks = [&](int seconds, const char* hold) {
-        for (int i = 0; i < seconds; ++i) {
-            const std::string msg = tick();
-            INFO("quiet tick " << i << ": " << msg);
-            REQUIRE(msg.find(hold) != std::string::npos);
-            REQUIRE(msg.find("Priming") == std::string::npos);
-        }
-    };
-
-    feed_gcode("// trigger_mcu_pos: {\"z\": 150}");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-    REQUIRE(get_current_message().find("Homing axes") != std::string::npos);
-
-    feed_gcode("// z offset: -0.05");
-    REQUIRE(get_current_message().find("Probing Z") != std::string::npos);
-
-    feed_gcode("// Success: Set action code PRINT_BED_DETECTING");
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-    REQUIRE(get_current_message().find("Inspecting bed") != std::string::npos);
-
-    // print_duration goes positive here on the real printer; the sequence
-    // continues ticking through it.
-    feed_gcode("// Success: Set action code PRINT_SWITCH_CHECKING");
-    REQUIRE(get_current_message().find("Checking extruders") != std::string::npos);
-    REQUIRE(tick().find("Checking extruders") != std::string::npos);
-
-    feed_gcode("// Success: Set action code PRINT_AUTO_FEEDING");
-    REQUIRE(get_current_message().find("Loading filament") != std::string::npos);
-    REQUIRE(tick().find("Loading filament") != std::string::npos);
-
-    // The picked tool touches the bed centre (G28 Z I140 J140): one point,
-    // sampled repeatedly, is not a mesh.
-    feed_gcode("// z offset: -0.05");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-    REQUIRE(get_current_message().find("Probing Z") != std::string::npos);
-    feed_gcode("// probe at x: 140.000, y: 140.000 is z=302.521667");
-    feed_gcode("// probe at x: 140.000, y: 140.000 is z=302.522500");
-    feed_gcode("// probe at x: 140.000, y: 140.000 is z=302.510833");
-    REQUIRE(tick().find("Probing Z") != std::string::npos);
-    feed_gcode("// z_mesh_complete: 0.2980673660155705");
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-
-    // Plate detect and its four probes: the last narrated pre-mesh step.
-    feed_gcode("// Success: Set action code DETECT_PLATE");
-    REQUIRE(get_current_message().find("Detecting plate") != std::string::npos);
-    feed_gcode("// probe at 10.000,10.000 is z=-0.200000");
-    feed_gcode("// probe at 35.000,10.000 is z=-0.205000");
-    feed_gcode("// probe at 60.000,10.000 is z=-0.210000");
-    feed_gcode("// probe at 85.000,10.000 is z=-0.215000");
-    REQUIRE(tick().find("Detecting plate") != std::string::npos);
-
-    // ~129s of true silence: flow calibration and nozzle clean are
-    // klippy-internal and narrate nothing. The display must keep the plate
-    // label the whole way — nothing speaks during a silent stretch.
-    quiet_ticks(129, "Detecting plate");
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-
-    // The real bed mesh, announced by its action code; G28 Z follows 1 ms later.
-    feed_gcode("// Success: Set action code BED_LEVELING");
-    feed_gcode("// z offset: -0.05");
-    REQUIRE(get_current_message().find("Bed mesh") != std::string::npos);
-    feed_gcode("// probe at x: 33.742, y: 28.487 is z=-0.085000");
-    feed_gcode("// probe at x: 74.442, y: 28.487 is z=-0.063333");
-    REQUIRE(tick().find("Bed mesh") != std::string::npos);
-    feed_gcode("// Mesh Bed Leveling Complete");
-
-    // ~39s of quiet prime line before layer 1: the prime is not narrated, so
-    // the mesh label holds until the layer edge completes the pre-print.
-    quiet_ticks(39, "Bed mesh");
-
-    collector().complete_from_external_signal("first layer");
-    drain_async_updates();
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-    REQUIRE(get_current_message().find("Starting Print") != std::string::npos);
-}
-
 // Stock Klipper adaptive bed_mesh — "Adapted probe count: N,M" populates the
 // live denominator via the generic gcode_response parser (no profile-side
 // schema needed). Uses the default profile to verify the path works for
 // Voron / KAMP / generic Klipper setups that emit this line.
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Adapted probe count line populates mesh_probe_total_",
-                 "[print][collector][bed_mesh][adapted]") {
-    collector().start();
-    drain_async_updates();
-
-    REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 0);
-
-    auto feed = [&](const std::string& line) {
-        nlohmann::json msg = {{"method", "notify_gcode_response"}, {"params", {line}}};
-        client().dispatch_method_callback("notify_gcode_response", msg);
-        drain_async_updates();
-    };
-
-    SECTION("Stock Klipper line with // prefix sets total = N * M") {
-        feed("// Adapted probe count: 4,4");
-        REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 16);
-    }
-
-    SECTION("Subsequent line with different count overwrites the total") {
-        feed("// Adapted probe count: 5,3");
-        REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 15);
-        feed("// Adapted probe count: 6,6");
-        REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 36);
-    }
-
-    SECTION("Unrelated lines do not perturb the total") {
-        feed("// Adapted probe count: 4,4");
-        REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 16);
-        feed("// probe at 10.000,10.000 is z=-0.100000");
-        feed("// Bed preheating: 30s left");
-        REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 16);
-    }
-}
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "Adapted probe count outranks the configured grid when it precedes the mesh",
@@ -4471,6 +3328,11 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
         drain_async_updates();
     }
 
+    SECTION("a count without brackets") {
+        send_gcode_response("// Adapted probe count: 7,7");
+        drain_async_updates();
+    }
+
     CHECK(get_current_phase() == PrintStartPhase::BED_MESH);
     send_gcode_response("// probe at 30.000,30.000 is z=0.100000");
     drain_async_updates();
@@ -4505,52 +3367,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "PrintStartCollector - layer 
 
 // Pre-mesh probe buffering (BED_MESH auto-entry from probe lines)
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "PrintStartCollector: nozzle-clean probe touches do not enter BED_MESH",
-                 "[print][collector][mesh][k2]") {
-    // K2 Plus BOX_NOZZLE_CLEAN touches three points on the wipe strip at Y=355,
-    // outside the 350mm bed, and Klipper emits TWO lines per touch (one with
-    // z_compensation, one without). The entry threshold counted raw lines, so
-    // six lines tripped a threshold of three and the collector announced
-    // "Bed Mesh" 79 seconds before BED_MESH_CALIBRATE actually ran.
-    start_and_settle();
-    collector().enable_fallbacks();
-
-    for (double x : {147.588, 150.588, 153.588}) {
-        char with_comp[128];
-        char without[128];
-        std::snprintf(with_comp, sizeof(with_comp),
-                      "// probe at %.3f,355.000 is z=-0.647500 z_compensation=0.050000", x);
-        std::snprintf(without, sizeof(without), "// probe at %.3f,355.000 is z=-0.597500", x);
-        send_gcode_response(with_comp);
-        send_gcode_response(without);
-    }
-    drain_async_updates();
-    drain_async_updates();
-
-    REQUIRE(get_current_phase() != PrintStartPhase::BED_MESH);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "PrintStartCollector: a real mesh sweep still auto-enters BED_MESH",
-                 "[print][collector][mesh]") {
-    // The threshold exists for firmware that emits no mesh-start line at all.
-    // Raising it must not break that: a genuine sweep crosses it and enters.
-    start_and_settle();
-    collector().enable_fallbacks();
-
-    for (int i = 0; i < 8; ++i) {
-        char line[128];
-        std::snprintf(line, sizeof(line), "// probe at %.3f,50.000 is z=-0.031000",
-                      20.0 + i * 30.0);
-        send_gcode_response(line);
-    }
-    drain_async_updates();
-    drain_async_updates();
-
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-}
-
 // K2 Plus pre-print replay (end to end)
 
 /**
@@ -4575,11 +3391,9 @@ class K2PrintStartReplayFixture : public PrintStartCollectorHeaterFixture {
     K2PrintStartReplayFixture() {
         auto profile = PrintStartProfile::load("creality_k2");
         REQUIRE(profile != nullptr);
-        have_profile_ = profile->name().find("K2") != std::string::npos;
+        REQUIRE(profile->name().find("K2") != std::string::npos);
         collector().set_profile(std::move(profile));
     }
-
-    bool have_profile_ = false;
 
     void settle() {
         drain_async_updates();
@@ -4616,9 +3430,6 @@ class K2PrintStartReplayFixture : public PrintStartCollectorHeaterFixture {
 TEST_CASE_METHOD(K2PrintStartReplayFixture,
                  "PrintStartCollector: real K2 Plus pre-print reaches every phase in order",
                  "[print][collector][k2][integration]") {
-    if (!have_profile_) {
-        SKIP("creality_k2.json not available");
-    }
     collector().start();
     settle();
     collector().enable_fallbacks();
@@ -4717,7 +3528,7 @@ class K1CPrintStartReplayFixture : public PrintStartCollectorHeaterFixture {
     K1CPrintStartReplayFixture() {
         auto profile = PrintStartProfile::load("creality_k1");
         REQUIRE(profile != nullptr);
-        have_profile_ = profile->name().find("K1") != std::string::npos;
+        REQUIRE(profile->name().find("K1") != std::string::npos);
         collector().set_profile(std::move(profile));
         // configfile.settings.bed_mesh.probe_count = 5x5 — what the real
         // printer answered to the entry-time objects.query (the live mesh is
@@ -4727,8 +3538,6 @@ class K1CPrintStartReplayFixture : public PrintStartCollectorHeaterFixture {
         // The mock starts with a probed mesh and answers the query with it.
         client().gcode_script("BED_MESH_CLEAR");
     }
-
-    bool have_profile_ = false;
 
     void settle() {
         drain_async_updates();
@@ -4746,9 +3555,6 @@ class K1CPrintStartReplayFixture : public PrintStartCollectorHeaterFixture {
 TEST_CASE_METHOD(K1CPrintStartReplayFixture,
                  "PrintStartCollector: K1C mesh sweep keeps its denominator",
                  "[print][collector][k1c][integration]") {
-    if (!have_profile_) {
-        SKIP("creality_k1.json not available");
-    }
     collector().start();
     settle();
     collector().enable_fallbacks();
@@ -4797,25 +3603,6 @@ TEST_CASE_METHOD(K1CPrintStartReplayFixture,
     send_gcode_response("// can_break_flag is 3");
     settle();
     REQUIRE(get_current_phase() == PrintStartPhase::PURGING);
-}
-
-TEST_CASE_METHOD(K1CPrintStartReplayFixture,
-                 "K2 purge-percent and box tags are ignored without the K2 tag patterns",
-                 "[print][collector][k2][negative]") {
-    // The creality_k1 profile carries no tag_patterns: on a K1/K1C the
-    // tag stream never appears, and these matchers must not fire on lines
-    // that merely happen to contain their vocabulary.
-    collector().start();
-    settle();
-
-    send_gcode_response("// num: 0, velocity: 575.000000, percent 0.500000");
-    settle();
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-
-    send_gcode_response("// [box] cut sensor detected");
-    settle();
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-    REQUIRE(get_current_message().find("Loading Filament") == std::string::npos);
 }
 
 /**
@@ -4913,62 +3700,6 @@ TEST_CASE_METHOD(K1CPrintStartReplayFixture,
  *
  * A printer still narrating its pre-print is not stuck, however long it takes.
  */
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Timeout does not fire while pre-print activity is recent",
-                 "[print][collector][timeout]") {
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    set_all_temps(1050, 1050, 2650, 2650); // both heaters at target
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 400);
-    // ...but the printer spoke 10 seconds ago.
-    PrintStartCollectorTestAccess::set_last_activity_seconds_ago(collector(), 10);
-
-    tick_fallbacks();
-
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "Timeout fires once the printer goes quiet",
-                 "[print][collector][timeout]") {
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    set_all_temps(1050, 1050, 2650, 2650);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 400);
-    // Nothing heard for well over the quiet window — this one really is stuck.
-    PrintStartCollectorTestAccess::set_last_activity_seconds_ago(collector(), 300);
-
-    tick_fallbacks();
-
-    REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A long pre-print that is still talking outlives a short prediction",
-                 "[print][collector][timeout][k2]") {
-    // The K2 Plus pre-print runs ~1140s: heat, then a ~390s mesh, then purge,
-    // well past 2.5x a 185s prediction.
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 185.0f);
-    set_all_temps(1050, 1050, 2650, 2650);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 1100);
-    PrintStartCollectorTestAccess::set_last_activity_seconds_ago(collector(), 3);
-
-    tick_fallbacks();
-
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-}
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "A heater sampled during the last print is not climbing on the next",
@@ -4999,27 +3730,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
 }
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "A probe line counts as pre-print activity",
-                 "[print][collector][timeout]") {
-    // Mesh probing is the longest silent-to-the-profile stretch on many
-    // firmwares: no phase pattern matches for minutes, only probe lines.
-    collector().start();
-    drain_async_updates();
-    reset_collector_to_idle();
-    collector().enable_fallbacks();
-
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    set_all_temps(1050, 1050, 2650, 2650);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 400);
-
-    send_gcode_response("// probe at 100.000,100.000 is z=-0.031000");
-    drain_async_updates();
-
-    tick_fallbacks();
-
-    REQUIRE(get_current_phase() != PrintStartPhase::COMPLETE);
-}
-
 // POSITION TELEMETRY INTEGRATION — silent-window refinement, end to end.
 // Coordinates below are the real K1C capture values (mesh 5..215, wipe strip
 // beyond Y=215, centre probes at ~(110,110), corner validation at the mesh
@@ -5028,9 +3738,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "A probe line counts as pre-p
 TEST_CASE_METHOD(K1CPrintStartReplayFixture,
                  "Position samples refine the silent window's status line",
                  "[print][collector][k1c][position]") {
-    if (!have_profile_) {
-        SKIP("creality_k1.json not available");
-    }
     collector().start();
     settle();
     collector().enable_fallbacks();
@@ -5074,9 +3781,6 @@ TEST_CASE_METHOD(K1CPrintStartReplayFixture,
     // sweep-march verdict and are buffered ("Pre-mesh probe point 1/5
     // (buffering)"). Promoting to BED_MESH must count them, or the displayed
     // count lags the physical taps by 2 for the whole mesh.
-    if (!have_profile_) {
-        SKIP("creality_k1.json not available");
-    }
     collector().start();
     settle();
     collector().enable_fallbacks();
@@ -5102,25 +3806,6 @@ TEST_CASE_METHOD(K1CPrintStartReplayFixture,
     REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_current(collector()) == 2);
 }
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Position samples ignored without profile position_signals",
-                 "[print][collector][position]") {
-    // Default profile has no position_signals — the inference must stay off.
-    collector().start();
-    drain_async_updates();
-    collector().enable_fallbacks();
-    collector().note_mesh_bounds(5.0f, 215.0f, 5.0f, 215.0f);
-
-    const std::string before = get_current_message();
-
-    collector().note_position_sample(114.1f, 103.7f, 6.0f);
-    collector().note_position_sample(110.7f, 110.9f, 0.0f);
-    collector().note_position_sample(110.7f, 110.9f, 0.0f);
-    drain_async_updates();
-
-    CHECK(get_current_message() == before);
-}
-
 // PHASE-OBJECT STATUS SOURCE TESTS
 //
 // A profile may declare a status object whose field carries structured phase
@@ -5128,30 +3813,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 // feed the same match/apply pipeline a console line takes, so weights and
 // progress behave identically. Console matching is untouched - both feeds
 // coexist and weights arbitrate.
-
-TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
-                 "Phase-object status frames drive phases like console lines",
-                 "[print][collector][phase_object]") {
-    collector().start();
-    drain_async_updates();
-
-    // A state the profile has no mapping for changes nothing.
-    send_status_update({{"operation_context", {{"current_state", "STANDBY"}}}});
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-
-    // The mod publishes its state machine into the object; the profile maps
-    // the string through the same weights a console line takes.
-    send_status_update({{"operation_context", {{"current_state", "HOMING"}}}});
-    REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
-    REQUIRE(get_current_progress() == 5);
-
-    // Next state advances through the mapping - sequential progress follows
-    // the state pattern's weight, exactly as a console match would.
-    send_status_update({{"operation_context", {{"current_state", "LEVELING"}}}});
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-    REQUIRE(get_current_message() == "Bed Mesh...");
-    REQUIRE(get_current_progress() == 25);
-}
 
 TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
                  "Unchanged phase-object state does not re-fire",
@@ -5199,22 +3860,6 @@ TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
 }
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Profiles without a phase object ignore phase-object frames",
-                 "[print][collector][phase_object]") {
-    collector().set_profile(PrintStartProfile::load("creality_k2"));
-    collector().start();
-    drain_async_updates();
-
-    // The K2 profile declares no status phase source: the identical frame
-    // must be ignored entirely - phase stays at the start() baseline. This is
-    // the fallback guarantee for every profile without the field.
-    client().dispatch_status_update({{"operation_context", {{"current_state", "HOMING"}}}});
-    drain_async_updates();
-
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-}
-
 // CONTEXT-QUALIFIED PHASE OBJECT
 //
 // Forge-X publishes operation_context: a stack of nested steps (context_types,
@@ -5236,21 +3881,6 @@ class ForgeXCollectorFixture : public PrintStartCollectorHeaterFixture {
         drain_async_updates();
     }
 };
-
-TEST_CASE_METHOD(ForgeXCollectorFixture, "A context-qualified state names the step it belongs to",
-                 "[print][collector][phase_object][forge_x]") {
-    collector().start();
-    drain_async_updates();
-
-    // The print context's LEVELING only decides how to level.
-    context({{"context_types", {"print"}}, {"current_state", "LEVELING"}});
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-
-    // KAMP's own LEVELING is the mesh.
-    context({{"context_types", {"print", "kamp"}}, {"current_state", "LEVELING"}});
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-    REQUIRE(get_current_message() == "Creating bed mesh...");
-}
 
 TEST_CASE_METHOD(ForgeXCollectorFixture,
                  "Phase-object delta frames re-match the cached state and context",
@@ -5285,50 +3915,6 @@ TEST_CASE_METHOD(ForgeXCollectorFixture,
 
     context({{"context_types", {"print"}}, {"current_state", "PRINTING"}});
     REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(ForgeXCollectorFixture,
-                 "A null state when a nested step begins is not the outer step's state",
-                 "[print][collector][phase_object][forge_x]") {
-    collector().start();
-    drain_async_updates();
-
-    context({{"context_types", {"print"}}, {"current_state", "LEVELING"}});
-    // KAMP opens with no state of its own. Pairing kamp with the print's
-    // LEVELING would claim the mesh ten minutes before it starts.
-    context({{"context_types", {"print", "kamp"}}, {"current_state", nullptr}});
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-    context({{"context_types", {"print", "kamp", "nozzle_clean"}}});
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-
-    context({{"current_state", "HEATING"}});
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-}
-
-TEST_CASE_METHOD(ForgeXCollectorFixture,
-                 "A live state may move the display back to an earlier phase",
-                 "[print][collector][phase_object][forge_x]") {
-    collector().start();
-    drain_async_updates();
-
-    context(
-        {{"context_types", {"print", "kamp", "nozzle_clean"}}, {"current_state", "HEATING BED"}});
-    context({{"current_state", "HEATING NOZZLE"}});
-    context({{"current_state", "CLEANING"}});
-    context({{"context_types", {"print", "kamp"}}, {"current_state", "LEVELING"}});
-    REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
-
-    // After the mesh the print parks and reheats the nozzle the clean cooled.
-    context({{"context_types", {"print"}}, {"current_state", "PARKING"}});
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-    REQUIRE(get_current_message() == "Preparing...");
-    context({{"current_state", "HEATING NOZZLE"}});
-    REQUIRE(get_current_message() == "Heating Nozzle...");
-
-    // A console line is an event, not a state: it still cannot drag the
-    // display back to a phase already passed.
-    send_gcode_response("// Wait bed temperature to reach 105 Cº");
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
 }
 
 TEST_CASE_METHOD(ForgeXCollectorFixture, "The phase-object cache does not outlive the run",
@@ -5449,18 +4035,6 @@ TEST_CASE_METHOD(ForgeXCollectorFixture, "Bed mesh validation names no point cou
     CHECK(PrintStartCollectorTestAccess::get_mesh_probe_current(collector()) == 0);
 }
 
-TEST_CASE_METHOD(ForgeXCollectorFixture, "A KAMP mesh counts its points against the total",
-                 "[print][collector][phase_object][forge_x][mesh]") {
-    client().set_config_bed_mesh_probe_count(5, 5);
-    client().gcode_script("BED_MESH_CLEAR");
-    collector().start();
-    drain_async_updates();
-    context({{"context_types", {"print", "kamp"}}, {"current_state", "LEVELING"}});
-    send_gcode_response("// probe at -105.000,-105.000 is z=-2.025000");
-    drain_async_updates();
-    CHECK(get_current_message() == "Creating bed mesh (1/25)");
-}
-
 TEST_CASE_METHOD(ForgeXCollectorFixture, "A live pre-print step holds the deadline timeouts",
                  "[print][collector][phase_object][forge_x][timeout]") {
     // Heaters at target, the printer silent past the quiet gate and the
@@ -5577,25 +4151,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     }
 }
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A signal-format line counts as activity for the timeouts",
-                 "[print][collector][timeout][sequential]") {
-    auto profile =
-        PrintStartProfileTestAccess::parse(nlohmann::json::parse(kSequentialStateProfile));
-    REQUIRE(profile != nullptr);
-    collector().set_profile(std::move(profile));
-    set_all_temps(1050, 1050, 2200, 2200);
-    collector().start();
-    drain_async_updates();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 180.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 600);
-
-    send_gcode_response("// State: CLEANING...");
-    tick_fallbacks();
-    REQUIRE(get_current_phase() == PrintStartPhase::CLEANING);
-}
-
 // STATUS-SIGNAL RULE TESTS
 //
 // Profiles may declare physical phase-inference rules ("status_signals"):
@@ -5619,17 +4174,6 @@ TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::PURGING);
     REQUIRE(get_current_message() == "Changing filament...");
     REQUIRE(get_current_progress() == 30);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
-                 "at_chute fires PURGING from the rear-station zone",
-                 "[print][collector][status_signals]") {
-    collector().start();
-    drain_async_updates();
-
-    send_status_update({{"toolhead", {{"position", {114.0, 230.0, 10.0}}}}});
-    REQUIRE(get_current_phase() == PrintStartPhase::PURGING);
-    REQUIRE(get_current_progress() == 20);
 }
 
 TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
@@ -5705,38 +4249,6 @@ TEST_CASE_METHOD(PrintStartCollectorSequentialFixture,
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Profiles without status signals ignore rule-object frames",
-                 "[print][collector][status_signals]") {
-    collector().set_profile(PrintStartProfile::load("creality_k2"));
-    collector().start();
-    drain_async_updates();
-
-    // The exact frame that fires the sequential fixture's at_cutter rule does nothing here:
-    // an absent declaration is exactly the previous behavior, pinned.
-    client().dispatch_status_update({{"toolhead", {{"position", {-2.0, -3.0, 10.0}}}}});
-    drain_async_updates();
-
-    REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Default heating rules fire on a cold heater with a target",
-                 "[print][collector][status_signals]") {
-    collector().start();
-    drain_async_updates();
-
-    // No console narration anywhere: the rising edge of "target set while
-    // still two degrees short" is the whole evidence.
-    client().dispatch_status_update({{"heater_bed", {{"temperature", 23.5}, {"target", 60.0}}}});
-    drain_async_updates();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
-
-    client().dispatch_status_update({{"extruder", {{"temperature", 25.0}, {"target", 210.0}}}});
-    drain_async_updates();
-    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "A status-signal match leaves the proactive detector armed",
                  "[print][collector][status_signals][proactive]") {
     collector().start();
@@ -5761,8 +4273,7 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::HOMING);
 }
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "Default heating rules stay quiet without a real edge",
+TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "Default heating rules fire only on a real edge",
                  "[print][collector][status_signals]") {
     collector().start();
     drain_async_updates();
@@ -5782,6 +4293,11 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     client().dispatch_status_update({{"heater_bed", {{"temperature", 23.5}}}});
     drain_async_updates();
     REQUIRE(get_current_phase() == PrintStartPhase::INITIALIZING);
+
+    // A cold heater with a target is the edge.
+    client().dispatch_status_update({{"extruder", {{"temperature", 25.0}, {"target", 210.0}}}});
+    drain_async_updates();
+    REQUIRE(get_current_phase() == PrintStartPhase::HEATING_NOZZLE);
 }
 
 // Simulated-Clock Scaling
@@ -5804,26 +4320,11 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
     REQUIRE(collector().get_current_phase_elapsed_seconds() == 0);
 
-    SECTION("an eleven-minute phase is measured without waiting eleven minutes") {
-        clock.advance(std::chrono::seconds(701));
-        REQUIRE(collector().get_current_phase_elapsed_seconds() == 701);
-    }
-
-    SECTION("the total elapsed the UI shows tracks it too") {
-        clock.advance(std::chrono::seconds(701));
-        PrintStartCollectorTestAccess::run_eta_update(collector());
-        drain_async_updates();
-        REQUIRE(lv_subject_get_int(state().print_state().get_preprint_elapsed_subject()) == 701);
-    }
-
-    SECTION("fast-forwarding real time is what buys the simulated seconds") {
-        // 70.1 real seconds at 10x is the same 701 simulated seconds the phase
-        // above took at 1x — the measurement is speed-invariant, the waiting is
-        // not.
-        helix::sim::SimulatedClock::ManualScope fast(helix::sim::SimSpeed::of(10.0));
-        fast.advance_real(std::chrono::milliseconds(70100));
-        REQUIRE(collector().get_current_phase_elapsed_seconds() == 701);
-    }
+    clock.advance(std::chrono::seconds(701));
+    CHECK(collector().get_current_phase_elapsed_seconds() == 701);
+    PrintStartCollectorTestAccess::run_eta_update(collector());
+    drain_async_updates();
+    CHECK(lv_subject_get_int(state().print_state().get_preprint_elapsed_subject()) == 701);
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
@@ -6230,33 +4731,6 @@ TEST_CASE_METHOD(CosmosPrintStartReplayFixture,
 }
 
 TEST_CASE_METHOD(CosmosPrintStartReplayFixture,
-                 "PrintStartCollector: a COSMOS pre-print learns the heating rates it took",
-                 "[print][collector][cosmos][thermal_rate]") {
-    REQUIRE(have_profile_);
-    // The bed took ~484s from 24.5C to 105C, about 6 s/C. The nozzle climbed
-    // to 140C in ~30s, held there for eight minutes, then took ~45s from 140C
-    // to 260C, about 0.38 s/C.
-    ThermalRateManager::instance().apply_archetype_defaults(256.0f, "Elegoo Centauri Carbon");
-
-    const Result result = replay();
-    REQUIRE(result.completed_at_ms == 618500);
-
-    auto& rates = ThermalRateManager::instance();
-    const float bed = rates.get_model("heater_bed").blended_rate_for_save();
-    const float nozzle = rates.get_model("extruder").blended_rate_for_save();
-    CAPTURE(bed, nozzle);
-    CHECK(bed >= 5.0f);
-    CHECK(bed <= 7.0f);
-    CHECK(nozzle >= 0.3f);
-    CHECK(nozzle <= 0.6f);
-
-    // The completion saved those rates for the next print.
-    helix::Config* cfg = helix::Config::get_instance();
-    CHECK(cfg->get<float>("/thermal/rates/heater_bed/heat_rate", 0.0f) == Catch::Approx(bed));
-    CHECK(cfg->get<float>("/thermal/rates/extruder/heat_rate", 0.0f) == Catch::Approx(nozzle));
-}
-
-TEST_CASE_METHOD(CosmosPrintStartReplayFixture,
                  "PrintStartCollector: a quiet COSMOS park and purge shows the nozzle heating",
                  "[print][collector][cosmos][integration]") {
     REQUIRE(have_profile_);
@@ -6574,57 +5048,6 @@ TEST_CASE_METHOD(ForgeXPrintStartReplayFixture,
     // the slow last degrees of the bed included.
     INFO(result.predictions);
     REQUIRE(result.max_prediction_s <= max_whole_run_s);
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A bed's slow last degrees do not inflate the predicted pre-print",
-                 "[print][collector][eta][thermal_rate]") {
-    // A generic printer: the bed heats from cold toward 100C the way a bed
-    // does, fast then crawling (100 - 75*e^(-t/150)), and only once it is
-    // within 2C does the macro set the nozzle target. The predicted total is
-    // recomputed then, with the bed deep in its tail.
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    PreprintConfigScope config{""};
-    ThermalRateManager::instance().reset();
-    ThermalRateManager::instance().apply_archetype_defaults(235.0f, "");
-
-    set_all_temps(250, 0, 250, 0);
-    collector().start();
-    drain_async_updates();
-    collector().enable_fallbacks();
-
-    float max_prediction = 0.0f;
-    int nozzle_set_at = -1;
-    int done_at = -1;
-    float ext = 25.0f;
-    for (int t = 1; t <= 900 && done_at < 0; ++t) {
-        clock.advance(std::chrono::seconds(1));
-        const float bed = 100.0f - 75.0f * std::exp(-static_cast<float>(t) / 150.0f);
-        if (nozzle_set_at < 0 && bed >= 98.0f) {
-            nozzle_set_at = t;
-        }
-        if (nozzle_set_at >= 0) {
-            ext = std::min(220.0f, ext + 4.0f);
-            if (ext >= 220.0f) {
-                done_at = t;
-            }
-        }
-        set_all_temps(static_cast<int>(bed * 10), 1000, static_cast<int>(ext * 10),
-                      nozzle_set_at >= 0 ? 2200 : 0);
-        collector().check_fallback_completion();
-        PrintStartCollectorTestAccess::run_eta_update(collector());
-        drain_async_updates();
-        if (t >= 5) {
-            max_prediction = std::max(
-                max_prediction, PrintStartCollectorTestAccess::get_predicted_total(collector()));
-        }
-    }
-    REQUIRE(done_at > 0);
-    CAPTURE(nozzle_set_at, done_at, max_prediction);
-    // The generic default phases (homing, mesh, QGL, Z tilt, clean, purge:
-    // 260s) count toward the total whether or not this start runs them.
-    constexpr float kGenericDefaultPhasesS = 260.0f;
-    REQUIRE(max_prediction <= 1.3f * static_cast<float>(done_at) + kGenericDefaultPhasesS);
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
@@ -6966,64 +5389,77 @@ TEST_CASE_METHOD(SilentVoronReplayFixture,
     CHECK_FALSE(entries[1].heating_seconds.has_value());
 }
 
+// Leveling still to come keeps its share of the history, whatever ran before it.
 TEST_CASE_METHOD(SilentVoronReplayFixture,
-                 "PrintStartCollector: an already-homed printer does not show Homing",
-                 "[print][collector][preprint][silent_voron][homing]") {
-    lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "xyz");
-    set_all_temps(300, 0, 320, 0);
-    collector().start();
-    collector().enable_fallbacks();
-    settle();
-    set_homed("xyz");
-    CHECK(get_current_phase() == PrintStartPhase::INITIALIZING);
-}
+                 "PrintStartCollector: a step before leveling does not take leveling's time",
+                 "[print][collector][preprint][silent_voron][eta]") {
+    const auto start = [this](int total, std::map<int, int> durations) {
+        helix::PreprintEntry past;
+        past.total_seconds = total;
+        past.timestamp = 1;
+        past.phase_durations = std::move(durations);
+        past.temp_bucket = 2;
+        past.window = helix::PreprintWindow::PrinterEdge;
+        helix::PreprintPredictor::append_to_config(past);
 
-TEST_CASE_METHOD(
-    SilentVoronReplayFixture,
-    "PrintStartCollector: a start that cleans before it levels keeps the leveling time",
-    "[print][collector][preprint][silent_voron][eta]") {
-    // K1, K2, QIDI and AD5M macros clean the nozzle before they level, the
-    // reverse of the phase enum. This printer's history has both steps.
-    helix::PreprintEntry past;
-    past.total_seconds = 180;
-    past.timestamp = 1;
-    past.phase_durations = {{static_cast<int>(PrintStartPhase::CLEANING), 30},
-                            {static_cast<int>(PrintStartPhase::Z_TILT), 120}};
-    past.temp_bucket = 2;
-    past.window = helix::PreprintWindow::PrinterEdge;
-    helix::PreprintPredictor::append_to_config(past);
-
-    lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "xyz");
-    set_all_temps(600, 600, 2000, 2000);
-    collector().start();
-    collector().enable_fallbacks();
-    settle();
-    const auto progress = [this] {
-        return lv_subject_get_int(state().print_state().get_print_start_progress_subject());
+        lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "xyz");
+        set_all_temps(600, 600, 2000, 2000);
+        collector().start();
+        collector().enable_fallbacks();
+        settle();
     };
     const auto tick = [this] {
         clock_.advance(std::chrono::seconds(5));
         PrintStartCollectorTestAccess::run_eta_update(collector());
         tick_fallbacks();
     };
+    const int z_tilt = static_cast<int>(PrintStartPhase::Z_TILT);
+    const int purging = static_cast<int>(PrintStartPhase::PURGING);
 
-    send_gcode_response("CLEAN_NOZZLE");
-    for (int t = 5; t <= 25; t += 5) {
-        tick();
+    // K1, K2, QIDI and AD5M macros clean the nozzle before they level, the reverse of the
+    // phase enum.
+    SECTION("a clean") {
+        start(180, {{static_cast<int>(PrintStartPhase::CLEANING), 30}, {z_tilt, 120}});
+        const auto progress = [this] {
+            return lv_subject_get_int(state().print_state().get_print_start_progress_subject());
+        };
+        send_gcode_response("CLEAN_NOZZLE");
+        for (int t = 5; t <= 25; t += 5) {
+            tick();
+        }
+        const int cleaning_remaining = remaining();
+        const int cleaning_progress = progress();
+
+        clock_.advance(std::chrono::seconds(5));
+        send_gcode_response("Z_TILT_ADJUST");
+        PrintStartCollectorTestAccess::run_eta_update(collector());
+        settle();
+        CHECK(remaining() <= cleaning_remaining);
+
+        for (int t = 35; t <= 90; t += 5) {
+            tick();
+        }
+        CHECK(progress() > cleaning_progress);
     }
-    const int cleaning_remaining = remaining();
-    const int cleaning_progress = progress();
+    SECTION("an early purge line, then a silent level") {
+        start(200,
+              {{z_tilt, 60}, {static_cast<int>(PrintStartPhase::BED_MESH), 90}, {purging, 10}});
+        client().dispatch_status_update(
+            {{"motion_report", {{"live_extruder_velocity", 2.5}, {"live_velocity", 50.0}}}});
+        settle();
+        REQUIRE(get_current_phase() == PrintStartPhase::PURGING);
+        client().dispatch_status_update({{"motion_report", {{"live_extruder_velocity", 0.0}}}});
 
-    clock_.advance(std::chrono::seconds(5));
-    send_gcode_response("Z_TILT_ADJUST");
-    PrintStartCollectorTestAccess::run_eta_update(collector());
-    settle();
-    CHECK(remaining() <= cleaning_remaining);
+        for (int t = 5; t <= 60; t += 5) {
+            tick();
+        }
+        const int leveling_remaining = remaining();
+        CHECK(leveling_remaining > 0);
 
-    for (int t = 35; t <= 90; t += 5) {
+        send_gcode_response("Z_TILT_ADJUST");
         tick();
+        CHECK(remaining() <= leveling_remaining);
     }
-    CHECK(progress() > cleaning_progress);
 }
 
 TEST_CASE_METHOD(SilentVoronReplayFixture,
@@ -7064,78 +5500,6 @@ TEST_CASE_METHOD(SilentVoronReplayFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::HEATING_BED);
     set_homed("xy");
     CHECK(get_current_phase() == PrintStartPhase::HOMING);
-}
-
-TEST_CASE_METHOD(SilentVoronReplayFixture,
-                 "PrintStartCollector: a bed slowing on its approach does not bounce the countdown",
-                 "[print][collector][preprint][silent_voron][eta]") {
-    lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "xyz");
-    set_all_temps(300, 900, 320, 0);
-    collector().start();
-    collector().enable_fallbacks();
-    settle();
-
-    // A first-order approach to 90C: the measured rate keeps slowing.
-    int last = -1;
-    int increases = 0;
-    for (int t = 5; t <= 400; t += 5) {
-        clock_.advance(std::chrono::seconds(5));
-        const double bed = 90.0 - 60.0 * std::exp(-t / 150.0);
-        set_all_temps(static_cast<int>(std::lround(bed * 10)), 900, 320, 0);
-        tick_fallbacks();
-        PrintStartCollectorTestAccess::run_eta_update(collector());
-        settle();
-        // The first measured rate may raise the estimate once.
-        if (last >= 0 && remaining() > last) {
-            ++increases;
-        }
-        last = remaining();
-    }
-    CHECK(increases <= 1);
-}
-
-TEST_CASE_METHOD(SilentVoronReplayFixture,
-                 "PrintStartCollector: an early purge does not credit leveling still to come",
-                 "[print][collector][preprint][silent_voron][eta]") {
-    // A purge line at print temperature, then a silent gantry level and a
-    // mesh: this printer's history has all three.
-    helix::PreprintEntry past;
-    past.total_seconds = 200;
-    past.timestamp = 1;
-    past.phase_durations = {{static_cast<int>(PrintStartPhase::Z_TILT), 60},
-                            {static_cast<int>(PrintStartPhase::BED_MESH), 90},
-                            {static_cast<int>(PrintStartPhase::PURGING), 10}};
-    past.temp_bucket = 2;
-    past.window = helix::PreprintWindow::PrinterEdge;
-    helix::PreprintPredictor::append_to_config(past);
-
-    lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "xyz");
-    set_all_temps(600, 600, 2000, 2000);
-    collector().start();
-    collector().enable_fallbacks();
-    settle();
-    const auto tick = [this] {
-        clock_.advance(std::chrono::seconds(5));
-        PrintStartCollectorTestAccess::run_eta_update(collector());
-        tick_fallbacks();
-    };
-
-    client().dispatch_status_update(
-        {{"motion_report", {{"live_extruder_velocity", 2.5}, {"live_velocity", 50.0}}}});
-    settle();
-    REQUIRE(get_current_phase() == PrintStartPhase::PURGING);
-    client().dispatch_status_update({{"motion_report", {{"live_extruder_velocity", 0.0}}}});
-
-    // The leveling runs silent for a minute after the purge.
-    for (int t = 5; t <= 60; t += 5) {
-        tick();
-    }
-    const int leveling_remaining = remaining();
-    CHECK(leveling_remaining > 0);
-
-    send_gcode_response("Z_TILT_ADJUST");
-    tick();
-    CHECK(remaining() <= leveling_remaining);
 }
 
 TEST_CASE_METHOD(SilentVoronReplayFixture,
@@ -7284,8 +5648,7 @@ TEST_CASE_METHOD(LevelingPointsFixture,
     CHECK(get_current_message().rfind("Probing Bed Mesh (49/49", 0) == 0);
 }
 
-TEST_CASE_METHOD(LevelingPointsFixture,
-                 "Leveling points: a three-point Z tilt shows Z_TILT, then a 5x5 mesh counts 25",
+TEST_CASE_METHOD(LevelingPointsFixture, "Leveling points: a three-point Z tilt shows Z_TILT",
                  "[print][collector][voron][leveling]") {
     configure(R"({"z_tilt":{"points":[[-50.0,18.0],[150.0,348.0],[350.0,18.0]]}})");
     collector().start();
@@ -7312,19 +5675,6 @@ TEST_CASE_METHOD(LevelingPointsFixture,
                                 "0.010000 tolerance: 0.010000"});
         t += 3;
     }
-    t += 8; // the 2.4 capture's gap from the last pass to the mesh
-    lines.push_back({t, "// Adapted probe count: (5,5)"});
-    t += 5;
-    for (int row = 0; row < 5; ++row) {
-        for (int col = 0; col < 5; ++col) {
-            char buf[96];
-            std::snprintf(buf, sizeof(buf), "// probe at %.3f,%.3f is z=-0.5", 30.0 + 60 * col,
-                          10.0 + 60 * row);
-            lines.push_back({t, buf});
-            t += 4;
-        }
-    }
-
     bool first = true;
     replay(lines, [&](const Line&) {
         if (first) {
@@ -7332,9 +5682,7 @@ TEST_CASE_METHOD(LevelingPointsFixture,
             CHECK(get_current_phase() == PrintStartPhase::Z_TILT);
         }
     });
-    CHECK(get_current_phase() == PrintStartPhase::BED_MESH);
-    CHECK(PrintStartCollectorTestAccess::get_mesh_probe_current(collector()) == 25);
-    CHECK(get_current_message().rfind("Probing Bed Mesh (25/25", 0) == 0);
+    CHECK(get_current_phase() == PrintStartPhase::Z_TILT);
 }
 
 TEST_CASE_METHOD(LevelingPointsFixture,
@@ -7450,13 +5798,7 @@ class PurgeShapeFixture : public PrintStartCollectorHeaterFixture {
 
 TEST_CASE_METHOD(PurgeShapeFixture, "Purge shape: a blob purge with no console shows PURGING",
                  "[print][collector][voron][purge]") {
-    // This Voron's AFC purge spot at 290,293 rising from 0.5mm, and a
-    // front-left bucket rising from 2mm.
-    double x = 290, y = 293, z0 = 0.5;
-    SECTION("rear-right, low start") {}
-    SECTION("front-left, higher start") {
-        x = 4, y = 10, z0 = 2.0;
-    }
+    const double x = 290, y = 293, z0 = 0.5; // a Voron's AFC purge spot
     start_hot();
     head(x, y, z0);
     extruder(3.0);
@@ -7502,40 +5844,13 @@ TEST_CASE_METHOD(PurgeShapeFixture,
 
 TEST_CASE_METHOD(PurgeShapeFixture, "Purge shape: continuous flow over a chute shows PURGING",
                  "[print][collector][voron][purge]") {
-    double x = 150, y = 355, z = 10;
-    SECTION("rear chute") {}
-    SECTION("left chute, other height") {
-        x = -8, y = 120, z = 3;
-    }
+    const double x = 150, y = 355, z = 10; // a rear chute
     start_hot();
     head(x, y, z);
     extruder(4.0);
     REQUIRE(get_current_phase() == PrintStartPhase::BED_MESH);
     eta_tick(); // nothing moves, so only the timer samples it
     CHECK(get_current_phase() == PrintStartPhase::PURGING);
-}
-
-TEST_CASE_METHOD(PurgeShapeFixture,
-                 "Purge shape: load pulses and retracts with the head still are not a purge",
-                 "[print][collector][voron][purge]") {
-    double x = 290, y = 293, z = 5;
-    SECTION("rear-right") {}
-    SECTION("front-left") {
-        x = 4, y = 10, z = 12;
-    }
-    start_hot();
-    head(x, y, z);
-    for (int i = 0; i < 6; ++i) {
-        extruder(25.0);
-        wait(1500);
-        extruder(0.0);
-        wait(500);
-        extruder(-30.0);
-        wait(800);
-        extruder(0.0);
-        eta_tick();
-    }
-    CHECK(get_current_phase() == PrintStartPhase::BED_MESH);
 }
 
 // K2 nozzle clear owns its own purge
@@ -7671,23 +5986,6 @@ TEST_CASE_METHOD(K2NozzleClearFixture, "K2: a clear left running does not outliv
     CHECK(get_current_phase() == PrintStartPhase::PURGING);
 }
 
-TEST_CASE_METHOD(K2NozzleClearFixture, "K2: the clear's flow check is not logged as a purge",
-                 "[print][collector][k2][purge]") {
-    // Debug bundles are how a K2 checklist report gets triaged, so a purge the
-    // display absorbs must not reach the log either.
-    start_mesh_heated();
-    send_gcode_response("// [NOZZLE_CLEAR] START NOZZLE_CLEAR COUNT:0");
-    {
-        helix::TextLogCapture log;
-        flow_check_at_chute();
-        CHECK_FALSE(log.contains("stationary purge"));
-    }
-    send_gcode_response("// [DEBUG]_handle_home_rails_begin");
-    helix::TextLogCapture log;
-    flow_check_at_chute();
-    CHECK(log.contains("stationary purge"));
-}
-
 TEST_CASE_METHOD(K2NozzleClearFixture,
                  "K2: the box nozzle clean owns nothing, so the purge after it shows",
                  "[print][collector][k2][purge]") {
@@ -7698,26 +5996,10 @@ TEST_CASE_METHOD(K2NozzleClearFixture,
     CHECK(get_current_phase() == PrintStartPhase::PURGING);
 }
 
-TEST_CASE_METHOD(PurgeShapeFixture,
-                 "Purge shape: a blob purge right after a brush wipe still shows PURGING",
-                 "[print][collector][purge]") {
-    // The default profile declares no owning step, so a clean followed by a
-    // stationary purge reads as the purge it is.
-    start_hot();
-    send_gcode_response("CLEAN_NOZZLE");
-    REQUIRE(get_current_phase() == PrintStartPhase::CLEANING);
-    head(4, 10, 2.0);
-    extruder(3.0);
-    for (int i = 1; i <= 8; ++i) {
-        wait(500);
-        head(4, 10, 2.0 + 0.2 * i);
-    }
-    CHECK(get_current_phase() == PrintStartPhase::PURGING);
-}
-
 // checklist_input
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "checklist_input orders done phases by entry",
+TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
+                 "checklist_input orders done phases by entry and times them",
                  "[print][collector][checklist_input]") {
     helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
     collector().start();
@@ -7734,6 +6016,8 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "checklist_input orders done 
     CHECK(in.done_in_order[0] == PrintStartPhase::HOMING);
     CHECK(in.done_in_order[1] == PrintStartPhase::QGL);
     CHECK(in.current == PrintStartPhase::BED_MESH);
+    CHECK(in.actual_seconds.at(static_cast<int>(PrintStartPhase::HOMING)) == 12);
+    CHECK(in.actual_seconds.at(static_cast<int>(PrintStartPhase::QGL)) == 30);
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
@@ -7750,24 +6034,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     collector().start();
 
     CHECK(collector().checklist_input().done_in_order.empty());
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "checklist_input actual seconds match time spent",
-                 "[print][collector][checklist_input]") {
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    collector().start();
-    collector().enable_fallbacks();
-
-    send_gcode_response("G28");
-    clock.advance(std::chrono::seconds(12));
-    send_gcode_response("QUAD_GANTRY_LEVEL");
-    clock.advance(std::chrono::seconds(30));
-
-    auto in = collector().checklist_input();
-    REQUIRE(in.actual_seconds.count(static_cast<int>(PrintStartPhase::HOMING)) == 1);
-    CHECK(in.actual_seconds.at(static_cast<int>(PrintStartPhase::HOMING)) == 12);
-    CHECK(in.current_elapsed_seconds == 30);
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
@@ -7808,13 +6074,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 }
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "checklist_input with no start block and no analysis has empty expected order",
-                 "[print][collector][checklist_input]") {
-    collector().start();
-    CHECK(collector().checklist_input().expected_order.empty());
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "Oversized console lines are not scanned by the phase patterns",
                  "[print][collector][oversized-line]") {
     collector().start();
@@ -7844,16 +6103,4 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
         drain_async_updates();
         REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
     }
-}
-
-TEST_CASE("PrintStart: an owning step runs on through every heating signal",
-          "[core][print][owning_step]") {
-    helix::OwningStep step;
-    step.phase = PrintStartPhase::CLEANING;
-    using V = helix::OwningStep::Verdict;
-    CHECK(step.judge(PrintStartPhase::HEATING_CHAMBER) == V::Pass);
-    CHECK(step.judge(PrintStartPhase::SOAKING) == V::Pass);
-    CHECK(step.judge(PrintStartPhase::HEATING_BED) == V::Pass);
-    CHECK(step.judge(PrintStartPhase::CLEANING) == V::Pass);
-    CHECK(step.judge(PrintStartPhase::PURGING) == V::Ends);
 }

@@ -35,33 +35,34 @@
 using namespace helix::plugin;
 using namespace helix::plugin::test;
 
-TEST_CASE("memory budget", "[plugin][host]") {
-    CHECK(plugin_memory_budget(uint64_t(128) << 20) == size_t(8) << 20);
-    CHECK(plugin_memory_budget(uint64_t(4) << 30) == size_t(64) << 20);
-    CHECK(plugin_memory_budget(0) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "plugins are disabled until enabled", "[plugin][host]") {
-    HostRig rig;
+TEST_CASE_METHOD(LVGLTestFixture, "a plugin loads only once enabled with every permission it asks",
+                 "[plugin][host]") {
+    {
+        // An old list-shaped enabled key loads nothing.
+        HostRig rig(json{{"enabled", json::array({"hello"})}});
+        rig.host->load_from("tests/fixtures/plugins");
+        REQUIRE(rig.info("hello"));
+        CHECK(rig.info("hello")->status == PluginStatus::Disabled);
+        CHECK(rig.info("require-test") == nullptr); // no manifest: not a plugin
+        CHECK(lv_xml_get_subject(nullptr, "hello__status") == nullptr);
+        CHECK(rig.host->enable("hello"));
+        CHECK(rig.block["enabled"].is_object());
+    }
+    HostRig rig(enabled("hello", {}));
     rig.host->load_from("tests/fixtures/plugins");
-    REQUIRE(rig.info("hello"));
-    CHECK(rig.info("hello")->status == PluginStatus::Disabled);
-    CHECK(rig.info("require-test") == nullptr); // no manifest: not a plugin
+    CHECK(rig.info("hello")->status == PluginStatus::NeedsApproval);
+    CHECK(rig.info("hello")->reason.find("gcode") != std::string::npos);
     CHECK(lv_xml_get_subject(nullptr, "hello__status") == nullptr);
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "a plugin i18n pack registers on load", "[plugin][host]") {
-    HostRig rig(enabled("i18n-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    REQUIRE(rig.info("i18n-demo"));
-    REQUIRE(rig.info("i18n-demo")->status == PluginStatus::Loaded);
+    CHECK(rig.host->enable("hello"));
+    CHECK(rig.info("hello")->status == PluginStatus::Loaded);
+    CHECK(rig.block["enabled"]["hello"]["permissions"] == json::array({"gcode"}));
 
-    // The pack is global from load on; the unique tag cannot collide with any
-    // app string, so its German value is proof the plugin's file registered.
-    lv_translation_set_language("de");
-    CHECK(std::string(lv_tr("i18n-demo only string")) == "Nur auf Deutsch");
-    lv_translation_set_language("en");
-    CHECK(std::string(lv_tr("i18n-demo only string")) == "i18n-demo only string");
+    // Disabling unloads and forgets consent.
+    rig.host->disable("hello");
+    CHECK(rig.info("hello")->status == PluginStatus::Disabled);
+    CHECK_FALSE(rig.block["enabled"].contains("hello"));
+    CHECK(lv_xml_get_subject(nullptr, "hello__status") == nullptr);
 }
 
 namespace {
@@ -144,13 +145,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "a plugin pack past the size cap is not regist
     CHECK(std::string(lv_tr("i18n-small only string")) == "Klein");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "an enabled plugin loads, binds and reacts", "[plugin][host]") {
+TEST_CASE_METHOD(LVGLTestFixture, "an enabled plugin loads, reacts and unloads", "[plugin][host]") {
     HostRig rig(enabled("hello", {"gcode"}));
     rig.host->load_from("tests/fixtures/plugins");
     REQUIRE(rig.info("hello")->status == PluginStatus::Loaded);
 
     lv_subject_t* status = lv_xml_get_subject(nullptr, "hello__status");
     REQUIRE(status);
+    CHECK(std::string(lv_subject_get_string(status)) == "hi");
+    // Events for other or unknown plugins are ignored.
+    for (const char* event : {"other-plugin_press", "hello__nosuchhandler", "garbage", ""})
+        rig.host->dispatch_event(event);
     CHECK(std::string(lv_subject_get_string(status)) == "hi");
 
     auto* panel =
@@ -168,15 +173,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "an enabled plugin loads, binds and reacts", "
     drain();
     CHECK(std::string(lv_subject_get_string(status)) == "homed");
     lv_obj_delete(panel);
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "unload runs on_unload and leaves nothing registered",
-                 "[plugin][host]") {
-    HostRig rig(enabled("hello", {"gcode"}));
-    rig.host->load_from("tests/fixtures/plugins");
-    REQUIRE(rig.info("hello")->status == PluginStatus::Loaded);
+    // on_unload runs, nothing stays registered, and a late reply is dropped.
     rig.host->unload_all();
-    REQUIRE_FALSE(rig.fake.requests.empty());
+    REQUIRE(rig.fake.requests.size() > 1);
     CHECK(rig.fake.requests.back().a == "server.info");
     CHECK(lv_xml_get_subject(nullptr, "hello__status") == nullptr);
     CHECK(lv_xml_create(lv_screen_active(), "hello__panel", nullptr) == nullptr);
@@ -185,46 +185,36 @@ TEST_CASE_METHOD(LVGLTestFixture, "unload runs on_unload and leaves nothing regi
     drain();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "events for other or unknown plugins are ignored",
+TEST_CASE_METHOD(LVGLTestFixture, "a plugin that cannot load is refused with its reason",
                  "[plugin][host]") {
-    HostRig rig(enabled("hello", {"gcode"}));
-    rig.host->load_from("tests/fixtures/plugins");
-    lv_subject_t* status = lv_xml_get_subject(nullptr, "hello__status");
-    rig.host->dispatch_event("other-plugin_press");
-    rig.host->dispatch_event("hello__nosuchhandler");
-    rig.host->dispatch_event("garbage");
-    rig.host->dispatch_event("");
-    CHECK(std::string(lv_subject_get_string(status)) == "hi");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "fewer granted permissions than requested blocks loading",
-                 "[plugin][host]") {
-    HostRig rig(enabled("hello", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    CHECK(rig.info("hello")->status == PluginStatus::NeedsApproval);
-    CHECK(rig.info("hello")->reason.find("gcode") != std::string::npos);
-    CHECK(lv_xml_get_subject(nullptr, "hello__status") == nullptr);
-
-    CHECK(rig.host->enable("hello"));
-    CHECK(rig.info("hello")->status == PluginStatus::Loaded);
-    CHECK(rig.block["enabled"]["hello"]["permissions"] == json::array({"gcode"}));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an old list-shaped enabled key loads nothing",
-                 "[plugin][host]") {
-    HostRig rig(json{{"enabled", json::array({"hello"})}});
-    rig.host->load_from("tests/fixtures/plugins");
-    CHECK(rig.info("hello")->status == PluginStatus::Disabled);
-    CHECK(rig.host->enable("hello"));
-    CHECK(rig.block["enabled"].is_object());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a directory not matching its id is invalid", "[plugin][host]") {
-    HostRig rig(enabled("other-id", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    REQUIRE(rig.info("bad-name"));
-    CHECK(rig.info("bad-name")->status == PluginStatus::Invalid);
-    CHECK_FALSE(rig.host->enable("other-id"));
+    struct Row {
+        const char* dir;
+        const char* enabled_id;
+        std::vector<std::string> perms;
+        size_t budget;
+        PluginStatus status;
+        const char* reason;
+    };
+    constexpr size_t kAmple = size_t(64) << 20;
+    const Row rows[] = {
+        {"bad-name", "other-id", {}, kAmple, PluginStatus::Invalid, ""},
+        {"hello", "hello", {"gcode"}, size_t(1) << 20, PluginStatus::OverBudget, ""},
+        {"app-callback", "app-callback", {}, kAmple, PluginStatus::Invalid, "on_estop_clicked"},
+        {"widget-missing", "widget-missing", {}, kAmple, PluginStatus::Invalid, "not in ui/"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.dir);
+        HostRig rig(enabled(row.enabled_id, row.perms), row.budget);
+        rig.host->load_from("tests/fixtures/plugins");
+        const PluginInfo* info = rig.info(row.dir);
+        REQUIRE(info);
+        CHECK(info->status == row.status);
+        CHECK(info->reason.find(row.reason) != std::string::npos);
+        if (std::string(row.enabled_id) != row.dir)
+            CHECK_FALSE(rig.host->enable(row.enabled_id));
+        CHECK(lv_xml_component_get_scope("app-callback__panel") == nullptr);
+        CHECK(helix::find_widget_def("widget-missing__tile") == nullptr);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "an incompatible helix_version is not loaded", "[plugin][host]") {
@@ -239,13 +229,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "an incompatible helix_version is not loaded",
     rig.host = std::make_unique<PluginHost>(std::move(d));
     rig.host->load_from("tests/fixtures/plugins");
     CHECK(rig.info("hello")->status == PluginStatus::Incompatible);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a plugin over the memory budget is not loaded",
-                 "[plugin][host]") {
-    HostRig rig(enabled("hello", {"gcode"}), size_t(1) << 20);
-    rig.host->load_from("tests/fixtures/plugins");
-    CHECK(rig.info("hello")->status == PluginStatus::OverBudget);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a plugin that spins in main.lua faults and unloads",
@@ -313,27 +296,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "unload leaves an app component that took the 
     lv_obj_delete(panel);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "plugin XML naming an app callback is rejected at load",
-                 "[plugin][host]") {
-    HostRig rig(enabled("app-callback", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    const PluginInfo* info = rig.info("app-callback");
-    REQUIRE(info);
-    CHECK(info->status == PluginStatus::Invalid);
-    CHECK(info->reason.find("on_estop_clicked") != std::string::npos);
-    CHECK(lv_xml_component_get_scope("app-callback__panel") == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "disable unloads and forgets consent", "[plugin][host]") {
-    HostRig rig(enabled("hello", {"gcode"}));
-    rig.host->load_from("tests/fixtures/plugins");
-    rig.host->disable("hello");
-    CHECK(rig.info("hello")->status == PluginStatus::Disabled);
-    CHECK_FALSE(rig.block["enabled"].contains("hello"));
-    CHECK(lv_xml_get_subject(nullptr, "hello__status") == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a loaded plugin's widget is in the registry until unload",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a plugin widget lives with its runtime, and a reload needs a fresh one",
                  "[plugin][host]") {
     HostRig rig(enabled("widget-demo", {}));
     rig.host->load_from("tests/fixtures/plugins");
@@ -376,52 +340,23 @@ TEST_CASE_METHOD(LVGLTestFixture, "a loaded plugin's widget is in the registry u
     w->notify_size_changed(2, 2, 100, 100);
     w->detach_tile();
     lv_obj_delete(root);
-    w.reset();
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "a reloaded plugin's widget reaches only a fresh instance",
-                 "[plugin][host]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    const helix::PanelWidgetDef* def = helix::find_widget_def("widget-demo__tile");
-    REQUIRE(def);
-    std::unique_ptr<helix::PanelWidget> stale = def->factory("widget-demo__tile");
-    stale->notify_size_changed(4, 2, 200, 100);
+    CHECK(rig.host->enable("widget-demo"));
     lv_subject_t* size = lv_xml_get_subject(nullptr, "widget-demo__size");
     REQUIRE(size);
-    CHECK(std::string(lv_subject_get_string(size)) == "2x1");
-
-    rig.host->disable("widget-demo");
-    CHECK(rig.host->enable("widget-demo"));
-    size = lv_xml_get_subject(nullptr, "widget-demo__size");
-    REQUIRE(size);
     CHECK(std::string(lv_subject_get_string(size)) == ""); // the new runtime starts fresh
-
-    // The instance built against the destroyed runtime is inert: driving it must
-    // not reach the new runtime either.
-    stale->on_activate();
-    stale->notify_size_changed(2, 2, 100, 100);
+    // The instance built against the destroyed runtime does not reach the new one.
+    w->on_activate();
+    w->notify_size_changed(2, 2, 100, 100);
     CHECK(std::string(lv_subject_get_string(size)) == "");
+    w.reset();
 
-    // A fresh instance from the re-registered factory reaches the new runtime.
     def = helix::find_widget_def("widget-demo__tile");
     REQUIRE(def);
     std::unique_ptr<helix::PanelWidget> fresh = def->factory("widget-demo__tile");
     fresh->notify_size_changed(2, 2, 100, 100);
     CHECK(std::string(lv_subject_get_string(size)) == "1x1");
 }
-
-TEST_CASE_METHOD(LVGLTestFixture, "a widget whose component file is missing is invalid",
-                 "[plugin][host]") {
-    // Fixture widget-missing: manifest declares component widget-missing__tile, no ui/ file.
-    HostRig rig(enabled("widget-missing", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    CHECK(rig.info("widget-missing")->status == PluginStatus::Invalid);
-    CHECK(rig.info("widget-missing")->reason.find("not in ui/") != std::string::npos);
-    CHECK(helix::find_widget_def("widget-missing__tile") == nullptr);
-}
-
-namespace {} // namespace
 
 // XMLTestFixture: the theme is up, as in the app; the tile's heater icon binds it.
 TEST_CASE_METHOD(XMLTestFixture,

@@ -46,7 +46,8 @@ std::string head_bytes(size_t n) {
 
 TEST_CASE("Ffmpeg source: the stream comes out as whole frames, then ends",
           "[timelapse][player][ffmpeg]") {
-    Shell sh{head_bytes(kFrameBytes * 3)};
+    // Three whole frames and a cut-off fourth, which is never returned.
+    Shell sh{head_bytes(kFrameBytes * 3 + 10)};
     FfmpegFrameSource source("/fake.mp4", sh.argv());
     REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
     const pid_t child = source.child_pid();
@@ -67,15 +68,6 @@ TEST_CASE("Ffmpeg source: the stream comes out as whole frames, then ends",
     CHECK(reaped(child));
 }
 
-TEST_CASE("Ffmpeg source: a cut-off last frame is not returned", "[timelapse][player][ffmpeg]") {
-    Shell sh{head_bytes(kFrameBytes + 10)};
-    FfmpegFrameSource source("/fake.mp4", sh.argv());
-    REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
-    std::vector<uint8_t> frame;
-    CHECK(source.next_frame(frame, kWaitMs) == FrameRead::Frame);
-    CHECK(source.next_frame(frame, kWaitMs) == FrameRead::End);
-}
-
 TEST_CASE("Ffmpeg source: a silent child is a timeout, not an end", "[timelapse][player][ffmpeg]") {
     Shell sh{"exec sleep 5"};
     FfmpegFrameSource source("/fake.mp4", sh.argv());
@@ -88,45 +80,32 @@ TEST_CASE("Ffmpeg source: a silent child is a timeout, not an end", "[timelapse]
     CHECK(reaped(child));
 }
 
-TEST_CASE("Ffmpeg source: closing mid-stream kills and reaps the child",
+TEST_CASE("Ffmpeg source: the child is reaped on reopen, close and destruction",
           "[timelapse][player][ffmpeg]") {
     Shell sh{"exec cat /dev/zero"};
-    FfmpegFrameSource source("/fake.mp4", sh.argv());
-    REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
-    const pid_t child = source.child_pid();
     std::vector<uint8_t> frame;
-    REQUIRE(source.next_frame(frame, kWaitMs) == FrameRead::Frame);
-
-    source.close(true);
-    CHECK(source.child_pid() == -1);
-    CHECK(reaped(child));
-    CHECK(source.next_frame(frame, 10) == FrameRead::End);
-}
-
-TEST_CASE("Ffmpeg source: destroying it mid-stream reaps the child",
-          "[timelapse][player][ffmpeg]") {
-    Shell sh{"exec cat /dev/zero"};
-    pid_t child = -1;
+    pid_t last = -1;
     {
         FfmpegFrameSource source("/fake.mp4", sh.argv());
         REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
-        child = source.child_pid();
+        const pid_t first = source.child_pid();
+
+        REQUIRE(source.open(2.5, kOut, RawPixelFormat::Xrgb8888));
+        CHECK(reaped(first));
+        CHECK(source.child_pid() != first);
+        REQUIRE(sh.starts.size() == 2);
+        CHECK(sh.starts[1] == 2.5);
+        REQUIRE(source.next_frame(frame, kWaitMs) == FrameRead::Frame);
+
+        const pid_t second = source.child_pid();
+        source.close(true);
+        CHECK(source.child_pid() == -1);
+        CHECK(reaped(second));
+        CHECK(source.next_frame(frame, 10) == FrameRead::End);
+
+        REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+        last = source.child_pid();
+        REQUIRE(last > 0);
     }
-    CHECK(reaped(child));
-}
-
-TEST_CASE("Ffmpeg source: reopening replaces the child with one at the new time",
-          "[timelapse][player][ffmpeg]") {
-    Shell sh{"exec cat /dev/zero"};
-    FfmpegFrameSource source("/fake.mp4", sh.argv());
-    REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
-    const pid_t first = source.child_pid();
-
-    REQUIRE(source.open(2.5, kOut, RawPixelFormat::Xrgb8888));
-    CHECK(reaped(first));
-    CHECK(source.child_pid() != first);
-    REQUIRE(sh.starts.size() == 2);
-    CHECK(sh.starts[1] == 2.5);
-    std::vector<uint8_t> frame;
-    CHECK(source.next_frame(frame, kWaitMs) == FrameRead::Frame);
+    CHECK(reaped(last));
 }

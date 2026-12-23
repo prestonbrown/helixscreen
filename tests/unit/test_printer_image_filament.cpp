@@ -142,20 +142,6 @@ TEST_CASE_METHOD(HelixTestFixture, "malformed filament masks never partly repain
     CHECK_FALSE(helix::recolor_printer_image_filament(pixels, -2, 1, invalid, 2, 1, palette));
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "filament palette cache keys distinguish black from empty",
-                 "[printer_image][filament_image]") {
-    PrinterImageFilamentPalette palette{};
-    palette.set(2, {0, true, true});
-    const auto loaded_black = helix::printer_image_filament_key(palette);
-    palette.set(2, {0, false, true});
-    const auto empty = helix::printer_image_filament_key(palette);
-    CHECK(empty != loaded_black);
-    palette.set(2, {0xff0000, false, true});
-    CHECK(helix::printer_image_filament_key(palette) == empty);
-    palette.set(2, {0xff0000, true, true});
-    CHECK(helix::printer_image_filament_key(palette) != loaded_black);
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "filament mask art is opt-in and custom pictures stay unchanged",
                  "[printer_image][filament_image]") {
     CHECK_FALSE(
@@ -216,4 +202,16 @@ TEST_CASE_METHOD(HelixTestFixture, "palettes that show the same art compare and 
     CHECK(helix::printer_image_filament_key(grown) == helix::printer_image_filament_key(four));
     CHECK_FALSE(grown.set(PrinterImageFilamentPalette::kMaxSlots, {0xff0000, true, true}));
     CHECK(grown == four);
+
+    // Black filament and an empty slot differ; an empty slot has no color.
+    PrinterImageFilamentPalette palette{};
+    palette.set(2, {0, true, true});
+    const auto loaded_black = helix::printer_image_filament_key(palette);
+    palette.set(2, {0, false, true});
+    const auto empty = helix::printer_image_filament_key(palette);
+    CHECK(empty != loaded_black);
+    palette.set(2, {0xff0000, false, true});
+    CHECK(helix::printer_image_filament_key(palette) == empty);
+    palette.set(2, {0xff0000, true, true});
+    CHECK(helix::printer_image_filament_key(palette) != loaded_black);
 }

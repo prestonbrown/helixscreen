@@ -84,21 +84,16 @@ TEST_CASE("a companion's restart_required reaches the feature entry",
     CHECK(plugin_restart_message(features) == "merged 2 blocks");
 
     // A module linked since Klipper started loads only at the next restart.
-    const nlohmann::json linked = {
-        {"features",
-         {{"klipper_companions",
-           {{"version", 1},
-            {"companions",
-             {{"helix_lane_pa", {{"installed", true}, {"restart_pending", true}}}}}}}}}};
-    CHECK_FALSE(plugin_restart_message(parse_plugin_features(linked)).empty());
-
-    const nlohmann::json loaded = {
-        {"features",
-         {{"klipper_companions",
-           {{"version", 1},
-            {"companions",
-             {{"helix_lane_pa", {{"installed", true}, {"restart_pending", false}}}}}}}}}};
-    CHECK(plugin_restart_message(parse_plugin_features(loaded)).empty());
+    for (const bool pending : {true, false}) {
+        CAPTURE(pending);
+        const nlohmann::json linked = {
+            {"features",
+             {{"klipper_companions",
+               {{"version", 1},
+                {"companions",
+                 {{"helix_lane_pa", {{"installed", true}, {"restart_pending", pending}}}}}}}}}};
+        CHECK(plugin_restart_message(parse_plugin_features(linked)).empty() != pending);
+    }
 }
 
 TEST_CASE_METHOD(RestartOfferFx, "a pending restart is offered once, and again after a reconnect",

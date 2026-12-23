@@ -41,6 +41,7 @@ TEST_CASE("plr_parse_db_block: absent, full and bad-typed blocks", "[plr][profil
                                                  {"backend", "qidi_print_state"},
                                                  {"storage", "emmc"},
                                                  {"z_holds_unpowered", true},
+                                                 {"reason", "gantry_drops"},
                                                  {"xy_home_gcode", "G28 X0 Y0"},
                                                  {"z_lift_mm", 8.0},
                                                  {"purge_gcode", "PURGE"},
@@ -48,6 +49,7 @@ TEST_CASE("plr_parse_db_block: absent, full and bad-typed blocks", "[plr][profil
                                                  {"macro_vars", {{"M", {"a", "b"}}}}}}});
     REQUIRE(full.has_value());
     CHECK(full->tier == 2);
+    CHECK(full->reason == std::optional<std::string>("gantry_drops"));
     CHECK(full->backend == PlrBackendKind::QidiPrintState);
     CHECK(full->storage == StorageHint::Emmc);
     CHECK(full->z_holds_unpowered);
@@ -61,6 +63,7 @@ TEST_CASE("plr_parse_db_block: absent, full and bad-typed blocks", "[plr][profil
                                                {{"tier", "2"},
                                                 {"backend", "marlin"},
                                                 {"storage", 3},
+                                                {"reason", 3},
                                                 {"z_holds_unpowered", "yes"},
                                                 {"xy_home_gcode", ""},
                                                 {"z_lift_mm", -1},
@@ -69,6 +72,7 @@ TEST_CASE("plr_parse_db_block: absent, full and bad-typed blocks", "[plr][profil
     REQUIRE(bad.has_value());
     const PlrDbBlock defaults;
     CHECK(bad->tier == 0);
+    CHECK_FALSE(bad->reason.has_value());
     CHECK(bad->backend == defaults.backend);
     CHECK(bad->storage == StorageHint::Unknown);
     CHECK_FALSE(bad->z_holds_unpowered);
@@ -77,6 +81,7 @@ TEST_CASE("plr_parse_db_block: absent, full and bad-typed blocks", "[plr][profil
     CHECK_FALSE(bad->purge_gcode.has_value());
     CHECK(bad->resume_skip_fraction == Catch::Approx(0.0f));
     CHECK(helix::plr_parse_db_block(json{{"plr", {{"tier", 4}}}})->tier == 0);
+    CHECK_FALSE(helix::plr_parse_db_block(json{{"plr", {{"reason", ""}}}})->reason.has_value());
 }
 
 TEST_CASE("plr_resolve_profile: tier from the database and the user", "[plr][profile]") {
@@ -86,6 +91,7 @@ TEST_CASE("plr_resolve_profile: tier from the database and the user", "[plr][pro
         std::optional<std::string> user_xy;
         PlrHomingCheck homing;
         int expected;
+        bool guards = false; // a plugin that guards unlisted printers
     };
     const Row rows[] = {
         // unlisted printer: tier 0, rule 7
@@ -116,15 +122,22 @@ TEST_CASE("plr_resolve_profile: tier from the database and the user", "[plr][pro
         {block(2, true), 0, std::nullopt, kSafeHoming, 0},
         // tier 3 is reserved: a user cannot select it
         {block(1, false), 3, std::nullopt, kSafeHoming, 1},
+        // a guarding plugin gives an unlisted printer tier 1, homing judged or not
+        {std::nullopt, std::nullopt, std::nullopt, kSafeHoming, 1, true},
+        {std::nullopt, std::nullopt, std::nullopt, kUnknownHoming, 1, true},
+        // a listed block wins at any plugin version
+        {block(0, false), std::nullopt, std::nullopt, kSafeHoming, 0, true},
+        {block(2, true), std::nullopt, std::nullopt, kSafeHoming, 2, true},
     };
     for (const auto& row : rows) {
         PlrUserOverride user;
         user.tier = row.user_tier;
         user.xy_home_gcode = row.user_xy;
         CAPTURE(row.db ? row.db->tier : -1, row.user_tier.value_or(-1), row.homing.xy_home_safe,
-                row.homing.has_xy_home_override, row.user_xy.value_or(""));
-        // A plugin without the unlisted-printer guards: no block is tier 0.
-        CHECK(helix::plr_resolve_profile(row.db, user, row.homing, false).tier == row.expected);
+                row.homing.has_xy_home_override, row.user_xy.value_or(""), row.guards);
+        const auto p = helix::plr_resolve_profile(row.db, user, row.homing, row.guards);
+        CHECK(p.tier == row.expected);
+        CHECK(p.listed == row.db.has_value());
     }
 }
 
@@ -220,107 +233,81 @@ TEST_CASE("plr_profile_json: a purge, a reason and several macros round-trip who
     CHECK(helix::plr_user_json(false) == json{{"enabled", false}});
 }
 
-TEST_CASE("Printer database: Qidi Q2 is listed for the plugin's print_state adapter",
-          "[plr][profile]") {
-    auto q2 = PrinterDetector::get_plr_block("Qidi Q2");
-    REQUIRE(q2.has_value());
-    CHECK(q2->backend == PlrBackendKind::QidiPrintState);
-    CHECK(q2->storage == StorageHint::Emmc);
-    CHECK(helix::plr_resolve_profile(q2, PlrUserOverride{}, kSafeHoming, true).tier == 2);
-    CHECK_FALSE(PrinterDetector::get_plr_block("No Such Printer").has_value());
-}
-
-TEST_CASE("plr_parse_db_block: reason", "[plr][profile]") {
-    auto with = helix::plr_parse_db_block(json{{"plr", {{"tier", 0}, {"reason", "gantry_drops"}}}});
-    REQUIRE(with.has_value());
-    CHECK(with->reason == std::optional<std::string>("gantry_drops"));
-    CHECK_FALSE(helix::plr_parse_db_block(json{{"plr", {{"tier", 1}}}})->reason.has_value());
-    CHECK_FALSE(helix::plr_parse_db_block(json{{"plr", {{"reason", 3}}}})->reason.has_value());
-    CHECK_FALSE(helix::plr_parse_db_block(json{{"plr", {{"reason", ""}}}})->reason.has_value());
-}
-
-TEST_CASE("plr_resolve_profile: a printer without a block gets tier 1", "[plr][profile]") {
-    const auto p = helix::plr_resolve_profile(std::nullopt, PlrUserOverride{}, kSafeHoming, true);
-    CHECK(p.tier == helix::kPlrUnlistedTier);
-    CHECK(p.tier == 1);
-    CHECK(p.backend == PlrBackendKind::Generic);
-    CHECK_FALSE(p.listed);
-    CHECK_FALSE(p.z_holds_unpowered);
-    CHECK(p.storage_hint == StorageHint::Unknown);
-    // Homing the app cannot judge does not lower it: the plugin checks it.
-    CHECK(helix::plr_resolve_profile(std::nullopt, PlrUserOverride{}, kUnknownHoming, true).tier ==
-          1);
-    // A plugin that cannot guard an unlisted printer gets tier 0.
-    const auto old =
-        helix::plr_resolve_profile(std::nullopt, PlrUserOverride{}, kSafeHoming, false);
-    CHECK(old.tier == 0);
-    CHECK_FALSE(old.listed);
-    // A listed block always wins, at any plugin version.
-    for (bool guards : {true, false}) {
-        CHECK(helix::plr_resolve_profile(block(0, false), PlrUserOverride{}, kSafeHoming, guards)
-                  .tier == 0);
-        CHECK(helix::plr_resolve_profile(block(2, true), PlrUserOverride{}, kSafeHoming, guards)
-                  .tier == 2);
-        CHECK(helix::plr_resolve_profile(block(2, true), PlrUserOverride{}, kSafeHoming, guards)
-                  .listed);
-    }
-}
-
-TEST_CASE("Printer database: designs that cannot resume at tier 1 are listed at tier 0",
-          "[plr][profile]") {
+TEST_CASE("Printer database: each design's power-loss listing", "[plr][profile]") {
     struct Row {
         const char* name;
+        bool listed;
+        int tier;
         const char* reason;
+        PlrBackendKind backend;
     };
+    const auto vendor = PlrBackendKind::Vendor;
+    const auto generic = PlrBackendKind::Generic;
+    const char* drops = "gantry_drops";
+    const char* delta = "delta_kinematics";
+    const char* own = "firmware_recovery";
     const Row rows[] = {
-        {"Voron 2.4", "gantry_drops"},         {"PFA Micron", "gantry_drops"},
-        {"FLSUN V400", "delta_kinematics"},    {"FLSUN Super Racer", "delta_kinematics"},
-        {"FLSUN Delta", "delta_kinematics"},   {"FLSUN S1 / S1 Pro", "delta_kinematics"},
-        {"FLSUN T1 Pro", "delta_kinematics"},  {"Doron Velta", "delta_kinematics"},
-        {"Venture Delta", "delta_kinematics"},
+        {"Qidi Q2", true, 2, nullptr, PlrBackendKind::QidiPrintState},
+        // designs that cannot resume at tier 1
+        {"Voron 2.4", true, 0, drops, generic},
+        {"PFA Micron", true, 0, drops, generic},
+        {"FLSUN V400", true, 0, delta, generic},
+        {"FLSUN Super Racer", true, 0, delta, generic},
+        {"FLSUN Delta", true, 0, delta, generic},
+        {"FLSUN S1 / S1 Pro", true, 0, delta, generic},
+        {"FLSUN T1 Pro", true, 0, delta, generic},
+        {"Doron Velta", true, 0, delta, generic},
+        {"Venture Delta", true, 0, delta, generic},
+        // a firmware's own recovery keeps the plugin out
+        {"Creality K1", true, 0, own, vendor},
+        {"Creality K1C", true, 0, own, vendor},
+        {"Creality K1 Max", true, 0, own, vendor},
+        {"Creality K1 SE", true, 0, own, vendor},
+        {"Creality K2 Plus", true, 0, own, vendor},
+        {"Creality K2 Plus (Jacobean firmware)", true, 0, own, vendor},
+        {"Creality K2 Pro (Jacobean firmware)", true, 0, own, vendor},
+        {"Creality Hi", true, 0, own, vendor},
+        {"Creality Ender-3 V3", true, 0, own, vendor},
+        {"Creality Ender-3 V3 KE", true, 0, own, vendor},
+        {"Snapmaker U1", true, 0, own, vendor},
+        {"Qidi Plus 4", true, 0, own, vendor},
+        {"Qidi Q1 Pro", true, 0, own, vendor},
+        {"Qidi Max 4", true, 0, own, vendor},
+        {"Qidi Plus 5", true, 0, own, vendor},
+        {"Qidi X-Max 3", true, 0, own, vendor},
+        // Lead screws hold the SV08's leveled gantry; the listing keeps the plugin's gantry
+        // check for unlisted printers from refusing it.
+        {"Sovol SV08", true, 1, nullptr, generic},
+        {"Sovol SV08 Max", true, 1, nullptr, generic},
+        // no block: the tier 1 default (#1863)
+        {"Voron 0.2", false, 1, nullptr, generic},
+        {"Voron Trident", false, 1, nullptr, generic},
+        {"Creality Ender 3", false, 1, nullptr, generic},
+        {"RatRig V-Core 3", false, 1, nullptr, generic},
+        {"No Such Printer", false, 1, nullptr, generic},
     };
     for (const auto& row : rows) {
         CAPTURE(row.name);
         const auto db = PrinterDetector::get_plr_block(row.name);
-        REQUIRE(db.has_value());
-        CHECK(db->tier == 0);
-        CHECK(db->reason == std::optional<std::string>(row.reason));
+        CHECK(db.has_value() == row.listed);
         const auto p = helix::plr_resolve_profile(db, PlrUserOverride{}, kSafeHoming, true);
-        CHECK(p.tier == 0);
-        CHECK(p.listed);
+        CHECK(p.tier == row.tier);
+        CHECK(p.backend == row.backend);
+        CHECK(p.listed == row.listed);
+        if (row.backend == PlrBackendKind::QidiPrintState) {
+            CHECK(p.storage_hint == StorageHint::Emmc);
+        }
+        if (db) {
+            CHECK(db->reason.value_or("") == std::string(row.reason ? row.reason : ""));
+        }
     }
 }
 
-TEST_CASE("Printer database: a firmware's own recovery keeps the plugin out", "[plr][profile]") {
-    for (const char* name :
-         {"Creality K1", "Creality K1C", "Creality K1 Max", "Creality K1 SE", "Creality K2 Plus",
-          "Creality K2 Plus (Jacobean firmware)", "Creality K2 Pro (Jacobean firmware)",
-          "Creality Hi", "Creality Ender-3 V3", "Creality Ender-3 V3 KE", "Snapmaker U1",
-          "Qidi Plus 4", "Qidi Q1 Pro", "Qidi Max 4", "Qidi Plus 5", "Qidi X-Max 3"}) {
-        CAPTURE(name);
-        const auto db = PrinterDetector::get_plr_block(name);
-        REQUIRE(db.has_value());
-        CHECK(db->backend == PlrBackendKind::Vendor);
-        CHECK(db->reason == std::optional<std::string>("firmware_recovery"));
-        CHECK(helix::plr_resolve_profile(db, PlrUserOverride{}, kSafeHoming, true).tier == 0);
-    }
-}
-
-TEST_CASE("Printer database: a design without a block takes the tier 1 default", "[plr][profile]") {
-    // The hardware test of the default runs on these (#1863).
-    for (const char* name : {"Voron 0.2", "Voron Trident", "Creality Ender 3", "RatRig V-Core 3"}) {
-        CAPTURE(name);
-        const auto db = PrinterDetector::get_plr_block(name);
-        CHECK_FALSE(db.has_value());
-        CHECK(helix::plr_resolve_profile(db, PlrUserOverride{}, kSafeHoming, true).tier == 1);
-    }
-    // Lead screws hold the SV08's levelled gantry; the listing keeps the
-    // plugin's gantry check for unlisted printers from refusing it.
-    for (const char* name : {"Sovol SV08", "Sovol SV08 Max"}) {
-        CAPTURE(name);
-        const auto db = PrinterDetector::get_plr_block(name);
-        REQUIRE(db.has_value());
-        CHECK(db->tier == 1);
-        CHECK(db->backend == PlrBackendKind::Generic);
-    }
+TEST_CASE("plr_resolve_profile: a printer without a block gets the generic profile",
+          "[plr][profile]") {
+    const auto p = helix::plr_resolve_profile(std::nullopt, PlrUserOverride{}, kSafeHoming, true);
+    CHECK(p.tier == helix::kPlrUnlistedTier);
+    CHECK(p.backend == PlrBackendKind::Generic);
+    CHECK_FALSE(p.z_holds_unpowered);
+    CHECK(p.storage_hint == StorageHint::Unknown);
 }

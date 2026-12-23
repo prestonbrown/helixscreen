@@ -114,8 +114,15 @@ class PlrStatusClient : public helix::testing::MockClientSubclass {
 } // namespace
 
 TEST_CASE("the startup sweep empties every staging directory and nothing else",
-          "[print_completion][staging]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+          "[print_completion][staging][plr]") {
+    const bool has_plugin = GENERATE(true, false);
+    CAPTURE(has_plugin);
+    std::optional<MoonrakerError> refusal;
+    if (!has_plugin) {
+        refusal = MoonrakerError::from_json_rpc({{"code", -32601}, {"message", "Method not found"}},
+                                                kPlrStatusRpc);
+    }
+    helix::testing::ShutdownFirst<PlrStatusClient> client(refusal);
     PrinterState state;
     state.init_subjects(false);
     StagingAPI api(client, state);
@@ -178,93 +185,59 @@ TEST_CASE("the startup sweep keeps every staged copy for a snapshot without a jo
 
 TEST_CASE("the startup sweep deletes only week-old copies while the power-loss status is unknown",
           "[print_completion][staging][plr]") {
-    helix::testing::ShutdownFirst<PlrStatusClient> client(
-        MoonrakerError::timeout(kPlrStatusRpc, 5000));
-    PrinterState state;
-    state.init_subjects(false);
-    StagingAPI api(client, state);
-    // The printer's clock reads mid-2021, years behind the screen's: the age
-    // is measured against the printer's newest staged copy, never the screen's clock.
-    const double printer_now = 1625000000.0;
-    api.staging->tree.push_back(".helix_temp/modified_3p_c.gcode");
-    api.staging->modified[".helix_temp/modified_3p_c.gcode"] = printer_now;
+    // Age is measured against the printer's newest staged copy, never the screen's
+    // clock: this printer reads mid-2021.
+    constexpr double kNow = 1625000000.0;
+    constexpr double kHour = 3600;
+    constexpr double kDay = 24 * kHour;
+    const char* kA = ".helix_temp/modified_1p_a.gcode";
+    const char* kB = "helix_staging/modified_2p_b.gcode";
+    const char* kC = ".helix_temp/modified_3p_c.gcode";
+    const char* kD = "helix_staging/modified_4p_d.gcode";
+    struct Row {
+        const char* name;
+        bool older_plugin; ///< answers without resume_unaccounted; else the status times out
+        std::vector<const char*> added;
+        std::map<std::string, double> modified;
+        std::vector<std::string> deleted;
+    };
     // A copy from an hour ago may be the one a snapshot resumes from.
-    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
-    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now;
-    api.staging->tree.push_back("helix_staging/modified_4p_d.gcode");
-    api.staging->modified["helix_staging/modified_4p_d.gcode"] = printer_now - 8 * 24 * 3600;
+    const Row rows[] = {
+        {"week-old copy goes",
+         false,
+         {kC, kD},
+         {{kA, kNow - kHour}, {kB, kNow}, {kC, kNow}, {kD, kNow - 8 * kDay}},
+         {"gcodes/helix_staging/modified_4p_d.gcode"}},
+        // A copy that kept its source's mtime, a year ahead of the printer.
+        {"a future-dated file elsewhere does not move the clock",
+         false,
+         {kC},
+         {{"e.gcode", kNow + 365 * kDay}, {kA, kNow - kHour}, {kB, kNow}, {kC, kNow - 8 * kDay}},
+         {"gcodes/.helix_temp/modified_3p_c.gcode"}},
+        // A board without an RTC that booted before NTP stamps files near 1970.
+        {"unset clock keeps everything", false, {}, {{"e.gcode", 9 * kDay}, {kB, 1000}}, {}},
+        {"an older plugin's silence is unknown",
+         true,
+         {kD},
+         {{kA, kNow - kHour}, {kB, kNow}, {kD, kNow - 8 * kDay}},
+         {"gcodes/helix_staging/modified_4p_d.gcode"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        std::optional<MoonrakerError> refusal;
+        if (!row.older_plugin) {
+            refusal = MoonrakerError::timeout(kPlrStatusRpc, 5000);
+        }
+        helix::testing::ShutdownFirst<PlrStatusClient> client(refusal);
+        client.resume_unaccounted = std::nullopt;
+        PrinterState state;
+        state.init_subjects(false);
+        StagingAPI api(client, state);
+        api.staging->tree.insert(api.staging->tree.end(), row.added.begin(), row.added.end());
+        api.staging->modified = row.modified;
 
-    cleanup_stale_helix_temp_files(&api);
+        cleanup_stale_helix_temp_files(&api);
 
-    CHECK(api.staging->deleted ==
-          std::vector<std::string>{"gcodes/helix_staging/modified_4p_d.gcode"});
-}
-
-TEST_CASE("a future-dated file outside the staging dirs never moves the sweep's clock",
-          "[print_completion][staging][plr]") {
-    helix::testing::ShutdownFirst<PlrStatusClient> client(
-        MoonrakerError::timeout(kPlrStatusRpc, 5000));
-    PrinterState state;
-    state.init_subjects(false);
-    StagingAPI api(client, state);
-    const double printer_now = 1625000000.0;
-    // A copy that kept its source's mtime, a year ahead of the printer.
-    api.staging->modified["e.gcode"] = printer_now + 365 * 24 * 3600;
-    api.staging->tree.push_back(".helix_temp/modified_3p_c.gcode");
-    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
-    api.staging->modified[".helix_temp/modified_3p_c.gcode"] = printer_now - 8 * 24 * 3600;
-    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now;
-
-    cleanup_stale_helix_temp_files(&api);
-
-    CHECK(api.staging->deleted ==
-          std::vector<std::string>{"gcodes/.helix_temp/modified_3p_c.gcode"});
-}
-
-TEST_CASE("the startup sweep keeps everything when the printer's clock is unset",
-          "[print_completion][staging][plr]") {
-    helix::testing::ShutdownFirst<PlrStatusClient> client(
-        MoonrakerError::timeout(kPlrStatusRpc, 5000));
-    PrinterState state;
-    state.init_subjects(false);
-    StagingAPI api(client, state);
-    // A board without an RTC that booted before NTP stamps files near 1970.
-    api.staging->modified["e.gcode"] = 9 * 24 * 3600;
-    api.staging->modified["helix_staging/modified_2p_b.gcode"] = 1000;
-
-    cleanup_stale_helix_temp_files(&api);
-
-    CHECK(api.staging->deleted.empty());
-}
-
-TEST_CASE("the startup sweep treats an older plugin's silence on lost job records as unknown",
-          "[print_completion][staging][plr]") {
-    helix::testing::ShutdownFirst<PlrStatusClient> client;
-    client.resume_unaccounted = std::nullopt;
-    PrinterState state;
-    state.init_subjects(false);
-    StagingAPI api(client, state);
-    const double printer_now = 1625000000.0;
-    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
-    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now;
-    api.staging->tree.push_back("helix_staging/modified_4p_d.gcode");
-    api.staging->modified["helix_staging/modified_4p_d.gcode"] = printer_now - 8 * 24 * 3600;
-
-    cleanup_stale_helix_temp_files(&api);
-
-    CHECK(api.staging->deleted ==
-          std::vector<std::string>{"gcodes/helix_staging/modified_4p_d.gcode"});
-}
-
-TEST_CASE("the startup sweep runs in full without the HelixPrint plugin",
-          "[print_completion][staging][plr]") {
-    helix::testing::ShutdownFirst<PlrStatusClient> client(MoonrakerError::from_json_rpc(
-        {{"code", -32601}, {"message", "Method not found"}}, kPlrStatusRpc));
-    PrinterState state;
-    state.init_subjects(false);
-    StagingAPI api(client, state);
-
-    cleanup_stale_helix_temp_files(&api);
-
-    CHECK(api.staging->deleted.size() == 2);
+        CHECK(api.staging->deleted == row.deleted);
+    }
 }

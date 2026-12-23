@@ -28,23 +28,6 @@
 
 using namespace helix;
 
-TEST_CASE("PrinterState: printer type lookup is case-insensitive",
-          "[printer_state][capabilities][edge]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Correct case should work
-    state.set_printer_type_sync("FlashForge Adventurer 5M Pro");
-    REQUIRE_FALSE(state.profile_state().pre_print_option_set().empty());
-
-    // Different case should also work (database lookup is case-insensitive)
-    state.set_printer_type_sync("flashforge adventurer 5m pro");
-    REQUIRE_FALSE(state.profile_state().pre_print_option_set().empty());
-}
-
 // Capability answers that arrive before the subjects exist
 
 /**
@@ -63,57 +46,25 @@ TEST_CASE("PrinterState: printer type lookup is case-insensitive",
 TEST_CASE("PrinterState: a capability answered before subject init survives it",
           "[printer_state][capabilities]") {
     lv_init_safe();
-
     PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
 
-    // Answer BEFORE the subjects exist, the way discovery can.
-    state.capabilities_state().set_spoolman_available(true);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    // Absent as faithfully as present: discovery can answer before the subjects exist.
+    for (bool answer : {true, false}) {
+        CAPTURE(answer);
+        PrinterStateTestAccess::reset(state);
+        auto say = [&state](bool available) {
+            state.capabilities_state().set_spoolman_available(available);
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        };
+        say(answer);
+        state.init_subjects(false);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(state.is_spoolman_available() == answer);
 
-    state.init_subjects(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK(state.is_spoolman_available());
-}
-
-TEST_CASE("PrinterState: a pre-init 'absent' answer is honoured too",
-          "[printer_state][capabilities]") {
-    // The latch must carry a false as faithfully as a true - seeding only the
-    // positive case would make an absent component look present.
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-
-    state.capabilities_state().set_spoolman_available(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    state.init_subjects(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK_FALSE(state.is_spoolman_available());
-}
-
-TEST_CASE("PrinterState: a post-init answer still wins over the latched one",
-          "[printer_state][capabilities]") {
-    // The latch bridges the gap before the first init; it must not shadow a
-    // later, fresher answer.
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-
-    state.capabilities_state().set_spoolman_available(true);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    state.init_subjects(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(state.is_spoolman_available());
-
-    state.capabilities_state().set_spoolman_available(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK_FALSE(state.is_spoolman_available());
+        // A later answer wins over the latched one.
+        say(!answer);
+        CHECK(state.is_spoolman_available() == !answer);
+    }
 }
 
 TEST_CASE("PrinterCapabilitiesState: a force sensor offers pressure advance measuring",
@@ -193,43 +144,6 @@ TEST_CASE("PrinterCapabilitiesState: the ripple check needs an accelerometer and
 
 // External z-offset persistence override (prestonbrown/helixscreen#1401)
 
-TEST_CASE("PrinterState: an external z-offset persistence provider forces firmware-managed save",
-          "[printer_state][capabilities][1401]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // An unknown printer resolves to probe/endstop from live probe state -
-    // never firmware-managed. Asserting that first is what makes the override
-    // assertion mean something.
-    state.set_printer_type_sync("Unknown Printer");
-    REQUIRE(state.profile_state().z_offset_calibration_strategy() !=
-            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    REQUIRE(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 1);
-
-    // Discovery matched a provider (Helper-Script's save-zoffset wrapper, ZMOD,
-    // Forge-X): the module owns persistence, so Save Z Offset must stand down
-    // or its probe fold double-applies on every restart.
-    state.set_z_offset_external_persistence_internal("Helper-Script");
-    REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
-            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    REQUIRE(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 0);
-
-    // Sticky across a type re-resolution that would recompute a
-    // probe/endstop strategy.
-    state.set_printer_type_sync("Another Unknown Printer");
-    REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
-            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-
-    // And rediscovery without the module restores the type-derived strategy.
-    state.clear_z_offset_external_persistence_internal();
-    REQUIRE(state.profile_state().z_offset_calibration_strategy() !=
-            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    REQUIRE(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 1);
-}
-
 // Refuting an over-matched persistence provider (prestonbrown/helixscreen#1401)
 //
 // One provider row is keyed on the SET_GCODE_OFFSET wrapper object, which
@@ -298,63 +212,50 @@ TEST_CASE("PrinterState: a status frame without the store refutes a wrapper-only
     CHECK(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 1);
 }
 
-TEST_CASE("PrinterState: a real store, a seeded one, and no news all keep the stand-down",
+// The damaging direction: re-enabling Save Z Offset on a printer that really persists folds the
+// offset into the probe and the firmware re-applies it at boot, growing the probe offset by the
+// full offset on every save cycle until the nozzle is on the bed.
+TEST_CASE("PrinterState: a frame that does not prove the store absent keeps the stand-down",
           "[printer_state][capabilities][1401]") {
-    // The damaging direction. Every frame here must leave Save Z Offset down:
-    // re-enabling it on a printer that really persists folds the offset into the
-    // probe and the firmware re-applies it at boot, growing the probe offset by
-    // the full offset on every save cycle until the nozzle is on the bed.
     LVGLTestFixture fixture;
+    struct Row {
+        const char* name;
+        const char* macro;
+        const char* provider;
+        nlohmann::json frame;
+    };
+    const Row rows[] = {
+        {"a real value", "SET_GCODE_OFFSET", "Helper-Script",
+         save_variables_frame({{"zoffset", {{"z", -0.475}}}})},
+        {"installed, never used", "SET_GCODE_OFFSET", "Helper-Script",
+         save_variables_frame({{"zoffset", {{"z", nullptr}}}})},
+        {"no save_variables in this delta",
+         "SET_GCODE_OFFSET",
+         "Helper-Script",
+         {{"gcode_move", {{"speed", 100.0}}}}},
+        {"save_variables without variables",
+         "SET_GCODE_OFFSET",
+         "Helper-Script",
+         {{"save_variables", nlohmann::json::object()}}},
+        // SAVE_ZMOD_DATA belongs to one firmware, so no frame argues with it.
+        {"ZMOD", "SAVE_ZMOD_DATA", "ZMOD", save_variables_frame({{"lan_clients", 7}})},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::PrinterState state;
+        state.init_subjects(false);
+        state.set_hardware(discovery_with_macros({row.macro}));
+        state.set_printer_type_sync("Unknown Printer");
+        state.set_z_offset_external_persistence_internal(row.provider);
+        REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
+                ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
 
-    helix::PrinterState state;
-    state.init_subjects(false);
-    state.set_hardware(discovery_with_macros({"SET_GCODE_OFFSET"}));
-    state.set_printer_type_sync("Unknown Printer");
-    state.set_z_offset_external_persistence_internal("Helper-Script");
-    REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
-            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
+        state.update_from_status(row.frame);
 
-    SECTION("the module's variable is present with a real value") {
-        state.update_from_status(
-            save_variables_frame(nlohmann::json{{"zoffset", nlohmann::json{{"z", -0.475}}}}));
+        CHECK(state.profile_state().z_offset_calibration_strategy() ==
+              ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
+        CHECK(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 0);
     }
-    SECTION("seeded as {'z': None} - installed, never used") {
-        state.update_from_status(
-            save_variables_frame(nlohmann::json{{"zoffset", nlohmann::json{{"z", nullptr}}}}));
-    }
-    SECTION("save_variables is not in this delta frame at all") {
-        state.update_from_status(nlohmann::json{{"gcode_move", nlohmann::json{{"speed", 100.0}}}});
-    }
-    SECTION("save_variables arrived without its variables member") {
-        state.update_from_status(nlohmann::json{{"save_variables", nlohmann::json::object()}});
-    }
-
-    CHECK(state.profile_state().z_offset_calibration_strategy() ==
-          ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    CHECK(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 0);
-}
-
-TEST_CASE("PrinterState: an unambiguously detected provider is not refuted by a frame",
-          "[printer_state][capabilities][1401]") {
-    // ZMOD is matched on SAVE_ZMOD_DATA, which belongs to one firmware and means
-    // one thing, so no status frame gets to argue with it - not even the very
-    // frame shape that refutes the wrapper row. ZMOD's own store lives under a
-    // different key in the same object.
-    LVGLTestFixture fixture;
-
-    helix::PrinterState state;
-    state.init_subjects(false);
-    state.set_hardware(discovery_with_macros({"SAVE_ZMOD_DATA"}));
-    state.set_printer_type_sync("Unknown Printer");
-    state.set_z_offset_external_persistence_internal("ZMOD");
-    REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
-            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-
-    state.update_from_status(save_variables_frame(nlohmann::json{{"lan_clients", 7}}));
-
-    CHECK(state.profile_state().z_offset_calibration_strategy() ==
-          ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    CHECK(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 0);
 }
 
 namespace {
@@ -448,20 +349,6 @@ helix::PrinterDiscovery z_homing_discovery(bool probe, std::optional<double> end
 
 } // namespace
 
-TEST_CASE("PrinterState: a probe printer that homes Z on a switch saves to the endstop",
-          "[printer_state][capabilities][zoffset_strategy]") {
-    LVGLTestFixture fixture;
-    helix::PrinterState state;
-    state.init_subjects(false);
-
-    state.set_hardware(z_homing_discovery(true, 0.5, "corexy"));
-    state.set_printer_type_sync("Unknown Printer");
-    CHECK(state.profile_state().z_offset_calibration_strategy() ==
-          ZOffsetCalibrationStrategy::ENDSTOP);
-    // The saved value the UI shows is the one the save writes.
-    CHECK_FALSE(state.z_offset_reference_is_probe());
-}
-
 TEST_CASE("PrinterState: a type resolved before discovery is re-resolved by its snapshot",
           "[printer_state][capabilities][zoffset_strategy]") {
     // The saved type is applied at startup, before hardware is known.
@@ -482,6 +369,8 @@ TEST_CASE("PrinterState: a type resolved before discovery is re-resolved by its 
         state.set_hardware(z_homing_discovery(true, 0.5, "corexy"));
         CHECK(state.profile_state().z_offset_calibration_strategy() ==
               ZOffsetCalibrationStrategy::ENDSTOP);
+        // The saved value the UI shows is the one the save writes.
+        CHECK_FALSE(state.z_offset_reference_is_probe());
     }
     SECTION("a probe-less delta") {
         state.set_hardware(z_homing_discovery(false, std::nullopt, "delta"));

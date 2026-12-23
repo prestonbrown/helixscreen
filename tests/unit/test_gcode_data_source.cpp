@@ -46,179 +46,56 @@ G1 X50 Y50 E40
 
 } // namespace
 
-TEST_CASE("FileDataSource basic operations", "[gcode][datasource]") {
+TEST_CASE("FileDataSource reads a file whole, by range and by line, and moves",
+          "[gcode][datasource]") {
     TempFile temp(kSampleGcode);
     FileDataSource source(temp.path());
+    REQUIRE(source.is_valid());
+    CHECK(source.file_size() == kSampleGcode.size());
+    CHECK(source.source_name() == temp.path());
+    CHECK(source.filepath() == temp.path());
+    CHECK(source.supports_range_requests());
 
-    SECTION("opens valid file") {
-        REQUIRE(source.is_valid());
-        REQUIRE(source.file_size() > 0);
-        REQUIRE(source.file_size() == kSampleGcode.size());
-    }
+    const auto text = [](const std::vector<char>& d) { return std::string(d.begin(), d.end()); };
+    CHECK(text(source.read_all()) == kSampleGcode);
+    CHECK(text(source.read_range(10, 15)) == kSampleGcode.substr(10, 15));
+    CHECK(source.read_range(kSampleGcode.size() - 10, 100).size() == 10);
+    CHECK(source.read_range(kSampleGcode.size() + 100, 10).empty());
+    CHECK(source.read_line(0) == std::optional<std::string>("; Sample G-code"));
+    CHECK(source.read_line(kSampleGcode.find('\n') + 1) ==
+          std::optional<std::string>("G28 ; Home"));
 
-    SECTION("reports correct source name") {
-        REQUIRE(source.source_name() == temp.path());
-        REQUIRE(source.filepath() == temp.path());
-    }
-
-    SECTION("supports range requests") {
-        REQUIRE(source.supports_range_requests());
-    }
-
-    SECTION("reads entire file") {
-        auto data = source.read_all();
-        REQUIRE(data.size() == kSampleGcode.size());
-        std::string content(data.begin(), data.end());
-        REQUIRE(content == kSampleGcode);
-    }
-
-    SECTION("reads byte range from start") {
-        auto data = source.read_range(0, 20);
-        REQUIRE(data.size() == 20);
-        std::string content(data.begin(), data.end());
-        REQUIRE(content == kSampleGcode.substr(0, 20));
-    }
-
-    SECTION("reads byte range from middle") {
-        auto data = source.read_range(10, 15);
-        REQUIRE(data.size() == 15);
-        std::string content(data.begin(), data.end());
-        REQUIRE(content == kSampleGcode.substr(10, 15));
-    }
-
-    SECTION("clamps read past end of file") {
-        size_t offset = kSampleGcode.size() - 10;
-        auto data = source.read_range(offset, 100);
-        REQUIRE(data.size() == 10);
-    }
-
-    SECTION("returns empty for offset past end") {
-        auto data = source.read_range(kSampleGcode.size() + 100, 10);
-        REQUIRE(data.empty());
-    }
-}
-
-TEST_CASE("FileDataSource read_line", "[gcode][datasource]") {
-    TempFile temp(kSampleGcode);
-    FileDataSource source(temp.path());
-
-    SECTION("reads first line") {
-        auto line = source.read_line(0);
-        REQUIRE(line.has_value());
-        REQUIRE(*line == "; Sample G-code");
-    }
-
-    SECTION("reads subsequent lines") {
-        // Find second line (after first newline)
-        size_t pos = kSampleGcode.find('\n') + 1;
-        auto line = source.read_line(pos);
-        REQUIRE(line.has_value());
-        REQUIRE(*line == "G28 ; Home");
-    }
+    FileDataSource moved(std::move(source));
+    REQUIRE(moved.is_valid());
+    CHECK_FALSE(source.is_valid()); // NOLINT - testing moved-from state
+    CHECK(moved.read_range(0, 10).size() == 10);
 }
 
 TEST_CASE("FileDataSource invalid file", "[gcode][datasource]") {
     FileDataSource source("/nonexistent/path/file.gcode");
-
-    SECTION("reports invalid") {
-        REQUIRE_FALSE(source.is_valid());
-    }
-
-    SECTION("returns zero size") {
-        REQUIRE(source.file_size() == 0);
-    }
-
-    SECTION("read_range returns empty") {
-        auto data = source.read_range(0, 100);
-        REQUIRE(data.empty());
-    }
+    CHECK_FALSE(source.is_valid());
+    CHECK(source.file_size() == 0);
+    CHECK(source.read_range(0, 100).empty());
 }
 
-TEST_CASE("FileDataSource move semantics", "[gcode][datasource]") {
-    TempFile temp(kSampleGcode);
-
-    FileDataSource source1(temp.path());
-    REQUIRE(source1.is_valid());
-
-    // Move construct
-    FileDataSource source2(std::move(source1));
-    REQUIRE(source2.is_valid());
-
-    // Original should be invalid after move
-    REQUIRE_FALSE(source1.is_valid()); // NOLINT - testing moved-from state
-
-    // Moved-to should work
-    auto data = source2.read_range(0, 10);
-    REQUIRE(data.size() == 10);
-}
-
-TEST_CASE("MemoryDataSource from string", "[gcode][datasource]") {
+TEST_CASE("MemoryDataSource reads its buffer, empty included", "[gcode][datasource]") {
     MemoryDataSource source(kSampleGcode, "test-gcode");
+    REQUIRE(source.is_valid());
+    CHECK(source.file_size() == kSampleGcode.size());
+    CHECK(source.source_name() == "test-gcode");
+    CHECK(source.supports_range_requests());
+    const auto all = source.read_all();
+    CHECK(std::string(all.begin(), all.end()) == kSampleGcode);
+    const auto part = source.read_range(5, 10);
+    CHECK(std::string(part.begin(), part.end()) == kSampleGcode.substr(5, 10));
 
-    SECTION("is always valid") {
-        REQUIRE(source.is_valid());
-    }
+    MemoryDataSource bytes(std::vector<char>{'H', 'e', 'l', 'l', 'o'});
+    CHECK(bytes.file_size() == 5);
+    CHECK(bytes.read_range(0, 5).size() == 5);
 
-    SECTION("reports correct size") {
-        REQUIRE(source.file_size() == kSampleGcode.size());
-    }
-
-    SECTION("reports source name") {
-        REQUIRE(source.source_name() == "test-gcode");
-    }
-
-    SECTION("supports range requests") {
-        REQUIRE(source.supports_range_requests());
-    }
-
-    SECTION("reads entire content") {
-        auto data = source.read_all();
-        std::string content(data.begin(), data.end());
-        REQUIRE(content == kSampleGcode);
-    }
-
-    SECTION("reads byte range") {
-        auto data = source.read_range(5, 10);
-        REQUIRE(data.size() == 10);
-        std::string content(data.begin(), data.end());
-        REQUIRE(content == kSampleGcode.substr(5, 10));
-    }
-}
-
-TEST_CASE("MemoryDataSource from vector", "[gcode][datasource]") {
-    std::vector<char> bytes = {'H', 'e', 'l', 'l', 'o'};
-    MemoryDataSource source(bytes);
-
-    SECTION("has correct size") {
-        REQUIRE(source.file_size() == 5);
-    }
-
-    SECTION("reads content") {
-        auto data = source.read_range(0, 5);
-        REQUIRE(data.size() == 5);
-        REQUIRE(std::string(data.begin(), data.end()) == "Hello");
-    }
-}
-
-TEST_CASE("MemoryDataSource empty content", "[gcode][datasource]") {
-    MemoryDataSource source("");
-
-    SECTION("is valid even when empty") {
-        REQUIRE(source.is_valid());
-    }
-
-    SECTION("has zero size") {
-        REQUIRE(source.file_size() == 0);
-    }
-
-    SECTION("read_range returns empty") {
-        auto data = source.read_range(0, 10);
-        REQUIRE(data.empty());
-    }
-
-    SECTION("read_line returns empty string at offset 0") {
-        auto line = source.read_line(0);
-        REQUIRE(line.has_value());
-        REQUIRE(line->empty());
-    }
+    MemoryDataSource empty("");
+    CHECK(empty.is_valid());
+    CHECK(empty.file_size() == 0);
+    CHECK(empty.read_range(0, 10).empty());
+    CHECK(empty.read_line(0) == std::optional<std::string>(""));
 }

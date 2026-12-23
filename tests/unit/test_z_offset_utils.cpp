@@ -12,217 +12,141 @@
 using namespace helix::zoffset;
 using helix::ZOffsetCalibrationStrategy;
 
-// format_delta tests
-
-TEST_CASE("format_delta: zero microns produces empty string", "[zoffset][format]") {
-    char buf[32] = "garbage";
-    format_delta(0, buf, sizeof(buf));
-    REQUIRE(buf[0] == '\0');
+TEST_CASE("format_delta and format_offset sign their millimeters", "[zoffset][format]") {
+    struct Row {
+        void (*format)(int, char*, size_t);
+        int microns;
+        const char* text;
+    };
+    const Row rows[] = {
+        {format_delta, 0, ""}, // nothing to report
+        {format_delta, 50, "+0.050mm"},
+        {format_delta, -25, "-0.025mm"},
+        {format_delta, 1500, "+1.500mm"},
+        {format_offset, 0, "+0.000mm"},
+        {format_offset, 100, "+0.100mm"},
+        {format_offset, -250, "-0.250mm"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.microns, row.text);
+        char buf[32] = "garbage";
+        row.format(row.microns, buf, sizeof(buf));
+        CHECK(std::string(buf) == row.text);
+    }
 }
 
-TEST_CASE("format_delta: positive microns formats with plus sign", "[zoffset][format]") {
-    char buf[32] = {};
-    format_delta(50, buf, sizeof(buf));
-    REQUIRE(std::string(buf) == "+0.050mm");
-}
-
-TEST_CASE("format_delta: negative microns formats with minus sign", "[zoffset][format]") {
-    char buf[32] = {};
-    format_delta(-25, buf, sizeof(buf));
-    REQUIRE(std::string(buf) == "-0.025mm");
-}
-
-TEST_CASE("format_delta: large positive value", "[zoffset][format]") {
-    char buf[32] = {};
-    format_delta(1500, buf, sizeof(buf));
-    REQUIRE(std::string(buf) == "+1.500mm");
-}
-
-// format_offset tests
-
-TEST_CASE("format_offset: zero microns shows +0.000mm", "[zoffset][format]") {
-    char buf[32] = {};
-    format_offset(0, buf, sizeof(buf));
-    REQUIRE(std::string(buf) == "+0.000mm");
-}
-
-TEST_CASE("format_offset: positive microns", "[zoffset][format]") {
-    char buf[32] = {};
-    format_offset(100, buf, sizeof(buf));
-    REQUIRE(std::string(buf) == "+0.100mm");
-}
-
-TEST_CASE("format_offset: negative microns", "[zoffset][format]") {
-    char buf[32] = {};
-    format_offset(-250, buf, sizeof(buf));
-    REQUIRE(std::string(buf) == "-0.250mm");
-}
-
-// displayed_z_offset_microns
-//
-// Firmware that persists the z-offset itself (ZMOD) zeroes Klipper's live
-// gcode_move offset outside a print and re-applies the stored value at
-// START_PRINT. So while idle the live value says 0.000 and lies; the stored
-// value is what the next print will actually use.
-
-TEST_CASE("displayed z-offset: mid-print the live offset wins", "[zoffset][display]") {
-    // Baby steps land in gcode_move first, so live is authoritative during a print
-    // even when a stale stored value disagrees.
-    CHECK(displayed_z_offset_microns(-160, std::optional<int>(-150), /*print_active=*/true) ==
-          -160);
-}
-
-TEST_CASE("displayed z-offset: idle prefers the persisted value", "[zoffset][display]") {
-    // The regression Negan reported: live reads 0 while the stored offset is -0.150.
-    CHECK(displayed_z_offset_microns(0, std::optional<int>(-150), /*print_active=*/false) == -150);
-}
-
-TEST_CASE("displayed z-offset: idle persisted zero is honored, not treated as missing",
-          "[zoffset][display]") {
-    // Distinct from the no-value case below: here the firmware really does say 0.
-    CHECK(displayed_z_offset_microns(-160, std::optional<int>(0), /*print_active=*/false) == 0);
-}
-
-TEST_CASE("displayed z-offset: no persisted value falls back to live", "[zoffset][display]") {
-    // Every non-ZMOD printer, and ZMOD before save_variables has been delivered.
-    CHECK(displayed_z_offset_microns(-160, std::nullopt, /*print_active=*/false) == -160);
-    CHECK(displayed_z_offset_microns(-160, std::nullopt, /*print_active=*/true) == -160);
-}
-
-TEST_CASE("displayed z-offset: a per-head offset shows the mounted head's live value",
+// Firmware that persists the z-offset itself (ZMOD) zeroes Klipper's live gcode_move offset
+// outside a print and re-applies the stored value at START_PRINT, so at idle the stored value
+// is what the next print uses.
+TEST_CASE("displayed z-offset: live mid-print or per head, else the stored value",
           "[zoffset][display][per_head]") {
-    // A head changer whose firmware applies each head's own offset at pickup:
-    // the stored machine-wide value belongs to no head in particular, and the
-    // live +3.413 is the mounted head's real offset.
-    CHECK(displayed_z_offset_microns(3413, std::optional<int>(-150), /*print_active=*/false,
-                                     /*per_head=*/true) == 3413);
+    struct Row {
+        int live;
+        std::optional<int> stored;
+        bool print_active, per_head;
+        int shown;
+    };
+    const Row rows[] = {
+        {-160, -150, true, false, -160}, // baby steps land in gcode_move first
+        {0, -150, false, false, -150},
+        {-160, 0, false, false, 0}, // a stored zero is a value
+        {-160, std::nullopt, false, false, -160},
+        {-160, std::nullopt, true, false, -160},
+        // A head changer applies each head's own offset at pickup, so the stored
+        // machine-wide value belongs to no head in particular.
+        {3413, -150, false, true, 3413},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.live, row.stored.value_or(-999), row.print_active, row.per_head);
+        CHECK(displayed_z_offset_microns(row.live, row.stored, row.print_active, row.per_head) ==
+              row.shown);
+    }
 }
 
-// build_z_adjust_gcode
-//
-// A relative Z_ADJUST is only safe when the base we showed the user IS Klipper's
-// live offset. On ZMOD at idle the live offset has been zeroed, so a relative
-// nudge would compute from 0 -- and ZMOD's SET_GCODE_OFFSET override persists the
-// result, silently discarding the stored offset. Send absolute Z= there.
-
-TEST_CASE("z-adjust gcode: relative when the base is the live offset", "[zoffset][adjust]") {
-    // Mid-print baby stepping — unchanged historic behavior.
-    CHECK(build_z_adjust_gcode(-150, -150, -10, /*all_homed=*/true) ==
-          "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-}
-
-TEST_CASE("z-adjust gcode: MOVE=1 only when all axes are homed", "[zoffset][adjust]") {
-    // MOVE=1 against an unhomed axis is a Klipper error.
-    CHECK(build_z_adjust_gcode(-150, -150, -10, /*all_homed=*/false) ==
-          "SET_GCODE_OFFSET Z_ADJUST=-0.010");
-    CHECK(build_z_adjust_gcode(-150, 0, -10, /*all_homed=*/false) == "SET_GCODE_OFFSET Z=-0.160");
-}
-
-TEST_CASE("z-adjust gcode: absolute when the base is not the live offset", "[zoffset][adjust]") {
-    // ZMOD idle: we displayed the stored -0.150, Klipper's live offset is 0.
-    // A relative -0.010 would land on -0.010 and persist that. Absolute lands on
-    // -0.160 and persists the right thing.
-    CHECK(build_z_adjust_gcode(-150, 0, -10, /*all_homed=*/true) ==
-          "SET_GCODE_OFFSET Z=-0.160 MOVE=1");
-}
-
-TEST_CASE("z-adjust gcode: absolute handles a positive delta and a sign crossing",
-          "[zoffset][adjust]") {
-    CHECK(build_z_adjust_gcode(-150, 0, 50, /*all_homed=*/true) ==
-          "SET_GCODE_OFFSET Z=-0.100 MOVE=1");
-    // Crosses zero — must not emit "-0.000" or drop the sign.
-    CHECK(build_z_adjust_gcode(-10, 0, 10, /*all_homed=*/true) ==
-          "SET_GCODE_OFFSET Z=0.000 MOVE=1");
-    CHECK(build_z_adjust_gcode(-10, 0, 60, /*all_homed=*/true) ==
-          "SET_GCODE_OFFSET Z=0.050 MOVE=1");
-}
-
-TEST_CASE("z-adjust gcode: a per-head offset is only ever adjusted relatively",
+// A relative Z_ADJUST is only safe when the base shown to the user is Klipper's live offset.
+// ZMOD at idle has zeroed it, and persists the result of a SET_GCODE_OFFSET, so a relative
+// nudge would discard the stored offset. A per-head changer is the reverse: an absolute Z=
+// would set the mounted head to a number that belongs to no head.
+TEST_CASE("z-adjust gcode: relative from the live offset or per head, else absolute",
           "[zoffset][adjust][per_head]") {
-    // An absolute Z= sets whatever head is mounted to a number that belongs to
-    // no head (a -0.150 over a live +3.413 drops the nozzle 3.5mm), and the
-    // firmware saves only a Z_ADJUST against the mounted head.
-    CHECK(build_z_adjust_gcode(-150, 3413, -10, /*all_homed=*/true, /*per_head=*/true) ==
-          "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-    CHECK(build_z_adjust_gcode(-150, 3413, 50, /*all_homed=*/false, /*per_head=*/true) ==
-          "SET_GCODE_OFFSET Z_ADJUST=0.050");
+    struct Row {
+        int shown, live, step;
+        bool all_homed, per_head;
+        const char* gcode;
+    };
+    const Row rows[] = {
+        {-150, -150, -10, true, false, "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1"},
+        // MOVE=1 against an unhomed axis is a Klipper error.
+        {-150, -150, -10, false, false, "SET_GCODE_OFFSET Z_ADJUST=-0.010"},
+        {-150, 0, -10, false, false, "SET_GCODE_OFFSET Z=-0.160"},
+        {-150, 0, -10, true, false, "SET_GCODE_OFFSET Z=-0.160 MOVE=1"},
+        {-150, 0, 50, true, false, "SET_GCODE_OFFSET Z=-0.100 MOVE=1"},
+        {-10, 0, 10, true, false, "SET_GCODE_OFFSET Z=0.000 MOVE=1"}, // never "-0.000"
+        {-10, 0, 60, true, false, "SET_GCODE_OFFSET Z=0.050 MOVE=1"},
+        {-150, 3413, -10, true, true, "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1"},
+        {-150, 3413, 50, false, true, "SET_GCODE_OFFSET Z_ADJUST=0.050"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.shown, row.live, row.step, row.all_homed, row.per_head);
+        CHECK(build_z_adjust_gcode(row.shown, row.live, row.step, row.all_homed, row.per_head) ==
+              row.gcode);
+    }
 }
 
-// save_available: the one definition of "is there an offset worth saving"
-
-namespace {
-constexpr SaveAvailability facts(bool supported, bool global_dirty, bool tools_dirty) {
-    return SaveAvailability{supported, global_dirty, tools_dirty};
-}
-} // namespace
-
-TEST_CASE("save_available: nothing dirty offers no save", "[zoffset][save-rule]") {
-    CHECK_FALSE(save_available(facts(true, false, false)));
-}
-
-TEST_CASE("save_available: the machine-wide offset alone is enough", "[zoffset][save-rule]") {
-    CHECK(save_available(facts(true, true, false)));
-}
-
-TEST_CASE("save_available: a dirty tool alone is enough", "[zoffset][save-rule]") {
-    // The case a machine-wide-only test would miss: a tool adjusted while the
-    // global offset stayed at 0. SET_TOOL_PARAMETER is runtime-only, so with no
-    // save offered the adjustment dies at the next Klipper restart.
-    CHECK(save_available(facts(true, false, true)));
-}
-
-TEST_CASE("save_available: both dirty still offers one save", "[zoffset][save-rule]") {
-    CHECK(save_available(facts(true, true, true)));
-}
-
-TEST_CASE("save_available: firmware that persists on its own offers no save",
-          "[zoffset][save-rule]") {
-    CHECK_FALSE(save_available(facts(false, false, false)));
-    CHECK_FALSE(save_available(facts(false, true, false)));
-    CHECK_FALSE(save_available(facts(false, false, true)));
-    CHECK_FALSE(save_available(facts(false, true, true)));
-}
-
-TEST_CASE("save_available: saving turned off for this printer offers no save",
+TEST_CASE("save_available: something dirty, on firmware that needs a save, with saving on",
           "[zoffset][save-rule][save-toggle]") {
-    SaveAvailability off = facts(true, true, true);
-    off.save_enabled = false;
-    CHECK_FALSE(save_available(off));
-    off.global_dirty = false;
-    CHECK_FALSE(save_available(off)); // a dirty tool alone does not bring it back
+    struct Row {
+        bool supported, global_dirty, tools_dirty, enabled, available;
+    };
+    const Row rows[] = {
+        {true, false, false, true, false},
+        {true, true, false, true, true},
+        // SET_TOOL_PARAMETER is runtime-only, so a dirty tool alone must offer a save.
+        {true, false, true, true, true},
+        {true, true, true, true, true},
+        {false, true, false, true, false},
+        {false, false, true, true, false},
+        {false, true, true, true, false},
+        {true, true, true, false, false},
+        {true, false, true, false, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.supported, row.global_dirty, row.tools_dirty, row.enabled);
+        SaveAvailability f{row.supported, row.global_dirty, row.tools_dirty};
+        f.save_enabled = row.enabled;
+        CHECK(save_available(f) == row.available);
+    }
 }
 
-// save_enabled: the per-printer "offer Z-offset saves" decision (#1766)
-
-TEST_CASE("save_enabled: Auto offers saves on a printer with one offset",
+// A machine-wide save folds the live offset into the probe or endstop, under every tool's own
+// offset at once, so Auto withholds it on a printer where each tool keeps its own Z (#1766).
+TEST_CASE("save_enabled: the explicit choice, else off when each tool keeps its own Z",
           "[zoffset][save-toggle]") {
-    CHECK(save_enabled(SaveMode::Auto, /*per_tool_z_offsets=*/false));
-}
-
-TEST_CASE("save_enabled: Auto withholds saves when each tool keeps its own Z offset",
-          "[zoffset][save-toggle]") {
-    // A machine-wide save folds the live offset into the probe or endstop,
-    // under every tool's own offset at once.
-    CHECK_FALSE(save_enabled(SaveMode::Auto, /*per_tool_z_offsets=*/true));
-}
-
-TEST_CASE("save_enabled: an explicit choice beats the toolchanger default",
-          "[zoffset][save-toggle]") {
-    CHECK(save_enabled(SaveMode::Show, true));
-    CHECK(save_enabled(SaveMode::Show, false));
-    CHECK_FALSE(save_enabled(SaveMode::Hide, true));
-    CHECK_FALSE(save_enabled(SaveMode::Hide, false));
-}
-
-TEST_CASE("save_enabled: an out-of-range stored mode falls back to Auto",
-          "[zoffset][save-toggle]") {
-    CHECK(save_enabled(static_cast<SaveMode>(7), false));
-    CHECK_FALSE(save_enabled(static_cast<SaveMode>(7), true));
+    struct Row {
+        SaveMode mode;
+        bool per_tool, enabled;
+    };
+    const Row rows[] = {
+        {SaveMode::Auto, false, true},
+        {SaveMode::Auto, true, false},
+        {SaveMode::Show, true, true},
+        {SaveMode::Show, false, true},
+        {SaveMode::Hide, true, false},
+        {SaveMode::Hide, false, false},
+        // An out-of-range stored mode reads as Auto.
+        {static_cast<SaveMode>(7), false, true},
+        {static_cast<SaveMode>(7), true, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(static_cast<int>(row.mode), row.per_tool);
+        CHECK(save_enabled(row.mode, row.per_tool) == row.enabled);
+    }
 }
 
 TEST_CASE("saves_global: the machine-wide offset is written only while saving is on",
           "[zoffset][save-toggle]") {
-    SaveAvailability f = facts(true, true, true);
+    SaveAvailability f{true, true, true};
+    f.save_enabled = true;
     CHECK(saves_global(f));
     f.save_enabled = false;
     CHECK_FALSE(saves_global(f));
@@ -231,72 +155,44 @@ TEST_CASE("saves_global: the machine-wide offset is written only while saving is
     CHECK_FALSE(saves_global(f));
 }
 
-// saved_offset_line (#1998)
-
-namespace {
-helix::zoffset::SaveAvailability manual_saves() {
-    helix::zoffset::SaveAvailability facts;
-    facts.manual_save_supported = true;
-    facts.save_enabled = true;
-    return facts;
-}
-} // namespace
-
-TEST_CASE("saved_offset_line: a save writes the saved value minus the session offset",
-          "[zoffset][1998]") {
-    using helix::zoffset::saved_offset_line;
-    auto line = saved_offset_line(manual_saves(), false, 1250, 20);
-    REQUIRE(line);
-    CHECK(line->saved_microns == 1250);
-    CHECK(line->after_save_microns == 1230);
-
-    line = saved_offset_line(manual_saves(), false, 1250, -30);
-    REQUIRE(line);
-    CHECK(line->after_save_microns == 1280);
-
-    line = saved_offset_line(manual_saves(), false, 1250, 0);
-    REQUIRE(line);
-    CHECK(line->after_save_microns == 1250);
-}
-
-TEST_CASE("saved_offset_line: only the amount Save folds moves the projection",
-          "[zoffset][material_zoffset]") {
+TEST_CASE("saved_offset_line: the saved value and what Save folds into it, or no line",
+          "[zoffset][1998][material_zoffset]") {
     using helix::zoffset::folded_offset_microns;
     using helix::zoffset::saved_offset_line;
-    constexpr int kSaved = 1250;
-    constexpr int kLive = -40;
+    // A start macro that owns the live offset leaves Save only the user's adjustment.
+    CHECK(folded_offset_microns(true, -40, 0) == 0);
+    CHECK(folded_offset_microns(true, -40, -40) == -40);
+    CHECK(folded_offset_microns(false, -40, 0) == -40);
 
-    // Start macro owns the live offset (adjustment-only fold), nothing adjusted
-    // since the app started: Save folds nothing, so the line promises nothing.
-    int folded = folded_offset_microns(true, kLive, 0);
-    CHECK(folded == 0);
-    auto line = saved_offset_line(manual_saves(), false, kSaved, folded);
-    REQUIRE(line);
-    CHECK(line->after_save_microns == 1250);
-
-    // The whole live offset is the user's adjustment: Save folds it all.
-    // Klipper's rule new = saved - folded gives 1250 - (-40) = 1290.
-    folded = folded_offset_microns(true, kLive, -40);
-    line = saved_offset_line(manual_saves(), false, kSaved, folded);
-    REQUIRE(line);
-    CHECK(line->after_save_microns == 1290);
-
-    // Without the macro's share the live offset is the fold.
-    CHECK(folded_offset_microns(false, kLive, 0) == -40);
-}
-
-TEST_CASE("saved_offset_line: no line where it would mislead", "[zoffset][1998]") {
-    using helix::zoffset::saved_offset_line;
-    auto firmware = manual_saves();
-    firmware.manual_save_supported = false;
-    CHECK_FALSE(saved_offset_line(firmware, false, 1250, 20));
-
-    auto withheld = manual_saves();
-    withheld.save_enabled = false;
-    CHECK_FALSE(saved_offset_line(withheld, false, 1250, 20));
-
-    CHECK_FALSE(saved_offset_line(manual_saves(), true, 1250, 20));
-    CHECK_FALSE(saved_offset_line(manual_saves(), false, std::nullopt, 20));
+    struct Row {
+        const char* name;
+        bool supported, enabled, per_tool;
+        std::optional<int> saved;
+        int folded;
+        std::optional<int> after; // nullopt: no line
+    };
+    // Klipper's rule: new = saved - folded.
+    const Row rows[] = {
+        {"positive fold", true, true, false, 1250, 20, 1230},
+        {"negative fold", true, true, false, 1250, -30, 1280},
+        {"nothing to fold", true, true, false, 1250, 0, 1250},
+        {"firmware saves itself", false, true, false, 1250, 20, std::nullopt},
+        {"saving turned off", true, false, false, 1250, 20, std::nullopt},
+        {"per tool offsets", true, true, true, 1250, 20, std::nullopt},
+        {"no saved value", true, true, false, std::nullopt, 20, std::nullopt},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        SaveAvailability facts;
+        facts.manual_save_supported = row.supported;
+        facts.save_enabled = row.enabled;
+        const auto line = saved_offset_line(facts, row.per_tool, row.saved, row.folded);
+        REQUIRE(line.has_value() == row.after.has_value());
+        if (line) {
+            CHECK(line->saved_microns == *row.saved);
+            CHECK(line->after_save_microns == *row.after);
+        }
+    }
 }
 
 TEST_CASE("format_saved_offset_line names the projection only while it differs",

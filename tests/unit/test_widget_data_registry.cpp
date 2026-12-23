@@ -19,46 +19,25 @@ lv_obj_t* widget(int i) {
 
 } // namespace
 
-TEST_CASE("WidgetDataRegistry returns what was registered per widget", "[widget_data_registry]") {
+TEST_CASE("WidgetDataRegistry keeps one entry per widget", "[widget_data_registry]") {
     WidgetDataRegistry<int> reg;
-    int a = 1, b = 2;
+    int a = 1, b = 2, c = 4;
     CHECK(reg.get(widget(0)) == nullptr);
-    reg.set(widget(0), &a);
+    reg.set(widget(0), &b);
+    reg.set(widget(0), &a); // replaces
     reg.set(widget(1), &b);
     CHECK(reg.get(widget(0)) == &a);
     CHECK(reg.get(widget(1)) == &b);
     CHECK(reg.get(widget(2)) == nullptr);
     CHECK(reg.size() == 2);
-}
 
-TEST_CASE("WidgetDataRegistry set replaces an earlier entry", "[widget_data_registry]") {
-    WidgetDataRegistry<int> reg;
-    int a = 1, b = 2;
-    reg.set(widget(0), &a);
-    reg.set(widget(0), &b);
-    CHECK(reg.get(widget(0)) == &b);
-    CHECK(reg.size() == 1);
-}
-
-TEST_CASE("WidgetDataRegistry take removes and returns the entry", "[widget_data_registry]") {
-    WidgetDataRegistry<int> reg;
-    int a = 1, b = 2;
-    reg.set(widget(0), &a);
-    reg.set(widget(1), &b);
     CHECK(reg.take(widget(0)) == &a);
-    CHECK(reg.get(widget(0)) == nullptr);
     CHECK(reg.take(widget(0)) == nullptr);
     CHECK(reg.get(widget(1)) == &b);
     CHECK(reg.size() == 1);
-}
 
-TEST_CASE("WidgetDataRegistry for_each visits every entry and clear empties it",
-          "[widget_data_registry]") {
-    WidgetDataRegistry<int> reg;
-    int a = 1, b = 2, c = 4;
     reg.set(widget(2), &c);
     reg.set(widget(0), &a);
-    reg.set(widget(1), &b);
     int sum = 0;
     int visits = 0;
     reg.for_each([&](lv_obj_t* obj, int* data) {

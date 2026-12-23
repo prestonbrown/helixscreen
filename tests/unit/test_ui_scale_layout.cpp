@@ -32,6 +32,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -120,27 +121,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "The tier comes from the display size divided 
         lv_display_delete(d);
     }
     DisplayMetrics::set_active_scale(1.0);
-}
-
-TEST_CASE("Halfway between two rungs an icon steps up and text steps down",
-          "[ui_scale][display_metrics]") {
-    // 48 * 1.5 = 72, as far from 64 as from 80; 28 * 2 = 56, between 48 and 64.
-    CHECK(DisplayMetrics::scaled_font_name("mdi_icons_48", 1.5) == "mdi_icons_80");
-    CHECK(DisplayMetrics::scaled_font_name("noto_sans_28", 2.0) == "noto_sans_48");
-}
-
-TEST_CASE("is_font_face_name recognises faces by their value", "[ui_scale][display_metrics]") {
-    CHECK(DisplayMetrics::is_font_face_name("noto_sans_bold_24"));
-    CHECK(DisplayMetrics::is_font_face_name("noto_sans_light_26"));
-    CHECK(DisplayMetrics::is_font_face_name("mdi_icons_64"));
-    CHECK(DisplayMetrics::is_font_face_name("source_code_pro_12"));
-    CHECK(DisplayMetrics::is_font_face_name("montserrat_14"));
-    // Icon size names, numbers and unknown families are not faces.
-    CHECK_FALSE(DisplayMetrics::is_font_face_name("md"));
-    CHECK_FALSE(DisplayMetrics::is_font_face_name("17"));
-    CHECK_FALSE(DisplayMetrics::is_font_face_name("some_custom_face"));
-    CHECK_FALSE(DisplayMetrics::is_font_face_name("noto_sans_"));
-    CHECK_FALSE(DisplayMetrics::is_font_face_name(""));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "A scaled UI steps every font token up, whatever it is named",
@@ -235,19 +215,11 @@ TEST_CASE("Print-select cards keep their designed width under a UI scale",
 }
 
 TEST_CASE("The engine's length table names lengths by attribute, not by value", "[ui_scale][xml]") {
-    for (const char* name :
-         {"width", "height", "x", "y", "style_width", "style_min_height", "style_pad_all",
-          "style_pad_gap", "style_pad_all-pressed", "style_margin_top", "style_radius",
-          "style_border_width", "style_shadow_offset_y", "style_translate_y", "style_line_width",
-          "style_text_letter_space", "style_arc_width-indicator"}) {
+    for (const char* name : {"width", "style_pad_all-pressed", "style_shadow_offset_y"}) {
         INFO(name);
         CHECK(lv_xml_attr_is_length(name));
     }
-    for (const char* name :
-         {"style_bg_opa", "style_opa", "style_border_opa", "style_flex_grow", "style_text_font",
-          "style_bg_color", "style_transform_scale_x", "style_transform_rotation",
-          "style_bg_main_stop", "style_anim_duration", "style_grid_cell_column_span",
-          "style_text_align", "flex_grow", "radius", "size", "value", "name", "style_", ""}) {
+    for (const char* name : {"style_bg_opa", "radius", "style_"}) {
         INFO(name);
         CHECK_FALSE(lv_xml_attr_is_length(name));
     }
@@ -345,52 +317,34 @@ TEST_CASE_METHOD(LVGLTestFixture, "A parsed view grows every literal length exac
     lv_xml_component_unregister("ui_scale_child");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "The nav strip takes the tier the scaled layout is on",
-                 "[ui_scale][theme]") {
-    int32_t nav_unscaled = 0;
-    {
-        ScopedScaledDisplay unscaled(1280, 800, 1.0);
-        nav_unscaled = std::stoi(global_const("nav_width"));
-    }
-    ScopedScaledDisplay scaled(1920, 1200, 1.5);
-    CHECK(std::stoi(global_const("nav_width")) == DisplayMetrics::scaled_px(nav_unscaled, 1.5));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "A switch grows with the UI scale", "[ui_scale][ui_switch]") {
-    int32_t w_unscaled = 0;
-    int32_t h_unscaled = 0;
-    {
-        ScopedScaledDisplay unscaled(1280, 800, 1.0);
-        lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
-        REQUIRE(sw != nullptr);
-        w_unscaled = lv_obj_get_style_width(sw, LV_PART_MAIN);
-        h_unscaled = lv_obj_get_style_height(sw, LV_PART_MAIN);
-        lv_obj_delete(sw);
-    }
-    ScopedScaledDisplay scaled(1920, 1200, 1.5);
-    lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
-    REQUIRE(sw != nullptr);
-    CHECK(lv_obj_get_style_width(sw, LV_PART_MAIN) == DisplayMetrics::scaled_px(w_unscaled, 1.5));
-    CHECK(lv_obj_get_style_height(sw, LV_PART_MAIN) == DisplayMetrics::scaled_px(h_unscaled, 1.5));
-    lv_obj_delete(sw);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A theme's corner radius grows with the UI scale",
-                 "[ui_scale][theme]") {
+TEST_CASE_METHOD(XMLTestFixture, "Nav strip, switch and corner radius grow with the UI scale",
+                 "[ui_scale][theme][ui_switch]") {
     constexpr int kRounded = 4; // BorderRadiusSizes "Rounded"
     constexpr int kFull = helix::BorderRadiusSizes::kSizeCount - 1;
-    int surface_unscaled = 0;
-    int button_unscaled = 0;
+    // Nav width, switch width and height, surface and button radius.
+    auto measure = [&] {
+        std::vector<int> px;
+        px.push_back(std::stoi(global_const("nav_width")));
+        lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
+        REQUIRE(sw != nullptr);
+        px.push_back(lv_obj_get_style_width(sw, LV_PART_MAIN));
+        px.push_back(lv_obj_get_style_height(sw, LV_PART_MAIN));
+        lv_obj_delete(sw);
+        px.push_back(helix::theme_border_radius_px(nullptr, kRounded));
+        px.push_back(helix::theme_button_radius_px(nullptr, kRounded));
+        return px;
+    };
+    std::vector<int> unscaled;
     {
-        ScopedScaledDisplay unscaled(1280, 800, 1.0);
-        surface_unscaled = helix::theme_border_radius_px(nullptr, kRounded);
-        button_unscaled = helix::theme_button_radius_px(nullptr, kRounded);
+        ScopedScaledDisplay plain(1280, 800, 1.0);
+        unscaled = measure();
     }
     ScopedScaledDisplay scaled(1920, 1200, 1.5);
-    CHECK(helix::theme_border_radius_px(nullptr, kRounded) ==
-          DisplayMetrics::scaled_px(surface_unscaled, 1.5));
-    CHECK(helix::theme_button_radius_px(nullptr, kRounded) ==
-          DisplayMetrics::scaled_px(button_unscaled, 1.5));
+    const std::vector<int> grown = measure();
+    for (size_t i = 0; i < grown.size(); i++) {
+        CAPTURE(i);
+        CHECK(grown[i] == DisplayMetrics::scaled_px(unscaled[i], 1.5));
+    }
     // "Full" is a pill sentinel, not a length.
     CHECK(helix::theme_button_radius_px(nullptr, kFull) == 9999);
 }

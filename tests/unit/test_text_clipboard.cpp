@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_text_clipboard.cpp
- * @brief The in-app clipboard's rules and the Cut / Copy / Paste menu on text fields
- */
-
 #include "ui_keyboard_manager.h"
 #include "ui_text_edit_menu.h"
 
@@ -66,52 +61,6 @@ std::string field_text(lv_obj_t* ta) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "clipboard: edit actions on a text field", "[clipboard]") {
-    clipboard::clear();
-
-    SECTION("copy, cut and paste move text between fields") {
-        lv_obj_t* source = make_field(test_screen(), "192.168.1.20");
-        lv_obj_t* target = make_field(test_screen(), "host ");
-
-        REQUIRE(ui::apply_text_edit_action(source, TextEditAction::Copy));
-        CHECK(clipboard::get_text() == "192.168.1.20");
-        CHECK(field_text(source) == "192.168.1.20");
-
-        REQUIRE(ui::apply_text_edit_action(target, TextEditAction::Paste));
-        CHECK(field_text(target) == "host 192.168.1.20");
-
-        REQUIRE(ui::apply_text_edit_action(target, TextEditAction::Cut));
-        CHECK(field_text(target).empty());
-        CHECK(clipboard::get_text() == "host 192.168.1.20");
-    }
-
-    SECTION("a paste keeps to the field: one line, its max length") {
-        clipboard::set_text("G28\nG1 Z5");
-        lv_obj_t* one_line = make_field(test_screen(), "");
-        REQUIRE(ui::apply_text_edit_action(one_line, TextEditAction::Paste));
-        CHECK(field_text(one_line) == "G28 G1 Z5");
-
-        lv_obj_t* short_field = make_field(test_screen(), "");
-        lv_textarea_set_max_length(short_field, 4);
-        REQUIRE(ui::apply_text_edit_action(short_field, TextEditAction::Paste));
-        CHECK(field_text(short_field) == "G28 ");
-    }
-
-    SECTION("a password field neither gives up its text nor takes a paste") {
-        clipboard::set_text("clip");
-        lv_obj_t* secret = make_field(test_screen(), "hunter2");
-        lv_textarea_set_password_mode(secret, true);
-
-        CHECK_FALSE(ui::apply_text_edit_action(secret, TextEditAction::Copy));
-        CHECK_FALSE(ui::apply_text_edit_action(secret, TextEditAction::Cut));
-        CHECK_FALSE(ui::apply_text_edit_action(secret, TextEditAction::Paste));
-        CHECK(clipboard::get_text() == "clip");
-        CHECK(field_text(secret) == "hunter2");
-    }
-
-    clipboard::clear();
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "clipboard: the menu shows only what the field offers",
                  "[clipboard][context-menu]") {
     REQUIRE(register_component("text_edit_menu"));
@@ -141,8 +90,31 @@ TEST_CASE_METHOD(XMLTestFixture, "clipboard: the menu shows only what the field 
     clipboard::clear();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "clipboard: holding a managed field raises the menu",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "clipboard: edit actions on a field, and holding a managed one raises the menu",
                  "[clipboard][context-menu]") {
+    clipboard::clear();
+    lv_obj_t* source = make_field(test_screen(), "192.168.1.20");
+    lv_obj_t* target = make_field(test_screen(), "host ");
+    REQUIRE(ui::apply_text_edit_action(source, TextEditAction::Copy));
+    CHECK(clipboard::get_text() == "192.168.1.20");
+    CHECK(field_text(source) == "192.168.1.20");
+    REQUIRE(ui::apply_text_edit_action(target, TextEditAction::Paste));
+    CHECK(field_text(target) == "host 192.168.1.20");
+    REQUIRE(ui::apply_text_edit_action(target, TextEditAction::Cut));
+    CHECK(field_text(target).empty());
+    CHECK(clipboard::get_text() == "host 192.168.1.20");
+
+    // A paste keeps to the field: one line, its max length.
+    clipboard::set_text("G28\nG1 Z5");
+    lv_obj_t* one_line = make_field(test_screen(), "");
+    REQUIRE(ui::apply_text_edit_action(one_line, TextEditAction::Paste));
+    CHECK(field_text(one_line) == "G28 G1 Z5");
+    lv_obj_t* short_field = make_field(test_screen(), "");
+    lv_textarea_set_max_length(short_field, 4);
+    REQUIRE(ui::apply_text_edit_action(short_field, TextEditAction::Paste));
+    CHECK(field_text(short_field) == "G28 ");
+
     auto& keyboard = KeyboardManager::instance();
     keyboard.reset();
     keyboard.init(test_screen());
@@ -161,7 +133,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clipboard: holding a managed field raises t
     lv_obj_send_event(field, LV_EVENT_LONG_PRESSED, nullptr);
     CHECK(ui::ContextMenu::active() == nullptr);
 
-    // A password revealed with the eye toggle stays secret: no menu, no paste.
+    // A password revealed with the eye toggle stays secret: no menu, and it
+    // neither gives up its text nor takes a paste.
     clipboard::set_text("clip");
     lv_obj_t* row = lv_obj_create(test_screen());
     const char* attrs[] = {"name", "password_input", "password_mode", "true", nullptr};
@@ -176,7 +149,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clipboard: holding a managed field raises t
     REQUIRE_FALSE(lv_textarea_get_password_mode(secret));
     lv_obj_send_event(secret, LV_EVENT_LONG_PRESSED, nullptr);
     CHECK(ui::ContextMenu::active() == nullptr);
+    CHECK_FALSE(ui::apply_text_edit_action(secret, TextEditAction::Copy));
+    CHECK_FALSE(ui::apply_text_edit_action(secret, TextEditAction::Cut));
     CHECK_FALSE(ui::apply_text_edit_action(secret, TextEditAction::Paste));
+    CHECK(clipboard::get_text() == "clip");
     CHECK(field_text(secret) == "hunter2");
     clipboard::clear();
 

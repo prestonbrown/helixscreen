@@ -33,81 +33,62 @@ using helix::ui::ParallelTapTarget;
 // owning everything above sensor_y 250. Each head glyph spans x -12..+12 of
 // its column and y 380..430.
 
-namespace {
-constexpr int32_t kSlotX[] = {100, 200, 300};
-
-helix::ui::ParallelTapLayout layout(const int32_t* xs = kSlotX, int count = 3) {
-    helix::ui::ParallelTapLayout l;
-    l.slot_x = xs;
-    l.slot_count = count;
-    l.sensor_y = 250;
-    l.lane_half_width = 30;
-    l.head = {-12, 380, 12, 430};
-    return l;
-}
-
-helix::ui::ParallelTap tap(int32_t x, int32_t y) {
-    return parallel_tap_at({x, y}, layout());
-}
-} // namespace
-
-TEST_CASE("parallel_tap_at: a head glyph answers as its toolhead", "[ams][path][hit_test]") {
-    const auto t = tap(200, 410);
-    CHECK(t.target == ParallelTapTarget::Toolhead);
-    CHECK(t.slot == 1);
-}
-
-TEST_CASE("parallel_tap_at: the glyph's edges are the head, one pixel out is not",
+TEST_CASE("parallel_tap_at: a head glyph is its toolhead, a tube or spool is its lane",
           "[ams][path][hit_test]") {
-    CHECK(tap(200, 380).target == ParallelTapTarget::Toolhead);
-    CHECK(tap(200, 430).target == ParallelTapTarget::Toolhead);
-    CHECK(tap(188, 400).target == ParallelTapTarget::Toolhead);
-    CHECK(tap(212, 400).target == ParallelTapTarget::Toolhead);
-    CHECK(tap(200, 379).target == ParallelTapTarget::Lane);
-    CHECK(tap(200, 431).target == ParallelTapTarget::None);
-    CHECK(tap(187, 400).target == ParallelTapTarget::None);
-    CHECK(tap(213, 400).target == ParallelTapTarget::None);
-}
-
-TEST_CASE("parallel_tap_at: a tube or spool answers as its lane", "[ams][path][hit_test]") {
-    for (int32_t y : {10, 120, 249}) {
-        CAPTURE(y);
-        const auto t = tap(100, y);
-        CHECK(t.target == ParallelTapTarget::Lane);
-        CHECK(t.slot == 0);
-    }
-    // Below the sensor the tube still runs down to the glyph: still the lane's.
-    CHECK(tap(100, 250).target == ParallelTapTarget::Lane);
-    CHECK(tap(100, 379).target == ParallelTapTarget::Lane);
-}
-
-TEST_CASE("parallel_tap_at: between columns is nothing", "[ams][path][hit_test]") {
-    CHECK(tap(150, 400).target == ParallelTapTarget::None);
-    CHECK(tap(150, 100).target == ParallelTapTarget::None);
-}
-
-TEST_CASE("parallel_tap_at: a glyph reaching above the sensor row leaves the tube to the lane",
-          "[ams][path][hit_test]") {
-    auto l = layout();
-    l.head = {-12, 200, 12, 430};
-    const auto above = parallel_tap_at({200, 240}, l);
-    CHECK(above.target == ParallelTapTarget::Lane);
-    CHECK(above.slot == 1);
-    const auto below = parallel_tap_at({200, 260}, l);
-    CHECK(below.target == ParallelTapTarget::Toolhead);
-    CHECK(below.slot == 1);
-}
-
-TEST_CASE("parallel_tap_at: overlapping columns answer the nearest", "[ams][path][hit_test]") {
-    // 31 px pitch: every lane reach and head glyph overlaps its neighbours.
-    constexpr int32_t xs[] = {100, 131, 162};
-    auto l = layout(xs, 3);
-    l.head = {-20, 380, 20, 430};
-    for (int32_t y : {100, 400}) {
-        CAPTURE(y);
-        CHECK(parallel_tap_at({120, y}, l).slot == 1); // 11 px from 131, 20 from 100
-        CHECK(parallel_tap_at({115, y}, l).slot == 0); // 15 px from 100, 16 from 131
-        CHECK(parallel_tap_at({150, y}, l).slot == 2); // 12 px from 162, 19 from 131
+    constexpr auto Head = ParallelTapTarget::Toolhead;
+    constexpr auto Lane = ParallelTapTarget::Lane;
+    constexpr auto None = ParallelTapTarget::None;
+    static constexpr int32_t kWide[] = {100, 200, 300};
+    static constexpr int32_t kCrowded[] = {100, 131, 162}; // reaches and glyphs overlap
+    struct Row {
+        const int32_t* xs;
+        int32_t half_width, head_top; // head glyph: x +/- half_width, y head_top..430
+        int32_t x, y;
+        ParallelTapTarget target;
+        int slot;
+    };
+    const Row rows[] = {
+        {kWide, 12, 380, 200, 410, Head, 1},
+        // The glyph's edges are the head, one pixel out is not.
+        {kWide, 12, 380, 200, 380, Head, 1},
+        {kWide, 12, 380, 200, 430, Head, 1},
+        {kWide, 12, 380, 188, 400, Head, 1},
+        {kWide, 12, 380, 212, 400, Head, 1},
+        {kWide, 12, 380, 200, 379, Lane, 1},
+        {kWide, 12, 380, 200, 431, None, 0},
+        {kWide, 12, 380, 187, 400, None, 0},
+        {kWide, 12, 380, 213, 400, None, 0},
+        // The lane owns everything above the sensor row, and its tube down to the glyph.
+        {kWide, 12, 380, 100, 10, Lane, 0},
+        {kWide, 12, 380, 100, 249, Lane, 0},
+        {kWide, 12, 380, 100, 250, Lane, 0},
+        {kWide, 12, 380, 100, 379, Lane, 0},
+        {kWide, 12, 380, 150, 400, None, 0},
+        {kWide, 12, 380, 150, 100, None, 0},
+        // A glyph reaching above the sensor row leaves the tube there to the lane.
+        {kWide, 12, 200, 200, 240, Lane, 1},
+        {kWide, 12, 200, 200, 260, Head, 1},
+        // Overlapping columns answer the nearest.
+        {kCrowded, 20, 380, 120, 100, Lane, 1},
+        {kCrowded, 20, 380, 115, 100, Lane, 0},
+        {kCrowded, 20, 380, 150, 100, Lane, 2},
+        {kCrowded, 20, 380, 120, 400, Head, 1},
+        {kCrowded, 20, 380, 115, 400, Head, 0},
+        {kCrowded, 20, 380, 150, 400, Head, 2},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.xs[1], row.head_top, row.x, row.y);
+        helix::ui::ParallelTapLayout l;
+        l.slot_x = row.xs;
+        l.slot_count = 3;
+        l.sensor_y = 250;
+        l.lane_half_width = 30;
+        l.head = {-row.half_width, row.head_top, row.half_width, 430};
+        const auto t = parallel_tap_at({row.x, row.y}, l);
+        CHECK(t.target == row.target);
+        if (row.target != None) {
+            CHECK(t.slot == row.slot);
+        }
     }
 }
 
@@ -151,26 +132,23 @@ struct ToolheadTapFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ToolheadTapFixture, "a tap on another tool's head asks, then mounts it",
+TEST_CASE_METHOD(ToolheadTapFixture, "a tap on another tool's head mounts it",
                  "[ams][path][toolhead_tap]") {
-    set_confirm(true);
-    AmsPanelTestAccess::tap_toolhead(*panel, 1);
-    CHECK(rig.backend->change_tool_calls == 0);
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    CHECK_FALSE(AmsPanelTestAccess::context_menu_open(*panel));
-
-    test::answer_top_modal("btn_primary");
+    SECTION("with confirmation on it asks first") {
+        set_confirm(true);
+        AmsPanelTestAccess::tap_toolhead(*panel, 1);
+        CHECK(rig.backend->change_tool_calls == 0);
+        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+        CHECK_FALSE(AmsPanelTestAccess::context_menu_open(*panel));
+        test::answer_top_modal("btn_primary");
+    }
+    SECTION("with confirmation off it mounts at once") {
+        set_confirm(false);
+        AmsPanelTestAccess::tap_toolhead(*panel, 1);
+        CHECK(ModalStack::instance().stack_empty());
+    }
     CHECK(rig.backend->change_tool_calls == 1);
     CHECK(rig.backend->last_tool == 1);
-}
-
-TEST_CASE_METHOD(ToolheadTapFixture, "with confirmation off a head tap mounts it at once",
-                 "[ams][path][toolhead_tap]") {
-    set_confirm(false);
-    AmsPanelTestAccess::tap_toolhead(*panel, 2);
-    CHECK(rig.backend->change_tool_calls == 1);
-    CHECK(rig.backend->last_tool == 2);
-    CHECK(ModalStack::instance().stack_empty());
 }
 
 TEST_CASE_METHOD(ToolheadTapFixture, "a tube tap never changes tool, whatever the setting",
@@ -193,49 +171,36 @@ TEST_CASE_METHOD(ToolheadTapFixture, "the mounted head's tap opens the slot menu
     CHECK(AmsPanelTestAccess::context_menu_open(*panel));
 }
 
-TEST_CASE_METHOD(ToolheadTapFixture,
-                 "a head tap while the filament system is busy is ignored, with a toast",
+TEST_CASE_METHOD(ToolheadTapFixture, "a refused head tap says why and opens and sends nothing",
                  "[ams][path][toolhead_tap]") {
-    set_confirm(false);
-    rig.backend->report_action = GENERATE(AmsAction::LOADING, AmsAction::CHECKING);
+    struct Row {
+        const char* name;
+        AmsAction action;
+        bool printing, spools_on_bed, confirm;
+        std::string says;
+    };
+    const Row row = GENERATE(
+        Row{"loading", AmsAction::LOADING, false, false, false, ui::busy_refusal().user_msg},
+        Row{"checking", AmsAction::CHECKING, false, false, false, ui::busy_refusal().user_msg},
+        Row{"waiting on the user", AmsAction::PAUSED, false, false, false,
+            "The filament system needs attention"},
+        Row{"printing", AmsAction::IDLE, true, false, true,
+            "Cannot run filament operation while printing"},
+        Row{"spools on the bed", AmsAction::IDLE, false, true, false, ""});
+    CAPTURE(row.name);
+    set_confirm(row.confirm);
+    rig.backend->report_action = row.action;
+    if (row.printing) {
+        test::set_wire_state(state(), PrintJobState::PRINTING);
+    }
+    state().print_state().set_spool_latch(row.spools_on_bed);
+
     AmsPanelTestAccess::tap_toolhead(*panel, 1);
+
     CHECK(rig.backend->change_tool_calls == 0);
     CHECK(ModalStack::instance().stack_empty());
     CHECK_FALSE(AmsPanelTestAccess::context_menu_open(*panel));
     REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find(ui::busy_refusal().user_msg) != std::string::npos);
-}
-
-TEST_CASE_METHOD(ToolheadTapFixture, "a head tap while printing is refused with a reason",
-                 "[ams][path][toolhead_tap]") {
-    set_confirm(true);
-    test::set_wire_state(state(), PrintJobState::PRINTING);
-    AmsPanelTestAccess::tap_toolhead(*panel, 1);
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(ModalStack::instance().stack_empty());
-    REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find("Cannot run filament operation while printing") !=
-          std::string::npos);
-}
-
-TEST_CASE_METHOD(ToolheadTapFixture, "a head tap with spools on the bed is refused",
-                 "[ams][path][toolhead_tap]") {
-    set_confirm(false);
-    state().print_state().set_spool_latch(true);
-    AmsPanelTestAccess::tap_toolhead(*panel, 1);
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(rig.warnings.size() == 1);
+    CHECK(rig.warnings[0].find(row.says) != std::string::npos);
     state().print_state().set_spool_latch(false);
-}
-
-TEST_CASE_METHOD(ToolheadTapFixture,
-                 "a head tap while the filament system waits on the user is refused with a reason",
-                 "[ams][path][toolhead_tap]") {
-    set_confirm(false);
-    rig.backend->report_action = AmsAction::PAUSED;
-    AmsPanelTestAccess::tap_toolhead(*panel, 1);
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(ModalStack::instance().stack_empty());
-    REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find("The filament system needs attention") != std::string::npos);
 }

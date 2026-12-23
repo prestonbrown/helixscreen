@@ -83,18 +83,11 @@ class EddyCalibrateFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(EddyCalibrateFixture, "Probe overlay: Eddy Calibrate opens the Z-offset panel",
-                 "[probe][zoffset][eddy][1994]") {
-    expect_opens_zoffset_panel("on_eddy_calibrate");
-}
-
-TEST_CASE_METHOD(EddyCalibrateFixture, "Probe overlay: Beacon Calibrate opens the Z-offset panel",
-                 "[probe][zoffset][1994]") {
-    expect_opens_zoffset_panel("on_beacon_calibrate");
-}
-
 TEST_CASE_METHOD(EddyCalibrateFixture,
-                 "Probe overlay: Cartographer Scan Calibrate opens the Z-offset panel",
-                 "[probe][zoffset][1994]") {
-    expect_opens_zoffset_panel("on_carto_scan_cal");
+                 "Probe overlay: each scan-probe Calibrate opens the Z-offset panel",
+                 "[probe][zoffset][eddy][1994]") {
+    const auto* callback = GENERATE(as<const char*>{}, "on_eddy_calibrate", "on_beacon_calibrate",
+                                    "on_carto_scan_cal");
+    CAPTURE(callback);
+    expect_opens_zoffset_panel(callback);
 }

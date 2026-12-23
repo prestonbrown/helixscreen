@@ -67,6 +67,44 @@ class ConnectFailureFixture : public LVGLUITestFixture {
         const char* text = lv_label_get_text(label);
         return text ? text : "";
     }
+
+    /// The row click handler routes through the process-wide overlay, so these paths can only
+    /// be driven on that instance. Returns the manager it had before.
+    std::shared_ptr<helix::WiFiManager> open(NetworkSettingsOverlay& overlay,
+                                             std::shared_ptr<helix::WiFiManager> wm) {
+        auto previous = Access::wifi_manager(overlay);
+        Access::wifi_manager(overlay) = std::move(wm);
+        Access::republish_subjects(overlay);
+        overlay.register_callbacks();
+        REQUIRE(overlay.create(test_screen()) != nullptr);
+        return previous;
+    }
+
+    /// Row names carry a process-wide counter, so a row is found by its rendered SSID.
+    static lv_obj_t* find_row(NetworkSettingsOverlay& overlay, const std::string& ssid) {
+        for (uint32_t i = 0; i < 256; i++) {
+            char name[32];
+            snprintf(name, sizeof(name), "network_item_%u", i);
+            lv_obj_t* candidate = lv_obj_find_by_name(overlay.get_root(), name);
+            lv_obj_t* label = candidate ? lv_obj_find_by_name(candidate, "ssid_label") : nullptr;
+            if (label && std::string(lv_label_get_text(label)) == ssid) {
+                return candidate;
+            }
+        }
+        return nullptr;
+    }
+
+    /// Tap a row and return the dialog that is then on top.
+    static lv_obj_t* tap_row(NetworkSettingsOverlay& overlay, const std::string& ssid) {
+        lv_obj_t* row = find_row(overlay, ssid);
+        REQUIRE(row != nullptr);
+        lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+        return ModalStack::instance().top_dialog();
+    }
+
+    static void click(lv_obj_t* modal, const char* name) {
+        lv_obj_send_event(lv_obj_find_by_name(modal, name), LV_EVENT_CLICKED, nullptr);
+    }
 };
 
 /// Captures the error toasts raised for the duration of one test.
@@ -88,15 +126,9 @@ TEST_CASE_METHOD(ConnectFailureFixture, "Tapping a network that fails to join te
                  "[network_settings][1542][wifi]") {
     ErrorToastCapture toasts;
 
-    // The row's click handler routes through the process-wide overlay, so
-    // this path can only be driven on that instance.
     auto& overlay = get_network_settings_overlay();
     auto wm = make_manager();
-    auto previous = Access::wifi_manager(overlay);
-    Access::wifi_manager(overlay) = wm;
-    Access::republish_subjects(overlay);
-    overlay.register_callbacks();
-    REQUIRE(overlay.create(test_screen()) != nullptr);
+    auto previous = open(overlay, wm);
 
     WiFiNetwork open_net;
     open_net.ssid = kUnknownSsid; // in the list, unknown to the backend
@@ -109,22 +141,6 @@ TEST_CASE_METHOD(ConnectFailureFixture, "Tapping a network that fails to join te
     secured_net.signal_strength = 30;
     Access::populate(overlay, {open_net, secured_net});
 
-    REQUIRE(overlay.get_root() != nullptr);
-
-    // Row names carry a process-wide counter, so a row is found by its
-    // rendered SSID rather than by guessing an index.
-    auto find_row = [&](const std::string& ssid) -> lv_obj_t* {
-        for (uint32_t i = 0; i < 64; i++) {
-            char name[32];
-            snprintf(name, sizeof(name), "network_item_%u", i);
-            lv_obj_t* candidate = lv_obj_find_by_name(overlay.get_root(), name);
-            lv_obj_t* label = candidate ? lv_obj_find_by_name(candidate, "ssid_label") : nullptr;
-            if (label && std::string(lv_label_get_text(label)) == ssid) {
-                return candidate;
-            }
-        }
-        return nullptr;
-    };
     // The one signal icon a row shows, by name.
     auto shown_signal_icon = [](lv_obj_t* row) {
         std::string shown;
@@ -145,12 +161,12 @@ TEST_CASE_METHOD(ConnectFailureFixture, "Tapping a network that fails to join te
         return std::string(lv_label_get_text(label));
     };
 
-    lv_obj_t* locked_row = find_row(secured_net.ssid);
+    lv_obj_t* locked_row = find_row(overlay, secured_net.ssid);
     REQUIRE(locked_row != nullptr);
     CHECK(security_text(locked_row) == "WPA2");
     CHECK(shown_signal_icon(locked_row).find("_lock") != std::string::npos);
 
-    lv_obj_t* list_row = find_row(kUnknownSsid);
+    lv_obj_t* list_row = find_row(overlay, kUnknownSsid);
     REQUIRE(list_row != nullptr);
     CHECK(security_text(list_row).empty());
     const std::string open_icon = shown_signal_icon(list_row);
@@ -175,20 +191,19 @@ TEST_CASE_METHOD(ConnectFailureFixture, "Tapping a network that fails to join te
     // A secured row opens the password modal, whose status line says why
     // Connect did nothing, then carries the backend's reason rather than a
     // canned password prompt.
-    lv_obj_send_event(locked_row, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* modal = ModalStack::instance().top_dialog();
+    lv_obj_t* modal = tap_row(overlay, secured_net.ssid);
     REQUIRE(modal != nullptr);
     lv_obj_t* status = lv_obj_find_by_name(modal, "modal_status");
     lv_obj_t* connect = lv_obj_find_by_name(modal, "modal_connect_btn");
     REQUIRE(status != nullptr);
     REQUIRE(connect != nullptr);
     REQUIRE(lv_obj_is_hidden(status));
-    lv_obj_send_event(connect, LV_EVENT_CLICKED, nullptr);
+    click(modal, "modal_connect_btn");
     CHECK(label_text(modal, "modal_status") == lv_tr("Password cannot be empty"));
     CHECK_FALSE(lv_obj_is_hidden(status));
 
     lv_textarea_set_text(lv_obj_find_by_name(modal, "password_input"), "some-password");
-    lv_obj_send_event(connect, LV_EVENT_CLICKED, nullptr);
+    click(modal, "modal_connect_btn");
     REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
     const std::string shown = label_text(modal, "modal_status");
     // Not empty first: an empty label would pass the inequality having tested nothing.
@@ -196,7 +211,7 @@ TEST_CASE_METHOD(ConnectFailureFixture, "Tapping a network that fails to join te
     CHECK(shown != lv_tr("Connection failed. Check password."));
     CHECK(shown.find(secured_net.ssid) != std::string::npos);
     CHECK_FALSE(lv_obj_is_hidden(status));
-    lv_obj_send_event(lv_obj_find_by_name(modal, "modal_cancel_btn"), LV_EVENT_CLICKED, nullptr);
+    click(modal, "modal_cancel_btn");
 
     Access::wifi_manager(overlay) = previous;
 }
@@ -230,11 +245,7 @@ TEST_CASE_METHOD(ConnectFailureFixture,
     REQUIRE(backend->start().success());
     auto wm = std::make_shared<helix::WiFiManager>(std::move(backend), /*silent=*/true);
     wm->init_self_reference(wm);
-    auto previous = Access::wifi_manager(overlay);
-    Access::wifi_manager(overlay) = wm;
-    Access::republish_subjects(overlay);
-    overlay.register_callbacks();
-    REQUIRE(overlay.create(test_screen()) != nullptr);
+    auto previous = open(overlay, wm);
 
     // A refused join is a failure the network's setup can explain.
     auto network = [](const char* ssid, const char* security, bool wpa3_only, bool saved) {
@@ -253,33 +264,16 @@ TEST_CASE_METHOD(ConnectFailureFixture,
         REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
         helix::ui::UpdateQueue::instance().drain();
     };
-    auto find_row = [&](const std::string& ssid) -> lv_obj_t* {
-        for (uint32_t i = 0; i < 256; i++) {
-            char name[32];
-            snprintf(name, sizeof(name), "network_item_%u", i);
-            lv_obj_t* candidate = lv_obj_find_by_name(overlay.get_root(), name);
-            lv_obj_t* label = candidate ? lv_obj_find_by_name(candidate, "ssid_label") : nullptr;
-            if (label && std::string(lv_label_get_text(label)) == ssid) {
-                return candidate;
-            }
-        }
-        return nullptr;
-    };
     // The password modal's status after a wrong password.
     auto failed_status = [&](const char* ssid) {
-        lv_obj_t* row = find_row(ssid);
-        REQUIRE(row != nullptr);
-        lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* modal = ModalStack::instance().top_dialog();
+        lv_obj_t* modal = tap_row(overlay, ssid);
         REQUIRE(modal != nullptr);
         lv_textarea_set_text(lv_obj_find_by_name(modal, "password_input"), "wrong-password");
-        lv_obj_send_event(lv_obj_find_by_name(modal, "modal_connect_btn"), LV_EVENT_CLICKED,
-                          nullptr);
+        click(modal, "modal_connect_btn");
         REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
         helix::ui::UpdateQueue::instance().drain();
         const std::string shown = label_text(modal, "modal_status");
-        lv_obj_send_event(lv_obj_find_by_name(modal, "modal_cancel_btn"), LV_EVENT_CLICKED,
-                          nullptr);
+        click(modal, "modal_cancel_btn");
         return shown;
     };
     auto lines = [](const std::string& text) {
@@ -298,9 +292,7 @@ TEST_CASE_METHOD(ConnectFailureFixture,
     // A saved row joins with no modal, so the toast carries the hint.
     toasts.errors.clear();
     list(true);
-    lv_obj_t* saved_row = find_row("Neighbor-Network");
-    REQUIRE(saved_row != nullptr);
-    lv_obj_send_event(saved_row, LV_EVENT_CLICKED, nullptr);
+    tap_row(overlay, "Neighbor-Network");
     REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(toasts.errors.size() == 1);

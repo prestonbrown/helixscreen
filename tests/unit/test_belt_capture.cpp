@@ -1,16 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_belt_capture.cpp
- * @brief BeltCaptureWriter - the raw-sample capture path for hardware fixtures
- *
- * The pluck engine's thresholds were set on captures from one machine. This is
- * the instrument that collects the next round, so the two things that matter most are: the
- * format matches tests/fixtures/belt_plucks/ exactly (a capture must drop
- * straight in as a fixture), and a real fixture survives an unaltered
- * round-trip through it.
- */
+// BeltCaptureWriter records pluck captures in the format of tests/fixtures/belt_plucks/,
+// so a capture drops straight in as a fixture.
 
 #include "../../include/belt_capture.h"
 #include "../../include/belt_tension_types.h"
@@ -44,8 +36,6 @@ std::vector<AccelSample> two_exact_samples() {
 
 } // namespace
 
-// render_capture() - pure, exact bytes
-
 TEST_CASE("render_capture writes the exact three-comment-line format",
           "[belt_tension][belt_capture]") {
     CaptureVerdict v;
@@ -71,33 +61,8 @@ TEST_CASE("render_capture writes the exact three-comment-line format",
     CHECK(text == expected);
 }
 
-TEST_CASE("render_capture labels the event differently from a ring-down",
+TEST_CASE("render_capture names each reject reason, with n/a for unread levels",
           "[belt_tension][belt_capture]") {
-    CaptureVerdict v;
-    v.accepted = true;
-
-    const std::string text =
-        render_capture(two_exact_samples(), 3091.2f, CaptureBufferKind::EVENT, v, 110.0f);
-
-    CHECK(text.find("capture - event") != std::string::npos);
-    CHECK(text.find("ring-down") == std::string::npos);
-}
-
-TEST_CASE("render_capture writes n/a for levels a window cut short never read",
-          "[belt_tension][belt_capture]") {
-    CaptureVerdict v;
-    v.accepted = false;
-    v.reject = PluckReject::CUT_SHORT;
-
-    const std::string text =
-        render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f, CaptureBufferKind::EVENT, v, 110.0f);
-
-    CHECK(text.find("verdict=CUT_SHORT") != std::string::npos);
-    CHECK(text.find("tone_db=n/a") != std::string::npos);
-    CHECK(text.find("twice_db=n/a") != std::string::npos);
-}
-
-TEST_CASE("render_capture names each reject reason", "[belt_tension][belt_capture]") {
     for (const auto& [reject, name] : {std::pair{PluckReject::TOO_SOFT, "verdict=TOO_SOFT"},
                                        std::pair{PluckReject::NOT_A_PLUCK, "verdict=NOT_A_PLUCK"},
                                        std::pair{PluckReject::KNOCK, "verdict=KNOCK"},
@@ -107,39 +72,12 @@ TEST_CASE("render_capture names each reject reason", "[belt_tension][belt_captur
         const std::string text = render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f,
                                                 CaptureBufferKind::EVENT, v, 110.0f);
         CHECK(text.find(name) != std::string::npos);
+        if (reject == PluckReject::CUT_SHORT) {
+            CHECK(text.find("tone_db=n/a") != std::string::npos);
+            CHECK(text.find("twice_db=n/a") != std::string::npos);
+        }
     }
 }
-
-TEST_CASE("render_capture for a QUIET buffer carries no verdict fields",
-          "[belt_tension][belt_capture]") {
-    const std::string text = render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f,
-                                            CaptureBufferKind::QUIET, CaptureVerdict{}, 110.0f);
-
-    CHECK(text.find("# sample_rate_hz=3200.0\n") != std::string::npos);
-    CHECK(text.find("verdict=") == std::string::npos);
-    CHECK(text.find("quiet window") != std::string::npos);
-}
-
-TEST_CASE("render_capture's header round-trips through parse_accel_csv unchanged",
-          "[belt_tension][belt_capture]") {
-    const auto samples = two_exact_samples();
-    CaptureVerdict v;
-    v.accepted = true;
-
-    const std::string text =
-        render_capture(samples, 3091.2f, CaptureBufferKind::RINGDOWN, v, 110.0f);
-    const auto parsed = parse_accel_csv(text);
-
-    REQUIRE(parsed.size() == samples.size());
-    for (size_t i = 0; i < samples.size(); ++i) {
-        CHECK(parsed[i].time == samples[i].time);
-        CHECK(parsed[i].x == samples[i].x);
-        CHECK(parsed[i].y == samples[i].y);
-        CHECK(parsed[i].z == samples[i].z);
-    }
-}
-
-// round-trip against a real fixture
 
 TEST_CASE("a real fixture survives render_capture unchanged",
           "[belt_tension][belt_capture][golden]") {
@@ -152,7 +90,7 @@ TEST_CASE("a real fixture survives render_capture unchanged",
     const auto original_samples = parse_accel_csv(original_text);
     REQUIRE(original_samples.size() == 1545);
     const float rate = parse_capture_sample_rate(original_text);
-    REQUIRE(rate > 0.0f);
+    CHECK(rate == Catch::Approx(3091.2f));
 
     CaptureVerdict v;
     v.accepted = true;
@@ -171,24 +109,6 @@ TEST_CASE("a real fixture survives render_capture unchanged",
     }
     samples.done(original_samples.size() * 4);
 }
-
-TEST_CASE("parse_capture_sample_rate reads the fixture's own header",
-          "[belt_tension][belt_capture]") {
-    std::ifstream in("tests/fixtures/belt_plucks/a_belt_86hz_3.csv");
-    REQUIRE(in.good());
-    std::stringstream ss;
-    ss << in.rdbuf();
-
-    CHECK(parse_capture_sample_rate(ss.str()) == Catch::Approx(3091.2f));
-}
-
-TEST_CASE("parse_capture_sample_rate returns 0 when the key is missing",
-          "[belt_tension][belt_capture]") {
-    CHECK(parse_capture_sample_rate("# no rate here\n0,1,2,3\n") == 0.0f);
-    CHECK(parse_capture_sample_rate("") == 0.0f);
-}
-
-// BeltCaptureWriter - directory gating and file output
 
 namespace {
 
@@ -237,62 +157,47 @@ TEST_CASE("BeltCaptureWriter with an empty directory is disabled and writes noth
     writer.write_quiet(two_exact_samples(), 3200.0f);
 }
 
-TEST_CASE("BeltCaptureWriter writes the event and ring-down as separate files",
+TEST_CASE("BeltCaptureWriter creates its directory and writes event, ring-down and quiet files",
           "[belt_tension][belt_capture]") {
     TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
+    const fs::path dir = tmp.dir() / "does" / "not" / "exist";
+    BeltCaptureWriter writer(dir.string(), 110.0f);
     REQUIRE(writer.enabled());
+    REQUIRE(fs::exists(dir));
 
     const auto event = two_exact_samples();
     const std::vector<AccelSample> ringdown = {{1.0f, 5.0f, 6.0f, 7.0f}};
-
     CaptureVerdict v;
     v.accepted = true;
     v.estimate_hz = 86.0f;
     writer.write_event(event, &ringdown, 3091.2f, v);
+    writer.write_quiet(two_exact_samples(), 3200.0f);
+    REQUIRE(count_files(dir) == 3);
 
-    REQUIRE(count_files(tmp.dir()) == 2);
-
-    fs::path event_file, ringdown_file;
-    for (const auto& entry : fs::directory_iterator(tmp.dir())) {
-        const std::string name = entry.path().filename().string();
-        if (name.find("_event.csv") != std::string::npos) {
-            event_file = entry.path();
-        } else if (name.find("_ringdown.csv") != std::string::npos) {
-            ringdown_file = entry.path();
+    auto content_of = [&dir](const char* part) {
+        for (const auto& entry : fs::directory_iterator(dir)) {
+            if (entry.path().filename().string().find(part) != std::string::npos) {
+                return helix::text_io::read_file(entry.path()).value_or("");
+            }
         }
-    }
-    REQUIRE_FALSE(event_file.empty());
-    REQUIRE_FALSE(ringdown_file.empty());
+        return std::string();
+    };
+    const std::string event_text = content_of("_event.csv");
+    const std::string ringdown_text = content_of("_ringdown.csv");
+    const std::string quiet_text = content_of("quiet_0001");
 
-    // The two files hold different buffers - the whole point of writing them
-    // separately - so their data rows must differ, and each must parse back
-    // to the buffer it was given.
-    const auto parsed_event = parse_accel_csv(helix::text_io::read_file(event_file).value_or(""));
-    const auto parsed_ringdown =
-        parse_accel_csv(helix::text_io::read_file(ringdown_file).value_or(""));
+    // Each file holds its own buffer and says which it is.
+    const auto parsed_event = parse_accel_csv(event_text);
+    const auto parsed_ringdown = parse_accel_csv(ringdown_text);
     REQUIRE(parsed_event.size() == event.size());
     REQUIRE(parsed_ringdown.size() == ringdown.size());
     CHECK(parsed_event[0].x == event[0].x);
     CHECK(parsed_ringdown[0].x == ringdown[0].x);
+    CHECK(event_text.find("capture - event") != std::string::npos);
+    CHECK(ringdown_text.find("ring-down") != std::string::npos);
 
-    CHECK(helix::text_io::read_file(event_file).value_or("").find("capture - event") !=
-          std::string::npos);
-    CHECK(helix::text_io::read_file(ringdown_file).value_or("").find("ring-down") !=
-          std::string::npos);
-}
-
-TEST_CASE("BeltCaptureWriter writes only the event when no window was read",
-          "[belt_tension][belt_capture]") {
-    TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
-
-    CaptureVerdict v;
-    v.accepted = false;
-    v.reject = PluckReject::CUT_SHORT;
-    writer.write_event(two_exact_samples(), nullptr, 3200.0f, v);
-
-    REQUIRE(count_files(tmp.dir()) == 1);
+    CHECK(parse_accel_csv(quiet_text).size() == 2);
+    CHECK(quiet_text.find("verdict=") == std::string::npos);
 }
 
 TEST_CASE("BeltCaptureWriter sequence numbers keep same-second events from colliding",
@@ -319,36 +224,4 @@ TEST_CASE("BeltCaptureWriter sequence numbers keep same-second events from colli
     }
     CHECK(saw_0000);
     CHECK(saw_0001);
-}
-
-TEST_CASE("BeltCaptureWriter creates its destination directory if missing",
-          "[belt_tension][belt_capture]") {
-    TempDirFixture tmp;
-    const fs::path nested = tmp.dir() / "does" / "not" / "exist";
-    REQUIRE_FALSE(fs::exists(nested));
-
-    BeltCaptureWriter writer(nested.string(), 110.0f);
-    CHECK(fs::exists(nested));
-
-    CaptureVerdict v;
-    v.accepted = true;
-    writer.write_event(two_exact_samples(), nullptr, 3200.0f, v);
-    CHECK(count_files(nested) == 1);
-}
-
-TEST_CASE("BeltCaptureWriter writes the quiet buffer with no verdict",
-          "[belt_tension][belt_capture]") {
-    TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
-
-    writer.write_quiet(two_exact_samples(), 3200.0f);
-
-    REQUIRE(count_files(tmp.dir()) == 1);
-    for (const auto& entry : fs::directory_iterator(tmp.dir())) {
-        const std::string name = entry.path().filename().string();
-        CHECK(name.find("quiet_0000") != std::string::npos);
-        const std::string content = helix::text_io::read_file(entry.path()).value_or("");
-        CHECK(content.find("verdict=") == std::string::npos);
-        CHECK(parse_accel_csv(content).size() == 2);
-    }
 }

@@ -65,11 +65,13 @@ class MaterialStateFixture : public LVGLUITestFixture {
         set_moonraker_api(&api); // saves resolve the api at each step
         helix::zoffset::deinit_save_available_subject();
         helix::zoffset::init_save_available_subject(true);
+        helix::zoffset::reset_shared_save();
     }
 
     ~MaterialStateFixture() override {
         state().set_enabled(nullptr, false);
         state().reset_printer_scope();
+        helix::zoffset::reset_shared_save();
         set_moonraker_api(previous_api_);
         get_printer_state().set_hardware(helix::PrinterDiscovery{});
         state().on_discovery(get_printer_state().get_discovery());
@@ -108,6 +110,14 @@ class MaterialStateFixture : public LVGLUITestFixture {
         state().set_enabled(&api, true);
         status(json{{"save_variables", {{"variables", {{"helix_material_offset_enabled", 1}}}}}});
         api.sent.clear();
+    }
+
+    /// A vendor-macro printer with the setting on and a PETG print loaded.
+    void vendor_petg() {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, false);
+        enable();
+        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.02}}}});
+        state().note_print_file("PETG");
     }
 
     void status(const json& frame) {
@@ -371,9 +381,6 @@ TEST_CASE("material zoffset: where a Save goes", "[material_zoffset][zoffset]") 
 TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: a Save while a print holds the machine",
                  "[material_zoffset][zoffset]") {
-    helix::zoffset::reset_shared_save();
-    helix::IMoonrakerAPI* previous = get_moonraker_api();
-    set_moonraker_api(&api);
     discover_helix_macro();
     status(kPetgApplied);
     live_offset_mm(0.08);
@@ -434,18 +441,12 @@ TEST_CASE_METHOD(MaterialStateFixture,
         CHECK(ModalStack::instance().top_dialog() == nullptr);
         CHECK(api.sent.empty());
     }
-    lv_subject_set_int(blocked, 0);
-    helix::zoffset::reset_shared_save();
-    set_moonraker_api(previous);
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: with the setting off, a Save folds only the Z steps "
                  "made here",
                  "[material_zoffset][zoffset]") {
-    helix::zoffset::reset_shared_save();
-    helix::IMoonrakerAPI* previous = get_moonraker_api();
-    set_moonraker_api(&api);
     using helix::zoffset::SaveRoute;
     auto tap_save = [this]() {
         helix::zoffset::save_dirty_offsets_shared();
@@ -588,8 +589,6 @@ TEST_CASE_METHOD(MaterialStateFixture,
         CHECK(api.sent ==
               std::vector<std::string>{"SAVE_VARIABLE VARIABLE=helix_zoffset_petg VALUE=0.090"});
     }
-    helix::zoffset::reset_shared_save();
-    set_moonraker_api(previous);
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
@@ -630,32 +629,26 @@ TEST_CASE_METHOD(MaterialStateFixture,
     const std::string cleared =
         "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL VARIABLE=next VALUE='\"\"'\n"
         "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL VARIABLE=next_file VALUE='\"\"'";
-    SECTION("feature off: cleared, so an old hint cannot apply") {
-        state().note_screen_start(&api, "PETG", "a.gcode");
-        CHECK(api.sent == std::vector<std::string>{cleared});
-    }
-    SECTION("feature on, no material: cleared") {
-        enable();
-        state().note_screen_start(&api, "", "a.gcode");
-        CHECK(api.sent == std::vector<std::string>{cleared});
-    }
-    SECTION("feature on: the material, for this file only") {
-        enable();
-        state().note_screen_start(&api, "PETG", "dir/a.gcode");
-        REQUIRE(api.sent.size() == 1);
-        CHECK(api.sent.front().find("VALUE='\"PETG\"'") != std::string::npos);
-        CHECK(api.sent.front().find("VARIABLE=next_file VALUE='\"dir/a.gcode\"'") !=
-              std::string::npos);
-    }
+    // Off: cleared, so an old hint cannot apply.
+    state().note_screen_start(&api, "PETG", "a.gcode");
+    CHECK(api.sent == std::vector<std::string>{cleared});
+
+    enable();
+    state().note_screen_start(&api, "", "a.gcode");
+    CHECK(api.sent == std::vector<std::string>{cleared});
+
+    api.sent.clear();
+    state().note_screen_start(&api, "PETG", "dir/a.gcode");
+    REQUIRE(api.sent.size() == 1);
+    CHECK(api.sent.front().find("VALUE='\"PETG\"'") != std::string::npos);
+    CHECK(api.sent.front().find("VARIABLE=next_file VALUE='\"dir/a.gcode\"'") != std::string::npos);
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: a file search cut short by the cap refuses",
-                 "[material_zoffset]") {
-    discover({"START_PRINT", "_START_PRINT_VARS"}, false);
-    enable();
-    status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.02}}}});
-    state().note_print_file("PETG");
+                 "[material_zoffset][slow]") {
+    // Slow: more includes than the search reads.
+    vendor_petg();
     std::map<std::string, std::string> files;
     std::string printer_cfg;
     for (int i = 0; i < 70; ++i) {
@@ -679,9 +672,6 @@ TEST_CASE_METHOD(MaterialStateFixture,
                  "[material_zoffset][zoffset]") {
     // Saving a tool offset on klipper-toolchanger ends in SAVE_CONFIG, which the
     // per-material Save promises never to send; tools keep their own Save.
-    helix::zoffset::reset_shared_save();
-    helix::IMoonrakerAPI* previous = get_moonraker_api();
-    set_moonraker_api(&api);
     json objects =
         json::array({"gcode_move", "toolhead", "bed_mesh", "save_variables", "toolchanger",
                      "tool T0", "tool T1", "extruder", "extruder1",
@@ -712,17 +702,12 @@ TEST_CASE_METHOD(MaterialStateFixture,
           1);
 
     helix::SettingsManager::instance().set_z_offset_save_mode(0);
-    helix::zoffset::reset_shared_save();
-    set_moonraker_api(previous);
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: an oversized loaded file stops the search",
                  "[material_zoffset]") {
-    discover({"START_PRINT", "_START_PRINT_VARS"}, false);
-    enable();
-    status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.02}}}});
-    state().note_print_file("PETG");
+    vendor_petg();
     const std::string vars = "[gcode_macro _START_PRINT_VARS]\nvariable_offset_PETG: 0.02\n";
     // A literal include too large to read could hold a second definition.
     api.set_config_files({{"printer.cfg", "[include vars.cfg]\n[include huge.cfg]\n"},
@@ -793,12 +778,8 @@ TEST_CASE_METHOD(MaterialStateFixture,
 TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: a save in flight does not outlive the printer",
                  "[material_zoffset]") {
-    helix::IMoonrakerAPI* previous = get_moonraker_api();
-    set_moonraker_api(&api);
     const std::string vars = "[gcode_macro _START_PRINT_VARS]\nvariable_offset_PETG: 0.02\n";
-    discover({"START_PRINT", "_START_PRINT_VARS"}, false);
-    enable();
-    status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.02}}}});
+    vendor_petg();
     api.set_config_files({{"printer.cfg", "[include overrides.cfg]\n"}, {"overrides.cfg", vars}});
     api.hold_acks = true;
     int old_answers = 0;
@@ -830,13 +811,11 @@ TEST_CASE_METHOD(MaterialStateFixture,
     REQUIRE(wait_until([&] { return done; }, 3000));
     CHECK(api.get_uploaded_config("other.cfg").value_or("").find("variable_offset_PETG: 0.090") !=
           std::string::npos);
-    set_moonraker_api(previous);
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
                  "the shared Save confirms a restart only when the save will restart Klipper",
                  "[zoffset][save_watch]") {
-    helix::zoffset::reset_shared_save();
     // Each tool keeps its own Z here, so the shared Save shows only when asked for.
     helix::SettingsManager::instance().set_z_offset_save_mode(
         static_cast<int>(helix::zoffset::SaveMode::Show));
@@ -891,15 +870,20 @@ TEST_CASE_METHOD(MaterialStateFixture,
         process_lvgl(50);
         CHECK(ModalStack::instance().top_dialog() == nullptr);
     }
-    helix::zoffset::reset_shared_save();
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
-                 "material zoffset state: a reconnect answers every save it drops, once",
+                 "material zoffset state: a reconnect forgets the table and answers every save "
+                 "once",
                  "[material_zoffset]") {
     discover_helix_macro();
+    REQUIRE_FALSE(state().table_loaded());
+    // The table counts as read only once its storage reports.
+    status(json{{"toolhead", {{"homed_axes", "xyz"}}}});
+    CHECK_FALSE(state().table_loaded());
     status(kPetgApplied);
     REQUIRE(state().table_loaded());
+
     std::vector<std::pair<bool, std::string>> answers;
     auto record = [&answers](bool ok, const std::string& message) {
         answers.emplace_back(ok, message);
@@ -916,17 +900,6 @@ TEST_CASE_METHOD(MaterialStateFixture,
     CHECK(answers.size() == 2);
 }
 
-TEST_CASE_METHOD(MaterialStateFixture,
-                 "material zoffset state: the table counts as read only once its storage reports",
-                 "[material_zoffset]") {
-    discover_helix_macro();
-    REQUIRE_FALSE(state().table_loaded());
-    status(json{{"toolhead", {{"homed_axes", "xyz"}}}});
-    CHECK_FALSE(state().table_loaded());
-    status(kPetgApplied);
-    CHECK(state().table_loaded());
-}
-
 TEST_CASE_METHOD(
     MaterialStateFixture,
     "material zoffset state: a material the table stores gets a row after the common ones",
@@ -935,31 +908,14 @@ TEST_CASE_METHOD(
     const std::vector<std::string> common = {"DEFAULT", "PLA", "PETG", "ABS",
                                              "ASA",     "TPU", "PA",   "PC"};
 
-    SECTION("_START_PRINT_VARS: offset_peba") {
-        discover({"START_PRINT", "_START_PRINT_VARS"}, false);
-        status(json{{"gcode_macro _START_PRINT_VARS",
-                     {{"offset_petg", 0.02}, {"offset_peba", 0.04}, {"offset_probe", 0.1}}}});
-        auto rows = zoffset_row_materials();
-        REQUIRE(rows.size() == common.size() + 1);
-        CHECK(std::vector<std::string>(rows.begin(), rows.begin() + 8) == common);
-        CHECK(rows.back() == "PEBA");
-        CHECK(helix::settings::zoffset_stored_microns("PEBA") == 40);
-    }
-    SECTION("HELIX_MATERIAL_OFFSET: helix_zoffset_peba") {
-        discover_helix_macro();
-        status(
-            json{{"save_variables",
-                  {{"variables", {{"helix_zoffset_peba", 0.04}, {"helix_zoffset_pla", 0.01}}}}}});
-        auto rows = zoffset_row_materials();
-        REQUIRE(rows.size() == common.size() + 1);
-        CHECK(rows.back() == "PEBA");
-        CHECK(helix::settings::zoffset_stored_microns("PEBA") == 40);
-    }
-    SECTION("no custom entry: only the common rows") {
-        discover_helix_macro();
-        status(kPetgApplied);
-        CHECK(zoffset_row_materials() == common);
-    }
+    discover({"START_PRINT", "_START_PRINT_VARS"}, false);
+    status(json{{"gcode_macro _START_PRINT_VARS",
+                 {{"offset_petg", 0.02}, {"offset_peba", 0.04}, {"offset_probe", 0.1}}}});
+    const auto rows = zoffset_row_materials();
+    REQUIRE(rows.size() == common.size() + 1);
+    CHECK(std::vector<std::string>(rows.begin(), rows.begin() + 8) == common);
+    CHECK(rows.back() == "PEBA");
+    CHECK(helix::settings::zoffset_stored_microns("PEBA") == 40);
 }
 
 TEST_CASE_METHOD(

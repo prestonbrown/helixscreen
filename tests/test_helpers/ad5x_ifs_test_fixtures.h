@@ -405,21 +405,6 @@ inline helix::ams::FilamentSlotOverride make_locked_override(uint32_t color_rgb,
     return ovr;
 }
 
-// An auto-mirror override: color/material set from a prior external edit but
-// NEITHER field user-locked. This is what sync_override_to_firmware_locked
-// leaves behind after an external CHANGE_ZCOLOR — it masks firmware truth in
-// apply_overrides exactly like a locked one, but the OverwriteAlways mirror is
-// free to refresh it. Reproduces the state where an earlier edit had
-// already staged an override before the failing type-then-color sequence.
-inline helix::ams::FilamentSlotOverride make_auto_mirror_override(uint32_t color_rgb,
-                                                                  const std::string& material) {
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.color_rgb = color_rgb;
-    ovr.color_set = true;
-    ovr.material = material;
-    return ovr;
-}
-
 const std::vector<std::string> kZmodPalette = {
     "ffffff", "fef043", "dcf478", "0acc38", "067749", "0c6283", "0de2a0", "75d9f3",
     "45a8f9", "2750e0", "46328e", "a03cf7", "f330f9", "d4b0dc", "f95d73", "f72224",
@@ -467,15 +452,6 @@ make_routing_backend(int current_slot, int seated_chan, bool head_loaded) {
     // explicit lane may declare it.
     Ad5xIfsTestAccess::set_ffm_file_channel(*backend, 0);
     return backend;
-}
-
-// Runs the real unload and reports which route it took. Asserts exactly one route.
-inline bool unload_routed_to_toolhead(TestableAd5xIfsBackend& b, int slot) {
-    REQUIRE(b.unload_filament(slot).success());
-    const bool cut = b.has_gcode_containing("REMOVE_CURRENT_PRUTOK");
-    const bool eject = b.has_gcode_containing("IFS_F11") || b.has_gcode_containing("IFS_F24");
-    REQUIRE(cut != eject); // exactly one route, never both / neither
-    return cut;
 }
 
 class Ad5xHomingGuardBackend : public AmsBackendAd5xIfs {

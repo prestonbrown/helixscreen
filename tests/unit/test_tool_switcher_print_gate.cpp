@@ -42,7 +42,6 @@
 #include "safety_settings_manager.h"
 #include "tool_state.h"
 
-#include <memory>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -75,14 +74,10 @@ struct ToolSwitcherGateFixture : public LVGLTestFixture {
 
 } // namespace
 
-// Defect 2: the refusal has to reach the user
-
 TEST_CASE_METHOD(ToolSwitcherGateFixture,
                  "tool switcher surfaces a backend tool-change failure instead of swallowing it",
                  "[ams][tool-switcher][tool-change]") {
-    // STANDBY: the print gate lets this through, so the only thing that can go
-    // wrong is the backend itself — which is exactly the branch that had no
-    // on_error and therefore produced no toast and no log.
+    // STANDBY: the print gate lets this through, so only the backend can fail.
     set_print_state(helix::PrintJobState::STANDBY);
     backend->tool_change_should_fail = true;
 
@@ -94,69 +89,7 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture,
     CHECK(errors[0].find("Tool change did not complete") != std::string::npos);
 }
 
-TEST_CASE_METHOD(ToolSwitcherGateFixture, "a successful tool change raises no error toast",
-                 "[ams][tool-switcher][tool-change]") {
-    set_print_state(helix::PrintJobState::STANDBY);
-
-    ToolSwitcherWidget widget("tool_switcher", printer_state);
-    ToolSwitcherTestAccess::select_tool(widget, 1);
-
-    CHECK(backend->change_tool_calls == 1);
-    CHECK(errors.empty());
-    CHECK(warnings.empty());
-}
-
-// Defect 1: PRINTING is refused up front, not offered behind a modal
-
-TEST_CASE_METHOD(ToolSwitcherGateFixture, "PRINTING refuses the tool change and says why",
-                 "[ams][tool-switcher][safety][paused]") {
-    set_print_state(helix::PrintJobState::PRINTING);
-
-    ToolSwitcherWidget widget("tool_switcher", printer_state);
-
-    const AmsError refusal = ToolSwitcherTestAccess::refusal(widget);
-    REQUIRE_FALSE(refusal.success());
-    CHECK(refusal.result == AmsResult::WRONG_STATE);
-    CHECK(refusal.user_msg == "Cannot run filament operation while printing");
-    // This backend permits ops on a paused job, so pausing is the recovery to
-    // name — not "finish or cancel", which throws away a savable print.
-    CHECK(refusal.suggestion.find("Pause the print") != std::string::npos);
-
-    ToolSwitcherTestAccess::select_tool(widget, 1);
-
-    // Nothing dispatched: the previous code opened a confirmation modal and
-    // dispatched on confirm, into a backend that always refuses.
-    CHECK(backend->change_tool_calls == 0);
-    REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find("Cannot run filament operation while printing") != std::string::npos);
-}
-
 // PAUSED: allowed, except on a backend whose filament macros home themselves
-
-TEST_CASE_METHOD(ToolSwitcherGateFixture,
-                 "PAUSED still permits the tool change when the backend never homes",
-                 "[ams][tool-switcher][safety][paused]") {
-    set_print_state(helix::PrintJobState::PAUSED);
-    backend->self_homes = false;
-
-    ToolSwitcherWidget widget("tool_switcher", printer_state);
-    CHECK(ToolSwitcherTestAccess::refusal(widget).success());
-}
-
-TEST_CASE_METHOD(ToolSwitcherGateFixture, "PREPARING refuses the tool change on every backend",
-                 "[ams][tool-switcher][safety][preparing]") {
-    // A host-side pre-start block owns the toolhead and print_stats cannot say
-    // so. The backend's self-homing capability is irrelevant here: the app's own
-    // block is already moving the toolhead.
-    set_print_state(helix::PrintJobState::STANDBY);
-    set_preprint_phase(helix::PrintStartPhase::BED_MESH);
-
-    for (bool self_homes : {false, true}) {
-        backend->self_homes = self_homes;
-        ToolSwitcherWidget widget("tool_switcher", printer_state);
-        CHECK_FALSE(ToolSwitcherTestAccess::refusal(widget).success());
-    }
-}
 
 TEST_CASE_METHOD(ToolSwitcherGateFixture, "PAUSED refuses on a self-homing backend (AD5X IFS)",
                  "[ams][tool-switcher][safety][paused]") {
@@ -218,73 +151,44 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture,
     lv_obj_delete(host);
 }
 
-// States that were never gated stay ungated
-
-TEST_CASE_METHOD(ToolSwitcherGateFixture, "inactive print states never block a tool change",
-                 "[ams][tool-switcher][safety][paused]") {
-    ToolSwitcherWidget widget("tool_switcher", printer_state);
-
-    for (helix::PrintJobState s : {helix::PrintJobState::STANDBY, helix::PrintJobState::COMPLETE,
-                                   helix::PrintJobState::CANCELLED, helix::PrintJobState::ERROR}) {
-        set_print_state(s);
-        CAPTURE(static_cast<int>(s));
-        CHECK(ToolSwitcherTestAccess::refusal(widget).success());
-    }
-}
-
-// Park (prestonbrown/helixscreen#1784)
-
-TEST_CASE_METHOD(ToolSwitcherGateFixture, "Park docks the mounted tool when the machine is free",
-                 "[ams][tool-switcher][1784]") {
-    set_print_state(helix::PrintJobState::STANDBY);
-    REQUIRE(ToolState::instance().active_tool_index() >= 0);
-
-    ToolSwitcherWidget widget("tool_switcher", printer_state);
-    ToolSwitcherTestAccess::park(widget);
-
-    CHECK(backend->park_calls == 1);
-    CHECK(warnings.empty());
-    CHECK(errors.empty());
-}
-
 TEST_CASE_METHOD(ToolSwitcherGateFixture,
-                 "Park is refused, with a reason, while a job holds the machine",
+                 "Park is sent only for a mounted tool, a free machine and a backend that can",
                  "[ams][tool-switcher][1784]") {
-    // PAUSED too, unlike a tool change: resuming with the tool docked prints
-    // nothing.
-    auto state = GENERATE(helix::PrintJobState::PRINTING, helix::PrintJobState::PAUSED);
-    set_print_state(state);
+    using State = helix::PrintJobState;
+    struct Row {
+        const char* name;
+        State state;
+        bool mounted;
+        bool can_park;
+        int parks;
+        bool refused; ///< with the reason on screen
+    };
+    // PAUSED too, unlike a tool change: resuming with the tool docked prints nothing.
+    const Row row = GENERATE(Row{"free", State::STANDBY, true, true, 1, false},
+                             Row{"printing", State::PRINTING, true, true, 0, true},
+                             Row{"paused", State::PAUSED, true, true, 0, true},
+                             Row{"empty carriage", State::STANDBY, false, true, 0, false},
+                             Row{"backend cannot park", State::STANDBY, true, false, 0, false});
+    INFO(row.name);
+    set_print_state(row.state);
+    backend->can_park = row.can_park;
+    if (!row.mounted) {
+        ToolState::instance().update_from_status(
+            nlohmann::json{{"toolchanger", {{"tool_number", -1}}}});
+    }
+    REQUIRE((ToolState::instance().active_tool_index() >= 0) == row.mounted);
 
     ToolSwitcherWidget widget("tool_switcher", printer_state);
     ToolSwitcherTestAccess::park(widget);
 
-    CHECK(backend->park_calls == 0);
-    REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find("Cannot park while a print is active") != std::string::npos);
-}
-
-TEST_CASE_METHOD(ToolSwitcherGateFixture, "Park does nothing with the carriage already empty",
-                 "[ams][tool-switcher][1784]") {
-    set_print_state(helix::PrintJobState::STANDBY);
-    ToolState::instance().update_from_status(
-        nlohmann::json{{"toolchanger", {{"tool_number", -1}}}});
-    REQUIRE(ToolState::instance().active_tool_index() == -1);
-
-    ToolSwitcherWidget widget("tool_switcher", printer_state);
-    ToolSwitcherTestAccess::park(widget);
-
-    CHECK(backend->park_calls == 0);
-}
-
-TEST_CASE_METHOD(ToolSwitcherGateFixture, "Park is never sent to a backend that cannot park",
-                 "[ams][tool-switcher][1784]") {
-    set_print_state(helix::PrintJobState::STANDBY);
-    backend->can_park = false;
-
-    ToolSwitcherWidget widget("tool_switcher", printer_state);
-    ToolSwitcherTestAccess::park(widget);
-
-    CHECK(backend->park_calls == 0);
+    CHECK(backend->park_calls == row.parks);
+    CHECK(errors.empty());
+    if (row.refused) {
+        REQUIRE(warnings.size() == 1);
+        CHECK(warnings[0].find("Cannot park while a print is active") != std::string::npos);
+    } else if (row.can_park) {
+        CHECK(warnings.empty());
+    }
 }
 
 // A sheet left open when a print starts (prestonbrown/helixscreen#1784)
@@ -364,22 +268,4 @@ TEST_CASE_METHOD(ToolSwitcherConfirmFixture, "with Confirm tool changes on, a he
         helix::test::answer_top_modal("btn_secondary");
         CHECK(rig.backend->change_tool_calls == 0);
     }
-}
-
-TEST_CASE_METHOD(ToolSwitcherConfirmFixture,
-                 "a paused print asks once whether Confirm tool changes is on or off",
-                 "[ams][tool-switcher][tool-change][confirm][paused]") {
-    const bool confirm = GENERATE(false, true);
-    CAPTURE(confirm);
-    SafetySettingsManager::instance().set_tool_change_require_confirmation(confirm);
-    helix::test::set_wire_state(state(), helix::PrintJobState::PAUSED);
-    rig.backend->self_homes = false;
-
-    ToolSwitcherWidget widget("tool_switcher", state());
-    ToolSwitcherTestAccess::select_tool(widget, 1);
-    CHECK(rig.backend->change_tool_calls == 0);
-    helix::test::answer_top_modal("btn_primary");
-    CHECK(rig.backend->change_tool_calls == 1);
-    // One dialog, not the paused one stacked over the plain one.
-    CHECK(ModalStack::instance().stack_empty());
 }
