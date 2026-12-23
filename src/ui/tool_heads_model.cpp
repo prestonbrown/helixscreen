@@ -92,17 +92,29 @@ int resolve_px_token(const char* name, int fallback) {
     return s ? std::atoi(s) : fallback;
 }
 
+/// The backend slot whose filament @p tool draws, or -1. A backend with a tool
+/// table wires each tool to a slot. One with several heads and no table (the
+/// Snapmaker U1, multiACE) leaves its tools unwired: they are its heads, and it
+/// names the slot feeding each. A backend that knows of one head cannot say
+/// which slot another head holds.
+int filament_slot(const ToolInfo& tool, const AmsBackend& backend) {
+    if (tool.backend_slot >= 0) // wired; only the first backend's slots are read here
+        return tool.backend_index == 0 ? tool.backend_slot : -1;
+    if (backend.owns_tool_mapping_table() || backend.filament_head_count() <= 1)
+        return -1;
+    return backend.head_source_slot(tool.index, backend.get_system_info()).value_or(-1);
+}
+
 /// A head's filament from its own slot. An empty slot keeps reporting the
 /// color of whatever was in it, and the default gray is no color at all, so
 /// neither counts as known: the band is omitted rather than drawn gray.
 HeadFilament read_filament(const ToolInfo& tool) {
     HeadFilament out;
-    if (tool.backend_index < 0 || tool.backend_slot < 0)
+    const AmsBackend* backend = AmsState::instance().get_backend(std::max(tool.backend_index, 0));
+    const int slot_index = backend ? filament_slot(tool, *backend) : -1;
+    if (slot_index < 0)
         return out;
-    const AmsBackend* backend = AmsState::instance().get_backend(tool.backend_index);
-    if (!backend)
-        return out;
-    const SlotInfo slot = backend->get_slot_info(tool.backend_slot);
+    const SlotInfo slot = backend->get_slot_info(slot_index);
     if (slot.status == SlotStatus::EMPTY)
         return out;
     out.has_color = slot.color_rgb != kAmsDefaultSlotColor;
