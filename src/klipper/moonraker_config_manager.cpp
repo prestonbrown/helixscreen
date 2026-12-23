@@ -30,20 +30,6 @@ bool MoonrakerConfigManager::has_section(const std::string& content,
     return false;
 }
 
-std::vector<std::string> MoonrakerConfigManager::list_sections(const std::string& content) {
-    std::vector<std::string> sections;
-    for (std::string_view sv : tio::lines(content)) {
-        std::string line(sv);
-        std::string t(helix::text_io::trim(line));
-        if (t.size() < 2 || t[0] != '[' || t.back() != ']')
-            continue;
-        std::string name(helix::text_io::trim(t.substr(1, t.size() - 2)));
-        if (!name.empty())
-            sections.push_back(name);
-    }
-    return sections;
-}
-
 int MoonrakerConfigManager::select_primary_config_index(
     const std::vector<LoadedConfigFile>& files) {
     // Moonraker's root config is the file defining [server].

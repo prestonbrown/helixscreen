@@ -128,7 +128,6 @@ TEST_CASE_METHOD(LedControllerFixture, "LedController deinit clears all backends
     helix::led::LedEffectInfo effect;
     effect.name = "led_effect test";
     effect.display_name = "Test";
-    effect.icon_hint = "auto_awesome";
     ctrl.effects().add_effect(effect);
 
     REQUIRE(ctrl.has_any_backend());

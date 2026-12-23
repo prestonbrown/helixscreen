@@ -375,11 +375,6 @@ class GridLayout {
         return placements_;
     }
 
-    /// Check which placements from a list fit within a grid of the given size.
-    /// Returns two vectors: (fits, does_not_fit)
-    static std::pair<std::vector<GridPlacement>, std::vector<GridPlacement>>
-    filter_for_grid(GridDimensions dims, const std::vector<GridPlacement>& placements);
-
     /// Clear all placements
     void clear();
 

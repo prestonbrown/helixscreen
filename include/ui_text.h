@@ -7,7 +7,7 @@
  *
  * @pattern Semantic typography instead of direct font specification
  * @threading Main thread only
- * @gotchas Must call ui_text_init() before creating UI; stroke effect via ui_text_set_stroke()
+ * @gotchas Must call ui_text_init() before creating UI; stroke effect via stroke_* XML attrs
  */
 
 #pragma once
@@ -47,19 +47,6 @@
  * Call this after globals.xml is registered but before creating UI.
  */
 void ui_text_init();
-
-/**
- * Apply text stroke/outline effect to a label
- *
- * Creates an outline around text glyphs for improved readability on
- * complex backgrounds.
- *
- * @param label  Label widget to apply stroke to
- * @param width  Stroke width in pixels (0 to disable)
- * @param color  Stroke color
- * @param opa    Stroke opacity (0-255, use LV_OPA_COVER for full opacity)
- */
-void ui_text_set_stroke(lv_obj_t* label, int32_t width, lv_color_t color, lv_opa_t opa);
 
 /**
  * Apply a text transform to a label

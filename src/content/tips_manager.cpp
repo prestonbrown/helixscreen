@@ -166,42 +166,6 @@ PrintingTip TipsManager::json_to_tip(const json& tip_json, const std::string& ca
     return tip;
 }
 
-PrintingTip TipsManager::get_random_tip() {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-
-    if (tips_cache.empty()) {
-        spdlog::warn("[TipsManager] No tips available for random selection");
-        return PrintingTip{};
-    }
-
-    std::uniform_int_distribution<size_t> dist(0, tips_cache.size() - 1);
-    return tips_cache[dist(random_generator)];
-}
-
-PrintingTip TipsManager::get_random_tip_by_category(const std::string& category) {
-    auto category_tips = get_tips_by_category(category);
-
-    if (category_tips.empty()) {
-        spdlog::warn("[TipsManager] No tips found in category '{}'", category);
-        return PrintingTip{};
-    }
-
-    std::uniform_int_distribution<size_t> dist(0, category_tips.size() - 1);
-    return category_tips[dist(random_generator)];
-}
-
-PrintingTip TipsManager::get_random_tip_by_difficulty(const std::string& difficulty) {
-    auto difficulty_tips = get_tips_by_difficulty(difficulty);
-
-    if (difficulty_tips.empty()) {
-        spdlog::warn("[TipsManager] No tips found with difficulty '{}'", difficulty);
-        return PrintingTip{};
-    }
-
-    std::uniform_int_distribution<size_t> dist(0, difficulty_tips.size() - 1);
-    return difficulty_tips[dist(random_generator)];
-}
-
 PrintingTip TipsManager::get_random_unique_tip() {
     std::lock_guard<std::mutex> lock(tips_mutex);
 
@@ -246,57 +210,6 @@ PrintingTip TipsManager::get_random_unique_tip() {
     return selected; // single copy on return (NRVO when possible)
 }
 
-void TipsManager::reset_viewed_tips() {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-    spdlog::info("[TipsManager] Manually resetting viewed tips ({} tips)", viewed_tip_ids_.size());
-    viewed_tip_ids_.clear();
-}
-
-std::vector<PrintingTip> TipsManager::search_by_keyword(const std::string& keyword) {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-    std::vector<PrintingTip> results;
-
-    if (keyword.empty()) {
-        return results;
-    }
-
-    // Convert keyword to lowercase for case-insensitive search
-    std::string keyword_lower = keyword;
-    keyword_lower = helix::text_io::to_lower(keyword_lower);
-
-    for (const auto& tip : tips_cache) {
-        std::string title_lower = tip.title;
-        title_lower = helix::text_io::to_lower(title_lower);
-
-        std::string content_lower = tip.content;
-        content_lower = helix::text_io::to_lower(content_lower);
-
-        // Check title, content, and tags
-        bool found = false;
-
-        if (title_lower.find(keyword_lower) != std::string::npos ||
-            content_lower.find(keyword_lower) != std::string::npos) {
-            found = true;
-        } else {
-            for (const auto& tag : tip.tags) {
-                std::string tag_lower = tag;
-                tag_lower = helix::text_io::to_lower(tag_lower);
-                if (tag_lower.find(keyword_lower) != std::string::npos) {
-                    found = true;
-                    break;
-                }
-            }
-        }
-
-        if (found) {
-            results.push_back(tip);
-        }
-    }
-
-    spdlog::debug("[TipsManager] Keyword search '{}' found {} tips", keyword, results.size());
-    return results;
-}
-
 std::vector<PrintingTip> TipsManager::get_tips_by_category(const std::string& category) {
     std::lock_guard<std::mutex> lock(tips_mutex);
     std::vector<PrintingTip> results;
@@ -310,104 +223,9 @@ std::vector<PrintingTip> TipsManager::get_tips_by_category(const std::string& ca
     return results;
 }
 
-std::vector<PrintingTip> TipsManager::get_tips_by_tag(const std::string& tag) {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-    std::vector<PrintingTip> results;
-
-    // Convert tag to lowercase for case-insensitive comparison
-    std::string tag_lower = tag;
-    tag_lower = helix::text_io::to_lower(tag_lower);
-
-    for (const auto& tip : tips_cache) {
-        for (const auto& tip_tag : tip.tags) {
-            std::string tip_tag_lower = tip_tag;
-            tip_tag_lower = helix::text_io::to_lower(tip_tag_lower);
-
-            if (tip_tag_lower == tag_lower) {
-                results.push_back(tip);
-                break;
-            }
-        }
-    }
-
-    return results;
-}
-
-std::vector<PrintingTip> TipsManager::get_tips_by_difficulty(const std::string& difficulty) {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-    std::vector<PrintingTip> results;
-
-    // Convert to lowercase for case-insensitive comparison
-    std::string difficulty_lower = difficulty;
-    difficulty_lower = helix::text_io::to_lower(difficulty_lower);
-
-    for (const auto& tip : tips_cache) {
-        std::string tip_difficulty_lower = tip.difficulty;
-        tip_difficulty_lower = helix::text_io::to_lower(tip_difficulty_lower);
-
-        if (tip_difficulty_lower == difficulty_lower) {
-            results.push_back(tip);
-        }
-    }
-
-    return results;
-}
-
-std::vector<PrintingTip> TipsManager::get_tips_by_priority(const std::string& priority) {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-    std::vector<PrintingTip> results;
-
-    // Convert to lowercase for case-insensitive comparison
-    std::string priority_lower = priority;
-    priority_lower = helix::text_io::to_lower(priority_lower);
-
-    for (const auto& tip : tips_cache) {
-        std::string tip_priority_lower = tip.priority;
-        tip_priority_lower = helix::text_io::to_lower(tip_priority_lower);
-
-        if (tip_priority_lower == priority_lower) {
-            results.push_back(tip);
-        }
-    }
-
-    return results;
-}
-
-PrintingTip TipsManager::get_tip_by_id(const std::string& id) {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-
-    for (const auto& tip : tips_cache) {
-        if (tip.id == id) {
-            return tip;
-        }
-    }
-
-    spdlog::warn("[TipsManager] Tip ID '{}' not found", id);
-    return PrintingTip{};
-}
-
 std::vector<std::string> TipsManager::get_all_categories() {
     std::lock_guard<std::mutex> lock(tips_mutex);
     return categories_;
-}
-
-std::vector<std::string> TipsManager::get_all_tags() {
-    std::lock_guard<std::mutex> lock(tips_mutex);
-    std::vector<std::string> all_tags;
-
-    // Collect all unique tags
-    for (const auto& tip : tips_cache) {
-        for (const auto& tag : tip.tags) {
-            // Check if tag already exists (simple linear search, OK for small dataset)
-            if (std::find(all_tags.begin(), all_tags.end(), tag) == all_tags.end()) {
-                all_tags.push_back(tag);
-            }
-        }
-    }
-
-    std::sort(all_tags.begin(), all_tags.end());
-
-    return all_tags;
 }
 
 size_t TipsManager::get_total_tips() {

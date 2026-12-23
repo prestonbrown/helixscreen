@@ -158,10 +158,6 @@ void GCodeOpsDetector::init_default_patterns() {
                   patterns_.size());
 }
 
-void GCodeOpsDetector::add_pattern(OperationPattern pattern) {
-    patterns_.push_back(std::move(pattern));
-}
-
 ScanResult GCodeOpsDetector::scan_file(const std::string& filepath) const {
     helix::text_io::LineReader file(filepath);
     if (!file) {

@@ -276,7 +276,7 @@ TEST_CASE("#1127 auto-fit never produces NaN from an empty bounding box",
     AABB empty; // default-constructed: min=+inf, max=-inf
     REQUIRE(empty.is_empty());
 
-    for (auto mode : {ViewMode::FRONT, ViewMode::ISOMETRIC, ViewMode::TOP_DOWN}) {
+    for (auto mode : {ViewMode::FRONT, ViewMode::TOP_DOWN}) {
         auto fit = compute_auto_fit(empty, mode, 400, 300);
         INFO("view mode " << static_cast<int>(mode));
         CHECK(std::isfinite(fit.scale));

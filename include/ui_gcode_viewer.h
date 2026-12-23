@@ -821,11 +821,6 @@ void gcode_viewer_wait_for_build(lv_obj_t* viewer);
 /// (0xRRGGBB by tool); empty when they are on the file's own slicer palette.
 std::vector<uint32_t> gcode_viewer_tool_colors(lv_obj_t* viewer);
 
-/// Drop those overrides and return to the file's own colors. No-op when none
-/// are applied. set_tool_colors() cannot express this: an empty vector means
-/// "nothing knowable" to every layer below.
-void gcode_viewer_clear_tool_colors(lv_obj_t* viewer);
-
 /// The viewer's current load generation (0 for a non-viewer).
 uint64_t gcode_viewer_load_generation(lv_obj_t* viewer);
 

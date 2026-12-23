@@ -60,15 +60,3 @@ inline float calculate_temp_graph_y_max(float current_max, float max_temp, float
 
     return std::clamp(new_max, p.floor, p.ceiling);
 }
-
-/**
- * @brief Two-temperature form of calculate_temp_graph_y_max()
- *
- * Scales to the higher of @p nozzle_temp and @p bed_temp, with the default
- * TempGraphScaleParams (floor 150, ceiling 300, expand 0.80, shrink 0.60).
- */
-inline float calculate_mini_graph_y_max(float current_max, float nozzle_temp, float bed_temp,
-                                        float buffer_max = 0.0f) {
-    float max_temp = std::max(nozzle_temp, bed_temp);
-    return calculate_temp_graph_y_max(current_max, max_temp, buffer_max);
-}

@@ -264,8 +264,6 @@ TEST_CASE("GCodeStreamingController memory pressure", "[gcode][streaming]") {
     }
 }
 
-// BackgroundGhostBuilder Tests
-
 // Index cancellation
 //
 // close() and the destructor join an in-flight index build on the CALLING

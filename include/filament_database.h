@@ -247,42 +247,6 @@ inline std::optional<MaterialInfo> find_shipped_material(std::string_view name) 
 }
 
 /**
- * @brief Get all materials in a category
- * @param category Category name (e.g., "Standard", "Engineering")
- * @return Vector of matching materials
- */
-inline std::vector<MaterialInfo> get_materials_by_category(std::string_view category) {
-    std::vector<MaterialInfo> result;
-    for (const auto& mat : *materials()) {
-        if (category == mat.category) {
-            result.push_back(mat);
-        }
-    }
-    return result;
-}
-
-/**
- * @brief Get list of all unique category names
- * @return Vector of category names in order of appearance
- */
-inline std::vector<const char*> get_categories() {
-    std::vector<const char*> categories;
-    for (const auto& mat : *materials()) {
-        bool found = false;
-        for (const auto* cat : categories) {
-            if (std::string_view(cat) == mat.category) {
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            categories.push_back(mat.category);
-        }
-    }
-    return categories;
-}
-
-/**
  * @brief Get list of all material names (for dropdown population)
  * @return Vector of material name strings
  */

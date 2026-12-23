@@ -273,7 +273,7 @@ constexpr int kPickCanvas = 200;
 // in world millimetres instead of hard-coded pixels. auto_fit() feeds
 // compute_auto_fit() the global bounding box with the default 5% padding, and
 // content_offset_y_percent_ defaults to 0. The view mode is a parameter because
-// TOP_DOWN and ISOMETRIC discard Z entirely - only FRONT maps Z to a screen
+// TOP_DOWN discards Z entirely - only FRONT maps Z to a screen
 // coordinate, so only FRONT can show the drawn-Z clamp moving a footprint.
 glm::ivec2 project_expected(const AABB& fit_box, float x, float y, float z = 0.0f,
                             ViewMode view = ViewMode::TOP_DOWN) {

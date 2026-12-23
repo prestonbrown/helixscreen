@@ -178,8 +178,6 @@ class LedEffectBackend {
     // Parse Klipper "leds" config format ("neopixel:name") to our format ("neopixel name")
     static std::string parse_klipper_led_target(const std::string& klipper_format);
 
-    // Helper: map effect name keywords to icon hints
-    static std::string icon_hint_for_effect(const std::string& effect_name);
     // Helper: convert config name to display name
     static std::string display_name_for_effect(const std::string& config_name);
 
