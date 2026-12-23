@@ -903,10 +903,7 @@ void DisplayManager::watch_input_awake() {
         return;
     }
     // Devices come and go: a USB touch panel plugged in, the volume keys opened later.
-    const auto sources = m_backend->input_wake_sources();
-    if (!m_input_wait.active() || m_input_wait.device_count() != sources.size()) {
-        m_input_wait.begin_awake(sources, m_touch_pacer.period_ms());
-    }
+    m_input_wait.watch_awake(m_backend->input_wake_sources(), m_touch_pacer.period_ms());
 }
 
 void DisplayManager::wait_for_work(uint32_t ms) {

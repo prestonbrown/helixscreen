@@ -8,9 +8,15 @@
 #include "refresh_timing.h"
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
+#include <iterator>
 #include <poll.h>
 #include <utility>
+#ifdef __linux__
+#include <linux/input.h>
+#include <sys/ioctl.h>
+#endif
 
 namespace helix {
 
@@ -36,6 +42,22 @@ void set_timer_paused(lv_indev_t* indev, bool paused) {
         return;
     }
     paused ? lv_timer_pause(timer) : lv_timer_resume(timer);
+}
+
+/// Whether a finger or key is down on @p s. LVGL's own state is not enough: a read wrapper
+/// can report a held arrow or a bouncing press as released and still count on being read.
+bool is_held(const InputWakeSource& s) {
+    if (lv_indev_get_state(s.indev) == LV_INDEV_STATE_PRESSED) {
+        return true;
+    }
+#ifdef __linux__
+    // Every key and button the device has down, BTN_TOUCH included.
+    std::array<uint8_t, KEY_MAX / 8 + 1> down{};
+    if (ioctl(s.fd, EVIOCGKEY(down.size()), down.data()) > 0) {
+        return std::any_of(down.begin(), down.end(), [](uint8_t b) { return b != 0; });
+    }
+#endif
+    return false;
 }
 
 /// Reads @p indev. A lift is left for the read timer when @p hold_lift: a finger can bounce
@@ -73,8 +95,24 @@ void SleepInputWait::begin(const std::vector<InputWakeSource>& sources) {
     m_min_gap_ms = 0;
 }
 
-void SleepInputWait::begin_awake(const std::vector<InputWakeSource>& sources, uint32_t min_gap_ms) {
-    take(sources);
+void SleepInputWait::watch_awake(const std::vector<InputWakeSource>& sources, uint32_t min_gap_ms) {
+    std::vector<InputWakeSource> usable;
+    std::copy_if(sources.begin(), sources.end(), std::back_inserter(usable),
+                 [](const InputWakeSource& s) {
+                     return indev_is_live(s.indev) && indev_is_enabled(s.indev);
+                 });
+    const auto same = [](const InputWakeSource& a, const InputWakeSource& b) {
+        return a.indev == b.indev && a.fd == b.fd;
+    };
+    if (m_active && m_awake &&
+        std::equal(usable.begin(), usable.end(), m_watched.begin(), m_watched.end(), same)) {
+        return;
+    }
+    take(usable);
+    for (const Device& d : m_devices) {
+        d.source.indev->arrival_reads = 1;
+    }
+    m_watched = std::move(usable);
     m_awake = true;
     m_min_gap_ms = min_gap_ms;
 }
@@ -83,6 +121,7 @@ void SleepInputWait::end() {
     for (const Device& d : m_devices) {
         if (indev_is_live(d.source.indev)) {
             set_timer_paused(d.source.indev, false);
+            d.source.indev->arrival_reads = 0;
         }
     }
     m_devices.clear();
@@ -100,6 +139,7 @@ void SleepInputWait::drop_unusable() {
                                        }
                                        if (!indev_is_enabled(d.source.indev)) {
                                            set_timer_paused(d.source.indev, false);
+                                           d.source.indev->arrival_reads = 0;
                                            return true;
                                        }
                                        return false;
@@ -111,8 +151,7 @@ bool SleepInputWait::wait(uint32_t timeout_ms) {
     drop_unusable();
     if (m_awake) {
         for (const Device& d : m_devices) {
-            set_timer_paused(d.source.indev,
-                             lv_indev_get_state(d.source.indev) != LV_INDEV_STATE_PRESSED);
+            set_timer_paused(d.source.indev, !is_held(d.source));
         }
     }
     return poll_and_read(timeout_ms, m_min_gap_ms);
@@ -158,6 +197,7 @@ bool SleepInputWait::poll_and_read(uint32_t timeout_ms, uint32_t min_gap_ms) {
         Device& d = m_devices[i];
         if ((fds[i].revents & (POLLNVAL | POLLERR | POLLHUP)) != 0) {
             set_timer_paused(d.source.indev, false);
+            d.source.indev->arrival_reads = 0;
             continue;
         }
         if (fds[i].revents != 0) {

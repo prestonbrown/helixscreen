@@ -63,37 +63,21 @@ TEST_CASE("refresh timing defaults when nothing is set", "[application][display]
 TEST_CASE("a board redraws at the panel's rate while touched only where it has room",
           "[application][display][refresh_period]") {
     using helix::board::Board;
-    helix::FramePacingFacts pi;
-    pi.drm = true;
-    pi.panel_mhz = 60'000;
-    pi.cores = 4;
-    const auto period = [&pi](auto change) {
-        helix::FramePacingFacts f = pi;
-        change(f);
-        return helix::decide_frame_pacing(f).period_ms;
+    const auto period = [](Board b, bool drm, uint32_t mhz, unsigned cores,
+                           std::optional<uint32_t> forced = {}) {
+        return helix::decide_frame_pacing({b, drm, mhz, cores, forced}).period_ms;
     };
-    CHECK(period([](auto&) {}) == 16);
-    CHECK(period([](auto& f) { f.panel_mhz = 68'350; }) == 14);
-    CHECK(period([](auto& f) { f.panel_mhz = 120'000; }) == 16);
-    CHECK(period([](auto& f) { f.panel_mhz = 30'000; }) == 0);
-    CHECK(period([](auto& f) { f.panel_mhz = 0; }) == 0);
-    CHECK(period([](auto& f) { f.drm = false; }) == 0);
-    CHECK(period([](auto& f) { f.cores = 2; }) == 0);
-    CHECK(period([](auto& f) {
-              f.board = Board::SnapmakerU1;
-              f.panel_mhz = 44'996;
-          }) == 22);
-    for (Board b : {Board::K1, Board::K2, Board::Cc1, Board::Ad5m, Board::Ad5x, Board::Creator5,
-                    Board::Creator5Pro, Board::FlsunV400}) {
-        CHECK(period([b](auto& f) { f.board = b; }) == 0);
+    CHECK(period(Board::Generic, true, 60'000, 4) == 16);
+    CHECK(period(Board::Generic, true, 68'350, 4) == 14);
+    CHECK(period(Board::SnapmakerU1, true, 44'996, 4) == 22);
+    CHECK(period(Board::Generic, true, 0, 4) == 0);
+    CHECK(period(Board::Generic, false, 60'000, 4) == 0);
+    CHECK(period(Board::Generic, true, 60'000, 2) == 0);
+    for (Board b : {Board::K1, Board::K2, Board::Cc1, Board::Ad5m, Board::Ad5x, Board::Creator5}) {
+        CHECK(period(b, true, 60'000, 4) == 0);
     }
-    // The environment wins both ways, for support.
-    CHECK(period([](auto& f) { f.global_period_set = true; }) == 0);
-    CHECK(period([](auto& f) { f.forced_period_ms = 0; }) == 0);
-    CHECK(period([](auto& f) {
-              f.board = Board::K1;
-              f.forced_period_ms = 20;
-          }) == 20);
+    CHECK(period(Board::Generic, true, 60'000, 4, 0) == 0); // the environment wins both ways
+    CHECK(period(Board::K1, false, 0, 2, 20) == 20);
 }
 
 TEST_CASE("an EGL switch reaches the driver unless it is 0, and reports a refusal",

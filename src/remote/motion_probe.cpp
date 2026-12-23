@@ -246,7 +246,7 @@ nlohmann::json MotionProbe::stop() {
     if (const auto* dm = DisplayManager::instance()) {
         const helix::TouchPacer& p = dm->touch_pacer();
         pacing = {{"period_ms", p.period_ms()},
-                  {"tripped", p.tripped()},
+                  {"resting", p.resting()},
                   {"scroll_frame_cpu_ms", round2(p.scroll_frame_cpu_us() / 1000.0)}};
     }
 

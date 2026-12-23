@@ -5,7 +5,6 @@
 #include "display_backend.h"
 #include "lvgl.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -22,9 +21,9 @@ namespace helix {
  *
  * Asleep, the read timers stay paused, so a wake touch reaches the sleep controller as soon
  * as the kernel delivers it. Awake (begin_awake()), a timer is paused only while its device
- * is released. Under a finger it runs, because long presses and a finger that stops before
- * it lifts are seen by reads that find nothing new; arrival reads come on top, at most one
- * per gap, and leave a lift for the timer to report.
+ * is untouched. Under a finger or a held key it runs, because long presses and a finger that stops
+ * before it lifts are seen by reads that find nothing new, and held arrows repeat on them; arrival
+ * reads come on top, at most one per gap, and leave a lift for the timer to report.
  */
 class SleepInputWait {
   public:
@@ -32,20 +31,16 @@ class SleepInputWait {
     /// timer is running. Calling it again first ends the previous wait.
     void begin(const std::vector<InputWakeSource>& sources);
 
-    /// begin() for a lit display. @p min_gap_ms is the shortest time between two arrival
-    /// reads of one device: one frame, since more are never drawn.
-    void begin_awake(const std::vector<InputWakeSource>& sources, uint32_t min_gap_ms);
+    /// Keeps an awake wait on @p sources: starts it, and starts it over when a device came,
+    /// went, or was enabled or disabled since the last call. @p min_gap_ms is the shortest
+    /// time between two arrival reads of one device: one frame, since more are never drawn.
+    void watch_awake(const std::vector<InputWakeSource>& sources, uint32_t min_gap_ms);
 
     /// Resumes the timers begin() paused, for the devices LVGL still has.
     void end();
 
     [[nodiscard]] bool active() const {
         return m_active;
-    }
-
-    /// Devices waited on right now.
-    [[nodiscard]] size_t device_count() const {
-        return m_devices.size();
     }
 
     /// Sleeps up to @p timeout_ms, returning early when a waited device or the main-loop
@@ -69,6 +64,8 @@ class SleepInputWait {
     bool poll_and_read(uint32_t timeout_ms, uint32_t min_gap_ms);
 
     std::vector<Device> m_devices;
+    /// The enabled sources watch_awake() last took, whether or not each is still waited on.
+    std::vector<InputWakeSource> m_watched;
     uint32_t m_min_gap_ms = 0;
     bool m_active = false;
     bool m_awake = false;

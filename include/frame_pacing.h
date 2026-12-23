@@ -73,7 +73,8 @@ class RenderBudget {
  * update() runs once per main-loop pass. While a pointer is down, a scroll is moving, or for
  * kSettleMs after, the refresh and animation timers run at the decided period; otherwise at
  * the one they had. An animation nobody touched therefore costs what it always did. A board
- * that goes over its RenderBudget stops doing this until the app restarts.
+ * that goes over its RenderBudget stops doing this for kFirstRestMs, then tries again; each
+ * time it goes over, the rest is twice as long, up to kLongestRestMs.
  *
  * With no period decided it does nothing at all. Main thread only.
  */
@@ -81,21 +82,23 @@ class TouchPacer {
   public:
     /// Long enough for the page change or snap a lift starts.
     static constexpr uint32_t kSettleMs = 500;
+    static constexpr uint32_t kFirstRestMs = 5 * 60 * 1000;
+    static constexpr uint32_t kLongestRestMs = 80 * 60 * 1000;
 
     /// @param base_period_ms the refresh period to go back to
     void start(lv_display_t* display, const FramePacing& pacing, uint32_t base_period_ms);
 
     void update(bool display_sleeping);
 
-    /// A period was decided and the board has kept up with it so far.
+    /// A period was decided and the board is not resting from it.
     bool enabled() const {
-        return pacing_.period_ms != 0 && !tripped_;
+        return pacing_.period_ms != 0 && !resting_;
     }
     bool fast() const {
         return fast_;
     }
-    bool tripped() const {
-        return tripped_;
+    bool resting() const {
+        return resting_;
     }
     uint32_t period_ms() const {
         return pacing_.period_ms;
@@ -119,7 +122,9 @@ class TouchPacer {
     int64_t frame_cpu_start_ns_ = 0;
     bool fast_ = false;
     bool scrolling_ = false;
-    bool tripped_ = false;
+    bool resting_ = false;
+    uint32_t rest_start_ms_ = 0;
+    uint32_t rest_ms_ = kFirstRestMs; ///< how long the next or current rest lasts
 };
 
 } // namespace helix

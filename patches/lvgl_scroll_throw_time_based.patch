@@ -59,15 +59,15 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
 +}
 +
 +/**
-+ * HelixScreen: add the current movement to the history. Reads that come faster
-+ * than LV_DEF_REFR_PERIOD add up into samples about one period long, so the
-+ * history covers the same time and weighs the same however often the device reads.
-+ * Reads one period or more apart are one sample each.
++ * HelixScreen: add the current movement to the history. With `arrival_reads` set,
++ * reads add up into samples about one period long, so the history covers the same
++ * time and weighs the same as with one read per LV_DEF_REFR_PERIOD.
++ * Without it each read is one sample.
 + */
 +static void indev_vect_hist_add(lv_indev_t * indev)
 +{
 +    int i = vect_hist_newest(indev);
-+    if(vect_hist_newest_span(indev) < VECT_HIST_SPAN_MIN &&
++    if(indev->arrival_reads && vect_hist_newest_span(indev) < VECT_HIST_SPAN_MIN &&
 +       lv_tick_diff(indev->timestamp, indev->pointer.vect_hist_timestamp[i]) < VECT_HIST_SPAN_MIN) {
 +        indev->pointer.vect_hist[i].x += indev->pointer.vect.x;
 +        indev->pointer.vect_hist[i].y += indev->pointer.vect.y;
@@ -119,39 +119,57 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      }
  
      indev->pointer.scroll_throw_vect_ori = indev->pointer.scroll_throw_vect;
-@@ -1848,16 +1923,25 @@
+@@ -1830,6 +1905,30 @@
+ }
+ 
+ /**
++ * HelixScreen: gesture_min_velocity is pixels per LV_DEF_REFR_PERIOD. For a device read
++ * several times in one, judge it on the movement of about a period, so reading more often
++ * does not ask for a faster swipe. A movement counts as up to half a pixel longer than
++ * read, the most that whole coordinates can hide.
++ */
++static void gesture_check_velocity(lv_indev_t * indev)
++{
++    lv_point_t * v = &indev->pointer.gesture_vect;
++    v->x += indev->pointer.vect.x;
++    v->y += indev->pointer.vect.y;
++
++    const int32_t span = lv_tick_diff(indev->timestamp, indev->pointer.gesture_timestamp);
++    if(span < VECT_HIST_SPAN_MIN) return;
++
++    const int32_t moved = LV_MAX(LV_ABS(v->x), LV_ABS(v->y));
++    if((2 * moved + 1) * LV_DEF_REFR_PERIOD < 2 * indev->gesture_min_velocity * span) {
++        indev->pointer.gesture_sum = *v;
++    }
++    v->x = 0;
++    v->y = 0;
++    indev->pointer.gesture_timestamp = indev->timestamp;
++}
++
++/**
+ * Handle the gesture of indev_proc_p->pointer.act_obj
+ * @param indev pointer to an input device state
+ */
+@@ -1848,7 +1947,8 @@
  
      if(gesture_obj == NULL) return;
  
 -    if((LV_ABS(indev->pointer.vect.x) < indev_act->gesture_min_velocity) &&
--       (LV_ABS(indev->pointer.vect.y) < indev_act->gesture_min_velocity)) {
--        indev->pointer.gesture_sum.x = 0;
--        indev->pointer.gesture_sum.y = 0;
--    }
--
-     /*Count the movement by gesture*/
++    if(!indev->arrival_reads &&
++       (LV_ABS(indev->pointer.vect.x) < indev_act->gesture_min_velocity) &&
+        (LV_ABS(indev->pointer.vect.y) < indev_act->gesture_min_velocity)) {
+         indev->pointer.gesture_sum.x = 0;
+         indev->pointer.gesture_sum.y = 0;
+@@ -1858,6 +1958,8 @@
      indev->pointer.gesture_sum.x += indev->pointer.vect.x;
      indev->pointer.gesture_sum.y += indev->pointer.vect.y;
  
-+    /*HelixScreen: gesture_min_velocity is pixels per LV_DEF_REFR_PERIOD, so it is judged
-+     *on the movement of at least that long and reading more often does not ask for a
-+     *faster swipe.*/
-+    indev->pointer.gesture_vect.x += indev->pointer.vect.x;
-+    indev->pointer.gesture_vect.y += indev->pointer.vect.y;
-+    if(lv_tick_diff(indev->timestamp, indev->pointer.gesture_timestamp) >= LV_DEF_REFR_PERIOD) {
-+        if((LV_ABS(indev->pointer.gesture_vect.x) < indev_act->gesture_min_velocity) &&
-+           (LV_ABS(indev->pointer.gesture_vect.y) < indev_act->gesture_min_velocity)) {
-+            indev->pointer.gesture_sum = indev->pointer.gesture_vect;
-+        }
-+        indev->pointer.gesture_vect.x = 0;
-+        indev->pointer.gesture_vect.y = 0;
-+        indev->pointer.gesture_timestamp = indev->timestamp;
-+    }
++    if(indev->arrival_reads) gesture_check_velocity(indev);
 +
      if((LV_ABS(indev->pointer.gesture_sum.x) > indev_act->gesture_min_distance) ||
         (LV_ABS(indev->pointer.gesture_sum.y) > indev_act->gesture_min_distance)) {
  
-@@ -2045,5 +2129,9 @@
+@@ -2045,5 +2147,9 @@
      lv_anim_set_deleted_cb(&a, indev_scroll_throw_anim_completed_cb);
      lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
  
@@ -164,15 +182,16 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
 diff --git a/src/indev/lv_indev_private.h b/src/indev/lv_indev_private.h
 --- a/src/indev/lv_indev_private.h
 +++ b/src/indev/lv_indev_private.h
-@@ -43,6 +43,7 @@
+@@ -43,6 +43,8 @@
      /*Flags*/
      uint8_t long_pr_sent : 1;
      uint8_t reset_query : 1;
++    uint8_t arrival_reads : 1;     /**< HelixScreen: read as events arrive, several times per LV_DEF_REFR_PERIOD. */
 +    uint8_t hold_release : 1;      /**< HelixScreen: leave a lift for a later read to report. */
      uint8_t enabled : 1;
      uint8_t wait_until_release : 1;
      uint8_t stop_processing_query : 1;
-@@ -96,12 +97,16 @@
+@@ -96,12 +98,16 @@
          lv_point_t scroll_sum; /*Count the dragged pixels to check LV_INDEV_DEF_SCROLL_LIMIT*/
          lv_point_t scroll_throw_vect;
          lv_point_t scroll_throw_vect_ori;

@@ -92,8 +92,17 @@ void TouchPacer::start(lv_display_t* display, const FramePacing& pacing, uint32_
 }
 
 void TouchPacer::update(bool display_sleeping) {
-    if (!enabled()) {
+    if (pacing_.period_ms == 0) {
         return;
+    }
+    if (resting_) {
+        if (lv_tick_elaps(rest_start_ms_) < rest_ms_) {
+            return;
+        }
+        resting_ = false;
+        rest_ms_ = std::min(rest_ms_ * 2, kLongestRestMs);
+        budget_ = RenderBudget{};
+        spdlog::info("[FramePacing] Trying {} ms again", pacing_.period_ms);
     }
     bool touched = false;
     scrolling_ = false;
@@ -140,11 +149,12 @@ void TouchPacer::on_frame_done() {
         return;
     }
     set_fast(false);
-    tripped_ = true;
+    resting_ = true;
+    rest_start_ms_ = lv_tick_get();
     spdlog::warn("[FramePacing] Scrolled frames take {:.1f} ms of CPU, over {}% of {} ms: "
-                 "redrawing every {} ms until restart",
+                 "redrawing every {} ms for {} minutes",
                  budget_.median_us() / 1000.0, RenderBudget::kBudgetPct, pacing_.period_ms,
-                 base_period_ms_);
+                 base_period_ms_, rest_ms_ / 60000);
 }
 
 } // namespace helix
