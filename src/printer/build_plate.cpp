@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "build_plate.h"
 
+#include "core/gcode_params.h"
 #include "core/text_io.h"
 #include "translation_loader.h"
 
@@ -69,9 +70,13 @@ struct Token {
 };
 
 /// The line's words ahead of its comment. Empty when quotes span words, where a
-/// word may sit inside a string.
+/// word may sit inside a string, or where a `#` starts the comment.
 std::vector<Token> tokens_of(std::string_view line) {
-    const std::string_view code = line.substr(0, line.find(';'));
+    const size_t comment = gcode::gcode_comment_pos(line);
+    if (comment != std::string_view::npos && line[comment] == '#') {
+        return {}; // a macro call ends here, an M140 does not
+    }
+    const std::string_view code = line.substr(0, comment);
     std::vector<Token> out;
     size_t pos = 0;
     while ((pos = code.find_first_not_of(" \t\r\n", pos)) != std::string_view::npos) {

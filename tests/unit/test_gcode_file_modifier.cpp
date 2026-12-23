@@ -95,6 +95,16 @@ TEST_CASE("PrintStartCallInfo - with_skip_params", "[gcode][detector][print_star
         {true, "PRINT_START EXTRUDER=210", {}, "PRINT_START EXTRUDER=210"},
         {true, "", {{"SKIP_MESH", "1"}}, " SKIP_MESH=1"},
         {true, "   \n", {{"SKIP_MESH", "1"}}, " SKIP_MESH=1"},
+        // Klipper drops a comment with whatever follows it, but not a quoted `;`.
+        {true,
+         "PRINT_START BED=60  ; go\r\n",
+         {{"SKIP_BED_MESH", "1"}},
+         "PRINT_START BED=60 SKIP_BED_MESH=1  ; go"},
+        {true,
+         "PRINT_START NAME=\"a;#b\" BED=60;go ; now",
+         {{"SKIP_BED_MESH", "1"}},
+         "PRINT_START NAME=\"a;#b\" BED=60 SKIP_BED_MESH=1 ;go ; now"},
+        {true, "PRINT_START BED=60 #go", {{"SKIP_QGL", "1"}}, "PRINT_START BED=60 SKIP_QGL=1 #go"},
         // Names that could break or comment out the line are dropped.
         {true,
          "PRINT_START",
