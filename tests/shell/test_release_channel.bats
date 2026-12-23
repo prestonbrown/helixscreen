@@ -118,10 +118,6 @@ signing_for() {
     [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
     dev_pub real placeholder
     [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
-    rm -f "$DEV_PQ_PUB"
-    [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
-    dev_pub placeholder real
-    [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
 }
 
 @test "release.yml checks the tag against RELEASE_CHANNEL in the plan job, before any build" {

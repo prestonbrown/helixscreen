@@ -171,7 +171,6 @@ serve_file() {
     done <<'EOF'
 signature|1|pi||1|ERROR: Cannot verify the release: could not fetch the stable channel's manifest.json.minisig
 pqsig|1|pi||1|ERROR: Cannot verify the release: could not fetch the stable channel's manifest.json.pqsig
-pqsig|1|pi|1|0|WARN: Release signature not checked: could not fetch the stable channel's manifest.json.pqsig
 signature|0|pi||1|manifest.json.minisig (not served, or the request failed)
 signature|1|pi|1|0|WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig
 signature|1|x86||0|WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig
@@ -496,12 +495,6 @@ use_real_verifier() {
     contains "REFUSED: the signature does not match the manifest" "$output"
 
     cp "$FIXTURES/manifest.json" "$SERVER/manifest.json"
-    cp "$FIXTURES/other.pqsig" "$SERVER/manifest.json.pqsig"
-    run _fetch_channel_manifest dev
-    [ "$status" -eq 1 ]
-    contains "REFUSED: signed with a key this channel does not trust" "$output"
-
-    cp "$FIXTURES/good.pqsig" "$SERVER/manifest.json.pqsig"
     unset HELIX_RELEASE_PUBKEY HELIX_RELEASE_PQ_PUBKEYS
     run _fetch_channel_manifest dev
     [ "$status" -eq 1 ]

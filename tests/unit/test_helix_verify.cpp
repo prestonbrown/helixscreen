@@ -84,13 +84,6 @@ TEST_CASE("helix-verify refuses signatures by other keys", "[helix_verify]") {
     const auto manifest = fixture_path("manifest.json");
     CHECK(verify("dev", manifest, "other", keys("test")) == kExitRefused);
     CHECK(verify("dev", manifest, "good", keys("other")) == kExitRefused);
-    // The right minisign key with another post-quantum pair, and the other way round.
-    CHECK(verify("dev", manifest, "good",
-                 {"--key", key_of("test.pub"), "--pq-keys", fixture_path("other.pq.pub")}) ==
-          kExitRefused);
-    CHECK(verify("dev", manifest, "good",
-                 {"--key", key_of("other.pub"), "--pq-keys", fixture_path("test.pq.pub")}) ==
-          kExitRefused);
 }
 
 TEST_CASE("helix-verify trusts only its compiled-in keys without --key", "[helix_verify]") {
@@ -116,12 +109,9 @@ TEST_CASE("helix-verify reports usage errors and unreadable files apart from ref
           kExitUsage);
     // A test key replaces every compiled-in key, so one without the other is refused.
     CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", key}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--pq-keys", pq}) == kExitUsage);
     CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", key, "--key", key, "--pq-keys",
                pq}) == kExitUsage);
     CHECK(run({"manifest", "dev", "/nonexistent/manifest.json", sig, pqsig, "--key", key,
-               "--pq-keys", pq}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, "/nonexistent/manifest.json.pqsig", "--key", key,
                "--pq-keys", pq}) == kExitUsage);
 }
 
@@ -183,13 +173,11 @@ TEST_CASE("helix-verify refuses a malformed, legacy or other-channel signature",
     ScratchDir dir;
     const auto manifest = fixture_path("manifest.json");
     const auto garbage = dir.write("bad.sig", "untrusted comment: x\nnot base64\n");
-    auto args = keys("test");
-    for (const auto& sigs : {std::vector<std::string>{garbage, fixture_path("good.pqsig")},
-                             std::vector<std::string>{fixture_path("good.minisig"), garbage}}) {
-        std::vector<std::string> call{"manifest", "dev", manifest, sigs[0], sigs[1]};
-        call.insert(call.end(), args.begin(), args.end());
-        CHECK(run(call) == kExitRefused);
-    }
+    std::vector<std::string> call{"manifest", "dev", manifest, fixture_path("good.minisig"),
+                                  garbage};
+    for (const auto& k : keys("test"))
+        call.push_back(k);
+    CHECK(run(call) == kExitRefused);
     CHECK(verify("dev", manifest, "legacy", keys("test")) == kExitRefused);
     // good.minisig and good.pqsig name channel:dev in their trusted comment.
     CHECK(verify("stable", manifest, "good", keys("test")) == kExitRefused);

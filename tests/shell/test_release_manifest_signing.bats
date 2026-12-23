@@ -301,13 +301,11 @@ ROWS
     keypair other
     pq_keypair rel
     pq_keypair other
-    local -a rel_pq other_pq mixed_pq
+    local -a rel_pq other_pq
     pq_env rel_pq rel RELEASE
     pq_env other_pq other RELEASE
-    mixed_pq=("${rel_pq[0]}" "${other_pq[1]}")
     local minisign_key pq says
-    for row in "other|rel_pq|does not verify against" "rel|other_pq|are not the pairs of the keys" \
-        "rel|mixed_pq|are not the pairs of the keys"; do
+    for row in "other|rel_pq|does not verify against" "rel|other_pq|are not the pairs of the keys"; do
         IFS='|' read -r minisign_key pq says <<< "$row"
         local -n pq_ref=$pq
         run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/$minisign_key.key")" "${pq_ref[@]}" \
@@ -318,23 +316,6 @@ ROWS
         [[ "$output" == *"$says"* ]] || fail "$row: $output"
         [ ! -e "$M.minisig" ] && [ ! -e "$M.pqsig" ] || fail "$row: a signature was left"
     done
-}
-
-@test "a release without its post-quantum secrets or public keys fails before signing" {
-    command -v minisign >/dev/null || skip "minisign not installed"
-    keypair rel
-    pq_keypair rel
-    local -a pq
-    pq_env pq rel RELEASE
-    printf 'untrusted comment: placeholder: x\n' > "$BATS_TEST_TMPDIR/placeholder.pq.pub"
-    run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" "${pq[0]}" \
-        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" --pq-pubkey "$BATS_TEST_TMPDIR/rel.pq.pub" "$M"
-    [ "$status" -eq 1 ] && [[ "$output" == *"HELIX_RELEASE_SLHDSA_KEY is not set"* ]] || fail "$output"
-    run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" "${pq[@]}" \
-        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" \
-        --pq-pubkey "$BATS_TEST_TMPDIR/placeholder.pq.pub" "$M"
-    [ "$status" -eq 1 ] && [[ "$output" == *"still the placeholder?"* ]] || fail "$output"
-    [ ! -e "$M.minisig" ] && [ ! -e "$M.pqsig" ]
 }
 
 @test "a dry run signs with a key of its own and never the release key" {

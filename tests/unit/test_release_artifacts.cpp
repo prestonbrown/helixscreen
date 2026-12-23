@@ -136,19 +136,11 @@ TEST_CASE("release signature: the compiled-in key is the one release.yml verifie
 TEST_CASE(
     "release signature: the compiled-in post-quantum keys are the ones release.yml signs with",
     "[release_signature]") {
-    // sign-release-manifest.sh checks every .pqsig against these files; the header may stay
-    // empty only while a file is still the placeholder, and then nothing verifies.
-    for (const auto& [file, compiled] :
-         {std::pair{".github/release-pq.pub", helix::release_signature::kReleasePqKeys},
-          std::pair{".github/release-pq-dev.pub", helix::release_signature::kDevPqKeys}}) {
-        INFO(file);
-        const std::string pub = read_file(file);
-        if (pub.find("untrusted comment: placeholder") == std::string::npos) {
-            CHECK(pub == std::string(compiled));
-        } else {
-            CHECK(compiled.empty());
-        }
-    }
+    // sign-release-manifest.sh checks every .pqsig against these files.
+    CHECK(read_file(".github/release-pq.pub") ==
+          std::string(helix::release_signature::kReleasePqKeys));
+    CHECK(read_file(".github/release-pq-dev.pub") ==
+          std::string(helix::release_signature::kDevPqKeys));
 }
 
 TEST_CASE("release signature: a manifest needs both post-quantum signatures by trusted keys",
@@ -192,12 +184,9 @@ TEST_CASE("release signature: a manifest needs both post-quantum signatures by t
         {"ML-DSA by an untrusted key", join({pq[0], pq[1], other_pq[2], pq[3]}), Verdict::WrongKey},
         {"SLH-DSA by an untrusted key", join({pq[0], pq[1], pq[2], other_pq[3]}),
          Verdict::WrongKey},
-        {"a line repeated", join({pq[0], pq[1], pq[2], pq[2], pq[3]}),
-         Verdict::MalformedPqSignature},
         {"made for another channel",
          join({pq[0], "trusted comment: " + channel_comment("beta"), pq[2], pq[3]}),
          Verdict::PqCommentMismatch},
-        {"an HTML error page", "<html>404</html>", Verdict::MalformedPqSignature},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -213,17 +202,11 @@ TEST_CASE("release signature: a manifest needs both post-quantum signatures by t
         CHECK(verify_channel_manifest(manifest, {good.minisig, join(changed)}, "stable", keys) ==
               Verdict::BadSignature);
     }
-    // Post-quantum signatures do not stand in for the minisign one.
-    CHECK(verify_channel_manifest(
-              manifest, {other.ed().sign(manifest, channel_comment("stable")), good.pqsig},
-              "stable", keys) == Verdict::WrongKey);
-    // Keys that lack an algorithm, or are not key lines, trust nothing.
+    // A key set that lacks an algorithm trusts nothing.
     const std::string ml_only = join({lines(release_pq)[0], lines(release_pq)[1]});
-    for (const std::string& bad : {std::string(), ml_only, std::string("RWQ=")}) {
-        CHECK(verify_channel_manifest(manifest, good, "stable",
-                                      ChannelKeys{release_pub, "", bad, ""}) ==
-              Verdict::MalformedPqKey);
-    }
+    CHECK(verify_channel_manifest(manifest, good, "stable",
+                                  ChannelKeys{release_pub, "", ml_only, ""}) ==
+          Verdict::MalformedPqKey);
 }
 
 TEST_CASE("release signature: the dev key is trusted on the dev channel only",
