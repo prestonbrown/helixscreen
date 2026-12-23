@@ -523,9 +523,10 @@ bool splits_number(const std::string& text, std::size_t pos) {
            std::isdigit(static_cast<unsigned char>(text[pos]));
 }
 
-/// helix::has_pattern for a hostname. A match never cuts a number in two, so
-/// "plus-5" is not in "K2Plus-50C1" and "v0" is not in "sv08", and a pattern of
-/// kWholeWordMaxPatternLength characters or fewer has to be a whole word.
+/// helix::has_pattern for a hostname. A pattern longer than
+/// kWholeWordMaxPatternLength never cuts a number in two ("plus-5" is not in
+/// "K2Plus-50C1"). A shorter one has to be a whole word of the hostname, though
+/// a number may continue after its last digit ("v0" names "v01", not "sv08").
 bool has_hostname_pattern(const std::vector<std::string>& hostnames, const std::string& pattern) {
     const bool anchored = !pattern.empty() && (pattern.front() == '^' || pattern.back() == '$');
     if (anchored) {
@@ -536,14 +537,19 @@ bool has_hostname_pattern(const std::vector<std::string>& hostnames, const std::
         return false;
     }
     const bool whole_word = wanted.size() <= kWholeWordMaxPatternLength;
+    const bool ends_in_digit = std::isdigit(static_cast<unsigned char>(wanted.back())) != 0;
     return std::any_of(hostnames.begin(), hostnames.end(), [&](const std::string& hostname) {
         const std::string lowered = helix::text_io::to_lower(hostname);
         for (std::size_t at = lowered.find(wanted); at != std::string::npos;
              at = lowered.find(wanted, at + 1)) {
             const std::size_t end = at + wanted.size();
-            const bool edges = is_word_edge(hostname, at) && is_word_edge(hostname, end);
-            if (!splits_number(hostname, at) && !splits_number(hostname, end) &&
-                (edges || !whole_word)) {
+            if (whole_word) {
+                const bool end_ok =
+                    is_word_edge(hostname, end) || (ends_in_digit && splits_number(hostname, end));
+                if (is_word_edge(hostname, at) && end_ok) {
+                    return true;
+                }
+            } else if (!splits_number(hostname, at) && !splits_number(hostname, end)) {
                 return true;
             }
         }
