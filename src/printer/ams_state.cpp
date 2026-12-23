@@ -472,6 +472,7 @@ void AmsState::clear_backends() {
     firmware_link_tracker_.clear();
     tag_pairing_tracker_.clear();
     tag_moves_.clear();
+    tag_undos_.clear();
     // A hold describes an operation on the departing backend.
     optimistic_action_until_.reset();
     // Every trace describes the departing backend's buffers.
@@ -2819,6 +2820,12 @@ AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, co
         lane_edit_listener_(slot_index, original, info, origin);
     }
     last_slot_edit_ = std::make_pair(slot_index, err);
+    if (origin == SlotEditOrigin::User && tag_pairings_ && undoing_slot_ == slot_index) {
+        if (err.success() || err.partially_applied) {
+            restore_tag_pairing(slot_index, original.spoolman_id);
+        }
+        return err;
+    }
     // A spool the user links while a tag is seated says which spool carries it.
     if (origin == SlotEditOrigin::User && tag_pairings_ && info.spoolman_id > 0 &&
         info.spoolman_id != original.spoolman_id && (err.success() || err.partially_applied)) {
@@ -2829,6 +2836,13 @@ AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, co
             }
         }
     }
+    return err;
+}
+
+AmsError AmsState::undo_slot_edit(int slot_index, const SlotInfo& after, const SlotInfo& before) {
+    undoing_slot_ = slot_index;
+    const AmsError err = commit_slot_edit(slot_index, after, before, SlotEditOrigin::User);
+    undoing_slot_ = -1;
     return err;
 }
 
@@ -3026,6 +3040,7 @@ void AmsState::set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairi
     ++tag_pairings_generation_;
     tag_pairing_tracker_.clear();
     tag_moves_.clear();
+    tag_undos_.clear();
 }
 
 std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid) {
@@ -3112,7 +3127,47 @@ bool AmsState::confirm_tag_move(int slot_index, int spool_id) {
     return true;
 }
 
+void AmsState::restore_tag_pairing(int slot_index, int undone_spool) {
+    const auto it = tag_undos_.find(slot_index);
+    if (it == tag_undos_.end()) {
+        return;
+    }
+    const TagUndo undo = it->second;
+    tag_undos_.erase(it);
+    if (undo.pick != undone_spool || tag_pairing_tracker_.lane_uid(slot_index) != undo.uid ||
+        tag_pairing_tracker_.paired_spool(undo.uid) != undo.pick) {
+        return;
+    }
+    if (undo.prior > 0) {
+        write_tag_pairing(slot_index, undo.uid, undo.prior);
+        return;
+    }
+    tag_pairing_tracker_.paired(undo.uid, 0);
+    spdlog::info("[AMS State] Slot {} tag {} unpaired", slot_index, undo.uid);
+    auto tok = async_lifetime_.token();
+    const unsigned generation = tag_pairings_generation_;
+    const std::string uid = undo.uid;
+    tag_pairings_->unpair(
+        uid, [tok, uid, generation](helix::ams::PairResult result, const std::string& err) {
+            if (result == helix::ams::PairResult::Done) {
+                return;
+            }
+            spdlog::warn("[AMS State] Tag {} not unpaired: {}", uid, err);
+            tok.defer("AmsState::tag_unpair_failed", [uid, generation]() {
+                if (generation == AmsState::instance().tag_pairings_generation_) {
+                    AmsState::instance().tag_pairing_tracker_.pair_failed(uid);
+                }
+            });
+        });
+}
+
 void AmsState::store_tag_pairing(int slot_index, const std::string& uid, int spool_id) {
+    tag_undos_[slot_index] =
+        TagUndo{uid, tag_pairing_tracker_.paired_spool(uid).value_or(0), spool_id};
+    write_tag_pairing(slot_index, uid, spool_id);
+}
+
+void AmsState::write_tag_pairing(int slot_index, const std::string& uid, int spool_id) {
     helix::usage::count(helix::usage::Action::SpoolTagPaired);
     tag_pairing_tracker_.paired(uid, spool_id);
     spdlog::info("[AMS State] Slot {} tag {} paired with Spoolman spool {}", slot_index, uid,

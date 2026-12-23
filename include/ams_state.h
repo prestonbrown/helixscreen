@@ -2263,6 +2263,15 @@ class AmsState {
     AmsError commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                               SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
+    /**
+     * @brief Take back a user edit (the Undo of a spool-assigned toast)
+     *
+     * commit_slot_edit(@p slot_index, @p after, @p before, User), which also puts the lane's
+     * tag back to the pairing it had before that edit, without asking: only while the tag, and
+     * the pairing the edit made, are still as that edit left them.
+     */
+    AmsError undo_slot_edit(int slot_index, const SlotInfo& after, const SlotInfo& before);
+
     /// Runs after a lane (kBypassSlotIndex: the external spool) took an edit, or lost its
     /// spool with no edit, with what it held before and what it was given. One listener:
     /// the link between lanes and the printer's spool registry. Main thread.
@@ -2678,6 +2687,11 @@ class AmsState {
     /// Store the pairing of @p uid with @p spool_id, and settle the tracker
     /// with the store's answer.
     void store_tag_pairing(int slot_index, const std::string& uid, int spool_id);
+    /// The write behind store_tag_pairing() and restore_tag_pairing().
+    void write_tag_pairing(int slot_index, const std::string& uid, int spool_id);
+    /// Put lane @p slot_index's tag back to the pairing store_tag_pairing() replaced, if the lane
+    /// still holds @p undone_spool and the tag still carries what that pairing wrote.
+    void restore_tag_pairing(int slot_index, int undone_spool);
     /// Reset the slot subjects past @p total_slots.
     /// @return true when a slot subject changed
     bool clear_unused_slot_subjects(int total_slots);
@@ -2752,6 +2766,14 @@ class AmsState {
         bool asked = false;
     };
     std::unordered_map<int, TagMove> tag_moves_;
+    /// The pairing the last user pick on a lane replaced (0: none), for undo_slot_edit().
+    struct TagUndo {
+        std::string uid;
+        int prior = 0;
+        int pick = 0;
+    };
+    std::unordered_map<int, TagUndo> tag_undos_;
+    int undoing_slot_ = -1;
     std::shared_ptr<helix::ams::ISpoolTagPairings> tag_pairings_;
     /// Bumped with each store set, so an answer from the store before (another
     /// printer's Spoolman) is dropped.

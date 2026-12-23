@@ -357,6 +357,7 @@ TEST_CASE_METHOD(TagLinkFixture,
     insert_uid(kUid);
     REQUIRE(linked() == kTaggedSpool);
 
+    const SlotInfo before = backend->get_slot_info(0);
     pick(kOtherSpool);
     frame();
     CHECK(linked() == kOtherSpool);
@@ -364,6 +365,14 @@ TEST_CASE_METHOD(TagLinkFixture,
     CHECK(AmsState::instance().tag_move_question(0, kOtherSpool) == kTaggedSpool);
     REQUIRE(AmsState::instance().confirm_tag_move(0, kOtherSpool));
     CHECK(store->pairings.at(kUid) == kOtherSpool);
+
+    SECTION("Undo puts the tag's old pairing back without asking") {
+        const SlotInfo after = backend->get_slot_info(0);
+        REQUIRE(AmsState::instance().undo_slot_edit(0, after, before).success());
+        CHECK(linked() == kTaggedSpool);
+        CHECK(store->pairings.at(kUid) == kTaggedSpool);
+        CHECK_FALSE(AmsState::instance().tag_move_question(0, kTaggedSpool).has_value());
+    }
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "a tag that names its spool is never paired",
