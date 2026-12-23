@@ -83,20 +83,6 @@ class LoopbackListener {
         });
     }
 
-    /// Fill the accept queue and never drain it. Linux then drops every new SYN, so a
-    /// connect gets no answer at all and runs to its connect timeout.
-    void hold_backlog_full() {
-        REQUIRE(::listen(fd_, 0) == 0);
-        sockaddr_in addr{};
-        addr.sin_family = AF_INET;
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        addr.sin_port = htons(port_);
-        filler_ = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
-        REQUIRE(filler_ >= 0);
-        ::connect(filler_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
-
     /// Ends the accept thread. Runs before the socket is closed.
     void stop_accepting() {
         accepting_.store(false);
@@ -106,10 +92,6 @@ class LoopbackListener {
     }
 
     void close_listener() {
-        if (filler_ >= 0) {
-            ::close(filler_);
-            filler_ = -1;
-        }
         if (fd_ >= 0) {
             ::shutdown(fd_, SHUT_RDWR);
             ::close(fd_);
@@ -123,7 +105,6 @@ class LoopbackListener {
 
   private:
     int fd_{-1};
-    int filler_{-1};
     uint16_t port_{0};
     std::atomic<bool> accepting_{false};
     std::thread thread_;
@@ -196,15 +177,15 @@ TEST_CASE("A new attempt does not report the previous attempt's failure",
     client.reset();
 }
 
-// A loopback listener with its accept queue held full never answers a SYN, so
-// every attempt runs to the configured timeout, with or without a network.
+// A loopback listener that never accepts completes TCP and never answers the
+// upgrade, so every attempt runs to the configured timeout, with or without a
+// network. The upgrade deadline is patches/libhv-websocket-upgrade-deadline.patch.
 
 static constexpr uint32_t kTestTimeoutMs = 1000; // 1 second for fast tests
 
 class MoonrakerConnectionRetryFixture {
   public:
     MoonrakerConnectionRetryFixture() {
-        silent_.hold_backlog_full();
         loop_thread_ = std::make_shared<hv::EventLoopThread>();
         loop_thread_->start();
 
@@ -545,7 +526,6 @@ class RudeListener {
 
   private:
     int fd_{-1};
-    int filler_{-1};
     uint16_t port_{0};
     std::atomic<bool> stop_{false};
     std::atomic<int> accepts_{0};
