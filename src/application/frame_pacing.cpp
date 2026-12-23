@@ -29,7 +29,7 @@ FramePacing decide_frame_pacing(const FramePacingFacts& f) {
     if (f.global_period_set) {
         return {0, "HELIX_REFR_PERIOD_MS paces the display"};
     }
-    if (f.board != board::Board::Generic && f.board != board::Board::SnapmakerU1) {
+    if (!board::info(f.board).fast_redraw_while_touched) {
         return {0, "not enabled on this board"};
     }
     if (!f.drm) {

@@ -36,9 +36,7 @@ struct FramePacing {
  * @brief The one place that says which boards redraw at the panel's rate while touched
  *
  * Pure. A board qualifies with four cores, a DRM display and a known panel rate faster than
- * LVGL's default. Named boards are off unless listed here: the K1 series because busy cores
- * can end its prints (prestonbrown/helixscreen#2366), the Centauri Carbon because drawing a
- * scrolled frame takes it most of a 60 Hz period, the others because they are not measured.
+ * LVGL's default, if its row allows it (board::Info::fast_redraw_while_touched).
  */
 FramePacing decide_frame_pacing(const FramePacingFacts& facts);
 

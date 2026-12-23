@@ -58,6 +58,11 @@ struct Info {
     /// a preview, and Klipper's step generator beside that parser computes wrong steps and
     /// can stop with "Invalid sequence" (prestonbrown/helixscreen#2366).
     bool preview_waits_for_print;
+    /// The board may redraw at its panel's rate while someone touches it (frame_pacing.h),
+    /// if its display and core count allow it. Off for the K1, where busy cores can end a
+    /// print (prestonbrown/helixscreen#2366), for the Centauri Carbon, where drawing a
+    /// scrolled frame takes most of a 60 Hz period, and for boards nobody has measured.
+    bool fast_redraw_while_touched;
 };
 
 /// What decided a resolve(): the strongest signal that named the board.
