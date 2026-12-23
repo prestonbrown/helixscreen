@@ -207,14 +207,14 @@ EOF
 }
 
 @test "a shard that only a loaded host starves gets the stretched budget" {
-    HANG_SECS=3 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=2 SHARD_RETRIES=0
+    HANG_SECS=1.5 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=1 SHARD_RETRIES=0
     [ "$status" -ne 0 ]
     contains "Shard 2 failed (exit 124)" "$output"
 
-    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SECS=3 HANG_SHARD=2 \
-        run sweep 3 SHARD_TIMEOUT=2 SHARD_RETRIES=0
+    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SECS=1.5 HANG_SHARD=2 \
+        run sweep 3 SHARD_TIMEOUT=1 SHARD_RETRIES=0
     [ "$status" -eq 0 ]
-    contains "stretches it to 4s" "$output"
+    contains "stretches it to 2s" "$output"
 }
 
 @test "a with-token that cannot start still runs its shards" {
