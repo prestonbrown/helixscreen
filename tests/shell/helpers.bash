@@ -195,6 +195,16 @@ MOCK_EOF
     export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
+# Whole-second sleeps take a tenth of their time (`sleep 30` sleeps 3 s); any
+# other sleep passes through. A test using it counts seconds ten times larger
+# than the wall time it means.
+mock_sleep_tenfold() {
+    REAL_SLEEP=$(command -v sleep)
+    export REAL_SLEEP
+    mock_command_script sleep 'case "$1" in *[!0-9]*|"") exec "$REAL_SLEEP" "$@" ;; esac
+exec "$REAL_SLEEP" "$(($1 / 10)).$(($1 % 10))"'
+}
+
 # A clock for code that waits by `date +%s` or by /proc/uptime (read from
 # HELIX_UPTIME_FILE, which this exports), with sleep mocked: `sleep N` moves
 # it N seconds and both read it, so a wait of minutes runs at once. Every

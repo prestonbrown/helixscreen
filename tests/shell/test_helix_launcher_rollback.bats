@@ -28,14 +28,10 @@ setup() {
     export PREVIOUS="${INSTALL}.old"
     export HELIX_ROLLBACK_DIR="$BATS_TEST_TMPDIR/state"
     export LAUNCHES="$BATS_TEST_TMPDIR/launches"
-    # A whole-second sleep takes a tenth of its time, so every count of seconds
-    # here is ten times the wall time it stands for. The window is counted in
-    # polls across launcher, watchdog and app, so only the case about its end
-    # shortens it.
-    REAL_SLEEP=$(command -v sleep)
-    export REAL_SLEEP
-    mock_command_script "sleep" 'case "$1" in *[!0-9]*|"") exec "$REAL_SLEEP" "$@" ;; esac
-exec "$REAL_SLEEP" "$(($1 / 10)).$(($1 % 10))"'
+    # Every count of seconds here is ten times its wall time. The window is
+    # counted in polls across launcher, watchdog and app, so only the case
+    # about its end shortens it.
+    mock_sleep_tenfold
     export HELIX_ROLLBACK_WINDOW=600
     export HELIX_ROLLBACK_POLL=1
     # The launch reads the real /proc, where launchers of test files running

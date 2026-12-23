@@ -164,7 +164,9 @@ EOF
 
 # Columns: the predecessor's life in tenths of a second, the wait bound, what the
 # launcher says, and whether the predecessor is alive when helix-screen starts.
+# The launcher's seconds pass ten times fast, so a life of 7 is 7 of its seconds.
 @test "launcher waits for an exiting predecessor, and gives up after the bound" {
+    mock_sleep_tenfold
     cat > "$MI/bin/helix-screen" <<EOF
 #!/bin/sh
 if kill -0 "\$OLD_PID" 2>/dev/null; then echo alive; else echo gone; fi > "$BATS_TEST_TMPDIR/at_start"
@@ -183,8 +185,8 @@ EOF
             [ $(( $(date +%s) - start )) -lt 10 ] || fail "bound $bound: $output"
         rm -f "$FAKE_PROC/$old"
     done <<'EOF'
-15|10|Waiting up to 10s for exiting launcher (PID)|gone
-15|10|Previous launcher exited after|gone
+7|10|Waiting up to 10s for exiting launcher (PID)|gone
+7|10|Previous launcher exited after|gone
 600|2|Launcher (PID) still running after 2s; proceeding|alive
 EOF
 }
@@ -262,11 +264,12 @@ run_hook_pre_start() {
 }
 
 @test "zmod hooks wait for an exiting launcher with no UI under it" {
+    mock_sleep_tenfold
     : > "$MI/bin/helix-screen"
     chmod +x "$MI/bin/helix-screen"
 
     for hook in hooks-ad5x.sh hooks-ad5m-zmod.sh; do
-        old=$(start_fake_launcher 15)
+        old=$(start_fake_launcher 7)
         OWNED_PIDS="$OWNED_PIDS $old"
         expose "$old"
         HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT=10 \
