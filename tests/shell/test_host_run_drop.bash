@@ -30,6 +30,7 @@ test_host_run_env() {
     export TMPDIR="$BATS_TEST_TMPDIR"
     export MOCK_DOCKER_LOG="$BATS_TEST_TMPDIR/docker.log"
     export HELIX_TEST_WATCHDOG_POLL_SECS=0.2
+    export HELIX_TEST_PING_SECS=0.1
     export HELIX_TEST_JOBPOOL="$BATS_TEST_TMPDIR/no-jobpool"
     export HELIX_TEST_ARC_PARAM="$BATS_TEST_TMPDIR/no-zfs/zfs_arc_max"
     export HELIX_TEST_ARC_SYS_FREE="$BATS_TEST_TMPDIR/no-zfs/zfs_arc_sys_free"

@@ -11,7 +11,7 @@ setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
     load helpers.bash
     export GPU_SMOKE_WORK="$BATS_TEST_TMPDIR/work"
-    export GPU_SMOKE_TIMEOUT=1
+    export GPU_SMOKE_TIMEOUT=0.5
     FAKE="$BATS_TEST_TMPDIR/helix-screen"
     cat > "$FAKE" << 'EOF'
 #!/bin/sh
@@ -52,7 +52,7 @@ EOF
     for row in \
         "hidden|1||$HIDDEN_LOG|--probe-egl exited 1, expected 3" \
         "present|3||$PRESENT_LOG|--probe-egl exited 3, expected 1" \
-        "hidden|3|0|$HIDDEN_LOG|exited with 0 before the 1s timeout" \
+        "hidden|3|0|$HIDDEN_LOG|exited with 0 before the 0.5s timeout" \
         "hidden|3|139|$HIDDEN_LOG|exited with 139" \
         "hidden|3||$gone|did not come up on the framebuffer" \
         "hidden|3||$HIDDEN_LOG\n[GpuLibs] drmModeGetResources is unavailable; the call fails|called into a library that does not load" \
