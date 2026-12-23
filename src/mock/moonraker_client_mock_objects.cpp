@@ -728,7 +728,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["lane_status"] = self->impl().lane_status_json();
             }
             if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
-                self->impl().is_mock_lane_status()) {
+                self->impl().is_mock_lane_tags()) {
                 status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
             }
@@ -1117,7 +1117,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["lane_status"] = self->impl().lane_status_json();
             }
             if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
-                self->impl().is_mock_lane_status()) {
+                self->impl().is_mock_lane_tags()) {
                 status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
             }

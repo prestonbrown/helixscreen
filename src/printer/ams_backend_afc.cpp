@@ -8139,34 +8139,4 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
     return AmsErrorHelper::not_supported("Unknown action: " + action_id);
 }
 
-std::optional<EditFollowUp> AmsBackendAfc::edit_follow_up(int slot_index, const SlotInfo&,
-                                                          const SlotInfo& after) const {
-    if (after.spoolman_id <= 0) {
-        return std::nullopt;
-    }
-    const std::optional<int> from =
-        AmsState::instance().tag_move_question(slot_index, after.spoolman_id);
-    if (!from) {
-        return std::nullopt;
-    }
-    const std::string lane =
-        helix::ui::active_tool_lane_label(helix::lane_noun_for(*this, slot_index), slot_index);
-    EditFollowUp offer;
-    offer.title = lv_tr("Move this tag?");
-    offer.message = fmt::format(
-        fmt::runtime(lv_tr("The tag on {} belongs to spool #{}. Move it to spool #{}?")), lane,
-        *from, after.spoolman_id);
-    offer.confirm_label = lv_tr("Move");
-    return offer;
-}
-
-AmsError AmsBackendAfc::run_edit_follow_up(int slot_index, const SlotInfo&, const SlotInfo& after) {
-    // Checked again: the tag or the spool may have changed while the dialog was up.
-    if (!AmsState::instance().confirm_tag_move(slot_index, after.spoolman_id)) {
-        return AmsError(AmsResult::WRONG_STATE, "the tag or the spool changed",
-                        lv_tr("The tag was not moved: the spool or the tag changed"));
-    }
-    return AmsErrorHelper::success();
-}
-
 } // namespace helix

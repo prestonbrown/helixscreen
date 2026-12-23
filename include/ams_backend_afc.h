@@ -9,7 +9,6 @@
 #endif
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
-#include "ams_edit_follow_up.h"
 #include "ams_insert_signals.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_move.h"
@@ -197,7 +196,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::INarrationMatcher,
                       public helix::IDryer,
                       public helix::ISpoolRetention,
-                      public helix::IEditFollowUp,
                       public helix::IOneLanePerSpool,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
@@ -241,9 +239,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::INarrationMatcher>()) {
             return static_cast<helix::INarrationMatcher*>(this);
-        }
-        if (tag == helix::type_tag<helix::IEditFollowUp>()) {
-            return static_cast<helix::IEditFollowUp*>(this);
         }
         if (tag == helix::type_tag<helix::ISpoolRetention>()) {
             return static_cast<helix::ISpoolRetention*>(this);
@@ -741,15 +736,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// semantics — a mixed config still leaves the toggle governing the
     /// false lanes). See ISpoolRetention::printer_retains_spool_info().
     [[nodiscard]] bool printer_retains_spool_info() const override;
-
-    /// Every lane has its own tag reader, so a pick that would move a tag's pairing asks first.
-    [[nodiscard]] bool asks_before_moving_tag() const override {
-        return true;
-    }
-    [[nodiscard]] std::optional<helix::EditFollowUp>
-    edit_follow_up(int slot_index, const SlotInfo& before, const SlotInfo& after) const override;
-    AmsError run_edit_follow_up(int slot_index, const SlotInfo& before,
-                                const SlotInfo& after) override;
 
     /// Every lane reports remember_spool, so AFC's setting decides.
     [[nodiscard]] bool firmware_owns_spool_retention() const override;

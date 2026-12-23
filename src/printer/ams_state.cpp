@@ -2824,8 +2824,7 @@ AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, co
         info.spoolman_id != original.spoolman_id && (err.success() || err.partially_applied)) {
         const std::string uid = tag_pairing_tracker_.lane_uid(slot_index);
         if (const auto pick = tag_pairing_tracker_.user_picked(slot_index, info.spoolman_id)) {
-            AmsBackend* backend = get_backend();
-            if (backend == nullptr || !hold_tag_move(*backend, slot_index, uid, *pick)) {
+            if (!hold_tag_move(slot_index, uid, *pick)) {
                 store_tag_pairing(slot_index, uid, *pick);
             }
         }
@@ -3066,7 +3065,7 @@ std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_inde
             });
     }
     if (const std::optional<int> pick = tag_pairing_tracker_.observe(slot_index, uid)) {
-        if (hold_tag_move(backend, slot_index, uid, *pick)) {
+        if (hold_tag_move(slot_index, uid, *pick)) {
             // The pick was the user's, made before the pairing answer came.
             const SlotInfo info = backend.get_slot_info(slot_index);
             helix::ui::offer_edit_follow_up(slot_index, info, info);
@@ -3077,10 +3076,9 @@ std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_inde
     return tag_pairing_tracker_.lane_spool(slot_index);
 }
 
-bool AmsState::hold_tag_move(AmsBackend& backend, int slot_index, const std::string& uid,
-                             int spool_id) {
+bool AmsState::hold_tag_move(int slot_index, const std::string& uid, int spool_id) {
     const std::optional<int> from = tag_pairing_tracker_.paired_spool(uid);
-    if (!backend.asks_before_moving_tag() || !from || *from == spool_id) {
+    if (!from || *from == spool_id) {
         return false;
     }
     tag_moves_[slot_index] = TagMove{uid, *from, spool_id, false};

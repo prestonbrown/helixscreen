@@ -1603,6 +1603,22 @@ archived with an `exported` ref, and lanes holding it follow. Under `registry` t
 printer has one tracker. `NFC_TEST_SCAN` then offers a tag that has no spool, and `create_spool`
 makes one. Edits are held in memory only.
 
+### `HELIX_MOCK_AFC_TAGS`
+
+On an AFC mock rig (`HELIX_MOCK_AMS=afc`), publishes the same tag reader the `lane_status` mock has
+(`lane_tags mock_reader`: a reader per lane, a tag seated on `lane1`), and `AFC.spoolman` reports a Spoolman, so picks save and the Spoolman tag pairing
+flow runs on the production `AmsBackendAfc`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` |
+| **Default** | Unset: no tag reader |
+| **File** | `src/mock/moonraker_client_mock_lane_status.cpp` |
+
+```bash
+HELIX_MOCK_AMS=afc HELIX_MOCK_AFC_TAGS=1 ./build/bin/helix-screen --test
+```
+
 ### `HELIX_MOCK_DRYER`
 
 Enable filament dryer simulation in mock mode.

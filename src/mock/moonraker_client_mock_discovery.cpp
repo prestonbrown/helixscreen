@@ -988,6 +988,8 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     // neutral object, which real discovery hands the generic backend.
     if (is_mock_lane_status()) {
         mock_objects.push_back("lane_status");
+    }
+    if (is_mock_lane_tags()) {
         mock_objects.push_back(kMockLaneTagsObject);
     }
 

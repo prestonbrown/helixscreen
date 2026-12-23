@@ -2672,9 +2672,9 @@ class AmsState {
     /// tag, or no answer yet.
     std::optional<int> sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid);
     /// Hold the pairing of lane @p slot_index's tag @p uid back for the user's answer when
-    /// the backend asks first and the tag is paired with another spool than @p spool_id.
+    /// the tag is paired with another spool than @p spool_id.
     /// False: the pairing is to be stored now.
-    bool hold_tag_move(AmsBackend& backend, int slot_index, const std::string& uid, int spool_id);
+    bool hold_tag_move(int slot_index, const std::string& uid, int spool_id);
     /// Store the pairing of @p uid with @p spool_id, and settle the tracker
     /// with the store's answer.
     void store_tag_pairing(int slot_index, const std::string& uid, int spool_id);
