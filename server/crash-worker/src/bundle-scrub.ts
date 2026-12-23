@@ -32,7 +32,8 @@ const URL_LOGIN = /(:\/\/)([^\s/"<>]{1,512})(?=@)/g;
 // Apprise and similar carry their token after "://". Web, socket and file URLs
 // keep a host or path worth reading. The scheme is read back from the match.
 const SERVICE_URL = /(:\/\/)[^\s"'<>]+/g;
-const PLAIN_SCHEME = /^(?:https?|wss?|unix|file)$/i;
+// One letter is an LVGL drive: `A://.cache/helix_thumbs/x.bin`.
+const PLAIN_SCHEME = /^(?:[a-z]|https?|wss?|unix|file)$/i;
 
 /** A webhook's id is its secret: `/webhook/<id>`. */
 const WEBHOOK = /(\/(webhook)s?\/)(?!\[REDACTED)[^\s?#"'<>]+/gi;

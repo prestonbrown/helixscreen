@@ -1004,9 +1004,10 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value, bool 
         // A notification URL (Apprise: tgram://, discord://, pover://,
         // mailto://...) carries its bot token, webhook key or login in the
         // part after "://". Web, websocket, local socket and file URLs keep a
-        // host or path worth reading; any other scheme keeps just its name.
+        // host or path worth reading, and one letter is an LVGL drive (A://.cache/x.bin);
+        // any other scheme keeps just its name.
         static const helix::Regex service_url_re(
-            R"(\b(?!(?:https?|wss?|unix|file)://)([A-Za-z][A-Za-z0-9+.-]*)://[^\s"'<>]+)",
+            R"(\b(?!(?:https?|wss?|unix|file)://)([A-Za-z][A-Za-z0-9+.-]+)://[^\s"'<>]+)",
             helix::Regex::ICase);
         redact(service_url_re, "$1://[REDACTED]");
 

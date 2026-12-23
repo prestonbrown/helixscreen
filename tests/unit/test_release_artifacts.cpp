@@ -34,7 +34,7 @@ std::string repo_root() {
     return pos != std::string::npos ? src.substr(0, pos) + "/" : "";
 }
 
-std::string read_file(const std::string& rel) {
+std::string repo_file(const std::string& rel) {
     std::ifstream f(repo_root() + rel, std::ios::binary);
     INFO("unreadable: " << repo_root() + rel);
     REQUIRE(f.good());
@@ -44,7 +44,7 @@ std::string read_file(const std::string& rel) {
 }
 
 std::string fixture(const std::string& name) {
-    return read_file("tests/fixtures/release_signing/" + name);
+    return repo_file("tests/fixtures/release_signing/" + name);
 }
 
 // The base64 key line (line 2) of a minisign .pub file.
@@ -129,7 +129,7 @@ TEST_CASE("release signature: the compiled-in key is the one release.yml verifie
           "[release_signature]") {
     // sign-release-manifest.sh checks every signature against .github/release-minisign.pub;
     // a client compiled with any other key would refuse every release.
-    CHECK(key_line(read_file(".github/release-minisign.pub")) ==
+    CHECK(key_line(repo_file(".github/release-minisign.pub")) ==
           std::string(helix::release_signature::kReleasePublicKey));
 }
 
@@ -137,9 +137,9 @@ TEST_CASE(
     "release signature: the compiled-in post-quantum keys are the ones release.yml signs with",
     "[release_signature]") {
     // sign-release-manifest.sh checks every .pqsig against these files.
-    CHECK(read_file(".github/release-pq.pub") ==
+    CHECK(repo_file(".github/release-pq.pub") ==
           std::string(helix::release_signature::kReleasePqKeys));
-    CHECK(read_file(".github/release-pq-dev.pub") ==
+    CHECK(repo_file(".github/release-pq-dev.pub") ==
           std::string(helix::release_signature::kDevPqKeys));
 }
 
@@ -275,7 +275,7 @@ TEST_CASE("release signature: the compiled-in dev key is the one release.yml sig
           "[release_signature]") {
     // The header may carry the dev key while .github/release-minisign-dev.pub is still a
     // placeholder, so the two are compared only once that file holds a key.
-    const std::string pub = read_file(".github/release-minisign-dev.pub");
+    const std::string pub = repo_file(".github/release-minisign-dev.pub");
     const std::string compiled(helix::release_signature::kDevPublicKey);
     if (holds_key(pub)) {
         CHECK(key_line(pub) == compiled);

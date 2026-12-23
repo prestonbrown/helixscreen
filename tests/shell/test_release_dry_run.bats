@@ -169,7 +169,9 @@ make_fixture() {
         --output "$R2/beta/manifest.json" >/dev/null
     cp "$R2/beta/manifest.json" "$R2/dev/manifest.json"
     echo sig > "$R2/beta/manifest.json.minisig"
+    echo sig > "$R2/beta/manifest.json.pqsig"
     echo sig > "$R2/dev/manifest.json.minisig"
+    echo sig > "$R2/dev/manifest.json.pqsig"
 }
 
 verify() {
@@ -204,6 +206,7 @@ add_esp32() {
         'add_esp32|0|beta -> releases/v$VERSION/helixscreen-esp32-ktouch-storage-v$VERSION.bin' \
         'add_esp32; echo x >> $REL/helixscreen-esp32-ktouch-main-v$VERSION.bin|1|sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-main-v$VERSION.bin' \
         'rm $R2/dev/manifest.json.minisig|1|dev/manifest.json.minisig missing from R2' \
+        'rm $R2/dev/manifest.json.pqsig|1|dev/manifest.json.pqsig missing from R2' \
         'rm $REL/helixscreen-x86.zip|1|x86 zip in $REL missing'; do
         IFS='|' read -r damage code want <<< "$row"
         rm -rf "$BATS_TEST_TMPDIR/art" "$BATS_TEST_TMPDIR/r2"
