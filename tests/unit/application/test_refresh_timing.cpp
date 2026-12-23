@@ -94,14 +94,8 @@ TEST_CASE("an EGL switch reaches the driver unless it is 0, and reports a refusa
           "[application][display][refresh_period][egl_upload]") {
     RefreshEnv env;
     int calls = 0;
-    const auto accept = [&calls] {
-        ++calls;
-        return true;
-    };
-    const auto refuse = [&calls] {
-        ++calls;
-        return false;
-    };
+    const auto accept = [&calls] { return ++calls > 0; };
+    const auto refuse = [&calls] { return ++calls < 0; };
 
     CHECK(helix::apply_egl_switch_from_env(kEglPartial, accept) == helix::EglSwitch::On);
     CHECK(calls == 1);

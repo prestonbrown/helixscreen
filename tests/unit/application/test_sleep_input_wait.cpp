@@ -41,7 +41,9 @@ struct FakeEvdev {
         lv_indev_set_read_cb(indev, [](lv_indev_t* i, lv_indev_data_t* data) {
             auto* self = static_cast<FakeEvdev*>(lv_indev_get_user_data(i));
             ++self->reads;
-            while (read(self->fds[0], &self->last, 1) > 0) {
+            // A press ends the read and asks for another, as the evdev driver does.
+            while (!data->continue_reading && read(self->fds[0], &self->last, 1) > 0) {
+                data->continue_reading = self->last == 'p';
             }
             data->state = self->last == 'p' ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
             data->point = self->point;
@@ -70,7 +72,7 @@ struct FakeEvdev {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "asleep, input is read when its fd turns readable",
+TEST_CASE_METHOD(LVGLTestFixture, "asleep, input and queued work each end a wait",
                  "[sleep][sleep_input_wait]") {
     FakeEvdev touch;
     SleepInputWait wait;
@@ -84,6 +86,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "asleep, input is read when its fd turns reada
     touch.touch();
     CHECK(wait.wait(1000));
     CHECK(touch.reads == 1);
+
+    helix::main_loop_wake::notify(); // queued work ends a wait too
+    CHECK(wait.wait(1000));
+    CHECK_FALSE(wait.wait(0));
 
     wait.end();
     CHECK_FALSE(touch.timer_paused());
@@ -113,28 +119,27 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_tick_inc(16);
     CHECK(wait.wait(1000));
     touch.point = {200, 200};
-    touch.touch('p'); // another finger, before the timer reported the lift
+    touch.touch('p'); // another finger's tap, before the timer reported the lift
+    touch.touch('r');
     lv_indev_read(touch.indev);
-    CHECK(lifts == 1);
+    CHECK(lifts == 2); // the held lift, then the tap's own
+    const auto arrive = [&](int32_t y, char event, uint32_t after_ms) {
+        lv_tick_inc(after_ms);
+        touch.point.y = y;
+        touch.touch(event);
+        wait.wait(1000);
+    };
+    for (int32_t y : {240, 280, 320, 360}) {
+        arrive(y, 'p', 16);
+    }
+    arrive(360, 'r', 16);
+    arrive(410, 'p', 20); // the same finger bouncing, 50 px on along a 2,500 px/s flick
+    CHECK(lifts == 2);
     touch.touch('r');
     lv_indev_read(touch.indev); // as the timer does
     CHECK(lv_indev_get_state(touch.indev) == LV_INDEV_STATE_RELEASED);
     wait.wait(0);
     CHECK(touch.timer_paused());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "queued work cuts a sleeping wait short",
-                 "[sleep][sleep_input_wait]") {
-    helix::main_loop_wake::drain();
-    SleepInputWait wait;
-    wait.begin({});
-    CHECK_FALSE(wait.wait(0));
-
-    helix::main_loop_wake::notify();
-    CHECK(wait.wait(1000));
-    // Drained by the wait, so the next one sleeps again.
-    CHECK_FALSE(wait.wait(0));
-    wait.end();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a wake source whose fd closed is dropped, not polled again",

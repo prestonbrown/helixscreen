@@ -139,7 +139,6 @@ void TouchPacer::on_frame_start() {
     if (lv_tick_diff(now, last_scrolled_ms_) > kPauseMs) {
         moving_since_ms_ = now;
     }
-    last_scrolled_ms_ = now;
     if (lv_tick_diff(now, moving_since_ms_) < kWarmUpMs) {
         return;
     }
@@ -148,6 +147,10 @@ void TouchPacer::on_frame_start() {
 }
 
 void TouchPacer::on_frame_done() {
+    if (fast_ && scrolling_) {
+        // From its end, or a frame longer than kPauseMs would read as a pause.
+        last_scrolled_ms_ = lv_tick_get();
+    }
     if (frame_cpu_start_ns_ == 0) {
         return;
     }
