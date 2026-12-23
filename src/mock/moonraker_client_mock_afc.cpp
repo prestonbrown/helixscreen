@@ -545,6 +545,15 @@ void MoonrakerClientMock::Impl::AfcRig::init_afc_rig(int lanes) {
                 l.present = false;
             } else if (item.rfind("m:", 0) == 0) {
                 l.material = std::string(item.substr(2));
+            } else if (item.rfind("tools:", 0) == 0) {
+                // AFC multiple tool mapping: the lane's own tool plus N-1 more, each lane's
+                // extras numbered apart from every other lane's.
+                const int count =
+                    text_io::parse_leading<int>(std::string(item.substr(6))).value_or(1);
+                l.extra_tools.clear();
+                for (int k = 1; k < count; ++k) {
+                    l.extra_tools.push_back(20 + 10 * static_cast<int>(i) + k);
+                }
             } else if (item == "unset") {
                 l.name.clear();
                 l.material.clear();
@@ -1261,7 +1270,14 @@ nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_status_json() const {
             {"buffer_status",
              l.tooled && unit.has_buffer ? nlohmann::json("Trailing") : nlohmann::json(nullptr)},
             {"lane", number},
-            {"map", nlohmann::json::array({tool})},
+            {"map",
+             [&] {
+                 nlohmann::json list = nlohmann::json::array({tool});
+                 for (const int extra : l.extra_tools) {
+                     list.push_back(tool_name(extra));
+                 }
+                 return list;
+             }()},
             {"current_map", l.map >= 0 ? tool : std::string()},
             {"load", load},
             {"prep", prep},

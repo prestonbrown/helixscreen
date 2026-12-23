@@ -50,6 +50,17 @@ enum class LaneNoun : uint8_t {
  */
 std::string tool_label(int gcode_tool);
 
+/// The tools a lane carries with the one in use first, then the rest in the firmware's order.
+std::vector<int> lane_tools_active_first(int active, const std::vector<int>& lane_tools);
+
+/// A multi-tool lane's tools as text, the one in use first: "T2, T0, T20". Empty when the
+/// lane carries fewer than two.
+std::string lane_tools_text(int active, const std::vector<int>& lane_tools);
+
+/// What a lane's tool badge says: tool_label() for one tool; for several, the full list when
+/// @p full_list (lane_tools_text()), else the tool in use and a count of the rest ("T2 +2").
+std::string lane_tool_badge_text(int active, const std::vector<int>& lane_tools, bool full_list);
+
 /**
  * @brief The number of the tool at @p index in @p style: "1", or "T0".
  *

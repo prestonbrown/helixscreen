@@ -508,6 +508,10 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
     const SlotInfo* booted = find_slot(at_boot, "Box_Turtle Turtle_1", 1);
     REQUIRE(booted != nullptr);
     REQUIRE(booted->spoolman_id == 70); // precondition: boot state reads right
+    // Every tool the lane maps reaches the slot, in AFC's order; the one in use is still
+    // mapped_tool.
+    CHECK(booted->mapped_tool == 2);
+    CHECK(booted->lane_tools == std::vector<int>{2, 20});
 
     afc.feed(remap_delta());
 
@@ -528,6 +532,11 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
         CHECK(slot->spoolman_id == turtle[i].spool);
         CHECK(slot->mapped_tool == turtle[i].tool);
     }
+
+    const SlotInfo* lane2 = find_slot(info, "Box_Turtle Turtle_1", 1);
+    REQUIRE(lane2 != nullptr);
+    CHECK(lane2->lane_tools == std::vector<int>{2, 20, 0});
+    CHECK(find_slot(info, "Box_Turtle Turtle_1", 0)->lane_tools.empty());
 
     const SlotInfo* e1 = find_slot(info, "Toolchanger Tools", 0);
     REQUIRE(e1 != nullptr);

@@ -6645,6 +6645,7 @@ translations:
   Tools: ツール
   Tools Used: 使用したツール
   'Tools: ': 'ツール: '
+  'Tools: {}': 'ツール: {}'
   Top Cover: 'トップカバー'
   Total: '合計'
   Total Prints: 総印刷数

@@ -6645,6 +6645,7 @@ translations:
   Tools: Инструменты
   Tools Used: Использовано инструментов
   'Tools: ': 'Инструменты: '
+  'Tools: {}': 'Инструменты: {}'
   Top Cover: 'Верхняя крышка'
   Total: 'Всего'
   Total Prints: Всего печатей

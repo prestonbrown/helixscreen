@@ -6520,6 +6520,7 @@ translations:
   "Tools": "Araçlar"
   "Tools Used": "Kullanılan Kafalar"
   "Tools: ": "Baskı kafaları: "
+  'Tools: {}': 'Araçlar: {}'
   "Top Cover": "Üst kapak"
   Total: 'Toplam'
   "Total Prints": "Toplam Baskı"

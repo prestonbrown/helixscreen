@@ -2572,6 +2572,10 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
             text = slot_label;
         }
     }
+    // A lane that carries several tools says so, as its badge does: the tool in use and a
+    // count of the rest. The lane's menu names them all.
+    if (const SlotInfo* slot = sys.get_slot_global(slot_index); slot && slot->lane_tools.size() > 1)
+        text += " · " + helix::ui::lane_tool_badge_text(slot->mapped_tool, slot->lane_tools, false);
     if (text != lv_subject_get_string(&current_slot_text_)) {
         lv_subject_set_string(&current_slot_text_, text.c_str());
     }

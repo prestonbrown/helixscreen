@@ -6647,6 +6647,7 @@ translations:
   Tools: Outils
   Tools Used: Outils utilisés
   'Tools: ': 'Outils : '
+  'Tools: {}': 'Outils : {}'
   Top Cover: 'Capot supérieur'
   Total: 'Total'
   Total Prints: Total des impressions

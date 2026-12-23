@@ -6407,6 +6407,7 @@
   <translation tag="Tools" ko="툴"/>
   <translation tag="Tools Used" ko="사용된 툴"/>
   <translation tag="Tools: " ko="툴: "/>
+  <translation tag="Tools: {}" ko="툴: {}"/>
   <translation tag="Top Cover" ko="상단 커버"/>
   <translation tag="Total" ko="합계"/>
   <translation tag="Total Prints" ko="총 출력 수"/>

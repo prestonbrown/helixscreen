@@ -6645,6 +6645,7 @@ translations:
   Tools: Werkzeuge
   Tools Used: Verwendete Werkzeuge
   'Tools: ': 'Werkzeuge: '
+  'Tools: {}': 'Werkzeuge: {}'
   Top Cover: 'Obere Abdeckung'
   Total: 'Gesamt'
   Total Prints: Gesamte Drucke

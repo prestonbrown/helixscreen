@@ -6607,6 +6607,7 @@ translations:
   Tools: ''
   Tools Used: ''
   'Tools: ': ''
+  'Tools: {}': 'Tools: {}'
   Top Cover: ''
   Total: ''
   Total Prints: ''

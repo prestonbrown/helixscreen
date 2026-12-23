@@ -6407,6 +6407,7 @@
   <translation tag="Tools" zh="工具"/>
   <translation tag="Tools Used" zh="已使用工具"/>
   <translation tag="Tools: " zh="工具: "/>
+  <translation tag="Tools: {}" zh="工具: {}"/>
   <translation tag="Top Cover" zh="顶盖"/>
   <translation tag="Total" zh="合计"/>
   <translation tag="Total Prints" zh="总打印数"/>

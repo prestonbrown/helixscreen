@@ -120,7 +120,8 @@ struct SpoolCellData : LaneSummary {
     bool operator==(const SpoolCellData& o) const {
         return state == o.state && material == o.material && remaining_pct == o.remaining_pct &&
                active == o.active && slot == o.slot && mapped_tool == o.mapped_tool &&
-               tool_override == o.tool_override && remaining_g == o.remaining_g;
+               lane_tools == o.lane_tools && tool_override == o.tool_override &&
+               remaining_g == o.remaining_g;
     }
 };
 } // namespace
@@ -1415,8 +1416,11 @@ static int widest_meta_line(const GridInputs& in, const lv_font_t* font) {
             w = size.x;
         }
         if (in.chip_h > 0 && cd.mapped_tool >= 0)
-            w += helix::ui::tool_badge_width(look, helix::ui::tool_label(cd.mapped_tool).c_str()) +
-                 (w > 0 ? in.gap : 0);
+            w +=
+                helix::ui::tool_badge_width(
+                    look,
+                    helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools, false).c_str()) +
+                (w > 0 ? in.gap : 0);
         widest = std::max(widest, w);
     }
     return widest;
@@ -1966,9 +1970,11 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
             if (chip) {
                 // Warning for a user override, muted for the firmware's own
                 // mapping: the AMS panel's tool badge.
-                helix::ui::paint_tool_badge(tool, cd.mapped_tool, cd.tool_override);
+                helix::ui::paint_tool_badge(tool, cd.mapped_tool, cd.tool_override, cd.lane_tools);
                 chip_w = helix::ui::tool_badge_width(
-                             chip_look, helix::ui::tool_label(cd.mapped_tool).c_str()) +
+                             chip_look,
+                             helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools, false)
+                                 .c_str()) +
                          gap;
             }
             lv_obj_set_hidden(tool, !chip);
