@@ -76,7 +76,7 @@ void SafetySettingsOverlay::register_callbacks() {
              helix::detection::apply_detection_level(
                  helix::detection::DetectionSource::LevelFeature::Spaghetti, event_selected(e));
          }},
-        {"on_bed_level_changed",
+        {"on_bed_check_level_changed",
          [](lv_event_t* e) {
              helix::detection::apply_detection_level(
                  helix::detection::DetectionSource::LevelFeature::BedClear, event_selected(e));

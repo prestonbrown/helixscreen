@@ -120,7 +120,7 @@
                                   label="Bed check sensitivity" icon="train_flatbed"
                                   description="High flags objects on the bed sooner" options="High&#10;Low"
                                   options_tag="High&#10;Low" bind_selected="detection_bed_level"
-                                  callback="on_bed_level_changed" disabled="detection_bed_check_switchable"
+                                  callback="on_bed_check_level_changed" disabled="detection_bed_check_switchable"
                                   disabled_ref_value="0"/>
           </lv_obj>
         </lv_obj>
