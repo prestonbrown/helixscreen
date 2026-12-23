@@ -2983,7 +2983,8 @@ Load and Unload reach the shared executor with those values through
 `FilamentOpSurface::macro_prefill`, which only `FilamentPanel::op_surface()` and
 `AmsOperationSidebar::op_surface()` set; the panel's Purge and the sidebar's no-backend Unload
 pass them to `dispatch_filament_macro()` directly. Every other executor surface keeps the hook
-unset and runs `ParamPolicy::Suppress`, which sends no parameters at all.
+unset and runs `ParamPolicy::Suppress`, which sends only the saved defaults and the tool
+(`MacroRunRequest::tool_number`, `docs/devel/MACROS_PANEL.md`).
 
 Nothing is offered at or below the printer's minimum extrusion temperature
 (`temperature::extrusion_floor_c()`, rounded up to a whole degree), or above the hotend's

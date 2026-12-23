@@ -24,7 +24,17 @@ struct MacroParam {
     std::string default_value;
     bool is_variable = false; ///< True for Klipper variable_* fields (SET_GCODE_VARIABLE)
     MacroDefaultKind default_kind = MacroDefaultKind::Absent;
+    /// The parameter dialog does not run the macro until this holds a whole number.
+    bool number_required = false;
 };
+
+/// Whether @p param picks the tool a macro acts on, by its 0-based number: a tool
+/// name (T, TOOL, TOOLHEAD, HEAD, EXTRUDER) whose default is the literal 0, so a run
+/// that leaves it out acts on the first tool. Any other default means something
+/// else or cannot be told: T is a temperature in `params.T|default(45)` and a repeat
+/// count in `params.T|int`, EXTRUDER is an object name in `params.EXTRUDER|default('')`,
+/// and a default of 1 may count tools from 1.
+[[nodiscard]] bool selects_tool(const MacroParam& param);
 
 /// Parse macro parameters from a Klipper gcode_macro template.
 /// Detects params.NAME, params['NAME'], params["NAME"] and 'NAME' [not] in params,

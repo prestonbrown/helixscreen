@@ -926,6 +926,7 @@
   <translation tag="Can&apos;t restart Klipper while a print is running." nl="Kan Klipper niet herstarten tijdens een print."/>
   <translation tag="Can&apos;t save: the value is set in another file" nl="Kan niet opslaan: de waarde staat in een ander bestand"/>
   <translation tag="Can&apos;t talk to stepper driver {1}" nl="Kan niet communiceren met stepperdriver {1}"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" nl="Niet te bepalen voor welke tool {} bedoeld is, dus het is niet uitgevoerd"/>
   <translation tag="Cancel" nl="Annuleren"/>
   <translation tag="Cancel Escalation" nl="Escalatie bij annuleren"/>
   <translation tag="Cancel Print" nl="Print annuleren"/>

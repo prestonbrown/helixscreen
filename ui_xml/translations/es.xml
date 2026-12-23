@@ -926,6 +926,7 @@
   <translation tag="Can&apos;t restart Klipper while a print is running." es="No se puede reiniciar Klipper mientras se imprime."/>
   <translation tag="Can&apos;t save: the value is set in another file" es="No se puede guardar: el valor está definido en otro archivo"/>
   <translation tag="Can&apos;t talk to stepper driver {1}" es="No hay comunicación con el driver de motor {1}"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" es="No se puede saber para qué herramienta es {}, así que no se ejecutó"/>
   <translation tag="Cancel" es="Cancelar"/>
   <translation tag="Cancel Escalation" es="Cancelar Escalado"/>
   <translation tag="Cancel Print" es="Cancelar Impresión"/>

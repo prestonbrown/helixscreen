@@ -926,6 +926,7 @@
   <translation tag="Can&apos;t restart Klipper while a print is running." ja="印刷中はKlipperを再起動できません。"/>
   <translation tag="Can&apos;t save: the value is set in another file" ja="保存できません: この値は別のファイルで設定されています"/>
   <translation tag="Can&apos;t talk to stepper driver {1}" ja="ステッピングドライバー {1} と通信できません"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" ja="{} の対象ツールを特定できないため、実行しませんでした"/>
   <translation tag="Cancel" ja="キャンセル"/>
   <translation tag="Cancel Escalation" ja="エスカレーションをキャンセル"/>
   <translation tag="Cancel Print" ja="印刷をキャンセル"/>

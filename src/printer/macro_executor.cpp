@@ -491,6 +491,20 @@ bool is_dangerous_macro(const std::string& name, const PrinterDiscovery& hw) {
 
 namespace {
 
+/// @p req's known_values plus its tool, under each parameter that picks one.
+std::map<std::string, std::string> known_with_tool(const CachedMacroInfo& cached,
+                                                   const MacroRunRequest& req) {
+    std::map<std::string, std::string> known = req.known_values;
+    if (req.tool_number) {
+        for (const auto& param : cached.params) {
+            if (selects_tool(param)) {
+                known.insert_or_assign(param.name, std::to_string(*req.tool_number));
+            }
+        }
+    }
+    return known;
+}
+
 /// Params a plain run (no param modal) sends: the saved values overlaid by the
 /// caller's known_values — the computed one wins where both name a parameter —
 /// each filtered to the names this macro declares. Saved and known keys are
@@ -508,11 +522,12 @@ std::map<std::string, std::string> plain_run_params(const CachedMacroInfo& cache
     if (cached.knowledge != MacroParamKnowledge::KNOWN_PARAMS) {
         return out;
     }
+    const auto known_values = known_with_tool(cached, req);
     for (const auto& param : cached.params) {
         if (auto it = req.saved_values.find(param.name); it != req.saved_values.end()) {
             out.emplace(param.name, it->second);
         }
-        if (auto it = req.known_values.find(param.name); it != req.known_values.end()) {
+        if (auto it = known_values.find(param.name); it != known_values.end()) {
             out.insert_or_assign(param.name, it->second);
         }
     }
@@ -539,6 +554,12 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
         // top of it would ask the same question twice. The confirmed run still sends
         // the same params.
         std::map<std::string, std::string> params = plain_run_params(cached, req);
+        if (req.needs_tool &&
+            std::any_of(cached.params.begin(), cached.params.end(), [&](const MacroParam& p) {
+                return selects_tool(p) && params.count(p.name) == 0;
+            })) {
+            return {MacroRunAction::NeedsTool, {}};
+        }
         if (req.confirm_plain_run && !req.dangerous && !req.held_job_confirmed) {
             return {MacroRunAction::ConfirmRun, std::move(params)};
         }
@@ -548,10 +569,11 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
     if (cached.knowledge == MacroParamKnowledge::KNOWN_PARAMS) {
         // Only names the macro declares can be prefilled; anything else in
         // known_values or saved_values belongs to some other macro's signature.
+        const auto known_values = known_with_tool(cached, req);
         std::map<std::string, std::string> known;
         std::map<std::string, std::string> prefill;
         for (const auto& param : cached.params) {
-            if (auto it = req.known_values.find(param.name); it != req.known_values.end()) {
+            if (auto it = known_values.find(param.name); it != known_values.end()) {
                 known.emplace(param.name, it->second);
                 prefill.emplace(param.name, it->second); // caller-computed wins
             } else if (auto it = req.saved_values.find(param.name); it != req.saved_values.end()) {
@@ -572,6 +594,16 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
 bool macro_takes_saved_defaults(MacroParamKnowledge knowledge) {
     return knowledge == MacroParamKnowledge::KNOWN_PARAMS ||
            knowledge == MacroParamKnowledge::UNKNOWN;
+}
+
+void require_tool_number(std::vector<MacroParam>& params) {
+    for (auto& param : params) {
+        if (selects_tool(param)) {
+            param.default_value.clear();
+            param.default_kind = MacroDefaultKind::Absent;
+            param.number_required = true;
+        }
+    }
 }
 
 MacroParamResult macro_param_result_from_values(const std::vector<MacroParam>& params,

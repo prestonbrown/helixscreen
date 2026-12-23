@@ -7721,3 +7721,4 @@ translations:
   'HelixScreen can''t change this file.': 'O HelixScreen não pode alterar este arquivo.'
   'Install the HelixPrint plugin to change it here.': 'Instale o plugin HelixPrint para alterar aqui.'
   'Still reading this file. Try again in a moment.': 'O arquivo ainda está sendo lido. Tente daqui a pouco.'
+  'Can''t tell which tool {} is for, so it was not run': 'Não é possível saber para qual ferramenta é {}, por isso não foi executado'

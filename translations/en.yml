@@ -7657,3 +7657,4 @@ translations:
   'HelixScreen can''t change this file.': 'HelixScreen can''t change this file.'
   'Install the HelixPrint plugin to change it here.': 'Install the HelixPrint plugin to change it here.'
   'Still reading this file. Try again in a moment.': 'Still reading this file. Try again in a moment.'
+  'Can''t tell which tool {} is for, so it was not run': 'Can''t tell which tool {} is for, so it was not run'

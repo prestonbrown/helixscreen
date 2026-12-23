@@ -199,7 +199,7 @@ static void append_led_effect_status(json& status_obj, const json& objects,
     }
 }
 
-json get_mock_gcode_macro_config() {
+json get_mock_gcode_macro_config(helix::mock::PrinterType type) {
     json cfg;
     const auto padded = helix::sim::mock_padded_macro_names();
     for (size_t i = 0; i < padded.size(); i++) {
@@ -252,6 +252,15 @@ json get_mock_gcode_macro_config() {
             {"gcode", "{% if brush_x >= 0 %}G0 X{brush_x}{% else %}G1 E-2{% endif %}"},
             {"variable_brush_x", "-1"},
             {"variable_brush_y", "-1"}};
+    }
+    if (type == helix::mock::PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
+        // Z-Mod's own (ghzserg/z_c5pro base.cfg): with no T it mounts and purges T0.
+        cfg["gcode_macro PURGE_FILAMENT"] = {{"gcode",
+                                              "{% set t = params.T|default(0)|int %}\n"
+                                              "{% set trash = params.TRASH|default(0)|int %}\n"
+                                              "_T_IN T={t}\n"
+                                              "{% set speed = params.SPEED|default(450)|int %}\n"
+                                              "G1 E25 F{speed}"}};
     }
     return cfg;
 }
@@ -501,7 +510,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 config_section.merge_patch(led_effect_configfile_sections(self));
 
                 // Gcode macro templates for param detection testing
-                config_section.merge_patch(get_mock_gcode_macro_config());
+                config_section.merge_patch(
+                    get_mock_gcode_macro_config(self->impl().get_printer_type()));
 
                 // Probe section — where ProbeSensorManager::on_discovered()
                 // reads z_offset from on the real discovery path.
@@ -592,7 +602,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["settings"].merge_patch(chamber_sections);
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
-                status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
+                status_obj["configfile"]["settings"].merge_patch(
+                    get_mock_gcode_macro_config(self->impl().get_printer_type()));
                 // A probe's saved calibration, which the Calibration hub reads from settings.
                 status_obj["configfile"]["settings"].merge_patch(
                     probe_saved_sections(self->impl().get_printer_type()));
@@ -1456,7 +1467,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                          }
                          cfg.merge_patch(led_effect_configfile_sections(self));
                          // Gcode macro templates for param detection testing
-                         cfg.merge_patch(get_mock_gcode_macro_config());
+                         cfg.merge_patch(
+                             get_mock_gcode_macro_config(self->impl().get_printer_type()));
                          cfg.merge_patch(get_mock_probe_config(self->impl().get_printer_type()));
                          return cfg;
                      }()}};
@@ -1467,7 +1479,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["settings"].merge_patch(chamber_sections);
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
-                status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
+                status_obj["configfile"]["settings"].merge_patch(
+                    get_mock_gcode_macro_config(self->impl().get_printer_type()));
                 // A probe's saved calibration, which the Calibration hub reads from settings.
                 status_obj["configfile"]["settings"].merge_patch(
                     probe_saved_sections(self->impl().get_printer_type()));

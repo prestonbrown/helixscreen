@@ -7721,3 +7721,4 @@ translations:
   'HelixScreen can''t change this file.': 'HelixScreen ne peut pas modifier ce fichier.'
   'Install the HelixPrint plugin to change it here.': 'Installez le plugin HelixPrint pour le modifier ici.'
   'Still reading this file. Try again in a moment.': 'Lecture du fichier en cours. Réessayez dans un instant.'
+  'Can''t tell which tool {} is for, so it was not run': 'Impossible de savoir à quel outil {} est destiné, la macro n''a donc pas été exécutée'

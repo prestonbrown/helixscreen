@@ -926,6 +926,7 @@
   <translation tag="Can&apos;t restart Klipper while a print is running." zh="打印期间无法重启 Klipper。"/>
   <translation tag="Can&apos;t save: the value is set in another file" zh="无法保存：该值在另一个文件中设置"/>
   <translation tag="Can&apos;t talk to stepper driver {1}" zh="无法与步进驱动 {1} 通信"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" zh="无法确定 {} 针对哪个工具，因此未运行"/>
   <translation tag="Cancel" zh="取消"/>
   <translation tag="Cancel Escalation" zh="取消升级"/>
   <translation tag="Cancel Print" zh="取消打印"/>
