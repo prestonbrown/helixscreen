@@ -2715,6 +2715,11 @@ void PrintSelectDetailView::begin_viewer_load(const std::string& path,
     if (!gcode_viewer_) {
         return;
     }
+    // A print can have started since the download was judged.
+    if (!helix::ui::preview_viewer_enabled()) {
+        show_gcode_viewer(false);
+        return;
+    }
     viewer_file_ = current_filename_;
     helix::ui::gcode_viewer_set_load_callback(
         gcode_viewer_,

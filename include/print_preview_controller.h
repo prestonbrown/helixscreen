@@ -87,7 +87,7 @@ class PrintPreviewController {
     /// call at any time and self-heals after a destroy-on-close.
     void ensure_current();
 
-    /// Drop parsed G-code, parked or in the viewer, when preview_viewer_enabled() is false.
+    /// Drop parsed G-code and any load on its way when preview_viewer_enabled() is false.
     void release_if_viewer_disabled();
 
     /// The print's filename changed: drop whichever marker is stale, then
