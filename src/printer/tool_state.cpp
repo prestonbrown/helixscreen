@@ -530,8 +530,7 @@ int ToolState::index_for_tool_number(int number) const {
 }
 
 std::optional<int> ToolState::own_tool_number(int tool_index) const {
-    if (tool_index < 0 || tool_index >= tool_count() || tools_are_lanes() ||
-        !has_multiple_toolheads()) {
+    if (tool_index < 0 || tool_index >= tool_count() || !tool_numbers_pick_heads()) {
         return std::nullopt;
     }
     const auto& numbers = ams_topology_active_ && !ams_topology_tool_numbers_.empty()

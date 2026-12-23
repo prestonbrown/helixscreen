@@ -328,6 +328,13 @@ class ToolState {
         return ams_topology_active_ && tools_are_lanes_;
     }
 
+    /// Whether a macro parameter that picks a tool picks one of several heads. False
+    /// where the tools are lanes: `T<n>` loads a lane there, while the tool changer
+    /// under it numbers heads, so nothing says which of the two a macro's `T` means.
+    [[nodiscard]] bool tool_numbers_pick_heads() const {
+        return has_multiple_toolheads() && !tools_are_lanes();
+    }
+
     /// The number the printer gives the head @p tool_index is, for a macro parameter
     /// that picks a tool. nullopt where there is nothing to pick or no sure answer: one
     /// toolhead, tools that are lanes, no such tool (an empty carriage), or a tool

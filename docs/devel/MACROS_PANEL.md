@@ -213,9 +213,11 @@ quick buttons. Its rules, which the header comment states in full:
   under every parameter that `selects_tool()` (`include/macro_params.h`): `T`, `TOOL`,
   `TOOLHEAD`, `HEAD` or `EXTRUDER` with a literal default of `0`, the macros that act on
   the first tool when it is left out. It applies under every policy and beats a saved
-  value. With no tool known (an empty carriage, tools that are lanes) the parameter
+  value. With no tool known (an empty carriage) the parameter
   dialog requires the number, and a surface that raises no dialog refuses with a toast
-  (`MacroRunAction::NeedsTool`): the bare macro would act on the first tool. The Macros panel, Favorite Macro and Toolhead widgets run a macro the user
+  (`MacroRunAction::NeedsTool`): the bare macro would act on the first tool. Where the tools are lanes
+  (`ToolState::tool_numbers_pick_heads()` is false) a macro's `T` may be a lane or a head,
+  so nothing is filled in or asked and the macro runs as written. The Macros panel, Favorite Macro and Toolhead widgets run a macro the user
   picked by name, so they do not set it.
 
 Each surface builds the same `MacroRunRequest`: `prompt_for_params` is the
