@@ -651,6 +651,7 @@
   <translation tag="Bed Screws" zh="热床螺丝"/>
   <translation tag="Bed Temp" zh="热床温度"/>
   <translation tag="Bed Temperature" zh="热床温度"/>
+  <translation tag="Bed check sensitivity"/>
   <translation tag="Bed check turned off" zh="热床检查已关闭"/>
   <translation tag="Bed clear · Start next" zh="热床已清空 · 开始下一个"/>
   <translation tag="Bed cooling, spools still on the bed:" zh="热床正在冷却,料盘仍在上面:"/>
@@ -2542,9 +2543,12 @@
   <translation tag="Hide Firmware Noise" zh="隐藏固件噪声"/>
   <translation tag="Hide Temperature Reports" zh="隐藏温度报告"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" zh="连接 USB 键盘时隐藏屏幕键盘"/>
+  <translation tag="High"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" zh="High Flow 需要 0.4 mm 喷嘴"/>
   <translation tag="High Fly" zh="云端飞翔"/>
   <translation tag="High Water Mark" zh="峰值标记"/>
+  <translation tag="High flags a problem sooner"/>
+  <translation tag="High flags objects on the bed sooner"/>
   <translation tag="High-temp" zh="高温"/>
   <translation tag="Hold anywhere to cancel" zh="长按任意位置取消"/>
   <translation tag="Hold slicer prints that do not fit" zh="暂缓不适合的切片软件打印"/>
@@ -3167,6 +3171,7 @@
   <translation tag="Loud" zh="噪音大"/>
   <translation tag="Loud and hot at times." zh="有时噪音大且很烫。"/>
   <translation tag="Loud at times." zh="有时噪音大。"/>
+  <translation tag="Low"/>
   <translation tag="Low Memory" zh="内存不足"/>
   <translation tag="Lower" zh="降低"/>
   <translation tag="Lower bed" zh="降低热床"/>
@@ -5209,6 +5214,7 @@
   <translation tag="Spaghetti Detection" zh="拉丝故障检测"/>
   <translation tag="Spaghetti detected" zh="检测到拉丝故障"/>
   <translation tag="Spaghetti detected (%d%%)" zh="检测到拉丝故障（%d%%）"/>
+  <translation tag="Spaghetti sensitivity"/>
   <translation tag="Speaker" zh="扬声器"/>
   <translation tag="Speed" zh="速度"/>
   <translation tag="Speed &amp; Flow in mm/s" zh="速度和流量以 mm/s 显示"/>
@@ -5873,6 +5879,8 @@
   <translation tag="The printer could not work out where to resume." zh="打印机无法确定从哪里恢复。"/>
   <translation tag="The printer did not change its bed check" zh="打印机未更改热床检查"/>
   <translation tag="The printer did not change its bed check: {}" zh="打印机未更改热床检查：{}"/>
+  <translation tag="The printer did not change its detection level"/>
+  <translation tag="The printer did not change its detection level: {}"/>
   <translation tag="The printer did not confirm the calibration." zh="打印机未确认校准。"/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." zh="打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." zh="打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。"/>

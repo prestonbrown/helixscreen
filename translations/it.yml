@@ -686,6 +686,7 @@ translations:
   Bed Screws: Viti piano
   Bed Temp: Temp. piatto
   Bed Temperature: Temperatura del piano
+  Bed check sensitivity: ''
   Bed check turned off: 'Controllo del piano disattivato'
   Bed clear · Start next: 'Piano libero · Avvia il prossimo'
   'Bed cooling, spools still on the bed:': 'Il piano si sta raffreddando, le bobine sono ancora sopra:'
@@ -2665,9 +2666,12 @@ translations:
   Hide Firmware Noise: Nascondi rumore firmware
   Hide Temperature Reports: Nascondi report temperature
   Hide the on-screen keyboard while a USB keyboard is attached: Nascondi la tastiera su schermo quando è collegata una tastiera USB
+  High: ''
   High Flow needs a 0.4 mm nozzle: "High Flow richiede un ugello da 0,4 mm"
   High Fly: 'Sopra le nuvole'
   High Water Mark: Picco massimo
+  High flags a problem sooner: ''
+  High flags objects on the bed sooner: ''
   High-temp: 'Alta temperatura'
   Hold anywhere to cancel: Tieni premuto ovunque per annullare
   Hold slicer prints that do not fit: 'Trattieni le stampe dello slicer non adatte'
@@ -3303,6 +3307,7 @@ translations:
   Loud: "Rumoroso"
   Loud and hot at times.: A tratti rumoroso e caldo.
   Loud at times.: A tratti rumoroso.
+  Low: ''
   Low Memory: Memoria insufficiente
   Lower: Abbassa
   Lower bed: "Abbassa piano"
@@ -5375,6 +5380,7 @@ translations:
   Spaghetti Detection: Rilevamento spaghetti
   Spaghetti detected: Spaghetti rilevati
   Spaghetti detected (%d%%): Spaghetti rilevati (%d%%)
+  Spaghetti sensitivity: ''
   Speaker: Altoparlante
   Speed: Velocità
   Speed & Flow in mm/s: "Velocità e flusso in mm/s"
@@ -6084,6 +6090,8 @@ translations:
   The printer could not work out where to resume.: La stampante non è riuscita a capire da dove riprendere.
   The printer did not change its bed check: 'La stampante non ha modificato il controllo del piano'
   'The printer did not change its bed check: {}': 'La stampante non ha modificato il controllo del piano: {}'
+  The printer did not change its detection level: ''
+  'The printer did not change its detection level: {}': ''
   The printer did not confirm the calibration.: "La stampante non ha confermato la calibrazione."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "La stampante non ha confermato la modifica, quindi potrebbe essere salvata o no. Controlla l'impostazione prima di salvare di nuovo."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'La stampante non ha confermato l''avvio della stampa ({}). Potrebbe comunque avviarsi: controlla la stampante prima di avviarla di nuovo.'

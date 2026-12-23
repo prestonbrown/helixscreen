@@ -2507,6 +2507,10 @@ class MoonrakerClientMock::Impl {
     std::atomic<bool> u1_defect_main_enable_{true};
     std::atomic<bool> u1_clean_bed_enable_{true};
     std::atomic<bool> u1_noodle_enable_{true};
+    /// noodle.sensitivity and clean_bed.sensitivity: "low" while true, "high"
+    /// otherwise, switched by NOODLE_SENSITIVITY= and CLEAN_BED_SENSITIVITY=.
+    std::atomic<bool> u1_noodle_low_{false};
+    std::atomic<bool> u1_clean_bed_low_{true};
 
     /// One feeder command line: walk the named channel through its states.
     /// HELIX_MOCK_BATCH_FAIL_SLOT=<n> swaps that channel's terminal for its

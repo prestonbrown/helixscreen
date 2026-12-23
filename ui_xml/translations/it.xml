@@ -651,6 +651,7 @@
   <translation tag="Bed Screws" it="Viti piano"/>
   <translation tag="Bed Temp" it="Temp. piatto"/>
   <translation tag="Bed Temperature" it="Temperatura del piano"/>
+  <translation tag="Bed check sensitivity"/>
   <translation tag="Bed check turned off" it="Controllo del piano disattivato"/>
   <translation tag="Bed clear · Start next" it="Piano libero · Avvia il prossimo"/>
   <translation tag="Bed cooling, spools still on the bed:" it="Il piano si sta raffreddando, le bobine sono ancora sopra:"/>
@@ -2542,9 +2543,12 @@
   <translation tag="Hide Firmware Noise" it="Nascondi rumore firmware"/>
   <translation tag="Hide Temperature Reports" it="Nascondi report temperature"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" it="Nascondi la tastiera su schermo quando è collegata una tastiera USB"/>
+  <translation tag="High"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" it="High Flow richiede un ugello da 0,4 mm"/>
   <translation tag="High Fly" it="Sopra le nuvole"/>
   <translation tag="High Water Mark" it="Picco massimo"/>
+  <translation tag="High flags a problem sooner"/>
+  <translation tag="High flags objects on the bed sooner"/>
   <translation tag="High-temp" it="Alta temperatura"/>
   <translation tag="Hold anywhere to cancel" it="Tieni premuto ovunque per annullare"/>
   <translation tag="Hold slicer prints that do not fit" it="Trattieni le stampe dello slicer non adatte"/>
@@ -3167,6 +3171,7 @@
   <translation tag="Loud" it="Rumoroso"/>
   <translation tag="Loud and hot at times." it="A tratti rumoroso e caldo."/>
   <translation tag="Loud at times." it="A tratti rumoroso."/>
+  <translation tag="Low"/>
   <translation tag="Low Memory" it="Memoria insufficiente"/>
   <translation tag="Lower" it="Abbassa"/>
   <translation tag="Lower bed" it="Abbassa piano"/>
@@ -5209,6 +5214,7 @@
   <translation tag="Spaghetti Detection" it="Rilevamento spaghetti"/>
   <translation tag="Spaghetti detected" it="Spaghetti rilevati"/>
   <translation tag="Spaghetti detected (%d%%)" it="Spaghetti rilevati (%d%%)"/>
+  <translation tag="Spaghetti sensitivity"/>
   <translation tag="Speaker" it="Altoparlante"/>
   <translation tag="Speed" it="Velocità"/>
   <translation tag="Speed &amp; Flow in mm/s" it="Velocità e flusso in mm/s"/>
@@ -5873,6 +5879,8 @@
   <translation tag="The printer could not work out where to resume." it="La stampante non è riuscita a capire da dove riprendere."/>
   <translation tag="The printer did not change its bed check" it="La stampante non ha modificato il controllo del piano"/>
   <translation tag="The printer did not change its bed check: {}" it="La stampante non ha modificato il controllo del piano: {}"/>
+  <translation tag="The printer did not change its detection level"/>
+  <translation tag="The printer did not change its detection level: {}"/>
   <translation tag="The printer did not confirm the calibration." it="La stampante non ha confermato la calibrazione."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." it="La stampante non ha confermato la modifica, quindi potrebbe essere salvata o no. Controlla l&apos;impostazione prima di salvare di nuovo."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." it="La stampante non ha confermato l&apos;avvio della stampa ({}). Potrebbe comunque avviarsi: controlla la stampante prima di avviarla di nuovo."/>

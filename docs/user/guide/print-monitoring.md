@@ -268,13 +268,11 @@ Turn the check off or back on any time with **Settings > Safety & Alerts > Bed C
 
 ### Detection sensitivity (Snapmaker U1)
 
-HelixScreen switches each check on or off, and the U1 keeps its own sensitivity level. Switching a check off and on leaves the level alone, so it stays at the one last chosen on the printer's own screen.
+HelixScreen switches each check on or off, and the U1 keeps its own sensitivity level. The level lives on the printer, so switching a check off and on leaves it alone.
 
-- **Reduce Sensitivity** sets spaghetti detection to `low`, and it stays there.
-- To change a level, type one of these in the Mainsail or Fluidd console:
-  - Spaghetti: `DEFECT_DETECTION_CONFIG NOODLE_SENSITIVITY=high` (or `low`)
-  - Foreign objects (Bed Clear Check): `DEFECT_DETECTION_CONFIG CLEAN_BED_SENSITIVITY=high` (or `low`)
-- `high` flags a problem sooner. The printer saves the level, so it survives a restart.
+- Pick **High** or **Low** under **Settings > Safety & Alerts**: **Spaghetti sensitivity** sits below Spaghetti Detection, and **Bed check sensitivity** below Bed Clear Check. High flags a problem sooner. The printer saves the level, so it survives a restart.
+- **Reduce Sensitivity** sets spaghetti detection to Low, and it stays there.
+- A row only shows when the printer reports a level. On older versions, type `DEFECT_DETECTION_CONFIG NOODLE_SENSITIVITY=high` (or `low`), or `CLEAN_BED_SENSITIVITY=high` (or `low`) for Bed Clear Check, in the Mainsail or Fluidd console.
 
 ---
 

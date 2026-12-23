@@ -35,6 +35,12 @@ void DetectionManager::ensure_availability_subject() {
     UI_MANAGED_SUBJECT_INT(bed_check_enabled_subject_, 1, "detection_bed_check_enabled", subjects_);
     UI_MANAGED_SUBJECT_INT(bed_check_switchable_subject_, 1, "detection_bed_check_switchable",
                            subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[0].available, 0, "detection_spaghetti_level_available",
+                           subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[0].selected, 0, "detection_spaghetti_level", subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[1].available, 0, "detection_bed_level_available",
+                           subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[1].selected, 0, "detection_bed_level", subjects_);
     availability_subject_ready_ = true;
     // Bound only by XML and written only here, so a printer switch leaves them up.
     StaticSubjectRegistry::instance().register_deinit(
@@ -51,6 +57,9 @@ void DetectionManager::update_availability() {
         lv_subject_set_int(&detection_available_subject_, any_available() ? 1 : 0);
         lv_subject_set_int(&detection_pause_applicable_subject_, any_pause_applicable() ? 1 : 0);
         lv_subject_set_int(&bed_check_available_subject_, bed_check_source() ? 1 : 0);
+        if (!levels_source()) {
+            clear_level_subjects();
+        }
     }
     maybe_seed_settings();
 }
@@ -80,6 +89,74 @@ void DetectionManager::refresh_bed_check() {
                                state->enabled && state->module_enabled ? 1 : 0);
             lv_subject_set_int(&bed_check_switchable_subject_, state->module_enabled ? 1 : 0);
         }));
+}
+
+DetectionSource* DetectionManager::levels_source() const {
+    for (const auto& src : sources_) {
+        if (src && src->available() && src->has_levels()) {
+            return src.get();
+        }
+    }
+    return nullptr;
+}
+
+void DetectionManager::clear_level_subjects() {
+    if (!availability_subject_ready_) {
+        return;
+    }
+    for (auto& f : level_subjects_) {
+        lv_subject_set_int(&f.available, 0);
+    }
+}
+
+void DetectionManager::refresh_levels() {
+    DetectionSource* src = levels_source();
+    if (!src) {
+        return;
+    }
+    src->read_levels(lifetime_.bg_cb(
+        "DetectionManager::on_levels_read", [this](std::optional<DetectionSource::Levels> levels) {
+            if (!levels || !availability_subject_ready_) {
+                return;
+            }
+            const std::optional<DetectionSource::Level> reported[2] = {levels->spaghetti,
+                                                                       levels->bed_clear};
+            for (int i = 0; i < 2; ++i) {
+                lv_subject_set_int(&level_subjects_[i].available, reported[i] ? 1 : 0);
+                if (reported[i]) {
+                    lv_subject_set_int(&level_subjects_[i].selected,
+                                       *reported[i] == DetectionSource::Level::Low ? 1 : 0);
+                }
+            }
+        }));
+}
+
+bool DetectionManager::set_level(DetectionSource::LevelFeature feature,
+                                 DetectionSource::Level level) {
+    DetectionSource* src = levels_source();
+    if (!src || !availability_subject_ready_) {
+        return false;
+    }
+    lv_subject_t* subject = &level_subjects_[static_cast<int>(feature)].selected;
+    const int before = lv_subject_get_int(subject);
+    lv_subject_set_int(subject, level == DetectionSource::Level::Low ? 1 : 0);
+    src->set_level(feature, level,
+                   lifetime_.bg_cb("DetectionManager::on_level_set",
+                                   [subject, before](bool accepted, const std::string& refusal) {
+                                       if (!accepted) {
+                                           lv_subject_set_int(subject, before);
+                                           show_level_refusal(refusal);
+                                       }
+                                   }));
+    return true;
+}
+
+void DetectionManager::show_level_refusal(const std::string& refusal) {
+    const std::string text =
+        refusal.empty()
+            ? std::string(lv_tr("The printer did not change its detection level"))
+            : fmt::format(lv_tr("The printer did not change its detection level: {}"), refusal);
+    publish_notice({NoticeSeverity::ERROR, text, 6000});
 }
 
 bool DetectionManager::set_bed_check_enabled(bool enabled, std::function<void()> on_accepted) {
@@ -286,8 +363,20 @@ bool DetectionManager::source_can_tune(const std::string& source_id) const {
 void DetectionManager::tune_source(const std::string& source_id) {
     for (const auto& src : sources_) {
         if (src && src->id() == source_id) {
-            if (src->can_tune())
-                src->tune();
+            if (!src->can_tune()) {
+                return;
+            }
+            // A source with levels reports tuning as a level change, so the
+            // Safety settings row follows it without a reconnect.
+            const bool leveled = src->has_levels() && src->available();
+            src->tune(lifetime_.bg_cb("DetectionManager::on_tune_done",
+                                      [this, leveled](bool accepted, const std::string& refusal) {
+                                          if (!accepted) {
+                                              show_level_refusal(refusal);
+                                          } else if (leveled) {
+                                              refresh_levels();
+                                          }
+                                      }));
             return;
         }
     }
@@ -370,6 +459,7 @@ void DetectionManager::refresh_capabilities() {
                             }
                             apply_objects_list(objects);
                             refresh_bed_check();
+                            refresh_levels();
                         }),
         [](const MoonrakerError& err) {
             spdlog::warn("DetectionManager: capability probe failed: {}", err.message);
@@ -398,6 +488,7 @@ void DetectionManager::reset_for_test() {
         lv_subject_set_int(&bed_check_available_subject_, 0);
         lv_subject_set_int(&bed_check_enabled_subject_, 1);
         lv_subject_set_int(&bed_check_switchable_subject_, 1);
+        clear_level_subjects();
     }
 }
 
@@ -407,6 +498,11 @@ void apply_detection_switch(bool enabled) {
 
 void apply_bed_check_switch(bool enabled) {
     DetectionManager::instance().set_bed_check_enabled(enabled);
+}
+
+void apply_detection_level(DetectionSource::LevelFeature feature, int selected) {
+    DetectionManager::instance().set_level(feature, selected == 1 ? DetectionSource::Level::Low
+                                                                  : DetectionSource::Level::High);
 }
 
 } // namespace helix::detection

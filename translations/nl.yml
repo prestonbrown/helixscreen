@@ -687,6 +687,7 @@ translations:
   Bed Screws: Bedschroeven
   Bed Temp: Bedtemp.
   Bed Temperature: Bedtemperatuur
+  Bed check sensitivity: ''
   Bed check turned off: Bedcontrole uitgeschakeld
   Bed clear · Start next: Bed leeg · Volgende starten
   'Bed cooling, spools still on the bed:': 'Bed koelt af, spoelen liggen nog op het bed:'
@@ -2679,9 +2680,12 @@ translations:
   Hide Firmware Noise: Firmwareruis verbergen
   Hide Temperature Reports: Temperatuurmeldingen verbergen
   Hide the on-screen keyboard while a USB keyboard is attached: Schermtoetsenbord verbergen als er een USB-toetsenbord is aangesloten
+  High: ''
   High Flow needs a 0.4 mm nozzle: High Flow vereist een 0,4 mm-nozzle
   High Fly: Boven de wolken
   High Water Mark: Hoogste niveau
+  High flags a problem sooner: ''
+  High flags objects on the bed sooner: ''
   High-temp: Hoge temp.
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
@@ -3346,6 +3350,7 @@ translations:
   Loud: Luid
   Loud and hot at times.: Soms luid en heet.
   Loud at times.: Soms luid.
+  Low: ''
   Low Memory: Weinig geheugen
   Lower: Verlagen
   Lower bed: Bed omlaag
@@ -5470,6 +5475,7 @@ translations:
   Spaghetti Detection: Spaghettidetectie
   Spaghetti detected: Spaghetti gedetecteerd
   Spaghetti detected (%d%%): Spaghetti gedetecteerd (%d%%)
+  Spaghetti sensitivity: ''
   Speaker: Luidspreker
   Speed: Snelheid
   Speed & Flow in mm/s: Snelheid & flow in mm/s
@@ -6176,6 +6182,8 @@ translations:
   The printer could not work out where to resume.: De printer kon niet bepalen waar te hervatten.
   The printer did not change its bed check: De printer heeft zijn bedcontrole niet gewijzigd
   'The printer did not change its bed check: {}': 'De printer heeft zijn bedcontrole niet gewijzigd: {}'
+  The printer did not change its detection level: ''
+  'The printer did not change its detection level: {}': ''
   The printer did not confirm the calibration.: De printer heeft de kalibratie niet bevestigd.
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start.'

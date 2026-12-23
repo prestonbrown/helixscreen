@@ -684,6 +684,7 @@ translations:
   "Bed Screws": "Tabla Vidaları"
   "Bed Temp": "Tabla Sıcaklığı"
   "Bed Temperature": "Tabla Sıcaklığı"
+  Bed check sensitivity: ''
   "Bed check turned off": "Tabla kontrolü kapatıldı"
   "Bed clear · Start next": "Tabla boş · Sonrakini başlat"
   "Bed cooling, spools still on the bed:": "Tabla soğuyor, makaralar hâlâ tablada:"
@@ -2631,9 +2632,12 @@ translations:
   "Hide Firmware Noise": "Firmware Günlük Gürültüsünü Gizle"
   "Hide Temperature Reports": "Sıcaklık Bildirimlerini Gizle"
   "Hide the on-screen keyboard while a USB keyboard is attached": "USB klavye takılıyken ekran klavyesini gizle"
+  High: ''
   "High Flow needs a 0.4 mm nozzle": "Yüksek akış için 0,4 mm nozul gerekir"
   "High Fly": "Yüksek Uçuş"
   "High Water Mark": "En Yüksek Değer"
+  High flags a problem sooner: ''
+  High flags objects on the bed sooner: ''
   "High-temp": "Yüksek sıcaklık"
   "Hold anywhere to cancel": "İptal etmek için ekranda herhangi bir yere basılı tutun"
   "Hold slicer prints that do not fit": "Yazıcı sınırlarını aşan baskıları beklet"
@@ -3249,6 +3253,7 @@ translations:
   "Loud": "Gürültülü"
   "Loud and hot at times.": "Zaman zaman gürültülü ve sıcak olabilir."
   "Loud at times.": "Zaman zaman gürültülü olabilir."
+  Low: ''
   "Low Memory": "Yetersiz Bellek"
   "Lower": "Alt"
   "Lower bed": "Tablayı indir"
@@ -5305,6 +5310,7 @@ translations:
   "Spaghetti Detection": "Spagetti hatası algılama"
   "Spaghetti detected": "Spagetti hatası algılandı"
   "Spaghetti detected (%d%%)": "Spagetti hatası algılandı (%d%%)"
+  Spaghetti sensitivity: ''
   "Speaker": "Hoparlör"
   "Speed": "Hız"
   "Speed & Flow in mm/s": "Hız ve akış (mm/s)"
@@ -5981,6 +5987,8 @@ translations:
   "The printer could not work out where to resume.": "Yazıcı baskının nereden sürdürüleceğini belirleyemedi."
   "The printer did not change its bed check": "Yazıcı tabla kontrol ayarını değiştirmedi"
   "The printer did not change its bed check: {}": "Yazıcı tabla kontrol ayarını değiştirmedi: {}"
+  The printer did not change its detection level: ''
+  'The printer did not change its detection level: {}': ''
   "The printer did not confirm the calibration.": "Yazıcı kalibrasyonu onaylamadı."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."
   "The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.": "Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."
