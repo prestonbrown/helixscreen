@@ -934,6 +934,16 @@ bool resume_rule_in_force(const ResumeRule& rule) {
            MacroParamCache::instance().macro_runs("RESUME", rule.command);
 }
 
+std::vector<std::string> fixed_head_extruders(const PrinterDiscovery& hw) {
+    if (hw.has_tool_changer() || hw.tool_objects_reported() || present(hw)) {
+        return {};
+    }
+    // The order ToolState::init_tools() numbers the same extruders in.
+    std::vector<std::string> extruders = hw.tool_extruder_names();
+    std::sort(extruders.begin(), extruders.end());
+    return extruders;
+}
+
 ToolCommands resolve_tool_commands(const PrinterDiscovery& hw) {
     const Provider* p = match(hw);
     // klipper-toolchanger present means SELECT_TOOL/UNSELECT_TOOL exist and are

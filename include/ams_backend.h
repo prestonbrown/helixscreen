@@ -120,6 +120,7 @@ struct BackendTraits {
     bool remap_swaps_lanes = false;
     bool heads_share_heater = false;
     bool carriage_can_be_empty = false;
+    bool heads_are_fixed = false;
     bool firmware_owns_lane_identity = false;
     bool select_slot_moves_toolhead = false;
     bool clears_override_without_slot = false;
@@ -725,6 +726,19 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool carriage_can_be_empty() const {
         return traits().carriage_can_be_empty;
+    }
+
+    /**
+     * @brief True when every tool is a head that never leaves the machine (IDEX,
+     *        several hot ends on one carriage): a tool change only makes another
+     *        head active.
+     *
+     * One head is always active, so carriage_can_be_empty() is false there, and
+     * no surface offers to pick a tool up or park one. An operation aimed at
+     * another head still changes to it first.
+     */
+    [[nodiscard]] bool heads_are_fixed() const {
+        return traits().heads_are_fixed;
     }
 
     /**

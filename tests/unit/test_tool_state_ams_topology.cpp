@@ -371,7 +371,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
 // hotend is still T0 regardless of which lane feeds it.
 
 TEST_CASE_METHOD(ToolStateFixture,
-                 "No tool mounted reads as empty on a changer and as T0 behind lanes",
+                 "No tool mounted is empty on a changer, T0 behind lanes, never on fixed heads",
                  "[tool-state][ams-topology][empty-carriage]") {
     helix::AmsBackendToolChanger changer(nullptr, nullptr);
     changer.set_discovered_tools({"T0", "T1"});
@@ -384,6 +384,26 @@ TEST_CASE_METHOD(ToolStateFixture,
     CHECK(changer_topo->allows_empty_carriage);
     CHECK(changer_topo->active_tool == -1);
     CHECK_FALSE(lane_topo->allows_empty_carriage);
+
+    // Two extruders and no changer (IDEX): one head is always active, the one
+    // toolhead.extruder names, and either may hold filament to unload.
+    helix::PrinterDiscovery idex;
+    idex.parse_objects({"extruder", "extruder1", "gcode_macro T0", "gcode_macro T1", "toolhead"});
+    helix::test::WiredBackend<helix::AmsBackendToolChanger> fixed;
+    fixed.set_discovery(idex);
+    REQUIRE(fixed.start().success());
+    for (const int head : {1, 0}) {
+        fixed.fire_status({{"toolhead", {{"extruder", head == 1 ? "extruder1" : "extruder"}}}});
+        // A frame about something else leaves the active head alone.
+        fixed.fire_status({{"toolhead", {{"homed_axes", "xyz"}}}});
+        const auto topo = helix::build_ams_topology(&fixed);
+        REQUIRE(topo.has_value());
+        CHECK(topo->active_tool == head);
+        CHECK_FALSE(topo->allows_empty_carriage);
+        CHECK(fixed.slot_filament_parked_in_toolhead(1 - head));
+    }
+    CHECK(fixed.load_feeds_filament());
+    CHECK_FALSE(fixed.supports_tool_park());
 
     auto& ts = ToolState::instance();
     ToolTopology topo;
