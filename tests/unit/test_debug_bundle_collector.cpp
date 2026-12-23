@@ -3377,6 +3377,10 @@ TEST_CASE("DebugBundleCollector: sanitize_value redacts the value of a credentia
         {"password = ab&Secret9", {"Secret9"}, {"password = [REDACTED]"}},
         {"db_pwd: ab Secret9: x, y", {"ab", "Secret9"}, {"db_pwd: [REDACTED]"}},
         {"password = none&Secret9", {"Secret9"}, {"password = [REDACTED]"}},
+        {"password = no)Secret9", {"Secret9"}, {"password = [REDACTED]"}},
+        {"{'x': 1, 'token': None}", {}, {"'token': None}"}},
+        {"tokens = 987654321012", {"9876"}, {"tokens = [REDACTED]"}},
+        {"token = 4821", {"4821"}, {"token = [REDACTED]"}},
         {"printerSerialNumber=Secret9", {"Secret9"}, {"printerSerialNumber=[REDACTED]"}},
         // A quote that does not close, or closes inside the value, bounds nothing
         {"password = 'abSecret9", {"Secret9"}, {"password = [REDACTED]"}},
@@ -3420,6 +3424,8 @@ TEST_CASE("DebugBundleCollector: sanitize_value redacts the value of a credentia
     CHECK(helix::DebugBundleCollector::sanitize_value(note, true) == note);
     CHECK(helix::DebugBundleCollector::sanitize_value("password: Hunter22 fails", true) ==
           "password: [REDACTED] fails");
+    CHECK(helix::DebugBundleCollector::sanitize_value("lancode: 12345678", true) ==
+          "lancode: [REDACTED]");
     CHECK(helix::DebugBundleCollector::sanitize_value("; token = 3") == "; token = 3");
     CHECK(helix::DebugBundleCollector::sanitize_value("tokens: 12") == "tokens: 12");
 }

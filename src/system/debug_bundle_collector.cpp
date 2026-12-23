@@ -971,6 +971,11 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value, bool 
                                               R"((?=\S*[A-Za-z])(?=\S*\d)[^\s\[]\S{5,})",
                                               helix::Regex::ICase);
             redact(note_re, "$1[REDACTED]");
+            // These two are often digits only, and neither is a word of prose.
+            static const helix::Regex note_digits_re(
+                R"(((?:\b|[_.-])(?:lancode|pin_hash)["']?\s*[:=]\s*)["']?\d{4,}\S*)",
+                helix::Regex::ICase);
+            redact(note_digits_re, "$1[REDACTED]");
         } else {
             // An Authorization value is a scheme name and its credential, in
             // whatever shape the scheme takes (Digest is a k=v list): the scheme
@@ -989,14 +994,14 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value, bool 
             // separator, another key or the end of the line follows. Any other runs
             // to the end of the line: a password may hold `&`, spaces or `word:`, so
             // nothing in the line proves it is over. Not a credential: a lone switch
-            // word (`enable_api_key = True`) and a count (`tokens: 12`, `token = 3`).
+            // word (`enable_api_key = True`) and a short count (`tokens: 12`, `token = 3`).
             static const helix::Regex key_value_re(
                 R"(((?:\b|[_.-])(?:)" HELIX_CREDENTIAL_NAMES
-                R"(|(?:token(?!["']?\s*[:=]\s*\d{1,4}(?:$|[\s,;}\])]))|)"
-                R"(tokens(?!["']?\s*[:=]\s*\d+(?:$|[\s,;}\])]))))"
+                R"(|(?:token(?!["']?\s*[:=]\s*\d(?:$|[\s,;}\])]))|)"
+                R"(tokens(?!["']?\s*[:=]\s*\d{1,6}(?:$|[\s,;}\])]))))"
                 R"(|auth(?:orization)?(?!["']?\s*[:=]\s*)" HELIX_AUTH_SCHEMES R"(\s+\[REDACTED)))"
                 R"(["']?\s*[:=]\s*)(?!["']?\[REDACTED))"
-                R"((?!(?:true|false|yes|no|none|null|on|off)(?:\s*(?:$|[}\])])|[,;](?:\s|$))))"
+                R"((?!(?:true|false|yes|no|none|null|on|off)[\s}\])]*(?:$|[,;](?:\s|$))))"
                 R"((?:(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))"
                 R"((?=\s*(?:$|[,;&}\])])|\s+["']?[\w.-]+["']?\s*[:=])|\S.*))",
                 helix::Regex::ICase);
