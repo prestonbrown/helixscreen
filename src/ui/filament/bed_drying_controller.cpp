@@ -5,6 +5,7 @@
 
 #include "ui_notification.h"
 
+#include "ams_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
@@ -201,7 +202,11 @@ void BedDryingController::cancel_timer() {
 
 std::optional<bool> current_toolhead_loaded() {
     const auto& fsm = FilamentSensorManager::instance();
-    lv_subject_t* ams_loaded = AmsState::instance().get_filament_loaded_subject();
+    // A fixed head counts as the loaded lane for being active, filament in it or not.
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    lv_subject_t* ams_loaded = backend && backend->heads_are_fixed()
+                                   ? nullptr
+                                   : AmsState::instance().get_filament_loaded_subject();
     return toolhead_loaded_from(sensor_answer(fsm, FilamentSensorRole::TOOLHEAD),
                                 sensor_answer(fsm, FilamentSensorRole::RUNOUT),
                                 ams_loaded && lv_subject_get_int(ams_loaded) != 0);
