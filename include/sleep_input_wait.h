@@ -20,10 +20,11 @@ namespace helix {
  * known fd keep their timers.
  *
  * Asleep, the read timers stay paused, so a wake touch reaches the sleep controller as soon
- * as the kernel delivers it. Awake (begin_awake()), a timer is paused only while its device
- * is untouched. Under a finger or a held key it runs, because long presses and a finger that stops
- * before it lifts are seen by reads that find nothing new, and held arrows repeat on them; arrival
- * reads come on top, at most one per gap, and leave a lift for the timer to report.
+ * as the kernel delivers it. Awake (watch_awake()), a pointer's timer is paused while
+ * nothing touches it. Under a finger it runs, because long presses and a finger that stops
+ * before it lifts are seen by reads that find nothing new. A keypad's always runs, because
+ * held arrows repeat on it. Arrival reads come on top, at most one per gap, and leave a lift
+ * for the timer to report.
  */
 class SleepInputWait {
   public:

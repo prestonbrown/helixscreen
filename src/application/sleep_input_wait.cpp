@@ -8,15 +8,10 @@
 #include "refresh_timing.h"
 
 #include <algorithm>
-#include <array>
 #include <cerrno>
 #include <iterator>
 #include <poll.h>
 #include <utility>
-#ifdef __linux__
-#include <linux/input.h>
-#include <sys/ioctl.h>
-#endif
 
 namespace helix {
 
@@ -44,20 +39,12 @@ void set_timer_paused(lv_indev_t* indev, bool paused) {
     paused ? lv_timer_pause(timer) : lv_timer_resume(timer);
 }
 
-/// Whether a finger or key is down on @p s. LVGL's own state is not enough: a read wrapper
-/// can report a held arrow or a bouncing press as released and still count on being read.
-bool is_held(const InputWakeSource& s) {
-    if (lv_indev_get_state(s.indev) == LV_INDEV_STATE_PRESSED) {
-        return true;
-    }
-#ifdef __linux__
-    // Every key and button the device has down, BTN_TOUCH included.
-    std::array<uint8_t, KEY_MAX / 8 + 1> down{};
-    if (ioctl(s.fd, EVIOCGKEY(down.size()), down.data()) > 0) {
-        return std::any_of(down.begin(), down.end(), [](uint8_t b) { return b != 0; });
-    }
-#endif
-    return false;
+/// Whether @p indev is read only as its input arrives, with nothing down. A keypad keeps its
+/// timer: KeyNavigator reports a held arrow as released and times its repeats from reads. The
+/// kernel is not asked which keys are down, because EVIOCGKEY drops the queued key events.
+bool reads_on_arrival_only(const lv_indev_t* indev) {
+    return lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER &&
+           lv_indev_get_state(indev) != LV_INDEV_STATE_PRESSED;
 }
 
 /// Reads @p indev. A lift is left for the read timer when @p hold_lift: a finger can bounce
@@ -151,7 +138,7 @@ bool SleepInputWait::wait(uint32_t timeout_ms) {
     drop_unusable();
     if (m_awake) {
         for (const Device& d : m_devices) {
-            set_timer_paused(d.source.indev, !is_held(d.source));
+            set_timer_paused(d.source.indev, reads_on_arrival_only(d.source.indev));
         }
     }
     return poll_and_read(timeout_ms, m_min_gap_ms);
