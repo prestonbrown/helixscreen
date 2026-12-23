@@ -33,13 +33,13 @@ export HELIX_INSTALL_VERBOSE=1
 # paid hundreds of times a run.
 _helix_sweep_bats_tmpdirs() {
     local d owner
-    while IFS= read -r d; do
+    while IFS= read -r -d '' d; do
         owner=${d##*/bats-test-}
         owner=${owner%%-*}
         case $owner in '' | *[!0-9]*) continue ;; esac
         kill -0 "$owner" 2>/dev/null && continue
         rm -rf -- "$d"
-    done < <(find "${BATS_TMPDIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d -name 'bats-test-[0-9]*-*' -mmin +60 2>/dev/null)
+    done < <(find "${BATS_TMPDIR:-/tmp}/" -mindepth 1 -maxdepth 1 -type d -name 'bats-test-[0-9]*-*' -mmin +60 -print0 2>/dev/null)
 }
 if [ -z "$BATS_TEST_TMPDIR" ] || { [ -n "$HELIX_BATS_TMPDIR_FILLED" ] &&
     { [ -z "$BATS_TEST_NAME" ] ||
