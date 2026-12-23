@@ -187,6 +187,11 @@ void reconcile_remote_screen_webcam(IMoonrakerAPI& api, const std::optional<nloh
 }
 
 void sync_remote_screen_webcam(IMoonrakerAPI& api, MoonrakerLocality locality) {
+    sync_remote_screen_webcam(api, locality, select_lan_ipv4(local_interface_ips()));
+}
+
+void sync_remote_screen_webcam(IMoonrakerAPI& api, MoonrakerLocality locality,
+                               const std::string& lan_ip) {
     if (locality == MoonrakerLocality::Unknown) {
         return;
     }
@@ -203,9 +208,9 @@ void sync_remote_screen_webcam(IMoonrakerAPI& api, MoonrakerLocality locality) {
     // The served frame is the display at its logical (rotated) size.
     lv_display_t* disp = lv_display_get_default();
     const auto item = remote_screen_webcam_item(
-        name, service.running() && settings.get_webcam(), settings.get_control(), route,
-        select_lan_ipv4(local_interface_ips()), service.port(),
-        lv_display_get_horizontal_resolution(disp), lv_display_get_vertical_resolution(disp));
+        name, service.running() && settings.get_webcam(), settings.get_control(), route, lan_ip,
+        service.port(), lv_display_get_horizontal_resolution(disp),
+        lv_display_get_vertical_resolution(disp));
     // The uid belongs to the printer this reconcile ran against, even if the active
     // printer changes before Moonraker answers.
     const std::string printer = Config::get_instance()->df();

@@ -1,0 +1,26 @@
+diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
+--- a/http/client/WebSocketClient.cpp
++++ b/http/client/WebSocketClient.cpp
+@@ -70,6 +70,14 @@
+             // NOTE: not use WebSocketChannel::send
+             channel->write(http_msg);
+             state = WS_UPGRADING;
++            // PATCH NOTE(helixscreen): the upgrade reply gets the connect timeout as a
++            // read deadline. A peer that accepts TCP and never answers (a proxy up with
++            // its backend hung) otherwise holds the client in WS_UPGRADING with no timer
++            // armed, so the channel never closes and no reconnect ever follows.
++            // Floored at 10 s: callers tune connect_timeout for a TCP dial, and a busy
++            // Moonraker can take several seconds to answer the upgrade.
++            const int upgrade_timeout_ms = connect_timeout;
++            channel->setReadTimeout(upgrade_timeout_ms > 10000 ? upgrade_timeout_ms : 10000);
+             // prepare HttpParser
+             http_parser_.reset(HttpParser::New(HTTP_CLIENT, HTTP_V1));
+             http_resp_ = std::make_shared<HttpResponse>();
+@@ -166,6 +174,7 @@
+                         break;
+                     }
+                 };
++                channel->setReadTimeout(0);
+                 state = WS_OPENED;
+                 // ping
+                 if (ping_interval > 0) {
