@@ -163,7 +163,8 @@ make_fixture() {
     done
     echo '#!/bin/sh' > "$ART/install.sh"
     cp "$ART"/*.zip "$REL/"
-    cp "$ART/install.sh" "$R2/install.sh"
+    cp "$ART/install.sh" "$REL/install.sh"
+    CH="beta dev"
     scripts/generate-manifest.sh --version "$VERSION" --tag "v$VERSION" --notes n \
         --dir "$REL" --base-url "${BASE}releases/v$VERSION" \
         --output "$R2/beta/manifest.json" >/dev/null
@@ -176,7 +177,7 @@ make_fixture() {
 
 verify() {
     run scripts/verify-dry-run-release.sh --artifact "$ART" --r2 "$R2" --base-url "$BASE" \
-        --version "$VERSION" --platforms "pi x86" --channels "beta dev"
+        --version "$VERSION" --platforms "pi x86" --channels "$CH"
 }
 
 # Adds an ESP32 board's three files to the release and regenerates the manifests.
@@ -200,7 +201,10 @@ add_esp32() {
         'echo p > $ART/helix-print-plugin.tar.gz; echo p > $REL/helix-print-plugin.tar.gz|0|' \
         'echo t > $ART/helixscreen-pi.tar.gz|1|a release ships no tarball: $ART/helixscreen-pi.tar.gz' \
         'echo p > $REL/helix-print-plugin.tar.gz; echo t > $REL/helixscreen-pi.tar.gz|1|a release ships no tarball: $REL/helixscreen-pi.tar.gz' \
-        'echo x >> $R2/install.sh|1|install.sh differs' \
+        'echo x >> $REL/install.sh|1|releases/v$VERSION/install.sh differs' \
+        'cp $ART/install.sh $R2/|1|root install.sh uploaded by a release that is not published to stable' \
+        'cp -r $R2/beta $R2/stable; CH=stable|1|FAIL: install.sh missing from R2' \
+        'cp -r $R2/beta $R2/stable; CH=stable; cp $ART/install.sh $R2/|0|ok: install.sh identical' \
         'sed -i s,/dry-run/42/releases,/releases, $R2/dev/manifest.json|1|dev manifest points outside the dry-run prefix' \
         'echo x >> $REL/helixscreen-pi.zip|1|sha256 for ${BASE}releases/v$VERSION/helixscreen-pi.zip' \
         'add_esp32|0|beta -> releases/v$VERSION/helixscreen-esp32-ktouch-storage-v$VERSION.bin' \
