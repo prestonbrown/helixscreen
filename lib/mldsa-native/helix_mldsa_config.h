@@ -18,9 +18,16 @@
 #define MLD_CONFIG_CUSTOM_ALLOC_FREE
 #if !defined(__ASSEMBLER__)
 #include <stdlib.h>
-/* aligned_alloc wants a size that is a multiple of the alignment: MLD_ALIGN_UP rounds it. */
+/* The size is a multiple of the alignment, as aligned_alloc wants: MLD_ALIGN_UP rounds it.
+ * Android has aligned_alloc only from API 28, and memalign at every level. */
+#if defined(__ANDROID__)
+#include <malloc.h>
+#define HELIX_MLD_ALIGNED_ALLOC memalign
+#else
+#define HELIX_MLD_ALIGNED_ALLOC aligned_alloc
+#endif
 #define MLD_CUSTOM_ALLOC(v, T, N) \
-    T*(v) = (T*)aligned_alloc(MLD_DEFAULT_ALIGN, MLD_ALIGN_UP(sizeof(T) * (N)))
+    T*(v) = (T*)HELIX_MLD_ALIGNED_ALLOC(MLD_DEFAULT_ALIGN, MLD_ALIGN_UP(sizeof(T) * (N)))
 #define MLD_CUSTOM_FREE(v, T, N) free(v)
 #endif
 
