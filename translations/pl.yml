@@ -286,6 +286,7 @@ translations:
   A print holds the printer. Continue once it ends.: "Drukarkę zajmuje wydruk. Kontynuuj po jego zakończeniu."
   A print is already running: Druk już trwa
   A print is already running.: Druk już trwa.
+  A print is in progress - remove the macros after it ends: ''
   A print is in progress - restart still pending: Trwa druk - restart nadal oczekuje
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Na stole jest wydruk. {} może wjechać w niego głowicą. Uruchomić?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Na tym gate trwa druk. HelixScreen wyczyścił własną kopię; wyczyść ponownie po zakończeniu druku.
@@ -1463,6 +1464,7 @@ translations:
   : W trakcie druku widzisz etykietę każdej grzałki, wentylatora i światła, listę kroków sekwencji startowej oraz postęp ze sterowaniem w jednym pasku.
   Every screen and setting explained: Każdy ekran i ustawienie wyjaśnione
   Getting Started: Pierwsze kroki
+  Helper macros removed - Klipper restarting: ''
   Here's a quick look at what changed since your last version.: Krótki przegląd zmian od twojej ostatniej wersji.
   Klipper has not come up. It may not be running on the printer.: Klipper nie wystartował. Może nie działać na drukarce.
   'Klipper: {}': 'Klipper: {}'
@@ -1675,6 +1677,7 @@ translations:
   Delete the history record for {}?: Usunąć wpis historii dla {}?
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Usunąć indeksy warstw? Podglądy będą czytać każdy plik od nowa, aż zostanie ponownie przeanalizowany.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: Usunąć zarchiwizowane logi? Używane logi zostaną, a pakiety diagnostyczne nadal będą działać.
+  Delete them and restart Klipper: ''
   Delete {}?: Usunąć {}?
   'Delta:': 'Różnica:'
   Density: Gęstość
@@ -2130,6 +2133,7 @@ translations:
   Failed to read moonraker.conf.: Nie udało się odczytać moonraker.conf.
   Failed to read printer status: Nie udało się odczytać stanu drukarki
   Failed to refresh file list: Nie udało się odświeżyć listy plików
+  Failed to remove helper macros: ''
   Failed to render label: Nie udało się wyrenderować etykiety
   'Failed to reprint: {}': 'Nie udało się wydrukować ponownie: {}'
   Failed to reset theme: Nie udało się zresetować motywu
@@ -2683,6 +2687,7 @@ translations:
   Help improve HelixScreen?: Pomóc ulepszyć HelixScreen?
   Helper Macros: Makra pomocnicze
   Helper macros already installed: Makra pomocnicze są już zainstalowane
+  Helper macros are not installed: ''
   Helper macros are up to date: Makra pomocnicze są aktualne
   Hex: Hex
   Hide Firmware Noise: Ukryj szum firmware
@@ -4778,6 +4783,8 @@ translations:
   Remove: Usuń
   Remove Filament: 'Wyjmij filament'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Usuń linie include HelixScreen z printer.cfg; wznowienie użyje wtedy domyślnego profilu siatki drukarki
+  Remove Helper Macros: ''
+  Remove Helper Macros?: ''
   Remove PIN: Usuń PIN
   Remove Spoolman?: Usunąć Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Usuń luźne części i oczyść dyszę, potem wznów. Przy fałszywych alarmach zwiększ limit poleceniem NOZZLE_CONTROL WEIGHT=.
@@ -6447,6 +6454,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: To usuwa wszystkie zapasy Nieskończonej szpuli. Wydruk zatrzyma się po skończeniu filamentu, dopóki ponownie nie skonfigurujesz Nieskończonej szpuli.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : To zimne wyciąganie używa filamentu załadowanego w tej głowicy. Ekstruder i górna część ścieżki filamentu muszą być dostępne ręką.
+  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
+  : ''
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: To urządzenie nie ma przewodowego połączenia sieciowego. Jeśli wyłączysz WiFi, włączysz je z powrotem tylko z tego ekranu.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : To urządzenie ma tylko {} MB RAM. Kalibracja rezonansu zużywa dużo pamięci i może spowodować błąd firmware „Timer Too Close” lub restart w trakcie testu. Kontynuować mimo to?

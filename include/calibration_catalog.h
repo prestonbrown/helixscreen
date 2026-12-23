@@ -153,6 +153,15 @@ inline constexpr size_t kStepCount = kRoutineCount + 14;
 /// tier; its bed is Required while the bed has none.
 [[nodiscard]] std::vector<StepInfo> applicable_steps(const CatalogInputs& in);
 
+/// How the hub opens pressure advance: the one tile.
+enum class PaEntry : uint8_t {
+    None,        ///< no tile
+    Measured,    ///< the measured run's panel, which offers the printed test as a secondary button
+    PrintedTest, ///< the printed test directly: the printer cannot measure
+};
+/// The measured run when @p steps has it, else the printed test, else none.
+[[nodiscard]] PaEntry pressure_advance_entry(const std::vector<StepInfo>& steps);
+
 /// The prerequisites of every step in @p steps.
 [[nodiscard]] PrereqSet prerequisites_for(const std::vector<StepInfo>& steps);
 [[nodiscard]] int total_minutes(const std::vector<StepInfo>& steps);

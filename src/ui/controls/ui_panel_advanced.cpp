@@ -11,7 +11,6 @@
 #include "printer_print_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_overlay_first_layer_coach.h"
-#include "ui_overlay_pa_tuning.h"
 #endif
 #include "ui_overlay_timelapse_install.h"
 #include "ui_overlay_timelapse_videos.h"
@@ -110,9 +109,8 @@ void AdvancedPanel::init_subjects() {
          }},
         {"on_helix_macros_install_clicked", on_helix_macros_install_clicked},
         {"on_helix_macros_update_clicked", on_helix_macros_update_clicked},
+        {"on_helix_macros_uninstall_clicked", on_helix_macros_uninstall_clicked},
         {"on_pid_tuning_clicked", on_pid_tuning_clicked},
-        {"on_pa_tuning_clicked",
-         [](lv_event_t*) { get_global_advanced_panel().handle_pa_tuning_clicked(); }},
         {"on_first_layer_coach_clicked",
          [](lv_event_t*) { get_global_advanced_panel().handle_first_layer_coach_clicked(); }},
         {"on_timelapse_videos_clicked", on_timelapse_videos_clicked},
@@ -230,17 +228,6 @@ void AdvancedPanel::handle_first_layer_coach_clicked() {
 #endif
 }
 
-void AdvancedPanel::handle_pa_tuning_clicked() {
-#if defined(HELIX_PLATFORM_ESP32)
-    // The tuner is not in the v1 Core+AMS cut, and a reference here would link it.
-    helix::ui::show_feature_unavailable_toast();
-#else
-    auto& overlay = helix::ui::get_global_pa_tuning_overlay();
-    overlay.set_api(api_);
-    overlay.show(parent_screen_);
-#endif
-}
-
 // STATIC EVENT CALLBACKS (registered via lv_xml_register_event_cb)
 
 void AdvancedPanel::on_spoolman_clicked(lv_event_t* /*e*/) {
@@ -277,6 +264,10 @@ void AdvancedPanel::on_helix_macros_install_clicked(lv_event_t* /*e*/) {
 
 void AdvancedPanel::on_helix_macros_update_clicked(lv_event_t* /*e*/) {
     get_global_advanced_panel().handle_helix_macros_update_clicked();
+}
+
+void AdvancedPanel::on_helix_macros_uninstall_clicked(lv_event_t* /*e*/) {
+    get_global_advanced_panel().handle_helix_macros_uninstall_clicked();
 }
 
 void AdvancedPanel::on_pid_tuning_clicked(lv_event_t* /*e*/) {
@@ -404,6 +395,74 @@ void AdvancedPanel::handle_helix_macros_update_clicked() {
             : lv_tr("This replaces the printer's helper macros with the current version and "
                     "restarts Klipper."),
         ModalSeverity::Warning, lv_tr("Update"), [this]() { run_helix_macros_stage(true); }, opts);
+}
+
+void AdvancedPanel::handle_helix_macros_uninstall_clicked() {
+    spdlog::debug("[{}] Helper macros uninstall clicked", get_name());
+
+#if defined(HELIX_PLATFORM_ESP32)
+    helix::ui::show_feature_unavailable_toast();
+    return;
+#endif
+
+    if (!api_) {
+        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Not connected to printer"),
+                                      2000);
+        return;
+    }
+
+    const int status =
+        lv_subject_get_int(printer_state_.plugin_status_state().get_helix_macros_status_subject());
+    if (status != static_cast<int>(HelixMacrosStatus::Installed) &&
+        status != static_cast<int>(HelixMacrosStatus::Outdated)) {
+        ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Helper macros are not installed"),
+                                      2000);
+        return;
+    }
+    // The removal ends in a Klipper restart, which a running job cannot survive.
+    if (job_holds_machine_now()) {
+        ToastManager::instance().show(
+            ToastSeverity::INFO, lv_tr("A print is in progress - remove the macros after it ends"),
+            3000);
+        return;
+    }
+
+    helix::ui::ConfirmOptions opts;
+    opts.owner_token = object_lifetime_.token();
+    helix::ui::modal_confirm(
+        lv_tr("Remove Helper Macros?"),
+        lv_tr("This deletes the helper macro files and their include lines from printer.cfg, "
+              "then restarts Klipper. Features that rely on them stop working, and so does any "
+              "macro of yours that calls a HELIX_ command."),
+        ModalSeverity::Warning, lv_tr("Remove"), [this]() { run_helix_macros_uninstall(); }, opts);
+}
+
+void AdvancedPanel::run_helix_macros_uninstall() {
+    if (!api_) {
+        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Not connected to printer"),
+                                      2000);
+        return;
+    }
+    // A print may have started while the dialog was open.
+    if (job_holds_machine_now()) {
+        ToastManager::instance().show(
+            ToastSeverity::INFO, lv_tr("A print is in progress - remove the macros after it ends"),
+            3000);
+        return;
+    }
+
+    macro_manager_ = std::make_unique<helix::MacroManager>(*api_, printer_state_.get_discovery());
+    macro_manager_->uninstall(
+        [this]() {
+            spdlog::info("[{}] Helper macros removed; Klipper restarting", get_name());
+            ToastManager::instance().show(
+                ToastSeverity::SUCCESS, lv_tr("Helper macros removed - Klipper restarting"), 3000);
+        },
+        [this](const MoonrakerError& err) {
+            spdlog::error("[{}] Helper macro removal failed: {}", get_name(), err.message);
+            ToastManager::instance().show(ToastSeverity::ERROR,
+                                          lv_tr("Failed to remove helper macros"), 4000);
+        });
 }
 
 void AdvancedPanel::run_helix_macros_stage(bool update) {

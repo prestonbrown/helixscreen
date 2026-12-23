@@ -280,6 +280,23 @@ When no job is running, the device unlocks and toggles normally again — that i
 
 ---
 
+## Helper Macros
+
+The **ADD-ONS** section offers HelixScreen's helper macros, a file called `helix_macros.cfg` that **Install Helper Macros** puts next to your `printer.cfg`. Once they are installed, the row reads **Update Helper Macros** when a newer version is waiting, and **Remove Helper Macros** appears below it.
+
+**Remove Helper Macros** deletes `helix_macros.cfg` (and `helix_skips.cfg`, if your printer has it) and takes only HelixScreen's own `[include ...]` lines out of `printer.cfg`. Every other line of `printer.cfg` stays as it was. HelixScreen asks you to confirm, then restarts Klipper. The row is refused while a print is running or paused.
+
+These stop working without the macros:
+
+- **Clean Nozzle** and **Bed Mesh** slots that fall back to the helper macros when your printer has none of its own.
+- **Z Offset by Material**, and **Pressure advance by material**, which use `HELIX_MATERIAL_OFFSET`. Removing the macros does not delete `helix_variables.cfg`, where the saved values live.
+- The **Auto Bed Mesh**, **Quad gantry level** and **Z tilt** skip tiles on the print setup screen, when they depended on the macros.
+- Anything of your own that calls a `HELIX_` or `_HELIX_` macro, such as `_HELIX_READY` or `_HELIX_PLAN` at the end of `PRINT_START`. Klipper reports an unknown command there, so take those lines out first.
+
+To remove them by hand, delete the `[include helix_macros.cfg]` line (and `[include helix_skips.cfg]`) from `printer.cfg`, delete the two files, and restart Klipper.
+
+---
+
 ## HelixPrint Plugin
 
 When the HelixPrint plugin is installed, **Advanced > HelixPrint Plugin** shows its version and every feature it runs on your printer, each marked **Active**, **Off** or **Unavailable** with the reason. Tap a feature that has a setting to open the page where its switch lives, for example **Settings > Printing** for power-loss recovery. This page only shows status: the switches themselves are on those settings pages. **Install HelixPrint Plugin** and **Uninstall HelixPrint Plugin** are on the Advanced screen too. See [HelixPrint Plugin](helixprint-plugin.md) for what each feature does and how to install the plugin.

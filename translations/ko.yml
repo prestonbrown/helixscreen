@@ -282,6 +282,7 @@ translations:
   A print holds the printer. Continue once it ends.: 출력 작업이 프린터를 점유 중입니다. 출력이 끝난 후 계속하세요.
   A print is already running: 이미 출력이 진행 중입니다
   A print is already running.: 이미 출력이 진행 중입니다.
+  A print is in progress - remove the macros after it ends: ''
   A print is in progress - restart still pending: 출력이 진행 중입니다 - 재시작 대기 중
   A print is on the bed. {} may move the toolhead into it. Run it?: 베드 위에 출력물이 있습니다. {} 실행 시 툴헤드가 출력물과 충돌할 수 있습니다. 실행할까요?
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: 이 게이트에서 출력이 진행 중입니다. HelixScreen 자체 사본은 비웠으며, 출력이 끝나면 다시 비우세요.
@@ -1459,6 +1460,7 @@ translations:
   : '출력 중 각 히터, 팬, 조명 상태 칩, 시작 시퀀스 체크리스트, 진행률 및 제어 버튼을 한 줄에서 확인할 수 있습니다.'
   "Every screen and setting explained": '모든 화면 및 설정 안내'
   "Getting Started": '시작하기'
+  Helper macros removed - Klipper restarting: ''
   "Here's a quick look at what changed since your last version.": '이전 버전 이후 변경된 내용을 빠르게 확인하세요.'
   'Klipper has not come up. It may not be running on the printer.': 'Klipper가 시작되지 않았습니다. 프린터에서 실행 중이 아닐 수 있습니다.'
   'Klipper: {}': 'Klipper: {}'
@@ -1666,6 +1668,7 @@ translations:
   Delete the history record for {}?: '{}의 기록을 삭제할까요?'
   Delete the layer indexes? Previews read each file again until it is analyzed again.: '레이어 인덱스를 삭제할까요? 다시 분석되기 전까지 미리보기 시 각 파일을 다시 읽습니다.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '순환된 로그를 삭제할까요? 현재 사용 중인 로그는 유지되며 디버그 번들도 정상 작동합니다.'
+  Delete them and restart Klipper: ''
   Delete {}?: '{}을(를) 삭제할까요?'
   'Delta:': '편차:'
   Density: '밀도'
@@ -2113,6 +2116,7 @@ translations:
   Failed to read moonraker.conf.: 'moonraker.conf를 읽지 못했습니다.'
   Failed to read printer status: '프린터 상태 읽기 실패'
   Failed to refresh file list: '파일 목록 새로고침 실패'
+  Failed to remove helper macros: ''
   Failed to render label: '라벨 렌더링 실패'
   'Failed to reprint: {}': '재출력 실패: {}'
   Failed to reset theme: '테마 초기화 실패'
@@ -2650,6 +2654,7 @@ translations:
   Help improve HelixScreen?: 'HelixScreen 개선에 참여할까요?'
   Helper Macros: '보조 매크로'
   Helper macros already installed: '보조 매크로가 이미 설치되어 있습니다'
+  Helper macros are not installed: ''
   Helper macros are up to date: '보조 매크로가 최신 상태입니다'
   Hex: '16진수(Hex)'
   Hide Firmware Noise: '펌웨어 불필요 로그 숨기기'
@@ -4662,6 +4667,8 @@ translations:
   Remove: '제거'
   Remove Filament: '필라멘트 제거'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: 'printer.cfg에서 HelixScreen의 include 줄을 제거합니다. 이후 재개 시 프린터의 기본 메시 프로필을 사용합니다'
+  Remove Helper Macros: ''
+  Remove Helper Macros?: ''
   Remove PIN: 'PIN 제거'
   Remove Spoolman?: 'Spoolman을 제거할까요?'
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: '떨어진 출력물을 치우고 노즐을 청소한 후 재개하세요. 오탐지가 잦으면 NOZZLE_CONTROL WEIGHT= 명령으로 한계치를 높이세요.'
@@ -6322,6 +6329,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: '모든 무한 스풀 백업 설정이 초기화됩니다. 무한 스풀을 다시 설정하기 전까지는 필라멘트 소진 시 출력이 정지됩니다.'
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : '이 콜드 풀은 현재 툴헤드에 로드된 필라멘트를 사용합니다. 익스트루더와 필라멘트 경로 상단에 손이 닿을 수 있어야 합니다.'
+  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
+  : ''
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: '이 기기에는 유선 네트워크 연결이 없습니다. WiFi를 끄면 이 화면에서만 다시 켤 수 있습니다.'
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : '이 기기의 RAM 용량이 {} MB뿐입니다. 공진 보정은 메모리를 많이 사용하므로 테스트 도중 프린터 펌웨어에서 "Timer Too Close" 오류가 발생하거나 재시작될 수 있습니다. 그래도 계속할까요?'

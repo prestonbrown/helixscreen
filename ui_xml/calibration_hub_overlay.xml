@@ -94,7 +94,7 @@
                               step="input_shaper" icon="sine_wave" icon_hidden="false" label="Input shaper"
                               callback="on_input_shaper_row_clicked"/>
         <calibration_hub_tile name="cal_tile_pressure_advance"
-                              step="pressure_advance" glyph="K" label="Pressure advance" callback="on_calibration_pa"/>
+                              step="pressure_advance" glyph="K" label="Pressure advance" callback="on_pa_entry_clicked"/>
         <calibration_hub_tile name="cal_tile_belt_compare"
                               step="belt_compare" glyph="B" label="Belt balance" callback="on_belt_tension_row_clicked"/>
         <calibration_hub_tile name="cal_tile_bed_screws"
@@ -104,8 +104,6 @@
         <calibration_hub_tile name="cal_tile_vertical_artifact"
                               step="vertical_artifact" glyph="M" label="Vertical artifact compensation"
                               callback="on_stepper_resonance_cal_clicked"/>
-        <calibration_hub_tile name="cal_tile_pa_tuning"
-                              step="pa_tuning" glyph="K" label="Pressure advance tuning" callback="on_pa_tuning_clicked"/>
         <calibration_hub_tile name="cal_tile_first_layer_coach"
                               step="first_layer_coach" glyph="Z" label="First-layer coach"
                               callback="on_first_layer_coach_clicked"/>

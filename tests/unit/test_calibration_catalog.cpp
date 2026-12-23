@@ -93,6 +93,10 @@ TEST_CASE("a printer with no calibration hardware still offers its heaters and p
           "[calibration_catalog]") {
     CHECK(ids(applicable_steps(CatalogInputs{})) ==
           std::vector<std::string>{"heaters", "pa_tuning", "first_layer_coach"});
+    // One pressure advance tile: the printed test where nothing measures, else the measured run.
+    CHECK(pressure_advance_entry(applicable_steps(CatalogInputs{})) == PaEntry::PrintedTest);
+    CHECK(pressure_advance_entry(applicable_steps(k2_jacobean())) == PaEntry::Measured);
+    CHECK(pressure_advance_entry({}) == PaEntry::None);
 }
 
 TEST_CASE("Z offset asks for paper and hands only for a paper test", "[calibration_catalog]") {
@@ -307,8 +311,14 @@ TEST_CASE("the Calibration screen lists its tiles in the catalog's run order",
         const size_t open = step + 7;
         tiles.push_back(xml.substr(open, xml.find('"', open) - open));
     }
-    const auto& ids = all_step_ids();
-    CHECK(tiles == std::vector<std::string>(ids.begin(), ids.end()));
+    // The printed pressure advance test has no tile of its own: pressure_advance_entry().
+    std::vector<std::string> expected;
+    for (const char* id : all_step_ids()) {
+        if (std::string(id) != "pa_tuning") {
+            expected.push_back(id);
+        }
+    }
+    CHECK(tiles == expected);
 }
 
 TEST_CASE("the guided run prices the bed mesh from the probe and grid, like the bed mesh screen",

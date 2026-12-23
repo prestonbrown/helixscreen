@@ -130,7 +130,6 @@ class AdvancedPanel : public PanelBase {
     void handle_host_terminal_clicked();
     void handle_history_clicked();
     void handle_pid_tuning_clicked();
-    void handle_pa_tuning_clicked();
     /// The calibration hub's First-layer coach tile: opens the coach.
     void handle_first_layer_coach_clicked();
     void handle_timelapse_setup_clicked();
@@ -138,6 +137,7 @@ class AdvancedPanel : public PanelBase {
 
     void handle_helix_macros_install_clicked();
     void handle_helix_macros_update_clicked();
+    void handle_helix_macros_uninstall_clicked();
 
     /// job_holds_machine subject as a bool: PRINTING, PAUSED, or a
     /// host-side Preparing block — everything a Klipper restart would kill.
@@ -156,6 +156,10 @@ class AdvancedPanel : public PanelBase {
     /// restarts Klipper right away (no active print) or marks the restart
     /// pending for the print-complete offer.
     void run_helix_macros_stage(bool update);
+
+    /// The confirmed half of the uninstall row: removes both files and their
+    /// include lines, then restarts Klipper. Refused while a job holds the machine.
+    void run_helix_macros_uninstall();
 
     /// Fires a Klipper restart unless a print is active; returns whether it
     /// fired. The re-check is load-bearing: staging takes seconds of HTTP and
@@ -192,6 +196,7 @@ class AdvancedPanel : public PanelBase {
     static void on_helix_plugin_uninstall_clicked(lv_event_t* e);
     static void on_helix_macros_install_clicked(lv_event_t* e);
     static void on_helix_macros_update_clicked(lv_event_t* e);
+    static void on_helix_macros_uninstall_clicked(lv_event_t* e);
     static void on_advanced_shutdown_clicked(lv_event_t* e);
     static void on_advanced_reboot_clicked(lv_event_t* e);
 

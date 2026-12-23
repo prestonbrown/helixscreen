@@ -288,6 +288,7 @@ translations:
   A print holds the printer. Continue once it ends.: "印刷中のためプリンターを使用できません。印刷が終わってから続行してください。"
   A print is already running: 'すでに印刷中です'
   A print is already running.: すでに印刷中です。
+  A print is in progress - remove the macros after it ends: ''
   A print is in progress - restart still pending: '印刷中です - 再起動は保留中'
   A print is on the bed. {} may move the toolhead into it. Run it?: 'ベッド上に印刷物があります。{} はツールヘッドを印刷物に接触させる可能性があります。実行しますか？'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: このゲートで印刷中です。HelixScreen 側のコピーはクリアしました。印刷終了後に再度クリアしてください。
@@ -1461,6 +1462,7 @@ translations:
   : "印刷中は、ヒーター、ファン、ライトごとのチップ、開始シーケンスのチェックリスト、進行状況と操作をまとめたバーが表示されます。"
   "Every screen and setting explained": "すべての画面と設定の説明"
   "Getting Started": "はじめに"
+  Helper macros removed - Klipper restarting: ''
   "Here's a quick look at what changed since your last version.": "前回のバージョンからの変更点を簡単に説明します。"
   'Klipper has not come up. It may not be running on the printer.': 'Klipper が起動していません。プリンターで実行されていない可能性があります。'
   'Klipper: {}': "Klipper: {}"
@@ -1671,6 +1673,7 @@ translations:
   Delete the history record for {}?: '{} の履歴記録を削除しますか？'
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'レイヤーインデックスを削除しますか？再解析されるまで、プレビューは各ファイルを読み直します。'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '古いログを削除しますか？使用中のログは残り、デバッグバンドルは引き続き使えます。'
+  Delete them and restart Klipper: ''
   Delete {}?: '{} を削除しますか?'
   'Delta:': '差分:'
   Density: 密度
@@ -2125,6 +2128,7 @@ translations:
   Failed to read moonraker.conf.: moonraker.confの読み込みに失敗しました。
   Failed to read printer status: プリンターステータスの読み込みに失敗しました
   Failed to refresh file list: ファイルリストの更新に失敗しました
+  Failed to remove helper macros: ''
   Failed to render label: ラベルのレンダリングに失敗しました
   'Failed to reprint: {}': '再印刷に失敗しました: {}'
   Failed to reset theme: テーマのリセットに失敗しました
@@ -2665,6 +2669,7 @@ translations:
   Help improve HelixScreen?: HelixScreenの改善に協力しますか？
   Helper Macros: 'ヘルパーマクロ'
   Helper macros already installed: 'ヘルパーマクロはすでにインストールされています'
+  Helper macros are not installed: ''
   Helper macros are up to date: 'ヘルパーマクロは最新です'
   Hex: 16進
   Hide Firmware Noise: ファームウェアノイズを非表示
@@ -4687,6 +4692,8 @@ translations:
   Remove: 削除
   Remove Filament: 'フィラメントを取り外す'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: printer.cfg から HelixScreen の include 行を削除します。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます
+  Remove Helper Macros: ''
+  Remove Helper Macros?: ''
   Remove PIN: PIN を削除
   Remove Spoolman?: Spoolman を削除しますか？
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: 外れた部品を取り除いてノズルを掃除してから、再開してください。誤検出の場合は、NOZZLE_CONTROL WEIGHT= で上限を上げてください。
@@ -6359,6 +6366,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: エンドレススプールの予備をすべて消去します。エンドレススプールを再設定するまで、フィラメント切れで印刷が停止します。
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "このコールドプルでは、このツールヘッドにロードされているフィラメントを使います。エクストルーダーとフィラメント経路の上部を手で操作できる必要があります。"
+  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
+  : ''
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: このデバイスには有線ネットワーク接続がありません。WiFiをオフにすると、この画面からのみオンに戻せます。
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが "Timer Too Close" エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？

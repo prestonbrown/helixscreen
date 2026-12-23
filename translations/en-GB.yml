@@ -289,6 +289,7 @@ translations:
   A print holds the printer. Continue once it ends.: ''
   A print is already running: ''
   A print is already running.: ''
+  A print is in progress - remove the macros after it ends: ''
   A print is in progress - restart still pending: ''
   A print is on the bed. {} may move the toolhead into it. Run it?: ''
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: ''
@@ -1467,6 +1468,7 @@ translations:
   : ""
   "Every screen and setting explained": ""
   "Getting Started": ""
+  Helper macros removed - Klipper restarting: ''
   "Here's a quick look at what changed since your last version.": ""
   'Klipper has not come up. It may not be running on the printer.': ''
   'Klipper: {}': ''
@@ -1674,6 +1676,7 @@ translations:
   Delete the history record for {}?: ''
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Delete the layer indexes? Previews read each file again until it is analysed again.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: ''
+  Delete them and restart Klipper: ''
   Delete {}?: ''
   'Delta:': ''
   Density: ''
@@ -2121,6 +2124,7 @@ translations:
   Failed to read moonraker.conf.: ''
   Failed to read printer status: ''
   Failed to refresh file list: ''
+  Failed to remove helper macros: ''
   Failed to render label: ''
   'Failed to reprint: {}': ''
   Failed to reset theme: ''
@@ -2658,6 +2662,7 @@ translations:
   Help improve HelixScreen?: ''
   Helper Macros: ''
   Helper macros already installed: ''
+  Helper macros are not installed: ''
   Helper macros are up to date: ''
   Hex: ''
   Hide Firmware Noise: ''
@@ -4668,6 +4673,8 @@ translations:
   Remove: ''
   Remove Filament: ''
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: ''
+  Remove Helper Macros: ''
+  Remove Helper Macros?: ''
   Remove PIN: ''
   Remove Spoolman?: ''
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: ''
@@ -6323,6 +6330,8 @@ translations:
   : ""
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: ''
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
+  : ''
+  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
   : ''
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: ''
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?

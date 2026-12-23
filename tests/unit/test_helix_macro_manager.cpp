@@ -424,9 +424,23 @@ TEST_CASE_METHOD(MacroStageFixture, "update_files adds the skips to an install t
 
 TEST_CASE_METHOD(MacroStageFixture, "uninstall removes both files and both includes",
                  "[config][install][skip_wrappers]") {
-    api_.set_config_files(
-        {{"printer.cfg",
-          std::string("[include helix_skips.cfg]\n[include helix_macros.cfg]\n") + kPrinterCfg}});
+    std::string before =
+        std::string("[include helix_skips.cfg]\n[include helix_macros.cfg]\n") + kPrinterCfg;
+    std::string after = kPrinterCfg;
+
+    SECTION("both includes go") {}
+    SECTION("only our two lines go; every other byte stays") {
+        // A commented-out include, an include of the user's own and no final newline.
+        const std::string theirs =
+            "# [include helix_macros.cfg]\n[include my_macros.cfg]\r\n[stepper_x]\nstep_pin: PB1";
+        before = "[include helix_macros.cfg]\n" + theirs + "\n[include helix_skips.cfg]\n";
+        after = theirs + "\n";
+    }
+    SECTION("a missing include line is harmless") {
+        before = kPrinterCfg;
+    }
+
+    api_.set_config_files({{"printer.cfg", before}});
 
     bool done = false;
     std::optional<MoonrakerError> error;
@@ -435,7 +449,7 @@ TEST_CASE_METHOD(MacroStageFixture, "uninstall removes both files and both inclu
 
     REQUIRE_FALSE(error.has_value());
     REQUIRE(done);
-    CHECK(api_.get_uploaded_config("printer.cfg").value_or("") == kPrinterCfg);
+    CHECK(api_.get_uploaded_config("printer.cfg").value_or("") == after);
     const auto& deleted = api_.files_mock().deleted_files();
     CHECK(std::find(deleted.begin(), deleted.end(), "config/helix_macros.cfg") != deleted.end());
     CHECK(std::find(deleted.begin(), deleted.end(), "config/helix_skips.cfg") != deleted.end());

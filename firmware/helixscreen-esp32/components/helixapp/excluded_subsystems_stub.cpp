@@ -335,6 +335,8 @@ bool MacroManager::stages_skips() const {
 
 void MacroManager::remove_skips(SuccessCallback, ErrorCallback) {}
 
+void MacroManager::uninstall(SuccessCallback, ErrorCallback) {}
+
 } // namespace helix
 
 // The firmware runs no first-run wizard, so the registry's Appearance, Region & Units, Screen &
