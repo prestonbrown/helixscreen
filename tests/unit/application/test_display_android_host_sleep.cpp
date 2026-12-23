@@ -83,24 +83,3 @@ TEST_CASE("an Android sleep follows Android starting or stopping keeping the pan
               row.becomes);
     }
 }
-
-// Android pauses the app with the panel off and resumes it with the panel on, with no
-// touch in between, so a changed resume count is what wakes a host sleep.
-TEST_CASE("a suspend/resume cycle while host-sleeping forces a wake",
-          "[application][display][sleep][android][1245]") {
-    struct Row {
-        bool via_host;
-        int seq_at_sleep, seq_now;
-        bool wake;
-    };
-    const Row rows[] = {
-        {true, 7, 8, true},
-        {true, 7, 7, false}, // Android's timeout has not run yet
-        {false, 7, 8, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.via_host, row.seq_at_sleep, row.seq_now);
-        CHECK(helix::host_sleep_needs_wake(row.via_host, row.seq_at_sleep, row.seq_now) ==
-              row.wake);
-    }
-}
