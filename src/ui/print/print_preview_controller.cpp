@@ -577,7 +577,22 @@ void PrintPreviewController::apply_psram_thumbnail() {
 }
 #endif
 
+void PrintPreviewController::release_if_viewer_disabled() {
+    if (helix::ui::preview_viewer_enabled()) {
+        return;
+    }
+    // A preview parsed before the print would go on drawing layers through it.
+    if (helix::ui::gcode_viewer_has_handoff()) {
+        helix::ui::gcode_viewer_discard_handoff();
+    }
+    if (gcode_viewer_ && helix::ui::gcode_viewer_has_content(gcode_viewer_)) {
+        helix::ui::gcode_viewer_clear(gcode_viewer_);
+    }
+}
+
 void PrintPreviewController::ensure_current() {
+    release_if_viewer_disabled();
+
     const std::string& desired = printer_state_.print_state().get_effective_print_filename();
 
     // Read ACTUAL widget state — not intent bools, which can lie after a

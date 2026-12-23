@@ -28,6 +28,14 @@ degrades to 2D rather than reaching anything.
 `HELIX_GCODE_MODE=3D|2D` overrides for one run. `3D` on a build without a 3D
 renderer falls back to 2D and says so in the log.
 
+### Auto shows only the thumbnail during a print on the K1 series
+
+`board::Info::preview_waits_for_print` marks a board whose previews wait for the print to
+end. `preview_waits_for_print()` (`include/gcode_preview_setup.h`) is the one reader:
+`preview_viewer_enabled()` and the preview gate both ask it, so nothing is downloaded,
+indexed or drawn, and a preview parsed before the print is dropped when it starts. An
+explicit 2D or 3D choice still draws.
+
 ### Auto drops to the thumbnail when a preview would cost too much
 
 In Auto, and only there, a streamed preview also has to be affordable in CPU on
