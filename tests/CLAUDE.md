@@ -241,6 +241,12 @@ refuses a batch bound for main that leaves more test lines than it found. Pay fo
 folding or cutting weaker ones anywhere in the suite. Support for new hardware may grow it: one
 commit of the batch carries a `Test-growth: <reason>` line.
 
+**The suite has a ceiling only Preston raises.** `tests/ceiling.tsv` holds the most lines of test
+code and the most seconds of measured C++ case time (`tests/shard_weights.tsv`); the same check
+refuses a batch over either, whatever its `Test-growth` reason. Over it: cut weaker tests, or ask
+Preston. Never write `Test-ceiling: approved by Preston, <reason>` unless he said yes to that raise.
+A batch that shrinks the suite well below the ceiling lowers it.
+
 **Test whole jobs through the public interface,** not the parts: one case that loads, fails and
 recovers replaces the piecemeal cases for each step.
 
@@ -251,7 +257,8 @@ recovers replaces the piecemeal cases for each step.
   `SAMPLE_REQUIRE(samples, expr, i)` with `samples.done(N)` (`tests/test_helpers/sample_checks.h`)
   checks each sample and reports once; a pixel region is compared as one value.
 
-`scripts/ratchet_report.py` counts these weekly; only the batch total stops a landing.
+`scripts/ratchet_report.py` counts these weekly and lists every waiver given for test growth; only
+the batch total and the ceiling stop a landing.
 
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
 (prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label

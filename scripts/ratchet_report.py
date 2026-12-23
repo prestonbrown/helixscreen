@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The weekly trend of the count ratchets (prestonbrown/helixscreen#2004).
 
-No count ratchet blocks a landing, so nothing at a gate stops them drifting. This prints
+None of these counts blocks a landing, so nothing at a gate stops them drifting. This prints
 each one's count at HEAD against the same count DAYS ago and against its baseline, where
 it has one, so drift is seen weekly:
 
@@ -22,6 +22,9 @@ Each count is taken on a commit's tree (git archive into a scratch directory), n
 the working tree, and every count uses this checkout's checkers, so the two columns
 differ only by what the tree did. The older commit is the last first-parent commit
 before the cutoff.
+
+  waivers       every `Test-growth:` and `Test-ceiling:` reason a commit of the window gave
+                scripts/check_test_growth.sh, which does refuse a landing.
 
   The bookkeeping counts are whole-tree totals: C++ test lines, TestAccess references,
   friend declarations, and C++ files over check_growth_ratchets.FILE_CAP lines.
@@ -265,6 +268,9 @@ def main(argv=None) -> int:
     now += [Row(f"design: {r}", len(v)) for r, v in design_now.items() if r in design_then]
     then += [Row(f"design: {r}", len(v)) for r, v in design_then.items() if r in design_now]
     grown = growth(root, then_rev, design_now, design_then)
+    waivers = [f"{sha} {line}" for sha, body in
+               (c.split("\n", 1) for c in git(root, "log", "--format=%x00%h%n%B", f"{then_rev}..{head}").split("\0")[1:])
+               for line in body.splitlines() if re.match(r"Test-(growth|ceiling): *\S", line)]
 
     def when(rev):
         return git(root, "show", "-s", "--format=%h %cs", rev).strip()
@@ -280,13 +286,24 @@ def main(argv=None) -> int:
         for r in table:
             print("| " + " | ".join(r) + " |")
         print_growth(grown, markdown=True)
+        print_waivers(waivers, markdown=True)
         return 0
     widths = [max(len(r[i]) for r in (header, *table)) for i in range(len(header))]
     print(title)
     for r in (header, *table):
         print("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
     print_growth(grown, markdown=False)
+    print_waivers(waivers, markdown=False)
     return 0
+
+
+def print_waivers(waivers: list[str], markdown: bool) -> None:
+    """Each reason a commit gave check_test_growth.sh for a bigger test suite."""
+    print(f"\n{'### ' if markdown else ''}Test growth waived in the window: {len(waivers) or 'none'}")
+    if markdown and waivers:
+        print()
+    for w in waivers:
+        print(f"{'- ' if markdown else '  '}{w}")
 
 
 def print_growth(grown: list[Growth], markdown: bool) -> None:
