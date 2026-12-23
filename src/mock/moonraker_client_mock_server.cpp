@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/file_io.h"
 #include "core/http_executor.h"
 #include "env_knobs.h"
 #include "json_utils.h"
@@ -785,7 +786,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
     };
 
     // server.helix.analysis - the plugin's file analysis record. A file a test
-    // gave a reply to (set_mock_file_analysis) answers it; any other file is
+    // gave a reply to (set_mock_file_analysis) answers it, then a record the real
+    // plugin wrote to HELIX_MOCK_FILE_ANALYSIS/<filename>.json; any other file is
     // pending, as one the plugin has not reached yet.
     registry["server.helix.analysis"] =
         [](MoonrakerClientMock* self, const json& params,
@@ -793,6 +795,16 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
            helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
         const std::string filename = helix::json_util::safe_string(params, "filename");
         json result = self->impl().mock_file_analysis(filename);
+        if (const char* dir = std::getenv("HELIX_MOCK_FILE_ANALYSIS");
+            result.is_null() && dir != nullptr) {
+            const auto text =
+                helix::text_io::read_file(std::string(dir) + "/" + filename + ".json");
+            json record = json::parse(text.value_or(""), nullptr, false);
+            if (record.is_object()) {
+                result = {
+                    {"filename", filename}, {"status", "ready"}, {"analysis", std::move(record)}};
+            }
+        }
         if (result.is_null()) {
             result = {{"filename", filename}, {"status", "pending"}};
         }

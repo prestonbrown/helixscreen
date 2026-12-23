@@ -697,6 +697,17 @@ HELIX_MOCK_AUTO_PRINT=1 HELIX_MOCK_EXCLUDE_OBJECTS=9 \
 
 Confirm via the log: `Published <n> synthetic exclude_object entries`.
 
+### `HELIX_MOCK_FILE_ANALYSIS`
+
+A directory of records the real plugin made, `<filename>.json` each, for
+`server.helix.analysis` to answer with (needs `HELIX_MOCK_HELIX_PLUGIN=1`). Without one a file
+is `pending`. Make them with the plugin's own worker, whose output holds the record:
+
+```bash
+echo '{}' | python3 moonraker-plugin/helix_analysis.py GCODES_ROOT part.gcode \
+  | jq .record > records/part.gcode.json
+```
+
 ### `HELIX_MOCK_HELIX_PLUGIN`
 
 Report the HelixPrint Moonraker plugin as installed.

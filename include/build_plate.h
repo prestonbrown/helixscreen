@@ -132,4 +132,7 @@ struct Check {
 /// while no plate is set or the file names none.
 [[nodiscard]] Check check(const Inputs& in);
 
+/// "Sliced for Smooth PEI. Textured PEI is on the printer.", translated.
+[[nodiscard]] std::string mismatch_text(const Check& check);
+
 } // namespace helix::build_plate

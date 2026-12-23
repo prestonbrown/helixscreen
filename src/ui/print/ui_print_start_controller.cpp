@@ -47,6 +47,7 @@
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "system/helix_paths.h"
 #include "timelapse_state.h"
 #include "tool_state.h"
@@ -193,9 +194,11 @@ void PrintStartController::initiate() {
     abandon_pending_reprint();
     end_live_reprint_gates();
     timelapse_choice_.reset();
+    offered_bed_.reset();
+    chosen_bed_.reset();
 
     // Ordered pre-print gate pipeline (helix::default_print_start_gates()):
-    // printer-stopping command, fit, mixed-temperature materials, insufficient
+    // printer-stopping command, fit, build plate, mixed-temperature materials, insufficient
     // spool weight, insufficient lane weight, bypass engaged on a lane print,
     // unaccounted toolhead filament, required filament present, unresolved
     // tools, material compatibility, door open, outer wall speed, timelapse
@@ -275,11 +278,12 @@ void PrintStartController::execute_print_start() {
 
     const std::optional<helix::GateChoice> timelapse_choice = timelapse_choice_;
     timelapse_choice_.reset();
+    const std::optional<helix::build_plate::BedChange> bed = std::exchange(chosen_bed_, {});
 
     auto start_now = [this, ps, filename_to_print, path = path_, thumbnail_path, on_started,
                       on_cancelled, update_button, show_detail, exclude_picks,
-                      scan_key = file_scan_key(), start_params, primary_material,
-                      timelapse_choice]() {
+                      scan_key = file_scan_key(), start_params, primary_material, timelapse_choice,
+                      bed]() {
         // Navigate to print status panel IMMEDIATELY (optimistic navigation)
         // The busy overlay will show on top during download/upload operations.
         // On failure, we'll navigate back to the detail overlay.
@@ -379,7 +383,7 @@ void PrintStartController::execute_print_start() {
         // while the controller lives, and finds the prep manager again when it does.
         const helix::LifetimeToken tok = lifetime_.token();
         auto begin_start = [this, tok, ps, filename_to_print, path, thumbnail_path, on_started,
-                            exclude_picks, scan_key, start_params, timelapse_choice,
+                            exclude_picks, scan_key, start_params, timelapse_choice, bed,
                             preparing_epoch, on_completion]() {
             if (tok.expired()) {
                 return;
@@ -447,7 +451,7 @@ void PrintStartController::execute_print_start() {
                             });
                     },
                     exclude_picks),
-                on_completion, scan_key, start_params);
+                on_completion, scan_key, start_params, bed);
         };
 #if !defined(HELIX_PLATFORM_ESP32)
         // The job's lane table goes to the companion beside the material hint, and the
@@ -1133,6 +1137,7 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
         ctx.effective_remap = detail_view_->get_effective_remap();
         ctx.tool_grams = detail_view_->get_tool_grams();
         ctx.fit_file = detail_view_->get_fit_file();
+        ctx.plate = detail_view_->get_plate_check();
     } else if (file_facts_) {
         helix::fill_file_context(ctx, *file_facts_);
     }
@@ -1212,8 +1217,7 @@ void PrintStartController::run_gates_from(size_t index) {
         // or ESC.
         auto cancel = [this] { on_gate_cancel(); };
 
-        if (result.verdict == helix::CheckResult::Verdict::Warn &&
-            result.alternatives.size() == 2) {
+        if (result.verdict == helix::CheckResult::Verdict::Warn && !result.alternatives.empty()) {
             // Each callback runs from the dialog's own handler while the
             // controller is alive; the token keeps a late one from reaching it.
             auto tok = lifetime_.token();
@@ -1224,13 +1228,15 @@ void PrintStartController::run_gates_from(size_t index) {
                     }
                 };
             };
+            const bool two = result.alternatives.size() > 1;
             const auto first = result.alternatives[0].choice;
-            const auto second = result.alternatives[1].choice;
+            const auto second = two ? result.alternatives[1].choice : first;
+            offered_bed_ = ctx.plate.change;
             helix::ui::PrintGateChoiceModal::Config config;
             config.title = result.title;
             config.message = result.body;
             config.first_choice = result.alternatives[0].label;
-            config.second_choice = result.alternatives[1].label;
+            config.second_choice = two ? result.alternatives[1].label : std::string();
             config.proceed = result.proceed_label;
             config.on_first = guarded([this, first] { on_gate_choice(first); });
             config.on_second = guarded([this, second] { on_gate_choice(second); });
@@ -1321,11 +1327,33 @@ void PrintStartController::on_gate_proceed() {
 }
 
 void PrintStartController::on_gate_choice(helix::GateChoice choice) {
-    spdlog::info("[PrintStartController] Gate '{}' answered: {}",
-                 gate_list_[gate_resume_index_].name,
-                 choice == helix::GateChoice::TimelapseHyperlapse ? "Hyperlapse for this print"
-                                                                  : "timelapse off");
-    timelapse_choice_ = choice;
+    const std::string_view gate = gate_list_[gate_resume_index_].name;
+    switch (choice) {
+    case helix::GateChoice::TimelapseHyperlapse:
+    case helix::GateChoice::TimelapseOff:
+        spdlog::info("[PrintStartController] Gate '{}' answered: {}", gate,
+                     choice == helix::GateChoice::TimelapseHyperlapse ? "Hyperlapse for this print"
+                                                                      : "timelapse off");
+        timelapse_choice_ = choice;
+        break;
+    case helix::GateChoice::BedForPlate:
+        spdlog::info("[PrintStartController] Gate '{}' answered: the bed for the plate on the "
+                     "printer",
+                     gate);
+        chosen_bed_ = std::exchange(offered_bed_, {});
+        if (!chosen_bed_) {
+            on_gate_cancel(); // never the file as sliced in its place
+            return;
+        }
+        break;
+    case helix::GateChoice::FilePlateIsOn: {
+        spdlog::info("[PrintStartController] Gate '{}' answered: the file's plate is on", gate);
+        if (const auto plate = gather_print_start_context().plate.file_plate) {
+            helix::SettingsManager::instance().set_build_plate(*plate);
+        }
+        break;
+    }
+    }
     on_gate_proceed();
 }
 

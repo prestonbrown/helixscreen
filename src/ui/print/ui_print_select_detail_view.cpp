@@ -258,6 +258,12 @@ void PrintSelectDetailView::init_subjects() {
         [](PrintSelectDetailView* self, int /*on*/) { self->on_ams_state_changed(); },
         helix::SettingsManager::instance().get_subjects_lifetime());
 
+    // The build plate dialog can change the setting while this view is open.
+    build_plate_observer_ = observe<int>(
+        helix::SettingsManager::instance().subject_build_plate(), this,
+        [](PrintSelectDetailView* self, int /*plate*/) { self->refresh_fit_check(); },
+        helix::SettingsManager::instance().get_subjects_lifetime());
+
     // Pre-start object picks: a private model and the skip button's subjects.
     exclude_objects_.init_subjects(false);
     UI_MANAGED_SUBJECT_INT(detail_exclude_available_, 0, "detail_exclude_available", subjects_);
@@ -627,6 +633,10 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     lv_subject_set_int(&detail_prefer_sliced_colors_, 0); // every open starts on actual colors
     fit_record_.reset();
     fit_record_settled_ = false;
+    file_plate_ = {};
+    bed_scan_.reset();
+    plate_read_pending_ = false;
+    record_retry_.reset();
     tools_sent_.reset();
     tools_sent_attempt_.reset();
     tools_sent_pending_ = false;
@@ -1091,6 +1101,8 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
             preflight_ready_timeout_timer_ = nullptr;
         }
     }
+
+    record_retry_.reset();
 
     // Nothing left to report progress for.
     cancel_progress_timer();
@@ -2057,7 +2069,7 @@ bool PrintSelectDetailView::is_print_start_ready() const {
     const bool stop_check_answered = printer_stop_wait_timed_out_ || !prep_manager_ ||
                                      current_filename_.empty() ||
                                      prep_manager_->has_printer_stop_answer_for(current_file_key());
-    return is_preflight_ready() && stop_check_answered && tools_sent_settled();
+    return is_preflight_ready() && stop_check_answered && tools_sent_settled() && plate_settled();
 }
 
 bool PrintSelectDetailView::tools_sent_settled() const {
@@ -2074,6 +2086,19 @@ bool PrintSelectDetailView::tools_sent_settled() const {
     // for it only where the filaments used alone would stop the file.
     const auto machine = helix::current_fit_machine();
     return !machine || !helix::fit_wants_tools_sent(*machine, get_fit_file());
+}
+
+bool PrintSelectDetailView::plate_settled() const {
+    return tools_sent_wait_timed_out_ || current_filename_.empty() ||
+           !helix::build_plate_is_set() || (!plate_read_pending_ && fit_record_settled_);
+}
+
+helix::build_plate::Check PrintSelectDetailView::get_plate_check() const {
+    // The plugin edits a file on the printer: not a stick's, not an archive's plate.
+    const bool can_edit = prep_manager_ && prep_manager_->plugin_can_edit() &&
+                          current_local_path_.empty() && !helix::gcode::is_3mf(current_filename_);
+    return helix::current_plate_check(file_plate_, get_tools_used(), bed_scan_, can_edit,
+                                      get_effective_remap());
 }
 
 void PrintSelectDetailView::fire_on_preflight_ready() {
@@ -2180,9 +2205,13 @@ void PrintSelectDetailView::refresh_fit_check() {
                                                         : std::vector<helix::FitFinding>{};
     // 0 nothing, then one past the worst FitSeverity: 1 note, 2 warn, 3 block.
     const auto worst = helix::fit_worst(findings);
-    const int severity = worst ? static_cast<int>(*worst) + 1 : 0;
-    lv_subject_set_string(&detail_fit_text_,
-                          helix::fit_findings_text(findings, helix::FitSeverity::Note).c_str());
+    int severity = worst ? static_cast<int>(*worst) + 1 : 0;
+    std::string text = helix::fit_findings_text(findings, helix::FitSeverity::Note);
+    if (const auto plate = get_plate_check(); plate.other_plate) {
+        severity = std::max(severity, plate.temps_differ ? 2 : 1);
+        text += (text.empty() ? "" : "\n") + helix::build_plate::mismatch_text(plate);
+    }
+    lv_subject_set_string(&detail_fit_text_, text.c_str());
     lv_subject_set_int(&detail_fit_severity_, severity);
     read_tools_sent_if_wanted();
 }
@@ -2204,21 +2233,38 @@ void PrintSelectDetailView::request_fit_record() {
     helix::request_file_analysis(
         api_, helix::gcode::join_gcode_path(current_path_, current_filename_),
         [this, token, key](helix::FileAnalysisReply reply) {
-            std::optional<helix::FitFile> fit;
-            if (reply.status == helix::FileAnalysisReply::Status::Ready && reply.record) {
-                fit = reply.record->fit;
-            }
-            token.defer("DetailView::fit_record", [this, key, fit = std::move(fit)]() {
-                if (key == current_file_key()) {
-                    if (fit) {
-                        fit_record_ = fit;
-                    }
-                    fit_record_settled_ = true;
-                    refresh_fit_check();
-                    fire_on_preflight_ready();
+            token.defer("DetailView::fit_record", [this, key, reply = std::move(reply)]() {
+                if (key != current_file_key()) {
+                    return;
                 }
+                if (reply.status == helix::FileAnalysisReply::Status::Ready && reply.record) {
+                    fit_record_ = reply.record->fit;
+                    bed_scan_ = reply.record->bed_scan;
+                    if (reply.record->plate.known()) {
+                        file_plate_ = reply.record->plate;
+                    }
+                } else if (reply.status == helix::FileAnalysisReply::Status::Pending &&
+                           helix::build_plate_is_set()) {
+                    retry_fit_record();
+                }
+                fit_record_settled_ = true;
+                refresh_fit_check();
+                fire_on_preflight_ready();
             });
         });
+}
+
+void PrintSelectDetailView::retry_fit_record() {
+    constexpr uint32_t kRecordRetryMs = 5000;
+    lv_timer_t* timer = lv_timer_create(
+        [](lv_timer_t* t) {
+            auto* self = static_cast<PrintSelectDetailView*>(lv_timer_get_user_data(t));
+            self->record_retry_.release(); // LVGL deletes a finished one-shot itself
+            self->request_fit_record();
+        },
+        kRecordRetryMs, this);
+    lv_timer_set_repeat_count(timer, 1);
+    record_retry_.reset(timer);
 }
 
 void PrintSelectDetailView::toggle_exclude_pick(const std::string& name) {
@@ -2393,7 +2439,8 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
     req.version = current_file_version_;
     req.gcode_end_byte = current_gcode_end_byte_;
     req.need = helix::gcode::footer_read_need(
-        headless_scan_done_, !current_filament_colors_.empty(), !headless_tool_grams_.empty());
+        headless_scan_done_, !current_filament_colors_.empty(), !headless_tool_grams_.empty(),
+        /*want_wall_speed=*/false, helix::build_plate_is_set() && !file_plate_.known());
     req.palette_size = current_filament_colors_.size();
     // Both read the shown file, so a read for another file gets nothing: its
     // answer would be cached under that file's name.
@@ -2437,6 +2484,8 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         // sitting on the skeleton for the life of the view.
         mark_palette_settled();
         publish_mapping_ready();
+        plate_read_pending_ = false;
+        fire_on_preflight_ready();
     };
     hooks.on_tools_scanned = [this, file_path](std::set<int> tools, bool /*read_file*/) {
         if (file_path != current_file_key()) {
@@ -2449,6 +2498,7 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
 
     switch (facts_loader_.scan(std::move(req), std::move(hooks))) {
     case helix::FileStartFactsLoader::ScanStart::Started:
+        plate_read_pending_ = true;
         return;
     case helix::FileStartFactsLoader::ScanStart::NothingToRead:
         mark_palette_settled();
@@ -2472,6 +2522,11 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
 
 void PrintSelectDetailView::apply_footer_summary(const helix::gcode::GcodeFooterSummary& summary,
                                                  bool tools_answered) {
+    plate_read_pending_ = false;
+    if (summary.plate.known()) {
+        file_plate_ = summary.plate;
+    }
+
     // Backfill the palette when Moonraker's metadata carried none — the same
     // gap try_extract_gcode_colors() covers from a viewer load, answered here
     // without one (and without waiting out a 69-second index build). The
@@ -2518,6 +2573,8 @@ void PrintSelectDetailView::apply_footer_summary(const helix::gcode::GcodeFooter
     publish_mapping_ready();
     render_authoritative_chips(tools_used_effective(),
                                /*refresh_card_from_palette=*/!palette_arrived);
+    refresh_fit_check();
+    fire_on_preflight_ready();
 }
 
 void PrintSelectDetailView::load_gcode_for_preview() {

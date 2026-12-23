@@ -2,6 +2,7 @@
 #include "build_plate.h"
 
 #include "core/text_io.h"
+#include "translation_loader.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -29,12 +30,12 @@ struct PlateRow {
 
 // clang-format off
 constexpr PlateRow kPlates[] = {
-    {Plate::SmoothPei,    "Smooth PEI",    "High Temp Plate",     "hot_plate_temp"},
-    {Plate::TexturedPei,  "Textured PEI",  "Textured PEI Plate",  "textured_plate_temp"},
-    {Plate::SmoothCool,   "Smooth Cool",   "Cool Plate",          "cool_plate_temp"},
-    {Plate::TexturedCool, "Textured Cool", "Textured Cool Plate", "textured_cool_plate_temp"},
-    {Plate::SuperTack,    "SuperTack",     "Supertack Plate",     "supertack_plate_temp"},
-    {Plate::Engineering,  "Engineering",   "Engineering Plate",   "eng_plate_temp"},
+    {Plate::SmoothPei,    TR_NOOP("Smooth PEI"),    "High Temp Plate",     "hot_plate_temp"},
+    {Plate::TexturedPei,  TR_NOOP("Textured PEI"),  "Textured PEI Plate",  "textured_plate_temp"},
+    {Plate::SmoothCool,   TR_NOOP("Smooth Cool"),   "Cool Plate",          "cool_plate_temp"},
+    {Plate::TexturedCool, TR_NOOP("Textured Cool"), "Textured Cool Plate", "textured_cool_plate_temp"},
+    {Plate::SuperTack,    TR_NOOP("SuperTack"),     "Supertack Plate",     "supertack_plate_temp"},
+    {Plate::Engineering,  TR_NOOP("Engineering"),   "Engineering Plate",   "eng_plate_temp"},
 };
 // clang-format on
 
@@ -430,6 +431,11 @@ Check check(const Inputs& in) {
     out.change = std::move(change);
     out.no_change_reason = std::move(why);
     return out;
+}
+
+std::string mismatch_text(const Check& check) {
+    return fmt::format(fmt::runtime(lv_tr("Sliced for {0}. {1} is on the printer.")),
+                       check.file_plate_name, plate_name(check.on_printer));
 }
 
 } // namespace helix::build_plate
