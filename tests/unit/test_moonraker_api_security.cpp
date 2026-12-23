@@ -158,6 +158,8 @@ TEST_CASE_METHOD(MoonrakerAPITestFixture, "A good argument, up to each limit, se
         {[&] { move('X', 10, 0); }, {"G91", "G0 X10", "G90"}},
         {[&] { move('y', -5, 3000); }, {"G91", "G0 Y-5 F3000", "G90"}},
         {[&] { move('Z', 0.2, 1000); }, {"G91", "G0 Z0.2 F1000", "G90"}},
+        // Klipper reads no exponent.
+        {[&] { move('Z', 0.00005, 1000); }, {"G91", "G0 Z0.00005 F1000", "G90"}},
         {[&] { move('E', 5, 300); }, {"G91", "G0 E5 F300", "G90"}},
         {[&] { move_to('X', 0); }, {"G90", "G0 X0 F3000"}},
         {[&] { move_to('X', 1000); }, {"G90", "G0 X1000 F3000"}},
