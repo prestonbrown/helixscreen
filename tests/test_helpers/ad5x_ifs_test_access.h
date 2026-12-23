@@ -331,9 +331,9 @@ class Ad5xIfsTestAccess {
         b.refresh_lane_records();
     }
     // A status frame through the subscription's own entry point.
-    static void status_frame(AmsBackendAd5xIfs& b) {
-        b.handle_status_update(
-            nlohmann::json{{"params", nlohmann::json::array({nlohmann::json::object()})}});
+    static void status_frame(AmsBackendAd5xIfs& b,
+                             const nlohmann::json& status = nlohmann::json::object()) {
+        b.handle_status_update(nlohmann::json{{"params", nlohmann::json::array({status})}});
     }
     static helix::ams::FilamentSlotOverrideStore* override_store(AmsBackendAd5xIfs& b) {
         return b.override_store_.get();

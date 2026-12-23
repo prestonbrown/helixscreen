@@ -2221,6 +2221,7 @@ translations:
   Filament Grade Mismatch: '필라멘트 등급 불일치'
   Filament Humidity: '필라멘트 습도'
   Filament In The Toolhead: '툴헤드 내 필라멘트'
+  Filament is still in {}. Pull it out by hand.: '{}에 필라멘트가 아직 남아 있습니다. 손으로 당겨 빼내세요.'
   Filament Jam: '필라멘트 걸림'
   Filament Management: '필라멘트 관리'
   Filament Mapping: '필라멘트 매핑'

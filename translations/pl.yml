@@ -2246,6 +2246,7 @@ translations:
   Filament Grade Mismatch: Niezgodność gatunku filamentu
   Filament Humidity: Wilgotność filamentu
   Filament In The Toolhead: Filament w głowicy
+  Filament is still in {}. Pull it out by hand.: 'W {} nadal jest filament. Wyciągnij go ręcznie.'
   Filament Jam: Zacięty filament
   Filament Management: 'Zarządzanie filamentem'
   Filament Mapping: Mapowanie filamentu

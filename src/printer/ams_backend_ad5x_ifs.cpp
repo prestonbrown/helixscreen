@@ -1186,7 +1186,9 @@ std::optional<bool> AmsBackendAd5xIfs::slot_insert_presence(int slot_index) cons
     if (!valid_slot(slot_index) || !ifs_answering() ||
         !(ifs_status_ports_seen_.load() || has_per_port_sensors_))
         return std::nullopt;
-    return port_presence_[static_cast<size_t>(slot_index)];
+    const auto idx = static_cast<size_t>(slot_index);
+    // A held port has not read empty, whatever the lane shows.
+    return port_presence_[idx] || eject_hold_[idx] != EjectHold::None;
 }
 
 InsertIdentity AmsBackendAd5xIfs::slot_insert_identity(int slot_index) const {
@@ -1196,7 +1198,7 @@ InsertIdentity AmsBackendAd5xIfs::slot_insert_identity(int slot_index) const {
 
 void AmsBackendAd5xIfs::parse_port_sensor(int port_1based, bool detected) {
     int slot = port_1based - 1;
-    if (valid_slot(slot)) {
+    if (valid_slot(slot) && !eject_holds_reading_locked(static_cast<size_t>(slot), detected)) {
         bool was_first = !has_per_port_sensors_;
         const bool was_present = port_presence_[static_cast<size_t>(slot)];
         bool changed = was_present != detected;
@@ -1214,6 +1216,18 @@ void AmsBackendAd5xIfs::parse_port_sensor(int port_1based, bool detected) {
 void AmsBackendAd5xIfs::note_presence_transition_locked(int slot_index, bool was_present,
                                                         bool now_present, bool sensor_edge) {
     const auto idx = static_cast<size_t>(slot_index);
+    if (std::exchange(eject_hold_[idx], EjectHold::None) != EjectHold::None && now_present) {
+        presence_observed_[idx] = true;
+        if (sensor_edge) {
+            helix::ui::queue_update("Ad5xIfsBackend::eject_still_present", [slot_index] {
+                publish_notice({NoticeSeverity::WARNING,
+                                fmt::format(lv_tr("Filament is still in {}. Pull it out by hand."),
+                                            helix::ui::active_lane_label(slot_index)),
+                                10000});
+            });
+        }
+        return;
+    }
     // The first sighting of a port is the session's baseline, never an edge:
     // a spool seated at boot is not an insert.
     if (!presence_observed_[idx]) {
@@ -2701,6 +2715,9 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
     int port = slot_index + 1; // DISPLAY_NUMBERING_OK: 1-based SLOT= gcode parameter (IFS_EJECT)
     const std::string port_str = std::to_string(port);
     AmsError err39;
+    // A failed eject may have left the filament where it was: the port says.
+    const auto finished = [this, slot_index]() { on_eject_finished(slot_index); };
+    const auto failed = [finished](const MoonrakerError&) { finished(); };
     if (ifs_module_live_.load()) {
         // Standalone module: IFS_EJECT SLOT=n is the full per-lane eject
         // (clamp, retract the whole tube at the module's own speed, release),
@@ -2709,7 +2726,8 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
         spdlog::info("{} Eject lane {} (port {}) -> IFS_EJECT", backend_log_tag(), slot_index,
                      port);
         err39 = execute_gcode("IFS_EJECT SLOT=" + port_str +
-                              (eject_temp_c ? " TEMP=" + std::to_string(*eject_temp_c) : ""));
+                                  (eject_temp_c ? " TEMP=" + std::to_string(*eject_temp_c) : ""),
+                              finished, failed);
     } else {
         spdlog::info("{} Cold eject lane {} (port {}, material '{}') -> IFS_F24 / IFS_F11 LEN={} "
                      "SPEED={} / IFS_F39",
@@ -2731,7 +2749,7 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
         if (!err.success()) {
             return err;
         }
-        err39 = execute_gcode("IFS_F39 PRUTOK=" + port_str);
+        err39 = execute_gcode("IFS_F39 PRUTOK=" + port_str, finished, failed);
     }
     if (err39.success()) {
         // Optimistically reflect the eject locally so the menu updates at once,
@@ -2755,12 +2773,9 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
             }
             if (port_presence_[slot_index]) {
                 port_presence_[slot_index] = false;
+                eject_hold_[static_cast<size_t>(slot_index)] = EjectHold::Running;
                 changed = true;
             }
-            // Stamp the eject so the follow-up query's stale silk-sensor read
-            // (the lane still settling clear of the port) can't resurrect it
-            // before the window elapses (#1065).
-            last_eject_time_[static_cast<size_t>(slot_index)] = std::chrono::steady_clock::now();
             if (changed) {
                 update_slot_from_state(slot_index);
             }
@@ -2771,6 +2786,50 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
         schedule_zcolor_query("eject_lane");
     }
     return err39;
+}
+
+bool AmsBackendAd5xIfs::eject_holds_reading_locked(size_t idx, bool detected) {
+    if (!detected) {
+        eject_hold_[idx] = EjectHold::None;
+    }
+    return eject_hold_[idx] == EjectHold::Running;
+}
+
+void AmsBackendAd5xIfs::on_eject_finished(int slot_index) {
+    auto judge = [this, token = lifetime_.token(), slot_index]() {
+        token.defer("Ad5xIfsBackend::judge_ejected_port",
+                    [this, slot_index]() { judge_ejected_port(slot_index); });
+    };
+    if (lv_is_initialized()) {
+        helix::run_after_ms(kEjectSettleMs, std::move(judge));
+    } else {
+        judge();
+    }
+}
+
+void AmsBackendAd5xIfs::judge_ejected_port(int slot_index) {
+    const auto idx = static_cast<size_t>(slot_index);
+    bool still_present = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (eject_hold_[idx] != EjectHold::Running) {
+            return;
+        }
+        eject_hold_[idx] = EjectHold::Finished;
+        // Port sensors arrive by subscription here, on change only, so an empty
+        // reading would have released the hold already.
+        still_present = has_per_port_sensors_ || ifs_module_live_.load();
+        if (still_present) {
+            port_presence_[idx] = true;
+            note_presence_transition_locked(slot_index, false, true);
+            update_slot_from_state(slot_index);
+        }
+    }
+    if (still_present) {
+        emit_event(EVENT_STATE_CHANGED);
+    } else {
+        schedule_zcolor_query("eject_finished");
+    }
 }
 
 AmsError AmsBackendAd5xIfs::recover() {
@@ -5515,6 +5574,7 @@ bool AmsBackendAd5xIfs::apply_port_count_locked(int count) {
         firmware_identities_.erase(i);
         port_presence_[idx] = false;
         presence_observed_[idx] = false;
+        eject_hold_[idx] = EjectHold::None;
         colors_[idx].clear();
         materials_[idx].clear();
     }
@@ -5616,7 +5676,9 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
                 chan > 0 && chan == ffm_channel_ && head_switch_seen_ && head_switch_present_ &&
                 (seated_chan_ == chan || persisted_seated_slot_ == std::optional<int>(chan - 1));
             const bool chan_lane_empty =
-                !tail_at_head && (valid_port(chan) && frame_port_present(result, chan) == false);
+                !tail_at_head && valid_port(chan) &&
+                (frame_port_present(result, chan) == false ||
+                 eject_hold_[static_cast<size_t>(chan - 1)] == EjectHold::Running);
 
             // Same corroboration for FFMInfo.channel. It is sticky (only the ~5s
             // JSON poll refreshes it, only an eject clears it), so right after a
@@ -5763,22 +5825,8 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
                 const int reported = std::min(port_count(), static_cast<int>(ports.size()));
                 for (int i = 0; i < reported; ++i) {
                     const auto idx = static_cast<size_t>(i);
-                    if (port_presence_[idx] == ports[idx]) {
-                        continue;
-                    }
-                    // Eject-settling suppression (#1065): a false->true transition
-                    // within kEjectPresenceSuppression of this lane's eject is the
-                    // silk sensor still settling clear of the just-retracted lane,
-                    // not a re-insert. Ignore it so the optimistic clear survives —
-                    // the last-ejected lane otherwise stays "present" (offering
-                    // Unload) with no later query to re-correct it. true->false and
-                    // any transition after the window still apply.
-                    if (!port_presence_[idx] && ports[idx] &&
-                        (std::chrono::steady_clock::now() - last_eject_time_[idx]) <
-                            kEjectPresenceSuppression) {
-                        spdlog::debug("{} Slot {} IFS_STATUS Ports reads present within eject "
-                                      "settling window — ignoring as sensor lag (#1065)",
-                                      backend_log_tag(), i);
+                    if (eject_holds_reading_locked(idx, ports[idx]) ||
+                        port_presence_[idx] == ports[idx]) {
                         continue;
                     }
                     const bool was_present = port_presence_[idx];
@@ -5929,10 +5977,13 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // lane from its retained color on a frame that happened to carry no
             // Ports reading (#1065, mirrors the JSON-poll guard below).
             if (!has_per_port_sensors_ && !result.ifs_ports.has_value() &&
-                !ifs_status_ports_seen_.load() && port_presence_[idx] != loaded) {
+                !ifs_status_ports_seen_.load() && !eject_holds_reading_locked(idx, loaded) &&
+                port_presence_[idx] != loaded) {
                 const bool was_present = port_presence_[idx];
+                // This view keeps an ejected lane's color, so it proves no leftover.
+                const bool sensor_edge = eject_hold_[idx] == EjectHold::None;
                 port_presence_[idx] = loaded;
-                note_presence_transition_locked(i, was_present, loaded);
+                note_presence_transition_locked(i, was_present, loaded, sensor_edge);
                 changed = true;
 
                 // present->absent: the spool was physically removed. #1071:

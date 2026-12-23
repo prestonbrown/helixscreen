@@ -2168,6 +2168,7 @@
   <translation tag="Filament is loaded at the toolhead. Unload it first, so it does not soften in the extruder while the bed heats." nl="Filament is geladen in de printkop. Ontlaad het eerst, zodat het niet zacht wordt in de extruder terwijl het bed opwarmt."/>
   <translation tag="Filament is still at the empty head&apos;s feeder" nl="Filament zit nog bij de toevoer van de lege kop"/>
   <translation tag="Filament is still at the nozzle after unloading. The cut or retract may not have completed. Clear the toolhead before loading another spool." nl="Filament zit na het ontladen nog in de nozzle. Het snijden of retracten is mogelijk niet voltooid. Maak de printkop vrij voordat je een andere spoel laadt."/>
+  <translation tag="Filament is still in {}. Pull it out by hand." nl="Er zit nog filament in {}. Trek het er met de hand uit."/>
   <translation tag="Filament is still loaded. Unload it before enabling bypass." nl="Filament is nog geladen. Ontlaad het voordat je bypass inschakelt."/>
   <translation tag="Filament is still present after the cut — the blade may be dull or misaligned" nl="Filament is na het snijden nog aanwezig — het mes is mogelijk bot of verkeerd uitgelijnd"/>
   <translation tag="Filament is tangled" nl="Filament zit in de knoop"/>

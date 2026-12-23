@@ -2229,6 +2229,7 @@ translations:
   Filament Grade Mismatch: ''
   Filament Humidity: ''
   Filament In The Toolhead: ''
+  Filament is still in {}. Pull it out by hand.: ''
   Filament Jam: ''
   Filament Management: ''
   Filament Mapping: ''
