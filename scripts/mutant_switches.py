@@ -4,7 +4,8 @@
 
   scripts/mutant_switches.py apply TREE --map mutants.tsv [--drop ids.txt]
 
-Run it on a throwaway tree only: it edits the sources in place. Three kinds:
+Run it on a throwaway tree only: it edits the sources in place, and refuses a main
+checkout, a git tree with uncommitted changes, and a tree it already rewrote. Three kinds:
 
   cond   if (c)            ->  if ((static_cast<bool>(c)) != HM(n))
   ret    return a == b;    ->  return ((a == b) != HM(n));
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -123,6 +125,24 @@ def sites(text: str):
     return sorted(found)
 
 
+def refusal(tree: Path) -> str | None:
+    """Why TREE must not be rewritten, or None."""
+    def git(*args: str) -> str | None:
+        r = subprocess.run(["git", "-C", str(tree), *args], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    if git("rev-parse", "--is-inside-work-tree") == "true":
+        if git("rev-parse", "--absolute-git-dir") == git("rev-parse", "--path-format=absolute", "--git-common-dir"):
+            return "it is a main checkout; use a worktree or a copy"
+        if git("status", "--porcelain", "--untracked-files=no", "--", "src", "include"):
+            return "src/ or include/ has uncommitted changes"
+    for d in ("include", "src"):
+        for p in (tree / d).rglob("*"):
+            if p.suffix in (".cpp", ".h") and not p.is_symlink() and "HM(" in p.read_text(errors="replace"):
+                return f"it is already rewritten ({p.relative_to(tree)})"
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=["apply"])
@@ -130,6 +150,10 @@ def main() -> int:
     ap.add_argument("--map", type=Path, required=True)
     ap.add_argument("--drop", type=Path)
     a = ap.parse_args()
+    why = refusal(a.tree)
+    if why:
+        print(f"mutant_switches.py: refusing {a.tree}: {why}", file=sys.stderr)
+        return 1
     drop = set(map(int, a.drop.read_text().split())) if a.drop and a.drop.exists() else set()
     n = 0
     rows = []

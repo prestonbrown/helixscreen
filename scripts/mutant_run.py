@@ -13,8 +13,10 @@ reaching it. A worker runs them in one process with HELIX_MUTANT set and writes
   id  cases reaching it  cases run  state  indexes of the cases that failed
 
 to OUTDIR/res-I.tsv; OUTDIR/cases.tsv lists the cases by index. state is ok, crash (the
-case running when the process died counts as failed) or hang. Finished breaks are
-skipped, so a stopped run continues.
+case running when the process died counts as failed), hang, or error (no case ran, so
+nothing was learned). Finished breaks are skipped, so a stopped run continues. Before
+any break, a worker runs its share of the cases with none active and stops if one
+fails: a red there belongs to the container, and every verdict after it would be wrong.
 
 A break can turn any path or process id into the wrong one, so breaks run ONLY in the
 containers `host` starts: no network, the tree read-only, a private /tmp, and the tests
@@ -25,6 +27,7 @@ import argparse
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,6 +40,7 @@ from catch2_shard_tests import escape  # noqa: E402
 
 
 UID = 4242  # the tests' own user inside a worker's container
+SANDBOX = "HELIX_MUTANT_SANDBOX"  # set only by `host`, on the containers it starts
 
 
 def plan(a):
@@ -52,6 +56,8 @@ def plan(a):
             for h in hits:
                 reach[int(h)].append(i)
     a.out.mkdir(parents=True, exist_ok=True)
+    for old in [*a.out.glob("res-*.tsv"), *a.out.glob("env-*.tsv")]:
+        old.unlink()  # results of an older plan name other cases by these indexes
     (a.out / "cases.tsv").write_text(
         "".join(f"{i}\t{f}\t{ln}\t{us}\t{n}\n" for i, (n, f, ln, us) in enumerate(cases)))
     todo = sorted(reach)
@@ -70,9 +76,9 @@ def plan(a):
 
 
 def ask(binary, m, pick, cases):
-    """The state and the failed cases of one break."""
+    """The state, the failed cases and the number of cases that ran, for one break."""
     budget = 20 + 4 * sum(cases[i][1] for i in pick) / 1e6
-    left, failed, state = list(pick), [], "ok"
+    left, failed, state, ran = list(pick), [], "ok", set()
     by_name = {cases[i][0]: i for i in pick}
     for _ in range(4):
         home = Path(tempfile.mkdtemp(prefix="hm-"))
@@ -91,7 +97,9 @@ def ask(binary, m, pick, cases):
         subprocess.run(["pkill", "-KILL", "-u", str(UID)], check=False)
         x = home / "out.xml"
         text = x.read_text(errors="replace") if x.is_file() else ""
-        subprocess.run("rm -rf /tmp/* /tmp/.[!.]* /dev/shm/*", shell=True, check=False)  # this container's own
+        shutil.rmtree(home, ignore_errors=True)
+        subprocess.run(["find", "/tmp", "/dev/shm", "-xdev", "-user", str(UID), "-delete"],
+                       stderr=subprocess.DEVNULL, check=False)
         seen = []
         for part in re.split(r"(?=<TestCase name=)", text)[1:]:
             n = re.match(r'<TestCase name="([^"]*)"', part)
@@ -102,25 +110,41 @@ def ask(binary, m, pick, cases):
             res = re.search(r'<OverallResult success="(true|false)"', part)
             if not res or res[1] == "false":
                 failed.append(i)
+        ran.update(seen)
         if rc is not None and 0 <= rc < 128 and "</Catch2TestRun>" in text:
             break
-        state = "hang" if rc is None else "crash"
-        gone = set(seen)
-        rest = [i for i in left if i not in gone]
         if not seen:
-            failed.append(left[0])
-        if not seen or not rest or state == "hang":
+            break  # died before its first case: nothing to pin on a case
+        state = "hang" if rc is None else "crash"
+        rest = [i for i in left if i not in ran]
+        if not rest or state == "hang":
             break
         left = rest
-    return state, sorted(set(failed))
+    if not ran:
+        state, failed = "error", []
+    return state, sorted(set(failed)), len(ran)
 
 
 def run(a):
+    # Breaks turn paths into wrong ones and the cleanup deletes files: never on a host.
+    if os.environ.get(SANDBOX) != "1" or not Path("/.dockerenv").exists():
+        sys.exit(f"mutant_run.py run: only inside the containers `host` starts ({SANDBOX} unset)")
     k, n = map(int, a.slice.split("/"))
     cases = []
     for ln in (a.out / "cases.tsv").read_text().splitlines():
         _i, _f, _l, us, name = ln.split("\t", 4)
         cases.append((name, int(us)))
+    env = a.out / f"env-{k}.tsv"
+    if not env.exists():
+        mine = list(range(len(cases)))[k::n]
+        bad = []
+        for i in range(0, len(mine), 200):
+            state, failed, ran = ask(a.bin, 0, mine[i : i + 200], cases)
+            bad += failed if state != "error" else mine[i : i + 200]
+        env.write_text("".join(f"{i}\n" for i in bad))
+    bad = env.read_text().split()
+    if bad:
+        sys.exit(f"worker {k}: {len(bad)} cases fail with no break active (see {env}); fix the container first")
     res = a.out / f"res-{k}.tsv"
     done = {int(s.split("\t")[0]) for s in res.read_text().splitlines() if s} if res.exists() else set()
     rows = (a.out / "plan.tsv").read_text().splitlines()
@@ -130,27 +154,22 @@ def run(a):
             if int(m) in done:
                 continue
             pick = [int(i) for i in pick.split(",")]
-            state, failed = ask(a.bin, int(m), pick, cases)
-            out.write(f"{m}\t{pool}\t{len(pick)}\t{state}\t{','.join(map(str, failed))}\n")
+            state, failed, ran = ask(a.bin, int(m), pick, cases)
+            out.write(f"{m}\t{pool}\t{ran}\t{state}\t{','.join(map(str, failed))}\n")
             out.flush()
-    # The same cases with no break, 200 at a time: failures here belong to the container.
-    if not (a.out / f"env-{k}.tsv").exists():
-        mine = list(range(len(cases)))[k::n]
-        bad = []
-        for i in range(0, len(mine), 200):
-            bad += ask(a.bin, 0, mine[i : i + 200], cases)[1]
-        (a.out / f"env-{k}.tsv").write_text("".join(f"{i}\n" for i in bad))
 
 
 def host(a):
     docker = ["sudo", "-n", "docker", "run", "--rm", "--init", "--network", "none", "--cap-drop", "ALL",
               "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "KILL", "--cap-add", "CHOWN",
               "--cap-add", "DAC_OVERRIDE", "--cap-add", "FOWNER", "--security-opt", "no-new-privileges",
-              "--pids-limit", "600", "--memory", "3g", "--cpu-shares", "2", "--tmpfs", "/tmp:exec,size=1g",
+              "--pids-limit", "600", "-e", f"{SANDBOX}=1", "--memory", "3g", "--cpu-shares", "2", "--tmpfs", "/tmp:exec,size=1g",
               "-v", f"{a.root}/trees/{a.tree}:/work/trees/{a.tree}:ro", "-v", f"{a.out}:/out",
               "-w", f"/work/trees/{a.tree}", "helixscreen/sanitizer:latest", "python3", "scripts/mutant_run.py", "run",
               "build/bin/helix-tests-mutants", "/out"]
-    ps = [subprocess.Popen(docker + [f"{i}/{a.workers}"]) for i in range(a.workers)]
+    ps = [subprocess.Popen(["jobpool", "with-token", "--", *docker, f"{i}/{a.workers}"]
+                           if shutil.which("jobpool") else docker + [f"{i}/{a.workers}"])
+          for i in range(a.workers)]
     sys.exit(max(p.wait() for p in ps))
 
 
