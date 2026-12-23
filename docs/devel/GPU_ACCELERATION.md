@@ -232,8 +232,9 @@ limit. On current Armbian it reports `GL_RENDERER = Mali-G31 (Panfrost)`.
 
 ### What bounds this, beyond the owned boards
 
-- **The Snapmaker U1 is permanently excluded.** It carries no `libEGL`,
-  `libGLESv2` or `libgbm`, and its `card1` is an RKNPU rather than a GPU. Its
+- **The Snapmaker U1 is excluded by its firmware, not its hardware.** The RK3562
+  has a Mali-G52, but stock firmware leaves it disabled in the device tree and
+  carries no `libEGL`, `libGLESv2` or `libgbm`; its `card1` is an RKNPU. Its
   plane mask `0x21` is rotate-0 plus reflect-y, which is not rotation.
 - **The fleet is not the product.** `x86_64` with `amdgpu` reports plane mask
   `0xf`, full 90/180/270, and `x86`/`x86-both` are shipped targets. Nobody here
