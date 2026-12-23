@@ -153,9 +153,13 @@ TEST_CASE("check_timeouts handles a mix of silent and non-silent timeouts in one
     MoonrakerRequestTrackerTestAccess::inject_request(
         tracker,
         /*id=*/1, make_timed_out_request("silent.op", /*silent=*/true, silent_fired));
-    MoonrakerRequestTrackerTestAccess::inject_request(
-        tracker,
-        /*id=*/2, make_timed_out_request("loud.op", /*silent=*/false, loud_fired));
+    // A handler may go back to the tracker: callbacks run outside its lock.
+    PendingRequest loud = make_timed_out_request("loud.op", /*silent=*/false, loud_fired);
+    loud.error_callback = [&tracker, loud_fired](const MoonrakerError&) {
+        tracker.cancel(99);
+        loud_fired->store(true);
+    };
+    MoonrakerRequestTrackerTestAccess::inject_request(tracker, /*id=*/2, std::move(loud));
 
     tracker.check_timeouts(capture.as_lambda());
 

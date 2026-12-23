@@ -191,7 +191,7 @@ TEST_CASE("GCodeLayerCache adapts below 1GB-class total RAM", "[gcode][cache]") 
 
 TEST_CASE("GCodeLayerCache survives concurrent reads and evictions",
           "[gcode][cache][thread][slow]") {
-    GCodeLayerCache cache(100 * 1024);
+    GCodeLayerCache cache(20 * 1024); // about four of the 20 layers
     std::atomic<bool> stop{false};
     std::vector<std::thread> threads;
     for (int i = 0; i < 5; ++i) {
@@ -212,6 +212,13 @@ TEST_CASE("GCodeLayerCache survives concurrent reads and evictions",
     stop.store(true);
     for (auto& t : threads) {
         t.join();
+    }
+
+    CHECK(cache.memory_usage_bytes() <= cache.memory_budget_bytes());
+    for (size_t layer = 0; layer < 20; ++layer) {
+        const auto result = cache.get_or_load(layer, test_loader(20));
+        REQUIRE(result.segments);
+        CHECK(result.segments->size() == 20);
     }
 }
 

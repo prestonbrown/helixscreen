@@ -180,6 +180,44 @@ TEST_CASE_METHOD(ClaimFixture, "AMS filament op: a second op cannot enter while 
     second_is_refused(headless<helix::AmsBackendQidi>());
 }
 
+TEST_CASE_METHOD(ClaimFixture, "AMS filament op: exactly one of many concurrent ops wins",
+                 "[ams][threading][claim]") {
+    constexpr int kThreads = 8;
+    auto backend = headless<helix::AmsBackendHappyHare>();
+    backend->block_first_entrant.store(true);
+
+    std::atomic<bool> go{false};
+    std::atomic<int> refused{0};
+    std::vector<AmsError> results(kThreads, AmsErrorHelper::success());
+    std::vector<std::thread> threads;
+    for (int i = 0; i < kThreads; ++i) {
+        threads.emplace_back([&, i] {
+            while (!go.load()) {
+                std::this_thread::yield();
+            }
+            results[static_cast<size_t>(i)] = backend->load_filament(i);
+            if (!results[static_cast<size_t>(i)].success()) {
+                ++refused;
+            }
+        });
+    }
+    go.store(true);
+    // The winner keeps the claim until every other op has been turned away.
+    for (int i = 0; i < 1000 && refused.load() < kThreads - 1; ++i) {
+        std::this_thread::sleep_for(1ms);
+    }
+    backend->release();
+    for (auto& t : threads) {
+        t.join();
+    }
+
+    CHECK(backend->hook_entries.load() == 1);
+    CHECK(refused.load() == kThreads - 1);
+    for (const AmsError& r : results) {
+        CHECK((r.success() || r.result == AmsResult::BUSY));
+    }
+}
+
 // A leaked claim is a backend that refuses everything with no action to explain it.
 
 TEST_CASE_METHOD(ClaimFixture, "AMS filament op: the claim is released on every exit path",

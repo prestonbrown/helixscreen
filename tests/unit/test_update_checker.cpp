@@ -3,6 +3,7 @@
 
 #include "../fake_moonraker_client.h"
 #include "../helix_test_fixture.h"
+#include "../test_helpers/armed_timers.h"
 #include "../test_helpers/fresh_process.h"
 #include "../test_helpers/live_thread_count.h"
 #include "../test_helpers/sanitizer_build.h"
@@ -1207,11 +1208,14 @@ TEST_CASE("UpdateChecker auto-check timer survives repeated start and stop",
           "[update_checker][auto_check]") {
     auto& checker = UpdateChecker::instance();
     checker.init();
-    REQUIRE_NOTHROW(checker.stop_auto_check());
-    REQUIRE_NOTHROW(checker.start_auto_check());
-    REQUIRE_NOTHROW(checker.start_auto_check());
-    REQUIRE_NOTHROW(checker.stop_auto_check());
-    REQUIRE_NOTHROW(checker.stop_auto_check());
+    checker.stop_auto_check();
+    const int before = helix::test::armed_timer_count(&checker);
+    checker.start_auto_check();
+    checker.start_auto_check();
+    CHECK(helix::test::armed_timer_count(&checker) == before + 1);
+    checker.stop_auto_check();
+    CHECK(helix::test::armed_timer_count(&checker) == before);
+    checker.stop_auto_check();
     checker.shutdown();
 }
 
