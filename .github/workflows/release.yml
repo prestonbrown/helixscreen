@@ -742,6 +742,35 @@ jobs:
         set -o pipefail
         scripts/release-channel.sh --tag "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
 
+    # Releases from 1.1 and later publish manifest.json.pqsig beside each channel manifest, and
+    # clients from 1.2 on refuse a manifest without a matching one. This line cannot make that
+    # signature, so publishing here would leave the channel's .pqsig over another manifest and
+    # every such client refusing the channel. Checked before the GitHub release, the
+    # announcements and the R2 upload; only a clear 404 lets the release through.
+    - name: Refuse a channel that carries post-quantum signatures
+      env:
+        R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+        UPLOAD_CHANNELS: ${{ steps.channel.outputs.channels }}
+      run: |
+        for CHANNEL in $UPLOAD_CHANNELS; do
+          URL="${R2_PUBLIC_URL}/${CHANNEL}/manifest.json.pqsig"
+          code=000
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$URL" || true)
+            case "$code" in 200|404) break ;; esac
+            sleep 5
+          done
+          case "$code" in
+            404) echo "${CHANNEL}: no post-quantum signature served" ;;
+            200)
+              echo "::error::${CHANNEL} serves manifest.json.pqsig, which the 1.0 line cannot make. Nothing is published; release from release/1.1 or main."
+              exit 1 ;;
+            *)
+              echo "::error::could not tell whether ${CHANNEL} serves manifest.json.pqsig (HTTP ${code} from ${URL}); nothing is published"
+              exit 1 ;;
+          esac
+        done
+
     - name: Generate release notes
       id: notes
       run: |
@@ -1131,34 +1160,6 @@ jobs:
             exit 1
           fi
         fi
-
-    # Releases from 1.1 and later publish manifest.json.pqsig beside each channel manifest, and
-    # clients from 1.2 on refuse a manifest without a matching one. This line cannot make that
-    # signature, so publishing here would leave the channel's .pqsig over another manifest and
-    # every such client refusing the channel. Only a clear 404 lets the release through.
-    - name: Refuse a channel that carries post-quantum signatures
-      env:
-        R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
-        UPLOAD_CHANNELS: ${{ steps.channels.outputs.channels }}
-      run: |
-        for CHANNEL in $UPLOAD_CHANNELS; do
-          URL="${R2_PUBLIC_URL}/${CHANNEL}/manifest.json.pqsig"
-          code=000
-          for attempt in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$URL" || true)
-            case "$code" in 200|404) break ;; esac
-            sleep 5
-          done
-          case "$code" in
-            404) echo "${CHANNEL}: no post-quantum signature served" ;;
-            200)
-              echo "::error::${CHANNEL} serves manifest.json.pqsig, which the 1.0 line cannot make. Release from release/1.1 or main."
-              exit 1 ;;
-            *)
-              echo "::error::could not tell whether ${CHANNEL} serves manifest.json.pqsig (HTTP ${code} from ${URL}); nothing is published"
-              exit 1 ;;
-          esac
-        done
 
     - name: Prepare apt
       uses: ./.github/actions/apt-prepare
