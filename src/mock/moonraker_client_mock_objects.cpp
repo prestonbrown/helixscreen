@@ -230,6 +230,10 @@ json get_mock_gcode_macro_config() {
         {"description", "Full print start sequence: homes all axes, heats bed to target, "
                         "waits for chamber soak if specified, performs QGL and adaptive bed "
                         "mesh, then heats nozzle and primes"}};
+    // Wrappers every mock file runs: Klipper gives each listed macro a body.
+    cfg["gcode_macro g28"] = {{"rename_existing", "G28.1"}, {"gcode", "G28.1 {rawparams}"}};
+    cfg["gcode_macro set_print_stats_info"] = {{"rename_existing", "SET_PRINT_STATS_INFO_BASE"},
+                                               {"gcode", "SET_PRINT_STATS_INFO_BASE {rawparams}"}};
     cfg["gcode_macro pause"] = {{"gcode", "SAVE_GCODE_STATE\nBASE_PAUSE"}};
     cfg["gcode_macro resume"] = {{"gcode", "RESTORE_GCODE_STATE\nBASE_RESUME"}};
     cfg["gcode_macro cancel_print"] = {{"gcode", "TURN_OFF_HEATERS\nCANCEL_PRINT_BASE"},

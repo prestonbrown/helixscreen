@@ -11,9 +11,15 @@ lv_obj_t* PrintGateChoiceModal::show_owned(Config config) {
     const Config& c = modal->config_;
     const char* cancel = lv_tr("Cancel");
     const char* attrs[] = {
-        "title",        c.title.c_str(),        "message",       c.message.c_str(),
-        "first_choice", c.first_choice.c_str(), "second_choice", c.second_choice.c_str(),
-        "proceed",      c.proceed.c_str(),      "cancel",        cancel,
+        "title",         c.title.c_str(),
+        "message",       c.message.c_str(),
+        "first_choice",  c.first_choice.c_str(),
+        "second_choice", c.second_choice.c_str(),
+        "proceed",       c.proceed.c_str(),
+        "cancel",        cancel,
+        "hide_second",   c.second_choice.empty() ? "true" : "false",
+        "first_variant", c.recommend_first ? "primary" : "secondary",
+        "first_solid",   c.recommend_first ? "true" : "false",
         nullptr,
     };
     if (!modal->show(lv_screen_active(), attrs)) {

@@ -11,6 +11,7 @@
  */
 
 #include "ams_types.h"
+#include "build_plate.h"
 #include "filament_database.h"
 #include "filament_mapper.h"
 #include "fit_check.h"
@@ -196,6 +197,8 @@ struct PrintStartContext {
     /// The last sweep's bands of speed to avoid, every motor; empty without one.
     std::vector<calibration::ripple::RippleBand> ripple_bands;
     std::optional<float> outer_wall_speed_mm_s; ///< from the footer; unset when unknown
+    /// The file's build plate against the one set for this printer.
+    build_plate::Check plate;
     // timelapse (pre-print option, moonraker-timelapse mode, the file scan)
     /// The plugin records this print: its pre-print option is on.
     bool timelapse_on = false;
@@ -211,7 +214,9 @@ struct PrintStartContext {
 enum class GateChoice {
     TimelapseHyperlapse, ///< Record this print in Hyperlapse, parking off; the user's settings come
                          ///< back at its end
-    TimelapseOff, ///< Record no timelapse of this print; the enabled flag comes back at its end
+    TimelapseOff,  ///< Record no timelapse of this print; the enabled flag comes back at its end
+    BedForPlate,   ///< Start a copy with the file's bed temperatures for the plate on the printer
+    FilePlateIsOn, ///< The plate setting is out of date: save the file's plate, start as is
 };
 
 struct GateAlternative {
@@ -226,8 +231,11 @@ struct CheckResult {
     std::string body;          // already-lv_tr'd by the gate
     std::string proceed_label; // "Start Anyway" / "Start Print"; empty for Block
     GateSeverity severity = GateSeverity::Warning;
-    /// Further answers a Warn offers beside proceed_label and Cancel.
+    /// Up to two further answers a Warn offers beside proceed_label and Cancel,
+    /// the recommended one first.
     std::vector<GateAlternative> alternatives;
+    /// The first alternative is worth standing out; false when it is only a choice.
+    bool recommends_alternative = true;
     /// Set when the dialog is a system alert from the fixed list.
     std::optional<helix::alerts::Alert> alert;
 };
@@ -252,6 +260,12 @@ struct PrintStartGate {
 /// printer's last motor ripple sweep found shaky. Never blocks: the slicer can
 /// still slow walls for flow or layer time.
 [[nodiscard]] CheckResult gate_outer_wall_speed(const PrintStartContext& ctx);
+
+/// A warning when the file was sliced for another build plate than the one set
+/// for this printer and its bed temperatures differ. Offers the file's own
+/// temperatures for the plate on the printer when they can be put in safely, else
+/// says why not, and offers saying the file's plate is the one on it.
+[[nodiscard]] CheckResult gate_build_plate(const PrintStartContext& ctx);
 
 /// The dialog for a file that does not fit the printer: a hard stop for a
 /// blocking finding (out of bounds, over a heater limit, a missing tool), a

@@ -255,8 +255,12 @@ class ScanObserver:
 
     Override what you need; each hook gets the live state (do not mutate it)
     and the line's byte offset. `start` is the toolhead position [x, y, z, e]
-    before a move; state.last_position is where it ended.
+    before a move; state.last_position is where it ended. `line_number` is the
+    1-based number of the line a hook is called for, in a scan from the file's
+    start.
     """
+
+    line_number = 0
 
     def move(self, state: ModalState, start: List[float], words: List[bytes],
              offset: int) -> None:
@@ -358,6 +362,8 @@ def scan_to_offset(
 
     lp = state.last_position
     for raw in stream:
+        if observer is not None:
+            observer.line_number += 1
         line_start = pos
         end = pos + len(raw)
         if end > end_offset or raw[-1:] != b"\n":

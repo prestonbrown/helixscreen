@@ -69,6 +69,47 @@ FileAnalysisObject object_of(const json& o) {
     return out;
 }
 
+/// The record's `bed`: `settings` into @p rec's plate, the rest into its bed scan.
+/// A line the screen cannot read leaves the scan incomplete.
+void read_bed(const json& bed, FileAnalysisRecord& rec) {
+    if (const json* settings = json_util::find_member(bed, "settings");
+        settings && settings->is_object()) {
+        for (const auto& [key, value] : settings->items()) {
+            if (value.is_string()) {
+                build_plate::read_plate_setting(rec.plate, key,
+                                                value.get_ref<const std::string&>());
+            }
+        }
+    }
+    const json* lines = json_util::find_member(bed, "lines");
+    const json* commands = json_util::find_member(bed, "commands");
+    if (!lines || !lines->is_array() || !commands || !commands->is_array()) {
+        return;
+    }
+    build_plate::BedScan scan;
+    scan.complete = json_util::safe_bool(bed, "complete", false);
+    scan.layer_count = rec.layer_count;
+    json_util::for_each_element(*lines, [&](const json& l) {
+        build_plate::BedLine line;
+        line.line_number = static_cast<size_t>(json_util::safe_uint64(l, "line", 0));
+        line.text = json_util::safe_string(l, "text");
+        line.layer = json_util::safe_int(l, "layer", -1);
+        if (line.line_number == 0 || line.text.empty() || line.layer < 0) {
+            scan.complete = false;
+            return;
+        }
+        scan.lines.push_back(std::move(line));
+    });
+    json_util::for_each_element(*commands, [&](const json& c) {
+        if (c.is_string()) {
+            scan.commands.insert(c.get<std::string>());
+        } else {
+            scan.complete = false;
+        }
+    });
+    rec.bed_scan = std::move(scan);
+}
+
 std::optional<FileAnalysisRecord> record_of(const json& r) {
     if (!r.is_object() || json_util::safe_int(r, "schema", 0) != kFileAnalysisSchema) {
         return std::nullopt;
@@ -102,6 +143,9 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
     if (const json* layers = json_util::find_member(r, "layers")) {
         rec.layer_count = json_util::safe_int(*layers, "count", 0);
         rec.layer_index = json_util::safe_string(*layers, "index");
+    }
+    if (const json* bed = json_util::find_member(r, "bed"); bed && bed->is_object()) {
+        read_bed(*bed, rec); // after the layer count, which the scan carries
     }
     rec.pauses = json_util::safe_int(r, "pauses", 0);
     if (const json* sets = json_util::find_member(r, "sets_pressure_advance");
@@ -203,6 +247,9 @@ FileAnalysisReply parse_file_analysis_reply(const json& result) {
 
 void apply_file_analysis(FileStartFacts& facts, const FileAnalysisRecord& record) {
     facts.fit_record = record.fit;
+    if (record.plate.known()) {
+        facts.plate = record.plate;
+    }
     if (record.tools.empty()) {
         return;
     }

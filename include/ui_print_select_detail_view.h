@@ -11,8 +11,10 @@
 #include "ui_widget_ref.h"
 
 #include "ams_remap.h"
+#include "build_plate.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
+#include "core/timer_guard.h"
 #include "gcode_footer_summary.h"
 #include "gcode_preview_fetcher.h"
 #include "helix_shared_callback.h"
@@ -408,8 +410,15 @@ class PrintSelectDetailView : public OverlayBase {
     /// detail_fit_check_severity / detail_fit_check_text.
     void refresh_fit_check();
 
-    /// Ask the plugin for the shown file's analysis, for the fit check.
+    /// Ask the plugin for the shown file's analysis, for the fit check and the
+    /// build plate. While a plate is set, a file still being read is asked for
+    /// again until its record is there.
     void request_fit_record();
+    void retry_fit_record();
+
+    /// Print need not wait on the shown file's build plate: none is set, both
+    /// reads that name it answered, or the wait timed out.
+    [[nodiscard]] bool plate_settled() const;
 
     /// Read what the shown file sends (helix::gcode::ToolsSent) when the fit
     /// check's tool verdict waits on it (helix::fit_wants_tools_sent()) and no
@@ -580,6 +589,10 @@ class PrintSelectDetailView : public OverlayBase {
     /// analysis when it answered, else this view's head scan, the metadata and
     /// the preview's model box (fit_file_from_sources()).
     [[nodiscard]] helix::FitFile get_fit_file() const;
+
+    /// The shown file's build plate against the one set for this printer, with
+    /// the bed change a start of it may carry.
+    [[nodiscard]] helix::build_plate::Check get_plate_check() const;
 
     /**
      * @brief Effective tool→slot remap the print will actually use.
@@ -958,6 +971,16 @@ class PrintSelectDetailView : public OverlayBase {
     // No plugin record is still to come for the shown file: none was asked
     // for, or its answer landed.
     bool fit_record_settled_ = false;
+    // The shown file's build plate, from its footer or the plugin's record, and
+    // the record's bed lines.
+    helix::build_plate::FilePlate file_plate_;
+    std::optional<helix::build_plate::BedScan> bed_scan_;
+    // The plugin was asked for that record and has not finished making it.
+    bool record_pending_ = false;
+    // The footer read that can name the plate is in flight.
+    bool plate_read_pending_ = false;
+    // Asks again for a record the plugin is still making.
+    helix::ui::LvglTimerGuard record_retry_;
     // What the shown file sends, from this view's read or the tools-used
     // cache; unset when nothing read it.
     std::optional<helix::gcode::ToolsSent> tools_sent_;
@@ -993,6 +1016,7 @@ class PrintSelectDetailView : public OverlayBase {
     ObserverGuard tool_map_version_observer_; ///< printer tool-table moves (same lifetime)
     ObserverGuard external_spool_observer_;   ///< the loaded chips' spool (same lifetime)
     ObserverGuard auto_color_map_observer_;   ///< auto-color-map setting flips
+    ObserverGuard build_plate_observer_;      ///< build plate setting changes
     // The plugin probe completes after first paint and the Moonraker version
     // lands with discovery, so both arrive after the card has already published.
     // Without these the card would sit in its Probing look for the session.
