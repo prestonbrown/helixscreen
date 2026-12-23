@@ -3247,30 +3247,10 @@ class AmsBackend : public AmsCapabilityHost {
      * Load/Unload/Purge to a secondary row, because Resume alone recovers a runout.
      * Backends without this (basic runout sensors, most MMUs) need a manual Load
      * before resume, so they keep Load prominent. Default false (conservative).
+     * Speaks for the whole backend; IRunoutReload answers for one head.
      */
     [[nodiscard]] bool recovers_filament_on_resume() const {
         return traits().recovers_filament_on_resume;
-    }
-
-    /// How a head that ran out gets its next filament.
-    enum class RunoutReload {
-        OnResume, ///< Resume loads it from its lane
-        Load,     ///< The user loads it, then resumes
-        ByHand,   ///< The user pushes filament into the head, then resumes
-    };
-
-    /// @p head's feeder holds a spool put in since the head was last loaded, so a
-    /// runout there has new filament waiting rather than a stuck sensor.
-    [[nodiscard]] virtual bool feeder_refilled(int head) const {
-        (void)head;
-        return false;
-    }
-
-    /// The runout dialog's question about @p head. recovers_filament_on_resume()
-    /// speaks for the whole backend; one head can still have no feeder in use.
-    [[nodiscard]] virtual RunoutReload runout_reload(int head) const {
-        (void)head;
-        return recovers_filament_on_resume() ? RunoutReload::OnResume : RunoutReload::Load;
     }
 
     /**

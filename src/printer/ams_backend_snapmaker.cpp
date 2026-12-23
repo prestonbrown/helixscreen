@@ -606,7 +606,7 @@ bool AmsBackendSnapmaker::feeder_refilled(int head) const {
            port_sensor_filament_present_[head];
 }
 
-AmsBackend::RunoutReload AmsBackendSnapmaker::runout_reload(int head) const {
+helix::RunoutReload AmsBackendSnapmaker::runout_reload(int head) const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (head < 0 || head >= kNumTools) {
         return RunoutReload::OnResume;

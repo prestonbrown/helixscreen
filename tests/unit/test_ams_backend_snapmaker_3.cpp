@@ -84,7 +84,7 @@ TEST_CASE_METHOD(SnapmakerFixture,
     // With the sensor turned off there is no runout to hold the print for.
     dry["filament_motion_sensor e0_filament"]["enabled"] = false;
     h.backend.fire_status(dry);
-    CHECK(h.backend.runout_reload(0) == AmsBackend::RunoutReload::Load);
+    CHECK(h.backend.runout_reload(0) == helix::RunoutReload::Load);
     AmsError off{AmsResult::COMMAND_FAILED};
     h.backend.prepare_for_resume(0, [&](const AmsError& err) { off = err; });
     ResumeRecoveryHarness::drain();
@@ -305,7 +305,7 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resumes a head loaded by hand past
         h.backend.fire_status(switch_on);
         h.backend.fire_status(switch_off);
         // The runout dialog asks for the same push, so it never waits on the feeder.
-        CHECK(h.backend.runout_reload(0) == AmsBackend::RunoutReload::ByHand);
+        CHECK(h.backend.runout_reload(0) == helix::RunoutReload::ByHand);
         // Its port is empty whatever the head holds, so it is not published as empty.
         h.backend.fire_status(json{{"toolhead", {{"extruder", "extruder"}}}});
         CHECK(SnapmakerTestAccess::last_published_port_present(h.backend) == 1);

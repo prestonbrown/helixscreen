@@ -8,6 +8,7 @@
 #include "ams_insert_signals.h"
 #include "ams_print_routing.h"
 #include "ams_runout_other_head.h"
+#include "ams_runout_reload.h"
 #include "ams_step_model.h"
 #include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
@@ -64,6 +65,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
                             public helix::IInsertSignals,
                             public helix::IPrintRouting,
                             public helix::IRunoutOtherHead,
+                            public helix::IRunoutReload,
                             public helix::IToolPark,
                             public helix::IFirmwareSpoolLink,
                             public helix::IEditFollowUp {
@@ -80,6 +82,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IRunoutOtherHead>()) {
             return static_cast<helix::IRunoutOtherHead*>(this);
+        }
+        if (tag == helix::type_tag<helix::IRunoutReload>()) {
+            return static_cast<helix::IRunoutReload*>(this);
         }
         if (tag == helix::type_tag<helix::IToolPark>()) {
             return static_cast<helix::IToolPark*>(this);
@@ -263,7 +268,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// entry sensor, read as PREP. A head fed from upstream has none of its
     /// own (head_is_upstream_fed_locked()).
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
-    [[nodiscard]] RunoutReload runout_reload(int head) const override;
+    [[nodiscard]] helix::RunoutReload runout_reload(int head) const override;
     [[nodiscard]] bool feeder_refilled(int head) const override;
 
     /// Pending while a feeder insert waits on filament_detect.info, then the

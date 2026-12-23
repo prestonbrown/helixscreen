@@ -821,7 +821,7 @@ void on_quinary() override {
 buttons and rows are even visible is driven by XML bindings on C++-owned global subjects that
 `RunoutGuidanceModal` sets before each `show()`, not by hiding/showing widgets from C++:
 
-- `runout_autofeed_capable` (0/1) - set where the backend's `runout_reload()` says Resume loads the head.
+- `runout_autofeed_capable` (0/1) - set where `IRunoutReload::runout_reload()` (else `recovers_filament_on_resume()`) says Resume loads the head.
   When 1 (autofeed, e.g. Snapmaker U1), the manual Load/Unload/Purge row is hidden entirely and
   Resume reads "Load & Resume" (`runout_resume_text`), because Resume alone recovers the runout.
   The message is `runout_refill_message`, which names the head and the feeder to refill;
