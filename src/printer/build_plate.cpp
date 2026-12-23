@@ -286,7 +286,10 @@ plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
         const bool own = use.kind == MacroBedUse::Kind::NotAMacro && klipper_bed_command(s.command);
         if (!own &&
             (use.kind != MacroBedUse::Kind::Known || use.fixed || use.params.count(s.param) == 0)) {
-            return no(where + s.command + " may not take its bed temperature from the file");
+            const char* why = use.kind != MacroBedUse::Kind::Known ? " cannot be read"
+                              : use.fixed ? " sets a bed temperature of its own"
+                                          : " does not read the parameter";
+            return no(where + s.command + why);
         }
         if (s.value == 0.0) {
             if (!klipper_bed_command(s.command)) {

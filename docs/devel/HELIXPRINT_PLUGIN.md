@@ -490,6 +490,13 @@ transparent background, at most `ISO_MAX_COLUMNS` columns a side) because Moonra
 listing it in Moonraker's metadata is best effort across versions. `objects` keeps label-only
 objects (`; printing object`, `M486`) that Klipper cannot exclude.
 
+A record also has a `revision`. Raise `RECORD_REVISION` when a field is added, so every file is
+read again in the background; raise the schema only for a change an older screen must not read,
+since it drops a record of another schema whole. Revision 2 added `bed`: the plate settings as
+written, every line that names the bed with its number and layer, and the command words the file
+runs, for the build plate check ([PRINT_START_INTEGRATION.md](PRINT_START_INTEGRATION.md), Build
+plate).
+
 **Layer index sidecar.** `.helix_index/<path>.layers.jsonl`, shared with power-loss recovery:
 a header with the file's identity (size, mtime, sha1 of the first and last 64 KB), one line per
 layer start with offset, Z and the full modal state, then `progress_lines` (pause, M73 and

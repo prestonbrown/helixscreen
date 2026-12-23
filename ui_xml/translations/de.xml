@@ -529,6 +529,8 @@
   <translation tag="Are you sure? This will power off or restart this device." de="Sind Sie sicher? Dies schaltet dieses Gerät aus oder startet es neu."/>
   <translation tag="Arrows" de="Pfeile"/>
   <translation tag="Arrows + Home" de="Pfeile + Home"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." de="Laut Datei hat das Bett {0} für die erste Schicht, dann {1}."/>
+  <translation tag="As sliced, the bed is {0}." de="Laut Datei hat das Bett {0}."/>
   <translation tag="Ask before switching to another tool" de="Vor dem Wechsel zu einem anderen Werkzeug fragen"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" de="Fragen, bevor das Menü Erweitert herunterfährt oder neu startet"/>
   <translation tag="Ask before turning off the stepper motors" de="Vor dem Abschalten der Schrittmotoren fragen"/>
@@ -664,6 +666,7 @@
   <translation tag="Bed mesh profile not found" de="Bettnetz-Profil nicht gefunden"/>
   <translation tag="Bed mesh..." de="Bettnetz..."/>
   <translation tag="Bed needs manual leveling" de="Bett muss manuell nivelliert werden"/>
+  <translation tag="Bed plate" de="Druckplatte"/>
   <translation tag="Bed screws" de="Bettschrauben"/>
   <translation tag="Bed size unknown" de="Bettgröße unbekannt"/>
   <translation tag="Bed target set to {}" de="Bett-Zieltemperatur auf {} gesetzt"/>
@@ -1802,6 +1805,8 @@
   <translation tag="Endless Spool is turned off on this MMU" de="Die Endlosspule ist auf diesem MMU deaktiviert"/>
   <translation tag="Endless Spool state unknown" de="Endlosspule: Status unbekannt"/>
   <translation tag="Endstop {1} is stuck triggered" de="Endschalter {1} bleibt ausgelöst"/>
+  <translation tag="Engineering" de="Engineering"/>
+  <translation tag="Engineering Plate" de="Engineering Plate"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" de="Stellen Sie sicher, dass Happy Hare oder AFC installiert und konfiguriert ist"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" de="0 für keine Grenze, sonst mindestens {} mm³/s"/>
   <translation tag="Enter API Key" de="API-Schlüssel eingeben"/>
@@ -2295,6 +2300,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" de="Für die erste Z-Referenzfahrt: das Werkzeug übernehmen, das Sie an den Kopf gesetzt haben"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" de="Für Materialien, die ein warmes Gehäuse brauchen, wie ABS oder ASA"/>
   <translation tag="For prices that do not come from Spoolman" de="Für Preise, die nicht aus Spoolman stammen"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." de="Für {0} sind es {1} für die erste Schicht, dann {2}."/>
+  <translation tag="For {0}, it is {1}." de="Für {0} sind es {1}."/>
   <translation tag="For: {}" de="Für: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" de="MMU-Lüfter erzwungen aus oder an, oder der Lüftersteuerung folgen"/>
   <translation tag="Force/weight sensors" de="Kraft-/Gewichtssensoren"/>
@@ -5161,6 +5168,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." de="Datei mit der richtigen Düsengröße und dem U1-Profil neu slicen."/>
   <translation tag="Slice the file in millimeters." de="Datei in Millimetern slicen."/>
   <translation tag="Sliced colors" de="Slice-Farben"/>
+  <translation tag="Sliced for Another Plate" de="Für eine andere Platte gesliced"/>
   <translation tag="Sliced for a Different Setup" de="Für ein anderes Setup gesliced"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." de="Für eine High-Flow-Düse an T{} gesliced; der Drucker hat eine Standarddüse."/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." de="Für eine High-Flow-Düse gesliced; der Drucker hat eine Standarddüse."/>
@@ -5168,6 +5176,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." de="Für eine Standarddüse gesliced; der Drucker hat eine High-Flow-Düse."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." de="Für eine {:g}-mm-Düse an T{} gesliced; der Drucker hat {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." de="Für eine {:g}-mm-Düse gesliced; der Drucker hat {:g} mm."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." de="Gesliced für {0}. Auf dem Drucker liegt {1}."/>
   <translation tag="Sliced for {}, not {}." de="Für {} gesliced, nicht für {}."/>
   <translation tag="Slicer" de="Slicer"/>
   <translation tag="Slide the paper back and forth." de="Schiebe das Papier hin und her."/>
@@ -5183,6 +5192,10 @@
   <translation tag="Slots" de="Slots"/>
   <translation tag="Slow pull" de="Langsamer Zug"/>
   <translation tag="Small labels help keep controls calm and focused." de="Kleine Beschriftungen helfen, Steuerelemente ruhig und fokussiert zu halten."/>
+  <translation tag="Smooth Cool" de="Cool glatt"/>
+  <translation tag="Smooth Cool Plate" de="Cool Plate glatt"/>
+  <translation tag="Smooth PEI" de="Glattes PEI"/>
+  <translation tag="Smooth PEI (High Temp)" de="Glattes PEI (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" de="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" de="Snapmaker U1"/>
   <translation tag="Snapshot only" de="Nur Momentaufnahme"/>
@@ -5401,6 +5414,7 @@
   <translation tag="Success Rate" de="Erfolgsrate"/>
   <translation tag="Success!" de="Erfolg!"/>
   <translation tag="Summary" de="Zusammenfassung"/>
+  <translation tag="SuperTack" de="SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" de="Periodische &apos;T:.../B:...&apos;-Statuszeilen unterdrücken"/>
   <translation tag="Suppress periodic temperature status lines" de="Periodische Temperatur-Statuszeilen unterdrücken"/>
   <translation tag="Suppress raw debug output from printer firmware modules" de="Rohe Debug-Ausgaben von Drucker-Firmware-Modulen unterdrücken"/>
@@ -5553,6 +5567,9 @@
   <translation tag="Testing, servo, and motor operations" de="Test-, Servo- und Motorfunktionen"/>
   <translation tag="Text Clock" de="Textuhr"/>
   <translation tag="Text and button size. Applies after restart." de="Größe von Text und Schaltflächen. Gilt nach Neustart."/>
+  <translation tag="Textured Cool" de="Cool Textur"/>
+  <translation tag="Textured Cool Plate" de="Cool Plate Textur"/>
+  <translation tag="Textured PEI" de="Textur-PEI"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." de="Danke! Anonyme Nutzungsdaten helfen, HelixScreen zu verbessern."/>
   <translation tag="That file command cannot run here." de="Dieser Dateibefehl kann hier nicht ausgeführt werden."/>
   <translation tag="That lane is not known" de="Diese Spur ist unbekannt"/>
@@ -5622,6 +5639,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." de="Das Bettnetz-Profil &apos;{1}&apos; wurde auf diesem Drucker nie gespeichert."/>
   <translation tag="The bed no longer matches the saved mesh" de="Das Bett passt nicht mehr zum gespeicherten Netz"/>
   <translation tag="The bed temperature asked for is outside the allowed range." de="Die angeforderte Betttemperatur liegt außerhalb des erlaubten Bereichs."/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." de="Die Betttemperatur konnte nicht geändert werden, daher wurde nichts gestartet."/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." de="Der Betttemperaturwert liegt außerhalb des Bereichs: der Sensor ist lose oder beschädigt."/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." de="Das Heizbett schaltet ab. Die Spulen bleiben als auf dem Heizbett liegend gesperrt, bis du bestätigst, dass sie entnommen sind."/>
   <translation tag="The bed was reported dirty, so this print cannot resume." de="Das Heizbett wurde als verschmutzt gemeldet, daher kann dieser Druck nicht fortgesetzt werden."/>
@@ -6612,6 +6630,8 @@
   <translation tag="Use printer type to select image" de="Druckertyp zur Bildauswahl verwenden"/>
   <translation tag="Use the default" de="Standard verwenden"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" de="Das Startbildschirm-Layout vom Bildschirm des Druckers verwenden"/>
+  <translation tag="Use {0}" de="{0} nutzen"/>
+  <translation tag="Use {0} / {1}" de="{0} / {1} nutzen"/>
   <translation tag="Use {:.1f} mm" de="{:.1f} mm verwenden"/>
   <translation tag="Use {}" de="{} verwenden"/>
   <translation tag="Used when a material has no entry" de="Gilt für Materialien ohne eigenen Eintrag"/>
@@ -6711,6 +6731,7 @@
   <translation tag="Warn if a door is open" de="Warnen, wenn eine Tür offen ist"/>
   <translation tag="Warning" de="Warnung"/>
   <translation tag="Warnings &amp; errors" de="Warnungen &amp; Fehler"/>
+  <translation tag="Warns if a file is for another plate" de="Warnt, wenn eine Datei für eine andere Platte gesliced wurde"/>
   <translation tag="Watch" de="Beobachten"/>
   <translation tag="Watch and control this screen from a browser" de="Diesen Bildschirm im Browser ansehen und bedienen"/>
   <translation tag="Watch on Your Phone" de="Auf dem Telefon ansehen"/>
@@ -7152,6 +7173,7 @@
   <translation tag="you have" de="Sie haben"/>
   <translation tag="you: first {} min" de="du: erste {} Min."/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" de="{0:.0f}-{1:.0f} mm/s: die {2}x-Welligkeit trifft auf eine Resonanz bei {3:.0f} Hz"/>
+  <translation tag="{0} Is On" de="Es ist {0}"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." de="{0} sind offen. {1} druckt am besten in einem warmen, geschlossenen Gehäuse; eine offene Tür kühlt den Bauraum und kann Verzug oder Schichtrisse verursachen. Schließen oder trotzdem starten."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" de="{0} ist montiert. Mit einer gemeinsamen Sonde mit {1} kalibrieren. Mit {0} fortfahren?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." de="{0} ist offen. {1} druckt am besten in einem warmen, geschlossenen Gehäuse; eine offene Tür kühlt den Bauraum und kann Verzug oder Schichtrisse verursachen. Schließen oder trotzdem starten."/>

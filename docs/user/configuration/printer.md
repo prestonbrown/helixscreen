@@ -55,6 +55,14 @@ How HelixScreen finds and maps chamber heaters and sensors, including the add-on
 
 ---
 
+## Bed plate
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `build_plate` | `0` | `0` Not set, `1` Smooth PEI (High Temp), `2` Textured PEI, `3` Smooth Cool Plate, `4` Textured Cool Plate, `5` SuperTack, `6` Engineering Plate | The plate on the printer. HelixScreen warns when a file was sliced for another one. **Settings > Printing > Bed plate**. |
+
+---
+
 ## Motion
 
 Set these from **Settings > Printing > Motion**, or the cog icon in the Motion screen's header. They back the jog pad and live in the `motion` section of the printer entry.

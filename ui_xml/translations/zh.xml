@@ -529,6 +529,8 @@
   <translation tag="Are you sure? This will power off or restart this device." zh="确定吗？这将关闭或重启此设备。"/>
   <translation tag="Arrows" zh="方向键"/>
   <translation tag="Arrows + Home" zh="方向键 + 归位"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." zh="按文件，热床首层为 {0}，之后为 {1}。"/>
+  <translation tag="As sliced, the bed is {0}." zh="按文件，热床为 {0}。"/>
   <translation tag="Ask before switching to another tool" zh="切换到其他工具前先询问"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" zh="在高级面板关机或重启前先询问"/>
   <translation tag="Ask before turning off the stepper motors" zh="关闭步进电机前先询问"/>
@@ -664,6 +666,7 @@
   <translation tag="Bed mesh profile not found" zh="未找到热床网格配置"/>
   <translation tag="Bed mesh..." zh="热床网格..."/>
   <translation tag="Bed needs manual leveling" zh="热床需要手动调平"/>
+  <translation tag="Bed plate" zh="打印板"/>
   <translation tag="Bed screws" zh="热床螺丝"/>
   <translation tag="Bed size unknown" zh="热床尺寸未知"/>
   <translation tag="Bed target set to {}" zh="热床目标已设为 {}"/>
@@ -1802,6 +1805,8 @@
   <translation tag="Endless Spool is turned off on this MMU" zh="此 MMU 上的无限料盘已关闭"/>
   <translation tag="Endless Spool state unknown" zh="无限料盘状态未知"/>
   <translation tag="Endstop {1} is stuck triggered" zh="限位开关 {1} 一直处于触发状态"/>
+  <translation tag="Engineering" zh="工程"/>
+  <translation tag="Engineering Plate" zh="工程板"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" zh="请确保已安装并配置 Happy Hare 或 AFC"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" zh="输入 0 表示不限制,否则至少 {} mm³/s"/>
   <translation tag="Enter API Key" zh="输入 API 密钥"/>
@@ -2295,6 +2300,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" zh="首次Z轴归零时：登记您装在打印头上的工具"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" zh="适用于需要温暖机箱的材料，如 ABS 或 ASA"/>
   <translation tag="For prices that do not come from Spoolman" zh="用于不来自 Spoolman 的价格"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." zh="用于{0}时首层为 {1}，之后为 {2}。"/>
+  <translation tag="For {0}, it is {1}." zh="用于{0}时为 {1}。"/>
   <translation tag="For: {}" zh="用于：{}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" zh="强制关闭或开启 MMU 风扇，或跟随风扇控制"/>
   <translation tag="Force/weight sensors" zh="力/重量传感器"/>
@@ -5161,6 +5168,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." zh="请使用正确的喷嘴尺寸和 U1 配置重新切片。"/>
   <translation tag="Slice the file in millimeters." zh="请以毫米为单位切片。"/>
   <translation tag="Sliced colors" zh="切片颜色"/>
+  <translation tag="Sliced for Another Plate" zh="为其他打印板切片"/>
   <translation tag="Sliced for a Different Setup" zh="为不同配置切片"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." zh="已按 T{} 的 High Flow 喷嘴切片；打印机装的是标准喷嘴。"/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." zh="已按 High Flow 喷嘴切片；打印机装的是标准喷嘴。"/>
@@ -5168,6 +5176,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." zh="已按标准喷嘴切片；打印机装的是 High Flow 喷嘴。"/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." zh="按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。"/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." zh="按 {:g} mm 喷嘴切片；打印机为 {:g} mm。"/>
+  <translation tag="Sliced for {0}. {1} is on the printer." zh="文件为{0}切片。打印机上是{1}。"/>
   <translation tag="Sliced for {}, not {}." zh="为 {} 切片，而不是 {}。"/>
   <translation tag="Slicer" zh="切片软件"/>
   <translation tag="Slide the paper back and forth." zh="来回滑动纸张。"/>
@@ -5183,6 +5192,10 @@
   <translation tag="Slots" zh="槽位"/>
   <translation tag="Slow pull" zh="慢速回抽"/>
   <translation tag="Small labels help keep controls calm and focused." zh="小标签有助于保持控件简洁专注。"/>
+  <translation tag="Smooth Cool" zh="光滑低温"/>
+  <translation tag="Smooth Cool Plate" zh="光滑低温板"/>
+  <translation tag="Smooth PEI" zh="光滑 PEI"/>
+  <translation tag="Smooth PEI (High Temp)" zh="光滑 PEI（高温）"/>
   <translation tag="Snapmaker SnapSwap" zh="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" zh="Snapmaker U1"/>
   <translation tag="Snapshot only" zh="仅快照"/>
@@ -5401,6 +5414,7 @@
   <translation tag="Success Rate" zh="成功率"/>
   <translation tag="Success!" zh="成功！"/>
   <translation tag="Summary" zh="摘要"/>
+  <translation tag="SuperTack" zh="SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" zh="抑制周期性 &apos;T:.../B:...&apos; 状态行"/>
   <translation tag="Suppress periodic temperature status lines" zh="抑制周期性温度状态行"/>
   <translation tag="Suppress raw debug output from printer firmware modules" zh="抑制打印机固件模块的原始调试输出"/>
@@ -5553,6 +5567,9 @@
   <translation tag="Testing, servo, and motor operations" zh="测试、舵机与电机操作"/>
   <translation tag="Text Clock" zh="文字时钟"/>
   <translation tag="Text and button size. Applies after restart." zh="文字和按钮大小。重启后生效。"/>
+  <translation tag="Textured Cool" zh="纹理低温"/>
+  <translation tag="Textured Cool Plate" zh="纹理低温板"/>
+  <translation tag="Textured PEI" zh="纹理 PEI"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." zh="感谢！匿名使用数据有助于改进 HelixScreen。"/>
   <translation tag="That file command cannot run here." zh="该文件命令无法在此运行。"/>
   <translation tag="That lane is not known" zh="未知的耗材通道"/>
@@ -5622,6 +5639,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." zh="热床网格配置 &apos;{1}&apos; 从未在此打印机上保存过。"/>
   <translation tag="The bed no longer matches the saved mesh" zh="热床已与保存的网格不符"/>
   <translation tag="The bed temperature asked for is outside the allowed range." zh="请求的热床温度超出允许范围。"/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." zh="无法更改热床温度，因此未启动任何任务。"/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." zh="热床温度读数超出范围：其传感器松动或损坏。"/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." zh="热床将关闭。在你确认取下之前,料盘仍视为在热床上。"/>
   <translation tag="The bed was reported dirty, so this print cannot resume." zh="热床被报告为脏污，因此无法恢复此次打印。"/>
@@ -6612,6 +6630,8 @@
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
   <translation tag="Use the default" zh="使用默认值"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" zh="使用打印机自身屏幕上设置的主屏幕布局"/>
+  <translation tag="Use {0}" zh="使用 {0}"/>
+  <translation tag="Use {0} / {1}" zh="使用 {0} / {1}"/>
   <translation tag="Use {:.1f} mm" zh="使用 {:.1f} mm"/>
   <translation tag="Use {}" zh="使用 {}"/>
   <translation tag="Used when a material has no entry" zh="材料没有条目时使用"/>
@@ -6711,6 +6731,7 @@
   <translation tag="Warn if a door is open" zh="门打开时发出警告"/>
   <translation tag="Warning" zh="警告"/>
   <translation tag="Warnings &amp; errors" zh="警告与错误"/>
+  <translation tag="Warns if a file is for another plate" zh="文件为其他打印板切片时发出警告"/>
   <translation tag="Watch" zh="监视"/>
   <translation tag="Watch and control this screen from a browser" zh="从浏览器查看和控制此屏幕"/>
   <translation tag="Watch on Your Phone" zh="在手机上观看"/>
@@ -7152,6 +7173,7 @@
   <translation tag="you have" zh="您有"/>
   <translation tag="you: first {} min" zh="您：前 {} 分钟"/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" zh="{0:.0f}-{1:.0f} mm/s：{2}x 纹波与 {3:.0f} Hz 共振重合"/>
+  <translation tag="{0} Is On" zh="已装{0}"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." zh="{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。"/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" zh="已安装 {0}。共用一个探针时，请用 {1} 校准。继续使用 {0}？"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." zh="{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。"/>

@@ -92,7 +92,10 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
         {"nothing sets the later layers",
          [](Inputs& in) { in.scan->lines.erase(in.scan->lines.begin() + 2); }},
         {"nothing sets the first layer",
-         [](Inputs& in) { in.scan->lines.erase(in.scan->lines.begin() + 1); }},
+         [](Inputs& in) {
+             in.scan->lines.erase(in.scan->lines.begin() + 1);
+             in.scan->commands.erase("START_PRINT");
+         }},
         {"M190 R", [](Inputs& in) { in.scan->lines.push_back({91, "M190 R50", 2}); }},
         {"an unknown bed parameter",
          [](Inputs& in) { in.scan->lines.push_back({4, "PREHEAT SOAK_BED=55", 0}); }},
@@ -113,9 +116,21 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
          [](Inputs& in) { set_macro(in, "G28", {Use::Known, true, false, {}}); }},
         {"filaments disagree",
          [](Inputs& in) { read_plate_setting(in.file, "textured_plate_temp", "60,70"); }},
-        {"not for this plate",
-         [](Inputs& in) { read_plate_setting(in.file, "textured_plate_temp", "0,0"); }},
-        {"past the bed's limit", [](Inputs& in) { in.max_bed_temp = 62.0; }},
+        {"not for this plate, on a file cool enough for 0 to be near",
+         [](Inputs& in) {
+             for (const char* layer : {"", "_initial_layer"}) {
+                 read_plate_setting(in.file, std::string("hot_plate_temp") + layer, "25,25");
+                 read_plate_setting(in.file, std::string("textured_plate_temp") + layer, "0,0");
+             }
+             in.scan->lines[1].text = "START_PRINT BED_TEMP=25";
+             in.scan->lines[2].text = "M140 S25";
+         }},
+        {"past the bed's limit on the first layer", [](Inputs& in) { in.max_bed_temp = 62.0; }},
+        {"past the bed's limit after it",
+         [](Inputs& in) {
+             read_plate_setting(in.file, "textured_plate_temp", "70,70");
+             in.max_bed_temp = 67.0;
+         }},
         {"no known limit", [](Inputs& in) { in.max_bed_temp.reset(); }},
         {"over 30 degrees away",
          [](Inputs& in) { read_plate_setting(in.file, "textured_plate_temp", "81,81"); }},
@@ -135,7 +150,7 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
     quiet.on_printer = Plate::NotSet;
     CHECK_FALSE(check(quiet).other_plate);
     quiet = changeable();
-    quiet.file.chosen = false;
+    read_plate_setting(quiet.file, "support_multi_bed_types", "0");
     CHECK_FALSE(check(quiet).other_plate);
     quiet = changeable();
     quiet.on_printer = Plate::SmoothPei;

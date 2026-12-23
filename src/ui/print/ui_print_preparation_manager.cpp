@@ -2082,8 +2082,8 @@ void PrintPreparationManager::modify_and_print(
         return;
     }
 
-    // A bed change brings its own lines, from the plugin's record.
-    if (!start_scan_ && (!ops_to_disable.empty() || !macro_skip_params.empty())) {
+    // A bed change alone brings its own lines, from the plugin's record.
+    if (!start_scan_ && (!start_bed_ || !ops_to_disable.empty() || !macro_skip_params.empty())) {
         spdlog::error("[PrintPreparationManager] modify_and_print called without scan result");
         NOTIFY_ERROR(lv_tr("Internal error: no scan result"));
         abandon_start("modify_no_scan_result", on_completion);

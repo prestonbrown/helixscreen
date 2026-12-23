@@ -386,6 +386,36 @@ The copy ends with a newline exactly when the original does. Klipper's `virtual_
 never runs an unterminated final line, so a copy that dropped the newline would skip
 the file's last command.
 
+### Build plate
+
+`build_plate::check` (`include/build_plate.h`) compares the plate a file was sliced for with
+**Settings > Printing > Bed plate** (`build_plate`, per printer, `Not set` by default). A file
+names a plate only with `support_multi_bed_types = 1`: with it off OrcaSlicer still writes
+`curr_bed_type`, as a default. The keys come from the footer read (`GcodeFooterSummary::plate`)
+or the plugin's record (`bed.settings`); with no plate set, neither is asked for.
+
+`gate_build_plate` warns when the temperatures differ. It offers the file's own
+temperatures for the plate on the printer only when `Check::change` is set, which needs all of:
+
+1. the plugin edits files here (`PrintPreparationManager::plugin_can_edit`), and its record
+   lists the file's bed lines completely (`bed.complete`, record revision 2)
+2. every bed line carries the slicer's value for the file's plate: the first-layer one before
+   layer 2, the other after it; a target of 0 stays 0
+3. every line that names the bed is understood: `M140`/`M190 S`, `SET_HEATER_TEMPERATURE`, or
+   one `BED`, `BED_TEMP` or `BED_TEMPERATURE` parameter
+4. the macro given a bed parameter reads it and sets no bed target of its own, and no other
+   command in the file is a macro that heats the bed (`MacroParamCache::bed_use`)
+5. the filaments the file uses agree on both values
+6. the new values are above 0, within the bed's `max_temp` and within 30 degrees of the file's
+7. no tool remap rewrites the same file
+
+The change is a list of line edits (`BedChange`), merged last by
+`GCodeFileModifier::change_bed_targets`: only the last edit of a line applies, so a start line
+that also gets skip parameters takes its new target inside that edit. `{bed_temp}` in a
+pre-start command takes the new first-layer value. From there the start goes through the plugin
+or not at all: every fallback to the file as sliced ends in
+`PrintPreparationManager::refuse_without_bed_change`.
+
 ### Parameter Semantics
 
 HelixScreen recognizes two styles of parameter control:

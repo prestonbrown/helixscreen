@@ -529,6 +529,8 @@
   <translation tag="Are you sure? This will power off or restart this device." tr="Emin misiniz? Bu işlem cihazı kapatacak veya yeniden başlatacak."/>
   <translation tag="Arrows" tr="Oklar"/>
   <translation tag="Arrows + Home" tr="Oklar + Başlangıç"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." tr="Dosyada tabla ilk katmanda {0}, sonra {1}."/>
+  <translation tag="As sliced, the bed is {0}." tr="Dosyada tabla {0}."/>
   <translation tag="Ask before switching to another tool" tr="Başka kafaya geçmeden önce sor"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" tr="Gelişmiş panel kapatılmadan veya yeniden başlatılmadan önce sor"/>
   <translation tag="Ask before turning off the stepper motors" tr="Adım motorlarını kapatmadan önce sor"/>
@@ -664,6 +666,7 @@
   <translation tag="Bed mesh profile not found" tr="Tabla yüzey haritası profili bulunamadı"/>
   <translation tag="Bed mesh..." tr="Tabla yüzey haritası..."/>
   <translation tag="Bed needs manual leveling" tr="Tabla elle seviyelenmeli"/>
+  <translation tag="Bed plate" tr="Baskı plakası"/>
   <translation tag="Bed screws" tr="Tabla vidaları"/>
   <translation tag="Bed size unknown" tr="Tabla boyutu bilinmiyor"/>
   <translation tag="Bed target set to {}" tr="Tabla hedefi {} olarak ayarlandı"/>
@@ -1802,6 +1805,8 @@
   <translation tag="Endless Spool is turned off on this MMU" tr="Bu MMU&apos;da Kesintisiz Makara kapalı"/>
   <translation tag="Endless Spool state unknown" tr="Kesintisiz Makara durumu bilinmiyor"/>
   <translation tag="Endstop {1} is stuck triggered" tr="{1} limit anahtarı tetiklenmiş durumda takılı kaldı"/>
+  <translation tag="Engineering" tr="Engineering"/>
+  <translation tag="Engineering Plate" tr="Engineering plaka"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" tr="Happy Hare veya AFC kurulu ve yapılandırılmış olmalıdır"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" tr="Sınır olmaması için 0 veya en az {} mm³/s girin"/>
   <translation tag="Enter API Key" tr="API anahtarını girin"/>
@@ -2295,6 +2300,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" tr="İlk Z referanslaması için kafaya taktığınız takımı seçin"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" tr="ABS veya ASA gibi sıcak kabin gerektiren malzemeler için"/>
   <translation tag="For prices that do not come from Spoolman" tr="Spoolman&apos;dan alınmayan fiyatlar için"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." tr="{0} için ilk katmanda {1}, sonra {2}."/>
+  <translation tag="For {0}, it is {1}." tr="{0} için {1}."/>
   <translation tag="For: {}" tr="Şunun için: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" tr="MMU fanlarını zorla aç/kapat veya Fan Kontrolünü izle"/>
   <translation tag="Force/weight sensors" tr="Kuvvet/Ağırlık Sensörleri"/>
@@ -5161,6 +5168,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." tr="Dosyayı doğru nozul çapı ve U1 profiliyle yeniden dilimleyin."/>
   <translation tag="Slice the file in millimeters." tr="Dosyayı milimetre birimiyle dilimleyin."/>
   <translation tag="Sliced colors" tr="Dilimlenen renkler"/>
+  <translation tag="Sliced for Another Plate" tr="Başka bir plaka için dilimlenmiş"/>
   <translation tag="Sliced for a Different Setup" tr="Farklı bir yapılandırma için dilimlenmiş"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." tr="T{} üzerinde Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." tr="Yüksek Akışlı nozul için dilimlenmiş; yazıcıda standart nozul takılı."/>
@@ -5168,6 +5176,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." tr="Standart nozul için dilimlenmiş; yazıcıda Yüksek Akışlı nozul takılı."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." tr="{:g} mm nozul için T{} üzerinde dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." tr="{:g} mm nozul için dilimlenmiş; yazıcıda {:g} mm nozul takılı."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." tr="{0} için dilimlenmiş. Yazıcıda {1} var."/>
   <translation tag="Sliced for {}, not {}." tr="{} için dilimlenmiş; {} için değil."/>
   <translation tag="Slicer" tr="Dilimleyici"/>
   <translation tag="Slide the paper back and forth." tr="Kâğıdı ileri geri hareket ettirin."/>
@@ -5183,6 +5192,10 @@
   <translation tag="Slots" tr="Yuvalar"/>
   <translation tag="Slow pull" tr="Yavaş çekiş"/>
   <translation tag="Small labels help keep controls calm and focused." tr="Küçük etiketler, kontrol ekranının sade ve anlaşılır kalmasına yardımcı olur."/>
+  <translation tag="Smooth Cool" tr="Pürüzsüz Cool"/>
+  <translation tag="Smooth Cool Plate" tr="Pürüzsüz Cool plaka"/>
+  <translation tag="Smooth PEI" tr="Pürüzsüz PEI"/>
+  <translation tag="Smooth PEI (High Temp)" tr="Pürüzsüz PEI (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" tr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" tr="Snapmaker U1"/>
   <translation tag="Snapshot only" tr="Yalnızca anlık görüntü"/>
@@ -5401,6 +5414,7 @@
   <translation tag="Success Rate" tr="Başarı oranı"/>
   <translation tag="Success!" tr="Başarılı!"/>
   <translation tag="Summary" tr="Özet"/>
+  <translation tag="SuperTack" tr="SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" tr="Periyodik &apos;T:.../B:...&apos; durum satırlarını gizle"/>
   <translation tag="Suppress periodic temperature status lines" tr="Periyodik sıcaklık durum satırlarını gizle"/>
   <translation tag="Suppress raw debug output from printer firmware modules" tr="Yazıcı firmware modüllerinin ham hata ayıklama çıktısını gizle"/>
@@ -5553,6 +5567,9 @@
   <translation tag="Testing, servo, and motor operations" tr="Test, servo ve motor işlemleri"/>
   <translation tag="Text Clock" tr="Metin saati"/>
   <translation tag="Text and button size. Applies after restart." tr="Metin ve düğme boyutu. Yeniden başlatınca uygulanır."/>
+  <translation tag="Textured Cool" tr="Dokulu Cool"/>
+  <translation tag="Textured Cool Plate" tr="Dokulu Cool plaka"/>
+  <translation tag="Textured PEI" tr="Dokulu PEI"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." tr="Teşekkürler! Anonim kullanım verileri HelixScreen&apos;in geliştirilmesine yardımcı olur."/>
   <translation tag="That file command cannot run here." tr="Bu dosya komutu burada çalıştırılamaz."/>
   <translation tag="That lane is not known" tr="Bu kanal tanınmıyor"/>
@@ -5622,6 +5639,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." tr="&apos;{1}&apos; tabla yüzey haritası profili bu yazıcıda hiç kaydedilmemiş."/>
   <translation tag="The bed no longer matches the saved mesh" tr="Tabla artık kayıtlı tabla ağıyla eşleşmiyor"/>
   <translation tag="The bed temperature asked for is outside the allowed range." tr="İstenen tabla sıcaklığı izin verilen aralığın dışında."/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." tr="Tabla sıcaklığı değiştirilemedi, bu yüzden hiçbir şey başlatılmadı."/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." tr="Tabla sıcaklık ölçümü aralık dışında: sensör gevşemiş veya hasar görmüş olabilir."/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." tr="Tabla ısıtması kapanır. Makaralar, çıkarıldıklarını onaylayana kadar tablaya sabitlenmiş durumda kalır."/>
   <translation tag="The bed was reported dirty, so this print cannot resume." tr="Tabla kirli olarak bildirildiğinden bu baskı sürdürülemiyor."/>
@@ -6612,6 +6630,8 @@
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
   <translation tag="Use the default" tr="Varsayılanı kullan"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" tr="Yazıcının kendi ekranındaki ana sayfa düzenini kullan"/>
+  <translation tag="Use {0}" tr="{0} kullan"/>
+  <translation tag="Use {0} / {1}" tr="{0} / {1} kullan"/>
   <translation tag="Use {:.1f} mm" tr="{:.1f} mm kullan"/>
   <translation tag="Use {}" tr="{} kullan"/>
   <translation tag="Used when a material has no entry" tr="Malzeme için kayıt yoksa kullanılır"/>
@@ -6711,6 +6731,7 @@
   <translation tag="Warn if a door is open" tr="Kapı açıksa uyar"/>
   <translation tag="Warning" tr="Uyarı"/>
   <translation tag="Warnings &amp; errors" tr="Uyarılar ve hatalar"/>
+  <translation tag="Warns if a file is for another plate" tr="Dosya başka bir plaka için dilimlendiyse uyarır"/>
   <translation tag="Watch" tr="İzle"/>
   <translation tag="Watch and control this screen from a browser" tr="Bu ekranı tarayıcıdan izleyin ve kontrol edin"/>
   <translation tag="Watch on Your Phone" tr="Telefonunuzdan İzleyin"/>
@@ -7152,6 +7173,7 @@
   <translation tag="you have" tr="sizde var"/>
   <translation tag="you: first {} min" tr="siz: ilk {} dakika"/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" tr="{0:.0f}-{1:.0f} mm/sn: {2}x dalgalanma, {3:.0f} Hz rezonansla çakışıyor"/>
+  <translation tag="{0} Is On" tr="{0} takılı"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." tr="{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" tr="{0} takılı. Paylaşılan tek probla kalibrasyon için {1} kullanılmalıdır. {0} ile devam edilsin mi?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." tr="{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."/>

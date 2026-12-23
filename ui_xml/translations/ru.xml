@@ -574,6 +574,8 @@
   <translation tag="Are you sure? This will power off or restart this device." ru="Вы уверены? Это выключит или перезагрузит данное устройство."/>
   <translation tag="Arrows" ru="Стрелки"/>
   <translation tag="Arrows + Home" ru="Стрелки + Домой"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." ru="По файлу стол: {0} на первом слое, затем {1}."/>
+  <translation tag="As sliced, the bed is {0}." ru="По файлу стол греется до {0}."/>
   <translation tag="Ask before switching to another tool" ru="Спрашивать перед переключением на другой инструмент"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" ru="Спрашивать перед выключением или перезагрузкой из раздела Дополнительно"/>
   <translation tag="Ask before turning off the stepper motors" ru="Спрашивать перед отключением шаговых моторов"/>
@@ -715,6 +717,7 @@
   <translation tag="Bed mesh profile not found" ru="Профиль сетки стола не найден"/>
   <translation tag="Bed mesh..." ru="Сетка стола..."/>
   <translation tag="Bed needs manual leveling" ru="Стол требует ручного выравнивания"/>
+  <translation tag="Bed plate" ru="Печатная пластина"/>
   <translation tag="Bed screws" ru="Винты стола"/>
   <translation tag="Bed size unknown" ru="Размер стола неизвестен"/>
   <translation tag="Bed target set to {}" ru="Целевая температура стола {}"/>
@@ -1859,6 +1862,8 @@
   <translation tag="Endless Spool is turned off on this MMU" ru="Бесконечная катушка отключена на этом MMU"/>
   <translation tag="Endless Spool state unknown" ru="Бесконечная катушка: состояние неизвестно"/>
   <translation tag="Endstop {1} is stuck triggered" ru="Концевик {1} залип в сработавшем состоянии"/>
+  <translation tag="Engineering" ru="Engineering"/>
+  <translation tag="Engineering Plate" ru="Engineering Plate"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" ru="Убедитесь, что Happy Hare или AFC установлен и настроен"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" ru="0 без ограничения, иначе не меньше {} мм³/с"/>
   <translation tag="Enter API Key" ru="Ввести API-ключ"/>
@@ -2352,6 +2357,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" ru="Для первой парковки Z: закрепить инструмент, установленный на головку"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ru="Для материалов, которым нужен тёплый закрытый корпус, например ABS или ASA"/>
   <translation tag="For prices that do not come from Spoolman" ru="Для цен, которые не берутся из Spoolman"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." ru="Для {0}: {1} на первом слое, затем {2}."/>
+  <translation tag="For {0}, it is {1}." ru="Для {0}: {1}."/>
   <translation tag="For: {}" ru="Для: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ru="Принудительно выключить или включить вентиляторы MMU, или следовать управлению вентилятором"/>
   <translation tag="Force/weight sensors" ru="Датчики силы/веса"/>
@@ -5233,6 +5240,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." ru="Нарежьте файл заново с правильным диаметром сопла и профилем U1."/>
   <translation tag="Slice the file in millimeters." ru="Нарежьте файл в миллиметрах."/>
   <translation tag="Sliced colors" ru="Цвета из слайсера"/>
+  <translation tag="Sliced for Another Plate" ru="Нарезано для другой пластины"/>
   <translation tag="Sliced for a Different Setup" ru="Нарезано для другой конфигурации"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ru="Нарезано для сопла High Flow на T{}; в принтере стандартное сопло."/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ru="Нарезано для сопла High Flow; в принтере стандартное сопло."/>
@@ -5240,6 +5248,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." ru="Нарезано для стандартного сопла; в принтере сопло High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм; у принтера {:g} мм."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." ru="Нарезано для: {0}. На принтере: {1}."/>
   <translation tag="Sliced for {}, not {}." ru="Нарезано для {}, а не для {}."/>
   <translation tag="Slicer" ru="Слайсер"/>
   <translation tag="Slide the paper back and forth." ru="Двигайте бумагу вперёд и назад."/>
@@ -5255,6 +5264,10 @@
   <translation tag="Slots" ru="Слоты"/>
   <translation tag="Slow pull" ru="Медленный отвод"/>
   <translation tag="Small labels help keep controls calm and focused." ru="Мелкие надписи помогают сохранять элементы управления аккуратными."/>
+  <translation tag="Smooth Cool" ru="Cool гладкая"/>
+  <translation tag="Smooth Cool Plate" ru="Гладкая Cool Plate"/>
+  <translation tag="Smooth PEI" ru="Гладкий PEI"/>
+  <translation tag="Smooth PEI (High Temp)" ru="Гладкий PEI (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" ru="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ru="Snapmaker U1"/>
   <translation tag="Snapshot only" ru="Только снимок"/>
@@ -5473,6 +5486,7 @@
   <translation tag="Success Rate" ru="Процент успеха"/>
   <translation tag="Success!" ru="Успешно!"/>
   <translation tag="Summary" ru="Сводка"/>
+  <translation tag="SuperTack" ru="SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" ru="Скрывать периодические строки статуса &apos;T:.../B:...&apos;"/>
   <translation tag="Suppress periodic temperature status lines" ru="Скрывать периодические строки статуса температуры"/>
   <translation tag="Suppress raw debug output from printer firmware modules" ru="Скрывать отладочный вывод модулей прошивки принтера"/>
@@ -5625,6 +5639,9 @@
   <translation tag="Testing, servo, and motor operations" ru="Тестирование, сервопривод и работа моторов"/>
   <translation tag="Text Clock" ru="Текстовые часы"/>
   <translation tag="Text and button size. Applies after restart." ru="Размер текста и кнопок. Применяется после перезапуска."/>
+  <translation tag="Textured Cool" ru="Cool текстурная"/>
+  <translation tag="Textured Cool Plate" ru="Текстурная Cool Plate"/>
+  <translation tag="Textured PEI" ru="Текстурный PEI"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ru="Спасибо! Анонимные данные использования помогают улучшить HelixScreen."/>
   <translation tag="That file command cannot run here." ru="Эту файловую команду здесь выполнить нельзя."/>
   <translation tag="That lane is not known" ru="Этот канал неизвестен"/>
@@ -5694,6 +5711,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." ru="Профиль сетки стола &apos;{1}&apos; никогда не сохранялся на этом принтере."/>
   <translation tag="The bed no longer matches the saved mesh" ru="Стол больше не соответствует сохранённой сетке"/>
   <translation tag="The bed temperature asked for is outside the allowed range." ru="Запрошенная температура стола вне допустимого диапазона."/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." ru="Не удалось изменить температуру стола, поэтому печать не начата."/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." ru="Показание температуры стола вне диапазона: датчик отошёл или повреждён."/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." ru="Стол выключится. Катушки считаются лежащими на столе, пока вы не подтвердите, что сняли их."/>
   <translation tag="The bed was reported dirty, so this print cannot resume." ru="Стол помечен как загрязнённый, поэтому печать не может быть продолжена."/>
@@ -6684,6 +6702,8 @@
   <translation tag="Use printer type to select image" ru="Использовать тип принтера для выбора изображения"/>
   <translation tag="Use the default" ru="Использовать по умолчанию"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ru="Использовать раскладку главного экрана, заданную на экране принтера"/>
+  <translation tag="Use {0}" ru="Взять {0}"/>
+  <translation tag="Use {0} / {1}" ru="Взять {0} / {1}"/>
   <translation tag="Use {:.1f} mm" ru="Использовать {:.1f} mm"/>
   <translation tag="Use {}" ru="Использовать {}"/>
   <translation tag="Used when a material has no entry" ru="Используется, если у материала нет записи"/>
@@ -6783,6 +6803,7 @@
   <translation tag="Warn if a door is open" ru="Предупреждать, если дверь открыта"/>
   <translation tag="Warning" ru="Предупреждение"/>
   <translation tag="Warnings &amp; errors" ru="Предупреждения и ошибки"/>
+  <translation tag="Warns if a file is for another plate" ru="Предупреждает, если файл нарезан для другой пластины"/>
   <translation tag="Watch" ru="Следить"/>
   <translation tag="Watch and control this screen from a browser" ru="Просмотр и управление этим экраном из браузера"/>
   <translation tag="Watch on Your Phone" ru="Смотреть на телефоне"/>
@@ -7227,6 +7248,7 @@
   <translation tag="you have" ru="у вас"/>
   <translation tag="you: first {} min" ru="вы: первые {} мин"/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" ru="{0:.0f}-{1:.0f} mm/s: пульсация {2}x совпадает с резонансом {3:.0f} Hz"/>
+  <translation tag="{0} Is On" ru="Стоит {0}"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." ru="{0} открыты. {1} лучше всего печатается в тёплом закрытом корпусе; открытая дверь охлаждает камеру и может вызвать коробление или расслоение. Закройте их или начните всё равно."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" ru="Установлен {0}. С общим датчиком калибруйте с {1}. Продолжить с {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." ru="{0} открыта. {1} лучше всего печатается в тёплом закрытом корпусе; открытая дверь охлаждает камеру и может вызвать коробление или расслоение. Закройте её или начните всё равно."/>

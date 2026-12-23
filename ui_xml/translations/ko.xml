@@ -529,6 +529,8 @@
   <translation tag="Are you sure? This will power off or restart this device." ko="계속할까요? 이 기기의 전원이 꺼지거나 재시작됩니다."/>
   <translation tag="Arrows" ko="방향키"/>
   <translation tag="Arrows + Home" ko="방향키 + 홈"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." ko="파일의 베드 온도는 첫 레이어 {0}, 이후 {1}입니다."/>
+  <translation tag="As sliced, the bed is {0}." ko="파일의 베드 온도는 {0}입니다."/>
   <translation tag="Ask before switching to another tool" ko="다른 툴로 전환하기 전에 확인"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" ko="고급 패널에서 종료 또는 재부팅하기 전에 확인"/>
   <translation tag="Ask before turning off the stepper motors" ko="스테퍼 모터를 끄기 전에 확인"/>
@@ -664,6 +666,7 @@
   <translation tag="Bed mesh profile not found" ko="베드 메시 프로필을 찾을 수 없음"/>
   <translation tag="Bed mesh..." ko="베드 메시..."/>
   <translation tag="Bed needs manual leveling" ko="수동 베드 레벨링 필요"/>
+  <translation tag="Bed plate" ko="빌드 플레이트"/>
   <translation tag="Bed screws" ko="베드 나사"/>
   <translation tag="Bed size unknown" ko="베드 크기를 알 수 없음"/>
   <translation tag="Bed target set to {}" ko="베드 목표 온도가 {}(으)로 설정됨"/>
@@ -1802,6 +1805,8 @@
   <translation tag="Endless Spool is turned off on this MMU" ko="이 MMU에서는 무한 스풀이 꺼져 있습니다"/>
   <translation tag="Endless Spool state unknown" ko="무한 스풀 상태 알 수 없음"/>
   <translation tag="Endstop {1} is stuck triggered" ko="엔드스톱 {1}이(가) 트리거된 상태로 고정되었습니다"/>
+  <translation tag="Engineering" ko="엔지니어링"/>
+  <translation tag="Engineering Plate" ko="엔지니어링 플레이트"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" ko="Happy Hare 또는 AFC가 설치 및 구성되어 있는지 확인하세요"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" ko="제한 없음을 원하면 0을 입력하고, 그렇지 않으면 최소 {} mm³/s 이상 입력하세요"/>
   <translation tag="Enter API Key" ko="API 키 입력"/>
@@ -2295,6 +2300,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" ko="최초 Z 원점 복귀용: 헤드에 장착한 툴을 지정하세요"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ko="ABS 또는 ASA처럼 따뜻한 챔버 환경이 필요한 재질용"/>
   <translation tag="For prices that do not come from Spoolman" ko="Spoolman에서 가져오지 않은 가격 정보용"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." ko="{0}에서는 첫 레이어 {1}, 이후 {2}입니다."/>
+  <translation tag="For {0}, it is {1}." ko="{0}에서는 {1}입니다."/>
   <translation tag="For: {}" ko="대상: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ko="MMU 팬을 강제로 끄거나 켜거나, 팬 제어 설정을 따릅니다"/>
   <translation tag="Force/weight sensors" ko="하중/무게 센서"/>
@@ -5161,6 +5168,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." ko="올바른 노즐 크기와 U1 프로필로 파일을 다시 슬라이싱하세요."/>
   <translation tag="Slice the file in millimeters." ko="밀리미터(mm) 단위로 파일을 다시 슬라이싱하세요."/>
   <translation tag="Sliced colors" ko="슬라이싱된 색상"/>
+  <translation tag="Sliced for Another Plate" ko="다른 플레이트용 파일"/>
   <translation tag="Sliced for a Different Setup" ko="다른 하드웨어 구성용으로 슬라이싱됨"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ko="T{}의 고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다."/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ko="고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다."/>
@@ -5168,6 +5176,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." ko="표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ko="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ko="{:g} mm 노즐용으로 슬라이싱되었으나 프린터는 {:g} mm입니다."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." ko="{0}용으로 슬라이싱되었습니다. 프린터에는 {1}이(가) 있습니다."/>
   <translation tag="Sliced for {}, not {}." ko="{1}이(가) 아닌 {0}용으로 슬라이싱되었습니다."/>
   <translation tag="Slicer" ko="슬라이서"/>
   <translation tag="Slide the paper back and forth." ko="종이를 앞뒤로 움직이세요."/>
@@ -5183,6 +5192,10 @@
   <translation tag="Slots" ko="슬롯"/>
   <translation tag="Slow pull" ko="천천히 당기기"/>
   <translation tag="Small labels help keep controls calm and focused." ko="간결한 레이블을 사용하면 화면 구성이 깔끔하고 집중하기 쉬워집니다."/>
+  <translation tag="Smooth Cool" ko="매끄러운 쿨"/>
+  <translation tag="Smooth Cool Plate" ko="매끄러운 쿨 플레이트"/>
+  <translation tag="Smooth PEI" ko="매끄러운 PEI"/>
+  <translation tag="Smooth PEI (High Temp)" ko="매끄러운 PEI (고온)"/>
   <translation tag="Snapmaker SnapSwap" ko="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ko="Snapmaker U1"/>
   <translation tag="Snapshot only" ko="스냅샷만 저장"/>
@@ -5401,6 +5414,7 @@
   <translation tag="Success Rate" ko="성공률"/>
   <translation tag="Success!" ko="성공!"/>
   <translation tag="Summary" ko="요약"/>
+  <translation tag="SuperTack" ko="SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" ko="Suppress periodic &apos;T:.../B:...&apos; status lines"/>
   <translation tag="Suppress periodic temperature status lines" ko="주기적인 온도 상태 메시지 숨기기"/>
   <translation tag="Suppress raw debug output from printer firmware modules" ko="프린터 펌웨어 모듈의 원시 디버그 출력 숨기기"/>
@@ -5553,6 +5567,9 @@
   <translation tag="Testing, servo, and motor operations" ko="테스트, 서보 및 모터 작업"/>
   <translation tag="Text Clock" ko="텍스트 시계"/>
   <translation tag="Text and button size. Applies after restart." ko="텍스트와 버튼 크기입니다. 재시작 후 적용됩니다."/>
+  <translation tag="Textured Cool" ko="텍스처 쿨"/>
+  <translation tag="Textured Cool Plate" ko="텍스처 쿨 플레이트"/>
+  <translation tag="Textured PEI" ko="텍스처 PEI"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ko="감사합니다! 익명 사용 데이터는 HelixScreen 개선에 도움이 됩니다."/>
   <translation tag="That file command cannot run here." ko="여기에서는 해당 파일 명령을 실행할 수 없습니다."/>
   <translation tag="That lane is not known" ko="알 수 없는 레인입니다"/>
@@ -5622,6 +5639,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." ko="베드 메시 프로필 &apos;{1}&apos;이(가) 이 프린터에 저장된 적이 없습니다."/>
   <translation tag="The bed no longer matches the saved mesh" ko="베드 상태가 저장된 메시와 더 이상 일치하지 않습니다"/>
   <translation tag="The bed temperature asked for is outside the allowed range." ko="요청한 베드 온도가 허용 범위를 벗어났습니다."/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." ko="베드 온도를 변경할 수 없어 아무것도 시작하지 않았습니다."/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." ko="베드 온도 측정값이 허용 범위를 벗어났습니다: 센서가 헐거워졌거나 손상되었습니다."/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." ko="베드 가열이 꺼집니다. 베드에서 스풀을 내렸음을 확인할 때까지 스풀 배치 상태가 유지됩니다."/>
   <translation tag="The bed was reported dirty, so this print cannot resume." ko="베드가 오염된 상태로 보고되어 이 출력을 재개할 수 없습니다."/>
@@ -6612,6 +6630,8 @@
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
   <translation tag="Use the default" ko="기본값 사용"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ko="프린터 자체 화면에 설정된 홈 레이아웃 사용"/>
+  <translation tag="Use {0}" ko="{0} 사용"/>
+  <translation tag="Use {0} / {1}" ko="{0} / {1} 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>
   <translation tag="Use {}" ko="{} 사용"/>
   <translation tag="Used when a material has no entry" ko="재질 항목이 없을 때 사용됨"/>
@@ -6711,6 +6731,7 @@
   <translation tag="Warn if a door is open" ko="도어가 열려 있을 때 경고 표시"/>
   <translation tag="Warning" ko="경고"/>
   <translation tag="Warnings &amp; errors" ko="경고 및 오류"/>
+  <translation tag="Warns if a file is for another plate" ko="다른 플레이트용으로 슬라이싱된 파일을 경고합니다"/>
   <translation tag="Watch" ko="관찰"/>
   <translation tag="Watch and control this screen from a browser" ko="브라우저에서 이 화면 보기 및 제어"/>
   <translation tag="Watch on Your Phone" ko="휴대폰에서 보기"/>
@@ -7152,6 +7173,7 @@
   <translation tag="you have" ko="현재 보유량:"/>
   <translation tag="you: first {} min" ko="사용자 조작: 처음 {}분"/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" ko="{0:.0f}~{1:.0f} mm/s: {2}배 진동 주파수가 {3:.0f} Hz 공진과 겹칩니다"/>
+  <translation tag="{0} Is On" ko="{0} 장착됨"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." ko="{0}이(가) 열려 있습니다. {1}은(는) 따뜻하게 밀폐된 챔버에서 가장 잘 출력되며, 도어가 열려 있으면 챔버가 식어 수축 변형이나 레이어 갈라짐이 발생할 수 있습니다. 닫고 시작하거나 그래도 진행하세요."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" ko="현재 {0}이(가) 장착되어 있습니다. 단일 공유 프로브를 사용하는 경우 {1}(으)로 보정해야 합니다. {0}(으)로 계속 진행할까요?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." ko="{0}이(가) 열려 있습니다. {1}은(는) 따뜻하게 밀폐된 챔버에서 가장 잘 출력되며, 도어가 열려 있으면 챔버가 식어 수축 변형이나 레이어 갈라짐이 발생할 수 있습니다. 닫고 시작하거나 그래도 진행하세요."/>
