@@ -379,7 +379,6 @@ static MemoryInfo make_mem(size_t total_kb, size_t available_kb = 0) {
 }
 
 static constexpr size_t kKb = 1024;
-static constexpr size_t kMb = 1024 * 1024;
 static constexpr size_t kGbKb = 1024ULL * 1024; // 1GB in kKb
 
 TEST_CASE("is_low_ram_device is the 2GB-and-under tier", "[gcode]") {
