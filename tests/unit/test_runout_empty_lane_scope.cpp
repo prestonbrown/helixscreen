@@ -134,7 +134,7 @@ struct ScopedSnapmakerBackend {
     AmsBackendSnapmaker* backend = nullptr;
 
     ScopedSnapmakerBackend() {
-        state.init_subjects(false);
+        state.init_subjects(true);
         api = std::make_unique<MoonrakerAPIMock>(client, state);
         auto be = std::make_unique<AmsBackendSnapmaker>(api.get(), nullptr);
         backend = be.get();
@@ -365,7 +365,7 @@ TEST_CASE("has_real_runout: the head being fed runs dry mid-print though its lan
     ScopedSnapmakerBackend backend;
     auto& fsm = FilamentSensorManager::instance();
     setup_u1_printing_on_head_2(backend, fsm, /*pick_head_2=*/true);
-    get_printer_state().init_subjects(false);
+    get_printer_state().init_subjects(true);
     helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
 
     // Head 2's spool runs out: its toolhead switch drops, then its feeder
@@ -425,7 +425,7 @@ void setup_u1_started_into_head_2_runout(ScopedSnapmakerBackend& backend,
         feed_switch(backend, fsm, lane, true);
     }
     feed_switch(backend, fsm, 2, false);
-    get_printer_state().init_subjects(false);
+    get_printer_state().init_subjects(true);
 }
 
 } // namespace
@@ -533,7 +533,7 @@ TEST_CASE("has_real_runout: an empty lane that shares only the tool's number is 
     AmsState::instance().set_backend(std::make_unique<MultiExtruderLanesOneEmpty>());
     auto& fsm = FilamentSensorManager::instance();
     setup_four_lane_sensors(fsm);
-    get_printer_state().init_subjects(false);
+    get_printer_state().init_subjects(true);
     helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
     AmsBackend* be = AmsState::instance().get_backend();
     REQUIRE(be->get_current_tool() == 1);
@@ -589,7 +589,7 @@ TEST_CASE("has_real_runout: a mid-print load half does not read the loading lane
     AmsState::instance().set_backend(std::move(owned));
     auto& fsm = FilamentSensorManager::instance();
     setup_four_lane_sensors(fsm);
-    get_printer_state().init_subjects(false);
+    get_printer_state().init_subjects(true);
     helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
 
     SECTION("the loading lane's sensor empty before its filament arrives: no runout") {
@@ -616,7 +616,7 @@ TEST_CASE("has_real_runout: a mid-print load half does not read the loading lane
         idex->set_discovery(two_heads);
         idex->feed(json{{"toolhead", {{"extruder", "extruder"}}}});
         REQUIRE(idex->get_current_slot() == 0);
-        AmsState::instance().init_subjects(false);
+        AmsState::instance().init_subjects(true);
         AmsState::instance().set_backend(std::move(idex));
         AmsState::instance().sync_from_backend();
         fsm.update_from_status(make_sensor_status(1, false));
