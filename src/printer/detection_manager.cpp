@@ -116,8 +116,12 @@ void DetectionManager::refresh_levels() {
     if (!src) {
         return;
     }
+    // A level read before a later set_level(), or answered while one is out, is the
+    // printer's old value; the set's own answer settles that row.
+    const unsigned epochs[2] = {level_subjects_[0].epoch, level_subjects_[1].epoch};
     src->read_levels(lifetime_.bg_cb(
-        "DetectionManager::on_levels_read", [this](std::optional<DetectionSource::Levels> levels) {
+        "DetectionManager::on_levels_read",
+        [this, epochs](std::optional<DetectionSource::Levels> levels) {
             if (!levels || !availability_subject_ready_) {
                 return;
             }
@@ -125,7 +129,9 @@ void DetectionManager::refresh_levels() {
                                                                        levels->bed_clear};
             for (int i = 0; i < 2; ++i) {
                 lv_subject_set_int(&level_subjects_[i].available, reported[i] ? 1 : 0);
-                if (reported[i]) {
+                const bool settled =
+                    level_subjects_[i].pending_sets == 0 && level_subjects_[i].epoch == epochs[i];
+                if (reported[i] && settled) {
                     lv_subject_set_int(&level_subjects_[i].selected,
                                        *reported[i] == DetectionSource::Level::Low ? 1 : 0);
                 }
@@ -139,17 +145,28 @@ bool DetectionManager::set_level(DetectionSource::LevelFeature feature,
     if (!src || !availability_subject_ready_) {
         return false;
     }
-    lv_subject_t* subject = &level_subjects_[static_cast<int>(feature)].selected;
-    const int before = lv_subject_get_int(subject);
-    lv_subject_set_int(subject, level == DetectionSource::Level::Low ? 1 : 0);
-    src->set_level(feature, level,
-                   lifetime_.bg_cb("DetectionManager::on_level_set",
-                                   [subject, before](bool accepted, const std::string& refusal) {
-                                       if (!accepted) {
-                                           lv_subject_set_int(subject, before);
-                                           show_level_refusal(refusal);
-                                       }
-                                   }));
+    LevelSubjects& row = level_subjects_[static_cast<int>(feature)];
+    const int before = lv_subject_get_int(&row.selected);
+    const int wanted = level == DetectionSource::Level::Low ? 1 : 0;
+    lv_subject_set_int(&row.selected, wanted);
+    ++row.pending_sets;
+    ++row.epoch;
+    src->set_level(
+        feature, level,
+        lifetime_.bg_cb("DetectionManager::on_level_set",
+                        [this, &row, before, wanted](bool accepted, const std::string& refusal) {
+                            --row.pending_sets;
+                            ++row.epoch;
+                            if (accepted) {
+                                lv_subject_set_int(&row.selected, wanted);
+                                return;
+                            }
+                            lv_subject_set_int(&row.selected, before);
+                            show_level_refusal(refusal);
+                            // Another set may have been refused too: the printer's
+                            // own answer decides what the row ends on.
+                            refresh_levels();
+                        }));
     return true;
 }
 
@@ -503,6 +520,10 @@ void DetectionManager::reset_for_test() {
 }
 
 void DetectionManager::reset_printer_subjects() {
+    for (auto& f : level_subjects_) {
+        f.pending_sets = 0;
+        f.epoch = 0;
+    }
     if (availability_subject_ready_) {
         lv_subject_set_int(&bed_check_enabled_subject_, 1);
         lv_subject_set_int(&bed_check_switchable_subject_, 1);

@@ -198,6 +198,8 @@ class DetectionManager {
     struct LevelSubjects {
         helix::Subject available{};
         helix::Subject selected{};
+        int pending_sets = 0; ///< set_level() calls the printer has not answered
+        unsigned epoch = 0;   ///< bumped by every set_level() and by its answer
     };
     LevelSubjects level_subjects_[2];
 
