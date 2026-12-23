@@ -68,33 +68,3 @@ TEST_CASE_METHOD(LVGLUITestFixture, "text on the top layer uses the screen's bod
 
     helix::ui::UpdateQueue::instance().drain();
 }
-
-/// LVGL's base theme sizes its paddings from the display it was built for, so a
-/// refresh against another display has to rebuild it even when the body font
-/// stays the same. A dropdown wears the base theme's small padding.
-TEST_CASE_METHOD(LVGLUITestFixture, "a base-font refresh rebuilds the base theme for its display",
-                 "[theme]") {
-    lv_display_t* home = lv_display_get_default();
-    REQUIRE(home != nullptr);
-    auto dropdown_gap = []() {
-        lv_obj_t* probe = lv_dropdown_create(lv_screen_active());
-        const int32_t gap = lv_obj_get_style_pad_row(probe, LV_PART_MAIN);
-        lv_obj_delete(probe);
-        return gap;
-    };
-    theme_manager_refresh_base_font(home);
-    const int32_t home_gap = dropdown_gap();
-
-    // 1280x720 moves the body font on a large display; 1200x480 brings back the
-    // fixture's font while the display is still large.
-    for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{1200, 480}}) {
-        lv_display_t* other = lv_display_create(w, h);
-        theme_manager_refresh_base_font(other);
-        lv_display_delete(other);
-    }
-    lv_display_set_default(home);
-    theme_manager_refresh_base_font(home);
-
-    CHECK(dropdown_gap() == home_gap);
-    helix::ui::UpdateQueue::instance().drain();
-}

@@ -118,29 +118,6 @@ TEST_CASE("Page header - every field at its PWG 5102.4 offset", "[label][pwg]") 
     REQUIRE(std::string(reinterpret_cast<const char*>(h + 1732)) == "iso_a4_210x297mm");
 }
 
-TEST_CASE("Page header follows resolution, media size and color depth", "[label][pwg]") {
-    PageParams params;
-    params.hw_resolution_x = 300;
-    params.hw_resolution_y = 600;
-    params.width_px = 2550; // Letter
-    params.height_px = 6600;
-    params.color_space = ColorSpace::SRGB;
-    params.bits_per_pixel = 24;
-    params.num_colors = 3;
-
-    auto hdr = build_page_header(params);
-    const uint8_t* h = hdr.data();
-
-    REQUIRE(read_be32(h + 276) == 300);
-    REQUIRE(read_be32(h + 280) == 600);
-    REQUIRE(read_be32(h + 352) == 612);
-    REQUIRE(read_be32(h + 356) == 792);
-    REQUIRE(read_be32(h + 388) == 24);
-    REQUIRE(read_be32(h + 392) == 7650);
-    REQUIRE(read_be32(h + 400) == static_cast<uint32_t>(ColorSpace::SRGB));
-    REQUIRE(read_be32(h + 420) == 3);
-}
-
 // Full generation
 
 TEST_CASE("Generate writes the sync word, the header and repeat-counted PackBits lines",

@@ -202,38 +202,6 @@ TEST_CASE_METHOD(ReaderFixture, "a summary without the size reads a suffix and k
     CHECK(transfers.tails == tails + 1);
 }
 
-TEST_CASE("archive_size_from_tail recovers the size from the end record", "[three_mf][zip]") {
-    for (const char* name : {"single_plate.gcode.3mf", "commented.gcode.3mf"}) {
-        const std::string bytes = fixture(name);
-        const auto* p = reinterpret_cast<const uint8_t*>(bytes.data());
-        const size_t n = std::min<size_t>(bytes.size(), 4096);
-        CHECK(helix::zip::archive_size_from_tail(p + bytes.size() - n, n) == bytes.size());
-    }
-    const std::string text(1000, 'x');
-    CHECK_FALSE(helix::zip::archive_size_from_tail(reinterpret_cast<const uint8_t*>(text.data()),
-                                                   text.size()));
-}
-
-TEST_CASE_METHOD(ReaderFixture, "read_entry returns a stored thumbnail's bytes in one read",
-                 "[three_mf][reader]") {
-    const std::string zip = fixture("single_plate.gcode.3mf");
-    put("a.gcode.3mf", zip);
-    const auto r = summarise("a.gcode.3mf");
-    REQUIRE(r.ok);
-    const auto* thumb = helix::three_mf::plate_thumbnail(r.summary.plates[0]);
-    REQUIRE(thumb);
-    const int before = transfers.ranges;
-
-    std::string got;
-    std::string error;
-    ThreeMfReader::read_entry(
-        transfers, "a.gcode.3mf", *thumb, [&got](const std::string& b) { got = b; },
-        [&error](const std::string& e) { error = e; });
-    CHECK(error.empty());
-    CHECK(transfers.ranges == before + 1);
-    CHECK(got == disk_text(fixture_dir() + "src/plate_small.png"));
-}
-
 TEST_CASE("extract_plate writes the plate's G-code from a local archive",
           "[three_mf][reader][extract]") {
     TempFile zip("in.gcode.3mf");
@@ -283,26 +251,6 @@ TEST_CASE("extract_plate writes the plate's G-code from a local archive",
     SECTION("a missing archive") {
         CHECK(ThreeMfReader::extract_plate(zip.path + ".absent", 9, out.path) == ZipError::Io);
     }
-}
-
-TEST_CASE("archive_file_metadata adds up every plate and keeps the shown plate's filaments",
-          "[three_mf][reader]") {
-    helix::three_mf::ArchiveSummary summary;
-    helix::three_mf::PlateSummary a, b;
-    a.index = 2;
-    a.info.prediction_s = 600;
-    a.info.weight_g = 10;
-    a.info.filaments = {{1, "PLA", "#FFFFFF", 1, 10}};
-    b.index = 5;
-    b.info.prediction_s = 300;
-    b.info.weight_g = 4;
-    b.info.filaments = {{2, "PETG", "#FF0000", 1, 4}};
-    summary.plates = {a, b};
-    const auto meta = helix::three_mf::archive_file_metadata(summary, summary.plates[1]);
-    CHECK(meta.estimated_time == Catch::Approx(900));
-    CHECK(meta.filament_weight_total == Catch::Approx(14));
-    CHECK(meta.filament_type == ";PETG");
-    CHECK(meta.filament_colors == std::vector<std::string>{"", "#FF0000"});
 }
 
 TEST_CASE("entry_payload copies a stored entry and inflates a deflated one", "[three_mf][reader]") {

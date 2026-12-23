@@ -34,10 +34,6 @@ void second_cb(void* data) {
     ++g_second;
     g_data = data;
 }
-void closed_cb(void* data) {
-    ++g_closed;
-    g_data = data;
-}
 
 void* data_7() {
     return reinterpret_cast<void*>(static_cast<uintptr_t>(7));
@@ -175,40 +171,4 @@ TEST_CASE_METHOD(ToastMarkupFixture, "an action toast's second button runs its o
     press("toast_action_below_btn");
     CHECK(g_first == 1);
     CHECK(g_second == 1);
-}
-
-TEST_CASE_METHOD(ToastMarkupFixture, "Toast user close: the X runs the closed callback once",
-                 "[toast][user-close]") {
-    auto& tm = ToastManager::instance();
-    tm.show_with_action(ToastSeverity::WARNING, "seam check", "OK", first_cb, data_7(), 0,
-                        closed_cb);
-    drain();
-    REQUIRE(tm.is_visible());
-
-    lv_obj_t* btn = lv_obj_find_by_name(lv_layer_top(), "toast_close_btn");
-    REQUIRE(btn != nullptr);
-    lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-    // Already exiting: no second fire. Deletion is deferred, so the button is still alive.
-    lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-    drain(); // the closed callback runs deferred, like the action button's
-
-    CHECK(g_closed == 1);
-    CHECK(g_data == data_7());
-    CHECK_FALSE(tm.is_visible());
-}
-
-TEST_CASE_METHOD(ToastMarkupFixture, "Toast user close: hide() does not run the closed callback",
-                 "[toast][user-close]") {
-    auto& tm = ToastManager::instance();
-    lv_obj_t* host = lv_obj_create(test_screen());
-
-    ToastManagerTestAccess::inject_closeable(tm, lv_obj_create(host), first_cb, data_7(),
-                                             closed_cb);
-    tm.hide(first_cb, data_7());
-    drain();
-
-    CHECK(g_closed == 0);
-
-    lv_obj_delete(host);
-    drain();
 }

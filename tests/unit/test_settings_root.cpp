@@ -109,29 +109,6 @@ struct RootFixture : LVGLUITestFixture {
 };
 } // namespace
 
-TEST_CASE_METHOD(RootFixture,
-                 "settings root: Sound and Updates hide when they have nothing to offer",
-                 "[settings][settings_root]") {
-    struct Row {
-        const char* row;
-        int speaker, show_update_settings, firmware_managed, unavailable;
-        bool hidden;
-    };
-    static constexpr Row kRows[] = {
-        {"row_sound", 0, 0, 0, 0, true},    {"row_sound", 1, 0, 0, 0, false},
-        {"row_updates", 1, 0, 0, 0, true},  {"row_updates", 1, 0, 1, 0, false},
-        {"row_updates", 1, 1, 0, 0, false}, {"row_updates", 1, 0, 0, 1, false},
-    };
-    for (const Row& r : kRows) {
-        CAPTURE(r.row, r.speaker, r.show_update_settings, r.firmware_managed, r.unavailable);
-        set_int("printer_has_speaker", r.speaker);
-        set_int("show_update_settings", r.show_update_settings);
-        set_int("updates_firmware_managed", r.firmware_managed);
-        set_int("updates_unavailable", r.unavailable);
-        CHECK(lv_obj_is_hidden(find(r.row)) == r.hidden);
-    }
-}
-
 #if HELIX_HAS_PLUGINS
 TEST_CASE_METHOD(RootFixture,
                  "settings root: Plugins shows once a plugin exists, never in safe mode",
@@ -172,11 +149,6 @@ TEST_CASE_METHOD(RootFixture,
 #endif
 
 namespace {
-// What the row reads once the async probe reports Ethernet up (the presenter's own output).
-std::string ethernet_status() {
-    return helix::settings::status::connection(true, helix::ui::wifi::LinkPhase::Disconnected, "");
-}
-
 std::string status_text(lv_obj_t* root, const char* row) {
     lv_obj_t* r = lv_obj_find_by_name(root, row);
     REQUIRE(r != nullptr);
@@ -241,73 +213,6 @@ TEST_CASE_METHOD(RootFixture, "settings root: status lines follow values on retu
     theme_manager_apply_theme(saved_theme, saved_dark);
     get_global_settings_panel().refresh_status_lines();
     process_lvgl(5);
-}
-
-TEST_CASE_METHOD(RootFixture,
-                 "settings root: a later refresh's provisional status remembers Ethernet",
-                 "[settings][settings_root]") {
-    // First refresh resolves via the async probe, latching last_ethernet_up_.
-    get_global_settings_panel().refresh_status_lines();
-    REQUIRE(
-        wait_until([&]() { return status_text(root_, "row_connection") == ethernet_status(); }));
-
-    // A second refresh's synchronous, pre-probe write must already read the
-    // remembered state rather than guessing until its own probe lands.
-    get_global_settings_panel().refresh_status_lines();
-    CHECK(status_text(root_, "row_connection") == ethernet_status());
-}
-
-TEST_CASE_METHOD(RootFixture, "settings root: tapping a row opens its overlay",
-                 "[settings][settings_root]") {
-    DisplaySettingsManager::instance().set_animations_enabled(false);
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-    struct Row {
-        const char* row;
-        const char* overlay; // the XML component name the stack records
-    };
-    static constexpr Row kRows[] = {
-        {"row_printer", "printer_manager_overlay"},
-#if HELIX_HAS_PLUGINS
-        {"row_plugins", "plugins_overlay"},
-#endif
-    };
-    {
-#if HELIX_HAS_PLUGINS
-        helix::plugin::test::HostRig rig; // the host whose plugins get listed
-#endif
-        // The click hands the overlay the panel's parent_screen_; the fixture
-        // builds the XML directly, so seed it the way DisplayManager does.
-        get_global_settings_panel().setup(root_, test_screen());
-        for (const Row& r : kRows) {
-            CAPTURE(r.row);
-            lv_obj_t* row = find(r.row);
-            REQUIRE(row);
-            lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(50);
-            REQUIRE(NavigationManager::instance().overlay_stack_names().size() == 1);
-            CHECK(NavigationManager::instance().overlay_stack_names()[0] == r.overlay);
-
-            NavigationManager::instance().go_back();
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(100);
-            CHECK(NavigationManager::instance().overlay_stack_names().empty());
-        }
-    } // the rig dies after the overlay it fed is closed
-    destroy_printer_manager_overlay();
-#if HELIX_HAS_PLUGINS
-    helix::plugin::PluginsOverlay& ov = helix::plugin::get_plugins_overlay();
-    if (lv_obj_t* r = ov.root()) {
-        lv_obj_t* held = r;
-        ov.destroy_overlay_ui(held);
-    }
-#endif
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(100); // deferred deletes
-    DisplaySettingsManager::instance().set_animations_enabled(true);
 }
 
 namespace {

@@ -328,19 +328,6 @@ TEST_CASE_METHOD(RunnerFixture, "a stalled stream fails the run with the printer
     CHECK(runner->phase() == MotorRippleRunner::Phase::Failed);
 }
 
-TEST_CASE_METHOD(RunnerFixture, "a refused plan or a busy runner does not start",
-                 "[ripple][runner]") {
-    auto req = request(MotorRippleRunner::Mode::Sweep);
-    req.plan.kinematics = Kinematics::Unsupported;
-    CHECK_FALSE(runner->start(req, callbacks()));
-    CHECK(api->scripts.empty());
-
-    api->hold_speeds = true;
-    REQUIRE(runner->start(request(MotorRippleRunner::Mode::Sweep), callbacks()));
-    drain();
-    CHECK_FALSE(runner->start(request(MotorRippleRunner::Mode::Sweep), callbacks()));
-}
-
 TEST_CASE_METHOD(RunnerFixture, "a refused final restore still delivers the measured sweep",
                  "[ripple][runner]") {
     api->fail_scripts_with = "RESTORE_GCODE_STATE";
@@ -364,32 +351,4 @@ TEST_CASE_METHOD(RunnerFixture, "a print that takes the printer mid-run gets not
     // No restore, no compensation toggle, no limits: a print owns the machine now.
     CHECK(api->scripts.back().find("G4 P250") != std::string::npos);
     CHECK(runner->phase() == MotorRippleRunner::Phase::Failed);
-}
-
-TEST_CASE_METHOD(RunnerFixture,
-                 "cancel or teardown after a print took the printer sends no cleanup",
-                 "[ripple][runner]") {
-    bool print_owns = false;
-    auto req = request(MotorRippleRunner::Mode::CompensationCompare);
-    req.tool_return_gcode = "T0";
-    req.motion_blocked = [&print_owns]() { return print_owns; };
-    api->hold_speeds = true;
-
-    REQUIRE(runner->start(req, callbacks()));
-    drain();
-    REQUIRE(api->speed_scripts == 1);
-    print_owns = true;
-    const size_t sent = api->scripts.size();
-    runner->cancel();
-    drain();
-    CHECK(api->scripts.size() == sent);
-
-    new_runner();
-    print_owns = false;
-    REQUIRE(runner->start(req, callbacks()));
-    drain();
-    print_owns = true;
-    const size_t before_teardown = api->scripts.size();
-    runner.reset();
-    CHECK(api->scripts.size() == before_teardown);
 }

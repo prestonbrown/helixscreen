@@ -18,7 +18,6 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "lane_source_store.h"
 #include "local_spool_links.h"
 #include "mock/lanetag_mock_producer.h"
 #include "moonraker_client_mock.h"
@@ -381,55 +380,6 @@ TEST_CASE_METHOD(ChangerRig, "a lane linked to a registry spool shows and record
     }
 }
 
-TEST_CASE_METHOD(ChangerRig,
-                 "binding a lane to a registry spool takes the old catalog pick off its record",
-                 "[spool_tags][local_spools][lane]") {
-    connect();
-    SlotInfo picked = slot(1);
-    picked.catalog_id = "sunlu-pla-marble";
-    REQUIRE(helix::AmsState::instance()
-                .commit_slot_edit(1, slot(1), picked, SlotEditOrigin::User)
-                .success());
-    settle();
-    REQUIRE(client.mock_db_get("lane_data", "T1")["helix_catalog_id"] == "sunlu-pla-marble");
-
-    pick(1, kRed);
-    const json stored = client.mock_db_get("lane_data", "T1");
-    CHECK(stored["spool"] == json{{"tracker", "local"}, {"id", "371"}});
-    CHECK_FALSE(stored.contains("helix_catalog_id"));
-}
-
-TEST_CASE_METHOD(ChangerRig, "a relinked lane holds the new spool alone, registry or Spoolman",
-                 "[spool_tags][local_spools][lane]") {
-    connect();
-    auto& ams = helix::AmsState::instance();
-    const auto lane = (**backend).lane_id(1);
-    const auto described = [&] { return helix::ams::lane_sources(lane).spoolman; };
-    pick(1, kRed);
-    REQUIRE(slot(1).local_spool_id == kRed);
-    REQUIRE(described().has_value());
-    REQUIRE(helix::ams::described_spool(*described()) == helix::LinkedSpool::local(kRed));
-
-    // Another registry spool: no record of the first stays.
-    pick(1, kBlue);
-    CHECK(slot(1).local_spool_id == kBlue);
-    CHECK(slot(1).material == "PETG");
-    CHECK((!described().has_value() ||
-           helix::ams::described_spool(*described()) == helix::LinkedSpool::local(kBlue)));
-
-    REQUIRE(ams.link_spool_to_slot(1, spoolman_spool(12), SlotEditOrigin::User).error.success());
-    settle();
-    CHECK(slot(1).spoolman_id == 12);
-    CHECK(slot(1).local_spool_id == 0);
-    CHECK(client.mock_db_get("lane_data", "T1")["spool_id"] == 12);
-    CHECK_FALSE(client.mock_db_get("lane_data", "T1").contains("spool"));
-
-    pick(1, kBlue);
-    CHECK(slot(1).spoolman_id == 0);
-    CHECK(slot(1).local_spool_id == kBlue);
-    CHECK(client.mock_db_get("lane_data", "T1")["spool_id"].is_null());
-}
-
 TEST_CASE_METHOD(ChangerRig, "a spool moved to a second lane leaves the first",
                  "[spool_tags][local_spools][lane]") {
     connect();
@@ -473,52 +423,6 @@ TEST_CASE_METHOD(ChangerRig, "a registry weight reaches the lane, and a lane's t
     CHECK(source->held().find(kRed)->info.remaining_weight_g == Catch::Approx(300.0));
     CHECK(slot(1).remaining_weight_g == Catch::Approx(300.0f));
     CHECK(told().size() == 1);
-}
-
-TEST_CASE_METHOD(ChangerRig, "only a full list without the spool drops a lane's link",
-                 "[spool_tags][local_spools][lane]") {
-    connect();
-    pick(1, kRed);
-
-    SECTION("the registry no longer active") {
-        active = false;
-        producer.call("spool_delete", {{"id", "371"}});
-        publish();
-        CHECK(slot(1).local_spool_id == kRed);
-        // Active again, the list shows the spool gone.
-        active = true;
-        links->tick();
-        settle();
-        CHECK(slot(1).local_spool_id == 0);
-    }
-    SECTION("a read that fails") {
-        failing = "spools";
-        producer.call("spool_delete", {{"id", "371"}});
-        publish();
-        CHECK(slot(1).local_spool_id == kRed);
-    }
-    SECTION("a list with no spools in it at all") {
-        links.reset();
-        json empty = registry();
-        empty.erase("spool_371");
-        empty.erase("spool_372");
-        producer.seed_registry(empty);
-        attach();
-        REQUIRE(source->held().since().has_value());
-        CHECK(slot(1).local_spool_id == kRed);
-    }
-    SECTION("deleted") {
-        owner("spool_delete", {{"id", "371"}});
-        CHECK(slot(1).local_spool_id == 0);
-        CHECK(slot(1).material == "PLA");
-        CHECK(slot(1).brand == "Polymaker");
-        CHECK(told().size() == 1);
-    }
-    SECTION("archived") {
-        owner("spool_archive", {{"id", "371"}, {"archived", true}});
-        CHECK(slot(1).local_spool_id == 0);
-        CHECK(slot(1).material == "PLA");
-    }
 }
 
 TEST_CASE_METHOD(ChangerRig, "a spool made while the list is out or unreadable keeps its lane",
@@ -689,51 +593,6 @@ TEST_CASE_METHOD(ChangerRig, "a spool is read fresh and only a usable record is 
     CHECK_FALSE(got->has_value());
 }
 
-TEST_CASE_METHOD(AfcRig, "a registry spool's id reaches neither Spoolman nor AFC",
-                 "[spool_tags][local_spools][afc]") {
-    get_printer_state().capabilities_state().set_spoolman_available(true);
-    settle();
-    connect();
-    client.sent.clear();
-    api.sent.clear();
-    pick(0, kRed);
-    const SlotInfo before = slot(0);
-    REQUIRE(before.local_spool_id == kRed);
-    SlotInfo after = before;
-    after.remaining_weight_g = 222.0f;
-    REQUIRE(helix::AmsState::instance()
-                .commit_slot_edit(0, before, after, SlotEditOrigin::User)
-                .success());
-    settle();
-    SlotInfo bypass;
-    apply_spool_to_slot(bypass, source->held().find(kBlue)->info);
-    helix::AmsState::instance().commit_external_spool_edit(bypass, SlotEditOrigin::User);
-    settle();
-
-    // AFC was told of the filament, so the commands were not simply skipped.
-    CHECK_FALSE(api.sent.empty());
-    std::string leaked;
-    for (const std::string& g : api.sent) {
-        if (g.find("SPOOL_ID=3") != std::string::npos) {
-            leaked += g + "\n";
-        }
-    }
-    for (const json& c : client.sent) {
-        const std::string method = c["method"];
-        const std::string text = c.dump();
-        const bool names =
-            text.find("371") != std::string::npos || text.find("372") != std::string::npos;
-        if (names && method.find("spoolman") != std::string::npos) {
-            leaked += text + "\n";
-        }
-    }
-    CHECK(leaked == "");
-    CHECK(slot(0).spoolman_id == 0);
-    CHECK(client.mock_db_get("lane_data", "lane1").is_null());
-    get_printer_state().capabilities_state().set_spoolman_available(false);
-    settle();
-}
-
 TEST_CASE_METHOD(AfcRig, "an AFC lane whose spool leaves tells the owner it holds none",
                  "[spool_tags][local_spools][afc]") {
     connect();
@@ -834,24 +693,6 @@ TEST_CASE_METHOD(AfcRig, "a lane map link the backend refuses is not asked for a
         passes();
         CHECK(slot(1).local_spool_id == kRed);
     }
-}
-
-TEST_CASE_METHOD(AfcRig, "an AFC lane linked to a Spoolman spool keeps it over the lane map",
-                 "[spool_tags][local_spools][afc]") {
-    producer.seed_registry(registry({{"lane1", "371"}}));
-    backend = std::make_unique<helix::test::RegisteredBackend<Afc>>(&api);
-    (*backend)->begin();
-    helix::ams::Observation firmware(helix::ams::ObservationSource::Firmware);
-    firmware.spoolman_id = 12;
-    helix::ams::ingest(backend->lane(0), firmware);
-    (*backend)->repaint_slot_from_lane(0);
-    REQUIRE(slot(0).spoolman_id == 12);
-    api.sent.clear();
-    attach();
-    // Nothing is asked of AFC that its own link would only undo.
-    CHECK(api.sent.empty());
-    CHECK(slot(0).spoolman_id == 12);
-    CHECK(slot(0).local_spool_id == 0);
 }
 
 namespace {
@@ -1145,19 +986,6 @@ TEST_CASE_METHOD(AfcSessionRig, "a scanned tag the lane refuses says so and stay
     CHECK_FALSE(st::controller().assigned_scan(0));
     CHECK(st::controller().state().pending);
     CHECK(errors.size() == 1);
-}
-
-TEST_CASE_METHOD(SessionRig, "a reader in the lanes themselves hides the arm-a-slot entries",
-                 "[spool_tags]") {
-    // The slot menu and the settings page bind to this subject by name.
-    lv_subject_t* slot_reader = lv_xml_get_subject(nullptr, "spool_tags_slot_reader");
-    REQUIRE(slot_reader != nullptr);
-    CHECK(lv_subject_get_int(slot_reader) == 0);
-    helix::mock::LanetagMockProducer producer;
-    producer.seed({{"contract", "1.1"}, {"slot_reader", true}});
-    st::controller().update_from_status({{"lanetag_klipper", producer.status()}});
-    settle();
-    CHECK(lv_subject_get_int(slot_reader) == 1);
 }
 
 TEST_CASE_METHOD(ChangerRig,

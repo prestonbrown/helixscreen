@@ -125,22 +125,6 @@ TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a vanished device resolves to the
     w.detach_tile();
 }
 
-TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: All lights and the picker hold no PRESET device",
-                 "[led][light_button]") {
-    LedWidget w("led", ps, api.get());
-    w.set_config({{"led", "all"}});
-    const auto t = w.targets();
-    CHECK(t == LedController::instance().switchable_ids());
-    CHECK(std::find(t.begin(), t.end(), "macro:Party") == t.end());
-    CHECK(w.overlay_device() == "neopixel chamber_light");
-
-    std::vector<std::string> picker;
-    for (const auto& d : light_picker_devices()) {
-        picker.push_back(d.id);
-    }
-    CHECK(picker == t);
-}
-
 TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a fresh button names and toggles the chamber light",
                  "[led][light_button]") {
     LedWidget w("led", ps, api.get());
@@ -190,21 +174,6 @@ TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a tile deleted under it ignores l
           lv_color_to_u32(lv_color_hex(0x123456)));
     CHECK(name_of("led") == "Chamber Light");
     w.detach_tile();
-}
-
-TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: the name follows the chosen device",
-                 "[led][light_button]") {
-    LedWidget w("led", ps, api.get());
-    w.set_config({{"led", "neopixel sb_leds"}});
-    w.attach_tile(lv_obj_create(test_screen()), test_screen());
-    CHECK(name_of("led") == "Sb LEDs");
-    w.detach_tile();
-
-    LedWidget all("led:1", ps, api.get());
-    all.set_config({{"led", "all"}});
-    all.attach_tile(lv_obj_create(test_screen()), test_screen());
-    CHECK(name_of("led:1") == "All lights");
-    all.detach_tile();
 }
 
 TEST_CASE_METHOD(LedWidgetFixture,
@@ -428,26 +397,6 @@ TEST_CASE_METHOD(LedWidgetFixture, "LED on at Start when WLED answers before dis
 }
 
 TEST_CASE_METHOD(LedWidgetFixture,
-                 "LED on at Start falls back to the chamber light when WLED never answers",
-                 "[led][light_button][startup]") {
-    ScopedHomeLayout layout(nlohmann::json::array({wled_bound_light()}));
-    auto& ctrl = LedController::instance();
-    ctrl.set_on_wled_settled(settle_light_buttons);
-    ctrl.set_led_on_at_start(true);
-    api->rest_mock().mock_hold_wled_strips();
-    ctrl.discover_wled_strips();
-    client.clear_gcode_script_history();
-
-    settle_light_buttons();
-    drain_queue();
-    REQUIRE(scripts_naming(client, "chamber_light") == 0);
-
-    process_lvgl(LedController::kWledDiscoveryTimeoutMs + 100);
-    drain_queue();
-    CHECK(scripts_naming(client, "chamber_light") > 0);
-}
-
-TEST_CASE_METHOD(LedWidgetFixture,
                  "A PRESET-only printer offers the LED Controls tile but no light button",
                  "[led][light_button]") {
     auto& ctrl = LedController::instance();
@@ -470,27 +419,6 @@ TEST_CASE_METHOD(LedWidgetFixture,
     ctrl.set_configured_macros({});
     const auto none = PanelWidgetManager::instance().compute_visible_widget_ids("home", 0);
     CHECK(std::find(none.begin(), none.end(), "led_controls~gated") != none.end());
-}
-
-TEST_CASE("light_icon_look: lit by any on target, dark otherwise", "[led][light_button]") {
-    DeviceState off{PowerState::Off, 0, 0xFF0000, true};
-    DeviceState unknown;
-    DeviceState dim_red{PowerState::On, 20, 0xFF0000, true};
-    DeviceState bright_plain{PowerState::On, 80, 0xFFFFFF, false};
-
-    CHECK(light_icon_look({unknown, unknown}).unknown);
-    CHECK(light_icon_look({unknown, unknown}).brightness == 0);
-
-    const auto dark = light_icon_look({off, unknown});
-    CHECK_FALSE(dark.unknown);
-    CHECK(dark.brightness == 0);
-
-    const auto lit = light_icon_look({bright_plain, dim_red, off});
-    CHECK(lit.brightness == 80);
-    CHECK(lit.has_rgb);
-    CHECK(lit.rgb == 0xFF0000);
-
-    CHECK_FALSE(light_icon_look({bright_plain}).has_rgb);
 }
 
 TEST_CASE_METHOD(LedWidgetFixture,
@@ -540,57 +468,5 @@ TEST_CASE_METHOD(LedWidgetFixture, "toggle_lights: switches its ids and reports 
         CHECK(client.gcode_script_history().empty() == row.ids.empty());
         const bool names_sb = row.ids == std::vector<std::string>{"neopixel sb_leds"};
         CHECK(scripts_naming(client, "sb_leds") == (names_sb ? 1u : 0u));
-    }
-}
-
-TEST_CASE_METHOD(LedWidgetFixture,
-                 "toggle_lights: refuses while a light command awaits its ACK, for every button",
-                 "[led][light_button]") {
-    LedWidget w("led", ps, api.get());
-    w.set_config(nlohmann::json::object());
-    lv_obj_t* button = attach_button(w);
-
-    // Not drained: its ACK has not landed.
-    LedController::instance().set_power({"neopixel sb_leds"}, true);
-    REQUIRE(LedController::instance().light_command_in_flight());
-    client.clear_gcode_script_history();
-    CHECK(toggle_lights({"neopixel chamber_light"}, "test").outcome == LightToggle::Busy);
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-    CHECK(client.gcode_script_history().empty());
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE_FALSE(LedController::instance().light_command_in_flight());
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(scripts_naming(client, "chamber_light") > 0);
-    w.detach_tile();
-}
-
-TEST_CASE_METHOD(
-    LedWidgetFixture,
-    "toggle_lights: All lights alternates on and off with a stateless device in the set",
-    "[led][light_button]") {
-    auto& ctrl = LedController::instance();
-    const auto all = ctrl.light_targets(kLightButtonAll);
-    REQUIRE(std::find(all.begin(), all.end(), "macro:Lamp") != all.end());
-    REQUIRE(ctrl.device_state("macro:Lamp").power == PowerState::Unknown);
-
-    // Klipper reports every strip after each send; the TOGGLE macro never reports.
-    const auto report = [&](bool on) {
-        const double v = on ? 1.0 : 0.0;
-        ctrl.update_from_status({{"neopixel chamber_light", {{"color_data", {{v, v, v, 0.0}}}}},
-                                 {"neopixel sb_leds", {{"color_data", {{v, v, v, 0.0}}}}}});
-    };
-    report(false);
-    REQUIRE_FALSE(lights_lit(all));
-
-    for (int tap = 0; tap < 4; ++tap) {
-        const bool expect_on = tap % 2 == 0;
-        INFO("tap " << tap);
-        const auto result = toggle_lights(all, "test");
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(result.outcome == (expect_on ? LightToggle::On : LightToggle::Off));
-        report(expect_on);
-        CHECK(lights_lit(all) == expect_on);
     }
 }

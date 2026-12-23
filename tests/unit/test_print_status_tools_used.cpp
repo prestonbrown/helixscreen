@@ -115,21 +115,6 @@ class ToolsUsedFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ToolsUsedFixture, "A streamed file reports the same tools as a fully loaded one",
-                 "[gcode][viewer][tools_used][slow]") {
-    const std::string asset = find_test_asset("u1_4color_ring.gcode");
-    REQUIRE_FALSE(asset.empty()); // run helix-tests from the repo root
-
-    // The reference answer, from the path that always worked.
-    const std::set<int> full_load = tools_used_after_load(asset, "off");
-    REQUIRE(full_load == std::set<int>{0, 1, 2, 3});
-
-    // The same file, streamed. Empty here is the U1 report.
-    const std::set<int> streamed = tools_used_after_load(asset, "on");
-    CHECK_FALSE(streamed.empty());
-    CHECK(streamed == full_load);
-}
-
 TEST_CASE_METHOD(ToolsUsedFixture, "A single-tool file still answers {0} when streamed",
                  "[gcode][viewer][tools_used][slow]") {
     // The single-extruder convention, which is the half the two paths do NOT

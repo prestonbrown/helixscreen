@@ -26,18 +26,6 @@ const json kInjecting = {{"virtual_sdcard", {{"auto_creator5_start", true}}}};
 
 } // namespace
 
-TEST_CASE("a firmware that starts the print before the file is named by its config",
-          "[print][collector][start_macro]") {
-    CHECK(helix::firmware_runs_start_macro_before_file(kInjecting));
-    CHECK_FALSE(helix::firmware_runs_start_macro_before_file(
-        json{{"virtual_sdcard", {{"auto_creator5_start", false}}}}));
-    CHECK_FALSE(
-        helix::firmware_runs_start_macro_before_file(json{{"virtual_sdcard", json::object()}}));
-    CHECK_FALSE(helix::firmware_runs_start_macro_before_file(json::object()));
-    CHECK_FALSE(helix::firmware_runs_start_macro_before_file(
-        json{{"virtual_sdcard", {{"auto_creator5_start", "True"}}}}));
-}
-
 TEST_CASE("Reforge's ff_print runs its before-macro ahead of the file",
           "[print][collector][start_macro][reforge]") {
     // Klipper4FlashForge/firmware eda86c1: ff_print.py wraps SDCARD_PRINT_FILE

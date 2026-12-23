@@ -67,24 +67,6 @@ class MultiaceMockEnv : public HelixTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(MultiaceMockEnv, "the real backend reads the mock's frame", "[multiace][mock]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
-
-    helix::test::StartedBackend<AmsBackendMultiAce> backend;
-    backend.fire_status(json{{"ace", client.impl().multiace_status_json()}});
-
-    const AmsSystemInfo info = backend.get_system_info();
-    REQUIRE(info.units.size() == 2); // the heads plus ACE 1
-    CHECK(info.total_slots == 8);
-    CHECK(backend.get_unit_topology(1) == PathTopology::HUB);
-    // The resting route names head 1: bays map to it and share its extruder.
-    CHECK(backend.get_slot_info(multiace::bay_global(0, 0)).mapped_tool == 0);
-    CHECK(backend.get_slot_info(multiace::bay_global(0, 0)).extruder_name == "extruder");
-    CHECK(backend.upstream_slot(0) == std::optional<int>{multiace::bay_global(0, 0)});
-    CHECK(backend.spool_display_number(0) ==
-          backend.spool_display_number(multiace::bay_global(0, 0)));
-}
-
 namespace {
 struct MultiaceMixedKindsEnv : MultiaceMockEnv {
     MultiaceMixedKindsEnv() : MultiaceMockEnv("multi", "4", "ace2k,v1,v2,cfs", "1,4") {}

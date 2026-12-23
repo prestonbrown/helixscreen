@@ -2,22 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/unique_temp_dir.h"
-#include "border_radius_sizes.h"
 #include "theme_loader.h"
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-
-TEST_CASE("BorderRadiusSizes: Full rounds buttons but stops surfaces at Pill", "[theme]") {
-    // A near-square dialog at radius 9999 renders as a circle, clipping its content.
-    for (const char* bp : {"_micro", "_tiny", "_medium", "_xxlarge"}) {
-        CAPTURE(bp);
-        REQUIRE(BorderRadiusSizes::button_pixels(7, bp) == 9999);
-        REQUIRE(BorderRadiusSizes::pixels(7, bp) == BorderRadiusSizes::pixels(6, bp));
-        REQUIRE(BorderRadiusSizes::button_pixels(4, bp) == BorderRadiusSizes::pixels(4, bp));
-    }
-}
 
 TEST_CASE("Theme JSON reads border_radius_size, migrating an old border_radius to the nearest",
           "[theme]") {

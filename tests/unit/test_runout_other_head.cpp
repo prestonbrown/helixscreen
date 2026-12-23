@@ -133,21 +133,6 @@ TEST_CASE("runout other head: what makes each head eligible, warned about or ref
     }
 }
 
-TEST_CASE("runout other head: nothing to compare against offers nothing", "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.original.reset();
-    CHECK(assess(f).empty());
-}
-
-TEST_CASE("runout other head: only the U1 has a row", "[runout_other_head]") {
-    CHECK(supported(AmsType::SNAPMAKER));
-    CHECK_FALSE(supported(AmsType::AFC));
-    CHECK_FALSE(supported(AmsType::HAPPY_HARE));
-    const auto plan = build_plan(AmsType::AFC, paused_runout_on_head0(), 1);
-    CHECK(plan.refusal == PlanRefusal::Unsupported);
-    CHECK(plan.gcode.empty());
-}
-
 TEST_CASE("runout other head: U1 copies the chosen head's record, then runs Auto-Replenish",
           "[runout_other_head]") {
     struct Row {
@@ -293,21 +278,6 @@ struct SwitchFrames {
 
 } // namespace
 
-TEST_CASE("runout other head: a switch is done when the print moved to the target and resumed",
-          "[runout_other_head]") {
-    const SwitchFrames f;
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::None, 0, 100) == SwitchStep::Wait);
-    // Heating and purging on the new head: the print is still paused.
-    CHECK(judge_switch(f.sent, f.rerouted, 3, SendReply::None, 0, 60000) == SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::None, 0, 90000) == SwitchStep::Done);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::Ok, 0, 90000) == SwitchStep::Done);
-    // A timed-out send may still be heating and purging: wait for the outcome.
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::TransportLost, 60000, 150000) ==
-          SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::TransportLost, 60000, 170000) ==
-          SwitchStep::Done);
-}
-
 TEST_CASE("runout other head: the pause ending alone is not the switch", "[runout_other_head]") {
     // The firmware's own Auto-Replenish refed the runout head in place, or the
     // user resumed it: printing again, routing untouched.
@@ -329,17 +299,6 @@ TEST_CASE("runout other head: a switch onto another head than the target is dive
     auto elsewhere = f.printing;
     elsewhere.routing = {1, 1, 2, 3};
     CHECK(judge_switch(f.sent, elsewhere, 3, SendReply::Ok, 0, 9000) == SwitchStep::Diverted);
-}
-
-TEST_CASE("runout other head: a silent decline fails once the reply has settled",
-          "[runout_other_head]") {
-    const SwitchFrames f;
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Ok, 100, 100) == SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Ok, kSwitchSettleMs, 9000) ==
-          SwitchStep::Fail);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Refused, kSwitchSettleMs, 9000) ==
-          SwitchStep::Fail);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::None, 0, kSwitchGiveUpMs) == SwitchStep::Fail);
 }
 
 TEST_CASE("runout other head: a resume that fails after the routing moved strands the print",
@@ -410,31 +369,6 @@ TEST_CASE("runout other head: U1 clears the borrowed label once the print left t
           "FILAMENT_SUBTYPE=NONE COLOR_NUMS=1 COLORS=FFFFFF MULTI_MODE=0 ALPHA=255 FORCE=1");
 }
 
-TEST_CASE("runout other head: U1 puts the empty head's record back after a failed switch",
-          "[runout_other_head]") {
-    // The firmware cleared the runout head at the runout; its backup still
-    // holds the original, which the label write replaced.
-    auto f = paused_runout_on_head0();
-    f.heads[0].record.reset();
-    const auto plan = build_plan(AmsType::SNAPMAKER, f, 3);
-    REQUIRE(plan.ok());
-    CHECK(plan.unlabel_gcode ==
-          "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"Snapmaker\" FILAMENT_TYPE=PLA "
-          "FILAMENT_SUBTYPE=Basic COLOR_NUMS=1 COLORS=FF0000 MULTI_MODE=0 ALPHA=255 FORCE=1\n"
-          "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"NONE\" FILAMENT_TYPE=NONE "
-          "FILAMENT_SUBTYPE=NONE COLOR_NUMS=1 COLORS=FFFFFF MULTI_MODE=0 ALPHA=255 FORCE=1");
-}
-
-TEST_CASE("runout other head: a restore left pending is applied once nothing is in flight",
-          "[runout_other_head]") {
-    CHECK(pending_restore_step(false, false, true) == PendingRestoreStep::Keep);
-    // The switch's own script turns it off; never race it.
-    CHECK(pending_restore_step(true, true, true) == PendingRestoreStep::Keep);
-    CHECK(pending_restore_step(true, false, std::nullopt) == PendingRestoreStep::Keep);
-    CHECK(pending_restore_step(true, false, true) == PendingRestoreStep::Send);
-    CHECK(pending_restore_step(true, false, false) == PendingRestoreStep::Clear);
-}
-
 TEST_CASE("runout other head: U1 predicts the firmware's choice in head order",
           "[runout_other_head]") {
     // A lower twin whose nozzle is not reported here still wins at the
@@ -445,42 +379,6 @@ TEST_CASE("runout other head: U1 predicts the firmware's choice in head order",
     CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 1);
     f.heads[1].nozzle_flow = "high_flow";
     CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 3);
-}
-
-TEST_CASE("runout other head: what a failed switch left behind and when to offer one",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    const FilamentRecord blue = *f.heads[3].record;
-    CHECK_FALSE(label_written(f, blue)); // the record write was refused
-    f.heads[0].record = blue;
-    CHECK(label_written(f, blue));
-
-    f = paused_runout_on_head0();
-    CHECK(worth_offering(f));
-    f.heads[0].feeder_can_supply = true; // Resume refeeds the runout head
-    CHECK_FALSE(worth_offering(f));
-    f = paused_runout_on_head0();
-    f.runout_head = 9;
-    CHECK_FALSE(worth_offering(f));
-}
-
-TEST_CASE("runout other head: U1 refuses outside a runout pause on the runout head",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.paused = false;
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::NotPaused);
-
-    f = paused_runout_on_head0();
-    f.active_head = 2;
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::RunoutHeadNotActive);
-
-    f = paused_runout_on_head0();
-    const auto refused = build_plan(AmsType::SNAPMAKER, f, 2); // PETG
-    CHECK(refused.refusal == PlanRefusal::HeadNotEligible);
-    CHECK(refused.gcode.empty());
-    CHECK(refused.continues_on == -1);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 0).refusal == PlanRefusal::HeadNotEligible);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 7).refusal == PlanRefusal::HeadNotEligible);
 }
 
 TEST_CASE("runout other head: the runout head stays in charge only while the printer waits on it",

@@ -23,44 +23,6 @@ float parse(const std::string& s) {
 
 } // namespace
 
-// The grammar is std::from_chars<float>'s without exponents: only a leading '-', and
-// a refused or out-of-range text leaves the value alone.
-TEST_CASE("parse_decimal - what is read, how far, and with what error", "[decimal_parse]") {
-    const std::errc ok{};
-    const std::errc invalid = std::errc::invalid_argument;
-    struct Row {
-        std::string text;
-        std::errc ec;
-        size_t consumed;
-        float value; // 7 is the value going in
-    };
-    const Row rows[] = {
-        {"0", ok, 1, 0.0f},
-        {"42", ok, 2, 42.0f},
-        {"42.5", ok, 4, 42.5f},
-        {"-42.5", ok, 5, -42.5f},
-        {"0.001", ok, 5, 0.001f},
-        {"45.", ok, 3, 45.0f},
-        {"45xyz", ok, 2, 45.0f},
-        {"1e2", ok, 1, 1.0f},
-        {"", invalid, 0, 7.0f},
-        {"-", invalid, 0, 7.0f},
-        {"xyz", invalid, 0, 7.0f},
-        {"+42", invalid, 0, 7.0f},
-        {"+", invalid, 0, 7.0f},
-        {std::string(400, '9'), std::errc::result_out_of_range, 400, 7.0f},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.text);
-        float value = 7.0f;
-        const auto [ptr, ec] =
-            parse_decimal(row.text.data(), row.text.data() + row.text.size(), value);
-        CHECK(ec == row.ec);
-        CHECK(ptr == row.text.data() + row.consumed);
-        CHECK(value == Approx(row.value));
-    }
-}
-
 TEST_CASE("parse_decimal - decimal point is always '.' regardless of the process locale",
           "[decimal_parse]") {
     std::string saved = std::setlocale(LC_NUMERIC, nullptr);

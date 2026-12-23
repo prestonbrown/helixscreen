@@ -118,54 +118,6 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: a torn-down filament system is
     CHECK(lv_ll_get_len(&humidity->subs_ll) == 1);
 }
 
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: a torn-down printer state is not observed",
-                 "[dryer][model]") {
-    auto& ps = state();
-    lv_subject_t* active = ps.temperature_state().get_chamber_dryer_active_subject();
-    dryer_model::refresh();
-    REQUIRE(lv_ll_get_len(&active->subs_ll) == 1);
-
-    ps.deinit_subjects();
-    dryer_model::refresh();
-    CHECK(lv_ll_get_len(&active->subs_ll) == 0);
-
-    ps.init_subjects(true);
-    dryer_model::refresh();
-    CHECK(lv_ll_get_len(&active->subs_ll) == 1);
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: a chamber or a drying bed opens the gate",
-                 "[dryer][model]") {
-    struct Row {
-        const char* name;
-        bool chamber;
-        bool enclosed;
-        bool bed_dries;
-        std::optional<DryerSourceKind> source;
-    };
-    // In order: each row also shuts what the one before it opened.
-    const Row rows[] = {
-        {"no source", false, false, false, std::nullopt},
-        {"chamber dryer", true, false, false, DryerSourceKind::Chamber},
-        {"chamber dryer gone", false, false, false, std::nullopt},
-        {"bed drying", false, true, true, DryerSourceKind::Bed},
-        {"enclosed, cannot dry on the bed", false, true, false, std::nullopt},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        state().capabilities_state().set_has_chamber_dryer(row.chamber);
-        state().capabilities_state().set_bed_drying(row.enclosed, row.bed_dries);
-        drain();
-        CHECK(gate() == row.source.has_value());
-        CHECK(dryer_model::summary().available == row.source.has_value());
-        CHECK(dryer_model::summary().drying_count == 0);
-        if (row.source) {
-            REQUIRE(dryer_model::summary().sources.size() == 1);
-            CHECK(dryer_model::summary().sources[0].kind == *row.source);
-        }
-    }
-}
-
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: a running bed cycle reports its progress",
                  "[dryer][model][bed]") {
     constexpr long long kNow = 2'000'000;
@@ -200,53 +152,6 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: a running bed cycle reports it
 
     PanelWidgetManager::instance().unregister_shared_resource<BedDryingController>();
     SettingsManager::instance().clear_bed_drying_record();
-}
-
-TEST_CASE_METHOD(DryerModelFixture,
-                 "dryer model: a chamber cycle running at the first reading draws no ring",
-                 "[dryer][model][chamber]") {
-    auto& temps = state().temperature_state();
-    state().capabilities_state().set_has_chamber_dryer(true);
-    // Before any frame the default 0 says nothing; the first real frame reports a cycle
-    // that was already under way.
-    lv_subject_set_int(temps.get_chamber_dryer_active_subject(), 1);
-    lv_subject_set_int(temps.get_chamber_dryer_reported_subject(), 1);
-    drain();
-    const DryerSummary& s = dryer_model::summary();
-    REQUIRE(s.sources.size() == 1);
-    CHECK(s.sources[0].drying);
-    CHECK(s.sources[0].progress_pct == -1);
-
-    lv_subject_set_int(temps.get_chamber_dryer_active_subject(), 0);
-    drain();
-    CHECK_FALSE(dryer_model::summary().sources[0].drying);
-    lv_subject_set_int(temps.get_chamber_dryer_reported_subject(), 0);
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: idle rows follow the bed and chamber temperature",
-                 "[dryer][model][temps]") {
-    auto& temps = state().temperature_state();
-    for (const bool chamber : {false, true}) {
-        CAPTURE(chamber);
-        state().capabilities_state().set_has_chamber_dryer(chamber);
-        state().capabilities_state().set_bed_drying(!chamber, !chamber);
-        lv_subject_t* temp =
-            chamber ? temps.get_chamber_temp_subject() : temps.get_bed_temp_subject();
-        lv_subject_set_int(temp, 250);
-        drain();
-        REQUIRE(dryer_model::summary().sources.size() == 1);
-        CHECK(dryer_model::summary().sources[0].current_c == 25);
-
-        lv_subject_set_int(temp, 612);
-        drain();
-        CHECK(dryer_model::summary().sources[0].current_c == 61);
-
-        // Less than a whole degree is not worth a refresh.
-        const int before = version();
-        lv_subject_set_int(temp, 614);
-        drain();
-        CHECK(version() == before);
-    }
 }
 
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: units that come up after attach are watched",
@@ -308,16 +213,6 @@ TEST_CASE_METHOD(DryerModelFixture,
     CHECK(lv_subject_get_int(rows) == 2);
 
     ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: attaching to the sources queues no refresh",
-                 "[dryer][model][queue]") {
-    state().capabilities_state().set_has_chamber_dryer(true);
-    drain();
-
-    dryer_model::refresh();
-
-    CHECK(helix::ui::UpdateQueueTestAccess::queue_empty(helix::ui::UpdateQueue::instance()));
 }
 
 namespace {

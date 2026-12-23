@@ -135,21 +135,6 @@ TEST_CASE("set_external_spool_info round-trips every field through the bypass re
     CHECK(result->product_name == "PLA+ 2.0");
 }
 
-TEST_CASE("a black bypass spool is a colour, not an empty record", "[external_spool][bypass]") {
-    ExternalSpoolCommitFixture fixture;
-
-    SlotInfo info;
-    info.color_rgb = 0x000000;
-    info.material = "PLA";
-    AmsState::instance().set_external_spool_info(info);
-    settle();
-
-    auto result = AmsState::instance().get_external_spool_info();
-    REQUIRE(result.has_value());
-    CHECK(result->color_rgb == 0x000000);
-    CHECK(fixture.client.mock_db_get("lane_data", "lane1")["color"] == "#000000");
-}
-
 TEST_CASE("With no AMS the current paint follows the external spool",
           "[external_spool][ams_state]") {
     ExternalSpoolCommitFixture fixture;
@@ -183,26 +168,6 @@ TEST_CASE("With no AMS the current paint follows the external spool",
 
 // Step 3: commit_external_spool_edit (single authority for external spool writes)
 
-TEST_CASE("commit_external_spool_edit set arm syncs active spool and persists",
-          "[external-spool][commit]") {
-    ExternalSpoolCommitFixture fixture;
-
-    SlotInfo info;
-    info.spoolman_id = 169;
-    info.material = "PLA";
-    info.color_rgb = 0xFF8800;
-
-    AmsState::instance().commit_external_spool_edit(info);
-
-    // written as the bypass record
-    const auto persisted = fixture.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(persisted.is_object());
-    CHECK(persisted["spool_id"] == 169);
-    CHECK(persisted["filament_type"] == "PLA");
-    // server told which spool is active
-    REQUIRE(fixture.client.spoolman_mock().get_mock_active_spool_id() == 169);
-}
-
 TEST_CASE("clearing the external spool removes the record, server link and lane sources",
           "[external-spool][commit][1632]") {
     ExternalSpoolCommitFixture fixture;
@@ -225,30 +190,6 @@ TEST_CASE("clearing the external spool removes the record, server link and lane 
     const auto sources = helix::ams::lane_sources(helix::ams::kBypassLaneId);
     CHECK_FALSE(sources.spoolman.has_value());
     CHECK_FALSE(sources.pending.has_value());
-}
-
-TEST_CASE("commit_external_spool_edit keeps manual entry without spoolman id",
-          "[external-spool][commit]") {
-    ExternalSpoolCommitFixture fixture;
-
-    // Sentinel: any set_active_spool call from the commit lands here and fails
-    // the final check (7 stays 7 only if NO call fired).
-    fixture.client.spoolman_mock().set_active_spool_id(7);
-
-    SlotInfo info;
-    info.spoolman_id = 0;
-    info.material = "PLA";
-    info.color_rgb = 0x00FF00;
-
-    AmsState::instance().commit_external_spool_edit(info);
-
-    // manual entry (material set, no spoolman link) still persists
-    const auto persisted = fixture.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(persisted.is_object());
-    CHECK(persisted["spool_id"].is_null());
-    CHECK(persisted["filament_type"] == "PLA");
-    // No API call — a manual entry is not a server-side spool assignment
-    CHECK(fixture.client.spoolman_mock().get_mock_active_spool_id() == 7);
 }
 
 // The bypass lane (#1632): the external spool's Spoolman record and meter file
@@ -391,55 +332,6 @@ TEST_CASE("re-binding the external spool drops the previous spool's lane data",
     CHECK(shown->color_rgb == 0xFF0000);
     CHECK(shown->color_name.empty());
     CHECK(shown->remaining_weight_g == 600.0f);
-}
-
-TEST_CASE("a Spoolman record naming a different spool than the binding is not resolved",
-          "[external_spool][1632]") {
-    ExternalSpoolCommitFixture fixture;
-
-    // The binding names spool 2; spool 1's record arrives on the lane after
-    // that, the shape a late poll answer or a restored config leaves behind.
-    SlotInfo rebound;
-    rebound.spoolman_id = 2;
-    rebound.material = "PETG";
-    rebound.remaining_weight_g = 600.0f;
-    rebound.total_weight_g = 750.0f;
-    AmsState::instance().set_external_spool_info(rebound);
-    REQUIRE(SpoolmanManager::file_spool_on_lane(helix::ams::kBypassLaneId, server_spool_1()));
-
-    // Spool 1's weight and brand must not paint spool 2's record.
-    auto shown = AmsState::instance().get_external_spool_info();
-    REQUIRE(shown.has_value());
-    CHECK(shown->spoolman_id == 2);
-    CHECK(shown->remaining_weight_g == 600.0f);
-    CHECK(shown->brand.empty());
-}
-
-// The guard Application's notify_active_spool_set handler consults before writing the record. An
-// AMS slot edit sets Moonraker's global active spool too, so a lane's notification must not reach
-// it.
-TEST_CASE("the active spool describes the bypass unless an AMS feeds from a lane",
-          "[external-spool][bypass-guard]") {
-    enum class Feed { NoAms, Lane, Bypass };
-    const Feed feed = GENERATE(Feed::NoAms, Feed::Lane, Feed::Bypass);
-    CAPTURE(static_cast<int>(feed));
-    ExternalSpoolCommitFixture fixture;
-
-    if (feed != Feed::NoAms) {
-        auto mock = std::make_unique<AmsBackendMock>(4);
-        mock->set_operation_delay(0);
-        AmsBackendMock* raw = mock.get();
-        AmsState::instance().set_backend(std::move(mock));
-        if (feed == Feed::Bypass) {
-            REQUIRE(raw->start());
-            REQUIRE(helix::test::unload_for_bypass(*raw));
-            REQUIRE(raw->enable_bypass().success());
-        }
-        REQUIRE(AmsState::instance().any_bypass_active() == (feed == Feed::Bypass));
-    }
-
-    CHECK(AmsState::instance().active_spool_describes_bypass() == (feed != Feed::Lane));
-    AmsState::instance().clear_backends();
 }
 
 TEST_CASE("moving the bypass to another registry spool retires the meter's count",

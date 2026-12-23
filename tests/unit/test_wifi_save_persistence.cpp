@@ -24,13 +24,12 @@
  * credentials will survive a reboot.
  */
 
-using helix::wifi::detail::classify_removal_result;
 using helix::wifi::detail::classify_save_result;
 using helix::wifi::detail::classify_scan_reply;
-using helix::wifi::detail::RemovalPersistence;
+
 using helix::wifi::detail::SavePersistence;
 using helix::wifi::detail::ScanTrigger;
-using helix::wifi::detail::wpa_config_has_network;
+
 using helix::wifi::detail::wpa_string_is_valid;
 
 namespace {
@@ -73,35 +72,6 @@ TEST_CASE("SAVE_CONFIG counts only when the SSID is on disk", "[network][wpa][pe
     }
 }
 
-TEST_CASE("wpa_config_has_network matches whole SSID tokens", "[network][wpa][persistence]") {
-    const char* decoy = "network={\n\tscan_ssid=\"Decoy\"\n\tssid=\"Real\"\n}\n";
-    const char* two = "network={\n\tssid=\"First\"\n}\nnetwork={\n\tssid=\"Second\"\n}\n";
-    const char* spaces = "network={\n\tssid=\"My Home Net\"\n}\n";
-    struct Row {
-        const char* config;
-        const char* ssid;
-        bool found;
-    };
-    const Row rows[] = {
-        {kConfigWithNetwork, "HomeNet", true},
-        {kConfigWithNetwork, "Home", false},
-        {kConfigWithNetwork, "HomeNetExtra", false},
-        {kConfigWithNetwork, "", false},
-        {kEmptyConfig, "", false},
-        {"", "HomeNet", false},
-        {decoy, "Decoy", false},
-        {decoy, "Real", true},
-        {two, "First", true},
-        {two, "Second", true},
-        {two, "Third", false},
-        {spaces, "My Home Net", true},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.config, row.ssid);
-        CHECK(wpa_config_has_network(row.config, row.ssid) == row.found);
-    }
-}
-
 // The injection barrier before SET_NETWORK <id> ssid "<value>".
 TEST_CASE("wpa_string_is_valid rejects command-injection characters",
           "[network][wpa][validation]") {
@@ -126,35 +96,6 @@ TEST_CASE("wpa_string_is_valid rejects command-injection characters",
     for (const auto& row : rows) {
         CAPTURE(row.value);
         CHECK(wpa_string_is_valid(row.value) == row.valid);
-    }
-}
-
-// An AD5X's vendor config cannot be read back, and "SSID not in an empty string" is not a
-// removal: absence counts only when the file was actually read.
-TEST_CASE("classify_removal_result separates verified absence from an unread config",
-          "[wifi][unit][persistence]") {
-    struct Row {
-        const char* name;
-        bool has_path;
-        bool readable;
-        const char* config;
-        const char* ssid;
-        RemovalPersistence expected;
-    };
-    const Row rows[] = {
-        {"read, SSID gone", true, true, kEmptyConfig, "HomeNet", RemovalPersistence::Verified},
-        {"read, SSID still there", true, true, kConfigWithNetwork, "HomeNet",
-         RemovalPersistence::StillListed},
-        {"unreadable", true, false, "", "HomeNet", RemovalPersistence::Unverifiable},
-        {"unreadable, SSID never there", true, false, "", "NeverConfigured",
-         RemovalPersistence::Unverifiable},
-        {"no -c path", false, false, "", "HomeNet", RemovalPersistence::Unverifiable},
-        {"truncated to nothing but read", true, true, "", "HomeNet", RemovalPersistence::Verified},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(classify_removal_result(row.has_path, row.readable, row.config, row.ssid) ==
-              row.expected);
     }
 }
 

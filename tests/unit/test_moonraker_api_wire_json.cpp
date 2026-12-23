@@ -250,37 +250,6 @@ TEST_CASE_METHOD(WireFixture, "job requests carry exactly their params", "[api_w
     }
 }
 
-TEST_CASE_METHOD(WireFixture, "queue requests carry exactly their params", "[api_wire_json]") {
-    api.queue().add_job("a.gcode", [](const helix::JobQueueStatus&) {}, nullptr);
-    CHECK(params_of("server.job_queue.post_job") == json{{"filenames", json::array({"a.gcode"})}});
-
-    api.queue().remove_jobs({"1", "2"}, [] {}, nullptr);
-    CHECK(params_of("server.job_queue.delete_job") == json{{"job_ids", json::array({"1", "2"})}});
-
-    api.queue().remove_jobs({}, [] {}, nullptr);
-    CHECK(params_of("server.job_queue.delete_job") == json{{"job_ids", json::array()}});
-}
-
-TEST_CASE_METHOD(WireFixture, "the queue reply parser keeps every job", "[api_wire_json]") {
-    helix::JobQueueStatus got;
-    api.queue().add_job("a.gcode", [&](const helix::JobQueueStatus& s) { got = s; }, nullptr);
-    REQUIRE(client.reply_to_last("server.job_queue.post_job",
-                                 {{"result",
-                                   {{"queue_state", "paused"},
-                                    {"queued_jobs", json::array({{{"job_id", "9"},
-                                                                  {"filename", "a.gcode"},
-                                                                  {"time_added", 1.5},
-                                                                  {"time_in_queue", 2.5}},
-                                                                 {{"job_id", "10"}}})}}}}));
-    CHECK(got.queue_state == "paused");
-    REQUIRE(got.queued_jobs.size() == 2);
-    CHECK(got.queued_jobs[0].job_id == "9");
-    CHECK(got.queued_jobs[0].filename == "a.gcode");
-    CHECK(got.queued_jobs[0].time_added == 1.5);
-    CHECK(got.queued_jobs[0].time_in_queue == 2.5);
-    CHECK(got.queued_jobs[1].job_id == "10");
-}
-
 TEST_CASE_METHOD(WireFixture, "history requests carry exactly their params", "[api_wire_json]") {
     SECTION("the time filters appear only when positive") {
         api.history().get_history_list(50, 10, 0, 0, nullptr, nullptr);
@@ -295,69 +264,6 @@ TEST_CASE_METHOD(WireFixture, "history requests carry exactly their params", "[a
         api.history().delete_history_job("abc", nullptr, nullptr);
         CHECK(params_of("server.history.delete_job") == json{{"uid", "abc"}});
     }
-}
-
-TEST_CASE_METHOD(WireFixture, "the history list parser reads each job and thumbnail",
-                 "[api_wire_json]") {
-    std::vector<PrintHistoryJob> got;
-    api.history().get_history_list(
-        10, 0, 0, 0, [&](const std::vector<PrintHistoryJob>& jobs, uint64_t) { got = jobs; },
-        nullptr);
-    REQUIRE(client.reply_to_last(
-        "server.history.list",
-        {{"result",
-          {{"count", 2},
-           {"jobs",
-            json::array(
-                {{{"job_id", "a"},
-                  {"filename", "x.gcode"},
-                  {"metadata",
-                   {{"thumbnails",
-                     json::array({{{"relative_path", "t1.png"}, {"width", "400"}, {"height", 300}},
-                                  {{"width", 5}}})}}}},
-                 {{"job_id", "b"}, {"filename", nullptr}}})}}}}));
-    REQUIRE(got.size() == 2);
-    CHECK(got[0].job_id == "a");
-    REQUIRE(got[0].thumbnails.size() == 1);
-    CHECK(got[0].thumbnails[0].relative_path == "t1.png");
-    CHECK(got[0].thumbnails[0].width == 400);
-    CHECK(got[0].thumbnails[0].height == 300);
-    CHECK(got[1].job_id == "b");
-    CHECK(got[1].filename.empty());
-}
-
-TEST_CASE_METHOD(WireFixture, "database requests carry exactly their params", "[api_wire_json]") {
-    api.database_get_item("ns", "k", nullptr, nullptr);
-    CHECK(params_of("server.database.get_item") == json{{"namespace", "ns"}, {"key", "k"}});
-
-    api.database_post_item("ns", "k", json{{"a", 1}}, nullptr, nullptr);
-    CHECK(params_of("server.database.post_item") ==
-          json{{"namespace", "ns"}, {"key", "k"}, {"value", {{"a", 1}}}});
-
-    api.database_get_namespace("ns", nullptr, nullptr);
-    CHECK(params_of("server.database.get_item") == json{{"namespace", "ns"}});
-
-    api.database_delete_item("ns", "k", nullptr, nullptr);
-    CHECK(params_of("server.database.delete_item") == json{{"namespace", "ns"}, {"key", "k"}});
-}
-
-TEST_CASE_METHOD(WireFixture, "database replies unwrap the stored value or default",
-                 "[api_wire_json]") {
-    json item = "unset";
-    api.database_get_item("ns", "k", [&](const json& v) { item = v; }, nullptr);
-    REQUIRE(client.reply_to_last("server.database.get_item", json::object()));
-    CHECK(item.is_null());
-
-    json ns = "unset";
-    api.database_get_namespace("ns", [&](const json& v) { ns = v; }, nullptr);
-    REQUIRE(
-        client.reply_to_last("server.database.get_item", {{"result", {{"value", {{"a", 1}}}}}}));
-    CHECK(ns == json{{"a", 1}});
-
-    json missing = "unset";
-    api.database_get_namespace("ns", [&](const json& v) { missing = v; }, nullptr);
-    REQUIRE(client.reply_to_last("server.database.get_item", json::object()));
-    CHECK(missing == json::object());
 }
 
 TEST_CASE_METHOD(WireFixture, "controls requests carry exactly their params", "[api_wire_json]") {

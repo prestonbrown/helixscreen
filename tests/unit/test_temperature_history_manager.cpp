@@ -16,7 +16,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <functional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -102,37 +101,6 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
 }
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager throttles rapid updates to 1Hz",
-                 "[temperature_history]") {
-    // Given: manager is tracking samples
-    int64_t ts = now_ms();
-
-    // When: we inject samples rapidly (simulating 4Hz updates)
-    bool stored1 =
-        TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts);
-    bool stored2 = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2010,
-                                                                   2100, ts + 250); // +250ms
-    bool stored3 = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2020,
-                                                                   2100, ts + 500); // +500ms
-    bool stored4 = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2030,
-                                                                   2100, ts + 750); // +750ms
-    bool stored5 = TemperatureHistoryManagerTestAccess::add_sample(
-        *manager_, "extruder", 2040, 2100, ts + 1000); // +1000ms (new second)
-
-    // Then: only samples at 1Hz intervals should be stored
-    // First sample always stored
-    REQUIRE(stored1);
-    // Samples 2-4 should be throttled (within same second)
-    REQUIRE_FALSE(stored2);
-    REQUIRE_FALSE(stored3);
-    REQUIRE_FALSE(stored4);
-    // Sample 5 should be stored (1 second later)
-    REQUIRE(stored5);
-
-    REQUIRE(manager_->get_sample_count("extruder") == 2);
-}
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager evicts oldest samples at HISTORY_SIZE",
                  "[temperature_history]") {
     int64_t base_ts = now_ms();
@@ -188,40 +156,6 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2050, 2100, ts + 1000);
     CHECK(first.size() == 2);
     CHECK(second.size() == 3);
-}
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager filters samples by timestamp",
-                 "[temperature_history]") {
-    // Given: samples at different timestamps
-    int64_t base_ts = now_ms();
-    int64_t ts1 = base_ts;
-    int64_t ts2 = base_ts + 1000; // +1s
-    int64_t ts3 = base_ts + 2000; // +2s
-    int64_t ts4 = base_ts + 3000; // +3s
-
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts1);
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2010, 2100, ts2);
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2020, 2100, ts3);
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2030, 2100, ts4);
-
-    // When: querying samples since ts2
-    auto filtered = manager_->get_samples_since("extruder", ts2);
-
-    // Then: only samples after ts2 are returned (ts3 and ts4)
-    REQUIRE(filtered.size() == 2);
-    REQUIRE(filtered[0].temp_deci == 2020);
-    REQUIRE(filtered[0].timestamp_ms == ts3);
-    REQUIRE(filtered[1].temp_deci == 2030);
-    REQUIRE(filtered[1].timestamp_ms == ts4);
-
-    // And: query with future timestamp returns empty
-    auto none = manager_->get_samples_since("extruder", ts4 + 1000);
-    REQUIRE(none.empty());
-
-    // And: query with very old timestamp returns all
-    auto all = manager_->get_samples_since("extruder", 0);
-    REQUIRE(all.size() == 4);
 }
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,

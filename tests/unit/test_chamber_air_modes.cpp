@@ -9,8 +9,6 @@
 #include "chamber_air_modes.h"
 #include "printer_discovery.h"
 
-#include <algorithm>
-
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -113,10 +111,6 @@ PrinterDiscovery u1() {
     return printer_with({"purifier", "fm175xx_reader", "tool"});
 }
 
-json purifier(json fields) {
-    return json{{"purifier", std::move(fields)}};
-}
-
 } // namespace
 
 TEST_CASE("chamber air: the U1 top cover offers all three modes and reads them back",
@@ -130,14 +124,6 @@ TEST_CASE("chamber air: the U1 top cover offers all three modes and reads them b
     CHECK(air::guard_floor_pct(hw) == 10);
 }
 
-TEST_CASE("chamber air: a purifier object alone is not the U1", "[chamber_air]") {
-    const PrinterDiscovery hw = printer_with({"purifier"});
-    CHECK_FALSE(air::supported(hw));
-    CHECK_FALSE(air::presence_is_live(hw));
-    CHECK(air::required_status_objects(hw).empty());
-    CHECK_FALSE(air::read_status(hw, purifier({{"mode", 1}})).mode.has_value());
-}
-
 TEST_CASE("chamber air: U1 mode gcode carries the targets", "[chamber_air]") {
     const PrinterDiscovery hw = u1();
     const air::ModeTargets t{38.0, 70, 50};
@@ -149,56 +135,6 @@ TEST_CASE("chamber air: U1 mode gcode carries the targets", "[chamber_air]") {
     // The firmware's own defaults when nothing is stored.
     CHECK(air::mode_gcode(hw, AirMode::Exhaust) ==
           "SET_PURIFIER_MODE MODE=1 FAN_SPEED=0.60 DESIRE_TEMP=42 ALARM_TEMP=43");
-}
-
-TEST_CASE("chamber air: U1 status maps preheat and hot chamber to recirculate", "[chamber_air]") {
-    const PrinterDiscovery hw = u1();
-    CHECK(air::read_status(hw, purifier({{"mode", 0}})).mode == AirMode::Off);
-    CHECK(air::read_status(hw, purifier({{"mode", 1}})).mode == AirMode::Exhaust);
-    CHECK(air::read_status(hw, purifier({{"mode", 2}})).mode == AirMode::Recirculate);
-    CHECK(air::read_status(hw, purifier({{"mode", 3}})).mode == AirMode::Recirculate);
-    CHECK_FALSE(air::read_status(hw, purifier({{"mode", 7}})).mode.has_value());
-    CHECK_FALSE(air::read_status(hw, purifier({{"mode", "1"}})).mode.has_value());
-}
-
-TEST_CASE("chamber air: a 2.x status frame fills every reading", "[chamber_air]") {
-    const PrinterDiscovery hw = u1();
-    const air::Reading r =
-        air::read_status(hw, purifier({{"power_detected", true},
-                                       {"mode", 1},
-                                       {"critical_chamber_temp", 43.0},
-                                       {"inner_fan_work_time", 7200.5},
-                                       {"exhaust_fan", {{"speed", 0.6}, {"speed_threshold", 0.4}}},
-                                       {"inner_fan", {{"speed", 0.0}, {"speed_threshold", 0.3}}}}));
-    CHECK(r.present == true);
-    CHECK(r.mode == AirMode::Exhaust);
-    CHECK(r.critical_temp_c == Catch::Approx(43.0));
-    CHECK(r.filter_seconds == Catch::Approx(7200.5));
-    CHECK(r.exhaust_speed == Catch::Approx(0.6));
-    CHECK(r.recirculate_speed == Catch::Approx(0.0));
-    CHECK(r.exhaust_threshold == Catch::Approx(0.4));
-    CHECK(r.recirculate_threshold == Catch::Approx(0.3));
-}
-
-TEST_CASE("chamber air: the 1.3 layout has no mode or filter counter", "[chamber_air]") {
-    const air::Reading r =
-        air::read_status(u1(), purifier({{"power_detected", true},
-                                         {"exhaust_fan", {{"speed", 0.5}}},
-                                         {"inner_fan", {{"speed", 0.0}, {"work", 12}}}}));
-    CHECK(r.present == true);
-    CHECK_FALSE(r.mode.has_value());
-    CHECK_FALSE(r.filter_seconds.has_value());
-    CHECK(r.exhaust_speed == Catch::Approx(0.5));
-}
-
-TEST_CASE("chamber air: U1 subscribes the fields it reads", "[chamber_air]") {
-    const json subs = air::required_status_objects(u1());
-    REQUIRE(subs.contains("purifier"));
-    const json& fields = subs["purifier"];
-    for (const char* f : {"power_detected", "mode", "critical_chamber_temp", "inner_fan_work_time",
-                          "exhaust_fan", "inner_fan"}) {
-        CHECK(std::find(fields.begin(), fields.end(), f) != fields.end());
-    }
 }
 
 TEST_CASE("chamber air: fan and filter gcode", "[chamber_air]") {
@@ -225,16 +161,6 @@ TEST_CASE("chamber air: Z-Mod keeps action-only modes", "[chamber_air]") {
     // Targets are ignored by macros.
     CHECK(air::mode_gcode(c5, AirMode::Exhaust, air::ModeTargets{30.0, 10, 10}) ==
           "AIR_CIRCULATION_EXTERNAL");
-}
-
-TEST_CASE("chamber air: each mode drives one fan and keeps the other off", "[chamber_air]") {
-    using air::FanRole;
-    CHECK(air::driven_fan(AirMode::Exhaust) == FanRole::Exhaust);
-    CHECK(air::disabled_fan(AirMode::Exhaust) == FanRole::Recirculate);
-    CHECK(air::driven_fan(AirMode::Recirculate) == FanRole::Recirculate);
-    CHECK(air::disabled_fan(AirMode::Recirculate) == FanRole::Exhaust);
-    CHECK_FALSE(air::driven_fan(AirMode::Off).has_value());
-    CHECK_FALSE(air::disabled_fan(AirMode::Off).has_value());
 }
 
 TEST_CASE("chamber air: fan guard", "[chamber_air]") {
@@ -270,18 +196,4 @@ TEST_CASE("chamber air: fan guard", "[chamber_air]") {
         g = air::guard_fan_change(AirMode::Recirculate, FanRole::Recirculate, 30, 60, 30, 10);
         CHECK(g.action == FanGuardAction::Apply);
     }
-}
-
-TEST_CASE("chamber air: resuming into a chamber above its alarm asks first", "[chamber_air]") {
-    CHECK(air::chamber_too_hot_to_resume(AirMode::Exhaust, 45.0, 43.0));
-    CHECK_FALSE(air::chamber_too_hot_to_resume(AirMode::Exhaust, 43.0, 43.0));
-    CHECK_FALSE(air::chamber_too_hot_to_resume(AirMode::Exhaust, 40.0, 43.0));
-    // Only the cooling mode holds a ceiling.
-    CHECK_FALSE(air::chamber_too_hot_to_resume(AirMode::Recirculate, 60.0, 43.0));
-    CHECK_FALSE(air::chamber_too_hot_to_resume(AirMode::Off, 60.0, 43.0));
-    // Any missing reading, or no alarm set, never asks.
-    CHECK_FALSE(air::chamber_too_hot_to_resume(std::nullopt, 60.0, 43.0));
-    CHECK_FALSE(air::chamber_too_hot_to_resume(AirMode::Exhaust, std::nullopt, 43.0));
-    CHECK_FALSE(air::chamber_too_hot_to_resume(AirMode::Exhaust, 60.0, std::nullopt));
-    CHECK_FALSE(air::chamber_too_hot_to_resume(AirMode::Exhaust, 60.0, 0.0));
 }

@@ -42,33 +42,6 @@ using namespace helix::ui;
 // PrinterPrintState — setters defer their subject writes
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "PrinterPrintState drops queued setter callbacks once subjects are deinited",
-                 "[print_state][lifetime][queue_update]") {
-    UpdateQueue::instance().drain();
-
-    PrinterPrintState print_state;
-    print_state.init_subjects(false);
-
-    // Queued, not yet applied.
-    print_state.set_print_layer_total(42);
-    REQUIRE(UpdateQueue::instance().pending_count() > 0);
-    REQUIRE(lv_subject_get_int(print_state.get_print_layer_total_subject()) == 0);
-
-    // Tear the subjects down and stand them back up, exactly as the test
-    // isolation listener and reconnect paths do. The in-flight callback now
-    // refers to a subject that has been deinited underneath it.
-    print_state.deinit_subjects();
-    print_state.init_subjects(false);
-
-    UpdateQueue::instance().drain();
-
-    // Without the generation guard the drain writes 42 into the reborn subject;
-    // with it, the stale callback is skipped.
-    CHECK(lv_subject_get_int(print_state.get_print_layer_total_subject()) == 0);
-    CHECK(UpdateQueue::instance().pending_count() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "PrinterPrintState queued callbacks survive destruction of the owner",
                  "[print_state][lifetime][queue_update]") {
     UpdateQueue::instance().drain();

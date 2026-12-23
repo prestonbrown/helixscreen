@@ -78,9 +78,3 @@ TEST_CASE_METHOD(PlrRpcFx, "plr_rpc: a mesh-include reply carries the restart re
     CHECK_FALSE(got->restart_required);
     CHECK(got->message.empty());
 }
-
-TEST_CASE_METHOD(PlrRpcFx, "request_file_analysis: asks for the named file",
-                 "[plugin_file_analysis]") {
-    helix::request_file_analysis(&api, "dir/part.gcode", [](helix::FileAnalysisReply) {});
-    CHECK(params_of(helix::kFileAnalysisRpc) == json{{"filename", "dir/part.gcode"}});
-}

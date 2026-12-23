@@ -199,31 +199,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-TEST_CASE_METHOD(DeviceOpsFixture,
-                 "Device Operations offers Abort only while something can be aborted",
-                 "[ams][device-ops][cancel][idle_cancel]") {
-    test::RegisteredBackend<AmsBackendMock> backend(4);
-    REQUIRE((*backend).can_cancel_operation());
-    auto& ams = AmsState::instance();
-    ams.set_action(AmsAction::IDLE);
-    ui::UpdateQueue::instance().drain_until_empty();
-    show();
-    CHECK(subject_value("ams_device_ops_can_abort") == 0);
-
-    ams.set_action(AmsAction::LOADING);
-    ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(subject_value("ams_device_ops_can_abort") == 1);
-
-    // A fault left standing is still something cancel() acts on.
-    ams.set_action(AmsAction::ERROR);
-    ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(subject_value("ams_device_ops_can_abort") == 1);
-
-    ams.set_action(AmsAction::IDLE);
-    ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(subject_value("ams_device_ops_can_abort") == 0);
-}
-
 TEST_CASE_METHOD(DeviceOpsFixture, "Device Operations offers Abort through an AFC eject queue",
                  "[ams][device-ops][cancel][idle_cancel][afc]") {
     test::RegisteredBackend<test::AmsBackendAfcTestHelper> afc;

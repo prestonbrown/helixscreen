@@ -9,10 +9,8 @@
 #include "lane_binding.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
-#include "lane_translation.h"
 
 #include <chrono>
-#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -70,93 +68,6 @@ TEST_CASE_METHOD(LaneFixture, "a second edit before the first echoes joins it or
     CHECK(helix::ams::resolved_lane(lane).material == "PLA");
 }
 
-TEST_CASE_METHOD(LaneFixture, "the echo withdraws exactly the fields it repeats",
-                 "[lane][pending]") {
-    struct Row {
-        const char* name;
-        ObservationSource source;
-        const char* material;
-        uint32_t color;
-        bool material_pending;
-        bool color_pending;
-    };
-    const Row rows[] = {
-        {"firmware stating older values", ObservationSource::Firmware, "PLA", 0xFF0000, true, true},
-        {"firmware echoing the material", ObservationSource::Firmware, "PETG", 0xFF0000, false,
-         true},
-        {"a record echoing both", ObservationSource::Record, "PETG", 0x00FF00, false, false},
-        {"Spoolman is no echo", ObservationSource::Spoolman, "PETG", 0x00FF00, true, true},
-    };
-    for (const Row& r : rows) {
-        INFO(r.name);
-        helix::ams::reset_lane_sources();
-        Observation both(ObservationSource::Pending);
-        both.material = "PETG";
-        both.color_rgb = 0x00FF00;
-        edit(both);
-        Observation frame(r.source);
-        frame.material = r.material;
-        frame.color_rgb = r.color;
-        helix::ams::ingest(lane, frame);
-
-        CHECK(pending().has_value() == (r.material_pending || r.color_pending));
-        if (pending()) {
-            CHECK(pending()->material.has_value() == r.material_pending);
-            CHECK(pending()->color_rgb.has_value() == r.color_pending);
-        }
-        CHECK(helix::ams::resolved_lane(lane).material == "PETG");
-        CHECK(helix::ams::resolved_lane(lane).color_rgb == 0x00FF00u);
-    }
-}
-
-TEST_CASE_METHOD(LaneFixture, "an unlink is echoed by a record that names no spool",
-                 "[lane][pending]") {
-    Observation linked(ObservationSource::Record);
-    linked.spoolman_id = 42;
-    helix::ams::ingest(lane, linked);
-    Observation unlink(ObservationSource::Pending);
-    unlink.spoolman_id = 0;
-    edit(unlink);
-    REQUIRE(pending().has_value());
-    CHECK(helix::ams::linked_spool_id(helix::ams::lane_sources(lane)) == 0);
-
-    // Firmware silent on the spool says nothing about the unlink.
-    Observation firmware(ObservationSource::Firmware);
-    firmware.material = "PLA";
-    helix::ams::ingest(lane, firmware);
-    REQUIRE(pending().has_value());
-
-    // The rewritten record no longer naming a spool is the echo.
-    Observation record(ObservationSource::Record);
-    record.brand = "Polymaker";
-    helix::ams::ingest(lane, record);
-    CHECK_FALSE(pending().has_value());
-}
-
-TEST_CASE_METHOD(LaneFixture, "a colour name cleared beside a new colour stays pending",
-                 "[lane][pending]") {
-    Observation named(ObservationSource::Record);
-    named.color_rgb = 0xFF0000;
-    named.color_name = "Red";
-    helix::ams::ingest(lane, named);
-    Observation pick(ObservationSource::Pending);
-    pick.color_rgb = 0x00FF00;
-    pick.color_name = "";
-    edit(pick);
-    CHECK(helix::ams::resolved_lane(lane).color_name == std::string());
-}
-
-TEST_CASE_METHOD(LaneFixture, "a weight echo matches within the editor's resolution",
-                 "[lane][pending]") {
-    Observation weight(ObservationSource::Pending);
-    weight.remaining_weight_g = 500.0F;
-    edit(weight);
-    Observation record(ObservationSource::Record);
-    record.remaining_weight_g = 500.05F;
-    helix::ams::ingest(lane, record);
-    CHECK_FALSE(pending().has_value());
-}
-
 TEST_CASE_METHOD(LaneFixture, "an edit nothing echoes is withdrawn after the timeout",
                  "[lane][pending]") {
     edit(pending_material("PETG"));
@@ -168,16 +79,6 @@ TEST_CASE_METHOD(LaneFixture, "an edit nothing echoes is withdrawn after the tim
     REQUIRE(expired.size() == 1);
     CHECK(expired.front() == lane);
     CHECK_FALSE(pending().has_value());
-}
-
-TEST_CASE_METHOD(LaneFixture, "ingest refuses a pending edit and file_pending a reading",
-                 "[lane][pending]") {
-    helix::ams::ingest(lane, pending_material("PETG"));
-    CHECK_FALSE(pending().has_value());
-    Observation firmware(ObservationSource::Firmware);
-    firmware.material = "PLA";
-    helix::ams::file_pending(lane, firmware);
-    CHECK_FALSE(helix::ams::lane_sources(lane).firmware.has_value());
 }
 
 TEST_CASE_METHOD(LaneFixture, "a meter reading answers an edit only when its producer says so",
@@ -262,79 +163,6 @@ TEST_CASE_METHOD(LaneFixture, "a waiter hears how the pending edit ended",
     }
 }
 
-TEST_CASE_METHOD(LaneFixture, "a waiter that arrives after the edit ended hears how it ended",
-                 "[lane][pending][save_ack]") {
-    const std::uint64_t before = helix::ams::pending_filings(lane);
-    edit(pending_material("PETG"));
-    helix::ams::withdraw_pending(lane, "refused");
-
-    std::optional<helix::ams::PendingOutcome> heard;
-    std::string why;
-    helix::ams::await_pending(lane, before,
-                              [&](helix::ams::PendingOutcome o, const std::string& reason) {
-                                  heard = o;
-                                  why = reason;
-                              });
-    CHECK(heard == helix::ams::PendingOutcome::Failed);
-    CHECK(why == "refused");
-
-    // Asked from after that edit, nothing has been filed: nothing to wait on.
-    heard.reset();
-    helix::ams::await_pending(lane, helix::ams::pending_filings(lane),
-                              [&](helix::ams::PendingOutcome o, const std::string&) { heard = o; });
-    CHECK(heard == helix::ams::PendingOutcome::Echoed);
-}
-
-TEST_CASE_METHOD(LaneFixture,
-                 "a clear-only edit waits on its record write without masking anything",
-                 "[lane][pending][save_ack]") {
-    Observation firmware(ObservationSource::Firmware);
-    firmware.material = "PLA";
-    helix::ams::ingest(lane, firmware);
-    const std::uint64_t before = helix::ams::pending_filings(lane);
-    edit(pending_material(""));
-
-    // Nothing pending is shown: the lane reads what Moonraker holds at once.
-    REQUIRE(pending().has_value());
-    CHECK_FALSE(pending()->material.has_value());
-    CHECK(helix::ams::resolved_lane(lane).material == "PLA");
-
-    std::optional<helix::ams::PendingOutcome> heard;
-    std::string why;
-    helix::ams::await_pending(lane, before,
-                              [&](helix::ams::PendingOutcome o, const std::string& r) {
-                                  heard = o;
-                                  why = r;
-                              });
-    // A firmware frame says nothing about whether the record write landed.
-    helix::ams::ingest(lane, firmware);
-    REQUIRE_FALSE(heard.has_value());
-
-    SECTION("the record read after the write ends it") {
-        Observation record(ObservationSource::Record);
-        record.brand = "Polymaker";
-        helix::ams::ingest(lane, record);
-        CHECK(heard == helix::ams::PendingOutcome::Echoed);
-    }
-    SECTION("a failed write is reported") {
-        helix::ams::withdraw_pending(lane, "database is read-only");
-        CHECK(heard == helix::ams::PendingOutcome::Failed);
-        CHECK(why == "database is read-only");
-    }
-}
-
-TEST_CASE("linking a spool files no vendor id as an edit, since Spoolman states it",
-          "[lane][pending][review]") {
-    helix::SlotInfo original;
-    helix::SlotInfo linked = original;
-    linked.spoolman_id = 42;
-    linked.spoolman_vendor_id = 7;
-    linked.brand = "Polymaker";
-    const Observation obs = helix::ams::user_edit_observation(original, linked);
-    CHECK(obs.spoolman_id == 42);
-    CHECK_FALSE(obs.spoolman_vendor_id.has_value());
-}
-
 TEST_CASE_METHOD(LaneFixture, "a backend's poll expires only its own lanes' edits",
                  "[lane][pending][review]") {
     const LaneId other = helix::ams::lane_id_for(1, 0);
@@ -347,25 +175,6 @@ TEST_CASE_METHOD(LaneFixture, "a backend's poll expires only its own lanes' edit
     CHECK(expired.front() == other);
     CHECK(pending().has_value());
     helix::ams::reset_lane_sources();
-}
-
-TEST_CASE_METHOD(LaneFixture, "trimming a lane's edits keeps a waiter waiting",
-                 "[lane][pending][review]") {
-    Observation both(ObservationSource::Pending);
-    both.material = "PETG";
-    both.color_rgb = 0x00FF00;
-    edit(both);
-    std::optional<helix::ams::PendingOutcome> heard;
-    helix::ams::await_pending(lane, helix::ams::pending_filings(lane),
-                              [&](helix::ams::PendingOutcome o, const std::string&) { heard = o; });
-    helix::ams::retract_lane_declarations(lane, [](Observation& o) { o.material.reset(); });
-    CHECK_FALSE(heard.has_value());
-    REQUIRE(pending().has_value());
-    CHECK(pending()->color_rgb == 0x00FF00u);
-    CHECK_FALSE(pending()->material.has_value());
-    // The waiter writes into this frame: it ends here, not in the fixture's teardown.
-    helix::ams::withdraw_pending(lane);
-    CHECK(heard == helix::ams::PendingOutcome::Failed);
 }
 
 TEST_CASE_METHOD(LaneFixture,

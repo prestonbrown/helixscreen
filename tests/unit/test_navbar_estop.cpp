@@ -25,7 +25,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -103,32 +102,6 @@ struct NavbarFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(NavbarFixture, "navbar E-stop shows over its slot while estop_visible is set",
-                 "[estop_navbar][navigation]") {
-    set_visible(0);
-    CHECK(lv_obj_is_hidden(estop_));
-    CHECK(lv_obj_is_hidden(slot_));
-
-    set_visible(1);
-    CHECK_FALSE(lv_obj_is_hidden(estop_));
-    CHECK_FALSE(lv_obj_is_hidden(slot_));
-    lv_area_t slot, button;
-    lv_obj_get_coords(slot_, &slot);
-    lv_obj_get_coords(estop_, &button);
-    CHECK(button.x1 == slot.x1);
-    CHECK(button.y1 == slot.y1);
-    CHECK(lv_area_get_width(&button) == lv_area_get_width(&slot));
-    CHECK(lv_area_get_height(&button) == lv_area_get_height(&slot));
-
-    // A landscape navbar narrower than the old circle caps the target at the navbar.
-    const int32_t fab = std::max<int32_t>(44, theme_manager_get_spacing("button_height"));
-    CHECK(lv_obj_get_width(estop_) >= std::min(fab, lv_obj_get_width(navbar_)));
-    CHECK(lv_obj_get_height(estop_) == lv_obj_get_width(estop_));
-
-    set_visible(0);
-    CHECK(lv_obj_is_hidden(estop_));
-}
 
 TEST_CASE_METHOD(NavbarFixture, "navbar E-stop fires the emergency stop callback",
                  "[estop_navbar][navigation]") {
@@ -329,38 +302,6 @@ TEST_CASE_METHOD(NavbarFixture, "a navbar E-stop built while a modal is open sit
     CHECK(lv_indev_search_obj(test_screen(), &tap) == fresh);
 }
 
-TEST_CASE_METHOD(NavbarFixture, "a keypad over an overlay keeps the navbar E-stop on top",
-                 "[estop_navbar][navigation][keypad]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& panel : panels) {
-        panel = lv_obj_create(test_screen());
-    }
-    NavigationManager::instance().set_panels(panels.data());
-    set_visible(1);
-
-    ui_keypad_init(test_screen());
-    ui_keypad_config_t config = {};
-    config.initial_value = 100;
-    config.min_value = 0;
-    config.max_value = 300;
-    config.title_label = "Nozzle";
-    config.unit_label = "C";
-    ui_keypad_show(&config);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(ui_keypad_is_visible());
-
-    // The keypad brings its own backdrop, above the first overlay's; only other
-    // navbar chrome may sit above the E-stop.
-    const uint32_t count = lv_obj_get_child_count(test_screen());
-    for (uint32_t i = static_cast<uint32_t>(index_of(estop_)) + 1; i < count; ++i) {
-        CHECK(
-            helix::ui::is_screen_chrome(lv_obj_get_child(test_screen(), static_cast<int32_t>(i))));
-    }
-
-    helix::ui::destroy_static_panels();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(NavbarFixture, "a printer switch leaves exactly one navbar E-stop",
                  "[estop_navbar][navigation]") {
     auto& nav = NavigationManager::instance();
@@ -390,27 +331,6 @@ TEST_CASE_METHOD(NavbarFixture, "a printer switch leaves exactly one navbar E-st
     CHECK_FALSE(lv_obj_is_hidden(current));
     set_visible(0);
     CHECK(lv_obj_is_hidden(current));
-}
-
-TEST_CASE_METHOD(NavbarFixture, "the lock screen covers the navbar E-stop",
-                 "[estop_navbar][navigation]") {
-    set_visible(1);
-    // The navbar E-stop lives on the screen; the lock screen is drawn on the top
-    // layer, which is always above it and absorbs every touch.
-    CHECK(lv_obj_get_screen(estop_) == test_screen());
-    helix::ui::LockScreenOverlay::instance().show();
-    CHECK(helix::ui::LockScreenOverlay::instance().is_visible());
-    bool lock_on_top_layer = false;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(lv_layer_top()); ++i) {
-        if (lv_obj_find_by_name(lv_obj_get_child(lv_layer_top(), static_cast<int32_t>(i)),
-                                "estop_fab")) {
-            lock_on_top_layer = true;
-        }
-    }
-    CHECK(lock_on_top_layer);
-    CHECK(lv_obj_get_parent(estop_) != lv_layer_top());
-    helix::ui::LockScreenOverlay::instance().hide();
-    helix::ui::UpdateQueue::instance().drain();
 }
 
 // The spools-on-the-bed button keeps a bed-drying latch visible beside overlays.

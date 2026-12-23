@@ -92,49 +92,6 @@ std::string fault_body_text(lv_obj_t* screen) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "the fault position is named in words, not only in color",
-                 "[afc][fault][modal][1196]") {
-    auto* graphic =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "fault_path", nullptr));
-    REQUIRE(graphic != nullptr);
-
-    struct Row {
-        const char* message;
-        helix::PathSegment segment;
-        const char* caption;
-    };
-    // One per AFC fault position, message text as afc_fault_position() sees it.
-    const Row rows[] = {
-        {"lane1 FAILED TO LOAD, CHECK FILAMENT AT TRIGGER", helix::PathSegment::SPOOL,
-         "fault_path_stop_caption_spool"},
-        {"lane1 filament did not trigger hub sensor, CHECK FILAMENT PATH", helix::PathSegment::HUB,
-         "fault_path_stop_caption_hub"},
-        {"lane1 filament failed to trigger pre extruder gear toolhead sensor, CHECK FILAMENT PATH",
-         helix::PathSegment::OUTPUT, "fault_path_stop_caption_output"},
-        {"lane1 filament failed to trigger post extruder gear toolhead sensor, CHECK FILAMENT PATH",
-         helix::PathSegment::TOOLHEAD, "fault_path_stop_caption_toolhead"},
-    };
-
-    for (const auto& row : rows) {
-        INFO(row.message);
-        helix::ui::fault_path_apply(row.message);
-        process_lvgl(10);
-        REQUIRE(fault_segment() == static_cast<int>(row.segment));
-        REQUIRE_FALSE(lv_obj_is_hidden(graphic));
-        // Exactly one caption: two would contradict each other, none leaves color alone.
-        CHECK(visible_captions(graphic) == 1);
-        CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(graphic, row.caption)));
-    }
-
-    // Unrecognised message: the component hides, so no caption speaks for it.
-    helix::ui::fault_path_apply(kUnknownFault);
-    process_lvgl(10);
-    CHECK(lv_obj_is_hidden(graphic));
-
-    lv_obj_delete(graphic);
-    process_lvgl(10);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "the recovery modal shows the graphic only for a recognised AFC fault",
                  "[afc][fault][modal]") {

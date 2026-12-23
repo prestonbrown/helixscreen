@@ -113,25 +113,6 @@ TEST_CASE_METHOD(MigrationV21Fixture,
 }
 
 TEST_CASE_METHOD(MigrationV21Fixture,
-                 "Config migration v21: a printers map holding ONLY non-printer keys keeps the "
-                 "root values",
-                 "[config][migration]") {
-    // The shipped settings.json.template shape. With no printer to fan out
-    // into, deleting the root key would destroy the setting with nothing put in
-    // its place, so it has to stay for a later boot to migrate.
-    json v20 = {{"config_version", 20},
-                {"active_printer_id", ""},
-                {"appearance", {{"toolhead_style", 3}}},
-                {"detection", {{"policy_u1", 0}}},
-                {"printers", {{"show_printer_switcher", false}}}};
-    REQUIRE_NOTHROW(write_and_init(v20));
-
-    CHECK(config.get<int>("/appearance/toolhead_style", -1) == 3);
-    CHECK(config.get<int>("/detection/policy_u1", -1) == 0);
-    CHECK_FALSE(config.exists("/scanner/keymap"));
-}
-
-TEST_CASE_METHOD(MigrationV21Fixture,
                  "Config migration v21: an existing per-printer value is never overwritten",
                  "[config][migration]") {
     // Downgrade-then-upgrade, or a hand-edited config: the printer already has

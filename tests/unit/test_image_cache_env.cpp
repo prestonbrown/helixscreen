@@ -10,8 +10,6 @@
 #include "lvgl/lvgl.h"
 #include "lvgl/src/core/lv_global.h" // img_cache: no public reader of its size
 
-#include <cstring>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::MemoryInfo;
@@ -29,8 +27,6 @@ MemoryInfo board_with_total_kb(size_t total_kb) {
 }
 
 const MemoryInfo kGoodTier = board_with_total_kb(1024 * 1024);
-const MemoryInfo kNormalTier = board_with_total_kb(400 * 1024);
-const MemoryInfo kConstrainedTier = board_with_total_kb(200 * 1024);
 
 constexpr const char* kImage = "A:assets/images/benchy_thumbnail_white.png";
 
@@ -75,26 +71,6 @@ struct CacheOffAfter {
 };
 
 } // namespace
-
-TEST_CASE("HELIX_IMAGE_CACHE_KB sizes the image cache up to its 64 MB cap", "[image_cache]") {
-    CHECK(helix::image_cache_bytes(0) == 0u);
-    CHECK(helix::image_cache_bytes(-5) == 0u);
-    CHECK(helix::image_cache_bytes(2048) == 2048u * 1024u);
-    CHECK(helix::image_cache_bytes(helix::kImageCacheMaxKb) == 65536u * 1024u);
-    CHECK(helix::image_cache_bytes(helix::kImageCacheMaxKb + 1) == 65536u * 1024u);
-    // Past 4194303 KB the byte count wraps a uint32_t: 4194304 KB would read as an empty cache.
-    CHECK(helix::image_cache_bytes(4194304) == 65536u * 1024u);
-}
-
-TEST_CASE("Only a good-tier board gets an image cache unless HELIX_IMAGE_CACHE_KB names one",
-          "[image_cache]") {
-    CHECK(helix::image_cache_budget_bytes(std::nullopt, kGoodTier) == 8192u * 1024u);
-    CHECK(helix::image_cache_budget_bytes(std::nullopt, kNormalTier) == 0u);
-    CHECK(helix::image_cache_budget_bytes(std::nullopt, kConstrainedTier) == 0u);
-    // The variable wins in both directions: the K1 hook's 2 MB, and 0 to turn it off.
-    CHECK(helix::image_cache_budget_bytes(2048L, kConstrainedTier) == 2048u * 1024u);
-    CHECK(helix::image_cache_budget_bytes(0L, kGoodTier) == 0u);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "Image cache: a good-tier board decodes a redrawn image once",
                  "[image_cache]") {

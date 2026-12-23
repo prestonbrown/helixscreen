@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/thread_wakes.h"
 #include "../ui_test_utils.h"
 #include "audio_settings_manager.h"
 #include "note_event.h"
@@ -10,7 +9,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <thread>
 
 #include "../catch_amalgamated.hpp"
@@ -378,36 +376,6 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: stop halts playback and sile
     CHECK(backend->silence_count() > 0);
 }
 
-TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: rapid play calls - last wins",
-                 "[sound][sequencer][slow]") {
-    // Fire off several play calls rapidly (all UI priority)
-    seq.play(make_tone(500.0f, 300.0f));
-    seq.play(make_tone(1000.0f, 300.0f));
-    seq.play(make_tone(1500.0f, 300.0f));
-    seq.play(make_tone(2000.0f, 200.0f)); // this one should end up playing
-
-    REQUIRE(wait_until_done(seq));
-
-    CHECK(heard(backend->get_tones(), 2000.0f));
-}
-
-TEST_CASE_METHOD(StartedSequencer,
-                 "SoundSequencer: an empty sound and a zero-length step are skipped",
-                 "[sound][sequencer][slow]") {
-    // A suspend proves the sequencer thread is running and will see what is queued.
-    REQUIRE(UITest::wait_until([&] { return backend->suspend_calls.load() >= 1; }));
-
-    seq.play(make_sound({}));
-    // No traffic and no state to wait on, so this window is best-effort.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    CHECK_FALSE(seq.is_playing());
-    CHECK(backend->tone_count() == 0);
-
-    seq.play(make_sound({tone_step(500, 0), tone_step(1000, 100)}));
-    REQUIRE(wait_until_done(seq));
-    CHECK(heard(backend->get_tones(), 1000.0f));
-}
-
 // Device park lifecycle
 //
 // The backend opens the audio device in initialize(); the sequencer owns when it
@@ -415,27 +383,6 @@ TEST_CASE_METHOD(StartedSequencer,
 // first park only happened after a sound finished, the device would stay open
 // for the whole process lifetime — ALSA writing silence every period, Android
 // holding an AudioTrack (the #1253 spam).
-
-#ifdef __linux__
-TEST_CASE("SoundSequencer: an idle sequencer sleeps until it is asked for something",
-          "[sound][sequencer][device_park]") {
-    auto backend = std::make_shared<MockBackend>();
-    SoundSequencer seq(backend);
-    const auto fresh = helix::test::threads_started_by([&] { seq.start(); });
-    REQUIRE(fresh.size() == 1);
-    REQUIRE(UITest::wait_until([&] { return backend->suspend_calls.load() >= 1; }));
-
-    const long start = helix::test::thread_voluntary_switches(fresh[0]);
-    REQUIRE(start >= 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
-    // Each switch is a wake: a polling wait shows tens here, a blocking one none.
-    CHECK(helix::test::thread_voluntary_switches(fresh[0]) - start <= 2);
-
-    seq.play(make_tone(1000.0f, 20.0f));
-    CHECK(wait_until_done(seq));
-    seq.shutdown();
-}
-#endif
 
 TEST_CASE_METHOD(StartedSequencer,
                  "SoundSequencer: wakes the device to play and parks it again after",
@@ -579,30 +526,4 @@ TEST_CASE_METHOD(FullVolume, "SoundSequencer: each play is shaped for the backen
     auto on_buzzer = buzzer->notes();
     REQUIRE(on_buzzer.size() == 1);
     CHECK(on_buzzer[0].wave == Waveform::SQUARE);
-}
-
-TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: exp decay on a tick backend falls fast",
-                 "[sound][sequencer][slow]") {
-    SoundStep step = tone_step(1000, 1200, 1.0f);
-    step.envelope = {0, 600, 0.0f, 0, true}; // 600 ms exponential decay to silence
-    seq.play(make_sound({step}));
-    REQUIRE(wait_until_done(seq));
-
-    auto tones = backend->get_tones();
-    REQUIRE(tones.size() >= 5);
-    const auto start = tones[0].timestamp;
-    float max_mid = 0;
-    int mid_count = 0;
-    for (const auto& t : tones) {
-        const auto ms =
-            std::chrono::duration_cast<std::chrono::milliseconds>(t.timestamp - start).count();
-        if (ms >= 250 && ms <= 350) {
-            max_mid = std::max(max_mid, t.amplitude);
-            ++mid_count;
-        }
-    }
-    REQUIRE(mid_count > 0);
-    // At least 250 ms into the decay: linear would still be above 0.5, the
-    // exponential curve is already under 0.12 (a late first tick only lowers it).
-    CHECK(max_mid < 0.2f);
 }

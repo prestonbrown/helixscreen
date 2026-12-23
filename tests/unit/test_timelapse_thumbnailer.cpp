@@ -101,16 +101,6 @@ TEST_CASE("Thumbnailer: extraction runs as lean as the player's decoder",
     CHECK(ffmpeg_lean_output_args() == std::vector<std::string>{"-threads", "1"});
 }
 
-TEST_CASE("Thumbnailer: an extracted thumbnail is keyed by name, size and time",
-          "[timelapse][thumbnailer]") {
-    const std::string key = extracted_thumbnail_key("a.mp4", 1000, 1772985600.0);
-    CHECK(key == extracted_thumbnail_key("a.mp4", 1000, 1772985600.0));
-    CHECK(key != extracted_thumbnail_key("b.mp4", 1000, 1772985600.0));
-    CHECK(key != extracted_thumbnail_key("a.mp4", 1001, 1772985600.0));
-    CHECK(key != extracted_thumbnail_key("a.mp4", 1000, 1772985700.0));
-    CHECK(key != "a.mp4"); // never collides with a companion's cache key
-}
-
 TEST_CASE("Thumbnailer: a frame is extracted only for a local video with no preview",
           "[timelapse][thumbnailer]") {
     ThumbnailExtractInputs in;

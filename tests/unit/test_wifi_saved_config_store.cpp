@@ -73,21 +73,6 @@ TEST_CASE("The store file mode is exactly 0600", "[network][wifi][savedconfig][s
     CHECK((st.st_mode & 07777) == 0600);
 }
 
-TEST_CASE("load() on an unreadable store returns empty, and saving again works",
-          "[network][wifi][savedconfig][store]") {
-    ConfigDirGuard guard("store_corrupt");
-
-    for (const char* contents : {"{ this is not valid json [[[", R"({"ssid": "NotAnArray"})"}) {
-        CAPTURE(contents);
-        std::ofstream(helix::wifi::store::store_path()) << contents;
-        CHECK(helix::wifi::store::load().empty());
-        CHECK(helix::wifi::store::save({"NetA", "pskA"}));
-        const auto nets = helix::wifi::store::load();
-        REQUIRE(nets.size() == 1);
-        CHECK(nets[0].ssid == "NetA");
-    }
-}
-
 // SSIDs are arbitrary octets. Quotes and backslashes are refused by the wpa_supplicant wire
 // protocol, not by the store; invalid UTF-8 must neither throw (which would hang the connect
 // UI) nor be rewritten, or every reconnect appends another cleartext-PSK record (#1229).

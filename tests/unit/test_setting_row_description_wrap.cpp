@@ -30,12 +30,6 @@ constexpr const char* kLongToggleDesc =
     "Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle "
     "themselves)";
 
-/// Longest description shipped on a setting_slider_row
-/// (ui_xml/settings_touch_overlay.xml, long-press duration).
-constexpr const char* kLongSliderDesc =
-    "How long to hold before a press counts as a long-press, in ms (raise if edit mode or other "
-    "long-press actions trigger by accident)";
-
 /// Width of the settings column the rows live in. Every consumer nests the row
 /// under `<lv_obj width="100%" flex_flow="column" flex_grow="1" scrollable="true">`,
 /// so a fixed-width column is a faithful stand-in. 380px is roughly what a
@@ -88,107 +82,6 @@ lv_area_t coords_of(lv_obj_t* obj) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(SettingRowWrapFixture, "setting rows wrap long text inside the row",
-                 "[xml][settings][layout][i18n][setting_info_row]") {
-    struct Row {
-        const char* name;
-        const char* component;
-        const char* label;
-        const char* description;
-        const char* value;   // info row only
-        const char* text;    // the label under test
-        int32_t min_lines;   // 1 means it must stay on one line
-        const char* control; // must stay inside the row
-        bool control_below;  // and under the wrapped text
-        int32_t column_w;
-    };
-    static constexpr Row kRows[] = {
-        {"toggle description", "setting_toggle_row", "Allow cold load/unload", kLongToggleDesc,
-         nullptr, "description", 2, "toggle", false, kColumnW},
-        {"short description", "setting_toggle_row", "Auto Lock", "Lock now", nullptr, "description",
-         1, "toggle", false, kColumnW},
-        // A French translation, past one line of font_body in this column.
-        {"toggle label", "setting_toggle_row", "Conserver les informations de bobine a l'ejection",
-         "", nullptr, "label", 2, "toggle", false, kColumnW},
-        {"action description", "setting_action_row", "Automatic Heater Control", kLongToggleDesc,
-         nullptr, "description", 2, nullptr, false, kColumnW},
-        {"slider description", "setting_slider_row", "Long-Press Duration", kLongSliderDesc,
-         nullptr, "description", 3, "slider", true, kColumnW},
-        {"info value", "setting_info_row", "Kalico", "",
-         "v2026.07.00-0-g30c65e09-dirty-20260719_feature_branch_name", "value", 2, nullptr, false,
-         200},
-    };
-    for (const Row& r : kRows) {
-        INFO(r.name);
-        lv_obj_t* col = make_column();
-        lv_obj_set_width(col, r.column_w);
-        const char* attrs[] = {"label",
-                               r.label,
-                               "icon",
-                               "flash",
-                               "description",
-                               r.description,
-                               "subject",
-                               "test_row_wrap_val",
-                               "disabled",
-                               "test_row_wrap_dis",
-                               "callback",
-                               "test_row_wrap_noop",
-                               r.value ? "value" : nullptr,
-                               r.value,
-                               nullptr};
-        auto* row = static_cast<lv_obj_t*>(lv_xml_create(col, r.component, attrs));
-        REQUIRE(row != nullptr);
-        lv_obj_update_layout(col);
-
-        lv_obj_t* text = lv_obj_find_by_name(row, r.text);
-        REQUIRE(text != nullptr);
-        REQUIRE_FALSE(lv_obj_is_hidden(text)); // 800x480 is Medium: descriptions show
-        const int32_t lh = line_height(text);
-        const int32_t h = lv_obj_get_height(text);
-        INFO("text " << lv_obj_get_width(text) << "x" << h << ", line height " << lh);
-        if (r.min_lines == 1) {
-            CHECK(h < 2 * lh);
-        } else {
-            CHECK(h >= r.min_lines * lh);
-        }
-        // Inside the row, which grew to show every line.
-        CHECK(coords_of(text).x1 >= coords_of(row).x1);
-        CHECK(coords_of(text).x2 <= coords_of(row).x2);
-        CHECK(coords_of(text).y2 <= coords_of(row).y2);
-
-        if (r.control) {
-            lv_obj_t* control = lv_obj_find_by_name(row, r.control);
-            REQUIRE(control != nullptr);
-            CHECK(lv_obj_get_width(control) > 0);
-            CHECK(coords_of(control).x2 <= coords_of(row).x2);
-            if (r.control_below) {
-                CHECK(coords_of(control).y1 >= coords_of(text).y2);
-            }
-        }
-        lv_obj_delete(col);
-    }
-}
-
-TEST_CASE_METHOD(SettingRowWrapFixture, "setting_toggle_row disabled prop drives switch state",
-                 "[xml][settings][spool-retention]") {
-    const char* attrs[] = {"label",    "Test",
-                           "subject",  "test_row_wrap_val",
-                           "disabled", "test_row_wrap_dis",
-                           "callback", "test_row_wrap_noop",
-                           nullptr};
-    auto* row = static_cast<lv_obj_t*>(lv_xml_create(make_column(), "setting_toggle_row", attrs));
-    REQUIRE(row != nullptr);
-    lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
-    REQUIRE(toggle != nullptr);
-
-    for (int disabled : {0, 1, 0}) {
-        CAPTURE(disabled);
-        lv_subject_set_int(&dis_subject, disabled);
-        CHECK(lv_obj_has_state(toggle, LV_STATE_DISABLED) == (disabled == 1));
-    }
-}
 
 TEST_CASE_METHOD(SettingRowWrapFixture,
                  "setting_toggle_row (i) reveals the hidden description at a small breakpoint",

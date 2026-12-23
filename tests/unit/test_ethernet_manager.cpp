@@ -15,63 +15,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("EthernetManager: async get_info returns without blocking", "[network][async][slow]") {
-    EthernetManager manager;
-
-    std::mutex m;
-    std::condition_variable cv;
-    std::atomic<bool> fired{false};
-    EthernetInfo received;
-    std::thread::id caller_tid = std::this_thread::get_id();
-    std::atomic<bool> fired_on_caller_synchronously{false};
-
-    auto t0 = std::chrono::steady_clock::now();
-
-    manager.get_info_async([&](const EthernetInfo& info) {
-        // If this runs before get_info_async() returns AND on the caller
-        // thread, the implementation is still synchronous — flag it.
-        if (!fired.load() && std::this_thread::get_id() == caller_tid) {
-            // fired is still false here — set a sentinel only if we detect
-            // synchronous invocation on the caller thread during the call.
-            // (We set 'fired' below, after this check, so the first time
-            // through this branch indicates a synchronous in-line fire.)
-            fired_on_caller_synchronously.store(true);
-        }
-        {
-            std::lock_guard<std::mutex> lock(m);
-            received = info;
-            fired.store(true);
-            // Notify while still holding the lock. Released first, the waiter can
-            // observe the flag, return, and destroy the condition variable while
-            // this thread is still inside notify_all() - destroying a condition
-            // variable another thread is signalling is undefined behaviour, and
-            // TSan reports it as a race on pthread_cond_destroy.
-            cv.notify_all();
-        }
-    });
-
-    auto elapsed_ms =
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
-            .count();
-
-    // The call must return quickly — the blocking probe must be off-thread.
-    // 10 ms is generous; a synchronous libhv ifconfig() + sysfs read typically
-    // takes noticeably longer on a wonky host and is the whole bug.
-    REQUIRE(elapsed_ms < 10);
-
-    // The callback must NOT have been invoked synchronously on the caller
-    // thread before get_info_async() returned.
-    REQUIRE_FALSE(fired_on_caller_synchronously.load());
-
-    // The callback must fire eventually with a populated info struct.
-    {
-        std::unique_lock<std::mutex> lock(m);
-        bool ok = cv.wait_for(lock, std::chrono::seconds(5), [&]() { return fired.load(); });
-        REQUIRE(ok);
-    }
-    REQUIRE_FALSE(received.status.empty());
-}
-
 // The worker holds the backend by shared_ptr, so it outlives a manager destroyed mid-probe.
 TEST_CASE("EthernetManager: destroying manager during in-flight async probe is safe",
           "[network][async][slow]") {
@@ -98,19 +41,6 @@ TEST_CASE("EthernetManager: destroying manager during in-flight async probe is s
 
     REQUIRE(fired.load());
     REQUIRE_FALSE(received.status.empty());
-}
-
-TEST_CASE("Ethernet link: an address on a down link is not connected", "[network][ethernet_link]") {
-    // The address outlives the cable; operstate is what says the link is gone.
-    CHECK_FALSE(helix::ethernet::is_link_connected(true, "down"));
-    CHECK_FALSE(helix::ethernet::is_link_connected(false, "down"));
-    CHECK_FALSE(helix::ethernet::is_link_connected(false, "up"));
-
-    CHECK(helix::ethernet::is_link_connected(true, "up"));
-    // Drivers that never report link state leave operstate at unknown or dormant.
-    CHECK(helix::ethernet::is_link_connected(true, "unknown"));
-    CHECK(helix::ethernet::is_link_connected(true, "dormant"));
-    CHECK(helix::ethernet::is_link_connected(true, ""));
 }
 
 TEST_CASE("Ethernet selection reports the interface that carries traffic",

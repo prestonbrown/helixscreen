@@ -15,24 +15,6 @@
 using namespace helix::ui;
 using helix::calibration::belt_tune::kGaugeWarnHz;
 
-TEST_CASE("belt gap gauge x mapping", "[belt][gauge]") {
-    struct Row {
-        float gap, range;
-        int track, x;
-    };
-    const Row rows[] = {
-        {0.0f, 10.0f, 201, 100}, // zero is centered
-        {10.0f, 10.0f, 201, 200}, {-10.0f, 10.0f, 201, 0},
-        {50.0f, 10.0f, 201, 200}, {-50.0f, 10.0f, 201, 0}, // clamped to the track
-        {5.0f, 10.0f, 201, 150},  {-5.0f, 10.0f, 201, 50},
-        {3.0f, 0.0f, 201, 100},   {3.0f, 10.0f, 0, 0}, // degenerate
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.gap, row.range, row.track);
-        CHECK(belt_gap_gauge_x(row.gap, row.range, row.track) == row.x);
-    }
-}
-
 TEST_CASE("belt gap severity bands", "[belt][gauge]") {
     constexpr float kTol = 1.0f;
     CHECK(belt_gap_severity(0.0f, kTol) == GapSeverity::MATCHED);

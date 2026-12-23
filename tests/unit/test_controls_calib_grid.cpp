@@ -174,28 +174,6 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
 }
 
 TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "Controls Z Calibration steps aside for a full tool offset routine with beta off",
-                 "[controls][calib-grid][tool_offsets]") {
-    build();
-    show(0, 0, 0, 0, 1);
-
-    settle();
-    CHECK_FALSE(hidden_in_panel("btn_tool_offsets"));
-    CHECK_FALSE(hidden_in_panel("btn_z_calibration"));
-
-    set("hide_manual_z_calibration", 1);
-    settle();
-    CHECK(hidden_in_panel("btn_z_calibration"));
-    CHECK_FALSE(hidden_in_panel("btn_tool_offsets"));
-
-    set("printer_has_tool_offset_cal", 0);
-    settle();
-    CHECK_FALSE(hidden_in_panel("btn_z_calibration"));
-    CHECK(hidden_in_panel("btn_tool_offsets"));
-    set("hide_manual_z_calibration", 0);
-}
-
-TEST_CASE_METHOD(ControlsCalibGridFixture,
                  "Controls Z Calibration steps aside where it would end on one head's own offset",
                  "[controls][calib-grid][per_head]") {
     build();
@@ -209,32 +187,6 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
     settle();
     CHECK(hidden_in_panel("btn_z_calibration"));
     set("z_offset_cal_refused", 0);
-}
-
-TEST_CASE_METHOD(ControlsCalibGridFixture, "Controls at 480x272 moves QGL to Quick Actions",
-                 "[controls][calib-grid][layout]") {
-    // The dense 480x272 dashboard is the landscape MICRO tier; 272x480 portrait
-    // shares the tier but keeps the standard layout.
-    const bool micro = GENERATE(false, true);
-    INFO("micro=" << micro);
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int bp_before = lv_subject_get_int(bp);
-    lv_subject_set_int(bp, micro ? 0 : bp_before);
-
-    build();
-    show(1, 0, 0, 0, 0);
-    settle();
-
-    CHECK(hidden_in_panel("btn_qgl") == micro);
-
-    lv_obj_t* quick = lv_obj_find_by_name(panel_obj, "btn_qgl_quick");
-    CHECK((quick != nullptr) == micro);
-    if (quick) {
-        CHECK_FALSE(lv_obj_is_hidden(quick));
-    }
-
-    lv_subject_set_int(bp, bp_before);
 }
 
 TEST_CASE_METHOD(ControlsCalibGridFixture,

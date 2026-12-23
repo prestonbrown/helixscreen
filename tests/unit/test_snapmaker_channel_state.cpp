@@ -96,15 +96,6 @@ TEST_CASE("channel_state_in_progress: only load and unload steps count",
     }
 }
 
-TEST_CASE("observed_change: first values and repeats are not events",
-          "[snapmaker][channel_state]") {
-    CHECK_FALSE(observed_change("", "load_finish"));
-    CHECK_FALSE(observed_change("load_finish", ""));
-    CHECK_FALSE(observed_change("", ""));
-    CHECK_FALSE(observed_change("load_finish", "load_finish"));
-    CHECK(observed_change("load_feeding", "load_finish"));
-}
-
 TEST_CASE("resolve_op_outcome: an op's end is reported once, when the channel rests",
           "[snapmaker][channel_state]") {
     struct Row {

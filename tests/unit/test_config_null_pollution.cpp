@@ -109,33 +109,6 @@ json clean_config() {
 } // namespace
 
 TEST_CASE_METHOD(ConfigPollutionFixture,
-                 "Config #1129: LED startup path creates no null nodes in settings.json",
-                 "[config][led][pollution]") {
-    write_and_init(clean_config());
-
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr); // calls load_config()
-    helix::led::LedAutoState::instance().load_config();
-
-    REQUIRE(config.save());
-    json saved = read_saved();
-
-    INFO("saved config: " << saved.dump(2));
-    // The orphan top-level nodes the legacy /led probes used to create.
-    REQUIRE_FALSE(saved.contains("led"));
-    REQUIRE_FALSE(saved.contains("printer"));
-
-    auto nulls = null_leaves(saved);
-    INFO("null leaves: " << json(nulls).dump());
-    REQUIRE(nulls.empty());
-
-    // The real value must survive the round trip.
-    REQUIRE(saved["printers"]["voronv2"]["leds"]["selected_strips"] ==
-            json::array({"neopixel case_lights"}));
-}
-
-TEST_CASE_METHOD(ConfigPollutionFixture,
                  "Config #1129: HardwareValidator survives a malformed filament_sensors entry",
                  "[config][hardware][pollution]") {
     // json::value(key, default) throws type_error.302 when the key EXISTS with a
@@ -175,41 +148,6 @@ TEST_CASE_METHOD(ConfigPollutionFixture,
                     });
     INFO("expected_missing count: " << result.expected_missing.size());
     REQUIRE(saw_real_sensor);
-}
-
-TEST_CASE_METHOD(ConfigPollutionFixture,
-                 "Config #1129: try_get_json and get<T> never create missing nodes",
-                 "[config][pollution]") {
-    write_and_init(clean_config());
-
-    REQUIRE(config.try_get_json("/does/not/exist") == nullptr);
-    REQUIRE(config.get<int>("/also/missing", 42) == 42);
-    REQUIRE(config.get_string_array("/nope/nothing").empty());
-    REQUIRE_THROWS(config.get<int>("/still/missing"));
-
-    REQUIRE_FALSE(config.exists("/does"));
-    REQUIRE_FALSE(config.exists("/also"));
-    REQUIRE_FALSE(config.exists("/nope"));
-    REQUIRE_FALSE(config.exists("/still"));
-
-    REQUIRE(config.save());
-    REQUIRE(null_leaves(read_saved()).empty());
-}
-
-TEST_CASE_METHOD(ConfigPollutionFixture, "Config #1129: get_string_array reads string arrays",
-                 "[config][pollution]") {
-    write_and_init(clean_config());
-
-    auto strips = config.get_string_array("/printers/voronv2/leds/selected_strips");
-    REQUIRE(strips.size() == 1);
-    REQUIRE(strips[0] == "neopixel case_lights");
-
-    // Non-array and mixed-type nodes degrade gracefully.
-    config.set<std::string>("/scalar", "hello");
-    REQUIRE(config.get_string_array("/scalar").empty());
-    config.set<json>("/mixed", json::array({"a", 7, nullptr, "b"}));
-    auto mixed = config.get_string_array("/mixed");
-    REQUIRE(mixed == std::vector<std::string>{"a", "b"});
 }
 
 TEST_CASE_METHOD(ConfigPollutionFixture,

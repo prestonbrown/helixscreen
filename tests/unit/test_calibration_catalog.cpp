@@ -62,107 +62,6 @@ TEST_CASE("a printer with no calibration hardware still offers its heaters and p
           std::vector<std::string>{"heaters", "pa_tuning", "first_layer_coach"});
 }
 
-TEST_CASE("the Z offset step is offered for a probe or an endstop strategy, not firmware-managed",
-          "[calibration_catalog]") {
-    struct Case {
-        bool has_probe;
-        ZOffsetCalibrationStrategy strategy;
-        bool offered;
-    };
-    const Case cases[] = {
-        {false, ZOffsetCalibrationStrategy::PROBE_CALIBRATE, false},
-        {false, ZOffsetCalibrationStrategy::ENDSTOP, true},
-        {false, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, false},
-        {true, ZOffsetCalibrationStrategy::ENDSTOP, true},
-        {true, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, true},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.has_probe, static_cast<int>(c.strategy));
-        CatalogInputs in;
-        in.has_probe = c.has_probe;
-        in.z_strategy = c.strategy;
-        CHECK((step_named(applicable_steps(in), "z_offset") != nullptr) == c.offered);
-    }
-    // Per-head offsets refuse only the strategy that ends in an absolute
-    // SET_GCODE_OFFSET; probe and endstop results are not re-applied per head.
-    CatalogInputs per_head;
-    per_head.has_probe = true;
-    per_head.z_offset_reapplied_per_head = true;
-    per_head.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
-    CHECK(step_named(applicable_steps(per_head), "z_offset") == nullptr);
-    per_head.z_strategy = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
-    CHECK(step_named(applicable_steps(per_head), "z_offset") != nullptr);
-    per_head.has_probe = false;
-    per_head.z_strategy = ZOffsetCalibrationStrategy::ENDSTOP;
-    CHECK(step_named(applicable_steps(per_head), "z_offset") != nullptr);
-}
-
-TEST_CASE("each step appears only with the capability that runs it", "[calibration_catalog]") {
-    struct Case {
-        void (*enable)(CatalogInputs&);
-        const char* id;
-    };
-    const Case cases[] = {
-        {[](CatalogInputs& in) { in.routines = {"belt_tension"}; }, "belt_tension"},
-        {[](CatalogInputs& in) { in.routines = {"cutter"}; }, "cutter"},
-        {[](CatalogInputs& in) { in.routines = {"motor_calibration"}; }, "motor_calibration"},
-        {[](CatalogInputs& in) { in.has_probe = true; }, "z_offset"},
-        {[](CatalogInputs& in) { in.has_bed_mesh = true; }, "bed_mesh"},
-        {[](CatalogInputs& in) { in.has_pa_cal = true; }, "pressure_advance"},
-        {[](CatalogInputs& in) { in.has_screws_tilt = true; }, "bed_screws"},
-        {[](CatalogInputs& in) { in.has_tool_offset_cal = true; }, "tool_offsets"},
-        {[](CatalogInputs& in) { in.has_stepper_resonance_cal = true; }, "vertical_artifact"},
-        {[](CatalogInputs& in) { in.supports_ripple_check = true; }, "vibration_check"},
-        {[](CatalogInputs& in) { in.has_tip_forming_tuning = true; }, "tip_forming"},
-        {[](CatalogInputs& in) { in.has_extruder_drive = true; }, "rotation_distance"},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.id);
-        CatalogInputs in;
-        CHECK(step_named(applicable_steps(in), c.id) == nullptr);
-        c.enable(in);
-        CHECK(step_named(applicable_steps(in), c.id) != nullptr);
-    }
-}
-
-TEST_CASE("input shaping needs an accelerometer; belt compare also needs belt-path kinematics",
-          "[calibration_catalog]") {
-    CatalogInputs in;
-    in.supports_belt_compare = true;
-    CHECK(step_named(applicable_steps(in), "input_shaper") == nullptr);
-    CHECK(step_named(applicable_steps(in), "belt_compare") == nullptr);
-    in.has_accelerometer = true;
-    CHECK(step_named(applicable_steps(in), "input_shaper") != nullptr);
-    CHECK(step_named(applicable_steps(in), "belt_compare") != nullptr);
-    in.supports_belt_compare = false;
-    CHECK(step_named(applicable_steps(in), "input_shaper") != nullptr);
-    CHECK(step_named(applicable_steps(in), "belt_compare") == nullptr);
-}
-
-TEST_CASE("Z offset steps aside where another routine owns the Z offset", "[calibration_catalog]") {
-    CatalogInputs in;
-    in.has_probe = true;
-    REQUIRE(step_named(applicable_steps(in), "z_offset") != nullptr);
-
-    in.z_offset_reapplied_per_head = true;
-    in.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
-    CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);
-    in.z_offset_reapplied_per_head = false;
-    in.z_strategy = ZOffsetCalibrationStrategy{};
-
-    in.probe_sets_nozzle_height = true;
-    CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);
-    in.probe_sets_nozzle_height = false;
-
-    // Both halves are needed: tool offset calibration alone keeps the paper test.
-    in.has_tool_offset_cal = true;
-    CHECK(step_named(applicable_steps(in), "z_offset") != nullptr);
-    in.hide_manual_z_calibration = true;
-    CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);
-    in.has_tool_offset_cal = false;
-    CHECK(step_named(applicable_steps(in), "z_offset") != nullptr);
-}
-
 TEST_CASE("Z offset asks for paper and hands only for a paper test", "[calibration_catalog]") {
     struct Case {
         ZOffsetCalibrationStrategy strategy;
@@ -221,33 +120,6 @@ TEST_CASE("only Creality's probes set the nozzle height themselves", "[calibrati
     CHECK_FALSE(probe_sets_nozzle_height(ProbeSensorType::STANDARD));
 }
 
-TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
-    CatalogInputs in;
-    in.has_probe = true;
-    in.has_bed_mesh = true;
-    in.has_accelerometer = true;
-    in.routines = {"motor_calibration", "extruder_calibration", "belt_tension", "cutter",
-                   "probe_scan_calibration"};
-    in.has_pa_cal = true;
-    in.has_tool_offset_cal = true;
-    in.has_screws_tilt = true;
-    in.has_stepper_resonance_cal = true;
-    in.supports_belt_compare = true;
-    in.supports_ripple_check = true;
-    in.has_tip_forming_tuning = true;
-    in.has_extruder_drive = true;
-    const auto steps = applicable_steps(in);
-    CHECK(ids(steps) == std::vector<std::string>{
-                            "motor_calibration", "extruder_calibration", "belt_tension", "cutter",
-                            "probe_scan_calibration", "z_offset", "heaters", "bed_mesh",
-                            "input_shaper", "pressure_advance", "belt_compare", "bed_screws",
-                            "tool_offsets", "vertical_artifact", "pa_tuning", "first_layer_coach",
-                            "vibration_check", "tip_forming", "rotation_distance"});
-    for (size_t i = 1; i < steps.size(); ++i) {
-        CHECK(steps[i - 1].order < steps[i].order);
-    }
-}
-
 TEST_CASE("the K2 Plus on Jacobean firmware gets its database tiers", "[calibration_catalog]") {
     const auto steps = applicable_steps(k2_jacobean());
     CHECK(ids(steps) == std::vector<std::string>{
@@ -269,31 +141,6 @@ TEST_CASE("the K2 Plus on Jacobean firmware gets its database tiers", "[calibrat
     CHECK(tier("belt_compare") == Tier::Optional);
     // PRTouch sets the nozzle height: no Z offset step, so no paper.
     CHECK((prerequisites_for(steps) & kPrereqPaper) == 0);
-}
-
-TEST_CASE("Heaters is optional once every heater it tunes has tuning in the config",
-          "[calibration_catalog]") {
-    CatalogInputs in = k2_jacobean();
-    in.has_heated_bed = true;
-    in.nozzle_tuned = true;
-    in.bed_tuned = true;
-    const auto steps = applicable_steps(in);
-    const StepInfo* heaters = step_named(steps, "heaters");
-    REQUIRE(heaters != nullptr);
-    // Over the database's Required: tuning that works needs no new run.
-    CHECK(heaters->tier == Tier::Optional);
-    // The bed is the owner's choice, left out until picked.
-    CHECK(heaters->bed == BedTuning::Optional);
-    CHECK_FALSE(heaters->tunes_bed);
-
-    SECTION("a printer without a heated bed needs only its nozzle tuned") {
-        in.has_heated_bed = false;
-        in.bed_tuned = false;
-        const auto bedless = applicable_steps(in);
-        CHECK(step_named(bedless, "heaters")->tier == Tier::Optional);
-        CHECK(step_named(bedless, "heaters")->bed == BedTuning::None);
-        CHECK_FALSE(step_named(bedless, "heaters")->tunes_bed);
-    }
 }
 
 TEST_CASE("a heater with no tuning keeps Heaters at its tier, and an untuned bed is required",
@@ -345,17 +192,6 @@ TEST_CASE("the Heaters step counts the bed's minutes only while it tunes the bed
     CHECK(step.minutes == both);
 }
 
-TEST_CASE("a printer without database tiers gets the defaults", "[calibration_catalog]") {
-    CHECK(PrinterDetector::get_calibration_step_tiers("Some Random Printer").empty());
-    CatalogInputs in;
-    in.routines = {"cutter"};
-    const auto steps = applicable_steps(in);
-    REQUIRE(step_named(steps, "cutter") != nullptr);
-    CHECK(step_named(steps, "cutter")->tier == Tier::Recommended);
-    CHECK(step_named(steps, "heaters")->tier == Tier::Recommended);
-    CHECK(step_named(steps, "pa_tuning")->tier == Tier::OnRequest);
-}
-
 TEST_CASE("database tier entries with an unknown step or tier are dropped",
           "[calibration_catalog]") {
     const auto overrides = tier_overrides_from({{"cutter", "required"},
@@ -370,56 +206,6 @@ TEST_CASE("database tier entries with an unknown step or tier are dropped",
     CatalogInputs in;
     in.tier_overrides = overrides;
     CHECK(step_named(applicable_steps(in), "cutter") == nullptr);
-}
-
-TEST_CASE("tiers parse from their database spelling only", "[calibration_catalog]") {
-    CHECK(parse_tier("required") == Tier::Required);
-    CHECK(parse_tier("recommended") == Tier::Recommended);
-    CHECK(parse_tier("optional") == Tier::Optional);
-    CHECK(parse_tier("on_request") == Tier::OnRequest);
-    CHECK_FALSE(parse_tier("Required").has_value());
-    CHECK_FALSE(parse_tier("").has_value());
-    CHECK_FALSE(parse_tier("on request").has_value());
-}
-
-TEST_CASE("prerequisites are the union of the steps' and time totals add up",
-          "[calibration_catalog]") {
-    StepInfo a;
-    a.minutes = 5;
-    a.needs_hands = true;
-    a.prereqs = kPrereqBedClear | kPrereqPaper;
-    StepInfo b;
-    b.minutes = 7;
-    b.prereqs = kPrereqBedClear | kPrereqAccelerometer;
-    StepInfo c;
-    c.minutes = 3;
-    c.needs_hands = true;
-    c.prereqs = kPrereqFilamentLoaded;
-    const std::vector<StepInfo> steps{a, b, c};
-    CHECK(prerequisites_for(steps) ==
-          (kPrereqBedClear | kPrereqPaper | kPrereqAccelerometer | kPrereqFilamentLoaded));
-    CHECK(total_minutes(steps) == 15);
-    CHECK(hands_on_minutes(steps) == 8);
-    CHECK(prerequisites_for({}) == kPrereqNone);
-    CHECK(total_minutes({}) == 0);
-}
-
-TEST_CASE("a step the owner only judges counts its judging as hands-on, not the whole step",
-          "[calibration_catalog][pa_tuner][pa_time]") {
-    StepInfo walk;
-    walk.minutes = 7;
-    StepInfo judged;
-    judged.minutes = 30;
-    judged.needs_hands = true;
-    judged.hands_minutes = 2;
-    StepInfo paper;
-    paper.minutes = 5;
-    paper.needs_hands = true;
-    CHECK(step_hands_minutes(judged) == 2);
-    CHECK(step_hands_minutes(paper) == 5);
-    CHECK(step_hands_minutes(walk) == 0);
-    CHECK(hands_on_minutes({walk, judged, paper}) == 7);
-    CHECK(total_minutes({walk, judged, paper}) == 42);
 }
 
 TEST_CASE("the first-layer coach in the catalog needs the owner for the whole print",

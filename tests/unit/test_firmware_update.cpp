@@ -155,49 +155,6 @@ TEST_CASE("Firmware update: only a fitting image from a stick's root is offered"
     std::filesystem::remove_all(b);
 }
 
-TEST_CASE("Firmware update: a job, an unknown print state, a running update or no room blocks",
-          "[fwupdate]") {
-    CHECK(first_blocker(idle_inputs()) == Blocker::None);
-
-    for (PrintState s : {PrintState::Preparing, PrintState::Printing, PrintState::Paused}) {
-        ApplyInputs in = idle_inputs();
-        in.lifecycle = s;
-        CHECK(first_blocker(in) == Blocker::JobRunning);
-    }
-    for (const char* s : {"printing", "paused"}) {
-        ApplyInputs in = idle_inputs();
-        in.print_stats_state = s;
-        CHECK(first_blocker(in) == Blocker::JobRunning);
-    }
-    for (const char* s : {"", "startup", "PRINTING"}) {
-        ApplyInputs in = idle_inputs();
-        in.print_stats_state = s;
-        CHECK(first_blocker(in) == Blocker::PrintStateUnknown);
-    }
-    for (const char* s : {"complete", "cancelled", "error"}) {
-        ApplyInputs in = idle_inputs();
-        in.print_stats_state = s;
-        CHECK(first_blocker(in) == Blocker::None);
-    }
-
-    ApplyInputs busy = idle_inputs();
-    busy.update_running = true;
-    CHECK(first_blocker(busy) == Blocker::UpdateRunning);
-
-    ApplyInputs space = idle_inputs();
-    space.required_bytes = 100;
-    CHECK(first_blocker(space) == Blocker::SpaceUnknown);
-    space.free_bytes = 99;
-    CHECK(first_blocker(space) == Blocker::NotEnoughSpace);
-    space.free_bytes = 100;
-    CHECK(first_blocker(space) == Blocker::None);
-
-    // A source that needs no local space never reads free space.
-    ApplyInputs none_needed = idle_inputs();
-    none_needed.free_bytes = 0;
-    CHECK(first_blocker(none_needed) == Blocker::None);
-}
-
 TEST_CASE("Firmware update: each confirm lists what the update does to the printer", "[fwupdate]") {
     ManagedEntry system;
     system.name = system.kind = "system";

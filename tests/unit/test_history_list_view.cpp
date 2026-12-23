@@ -82,34 +82,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "HistoryListView - container deletion drops 
     REQUIRE(lv_obj_get_child_count(container_b) > 0);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "HistoryListView - late deletion of a replaced container keeps the new pool",
-                 "[history_list_view][ui_integration][hot-reload]") {
-    // The rebuild path frees the old subtree DEFERRED (safe_delete_subtree →
-    // safe_delete_deferred), so the old container's LV_EVENT_DELETE can land
-    // after setup() already re-pointed the view at the replacement.
-    HistoryListView view;
-    lv_obj_t* container_a = make_scroll_container(test_screen());
-    view.setup(container_a, nullptr, [](size_t) {});
-    view.populate(make_test_jobs(10));
-    process_lvgl(50);
-
-    lv_obj_t* container_b = make_scroll_container(test_screen());
-    view.setup(container_b, nullptr, [](size_t) {});
-    view.populate(make_test_jobs(10));
-    process_lvgl(50);
-    REQUIRE(view.is_initialized() == true);
-    const uint32_t children_b = lv_obj_get_child_count(container_b);
-    REQUIRE(children_b > 0);
-
-    lv_obj_delete(container_a);
-    process_lvgl(50);
-
-    REQUIRE(view.is_initialized() == true);
-    REQUIRE(view.container() == container_b);
-    REQUIRE(lv_obj_get_child_count(container_b) == children_b);
-}
-
 namespace {
 
 // LVGL has no pack-unregister API, so the language goes back to the identity

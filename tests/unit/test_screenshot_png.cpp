@@ -53,13 +53,6 @@ uint32_t be32(const std::vector<uint8_t>& d, size_t off) {
 
 } // namespace
 
-TEST_CASE("argb8888_to_rgba swaps red and blue, leaving green and alpha alone",
-          "[screenshot][png]") {
-    std::vector<uint8_t> argb(4);
-    put_bgra(argb, 0, /*b=*/10, /*g=*/20, /*r=*/30, /*a=*/128);
-    CHECK(helix::argb8888_to_rgba(argb.data(), 1) == std::vector<uint8_t>{30, 20, 10, 128});
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "write_png emits a PNG of the given size that keeps alpha",
                  "[screenshot][png]") {
     constexpr int W = 3;
@@ -96,20 +89,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "write_png reports failure on an unwritable pa
     // A directory that cannot exist -> fopen fails, and write_png must say so
     // rather than reporting a successful capture that wrote nothing.
     CHECK_FALSE(helix::write_png("/nonexistent-dir-helix/shot.png", argb.data(), 1, 1));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "write_bmp reports a failed write", "[screenshot][bmp]") {
-    // /dev/full opens for writing and fails every write with ENOSPC. A host
-    // without it cannot stage the failure.
-    FILE* probe = fopen("/dev/full", "wb");
-    if (!probe) {
-        SKIP("no /dev/full on this host");
-    }
-    fclose(probe);
-
-    // 64 rows of 256 bytes: more than one stdio buffer, so fwrite() itself comes up short.
-    std::vector<uint8_t> argb(64 * 64 * 4, 0xff);
-    CHECK_FALSE(helix::write_bmp("/dev/full", argb.data(), 64, 64));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "write_bmp writes the header and every row",

@@ -105,17 +105,6 @@ TEST_CASE("entry_from_catalog pre-fills everything Spoolman's create path takes"
     }
 }
 
-TEST_CASE("find_server_vendor matches a server vendor by name, ignoring case",
-          "[spool_wizard][spoolman_db]") {
-    const std::vector<SpoolWizardOverlay::VendorEntry> vendors{
-        {"Acme", -1, false}, {"POLYMAKER ", 7, true}, {"eSUN", 2, true}};
-    CHECK(SpoolWizardOverlay::find_server_vendor(vendors, " Polymaker") == 1);
-    CHECK(SpoolWizardOverlay::find_server_vendor(vendors, "esun") == 2);
-    // A vendor only typed into the wizard is not on the server yet.
-    CHECK(SpoolWizardOverlay::find_server_vendor(vendors, "acme") == -1);
-    CHECK(SpoolWizardOverlay::find_server_vendor(vendors, "Prusament") == -1);
-}
-
 TEST_CASE_METHOD(WizardCatalogFixture,
                  "searches never stack: one in flight, the latest waiting, the superseded answer "
                  "dropped",

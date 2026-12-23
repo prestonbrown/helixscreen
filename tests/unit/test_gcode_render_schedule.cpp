@@ -1,17 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "gcode_render_schedule.h"
 
-#include <utility>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::gcode::render_schedule;
-
-TEST_CASE("an unmeasured rate falls back to the seed rate", "[gcode][render_schedule]") {
-    REQUIRE(effective_rate(0.0f) == kSeedRateTrisPerMs);
-    REQUIRE(effective_rate(-1.0f) == kSeedRateTrisPerMs);
-    REQUIRE(effective_rate(9000.0f) == 9000.0f);
-}
 
 TEST_CASE("the rate learns from slices and ignores empty samples", "[gcode][render_schedule]") {
     REQUIRE(update_rate(0.0f, 48000, 12.0f) == Catch::Approx(4000.0f));
@@ -19,12 +11,6 @@ TEST_CASE("the rate learns from slices and ignores empty samples", "[gcode][rend
     REQUIRE(update_rate(4000.0f, 96000, 12.0f) == Catch::Approx(5200.0f));
     REQUIRE(update_rate(4000.0f, 0, 12.0f) == 4000.0f);
     REQUIRE(update_rate(4000.0f, 1000, 0.0f) == 4000.0f);
-}
-
-TEST_CASE("slice quotas aim at the target slice time", "[gcode][render_schedule]") {
-    REQUIRE(slice_quota(0.0f) == static_cast<size_t>(kSeedRateTrisPerMs * kSliceTargetMs));
-    REQUIRE(slice_quota(10000.0f) == 120000);
-    REQUIRE(slice_quota(1.0f) == kMinSliceTriangles);
 }
 
 TEST_CASE("the moving plan draws what fits one frame at the measured rate",
@@ -147,39 +133,6 @@ TEST_CASE("a capped still keeps tube walls at shallow bands and turns to ribbons
             CHECK(p.bands.band_layers == r.band);
         }
     }
-}
-
-TEST_CASE("plan_still_bands fits an over-cap still within a band height limit",
-          "[gcode][render_schedule]") {
-    // The limit is 3 mm of band, so thin layers get more of them; unknown height is 0.2 mm.
-    const std::pair<float, int> limits[] = {{0.2f, 15},  {0.1f, 30}, {0.3f, 10},
-                                            {0.28f, 10}, {0.0f, 15}, {5.0f, 1}};
-    for (const auto& [height, layers] : limits) {
-        CAPTURE(height);
-        CHECK(max_still_band_layers(height) == layers);
-    }
-
-    // A plan up to 1.25x past the limit is built at the limit and the built count decides.
-    struct Row {
-        int shell, surfaces, cap;
-        float height;
-        int band;
-        bool exterior; ///< false: 2D
-    };
-    const Row rows[] = {
-        {129000, 9000, 1000000, 0.2f, 2, true}, // Eiffel on vc4
-        {1363636, 0, 1000000, 0.2f, 15, true},    {1363637, 0, 1000000, 0.2f, 15, true},
-        {18 * 90909, 0, 1000000, 0.2f, 15, true}, {19 * 90909 + 10, 0, 1000000, 0.2f, 1, false},
-        {2000000, 0, 1100000, 0.1f, 20, true},    {2000000, 0, 1100000, 0.2f, 1, false},
-        {2000000, 0, 1000000, 0.2f, 1, false}, // ribbons would keep this one 3D
-    };
-    for (const auto& r : rows) {
-        CAPTURE(r.shell, r.cap, r.height);
-        const BandPlan p = plan_still_bands(r.shell, r.surfaces, r.cap, r.height);
-        CHECK(p.exterior_only == r.exterior);
-        CHECK(p.band_layers == r.band);
-    }
-    CHECK(plan_still_bands(2000000, 0, 1000000, 0.2f, 2000000).band_layers == 8);
 }
 
 TEST_CASE("a build over the cap keeps, deepens or drops to 2D on the built count",

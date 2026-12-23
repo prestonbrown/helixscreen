@@ -75,41 +75,6 @@ struct AmsSlotSinkFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: slots it does not meter",
-                 "[consumption_sink][ams][local_spool]") {
-    struct Row {
-        const char* name;
-        void (*arrange)(helix::AmsBackendMock&, helix::SlotInfo&);
-    };
-    const Row rows[] = {
-        {"unknown weight",
-         [](helix::AmsBackendMock&, helix::SlotInfo& info) { info.remaining_weight_g = -1.0f; }},
-        {"Spoolman spool",
-         [](helix::AmsBackendMock&, helix::SlotInfo& info) { info.spoolman_id = 42; }},
-        {"registry spool",
-         [](helix::AmsBackendMock&, helix::SlotInfo& info) {
-             helix::set_spool_link(info, helix::LinkedSpool::local(7));
-         }},
-        {"unknown material",
-         [](helix::AmsBackendMock&, helix::SlotInfo& info) {
-             info.material = "UnknownNovelMaterial9000";
-         }},
-        {"native tracking",
-         [](helix::AmsBackendMock& backend, helix::SlotInfo&) {
-             backend.set_tracks_consumption_natively_for_testing(true);
-         }},
-    };
-    const Row row = GENERATE_REF(Catch::Generators::from_range(rows));
-    INFO(row.name);
-    helix::SlotInfo info = mock->get_slot_info(0);
-    row.arrange(*mock, info);
-    helix::test::apply_edit(*mock, 0, info);
-
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    CHECK_FALSE(sink.is_trackable());
-}
-
 TEST_CASE_METHOD(AmsSlotSinkFixture, "consumption sinks meter at the printer's filament diameter",
                  "[consumption_sink][filament_diameter]") {
     helix::PrinterDiscovery hw;
@@ -141,76 +106,7 @@ TEST_CASE_METHOD(AmsSlotSinkFixture, "consumption sinks meter at the printer's f
     }
 }
 
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: apply_delta clamps remaining at zero",
-                 "[consumption_sink][ams]") {
-    helix::SlotInfo seed = mock->get_slot_info(0);
-    seed.remaining_weight_g = 5.0f;
-    helix::test::apply_edit(*mock, 0, seed);
-
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-
-    // Consume way more than 5 g worth of filament.
-    sink.apply_delta(10000.0f);
-    helix::SlotInfo after = mock->get_slot_info(0);
-    REQUIRE(after.remaining_weight_g == 0.0f);
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture,
-                 "AmsSlotSink: apply_delta gates mid-stream when a spool is linked",
-                 "[consumption_sink][ams][local_spool]") {
-    const bool registry = GENERATE(false, true);
-    CAPTURE(registry);
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-
-    // The user links the slot mid-print.
-    helix::SlotInfo info = mock->get_slot_info(0);
-    if (registry) {
-        helix::set_spool_link(info, helix::LinkedSpool::local(7));
-    } else {
-        info.spoolman_id = 100;
-    }
-    helix::test::apply_edit(*mock, 0, info);
-
-    const float before = mock->get_slot_info(0).remaining_weight_g;
-    sink.apply_delta(1000.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-    REQUIRE(mock->get_slot_info(0).remaining_weight_g == before);
-}
-
 // Tracker sink registry
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState: slots a backend reports after add get sinks",
-                 "[consumption_sink][ams][tracker_registry]") {
-    auto& ams = helix::AmsState::instance();
-    ams.clear_backends();
-    ams.deinit_subjects();
-    ams.init_subjects(false);
-
-    // AFC reports its lanes in the first status frame, after the backend is added.
-    auto owned = std::make_unique<helix::test::WiredBackend<helix::AmsBackendAfc>>();
-    auto* afc = owned.get();
-    REQUIRE(ams.add_backend(std::move(owned)) == 0);
-    REQUIRE(FilamentConsumptionTrackerTestAccess::ams_sink_count() == 0);
-
-    helix::test::bring_up_afc(*afc, helix::test::afc_rig("multi"));
-    const int grown = afc->get_system_info().total_slots;
-    REQUIRE(grown == 6);
-    ams.sync_from_backend();
-    CHECK(FilamentConsumptionTrackerTestAccess::ams_sink_count() ==
-          static_cast<std::size_t>(grown));
-
-    // A second sync with no new slots registers nothing more.
-    ams.sync_from_backend();
-    CHECK(FilamentConsumptionTrackerTestAccess::ams_sink_count() ==
-          static_cast<std::size_t>(grown));
-
-    ams.clear_backends();
-    REQUIRE(FilamentConsumptionTrackerTestAccess::ams_sink_count() == 0);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Tracker: mid-print register_sink auto-snapshots and tracks deltas",

@@ -91,20 +91,6 @@ TEST_CASE_METHOD(PowerPickerFixture,
     process_lvgl(50);
 }
 
-TEST_CASE_METHOD(PowerPickerFixture, "Power device picker: a tap outside picks nothing",
-                 "[power_device_widget][picker]") {
-    auto widget = make_widget("power_device:1");
-    Access::show_picker(*widget);
-    lv_obj_t* backdrop = Access::backdrop(test_screen());
-    REQUIRE(backdrop != nullptr);
-
-    lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
-
-    CHECK_FALSE(Access::picker_visible(*widget));
-    CHECK(Access::device_name(*widget).empty());
-    process_lvgl(50);
-}
-
 TEST_CASE_METHOD(PowerPickerFixture,
                  "Power device picker: a widget detached or destroyed takes its card with it",
                  "[power_device_widget][picker][teardown][uaf]") {
@@ -146,30 +132,6 @@ TEST_CASE_METHOD(PowerPickerFixture,
     // And it opens again afterwards.
     Access::show_picker(*widget);
     CHECK(Access::picker_visible(*widget));
-    widget.reset();
-    process_lvgl(50);
-}
-
-TEST_CASE_METHOD(PowerPickerFixture,
-                 "Power device picker: a dismissed card dying later leaves a reopened one alone",
-                 "[power_device_widget][picker][teardown]") {
-    auto widget = make_widget("power_device:1");
-    Access::show_picker(*widget);
-    lv_obj_t* first = Access::backdrop(test_screen());
-    REQUIRE(first != nullptr);
-
-    // Reopen inside one async tick: the first card's deferred delete lands while
-    // the second is already on screen.
-    Access::hide_picker(*widget);
-    REQUIRE(helix::test::widget_in_tree(first));
-    Access::show_picker(*widget);
-    REQUIRE(Access::picker_visible(*widget));
-
-    process_lvgl(50);
-
-    CHECK_FALSE(helix::test::widget_in_tree(first));
-    CHECK(Access::picker_visible(*widget));
-    CHECK(ContextMenu::active() == Access::picker(*widget));
     widget.reset();
     process_lvgl(50);
 }

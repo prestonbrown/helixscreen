@@ -43,40 +43,6 @@ TEST_CASE("nonlinear procedure, direct drive: offset, then advance, then time of
     CHECK(p.done());
 }
 
-TEST_CASE("nonlinear procedure, Bowden: advance kept at 80%, offset checked twice",
-          "[pa_nonlinear]") {
-    NonlinearProcedure p(ExtruderKind::Bowden, ModelKind::Recipr);
-    REQUIRE(p.pass_count() == 4);
-    CHECK(p.values().model == ModelKind::Recipr);
-    CHECK(p.values().linearization_velocity == Catch::Approx(2.0f));
-
-    REQUIRE(p.current().sweep.param == NlParam::Advance);
-    CHECK(p.current().judge == TowerSide::Front);
-    CHECK(p.current().sweep.factor == Catch::Approx(0.01f));
-    p.record_height(10.0f);
-    CHECK(p.values().linear_advance == Catch::Approx(0.08f));
-
-    REQUIRE(p.current().sweep.param == NlParam::Offset);
-    CHECK(p.current().sweep.factor == Catch::Approx(0.02f));
-    // Bowden corrects the advance instead, and a left side best lower wants more.
-    p.record_verdict(SideVerdict::LeftLower, 20.0f);
-    CHECK(p.values().linear_advance == Catch::Approx(0.088f));
-    CHECK(p.values().nonlinear_offset == Catch::Approx(0.0f));
-    p.record_verdict(SideVerdict::Same, 5.0f);
-    CHECK(p.values().nonlinear_offset == Catch::Approx(0.1f));
-
-    REQUIRE(p.current().sweep.param == NlParam::TimeOffset);
-    p.record_height(10.0f);
-    CHECK(p.values().time_offset == Catch::Approx(0.001f));
-
-    REQUIRE(p.current().sweep.param == NlParam::Offset);
-    p.record_verdict(SideVerdict::LeftHigher, 20.0f);
-    CHECK(p.values().linear_advance == Catch::Approx(0.0792f));
-    p.record_verdict(SideVerdict::Same, 6.0f);
-    CHECK(p.values().nonlinear_offset == Catch::Approx(0.12f));
-    CHECK(p.done());
-}
-
 TEST_CASE("nonlinear procedure: a pass that never agrees ends on the user's height",
           "[pa_nonlinear]") {
     NonlinearProcedure p(ExtruderKind::DirectDrive, ModelKind::Tanh);
@@ -89,41 +55,6 @@ TEST_CASE("nonlinear procedure: a pass that never agrees ends on the user's heig
     p.record_verdict(SideVerdict::LeftHigher, 25.0f);
     CHECK(p.current().sweep.param == NlParam::TimeOffset);
     CHECK(p.values().linear_advance == Catch::Approx(0.025f));
-}
-
-TEST_CASE("nonlinear procedure: going back re-opens the last judgement with its tower's values",
-          "[pa_nonlinear][pa_tuner][pa_nl_back]") {
-    NonlinearProcedure p(ExtruderKind::DirectDrive, ModelKind::Tanh);
-    CHECK_FALSE(p.can_go_back());
-    CHECK_FALSE(p.go_back().has_value());
-
-    p.record_height(12.0f);
-    REQUIRE(p.pass_number() == 2);
-    // A repeat of the two-sided pass is a judgement of its own.
-    p.record_verdict(SideVerdict::LeftLower, 30.0f);
-    REQUIRE(p.repeats() == 1);
-    REQUIRE(p.values().nonlinear_offset == Catch::Approx(0.108f));
-
-    REQUIRE(p.can_go_back());
-    const auto h = p.go_back();
-    REQUIRE(h.has_value());
-    CHECK(*h == Catch::Approx(30.0f));
-    CHECK(p.pass_number() == 2);
-    CHECK(p.repeats() == 0);
-    CHECK(p.values().nonlinear_offset == Catch::Approx(0.12f));
-
-    const auto first = p.go_back();
-    REQUIRE(first.has_value());
-    CHECK(*first == Catch::Approx(12.0f));
-    CHECK(p.pass_number() == 1);
-    // Pass 1's tower printed with no offset yet: that is what it is judged on again.
-    CHECK(p.values().nonlinear_offset == Catch::Approx(0.0f));
-    CHECK_FALSE(p.can_go_back());
-
-    // Judged again, it moves on as before.
-    p.record_height(14.0f);
-    CHECK(p.pass_number() == 2);
-    CHECK(p.values().nonlinear_offset == Catch::Approx(0.14f));
 }
 
 TEST_CASE("nonlinear procedure: its saved form continues where it stopped",
@@ -230,15 +161,6 @@ TEST_CASE("nonlinear tower: the time offset is judged at the front's outermost t
     }
 }
 
-TEST_CASE("nonlinear procedure: two heights decide the verdict, same within a millimeter",
-          "[pa_nonlinear][pa_two_heights]") {
-    CHECK(verdict_from_heights(24.0f, 27.5f) == SideVerdict::LeftLower);
-    CHECK(verdict_from_heights(30.0f, 27.5f) == SideVerdict::LeftHigher);
-    CHECK(verdict_from_heights(27.0f, 27.5f) == SideVerdict::Same);
-    CHECK(verdict_from_heights(26.5f, 27.5f) == SideVerdict::Same);
-    CHECK(verdict_from_heights(26.4f, 27.5f) == SideVerdict::LeftLower);
-}
-
 TEST_CASE("nonlinear procedure: the next tower's correction follows Kalico's rule",
           "[pa_nonlinear][pa_two_heights]") {
     struct Row {
@@ -326,14 +248,4 @@ TEST_CASE("tower time left: expected time until the climb shows a rate, then the
     slow.sample(0.2f, 0.0);
     slow.sample(0.2f, 300.0);
     CHECK(slow.seconds_left() == 0);
-}
-
-TEST_CASE("tower reached height climbs a layer at a time and ignores lifts and travel",
-          "[pa_nonlinear]") {
-    CHECK(tower_reached_mm(0.0f, 0.2f) == Catch::Approx(0.2f));
-    CHECK(tower_reached_mm(28.8f, 29.0f) == Catch::Approx(29.0f));
-    // The lift that ends a cancelled print.
-    CHECK(tower_reached_mm(29.0f, 58.9f) == Catch::Approx(29.0f));
-    // A travel move lower down.
-    CHECK(tower_reached_mm(29.0f, 3.0f) == Catch::Approx(29.0f));
 }

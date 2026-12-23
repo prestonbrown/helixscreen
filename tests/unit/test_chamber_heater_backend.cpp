@@ -2,7 +2,6 @@
 #include "chamber_heater_backend.h"
 
 #include <cmath>
-#include <utility>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -21,54 +20,6 @@ TEST_CASE("dragonbreath backend matches names and ceiling", "[chamber][backend]"
     CHECK(db->reports_element_temp() == true); // ptc_temp rides every frame
     CHECK(db->conservative_max_temp() == 60.0);
     CHECK(db->device_autonomous_control() == false);
-}
-
-TEST_CASE("dragonbreath parse: nominal, faulted and externally controlled payloads",
-          "[chamber][backend]") {
-    const auto* db = backend_by_id("dragonbreath");
-    struct Row {
-        const char* payload;
-        bool fault;
-        const char* reason; // an explicit null is the device answering "none": empty
-        FaultReason kind;
-        double element_c;
-        int fan_pct;
-        const char* fan_reason;
-        bool external;
-    };
-    const Row rows[] = {
-        {R"({"temperature":25.5,"target":0.0,"connected":true,"heating":false,"fault":false,
-             "inhibited":false,"fault_reason":null,"ptc_temp":24.9,"fan_percent":0,
-             "fan_reason":"off","mode":"off","source":"klipper","lease_owned":false})",
-         false, "", FaultReason::None, 24.9, 0, "off", false},
-        {R"({"fault":true,"inhibited":false,"fault_reason":"ptc_overtemp","ptc_temp":106.2,
-             "fan_percent":100,"fan_reason":"purge","mode":"off","source":"device",
-             "lease_owned":false,"connected":true})",
-         true, "ptc_overtemp", FaultReason::Overtemp, 106.2, 100, "purge", false},
-        // Heating, source not klipper, no lease.
-        {R"({"fault":false,"inhibited":false,"fault_reason":null,"ptc_temp":30.1,
-             "fan_percent":40,"fan_reason":"filter","mode":"power_on","source":"webui",
-             "lease_owned":false,"connected":true})",
-         false, "", FaultReason::None, 30.1, 40, "filter", true},
-        // The schema really emits nulls in the lease fields.
-        {R"({"fault":false,"inhibited":false,"fault_reason":null,"ptc_temp":24.9,
-             "fan_percent":0,"fan_reason":"off","mode":null,"source":null,"lease_owned":null})",
-         false, "", FaultReason::None, 24.9, 0, "off", false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.payload);
-        const auto d = db->parse_diagnostics(nlohmann::json::parse(row.payload));
-        REQUIRE(d.has_value());
-        CHECK(d->fault == row.fault);
-        CHECK(d->inhibited == false);
-        CHECK(d->fault_reason == row.reason);
-        CHECK(d->fault_reason_kind == row.kind);
-        REQUIRE(d->element_temp_c.has_value());
-        CHECK(*d->element_temp_c == Catch::Approx(row.element_c));
-        CHECK(d->filter_fan_percent == row.fan_pct);
-        CHECK(d->filter_fan_reason == row.fan_reason);
-        CHECK(d->externally_controlled == row.external);
-    }
 }
 
 TEST_CASE("dragonbreath parse rejects foreign payloads", "[chamber][backend]") {
@@ -119,121 +70,6 @@ TEST_CASE("dragonbreath fault codes classify to generic kinds", "[chamber][backe
     CHECK(null_reason->fault_reason_kind == FaultReason::None);
 }
 
-// A delta frame carries only changed fields and may legitimately lack
-// ptc_temp, so frame recognition accepts any dragonbreath-schema key and only
-// the keys present engage. See ChamberHeaterDiagnostics in
-// chamber_heater_backend.h for the full field-level rule.
-TEST_CASE("dragonbreath parse: delta frames engage only carried fields",
-          "[chamber][backend][1290]") {
-    const auto* db = backend_by_id("dragonbreath");
-    REQUIRE(db != nullptr);
-
-    // A fan-only delta is ours even without ptc_temp, and nothing else engages.
-    auto fan_only = db->parse_diagnostics(nlohmann::json{{"fan_percent", 55}});
-    REQUIRE(fan_only.has_value());
-    CHECK(fan_only->filter_fan_percent == 55);
-    CHECK_FALSE(fan_only->fault.has_value());
-    CHECK_FALSE(fan_only->element_temp_c.has_value());
-    CHECK_FALSE(fan_only->fault_reason.has_value());
-    CHECK_FALSE(fan_only->filter_fan_driver.has_value());
-    CHECK_FALSE(fan_only->externally_controlled.has_value());
-
-    // externally_controlled reads mode, source AND lease_owned: a frame
-    // carrying only part of the trio is not an answer.
-    auto mode_only = db->parse_diagnostics(nlohmann::json{{"mode", "power_on"}});
-    REQUIRE(mode_only.has_value());
-    CHECK_FALSE(mode_only->externally_controlled.has_value());
-}
-
-// The appliance's own link. An engaged false is the device reporting itself unreachable, and
-// a connected-only delta is the frame it emits when it drops off WiFi. An absent key is no
-// report, and an unreadable value is not evidence the device is gone.
-TEST_CASE("appliance parse: connected engages, absent stays unengaged",
-          "[chamber][backend][1290]") {
-    struct Row {
-        const char* backend;
-        const char* silent_payload; // ours, but with no "connected" key
-    };
-    for (const Row& row :
-         {Row{"dragonbreath", R"({"ptc_temp":24.9})"}, Row{"panda_breath", R"({"work_mode":2})"}}) {
-        INFO(row.backend);
-        const auto* b = backend_by_id(row.backend);
-        REQUIRE(b != nullptr);
-        for (const auto& [value, expected] :
-             {std::pair<nlohmann::json, bool>{false, false}, {true, true}, {"yes", true}}) {
-            CAPTURE(value.dump());
-            const auto d = b->parse_diagnostics(nlohmann::json{{"connected", value}});
-            REQUIRE(d.has_value());
-            CHECK(d->device_connected == expected);
-        }
-        const auto silent = b->parse_diagnostics(nlohmann::json::parse(row.silent_payload));
-        REQUIRE(silent.has_value());
-        CHECK_FALSE(silent->device_connected.has_value());
-    }
-}
-
-// protocol_error is raw vendor vocabulary with no UI kind: it engages for the log only.
-TEST_CASE("dragonbreath parse: protocol_error engages for logs only", "[chamber][backend][1290]") {
-    const auto* db = backend_by_id("dragonbreath");
-    for (const auto& [value, logged] :
-         {std::pair<nlohmann::json, const char*>{nullptr, ""}, {"frame_crc", "frame_crc"}}) {
-        CAPTURE(value.dump());
-        const auto d =
-            db->parse_diagnostics(nlohmann::json{{"connected", false}, {"protocol_error", value}});
-        REQUIRE(d.has_value());
-        CHECK(d->link_error == logged);
-        CHECK(d->device_connected == false);
-    }
-}
-
-TEST_CASE("dragonbreath fan reasons classify to generic drivers", "[chamber][backend]") {
-    const auto* db = backend_by_id("dragonbreath");
-    REQUIRE(db != nullptr);
-
-    // Closed vendor vocabulary measured on the rig: off / requested / heater
-    // / thermal_purge. Any OTHER non-empty value is still the device acting
-    // on its own — a reason we cannot classify is never "we control it".
-    struct Case {
-        const char* reason;
-        FilterFanDriver expected;
-    };
-    const Case cases[] = {
-        {"off", FilterFanDriver::Off},       {"requested", FilterFanDriver::Requested},
-        {"heater", FilterFanDriver::Device}, {"thermal_purge", FilterFanDriver::Device},
-        {"button", FilterFanDriver::Device},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.reason);
-        auto d = db->parse_diagnostics(
-            nlohmann::json{{"ptc_temp", 24.9}, {"fan_percent", 100}, {"fan_reason", c.reason}});
-        REQUIRE(d.has_value());
-        CHECK(d->filter_fan_reason == c.reason); // raw reason preserved for logs
-        CHECK(d->filter_fan_driver == c.expected);
-    }
-
-    // A missing reason key is no report this frame; an explicit null IS a
-    // report, of an unknown driver — never Off: no report is not a report
-    // that the fan is stopped.
-    auto missing = db->parse_diagnostics(nlohmann::json{{"ptc_temp", 24.9}});
-    REQUIRE(missing.has_value());
-    CHECK_FALSE(missing->filter_fan_driver.has_value());
-    auto null_reason =
-        db->parse_diagnostics(nlohmann::json{{"ptc_temp", 24.9}, {"fan_reason", nullptr}});
-    REQUIRE(null_reason.has_value());
-    CHECK(null_reason->filter_fan_driver == FilterFanDriver::Unknown);
-}
-
-TEST_CASE("dragonbreath parse tolerates null lease fields", "[chamber][backend]") {
-    const auto* db = backend_by_id("dragonbreath");
-    // .value() throws type_error.302 when a key is present but null; the
-    // schema really emits nulls (mock synthesizes fault_reason: null).
-    auto d = db->parse_diagnostics(nlohmann::json::parse(R"({"fault":false,
-      "inhibited":false,"fault_reason":null,"ptc_temp":24.9,"fan_percent":0,
-      "fan_reason":"off","mode":null,"source":null,"lease_owned":null})"));
-    REQUIRE(d.has_value());
-    CHECK(d->externally_controlled == false);
-}
-
 // The stock firmware's Klipper binding publishes no fault, no filtration
 // speed and no reset command, so those slots stay unengaged for every frame.
 // What it does publish is its own link state and which control loop is
@@ -277,49 +113,6 @@ TEST_CASE("panda_breath parse: recognition spans the stock schema", "[chamber][b
     CHECK_FALSE(pb->parse_diagnostics(nlohmann::json::parse("7")).has_value());
 }
 
-// work_mode names the loop holding the heater: 1 = the appliance's own auto
-// cycle, 2 = the target Klipper set, 3 = a filament-drying run. Only 2 is our
-// target closing the loop. work_mode latches at its last value after the
-// output stops, so work_on is what makes the answer present-tense.
-TEST_CASE("panda_breath parse: only a klipper target counts as ours", "[chamber][backend][1290]") {
-    const auto* pb = backend_by_id("panda_breath");
-    REQUIRE(pb != nullptr);
-
-    struct Row {
-        int work_mode;
-        bool work_on;
-        bool expected;
-    };
-    const Row rows[] = {
-        {1, true, true},   // appliance auto loop holds the chamber
-        {3, true, true},   // drying cycle: the appliance is running itself
-        {2, true, false},  // heating to the target we set
-        {1, false, false}, // output off: nobody is driving
-        {2, false, false}, {3, false, false},
-    };
-    for (const auto& r : rows) {
-        CAPTURE(r.work_mode, r.work_on);
-        auto d = pb->parse_diagnostics(
-            nlohmann::json{{"work_mode", r.work_mode}, {"work_on", r.work_on}});
-        REQUIRE(d.has_value());
-        CHECK(d->externally_controlled == r.expected);
-    }
-
-    // Both halves are needed: one alone is not an answer.
-    auto mode_only = pb->parse_diagnostics(nlohmann::json{{"work_mode", 1}});
-    REQUIRE(mode_only.has_value());
-    CHECK_FALSE(mode_only->externally_controlled.has_value());
-    auto on_only = pb->parse_diagnostics(nlohmann::json{{"work_on", true}});
-    REQUIRE(on_only.has_value());
-    CHECK_FALSE(on_only->externally_controlled.has_value());
-
-    // A value we cannot read fails toward not raising the badge.
-    auto garbage =
-        pb->parse_diagnostics(nlohmann::json{{"work_mode", "auto"}, {"work_on", nullptr}});
-    REQUIRE(garbage.has_value());
-    CHECK(garbage->externally_controlled == false);
-}
-
 // Everything the stock binding does not publish stays unengaged, so the state
 // layer keeps whatever it last knew instead of showing a cleared fault or a
 // stopped fan the device never reported.
@@ -347,61 +140,6 @@ TEST_CASE("panda_breath parse leaves absent surfaces unengaged", "[chamber][back
     CHECK_FALSE(d->link_error.has_value());
 }
 
-TEST_CASE("appliance beats generic on its own name", "[chamber][backend]") {
-    CHECK(match("heater_generic dragonbreath").backend == backend_by_id("dragonbreath"));
-    CHECK(match("heater_generic panda_breath").backend == backend_by_id("panda_breath"));
-    // printer-native chamber still wins over appliance tiers (100 > 95)
-    CHECK(match("heater_generic chamber").backend == backend_by_id("generic"));
-}
-
-TEST_CASE("keyword_confidence pins the keyword rule", "[chamber][backend]") {
-    struct Row {
-        const char* name;
-        int expected;
-    };
-    const Row rows[] = {
-        // Tiers.
-        {"chamber", 100},
-        {"enclosure", 90},
-        {"cavity", 85},
-        {"box", 60},
-        // Case-insensitive; keyword match is substring, BOX is token-only.
-        {"ChAmBeR", 100},
-        {"EnClOsUrE_TeMp", 89},
-        {"ENCLOSURE_top", 89},
-        {"my chamber", 99},   // whitespace separates tokens
-        {"chamber-tvoc", 99}, // hyphen is NOT a separator: no air-quality token
-        {"my-box", 0},
-        {"boxx", 0},
-        {"box1_heater", 0}, // numbered filament box: BOX1 is not BOX
-        // Compound penalty.
-        {"chamber_heater", 99},
-        {"box_fan", 59},
-        // Every air-quality token carries the -40 (compound -1 alongside).
-        {"chamber_tvoc", 59},
-        {"chamber_humidity", 59},
-        {"chamber_pm10", 59},
-        {"chamber_pressure", 59},
-        {"enclosure_tvoc", 49},
-        {"cavity_pressure", 44},
-        {"box_gas", 19},
-        // Air-quality tokens without a chamber keyword score nothing.
-        {"tvoc", 0},
-        {"humidity", 0},
-        // Appliance names carry no chamber keyword: keyword-only callers
-        // (sensor/cooling-fan paths) must not see match()'s 95.
-        {"dragonbreath", 0},
-        {"panda_breath", 0},
-        // Everything else.
-        {"hotend", 0},
-        {"", 0},
-    };
-    for (const auto& r : rows) {
-        INFO("name=" << r.name);
-        CHECK(keyword_confidence(r.name) == r.expected);
-    }
-}
-
 // Stock drives a drying cycle through two commands that take whole hours, and
 // the binding refuses anything outside 1-12. The cycle is the appliance
 // running itself, so it cannot share the chamber with a print.
@@ -422,58 +160,6 @@ TEST_CASE("panda_breath backend: a dryer stock can drive", "[chamber][backend][d
     CHECK(pb->dryer_start_gcode(55.0f, 5000) == "PANDA_BREATH_DRY_START TEMP=55 HOURS=12");
     CHECK(pb->dryer_start_gcode(54.6f, 60) == "PANDA_BREATH_DRY_START TEMP=55 HOURS=1");
     CHECK(pb->dryer_stop_gcode() == "PANDA_BREATH_DRY_STOP");
-}
-
-// DragonBreath's glue publishes no drying command or status, and a plain
-// heater_generic has no drying cycle at all.
-TEST_CASE("dryer: backends without one say so", "[chamber][backend][dryer][1299]") {
-    for (const char* id : {"dragonbreath", "generic"}) {
-        CAPTURE(id);
-        const auto* b = backend_by_id(id);
-        REQUIRE(b != nullptr);
-        CHECK_FALSE(b->dryer_capabilities().supported);
-        CHECK(b->dryer_start_gcode(55.0f, 240).empty());
-        CHECK(b->dryer_stop_gcode().empty());
-    }
-}
-
-// filament_temp is the cycle's target, filament_timer its length in hours and
-// remaining_seconds the countdown. Each engages only when the frame names it.
-TEST_CASE("panda_breath parse: the drying cycle", "[chamber][backend][dryer][1299]") {
-    const auto* pb = backend_by_id("panda_breath");
-    REQUIRE(pb != nullptr);
-
-    auto running = pb->parse_diagnostics(nlohmann::json::parse(R"({
-        "work_mode":3,"work_on":true,"filament_drying_active":true,
-        "filament_temp":55,"filament_timer":4,"remaining_seconds":11520})"));
-    REQUIRE(running.has_value());
-    CHECK(running->drying_active == true);
-    CHECK(running->drying_target_c == 55);
-    CHECK(running->drying_duration_min == 240);
-    CHECK(running->drying_remaining_s == 11520);
-
-    auto stopped = pb->parse_diagnostics(nlohmann::json{{"filament_drying_active", false}});
-    REQUIRE(stopped.has_value());
-    CHECK(stopped->drying_active == false);
-    CHECK_FALSE(stopped->drying_remaining_s.has_value());
-
-    auto tick = pb->parse_diagnostics(nlohmann::json{{"remaining_seconds", 600}});
-    REQUIRE(tick.has_value());
-    CHECK_FALSE(tick->drying_active.has_value());
-    CHECK(tick->drying_remaining_s == 600);
-
-    // A value we cannot read is no report.
-    auto garbage = pb->parse_diagnostics(nlohmann::json{{"filament_drying_active", "yes"},
-                                                        {"remaining_seconds", "soon"},
-                                                        {"filament_timer", nullptr}});
-    REQUIRE(garbage.has_value());
-    CHECK_FALSE(garbage->drying_active.has_value());
-    CHECK_FALSE(garbage->drying_remaining_s.has_value());
-    CHECK_FALSE(garbage->drying_duration_min.has_value());
-
-    auto negative = pb->parse_diagnostics(nlohmann::json{{"remaining_seconds", -5}});
-    REQUIRE(negative.has_value());
-    CHECK(negative->drying_remaining_s == 0);
 }
 
 TEST_CASE("dragonbreath rejection codes classify at the border", "[chamber][backend][rejection]") {

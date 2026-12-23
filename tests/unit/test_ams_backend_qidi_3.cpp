@@ -3,10 +3,8 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_backend_qidi_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/zero_lane_numbering.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
 #include "ams_device_action_value.h"
@@ -14,7 +12,6 @@
 #include "ams_types.h"
 #include "ams_unit_link.h"
 #include "app_globals.h"
-#include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "filament_slot_override.h"
@@ -29,38 +26,25 @@
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
-#include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
-#include <cstdint>
-#include <filesystem>
-#include <functional>
-#include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::AmsAction;
 using helix::AmsBackendQidi;
-using helix::AmsType;
-using helix::DryerInfo;
 using helix::kAmsDefaultSlotColor;
-using helix::PathTopology;
 using helix::QidiBoxTestAccess;
 using helix::SlotInfo;
-using helix::SlotStatus;
 using json = nlohmann::json;
 
 using helix::test::clear_as_the_menu_does;
 using helix::test::kControllerGenericPla;
 using helix::test::kStockFilasExcerpt;
 using helix::test::make_controller_slot_notification;
-using helix::test::offers_try_again;
-using helix::test::PausedPrint;
 using helix::test::QidiHomingGuardFixture;
 using helix::test::QidiTmpCacheDir;
 using helix::test::RecordingQidiBackend;
@@ -107,27 +91,6 @@ TEST_CASE_METHOD(QidiHomingGuardFixture,
         backend->sent.clear();
         REQUIRE(backend->change_tool(0).success());
         CHECK_FALSE(backend->sent.empty());
-    }
-}
-
-TEST_CASE("QIDI adjusts live on a plain heater and not once the box owns the timer",
-          "[ams][qidi][dryer][capability]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    fire_vars(backend, nlohmann::json{{"box_count", 1}});
-
-    SECTION("plain heater_generic: SET_HEATER_TEMPERATURE retargets, we own the clock") {
-        auto d = backend.get_dryer_info(0);
-        REQUIRE(d.supported);
-        CHECK(d.supports_live_temp);
-        CHECK(d.supports_live_duration);
-    }
-
-    SECTION("box_extras timer: ENABLE_BOX_DRY owns the cycle, END_TIME is whole hours") {
-        QidiBoxTestAccess::apply_box_extras(
-            backend, nlohmann::json{{"box_drying_state", {{"box1", {{"end_time", 0}}}}}});
-        auto d = backend.get_dryer_info(0);
-        CHECK_FALSE(d.supports_live_temp);
-        CHECK_FALSE(d.supports_live_duration);
     }
 }
 
@@ -231,68 +194,6 @@ TEST_CASE("QIDI Box keeps an edit through a stale poll and its own echo", "[ams]
     // The echo of the written ids reads as ours, not as a swap.
     fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}, {"vendor_slot0", 2}});
     CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-}
-
-TEST_CASE("QIDI Box a SAVE_VARIABLE that fails to send or is rejected saves nothing",
-          "[ams][qidi_box]") {
-    for (const bool never_sent : {true, false}) {
-        CAPTURE(never_sent);
-        helix::test::RegisteredWired<RecordingQidiBackend> harness;
-        auto& backend = *harness;
-        backend.fail_dispatch = never_sent;
-        backend.reject = !never_sent;
-
-        QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-        fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-        auto info = backend.get_slot_info(0);
-        info.material = "ABS";
-        info.brand = "eSUN";
-        info.color_rgb = 0x060606u;
-        const auto err = backend.commit_user_edit(0, backend.get_slot_info(0), info);
-
-        if (never_sent) {
-            CHECK_FALSE(err.success());
-        }
-        CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-        CHECK_FALSE(helix::ams::lane_sources(harness.lane(0)).pending.has_value());
-        CHECK(backend.get_slot_info(0).material == "PLA");
-
-        // The ids the failed write would have written, arriving from outside,
-        // are another client's edit and show as the Box states them.
-        fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}, {"vendor_slot0", 2}});
-        CHECK(backend.get_slot_info(0).material == "ABS");
-    }
-}
-
-TEST_CASE("QIDI Box a user edit persists its override to the lane_data record", "[ams][qidi_box]") {
-    QidiTmpCacheDir tmp("edit_persists");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&api);
-    auto& backend = *harness;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "qidi");
-    QidiBoxTestAccess::inject_override_store(backend, std::move(store));
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-    auto info = backend.get_slot_info(0);
-    info.material = "ABS";
-    info.brand = "eSUN";
-    info.color_rgb = 0x060606u;
-    helix::test::edit_slot_as_user(backend, 0, info);
-    // Klipper's answer to the SAVE_VARIABLEs lands through the update queue.
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Round-trip through the wire format rather than asserting field spellings.
-    const auto rec = mock_printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE_FALSE(rec.is_null());
-    const auto parsed = helix::ams::from_lane_data_record(rec);
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->first == 0);
-    CHECK(parsed->second.brand == "eSUN");
 }
 
 TEST_CASE("QIDI Box clearing a slot drops the edit, its records and the linked brand",

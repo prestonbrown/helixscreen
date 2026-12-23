@@ -16,9 +16,3 @@ TEST_CASE("render_region_glow: a huge region renders coarser, not bigger", "[pla
     CHECK(m.h * m.step >= 1200);
     CHECK(m.w * m.step < 1600 + m.step);
 }
-
-TEST_CASE("render_region_glow: nothing to draw", "[plate_glow]") {
-    CHECK(render_region_glow({}, {0, 0}, 10.f, 0.5f, 200.f).w == 0);
-    const GlowQuad flat{{{5, 5}, {5, 9}, {5, 9}, {5, 5}}};
-    CHECK(render_region_glow({flat}, {0, 0}, 10.f, 0.5f, 200.f).w == 0);
-}

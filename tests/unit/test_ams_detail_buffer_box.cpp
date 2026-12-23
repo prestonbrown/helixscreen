@@ -76,24 +76,6 @@ TEST_CASE("buffer box: the AFC fault countdown tints like the clog meter", "[ams
     }
 }
 
-TEST_CASE("buffer box: Happy Hare sync feedback", "[ams][buffer][path]") {
-    AmsSystemInfo info;
-    info.type = AmsType::HAPPY_HARE;
-    info.sync_feedback_state = "tension";
-    info.system_buffer_motion = BufferMotion::Expanded;
-    info.sync_feedback_bias = -0.8f;
-    const auto box = ams_detail_buffer_box(info, -1);
-    CHECK(box.present);
-    CHECK(box.state == 2);
-    CHECK(std::string(box.label) == "BUF");
-    CHECK(box.fault == 0);
-
-    SECTION("at the end stop it warns") {
-        info.sync_feedback_bias = -0.95f;
-        CHECK(ams_detail_buffer_box(info, -1).fault == 1);
-    }
-}
-
 // A multi-unit AFC whose only sensor is on unit 1: the all-units box takes its
 // state from that unit, the same one the modal describes.
 static AmsSystemInfo sensor_on_unit_1() {

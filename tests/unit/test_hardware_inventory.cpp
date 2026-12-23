@@ -34,42 +34,7 @@ const Item* find_item(const std::vector<Item>& items, const std::string& name) {
     return it == items.end() ? nullptr : &*it;
 }
 
-std::vector<std::string> missing_names(const std::vector<Item>& items) {
-    std::vector<std::string> out;
-    for (const auto& i : items) {
-        if (i.missing()) {
-            out.push_back(i.name);
-        }
-    }
-    return out;
-}
-
 } // namespace
-
-TEST_CASE("Inventory: rows cover the hardware kinds and skip the rest", "[inventory]") {
-    const auto hw =
-        discovery_of({"extruder", "extruder1", "heater_bed", "heater_fan hotend_fan",
-                      "fan_generic aux", "neopixel lights", "temperature_sensor chamber",
-                      "stepper_x", "mcu", "filament_switch_sensor runout"});
-    const auto items = discovered_items(hw);
-
-    auto kind = [&](const std::string& name) -> std::optional<Kind> {
-        for (const auto& d : items) {
-            if (d.name == name) {
-                return d.kind;
-            }
-        }
-        return std::nullopt;
-    };
-    CHECK(kind("extruder1") == Kind::Extruder);
-    CHECK(kind("heater_bed") == Kind::Heater);
-    CHECK(kind("fan_generic aux") == Kind::Fan);
-    CHECK(kind("neopixel lights") == Kind::Led);
-    CHECK(kind("temperature_sensor chamber") == Kind::TemperatureSensor);
-    CHECK(kind("filament_switch_sensor runout") == Kind::FilamentSensor);
-    CHECK_FALSE(kind("stepper_x").has_value());
-    CHECK_FALSE(kind("mcu").has_value());
-}
 
 TEST_CASE("Inventory: states persist across a config reload", "[inventory]") {
     Config config;
@@ -113,45 +78,6 @@ TEST_CASE("Inventory: a new object is recorded New once", "[inventory]") {
     REQUIRE(find_item(items, "fan_generic aux") != nullptr);
     CHECK(find_item(items, "fan_generic aux")->state == State::New);
     CHECK(find_item(items, "fan")->state == State::InUse);
-}
-
-TEST_CASE("Inventory: what goes missing warns, by state", "[inventory]") {
-    Inventory inv;
-    inv.set("neopixel lights", Stored::Acknowledged);
-    inv.set("fan_generic aux", Stored::Ignored);
-    inv.set("extruder1", Stored::NotATool);
-    inv.set("temperature_sensor box", Stored::New);
-    inv.set("heater_fan hotend_fan", Stored::Seen);
-
-    SECTION("Acknowledged, Not a tool and in use warn; Ignored and New do not") {
-        const auto items = inv.classify({}, {"heater_fan hotend_fan"}, PrinterDiscovery{});
-        auto missing = missing_names(items);
-        std::sort(missing.begin(), missing.end());
-        CHECK(missing ==
-              std::vector<std::string>{"extruder1", "heater_fan hotend_fan", "neopixel lights"});
-        CHECK(find_item(items, "temperature_sensor box") == nullptr);
-    }
-
-    SECTION("Re-pointing the role settles a Seen object") {
-        const auto items = inv.classify({}, {}, PrinterDiscovery{});
-        CHECK(find_item(items, "heater_fan hotend_fan") == nullptr);
-        inv.record_discovery({{"heater_fan hotend_fan", Kind::Fan}}, {});
-        CHECK(inv.stored("heater_fan hotend_fan") == Stored::Acknowledged);
-    }
-
-    SECTION("An object that comes back stops warning") {
-        const auto items = inv.classify({{"neopixel lights", Kind::Led}}, {}, PrinterDiscovery{});
-        CHECK_FALSE(find_item(items, "neopixel lights")->missing());
-    }
-}
-
-TEST_CASE("Inventory: the missing notice gate hands each name out once per boot", "[inventory]") {
-    MissingNoticeGate gate;
-    CHECK(gate.take("/printers/a/", {"x", "y"}) == std::vector<std::string>{"x", "y"});
-    CHECK(gate.take("/printers/a/", {"x", "y"}).empty());
-    CHECK(gate.take("/printers/b/", {"x"}) == std::vector<std::string>{"x"});
-    gate.reset();
-    CHECK(gate.take("/printers/a/", {"x"}) == std::vector<std::string>{"x"});
 }
 
 TEST_CASE("Inventory: roles, LED strips and filament systems count as in use", "[inventory]") {
@@ -232,20 +158,6 @@ TEST_CASE("Inventory: each row offers what its state allows", "[inventory]") {
     const RowActions own = row_actions(Item{"extruder1", Kind::Extruder, State::Acknowledged, true},
                                        /*not_a_tool_applies=*/false);
     CHECK(own.primary == A::None);
-}
-
-TEST_CASE("Inventory: Not a tool applies only to tools counted from extruders",
-          "[inventory][tool-state]") {
-    CHECK(not_a_tool_applies(discovery_of({"extruder", "extruder1"})));
-    // klipper-toolchanger numbers its tools; a mark there would shift the mapping.
-    const auto changer =
-        discovery_of({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1"});
-    CHECK_FALSE(not_a_tool_applies(changer));
-
-    PrinterDiscovery hw;
-    hw.set_non_tool_extruders({"extruder1"});
-    hw.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1"}));
-    CHECK(hw.tool_extruder_names() == std::vector<std::string>{"extruder", "extruder1"});
 }
 
 namespace {

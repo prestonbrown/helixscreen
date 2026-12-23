@@ -150,9 +150,3 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     binder.unbind();
 }
-
-// Pulse suppression (Maintaining must never pulse, even
-// when cold) is covered directly against helix::ui::HeatingIconAnimator in
-// test_heating_animator_state.cpp — lv_anim_get() keys off the animator
-// instance as its `var`, which is a private member here (animator_), so that
-// check cannot be written against HeaterIconBinder without reaching into it.

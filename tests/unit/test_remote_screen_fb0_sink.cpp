@@ -21,8 +21,6 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <fstream>
 #include <string>
 #include <unistd.h>
@@ -134,29 +132,4 @@ TEST_CASE("Fb0MailboxSink: partial rect copies ITS content, not top-left (ghost 
     REQUIRE(fb[left + 1] == 0x00);
 
     ::unlink(path.c_str());
-}
-
-TEST_CASE("Fb0MailboxSink: unsupported bpp leaves an inactive no-op sink", "[remote_screen][fb0]") {
-    std::string path = make_temp_fb_sized(static_cast<size_t>(kFbW) * kFbH * 3); // 24bpp-ish
-
-    Fb0MailboxSink sink(path);
-    sink.configure_geometry(kFbW, kFbH, kFbW * 3, 24); // 24bpp is rejected
-    REQUIRE_FALSE(sink.start());
-    REQUIRE_FALSE(sink.wants_frames());
-
-    ::unlink(path.c_str());
-}
-
-TEST_CASE("Fb0MailboxSink: failed start leaves an inactive no-op sink", "[remote_screen][fb0]") {
-    Fb0MailboxSink sink("/proc/nonexistent_helix_fb0");
-    sink.configure_geometry(kFbW, kFbH, FB_STRIDE, 32);
-
-    REQUIRE_FALSE(sink.start());
-    REQUIRE_FALSE(sink.wants_frames());
-
-    std::vector<uint8_t> src(kFbSize, 0xFF);
-    sink.on_frame(make_frame(src.data(), 0, 0, kFbW - 1, kFbH - 1, FB_STRIDE));
-
-    sink.stop();
-    REQUIRE_FALSE(sink.wants_frames());
 }

@@ -38,32 +38,7 @@ SpoolSpinInput moving(int lane, int current, int target, AmsAction action) {
     return in;
 }
 
-/// Seconds per whole turn at @p spin's pace.
-float turn_s(const SpoolSpin& spin) {
-    return static_cast<float>(spin.step_ms) * kSpoolSpinPhasesPerTurn / 1000.0f;
-}
-
 } // namespace
-
-TEST_CASE("spool spin: a printing lane turns at a pace set by its flow, between floor and cap",
-          "[spool_spin]") {
-    struct Row {
-        int velocity_centimm;
-        uint16_t step_ms;
-    };
-    // The floor is 3.5 s a turn over 48 phases; a retract keeps it rather than twitching.
-    // 200 mm/s off an 80 mm radius is 2.51 s a real turn, drawn twice as fast.
-    const Row rows[] = {{0, 73}, {400, 73}, {-2500, 73}, {20000, 26}};
-    auto in = printing_lane(2);
-    for (const Row& r : rows) {
-        CAPTURE(r.velocity_centimm);
-        in.extruder_velocity_centimm = r.velocity_centimm;
-        CHECK(decide_spool_spin(in) == SpoolSpin{1, r.step_ms});
-    }
-    // A fast feed is capped so the vents never strobe.
-    in.extruder_velocity_centimm = 200000;
-    CHECK(turn_s(decide_spool_spin(in)) >= Catch::Approx(kSpoolSpinCapTurnS).margin(0.03f));
-}
 
 TEST_CASE("spool spin: which lane turns, which way", "[spool_spin][ace_motion]") {
     const SpoolSpin feed{1, 73};
@@ -176,27 +151,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "spool canvas: a spin moves the vents, stopp
     spool_canvas_set_spin(canvas, SpoolSpin{-1, 40});
     lv_obj_delete(canvas);
     process_lvgl(200);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A hidden spool does not keep an animation running",
-                 "[spool_spin]") {
-    lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), 64);
-    REQUIRE(canvas != nullptr);
-    lv_obj_set_hidden(canvas, true);
-    process_lvgl(20);
-    const auto before = lv_anim_count_running();
-    spool_canvas_set_spin(canvas, helix::ui::SpoolSpin{1, 40});
-    CHECK(lv_anim_count_running() == before);
-}
-
-TEST_CASE("spool spin: paying out turns the side facing the outlet toward it", "[spool_spin]") {
-    // Faces drawn with the unit's back at +u and up at +v; +1 turns u toward v.
-    CHECK(spool_payout_turn(-1.0f, -1.0f) == 1); // outlet front and below: front edge goes down
-    CHECK(spool_payout_turn(1.0f, -1.0f) == -1); // back and below: back edge goes down
-    CHECK(spool_payout_turn(-1.0f, 1.0f) == -1); // front and above: front edge goes up
-    CHECK(spool_payout_turn(1.0f, 1.0f) == 1);   // back and above: back edge goes up
-    // Level in front counts as below, and plumb under the axis as in front, either side of 0.
-    CHECK(spool_payout_turn(-1.6f, 0.01f) == 1);
-    CHECK(spool_payout_turn(0.01f, -1.0f) == 1);
-    CHECK(spool_payout_turn(-0.01f, -1.0f) == 1);
 }

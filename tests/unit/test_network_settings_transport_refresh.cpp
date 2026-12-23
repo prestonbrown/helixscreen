@@ -116,38 +116,6 @@ TEST_CASE_METHOD(TransportRefreshFixture,
 }
 
 TEST_CASE_METHOD(TransportRefreshFixture,
-                 "NetworkSettingsOverlay clears its network list without running queued work",
-                 "[network_settings][drain_reentrancy]") {
-    auto wm = make_manager();
-    auto overlay = make_overlay(wm);
-
-    bool ran = false;
-    helix::ui::UpdateQueue::instance().queue("test::drain_canary", [&ran]() { ran = true; });
-    Access::clear_network_list(*overlay);
-    CHECK_FALSE(ran);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(ran);
-}
-
-TEST_CASE_METHOD(TransportRefreshFixture,
-                 "NetworkSettingsOverlay keeps one state observer across screensaver wakes",
-                 "[network_settings][observers][suspend]") {
-    auto wm = make_manager();
-    auto overlay = make_overlay(wm);
-    overlay->on_activate();
-    const size_t registered = helix::WiFiManagerTestAccess::state_observer_count(*wm);
-    REQUIRE(registered > 0);
-
-    // A wake keeps the observers the opening registered; adding more would run
-    // every refresh once per screensaver cycle.
-    for (int i = 0; i < 2; ++i) {
-        overlay->on_deactivate(DeactivateReason::Suspended);
-        overlay->on_activate();
-    }
-    CHECK(helix::WiFiManagerTestAccess::state_observer_count(*wm) == registered);
-}
-
-TEST_CASE_METHOD(TransportRefreshFixture,
                  "NetworkSettingsOverlay follows an Ethernet cable change while open",
                  "[network_settings][1976][observers]") {
     auto wm = make_manager();

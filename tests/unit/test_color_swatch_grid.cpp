@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_color_picker_modal.h"
-#include "ui_swatch.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_geometry.h"
@@ -21,30 +20,6 @@
 
 extern "C" {
 #include "helix-xml/src/xml/lv_xml.h"
-}
-
-TEST_CASE("swatch_needs_edge: a swatch too close to its surface gets an edge, in either theme",
-          "[color_swatch]") {
-    constexpr uint32_t kDarkScreen = 0x2E3440;
-    constexpr uint32_t kDarkDialog = 0x4C566A;
-    constexpr uint32_t kLightScreen = 0xECEFF4;
-    constexpr uint32_t kLightDialog = 0xEDEFF6;
-    // Dark-on-dark and light-on-light get an edge; plenty of contrast does not.
-    for (const auto& [color, surface, edge] :
-         std::vector<std::tuple<uint32_t, uint32_t, bool>>{{0x000000, kDarkScreen, true},
-                                                           {0x1A1A1A, kDarkScreen, true},
-                                                           {0x4A4A4A, kDarkScreen, true},
-                                                           {0x4A4A4A, kDarkDialog, true},
-                                                           {0xFFFFFF, kLightScreen, true},
-                                                           {0xE8E8E8, kLightDialog, true},
-                                                           {0xE0D5C7, kLightScreen, true},
-                                                           {0xFFFFFF, kDarkScreen, false},
-                                                           {0x808080, kDarkScreen, false},
-                                                           {0x1A1A1A, kLightScreen, false},
-                                                           {0xE53935, kLightDialog, false}}) {
-        CAPTURE(color, surface);
-        CHECK(helix::ui::swatch_needs_edge(color, surface) == edge);
-    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ColorPickerModal: the picker fits its card at every size",

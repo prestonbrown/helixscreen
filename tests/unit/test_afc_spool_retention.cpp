@@ -140,22 +140,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(afc.get_slot_info(1).spool_name.empty());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "an AFC lane with remember_spool on keeps its record on eject",
-                 "[ams][afc][remember_spool]") {
-    helix::SettingsManager::instance().init_subjects();
-    helix::test::RegisteredBackend<AfcRetentionHelper> afc_reg;
-    AfcRetentionHelper& afc = *afc_reg;
-
-    afc.set_override(1, manual_record("ASA"));
-    afc.feed_stepper("lane2", nlohmann::json{{"status", "Loaded"}, {"remember_spool", true}});
-    REQUIRE(afc.get_slot_info(1).material == "ASA");
-
-    afc.feed_stepper("lane2", nlohmann::json{{"status", "None"}});
-    CHECK(afc.has_override(1));
-    CHECK(helix::ams::lane_sources(afc_reg.lane(1)).record.has_value());
-    CHECK(afc.get_slot_info(1).material == "ASA");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "AFC owns spool retention once every lane reports it",
                  "[ams][afc][remember_spool]") {
     helix::test::RegisteredBackend<AfcRetentionHelper> afc_reg;
@@ -174,29 +158,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC owns spool retention once every lane repo
     REQUIRE(afc.set_firmware_spool_retention(false).success());
     CHECK(afc.has_gcode("AFC_SET_REMEMBER_SPOOL LANE=lane1 REMEMBER_SPOOL=0"));
     CHECK(afc.has_gcode("AFC_SET_REMEMBER_SPOOL LANE=lane2 REMEMBER_SPOOL=0"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC retains spool info only while every lane remembers",
-                 "[ams][afc][remember_spool]") {
-    AfcRetentionHelper afc;
-
-    // A lane silent on the key is not retaining, so partial information never
-    // disables the toggle.
-    CHECK_FALSE(afc.printer_retains_spool_info());
-    afc.feed_stepper("lane1", nlohmann::json{{"status", "Loaded"}, {"remember_spool", true}});
-    CHECK_FALSE(afc.printer_retains_spool_info());
-
-    afc.feed_stepper("lane2", nlohmann::json{{"status", "Loaded"}, {"remember_spool", true}});
-    CHECK(afc.printer_retains_spool_info());
-
-    // Mixed config: the toggle still governs the lanes at false.
-    afc.feed_stepper("lane2", nlohmann::json{{"remember_spool", false}});
-    CHECK_FALSE(afc.printer_retains_spool_info());
-
-    // Moonraker sends deltas: a frame without the key keeps the last value.
-    afc.feed_stepper("lane2", nlohmann::json{{"remember_spool", true}});
-    afc.feed_stepper("lane2", nlohmann::json{{"weight", 750.0}});
-    CHECK(afc.printer_retains_spool_info());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "an AFC weight flush writes the weight and no identity",

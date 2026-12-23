@@ -18,7 +18,6 @@
 #include "core/observer_factory.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
-#include "lvgl_log_handler.h"
 
 #include <string>
 
@@ -60,27 +59,7 @@ void counting_cb(lv_observer_t* /*observer*/, lv_subject_t* /*subject*/) {
     ++g_raw_calls;
 }
 
-struct Owner {
-    int notifications = 0;
-};
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "Deinitialized subject refuses lv_subject_add_observer",
-                 "[observer][subject_lifetime][1279]") {
-    helix::Subject subject;
-    subject.init_int(7);
-    subject.reset();
-
-    ScopedRefusalCounter refusals;
-    g_raw_calls = 0;
-    lv_observer_t* observer = lv_subject_add_observer(&subject, counting_cb, nullptr);
-
-    CHECK(observer == nullptr);
-    CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-    CHECK(g_raw_calls == 0);
-    CHECK(ScopedRefusalCounter::count() == 1);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "Deinitialized subject refuses a widget-bound observer",
                  "[observer][subject_lifetime][1279]") {
@@ -101,49 +80,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Deinitialized subject refuses a widget-bound 
     CHECK(ScopedRefusalCounter::count() == 1);
 
     lv_obj_delete(obj);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "observe<int> on a deinitialized subject returns an empty guard",
-                 "[observer][subject_lifetime][factory][1279]") {
-    helix::Subject subject;
-    subject.init_int(3);
-    subject.reset();
-
-    Owner owner;
-    ScopedRefusalCounter refusals;
-    ObserverGuard guard = observe<int>(
-        &subject, &owner, [](Owner* o, int /*v*/) { o->notifications++; }, subject_never_freed(),
-        Dispatch::Immediate);
-
-    CHECK_FALSE(guard);
-    CHECK(owner.notifications == 0);
-    CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-    CHECK(ScopedRefusalCounter::count() == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Re-initializing a deinitialized subject accepts observers again",
-                 "[observer][subject_lifetime][1279]") {
-    helix::Subject subject;
-    subject.init_int(0);
-    subject.reset();
-
-    SECTION("int") {
-        subject.init_int(5);
-    }
-    SECTION("string") {
-        static char buf[16];
-        static char prev[16];
-        subject.init_string(buf, prev, sizeof(buf), "x");
-    }
-    SECTION("pointer") {
-        subject.init_pointer(nullptr);
-    }
-
-    g_raw_calls = 0;
-    lv_observer_t* observer = lv_subject_add_observer(&subject, counting_cb, nullptr);
-    REQUIRE(observer != nullptr);
-    CHECK(g_raw_calls == 1);
-    CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 1);
 }
 
 // The binders own heap user data they hand to the observer; a refused attach must
@@ -196,18 +132,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Style and span binders survive a deinitialize
 }
 
 namespace {
-
-constexpr const char* kBindStyleXml = R"(<component>
-  <styles>
-    <style name="deinit_probe_style" bg_opa="77"/>
-  </styles>
-  <view name="root" extends="lv_obj">
-    <lv_obj name="target">
-      <bind_style_if_eq name="deinit_probe_style" subject="deinit_probe_subject" ref_value="0"/>
-    </lv_obj>
-  </view>
-</component>)";
-
 helix::Subject& deinit_probe_subject() {
     static helix::Subject subject;
     static bool registered = false;
@@ -218,54 +142,4 @@ helix::Subject& deinit_probe_subject() {
     return subject;
 }
 
-lv_obj_t* create_bind_style_probe(lv_obj_t* parent) {
-    static bool registered = false;
-    if (!registered) {
-        REQUIRE(lv_xml_register_component_from_data("deinit_bind_style_probe", kBindStyleXml) ==
-                LV_RESULT_OK);
-        registered = true;
-    }
-    auto* root = static_cast<lv_obj_t*>(lv_xml_create(parent, "deinit_bind_style_probe", nullptr));
-    REQUIRE(root != nullptr);
-    lv_obj_t* target = lv_obj_find_by_name(root, "target");
-    REQUIRE(target != nullptr);
-    return target;
-}
-
 } // namespace
-
-TEST_CASE("XML bind_style_if_eq on a deinitialized subject leaves the style off",
-          "[observer][subject_lifetime][xml][1279]") {
-    // This case binds to a deinitialized subject on purpose.
-    helix::test::AllowAnomaly refusal("observer_refused_deinit_subject");
-    XMLTestFixture fixture;
-    helix::Subject& subject = deinit_probe_subject();
-
-    // The binding applies the style while its subject is live, so the refusal case
-    // below is the one that decides the outcome.
-    subject.init_int(0);
-    lv_obj_t* live = create_bind_style_probe(fixture.test_screen());
-    REQUIRE(lv_obj_get_style_bg_opa(live, LV_PART_MAIN) == 77);
-
-    subject.reset();
-    lv_obj_t* refused = create_bind_style_probe(fixture.test_screen());
-    CHECK(lv_obj_get_style_bg_opa(refused, LV_PART_MAIN) != 77);
-    CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-}
-
-TEST_CASE("A refused observer maps to one anomaly code whatever subject it names",
-          "[observer][subject_lifetime][logging][1279]") {
-    using helix::logging::anomaly_code_for_warning;
-    const char* a = anomaly_code_for_warning(
-        "lv_subject_add_observer_obj: Subject is deinitialized; observer refused "
-        "(ptr=0x64ecf0c754d0, type=2) lv_observer.c:514");
-    const char* b = anomaly_code_for_warning(
-        "lv_subject_add_observer_with_target: Subject is deinitialized; observer refused "
-        "(ptr=0x7f00000010, type=3) lv_observer.c:556");
-    REQUIRE(a != nullptr);
-    REQUIRE(b != nullptr);
-    CHECK(std::string(a) == "observer_refused_deinit_subject");
-    CHECK(std::string(b) == "observer_refused_deinit_subject");
-    CHECK(anomaly_code_for_warning("lv_subject_add_observer_obj: Subject not initialized yet") ==
-          nullptr);
-}

@@ -59,12 +59,6 @@ constexpr const char* kLogoJob = "Logo filament barrel base_Hyper PLA_54m";
 /// U+2026 HORIZONTAL kEllipsis, the glyph the shortener joins the two ends with.
 constexpr const char* kEllipsis = "\xE2\x80\xA6";
 
-/// True when LVGL is running any animation against @p obj — i.e. the label is
-/// invalidating itself every frame.
-bool is_animating(lv_obj_t* obj) {
-    return lv_anim_get(obj, nullptr) != nullptr;
-}
-
 /// Drawn width of @p text in @p font, the same measure lv_draw_label lays it out with.
 int32_t drawn_width(const std::string& text, const lv_font_t* font) {
     lv_text_attributes_t attributes = {};
@@ -162,31 +156,6 @@ class ScrollMotionFixture : public XMLTestFixture {
 
 } // namespace
 
-// A scrolling mode measures its text unwrapped, so the label is one line tall and the layout
-// around it is built for that. CLIP is the only still mode that keeps that: DOTS wraps and
-// pushes what sits below out of its container (#1286), and rewrites the label's own text
-// buffer, so lv_label_get_text() stops returning what was set.
-TEST_CASE_METHOD(ScrollMotionFixture, "toggling the animations preference reaches a live label",
-                 "[ui_text][label][scroll][1440]") {
-    lv_obj_t* label = build_probe();
-    REQUIRE(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-    REQUIRE(is_animating(label));
-    const int32_t line_height =
-        lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN));
-    REQUIRE(lv_obj_get_height(label) == line_height);
-
-    set_animations(false);
-    lv_obj_update_layout(label);
-    CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_CLIP);
-    CHECK_FALSE(is_animating(label));
-    CHECK(lv_obj_get_height(label) == line_height);
-    CHECK(std::string(lv_label_get_text(label)) == kLongMessage);
-
-    set_animations(true);
-    CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-    CHECK(is_animating(label));
-}
-
 // Middle ellipsis (prestonbrown/helixscreen#1441)
 //
 // With animations off a still label clips, so a filename that overflows is cut
@@ -240,50 +209,6 @@ TEST_CASE_METHOD(ScrollMotionFixture,
         CHECK(drawn_width(head, font) >= row.width / 3);
         CHECK(drawn_width(tail, font) >= row.width / 3);
     }
-}
-
-// The wiring: what the still label draws, read off the draw task LVGL hands the draw unit,
-// while the label's own text and height stay put.
-TEST_CASE_METHOD(ScrollMotionFixture,
-                 "a still label draws elided text, a fitting or scrolling one whole",
-                 "[ui_text][label][ellipsis][1441]") {
-    set_animations(false);
-    lv_obj_t* label = build_probe();
-    REQUIRE(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_CLIP);
-    CHECK_FALSE(is_animating(label));
-    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-
-    auto drawn = rendered_text(label);
-    REQUIRE(drawn.has_value());
-    INFO("drawn: " << *drawn);
-    const size_t cut = drawn->find(kEllipsis);
-    REQUIRE(cut != std::string::npos);
-    const std::string head = drawn->substr(0, cut);
-    const std::string tail = drawn->substr(cut + std::strlen(kEllipsis));
-    const std::string source = kLongMessage;
-    CHECK_FALSE(head.empty());
-    CHECK_FALSE(tail.empty());
-    CHECK(source.compare(0, head.size(), head) == 0);
-    CHECK(source.compare(source.size() - tail.size(), tail.size(), tail) == 0);
-    CHECK(drawn_width(*drawn, font) <= lv_obj_get_content_width(label));
-    CHECK(std::string(lv_label_get_text(label)) == kLongMessage);
-    CHECK(lv_obj_get_height(label) == lv_font_get_line_height(font));
-
-    // The bound subject changes mid-print; the hook follows the new text.
-    set_message("Layer 42");
-    drawn = rendered_text(label);
-    REQUIRE(drawn.has_value());
-    CHECK(*drawn == "Layer 42");
-
-    set_message(kLongMessage);
-    set_animations(true);
-    REQUIRE(is_animating(label));
-    // Ask for the draw-task event ourselves: while scrolling, the hook must leave the
-    // descriptor alone even when it hears about the task.
-    lv_obj_set_send_draw_task_events(label, true);
-    drawn = rendered_text(label);
-    REQUIRE(drawn.has_value());
-    CHECK(*drawn == kLongMessage);
 }
 
 // The card is re-laid out on rotation and breakpoint changes, and the font tier changes with

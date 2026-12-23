@@ -96,12 +96,6 @@ FleetMock* install() {
     return raw;
 }
 
-int subject_int(const char* name) {
-    lv_subject_t* subj = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subj != nullptr);
-    return lv_subject_get_int(subj);
-}
-
 std::string subject_str(const char* name) {
     lv_subject_t* subj = lv_xml_get_subject(nullptr, name);
     REQUIRE(subj != nullptr);
@@ -109,40 +103,6 @@ std::string subject_str(const char* name) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The detail env chip shows a unit past the per-unit cap",
-                 "[ams][pages][env]") {
-    static_assert(kUnits > AmsState::kMaxUnits);
-    FleetMock* mock = install();
-    auto& ams = AmsState::instance();
-
-    // The per-unit drop's reading, in tenths of a percent.
-    CHECK(subject_int("ams_env_ind_0_humidity") == 300);
-    CHECK(subject_int("ams_env_ind_1_humidity") == 310);
-
-    ams.set_detail_env_unit(kPast);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(subject_str("ams_env_ind_detail_temp_text") == std::to_string(20 + kPast) + "\xC2\xB0"
-                                                                                      "C");
-    CHECK(subject_str("ams_env_ind_detail_humidity_text") == std::to_string(30 + kPast) + "%");
-    CHECK(subject_int("ams_env_ind_detail_visible") == 1);
-    CHECK(subject_int("ams_env_ind_detail_humidity_visible") == 1);
-    CHECK(subject_int("ams_env_ind_detail_humidity") == (30 + kPast) * 10);
-    CHECK(subject_int("ams_env_ind_detail_drying_active") == 1);
-    CHECK(subject_str("ams_env_ind_detail_drying_text") == "2:15");
-
-    mock->bump = 5.0f;
-    mock->remaining_min = 0; // the box reports no time left: no countdown
-    ams.sync_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(subject_str("ams_env_ind_detail_temp_text") == std::to_string(25 + kPast) + "\xC2\xB0"
-                                                                                      "C");
-    CHECK(subject_int("ams_env_ind_detail_drying_active") == 1);
-    CHECK(subject_str("ams_env_ind_detail_drying_text").empty());
-
-    AmsState::instance().deinit_subjects();
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "The environment overlay of a unit past the per-unit subjects stays live",

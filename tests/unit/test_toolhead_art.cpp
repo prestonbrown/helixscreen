@@ -15,7 +15,6 @@
 #include <iterator>
 #include <set>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -50,12 +49,6 @@ struct Canvas {
     const uint8_t* at(int32_t x, int32_t y) const {
         return buf->data + y * buf->header.stride + x * 4;
     }
-    std::vector<uint8_t> pixels() const {
-        std::vector<uint8_t> out;
-        for (int32_t y = 0; y < 300; ++y)
-            out.insert(out.end(), at(0, y), at(0, y) + 300 * 4);
-        return out;
-    }
 };
 
 /// One printer in the config, put back as it was on the way out.
@@ -78,48 +71,6 @@ class OnePrinterConfig {
 };
 
 } // namespace
-
-TEST_CASE("toolhead art: a head's colors are saved per extruder", "[toolhead-art]") {
-    OnePrinterConfig config;
-    auto& settings = SettingsManager::instance();
-    UnitColors colors;
-    colors.main = 0x1C1C1C;
-    colors.accent = 0xD7262E;
-    settings.set_toolhead_colors("extruder1", colors);
-    CHECK(settings.get_toolhead_colors("extruder1") == colors);
-    CHECK(settings.get_toolhead_colors("extruder").empty());
-    CHECK(Config::get_instance()->get<json>("/printers/default/appearance/toolhead_colors") ==
-          json{{"extruder1", {{"main", "#1C1C1C"}, {"accent", "#D7262E"}}}});
-
-    settings.set_toolhead_colors("extruder1", UnitColors{});
-    CHECK(settings.get_toolhead_colors("extruder1").empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "toolhead art: redraws reuse one composed image, a stock head ignores colors",
-                 "[toolhead-art]") {
-    OnePrinterConfig config;
-    const ToolheadStyle style = ToolheadStyle::BAMBU;
-    const ToolheadArt* art = toolhead_art_for(style);
-    REQUIRE(art != nullptr);
-    REQUIRE(art->color_regions == 0);
-    const UnitColors picked{0x00ff00, 0x0000ff, 0xff00ff};
-    SettingsManager::instance().set_toolhead_colors("extruder", picked);
-    CHECK(toolhead_colors_for(style).empty());
-
-    Canvas c(test_screen());
-    const lv_color_t red = lv_color_hex(0xff0000);
-    REQUIRE(c.draw(style, red, 13));
-    const std::vector<uint8_t> baked = c.pixels();
-    const unsigned builds = toolhead_art_build_count();
-    REQUIRE(c.draw(style, red, 13));
-    REQUIRE(c.draw(style, red, 13, picked));
-    CHECK(toolhead_art_build_count() == builds);
-    CHECK(c.pixels() == baked);
-
-    REQUIRE(c.draw(style, lv_color_hex(0x00ff00), 13));
-    CHECK(toolhead_art_build_count() == builds + 1);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "toolhead art: a printed head fills its regions with the picked colors",

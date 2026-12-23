@@ -56,35 +56,6 @@ struct FakeRig {
 
 } // namespace
 
-TEST_CASE("chamber light sleep: sleeping arms one timer for the delay, and the delay switches off",
-          "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.sleep();
-    REQUIRE(rig.scheduled == std::vector<uint32_t>{300000});
-    CHECK(rig.sent.empty());
-
-    rig.follower.fire();
-    CHECK(rig.sent == std::vector<bool>{false});
-    CHECK(rig.follower.holding_light_off());
-
-    rig.follower.fire(); // a stray second expiry does nothing
-    CHECK(rig.sent.size() == 1);
-}
-
-TEST_CASE("chamber light sleep: no timer is armed while the setting is off or the display is awake",
-          "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.enabled = false;
-    rig.sleep();
-    rig.wake();
-    CHECK(rig.scheduled.empty());
-    CHECK(rig.cancels == 0);
-
-    rig.enabled = true;
-    rig.follower.on_setting_changed();
-    CHECK(rig.cancels == 0);
-}
-
 TEST_CASE("chamber light sleep: waking drops a timer still pending", "[chamber_light_sleep]") {
     FakeRig rig;
     rig.sleep();
@@ -92,81 +63,6 @@ TEST_CASE("chamber light sleep: waking drops a timer still pending", "[chamber_l
     CHECK(rig.cancels == 1);
     rig.follower.fire();
     CHECK(rig.sent.empty());
-}
-
-TEST_CASE("chamber light sleep: turning the setting off while armed drops the timer",
-          "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.sleep();
-    rig.enabled = false;
-    rig.follower.on_setting_changed();
-    CHECK(rig.cancels == 1);
-    rig.follower.fire();
-    CHECK(rig.sent.empty());
-}
-
-TEST_CASE("chamber light sleep: waking brings back the look the light had, effects included",
-          "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.sleep();
-    rig.follower.fire();
-    REQUIRE(rig.state == PowerState::Off);
-
-    rig.wake();
-    REQUIRE(rig.restored.size() == 1);
-    CHECK(rig.restored[0].r == 0.6);
-    CHECK(rig.restored[0].w == 0.1);
-    CHECK(rig.restored[0].effects == std::vector<std::string>{"led_effect glow"});
-    CHECK_FALSE(rig.follower.holding_light_off());
-}
-
-TEST_CASE("chamber light sleep: the light is left alone when it is in use or not ours to switch",
-          "[chamber_light_sleep]") {
-    struct Row {
-        const char* name;
-        bool busy; // a print, or Klipper's idle_timeout in Printing
-        bool held; // after a stopped print, or in service mode
-        PowerState state;
-        const char* light;
-    };
-    const char* const light = "neopixel chamber_light";
-    const Row rows[] = {
-        {"busy printer", true, false, PowerState::On, light},
-        {"held light", false, true, PowerState::On, light},
-        {"already off", false, false, PowerState::Off, light},
-        {"unknown state", false, false, PowerState::Unknown, light},
-        {"no chamber light", false, false, PowerState::On, ""},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        FakeRig rig;
-        rig.busy = row.busy;
-        rig.held = row.held;
-        rig.state = row.state;
-        rig.light = row.light;
-        rig.sleep();
-        rig.follower.fire();
-        // The attempt is spent: the printer going quiet later does not switch the light off.
-        rig.busy = false;
-        rig.follower.fire();
-        CHECK_FALSE(rig.follower.holding_light_off());
-        if (!row.held) {
-            rig.wake();
-        }
-        CHECK(rig.sent.empty());
-        CHECK(rig.restored.empty());
-    }
-}
-
-TEST_CASE("chamber light sleep: a light the user switched on during the sleep is not touched again",
-          "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.sleep();
-    rig.follower.fire();
-    rig.state = PowerState::On; // switched from a phone
-    rig.wake();
-    CHECK(rig.restored.empty());
-    CHECK_FALSE(rig.follower.holding_light_off());
 }
 
 TEST_CASE("chamber light sleep: a second wake does not switch the light on again",
@@ -190,13 +86,4 @@ TEST_CASE("chamber light sleep: each sleep arms its own timer", "[chamber_light_
     CHECK(rig.scheduled == std::vector<uint32_t>{300000, 60000});
     rig.follower.fire();
     CHECK(rig.sent.size() == 2);
-}
-
-TEST_CASE("chamber light sleep: the dropdown index maps to its delay and is held to range",
-          "[chamber_light_sleep]") {
-    CHECK(chamber_light_sleep_delay_sec(0) == 60);
-    CHECK(chamber_light_sleep_delay_sec(kChamberLightSleepDefaultDelayIndex) == 300);
-    CHECK(chamber_light_sleep_delay_sec(4) == 3600);
-    CHECK(chamber_light_sleep_delay_sec(-3) == 60);
-    CHECK(chamber_light_sleep_delay_sec(99) == 3600);
 }

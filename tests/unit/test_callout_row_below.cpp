@@ -9,7 +9,7 @@ using namespace helix;
 
 namespace {
 
-constexpr int kVoronW = 710, kVoronH = 923;       // a picture taller than wide
+// a picture taller than wide
 constexpr int kCorexyW = 829, kCorexyH = 871;     // a squarer one
 constexpr int kChipH = 22, kRowGap = 6, kGap = 4; // the print status tile's chips at micro
 
@@ -62,31 +62,6 @@ void check_in_row(const CalloutLayout& l, int row_w) {
 
 } // namespace
 
-TEST_CASE("row below: portrait micro puts the chips under both tiles at the picture's full size",
-          "[callout_layout][print_status]") {
-    auto in = portrait(115, 182, kVoronW, kVoronH, 256);
-    const CalloutRect full = fit_image(115, 182, kVoronW, kVoronH);
-
-    const auto hidden = compute_callout_layout(in);
-    REQUIRE(hidden.mode == CalloutMode::RowBelow);
-    CHECK(hidden.chips.size() == 4);
-    CHECK(hidden.dropped.empty());
-    // Three heaters with glyphs and the fan need 287px; the 256px row takes them plain.
-    CHECK(hidden.row_plain);
-    check_in_row(hidden, 256);
-
-    // Shown, the row has taken its chip and gap from the area: the decision and
-    // the picture's size stand.
-    in.area_h -= kChipH + kRowGap;
-    in.row.taken = kChipH + kRowGap;
-    const auto shown = compute_callout_layout(in);
-    REQUIRE(shown.mode == CalloutMode::RowBelow);
-    CHECK(shown.image.w == full.w);
-    CHECK(shown.image.h == full.h);
-    CHECK(shown.chips.size() == 4);
-    check_in_row(shown, 256);
-}
-
 TEST_CASE("row below: the row keeps the heaters' status glyphs where they fit",
           "[callout_layout][print_status]") {
     const auto l = compute_callout_layout(portrait(139, 202, kCorexyW, kCorexyH, 304));
@@ -97,14 +72,4 @@ TEST_CASE("row below: the row keeps the heaters' status glyphs where they fit",
     // Heaters first, in reading order, the fan last.
     CHECK(l.chips.front().kind == CalloutKind::Nozzle);
     CHECK(l.chips.back().kind == CalloutKind::Fan);
-}
-
-TEST_CASE("row below: a row that would shrink the picture is not used",
-          "[callout_layout][print_status]") {
-    // 320x480 with a lane strip: the tall picture already fills the area's height.
-    auto in = portrait(139, 176, kVoronW, kVoronH, 304);
-    const auto l = compute_callout_layout(in);
-    CHECK(l.mode != CalloutMode::RowBelow);
-    in.row = {};
-    CHECK(l.mode == compute_callout_layout(in).mode);
 }

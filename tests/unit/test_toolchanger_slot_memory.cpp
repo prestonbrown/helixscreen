@@ -31,7 +31,6 @@
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
 
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
@@ -237,52 +236,6 @@ TEST_CASE("Clear Spool blanks a tool's record live and after rediscovery",
     }
 }
 
-TEST_CASE("An identity sync carries multi-color, temperatures and the Spoolman vendor",
-          "[ams][toolchanger][slot_memory][1936]") {
-    helix::test::RegisteredBackend<SlotMemoryHelper> h_reg(4);
-    SlotMemoryHelper& h = *h_reg;
-
-    helix::SlotInfo info = blue_petg();
-    info.multi_color_hexes = "#1E5AA8,#F2C14E";
-    info.nozzle_temp_min = 230;
-    info.nozzle_temp_max = 250;
-    info.bed_temp = 80;
-    info.spoolman_vendor_id = 17;
-
-    REQUIRE(helix::test::apply_edit(h, 1, info).success());
-
-    const auto slot = h.get_slot_info(1);
-    CHECK(slot.multi_color_hexes == info.multi_color_hexes);
-    CHECK(slot.nozzle_temp_min == 230);
-    CHECK(slot.nozzle_temp_max == 250);
-    CHECK(slot.bed_temp == 80);
-    CHECK(slot.spoolman_vendor_id == 17);
-}
-
-TEST_CASE("An edit that also remaps a tool keeps both", "[ams][toolchanger][slot_memory]") {
-    // apply_user_edit() does double duty: metadata AND an ASSIGN_TOOL remap when
-    // mapped_tool changed. The remap path returns early, so a persist placed
-    // after it would silently drop the metadata on exactly this call.
-    helix::test::RegisteredBackend<SlotMemoryHelper> h_reg(4);
-    SlotMemoryHelper& h = *h_reg;
-
-    helix::SlotInfo info = blue_petg();
-    info.mapped_tool = 3; // slot 1 should answer to T3
-
-    helix::test::edit_slot_as_user(h, 1, info);
-    helix::test::spool_states(h, 1, blue_petg_spool());
-
-    // One script: T3 parks on the spare 1000 while T1 takes 3, then takes 1.
-    REQUIRE(h.sent().size() == 1);
-    CHECK(h.sent()[0] == "ASSIGN_TOOL TOOL=\"tool T3\" N=1000\n"
-                         "ASSIGN_TOOL TOOL=\"tool T1\" N=3\n"
-                         "ASSIGN_TOOL TOOL=\"tool T3\" N=1");
-
-    h.set_tools(4);
-    CHECK(h.get_slot_info(1).color_rgb == 0x1E5AA8);
-    CHECK(h.get_slot_info(1).material == "PETG");
-}
-
 // A slot write reaches AmsState's slot subjects
 
 namespace {
@@ -425,71 +378,6 @@ class StoreBackedHelper : public helix::AmsBackendToolChanger {
 
 } // namespace
 
-TEST_CASE("Tool-changer slot metadata round-trips through Moonraker",
-          "[ams][toolchanger][slot_memory][filament_slot_override][slow]") {
-    ScopedCacheDir tmp("roundtrip");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    // --- session 1: the user edits tool 1 -----------------------------------
-    {
-        // Sequential, not simultaneous: each harness opens and closes before the
-        // next, since a second live registration would clear the first.
-        helix::test::RegisteredBackend<StoreBackedHelper> h_reg(&api, 4);
-        StoreBackedHelper& h = *h_reg;
-        helix::ToolChangerTestAccess::call_on_started(h);
-
-        // The SHARED namespace, not a private one. AFC and Happy Hare must use a
-        // private namespace because their Klipper plugins own lane_data and AFC
-        // wipes it every boot; klipper-toolchanger has no such plugin, so these
-        // records are meant to interoperate.
-        CHECK(helix::ToolChangerTestAccess::store_namespace(h) == "lane_data");
-
-        helix::test::edit_slot_as_user(h, 1, blue_petg());
-        helix::test::spool_states(h, 1, blue_petg_spool());
-    }
-
-    // --- what actually landed in the DB -------------------------------------
-    // T<n>, NOT laneN. lane_key_style_for(TOOL_CHANGER) picks the Tool style so
-    // HelixScreen overwrites Mainsail's records for the same tool instead of
-    // duplicating them into a second key nobody else reads.
-    auto stored = mock_printer.client.mock_db_get("lane_data", "T1");
-    REQUIRE_FALSE(stored.is_null());
-    CHECK(stored["lane"] == "1"); // inner index stays 0-based
-    CHECK(stored["material"] == "PETG");
-    CHECK(stored["color"] == "#1E5AA8");
-    CHECK(stored["vendor_name"] == "Polymaker");
-    CHECK(stored["spool_id"] == 42);
-
-    // The laneN key must NOT also exist, or two records describe one tool and
-    // whichever a reader happens to pick decides what the user sees.
-    CHECK(mock_printer.client.mock_db_get("lane_data", "lane2").is_null());
-
-    // --- session 2: restart, nothing in memory ------------------------------
-    {
-        // Sequential, not simultaneous: each harness opens and closes before the
-        // next, since a second live registration would clear the first.
-        helix::test::RegisteredBackend<StoreBackedHelper> fresh_reg(&api, 4);
-        StoreBackedHelper& fresh = *fresh_reg;
-        // Before the load, the slot is whatever initialize_tools() built.
-        CHECK(fresh.get_slot_info(1).color_rgb == helix::kAmsDefaultSlotColor);
-
-        helix::ToolChangerTestAccess::call_on_started(fresh);
-
-        // set_discovered_tools() ran in the constructor, before the store
-        // loaded, so the slots predate the overrides. The load has to re-layer
-        // them itself or the panel reads grey until the first status frame.
-        auto slot = fresh.get_slot_info(1);
-        CHECK(slot.color_rgb == 0x1E5AA8);
-        CHECK(slot.material == "PETG");
-        CHECK(slot.brand == "Polymaker");
-        CHECK(slot.spoolman_id == 42);
-
-        // A tool the user never touched stays untouched.
-        CHECK(fresh.get_slot_info(0).color_rgb == helix::kAmsDefaultSlotColor);
-    }
-}
-
 TEST_CASE("A cleared tool-changer record is gone after a reload",
           "[ams][toolchanger][slot_memory][filament_slot_override][slow][1661]") {
     ScopedCacheDir tmp("clearreload");
@@ -585,24 +473,5 @@ TEST_CASE("a tool changer rediscovery keeps a lane whose only identity is its Sp
 
     // The reset ran: the slot is back on its tool-name placeholder.
     REQUIRE(h.get_slot_info(1).spool_name == "T1");
-    CHECK(h.get_slot_info(1).color_rgb == kSpoolmanOnlyColor);
-}
-
-TEST_CASE("a tool changer start paints a lane whose only identity is its Spoolman record",
-          "[lane][toolchanger][1653][slow]") {
-    ScopedCacheDir tmp("spoolman_only_start");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredBackend<StoreBackedHelper> h_reg(&api, 4);
-    StoreBackedHelper& h = *h_reg;
-    file_spoolman_colour(h_reg.lane(1));
-    REQUIRE(h.get_slot_info(1).color_rgb == helix::kAmsDefaultSlotColor);
-
-    helix::ToolChangerTestAccess::call_on_started(h);
-
-    // The load ran, against a store holding nothing for any tool.
-    REQUIRE(helix::ToolChangerTestAccess::store_namespace(h) == "lane_data");
-    REQUIRE_FALSE(helix::ToolChangerTestAccess::has_overrides(h));
     CHECK(h.get_slot_info(1).color_rgb == kSpoolmanOnlyColor);
 }

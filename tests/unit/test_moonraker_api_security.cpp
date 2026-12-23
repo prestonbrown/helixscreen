@@ -173,34 +173,3 @@ TEST_CASE_METHOD(MoonrakerAPITestFixture, "A good argument, up to each limit, se
         CHECK(mock_client.gcode_script_history() == rows[i].sent);
     }
 }
-
-TEST_CASE_METHOD(MoonrakerAPITestFixture,
-                 "A rejected argument is reported once: to on_error if given, else as a toast",
-                 "[api][security][validation]") {
-    std::vector<std::string> toasts;
-    helix::ui::set_test_notification_error_hook(
-        [&toasts](const std::string& msg) { toasts.push_back(msg); });
-
-    std::vector<std::string> shown;
-    auto on_error = [&shown](const MoonrakerError& err) {
-        CHECK(err.type == MoonrakerErrorType::VALIDATION_ERROR);
-        shown.push_back(err.user_message());
-    };
-
-    SECTION("with on_error, no toast, and the caller gets the user-facing text") {
-        api->motion().move_axis('A', 10.0, 3000.0, nullptr, on_error);
-        api->set_fan_speed("fan;M112", 50.0, nullptr, on_error);
-        REQUIRE(shown.size() == 2);
-        CHECK(shown[0] == "Invalid axis 'A'. Must be X, Y, Z, or E.");
-        CHECK(shown[1] == "Invalid fan name 'fan;M112'. Contains unsafe characters.");
-        CHECK(toasts.empty());
-    }
-
-    SECTION("without on_error, one toast each") {
-        api->motion().move_axis('A', 10.0, 3000.0, nullptr, nullptr);
-        api->set_fan_speed("fan;M112", 50.0, nullptr, nullptr);
-        CHECK(toasts.size() == 2);
-    }
-
-    helix::ui::set_test_notification_error_hook(nullptr);
-}

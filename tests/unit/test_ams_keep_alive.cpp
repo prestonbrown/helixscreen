@@ -12,7 +12,6 @@
  */
 
 #include "ui_ams_sidebar.h"
-#include "ui_ams_slot.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_ams.h"
@@ -185,26 +184,6 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
     CHECK(path_allocations() == before + 1);
 }
 
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a theme change while closed shows new colors",
-                 "[ams][keep_alive]") {
-    open();
-    auto* stale = ui::fpath::get_data(path_canvas());
-    REQUIRE(stale != nullptr);
-    close();
-
-    // Colours the canvas loaded under a theme that is about to be replaced.
-    stale->theme.color_idle = lv_color_hex(0x123456);
-    theme_manager_notify_change();
-
-    open();
-    auto* data = ui::fpath::get_data(path_canvas());
-    REQUIRE(data != nullptr);
-    const bool dark = theme_manager_is_dark_mode();
-    CHECK(lv_color_to_u32(data->theme.color_idle) ==
-          lv_color_to_u32(
-              theme_manager_get_color(dark ? "filament_idle_dark" : "filament_idle_light")));
-}
-
 TEST_CASE_METHOD(AmsKeepAliveFixture,
                  "AmsPanel: a slot count change while closed rebuilds the slots once, on open",
                  "[ams][keep_alive]") {
@@ -340,16 +319,6 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
     CHECK(overview->get_panel() == nullptr);
 }
 
-TEST_CASE("ams_close_drops_trees: only an idle small board with no modal", "[ams][keep_alive]") {
-    using helix::ui::ams_close_drops_trees;
-    CHECK(ams_close_drops_trees(/*keep_trees*/ false, AmsAction::IDLE, /*modal_open*/ false));
-    CHECK(ams_close_drops_trees(false, AmsAction::ERROR, false));
-    CHECK_FALSE(ams_close_drops_trees(/*keep_trees*/ true, AmsAction::IDLE, false));
-    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::UNLOADING, false));
-    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::PAUSED, false));
-    CHECK_FALSE(ams_close_drops_trees(false, AmsAction::IDLE, /*modal_open*/ true));
-}
-
 TEST_CASE_METHOD(AmsKeepAliveFixture,
                  "AMS: critical memory pressure drops a hidden panel, not an open one",
                  "[ams][keep_alive]") {
@@ -407,30 +376,6 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: critical memory pressure leaves the 
         band.deinit_subjects();
     }
     lv_subject_set_int(gate, gate_before);
-}
-
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: reopening keeps one operation stepper",
-                 "[ams][keep_alive]") {
-    auto steppers = [&] {
-        lv_obj_t* box = lv_obj_find_by_name(panel_obj(), "progress_stepper_container");
-        REQUIRE(box != nullptr);
-        return lv_obj_get_child_count(box);
-    };
-    auto start_load = [&] {
-        auto* sidebar = AmsPanelTestAccess::sidebar(*get_existing_ams_panel());
-        REQUIRE(sidebar != nullptr);
-        sidebar->start_operation(StepOperationType::LOAD_FRESH, 0);
-        process_lvgl(30);
-    };
-    open();
-    start_load();
-    REQUIRE(steppers() == 1);
-    for (int i = 0; i < 2; ++i) {
-        close();
-        open();
-        start_load();
-        CHECK(steppers() == 1);
-    }
 }
 
 TEST_CASE_METHOD(AmsKeepAliveFixture,

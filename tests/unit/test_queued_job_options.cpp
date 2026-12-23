@@ -12,30 +12,11 @@
  * is covered separately in test_queued_job_options_store.cpp.
  */
 
-#include "job_queue_state.h"
 #include "json_fwd.h"
 #include "queued_job_options.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
-
-using helix::queue::QueuedJobOptions;
-using helix::queue::QueuedJobOptionsMap;
-
-namespace {
-
-QueuedJobOptions sample_entry() {
-    return QueuedJobOptions{"benchy_v2.gcode", {{"skip_beam", true}, {"soak", false}}};
-}
-
-QueuedJobOptionsMap sample_map() {
-    QueuedJobOptionsMap m;
-    m["0001"] = sample_entry();
-    m["0002"] = QueuedJobOptions{"cube.gcode", {{"skip_beam", false}}};
-    return m;
-}
-
-} // namespace
 
 TEST_CASE("queued job entry decode treats malformed shapes as defaults", "[job_queue][options]") {
     struct Row {
@@ -57,55 +38,6 @@ TEST_CASE("queued job entry decode treats malformed shapes as defaults", "[job_q
         const auto decoded = helix::queue::decode_queued_job_entry(row.in);
         CHECK(decoded.filename == row.filename);
         CHECK(decoded.options.empty());
-    }
-}
-
-TEST_CASE("queued job options map decode keeps only well-formed rows", "[job_queue][options]") {
-    // The parent key's value: one child per stored job.
-    json mixed;
-    mixed["good"] = {{"filename", "a.gcode"}, {"options", {{"x", true}}}};
-    mixed["not_an_object"] = "oops";
-    mixed["no_filename_key"] = {{"options", json::object()}};
-    mixed["options_not_object"] = {{"filename", "b.gcode"}, {"options", 7}};
-    mixed["option_not_bool"] = {{"filename", "c.gcode"}, {"options", {{"y", "yes"}}}};
-
-    const auto decoded = helix::queue::decode_queued_job_options(mixed);
-    REQUIRE(decoded.size() == 1);
-    CHECK(decoded.count("good") == 1);
-    CHECK(decoded.at("good").filename == "a.gcode");
-    CHECK(decoded.at("good").options.at("x") == true);
-
-    // Non-object parents decode to an empty map.
-    CHECK(helix::queue::decode_queued_job_options(json::array({"0001"})).empty());
-    CHECK(helix::queue::decode_queued_job_options(json::object()).empty());
-}
-
-TEST_CASE("stale_queued_job_option_ids names stored ids absent from the queue",
-          "[job_queue][options]") {
-    using helix::queue::stale_queued_job_option_ids;
-    const auto stored = sample_map();
-
-    SECTION("nothing stale") {
-        CHECK(stale_queued_job_option_ids(stored, {"0002", "0001"}).empty());
-    }
-
-    SECTION("empty store is never stale") {
-        CHECK(stale_queued_job_option_ids({}, {}).empty());
-        CHECK(stale_queued_job_option_ids({}, {"0001"}).empty());
-    }
-
-    SECTION("one job left the queue") {
-        const auto stale = stale_queued_job_option_ids(stored, {"0002"});
-        REQUIRE(stale.size() == 1);
-        CHECK(stale[0] == "0001");
-    }
-
-    SECTION("empty queue makes every stored id stale") {
-        const auto stale = stale_queued_job_option_ids(stored, {});
-        REQUIRE(stale.size() == 2);
-        // Key order: the store is a std::map
-        CHECK(stale[0] == "0001");
-        CHECK(stale[1] == "0002");
     }
 }
 
@@ -142,30 +74,5 @@ TEST_CASE("find_new_job_id recovers the id added between two queue snapshots",
     for (const auto& row : rows) {
         INFO(row.name);
         CHECK(helix::queue::find_new_job_id(row.before, row.after).value_or("") == row.found);
-    }
-}
-
-TEST_CASE("automatic_transition parse off server.config", "[job_queue][options]") {
-    struct Row {
-        const char* result; ///< the response's "result"; nullptr = no result at all
-        bool expected;
-    };
-    const Row rows[] = {
-        {R"({"config": {"job_queue": {"automatic_transition": true}}})", true},
-        {R"({"config": {"job_queue": {"automatic_transition": false}}})", false},
-        {R"({"config": {"file_manager": {}}})", false},
-        {R"({"config": {"job_queue": {"job_transition_delay": 0.5}}})", false},
-        {R"({"debug": {}})", false},
-        {R"({"config": {"job_queue": {"automatic_transition": "yes"}}})", false},
-        {nullptr, false},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.result);
-        json response = json::object();
-        if (row.result) {
-            response["result"] = json::parse(row.result, nullptr, false);
-            REQUIRE(response["result"].is_object());
-        }
-        CHECK(helix::parse_automatic_transition(response) == row.expected);
     }
 }

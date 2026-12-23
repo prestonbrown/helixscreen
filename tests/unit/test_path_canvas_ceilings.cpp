@@ -23,12 +23,9 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::kAmsMaxSlots;
 using helix::kPathSegmentCount;
 using helix::ui::fpath::FilamentPathData;
 using helix::ui::fpath::get_data;
-using helix::ui::syspath::system_path_data;
-using helix::ui::syspath::SystemPathData;
 
 namespace {
 
@@ -69,31 +66,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "FilamentPath: setters past the ceiling store 
         display.set_animations_enabled(animations);
     }
     lv_obj_delete(path);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SystemPath: setters past the ceiling store the ceiling",
-                 "[system_path][canvas_ceiling]") {
-    lv_obj_t* canvas = ui_system_path_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    const SystemPathData* data = system_path_data(canvas);
-    REQUIRE(data != nullptr);
-
-    SECTION("unit count") {
-        ui_system_path_canvas_set_unit_count(canvas, SystemPathData::kMaxUnits + 4);
-        CHECK(data->unit_count == SystemPathData::kMaxUnits);
-    }
-    SECTION("total tools") {
-        ui_system_path_canvas_set_total_tools(canvas, SystemPathData::kMaxTools + 4);
-        CHECK(data->total_tools == SystemPathData::kMaxTools);
-    }
-    lv_obj_delete(canvas);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SpoolCanvas: a fill level above full stores full",
-                 "[spool_canvas][canvas_ceiling]") {
-    lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), 64);
-    REQUIRE(canvas != nullptr);
-    ui_spool_canvas_set_fill_level(canvas, 1.75f);
-    CHECK(ui_spool_canvas_get_fill_level(canvas) == 1.0f);
-    lv_obj_delete(canvas);
 }

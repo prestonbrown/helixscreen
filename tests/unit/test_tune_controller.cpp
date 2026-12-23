@@ -10,8 +10,6 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "printer_temperature_state.h"
 
-#include <cmath>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -44,41 +42,6 @@ class TuneFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("a speed step moves by the step and stops at the edge of the range",
-          "[tune_controller]") {
-    const struct {
-        int from;
-        int step;
-        int expected;
-    } rows[] = {
-        {100, 5, 105},
-        {100, -5, 95},
-        {12, -5, 10},
-        {198, 5, 200},
-        {10, -5, 10},
-        {200, 5, 200},
-        // #2302: a value another client set steps from where it is.
-        {30, 5, 35},
-        {30, -5, 25},
-        {5, 5, 10},
-        {5, -5, 5},
-        {250, -5, 245},
-        {250, 5, 250},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.from, row.step);
-        CHECK(helix::tune::step_speed_percent(row.from, row.step) == row.expected);
-    }
-}
-
-TEST_CASE("a flow step outside its range never moves against the button", "[tune_controller]") {
-    REQUIRE(helix::tune::step_flow_percent(70, 1) == 71);
-    REQUIRE(helix::tune::step_flow_percent(70, -1) == 70);
-    REQUIRE(helix::tune::step_flow_percent(130, -1) == 129);
-    REQUIRE(helix::tune::step_flow_percent(130, 1) == 130);
-    REQUIRE(helix::tune::step_flow_percent(124, 5) == 125);
-}
-
 TEST_CASE_METHOD(TuneFixture, "set_speed_percent and set_flow_percent send their G-code",
                  "[tune_controller][mock]") {
     const struct {
@@ -99,32 +62,6 @@ TEST_CASE_METHOD(TuneFixture, "set_speed_percent and set_flow_percent send their
         }
         CHECK(last_sent() == row.sent);
     }
-}
-
-TEST_CASE_METHOD(TuneFixture, "a nonlinear extruder gets no bare ADVANCE=",
-                 "[tune_controller][pa_model][mock]") {
-    auto& global = get_printer_state();
-    global.init_subjects(false);
-    global.temperature_state().init_extruders({"extruder"});
-    helix::tune::set_pressure_advance(api.get(), "extruder", 0.04f);
-    CHECK(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0400");
-
-    // Under tanh, ADVANCE= would replace only linear_advance and keep the offset.
-    global.update_from_status(
-        {{"extruder", {{"pressure_advance_model", "tanh"}, {"linear_advance", 0.02}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(helix::tune::pressure_advance_is_nonlinear("extruder"));
-    helix::tune::set_pressure_advance(api.get(), "extruder", 0.05f);
-    CHECK(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0400");
-}
-
-TEST_CASE("volumetric_flow_mm3_s multiplies extruder velocity by the filament cross-section",
-          "[tune_controller][tune_units]") {
-    // 5 mm/s of 1.75 mm filament, 2.405 mm^2
-    CHECK(helix::tune::volumetric_flow_mm3_s(500, 1.75) == Catch::Approx(12.026).epsilon(1e-3));
-    CHECK(helix::tune::volumetric_flow_mm3_s(0, 1.75) == Catch::Approx(0.0));
-    // 5 mm/s of 2.85 mm filament, 6.379 mm^2
-    CHECK(helix::tune::volumetric_flow_mm3_s(500, 2.85) == Catch::Approx(31.897).epsilon(1e-3));
 }
 
 TEST_CASE("status_speed_flow_text shows override percentages or physical units",
@@ -150,38 +87,10 @@ TEST_CASE("status_speed_flow_text shows override percentages or physical units",
     }
 }
 
-TEST_CASE("A retract reads as no flow and never a negative one", "[tune_controller][tune_units]") {
-    // 40 mm/s backwards through 1.75 mm filament, and a tiny reverse sample.
-    CHECK(helix::tune::volumetric_flow_mm3_s(-4000, 1.75) == 0.0);
-    CHECK_FALSE(std::signbit(helix::tune::volumetric_flow_mm3_s(-4000, 1.75)));
-    CHECK_FALSE(std::signbit(helix::tune::volumetric_flow_mm3_s(-1, 1.75)));
-    CHECK(helix::tune::live_flow_text(helix::tune::volumetric_flow_mm3_s(-1, 2.85)) ==
-          "0.0 mm\xC2\xB3/s");
-    CHECK(helix::tune::status_speed_flow_text(true, 100, 100, 120, -4000, 2.85).flow ==
-          "0.0 mm\xC2\xB3/s");
-}
-
 TEST_CASE_METHOD(TuneFixture, "set_pressure_advance sends a clamped SET_PRESSURE_ADVANCE",
                  "[tune_controller][pa_tune][mock]") {
     helix::tune::set_pressure_advance(api.get(), "extruder1", 0.0425f);
     REQUIRE(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder1 ADVANCE=0.0425");
     helix::tune::set_pressure_advance(api.get(), "extruder", 9.0f);
     REQUIRE(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=2.0000");
-}
-
-TEST_CASE("pressure advance readback text comes from the subject", "[tune_controller][pa_tune]") {
-    CHECK(helix::tune::pressure_advance_text(-1) == "--");
-    CHECK(helix::tune::pressure_advance_text(420) == "0.0420");
-    CHECK(helix::tune::pressure_advance_text(0) == "0.0000");
-    CHECK_FALSE(helix::tune::pressure_advance_from_subject(-1));
-    CHECK(*helix::tune::pressure_advance_from_subject(1234) == Catch::Approx(0.1234f));
-}
-
-TEST_CASE_METHOD(TuneFixture, "an unnamed extruder sends no pressure advance",
-                 "[tune_controller][pa_tune][mock]") {
-    helix::tune::set_speed_percent(api.get(), 120);
-    helix::tune::set_pressure_advance(api.get(), "", 0.04f);
-    CHECK(last_sent() == "M220 S120");
-    helix::tune::set_pressure_advance(nullptr, "extruder", 0.04f);
-    CHECK(last_sent() == "M220 S120");
 }

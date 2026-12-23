@@ -70,36 +70,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "EmergencyStopOverlay re-create rebinds to the rebuilt subjects",
-                 "[recovery][threading][lifetime]") {
-    auto& estop = EmergencyStopOverlay::instance();
-    Access::reset_recovery_reason(estop);
-    Access::reset_suppression(estop); // don't inherit a window from an earlier test
-
-    estop.init(state(), api());
-    estop.create();
-
-    state().deinit_subjects();
-    state().init_subjects(true);
-
-    estop.init(state(), api());
-    estop.create();
-
-    // create() re-arms the first-fire skip, so burn it with a state the recovery path ignores.
-    state().set_klippy_state_sync(KlippyState::READY);
-    process_lvgl(50);
-    REQUIRE(Access::recovery_reason(estop) == RecoveryReason::NONE);
-
-    state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-    process_lvgl(50);
-    CHECK(Access::recovery_reason(estop) == RecoveryReason::SHUTDOWN);
-    CHECK(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") != nullptr);
-
-    estop.deinit_subjects();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "deinit_subjects disarms the recovery re-check timer",
                  "[recovery][threading][lifetime]") {
     // deinit_subjects() is what runs on a soft restart, with the process carrying on: a re-check

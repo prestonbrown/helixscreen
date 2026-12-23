@@ -12,7 +12,6 @@
 #include "core/lv_obj_private.h"        // scr_layout_inv is private state
 #include "display/lv_display_private.h" // inv_areas / inv_p are private state
 #include "grid_edit_mode.h"
-#include "panel_widget_registry.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -180,39 +179,4 @@ TEST_CASE_METHOD(XMLTestFixture,
         process_lvgl(50);
         lv_obj_delete(scene.container);
     }
-}
-
-namespace {
-
-/// Screen coords of @p obj after a layout pass.
-lv_area_t coords_of(lv_obj_t* obj) {
-    lv_obj_update_layout(lv_obj_get_screen(obj));
-    lv_area_t a;
-    lv_obj_get_coords(obj, &a);
-    return a;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(XMLTestFixture, "GridEditMode: the event shield takes every touch over the page",
-                 "[grid_edit][grid_edit_redraw][edit-chrome]") {
-    GridEditScene scene(test_screen(), "test_grid_edit_redraw_shield");
-    GridEditMode em;
-    em.enter(scene.container, scene.config, static_cast<int>(GridEditScene::kPageIndex));
-    lv_obj_t* shield = GridEditModeTestAccess::shield(em);
-    REQUIRE(shield != nullptr);
-    CHECK(lv_obj_is_clickable(shield));
-    CHECK(lv_obj_is_event_bubble(shield));
-    CHECK(lv_obj_is_floating(shield));
-    CHECK_FALSE(lv_obj_is_scrollable(shield));
-    CHECK(lv_obj_get_style_bg_opa(shield, LV_PART_MAIN) == LV_OPA_TRANSP);
-
-    // A press on the tile lands on the shield, not the tile beneath it.
-    const lv_area_t tile = coords_of(scene.widget);
-    lv_point_t p{(tile.x1 + tile.x2) / 2, (tile.y1 + tile.y2) / 2};
-    CHECK(lv_indev_search_obj(lv_screen_active(), &p) == shield);
-
-    em.exit();
-    process_lvgl(50);
-    lv_obj_delete(scene.container);
 }

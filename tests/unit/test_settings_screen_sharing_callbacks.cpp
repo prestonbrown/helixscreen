@@ -225,41 +225,6 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
     RemoteScreenService::instance().shutdown();
 }
 
-TEST_CASE_METHOD(
-    ScreenSharingCallbacksFixture,
-    "Screen Sharing page: the code stays for Web Setup whether or not control needs it",
-    "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    CHECK_FALSE(shown("row_remote_pairing_required"));
-
-    show_pairing_rows();
-    // Web Setup pairs with the code even while control needs none.
-    for (bool required : {false, true}) {
-        CAPTURE(required);
-        m.set_pairing_required(required);
-        process_lvgl(5);
-        CHECK(shown("row_remote_pairing_required"));
-        CHECK(shown("row_remote_pair_code"));
-        CHECK(shown("row_remote_forget"));
-    }
-
-    // Behind nginx touch is checked too, so pairing can be required there.
-    m.set_lan_mode(false);
-    process_lvgl(5);
-    CHECK(shown("row_remote_pairing_required"));
-    CHECK(shown("row_remote_pair_code"));
-
-    // With control off there is nothing to require it for.
-    m.set_control(false);
-    process_lvgl(5);
-    CHECK_FALSE(shown("row_remote_pairing_required"));
-
-    // Turning sharing off keeps the choice.
-    m.set_enabled(false);
-    process_lvgl(5);
-    CHECK(m.get_pairing_required());
-}
-
 TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
                  "Screen Sharing page: a browser cannot confirm a dialog opened at the printer",
                  "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {

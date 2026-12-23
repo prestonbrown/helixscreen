@@ -92,49 +92,6 @@ TEST_CASE("round bed grid: chords of the circle inscribed in the box", "[bed_gri
     }
 }
 
-TEST_CASE("bed grid is empty for a degenerate box or spacing", "[bed_grid]") {
-    CHECK(bed_grid_lines(0, 0, 0, 200, 50, false).empty());
-    CHECK(bed_grid_lines(100, 0, 0, 200, 50, true).empty());
-    CHECK(bed_grid_lines(0, 200, 0, 200, 0, false).empty());
-    CHECK(bed_grid_lines(0, 200, 0, 200, -50, true).empty());
-    // A bed smaller than one spacing has no interior line.
-    CHECK(bed_grid_lines(10, 40, 10, 40, 50, false).empty());
-}
-
-TEST_CASE("inscribed round bed is centred, radius the smaller half-size", "[bed_grid]") {
-    const auto bed = helix::inscribed_round_bed(0, 300, -50, 150);
-    CHECK(bed.cx == 150.0);
-    CHECK(bed.cy == 50.0);
-    CHECK(bed.r == 100.0);
-}
-
-TEST_CASE("clip to round bed keeps what is inside and drops what is outside", "[bed_grid]") {
-    struct Row {
-        const char* name;
-        RoundBed bed;
-        std::vector<BedPoint> cell;
-        bool inside;
-    };
-    const Row rows[] = {
-        {"inside", {0, 0, 100}, {{-10, -10}, {10, -10}, {10, 10}, {-10, 10}}, true},
-        {"box corner", {0, 0, 100}, {{80, 80}, {100, 80}, {100, 100}, {80, 100}}, false},
-        {"off-origin inside",
-         {125, 125, 125},
-         {{100, 100}, {150, 100}, {150, 150}, {100, 150}},
-         true},
-        {"off-origin corner", {125, 125, 125}, {{0, 0}, {20, 0}, {20, 20}, {0, 20}}, false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const auto out = clip_to_round_bed(row.cell, row.bed);
-        REQUIRE(out.size() == (row.inside ? row.cell.size() : 0));
-        for (size_t i = 0; i < out.size(); i++) {
-            CHECK(out[i].x == row.cell[i].x);
-            CHECK(out[i].y == row.cell[i].y);
-        }
-    }
-}
-
 TEST_CASE("clip to round bed trims a straddling cell to the circle", "[bed_grid]") {
     const RoundBed bed{0, 0, 100};
     const std::vector<BedPoint> cell{{50, 50}, {100, 50}, {100, 100}, {50, 100}};

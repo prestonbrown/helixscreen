@@ -86,11 +86,10 @@ TEST_CASE("MoonrakerClient state change callback is exception safe",
         // the body returns, while the client still holds this callback.
         auto callback_invoked = std::make_shared<std::atomic<bool>>(false);
 
-        client->set_state_change_callback(
-            [callback_invoked](ConnectionState old_state, ConnectionState new_state) {
-                *callback_invoked = true;
-                throw std::runtime_error("Test exception in state callback");
-            });
+        client->set_state_change_callback([callback_invoked](ConnectionState, ConnectionState) {
+            *callback_invoked = true;
+            throw std::runtime_error("Test exception in state callback");
+        });
 
         // Trigger state change by attempting connection
         // Exception should be caught and logged, not propagate
@@ -98,4 +97,40 @@ TEST_CASE("MoonrakerClient state change callback is exception safe",
 
         REQUIRE(callback_invoked->load());
     }
+}
+
+// Subscription-restricted-null safety
+//
+// Background: Moonraker delivers JSON null for subscribed fields the underlying
+// Klipper object lacks. nlohmann::json::value("k", default) and unguarded
+// .get<T>() throw type_error.302 on null. dispatch_status_update is the
+// initial-subscription apply path that runs synchronously on the main thread
+// (Application::on_discovery_complete), where a throwing callback would unwind
+// into main()'s top-level catch and exit 134. The dispatch path wraps each
+// callback in try/catch so a single rogue parser cannot crash the app.
+
+TEST_CASE("MoonrakerClient::dispatch_status_update absorbs throwing callbacks",
+          "[connection][regression][subscription-null]") {
+    // Build a client without connecting — dispatch_status_update is callable
+    // standalone since it just walks the registered notify callbacks.
+    MoonrakerClient client;
+
+    int good_calls = 0;
+    bool bad_call_attempted = false;
+
+    // First callback throws (simulates a parser hitting JSON null)
+    client.register_notify_update([&bad_call_attempted](const json& /*notif*/) {
+        bad_call_attempted = true;
+        throw nlohmann::json::type_error::create(302, "type must be number, but is null", nullptr);
+    });
+    // Second callback is well-behaved — must still fire after the first throws
+    client.register_notify_update([&good_calls](const json& /*notif*/) { ++good_calls; });
+
+    // dispatch_status_update wraps a status payload as notify_status_update
+    // and walks the notify_callbacks_ map. The throw must not escape this
+    // loop: it is caught and logged, and the second cb fires.
+    json status = {{"some_object", {{"some_field", nullptr}}}};
+    REQUIRE_NOTHROW(client.dispatch_status_update(status));
+    REQUIRE(bad_call_attempted);
+    REQUIRE(good_calls == 1);
 }

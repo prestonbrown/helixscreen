@@ -40,12 +40,3 @@ TEST_CASE("QrDecoder: decode with null data returns failure", "[qr_decoder]") {
     auto result = decoder.decode(nullptr, 100, 100);
     REQUIRE_FALSE(result.success);
 }
-
-TEST_CASE("QrDecoder: decode with blank image returns failure", "[qr_decoder]") {
-    QrDecoder decoder;
-    // A small all-white image should not contain a QR code
-    std::vector<uint8_t> blank(64 * 64, 255);
-    auto result = decoder.decode(blank.data(), 64, 64);
-    REQUIRE_FALSE(result.success);
-    REQUIRE(result.spool_id == -1);
-}

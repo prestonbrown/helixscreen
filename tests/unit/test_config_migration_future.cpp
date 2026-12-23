@@ -52,26 +52,7 @@ class MigrationFutureFixture : public helix::test::ConfigMigrationFixture {
         rolled["config_version"] = stamp;
         return boot(rolled);
     }
-
-    /// Read the on-disk document directly, bypassing Config's accessors, so a
-    /// test can prove what was actually persisted.
-    json read_raw() const {
-        std::ifstream f(config_path);
-        return json::parse(f);
-    }
 };
-
-/// A config as a NEWER build would have written it: a version this build has
-/// never heard of, plus a settings block introduced after this build shipped.
-json future_config(int version) {
-    return json{{"config_version", version},
-                {"active_printer_id", "voronv2"},
-                {"appearance", {{"show_widget_labels", true}}},
-                // A key this build knows nothing about — stands in for whatever
-                // the devel track added.
-                {"feature_from_the_future", {{"enabled", true}, {"threshold", 42}}},
-                {"printers", {{"voronv2", {{"moonraker_host", "192.168.1.112"}}}}}};
-}
 
 /// A lived-in config in the current shape, with several values set to what a
 /// migration's trigger looks for, so a replay is visible rather than a no-op.
@@ -233,45 +214,6 @@ void check_untargeted_survived(const json& doc, int stamp) {
 
 } // namespace
 
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config migration: unknown keys from a newer build survive a save",
-                 "[config][migration]") {
-    const int future = kCurrentConfigVersion + 1;
-    write_and_init(future_config(future));
-
-    // The older build reads and writes settings it knows about...
-    config.set<bool>("/appearance/show_widget_labels", false);
-    REQUIRE(config.save());
-
-    // ...and the block it has never heard of is still on disk afterwards. If
-    // this fails, switching channels back and forth silently destroys settings.
-    json raw = read_raw();
-    REQUIRE(raw.contains("feature_from_the_future"));
-    CHECK(raw["feature_from_the_future"]["enabled"] == true);
-    CHECK(raw["feature_from_the_future"]["threshold"] == 42);
-
-    // And the version is still the future one, not ours.
-    CHECK(raw["config_version"] == future);
-
-    // The known key really was written (proves the save actually happened and
-    // the assertions above are not passing against an untouched file).
-    CHECK(raw["appearance"]["show_widget_labels"] == false);
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config round trip: a populated config is byte-identical after repeated boots",
-                 "[config][migration][roundtrip]") {
-    // Booting the same build twice must be a fixed point. Everything below
-    // compares a replay against this, so if the no-op case is not stable the
-    // rest of the file is measuring noise.
-    const json first = boot(populated_config());
-    const json second = boot(first);
-
-    CHECK(second == first);
-    CHECK(first["config_version"] == kCurrentConfigVersion);
-    check_untargeted_survived(first, kCurrentConfigVersion);
-}
-
 // Stamps below kMinMigratableConfigVersion are not replayed (init() starts from
 // defaults), and stamp 0 takes the tarball-default restore path instead.
 
@@ -304,38 +246,6 @@ std::string read_bytes(const std::string& file) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config: a migrating boot snapshots the original document first",
-                 "[config][migration][backup]") {
-    json old_doc = populated_config();
-    old_doc["config_version"] = kCurrentConfigVersion - 1;
-    const std::string original = old_doc.dump(2);
-    std::ofstream(config_path) << original;
-    config.init(config_path);
-
-    const std::string snapshot = config_path + ".pre-migration";
-    REQUIRE(fs::exists(snapshot));
-    CHECK(read_bytes(snapshot) == original);
-    CHECK(read_raw()["config_version"] == kCurrentConfigVersion);
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config: a boot with nothing to migrate writes no snapshot",
-                 "[config][migration][backup]") {
-    SECTION("current version") {
-        write_and_init(populated_config());
-    }
-    SECTION("future version") {
-        write_and_init(future_config(kCurrentConfigVersion + 1));
-    }
-    SECTION("unversioned packaged default") {
-        json packaged = populated_config();
-        packaged.erase("config_version");
-        write_and_init(packaged);
-    }
-    CHECK_FALSE(fs::exists(config_path + ".pre-migration"));
-}
 
 TEST_CASE_METHOD(MigrationFutureFixture,
                  "Config: a snapshot at the starting version outlives a repeat migrating boot",

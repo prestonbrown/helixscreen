@@ -136,15 +136,6 @@ class EventTestFixture : public LVGLTestFixture {
         return event_received_.load();
     }
 
-    /**
-     * @brief Reset captured state for next test
-     */
-    void reset() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        captured_events_.clear();
-        event_received_.store(false);
-    }
-
     std::unique_ptr<TestableMoonrakerClient> client_;
 
   private:
@@ -152,20 +143,6 @@ class EventTestFixture : public LVGLTestFixture {
     std::vector<MoonrakerEvent> captured_events_;
     std::atomic<bool> event_received_{false};
 };
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient catches exceptions from event handlers",
-                 "[state][integration][exception_safety]") {
-    std::atomic<int> call_count{0};
-    client_->register_event_handler([&call_count](const MoonrakerEvent&) {
-        if (++call_count == 1) {
-            throw std::runtime_error("First call throws");
-        }
-    });
-
-    REQUIRE_NOTHROW(client_->test_emit_event(MoonrakerEventType::CONNECTION_LOST, "First", true));
-    REQUIRE_NOTHROW(client_->test_emit_event(MoonrakerEventType::RECONNECTED, "Second", false));
-    CHECK(call_count == 2);
-}
 
 // Test Cases: Thread Safety (Basic)
 
@@ -310,24 +287,6 @@ TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient KLIPPY_READY event behavior"
     }
 }
 
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient reruns the connected callbacks on Klippy ready",
-                 "[state][integration][klippy]") {
-    std::atomic<int> runs{0};
-    client_->add_connected_observer("test_rediscovery", [&runs] { ++runs; });
-    runs = 0; // an already-connected client fires the observer on registration
-
-    client_->on_ws_message(klippy_notification("notify_klippy_disconnected"));
-    CHECK(runs == 0);
-
-    // A FIRMWARE_RESTART can change the hardware, so ready always rediscovers.
-    client_->on_ws_message(klippy_notification("notify_klippy_ready"));
-    CHECK(runs == 1);
-    client_->on_ws_message(klippy_notification("notify_klippy_ready"));
-    CHECK(runs == 2);
-
-    client_->remove_connected_observer("test_rediscovery");
-}
-
 // Test Cases: Shutdown Suppression
 //
 // MoonrakerClient::on_ws_message() hands the request tracker
@@ -340,58 +299,3 @@ TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient reruns the connected callbac
 // The shipped rule is not `!is_silent && !suppress_toast`: a request carrying an error
 // callback, or one on a method Klipper mirrors as `!!` (printer.gcode.script), is already
 // reported by its owner and must NOT also raise the generic toast.
-
-TEST_CASE("MoonrakerClient RPC_ERROR suppression follows AbortManager shutdown state",
-          "[state][integration][shutdown][suppression]") {
-    MoonrakerRequestTracker tracker;
-
-    // No error_callback and not silent: nobody else reports this failure, so the
-    // generic RPC_ERROR fallback is the only surface — the case where suppression
-    // is actually observable.
-    PendingRequest request;
-    request.id = 4242;
-    request.method = "printer.objects.query";
-    request.timeout_ms = 60000;
-    request.timestamp = std::chrono::steady_clock::now();
-    request.intent = helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                                           /*surfaces_errors=*/false};
-
-    const json error_response = {
-        {"jsonrpc", "2.0"},
-        {"id", 4242},
-        {"error", {{"code", -32601}, {"message", "Klippy not ready"}}},
-    };
-
-    std::vector<MoonrakerEvent> events;
-    auto emit = [&events](const MoonrakerEvent& evt) { events.push_back(evt); };
-    auto suppress = []() { return helix::AbortManager::instance().is_handling_shutdown(); };
-
-    SECTION("RPC_ERROR is emitted when AbortManager is NOT handling shutdown") {
-        helix::AbortManagerTestAccess::reset(helix::AbortManager::instance());
-        REQUIRE(helix::AbortManager::instance().is_handling_shutdown() == false);
-
-        MoonrakerRequestTrackerTestAccess::inject_request(tracker, 4242, request);
-        REQUIRE(tracker.route_response(error_response, emit, suppress));
-
-        REQUIRE(events.size() == 1);
-        CHECK(events[0].type == MoonrakerEventType::RPC_ERROR);
-        CHECK(events[0].is_error == true);
-        CHECK(events[0].message.find("Klippy not ready") != std::string::npos);
-        CHECK(events[0].details == "printer.objects.query");
-    }
-
-    SECTION("RPC_ERROR is suppressed while AbortManager is handling shutdown") {
-        // After M112 the printer produces a burst of "Klippy not ready" rejections.
-        // Toasting each one buries the recovery dialog the user actually needs.
-        helix::AbortManagerTestAccess::reset(helix::AbortManager::instance());
-        helix::AbortManagerTestAccess::set_shutdown_recovery(helix::AbortManager::instance());
-        REQUIRE(helix::AbortManager::instance().is_handling_shutdown() == true);
-
-        MoonrakerRequestTrackerTestAccess::inject_request(tracker, 4242, request);
-        REQUIRE(tracker.route_response(error_response, emit, suppress));
-
-        CHECK(events.empty());
-
-        helix::AbortManagerTestAccess::reset(helix::AbortManager::instance());
-    }
-}

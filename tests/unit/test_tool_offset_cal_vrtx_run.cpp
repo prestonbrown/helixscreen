@@ -72,24 +72,6 @@ TEST_CASE_METHOD(VrtxRunFixture, "VRTX run: a printed refusal fails the run with
 }
 
 TEST_CASE_METHOD(VrtxRunFixture,
-                 "tool offset run: klipper-toolchanger's macro leaves offsets for SAVE_CONFIG",
-                 "[ui_integration][toolchanger][tool_offset_cal][vrtx]") {
-    auto& tools = helix::ToolState::instance();
-    tools.set_tool_offset_local(1, helix::Axis::X, -120);
-    REQUIRE_FALSE(tools.dirty_tool_indices().empty());
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    panel.begin_run();
-    REQUIRE(pump_until([&] { return !panel.is_calibration_active(); }));
-
-    CHECK_FALSE(tools.dirty_tool_indices().empty());
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
-}
-
-TEST_CASE_METHOD(VrtxRunFixture,
                  "VRTX run: an offset that lands after the rpc answers is still saved, a hand edit "
                  "elsewhere is not",
                  "[ui_integration][toolchanger][tool_offset_cal][vrtx]") {

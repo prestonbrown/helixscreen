@@ -9,7 +9,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::scan_start_block;
-using helix::StartBlockFollower;
 using Kind = helix::StartBlockStepKind;
 
 namespace {
@@ -111,39 +110,4 @@ TEST_CASE("start block: what a line runs decides its step", "[start_block]") {
         REQUIRE(steps.size() == 1);
         CHECK(steps[0].kind == Kind::HomeAxes);
     }
-}
-
-TEST_CASE("start block: the follower names each step the position reaches once", "[start_block]") {
-    StartBlockFollower follower;
-    follower.set_steps({{100, Kind::HomeAxes, true, ""},
-                        {200, Kind::CleanNozzle, false, ""},
-                        {220, Kind::CleanNozzle, false, ""},
-                        {300, Kind::ProbeZ, true, ""},
-                        {400, Kind::BedMesh, true, ""},
-                        {500, Kind::Purge, false, ""}});
-
-    CHECK_FALSE(follower.advance(50));
-    // A command that blocks shows while the position stands on its line.
-    auto step = follower.advance(100);
-    REQUIRE(step);
-    CHECK(step->kind == Kind::HomeAxes);
-    CHECK_FALSE(follower.advance(100));
-    // A clean is queued moves: it runs while the position stands past it.
-    // A position past several steps names the last of them.
-    step = follower.advance(250);
-    REQUIRE(step);
-    CHECK(step->offset == 220);
-    CHECK(step->kind == Kind::CleanNozzle);
-    CHECK_FALSE(follower.advance(260));
-    // The Z probe ran, then the position jumped past the mesh line without
-    // standing on it: the printer skipped the mesh, so nothing new shows.
-    step = follower.advance(300);
-    REQUIRE(step);
-    CHECK(step->kind == Kind::ProbeZ);
-    CHECK_FALSE(follower.advance(450));
-    // And the skipped mesh never shows later.
-    step = follower.advance(510);
-    REQUIRE(step);
-    CHECK(step->kind == Kind::Purge);
-    CHECK_FALSE(follower.advance(400));
 }

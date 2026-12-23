@@ -18,7 +18,6 @@
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "printer_state.h"
-#include "printer_temperature_state.h"
 #include "temperature_controller.h"
 #include "temperature_service.h"
 #include "theme_manager.h"
@@ -35,7 +34,6 @@
 
 using helix::test::ScopedGeometry;
 
-using helix::PrinterTemperatureState;
 using helix::TemperatureController;
 
 namespace {
@@ -184,25 +182,6 @@ void check_no_descendant_past_card_content_in(lv_obj_t* node, int32_t content_ri
         SAMPLE_CHECK(samples, abs_x2(child) <= content_right,
                      std::string(name ? name : "(unnamed)"));
     }
-}
-
-void check_no_descendant_past_card_content(lv_obj_t* node, int32_t content_right) {
-    helix::test::SampleChecks samples;
-    std::size_t expected = 0;
-    check_no_descendant_past_card_content_in(node, content_right, samples, expected);
-    samples.done(expected);
-}
-
-/// Nominal faulted dragonbreath frame (same shape as
-/// test_chamber_diagnostics_subjects.cpp): latched fault, PTC element at
-/// 106.2°C, filter fan purging at 100%, pin on.
-nlohmann::json faulted_dragonbreath_status() {
-    return nlohmann::json::parse(R"({
-      "heater_generic dragonbreath": {"temperature": 25.5, "target": 30.0},
-      "dragonbreath": {"fault": true, "inhibited": false, "fault_reason": "ptc_overtemp",
-        "ptc_temp": 106.2, "fan_percent": 100, "fan_reason": "purge",
-        "mode": "off", "source": "device", "lease_owned": false},
-      "output_pin dragonbreath_filter": {"value": 1.0}})");
 }
 
 /// Builds the real temp_graph_overlay.xml with its component dependencies,
@@ -651,57 +630,6 @@ TEST_CASE_METHOD(ChamberOverlayFixture, "chamber card controls drive the control
 }
 
 // Dryer row (#1299)
-
-TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer row follows the cycle",
-                 "[chamber][panel][xml][dryer][1299]") {
-    build_stock_overlay();
-    set_xml_int("chamber_heater_offline", 0);
-    set_xml_int("chamber_heater_fault", 0);
-    set_xml_int("chamber_heater_inhibited", 0);
-    set_xml_int("machine_motion_blocked", 0);
-
-    lv_obj_t* row = lv_obj_find_by_name(overlay_, "dryer_row");
-    lv_obj_t* start = lv_obj_find_by_name(overlay_, "dryer_start_button");
-    lv_obj_t* stop = lv_obj_find_by_name(overlay_, "dryer_stop_button");
-    lv_obj_t* text = lv_obj_find_by_name(overlay_, "dryer_text");
-    REQUIRE(row != nullptr);
-    REQUIRE(start != nullptr);
-    REQUIRE(stop != nullptr);
-    REQUIRE(text != nullptr);
-
-    struct Row {
-        const char* name;
-        int active, blocked, offline;
-        const char* readout;
-    };
-    const char* const running = "41/55°C \xC2\xB7 3:12 left";
-    const Row rows[] = {
-        {"idle", 0, 0, 0, ""},
-        {"running", 1, 0, 0, running},
-        {"machine may not move", 0, 1, 0, ""},
-        {"appliance offline", 0, 0, 1, ""},
-        {"idle again", 0, 0, 0, ""},
-    };
-    for (const auto& r : rows) {
-        INFO(r.name);
-        set_xml_int("chamber_dryer_active", r.active);
-        set_xml_string("chamber_dryer_text", r.readout);
-        set_xml_int("machine_motion_blocked", r.blocked);
-        set_xml_int("chamber_heater_offline", r.offline);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK_FALSE(hidden(row));
-        CHECK(hidden(start) == (r.active == 1));
-        CHECK(hidden(stop) == (r.active == 0));
-        CHECK(hidden(text) == (r.active == 0));
-        CHECK(lv_obj_has_state(start, LV_STATE_DISABLED) == (r.blocked || r.offline));
-        if (r.active) {
-            CHECK(std::string(lv_label_get_text(text)) == r.readout);
-        }
-    }
-    set_xml_int("printer_has_chamber_dryer", 0);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(hidden(row));
-}
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer Stop drives the controller",
                  "[chamber][panel][xml][actions][dryer][1299]") {

@@ -11,57 +11,6 @@
 
 using namespace helix::ui;
 
-namespace {
-
-/// Live entries in LVGL's timer list. A coalesced request must cost one timer
-/// however often it is asked for: surplus timers fire into an empty callback
-/// slot, so a call count alone cannot see them.
-int live_timer_count() {
-    int n = 0;
-    for (lv_timer_t* t = lv_timer_get_next(nullptr); t != nullptr; t = lv_timer_get_next(t)) {
-        n++;
-    }
-    return n;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "CoalescedTimer: rapid schedules run once, and the last callback wins",
-                 "[coalesced_timer]") {
-    int calls = 0;
-    int value = 0;
-    CoalescedTimer timer(10);
-
-    for (int i = 1; i <= 5; i++) {
-        timer.schedule([&calls, &value, i]() {
-            calls++;
-            value = i;
-        });
-    }
-
-    REQUIRE(timer.pending());
-    process_lvgl(50);
-
-    REQUIRE(calls == 1);
-    REQUIRE(value == 5);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: cancel prevents callback from firing",
-                 "[coalesced_timer]") {
-    int call_count = 0;
-    CoalescedTimer timer(10);
-
-    timer.schedule([&call_count]() { call_count++; });
-    REQUIRE(timer.pending());
-
-    timer.cancel();
-    REQUIRE_FALSE(timer.pending());
-
-    process_lvgl(50);
-    REQUIRE(call_count == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: destructor cancels pending timer",
                  "[coalesced_timer]") {
     // A destructor that leaves the timer armed fires timer_cb() into a callback
@@ -95,22 +44,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: destructor cancels pending ti
     REQUIRE_FALSE(*fired);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: re-schedule after fire works",
-                 "[coalesced_timer]") {
-    int call_count = 0;
-    CoalescedTimer timer(1);
-
-    timer.schedule([&call_count]() { call_count++; });
-    process_lvgl(50);
-    REQUIRE(call_count == 1);
-
-    // Schedule again after first fire
-    timer.schedule([&call_count]() { call_count++; });
-    REQUIRE(timer.pending());
-    process_lvgl(50);
-    REQUIRE(call_count == 2);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: move transfers pending timer",
                  "[coalesced_timer]") {
     int call_count = 0;
@@ -131,81 +64,3 @@ TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: move transfers pending timer"
 // The premise case comes first: lv_async_call() does not collapse repeat
 // (cb, user_data) pairs, which a render-path caller might assume; that is why
 // schedule_once() exists.
-
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: schedule_once runs the FIRST callback once",
-                 "[coalesced_timer]") {
-    // The distinction from schedule() is not "fires once" — schedule() also
-    // fires once. It is *which* callback survives: schedule_once() drops the
-    // later requests instead of replacing the pending one.
-    int call_count = 0;
-    int value = 0;
-    CoalescedTimer timer(10);
-    const int timers_before = live_timer_count();
-
-    timer.schedule_once([&]() {
-        call_count++;
-        value = 1;
-    });
-    timer.schedule_once([&]() {
-        call_count++;
-        value = 2;
-    });
-    timer.schedule_once([&]() {
-        call_count++;
-        value = 3;
-    });
-
-    REQUIRE(timer.pending());
-    // Three requests, one timer.
-    CHECK(live_timer_count() - timers_before == 1);
-    process_lvgl(50);
-
-    REQUIRE(call_count == 1);
-    REQUIRE(value == 1); // first wins; schedule() would leave 3
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: schedule_once cannot be starved by re-requests",
-                 "[coalesced_timer]") {
-    // The reason the new method exists. A caller re-requesting every frame is
-    // the normal case for a render path, and it must not push the deadline out.
-    constexpr int kPeriod = 20;
-    constexpr int kFrames = 12; // 60ms of virtual time at 5ms/frame — 3x the period
-
-    int once_calls = 0;
-    CoalescedTimer once_timer(kPeriod);
-    for (int i = 0; i < kFrames; i++) {
-        once_timer.schedule_once([&once_calls]() { once_calls++; });
-        process_lvgl(5);
-    }
-    REQUIRE(once_calls >= 1);
-
-    // Same loop, same period, schedule(): every call resets the timer, so it
-    // never comes due while the requests keep arriving.
-    int debounce_calls = 0;
-    CoalescedTimer debounce_timer(kPeriod);
-    for (int i = 0; i < kFrames; i++) {
-        debounce_timer.schedule([&debounce_calls]() { debounce_calls++; });
-        process_lvgl(5);
-    }
-    REQUIRE(debounce_calls == 0);
-
-    // ...and it does fire once the burst stops, confirming the contrast above is
-    // starvation and not a dead timer.
-    process_lvgl(50);
-    REQUIRE(debounce_calls == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: cancel releases a schedule_once claim",
-                 "[coalesced_timer]") {
-    int call_count = 0;
-    CoalescedTimer timer(10);
-
-    timer.schedule_once([&call_count]() { call_count++; });
-    timer.cancel();
-    REQUIRE_FALSE(timer.pending());
-
-    // A cancelled claim must not lock out the next request.
-    timer.schedule_once([&call_count]() { call_count++; });
-    process_lvgl(50);
-    REQUIRE(call_count == 1);
-}

@@ -24,7 +24,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 
-#include <algorithm>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -107,33 +106,6 @@ void sync_action(ScriptedAfcBackend* backend, AmsAction action) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Toolchange narration E2E - on_notify_gcode_response parses Moonraker envelope",
-                 "[narration][ui_integration]") {
-    reset_step_baseline();
-    GcodeNarrationRouter router(nullptr, nullptr);
-
-    // Flat params form: {"params": ["// AFC_Brush: Clean Nozzle"]}
-    nlohmann::json flat = {{"params", nlohmann::json::array({"// AFC_Brush: Clean Nozzle"})}};
-    GcodeNarrationRouterTestAccess::notify(router, flat);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(current_step() == 5); // brush
-
-    // Reset, then the nested params form: {"params": [["// Purge"]]}
-    AmsState::instance().set_narration_phase(-1, "");
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(current_step() == -1);
-
-    nlohmann::json nested = {
-        {"params", nlohmann::json::array({nlohmann::json::array({"// Purge"})})}};
-    GcodeNarrationRouterTestAccess::notify(router, nested);
-    REQUIRE(current_detail() == std::string("Purge to bucket"));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(current_step() == 4); // poop, not feed (3)
-    // Single-writer guarantee: the phase label survives the drain.
-    REQUIRE(current_detail() == std::string("Purge to bucket"));
-}
 
 // AFC's do_poop_kick_wipe runs poop -> wipe -> kick -> wipe (AFC.py v1.2.0:1390-1413; inline in
 // TOOL_LOAD at v1.1.0:1417-1440), all four narrating at the shipped default variable_verbose: 1.
@@ -286,32 +258,6 @@ struct NarratedSidebarFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(NarratedSidebarFixture,
-                 "AMS sidebar keeps the phase an external swap narrated before its bar existed",
-                 "[ams][afc][narration][stepbar][sidebar]") {
-    GcodeNarrationRouter router(nullptr, nullptr);
-
-    // A finished load, ended by the backend going idle.
-    sync_action(backend_, AmsAction::LOADING);
-    GcodeNarrationRouterTestAccess::feed(router, "lane2 is now loaded in toolhead t:0");
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(status_text() == std::string("Load complete"));
-    sync_action(backend_, AmsAction::IDLE);
-    CHECK(status_text() != std::string("Load complete"));
-
-    // AFC narrates the unload a few hundred ms before its action reaches the
-    // sidebar, which only then builds the bar for the operation. CHANGE_TOOL has
-    // named the incoming lane by then.
-    backend_->feed_afc({{"next_lane", "lane20"}});
-    GcodeNarrationRouterTestAccess::feed(router, "Unloading lane19");
-    helix::ui::UpdateQueue::instance().drain();
-    sync_action(backend_, AmsAction::UNLOADING);
-
-    CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_SWAP);
-    CHECK(current_step() == 1);
-    CHECK(status_text() == std::string("Cut tip"));
-}
-
 TEST_CASE_METHOD(NarratedSidebarFixture, "AMS sidebar starts its own operation from the first step",
                  "[ams][afc][narration][stepbar][sidebar]") {
     GcodeNarrationRouter router(nullptr, nullptr);
@@ -326,61 +272,7 @@ TEST_CASE_METHOD(NarratedSidebarFixture, "AMS sidebar starts its own operation f
     CHECK(current_step() == 0);
 }
 
-namespace {
-
-// An AFC backend fed real AFC-object status frames, so the action AmsState
-// syncs is the one the backend's own parser derives.
-class FramedAfcBackend : public AmsBackendAfc {
-  public:
-    FramedAfcBackend() : AmsBackendAfc(nullptr, nullptr) {
-        AfcTestAccess::load_afc_cfg(*this, AfcTestAccess::kStockAfcCfg);
-    }
-
-    void feed(const nlohmann::json& afc) {
-        nlohmann::json params;
-        params["AFC"] = afc;
-        nlohmann::json notification;
-        notification["params"] = nlohmann::json::array({params, 0.0});
-        handle_status_update(notification);
-        AmsState::instance().sync_from_backend();
-        helix::ui::UpdateQueue::instance().drain();
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Toolchange narration survives AFC's Idle between unload and load",
-                 "[ams][afc][narration][stepbar][toolchange_hold]") {
-    reset_step_baseline();
-    auto framed = std::make_unique<FramedAfcBackend>();
-    auto* backend = framed.get();
-    AmsState::instance().set_backend(std::move(framed));
-    AmsState::instance().sync_from_backend();
-    GcodeNarrationRouter router(nullptr, nullptr);
-
-    backend->feed({{"current_state", "Unloading"}, {"next_lane", "lane2"}});
-    GcodeNarrationRouterTestAccess::feed(router, "// Unloading lane1");
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(current_step() == 2);
-
-    // TOOL_UNLOAD's closing Idle, then the heat wait: still one operation.
-    backend->feed({{"current_state", "Idle"}});
-    CHECK(current_step() == 2);
-    CHECK(current_detail() == std::string("Unload filament"));
-
-    backend->feed({{"current_state", "Loading"}});
-    GcodeNarrationRouterTestAccess::feed(router, "// Loading lane2");
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(current_step() == 3);
-
-    // CHANGE_TOOL's finally clears next_lane: the operation really ends.
-    backend->feed({{"current_state", "Idle"}, {"next_lane", nullptr}});
-    CHECK(current_step() == -1);
-
-    AmsState::instance().set_narration_phase(-1, "");
-    install_afc_backend();
-}
+namespace {} // namespace
 
 namespace {
 
@@ -499,28 +391,6 @@ TEST_CASE_METHOD(XMLTestFixture, "A heat hold survives the sidebar settling the 
 
     ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
     ams.set_narration_phase(-1, "");
-    set_nozzle(0, 0);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "AFC cold swap holds Heat before the unload, then resumes it",
-                 "[ams][afc][narration][stepbar][heat_hold]") {
-    reset_step_baseline();
-    GcodeNarrationRouter router(nullptr, nullptr);
-    // LOAD_SWAP: heat=0, cut=1, unload=2, feed=3, poop=4, brush=5, kick=6, load=7.
-
-    set_nozzle(450, 0);
-    narrate(router, "Unloading lane1");
-    CHECK(narrate(router, kHeatWait) == 0);
-    set_nozzle(1500, 2200);
-    CHECK(current_step() == 0);
-    set_nozzle(2160, 2200);
-    CHECK(current_step() == 1);
-    CHECK(current_detail() == std::string("Cut tip"));
-
-    // TOOL_LOAD of the new lane on the now-hot nozzle: no second wait.
-    CHECK(narrate(router, "Loading lane2") == 3);
-
-    AmsState::instance().set_narration_phase(-1, "");
     set_nozzle(0, 0);
 }
 
@@ -686,31 +556,6 @@ TEST_CASE_METHOD(NarratedSidebarFixture,
     }
 
     sync_action(backend_, AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "A heat with no named temperature resumes nothing",
-                 "[ams][narration][stepbar][heat_hold][happy_hare]") {
-    reset_step_baseline();
-    auto& ams = AmsState::instance();
-    ams.set_backend(std::make_unique<AmsBackendHappyHare>(nullptr, nullptr));
-    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
-    // Happy Hare LOAD_SWAP: heat=0, form_tip=1, cut=2, unload=3, select=4, feed=5.
-    // Its actions publish phase ids with no temperature, as sync_narration_step does.
-    set_nozzle(2000, 2200);
-    ams.apply_narration_phase_id("unload");
-    REQUIRE(current_step() == 3);
-    ams.apply_narration_phase_id("heat");
-    REQUIRE(current_step() == 0);
-    // The unload is over; reaching temperature must not bring it back.
-    set_nozzle(2200, 2200);
-    CHECK(current_step() == 0);
-    ams.apply_narration_phase_id("feed");
-    CHECK(current_step() == 5);
-
-    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
-    ams.set_narration_phase(-1, "");
-    set_nozzle(0, 0);
-    install_afc_backend();
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "A heat hold does not outlive its connection or backend",

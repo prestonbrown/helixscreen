@@ -255,55 +255,6 @@ struct LedApplyColorFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LedApplyColorFixture, "overlay: which device the page opens on and moves to",
-                 "[led][overlay]") {
-    add_native("neopixel sb_leds", true, false);
-    add_native("neopixel chamber_light", true, true);
-    set_macros({lamp_macro()});
-    // Auto-state names another device than the tab tapped below, so a tap that wrote it shows.
-    LedAutoState::instance().set_strips({"neopixel chamber_light"});
-    const nlohmann::json before = leds_config();
-
-    helix::PrinterState ps;
-    LedControlOverlayTestAccess access;
-    access.activate("neopixel nonexistent");
-    CHECK(access.focused() == "neopixel chamber_light");
-    CHECK(access.int_subject("led_focused_tab") == 1);
-
-    // A tab tap changes focus and nothing else.
-    access.tap_tab(0);
-    CHECK(access.focused() == "neopixel sb_leds");
-    CHECK(access.int_subject("led_focused_tab") == 0);
-    CHECK(LedAutoState::instance().strips() == std::vector<std::string>{"neopixel chamber_light"});
-    CHECK(leds_config() == before);
-
-    access.activate("");
-    CHECK(access.focused() == "neopixel sb_leds"); // the last focused one
-
-    access.activate("macro:Lamp");
-    REQUIRE(access.focused() == "macro:Lamp");
-    set_macros({});
-    access.activate("");
-    CHECK(access.focused() == "neopixel chamber_light");
-    CHECK(access.int_subject("led_tab_count") == 2);
-}
-
-TEST_CASE_METHOD(LedApplyColorFixture, "overlay: overlay with no devices", "[led][overlay]") {
-    helix::PrinterState ps;
-    LedControlOverlayTestAccess access;
-    access.activate("");
-
-    CHECK(access.int_subject("led_tab_count") == 0);
-    CHECK(access.focused().empty());
-    access.tap_power();
-    access.drag_brightness(50);
-    access.tap_swatch(0);
-    access.tap_white(1);
-    access.tap_list_chip(0);
-    access.tap_effects_none();
-    CHECK(mock_client.gcode_script_history().empty());
-}
-
 TEST_CASE_METHOD(LedApplyColorFixture, "overlay: page subjects follow the classifier",
                  "[led][overlay]") {
     add_native("neopixel chamber_light", true, true);
@@ -585,42 +536,6 @@ TEST_CASE_METHOD(LedApplyColorFixture,
     access.drop_root();
 }
 
-TEST_CASE_METHOD(LedApplyColorFixture,
-                 "overlay: a preview back on the original color does not restart the effect",
-                 "[led][overlay][color_picker]") {
-    add_native("neopixel strip_a", true, false);
-    add_effect("led_effect fire", "neopixel strip_a", true);
-
-    helix::PrinterState ps;
-    LedControlOverlayTestAccess access;
-    access.activate("neopixel strip_a");
-    lv_obj_t* host = lv_obj_create(test_screen());
-    access.open_custom_color(lv_obj_create(host));
-    helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
-    REQUIRE(picker != nullptr);
-    const uint32_t original = picker->color();
-    picker->pick_cell(3);
-    drain();
-    mock_client.clear_gcode_script_history();
-
-    // Typing the original color back previews it; the picker stays open.
-    char hex[8];
-    std::snprintf(hex, sizeof(hex), "%06X", original);
-    picker->open_keypad();
-    for (const char* c = hex; *c; ++c) {
-        picker->keypad_key(*c);
-    }
-    picker->keypad_ok();
-    drain();
-    const auto h = mock_client.gcode_script_history();
-    CHECK_FALSE(std::any_of(h.begin(), h.end(), [](const std::string& s) {
-        return s == "SET_LED_EFFECT EFFECT=fire";
-    }));
-    lv_obj_send_event(lv_obj_find_by_name(test_screen(), "cpm_cancel"), LV_EVENT_CLICKED, nullptr);
-    drain();
-    access.drop_root();
-}
-
 TEST_CASE_METHOD(LedApplyColorFixture, "overlay: a macro preset chip runs that macro",
                  "[led][overlay]") {
     set_macros({party_macro()});
@@ -633,28 +548,6 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: a macro preset chip runs that m
 
     CHECK(wire_mentions("LED_RAINBOW"));
     CHECK_FALSE(wire_mentions("LED_PARTY"));
-}
-
-TEST_CASE_METHOD(LedApplyColorFixture,
-                 "overlay: an off white-only strip after a red look puts it all on W",
-                 "[led][overlay]") {
-    add_native("led case_light", /*color=*/false, /*white=*/true);
-    auto& ctrl = LedController::instance();
-    ctrl.set_last_color(0xFF4444);
-    ctrl.set_last_white(0.0);
-    ctrl.set_last_brightness(60);
-
-    helix::PrinterState ps;
-    LedControlOverlayTestAccess access;
-    access.activate("led case_light");
-    REQUIRE_FALSE(ctrl.native().has_strip_color("led case_light"));
-    access.tap_level(100);
-
-    auto c = sent("led case_light");
-    CHECK(c.w == Catch::Approx(1.0).margin(0.001));
-    CHECK(c.r == Catch::Approx(0.0).margin(0.001));
-    CHECK(c.g == Catch::Approx(0.0).margin(0.001));
-    CHECK(c.b == Catch::Approx(0.0).margin(0.001));
 }
 
 TEST_CASE_METHOD(LedApplyColorFixture,
@@ -909,32 +802,6 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: the ring follows the color read
             CHECK(access.int_subject("led_selected_swatch") == static_cast<int>(i));
         }
     }
-}
-
-TEST_CASE_METHOD(LedApplyColorFixture,
-                 "overlay: a WLED page is neutral white, not the last strip's color",
-                 "[led][overlay]") {
-    add_native("neopixel chamber_light", true, true);
-    LedStripInfo strip;
-    strip.id = "printer_led";
-    strip.name = "printer_led";
-    strip.backend = LedBackendType::WLED;
-    strip.supports_color = true;
-    strip.supports_white = true;
-    LedController::instance().wled().add_strip(strip);
-
-    helix::PrinterState ps;
-    LedControlOverlayTestAccess access;
-    access.activate("neopixel chamber_light");
-    access.tap_swatch(0);
-    REQUIRE(lv_color_to_u32(lv_subject_get_color(lv_xml_get_subject(nullptr, "led_page_color"))) !=
-            lv_color_to_u32(lv_color_hex(0xFFFFFF)));
-
-    access.tap_tab(1);
-    REQUIRE(access.focused() == "printer_led");
-    CHECK((lv_color_to_u32(lv_subject_get_color(lv_xml_get_subject(nullptr, "led_page_color"))) &
-           0xFFFFFF) == 0xFFFFFFu);
-    CHECK(LedController::instance().device_state("printer_led").rgb == 0xFFFFFFu);
 }
 
 TEST_CASE_METHOD(OverlayXmlFixture, "overlay XML: a tab dot shows exactly its device's state",

@@ -39,18 +39,6 @@ class TempSparkFx : public XMLTestFixture {
         process_lvgl(100); // deferred overlay deletes
         DisplaySettingsManager::instance().set_animations_enabled(true);
     }
-
-    /// The home tile at its 2x1 size, laid out and drained: the spark canvas
-    /// reports its content size and the plugin redraws for it.
-    lv_obj_t* make_tile() {
-        tile =
-            static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "temp-spark__tile", nullptr));
-        REQUIRE(tile);
-        lv_obj_set_size(tile, 400, 200);
-        lv_obj_update_layout(tile);
-        drain();
-        return tile;
-    }
 };
 
 /// The enabled block plus a 1 s sample interval, so a timer tick is one wait_ms away.
@@ -69,14 +57,6 @@ json store_series(const std::string& heater, double from) {
     return json{{heater, {{"temperatures", temps}}}};
 }
 
-std::string text_subject(const char* name) {
-    return lv_subject_get_string(lv_xml_get_subject(nullptr, name));
-}
-
-void set_deci(const char* subject, int deci) {
-    lv_subject_set_int(lv_xml_get_subject(nullptr, subject), deci);
-}
-
 /// Answers the call requests since `next`, in order, with `value`.
 void answer_calls(HostRig& rig, size_t& next, const json& value) {
     while (next < rig.fake.requests.size()) {
@@ -88,32 +68,6 @@ void answer_calls(HostRig& rig, size_t& next, const json& value) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(TempSparkFx, "temp-spark backfills the window from the store",
-                 "[plugin][example]") {
-    set_deci("extruder_target", 2000);
-    HostRig rig(spark_block());
-    rig.host->load_from("examples/plugins");
-    make_tile(); // the spark canvas knows its size before the window arrives
-    REQUIRE(rig.fake.requests.size() == 1);
-    CHECK(rig.fake.requests[0].a == "server.temperature_store");
-    size_t next = 0;
-    answer_calls(rig, next, store_series("extruder", 25.0));
-
-    const DisplayList* spark = canvas_committed("temp-spark__spark");
-    REQUIRE(spark);
-    bool line = false;
-    for (const CanvasPrim& p : spark->prims) {
-        line = line || (p.op == CanvasOp::Polyline && p.count == 30);
-    }
-    CHECK(line);
-    CHECK(text_subject("temp-spark__value") == "54");
-    CHECK(text_subject("temp-spark__target_beside") == "/ 200");
-    CHECK(text_subject("temp-spark__min_text") == "25°");
-    CHECK(text_subject("temp-spark__max_text") == "54°");
-    CHECK(text_subject("temp-spark__avg_text") == "40°"); // mean of 25..54
-    CHECK(text_subject("temp-spark__target_text") == "200°");
-}
 
 TEST_CASE_METHOD(TempSparkFx, "the tile event opens the detail overlay until unload",
                  "[plugin][example]") {

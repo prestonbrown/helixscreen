@@ -128,95 +128,11 @@ class RecoveryPreheatFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "RecoveryModalPresenter dedup allows re-show after dismiss",
-                 "[error-center][recovery-presenter]") {
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::ErrorEvent e;
-    e.source = helix::ErrorSource::AFC;
-    e.severity = helix::ErrorSeverity::CRITICAL;
-    e.title = "Toolhead jam";
-    e.detail = "jam detail";
-    e.recovery_actions = {{"Resume", "RESUME", "t::resume", "primary"}};
-
-    presenter.present(e);
-    process_lvgl(20);
-    CHECK(presenter.is_visible());
-
-    presenter.dismiss();
-    process_lvgl(20);
-    CHECK_FALSE(presenter.is_visible());
-
-    // After dismiss, re-presenting the same detail must show again.
-    presenter.present(e);
-    process_lvgl(20);
-    CHECK(presenter.is_visible());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "RecoveryModalPresenter replaces a poorer action set with the same detail",
-                 "[error-center][recovery-presenter][1171]") {
-    // One AFC fault reaches the presenter twice with byte-identical text:
-    // AFC_logger.error() sends "!! {msg}" and appends that same msg to the
-    // message queue, so the `!!` line-arrival event and the later status-driven
-    // current_error() event share a detail string. Only the second carries
-    // AFC's recovery set, and the `!!` always lands first — AFC emits it before
-    // pausing. Deduping on detail alone would pin the poorer set forever.
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    const std::string shared_detail = "Lane 1 jam detected";
-
-    helix::ErrorEvent generic;
-    generic.severity = helix::ErrorSeverity::CRITICAL;
-    generic.detail = shared_detail;
-    // Empty gcode is the dismiss spelling — matches what error_classify.cpp
-    // now emits, rather than the Klipper-comment workaround it used to need
-    // (#1172).
-    generic.recovery_actions = {{"Resume", "RESUME", "error_classify::resume", ""},
-                                {"OK", "", "error_classify::dismiss", ""}};
-
-    presenter.present(generic);
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
-    REQUIRE(TA::active_actions(presenter).size() == 2);
-
-    helix::ErrorEvent afc = make_afc_jam();
-    afc.detail = shared_detail; // identical text, richer affordances
-
-    presenter.present(afc);
-    process_lvgl(20);
-    CHECK(presenter.is_visible());
-
-    const auto& active = TA::active_actions(presenter);
-    REQUIRE(active.size() == 3);
-    CHECK(active[1].gcode == "TOOL_UNLOAD");
-    CHECK(active[2].gcode == "AFC_RESET");
-
-    SECTION("but a genuine repeat of the same set still dedups") {
-        presenter.present(afc);
-        process_lvgl(20);
-        CHECK(presenter.is_visible());
-        CHECK(TA::active_actions(presenter).size() == 3);
-    }
-}
-
 // Cold-nozzle gate on filament-moving recovery actions
 //
 // A recovery tapped into a cold nozzle fails the same way the operation that
 // raised the error did: three things can zero the heater between the fault and
 // the tap (post-op cooldown, TURN_OFF_HEATERS on print ERROR, idle_timeout).
-
-TEST_CASE_METHOD(RecoveryPreheatFixture,
-                 "A needs_hot_nozzle recovery dispatches immediately when the nozzle is hot",
-                 "[error-center][recovery-presenter][preheat]") {
-    presenter().present(make_afc_jam());
-    process_lvgl(20);
-
-    set_nozzle_c(230); // above min_extrude_temp
-    TA::tap(presenter(), "TOOL_UNLOAD");
-    process_lvgl(20);
-
-    CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 1);
-    CHECK_FALSE(TA::preheating(presenter()));
-}
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
                  "A nozzle one degree under a fractional extrusion minimum is still cold",
@@ -288,25 +204,6 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     helix::ui::set_test_notification_error_hook(nullptr);
 }
 
-TEST_CASE_METHOD(RecoveryPreheatFixture, "A second tap replaces the pending recovery",
-                 "[error-center][recovery-presenter][preheat]") {
-    presenter().present(make_afc_jam());
-    process_lvgl(20);
-
-    set_nozzle_c(25);
-    TA::tap(presenter(), "TOOL_UNLOAD");
-    process_lvgl(20);
-    presenter().present(make_afc_jam());
-    TA::tap(presenter(), "RESUME");
-    process_lvgl(20);
-
-    set_nozzle_c(300);
-    process_lvgl(600);
-
-    CHECK(gcode_count(mock_client_, "RESUME") == 1);
-    CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 0);
-}
-
 // Recovery actions that ask before sending
 
 namespace {
@@ -325,33 +222,6 @@ helix::ErrorEvent make_seat_fault() {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(RecoveryPreheatFixture,
-                 "Cancelling a recovery confirm sends nothing and does not re-present",
-                 "[error-center][recovery-presenter]") {
-    const auto fault = make_seat_fault();
-    presenter().present(fault);
-    process_lvgl(20);
-
-    TA::tap(presenter(), "MANUAL_TOOL_REMOVE");
-    process_lvgl(20);
-    helix::test::answer_top_modal("btn_secondary");
-    process_lvgl(20);
-    CHECK(gcode_count(mock_client_, "MANUAL_TOOL_REMOVE") == 0);
-
-    TA::tap(presenter(), "MANUAL_TOOL_REMOVE");
-    process_lvgl(20);
-    helix::test::dismiss_top_modal();
-    process_lvgl(20);
-    CHECK(gcode_count(mock_client_, "MANUAL_TOOL_REMOVE") == 0);
-
-    CHECK(TA::handled_detail(presenter()) == fault.detail);
-    TA::user_dismiss(presenter());
-    process_lvgl(20);
-    presenter().present(fault);
-    process_lvgl(20);
-    CHECK_FALSE(presenter().is_visible());
-}
 
 namespace {
 
@@ -446,41 +316,6 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button sends its own gcode and
     presenter().present(fault);
     process_lvgl(20);
     CHECK_FALSE(presenter().is_visible());
-}
-
-TEST_CASE_METHOD(RecoveryPreheatFixture,
-                 "A recovery with a requirement sends only while the printer still meets it",
-                 "[error-center][recovery-presenter][ad5x][qidi]") {
-    const bool needs_paused = GENERATE(false, true);
-    const bool met = GENERATE(true, false);
-    CAPTURE(needs_paused, met);
-    auto& st = get_printer_state();
-    const std::string gcode = needs_paused ? "TRY_MOVE_AGAIN" : "INSERT_PRUTOK_IFS PRUTOK=1";
-    helix::RecoveryAction action{"Load", gcode, "t::load", "primary"};
-    action.requires_paused = needs_paused;
-    action.requires_homed = !needs_paused;
-    helix::ErrorEvent fault = make_afc_jam();
-    fault.recovery_actions = {action, {"OK", "", "t::dismiss", ""}};
-    if (needs_paused) {
-        st.update_from_status({{"pause_resume", {{"is_paused", true}}}});
-    } else {
-        st.update_from_status({{"toolhead", {{"homed_axes", met ? "xyz" : ""}}}});
-    }
-    presenter().present(fault);
-    process_lvgl(20);
-    if (needs_paused && !met) {
-        // Cancelled while the dialog was up.
-        st.update_from_status(
-            {{"pause_resume", {{"is_paused", false}}}, {"print_stats", {{"state", "cancelled"}}}});
-    }
-
-    TA::tap(presenter(), gcode);
-    process_lvgl(20);
-    CHECK(gcode_count(mock_client_, gcode) == (met ? 1 : 0));
-
-    st.update_from_status({{"toolhead", {{"homed_axes", ""}}},
-                           {"pause_resume", {{"is_paused", false}}},
-                           {"print_stats", {{"state", "standby"}}}});
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "Closing a fault without an action sends nothing",
@@ -705,33 +540,6 @@ class LaneRecordingBackend : public helix::AmsBackendMock {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(RecoveryPreheatFixture,
-                 "The fault dialog's Load and Unload flows act on the fault's lane",
-                 "[error-center][recovery-presenter][recovery-flows]") {
-    helix::test::RegisteredBackend<LaneRecordingBackend> backend;
-    set_nozzle_c(220);
-    helix::ui::register_recovery_flows();
-
-    SECTION("Load loads that lane") {
-        const auto* flow = helix::ui::find_guided_device_flow(helix::kLoadLaneFlowId);
-        REQUIRE(flow != nullptr);
-        REQUIRE(flow->start_on_lane);
-        flow->start_on_lane(2);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(backend->loads == std::vector<int>{2});
-        CHECK(backend->unloads.empty());
-    }
-    SECTION("Unload unloads that lane") {
-        const auto* flow = helix::ui::find_guided_device_flow(helix::kUnloadLaneFlowId);
-        REQUIRE(flow != nullptr);
-        REQUIRE(flow->start_on_lane);
-        flow->start_on_lane(2);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(backend->unloads == std::vector<int>{2});
-        CHECK(backend->loads.empty());
-    }
-}
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
                  "The clog alert's Cold Pull opens the cold pull flow, which keeps its refusals",

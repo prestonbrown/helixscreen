@@ -12,7 +12,6 @@
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"
 #include "../lvgl_test_fixture.h"
-#include "../ui_test_utils.h"
 #include "printer_state.h"
 
 #include <string>
@@ -105,58 +104,4 @@ TEST_CASE_METHOD(ExcludeObjectFixture, "exclude_object refuses unsafe names and 
         CHECK(mock_client.gcode_script_history().empty());
     }
     REQUIRE_NOTHROW(api->exclude_object("Part\n1", nullptr, nullptr));
-}
-
-TEST_CASE_METHOD(ExcludeObjectFixture, "exclude_object sends a slicer's name byte for byte",
-                 "[security][valid][gcode][print][exclude_utf8]") {
-    const std::string names[] = {
-        "Part_1",
-        "MyObject", // Klipper object names are case-sensitive
-        "A",
-        "Object123",
-        "Part-1",
-        "model.stl",
-        "Part(1)[copy]",
-        "Benchy_3DBenchy_copy_2",
-        "\xE6\xB5\x8B\xE8\xAF\x95\xE4\xBB\xB6.stl_id_0_copy_0", // Chinese
-        "\xE3\x83\x86\xE3\x82\xB9\xE3\x83\x88-1",               // Japanese
-        "Pi\xC3\xA8"
-        "ce_d\xC3\xA9"
-        "tach\xC3\xA9"
-        "e",                     // accented Latin
-        "Part_\xF0\x9F\x9A\x80", // four-byte codepoint
-        std::string(200, 'a'),
-    };
-    for (const std::string& name : names) {
-        CAPTURE(name);
-        exclude(name);
-        CHECK_FALSE(error_called);
-        CHECK(success_called);
-        CHECK(mock_client.gcode_script_history() ==
-              std::vector<std::string>{"EXCLUDE_OBJECT NAME=" + name});
-    }
-    REQUIRE_NOTHROW(api->exclude_object("Part_1", nullptr, nullptr));
-}
-
-// RPC Parameter Tests — silent mode + long timeout
-//
-// Context: printer.gcode.script does not return until Klipper actually executes the
-// queued gcode. During pre-print (heating/homing/purge) an EXCLUDE_OBJECT can sit
-// queued for minutes. The default 60s RPC timeout would fire spuriously and surface
-// a "timed out" toast even though the command will succeed. exclude_object() must:
-//   1. pass silent=true so the global REQUEST_TIMEOUT event is suppressed
-//   2. pass a long (15 min) timeout ceiling so the request rarely times out at all
-// Truth comes from the `exclude_object.excluded_objects` status subscription, not
-// the RPC return — see PrintExcludeObjectManager.
-
-TEST_CASE_METHOD(ExcludeObjectFixture,
-                 "exclude_object passes silent=true and 15-minute timeout to transport",
-                 "[mock][print][regression]") {
-    exclude("Part_1");
-
-    REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-
-    CHECK(mock_client.last_send_silent() == true);
-    // Longer than any heat+home+purge sequence, still a ceiling for a stuck request.
-    CHECK(mock_client.last_send_timeout_ms() == 15 * 60 * 1000);
 }

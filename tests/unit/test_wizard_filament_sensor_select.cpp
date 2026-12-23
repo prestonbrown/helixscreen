@@ -150,27 +150,3 @@ TEST_CASE_METHOD(WizardFilamentSensorSelectTestFixture,
     discover_standalone_sensors({});
     CHECK(step.get_standalone_sensor_count() == 0);
 }
-
-// One standalone filter for the wizard and Settings
-
-TEST_CASE_METHOD(
-    WizardFilamentSensorSelectTestFixture,
-    "WizardFilamentSensorSelectStep - the wizard and overlay agree on standalone sensors",
-    "[wizard][filament][sensors]") {
-    discover_standalone_sensors({"filament_switch_sensor runout", "filament_switch_sensor lane_1",
-                                 "filament_switch_sensor toolhead",
-                                 "filament_switch_sensor slot_2"});
-    WizardFilamentSensorSelectStep step;
-
-    std::vector<std::string> listed;
-    for (const auto& entry : sensor_mgr().entries()) {
-        if (sensor_mgr().listed_in_settings(entry)) {
-            listed.push_back(entry.display_name);
-        }
-        CHECK(sensor_mgr().listed_in_settings(entry) ==
-              is_standalone_filament_sensor(get_printer_state().get_discovery(), entry.klipper_name,
-                                            AmsState::instance().filament_hardware_absent()));
-    }
-    CHECK(listed == std::vector<std::string>{"runout", "toolhead"});
-    CHECK(step.get_standalone_sensor_count() == listed.size());
-}

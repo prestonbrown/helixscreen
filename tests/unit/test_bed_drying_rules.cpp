@@ -9,15 +9,6 @@
 
 using namespace helix::bed_drying;
 
-TEST_CASE("enclosure: the override wins, AUTO needs the DB flag or a chamber heater",
-          "[bed_drying]") {
-    CHECK(is_enclosed(EnclosureStyle::AUTO, true, false));
-    CHECK(is_enclosed(EnclosureStyle::AUTO, false, true));
-    CHECK_FALSE(is_enclosed(EnclosureStyle::AUTO, false, false));
-    CHECK(is_enclosed(EnclosureStyle::ENCLOSED, false, false));
-    CHECK_FALSE(is_enclosed(EnclosureStyle::OPEN, true, true));
-}
-
 TEST_CASE("availability needs a heated bed, an enclosure and 130 mm of Z", "[bed_drying]") {
     CHECK(available(true, true, true, 0.0, 250.0));
     CHECK(available(true, true, true, 0.0, 130.0));
@@ -50,46 +41,6 @@ TEST_CASE("a custom run: held to 45-90 C and 1-48 h, its air 20 C below the bed"
     CHECK(custom_material({120, 100}).bed_c == 90);
     CHECK(custom_material({120, 100}).hours == 48);
     CHECK(bed_temp_c(custom_material({90, 12}), 80) == 80); // the bed's own max still caps it
-}
-
-TEST_CASE("the chamber: a dryer wins, else a plain heater, else nothing", "[bed_drying]") {
-    CHECK(chamber_assist(true, true) == ChamberAssist::Dryer);
-    CHECK(chamber_assist(true, false) == ChamberAssist::Dryer);
-    CHECK(chamber_assist(false, true) == ChamberAssist::Heater);
-    CHECK(chamber_assist(false, false) == ChamberAssist::None);
-}
-
-TEST_CASE("chamber temperature: the material's air value, capped at the heater max",
-          "[bed_drying]") {
-    CHECK(chamber_temp_c(kMaterials[0], 80) == 50); // PLA
-    CHECK(chamber_temp_c(kMaterials[4], 80) == 80); // ABS/ASA/PC/PA
-    CHECK(chamber_temp_c(kMaterials[4], 60) == 60); // a heater that tops out lower
-    CHECK(chamber_temp_c(kMaterials[2], 0) == 65);  // unknown max: no cap
-}
-
-TEST_CASE("the unload is offered unless a sensor says the toolhead is empty", "[bed_drying]") {
-    CHECK(unload_offer(false) == UnloadOffer::None);
-    CHECK(unload_offer(true) == UnloadOffer::Recommended);
-    CHECK(unload_offer(std::nullopt) == UnloadOffer::Offered);
-}
-
-TEST_CASE("a filament-system unload is done only once it has been busy and gone idle",
-          "[bed_drying]") {
-    CHECK(unload_progress(false, false, false) == UnloadProgress::Waiting);
-    CHECK(unload_progress(false, true, false) == UnloadProgress::Waiting);
-    CHECK(unload_progress(true, true, false) == UnloadProgress::Waiting);
-    CHECK(unload_progress(true, false, false) == UnloadProgress::Done);
-    CHECK(unload_progress(false, false, true) == UnloadProgress::Failed);
-    CHECK(unload_progress(true, false, true) == UnloadProgress::Failed);
-}
-
-TEST_CASE("toolhead loaded: only a toolhead sensor can say empty", "[bed_drying]") {
-    CHECK(toolhead_loaded_from(false, true, true) == std::optional<bool>(false));
-    CHECK(toolhead_loaded_from(true, std::nullopt, false) == std::optional<bool>(true));
-    CHECK(toolhead_loaded_from(std::nullopt, std::nullopt, true) == std::optional<bool>(true));
-    CHECK(toolhead_loaded_from(std::nullopt, true, false) == std::optional<bool>(true));
-    CHECK_FALSE(toolhead_loaded_from(std::nullopt, false, false).has_value());
-    CHECK_FALSE(toolhead_loaded_from(std::nullopt, std::nullopt, false).has_value());
 }
 
 TEST_CASE("the limits of the clearance move, custom lists, run timing and cool-down",

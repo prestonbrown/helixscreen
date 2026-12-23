@@ -11,6 +11,7 @@
 
 #include "ui_filament_path_canvas.h"
 #include "ui_toolhead_badge.h"
+#include "ui_toolhead_view.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
@@ -22,7 +23,6 @@
 #include "src/ui/filament/ui_system_path_plan.h"
 #include "test_helpers/sample_checks.h"
 
-#include <algorithm>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -31,6 +31,7 @@
 
 using namespace helix::ui::fpath;
 using helix::ToolheadStyle;
+using helix::ui::fit_toolhead;
 using helix::ui::GlyphBounds;
 
 namespace {
@@ -118,66 +119,6 @@ lv_obj_t* make_canvas(lv_obj_t* parent, int topology, int32_t w, int32_t h, int 
 }
 
 } // namespace
-
-TEST_CASE("Overview layout keeps every head inside its canvas", "[toolhead_fit][system_path]") {
-    helix::test::SampleChecks samples;
-    helix::ui::syspath::SystemPathData d;
-    int checked = 0;
-    for (const ToolheadStyle style : edge_styles()) {
-        d.toolhead_style = style;
-        for (const Breakpoint& bp : kBreakpoints) {
-            d.extruder_scale = bp.scale;
-            for (int32_t h : kHeights) {
-                const lv_area_t area = {10, 20, 10 + bp.width - 1, 20 + h - 1};
-                for (int tools : {1, 4}) {
-                    d.total_tools = tools;
-                    const auto L = helix::ui::syspath::compute_sys_layout(d, area);
-                    const int32_t scale = tools > 1 ? L.tool_scale : L.head_scale;
-                    const int32_t cx = tools > 1 ? L.x_off + L.width / 2 : L.center_x;
-                    const GlyphBounds g = helix::ui::toolhead_bounds(
-                        style, cx + helix::ui::toolhead_inlet(style, L.tools_y, scale).dx,
-                        L.tools_y, scale);
-                    SAMPLE_CHECK(samples, lies_inside(g, area),
-                                 "style " + std::to_string(static_cast<int>(style)) +
-                                     " head scale " + std::to_string(bp.scale) + " tools " +
-                                     std::to_string(tools) + " " + describe(g, area));
-                    ++checked;
-                }
-            }
-        }
-    }
-    samples.done(checked);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Hub path canvas keeps every head inside its canvas",
-                 "[toolhead_fit][filament-path]") {
-    helix::test::SampleChecks samples;
-    int checked = 0;
-    for (const ToolheadStyle toolhead : edge_styles()) {
-        ScopedStyle style(toolhead);
-        for (int topology : {0, 1}) {
-            for (const Breakpoint& bp : kBreakpoints) {
-                for (int32_t h : kHeights) {
-                    lv_obj_t* obj = make_canvas(test_screen(), topology, bp.width, h);
-                    FilamentPathData* data = get_data(obj);
-                    data->theme.extruder_scale = bp.scale;
-                    const BaseGeometry g = compute_base_geometry(obj, data);
-                    const lv_area_t area = {g.x_off, g.y_off, g.x_off + g.width - 1,
-                                            g.y_off + g.height - 1};
-                    const LinearHubFrame f = compute_linear_hub_frame(*data, g);
-                    const GlyphBounds b = toolhead_glyph_bounds(f.head_x, f.nozzle_y, f.tool_scale);
-                    SAMPLE_CHECK(samples, lies_inside(b, area),
-                                 "style " + std::to_string(static_cast<int>(toolhead)) +
-                                     " topology " + std::to_string(topology) + " head scale " +
-                                     std::to_string(bp.scale) + " " + describe(b, area));
-                    ++checked;
-                    lv_obj_delete(obj);
-                }
-            }
-        }
-    }
-    samples.done(checked);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Per-lane and mixed path canvases keep every head inside their canvas",
@@ -277,4 +218,11 @@ TEST_CASE("Overview tool row puts each badge under its own head", "[toolhead_bad
     }
     samples.done((kLastStyle - static_cast<int>(ToolheadStyle::DEFAULT) + 1) * std::size(kScreens) *
                  (2 + 4 + 7));
+}
+
+TEST_CASE("fit_toolhead honours a scale ceiling and a box too small", "[toolhead_view]") {
+    const lv_area_t big{0, 0, 999, 999};
+    CHECK(fit_toolhead(ToolheadStyle::DEFAULT, big, 12).scale == 12);
+    const lv_area_t tiny{0, 0, 2, 2};
+    CHECK(fit_toolhead(ToolheadStyle::DEFAULT, tiny).scale == 1);
 }

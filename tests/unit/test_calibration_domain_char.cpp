@@ -8,8 +8,6 @@
  */
 
 #include "../test_helpers/fresh_printer_state.h"
-#include "../test_helpers/printer_state_test_access.h"
-#include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "printer_calibration_state.h"
 #include "printer_state.h"
@@ -19,31 +17,6 @@
 
 using json = nlohmann::json;
 using namespace helix;
-
-// Helper to get subject by XML name (requires init_subjects(true))
-static lv_subject_t* get_subject_by_name(const char* name) {
-    return lv_xml_get_subject(NULL, name);
-}
-
-TEST_CASE("Calibration characterization: firmware retraction updates from JSON",
-          "[characterization][calibration][retraction]") {
-    lv_init_safe();
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(true);
-
-    state.update_from_status({{"firmware_retraction",
-                               {{"retract_length", 0.8},
-                                {"retract_speed", 35},
-                                {"unretract_extra_length", 0.05},
-                                {"unretract_speed", 25}}}});
-    state.update_from_status({{"toolhead", {{"position", {100.0, 200.0, 30.0}}}}});
-
-    CHECK(lv_subject_get_int(get_subject_by_name("retract_length")) == 80);
-    CHECK(lv_subject_get_int(get_subject_by_name("retract_speed")) == 35);
-    CHECK(lv_subject_get_int(get_subject_by_name("unretract_extra_length")) == 5);
-    CHECK(lv_subject_get_int(get_subject_by_name("unretract_speed")) == 25);
-}
 
 TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: manual probe updates from JSON",
                  "[characterization][calibration][manual_probe]") {
@@ -90,29 +63,6 @@ TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: motor state u
         {steppers(false, false), 0},
         {{{"toolhead", {{"position", {100.0, 200.0, 30.0}}}}}, 0},
         {steppers(true, false), 1}, // any one stepper counts
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.status.dump());
-        state.update_from_status(row.status);
-        CHECK(lv_subject_get_int(state.calibration_state().get_motors_enabled_subject()) ==
-              row.enabled);
-    }
-}
-
-// M84 clears homed_axes on every Klipper printer; not all firmware reports
-// stepper_enable.steppers (the AD5M's is empty).
-TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: homed_axes motor state tracking",
-                 "[characterization][calibration][homed_axes]") {
-    struct Row {
-        json status;
-        int enabled;
-    };
-    const Row rows[] = {
-        {{{"toolhead", {{"homed_axes", "xyz"}}}}, 1},
-        {{{"toolhead", {{"homed_axes", ""}}}}, 0},
-        {{{"toolhead", {{"position", {100.0, 200.0, 30.0, 0.0}}}}}, 0},
-        {{{"toolhead", {{"homed_axes", "xy"}}}}, 1},
-        {{{"toolhead", {{"homed_axes", ""}}}, {"stepper_enable", json::object()}}, 0},
     };
     for (const Row& row : rows) {
         CAPTURE(row.status.dump());

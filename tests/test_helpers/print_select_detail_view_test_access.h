@@ -41,9 +41,4 @@ class PrintSelectDetailViewTestAccess {
                                      bool tools_answered) {
         view.apply_footer_summary(summary, tools_answered);
     }
-    /// What the plugin card's Set up tap and the remap help's Install button run.
-    static void request_plugin_setup(helix::ui::PrintSelectDetailView& view) {
-        REQUIRE(view.on_plugin_setup_requested_);
-        view.on_plugin_setup_requested_();
-    }
 };

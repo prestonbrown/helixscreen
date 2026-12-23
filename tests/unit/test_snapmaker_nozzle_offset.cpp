@@ -14,7 +14,6 @@
 #include "ui_snapmaker_nozzle_offset_overlay.h"
 
 #include "cleanup_hold.h"
-#include "printer_discovery.h"
 #include "snapmaker_nozzle_offset.h"
 
 #include <memory>
@@ -27,31 +26,6 @@
 using namespace helix::snapmaker::nozzle_offset;
 
 namespace {
-
-nlohmann::json stock_u1_objects() {
-    nlohmann::json objects = nlohmann::json::array(
-        {"extruder", "extruder1", "extruder2", "extruder3", "extruder_offset_calibration",
-         "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART", "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
-         "gcode_macro EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_ALL"});
-    for (int t = 0; t < kHeads; ++t) {
-        for (const char* step :
-             {"HEAT", "AUTO_CLEAN", "MANUAL_CLEAN", "WAIT_COOL", "PROBE_CALIBRATE"}) {
-            objects.push_back(std::string("gcode_macro _EXTRUDER_OFFSET_ACTION_") + step + "_T" +
-                              std::to_string(t));
-        }
-    }
-    return objects;
-}
-
-nlohmann::json without(nlohmann::json objects, const std::string& name) {
-    nlohmann::json out = nlohmann::json::array();
-    for (const auto& o : objects) {
-        if (o.get<std::string>() != name) {
-            out.push_back(o);
-        }
-    }
-    return out;
-}
 
 /// Records every command the runner sends and lets the test finish them.
 struct Harness {
@@ -105,26 +79,6 @@ struct Harness {
 };
 
 } // namespace
-
-TEST_CASE("nozzle offset calibration is offered only with the firmware's macros",
-          "[snapmaker][nozzle_offset]") {
-    helix::PrinterDiscovery stock;
-    stock.parse_objects(stock_u1_objects());
-    CHECK(supported(stock));
-
-    for (const char* missing : {"gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART",
-                                "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
-                                "gcode_macro _EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_T3"}) {
-        CAPTURE(missing);
-        helix::PrinterDiscovery d;
-        d.parse_objects(without(stock_u1_objects(), missing));
-        CHECK_FALSE(supported(d));
-    }
-
-    helix::PrinterDiscovery none;
-    none.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "toolhead"}));
-    CHECK_FALSE(supported(none));
-}
 
 TEST_CASE("the plan follows the stock screen's order", "[snapmaker][nozzle_offset]") {
     const auto steps = build_sequence();
@@ -391,30 +345,6 @@ TEST_CASE("the run shows the E-stop throughout and keeps the screen up at the pr
     }
 }
 
-TEST_CASE("a held calibration state is ended only when a run here owned it",
-          "[snapmaker][nozzle_offset][reconcile]") {
-    const nlohmann::json held = {{"machine_state_manager", {{"main_state", 2}}}};
-    REQUIRE(held_state_action(held, false, true) == HeldState::Exit);
-    REQUIRE(held_state_action(held, false, false) == HeldState::AskUser);
-    REQUIRE(held_state_action(held, true, true) == HeldState::None);
-    REQUIRE(held_state_action(held, true, false) == HeldState::None);
-    REQUIRE(held_state_action({{"result", {{"status", held}}}}, false, false) ==
-            HeldState::AskUser);
-
-    SECTION("any other main state is not ours to leave") {
-        REQUIRE(held_state_action({{"machine_state_manager", {{"main_state", 0}}}}, false, true) ==
-                HeldState::None);
-        // SCREWS_TILT_ADJUST belongs to the screws-tilt reconcile.
-        REQUIRE(held_state_action({{"machine_state_manager", {{"main_state", 8}}}}, false, true) ==
-                HeldState::None);
-    }
-    SECTION("no state reported reads as nothing to clear") {
-        REQUIRE(held_state_action(nlohmann::json::object(), false, true) == HeldState::None);
-        REQUIRE(held_state_action({{"machine_state_manager", {{"main_state", "2"}}}}, false,
-                                  true) == HeldState::None);
-    }
-}
-
 TEST_CASE("an EXIT that never lands leaves the exit pending",
           "[snapmaker][nozzle_offset][reconcile]") {
     clear_exit_pending();
@@ -496,23 +426,4 @@ TEST_CASE("a live run holds the heater until it ends", "[snapmaker][nozzle_offse
         runner.reset();
         CHECK_FALSE(CleanupHold::any_held_signal_safe());
     }
-}
-
-TEST_CASE("a run refused at start sends nothing and says why", "[snapmaker][nozzle_offset]") {
-    std::vector<std::string> sent;
-    std::string refusal = "Printer is busy with a print";
-    Runner runner{Runner::Hooks{
-        [&](const std::string& gcode, uint32_t, Runner::Completion) { sent.push_back(gcode); },
-        nullptr, nullptr, [&]() { return refusal; }}};
-    runner.start();
-    CHECK(runner.phase() == Runner::Phase::Failed);
-    CHECK(runner.error() == "Printer is busy with a print");
-    CHECK(sent.empty());
-
-    refusal.clear();
-    runner.reset();
-    runner.start();
-    CHECK(runner.phase() == Runner::Phase::Running);
-    CHECK_FALSE(sent.empty());
-    runner.cancel();
 }

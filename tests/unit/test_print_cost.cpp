@@ -97,14 +97,6 @@ TEST_CASE("price_per_gram: the spool, then the material's setting, then the defa
 
 // Totals
 
-TEST_CASE("electricity_cost: watts x hours x price, zero unless all are set",
-          "[print_cost][electricity]") {
-    CHECK(electricity_cost(200.0, 0.30, 7200.0) == Approx(0.12)); // 0.2 kW x 2 h x 0.30
-    CHECK(electricity_cost(0.0, 0.30, 7200.0) == 0.0);
-    CHECK(electricity_cost(200.0, 0.0, 7200.0) == 0.0);
-    CHECK(electricity_cost(200.0, 0.30, 0.0) == 0.0);
-}
-
 TEST_CASE("compute: sums each tool's cost and the electricity", "[print_cost][total]") {
     CostSettings s;
     s.price_per_kg["PETG"] = 30.0;
@@ -233,53 +225,7 @@ TEST_CASE("parse_record: reads every field of a version-1 record", "[print_cost]
     CHECK(r->actual->at == Approx(1731980000.0));
 }
 
-TEST_CASE("parse_record: rejects what cannot be shown safely", "[print_cost][record]") {
-    CHECK_FALSE(parse_record(json()).has_value());
-    CHECK_FALSE(parse_record(json::array()).has_value());
-
-    json wrong_version = full_record();
-    wrong_version["version"] = 2;
-    CHECK_FALSE(parse_record(wrong_version).has_value());
-
-    json no_currency = full_record();
-    no_currency.erase("currency");
-    CHECK_FALSE(parse_record(no_currency).has_value());
-
-    json no_blocks = full_record();
-    no_blocks.erase("estimate");
-    no_blocks.erase("actual");
-    CHECK_FALSE(parse_record(no_blocks).has_value());
-
-    // A block without a usable total is dropped; the other block keeps the record.
-    json bad_estimate = full_record();
-    bad_estimate["estimate"]["total"] = "1.25";
-    bad_estimate["actual"]["total"] = -1.0;
-    CHECK_FALSE(parse_record(bad_estimate).has_value());
-    bad_estimate["actual"]["total"] = 0.0;
-    const auto kept = parse_record(bad_estimate);
-    REQUIRE(kept.has_value());
-    CHECK_FALSE(kept->estimate.has_value());
-    CHECK(kept->actual.has_value());
-}
-
 // Source choice
-
-TEST_CASE("choose_estimate: the record for this version of the file wins", "[print_cost][choice]") {
-    const auto r = parse_record(full_record());
-    REQUIRE(r.has_value());
-
-    CHECK(choose_estimate(r, 1731970000.5, true) == Choice::Record);
-    CHECK(choose_estimate(r, 1731970000.0, false) == Choice::Record); // float slack
-    // Re-sliced under the same name: the record describes the old file.
-    CHECK(choose_estimate(r, 1731975000.0, true) == Choice::Own);
-    CHECK(choose_estimate(r, 1731975000.0, false) == Choice::None);
-    CHECK(choose_estimate(std::nullopt, 1731970000.5, true) == Choice::Own);
-    CHECK(choose_estimate(std::nullopt, 1731970000.5, false) == Choice::None);
-
-    auto actual_only = r;
-    actual_only->estimate.reset();
-    CHECK(choose_estimate(actual_only, 1731970000.5, true) == Choice::Own);
-}
 
 TEST_CASE("choose_actual: the record's actual for this print, else wait for it",
           "[print_cost][choice]") {

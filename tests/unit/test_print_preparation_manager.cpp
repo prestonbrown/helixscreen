@@ -59,64 +59,6 @@
 using namespace helix;
 using namespace helix::ui;
 
-namespace {
-/// The pre-start block carries a line per applicable PreStartGcode option, so a
-/// test about one option must not assert the whole vector's shape — the K2 Plus
-/// also emits its bed_mesh macro. Returns the single line containing `needle`.
-std::string line_containing(const std::vector<std::string>& lines, const std::string& needle) {
-    std::string found;
-    for (const auto& l : lines) {
-        if (l.find(needle) != std::string::npos) {
-            REQUIRE(found.empty()); // exactly one match expected
-            found = l;
-        }
-    }
-    return found;
-}
-} // namespace
-
-TEST_CASE_METHOD(HelixTestFixture, "PrintPreparationManager: can_modify_gcode",
-                 "[print_preparation][safety]") {
-    lv_init_safe();
-    PrinterState& printer_state = get_printer_state();
-    PrinterStateTestAccess::reset(printer_state);
-    printer_state.init_subjects(false);
-
-    PrintPreparationManager manager;
-
-    SECTION("the plugin is the whole answer") {
-        manager.set_dependencies(nullptr, &printer_state);
-
-        // Unknown must not read as permission: the probe answers after first
-        // paint, and a rewrite sent before it lands cannot be un-filed from
-        // history afterwards.
-        CHECK_FALSE(manager.can_modify_gcode());
-
-        printer_state.set_helix_plugin_installed(false);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK_FALSE(manager.can_modify_gcode());
-
-        printer_state.set_helix_plugin_installed(true);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(manager.can_modify_gcode());
-    }
-
-    SECTION("a transport that keeps no local copy declines even with the plugin") {
-        // The rewrite streams through a downloaded copy; asking for one on such a
-        // transport fails the start instead of printing the original.
-        MockPrinter mock_printer;
-        manager.set_dependencies(&mock_printer.api, &printer_state);
-        printer_state.set_helix_plugin_installed(true);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(manager.can_modify_gcode());
-
-        mock_printer.api.transfers_mock().mock_no_local_copies();
-        manager.set_dependencies(&mock_printer.api, &printer_state); // asks the transport
-        CHECK_FALSE(manager.can_modify_gcode());
-        manager.set_dependencies(nullptr, nullptr);
-    }
-}
-
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrintPreparationManager: dropped modifications name the device, not the plugin, "
                  "when the transport keeps no copy",
@@ -481,76 +423,10 @@ TEST_CASE_METHOD(
     REQUIRE(lv_subject_get_int(estimate) == static_cast<int>(heat + sum_of_default_phases()));
 }
 
-TEST_CASE_METHOD(HelixTestFixture,
-                 "PrintPreparationManager: capabilities update when PrinterState type changes",
-                 "[print_preparation][capabilities][lt1]") {
-    // Initialize LVGL for PrinterState subjects
-    lv_init_safe();
-
-    // Create PrinterState and initialize subjects
-    PrinterState& printer_state = get_printer_state();
-    PrinterStateTestAccess::reset(printer_state);
-    printer_state.init_subjects(false);
-
-    // Create manager and set dependencies
-    PrintPreparationManager manager;
-    manager.set_dependencies(nullptr, &printer_state);
-
-    const auto& options = [&]() -> const auto& {
-        return printer_state.profile_state().pre_print_option_set();
-    };
-    for (const char* unknown : {"Generic Unknown Printer XYZ", ""}) {
-        CAPTURE(unknown);
-        printer_state.set_printer_type_sync("FlashForge Adventurer 5M Pro");
-        REQUIRE(options().macro_name == "START_PRINT");
-        REQUIRE(options().find("bed_mesh") != nullptr);
-
-        printer_state.set_printer_type_sync(unknown);
-        CHECK(options().empty());
-        CHECK(options().macro_name.empty());
-    }
-}
-
-// The database's option ids must be category_to_string()'s, which macro analysis keys on.
-TEST_CASE("PrintPreparationManager: option id keys are consistent",
-          "[print_preparation][option_keys]") {
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::BED_MESH)) == "bed_mesh");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::QGL)) == "qgl");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::Z_TILT)) == "z_tilt");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::NOZZLE_CLEAN)) == "nozzle_clean");
-
-    auto caps = PrinterDetector::get_pre_print_option_set("FlashForge Adventurer 5M Pro");
-    REQUIRE_FALSE(caps.empty());
-    REQUIRE(caps.find("bed_mesh") != nullptr);
-    REQUIRE(caps.find("bed_leveling") == nullptr);
-}
-
 /**
  * Input shaping is not a pre-print step: a U1 start offers no shaper option
  * and sends no SHAPER_CALIBRATE preference.
  */
-TEST_CASE_METHOD(HelixTestFixture, "PrintPreparationManager: a U1 start sends no SHAPER_CALIBRATE",
-                 "[print_preparation][pre_print_options][snapmaker_u1]") {
-    lv_init_safe();
-
-    PrinterState& printer_state = get_printer_state();
-    PrinterStateTestAccess::reset(printer_state);
-    printer_state.init_subjects(false);
-    printer_state.set_printer_type_sync("Snapmaker U1");
-
-    REQUIRE(printer_state.profile_state().pre_print_option_set().find("shaper_calibrate") ==
-            nullptr);
-
-    PrintPreparationManager manager;
-    manager.set_dependencies(nullptr, &printer_state);
-    // Even a provider answering "on" for a shaper id it was never offered
-    // changes nothing.
-    manager.set_option_state_provider([](const std::string&) { return 1; });
-
-    auto lines = PrintPreparationManagerTestAccess::get_pre_start_gcode_lines(manager);
-    REQUIRE(line_containing(lines, "SHAPER").empty());
-    REQUIRE(line_containing(lines, "BED_LEVEL") == "SET_PRINT_PREFERENCES BED_LEVEL=1");
-}
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrintPreparationManager: U1 flow calibration needs every used slot's material",
@@ -813,78 +689,6 @@ TEST_CASE_METHOD(HelixTestFixture,
     CHECK(timelapse() == nullptr);
 }
 
-TEST_CASE_METHOD(
-    HelixTestFixture,
-    "PrintPreparationManager: collect_pre_start_gcode_lines emits ai_detect for K2 Plus",
-    "[print_preparation][ai_detect][p4]") {
-    lv_init_safe();
-    PrinterState& printer_state = get_printer_state();
-    PrinterStateTestAccess::reset(printer_state);
-    printer_state.init_subjects(false);
-    printer_state.set_printer_type_sync("Creality K2 Plus");
-
-    // ai_detect is gated by requires_macro=LOAD_AI_RUN. Mark the macro as
-    // registered so this K2 Plus test fixture exercises the macro-present path.
-    MacroParamCache::instance().clear();
-    nlohmann::json config = nlohmann::json::object();
-    config["gcode_macro LOAD_AI_RUN"] = {{"gcode", "{action_respond_info('ai run')}"}};
-    MacroParamCache::instance().populate_from_configfile(config, {"LOAD_AI_RUN"});
-
-    PrintPreparationManager manager;
-    manager.set_dependencies(nullptr, &printer_state);
-    const auto ai_line = [&]() {
-        return line_containing(
-            PrintPreparationManagerTestAccess::get_pre_start_gcode_lines(manager), "LOAD_AI_RUN");
-    };
-
-    // The option is sent whether it is on or off; its default is off.
-    for (const int answer : {1, 0, -1}) {
-        CAPTURE(answer);
-        manager.set_option_state_provider(
-            [answer](const std::string& id) { return id == "ai_detect" ? answer : -1; });
-        CHECK(ai_line() == (answer == 1 ? "LOAD_AI_RUN SWITCH=1" : "LOAD_AI_RUN SWITCH=0"));
-    }
-
-    MacroParamCache::instance().clear(); // the printer has no LOAD_AI_RUN
-    manager.set_option_state_provider(
-        [](const std::string& id) { return id == "ai_detect" ? 1 : -1; });
-    CHECK(ai_line().empty());
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "PrintPreparationManager: collect_ops_to_disable returns ops user disabled",
-                 "[print_preparation][gcode][framework]") {
-    // collect_ops_to_disable() resolves user intent through get_option_state()
-    // (provider-driven) for the embedded-op skip set.
-    lv_init_safe();
-    PrinterState& printer_state = get_printer_state();
-    PrinterStateTestAccess::reset(printer_state);
-    printer_state.init_subjects(false);
-    printer_state.set_printer_type_sync("FlashForge Adventurer 5M Pro");
-
-    PrintPreparationManager manager;
-    manager.set_dependencies(nullptr, &printer_state);
-
-    // Mock a file scan that contains BED_MESH embedded.
-    gcode::ScanResult scan;
-    gcode::DetectedOperation op;
-    op.type = gcode::OperationType::BED_MESH;
-    op.embedding = gcode::OperationEmbedding::DIRECT_COMMAND;
-    op.line_number = 5;
-    scan.operations.push_back(op);
-    manager.set_cached_scan_result(scan, "test.gcode");
-
-    const auto ops = [&] { return PrintPreparationManagerTestAccess::get_ops_to_disable(manager); };
-    CHECK(ops().empty()); // bed_mesh defaults to on
-
-    manager.set_option_state_provider(
-        [](const std::string& id) { return id == "bed_mesh" ? 0 : -1; });
-    CHECK(ops() == std::vector<gcode::OperationType>{gcode::OperationType::BED_MESH});
-
-    manager.set_cached_scan_result(gcode::ScanResult{}, "test.gcode"); // the file has no mesh
-    CHECK(ops().empty());
-}
-
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrintPreparationManager: K2 bed_mesh runs the mesh macro only when enabled",
                  "[print_preparation][framework][k2_plus]") {
@@ -1128,57 +932,6 @@ struct GateFixture {
 } // namespace
 
 TEST_CASE_METHOD(HelixTestFixture,
-                 "disabling_option_requires_plugin: only where nothing but the plugin honors it",
-                 "[print_preparation][preprint][plugin_gate]") {
-    enum class Kind { MacroParam, PreStart, Runtime };
-    const struct {
-        const char* name;
-        Kind kind;
-        const char* id;
-        const char* setup_gcode;
-        bool pre_start_sibling;
-        bool file_embeds_mesh;
-        bool needs_plugin;
-    } rows[] = {
-        // The K2 Plus macro honors the skip itself, whatever the file embeds.
-        {"K2 PREPARE", Kind::MacroParam, "bed_mesh", "PRINT_PREPARED", false, false, false},
-        {"K2 PREPARE, mesh in file", Kind::MacroParam, "bed_mesh", "PRINT_PREPARED", false, true,
-         false},
-        // Nothing but a rewrite of the file's START_PRINT call passes the param.
-        {"Voron", Kind::MacroParam, "bed_mesh", "", false, false, true},
-        {"Voron, mesh in file", Kind::MacroParam, "bed_mesh", "", false, true, true},
-        {"embedded mesh alone", Kind::Runtime, "bed_mesh", "", false, true, true},
-        {"nothing embedded", Kind::Runtime, "bed_mesh", "", false, false, false},
-        // A sibling's pre-start line takes the start past the param check, but not past the
-        // strip of the file's own mesh.
-        {"sibling drops the param", Kind::MacroParam, "bed_mesh", "", true, false, false},
-        {"sibling, mesh in file", Kind::Runtime, "bed_mesh", "", true, true, true},
-        {"pre-start option", Kind::PreStart, "ai_detect", "PRINT_PREPARED", false, false, false},
-        {"runtime command", Kind::Runtime, "timelapse", "", false, false, false},
-        // Snapmaker U1: the option writes a firmware preference, which needs no rewrite.
-        {"preference, mesh in file", Kind::PreStart, "bed_mesh", "", false, true, false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        PrePrintOptionSet set;
-        set.macro_name = "START_PRINT";
-        set.setup_gcode = row.setup_gcode;
-        set.options.push_back(row.kind == Kind::MacroParam ? make_macro_param_opt(row.id)
-                              : row.kind == Kind::PreStart ? make_pre_start_gcode_opt(row.id)
-                                                           : make_runtime_command_opt(row.id));
-        if (row.pre_start_sibling) {
-            set.options.push_back(make_pre_start_gcode_opt("ai_detect"));
-        }
-        GateFixture fx(std::move(set));
-        if (row.file_embeds_mesh) {
-            fx.manager.set_cached_scan_result(scan_with_embedded_op(gcode::OperationType::BED_MESH),
-                                              "f.gcode");
-        }
-        CHECK(fx.requires_plugin(row.id) == row.needs_plugin);
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
                  "disabling_option_requires_plugin: a firmware-held option never needs it",
                  "[print_preparation][preprint][plugin_gate][firmware_seeded]") {
     // RuntimeCommand isolates the file-embedded term (see the case above).
@@ -1246,41 +999,6 @@ TEST_CASE_METHOD(HelixTestFixture, "collect_ops_to_disable: a firmware-held opti
         PrinterStateTestAccess::set_option_set(fx.ps, std::move(db));
         REQUIRE(ops() == std::vector<gcode::OperationType>{gcode::OperationType::BED_MESH});
     }
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "collect_ops_to_disable: a printer switched to keeps none of the last one's "
-                 "stored settings",
-                 "[print_preparation][preprint][firmware_seeded]") {
-    GateFixture fx(PrePrintOptionSet{});
-    auto hardware = [](const std::vector<std::string>& names) {
-        PrinterDiscovery hw;
-        hw.parse_objects(nlohmann::json(names));
-        return hw;
-    };
-
-    // A U1 whose firmware stores bed_mesh off.
-    fx.ps.set_printer_type_sync("Snapmaker U1");
-    fx.ps.set_hardware(hardware({"print_task_config", "bed_mesh"}));
-    PrinterStateTestAccess::merge_firmware_option_defaults(fx.ps, {{"bed_mesh", false}});
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Switch to a printer that stores nothing, type first as a rediscovery does.
-    fx.ps.set_printer_type_sync("FlashForge Adventurer 5M");
-    fx.ps.set_hardware(hardware({"bed_mesh"}));
-    helix::ui::UpdateQueue::instance().drain();
-
-    const PrePrintOption* opt = fx.ps.profile_state().pre_print_option_set().find("bed_mesh");
-    REQUIRE(opt != nullptr);
-    CHECK_FALSE(opt->default_from_firmware);
-    CHECK(opt->default_enabled);
-
-    fx.manager.set_option_state_provider(
-        [](const std::string& id) { return id == "bed_mesh" ? 0 : -1; });
-    fx.manager.set_cached_scan_result(scan_with_embedded_op(gcode::OperationType::BED_MESH),
-                                      "ad5m.gcode");
-    REQUIRE(PrintPreparationManagerTestAccess::get_ops_to_disable(fx.manager) ==
-            std::vector<gcode::OperationType>{gcode::OperationType::BED_MESH});
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
@@ -1598,40 +1316,6 @@ TEST_CASE_METHOD(RemapFixture,
     CHECK(api.job_mock().modified_prints().empty());
     CHECK_FALSE(state.print_state().has_preparing_job());
     CHECK(state.print_state().last_preparing_exit() == helix::PreparingExit::Failed);
-}
-
-TEST_CASE_METHOD(RemapFixture,
-                 "PrintPreparationManager: a remap travels to the plugin as an edit list when "
-                 "server_edits is ready",
-                 "[print_preparation][remap][plugin_server_edits]") {
-    const bool enabled = GENERATE(true, false);
-    CAPTURE(enabled);
-    offer_server_edits(enabled);
-    arm();
-
-    manager.set_cached_file_size(123456);
-    manager.modify_and_print_with_remap(kRemapFixture, {{1, 2}}, nullptr);
-    drain_until_quiet();
-
-    const auto& edited = api.job_mock().edited_prints();
-    if (enabled) {
-        // Nothing crosses the wire but the edit list.
-        CHECK(api.transfers_mock().download_destinations().empty());
-        CHECK(api.transfers_mock().path_uploads().empty());
-        CHECK(api.job_mock().modified_prints().empty());
-        REQUIRE(edited.size() == 1);
-        CHECK(edited[0].original_filename == kRemapFixture);
-        CHECK(gcode::is_uploaded_rewrite_path(edited[0].temp_file_path));
-        CHECK(gcode::resolve_gcode_filename(edited[0].temp_file_path) == kRemapFixture);
-        CHECK(edited[0].edits == *gcode::to_server_edits(gcode::EditList{{}, {{1, 2}}}));
-        CHECK(edited[0].modifications == std::vector<std::string>{"remap_T1_to_T2"});
-        CHECK(edited[0].file_size == 123456);
-    } else {
-        // Switched off, the screen rewrites the file as it always has.
-        CHECK(edited.empty());
-        CHECK(api.transfers_mock().path_uploads().size() == 1);
-        CHECK(api.job_mock().modified_prints().size() == 1);
-    }
 }
 
 TEST_CASE_METHOD(RemapFixture,

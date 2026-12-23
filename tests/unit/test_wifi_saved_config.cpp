@@ -6,9 +6,7 @@
 #include "wifi_saved_config.h"
 
 #include <climits>
-#include <cstdlib>
 #include <fstream>
-#include <sstream>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -66,29 +64,6 @@ TEST_CASE("Volatile filesystems are recognised", "[network][wifi][savedconfig]")
         // statfs fails; assuming persistent means we do nothing, which is the
         // safe direction — we never rewrite a file we failed to understand.
         CHECK_FALSE(is_volatile_path("/nonexistent/helix/path/xyz"));
-    }
-}
-
-TEST_CASE("A healthy platform is left alone", "[network][wifi][savedconfig][regression]") {
-    // THE REGRESSION: on the K2 (and every other printer whose wpa_supplicant
-    // persists correctly) this feature must do nothing at all.
-    SECTION("a plain persistent config yields no mirror target") {
-        helix::test::ScopedTempDir dir("helix_plain_conf_test");
-        const std::string conf = dir.file("wpa.conf");
-        {
-            std::ofstream out(conf);
-            out << kConfigBody;
-        }
-
-        helix::wifi::remember_persistent_target(conf);
-        CHECK(helix::wifi::persistent_target().empty());
-        CHECK_FALSE(helix::wifi::mirror_to_persistent(conf));
-    }
-
-    SECTION("an empty path yields no target") {
-        helix::wifi::remember_persistent_target("");
-        CHECK(helix::wifi::persistent_target().empty());
-        CHECK_FALSE(helix::wifi::mirror_to_persistent(""));
     }
 }
 

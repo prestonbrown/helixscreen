@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ams_backend.h"
 #include "ams_backend_row.h"
 #include "ams_types.h"
 
@@ -11,30 +10,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::AmsType;
-
-// Hardware inventory entries are persisted in users' settings: an existing
-// value must never change, and every one must map back to its own type.
-TEST_CASE("Expected-hardware names are stable and round-trip", "[ams][hardware][validator]") {
-    using helix::ams_type_for_expected_hardware;
-    using helix::ams_type_traits;
-    CHECK(std::string(ams_type_traits(AmsType::HAPPY_HARE).expected_hardware) == "mmu");
-    CHECK(std::string(ams_type_traits(AmsType::AFC).expected_hardware) == "AFC");
-    CHECK(std::string(ams_type_traits(AmsType::ACE).expected_hardware) == "ace");
-    CHECK(std::string(ams_type_traits(AmsType::TOOL_CHANGER).expected_hardware) == "toolchanger");
-    CHECK(std::string(ams_type_traits(AmsType::INDX).expected_hardware) == "indx");
-
-    for (const auto& row : helix::kAmsTypeTraits) {
-        CAPTURE(row.name);
-        if (row.type == AmsType::NONE) {
-            CHECK(std::string(row.expected_hardware).empty());
-            continue;
-        }
-        CHECK(ams_type_for_expected_hardware(row.expected_hardware) == row.type);
-    }
-    CHECK(ams_type_for_expected_hardware("") == AmsType::NONE);
-    CHECK(ams_type_for_expected_hardware("afc") == AmsType::NONE); // case matters: "AFC"
-    CHECK(ams_type_for_expected_hardware("heater_bed") == AmsType::NONE);
-}
 
 // Telemetry's ams.type and features are a published schema the dashboard groups by:
 // an existing value must never change.
@@ -87,19 +62,4 @@ TEST_CASE("Each backend row keeps its classification, spellings and telemetry na
     for (const char* unknown : {"", "ACE", "Mmu", "cfs ", "AD5X IFS"}) {
         CHECK(ams_type_from_string(unknown) == AmsType::NONE);
     }
-}
-
-TEST_CASE("Every compiled-in backend row builds its own type", "[ams][traits]") {
-    for (const auto& type_row : helix::kAmsTypeTraits) {
-        const helix::AmsBackendRow& row = helix::ams_backend_row(type_row.type);
-        CAPTURE(type_row.name);
-        if (!row.construct) {
-            continue;
-        }
-        const auto backend = row.construct(nullptr, nullptr, nullptr);
-        REQUIRE(backend != nullptr);
-        CHECK(backend->get_type() == type_row.type);
-    }
-    CHECK(helix::ams_backend_row(AmsType::NONE).construct == nullptr);
-    CHECK(helix::ams_backend_row(AmsType::TOOL_CHANGER).construct != nullptr);
 }

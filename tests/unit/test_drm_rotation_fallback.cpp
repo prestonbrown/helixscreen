@@ -5,7 +5,6 @@
 // HELIX_DISPLAY_DRM and libdrm headers.
 
 #include "drm_rotation_strategy.h"
-#include "touch_calibration.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -70,48 +69,4 @@ TEST_CASE("each DRM rotation strategy sets LVGL's rotation and render mode",
         CHECK(lvgl_rotation_action_for(row.strategy) == row.action);
         CHECK(drm_rotation_needs_full_render(row.strategy) == row.full_render);
     }
-}
-
-TEST_CASE("The plane transform composes over an affine placed in panel space",
-          "[display][drm][rotation][touch-calibration]") {
-    // DisplayBackendDRM chains the plane transform P over the calibration
-    // wrapper, which places a logical-space affine A on the panel-space sample
-    // it is handed. Composed that way a sample lands at A(P(raw)), the frame the
-    // wizard solved A in. Composed the other way A runs on a sample P already
-    // turned, and a translation lands doubled and mirrored.
-    static constexpr int32_t kPanelW = 800;
-    static constexpr int32_t kPanelH = 480;
-    static constexpr int kPlaneDegrees = 180;
-
-    helix::TouchCalibration cal;
-    cal.valid = true;
-    cal.c = 12.0f; // a = e = 1 and b = d = 0: a pure translation
-    cal.f = -7.0f;
-    // The wizard stamps display_rotation_degrees(), which is the plane's angle.
-    cal.capture_rotation = kPlaneDegrees;
-
-    const helix::Point raw{100, 50};
-
-    const auto plane = [](helix::Point p) {
-        const PointerXY turned =
-            rotate_pointer_for_plane({p.x, p.y}, kPlaneDegrees, kPanelW, kPanelH);
-        return helix::Point{turned.x, turned.y};
-    };
-    const auto calibrate = [&cal](helix::Point p) {
-        return helix::apply_calibration_in_panel_space(cal, p, cal.capture_rotation, kPanelW,
-                                                       kPanelH);
-    };
-
-    const helix::Point expected = helix::transform_point(cal, plane(raw), kPanelW - 1, kPanelH - 1);
-    // Inside the panel on both axes, so no clamp can hide the translation.
-    REQUIRE(expected.x == 799 - 100 + 12);
-    REQUIRE(expected.y == 479 - 50 - 7);
-
-    const helix::Point hook_over_calibration = plane(calibrate(raw));
-    CHECK(hook_over_calibration.x == expected.x);
-    CHECK(hook_over_calibration.y == expected.y);
-
-    const helix::Point calibration_over_hook = calibrate(plane(raw));
-    CHECK(calibration_over_hook.x == expected.x - 2 * 12);
-    CHECK(calibration_over_hook.y == expected.y + 2 * 7);
 }

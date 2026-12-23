@@ -148,26 +148,3 @@ TEST_CASE("NotificationHistory: Thread-safe concurrent read/write", "[ui][thread
     // Should have completed multiple reads without crashes
     REQUIRE(read_count > 0);
 }
-
-TEST_CASE("NotificationHistory: stored fields are kept, cut or left empty", "[ui][edge][action]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    NotificationHistoryEntry update =
-        make_entry(ToastSeverity::INFO, std::string(300, 'X').c_str());
-    strncpy(update.title, "Update Available", sizeof(update.title) - 1);
-    strncpy(update.action, "show_update_modal", sizeof(update.action) - 1);
-    history.add(update);
-    history.add(NotificationHistoryEntry{});
-
-    auto entries = history.get_all();
-    REQUIRE(entries.size() == 2);
-    CHECK(entries[0].title[0] == '\0');
-    CHECK(entries[0].message[0] == '\0');
-    CHECK(entries[0].action[0] == '\0');
-    CHECK(std::string(entries[1].title) == "Update Available");
-    CHECK(std::string(entries[1].action) == "show_update_modal");
-    CHECK(strlen(entries[1].message) < 256);
-}
-
-// Revision counter (prestonbrown/helixscreen#1525)

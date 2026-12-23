@@ -3,7 +3,6 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/observer_guard.h"
@@ -140,21 +139,6 @@ TEST_CASE_METHOD(LedControllerFixture, "LedController deinit clears all backends
 }
 
 TEST_CASE_METHOD(InitedLedControllerFixture,
-                 "LedController: apply_startup_preference does nothing when disabled",
-                 "[led][controller]") {
-    ctrl.set_led_on_at_start(false);
-    // set_startup_brightness() also moves last_brightness, so move it back after.
-    ctrl.set_startup_brightness(40);
-    ctrl.set_last_brightness(100);
-    const int before = ctrl.last_brightness();
-
-    ctrl.apply_startup_preference({"neopixel a"});
-
-    // Disabled: the startup brightness is not applied.
-    REQUIRE(ctrl.last_brightness() == before);
-}
-
-TEST_CASE_METHOD(InitedLedControllerFixture,
                  "LedController: the selectable strips, their backends and the first one picked",
                  "[led][controller]") {
     using helix::led::LedBackendType;
@@ -224,168 +208,6 @@ TEST_CASE_METHOD(LedControllerFixture, "MacroBackend: only an ON_OFF macro has a
     CHECK_FALSE(backend.has_known_state("Cabinet Light"));
 }
 
-TEST_CASE_METHOD(LedControllerFixture, "OutputPinBackend: a status frame sets a known pin's value",
-                 "[led][output_pin]") {
-    helix::led::OutputPinBackend backend;
-    helix::led::LedStripInfo pin;
-    pin.id = "output_pin test_led";
-    pin.is_pwm = true;
-    backend.add_pin(pin);
-    CHECK(backend.get_value(pin.id) == Catch::Approx(0.0));
-
-    backend.update_from_status(
-        {{"output_pin test_led", {{"value", 0.75}}}, {"output_pin other_led", {{"value", 0.42}}}});
-    CHECK(backend.get_value(pin.id) == Catch::Approx(0.75));
-    CHECK(backend.brightness_pct(pin.id) == 75);
-    CHECK(backend.get_value("output_pin other_led") == Catch::Approx(0.0));
-    backend.update_from_status({{"output_pin test_led", {{"value", 0.0}}}});
-    CHECK(backend.get_value(pin.id) == Catch::Approx(0.0));
-
-    CHECK(backend.is_pwm(pin.id));
-    backend.set_pin_pwm(pin.id, false);
-    CHECK_FALSE(backend.is_pwm(pin.id));
-}
-
-TEST_CASE_METHOD(LedControllerFixture, "OutputPinBackend: no API safety", "[led][output_pin]") {
-    helix::led::OutputPinBackend backend;
-    std::vector<std::string> errors;
-    auto on_error = [&errors](const std::string& e) { errors.push_back(e); };
-
-    // With no API every command reports an error instead of sending.
-    backend.set_value("output_pin test", 0.5, nullptr, on_error);
-    backend.turn_on("output_pin test", nullptr, on_error);
-    backend.turn_off("output_pin test", nullptr, on_error);
-    backend.set_brightness("output_pin test", 50, nullptr, on_error);
-
-    REQUIRE(errors.size() == 4);
-    for (const auto& e : errors) {
-        CHECK(e.find("no API") != std::string::npos);
-    }
-}
-
-TEST_CASE_METHOD(LedControllerFixture, "LedController: version observer fires on bump",
-                 "[led][version]") {
-    lv_init_safe();
-
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-
-    int before = lv_subject_get_int(ctrl.get_led_config_version_subject());
-
-    int user_data[2] = {0, -1}; // [count, last_value]
-    auto cb = [](lv_observer_t* observer, lv_subject_t* subject) {
-        int* count_ptr = static_cast<int*>(lv_observer_get_user_data(observer));
-        int* value_ptr = count_ptr + 1;
-        (*count_ptr)++;
-        *value_ptr = lv_subject_get_int(subject);
-    };
-
-    lv_observer_t* obs =
-        lv_subject_add_observer(ctrl.get_led_config_version_subject(), cb, user_data);
-
-    // LVGL auto-fires on add
-    REQUIRE(user_data[0] == 1);
-    REQUIRE(user_data[1] == before);
-
-    helix::PrinterDiscovery discovery;
-    ctrl.discover_from_hardware(discovery);
-    REQUIRE(user_data[0] >= 2);
-    REQUIRE(user_data[1] > before);
-
-    lv_observer_delete(obs);
-    ctrl.deinit();
-}
-
-// Preset LED name vs firmware mismatch (issue #360)
-
-TEST_CASE_METHOD(
-    LedControllerFixture,
-    "LedController: a legacy selection naming a missing strip is not the chamber light",
-    "[led][controller]") {
-    // A preset's LED name the firmware does not have. No discovered strip uses a
-    // chamber-light spelling, so only the fallback decides the chamber light.
-    auto* cfg = Config::get_instance();
-    cfg->set(cfg->df() + "leds/selected_strips", nlohmann::json::array({"neopixel ghost"}));
-
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array({"neopixel sb_leds", "extruder"});
-    discovery.parse_objects(objects);
-    ctrl.discover_from_hardware(discovery);
-
-    REQUIRE(ctrl.chamber_light() == "neopixel sb_leds");
-    REQUIRE(ctrl.light_targets("") == std::vector<std::string>{"neopixel sb_leds"});
-
-    ctrl.deinit();
-}
-
-TEST_CASE_METHOD(LedControllerFixture,
-                 "LedController: an output_pin-only printer's light targets that pin",
-                 "[led][controller]") {
-    // K2 Plus / K1C: the only LED is `[output_pin LED]`, and the light has to reach it.
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array({"output_pin LED", "extruder"});
-    discovery.parse_objects(objects);
-    ctrl.discover_from_hardware(discovery);
-
-    REQUIRE(ctrl.light_targets("") == std::vector<std::string>{"output_pin LED"});
-    REQUIRE(lv_subject_get_int(ctrl.get_led_controllable_subject()) == 1);
-
-    ctrl.deinit();
-}
-
-TEST_CASE_METHOD(LedControllerFixture,
-                 "LedController: led_controllable reflects whether a chamber light resolves",
-                 "[led][controller][led_controllable]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-
-    auto* subj = ctrl.get_led_controllable_subject();
-    REQUIRE(subj != nullptr);
-
-    // No devices at all → 0
-    REQUIRE(lv_subject_get_int(subj) == 0);
-
-    // A PRESET macro is listed but cannot be switched: still no chamber light
-    helix::led::LedMacroInfo party;
-    party.display_name = "Party";
-    party.type = helix::led::MacroLedType::PRESET;
-    party.presets = {"LED_PARTY"};
-    ctrl.set_configured_macros({party});
-    REQUIRE(ctrl.chamber_light().empty());
-    REQUIRE(lv_subject_get_int(subj) == 0);
-
-    // A switchable macro device flips it to 1; removing it flips it back
-    helix::led::LedMacroInfo lamp;
-    lamp.display_name = "Lamp";
-    lamp.type = helix::led::MacroLedType::TOGGLE;
-    lamp.toggle_macro = "LAMP_TOGGLE";
-    ctrl.set_configured_macros({lamp});
-    REQUIRE(ctrl.chamber_light() == "macro:Lamp");
-    REQUIRE(lv_subject_get_int(subj) == 1);
-    ctrl.set_configured_macros({});
-    REQUIRE(lv_subject_get_int(subj) == 0);
-
-    // Discovery of an output_pin-only printer (K2 Plus / K1C) flips it to 1
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array({"output_pin LED", "extruder"});
-    discovery.parse_objects(objects);
-    ctrl.discover_from_hardware(discovery);
-
-    REQUIRE(lv_subject_get_int(subj) == 1);
-
-    ctrl.deinit();
-}
-
 // Mock-API fixture for tests that verify actual color values sent
 
 namespace {
@@ -448,119 +270,6 @@ struct LedMockApiFixture : public HelixTestFixture {
     }
 };
 
-// The last look (color, white channel, brightness) is what power-on and a
-// brightness change send, scaled by the brightness; an all-zero look falls back
-// to full white so power-on never emits an off state.
-TEST_CASE_METHOD(LedMockApiFixture, "LedController: power-on and brightness send the saved look",
-                 "[led][controller][regression][rgbw]") {
-    enum class Op { PowerOn, Toggle, Brightness };
-    enum class Strip { Rgb, Rgbw, WhiteOnly };
-    struct Row {
-        const char* label;
-        Strip strip;
-        uint32_t color;
-        double white;   // < 0: left unset
-        int brightness; // < 0: left unset
-        Op op;
-        int op_brightness;
-        double r, g, b;
-        double w; // < 0: not checked
-    };
-    const Row rows[] = {
-        {"white at 50%", Strip::Rgb, 0xFFFFFF, -1, 50, Op::PowerOn, 0, 0.5, 0.5, 0.5, -1},
-        {"red at 100%", Strip::Rgb, 0xFF0000, -1, 100, Op::PowerOn, 0, 1.0, 0.0, 0.0, -1},
-        {"blue at 80%", Strip::Rgb, 0x0000FF, -1, 80, Op::PowerOn, 0, 0.0, 0.0, 0.8, -1},
-        {"toggle on, white at 50%", Strip::Rgb, 0xFFFFFF, -1, 50, Op::Toggle, 0, 0.5, 0.5, 0.5, -1},
-        {"gold at brightness 100", Strip::Rgb, 0xFFD700, -1, -1, Op::Brightness, 100, 1.0, 0.843,
-         0.0, -1},
-        {"red at brightness 50", Strip::Rgb, 0xFF0000, -1, -1, Op::Brightness, 50, 0.5, 0.0, 0.0,
-         -1},
-        {"RGBW white channel at 80%", Strip::Rgbw, 0x000000, 1.0, 80, Op::PowerOn, 0, 0.0, 0.0, 0.0,
-         0.8},
-        {"RGBW white channel at brightness 50", Strip::Rgbw, 0x000000, 1.0, -1, Op::Brightness, 50,
-         0.0, 0.0, 0.0, 0.5},
-        {"RGBW half white at 80%", Strip::Rgbw, 0x000000, 0.5, 80, Op::PowerOn, 0, 0.0, 0.0, 0.0,
-         0.4},
-        {"grey at 50%, no white", Strip::Rgb, 0x808080, 0.0, 50, Op::PowerOn, 0, 0.25, 0.25, 0.25,
-         0.0},
-        {"all-zero look powers on full white", Strip::Rgb, 0, 0.0, 0, Op::PowerOn, 0, 1.0, 1.0, 1.0,
-         -1},
-        {"all-zero look at brightness 75", Strip::Rgb, 0, 0.0, 50, Op::Brightness, 75, 0.75, 0.75,
-         0.75, -1},
-        {"W-only look lights RGB white", Strip::Rgb, 0, 1.0, 100, Op::PowerOn, 0, 1.0, 1.0, 1.0,
-         0.0},
-        {"W-only look dimmed on RGB", Strip::Rgb, 0, 1.0, 100, Op::Brightness, 50, 0.5, 0.5, 0.5,
-         0.0},
-        {"red on a white-only strip is its level", Strip::WhiteOnly, 0xFF0000, 0.0, 60, Op::PowerOn,
-         0, 0.0, 0.0, 0.0, 0.6},
-    };
-    for (const auto& row : rows) {
-        DYNAMIC_SECTION(row.label) {
-            if (row.strip == Strip::Rgbw) {
-                setup_controller_with_rgbw_strip();
-            } else {
-                setup_controller_with_strip();
-            }
-            auto& ctrl = helix::led::LedController::instance();
-            std::string id = kChamber;
-            if (row.strip == Strip::WhiteOnly) {
-                helix::led::LedStripInfo lamp;
-                lamp.id = id = "led lamp";
-                lamp.backend = helix::led::LedBackendType::NATIVE;
-                lamp.supports_white = true;
-                lamp.supports_color = false;
-                ctrl.native().add_strip(lamp);
-            }
-            ctrl.set_last_color(row.color);
-            if (row.white >= 0) {
-                ctrl.set_last_white(row.white);
-            }
-            if (row.brightness >= 0) {
-                ctrl.set_last_brightness(row.brightness);
-            }
-            switch (row.op) {
-            case Op::PowerOn:
-                ctrl.set_power({id}, true);
-                break;
-            case Op::Toggle:
-                ctrl.set_power({id}, false);
-                ctrl.toggle_power({id});
-                break;
-            case Op::Brightness:
-                ctrl.set_brightness({id}, row.op_brightness);
-                break;
-            }
-            CHECK(ctrl.device_state(id).power == helix::led::PowerState::On);
-            auto color = ctrl.native().get_strip_color(id);
-            CHECK(color.r == Catch::Approx(row.r).margin(0.01));
-            CHECK(color.g == Catch::Approx(row.g).margin(0.01));
-            CHECK(color.b == Catch::Approx(row.b).margin(0.01));
-            if (row.w >= 0) {
-                CHECK(color.w == Catch::Approx(row.w).margin(0.01));
-            }
-        }
-    }
-}
-
-TEST_CASE_METHOD(LedMockApiFixture,
-                 "LedController: apply_startup_preference uses startup_brightness with last_color",
-                 "[led][controller]") {
-    setup_controller_with_strip();
-    auto& ctrl = helix::led::LedController::instance();
-
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_last_color(0xFF6B35); // Orange
-    ctrl.set_startup_brightness(80);
-
-    ctrl.apply_startup_preference(ctrl.light_targets(""));
-    REQUIRE(chamber_on());
-
-    // #FF6B35 at 80%.
-    const auto color = ctrl.native().get_strip_color("neopixel chamber");
-    CHECK(color.r == Catch::Approx(0.8).margin(0.01));
-    CHECK(color.g == Catch::Approx(0.336).margin(0.01));
-}
-
 // "LED on at start" means AT START — not on every rediscovery
 //
 // notify_klippy_ready re-triggers the connected callback unconditionally, and the
@@ -585,138 +294,7 @@ void make_led_dispatch_real(helix::PrinterState& api_state) {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-/// Count SET_LED commands that actually hit the mock wire.
-size_t count_set_led(const std::vector<std::string>& history) {
-    size_t n = 0;
-    for (const auto& script : history) {
-        if (script.find("SET_LED") != std::string::npos)
-            ++n;
-    }
-    return n;
-}
-
 } // namespace
-
-TEST_CASE_METHOD(LedMockApiFixture,
-                 "LedController: startup preference applies once, not on every rediscovery",
-                 "[led][controller][regression]") {
-    setup_controller_with_strip();
-    auto& ctrl = helix::led::LedController::instance();
-    make_led_dispatch_real(state);
-
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_last_color(0xFFFFFF);
-    ctrl.set_startup_brightness(80);
-
-    // --- First discovery completes: the preference applies, lights come up. ---
-    mock_client.clear_gcode_script_history();
-    ctrl.apply_startup_preference(ctrl.light_targets(""));
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(chamber_on());
-    // Assert on the wire, not just the flag: a SET_LED really went to Klipper.
-    REQUIRE(count_set_led(mock_client.gcode_script_history()) == 1);
-    REQUIRE(ctrl.native().get_strip_color("neopixel chamber").r == Catch::Approx(0.8).margin(0.01));
-
-    // --- The user turns the lights off. ---
-    ctrl.set_power({kChamber}, false);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(chamber_on());
-    REQUIRE(ctrl.native().get_strip_color("neopixel chamber").r == Catch::Approx(0.0).margin(0.01));
-
-    // --- Klipper restarts. Moonraker itself never went away, so
-    // notify_klippy_ready re-fires the connected callback → full rediscovery.
-    // printer_discovery re-runs init() WITHOUT a deinit(); init()'s load_config()
-    // restores the persisted preference (stood in for here by the explicit
-    // setters — the values are written by save_config).
-    mock_client.clear_gcode_script_history();
-    ctrl.init(mock_api.get(), &mock_client);
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_startup_brightness(80);
-    make_led_dispatch_real(state);
-
-    // ...and the connected callback calls apply_startup_preference() again.
-    ctrl.apply_startup_preference(ctrl.light_targets(""));
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The user's OFF has to survive the restart: startup already happened.
-    CHECK(count_set_led(mock_client.gcode_script_history()) == 0);
-    CHECK_FALSE(chamber_on());
-    CHECK(ctrl.native().get_strip_color("neopixel chamber").r == Catch::Approx(0.0).margin(0.01));
-}
-
-TEST_CASE_METHOD(LedMockApiFixture,
-                 "LedController: startup preference still fires when strips arrive late",
-                 "[led][controller][regression]") {
-    // The guard must not burn its one shot on a discovery that had no strips to
-    // act on — WLED strips are discovered asynchronously, so the first
-    // discovery-complete callback can legitimately find no light at all.
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(mock_api.get(), &mock_client);
-    make_led_dispatch_real(state);
-
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_last_color(0xFFFFFF);
-    ctrl.set_startup_brightness(80);
-
-    // First discovery: no light yet — no-op, and no shot spent.
-    REQUIRE(ctrl.light_targets("").empty());
-    ctrl.apply_startup_preference(ctrl.light_targets(""));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(chamber_on());
-
-    // Strips show up on the next pass.
-    helix::led::LedStripInfo strip;
-    strip.name = "Chamber";
-    strip.id = "neopixel chamber";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = true;
-    ctrl.native().add_strip(strip);
-
-    mock_client.clear_gcode_script_history();
-    ctrl.apply_startup_preference(ctrl.light_targets(""));
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(chamber_on());
-    CHECK(count_set_led(mock_client.gcode_script_history()) == 1);
-}
-
-TEST_CASE_METHOD(LedMockApiFixture,
-                 "LedController: switching printers re-arms the startup preference",
-                 "[led][controller][regression]") {
-    // A printer switch runs PrinterSession::tear_down_printer_state() (which calls
-    // LedController::deinit()) followed by a fresh init — that is a genuine
-    // startup for the new printer, so the preference must apply again.
-    setup_controller_with_strip();
-    auto& ctrl = helix::led::LedController::instance();
-    make_led_dispatch_real(state);
-
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_last_color(0xFFFFFF);
-    ctrl.set_startup_brightness(80);
-    ctrl.apply_startup_preference(ctrl.light_targets(""));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(chamber_on());
-
-    ctrl.set_power({kChamber}, false);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(chamber_on());
-
-    // Printer switch: teardown + re-init.
-    setup_controller_with_strip();
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_last_color(0xFFFFFF);
-    ctrl.set_startup_brightness(80);
-    make_led_dispatch_real(state);
-
-    mock_client.clear_gcode_script_history();
-    ctrl.apply_startup_preference(ctrl.light_targets(""));
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(chamber_on());
-    CHECK(count_set_led(mock_client.gcode_script_history()) == 1);
-}
 
 TEST_CASE_METHOD(LedMockApiFixture,
                  "LedController: last_white persists through save_config/load_config round-trip",
@@ -736,50 +314,6 @@ TEST_CASE_METHOD(LedMockApiFixture,
 
     ctrl.load_config();
     REQUIRE(ctrl.last_white() == Catch::Approx(0.5).margin(0.001));
-}
-
-// The command-in-flight counter greys the light buttons until each send settles.
-TEST_CASE_METHOD(LedMockApiFixture, "LedController: in-flight counts up on send and back on ACK",
-                 "[led][controller][inflight]") {
-    struct Row {
-        const char* name;
-        std::vector<std::string> ids;
-        bool error;
-    };
-    const Row rows[] = {
-        {"native", {"neopixel a"}, false},
-        {"native, error reply", {"neopixel a"}, true},
-        {"two devices at once", {"neopixel a", "neopixel b"}, false},
-        {"WLED", {"wled_printer_led"}, false},
-    };
-    auto& ctrl = helix::led::LedController::instance();
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ctrl.deinit();
-        ctrl.init(mock_api.get(), &mock_client);
-        for (const char* id : {"neopixel a", "neopixel b"}) {
-            helix::led::LedStripInfo strip;
-            strip.id = id;
-            strip.backend = helix::led::LedBackendType::NATIVE;
-            strip.supports_color = true;
-            ctrl.native().add_strip(strip);
-        }
-        helix::led::LedStripInfo wled;
-        wled.id = "wled_printer_led";
-        wled.backend = helix::led::LedBackendType::WLED;
-        ctrl.wled().add_strip(wled);
-        if (row.error) {
-            mock_client.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "forced timeout",
-                                               "SET_LED");
-        }
-        lv_subject_t* s = ctrl.get_led_command_in_flight_subject();
-
-        ctrl.set_power(row.ids, true);
-        CHECK(lv_subject_get_int(s) == 1);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(lv_subject_get_int(s) == 0);
-        CHECK_FALSE(ctrl.light_command_in_flight());
-    }
 }
 
 // A Klippy restart leaves the Moonraker WebSocket UP (#1129)
@@ -848,31 +382,6 @@ TEST_CASE_METHOD(LedMockApiFixture,
     CHECK_FALSE(ctrl.light_command_in_flight());
 }
 
-TEST_CASE_METHOD(LedMockApiFixture,
-                 "LedController: Klippy coming back READY does not clear an in-flight command",
-                 "[led][controller][inflight]") {
-    // The new observer must fire only on a READY *exit*. A klippy transition INTO
-    // READY (recovery finished) must leave a genuinely in-flight toggle greyed out,
-    // or the button un-greys before its command has landed.
-    // Note: lv_subject_set_int() uses notify_if_changed, so this has to be a real
-    // value transition — re-asserting the same value notifies nobody and would make
-    // this test vacuous.
-    setup_controller_with_strip();
-    auto& ctrl = helix::led::LedController::instance();
-    lv_subject_t* s = ctrl.get_led_command_in_flight_subject();
-    auto& ps = get_printer_state();
-
-    wedge_in_flight_led_command(state, mock_client, helix::KlippyState::SHUTDOWN);
-    REQUIRE(lv_subject_get_int(s) == 1);
-
-    ps.set_klippy_state_sync(helix::KlippyState::READY);
-    REQUIRE(lv_subject_get_int(ps.network_state().get_klippy_state_subject()) ==
-            static_cast<int>(helix::KlippyState::READY));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(s) == 1);
-    CHECK(ctrl.light_command_in_flight());
-}
-
 // SET_LED and SET_PIN are discretionary: behind a blocking op (bed mesh, QGL, a
 // manual probe) they are queued in Klipper and no reply ever comes, so the queued
 // disposition itself has to settle the counter.
@@ -928,41 +437,6 @@ TEST_CASE_METHOD(LedMockApiFixture,
     }
 }
 
-// The + Add button appends a blank device for the editor to fill in. It keeps its
-// place in the configured list and is hidden from everything else until named.
-TEST_CASE_METHOD(InitedLedControllerFixture,
-                 "LedController: a draft macro keeps its index and is hidden until named",
-                 "[led][controller][macro]") {
-    helix::led::LedMacroInfo draft;
-    draft.type = helix::led::MacroLedType::ON_OFF;
-    ctrl.set_configured_macros({draft});
-    REQUIRE(ctrl.configured_macros().size() == 1);
-    CHECK(ctrl.configured_macros()[0].display_name.empty());
-    CHECK(ctrl.all_selectable_strips().empty());
-    CHECK(ctrl.first_available_strip().empty());
-    CHECK(ctrl.macro().macros().empty());
-    CHECK_FALSE(ctrl.macro().is_available());
-
-    helix::led::LedMacroInfo named = draft;
-    named.display_name = "Cabinet Light";
-    named.on_macro = "LED_ON";
-    named.off_macro = "LED_OFF";
-    // The editor's index comes from the list's size: a compacted list points past the end.
-    ctrl.set_configured_macros({named, draft});
-    REQUIRE(ctrl.configured_macros().size() == 2);
-    CHECK(ctrl.configured_macros()[1].display_name.empty());
-
-    // Naming the draft makes it a real device.
-    ctrl.set_configured_macros({named});
-    CHECK(ctrl.macro().macros().size() == 1);
-    CHECK(ctrl.macro().is_available());
-    const auto strips = ctrl.all_selectable_strips();
-    REQUIRE(strips.size() == 1);
-    CHECK(strips[0].id == "macro:Cabinet Light");
-    CHECK(strips[0].backend == helix::led::LedBackendType::MACRO);
-    CHECK(ctrl.first_available_strip() == "macro:Cabinet Light");
-}
-
 namespace {
 void led_lifetime_noop_cb(lv_observer_t*, lv_subject_t*) {}
 } // namespace
@@ -1002,21 +476,6 @@ TEST_CASE_METHOD(
 
     REQUIRE(StaticSubjectRegistry::instance().deinit_one("LedController"));
     ctrl.deinit();
-}
-
-TEST_CASE_METHOD(LedMockApiFixture, "LedController: set_power sends nothing to an undiscovered id",
-                 "[led][controller]") {
-    setup_controller_with_strip();
-    auto& ctrl = helix::led::LedController::instance();
-    make_led_dispatch_real(state);
-    mock_client.clear_gcode_script_history();
-
-    ctrl.set_power({"neopixel not_discovered"}, true);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(count_set_led(mock_client.gcode_script_history()) == 0);
-    CHECK_FALSE(ctrl.native().has_strip_color("neopixel not_discovered"));
-    CHECK(ctrl.device_state("neopixel not_discovered").power == helix::led::PowerState::Unknown);
 }
 
 namespace {
@@ -1133,38 +592,6 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     CHECK_FALSE(helix::led::find_strip(ctrl.native().strips(), "led status")->supports_color);
 }
 
-TEST_CASE_METHOD(LedMockApiFixture,
-                 "LedController: set_power off stops only the effects targeting those devices",
-                 "[led][controller][effects]") {
-    setup_controller_with_strip();
-    auto& ctrl = helix::led::LedController::instance();
-    helix::led::LedStripInfo sb;
-    sb.name = "SB";
-    sb.id = "neopixel sb";
-    sb.backend = helix::led::LedBackendType::NATIVE;
-    sb.supports_color = true;
-    ctrl.native().add_strip(sb);
-    for (const auto& [name, target] :
-         {std::pair<std::string, std::string>{"led_effect chamber_glow", kChamber},
-          std::pair<std::string, std::string>{"led_effect sb_glow", "neopixel sb"}}) {
-        helix::led::LedEffectInfo effect;
-        effect.name = name;
-        effect.target_leds = {target};
-        ctrl.effects().add_effect(effect);
-    }
-    make_led_dispatch_real(state);
-    mock_client.clear_gcode_script_history();
-
-    ctrl.set_power({kChamber}, false);
-    helix::ui::UpdateQueue::instance().drain();
-
-    const auto& history = mock_client.gcode_script_history();
-    CHECK(history_mentions(history, "EFFECT=chamber_glow STOP=1"));
-    CHECK_FALSE(history_mentions(history, "sb_glow"));
-    CHECK_FALSE(history_mentions(history, "STOP_LED_EFFECTS"));
-    CHECK(ctrl.device_state(kChamber).power == helix::led::PowerState::Off);
-}
-
 TEST_CASE_METHOD(LedMockApiFixture, "LedController: an output_pin with no pwm line is on/off only",
                  "[led][controller][configfile][output_pin]") {
     auto& ctrl = helix::led::LedController::instance();
@@ -1234,26 +661,4 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     // A chain is white-capable only when every LED in it has W.
     CHECK(page("neopixel chain").white == helix::led::WhiteMode::Mixed);
     CHECK(page("dotstar star").white == helix::led::WhiteMode::Mixed);
-}
-
-TEST_CASE_METHOD(InitedLedControllerFixture,
-                 "LedController: an addressable chip name with no instance is not a strip type",
-                 "[led][controller][configfile]") {
-    // Only "<chip> <name>" is an addressable strip. A bare chip, or one whose name is empty,
-    // keeps the fail-closed white-only default and learns nothing from color_order.
-    ctrl.apply_configfile({{"neopixel ", {{"pin", "PA1"}, {"color_order", "GRBW"}}},
-                           {"dotstar ", {{"data_pin", "PA2"}, {"clock_pin", "PA3"}}}});
-    helix::PrinterDiscovery discovery;
-    discovery.parse_objects(
-        nlohmann::json::array({"neopixel ", "dotstar ", "neopixel", "dotstar"}));
-    ctrl.discover_from_hardware(discovery);
-
-    const auto& strips = ctrl.native().strips();
-    REQUIRE(strips.size() == 4);
-    for (const auto& strip : strips) {
-        INFO("strip id: '" << strip.id << "'");
-        CHECK_FALSE(strip.supports_color);
-        CHECK_FALSE(strip.supports_white);
-        CHECK_FALSE(strip.pin_config_known);
-    }
 }

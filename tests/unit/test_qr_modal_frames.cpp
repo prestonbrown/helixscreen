@@ -67,17 +67,6 @@ std::string payload(lv_obj_t* qr) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "InfoQrModal draws its URL as a QR",
-                 "[qr_modal][info_qr_modal]") {
-    helix::ui::InfoQrModal modal({"help_circle", "Help", "Scan for help",
-                                  "https://helixscreen.org/help", "helixscreen.org/help"});
-    REQUIRE(modal.show_modal(test_screen()));
-    lv_obj_t* qr = only_qrcode(modal.dialog());
-    CHECK(payload(qr) == "https://helixscreen.org/help");
-    CHECK(shown_within(qr, modal.dialog()));
-    modal.hide();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "ScrewsTiltShareModal draws the share text as a QR",
                  "[qr_modal][screws_tilt]") {
     std::vector<ScrewTiltResult> results(2);

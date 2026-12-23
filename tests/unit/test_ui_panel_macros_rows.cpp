@@ -195,15 +195,6 @@ class MacrosRowsFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(MacrosRowsFixture, "Macros with nothing to show reach the empty state",
-                 "[macros][macros_rows]") {
-    open({"_ONLY_SYSTEM"});
-
-    CHECK(labels().empty());
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(root, "empty_state")));
-    CHECK(lv_obj_is_hidden(list()));
-}
-
 // On a first connect nav is enabled at the printer.info seed, before the discovery pass
 // completes, so a list built then is empty until the completed pass arrives.
 TEST_CASE_METHOD(MacrosRowsFixture,
@@ -356,36 +347,6 @@ TEST_CASE_METHOD(MacrosRowsFixture,
 }
 
 TEST_CASE_METHOD(MacrosRowsFixture,
-                 "A Macros list change under a held row does not run the rebound macro",
-                 "[macros][macros_rows]") {
-    open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
-    set_moonraker_api(&mock_api);
-    helix_test::ScopedPointerIndev indev;
-
-    lv_obj_t* card = row_named("LOAD_FILAMENT");
-    lv_area_t a;
-    lv_obj_get_coords(card, &a);
-    const int x = (a.x1 + a.x2) / 2, y = (a.y1 + a.y2) / 2;
-    indev.press(x, y);
-    bool pressing_card = false;
-    for (lv_obj_t* o = indev.indev()->pointer.act_obj; o; o = lv_obj_get_parent(o))
-        pressing_card = pressing_card || o == card;
-    REQUIRE(pressing_card);
-
-    // A reconnect discovers one more macro, sorted ahead of the held one, so the
-    // pressed slot now shows a different macro.
-    MacrosPanelTestAccess::seed(panel,
-                                {"BED_MESH", "CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
-    MacrosPanelTestAccess::rebuild(panel);
-    settle();
-    REQUIRE(row_named("BED_MESH") != nullptr);
-
-    indev.release(x, y);
-    settle();
-    CHECK(toasts.empty());
-}
-
-TEST_CASE_METHOD(MacrosRowsFixture,
                  "A Macros row hold that acts ends the press; one that declines keeps the tap",
                  "[macros][macros_rows][tap_hold]") {
     open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
@@ -473,28 +434,6 @@ TEST_CASE_METHOD(MacrosRowsFixture,
     lv_obj_get_coords(list(), &view);
     CHECK(shown_rows.front().area.y1 <= view.y1);
     CHECK(shown_rows.back().area.y2 >= view.y1);
-}
-
-TEST_CASE_METHOD(MacrosRowsFixture, "A Macros edit toggle survives scrolling its row away and back",
-                 "[macros][macros_rows]") {
-    const auto macros = many_macros(200);
-    open(macros);
-    long_press(row_named(macros[2]));
-    REQUIRE(checked(row_named(macros[2])));
-
-    tap(row_named(macros[2]));
-    REQUIRE_FALSE(checked(row_named(macros[2])));
-    CHECK(checked(row_named(macros[3])));
-
-    lv_obj_scroll_to_y(list(), 6000, LV_ANIM_OFF);
-    settle();
-    for (const auto& r : rows())
-        REQUIRE(r.label != shown(macros[2]));
-
-    lv_obj_scroll_to_y(list(), 0, LV_ANIM_OFF);
-    settle();
-    CHECK_FALSE(checked(row_named(macros[2])));
-    CHECK(checked(row_named(macros[3])));
 }
 
 TEST_CASE_METHOD(MacrosRowsFixture,

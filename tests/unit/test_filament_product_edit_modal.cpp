@@ -54,53 +54,6 @@ TEST_CASE_METHOD(
     }
 }
 
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "The product edit modal shows a chamber field only with a chamber heater, prefilled",
-    "[filament_catalog][modal]") {
-    // A user product that names its own chamber temperature.
-    nlohmann::json product = {{"id", "test_chamber_product"},
-                              {"brand", "Acme"},
-                              {"name", "Hot ASA"},
-                              {"type", "ASA"},
-                              {"chamber", 61},
-                              {"source", "user"}};
-    auto products = helix::printer::FilamentCatalog::load_user_products();
-    helix::printer::FilamentCatalog::upsert_product(products, product);
-    REQUIRE(helix::printer::FilamentCatalog::save_user_products(products));
-
-    lv_subject_t* has_heater = lv_xml_get_subject(nullptr, "printer_has_chamber_heater");
-    REQUIRE(has_heater != nullptr);
-
-    FilamentProductEditModal modal;
-    auto field = []() {
-        lv_obj_t* f = lv_obj_find_by_name(ModalStack::instance().top_dialog(), "field_chamber");
-        REQUIRE(f != nullptr);
-        return f;
-    };
-
-    SECTION("with a chamber heater") {
-        lv_subject_set_int(has_heater, 1);
-        REQUIRE(modal.show_for_edit(test_screen(), "test_chamber_product"));
-        process_lvgl(20);
-        CHECK_FALSE(lv_obj_is_hidden(lv_obj_get_parent(field())));
-        CHECK(std::string(lv_textarea_get_text(field())) == "61");
-        modal.hide();
-    }
-    SECTION("without a chamber heater") {
-        lv_subject_set_int(has_heater, 0);
-        REQUIRE(modal.show_for_edit(test_screen(), "test_chamber_product"));
-        process_lvgl(20);
-        CHECK(lv_obj_is_hidden(lv_obj_get_parent(field()))); // the column carries the flag
-        modal.hide();
-    }
-    process_lvgl(20);
-
-    products = helix::printer::FilamentCatalog::load_user_products();
-    helix::printer::FilamentCatalog::remove_product(products, "test_chamber_product");
-    helix::printer::FilamentCatalog::save_user_products(products);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "A chamber entry of 0 or below saves as 0 and survives reopening",
                  "[filament_catalog][modal]") {

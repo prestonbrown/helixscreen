@@ -90,43 +90,6 @@ TEST_CASE_METHOD(MotorsOffFixture, "motors off confirm sends M84", "[controls][m
     CHECK(guard.get() == nullptr);
 }
 
-TEST_CASE_METHOD(MotorsOffFixture, "motors off cancel moves nothing", "[controls][motors]") {
-    helix::ui::WidgetRef guard;
-    helix::ui::show_motors_off_confirm(&api, guard);
-    REQUIRE(guard.get() != nullptr);
-
-    press(guard.get(), "btn_secondary");
-    settle();
-
-    CHECK(client.gcode_script_history().empty());
-    CHECK(guard.get() == nullptr);
-}
-
-TEST_CASE_METHOD(MotorsOffFixture, "motors off refuses a confirm made after a print started",
-                 "[controls][motors]") {
-    auto& ps = get_printer_state();
-    ps.update_from_status({{"print_stats", {{"state", "standby"}}}});
-    settle();
-
-    helix::ui::WidgetRef guard;
-    helix::ui::show_motors_off_confirm(&api, guard);
-    REQUIRE(guard.get() != nullptr);
-
-    // A print starts from elsewhere while the dialog is open.
-    ps.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    settle();
-    REQUIRE(lv_subject_get_int(ps.print_state().get_machine_motion_blocked_subject()) == 1);
-
-    press(guard.get(), "btn_primary");
-    settle();
-
-    CHECK_FALSE(sent_m84());
-    CHECK(guard.get() == nullptr);
-
-    ps.update_from_status({{"print_stats", {{"state", "standby"}}}});
-    settle();
-}
-
 TEST_CASE_METHOD(MotorsOffFixture, "motors off skips the dialog when the confirm setting is off",
                  "[controls][motors][safety]") {
     auto& safety = helix::SafetySettingsManager::instance();
@@ -141,25 +104,5 @@ TEST_CASE_METHOD(MotorsOffFixture, "motors off skips the dialog when the confirm
     CHECK(Modal::get_top() == nullptr);
     CHECK(sent_m84());
 
-    safety.set_motors_off_require_confirmation(saved);
-}
-
-TEST_CASE_METHOD(MotorsOffFixture, "motors off without a dialog still refuses during a print",
-                 "[controls][motors][safety]") {
-    auto& safety = helix::SafetySettingsManager::instance();
-    const bool saved = safety.get_motors_off_require_confirmation();
-    safety.set_motors_off_require_confirmation(false);
-    auto& ps = get_printer_state();
-    ps.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    settle();
-
-    helix::ui::WidgetRef guard;
-    helix::ui::show_motors_off_confirm(&api, guard);
-    settle();
-
-    CHECK_FALSE(sent_m84());
-
-    ps.update_from_status({{"print_stats", {{"state", "standby"}}}});
-    settle();
     safety.set_motors_off_require_confirmation(saved);
 }

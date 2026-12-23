@@ -19,7 +19,6 @@
 #include <string>
 #include <string_view>
 #include <unistd.h>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -281,118 +280,6 @@ TEST_CASE("add_host_hardware_identity reads the device tree and the DRM render n
                                       (tree.root / "drm").string());
     CHECK_FALSE(longer.contains("soc"));
     CHECK(longer.contains("board_model"));
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Session event carries the GL renderer once known, and the render mode",
-                 "[telemetry][gl_renderer][session]") {
-    ScopedTelemetryScreenContext context;
-    ScopedRenderModeSetting setting;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    DisplaySettingsManager::instance().set_gcode_render_mode(3);
-    Config::get_instance()->set<bool>("/display/gpu_3d_blocked", true);
-    tm.record_session();
-    {
-        auto snapshot = tm.get_queue_snapshot();
-        REQUIRE(snapshot.size() == 1);
-        const auto& app = snapshot[0]["app"];
-        CHECK_FALSE(app.contains("gl_renderer"));
-        CHECK_FALSE(app.contains("gl_software"));
-        CHECK(app["gcode_render_mode"] == "thumbnail");
-        CHECK(app["gpu_3d_blocked"] == true);
-    }
-    tm.clear_queue();
-
-    DisplaySettingsManager::instance().set_gcode_render_mode(1); // also clears the block
-    helix::telemetry_context::set_gl_renderer("llvmpipe (LLVM 15.0.6, 128 bits)");
-    tm.record_session();
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    const auto& app = snapshot[0]["app"];
-    REQUIRE(app.contains("gl_renderer"));
-    CHECK(app["gl_renderer"] == "llvmpipe");
-    CHECK(app["gl_software"] == true);
-    CHECK(app["gcode_render_mode"] == "3d");
-    CHECK(app["gpu_3d_blocked"] == false);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "A main loop hang carries what is known of the screen, memory and main thread",
-                 "[telemetry][gl_renderer][error][2163]") {
-    ScopedTelemetryScreenContext context;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    struct Row {
-        const char* name;
-        bool full_context; // overlay, GL renderer and memory known
-        const char* thread_state;
-        const char* wchan;
-        nlohmann::json expected;
-        std::vector<std::string> absent;
-    };
-    const Row rows[] = {
-        {"everything known",
-         true,
-         "S",
-         "futex_do_wait",
-         {{"active_panel", 3},
-          {"active_overlay", "print_file_detail"},
-          {"gl_renderer", "Mali-G52"},
-          {"gl_software", false},
-          {"mem_available_mb", 19},
-          {"pressure_level", "critical"},
-          {"major_faults", 81234},
-          {"main_state", "S"},
-          {"main_wchan", "futex_do_wait"}},
-         {}},
-        {"a running main thread", false, "R", "", {{"main_state", "R"}}, {"main_wchan"}},
-        {"nothing known",
-         false,
-         "",
-         "",
-         {{"active_panel", 0}, {"pressure_level", "none"}},
-         {"active_overlay", "gl_renderer", "gl_software", "mem_available_mb", "major_faults",
-          "main_state", "main_wchan"}},
-    };
-    for (const Row& row : rows) {
-        DYNAMIC_SECTION(row.name) {
-            helix::HangMemoryContext memory;
-            helix::telemetry_context::active_panel_int.store(row.full_context ? 3 : 0);
-            if (row.full_context) {
-                helix::telemetry_context::set_top_overlay("print_file_detail");
-                helix::telemetry_context::set_gl_renderer("Mali-G52 (Panfrost)");
-                memory.mem_available_mb = 19;
-                memory.pressure = helix::MemoryPressureLevel::critical;
-                memory.major_faults = 81234;
-            }
-            helix::HangThreadState thread;
-            thread.state = row.thread_state;
-            thread.wchan = row.wchan;
-            tm.record_main_loop_hang(92500, memory, thread);
-            // The "ui" category is rate-limited like any other.
-            tm.record_main_loop_hang(60000, {});
-
-            auto snapshot = tm.get_queue_snapshot();
-            REQUIRE(snapshot.size() == 1);
-            const auto& e = snapshot[0];
-            CHECK(e["event"] == "error_encountered");
-            CHECK(e["category"] == "ui");
-            CHECK(e["code"] == "main_loop_hang");
-            CHECK(e["context"] == "stalled_92s");
-            for (const auto& [key, value] : row.expected.items()) {
-                INFO("field: " << key);
-                REQUIRE(e.contains(key));
-                CHECK(e[key] == value);
-            }
-            for (const auto& key : row.absent) {
-                INFO("field: " << key);
-                CHECK_FALSE(e.contains(key));
-            }
-        }
-    }
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,

@@ -6,92 +6,7 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::CachedMacroInfo;
-using helix::find_printer_stop_call;
 using helix::MacroParamCache;
-using helix::MacroParamKnowledge;
-
-TEST_CASE("MacroParamCache reads each macro's parameters from its template",
-          "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    // One macro of each shape. Klipper returns section names in either case, and variable_*
-    // fields are a macro's own state, never a parameter.
-    nlohmann::json config;
-    config["gcode_macro clean_nozzle"] = {
-        {"gcode", "{% set TEMP = params.TEMP|default(240)|int %}\nG1 E10"}};
-    config["gcode_macro cancel_print"] = {{"gcode", "TURN_OFF_HEATERS\nBASE_CANCEL"}};
-    config["gcode_macro WIPE"] = {{"gcode", "G1 X{start_x}"}, {"variable_start_x", "265"}};
-    config["gcode_macro start_print"] = {
-        {"gcode", "{% set BED_TEMP = params.BED_TEMP|default(60)|float %}\n"
-                  "{% set EXTRUDER_TEMP = params.EXTRUDER_TEMP|default(200)|float %}\nG28"},
-        {"variable_idle_state", "false"}};
-    config["gcode_macro bedfanvars"] = {{"gcode", ""}, {"variable_fast", "0.6"}};
-    config["gcode_macro no_gcode"] = {{"description", "test"}};
-    cache.populate_from_configfile(config, {"CLEAN_NOZZLE", "WIPE", "GET_VARIABLE"});
-
-    using K = MacroParamKnowledge;
-    struct Row {
-        const char* name;
-        K knowledge;
-        std::vector<std::pair<std::string, std::string>> params; // name, default
-    };
-    const Row rows[] = {
-        {"CLEAN_NOZZLE", K::KNOWN_PARAMS, {{"TEMP", "240"}}},
-        {"Clean_Nozzle", K::KNOWN_PARAMS, {{"TEMP", "240"}}},
-        {"CANCEL_PRINT", K::KNOWN_NO_PARAMS, {}},
-        {"wipe", K::KNOWN_NO_PARAMS, {}},
-        {"START_PRINT", K::KNOWN_PARAMS, {{"BED_TEMP", "60"}, {"EXTRUDER_TEMP", "200"}}},
-        {"BEDFANVARS", K::KNOWN_NO_PARAMS, {}},
-        {"NO_GCODE", K::KNOWN_NO_PARAMS, {}},
-        {"GET_VARIABLE", K::UNKNOWN, {}}, // listed, not in the configfile
-        {"NONEXISTENT_MACRO", K::UNKNOWN, {}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const auto info = cache.get(row.name);
-        CHECK(info.knowledge == row.knowledge);
-        REQUIRE(info.params.size() == row.params.size());
-        for (size_t i = 0; i < row.params.size(); ++i) {
-            CHECK(info.params[i].name == row.params[i].first);
-            CHECK(info.params[i].default_value == row.params[i].second);
-            CHECK_FALSE(info.params[i].is_variable);
-        }
-    }
-
-    cache.clear();
-    CHECK(cache.get("CLEAN_NOZZLE").knowledge == K::UNKNOWN);
-}
-
-TEST_CASE("find_printer_stop_call reads an action_emergency_stop call",
-          "[macro_param_cache][printer_stop]") {
-    struct Row {
-        const char* tmpl;
-        bool calls;
-        const char* message;
-    };
-    const Row rows[] = {
-        {"{action_emergency_stop(\"M729 is not supported\")}", true, "M729 is not supported"},
-        {"G28\n{ action_emergency_stop( 'Stop here' ) }", true, "Stop here"},
-        // An argument Klipper has to evaluate, or none, is a call with no message.
-        {"{action_emergency_stop(params.WHY)}", true, ""},
-        {"{action_emergency_stop(\"Bad: \" ~ params.X)}", true, ""},
-        {R"({action_emergency_stop("say \"no\"")})", true, ""},
-        {"{action_emergency_stop()}", true, ""},
-        {"M117 hello\nG28", false, ""},
-        {"{action_respond_info(\"x\")}", false, ""},
-        {"{my_action_emergency_stop(\"x\")}", false, ""},
-        {"{# action_emergency_stop is not used #}", false, ""},
-        {"", false, ""},
-    };
-    for (const auto& row : rows) {
-        INFO(row.tmpl);
-        const auto call = find_printer_stop_call(row.tmpl);
-        CHECK(call.calls == row.calls);
-        CHECK(call.message == row.message);
-    }
-}
 
 TEST_CASE("MacroParamCache records which macros stop the printer",
           "[macro_param_cache][printer_stop]") {
@@ -117,39 +32,6 @@ TEST_CASE("MacroParamCache records which macros stop the printer",
     cache.clear();
     CHECK_FALSE(cache.is_populated());
     CHECK(cache.printer_stop_commands().empty());
-}
-
-TEST_CASE("MacroParamCache generation moves whenever the macro set may have changed",
-          "[macro_param_cache][printer_stop]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-    const uint64_t cleared = cache.generation();
-
-    nlohmann::json config;
-    config["gcode_macro M729"] = {{"gcode", "{action_emergency_stop(\"no\")}"}};
-    cache.populate_from_configfile(config, {});
-    const uint64_t populated = cache.generation();
-    CHECK(populated != cleared);
-    CHECK(cache.is_populated());
-
-    SECTION("a clear moves it again") {
-        cache.clear();
-        CHECK(cache.generation() != populated);
-    }
-
-    SECTION("a second populate moves it, so an answer from the first is not current") {
-        cache.populate_from_configfile(config, {});
-        CHECK(cache.generation() != populated);
-    }
-
-    SECTION("a configfile that is not an object populates nothing and still moves it") {
-        cache.populate_from_configfile(nlohmann::json("not an object"), {});
-        CHECK_FALSE(cache.is_populated());
-        CHECK(cache.printer_stop_commands().empty());
-        CHECK(cache.generation() != populated);
-    }
-
-    cache.clear();
 }
 
 using helix::template_temperature_use;

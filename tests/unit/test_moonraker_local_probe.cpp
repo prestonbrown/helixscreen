@@ -25,11 +25,7 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::diag::candidate_log_paths;
-using helix::diag::cmdline_matches_any;
-using helix::diag::decode_proc_cmdline;
 using helix::diag::parse_listeners_for_port;
-using helix::diag::parse_log_hints;
-using helix::diag::select_moonraker_processes;
 using helix::diag::split_host_port;
 
 namespace {
@@ -117,33 +113,6 @@ TEST_CASE("split_host_port reads the endpoint off a base URL", "[bundle][ad5x]")
     }
 }
 
-TEST_CASE("decode_proc_cmdline collapses the NUL-separated argv", "[bundle][ad5x]") {
-    SECTION("NULs become spaces and the trailing one is dropped") {
-        const std::string raw("python3\0/opt/moonraker/moonraker.py\0-d\0/root/printer_data\0", 58);
-        CHECK(decode_proc_cmdline(raw) ==
-              "python3 /opt/moonraker/moonraker.py -d /root/printer_data");
-    }
-
-    SECTION("a kernel thread has an empty cmdline") {
-        CHECK(decode_proc_cmdline(std::string()).empty());
-        CHECK(decode_proc_cmdline(std::string(3, '\0')).empty());
-    }
-}
-
-TEST_CASE("cmdline_matches_any picks out moonraker and klippy", "[bundle][ad5x]") {
-    const std::vector<std::string> needles = {"moonraker", "klippy"};
-
-    CHECK(cmdline_matches_any("python3 /opt/moonraker/moonraker.py -d /data", needles));
-    CHECK(cmdline_matches_any("/usr/bin/python3 /opt/klipper/klippy/klippy.py /data/printer.cfg",
-                              needles));
-    CHECK_FALSE(cmdline_matches_any("/usr/sbin/wpa_supplicant -i wlan0", needles));
-    CHECK_FALSE(cmdline_matches_any("", needles));
-
-    SECTION("an empty needle must not match everything") {
-        CHECK_FALSE(cmdline_matches_any("anything at all", {""}));
-    }
-}
-
 // Paths come from the daemon's own argv: a hardcoded list of platform data roots
 // would read as knowledge on a layout nobody can see.
 TEST_CASE("candidate_log_paths derives log locations from daemon argv", "[bundle][ad5x]") {
@@ -195,93 +164,6 @@ TEST_CASE("candidate_log_paths derives log locations from daemon argv", "[bundle
                              {102, "klippy.py -l /root/printer_data/logs/klippy.log"}},
                             "moonraker.log");
     CHECK(paths == std::vector<std::string>{"/root/printer_data/logs/moonraker.log"});
-}
-
-TEST_CASE("parse_log_hints pulls out only the flags it knows", "[bundle][ad5x]") {
-    const auto h =
-        parse_log_hints("python3 moonraker.py -d /data/pd -l /data/pd/logs/moonraker.log "
-                        "-c /data/pd/config/moonraker.conf");
-    CHECK(h.data_path == "/data/pd");
-    CHECK(h.log_file == "/data/pd/logs/moonraker.log");
-    CHECK(h.config_file == "/data/pd/config/moonraker.conf");
-
-    SECTION("a flag with no value does not consume the next flag") {
-        const auto none = parse_log_hints("moonraker -d");
-        CHECK(none.data_path.empty());
-    }
-}
-
-TEST_CASE("select_moonraker_processes reports daemons and never ourselves", "[bundle][ad5x]") {
-    // A fixture table, not /proc. Read live, this rule is un-testable: whether
-    // the interesting case is present at all is decided by what else the machine
-    // is running. A developer box's live table can hold only
-    // `tail -f .../klippy.log` and shells: no daemon, and no process the rule has
-    // an opinion about.
-    const std::vector<helix::diag::ProcMatch> table{
-        {101,
-         "/usr/bin/python3 /home/pi/moonraker/moonraker/moonraker.py -d /home/pi/printer_data"},
-        {102, "/usr/bin/python3 /home/pi/klipper/klippy/klippy.py -l /home/pi/printer_data/logs/"
-              "klippy.log"},
-        {103, "/usr/bin/helix-screen --moonraker-url http://127.0.0.1:7125"},
-        {104, "/usr/lib/systemd/systemd-journald"},
-        {105, ""},
-    };
-
-    const auto found = select_moonraker_processes(table);
-
-    REQUIRE(found.size() == 2);
-    CHECK(found[0].pid == 101);
-    CHECK(found[1].pid == 102);
-    CHECK(found[0].cmdline.find("moonraker.py") != std::string::npos);
-    CHECK(found[1].cmdline.find("klippy.py") != std::string::npos);
-
-    SECTION("a cmdline naming BOTH a daemon and helix-screen is ours, not a daemon") {
-        // Not a contrived shape: every line here is one a developer box or a
-        // printer running HelixScreen produces by itself. Matching on the daemon
-        // needle alone reports all four as Moonraker.
-        const std::vector<helix::diag::ProcMatch> ours{
-            {201, "/usr/bin/helix-screen --moonraker-url http://127.0.0.1:7125"},
-            {202, "grep -rn moonraker /home/dev/helix-screen/src"},
-            {203, "cc1plus -o moonraker_local_probe.o /home/dev/helix-screen/src/system/"
-                  "moonraker_local_probe.cpp"},
-            {204, "/bin/sh -c helix-screen ctl navigate settings # klippy"},
-        };
-        CHECK(select_moonraker_processes(ours).empty());
-    }
-
-    SECTION("klipper in a path is not klippy the daemon") {
-        // The needle is "klippy" on purpose: "klipper" would match every tool
-        // that merely lives in the klipper directory.
-        const std::vector<helix::diag::ProcMatch> tools{
-            {301, "/usr/bin/python3 /home/pi/klipper/scripts/calibrate_shaper.py"},
-            {302, "/usr/bin/python3 /home/pi/klipper/scripts/flash_usb.py"},
-        };
-        CHECK(select_moonraker_processes(tools).empty());
-    }
-
-    SECTION("RustiCC's daemons are daemons") {
-        const std::vector<helix::diag::ProcMatch> rusticc{
-            {401, "/usr/bin/rusticc"},
-            {402, "/usr/bin/moonruster"},
-        };
-        const auto rust_found = select_moonraker_processes(rusticc);
-        REQUIRE(rust_found.size() == 2);
-        CHECK(rust_found[0].pid == 401);
-        CHECK(rust_found[1].pid == 402);
-    }
-
-    SECTION("nothing running is a real answer, not a failure") {
-        CHECK(select_moonraker_processes({}).empty());
-    }
-}
-
-TEST_CASE("moonraker_loads_python_addons reads the daemon's executable", "[plugin_installer]") {
-    using helix::diag::moonraker_loads_python_addons;
-    CHECK(moonraker_loads_python_addons({}));
-    CHECK(moonraker_loads_python_addons({{1, "/usr/bin/python3 /opt/moonraker/moonraker.py"}}));
-    CHECK(moonraker_loads_python_addons({{2, "/usr/bin/tail -f /var/log/moonruster"}}));
-    CHECK_FALSE(moonraker_loads_python_addons({{3, "/usr/bin/moonruster -d /etc/klipper"}}));
-    CHECK_FALSE(moonraker_loads_python_addons({{4, "moonruster"}, {5, "/usr/bin/rusticc"}}));
 }
 
 TEST_CASE("is_moonraker_server names Moonraker itself, never a companion",

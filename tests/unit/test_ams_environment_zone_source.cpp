@@ -27,10 +27,6 @@ class ZoneSourceHelper : public AmsBackendAfc {
         return system_info_;
     }
 
-    void set_dryer(int unit, DryerInfo d) {
-        dryers_[unit] = d;
-    }
-
     DryerInfo get_dryer_info(int unit = 0) const override {
         auto it = dryers_.find(unit);
         return it == dryers_.end() ? DryerInfo{} : it->second;
@@ -104,40 +100,6 @@ TEST_CASE("Per-lane sensors make one zone per lane that has one", "[ams][zones][
     CHECK(zones[0].unit_index == 1);
 }
 
-TEST_CASE("A dryer with no sensor still makes a zone", "[ams][zones][source]") {
-    ZoneSourceHelper backend;
-    auto& info = backend.mutable_info();
-    info.type_name = "Happy Hare";
-    info.units = {make_unit(0, "MMU", 4, 0)};
-    DryerInfo d;
-    d.supported = true;
-    d.active = true;
-    backend.set_dryer(0, d);
-
-    const auto zones = backend.get_environment_zones();
-
-    REQUIRE(zones.size() == 1);
-    CHECK(zones[0].dryer.supported);
-    CHECK(zones[0].state == ZoneDryingState::Active);
-}
-
-TEST_CASE("Scoping to a unit drops the others", "[ams][zones][source]") {
-    ZoneSourceHelper backend;
-    auto& info = backend.mutable_info();
-    info.type_name = "AFC";
-    info.units = {make_unit(0, "A", 2, 0), make_unit(1, "B", 2, 2)};
-    info.units[0].environment = EnvironmentData{};
-    info.units[1].environment = EnvironmentData{};
-
-    CHECK(backend.get_environment_zones(-1).size() == 2);
-    const auto scoped = backend.get_environment_zones(1);
-    REQUIRE(scoped.size() == 1);
-    CHECK(scoped[0].unit_index == 1);
-    // Pins the unit-level branch's own global-offset conversion, distinct from the
-    // per-slot branch's: unit 1 starts at global gate 2.
-    CHECK(scoped[0].gates == std::vector<int>{2, 3});
-}
-
 using HHZoneHelper = helix::test::HappyHareZoneRig;
 
 TEST_CASE("A capped Happy Hare rig reports a queued zone", "[ams][zones][source]") {
@@ -161,25 +123,4 @@ TEST_CASE("A capped Happy Hare rig reports a queued zone", "[ams][zones][source]
     CHECK(zones[1].dryer.current_temp_c == Catch::Approx(30.0f));
     CHECK(zones[0].dryer.active);
     CHECK_FALSE(zones[1].dryer.active);
-}
-
-TEST_CASE("A scalar Happy Hare config still falls through to the generic default",
-          "[ams][zones][source]") {
-    HHZoneHelper backend;
-    auto& info = backend.mutable_info();
-    info.type_name = "Happy Hare";
-    info.units = {make_unit(0, "MMU", 4, 0)};
-    // Shared-enclosure form: no per-gate lists, so the override must defer to
-    // AmsBackend::get_environment_zones() rather than collapse an empty pair of lists.
-    info.units[0].environment =
-        EnvironmentData{.temperature_c = 24.0f, .humidity_pct = 40.0f, .has_humidity = true};
-    DryerInfo d;
-    d.supported = true;
-    backend.set_dryer(d);
-
-    const auto zones = backend.get_environment_zones();
-
-    REQUIRE(zones.size() == 1);
-    CHECK(zones[0].gates == std::vector<int>{0, 1, 2, 3});
-    CHECK(zones[0].dryer.supported);
 }

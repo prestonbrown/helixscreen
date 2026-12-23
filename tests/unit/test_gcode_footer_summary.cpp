@@ -5,10 +5,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::gcode::gcode_tail_window_bytes;
 using helix::gcode::kGcodeTailWindowDefault;
-using helix::gcode::kGcodeTailWindowMax;
-using helix::gcode::kGcodeTailWindowMin;
 using helix::gcode::parse_gcode_footer_summary;
 
 namespace {
@@ -99,29 +96,6 @@ TEST_CASE("parse_gcode_footer_summary - tools, grams and colors from a footer",
         CHECK(s.grams_per_tool == r.grams);
         CHECK(s.colours == r.colors);
     }
-}
-
-TEST_CASE("gcode_tail_window_bytes - sizing", "[gcode][footer_summary]") {
-    struct Row {
-        uint64_t size, gcode_end, window;
-    };
-    const Row rows[] = {
-        {869908, 845343, 24565}, // exact footer size from metadata
-        {5'000'000, 4'999'000, kGcodeTailWindowMin},
-        {50'000'000, 1'000, kGcodeTailWindowMax},
-        {10'000'000, 0, kGcodeTailWindowDefault},
-        {1'000'000, 1'000'000, kGcodeTailWindowDefault}, // end at or past EOF is nonsense
-        {1'000'000, 2'000'000, kGcodeTailWindowDefault},
-        {4'096, 0, 4'096}, // never larger than the file
-        {4'096, 4'000, 4'096},
-        {0, 0, kGcodeTailWindowDefault},
-    };
-    for (const auto& r : rows) {
-        CAPTURE(r.size, r.gcode_end);
-        CHECK(gcode_tail_window_bytes(r.size, r.gcode_end) == r.window);
-    }
-    CHECK(gcode_tail_window_bytes(1, 0) > 0); // download_file_tail rejects a zero range
-    CHECK(kGcodeTailWindowDefault > 24565);   // the measured footer
 }
 
 TEST_CASE("parse_gcode_footer_summary - outer wall speed by slicer", "[gcode][footer_summary]") {

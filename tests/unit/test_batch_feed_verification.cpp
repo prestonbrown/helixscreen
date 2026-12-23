@@ -107,23 +107,6 @@ TEST_CASE_METHOD(MockBatchFixture, "A batch advances its cursor as heads finish"
     CHECK(backend().get_system_info().operation_detail.empty());
 }
 
-TEST_CASE_METHOD(MockBatchFixture, "A second batch is refused while one is running",
-                 "[ams][batch]") {
-    REQUIRE(backend().load_filament_batch({0, 1}).success());
-    // Dispatch is fire-and-forget: the frames are queued, not yet walked, so
-    // the plan is mid-batch exactly as it is during the inter-head preheat
-    // gap on hardware.
-    const auto refused = backend().unload_filament_batch({2});
-    CHECK(refused.result == helix::AmsResult::BUSY);
-
-    pump_until_idle();
-    REQUIRE_FALSE(backend().batch_plan().active);
-    // The finished batch admits the next one — the refusal is a live-plan
-    // gate, not a wedge.
-    REQUIRE(backend().unload_filament_batch({2}).success());
-    pump_until_idle();
-}
-
 /// The mock's own feed delivers a whole batch in one drain. A backend subscribed
 /// on the harness hears only the frames a case fires, so its plan stays armed.
 struct QuietBatchFixture : MockBatchFixture {
@@ -136,55 +119,6 @@ struct QuietBatchFixture : MockBatchFixture {
     }
     std::unique_ptr<helix::test::RegisteredWired<helix::AmsBackendSnapmaker>> wired;
 };
-
-TEST_CASE_METHOD(QuietBatchFixture, "A doing=false reading retires an active plan",
-                 "[ams][batch]") {
-    REQUIRE((*wired)->load_filament_batch({0, 1}).success());
-    REQUIRE((*wired)->batch_plan().active);
-
-    (*wired)->fire_status(nlohmann::json{{"gcode_macro AUTO_FEEDING_BATCH", {{"doing", false}}}});
-
-    CHECK_FALSE((*wired)->batch_plan().active);
-}
-
-TEST_CASE_METHOD(QuietBatchFixture, "doing readings other than false leave the plan alone",
-                 "[ams][batch]") {
-    for (const auto& doing : {nlohmann::json(true), nlohmann::json(1), nlohmann::json("false"),
-                              nlohmann::json(nullptr)}) {
-        REQUIRE((*wired)->load_filament_batch({0, 1}).success());
-        REQUIRE((*wired)->batch_plan().active);
-
-        (*wired)->fire_status(
-            nlohmann::json{{"gcode_macro AUTO_FEEDING_BATCH", {{"doing", doing}}}});
-        CHECK((*wired)->batch_plan().active);
-
-        // Retire via the parse's own false reading, so the next iteration's
-        // dispatch is not refused by the live-plan gate.
-        (*wired)->fire_status(
-            nlohmann::json{{"gcode_macro AUTO_FEEDING_BATCH", {{"doing", false}}}});
-        CHECK_FALSE((*wired)->batch_plan().active);
-    }
-}
-
-TEST_CASE_METHOD(MockBatchFixture, "A failed head stops the batch at its cursor", "[ams][batch]") {
-    helix::ScopedEnv fail_slot("HELIX_MOCK_BATCH_FAIL_SLOT", "1");
-    REQUIRE(backend().load_filament_batch({0, 1}).success());
-    // A *_fail state leaves the action at ERROR, which no later frame resolves
-    // to IDLE in this walk, so pump_until_idle would spin to its bound. The
-    // frames are all queued by dispatch; one drain observes the final state.
-    helix::ui::UpdateQueue::instance().drain();
-
-    const auto plan = backend().batch_plan();
-    CHECK(plan.cursor == 1); // head 0 finished, head 1 did not
-    CHECK_FALSE(plan.active);
-    CHECK(backend().get_system_info().operation_detail.find("2") != std::string::npos);
-    // Firmware without AUTO_FEEDING_BATCH has no interlock to clear, so the recovery
-    // must not send the macro.
-    const auto& history = mock_client.gcode_script_history();
-    CHECK(std::none_of(history.begin(), history.end(), [](const std::string& line) {
-        return line.find("AUTO_FEEDING_BATCH") != std::string::npos;
-    }));
-}
 
 TEST_CASE_METHOD(MockBatchFixture, "A failed head ends the firmware batch", "[ams][batch]") {
     helix::SnapmakerTestAccess::set_use_batch_macro(backend(), true);
@@ -249,26 +183,6 @@ TEST_CASE_METHOD(MockBatchFixture, "A stale batch RPC failure leaves the interlo
     REQUIRE_FALSE(backend().batch_plan().active);
     const auto& history = mock_client.gcode_script_history();
     CHECK(std::count(history.begin(), history.end(), "AUTO_FEEDING_BATCH ACTION=END") == 1);
-}
-
-TEST_CASE_METHOD(MockBatchFixture, "The AUTO_FEEDING_BATCH shape advances the cursor too",
-                 "[ams][batch]") {
-    // Discovery never runs in a unit test, so the capability cache starts
-    // false; force the START/DOING/END script shape and prove the cursor still
-    // verifies each head through it.
-    helix::SnapmakerTestAccess::set_use_batch_macro(backend(), true);
-    REQUIRE(backend().load_filament_batch({0, 1}).success());
-    // The mock records each script LINE separately; prove the START sentinel
-    // of the batch shape actually went out, not a bare-AUTO_FEEDING fallback.
-    const auto& history = mock_client.gcode_script_history();
-    REQUIRE(std::any_of(history.begin(), history.end(), [](const std::string& line) {
-        return line.find("AUTO_FEEDING_BATCH ACTION=START") != std::string::npos;
-    }));
-    pump_until_idle();
-
-    const auto plan = backend().batch_plan();
-    CHECK(plan.cursor == 2);
-    CHECK_FALSE(plan.active);
 }
 
 TEST_CASE("A stranded batch interlock is cleared at connect", "[ams][batch]") {

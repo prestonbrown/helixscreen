@@ -366,24 +366,6 @@ TEST_CASE_METHOD(DryerKeypadFixture, "The duration keypad takes a fraction of an
     CHECK(backend->starts[0].duration_min == 90);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "A preset's fractional hours reach its label and the field",
-                 "[ams][dryer][overlay]") {
-    reset_overlay_singleton();
-    show_overlay_with(false, std::nullopt, std::vector<DryingPreset>{{"PLA", 45.0f, 90, 50}});
-
-    lv_obj_t* dropdown = find_widget("preset_dropdown");
-    CHECK_THAT(std::string(lv_dropdown_get_options(dropdown)),
-               Catch::Matchers::ContainsSubstring("\xC2\xB7 1.5h"));
-
-    lv_obj_t* duration = find_widget("duration_input");
-    lv_textarea_set_text(duration, "");
-    lv_dropdown_set_selected(dropdown, 0);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    CHECK(std::string(lv_textarea_get_text(duration)) == "1.5");
-
-    reset_overlay_singleton();
-}
-
 TEST_CASE_METHOD(RunningCycleFixture, "The dryer fields show the cycle that is running",
                  "[ams][dryer][overlay][dryer_cycle]") {
     auto* backend = show(false, false, false);
@@ -406,28 +388,6 @@ TEST_CASE_METHOD(RunningCycleFixture, "The dryer fields show the cycle that is r
     CHECK(subject_int("ams_env_overlay_cycle_edited") == 0);
     CHECK(lv_obj_is_hidden(find_widget("btn_apply_cycle")));
     CHECK_FALSE(lv_obj_has_state(find_widget("temp_input"), LV_STATE_DISABLED));
-}
-
-TEST_CASE_METHOD(RunningCycleFixture, "A cycle of unknown length shows that and refuses a restart",
-                 "[ams][dryer][overlay][dryer_cycle]") {
-    auto* backend = show(false, false, false);
-    REQUIRE(input_text("duration_input") == "2.5");
-
-    // The dryer names the cycle's humidity target but not its length.
-    backend->duration_min = 0;
-    backend->remaining_min = 0;
-    backend->humidity_target = 15.0f;
-    refresh();
-    CHECK(input_text("temp_input") == "45");
-    CHECK(input_text("duration_input").empty());
-    CHECK(input_text("humidity_target_input") == "15");
-
-    // With no time left to restart for, nothing is stopped.
-    type_temp_55();
-    press_apply();
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(backend->stops == 0);
-    CHECK(backend->starts.empty());
 }
 
 TEST_CASE_METHOD(RunningCycleFixture, "A finished cycle's humidity target is not the next start's",

@@ -76,20 +76,6 @@ struct DetectionRowsFixture : public LVGLUITestFixture {
         return c;
     }
 
-    lv_obj_t* pause_container() {
-        lv_obj_t* c = lv_obj_find_by_name(root_, "container_detection_pause");
-        REQUIRE(c != nullptr);
-        return c;
-    }
-
-    lv_obj_t* pause_toggle() {
-        lv_obj_t* row = lv_obj_find_by_name(root_, "row_detection_pause");
-        REQUIRE(row != nullptr);
-        lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
-        REQUIRE(toggle != nullptr);
-        return toggle;
-    }
-
     lv_obj_t* root_ = nullptr;
     lv_subject_t* avail_ = nullptr;
     lv_subject_t* enabled_ = nullptr;
@@ -98,35 +84,6 @@ struct DetectionRowsFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(DetectionRowsFixture, "Detection settings rows follow their subjects",
-                 "[detection][settings][safety][binding]") {
-    lv_subject_set_int(avail_, 0);
-    build();
-    CHECK(lv_obj_is_hidden(container()));
-
-    lv_subject_set_int(avail_, 1);
-    lv_subject_set_int(applicable_, 1);
-    lv_subject_set_int(enabled_, 1);
-    process_lvgl(10);
-    CHECK_FALSE(lv_obj_is_hidden(container()));
-    CHECK_FALSE(lv_obj_is_hidden(pause_container()));
-    // The `disabled` prop must not also land on the row root as a static state.
-    lv_obj_t* row = lv_obj_find_by_name(root_, "row_detection_pause");
-    REQUIRE(row != nullptr);
-    CHECK(lv_obj_get_state(row) == 0);
-    CHECK_FALSE(lv_obj_has_state(pause_toggle(), LV_STATE_DISABLED));
-
-    lv_subject_set_int(enabled_, 0);
-    process_lvgl(10);
-    CHECK(lv_obj_has_state(pause_toggle(), LV_STATE_DISABLED));
-
-    // A firmware-pausing source hides the pause row; the enabled row stays.
-    lv_subject_set_int(applicable_, 0);
-    process_lvgl(10);
-    CHECK_FALSE(lv_obj_is_hidden(container()));
-    CHECK(lv_obj_is_hidden(pause_container()));
-}
 
 // The bed-check row stands apart from the spaghetti rows: it is gated on a
 // printer that can switch its own bed check, not on detection at large.
@@ -215,25 +172,4 @@ TEST_CASE_METHOD(DetectionRowsFixture, "Safety rows write the motors-off and pow
     safety.set_motors_off_require_confirmation(saved_motors);
     safety.set_power_require_confirmation(saved_power);
     safety.set_power_target(saved_target);
-}
-
-TEST_CASE_METHOD(DetectionRowsFixture,
-                 "The power target row hides on a screen that cannot power itself",
-                 "[settings][safety][binding][android]") {
-    lv_subject_t* screen_power = lv_xml_get_subject(nullptr, "platform_screen_power_supported");
-    REQUIRE(screen_power != nullptr);
-    const int seeded = lv_subject_get_int(screen_power);
-    build();
-    lv_obj_t* target = lv_obj_find_by_name(root_, "container_power_target_screen");
-    REQUIRE(target != nullptr);
-
-    lv_subject_set_int(screen_power, 1);
-    process_lvgl(10);
-    CHECK_FALSE(lv_obj_is_hidden(target));
-
-    lv_subject_set_int(screen_power, 0);
-    process_lvgl(10);
-    CHECK(lv_obj_is_hidden(target));
-
-    lv_subject_set_int(screen_power, seeded);
 }

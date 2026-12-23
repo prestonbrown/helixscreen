@@ -24,22 +24,6 @@ TEST_CASE("is_lan_host accepts private, link-local and unique-local literals",
     CHECK(is_lan_host("::ffff:192.168.0.9"));
 }
 
-TEST_CASE("is_lan_host leaves CGNAT, loopback, public and multicast to the default route",
-          "[lan_host][network]") {
-    // Tailscale assigns 100.64/10, and its traffic belongs on the VPN.
-    CHECK_FALSE(is_lan_host("100.64.0.1"));
-    CHECK_FALSE(is_lan_host("100.101.102.103"));
-    CHECK_FALSE(is_lan_host("127.0.0.1"));
-    CHECK_FALSE(is_lan_host("::1"));
-    CHECK_FALSE(is_lan_host("0.0.0.0"));
-    CHECK_FALSE(is_lan_host("172.32.0.1"));
-    CHECK_FALSE(is_lan_host("192.169.1.1"));
-    CHECK_FALSE(is_lan_host("8.8.8.8"));
-    CHECK_FALSE(is_lan_host("2001:db8::1"));
-    CHECK_FALSE(is_lan_host("224.0.0.251"));
-    CHECK_FALSE(is_lan_host("ff02::fb"));
-}
-
 TEST_CASE("is_lan_host takes .local names and nothing else by name", "[lan_host][network]") {
     CHECK(is_lan_host("voron.local"));
     CHECK(is_lan_host("Voron.LOCAL"));

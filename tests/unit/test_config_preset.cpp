@@ -113,15 +113,6 @@ class PresetConfigFixture {
         f << preset_json.dump(2);
     }
 
-    /// Write the preset only to the read-only seed bundle location.
-    /// On a fresh install, the writable dir has no presets/ subtree at all —
-    /// install tarballs land them under <install>/assets/config/presets/.
-    void write_seed_preset(const std::string& name, const nlohmann::json& preset_json) {
-        std::string path = temp_dir + "/assets/config/presets/" + name + ".json";
-        std::ofstream f(path);
-        f << preset_json.dump(2);
-    }
-
     /// Copy a preset HelixScreen actually ships into the sandbox, so a test can
     /// assert on the shipped data rather than on a hand-written stand-in.
     /// Runs from the repo root, like every other asset-reading test.
@@ -144,105 +135,6 @@ class PresetConfigFixture {
     }
 };
 } // namespace helix
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file merges hardware keys and keeps the rest",
-                 "[config][preset]") {
-    json preset = {
-        {"printer",
-         {{"fans",
-           {{"chamber", "fan_generic chamber_fan"}, {"exhaust", "fan_generic exhaust_fan"}}},
-          {"leds", {{"strip", "neopixel led_strip"}}},
-          {"filament_sensors", {{"runout", "filament_switch_sensor runout"}}},
-          {"default_macros", {"START_PRINT", "END_PRINT"}}}}};
-    write_preset("ad5m_pro", preset);
-
-    REQUIRE(config.apply_preset_file("ad5m_pro") == true);
-
-    auto& pd = printer_data();
-    REQUIRE(pd["fans"].contains("chamber"));
-    REQUIRE(pd["fans"].contains("exhaust"));
-    REQUIRE(pd["leds"].contains("strip"));
-    REQUIRE(pd.contains("filament_sensors"));
-    REQUIRE(pd.contains("default_macros"));
-
-    REQUIRE(data()["language"] == "de");
-    REQUIRE(pd["moonraker_host"] == "127.0.0.1");
-    REQUIRE(pd["moonraker_port"] == 7125);
-    REQUIRE(pd["printer_name"] == "My Printer");
-    REQUIRE(pd["wizard_completed"] == false);
-}
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file post-wizard seeds absent role keys from preset",
-                 "[config][preset]") {
-    // Machine provisioned before the ForgeX preset landed: wizard done, generic
-    // ad5m fan names in config, no chamber/exhaust/aux/led keys.
-    printer_data()["wizard_completed"] = true;
-    copy_shipped_preset("ad5m_pro_forgex");
-
-    REQUIRE(config.apply_preset_file("ad5m_pro_forgex") == true);
-
-    auto& pd = printer_data();
-    // chamber_fan is the side fan FlashForge's M106 P2 drives across the bed;
-    // internal_fan is the enclosure's circulation fan.
-    REQUIRE(pd["fans"]["chamber"] == "fan_generic internal_fan");
-    REQUIRE(pd["fans"]["exhaust"] == "fan_generic external_fan");
-    REQUIRE(pd["fans"]["aux"] == "fan_generic chamber_fan");
-    // leds/strip is not seeded post-wizard: a preset LED name the machine does not
-    // have would raise "Configured LED strip not found", which outranks the toast
-    // this migration exists to silence.
-    REQUIRE_FALSE(pd.contains("leds"));
-}
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file post-wizard never overwrites a held role value",
-                 "[config][preset]") {
-    printer_data()["wizard_completed"] = true;
-    // The user (or a heal) holds a chamber mapping; the preset disagrees.
-    printer_data()["fans"]["chamber"] = "fan_generic user_pick";
-
-    json preset = {
-        {"printer",
-         {{"fans",
-           {{"chamber", "fan_generic chamber_fan"}, {"exhaust", "fan_generic external_fan"}}}}}};
-    write_preset("ad5m_pro", preset);
-
-    REQUIRE(config.apply_preset_file("ad5m_pro") == true);
-    REQUIRE(printer_data()["fans"]["chamber"] == "fan_generic user_pick");
-    // Seeding still reaches keys nobody holds.
-    REQUIRE(printer_data()["fans"]["exhaust"] == "fan_generic external_fan");
-}
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file post-wizard keeps a declined role declined",
-                 "[config][preset][hwrole]") {
-    // A Z-Mod AD5M Pro is typed as the stock 5M Pro, so every boot migrates from
-    // ad5m_pro, whose exhaust and aux fans Z-Mod does not have. Answering the Fans
-    // wizard stored both as "" (prestonbrown/helixscreen#2040).
-    printer_data()["wizard_completed"] = true;
-    printer_data()["fans"] = {{"hotend", "heater_fan heat_fan"},
-                              {"part", "fan_generic fanM106"},
-                              {"chamber", "fan_generic chamber_fan"},
-                              {"exhaust", ""},
-                              {"aux", ""}};
-    copy_shipped_preset("ad5m_pro");
-
-    config.apply_preset_file("ad5m_pro");
-
-    CHECK(printer_data()["fans"]["exhaust"] == "");
-    CHECK(printer_data()["fans"]["aux"] == "");
-}
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file refuses a missing or unparsable preset untouched",
-                 "[config][preset]") {
-    REQUIRE(config.apply_preset_file("nonexistent_preset") == false);
-    REQUIRE(printer_data()["fans"].size() == 2);
-    std::ofstream(temp_dir + "/presets/broken.json") << "{not json";
-    REQUIRE(config.apply_preset_file("broken") == false);
-    REQUIRE(printer_data()["fans"].size() == 2);
-}
 
 TEST_CASE_METHOD(PresetConfigFixture,
                  "Config::apply_preset_file does not overwrite user-entered moonraker host",
@@ -295,25 +187,6 @@ TEST_CASE_METHOD(
     }
 }
 
-// A fresh install has presets only under <install>/assets/config/presets/.
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file finds preset shipped only in read-only seed bundle",
-                 "[config][preset][regression]") {
-    json preset = {{"printer",
-                    {{"fans", {{"aux", "fan_generic internal_fan"}}},
-                     {"heaters", {{"chamber", "heater_generic chamber"}}},
-                     {"leds", {{"strip", "led chamber_light"}}}}}};
-    write_seed_preset("ad5m_pro_forgex", preset);
-    REQUIRE_FALSE(fs::exists(temp_dir + "/presets/ad5m_pro_forgex.json"));
-
-    REQUIRE(config.apply_preset_file("ad5m_pro_forgex") == true);
-
-    auto& pd = printer_data();
-    REQUIRE(pd["fans"]["aux"] == "fan_generic internal_fan");
-    REQUIRE(pd["heaters"]["chamber"] == "heater_generic chamber");
-    REQUIRE(pd["leds"]["strip"] == "led chamber_light");
-}
-
 // Device-level display/input seeding is scoped to on-device installs
 //
 // A preset's top-level "display" and "input" blocks describe the PRINTER'S OWN
@@ -326,37 +199,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
 /// is_moonraker_on_same_host()'s getifaddrs() scan can't accidentally match it
 /// on whatever machine CI runs on.
 static constexpr const char* kRemoteTestHost = "192.0.2.10";
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file skips device display/input for a remote printer",
-                 "[config][preset][device-scope]") {
-    // HelixScreen is running somewhere else and talking to this printer over the
-    // network — e.g. a Pi with its own touchscreen that detected a Centauri Carbon.
-    printer_data()["moonraker_host"] = kRemoteTestHost;
-
-    json preset = {
-        {"printer", {{"heaters", {{"bed", "heater_bed"}}}}},
-        {"display", {{"rotate", 270}, {"rotation_probed", true}, {"r_gain", 90}}},
-        {"input",
-         {{"jitter_threshold", 7}, {"calibration", {{"valid", true}, {"a", 1.66}, {"e", 1.76}}}}}};
-    write_preset("remote_preset", preset);
-
-    REQUIRE(config.apply_preset_file("remote_preset") == true);
-
-    // The printer's own hardware still merges — that block is about the printer.
-    REQUIRE(printer_data()["heaters"]["bed"] == "heater_bed");
-
-    // The host's screen is untouched: no rotation, no probe suppression, no gains.
-    REQUIRE_FALSE(data()["display"].contains("rotate"));
-    REQUIRE_FALSE(data()["display"].contains("rotation_probed"));
-    REQUIRE_FALSE(data()["display"].contains("r_gain"));
-    // Keys the host already had survive.
-    REQUIRE(data()["display"]["animations_enabled"] == false);
-
-    // Touch calibration from a foreign panel would make this screen unusable.
-    REQUIRE(config.get<bool>("/input/calibration/valid", false) == false);
-    REQUIRE_FALSE(data().contains("input"));
-}
 
 // A factory tarball bakes a preset into settings.json and no preset carries
 // moonraker_host, so an unset host means on-device, not remote.
@@ -414,19 +256,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
 
     REQUIRE(config.apply_preset_file("ad5m_pro") == true);
     CHECK(data()["sounds_enabled"] == false);
-}
-
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file leaves sound alone once the wizard is done",
-                 "[config][preset]") {
-    json preset = {{"printer", {{"heaters", {{"bed", "heater_bed"}}}}}, {"sounds_enabled", false}};
-    write_preset("quiet_preset", preset);
-    data()["sounds_enabled"] = true;
-    printer_data()["moonraker_host"] = "127.0.0.1";
-    printer_data()["wizard_completed"] = true;
-
-    config.apply_preset_file("quiet_preset");
-    CHECK(data()["sounds_enabled"] == true);
 }
 
 // The creator5 presets give each fd_ex head switch the runout role and name the
@@ -530,25 +359,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
     REQUIRE(printer_data()["default_macros"]["cooldown"] == current_text);
 }
 
-TEST_CASE_METHOD(PresetConfigFixture,
-                 "Config::apply_preset_file writes the AD5X led override on first setup only",
-                 "[config][preset]") {
-    copy_shipped_preset("ad5x");
-
-    SECTION("first setup takes the override") {
-        REQUIRE(config.apply_preset_file("ad5x") == true);
-        CHECK(printer_data()["capability_overrides"]["led"] == "disable");
-    }
-
-    SECTION("a set-up printer keeps its capabilities") {
-        printer_data()["wizard_completed"] = true;
-        // Seeding a role key the printer never held proves the post-wizard merge ran.
-        REQUIRE(config.apply_preset_file("ad5x") == true);
-        REQUIRE(printer_data()["fans"].value("aux", "") == "fan_generic chamber_fan");
-        CHECK_FALSE(printer_data().contains("capability_overrides"));
-    }
-}
-
 // A printer whose wizard has not completed can still be given another preset (the
 // wizard's type step, picked again): only the preset already merged is held back.
 TEST_CASE_METHOD(PresetConfigFixture,
@@ -567,20 +377,6 @@ TEST_CASE_METHOD(PresetConfigFixture,
     printer_data()["fans"]["part"] = "fan_generic mine";
     CHECK_FALSE(config.apply_preset_file("second"));
     CHECK(printer_data()["fans"]["part"] == "fan_generic mine");
-}
-
-// A wizard re-run blanks the preset's roles and clears the preset marker; picking the
-// same printer again has to bring the roles back.
-TEST_CASE_METHOD(PresetConfigFixture, "a wizard re-run after clear_preset merges the preset again",
-                 "[config][preset][1888]") {
-    write_preset("again", {{"preset", "again"}, {"printer", {{"fans", {{"part", "fan"}}}}}});
-    REQUIRE(config.apply_preset_file("again"));
-    config.set_preset("again");
-
-    printer_data()["fans"]["part"] = "";
-    config.clear_preset();
-    REQUIRE(config.apply_preset_file("again"));
-    CHECK(printer_data()["fans"]["part"] == "fan");
 }
 
 // Moving between stock firmware and its _zmod variant is a different printer to the

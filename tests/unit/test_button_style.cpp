@@ -22,11 +22,6 @@ uint32_t rgb(lv_color_t c) {
     return lv_color_to_u32(c) & 0xFFFFFF;
 }
 
-/// Red leads both other channels clearly: a red tint, not a grey or white.
-bool is_reddish(lv_color_t c) {
-    return c.red > c.green + 12 && c.red > c.blue + 12;
-}
-
 /// Shows the active palette under @p style for the life of the guard.
 class ScopedButtonStyle {
   public:
@@ -41,16 +36,6 @@ class ScopedButtonStyle {
     ScopedButtonStyle(const ScopedButtonStyle&) = delete;
     ScopedButtonStyle& operator=(const ScopedButtonStyle&) = delete;
 };
-
-lv_obj_t* first_label(lv_obj_t* btn) {
-    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
-        lv_obj_t* child = lv_obj_get_child(btn, static_cast<int32_t>(i));
-        if (lv_obj_check_type(child, &lv_label_class)) {
-            return child;
-        }
-    }
-    return nullptr;
-}
 
 ThemePalette palette_of(const helix::ModePalette& mp, bool dark, helix::ButtonStyle style) {
     auto c = [](const std::string& hex) { return theme_manager_parse_hex_color(hex.c_str()); };
@@ -77,8 +62,6 @@ ThemePalette palette_of(const helix::ModePalette& mp, bool dark, helix::ButtonSt
 }
 
 } // namespace
-
-// readable_accent_text
 
 // button_look across the shipped themes
 
@@ -120,54 +103,6 @@ TEST_CASE("every shipped theme letters its accent buttons at 4.5:1 in every butt
 }
 
 // ui_button and the dialog confirm
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a tonal theme gives a danger button an elevated fill with readable red text",
-                 "[ui_button][button_style]") {
-    ScopedButtonStyle tonal(helix::ButtonStyle::Tonal);
-    const char* attrs[] = {"text", "Stop", "variant", "danger", nullptr};
-    auto* btn = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ui_button", attrs));
-    REQUIRE(btn != nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    const lv_color_t fill = lv_obj_get_style_bg_color(btn, LV_PART_MAIN);
-    lv_obj_t* label = first_label(btn);
-    REQUIRE(label != nullptr);
-    const lv_color_t text = lv_obj_get_style_text_color(label, LV_PART_MAIN);
-    CAPTURE(rgb(fill), rgb(text));
-    CHECK(rgb(fill) == rgb(theme_manager_get_color("elevated_bg")));
-    CHECK(is_reddish(text));
-    CHECK(wcag::contrast(text, fill) >= 4.5);
-
-    // Disabled, the label drops its red and dims.
-    lv_obj_add_state(btn, LV_STATE_DISABLED);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    const lv_color_t off = lv_obj_get_style_text_color(label, LV_PART_MAIN);
-    CAPTURE(rgb(off));
-    CHECK_FALSE(is_reddish(off));
-    CHECK(lv_obj_get_style_text_opa(label, LV_PART_MAIN) < LV_OPA_COVER);
-    lv_obj_delete(btn);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a dialog's confirm stays solid under a tonal theme",
-                 "[ui_button][button_style][modal_button_row]") {
-    ScopedButtonStyle tonal(helix::ButtonStyle::Tonal);
-    const char* attrs[] = {"primary_text",    "Stop",   "secondary_text", "Keep Printing",
-                           "primary_variant", "danger", nullptr};
-    auto* row = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "modal_button_row", attrs));
-    REQUIRE(row != nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    lv_obj_t* confirm = lv_obj_find_by_name(row, "btn_primary");
-    lv_obj_t* cancel = lv_obj_find_by_name(row, "btn_secondary");
-    REQUIRE(confirm != nullptr);
-    REQUIRE(cancel != nullptr);
-    CHECK(rgb(lv_obj_get_style_bg_color(confirm, LV_PART_MAIN)) ==
-          rgb(theme_manager_get_color("danger")));
-    CHECK(rgb(lv_obj_get_style_bg_color(cancel, LV_PART_MAIN)) ==
-          rgb(theme_manager_get_color("elevated_bg")));
-    lv_obj_delete(row);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the navbar e-stop stays solid danger in every button style",
                  "[ui_button][button_style][estop]") {

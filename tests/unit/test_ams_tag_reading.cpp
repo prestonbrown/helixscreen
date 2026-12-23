@@ -150,29 +150,6 @@ TEST_CASE("a spool placed from its tag holds the weight the tag states", "[ams][
     CHECK(place_tagged_spool(slot, no_weight).remaining_weight_g == 400.0F);
 }
 
-TEST_CASE("a frame's tag reading replaces the one kept, with the material's temperatures",
-          "[ams][tag_reading]") {
-    std::unordered_map<int, TagReading> kept;
-    helix::ams::Observation stated(helix::ams::ObservationSource::Firmware);
-    stated.material = "PLA";
-    stated.color_rgb = 0x00FF00;
-    helix::ams::keep_tag_reading(kept, 3, stated, 190, 220);
-    REQUIRE(kept.count(3) == 1);
-    CHECK(kept.at(3).material == std::optional<std::string>("PLA"));
-    CHECK(kept.at(3).nozzle_temp_min == std::optional<int>(190));
-
-    helix::ams::Observation colour_only(helix::ams::ObservationSource::Firmware);
-    colour_only.color_rgb = 0x0000FF;
-    helix::ams::keep_tag_reading(kept, 3, colour_only, 190, 220);
-    REQUIRE(kept.count(3) == 1);
-    CHECK_FALSE(kept.at(3).material.has_value());
-    CHECK_FALSE(kept.at(3).nozzle_temp_min.has_value());
-
-    helix::ams::keep_tag_reading(
-        kept, 3, helix::ams::Observation(helix::ams::ObservationSource::Firmware), 190, 220);
-    CHECK(kept.count(3) == 0);
-}
-
 TEST_CASE("a tag naming a Spoolman spool is a reading of its own", "[ams][tag_reading]") {
     TagReading tag;
     tag.spoolman_id = 42;

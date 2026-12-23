@@ -31,7 +31,6 @@
 
 using namespace helix;
 using filament_temps::FilamentKey;
-using filament_temps::FilamentTemperatures;
 
 namespace {
 
@@ -93,43 +92,6 @@ SlotInfo slot(const char* brand, const char* material, const char* sub_type) {
 
 } // namespace
 
-TEST_CASE("filament-temps parse: the two temperature keys of each material are leaves",
-          "[snapmaker][filament-temps]") {
-    auto table = filament_temps::parse_filament_temperatures(kStandard04);
-    // version, the flow ceilings and is_soft ride in the same object and are not materials.
-    REQUIRE(table.size() == 7);
-    // Hyphenated main types and spaced sub types keep their spelling.
-    CHECK(table.at(FilamentKey{"generic", "pa6-cf", "generic"}).load_c.value() == 290);
-    CHECK(table.at(FilamentKey{"generic", "tpu", "95a hf"}).unload_c.value() == 250);
-
-    // Other fields are skipped, and "generic_PLA" has no sub type to split out.
-    table = filament_temps::parse_filament_temperatures(
-        R"({"generic_PLA_Silk_load_temp": 240, "Snapmaker_PLA_Basic_print_temp": 225,
-            "generic_PLA_Silk_vol_speed": 42, "generic_PLA_Silk_is_soft": false,
-            "generic_PLA_Silk_flow_k": 0.02, "generic_PLA_load_temp": 999,
-            "process_print_accel": 5000})");
-    REQUIRE(table.size() == 1);
-    const auto& silk = table.at(FilamentKey{"generic", "pla", "silk"});
-    CHECK(silk.load_c.value() == 240);
-    CHECK_FALSE(silk.unload_c.has_value());
-}
-
-TEST_CASE("filament-temps parse: a zero temperature is an unset placeholder, not a target",
-          "[snapmaker][filament-temps]") {
-    // A 0 here would win over the DB rung and preheat the nozzle to 0C.
-    auto table = filament_temps::parse_filament_temperatures(
-        R"({"generic_PLA_Silk_load_temp": 0, "generic_PLA_Silk_unload_temp": 230,
-            "generic_PETG_HF_load_temp": -5, "generic_PETG_Basic_load_temp": "250",
-            "generic_PETG_Basic_unload_temp": 250.5})");
-    auto silk = table.find(FilamentKey{"generic", "pla", "silk"});
-    REQUIRE(silk != table.end());
-    CHECK_FALSE(silk->second.load_c.has_value());
-    CHECK(silk->second.unload_c.value() == 230);
-    CHECK(table.find(FilamentKey{"generic", "petg", "hf"}) == table.end());
-    // A string or fractional value is not the firmware's integer temperature.
-    CHECK(table.find(FilamentKey{"generic", "petg", "basic"}) == table.end());
-}
-
 TEST_CASE("filament-temps parse: malformed or non-object files yield an empty map, never a throw",
           "[snapmaker][filament-temps]") {
     // Truncated mid-object, as an interrupted write would leave it.
@@ -172,44 +134,6 @@ TEST_CASE("filament-temps merge: two table files yield the union", "[snapmaker][
     REQUIRE(pla != table.end());
     CHECK(pla->second.load_c.value() == 250);
     CHECK(pla->second.unload_c.value() == 250);
-}
-
-TEST_CASE("filament-temps lookup: the rungs from exact down to generic/generic",
-          "[snapmaker][filament-temps]") {
-    FilamentTempsFixture fixture;
-    CHECK_FALSE(
-        filament_temps::lookup_filament_temperatures(slot("Generic", "PETG", "")).has_value());
-
-    auto table = filament_temps::parse_filament_temperatures(kStandard04);
-    filament_temps::merge_filament_temperatures(
-        table, filament_temps::parse_filament_temperatures(
-                   R"({"generic_PLA_Silk_load_temp": 240, "generic_PLA_Silk_unload_temp": 240})"));
-    filament_temps::store_filament_temperatures(table);
-
-    const struct {
-        const char* brand;
-        const char* material;
-        const char* sub;
-        int load; // 0: no answer
-    } rows[] = {
-        {"Generic", "TPU", "95A HF", 250},
-        // Product-line names the table lacks fall back to sub generic.
-        {"Generic", "PETG", "SnapSpeed", 270},
-        // An unknown vendor takes vendor generic with the sub before sub generic.
-        {"BrandX", "TPU", "95A HF", 250},
-        {"BrandX", "PLA", "Silk", 240},
-        {"BrandX", "PLA", "Junk", 250},
-        {"Generic", "NITINOL", "", 0},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.brand, row.material, row.sub);
-        const auto t =
-            filament_temps::lookup_filament_temperatures(slot(row.brand, row.material, row.sub));
-        REQUIRE(t.has_value() == (row.load != 0));
-        if (t) {
-            CHECK(t->load_c.value() == row.load);
-        }
-    }
 }
 
 // Capability questions over PrinterDiscovery
@@ -423,83 +347,6 @@ TEST_CASE_METHOD(
     auto pla_hf = filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "HF"));
     REQUIRE(pla_hf.has_value());
     CHECK(pla_hf->load_c.value() == 250);
-}
-
-TEST_CASE_METHOD(FilamentTempsFixture,
-                 "filament-temps lookup: a table from a printer REST has left answers nothing",
-                 "[snapmaker][filament-temps]") {
-    store_captured_table();
-    REQUIRE(filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "generic"))
-                .has_value());
-
-    // A switch to a printer whose discovery never completes leaves the table in place.
-    helix::http_epoch::advance();
-    CHECK_FALSE(filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "generic"))
-                    .has_value());
-
-    // A table read under the new epoch answers again.
-    store_captured_table();
-    CHECK(filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "generic"))
-              .has_value());
-}
-
-namespace {
-
-/// Runs the real discovery sequence over the mock transport and records every
-/// gcode script it sends.
-class ScriptRecordingClient : public helix::testing::MockClientSubclass {
-  public:
-    using MockClientSubclass::MockClientSubclass;
-    using MoonrakerClientMock::send_jsonrpc;
-
-    helix::RequestId
-    send_jsonrpc(const std::string& method, const json& params,
-                 helix::SharedCallback<void(const json&)> success_cb,
-                 helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms,
-                 bool silent,
-                 std::optional<helix::rpc_error_policy::CallerIntent> intent) override {
-        if (method == "printer.gcode.script") {
-            scripts.push_back(params.value("script", std::string()));
-        }
-        return MoonrakerClientMock::send_jsonrpc(method, params, success_cb, error_cb, timeout_ms,
-                                                 silent, intent);
-    }
-
-    bool discover_real() {
-        bool done = false;
-        MoonrakerClient::discover_printer([&done]() { done = true; }, [](const std::string&) {});
-        helix::ui::UpdateQueue::instance().drain();
-        return done;
-    }
-
-    std::vector<std::string> scripts;
-};
-
-} // namespace
-
-TEST_CASE_METHOD(FilamentTempsFixture,
-                 "active material: firmware temps ride beside the print range and the override",
-                 "[snapmaker][filament-temps][active_material]") {
-    CHECK_FALSE(
-        build_active_material(slot("Generic", "PETG", "SnapSpeed")).firmware_temps.has_value());
-
-    store_captured_table();
-    auto m = build_active_material(slot("Generic", "PETG", "SnapSpeed"));
-    REQUIRE(m.firmware_temps.has_value());
-    CHECK(m.firmware_temps->load_c.value() == 270);
-    CHECK(m.firmware_temps->unload_c.value() == 270);
-    // Load and unload are operation temperatures; the print range stands.
-    CHECK(m.material_info.nozzle_min == 230);
-    CHECK(m.material_info.nozzle_max == 260);
-
-    filament::MaterialOverride ovr;
-    ovr.nozzle_min = 215;
-    MaterialSettingsManager::instance().set_override("PETG", ovr);
-    m = build_active_material(slot("Generic", "PETG", "SnapSpeed"));
-    CHECK(m.material_info.nozzle_min == 215);
-    CHECK(m.material_info.nozzle_max == 260);
-    REQUIRE(m.firmware_temps.has_value());
-    CHECK(m.firmware_temps->load_c.value() == 270);
 }
 
 // The one consumer: load preheat

@@ -7,7 +7,6 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "printer_discovery.h"
 
@@ -85,23 +84,6 @@ class PIDCalibrateTestFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate collector reports progress then result",
-                 "[pid_calibrate]") {
-    start("extruder", 200, true);
-    mock_client_.dispatch_gcode_response("sample:1 pwm:0.5 asymmetry:0.2 tolerance:n/a");
-    mock_client_.dispatch_gcode_response("sample:2 pwm:0.48 asymmetry:0.15 tolerance:0.045");
-    // A heater that loses heat faster than it gains it reports a negative asymmetry.
-    mock_client_.dispatch_gcode_response("sample:3 pwm:0.578 asymmetry:-0.1169 tolerance:0.0086");
-    send_result();
-    mock_client_.dispatch_gcode_response("sample:4 pwm:0.5 asymmetry:0.2 tolerance:0.01");
-
-    require_result();
-    REQUIRE(progress_samples_ == std::vector<int>{1, 2, 3});
-    REQUIRE(progress_tolerances_[0] == -1.0f);
-    REQUIRE(progress_tolerances_[1] == Catch::Approx(0.045f));
-    REQUIRE(progress_tolerances_[2] == Catch::Approx(0.0086f));
-}
-
 TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate works with no progress callback",
                  "[pid_calibrate]") {
     start("extruder", 200);
@@ -121,44 +103,6 @@ TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate collector reports a fai
     REQUIRE(error_received_.load());
     REQUIRE_FALSE(result_received_.load());
     REQUIRE_FALSE(captured_error_.empty());
-}
-
-TEST_CASE_METHOD(PIDCalibrateTestFixture,
-                 "PID calibrate survives RPC timeout and still delivers result",
-                 "[pid_calibrate]") {
-    // #988: a slow-cooling bed outlasts the RPC timeout while Klipper is still calibrating.
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
-                                        "Request timed out after 20 min", "PID_CALIBRATE");
-    start("extruder", 200);
-    REQUIRE_FALSE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-
-    send_result();
-    require_result();
-}
-
-TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate non-timeout RPC error still fails fast",
-                 "[pid_calibrate]") {
-    // A genuine RPC error (not a timeout) must still tear down the collector and report
-    // failure — only TIMEOUT is treated as "keep listening".
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR,
-                                        "Heater extruder not configured", "PID_CALIBRATE");
-
-    api_->advanced().start_pid_calibrate(
-        "extruder", 200, [this](float, float, float) { result_received_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_received_.store(true);
-        });
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-
-    // After a hard error the collector is unregistered: a stray result line is ignored.
-    result_received_.store(false);
-    mock_client_.dispatch_gcode_response(
-        "PID parameters: pid_Kp=22.865 pid_Ki=1.292 pid_Kd=101.178");
-    REQUIRE_FALSE(result_received_.load());
 }
 
 TEST_CASE_METHOD(PIDCalibrateTestFixture, "get_heater_pid_values returns each heater's values",

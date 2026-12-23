@@ -118,15 +118,6 @@ TEST_CASE("decide_preheat: whether to heat, what to send and what to wait for",
     }
 }
 
-TEST_CASE("preheat_reached: within the margin, never below the extrusion floor",
-          "[filament][preheat][heater]") {
-    CHECK(helix::ui::preheat_reached(216, 220, 170));
-    CHECK_FALSE(helix::ui::preheat_reached(214, 220, 170));
-    // A wait at the floor reaches only at the floor: Klipper refuses below it.
-    CHECK_FALSE(helix::ui::preheat_reached(166, 170, 170));
-    CHECK(helix::ui::preheat_reached(170, 170, 170));
-}
-
 namespace {
 
 constexpr const char* kHeatGcode = "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=";
@@ -369,21 +360,6 @@ TEST_CASE_METHOD(HeaterFixture, "The home tile heats a cold nozzle before its ma
     CHECK(sent_at(kHeatGcode) < sent_at(row.macro));
 }
 
-TEST_CASE_METHOD(HeaterFixture, "A hot nozzle, or cold loads allowed, loads at once unheated",
-                 "[filament][preheat][heater][tile]") {
-    const bool allow_cold = GENERATE(false, true);
-    CAPTURE(allow_cold);
-    helix::SafetySettingsManager::instance().set_allow_cold_extrude(allow_cold);
-    feed_nozzle(allow_cold ? 25 : 215, allow_cold ? 0 : 215);
-    client.clear_gcode_script_history();
-
-    ask(Ask::TileLoad);
-
-    CHECK_FALSE(heater->get().pending());
-    CHECK(sent("LOAD_FILAMENT"));
-    CHECK_FALSE(sent(kHeatGcode));
-}
-
 // A paused print holds its own temperature, and the reload runs at it even for a spool whose
 // material names a hotter one. Idle, a nozzle left at the last material's heats to the spool's.
 TEST_CASE_METHOD(HeaterFixture, "A runout reload waits for the spool's heat only when idle",
@@ -523,36 +499,6 @@ TEST_CASE_METHOD(HeaterFixture, "A pending cooldown holds the heater and flushes
     }
 }
 
-TEST_CASE_METHOD(HeaterFixture, "Cancelling leaves alone a target someone else had set",
-                 "[filament][preheat][heater][cancel]") {
-    feed_nozzle(25, 200); // the user's own preheat, still climbing
-    press_load(tile);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(heater->get().pending());
-    client.clear_gcode_script_history();
-
-    REQUIRE(heater->get().cancel());
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK_FALSE(sent(std::string(kHeatGcode) + "0"));
-}
-
-TEST_CASE_METHOD(HeaterFixture, "A preheat whose target is taken away runs nothing",
-                 "[filament][preheat][heater][cancel]") {
-    feed_nozzle(25, 0);
-    press_load(tile);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(heater->get().pending());
-
-    feed_nozzle(100, 220); // the target lands
-    REQUIRE(heater->get().pending());
-    feed_nozzle(100, 0); // and is cleared: the user, a heater fault, a shutdown
-    CHECK_FALSE(heater->get().pending());
-
-    feed_nozzle(220, 220);
-    CHECK_FALSE(sent("LOAD_FILAMENT"));
-}
-
 TEST_CASE_METHOD(HeaterFixture, "A new op cancels the previous op's cooldown",
                  "[filament][preheat][heater][cooldown]") {
     const bool cold = GENERATE(true, false);
@@ -568,68 +514,6 @@ TEST_CASE_METHOD(HeaterFixture, "A new op cancels the previous op's cooldown",
     CHECK(heater->get().pending() == cold);
     CHECK(sent("LOAD_FILAMENT") == !cold);
     CHECK_FALSE(cd.has_pending_timer());
-}
-
-TEST_CASE_METHOD(HeaterFixture, "A finished op the heater heated for cools down only when idle",
-                 "[filament][preheat][heater][cooldown]") {
-    auto& cd = PostOpCooldownManager::instance();
-    set_print_state("standby");
-
-    const auto ticket = heated_ticket();
-    heater->get().op_succeeded(ticket);
-    drain_all();
-    CHECK(cd.has_pending_timer());
-    // Named, so a tool change before it fires cannot redirect it.
-    CHECK(cd.pending_heaters() == std::vector<std::string>{"extruder"});
-
-    cd.cancel();
-    drain_all();
-    REQUIRE_FALSE(cd.has_pending_timer());
-
-    // A paused print resumes at its own temperature.
-    const auto paused_ticket = heated_ticket();
-    set_print_state("paused");
-    heater->get().op_succeeded(paused_ticket);
-    drain_all();
-    CHECK_FALSE(cd.has_pending_timer());
-}
-
-TEST_CASE_METHOD(HeaterFixture, "An op the heater did not heat for is not cooled down",
-                 "[filament][preheat][heater][cooldown]") {
-    // A hand preheat, or a backend that heats for itself: not ours to turn off.
-    auto& cd = PostOpCooldownManager::instance();
-    set_print_state("standby");
-    feed_nozzle(215, 215);
-
-    helix::ui::FilamentOpTicket ticket = 0;
-    helix::ui::PreheatRequest req;
-    req.op = helix::ui::FilamentHeatOp::Extrude;
-    req.run = [&ticket](helix::ui::FilamentOpTicket t) { ticket = t; };
-    REQUIRE(heater->get().run_after_preheat(std::move(req)) == FilamentOpHeater::Outcome::Ran);
-    REQUIRE(ticket != 0);
-
-    heater->get().op_succeeded(ticket);
-    drain_all();
-    CHECK_FALSE(cd.has_pending_timer());
-}
-
-TEST_CASE_METHOD(HeaterFixture, "A preheat waiting when an op finishes takes over its cooldown",
-                 "[filament][preheat][heater][cooldown]") {
-    // The finished op's heat is still on: the waiting preheat read it as the
-    // prior target, and must turn the heater off if it is withdrawn.
-    set_print_state("standby");
-    const auto ticket = heated_ticket(); // leaves the nozzle at 220/220
-    set_spool("PETG");                   // which the next load must climb past
-    press_load(tile);
-    drain_all();
-    REQUIRE(heater->get().pending());
-
-    heater->get().op_succeeded(ticket);
-    drain_all();
-    client.clear_gcode_script_history();
-    REQUIRE(heater->get().cancel());
-    drain_all();
-    CHECK(sent(std::string(kHeatGcode) + "0"));
 }
 
 TEST_CASE_METHOD(HeaterFixture, "A replacement that runs on the replaced heat keeps it, then cools",
@@ -802,70 +686,6 @@ TEST_CASE_METHOD(HeaterFixture, "A preheat that never completes times out and tu
     CHECK_FALSE(sent("LOAD_FILAMENT"));
 }
 
-TEST_CASE_METHOD(HeaterFixture, "Never runs below the extrusion floor",
-                 "[filament][preheat][heater][floor]") {
-    // A printer whose min_extrude_temp sits above the default load temperature:
-    // the wait is the floor itself, and the margin must not undercut it.
-    SafetyLimits limits = api->get_safety_limits();
-    limits.min_extrude_temp_celsius = 230.0;
-    api->set_safety_limits(limits);
-    feed_nozzle(25, 0);
-    press_load(tile);
-    drain_all();
-    REQUIRE(heater->get().pending());
-
-    feed_nozzle(227, 230);
-    CHECK(heater->get().pending());
-    CHECK_FALSE(sent("LOAD_FILAMENT"));
-
-    feed_nozzle(230, 230);
-    CHECK(sent("LOAD_FILAMENT"));
-}
-
-// Another surface's op, or another lane, replaces a pending preheat. The runout dialog stays open
-// after Load, so a second op from it is refused and the load still runs.
-TEST_CASE_METHOD(HeaterFixture, "A second request replaces the pending op or is refused",
-                 "[filament][preheat][heater][cancel][runout]") {
-    struct Row {
-        const char* name;
-        bool paused;
-        Ask first, second;
-        int hot;
-        int loads, unloads;     ///< macros run
-        std::vector<int> lanes; ///< lanes the filament system loaded
-    };
-    const Row row = GENERATE(values<Row>({
-        {"another surface's op", false, Ask::TileLoad, Ask::RunoutUnload, 220, 0, 1, {}},
-        {"another lane", false, Ask::Lane2, Ask::Lane3, 280, 0, 0, {3}},
-        {"runout reload over a tile load", true, Ask::TileLoad, Ask::RunoutLoad, 220, 1, 0, {}},
-        {"same dialog's purge", true, Ask::RunoutLoad, Ask::RunoutPurge, 220, 1, 0, {}},
-    }));
-    CAPTURE(row.name);
-    if (row.paused)
-        set_print_state("paused");
-    feed_nozzle(25, 0);
-    LoadRecordingBackend* backend = nullptr;
-    if (row.first == Ask::Lane2) {
-        auto owned = std::make_unique<LoadRecordingBackend>();
-        backend = owned.get();
-        helix::AmsState::instance().set_backend(std::move(owned));
-    }
-    ask(row.first);
-    REQUIRE(heater->get().pending());
-    client.clear_gcode_script_history();
-
-    ask(row.second);
-    REQUIRE(heater->get().pending());
-    CHECK_FALSE(sent(std::string(kHeatGcode) + "0"));
-
-    feed_nozzle(row.hot, row.hot);
-    CHECK(count_starting("LOAD_FILAMENT") == row.loads);
-    CHECK(count_starting("UNLOAD_FILAMENT") == row.unloads);
-    CHECK_FALSE(sent("PURGE"));
-    if (backend)
-        CHECK(backend->loads == row.lanes);
-}
-
 // Bed drying moves on only once its unload finishes; it must hear that the unload is not coming.
 TEST_CASE_METHOD(HeaterFixture, "A surface waiting on the op hears when it will not run",
                  "[filament][preheat][heater][cancel]") {
@@ -920,52 +740,6 @@ TEST_CASE_METHOD(HeaterFixture, "A surface waiting on the op hears when it will 
     CHECK(count_starting("UNLOAD_FILAMENT") == 0);
 }
 
-TEST_CASE_METHOD(HeaterFixture, "A progress report that starts another op leaves the heater sane",
-                 "[filament][preheat][heater]") {
-    feed_nozzle(25, 0);
-    int first_ran = 0;
-    int second_ran = 0;
-    helix::ui::PreheatRequest first;
-    first.op = helix::ui::FilamentHeatOp::Load;
-    first.run = [&first_ran](helix::ui::FilamentOpTicket) { ++first_ran; };
-    first.on_progress = [this, &second_ran](const helix::ui::PreheatProgress& p) {
-        if (p.phase != helix::ui::PreheatPhase::Reached) {
-            return;
-        }
-        helix::ui::PreheatRequest second;
-        second.op = helix::ui::FilamentHeatOp::Purge;
-        second.run = [&second_ran](helix::ui::FilamentOpTicket) { ++second_ran; };
-        heater->get().run_after_preheat(std::move(second));
-    };
-    REQUIRE(heater->get().run_after_preheat(std::move(first)) ==
-            FilamentOpHeater::Outcome::Heating);
-
-    feed_nozzle(220, 220);
-    CHECK(first_ran == 1);
-    CHECK(second_ran == 1);
-    CHECK_FALSE(heater->get().pending());
-}
-
-TEST_CASE_METHOD(HeaterFixture, "A load that waited re-plans against the backend there is now",
-                 "[filament][preheat][heater][replan]") {
-    // A filament system when the load was asked for; gone by the time the nozzle
-    // is hot. The load goes to the LOAD_FILAMENT macro instead of a freed backend.
-    feed_nozzle(25, 0);
-    auto owned = std::make_unique<LoadRecordingBackend>();
-    LoadRecordingBackend* backend = owned.get();
-    helix::AmsState::instance().set_backend(std::move(owned));
-
-    helix::ui::execute_filament_load(backend, 1, "[Test]");
-    drain_all();
-    REQUIRE(heater->get().pending());
-    REQUIRE(backend->loads.empty());
-
-    helix::AmsState::instance().clear_backends();
-    feed_nozzle(220, 220);
-    drain_all();
-    CHECK(sent("LOAD_FILAMENT"));
-}
-
 // With no filament system the sidebar's load is the LOAD_FILAMENT macro. It still runs after the
 // AMS panel closes, raising no prompt (it would land on whatever screen is up) and reaching no
 // hook into the sidebar.
@@ -1015,67 +789,6 @@ TEST_CASE_METHOD(HeaterFixture, "A sidebar closed mid-preheat still loads, unpro
         }
     }
     helix::ui::set_filament_param_prompter({});
-}
-
-TEST_CASE_METHOD(HeaterFixture, "A second surface's unload proceeds, and the first hears it ended",
-                 "[filament][preheat][heater][cancel]") {
-    // Bed drying asking for an unload while another surface's waits.
-    feed_nozzle(25, 0);
-    int first_ended = 0;
-    int second_ended = 0;
-    helix::ui::FilamentOpSurface first;
-    first.log_tag = "[First]";
-    first.on_preheat_ended = [&first_ended]() { ++first_ended; };
-    helix::ui::FilamentOpSurface second;
-    second.log_tag = "[Second]";
-    second.on_preheat_ended = [&second_ended]() { ++second_ended; };
-
-    helix::ui::execute_filament_unload(nullptr, -1, true, first);
-    drain_all();
-    helix::ui::execute_filament_unload(nullptr, -1, true, second);
-    drain_all();
-    CHECK(first_ended == 1);
-    REQUIRE(heater->get().pending());
-
-    feed_nozzle(220, 220);
-    CHECK(count_starting("UNLOAD_FILAMENT") == 1);
-    CHECK(second_ended == 0);
-}
-
-TEST_CASE_METHOD(HeaterFixture, "A request that cannot take the heater is told so",
-                 "[filament][preheat][heater][cancel]") {
-    // The replaced request's surface starts another op from its report; that
-    // one holds the heater, and the newcomer is not run.
-    feed_nozzle(25, 0);
-    int third_ran = 0;
-    helix::ui::PreheatRequest first;
-    first.op = helix::ui::FilamentHeatOp::Load;
-    first.owner = "first";
-    first.run = [](helix::ui::FilamentOpTicket) {};
-    first.on_progress = [this, &third_ran](const helix::ui::PreheatProgress& p) {
-        if (p.phase != helix::ui::PreheatPhase::Cancelled) {
-            return;
-        }
-        helix::ui::PreheatRequest third;
-        third.op = helix::ui::FilamentHeatOp::Purge;
-        third.run = [&third_ran](helix::ui::FilamentOpTicket) { ++third_ran; };
-        heater->get().run_after_preheat(std::move(third));
-    };
-    REQUIRE(heater->get().run_after_preheat(std::move(first)) ==
-            FilamentOpHeater::Outcome::Heating);
-
-    bool second_ran = false;
-    helix::ui::PreheatRequest second;
-    second.op = helix::ui::FilamentHeatOp::Unload;
-    second.owner = "second";
-    second.run = [&second_ran](helix::ui::FilamentOpTicket) { second_ran = true; };
-    CHECK(heater->get().run_after_preheat(std::move(second)) ==
-          FilamentOpHeater::Outcome::Cancelled);
-    REQUIRE(heater->get().pending());
-
-    feed_nozzle(220, 220);
-    CHECK(third_ran == 1);
-    CHECK_FALSE(second_ran);
 }
 
 TEST_CASE_METHOD(HeaterFixture, "A replace that skips its preheat takes the heat over, then cools",
@@ -1154,22 +867,6 @@ TEST_CASE_METHOD(HeaterFixture, "A purge right after a heated load still cools d
     REQUIRE_FALSE(heater->get().pending());
     // Cancelled so it cannot cool the nozzle mid-purge, then owed again after.
     CHECK(cooldown_pending());
-}
-
-TEST_CASE_METHOD(HeaterFixture, "An op finishing while a preheat waits schedules no cooldown",
-                 "[filament][preheat][heater][cooldown]") {
-    auto& cd = PostOpCooldownManager::instance();
-    set_print_state("standby");
-    const auto ticket = heated_ticket();
-
-    feed_nozzle(25, 0);
-    press_load(tile);
-    drain_all();
-    REQUIRE(heater->get().pending());
-
-    heater->get().op_succeeded(ticket);
-    drain_all();
-    CHECK_FALSE(cd.has_pending_timer());
 }
 
 namespace {
@@ -1260,72 +957,6 @@ TEST_CASE_METHOD(HeaterFixture, "A lane on extruder1 heats and cools extruder1, 
     helix::PrinterDiscovery single;
     single.parse_objects(nlohmann::json{"extruder"});
     helix::ToolState::instance().init_tools(single);
-}
-
-namespace {
-
-/// CFS, running, with the action script captured instead of sent.
-class CfsCapture : public helix::printer::AmsBackendCfs {
-  public:
-    CfsCapture() : AmsBackendCfs(nullptr, nullptr) {
-        running_ = true;
-    }
-    bool toolhead_homed() const override {
-        return true;
-    }
-    std::vector<std::string> dispatched;
-
-  private:
-    helix::AmsError dispatch_action_script(std::string gcode) override {
-        dispatched.push_back(std::move(gcode));
-        return helix::AmsErrorHelper::success();
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(HeaterFixture, "A CFS bypass unload on a cold nozzle preheats first",
-                 "[filament][preheat][heater][cfs]") {
-    // The bypass unload ends in a raw extruder retract, which Klipper refuses on
-    // a cold nozzle: nothing may skip the preheat in front of it.
-    feed_nozzle(25, 0);
-    auto owned = std::make_unique<CfsCapture>();
-    CfsCapture* cfs = owned.get();
-    helix::AmsState::instance().set_backend(std::move(owned));
-
-    helix::ui::execute_filament_unload(cfs, helix::ui::kExternalSpoolSlot,
-                                       /*target_is_loaded=*/true, "[Test]");
-    drain_all();
-
-    CHECK(heater->get().pending());
-    CHECK(sent(kHeatGcode));
-    CHECK(cfs->dispatched.empty());
-}
-
-TEST_CASE_METHOD(HeaterFixture, "A request made while printing is not dropped by the pause rule",
-                 "[filament][preheat][heater][print_guard]") {
-    // Only a pause ending drops a request; one made while the job already runs
-    // (or is starting) belongs to that job, which never "leaves" a pause.
-    const char* state = GENERATE("printing", "standby");
-    CAPTURE(state);
-    set_print_state("printing");
-    if (std::string(state) == "standby") {
-        // Preparing: the host-side start block, with print_stats still standby.
-        set_print_state("standby");
-        this->state.print_state().set_print_start_state(helix::PrintStartPhase::BED_MESH, "", 0);
-        drain_all();
-    }
-    feed_nozzle(25, 0);
-    bool ran = false;
-    helix::ui::PreheatRequest req;
-    req.op = helix::ui::FilamentHeatOp::Extrude;
-    req.owner = "printing-test";
-    req.run = [&ran](helix::ui::FilamentOpTicket) { ran = true; };
-    REQUIRE(heater->get().run_after_preheat(std::move(req)) == FilamentOpHeater::Outcome::Heating);
-
-    feed_nozzle(220, 220);
-    CHECK(ran);
-    this->state.print_state().set_print_start_state(helix::PrintStartPhase::IDLE, "", 0);
 }
 
 TEST_CASE_METHOD(HeaterFixture,

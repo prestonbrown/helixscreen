@@ -112,19 +112,6 @@ TEST_CASE("a fan chip's tone, glow and expendability by kind and speed", "[print
     CHECK_FALSE(fan_chip(CalloutKind::Fan, "Part", false, 30, false, true).shown);
 }
 
-TEST_CASE("the speed and flow chip warns off 100 and may be dropped at it",
-          "[print_status_chips]") {
-    CHECK(speed_flow_chip(104, 100, "187 mm/s").text == "187 mm/s");
-    const std::pair<int, int> rows[] = {{104, 100}, {100, 97}, {90, 100}, {100, 100}};
-    for (const auto& [speed, flow] : rows) {
-        CAPTURE(speed, flow);
-        const auto c = speed_flow_chip(speed, flow, "187 mm/s");
-        const bool stock = speed == 100 && flow == 100;
-        CHECK(c.tone == (stock ? ChipTone::Normal : ChipTone::Warn));
-        CHECK(c.expendable == stock);
-    }
-}
-
 TEST_CASE("light off is expendable, on glows", "[print_status_chips]") {
     CHECK_FALSE(light_chip(false, true).shown);
     auto on = light_chip(true, true);

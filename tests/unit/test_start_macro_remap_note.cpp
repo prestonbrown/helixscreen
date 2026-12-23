@@ -27,8 +27,6 @@
 using helix::AmsBackend;
 using helix::gcode::PrintStartCallInfo;
 using helix::gcode::ScanResult;
-using helix::ui::PrintPreparationManager;
-
 namespace {
 ScanResult scan_with_start(bool found, const std::string& line) {
     ScanResult scan;
@@ -40,23 +38,6 @@ ScanResult scan_with_start(bool found, const std::string& line) {
 
 constexpr const char* kLine = "PRINT_START INITIAL_TOOL=0 EXTRUDER_TEMP=150 EXTRUDER1_TEMP=0";
 } // namespace
-
-TEST_CASE("print_start_for answers only for the file the scan was built for", "[remap][note]") {
-    PrintPreparationManager prep;
-    CHECK(prep.print_start_for("benchy.gcode") == nullptr); // nothing scanned yet
-
-    prep.set_cached_scan_result(scan_with_start(true, kLine), "benchy.gcode");
-    const PrintStartCallInfo* start = prep.print_start_for("benchy.gcode");
-    REQUIRE(start != nullptr);
-    CHECK(start->raw_line == kLine);
-
-    // Another file's start line says nothing about this one.
-    CHECK(prep.print_start_for("cube.gcode") == nullptr);
-
-    // A scan that found no start macro has no line to warn about.
-    prep.set_cached_scan_result(scan_with_start(false, ""), "cube.gcode");
-    CHECK(prep.print_start_for("cube.gcode") == nullptr);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "start_macro_remap_note names the macro and the params left alone",

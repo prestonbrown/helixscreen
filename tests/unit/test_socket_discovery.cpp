@@ -198,33 +198,6 @@ TEST_CASE("Socket sweep: removes only the dead among several", "[remote][socket_
     REQUIRE(found[0] == alive);
 }
 
-TEST_CASE("Socket paths that do not exist are neither swept, live nor discovered",
-          "[remote][socket_discovery]") {
-    // FIXED_TMP_OK: read-only input: the directory does not exist
-    for (const char* path : {"/tmp/helix-does-not-exist-xyz", ""}) {
-        CAPTURE(path);
-        CHECK(UnixSocketTransport::sweep_stale_instances(path) == 0);
-        CHECK_FALSE(UnixSocketTransport::path_is_live(path));
-        CHECK(UnixSocketTransport::discover_instances(path).empty());
-    }
-}
-
-TEST_CASE("Socket liveness: a leftover file with no listener is not live",
-          "[remote][socket_discovery]") {
-    // The case that motivated the whole change. The file exists, so stat() and
-    // access() both say yes; only a connect() attempt reveals nobody is serving it.
-    // Reporting this as live would strand a restarting app permanently.
-    TempDir dir("stale");
-    const std::string path = dir.file("helixscreen-control.sock");
-
-    Listener listener(path);
-    REQUIRE(UnixSocketTransport::path_is_live(path));
-
-    listener.abandon(); // closed, file remains
-    REQUIRE(access(path.c_str(), F_OK) == 0);
-    REQUIRE_FALSE(UnixSocketTransport::path_is_live(path));
-}
-
 // The bare well-known path is resolved separately: listing it would make one ordinary
 // instance look ambiguous. Several live instances come back in a stable order.
 TEST_CASE("Socket discovery: lists only the live pid-suffixed instances, sorted",

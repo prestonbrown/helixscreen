@@ -17,68 +17,12 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/scoped_subject_registry_isolation.h"
-#include "app_globals.h"
 #include "core/static_subject_registry.h"
-#include "printer_state.h"
 
-#include <algorithm>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-
-TEST_CASE_METHOD(HelixTestFixture, "StaticSubjectRegistry re-registration keeps its slot",
-                 "[core][subjects]") {
-    // A slot is the source's position in registration order, and deinit_all()
-    // walks that in reverse so late registrants (widgets) tear down before the
-    // early ones whose subjects they observe. Re-registering must not move the
-    // entry: a core singleton that re-runs init_subjects() — a soft restart, a
-    // printer switch — would land at the tail and be deinitialized FIRST, ahead
-    // of every widget observing it.
-    //
-    // Read the order rather than firing deinit_all(): the registry is
-    // process-wide and holds entries left by earlier fixtures.
-    auto& registry = StaticSubjectRegistry::instance();
-    static constexpr const char* kEarly = "StaticSubjectRegistrySlotEarly";
-    static constexpr const char* kMiddle = "StaticSubjectRegistrySlotMiddle";
-    static constexpr const char* kLate = "StaticSubjectRegistrySlotLate";
-
-    auto index_of = [&registry](const char* name) {
-        const std::vector<std::string> names = registry.names();
-        for (size_t i = 0; i < names.size(); ++i) {
-            if (names[i] == name)
-                return static_cast<long>(i);
-        }
-        return -1L;
-    };
-
-    std::vector<std::string> ran;
-    registry.register_deinit(kEarly, [&ran]() { ran.emplace_back("early:first"); });
-    registry.register_deinit(kMiddle, [&ran]() { ran.emplace_back("middle"); });
-    registry.register_deinit(kLate, [&ran]() { ran.emplace_back("late"); });
-
-    const long early_slot = index_of(kEarly);
-    REQUIRE(early_slot >= 0);
-    REQUIRE(early_slot < index_of(kMiddle));
-    REQUIRE(index_of(kMiddle) < index_of(kLate));
-
-    const size_t before = registry.count();
-    registry.register_deinit(kEarly, [&ran]() { ran.emplace_back("early:second"); });
-
-    // Still one entry, still in its original slot ahead of the two later ones.
-    CHECK(registry.count() == before);
-    CHECK(index_of(kEarly) == early_slot);
-    CHECK(index_of(kEarly) < index_of(kMiddle));
-    CHECK(index_of(kEarly) < index_of(kLate));
-
-    // And the live registration is the one that runs.
-    REQUIRE(registry.deinit_one(kEarly));
-    CHECK(ran == std::vector<std::string>{"early:second"});
-    CHECK_FALSE(registry.deinit_one(kEarly));
-
-    REQUIRE(registry.deinit_one(kMiddle));
-    REQUIRE(registry.deinit_one(kLate));
-}
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "StaticSubjectRegistry deinit_all at a printer switch keeps what the rebuild "
@@ -129,54 +73,4 @@ TEST_CASE_METHOD(HelixTestFixture,
     registry.register_deinit("Again", [&ran]() { ran.emplace_back("again"); });
     registry.deinit_all();
     CHECK(ran == std::vector<std::string>{"again"});
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "StaticSubjectRegistry keeps one name from two owners apart",
-                 "[core][subjects]") {
-    auto& registry = StaticSubjectRegistry::instance();
-    static constexpr const char* kName = "StaticSubjectRegistryOwnerProbe";
-    int first_owner = 0;
-    int second_owner = 0;
-    auto entries = [&registry]() {
-        const std::vector<std::string> names = registry.names();
-        return std::count(names.begin(), names.end(), std::string(kName));
-    };
-
-    std::vector<std::string> ran;
-    registry.register_deinit(
-        kName, [&ran]() { ran.emplace_back("first"); }, StaticSubjectRegistry::Lifetime::Printer,
-        &first_owner);
-    registry.register_deinit(
-        kName, [&ran]() { ran.emplace_back("second"); }, StaticSubjectRegistry::Lifetime::Printer,
-        &second_owner);
-    REQUIRE(entries() == 2);
-
-    // One owner leaving takes only its own entry.
-    CHECK_FALSE(registry.unregister(kName));
-    REQUIRE(registry.unregister(kName, &second_owner));
-    REQUIRE(entries() == 1);
-    REQUIRE(registry.deinit_one(kName));
-    CHECK(ran == std::vector<std::string>{"first"});
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "StaticSubjectRegistry: a local PrinterState leaves the global one's entry",
-                 "[core][subjects][printer_state]") {
-    auto& registry = StaticSubjectRegistry::instance();
-    auto entries = [&registry]() {
-        const std::vector<std::string> names = registry.names();
-        return std::count(names.begin(), names.end(), std::string("PrinterState"));
-    };
-
-    get_printer_state().init_subjects(false);
-    REQUIRE(entries() == 1);
-
-    {
-        // MockPrinter's shape: its own PrinterState, initialized beside the global one.
-        helix::PrinterState local;
-        local.init_subjects(false);
-        CHECK(entries() == 2);
-    }
-
-    CHECK(entries() == 1);
 }

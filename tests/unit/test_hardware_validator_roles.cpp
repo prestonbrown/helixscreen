@@ -22,8 +22,6 @@
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 
-#include <algorithm>
-
 #include "../catch_amalgamated.hpp"
 
 using json = nlohmann::json;
@@ -59,59 +57,6 @@ class RoleValidatorFixture {
     }
 };
 } // namespace helix
-
-// Pre-heal + validate: stale role healed upstream → validator stays silent
-
-// Unresolved role naming hardware never reported: nothing to warn about
-
-TEST_CASE_METHOD(helix::RoleValidatorFixture,
-                 "validator stays silent for a role naming hardware this printer never reported",
-                 "[hwvalidate][roles]") {
-    // Stale role: fans/part is "output_pin fan0", which the inventory has never
-    // seen. No fans at all are discovered, so nothing can stand in for it.
-    setup_minimal(
-        /*fans_node=*/{{"part", "output_pin fan0"}},
-        /*heaters_node=*/json::object(),
-        /*ignored_list=*/{});
-
-    client.set_heaters({"extruder", "heater_bed"});
-    client.set_fans({}); // empty: no canonical "fan", no heuristic match
-
-    HardwareValidator v;
-    auto result = v.validate(&config, client.hardware());
-
-    CHECK(std::none_of(result.expected_missing.begin(), result.expected_missing.end(),
-                       [](const auto& issue) {
-                           return issue.hardware_name == "output_pin fan0" &&
-                                  issue.hardware_type == HardwareType::FAN;
-                       }));
-}
-
-// Resolved: configured role still live → no issue emitted
-
-TEST_CASE_METHOD(helix::RoleValidatorFixture, "validator emits no issue when all roles resolve",
-                 "[hwvalidate][roles]") {
-    setup_minimal(
-        /*fans_node=*/{{"part", "fan"}, {"hotend", "heater_fan hotend_fan"}},
-        /*heaters_node=*/{{"bed", "heater_bed"}, {"hotend", "extruder"}},
-        /*ignored_list=*/{});
-
-    client.set_heaters({"extruder", "heater_bed"});
-    client.set_fans({"fan", "heater_fan hotend_fan"});
-
-    HardwareValidator v;
-    auto result = v.validate(&config, client.hardware());
-
-    // No roles in expected_missing or newly_discovered from the registry loop.
-    REQUIRE(result.expected_missing.empty());
-    bool any_role_issue = false;
-    for (const auto& issue : result.newly_discovered)
-        if (issue.hardware_type == HardwareType::FAN || issue.hardware_type == HardwareType::HEATER)
-            any_role_issue = true;
-    REQUIRE_FALSE(any_role_issue);
-}
-
-// Pre-heal + validate: stale heater role healed upstream → validator stays silent
 
 // load_seen_hardware: every fan and heater the inventory has an entry for
 

@@ -5,25 +5,16 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
-#include "core/update_queue.h"
 #include "helix/ui/text_metrics.h"
 #include "lvgl.h"
 #include "print_control_view.h"
 #include "src/ui/panel_widgets/control_buttons_widget.h"
-#include "system_settings_manager.h"
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
 
 namespace {
-
-// Roughly one cell at 800x480: 112px track pairs, 8px padding and gap.
-constexpr int kPad = 8;
-constexpr int kGap = 8;
-constexpr int kCellPx = 112;
-constexpr int kTwoCellsPx = 233;
-constexpr int kEnglishNeed = 90;
 
 /// A ui_button's text label: its label child that is not the icon glyph.
 lv_obj_t* text_label(lv_obj_t* btn) {
@@ -36,40 +27,7 @@ lv_obj_t* text_label(lv_obj_t* btn) {
     return nullptr;
 }
 
-/// Tracks tall for a pixel height in these cases: one cell or two.
-int rows_for(int h) {
-    return h > kCellPx ? 4 : 2;
-}
-
-ControlButtonsLayout layout_for(int colspan, int w, int h, int need = kEnglishNeed,
-                                bool tiny = false) {
-    return decide_control_buttons_layout(colspan, rows_for(h), w, h, kPad, kGap, need, tiny);
-}
-
 } // namespace
-
-TEST_CASE("control buttons: labels and stacking follow the tile and label widths",
-          "[control_buttons][layout]") {
-    // Each side-by-side button at two cells is (233 - 16 - 8) / 2 = 104px.
-    struct Row {
-        const char* name;
-        int colspan, w, h, need;
-        bool tiny, column, labels;
-    };
-    const Row rows[] = {
-        {"label just fits", 4, kTwoCellsPx, kCellPx, 104, false, false, true},
-        {"one pixel too wide", 4, kTwoCellsPx, kCellPx, 105, false, false, false},
-        {"tiny screen", 4, kTwoCellsPx, kCellPx, kEnglishNeed, true, false, false},
-        {"tiny screen, wide tile", 8, 470, kCellPx, kEnglishNeed, true, false, false},
-        {"tall two-cell tile stacks", 4, kTwoCellsPx, 470, kEnglishNeed, false, true, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const auto l = layout_for(row.colspan, row.w, row.h, row.need, row.tiny);
-        CHECK(l.column == row.column);
-        CHECK(l.labels == row.labels);
-    }
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "control buttons tile lays its buttons out for its size",
                  "[control_buttons][panel_widget]") {

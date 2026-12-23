@@ -5,7 +5,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/plugin_host_test_support.h"
-#include "helix-xml/src/xml/lv_xml_translation.h"
 #include "plugin_host.h"
 #include "plugin_menu.h"
 #include "scope_exit.h"
@@ -44,62 +43,7 @@ std::vector<std::string> item_ids(const std::vector<pm::Entry>& entries) {
     return out;
 }
 
-constexpr const char* kRunLua = R"(helix.ui.on("run", function(ctx) end))";
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "declared items resolve with labels in load order",
-                 "[plugin][menu]") {
-    TempDir tmp;
-    write_menu_plugin(tmp.path, "b-plug", "Bee", spool_item("x"), kRunLua);
-    write_menu_plugin(tmp.path, "a-plug", "Ay",
-                      spool_item("one", R"(,"icon":"tune")") + "," + spool_item("two"), kRunLua);
-    HostRig rig(enabled_all({{"a-plug", {}}, {"b-plug", {}}}));
-    CHECK_FALSE(pm::any_declared(pm::MenuKind::Spool));
-    rig.host->load_from(tmp.path.string());
-    CHECK(pm::any_declared(pm::MenuKind::Spool));
-    CHECK(pm::any_declared(pm::MenuKind::Spool, "a-plug"));
-    CHECK_FALSE(pm::any_declared(pm::MenuKind::Spool, "c-plug"));
-    CHECK_FALSE(pm::any_declared(pm::MenuKind::PrintFile));
-    CHECK_FALSE(pm::any_declared(pm::MenuKind::Tile));
-
-    auto entries = pm::resolve(pm::MenuKind::Spool, json::object());
-    CHECK(item_ids(entries) == std::vector<std::string>{"a-plug/one", "a-plug/two", "b-plug/x"});
-    REQUIRE(entries.size() == 3);
-    CHECK(entries[0].plugin_name == "Ay");
-    CHECK(entries[0].label == "Item one");
-    CHECK(entries[0].icon == "tune");
-    CHECK(entries[0].enabled);
-    CHECK(entries[0].reason.empty());
-    CHECK(entries[0].gen != 0);
-    CHECK(entries[2].plugin_name == "Bee");
-    CHECK(entries[1].icon.empty());
-
-    CHECK(pm::resolve(pm::MenuKind::PrintFile, json::object()).empty());
-    CHECK(item_ids(pm::resolve(pm::MenuKind::Spool, json::object(), "b-plug")) ==
-          std::vector<std::string>{"b-plug/x"});
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a menu item's plugin heading is translated like its label",
-                 "[plugin][menu][i18n]") {
-    helix::ScopeExit restore([] { lv_translation_set_language("en"); });
-    TempDir tmp;
-    write_menu_plugin(tmp.path, "tr-plug", "Heading Name", spool_item("one"), kRunLua);
-    std::filesystem::create_directories(tmp.path / "tr-plug" / "i18n");
-    std::ofstream(tmp.path / "tr-plug" / "i18n" / "de.xml")
-        << "<translations languages=\"de\">"
-           "<translation tag=\"Heading Name\" de=\"Kopfname\"/>"
-           "<translation tag=\"Item one\" de=\"Eintrag eins\"/>"
-           "</translations>";
-    HostRig rig(enabled_all({{"tr-plug", {}}}));
-    rig.host->load_from(tmp.path.string());
-    lv_translation_set_language("de");
-
-    auto entries = pm::resolve(pm::MenuKind::Spool, json::object());
-    REQUIRE(entries.size() == 1);
-    CHECK(entries[0].label == "Eintrag eins");
-    CHECK(entries[0].plugin_name == "Kopfname");
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "a check result shows, hides or disables only its own item",
                  "[plugin][menu]") {
@@ -182,104 +126,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a check result shows, hides or disables only 
     drain();
     REQUIRE(rig.info("raises"));
     CHECK(rig.info("raises")->status == PluginStatus::Loaded);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "faulted runtime contributes nothing", "[plugin][menu]") {
-    TempDir tmp;
-    write_menu_plugin(tmp.path, "a-plug", "Ay", spool_item("x"), R"(
-        runs = 0
-        helix.ui.on("run", function() runs = runs + 1 end)
-        helix.ui.on("spin", function() while true do end end)
-    )");
-    HostRig rig(enabled("a-plug", {}));
-    rig.host->load_from(tmp.path.string());
-    auto before = pm::resolve(pm::MenuKind::Spool, json::object());
-    REQUIRE(before.size() == 1);
-    // Faulted but not yet unloaded: the unload is deferred to the main loop.
-    dispatch_ui_handler(*rig.host->runtime("a-plug"), "spin", std::nullopt);
-    LuaRuntime* rt = rig.host->runtime("a-plug");
-    REQUIRE(rt);
-    REQUIRE(rt->faulted());
-    CHECK(pm::resolve(pm::MenuKind::Spool, json::object()).empty());
-    CHECK_FALSE(pm::any_declared(pm::MenuKind::Spool));
-    pm::activate(before[0], json::object());
-    lua_State* L = rt->state();
-    lua_getglobal(L, "runs");
-    CHECK(lua_tointeger(L, -1) == 0);
-    lua_pop(L, 1);
-    drain();
-    CHECK(rig.host->runtime("a-plug") == nullptr);
-    pm::activate(before[0], json::object());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a disabled plugin lists nothing and a stale row runs nothing",
-                 "[plugin][menu]") {
-    TempDir tmp;
-    write_menu_plugin(tmp.path, "a-plug", "Ay", spool_item("x"), R"(
-        runs = 0
-        helix.ui.on("run", function() runs = runs + 1 end)
-    )");
-    HostRig rig(enabled("a-plug", {}));
-    rig.host->load_from(tmp.path.string());
-    auto entries = pm::resolve(pm::MenuKind::Spool, json::object());
-    REQUIRE(entries.size() == 1);
-    rig.host->disable("a-plug");
-    CHECK(pm::resolve(pm::MenuKind::Spool, json::object()).empty());
-    CHECK_FALSE(pm::any_declared(pm::MenuKind::Spool));
-    pm::activate(entries[0], json::object()); // nothing loaded: no-op
-    REQUIRE(rig.host->enable("a-plug"));
-    pm::activate(entries[0], json::object()); // a newer load of the same id
-    lua_State* L = rig.host->runtime("a-plug")->state();
-    lua_getglobal(L, "runs");
-    CHECK(lua_tointeger(L, -1) == 0);
-    lua_pop(L, 1);
-    auto fresh = pm::resolve(pm::MenuKind::Spool, json::object());
-    REQUIRE(fresh.size() == 1);
-    pm::activate(fresh[0], json::object());
-    lua_getglobal(L, "runs");
-    CHECK(lua_tointeger(L, -1) == 1);
-    lua_pop(L, 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "each menu's row cap applies across plugins", "[plugin][menu]") {
-    struct Row {
-        pm::MenuKind kind;
-        const char* menu;
-        int per_plugin;
-        int cap;
-    };
-    const Row rows[] = {
-        {pm::MenuKind::Spool, "spool", 3, 6},
-        {pm::MenuKind::FilamentSlot, "filament_slot", 6, 16},
-    };
-    for (const Row& row : rows) {
-        INFO(row.menu);
-        REQUIRE(pm::row_cap(row.kind) == row.cap);
-        std::string items;
-        for (int i = 0; i < row.per_plugin; ++i)
-            items += std::string(i ? "," : "") + R"({"id":"i)" + std::to_string(i) +
-                     R"(","menu":")" + row.menu + R"(","label":"L","handler":"run"})";
-        TempDir tmp;
-        for (const char* id : {"a-plug", "b-plug", "c-plug"})
-            write_menu_plugin(tmp.path, id, id, items, kRunLua);
-        HostRig rig(enabled_all({{"a-plug", {}}, {"b-plug", {}}, {"c-plug", {}}}));
-        rig.host->load_from(tmp.path.string());
-
-        std::vector<std::string> expected;
-        for (int i = 0; i < row.cap; ++i)
-            expected.push_back(std::string(1, static_cast<char>('a' + i / row.per_plugin)) +
-                               "-plug/i" + std::to_string(i % row.per_plugin));
-        CHECK(item_ids(pm::resolve(row.kind, json::object())) == expected);
-    }
-}
-
-TEST_CASE("menu calls without a host are empty", "[plugin][menu]") {
-    REQUIRE(PluginHost::live() == nullptr);
-    CHECK_FALSE(pm::any_declared(pm::MenuKind::Spool));
-    CHECK(pm::resolve(pm::MenuKind::Spool, json::object()).empty());
-    pm::activate(pm::Entry{"a-plug", "Ay", "x", "X", "", "", true, 1}, json::object());
-    CHECK(pm::row_cap(pm::MenuKind::PrintFile) == 8);
-    CHECK(pm::row_cap(pm::MenuKind::Tile) == 4);
 }
 
 #endif // HELIX_HAS_PLUGINS

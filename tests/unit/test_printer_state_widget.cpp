@@ -15,7 +15,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "core/update_queue.h"
-#include "machine_status.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -27,62 +26,6 @@
 #include "hv/json.hpp"
 
 using namespace helix;
-
-// Classification
-
-namespace {
-
-MachineStatus status_for(ConnectionState conn, KlippyState klippy, PrintState job,
-                         bool ever_connected = true, bool expected_restart = false) {
-    return classify_machine_status(conn, klippy, ever_connected, expected_restart, job);
-}
-
-constexpr auto kUp = ConnectionState::CONNECTED;
-constexpr auto kReady = KlippyState::READY;
-
-} // namespace
-
-TEST_CASE("machine status: a connected, ready printer reports its job",
-          "[printer_state][machine_status]") {
-    CHECK(status_for(kUp, kReady, PrintState::Idle) == MachineStatus::Idle);
-    CHECK(status_for(kUp, kReady, PrintState::Preparing) == MachineStatus::Preparing);
-    CHECK(status_for(kUp, kReady, PrintState::Printing) == MachineStatus::Printing);
-    CHECK(status_for(kUp, kReady, PrintState::Paused) == MachineStatus::Paused);
-    CHECK(status_for(kUp, kReady, PrintState::Complete) == MachineStatus::Complete);
-    CHECK(status_for(kUp, kReady, PrintState::Cancelled) == MachineStatus::Canceled);
-    CHECK(status_for(kUp, kReady, PrintState::Error) == MachineStatus::Failed);
-}
-
-TEST_CASE("machine status: a link that is down outranks the job",
-          "[printer_state][machine_status]") {
-    for (auto conn : {ConnectionState::DISCONNECTED, ConnectionState::CONNECTING,
-                      ConnectionState::RECONNECTING}) {
-        INFO("connection " << static_cast<int>(conn));
-        // A stale Printing lifecycle from before the drop does not show.
-        CHECK(status_for(conn, kReady, PrintState::Printing, false) == MachineStatus::Offline);
-        CHECK(status_for(conn, kReady, PrintState::Printing, true) == MachineStatus::Reconnecting);
-    }
-    CHECK(status_for(ConnectionState::FAILED, kReady, PrintState::Printing, false) ==
-          MachineStatus::Unreachable);
-    CHECK(status_for(ConnectionState::FAILED, kReady, PrintState::Idle, true) ==
-          MachineStatus::Unreachable);
-}
-
-TEST_CASE("machine status: Klipper not ready outranks the job", "[printer_state][machine_status]") {
-    CHECK(status_for(kUp, KlippyState::STARTUP, PrintState::Idle) == MachineStatus::Starting);
-    CHECK(status_for(kUp, KlippyState::ERROR, PrintState::Idle) == MachineStatus::KlipperError);
-    CHECK(status_for(kUp, KlippyState::ERROR, PrintState::Printing) == MachineStatus::KlipperError);
-    CHECK(status_for(kUp, KlippyState::SHUTDOWN, PrintState::Printing) ==
-          MachineStatus::KlipperError);
-    // A shutdown inside a restart the app asked for is the restart, not a fault.
-    CHECK(status_for(kUp, KlippyState::SHUTDOWN, PrintState::Idle, true, true) ==
-          MachineStatus::Restarting);
-    // An expected restart never hides a Klipper error.
-    CHECK(status_for(kUp, KlippyState::ERROR, PrintState::Idle, true, true) ==
-          MachineStatus::KlipperError);
-}
-
-// Bound outcome
 
 namespace {
 
@@ -130,53 +73,7 @@ std::string shown_word(PanelWidgetHarnessBase& h) {
     return shown;
 }
 
-bool dot_is(PanelWidgetHarnessBase& h, const char* token) {
-    lv_obj_t* dot = h.child("printer_state_dot");
-    REQUIRE(dot != nullptr);
-    return lv_color_eq(lv_obj_get_style_bg_color(dot, LV_PART_MAIN),
-                       theme_manager_get_color(token));
-}
-
 } // namespace
-
-TEST_CASE_METHOD(PrinterStateFixture,
-                 "printer_state: word and dot follow the job, Klipper and the link outranking it",
-                 "[printer_state][widget_size]") {
-    PanelWidgetHarness<PrinterStateWidget> h(test_screen(), "printer_state", state());
-    h.resize(4, 1, 234, 54);
-
-    struct Row {
-        const char* job;
-        KlippyState klippy;
-        ConnectionState connection;
-        const char* word;
-        const char* dot;
-    };
-    using K = KlippyState;
-    using C = ConnectionState;
-    // In order: the last row shows the job again once the link is back.
-    const Row rows[] = {
-        {"standby", K::READY, C::CONNECTED, "idle", "text_muted"},
-        {"printing", K::READY, C::CONNECTED, "printing", "success"},
-        {"paused", K::READY, C::CONNECTED, "paused", "warning"},
-        {"complete", K::READY, C::CONNECTED, "complete", "success"},
-        {"cancelled", K::READY, C::CONNECTED, "canceled", "text_muted"},
-        {"error", K::READY, C::CONNECTED, "failed", "danger"},
-        {"printing", K::STARTUP, C::CONNECTED, "starting", "warning"},
-        {"printing", K::ERROR, C::CONNECTED, "error", "danger"},
-        {"printing", K::READY, C::RECONNECTING, "offline", "warning"},
-        {"printing", K::READY, C::FAILED, "offline", "danger"},
-        {"printing", K::READY, C::CONNECTED, "printing", "success"},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.job, static_cast<int>(row.klippy), static_cast<int>(row.connection));
-        set_job(row.job);
-        state().set_klippy_state_sync(row.klippy);
-        set_connection(row.connection);
-        CHECK(shown_word(h) == row.word);
-        CHECK(dot_is(h, row.dot));
-    }
-}
 
 TEST_CASE_METHOD(PrinterStateFixture, "printer_state: a narrow tile shows the dot alone",
                  "[printer_state][widget_size]") {

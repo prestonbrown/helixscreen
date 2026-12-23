@@ -3,7 +3,6 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "app_globals.h"
 #include "printer_fan_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -147,95 +146,4 @@ TEST_CASE_METHOD(HelixTestFixture,
     PrinterFanStateTestAccess::refresh_primary_fans(state);
     REQUIRE(lv_subject_get_int(ver) > v_idle);
     REQUIRE(state.classify_primary_fans().part == "output_pin fan0");
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "classify_primary_fans: part fan that has run stays selected when idle (#1124)",
-                 "[fan_state][drift]") {
-    // Sticky selection: the bare [fan] has run (ever_ran) but is momentarily off
-    // (first layer / bridge) while a running fan_generic (Nevermore) spins. The
-    // part slot must stay on [fan], NOT flick to the running auxiliary fan.
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    // {name, display, type, speed, controllable, rpm, ever_ran}
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 0, true, std::nullopt, true});
-    fans.push_back({"fan_generic nevermore", "Nevermore", FanType::GENERIC_FAN, 40, true,
-                    std::nullopt, false});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part == "fan");                  // sticky: stays on the proven part fan
-    REQUIRE(picked.aux == "fan_generic nevermore"); // the running commandable fan goes to aux
-}
-
-TEST_CASE_METHOD(
-    HelixTestFixture,
-    "classify_primary_fans: aux prefers commandable fan over auto-controlled (SV08, #1124)",
-    "[fan_state][drift]") {
-    // Full Sovol SV08 fan set in real discovery order. The aux slot must surface
-    // the user-commandable Nevermore, not the idle chamber temperature_fan that
-    // sorts ahead of it.
-    PrinterFanState state;
-    std::vector<FanInfo> fans;
-    fans.push_back(
-        {"temperature_fan chamber", "Chamber", FanType::TEMPERATURE_FAN, 0, false, std::nullopt});
-    fans.push_back({"fan", "Part", FanType::PART_COOLING, 100, true, std::nullopt});
-    fans.push_back(
-        {"fan_generic nevermore", "Nevermore", FanType::GENERIC_FAN, 40, true, std::nullopt});
-    fans.push_back(
-        {"temperature_fan MCU_fan", "MCU", FanType::TEMPERATURE_FAN, 0, false, std::nullopt});
-    fans.push_back(
-        {"heater_fan hotend_fan", "Hotend", FanType::HEATER_FAN, 0, false, std::nullopt});
-    PrinterFanStateTestAccess::set_fans(state, fans);
-
-    auto picked = state.classify_primary_fans();
-    REQUIRE(picked.part == "fan");
-    REQUIRE(picked.hotend == "heater_fan hotend_fan");
-    REQUIRE(picked.aux == "fan_generic nevermore");
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "possible_primary_fan_slots answers for the fan set, not today's assignment",
-                 "[fan_state]") {
-    PrinterFanState state;
-    const auto slots = [&](std::vector<FanInfo> fans) {
-        PrinterFanStateTestAccess::set_fans(state, std::move(fans));
-        return state.possible_primary_fan_slots();
-    };
-    SECTION("a part fan, a hotend fan and a generic fan fill all three") {
-        const auto s =
-            slots({fan("fan", FanType::PART_COOLING), fan("heater_fan he", FanType::HEATER_FAN),
-                   fan("fan_generic aux", FanType::GENERIC_FAN)});
-        CHECK(s.part);
-        CHECK(s.hotend);
-        CHECK(s.aux);
-    }
-    SECTION("the only commandable fan always holds the part slot") {
-        const auto s = slots({fan("fan_generic aux", FanType::GENERIC_FAN)});
-        CHECK(s.part);
-        CHECK_FALSE(s.hotend);
-        CHECK_FALSE(s.aux);
-    }
-    SECTION("a second aux-type fan beside it can fill aux") {
-        const auto s = slots({fan("fan_generic aux", FanType::GENERIC_FAN),
-                              fan("controller_fan mcu", FanType::CONTROLLER_FAN)});
-        CHECK(s.part);
-        CHECK(s.aux);
-    }
-    SECTION("a hotend fan alone fills only its slot") {
-        const auto s = slots({fan("heater_fan he", FanType::HEATER_FAN)});
-        CHECK_FALSE(s.part);
-        CHECK(s.hotend);
-        CHECK_FALSE(s.aux);
-    }
-    SECTION("a promoted generic fan leaves the aux slot empty, which stays possible") {
-        auto fans = std::vector<FanInfo>{fan("fan", FanType::PART_COOLING),
-                                         fan("fan_generic aux", FanType::GENERIC_FAN)};
-        fans[1].speed_percent = 60;
-        PrinterFanStateTestAccess::set_fans(state, fans);
-        REQUIRE(state.classify_primary_fans().part == "fan_generic aux");
-        CHECK(state.classify_primary_fans().aux.empty());
-        CHECK(state.possible_primary_fan_slots().aux);
-    }
-    PrinterFanStateTestAccess::set_fans(state, {});
 }

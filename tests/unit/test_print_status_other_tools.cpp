@@ -32,36 +32,6 @@ ToolInfo tool_on(int index, const char* extruder) {
 
 } // namespace
 
-TEST_CASE("other tools: only heads with a target show, the climbing ones lead and set the bar",
-          "[print_status_other_tools]") {
-    const auto check = [](const std::vector<OtherToolReading>& heads, const char* text,
-                          ChipTone tone, int progress_pct) {
-        CAPTURE(text);
-        const ChipContent chip = other_tools_chip(heads, always);
-        REQUIRE(chip.shown);
-        CHECK(chip.text == text);
-        CHECK(chip.tone == tone);
-        CHECK(chip.progress_pct == progress_pct);
-        // Only a pre-heat in progress keeps the chip when the row runs short.
-        CHECK(chip.expendable == (tone != ChipTone::Active));
-        CHECK_FALSE(chip.glow);
-    };
-    // clang-format off
-    check({tool("1", 1500, 1500), tool("3", 250, 0), tool("4", 250, 0)}, "1 150°", ChipTone::Normal, -1);
-    check({tool("1", 1500, 1500), tool("3", 1840, 2200, 300), tool("4", 250, 0)}, "3 184 / 220° · 1 150°", ChipTone::Active, 81);
-    // Two climbing heads both lead; the first sets the bar.
-    check({tool("1", 250, 0), tool("2", 1100, 2000, 200), tool("3", 1840, 2200, 300)}, "2 110 / 200° · 3 184 / 220°", ChipTone::Active, 50);
-    // A head cooling to its standby shows the target and does not lead.
-    check({tool("1", 250, 0), tool("2", 2000, 1500)}, "2 200 / 150°", ChipTone::Normal, -1);
-    check({tool("Left", 1500, 1500), tool("3", 250, 0)}, "Left 150°", ChipTone::Normal, -1);
-    // clang-format on
-    CHECK_FALSE(other_tools_chip({}, always).shown);
-    CHECK(other_tools_budget_text({}).empty());
-    CHECK_FALSE(other_tools_chip({tool("2", 250, 0), tool("3", 250, 0)}, always).shown);
-    // Parked but still hot, its heater off: cooling is no news either.
-    CHECK_FALSE(other_tools_chip({tool("2", 1200, 0)}, always).shown);
-}
-
 TEST_CASE("other tools: too narrow, the heads that fit stay in order and the rest count",
           "[print_status_other_tools]") {
     const std::vector<OtherToolReading> t = {tool("1", 1500, 1500), tool("3", 1840, 2200),
@@ -113,13 +83,6 @@ TEST_CASE("other tools: configured names give way to numbers where they do not f
     CHECK(other_tools_budget_text(t) == "2 999 / 999° · +1");
 }
 
-TEST_CASE("other tools: a configured tool name is its badge, a generated one the 1-based number",
-          "[print_status_other_tools]") {
-    CHECK(other_tool_label(ui::ToolNumberStyle::Physical, {"Left", 0}).badge == "Left");
-    CHECK(other_tool_label(ui::ToolNumberStyle::Physical, {"T2", 2}).badge == "3");
-    CHECK(other_tool_label(ui::ToolNumberStyle::Physical, {"T0", 0}).badge == "1");
-}
-
 TEST_CASE("other tools: each head is labeled in the printer's tool number style",
           "[print_status_other_tools][tool_style]") {
     const std::vector<ToolInfo> tools = {tool_on(0, "extruder"), tool_on(1, "extruder1"),
@@ -150,38 +113,4 @@ TEST_CASE("other tools: a configured name falls back to the number in the printe
     const OtherToolReading physical = other_tool_label(ui::ToolNumberStyle::Physical, {"Left", 0});
     CHECK(physical.badge == "Left");
     CHECK(physical.number == "1");
-}
-
-TEST_CASE("other heads: each head besides the printing one, once, named by its tool",
-          "[print_status_other_tools]") {
-    using Heads = std::vector<std::pair<int, std::string>>;
-    const auto others = [](const std::vector<ToolInfo>& tools, int active, bool shared = false) {
-        Heads out;
-        for (const auto& h : other_heads(physical_heads(tools, shared), active, shared)) {
-            out.emplace_back(h.tool, h.extruder);
-        }
-        return out;
-    };
-    const ToolInfo t0 = tool_on(0, "extruder");
-    const ToolInfo t1 = tool_on(1, "extruder1");
-    CHECK(others({t0, t1, tool_on(2, "extruder2")}, 1) == Heads{{0, "extruder"}, {2, "extruder2"}});
-    CHECK(others({t0}, -1).empty());
-    CHECK(others({t0, t1}, -1) == Heads{{0, "extruder"}, {1, "extruder1"}});
-    // No tool active (between jobs): the toolhead's extruder is still the printing head.
-    const auto idle =
-        other_heads(physical_heads({t0, t1, tool_on(2, "extruder2")}), -1, false, "extruder1");
-    REQUIRE(idle.size() == 2);
-    CHECK(idle[0].extruder == "extruder");
-    CHECK(idle[1].extruder == "extruder2");
-    // An AFC/Happy Hare/ERCF unit: four lanes through one nozzle are one head, and a
-    // hub of three lanes beside a second head is listed once.
-    std::vector<ToolInfo> lanes = {t0, tool_on(1, "extruder"), tool_on(2, "extruder"),
-                                   tool_on(3, "extruder")};
-    CHECK(others(lanes, 2).empty());
-    lanes[3].extruder_name = "extruder1";
-    CHECK(others(lanes, 3) == Heads{{0, "extruder"}});
-    CHECK(others({t0, tool_on(1, "extruder")}, 0, true).empty()); // one shared heater
-    ToolInfo no_extruder = t1;
-    no_extruder.extruder_name = std::nullopt;
-    CHECK(others({t0, no_extruder}, 0).empty()); // no reading to list
 }

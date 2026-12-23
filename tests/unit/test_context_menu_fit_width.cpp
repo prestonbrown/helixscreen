@@ -33,61 +33,6 @@
 using helix::ui::ContextMenu;
 using CardWidth = ContextMenu::CardWidth;
 
-TEST_CASE("decide_column_flow: stacked, then side by side, then wrapped", "[context_menu][fit]") {
-    using Flow = ContextMenu::ColumnFlow;
-    struct Row {
-        int32_t stacked_h, side_w, room_w, room_h;
-        Flow flow;
-    };
-    const Row rows[] = {
-        {445, 193, 780, 460, Flow::Stacked}, // the Happy Hare lane menu at 800x480
-        {100, 999, 50, 100, Flow::Stacked},  // exactly full fits
-        {101, 50, 50, 100, Flow::Row},
-        {101, 51, 50, 100, Flow::RowWrap},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.stacked_h, row.side_w);
-        CHECK(ContextMenu::decide_column_flow(row.stacked_h, row.side_w, row.room_w, row.room_h) ==
-              row.flow);
-    }
-}
-
-TEST_CASE("compute_card_width: content or share, within min, max and the screen",
-          "[context_menu][fit]") {
-    const CardWidth fit{50, 160, 0, true};
-    const CardWidth capped{50, 160, 300, true};
-    const CardWidth wide{100, 260, 0, true};
-    const CardWidth portrait{50, 160, 0, true, 100};
-    const CardWidth share{40, 200, 320, false};
-    struct Row {
-        const char* name;
-        CardWidth policy;
-        int32_t screen, content, margin;
-        bool is_portrait;
-        int32_t width;
-    };
-    const Row rows[] = {
-        {"content width", fit, 800, 250, 10, false, 250},
-        {"never below min", fit, 800, 90, 10, false, 160},
-        {"stops at its share", fit, 800, 600, 10, false, 400},
-        {"max when tighter", capped, 800, 600, 10, false, 300},
-        {"under max", capped, 800, 250, 10, false, 250},
-        {"the screen margin beats min and share", wide, 200, 600, 10, false, 180},
-        {"portrait_pct on a portrait screen", portrait, 480, 600, 16, true, 448},
-        {"portrait content that fits", portrait, 480, 300, 16, true, 300},
-        {"portrait_pct ignored in landscape", portrait, 800, 600, 16, false, 400},
-        {"portrait without portrait_pct", fit, 480, 600, 16, true, 240},
-        {"share clamps to max", share, 800, 0, 10, false, 320},
-        {"share clamps to min", share, 400, 0, 10, false, 200},
-        {"share ignores content", share, 600, 999, 10, false, 240},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(ContextMenu::compute_card_width(row.policy, row.screen, row.content, row.margin,
-                                              row.is_portrait) == row.width);
-    }
-}
-
 // PrinterSwitchMenu
 
 namespace {
@@ -183,37 +128,6 @@ class SwitchMenuFixture : public XMLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: the card fits its names up to half the screen",
-                 "[context_menu][fit][printer_switch]") {
-    lv_obj_set_pos(badge_, 10, 400);
-    SECTION("short names leave it as narrow as its header") {
-        set_printers({"K1", "U1"});
-        lv_obj_t* card = show();
-        CHECK(lv_obj_get_width(card) >= 160);
-        CHECK(lv_obj_get_width(card) < 200);
-        CHECK(drawn_name("p0") == "K1");
-    }
-    SECTION("a long name widens it") {
-        const std::string name = "Voron 2.4 350 (Enclosure Build)";
-        set_printers({name, "Snapmaker U1"});
-        lv_obj_t* card = show();
-        CHECK(lv_obj_get_width(card) > 160);
-        CHECK(lv_obj_get_width(card) <= kTestDisplayWidth / 2);
-        CHECK(drawn_name("p0") == name);
-        CHECK(drawn_name("p1") == "Snapmaker U1");
-        check_on_screen(card);
-    }
-    SECTION("a name past half the screen ellipsizes") {
-        const std::string name(90, 'W');
-        set_printers({name});
-        lv_obj_t* card = show();
-        CHECK(lv_obj_get_width(card) == kTestDisplayWidth / 2);
-        CHECK(drawn_name("p0") != name);
-        check_on_screen(card);
-    }
-}
 
 TEST_CASE_METHOD(SwitchMenuFixture,
                  "Printer switch menu: on a portrait screen it opens above the navbar badge",

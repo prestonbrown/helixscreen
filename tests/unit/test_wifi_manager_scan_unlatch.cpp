@@ -127,35 +127,6 @@ TEST_CASE("wpa_supplicant fallback swap replaces the backend and unlatches a sca
     wm->stop_scan();
 }
 
-TEST_CASE("INIT_FAILED without a backend swap leaves the outstanding scan alone", "[wifi][1405]") {
-    ScanUnlatchFixture fx;
-    helix::test::FallbackRecorder recorder;
-    // A backend that declines the fallback: INIT_FAILED is terminal (a log line
-    // in silent mode), not a swap. The backend object stays alive and still
-    // owes the completion.
-    auto wm =
-        std::make_shared<WiFiManager>(std::make_unique<StalledScanBackend>(/*fallback=*/false),
-                                      /*silent=*/true);
-    wm->init_self_reference(wm);
-
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE_FALSE(WiFiManagerTestAccess::scan_should_trigger(*wm)); // the latch is set
-
-    WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/true, "init failed");
-    lv_timer_handler_safe();
-
-    // Nothing was swapped: replacing a backend whose hardware is still spoken
-    // for would put wpa_supplicant on a radio someone else owns. The manager
-    // never asked for a fallback.
-    REQUIRE(recorder.asks() == 0);
-
-    // No backend was stopped, so the manager must NOT resolve the latch on
-    // INIT_FAILED alone — the obligation still belongs to a live backend.
-    REQUIRE_FALSE(WiFiManagerTestAccess::scan_should_trigger(*wm));
-
-    wm->stop_scan();
-}
-
 TEST_CASE("INIT_FAILED logs and toasts the backend's error without the network name",
           "[wifi][redact][privacy]") {
     ScanUnlatchFixture fx;

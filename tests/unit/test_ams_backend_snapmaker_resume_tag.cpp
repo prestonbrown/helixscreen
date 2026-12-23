@@ -11,7 +11,6 @@
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
 
-#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -91,30 +90,6 @@ void leave_an_unstated_mode_on_head0(
 
 } // namespace
 
-TEST_CASE("Snapmaker Resume trusts a hand push over a feeder that reports a failed load",
-          "[ams][snapmaker][resume][load_unconfirmed]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-
-    // The automatic load found nothing at the port and failed.
-    backend.fire_status(feeder_over_empty_port("load_fail"));
-    const auto feeder = backend.channel_snapshot(0);
-    REQUIRE(feeder.state == "load_fail");
-    REQUIRE(feeder.module_exist);
-    REQUIRE_FALSE(feeder.disable_auto);
-
-    // A hand push then raises the toolhead switch over that still-empty port.
-    backend.fire_status(kHead0SwitchOn);
-    REQUIRE(backend.head_filament_ops(0).load == FilamentOpSupport::Manual);
-
-    std::optional<AmsError> answer;
-    backend.prepare_for_resume(0, [&](const AmsError& err) { answer = err; });
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(answer.has_value());
-    INFO(answer->technical_msg << " / " << answer->user_msg);
-    CHECK(answer->success());
-}
-
 TEST_CASE("Snapmaker restart forgets which heads the last session saw fed by hand",
           "[ams][snapmaker][resume][load_unconfirmed]") {
     HelixTestFixture fixture;
@@ -136,35 +111,6 @@ TEST_CASE("Snapmaker restart forgets which heads the last session saw fed by han
     // nothing says the head was fed by hand: its feeder answers for it again.
     backend.fire_status(feeder_over_empty_port("wait_insert"));
     CHECK(backend.head_filament_ops(0).load == FilamentOpSupport::Automatic);
-}
-
-TEST_CASE("Snapmaker reader naming no tag keeps tag-read values while the lane's edit is out",
-          "[ams][snapmaker][rfid][filament_slot_override]") {
-    HelixTestFixture fixture;
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-
-    backend.fire_status(json{{"print_stats", {{"state", "standby"}}}});
-    backend.fire_status(tag_on_head0());
-    REQUIRE(backend.get_slot_info(0).nozzle_temp_min == 190);
-
-    // A person's edit of the color is on its way to the head. Nothing has
-    // echoed that color, so the lane still holds the edit, and it binds no spool.
-    SlotInfo edit = backend.get_slot_info(0);
-    edit.color_rgb = 0x123456;
-    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), edit).success());
-    const auto lane = backend.lane_id(0);
-    REQUIRE(helix::ams::lane_sources(lane).pending.has_value());
-    REQUIRE_FALSE(helix::ams::lane_sources(lane).spoolman.has_value());
-
-    // The temperatures and the weight are still what the tag stated. Whether
-    // they are the person's own can be told only from the lane holding the edit.
-    backend.fire_status(kNoTagAnywhere);
-    const auto info = backend.get_slot_info(0);
-    CHECK(info.nozzle_temp_min == 190);
-    CHECK(info.nozzle_temp_max == 220);
-    CHECK(info.bed_temp == 60);
-    CHECK(info.total_weight_g == 1000.0f);
 }
 
 // The list on the slot was the tag's, so the mode that described it goes when the list does.

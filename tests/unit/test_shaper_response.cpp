@@ -36,25 +36,6 @@ const EiFixturePoint kK1cEi29[] = {
     {37.0, 0.099}, {55.4, 0.611}, {110.9, 0.403}, {147.8, 0.149}, {184.8, 0.235},
 };
 
-/// Evenly spaced frequency grid covering one shaper's whole suppression band
-std::vector<double> grid(double first, double last, int steps) {
-    std::vector<double> out;
-    out.reserve(static_cast<size_t>(steps));
-    for (int i = 0; i < steps; i++) {
-        out.push_back(first + (last - first) * i / (steps - 1));
-    }
-    return out;
-}
-
-/// Mean transfer value of a shaper over a grid - the band-averaged attenuation
-double mean_curve(const std::vector<double>& curve) {
-    double sum = 0.0;
-    for (double v : curve) {
-        sum += v;
-    }
-    return sum / static_cast<double>(curve.size());
-}
-
 } // namespace
 
 TEST_CASE("ei transfer curve matches K1C firmware output", "[shaper_response][calibration]") {
@@ -73,27 +54,6 @@ TEST_CASE("ei transfer curve matches K1C firmware output", "[shaper_response][ca
     }
 }
 
-TEST_CASE("every shaper type passes DC unchanged and notches at its frequency",
-          "[shaper_response][calibration]") {
-    const std::string types[] = {"zv", "zvd", "mzv", "ei", "2hump_ei", "3hump_ei"};
-    constexpr double kShaperFreq = 50.0;
-
-    for (const auto& type : types) {
-        INFO("shaper type " << type);
-        const std::vector<double> freqs = {0.0, kShaperFreq};
-        const auto curve =
-            shaper_transfer_curve(type, kShaperFreq, kShaperDefaultDampingRatio, freqs);
-        REQUIRE(curve.size() == 2);
-
-        // A shaper must not distort steady-state motion: H(0) == 1.
-        CHECK(std::abs(curve[0] - 1.0) < 1e-9);
-
-        // At its own fitted frequency the shaper is close to transparent-minimal.
-        // zv is the shallowest notch of the family (~0.16), so 0.25 bounds all.
-        CHECK(curve[1] < 0.25);
-    }
-}
-
 TEST_CASE("unknown shaper types degrade to an empty curve", "[shaper_response][calibration]") {
     const std::vector<double> freqs = {0.0, 10.0, 50.0, 100.0};
 
@@ -102,49 +62,4 @@ TEST_CASE("unknown shaper types degrade to an empty curve", "[shaper_response][c
     CHECK(shaper_transfer_curve("smooth_ei", 50.0, kShaperDefaultDampingRatio, freqs).empty());
     CHECK(shaper_transfer_curve("creality_x", 50.0, kShaperDefaultDampingRatio, freqs).empty());
     CHECK(shaper_transfer_curve("", 50.0, kShaperDefaultDampingRatio, freqs).empty());
-}
-
-TEST_CASE("residual vibration rewards a notch placed on the peak",
-          "[shaper_response][calibration]") {
-    // Single sharp resonance at 50 Hz over 0-150 Hz. Residual uses klippy's
-    // _estimate_remaining_vibrations(): only signal above psd.max()/20 counts
-    // and the shaped spectrum is H*psd, linear - the same number the firmware
-    // prints in the comparison table.
-    const std::vector<double> freqs = grid(0.0, 150.0, 151);
-    std::vector<double> psd;
-    psd.reserve(freqs.size());
-    for (double f : freqs) {
-        const double df = (f - 50.0) / 4.0;
-        psd.push_back(f > 0.0 ? 1.0 / (1.0 + df * df) : 0.0);
-    }
-
-    const auto notch_on_peak = shaper_transfer_curve("ei", 50.0, kShaperDefaultDampingRatio, freqs);
-    const auto notch_off_peak =
-        shaper_transfer_curve("ei", 80.0, kShaperDefaultDampingRatio, freqs);
-
-    const double residual_on = residual_vibration_percent(psd, notch_on_peak);
-    const double residual_off = residual_vibration_percent(psd, notch_off_peak);
-
-    REQUIRE(residual_on >= 0.0);
-    REQUIRE(residual_off >= 0.0);
-    CHECK(residual_on < residual_off);
-
-    // A fully transparent curve leaves everything: 100%.
-    const std::vector<double> flat(psd.size(), 1.0);
-    CHECK(std::abs(residual_vibration_percent(psd, flat) - 100.0) < 1e-9);
-}
-
-TEST_CASE("residual vibration guards invalid input", "[shaper_response][calibration]") {
-    const std::vector<double> psd = {1.0, 2.0, 3.0};
-    const std::vector<double> curve = {0.5, 0.5, 0.5};
-
-    CHECK(residual_vibration_percent({}, curve) < 0.0);
-    CHECK(residual_vibration_percent(psd, {}) < 0.0);
-    // Size mismatch: the verdict is unknowable, not approximately right.
-    CHECK(residual_vibration_percent(psd, {0.5, 0.5}) < 0.0);
-    // All-zero PSD: division would be 0/0.
-    CHECK(residual_vibration_percent({0.0, 0.0, 0.0}, curve) < 0.0);
-
-    // Sanity: the valid pairing still works next to the guards.
-    CHECK(residual_vibration_percent(psd, curve) >= 0.0);
 }

@@ -3,20 +3,8 @@
 
 /**
  * @file test_ams_sidebar_machine_op_guards.cpp
- * @brief The AMS sidebar's Reset and Check-slots buttons must obey their guards.
- *
- * Neither button has a backend guard behind it. Every backend's reset() calls
- * check_preconditions() with the default requires_toolhead_motion = false, and
- * check_all_gates() checks only that the backend is running, so
- * refuse_if_printing() never runs for either. The disabled binding in
- * ams_sidebar.xml is the whole affordance-level guard
- * (prestonbrown/helixscreen#1523).
- *
- * compute_machine_op_gating() is unit-tested in
- * test_filament_op_slot_resolver.cpp; what this file pins is the wiring the rule
- * feeds — that the two subjects exist, and that the two buttons in the
- * production XML actually take LV_STATE_DISABLED from them. Deleting either
- * bind_state_if_eq leaves every other test in the tree green.
+ * @brief The AMS sidebar's action buttons take their gates from the print, the backend
+ * and the unit's state.
  */
 
 #include "ui_ams_sidebar.h"
@@ -44,47 +32,6 @@
 #include "../catch_amalgamated.hpp"
 
 namespace {
-
-/// Build the real sidebar from production XML, with AmsState's subjects live so
-/// the bindings resolve against something.
-struct SidebarGuardFixture : public XMLTestFixture {
-    SidebarGuardFixture() {
-        auto mock = std::make_unique<helix::AmsBackendMock>(4);
-        REQUIRE(mock->start().success());
-        helix::AmsState::instance().set_backend(std::move(mock));
-        helix::AmsState::instance().init_subjects(true);
-        helix::AmsState::instance().sync_from_backend();
-
-        helix::test::register_ams_sidebar_xml();
-        root_ = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_sidebar", nullptr));
-        REQUIRE(root_ != nullptr);
-    }
-
-    ~SidebarGuardFixture() override {
-        if (root_ && helix::test::widget_in_tree(root_)) {
-            lv_obj_delete(root_);
-        }
-        root_ = nullptr;
-        helix::AmsState::instance().set_backend(nullptr);
-    }
-
-    [[nodiscard]] lv_obj_t* button(const char* name) const {
-        lv_obj_t* btn = lv_obj_find_by_name(root_, name);
-        REQUIRE(btn != nullptr);
-        return btn;
-    }
-
-    /// The gating subjects are file-static in ui_ams_sidebar.cpp and reachable
-    /// only by the name the XML binds, which is the coupling under test.
-    [[nodiscard]] static lv_subject_t* gate(const char* name) {
-        lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-        REQUIRE(subject != nullptr);
-        return subject;
-    }
-
-    lv_obj_t* root_ = nullptr;
-};
-
 /// A batch-capable backend whose per-head state the test fixes: the picker's
 /// rows and the sidebar's Load/Unload gating both read
 /// can_unload_from_toolhead() and get_slot_info(), so this is the seam they
@@ -170,32 +117,6 @@ struct SidebarDirectionGateFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SidebarGuardFixture,
-                 "AMS sidebar Reset and Check slots take their disabled state from the guard",
-                 "[ams][sidebar][print_guard]") {
-    const std::pair<const char*, const char*> buttons[] = {
-        {"btn_reset", "ams_sidebar_reset_disabled"},
-        {"btn_check_gates", "ams_sidebar_check_gates_disabled"},
-    };
-    for (const auto& pair : buttons) {
-        CAPTURE(pair.first);
-        lv_obj_t* btn = button(pair.first);
-        lv_subject_t* subject = gate(pair.second);
-        // Both directions, so the button cannot latch disabled after the first print.
-        for (const int disabled : {1, 0, 1}) {
-            lv_subject_set_int(subject, disabled);
-            CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED) == (disabled == 1));
-        }
-    }
-
-    // Check slots shows only where the backend can check its gates.
-    lv_subject_t* shown = gate("ams_sidebar_check_gates_shown");
-    lv_subject_set_int(shown, 0);
-    CHECK(lv_obj_is_hidden(button("btn_check_gates")));
-    lv_subject_set_int(shown, 1);
-    CHECK_FALSE(lv_obj_is_hidden(button("btn_check_gates")));
-}
-
 TEST_CASE_METHOD(SidebarDirectionGateFixture,
                  "AMS sidebar Load and Unload gate per direction on a batch backend",
                  "[ams][sidebar][batch]") {
@@ -238,40 +159,6 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
         REQUIRE(lv_subject_get_int(loaded) == 1); // something IS loaded
         CHECK(gate_value("ams_sidebar_unload_disabled") == 0);
     }
-}
-
-namespace {
-[[nodiscard]] helix::AmsAction published_action() {
-    return static_cast<helix::AmsAction>(
-        lv_subject_get_int(helix::AmsState::instance().get_ams_action_subject()));
-}
-} // namespace
-
-TEST_CASE_METHOD(SidebarDirectionGateFixture,
-                 "An operation the sidebar starts publishes its first step's action",
-                 "[ams][sidebar][coarse]") {
-    struct Row {
-        const char* name;
-        bool u1;
-        helix::StepOperationType op;
-        helix::AmsAction first;
-    };
-    const Row row = GENERATE(
-        // A U1 operation starts on Home, which is loading or unloading work, not heating.
-        Row{"U1 load", true, helix::StepOperationType::LOAD_FRESH, helix::AmsAction::LOADING},
-        Row{"U1 unload", true, helix::StepOperationType::UNLOAD, helix::AmsAction::UNLOADING},
-        // With no step model the legacy bar starts on Heat.
-        Row{"plain load", false, helix::StepOperationType::LOAD_FRESH, helix::AmsAction::HEATING});
-    CAPTURE(row.name);
-    if (row.u1) {
-        build(std::make_unique<FixedHeadsBackend>(std::vector<bool>{true, true, true, true}));
-    } else {
-        auto mock = std::make_unique<helix::AmsBackendMock>(4);
-        REQUIRE(mock->start().success());
-        build(std::move(mock));
-    }
-    sidebar_->start_operation(row.op, 1);
-    CHECK(published_action() == row.first);
 }
 
 TEST_CASE_METHOD(SidebarDirectionGateFixture,

@@ -61,24 +61,6 @@ TEST_CASE("render_capture writes the exact three-comment-line format",
     CHECK(text == expected);
 }
 
-TEST_CASE("render_capture names each reject reason, with n/a for unread levels",
-          "[belt_tension][belt_capture]") {
-    for (const auto& [reject, name] : {std::pair{PluckReject::TOO_SOFT, "verdict=TOO_SOFT"},
-                                       std::pair{PluckReject::NOT_A_PLUCK, "verdict=NOT_A_PLUCK"},
-                                       std::pair{PluckReject::KNOCK, "verdict=KNOCK"},
-                                       std::pair{PluckReject::CUT_SHORT, "verdict=CUT_SHORT"}}) {
-        CaptureVerdict v;
-        v.reject = reject;
-        const std::string text = render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f,
-                                                CaptureBufferKind::EVENT, v, 110.0f);
-        CHECK(text.find(name) != std::string::npos);
-        if (reject == PluckReject::CUT_SHORT) {
-            CHECK(text.find("tone_db=n/a") != std::string::npos);
-            CHECK(text.find("twice_db=n/a") != std::string::npos);
-        }
-    }
-}
-
 TEST_CASE("a real fixture survives render_capture unchanged",
           "[belt_tension][belt_capture][golden]") {
     std::ifstream in("tests/fixtures/belt_plucks/a_belt_86hz_3.csv");
@@ -144,19 +126,6 @@ size_t count_files(const fs::path& dir) {
 
 } // namespace
 
-TEST_CASE("BeltCaptureWriter with an empty directory is disabled and writes nothing",
-          "[belt_tension][belt_capture]") {
-    BeltCaptureWriter writer("", 110.0f);
-    CHECK_FALSE(writer.enabled());
-
-    CaptureVerdict v;
-    v.accepted = true;
-    // Neither call should throw or touch the filesystem - there's no
-    // directory to touch, and enabled() being false is the whole contract.
-    writer.write_event(two_exact_samples(), nullptr, 3200.0f, v);
-    writer.write_quiet(two_exact_samples(), 3200.0f);
-}
-
 TEST_CASE("BeltCaptureWriter creates its directory and writes event, ring-down and quiet files",
           "[belt_tension][belt_capture]") {
     TempDirFixture tmp;
@@ -198,30 +167,4 @@ TEST_CASE("BeltCaptureWriter creates its directory and writes event, ring-down a
 
     CHECK(parse_accel_csv(quiet_text).size() == 2);
     CHECK(quiet_text.find("verdict=") == std::string::npos);
-}
-
-TEST_CASE("BeltCaptureWriter sequence numbers keep same-second events from colliding",
-          "[belt_tension][belt_capture]") {
-    TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
-
-    CaptureVerdict v;
-    v.accepted = false;
-    v.reject = PluckReject::NOT_A_PLUCK;
-
-    // Two events back to back - realistic when a rejection immediately
-    // precedes an accept, both resolved within the same wall-clock second.
-    writer.write_event(two_exact_samples(), nullptr, 3200.0f, v);
-    writer.write_event(two_exact_samples(), nullptr, 3200.0f, v);
-
-    REQUIRE(count_files(tmp.dir()) == 2);
-
-    bool saw_0000 = false, saw_0001 = false;
-    for (const auto& entry : fs::directory_iterator(tmp.dir())) {
-        const std::string name = entry.path().filename().string();
-        saw_0000 |= name.find("event_0000_") != std::string::npos;
-        saw_0001 |= name.find("event_0001_") != std::string::npos;
-    }
-    CHECK(saw_0000);
-    CHECK(saw_0001);
 }

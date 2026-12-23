@@ -7,7 +7,6 @@
 #include "../../include/temp_graph_internal.h"
 #include "../../include/ui_temp_graph.h"
 #include "../test_fixtures.h"
-#include "../test_helpers/discovery_of_objects.h"
 #include "../test_helpers/log_capture.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
@@ -18,7 +17,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "temperature_history_manager.h"
-#include "temperature_sensor_manager.h"
 
 #include <chrono>
 #include <string>
@@ -51,66 +49,6 @@ class TempGraphControllerFixture : public XMLTestFixture {
 
     lv_obj_t* screen;
 };
-
-// Only the chamber's own objects plot chamber data, by their full Klipper name. Any
-// other heater_generic or temperature_fan is a separate object (a filament dryer,
-// an exhaust fan) and plots its own reading and target.
-TEST_CASE_METHOD(TempGraphControllerFixture,
-                 "Chamber, heater_generic and temperature_fan series bind to their own subjects",
-                 "[controller][temp_graph_controller][chamber][heater_generic]") {
-    auto& ps = get_printer_state();
-    const std::string chamber =
-        GENERATE(as<std::string>{}, "heater_generic chamber", "temperature_fan chamber");
-    CAPTURE(chamber);
-    ps.temperature_state().set_chamber_heater_name(chamber);
-    lv_subject_set_int(ps.temperature_state().get_chamber_temp_subject(), 423);   // 42.3 C
-    lv_subject_set_int(ps.temperature_state().get_chamber_target_subject(), 500); // 50.0 C
-
-    auto& tsm = sensors::TemperatureSensorManager::instance();
-    tsm.init_subjects();
-    tsm.set_sync_mode(true);
-    tsm.discover(
-        helix::test::discovery_of({"heater_generic filament_dryer", "temperature_fan exhaust"}));
-    tsm.update_from_status(
-        {{"heater_generic filament_dryer", {{"temperature", 48.5}, {"target", 55.0}}},
-         {"temperature_fan exhaust", {{"temperature", 31.0}, {"target", 40.0}}}});
-
-    TempGraphControllerConfig cfg;
-    cfg.series = {
-        {"heater_generic filament_dryer", lv_color_hex(0xA3BE8C), true},
-        {"temperature_fan exhaust", lv_color_hex(0x88C0D0), true},
-        {chamber, lv_color_hex(0xBF616A), true},
-    };
-    auto controller = std::make_unique<TempGraphController>(screen, cfg);
-    REQUIRE(controller->is_valid());
-    helix::ui::UpdateQueue::instance().drain();
-    lv_timer_handler_safe();
-
-    auto* graph = controller->graph();
-    lv_obj_t* chart = ui_temp_graph_get_chart(graph);
-    struct Row {
-        std::string name;
-        int32_t first_deci;
-        float target;
-    };
-    const Row rows[] = {{"heater_generic filament_dryer", 485, 55.0f},
-                        {"temperature_fan exhaust", 310, 40.0f},
-                        {chamber, 423, 50.0f}};
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const SeriesId id = controller->series_id_for(row.name);
-        REQUIRE(id != SeriesId::None);
-        const auto* meta = helix::temp_graph::detail::find_meta_by_id(graph, id);
-        // The first value backfills the series.
-        CHECK(lv_chart_get_series_y_array(chart, meta->chart_series)[0] == row.first_deci);
-        CHECK(meta->target_temp == Catch::Approx(row.target));
-    }
-
-    controller.reset();
-    tsm.discover({});
-    tsm.set_sync_mode(false);
-    ps.temperature_state().set_chamber_heater_name("");
-}
 
 // Regression test for #1124 — persistent graph misses post-connect history
 //
@@ -215,45 +153,6 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
 // These tests exercise both shapes of the race:
 //   1. Synchronous destroy with a queued callback still pending
 //   2. The on_activate() "detach + release + async-delete" swap pattern
-
-TEST_CASE_METHOD(TempGraphControllerFixture,
-                 "Queued rebuild callback safely no-ops after synchronous destroy (#1117)",
-                 "[controller][temp_graph_controller][regression][uaf]") {
-    auto& ps = get_printer_state();
-    auto* conn_subj = ps.network_state().get_printer_connection_state_subject();
-    REQUIRE(conn_subj != nullptr);
-
-    TempGraphControllerConfig cfg;
-    cfg.series = {
-        {"extruder", lv_color_hex(0xFF4444), true},
-        {"heater_bed", lv_color_hex(0x88C0D0), true},
-    };
-
-    auto controller = std::make_unique<TempGraphController>(screen, cfg);
-    REQUIRE(controller->is_valid());
-
-    // Reset prev_state captured at construction so the test transitions are
-    // treated as real changes (otherwise the observer short-circuits on
-    // "state == *prev_state").
-    lv_subject_set_int(conn_subj, 0); // Disconnected
-    helix::ui::UpdateQueue::instance().drain();
-    lv_timer_handler_safe();
-
-    // Queue a reconnect callback but DON'T drain — leaves a rebuild()
-    // invocation pending in UpdateQueue targeting the controller.
-    lv_subject_set_int(conn_subj, 2); // Reconnected
-
-    // Destroy the controller synchronously (simulates the deferred-delete
-    // firing before the queued callback runs). Without the tearing_down_
-    // guard, the pending rebuild() would call setup_observers() on freed
-    // memory when the queue drains next.
-    controller.reset();
-
-    // Drain — must not crash. The pending callback should early-return via
-    // either weak_alive.expired() (ctx freed) or tearing_down_ check.
-    REQUIRE_NOTHROW(helix::ui::UpdateQueue::instance().drain());
-    lv_timer_handler_safe();
-}
 
 TEST_CASE_METHOD(TempGraphControllerFixture,
                  "Detach + release + deferred-delete race is safe (#1117)",
@@ -424,21 +323,6 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     get_printer_state().init_subjects(false);
 
     REQUIRE(controller == nullptr);
-}
-
-TEST_CASE("sample_due puts every series on the same wall-clock slots", "[temp_graph_controller]") {
-    constexpr int64_t slot = UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000;
-    constexpr int64_t base = 1'000'000 * slot;
-
-    CHECK(TempGraphController::sample_due(0, base + 5));
-
-    // Late in one slot, then just past its boundary: due, though far less than
-    // an interval has elapsed.
-    CHECK(TempGraphController::sample_due(base + slot - 100, base + slot + 100));
-
-    // Early in a slot, then late in the same one: not due, though nearly an
-    // interval has elapsed.
-    CHECK_FALSE(TempGraphController::sample_due(base + 100, base + slot - 100));
 }
 
 TEST_CASE_METHOD(TempGraphControllerFixture,

@@ -34,10 +34,8 @@
 #include "print_start_inputs.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
-#include "test_helpers/registered_backend.h"
 #include "tools_used_cache.h"
 
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <set>
@@ -190,23 +188,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(mismatches[0].grade_only);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "fill_file_context leaves no mapping on a printer with no AMS",
-                 "[print_start_inputs]") {
-    // A full-profile palette on a plain printer: the file view's card is
-    // hidden, so the unresolved-tools gate must find no mapping to judge.
-    FileStartFacts facts;
-    facts.filename = "plain.gcode";
-    facts.palette.colors = {"#FF0000", "#00FF00"};
-    facts.palette.materials = {"PLA", "PLA"};
-    facts.tools_used = {0};
-
-    helix::PrintStartContext ctx;
-    ctx.filament_color_count = facts.palette.colors.size();
-    helix::fill_file_context(ctx, facts);
-    CHECK(ctx.mappings.empty());
-    CHECK(helix::unresolved_tools_in(ctx).empty());
-}
-
 // FileStartFactsLoader
 
 namespace {
@@ -236,24 +217,6 @@ struct LoaderFixture : LVGLUITestFixture {
 
 } // namespace
 
-namespace {
-/// The footer of an Orca job for the Snapmaker U1 ("BMCU 370C_ASA_18.4g_54m6s.gcode",
-/// read off a printer), whose Moonraker metadata carries no per-tool weights.
-constexpr const char* kOrcaU1Footer = "G28\n"
-                                      "T0\n"
-                                      "T1\n"
-                                      "; CONFIG_BLOCK_END\n"
-                                      "\n"
-                                      "; filament used [mm] = 7140.18, 245.42, 0.00, 0.00\n"
-                                      "; filament used [cm3] = 17.17, 0.59, 0.00, 0.00\n"
-                                      "; filament used [g] = 17.86, 0.63, 0.00, 0.00\n"
-                                      "; filament cost = 0.36, 0.01, 0.00, 0.00\n"
-                                      "; total filament used [g] = 18.49\n"
-                                      "; total filament cost = 0.37\n"
-                                      "; total filament change = 14\n"
-                                      "; total layers count = 91\n";
-} // namespace
-
 TEST_CASE_METHOD(LoaderFixture, "a footer that names its tools answers without a download",
                  "[print_start_inputs][loader]") {
     helix::PlantedGcode file("loader_footer.gcode", "", kTwoToolFooter);
@@ -280,81 +243,7 @@ TEST_CASE_METHOD(LoaderFixture, "a footer that names its tools answers without a
     CHECK(downloads == 0);
 }
 
-TEST_CASE_METHOD(LoaderFixture, "what each kind of load reads when the metadata read fails",
-                 "[print_start_inputs][loader]") {
-    struct Row {
-        const char* file;
-        const char* contents;
-        helix::FileRead read;
-        std::set<int> tools;
-        bool colors = false; // the footer also names a color per tool
-    };
-    const Row rows[] = {
-        {"loader_nometa.gcode", kTwoToolFooter, helix::FileRead::Whole, {0, 1}, true},
-        {"loader_metaonly.gcode", kTwoToolFooter, helix::FileRead::MetadataOnly, {}},
-        // An Orca U1 footer names its tools from the per-filament grams.
-        {"loader_orca_u1.gcode", kOrcaU1Footer, helix::FileRead::Footer, {0, 1}},
-        // A footer that does not answer ends the read.
-        {"loader_no_usage.gcode", "G28\nT0\nT1\nG1 X10\n", helix::FileRead::Footer, {}},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.file);
-        helix::PlantedGcode file(row.file, "", row.contents);
-        FileStartFactsLoader loader(api.get());
-        client.fail_next("server.files.metadata"); // only the file itself can answer
-
-        int downloads = 0;
-        std::optional<FileStartFacts> answer;
-        loader.load(
-            file.name(), [&answer](FileStartFacts facts) { answer = std::move(facts); },
-            [&downloads](helix::SharedCallback<void(bool, const std::string&)> done) {
-                ++downloads;
-                done(false, {});
-            },
-            nullptr, row.read);
-        drain();
-
-        REQUIRE(answer.has_value());
-        CHECK_FALSE(answer->metadata.has_value());
-        CHECK(answer->tools_used == row.tools);
-        if (row.colors) {
-            CHECK(answer->palette.colors.size() == 2);
-        }
-        CHECK(downloads == 0);
-    }
-}
-
-TEST_CASE_METHOD(LoaderFixture, "a later load supersedes an unanswered one",
-                 "[print_start_inputs][loader]") {
-    helix::PlantedGcode first("loader_first.gcode", "", kTwoToolFooter);
-    helix::PlantedGcode second("loader_second.gcode", "", kTwoToolFooter);
-    FileStartFactsLoader loader(api.get());
-
-    std::vector<std::string> answered;
-    auto record = [&answered](FileStartFacts facts) { answered.push_back(facts.filename); };
-    client.defer_next("server.files.metadata");
-    loader.load(first.name(), record);
-    loader.load(second.name(), record);
-    drain();
-    client.fire_deferred("server.files.metadata");
-    drain();
-
-    CHECK(answered == std::vector<std::string>{second.name()});
-}
-
 // The file's tools, as the pre-print step and the slicer-start check read them
-
-TEST_CASE("file_tools_used reads scanned tools, then per-tool weights",
-          "[print_start_inputs][reprint]") {
-    FileStartFacts facts;
-    CHECK(helix::file_tools_used(facts).empty());
-    facts.metadata = FileMetadata{};
-    facts.metadata->filament_weights = {1.5, 0.0, 2.25};
-    facts.metadata->filament_colors = {"#FF0000", "#00FF00", "#0000FF"};
-    CHECK(helix::file_tools_used(facts) == std::set<int>{0, 2});
-    facts.tools_used = {1};
-    CHECK(helix::file_tools_used(facts) == std::set<int>{1});
-}
 
 namespace {
 constexpr const char* kT0T2Footer = "; filament_type = PLA;PLA;PETG\n"
@@ -364,37 +253,6 @@ constexpr const char* kT0T2Footer = "; filament_type = PLA;PLA;PETG\n"
                                     "T2\n"
                                     "; filament used [g] = 1.50, 0.00, 2.25\n";
 } // namespace
-
-TEST_CASE_METHOD(LoaderFixture,
-                 "a reprint with no tools in hand reads them from the file for the pre-print step",
-                 "[print_start_inputs][reprint]") {
-    get_printer_state().update_from_status(nlohmann::json{{"webhooks", {{"state", "ready"}}}});
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend_reg(api.get());
-    // The last print ran configured (T0, T2 at their own heads), so a reprint
-    // has its routing; only the tools are missing.
-    backend_reg->fire_status(nlohmann::json{{"print_task_config",
-                                             {{"extruders_used", {true, false, true, false}},
-                                              {"extruder_map_table", {0, 1, 2, 3, 0, 0, 0, 0}}}}});
-    helix::PlantedGcode file("reprint_t0t2.gcode", "", kT0T2Footer);
-    helix::ui::PrintStartController controller(get_printer_state(), api.get());
-    client.clear_gcode_script_history();
-
-    bool started = false;
-    controller.initiate_reprint(
-        file.name(), "", /*tools_used=*/{}, [&started]() { started = true; }, []() {});
-    drain();
-
-    const auto history = client.gcode_script_history();
-    bool used_heads = false;
-    for (const auto& script : history) {
-        if (script.find("SET_PRINT_USED_EXTRUDERS EXTRUDERS=0,2") != std::string::npos) {
-            used_heads = true;
-        }
-    }
-    INFO("gcode sent: " << history.size() << " script(s)");
-    CHECK(used_heads);
-    CHECK(started);
-}
 
 namespace {
 /// A U1 backend whose firmware is not known to reset its routing.

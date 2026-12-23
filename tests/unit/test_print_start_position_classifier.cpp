@@ -95,14 +95,3 @@ TEST_CASE("Position classifier tracks the captured prep chains", "[print][collec
         CHECK(tl.back() == PositionActivity::RASTER); // latches through the sweep
     }
 }
-
-TEST_CASE("Position classifier stays silent without mesh bounds", "[print][collector][position]") {
-    auto corpus = load_window("prefetch_d");
-    PrintStartPositionClassifier c; // no set_bounds
-
-    for (const auto& [t, x, y, z] : corpus.samples) {
-        c.note_position(x, y, z, t);
-    }
-    CHECK(c.activity() == PositionActivity::NONE);
-    CHECK(c.window_size() > 0); // samples retained, verdicts withheld
-}

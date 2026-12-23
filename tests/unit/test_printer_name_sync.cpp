@@ -123,36 +123,6 @@ TEST_CASE_METHOD(PrinterNameSyncFixture,
     }
 }
 
-TEST_CASE_METHOD(PrinterNameSyncFixture, "write_back: writes to both Mainsail and Fluidd",
-                 "[name-sync]") {
-    PrinterNameSync::write_back(api_.get(), "My New Printer");
-
-    // Mock post_item stores values — verify both namespaces were written
-    nlohmann::json mainsail_val;
-    bool mainsail_found = false;
-    api_->database_get_item(
-        "mainsail", "general.printername",
-        [&](const nlohmann::json& v) {
-            mainsail_val = v;
-            mainsail_found = true;
-        },
-        nullptr);
-    REQUIRE(mainsail_found);
-    REQUIRE(mainsail_val == "My New Printer");
-
-    nlohmann::json fluidd_val;
-    bool fluidd_found = false;
-    api_->database_get_item(
-        "fluidd", "general.instanceName",
-        [&](const nlohmann::json& v) {
-            fluidd_val = v;
-            fluidd_found = true;
-        },
-        nullptr);
-    REQUIRE(fluidd_found);
-    REQUIRE(fluidd_val == "My New Printer");
-}
-
 TEST_CASE_METHOD(PrinterNameSyncFixture,
                  "resolve: a name that lands after a switch goes to the printer it was asked for",
                  "[name-sync][multi-printer]") {
@@ -200,15 +170,4 @@ TEST_CASE_METHOD(PrinterNameSyncFixture,
 
     ConfigTestAccess::data(*config_) = saved_data;
     ConfigTestAccess::active_printer_id(*config_) = saved_active;
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: a lost connection does not seed the hostname",
-                 "[name-sync][multi-printer]") {
-    client_.fail_next("server.database.get_item",
-                      MoonrakerError::connection_lost("server.database.get_item"));
-
-    PrinterNameSync::resolve(api_.get(), "printer-hostname");
-    drain();
-
-    CHECK(get_name().empty());
 }

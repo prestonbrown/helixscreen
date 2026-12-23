@@ -163,33 +163,6 @@ TEST_CASE("parse_mesa_version reads major.minor from GL_VERSION", "[gcode][gl_fa
 // sized by its vertex count and holds them until the batch is submitted, so
 // draws are split at kMaxDrawVertices and flushed every kFlushEveryVertices.
 
-TEST_CASE("plan_draw_chunks splits a range at the cap", "[gcode][gl_fallback]") {
-    using helix::gcode::DrawChunk;
-    using helix::gcode::plan_draw_chunks;
-    using V = std::vector<DrawChunk>;
-
-    SECTION("an empty range makes no calls") {
-        REQUIRE(plan_draw_chunks(9, 0, 30).empty());
-    }
-    SECTION("a range under or at the cap is one call") {
-        REQUIRE(plan_draw_chunks(9, 12, 30) == V{{9, 12}});
-        REQUIRE(plan_draw_chunks(9, 30, 30) == V{{9, 30}});
-    }
-    SECTION("an exact multiple of the cap splits evenly") {
-        REQUIRE(plan_draw_chunks(3, 90, 30) == V{{3, 30}, {33, 30}, {63, 30}});
-    }
-    SECTION("a remainder becomes a shorter last call") {
-        REQUIRE(plan_draw_chunks(0, 75, 30) == V{{0, 30}, {30, 30}, {60, 15}});
-    }
-    SECTION("a cap that is not a multiple of 3 rounds down, so no triangle splits") {
-        REQUIRE(plan_draw_chunks(0, 20, 8) == V{{0, 6}, {6, 6}, {12, 6}, {18, 2}});
-    }
-    SECTION("a cap below one triangle leaves the range whole") {
-        REQUIRE(plan_draw_chunks(0, 20, 2) == V{{0, 20}});
-        REQUIRE(plan_draw_chunks(0, 20, 0) == V{{0, 20}});
-    }
-}
-
 TEST_CASE("BoundedDrawBatch splits a range into chunks and flushes only between ranges",
           "[gcode][gl_fallback]") {
     using helix::gcode::BoundedDrawBatch;

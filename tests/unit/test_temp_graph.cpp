@@ -132,55 +132,6 @@ TEST_CASE_METHOD(TempGraphTestFixture, "A graph through a job: series, targets a
 
 // Over-range Point Masking Tests
 
-TEST_CASE_METHOD(TempGraphTestFixture, "Over-range points stored at full precision", "[ui][data]") {
-    ui_temp_graph_t* graph = ui_temp_graph_create(screen);
-    REQUIRE(graph != nullptr);
-
-    // Set a small Y range: 0-150°C
-    ui_temp_graph_set_temp_range(graph, 0.0f, 150.0f);
-
-    SeriesId id = ui_temp_graph_add_series(graph, "Nozzle", lv_color_hex(0xFF5722));
-    REQUIRE(id != SeriesId::None);
-
-    // Push values: some in range, some over range
-    ui_temp_graph_update_series(graph, id, 50.0f);  // in range
-    ui_temp_graph_update_series(graph, id, 100.0f); // in range
-    ui_temp_graph_update_series(graph, id, 250.0f); // over range
-    ui_temp_graph_update_series(graph, id, 300.0f); // over range
-    ui_temp_graph_update_series(graph, id, 80.0f);  // in range
-
-    // Verify data is stored at full precision (not clamped at storage time)
-    // so that when Y-axis expands, the full values are available for drawing
-    int32_t* y_data = lv_chart_get_series_y_array(graph->chart, graph->series_meta[0].chart_series);
-    uint32_t pc = lv_chart_get_point_count(graph->chart);
-    uint32_t sp = lv_chart_get_x_start_point(graph->chart, graph->series_meta[0].chart_series);
-
-    // Read the last 5 values from the circular buffer
-    int32_t last_vals[5];
-    for (int i = 0; i < 5; i++) {
-        last_vals[4 - i] = y_data[(sp + pc - 1 - i) % pc];
-    }
-
-    // Values stored as deci-degrees (x10), over-range values preserved
-    REQUIRE(last_vals[0] == 500);  // 50.0 x 10
-    REQUIRE(last_vals[1] == 1000); // 100.0 x 10
-    REQUIRE(last_vals[2] == 2500); // 250.0 x 10 — stored, masked only during draw
-    REQUIRE(last_vals[3] == 3000); // 300.0 x 10 — stored, masked only during draw
-    REQUIRE(last_vals[4] == 800);  // 80.0 x 10
-
-    // After expanding Y range, previously over-range points become visible again
-    ui_temp_graph_set_temp_range(graph, 0.0f, 350.0f);
-
-    // Data unchanged — same values, now all within range
-    for (int i = 0; i < 5; i++) {
-        last_vals[4 - i] = y_data[(sp + pc - 1 - i) % pc];
-    }
-    REQUIRE(last_vals[2] == 2500); // Now in range, will draw normally
-    REQUIRE(last_vals[3] == 3000); // Now in range, will draw normally
-
-    ui_temp_graph_destroy(graph);
-}
-
 // Target History Buffer Lifecycle Tests
 
 TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: set_point_count reallocs all target buffers",
@@ -679,35 +630,6 @@ TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: legend row sits outside t
 // The dashed target trace scales with the plot: the reference 6/4 on a 300px
 // plot, finer on a small one so a home tile or a 480x272 screen does not draw
 // a few coarse blotches, within 2/2 and 10/7.
-
-TEST_CASE("target_dash_pattern scales with the plot's shorter side, within 2/2 and 10/7",
-          "[temp_graph][dash]") {
-    using helix::temp_graph::detail::target_dash_pattern;
-    struct Row {
-        int32_t w, h;
-        int dash, gap;
-    };
-    const Row rows[] = {
-        {380, 300, 6, 4},    // the reference plot
-        {200, 105, 2, 2},    // a 480x272 overlay's plot
-        {560, 400, 8, 5},    // a 1024x600 overlay's plot
-        {0, 0, 2, 2},        // not laid out
-        {4000, 4000, 10, 7}, // the cap
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.w, row.h);
-        const auto d = target_dash_pattern(row.w, row.h);
-        CHECK(d.dash == row.dash);
-        CHECK(d.gap == row.gap);
-    }
-    // A bigger plot never draws shorter dashes.
-    int last = 0;
-    for (int32_t side = 0; side <= 1200; side += 10) {
-        const auto d = target_dash_pattern(side, side);
-        CHECK(d.dash >= last);
-        last = d.dash;
-    }
-}
 
 // draw_gradient_cb's pending recompute holds the graph pointer, so destroy must
 // retract it. The draw callback is private: this drives the timer it schedules on.

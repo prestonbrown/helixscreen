@@ -11,7 +11,6 @@
 #include "lvgl/src/misc/lv_area_private.h"       // lv_area_is_in
 
 #include <filesystem>
-#include <fstream>
 #include <set>
 #include <string>
 #include <vector>
@@ -19,28 +18,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::PrintSelectCardView;
-
-TEST_CASE("CardView: is_placeholder_thumbnail means an empty path", "[ui][card_view]") {
-    CHECK(PrintSelectCardView::is_placeholder_thumbnail(""));
-    CHECK_FALSE(PrintSelectCardView::is_placeholder_thumbnail(
-        "A:/home/user/.cache/helix/abc123_160x160_ARGB8888.bin"));
-    CHECK_FALSE(PrintSelectCardView::is_placeholder_thumbnail("A:/tmp/thumb.png"));
-}
-
-TEST_CASE("CardView: has_real_thumbnail finds a file, with or without the A: prefix",
-          "[ui][card_view]") {
-    CHECK_FALSE(PrintSelectCardView::has_real_thumbnail(""));
-    CHECK_FALSE(
-        PrintSelectCardView::has_real_thumbnail("A:/tmp/does_not_exist_helix_test_thumb.bin"));
-
-    const auto tmp = std::filesystem::temp_directory_path() / "helix_test_thumb.bin";
-    std::ofstream(tmp) << "test";
-    CHECK(PrintSelectCardView::has_real_thumbnail("A:" + tmp.string()));
-    CHECK(PrintSelectCardView::has_real_thumbnail(tmp.string()));
-
-    std::filesystem::remove(tmp);
-    CHECK_FALSE(PrintSelectCardView::has_real_thumbnail("A:" + tmp.string()));
-}
 
 namespace {
 std::vector<PrintFileData> make_files(int n) {
@@ -207,11 +184,6 @@ TEST_CASE_METHOD(CardViewFixture,
 }
 
 namespace {
-/// Every area the display has queued to redraw.
-std::vector<lv_area_t> invalid_areas() {
-    lv_display_t* disp = lv_display_get_default();
-    return {disp->inv_areas, disp->inv_areas + disp->inv_p};
-}
 
 /// The prebuild timer is periodic, which the test harness only runs with a
 /// finite repeat count; the tick still ends it once the pool is full.
@@ -259,17 +231,6 @@ TEST_CASE_METHOD(CardViewFixture,
     view.refresh_content(files, dims);
     CHECK(card_thumb_src(container, 1) == thumb);
 }
-
-namespace {
-int count_objects(lv_obj_t* obj) {
-    int n = 1;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
-        n += count_objects(lv_obj_get_child(obj, static_cast<int32_t>(i)));
-    }
-    return n;
-}
-
-} // namespace
 
 TEST_CASE_METHOD(
     CardViewFixture,

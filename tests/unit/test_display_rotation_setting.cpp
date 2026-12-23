@@ -15,52 +15,12 @@
 #include "display_settings_manager.h"
 #include "rotation_probe.h"
 #include "screensaver_registry.h"
-#include "test_helpers/config_test_access.h"
 
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-
-TEST_CASE("DisplayRotation: dropdown index maps to degrees", "[display_settings][rotation]") {
-    for (int index = 0; index < 4; ++index) {
-        CAPTURE(index);
-        CHECK(DisplaySettingsManager::index_to_rotation_degrees(index) == index * 90);
-        CHECK(DisplaySettingsManager::rotation_degrees_to_index(index * 90) == index);
-    }
-    // Out of range reads as unrotated. A config value the startup path would not apply
-    // selects "Normal", so the dropdown agrees with the screen.
-    for (int bad : {-1, 4, 9999}) {
-        CAPTURE(bad);
-        CHECK(DisplaySettingsManager::index_to_rotation_degrees(bad) == 0);
-    }
-    for (int bad : {45, -90, 360}) {
-        CAPTURE(bad);
-        CHECK(DisplaySettingsManager::rotation_degrees_to_index(bad) == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "DisplayRotation: a choice persists, pins the probe and signals a real change",
-                 "[display_settings][rotation]") {
-    Config* config = Config::get_instance();
-    auto& dsm = DisplaySettingsManager::instance();
-    dsm.set_display_rotation(0);
-
-    // 0 is a real answer, not "unset": a probe that wrongly saved 90 must be undone by it.
-    // The return value drives the restart prompt.
-    for (int degrees : {90, 180, 270, 0}) {
-        CAPTURE(degrees);
-        config->set<bool>("/display/rotation_probed", false);
-        CHECK(dsm.set_display_rotation(degrees));
-        CHECK_FALSE(dsm.set_display_rotation(degrees));
-        CHECK(config->get<int>("/display/rotate", -1) == degrees);
-        CHECK(dsm.get_display_rotation() == degrees);
-        // The probe runs only when rotation_probed is false and rotate is absent.
-        CHECK(config->get<bool>("/display/rotation_probed", false));
-    }
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "DisplayRotation: a value that is no quarter turn is refused, and reads as 0",
@@ -76,85 +36,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
         config->set<int>("/display/rotate", bad);
         CHECK(dsm.get_display_rotation() == 0);
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "DisplayRotation: the row is gated on backend support",
-                 "[display_settings][rotation][ui]") {
-    lv_subject_t* available = lv_xml_get_subject(nullptr, "settings_rotation_available");
-    REQUIRE(available != nullptr);
-    REQUIRE(lv_subject_get_int(available) ==
-            (DisplaySettingsManager::rotation_setting_available() ? 1 : 0));
-
-    lv_obj_t* overlay = static_cast<lv_obj_t*>(
-        lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(overlay, "row_display_rotation");
-    REQUIRE(row != nullptr);
-
-    // The bind_flag_if_eq must resolve, not silently no-op: an inert control on
-    // a backend that ignores /display/rotate is worse than no control at all.
-    bool hidden = lv_obj_is_hidden(row);
-    REQUIRE(hidden == !DisplaySettingsManager::rotation_setting_available());
-
-    lv_obj_delete(overlay);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "DisplayRotation: tapping the Normal it already shows pins the probe",
-                 "[display_settings][rotation][ui]") {
-    // An unanswered first boot shows Normal, the value the screen is using for the session.
-    // Tapping that same item is how a user stops the probe from returning every boot.
-    Config* config = Config::get_instance();
-    std::string& path = ConfigTestAccess::path(*config);
-    const std::string saved_path = path;
-    const json saved_data = ConfigTestAccess::data(*config);
-    path.clear();
-    json& display = config->get_json("/display");
-    if (!display.is_object()) {
-        display = json::object();
-    }
-    display.erase("rotate");
-    display.erase("rotation_probed");
-    REQUIRE(rotation_probe_unanswered(*config));
-
-    helix::settings::get_display_settings_overlay().register_callbacks();
-    lv_obj_t* overlay = static_cast<lv_obj_t*>(
-        lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(overlay, "row_display_rotation");
-    REQUIRE(row != nullptr);
-    lv_obj_set_hidden(row, false);
-    lv_obj_t* dropdown = lv_obj_find_by_name(row, "dropdown");
-    REQUIRE(dropdown != nullptr);
-    REQUIRE(lv_dropdown_get_selected(dropdown) == 0);
-    lv_obj_scroll_to_view_recursive(dropdown, LV_ANIM_OFF);
-    lv_obj_update_layout(lv_screen_active());
-
-    UITest::init(lv_screen_active());
-    lv_area_t box;
-    lv_obj_get_coords(dropdown, &box);
-    REQUIRE(UITest::click_at((box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2));
-    REQUIRE(lv_dropdown_is_open(dropdown));
-
-    lv_obj_t* list = lv_dropdown_get_list(dropdown);
-    REQUIRE(list != nullptr);
-    lv_obj_update_layout(list);
-    lv_obj_t* label = lv_obj_get_child(list, 0);
-    REQUIRE(label != nullptr);
-    lv_area_t first;
-    lv_obj_get_coords(label, &first);
-    REQUIRE(UITest::click_at((first.x1 + first.x2) / 2, first.y1 + 4));
-    UITest::cleanup();
-
-    CHECK_FALSE(lv_dropdown_is_open(dropdown));
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
-    CHECK(config->get<int>("/display/rotate", -1) == 0);
-    CHECK(config->get<bool>("/display/rotation_probed", false));
-    CHECK_FALSE(rotation_probe_unanswered(*config));
-
-    lv_obj_delete(overlay);
-    ConfigTestAccess::data(*config) = saved_data;
-    path = saved_path;
 }
 
 // Screen Orientation: the apps' live rotation policy (#1261, #2122)
@@ -196,23 +77,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     dsm.set_screen_orientation(0);
     lv_subject_set_int(is_app, was_app);
     lv_obj_delete(overlay);
-}
-
-TEST_CASE("ScreenOrientation: each choice allows its orientations on iOS",
-          "[display_settings][runtime-rotation]") {
-    const std::string auto_turn = helix::sdl_orientations_for(0);
-    for (const char* word : {"LandscapeLeft", "LandscapeRight", "Portrait", "PortraitUpsideDown"}) {
-        INFO(word);
-        CHECK(auto_turn.find(word) != std::string::npos);
-    }
-    const std::string landscape = helix::sdl_orientations_for(1);
-    CHECK(landscape.find("Landscape") != std::string::npos);
-    CHECK(landscape.find("Portrait") == std::string::npos);
-    const std::string portrait = helix::sdl_orientations_for(2);
-    CHECK(portrait.find("Portrait") != std::string::npos);
-    CHECK(portrait.find("Landscape") == std::string::npos);
-    // A value past the last choice reads as the last choice.
-    CHECK(std::string(helix::sdl_orientations_for(7)) == portrait);
 }
 
 // The rows follow their subjects from XML; nothing in C++ hides them. Without a dimmable

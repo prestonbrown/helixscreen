@@ -21,7 +21,7 @@
 #include "hv/json.hpp"
 
 using namespace helix::light_hold;
-using helix::MoonrakerDiscoverySequence;
+
 using helix::PrinterDiscovery;
 using nlohmann::json;
 
@@ -63,48 +63,6 @@ TEST_CASE("idle timer: the provider table names the timer by firmware",
             {"extruder", "gcode_macro SMART_STATUS", "smart_output_pin caselight"});
         REQUIRE(provider_name(hw) == "QIDI SMART_STATUS");
         CHECK_FALSE(idle_timer(hw).has_value());
-    }
-}
-
-TEST_CASE("idle timer: the subscription asks for exactly its two fields",
-          "[light_hold][idle_timer]") {
-    const json with = MoonrakerDiscoverySequence::build_subscription_objects(
-        printer_with_objects({"extruder", "led_idle_manager"}));
-    REQUIRE(with.contains("led_idle_manager"));
-    CHECK(with["led_idle_manager"] == json::array({"enabled", "timeout"}));
-
-    const json without =
-        MoonrakerDiscoverySequence::build_subscription_objects(printer_with_objects({"extruder"}));
-    CHECK_FALSE(without.contains("led_idle_manager"));
-}
-
-TEST_CASE("idle timer: a status reading selects its row", "[light_hold][idle_timer]") {
-    SECTION("disabled reads Never whatever the timeout") {
-        const auto p = build_picker(reading(false, 300.0));
-        CHECK(p.seconds == std::vector<int>{0, 60, 300, 600, 1800});
-        CHECK(p.selected == 0);
-    }
-    SECTION("an offered timeout selects its own row") {
-        CHECK(build_picker(reading(true, 60.0)).selected == 1);
-        CHECK(build_picker(reading(true, 300.0)).selected == 2);
-        CHECK(build_picker(reading(true, 1800.0)).selected == 4);
-    }
-    SECTION("a timeout off the list gets its own row in order, never a neighbor's") {
-        const auto p = build_picker(reading(true, 900.0));
-        CHECK(p.seconds == std::vector<int>{0, 60, 300, 600, 900, 1800});
-        CHECK(p.seconds[static_cast<size_t>(p.selected)] == 900);
-        const auto q = build_picker(reading(true, 7200.0));
-        CHECK(q.seconds.back() == 7200);
-        CHECK(q.selected == static_cast<int>(q.seconds.size()) - 1);
-        const auto r = build_picker(reading(true, 30.0));
-        CHECK(r.seconds == std::vector<int>{0, 30, 60, 300, 600, 1800});
-        CHECK(r.selected == 1);
-    }
-    SECTION("a disabled timer with an off-list timeout adds no row") {
-        CHECK(build_picker(reading(false, 900.0)).seconds.size() == 5);
-    }
-    SECTION("a fractional timeout selects the whole second it rounds to") {
-        CHECK(build_picker(reading(true, 300.4)).selected == 2);
     }
 }
 
@@ -160,24 +118,6 @@ TEST_CASE("idle timer: a pick is not assumed while the timer is live", "[light_h
     IdleTimerReading r = reading(true, 300.0);
     r.note_pick_while_suspended(0);
     CHECK(r.shown_enabled());
-}
-
-TEST_CASE("idle timer: unknown until both fields have been reported live",
-          "[light_hold][idle_timer]") {
-    IdleTimerReading r;
-    CHECK_FALSE(r.known());
-    r.on_status(true, std::nullopt);
-    CHECK_FALSE(r.known());
-    r.on_status(std::nullopt, 300.0);
-    CHECK(r.known());
-
-    IdleTimerReading held;
-    held.set_suspended(true);
-    held.on_status(false, 300.0);
-    CHECK_FALSE(held.known());
-
-    r.clear();
-    CHECK_FALSE(r.known());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

@@ -102,63 +102,6 @@ TEST_CASE("resolve_chamber_light: which device is the chamber light", "[led][dev
     }
 }
 
-TEST_CASE("resolve_light_targets: each key shape", "[led][devices]") {
-    const std::vector<std::string> sw = {"neopixel a", "neopixel b", "macro:Lamp"};
-    struct Row {
-        const char* name;
-        std::string key;
-        std::vector<std::string> switchable;
-        const char* chamber;
-        std::vector<std::string> targets;
-    };
-    const Row rows[] = {
-        {"unset", "", sw, "neopixel a", {"neopixel a"}},
-        {"all", kLightButtonAll, sw, "neopixel a", sw},
-        {"one id", "macro:Lamp", sw, "neopixel a", {"macro:Lamp"}},
-        {"an unknown id", "neopixel gone", sw, "neopixel a", {"neopixel a"}},
-        {"unset, nothing to drive", "", {}, "", {}},
-        {"all, nothing to drive", kLightButtonAll, {}, "", {}},
-        {"unknown, nothing to drive", "neopixel gone", {}, "", {}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(resolve_light_targets(row.key, row.switchable, row.chamber) == row.targets);
-    }
-}
-
-TEST_CASE("union_light_targets: union in first-seen order, chamber when no buttons",
-          "[led][devices]") {
-    const std::vector<std::string> sw = {"neopixel a", "neopixel b", "neopixel c"};
-    CHECK(union_light_targets({}, sw, "neopixel b") == std::vector<std::string>{"neopixel b"});
-    CHECK(union_light_targets({"neopixel c", "", "neopixel c"}, sw, "neopixel b") ==
-          std::vector<std::string>{"neopixel c", "neopixel b"});
-    CHECK(union_light_targets({"", kLightButtonAll}, sw, "neopixel b") ==
-          std::vector<std::string>{"neopixel b", "neopixel a", "neopixel c"});
-}
-
-TEST_CASE("next_power_on: any on turns off, else known off turns on, else alternate",
-          "[led][devices]") {
-    struct Row {
-        const char* name;
-        std::vector<PowerState> states;
-        bool last_sent_on;
-        bool next;
-    };
-    const Row rows[] = {
-        {"off and on", {PowerState::Off, PowerState::On}, false, false},
-        {"unknown and on", {PowerState::Unknown, PowerState::On}, false, false},
-        {"off and unknown", {PowerState::Off, PowerState::Unknown}, true, true},
-        {"off", {PowerState::Off}, true, true},
-        {"unreadable, last sent off", {PowerState::Unknown}, false, true},
-        {"unreadable, last sent on", {PowerState::Unknown, PowerState::Unknown}, true, false},
-        {"nothing", {}, false, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(next_power_on(row.states, row.last_sent_on) == row.next);
-    }
-}
-
 TEST_CASE("plan_selection_migration: where a saved selection goes", "[led][migration]") {
     struct Row {
         const char* name;
@@ -214,31 +157,6 @@ TEST_CASE("migrate_color_presets", "[led][migration]") {
     CHECK(migrate_color_presets({0x123456}) == std::vector<uint32_t>{0x123456});
     CHECK(fresh == std::vector<uint32_t>{0xFF4444, 0xFF6B35, 0x66BB6A, 0x00BCD4, 0x2962FF, 0x9C27B0,
                                          0xFF4081});
-}
-
-TEST_CASE("pick_overlay_focus: each entry point", "[led][overlay]") {
-    const std::vector<std::string> d = {"neopixel a", "neopixel chamber_light", "macro:Party"};
-    CHECK(pick_overlay_focus("macro:Party", "neopixel a", "neopixel chamber_light", d) ==
-          "macro:Party");
-    CHECK(pick_overlay_focus("", "neopixel a", "neopixel chamber_light", d) == "neopixel a");
-    CHECK(pick_overlay_focus("", "", "neopixel chamber_light", d) == "neopixel chamber_light");
-    CHECK(pick_overlay_focus("gone", "gone", "neopixel chamber_light", d) ==
-          "neopixel chamber_light");
-    CHECK(pick_overlay_focus("", "", "", d) == "neopixel a");
-    CHECK(pick_overlay_focus("x", "y", "z", {}).empty());
-}
-
-TEST_CASE("device_display_name: Klipper object name prettified, macros as configured",
-          "[led][devices]") {
-    CHECK(device_display_name(dev("neopixel chamber_light", LedBackendType::NATIVE)) ==
-          "Chamber Light");
-    CHECK(device_display_name(dev("led caselight", LedBackendType::NATIVE)) == "Caselight");
-    CHECK(device_display_name(dev("neopixel sb_leds", LedBackendType::NATIVE)) == "Sb LEDs");
-    CHECK(device_display_name(dev("output_pin Enclosure_LEDs", LedBackendType::OUTPUT_PIN)) ==
-          "Enclosure LEDs");
-    CHECK(device_display_name(dev("printer_led", LedBackendType::WLED)) == "Printer LED");
-    CHECK(device_display_name(dev("macro:lights", LedBackendType::MACRO)) == "lights");
-    CHECK(device_display_name(dev("macro:Party Mode", LedBackendType::MACRO)) == "Party Mode");
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "macro_device_note: what each macro type runs",

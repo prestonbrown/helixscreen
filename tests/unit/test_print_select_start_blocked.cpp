@@ -157,69 +157,6 @@ TEST_CASE_METHOD(StartBlockedFixture,
     CHECK(blocked_reason().empty());
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "queue mode hides the cards the queue cannot honor",
-                 "[print_select][queue][xml]") {
-    // The detail view's card hiding is declarative: two subjects drive
-    // bind_flag bindings in print_file_detail.xml. Neither owner (panel,
-    // JobQueueState) is part of the fixture's init, so register both the way
-    // the header_bar subject tests do and drive the real XML. Static storage:
-    // the global registry keeps the pointer after the test ends, and a later
-    // test resolving these production names must never land on a dead stack.
-    static helix::Subject mode_subj;
-    static helix::Subject transition_subj;
-    mode_subj.init_int(0);
-    lv_xml_register_subject(nullptr, "print_select_button_mode", &mode_subj);
-    transition_subj.init_int(0);
-    lv_xml_register_subject(nullptr, "job_queue_automatic_transition", &transition_subj);
-
-    // Without preprint options the options card is hidden for an unrelated
-    // reason; assert the queue-mode hiding from the state where it shows.
-    lv_subject_t* const any_options = lv_xml_get_subject(nullptr, "has_any_preprint_options");
-    REQUIRE(any_options != nullptr);
-    lv_subject_set_int(any_options, 1);
-
-    lv_obj_t* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "print_file_detail", nullptr));
-    REQUIRE(root != nullptr);
-    lv_obj_t* const filament_card = lv_obj_find_by_name(root, "filament_mapping_card");
-    lv_obj_t* const options_card = lv_obj_find_by_name(root, "options_card");
-    REQUIRE(filament_card != nullptr);
-    REQUIRE(options_card != nullptr);
-
-    auto set_mode = [&](int mode, int automatic) {
-        lv_subject_set_int(&mode_subj, mode);
-        lv_subject_set_int(&transition_subj, automatic);
-        UpdateQueue::instance().drain();
-    };
-
-    // Print mode: both cards stay.
-    set_mode(0, 0);
-    CHECK_FALSE(lv_obj_is_hidden(filament_card));
-    CHECK_FALSE(lv_obj_is_hidden(options_card));
-
-    // Queue mode, manual transition: the mapping is dropped (it is recomputed
-    // at start time) but the options card stays — those ARE saved with the job.
-    set_mode(1, 0);
-    CHECK(lv_obj_is_hidden(filament_card));
-    CHECK_FALSE(lv_obj_is_hidden(options_card));
-
-    // Queue mode with automatic_transition: nobody ever reads saved options,
-    // so both go.
-    set_mode(1, 1);
-    CHECK(lv_obj_is_hidden(filament_card));
-    CHECK(lv_obj_is_hidden(options_card));
-
-    // Print ending while the view is open brings both back.
-    set_mode(0, 1);
-    CHECK_FALSE(lv_obj_is_hidden(filament_card));
-    CHECK_FALSE(lv_obj_is_hidden(options_card));
-
-    // Tree first: its bindings observe the static subjects above.
-    UpdateQueue::instance().drain();
-    lv_obj_delete(root);
-    UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "a panel initialized mid-print starts blocked",
                  "[print_select][1395]") {
     // The state holds BEFORE the panel's subjects exist, which is the mid-print

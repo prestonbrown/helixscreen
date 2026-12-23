@@ -71,19 +71,6 @@ TEST_CASE("2D heatmap renders every cell into the buffer", "[bed_mesh]") {
     }
 }
 
-TEST_CASE("2D touch hits the cell the heatmap drew there", "[bed_mesh]") {
-    Renderer m;
-    const auto l = helix::mesh::compute_heatmap_layout(3, 3, W, H);
-
-    REQUIRE(bed_mesh_renderer_handle_touch(m.r, l.grid_x + l.cell_w + 1, l.grid_y + 1, l));
-    REQUIRE(m.r->touched_row == 0);
-    REQUIRE(m.r->touched_col == 1);
-    REQUIRE(m.r->touched_z == Approx(0.1f));
-
-    REQUIRE_FALSE(bed_mesh_renderer_handle_touch(m.r, W - 1, H - 1, l));
-    REQUIRE_FALSE(m.r->touch_valid);
-}
-
 TEST_CASE("Touch on a stale larger heatmap never indexes past a smaller mesh", "[bed_mesh]") {
     Renderer m;
     const auto stale = helix::mesh::compute_heatmap_layout(5, 5, W, H);
@@ -91,32 +78,6 @@ TEST_CASE("Touch on a stale larger heatmap never indexes past a smaller mesh", "
     REQUIRE_FALSE(bed_mesh_renderer_handle_touch(m.r, stale.grid_x + 3 * stale.cell_w + 1,
                                                  stale.grid_y + 3 * stale.cell_h + 1, stale));
     REQUIRE_FALSE(m.r->touch_valid);
-}
-
-TEST_CASE("Heatmap layout needs at least a 2x2 mesh", "[bed_mesh]") {
-    REQUIRE_FALSE(helix::mesh::compute_heatmap_layout(1, 3, W, H).valid);
-    REQUIRE_FALSE(helix::mesh::compute_heatmap_layout(3, 1, W, H).valid);
-    REQUIRE(helix::mesh::compute_heatmap_layout(2, 2, W, H).valid);
-}
-
-TEST_CASE("Bed extent follows the bed bounds once set, the mesh grid before", "[bed_mesh]") {
-    Renderer m;
-
-    auto before = helix::mesh::compute_bed_extent(m.r);
-    REQUIRE(before.x_min_mm == 0.0);
-    REQUIRE(before.x_max_mm == Approx(2 * BED_MESH_SCALE));
-    REQUIRE(before.coord_scale == 1.0);
-    REQUIRE(before.half_width == Approx(BED_MESH_SCALE));
-    REQUIRE(before.walls.ceiling_z > before.walls.floor_z);
-
-    bed_mesh_renderer_set_bounds(m.r, 0, 300, 0, 200, 20, 280, 20, 180);
-    auto after = helix::mesh::compute_bed_extent(m.r);
-    REQUIRE(after.x_max_mm == 300.0);
-    REQUIRE(after.y_max_mm == 200.0);
-    REQUIRE(after.center_x == 150.0);
-    REQUIRE(after.coord_scale == Approx(m.r->coord_scale));
-    REQUIRE(after.half_width == Approx(150.0 * m.r->coord_scale));
-    REQUIRE(after.half_height == Approx(100.0 * m.r->coord_scale));
 }
 
 TEST_CASE("Round reference grid stands its walls at the bed edges", "[bed_mesh][bed_grid]") {

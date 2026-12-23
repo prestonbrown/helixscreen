@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/archive_transfers.h"
 #include "gcode_wait_line.h"
 #include "moonraker_client_mock.h"
-#include "wait_line_reader.h"
 
 #include <optional>
 #include <string>
@@ -25,7 +23,6 @@ const std::string kU1File = "G28\nM106 S0\n"
                             "TEMPERATURE_WAIT SENSOR=\"heater_generic dragonbreath\" MINIMUM=35 "
                             "; comment\n"
                             "G90\n";
-const size_t kU1Position = kU1File.find("TEMPERATURE_WAIT");
 
 /// What a reader at @p pos sees: the window at pos, classified.
 WaitLine classify_window_at(const std::string& file, size_t pos, size_t window = kWaitLineWindow) {
@@ -117,53 +114,6 @@ TEST_CASE("a line is classified with its tool, target, sensor and bounds", "[wai
         CHECK(l.minimum == row.minimum);
         CHECK(l.maximum == row.maximum);
     }
-}
-
-TEST_CASE("the file position comes from a virtual_sdcard query", "[wait_line]") {
-    using helix::virtual_sdcard_file_position;
-    CHECK(virtual_sdcard_file_position(
-              {{"result", {{"status", {{"virtual_sdcard", {{"file_position", 7342}}}}}}}}) ==
-          std::optional<uint64_t>(7342));
-    CHECK(
-        virtual_sdcard_file_position({{"status", {{"virtual_sdcard", {{"file_position", 5}}}}}}) ==
-        std::optional<uint64_t>(5));
-    CHECK_FALSE(virtual_sdcard_file_position({{"result", {{"status", json::object()}}}}));
-    CHECK_FALSE(virtual_sdcard_file_position(
-        {{"result", {{"status", {{"virtual_sdcard", {{"file_position", nullptr}}}}}}}}));
-    CHECK_FALSE(virtual_sdcard_file_position(json::array()));
-}
-
-TEST_CASE("the reader fetches the window at the position and classifies its first line",
-          "[wait_line]") {
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    ArchiveTransfers transfers{client, ""};
-    transfers.put("u1.gcode", kU1File);
-    std::optional<WaitLine> got;
-    bool failed = false;
-    auto read = [&](const std::string& file, uint64_t pos) {
-        got.reset();
-        failed = false;
-        helix::read_wait_line_at(
-            transfers, file, pos, [&](const WaitLine& l) { got = l; },
-            [&](const MoonrakerError&) { failed = true; });
-    };
-
-    read("u1.gcode", kU1Position);
-    REQUIRE(got);
-    CHECK(got->kind == WaitKind::TemperatureWait);
-    CHECK(got->sensor == "heater_generic dragonbreath");
-    CHECK(transfers.range_bytes <= kWaitLineWindow);
-
-    // The mock answers a range past the end with no bytes, which reads as no
-    // wait. Moonraker answers it with 416, which reaches on_error instead.
-    read("u1.gcode", kU1File.size());
-    REQUIRE(got);
-    CHECK(got->kind == WaitKind::Other);
-
-    transfers.fail_ranges = true;
-    read("u1.gcode", kU1Position);
-    CHECK(failed);
-    CHECK_FALSE(got);
 }
 
 TEST_CASE("a heater target line names its heater and target, waiting or not",

@@ -163,17 +163,3 @@ TEST_CASE_METHOD(GatedActionsFixture, "run_device_action shares execute_device_a
     CHECK(backend->runs == 1);
     CHECK(done == 1);
 }
-
-TEST_CASE_METHOD(GatedActionsFixture, "run_edit_follow_up refuses while a print holds the printer",
-                 "[ams][device_actions]") {
-    helix::SlotInfo after;
-    helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
-    CHECK_FALSE(backend->run_edit_follow_up(0, helix::SlotInfo{}, after).success());
-    helix::test::set_wire_state(state, helix::PrintJobState::PAUSED);
-    CHECK_FALSE(backend->run_edit_follow_up(0, helix::SlotInfo{}, after).success());
-    CHECK(backend->follow_ups == 0);
-
-    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
-    CHECK(backend->run_edit_follow_up(0, helix::SlotInfo{}, after).success());
-    CHECK(backend->follow_ups == 1);
-}

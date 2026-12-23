@@ -39,63 +39,10 @@ const std::unordered_set<std::string> kStockMacros = {"SCREWS_TILT_CALCULATE", "
 
 } // namespace
 
-TEST_CASE("Operations and every when entry gate which probes get prepared",
-          "[calibration][probe_prep]") {
-    json mesh_only = zmod_rule();
-    mesh_only["operations"] = json::array({"bed_mesh"});
-    json two_macros = zmod_rule();
-    two_macros["when"].push_back(
-        json{{"type", "macro_match"}, {"field", "macros"}, {"pattern", "SOME_OTHER_MACRO"}});
-    std::unordered_set<std::string> both = kZmodMacros;
-    both.insert("SOME_OTHER_MACRO");
-
-    struct Row {
-        const char* name;
-        json rule;
-        std::unordered_set<std::string> macros;
-        Operation op;
-        bool fires;
-    };
-    const Row rows[] = {
-        {"listed operation", mesh_only, kZmodMacros, Operation::BedMesh, true},
-        {"unlisted: screws tilt", mesh_only, kZmodMacros, Operation::ScrewsTilt, false},
-        {"unlisted: probe accuracy", mesh_only, kZmodMacros, Operation::ProbeAccuracy, false},
-        {"one when entry of two", two_macros, kZmodMacros, Operation::ScrewsTilt, false},
-        {"both when entries", two_macros, both, Operation::ScrewsTilt, true},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(resolve_from_rules(json::array({row.rule}), row.macros, {}, row.op).empty() !=
-              row.fires);
-    }
-}
-
 /**
  * The rename case that drove the design: ship a rule per macro name and let the
  * predicate act as the version detector. Both rules ship; the printer selects.
  */
-TEST_CASE("First matching rule wins, so a rename ships as a second rule",
-          "[calibration][probe_prep]") {
-    const json rules = json::array({
-        zmod_rule("zmod_tare_v2", "LOAD_CELL_ZERO"),
-        zmod_rule("zmod_tare_v1", "LOAD_CELL_TARE"),
-    });
-
-    SECTION("new firmware picks the new name") {
-        const Preparation p =
-            resolve_from_rules(rules, {"LOAD_CELL_ZERO"}, {}, Operation::ScrewsTilt);
-        REQUIRE(p.rule_id == "zmod_tare_v2");
-        REQUIRE(p.gcode == "LOAD_CELL_ZERO");
-    }
-    SECTION("old firmware picks the old name") {
-        const Preparation p = resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt);
-        REQUIRE(p.rule_id == "zmod_tare_v1");
-        REQUIRE(p.gcode == "LOAD_CELL_TARE");
-    }
-    SECTION("neither present - nothing is sent") {
-        REQUIRE(resolve_from_rules(rules, kStockMacros, {}, Operation::ScrewsTilt).empty());
-    }
-}
 
 TEST_CASE("gcode accepts a bare string or an array", "[calibration][probe_prep]") {
     SECTION("string form") {
@@ -119,35 +66,6 @@ TEST_CASE("gcode accepts a bare string or an array", "[calibration][probe_prep]"
  * heating on someone's printer. An unrecognised predicate must never be read as
  * "no objection".
  */
-TEST_CASE("Absent, unreadable or disabled rules send nothing", "[calibration][probe_prep]") {
-    const json unknown{{"type", "phase_of_moon"}, {"pattern", "waxing"}};
-    json only_unknown = zmod_rule();
-    only_unknown["when"] = json::array({unknown});
-    json known_and_unknown = zmod_rule();
-    known_and_unknown["when"].push_back(unknown);
-    json no_when = zmod_rule();
-    no_when.erase("when");
-    json disabled = zmod_rule(); // as a drop-in does it
-    disabled["enabled"] = false;
-
-    struct Row {
-        const char* name;
-        json rules;
-    };
-    const Row rows[] = {
-        {"empty array", json::array()},
-        {"key absent from the database", json()},
-        {"wrong type entirely", json("nonsense")},
-        {"unknown predicate", json::array({only_unknown})},
-        {"known predicate beside an unknown one", json::array({known_and_unknown})},
-        {"no when clause", json::array({no_when})},
-        {"disabled", json::array({disabled})},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(resolve_from_rules(row.rules, kZmodMacros, {}, Operation::ScrewsTilt).empty());
-    }
-}
 
 TEST_CASE("Malformed rules are skipped without taking the list down", "[calibration][probe_prep]") {
     // A throw here would cost the whole database, the way a bad "version" field

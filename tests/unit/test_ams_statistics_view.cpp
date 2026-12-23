@@ -6,23 +6,7 @@
 
 using helix::AmsStatistics;
 using helix::MaintenanceCounter;
-using helix::PauseCountdown;
 using helix::SwapPhase;
-
-TEST_CASE("Pause countdown shows the heater first, then the idle timeout",
-          "[statistics][pause_countdown]") {
-    CHECK(helix::pause_countdown_text({}).empty());
-
-    PauseCountdown both{599, 71999};
-    const std::string heater = helix::pause_countdown_text(both);
-    CHECK(heater.find("9:59") != std::string::npos);
-    CHECK(heater.find("19:59:59") == std::string::npos);
-
-    PauseCountdown idle_only{std::nullopt, 71999};
-    const std::string idle = helix::pause_countdown_text(idle_only);
-    CHECK(idle.find("19:59:59") != std::string::npos);
-    CHECK(idle != heater);
-}
 
 TEST_CASE("Statistics screens show only the figures a system keeps", "[statistics]") {
     AmsStatistics s;

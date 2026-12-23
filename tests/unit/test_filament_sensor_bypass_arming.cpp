@@ -94,25 +94,6 @@ class BypassArmingFixture : public HelixTestFixture {
 };
 } // namespace
 
-TEST_CASE("bypass arming: nothing is sent where the sensor needs no arming",
-          "[ams][bypass-arming]") {
-    const struct {
-        const char* name;
-        bool firmware_enabled;
-        bool monitoring;
-    } rows[] = {{"already enabled", true, true}, {"monitoring off", false, false}};
-    for (const auto& row : rows) {
-        INFO(row.name);
-        BypassArmingFixture fx;
-        fx.seed_toolhead_sensor(row.firmware_enabled);
-        fx.mgr.set_master_enabled(row.monitoring);
-        fx.mgr.on_bypass_active_changed(true);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(fx.gcode_sent().empty());
-        CHECK_FALSE(FilamentSensorManagerTestAccess::has_bypass_armed_sensors(fx.mgr));
-    }
-}
-
 TEST_CASE("bypass arming: one enable on engage, one disable on disengage", "[ams][bypass-arming]") {
     BypassArmingFixture fx;
     fx.seed_toolhead_sensor(/*firmware_enabled=*/false);

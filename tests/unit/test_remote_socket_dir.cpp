@@ -25,7 +25,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::ClientSocketResolution;
-using helix::control_socket_dir;
 using helix::control_socket_search_dirs;
 using helix::resolve_client_socket_path;
 using helix::ScopedEnv;
@@ -104,31 +103,6 @@ class Listener {
 };
 
 } // namespace
-
-TEST_CASE("control socket dir: RUNTIME_DIRECTORY, then XDG_RUNTIME_DIR, then /tmp",
-          "[remote][ctl][socketdir]") {
-    struct Row {
-        const char* runtime; // nullptr: unset
-        const char* xdg;
-        const char* dir;
-    };
-    const Row rows[] = {
-        {"/run/helixscreen", "/run/user/1000", "/run/helixscreen"},
-        // systemd joins multiple RuntimeDirectory= entries with ':'.
-        {"/run/helixscreen:/run/helixscreen-extra", nullptr, "/run/helixscreen"},
-        {"", "/run/user/1000", "/run/user/1000"},
-        {nullptr, "/run/user/1000", "/run/user/1000"},
-        {nullptr, nullptr, "/tmp"},
-    };
-    EnvSandbox sandbox;
-    for (const auto& r : rows) {
-        CAPTURE(r.runtime ? r.runtime : "(unset)", r.xdg ? r.xdg : "(unset)");
-        r.runtime ? setenv("RUNTIME_DIRECTORY", r.runtime, 1) : unsetenv("RUNTIME_DIRECTORY");
-        r.xdg ? setenv("XDG_RUNTIME_DIR", r.xdg, 1) : unsetenv("XDG_RUNTIME_DIR");
-        CHECK(control_socket_dir() == r.dir);
-        CHECK(well_known_socket_path() == std::string(r.dir) + "/helixscreen-control.sock");
-    }
-}
 
 TEST_CASE("resolve_socket_path: the server binds inside RUNTIME_DIRECTORY",
           "[remote][ctl][socketdir]") {

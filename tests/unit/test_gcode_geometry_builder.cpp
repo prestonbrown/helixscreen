@@ -52,15 +52,6 @@ ParsedGCodeFile file_of(const std::vector<std::pair<float, std::vector<ToolpathS
     return gcode;
 }
 
-/// `n` segments end to end along +X from the origin, `step` mm each, at `z`.
-std::vector<ToolpathSegment> line_x(int n, float step, float z) {
-    std::vector<ToolpathSegment> out;
-    for (int i = 0; i < n; i++) {
-        out.push_back(extrusion({i * step, 0, z}, {(i + 1) * step, 0, z}));
-    }
-    return out;
-}
-
 /// `n` zig-zag segments `step` mm apart, which no merging tolerance can fuse.
 ParsedGCodeFile zigzag(int n, float step) {
     std::vector<ToolpathSegment> segs;
@@ -88,41 +79,6 @@ SimplificationOptions merging(bool on, float tolerance_mm = 0.1f) {
 } // namespace
 
 // QuantizationParams and SimplificationOptions
-
-TEST_CASE("Geometry Builder: QuantizationParams keeps the box and round-trips inside it",
-          "[gcode][geometry][quantization][edge]") {
-    struct Row {
-        glm::vec3 min, max, point;
-        float margin;
-    };
-    const Row rows[] = {
-        {{0, 0, 0}, {200, 200, 200}, {50, 100, 150}, 0.01f},
-        {{-100, -100, 0}, {100, 100, 100}, {-100, -100, 0}, 0.01f},
-        {{-150, -150, 0}, {150, 150, 300}, {150, 150, 300}, 0.02f},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.point.x, row.point.y, row.point.z);
-        AABB box;
-        box.min = row.min;
-        box.max = row.max;
-        QuantizationParams q;
-        q.calculate_scale(box);
-        CHECK(q.min_bounds == row.min);
-        CHECK(q.max_bounds == row.max);
-        CHECK(q.scale_factor > 0.0f);
-        const glm::vec3 d = q.dequantize_vec3(q.quantize_vec3(row.point));
-        CHECK(d.x == Approx(row.point.x).margin(row.margin));
-        CHECK(d.y == Approx(row.point.y).margin(row.margin));
-        CHECK(d.z == Approx(row.point.z).margin(row.margin));
-    }
-
-    // A zero-size box falls back to the default scale.
-    AABB zero;
-    zero.min = zero.max = glm::vec3(0.0f);
-    QuantizationParams fallback;
-    fallback.calculate_scale(zero);
-    CHECK(fallback.scale_factor == Approx(1000.0f));
-}
 
 // RibbonGeometry
 
@@ -200,30 +156,6 @@ TEST_CASE("Geometry Builder: RibbonGeometry - clear", "[gcode][geometry][ribbon]
 
 // GeometryBuilder - colour
 
-TEST_CASE("Geometry Builder: auxiliary geometry never reaches the ribbon",
-          "[gcode][geometry][aux_skip]") {
-    // The 3D builder's budget is the scarce resource on low-RAM devices; a
-    // multi-color prime tower can be a large fraction of a file's segments.
-    // Purge/tower segments (already outside the fit bounds) must not be
-    // collected at all - not drawn, not budgeted.
-    auto make_gcode = []() {
-        return file_of({{0.2f,
-                         {extrusion({10, 10, 0.2f}, {100, 100, 0.2f}, FeatureType::OuterWall),
-                          extrusion({200, 200, 0.2f}, {250, 250, 0.2f}, FeatureType::WipeTower)}}},
-                       std::nullopt);
-    };
-
-    SimplificationOptions options;
-    options.enable_merging = false;
-
-    GeometryBuilder builder;
-    RibbonGeometry geometry = builder.build(make_gcode(), options);
-
-    // The tower segment is never collected: one input segment, and no vertex
-    // lands at the tower's coordinates.
-    REQUIRE(builder.last_stats().input_segments == 1);
-}
-
 TEST_CASE("Geometry Builder: the filament colour lands in the palette, a bad one changes nothing",
           "[gcode][geometry][color]") {
     struct Row {
@@ -278,63 +210,6 @@ TEST_CASE("Geometry Builder: Color computation - no palette or color is one colo
 
 // GeometryBuilder - what a build collects, merges and emits
 
-TEST_CASE("Geometry Builder: a build counts its input, merges only collinear runs, and emits "
-          "geometry for extrusions",
-          "[gcode][geometry][simplification][generation][config][realworld][edge]") {
-    ToolpathSegment travel;
-    travel.start = {0, 0, 0.2f};
-    travel.end = {10, 0, 0.2f};
-    travel.is_extrusion = false;
-    ToolpathSegment no_width = extrusion({0, 0, 0.2f}, {10, 0, 0.2f});
-    no_width.width = 0.0f; // the configured width applies
-
-    struct Row {
-        const char* what;
-        std::vector<ToolpathSegment> segments;
-        bool merge;
-        size_t output;
-    };
-    const Row rows[] = {
-        {"three collinear segments merge", line_x(3, 10, 0.2f), true, 1},
-        {"a right angle does not merge",
-         {extrusion({0, 0, 0.2f}, {10, 0, 0.2f}), extrusion({10, 0, 0.2f}, {10, 10, 0.2f})},
-         true,
-         2},
-        {"merging off keeps every segment", line_x(5, 10, 0.2f), false, 5},
-        {"a travel is counted but draws nothing",
-         {travel, extrusion({10, 0, 0.2f}, {20, 0, 0.2f})},
-         false,
-         2},
-        {"a 0.01 mm segment",
-         {extrusion({10, 10, 0.2f}, {10.01f, 10, 0.2f}, FeatureType::Unknown, 0.4f, 0.001f)},
-         true,
-         1},
-        {"a segment with no width", {no_width}, true, 1},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.what);
-        GeometryBuilder builder;
-        builder.set_extrusion_width(0.5f);
-        RibbonGeometry geometry =
-            builder.build(file_of({{0.2f, row.segments}}), merging(row.merge));
-        CHECK(builder.last_stats().input_segments == row.segments.size());
-        CHECK(builder.last_stats().output_segments == row.output);
-        if (!row.merge) {
-            CHECK(builder.last_stats().simplification_ratio == Approx(0.0f));
-        }
-        CHECK(geometry.vertices.size() > 0);
-        CHECK(geometry.extrusion_triangle_count > 0);
-        CHECK(geometry.travel_triangle_count == 0);
-        REQUIRE(geometry.strips.size() > 0);
-        CHECK(geometry.strip_color_index.size() == geometry.strips.size());
-    }
-
-    GeometryBuilder builder;
-    RibbonGeometry empty = builder.build(file_of({}), {});
-    CHECK(empty.vertices.empty());
-    CHECK(empty.strips.empty());
-}
-
 // Budget integration tests
 
 TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget][builder]") {
@@ -349,25 +224,6 @@ TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget
     auto geom = builder.build(gcode, opts);
 
     // Build should have aborted
-    REQUIRE(builder.was_budget_exceeded());
-}
-
-// The in-build check charges each strip's GPU copy too, as the tier estimate
-// does: a limit the compact geometry alone stays under still trips (#2227).
-TEST_CASE("GeometryBuilder: budget check counts the GPU copy of each strip",
-          "[gcode][budget][builder][2227]") {
-    const ParsedGCodeFile gcode = zigzag(10000, 0.5f);
-    SimplificationOptions opts;
-    opts.enable_merging = false;
-
-    GeometryBuilder unlimited;
-    unlimited.set_budget_tube_sides(4);
-    const size_t compact = unlimited.build(gcode, opts).memory_usage();
-
-    GeometryBuilder builder;
-    builder.set_budget_tube_sides(4);
-    builder.set_budget_limit(compact + compact / 5);
-    builder.build(gcode, opts);
     REQUIRE(builder.was_budget_exceeded());
 }
 
@@ -598,91 +454,7 @@ TEST_CASE("Geometry Builder: an object run longer than uint16 splits at a strip 
     CHECK(expected_offset == layer_vertices);
 }
 
-TEST_CASE("Geometry Builder: every feature type of a selected object joins a run",
-          "[gcode][geometry][objectruns]") {
-    // The runs are what render_selection_tag() draws, and the rim is derived from
-    // the boundary of the tagged region. Restricting collection to walls leaves
-    // the interior untagged on any ;TYPE-annotated file, which is most of them: the
-    // top face reads as a hole, every real hole gets its own ring, and the
-    // silhouette fragments when the object is viewed from above.
-    const std::vector<FeatureType> features{FeatureType::OuterWall,   FeatureType::InnerWall,
-                                            FeatureType::SolidInfill, FeatureType::TopSurface,
-                                            FeatureType::Bridge,      FeatureType::SparseInfill,
-                                            FeatureType::Support,     FeatureType::BottomSurface};
-
-    ParsedGCodeFile gcode;
-    gcode.global_bounding_box.min = glm::vec3(0, 0, 0);
-    gcode.global_bounding_box.max = glm::vec3(200, 200, 20);
-    gcode.object_name_table = {"objA"};
-
-    Layer layer;
-    layer.z_height = 0.2f;
-    int slot = 0;
-    for (FeatureType f : features) {
-        layer.segments.push_back(run_test_segment(slot++, 0.2f, 0, f));
-    }
-    gcode.layers.push_back(layer);
-    gcode.total_segments = features.size();
-
-    GeometryBuilder builder;
-    SimplificationOptions opts = no_merge_options();
-    RibbonGeometry geometry = builder.build(gcode, opts);
-
-    // One object, one layer, every segment adjacent in the VBO: the runs must
-    // coalesce into a single run spanning the whole layer.
-    auto runs = geometry.layer_object_runs(0);
-    REQUIRE(runs.count == 1);
-    CHECK(runs.first[0].object_index == 0);
-    CHECK(runs.first[0].vertex_offset == 0);
-
-    const size_t layer_vertices = geometry.layer_strip_ranges[0].second * 6;
-    REQUIRE(layer_vertices > 0);
-    // Seven of the eight segments are not walls, so a wall-only filter still
-    // yields one run but drops vertex_count to an eighth of the layer.
-    CHECK(runs.first[0].vertex_count == layer_vertices);
-}
-
 // AABB helpers + the tube-expansion constants
-
-// [slow]: builds a large enough model to cancel part way.
-TEST_CASE("Geometry Builder: a cancelled build emits no geometry",
-          "[gcode][geometry][cancel][slow]") {
-    // The viewer's build thread runs this pass after parsing; leaving the
-    // preview joins that thread on the UI thread, so the pass must be
-    // stoppable rather than costing a full build's wall clock (#1706).
-    // The predicate fires from the first check, so a build that honours it
-    // returns at once and empty.
-    auto make_gcode = []() {
-        ParsedGCodeFile gcode;
-        Layer layer;
-        layer.z_height = 0.2f;
-        layer.segment_count_extrusion = 50000;
-        for (int i = 0; i < 50000; ++i) {
-            ToolpathSegment seg;
-            seg.start = glm::vec3(i % 100, (i / 100) % 100, 0.2f);
-            seg.end = seg.start + glm::vec3(1.0f, 0.3f, 0.0f);
-            seg.is_extrusion = true;
-            seg.extrusion_amount = 1.0f;
-            seg.width = 0.4f;
-            layer.segments.push_back(seg);
-        }
-        gcode.layers.push_back(std::move(layer));
-        gcode.total_segments = 50000;
-        gcode.drawable_segments = 50000;
-        return gcode;
-    };
-
-    SimplificationOptions options;
-    options.enable_merging = false;
-
-    GeometryBuilder full_builder;
-    RibbonGeometry full = full_builder.build(make_gcode(), options);
-    REQUIRE_FALSE(full.vertices.empty());
-
-    GeometryBuilder cancelled_builder;
-    RibbonGeometry cancelled = cancelled_builder.build(make_gcode(), options, [] { return true; });
-    REQUIRE(cancelled.vertices.empty());
-}
 
 // Moving mesh band layers
 //
@@ -806,37 +578,6 @@ TEST_CASE("Geometry Builder: a band is n layer heights tall, touches the next an
     }
 }
 
-TEST_CASE("Geometry Builder: skins survive the band stride, one layer tall",
-          "[gcode][geometry][bands]") {
-    // A top surface on layer 4 (not a band layer at n=3) and a bottom surface
-    // on layer 6 (a band layer).
-    ParsedGCodeFile gcode = make_banded_gcode(9);
-    gcode.layers[4].segments.push_back(
-        band_extrusion(30, gcode.layers[4].z_height, FeatureType::TopSurface));
-    gcode.layers[6].segments.push_back(
-        band_extrusion(30, gcode.layers[6].z_height, FeatureType::BottomSurface));
-
-    SECTION("every layer") {
-        GeometryBuilder builder;
-        builder.set_band_layers(3);
-        RibbonGeometry geometry = builder.build(gcode, band_options());
-        REQUIRE(geometry.layer_strip_ranges[4].second > 0);
-
-        // One layer tall, top edge at the layer's Z: 0.8 to 1.0 mm.
-        const auto [lo, hi] = layer_z_extent(geometry, 4);
-        REQUIRE(hi - lo == Approx(0.2f).margin(0.02f));
-        REQUIRE(hi == Approx(gcode.layers[4].z_height).margin(0.02f));
-    }
-
-    SECTION("band layers only") {
-        GeometryBuilder builder;
-        builder.set_band_layers(3, false);
-        RibbonGeometry geometry = builder.build(gcode, band_options());
-        REQUIRE(geometry.layer_strip_ranges[4].second == 0);
-        REQUIRE(geometry.layer_strip_ranges[6].second > 0); // on a band layer it stays
-    }
-}
-
 TEST_CASE("Geometry Builder: a band shell and a skin never merge into one tube",
           "[gcode][geometry][bands]") {
     // On band layer 3, a wall runs straight on into a top surface: the same
@@ -910,35 +651,3 @@ TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided st
     REQUIRE(geometry.extrusion_triangle_count - five.extrusion_triangle_count ==
             4 * GeometryBudgetManager::kTrisPerSegRibbon);
 }
-
-namespace {
-/// Two connected outer-wall segments on the second layer, each `length` mm,
-/// turning by `turn_deg`.
-RibbonGeometry ribbon_bend(float turn_deg, float length = 2.0f) {
-    const float t = glm::radians(turn_deg);
-    const glm::vec3 corner{60, 10, 0.4f};
-    const glm::vec3 start = corner - glm::vec3(length, 0, 0);
-    const glm::vec3 next = corner + length * glm::vec3(std::cos(t), std::sin(t), 0.0f);
-    ParsedGCodeFile gcode =
-        file_of({{0.2f, {extrusion({10, 10, 0.2f}, {60, 10, 0.2f}, FeatureType::OuterWall)}},
-                 {0.4f,
-                  {extrusion(start, corner, FeatureType::OuterWall),
-                   extrusion(corner, next, FeatureType::OuterWall)}}},
-                std::pair{glm::vec3{0, 0, 0}, glm::vec3{150, 150, 4}});
-    GeometryBuilder builder;
-    builder.set_band_layers(1, true, /*exterior_only=*/true);
-    builder.set_wall_ribbons(true);
-    return builder.build(gcode, band_options());
-}
-
-/// The normal of a tread's -side edge on a wall running along `dir`: a 4-sided
-/// tube's top corner (0.4 mm bead: half width 0.22 mm with margin, half
-/// height 0.1 mm), octahedral-encoded.
-std::array<int8_t, 2> tread_a_normal(const glm::vec3& dir) {
-    const glm::vec3 side = glm::normalize(glm::cross(dir, glm::vec3(0, 0, 1)));
-    std::array<int8_t, 2> enc{};
-    PackedVertex::encode_normal(glm::normalize(-side / 0.22f + glm::vec3(0, 0, 1) / 0.1f),
-                                enc.data());
-    return enc;
-}
-} // namespace

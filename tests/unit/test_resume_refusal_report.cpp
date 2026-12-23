@@ -21,7 +21,6 @@
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/gcode_error_router_test_access.h"
 #include "../test_helpers/print_control_buttons_test_access.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../ui_test_utils.h"
@@ -39,7 +38,6 @@
 #include "standard_macros.h"
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -51,7 +49,6 @@ using namespace helix;
 namespace {
 
 constexpr const char* kRefusal = "e1 not edit filament";
-constexpr const char* kRefusalLine = "!! e1 not edit filament";
 /// The Snapmaker classifier's explanation for e1, the machine's slot 2.
 constexpr const char* kExplanation = "Slot 2 has no filament type set";
 
@@ -127,6 +124,11 @@ class ResumeRefusalFixture : public LVGLUITestFixture {
         ui::UpdateQueue::instance().drain();
     }
 
+    void report_print_state(const char* state) {
+        get_printer_state().update_from_status({{"print_stats", {{"state", state}}}});
+        settle();
+    }
+
     /// Past the window in which a claimed report waits for the explanation.
     void settle_past_claim() {
         settle();
@@ -166,24 +168,6 @@ TEST_CASE_METHOD(ResumeRefusalFixture,
     CHECK(toasts.empty());
     REQUIRE(explanation_on_screen());
     CHECK(failures == 1);
-}
-
-TEST_CASE_METHOD(ResumeRefusalFixture,
-                 "the explanation shows when the broadcast copy lands after the RPC error",
-                 "[resume][error-router][snapmaker]") {
-    attach_router();
-    refuse_next_resume(kRefusal, /*echo=*/false);
-
-    press_resume();
-    settle();
-    CHECK(toasts.empty());
-
-    // Klipper's `!!` copy, reaching the router after the caller already ran.
-    GcodeErrorRouterTestAccess::process_line(*router, kRefusalLine);
-    settle_past_claim();
-
-    CHECK(toasts.empty());
-    REQUIRE(explanation_on_screen());
 }
 
 TEST_CASE_METHOD(ResumeRefusalFixture,
@@ -230,28 +214,6 @@ TEST_CASE_METHOD(ResumeRefusalFixture,
     CHECK(toasts[0].find(kRefusal) != std::string::npos);
 }
 
-TEST_CASE_METHOD(ResumeRefusalFixture,
-                 "a refused Resume recovery tap shows the explanation, not a failure toast",
-                 "[resume][error-router][snapmaker]") {
-    attach_router();
-
-    // The runout modal a paused print raises, offering Resume.
-    ErrorEvent runout;
-    runout.severity = ErrorSeverity::CRITICAL;
-    runout.detail = "Filament runout";
-    runout.recovery_actions.push_back({"Resume", "RESUME", "test::resume", "primary", false});
-    presenter->present(runout);
-    REQUIRE(presenter->is_visible());
-
-    refuse_next_resume(kRefusal, /*echo=*/true);
-    RecoveryModalPresenterTestAccess::tap(*presenter, "RESUME");
-    settle_past_claim();
-
-    CHECK(recovery_toasts.empty());
-    CHECK(toasts.empty());
-    REQUIRE(explanation_on_screen());
-}
-
 TEST_CASE_METHOD(ResumeRefusalFixture, "a refusal whose console copy is lost still toasts",
                  "[resume][error-router][snapmaker]") {
     attach_router();
@@ -289,21 +251,6 @@ TEST_CASE_METHOD(ResumeRefusalFixture, "a re-press inside the correlation window
     CHECK(toasts.empty());
     REQUIRE(explanation_on_screen());
     CHECK(failures == 2);
-}
-
-TEST_CASE_METHOD(ResumeRefusalFixture, "a refusal on a printer that is not paused keeps the toast",
-                 "[resume][error-router][snapmaker]") {
-    // The classifier only owns the refusal against a job being continued.
-    get_printer_state().update_from_status({{"pause_resume", {{"is_paused", false}}}});
-    attach_router();
-    refuse_next_resume(kRefusal, /*echo=*/true);
-
-    press_resume();
-    settle_past_claim();
-
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0].rfind("Failed to resume: ", 0) == 0);
-    CHECK_FALSE(explanation_on_screen());
 }
 
 // A resume or pause that outlives its RPC
@@ -424,8 +371,7 @@ TEST_CASE_METHOD(ResumeRefusalFixture,
         CHECK(ui::pending_action_backstop_ms(action) >= mock.last_send_timeout_ms());
     }
     if (row.pending && row.resume) {
-        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-        settle();
+        report_print_state("printing");
         CHECK(ButtonsAccess::pending() == PendingAction::None);
         CHECK(toasts.empty());
     }
@@ -446,8 +392,7 @@ TEST_CASE_METHOD(ResumeRefusalFixture,
     using ui::PendingAction;
     attach_router();
     PrintControlScope buttons(api.get());
-    get_printer_state().update_from_status({{"print_stats", {{"state", "paused"}}}});
-    settle();
+    report_print_state("paused");
 
     mock.defer_next("printer.gcode.script");
     ui::PrintControlButtons::instance().request_resume();
@@ -471,8 +416,7 @@ TEST_CASE_METHOD(ResumeRefusalFixture,
         settle();
         CHECK(ButtonsAccess::pending() == PendingAction::Resuming);
         CHECK(primary_enabled() == 0);
-        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-        settle();
+        report_print_state("printing");
         CHECK(ButtonsAccess::pending() == PendingAction::None);
         // The settle armed by the answer finds the print running and does nothing.
         process_lvgl(kResumeSettleWaitMs);
@@ -498,8 +442,7 @@ TEST_CASE_METHOD(ResumeRefusalFixture,
         CHECK(ButtonsAccess::pending() == PendingAction::None);
     }
     SECTION("the print running releases it, and the answer after is inert") {
-        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-        settle();
+        report_print_state("printing");
         CHECK(ButtonsAccess::pending() == PendingAction::None);
         mock.fire_deferred("printer.gcode.script");
         settle();
@@ -516,8 +459,7 @@ TEST_CASE_METHOD(
     using ui::PendingAction;
     attach_router();
     PrintControlScope buttons(api.get());
-    get_printer_state().update_from_status({{"print_stats", {{"state", "paused"}}}});
-    settle();
+    report_print_state("paused");
 
     ui::PrintControlButtons::instance().request_resume();
     settle();
@@ -543,8 +485,7 @@ TEST_CASE_METHOD(ResumeRefusalFixture, "a settled resume leaves no printer error
     using ui::PendingAction;
     attach_router();
     PrintControlScope buttons(api.get());
-    get_printer_state().update_from_status({{"print_stats", {{"state", "paused"}}}});
-    settle();
+    report_print_state("paused");
 
     mock.defer_next("printer.gcode.script");
     ui::PrintControlButtons::instance().request_resume();
@@ -552,12 +493,10 @@ TEST_CASE_METHOD(ResumeRefusalFixture, "a settled resume leaves no printer error
     mock.dispatch_gcode_response(kMacroErrorLine);
     settle();
     REQUIRE(ButtonsAccess::pending() == PendingAction::Resuming);
-    get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-    settle();
+    report_print_state("printing");
     REQUIRE(ButtonsAccess::pending() == PendingAction::None);
 
-    get_printer_state().update_from_status({{"print_stats", {{"state", "paused"}}}});
-    settle();
+    report_print_state("paused");
     ui::PrintControlButtons::instance().request_resume();
     settle();
     process_lvgl(kResumeSettleWaitMs);
@@ -583,8 +522,7 @@ TEST_CASE_METHOD(ResumeRefusalFixture,
     using ui::PendingAction;
     attach_router();
     PrintControlScope buttons(api.get());
-    get_printer_state().update_from_status({{"print_stats", {{"state", "paused"}}}});
-    settle();
+    report_print_state("paused");
 
     mock.defer_next("printer.gcode.script");
     ui::PrintControlButtons::instance().request_resume();

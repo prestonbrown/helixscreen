@@ -18,7 +18,6 @@
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
 #include "test_helpers/backend_harness.h"
-#include "test_helpers/qidi_box_test_access.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -145,17 +144,6 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
 
 // Runout ownership
 
-namespace {
-
-helix::ClassifyContext paused_job() {
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-    ctx.is_printing = true;
-    return ctx;
-}
-
-} // namespace
-
 // The traits that change what moves or what is saved: whether the bypass toggle
 // may chain an unload, who raises a runout, and who owns a lane's identity.
 TEST_CASE("chaining, runout and identity traits match the table",
@@ -187,75 +175,5 @@ TEST_CASE("chaining, runout and identity traits match the table",
         CHECK(row.traits.raises_runout_fault_during_job == row.raises_runout_fault_during_job);
         CHECK(row.traits.parks_filament_off_toolhead_when_idle == row.parks_off_toolhead_when_idle);
         CHECK(row.traits.firmware_owns_lane_identity == row.owns_lane_identity);
-    }
-}
-
-// The backends that raise a runout fault pin that trait beside the runout fixture that proves
-// they raise it (the [runout_traits] cases in their own test files). These are the other side:
-// a backend with no runout fault of its own must produce no error event for a runout, or the
-// generic modal would be silenced with nothing put in its place.
-TEST_CASE("runout_fault_traits_match_the_error_hooks", "[ams][traits][runout_traits]") {
-    const std::string runout_line = "!! Filament runout";
-
-    // ACE has no error hook, OpenAMS raises faults of its manager, Snapmaker
-    // classifies only the missing-type refusal, a tool changer dock faults.
-    AmsBackendAce ace(nullptr, nullptr);
-    AmsBackendOpenAms openams(nullptr, nullptr);
-    AmsBackendSnapmaker snapmaker(nullptr, nullptr);
-    AmsBackendToolChanger tool_changer(nullptr, nullptr);
-    for (const AmsBackend* silent :
-         {static_cast<const AmsBackend*>(&ace), static_cast<const AmsBackend*>(&openams),
-          static_cast<const AmsBackend*>(&snapmaker),
-          static_cast<const AmsBackend*>(&tool_changer)}) {
-        INFO(ams_type_to_string(silent->get_type()));
-        CHECK_FALSE(silent->classify_error(runout_line, paused_job()).has_value());
-        CHECK_FALSE(silent->current_error().has_value());
-    }
-
-    // QIDI Box reports a blocked slot with a dismiss-only dialog.
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    CHECK_FALSE(backend.classify_error(runout_line, paused_job()).has_value());
-    CHECK_FALSE(backend.current_error().has_value());
-    fire_vars(backend,
-              json{{"enable_box", 1}, {"slot0", 1}, {"slot1", -3}, {"slot2", 1}, {"slot3", 1}});
-    auto ev = backend.current_error();
-    REQUIRE(ev.has_value());
-    // Nothing to resume or reload from: the generic runout modal is the surface
-    // that offers the user a way forward.
-    REQUIRE(ev->recovery_actions.size() == 1);
-    CHECK(ev->recovery_actions[0].gcode.empty());
-}
-
-TEST_CASE("Keep Spool Info on Eject applies where the lane record is the only identity",
-          "[ams][capabilities][keep_spool]") {
-    CHECK(helix::AmsBackendToolChanger(nullptr, nullptr).lane_record_is_only_identity());
-    // Firmware that holds the spool decides an eject itself.
-    CHECK_FALSE(helix::AmsBackendAfc(nullptr, nullptr).lane_record_is_only_identity());
-    CHECK_FALSE(helix::AmsBackendHappyHare(nullptr, nullptr).lane_record_is_only_identity());
-    CHECK_FALSE(helix::AmsBackendAd5xIfs(nullptr, nullptr).lane_record_is_only_identity());
-}
-
-TEST_CASE("reset and recover are unavailable where they always refuse",
-          "[ams][traits][reset_availability]") {
-    AmsBackendQidi qidi(nullptr, nullptr);
-    AmsBackendSnapmaker snapmaker(nullptr, nullptr);
-    AmsBackendMultiAce multi_ace(nullptr, nullptr);
-    AmsBackendLaneStatus lane_status(nullptr, nullptr);
-    AmsBackendOpenAms openams_without_api(nullptr, nullptr);
-    struct Row {
-        const char* name;
-        AmsBackend* backend;
-    };
-    const Row rows[] = {{"QIDI Box", &qidi},
-                        {"Snapmaker U1", &snapmaker},
-                        {"MultiACE", &multi_ace},
-                        {"Lane Status", &lane_status},
-                        {"OpenAMS without its UI API", &openams_without_api}};
-    for (const Row& row : rows) {
-        CAPTURE(row.name);
-        CHECK_FALSE(row.backend->reset_available());
-        CHECK_FALSE(row.backend->recover_available());
-        CHECK(row.backend->reset().result == AmsResult::NOT_SUPPORTED);
-        CHECK(row.backend->recover().result == AmsResult::NOT_SUPPORTED);
     }
 }

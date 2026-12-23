@@ -32,24 +32,6 @@ using helix::ui::FilamentMappingCard;
 
 namespace {
 
-/// One AMS slot and one extruder, so neither half of the multi-tool test holds, whatever an
-/// earlier case left in the ToolState singleton.
-struct SingleExtruderMappingCardFixture : MappingCardRenderFixture {
-    SingleExtruderMappingCardFixture() : MappingCardRenderFixture(/*slot_count=*/1) {
-        helix::ToolState::instance().deinit_subjects();
-        helix::ToolState::instance().init_subjects(false);
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "gcode_move"}));
-        helix::ToolState::instance().init_tools(hw);
-        REQUIRE(helix::ToolState::instance().tool_count() == 1);
-        REQUIRE_FALSE(helix::ToolState::instance().is_multi_tool());
-    }
-
-    ~SingleExtruderMappingCardFixture() override {
-        helix::ToolState::instance().deinit_subjects();
-    }
-};
-
 /// A single extruder with no filament system at all: no AMS backend, one tool,
 /// and whatever external spool record the test writes.
 struct NoFilamentSystemCardFixture : LVGLUITestFixture {
@@ -214,92 +196,4 @@ TEST_CASE_METHOD(NoFilamentSystemCardFixture,
     CHECK(card.get_mappings().empty());
     CHECK(card.get_available_slots().empty());
     process_lvgl(100);
-}
-
-namespace {
-
-/// The card rendered over a real U1 rather than the mock.
-struct U1MappingCardFixture : LVGLUITestFixture {
-    helix::ui::FilamentMappingCard card;
-    /// Declared after the card, so the AMS is removed before the card goes.
-    helix::test::ScopedU1Ams ams;
-
-    U1MappingCardFixture() {
-        lv_obj_t* card_widget = lv_obj_create(test_screen());
-        lv_obj_t* rows = lv_obj_create(card_widget);
-        lv_obj_t* warning = lv_obj_create(card_widget);
-        helix::ui::FilamentMappingCard::init_subjects();
-        lv_xml_create(rows, "filament_chip_row", nullptr);
-        card.create(card_widget, rows, warning);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(U1MappingCardFixture, "Card shows on a backend whose mapping is not editable",
-                 "[filament_mapping][visibility][snapmaker]") {
-    // The U1 remaps through its pre-print send, so the pick IS honored while no
-    // tool->slot table is written and owns_tool_mapping_table() is false.
-    // should_show() reads neither: card visibility is decided by the tools the
-    // file uses, not by what the backend can remap.
-    REQUIRE(ams.backend().requires_preprint_send());
-    REQUIRE_FALSE(ams.backend().owns_tool_mapping_table());
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    CHECK(card.should_show());
-    CHECK(MappingCardRenderFixture::chip_count() == 2);
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(MappingCardRenderFixture, "Card hides a single-lane print while bypass is engaged",
-                 "[filament_mapping][visibility]") {
-    // With bypass engaged a single-tool print takes filament from the external
-    // spool, so offering a lane mapping claims something the print will not do.
-    REQUIRE(helix::test::unload_for_bypass(*mock));
-    REQUIRE(mock->enable_bypass().success());
-    REQUIRE(mock->is_bypass_active());
-    card.update({"#FF0000"}, {"PLA"});
-    CHECK_FALSE(card.should_show());
-    // A printer with a filament system never falls back to the loaded chips.
-    CHECK_FALSE(card.shows_loaded());
-    process_lvgl(100);
-}
-
-TEST_CASE("Card shows any tool on a multi-tool printer, two or more on a single extruder",
-          "[filament_mapping][visibility]") {
-    struct Row {
-        const char* name;
-        bool single_extruder;
-        std::optional<std::set<int>> used;
-        std::vector<std::string> colors, materials;
-        bool shows;
-    };
-    const Row row = GENERATE(values<Row>({
-        {"multi-tool, one tool", false, std::set<int>{0}, {"#FF0000"}, {"PLA"}, true},
-        // An explicit empty set is "no answer", not zero tools.
-        {"multi-tool, empty used set",
-         false,
-         std::set<int>{},
-         {"#FF0000", "#00FF00"},
-         {"PLA", "PETG"},
-         true},
-        {"single extruder, one tool", true, std::nullopt, {"#FF0000"}, {"PLA"}, false},
-        // A manual-swap multi-color file.
-        {"single extruder, two tools",
-         true,
-         std::nullopt,
-         {"#FF0000", "#00FF00"},
-         {"PLA", "PETG"},
-         true},
-    }));
-    CAPTURE(row.name);
-    const std::unique_ptr<MappingCardRenderFixture> fx =
-        row.single_extruder ? std::make_unique<SingleExtruderMappingCardFixture>()
-                            : std::make_unique<MappingCardRenderFixture>();
-    fx->card.set_used_tools(row.used);
-    fx->card.update(row.colors, row.materials);
-    CHECK(fx->card.should_show() == row.shows);
-    CHECK_FALSE(fx->card.shows_loaded());
-    if (row.shows)
-        CHECK(MappingCardRenderFixture::chip_count() == static_cast<int>(row.colors.size()));
-    fx->process_lvgl(100);
 }

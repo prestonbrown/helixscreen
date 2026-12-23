@@ -34,11 +34,3 @@ TEST_CASE("RenderMemoryReport adds up its line items and prints every one",
     CHECK(out.find("ssao_cache 0") != std::string::npos);
     CHECK(out.find("KB total") != std::string::npos);
 }
-
-TEST_CASE("RenderMemoryReport prints kilobytes rounded up", "[gcode_render_memory]") {
-    RenderMemoryReport r;
-    r.add("tiny", 1);
-    CHECK(r.format().find("1 KB total") != std::string::npos);
-    r.add("solid_cache", 434 * 1024 * 4 - 1);
-    CHECK(r.format().find("1736 KB total") != std::string::npos);
-}

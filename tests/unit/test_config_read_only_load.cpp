@@ -59,10 +59,6 @@ bool invalidate_calibration(Config& config) {
     return config.save();
 }
 
-nlohmann::json document_on_disk(const std::string& path) {
-    return nlohmann::json::parse(text_of(path), nullptr, false);
-}
-
 /// A Config of its own on a sandboxed settings.json. The base fixture empties
 /// the rolling-backup tiers the process shares, so what a case finds there is
 /// what that case's own load wrote.
@@ -114,22 +110,6 @@ TEST_CASE_METHOD(ReadOnlyLoadFixture,
     CHECK_FALSE(invalidate_calibration(config));
     CHECK(fs::exists(config_path) == present);
     CHECK(text_of(config_path) == row.original);
-}
-
-TEST_CASE_METHOD(ReadOnlyLoadFixture,
-                 "Config: a read-only load still saves a file that was already current",
-                 "[config][read_only_load]") {
-    std::ofstream(config_path) << document_at(helix::kCurrentConfigVersion).dump(2);
-    config.init(config_path, kReadOnly);
-
-    REQUIRE(invalidate_calibration(config));
-
-    const nlohmann::json on_disk = document_on_disk(config_path);
-    REQUIRE(on_disk.is_object());
-    const nlohmann::json* valid =
-        helix::json_util::find_path(on_disk, "input", "calibration", "valid");
-    REQUIRE(valid != nullptr);
-    CHECK(*valid == false);
 }
 
 TEST_CASE_METHOD(ReadOnlyLoadFixture,

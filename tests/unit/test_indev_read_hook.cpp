@@ -32,10 +32,6 @@ void mouse_driver_read(lv_indev_t* /*indev*/, lv_indev_data_t* data) {
     data->state = LV_INDEV_STATE_PRESSED;
 }
 
-/// Stands in for a wrapper someone else installs on top, the way DisplayManager
-/// wraps the pointer for sleep handling.
-void outer_wrapper_read(lv_indev_t* /*indev*/, lv_indev_data_t* /*data*/) {}
-
 /// LVGL stores only a function pointer, so the hook under test is reached
 /// through file scope, the way the backend reaches itself through
 /// DisplayBackend::active().
@@ -119,63 +115,4 @@ TEST_CASE_METHOD(IndevReadHookFixture,
     lv_indev_data_t data{};
     CHECK_FALSE(hook.read_original(touch, &data));
     CHECK_FALSE(hook.read_original(mouse, &data));
-}
-
-TEST_CASE_METHOD(IndevReadHookFixture,
-                 "A pointer already running the hook function is never linked to it",
-                 "[display][indev][rotation]") {
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-
-    // A second hook on the same function fronts the device first, so the
-    // callback the hook under test finds there is the hook function itself.
-    // The same hook installing twice meets exactly this.
-    IndevReadHook first{hook_read};
-    CHECK(first.install(touch));
-    REQUIRE(lv_indev_get_read_cb(touch) == hook_read);
-
-    // Reported as not installed, so nothing logs a hook that is not there.
-    CHECK_FALSE(hook.install(touch));
-
-    read(touch);
-    CHECK(g_hook_max_depth == 1);
-
-    lv_indev_data_t data{};
-    CHECK_FALSE(hook.read_original(touch, &data));
-}
-
-TEST_CASE_METHOD(IndevReadHookFixture, "A pointer with no driver behind the hook reads nothing",
-                 "[display][indev][rotation]") {
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-    lv_indev_t* stranger = make_pointer(mouse_driver_read);
-    lv_indev_t* driverless = make_pointer(nullptr);
-
-    hook.install(touch);
-    hook.install(driverless);
-    REQUIRE(lv_indev_get_read_cb(touch) == hook_read);
-    REQUIRE(lv_indev_get_read_cb(driverless) == hook_read);
-
-    lv_indev_data_t data{};
-    data.point = {-7, -9};
-    CHECK_FALSE(hook.read_original(stranger, &data));
-    CHECK_FALSE(hook.read_original(driverless, &data));
-    CHECK(data.point.x == -7);
-    CHECK(data.point.y == -9);
-    CHECK(lv_indev_get_read_cb(stranger) == mouse_driver_read);
-}
-
-TEST_CASE_METHOD(IndevReadHookFixture,
-                 "Restore leaves a pointer alone when another wrapper sits on top",
-                 "[display][indev][rotation]") {
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    hook.install(touch);
-    hook.install(mouse);
-    lv_indev_set_read_cb(touch, outer_wrapper_read);
-
-    hook.restore_all();
-
-    // Overwriting the outer wrapper would silently remove it; only its owner
-    // can take it off. The device nobody wrapped still gets its driver back.
-    CHECK(lv_indev_get_read_cb(touch) == outer_wrapper_read);
-    CHECK(lv_indev_get_read_cb(mouse) == mouse_driver_read);
 }

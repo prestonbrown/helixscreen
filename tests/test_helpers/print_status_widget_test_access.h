@@ -86,10 +86,6 @@ class PrintStatusWidgetTestAccess {
         return widget.widget_obj_;
     }
 
-    static bool idle_reset_pending(const PrintStatusWidget& widget) {
-        return widget.idle_reset_timer_.pending();
-    }
-
     static bool active_apply_pending(const PrintStatusWidget& widget) {
         return widget.active_apply_timer_.pending();
     }

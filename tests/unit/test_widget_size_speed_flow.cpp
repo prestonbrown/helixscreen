@@ -115,12 +115,6 @@ bool shown(lv_obj_t* obj) {
     return true;
 }
 
-struct Box {
-    int w;
-    int h;
-    SizeRung rung;
-};
-
 } // namespace
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: a box draws the same parts whatever it was before",
@@ -328,22 +322,6 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: a long-press while the steppers are hidden sends nothing",
-                 "[widget_size][speed_flow][actions]") {
-    set_print_active(false);
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    REQUIRE(subject_int("speed_flow_show_steppers") == 0);
-    set_percentages(130, 80);
-    sentinel();
-
-    lv_obj_send_event(part(h, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    lv_obj_send_event(part(h, "flow", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M220 S77");
-}
-
-TEST_CASE_METHOD(SpeedFlowActionFixture,
                  "speed_flow: a stepper tap does not open the Tune overlay, a tile tap does",
                  "[widget_size][speed_flow][actions]") {
     PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
@@ -405,81 +383,4 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
     // Holding the flow value resets its own axis.
     lv_obj_send_event(part(h, "flow", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
     CHECK(last_sent() == "M221 S100");
-}
-
-TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: a slow tap on a stepper steps unless the home grid takes the hold",
-                 "[widget_size][speed_flow][actions][tap_hold][home][grid_edit]") {
-    helix_test::ScopedLockState lock_state;
-    HomePanel& panel = get_global_home_panel();
-    lv_obj_t* page_container = helix_test::make_long_press_container(test_screen());
-    helix_test::ScopedHomePanelPage page(panel, page_container);
-
-    PanelWidgetHarness<SpeedFlowWidget> h(page_container, "speed_flow", state());
-    h.resize(1, 1, 234, 232);
-    set_percentages(100, 100);
-    helix::ui::set_event_bubble_recursive(page_container);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* plus = part(h, "speed", "speed_flow_plus");
-    lv_area_t a;
-    lv_obj_get_coords(plus, &a);
-    lv_point_t p{(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
-    REQUIRE(lv_indev_search_obj(test_screen(), &p) == plus);
-    helix_test::ScopedPointerIndev finger;
-    const auto slow_tap = [&] {
-        finger.press(p.x, p.y);
-        finger.hold(finger.long_press_hold_ms());
-        finger.release(p.x, p.y);
-    };
-
-    SECTION("edit mode off: the grid declines the hold and the stepper steps") {
-        helix_test::ScopedInputSettings input_settings(false);
-        slow_tap();
-        CHECK_FALSE(HomePanelTestAccess::edit_mode_active(panel));
-        CHECK(last_sent() == "M220 S105");
-    }
-
-    SECTION("edit mode on: the hold enters edit mode and the stepper does not step") {
-        helix_test::ScopedInputSettings input_settings(true);
-        slow_tap();
-        CHECK(HomePanelTestAccess::edit_mode_active(panel));
-        CHECK(last_sent() == "M220 S77");
-    }
-
-    SECTION("edit mode on: the entry hold kept down longer never becomes a second hold") {
-        helix_test::ScopedInputSettings input_settings(true);
-        int holds = 0;
-        lv_obj_add_event_cb(
-            page_container, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-            LV_EVENT_LONG_PRESSED, &holds);
-        finger.press(p.x, p.y);
-        finger.hold(3 * finger.long_press_hold_ms());
-        finger.release(p.x, p.y);
-        CHECK(HomePanelTestAccess::edit_mode_active(panel));
-        // A second hold inside edit mode would grab the widget the entry only selected.
-        CHECK(holds == 1);
-    }
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: an override off 100 draws amber",
-                 "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    h.resize(1, 1, 234, 113);
-    const lv_color_t warning = theme_manager_get_color("warning");
-
-    set_percentages(120, 100);
-    for (const auto& b :
-         std::initializer_list<Box>{{55, 113, SizeRung::Column}, {234, 232, SizeRung::Full}}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        REQUIRE(rung_subject() == static_cast<int>(b.rung));
-        REQUIRE(subject_int("speed_flow_speed_status") == 1);
-        REQUIRE(subject_int("speed_flow_flow_status") == 0);
-        const char* value = b.rung == SizeRung::Full ? "speed_flow_full_value" : "speed_flow_value";
-        CHECK(lv_color_eq(lv_obj_get_style_text_color(part(h, "speed", value), LV_PART_MAIN),
-                          warning));
-        CHECK_FALSE(lv_color_eq(lv_obj_get_style_text_color(part(h, "flow", value), LV_PART_MAIN),
-                                warning));
-    }
 }

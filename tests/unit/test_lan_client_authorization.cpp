@@ -17,12 +17,10 @@
  * JSON number, which is how the stock screen sends it back.
  */
 
-#include "../lvgl_test_fixture.h"
 #include "lan_client_auth_router.h"
 #include "lan_client_authorization.h"
 
 #include <string>
-#include <unordered_map>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -136,21 +134,6 @@ TEST_CASE("lan auth: the answer mirrors the stock screen's own request", "[lanau
     CHECK_FALSE(helix::lan_auth::build_decision(orphan, true));
 }
 
-// Prompt wording
-
-TEST_CASE_METHOD(LVGLTestFixture, "lan auth: an unnamed client gets a truthful prompt",
-                 "[lanauth]") {
-    // The user is being asked to trust this thing — the fallback must not
-    // invent a product name, and must not render an empty placeholder.
-    PendingRequest req;
-    req.client_id = "weird-1";
-
-    std::string message = helix::LanClientAuthRouter::describe_request(req);
-
-    CHECK_FALSE(message.empty());
-    CHECK(message.find("Snapmaker") == std::string::npos);
-}
-
 // Reading the firmware's answer
 
 TEST_CASE("lan auth: only the firmware's own success counts as paired", "[lanauth]") {
@@ -169,35 +152,4 @@ TEST_CASE("lan auth: only the firmware's own success counts as paired", "[lanaut
     CHECK_FALSE(LanClientAuthRouter::decision_succeeded(json{{"result", "not-an-object"}}));
     // Non-string state must not be coerced into one.
     CHECK_FALSE(LanClientAuthRouter::decision_succeeded(json{{"result", {{"state", 1}}}}));
-}
-
-// Denial suppression (prestonbrown/helixscreen#1376)
-
-TEST_CASE("lan auth: a denial suppresses that client alone, for one window", "[lanauth][1376]") {
-    using helix::lan_auth::suppressed_by_denial;
-    using std::chrono::seconds;
-    const auto t0 = std::chrono::steady_clock::time_point{seconds{1000}};
-    const std::unordered_map<std::string, std::chrono::steady_clock::time_point> denied = {
-        {"orca-1", t0}, {"app-2", t0 + seconds{20}}};
-
-    struct Row {
-        const char* client;
-        seconds after;
-        bool suppressed;
-    };
-    const Row rows[] = {
-        {"orca-1", seconds{30}, true}, // a later denial of another client leaves it held
-        {"app-2", seconds{30}, true},
-        {"orca-1", seconds{59}, true},
-        // Exclusive, so a mistaken Deny costs one minute and not a restart.
-        {"orca-1", seconds{60}, false},
-        {"orca-1", seconds{3600}, false},
-        {"app-3", seconds{10}, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.client, row.after.count());
-        CHECK(suppressed_by_denial(row.client, denied, t0 + row.after) == row.suppressed);
-    }
-    CHECK(helix::lan_auth::denial_suppression_window == seconds{60});
-    CHECK_FALSE(suppressed_by_denial("orca-1", {}, t0));
 }

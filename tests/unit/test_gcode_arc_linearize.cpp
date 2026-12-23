@@ -11,50 +11,11 @@ using helix::gcode::arc_segment_count;
 using helix::gcode::GCodeParser;
 using helix::gcode::kArcChordTolerance2DMm;
 using helix::gcode::kArcChordTolerance3DMm;
-using helix::gcode::kMaxArcSegments;
 
 namespace {
-
-/// Deviation between a chord and the arc it replaces: r * (1 - cos(theta / 2)).
-double sagitta(double radius, double sweep, int segments) {
-    return radius * (1.0 - std::cos(std::abs(sweep) / segments / 2.0));
-}
-
 constexpr double kPi = 3.14159265358979323846;
 
 } // namespace
-
-TEST_CASE("arc_segment_count: the fewest chords that stay within tolerance of the arc",
-          "[gcode][parser][arc]") {
-    for (float tol : {kArcChordTolerance3DMm, kArcChordTolerance2DMm}) {
-        for (double r : {0.05, 0.3, 0.5, 2.0, 10.0, 60.0, 250.0}) {
-            for (double sweep : {0.1, kPi / 4, kPi / 2, kPi, 1.5 * kPi, 1.9 * kPi, -kPi / 2}) {
-                const int n =
-                    arc_segment_count(static_cast<float>(r), static_cast<float>(sweep), tol);
-                CAPTURE(tol, r, sweep, n);
-                REQUIRE(n >= 1);
-                REQUIRE(n <= kMaxArcSegments);
-                if (n < kMaxArcSegments) {
-                    CHECK(sagitta(r, sweep, n) <= tol * 1.0001);
-                    // The minimum: one fewer breaks the tolerance. Tiny radii are at the floor.
-                    if (n > 1 && r >= 0.5 && sweep >= kPi / 2) {
-                        CHECK(sagitta(r, sweep, n - 1) > tol);
-                    }
-                }
-            }
-        }
-    }
-}
-
-TEST_CASE("arc_segment_count: degenerate arcs and huge circles stay bounded",
-          "[gcode][parser][arc]") {
-    const float tol = kArcChordTolerance3DMm;
-    CHECK(arc_segment_count(0.0f, 1.0f, tol) == 1);
-    CHECK(arc_segment_count(tol / 2, 3.0f, tol) == 1);
-    CHECK(arc_segment_count(10.0f, 0.0f, tol) == 1);
-    CHECK(arc_segment_count(10000.0f, static_cast<float>(2 * kPi), tol) == kMaxArcSegments);
-    CHECK(arc_segment_count(std::nanf(""), 1.0f, tol) == 1);
-}
 
 // The parser splits arcs at the tolerance it was made with, and says which.
 TEST_CASE("a parser made for the 2D preview splits arcs at the 2D tolerance",

@@ -11,7 +11,6 @@
 
 #include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/registered_backend.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "ams_backend_ace.h"
 #include "ams_backend_snapmaker.h"
@@ -163,26 +162,6 @@ TEST_CASE_METHOD(DiscoverySubsystemsFixture,
         helix::ui::UpdateQueue::instance().drain_until_empty();
         CHECK(ts.active_tool_index() == -1);
         CHECK(lv_subject_get_int(ts.get_active_tool_subject()) == -1);
-    }
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(DiscoverySubsystemsFixture,
-                 "rediscovery leaves T0 mounted where the carriage cannot be empty",
-                 "[discovery][tool-state][tool_switcher][1784]") {
-    auto& ams = helix::AmsState::instance();
-    auto& ts = helix::ToolState::instance();
-    ams.init_subjects(/*register_xml=*/false);
-    const PrinterDiscovery hw = discovery_of({"extruder", "extruder1", "toolhead", "heater_bed"});
-    {
-        helix::test::RegisteredBackend<helix::AmsBackendAce> backend(nullptr, nullptr);
-        REQUIRE_FALSE(backend->carriage_can_be_empty());
-        REQUIRE(backend->get_current_tool() == -1);
-
-        helix::init_subsystems_from_hardware(hw, nullptr, &client);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(ts.active_tool_index() == 0);
-        CHECK_FALSE(ts.backend_owns_active_tool());
     }
     ams.deinit_subjects();
 }

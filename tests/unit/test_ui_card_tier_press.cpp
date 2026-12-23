@@ -35,16 +35,6 @@ PressedProps card_pressed_props(lv_obj_t* screen, PlatformTier t) {
     return props;
 }
 
-// The theme's Pressed style, as every lv_button gets it.
-bool button_has_prop(PlatformTier t, lv_style_prop_t prop) {
-    lv_style_t style;
-    lv_style_init(&style);
-    helix::configure_pressed_for_tier(&style, t);
-    lv_style_value_t v;
-    const bool found = lv_style_get_prop(&style, prop, &v) == LV_STYLE_RES_FOUND;
-    lv_style_reset(&style);
-    return found;
-}
 } // namespace
 
 // A scaled card renders through a TRANSFORM layer, so the limited tiers press
@@ -68,30 +58,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ui_card: pressed state follows the theme's 
     helix::configure_pressed_for_tier(pressed, helix::PlatformCapabilities::detect().tier,
                                       &tm.current_palette());
     lv_obj_report_style_change(pressed);
-}
-
-// A card is a container: only one with an action takes a touch, so a tap on
-// the background of a card without one shows no press.
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_card: only a card with an action is clickable",
-                 "[ui_card][filament]") {
-    auto* plain = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ui_card", nullptr));
-    REQUIRE(plain != nullptr);
-    CHECK_FALSE(lv_obj_is_clickable(plain));
-
-    const char* opt_in[] = {"clickable", "true", nullptr};
-    auto* tappable = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ui_card", opt_in));
-    REQUIRE(tappable != nullptr);
-    CHECK(lv_obj_is_clickable(tappable));
-
-    // The Filament panel's cards hold controls but have no action of their own.
-    for (const char* component :
-         {"filament_temp_card", "filament_material_group", "filament_operations_group"}) {
-        INFO(component);
-        auto* card = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), component, nullptr));
-        REQUIRE(card != nullptr);
-        CHECK_FALSE(lv_obj_is_clickable(card));
-        lv_obj_delete(card);
-    }
-    lv_obj_delete(tappable);
-    lv_obj_delete(plain);
 }

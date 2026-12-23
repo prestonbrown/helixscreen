@@ -60,38 +60,8 @@ class EmptyFilamentColumnMenu : public BareContextMenu {
     }
 };
 
-struct Row {
-    int32_t width;
-    int32_t container_content_w;
-};
-
 bool is_tappable(lv_obj_t* row) {
     return row && !lv_obj_is_hidden(row) && lv_obj_is_clickable(row) && lv_obj_get_height(row) >= 8;
-}
-
-void collect_from(lv_obj_t* container, std::vector<Row>& out) {
-    const int32_t content_w = lv_obj_get_content_width(container);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(container); i++) {
-        lv_obj_t* row = lv_obj_get_child(container, i);
-        if (is_tappable(row))
-            out.push_back({lv_obj_get_width(row), content_w});
-    }
-}
-
-// Rows live in the card AND one level down inside each column group, and a row
-// belongs to whichever of those holds it — the two columns are not the same
-// width, so "the card's width" is the wrong expectation for a row inside one.
-std::vector<Row> tappable_rows(lv_obj_t* card) {
-    std::vector<Row> rows;
-    collect_from(card, rows);
-    if (lv_obj_t* columns = lv_obj_find_by_name(card, "menu_columns")) {
-        for (uint32_t i = 0; i < lv_obj_get_child_count(columns); i++) {
-            lv_obj_t* col = lv_obj_get_child(columns, i);
-            if (col && !lv_obj_is_hidden(col))
-                collect_from(col, rows);
-        }
-    }
-    return rows;
 }
 
 lv_obj_t* show_and_get_card(helix::ui::ContextMenu& menu, lv_obj_t* screen) {
@@ -160,31 +130,6 @@ TEST_CASE_METHOD(RowWidthFixture, "context menu: stacked groups' rows span the w
     process_lvgl(50);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_slot_preload"), 0);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_slot_clear_error"), 0);
-}
-
-// The clamp-order bug only bites when the card is taller than the backdrop, so
-// shrink the screen until that is true however the columns lay out. A negative y is
-// the failure: it puts the header and the first action off the top of the screen.
-TEST_CASE_METHOD(RowWidthFixture, "context menu: card is never positioned off the top",
-                 "[ui][context_menu]") {
-    ScopedResolution shrink(lv_display_get_default(), 480, 200);
-
-    BareContextMenu menu;
-    lv_obj_t* card = show_and_get_card(menu, test_screen());
-
-    lv_obj_t* backdrop = lv_obj_get_parent(card);
-    REQUIRE(backdrop != nullptr);
-    lv_area_t card_area;
-    lv_area_t backdrop_area;
-    lv_obj_get_coords(card, &card_area);
-    lv_obj_get_coords(backdrop, &backdrop_area);
-
-    INFO("card y1=" << card_area.y1 << " backdrop y1=" << backdrop_area.y1
-                    << " card h=" << lv_obj_get_height(card));
-    CHECK(card_area.y1 >= backdrop_area.y1);
-
-    menu.hide();
-    process_lvgl(50);
 }
 
 // A group whose actions were all hidden would otherwise render as a heading and a

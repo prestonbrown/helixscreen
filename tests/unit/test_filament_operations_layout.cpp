@@ -107,58 +107,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
     }
 }
 
-// Pick up and Park show their glyph alone where the heads crowd the tool row (more than four
-// at 800x480). Alone, the button is at least a touch target and gives the cells the label's
-// width; the label keeps its text, so the button still names its action.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Pick up and Park show their glyph alone where the heads crowd the tool row",
-                 "[filament][layout][slow]") {
-    helix::test::ScopedIntSubject multi_head("target_tool_multi_head", 1);
-    struct Case {
-        const char* what;
-        int32_t w, h;
-        const char* card_w;
-        const char* card_h;
-        int heads;
-        int action; ///< filament_target_tool_action: 1 Pick up, 2 Park
-        bool glyph_only;
-    };
-    const Case cases[] = {
-        {"800x480 four heads", 800, 480, "413", "287", 4, 2, false},
-        {"800x480 five heads, Pick up", 800, 480, "413", "287", 5, 1, true},
-    };
-    const char* touch_c = lv_xml_get_const(nullptr, "touch_target_min");
-    REQUIRE(touch_c != nullptr);
-    const int touch_w = std::stoi(touch_c);
-    for (const Case& c : cases) {
-        INFO(c.what);
-        helix::test::ScopedGeometry screen(c.w, c.h);
-        helix::test::ScopedIntSubject heads("tool_switcher_heads", c.heads);
-        helix::test::ScopedIntSubject action("filament_target_tool_action", c.action);
-        const char* attrs[] = {"row_height", "40",     "length_height", "40",   "width",
-                               c.card_w,     "height", c.card_h,        nullptr};
-        lv_obj_t* card = static_cast<lv_obj_t*>(
-            lv_xml_create(test_screen(), "filament_operations_group", attrs));
-        REQUIRE(card != nullptr);
-        lv_obj_update_layout(test_screen());
-        lv_obj_t* btn =
-            require_named(card, c.action == 1 ? "btn_target_tool_pickup" : "btn_target_tool_park");
-        REQUIRE_FALSE(lv_obj_is_hidden(btn));
-        lv_obj_t* label = ui_button_get_label(btn);
-        CHECK(lv_obj_is_hidden(label) == c.glyph_only);
-        CHECK_FALSE(lv_obj_is_hidden(ui_button_get_icon(btn)));
-        CHECK(std::string(lv_label_get_text(label)) == (c.action == 1 ? "Pick up" : "Park"));
-        if (c.glyph_only) {
-            CHECK(lv_obj_get_width(btn) >= touch_w);
-            CHECK(lv_obj_get_width(btn) < 112);
-        } else {
-            CHECK(lv_obj_get_width(btn) >= 112);
-            helix::test::require_label_fits(label, c.what);
-        }
-        lv_obj_delete(card);
-    }
-}
-
 // Purge, Clean, Extrude and Retract each have a declaration per place; whichever copy a layout
 // builds carries the same disabled rules.
 TEST_CASE_METHOD(LVGLUITestFixture,

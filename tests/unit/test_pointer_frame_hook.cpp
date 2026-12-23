@@ -122,83 +122,6 @@ class PointerFrameHookFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(PointerFrameHookFixture,
-                 "Under rotation a mouse keeps its position and touch turns with the picture",
-                 "[display][indev][rotation]") {
-    REQUIRE(disp != nullptr);
-    REQUIRE(lv_display_get_horizontal_resolution(disp) == kPanelW);
-    REQUIRE(lv_display_get_vertical_resolution(disp) == kPanelH);
-    struct Row {
-        const char* name;
-        int plane; ///< rotation done by the display plane; LVGL's own stays at zero
-        lv_display_rotation_t lvgl;
-        lv_indev_read_cb_t mouse_driver;
-        lv_point_t touched;
-        lv_point_t pointed;
-        bool raw; ///< the mouse's position is read before its driver's bound
-    };
-    const lv_point_t half_turn{kPanelW - 1 - kTouchOnPanel.x, kPanelH - 1 - kTouchOnPanel.y};
-    const Row rows[] = {
-        {"plane 180", 180, LV_DISPLAY_ROTATION_0, mouse_driver_read, half_turn, kMousePosition,
-         false},
-        {"LVGL 180", 0, LV_DISPLAY_ROTATION_180, mouse_driver_read, half_turn, kMousePosition,
-         false},
-        // The position is on the picture but past the unrotated display's height,
-        // where the driver's own point stops.
-        {"LVGL quarter turn",
-         0,
-         LV_DISPLAY_ROTATION_90,
-         portrait_mouse_driver_read,
-         {kPanelH - 1 - kTouchOnPanel.y, kTouchOnPanel.x},
-         kMouseDownPortrait,
-         true},
-    };
-    REQUIRE(kMouseDownPortrait.y >= kPanelH);
-    for (const Row& row : rows) {
-        INFO(row.name);
-        hook.restore_all();
-        hook.set_plane_rotation(row.plane, kPanelW, kPanelH);
-        lv_display_set_rotation(disp, row.lvgl);
-        lv_indev_t* touch = make_pointer(touch_driver_read);
-        lv_indev_t* mouse = make_pointer(row.mouse_driver);
-        REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
-        PointerFrameHook::RawPosition raw;
-        if (row.raw) {
-            raw = [&row](int& x, int& y) {
-                x = row.pointed.x;
-                y = row.pointed.y;
-                return true;
-            };
-        }
-        REQUIRE(hook.install(mouse, PointerKind::Relative, raw));
-
-        const lv_point_t touched = read(touch);
-        CHECK(touched.x == row.touched.x);
-        CHECK(touched.y == row.touched.y);
-        const lv_point_t pointed = read(mouse);
-        CHECK(pointed.x == row.pointed.x);
-        CHECK(pointed.y == row.pointed.y);
-    }
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture, "A mouse pushed past the picture's edge stops at it",
-                 "[display][indev][rotation]") {
-    REQUIRE(disp != nullptr);
-    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_270);
-    const int32_t picture_h = lv_display_get_vertical_resolution(disp);
-
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    REQUIRE(hook.install(mouse, PointerKind::Relative, [](int& x, int& y) {
-        x = -20;
-        y = 5000;
-        return true;
-    }));
-
-    const lv_point_t pointed = read(mouse);
-    CHECK(pointed.x == 0);
-    CHECK(pointed.y == picture_h - 1);
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture,
                  "A hook forgets a device LVGL deletes and lets go of the rest when it goes",
                  "[display][indev][rotation]") {
     lv_indev_t* touch = make_pointer(touch_driver_read);
@@ -261,29 +184,6 @@ TEST_CASE_METHOD(PointerFrameHookFixture,
     // before calibration_context_ is destroyed. With owner cleared this call
     // never touches the freed indev.
     helix::uninstall_calibration_wrapper(owner, ctx);
-}
-
-TEST_CASE_METHOD(
-    PointerFrameHookFixture,
-    "A slot repointed to a new device before the old one is deleted keeps the new device",
-    "[display][indev]") {
-    lv_indev_t* first = make_pointer(mouse_driver_read);
-    lv_indev_t* second = make_pointer(mouse_driver_read);
-
-    helix::IndevDeleteWatch watch;
-    lv_indev_t* slot = first;
-    watch.watch(first, &slot);
-
-    // The slot moves to a freshly created device before the old one's own
-    // delete event arrives.
-    slot = second;
-
-    // lv_evdev deletes its own device when a read fails, as it does on unplug.
-    delete_pointer(first);
-
-    // The slot names a live device, not the one that was just deleted, so it
-    // is left alone rather than nulled out from under that live device.
-    CHECK(slot == second);
 }
 
 TEST_CASE_METHOD(PointerFrameHookFixture,

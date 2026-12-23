@@ -45,16 +45,6 @@ class ToolChangerTestAccess {
         }
     }
 
-    /// Call the REAL dispatch_operation implementation directly: sets the
-    /// AmsAction optimistically (begin_dispatch_locked), routes @p gcode
-    /// through ensure_homed_then(), and resolves on the macro's ack -- or
-    /// undoes the optimistic set if the gcode never left (dispatch_operation's
-    /// own `if (!result) abandon_dispatch(...)` net).
-    static AmsError call_dispatch_operation(AmsBackendToolChanger& b, std::string gcode,
-                                            AmsAction action) {
-        return b.dispatch_operation(std::move(gcode), action);
-    }
-
     /// Point the backend at a lane-record store without a live Moonraker,
     /// which is what a resync re-reads.
     static void inject_override_store(AmsBackendToolChanger& b,
@@ -152,12 +142,6 @@ class ToolChangerTestAccess {
     static void watch_console(AmsBackendToolChanger& b, helix::IMoonrakerClient* client) {
         b.client_ = client;
         b.register_zmod_marker_listener();
-    }
-
-    /// The controller's latched phase word.
-    static std::string last_operation_word(const AmsBackendToolChanger& b) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        return b.last_operation_word_;
     }
 
     /// Run the REAL on_started(), which is where the backend builds its

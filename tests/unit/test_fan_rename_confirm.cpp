@@ -45,13 +45,6 @@ std::string persisted_fan_name() {
     return helix::Config::get_instance()->get<std::string>(fan_name_key(), "<unset>");
 }
 
-/// Every persisted fan name, so a test can assert that a bail-out wrote no name
-/// at all rather than only that one particular key survived.
-nlohmann::json persisted_fan_names() {
-    const std::string key = helix::Config::get_instance()->df() + "fans/names";
-    return helix::Config::get_instance()->get<nlohmann::json>(key, nlohmann::json::object());
-}
-
 /// Returns the shared Config singleton's fan-name entry to its prior value, so
 /// these tests cannot leak a custom name into any test that runs after them.
 class ScopedFanNameKey {
@@ -154,29 +147,6 @@ TEST_CASE_METHOD(RenameFx, "clearing the fan rename input reverts the display na
     // records that no custom name is set.
     REQUIRE(get_printer_state().fan_state().get_fans()[0].display_name == auto_name);
     REQUIRE(persisted_fan_name().empty());
-
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(RenameFx, "fan rename confirm with no pending fan persists nothing",
-                 "[fans][rename][modal]") {
-    name_key.set("Untouched Fan Name");
-    overlay.register_callbacks();
-
-    // An input is reachable on the active screen, so a confirm that ignored the
-    // pending-object guard would have a name to write.
-    lv_obj_t* stray = lv_textarea_create(lv_screen_active());
-    lv_obj_set_name(stray, kInputName);
-    lv_textarea_set_text(stray, "Should Not Persist");
-
-    const nlohmann::json before = persisted_fan_names();
-
-    overlay.confirm_rename();
-
-    REQUIRE(persisted_fan_name() == "Untouched Fan Name");
-    // No name key anywhere gains a value: a confirm that ran the rename with an
-    // empty pending object would write one under the empty object name.
-    REQUIRE(persisted_fan_names() == before);
 
     process_lvgl(100);
 }

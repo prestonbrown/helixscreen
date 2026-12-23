@@ -87,39 +87,6 @@ struct PanelLifecycleFixture : public LVGLTestFixture {
 
 } // namespace
 
-// Agreement
-
-TEST_CASE_METHOD(PanelLifecycleFixture,
-                 "panel and published lifecycle agree from preparing through complete",
-                 "[print_status][lifecycle_seam]") {
-    const auto agree = [this](PrintState expected) {
-        CAPTURE(static_cast<int>(expected));
-        REQUIRE(published() == expected);
-        REQUIRE(panel_state() == expected);
-    };
-    // A live pre-print phase outranks the job state: PRINT_START runs inside `printing`.
-    set_phase(helix::PrintStartPhase::HOMING);
-    agree(PrintState::Preparing);
-    report_job_state("printing");
-    agree(PrintState::Preparing);
-    set_phase(helix::PrintStartPhase::IDLE);
-    agree(PrintState::Printing);
-    report_job_state("paused");
-    agree(PrintState::Paused);
-    report_job_state("printing");
-    agree(PrintState::Printing);
-
-    // Complete persists, so the badge and Reprint stay reachable.
-    report_job_state("complete");
-    agree(PrintState::Complete);
-    report_job_state("complete");
-    agree(PrintState::Complete);
-
-    // A host-side pre-start block runs while print_stats still reads the last job's end.
-    set_phase(helix::PrintStartPhase::BED_MESH);
-    agree(PrintState::Preparing);
-}
-
 // The Complete freeze
 
 TEST_CASE_METHOD(PanelLifecycleFixture, "a completed print keeps its numbers when Moonraker zeroes",

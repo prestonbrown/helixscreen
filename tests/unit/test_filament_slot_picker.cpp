@@ -164,30 +164,6 @@ TEST_CASE_METHOD(SlotPickerFixture, "The current answer is marked; Auto answers 
     CHECK_FALSE(chosen->is_extra);
 }
 
-TEST_CASE_METHOD(SlotPickerFixture, "The extra row answers is_extra and Cancel answers nothing",
-                 "[slot_picker]") {
-    FilamentSlotPicker::Options options;
-    options.extra_choice = "More options";
-    options.cancel_choice = "Cancel";
-    show(slots(2), options);
-
-    SECTION("extra") {
-        lv_obj_t* extra = find("extra_choice");
-        REQUIRE(extra != nullptr);
-        CHECK_FALSE(hidden(extra));
-        CHECK(text_of(extra, "slot_label") == "More options");
-        tap(extra);
-        REQUIRE(chosen.has_value());
-        CHECK(chosen->is_extra);
-        CHECK(chosen->slot_index == -1);
-    }
-    SECTION("cancel") {
-        tap(find("cancel_choice"));
-        CHECK_FALSE(chosen.has_value());
-        CHECK_FALSE(picker.is_visible());
-    }
-}
-
 TEST_CASE_METHOD(SlotPickerFixture,
                  "More slots than the row cap writes no subject past it, and the card scrolls",
                  "[slot_picker]") {

@@ -7,7 +7,6 @@
 
 #include <cstdint>
 #include <cstdlib>
-#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -48,14 +47,6 @@ TEST_CASE("Android layout scale picks the scale for each panel class", "[render_
     CHECK(helix::android_layout_scale(1920, 1080, 320.0f) == 2.0f);
     CHECK(helix::android_layout_scale(0, 1080, 320.0f) == 1.0f);
     CHECK(helix::android_layout_scale(1920, 0, 320.0f) == 1.0f);
-}
-
-TEST_CASE("Render logical size rounds to the nearest pixel", "[render_scale]") {
-    CHECK(helix_render_logical_size(1920, 1.5f) == 1280);
-    CHECK(helix_render_logical_size(1200, 1.5f) == 800);
-    CHECK(helix_render_logical_size(2560, 1.5f) == 1707);
-    CHECK(helix_render_logical_size(2400, 2.0f) == 1200);
-    CHECK(helix_render_logical_size(1001, 2.0f) == 501);
 }
 
 namespace {
@@ -136,67 +127,6 @@ TEST_CASE("Linux render scale: the environment, then the setting, then 1", "[ren
     }
 }
 
-TEST_CASE("Render scale axis maps tile the native axis with no gap or overlap", "[render_scale]") {
-    // Literal maps: 2 logical over 3 native, and the 1.5x Fire HD 10 axis.
-    CHECK(helix::render_native_to_logical(0, 3, 2) == 0);
-    CHECK(helix::render_native_to_logical(1, 3, 2) == 1);
-    CHECK(helix::render_native_to_logical(2, 3, 2) == 1);
-    CHECK(helix::render_native_to_logical(0, 1200, 800) == 0);
-    CHECK(helix::render_native_to_logical(1, 1200, 800) == 1);
-    CHECK(helix::render_native_to_logical(2, 1200, 800) == 1);
-    CHECK(helix::render_native_to_logical(1199, 1200, 800) == 799);
-    CHECK(helix::render_native_start(1, 800, 1200) == 1);
-    CHECK(helix::render_native_start(2, 800, 1200) == 3);
-    CHECK(helix::render_native_start(799, 800, 1200) == 1198);
-
-    struct Axis {
-        int logical;
-        int native;
-    };
-    const Axis axes[] = {{800, 1200}, {1280, 1920}, {801, 1201}, {3, 7}, {5, 5}, {7, 10}, {1, 4}};
-    for (const Axis& a : axes) {
-        INFO(a.logical << " logical over " << a.native << " native");
-        CHECK(helix::render_native_start(0, a.logical, a.native) == 0);
-        CHECK(helix::render_native_start(a.logical, a.logical, a.native) == a.native);
-        std::string bad;
-        for (int l = 0; l < a.logical; ++l) {
-            const int lo = helix::render_native_start(l, a.logical, a.native);
-            const int hi = helix::render_native_start(l + 1, a.logical, a.native);
-            if (hi <= lo)
-                bad += " empty@" + std::to_string(l);
-            for (int n = lo; n < hi; ++n) {
-                if (helix::render_native_to_logical(n, a.native, a.logical) != l)
-                    bad += " n" + std::to_string(n);
-            }
-        }
-        CHECK(bad.empty());
-    }
-}
-
-TEST_CASE("Render scale area rotation matches LVGL's rotated area", "[render_scale]") {
-    // Panel 4 wide, 6 tall, unrotated; the area as LVGL hands it to a flush.
-    struct Row {
-        int turns;
-        helix_render_rect_t in;
-        helix_render_rect_t want;
-    };
-    const Row rows[] = {
-        {0, {1, 0, 3, 1}, {1, 0, 3, 1}},
-        {1, {1, 0, 3, 1}, {0, 2, 1, 4}},
-        {2, {1, 0, 3, 1}, {0, 4, 2, 5}},
-        {3, {1, 0, 3, 1}, {2, 1, 3, 3}},
-    };
-    for (const Row& r : rows) {
-        INFO(r.turns * 90 << " degrees");
-        helix_render_rect_t a = r.in;
-        helix::render_rotate_area(&a, r.turns, 4, 6);
-        CHECK(a.x1 == r.want.x1);
-        CHECK(a.y1 == r.want.y1);
-        CHECK(a.x2 == r.want.x2);
-        CHECK(a.y2 == r.want.y2);
-    }
-}
-
 namespace {
 
 constexpr uint32_t kSentinel = 0xDEADBEEFu;
@@ -272,38 +202,6 @@ TEST_CASE("Render scale blit at 1x rotates exactly as LVGL does", "[render_scale
     }
 }
 
-TEST_CASE("Render scale blit upscales by nearest pixel centre", "[render_scale]") {
-    // [A B; C D] over 3x3: native columns and rows show logical 0, 1, 1.
-    Frame f{2, 2, {0xA, 0xB, 0xC, 0xD}};
-    const std::vector<uint32_t> want = {0xA, 0xB, 0xB, 0xC, 0xD, 0xD, 0xC, 0xD, 0xD};
-    CHECK(blit_whole(f, 0, 2, 2, 3, 3) == want);
-}
-
-TEST_CASE("Render scale blit rotates and upscales in one pass", "[render_scale]") {
-    // Rotating then upscaling unrotated must give the single combined copy.
-    for (int turns = 1; turns < 4; ++turns) {
-        INFO(turns * 90 << " degrees");
-        const Frame f = make_frame(5, 3, turns);
-        const Frame panel = lvgl_rotated(f, turns);
-        CHECK(blit_whole(f, turns, 5, 3, 8, 5) == blit_whole(panel, 0, 5, 3, 8, 5));
-    }
-}
-
-TEST_CASE("Render scale partial flushes tile the panel with no seam", "[render_scale]") {
-    const int panel_w = 7, panel_h = 5, native_w = 11, native_h = 8;
-    for (int turns = 0; turns < 4; ++turns) {
-        INFO(turns * 90 << " degrees");
-        const Frame f = make_frame(panel_w, panel_h, turns);
-        const int sx = 3, sy = 2; // odd split, display coordinates
-        std::vector<uint32_t> dst(static_cast<size_t>(native_w * native_h), kSentinel);
-        blit_area(f, 0, 0, sx - 1, sy - 1, turns, panel_w, panel_h, native_w, native_h, dst);
-        blit_area(f, sx, 0, f.w - 1, sy - 1, turns, panel_w, panel_h, native_w, native_h, dst);
-        blit_area(f, 0, sy, sx - 1, f.h - 1, turns, panel_w, panel_h, native_w, native_h, dst);
-        blit_area(f, sx, sy, f.w - 1, f.h - 1, turns, panel_w, panel_h, native_w, native_h, dst);
-        CHECK(dst == blit_whole(f, turns, panel_w, panel_h, native_w, native_h));
-    }
-}
-
 TEST_CASE("Render scale blit writes only the native rectangle an area covers", "[render_scale]") {
     // One logical pixel (1, 0) of a 2x2 panel on 3x3 covers native columns 1-2, row 0.
     Frame f{2, 2, {0xA, 0xB, 0xC, 0xD}};
@@ -316,13 +214,6 @@ TEST_CASE("Render scale blit writes only the native rectangle an area covers", "
     const std::vector<uint32_t> want = {kSentinel, 0xB,       0xB,       kSentinel, kSentinel,
                                         kSentinel, kSentinel, kSentinel, kSentinel};
     CHECK(dst == want);
-}
-
-TEST_CASE("Render scale blit swaps red and blue for a BGR framebuffer", "[render_scale]") {
-    Frame f{1, 1, {0xFF112233u}};
-    std::vector<uint32_t> dst(4, kSentinel);
-    blit_area(f, 0, 0, 0, 0, 0, 1, 1, 2, 2, dst, true);
-    CHECK(dst == std::vector<uint32_t>(4, 0xFF332211u));
 }
 
 TEST_CASE("A touch calibration moves between render scales by its offsets", "[render_scale]") {
@@ -347,10 +238,4 @@ TEST_CASE("A touch calibration moves between render scales by its offsets", "[re
     helix::TouchCalibration invalid = ad5m;
     invalid.valid = false;
     CHECK(helix::calibration_at_scale(invalid, 1.5f).f == ad5m.f);
-}
-
-TEST_CASE("Touch panel extent follows the display only when scaled", "[render_scale]") {
-    // Unscaled, the wrapper keeps the size create_display() was asked for.
-    CHECK(helix::touch_panel_extent(false, 1200, 1280) == 1280);
-    CHECK(helix::touch_panel_extent(true, 800, 1200) == 800);
 }

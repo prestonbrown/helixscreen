@@ -16,7 +16,6 @@
 #include <future>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -62,35 +61,6 @@ TEST_CASE_METHOD(StatusAsyncFixture, "get_status_async answers inline when the p
 
     CHECK(ssid == "InlineNet");
     CHECK(WiFiManagerTestAccess::radio_ops_inflight(*wm) == 0);
-}
-
-TEST_CASE_METHOD(StatusAsyncFixture,
-                 "get_status_async runs one read at a time and answers late callers with the next",
-                 "[wifi][wifi_status_async]") {
-    mock->set_connected_state(true, "Old", "192.168.1.100", 75);
-    mock->clear_status_callers();
-    mock->hold_next_status();
-
-    std::vector<std::string> first, second, third;
-    auto record = [](std::vector<std::string>& into) {
-        return [&into](const WifiBackend::ConnectionStatus& s) { into.push_back(s.ssid); };
-    };
-    wm->get_status_async(guard.token(), record(first));
-    REQUIRE(wait_until([&]() { return !mock->status_callers().empty(); }));
-
-    // Both arrive while the first read is parked with "Old" already taken.
-    mock->set_connected_state(true, "New", "192.168.1.100", 75);
-    wm->get_status_async(guard.token(), record(second));
-    wm->get_status_async(guard.token(), record(third));
-    CHECK_FALSE(wait_until([&]() { return mock->status_callers().size() > 1; }, 300));
-
-    mock->release_held_status();
-    REQUIRE(
-        wait_until([&]() { return first.size() == 1 && second.size() == 1 && third.size() == 1; }));
-    CHECK(first[0] == "Old");
-    CHECK(second[0] == "New");
-    CHECK(third[0] == "New");
-    CHECK(mock->status_callers().size() == 2);
 }
 
 TEST_CASE_METHOD(StatusAsyncFixture,

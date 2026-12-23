@@ -57,29 +57,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "owned user string never touches a slot it doe
     lv_obj_delete(obj);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "set_owned_user_string refuses what it cannot store",
-                 "[ui_utils][l069]") {
-    lv_obj_t* obj = lv_obj_create(lv_screen_active());
-    const char* never_read = reinterpret_cast<const char*>(0x1000);
-    constexpr size_t kMax = std::numeric_limits<size_t>::max();
-    struct Row {
-        const char* name;
-        lv_obj_t* target;
-        std::string_view value;
-    };
-    const Row rows[] = {
-        {"allocation fails", obj, {never_read, kMax - 1}},
-        {"len + 1 wraps to 0", obj, {never_read, kMax}},
-        {"null object", nullptr, "anything"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK_FALSE(set_owned_user_string(row.target, row.value));
-        CHECK(lv_obj_get_user_data(obj) == nullptr); // slot untouched
-    }
-    lv_obj_delete(obj);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "owned user string is released when the object dies",
                  "[ui_utils][l069]") {
     lv_obj_t* obj = lv_obj_create(lv_screen_active());

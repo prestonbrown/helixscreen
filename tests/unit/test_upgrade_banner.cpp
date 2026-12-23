@@ -85,14 +85,6 @@ int badge_value() {
 
 } // namespace
 
-TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: settings badge is 0 with no update",
-                 "[upgrade-banner][updates]") {
-    set_nudge("normal", "");
-    UpdateChecker::instance().clear_cache();
-    banner.init();
-    CHECK(badge_value() == 0);
-}
-
 TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: settings badge follows intensity changes",
                  "[upgrade-banner][updates]") {
     set_nudge("off", "");

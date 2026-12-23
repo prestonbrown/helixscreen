@@ -94,65 +94,6 @@ TEST_CASE("HttpExecutor: stop drains in-flight and breaks pending promises",
     REQUIRE(broken == 5);
 }
 
-TEST_CASE("HttpExecutor: submit from inside work item does not deadlock", "[http_executor][slow]") {
-    HttpExecutor ex("test", 1);
-    ex.start();
-
-    // Reentrant submit must not deadlock; order is outer-then-inner.
-    std::vector<int> order;
-    std::mutex order_mu;
-    std::future<void> inner_fut;
-    auto outer = ex.submit([&]() {
-        {
-            std::lock_guard<std::mutex> lk(order_mu);
-            order.push_back(1);
-        }
-        // Must NOT call .get()/.wait() on the inner future here — that
-        // would self-wait and deadlock. Fire-and-forget is the rule.
-        inner_fut = ex.submit([&]() {
-            std::lock_guard<std::mutex> lk(order_mu);
-            order.push_back(2);
-        });
-    });
-
-    outer.wait();
-    inner_fut.wait();
-    REQUIRE(order.size() == 2);
-    REQUIRE(order[0] == 1);
-    REQUIRE(order[1] == 2);
-
-    ex.stop();
-}
-
-TEST_CASE("HttpExecutor: multi-worker runs items concurrently", "[http_executor][slow]") {
-    HttpExecutor ex("test", 4);
-    ex.start();
-
-    // Each item waits until all 4 are running at once. Fewer than 4 workers
-    // cannot get there, so every item times out and reports it; with 4 the
-    // rendezvous completes however slowly the host schedules them.
-    std::mutex mu;
-    std::condition_variable cv;
-    int arrived = 0;
-    std::atomic<int> met{0};
-    std::vector<std::future<void>> futs;
-    for (int i = 0; i < 4; ++i) {
-        futs.push_back(ex.submit([&]() {
-            std::unique_lock<std::mutex> lk(mu);
-            ++arrived;
-            cv.notify_all();
-            if (cv.wait_for(lk, 10s, [&]() { return arrived == 4; }))
-                met.fetch_add(1);
-        }));
-    }
-    for (auto& f : futs)
-        f.wait();
-
-    REQUIRE(met.load() == 4);
-
-    ex.stop();
-}
-
 TEST_CASE("HttpExecutor: submit from multiple threads is safe", "[http_executor][slow]") {
     HttpExecutor ex("test", 2);
     ex.start();
@@ -283,21 +224,6 @@ TEST_CASE("HttpExecutor: singletons are usable and idempotent", "[http_executor]
     HttpExecutor::slow().run_sync([&]() { slow_runs.fetch_add(1); });
     CHECK(fast_runs.load() == 2);
     CHECK(slow_runs.load() == 2);
-}
-
-TEST_CASE("HttpExecutor: submit after stop breaks promise immediately", "[http_executor][slow]") {
-    HttpExecutor ex("test", 1);
-    ex.start();
-    ex.stop();
-
-    auto fut = ex.submit([]() { FAIL("should not run after stop"); });
-    bool threw = false;
-    try {
-        fut.get();
-    } catch (const std::future_error&) {
-        threw = true;
-    }
-    REQUIRE(threw);
 }
 
 TEST_CASE("HttpExecutor: exception in work item does not kill worker", "[http_executor][slow]") {

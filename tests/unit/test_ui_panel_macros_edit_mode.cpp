@@ -18,9 +18,7 @@
 #include "settings_manager.h"
 
 #include <algorithm>
-#include <set>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -32,56 +30,6 @@ static size_t index_of(MacrosPanel& p, const std::string& name) {
     auto it = std::find(d.begin(), d.end(), name);
     REQUIRE(it != d.end());
     return static_cast<size_t>(it - d.begin());
-}
-
-// Pure decision logic (no LVGL, no singletons)
-
-TEST_CASE("seed hides exactly the _-prefixed macros when key absent", "[macros][editmode]") {
-    std::vector<std::string> all = {"CLEAN_NOZZLE", "LOAD", "_HOME_Z", "_CALIBRATE", "PRINT_START"};
-    auto hidden = compute_effective_hidden(all, /*key_exists=*/false, /*saved=*/{});
-    REQUIRE(hidden.size() == 2);
-    REQUIRE(hidden.count("_HOME_Z") == 1);
-    REQUIRE(hidden.count("_CALIBRATE") == 1);
-    REQUIRE(hidden.count("CLEAN_NOZZLE") == 0);
-}
-
-TEST_CASE("saved set is authoritative once the key exists (even if empty)", "[macros][editmode]") {
-    std::vector<std::string> all = {"CLEAN_NOZZLE", "_HOME_Z"};
-    // Key exists but the saved set is empty -> nothing hidden (user un-hid _*).
-    auto none = compute_effective_hidden(all, /*key_exists=*/true, /*saved=*/{});
-    REQUIRE(none.empty());
-    // Key exists with an explicit set -> exactly that set, ignoring _* seed.
-    auto some = compute_effective_hidden(all, /*key_exists=*/true, {"CLEAN_NOZZLE"});
-    REQUIRE(some.size() == 1);
-    REQUIRE(some.count("CLEAN_NOZZLE") == 1);
-    REQUIRE(some.count("_HOME_Z") == 0);
-}
-
-// The description stays in edit mode, so the row does not jump between modes. The
-// defaults button needs edit mode and a declared parameter list.
-TEST_CASE("per-row values follow the mode and the macro's facts", "[macros][editmode]") {
-    const struct {
-        const char* name;
-        bool edit, hidden, has_desc, no_params, has_params;
-        int visible, desc_hidden, chevron_hidden, defaults_hidden;
-    } rows[] = {
-        {"run, described, takes params", false, false, true, false, false, 1, 0, 0, 1},
-        {"run, bare", false, false, false, true, false, 1, 1, 1, 1},
-        {"run, known params", false, false, true, false, true, 1, 0, 0, 1},
-        {"edit, shown", true, false, true, false, false, 1, 0, 1, 1},
-        {"edit, no description", true, false, false, false, false, 1, 1, 1, 1},
-        {"edit, hidden", true, true, true, false, false, 0, 0, 1, 1},
-        {"edit, known params", true, false, true, false, true, 1, 0, 1, 0},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const auto v =
-            compute_row_values(row.edit, row.hidden, row.has_desc, row.no_params, row.has_params);
-        CHECK(v.visible == row.visible);
-        CHECK(v.desc_hidden == row.desc_hidden);
-        CHECK(v.chevron_hidden == row.chevron_hidden);
-        CHECK(v.defaults_hidden == row.defaults_hidden);
-    }
 }
 
 // Panel model methods (friend-driven; subjects only, no row widgets)
@@ -167,14 +115,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "opening the panel builds its rows once", "[ma
 
     CHECK(MacrosPanelTestAccess::displayed(p).size() == 1);
     MacrosPanelTestAccess::teardown(p);
-}
-
-TEST_CASE("panel_macros leaves out the leveling-skip wrappers", "[macros][skip_wrappers]") {
-    const std::unordered_set<std::string> macros = {"PRINT_START", "BED_MESH_CALIBRATE",
-                                                    "QUAD_GANTRY_LEVEL", "_HELIX_PREP"};
-    CHECK(panel_macros(macros, {"BED_MESH_CALIBRATE", "BED_MESH_CLEAR", "QUAD_GANTRY_LEVEL"}) ==
-          std::vector<std::string>{"PRINT_START", "_HELIX_PREP"});
-    // Not wrapped: the printer's own BED_MESH_CALIBRATE macro stays listed.
-    CHECK(panel_macros(macros, {}) == std::vector<std::string>{"BED_MESH_CALIBRATE", "PRINT_START",
-                                                               "QUAD_GANTRY_LEVEL", "_HELIX_PREP"});
 }

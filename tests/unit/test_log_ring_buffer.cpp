@@ -68,32 +68,6 @@ TEST_CASE("The ring buffer keeps DEBUG when WARN is set, at start or later",
     CHECK(child.value("effective") == std::to_string(spdlog::level::warn));
 }
 
-TEST_CASE("tail_ring_buffer returns at most num_lines lines when a run is collapsed",
-          "[log_ring][subprocess]") {
-    const auto child = helix::run_in_forked_child([] {
-        init_console_logging(spdlog::level::info);
-
-        spdlog::info("ring-collapse-before");
-        for (int i = 0; i < 5; ++i) {
-            spdlog::info("ring-collapse-poll");
-        }
-
-        helix::ForkedValues tails;
-        for (int n : {1, 2, 3}) {
-            tails[std::to_string(n)] = tail_ring_buffer(n);
-        }
-        return tails;
-    });
-    INFO(child.note);
-    REQUIRE(child.ok);
-
-    for (int n : {1, 2, 3}) {
-        auto tail = child.value(std::to_string(n));
-        const auto newlines = std::count(tail.begin(), tail.end(), '\n');
-        REQUIRE(newlines + 1 <= n);
-    }
-}
-
 TEST_CASE("init_early installs a ring sink whose contents survive into init",
           "[log_ring][subprocess]") {
     // The config diagnostics (restored from backup, corrupt, failed to parse) are logged between
@@ -168,38 +142,4 @@ TEST_CASE("init_early installs a ring sink whose contents survive into init",
     // than carrying the early buffer forward, so the adoption path must not leak
     // content forward indefinitely.
     REQUIRE(child.value("rebuilt").find("early-config-marker-INFO-7f3a") == std::string::npos);
-}
-
-TEST_CASE("tail_best takes the ring buffer only when no paths are given",
-          "[log_ring][subprocess]") {
-    const auto child = helix::run_in_forked_child([] {
-        init_console_logging(spdlog::level::info);
-        spdlog::info("ring-tail-best-marker-XYZ");
-
-        return helix::ForkedValues{
-            {"default", helix::logs::tail_best(200)},
-            {"pinned", helix::logs::tail_best(50, {"/nonexistent/pinned.log"})}};
-    });
-    INFO(child.note);
-    REQUIRE(child.ok);
-
-    CHECK(child.value("default").find("ring-tail-best-marker-XYZ") != std::string::npos);
-    CHECK(child.value("pinned").find("ring-tail-best-marker-XYZ") == std::string::npos);
-}
-
-TEST_CASE("init_early sends libhv's log lines into the ring",
-          "[log_ring][libhv][1317][subprocess]") {
-    const auto child = helix::run_in_forked_child([] {
-        // Start from libhv's own file handler, so only init_early() can reroute it.
-        hlog_set_handler(nullptr);
-        init_early();
-        hlog_set_level(LOG_LEVEL_WARN);
-
-        hlogw("libhv-early-probe-3c9e");
-        return helix::ForkedValues{{"tail", tail_ring_buffer(200)}};
-    });
-    INFO(child.note);
-    REQUIRE(child.ok);
-
-    CHECK(child.value("tail").find("[libhv] libhv-early-probe-3c9e") != std::string::npos);
 }

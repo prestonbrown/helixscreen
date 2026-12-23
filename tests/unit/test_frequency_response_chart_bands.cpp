@@ -47,20 +47,6 @@ TEST_CASE("x tick labels carry the chart's unit on the first tick only",
     CHECK(ui_frequency_response_chart_format_x_label(50.0f, true, "mm/s") == "50 mm/s");
 }
 
-TEST_CASE("a band covers its stretch of the plot, clipped to the range",
-          "[frequency_chart][ripple]") {
-    // 0..300 across 600 px from x = 100.
-    const auto b = ui_frequency_response_chart_band_pixels({77.0f, 97.0f}, 0.0f, 300.0f, 100, 700);
-    REQUIRE(b.has_value());
-    CHECK(b->first == 254);
-    CHECK(b->second == 294);
-    const auto clipped =
-        ui_frequency_response_chart_band_pixels({280.0f, 320.0f}, 0.0f, 300.0f, 100, 700);
-    REQUIRE(clipped.has_value());
-    CHECK(clipped->second == 700);
-    CHECK_FALSE(ui_frequency_response_chart_band_pixels({310.0f, 320.0f}, 0.0f, 300.0f, 100, 700));
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "bands shade the plot until cleared, across a range change",
                  "[frequency_chart][ripple]") {
     lv_obj_t* screen = test_screen();

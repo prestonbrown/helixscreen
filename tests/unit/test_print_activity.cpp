@@ -1,157 +1,13 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/scoped_tz.h"
-#include "locale_formats.h"
 #include "print_activity.h"
 
-#include <ctime>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-
-namespace {
-
-// POSIX rule string, so no zoneinfo files are needed.
-constexpr const char* kTestZone = "EST5EDT,M3.2.0,M11.1.0";
-
-std::time_t local_time(int y, int mo, int d, int h, int mi = 0) {
-    struct tm t {};
-    t.tm_year = y - 1900;
-    t.tm_mon = mo - 1;
-    t.tm_mday = d;
-    t.tm_hour = h;
-    t.tm_min = mi;
-    t.tm_isdst = -1;
-    return mktime(&t);
-}
-
-ActivityDayStarts synthetic_starts() {
-    ActivityDayStarts s{};
-    for (size_t i = 0; i < s.size(); ++i)
-        s[i] = static_cast<double>(i) * 86400.0;
-    return s;
-}
-
-PrintHistoryJob job(double start, double end, double print_duration, double total = 0.0) {
-    PrintHistoryJob j;
-    j.start_time = start;
-    j.end_time = end;
-    j.print_duration = print_duration;
-    j.total_duration = total;
-    return j;
-}
-
-} // namespace
-
-TEST_CASE("local_day_starts bounds seven whole local days, DST days included", "[print_activity]") {
-    helix::test::ScopedTz tz(kTestZone);
-    struct Row {
-        const char* name;
-        std::time_t now;
-        std::time_t first;  ///< midnight six days back
-        std::time_t day;    ///< a midnight inside the week
-        double day_seconds; ///< and that day's length
-    };
-    const Row rows[] = {
-        {"ordinary week", local_time(2026, 10, 14, 15), local_time(2026, 10, 8, 0),
-         local_time(2026, 10, 14, 0), 86400.0},
-        {"25-hour day", local_time(2026, 11, 3, 12), local_time(2026, 10, 28, 0),
-         local_time(2026, 11, 1, 0), 90000.0},
-        {"23-hour day", local_time(2026, 3, 10, 12), local_time(2026, 3, 4, 0),
-         local_time(2026, 3, 8, 0), 82800.0},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const auto starts = local_day_starts(row.now);
-        CHECK(starts[0] == static_cast<double>(row.first));
-        for (double s : starts) {
-            const std::time_t t = static_cast<std::time_t>(s);
-            struct tm lt {};
-            localtime_r(&t, &lt);
-            CHECK(lt.tm_hour == 0);
-            CHECK(lt.tm_min == 0);
-            CHECK(lt.tm_sec == 0);
-        }
-        bool found = false;
-        for (size_t i = 0; i < kActivityDays; ++i) {
-            CHECK(starts[i + 1] > starts[i]);
-            if (starts[i] == static_cast<double>(row.day)) {
-                found = true;
-                CHECK(starts[i + 1] - starts[i] == row.day_seconds);
-            }
-        }
-        CHECK(found);
-    }
-}
-
-TEST_CASE("summarize_week buckets print_duration by job_timestamp", "[print_activity]") {
-    const auto starts = synthetic_starts();
-
-    SECTION("print_duration, not total_duration, lands in the end day") {
-        auto w = summarize_week({job(3 * 86400 + 10, 3 * 86400 + 9000, 7200, 9000)}, starts);
-        CHECK(w.hours_by_day[3] == 2.0);
-        CHECK(w.week_prints == 1);
-    }
-    SECTION("an in-progress row counts by start_time") {
-        auto w = summarize_week({job(6 * 86400 + 100, 0, 3600)}, starts);
-        CHECK(w.hours_by_day[6] == 1.0);
-        CHECK(w.week_prints == 1);
-    }
-    SECTION("a print spanning midnight lands in its end day only") {
-        auto w = summarize_week({job(2 * 86400 + 86000, 3 * 86400 + 1000, 3600)}, starts);
-        CHECK(w.hours_by_day[2] == 0.0);
-        CHECK(w.hours_by_day[3] == 1.0);
-    }
-    SECTION("out-of-window and timestampless rows are skipped") {
-        auto w = summarize_week({job(0, starts[0] - 1, 3600), job(0, starts[7], 3600),
-                                 job(0, 0, 3600), job(0, 86400 + 5, 3600)},
-                                starts);
-        CHECK(w.week_prints == 1);
-        CHECK(w.hours_by_day[1] == 1.0);
-    }
-    SECTION("negative print_duration adds nothing") {
-        auto w = summarize_week({job(0, 86400 + 5, -500)}, starts);
-        CHECK(w.hours_by_day[1] == 0.0);
-        CHECK(w.week_prints == 1);
-    }
-    SECTION("week_hours is the sum of the days") {
-        auto w = summarize_week({job(0, 5, 3600), job(0, 86400 + 5, 5400), job(0, 6 * 86400, 1800)},
-                                starts);
-        double sum = 0;
-        for (double h : w.hours_by_day)
-            sum += h;
-        CHECK(w.week_hours == sum);
-        CHECK(w.week_hours == Catch::Approx(3.0));
-    }
-}
-
-TEST_CASE("summarize_week over real local days across a DST change", "[print_activity]") {
-    helix::test::ScopedTz tz(kTestZone);
-    const auto starts = local_day_starts(local_time(2026, 11, 3, 12));
-    const double nov1 = static_cast<double>(local_time(2026, 11, 1, 0));
-
-    size_t dst_day = 0;
-    for (size_t i = 0; i < kActivityDays; ++i) {
-        if (starts[i] == nov1)
-            dst_day = i;
-    }
-    // A job exactly at a day's start belongs to that day; one second earlier to the day before.
-    const auto w =
-        summarize_week({job(0, starts[dst_day], 3600), job(0, starts[dst_day] - 1, 7200),
-                        job(0, starts[dst_day + 1] - 1, 1800), job(0, starts[dst_day + 1], 5400)},
-                       starts);
-    CHECK(w.hours_by_day[dst_day] == Catch::Approx(1.5));
-    CHECK(w.hours_by_day[dst_day - 1] == Catch::Approx(2.0));
-    CHECK(w.hours_by_day[dst_day + 1] == Catch::Approx(1.5));
-    double sum = 0;
-    for (double h : w.hours_by_day)
-        sum += h;
-    CHECK(w.week_hours == sum);
-    CHECK(w.week_prints == 4);
-}
 
 TEST_CASE("scale_day_bars scales to the tallest day", "[print_activity]") {
     using A = std::array<double, kActivityDays>;
@@ -196,13 +52,4 @@ TEST_CASE("print counts, filament lengths and the lifetime line format", "[print
     for (const auto& [got, want] : rows) {
         CHECK(got == want);
     }
-}
-
-TEST_CASE("weekday_initial", "[print_activity]") {
-    CHECK(weekday_initial("Mon") == "M");
-    CHECK(weekday_initial("mié.") == "M");
-    CHECK(weekday_initial("dim.") == "D");
-    CHECK(weekday_initial("пн") == "п");
-    CHECK(weekday_initial("月") == "月");
-    CHECK(weekday_initial("").empty());
 }

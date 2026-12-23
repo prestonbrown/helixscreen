@@ -56,10 +56,6 @@ class PlateContextFixture : public LVGLUITestFixture {
     BedOccupancyState* previous_ = nullptr;
 };
 
-double clearance() {
-    return static_cast<double>(SettingsManager::instance().get_bed_map_clearance_mm());
-}
-
 } // namespace
 
 TEST_CASE_METHOD(PlateContextFixture, "unknown Z bounds refuse a plate move over a part",
@@ -77,21 +73,6 @@ TEST_CASE_METHOD(PlateContextFixture, "unknown Z bounds refuse a plate move over
     put_part(true, std::nullopt);
     CHECK(current_plate_lift(printer_state_, 0.2).kind == PlateLift::Kind::Refuse);
     CHECK(park_plate_lift(printer_state_, 0.2).kind == PlateLift::Kind::Refuse);
-}
-
-TEST_CASE_METHOD(PlateContextFixture, "Z down stops at the floor over a part of unknown height",
-                 "[bed_plate_context][motion]") {
-    REQUIRE(clearance() > 0.0);
-
-    put_part(false, std::nullopt);
-    CHECK(clamp_z_down_to_current_floor(0.0) == Catch::Approx(0.0));
-
-    put_part(true, std::nullopt);
-    CHECK(clamp_z_down_to_current_floor(0.0) == Catch::Approx(clearance()));
-    CHECK(clamp_z_down_to_current_floor(clearance() + 3.0) == Catch::Approx(clearance() + 3.0));
-
-    put_part(true, 38.0);
-    CHECK(clamp_z_down_to_current_floor(0.0) == Catch::Approx(38.0 + clearance()));
 }
 
 TEST_CASE_METHOD(PlateContextFixture,

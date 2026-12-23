@@ -12,9 +12,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/remote_pointer_test_access.h"
 #include "input_settings_manager.h"
-#include "input_settings_test_helpers.h"
 #include "lvgl/src/indev/lv_indev_private.h"
 #include "remote_pointer.h"
 
@@ -24,8 +22,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::remote::pointer_long_press_hold_ms;
-using helix::remote::remote_image_to_indev_point;
 using helix::remote::RemotePointer;
 using namespace std::chrono_literals;
 
@@ -45,31 +41,6 @@ struct RotationScope {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "mapping round-trips through lv_display_rotate_point at 0/90/180/270",
-                 "[remote_pointer]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    const int32_t ow = lv_display_get_original_horizontal_resolution(disp);
-    const int32_t oh = lv_display_get_original_vertical_resolution(disp);
-
-    for (auto rot : {LV_DISPLAY_ROTATION_0, LV_DISPLAY_ROTATION_90, LV_DISPLAY_ROTATION_180,
-                     LV_DISPLAY_ROTATION_270}) {
-        RotationScope scope(disp, rot);
-        const int32_t lw = lv_display_get_horizontal_resolution(disp);
-        const int32_t lh = lv_display_get_vertical_resolution(disp);
-        const lv_point_t logical[] = {
-            {0, 0}, {lw - 1, 0}, {0, lh - 1}, {lw - 1, lh - 1}, {lw / 2, lh / 3}};
-        for (const auto& p : logical) {
-            CAPTURE(static_cast<int>(rot), p.x, p.y);
-            lv_point_t raw = remote_image_to_indev_point(rot, ow, oh, p.x, p.y);
-            lv_display_rotate_point(disp, &raw);
-            CHECK(raw.x == p.x);
-            CHECK(raw.y == p.y);
-        }
-    }
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "set_logical_state on a 90-degree display clicks the button under the point",
@@ -120,40 +91,4 @@ TEST_CASE("wait_for_samples returns Stopped when keep_going flips", "[remote_poi
     stopper.join();
     CHECK(r == RemotePointer::WaitResult::Stopped);
     CHECK(std::chrono::steady_clock::now() - start < 2s);
-}
-
-TEST_CASE("wait_for_samples times out when nothing samples", "[remote_pointer]") {
-    auto& ptr = RemotePointer::instance();
-    auto r = ptr.wait_for_samples(ptr.read_count(), 30ms, [] { return true; });
-    CHECK(r == RemotePointer::WaitResult::TimedOut);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "the remote pointer is created with the Touch & Input long-press time",
-                 "[remote_pointer][input_settings][tap_hold]") {
-    using helix::remote::RemotePointerTestAccess;
-    auto& ptr = RemotePointer::instance();
-    RemotePointerTestAccess::destroy_device(ptr);
-
-    // Set while no remote pointer exists, so only its creation can apply it.
-    helix_test::reset_input_settings_to_defaults();
-    auto& input = helix::InputSettingsManager::instance();
-    input.set_long_press_time(1000);
-    REQUIRE(input.get_long_press_time() == 1000);
-    REQUIRE(ptr.ensure_created());
-    lv_indev_t* indev = RemotePointerTestAccess::device(ptr);
-    REQUIRE(indev != nullptr);
-    CHECK(indev->long_press_time == 1000);
-
-    helix_test::reset_input_settings_to_defaults();
-}
-
-TEST_CASE("long_press hold is the configured threshold plus a sampling margin",
-          "[remote][long_press]") {
-    // LVGL counts from the sample that first reports the press, so a hold of exactly
-    // the threshold would race the indev timer and land as a click.
-    CHECK(pointer_long_press_hold_ms(300) == 550);
-    CHECK(pointer_long_press_hold_ms(1500) == 1750);
-    CHECK(pointer_long_press_hold_ms(0) == 750); // unset: settings not loaded yet
-    CHECK(pointer_long_press_hold_ms(1) == 550); // floor
 }

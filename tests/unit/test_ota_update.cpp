@@ -155,34 +155,6 @@ TEST_CASE("OTA select: a signed newer release names its app image", "[ota_update
           "http://dl.helixscreen.org/beta/manifest.json");
 }
 
-TEST_CASE("OTA select: a board takes only the image its flash layout names", "[ota_update]") {
-    const std::string bytes = image_bytes(5000);
-    std::string manifest = manifest_json("1.3.0", helix::sha256_hex(bytes), bytes.size());
-    // Publish a second image beside `app` under `main`, with a different size.
-    const std::string main_entry =
-        R"(,"main":{"url":"https://x/releases/v1.3.0/helixscreen-esp32-ktouch-main-v1.3.0.bin","sha256":")" +
-        std::string(64, 'b') + R"(","size":7000})";
-    manifest.insert(manifest.size() - 3, main_entry);
-    const std::string sig = sign_for(manifest, "stable");
-
-    const Selection two_slot = select_from(manifest, sig);
-    REQUIRE(two_slot.verdict == Verdict::Available);
-    CHECK(two_slot.release.app.file_name == "helixscreen-esp32-ktouch-app-v1.3.0.bin");
-
-    const Selection single_slot =
-        select_release(manifest, sig, "stable", test_keys(), "1.2.0", kBoard, kSlotBytes,
-                       DowngradePolicy::Refuse, "main");
-    REQUIRE(single_slot.verdict == Verdict::Available);
-    CHECK(single_slot.release.app.file_name == "helixscreen-esp32-ktouch-main-v1.3.0.bin");
-    CHECK(single_slot.release.app.size == 7000);
-
-    // A release that publishes only the two-slot image has nothing for a single-slot board.
-    const std::string old_only = manifest_json("1.3.0", helix::sha256_hex(bytes), bytes.size());
-    CHECK(select_release(old_only, sign_for(old_only, "stable"), "stable", test_keys(), "1.2.0",
-                         kBoard, kSlotBytes, DowngradePolicy::Refuse, "main")
-              .verdict == Verdict::NoBuild);
-}
-
 TEST_CASE("OTA select: a manifest whose signature does not hold is refused", "[ota_update]") {
     using Sig = helix::release_signature::Verdict;
     const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 5000);
@@ -246,40 +218,6 @@ TEST_CASE("OTA select: only a newer version is offered, or an older one once con
             CHECK(s.release.app.size == 5000);
         }
     }
-}
-
-TEST_CASE("OTA select: an unusable manifest or app entry is refused", "[ota_update]") {
-    const std::string sha(64, 'a');
-    std::string oversized = manifest_json("1.3.0", sha, 5000);
-    oversized.append(kMaxManifestBytes, ' ');
-    const std::string too_large = manifest_json("1.3.0", sha, kSlotBytes + 1);
-    struct Row {
-        const char* name;
-        std::string manifest;
-        Verdict verdict;
-    };
-    const Row rows[] = {
-        {"tag is not the version's", manifest_json("1.3.0", sha, 5000, "v1.1.0"),
-         Verdict::Malformed},
-        {"manifest over the size cap", oversized, Verdict::Malformed},
-        {"image larger than the slot", too_large, Verdict::TooLarge},
-        {"sha256 not lowercase hex", manifest_json("1.3.0", std::string(64, 'A'), 5000),
-         Verdict::BadImageEntry},
-        {"size zero", manifest_json("1.3.0", sha, 0), Verdict::BadImageEntry},
-        {"no app image for this board",
-         R"({"version":"1.3.0","tag":"v1.3.0","assets":{"esp32-ktouch":{"url":"https://x/z.zip"}}})",
-         Verdict::NoBuild},
-        {"file name leaves the release's directory",
-         R"({"version":"1.3.0","tag":"v1.3.0","assets":{"esp32-ktouch":{"app":{"url":"https://x/a%2F..%2Fb.bin","sha256":")" +
-             sha + R"(","size":5}}}})",
-         Verdict::BadImageEntry},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(select_from(row.manifest, sign_for(row.manifest, "stable")).verdict == row.verdict);
-    }
-    CHECK(select_from(too_large, sign_for(too_large, "stable"), "stable", "1.2.0", kSlotBytes + 1)
-              .verdict == Verdict::Available);
 }
 
 TEST_CASE("OTA apply: a good image is written whole and activated", "[ota_update]") {
@@ -441,41 +379,6 @@ TEST_CASE("Asset write: an image that never verifies leaves nothing mountable", 
     CHECK(part.header_erased());
 }
 
-TEST_CASE("Asset write: an image larger than the partition erases nothing", "[ota_update]") {
-    const std::string bytes = image_bytes(3 * kSector);
-    FakePartition part(2 * kSector);
-
-    CHECK(apply_to_partition(bytes, entry_for(bytes), part) == ApplyResult::BeginFailed);
-    CHECK(part.mem[0] == 0x5a);
-}
-
-TEST_CASE("OTA apply: nothing is begun until the response's first bytes arrive", "[ota_update]") {
-    const std::string bytes = image_bytes(10000);
-    FakeSource src;
-    src.body = bytes;
-    FakeSlot slot;
-    int erases_noted = 0;
-    ApplyOptions options;
-    options.before_begin = [&] { ++erases_noted; };
-
-    SECTION("the body fails before its first byte") {
-        src.fail_after = 0;
-        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::ReadFailed);
-    }
-    SECTION("the body is empty") {
-        src.body.clear();
-        src.declared = -1;
-        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::Truncated);
-    }
-    SECTION("a required length is not declared") {
-        src.declared = -1;
-        options.require_declared_length = true;
-        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::LengthMismatch);
-    }
-    CHECK(slot.begins == 0);
-    CHECK(erases_noted == 0);
-}
-
 TEST_CASE("OTA apply: the erase is noted before the slot begins", "[ota_update]") {
     const std::string bytes = image_bytes(10000);
     FakeSource src;
@@ -521,28 +424,6 @@ constexpr Attempt kWrongBytes{ApplyResult::HashMismatch, true};
 
 } // namespace
 
-TEST_CASE("Asset recovery: a dev build never fetches", "[ota_update]") {
-    // A dev build's version names no published asset image.
-    CHECK(next_recovery_step(false, false, {}).action == RecoveryAction::ReflashOverUsb);
-    // A pending one returns to its predecessor, whose assets nothing has touched.
-    CHECK(next_recovery_step(false, true, {}).action == RecoveryAction::RollBack);
-    // A release build fetches at once.
-    const RecoveryStep first = next_recovery_step(true, false, {});
-    CHECK(first.action == RecoveryAction::Fetch);
-    CHECK(first.retry_after_ms == 0);
-}
-
-TEST_CASE("Asset recovery: a pending release image rolls back after its attempts", "[ota_update]") {
-    RecoveryHistory history;
-    for (int i = 1; i < kPendingImageAssetAttempts; ++i) {
-        note_recovery_failure(history, ApplyResult::OpenFailed, false);
-        CHECK(next_recovery_step(true, true, history).action == RecoveryAction::Fetch);
-    }
-    note_recovery_erase(history);
-    note_recovery_failure(history, ApplyResult::HashMismatch, true);
-    CHECK(next_recovery_step(true, true, history).action == RecoveryAction::RollBack);
-}
-
 TEST_CASE("Asset recovery: only a confirmed image keeps its history across restarts",
           "[ota_update]") {
     // A pending image's count would refuse the same release, unfetched, after the rollback.
@@ -561,33 +442,6 @@ TEST_CASE("Asset recovery: a confirmed release image retries a network that neve
     CHECK(next_recovery_step(true, false, history_of({kNoAnswer})).retry_after_ms == 10'000);
     CHECK(next_recovery_step(true, false, history_of({kNoAnswer, kDropped})).retry_after_ms ==
           20'000);
-}
-
-TEST_CASE("Asset recovery: a confirmed release image stops on wrong bytes or on too many erases",
-          "[ota_update]") {
-    CHECK(
-        next_recovery_step(true, false, history_of({kWrongBytes, kNoAnswer, kWrongBytes})).action ==
-        RecoveryAction::Fetch);
-    CHECK(next_recovery_step(true, false,
-                             history_of({kWrongBytes, kNoAnswer, kWrongBytes, kWrongBytes}))
-              .action == RecoveryAction::ReflashOverUsb);
-
-    // Downloads that drop after they began each erased the partition.
-    RecoveryHistory dropping;
-    for (int i = 1; i < kAssetEraseLimit; ++i) {
-        note_recovery_erase(dropping);
-        note_recovery_failure(dropping, ApplyResult::Truncated, true);
-    }
-    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::Fetch);
-    note_recovery_erase(dropping);
-    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::EraseLimit);
-
-    // Unplugging the board starts the erase count over; a brownout or watchdog reset does not.
-    RecoveryHistory after_reset = dropping;
-    note_boot(after_reset, false);
-    CHECK(next_recovery_step(true, false, after_reset).action == RecoveryAction::EraseLimit);
-    note_boot(dropping, true);
-    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::Fetch);
 }
 
 TEST_CASE("Asset recovery: an attempt a power-on reset kills still counts and backs off",

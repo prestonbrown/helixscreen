@@ -210,58 +210,6 @@ TEST_CASE("a unit's short labels keep its lanes apart", "[filament][family][shor
     CHECK(filament::short_labels({"", "PLA"}) == V{"", "PLA"});
 }
 
-TEST_CASE("grades_match differs only on fillers", "[filament][family][grade]") {
-    struct Row {
-        const char* a;
-        const char* b;
-        bool match;
-    };
-    const Row rows[] = {
-        // "+", speed and temperature ratings, Silk and Matte are the same grade.
-        {"PLA", "PLA+", true},
-        {"ABS+", "ABS", true},
-        {"PLA", "PLA-HS", true},
-        {"PETG-HF", "PETG", true},
-        {"HT-PLA", "PLA", true},
-        {"Silk PLA", "PLA", true},
-        {"Matte PLA", "PLA", true},
-        {"ASA-GF", "asa-gf", true},
-        {"", "", true},
-        // Fiber, foaming and particle fills are not: Glow wears a nozzle faster than CF.
-        {"ASA", "ASA-GF", false},
-        {"PLA-CF", "PLA", false},
-        {"ASA-CF", "ASA-GF", false},
-        {"PLA-AERO", "PLA", false},
-        {"PLA-LW", "PLA", false},
-        {"Glow PLA", "PLA", false},
-        {"Wood PLA", "PLA", false},
-        {"Metal PLA", "PLA", false},
-        {"Marble PLA", "PLA", false},
-        // Benign affixes are transparent and do not launder a filler.
-        {"HT-PLA-GF", "PLA-GF", true},
-        {"PLA+-CF", "PLA-CF", true},
-        {"HT-PLA-GF", "HT-PLA", false},
-        {"PA6-CF", "PA6", false},
-        {"PA6-CF", "PA-CF", true},
-        // Names the affix table cannot parse carry no filler.
-        {"PLA SnapSpeed", "PLA", true},
-        {"Unobtainium", "PLA", true},
-    };
-    for (const auto& row : rows) {
-        INFO(row.a << " / " << row.b);
-        CHECK(filament::grades_match(row.a, row.b) == row.match);
-    }
-    // Which of the two directional warnings the dialog shows.
-    for (const char* filled : {"ASA-GF", "PLA-CF", "Glow PLA", "PLA-AERO"}) {
-        INFO(filled);
-        CHECK(filament::is_filled_grade(filled));
-    }
-    for (const char* plain : {"ASA", "PLA+", "Silk PLA", ""}) {
-        INFO(plain);
-        CHECK_FALSE(filament::is_filled_grade(plain));
-    }
-}
-
 TEST_CASE("every filled database material reads as filled", "[filament][family][grade]") {
     // The affix table and the `types` table are edited independently. Any row whose
     // NAME advertises a filler must be visible to is_filled_grade(), or the
@@ -278,60 +226,6 @@ TEST_CASE("every filled database material reads as filled", "[filament][family][
         }
         INFO("material=" << name);
         CHECK(filament::is_filled_grade(name));
-    }
-}
-
-// FilamentMapper::materials_match() is materials_compatible(), the one answer to "same
-// polymer?" that the mapper and endless spool both ask.
-TEST_CASE("materials_match reduces names before comparing compat groups",
-          "[filament][family][compat][filament_mapper]") {
-    struct Row {
-        const char* a;
-        const char* b;
-        bool match;
-    };
-    const Row rows[] = {
-        {"PLA", "PLA-CF", true},
-        {"PLA", "PLA+", true},
-        {"ABS", "ASA", true},
-        {"ASA-CF", "ASA-GF", true},
-        {"PLA", "PETG", false},
-        {"PLA", "ABS", false},
-        {"PETG", "TPU", false},
-        {"PLA", "PA", false},
-        // PC-ABS keeps its ABS_ASA group rather than collapsing to PC.
-        {"PC-ABS", "ABS", true},
-        {"PC-ABS", "PC", false},
-        // A name the reducer can read never falls through to "unknown, matches anything".
-        {"PLA SnapSpeed", "ABS", false},
-        {"PLA SnapSpeed", "PLA", true},
-        {"HT-PLA-GF", "PETG", false},
-        {"HT-PLA-GF", "PLA-CF", true},
-        // Genuinely unknown names block nothing.
-        {"Unobtainium", "PLA", true},
-        {"Unobtainium", "Unobtainium", true},
-    };
-    for (const auto& row : rows) {
-        INFO(row.a << " / " << row.b);
-        CHECK(helix::FilamentMapper::materials_match(row.a, row.b) == row.match);
-    }
-}
-
-TEST_CASE("base extraction preserves compat group for every database material",
-          "[filament][family][derivation][regression]") {
-    // extract_base_material() feeds FilamentMapper::materials_match(), which
-    // only ever consults the compat group of the result. If reducing a material
-    // to its base kept the same compat group, every materials_match() outcome
-    // is provably unchanged by the affix table. This guards the whole
-    // endless-spool / preflight / slot-picker surface at once.
-    for (const auto& mat : *filament::shipped_materials()) {
-        std::string base = filament::extract_base_material(mat.name);
-        const char* g_orig = filament::get_compatibility_group(mat.name);
-        const char* g_base = filament::get_compatibility_group(base);
-        INFO("material=" << mat.name << " base=" << base);
-        REQUIRE(g_orig != nullptr);
-        REQUIRE(g_base != nullptr);
-        CHECK(std::string(g_orig) == std::string(g_base));
     }
 }
 

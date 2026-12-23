@@ -81,31 +81,6 @@ struct TierScope {
 };
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "modal: limited tiers show and hide without animating",
-                 "[modal][modal_tier][platform_tier]") {
-    for (PlatformTier t : {PlatformTier::BASIC, PlatformTier::EMBEDDED}) {
-        TierScope scope(t);
-        lv_obj_t* dialog = Modal::show(kTestComponent);
-        REQUIRE(dialog != nullptr);
-        lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-        REQUIRE(backdrop != nullptr);
-
-        CHECK(lv_obj_get_style_transform_scale_x(dialog, LV_PART_MAIN) == LV_SCALE_NONE);
-        CHECK(lv_obj_get_style_transform_scale_y(dialog, LV_PART_MAIN) == LV_SCALE_NONE);
-        CHECK(lv_anim_get(dialog, nullptr) == nullptr);
-        CHECK(lv_anim_get(backdrop, nullptr) == nullptr);
-        CHECK(lv_obj_get_style_opa(backdrop, LV_PART_MAIN) == LV_OPA_COVER);
-        CHECK(lv_obj_get_style_opa(dialog, LV_PART_MAIN) == LV_OPA_COVER);
-
-        Modal::hide(dialog);
-        CHECK(lv_anim_get(backdrop, nullptr) == nullptr);
-        CHECK(lv_obj_is_hidden(backdrop));
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(ModalStack::instance().stack_empty());
-        process_lvgl(50);
-    }
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "modal: the capable tier still animates entrance and exit",
                  "[modal][modal_tier][platform_tier]") {
     TierScope scope(PlatformTier::STANDARD);

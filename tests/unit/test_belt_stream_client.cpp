@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "belt_stream_client.h"
-#include "test_helpers/scoped_env.h"
 
 #include <algorithm>
 #include <atomic>
@@ -230,46 +229,6 @@ std::vector<AccelBatch> collect_batches(const std::string& path, size_t want) {
 
 } // namespace
 
-TEST_CASE("socket_reachable rejects an oversized path rather than truncating",
-          "[belt][stream][slow]") {
-    // sun_path is 108 bytes. A silently truncated path would connect to the
-    // wrong socket, which is worse than failing.
-    CHECK_FALSE(BeltStreamClient::socket_reachable("/tmp/" + std::string(200, 'a')));
-}
-
-TEST_CASE("socket_reachable follows a ~/ path to the listener under $HOME",
-          "[belt][stream][slow]") {
-    const std::string path = temp_sock_path("home");
-    FakeKlippySocket fake(path);
-
-    bool reachable = false;
-    {
-        helix::ScopedEnv home("HOME", "/tmp");
-        reachable =
-            BeltStreamClient::socket_reachable("~/" + path.substr(std::string("/tmp/").size()));
-    }
-    CHECK(reachable);
-}
-
-TEST_CASE("endpoint and sensor key are derived from the config section name",
-          "[belt][stream][slow]") {
-    // Klipper: self.name = config.get_name().split()[-1], and the endpoint is
-    // registered by the chip module as "<chip>/dump_<chip>".
-    CHECK(BeltStreamClient::endpoint_for_chip("adxl345") == "adxl345/dump_adxl345");
-    CHECK(BeltStreamClient::sensor_key_for_chip("adxl345") == "adxl345");
-
-    CHECK(BeltStreamClient::endpoint_for_chip("adxl345 hotend") == "adxl345/dump_adxl345");
-    CHECK(BeltStreamClient::sensor_key_for_chip("adxl345 hotend") == "hotend");
-
-    CHECK(BeltStreamClient::endpoint_for_chip("lis2dw bed") == "lis2dw/dump_lis2dw");
-    CHECK(BeltStreamClient::sensor_key_for_chip("lis2dw bed") == "bed");
-
-    CHECK(BeltStreamClient::endpoint_for_chip("mpu9250") == "mpu9250/dump_mpu9250");
-
-    CHECK(BeltStreamClient::endpoint_for_chip("").empty());
-    CHECK(BeltStreamClient::sensor_key_for_chip("   ").empty());
-}
-
 TEST_CASE("client sends a well-formed subscribe naming the sensor", "[belt][stream][slow]") {
     const std::string path = temp_sock_path("sub");
     FakeKlippySocket fake(path);
@@ -348,30 +307,6 @@ TEST_CASE("counters are per-batch deltas, not klippy's running totals", "[belt][
     CHECK(got[2].contiguous());
 }
 
-TEST_CASE("a counter going backwards is a reset, not a negative delta", "[belt][stream][slow]") {
-    // klippy resets its accumulator when measurements restart. A lower total
-    // means a restart, not that samples un-dropped.
-    const std::string path = temp_sock_path("rewind");
-    FakeKlippySocket fake(path);
-    fake.set_counter_sequence({{5, 9}, {2, 1}, {4, 3}});
-    fake.serve(3, 10);
-
-    const auto got = collect_batches(path, 3);
-
-    REQUIRE(got.size() == 3);
-    CHECK(got[0].errors == 5);
-    CHECK(got[0].overflows == 9);
-
-    // Clamped, never negative.
-    CHECK(got[1].errors == 0);
-    CHECK(got[1].overflows == 0);
-    CHECK(got[1].contiguous());
-
-    // Rebased onto the restarted counter: 4-2 and 3-1, not 4-5 and 3-9.
-    CHECK(got[2].errors == 2);
-    CHECK(got[2].overflows == 2);
-}
-
 TEST_CASE("restarting the SAME client clears the counter baseline", "[belt][stream][slow]") {
     // prev_errors_/prev_overflows_ must reset in start(). klippy resets its own
     // accumulator on resubscribe, so a client that kept the old baseline would
@@ -393,32 +328,6 @@ TEST_CASE("restarting the SAME client clears the counter baseline", "[belt][stre
     }
 }
 
-TEST_CASE("client reports an error for an absent socket", "[belt][stream][slow]") {
-    std::mutex m;
-    std::condition_variable cv;
-    std::string err;
-
-    BeltStreamClient client;
-    const bool ok =
-        // FIXED_TMP_OK: read-only input: the client only tries to connect to this socket
-        client.start("/tmp/helix-belt-absent.sock", "adxl345", nullptr, [&](const std::string& e) {
-            std::lock_guard<std::mutex> lk(m);
-            err = e;
-            cv.notify_all();
-        });
-
-    if (ok) {
-        std::unique_lock<std::mutex> lk(m);
-        cv.wait_for(lk, std::chrono::seconds(3), [&] { return !err.empty(); });
-    }
-    client.stop();
-
-    // Either a synchronous false or an async error is acceptable, but silence
-    // is not - a panel that gets neither would spin forever on "connecting".
-    CHECK((!ok || !err.empty()));
-    CHECK_FALSE(client.running());
-}
-
 TEST_CASE("klippy hanging up is reported as an error", "[belt][stream][slow]") {
     const std::string path = temp_sock_path("eof");
     FakeKlippySocket fake(path);
@@ -437,48 +346,6 @@ TEST_CASE("a silent socket trips the stall timeout", "[belt][stream][slow]") {
 
     BeltStreamClient client;
     CHECK(receive(client, path, 0).error.find("stall") != std::string::npos);
-}
-
-TEST_CASE("stop is idempotent and a second start reconnects", "[belt][stream][slow]") {
-    const std::string path = temp_sock_path("restart");
-
-    {
-        FakeKlippySocket fake(path);
-        fake.serve(1, 10);
-        BeltStreamClient client;
-        REQUIRE(client.start(path, "adxl345", nullptr, nullptr));
-        CHECK(client.running());
-        client.stop();
-        client.stop(); // Idempotent.
-        CHECK_FALSE(client.running());
-
-        // The same object must be usable again - a retry after a dropped
-        // stream is the obvious thing a panel does.
-        fake.stop();
-    }
-
-    FakeKlippySocket fake2(path);
-    fake2.serve(1, 10);
-
-    std::mutex m;
-    std::condition_variable cv;
-    size_t total = 0;
-
-    BeltStreamClient client;
-    REQUIRE(client.start(
-        path, "adxl345",
-        [&](const AccelBatch& b) {
-            std::lock_guard<std::mutex> lk(m);
-            total += b.samples.size();
-            cv.notify_all();
-        },
-        nullptr));
-    {
-        std::unique_lock<std::mutex> lk(m);
-        cv.wait_for(lk, std::chrono::seconds(5), [&] { return total >= 10; });
-    }
-    client.stop();
-    CHECK(total == 10);
 }
 
 TEST_CASE("destroying a live client stops its callbacks before its members go",

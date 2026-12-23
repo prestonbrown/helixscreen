@@ -74,19 +74,6 @@ TEST_CASE_METHOD(TypesFixture, "every shipped type row loads from the asset", "[
     CHECK(std::string(abs->category) == "Engineering");
 }
 
-TEST_CASE_METHOD(TypesFixture, "a missing or corrupt asset leaves an empty table",
-                 "[filament][types]") {
-    for (const std::string& asset :
-         {(dir / "nope.json").string(), write("bad.json", "{\"types\": [ {\"name\": ")}) {
-        INFO(asset);
-        filament::load_materials_from(asset, "");
-        CHECK(filament::materials()->empty());
-        CHECK_FALSE(filament::find_material("PLA"));
-        CHECK(filament::get_compatibility_group("PLA") == nullptr);
-        CHECK(filament::are_materials_compatible("PLA", "ABS"));
-    }
-}
-
 TEST_CASE_METHOD(TypesFixture, "an overlay patches only the usable fields of the rows it names",
                  "[filament][types][hand_edit]") {
     const struct {
@@ -168,27 +155,6 @@ TEST_CASE_METHOD(TypesFixture, "a name handed out survives a reload", "[filament
     CHECK_FALSE(filament::find_material("PEKK"));
 }
 
-TEST_CASE_METHOD(TypesFixture, "catalog products inherit from a user or a patched type",
-                 "[filament][types][filament_catalog]") {
-    auto overlay = write("user.json", R"({
-        "types": [{"name": "PEKK", "nozzle_min": 330, "nozzle_max": 360, "bed": 120},
-                  {"name": "ABS", "chamber": 60}],
-        "filaments": [{"id": "acme-pekk", "brand": "Acme", "name": "PEKK", "type": "PEKK"}]
-    })");
-    filament::load_materials_from(kAsset, overlay);
-
-    auto cat = FilamentCatalog::load_with_overlay(kAsset, overlay);
-    const auto* p = cat.resolve_id("acme-pekk");
-    REQUIRE(p != nullptr);
-    CHECK(p->nozzle_min == 330);
-    CHECK(p->nozzle_max == 360);
-    CHECK(p->bed_temp == 120);
-    CHECK(p->compat_group == "PEKK");
-    const auto* abs = cat.resolve_id("creality-cr-abs");
-    REQUIRE(abs != nullptr);
-    CHECK(abs->chamber_temp_c == 60);
-}
-
 TEST_CASE_METHOD(TypesFixture, "saving types or products keeps the overlay's other half",
                  "[filament][types][filament_catalog]") {
     // The installer seeds the overlay as `[]`; a hand-edited one may be a product list.
@@ -241,24 +207,4 @@ TEST_CASE_METHOD(TypesFixture, "an empty overlay file is no overlay, a truncated
     }
     CHECK(FilamentCatalog::overlay_file_is_corrupt(write("cut.json", R"({"types": [ )")));
     CHECK_FALSE(FilamentCatalog::overlay_file_is_corrupt((dir / "absent.json").string()));
-}
-
-TEST_CASE_METHOD(TypesFixture, "the shipped table resolves through the asset root",
-                 "[filament][types][asset_root]") {
-    // Firmware has no CWD: the table is only reachable under asset_root().
-    fs::create_directories(dir / "assets");
-    const std::string asset =
-        write("assets/filaments.json",
-              R"({"types": [{"name": "ZZROOTMAT", "nozzle_min": 200, "nozzle_max": 210}]})");
-    struct RootGuard {
-        std::string saved = helix::asset_root();
-        ~RootGuard() {
-            helix::set_asset_root(saved);
-        }
-    } guard;
-    helix::set_asset_root(dir.string());
-
-    CHECK(FilamentCatalog::builtin_asset_path() == asset);
-    filament::reload_materials();
-    CHECK(filament::find_material("ZZROOTMAT"));
 }

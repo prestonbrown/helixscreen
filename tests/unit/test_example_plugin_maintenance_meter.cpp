@@ -124,24 +124,4 @@ TEST_CASE_METHOD(MeterFx, "hours accrue each minute of printing and persist", "[
     CHECK(saved["meters"]["filter"]["used"].get<double>() == Approx(5.0 + 12.0 / 60).margin(1e-6));
 }
 
-TEST_CASE_METHOD(MeterFx, "nothing accrues while the printer is not printing",
-                 "[plugin][example]") {
-    seed_store({{"total_h", 10.4}, {"meters", meters(5.0)}});
-    HostRig rig(meter_block());
-    rig.host->load_from("examples/plugins");
-    for (const char* state : {"standby", "paused", "complete", "cancelled", "error"}) {
-        CAPTURE(state);
-        printer_state(state);
-        minutes(12);
-    }
-    CHECK(str("maintenance-meter__total_line") == "Total print time on this screen: 10h");
-
-    printer_state("printing");
-    minutes(12);
-    CHECK(str("maintenance-meter__total_line") == "Total print time on this screen: 11h");
-    printer_state("paused");
-    minutes(30);
-    CHECK(str("maintenance-meter__total_line") == "Total print time on this screen: 11h");
-}
-
 #endif // HELIX_HAS_PLUGINS

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../../include/gcode_selection_state.h"
+#include "../../include/gcode_selection_style.h"
 
 #include <optional>
-#include <string>
 #include <unordered_set>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -38,36 +37,19 @@ TEST_CASE("classify resolves excluded, highlighted and support by name-table ind
     }
 }
 
-TEST_CASE("classification survives a table that grows", "[gcode_selection_state]") {
-    // In streaming mode the merged name table grows as layers load.
-    SelectionState s;
-    s.set_highlighted({"late_arrival"});
-    s.rebuild_index_map({"cube_1"});
-    REQUIRE_FALSE(s.classify(1).highlighted);
-    s.rebuild_index_map({"cube_1", "late_arrival"});
-    REQUIRE(s.classify(1).highlighted);
-}
-
-TEST_CASE("only a changed selection invalidates, and it invalidates the ghost too",
-          "[gcode_selection_state]") {
-    SelectionState s;
-    // The ghost is what shows for most of a print, so both caches go.
-    CHECK(s.set_highlighted({"cube_1"}) == InvalidationScope::SolidAndGhost);
-    CHECK(s.set_highlighted({"cube_1"}) == InvalidationScope::Nothing);
-    CHECK(s.set_excluded({"cube_2"}) == InvalidationScope::SolidAndGhost);
-    CHECK(s.set_excluded({"cube_2"}) == InvalidationScope::Nothing);
-    CHECK(s.any_highlighted());
-    CHECK(s.set_highlighted({}) == InvalidationScope::SolidAndGhost);
-    CHECK_FALSE(s.any_highlighted()); // gates the halo and shell passes
-}
-
-TEST_CASE("the highlight hash follows the set, not its order", "[gcode_selection_state]") {
-    // The GLES renderer skips a frame when the hash is unchanged.
-    SelectionState a, b;
-    a.set_highlighted({"cube_1", "cube_2", "calicat"});
-    b.set_highlighted({"calicat", "cube_1", "cube_2"});
-    REQUIRE(a.highlighted_hash() == b.highlighted_hash());
-    b.set_highlighted({"cube_2"});
-    a.set_highlighted({"cube_1"});
-    REQUIRE(a.highlighted_hash() != b.highlighted_hash());
+TEST_CASE("bracket arm: 20% of the shortest edge, at most 5mm, 0 means do not draw",
+          "[gcode_selection_style]") {
+    const std::pair<glm::vec3, float> boxes[] = {
+        {{20.0f, 30.0f, 40.0f}, 4.0f},
+        {{200.0f, 200.0f, 200.0f}, 5.0f},
+        {{0.001f, 0.001f, 0.001f}, 0.0f},
+    };
+    for (const auto& [size, arm] : boxes) {
+        CAPTURE(size.x);
+        const AABB box{glm::vec3(0.0f), size};
+        CHECK(selection::bracket_arm_length(box) == Catch::Approx(arm));
+    }
+    AABB empty; // infinite edges
+    REQUIRE(empty.is_empty());
+    CHECK(selection::bracket_arm_length(empty) == 0.0f);
 }

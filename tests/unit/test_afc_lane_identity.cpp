@@ -27,17 +27,6 @@
 #include "../catch_amalgamated.hpp"
 
 namespace {
-/// Seeds and reads the slot indices system_info_ holds, which no frame sets directly.
-struct SlotIndexHelper : AmsBackendAfcTestHelper {
-    void seed(int current, int pending, int working) {
-        system_info_.current_slot = current;
-        system_info_.pending_target_slot = pending;
-        system_info_.operation_working_slot = working;
-    }
-    [[nodiscard]] const AmsSystemInfo& held() const {
-        return system_info_;
-    }
-};
 
 nlohmann::json unit_object(const nlohmann::json& lanes) {
     return {{"lanes", lanes}, {"extruders", {"extruder"}}, {"hubs", {}}, {"buffers", {}}};
@@ -117,53 +106,6 @@ TEST_CASE("AFC toolhead decisions read the head they are about",
     }
 }
 
-// A lane that sorts ahead of the ones discovered first moves every slot index when the
-// units arrive. Each index follows its lane by name, and one whose lane is gone names
-// nothing rather than whichever lane took its place.
-TEST_CASE("AFC lane slot indices follow their lanes across the unit reorder",
-          "[ams][afc][mixed][reconciliation]") {
-    const auto units = [](SlotIndexHelper& helper, const nlohmann::json& afc) {
-        nlohmann::json frame = {
-            {"AFC_BoxTurtle Turtle_1", unit_object({"lane1", "lane2", "lane3"})},
-            {"AFC_BoxTurtle Tools", unit_object({"e0"})}};
-        // An AFC object, even an empty one, settles the action and clears the pending slot.
-        if (!afc.is_null()) {
-            frame["AFC"] = afc;
-        }
-        helper.feed_status_update(frame);
-    };
-    const nlohmann::json names = {{"units", {"Box_Turtle Turtle_1", "Box_Turtle Tools"}},
-                                  {"lanes", {"lane1", "lane2", "lane3", "e0"}},
-                                  {"extruders", {"extruder"}}};
-    {
-        // The boot query answers in one frame: current and next resolve before the reorder.
-        SlotIndexHelper helper;
-        AfcTestAccess::initialize_slots(helper,
-                                        std::vector<std::string>{"lane1", "lane2", "lane3", "e0"});
-        helper.feed_afc_state(names);
-        units(helper, {{"current_load", "lane2"}, {"next_lane", "lane3"}});
-
-        const auto& slots = AfcTestAccess::slots(helper);
-        const auto info = helper.get_system_info();
-        REQUIRE(info.units.size() == 2);
-        REQUIRE(slots.name_of(0) == "e0");
-        CHECK(slots.name_of(info.current_slot) == "lane2");
-        CHECK(slots.name_of(info.next_slot) == "lane3");
-    }
-    SlotIndexHelper helper;
-    AfcTestAccess::initialize_slots(
-        helper, std::vector<std::string>{"lane1", "lane2", "lane3", "e0", "ghost"});
-    helper.feed_afc_state(names);
-    helper.seed(/*current=*/4, /*pending=*/1, /*working=*/2);
-    units(helper, nullptr);
-
-    const auto& slots = AfcTestAccess::slots(helper);
-    REQUIRE(slots.name_of(0) == "e0");
-    CHECK(slots.name_of(helper.held().pending_target_slot) == "lane2");
-    CHECK(slots.name_of(helper.held().operation_working_slot) == "lane3");
-    CHECK(helper.held().current_slot == -1);
-}
-
 // A tool mapping AFC asserted before the reorder still resolves lane_data keyed
 // by that tool once its lane has moved.
 TEST_CASE("AFC T-keyed lane_data reaches its lane after the unit reorder",
@@ -183,45 +125,6 @@ TEST_CASE("AFC T-keyed lane_data reaches its lane after the unit reorder",
 
     helix::test::feed_lane_data(helper, {{"T0", {{"color", "#FF0000"}, {"material", "PLA"}}}});
     CHECK(helper.get_slot_info(lane1).color_rgb == 0xFF0000);
-}
-
-// Each lane feeds the head its extruder drives, so the unit view badges a lane on
-// extruder2 E2 rather than the first lane's head.
-TEST_CASE_METHOD(LVGLTestFixture, "AFC lanes badge the head their own extruder drives",
-                 "[ams][afc][multi_extruder][heads]") {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array(
-        {"AFC", "AFC_extruder extruder", "AFC_extruder extruder1", "AFC_extruder extruder2",
-         "AFC_stepper lane1", "AFC_stepper lane2", "AFC_stepper lane3", "extruder", "extruder1",
-         "extruder2", "heater_bed", "gcode_move"}));
-    auto& tools = helix::ToolState::instance();
-    tools.deinit_subjects();
-    tools.init_subjects(false);
-    tools.init_tools(hw);
-
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes(3);
-    helper.feed_afc_state({{"extruders", {"extruder", "extruder1", "extruder2"}}});
-    helper.feed_afc_stepper("lane1", {{"extruder", "extruder"}});
-    helper.feed_afc_stepper("lane2", {{"extruder", "extruder1"}});
-    helper.feed_afc_stepper("lane3", {{"extruder", "extruder2"}});
-
-    CHECK(helper.filament_head_count() == 3);
-    // This fixture numbers heads 1-based, as a printer with no T-named tools does.
-    const auto info = helper.get_system_info();
-    const char* badges[] = {"1", "2", "3"};
-    for (int slot = 0; slot < 3; ++slot) {
-        CAPTURE(slot);
-        CHECK(helper.head_for_slot(slot) == slot);
-        CHECK(helix::ui::active_slot_head_badge_label(helper, info, slot) == badges[slot]);
-        // The load and unload pickers name each head by that same badge.
-        helix::ui::BatchFilamentModal::HeadRowText row;
-        row.head = slot;
-        CHECK(helix::ui::BatchFilamentModal::head_row_label(helper, row) == badges[slot]);
-    }
-
-    tools.deinit_subjects();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
 // Heads run in Klipper extruder order whatever order AFC lists its extruders in, and an

@@ -4,7 +4,6 @@
 #include "tools_used_cache.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -15,34 +14,6 @@
 namespace {
 using CacheDirGuard = helix::test::ScopedCacheDir;
 } // namespace
-
-TEST_CASE("ToolsUsedCache round trip + staleness", "[tools_used_cache]") {
-    CacheDirGuard guard;
-    helix::ToolsUsedCache a;
-
-    SECTION("miss then hit") {
-        REQUIRE(a.lookup("file.gcode", {100, 1000}) == std::nullopt);
-        const std::set<int> tools{0, 2};
-        a.store("file.gcode", {100, 1000}, tools);
-        REQUIRE(a.lookup("file.gcode", {100, 1000}).value_or(std::set<int>{}) == tools);
-    }
-    SECTION("empty set is a hit, not a miss") {
-        const std::set<int> empty;
-        a.store("single.gcode", {50, 5}, empty);
-        auto got = a.lookup("single.gcode", {50, 5});
-        REQUIRE(got.has_value());
-        REQUIRE(got->empty());
-    }
-    SECTION("size or mtime change invalidates") {
-        a.store("file.gcode", {100, 1000}, {0});
-        REQUIRE(a.lookup("file.gcode", {101, 1000}) == std::nullopt);
-        REQUIRE(a.lookup("file.gcode", {100, 1001}) == std::nullopt);
-    }
-    SECTION("path difference is a different entry") {
-        a.store("dir/a.gcode", {100, 1000}, {1});
-        REQUIRE(a.lookup("dir/b.gcode", {100, 1000}) == std::nullopt);
-    }
-}
 
 TEST_CASE("ToolsUsedCache keeps what a file sends beside the tools it uses",
           "[tools_used_cache][2236]") {

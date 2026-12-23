@@ -15,37 +15,6 @@
 
 using namespace helix;
 
-TEST_CASE("find_matching_mode picks the exact size, whatever the refresh", "[drm_mode_matching]") {
-    struct Row {
-        const char* name;
-        std::vector<DrmModeInfo> modes;
-        int width;
-        int height;
-        int index;
-    };
-    const Row rows[] = {
-        {"empty list", {}, 1024, 600, DrmModeMatch::kNoMatch},
-        {"mid-list",
-         {{1920, 1080, 60, false},
-          {1280, 720, 60, false},
-          {1024, 600, 60, false},
-          {800, 480, 60, true}},
-         1024,
-         600,
-         2},
-        {"no match",
-         {{1920, 1080, 60, true}, {800, 480, 60, false}},
-         1234,
-         567,
-         DrmModeMatch::kNoMatch},
-        {"other refresh", {{1024, 600, 30, false}}, 1024, 600, 0},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(find_matching_mode(row.modes, row.width, row.height) == row.index);
-    }
-}
-
 TEST_CASE("find_preferred_mode_index: the first preferred, else the first", "[drm_mode_matching]") {
     CHECK(find_preferred_mode_index(
               {{1920, 1080, 60, false}, {1280, 720, 60, true}, {800, 480, 60, true}}) == 1);

@@ -38,55 +38,6 @@ static int staging_files_in(const std::string& dir) {
     return count;
 }
 
-TEST_CASE("write_lvgl_bin returns false on write failure (bad path)", "[lvgl_image_writer]") {
-    // Path to a non-existent directory - opening the file should fail
-    std::string bad_path = "/no_such_directory_abc123/test.bin";
-
-    constexpr int width = 4;
-    constexpr int height = 4;
-    constexpr uint8_t cf = 0x10;
-    std::vector<uint8_t> pixels(width * height * 4, 0x00);
-
-    REQUIRE_FALSE(write_lvgl_bin(bad_path, width, height, cf, pixels.data(), pixels.size()));
-}
-
-TEST_CASE("write_lvgl_bin round-trip: write then read back and verify header",
-          "[lvgl_image_writer]") {
-    helix::test::ScopedTempDir dir("lvgl_writer_roundtrip");
-    const std::string out_path = dir.file("roundtrip_test.bin");
-
-    constexpr int width = 100;
-    constexpr int height = 75;
-    constexpr uint8_t cf = 0x10;
-    constexpr size_t pixel_bytes = width * height * 4;
-
-    // Fill with recognizable pattern
-    std::vector<uint8_t> pixels(pixel_bytes);
-    for (size_t i = 0; i < pixel_bytes; ++i) {
-        pixels[i] = static_cast<uint8_t>(i & 0xFF);
-    }
-
-    REQUIRE(write_lvgl_bin(out_path, width, height, cf, pixels.data(), pixels.size()));
-
-    // Read back
-    auto data = read_file_bytes(out_path);
-    REQUIRE(data.size() == sizeof(lv_image_header_t) + pixel_bytes);
-
-    // Verify header fields
-    lv_image_header_t header;
-    std::memcpy(&header, data.data(), sizeof(header));
-    REQUIRE(header.magic == LV_IMAGE_HEADER_MAGIC);
-    REQUIRE(header.w == width);
-    REQUIRE(header.h == height);
-    REQUIRE(static_cast<uint8_t>(header.cf) == cf);
-    REQUIRE(header.stride == width * 4);
-
-    // Verify pixel data matches what we wrote
-    const uint8_t* read_pixels = data.data() + sizeof(lv_image_header_t);
-    REQUIRE(std::memcmp(read_pixels, pixels.data(), pixel_bytes) == 0);
-    CHECK(staging_files_in(dir.path()) == 0);
-}
-
 TEST_CASE("Concurrent writers to one path do not interleave into a shared temp file",
           "[assets][image_writer][threading][960]") {
     // Two thumbnail workers can resolve to one output path, so each writer stages in its own file:

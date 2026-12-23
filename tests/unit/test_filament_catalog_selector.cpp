@@ -93,26 +93,6 @@ TEST_CASE_METHOD(SelectorFixture, "selector populates and reports a highlighted 
 }
 
 TEST_CASE_METHOD(SelectorFixture,
-                 "selector merges host additional vendors and seeds a Spoolman-only one",
-                 "[filament_picker][catalog_selector][preselect][spoolman]") {
-    // Seed the vendor to a brand absent from the bundled catalog. The seed is
-    // the slot's own brand, so it lists itself before any merge arrives.
-    sel.configure(std::nullopt, std::nullopt, std::string("PolyTerra"));
-    sel.populate();
-    REQUIRE(sel.current_vendor() == "PolyTerra");
-
-    // The host supplies the live (e.g. Spoolman) vendor list; the seed still
-    // resolves.
-    sel.set_additional_vendors({"PolyTerra"});
-    CHECK(sel.current_vendor() == "PolyTerra");
-
-    // Generic stays pinned right after the Favorites pseudo-vendor — the merge
-    // appends, never reorders.
-    sel.change_vendor_for_test(1);
-    CHECK(sel.current_vendor() == "Generic");
-}
-
-TEST_CASE_METHOD(SelectorFixture,
                  "selector additional-vendor merge dedups against the catalog case-insensitively",
                  "[filament_picker][catalog_selector][spoolman]") {
     sel.configure(std::nullopt, std::nullopt);

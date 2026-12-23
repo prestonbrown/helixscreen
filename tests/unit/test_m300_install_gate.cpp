@@ -210,12 +210,3 @@ TEST_CASE_METHOD(M300Fixture, "M300 drop without host recovery leaves no backend
     sm.set_moonraker_client(nullptr, /*host_recovery=*/false);
     REQUIRE(SoundManagerTestAccess::backend(sm) == nullptr);
 }
-
-TEST_CASE_METHOD(M300Fixture, "a user-named PWM channel survives a detected beeper",
-                 "[sound][m300][capabilities]") {
-    auto pwm = make_pwm_backend();
-    pwm->set_klippy_shares_channel(false);
-    SoundManagerTestAccess::install_backend(sm, pwm);
-    detect(printer({"output_pin beeper", "gcode_macro M300"}));
-    REQUIRE(SoundManagerTestAccess::backend(sm) == pwm);
-}

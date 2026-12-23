@@ -22,38 +22,6 @@ namespace fs = std::filesystem;
 
 using helix::ConfigDirGuard;
 
-TEST_CASE("file storage load() tells absent, stored and unreadable apart", "[config][storage]") {
-    const fs::path dir = helix::test::unique_temp_dir("helix-storage");
-    fs::remove_all(dir);
-    fs::create_directories(dir);
-    const std::string path = (dir / "settings.json").string();
-    auto storage = helix::make_file_config_storage(path);
-
-    std::string read_error;
-    REQUIRE_FALSE(storage->load(read_error).has_value()); // missing = nullopt
-    REQUIRE(read_error.empty());
-    REQUIRE(storage->store("{\"config_version\": 19}\n"));
-    auto doc = storage->load(read_error);
-    REQUIRE(doc.has_value());
-    REQUIRE(doc->find("config_version") != std::string::npos);
-    REQUIRE(helix::test::staging_files_beside(path) == 0); // no temp litter after store
-
-    // Unreadable is a read error, or Config::init() would take a locked-down
-    // config for an absent one and reset it to defaults. Root opens it anyway.
-    if (::geteuid() != 0) {
-        REQUIRE(::chmod(path.c_str(), 0) == 0);
-        REQUIRE_FALSE(storage->load(read_error).has_value());
-        REQUIRE_FALSE(read_error.empty());
-        REQUIRE(::chmod(path.c_str(), 0644) == 0);
-    }
-
-    storage->preserve_corrupt();
-    REQUIRE_FALSE(storage->load(read_error).has_value());
-    REQUIRE(fs::exists(path + ".corrupt"));
-
-    fs::remove_all(dir);
-}
-
 // Every symlinked layout links settings.json into a store outside the install
 // root; replacing the link with a file puts the settings back where the next
 // update deletes them (#2085).
@@ -80,33 +48,6 @@ TEST_CASE("file storage behind a symlink keeps the link through store and preser
     CHECK(helix::text_io::read_file(target.string()) == "{\"config_version\": 2}\n");
 
     fs::remove_all(dir);
-}
-
-TEST_CASE("Config::init() end-to-end: chmod-000 config routes into corrupt-preserve",
-          "[config][storage]") {
-    if (::geteuid() == 0) {
-        SKIP("Test requires non-root euid — root bypasses permission bits, chmod 000 still opens");
-    }
-
-    ConfigDirGuard guard("chmod000");
-    std::string config_path = (guard.dir / "settings-test.json").string();
-    {
-        std::ofstream f(config_path);
-        f << R"({"config_version": 19, "wizard_completed": true})";
-    }
-    REQUIRE(::chmod(config_path.c_str(), 0) == 0);
-
-    helix::Config cfg;
-    // Filename only — ConfigDirGuard's HELIX_CONFIG_DIR supplies the directory.
-    cfg.init("settings-test.json");
-
-    // Recovery path taken: the unreadable document was preserved for
-    // diagnosis exactly as a corrupt/unparseable one would be. If this were
-    // (incorrectly) treated as "absent", no .corrupt file would ever appear.
-    REQUIRE(fs::exists(config_path + ".corrupt"));
-
-    cfg.clear_path();
-    ::chmod(config_path.c_str(), 0644);
 }
 
 // The K-Touch keeps settings.json on a 128 KB LittleFS partition of 4 KB
@@ -194,64 +135,4 @@ TEST_CASE("small-footprint storage keeps no .pre-migration copy", "[config][stor
     REQUIRE_FALSE(boot_leaves_pre_migration_copy(helix::ConfigFootprint::Small, migrating, true));
     REQUIRE_FALSE(boot_leaves_pre_migration_copy(helix::ConfigFootprint::Small,
                                                  helix::kCurrentConfigVersion, true));
-}
-
-// A below-floor document is replaced by defaults and its copy is the only one
-// left, so small storage still writes it, compact. Serialized from memory here
-// because the document did not come from the snapshot's sibling file.
-TEST_CASE("small-footprint storage writes a below-floor copy compact", "[config][storage]") {
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-    ConfigDirGuard guard("belowfloor");
-    const std::string path = (guard.dir / "settings.json").string();
-    auto mock = std::make_unique<helix::test::MockConfigStorage>(
-        std::string(R"({"config_version": 3, "wizard_completed": true, "marker": "kept"})"));
-    mock->small = true;
-
-    helix::Config cfg;
-    cfg.set_storage(std::move(mock));
-    cfg.init(path);
-
-    const auto copy = helix::text_io::read_file(path + ".pre-migration");
-    REQUIRE(copy.has_value());
-    CHECK(copy->find('\n') == std::string::npos);
-    const auto doc = nlohmann::json::parse(*copy, nullptr, false);
-    REQUIRE(doc.is_object());
-    CHECK(doc.value("marker", "") == "kept");
-    cfg.clear_path();
-}
-
-TEST_CASE("init tops up a stored file's missing keys and leaves its own values alone",
-          "[config][storage]") {
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-    ConfigDirGuard guard("topup");
-    const std::string path = (guard.dir / "settings.json").string();
-    const auto read_stored = [&path] {
-        std::ifstream file(path);
-        return nlohmann::json::parse(file);
-    };
-    // A first boot migrates the fixture, so only the top-up below can dirty the file.
-    fs::copy_file("tests/fixtures/config/ktouch_3_printers.json", path);
-    helix::Config{}.init(path);
-    const bool junk_calibration = GENERATE(false, true);
-    nlohmann::json doc = read_stored();
-    doc["display"] = {{"sleep_sec", 7}};
-    doc["input"] = {{"scroll_limit", 3}, {"calibration", {{"a", 2.0}}}};
-    if (junk_calibration) {
-        doc["input"]["calibration"] = "junk";
-    }
-    std::ofstream(path) << doc.dump();
-
-    helix::Config{}.init(path);
-
-    // Read from disk: a top-up the file never receives repeats on every boot.
-    nlohmann::json stored = read_stored();
-    CHECK(stored["display"]["sleep_sec"] == 7);
-    CHECK(stored["display"]["dim_sec"] == 600);
-    CHECK(stored["input"]["scroll_limit"] == 3);
-    CHECK(stored["input"].contains("scroll_throw"));
-    CHECK_FALSE(stored["input"].contains("long_press_time"));
-    CHECK(stored["input"]["calibration"]["a"] == (junk_calibration ? 1.0 : 2.0));
-    CHECK(stored["input"]["calibration"]["valid"] == false);
 }

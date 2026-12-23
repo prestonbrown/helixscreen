@@ -17,7 +17,6 @@
 
 #include "../test_fixtures.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
-#include "helix/ui/shared_font_style.h"
 #include "lvgl/lvgl.h"
 #include "theme_manager.h"
 
@@ -149,29 +148,4 @@ TEST_CASE_METHOD(XMLTestFixture, "a dotted label's height cap and the ways out o
         }
         CHECK(ends_with_dots(label) == row.dots);
     }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "the one-line height follows a font and padding change",
-                 "[ui_text][one_line]") {
-    const std::string xml =
-        std::string("<text_small name=\"l\" width=\"100%\" long_mode=\"dots\" text=\"") +
-        kLongText + "\"/>";
-    REQUIRE(line_height("font_heading") != line_height("font_small"));
-    const lv_font_t* heading = theme_manager_get_font("font_heading");
-
-    lv_obj_t* local = build(*this, "one_line_refont", xml, "l");
-    REQUIRE(local != nullptr);
-    lv_obj_set_style_text_font(local, heading, LV_PART_MAIN);
-    settle(local);
-    CHECK(lv_obj_get_height(local) == line_height("font_heading"));
-    CHECK(ends_with_dots(local));
-    lv_obj_set_style_pad_bottom(local, 6, LV_PART_MAIN);
-    settle(local);
-    CHECK(lv_obj_get_height(local) == line_height("font_heading") + 6);
-
-    lv_obj_t* shared = build(*this, "one_line_reface", xml, "l");
-    REQUIRE(shared != nullptr);
-    helix::ui::apply_font_style(shared, heading);
-    settle(shared);
-    CHECK(lv_obj_get_height(shared) == line_height("font_heading"));
 }

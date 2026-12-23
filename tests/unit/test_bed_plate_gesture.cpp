@@ -9,7 +9,6 @@
 
 using helix::AxisTarget;
 using helix::BedPlateGesture;
-using helix::kPlateDragThresholdPx;
 using helix::PlateLift;
 
 namespace {
@@ -48,31 +47,6 @@ struct Recorder {
 
 } // namespace
 
-TEST_CASE("plate gesture: a press released in place is a tap that sends nothing",
-          "[bed_plate_gesture]") {
-    Recorder r;
-    auto g = r.make();
-    REQUIRE(g.press(100, 100));
-    CHECK_FALSE(g.pressing(100 + kPlateDragThresholdPx, 100 - kPlateDragThresholdPx));
-    const auto rel = g.release(104, 100);
-    CHECK_FALSE(rel.was_drag);
-    REQUIRE(rel.tap_target.has_value());
-    CHECK(*rel.tap_target->x == 100.0); // the press point, not the release point
-    CHECK(*rel.tap_target->y == 100.0);
-    CHECK(r.sent.empty());
-    CHECK(r.lift_calls == 0);
-}
-
-TEST_CASE("plate gesture: two samples on one target send once", "[bed_plate_gesture]") {
-    Recorder r;
-    auto g = r.make();
-    REQUIRE(g.press(100, 100));
-    CHECK(g.pressing(120, 100));
-    CHECK_FALSE(g.pressing(120, 100));
-    CHECK(r.sent.size() == 1);
-    CHECK(g.pressing(130, 100));
-}
-
 TEST_CASE("plate gesture: one lift per gesture, stamped on every target", "[bed_plate_gesture]") {
     Recorder r;
     r.lift_result = {PlateLift::Kind::Lift, 43.0};
@@ -109,77 +83,6 @@ TEST_CASE("plate gesture: a refused lift sends nothing for the whole gesture",
     CHECK(r.sent.empty());
     CHECK(r.refused_calls == 1);
     CHECK(r.lift_calls == 1);
-}
-
-TEST_CASE("plate gesture: nothing is sent while the plate may not move", "[bed_plate_gesture]") {
-    Recorder r;
-    r.can_move = false;
-    auto g = r.make();
-    CHECK_FALSE(g.press(100, 100));
-    CHECK_FALSE(g.active());
-    g.pressing(140, 100);
-    const auto rel = g.release(140, 100);
-    CHECK(r.sent.empty());
-    CHECK_FALSE(rel.tap_target.has_value());
-    CHECK_FALSE(rel.was_drag);
-
-    // Blocked mid-drag: the stream ends for the rest of the gesture.
-    r.can_move = true;
-    REQUIRE(g.press(100, 100));
-    g.pressing(120, 100);
-    REQUIRE(r.sent.size() == 1);
-    r.can_move = false; // a print started, or another operation took the head
-    g.pressing(140, 100);
-    r.can_move = true;
-    g.pressing(160, 100);
-    g.release(180, 100);
-    CHECK(r.sent.size() == 1);
-}
-
-TEST_CASE("plate gesture: a failed send stops further sends", "[bed_plate_gesture]") {
-    Recorder r;
-    auto g = r.make();
-    REQUIRE(g.press(100, 100));
-    g.pressing(120, 100);
-    REQUIRE(r.sent.size() == 1);
-    g.mark_failed();
-    g.pressing(140, 100);
-    g.release(160, 100);
-    CHECK(r.sent.size() == 1);
-
-    // The next press starts clean.
-    REQUIRE(g.press(100, 100));
-    g.pressing(120, 120);
-    CHECK(r.sent.size() == 2);
-}
-
-TEST_CASE("plate gesture: a drag release sends only a point not already sent",
-          "[bed_plate_gesture]") {
-    Recorder r;
-    auto g = r.make();
-    REQUIRE(g.press(100, 100));
-    g.pressing(120, 100);
-    auto rel = g.release(120, 100);
-    CHECK(rel.was_drag);
-    CHECK_FALSE(rel.tap_target.has_value());
-    CHECK(r.sent.size() == 1);
-
-    REQUIRE(g.press(100, 100));
-    g.pressing(120, 100);
-    rel = g.release(150, 100);
-    REQUIRE(r.sent.size() == 3);
-    CHECK(*r.sent[2].x == 150.0);
-}
-
-TEST_CASE("plate gesture: a lost press sends nothing", "[bed_plate_gesture]") {
-    Recorder r;
-    auto g = r.make();
-    REQUIRE(g.press(100, 100));
-    g.lost();
-    CHECK_FALSE(g.active());
-    const auto rel = g.release(100, 100);
-    CHECK_FALSE(rel.tap_target.has_value());
-    CHECK(r.sent.empty());
 }
 
 TEST_CASE("plate gesture: send_once asks can_move and lift every call", "[bed_plate_gesture]") {

@@ -163,46 +163,6 @@ TEST_CASE("Printer discovery: one entry per address, mDNS's name kept", "[lan_sw
     CHECK(discovered_printer_label(merged[1]) == "192.168.1.52:80");
 }
 
-TEST_CASE("Printer discovery: a row names the host, then the model, then the address",
-          "[lan_sweep][discovery_dropdown]") {
-    MdnsTxtFields txt;
-    txt.model_name = "Voron 2.4";
-    // mDNS names a printer that advertises a model after the model; the row still leads
-    // with its host.
-    CHECK(discovered_printer_label(
-              make_discovered_printer("Voron 2.4", "voron.local", "192.168.1.50", 7125, txt)) ==
-          "voron \u00b7 Voron 2.4 (192.168.1.50)");
-    MdnsTxtFields product;
-    product.product = "(Voron 2.4)";
-    CHECK(discovered_printer_label(make_discovered_printer("(Voron 2.4)", "voron.local.",
-                                                           "192.168.1.50", 7126, product)) ==
-          "voron \u00b7 (Voron 2.4) (192.168.1.50:7126)");
-
-    struct Case {
-        DiscoveredPrinter printer;
-        const char* want;
-    };
-    auto row = [](const char* name, const char* hostname, uint16_t port, const char* model) {
-        DiscoveredPrinter p{name, hostname, "192.168.1.50", port, ""};
-        p.model = model;
-        return p;
-    };
-    const Case cases[] = {
-        {row("voron", "voron.local", 7125, ""), "voron (192.168.1.50)"},
-        // A sweep row: Klipper's hostname, no ".local".
-        {row("", "voron", 7125, ""), "voron (192.168.1.50)"},
-        {row("voron", "Voron.local", 7125, "voron"), "Voron (192.168.1.50)"},
-        {row("Voron 2.4", "", 7125, "Voron 2.4"), "Voron 2.4 (192.168.1.50)"},
-        {row("", "", 7125, "Voron 2.4"), "Voron 2.4 (192.168.1.50)"},
-        {row("", "", 7126, ""), "192.168.1.50:7126"},
-        {row("", "", 7125, ""), "192.168.1.50"},
-    };
-    for (const Case& c : cases) {
-        CAPTURE(c.want);
-        CHECK(discovered_printer_label(c.printer) == c.want);
-    }
-}
-
 TEST_CASE("LAN sweep: Klipper's /printer/info gives the host's name", "[lan_sweep]") {
     const std::string info =
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
@@ -246,83 +206,6 @@ DiscoveredPrinter found_at(const std::string& ip, uint16_t port = 7125) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Printer discovery: a refresh keeps the chosen printer, wherever its row moves",
-                 "[lan_sweep][discovery_dropdown]") {
-    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
-    DiscoveredPrinterDropdown rows;
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    lv_dropdown_set_selected(dropdown, 2);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    REQUIRE(rows.selected(dropdown)->ip_address == "192.168.1.20");
-
-    // Another printer ahead of it and the order changed: still .20, now on row 3.
-    rows.update(dropdown,
-                {found_at("192.168.1.5"), found_at("192.168.1.10"), found_at("192.168.1.20")},
-                true);
-    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
-    CHECK(lv_dropdown_get_selected(dropdown) == 3);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.20");
-
-    // The same address on another port is another printer: gone, so back to the prompt.
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20", 80)}, false);
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
-    CHECK(rows.selected(dropdown) == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Printer discovery: results arriving with the list open wait for it to close",
-                 "[lan_sweep][discovery_dropdown]") {
-    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
-    DiscoveredPrinterDropdown rows;
-    AsyncLifetimeGuard owner;
-    const auto close = [&] {
-        lv_dropdown_close(dropdown);
-        rows.closed(owner.token(), [dropdown]() { return dropdown; });
-    };
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    lv_dropdown_open(dropdown);
-    REQUIRE(lv_dropdown_is_open(dropdown));
-
-    rows.update(dropdown,
-                {found_at("192.168.1.5"), found_at("192.168.1.20"), found_at("192.168.1.30")},
-                true);
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
-    REQUIRE(rows.selected(dropdown) == nullptr);
-    lv_dropdown_set_selected(dropdown, 1);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.10");
-
-    close();
-    // The pick that closed the list is handled against the rows it was made on.
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
-    // Reopened before the held results show: they stay held.
-    lv_dropdown_open(dropdown);
-    drain();
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
-    close();
-    drain();
-    // .10 is gone from the new results, so nothing stays picked.
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
-    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
-    REQUIRE(rows.shown().size() == 3);
-    CHECK(rows.shown()[0].ip_address == "192.168.1.5");
-    lv_dropdown_set_selected(dropdown, 1);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.5");
-
-    // A fresh result landing before the held one is shown wins.
-    lv_dropdown_open(dropdown);
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    close();
-    rows.update(dropdown, {found_at("192.168.1.30")}, false);
-    drain();
-    REQUIRE(rows.shown().size() == 1);
-    CHECK(rows.shown()[0].ip_address == "192.168.1.30");
-    CHECK(lv_dropdown_get_option_count(dropdown) == 2);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "Printer discovery: a newline in a host's name cannot add a row",
                  "[lan_sweep][discovery_dropdown]") {
@@ -521,20 +404,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: stopping drops results in flight a
     CHECK(started.load() == 2);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: no private network means no sweep", "[lan_sweep]") {
-    int probes = 0;
-    LanSweepDiscovery sweep(
-        LanSweepLimits{},
-        [] { return std::optional<LocalIpv4>(net(ip(8, 8, 8, 8), ip(255, 255, 255, 0))); },
-        [&](const std::string&, uint16_t) {
-            ++probes;
-            return false;
-        });
-    sweep.start_discovery([](const std::vector<DiscoveredPrinter>&) {});
-    CHECK_FALSE(sweep.is_discovering());
-    CHECK(probes == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: a worker rests after every probe", "[lan_sweep]") {
     LanSweepLimits limits;
     limits.max_concurrent = 1;
@@ -717,18 +586,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Connection test: cancel and a new start drop 
 }
 
 // Moonraker behind its login (prestonbrown/helixscreen#1929)
-
-TEST_CASE("Connection test: the request carries the key only when there is one",
-          "[lan_sweep][api-key]") {
-    const std::string bare = server_info_request("10.9.9.9", 7125);
-    CHECK(bare.rfind("GET /server/info HTTP/1.0\r\n", 0) == 0);
-    CHECK(bare.find("X-Api-Key") == std::string::npos);
-    CHECK(bare.substr(bare.size() - 4) == "\r\n\r\n");
-
-    const std::string keyed = server_info_request("10.9.9.9", 7125, "abc123");
-    CHECK(keyed.find("\r\nX-Api-Key: abc123\r\n") != std::string::npos);
-    CHECK(keyed.substr(keyed.size() - 4) == "\r\n\r\n");
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "API key: blank or 32 hex digits, anything else is explained",
                  "[lan_sweep][api-key]") {

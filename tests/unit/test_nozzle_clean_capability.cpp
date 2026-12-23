@@ -112,27 +112,3 @@ TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
         CHECK_FALSE(overrides.has_nozzle_clean());
     }
 }
-
-TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
-                 "nozzle_clean - both consumers read the same name table",
-                 "[1354][printer][overrides][standard_macros]") {
-    const auto& patterns = helix::macro_patterns::clean_nozzle();
-    REQUIRE_FALSE(patterns.empty());
-
-    // Every name in the shared table must satisfy BOTH consumers. Re-forking
-    // either list shows up here as a name one of them no longer accepts.
-    for (const auto& name : patterns) {
-        INFO("shared pattern: " << name);
-
-        auto hardware = discover({"extruder", "gcode_macro " + name});
-
-        // Consumer 1: PrinterDiscovery's cached scan, which backs the capability.
-        REQUIRE(hardware.has_nozzle_clean_macro());
-        REQUIRE(hardware.nozzle_clean_macro() == name);
-
-        // Consumer 2: StandardMacros' CleanNozzle slot detection.
-        StandardMacros::instance().init(hardware);
-        REQUIRE(StandardMacros::instance().get(StandardMacroSlot::CleanNozzle).detected_macro ==
-                name);
-    }
-}

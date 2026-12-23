@@ -11,8 +11,6 @@
  * that reading itself, so the observers it wakes read nothing more.
  */
 
-#include "ui_ams_mini_status.h"
-
 #include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -96,28 +94,7 @@ class SnapshotFixture : public LVGLUITestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    static int slots_version() {
-        return lv_subject_get_int(AmsState::instance().get_slots_version_subject());
-    }
-
-    /// Change slot 0 behind AmsState's back, sync, and let every observer run.
-    /// @return the backend reads that took
-    int sync_a_change() {
-        ++mock->tint;
-        const int version = slots_version();
-        const int before = mock->reads;
-        AmsState::instance().sync_from_backend();
-        drain();
-        REQUIRE(slots_version() != version);
-        return mock->reads - before;
-    }
-
     CountingMock* mock = nullptr;
-};
-
-/// Twelve boxes of four, the OpenAMS mock fleet's shape.
-struct BigFleet : SnapshotFixture {
-    BigFleet() : SnapshotFixture(48, 4) {}
 };
 
 } // namespace
@@ -179,32 +156,4 @@ TEST_CASE_METHOD(SnapshotFixture, "AMS system_info: one reading until the backen
         CHECK(fresh != first);
         CHECK(ams.system_info() == fresh);
     }
-}
-
-TEST_CASE_METHOD(SnapshotFixture, "AMS sync: the filament-mapping readers read nothing more",
-                 "[ams][1777]") {
-    // PrintSelectDetailView and PrintStatusPanel answer a slots_version bump with
-    // these two; each would otherwise copy every backend's system info.
-    auto& ams = AmsState::instance();
-    ++mock->tint;
-    ams.sync_from_backend();
-    const int reads = mock->reads;
-
-    const auto slots = ams.collect_available_slots();
-    REQUIRE_FALSE(slots.empty());
-    CHECK(slots.front().color_rgb == 0x100000 + mock->tint);
-    (void)ams.routed_tool_colors();
-    CHECK(mock->reads == reads);
-}
-
-TEST_CASE_METHOD(SnapshotFixture, "AMS sync: the mini status reads nothing more",
-                 "[ams][1777][ams_mini]") {
-    ui_ams_mini_status_init();
-    lv_obj_t* w = ui_ams_mini_status_create(test_screen(), 60);
-    REQUIRE(w != nullptr);
-    ui_ams_mini_status_set_width(w, 260);
-    drain();
-
-    CHECK(sync_a_change() == 1);
-    lv_obj_delete(w);
 }

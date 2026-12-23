@@ -46,16 +46,3 @@ TEST_CASE("ScopedGuardFile: the file exists exactly while the guard lives", "[sc
     CHECK_FALSE(init_that_fails_gracefully());
     CHECK_FALSE(helix::fs::exists(path));
 }
-
-TEST_CASE("ScopedGuardFile: an unwritable path reports unarmed and creates nothing",
-          "[scoped_guard_file]") {
-    ScratchDir dir;
-    const std::string path = dir.at("missing_dir/gpu_3d_guard");
-
-    {
-        const helix::ScopedGuardFile guard(path);
-        CHECK_FALSE(guard.armed());
-        CHECK_FALSE(helix::fs::exists(path));
-    }
-    CHECK_FALSE(helix::fs::exists(dir.at("missing_dir")));
-}

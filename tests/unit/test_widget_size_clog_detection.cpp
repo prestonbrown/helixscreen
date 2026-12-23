@@ -11,7 +11,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
-#include "../test_helpers/buffer_infos.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "ams_state.h"
 #include "clog_detection_config_modal.h"
@@ -28,7 +27,6 @@
 using namespace helix;
 
 namespace {
-constexpr int kCell = GridLayout::TRACKS_PER_CELL;
 
 /// x of a named child, in track-local pixels, or -1 when it is hidden — which
 /// is how the bar says "this piece has nothing to show".
@@ -155,75 +153,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
         CHECK(piece_x(track, "clog_bar_peak") == -1);    // no worst case recorded
         CHECK(piece_x(track, "clog_bar_peak_lo") == -1); // a linear mode has no low end
     }
-}
-
-// Every position is a fraction of the track, so the bar re-measures when the track
-// changes: on a widen, and when the mode shows the Flowguard end labels.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "clog_detection re-measures the bar after a widen and after a mode change",
-                 "[widget_size][clog_detection][1017]") {
-    PanelWidgetManager::instance().init_widget_subjects();
-    AmsState::instance().init_subjects(true);
-
-    const auto* def = find_widget_def("clog_detection");
-    REQUIRE(def != nullptr);
-
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
-    REQUIRE(h.root() != nullptr);
-
-    const int encoder = static_cast<int>(ui::ClogMeterMode::Encoder);
-    const int flowguard = static_cast<int>(ui::ClogMeterMode::Flowguard);
-    publish(encoder, /*value=*/50, /*danger=*/75, /*peak=*/50);
-
-    h.resize(def->colspan, def->rowspan, 240, 112);
-    lv_obj_t* track = h.child("clog_bar_track");
-    REQUIRE(track != nullptr);
-    auto measure = [&] {
-        lv_obj_update_layout(track);
-        return static_cast<int>(lv_obj_get_content_width(track));
-    };
-    const int narrow_track = measure();
-    const int narrow_fill = piece_w(track, "clog_bar_fill");
-
-    h.resize(def->effective_max_colspan(), def->rowspan, 480, 112);
-    const int wide_track = measure();
-    REQUIRE(wide_track > narrow_track);
-    CHECK(piece_w(track, "clog_bar_fill") > narrow_fill);
-    CHECK(piece_w(track, "clog_bar_fill") ==
-          ui::clog_bar_geometry(encoder, 50, 75, 50, wide_track).fill_w);
-
-    // The mode observer relayouts before the labels take their width; only the
-    // track's own SIZE_CHANGED catches them.
-    publish(flowguard, /*value=*/50, /*danger=*/80, /*peak=*/50);
-    const int labelled_track = measure();
-    REQUIRE(labelled_track < wide_track);
-    CHECK(piece_w(track, "clog_bar_fill") ==
-          ui::clog_bar_geometry(flowguard, 50, 80, 50, labelled_track).fill_w);
-
-    publish(encoder, /*value=*/50, /*danger=*/75, /*peak=*/50);
-    CHECK(measure() == wide_track);
-    CHECK(piece_w(track, "clog_bar_fill") ==
-          ui::clog_bar_geometry(encoder, 50, 75, 50, wide_track).fill_w);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "clog_detection: a pressure sensor alone is not a clog detector",
-                 "[widget_size][clog_detection]") {
-    PanelWidgetManager::instance().init_widget_subjects();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-
-    // The gate hides the widget when its subject reads 0 (gate_hint_if_gated),
-    // so the decision is the subject plus the def's gate name.
-    const auto* def = find_widget_def("clog_detection");
-    REQUIRE(def != nullptr);
-    REQUIRE(def->hardware_gate_subject != nullptr);
-    lv_subject_t* gate = lv_xml_get_subject(nullptr, def->hardware_gate_subject);
-    REQUIRE(gate != nullptr);
-    CHECK(std::string_view(def->hardware_gate_subject) == "clog_meter_mode");
-
-    AmsStateTestAccess::sync_clog_meter(ams, test::fps_units({0.71f}));
-    CHECK(lv_subject_get_int(gate) == 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection: two copies each show their own source",

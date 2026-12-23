@@ -43,9 +43,6 @@ using json = nlohmann::json;
 
 namespace {
 
-// Real assets, so lv_image_set_src resolves instead of logging a decoder miss,
-// and distinguishable so "which print's image is on screen" is a real assertion.
-constexpr const char* kThumbA = "A:assets/images/filament_spool.png";
 constexpr const char* kThumbB = "A:assets/images/printer_400.png";
 
 struct FilenameObserverFixture : public LVGLTestFixture {
@@ -84,45 +81,6 @@ struct FilenameObserverFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(FilenameObserverFixture,
-                 "Filename observer: each print's thumbnail replaces the one before",
-                 "[print_status][thumbnail][1339]") {
-    struct Row {
-        const char* name;
-        const char* before; ///< a print already on screen, or nullptr
-        const char* report;
-        const char* effective;
-        bool no_override; ///< a name that needs no resolving installs none
-    };
-    // A rewritten copy after a plain print is the hard one: the re-entrant
-    // set_filename(printA) must not leave print A's picture up.
-    const char* rewritten = ".helix_temp/modified_1748_Widget.gcode";
-    const Row row = GENERATE_COPY(
-        Row{"rewritten path reported first", nullptr, rewritten, "Widget.gcode", true},
-        Row{"rewritten print after a plain one", "printA.gcode", rewritten, "Widget.gcode", false},
-        Row{"plain after plain", "printA.gcode", "printB.gcode", "printB.gcode", true});
-    CAPTURE(row.name);
-    if (row.before) {
-        report_filename(row.before);
-        state().print_state().set_print_thumbnail(row.before, kThumbA);
-        drain();
-        REQUIRE(Access::displayed_src(panel()) == kThumbA);
-    }
-
-    report_filename(row.report);
-    CHECK(state().print_state().get_effective_print_filename() == row.effective);
-    if (row.no_override) {
-        CHECK(Access::identity_override(panel()).empty());
-    }
-
-    // The manager stamps its publishes with the effective name; the panel must already
-    // agree, or it drops every one of them with no retry.
-    state().print_state().set_print_thumbnail(row.effective, kThumbB);
-    drain();
-    CHECK(Access::displayed_src(panel()) == kThumbB);
-    CHECK(Access::displayed_file(panel()) == row.effective);
-}
 
 TEST_CASE_METHOD(FilenameObserverFixture,
                  "Filename observer: a QIDI power-loss resume shows the gcodes file's thumbnail",

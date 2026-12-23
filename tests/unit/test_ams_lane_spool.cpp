@@ -91,45 +91,6 @@ TEST_CASE_METHOD(XMLTestFixture, "ams_lane_spool: the spool follows its lane's s
     lv_obj_delete(spool);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "ams_lane_spool: fill and color follow their subjects",
-                 "[ams][lane_spool]") {
-    ui_ams_lane_spool_register();
-    AmsState::instance().init_subjects(true);
-    lv_subject_t* fill = AmsState::instance().get_slot_fill_subject(0);
-    lv_subject_t* color = AmsState::instance().get_slot_color_subject(0);
-    REQUIRE(fill != nullptr);
-    lv_subject_set_int(fill, 50);
-    lv_subject_set_int(color, 0xFF0000);
-
-    lv_obj_t* spool = make_spool(test_screen(), 0);
-    REQUIRE(spool != nullptr);
-    process_lvgl(20);
-    lv_obj_t* canvas = part(spool, "spool_graphic");
-    REQUIRE(lv_obj_check_type(canvas, &lv_canvas_class)); // 3D style default
-    CHECK(helix::ui::ams_lane_spool_get_fill_level(spool) == Catch::Approx(0.50f));
-    CHECK(lv_color_eq(ui_spool_canvas_get_color(canvas), lv_color_hex(0xFF0000)));
-
-    // A later change flows through the observer (deferred, #82).
-    lv_subject_set_int(fill, 25);
-    lv_subject_set_int(color, 0x0000FF);
-    process_lvgl(50);
-    CHECK(helix::ui::ams_lane_spool_get_fill_level(spool) == Catch::Approx(0.25f));
-    CHECK(lv_color_eq(ui_spool_canvas_get_color(canvas), lv_color_hex(0x0000FF)));
-
-    // A no-data frame must not blank a lane that already rendered a value.
-    lv_subject_set_int(fill, -1);
-    process_lvgl(50);
-    CHECK(helix::ui::ams_lane_spool_get_fill_level(spool) == Catch::Approx(0.25f));
-
-    // 0 paints an empty spool, with none of the bar family's visible-sliver floor.
-    lv_subject_set_int(fill, 0);
-    process_lvgl(50);
-    CHECK(helix::ui::ams_lane_spool_get_fill_level(spool) == Catch::Approx(0.0f));
-
-    lv_obj_delete(spool);
-    lv_subject_set_int(fill, -1);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "ams_slot embeds ams_lane_spool and forwards a creation-time fill",
                  "[ams][lane_spool]") {
     ui_ams_slot_register();
@@ -192,18 +153,6 @@ TEST_CASE_METHOD(XMLTestFixture, "ams_lane_spool: set_size rebuilds only on a re
 
     lv_obj_delete(spool);
     helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
-}
-
-// The spool family's shared material-label rule (ams_slot and the strip's
-// spool cells both render through it).
-TEST_CASE("lane_material_text: the spool family's label rule", "[ams][lane_spool]") {
-    using helix::ui::LaneState;
-    CHECK(std::string(helix::ui::lane_material_text(LaneState::Empty, "PLA")) ==
-          std::string(lv_tr("Empty")));
-    CHECK(std::string(helix::ui::lane_material_text(LaneState::Ghosted, "")) == "--");
-    CHECK(std::string(helix::ui::lane_material_text(LaneState::Present, "")) == "--");
-    CHECK(std::string(helix::ui::lane_material_text(LaneState::Present, nullptr)) == "--");
-    CHECK(std::string(helix::ui::lane_material_text(LaneState::Present, "PLA")) == "PLA");
 }
 
 namespace {

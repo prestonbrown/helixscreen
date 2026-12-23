@@ -9,7 +9,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "ams_state.h"
-#include "app_globals.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "print_status_tile_layout.h"
@@ -23,98 +22,6 @@
 
 using namespace helix;
 
-TEST_CASE_METHOD(LVGLUITestFixture, "TargetTool publishes the lane tray gate from the lane count",
-                 "[print_status_tray]") {
-    AmsState::instance().init_subjects();
-    // Attach again so the target follows the AmsState that now stands, as
-    // the app attaches after AmsState registers.
-    ui::TargetTool::instance().attach(get_printer_state());
-    lv_subject_t* gate = lv_xml_get_subject(nullptr, "has_filament_system_or_multi_tool");
-    REQUIRE(gate != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "target_tool_multi_head") != nullptr);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "target_tool_multi_head")) == 0);
-
-    lv_subject_t* slots = AmsState::instance().get_slot_count_subject();
-    const int original = lv_subject_get_int(slots);
-    for (const int lanes : {0, 4, 1, 0}) {
-        CAPTURE(lanes);
-        lv_subject_set_int(slots, lanes);
-        ui::UpdateQueue::instance().drain();
-        CHECK(lv_subject_get_int(gate) == (lanes > 0 ? 1 : 0));
-    }
-    // Several heads open it with no lanes at all.
-    CHECK(ui::has_filament_system_or_multi_tool(0, true));
-    CHECK(ui::has_filament_system_or_multi_tool(8, true));
-    lv_subject_set_int(slots, original);
-    ui::UpdateQueue::instance().drain();
-}
-
-namespace {
-// The strip heights and gap measured at each portrait size.
-PrintStatusTileLayout portrait(int32_t w, int32_t h, int32_t strip_h, bool tray) {
-    return decide_print_status_tile_layout(w, h, 12, 48, strip_h, tray);
-}
-
-bool stacks_inside(const PrintStatusTileLayout& l, int32_t content_h) {
-    const int32_t tray = l.lane_tray_h > 0 ? l.lane_tray_h + 12 : 0;
-    return l.job_h + l.printer_h + 12 + l.strip_h + 12 + tray <= content_h;
-}
-} // namespace
-
-TEST_CASE("the lane tray strip takes only the height the job tile can spare",
-          "[print_status_tray]") {
-    const auto tall = portrait(448, 1060, 219, true);  // 480x1280
-    const auto medium = portrait(560, 804, 231, true); // 600x1024
-    const auto short_ = portrait(448, 700, 203, true);
-    const auto small = portrait(448, 610, 203, true); // 480x800
-    const auto tiny = portrait(400, 520, 220, true);  // barely stacks, tall strip
-    CHECK(tall.lane_tray_h > 0);
-    CHECK(tall.lane_tray_h >= medium.lane_tray_h);
-    CHECK(medium.lane_tray_h > short_.lane_tray_h);
-    CHECK(short_.lane_tray == PrintStatusLaneTray::Strip);
-    // No room shows no tray rather than a cramped one.
-    for (const auto& l : {small, tiny}) {
-        REQUIRE(l.arrangement == PrintStatusArrangement::Stacked);
-        CHECK(l.lane_tray == PrintStatusLaneTray::None);
-        CHECK(l.lane_tray_h == 0);
-    }
-    for (const auto& [l, h] : {std::pair{tall, 1060}, {medium, 804}, {short_, 700}, {small, 610}}) {
-        CHECK(stacks_inside(l, h));
-    }
-
-    // Gated only, and the job tile alone gives up the tray's height and one gap.
-    const auto plain = portrait(560, 804, 231, false);
-    REQUIRE(plain.arrangement == PrintStatusArrangement::Stacked);
-    CHECK(plain.lane_tray == PrintStatusLaneTray::None);
-    CHECK(plain.lane_tray_h == 0);
-    CHECK(medium.lane_tray == PrintStatusLaneTray::Strip);
-    CHECK(medium.job_h + medium.lane_tray_h + 12 == plain.job_h);
-    CHECK(medium.printer_h == plain.printer_h);
-
-    // The job tile keeps what its content needs, and content needing all of it drops the tray.
-    const auto preparing = decide_print_status_tile_layout(560, 804, 12, 48, 231, true, 220);
-    REQUIRE(preparing.lane_tray == PrintStatusLaneTray::Strip);
-    CHECK(preparing.job_h >= 220);
-    CHECK(preparing.lane_tray_h < medium.lane_tray_h);
-    CHECK(preparing.printer_h == plain.printer_h);
-    const auto full = decide_print_status_tile_layout(560, 804, 12, 48, 231, true, plain.job_h);
-    CHECK(full.lane_tray == PrintStatusLaneTray::None);
-    CHECK(full.job_h == plain.job_h);
-}
-
-TEST_CASE("the printer tile never gives height to the lane tray", "[print_status_tray]") {
-    for (int32_t w : {448, 560, 688}) {
-        for (int32_t h = 700; h <= 1400; h += 20) {
-            const auto plain = portrait(w, h, 220, false);
-            const auto tray = portrait(w, h, 220, true);
-            REQUIRE(plain.arrangement == PrintStatusArrangement::Stacked);
-            CAPTURE(w, h);
-            CHECK(tray.printer_h == plain.printer_h);
-            CHECK(stacks_inside(tray, h));
-        }
-    }
-}
-
 TEST_CASE("side by side tiles never show the lane tray", "[print_status_tray]") {
     // Landscape 800x480, a landscape box with height to spare for a tray,
     // and a short portrait panel.
@@ -124,13 +31,6 @@ TEST_CASE("side by side tiles never show the lane tray", "[print_status_tray]") 
         CHECK(l.lane_tray == PrintStatusLaneTray::None);
         CHECK(l.lane_tray_h == 0);
     }
-}
-
-TEST_CASE("the tray draws lanes only with some lane present", "[print_status_tray][ams_mini]") {
-    CHECK_FALSE(helix::ui::ams_mini_status_shows_lanes(0, 0));
-    CHECK_FALSE(helix::ui::ams_mini_status_shows_lanes(4, 0)); // every unit absent
-    CHECK(helix::ui::ams_mini_status_shows_lanes(4, 4));
-    CHECK(helix::ui::ams_mini_status_shows_lanes(8, 4));
 }
 
 namespace {

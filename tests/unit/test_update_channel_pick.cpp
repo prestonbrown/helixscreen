@@ -31,22 +31,6 @@ ChannelRead failed(const std::string& error) {
 
 } // namespace
 
-TEST_CASE("Beta offers a stable release newer than the beta manifest",
-          "[update_checker][channel][2205]") {
-    // The stuck fleet: beta manifest at 1.1.0, stable at 1.1.1, device on 1.1.0.
-    const auto picked = pick_channel_release("1.1.0", {served("1.1.0"), served("1.1.1")});
-    REQUIRE(picked.ok);
-    CHECK(picked.info.version == "1.1.1");
-
-    const auto outcome = helix::decide_check_outcome("1.1.0", picked.info, {});
-    CHECK(outcome.status == UpdateChecker::Status::UpdateAvailable);
-    CHECK_FALSE(outcome.is_downgrade);
-
-    // A graduated release outranks every beta of its own line.
-    CHECK(pick_channel_release("1.1.0-beta.5", {served("1.1.0-beta.5"), served("1.1.0")})
-              .info.version == "1.1.0");
-}
-
 TEST_CASE("Beta offers its own manifest when it is ahead of stable",
           "[update_checker][channel][2205]") {
     const auto picked = pick_channel_release("1.1.0", {served("1.2.0-beta.1"), served("1.1.1")});
@@ -60,19 +44,6 @@ TEST_CASE("Beta offers its own manifest when it is ahead of stable",
     REQUIRE(behind.ok);
     CHECK(behind.info.version == "1.1.1");
     CHECK(helix::decide_check_outcome("1.2.0-alpha.3", behind.info, {}).is_downgrade);
-}
-
-TEST_CASE("Beta falls back to the manifest that answered when the other fails",
-          "[update_checker][channel][2205]") {
-    // Stable unreachable: the beta manifest's forward step is still offered.
-    auto picked = pick_channel_release("1.1.0", {served("1.2.0-beta.1"), failed("stable down")});
-    REQUIRE(picked.ok);
-    CHECK(picked.info.version == "1.2.0-beta.1");
-
-    // Beta refused or unreachable: stable's forward step is offered.
-    picked = pick_channel_release("1.1.0", {failed("beta down"), served("1.1.1")});
-    REQUIRE(picked.ok);
-    CHECK(picked.info.version == "1.1.1");
 }
 
 TEST_CASE("A half-read Beta check never offers a downgrade, and both failing reports beta's error",

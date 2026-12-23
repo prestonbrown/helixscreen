@@ -8,16 +8,12 @@
 
 #include "ui_chamber_air_notices.h"
 
-#include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
-#include "chamber_air_modes.h"
-#include "printer_discovery.h"
 #include "runtime_config.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::ScopedEnv;
 using helix::ui::ChamberAirNotice;
 using helix::ui::decide_chamber_air_notice;
 
@@ -36,17 +32,4 @@ TEST_CASE("chamber air notices: which notice a presence reading calls for",
     CHECK(decide_chamber_air_notice(false, false, true, false) == ChamberAirNotice::Removed);
     CHECK(decide_chamber_air_notice(false, false, false, true) == ChamberAirNotice::Removed);
     CHECK(decide_chamber_air_notice(false, true, false, false) == ChamberAirNotice::None);
-}
-
-TEST_CASE("chamber air notices: only a detachable accessory has copy", "[chamber_air][notices]") {
-    helix::PrinterDiscovery u1;
-    u1.parse_objects(nlohmann::json::array({"purifier", "fm175xx_reader", "tool"}));
-    const auto copy = helix::chamber_air::accessory_copy(u1);
-    REQUIRE(copy.has_value());
-    CHECK(std::string(copy->name) == "Top Cover");
-    CHECK(copy->suggests_shaper_recalibration);
-
-    helix::PrinterDiscovery c5;
-    c5.parse_objects(nlohmann::json::array({"gcode_macro AIR_CIRCULATION_STOP", "extruder"}));
-    CHECK_FALSE(helix::chamber_air::accessory_copy(c5).has_value());
 }

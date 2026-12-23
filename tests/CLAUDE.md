@@ -223,8 +223,8 @@ The rules (name the break, independent expectations, setup reaches the branch, d
 inert or real, mutation reading) live in the personal `writing-tests` skill. What is
 specific here:
 
-- **Pure-function exemplar:** `include/overlay_class.h` + `tests/unit/test_overlay_width_class.cpp`
-  for the rule without LVGL, `test_overlay_width_push.cpp` for the wiring.
+- **Pure-function exemplar:** `include/grid_layout.h` + `tests/unit/test_grid_layout.cpp`
+  for the rule without LVGL.
 - **Stand-ins:** `mk/tests.mk` filters a few objects out of the test link (`TEST_APP_OBJS`)
   and `tests/ui_test_utils.cpp` stands in for them. `scripts/check_test_mirrors.py` flags a
   stand-in that branches as `stub-logic` against the `MIRROR_MAX` ratchet

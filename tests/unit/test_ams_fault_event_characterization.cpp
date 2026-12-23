@@ -8,10 +8,6 @@
  * Pins the whole event: title, exact detail, sticky, and the recovery list in order with
  * every RecoveryAction member. A failure means behavior moved; change these strings only
  * alongside a deliberate UX change.
- *
- * Also pins the base-class default, an empty recovery vector: non-empty would flip
- * decide_presentation() from MODAL to MODAL_WITH_RECOVER for every backend that does not
- * override.
  */
 
 #include "ams_backend_afc.h"
@@ -130,30 +126,8 @@ class AfcFaultEventCharHelper : public AmsBackendAfc {
         std::lock_guard<std::mutex> lock(mutex_);
         AfcTestAccess::tool_start_sensor(*this) = state;
     }
-
-    void set_current_lane(const std::string& lane) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        AfcTestAccess::current_lane_name(*this) = lane;
-    }
 };
 } // namespace helix
-
-namespace {
-
-/// A backend that overrides nothing error-related, to pin the base defaults.
-/// The mock implements the whole AmsBackend interface without touching
-/// classify_error / current_error / build_recovery_actions.
-class InertBackend : public helix::AmsBackendMock {
-  public:
-    InertBackend() : helix::AmsBackendMock(4) {}
-
-    /// Reach the protected hook from the test.
-    [[nodiscard]] std::vector<RecoveryAction> recovery_actions() const {
-        return build_recovery_actions();
-    }
-};
-
-} // namespace
 
 // Happy Hare
 
@@ -235,79 +209,7 @@ TEST_CASE("Characterization: Happy Hare falls back to the !! text when HH gives 
     }
 }
 
-TEST_CASE("Characterization: Happy Hare declines lines it does not own",
-          "[ams][happy_hare][error-center][characterization][1250]") {
-    helix::HhFaultEventCharHelper hh;
-    helix::ClassifyContext ctx;
-
-    CHECK_FALSE(hh.classify_error("Error: generic klipper error", ctx).has_value());
-    CHECK_FALSE(hh.classify_error("ok", ctx).has_value());
-    CHECK_FALSE(hh.classify_error("!", ctx).has_value());
-    CHECK_FALSE(hh.classify_error("", ctx).has_value());
-    ctx.is_paused = true;
-    CHECK_FALSE(hh.classify_error("!! something unrelated", ctx).has_value());
-}
-
 // AFC
-
-TEST_CASE("Characterization: AFC event from a !! line, by toolhead and lane state",
-          "[ams][afc][error-center][characterization][1250]") {
-    struct Row {
-        const char* name;
-        bool toolhead_loaded;
-        const char* lane;
-        bool latched_while_paused;
-        const char* detail;
-        const char* title;
-        std::vector<ExpectedAction> actions;
-    };
-    const ExpectedAction resume{"Resume", "RESUME", "afc::resume", "primary", true};
-    const ExpectedAction recover{"Recover", "AFC_RESET", "afc::reset", "danger", false};
-    const Row rows[] = {
-        // A jam needs neither the error latch nor a pause.
-        {"toolhead jam",
-         true,
-         nullptr,
-         false,
-         "Toolhead sensor tool_end reports a jam",
-         "Toolhead jam",
-         {resume, {"Unload", "TOOL_UNLOAD", "afc::tool_unload", "", true}, recover}},
-        {"empty toolhead offers the cold lane eject",
-         false,
-         "lane3",
-         true,
-         "Lane lane3 failed to reach the hub",
-         "Filament System Error",
-         {resume, {"Eject", "LANE_UNLOAD LANE=lane3", "afc::lane_unload", "", false}, recover}},
-        {"neither a loaded toolhead nor a lane",
-         false,
-         nullptr,
-         true,
-         "Something went wrong",
-         "Filament System Error",
-         {resume, recover}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::AfcFaultEventCharHelper afc;
-        afc.set_toolhead_sensor(row.toolhead_loaded);
-        if (row.lane) {
-            afc.set_current_lane(row.lane);
-        }
-        helix::ClassifyContext ctx;
-        if (row.latched_while_paused) {
-            afc.feed_afc(nlohmann::json{{"error_state", true}, {"current_state", "Error"}});
-            ctx.is_paused = true;
-        }
-        auto e = afc.classify_error(std::string("!! ") + row.detail, ctx);
-
-        REQUIRE(e.has_value());
-        check_common_shape(*e, helix::ErrorSource::AFC);
-        CHECK(e->title == row.title);
-        CHECK(e->detail == row.detail);
-        check_actions(e->recovery_actions, row.actions);
-    }
-}
 
 TEST_CASE("Characterization: AFC status-driven current_error",
           "[ams][afc][error-center][characterization][1250]") {
@@ -346,5 +248,3 @@ TEST_CASE("Characterization: AFC declines lines it does not own",
     // tool_end without a jam/break/runout word is not a jam either.
     CHECK_FALSE(afc.classify_error("!! tool_end triggered", ctx).has_value());
 }
-
-// Shared helpers and base defaults

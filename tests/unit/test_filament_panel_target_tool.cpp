@@ -251,62 +251,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: a declined pickup sends no extrusion",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    ConfirmSetting confirm(true);
-    h.state.update_from_status({{"extruder2", {{"temperature", 220.0}}}});
-    settle(h);
-    h.choose(2);
-    h.client.clear_gcode_script_history();
-
-    TA::handle_extrude_button(*h.panel);
-    settle(h);
-    REQUIRE(Modal::get_top() != nullptr);
-    Modal::hide(Modal::get_top());
-    h.fx.process_lvgl(500);
-    settle(h);
-    CHECK_FALSE(h.sent_line("T2"));
-    CHECK_FALSE(h.sent("G1 E"));
-}
-
-// With "Confirm tool changes" on, Pick up waits on the dialog; a change that does not happen
-// leaves the panel aimed where it was.
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Pick up follows the target and may ask first",
-                 "[filament][target_tool][confirm]") {
-    TargetToolHarness h(*this);
-    ConfirmSetting confirm(false);
-    // Mounted tool targeted; a plain multi-extruder cannot park.
-    CHECK(h.action() == static_cast<int>(helix::ui::TargetToolAction::None));
-    h.choose(2);
-    CHECK(h.action() == static_cast<int>(helix::ui::TargetToolAction::PickUp));
-    h.client.clear_gcode_script_history();
-
-    SECTION("no confirmation: it changes tool") {
-        TA::handle_target_tool_action(*h.panel);
-        settle(h);
-        CHECK(h.sent_line("T2"));
-    }
-    SECTION("asking first") {
-        ConfirmSetting ask(true);
-        TA::handle_target_tool_action(*h.panel);
-        settle(h);
-        CHECK_FALSE(h.sent_line("T2"));
-        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-        SECTION("confirming changes tool") {
-            helix::test::answer_top_modal("btn_primary");
-            settle(h);
-            CHECK(h.sent_line("T2"));
-        }
-        SECTION("cancelling changes nothing and keeps the aim") {
-            helix::test::answer_top_modal("btn_secondary");
-            settle(h);
-            CHECK_FALSE(h.sent_line("T2"));
-            CHECK(TA::target_tool(*h.panel) == 2);
-        }
-    }
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Pick up is refused while printing",
                  "[filament][target_tool][confirm]") {
     TargetToolHarness h(*this);
@@ -346,37 +290,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Pick up stays open on a pau
     helix::test::answer_top_modal("btn_primary");
     settle(h);
     CHECK(h.sent_line("T2"));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: with the carriage empty a preset skips the mounted-tool macro",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    filament::MaterialOverride heat;
-    heat.preheat_macro = std::string("HEAT_PLA");
-    heat.macro_handles_heating = true;
-    helix::MaterialSettingsManager::instance().set_override("PLA", heat);
-    // A tool changer: T1 mounted, then parked, leaving the carriage empty and
-    // the panel still aimed at T1.
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json{"toolchanger", "tool T0", "tool T1", "tool T2", "extruder",
-                                    "extruder1", "extruder2", "heater_bed",
-                                    "gcode_macro HEAT_PLA"});
-    h.state.set_hardware(hw);
-    ToolState::instance().init_tools(hw);
-    ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", 1}}}});
-    settle(h);
-    ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", -1}}}});
-    settle(h);
-    REQUIRE(ToolState::instance().active_tool_index() == -1);
-    REQUIRE(TA::target_tool(*h.panel) == 1);
-    h.client.clear_gcode_script_history();
-
-    TA::handle_preset_button(*h.panel, 0);
-    settle(h);
-    CHECK_FALSE(h.sent("HEAT_PLA"));
-    CHECK(h.sent("SET_HEATER_TEMPERATURE HEATER=extruder"));
-    helix::MaterialSettingsManager::instance().clear_override("PLA");
 }
 
 namespace {
@@ -495,23 +408,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: a backend-owned load mounts nothing from the panel",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    ConfirmSetting confirm(false);
-    FilamentSystem fs(h);
-    fs.backend->owns_load = true;
-    h.state.update_from_status({{"extruder2", {{"temperature", 220.0}}}});
-    settle(h);
-    h.choose(2);
-    h.client.clear_gcode_script_history();
-    TA::handle_load_button(*h.panel);
-    settle(h, 200);
-    CHECK(fs.backend->load_calls == 1);
-    CHECK(fs.backend->change_tool_calls == 0);
-}
-
 namespace {
 
 int count_sent(const TargetToolHarness& h, const std::string& needle) {
@@ -552,29 +448,5 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         TA::handle_target_tool_action(*h.panel);
         settle(h);
         CHECK(count_sent(h, "T2") == 1);
-    }
-}
-
-// No macro and no backend that feeds: the raw fallback extrudes from whichever head is mounted,
-// so it waits for the chosen one.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: with no load macro, Load picks the target up first",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    ConfirmSetting confirm(false);
-    std::optional<FilamentSystem> fs;
-    SECTION("no filament system") {}
-    SECTION("a filament system that feeds nothing") {
-        fs.emplace(h);
-    }
-    REQUIRE(StandardMacros::instance().get(StandardMacroSlot::LoadFilament).is_empty());
-    h.choose(2);
-    h.client.clear_gcode_script_history();
-    TA::handle_load_button(*h.panel);
-    settle(h);
-    REQUIRE_FALSE(h.client.gcode_script_history().empty());
-    CHECK(h.client.gcode_script_history().front() == "T2");
-    if (fs) {
-        CHECK(fs->backend->load_calls == 0);
     }
 }

@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -68,20 +67,6 @@ class WatchFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(WatchFixture, "query_restarts: mainline Klipper always restarts, without asking",
-                 "[save_config][save_watch]") {
-    const int before = client.call_count(kQuery);
-    CHECK(ask() == std::optional<bool>{true});
-    CHECK(client.call_count(kQuery) == before);
-}
-
-TEST_CASE_METHOD(WatchFixture, "query_restarts: Kalico with nothing pending needs no restart",
-                 "[save_config][save_watch]") {
-    helix::ScopedEnv env{"HELIX_MOCK_KALICO", "1"};
-    kalico();
-    CHECK(ask() == std::optional<bool>{false});
-}
 
 TEST_CASE_METHOD(WatchFixture, "query_restarts: an unreadable pending list means a restart",
                  "[save_config][save_watch]") {

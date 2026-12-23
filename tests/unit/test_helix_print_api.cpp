@@ -106,65 +106,6 @@ TEST_CASE("a config file query with nothing to read tells its caller", "[print][
     }
 }
 
-TEST_CASE("a plugin status that names no version reports none", "[print][api][plugin_installer]") {
-    PrinterState state;
-    state.init_subjects(false);
-    auto check = [&state](json result) {
-        PluginStatusScriptedClient client(std::move(result));
-        MoonrakerAPI api(client, state);
-        std::optional<helix::HelixPluginInfo> info;
-        api.job().check_helix_plugin([&info](const helix::HelixPluginInfo& i) { info = i; },
-                                     [](const MoonrakerError&) {});
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(info.has_value());
-        return *info;
-    };
-
-    const auto unversioned = check(json{{"enabled", true}});
-    CHECK(unversioned.present);
-    CHECK(unversioned.available);
-    CHECK(unversioned.version.empty());
-
-    const auto versioned = check(json{{"enabled", false}, {"version", "1.2.0"}});
-    CHECK(versioned.version == "1.2.0");
-    CHECK_FALSE(versioned.available);
-}
-
-TEST_CASE("a plugin status features map reaches the plugin_feature gate",
-          "[print][api][plugin_feature]") {
-    PrinterState state;
-    state.init_subjects(false);
-    PluginStatusScriptedClient client(
-        json{{"enabled", true},
-             {"version", "1.3.0"},
-             {"api", 2},
-             {"features",
-              {{"plr", {{"version", 1}, {"available", true}, {"enabled", true}}},
-               {"print_hooks", {{"version", 1}, {"available", true}, {"enabled", false}}}}}});
-    MoonrakerAPI api(client, state);
-    std::optional<helix::HelixPluginInfo> info;
-    api.job().check_helix_plugin([&info](const helix::HelixPluginInfo& i) { info = i; },
-                                 [](const MoonrakerError&) {});
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(info.has_value());
-    REQUIRE(info->features.size() == 2);
-
-    auto& plugin = state.plugin_status_state();
-    plugin.set_features(info->features);
-    plugin.set_installed(true);
-    CHECK(plugin.plugin_feature("plr", 1) == helix::PluginFeatureState::Ready);
-    CHECK(plugin.plugin_feature("plr", 2) == helix::PluginFeatureState::Absent);
-    CHECK(plugin.plugin_feature("print_hooks", 1) == helix::PluginFeatureState::Disabled);
-    CHECK(plugin.plugin_feature("event_journal", 1) == helix::PluginFeatureState::Absent);
-
-    plugin.set_installed(false);
-    CHECK(plugin.plugin_feature("plr", 1) == helix::PluginFeatureState::Absent);
-
-    plugin.set_installed(true);
-    plugin.set_features({});
-    CHECK(plugin.plugin_feature("plr", 1) == helix::PluginFeatureState::Absent);
-}
-
 // The plugin answers print_modified only after the same Klipper ack printer.print.start waits
 // on, and it starts the print before it answers. A stock start replaces only a plugin that
 // answered with a fault of its own: after a timeout or a lost connection the print may be

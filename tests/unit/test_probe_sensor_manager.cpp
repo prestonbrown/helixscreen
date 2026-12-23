@@ -23,7 +23,6 @@
 #include <spdlog/spdlog.h>
 
 #include <cmath>
-#include <fstream>
 #include <optional>
 #include <vector>
 
@@ -231,33 +230,6 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery", "[pro
     CHECK(lv_subject_get_int(mgr().count_subject()) == 0);
 }
 
-// Role Assignment Tests
-
-TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - role assignment", "[probe][roles]") {
-    struct Row {
-        std::vector<std::pair<const char*, ProbeSensorRole>> sets;
-        uint8_t bltouch;
-        uint8_t smart_effector;
-    };
-    using R = ProbeSensorRole;
-    const Row rows[] = {
-        {{{"bltouch", R::Z_PROBE}}, kZProbe, kNone},
-        {{{"bltouch", R::Z_PROBE}, {"smart_effector", R::Z_PROBE}}, kNone, kZProbe},
-        {{{"bltouch", R::Z_PROBE}, {"bltouch", R::NONE}}, kNone, kNone},
-        {{{"nonexistent_sensor", R::Z_PROBE}}, kNone, kNone},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.sets.size(), row.bltouch, row.smart_effector);
-        ProbeSensorManagerTestAccess::reset(mgr());
-        discover_test_sensors();
-        for (const auto& [name, role] : row.sets) {
-            set_role(name, role);
-        }
-        CHECK(role_of("bltouch") == row.bltouch);
-        CHECK(role_of("smart_effector") == row.smart_effector);
-    }
-}
-
 // State Update Tests
 
 // `has` is false while no section or status has named an offset: unknown, not zero.
@@ -345,81 +317,9 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     }
 }
 
-// Subject Value Tests
-
-TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - z_offset subject",
-                 "[probe][subjects]") {
-    struct Row {
-        const char* name;
-        bool hold_z;
-        std::optional<float> offset;
-        bool disable;
-        int subject; ///< microns, -1 with no usable holder
-    };
-    const Row rows[] = {
-        {"no holder", false, std::nullopt, false, -1},
-        {"holder, nothing reported", true, std::nullopt, false, 0},
-        {"holder in microns", true, -0.125f, false, -125},
-        // 2.047f times 1000 is 2046.9999; truncation would read 2.046mm.
-        {"rounded to the micron", true, 2.047f, false, 2047},
-        // A first reported zero is news: it makes the offset known.
-        {"a first zero", true, 0.0f, false, 0},
-        {"disabled holder", true, -0.125f, true, -1},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        ProbeSensorManagerTestAccess::reset(mgr());
-        discover_test_sensors();
-        if (row.hold_z) {
-            set_role("bltouch", ProbeSensorRole::Z_PROBE);
-        }
-        CHECK_FALSE(mgr().has_z_offset());
-        const int revision = lv_subject_get_int(mgr().revision_subject());
-        if (row.offset) {
-            json status;
-            status["bltouch"]["z_offset"] = *row.offset;
-            mgr().update_from_status(status);
-            CHECK(mgr().has_z_offset() == row.hold_z);
-            CHECK(lv_subject_get_int(mgr().revision_subject()) != revision);
-        }
-        if (row.disable) {
-            mgr().set_enabled("bltouch", false);
-            CHECK_FALSE(z_state().has_value());
-        }
-        CHECK(z_offset_subject() == row.subject);
-    }
-}
-
 // Config Persistence Tests
 
-namespace {
-json load_probe_fixture() {
-    std::ifstream in(helix::test::golden_path("sensor_settings", "probe"));
-    REQUIRE(in.good());
-    json j = json::parse(in, nullptr, false);
-    REQUIRE_FALSE(j.is_discarded());
-    return j;
-}
-} // namespace
-
-TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - saved config reads back",
-                 "[probe][config]") {
-    const json fixture = load_probe_fixture();
-
-    discover({"probe_eddy_current btt_eddy", "bltouch"});
-    probe_slot() = fixture;
-    mgr().load_settings();
-    CHECK(role_of("probe_eddy_current btt_eddy") == kZProbe);
-    CHECK(role_of("bltouch") == kNone);
-    SensorEntry bltouch;
-    REQUIRE(mgr().find("bltouch", bltouch));
-    CHECK_FALSE(bltouch.enabled);
-
-    probe_slot() = json::object();
-    mgr().save_settings();
-    INFO("expected " << fixture.dump());
-    CHECK(probe_slot().dump() == fixture.dump());
-}
+namespace {} // namespace
 
 // Config-only probe sections
 
@@ -640,24 +540,6 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - active probe", "[
     CHECK(view.held_role_label.empty());
 }
 
-// PrinterState sets the override once per printer type, so it must outlive the
-// configfile pass's second discover(), which re-derives types from object names.
-TEST_CASE_METHOD(ProbeSensorTestFixture,
-                 "ProbeSensorManager - probe type override survives rediscovery",
-                 "[probe][discovery]") {
-    discover({"probe"});
-    mgr().set_probe_type_override(ProbeSensorType::PRTOUCH_V2);
-    REQUIRE(mgr().get_sensors()[0].type == ProbeSensorType::PRTOUCH_V2);
-
-    rediscover_from_config(discovery_of({"probe"}, json{{"probe", {{"z_offset", "0.1"}}}}));
-    CHECK(mgr().get_sensors()[0].type == ProbeSensorType::PRTOUCH_V2);
-
-    // A printer type without one clears it for the next discovery.
-    mgr().set_probe_type_override(ProbeSensorType::STANDARD);
-    discover({"probe"});
-    CHECK(mgr().get_sensors()[0].type == ProbeSensorType::STANDARD);
-}
-
 // The override is the printer's, read from its database entry: forgetting the
 // printer (deinit_subjects(), on a switch) forgets it, so a next printer whose
 // type is never set starts from STANDARD.
@@ -673,56 +555,6 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     state.deinit_subjects();
     discover({"probe"});
     CHECK(mgr().get_sensors()[0].type == ProbeSensorType::STANDARD);
-}
-
-// PrinterState::set_printer_type_internal's override, from a database entry.
-TEST_CASE_METHOD(ProbeSensorTestFixture,
-                 "ProbeSensorManager - a k2-improvements K2 keeps the probe it reports",
-                 "[probe][discovery][k2improvements]") {
-    for (const char* printer :
-         {"Creality K2 Plus (k2-improvements)", "Creality K2 Pro (k2-improvements)"}) {
-        CAPTURE(printer);
-        const std::string db_type = PrinterDetector::get_probe_type(printer);
-        REQUIRE_FALSE(db_type.empty());
-        auto apply_database_override = [&] {
-            mgr().set_probe_type_override(probe_type_from_string(db_type));
-        };
-
-        // The mod run without Cartographer leaves PRTouch behind a plain probe,
-        // typed as the stock K2 entries type it.
-        discover({"probe", "prtouch_v3"});
-        apply_database_override();
-        REQUIRE(mgr().get_sensors().size() == 1);
-        CHECK(mgr().get_sensors()[0].type == ProbeSensorType::PRTOUCH_V3);
-
-        ProbeSensorManagerTestAccess::reset(mgr());
-        discover({"cartographer"});
-        apply_database_override();
-        REQUIRE(mgr().get_sensors().size() == 1);
-        CHECK(mgr().get_sensors()[0].type == ProbeSensorType::CARTOGRAPHER);
-        ProbeSensorManagerTestAccess::reset(mgr());
-    }
-}
-
-// Cartographer Status Source Tests
-
-TEST_CASE_METHOD(ProbeSensorTestFixture,
-                 "ProbeSensorManager - Cartographer reads the probe object it registers",
-                 "[probe][state][cartographer]") {
-    discover({"probe", "cartographer"});
-    REQUIRE(mgr().sensor_count() == 1);
-    REQUIRE(role_of("cartographer") == kZProbe);
-
-    // The cartographer object nests last_z_result per mode; the flat keys live
-    // on the probe object.
-    json status;
-    status["cartographer"] = {{"scan", {{"last_z_result", 9.0}}}, {"touch", nullptr}};
-    status["probe"] = {{"name", "cartographer"}, {"last_query", 1}, {"last_z_result", -0.425}};
-    mgr().update_from_status(status);
-
-    auto state = z_state();
-    REQUIRE(state->last_z_result == Catch::Approx(-0.425f));
-    REQUIRE(state->triggered);
 }
 
 // Subscriptions

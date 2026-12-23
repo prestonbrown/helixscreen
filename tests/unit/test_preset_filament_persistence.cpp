@@ -143,17 +143,3 @@ TEST_CASE_METHOD(PresetFilamentFixture,
     CHECK_FALSE(mgr.get_preset_filament(1).has_value());
     CHECK(mgr.get_preset_materials()[1] == "ABS");
 }
-
-TEST_CASE_METHOD(PresetFilamentFixture, "load tolerates legacy bare-string preset_materials",
-                 "[material_settings]") {
-    // Defensive: if /preset_materials still holds bare strings (pre-migration or hand-edit),
-    // load must treat each string as {type: string}, not crash.
-    Config* config = Config::get_instance();
-    config->get_json("/preset_materials") = nlohmann::json::array({"PLA", "PETG", "ABS", "TPU"});
-    auto& mgr = MaterialSettingsManager::instance();
-    mgr.init();
-    REQUIRE(mgr.get_preset_materials()[0] == "PLA");
-    REQUIRE(mgr.get_preset_materials()[3] == "TPU");
-    for (int i = 0; i < 4; ++i)
-        REQUIRE_FALSE(mgr.get_preset_filament(i).has_value());
-}

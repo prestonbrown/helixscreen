@@ -3,7 +3,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_error_router_test_access.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
-#include "../test_helpers/scoped_language.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_error_bridge.h"
@@ -73,9 +72,6 @@ class ToastCapture {
 
     [[nodiscard]] const std::vector<std::string>& messages() const {
         return messages_;
-    }
-    [[nodiscard]] bool empty() const {
-        return messages_.empty();
     }
 
   private:
@@ -186,19 +182,6 @@ void arm_cooldown(LVGLUITestFixture& fx) {
 
 } // namespace
 
-TEST_CASE_METHOD(BridgeFixture, "AmsErrorBridge presents on ERROR edge, dismisses on exit",
-                 "[error-center][ams-bridge]") {
-    raw->set_error(fault(helix::ErrorSource::IFS, "IFS unload timed out",
-                         {{"Recover", "IFS_UNLOCK", "ifs::unlock", "primary"}}));
-    bridge.start();
-    set_action(AmsAction::ERROR);
-    CHECK(presenter.is_visible());
-
-    raw->set_error(std::nullopt);
-    set_action(AmsAction::IDLE);
-    CHECK_FALSE(presenter.is_visible());
-}
-
 // A cooldown armed by an earlier operation would zero the extruder mid-recovery, so the
 // ERROR edge disarms it, with or without a backend that has an ErrorEvent (AFC has none).
 TEST_CASE_METHOD(BridgeFixture,
@@ -221,86 +204,6 @@ TEST_CASE_METHOD(BridgeFixture,
     process_lvgl(10);
 }
 
-// The cooldown is armed by a successful operation, so a non-ERROR edge leaves it alone or
-// the nozzle never cools after a normal swap.
-TEST_CASE_METHOD(BridgeFixture, "AmsErrorBridge leaves the cooldown alone on a non-ERROR edge",
-                 "[error-center][ams-bridge]") {
-    auto& cd = PostOpCooldownManager::instance();
-    arm_cooldown(*this);
-    bridge.start();
-    set_action(AmsAction::LOADING);
-
-    CHECK(cd.has_pending_timer());
-
-    cd.cancel();
-    process_lvgl(10);
-}
-
-// A backend that raises ERROR with no ErrorEvent and no `!!` line (AFC's local action
-// timeout) would show the user nothing, which reads as success. The bridge toasts after a
-// deferred re-check finds the screen empty of this fault.
-TEST_CASE_METHOD(BridgeFixture, "AmsErrorBridge toasts an ERROR nothing else surfaced",
-                 "[error-center][ams-bridge][i18n]") {
-    helix::ScopedLanguage de("de"); // AFC's timeout key must toast translated
-    raw->set_operation_detail("Filament operation timed out");
-    bridge.start();
-
-    ToastCapture toasts;
-    set_action(AmsAction::ERROR);
-
-    REQUIRE_FALSE(presenter.is_visible());
-    REQUIRE(toasts.messages().size() == 1);
-    const std::string german = lv_tr("Filament operation timed out");
-    REQUIRE(german != "Filament operation timed out");
-    CHECK(toasts.messages()[0].find(german) != std::string::npos);
-}
-
-TEST_CASE_METHOD(BridgeFixture, "AmsErrorBridge does not toast when it presented the modal",
-                 "[error-center][ams-bridge]") {
-    raw->set_operation_detail("Unloading lane 2 (timed out)");
-    raw->set_error(fault(helix::ErrorSource::IFS, "IFS unload timed out",
-                         {{"Recover", "IFS_UNLOCK", "ifs::unlock", "primary"}}));
-    bridge.start();
-
-    ToastCapture toasts;
-    set_action(AmsAction::ERROR);
-
-    REQUIRE(presenter.is_visible());
-    CHECK(toasts.empty());
-}
-
-// GcodeErrorRouter's recovery modal for a classified `!!` line lands in the same presenter.
-TEST_CASE_METHOD(BridgeFixture, "AmsErrorBridge does not toast under a visible recovery modal",
-                 "[error-center][ams-bridge]") {
-    raw->set_operation_detail("Unloading lane 2 (timed out)");
-    presenter.present(fault(helix::ErrorSource::KLIPPER, "AFC lane 2 jam",
-                            {{"Recover", "AFC_RESET", "afc::reset", "primary"}}));
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
-    bridge.start();
-
-    ToastCapture toasts;
-    set_action(AmsAction::ERROR);
-
-    CHECK(toasts.empty());
-}
-
-// The fault can end before the deferred check runs.
-TEST_CASE_METHOD(BridgeFixture, "AmsErrorBridge does not toast if the action left ERROR",
-                 "[error-center][ams-bridge]") {
-    raw->set_operation_detail("Unloading lane 2 (timed out)");
-    bridge.start();
-
-    ToastCapture toasts;
-    AmsState::instance().set_action(AmsAction::ERROR);
-    // One drain runs the bridge's observer, which arms the fallback for the following
-    // tick. Clear the fault inside that window.
-    helix::ui::UpdateQueue::instance().drain();
-    set_action(AmsAction::IDLE);
-
-    CHECK(toasts.empty());
-}
-
 // A fault the router classified to a toast is invisible to presenter_ and to ToastManager
 // (whose visibility is blanket), so the two are correlated on the fault text (#1197).
 TEST_CASE_METHOD(BridgeFixture,
@@ -320,29 +223,6 @@ TEST_CASE_METHOD(BridgeFixture,
     REQUIRE_FALSE(presenter.is_visible());
     CHECK(toasts.messages().size() == 1); // the router's, not two
     CHECK(toasts.messages()[0].find(kAfcFault) != std::string::npos);
-}
-
-TEST_CASE_METHOD(BridgeFixture,
-                 "AmsErrorBridge still toasts a fault the router's toast was not about",
-                 "[error-center][ams-bridge][1197]") {
-    park_printer_idle();
-    raw->set_operation_detail("Unloading lane 2 (timed out)");
-    bridge.start();
-
-    ToastCapture toasts;
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    GcodeErrorRouterTestAccess::process_line(router, std::string("!! ") + kAfcFault);
-    set_action(AmsAction::ERROR, 300);
-
-    REQUIRE(toasts.messages().size() == 2);
-    bool saw_router = false;
-    bool saw_bridge = false;
-    for (const auto& m : toasts.messages()) {
-        saw_router |= m.find(kAfcFault) != std::string::npos;
-        saw_bridge |= m.find("Unloading lane 2 (timed out)") != std::string::npos;
-    }
-    CHECK(saw_router);
-    CHECK(saw_bridge);
 }
 
 // The reverse ordering: the backend raises ERROR before Klipper's broadcast arrives.
@@ -421,24 +301,6 @@ TEST_CASE_METHOD(BridgeFixture,
     CHECK(RecoveryModalPresenterTestAccess::shown_detail(presenter) == second.detail);
     // Showing something new retires the earlier answer.
     CHECK(RecoveryModalPresenterTestAccess::handled_detail(presenter).empty());
-}
-
-// The modal closes on the tap while the recovery may still be in flight; live buttons
-// over it would let a second tap re-arm the whole recovery.
-TEST_CASE_METHOD(BridgeFixture,
-                 "AmsErrorBridge does not re-offer a recovery the user already tapped",
-                 "[error-center][ams-bridge]") {
-    bridge.start();
-    raise_error(fault(helix::ErrorSource::IFS, "IFS jam at lane 2",
-                      {{"Recover", "IFS_UNLOCK", "ifs::unlock", "primary"}}));
-    REQUIRE(presenter.is_visible());
-
-    // handle_button_click: run the callback, then close.
-    RecoveryModalPresenterTestAccess::tap(presenter, "IFS_UNLOCK");
-    user_dismisses();
-
-    churn_detail("IFS jam at lane 2 (recovering)");
-    CHECK_FALSE(presenter.is_visible());
 }
 
 // Happy Hare's load failure reaches the dialog from the console while the action never

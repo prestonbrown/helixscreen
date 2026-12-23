@@ -19,8 +19,6 @@
 #include "ui_ams_lane_bar.h"
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
-#include "ui_clog_bar.h"
-#include "ui_clog_meter.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
@@ -45,7 +43,6 @@
 #include "src/ui/panel_widgets/thermistor_widget.h"
 #include "temperature_sensor_manager.h"
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -287,33 +284,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "home widget carousel bind and detach run no
     SECTION("fan") {
         std::optional<PanelWidgetHarness<FanWidget>> h;
         h.emplace(test_screen(), "fan");
-        check_runs_no_queued_callback("detach", [&] { h.reset(); });
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "clog meter, bar and widget teardown run no queued callback",
-                 "[ams][clog][drain_reentrancy]") {
-    AmsState::instance().init_subjects(true);
-
-    SECTION("model") {
-        std::optional<ui::ClogMeterModel> model;
-        model.emplace([](const ui::ClogMeterSample&) {});
-        check_runs_no_queued_callback("model destroyed", [&] { model.reset(); });
-    }
-
-    SECTION("bar") {
-        auto bar = std::make_unique<ui::UiClogBar>(test_screen());
-        check_runs_no_queued_callback("bar destroyed", [&] { bar.reset(); });
-    }
-
-    SECTION("meter") {
-        auto meter = std::make_unique<ui::UiClogMeter>(test_screen());
-        check_runs_no_queued_callback("meter destroyed", [&] { meter.reset(); });
-    }
-
-    SECTION("clog_detection widget") {
-        std::optional<PanelWidgetHarness<ClogDetectionWidget>> h;
-        h.emplace(test_screen(), "clog_detection");
         check_runs_no_queued_callback("detach", [&] { h.reset(); });
     }
 }

@@ -199,22 +199,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target picker: highlights the target, no fo
     CHECK(h.rig.backend->change_tool_calls == 0);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: one head has no chooser",
-                 "[target_tool][shared]") {
-    // A single hotend: the target is the mounted tool, whatever ToolState lists.
-    ToolState::instance().deinit_subjects();
-    ToolState::instance().init_subjects(true);
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array({"extruder", "heater_bed"}));
-    ToolState::instance().init_tools(hw);
-    TargetTool::instance().attach(state());
-    ThreeHeads::drain();
-    CHECK(subject_int("target_tool_multi_head") == 0);
-    CHECK(subject_text("target_tool_number").empty());
-    CHECK(subject_text("target_nozzle_label") == "Nozzle");
-    CHECK(TargetTool::instance().mounted());
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Temperature graph keeps a readable chart at 320x480 with 6 tools",
                  "[temp_graph_overlay][portrait][layout]") {

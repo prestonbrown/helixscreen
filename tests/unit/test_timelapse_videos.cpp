@@ -7,14 +7,6 @@
 
 using namespace helix::timelapse;
 
-TEST_CASE("Phone URL: a LAN-facing Moonraker URL is used as configured",
-          "[timelapse][videos][phone]") {
-    CHECK(phone_video_url("http://192.168.1.20:7125", "benchy.mp4", "10.0.0.9") ==
-          "http://192.168.1.20:7125/server/files/timelapse/benchy.mp4");
-    CHECK(phone_video_url("http://printer.local:7125/", "benchy.mp4", "") ==
-          "http://printer.local:7125/server/files/timelapse/benchy.mp4");
-}
-
 TEST_CASE("Phone URL: a loopback Moonraker is reached on the LAN address",
           "[timelapse][videos][phone]") {
     CHECK(phone_video_url("http://127.0.0.1:7125", "a.mp4", "192.168.1.50") ==

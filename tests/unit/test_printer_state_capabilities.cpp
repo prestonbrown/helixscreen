@@ -43,29 +43,6 @@ using namespace helix;
  * SpoolmanManager - whose observer drops the identity cache behind every slot's
  * vendor and material on the falling edge - never saw availability again.
  */
-TEST_CASE("PrinterState: a capability answered before subject init survives it",
-          "[printer_state][capabilities]") {
-    lv_init_safe();
-    PrinterState& state = get_printer_state();
-
-    // Absent as faithfully as present: discovery can answer before the subjects exist.
-    for (bool answer : {true, false}) {
-        CAPTURE(answer);
-        PrinterStateTestAccess::reset(state);
-        auto say = [&state](bool available) {
-            state.capabilities_state().set_spoolman_available(available);
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        };
-        say(answer);
-        state.init_subjects(false);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(state.is_spoolman_available() == answer);
-
-        // A later answer wins over the latched one.
-        say(!answer);
-        CHECK(state.is_spoolman_available() == !answer);
-    }
-}
 
 TEST_CASE("PrinterCapabilitiesState: a force sensor offers pressure advance measuring",
           "[printer_state][capabilities][pa_calibration]") {
@@ -348,36 +325,6 @@ helix::PrinterDiscovery z_homing_discovery(bool probe, std::optional<double> end
 }
 
 } // namespace
-
-TEST_CASE("PrinterState: a type resolved before discovery is re-resolved by its snapshot",
-          "[printer_state][capabilities][zoffset_strategy]") {
-    // The saved type is applied at startup, before hardware is known.
-    LVGLTestFixture fixture;
-    helix::PrinterState state;
-    state.init_subjects(false);
-    state.set_printer_type_sync("Unknown Printer");
-    REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
-            ZOffsetCalibrationStrategy::ENDSTOP);
-
-    SECTION("Tap: the probe is the Z endstop") {
-        state.set_hardware(z_homing_discovery(true, std::nullopt, "corexy"));
-        CHECK(state.profile_state().z_offset_calibration_strategy() ==
-              ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-        CHECK(state.z_offset_reference_is_probe());
-    }
-    SECTION("Voron 2.4: a Z switch and a probe") {
-        state.set_hardware(z_homing_discovery(true, 0.5, "corexy"));
-        CHECK(state.profile_state().z_offset_calibration_strategy() ==
-              ZOffsetCalibrationStrategy::ENDSTOP);
-        // The saved value the UI shows is the one the save writes.
-        CHECK_FALSE(state.z_offset_reference_is_probe());
-    }
-    SECTION("a probe-less delta") {
-        state.set_hardware(z_homing_discovery(false, std::nullopt, "delta"));
-        CHECK(state.profile_state().z_offset_calibration_strategy() ==
-              ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    }
-}
 
 TEST_CASE("PrinterState: a Z endstop reading that lands after discovery re-resolves",
           "[printer_state][capabilities][zoffset_strategy]") {

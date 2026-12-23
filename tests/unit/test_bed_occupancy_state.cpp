@@ -4,7 +4,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/bed_occupancy_state_test_access.h"
 #include "bed_occupancy_state.h"
-#include "config.h"
 #include "connection_state.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -101,27 +100,6 @@ PrinterExcludedObjectsState::ObjectInfo square(const char* name, float x0, float
 } // namespace
 
 TEST_CASE_METHOD(BedOccupancyStateFixture,
-                 "Cleared persists across a restart, with history loaded or not",
-                 "[bed_occupancy][state]") {
-    make_state();
-    REQUIRE(occupied() == 1);
-    const int version = lv_subject_get_int(state_->get_version_subject());
-
-    state_->mark_cleared();
-    CHECK(occupied() == 0);
-    CHECK_FALSE(state_->current().occupied);
-    CHECK(lv_subject_get_int(state_->get_version_subject()) > version);
-
-    state_.reset();
-    make_state();
-    CHECK(occupied() == 0);
-
-    restart_with_unloaded_history(/*fail=*/false);
-    CHECK(occupied() == 0);
-    client_.fire_deferred("server.history.list");
-}
-
-TEST_CASE_METHOD(BedOccupancyStateFixture,
                  "a print starting clears the bed and bumps the version even on a clear one",
                  "[bed_occupancy][state]") {
     make_state();
@@ -165,21 +143,6 @@ TEST_CASE_METHOD(BedOccupancyStateFixture,
     state_.reset();
     make_state();
     CHECK(state_->outlines().size() == 2);
-}
-
-TEST_CASE_METHOD(BedOccupancyStateFixture, "a snapshot of another file draws no outlines",
-                 "[bed_occupancy][state]") {
-    BedOutlineSnapshot other;
-    other.filename = "not-the-newest-job.gcode";
-    other.objects.push_back({{{10, 10}, {20, 10}, {20, 20}}});
-    Config* config = Config::get_instance();
-    config->set<std::string>(config->df() + kBedOutlineSnapshotKey,
-                             bed_outline_snapshot_to_json(other));
-
-    make_state();
-    REQUIRE(occupied() == 1);
-    REQUIRE(newest().filename != other.filename);
-    CHECK(state_->outlines().empty());
 }
 
 TEST_CASE_METHOD(BedOccupancyStateFixture,

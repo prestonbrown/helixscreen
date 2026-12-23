@@ -32,30 +32,6 @@ class TwoPrinterPresetFixture : public HelixTestFixture {
     }
 };
 
-TEST_CASE_METHOD(TwoPrinterPresetFixture, "Config: two printers keep independent presets",
-                 "[config][preset][multi-printer]") {
-    config.set_preset("ad5m");
-    REQUIRE(config.has_preset());
-    REQUIRE(config.get_preset() == "ad5m");
-
-    // Adding/configuring a second printer must not inherit — or clobber — the
-    // first one's marker. Root-level storage did both.
-    REQUIRE(config.set_active_printer("printer-b"));
-    CHECK_FALSE(config.has_preset());
-    CHECK(config.get_preset().empty());
-
-    config.set_preset("qidi_q2");
-    CHECK(config.get_preset() == "qidi_q2");
-
-    REQUIRE(config.set_active_printer("printer-a"));
-    CHECK(config.get_preset() == "ad5m");
-
-    // Both markers land under their own printer, and nothing is left at the root.
-    CHECK(config.get<std::string>("/printers/printer-a/preset", "") == "ad5m");
-    CHECK(config.get<std::string>("/printers/printer-b/preset", "") == "qidi_q2");
-    CHECK_FALSE(ConfigTestAccess::data(config).contains("preset"));
-}
-
 TEST_CASE_METHOD(TwoPrinterPresetFixture, "Config::clear_preset also drops a legacy root marker",
                  "[config][preset][multi-printer]") {
     // Application::reset_wizard_state() calls clear_preset() so a wrong

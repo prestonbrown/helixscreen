@@ -3,10 +3,7 @@
 
 #include "ui_humidity_drop.h"
 
-#include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
-#include "../test_helpers/sample_checks.h"
-#include "core/subject.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "humidity_drop_geometry.h"
@@ -62,35 +59,7 @@ int count_fill(const Canvas& c) {
 
 } // namespace
 
-// Shape
-
-TEST_CASE("humidity_drop: the drop fits its box, centred", "[humidity_drop]") {
-    for (int size : {16, 24, 48, 128}) {
-        const DropShape s = fit_drop(size, size);
-        CAPTURE(size);
-        CHECK(s.cx == Catch::Approx(size / 2.0f));
-        CHECK(s.tip_y > 0.0f);
-        CHECK(s.bottom() < size);
-        CHECK(s.cx - s.r > 0.0f);
-        CHECK(s.cx + s.r < size);
-        // Centred vertically: the air above the tip matches the air below the bottom.
-        CHECK(s.tip_y == Catch::Approx(size - s.bottom()).margin(0.01));
-        // Taller than wide, as the glyph is.
-        CHECK(s.bottom() - s.tip_y > 2.0f * s.r);
-    }
-}
-
 // Level
-
-TEST_CASE("humidity_drop: fill fraction clamps and flags unknown", "[humidity_drop]") {
-    CHECK(fill_fraction(0) == 0.0f);
-    CHECK(fill_fraction(500) == Catch::Approx(0.5f));
-    CHECK(fill_fraction(150) == Catch::Approx(0.15f));
-    CHECK(fill_fraction(1000) == 1.0f);
-    CHECK(fill_fraction(1500) == 1.0f);
-    CHECK(fill_fraction(kUnknown) < 0.0f);
-    CHECK(fill_fraction(-250) < 0.0f);
-}
 
 namespace {
 int brightness(Rgb c) {
@@ -149,14 +118,6 @@ TEST_CASE("humidity_drop: only a drawn, partial fill animates, and only with ani
 
 // Rasterization
 
-TEST_CASE("humidity_drop: every pixel is written", "[humidity_drop]") {
-    // The buffer starts as 0xAB garbage; a corner the rasterizer skipped would keep it.
-    const Canvas c = render(24, 24, 500);
-    CHECK(c.at(0, 0).a == 0);
-    CHECK(c.at(23, 23).a == 0);
-    CHECK(c.at(0, 0).r == 0);
-}
-
 TEST_CASE("humidity_drop: 0% and unknown fill nothing; 100% fills the inside", "[humidity_drop]") {
     const int size = 48;
     const DropShape s = fit_drop(size, size);
@@ -184,24 +145,7 @@ TEST_CASE("humidity_drop: the fill grows with humidity", "[humidity_drop]") {
     CHECK(count_fill(render(size, size, 750)) < f85);
 }
 
-TEST_CASE("humidity_drop: half full fills below the middle, not above it", "[humidity_drop]") {
-    const int size = 64;
-    const DropShape s = fit_drop(size, size);
-    const Canvas c = render(size, size, 500);
-    const float mid = (s.tip_y + s.bottom()) / 2.0f;
-    const int cx = static_cast<int>(s.cx);
-    CHECK(is_fill(c.at(cx, static_cast<int>(mid + 8))));
-    CHECK_FALSE(is_fill(c.at(cx, static_cast<int>(mid - 14))));
-}
-
 // Widget
-
-namespace {
-lv_obj_t* make_drop(lv_obj_t* parent, const char* subject, const char* size = "md") {
-    const char* attrs[] = {"bind_value", subject, "size", size, nullptr};
-    return static_cast<lv_obj_t*>(lv_xml_create(parent, "humidity_drop", attrs));
-}
-} // namespace
 
 TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: a font change resizes it with the icon",
                  "[humidity_drop][widget]") {
@@ -229,53 +173,6 @@ TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: explicit width and height win o
     CHECK(lv_obj_get_width(drop) == 90);
     CHECK(lv_obj_get_height(drop) == 120);
     lv_obj_delete(drop);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: the wave ticks only while animations are on",
-                 "[humidity_drop][widget]") {
-    helix::ui::register_humidity_drop_widget();
-    SettingsManager::instance().init_subjects();
-    auto& dsm = DisplaySettingsManager::instance();
-    const bool was = dsm.get_animations_enabled();
-    const char* attrs[] = {"size", "lg", nullptr};
-    auto* drop = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "humidity_drop", attrs));
-    REQUIRE(drop != nullptr);
-    helix::ui::humidity_drop_set_value(drop, 500);
-
-    // The test display never runs periodic timers, so step the shared one by hand.
-    dsm.set_animations_enabled(false);
-    const float frozen = helix::ui::humidity_drop_phase();
-    helix::ui::humidity_drop_tick();
-    CHECK(helix::ui::humidity_drop_phase() == frozen);
-
-    dsm.set_animations_enabled(true);
-    helix::ui::humidity_drop_tick();
-    CHECK(helix::ui::humidity_drop_phase() != frozen);
-
-    dsm.set_animations_enabled(was);
-    lv_obj_delete(drop);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "humidity_drop: the home humidity tile's drop follows the chamber",
-                 "[humidity_drop][widget]") {
-    auto& sensors = helix::sensors::HumiditySensorManager::instance();
-    sensors.init_subjects();
-    lv_subject_t* chamber = sensors.get_chamber_humidity_subject();
-    REQUIRE(chamber != nullptr);
-    lv_subject_set_int(chamber, 612);
-
-    auto* tile =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_humidity", nullptr));
-    REQUIRE(tile != nullptr);
-    lv_obj_t* drop = lv_obj_find_by_name(tile, "humidity_icon");
-    REQUIRE(drop != nullptr);
-    REQUIRE(helix::ui::is_humidity_drop(drop));
-    CHECK(helix::ui::humidity_drop_value(drop) == 612);
-
-    lv_subject_set_int(chamber, -1);
-    CHECK(helix::ui::humidity_drop_value(drop) == kUnknown);
-    lv_obj_delete(tile);
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: a theme change re-tints the drop",

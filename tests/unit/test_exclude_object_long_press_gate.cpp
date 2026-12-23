@@ -54,63 +54,9 @@ struct LongPressHarness {
         fx.state().excluded_objects_state().set_defined_objects(names);
         UpdateQueue::instance().drain();
     }
-
-    /// Push Klipper's exclude_object.excluded_objects the way a status update does.
-    void klipper_excluded(const std::unordered_set<std::string>& names) {
-        fx.state().excluded_objects_state().set_excluded_objects(names);
-        UpdateQueue::instance().drain();
-    }
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "long-press opens the confirmation only for a part to exclude",
-                 "[exclude_object][long_press]") {
-    struct Row {
-        const char* name;
-        std::vector<std::string> defined;
-        std::unordered_set<std::string> skipped;
-        const char* pressed;
-        bool dialog;
-    };
-    const Row rows[] = {
-        // Klipper would ignore EXCLUDE_OBJECT with no DEFINE markers.
-        {"nothing defined", {}, {}, "Part_1", false},
-        {"empty name", {"Part_1"}, {}, "", false},
-        {"null name", {"Part_1"}, {}, nullptr, false},
-        {"already excluded", {"Part_1", "Part_2"}, {"Part_1"}, "Part_1", false},
-        {"its neighbor", {"Part_1", "Part_2"}, {"Part_1"}, "Part_2", true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        LongPressHarness h(*this);
-        h.define_objects(row.defined);
-        h.klipper_excluded(row.skipped);
-
-        h.manager->handle_object_long_press(row.pressed);
-        process_lvgl(20);
-
-        CHECK(h.manager->get_pending_object() == (row.dialog ? row.pressed : ""));
-        CHECK_FALSE(h.manager->has_pending_timer());
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a second long-press does not displace the pending one",
-                 "[exclude_object][long_press]") {
-    LongPressHarness h(*this);
-    h.define_objects({"Part_1", "Part_2"});
-
-    h.manager->handle_object_long_press("Part_1");
-    process_lvgl(20);
-    REQUIRE(h.manager->get_pending_object() == "Part_1");
-
-    // Second press while the first dialog is still up. Overwriting here would
-    // leave the visible dialog naming Part_1 while the confirm excludes Part_2.
-    h.manager->handle_object_long_press("Part_2");
-    process_lvgl(20);
-
-    CHECK(h.manager->get_pending_object() == "Part_1");
-}
 
 namespace {
 

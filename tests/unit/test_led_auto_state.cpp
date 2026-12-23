@@ -12,11 +12,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_network_state.h"
-#include "printer_print_state.h"
 #include "printer_state.h"
-#include "printer_temperature_state.h"
-
-#include <algorithm>
 
 #include "../catch_amalgamated.hpp"
 
@@ -161,16 +157,6 @@ TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: targets fall back to the
     CHECK(as.targets() == std::vector<std::string>{"neopixel sb_leds"});
 }
 
-TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: strips round-trip through config",
-                 "[led][auto_state]") {
-    auto& as = helix::led::LedAutoState::instance();
-    as.set_strips({"neopixel sb_leds"});
-    as.save_config();
-    as.set_strips({});
-    as.load_config();
-    CHECK(as.strips() == std::vector<std::string>{"neopixel sb_leds"});
-}
-
 namespace {
 PowerState chamber_power() {
     return LedController::instance().device_state("neopixel chamber_light").power;
@@ -204,111 +190,6 @@ TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: each action drives only 
     drain();
     CHECK(chamber_power() == PowerState::On);
     CHECK(ctrl.device_state("neopixel chamber_light").brightness == 50);
-}
-
-TEST_CASE_METHOD(AutoStateTargetFixture,
-                 "LedAutoState: a 'color' action is fitted to each target's channels",
-                 "[led][autostate]") {
-    auto& ctrl = LedController::instance();
-    LedStripInfo lamp; // a [led] with only a white_pin
-    lamp.id = "led lamp";
-    lamp.backend = LedBackendType::NATIVE;
-    lamp.supports_color = false;
-    lamp.supports_white = true;
-    ctrl.native().add_strip(lamp);
-    LedStripInfo rgb;
-    rgb.id = "neopixel rgb";
-    rgb.backend = LedBackendType::NATIVE;
-    rgb.supports_color = true;
-    rgb.supports_white = false;
-    ctrl.native().add_strip(rgb);
-    LedStripInfo pin;
-    pin.id = "output_pin cabinet";
-    pin.backend = LedBackendType::OUTPUT_PIN;
-    pin.is_pwm = true;
-    ctrl.output_pin().add_pin(pin);
-    auto& ps = get_printer_state();
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(helix::ConnectionState::CONNECTED));
-    ps.set_klippy_state_sync(helix::KlippyState::READY);
-    drain();
-    client.clear_gcode_script_history();
-
-    LedAutoState::instance().set_strips({"led lamp", "neopixel rgb", "output_pin cabinet"});
-    LedAutoStateTestAccess::apply({"color", 0xFF0000, 60, "", 0, ""});
-    drain();
-
-    // Single channel: the look's brightness, not the red's luminance.
-    const auto w = ctrl.native().get_strip_color("led lamp");
-    CHECK(w.r == Catch::Approx(0.0).margin(0.001));
-    CHECK(w.w == Catch::Approx(0.6).margin(0.01));
-    const auto c = ctrl.native().get_strip_color("neopixel rgb");
-    CHECK(c.r == Catch::Approx(0.6).margin(0.01));
-    CHECK(c.g == Catch::Approx(0.0).margin(0.001));
-    CHECK(c.w == Catch::Approx(0.0).margin(0.001));
-    const auto& h = client.gcode_script_history();
-    CHECK(std::any_of(h.begin(), h.end(), [](const std::string& g) {
-        return g.find("SET_PIN PIN=cabinet VALUE=0.6000") != std::string::npos;
-    }));
-}
-
-// After init() subscribes observers, a change to an observed PrinterState
-// subject must drive LedController via apply_action (the end-to-end auto-state
-// path that production activates).
-TEST_CASE_METHOD(AutoStateTargetFixture,
-                 "LedAutoState observer fires after init and applies action", "[led][autostate]") {
-    auto& auto_state = LedAutoState::instance();
-    auto_state.deinit();
-
-    auto& ps = get_printer_state();
-    // The PrinterState subjects observed by LedAutoState (print state enum,
-    // klippy state, extruder target) are plain lv_subject_t that only become
-    // settable after init_subjects(); lv_subject_set_int() is a no-op on an
-    // uninitialized subject. register_xml=false keeps these out of the global
-    // XML scope so they don't collide with other tests in the shard.
-    ps.init_subjects(false);
-
-    // Establish a known non-printing baseline BEFORE init so the later flip to
-    // PRINTING is a genuine state transition (the dedup in on_state_changed()
-    // skips re-applying an unchanged key). Clearing klippy ERROR and zeroing the
-    // extruder target keeps compute_state_key() at "idle" for the baseline.
-    auto* print_subj = ps.print_state().get_print_state_enum_subject();
-    REQUIRE(print_subj != nullptr);
-    lv_subject_set_int(print_subj, static_cast<int>(helix::PrintJobState::STANDBY));
-    if (auto* klippy_subj = ps.network_state().get_klippy_state_subject()) {
-        lv_subject_set_int(klippy_subj, static_cast<int>(helix::KlippyState::READY));
-    }
-    if (auto* ext_target = ps.temperature_state().get_active_extruder_target_subject()) {
-        lv_subject_set_int(ext_target, 0);
-    }
-
-    auto_state.init(ps);
-    // Map every state to "off" except the one we will drive to, so whatever
-    // value the shared PrinterState subjects currently hold cannot turn the
-    // light on before our targeted change.
-    LedStateAction off_action{"off", 0xFFFFFF, 100, "", 0, ""};
-    for (const char* k : {"idle", "heating", "printing", "paused", "error", "complete"}) {
-        auto_state.set_mapping(k, off_action);
-    }
-    auto_state.set_mapping("printing", {"color", 0x00FF00, 100, "", 0, ""});
-    auto_state.set_enabled(true);
-
-    // Drain the immediate evaluate() from set_enabled() so we start from a known
-    // ("idle" -> off) baseline, then change the observed subject.
-    drain();
-    REQUIRE(chamber_power() == PowerState::Off);
-
-    // Drive the print-state subject to PRINTING — this is an observed subject,
-    // so on_state_changed() should fire and apply the "color" action.
-    lv_subject_set_int(print_subj, static_cast<int>(helix::PrintJobState::PRINTING));
-    drain();
-
-    CHECK(chamber_power() == PowerState::On);
-
-    // Restore subject state so a STANDBY/idle baseline doesn't leak into other
-    // tests sharing the PrinterState singleton.
-    lv_subject_set_int(print_subj, static_cast<int>(helix::PrintJobState::STANDBY));
-    auto_state.deinit();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

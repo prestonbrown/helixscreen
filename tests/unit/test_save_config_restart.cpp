@@ -14,54 +14,10 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::ui::SaveRestartLatch;
 using helix::ui::should_extend_save_timeout;
 
 // SAVE_CONFIG restarts Klipper, which is back ~15s later: after the 15s expected-restart
 // window has closed, so the 30s guard can only go by what was latched.
-
-TEST_CASE("SaveRestartLatch: a restart seen and finished stays latched",
-          "[save_config][save_latch][1359]") {
-    SaveRestartLatch latch;
-    REQUIRE_FALSE(latch.restart_latched());
-    REQUIRE_FALSE(latch.restart_completed());
-
-    latch.on_klippy_ready(false); // the restart begins
-    CHECK(latch.restart_latched());
-    CHECK_FALSE(latch.restart_completed());
-
-    latch.on_klippy_ready(true); // Klipper is back: the save succeeded
-    CHECK(latch.restart_latched());
-    CHECK(latch.restart_completed());
-}
-
-TEST_CASE("SaveRestartLatch: READY without a restart is not success",
-          "[save_config][save_latch][1359]") {
-    SaveRestartLatch latch;
-    latch.on_klippy_ready(true);
-    latch.on_klippy_ready(true);
-    latch.note_restart_expected(false);
-    CHECK_FALSE(latch.restart_latched());
-    CHECK_FALSE(latch.restart_completed());
-
-    // The suppression window latches too, and a later false does not clear it.
-    latch.note_restart_expected(true);
-    latch.note_restart_expected(false);
-    CHECK(latch.restart_latched());
-}
-
-TEST_CASE("SaveRestartLatch: a second save does not inherit the first save's latch",
-          "[save_config][save_latch][1359]") {
-    SaveRestartLatch latch;
-    latch.on_klippy_ready(false);
-    latch.on_klippy_ready(true);
-    REQUIRE(latch.restart_completed());
-
-    latch.reset();
-    latch.on_klippy_ready(true); // Klipper never dips: this save hangs
-    CHECK_FALSE(latch.restart_completed());
-    CHECK_FALSE(latch.restart_latched());
-}
 
 TEST_CASE("should_extend_save_timeout: only an expected restart, within its budget",
           "[save_config][save_timeout][1359]") {

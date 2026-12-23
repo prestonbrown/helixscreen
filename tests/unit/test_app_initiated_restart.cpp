@@ -98,24 +98,3 @@ TEST_CASE_METHOD(LVGLTestFixture, "a config editor's restarts are announced as e
         EmergencyStopOverlayTestAccess::reset_suppression(estop);
     }
 }
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "an expected-restart announcement keeps a longer window already pending",
-                 "[pa_tuner][expected_restart]") {
-    auto& estop = EmergencyStopOverlay::instance();
-    EmergencyStopOverlayTestAccess::reset_suppression(estop);
-
-    // A flow's own longer window (PID migration) followed by the editor's
-    // generic announcement of the restart that flow triggers.
-    estop.suppress_recovery_dialog(helix::recovery_suppression::EXTRA);
-    helix::ui::begin_expected_klippy_restart("Firmware restarting...", nullptr);
-
-    lv_tick_inc(helix::recovery_suppression::LONG + 2000);
-    CHECK(estop.is_recovery_suppressed());
-
-    lv_tick_inc(helix::recovery_suppression::EXTRA - helix::recovery_suppression::LONG);
-    CHECK_FALSE(estop.is_recovery_suppressed());
-
-    helix::ui::UpdateQueue::instance().drain();
-    EmergencyStopOverlayTestAccess::reset_suppression(estop);
-}

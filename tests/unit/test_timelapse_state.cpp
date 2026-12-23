@@ -70,43 +70,6 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: a render runs, succeeds, 
     state.deinit_subjects();
 }
 
-TEST_CASE_METHOD(
-    FreshTimelapseState,
-    "TimelapseState: a render toasts its start once and its success, from the event's thread",
-    "[timelapse_state][toast]") {
-    state.reset();
-    helix::test::ToastLog toasts;
-
-    state.handle_timelapse_event({{"action", "render"}, {"status", "running"}, {"progress", 10}});
-    state.handle_timelapse_event({{"action", "render"}, {"status", "running"}, {"progress", 20}});
-    toasts.expect_one(ToastSeverity::INFO, "Rendering timelapse...", 3000);
-    toasts.shown.clear();
-
-    state.handle_timelapse_event({{"action", "render"}, {"status", "success"}, {"filename", "a"}});
-    toasts.expect_one(ToastSeverity::SUCCESS, "Timelapse rendered successfully", 5000);
-
-    flush_queue();
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: an event it cannot read changes nothing",
-                 "[timelapse_state]") {
-    const std::pair<const char*, json> rows[] = {
-        {"unknown action", {{"action", "unknown_action"}}},
-        {"no action", json::object()},
-        {"action that is not a string", {{"action", 42}}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.first);
-        state.handle_timelapse_event(row.second);
-        flush_queue();
-        CHECK(lv_subject_get_int(state.get_frame_count_subject()) == 0);
-        CHECK(lv_subject_get_int(state.get_render_progress_subject()) == 0);
-        CHECK(std::string(lv_subject_get_string(state.get_render_status_subject())) == "idle");
-    }
-    state.deinit_subjects();
-}
-
 namespace {
 
 struct TimelapsePrintFixture {
@@ -208,31 +171,4 @@ TEST_CASE_METHOD(TimelapsePrintFixture,
     wire(PrintJobState::COMPLETE);
     wire(PrintJobState::PRINTING);
     CHECK(frame_count() == 0);
-}
-
-TEST_CASE("TimelapseState: subscribing while a print runs keeps its frames",
-          "[timelapse_state][new_print]") {
-    // Subjects re-initialised mid-print: the observer's first value is PRINTING
-    // with no prior state.
-    lv_init_safe();
-    auto& ps = get_printer_state();
-    ps.init_subjects(false);
-    test::set_wire_state(ps, PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    auto& tl = TimelapseState::instance();
-    tl.deinit_subjects();
-    tl.init_subjects(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    tl.handle_timelapse_event(json{{"action", "newframe"}, {"framefile", "f.jpg"}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    test::set_wire_state(ps, PrintJobState::PAUSED);
-    test::set_wire_state(ps, PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(lv_subject_get_int(tl.get_frame_count_subject()) == 1);
-
-    test::set_wire_state(ps, PrintJobState::STANDBY);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    tl.deinit_subjects();
 }

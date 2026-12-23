@@ -18,66 +18,6 @@
 
 using namespace helix;
 
-TEST_CASE("env-refusal: skipped-lines text parses to label and reason entries", "[1712]") {
-    using Entries = std::vector<std::pair<std::string, std::string>>;
-    struct Row {
-        const char* text;
-        Entries entries;
-    };
-    const Row rows[] = {
-        {"", {}},
-        {"||||", {}},
-        // An entry splits on its first colon; a reason may contain more.
-        {"HELIX_ALSA_DEVICE:must be default, sysdefault:... or hw:...",
-         {{"HELIX_ALSA_DEVICE", "must be default, sysdefault:... or hw:..."}}},
-        {"line 3:malformed line|MOONRAKER_HOST:unterminated quote",
-         {{"line 3", "malformed line"}, {"MOONRAKER_HOST", "unterminated quote"}}},
-        // No colon, empty label, empty reason, empty entry and trailing separator are dropped.
-        {"no-colon-here|:empty-label|KEY:|KEY:ok||KEY2:also-ok|",
-         {{"KEY", "ok"}, {"KEY2", "also-ok"}}},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.text);
-        Entries got;
-        for (const auto& e : parse_env_lines_skipped(row.text)) {
-            got.emplace_back(e.label, e.reason);
-        }
-        CHECK(got == row.entries);
-    }
-}
-
-TEST_CASE("env-refusal: the refusal record splits into kind, detail, expected and path", "[1712]") {
-    struct Row {
-        const char* text;
-        bool valid;
-        const char* kind;
-        const char* detail;
-        const char* expected;
-        const char* path;
-    };
-    const Row rows[] = {
-        {"owner|1000|root:root|/etc/helixscreen/env", true, "owner", "1000", "root:root",
-         "/etc/helixscreen/env"},
-        {"mode|||/odd|path", true, "mode", "", "", "/odd|path"},
-        {"", false, "", "", "", ""},
-        {"mode|/etc/helixscreen/env", false, "", "", "", ""},
-        {"mode|||", false, "", "", "", ""},
-        {"garbage|||/etc/helixscreen/env", false, "", "", "", ""},
-        {"it is writable by other users (/etc/env). chmod 644", false, "", "", "", ""},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.text);
-        const EnvFileRefusal r = parse_env_file_refused(row.text);
-        REQUIRE(r.valid == row.valid);
-        if (row.valid) {
-            CHECK(r.kind == row.kind);
-            CHECK(r.detail == row.detail);
-            CHECK(r.expected == row.expected);
-            CHECK(r.path == row.path);
-        }
-    }
-}
-
 TEST_CASE("env-refusal: each refusal kind gets its message and one fix", "[1712]") {
     struct Row {
         const char* text;

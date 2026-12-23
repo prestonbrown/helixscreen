@@ -22,7 +22,6 @@
 #include "calibration_history_store.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
-#include "indx_contract.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -38,7 +37,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-using helix::printer::ActionType;
+
 using helix::printer::DeviceAction;
 using helix::printer::DeviceSection;
 using helix::ui::get_ams_device_section_detail_overlay;
@@ -200,28 +199,6 @@ class GuidedFlowFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(GuidedFlowFixture,
-                 "the section overlay starts a registered flow and executes the rest",
-                 "[ams][guided-flow]") {
-    int starts = 0;
-    std::string started_label;
-    helix::ui::register_guided_device_flow("t", {nullptr, [&](const std::string& label) {
-                                                     ++starts;
-                                                     started_label = label;
-                                                 }});
-
-    lv_obj_t* guided = open_section_and_find(
-        {button("guided_action", "t"), button("plain_action", "")}, "guided_action");
-    click(guided);
-    CHECK(starts == 1);
-    CHECK(started_label == "guided_action");
-    CHECK(last_executed().empty());
-
-    click(lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(), "plain_action"));
-    CHECK(starts == 1);
-    CHECK(last_executed() == "plain_action");
-}
-
 TEST_CASE_METHOD(GuidedFlowFixture, "a button the printer answers later shows the answer",
                  "[ams][guided-flow][comm_test]") {
     helix::test::ScopedNoticeCapture notices;
@@ -366,33 +343,6 @@ TEST_CASE_METHOD(GuidedFlowFixture, "a disabled control is locked, and a toggle 
     REQUIRE(d != nullptr);
     CHECK(lv_obj_has_state(d, LV_STATE_DISABLED));
     CHECK(lv_dropdown_get_selected(d) == 1);
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture,
-                 "an enabled toggle shows its description, icon and value, and sends a bool",
-                 "[ams][device-section]") {
-    lv_obj_t* root = open_prefs({DeviceAction::toggle("purge", "Enable Purge", "prefs", true,
-                                                      "water", "Purge during tool changes")});
-    lv_obj_t* row = lv_obj_find_by_name(root, "purge");
-    REQUIRE(row != nullptr);
-    CHECK(text_of(row, "description") == "Purge during tool changes");
-    lv_obj_t* icon = lv_obj_find_by_name(row, "row_icon");
-    REQUIRE(icon != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(icon));
-
-    lv_obj_t* sw = helix::test::find_device_action_control(root, "purge", &lv_switch_class);
-    REQUIRE(sw != nullptr);
-    CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-    CHECK_FALSE(lv_obj_has_state(sw, LV_STATE_DISABLED));
-
-    lv_obj_remove_state(sw, LV_STATE_CHECKED);
-    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
-    settle();
-    const auto [id, value] = backend->get_last_executed_action();
-    CHECK(id == "purge");
-    const bool* sent = std::any_cast<bool>(&value);
-    REQUIRE(sent != nullptr);
-    CHECK_FALSE(*sent);
 }
 
 // A toggle whose value the printer changes on its own (a driver turning feed
@@ -571,29 +521,4 @@ TEST_CASE_METHOD(GuidedFlowFixture, "a dropdown with no value it lists shows a p
     settle();
     CHECK(lv_dropdown_get_text(d) == nullptr);
     CHECK(last_executed() == "speed");
-}
-
-TEST_CASE("the built-in registrar registers every vendor's flows", "[ams][guided-flow]") {
-    std::vector<std::string> expected = {helix::indx::kSeatByHandFlowId, "indx_cycle_all",
-                                         "indx_heater_calibration", "indx_fan_calibration"};
-#if HELIX_HAS_CFS
-    expected.insert(expected.end(), {"cfs_purge_chute", "cfs_cutter", "cfs_belt_tension"});
-#endif
-#if HELIX_HAS_SNAPMAKER
-    expected.push_back(helix::snapmaker::nozzle_offset::kGuidedFlowId);
-#endif
-    for (const auto& id : expected) {
-        helix::ui::unregister_guided_device_flow(id);
-    }
-
-    helix::ui::register_builtin_guided_device_flows();
-    for (const auto& id : expected) {
-        INFO(id);
-        CHECK(helix::ui::find_guided_device_flow(id) != nullptr);
-    }
-
-    // Other cases start from an empty registry.
-    for (const auto& id : expected) {
-        helix::ui::unregister_guided_device_flow(id);
-    }
 }

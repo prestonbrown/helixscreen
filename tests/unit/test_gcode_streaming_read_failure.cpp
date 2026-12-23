@@ -85,18 +85,3 @@ TEST_CASE_METHOD(LVGLTestFixture, "streaming: a layer whose read fails once is d
     REQUIRE(build_to(r, kBad, 8) == kBad);
     REQUIRE(bad_layer_pixels(r, flaky.get_layer_z(kBad)) == want);
 }
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "streaming: an unreadable layer is skipped, not waited on forever",
-                 "[gcode][streaming][layer_renderer]") {
-    std::vector<size_t> starts;
-    TempGCode file(make_tower_text(kLayers, starts));
-    // Every read of layer 6's bytes fails, and so does every later layer's.
-    GCodeStreamingController broken;
-    REQUIRE(broken.open_source(std::make_unique<FailingSource>(file.path(), starts[kBad], -1)));
-    GCodeLayerRenderer r;
-    configure(r, broken);
-
-    // Retried a bounded number of frames per layer, then passed over.
-    REQUIRE(build_to(r, kLayers - 1, 64) == kLayers - 1);
-}

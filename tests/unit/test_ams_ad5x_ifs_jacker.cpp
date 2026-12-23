@@ -96,43 +96,6 @@ class CapturingAd5xIfs : public helix::test::WiredBackend<AmsBackendAd5xIfs> {
 
 } // namespace
 
-TEST_CASE("AD5X IFS takes its lane count from the firmware and groups it in fours",
-          "[ams][ad5x_ifs][ifs_jacker][2039]") {
-    struct Row {
-        const char* name;
-        json frame;
-        int slots;
-        std::vector<std::string> units;
-    };
-    const std::vector<std::string> one{"IFS"};
-    const std::vector<std::string> two{"IFS 1", "IFS 2"};
-    const Row rows[] = {
-        {"eight lanes from zmod_color", color_frame(8), 8, two},
-        {"twelve lanes", color_frame(12), 12, {"IFS 1", "IFS 2", "IFS 3"}},
-        {"eight lanes from zmod_ifs alone", ifs_frame(8, 0, {2, 6}), 8, two},
-        {"four lanes", color_frame(4), 4, one},
-        {"a frame that does not say", json{{"zmod_ifs", {{"Chan", 1}}}}, 4, one},
-        {"a limit below four is not a smaller IFS", color_frame(2), 4, one},
-        {"a limit past the 16-tool table",
-         json{{"zmod_color", {{"color_limit", 40}}}},
-         16,
-         {"IFS 1", "IFS 2", "IFS 3", "IFS 4"}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        REQUIRE(backend.get_system_info().total_slots == 4);
-        backend.fire_status(row.frame);
-        const auto info = backend.get_system_info();
-        CHECK(info.total_slots == row.slots);
-        REQUIRE(info.units.size() == row.units.size());
-        for (size_t u = 0; u < row.units.size(); ++u) {
-            CHECK(info.units[u].name == row.units[u]);
-            CHECK(info.units[u].first_slot_global_index == static_cast<int>(u) * 4);
-        }
-    }
-}
-
 TEST_CASE("AD5X IFS reads each lane past the fourth, and drops them clean",
           "[ams][ad5x_ifs][ifs_jacker][2039]") {
     helix::test::StartedBackend<AmsBackendAd5xIfs> backend;

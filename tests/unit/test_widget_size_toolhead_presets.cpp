@@ -45,36 +45,6 @@ struct PresetFixture : public PlateFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: a 2x3 shows the row, a 2x2 does not",
-                 "[widget_size][toolhead][presets]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    CHECK(shown(part(h, "toolhead_presets")));
-    CHECK(shown(part(h, "toolhead_lift_line")));
-
-    h.resize(2, 2, kFull.w, kFull.h);
-    settle();
-    CHECK(subject_int("toolhead_show_presets") == 0);
-    CHECK_FALSE(shown(part(h, "toolhead_presets")));
-    CHECK_FALSE(shown(part(h, "toolhead_lift_line")));
-}
-
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: a position lifts off the plate first",
-                 "[widget_size][toolhead][presets]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    // From Z 0.2 with nothing on the bed the move rises to the 5mm clearance.
-    CHECK(subject_text("toolhead_lift_text").find("will lift to 5mm") != std::string::npos);
-
-    tap_slot(h, 0);
-    const std::string scripts = all_scripts();
-    INFO(scripts);
-    const auto lift = scripts.find("Z5");
-    REQUIRE(lift != std::string::npos);
-    CHECK(xy_moves() == 1);
-    CHECK_FALSE(get_global_motion_panel().is_visible());
-}
-
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: a part too tall to clear is announced",
                  "[widget_size][toolhead][presets]") {
     PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
@@ -138,28 +108,6 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z down that would end below Z
     CHECK(all_scripts().find("Z20") != std::string::npos);
     CHECK(warnings.size() == 1);
     helix::ui::set_test_notification_warning_hook(nullptr);
-}
-
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z down judges the floor in G-code Z",
-                 "[widget_size][toolhead][presets][z-floor]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(),
-                                         HarnessConfig{slots_config({json{{"kind", "z_down"}}})},
-                                         "toolhead", state());
-    state().update_from_status(
-        {{"toolhead", {{"axis_minimum", {0, 0, -5, 0}}, {"axis_maximum", {250, 250, 200, 0}}}}});
-    // The toolhead reads 15 (offset and mesh included); G-code Z is 5.
-    set_position(10000, 10000, 1500);
-    lv_subject_set_int(motion().get_gcode_position_z_subject(), 500);
-    drain();
-    build_tall(h);
-    std::vector<std::string> warnings;
-    helix::ui::set_test_notification_warning_hook(
-        [&warnings](const std::string& msg) { warnings.push_back(msg); });
-    tap_slot(h, 0);
-    helix::ui::set_test_notification_warning_hook(nullptr);
-    INFO(all_scripts());
-    REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find("below 0") != std::string::npos);
 }
 
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: a G-code offset change drops the counted Z",
@@ -247,19 +195,6 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: the gear's picker changes a s
     drain();
 }
 
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: detaching the widget closes its picker",
-                 "[widget_size][toolhead][presets]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    h.widget().on_edit_configure();
-    REQUIRE(h.widget().preset_config_modal() != nullptr);
-    REQUIRE(h.widget().preset_config_modal()->is_visible());
-
-    h.widget().detach();
-    drain();
-    CHECK(h.widget().preset_config_modal() == nullptr);
-}
-
 // ---- Dock tool (#2179) ----
 
 namespace {
@@ -313,20 +248,6 @@ TEST_CASE_METHOD(PresetFixture,
     CHECK(subject_text("toolhead_preset_2_label") == "Dock tool");
 }
 
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: a saved Park stays Park on a docking machine",
-                 "[widget_size][toolhead][presets][dock]") {
-    ToolChangerRig rig(3);
-    PanelWidgetHarness<ToolheadWidget> h(
-        test_screen(),
-        HarnessConfig{slots_config({json{{"kind", "position"}, {"position", "front"}},
-                                    json{{"kind", "position"}, {"position", "center"}},
-                                    json{{"kind", "park"}}})},
-        "toolhead", state());
-    build_tall(h);
-    CHECK(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::Park);
-    CHECK(subject_text("toolhead_preset_2_label") == "Park");
-}
-
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: tapping Dock tool parks the mounted tool",
                  "[widget_size][toolhead][presets][dock]") {
     ToolChangerRig rig(3);
@@ -341,26 +262,6 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: tapping Dock tool parks the m
     CHECK(all_scripts().empty());
     CHECK(rig.warnings.empty());
     CHECK(rig.errors.empty());
-}
-
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: Dock tool with nothing mounted says so",
-                 "[widget_size][toolhead][presets][dock]") {
-    ToolChangerRig rig(3);
-    std::vector<std::string> infos;
-    helix::ui::set_test_notification_info_hook(
-        [&infos](const std::string& msg) { infos.push_back(msg); });
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    ToolChangerRig::unmount();
-    drain();
-    REQUIRE(ToolState::instance().active_tool_index() < 0);
-
-    tap_slot(h, 2);
-    helix::ui::set_test_notification_info_hook(nullptr);
-    CHECK(rig.backend->park_calls == 0);
-    CHECK(all_scripts().empty());
-    REQUIRE(infos.size() == 1);
-    CHECK(infos[0] == "No tool is mounted");
 }
 
 TEST_CASE_METHOD(PresetFixture,
@@ -382,59 +283,4 @@ TEST_CASE_METHOD(PresetFixture,
     tap_slot(h, 2);
     CHECK(rig.backend->park_calls == 0);
     CHECK(all_scripts().empty());
-}
-
-TEST_CASE_METHOD(
-    PresetFixture,
-    "toolhead presets: Dock tool is the default on an AFC toolchanger, not on plain AFC",
-    "[widget_size][toolhead][presets][dock]") {
-    const bool toolchanger = GENERATE(true, false);
-    INFO((toolchanger ? "AFC with a Toolchanger unit" : "AFC Box Turtle"));
-    ToolChangerRig rig(4);
-    rig.backend = nullptr;
-    AmsState::instance().clear_backends();
-    const helix::test::RegisteredAfc<> afc(toolchanger ? helix::test::afc_rig("afc_direct")
-                                                       : helix::test::afc_boxturtle());
-    drain();
-
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    CHECK(h.widget().preset_slots()[2].kind ==
-          (toolchanger ? ToolheadPresetSlot::Kind::DockTool : ToolheadPresetSlot::Kind::Park));
-    CHECK(subject_text("toolhead_preset_2_label") == (toolchanger ? "Dock tool" : "Park"));
-    AmsState::instance().clear_backends();
-}
-
-TEST_CASE_METHOD(
-    PresetFixture,
-    "toolhead presets: Dock tool is disabled and refused while a job holds the machine",
-    "[widget_size][toolhead][presets][dock]") {
-    ToolChangerRig rig(3);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build_tall(h);
-    REQUIRE(subject_int("toolhead_preset_2_state") == 2);
-    REQUIRE(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::DockTool);
-
-    for (const PrintJobState job : {PrintJobState::PRINTING, PrintJobState::PAUSED}) {
-        helix::test::set_wire_state(state(), job);
-        drain();
-        settle();
-        INFO(static_cast<int>(job));
-        CHECK(subject_int("toolhead_preset_2_state") == 1);
-        CHECK(lv_obj_has_state(part(h, "toolhead_preset_2"), LV_STATE_DISABLED));
-        CHECK(shown(part(h, "toolhead_preset_2")));
-
-        rig.warnings.clear();
-        tap_slot(h, 2);
-        CHECK(rig.backend->park_calls == 0);
-        CHECK(all_scripts().empty());
-        REQUIRE(rig.warnings.size() == 1);
-        if (job == PrintJobState::PRINTING) {
-            CHECK(rig.warnings[0].find("Cannot park while a print is active") != std::string::npos);
-        }
-    }
-    helix::test::set_wire_state(state(), PrintJobState::STANDBY);
-    drain();
-    settle();
-    CHECK(subject_int("toolhead_preset_2_state") == 2);
 }

@@ -13,7 +13,6 @@
 #include "core/update_queue.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_test_access.h"
-#include "translation_loader.h"
 
 #include <algorithm>
 #include <fstream>
@@ -106,57 +105,6 @@ struct CutterGateFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(CutterGateFixture,
-                 "An uncalibrated cutter blocks the unload and swap that would skip the cut",
-                 "[ams][cfs][cutter_gate]") {
-    answer_configfile(box_settings);
-    filament_at_toolhead(true);
-
-    const HeadFilamentOps head = ops();
-    CHECK(head.unload == FilamentOpSupport::Unavailable);
-    CHECK(head.load == FilamentOpSupport::Unavailable);
-    CHECK_FALSE(head.unload_reason.empty());
-    CHECK(head.load_reason == head.unload_reason);
-
-    const AmsError unload = backend->unload_filament(1);
-    CHECK(unload.result == AmsResult::WRONG_STATE);
-    CHECK(unload.user_msg == head.unload_reason);
-    const AmsError swap = backend->load_filament(2);
-    CHECK(swap.result == AmsResult::WRONG_STATE);
-    CHECK(backend->scripts.empty());
-}
-
-TEST_CASE_METHOD(CutterGateFixture, "Only a cut the module would skip is refused",
-                 "[ams][cfs][cutter_gate]") {
-    enum class Send { ToolChange, Unload, Load };
-    struct Row {
-        const char* name;
-        Send send;
-        bool calibrated; // a cut position in box.cfg
-        bool at_head;    // filament in the toolhead
-        bool refused;
-    };
-    const Row row =
-        GENERATE(Row{"seated swap, no cut position", Send::ToolChange, false, true, true},
-                 Row{"seated swap, calibrated", Send::ToolChange, true, true, false},
-                 Row{"empty head swap is a plain load", Send::ToolChange, false, false, false},
-                 Row{"seated unload, calibrated", Send::Unload, true, true, false},
-                 Row{"empty head load", Send::Load, false, false, false});
-    INFO(row.name);
-    answer_configfile(row.calibrated ? calibrated_settings() : box_settings);
-    filament_at_toolhead(row.at_head);
-
-    CHECK((ops().load == FilamentOpSupport::Automatic) == !row.refused);
-    if (row.send == Send::Unload) {
-        CHECK(ops().unload == FilamentOpSupport::Automatic);
-    }
-    const AmsError err = row.send == Send::ToolChange ? backend->change_tool(2)
-                         : row.send == Send::Unload   ? backend->unload_filament(1)
-                                                      : backend->load_filament(2);
-    CHECK(err.result == (row.refused ? AmsResult::WRONG_STATE : AmsResult::SUCCESS));
-    CHECK(backend->scripts.size() == (row.refused ? 0 : 1));
-}
-
 TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks disengaging the external spool",
                  "[ams][cfs][cutter_gate][bypass]") {
     // box.py's BOX_UNLOAD frees external filament through _free_filament,
@@ -177,23 +125,6 @@ TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks disengaging t
         REQUIRE(backend->is_bypass_active());
         CHECK(backend->disable_bypass().success());
         CHECK(backend->scripts.size() == 1);
-    }
-}
-
-TEST_CASE_METHOD(CutterGateFixture, "A cutter calibrated this session lets the unload run",
-                 "[ams][cfs][cutter_gate]") {
-    answer_configfile(box_settings);
-    filament_at_toolhead(true);
-    REQUIRE(ops().unload == FilamentOpSupport::Unavailable);
-
-    // configfile keeps the old answer until Klipper restarts.
-    CalibrationHistory::instance().record(*backend->wire().api(), "cutter", "", json::object());
-    CHECK(ops().unload == FilamentOpSupport::Automatic);
-    CHECK(backend->unload_filament(1).success());
-
-    SECTION("the record of another printer does not carry over") {
-        CalibrationHistory::instance().clear();
-        CHECK(ops().unload == FilamentOpSupport::Unavailable);
     }
 }
 

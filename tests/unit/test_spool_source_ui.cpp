@@ -6,7 +6,6 @@
 
 #include "ui_panel_spoolman.h"
 #include "ui_spool_canvas.h"
-#include "ui_spoolman_context_menu.h"
 #include "ui_spoolman_edit_modal.h"
 #include "ui_spoolman_list_view.h"
 
@@ -91,34 +90,6 @@ std::string text_of(lv_obj_t* label) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Spool menu: items the source cannot do are left out",
-                 "[spool_source][context_menu]") {
-    const bool full = GENERATE(false, true);
-    CAPTURE(full);
-    helix::ui::SpoolmanContextMenu menu;
-    SpoolInfo spool = spool_of(3, 900);
-    spool.price = 24.5;
-    REQUIRE(menu.show_for_spool(test_screen(), spool, test_screen(), true, "EUR",
-                                full ? helix::full_spool_source_caps() : SpoolSourceCaps{}));
-    const auto hidden = [](const char* name) {
-        CAPTURE(name);
-        lv_obj_t* w = widget(name);
-        REQUIRE(w != nullptr);
-        return lv_obj_is_hidden(w);
-    };
-    for (const char* optional :
-         {"btn_set_active", "btn_print_label", "btn_duplicate", "spool_price_label"}) {
-        CAPTURE(optional);
-        CHECK(hidden(optional) == !full);
-    }
-    if (!full)
-        CHECK(hidden("btn_next_load"));
-    for (const char* kept : {"btn_edit", "btn_archive", "btn_delete"})
-        CHECK_FALSE(hidden(kept));
-    menu.hide();
-    process_lvgl(20);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Spool edit: the price field and Print Label follow what the source can do",

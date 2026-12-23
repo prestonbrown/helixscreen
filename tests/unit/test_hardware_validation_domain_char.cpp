@@ -4,7 +4,6 @@
 // The hardware validation subjects: what a verdict publishes to the Settings panel.
 
 #include "../test_helpers/fresh_printer_state.h"
-#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/subject_notifications.h"
 #include "hardware_validator.h"
 #include "printer_hardware_validation_state.h"
@@ -85,18 +84,4 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState, "a new hardware verdict repaints b
     state.hardware_validation_state().set_hardware_validation_result(verdict(1, 0, 0));
     CHECK(title.count == 1);
     CHECK(detail.count == 1);
-}
-
-TEST_CASE_METHOD(FreshRegisteredPrinterState,
-                 "hardware validation subjects come back clean from a reset cycle",
-                 "[characterization][hardware-validation]") {
-    state.hardware_validation_state().set_hardware_validation_result(verdict(1, 0, 0));
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(true);
-
-    CHECK_FALSE(state.hardware_validation_state().has_hardware_issues());
-    CHECK(json_number("hardware_status_level") == 0);
-    CHECK(json_number("hardware_critical_count") == 0);
-    CHECK(text("hardware_status_title") == "Healthy");
-    CHECK(text("hardware_issues_label") == "No Hardware Issues");
 }

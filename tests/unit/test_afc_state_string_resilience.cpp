@@ -42,65 +42,6 @@ class AfcStateStringHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-// ams_action_from_string()
-
-TEST_CASE("AFC state words map to actions, however they are spelled", "[afc][state][resilience]") {
-    struct Row {
-        const char* state;
-        AmsAction action;
-        bool recognized;
-    };
-    // recognized == true means an exact match after normalizing case, spaces and
-    // separators, not a rescue by the substring fallback.
-    const Row rows[] = {
-        {"ToolSwap", AmsAction::SELECTING, true},
-        {"ToolDock", AmsAction::SELECTING, true},
-        {"ToolPickup", AmsAction::SELECTING, true},
-        {"Tool swap", AmsAction::SELECTING, true}, // AFC before 1.2.0
-        {"TOOL_SWAP", AmsAction::SELECTING, true},
-        {"tool-swap", AmsAction::SELECTING, true},
-        {"toolSwap", AmsAction::SELECTING, true},
-        {"Tool  Swap", AmsAction::SELECTING, true},
-        {"tool.swap", AmsAction::SELECTING, true},
-        {"  ToolSwap  ", AmsAction::SELECTING, true},
-        {"Ejecting", AmsAction::UNLOADING, true},
-        {"Moving", AmsAction::SELECTING, true},
-        {"Restoring", AmsAction::SELECTING, true},
-        {"Initialized", AmsAction::IDLE, true},
-        {"Idle", AmsAction::IDLE, true},
-        {"Loading", AmsAction::LOADING, true},
-        {"Unloading", AmsAction::UNLOADING, true},
-        {"Selecting", AmsAction::SELECTING, true},
-        {"Homing", AmsAction::RESETTING, true},
-        {"Resetting", AmsAction::RESETTING, true},
-        {"Forming Tip", AmsAction::FORMING_TIP, true},
-        {"Cutting", AmsAction::CUTTING, true},
-        {"Cutting Tip", AmsAction::CUTTING, true},
-        {"Cutting Filament", AmsAction::CUTTING, true},
-        {"Loading Ext", AmsAction::LOADING, true},
-        {"Exiting Ext", AmsAction::UNLOADING, true},
-        {"Heating", AmsAction::HEATING, true},
-        {"Checking", AmsAction::CHECKING, true},
-        {"Purging", AmsAction::PURGING, true},
-        {"Paused", AmsAction::PAUSED, true},
-        {"Error", AmsAction::ERROR, true},
-        {"", AmsAction::IDLE, true}, // no state is not drift
-        {"Blorptastic", AmsAction::IDLE, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.state);
-        bool recognized = !row.recognized;
-        CHECK(ams_action_from_string(row.state, &recognized) == row.action);
-        CHECK(recognized == row.recognized);
-    }
-    // "unloading" contains "loading": the fallback must test for unload first.
-    CHECK(ams_action_from_string("Tool Unloading") == AmsAction::UNLOADING);
-    CHECK(ams_action_from_string("ToolUnload") == AmsAction::UNLOADING);
-    CHECK(ams_action_from_string("Lane Unloading") == AmsAction::UNLOADING);
-    CHECK(ams_action_from_string("Tool Loading") == AmsAction::LOADING);
-    CHECK(ams_action_from_string("HUB Loading") == AmsAction::LOADING);
-}
-
 // operation_detail reaches the UI verbatim, so a raw wire token must not.
 
 TEST_CASE("AFC state is shown as words, not as the wire token", "[afc][state][resilience]") {

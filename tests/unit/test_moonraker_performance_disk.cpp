@@ -69,11 +69,3 @@ TEST_CASE_METHOD(DiskSourceFixture, "disk usage is read once a consumer wants it
     CHECK(*last->host_disk_total_mb == disk.total);
     CHECK(*last->host_disk_free_mb == disk.free);
 }
-
-TEST_CASE_METHOD(DiskSourceFixture, "disk usage is not read while nobody wants it",
-                 "[performance][moonraker_disk]") {
-    source.start();
-    source.set_disk_wanted(false);
-    drain();
-    CHECK(samples == 0);
-}

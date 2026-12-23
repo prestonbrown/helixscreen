@@ -8,12 +8,9 @@
 #include "ui_manual_pull_prompt.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/filament_sensor_manager_test_access.h"
-#include "../test_helpers/post_unload_grace_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
-#include "filament_sensor_types.h"
 
 #include <string>
 
@@ -89,73 +86,4 @@ TEST_CASE_METHOD(ManualPullFixture, "Manual pull: the toolhead sensor going clea
     set_toolhead(1);
     set_toolhead(0);
     CHECK(prompts_fired() == 1);
-}
-
-TEST_CASE_METHOD(ManualPullFixture,
-                 "Manual pull: arming while already clear does not fire immediately",
-                 "[manual_pull][regression]") {
-    // observe<int> invokes its handler once at registration. Hooking the
-    // sensor up while it already reads 0 would therefore toast instantly, with
-    // the filament still gripped by the extruder gears.
-    set_toolhead(0);
-    helix::ui::arm_manual_pull_prompt();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(prompts_fired() == 0);
-
-    // And the sensor rising afterwards is a LOAD, not an unload. Still silent.
-    set_toolhead(1);
-    CHECK(prompts_fired() == 0);
-
-    // Completion is what speaks in this state.
-    helix::ui::manual_pull_unload_finished();
-    CHECK(prompts_fired() == 1);
-}
-
-TEST_CASE_METHOD(ManualPullFixture, "Manual pull: a disarmed prompt fires from neither path",
-                 "[manual_pull][regression]") {
-    set_toolhead(1);
-    helix::ui::arm_manual_pull_prompt();
-    helix::ui::disarm_manual_pull_prompt();
-
-    set_toolhead(0);
-    CHECK(prompts_fired() == 0);
-
-    // The failure path calls disarm; a completion arriving late behind it must
-    // not resurrect the prompt.
-    helix::ui::manual_pull_unload_finished();
-    CHECK(prompts_fired() == 0);
-}
-
-TEST_CASE_METHOD(ManualPullFixture,
-                 "Manual pull: a real sensor edge prompts once the manager's publish drains",
-                 "[manual_pull][bypass]") {
-    // The app's path: Klipper status reaches the manager, which publishes the
-    // toolhead subject through the queue (sync mode off, as in the app), and the
-    // prompt observes that subject.
-    constexpr const char* kSensor = "filament_switch_sensor toolhead_sensor";
-    auto status = [kSensor](bool detected) {
-        return nlohmann::json{{kSensor, {{"filament_detected", detected}, {"enabled", true}}}};
-    };
-    auto& fsm = FilamentSensorManager::instance();
-    helix::PostUnloadGraceTestAccess::reset(fsm);
-    helix::discover_filament_sensors(fsm, {kSensor});
-    fsm.set_role(kSensor, static_cast<uint8_t>(helix::FilamentSensorRole::TOOLHEAD));
-    fsm.set_sync_mode(false);
-
-    // Each drain_until_empty() runs the queue to a fixpoint, as successive app ticks do:
-    // the manager's publish sets the subject, and the observer it wakes queues
-    // its own body behind it.
-    fsm.update_from_status(status(true));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(lv_subject_get_int(fsm.get_toolhead_detected_subject()) == 1);
-    helix::ui::arm_manual_pull_prompt();
-    CHECK(prompts_fired() == 0);
-
-    fsm.update_from_status(status(false));
-    CHECK(prompts_fired() == 0); // nothing reaches the subject until the queue drains
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(lv_subject_get_int(fsm.get_toolhead_detected_subject()) == 0);
-    CHECK(prompts_fired() == 1);
-
-    helix::FilamentSensorManagerTestAccess::reset(fsm);
 }

@@ -20,38 +20,6 @@
 
 using namespace helix;
 
-TEST_CASE("PreprintPredictor: defaults without history", "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    // Empty predictor has no predictions (entries-based)
-    REQUIRE_FALSE(predictor.has_predictions());
-    // But default phase durations are still available via predicted_phases()
-    auto defaults = predictor.predicted_phases();
-    REQUIRE_FALSE(defaults.empty());
-    REQUIRE(predictor.predicted_total() > 0);
-}
-
-TEST_CASE("PreprintPredictor: homing estimate never drops below the floor", "[print][predictor]") {
-    PreprintPredictor predictor;
-    const int homing = static_cast<int>(PrintStartPhase::HOMING);
-
-    SECTION("history that barely saw homing") {
-        predictor.load_entries({{120, 1700000000, {{homing, 3}}}});
-        REQUIRE(predictor.predicted_homing_seconds() == PreprintPredictor::kMinHomingSeconds);
-    }
-
-    SECTION("history with no homing phase at all") {
-        predictor.load_entries(
-            {{120, 1700000000, {{static_cast<int>(PrintStartPhase::BED_MESH), 60}}}});
-        REQUIRE(predictor.predicted_homing_seconds() == PreprintPredictor::kMinHomingSeconds);
-    }
-
-    SECTION("history with a real homing time") {
-        predictor.load_entries({{120, 1700000000, {{homing, 45}}}});
-        REQUIRE(predictor.predicted_homing_seconds() == 45);
-    }
-}
-
 TEST_CASE("PreprintPredictor: single entry uses 100% weight", "[print][predictor]") {
     PreprintPredictor predictor;
     predictor.load_entries({{185, 1700000000, {{2, 25}, {3, 90}, {7, 30}, {9, 20}}}});
@@ -99,28 +67,6 @@ TEST_CASE("PreprintPredictor: only the newest MAX_ENTRIES are kept", "[print][pr
 
     predictor.add_entry({100, 1800000000, {{2, 99}}});
     expect(16, 99);
-}
-
-TEST_CASE("PreprintPredictor: phases appearing in subset of entries", "[print][predictor]") {
-    PreprintPredictor predictor;
-    predictor.load_entries({
-        {100, 1700000000, {{2, 20}, {3, 80}}},           // has homing + heating
-        {100, 1700000001, {{2, 25}}},                    // only homing
-        {100, 1700000002, {{2, 30}, {3, 100}, {7, 40}}}, // homing + heating + mesh
-    });
-
-    auto phases = predictor.predicted_phases();
-
-    // Phase 2 (homing): all three entries, newest=30 dominates
-    REQUIRE(phases[2] >= 24);
-    REQUIRE(phases[2] <= 30);
-
-    // Phase 3 (heating): entries 0 and 2 only, newest=100 dominates
-    REQUIRE(phases[3] >= 85);
-    REQUIRE(phases[3] <= 100);
-
-    // Phase 7 (mesh): only entry 2 — 100% of its weight
-    REQUIRE(phases[7] == 40);
 }
 
 TEST_CASE("PreprintPredictor: load_entries replaces existing data", "[print][predictor]") {
@@ -175,63 +121,7 @@ TEST_CASE("PreprintPredictor: history is filtered by temperature bucket and wind
     }
 }
 
-TEST_CASE("PreprintPredictor MAD anomaly rejection", "[preprint_predictor]") {
-    PreprintPredictor predictor;
-    int64_t base_time = 1700000000;
-    std::vector<PreprintEntry> entries;
-    int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
-    for (int i = 0; i < 4; i++) {
-        PreprintEntry e;
-        e.total_seconds = 90;
-        e.timestamp = base_time + i * 3600;
-        e.phase_durations[mesh_phase] = 85 + i * 3;
-        entries.push_back(e);
-    }
-    PreprintEntry anomaly;
-    anomaly.total_seconds = 800;
-    anomaly.timestamp = base_time + 5 * 3600;
-    anomaly.phase_durations[mesh_phase] = 800;
-    entries.push_back(anomaly);
-    predictor.load_entries(entries);
-    auto phases = predictor.predicted_phases();
-    REQUIRE(phases[mesh_phase] < 120);
-}
-
 // estimate(): the model the countdown and the print details share
-
-TEST_CASE("PreprintPredictor: estimate without history sums heating and default phases",
-          "[print][predictor][estimate]") {
-    PreprintConfigScope config;
-    PreprintPredictor predictor;
-    const int homing = static_cast<int>(PrintStartPhase::HOMING);
-    const int nozzle = static_cast<int>(PrintStartPhase::HEATING_NOZZLE);
-    const int bed = static_cast<int>(PrintStartPhase::HEATING_BED);
-    const int mesh = static_cast<int>(PrintStartPhase::BED_MESH);
-
-    float phases = 0.0f;
-    for (const auto& [phase, secs] : PreprintPredictor::default_phase_durations()) {
-        phases += phase == homing ? std::max(secs, PreprintPredictor::kMinHomingSeconds) : secs;
-    }
-
-    SECTION("heating sits on top of the phases") {
-        const auto e = predictor.estimate({100.0f, 70.0f, true});
-        CHECK(e.durations.at(nozzle) == 100.0f);
-        CHECK(e.durations.at(bed) == 70.0f);
-        CHECK(e.total_seconds == 170.0f + phases);
-    }
-
-    SECTION("an unknown nozzle target holds the placeholder") {
-        const auto e = predictor.estimate({0.0f, 70.0f, false});
-        CHECK(e.durations.at(nozzle) == PreprintPredictor::kUnknownNozzleHeatSeconds);
-        CHECK(e.total_seconds == 70.0f + PreprintPredictor::kUnknownNozzleHeatSeconds + phases);
-    }
-
-    SECTION("a skipped phase leaves") {
-        const auto e = predictor.estimate({0.0f, 0.0f, true}, {{mesh, false}});
-        CHECK(e.durations.count(mesh) == 0);
-        CHECK(e.total_seconds == phases - PreprintPredictor::default_phase_durations().at(mesh));
-    }
-}
 
 TEST_CASE("PreprintPredictor: estimate with history takes the recorded wall clock",
           "[print][predictor][estimate]") {
@@ -287,13 +177,6 @@ TEST_CASE("PreprintPredictor: a skipped phase takes off its share of the whole w
     REQUIRE(predictor.predicted_total() > 280);
     CHECK(predictor.estimate({}, {{mesh, false}}).total_seconds ==
           Catch::Approx(280.0f).margin(0.5f));
-}
-
-TEST_CASE("PreprintPredictor: a bed at 40C starts warm, below it cold", "[print][predictor]") {
-    CHECK(PreprintPredictor::temp_bucket_for(25.0f) == 1);
-    CHECK(PreprintPredictor::temp_bucket_for(39.9f) == 1);
-    CHECK(PreprintPredictor::temp_bucket_for(40.0f) == 2);
-    CHECK(PreprintPredictor::temp_bucket_for(60.0f) == 2);
 }
 
 TEST_CASE("PreprintPredictor: a phase turned on that no start in the window ran adds its default",

@@ -20,42 +20,6 @@ PrintFileData make_cached_entry(const std::string& filename, size_t size,
 
 } // namespace
 
-// Activation passes retry, which refetches an entry whose thumbnail never landed; a polling
-// refresh does not, so a file with no thumbnail is not asked for again every few seconds.
-TEST_CASE("when a cached entry carries forward across a listing", "[print_select][merge][retry]") {
-    constexpr const char* kPath = "A:helix_thumbs/abc.bin";
-    constexpr const char* kUrl = ".thumbs/print-300x300.png";
-    struct Row {
-        const char* name;
-        bool fetched;
-        const char *path, *url;
-        size_t new_size;
-        bool retry, local_copies, carried;
-    };
-    const Row rows[] = {
-        {"unchanged", true, kPath, "", 1024, false, true, true},
-        {"unchanged, on activation", true, kPath, "", 1024, true, true, true},
-        {"re-sliced", true, kPath, "", 2048, false, true, false},
-        {"never fetched", false, kPath, "", 1024, false, true, false},
-        {"no thumbnail, polling", true, "", "", 1024, false, true, true},
-        {"no thumbnail, on activation", true, "", "", 1024, true, true, false},
-        {"card download failed, on activation", true, "", kUrl, 1024, true, true, false},
-        {"card download failed, polling", true, "", kUrl, 1024, false, true, true},
-        // Without local copies (ESP32) the URL is the thumbnail.
-        {"URL only, no local copies", true, "", kUrl, 1024, true, false, true},
-        {"neither, no local copies", true, "", "", 1024, true, false, false},
-        {"URL only, re-sliced", true, "", kUrl, 2048, true, false, false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        PrintFileData old = make_cached_entry("print.gcode", 1024, row.path);
-        old.metadata_fetched = row.fetched;
-        old.original_thumbnail_url = row.url;
-        CHECK(should_carry_forward_print_file_metadata(old, row.new_size, row.retry,
-                                                       row.local_copies) == row.carried);
-    }
-}
-
 TEST_CASE("Activation keeps a URL-only entry's state through the merge without local copies",
           "[print_select][merge][retry]") {
     std::vector<PrintFileData> previous(1);

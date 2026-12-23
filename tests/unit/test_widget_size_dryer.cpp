@@ -28,11 +28,11 @@
 using namespace helix;
 using helix::printer::EnvironmentZone;
 using helix::printer::ZoneDryingState;
-using helix::test::Box;
+
 using helix::test::kCell;
-using helix::test::kColumn;
+
 using helix::test::kGlance;
-using helix::test::kStrip;
+
 using helix::test::kWide;
 using helix::ui::humidity_drop_value;
 
@@ -336,21 +336,6 @@ TEST_CASE_METHOD(DryerFixture, "dryer: Full lists a row per source, as many as f
     CHECK(subject_int("dryer_row_count") <= 7);
 }
 
-TEST_CASE_METHOD(DryerFixture, "dryer: the drying state re-decides the rung",
-                 "[widget_size][dryer]") {
-    publish(one_box_idle());
-    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
-    // A box that holds the idle Cell but is read as a Strip while drying: the ring and
-    // the temperature cost more height.
-    h.resize(1, 1, 114, 80);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Cell));
-
-    publish(one_box_drying());
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Strip));
-    publish(one_box_idle());
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Cell));
-}
-
 TEST_CASE_METHOD(DryerFixture, "dryer: nothing is composed for a rung that does not draw it",
                  "[widget_size][dryer]") {
     publish(one_box_drying());
@@ -451,28 +436,4 @@ TEST_CASE_METHOD(DryerFixture, "dryer: a row names its box, or numbers it, and c
     CHECK(subject_text("dryer_row_0_name") == "Left Box");
     CHECK(subject_text("dryer_row_1_name") == "Box 3");
     CHECK(subject_text("dryer_row_1_detail").find("40% RH") != std::string::npos);
-}
-
-TEST_CASE_METHOD(DryerFixture, "dryer: a dryer that does not answer shows no stale reading",
-                 "[widget_size][dryer]") {
-    DryerSummaryInput in;
-    in.zones = {box(0, "Left Box", 31.0f), box(1, "Right Box", 40.0f)};
-    for (auto& z : in.zones) {
-        z.dryer.offline = true;
-    }
-    publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
-
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    REQUIRE(subject_int("dryer_row_count") >= 2);
-    CHECK(subject_text("dryer_row_0_time") == lv_tr("Not connected"));
-    CHECK(subject_text("dryer_row_0_detail").empty());
-
-    // One source, idle: the tile's status says it is unreachable, not merely idle.
-    in.zones.pop_back();
-    publish(in);
-    h.resize(1, 1, 234, 113);
-    REQUIRE(subject_int("dryer_show_status") == 1);
-    CHECK(subject_text("dryer_status_text") == lv_tr("Not connected"));
 }

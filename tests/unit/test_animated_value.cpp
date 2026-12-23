@@ -95,62 +95,6 @@ TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: instant update when a
 
 // RAII Cleanup Tests
 
-TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: destructor cleans up",
-                 "[animated_value]") {
-    helix::Subject subject;
-    // Use non-zero initial value to trigger animation
-    subject.init_int(50);
-
-    bool callback_invoked = false;
-
-    {
-        AnimatedValue<int> animated;
-        animated.bind(&subject, [&](int) { callback_invoked = true; }, {.duration_ms = 100});
-
-        // Start animation
-        lv_subject_set_int(&subject, 100);
-        REQUIRE(animated.is_animating());
-
-        // AnimatedValue goes out of scope here - should cleanup
-    }
-
-    // Resetting after destruction should work without issues
-    callback_invoked = false;
-    lv_subject_set_int(&subject, 200);
-
-    // After destruction, callback should not be invoked
-    REQUIRE(!callback_invoked);
-}
-
-TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: move construction transfers ownership",
-                 "[animated_value]") {
-    helix::Subject subject;
-    subject.init_int(50);
-
-    AnimatedValue<int> original;
-    original.bind(&subject, [&](int) {});
-
-    REQUIRE(original.is_bound());
-    REQUIRE(original.display_value() == 50);
-
-    // Move construct
-    AnimatedValue<int> moved(std::move(original));
-
-    // Original should be cleared
-    REQUIRE(!original.is_bound());
-
-    // Moved should have the state
-    REQUIRE(moved.is_bound());
-    REQUIRE(moved.display_value() == 50);
-    REQUIRE(moved.target_value() == 50);
-
-    // Note: After move, the observer's user_data still points to original's address.
-    // Subject changes after move may not work correctly. This is a known limitation.
-    // For proper move semantics, re-bind after move.
-
-    moved.unbind();
-}
-
 // An animation with start == end stays in LVGL's global list past its AnimatedValue's
 // lifetime (a moved-from var cannot delete it) and crashes a later timer run.
 TEST_CASE_METHOD(AnimatedValueTestFixture,

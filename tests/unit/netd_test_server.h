@@ -70,11 +70,6 @@ inline std::string b64(const std::string& raw) {
                             static_cast<unsigned int>(raw.size()));
 }
 
-/// Inverse of b64().
-inline std::string unb64(const std::string& encoded) {
-    return hv::Base64Decode(encoded.c_str(), static_cast<unsigned int>(encoded.size()));
-}
-
 // Saves one environ entry on construction and restores it (set or unset) on
 // destruction, so a failed REQUIRE cannot leak a repointed HELIX_NETD_* into
 // the rest of the suite. socket_path()/available() read getenv() per call, so

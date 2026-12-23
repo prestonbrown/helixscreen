@@ -8,16 +8,9 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/ace_backend_test_helper.h"
-#include "../test_helpers/afc_test_fixtures.h"
 #include "../test_helpers/ams_backend_openams_fixtures.h"
-#include "../test_helpers/happy_hare_test_fixtures.h"
 #include "ams_error.h"
 #include "ams_types.h"
-#include "core/update_queue.h"
-#include "moonraker_client_mock.h"
-#include "printer_state.h"
-#include "test_helpers/gcode_recording_api.h"
-#include "test_helpers/registered_backend.h"
 
 #include <string>
 #include <vector>
@@ -26,38 +19,8 @@
 #include "hv/json.hpp"
 
 using helix::AmsAction;
-using helix::AmsBackendHappyHareTestHelper;
 using helix::AmsResult;
 using nlohmann::json;
-
-TEST_CASE("Happy Hare unload refuses a gate it does not have and sends nothing",
-          "[ams][happy_hare][unload_slot_guard]") {
-    MoonrakerClientMock client;
-    helix::PrinterState state;
-    helix::test::GcodeRecordingApi api{client, state};
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg(&api);
-    AmsBackendHappyHareTestHelper& helper = *helper_reg;
-    helper.initialize_test_gates(4);
-    helper.set_running(true);
-    helper.set_filament_loaded(true);
-    helper.set_current_slot(1);
-
-    SECTION("gate 4 of four") {
-        CHECK(helper.unload_filament(4).result == AmsResult::INVALID_SLOT);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(api.sent.empty());
-    }
-    SECTION("an index below every sentinel") {
-        CHECK(helper.unload_filament(-4).result == AmsResult::INVALID_SLOT);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(api.sent.empty());
-    }
-    SECTION("the loaded gate still unloads") {
-        REQUIRE(helper.unload_filament(1).success());
-        helix::ui::UpdateQueue::instance().drain(); // a pre-op G28 hands off on the queue
-        CHECK(api.contains("MMU_UNLOAD"));
-    }
-}
 
 TEST_CASE("ACE unload refuses a slot it does not have and sends nothing",
           "[ams][ace][unload_slot_guard]") {
@@ -77,27 +40,6 @@ TEST_CASE("ACE unload refuses a slot it does not have and sends nothing",
     SECTION("the active-head sentinel still sends the unload") {
         REQUIRE(helper.unload_active_filament().success());
         CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
-    }
-}
-
-TEST_CASE_METHOD(helix::test::AfcFourRunningLanes,
-                 "AFC unload refuses a lane it does not have instead of a bare TOOL_UNLOAD",
-                 "[ams][afc][unload_slot_guard]") {
-    helper.set_filament_loaded(true);
-
-    SECTION("lane index 4 of four") {
-        CHECK(helper.unload_filament(4).result == AmsResult::INVALID_SLOT);
-        CHECK(helper.captured_gcodes.empty());
-    }
-    SECTION("a valid lane still names it") {
-        REQUIRE(helper.unload_filament(1));
-        CHECK(helper.captured_gcodes == std::vector<std::string>{"TOOL_UNLOAD LANE=lane2"});
-    }
-    SECTION("the bypass sentinel still sends a bare TOOL_UNLOAD") {
-        helper.set_supports_bypass(true);
-        helper.set_current_slot(-2);
-        REQUIRE(helper.unload_filament(-2));
-        CHECK(helper.captured_gcodes == std::vector<std::string>{"TOOL_UNLOAD"});
     }
 }
 

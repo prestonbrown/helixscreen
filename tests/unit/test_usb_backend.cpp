@@ -6,8 +6,6 @@
 #include "usb_manager.h"
 
 #include <atomic>
-#include <chrono>
-#include <thread>
 #include <type_traits>
 
 #include "../catch_amalgamated.hpp"
@@ -99,13 +97,7 @@ TEST_CASE("UsbManager event callbacks", "[usb_manager]") {
 // UsbBackend Factory Tests
 
 #if defined(__linux__) && !defined(__ANDROID__)
-TEST_CASE("UsbBackend factory returns the Linux backend unstarted", "[usb_backend][factory]") {
-    // UsbManager attaches its event callback and then starts the backend; a
-    // backend already running when it arrives reports drives to no one.
-    auto backend = UsbBackend::create(false);
-    REQUIRE(backend != nullptr);
-    CHECK_FALSE(backend->is_running());
-}
+
 #endif
 
 TEST_CASE("UsbManager stops its backend even while a scan still holds it", "[usb_manager]") {

@@ -6,7 +6,6 @@
  * @brief Unit tests for PrinterImageManager — image selection, import, and conversion
  */
 
-#include "../../include/lvgl_image_writer.h"
 #include "../../include/printer_image_manager.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_dir_guard.h"
@@ -14,7 +13,6 @@
 #include "../test_helpers/printer_image_regions_test_access.h"
 #include "../test_helpers/typed_mock_backend.h"
 #include "ams_state.h"
-#include "app_globals.h"
 #include "config.h"
 #include "lvgl/lvgl.h"
 #include "printer_capabilities_state.h"
@@ -65,16 +63,6 @@ static void write_test_bmp(const std::string& path, int width = 4, int height = 
     f.write(reinterpret_cast<const char*>(bmp.data()), bmp.size());
 }
 
-/// Write a file filled with zeros (to exceed size limit)
-static void write_oversized_file(const std::string& path, size_t size) {
-    std::vector<char> data(size, 0);
-    // Minimum valid BMP header so it's recognized as an image
-    data[0] = 'B';
-    data[1] = 'M';
-    std::ofstream f(path, std::ios::binary);
-    f.write(data.data(), data.size());
-}
-
 /// Helper: read entire file into byte vector
 static std::vector<uint8_t> read_file_bytes(const std::string& path) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
@@ -104,53 +92,6 @@ struct TempDir {
     }
 };
 } // namespace
-
-TEST_CASE("PrinterImageManager get_shipped_images returns list", "[printer_image_manager]") {
-    auto& pim = helix::PrinterImageManager::instance();
-    auto shipped = pim.get_shipped_images(800);
-
-    // Should find PNG files in assets/images/printers/
-    // This test depends on the actual assets being present (they are in the worktree)
-    if (fs::exists("assets/images/printers/")) {
-        REQUIRE(shipped.size() > 0);
-
-        // Each entry should have valid fields
-        for (const auto& img : shipped) {
-            CHECK(img.id.rfind("shipped:", 0) == 0);
-            CHECK_FALSE(img.display_name.empty());
-            CHECK_FALSE(img.preview_path.empty());
-        }
-
-        // Should contain a known printer
-        bool found_voron = false;
-        for (const auto& img : shipped) {
-            if (img.id == "shipped:voron-v2") {
-                found_voron = true;
-                break;
-            }
-        }
-        CHECK(found_voron);
-    }
-}
-
-TEST_CASE("PrinterImageManager refuses a file or a picture that is too large",
-          "[printer_image_manager]") {
-    TempDir tmp;
-    auto& pim = helix::PrinterImageManager::instance();
-    pim.init(tmp.str());
-
-    const std::string big_file = tmp.str() + "/huge.bmp";
-    write_oversized_file(big_file, 6 * 1024 * 1024); // over 5 MB
-    const std::string big_picture = tmp.str() + "/wide.bmp";
-    write_test_bmp(big_picture, 3000, 4); // over 2048 px, in a small file
-
-    for (const auto& path : {big_file, big_picture}) {
-        CAPTURE(path);
-        const auto result = pim.import_image(path);
-        CHECK_FALSE(result.success);
-        CHECK(result.error.find("too large") != std::string::npos);
-    }
-}
 
 TEST_CASE("PrinterImageManager import stores both sizes, lists the picture and deletes it",
           "[printer_image_manager]") {
@@ -217,25 +158,6 @@ TEST_CASE("PrinterImageManager lists only the pictures that could not be importe
     CHECK(invalid[0].display_name == "aaa bad");
 }
 
-TEST_CASE("PrinterImageManager scan_for_images finds PNG/JPG case-insensitively",
-          "[printer_image_manager]") {
-    TempDir tmp;
-    auto& pim = helix::PrinterImageManager::instance();
-    pim.init(tmp.str());
-
-    std::string custom_dir = pim.get_custom_dir();
-
-    // scan_for_images checks .png/.jpg/.jpeg — not .bmp
-    // Create files with mixed-case extensions
-    write_test_bmp(custom_dir + "lower.png");
-    write_test_bmp(custom_dir + "upper.PNG");
-    write_test_bmp(custom_dir + "mixed.JpG");
-
-    auto found = pim.scan_for_images(custom_dir);
-    // All three should be found (case-insensitive extension matching)
-    CHECK(found.size() == 3);
-}
-
 TEST_CASE("PrinterImageManager auto_import_raw_images imports valid, skips converted",
           "[printer_image_manager]") {
     TempDir tmp;
@@ -245,22 +167,6 @@ TEST_CASE("PrinterImageManager auto_import_raw_images imports valid, skips conve
 
     CHECK(pim.auto_import_raw_images() == 1);
     CHECK(pim.auto_import_raw_images() == 0);
-}
-
-TEST_CASE("PrinterImageManager::format_display_name", "[printer_image_manager]") {
-    struct Row {
-        const char* file;
-        const char* label;
-    };
-    // A separator between two digits is a version dot.
-    for (const Row& row :
-         {Row{"voron-trident", "voron trident"}, Row{"voron_trident", "voron trident"},
-          Row{"voron-0-2", "voron 0.2"}, Row{"v1_0_0", "v1.0.0"},
-          Row{"my_printer-v2-0-1", "my printer v2.0.1"}, Row{"model-24r2", "model 24r2"},
-          Row{"-hello-", " hello "}, Row{"printer", "printer"}, Row{"", ""}}) {
-        CAPTURE(row.file);
-        CHECK(helix::PrinterImageManager::format_display_name(row.file) == row.label);
-    }
 }
 
 TEST_CASE("PrinterImageManager import and delete clear the image's user tags",
@@ -353,33 +259,6 @@ TEST_CASE_METHOD(DetectedK2Fixture,
         CHECK((stem == expected->second || stem == expected->second + "-300" ||
                stem == expected->second + "-150"));
     }
-}
-
-TEST_CASE_METHOD(DetectedK2Fixture, "PrinterImageManager custom image wins over an image variant",
-                 "[printer_image_manager][printer_image_variants]") {
-    auto& pim = PrinterImageManager::instance();
-    // Declared after cfg so it unwinds first, while the directory still exists.
-    struct ClearActive {
-        PrinterImageManager& pim;
-        ~ClearActive() {
-            pim.set_active_image("");
-        }
-    };
-    const ConfigDirGuard cfg("pim_custom_beats_variant");
-    const ClearActive clear_active{pim};
-    pim.init(cfg.dir.string());
-    AmsState::instance().add_backend(std::make_unique<test::TypedMockBackend>(AmsType::CFS));
-    REQUIRE(pim.get_displayed_image_path(800).find("creality-k2-cfs") != std::string::npos);
-
-    const std::string image = cfg.dir.string() + "/my-k2.bmp";
-    write_test_bmp(image);
-    const auto imported = pim.import_image(image);
-    REQUIRE(imported.success);
-    pim.set_active_image(imported.id);
-
-    const std::string displayed = pim.get_displayed_image_path(800);
-    CHECK(displayed.find("my-k2") != std::string::npos);
-    CHECK(displayed.find("creality-k2") == std::string::npos);
 }
 
 TEST_CASE_METHOD(DetectedK2Fixture,

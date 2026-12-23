@@ -147,20 +147,6 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
         return HappyHareTestAccess::overrides(*this).count(slot_index) > 0;
     }
 
-    /// Put a whole Spoolman link on the live slot — the shape a linked slot
-    /// carries. The persisted override record has no filament-id field, so
-    /// the live slot is the only half of a link a test can seed whole.
-    void set_gate_spoolman_link(int slot_index, int spool_id, int filament_id, int vendor_id) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        auto* entry = HappyHareTestAccess::slots(*this).get_mut(slot_index);
-        if (entry) {
-            entry->info.spoolman_id = spool_id;
-            entry->info.spoolman_filament_id = filament_id;
-            entry->info.spoolman_vendor_id = vendor_id;
-            entry->info.spool_name = "Linked Spool";
-        }
-    }
-
     void clear_slot_override(int slot_index) {
         AmsBackendHappyHare::clear_slot_override(slot_index);
     }

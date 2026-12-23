@@ -8,28 +8,15 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <map>
 #include <regex>
 #include <set>
 #include <string>
-#include <vector>
 
 #include "catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-// A heuristic's `reason` is the evidence a future re-tune trusts. When it claims
-// an object is specific to one model and captured hardware for another model
-// reports the same object, the claim is false and stays false until someone
-// re-scores the entry on the strength of it.
-//
-// Objects a real Creality K1C reports, from the captured object list in
-// tests/unit/test_printer_discovery_real_hardware.cpp ("PrinterDiscovery: K1C
-// classifies output_pin light vs fans by name"). Cited, not mirrored: the gate
-// needs the fact, not the fixture.
 namespace {
-
-const std::vector<std::string> kObjectsARealK1cReports = {"fan_feedback"};
 
 nlohmann::json load_database() {
     const std::filesystem::path db =
@@ -38,25 +25,6 @@ nlohmann::json load_database() {
     std::ifstream in(db);
     REQUIRE(in.good());
     return nlohmann::json::parse(in);
-}
-
-/// Walk every heuristic in the database, whatever nesting the file uses.
-void each_heuristic(const nlohmann::json& node, const std::string& owner,
-                    const std::function<void(const std::string&, const nlohmann::json&)>& fn) {
-    if (node.is_object()) {
-        std::string next_owner = owner;
-        if (node.contains("id") && node["id"].is_string())
-            next_owner = node["id"].get<std::string>();
-        if (node.contains("heuristics") && node["heuristics"].is_array()) {
-            for (const auto& h : node["heuristics"])
-                fn(next_owner, h);
-        }
-        for (const auto& [k, v] : node.items())
-            each_heuristic(v, next_owner, fn);
-    } else if (node.is_array()) {
-        for (const auto& v : node)
-            each_heuristic(v, owner, fn);
-    }
 }
 
 } // namespace

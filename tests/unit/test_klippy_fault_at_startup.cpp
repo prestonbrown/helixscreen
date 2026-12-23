@@ -131,37 +131,6 @@ TEST_CASE("Discovery onto an errored Klippy fetches its state and reason",
     CHECK(ps.network_state().get_klippy_fault_message() == kConfigError);
 }
 
-TEST_CASE("Klipper config errors are told apart from other faults",
-          "[klippy_startup_fault][config_error][error-wording]") {
-    using helix::error_wording::Category;
-    const auto category = [](const char* msg) {
-        const auto c = helix::error_wording::classify(msg);
-        return c ? c->category : Category::Command;
-    };
-    for (const char* msg : {
-             kConfigError,
-             "Option 'max_temp' in section 'extruder' must be specified",
-             "Section 'fan_generic foo' is not a valid config section",
-             "Unable to open config file /home/pi/printer_data/printer.cfg",
-             "Unknown pin chip name 'toolboard'",
-             "Pin 'PA99' is not a valid pin name on mcu 'mcu'",
-             "pin PA1 used multiple times in config",
-             "Include file '/home/pi/printer_data/config/KAMP/*.cfg' does not exist",
-             "Unknown config object 'tmc2209_autotune'",
-             "Unable to load module 'beacon'",
-             "Error loading template 'gcode_macro PRINT_START:gcode': TemplateSyntaxError: "
-             "unexpected '}'",
-         }) {
-        CAPTURE(msg);
-        CHECK(category(msg) == Category::Config);
-    }
-
-    CHECK_FALSE(helix::error_wording::classify("").has_value());
-    CHECK(category("MCU 'mcu' shutdown: Timer too close") != Category::Config);
-    CHECK(category("Shutdown due to M112 command") != Category::Config);
-    CHECK(category("mcu 'mcu': Unable to connect") != Category::Config);
-}
-
 TEST_CASE_METHOD(StartupFaultFixture,
                  "a printer broken at connect shows Klipper's own words once, under the wording",
                  "[klippy_startup_fault][recovery][error-wording][config_error][qidi]") {

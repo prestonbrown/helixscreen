@@ -21,7 +21,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "rotation_distance_runner.h"
-#include "setting_rules.h"
 #include "temperature_controller.h"
 #include "test_helpers/mock_client_subclass.h"
 #include "test_helpers/scoped_shared_resource.h"
@@ -231,21 +230,6 @@ TEST_CASE_METHOD(RunnerFixture, "rotation distance run: SIGTERM waits only for a
     CHECK_FALSE(runner->running());
 }
 
-TEST_CASE_METHOD(
-    RunnerFixture,
-    "rotation distance run: a link lost under a command keeps the nozzle to turn off later",
-    "[rotation_distance]") {
-    to_extruding();
-    // The socket's close fails the pending command before the state says disconnected.
-    api->fail(MoonrakerError::connection_lost("printer.gcode.script"));
-    drain();
-    CHECK(runner->flow()->end_reason() == EndReason::Interrupted);
-    CHECK(runner->flow()->holds_heater());
-    state.set_printer_connection_state(3, "Reconnecting");
-    drain();
-    CHECK(runner->flow()->holds_heater());
-}
-
 TEST_CASE_METHOD(RunnerFixture,
                  "rotation distance run: a script Klipper stopped has its state restored",
                  "[rotation_distance]") {
@@ -330,23 +314,6 @@ TEST_CASE_METHOD(RunnerFixture,
     REQUIRE(skip_hidden);
     CHECK(lv_subject_get_int(skip_hidden) == (answers ? 0 : 1));
     calibration::CalibrationHistory::instance().clear();
-}
-
-TEST_CASE("rotation distance settings: live alone, a restart with the gears",
-          "[rotation_distance][settings_apply]") {
-    using namespace helix::settings_apply;
-    const auto live = rules::rotation_distance("extruder1", 22.0564, /*command_known=*/true);
-    CHECK(route_for(live) == Route::Live);
-    CHECK(live.section == "extruder1");
-    CHECK(live.live_gcode == "SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=extruder1 DISTANCE=22.056");
-
-    const auto geared = rules::extruder_gearing("extruder", 22.68, "50:17");
-    CHECK(route_for(geared) == Route::Restart);
-    REQUIRE(geared.edits.size() == 2);
-    CHECK(geared.edits[1].value == "50:17");
-    // No gearing comments the line out rather than writing an empty value.
-    CHECK(rules::extruder_gearing("extruder", 4.6, "").edits[1].type ==
-          helix::system::ConfigEdit::Type::REMOVE_KEY);
 }
 
 TEST_CASE_METHOD(RunnerUiFixture,

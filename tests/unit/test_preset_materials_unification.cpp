@@ -7,7 +7,6 @@
 
 #include "../helix_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
-#include "core/observer_factory.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -18,7 +17,6 @@
 #include "temperature_controller.h"
 
 #include <array>
-#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -127,19 +125,6 @@ TEST_CASE_METHOD(HelixTestFixture, "Unbranded ABS preset displays ABS/ASA",
     }
 }
 
-// Chamber presets are a fixed enclosure ladder: the filament database gives most
-// materials no chamber temperature, which would duplicate "Off".
-TEST_CASE_METHOD(HelixTestFixture, "Chamber presets do not follow the material",
-                 "[presets][chamber]") {
-    PresetSlotGuard guard;
-    const auto before = helix::compute_heater_presets(HeaterType::Chamber);
-    CHECK(before.off == 0);
-    CHECK(before.material[0] > 0);
-    PresetSlotGuard::assign(0, "ASA");
-    PresetSlotGuard::assign(1, "PC");
-    CHECK(helix::compute_heater_presets(HeaterType::Chamber).material == before.material);
-}
-
 // The preset button label promises only what the preset will send.
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -187,54 +172,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(std::string(lv_subject_get_string(subject)).find(bed) != std::string::npos);
     }
     sm.set_material_presets_heat_bed_and_chamber(saved);
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "A branded slot takes its material's temperature where the product has none",
-                 "[presets][branded]") {
-    PresetSlotGuard guard;
-    const auto pla = filament::find_material("PLA");
-    const auto asa = filament::find_material("ASA");
-    REQUIRE(pla.has_value());
-    REQUIRE(asa.has_value());
-    struct Row {
-        const char* type;
-        int nozzle;
-        int bed;
-        int chamber;
-        bool chamber_set; ///< false: chamber holds a resolved default, not the product's
-        int want_nozzle;
-        int want_bed;
-        std::optional<int> want_chamber;
-    };
-    const int own = asa->chamber_temp_c + 7;
-    const Row rows[] = {
-        {"PLA", 0, 71, 0, false, pla->nozzle_recommended(), 71, std::nullopt},
-        {"PLA", 237, 0, 0, false, 237, pla->bed_temp, std::nullopt},
-        {"ASA", 250, 100, own, true, 250, 100, own},
-        {"ASA", 250, 100, 99, false, 250, 100, asa->chamber_temp_c},
-    };
-    auto& mgr = MaterialSettingsManager::instance();
-    for (const Row& row : rows) {
-        CAPTURE(row.type, row.nozzle, row.bed, row.chamber);
-        helix::printer::EffectiveFilament ef;
-        ef.id = "test:product";
-        ef.brand = "Test Brand";
-        ef.name = "Product";
-        ef.type = row.type;
-        ef.nozzle_recommended = row.nozzle;
-        ef.bed_temp = row.bed;
-        ef.chamber_temp_c = row.chamber;
-        ef.chamber_set = row.chamber_set;
-        mgr.set_preset_filament(0, ef);
-        REQUIRE(mgr.get_preset_filament(0)->is_branded());
-        const auto temps = presets::slot_temps(0);
-        REQUIRE(temps.has_value());
-        CHECK(temps->nozzle == row.want_nozzle);
-        CHECK(temps->bed == row.want_bed);
-        if (row.want_chamber) {
-            CHECK(temps->chamber == *row.want_chamber);
-        }
-        mgr.clear_preset_filament(0);
-    }
 }

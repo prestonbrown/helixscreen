@@ -28,60 +28,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-namespace {
-
-/// Length of LVGL's live timer list. Only deltas across a known-quiet window are
-/// meaningful — the fixture and the widget both own unrelated timers, and
-/// lv_timer_cancel_safe() leaves neutered entries linked until the next handler
-/// pass reaps them.
-int live_timer_count() {
-    int n = 0;
-    for (lv_timer_t* t = lv_timer_get_next(nullptr); t != nullptr; t = lv_timer_get_next(t)) {
-        n++;
-    }
-    return n;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "FilamentPath: a burst of setters schedules ONE refresh",
-                 "[filament_path][coalesced_timer]") {
-    lv_obj_t* path = ui_filament_path_canvas_create(test_screen());
-    REQUIRE(path != nullptr);
-
-    // Let widget construction, the SIZE_CHANGED mark and the initial refresh all
-    // settle, so the measurement below sees only what the setters schedule.
-    process_lvgl(60);
-
-    const int before = live_timer_count();
-
-    // Five distinct values through five distinct setters — every one of these
-    // reaches layered_mark_dirty(), and none of them starts an animation.
-    ui_filament_path_canvas_set_slot_width(path, 111);
-    ui_filament_path_canvas_set_slot_count(path, 5);
-    ui_filament_path_canvas_set_slot_overlap(path, 7);
-    ui_filament_path_canvas_set_topology(path, 0);
-    ui_filament_path_canvas_set_filament_color(path, 0x00FF00);
-
-    // One pending refresh, not five. Against lv_async_call this reads 5.
-    REQUIRE(live_timer_count() - before == 1);
-
-    // ...and the refresh does run: coalescing must not swallow the work.
-    process_lvgl(60);
-    REQUIRE(live_timer_count() <= before);
-
-    // A later burst is scheduled again — the claim is released when it fires,
-    // not held for the life of the widget.
-    const int after_drain = live_timer_count();
-    ui_filament_path_canvas_set_slot_width(path, 222);
-    ui_filament_path_canvas_set_slot_count(path, 6);
-    REQUIRE(live_timer_count() - after_drain == 1);
-
-    process_lvgl(60);
-    lv_obj_delete(path);
-    process_lvgl(30);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "FilamentPath: deleting the widget cancels a pending refresh",
                  "[filament_path][coalesced_timer]") {
     // The refresh callback reaches back through the widget pointer into

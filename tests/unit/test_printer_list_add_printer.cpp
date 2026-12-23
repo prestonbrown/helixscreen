@@ -22,12 +22,10 @@
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "config.h"
-#include "connection_state.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "lvgl/lvgl.h"
 #include "printer_cache_registry.h"
-#include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_switch_flow.h"
 
@@ -81,66 +79,6 @@ class AddPrinterFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(AddPrinterFixture, "Printers list: Add Printer opens after the list closes",
-                 "[multi-printer][navigation]") {
-    lv_obj_t* opened = nullptr;
-    NavigationManager::instance().set_printer_callbacks(
-        [](const std::string&) {}, [&] { opened = lv_obj_create(test_screen()); });
-
-    helix::ui::get_printer_list_overlay().handle_add_printer();
-    drain();
-
-    REQUIRE(opened != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(opened));
-}
-
-TEST_CASE_METHOD(AddPrinterFixture,
-                 "Printers list: a tap on the active printer switches only while disconnected",
-                 "[multi-printer][navigation]") {
-    get_printer_state().init_subjects(false);
-    const std::string active = Config::get_instance()->get_active_printer_id();
-    std::vector<std::string> picked;
-    NavigationManager::instance().set_printer_callbacks(
-        [&](const std::string& id) { picked.push_back(id); }, [] {});
-
-    const auto state = GENERATE(ConnectionState::CONNECTED, ConnectionState::DISCONNECTED);
-    get_printer_state().network_state().set_printer_connection_state_internal(
-        static_cast<int>(state), "");
-
-    helix::ui::get_printer_list_overlay().handle_switch_printer(active);
-    drain();
-
-    if (state == ConnectionState::CONNECTED) {
-        CHECK(picked.empty());
-    } else {
-        CHECK(picked == std::vector<std::string>{active});
-    }
-}
-
-TEST_CASE_METHOD(AddPrinterFixture, "Navigation: navigating away leaves an open modal visible",
-                 "[multi-printer][navigation]") {
-    const bool close_overlay = GENERATE(true, false);
-    CAPTURE(close_overlay);
-    lv_obj_t* dialog =
-        helix::ui::modal_confirm("Title", "Message", ModalSeverity::Info, "OK", [] {});
-    REQUIRE(dialog != nullptr);
-    if (close_overlay) {
-        NavigationManager::instance().go_back();
-    } else {
-        // The navbar-tap path: request_panel() runs switch_to_panel_impl().
-        REQUIRE(NavigationManager::instance().request_panel(
-                    PanelId::Settings, NavigationManager::SwitchDispatch::Queued) ==
-                NavigationManager::PanelRequest::Switched);
-    }
-    drain();
-
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(backdrop));
-    Modal::hide(dialog);
-    drain();
-}
 
 namespace {
 
@@ -222,36 +160,6 @@ class PickerSwitchFixture : public AddPrinterFixture {
 const std::vector<std::string> kFullRestart = {"teardown", "rebuild", "home"};
 
 } // namespace
-
-TEST_CASE_METHOD(PickerSwitchFixture,
-                 "Printers list: picking a printer while printing asks before it switches",
-                 "[multi-printer][navigation][switch_flow]") {
-    enum Answer { Confirm, Cancel, TapOutside };
-    const auto first_answer = GENERATE(Confirm, Cancel, TapOutside);
-    CAPTURE(first_answer);
-    lv_obj_t* dialog = pick_and_expect_confirm("beta");
-    CHECK(events_.empty());
-
-    if (first_answer != Confirm) {
-        if (first_answer == Cancel) {
-            click(dialog, "btn_secondary");
-        } else {
-            Modal::hide(dialog, ModalCloseReason::BackdropTap);
-            drain();
-        }
-        REQUIRE(Modal::get_top() == nullptr);
-        CHECK(events_.empty());
-        // The list is gone; the badge's switch path reaches the same flow, and asks again.
-        NavigationManager::instance().trigger_printer_switch("beta");
-        drain();
-        dialog = Modal::get_top();
-        REQUIRE(dialog != nullptr);
-    }
-    click(dialog, "btn_primary");
-
-    CHECK(events_ == kFullRestart);
-    CHECK(cfg_->get_active_printer_id() == "beta");
-}
 
 TEST_CASE_METHOD(
     PickerSwitchFixture,

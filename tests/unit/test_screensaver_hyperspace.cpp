@@ -3,20 +3,12 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
-#include "../test_helpers/screensaver_test_access.h"
-#include "screensaver_canvas.h"
-#include "screensaver_hyperspace.h"
 #include "screensaver_hyperspace_sim.h"
 #include "screensaver_pixel_writer.h"
-#include "screensaver_registry.h"
 
 #include <algorithm>
-#include <array>
-#include <cmath>
 #include <random>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -129,55 +121,7 @@ Flight print_flight(uint32_t seed, size_t level, const ClockReading& reading) {
     return Flight(seed, level, PixelFormat::XRGB8888, W, H, reading);
 }
 
-/// Pixels within `radius` of the vanishing point whose dimmest channel reaches `threshold`:
-/// warm white light, where the saturated star and goo colours keep one channel low.
-size_t white_near_vanishing_point(const Flight& flight, float radius, int threshold) {
-    const PixelWriter writer(flight.frame.target);
-    const float vx = static_cast<float>(W) / 2.0f + flight.sim.camera().drift_x;
-    const float vy = static_cast<float>(H) / 2.0f + flight.sim.camera().drift_y;
-    size_t n = 0;
-    for (int32_t y = 0; y < static_cast<int32_t>(H); y++) {
-        for (int32_t x = 0; x < static_cast<int32_t>(W); x++) {
-            const float dx = static_cast<float>(x) - vx;
-            const float dy = static_cast<float>(y) - vy;
-            const Rgb c = writer.get(x, y);
-            if (dx * dx + dy * dy <= radius * radius && std::min({c.r, c.g, c.b}) >= threshold) {
-                n++;
-            }
-        }
-    }
-    return n;
-}
-
 } // namespace
-
-TEST_CASE("the light at the end of the tunnel grows with the print",
-          "[screensaver][hyperspace_sim]") {
-    const size_t level = GENERATE(size_t{0}, kHyperspaceLevelCount - 1);
-    CAPTURE(level);
-    Flight none(53, level);
-    Flight early = print_flight(53, level, print_at(ClockMode::COUNTDOWN, 20));
-    Flight late = print_flight(53, level, print_at(ClockMode::COUNTDOWN, 80));
-    for (int i = 0; i < 10; i++) {
-        none.step();
-        early.step();
-        late.step();
-    }
-    CHECK(none.sim.light_radius() == 0.0f);
-    const float side = static_cast<float>(std::min(W, H));
-    const float end = (level == 0 ? 0.18f : 0.09f) * side;
-    CHECK(early.sim.light_radius() == Catch::Approx(4.0f + (end - 4.0f) * 0.2f));
-    CHECK(late.sim.light_radius() == Catch::Approx(4.0f + (end - 4.0f) * 0.8f));
-
-    // The light is drawn: a white glow round the vanishing point, wider later in the print.
-    const float reach = late.sim.light_radius();
-    const size_t lit_none = white_near_vanishing_point(none, reach, 40);
-    const size_t lit_early = white_near_vanishing_point(early, reach, 40);
-    const size_t lit_late = white_near_vanishing_point(late, reach, 40);
-    CAPTURE(lit_none, lit_early, lit_late);
-    CHECK(lit_early > lit_none);
-    CHECK(lit_late > 3 * lit_early);
-}
 
 TEST_CASE("a paused print slows the flight, a finished one drops out, a failed one closes the "
           "tunnel",

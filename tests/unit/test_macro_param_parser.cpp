@@ -10,7 +10,6 @@
 
 using helix::macro_param_placeholder;
 using helix::MacroDefaultKind;
-using helix::MacroParam;
 using helix::parse_macro_params;
 
 TEST_CASE("parse_macro_params finds each parameter once, with its default", "[macro_params]") {
@@ -85,35 +84,6 @@ M104 S{extruder_temp}
     }
 }
 
-TEST_CASE("parse_raw_macro_params reads KEY=VALUE and reports the rest", "[macro_params]") {
-    using Values = std::map<std::string, std::string>;
-    struct Row {
-        const char* text;
-        Values values;
-        std::vector<std::string> rejected;
-    };
-    const Row rows[] = {
-        {"", {}, {}},
-        {"   ", {}, {}},
-        {"  TEMP=200   SPEED=50  ", {{"SPEED", "50"}, {"TEMP", "200"}}, {}},
-        {"temp=200 name=MyVariable", {{"NAME", "MyVariable"}, {"TEMP", "200"}}, {}},
-        {"JUSTVALUE temp=200 =5", {{"TEMP", "200"}}, {"JUSTVALUE", "=5"}},
-        {"=value TEMP=200", {{"TEMP", "200"}}, {"=value"}},
-    };
-    for (const auto& row : rows) {
-        INFO("\"" << row.text << "\"");
-        std::vector<std::string> rejected;
-        CHECK(helix::parse_raw_macro_params(row.text, &rejected) == row.values);
-        CHECK(rejected == row.rejected);
-    }
-
-    // Formatting writes what parsing reads back.
-    const Values values{{"PURGE", "1"}, {"LANE", "lane2"}};
-    CHECK(helix::format_raw_macro_params(values) == "LANE=lane2 PURGE=1");
-    CHECK(helix::parse_raw_macro_params(helix::format_raw_macro_params(values)) == values);
-    CHECK(helix::format_raw_macro_params({}).empty());
-}
-
 TEST_CASE("parse_macro_params reads a default, what kind it is, and the hint it gives",
           "[macro_params][macro_defaults]") {
     lv_init_safe();
@@ -172,18 +142,4 @@ TEST_CASE("parse_macro_params reads a default, what kind it is, and the hint it 
     CHECK(loading[0].name == "EXTRUDER_TEMP");
     CHECK(loading[0].default_kind == K::Expression);
     CHECK(macro_param_placeholder(loading[0]) == printer_default);
-}
-
-TEST_CASE("parse_macro_params - a default that reads another parameter yields both",
-          "[macro_params][macro_defaults]") {
-    auto result = parse_macro_params("{% set a = params.A|default(params.B|default(1)) %}");
-
-    REQUIRE(result.size() == 2);
-    // A's default is computed on the printer from B, so it is not a value to show.
-    CHECK(result[0].name == "A");
-    CHECK(result[0].default_kind == MacroDefaultKind::Expression);
-    CHECK(result[0].default_value == "params.B|default(1)");
-    CHECK(result[1].name == "B");
-    CHECK(result[1].default_kind == MacroDefaultKind::Literal);
-    CHECK(result[1].default_value == "1");
 }

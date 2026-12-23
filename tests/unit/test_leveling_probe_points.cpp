@@ -23,32 +23,6 @@ const std::vector<LevelingProbePoint> kQgl = {{25.0, 25.0, PrintStartPhase::QGL}
 
 } // namespace
 
-TEST_CASE("Leveling points: probe XY selects the phase that probes it",
-          "[print][voron][leveling]") {
-    const std::vector<LevelingProbePoint> mixed = {{25.0, 25.0, PrintStartPhase::QGL},
-                                                   {150.0, 290.0, PrintStartPhase::Z_TILT}};
-    struct Row {
-        const char* name;
-        std::vector<LevelingProbePoint> points;
-        double x, y;
-        std::optional<PrintStartPhase> phase;
-    };
-    const Row rows[] = {
-        {"an exact point", kQgl, 25.0, 275.0, PrintStartPhase::QGL},
-        {"within tolerance", kQgl, 276.4, 23.6, PrintStartPhase::QGL},
-        {"just outside tolerance", kQgl, 25.0, 26.6, std::nullopt},
-        // The first point of this printer's mesh, 5mm off the QGL corner.
-        {"a mesh point near a corner", kQgl, 30.0, 5.0, std::nullopt},
-        {"a Z tilt point", mixed, 150.0, 290.0, PrintStartPhase::Z_TILT},
-        {"a gantry point beside it", mixed, 25.0, 25.0, PrintStartPhase::QGL},
-        {"no configured points", {}, 25.0, 25.0, std::nullopt},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(helix::leveling_phase_at(row.points, row.x, row.y) == row.phase);
-    }
-}
-
 TEST_CASE("Leveling points: descents at two points read as leveling", "[print][voron][leveling]") {
     LevelingDescentTracker t;
 

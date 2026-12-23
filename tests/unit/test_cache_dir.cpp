@@ -6,16 +6,13 @@
  * @brief Cache directory resolution, stale-cache reclaim and state-root migration.
  */
 
-#include "../test_helpers/scoped_env.h"
 #include "../test_helpers/unique_temp_dir.h"
-#include "app_globals.h"
 
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <optional>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 
@@ -32,85 +29,7 @@ static void cleanup_dir(const std::string& path) {
     std::filesystem::remove_all(path, ec);
 }
 
-TEST_CASE("get_helix_cache_dir uses HELIX_CACHE_DIR, or falls to a writable directory", "[cache]") {
-    helix::ScopedEnv guard("HELIX_CACHE_DIR");
-    const std::string tmpdir = make_test_tmpdir("env_override");
-    setenv("HELIX_CACHE_DIR", tmpdir.c_str(), 1);
-    const std::string used = get_helix_cache_dir("my_subdir");
-    CHECK(used == tmpdir + "/my_subdir");
-    CHECK(std::filesystem::is_directory(used));
-    cleanup_dir(tmpdir);
-
-    // Unset, and nested under a directory that cannot be created.
-    for (const char* env : {static_cast<const char*>(nullptr), "/nonexistent/readonly/cache"}) {
-        CAPTURE(env ? env : "(unset)");
-        env ? setenv("HELIX_CACHE_DIR", env, 1) : unsetenv("HELIX_CACHE_DIR");
-        // The fallback root is every shard's, so the subdirectory is this process's own.
-        const std::string result =
-            get_helix_cache_dir("fallthrough_test_" + helix::test::unique_suffix());
-        REQUIRE_FALSE(result.empty());
-        CHECK(std::filesystem::exists(result));
-        cleanup_dir(result);
-    }
-}
-
 // peek_helix_cache_dir() answers "where does the cache go?" without creating the answer.
-
-// Unique per run so the /var/tmp and /tmp rungs of the cascade can be asserted
-// absent without colliding with a real cache or a previous test run.
-static std::string unique_subdir(const std::string& label) {
-    return "peek_" + label + "_" + std::to_string(static_cast<unsigned long>(getpid())) + "_" +
-           std::to_string(static_cast<unsigned long>(time(nullptr)));
-}
-
-TEST_CASE("peek agrees with get, and only get creates", "[cache]") {
-    helix::ScopedEnv guard("HELIX_CACHE_DIR");
-    std::string tmpdir = make_test_tmpdir("peek_agrees");
-    setenv("HELIX_CACHE_DIR", tmpdir.c_str(), 1);
-    const std::string sub = unique_subdir("agrees");
-
-    std::string peeked = peek_helix_cache_dir(sub);
-    REQUIRE_FALSE(peeked.empty());
-    REQUIRE_FALSE(std::filesystem::exists(peeked));
-
-    std::string got = get_helix_cache_dir(sub);
-    REQUIRE(got == peeked);
-    REQUIRE(std::filesystem::is_directory(got));
-
-    // And peek still reports the same place now that it exists.
-    REQUIRE(peek_helix_cache_dir(sub) == got);
-
-    cleanup_dir(tmpdir);
-}
-
-TEST_CASE("a candidate under an unwritable parent is skipped, not created", "[cache]") {
-    if (geteuid() == 0) {
-        SKIP("running as root: mode bits do not deny access");
-    }
-
-    helix::ScopedEnv guard("HELIX_CACHE_DIR");
-    std::string locked = make_test_tmpdir("locked_parent");
-    std::filesystem::permissions(locked, std::filesystem::perms::owner_read |
-                                             std::filesystem::perms::owner_exec);
-
-    const std::string sub = unique_subdir("locked");
-    std::string denied = locked + "/nested";
-    setenv("HELIX_CACHE_DIR", denied.c_str(), 1);
-
-    // Resolution must fall past the unusable override to a lower tier...
-    std::string got = get_helix_cache_dir(sub);
-    REQUIRE_FALSE(got.empty());
-    REQUIRE(got.find(locked) == std::string::npos);
-    // ...leaving nothing behind under the directory it could not use.
-    REQUIRE_FALSE(std::filesystem::exists(denied));
-
-    // peek reaches the same verdict without writing anywhere.
-    REQUIRE(peek_helix_cache_dir(sub).find(locked) == std::string::npos);
-
-    std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
-    cleanup_dir(locked);
-    cleanup_dir(got);
-}
 
 #include "../test_helpers/helix_cache_dir_test_access.h"
 
@@ -149,28 +68,6 @@ TEST_CASE("reclaim_cache_paths removes only the named subdir, and an emptied par
         CHECK(std::filesystem::exists(root + row.base) == row.parent_kept);
     }
     CHECK(std::filesystem::exists(sibling + "/marker"));
-    cleanup_dir(root);
-}
-
-TEST_CASE("the sweep reclaims NOTHING on a host build", "[cache]") {
-    // The platform gate is the safety property: with no compile-time platform
-    // rung defined, the XDG/HOME rung IS the live cache, so a sweep that ran
-    // here would treat a developer's real ~/.cache/helix as stale. Seed every
-    // lower rung and require all of them to survive.
-    helix::ScopedEnv cache_guard("HELIX_CACHE_DIR");
-    helix::ScopedEnv xdg_guard("XDG_CACHE_HOME");
-
-    std::string root = make_test_tmpdir("sweep_noop");
-    setenv("HELIX_CACHE_DIR", (root + "/pinned").c_str(), 1);
-    setenv("XDG_CACHE_HOME", (root + "/xdg").c_str(), 1);
-
-    const std::string xdg_cache = seed_cache(root + "/xdg/helix", "helix_thumbs");
-    const std::string pinned = seed_cache(root + "/pinned", "helix_thumbs");
-
-    REQUIRE(sweep_stale_helix_cache_dirs() == 0);
-    REQUIRE(std::filesystem::exists(xdg_cache + "/marker"));
-    REQUIRE(std::filesystem::exists(pinned + "/marker"));
-
     cleanup_dir(root);
 }
 

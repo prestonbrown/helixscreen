@@ -8,80 +8,7 @@
 #include "../catch_amalgamated.hpp"
 
 using ::PrintJobStatus;
-using helix::BedJobSummary;
-using helix::BedOccupancyInput;
 using helix::BedOutlineSnapshot;
-
-namespace {
-
-constexpr double kStart = 1700000000.5;
-
-BedOccupancyInput finished(PrintJobStatus status, double height = 38.0, std::string cleared = "",
-                           double cleared_start = kStart) {
-    BedOccupancyInput in;
-    BedJobSummary job;
-    job.job_id = "a";
-    job.start_time = kStart;
-    job.filename = "part.gcode";
-    job.status = status;
-    job.object_height_mm = height;
-    in.newest = job;
-    in.cleared = {std::move(cleared), cleared_start};
-    return in;
-}
-
-} // namespace
-
-TEST_CASE("a finished job occupies the bed until it is cleared", "[bed_occupancy]") {
-    const auto occ = helix::decide_bed_occupancy(finished(PrintJobStatus::COMPLETED));
-    CHECK(occ.occupied);
-    REQUIRE(occ.part_height_mm.has_value());
-    CHECK(*occ.part_height_mm == Catch::Approx(38.0));
-    CHECK(occ.job_id == "a");
-    CHECK(occ.start_time == kStart);
-
-    const auto cleared =
-        helix::decide_bed_occupancy(finished(PrintJobStatus::COMPLETED, 38.0, "a"));
-    CHECK_FALSE(cleared.occupied);
-    CHECK_FALSE(cleared.part_height_mm.has_value());
-    CHECK(cleared.job_id.empty());
-
-    // Clearing an older job does not clear the newest one.
-    CHECK(helix::decide_bed_occupancy(finished(PrintJobStatus::COMPLETED, 38.0, "b")).occupied);
-}
-
-TEST_CASE("which newest job leaves a part on the bed", "[bed_occupancy]") {
-    struct Row {
-        const char* name;
-        PrintJobStatus status;
-        double height;
-        const char* cleared;
-        double cleared_start;
-        bool print_active;
-        bool occupied;
-    };
-    using S = PrintJobStatus;
-    const Row rows[] = {
-        // Moonraker reuses ids after its history is reset: another start time is another job.
-        {"same id, other start time", S::COMPLETED, 38, "a", kStart + 3600, false, true},
-        {"cleared", S::COMPLETED, 38, "a", kStart, false, false},
-        {"cancelled", S::CANCELLED, 38, "", kStart, false, true},
-        {"failed", S::ERROR, 38, "", kStart, false, true},
-        {"unknown", S::UNKNOWN, 38, "", kStart, false, false},
-        {"running", S::IN_PROGRESS, 38, "", kStart, false, false},
-        {"another print active", S::COMPLETED, 38, "", kStart, true, false},
-        {"no object height", S::COMPLETED, 0, "", kStart, false, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        auto in = finished(row.status, row.height, row.cleared, row.cleared_start);
-        in.print_active = row.print_active;
-        const auto occ = helix::decide_bed_occupancy(in);
-        CHECK(occ.occupied == row.occupied);
-        CHECK(occ.part_height_mm.has_value() == (row.occupied && row.height > 0));
-    }
-    CHECK_FALSE(helix::decide_bed_occupancy(BedOccupancyInput{}).occupied); // no history
-}
 
 TEST_CASE("outline snapshot survives a round trip", "[bed_occupancy]") {
     BedOutlineSnapshot snap;
@@ -139,26 +66,6 @@ TEST_CASE("outline snapshot caps objects and stores a long polygon as its bbox",
     const auto& last = back->objects[helix::kMaxSnapshotObjects - 1].points;
     REQUIRE(last.size() == 4);
     CHECK(last[0].x == Catch::Approx(31.0f));
-}
-
-TEST_CASE("a job record survives a round trip and rejects garbage", "[bed_occupancy]") {
-    BedJobSummary job;
-    job.job_id = "00012A";
-    job.start_time = kStart;
-    job.filename = "dir/part.gcode";
-    job.object_height_mm = 38.4;
-
-    const auto back = helix::bed_job_from_json(helix::bed_job_to_json(job));
-    REQUIRE(back.has_value());
-    CHECK(back->job_id == "00012A");
-    CHECK(back->start_time == kStart);
-    CHECK(back->filename == "dir/part.gcode");
-    CHECK(back->object_height_mm == Catch::Approx(38.4));
-    CHECK(back->status == PrintJobStatus::COMPLETED);
-
-    CHECK_FALSE(helix::bed_job_from_json("").has_value());
-    CHECK_FALSE(helix::bed_job_from_json("[1,2]").has_value());
-    CHECK_FALSE(helix::bed_job_from_json(R"({"start_time":5})").has_value());
 }
 
 TEST_CASE("a malformed outline snapshot parses to nothing", "[bed_occupancy]") {

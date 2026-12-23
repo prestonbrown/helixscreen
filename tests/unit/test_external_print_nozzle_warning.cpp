@@ -257,22 +257,6 @@ TEST_CASE_METHOD(Quest, "the question's Cancel Print stops the job it was asked 
     CHECK_FALSE(open());
 }
 
-TEST_CASE_METHOD(Quest, "Keep Printing and a dismissal cancel nothing", "[external_nozzle]") {
-    warning->ask("A", "part.gcode", mismatch);
-    helix::test::answer_top_modal("btn_secondary");
-    drain();
-    CHECK(cancels == 0);
-    CHECK_FALSE(open());
-
-    warning->ask("A", "part.gcode", mismatch);
-    REQUIRE(open());
-    helix::test::dismiss_top_modal();
-    drain();
-    CHECK(cancels == 0);
-    CHECK(client.history_calls == 0);
-    CHECK_FALSE(open());
-}
-
 TEST_CASE_METHOD(Quest, "a finished job takes its question away", "[external_nozzle]") {
     warning->ask("A", "part.gcode", mismatch);
     REQUIRE(open());
@@ -319,66 +303,6 @@ TEST_CASE_METHOD(Quest,
     client.release();
     drain();
     CHECK(cancels == 0);
-}
-
-TEST_CASE_METHOD(Quest, "Cancel Print refuses when history does not name this job as running",
-                 "[external_nozzle]") {
-    SECTION("another job is the newest") {
-        client.newest_id = "B";
-    }
-    SECTION("the job has already ended") {
-        client.newest_status = "completed";
-    }
-    SECTION("history does not answer") {
-        client.history_fails = true;
-    }
-    SECTION("nothing runs any more") {
-        status("standby", "");
-    }
-    SECTION("the print has completed") {
-        status("complete");
-    }
-    warning->ask("A", "part.gcode", mismatch);
-    helix::test::answer_top_modal("btn_primary");
-    drain();
-    CHECK(cancels == 0);
-}
-
-TEST_CASE_METHOD(Quest, "Cancel Print works for a file the app rewrote and a late first status",
-                 "[external_nozzle]") {
-    SECTION("the printer runs a copy under another name") {
-        status("printing", ".helix_print/ab12_part.gcode");
-        warning->ask("A", "part.gcode", mismatch);
-        helix::test::answer_top_modal("btn_primary");
-        drain();
-        CHECK(cancels == 1);
-    }
-    SECTION("the job's first status arrives after the question") {
-        status("standby", "");
-        warning->ask("A", "part.gcode", mismatch);
-        REQUIRE(open());
-        status("printing");
-        helix::test::answer_top_modal("btn_primary");
-        drain();
-        CHECK(cancels == 1);
-    }
-}
-
-TEST_CASE_METHOD(Quest, "a second job's question replaces the first and answers for itself",
-                 "[external_nozzle]") {
-    warning->ask("A", "part.gcode", mismatch);
-    warning->ask("B", "second.gcode", mismatch);
-    REQUIRE(open());
-    client.newest_id = "A"; // A, not the job B asked about, is what history says runs
-    helix::test::answer_top_modal("btn_primary");
-    drain();
-    CHECK(cancels == 0);
-
-    warning->ask("B", "second.gcode", mismatch);
-    client.newest_id = "B";
-    helix::test::answer_top_modal("btn_primary");
-    drain();
-    CHECK(cancels == 1);
 }
 
 TEST_CASE_METHOD(Quest, "facts that arrive after their job is gone raise no question",

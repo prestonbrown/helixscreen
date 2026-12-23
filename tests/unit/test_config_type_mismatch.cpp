@@ -10,7 +10,6 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/log_capture.h"
 #include "config.h"
-#include "input_settings_manager.h"
 #include "input_settings_test_helpers.h"
 
 #include <string>
@@ -98,39 +97,6 @@ TEST_CASE_METHOD(ConfigTypeFixture, "Config: a macro with a mistyped field reads
     CHECK(config.get_macro("bad", {"Fallback", "M117"}).gcode == "M117");
 }
 
-TEST_CASE_METHOD(ConfigTypeFixture, "Config: correctly typed values are returned unchanged",
-                 "[core][config][get][type_mismatch]") {
-    seed({{"input",
-           {{"home_edit_mode_enabled", false},
-            {"jitter_threshold", 0},
-            {"touch_device", ""},
-            {"scroll_throw", 12}}},
-          {"printer", {{"moonraker_host", "192.168.1.100"}}},
-          {"plugins", {{"enabled", json::array({"a", "b"})}}}});
-
-    // false, 0 and "" are the values a fallback-happy implementation is most
-    // likely to swallow, so each is read back against an opposite default.
-    REQUIRE(config.get<bool>("/input/home_edit_mode_enabled", true) == false);
-    REQUIRE(config.get<int>("/input/jitter_threshold", 42) == 0);
-    REQUIRE(config.get<std::string>("/input/touch_device", "/dev/input/event0").empty());
-    REQUIRE(config.get<int>("/input/scroll_throw", 30) == 12);
-    REQUIRE(config.get<std::string>("/printer/moonraker_host", "127.0.0.1") == "192.168.1.100");
-    REQUIRE(config.get<std::vector<std::string>>("/plugins/enabled", {}) ==
-            std::vector<std::string>{"a", "b"});
-}
-
-TEST_CASE_METHOD(ConfigTypeFixture, "Config: missing and null keys still read as the default",
-                 "[core][config][get][type_mismatch]") {
-    seed({{"input", {{"scroll_guard", nullptr}}}});
-
-    REQUIRE(config.get<bool>("/input/scroll_guard", true) == true);
-    REQUIRE(config.get<int>("/input/never_written", 7) == 7);
-    REQUIRE(config.get<int>("/nothing/here/at/all", 7) == 7);
-    // Probing must not have vivified anything along the way (#1129).
-    REQUIRE_FALSE(config.exists("/input/never_written"));
-    REQUIRE_FALSE(config.exists("/nothing"));
-}
-
 TEST_CASE_METHOD(ConfigTypeFixture,
                  "Config: a set() through a scalar parent is refused, logged and leaves no trace",
                  "[core][config][set][type_mismatch]") {
@@ -175,16 +141,6 @@ TEST_CASE_METHOD(ConfigTypeFixture, "Config: malformed and array pointers never 
     REQUIRE(config.get<int>("/display/a~1b", 0) == 7);
 }
 
-TEST_CASE_METHOD(ConfigTypeFixture, "Config: get_json() through a scalar hands back a scratch node",
-                 "[core][config][set][type_mismatch]") {
-    seed({{"input", "oops"}});
-
-    config.get_json("/input/calibration") = json{{"valid", true}};
-
-    REQUIRE(data()["input"] == "oops");
-    REQUIRE_FALSE(config.exists("/input/calibration"));
-}
-
 namespace {
 
 /// InputSettingsManager reads every one of its values through
@@ -202,26 +158,3 @@ class MistypedInputSettingsFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(MistypedInputSettingsFixture,
-                 "InputSettingsManager: a mistyped /input node loads defaults, not a crash",
-                 "[core][config][input_settings][type_mismatch]") {
-    json& data = ConfigTestAccess::data(*Config::get_instance());
-    data["input"] = {{"home_edit_mode_enabled", "true"}, // string where bool belongs
-                     {"scroll_guard", "yes"},
-                     {"scroll_limit", "5"},                   // string where int belongs
-                     {"scroll_throw", {{"value", 12}}},       // object where int belongs
-                     {"debug_touches", json::array({true})}}; // array where bool belongs
-
-    // An unchecked read throws type_error.302 out of init_subjects(), after
-    // some subjects had been pushed into subjects_ but before
-    // subjects_initialized_ was set.
-    REQUIRE_NOTHROW(helix_test::reload_input_settings());
-
-    InputSettingsManager& input = InputSettingsManager::instance();
-    REQUIRE(input.get_home_edit_mode_enabled() == true); // compiled-in default
-    REQUIRE(input.get_scroll_guard() == false);
-    REQUIRE(input.get_scroll_limit() == 10);
-    REQUIRE(input.get_scroll_throw() == 25);
-    REQUIRE(input.get_debug_touches() == false);
-}

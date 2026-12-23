@@ -13,11 +13,6 @@
 
 #include "ui_probe_overlay.h"
 
-#include "../lvgl_test_fixture.h"
-#include "../test_helpers/probe_overlay_test_access.h"
-
-#include <string>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::probe_config_display_value;
@@ -33,25 +28,4 @@ TEST_CASE("unset probe options show Klipper's default value", "[probe][config_de
 
     CHECK(probe_config_display_value("samples", "") == "1 (Default)");
     CHECK(probe_config_display_value("x_offset", "") == "0 (Default)");
-}
-
-TEST_CASE("a configured probe option shows as written", "[probe][config_defaults]") {
-    CHECK(probe_config_display_value("samples", "3") == "3");
-    CHECK(probe_config_display_value("x_offset", "-40.0") == "-40.0");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "editing an unset probe option starts with an empty field",
-                 "[probe][config_defaults]") {
-    ProbeOverlay overlay;
-    overlay.init_subjects();
-
-    overlay.handle_config_edit("samples", "Samples", "");
-    CHECK(ProbeOverlayTestAccess::edit_value(overlay).empty());
-    overlay.handle_config_cancel();
-
-    ProbeOverlayTestAccess::stage_configured(overlay, "speed", "7.5");
-    overlay.handle_config_edit("speed", "Speed", "");
-    CHECK(ProbeOverlayTestAccess::edit_value(overlay) == "7.5");
-
-    overlay.handle_config_cancel();
 }

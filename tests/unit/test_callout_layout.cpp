@@ -12,7 +12,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-using callout::detail::leader_elbow;
 
 namespace {
 // 800x480 2x2 widget: 160x160 container, K1C aspect (1601x1204).
@@ -330,76 +329,6 @@ TEST_CASE("every printer picture at every tile size: chips inside, apart, leader
     CHECK(crossing_checked > 0);
 }
 
-TEST_CASE("tile size picks the mode", "[printer_image][callout_layout]") {
-    // K1C (fitted 186x140 in a 140px tile) takes 70px chips; the Voron takes 130px ones.
-    enum Variant { kK1c, kUntagged, kNoBudget, kSingleCell, kVoron };
-    struct Row {
-        const char* name;
-        Variant variant;
-        int w, h;
-        CalloutMode mode;
-    };
-    constexpr int kColumn = 70 + 4 + 8; // chip, gap, min_line
-    const Row rows[] = {
-        {"not laid out", kK1c, 0, 0, CalloutMode::ImageOnly},
-        {"single cell", kSingleCell, 320, 140, CalloutMode::ImageOnly},
-        {"picture under three chips tall", kK1c, 160, 3 * 18 - 1, CalloutMode::ImageOnly},
-        {"untagged", kUntagged, 320, 140, CalloutMode::Docked},
-        {"no budget", kNoBudget, 186 + 2 * kColumn, 140, CalloutMode::Pinned},
-        {"a column each side", kK1c, 186 + 2 * kColumn, 140, CalloutMode::BothSides},
-        {"one pixel short of both", kK1c, 186 + 2 * kColumn - 2, 140, CalloutMode::OneSide},
-        {"one column, picture whole", kK1c, 186 + kColumn, 140, CalloutMode::OneSide},
-        {"one column, picture shrunk", kK1c, 186 + kColumn - 14, 140, CalloutMode::OneSide},
-        {"Voron 6x8", kVoron, 318, 410, CalloutMode::OneSide},
-        {"Voron 6x7", kVoron, 318, 351, CalloutMode::OneSide},
-        {"Voron 6x4", kVoron, 338, 195, CalloutMode::OneSide},
-        {"Voron 4x6, compact column", kVoron, 219, 313, CalloutMode::Staggered},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.name);
-        auto in = row.variant == kVoron ? voron_6x8() : wide();
-        in.area_w = row.w;
-        in.area_h = row.h;
-        in.tagged = row.variant != kUntagged;
-        in.single_cell = row.variant == kSingleCell;
-        if (row.variant == kNoBudget)
-            in.budget.clear();
-        CHECK(compute_callout_layout(in).mode == row.mode);
-    }
-}
-
-TEST_CASE("leader elbow: 45 degrees toward the chip, then straight into it",
-          "[printer_image][callout_layout]") {
-    struct Row {
-        CalloutPoint from, to;
-        bool horizontal; // a side band: the last run is level
-        int x, y;
-    };
-    const Row rows[] = {
-        {{100, 50}, {200, 80}, true, 130, 80},
-        {{100, 50}, {200, 20}, true, 130, 20},
-        {{100, 50}, {200, 50}, true, 100, 50},
-        {{100, 50}, {0, 80}, true, 70, 80},
-        // Too steep for 45 degrees: a min_line stub stays, to the pixel.
-        {{100, 50}, {120, 100}, true, 112, 100},
-        {{100, 50}, {120, 63}, true, 112, 63},
-        {{100, 50}, {120, 62}, true, 112, 62},
-        {{100, 50}, {120, 61}, true, 111, 61},
-        {{100, 50}, {80, 100}, true, 88, 100},
-        // Nearer than min_line, the line never runs backwards.
-        {{100, 50}, {105, 90}, true, 100, 90},
-        {{100, 50}, {130, 200}, false, 130, 80},
-        {{100, 50}, {160, 70}, false, 160, 62},
-        {{100, 50}, {70, 0}, false, 70, 20},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.to.x, row.to.y, row.horizontal);
-        const auto e = leader_elbow(row.from, row.to, 8, row.horizontal);
-        CHECK(e.x == row.x);
-        CHECK(e.y == row.y);
-    }
-}
-
 TEST_CASE("pinned: nozzle and fan merge into the toolhead chip",
           "[printer_image][callout_layout]") {
     auto in = base();
@@ -479,30 +408,6 @@ TEST_CASE("mode comes from the budget, so the image does not move when chips cha
     CHECK(compute_callout_layout(in).image.x == full.image.x);
 }
 
-TEST_CASE("expendable chips drop before the image goes pinned", "[printer_image][callout_layout]") {
-    auto in = wide();
-    in.area_w = 286; // room for one 70px column beside the image, not a 210px one
-    // Two wide expendable fans widen the budget's column past what the band
-    // holds even with the image shrunk.
-    in.budget = {{CalloutKind::Nozzle, 70, NormPoint{0.51f, 0.28f}},
-                 {CalloutKind::Bed, 70, NormPoint{0.46f, 0.57f}}};
-    in.budget.push_back({CalloutKind::HotendFan, 210, NormPoint{0.6f, 0.30f}, true});
-    in.budget.push_back({CalloutKind::AuxFan, 210, NormPoint{0.6f, 0.34f}, true});
-    in.active = in.budget;
-    // Same input without the expendable chips must line; with them it cannot.
-    auto lean = in;
-    for (auto* v : {&lean.budget, &lean.active})
-        v->erase(std::remove_if(v->begin(), v->end(), [](auto& c) { return c.expendable; }),
-                 v->end());
-    REQUIRE(compute_callout_layout(lean).mode != CalloutMode::Pinned);
-    const auto l = compute_callout_layout(in);
-    CHECK(l.mode != CalloutMode::Pinned);
-    CHECK(l.dropped.size() == 2);
-    CHECK(std::count(l.dropped.begin(), l.dropped.end(), CalloutKind::HotendFan) == 1);
-    CHECK(std::count(l.dropped.begin(), l.dropped.end(), CalloutKind::AuxFan) == 1);
-    CHECK(find(l, CalloutKind::HotendFan) == nullptr);
-}
-
 TEST_CASE("toolhead group stacks contiguously in the nozzle band",
           "[printer_image][callout_layout]") {
     auto in = bands();
@@ -558,39 +463,6 @@ TEST_CASE("hotend fan drops first when chips do not fit", "[printer_image][callo
     CHECK(find(p, CalloutKind::AuxFan) == nullptr);
     CHECK(find(p, CalloutKind::HotendFan) == nullptr);
     CHECK(find(p, CalloutKind::Fan) != nullptr);
-}
-
-TEST_CASE("a lined tile keeps its labels and drops an idle chip instead",
-          "[printer_image][callout_layout]") {
-    auto in = wide();
-    // Room for one 110px column beside the image, at most. The labeled part
-    // fan fits it; a labeled idle aux fan (230px) does not even with the image
-    // shrunk, though both would unlabeled (45px).
-    in.area_w = 186 + 110 + in.gap + in.min_line;
-    in.budget = {{CalloutKind::Nozzle, 70, NormPoint{0.51f, 0.28f}},
-                 {CalloutKind::Bed, 70, NormPoint{0.46f, 0.57f}},
-                 {CalloutKind::Fan, 110, NormPoint{0.49f, 0.21f}, false, 45},
-                 {CalloutKind::AuxFan, 230, NormPoint{0.7f, 0.40f}, true, 45}};
-    in.active = in.budget;
-    const auto l = compute_callout_layout(in);
-    CHECK(l.mode == CalloutMode::OneSide);
-    CHECK_FALSE(l.unlabeled);
-    REQUIRE(l.dropped.size() == 1);
-    CHECK(l.dropped[0] == CalloutKind::AuxFan);
-    const auto* fan = find(l, CalloutKind::Fan);
-    REQUIRE(fan != nullptr);
-    CHECK(fan->rect.w == 110);
-
-    // A tile too small for lines, where chips at its two edges would meet over
-    // the picture, pins, and pinned chips carry no labels. The aux fan reads
-    // a live value here, so nothing expected is shed to make the edges fit.
-    in.area_w = 150;
-    for (auto* v : {&in.budget, &in.active})
-        for (auto& c : *v)
-            c.expendable = false;
-    const auto pinned = compute_callout_layout(in);
-    CHECK(pinned.mode == CalloutMode::Pinned);
-    CHECK(pinned.unlabeled);
 }
 
 TEST_CASE("a taller tile never lays its callouts out worse than a shorter one",

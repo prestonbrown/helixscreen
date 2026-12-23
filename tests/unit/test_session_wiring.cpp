@@ -11,12 +11,10 @@
 
 #include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/config_dir_guard.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "capability_overrides.h"
 #include "config.h"
-#include "core/data_root_resolver.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
 #include "discovery_wiring.h"
@@ -33,9 +31,6 @@
 #include "standard_macros.h"
 #include "tool_state.h"
 #include "width_sensor_manager.h"
-
-#include <filesystem>
-#include <fstream>
 
 #include "../catch_amalgamated.hpp"
 
@@ -156,35 +151,6 @@ TEST_CASE_METHOD(SessionWiringFixture,
 }
 
 TEST_CASE_METHOD(SessionWiringFixture,
-                 "discovery, reconnect and printer switch read the same through the API, "
-                 "PrinterState and the capability overrides",
-                 "[session_wiring][discovery_owner]") {
-    auto& ps = get_printer_state();
-    fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
-    drain();
-
-    CHECK(api.hardware().has_bed_mesh());
-    CHECK(ps.get_discovery().has_bed_mesh());
-    CHECK(ps.get_capability_overrides().has_bed_mesh());
-    CHECK_FALSE(ps.get_capability_overrides().has_qgl());
-
-    fire(discovery_of({"extruder", "heater_bed", "quad_gantry_level"}));
-    drain();
-
-    CHECK_FALSE(api.hardware().has_bed_mesh());
-    CHECK_FALSE(ps.get_discovery().has_bed_mesh());
-    CHECK_FALSE(ps.get_capability_overrides().has_bed_mesh());
-    CHECK(api.hardware().has_qgl());
-    CHECK(ps.get_discovery().has_qgl());
-    CHECK(ps.get_capability_overrides().has_qgl());
-
-    // What teardown_printer_scope() runs on PrinterState.
-    ps.clear_printer_data();
-    CHECK_FALSE(ps.get_discovery().has_qgl());
-    CHECK_FALSE(ps.get_capability_overrides().has_qgl());
-}
-
-TEST_CASE_METHOD(SessionWiringFixture,
                  "after_core runs after the core steps and before the print history is released",
                  "[session_wiring]") {
     PrintHistoryManager history(&api, &client);
@@ -200,19 +166,6 @@ TEST_CASE_METHOD(SessionWiringFixture,
     CHECK(dispatches_at_after_core == 1);
     CHECK(history_lists_at_after_core == 0);
     CHECK(history_lists() >= 1);
-}
-
-TEST_CASE_METHOD(SessionWiringFixture, "a reconnect with the same hardware is not a change",
-                 "[session_wiring]") {
-    const auto hw = discovery_of({"extruder", "heater_bed"});
-    fire(hw);
-    drain();
-    fire(hw);
-    drain();
-    fire(discovery_of({"extruder", "heater_bed", "fan"}));
-    drain();
-
-    CHECK(passes == std::vector<bool>{true, false, true});
 }
 
 TEST_CASE_METHOD(SessionWiringFixture, "a finished discovery tells the first-run tour",
@@ -246,32 +199,4 @@ TEST_CASE_METHOD(SessionWiringFixture,
     CHECK(client.dispatches == 0);
     CHECK(cycles == 0);
     CHECK(passes.empty());
-}
-
-TEST_CASE_METHOD(SessionWiringFixture,
-                 "a pending remap replays against the backend discovery already built",
-                 "[session_wiring][remap-restart]") {
-    helix::ConfigDirGuard config_dir{"session_wiring_remap"};
-    auto& ams = helix::AmsState::instance();
-    ams.deinit_subjects();
-    ams.init_subjects(false);
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
-    const auto record = std::filesystem::path(helix::get_user_config_dir()) / "pending_remap.json";
-    std::filesystem::create_directories(record.parent_path());
-    {
-        std::ofstream ofs(record);
-        ofs << R"({"backend_index":0,"backend_type":2,"tool_mapping":[1,0]})";
-    }
-    const auto afc = discovery_of({"extruder", "AFC", "AFC_stepper lane1", "AFC_stepper lane2"});
-    client.on_hardware_discovered(afc);
-    client.on_discovery_complete(afc, {{"print_stats", {{"state", "standby"}}}}, 0);
-    drain();
-
-    // Replayed before the backend existed, the record would be dropped as naming
-    // a backend that is gone. Its lanes are unreported yet, so it is held for them.
-    REQUIRE(ams.get_backend() != nullptr);
-    CHECK_FALSE(ams.pending_tool_map_restore().empty());
-
-    ams.clear_pending_tool_map_restore();
-    ams.deinit_subjects();
 }

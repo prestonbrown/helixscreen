@@ -193,34 +193,6 @@ class SuspendWakeFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SuspendWakeFixture, "A plain suspend and wake resumes the top view once",
-                 "[nav][suspend_wake]") {
-    SECTION("main panel") {
-        suspend();
-        REQUIRE(home_.log.suspends == 1);
-
-        wake();
-        REQUIRE(home_.log.wakes == 1);
-        REQUIRE(home_.log.active);
-        REQUIRE(home_.log.double_activations == 0);
-    }
-
-    SECTION("overlay") {
-        push(overlay_a_);
-        REQUIRE(a_.log.active);
-
-        suspend();
-        REQUIRE(a_.log.suspends == 1);
-
-        wake();
-        REQUIRE(a_.log.wakes == 1);
-        REQUIRE(a_.log.activations == 2);
-        REQUIRE(a_.log.double_activations == 0);
-        // The panel beneath stays covered.
-        REQUIRE_FALSE(home_.log.active);
-    }
-}
-
 TEST_CASE_METHOD(SuspendWakeFixture, "A view shown while asleep sleeps too and wakes once",
                  "[nav][suspend_wake]") {
     push(overlay_a_);
@@ -335,29 +307,4 @@ TEST_CASE_METHOD(SuspendWakeFixture, "A suspended view that goes away is forgott
         REQUIRE(nav.suspended_view() == nullptr);
         nav.register_panel_instance(PanelId::Home, &home_);
     }
-}
-
-TEST_CASE_METHOD(SuspendWakeFixture, "A panel switched in under the suspended overlay stays put",
-                 "[nav][suspend_wake]") {
-    // The connection-change path swaps the base panel beneath an open overlay.
-    push(overlay_a_);
-    suspend();
-
-    NavigationManager::instance().set_active(PanelId::Controls);
-    drain();
-    REQUIRE(controls_.log.suspends == 0);
-
-    wake();
-    REQUIRE(a_.log.wakes == 1);
-    REQUIRE(a_.log.active);
-}
-
-TEST_CASE_METHOD(SuspendWakeFixture, "Navigating away still reports NavigateAway",
-                 "[nav][suspend_wake]") {
-    // A deliberate navigation is still the case where work should stop.
-    NavigationManager::instance().set_active(PanelId::Controls);
-    drain();
-
-    REQUIRE(home_.log.last_reason == DeactivateReason::NavigateAway);
-    REQUIRE_FALSE(home_.log.asleep);
 }

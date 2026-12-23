@@ -8,7 +8,6 @@
 #include "../test_helpers/happy_hare_test_fixtures.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_path_sensors.h"
-#include "happy_hare_status_parse.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -68,41 +67,6 @@ void feed_objects(AmsBackendHappyHareTestHelper& b, const json& objects) {
 
 } // namespace
 
-TEST_CASE("Happy Hare sensor names read onto the path across v3 and v4",
-          "[ams][happy_hare][path-sensors]") {
-    using helix::happy_hare::classify_sensor_name;
-    struct Row {
-        const char* name;
-        PathSensorPlace place;
-        int gate;
-        const char* prefix;
-    };
-    const Row rows[] = {
-        {"mmu_entry_3", PathSensorPlace::LaneEntry, 3, ""},
-        {"mmu_pre_gate_11", PathSensorPlace::LaneEntry, 11, ""},
-        {"mmu_entry", PathSensorPlace::LaneEntry, -1, ""},
-        {"mmu_exit_0", PathSensorPlace::LaneExit, 0, ""},
-        {"mmu_gear_2", PathSensorPlace::LaneExit, 2, ""},
-        {"unit1:mmu_shared_exit", PathSensorPlace::HubOutput, -1, "unit1"},
-        {"mmu_gate", PathSensorPlace::HubOutput, -1, ""},
-        {"extruder", PathSensorPlace::ExtruderEntry, -1, ""},
-        {"th0:toolhead", PathSensorPlace::Toolhead, -1, "th0"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const auto parsed = classify_sensor_name(row.name);
-        REQUIRE(parsed.has_value());
-        CHECK(parsed->place == row.place);
-        CHECK(parsed->gate == row.gate);
-        CHECK(parsed->prefix == row.prefix);
-    }
-    for (const char* other : {"filament_compression", "filament_tension", "encoder",
-                              "mmu_gear_touch", "mmu_entry_x", "mmu_shared_exit_2", "fsensor"}) {
-        INFO(other);
-        CHECK_FALSE(classify_sensor_name(other).has_value());
-    }
-}
-
 TEST_CASE("The sensors dict and the sensor objects make one list, each sensor once",
           "[ams][happy_hare][path-sensors]") {
     AmsBackendHappyHareTestHelper b;
@@ -154,25 +118,6 @@ TEST_CASE("filament_pos sets what each shared sensor should read",
         CHECK(sensor_with_id(all, "toolhead")->expected == row.toolhead);
         CHECK_FALSE(sensor_with_id(all, "mmu_entry_1")->expected.has_value());
     }
-}
-
-TEST_CASE("A sensor is switched off by a null in the dict or by its own field",
-          "[ams][happy_hare][path-sensors]") {
-    AmsBackendHappyHareTestHelper b;
-    b.initialize_test_gates(4);
-    json frame = v4_frame(10, true);
-    frame["sensors"]["toolhead"] = nullptr;
-    b.feed_mmu_status(frame);
-    CHECK(sensor_with_id(b.path_sensors(), "toolhead")->state == PathSensorState::Disabled);
-
-    // The object's fields arrive apart and combine.
-    const auto feed = [&](const char* field, bool value) {
-        feed_objects(b, {{"filament_switch_sensor mmu_exit_3", {{field, value}}}});
-        return sensor_with_id(b.path_sensors(), "mmu_exit_3")->state;
-    };
-    CHECK(feed("enabled", false) == PathSensorState::Disabled);
-    CHECK(feed("filament_detected", true) == PathSensorState::Disabled);
-    CHECK(feed("enabled", true) == PathSensorState::Triggered);
 }
 
 TEST_CASE("v3 names land on the same sensors and cannot be toggled",

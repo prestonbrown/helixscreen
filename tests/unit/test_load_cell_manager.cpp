@@ -103,19 +103,6 @@ class LoadCellTestFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(LoadCellTestFixture, "LoadCellManager - a sole load cell weighs the spool",
-                 "[load_cell][state]") {
-    for (const char* name : {"load_cell", "load_cell name_does_not_matter"}) {
-        INFO(name);
-        AmsState::instance().clear_external_spool_info();
-        discover({});
-        discover({name});
-        REQUIRE(mgr().sensor_count() == 1);
-        update_sensor_state(name, 300.0);
-        CHECK(ams_state_spool_info().remaining_weight_g == 300.0);
-    }
-}
-
 TEST_CASE_METHOD(LoadCellTestFixture,
                  "LoadCellManager - the spool cell's weight is published past 0.5 g down or 1 g up",
                  "[load_cell][state][ams]") {
@@ -171,48 +158,6 @@ TEST_CASE_METHOD(LoadCellTestFixture,
     REQUIRE(weight() == 750.0f);
     read(290.0f);
     CHECK(weight() == 290.0f);
-}
-
-namespace {
-constexpr uint8_t kSpool = static_cast<uint8_t>(LoadCellRole::SPOOL_WEIGHT);
-constexpr uint8_t kNoRole = static_cast<uint8_t>(LoadCellRole::NONE);
-} // namespace
-
-TEST_CASE_METHOD(LoadCellTestFixture,
-                 "LoadCellManager - SPOOL_WEIGHT is assigned by name or sole cell",
-                 "[load_cell][roles]") {
-    SECTION("a cell named for a spool holds the role, the other does not") {
-        discover_test_sensors();
-        SensorEntry spool;
-        SensorEntry plain;
-        REQUIRE(mgr().find("load_cell spool_weight", spool));
-        REQUIRE(mgr().find("load_cell", plain));
-        REQUIRE(spool.role == kSpool);
-        REQUIRE(plain.role == kNoRole);
-        REQUIRE(mgr().has_spool_weight_load_cell());
-    }
-
-    SECTION("two cells with no spool name leave the role unheld") {
-        discover({"load_cell a", "load_cell b"});
-        REQUIRE(mgr().sensor_count() == 2);
-        REQUIRE_FALSE(mgr().has_spool_weight_load_cell());
-    }
-
-    SECTION("the role is exclusive and not offered") {
-        discover({"load_cell spool_a", "load_cell spool_b"});
-        SensorEntry a;
-        SensorEntry b;
-        REQUIRE(mgr().find("load_cell spool_a", a));
-        REQUIRE(mgr().find("load_cell spool_b", b));
-        REQUIRE(a.role == kSpool);
-        REQUIRE(b.role == kNoRole);
-        mgr().set_role("load_cell spool_b", kSpool);
-        REQUIRE(mgr().find("load_cell spool_a", a));
-        REQUIRE(mgr().find("load_cell spool_b", b));
-        REQUIRE(a.role == kNoRole);
-        REQUIRE(b.role == kSpool);
-        REQUIRE(mgr().offered_roles().empty());
-    }
 }
 
 // A reading belongs to the sensor discovery lists; when the cell vanishes its

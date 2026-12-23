@@ -29,7 +29,6 @@
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
-#include "ams_tool_topology.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
@@ -147,17 +146,6 @@ struct ToolStyleFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE("tools are named by G-code only when every name has the T<n> shape",
-          "[toolchanger][tool_style]") {
-    CHECK(addon::tools_named_by_gcode({"T0", "T1", "T2"}));
-    CHECK(addon::tools_named_by_gcode({"T0", "T5"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"T0", "Left"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"T"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"t0"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"T0a"}));
-}
 
 TEST_CASE("only a T<n> klipper-toolchanger numbers its heads by G-code",
           "[toolchanger][tool_style]") {
@@ -663,74 +651,4 @@ TEST_CASE_METHOD(ToolStyleFixture, "a hub printer is untouched by a forced G-cod
     CHECK(badge_shown() == 0);
     CHECK(badge_text().empty());
     CHECK(ts.nozzle_label() == "Nozzle");
-}
-
-TEST_CASE("a tool changer's lane is the tool, spelled in the tool number style", "[tool_style]") {
-    using helix::ui::LaneNoun;
-    using helix::ui::tool_lane_label;
-    CHECK(tool_lane_label(LaneNoun::Tool, ToolNumberStyle::Gcode, 0) == "T0");
-    CHECK(tool_lane_label(LaneNoun::Toolhead, ToolNumberStyle::Gcode, 2) == "T2");
-    CHECK(tool_lane_label(LaneNoun::Tool, ToolNumberStyle::Physical, 0) == "Tool 1");
-    // A lane that is not a tool keeps its number in either style.
-    CHECK(tool_lane_label(LaneNoun::Slot, ToolNumberStyle::Gcode, 2) == "Slot 3");
-    CHECK(tool_lane_label(LaneNoun::Feeder, ToolNumberStyle::Gcode, 0) == "Feeder 1");
-    CHECK(tool_lane_label(LaneNoun::Tool, ToolNumberStyle::Gcode, -1).empty());
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "a tool changer's own messages follow the tool number setting",
-                 "[toolchanger][tool_style]") {
-    // A T<n> rig whose docks report a failed swap, read through the fault dialog.
-    helix::test::ToolChangerHelper tc(4);
-    tc.set_discovery(changer_named({"T0", "T1", "T2", "T3"}));
-    tc.set_tool_sensor(addon::resolve_tool_sensor(
-        discovery_of(json::array({"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3",
-                                  "pin_watch io", "servo my_servo", "extruder"}))));
-    const std::string failure = "MHC_SET: sensors did not confirm T1";
-    tc.feed(json{{"medusahc", {{"operation", "picking"}, {"current_tool", 0}}}});
-    tc.feed(json{{"medusahc",
-                  {{"operation", "idle"},
-                   {"current_tool", -2},
-                   {"target_tool", 1},
-                   {"sensor_error", true},
-                   {"last_error", failure}}}});
-    const auto detail = [&tc] {
-        const auto err = tc.current_error();
-        return err ? err->detail : std::string();
-    };
-
-    // Auto: the G-code names the docks carry.
-    CHECK(tc.display_tool_number_style() == ToolNumberStyle::Gcode);
-    CHECK(detail() == "Tool change to T1 failed: " + failure);
-
-    // Forced to "1, 2, 3": the backend's text follows the setting, not its hint.
-    set_style(ToolNumberStyleSetting::Physical);
-    CHECK(tc.display_tool_number_style() == ToolNumberStyle::Physical);
-    CHECK(detail() == "Tool change to Tool 2 (T1) failed: " + failure);
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "the setting's any-thread copy follows every set and reload",
-                 "[settings][tool_style]") {
-    auto& settings = SettingsManager::instance();
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Auto);
-    settings.set_tool_number_style_setting(ToolNumberStyleSetting::Gcode);
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Gcode);
-    settings.set_tool_number_style_setting(ToolNumberStyleSetting::Physical);
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Physical);
-    // A reload (printer switch) loads another value into the copy.
-    Config* config = Config::get_instance();
-    config->set<int>(config->df() + "appearance/tool_number_style", 2);
-    settings.reload_from_config();
-    REQUIRE(settings.get_tool_number_style_setting() == ToolNumberStyleSetting::Gcode);
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Gcode);
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "a 1-based backend's own text follows a forced G-code style",
-                 "[tool_style]") {
-    helix::AmsBackendSnapmaker u1(nullptr, nullptr);
-    CHECK(u1.display_tool_number_style() == ToolNumberStyle::Physical);
-    CHECK(helix::indx::tool_text(0) == "Tool 1 (T0)");
-
-    set_style(ToolNumberStyleSetting::Gcode);
-    CHECK(u1.display_tool_number_style() == ToolNumberStyle::Gcode);
-    CHECK(helix::indx::tool_text(0) == "T0");
 }

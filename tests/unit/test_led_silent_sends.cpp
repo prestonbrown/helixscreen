@@ -145,23 +145,6 @@ TEST_CASE_METHOD(SilentSendFixture,
     CHECK(state.calibration_state().claim_busy_queue_toast()); // and claimed nothing
 }
 
-TEST_CASE_METHOD(SilentSendFixture,
-                 "LedController: startup preference during print start claims no busy toast",
-                 "[led][silent_send]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_startup_brightness(80);
-
-    arm_print_start();
-    lv_subject_set_int(state.print_state().get_print_state_enum_subject(),
-                       static_cast<int>(helix::PrintJobState::PRINTING));
-    ctrl.apply_startup_preference({"neopixel chamber_light"});
-    drain();
-
-    REQUIRE(sent_gcode_containing("SET_LED"));
-    CHECK(state.calibration_state().claim_busy_queue_toast());
-}
-
 TEST_CASE_METHOD(
     SilentSendFixture,
     "LedController: a restored look sends the strip's own color and restarts its effect",

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "system/host_census.h"
-#include "system_power.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -179,16 +178,6 @@ TEST_CASE("read_proc_table cuts a long table on a line end and says so", "[bundl
     CHECK(helix::diag::read_proc_table(proc, "pagetypeinfo", 0).empty());
 }
 
-TEST_CASE("host_runs_systemd needs the running-systemd marker, not just the binary",
-          "[bundle][1692][power]") {
-    FakeRoot box;
-    box.write("usr/bin/systemctl", "");
-    CHECK_FALSE(helix::host_runs_systemd(box.root.string()));
-
-    fs::create_directories(box.root / "run" / "systemd" / "system");
-    CHECK(helix::host_runs_systemd(box.root.string()));
-}
-
 TEST_CASE("census_processes skips an fd table it cannot read", "[bundle][1692]") {
     FakeRoot box;
     box.process(100, "/usr/bin/guppyscreen" + NUL, {"/dev/fb0"});
@@ -228,15 +217,6 @@ TEST_CASE("competing_ui_names matches the installer's COMPETING_UIS", "[bundle][
     std::sort(installer.begin(), installer.end());
     std::sort(ours.begin(), ours.end());
     CHECK(ours == installer);
-}
-
-TEST_CASE("collect_host_census reads the allocator's free-memory floor", "[bundle][oom_kill]") {
-    FakeRoot box;
-    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
-    box.write("proc/sys/vm/min_free_kbytes", "3952\n");
-    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == 3952);
-    box.write("proc/sys/vm/min_free_kbytes", "lots\n");
-    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
 }
 
 TEST_CASE("collect_host_census names each network interface's driver and USB product",

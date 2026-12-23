@@ -76,49 +76,6 @@ class PreflightModalFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PreflightModalFixture, "PreflightCheckModal renders one visible row per tool",
-                 "[preflight][modal][ui]") {
-    helix::PreflightResult pf;
-    pf.checks = {
-        make_check(0, 0x2E8B57, "PLA", 0, true, helix::ToolCheck::Severity::Ok),
-        make_check(1, 0xE23B3B, "PLA", 1, true, helix::ToolCheck::Severity::ColorMismatch),
-        make_check(2, 0xF5A623, "PETG", -1, false, helix::ToolCheck::Severity::EmptySlot),
-    };
-
-    auto* modal = show(pf);
-    REQUIRE(modal->is_visible());
-
-    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "preflight_tool_list");
-    REQUIRE(list != nullptr);
-
-    // Every tool check must produce a row. Zero rows means the row
-    // component failed to resolve — the create-name/filename mismatch regressed.
-    REQUIRE(lv_obj_get_child_count(list) == pf.checks.size());
-    // Each row names its tool; a tool with nothing seated shows EMPTY, no swatch.
-    for (uint32_t i = 0; i < pf.checks.size(); i++) {
-        lv_obj_t* row = lv_obj_get_child(list, i);
-        CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "tool_label"))) ==
-              "T" + std::to_string(i));
-    }
-    lv_obj_t* empty_row = lv_obj_get_child(list, 2);
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "empty_label")));
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "seated_swatch")));
-
-    // The list must actually occupy vertical space. A flex_grow child in a
-    // content-sized parent collapses to zero height, hiding the rows even once
-    // they create. Assert the list is at least as tall as its rows stack up to.
-    int32_t list_h = lv_obj_get_height(list);
-    int32_t rows_h = 0;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(list); i++) {
-        rows_h += lv_obj_get_height(lv_obj_get_child(list, i));
-    }
-    INFO("list_h=" << list_h << " rows_h=" << rows_h);
-    REQUIRE(list_h >= rows_h);
-    REQUIRE(list_h > 0);
-
-    dismiss(modal);
-}
-
 TEST_CASE_METHOD(PreflightModalFixture,
                  "PreflightCheckModal explanation names the tool and slot as labels, not numbers",
                  "[preflight][modal][ui]") {

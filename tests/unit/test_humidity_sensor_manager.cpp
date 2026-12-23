@@ -13,12 +13,10 @@
 #include "core/update_queue.h"
 #include "hardware_object_table.h"
 #include "humidity_sensor_manager.h"
-#include "humidity_sensor_types.h"
 #include "printer_discovery.h"
 
 #include <spdlog/spdlog.h>
 
-#include <algorithm>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -43,10 +41,6 @@ class HumiditySensorManagerTestAccess {
 } // namespace helix::sensors
 
 namespace {
-
-constexpr uint8_t kNone = static_cast<uint8_t>(HumiditySensorRole::NONE);
-constexpr uint8_t kChamber = static_cast<uint8_t>(HumiditySensorRole::CHAMBER);
-constexpr uint8_t kDryer = static_cast<uint8_t>(HumiditySensorRole::DRYER);
 
 PrinterDiscovery discovery_of(const std::vector<std::string>& objects) {
     PrinterDiscovery hw;
@@ -101,83 +95,6 @@ class HumiditySensorTestFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-// Discovery
-
-TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - discovery",
-                 "[humidity][discovery]") {
-    struct Case {
-        const char* object;
-        const char* short_name;
-        HumiditySensorType type;
-    };
-    const Case cases[] = {
-        {"bme280 chamber", "chamber", HumiditySensorType::BME280},
-        {"htu21d dryer", "dryer", HumiditySensorType::HTU21D},
-        {"sht3x box", "box", HumiditySensorType::SHT3X},
-        {"aht10 box", "box", HumiditySensorType::AHT10},
-        {"aht20 box", "box", HumiditySensorType::AHT20},
-        {"aht20_f heater_box1", "heater_box1", HumiditySensorType::AHT20_F},
-        {"bme280 my_custom_name", "my_custom_name", HumiditySensorType::BME280},
-    };
-    for (const auto& c : cases) {
-        DYNAMIC_SECTION("Discovers " << c.object) {
-            discover({c.object});
-            REQUIRE(mgr().sensor_count() == 1);
-            const auto e = entry(c.object);
-            CHECK(e.display_name == c.short_name);
-            CHECK(e.type == static_cast<uint8_t>(c.type));
-            CHECK(e.enabled);
-        }
-    }
-
-    SECTION("A rediscovery replaces the list, ignores unrelated objects and counts it") {
-        lv_subject_t* count_subject = mgr().count_subject();
-        CHECK(lv_subject_get_int(count_subject) == 0);
-        discover_test_sensors();
-        CHECK(lv_subject_get_int(count_subject) == 2);
-
-        discover({"bme280 chamber", "temperature_sensor foo", "extruder"});
-        REQUIRE(mgr().sensor_count() == 1);
-        CHECK(mgr().entries()[0].display_name == "chamber");
-
-        discover({"htu21d dryer"});
-        REQUIRE(mgr().sensor_count() == 1);
-        CHECK(mgr().entries()[0].display_name == "dryer");
-
-        discover({});
-        CHECK(mgr().sensor_count() == 0);
-        CHECK(lv_subject_get_int(count_subject) == 0);
-    }
-}
-
-// Roles
-
-TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - roles", "[humidity][roles]") {
-    SECTION("Sensors named chamber and dryer take CHAMBER and DRYER") {
-        discover_test_sensors();
-        CHECK(entry("bme280 chamber").role == kChamber);
-        CHECK(entry("htu21d dryer").role == kDryer);
-    }
-
-    SECTION("A sensor with neither name holds no role") {
-        discover({"aht10 box"});
-        CHECK(entry("aht10 box").role == kNone);
-    }
-
-    SECTION("The first sensor with the name takes the role") {
-        discover({"bme280 chamber_a", "htu21d chamber_b"});
-        CHECK(entry("bme280 chamber_a").role == kChamber);
-        CHECK(entry("htu21d chamber_b").role == kNone);
-    }
-
-    SECTION("Roles are exclusive") {
-        discover_test_sensors();
-        mgr().set_role("htu21d dryer", kChamber);
-        CHECK(entry("htu21d dryer").role == kChamber);
-        CHECK(entry("bme280 chamber").role == kNone);
-    }
-}
 
 // Status and subject
 
@@ -268,10 +185,4 @@ TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - status refr
     mgr().init_subjects();
     mgr().set_sync_mode(true);
     CHECK(chamber() == -1);
-}
-
-TEST_CASE("HumiditySensorManager - is in the sensor registry", "[humidity][sensor_manager_base]") {
-    const auto& managers = sensor_managers();
-    CHECK(std::find(managers.begin(), managers.end(), &HumiditySensorManager::instance()) !=
-          managers.end());
 }

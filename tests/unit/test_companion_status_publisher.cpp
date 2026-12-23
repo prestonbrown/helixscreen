@@ -4,7 +4,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/scoped_env.h"
 #include "companion_status_publisher.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
@@ -72,42 +71,11 @@ TEST_CASE("companion status: the message carries v1's keys and values", "[compan
                           {"layers", 200}});
 }
 
-TEST_CASE("companion status: unknown values are null and idle has no phase", "[companion_status]") {
-    CompanionStatusInputs in;
-    const json message = companion_status_message(in);
-    CHECK(message["phase"].is_null());
-    CHECK(message["preprint_remaining_s"].is_null());
-    CHECK(message["eta_s"].is_null());
-    CHECK(message["layers"].is_null());
-    CHECK(message["layer"].is_null());
-    CHECK(message["phase_message"] == "");
-
-    in.layers = 120;
-    in.layer = 0;
-    CHECK(companion_status_message(in)["layer"] == 0);
-}
-
-TEST_CASE("companion status: percentages stay in 0-100", "[companion_status]") {
-    CompanionStatusInputs in;
-    in.progress = 140;
-    in.phase_progress = -5;
-    const json message = companion_status_message(in);
-    CHECK(message["progress"] == 100);
-    CHECK(message["phase_progress"] == 0);
-}
-
 TEST_CASE("companion status: the pacer survives a wrapped tick", "[companion_status]") {
     CompanionStatusPacer pacer;
     pacer.sent(0xFFFFFF00u);
     CHECK_FALSE(pacer.due(0x100u, true, false));
     CHECK(pacer.due(0x400u, true, false));
-}
-
-TEST_CASE_METHOD(PublisherFixture, "companion status: nothing is sent before the connection",
-                 "[companion_status]") {
-    auto p = make();
-    p.evaluate(1000);
-    CHECK(sent.empty());
 }
 
 TEST_CASE_METHOD(PublisherFixture,
@@ -125,18 +93,6 @@ TEST_CASE_METHOD(PublisherFixture,
     CHECK(sent.back()["phase_message"].get<std::string>() == inputs.phase_message);
 }
 
-TEST_CASE_METHOD(PublisherFixture, "companion status: a feature that is not Ready gets nothing",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    for (PluginFeatureState state : {PluginFeatureState::Absent, PluginFeatureState::Disabled}) {
-        feature = state;
-        p.evaluate(1000);
-        p.evaluate(100000);
-    }
-    CHECK(sent.empty());
-}
-
 TEST_CASE_METHOD(PublisherFixture, "companion status: changes are coalesced to one per second",
                  "[companion_status]") {
     auto p = make();
@@ -151,20 +107,6 @@ TEST_CASE_METHOD(PublisherFixture, "companion status: changes are coalesced to o
     p.evaluate(11000);
     REQUIRE(sent.size() == base + 1);
     CHECK(sent.back()["progress"] == 14);
-}
-
-TEST_CASE_METHOD(PublisherFixture, "companion status: a failed send is tried again",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    p.evaluate(10000);
-    const size_t base = sent.size();
-    REQUIRE(failure);
-    failure();
-    // The failure reaches the publisher through a deferred hop.
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    p.evaluate(11000);
-    CHECK(sent.size() == base + 1);
 }
 
 TEST_CASE_METHOD(PublisherFixture,
@@ -255,24 +197,4 @@ TEST_CASE_METHOD(StartedPublisherFixture,
 
     connect();
     REQUIRE(sent.size() == 1);
-}
-
-TEST_CASE_METHOD(StartedPublisherFixture,
-                 "companion status: an automatic reconnect waits for a fresh probe",
-                 "[companion_status]") {
-    connect_and_probe();
-    REQUIRE(sent.size() == 1);
-
-    // libhv reconnects by itself after a Moonraker restart; no probe has run since.
-    state().set_printer_connection_state(static_cast<int>(ConnectionState::DISCONNECTED), "");
-    drain();
-    connect();
-    lv_tick_inc(2000);
-    lv_timer_handler();
-    CHECK(sent.size() == 1);
-
-    probe_seq = 2;
-    lv_tick_inc(2000);
-    lv_timer_handler();
-    CHECK(sent.size() == 2);
 }

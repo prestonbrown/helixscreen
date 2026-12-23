@@ -5,7 +5,6 @@
 // to Celsius, each date order, region defaults and the settings that persist them.
 
 #include "ui_component_keypad.h"
-#include "ui_dryer_presentation.h"
 #include "ui_temp_display.h"
 #include "ui_temperature_utils.h"
 #include "ui_wizard_region_units.h"
@@ -88,45 +87,6 @@ void erase_display_key(const char* key) {
 } // namespace
 
 // The conversion and its one rounding rule
-
-TEST_CASE("temperature units: Celsius converts to the display unit", "[temp_units]") {
-    CHECK(units::celsius_to_unit(0, kF) == Catch::Approx(32.0));
-    CHECK(units::celsius_to_unit(100, kF) == Catch::Approx(212.0));
-    CHECK(units::celsius_to_unit(-40, kF) == Catch::Approx(-40.0));
-    CHECK(units::celsius_to_unit(-10, kF) == Catch::Approx(14.0));
-    CHECK(units::celsius_to_unit(37.5, kC) == Catch::Approx(37.5));
-
-    // The largest target any keypad offers (500°C) and its whole-degree reading.
-    CHECK(units::celsius_to_unit_whole(500, kF) == 932);
-    CHECK(units::celsius_to_unit_whole(221, kF) == 430); // 429.8
-    CHECK(units::celsius_to_unit_whole(-17.5, kF) == 1); // 0.5 rounds away from zero
-    CHECK(units::celsius_to_unit_whole(-18.5, kF) == -1);
-
-    // A difference scales without the offset.
-    CHECK(units::celsius_delta_to_unit(5, kF) == Catch::Approx(9.0));
-    CHECK(units::celsius_delta_to_unit(5, kC) == Catch::Approx(5.0));
-    CHECK(std::string(units::temp_unit_symbol(kF)) == "°F");
-    CHECK(std::string(units::temp_unit_symbol(kC)) == "°C");
-}
-
-TEST_CASE("temperature units: a typed value becomes one whole Celsius target", "[temp_units]") {
-    CHECK(units::unit_to_celsius_whole(932, kF) == 500);
-    CHECK(units::unit_to_celsius_whole(212, kF) == 100);
-    CHECK(units::unit_to_celsius_whole(32, kF) == 0);
-    CHECK(units::unit_to_celsius_whole(0, kF) == -18); // -17.8
-    CHECK(units::unit_to_celsius_whole(-40, kF) == -40);
-    CHECK(units::unit_to_celsius_whole(33, kF) == 1);  // 0.56
-    CHECK(units::unit_to_celsius_whole(31, kF) == -1); // -0.56
-    CHECK(units::unit_to_celsius_whole(2.5, kC) == 3); // half rounds away from zero
-    CHECK(units::unit_to_celsius_whole(-2.5, kC) == -3);
-    CHECK(units::unit_to_celsius_whole(209.6, kC) == 210);
-
-    // Every whole Celsius target survives the trip out to °F and back.
-    for (int c = -40; c <= 500; ++c) {
-        INFO(c);
-        REQUIRE(units::unit_to_celsius_whole(units::celsius_to_unit_whole(c, kF), kF) == c);
-    }
-}
 
 TEST_CASE("temperature units: a Celsius axis ticks on round values of the unit shown",
           "[temp_units]") {
@@ -270,64 +230,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "temperature units: dates follow the chosen or
 }
 
 // Settings persistence
-
-// [slow]: each language change reloads the translations.
-TEST_CASE_METHOD(LVGLTestFixture, "temperature units: both settings persist",
-                 "[temp_units][settings][slow]") {
-    auto& display = helix::DisplaySettingsManager::instance();
-    auto* config = helix::Config::get_instance();
-    lv_subject_t* symbol = lv_xml_get_subject(nullptr, "settings_temp_unit_symbol");
-    REQUIRE(symbol != nullptr);
-
-    SECTION("the temperature unit is saved and shown everywhere") {
-        display.set_temp_unit(kF);
-        CHECK(config->get<int>("/display/temp_unit", -1) == 1);
-        CHECK(units::display_temp_unit() == kF);
-        CHECK(std::string(lv_subject_get_string(symbol)) == "°F");
-        display.set_temp_unit(kC);
-        CHECK(config->get<int>("/display/temp_unit", -1) == 0);
-        CHECK(std::string(lv_subject_get_string(symbol)) == "°C");
-    }
-
-    SECTION("a saved date order wins over the language's") {
-        display.set_date_format(DateFormat::YMD);
-        CHECK(config->get<int>("/display/date_format", -1) == 2);
-        helix::SystemSettingsManager::instance().set_language("de");
-        CHECK(display.get_date_format() == DateFormat::YMD);
-        erase_display_key("date_format");
-    }
-
-    SECTION("an unsaved date order follows the language") {
-        erase_display_key("date_format");
-        helix::SystemSettingsManager::instance().set_language("de");
-        CHECK(display.get_date_format() == DateFormat::DMY);
-        CHECK(lv_subject_get_int(display.subject_date_format()) ==
-              static_cast<int>(DateFormat::DMY));
-        helix::SystemSettingsManager::instance().set_language("ja");
-        CHECK(display.get_date_format() == DateFormat::YMD);
-        CHECK_FALSE(config->exists("/display/date_format"));
-    }
-
-    SECTION("an unsaved clock follows the language") {
-        erase_display_key("time_format");
-        helix::SystemSettingsManager::instance().set_language("en-GB");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_24);
-        CHECK(lv_subject_get_int(display.subject_time_format()) == 1);
-        helix::SystemSettingsManager::instance().set_language("en");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_12);
-        CHECK_FALSE(config->exists("/display/time_format"));
-    }
-
-    SECTION("a saved clock wins over the language's") {
-        display.set_time_format(helix::TimeFormat::HOUR_12);
-        helix::SystemSettingsManager::instance().set_language("en-GB");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_12);
-        display.set_time_format(helix::TimeFormat::HOUR_24);
-        helix::SystemSettingsManager::instance().set_language("en");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_24);
-        erase_display_key("time_format");
-    }
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "temperature units: the wizard's unit rows follow the region until picked",

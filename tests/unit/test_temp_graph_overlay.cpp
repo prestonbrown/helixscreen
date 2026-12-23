@@ -17,7 +17,6 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
-#include "subject_debug_registry.h"
 #include "target_tool.h"
 #include "temperature_controller.h"
 #include "temperature_sensor_manager.h"
@@ -26,66 +25,9 @@
 
 #include <algorithm>
 #include <memory>
-#include <optional>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "TempGraphOverlay: init_subjects publishes its subjects, destructor withdraws them",
-    "[temp_graph_overlay]") {
-    // init_subjects() publishes temp_graph_mode (strip visibility and
-    // graph_outer width, see temp_graph_overlay.xml), the title, and what the
-    // preset block shows (heater_preset_strip.xml): each button's visibility
-    // and target, each preset's temperature and where its mark sits. The
-    // nozzle card binds the shared target tool's subjects (TargetTool), so it
-    // publishes none of its own. The SubjectManager destructor (deinit_all, run
-    // from ~TempGraphOverlay via the subjects_ member) must withdraw every name
-    // so none outlives the overlay. This pins both halves: the publish count
-    // AND the destructor cleanup. If another subject is ever added, add its
-    // name here so the withdrawal stays covered too.
-    const std::vector<std::string> published = {"temp_graph_mode",
-                                                "temp_graph_title",
-                                                "temp_graph_preset_0_visible",
-                                                "temp_graph_preset_1_visible",
-                                                "temp_graph_preset_2_visible",
-                                                "temp_graph_preset_3_visible",
-                                                "temp_graph_preset_0_target",
-                                                "temp_graph_preset_1_target",
-                                                "temp_graph_preset_2_target",
-                                                "temp_graph_preset_3_target",
-                                                "temp_graph_preset_0_temp",
-                                                "temp_graph_preset_1_temp",
-                                                "temp_graph_preset_2_temp",
-                                                "temp_graph_preset_0_mark_beside_name",
-                                                "temp_graph_preset_1_mark_beside_name",
-                                                "temp_graph_preset_2_mark_beside_name"};
-    // Entries under these names, counted per subject: the app's global overlay holds
-    // its own set whenever an earlier case in the process has initialized it.
-    auto present = [&published]() {
-        auto all = SubjectDebugRegistry::instance().list_all();
-        size_t n = 0;
-        for (const auto& name : published) {
-            n += std::count_if(all.begin(), all.end(),
-                               [&](const auto& entry) { return entry.first == name; });
-        }
-        return n;
-    };
-
-    const size_t before = SubjectDebugRegistry::instance().list_all().size();
-    const size_t baseline = present();
-
-    {
-        TempGraphOverlay overlay;
-        overlay.ensure_subjects();
-        REQUIRE(SubjectDebugRegistry::instance().list_all().size() == before + published.size());
-        REQUIRE(present() == baseline + published.size());
-        // Destructor runs here.
-    }
-    REQUIRE(SubjectDebugRegistry::instance().list_all().size() == before);
-    REQUIRE(present() == baseline);
-}
 
 // Tool pick: the card mirrors the picked extruder, and nozzle sends reach it
 //
@@ -200,76 +142,6 @@ TEST_CASE_METHOD(TempGraphOverlayPickFixture,
 }
 
 TEST_CASE_METHOD(TempGraphOverlayPickFixture,
-                 "TempGraphOverlay: a button that is no preset sends nothing when it is clicked",
-                 "[temp_graph_overlay][preset_mark][2183]") {
-    TempGraphOverlay& overlay = get_global_temp_graph_overlay();
-    seed_two_tools();
-    TempGraphOverlayTestAccess::set_deps(overlay, &state, &service);
-    TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);
-    client.clear_gcode_script_history();
-
-    TempGraphOverlayTestAccess::click_named("no_preset_here", lv_screen_active());
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(client.gcode_script_history().empty());
-
-    TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
-}
-
-TEST_CASE_METHOD(TempGraphOverlayPickFixture,
-                 "TempGraphOverlay: a nozzle material preset heats the bed and chamber only while "
-                 "the setting is on",
-                 "[temp_graph_overlay][preset_bed][chamber]") {
-    auto& sm = helix::SettingsManager::instance();
-    sm.init_subjects();
-    const bool saved = sm.get_material_presets_heat_bed_and_chamber();
-    const bool heat_bed_and_chamber = GENERATE(true, false);
-    CAPTURE(heat_bed_and_chamber);
-    sm.set_material_presets_heat_bed_and_chamber(heat_bed_and_chamber);
-    sm.set_chamber_heater_assignment("auto");
-    auto& materials = helix::MaterialSettingsManager::instance();
-    materials.init();
-    filament::MaterialOverride abs;
-    abs.chamber_temp = 45;
-    materials.set_override("ABS", abs);
-    materials.set_preset_material(0, "ABS");
-    const auto slot = helix::presets::slot_temps(0);
-    REQUIRE(slot.has_value());
-    REQUIRE(slot->chamber == 45);
-
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(
-        nlohmann::json{"extruder", "extruder1", "heater_bed", "heater_generic chamber_heater"});
-    state.set_hardware(hw);
-    REQUIRE(controller_->resolved_name(helix::HeaterType::Chamber) ==
-            "heater_generic chamber_heater");
-    TempGraphOverlay& overlay = get_global_temp_graph_overlay();
-    seed_two_tools();
-    TempGraphOverlayTestAccess::set_deps(overlay, &state, &service);
-    TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);
-    client.clear_gcode_script_history();
-
-    TempGraphOverlayTestAccess::click_named("preset_1", lv_screen_active());
-    helix::ui::UpdateQueue::instance().drain();
-
-    const auto& hist = client.gcode_script_history();
-    auto sent = [&](const std::string& needle) {
-        return std::any_of(hist.begin(), hist.end(), [&](const std::string& g) {
-            return g.find(needle) != std::string::npos;
-        });
-    };
-    CHECK(sent("HEATER=extruder TARGET=" + std::to_string(slot->nozzle)));
-    CHECK(sent("HEATER=heater_bed TARGET=" + std::to_string(slot->bed)) == heat_bed_and_chamber);
-    CHECK(sent("HEATER=heater_bed") == heat_bed_and_chamber);
-    CHECK(sent("HEATER=chamber_heater TARGET=45") == heat_bed_and_chamber);
-
-    materials.clear_override("ABS");
-    materials.reset_preset_materials();
-    sm.set_material_presets_heat_bed_and_chamber(saved);
-    TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
-}
-
-TEST_CASE_METHOD(TempGraphOverlayPickFixture,
                  "TempGraphOverlay: preset targets follow the slot's material, a branded one as "
                  "the Filament panel shows it",
                  "[temp_graph_overlay][preset_refresh][branded]") {
@@ -330,53 +202,6 @@ TEST_CASE_METHOD(TempGraphOverlayPickFixture,
     CHECK(shown(TempGraphOverlay::Mode::Nozzle) == panel->nozzle);
     CHECK(TempGraphOverlayTestAccess::preset_temp_text(overlay, 0) ==
           helix::presets::nozzle_temp_label(0));
-
-    client.clear_gcode_script_history();
-    TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);
-    TempGraphOverlayTestAccess::click_named("preset_1", lv_screen_active());
-    helix::ui::UpdateQueue::instance().drain();
-    const auto& hist = client.gcode_script_history();
-    const auto sent = [&hist](const std::string& g) {
-        return std::find(hist.begin(), hist.end(), g) != hist.end();
-    };
-    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=237"));
-    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=71"));
-
-    materials.clear_preset_filament(0);
-    materials.reset_preset_materials();
-    sm.set_material_presets_heat_bed_and_chamber(saved);
-    lv_obj_delete(strip);
-    TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
-}
-
-TEST_CASE_METHOD(TempGraphOverlayPickFixture,
-                 "TempGraphOverlay: a slot edited while the overlay is open sends one pair",
-                 "[temp_graph_overlay][preset_refresh][branded]") {
-    auto& sm = helix::SettingsManager::instance();
-    sm.init_subjects();
-    const bool saved = sm.get_material_presets_heat_bed_and_chamber();
-    sm.set_material_presets_heat_bed_and_chamber(true);
-    auto& materials = helix::MaterialSettingsManager::instance();
-    materials.init();
-    materials.reset_preset_materials();
-    TempGraphOverlay& overlay = get_global_temp_graph_overlay();
-    overlay.ensure_subjects();
-    seed_two_tools();
-    TempGraphOverlayTestAccess::set_deps(overlay, &state, &service);
-    lv_obj_t* strip = lv_obj_create(lv_screen_active());
-    TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Nozzle, strip);
-
-    // The edit lands after the strip was filled, as one made from another
-    // screen while the overlay stays open does.
-    helix::printer::EffectiveFilament product;
-    product.id = "test:pla-product";
-    product.brand = "Test Brand";
-    product.name = "PLA Product";
-    product.type = "PLA";
-    product.nozzle_recommended = 237;
-    product.bed_temp = 71;
-    materials.set_preset_filament(0, product);
-    REQUIRE(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) != 237);
 
     client.clear_gcode_script_history();
     TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);

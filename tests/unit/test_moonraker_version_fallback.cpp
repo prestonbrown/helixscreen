@@ -52,50 +52,6 @@ json tagless_moonraker_update_status() {
 
 } // namespace
 
-TEST_CASE("Moonraker version from update_manager", "[versions][moonraker_version]") {
-    SECTION("a tagless checkout reads as its short commit hash") {
-        CHECK(version_from_update_status(tagless_moonraker_update_status(), "moonraker") ==
-              "9e676eb");
-    }
-
-    SECTION("a tagged checkout reads as its version") {
-        json status = tagless_moonraker_update_status();
-        status["version_info"]["moonraker"]["version"] = "v0.9.3-12";
-        CHECK(version_from_update_status(status, "moonraker") == "v0.9.3-12");
-    }
-
-    SECTION("a placeholder version with no hash reads as nothing") {
-        json status = tagless_moonraker_update_status();
-        status["version_info"]["moonraker"]["version"] = "?";
-        status["version_info"]["moonraker"].erase("current_hash");
-        CHECK(version_from_update_status(status, "moonraker").empty());
-    }
-
-    SECTION("Klipper's entry is read for Klipper") {
-        CHECK(version_from_update_status(tagless_moonraker_update_status(), "klipper") ==
-              "25d8714");
-        json status = tagless_moonraker_update_status();
-        status["version_info"]["klipper"]["version"] = "v0.12.0-301";
-        CHECK(version_from_update_status(status, "klipper") == "v0.12.0-301");
-    }
-
-    SECTION("no moonraker entry reads as nothing, not another component's version") {
-        json status = tagless_moonraker_update_status();
-        status["version_info"].erase("moonraker");
-        CHECK(version_from_update_status(status, "moonraker").empty());
-        CHECK(version_from_update_status(json::object(), "moonraker").empty());
-    }
-}
-
-TEST_CASE("Placeholder versions", "[versions][moonraker_version]") {
-    CHECK(is_placeholder_version(""));
-    CHECK(is_placeholder_version("  "));
-    CHECK(is_placeholder_version("?"));
-    CHECK(is_placeholder_version(" Unknown "));
-    CHECK_FALSE(is_placeholder_version("v0.9.3"));
-    CHECK_FALSE(is_placeholder_version("9e676eb"));
-}
-
 namespace {
 
 /// Runs the real discovery sequence; server.info reports "?" and

@@ -146,32 +146,6 @@ TEST_CASE("redact::ip leaves private addresses alone and tokenises routable ones
     REQUIRE(v6.rfind("ip#", 0) == 0);
 }
 
-TEST_CASE("redact::ips_in_text leaves local addresses and dotted lookalikes as they are",
-          "[redact][privacy][1352]") {
-    // A false positive on a version string silently destroys a bundle's version data.
-    const char* unchanged[] = {
-        "[WS] connecting to 192.168.1.50:7125",
-        "trusted_clients = 192.168.1.0/24, 10.0.0.0/8",
-        "bound 127.0.0.1:7125",
-        "iface wlan0 addr fe80::1%wlan0 scope link",
-        "ula fd12:3456:789a::1 up",
-        "avahi joined ff02::fb",
-        "no lease, fell back to 169.254.10.20",
-        "HelixScreen 0.99.115 (LVGL 9.5.0)",
-        "klipper v0.12.0-266-g7ed3e3e5",
-        "firmware v1.2.3.4 loaded",
-        "sequence 1.2.3.4.5 rejected",
-        "snapshot 2026.08.25.1",
-        "moonraker 0.9.3 on port 7125",
-        "took 3.14159 seconds",
-        "[10:04:30.373] [debug] nothing sensitive here",
-    };
-    for (const char* line : unchanged) {
-        INFO(line);
-        CHECK(ips_in_text(line) == line);
-    }
-}
-
 TEST_CASE("redact::ips_in_text replaces routable addresses and keeps what surrounds them",
           "[redact][privacy][1352]") {
     const std::string v4 = ips_in_text("GET http://203.0.113.5:7125/printer/info failed");

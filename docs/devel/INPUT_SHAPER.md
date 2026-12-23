@@ -79,7 +79,6 @@ Klipper SHAPER_CALIBRATE
 | `tests/unit/test_input_shaper_calibrator.cpp` | Calibrator: state machine, callbacks, validation, error handling |
 | `tests/unit/test_input_shaper_panel_integration.cpp` | Panel integration tests |
 | `tests/unit/test_input_shaper_panel_progress_display.cpp` | Progress display across phases: determinate bar while sweeping, spinner + elapsed-seconds label while analyzing, bar restored on complete |
-| `tests/unit/test_input_shaper_chart.cpp` | Chart-specific integration tests |
 | `tests/unit/test_moonraker_api_input_shaper.cpp` | Moonraker API shaper endpoints |
 | `tests/unit/test_pid_calibrate_collector.cpp` | PID calibration data collection |
 

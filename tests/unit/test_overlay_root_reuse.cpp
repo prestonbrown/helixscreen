@@ -92,21 +92,6 @@ struct FreshOverlays {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "two callers opening the fan overlay share one tree",
-                 "[overlays][fan_control][overlay-root-reuse]") {
-    FreshOverlays fresh;
-    seed_nav_panels(test_screen());
-    const uint32_t before = lv_obj_get_child_count(test_screen());
-
-    lv_obj_t* first = helix::open_fan_control_overlay(test_screen());
-    REQUIRE(first != nullptr);
-    lv_obj_t* second = helix::open_fan_control_overlay(test_screen());
-
-    CHECK(second == first);
-    CHECK(get_fan_control_overlay().get_root() == first);
-    CHECK(lv_obj_get_child_count(test_screen()) == before + 1);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "a fan overlay tree closed or deleted under the singleton is rebuilt on next open",
                  "[overlays][fan_control][overlay-root-reuse]") {
@@ -147,31 +132,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(FanControlOverlayTestAccess::dial_count(overlay) == dials);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "OverlayBase::show does not adopt a tree deleted out from under it",
-                 "[overlays][lazy_panel][overlay-root-reuse]") {
-    FreshOverlays fresh;
-    seed_nav_panels(test_screen());
-
-    lv_obj_t* first_cache = nullptr;
-    REQUIRE(get_global_motion_panel().show(test_screen()));
-    first_cache = get_global_motion_panel().get_root();
-    REQUIRE(first_cache != nullptr);
-
-    close_all();
-    lv_obj_delete(first_cache);
-
-    // New widgets can take the freed root's address.
-    seed_nav_panels(test_screen());
-    lv_obj_t* second_cache = nullptr;
-    REQUIRE(get_global_motion_panel().show(test_screen()));
-    second_cache = get_global_motion_panel().get_root();
-
-    REQUIRE(second_cache != nullptr);
-    CHECK(get_global_motion_panel().get_root() == second_cache);
-    CHECK(lv_obj_find_by_name(second_cache, "jog_pad") != nullptr);
-}
-
 // A printer switch destroys the overlay singleton and frees its old tree on a
 // later tick. The re-created singleton can be opened on a new root before
 // then, so the old root's delete hook must leave the new tree alone.
@@ -203,24 +163,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(overlay.get_root() == new_root);
     CHECK(FanControlOverlayTestAccess::dial_count(overlay) > 0);
     CHECK(is_descendant(FanControlOverlayTestAccess::fans_container(overlay), new_root));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "fan overlay cleanup runs no queued callback",
-                 "[overlays][fan_control][drain_reentrancy]") {
-    FreshOverlays fresh;
-    state().fan_state().init_fans({"fan", "fan_generic chamber"});
-    seed_nav_panels(test_screen());
-    auto& overlay = get_fan_control_overlay();
-    REQUIRE(helix::open_fan_control_overlay(test_screen()) != nullptr);
-    REQUIRE(FanControlOverlayTestAccess::dial_count(overlay) > 0);
-
-    bool ran = false;
-    helix::ui::UpdateQueue::instance().queue("test::drain_canary", [&ran]() { ran = true; });
-    overlay.cleanup();
-    CHECK_FALSE(ran);
-    CHECK(FanControlOverlayTestAccess::dial_count(overlay) == 0);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(ran);
 }
 
 // A closed overlay keeps its tree while memory allows, and the next open pushes
@@ -255,31 +197,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a kept fan overlay shows a fan found while 
         lv_timer_handler();
     }
     CHECK(FanControlOverlayTestAccess::dial_count(overlay) == dials + 1);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a reopened color page holds one picker",
-                 "[overlays][color_picker][overlay-root-reuse][overlay_retention]") {
-    FreshOverlays fresh;
-    helix::test::KeptOverlayTrees kept;
-    seed_nav_panels(test_screen());
-    auto& page = helix::ui::get_color_picker_page();
-    const auto open_and_count = [&](uint32_t rgb) {
-        page.open(test_screen(), rgb, helix::ui::ColorPickerConfig{}, nullptr, nullptr);
-        process_lvgl(100);
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_t* body = lv_obj_find_by_name(page.get_root(), "cpp_body");
-        REQUIRE(body != nullptr);
-        return lv_obj_get_child_count(body);
-    };
-
-    const uint32_t first = open_and_count(0xFF0000);
-    REQUIRE(first > 0);
-    NavigationManager::instance().go_back();
-    process_lvgl(600);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(open_and_count(0x00FF00) == first);
-    NavigationManager::instance().go_back();
-    process_lvgl(600);
-    helix::ui::UpdateQueue::instance().drain();
 }

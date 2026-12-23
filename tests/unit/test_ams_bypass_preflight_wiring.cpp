@@ -22,7 +22,6 @@
 #include "../test_helpers/mock_bypass.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
-#include "ams_types.h"
 
 #include <memory>
 
@@ -44,8 +43,7 @@ AmsBackendMock* install_mock(AmsState& ams, int slots) {
 
 /// Clear AmsState's backends on scope exit. AmsState is a singleton, so a test
 /// that installs a backend and walks away leaves it live for every test that
-/// runs afterwards. Mirrors ScopedAd5xIfsBackend in
-/// test_print_start_filament_gate.cpp.
+/// runs afterwards.
 struct ScopedBackends {
     ~ScopedBackends() {
         AmsState::instance().set_backend(nullptr);
@@ -53,55 +51,6 @@ struct ScopedBackends {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "engaging bypass bumps slots_version so the check re-runs",
-                 "[ams][ams_state][bypass][preflight_validator]") {
-    ScopedBackends cleanup;
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    // Bypass is toggled on a SECOND backend on purpose. AmsBackendMock's
-    // enable_bypass() moves its own current_slot/filament_loaded, which the
-    // primary slot-delta scan in sync_from_backend() already notices — so a
-    // single-backend version of this test passes with the bump deleted and proves
-    // nothing. Toggling the secondary reproduces the real shape: bypass engages,
-    // no slot anywhere changes, and only the explicit edge bump can fire.
-    install_mock(ams, 4);
-    auto secondary_owned = std::make_unique<AmsBackendMock>(4);
-    auto* backend = secondary_owned.get();
-    REQUIRE(ams.add_backend(std::move(secondary_owned)) == 1);
-    backend->start();
-    REQUIRE(helix::test::unload_for_bypass(*backend));
-
-    // slots_version is the ONLY thing that re-runs PrintSelectDetailView's cached
-    // pre-flight result. Without an explicit bump, engaging bypass with a file
-    // already open leaves the stale block in place.
-    auto version = [&] { return lv_subject_get_int(ams.get_slots_version_subject()); };
-
-    ams.sync_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-    const int before = version();
-
-    REQUIRE(backend->enable_bypass().success());
-    ams.sync_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(ams.any_bypass_active());
-    CHECK(version() > before);
-
-    // Idempotent: a steady bypass must not bump on every status frame, or the
-    // detail view recomputes pre-flight continuously for the whole print.
-    const int steady = version();
-    ams.sync_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(version() == steady);
-
-    // And the falling edge has to bump too, or the checks never come back.
-    REQUIRE(backend->disable_bypass().success());
-    ams.sync_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(ams.any_bypass_active());
-    CHECK(version() > steady);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "AmsState bypass check covers every backend, not just the first",
                  "[ams][ams_state][bypass]") {

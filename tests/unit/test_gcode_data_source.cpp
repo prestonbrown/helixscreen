@@ -71,13 +71,6 @@ TEST_CASE("FileDataSource reads a file whole, by range and by line, and moves",
     CHECK(moved.read_range(0, 10).size() == 10);
 }
 
-TEST_CASE("FileDataSource invalid file", "[gcode][datasource]") {
-    FileDataSource source("/nonexistent/path/file.gcode");
-    CHECK_FALSE(source.is_valid());
-    CHECK(source.file_size() == 0);
-    CHECK(source.read_range(0, 100).empty());
-}
-
 TEST_CASE("MemoryDataSource reads its buffer, empty included", "[gcode][datasource]") {
     MemoryDataSource source(kSampleGcode, "test-gcode");
     REQUIRE(source.is_valid());

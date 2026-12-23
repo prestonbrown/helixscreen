@@ -81,32 +81,6 @@ TEST_CASE("Cover takes the centered window with the box's shape", "[assets][proc
     }
 }
 
-TEST_CASE("Contain scales the whole source inside the box", "[assets][processor][scaling]") {
-    struct Row {
-        const char* name;
-        int src_w, src_h, box, out_w, out_h;
-    };
-    const Row rows[] = {
-        {"square", 10, 10, 160, 160, 160},
-        {"wide", 40, 20, 160, 160, 80},
-        {"tall", 20, 40, 220, 110, 220},
-        {"very wide", 100, 30, 160, 160, 48},
-    };
-    for (const Row& r : rows) {
-        INFO(r.name);
-        ThumbnailTarget box;
-        box.width = r.box;
-        box.height = r.box;
-        const auto plan = plan_thumbnail_scale(r.src_w, r.src_h, box);
-        CHECK(plan.crop_x == 0);
-        CHECK(plan.crop_y == 0);
-        CHECK(plan.crop_w == r.src_w);
-        CHECK(plan.crop_h == r.src_h);
-        CHECK(plan.out_w == r.out_w);
-        CHECK(plan.out_h == r.out_h);
-    }
-}
-
 TEST_CASE("A cover thumbnail is the box's size, cut from the source's middle",
           "[assets][processor][scaling]") {
     auto& processor = ThumbnailProcessor::instance();

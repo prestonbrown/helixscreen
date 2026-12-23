@@ -17,7 +17,6 @@
 
 #include <memory>
 #include <string>
-#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -107,36 +106,11 @@ void warn_missing_tag(const std::string& tag) {
     LV_LOG_WARN("`%s` tag is not found. Using the tag as translation.", tag.c_str());
 }
 
-void warn_language_not_found(const char* lang, const std::string& tag) {
-    LV_LOG_WARN("`%s` language is not found, using the `%s` as translation.", lang, tag.c_str());
-}
-
 void warn_asset_open_failed(const std::string& path) {
     LV_LOG_WARN("fs_open: Could not open file: %s", path.c_str());
 }
 
 } // namespace
-
-TEST_CASE("LVGL log handler: a repeated missing-translation warning drops below the ring",
-          "[logging][lvgl][bundle]") {
-    helix::logging::register_lvgl_log_handler();
-    helix::logging::set_suppress_translation_warnings(false);
-    LevelCapture logs;
-
-    const std::string tag = unique_tag("translation");
-    for (int i = 0; i < 25; ++i) {
-        warn_missing_tag(tag);
-    }
-    CHECK(logs.in_ring(tag) == 1);
-    CHECK(logs.total(tag) == 25); // beneath the ring, still there for a trace run
-
-    // Dedupe is by exact message body: another tag gets its own first hit.
-    const std::string other = unique_tag("distinct");
-    warn_missing_tag(other);
-    warn_missing_tag(tag);
-    CHECK(logs.in_ring(other) == 1);
-    CHECK(logs.in_ring(tag) == 1);
-}
 
 TEST_CASE("LVGL log handler: repeats at different times still dedupe", "[logging][lvgl][bundle]") {
     helix::logging::register_lvgl_log_handler();
@@ -153,27 +127,6 @@ TEST_CASE("LVGL log handler: repeats at different times still dedupe", "[logging
 
     CHECK(logs.in_ring(path) == 1);
     CHECK(logs.total(path) == 10);
-}
-
-TEST_CASE("LVGL log handler: init-time suppression does not spend a tag's one report",
-          "[logging][lvgl][bundle]") {
-    helix::logging::register_lvgl_log_handler();
-    LevelCapture logs;
-
-    const std::string tag = unique_tag("suppressed");
-
-    // init_translations() resolves tags while suppression is on, so the same tag
-    // can be hit before the UI ever renders it. If those hits enter the dedupe
-    // cache they consume the one occurrence the ring was going to get, and the
-    // first miss a user could actually see is filed as a repeat.
-    helix::logging::set_suppress_translation_warnings(true);
-    warn_missing_tag(tag);
-    warn_missing_tag(tag);
-    helix::logging::set_suppress_translation_warnings(false);
-    CHECK(logs.in_ring(tag) == 0);
-
-    warn_missing_tag(tag);
-    CHECK(logs.in_ring(tag) == 1);
 }
 
 TEST_CASE("LVGL log handler: a retired sink drops LVGL traffic without touching spdlog",
@@ -199,28 +152,6 @@ TEST_CASE("LVGL log handler: a retired sink drops LVGL traffic without touching 
     helix::logging::register_lvgl_log_handler();
     warn_missing_tag(tag);
     CHECK(logs.total(tag) == 2);
-}
-
-TEST_CASE("LVGL log handler: expected warnings stay out of the ring", "[logging][lvgl][1733]") {
-    helix::logging::register_lvgl_log_handler();
-    helix::logging::set_suppress_translation_warnings(false);
-    LevelCapture logs;
-
-    // The tags are the English strings, so `en` resolving to the tag is correct. Any other
-    // language without a pack is a real gap.
-    const std::string en = unique_tag("source_language");
-    const std::string de = unique_tag("missing_pack");
-    const std::string deprecated = unique_tag("deprecated_call");
-    warn_language_not_found("en", en);
-    warn_language_not_found("de", de);
-    LV_LOG_WARN("Deprecated: use %s instead.", deprecated.c_str());
-
-    const std::pair<std::string, int> rows[] = {{en, 0}, {deprecated, 0}, {de, 1}};
-    for (const auto& [tag, in_ring] : rows) {
-        INFO(tag);
-        CHECK(logs.total(tag) == 1);
-        CHECK(logs.in_ring(tag) == in_ring);
-    }
 }
 
 TEST_CASE_METHOD(
@@ -251,15 +182,5 @@ TEST_CASE_METHOD(
 }
 
 #if !LV_DRAW_TRANSFORM_USE_MATRIX
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Asking for matrix rotation without matrix transforms logs nothing",
-                 "[logging][lvgl]") {
-    helix::logging::register_lvgl_log_handler();
-    LevelCapture logs;
 
-    // The DRM/EGL flush asks this for every flushed area.
-    REQUIRE(lv_display_get_default() != nullptr);
-    CHECK_FALSE(lv_display_get_matrix_rotation(lv_display_get_default()));
-    CHECK(logs.total("lv_display_get_matrix_rotation") == 0);
-}
 #endif

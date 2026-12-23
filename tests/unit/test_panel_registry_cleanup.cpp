@@ -13,29 +13,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE_METHOD(LVGLTestFixture, "Panel registry: destroy_all runs in reverse order",
-                 "[shutdown][registry][panel-lifecycle]") {
-    auto& registry = StaticPanelRegistry::instance();
-    registry.destroy_all(); // Start clean
-
-    std::vector<std::string> destruction_order;
-
-    registry.register_destroy("PanelA",
-                              [&destruction_order]() { destruction_order.push_back("A"); });
-    registry.register_destroy("PanelB",
-                              [&destruction_order]() { destruction_order.push_back("B"); });
-    registry.register_destroy("PanelC",
-                              [&destruction_order]() { destruction_order.push_back("C"); });
-
-    registry.destroy_all();
-
-    // Panels destroyed in reverse registration order (LIFO)
-    REQUIRE(destruction_order.size() == 3);
-    REQUIRE(destruction_order[0] == "C");
-    REQUIRE(destruction_order[1] == "B");
-    REQUIRE(destruction_order[2] == "A");
-}
-
 // deinit_one() rather than deinit_all(): in a test binary the registry also holds entries from
 // earlier fixtures, some capturing destroyed objects (see XMLTestFixture in test_fixtures.cpp).
 

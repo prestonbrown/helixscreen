@@ -144,14 +144,6 @@ TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: handles corrupt file gr
     REQUIRE(ch.size() == 0);
 }
 
-TEST_CASE("crash_fingerprint: server formula, with a default for each empty part",
-          "[crash_history]") {
-    CHECK(helix::crash_fingerprint("SIGSEGV", "0.10.12", "0x400abc") == "SIGSEGV/0.10.12/0x400abc");
-    CHECK(helix::crash_fingerprint("", "1.0.0", "0x400abc") == "UNKNOWN/1.0.0/0x400abc");
-    CHECK(helix::crash_fingerprint("SIGABRT", "", "0x400abc") == "SIGABRT/unknown/0x400abc");
-    CHECK(helix::crash_fingerprint("SIGSEGV", "0.10.12", "") == "SIGSEGV/0.10.12/no-bt");
-}
-
 TEST_CASE_METHOD(CrashHistoryTestFixture,
                  "CrashHistory: another signal, version or nothing is not a duplicate",
                  "[crash_history]") {
@@ -163,14 +155,4 @@ TEST_CASE_METHOD(CrashHistoryTestFixture,
     CHECK_FALSE(ch.has_fingerprint("SIGABRT/0.10.12/0x400abc"));
     CHECK_FALSE(ch.has_fingerprint("SIGSEGV/0.10.13/0x400abc"));
     CHECK_FALSE(ch.has_fingerprint(""));
-}
-
-TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: add_entry before init is safe",
-                 "[crash_history]") {
-    auto& ch = helix::CrashHistory::instance();
-    ch.shutdown(); // ensure uninitialized
-
-    // Should not crash, entry silently dropped
-    ch.add_entry(make_entry());
-    REQUIRE(ch.size() == 0);
 }

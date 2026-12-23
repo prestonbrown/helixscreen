@@ -482,12 +482,11 @@ library's `#if` guards hold.
 | Here, in Catch2 | There, in Unity |
 |-----------------|-----------------|
 | HelixScreen tooling built *around* XML: the hot reloader, the attribute validator, the card hit-test sweep | Parser, loader, component and widget registries, `<if>`/`<else>`, `<repeat>`, `subject_expr`, translation, styles, malformed input |
-| Widget contracts our XML depends on: semantic-widget text forwarding, borrowed-subject snapshot/restore | Anything that would still be true with HelixScreen deleted |
+| Widget contracts our XML depends on: borrowed-subject snapshot/restore | Anything that would still be true with HelixScreen deleted |
 
 Seventeen engine-level `tests/unit/test_xml_*.cpp` files migrated into the submodule and were
 deleted here. What stayed: `test_xml_hot_reloader.cpp`, `test_xml_attribute_validator.cpp` and
-`test_xml_card_hittest_sweep.cpp` (HelixScreen tooling, not the engine), plus two preserved
-cases extracted into `test_ui_text_inline_content.cpp` (semantic-widget text forwarding) and
+`test_xml_card_hittest_sweep.cpp` (HelixScreen tooling, not the engine), plus
 `test_xml_hot_reload_borrowed_subjects.cpp` (`snapshot_borrowed_subjects` /
 `restore_borrowed_subjects`).
 

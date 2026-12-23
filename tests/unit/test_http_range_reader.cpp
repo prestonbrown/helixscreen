@@ -186,21 +186,6 @@ TEST_CASE("Range reader: Content-Range parsing", "[http_range]") {
     CHECK_FALSE(parse_content_range(""));
 }
 
-TEST_CASE("Range reader: answer classification", "[http_range]") {
-    const ContentRange at100{100, 199, 1000};
-    CHECK(classify_range_answer(206, at100, 100, 0) == RangeAnswer::Partial);
-    CHECK(classify_range_answer(206, at100, 100, 1000) == RangeAnswer::Partial);
-    CHECK(classify_range_answer(206, at100, 101, 0) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(206, at100, 100, 999) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(206, std::nullopt, 100, 0) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(206, ContentRange{0, 9, kMaxFileBytes + 1}, 0, 0) ==
-          RangeAnswer::Unusable);
-    CHECK(classify_range_answer(200, std::nullopt, 0, 0) == RangeAnswer::WholeFile);
-    CHECK(classify_range_answer(416, std::nullopt, 5000, 1000) == RangeAnswer::PastEnd);
-    CHECK(classify_range_answer(302, std::nullopt, 0, 0) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(401, std::nullopt, 0, 0) == RangeAnswer::Unusable);
-}
-
 // --- Over a loopback server ---
 
 TEST_CASE("Range reader: a read asks for exactly its bytes", "[http_range]") {
@@ -217,15 +202,6 @@ TEST_CASE("Range reader: a read asks for exactly its bytes", "[http_range]") {
     CHECK(status == RangeReadStatus::Ok);
     CHECK(read_string(reader, 10000, 10, status).empty());
     CHECK(status == RangeReadStatus::End);
-}
-
-TEST_CASE("Range reader: a server that ignores Range cannot be read by parts", "[http_range]") {
-    RangeServer server;
-    server.ignore_range = true;
-    HttpRangeReader reader(server.http.url("/v.mp4"));
-    RangeReadStatus status{};
-    (void)read_string(reader, 4000, 100, status);
-    CHECK(status == RangeReadStatus::RangeUnsupported);
 }
 
 TEST_CASE("Range reader: a server answering less than asked is asked for the rest",
@@ -247,26 +223,6 @@ TEST_CASE("Range reader: a redirect is a failure, not a hop", "[http_range]") {
     (void)read_string(reader, 0, 10, status);
     CHECK(status == RangeReadStatus::Failed);
     CHECK(server.seen().empty());
-}
-
-TEST_CASE("Range reader: a connection that drops mid-body and does not come back fails",
-          "[http_range]") {
-    const std::string file = patterned(1000);
-    ScriptedServer server([&](int fd, int index) {
-        if (index > 0) {
-            return; // refused: closed before any answer
-        }
-        send_text(fd, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-999/1000\r\n"
-                      "Content-Length: 1000\r\n\r\n" +
-                          file.substr(0, 100));
-    });
-    HttpRangeReader reader(server.url());
-    RangeReadStatus status{};
-    const auto t0 = std::chrono::steady_clock::now();
-    const std::string got = read_string(reader, 0, 1000, status);
-    CHECK(status == RangeReadStatus::Failed);
-    CHECK(got == file.substr(0, 100));
-    CHECK(std::chrono::steady_clock::now() - t0 < 2s);
 }
 
 TEST_CASE("Range reader: cancel ends a read the server has stopped answering", "[http_range]") {

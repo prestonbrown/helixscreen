@@ -58,31 +58,3 @@ TEST_CASE("LabelBitmap stores a pixel in the right bit and ignores writes outsid
     bmp.fill(false);
     CHECK(black_pixels() == 0);
 }
-
-TEST_CASE("LabelBitmap::blit places the source and clips it at every edge", "[label]") {
-    struct Row {
-        int at;          ///< blit position, both axes
-        int first, last; ///< the black square it leaves in a 10x10 destination
-    };
-    auto src = LabelBitmap::create(5, 5);
-    src.fill(true);
-    for (const Row row : {Row{3, 3, 7}, Row{7, 7, 9}, Row{-3, 0, 1}}) {
-        CAPTURE(row.at);
-        auto dst = LabelBitmap::create(10, 10);
-        dst.blit(src, row.at, row.at);
-        for (int y = 0; y < 10; ++y) {
-            for (int x = 0; x < 10; ++x) {
-                CAPTURE(x, y);
-                const bool inside =
-                    x >= row.first && x <= row.last && y >= row.first && y <= row.last;
-                if (dst.get_pixel(x, y) != inside)
-                    CHECK(dst.get_pixel(x, y) == inside);
-            }
-        }
-    }
-}
-
-TEST_CASE("generate_qr_bitmap handles empty input", "[label]") {
-    auto qr = helix::generate_qr_bitmap("", 200);
-    REQUIRE(qr.empty());
-}

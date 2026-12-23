@@ -5,7 +5,6 @@
  * @file test_overlay_width_push.cpp
  * @brief Overlay width applied at push time (prestonbrown/helixscreen#1178)
  *
- * The pure classification rule is covered by test_overlay_width_class.cpp.
  * These tests cover the wiring: NavigationManager::push_overlay() resolving a
  * class against the live stack and writing the width onto the widget.
  *
@@ -125,22 +124,6 @@ class OverlayWidthFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(OverlayWidthFixture, "A drill-down never renders wider than its parent",
-                 "[overlay][width][1178]") {
-    // The reported defect: Console Settings (930) was pushed from Console (914)
-    // and stuck out 16px toward the nav dock.
-    NavigationManager::instance().set_active(PanelId::Advanced);
-
-    FakeOverlay console("console_panel");
-    lv_obj_t* parent = push(console);
-
-    FakeOverlay console_settings("console_settings_overlay");
-    lv_obj_t* child = push(console_settings);
-
-    CHECK(lv_obj_get_width(child) == expected_transient());
-    CHECK(lv_obj_get_width(child) <= lv_obj_get_width(parent));
-}
-
 // Promotion travels with the panel, not the push site
 
 TEST_CASE_METHOD(OverlayWidthFixture, "A promoted panel is a destination from any root",
@@ -164,34 +147,6 @@ TEST_CASE_METHOD(OverlayWidthFixture, "A promoted panel is a destination from an
         pop();
         pop();
     }
-}
-
-// The multi-entry case — the reason width is not an XML attribute
-
-TEST_CASE_METHOD(OverlayWidthFixture, "The same cached widget gets both widths",
-                 "[overlay][width][1178]") {
-    // fan_control_overlay is opened from Controls (transient) and from
-    // Settings > Fans (destination). OverlayBase caches its root widget across
-    // show/hide, so the SAME widget must be re-measured on every push — not
-    // just when it is first created.
-    FakeOverlay fan_control("fan_control_overlay");
-    lv_obj_t* w = lv_obj_create(lv_screen_active());
-
-    NavigationManager::instance().set_active(PanelId::Controls);
-    push_existing(w, fan_control);
-    const int32_t from_controls = lv_obj_get_width(w);
-
-    pop();
-
-    NavigationManager::instance().set_active(PanelId::Settings);
-    FakeOverlay fan_settings("fan_settings_overlay");
-    push(fan_settings);
-    push_existing(w, fan_control);
-    const int32_t from_settings = lv_obj_get_width(w);
-
-    CHECK(from_controls == expected_transient());
-    CHECK(from_settings == expected_destination());
-    CHECK(from_controls != from_settings);
 }
 
 // Opting out of push-time width

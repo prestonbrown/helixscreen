@@ -6,9 +6,8 @@
  *
  * Moonraker builds the notification's `item` from a move's destination and
  * attaches the origin as `source_item`, so a gcode moved out of the gcodes
- * root reports item.root == "config" with source_item.root == "gcodes". The
- * root filter predicate is pinned as a pure function in
- * test_print_select_filelist_filter.cpp; these cases pin the wiring - the
+ * root reports item.root == "config" with source_item.root == "gcodes". These
+ * cases pin the wiring - the
  * registered callback must parse source_item and refresh, while a change
  * confined to foreign roots must not re-fetch. They also pin the parse against
  * payload shapes Moonraker is free to send: a null field or a payload that is

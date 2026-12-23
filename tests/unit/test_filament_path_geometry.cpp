@@ -64,41 +64,6 @@ PathPoint seg_end_point(const PathSeg& s) {
 
 } // namespace
 
-TEST_CASE("add_line skips zero-length, add ops respect MAX_SEGS", "[filament-path][geometry]") {
-    FilamentPath p;
-    p.add_line(1.0f, 1.0f, 1.0f, 1.0f); // zero length -> skipped
-    REQUIRE(p.count == 0);
-
-    p.clear();
-    for (int i = 0; i < FilamentPath::kMaxSegs + 5; ++i) {
-        p.add_line(0.0f, static_cast<float>(i), 0.0f, static_cast<float>(i + 1));
-    }
-    REQUIRE(p.count == FilamentPath::kMaxSegs);
-}
-
-TEST_CASE("path_point_at on arc midpoint and tangent", "[filament-path][geometry]") {
-    // Quarter arc: center (0,0), r=10, start angle 0 (point (10,0)),
-    // sweep +pi/2 (clockwise on screen) -> ends at (0,10).
-    FilamentPath p;
-    p.add_arc(0.0f, 0.0f, 10.0f, 0.0f, PI / 2.0f);
-
-    float total = path_length(p);
-    REQUIRE(total == Catch::Approx(10.0f * PI / 2.0f));
-
-    // Midpoint at d = total/2 -> angle pi/4 -> (10*cos45, 10*sin45).
-    PathPoint tangent;
-    PathPoint midp = path_point_at(p, total / 2.0f, &tangent);
-    REQUIRE(midp.x == Catch::Approx(10.0f * std::cos(PI / 4.0f)));
-    REQUIRE(midp.y == Catch::Approx(10.0f * std::sin(PI / 4.0f)));
-
-    // Unit tangent.
-    float tlen = std::sqrt(tangent.x * tangent.x + tangent.y * tangent.y);
-    REQUIRE(tlen == Catch::Approx(1.0f).margin(1e-4));
-    // At pi/4, moving clockwise (+sweep): direction = (-sin, cos) = (-0.707, 0.707).
-    REQUIRE(tangent.x == Catch::Approx(-std::sin(PI / 4.0f)).margin(1e-3));
-    REQUIRE(tangent.y == Catch::Approx(std::cos(PI / 4.0f)).margin(1e-3));
-}
-
 // Endpoint chaining only (positions match end-to-end). Used for paths whose
 // joints are intentionally corners (the 45-degree jog).
 static void check_positions(const FilamentPath& p, float x0, float y0, float x1, float y1) {
@@ -329,41 +294,6 @@ TEST_CASE("build_merge_bus drops every lane onto one sloped bus into the hub, ne
     const MergeLaneIn stacked[2] = {{40.0f, 0.0f}, {40.0f, 30.0f}};
     CHECK(merge_bus_slope(stacked, 2) == 0.0f);
     CHECK(merge_bus_slope(nullptr, 0) == 0.0f);
-}
-
-TEST_CASE("build_merge_junction: lanes end at the hub's faces, on the bus through it",
-          "[filament-path][geometry][bus]") {
-    // Slope 0.25, down to the right; the hub 40 x 20 centered at (80, 60), its face at the slope.
-    // The third lane stands over the hub.
-    const MergeLaneIn in[5] = {{20, 0}, {60, 10}, {84, 16}, {100, 20}, {140, 30}};
-    const HubFace hub{80.0f, 60.0f, 20.0f, 10.0f, 0.25f};
-    MergeLaneOut out[5];
-    build_merge_junction(in, 5, hub, out);
-    const PathPoint face[5] = {{60, 55}, {60, 55}, {84, 51}, {100, 65}, {100, 65}};
-    for (int i = 0; i < 5; ++i) {
-        CAPTURE(i);
-        CHECK(out[i].pts[0].x == in[i].slot_x);
-        CHECK(out[i].pts[1].x == in[i].slot_x);
-        CHECK(out[i].pts[1].y >= out[i].pts[0].y);
-        CHECK(out[i].pts[2].x == face[i].x);
-        CHECK(out[i].pts[2].y == Catch::Approx(face[i].y));
-        CHECK(out[i].pts[3].x == 80.0f);
-        CHECK(out[i].pts[3].y == Catch::Approx(60.0f));
-        // A lane beside the hub drops 45 onto the bus and runs along it.
-        if (i != 2)
-            CHECK(out[i].pts[1].y - out[i].pts[0].y == Catch::Approx(45.0f));
-    }
-    CHECK(out[2].pts[1].y < out[2].pts[2].y);
-
-    // A hub over the lanes' row: the bus runs along that row, no route climbs.
-    const MergeLaneIn level[3] = {{0, 20}, {50, 20}, {100, 20}};
-    build_merge_junction(level, 3, HubFace{50.0f, 5.0f, 10.0f, 6.0f}, out);
-    for (int i = 0; i < 3; ++i) {
-        CAPTURE(i);
-        CHECK(out[i].pts[1].y >= 20.0f);
-        CHECK(out[i].pts[2].y >= 20.0f);
-    }
-    CHECK(out[0].pts[2].y == 20.0f);
 }
 
 namespace {

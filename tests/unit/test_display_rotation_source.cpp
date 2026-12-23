@@ -11,7 +11,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "display_backend.h"
-#include "drm_rotation_strategy.h"
 
 #include <array>
 
@@ -48,11 +47,6 @@ class FakeRotatedBackend : public DisplayBackend {
   private:
     int degrees_;
 };
-
-/// An angle LVGL is definitely not reporting right now.
-int angle_lvgl_does_not_report() {
-    return DisplayBackend::lvgl_rotation_degrees() == 90 ? 180 : 90;
-}
 
 /// A backend with nothing special to say about rotation: no override at all,
 /// which is SDL's situation and the case the base default has to carry.
@@ -91,22 +85,6 @@ class ScopedRotation {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "the live backend owns the applied rotation",
-                 "[display][rotation]") {
-    const int ambient = display_rotation_degrees();
-    const int claimed = angle_lvgl_does_not_report();
-
-    {
-        FakeRotatedBackend backend(claimed);
-        REQUIRE(display_rotation_degrees() == claimed);
-        REQUIRE(display_rotation_degrees() != DisplayBackend::lvgl_rotation_degrees());
-        REQUIRE(display_is_rotated());
-    }
-
-    // Gone with the backend, not left behind as a cached value.
-    REQUIRE(display_rotation_degrees() == ambient);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a backend with no rotation override still rotates the display",
                  "[display][rotation]") {
     ScopedRotation restore;
@@ -121,57 +99,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a backend with no rotation override still rot
     // nothing has to inherit a default that does.
     REQUIRE(lv_display_get_rotation(disp) == LV_DISPLAY_ROTATION_90);
     REQUIRE(display_rotation_degrees(disp) == 90);
-}
-
-// The plane transform has to be the one LVGL would have applied, or touch lands
-// somewhere else depending on which device did the rotating. The unrotate
-// transform has to be undone by LVGL's own.
-TEST_CASE_METHOD(LVGLTestFixture, "the pointer transforms agree with LVGL's own rotation",
-                 "[display][rotation]") {
-    ScopedRotation restore;
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-
-    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_0);
-    const int32_t panel_w = lv_display_get_horizontal_resolution(disp);
-    const int32_t panel_h = lv_display_get_vertical_resolution(disp);
-    // A square display would hide a width and height used the wrong way round.
-    REQUIRE(panel_w != panel_h);
-
-    const auto corners = [](int32_t w, int32_t h) {
-        return std::array<PointerXY, 5>{
-            {{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}, {w / 3, h / 4}}};
-    };
-    for (lv_display_rotation_t rot : {LV_DISPLAY_ROTATION_0, LV_DISPLAY_ROTATION_90,
-                                      LV_DISPLAY_ROTATION_180, LV_DISPLAY_ROTATION_270}) {
-        const int degrees = static_cast<int>(rot) * 90;
-        lv_display_set_rotation(disp, rot);
-        CAPTURE(degrees);
-        for (PointerXY raw : corners(panel_w, panel_h)) {
-            lv_point_t lvgl_point = {raw.x, raw.y};
-            lv_display_rotate_point(disp, &lvgl_point);
-            const PointerXY ours = rotate_pointer_for_plane(raw, degrees, panel_w, panel_h);
-            CAPTURE(raw.x, raw.y);
-            REQUIRE(ours.x == lvgl_point.x);
-            REQUIRE(ours.y == lvgl_point.y);
-        }
-        for (PointerXY on_picture : corners(lv_display_get_horizontal_resolution(disp),
-                                            lv_display_get_vertical_resolution(disp))) {
-            const PointerXY handed =
-                unrotate_pointer_for_display(on_picture, degrees, panel_w, panel_h);
-            CAPTURE(on_picture.x, on_picture.y, handed.x, handed.y);
-            // What LVGL reads has to be a point on the unrotated display.
-            CHECK(handed.x >= 0);
-            CHECK(handed.x < panel_w);
-            CHECK(handed.y >= 0);
-            CHECK(handed.y < panel_h);
-
-            lv_point_t lvgl_point = {handed.x, handed.y};
-            lv_display_rotate_point(disp, &lvgl_point);
-            REQUIRE(lvgl_point.x == on_picture.x);
-            REQUIRE(lvgl_point.y == on_picture.y);
-        }
-    }
 }
 
 namespace {

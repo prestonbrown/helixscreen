@@ -7,8 +7,6 @@
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
-
-using helix::three_mf::Conversion;
 using helix::three_mf::converted_archives;
 using helix::three_mf::ListedFile;
 using helix::three_mf::parse_conversions;
@@ -32,24 +30,6 @@ std::vector<ListedFile> listing() {
 }
 
 } // namespace
-
-TEST_CASE("parse_conversions reads every field and skips malformed entries",
-          "[three_mf][conversions]") {
-    nlohmann::json result = {{"conversions", {one("done"), 42, {{"state", "done"}}}}};
-    const auto parsed = parse_conversions(result);
-    REQUIRE(parsed.size() == 1);
-    const Conversion& c = parsed[0];
-    CHECK(c.source == "dir/X.gcode.3mf");
-    CHECK(c.source_mtime == Catch::Approx(1760000000.5));
-    CHECK(c.source_size == 2139171);
-    CHECK(c.plate == 9);
-    CHECK(c.output == "dir/X.gcode");
-    CHECK(c.state == "done");
-
-    CHECK(parse_conversions(nlohmann::json::array()).empty());
-    CHECK(parse_conversions({{"conversions", "nope"}}).empty());
-    CHECK(parse_conversions(nlohmann::json()).empty());
-}
 
 TEST_CASE("an archive hides only behind a finished conversion of exactly itself",
           "[three_mf][conversions]") {

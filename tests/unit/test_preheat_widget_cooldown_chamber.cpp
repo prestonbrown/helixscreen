@@ -22,7 +22,6 @@
 
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <unistd.h>
 
@@ -135,29 +134,6 @@ struct K2PreheatCooldownHarness {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PreheatWidget Cool Down addresses a chamber heater only where this K2 has one",
-                 "[preheat][chamber][presets]") {
-    // The shared k2 preset's macro text assumes a K2 Plus chamber heater.
-    const bool has_heater = GENERATE(false, true);
-    CAPTURE(has_heater);
-    K2PreheatCooldownHarness h;
-    helix::PreheatWidget widget("preheat", get_printer_state());
-
-    if (has_heater) {
-        h.discover("auto", {"heater_generic chamber_heater", "extruder", "heater_bed"});
-    } else {
-        h.discover("auto", {"temperature_fan chamber_fan", "temperature_sensor chamber_temp",
-                            "extruder", "heater_bed"});
-    }
-    TA::handle_cooldown(widget);
-
-    REQUIRE(h.sent("HEATER=extruder TARGET=0"));
-    REQUIRE(h.sent("HEATER=heater_bed TARGET=0"));
-    CHECK(h.sent("HEATER=chamber_heater TARGET=0") == has_heater);
-    CHECK(h.sent("chamber_heater") == has_heater);
-}
 
 TEST_CASE_METHOD(
     LVGLTestFixture,

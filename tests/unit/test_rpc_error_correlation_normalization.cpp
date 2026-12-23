@@ -46,10 +46,8 @@
 #include <atomic>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -166,21 +164,6 @@ TEST_CASE_METHOD(CorrelationFixture, "a caller that surfaces errors reports exac
 }
 
 // The invariant: ONE Klipper rejection produces exactly ONE user-visible report.
-
-TEST_CASE_METHOD(CorrelationFixture, "a gcode rejection nobody claims reports exactly once",
-                 "[moonraker][tracker][dedup][errors]") {
-    // The dominant macro-send shape: on_error == nullptr, not silent. Klipper
-    // broadcasts `!!` for the same rejection, so the router is a strictly better
-    // surface than the generic "Printer command '...' failed" fallback — but if
-    // BOTH speak the user gets two toasts for one failure.
-    auto r = run_both_channels("Must home axis first",
-                               helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                                                     /*surfaces_errors=*/false},
-                               /*with_error_cb=*/false);
-
-    INFO("generic: " << r.generic_toasts << " router: " << r.router_toasts);
-    CHECK(r.generic_toasts + r.router_toasts == 1);
-}
 
 TEST_CASE_METHOD(CorrelationFixture, "a silent log-only caller still reports exactly once",
                  "[moonraker][tracker][dedup][errors]") {

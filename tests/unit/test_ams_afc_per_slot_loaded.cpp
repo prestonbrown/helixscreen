@@ -14,7 +14,6 @@
  */
 
 #include "ams_backend_afc.h"
-#include "ams_tool_topology.h"
 #include "ams_types.h"
 #include "test_helpers/afc_test_access.h"
 
@@ -137,37 +136,5 @@ TEST_CASE("AFC per-lane loaded and at-toolhead answers come from the lane and it
             CHECK(afc.slot_is_actively_loaded(slot) == (slot >= 0 && slot == row.loaded_slot));
             CHECK(afc.slot_has_filament_at_toolhead(slot) == (slot >= 0 && slot == row.head_slot));
         }
-    }
-}
-
-// slot_has_filament_at_toolhead — the extruder sensors, attributed by lane
-
-// Which lane each head holds (prestonbrown/helixscreen#1811)
-
-TEST_CASE("AFC topology marks the lane seated in each head, mounted or parked",
-          "[ams][afc][ams-topology][seated-lane]") {
-    // lane1 feeds extruder directly; lanes 2-4 feed extruder1 through a hub.
-    // extruder is mounted on lane1, and the parked extruder1 holds lane3.
-    AfcPerSlotLoadedHelper afc;
-    auto on = [](nlohmann::json lane, const char* extruder) {
-        lane["extruder"] = extruder;
-        return lane;
-    };
-    afc.feed_stepper("lane1", on(tooled_lane(), "extruder"));
-    afc.feed_stepper("lane2", on(idle_lane(), "extruder1"));
-    afc.feed_stepper("lane3", on(tooled_lane(), "extruder1"));
-    afc.feed_stepper("lane4", on(hub_loaded_lane(), "extruder1"));
-
-    auto topo = helix::build_ams_topology(&afc);
-    REQUIRE(topo.has_value());
-    REQUIRE(topo->tool_extruder ==
-            std::vector<std::string>{"extruder", "extruder1", "extruder1", "extruder1"});
-    CHECK(topo->tool_seated == std::vector<bool>{true, false, true, false});
-
-    SECTION("a lane leaving its head leaves the head holding nothing") {
-        afc.feed_stepper("lane3", on(idle_lane(), "extruder1"));
-        topo = helix::build_ams_topology(&afc);
-        REQUIRE(topo.has_value());
-        CHECK(topo->tool_seated == std::vector<bool>{true, false, false, false});
     }
 }

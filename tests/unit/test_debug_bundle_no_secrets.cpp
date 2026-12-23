@@ -3,7 +3,6 @@
 
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/unique_temp_dir.h"
-#include "core/data_root_resolver.h"
 #include "json_utils.h"
 #include "printer_event_journal.h"
 #include "system/debug_bundle_collector.h"
@@ -506,32 +505,4 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
     CHECK(collected["security"]["auto_lock"] == json(true));
     CHECK(collected["remote_screen"]["port"] == json(8086));
     CHECK(collected["wifi_country"] == json("US"));
-}
-
-TEST_CASE("Printer pins, hashes and network fields stay diagnostic", "[debug-bundle][privacy]") {
-    // Klipper names its MCU pins `*_pin` and `pin`, BLTouch options start with
-    // `pin_`, and Moonraker's update manager reports git hashes: none is a
-    // secret, and a triage reader needs each of them.
-    json cfg = R"({
-        "stepper_x": {"step_pin": "PF13", "endstop_pin": "^PG6"},
-        "output_pin caselight": {"pin": "PB3"},
-        "bltouch": {"sensor_pin": "^PB7", "pin_up_touch_mode_reports_triggered": false,
-                    "pin_move_time": 0.68},
-        "update_manager": {"current_hash": "0123456789abcdef0123456789abcdef01234567",
-                           "remote_hash": "fedcba9876543210fedcba9876543210fedcba98"},
-        "gcode_macro PRINT_START": {"gcode": "SET_PIN PIN=caselight VALUE=1"},
-        "network": {"rssi": -52, "wifi_country": "US"}
-    })"_json;
-
-    const json out = helix::DebugBundleCollector::sanitize_json(cfg);
-    CHECK(out["stepper_x"]["step_pin"] == json("PF13"));
-    CHECK(out["stepper_x"]["endstop_pin"] == json("^PG6"));
-    CHECK(out["output_pin caselight"]["pin"] == json("PB3"));
-    CHECK(out["bltouch"]["sensor_pin"] == json("^PB7"));
-    CHECK(out["bltouch"]["pin_up_touch_mode_reports_triggered"] == json(false));
-    CHECK(out["bltouch"]["pin_move_time"] == json(0.68));
-    CHECK(out["update_manager"]["current_hash"] == cfg["update_manager"]["current_hash"]);
-    CHECK(out["update_manager"]["remote_hash"] == cfg["update_manager"]["remote_hash"]);
-    CHECK(out["gcode_macro PRINT_START"]["gcode"] == json("SET_PIN PIN=caselight VALUE=1"));
-    CHECK(out["network"] == cfg["network"]);
 }

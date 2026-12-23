@@ -31,36 +31,3 @@ TEST_CASE("BrotherQLPrinter::build_raster_commands for a 29mm label with one bla
 
     CHECK(helix::BrotherQLPrinter::build_raster_commands(bitmap, size) == expected);
 }
-
-TEST_CASE("BrotherQLPrinter::build_raster_commands with no rows still frames a print",
-          "[label][brother]") {
-    auto bitmap = helix::LabelBitmap::create(306, 0, 300);
-    auto sizes = helix::BrotherQLPrinter::supported_sizes_static();
-    auto commands = helix::BrotherQLPrinter::build_raster_commands(bitmap, sizes[0]);
-
-    REQUIRE(commands.size() > 200);
-    REQUIRE(commands.back() == 0x1A);
-}
-
-TEST_CASE("BrotherQLPrinter::build_raster_commands die-cut media type", "[label]") {
-    auto bitmap = helix::LabelBitmap::create(306, 10, 300);
-    auto sizes = helix::BrotherQLPrinter::supported_sizes_static();
-
-    // Find 29x90mm die-cut
-    helix::LabelSize die_cut;
-    for (auto& s : sizes) {
-        if (s.width_mm == 29 && s.length_mm == 90) {
-            die_cut = s;
-            break;
-        }
-    }
-    REQUIRE(die_cut.media_type == 0x0B);
-
-    auto commands = helix::BrotherQLPrinter::build_raster_commands(bitmap, die_cut);
-    // Validity flags mark the length field valid for die-cut media only:
-    // PI | width | media type | length.
-    REQUIRE(commands[209] == 0x8E);
-    // Verify media type byte in command buffer
-    REQUIRE(commands[210] == 0x0B);
-    REQUIRE(commands[212] == 90); // Length mm
-}

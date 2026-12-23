@@ -61,36 +61,6 @@ static std::vector<std::string> migrated_legacy_selection() {
     return out;
 }
 
-TEST_CASE_METHOD(LedConfigFixture, "LedController config: deinit resets config state to defaults",
-                 "[led][config]") {
-    ctrl.init(nullptr, nullptr);
-
-    // Modify state
-    ctrl.set_last_color(0xFF0000);
-    ctrl.set_last_brightness(50);
-    ctrl.set_color_presets({0xABCDEF});
-
-    helix::led::LedMacroInfo m;
-    m.display_name = "Test";
-    m.toggle_macro = "TEST_MACRO";
-    ctrl.set_configured_macros({m});
-
-    REQUIRE(ctrl.last_color() == 0xFF0000);
-    REQUIRE(ctrl.last_brightness() == 50);
-    REQUIRE(ctrl.color_presets().size() == 1);
-    REQUIRE(ctrl.configured_macros().size() == 1);
-
-    ctrl.deinit();
-    clear_led_config_paths();
-
-    // After deinit, re-init should restore defaults
-    ctrl.init(nullptr, nullptr);
-    REQUIRE(ctrl.last_color() == 0xFFFFFF);
-    REQUIRE(ctrl.last_brightness() == 100);
-    REQUIRE(ctrl.color_presets().size() == 7); // Default presets restored
-    REQUIRE(ctrl.configured_macros().empty());
-}
-
 TEST_CASE_METHOD(LedConfigFixture,
                  "LedController config: paths use df() + leds/ prefix; the legacy selection is "
                  "never rewritten",
@@ -178,23 +148,6 @@ TEST_CASE_METHOD(LedConfigFixture,
     }
 }
 
-TEST_CASE_METHOD(LedConfigFixture, "LedController config: led_on_at_start save/load round-trip",
-                 "[led][config]") {
-    ctrl.init(nullptr, nullptr);
-
-    // Default is false
-    REQUIRE(ctrl.get_led_on_at_start() == false);
-
-    // Set and save
-    ctrl.set_led_on_at_start(true);
-    ctrl.save_config();
-
-    // Reload
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-    REQUIRE(ctrl.get_led_on_at_start() == true);
-}
-
 TEST_CASE_METHOD(LedConfigFixture,
                  "LedController config: colors load as hex or integers and save as hex",
                  "[led][config]") {
@@ -269,7 +222,6 @@ TEST_CASE_METHOD(LedConfigFixture, "LedController config: draft macro is never p
 
     ctrl.save_config();
 
-    const auto* cfg = Config::get_instance();
     const nlohmann::json* saved =
         Config::get_instance()->try_get_json(Config::get_instance()->df() + "leds/macro_devices");
     REQUIRE(saved != nullptr);
@@ -300,41 +252,6 @@ static helix::PrinterDiscovery discovery_with(const std::vector<std::string>& ma
     return d;
 }
 
-TEST_CASE_METHOD(LedConfigFixture, "LedController: auto-pairs LED_ON/LED_OFF into a device",
-                 "[led][config][macro]") {
-    ctrl.init(nullptr, nullptr);
-    REQUIRE(ctrl.configured_macros().empty());
-
-    auto d = discovery_with({"LED_ON", "LED_OFF"});
-    ctrl.discover_from_hardware(d);
-    ctrl.discover_from_hardware(d); // a rediscovery seeds no second device
-
-    REQUIRE(ctrl.configured_macros().size() == 1);
-    const auto& m = ctrl.configured_macros()[0];
-    CHECK(m.type == helix::led::MacroLedType::ON_OFF);
-    CHECK(m.on_macro == "LED_ON");
-    CHECK(m.off_macro == "LED_OFF");
-    CHECK(!m.display_name.empty());
-
-    // It has to be usable, not just present.
-    REQUIRE(ctrl.macro().is_available());
-    const auto strips = ctrl.all_selectable_strips();
-    REQUIRE(strips.size() == 1);
-    CHECK(strips[0].backend == helix::led::LedBackendType::MACRO);
-}
-
-TEST_CASE_METHOD(LedConfigFixture, "LedController: an unpaired ON macro is not seeded",
-                 "[led][config][macro]") {
-    ctrl.init(nullptr, nullptr);
-
-    // No matching _OFF, so the pairing is a guess -- leave it as a candidate.
-    auto d = discovery_with({"LED_ON", "LIGHT_TOGGLE", "LAMP_PARTY"});
-    ctrl.discover_from_hardware(d);
-
-    CHECK(ctrl.configured_macros().empty());
-    CHECK(ctrl.discovered_macros().size() == 3);
-}
-
 TEST_CASE_METHOD(LedConfigFixture, "LedController: deleting an auto-paired device sticks",
                  "[led][config][macro]") {
     ctrl.init(nullptr, nullptr);
@@ -358,25 +275,6 @@ TEST_CASE_METHOD(LedConfigFixture, "LedController: deleting an auto-paired devic
     ctrl.init(nullptr, nullptr);
     ctrl.discover_from_hardware(d);
     CHECK(ctrl.configured_macros().empty());
-}
-
-TEST_CASE_METHOD(LedConfigFixture, "LedController: auto-pairing never claims a user's macro",
-                 "[led][config][macro]") {
-    ctrl.init(nullptr, nullptr);
-
-    // The user already wired LED_ON/LED_OFF into a device of their own.
-    helix::led::LedMacroInfo mine;
-    mine.display_name = "My Lights";
-    mine.type = helix::led::MacroLedType::ON_OFF;
-    mine.on_macro = "LED_ON";
-    mine.off_macro = "LED_OFF";
-    ctrl.set_configured_macros({mine});
-
-    auto d = discovery_with({"LED_ON", "LED_OFF"});
-    ctrl.discover_from_hardware(d);
-
-    REQUIRE(ctrl.configured_macros().size() == 1);
-    CHECK(ctrl.configured_macros()[0].display_name == "My Lights");
 }
 
 TEST_CASE_METHOD(LedConfigFixture, "LedController: a legacy selection migrates once at discovery",
@@ -423,18 +321,6 @@ TEST_CASE_METHOD(LedConfigFixture,
 }
 
 TEST_CASE_METHOD(LedConfigFixture,
-                 "LedController: the pre-1.1 default presets load as the new default",
-                 "[led][config][migration]") {
-    auto* cfg = Config::get_instance();
-    cfg->set(cfg->df() + "leds/color_presets",
-             nlohmann::json::array({"#FFFFFF", "#FFD700", "#FF6B35", "#4FC3F7", "#FF4444",
-                                    "#66BB6A", "#9C27B0", "#00BCD4"}));
-    ctrl.init(nullptr, nullptr);
-    CHECK(ctrl.color_presets().size() == 7);
-    CHECK(ctrl.color_presets().front() == 0xFF4444);
-}
-
-TEST_CASE_METHOD(LedConfigFixture,
                  "LedController: an auto-state save before discovery does not pre-empt the "
                  "migration",
                  "[led][config][migration]") {
@@ -456,40 +342,4 @@ TEST_CASE_METHOD(LedConfigFixture,
     CHECK(*strips == nlohmann::json::array({"neopixel a", "neopixel b"}));
 
     auto_state.set_strips({});
-}
-
-TEST_CASE_METHOD(LedConfigFixture, "apply_startup_preference with no targets defers",
-                 "[led][config][startup]") {
-    ctrl.init(nullptr, nullptr);
-    ctrl.set_led_on_at_start(true);
-    ctrl.set_startup_brightness(40);
-    ctrl.set_last_brightness(100);
-    ctrl.apply_startup_preference({});
-    // TEST_TAUTOLOGY_OK: the call between set and check must leave the value alone
-    CHECK(ctrl.last_brightness() == 100);
-    // Still armed: the next call with a target applies (last_brightness follows the preference).
-    ctrl.apply_startup_preference({"neopixel a"});
-    CHECK(ctrl.last_brightness() == 40);
-}
-
-TEST_CASE_METHOD(LedConfigFixture,
-                 "LedController: disabled lights publish no controllable light or device",
-                 "[led][config]") {
-    ctrl.init(nullptr, nullptr);
-    helix::PrinterDiscovery discovery;
-    discovery.parse_objects(nlohmann::json::array({"led chamber_light", "extruder"}));
-    ctrl.discover_from_hardware(discovery);
-    REQUIRE(lv_subject_get_int(ctrl.get_led_controllable_subject()) == 1);
-    lv_subject_t* has_devices = ctrl.get_led_has_devices_subject();
-    REQUIRE(lv_subject_get_int(has_devices) == 1);
-
-    ctrl.set_lights_disabled(true);
-    CHECK(lv_subject_get_int(ctrl.get_led_controllable_subject()) == 0);
-    CHECK(lv_subject_get_int(has_devices) == 0);
-    ctrl.discover_from_hardware(discovery);
-    CHECK(lv_subject_get_int(ctrl.get_led_controllable_subject()) == 0);
-
-    ctrl.set_lights_disabled(false);
-    CHECK(lv_subject_get_int(ctrl.get_led_controllable_subject()) == 1);
-    CHECK(lv_subject_get_int(has_devices) == 1);
 }

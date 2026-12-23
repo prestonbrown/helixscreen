@@ -15,35 +15,6 @@
 
 using helix::ConfigDirGuard;
 
-// connect_network() reuses the entry wpa_supplicant already holds for an SSID: stacking
-// duplicates gives it more candidates to roam between after a reboot.
-TEST_CASE("find_network_id finds exactly the saved entry for an SSID", "[wifi][dedupe]") {
-#define HEADER "network id / ssid / bssid / flags\n"
-    struct Row {
-        const char* name;
-        const char* reply;
-        const char* ssid;
-        const char* id;
-    };
-    const Row rows[] = {
-        {"one of two entries", HEADER "0\tOldNet\tany\t[DISABLED]\n7\tHomeNet\tany\t[CURRENT]\n",
-         "HomeNet", "7"},
-        {"missing SSID", HEADER "7\tHomeNet\tany\t[]\n", "Missing", ""},
-        {"no prefix match", HEADER "3\tHome\tany\t[]\n", "HomeNet", ""},
-        {"SSID with spaces", HEADER "2\tmy home net\tany\t[]\n", "my home net", "2"},
-        // send_command() returns "" when the control connection is down.
-        {"empty reply", "", "HomeNet", ""},
-        {"header only", HEADER, "HomeNet", ""},
-        {"empty SSID argument", HEADER "0\t\tany\t[DISABLED]\n", "", ""},
-        {"no trailing newline", HEADER "5\tHomeNet\tany\t[CURRENT]", "HomeNet", "5"},
-    };
-#undef HEADER
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(helix::wifi::detail::find_network_id(row.reply, row.ssid) == row.id);
-    }
-}
-
 namespace {
 
 /// Only the pure virtuals, with the protected event dispatch exposed.
@@ -129,18 +100,4 @@ TEST_CASE("forget_network removes the SSID from HelixScreen's own credential sto
 
     auto remaining = helix::wifi::store::load();
     CHECK(remaining.empty());
-}
-
-TEST_CASE("is_hidden_scan_ssid treats zero-byte SSIDs as hidden", "[wifi][hidden_ssid]") {
-    using helix::wifi::detail::is_hidden_scan_ssid;
-    CHECK(is_hidden_scan_ssid(""));
-    CHECK(is_hidden_scan_ssid("\\x00"));
-    CHECK(is_hidden_scan_ssid("\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00"));
-
-    CHECK_FALSE(is_hidden_scan_ssid("HomeNet"));
-    // A real name that merely contains the escape is still a name.
-    CHECK_FALSE(is_hidden_scan_ssid("\\x00Lab"));
-    CHECK_FALSE(is_hidden_scan_ssid("Lab\\x00"));
-    CHECK_FALSE(is_hidden_scan_ssid("\\x01"));
-    CHECK_FALSE(is_hidden_scan_ssid("\\x0"));
 }

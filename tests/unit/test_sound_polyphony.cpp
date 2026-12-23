@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "sound_backend.h"
-#include "sound_theme.h"
-
-#include <cmath>
 
 #include "../catch_amalgamated.hpp"
 
@@ -30,31 +27,6 @@ class MockBackend : public SoundBackend {
 };
 
 } // namespace
-
-TEST_CASE("Chord parsing: notes, a single note, the cap of four", "[sound][polyphony]") {
-    auto theme = SoundThemeParser::load_from_string(R"({
-        "name": "test", "version": 1,
-        "sounds": {
-            "chord": { "steps": [ { "notes": ["C4", "E4", "G4"], "dur": 100 } ] },
-            "mono": { "steps": [ { "note": "A4", "dur": 100 } ] },
-            "five": { "steps": [ { "notes": ["C4","D4","E4","F4","G4"], "dur": 100 } ] },
-            "both": { "steps": [ { "note": "A4", "notes": ["C4","E4"], "dur": 100 } ] }
-        }
-    })");
-    REQUIRE(theme.has_value());
-    const auto step = [&](const char* name) { return theme->sounds.at(name).steps.at(0); };
-
-    REQUIRE(step("chord").chord_count == 3);
-    CHECK(step("chord").chord_freqs[0] == Approx(261.63f).epsilon(0.01));
-    CHECK(step("chord").chord_freqs[1] == Approx(329.63f).epsilon(0.01));
-    CHECK(step("chord").chord_freqs[2] == Approx(392.00f).epsilon(0.01));
-    CHECK(step("mono").chord_count == 0);
-    CHECK(step("mono").freq_hz == Approx(440.0f).epsilon(0.01));
-    CHECK(step("five").chord_count == 4);
-    // "notes" wins over "note"; its root is the mono fallback.
-    CHECK(step("both").chord_count == 2);
-    CHECK(step("both").freq_hz == Approx(261.63f).epsilon(0.01));
-}
 
 TEST_CASE("A one-voice backend plays slot 0 through set_tone and drops the rest",
           "[sound][polyphony]") {

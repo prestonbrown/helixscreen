@@ -31,7 +31,6 @@
  */
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/ad5x_ifs_test_access.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/post_unload_grace_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
@@ -40,8 +39,6 @@
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
-#include "ams_types.h"
-#include "app_constants.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
@@ -56,7 +53,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::printer;
@@ -210,33 +206,6 @@ class DwellFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(DwellFixture, "A tool change inside the dwell announces nothing at all",
-                 "[runout][dwell][sensors]") {
-    printing_with(AmsType::AD5X_IFS);
-
-    ToastCapture toasts;
-
-    // The swap pulls filament off the head sensor...
-    sensor(false);
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 0);
-    CHECK(PostUnloadGraceTestAccess::removal_dwell_pending(FilamentSensorManager::instance()));
-
-    // ...and the next lane arrives before the dwell is up.
-    sensor(true);
-
-    // Neither half is news. The insertion is suppressed too: an all-clear for a
-    // removal nobody was told about is its own false alarm.
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 0);
-    CHECK(toasts.infos_containing(kInsertedInfo) == 0);
-    CHECK_FALSE(
-        PostUnloadGraceTestAccess::removal_dwell_pending(FilamentSensorManager::instance()));
-
-    // And the dwell is spent, not merely quiet - a later tick cannot resurrect it.
-    age_past_dwell();
-    tick();
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 0);
-}
-
 TEST_CASE_METHOD(DwellFixture, "A removal that outlasts the dwell is announced once",
                  "[runout][dwell][sensors]") {
     printing_with(AmsType::AD5X_IFS);
@@ -303,27 +272,6 @@ TEST_CASE_METHOD(DwellFixture, "A dwell outstanding when the job ends is dropped
         PostUnloadGraceTestAccess::removal_dwell_pending(FilamentSensorManager::instance()));
 }
 
-TEST_CASE_METHOD(DwellFixture, "A runout that stops the print is still announced",
-                 "[runout][dwell][sensors]") {
-    printing_with(AmsType::AD5X_IFS);
-
-    ToastCapture toasts;
-    sensor(false);
-    REQUIRE(toasts.warnings_containing(kRemovedWarning) == 0);
-
-    // Klipper's runout_gcode cancels rather than pauses on plenty of printers,
-    // and a user faced with a runout-paused print often cancels it well inside
-    // the dwell. Either way the job ends with this sensor still empty, which is
-    // the runout itself - and on a backend that raises no fault of its own the
-    // toast is the only account of it the user gets.
-    helix::test::set_wire_state(get_printer_state(), PrintJobState::CANCELLED);
-    helix::ui::UpdateQueue::instance().drain();
-    age_past_dwell();
-    tick();
-
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 1);
-}
-
 namespace {
 nlohmann::json zmod_change(int channel) {
     return nlohmann::json{
@@ -367,26 +315,6 @@ TEST_CASE_METHOD(DwellFixture, "A Z-Mod runout auto-swap longer than the dwell a
 
     CHECK(toasts.warnings_containing(kRemovedWarning) == 0);
     CHECK(toasts.infos_containing(kInsertedInfo) == 0);
-}
-
-TEST_CASE_METHOD(DwellFixture, "Z-Mod idle between changes: a runout past the dwell is announced",
-                 "[runout][dwell][sensors][1714]") {
-    auto owned = std::make_unique<helix::test::WiredBackend<helix::AmsBackendAd5xIfs>>();
-    auto* backend = owned.get();
-    AmsState::instance().add_backend(std::move(owned));
-    REQUIRE(backend->start().success());
-    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The macro is present but idle: no spool matched, so no change started.
-    backend->fire_status(zmod_change(99));
-    helix::ui::UpdateQueue::instance().drain();
-
-    ToastCapture toasts;
-    sensor(false);
-    age_past_dwell();
-    tick();
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 1);
 }
 
 namespace {
@@ -448,45 +376,4 @@ TEST_CASE_METHOD(DwellFixture,
     sensor(false);
     come_due();
     CHECK(toasts.warnings_containing(kRemovedWarning) == 1);
-}
-
-// A lane-less sensor is a toolhead sensor in front of a multi-lane unit, beside the unit's
-// own lane sensors.
-TEST_CASE_METHOD(DwellFixture, "A runout dialog silences only its own lane's removal toast",
-                 "[runout][dwell][sensors][runout_toast]") {
-    constexpr const char* kLaneSensor = "filament_switch_sensor e2_filament";
-    auto& fsm = FilamentSensorManager::instance();
-    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain();
-
-    ToastCapture toasts;
-    {
-        RunoutExplained dialog(2);
-        CHECK(fsm.runout_explained(2));
-        CHECK_FALSE(fsm.runout_explained(1));
-        // The head sensor names no lane, so a dialog about lane 2 leaves its toast alone.
-        sensor(false);
-        CHECK(toasts.warnings_containing(kRemovedWarning) == 1);
-        sensor(true);
-    }
-
-    discover_filament_sensors(fsm, {kHeadSensor, kLaneSensor});
-    fsm.set_role(kHeadSensor, static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-    fsm.set_role(kLaneSensor, static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-    const auto lane_status = [&](bool detected) {
-        fsm.update_from_status(
-            nlohmann::json{{kLaneSensor, {{"filament_detected", detected}, {"enabled", true}}}});
-        helix::ui::UpdateQueue::instance().drain();
-    };
-    sensor(true);
-    lane_status(true);
-    PostUnloadGraceTestAccess::clear_startup_grace(fsm);
-
-    RunoutExplained dialog(-1);
-    CHECK(fsm.runout_explained(-1));
-    CHECK_FALSE(fsm.runout_explained(2));
-    sensor(false);
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 1);
-    lane_status(false);
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 2);
 }

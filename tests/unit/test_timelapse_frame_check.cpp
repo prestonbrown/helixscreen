@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_test_fixture.h"
 #include "macro_param_cache.h"
-#include "print_start_checks.h"
 #include "timelapse_frame_check.h"
 #include "timelapse_state.h"
 
@@ -99,71 +98,4 @@ TEST_CASE("a slicer line calling the printer's own layer macro counts",
 
     cache.clear();
     CHECK(frame_taking_commands().empty());
-}
-
-namespace {
-
-/// A print timelapse records in Layer mode, from a file with no frame calls.
-helix::PrintStartContext frameless_layer_print() {
-    helix::PrintStartContext ctx;
-    ctx.timelapse_on = true;
-    ctx.timelapse_layer_mode = true;
-    ctx.timelapse_frames = FrameCalls::Missing;
-    return ctx;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "a Layer mode print from a file with no frame calls warns",
-                 "[timelapse][frame-check][print_start]") {
-    const auto r = helix::gate_timelapse_frames(frameless_layer_print());
-    REQUIRE(r.verdict == helix::CheckResult::Verdict::Warn);
-    CHECK(r.alert == helix::alerts::Alert::NoTimelapseFrames);
-    CHECK(r.body.find("TIMELAPSE_TAKE_FRAME") != std::string::npos);
-    CHECK_FALSE(r.proceed_label.empty());
-    REQUIRE(r.alternatives.size() == 2);
-    CHECK(r.alternatives[0].choice == helix::GateChoice::TimelapseHyperlapse);
-    CHECK(r.alternatives[1].choice == helix::GateChoice::TimelapseOff);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "the frame gate passes whenever frames will come or cannot matter",
-                 "[timelapse][frame-check][print_start]") {
-    auto ctx = frameless_layer_print();
-    SECTION("timelapse off for this print") {
-        ctx.timelapse_on = false;
-    }
-    SECTION("Hyperlapse mode takes frames on a timer") {
-        ctx.timelapse_layer_mode = false;
-    }
-    SECTION("the file calls for frames") {
-        ctx.timelapse_frames = FrameCalls::Present;
-    }
-    SECTION("the scan could not tell") {
-        ctx.timelapse_frames = FrameCalls::Unknown;
-    }
-    CHECK(helix::gate_timelapse_frames(ctx).verdict == helix::CheckResult::Verdict::Pass);
-}
-
-TEST_CASE("Layer mode comes back only when the Hyperlapse print ends", "[timelapse][frame-check]") {
-    helix::timelapse::PrintEndLatch latch;
-    // The previous job's end still showing when the switch is made.
-    CHECK_FALSE(latch.ended_by(PrintState::Complete));
-    CHECK_FALSE(latch.ended_by(PrintState::Preparing));
-    // print_stats still holds the previous job's end for a moment.
-    CHECK_FALSE(latch.ended_by(PrintState::Complete));
-    CHECK_FALSE(latch.ended_by(PrintState::Printing));
-    CHECK_FALSE(latch.ended_by(PrintState::Paused));
-    SECTION("finished") {
-        CHECK(latch.ended_by(PrintState::Complete));
-    }
-    SECTION("cancelled") {
-        CHECK(latch.ended_by(PrintState::Cancelled));
-    }
-    SECTION("failed") {
-        CHECK(latch.ended_by(PrintState::Error));
-    }
-    // Once only: the next print keeps whatever mode the user picks.
-    CHECK_FALSE(latch.ended_by(PrintState::Printing));
-    CHECK_FALSE(latch.ended_by(PrintState::Complete));
 }

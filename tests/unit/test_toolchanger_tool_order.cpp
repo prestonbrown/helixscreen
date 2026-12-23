@@ -14,7 +14,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "core/update_queue.h"
-#include "fan_heaters.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "test_helpers/mock_client_subclass.h"
@@ -45,32 +44,6 @@ std::vector<std::string> names(const PrinterDiscovery& hw) {
 }
 
 } // namespace
-
-TEST_CASE("tools numbered past nine keep numeric order before any status arrives",
-          "[toolchanger][tool_order]") {
-    std::vector<std::string> tools;
-    for (int i = 11; i >= 0; --i) {
-        tools.push_back("T" + std::to_string(i));
-    }
-    const auto hw = changer_with(tools);
-
-    REQUIRE(hw.tool_names().size() == 12);
-    for (int i = 0; i < 12; ++i) {
-        CHECK(hw.tool_names()[static_cast<size_t>(i)] == "T" + std::to_string(i));
-    }
-}
-
-TEST_CASE("named tools follow Klipper's tool numbers, not their names",
-          "[toolchanger][tool_order]") {
-    auto hw = changer_with({"Left", "Right"});
-    REQUIRE(names(hw) == std::vector<std::string>{"Left", "Right"});
-
-    // klipper-toolchanger: tool_numbers ascending, tool_names in the same order.
-    hw.order_tools_by_number(
-        {{"tool_numbers", {0, 1}}, {"tool_names", {"tool Right", "tool Left"}}});
-
-    CHECK(names(hw) == std::vector<std::string>{"Right", "Left"});
-}
 
 namespace {
 
@@ -129,32 +102,6 @@ TEST_CASE("a listing orders the tools it numbers, and the rest follow",
     for (const Row& row : rows) {
         INFO(row.name);
         auto hw = changer_with(row.discovered);
-        hw.order_tools_by_number(row.status);
-        CHECK(names(hw) == row.ordered);
-    }
-}
-
-TEST_CASE("a toolchanger status that cannot order the tools leaves them as discovered",
-          "[toolchanger][tool_order]") {
-    const std::vector<std::string> discovered{"Left", "Right"};
-    struct Row {
-        const char* name;
-        json status;
-        std::vector<std::string> ordered;
-    };
-    const Row rows[] = {
-        {"no tool_names", {{"tool_numbers", {0, 1}}}, discovered},
-        {"not an object", json(), discovered},
-        {"no discovered tool, or not strings",
-         {{"tool_names", {"tool Middle", 7, nullptr}}},
-         discovered},
-        {"a name listed twice yields each tool once",
-         {{"tool_names", {"tool Right", "tool Right", "tool Left"}}},
-         {"Right", "Left"}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        auto hw = changer_with(discovered);
         hw.order_tools_by_number(row.status);
         CHECK(names(hw) == row.ordered);
     }

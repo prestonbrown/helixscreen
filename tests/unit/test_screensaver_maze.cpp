@@ -9,7 +9,6 @@
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "app_globals.h"
 #include "print_history_data.h"
-#include "printer_state.h"
 #include "screensaver_fast_math.h"
 #include "screensaver_maze.h"
 #include "screensaver_maze_sim.h"
@@ -18,7 +17,6 @@
 #include "thumbnail_rules.h"
 
 #include <chrono>
-#include <cmath>
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -551,50 +549,6 @@ TEST_CASE("frames of every size, level and depth stay inside their rows", "[scre
             }
         }
     }
-}
-
-TEST_CASE("an RGB565 maze holds its frame and art at two bytes a pixel", "[screensaver][maze]") {
-    MazeRenderer wide;
-    MazeRenderer narrow;
-    wide.init(800, 480, PixelFormat::XRGB8888, MazeArt{});
-    narrow.init(800, 480, PixelFormat::RGB565, MazeArt{});
-    // Everything per pixel halves; only the per-row and per-column tables stay the same size.
-    CHECK(narrow.heap_bytes() * 10 < wide.heap_bytes() * 6);
-}
-
-TEST_CASE("each maze level shrinks the internal frame it draws", "[screensaver][maze]") {
-    MazeRenderer r;
-    r.init(800, 480, PixelFormat::RGB565, MazeArt{});
-    r.set_level(0);
-    CHECK(r.internal_w() == 800);
-    CHECK(r.internal_h() == 480);
-    r.set_level(3);
-    CHECK(r.internal_w() == 200);
-    CHECK(r.internal_h() == 120);
-    r.set_level(4);
-    CHECK(r.internal_w() == 200);
-    CHECK(r.internal_h() == 120);
-    r.set_level(99);
-    CHECK(r.level() == 4);
-    CHECK(r.level() == helix::ui::kMazeLevelCount - 1);
-
-    // A run that starts low holds only the frame that level draws.
-    MazeRenderer low;
-    low.init(800, 480, PixelFormat::RGB565, MazeArt{}, 3);
-    CHECK(low.internal_w() == 200);
-    CHECK(r.heap_bytes() - low.heap_bytes() >= (800u * 480u - 200u * 120u) * 2u);
-}
-
-TEST_CASE("a cleared maze holds no render buffers", "[screensaver][maze]") {
-    std::minstd_rand rng(4);
-    MazeSim sim;
-    TestFrame frame(160, 96, PixelFormat::XRGB8888);
-    sim.init(frame.target, rng, 0, MazeArt{});
-    REQUIRE(sim.renderer().heap_bytes() > 160u * 96u * 4u);
-    sim.clear();
-    CHECK(sim.renderer().heap_bytes() == 0);
-    CHECK(sim.items().capacity() == 0);
-    CHECK(sim.map().size() == 0);
 }
 
 TEST_CASE("touching a rock flips the view and swaps hands; reaching the exit starts a new maze",

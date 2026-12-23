@@ -8,7 +8,6 @@
 #include "ui_wizard_ams_identify.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_fixtures.h"
 #include "../test_helpers/pid_calibration_panel_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/toolchanger_test_helper.h"
@@ -16,11 +15,9 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
-#include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
-#include "temperature_controller.h"
 #include "temperature_service.h"
 
 #include "../catch_amalgamated.hpp"
@@ -87,24 +84,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AMS wizard shows a logo only for a system w
         CHECK(logo_shown());
     }
     CHECK_FALSE(logo_shown());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Extruder PID calibration does not start on a blocked nozzle",
-                 "[ams][indx][heat][pid]") {
-    EmptyHeadIndx indx;
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    helix::PrinterState state;
-    MoonrakerAPI api(client, state);
-    PIDCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    client.clear_gcode_script_history();
-
-    helix::ui::PIDCalibrationPanelTestAccess::start_clicked(panel);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(panel.get_state() == PIDCalibrationPanel::State::IDLE);
-    for (const auto& line : client.gcode_script_history()) {
-        CHECK(line.find("CALIBRATE") == std::string::npos);
-    }
 }

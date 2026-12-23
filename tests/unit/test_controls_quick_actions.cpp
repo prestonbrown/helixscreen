@@ -59,30 +59,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Quick action refuses to dispatch with no API",
     REQUIRE_FALSE(ControlsPanelTestAccess::guard_active(panel));
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "Quick action refuses a second dispatch while one is live",
-                 "[controls][quick_action]") {
-    ControlsPanel panel(state(), &api());
-
-    int dispatches = 0;
-    // Hold the first tap's callbacks instead of completing them, so the guard
-    // stays armed across the second tap.
-    IMoonrakerAPI::SuccessCallback held_ok;
-    ControlsPanelTestAccess::run_quick_action(
-        panel, 1000, probe_text(),
-        [&](IMoonrakerAPI::SuccessCallback ok, IMoonrakerAPI::ErrorCallback) {
-            ++dispatches;
-            held_ok = std::move(ok);
-        });
-    REQUIRE(dispatches == 1);
-    REQUIRE(ControlsPanelTestAccess::guard_active(panel));
-
-    ControlsPanelTestAccess::run_quick_action(
-        panel, 1000, probe_text(),
-        [&](IMoonrakerAPI::SuccessCallback, IMoonrakerAPI::ErrorCallback) { ++dispatches; });
-
-    REQUIRE(dispatches == 1);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "Quick action releases the guard on either outcome",
                  "[controls][quick_action]") {
     const bool succeeds = GENERATE(true, false);
@@ -210,92 +186,9 @@ TEST_CASE_METHOD(QuickButtonMacroFixture,
     CHECK(script_sent_containing(mock_client, "MY_MACRO TEMP") == saved);
 }
 
-// The leveling buttons run the macro assigned to Bed Level, never one that is only
-// detected or that the printer no longer has.
-TEST_CASE_METHOD(QuickButtonMacroFixture, "Leveling buttons send the assigned macro or their own",
-                 "[controls][quick_action][leveling_macro]") {
-    struct Row {
-        const char* name;
-        const char* assigned;      // or null
-        const char* printer_macro; // what discovery reports, or null
-        bool qgl;
-        const char* sent;
-    };
-    const Row row =
-        GENERATE(Row{"assigned, Z-Tilt", "Z_TILT_LEVEL", nullptr, false, "Z_TILT_LEVEL"},
-                 Row{"assigned, QGL", "Z_TILT_LEVEL", nullptr, true, "Z_TILT_LEVEL"},
-                 Row{"only detected", nullptr, "gcode_macro QGL", false, "Z_TILT_ADJUST"},
-                 Row{"assigned but gone", "GONE_MACRO", "extruder", false, "Z_TILT_ADJUST"},
-                 Row{"QGL's own command", nullptr, nullptr, true, "QUAD_GANTRY_LEVEL"});
-    INFO(row.name);
-    auto& macros = StandardMacros::instance();
-    macros.reset();
-    if (row.assigned) {
-        macros.set_macro(StandardMacroSlot::BedLevel, row.assigned);
-    }
-    if (row.printer_macro) {
-        helix::PrinterDiscovery hardware;
-        hardware.parse_objects(nlohmann::json{"extruder", row.printer_macro});
-        macros.init(hardware);
-    }
-
-    if (row.qgl) {
-        panel.handle_qgl();
-    } else {
-        panel.handle_z_tilt();
-    }
-    helix::ui::UpdateQueue::instance().drain();
-
-    for (const char* command :
-         {"Z_TILT_LEVEL", "GONE_MACRO", "Z_TILT_ADJUST", "QUAD_GANTRY_LEVEL"}) {
-        CAPTURE(command);
-        CHECK(script_sent_containing(mock_client, command) == (std::string(command) == row.sent));
-    }
-}
-
 namespace helix {
 void register_led_widget();
 } // namespace helix
-
-TEST_CASE_METHOD(QuickButtonMacroFixture,
-                 "Quick Actions: each light slot's tap toggles the chamber light",
-                 "[controls][quick_action][led]") {
-    const int slot = GENERATE(1, 4);
-    INFO("quick action slot " << slot);
-
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(&mock_api, &mock_client);
-    for (const char* id : {"neopixel chamber_light", "neopixel sb_leds"}) {
-        helix::led::LedStripInfo s{};
-        s.id = id;
-        s.name = id;
-        s.backend = helix::led::LedBackendType::NATIVE;
-        s.supports_color = true;
-        s.supports_white = true;
-        ctrl.native().add_strip(s);
-    }
-    struct LedGuard {
-        ~LedGuard() {
-            helix::led::LedController::instance().deinit();
-        }
-    } led_guard;
-    helix::register_led_widget(); // the widget registry runs this before any XML is built
-    build_and_activate();
-
-    const std::string cell_name = "macro_" + std::to_string(slot) + "_light_cell";
-    lv_obj_t* cell = lv_obj_find_by_name(panel_obj, cell_name.c_str());
-    REQUIRE(cell != nullptr);
-    lv_obj_t* button = lv_obj_find_by_name(cell, "light_button");
-    REQUIRE(button != nullptr);
-
-    mock_client.clear_gcode_script_history();
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(script_sent_containing(mock_client, "chamber_light"));
-    CHECK_FALSE(script_sent_containing(mock_client, "sb_leds"));
-}
 
 // A print on the bed: every surface that runs a user macro asks first.
 

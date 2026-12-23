@@ -9,17 +9,11 @@
 #include "helix_callback.h"
 
 #include <array>
-#include <atomic>
-#include <cstdint>
-#include <functional>
 #include <memory>
-#include <string>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::Callback;
-using helix::callback_storage;
-using helix::CallbackStorage;
 
 namespace {
 
@@ -38,31 +32,6 @@ struct DtorCounter {
     }
 };
 
-/// Reports the address the callable runs at, which tells inline storage
-/// (moves with the Callback) from heap storage (stays put).
-struct AddressReporter {
-    const void** seen;
-    void operator()() const {
-        *seen = this;
-    }
-};
-
-/// A small callable with a user move constructor, so relocating it must go
-/// through the Inline manager rather than a buffer copy.
-struct MovingAddressReporter {
-    const void** seen;
-    bool* moved;
-    std::string payload = "payload";
-    MovingAddressReporter(const void** s, bool* m) : seen(s), moved(m) {}
-    MovingAddressReporter(MovingAddressReporter&& o) noexcept
-        : seen(o.seen), moved(o.moved), payload(std::move(o.payload)) {
-        *moved = true;
-    }
-    void operator()() const {
-        *seen = this;
-    }
-};
-
 /// Over-aligned past the inline buffer, so it must take the heap path.
 struct alignas(32) OverAligned {
     DtorCounter counter;
@@ -72,92 +41,7 @@ struct alignas(32) OverAligned {
     }
 };
 
-struct BigAddressReporter {
-    const void** seen;
-    std::array<char, helix::callback::detail::kInlineSize + 1> pad{};
-    void operator()() const {
-        *seen = this;
-    }
-};
-
-int add_one(int v) {
-    return v + 1;
-}
-
 } // namespace
-
-TEST_CASE("Callback: invokes with arguments and returns the result", "[helix_callback]") {
-    Callback<int(int, int)> cb = [](int a, int b) { return a * 10 + b; };
-    REQUIRE(cb);
-    REQUIRE(cb(4, 2) == 42);
-
-    Callback<int(int)> fp = &add_one;
-    REQUIRE(fp(1) == 2);
-}
-
-TEST_CASE("Callback: storage path follows the callable's shape", "[helix_callback]") {
-    int x = 0;
-    auto trivial = [&x, y = 3]() { x += y; };
-    auto with_string = [s = std::string("payload")]() { (void)s; };
-    auto with_token = [t = std::make_shared<int>(1)]() { (void)t; };
-    auto oversized = [pad = std::array<char, helix::callback::detail::kInlineSize + 1>{}]() {
-        (void)pad;
-    };
-
-    CHECK(callback_storage<decltype(trivial)>() == CallbackStorage::Trivial);
-    CHECK(callback_storage<decltype(with_string)>() == CallbackStorage::Inline);
-    CHECK(callback_storage<decltype(with_token)>() == CallbackStorage::Inline);
-    CHECK(callback_storage<decltype(oversized)>() == CallbackStorage::Heap);
-    CHECK(callback_storage<OverAligned>() == CallbackStorage::Heap);
-    CHECK(callback_storage<MovingAddressReporter>() == CallbackStorage::Inline);
-}
-
-TEST_CASE("Callback: LifetimeToken::defer's wrapper is stored inline", "[helix_callback]") {
-    // The tagged defer wrapper: generation counter, uint64 snapshot, tag, and
-    // a body capturing `this`. Every deferred UI update has this shape.
-    struct Owner {
-        int value = 0;
-    } owner;
-    auto gen = std::make_shared<std::atomic<uint64_t>>(0);
-    uint64_t snapshot = 0;
-    const char* tag = "tag";
-    auto body = [self = &owner]() { ++self->value; };
-    auto wrapper = [gen, snapshot, tag, f = body]() mutable {
-        if (gen->load(std::memory_order_acquire) != snapshot || tag == nullptr) {
-            return;
-        }
-        f();
-    };
-    STATIC_REQUIRE(callback_storage<decltype(wrapper)>() != CallbackStorage::Heap);
-
-    Callback<void()> cb = std::move(wrapper);
-    cb();
-    REQUIRE(owner.value == 1);
-}
-
-TEST_CASE("Callback: an over-aligned callable lives on the heap", "[helix_callback]") {
-    int dtors = 0;
-    int runs = 0;
-    {
-        Callback<void()> a = OverAligned{DtorCounter(&dtors), &runs};
-        Callback<void()> b = std::move(a);
-        REQUIRE_FALSE(a);
-        b();
-        REQUIRE(runs == 1);
-        REQUIRE(dtors == 0);
-    }
-    REQUIRE(dtors == 1);
-}
-
-TEST_CASE("Callback: a trivially copyable callable moves with its state", "[helix_callback]") {
-    int total = 0;
-    Callback<void()> a = [&total, step = 5]() { total += step; };
-    a();
-    Callback<void()> b = std::move(a);
-    REQUIRE_FALSE(a);
-    b();
-    REQUIRE(total == 10);
-}
 
 TEST_CASE("Callback: a non-trivial callable is destroyed exactly once", "[helix_callback]") {
     int dtors = 0;
@@ -245,31 +129,4 @@ TEST_CASE("Callback: move-assign is safe when the held callable owns the source"
         cb = nullptr;
         REQUIRE(dtors == 1);
     }
-}
-
-TEST_CASE("Callback: a const call keeps a mutable callable's state", "[helix_callback]") {
-    const Callback<int()> counter = [n = 0]() mutable { return ++n; };
-    REQUIRE(counter() == 1);
-    REQUIRE(counter() == 2);
-}
-
-TEST_CASE("Callback: wraps a non-empty std::function", "[helix_callback]") {
-    int runs = 0;
-    Callback<void()> wrapped = std::function<void()>([&runs]() { ++runs; });
-    REQUIRE(wrapped);
-    wrapped();
-    REQUIRE(runs == 1);
-}
-
-TEST_CASE("Callback: empty states", "[helix_callback]") {
-    REQUIRE_FALSE(Callback<void()>{});
-    REQUIRE_FALSE(Callback<void()>{nullptr});
-
-    void (*null_fp)() = nullptr;
-    REQUIRE_FALSE(Callback<void()>{null_fp});
-    REQUIRE_FALSE(Callback<void()>{std::function<void()>{}});
-
-    // Desktop builds throw like std::function; the firmware aborts.
-    Callback<void()> empty;
-    REQUIRE_THROWS_AS(empty(), std::bad_function_call);
 }

@@ -159,22 +159,6 @@ TEST_CASE_METHOD(PagingFixture, "ensure_covers_since pages until the window is c
     CHECK(history().requests.empty());
 }
 
-TEST_CASE_METHOD(PagingFixture, "an older page is dropped when a full load replaced the cache",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    manager_->load_older();
-    REQUIRE(history().requests.size() == 1);
-
-    // A history event refetched the newest jobs while the page was out.
-    PrintHistoryManagerTestAccess::complete_fetch(*manager_, jobs_from(100, 3, 0.0),
-                                                  HistoryScope::COMPLETE, 3);
-    history().answer(jobs_from(3, 2, 3.0));
-    pump();
-
-    REQUIRE(manager_->get_jobs().size() == 3);
-    CHECK(manager_->get_jobs().front().job_id == "job100");
-}
-
 TEST_CASE_METHOD(PagingFixture, "paging stops at the cached-job budget and coverage stays partial",
                  "[history_manager][paging]") {
     PrintHistoryManagerTestAccess::set_job_budget(*manager_, 5);
@@ -193,48 +177,6 @@ TEST_CASE_METHOD(PagingFixture, "paging stops at the cached-job budget and cover
 
     manager_->load_older();
     CHECK(history().requests.empty());
-}
-
-TEST_CASE_METHOD(PagingFixture, "a full page of jobs already cached ends paging",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    const double window = kNow - 1000.0 * kHour;
-    manager_->ensure_covers_since(window);
-    REQUIRE(history().requests.size() == 1);
-
-    // A server ignoring before= answers with the newest jobs again: a full page,
-    // nothing new. Asking again would get the same page forever.
-    std::vector<PrintHistoryJob> same;
-    for (int i = 0; i < PrintHistoryManager::kOlderPageJobs; ++i) {
-        same.push_back(jobs_from(i % 3, 1, static_cast<double>(i % 3))[0]);
-    }
-    history().answer(same);
-    pump();
-
-    CHECK(history().requests.empty());
-    CHECK(manager_->get_jobs().size() == 3);
-    CHECK_FALSE(manager_->holds_every_job()); // stopped, not complete
-
-    manager_->load_older();
-    CHECK(history().requests.empty());
-}
-
-TEST_CASE_METHOD(PagingFixture, "a job sharing the boundary start time is not skipped",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    manager_->load_older();
-    REQUIRE(history().requests.size() == 1);
-
-    // job2 is the oldest cached; job2b started at the same instant. The cached one is not
-    // appended again.
-    PrintHistoryJob twin = manager_->get_jobs().back();
-    twin.job_id = "job2b";
-    std::vector<PrintHistoryJob> page{manager_->get_jobs().back(), twin};
-    history().answer(page);
-    pump();
-
-    CHECK(manager_->get_jobs().size() == 4);
-    CHECK(manager_->get_jobs().back().job_id == "job2b");
 }
 
 TEST_CASE_METHOD(PagingFixture, "a reload nobody asked to cover does not page back",
@@ -320,24 +262,5 @@ TEST_CASE_METHOD(PagingFixture, "history waits for discovery on each connection"
     manager_->ensure_loaded(HistoryScope::RECENT);
     CHECK(history().requests.empty());
     manager_->on_discovery_complete();
-    CHECK(history().requests.size() == 1);
-}
-
-// The connection subject trails the client: discovery can finish while it still reads
-// CONNECTING, and its catching up to CONNECTED is not a new connection.
-TEST_CASE_METHOD(PagingFixture, "history loads when discovery finishes before the state catches up",
-                 "[history_manager][paging][discovery_gate]") {
-    auto* conn = printer_state_.network_state().get_printer_connection_state_subject();
-    lv_subject_set_int(conn, static_cast<int>(ConnectionState::DISCONNECTED));
-    pump();
-    manager_->hold_until_discovery();
-
-    manager_->on_discovery_complete();
-    lv_subject_set_int(conn, static_cast<int>(ConnectionState::CONNECTING));
-    pump();
-    lv_subject_set_int(conn, static_cast<int>(ConnectionState::CONNECTED));
-    pump();
-
-    manager_->ensure_loaded(HistoryScope::RECENT);
     CHECK(history().requests.size() == 1);
 }

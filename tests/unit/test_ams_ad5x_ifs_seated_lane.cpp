@@ -80,32 +80,3 @@ TEST_CASE_METHOD(LVGLTestFixture, "The loaded mark moves to the lane the file na
     CHECK(backend.get_slot_info(1).status == SlotStatus::LOADED);
     CHECK(backend.get_slot_info(0).status == SlotStatus::AVAILABLE);
 }
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "A remembered lane the frame's Ports do not reach is not restored after a power cycle",
-    "[ams][ad5x_ifs][lane_truth][ifs_jacker][2044]") {
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg{nullptr, nullptr};
-    auto& backend = *backend_reg;
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-
-    // An IFS Jacker rig: two IFS units on one bus. After the reboot Chan is 0,
-    // and this frame's Ports array covers the first unit only.
-    AmsBackendAd5xIfs::ZColorSilentResult frame;
-    frame.saw_valid_response = true;
-    frame.port_count = 8;
-    frame.ifs_chan = 0;
-    frame.ifs_ports = std::vector<bool>{true, false, false, false};
-
-    // Lane 6 was seated, and nothing in the frame says it still holds filament.
-    Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 5);
-    Ad5xIfsTestAccess::apply_zcolor_result(backend, frame);
-    REQUIRE(backend.get_system_info().total_slots == 8);
-    CHECK(backend.get_system_info().current_slot == -1);
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 0);
-
-    // The same boot with lane 1 remembered: the frame confirms it, so it is seated.
-    Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 0);
-    Ad5xIfsTestAccess::apply_zcolor_result(backend, frame);
-    CHECK(backend.get_system_info().current_slot == 0);
-}

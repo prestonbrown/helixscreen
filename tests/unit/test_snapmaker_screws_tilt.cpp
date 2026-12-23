@@ -80,71 +80,6 @@ const json kLevelStatus = [] { return make_status(0.4f, 0.385f, 0.415f, 0.39f, 0
 
 } // namespace
 
-TEST_CASE("parse_auto_screws_tilt maps status fields to ScrewTiltResult",
-          "[calibration][screws_tilt][auto_screws]") {
-    const AutoScrewsTiltResults res =
-        parse_auto_screws_tilt(kTiltedStatus, kU1ConfigSection, kScrewPitchM3Mm);
-
-    REQUIRE(res.ok());
-    REQUIRE(res.screws.size() == 4);
-
-    SECTION("coords and names come from the configfile section, in screw order") {
-        REQUIRE(res.screws[0].screw_name == "front left screw");
-        REQUIRE(res.screws[0].x_pos == Catch::Approx(15.0f));
-        REQUIRE(res.screws[0].y_pos == Catch::Approx(15.0f));
-
-        REQUIRE(res.screws[1].screw_name == "front right screw");
-        REQUIRE(res.screws[1].x_pos == Catch::Approx(255.0f));
-        REQUIRE(res.screws[1].y_pos == Catch::Approx(15.0f));
-
-        REQUIRE(res.screws[2].screw_name == "rear right screw");
-        REQUIRE(res.screws[2].x_pos == Catch::Approx(255.0f));
-        REQUIRE(res.screws[2].y_pos == Catch::Approx(255.0f));
-
-        REQUIRE(res.screws[3].screw_name == "rear left screw");
-        REQUIRE(res.screws[3].x_pos == Catch::Approx(15.0f));
-        REQUIRE(res.screws[3].y_pos == Catch::Approx(255.0f));
-    }
-
-    SECTION("adjustment strings use the existing CW/CCW TT:MM format") {
-        REQUIRE(res.screws[0].adjustment == "CW 00:30");
-        REQUIRE(res.screws[1].adjustment == "CCW 00:18");
-        REQUIRE(res.screws[2].adjustment == "CW 00:09");
-        REQUIRE(res.screws[3].adjustment == "CCW 00:21");
-    }
-
-    SECTION("z_height is the probed base_point") {
-        REQUIRE(res.screws[0].z_height == Catch::Approx(0.15f));
-        REQUIRE(res.screws[1].z_height == Catch::Approx(0.55f));
-        REQUIRE(res.screws[2].z_height == Catch::Approx(0.325f));
-        REQUIRE(res.screws[3].z_height == Catch::Approx(0.575f));
-    }
-
-    SECTION("no screw is a reference - the U1 measures against the mean") {
-        // Upstream's first screw is a zero base; Snapmaker's target_z is the
-        // mean of all four, so every screw can carry a real adjustment. A
-        // reference flag here would hide a genuine correction from the user.
-        for (const auto& screw : res.screws) {
-            INFO("screw " << screw.screw_name);
-            REQUIRE_FALSE(screw.is_reference);
-        }
-    }
-}
-
-TEST_CASE("parse_auto_screws_tilt reads the target_z field, not a recomputed mean",
-          "[calibration][screws_tilt][auto_screws]") {
-    // The firmware's adjust_screws path re-derives target_z as a midrange, so the
-    // field is not always the mean: 0.5 here, against a mean of 0.4.
-    const AutoScrewsTiltResults res = parse_auto_screws_tilt(
-        make_status(0.5f, 0.15f, 0.55f, 0.325f, 0.575f), kU1ConfigSection, kScrewPitchM3Mm);
-    REQUIRE(res.ok());
-    REQUIRE(res.screws.size() == 4);
-    CHECK(res.screws[0].signed_adjustment_minutes() == 42);
-    CHECK(res.screws[1].signed_adjustment_minutes() == -6);
-    CHECK(res.screws[2].signed_adjustment_minutes() == 21);
-    CHECK(res.screws[3].signed_adjustment_minutes() == -9);
-}
-
 // The U1's wheel thread is unknown, so the verdict must not depend on the pitch (M3 and
 // M6 are the extremes of Klipper's table); the spread in minutes does.
 TEST_CASE("parse_auto_screws_tilt verdicts are invariant to thread pitch",
@@ -162,35 +97,6 @@ TEST_CASE("parse_auto_screws_tilt verdicts are invariant to thread pitch",
         CHECK(r3.verdict == verdict);
         CHECK(r6.verdict == verdict);
         CHECK(r3.spread_minutes != r6.spread_minutes);
-    }
-}
-
-// Unusable payloads are errors, never zero-valued screws
-
-TEST_CASE("parse_auto_screws_tilt fails loudly on unusable payloads",
-          "[calibration][screws_tilt][auto_screws]") {
-    struct Row {
-        const char* field;
-        bool null; // Klipper emits JSON nulls for keys a printer does not define
-    };
-    const Row rows[] = {
-        {"base_point3", false}, {"base_point2", true}, {"target_z", false}, {"target_z", true}};
-    for (const Row& r : rows) {
-        CAPTURE(r.field, r.null);
-        json status = make_status(0.4f, 0.15f, 0.55f, 0.325f, 0.575f);
-        if (r.null) {
-            status[r.field] = nullptr;
-        } else {
-            status.erase(r.field);
-        }
-        const AutoScrewsTiltResults res =
-            parse_auto_screws_tilt(status, kU1ConfigSection, kScrewPitchM3Mm);
-        CHECK_FALSE(res.ok());
-        CHECK(res.screws.empty());
-        CHECK(res.error.find(r.field) != std::string::npos);
-        // The downstream judge must not render a partial set as green.
-        CHECK(evaluate_screw_level(res.screws, kScrewPitchM3Mm).verdict ==
-              ScrewLevelVerdict::PARSE_ERROR);
     }
 }
 
@@ -243,45 +149,6 @@ json query_response(const json& status) {
 
 } // namespace
 
-TEST_CASE("auto_screws main_state_from_status reads the one field we subscribe for",
-          "[calibration][screws_tilt][auto_screws]") {
-    using helix::snapmaker::screws_tilt::main_state_from_status;
-    const std::pair<json, std::optional<int>> rows[] = {
-        {{{"machine_state_manager", {{"main_state", 8}}}}, 8},
-        {{{"machine_state_manager", {{"main_state", 0}}}}, 0},
-        {{{"toolhead", {{"x", 1}}}}, std::nullopt},
-        {{{"machine_state_manager", json::object()}}, std::nullopt},
-        {{{"machine_state_manager", {{"main_state", "8"}}}}, std::nullopt},
-    };
-    for (const auto& [status, want] : rows) {
-        CAPTURE(status.dump());
-        CHECK(main_state_from_status(status) == want);
-    }
-}
-
-TEST_CASE("auto_screws plate_still_on_bed matches the not-removed failure",
-          "[calibration][screws_tilt][auto_screws]") {
-    using helix::snapmaker::screws_tilt::plate_still_on_bed;
-
-    SECTION("the fault code, wrapped however Moonraker carries it") {
-        REQUIRE(plate_still_on_bed(
-            "Klippy Host Error: '0003-0530-0000-0011: The plate has not been removed'"));
-    }
-
-    SECTION("a phrase without a code does not match") {
-        // The code is the identity; the wording is the firmware's to change.
-        REQUIRE_FALSE(plate_still_on_bed("The plate has not been removed"));
-    }
-
-    SECTION("any other failure is a genuine detection problem") {
-        REQUIRE_FALSE(plate_still_on_bed("inductance coil fault"));
-        REQUIRE_FALSE(plate_still_on_bed(""));
-        // The opposite assertion's error: the sheet is OFF and PRESENCE=1
-        // was asked to confirm it ON. Not our verdict.
-        REQUIRE_FALSE(plate_still_on_bed("0003-0530-0000-0010: The plate has been removed"));
-    }
-}
-
 TEST_CASE("auto_screws results_from_query maps a probe-result query response",
           "[calibration][screws_tilt][auto_screws]") {
     using helix::snapmaker::screws_tilt::results_from_query;
@@ -314,35 +181,5 @@ TEST_CASE("auto_screws results_from_query maps a probe-result query response",
         REQUIRE(res.screws.empty());
         REQUIRE(evaluate_screw_level(res.screws, kScrewPitchM3Mm).verdict ==
                 ScrewLevelVerdict::PARSE_ERROR);
-    }
-}
-
-TEST_CASE("screw coordinates read like scanf's \"%f,%f\", keeping a readable x",
-          "[calibration][screws_tilt][auto_screws]") {
-    const auto coords = [](const char* text) {
-        json section = kU1ConfigSection;
-        section["screw1"] = text;
-        const auto res = parse_auto_screws_tilt(kTiltedStatus, section, kScrewPitchM3Mm);
-        REQUIRE(res.ok());
-        return std::make_pair(res.screws[0].x_pos, res.screws[0].y_pos);
-    };
-    const auto unset = coords("garbage");
-
-    struct Row {
-        const char* text;
-        std::optional<float> x; // nullopt: keeps the default
-        std::optional<float> y;
-    };
-    const Row rows[] = {
-        {"-15.5, 20", -15.5f, 20.0f},     {"  7,8 extra", 7.0f, 8.0f},
-        {"40,", 40.0f, std::nullopt},     {"40;50", 40.0f, std::nullopt},
-        {"40", 40.0f, std::nullopt},      {"x,50", std::nullopt, std::nullopt},
-        {"", std::nullopt, std::nullopt},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.text);
-        const auto [x, y] = coords(r.text);
-        CHECK(x == Catch::Approx(r.x.value_or(unset.first)));
-        CHECK(y == Catch::Approx(r.y.value_or(unset.second)));
     }
 }

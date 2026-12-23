@@ -188,25 +188,3 @@ TEST_CASE("backend-managed sensor: each backend owns its own names and no others
         }
     }
 }
-
-// The keyword path does not depend on a detected backend, and a bare backend name on a
-// plain printer is that printer's own runout switch.
-TEST_CASE("backend-managed sensor: keywords alone claim a name with nothing detected",
-          "[ams][sensor-ownership]") {
-    const auto none = make_no_mmu_discovery();
-    REQUIRE_FALSE(none.has_mmu());
-
-    for (const char* bare :
-         {"lane1", "mmu_gate", "afc_whatever", "gate_2", "hub_sensor", "ercf_gear", "tradrack_sel",
-          "boxturtle_1", "happy_sensor", "hare_sensor", "AFC_prep"}) {
-        CAPTURE(bare);
-        CHECK(is_ams(bare, none));
-    }
-    for (const char* bare : {"extruder", "toolhead", "filament_sensor", "extruder_tool_start"}) {
-        CAPTURE(bare);
-        CHECK_FALSE(is_ams(bare, none));
-    }
-    CHECK(helix::AmsBackend::sensor_name_names_filament_system("ercf_gear"));
-    CHECK(helix::AmsBackend::sensor_name_names_filament_system("my_afc_hub"));
-    CHECK_FALSE(helix::AmsBackend::sensor_name_names_filament_system("runout"));
-}

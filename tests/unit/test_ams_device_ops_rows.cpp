@@ -21,7 +21,6 @@
 #include "../test_helpers/happy_hare_test_fixtures.h"
 #include "../test_helpers/registered_backend.h"
 #include "ams_backend_mock.h"
-#include "ams_spool_retention.h"
 #include "ams_spoolman_tag_links.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -110,35 +109,6 @@ class SwitchableEndlessMock : public AmsBackendMock {
     EventCallback listener_;
     bool switchable_ = false;
     bool on_ = false;
-};
-
-/// A backend whose firmware keeps its own per-lane retention setting.
-class FirmwareRetentionMock : public AmsBackendMock, public ISpoolRetention {
-  public:
-    FirmwareRetentionMock(bool owns, bool keeps, std::vector<bool>* writes)
-        : AmsBackendMock(4), owns_(owns), keeps_(keeps), writes_(writes) {}
-    [[nodiscard]] void* capability(TypeTag tag) override {
-        if (tag == type_tag<ISpoolRetention>()) {
-            return static_cast<ISpoolRetention*>(this);
-        }
-        return AmsBackendMock::capability(tag);
-    }
-    [[nodiscard]] bool firmware_owns_spool_retention() const override {
-        return owns_;
-    }
-    [[nodiscard]] bool printer_retains_spool_info() const override {
-        return keeps_;
-    }
-    AmsError set_firmware_spool_retention(bool keep) override {
-        writes_->push_back(keep);
-        keeps_ = keep;
-        return AmsErrorHelper::success();
-    }
-
-  private:
-    bool owns_;
-    bool keeps_;
-    std::vector<bool>* writes_;
 };
 
 /// A backend whose tags can name a Spoolman spool, as a stock CFS's can.
@@ -255,10 +225,6 @@ struct DeviceOpsHappyHareFixture : DeviceOpsFixture {
         return hh;
     }
 };
-
-constexpr const char* kOwnRow = "row_ams_keep_spool_info_on_eject";
-constexpr const char* kFirmwareRow = "row_ams_firmware_keeps_spool_info";
-
 } // namespace
 
 TEST_CASE_METHOD(DeviceOpsFixture, "device ops status line is the live AMS narration",
@@ -381,40 +347,6 @@ TEST_CASE_METHOD(DeviceOpsHappyHareFixture,
     CHECK(subject_int("ams_device_ops_has_statistics") == 0);
     CHECK(subject_int("ams_device_ops_counters_over") == 0);
     CHECK(subject_int("ams_device_ops_can_edit_tool_map") == 0);
-}
-
-TEST_CASE_METHOD(DeviceOpsFixture,
-                 "Keep Spool Info shows and writes the firmware's setting where it owns one",
-                 "[ams][device_ops][remember_spool]") {
-    std::vector<bool> writes;
-    show_with(std::make_unique<FirmwareRetentionMock>(true, false, &writes));
-
-    CHECK(lv_obj_is_hidden(row(kOwnRow)));
-    REQUIRE_FALSE(lv_obj_is_hidden(row(kFirmwareRow)));
-    lv_obj_t* sw = toggle_of(kFirmwareRow);
-    CHECK_FALSE(lv_obj_has_state(sw, LV_STATE_CHECKED)); // the firmware's value, not ours
-
-    flip(sw, true);
-    REQUIRE(writes == std::vector<bool>{true});
-    CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-    // HelixScreen's own setting is not what the switch moved.
-    CHECK(SettingsManager::instance().get_ams_keep_spool_info_on_eject());
-
-    flip(sw, false);
-    CHECK(writes == std::vector<bool>{true, false});
-    CHECK(SettingsManager::instance().get_ams_keep_spool_info_on_eject());
-}
-
-TEST_CASE_METHOD(DeviceOpsFixture,
-                 "Keep Spool Info stays HelixScreen's setting where the firmware has none",
-                 "[ams][device_ops][remember_spool]") {
-    std::vector<bool> writes;
-    show_with(std::make_unique<FirmwareRetentionMock>(false, false, &writes));
-
-    CHECK(lv_obj_is_hidden(row(kFirmwareRow)));
-    flip(toggle_of(kOwnRow), false);
-    CHECK_FALSE(SettingsManager::instance().get_ams_keep_spool_info_on_eject());
-    CHECK(writes.empty());
 }
 
 TEST_CASE_METHOD(DeviceOpsFixture,

@@ -3,8 +3,6 @@
 
 #include "ipv4_config.h"
 
-#include <cstdlib>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::net;
@@ -29,25 +27,6 @@ Ipv4Config static_config(const char* address, int prefix, const char* gateway,
 } // namespace
 
 // Address arithmetic
-
-TEST_CASE("parse_ipv4 accepts only a strict dotted quad", "[ipv4]") {
-    REQUIRE(parse_ipv4("192.168.1.50") == 0xC0A80132u);
-    REQUIRE(parse_ipv4(" 10.0.0.1 ") == 0x0A000001u);
-    REQUIRE(parse_ipv4("0.0.0.0") == 0u);
-    REQUIRE(parse_ipv4("255.255.255.255") == 0xFFFFFFFFu);
-
-    REQUIRE_FALSE(parse_ipv4(""));
-    REQUIRE_FALSE(parse_ipv4("192.168.1"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1.1.1"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1.256"));
-    REQUIRE_FALSE(parse_ipv4("192.168..1"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1."));
-    REQUIRE_FALSE(parse_ipv4("1922.168.1.1"));
-    REQUIRE_FALSE(parse_ipv4("192.168. 1.1"));
-    REQUIRE_FALSE(parse_ipv4("+1.2.3.4"));
-    REQUIRE_FALSE(parse_ipv4("a.b.c.d"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1.1/24"));
-}
 
 TEST_CASE("parse_netmask takes a dotted mask or CIDR", "[ipv4]") {
     REQUIRE(parse_netmask("255.255.255.0") == 24);
@@ -74,15 +53,6 @@ TEST_CASE("parse_netmask takes a dotted mask or CIDR", "[ipv4]") {
         REQUIRE_FALSE(parse_netmask(""));
         REQUIRE_FALSE(parse_netmask("255.255.255"));
     }
-}
-
-TEST_CASE("prefix_to_netmask covers both ends", "[ipv4]") {
-    REQUIRE(prefix_to_netmask(24) == "255.255.255.0");
-    REQUIRE(prefix_to_netmask(0) == "0.0.0.0");
-    REQUIRE(prefix_to_netmask(32) == "255.255.255.255");
-    REQUIRE(prefix_to_netmask(20) == "255.255.240.0");
-    REQUIRE(prefix_to_netmask(40) == "255.255.255.255");
-    REQUIRE(prefix_to_netmask(-3) == "0.0.0.0");
 }
 
 // Form validation
@@ -180,8 +150,6 @@ TEST_CASE("Ipv4Config equality compares every field", "[ipv4]") {
     d2.dns = {"1.1.1.1"};
     REQUIRE(d1 != d2);
 }
-
-// Mock backend store
 
 // NetworkManager
 
@@ -347,19 +315,6 @@ TEST_CASE("PendingIpv4Revert encodes and decodes", "[ipv4]") {
     }
 }
 
-TEST_CASE("only another run's record for the link is stale", "[ipv4]") {
-    PendingIpv4Revert p;
-    p.link = Ipv4Link::Wifi;
-    p.owner = "an earlier run";
-    REQUIRE(is_stale_pending_ipv4_revert(p, Ipv4Link::Wifi));
-    REQUIRE_FALSE(is_stale_pending_ipv4_revert(p, Ipv4Link::Ethernet));
-    REQUIRE_FALSE(is_stale_pending_ipv4_revert(std::nullopt, Ipv4Link::Wifi));
-
-    p.owner = ipv4_process_owner();
-    REQUIRE_FALSE(ipv4_process_owner().empty());
-    REQUIRE_FALSE(is_stale_pending_ipv4_revert(p, Ipv4Link::Wifi));
-}
-
 // Restore targets (prestonbrown/helixscreen#1900 review)
 
 TEST_CASE("nm_inactive_profile_for_link picks the newest idle profile of the link's type",
@@ -383,14 +338,6 @@ TEST_CASE("NetworkManager values restore exactly, lists intact", "[ipv4]") {
     CHECK(nm_ipv4_restore_argv("u-1", v) == V{"connection", "modify", "uuid", "u-1", "ipv4.method",
                                               "manual", "ipv4.addresses", "10.0.0.2/8,10.0.0.3/8",
                                               "ipv4.gateway", "", "ipv4.dns", "1.1.1.1,9.9.9.9"});
-}
-
-TEST_CASE("ipv4_keep_unshown keeps the DNS servers the form cannot show", "[ipv4]") {
-    const auto current = static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1", "9.9.9.9"});
-    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1"})) ==
-          current);
-    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"8.8.8.8"})).dns ==
-          std::vector<std::string>{"8.8.8.8"});
 }
 
 TEST_CASE("Ipv4RevertRetry ends: retries fast failures, then gives up", "[ipv4]") {

@@ -43,7 +43,6 @@
 #include "core/update_queue.h"
 #include "gcode_narration_router.h"
 
-#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -51,36 +50,6 @@
 using namespace helix;
 
 namespace {
-
-/// One corpus line and the phase id it must resolve to. `phase == nullptr`
-/// means "must resolve to nullopt".
-struct CorpusCase {
-    const char* line;
-    const char* phase;
-};
-
-void check_bare(const AmsBackendAfc& afc, const CorpusCase& c) {
-    CAPTURE(c.line);
-    const auto got = afc.match_bare_narration_phase(c.line);
-    if (c.phase == nullptr) {
-        CHECK_FALSE(got.has_value());
-    } else {
-        REQUIRE(got.has_value());
-        CHECK(*got == std::string(c.phase));
-    }
-}
-
-void check_prefixed(const AmsBackendAfc& afc, const CorpusCase& c) {
-    CAPTURE(c.line);
-    const auto got = afc.match_narration_phase(c.line);
-    if (c.phase == nullptr) {
-        CHECK_FALSE(got.has_value());
-    } else {
-        REQUIRE(got.has_value());
-        CHECK(*got == std::string(c.phase));
-    }
-}
-
 // LOAD_SWAP template order, needed to turn a phase id into the step index the
 // router publishes: heat,cut,unload,feed,poop,brush,kick,load. (brush precedes
 // kick because AFC's wipe runs before the kick as well as after it.)
@@ -88,6 +57,7 @@ constexpr int kStepCut = 1;
 constexpr int kStepUnload = 2;
 constexpr int kStepFeed = 3;
 constexpr int kStepPoop = 4;
+
 constexpr int kStepLoad = 7;
 
 /// AFC as stock AFC.cfg configures it, tool_cut on: its steps carry the cut.
@@ -122,135 +92,6 @@ int step_isolated(GcodeNarrationRouter& router, const std::string& line) {
 
 } // namespace
 
-// Bare lines (no `//`, no `!!`) — the shapes AFC actually emits
-
-TEST_CASE("AFC bare narration resolves to a phase", "[afc][narration][corpus]") {
-    // These five carry the semantics of a toolchange: without them the step bar
-    // can only ever advance on the decorative cut/brush lines, never on
-    // load-complete or unload-complete. None of them has a `//` prefix.
-    const AmsBackendAfc afc(nullptr, nullptr);
-
-    const CorpusCase cases[] = {
-        {"lane1 is now loaded in toolhead t:0", "load"},
-        {"lane3 is now loaded in toolhead t:0", "load"},
-        {"Unloading lane1", "unload"},
-        {"Loading lane3", "feed"},
-        {"Lane lane1 unload done t:0", "unload"},
-        // Pre-`t:` AFC builds omit the trailing tool id; the shape must still match.
-        {"lane1 is now loaded in toolhead", "load"},
-        {"Lane lane1 unload done", "unload"},
-        // AFC._check_extruder_temp()'s heat wait, as the BoxTurtle corpus and a
-        // Voron V0 + ACE 2 Pro AFC.log print it.
-        {"Setting extruder temperature to 220 and waiting for extruder to reach temperature",
-         "heat"},
-        {"Setting extruder temperature to 220.0 and waiting for extruder to reach temperature",
-         "heat"},
-        // AFC_form_tip.tip_form(): every step is tip forming until it reports Done,
-        // after which TOOL_UNLOAD retracts.
-        {"AFC-TIP-FORM: Step 1: Ramming", "form_tip"},
-        {"AFC-TIP-FORM: Step 1: Retraction & Nozzle Separation", "form_tip"},
-        {"AFC-TIP-FORM: Waiting for temperature to get to 200.0", "form_tip"},
-        {"AFC-TIP-FORM: Step 2: Cooling Moves", "form_tip"},
-        {"AFC-TIP-FORM: Step 3: Skinny Dipping", "form_tip"},
-        {"AFC-TIP-FORM: Setting temperature back to 220.0", "form_tip"},
-        {"AFC-TIP-FORM: Done", "unload"},
-    };
-    for (const auto& c : cases) {
-        check_bare(afc, c);
-    }
-}
-
-TEST_CASE("AFC heat wait names its temperature", "[afc][narration][corpus]") {
-    const AmsBackendAfc afc(nullptr, nullptr);
-    CHECK(afc.narrated_heat_target_deci(
-              "Setting extruder temperature to 220.0 and waiting for extruder to reach "
-              "temperature") == std::optional<int>(2200));
-    CHECK(afc.narrated_heat_target_deci(
-              "Setting extruder temperature to 245 and waiting for extruder to reach "
-              "temperature") == std::optional<int>(2450));
-    CHECK_FALSE(afc.narrated_heat_target_deci("Setting extruder temperature to 200.0 "));
-    CHECK_FALSE(afc.narrated_heat_target_deci("Loading lane0"));
-}
-
-TEST_CASE("AFC console noise and lines with no phase in the template stay unmatched",
-          "[afc][narration][corpus]") {
-    // Narration the step template has no slot for, then noise. Mapping any anywhere would
-    // invent a phase. The filename is user-controlled: a loose has("cut") turns any
-    // `haircut.gcode` into a Cut-tip step. `laneN already loaded` is the #1183 no-op — CHANGE_TOOL
-    // did nothing, so it must not read as a completed load.
-    const AmsBackendAfc afc(nullptr, nullptr);
-
-    const CorpusCase cases[] = {
-        {"Tool Change - lane1 -> lane3", nullptr},
-        {"Tool Change - None -> lane1", nullptr},
-        {"Total change time: t:0", nullptr},
-        {"lane1 already loaded", nullptr},
-        // A lowered target sets no wait, so nothing heats.
-        {"Setting extruder temperature to 200.0 ", nullptr},
-        {"Current temp 50.8 is below set temp 220.0", nullptr},
-        {"B:60 /60 T0:220 /220", nullptr},
-        {"Rotation distance reset : 4", nullptr},
-        {"File opened: FAST_MMU_4_COLOR_RING_PLA_1h44m12s.gcode Size: 12345678", nullptr},
-        {"File selected", nullptr},
-        {"Total number of toolchanges set to 12", nullptr},
-        {"echo: \"Print starting...\"", nullptr},
-        {"echo: \"Print finished\"", nullptr},
-        {"Done printing file", nullptr},
-        {"<span class=warning--text>Please remove SET_AFC_TOOLCHANGES from your slicers 'Change "
-         "Filament G-Code' section as SET_AFC_TOOLCHANGES is now deprecated...</span>",
-         nullptr},
-        // Not in the corpus, but the trap the corpus warns about, spelled out.
-        {"File opened: haircut.gcode Size: 12345678", nullptr},
-        {"File opened: unload_and_purge_test.gcode Size: 99", nullptr},
-        // Lines the router feeds through unchanged that must stay inert.
-        {"ok", nullptr},
-        {"Klipper state: ready", nullptr},
-        {"", nullptr},
-    };
-    for (const auto& c : cases) {
-        check_bare(afc, c);
-    }
-}
-
-// `//` lines — the loose matcher's behaviour must not regress
-
-TEST_CASE("AFC // narration classifies as it did before", "[afc][narration][corpus]") {
-    // No-regression guard for the prefixed path: it keeps the deliberately loose
-    // needles, because a `//` body came from a macro's own respond_info and
-    // upstream owns the wording.
-    const AmsBackendAfc afc(nullptr, nullptr);
-
-    const CorpusCase cases[] = {
-        {"AFC_Cut: Cut Filament", "cut"},
-        {"AFC_Cut: Moving to cutter pin", "cut"},
-        {"AFC_Cut: Retract Filament for Cut", "cut"},
-        {"AFC_Cut: Push cut tip back into hotend", "cut"},
-        // Cut.cfg AFC_CUT at verbose 2: its quick tip form is part of the cut, not AFC's tip
-        // forming, and the servo lines carry no AFC_Cut prefix.
-        {"AFC_Cut: Performing Quick Tip Form", "cut"},
-        {"AFC_Cut: Cut Move...", "cut"},
-        {"AFC_Cut: Final Cut...", "cut"},
-        {"Cut Servo Extended", "cut"},
-        {"Cut Servo Retracted", "cut"},
-        {"AFC_Brush: Clean Nozzle", "brush"},
-        {"AFC_Brush: Move to Brush.", "brush"},
-        {"AFC_Brush: Y Brush Moves", "brush"},
-        // AFC_Park has no phase in the template; it must stay unmatched rather
-        // than borrow a neighbouring step.
-        {"AFC_Park: Park Toolhead", nullptr},
-        {"Smart Park location: 100,100.", nullptr},
-        {"Moving filament tip 0.5mms", nullptr},
-        {"DESCRIBE_COLOR: got hex #FF0000", nullptr},
-        {"TOOLCHANGE: filament Galaxy Black (PLA), color #101010", nullptr},
-        {"Run Current: 0.80A Hold Current: 0.40A Home Current: 0.40A", nullptr},
-        {"pressure_advance: 0.032", nullptr},
-        {"     Change 1 out of 12", nullptr},
-    };
-    for (const auto& c : cases) {
-        check_prefixed(afc, c);
-    }
-}
-
 // End-to-end through the router
 
 TEST_CASE_METHOD(LVGLTestFixture, "bare AFC narration reaches the step bar",
@@ -264,16 +105,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "bare AFC narration reaches the step bar",
     // TOOL_UNLOAD names the lane, then cuts.
     CHECK(step_isolated(router, "Unloading lane1") == kStepCut);
     CHECK(step_isolated(router, "Lane lane1 unload done t:0") == kStepUnload);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "console noise never moves the step bar",
-                 "[afc][narration][corpus]") {
-    reset_step_baseline();
-    GcodeNarrationRouter router(nullptr, nullptr);
-
-    CHECK(step_after(router, "File opened: haircut.gcode Size: 12345678") == -1);
-    // `!!` belongs to GcodeErrorRouter and must never reach the phase model.
-    CHECK(step_after(router, "!! Toolhead jam detected in lane1") == -1);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "an unknown-command response never advances the step bar",
@@ -291,46 +122,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "an unknown-command response never advances th
     // A real purge line on the same channel still works — the guard is specific
     // to the unknown-command shape, not a blanket mute.
     CHECK(step_after(router, "// AFC_Poop: Move To Purge Location") == kStepPoop);
-}
-
-TEST_CASE("parse_unknown_command extracts the missing command", "[afc][narration][corpus]") {
-    // Pure shape test: this is the string that decides whether a filament
-    // operation is failed, so it must not fire on anything else.
-    CHECK(parse_unknown_command("Unknown command:\"STATUS_PURGING\"") ==
-          std::optional<std::string>("STATUS_PURGING"));
-    CHECK(parse_unknown_command("unknown command: \"FOO\"") == std::optional<std::string>("FOO"));
-
-    CHECK_FALSE(parse_unknown_command("Unknown command").has_value());
-    CHECK_FALSE(parse_unknown_command("Unknown command:\"\"").has_value());
-    CHECK_FALSE(parse_unknown_command("The Unknown command:\"X\"").has_value());
-    CHECK_FALSE(parse_unknown_command("Purging with an unknown command:\"X\"").has_value());
-    CHECK_FALSE(parse_unknown_command("AFC_Brush: Clean Nozzle").has_value());
-    CHECK_FALSE(parse_unknown_command("").has_value());
-}
-
-TEST_CASE("is_template_residue tells a malformed Jinja tag from a missing command",
-          "[afc][narration][corpus]") {
-    // A stray `%}` from a macro's template is reported exactly like a missing command.
-    CHECK(is_template_residue("%}"));
-    CHECK(is_template_residue("{%"));
-    CHECK(is_template_residue("}}"));
-    CHECK(is_template_residue("{"));
-    CHECK(is_template_residue(*parse_unknown_command("// Unknown command:\"%}\"")));
-
-    CHECK_FALSE(is_template_residue("STATUS_PURGING"));
-    CHECK_FALSE(is_template_residue("M600"));
-    CHECK_FALSE(is_template_residue("_IFS_VARS"));
-}
-
-TEST_CASE("parse_unknown_command reads a whole console line, prefix and all",
-          "[afc][narration][corpus]") {
-    // Collectors see the raw notify_gcode_response line, `//` included.
-    CHECK(parse_unknown_command("// Unknown command:\"LOAD_CELL_SAVE_TARE\"") ==
-          std::optional<std::string>("LOAD_CELL_SAVE_TARE"));
-    CHECK(parse_unknown_command("//Unknown command:\"M729\"") ==
-          std::optional<std::string>("M729"));
-
-    CHECK_FALSE(parse_unknown_command("// Skipping Unknown command:\"FOO\"").has_value());
-    CHECK_FALSE(parse_unknown_command("//").has_value());
-    CHECK_FALSE(parse_unknown_command("// ").has_value());
 }

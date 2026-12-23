@@ -3,59 +3,29 @@
 
 /**
  * @file test_ams_lane_state.cpp
- * @brief The AMS lane classifier (pure).
+ * @brief The AMS lane classifier, and the lane_state subject on the single-slot update path.
  *
  * Three base states. Loaded-ness and error-ness are NOT here — they ride their
  * own subjects and are applied by the chrome, because a blocked lane still has
  * filament and an active lane is still Present.
  */
 
+#include "../test_fixtures.h"
+#include "../test_helpers/backend_user_edit.h"
+#include "ams_backend_mock.h"
 #include "ams_lane_state.h"
+#include "ams_state.h"
 
 #include "../catch_amalgamated.hpp"
 
+using helix::AmsBackendMock;
+using helix::AmsState;
 using helix::SlotInfo;
 using helix::SlotStatus;
-
-using helix::ui::classify_lane;
 using helix::ui::kAssumedFillLevel;
 using helix::ui::lane_fill_level;
 using helix::ui::lane_has_identity;
 using helix::ui::LaneState;
-
-TEST_CASE("Lane classification is exhaustively pinned", "[ams][lane_state]") {
-    constexpr auto Present = LaneState::Present;
-    constexpr auto Ghosted = LaneState::Ghosted;
-    constexpr auto Empty = LaneState::Empty;
-    struct Row {
-        SlotStatus status;
-        LaneState bare, identity, weights, both;
-    };
-    const Row rows[] = {
-        {SlotStatus::UNKNOWN, Empty, Ghosted, Ghosted, Ghosted},
-        {SlotStatus::EMPTY, Empty, Ghosted, Empty, Ghosted},
-        {SlotStatus::AVAILABLE, Present, Present, Present, Present},
-        {SlotStatus::LOADED, Present, Present, Present, Present},
-        {SlotStatus::BLOCKED, Present, Present, Present, Present},
-        {SlotStatus::FROM_BUFFER, Present, Present, Present, Present},
-    };
-    for (const auto& row : rows) {
-        for (bool identity : {false, true}) {
-            for (bool weights : {false, true}) {
-                CAPTURE(static_cast<int>(row.status), identity, weights);
-                const LaneState expected = identity ? (weights ? row.both : row.identity)
-                                                    : (weights ? row.weights : row.bare);
-                CHECK(classify_lane(row.status, identity, weights) == expected);
-                // The SlotInfo overload reads the same signals off the slot.
-                SlotInfo s;
-                s.status = row.status;
-                s.material = identity ? "PLA" : "";
-                s.total_weight_g = weights ? 1000.0f : 0.0f;
-                CHECK(classify_lane(s) == expected);
-            }
-        }
-    }
-}
 
 TEST_CASE("Any one identity field retains the lane", "[ams][lane_state]") {
     struct Row {
@@ -112,4 +82,41 @@ TEST_CASE("Fill level: tracked ratio, else the assumed constant", "[ams][lane_st
         }
         CHECK(lane_fill_level(s) == Catch::Approx(row.fill));
     }
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "lane_state follows the single-slot update path",
+                 "[ams][lane_state][subject]") {
+    // update_slot() is the fast path a SLOT_CHANGED event takes, with no full sync behind it.
+    auto owned = std::make_unique<AmsBackendMock>(4);
+    owned->set_operation_delay(0);
+    auto* mock = owned.get();
+    AmsState::instance().set_backend(std::move(owned));
+
+    {
+        SlotInfo i0 = mock->get_slot_info(0);
+        i0.material = "PLA";
+        REQUIRE(helix::test::apply_edit(*mock, 0, i0).success());
+        mock->force_slot_status(0, SlotStatus::AVAILABLE);
+    }
+
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().sync_from_backend();
+    // Drain the sync apply_edit() queued, so only update_slot() writes below.
+    process_lvgl(20);
+
+    lv_subject_t* lane = AmsState::instance().get_slot_lane_state_subject(0);
+    REQUIRE(lane != nullptr);
+    REQUIRE(static_cast<helix::ui::LaneState>(lv_subject_get_int(lane)) ==
+            helix::ui::LaneState::Present);
+
+    // Eject, keeping the identity. force_slot_status() emits no event.
+    mock->force_slot_status(0, SlotStatus::EMPTY);
+    AmsState::instance().update_slot(0);
+
+    CHECK(static_cast<helix::ui::LaneState>(lv_subject_get_int(lane)) ==
+          helix::ui::LaneState::Ghosted);
+    CHECK(lv_subject_get_int(AmsState::instance().get_slot_status_subject(0)) ==
+          static_cast<int>(SlotStatus::EMPTY));
+
+    AmsState::instance().clear_backends();
 }

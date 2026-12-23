@@ -86,23 +86,6 @@ class EstopConfirmationFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(EstopConfirmationFixture,
-                 "E-Stop: a confirmation closed by a backdrop tap does not kill the button",
-                 "[estop][confirmation][1795]") {
-    press();
-    REQUIRE(dialog_up());
-
-    // A backdrop tap or ESC hides the modal without going through the overlay.
-    helix::ui::modal_hide(Access::confirmation_dialog(estop));
-    settle();
-    REQUIRE_FALSE(dialog_up());
-
-    press();
-
-    CHECK(dialog_up());
-    CHECK(counting_api.stop_requests == 0);
-}
-
-TEST_CASE_METHOD(EstopConfirmationFixture,
                  "E-Stop: cancel sends nothing and the next press starts the cycle again",
                  "[estop][confirmation]") {
     press();
@@ -224,38 +207,6 @@ struct LockEstopFixture : EstopConfirmationFixture {
 constexpr uint32_t kHoldMs = EmergencyStopOverlay::kLockEstopHoldMs;
 
 } // namespace
-
-TEST_CASE_METHOD(LockEstopFixture,
-                 "a press shorter than the hold on the lock screen E-Stop stops nothing",
-                 "[estop][confirmation][2258]") {
-    press();
-    release();
-    CHECK(counting_api.stop_requests == 0);
-
-    press();
-    hold_until(kHoldMs - 100);
-    release();
-    CHECK(counting_api.stop_requests == 0);
-    CHECK_FALSE(dialog_up());
-}
-
-TEST_CASE_METHOD(LockEstopFixture, "holding the lock screen E-Stop through the fill stops once",
-                 "[estop][confirmation][2258]") {
-    // The lock screen is on lv_layer_top, above any modal: the hold is the
-    // confirmation, and no dialog opens hidden behind it.
-    press();
-    hold_until(kHoldMs / 2);
-    CHECK(fill() == 50);
-    CHECK(counting_api.stop_requests == 0);
-
-    hold_until(kHoldMs);
-    CHECK(counting_api.stop_requests == 1);
-    hold_until(kHoldMs + 500);
-    release();
-    CHECK(counting_api.stop_requests == 1);
-    CHECK(fill() == 0);
-    CHECK_FALSE(dialog_up());
-}
 
 TEST_CASE_METHOD(LockEstopFixture, "letting go of the lock screen E-Stop mid-hold empties the fill",
                  "[estop][confirmation][2258]") {

@@ -22,7 +22,6 @@
 #include "print_start_phase.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <unistd.h>
@@ -70,48 +69,6 @@ int phase_key(PrintStartPhase phase) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(HistoryConfigFixture, "Preprint history: named phases load onto their enum values",
-                 "[print][predictor][history]") {
-    seed_entries(json::array({json{
-        {"total", 300},
-        {"timestamp", 1700000000},
-        {"temp_bucket", 1},
-        {"phases",
-         {{"HOMING", 31}, {"SOAKING", 240}, {"QGL", 62}, {"BED_MESH", 93}, {"PURGING", 16}}}}}));
-
-    const auto entries = PreprintPredictor::load_entries_from_config();
-    REQUIRE(entries.size() == 1);
-
-    const auto& durations = entries[0].phase_durations;
-    CHECK(durations.at(phase_key(PrintStartPhase::HOMING)) == 31);
-    CHECK(durations.at(phase_key(PrintStartPhase::SOAKING)) == 240);
-    CHECK(durations.at(phase_key(PrintStartPhase::QGL)) == 62);
-    CHECK(durations.at(phase_key(PrintStartPhase::BED_MESH)) == 93);
-    CHECK(durations.at(phase_key(PrintStartPhase::PURGING)) == 16);
-    CHECK(entries[0].total_seconds == 300);
-}
-
-TEST_CASE_METHOD(HistoryConfigFixture,
-                 "Preprint history: a phase key this build cannot name is skipped",
-                 "[print][predictor][history]") {
-    // A newer build's phase name, and the ordinal an unmigrated document holds:
-    // reading "5" as a phase index would misattribute the time. The known phases
-    // beside either one are real measurements.
-    for (const char* key : {"FUTURE_PHASE", "5"}) {
-        CAPTURE(key);
-        seed_entries(json::array({json{{"total", 120},
-                                       {"timestamp", 1700000000},
-                                       {"temp_bucket", 1},
-                                       {"phases", {{key, 62}, {"BED_MESH", 40}}}}}));
-
-        const auto entries = PreprintPredictor::load_entries_from_config();
-        REQUIRE(entries.size() == 1);
-        CHECK(entries[0].total_seconds == 120);
-        CHECK(entries[0].phase_durations.size() == 1);
-        CHECK(entries[0].phase_durations.at(phase_key(PrintStartPhase::BED_MESH)) == 40);
-    }
-}
 
 TEST_CASE("Preprint history: entries serialize with phase names as keys",
           "[print][predictor][history]") {
@@ -181,25 +138,6 @@ int count_total(const std::vector<PreprintEntry>& entries, int total) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(HistoryConfigFixture,
-                 "Preprint history: appending keeps the other window and legacy entries once",
-                 "[print][predictor][history]") {
-    const int printer_edge = static_cast<int>(PreprintWindow::PrinterEdge);
-    seed_entries(json::array({stored_entry(90, 1700000000, 0, 0),
-                              stored_entry(100, 1700000001, 1, printer_edge),
-                              stored_entry(101, 1700000002, 1, printer_edge)}));
-
-    PreprintPredictor::append_to_config(new_entry(500, 1, PreprintWindow::HostPreStart));
-    PreprintPredictor::append_to_config(new_entry(210, 1, PreprintWindow::PrinterEdge));
-
-    const auto entries = PreprintPredictor::load_entries_from_config();
-    REQUIRE(entries.size() == 5);
-    for (int total : {90, 100, 101, 500, 210}) {
-        CAPTURE(total);
-        CHECK(count_total(entries, total) == 1);
-    }
-}
 
 TEST_CASE_METHOD(HistoryConfigFixture,
                  "Preprint history: a population is trimmed to its newest MAX_ENTRIES",

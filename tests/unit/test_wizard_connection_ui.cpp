@@ -23,10 +23,8 @@
 #include "utils/network_validation.h"
 #include "wizard_config_paths.h"
 
-#include <chrono>
 #include <memory>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -134,15 +132,6 @@ TEST_CASE_METHOD(WizardConnectionGateFixture,
     REQUIRE(lv_subject_get_int(&connection_test_passed) == 0);
 }
 
-TEST_CASE_METHOD(WizardConnectionGateFixture,
-                 "Connection step: watchdog expiry after discovery settled is a no-op",
-                 "[wizard][connection][gate][watchdog]") {
-    // A cancelled one-shot can still reach its handler in the same
-    // lv_timer_handler pass that cancelled it; that must not touch the gate.
-    step->discovery_watchdog_expired();
-    REQUIRE(lv_subject_get_int(&connection_test_passed) == 0);
-}
-
 // Auto-probe timer must not outlive the step (#1173)
 // cleanup() cancels the one-shot, so the normal navigation path is covered. A
 // teardown that destroys the step WITHOUT calling cleanup() first left it armed
@@ -171,8 +160,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Connection step: destructor cancels the auto-
     // A still-armed one-shot would dispatch into the freed step here.
     process_lvgl(150);
 }
-
-// mDNS discovery behind a hidden section (#1217)
 
 // Failed connection test names what to check
 

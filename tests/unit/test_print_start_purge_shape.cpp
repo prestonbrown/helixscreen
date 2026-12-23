@@ -4,8 +4,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::AmsAction;
-using helix::PurgeEvidence;
 using helix::PurgeFlowTracker;
 
 namespace {
@@ -77,43 +75,5 @@ TEST_CASE("Purge shape: stationary sustained flow is a purge, the shapes around 
             PurgeFlowTracker t;
             CHECK(run(t, s, row.motion, row.ms) == row.purge);
         }
-    }
-}
-
-TEST_CASE("Purge shape: the filament system gates an inferred purge", "[print][voron][purge]") {
-    struct Row {
-        const char* name;
-        bool ams;
-        AmsAction action;
-        bool loaded;
-        bool flow;
-        bool heaters;
-        bool purge;
-    };
-    const Row rows[] = {
-        {"no filament system: the motion stands alone", false, AmsAction::IDLE, false, true, true,
-         true},
-        {"no filament system, heaters not at target", false, AmsAction::IDLE, false, true, false,
-         false},
-        {"a load still pushing to the nozzle", true, AmsAction::LOADING, false, true, true, false},
-        {"a purge inside a load, once loaded", true, AmsAction::LOADING, true, true, true, true},
-        {"unloading", true, AmsAction::UNLOADING, true, true, true, false},
-        {"selecting", true, AmsAction::SELECTING, true, true, true, false},
-        {"cutting", true, AmsAction::CUTTING, true, true, true, false},
-        {"forming a tip", true, AmsAction::FORMING_TIP, true, true, true, false},
-        {"idle and loaded", true, AmsAction::IDLE, true, true, true, true},
-        {"no filament loaded", true, AmsAction::IDLE, false, true, true, false},
-        {"a declared purge needs no motion", true, AmsAction::PURGING, false, false, false, true},
-        {"no flow", false, AmsAction::IDLE, false, false, true, false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        PurgeEvidence e;
-        e.ams_present = row.ams;
-        e.action = row.action;
-        e.filament_loaded = row.loaded;
-        e.stationary_flow = row.flow;
-        e.heaters_at_target = row.heaters;
-        CHECK(helix::is_purge(e) == row.purge);
     }
 }

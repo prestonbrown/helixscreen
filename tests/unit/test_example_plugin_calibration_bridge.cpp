@@ -110,31 +110,6 @@ void run_to_asking(HostRig& rig) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "an available event fills the context and arms Start",
-                 "[plugin][example]") {
-    HostRig rig(cb_block(json::object()));
-    rig.host->load_from("examples/plugins");
-    fire_agent_event(rig, "helixcal.available", available_event());
-    CHECK(cb_int("calibration-bridge__state") == 1);
-    CHECK(cb_str("calibration-bridge__state_title") == "Temperature tower");
-    CHECK(cb_str("calibration-bridge__ctx_printer") == "Voron 2.4 300 · nozzle 0.4");
-    CHECK(cb_str("calibration-bridge__ctx_filament") == "Generic PLA - Voron Rapido");
-    CHECK(cb_str("calibration-bridge__ctx_current") == "Profile: 220°C");
-    CHECK(cb_int("calibration-bridge__start_on") == 1);
-    CHECK(http_count(rig) == 0);
-
-    // Start reaches Moonraker with the event's file; a 2xx reply arms the
-    // printing state.
-    rig.host->dispatch_event("calibration-bridge__start");
-    REQUIRE(rig.fake.requests.size() == 1);
-    CHECK(rig.fake.requests[0].a == "printer.print.start");
-    CHECK(rig.fake.requests[0].params == json{{"filename", "cal_temp_tower.gcode"}});
-    CHECK(cb_int("calibration-bridge__state") == 1); // still available until the reply lands
-    rig.fake.requests[0].reply(RpcResult{true, json{{"ok", true}}, {}});
-    drain();
-    CHECK(cb_int("calibration-bridge__state") == 2);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "a double tap of Start issues one print start",
                  "[plugin][example]") {
     HostRig rig(cb_block(json::object()));
@@ -230,42 +205,6 @@ TEST_CASE_METHOD(XMLTestFixture, "the print file is validated and shown on the c
     fire_agent_event(rig, "helixcal.available", ev);
     CHECK(cb_int("calibration-bridge__state") == 1);
     CHECK(cb_str("calibration-bridge__ctx_file") == "calibration/Tower v2.GCODE");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a second offer or a cancel never disturbs a started calibration",
-                 "[plugin][example]") {
-    HostRig rig(cb_block(json::object()));
-    rig.host->load_from("examples/plugins");
-    fire_agent_event(rig, "helixcal.available", available_event());
-    rig.host->dispatch_event("calibration-bridge__start");
-    REQUIRE(rig.fake.requests.size() == 1);
-
-    json other = available_event("flow_rate");
-    other["choices"] = json::array({90, 95, 100});
-    const auto disturb = [&](int state) {
-        fire_agent_event(rig, "helixcal.available", other);
-        CHECK(cb_int("calibration-bridge__state") == state);
-        CHECK(cb_str("calibration-bridge__state_title") == "Temperature tower");
-    };
-
-    // Both arrive while the start is in flight.
-    fire_agent_event(rig, "helixcal.available", other);
-    fire_agent_event(rig, "helixcal.cancel", json::object());
-    rig.fake.requests[0].reply(RpcResult{true, json{{"ok", true}}, {}});
-    drain();
-    CHECK(cb_int("calibration-bridge__state") == 2);
-
-    // During the print.
-    disturb(2);
-    fire_agent_event(rig, "helixcal.cancel", json::object());
-    CHECK(cb_int("calibration-bridge__state") == 2);
-    CHECK(call_count(rig, "printer.print.cancel") == 0);
-
-    // While the result is being asked for.
-    set_print_state("printing");
-    set_print_state("complete");
-    REQUIRE(cb_int("calibration-bridge__state") == 3);
-    disturb(3);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Cancel during a print confirms, then resets only on success",

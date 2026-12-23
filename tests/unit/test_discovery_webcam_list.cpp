@@ -89,7 +89,7 @@ TEST_CASE("Discovery keeps every enabled webcam and derives the auto-pick from t
 
     // Auto-pick: the first MJPEG-family entry, not the first entry. (The
     // subjects behind has_webcam()/webcam_count are pinned on a standalone
-    // PrinterCapabilitiesState in test_printer_state_webcams.cpp; the global
+    // PrinterCapabilitiesState in test_printer_capabilities_state.cpp; the global
     // PrinterState's subjects are not initialized under this fixture.)
     CHECK(ps.capabilities_state().get_webcam_stream_url() == "/webcam/?action=stream");
     CHECK(ps.capabilities_state().get_webcam_snapshot_url() == "/webcam/?action=snapshot");

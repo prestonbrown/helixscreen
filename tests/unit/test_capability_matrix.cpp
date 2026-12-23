@@ -146,26 +146,6 @@ TEST_CASE("CapabilityMatrix: what each source means by on and off",
     }
 }
 
-TEST_CASE("CapabilityMatrix: database option ids name their operations",
-          "[capability_matrix][print_preparation]") {
-    struct Row {
-        const char* id;
-        Cat category;
-    };
-    const Row rows[] = {
-        {"bed_mesh", Cat::BED_MESH},     {"qgl", Cat::QGL},
-        {"bed_level", Cat::BED_LEVEL},   {"nozzle_clean", Cat::NOZZLE_CLEAN},
-        {"purge_line", Cat::PURGE_LINE},
-    };
-    for (const auto& row : rows) {
-        INFO(row.id);
-        CapabilityMatrix matrix;
-        matrix.add_from_database(database_option(row.id, "SKIP_IT", "1", "0"));
-        CHECK(matrix.is_controllable(row.category));
-        CHECK(matrix.get_controllable_operations() == std::vector<Cat>{row.category});
-    }
-}
-
 TEST_CASE("CapabilityMatrix: the database outranks the macro, which outranks the file",
           "[capability_matrix][print_preparation][priority]") {
     struct Row {

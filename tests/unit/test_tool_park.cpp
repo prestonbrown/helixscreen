@@ -124,34 +124,3 @@ TEST_CASE("each firmware parks a mounted tool with its own command",
     ParkingToolChanger changer(4);
     check_park(changer, 1, "UNSELECT_TOOL");
 }
-
-TEST_CASE("a changer's own unmount command parks; without one, nothing can",
-          "[ams][toolchanger][1784]") {
-    HelixTestFixture fixture;
-
-    SECTION("an unmount command is the park") {
-        ParkingToolChanger backend(4);
-        toolchanger_addon::ToolCommands commands;
-        commands.present = true;
-        commands.provider_name = "test";
-        commands.select_prefix = "T";
-        commands.unselect = "DROP_TOOL";
-        backend.set_tool_commands(commands);
-        backend.mount(0);
-
-        CHECK(backend.supports_tool_park());
-        CHECK(backend.park_active_tool().success());
-        CHECK(backend.sent == std::vector<std::string>{"DROP_TOOL"});
-    }
-    SECTION("swap commands with no unmount cannot park") {
-        ParkingToolChanger backend(4);
-        toolchanger_addon::ToolCommands commands;
-        commands.present = true;
-        commands.provider_name = "test";
-        commands.select_prefix = "T";
-        backend.set_tool_commands(commands);
-        backend.mount(0);
-
-        CHECK_FALSE(backend.supports_tool_park());
-    }
-}

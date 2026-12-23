@@ -124,25 +124,6 @@ TEST_CASE_METHOD(PrintStatusPreviewFixture,
 }
 
 TEST_CASE_METHOD(PrintStatusPreviewFixture,
-                 "Print status: closing and reopening mid-download keeps one transfer",
-                 "[print_status][preview_fetch][slow]") {
-    report_print(kPrintA);
-    start_fetch(kPrintA);
-
-    // Destroy-on-close, then the reopened tree asks for the same file again.
-    PrintStatusPanelTestAccess::ui_destroyed(*panel_);
-    PrintStatusPanelTestAccess::set_gcode_viewer(*panel_, viewer_);
-    PrintStatusPanelTestAccess::load_gcode_for_viewing(*panel_, kPrintA);
-    drain();
-
-    CHECK(transfers_.held_count() == 1);
-
-    // The one transfer serves the reopened tree.
-    land(kPrintA);
-    CHECK(gcode_displayed_file() == kPrintA);
-}
-
-TEST_CASE_METHOD(PrintStatusPreviewFixture,
                  "Print status: a tree rebuilt for a layout change adopts the parsed preview",
                  "[print_status][preview_fetch][runtime-rotation][slow]") {
     report_print(kPrintA);

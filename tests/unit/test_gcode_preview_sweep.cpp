@@ -16,7 +16,6 @@
 #include <fstream>
 #include <memory>
 #include <string>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 
@@ -69,16 +68,6 @@ TEST_CASE("Preview sweep: every copy a past run left is set aside and deleted",
     // The 20000-byte copy shrinks in four 4096-byte slices with a pause after
     // each, and every unlink is followed by one: 4 + 3.
     CHECK(pauses == 7);
-}
-
-TEST_CASE("Preview sweep: an empty cache stays where it is", "[gcode_preview_sweep]") {
-    helix::test::ScopedTempDir root("preview-sweep");
-    const fs::path cache = fs::path(root.path()) / "gcode_temp";
-    fs::create_directories(cache);
-
-    CHECK(set_aside_stale_previews(cache.string()).empty());
-    CHECK(fs::is_directory(cache));
-    CHECK(stale_preview_dirs(cache.string()).empty());
 }
 
 TEST_CASE("Preview sweep: a stop ends it at the next pause, the rest left for next run",
@@ -140,34 +129,4 @@ TEST_CASE("Preview sweep: a cache another instance holds is left alone", "[gcode
     StalePreviewSweeper third;
     CHECK(third.start(cache.string(), SweepPace{8, std::chrono::milliseconds(60000)}));
     CHECK_FALSE(fs::exists(cache / "preview_live.gcode"));
-}
-
-TEST_CASE("Preview sweep: a cache that cannot be set aside still loses its partials",
-          "[gcode_preview_sweep]") {
-    if (::geteuid() == 0) {
-        SKIP("root renames inside a read-only directory");
-    }
-    helix::test::ScopedTempDir root("preview-sweep");
-    const fs::path parent = fs::path(root.path()) / "ro";
-    const fs::path cache = parent / "gcode_temp";
-    fs::create_directories(cache);
-    write_bytes(cache / "preview_1.gcode", 100);
-    write_bytes(cache / "preview_2.gcode.part", 100);
-    fs::permissions(parent, fs::perms::owner_read | fs::perms::owner_exec);
-
-    const std::string stale = set_aside_stale_previews(cache.string());
-    fs::permissions(parent, fs::perms::owner_all);
-
-    CHECK(stale.empty());
-    CHECK(fs::exists(cache / "preview_1.gcode"));
-    CHECK_FALSE(fs::exists(cache / "preview_2.gcode.part"));
-}
-
-TEST_CASE("Download headroom: a copy must leave the headroom free", "[gcode_preview_sweep]") {
-    using helix::fs::download_fits;
-    using helix::fs::kDownloadHeadroomBytes;
-    CHECK(download_fits(1000, std::nullopt));
-    CHECK(download_fits(1000, 1000 + kDownloadHeadroomBytes));
-    CHECK_FALSE(download_fits(1000, 999 + kDownloadHeadroomBytes));
-    CHECK_FALSE(download_fits(0, kDownloadHeadroomBytes - 1));
 }

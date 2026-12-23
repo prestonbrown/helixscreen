@@ -7,8 +7,7 @@
  *        same heater TemperatureController sends to.
  *
  * Cool Down's default gcode and a material's chamber target are where the panel
- * asks whether the printer has a chamber heater. The rule itself is pinned in
- * test_chamber_heater_assignment.cpp.
+ * asks whether the printer has a chamber heater.
  */
 
 #include "ui_panel_filament.h"

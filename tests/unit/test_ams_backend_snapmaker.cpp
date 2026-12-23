@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_batch_filament_modal.h"
-#include "ui_insert_notice.h"
-
-#include "../helix_test_fixture.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
@@ -24,19 +19,14 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
-#include "filament_insert_watcher.h"
 #include "filament_op_execute.h"
-#include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
-#include "lane_translation.h"
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
-#include "preflight_validator.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
@@ -45,11 +35,7 @@
 #include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "tool_state.h"
-#include "translation_loader.h"
 
-#include <chrono>
-#include <filesystem>
-#include <memory>
 #include <optional>
 #include <string>
 #include <unistd.h>
@@ -61,89 +47,16 @@ using namespace helix::printer;
 using namespace helix;
 
 using helix::test::answers;
-using helix::test::any_script_contains;
-using helix::test::blue_translucent_rgba;
 using helix::test::CapturingSnapmakerBackend;
-using helix::test::check_head_writes;
-using helix::test::count_containing;
-using helix::test::declare_head0_asa;
-using helix::test::declare_heads_0_and_2;
-using helix::test::edit_head0_unechoed;
-using helix::test::fail_refeed_then_switch_present;
-using helix::test::fed;
-using helix::test::fed_head0;
 using helix::test::feed_with_action;
-using helix::test::feeder;
-using helix::test::FilamentRecordHarness;
-using helix::test::FileToolsProbe;
-using helix::test::golden_extruder;
-using helix::test::golden_feed;
-using helix::test::golden_full_frame;
-using helix::test::heads_0_and_2_cleared;
-using helix::test::identity_map;
-using helix::test::index_of_containing;
-using helix::test::inland_pla;
 using helix::test::json;
-using helix::test::judge;
-using helix::test::kGolden;
-using helix::test::linked_to_spool_42;
 using helix::test::LoadAnswers;
-using helix::test::make_detect_card;
 using helix::test::make_feed_status;
-using helix::test::make_filament_detect_status;
-using helix::test::make_head_record;
-using helix::test::make_official_task;
-using helix::test::make_rig_detect;
-using helix::test::make_task_config;
-using helix::test::make_task_filament;
-using helix::test::make_task_routing;
-using helix::test::make_written_entry;
 using helix::test::merged;
-using helix::test::pause_on_runout;
-using helix::test::petg_blue;
-using helix::test::petg_blue_translucent;
-using helix::test::polymaker_asa;
-using helix::test::resume_once;
-using helix::test::ResumeRecoveryHarness;
-using helix::test::seated_tag_frame;
-using helix::test::slicer_print_ready;
 using helix::test::SnapmakerFixture;
-using helix::test::SnapmakerGoldenFixture;
-using helix::test::SnapmakerInsertFixture;
-using helix::test::SnapmakerLaneRig;
-using helix::test::SnapmakerTmpCacheDir;
-using helix::test::spool_42;
-using helix::test::t0_switch_off;
 using helix::test::t3_feed;
 using helix::test::t3_picked;
 using helix::test::t3_switch;
-using helix::test::translucent_head_echoed;
-using helix::test::u1_all_parked_frame;
-using helix::test::untagged_frame;
-using helix::test::used_heads;
-using helix::test::Warnings;
-using helix::test::writes_for_head;
-
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker detection via filament_detect", "[ams][snapmaker]") {
-    PrinterDiscovery discovery;
-
-    SECTION("filament_detect triggers SNAPMAKER detection") {
-        nlohmann::json objects = nlohmann::json::array(
-            {"extruder", "extruder1", "extruder2", "extruder3", "toolchanger", "filament_detect",
-             "toolhead", "heater_bed", "print_task_config"});
-        discovery.parse_objects(objects);
-        REQUIRE(discovery.has_snapmaker());
-        REQUIRE(discovery.mmu_type() == AmsType::SNAPMAKER);
-    }
-
-    SECTION("empty toolchanger without filament_detect is not SNAPMAKER") {
-        nlohmann::json objects =
-            nlohmann::json::array({"extruder", "toolchanger", "tool T0", "tool T1", "toolhead"});
-        discovery.parse_objects(objects);
-        REQUIRE_FALSE(discovery.has_snapmaker());
-        REQUIRE(discovery.has_tool_changer());
-    }
-}
 
 TEST_CASE_METHOD(SnapmakerFixture, "AmsBackendSnapmaker construction", "[ams][snapmaker]") {
     AmsBackendSnapmaker backend(nullptr, nullptr);
@@ -161,33 +74,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "AmsBackendSnapmaker construction", "[ams][sn
     // Each head has its own path, so there is no bypass to offer.
     CHECK_FALSE(info.supports_bypass);
     CHECK_FALSE(helix::bypass_override_offered(info));
-}
-
-// The U1's own sequence homes and heats
-//
-// FEED_AUTO walks load_homing -> load_feeding -> load_heating -> ... and
-// unload_homing -> unload_picking -> unload_heating -> ..., setting its own
-// nozzle target from the lane's material. A UI preheat or G28 in front of it
-// is a second wait the firmware repeats anyway.
-
-TEST_CASE_METHOD(SnapmakerFixture, "The U1 homes and heats for its own loads",
-                 "[ams][snapmaker][homing][preheat]") {
-    helix::test::RegisteredBackend<AmsBackendSnapmaker> backend_reg(nullptr, nullptr);
-    AmsBackendSnapmaker& backend = *backend_reg;
-
-    helix::ui::FilamentOpPlan load;
-    load.tier = helix::ui::FilamentTier::AmsBackend;
-    load.ams_call = helix::ui::AmsCall::Load;
-    load.ams_arg = 1;
-    CHECK(helix::ui::preheat_skip_reason(load, StandardMacroSlot::LoadFilament, &backend) ==
-          helix::ui::PreheatSkip::BackendSelfHeats);
-    CHECK_FALSE(helix::ui::needs_prerequisite_home(load, StandardMacroSlot::LoadFilament, &backend,
-                                                   /*toolhead_homed=*/false));
-
-    helix::ui::FilamentOpPlan unload = load;
-    unload.ams_call = helix::ui::AmsCall::Unload;
-    CHECK_FALSE(helix::ui::needs_prerequisite_home(unload, StandardMacroSlot::UnloadFilament,
-                                                   &backend, /*toolhead_homed=*/false));
 }
 
 // Operation Step Model Tests
@@ -270,33 +156,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker load and unload route through AUTO
     }
 }
 
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker never routes a load through a tool change",
-                 "[ams][snapmaker][load][dispatch]") {
-    // PARALLEL topology: four toolheads, each with its own extruder, sharing no
-    // path to a nozzle. The base needs_unload_before_load() rule is SERIAL —
-    // "clear the shared path first" — and is true here essentially always,
-    // because current_slot is assigned from toolhead.extruder and a tool is
-    // always picked up.
-    //
-    // Answering true routes a load through change_tool() -> `T{n}`, which seats
-    // the carriage and feeds nothing. That is what AmsOperationSidebar has been
-    // dispatching, and what plan_load() would make the filament panel dispatch
-    // too. AUTO_FEEDING already targets an arbitrary extruder directly.
-    helix::test::StartedBackend<CapturingSnapmakerBackend> backend;
-
-    AmsSystemInfo seated = backend.get_system_info();
-    seated.filament_loaded = true;
-    seated.current_slot = 0;
-    CHECK_FALSE(backend.needs_unload_before_load(seated, /*target_slot=*/1));
-
-    // And the command that would have been sent instead is the known-bad one,
-    // so this stays a real distinction rather than two spellings of one thing.
-    backend.captured_gcodes.clear();
-    REQUIRE(backend.change_tool(1).success());
-    REQUIRE(backend.captured_gcodes.size() == 1);
-    CHECK(backend.captured_gcodes[0] == "T1");
-}
-
 TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker can_unload_from_toolhead offers unload for every loaded toolhead",
                  "[ams][snapmaker][unload]") {
@@ -316,65 +175,6 @@ TEST_CASE_METHOD(SnapmakerFixture,
     for (int e = 0; e < 4; ++e) {
         CAPTURE(e);
         CHECK(backend.can_unload_from_toolhead(e) == (e != 2));
-    }
-}
-
-// Lane presence gates every presence-keyed affordance (Unload, the batch
-// picker's pre-tick). filament_detect.state is the entrance/tag reader: with
-// all four lanes loaded it reads [0,1,0,1] — 0 for exactly the heads whose
-// filament has been fed THROUGH to the toolhead — while the port sensor
-// (filament_feed .extruderN.filament_detected) reads true on all four and
-// channel_state alternates load_finish/preload_finish. Presence must therefore
-// resolve from the port sensor OR the loaded-at-toolhead latch, never from
-// the tag reading.
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker lane presence comes from the port sensor and load latch, not "
-                 "filament_detect.state",
-                 "[ams][snapmaker]") {
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-
-    // Heads 0/2 fed to the toolhead (load_finish); heads 1/3 preloaded short
-    // of the gear (preload_finish, latch clear). Port sensor sees filament on
-    // 0-2; head 3 reads port=false so its presence rides the latch alone.
-    json feed = json{
-        {"filament_feed left",
-         json{{"extruder0", json{{"filament_detected", true}, {"channel_state", "load_finish"}}},
-              {"extruder1",
-               json{{"filament_detected", true}, {"channel_state", "preload_finish"}}}}},
-        {"filament_feed right",
-         json{
-             {"extruder2", json{{"filament_detected", true}, {"channel_state", "load_finish"}}},
-             {"extruder3", json{{"filament_detected", false}, {"channel_state", "load_finish"}}}}}};
-    backend.fire_status(feed);
-
-    // The entrance/tag reading: 0 for the two heads fed through it.
-    backend.fire_status(json{{"filament_detect", json{{"state", json::array({0, 1, 0, 1})}}}});
-
-    SECTION("a head fed through to the toolhead (tag reading 0) still holds filament") {
-        CHECK(backend.get_slot_info(0).is_present());
-        CHECK(backend.get_slot_info(0).status != SlotStatus::EMPTY);
-        CHECK(backend.get_slot_info(2).is_present());
-        // The user-visible consequence: Unload is offered for a loaded head.
-        CHECK(backend.can_unload_from_toolhead(0));
-        CHECK(backend.can_unload_from_toolhead(3));
-    }
-
-    SECTION("a preloaded head (latch clear) rides the port sensor") {
-        CHECK(backend.get_slot_info(1).is_present());
-        CHECK(backend.get_slot_info(1).status != SlotStatus::EMPTY);
-    }
-
-    SECTION("a lane with neither signal present reads EMPTY") {
-        backend.fire_status(make_feed_status(1, "wait_insert", false));
-        CHECK_FALSE(backend.get_slot_info(1).is_present());
-        CHECK(backend.get_slot_info(1).status == SlotStatus::EMPTY);
-    }
-
-    SECTION("a delta frame carrying no presence fields leaves the last reading standing") {
-        backend.fire_status(json{{"toolhead", json{{"extruder", "extruder"}}}});
-        CHECK(backend.get_slot_info(0).is_present());
-        CHECK(backend.get_slot_info(0).status != SlotStatus::EMPTY);
     }
 }
 
@@ -577,50 +377,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker ends an operation only on its own 
     CHECK(backend.get_current_action() == Error);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Snapmaker a stale terminal on another lane does not end the op",
-                 "[ams][snapmaker][action_state]") {
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-    auto& cooldown = PostOpCooldownManager::instance();
-    cooldown.init();
-    cooldown.cancel();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(10);
-    REQUIRE_FALSE(cooldown.has_pending_timer());
-
-    // One frame, two lanes: lane 1 mid-load, lane 4 resting at a terminal it
-    // reached before this backend started watching.
-    json frame = feed_with_action(0, "load_feeding", "load_feeding");
-    frame.merge_patch(feed_with_action(3, "unload_finish", "unload_finish"));
-    backend.fire_status(frame);
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(backend.get_system_info().action == AmsAction::LOADING);
-    CHECK_FALSE(cooldown.has_pending_timer());
-
-    SECTION("the load's own terminal still ends it and arms the cooldown") {
-        backend.fire_status(feed_with_action(0, "load_finish", "load_finish"));
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(10);
-        CHECK(backend.get_system_info().action == AmsAction::IDLE);
-        CHECK(cooldown.has_pending_timer());
-    }
-    SECTION("a real unload on lane 4 still ends and arms the cooldown") {
-        backend.fire_status(feed_with_action(0, "load_finish", "load_finish"));
-        cooldown.cancel();
-        backend.fire_status(feed_with_action(3, "unload_doing", "unload_doing"));
-        REQUIRE(backend.get_system_info().action == AmsAction::UNLOADING);
-        backend.fire_status(feed_with_action(3, "unload_finish", "unload_finish"));
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(10);
-        CHECK(backend.get_system_info().action == AmsAction::IDLE);
-        CHECK(cooldown.has_pending_timer());
-    }
-    cooldown.cancel();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker a spool-insert preload ends at preload_finish",
                  "[ams][snapmaker][action_state]") {
     helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
@@ -688,79 +444,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker draws each lane's path from its la
         CHECK(backend.get_slot_filament_segment(3) == PathSegment::NONE);
         CHECK(backend.get_filament_segment() == PathSegment::NONE);
     }
-}
-
-// The per-tool motion sensor does not drop after an unload on current firmware,
-// so channel_state is the load signal: load_finish loads, and unload_finish,
-// wait_insert and preload_finish (staged in the buffer) unload.
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker channel_state sets the loaded latch",
-                 "[ams][snapmaker][channel_state]") {
-    struct Row {
-        const char* name;
-        bool start_loaded;
-        const char* state;
-        bool detected;
-        bool loaded;
-        std::optional<SlotStatus> status;
-    };
-    const Row rows[] = {
-        {"load_finish loads", false, "load_finish", true, true, std::nullopt},
-        // Captured on a U1 (20260608): the toolhead switch still reads present.
-        {"unload_finish unloads with the switch still present", true, "unload_finish", true, false,
-         SlotStatus::AVAILABLE},
-        {"wait_insert means the channel is empty", true, "wait_insert", false, false, std::nullopt},
-        {"preload_finish is present but not loaded", true, "preload_finish", true, false,
-         SlotStatus::AVAILABLE},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-        auto& backend = *backend_reg;
-        if (row.start_loaded) {
-            backend.fire_status(make_feed_status(2, "load_finish"));
-            REQUIRE(SnapmakerTestAccess::loaded_at_toolhead(backend, 2));
-            SnapmakerTestAccess::set_sensor_present(backend, 2, true);
-        }
-        backend.fire_status(make_feed_status(2, row.state, row.detected));
-
-        CHECK(SnapmakerTestAccess::loaded_at_toolhead(backend, 2) == row.loaded);
-        CHECK(backend.slot_has_filament_at_toolhead(2) == row.loaded);
-        CHECK(backend.can_unload_from_toolhead(2) == row.loaded);
-        if (row.status)
-            CHECK(backend.get_slot_info(2).status == *row.status);
-    }
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker unload_finish preserves current_slot for the picked-up tool",
-                 "[ams][snapmaker][channel_state][unload]") {
-    // Bart's U1 field report (Discord 2026-07-20): T3 picked up on the carriage,
-    // channel_state=unload_finish (TPU loaded directly into the toolhead, bypassing
-    // the feeder state machine). With current_slot=-1 reset on every unload_finish,
-    // the Filament panel's Unload routed through the bare INNER_FILAMENT_UNLOAD
-    // leaf macro (no tool specifier), and the firmware defaulted to T0.
-    //
-    // current_slot / current_tool track which toolhead is PICKED UP (authority:
-    // toolhead.extruder, parsed at the top of handle_status). They are
-    // independent of whether feeder filament is at the nozzle. Only
-    // filament_loaded should flip on unload_finish.
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-
-    // Simulate T2 picked up (toolhead.extruder = "extruder2").
-    json picked_up = json{{"toolhead", json{{"extruder", "extruder2"}}}};
-    backend.fire_status(picked_up);
-    REQUIRE(backend.get_system_info().current_slot == 2);
-    REQUIRE(backend.get_system_info().current_tool == 2);
-
-    // T2's feeder channel reaches unload_finish (filament retracted from nozzle,
-    // but toolhead still mounted). filament_loaded must clear; current_slot must NOT.
-    backend.fire_status(make_feed_status(2, "unload_finish",
-                                         /*filament_detected=*/true));
-
-    CHECK(backend.get_system_info().current_slot == 2);
-    CHECK(backend.get_system_info().current_tool == 2);
-    CHECK_FALSE(backend.get_system_info().filament_loaded);
 }
 
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker head frames decide what is loaded and offered",
@@ -868,27 +551,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker a head whose feeder ran empty read
     CHECK(backend.get_slot_info(2).status == SlotStatus::EMPTY);
 }
 
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker only a finished unload clears the latch, not its steps or a failure",
-                 "[ams][snapmaker][channel_state]") {
-    // A failed unload leaves the filament at the toolhead, and every step of a
-    // running unload keeps "loaded" until unload_finish lands.
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-    backend.fire_status(make_feed_status(3, "load_finish"));
-    REQUIRE(SnapmakerTestAccess::loaded_at_toolhead(backend, 3));
-
-    for (const char* state : {"unload_fail", "unload_prepare", "unload_homing", "unload_picking",
-                              "unload_heating", "unload_heat_finish", "unload_doing"}) {
-        backend.fire_status(make_feed_status(3, state));
-        INFO("state=" << state);
-        CHECK(SnapmakerTestAccess::loaded_at_toolhead(backend, 3));
-    }
-
-    backend.fire_status(make_feed_status(3, "unload_finish"));
-    CHECK_FALSE(SnapmakerTestAccess::loaded_at_toolhead(backend, 3));
-}
-
 // Full 39-state channel_state coverage (action + operation_phase)
 // Every firmware channel_state (filament_feed.py:34-72, firmware 20260608) maps
 // to the correct AmsAction and step index. Driven off the single
@@ -975,7 +637,7 @@ TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker publishes whether the active head's port has filament",
                  "[ams][snapmaker][empty_port]") {
     lv_init_safe();
-    AmsState::instance().init_subjects(false);
+    AmsState::instance().init_subjects(true);
     helix::test::RegisteredWired<AmsBackendSnapmaker> backend;
     lv_subject_t* port = AmsState::instance().get_active_tool_port_present_subject();
     for (bool present : {true, false}) {

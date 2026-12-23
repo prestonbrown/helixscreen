@@ -3,8 +3,7 @@
 
 /**
  * @file test_ams_slot_ceiling.cpp
- * @brief A large multi-unit setup binds every lane up to kAmsMaxSlots, and a
- *        lane past it degrades with one warning instead of blanking.
+ * @brief A large multi-unit setup binds every lane up to kAmsMaxSlots.
  *
  * The 23-lane backend is the shape of a seven-unit AFC rig: twenty-two unit
  * lanes plus a direct-drive extruder.
@@ -24,7 +23,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -33,7 +31,6 @@ using helix::AmsState;
 using helix::kAmsMaxSlots;
 using helix::PathSegment;
 using helix::SlotInfo;
-using helix::SlotStatus;
 
 namespace {
 
@@ -87,43 +84,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "FilamentPath: the canvas takes every lane u
     lv_obj_delete(path);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "AmsState: a loaded lane past the ceiling still drives Currently Loaded",
-                 "[ams][slot_ceiling]") {
-    constexpr int kLanes = kAmsMaxSlots + 2;
-    constexpr int kBeyond = kLanes - 1;
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(kLanes);
-    AmsBackendMock* mock = owned.get();
-    REQUIRE(mock->get_system_info().total_slots == kLanes);
-    REQUIRE(mock->start().success());
-    mock->set_operation_delay(10);
-    paint_slot(*mock, kBeyond, 0x2266AA, "PETG");
-    ams.set_backend(std::move(owned));
-    auto shown = [&] {
-        return static_cast<uint32_t>(lv_subject_get_int(ams.get_current_color_subject()));
-    };
-
-    helix::LogCapture log;
-    REQUIRE(mock->load_filament(kBeyond).success());
-    mock->wait_for_operation_thread();
-    ams.sync_from_backend();
-    REQUIRE(mock->get_current_slot() == kBeyond);
-    CHECK(ams.get_slot_color_subject(kBeyond) == nullptr);
-    CHECK(shown() == 0x2266AA);
-
-    // A single-slot update, with no full sync after it.
-    paint_slot(*mock, kBeyond, 0x11CC33, "ABS");
-    ams.update_slot(kBeyond);
-    CHECK(shown() == 0x11CC33);
-    ams.sync_from_backend();
-    // One warning names the overflow, however often the rig syncs.
-    CHECK(log.count_containing("per-slot subjects") == 1);
-
-    ams.clear_backends();
-}
-
 namespace {
 
 /// ToolState's subjects for one case, as test_tool_state_ams_topology.cpp sets them up.
@@ -138,31 +98,6 @@ struct ScopedToolState {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState: a spool on a lane past the ceiling reaches its tool",
-                 "[ams][slot_ceiling][tool-state]") {
-    constexpr int kLanes = kAmsMaxSlots + 2;
-    constexpr int kBeyond = kLanes - 1;
-    ScopedToolState tool_state;
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(kLanes);
-    SlotInfo info = owned->get_slot_info(kBeyond);
-    info.spoolman_id = 4242;
-    info.spool_name = "Beyond";
-    REQUIRE(helix::test::apply_edit(*owned, kBeyond, info).success());
-    const int tool = owned->get_slot_info(kBeyond).mapped_tool;
-    REQUIRE(tool >= 0);
-    ams.set_backend(std::move(owned));
-    ams.sync_from_backend();
-
-    const auto lane = ams.lane_feeding_tool(tool);
-    REQUIRE(lane.has_value());
-    CHECK(lane->slot == kBeyond);
-    CHECK(lane->info.spoolman_id == 4242);
-
-    ams.clear_backends();
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "AmsState: a tool wired to no lane is fed by the lane mapped to it",

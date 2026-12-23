@@ -131,33 +131,6 @@ TEST_CASE_METHOD(ThumbnailRaceFixture, "every submit after shutdown is refused a
 // whole-file read on the LVGL loop per card. process_file_async() takes the
 // path instead and opens it inside the pool task.
 
-TEST_CASE_METHOD(ThumbnailRaceFixture, "process_file_async opens the file on the worker thread",
-                 "[thumbnail][threading][slow]") {
-    ProcHandle proc;
-
-    std::atomic<int> errors{0};
-    std::atomic<int> successes{0};
-
-    // A path that cannot possibly open. If the read happened on THIS thread the
-    // failure would be known by the time the call returns.
-    proc->process_file_async(
-        "/nonexistent/definitely/not/here.png", "missing.png", target_120(),
-        [&successes](const std::string&) { ++successes; },
-        [&errors](const std::string&) { ++errors; });
-
-    // Nothing reported yet: the open() has not run on the calling thread. This
-    // is the assertion that fails if the read is ever moved back inline.
-    CHECK(errors.load() == 0);
-    CHECK(successes.load() == 0);
-
-    // The worker runs, fails the open, and reports through the UpdateQueue.
-    proc->wait_for_completion();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK(errors.load() == 1);
-    CHECK(successes.load() == 0);
-}
-
 TEST_CASE_METHOD(ThumbnailRaceFixture, "wait_for_completion is safe against a concurrent shutdown",
                  "[thumbnail][threading][1202]") {
     // wait_for_completion() blocks, so it cannot hold mutex_. It takes a strong

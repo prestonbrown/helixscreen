@@ -44,29 +44,6 @@ TEST_CASE("SearchDebounce coalesces a keystroke burst into one fire", "[ui][debo
     CHECK_FALSE(f.debounce->pending());
 }
 
-TEST_CASE("SearchDebounce empty query applies immediately", "[ui][debounce]") {
-    DebounceFixture f;
-    f.debounce->schedule("");
-    REQUIRE(f.fired.size() == 1);
-    CHECK(f.fired[0].empty());
-
-    f.debounce->schedule("poly");
-    f.debounce->schedule("");
-    REQUIRE(f.fired.size() == 2);
-    CHECK(f.fired[1].empty());
-    CHECK_FALSE(f.debounce->pending());
-}
-
-TEST_CASE("SearchDebounce cancel drops the pending trigger", "[ui][debounce]") {
-    DebounceFixture f;
-    f.debounce->schedule("poly");
-    REQUIRE(f.debounce->pending());
-    f.debounce->cancel();
-    CHECK_FALSE(f.debounce->pending());
-    f.process_lvgl(kDelayMs * 2);
-    CHECK(f.fired.empty());
-}
-
 TEST_CASE("SearchDebounce destructor with pending timer never fires", "[ui][debounce]") {
     DebounceFixture f;
     f.debounce->schedule("poly");

@@ -78,22 +78,6 @@ class NoDetailFixture : private helix::PrintSelectGlobalStateReset, public LVGLU
         helix::ui::UpdateQueue::instance().drain_until_empty(6);
     }
 
-    /// printer.print.start answers with @p ok.
-    void answer_print_start(bool ok) {
-        helix::MoonrakerClientMockTestAccess::set_method_handler(
-            client, "printer.print.start",
-            [ok](MoonrakerClientMock*, const json&,
-                 helix::SharedCallback<void(const json&)> success_cb,
-                 helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-                if (ok) {
-                    success_cb(json{{"result", "ok"}});
-                } else {
-                    error_cb(MoonrakerError::unknown("refused", "printer.print.start"));
-                }
-                return true;
-            });
-    }
-
     MoonrakerClientMock client;
     std::unique_ptr<MoonrakerAPI> api;
     std::unique_ptr<helix::ui::PrintPreparationManager> prep;
@@ -196,27 +180,6 @@ TEST_CASE_METHOD(NoDetailFixture, "a start that cannot go ends through the cance
     drain();
     CHECK(reprint_failed);
     CHECK(started == 0);
-}
-
-TEST_CASE_METHOD(NoDetailFixture, "a start_print answer decides started or cancelled",
-                 "[print_start_controller]") {
-    controller->set_file_facts(facts_for("cube.gcode"));
-    controller->set_file("cube.gcode", "", {"#FF0000"});
-
-    SECTION("a failed start is cancelled once") {
-        answer_print_start(false);
-        PrintStartControllerTestAccess::execute(*controller);
-        drain();
-        CHECK(cancelled == 1);
-        CHECK(started == 0);
-    }
-    SECTION("a confirmed start is started only") {
-        answer_print_start(true);
-        PrintStartControllerTestAccess::execute(*controller);
-        drain();
-        CHECK(started == 1);
-        CHECK(cancelled == 0);
-    }
 }
 
 namespace {

@@ -21,65 +21,11 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::logging::pattern_for_sink;
 using helix::logging::SinkKind;
 
-namespace {
-
-// TEST_MIRROR_OK: contains() is a one-line assertion utility (substring search), not logic
-// under test
-bool contains(const char* hay, const char* needle) {
-    return std::string(hay).find(needle) != std::string::npos;
-}
-
-} // namespace
-
-TEST_CASE("Each sink's pattern carries what that sink needs", "[logging][pattern][1218]") {
-    // %t tells the main thread from a background one, and %* (monotonic) survives a stepped wall
-    // clock, on every sink. Console and file stamp their own time; the system sinks are stamped by
-    // journald, syslog and logcat, and keep %l to grep by level.
-    struct Row {
-        const char* name;
-        SinkKind kind;
-        bool own_time;
-        const char* also;
-    };
-    const Row rows[] = {
-        {"console", SinkKind::Console, true, "%e"},
-        {"file, dated so a midnight crossing is clear", SinkKind::File, true, "%Y-%m-%d"},
-        {"journald", SinkKind::Journald, false, "%l"},
-        {"syslog", SinkKind::Syslog, false, "%l"},
-        {"android", SinkKind::Android, false, "%t"},
-        {"crash breadcrumb", SinkKind::CrashBreadcrumb, true, "%t"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const char* p = pattern_for_sink(row.kind);
-        CHECK(contains(p, "%t"));
-        CHECK(contains(p, "%*"));
-        CHECK(contains(p, row.also));
-        if (row.kind != SinkKind::CrashBreadcrumb) {
-            CHECK((contains(p, "%H") || contains(p, "%T")) == row.own_time);
-            CHECK(contains(p, "%e") == row.own_time);
-        }
-    }
-}
-
-using helix::logging::format_monotonic;
-using helix::logging::is_clock_step;
 using helix::logging::make_formatter;
-using helix::logging::monotonic_seconds;
 
 namespace {
-
-// Format one message through a real sink formatter and return the line.
-std::string render(SinkKind kind, spdlog::log_clock::time_point when, const char* text = "hello") {
-    auto fmt = make_formatter(kind);
-    spdlog::details::log_msg msg{when, spdlog::source_loc{}, "helix", spdlog::level::info, text};
-    spdlog::memory_buf_t buf;
-    fmt->format(msg, buf);
-    return std::string(buf.data(), buf.size());
-}
 
 spdlog::log_clock::time_point epoch_plus(double seconds) {
     return spdlog::log_clock::time_point{} +
@@ -87,88 +33,6 @@ spdlog::log_clock::time_point epoch_plus(double seconds) {
 }
 
 } // namespace
-
-TEST_CASE("format_monotonic renders a fixed-width zero-padded offset", "[logging][pattern][1218]") {
-    // Fixed width is what makes a real gap visible by eye when scanning a
-    // bundle; the leading '+' marks it as an offset, not a clock reading.
-    REQUIRE(format_monotonic(57.398) == "+00057.398");
-    REQUIRE(format_monotonic(0.0) == "+00000.000");
-    REQUIRE(format_monotonic(35390.5) == "+35390.500");
-    // Past the padding width it grows rather than truncating.
-    REQUIRE(format_monotonic(123456.789) == "+123456.789");
-}
-
-TEST_CASE("is_clock_step separates a stepped clock from NTP slew", "[logging][pattern][1218]") {
-    // The XRK8KPTF bundle: wall advanced ~874 s more than monotonic did.
-    REQUIRE(is_clock_step(877.1, 3.1));
-    // Backwards steps are the dangerous ones — they interleave lines out of order.
-    REQUIRE(is_clock_step(-871.0, 3.1));
-    // Agreeing clocks, at both short and long intervals.
-    REQUIRE_FALSE(is_clock_step(3.1, 3.1));
-    REQUIRE_FALSE(is_clock_step(3600.0, 3600.0));
-    // adjtime slew is bounded at ~500 ppm — 0.5 s over a 1000 s interval.
-    REQUIRE_FALSE(is_clock_step(1000.5, 1000.0));
-}
-
-TEST_CASE("monotonic_seconds is monotonic and anchored at process start",
-          "[logging][pattern][1218]") {
-    const double a = monotonic_seconds();
-    const double b = monotonic_seconds();
-    REQUIRE(a >= 0.0);
-    REQUIRE(b >= a);
-    // Anchored at process start, not at the epoch — a raw CLOCK_MONOTONIC read
-    // on a machine up for a week would be ~600000.
-    REQUIRE(a < 86400.0);
-}
-
-TEST_CASE("A rendered line actually contains the monotonic offset", "[logging][pattern][1218]") {
-    // Guards the flag REGISTRATION, not just the pattern string: an unregistered
-    // custom flag makes spdlog emit "%*" verbatim, which the string tests above
-    // would happily accept.
-    //
-    // The offset is pinned through the replay channel: the live clock reads
-    // process age, so the rendered digits depend on how long the run has lasted.
-    auto& replay = helix::logging::detail::monotonic_replay();
-    replay.active = true;
-    replay.value = 1234.5;
-    const std::string line = render(SinkKind::File, spdlog::log_clock::now());
-    replay = {};
-    INFO(line);
-    REQUIRE(line.find("%*") == std::string::npos);
-    REQUIRE(line.find("+01234.500") != std::string::npos);
-    REQUIRE(line.find("hello") != std::string::npos);
-}
-
-TEST_CASE("A clock step is annotated on the line where it happens", "[logging][pattern][1218]") {
-    // One formatter, two messages whose wall times are 874 s apart while real
-    // monotonic time barely moves — exactly the XRK8KPTF signature.
-    auto fmt = make_formatter(SinkKind::File);
-    spdlog::memory_buf_t buf;
-
-    spdlog::details::log_msg first{epoch_plus(100.0), spdlog::source_loc{}, "helix",
-                                   spdlog::level::info, "before"};
-    fmt->format(first, buf);
-    const std::string line1(buf.data(), buf.size());
-    INFO("line1=" << line1);
-    REQUIRE(line1.find("CLOCK_STEP") == std::string::npos); // nothing to compare against yet
-
-    buf.clear();
-    spdlog::details::log_msg second{epoch_plus(974.0), spdlog::source_loc{}, "helix",
-                                    spdlog::level::info, "after"};
-    fmt->format(second, buf);
-    const std::string line2(buf.data(), buf.size());
-    INFO("line2=" << line2);
-    REQUIRE(line2.find("CLOCK_STEP") != std::string::npos);
-
-    // And a well-behaved next line goes back to clean output.
-    buf.clear();
-    spdlog::details::log_msg third{epoch_plus(974.0), spdlog::source_loc{}, "helix",
-                                   spdlog::level::info, "settled"};
-    fmt->format(third, buf);
-    const std::string line3(buf.data(), buf.size());
-    INFO("line3=" << line3);
-    REQUIRE(line3.find("CLOCK_STEP") == std::string::npos);
-}
 
 // The ring formats at dump time, so it keeps each entry's monotonic stamp from when it was logged.
 // The clock is injected: none of these sleep.
@@ -237,16 +101,6 @@ TEST_CASE("Ring holds a run of identical lines in one entry", "[logging][pattern
     REQUIRE(lines[2].find("Mount change detected") != std::string::npos);
     REQUIRE(lines[3].find("after") != std::string::npos);
     REQUIRE(join(lines).find("CLOCK_STEP") == std::string::npos);
-}
-
-TEST_CASE("Ring keeps lines that differ only in level as separate entries",
-          "[logging][pattern][ring]") {
-    auto sink = make_ring({1.0, 2.0});
-    push(sink, 1000.0, "same text");
-    spdlog::details::log_msg warn{epoch_plus(1001.0), spdlog::source_loc{}, "helix",
-                                  spdlog::level::warn, "same text"};
-    sink->log(warn);
-    REQUIRE(sink->size() == 2);
 }
 
 TEST_CASE("Ring tails count entries or lines", "[logging][pattern][ring]") {

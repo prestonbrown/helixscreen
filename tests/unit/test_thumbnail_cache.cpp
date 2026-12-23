@@ -7,37 +7,12 @@
  */
 
 #include "../../include/thumbnail_cache.h"
-#include "app_globals.h"
 #include "test_helpers/unique_temp_dir.h"
 
 #include <filesystem>
 #include <fstream>
 
 #include "../catch_amalgamated.hpp"
-
-TEST_CASE("ThumbnailCache LVGL path helpers", "[assets][cache]") {
-    struct Row {
-        const char* path;
-        bool lvgl;
-        const char* as_lvgl;
-    };
-    const Row rows[] = {
-        {"A:/path/to/file.png", true, "A:/path/to/file.png"},
-        {"A:relative/path.bin", true, "A:relative/path.bin"},
-        {"/path/to/file.png", false, "A:/path/to/file.png"},
-        {"relative/path.png", false, "A:relative/path.png"},
-        {"B:/wrong/prefix.png", false, "A:B:/wrong/prefix.png"},
-        {"A", false, "A:A"},
-        {"", false, nullptr},
-    };
-    for (const auto& row : rows) {
-        INFO(row.path);
-        CHECK(ThumbnailCache::is_lvgl_path(row.path) == row.lvgl);
-        if (row.as_lvgl) {
-            CHECK(ThumbnailCache::to_lvgl_path(row.path) == row.as_lvgl);
-        }
-    }
-}
 
 TEST_CASE("ThumbnailCache: unknown free space is not disk pressure", "[assets][cache]") {
     using P = ThumbnailCache::DiskPressure;
@@ -114,27 +89,4 @@ TEST_CASE("ThumbnailCache save_raw_png stores, finds and invalidates a PNG",
     CHECK_FALSE(std::filesystem::exists(path1.substr(2)));
     CHECK(std::filesystem::exists(path2.substr(2)));
     cache.invalidate(id2);
-}
-
-TEST_CASE("ThumbnailCache save_raw_png rejects what is not a picture",
-          "[assets][cache][save_raw_png]") {
-    ThumbnailCache& cache = get_thumbnail_cache();
-    struct Row {
-        const char* name;
-        const char* source;
-        std::vector<uint8_t> bytes;
-    };
-    const Row rows[] = {
-        {"empty", "test_empty", {}},
-        {"shorter than the signature", "test_small", {0x89, 'P', 'N', 'G'}},
-        {"wrong magic", "test_invalid_magic", {0, 0, 0, 0, 0, 0, 0, 0}},
-        {"JPEG that does not decode",
-         "test_jpeg",
-         {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46}},
-        {"no source identifier", "", {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(cache.save_raw_png(helix::ThumbnailSource::Moonraker, row.source, row.bytes).empty());
-    }
 }

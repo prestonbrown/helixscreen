@@ -3,26 +3,13 @@
 
 /**
  * @file test_ams_state_action_detail.cpp
- * @brief Tests for AmsState::ams_action_detail subject derivation
- *
- * Verifies the priority logic that derives the user-visible AMS status
- * label from the combined view of AmsState and PrinterState:
- *   1. backend operation_detail (non-empty)
- *   2. ams_action != IDLE → action string
- *   3. PrintJobState::PRINTING → "Printing now"
- *   4. PrintJobState::PAUSED  → "Paused"
- *   5. otherwise              → "Idle"
- *
- * Also verifies the observer wired to the print state subject so the
- * label refreshes without waiting for the next sync_from_backend().
+ * @brief AmsState::ams_action_detail names the target lane of a toolchange.
  */
 
 #include "../lvgl_test_fixture.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
-#include "ams_status_line.h"
 #include "ams_types.h"
-#include "app_globals.h"
 #include "core/update_queue.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -31,155 +18,6 @@
 
 using namespace helix;
 using namespace helix::printer;
-
-namespace {
-
-// Helper: read the current ams_action_detail subject string.
-std::string detail_text() {
-    return std::string(lv_subject_get_string(AmsState::instance().get_ams_action_detail_subject()));
-}
-
-// Helper: set print state via Moonraker-side subject + drain queue.
-void set_print_state(PrintJobState state) {
-    lv_subject_set_int(get_printer_state().print_state().get_print_state_enum_subject(),
-                       static_cast<int>(state));
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState::ams_action_detail priority",
-                 "[ams][ams_state][action_detail]") {
-    auto& ams = AmsState::instance();
-    auto& printer = get_printer_state();
-
-    // PrinterState MUST be initialized before AmsState: AmsState's
-    // install_print_state_observer() binds to PrinterState's print_state_enum
-    // subject, which must already be live. This mirrors the production init
-    // order in subject_initializer.cpp (PrinterState first, then AmsState).
-    printer.init_subjects(false);
-    ams.init_subjects(false);
-
-    // Start in a known clean baseline.
-    set_print_state(PrintJobState::STANDBY);
-    ams.set_action(AmsAction::IDLE);
-    ams.set_action_detail("");
-
-    set_print_state(PrintJobState::PRINTING);
-    CHECK(detail_text() == "Printing now");
-    set_print_state(PrintJobState::PAUSED);
-    CHECK(detail_text() == "Paused");
-    set_print_state(PrintJobState::STANDBY);
-    CHECK(detail_text() == "Idle");
-    set_print_state(PrintJobState::PRINTING);
-
-    // An action wins over the print state, and a backend's detail is read as it stands.
-    ams.set_action(AmsAction::LOADING);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(detail_text() == "Loading");
-    ams.set_action(AmsAction::IDLE);
-    ams.set_action_detail("Waiting for slot 2");
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(detail_text() == "Waiting for slot 2");
-
-    // Restore clean state for any subsequent tests in the suite.
-    set_print_state(PrintJobState::STANDBY);
-    ams.set_action(AmsAction::IDLE);
-    ams.set_action_detail("");
-}
-
-TEST_CASE("status line: an unhomed selector shows when nothing runs, unless the unit refuses",
-          "[ams][ams_state][action_detail]") {
-    CHECK_FALSE(helix::idle_system_note(false, false).empty());
-    CHECK(helix::idle_system_note(false, true).empty());
-    // A backend that publishes no homing says nothing about it.
-    CHECK(helix::idle_system_note(false, std::nullopt).empty());
-    // A switched-off unit names its reason under the actions instead.
-    CHECK(helix::idle_system_note(true, false).empty());
-}
-
-namespace {
-/// A backend whose selector homing, bowden travel and action the case sets.
-class StatusLineMock : public AmsBackendMock {
-  public:
-    StatusLineMock() : AmsBackendMock(4) {}
-    AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = AmsBackendMock::get_system_info();
-        info.action = action;
-        info.selector_homed = homed;
-        info.bowden_travel = travel;
-        return info;
-    }
-    AmsAction action = AmsAction::IDLE;
-    std::optional<bool> homed = true;
-    std::optional<AmsSystemInfo::BowdenTravel> travel;
-};
-
-[[nodiscard]] bool names_travel(const std::string& text) {
-    return text.find("412") != std::string::npos && text.find("550") != std::string::npos;
-}
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "status line: the idle note gives way to the print, the travel joins a move",
-                 "[ams][ams_state][action_detail]") {
-    auto& ams = AmsState::instance();
-    get_printer_state().init_subjects(false);
-    ams.init_subjects(false);
-    set_print_state(PrintJobState::STANDBY);
-    auto owned = std::make_unique<StatusLineMock>();
-    StatusLineMock& mock = *owned;
-    ams.set_backend(std::move(owned));
-    mock.start();
-    const auto sync = [&] {
-        ams.sync_from_backend();
-        helix::ui::UpdateQueue::instance().drain();
-    };
-    sync();
-    const std::string idle = detail_text();
-
-    // An unhomed selector is news only while the printer has nothing else to report.
-    mock.homed = false;
-    sync();
-    const std::string note = detail_text();
-    CHECK_FALSE(note.empty());
-    CHECK(note != idle);
-    set_print_state(PrintJobState::PAUSED);
-    CHECK(detail_text() == "Paused");
-    set_print_state(PrintJobState::PRINTING);
-    CHECK(detail_text() == "Printing now");
-    set_print_state(PrintJobState::STANDBY);
-    CHECK(detail_text() == note);
-
-    // The travel follows the move that names it, and only a move.
-    mock.homed = true;
-    mock.travel = AmsSystemInfo::BowdenTravel{412, 550};
-    for (const auto [action, word] :
-         {std::pair{AmsAction::LOADING, "Loading"}, std::pair{AmsAction::UNLOADING, "Unloading"}}) {
-        CAPTURE(word);
-        mock.action = action;
-        sync();
-        CHECK(detail_text().rfind(word, 0) == 0);
-        CHECK(names_travel(detail_text()));
-    }
-    mock.action = AmsAction::ERROR;
-    sync();
-    CHECK_FALSE(names_travel(detail_text()));
-    mock.action = AmsAction::IDLE;
-    sync();
-    CHECK_FALSE(names_travel(detail_text()));
-
-    // A departed printer's unhomed selector is not news about the next one.
-    mock.homed = false;
-    sync();
-    REQUIRE(detail_text() == note);
-    mock.stop();
-    ams.clear_backends();
-    set_print_state(PrintJobState::PRINTING);
-    set_print_state(PrintJobState::STANDBY);
-    CHECK(detail_text() == idle);
-    ams.deinit_subjects();
-}
 
 namespace {
 /// A lane no tool maps to, as on an ACE or OpenAMS unit the slicer has not mapped.

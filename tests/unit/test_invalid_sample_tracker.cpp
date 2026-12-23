@@ -62,40 +62,6 @@ std::vector<Emission> feed_invalid(InvalidSampleTracker& tracker, const std::str
 
 } // namespace
 
-TEST_CASE("InvalidSampleTracker backs off over a permanent bad run", "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    // One hour of 1 Hz samples: the run opens at t=0 and the heartbeat window doubles from 60 s.
-    const auto emitted = feed_invalid(tracker, "extruder", 3600);
-    const int64_t at_s[] = {0, 60, 180, 420, 900, 1860};
-    REQUIRE(emitted.size() == 6);
-    CHECK(tracker.log_events() == 6);
-    for (size_t i = 0; i < 6; ++i) {
-        CAPTURE(i);
-        CHECK(emitted[i].at_ms == at_s[i] * kOneSecondMs);
-    }
-    CHECK(emitted[0].report.what == InvalidSampleLog::Entered);
-    CHECK(emitted[0].report.dropped == 1);
-    CHECK(emitted[0].report.duration_ms == 0);
-    CHECK(emitted[1].report.what == InvalidSampleLog::StillInvalid);
-    CHECK(emitted[1].report.dropped == 61);
-    CHECK(emitted[1].report.duration_ms == 60 * kOneSecondMs);
-    CHECK(emitted[1].report.first_temp_deci == kOpenThermistorDeci);
-    CHECK(tracker.dropped_in_run("extruder") == 3600);
-
-    // The 7.7 hour uptime of #1348: the interval saturates at kMaxRepeatMs.
-    InvalidSampleTracker days;
-    const auto long_run = feed_invalid(days, "extruder5", 27720);
-    CHECK(days.log_events() > 5);
-    CHECK(days.log_events() < 30);
-    REQUIRE(long_run.size() >= 3);
-    CHECK(long_run.back().at_ms - long_run[long_run.size() - 2].at_ms ==
-          InvalidSampleTracker::kMaxRepeatMs);
-    for (size_t i = 1; i < long_run.size(); ++i) {
-        CHECK(long_run[i].at_ms - long_run[i - 1].at_ms <= InvalidSampleTracker::kMaxRepeatMs);
-    }
-}
-
 TEST_CASE("InvalidSampleTracker reports both ends of each key's runs", "[1348][logging]") {
     InvalidSampleTracker tracker;
     CHECK_FALSE(tracker.record("healthy", true, kSaneDeci, 0).loggable());

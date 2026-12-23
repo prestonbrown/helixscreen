@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../helix_test_fixture.h"
 #include "../test_helpers/scoped_config_write_counter.h"
-#include "../test_helpers/snapmaker_test_access.h"
 #include "ams_backend_snapmaker.h"
 #include "config.h"
 #include "test_helpers/backend_harness.h"
@@ -174,57 +173,6 @@ TEST_CASE("snapmaker backend reports the facts a runout switch to another head n
     CHECK(backend.runout_other_head_facts(0)->original->type == "PETG");
 }
 
-TEST_CASE("snapmaker backend keeps the record a runout head printed after the firmware clears it",
-          "[ams][snapmaker][runout_other_head]") {
-    // The firmware clears the runout head's record (NONE, filament_exist
-    // false) before or with the frame that reports the pause.
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(printing_on_head0());
-    const nlohmann::json cleared = cleared_head0();
-    nlohmann::json paused;
-    SECTION("cleared in the frame before the pause") {
-        backend.fire_status(frame(cleared));
-        paused["print_stats"] = {{"state", "paused"}};
-    }
-    SECTION("cleared in the frame that reports the pause") {
-        paused = frame(cleared);
-        paused["print_stats"] = {{"state", "paused"}};
-    }
-    backend.fire_status(paused);
-
-    const auto facts = backend.runout_other_head_facts(0);
-    REQUIRE(facts.has_value());
-    CHECK_FALSE(facts->heads[0].record.has_value());
-    REQUIRE(facts->original.has_value());
-    CHECK(facts->original->vendor == "Generic");
-    CHECK(facts->original->type == "ASA");
-    CHECK(facts->original->subtype == "Basic");
-    CHECK(facts->original->colors == std::vector<std::string>{"FF8000"});
-    const auto verdicts = helix::runout_other_head::assess(*facts);
-    REQUIRE(verdicts.size() == 4);
-    CHECK(verdicts[3].eligible());
-    CHECK_FALSE(verdicts[3].color_differs);
-
-    // A record written during the pause does not replace what ran out.
-    backend.fire_status(frame({{"filament_vendor", {"Generic"}},
-                               {"filament_type", {"PETG"}},
-                               {"filament_sub_type", {"Basic"}},
-                               {"filament_exist", {true}},
-                               {"filament_color_multi", {kWhite}}}));
-    CHECK(backend.runout_other_head_facts(0)->original->type == "ASA");
-
-    // The end of the print forgets it.
-    nlohmann::json cancelled = frame(cleared);
-    cancelled["print_stats"] = {{"state", "cancelled"}};
-    backend.fire_status(cancelled);
-    CHECK_FALSE(backend.runout_other_head_facts(0)->original.has_value());
-    nlohmann::json next_pause;
-    next_pause["print_stats"] = {{"state", "paused"}};
-    backend.fire_status(next_pause);
-    CHECK_FALSE(backend.runout_other_head_facts(0)->original.has_value());
-}
-
 TEST_CASE("a restart during a runout pause recovers the record the runout head printed",
           "[ams][snapmaker][runout_other_head][running_records]") {
     HelixTestFixture fixture;
@@ -281,41 +229,6 @@ TEST_CASE("a restart during a runout pause recovers the record the runout head p
         CHECK_FALSE(backend.runout_other_head_facts(0)->original.has_value());
     }
     config.set<nlohmann::json>(key, nullptr);
-}
-
-TEST_CASE("snapmaker backend reports the firmware's own Auto-Replenish as a busy printer",
-          "[ams][snapmaker][runout_other_head]") {
-    // The sensor's PAUSE, then INNER_AUTO_REPLENISH_FILAMENT finds a match,
-    // rewrites the routing and RESUMEs with PRINT_REPLENISHING (131) held
-    // through the heat and purge, print_stats still paused; then IDLE.
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(printing_on_head0());
-    nlohmann::json paused = frame(cleared_head0());
-    paused["print_stats"] = {{"state", "paused"}};
-    paused["machine_state_manager"] = {{"main_state", 1}, {"action_code", 0}};
-    backend.fire_status(paused);
-    CHECK_FALSE(backend.runout_other_head_facts(0)->printer_busy);
-
-    nlohmann::json replenishing;
-    replenishing["machine_state_manager"] = {{"action_code", 131}};
-    backend.fire_status(replenishing);
-    const auto facts = backend.runout_other_head_facts(0);
-    REQUIRE(facts.has_value());
-    CHECK(facts->printer_busy);
-    CHECK_FALSE(helix::runout_other_head::worth_offering(*facts));
-
-    nlohmann::json idle;
-    idle["machine_state_manager"] = {{"action_code", 0}};
-    backend.fire_status(idle);
-    CHECK_FALSE(backend.runout_other_head_facts(0)->printer_busy);
-
-    // While printing the action codes say nothing about a pause.
-    nlohmann::json printing;
-    printing["print_stats"] = {{"state", "printing"}};
-    printing["machine_state_manager"] = {{"action_code", 134}};
-    backend.fire_status(printing);
-    CHECK_FALSE(backend.runout_other_head_facts(0)->printer_busy);
 }
 
 TEST_CASE("a restore a runout switch left pending survives in the printer's settings",

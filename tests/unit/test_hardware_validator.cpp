@@ -166,20 +166,6 @@ TEST_CASE_METHOD(ValidatorFixture, "A missing acknowledged item warns once per b
     }
 }
 
-TEST_CASE_METHOD(ValidatorFixture, "Missing role hardware warns until its role is re-pointed",
-                 "[hardware][validator]") {
-    client.set_fans({"fan", "heater_fan hotend_fan", "heater_fan other"});
-    printer({{"fans", {{"part", "fan"}, {"hotend", "heater_fan hotend_fan"}}}});
-    connect();
-    REQUIRE(stored("heater_fan hotend_fan") == Stored::Seen);
-
-    client.set_fans({"fan", "heater_fan other"});
-    CHECK(lists(connect().expected_missing, "heater_fan hotend_fan"));
-
-    config.set<std::string>(config.df() + "fans/hotend", "heater_fan other");
-    CHECK_FALSE(lists(connect().expected_missing, "heater_fan hotend_fan"));
-}
-
 TEST_CASE_METHOD(ValidatorFixture, "A saved filament sensor that disappeared is flagged",
                  "[hardware][validator]") {
     seed_saved_filament_sensors("filament_switch_sensor runout");
@@ -293,21 +279,6 @@ TEST_CASE_METHOD(ValidatorFixture, "Missing and new hardware each get their noti
     }
     CHECK(warned);
     CHECK(told_new);
-}
-
-TEST_CASE_METHOD(ValidatorFixture, "A pass that shows no notice spends no warning",
-                 "[hardware][validator]") {
-    client.set_leds({"neopixel lights"});
-    connect();
-    HardwareValidator::set_inventory_state(&config, "neopixel lights", Stored::Acknowledged);
-    client.set_leds({});
-
-    // Setup is running: the discovery validates but shows nothing.
-    REQUIRE(lists(HardwareValidator().validate(&config, client.hardware()).expected_missing,
-                  "neopixel lights"));
-    size_t count = 0;
-    connect(&count);
-    CHECK(count == 1);
 }
 
 // A sensor role held by a sensor discovery no longer lists

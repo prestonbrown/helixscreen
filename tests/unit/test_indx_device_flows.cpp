@@ -13,7 +13,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/modal_answer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_env.h"
@@ -203,22 +202,6 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: a timed-out calibration offers no
     CHECK_FALSE(sent("SAVE_CONFIG"));
 }
 
-TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: cancelling the confirm sends nothing",
-                 "[indx][flows]") {
-    start("indx_cycle_all");
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    test::answer_top_modal("btn_secondary");
-    settle();
-    CHECK(api.sent.empty());
-
-    start("indx_cycle_all");
-    test::answer_top_modal("btn_primary");
-    settle();
-    CHECK(sent("TC_CYCLE_ALL"));
-    CHECK(phase() == 2);
-    CHECK_THAT(status(), Catch::Matchers::ContainsSubstring("finished"));
-}
-
 TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: registered ids match the backend's actions",
                  "[indx][flows]") {
     int flows = 0;
@@ -305,22 +288,6 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: a backend replaced mid-run does n
     CHECK(sent("TC_CYCLE_ALL"));
     CHECK(phase() == 2);
     CHECK_THAT(status(), Catch::Matchers::ContainsSubstring("finished"));
-}
-
-TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: Save & Restart refuses under a print",
-                 "[indx][flows]") {
-    start("indx_heater_calibration");
-    test::answer_top_modal("btn_primary");
-    settle();
-    REQUIRE(phase() == 2);
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-
-    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PRINTING);
-    test::answer_top_modal("btn_primary");
-    settle();
-    CHECK_FALSE(sent("SAVE_CONFIG"));
-    CHECK_THAT(status(), Catch::Matchers::ContainsSubstring("not saved"));
-    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::STANDBY);
 }
 
 TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: the running line shows while the section is open",

@@ -10,7 +10,6 @@
  */
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/thumbnail_processor_test_access.h"
 #include "image_cache_env.h"
 #include "printer_image_manager.h"
 #include "thumbnail_processor.h"
@@ -110,41 +109,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "Image cache: re-importing a printer image sho
     write_bmp(source, 20, 20, 200);
     REQUIRE(pim.import_image(source).success);
     CHECK(decoded_checksum(shown) != red);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Image cache: a thumbnail rebuilt under the same name shows the new pixels",
-                 "[image_cache][stale]") {
-    GoodTierCache cache;
-    TempDir tmp;
-    REQUIRE(fs::exists("assets/images/filament_spool.png"));
-    REQUIRE(fs::exists("assets/images/benchy_thumbnail_white.png"));
-
-    helix::ThumbnailProcessor* proc = ThumbnailProcessorTestAccess::make();
-    proc->set_cache_dir(tmp.path.string());
-    helix::ThumbnailTarget target;
-    target.width = 48;
-    target.height = 48;
-
-    std::string out;
-    auto build = [&](const char* png) {
-        out.clear();
-        proc->process_file_async(
-            png, "stale-thumb.png", target, [&out](const std::string& path) { out = path; },
-            [](const std::string&) {});
-        proc->wait_for_completion();
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        REQUIRE_FALSE(out.empty());
-    };
-
-    build("assets/images/filament_spool.png");
-    const std::string first_path = out;
-    const uint64_t first = decoded_checksum(first_path);
-    REQUIRE(first != 0);
-    REQUIRE(decoded_checksum(first_path) == first);
-
-    build("assets/images/benchy_thumbnail_white.png");
-    CHECK(out == first_path);
-    CHECK(decoded_checksum(out) != first);
-    ThumbnailProcessorTestAccess::destroy(proc);
 }

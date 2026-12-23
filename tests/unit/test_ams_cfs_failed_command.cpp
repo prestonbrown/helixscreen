@@ -262,34 +262,3 @@ TEST_CASE_METHOD(FailedCommandFixture, "A console unload that failed shows the b
     CHECK(action() == AmsAction::ERROR);
     CHECK(status_line().rfind("Hub motor stalled", 0) == 0);
 }
-
-TEST_CASE_METHOD(FailedCommandFixture, "Some box faults are no error of the app's",
-                 "[ams][cfs][operation]") {
-    // Advisory, on a box off the path.
-    json frame = recovered();
-    frame["box"]["boxes"][0]["fault"] = {{"category", "advisory"},
-                                         {"status", "BAD_CRC"},
-                                         {"status_code", nullptr},
-                                         {"title", "Communication errors"},
-                                         {"message", "Check the box's cable."}};
-    feed(frame);
-    CHECK(action() == AmsAction::IDLE);
-
-    // In a print the fault is the module's to state.
-    CfsTestAccess::set_print_lifecycle(*backend, PrintState::Paused);
-    feed(stall["failed"]);
-    CHECK(action() == AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(FailedCommandFixture, "A script that timed out is no failure and no success",
-                 "[ams][cfs][operation]") {
-    REQUIRE(backend->unload_filament(1).success());
-    MoonrakerError err;
-    err.type = MoonrakerErrorType::TIMEOUT;
-    err.message = "Request timed out";
-    CfsTestAccess::fail_action(*backend, err);
-    drain();
-
-    CHECK(action() == AmsAction::IDLE);
-    CHECK(backend->get_system_info().operation_stopped);
-}

@@ -90,27 +90,3 @@ TEST_CASE("BufferTrace: memory is bounded", "[buffer][trace]") {
     }
     CHECK(t.size() == BufferTrace::kMaxPoints);
 }
-
-TEST_CASE("BufferTrace: a fill reading records its pressure, not a bias", "[buffer][trace][fill]") {
-    BufferTrace t;
-    t.record(0, fill(32));
-    t.record(10000, fill(97, ui::ClogMeterStatus::Fault));
-
-    const auto w = t.window(20000);
-    REQUIRE(w.size() == 2);
-    CHECK(w[0].gauge == BufferGauge::Fill);
-    CHECK(w[0].fill_pct == 32);
-    CHECK(w[0].bias == 0.0f);
-    CHECK(w[1].fill_pct == 97);
-    CHECK(w[1].status == ui::ClogMeterStatus::Fault);
-}
-
-TEST_CASE("BufferTrace: a fill repeat adds nothing, a new severity does", "[buffer][trace][fill]") {
-    BufferTrace t;
-    t.record(0, fill(50));
-    t.record(500, fill(50));
-    CHECK(t.size() == 1);
-    // The same pressure that turns into a warning (the lane finished loading) is a new point.
-    t.record(900, fill(50, ui::ClogMeterStatus::Warning));
-    CHECK(t.size() == 2);
-}

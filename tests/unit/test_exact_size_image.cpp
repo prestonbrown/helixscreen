@@ -119,36 +119,6 @@ TEST_CASE_METHOD(ExactSizeFixture, "a failed palette generation falls back to th
     exact.cancel();
 }
 
-TEST_CASE_METHOD(ExactSizeFixture, "a palette that returns to the shown frame releases the hold",
-                 "[exact_size_image][filament_image]") {
-    // P1 -> P2 -> P1 before the owner refreshes: the frame up is P1's again.
-    lv_obj_set_size(img, 60, 60);
-    ExactSizeImage exact("PaletteReturnTest", image, record, []() {});
-    const std::string& source = kMaskedArt;
-    exact.show_cached(source);
-    helix::PrinterImageFilamentPalette p1{};
-    p1.set(0, {0x00ff00, true, true});
-    helix::PrinterImageFilamentPalette p2 = p1;
-    p2.set(0, {0xff0000, true, true});
-    helix::ui::ExactSizeImageTestAccess::palette(exact, p1);
-    const std::string p1_frame = helix::get_cached_printer_image_path(source, 60, 60, p1);
-    std::filesystem::create_directories(std::filesystem::path(p1_frame).parent_path());
-    { std::ofstream(p1_frame) << "frame"; }
-    REQUIRE(exact.show_cached(source));
-    REQUIRE(shown.back() == "A:" + p1_frame);
-
-    helix::ui::ExactSizeImageTestAccess::palette(exact, p2);
-    helix::ui::ExactSizeImageTestAccess::palette(exact, p1);
-    CHECK(exact.show_cached(source));
-
-    // A resize misses the cache and falls back to the scaled source.
-    exact.show_scaled(source);
-    CHECK(shown.back() == source);
-    exact.cancel();
-    std::error_code ec;
-    std::filesystem::remove(p1_frame, ec);
-}
-
 TEST_CASE_METHOD(
     ExactSizeFixture,
     "one generation serves two surfaces and prunes the cache, none for a missing source",

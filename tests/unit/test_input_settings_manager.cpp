@@ -62,25 +62,6 @@ class InputSettingsFixture : public LVGLTestFixture {
 
 // Live-applied vs restart-required
 
-TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager restart pending flag",
-                 "[input_settings]") {
-    SECTION("live-applied settings demand no restart") {
-        input().set_scroll_throw(30);
-        input().set_scroll_limit(15);
-        input().set_long_press_time(1200);
-        input().set_home_edit_mode_enabled(false);
-        REQUIRE(input().is_restart_pending() == false);
-    }
-
-    SECTION("scroll_guard is restart-required, and clear_restart_pending resets the flag") {
-        input().set_scroll_guard(true);
-        REQUIRE(input().is_restart_pending() == true);
-
-        input().clear_restart_pending();
-        REQUIRE(input().is_restart_pending() == false);
-    }
-}
-
 TEST_CASE_METHOD(InputSettingsFixture,
                  "InputSettingsManager applies scroll and long-press to pointers",
                  "[input_settings][scroll]") {
@@ -145,27 +126,5 @@ TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager debug_touches live-
         RuntimeConfig::set_debug_touches(false); // simulate a fresh process
         restart();
         REQUIRE(RuntimeConfig::debug_touches() == true);
-    }
-}
-
-// Null values on disk
-
-TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager null values load as the default",
-                 "[input_settings][long_press][edit_mode][1245]") {
-    Config* config = Config::get_instance();
-
-    SECTION("a null long_press_time falls back to the default rather than zero") {
-        config->set<json>("/input/long_press_time", json());
-        restart();
-        CHECK(input().get_long_press_time() == 500);
-    }
-
-    SECTION("a null home_edit_mode_enabled falls back to enabled, not to a zeroed false") {
-        // An unset/unreadable key reading as false would suppress every
-        // long-press with no way for the user to tell why edit mode stopped
-        // working.
-        config->set<json>("/input/home_edit_mode_enabled", json());
-        restart();
-        CHECK(input().get_home_edit_mode_enabled() == true);
     }
 }

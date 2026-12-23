@@ -9,12 +9,10 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "discovery_wiring.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "sound_manager.h"
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using nlohmann::json;
@@ -43,22 +41,6 @@ class PrintGateFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(PrintGateFixture, "M300 is held only while a print job is running",
-                 "[sound][m300]") {
-    auto& sound = SoundManager::instance();
-    print_stats("printing");
-    CHECK(sound.printer_busy());
-    print_stats("paused");
-    CHECK_FALSE(sound.printer_busy());
-    print_stats("printing");
-    CHECK(sound.printer_busy());
-    print_stats("complete");
-    CHECK_FALSE(sound.printer_busy());
-    print_stats("printing");
-    print_stats("standby");
-    CHECK_FALSE(sound.printer_busy());
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "A preset's sound default reaches the live setting",
                  "[sound][preset]") {

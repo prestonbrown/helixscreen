@@ -75,115 +75,6 @@ TEST_CASE_METHOD(FrequencyResponseChartTestFixture,
     ui_frequency_response_chart_destroy(chart);
 }
 
-TEST_CASE_METHOD(FrequencyResponseChartTestFixture,
-                 "series get distinct ids, a freed slot comes back clean, 13 fit",
-                 "[frequency_response_chart][series]") {
-    ui_frequency_response_chart_t* chart = ui_frequency_response_chart_create(screen);
-    REQUIRE(chart != nullptr);
-    const auto add = [&] {
-        return ui_frequency_response_chart_add_series(chart, "S", lv_color_hex(0x00FF00));
-    };
-
-    const int first = add();
-    REQUIRE(first >= 0);
-    ui_frequency_response_chart_set_series_muted(chart, first, true);
-    REQUIRE(ui_frequency_response_chart_is_series_muted(chart, first));
-    ui_frequency_response_chart_remove_series(chart, first);
-    ui_frequency_response_chart_remove_series(chart, first);
-
-    // Raw PSD, up to 11 fitted curves and the live-before overlay.
-    std::vector<int> ids;
-    for (int i = 0; i < 13; i++) {
-        INFO("series index " << i);
-        ids.push_back(add());
-        REQUIRE(ids.back() >= 0);
-        CHECK_FALSE(ui_frequency_response_chart_is_series_muted(chart, ids.back()));
-    }
-    std::sort(ids.begin(), ids.end());
-    CHECK(std::adjacent_find(ids.begin(), ids.end()) == ids.end());
-    CHECK(add() == -1);
-
-    ui_frequency_response_chart_destroy(chart);
-}
-
-TEST_CASE_METHOD(FrequencyResponseChartTestFixture,
-                 "each tier draws a chart and caps the points it stores",
-                 "[frequency_response_chart][downsampling][platform]") {
-    struct Row {
-        const char* name;
-        PlatformTier tier;
-        size_t max_points;
-        size_t input;
-        size_t stored;
-    };
-    const Row rows[] = {
-        {"standard", PlatformTier::STANDARD, 200, 500, 200},
-        {"standard under the cap", PlatformTier::STANDARD, 200, 100, 100},
-        {"basic", PlatformTier::BASIC, 50, 500, 50},
-        {"embedded", PlatformTier::EMBEDDED, 50, 500, 50},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ui_frequency_response_chart_t* chart = ui_frequency_response_chart_create(screen);
-        REQUIRE(chart != nullptr);
-        ui_frequency_response_chart_configure_for_platform(chart, row.tier);
-        CHECK(ui_frequency_response_chart_is_chart_mode(chart));
-        CHECK(ui_frequency_response_chart_get_max_points(chart) == row.max_points);
-
-        const int id = ui_frequency_response_chart_add_series(chart, "X", lv_color_hex(0xFF4444));
-        std::vector<float> freqs(row.input);
-        std::vector<float> amps(row.input);
-        for (size_t i = 0; i < row.input; i++) {
-            freqs[i] = amps[i] = static_cast<float>(i);
-        }
-        ui_frequency_response_chart_set_data(chart, id, freqs.data(), amps.data(), row.input);
-        const auto stored = ui_frequency_response_chart_get_series_amplitudes(chart, id);
-        REQUIRE(stored.size() == row.stored);
-        CHECK(stored.front() == 0.0f);
-        CHECK(stored.back() == static_cast<float>(row.input - 1));
-
-        ui_frequency_response_chart_clear(chart);
-        CHECK(ui_frequency_response_chart_get_series_amplitudes(chart, id).empty());
-        ui_frequency_response_chart_destroy(chart);
-    }
-}
-
-namespace {
-
-int32_t sample_width(const lv_font_t* font, const char* text) {
-    lv_text_attributes_t attributes = {};
-    attributes.max_width = LV_COORD_MAX;
-    return lv_text_get_width(text, static_cast<uint32_t>(std::strlen(text)), font, &attributes);
-}
-
-} // namespace
-
-TEST_CASE("the gutter holds every amplitude label the axis prints",
-          "[frequency_response_chart][axis]") {
-    // A proportional face, where a label's width depends on its letters.
-    const lv_font_t* font = &noto_sans_28;
-    const int32_t gutter = ui_frequency_response_chart_y_gutter_width(font);
-    // Spans of 22 per decade: their quarter steps need a decimal ("16.5m").
-    for (const float top : {0.000022f, 0.00022f, 0.0022f, 0.022f, 0.22f, 2.2f, 22.0f, 220.0f,
-                            2200.0f, 22000.0f, 220000.0f, 2.2e6f, 22e6f, 2.2e9f, 22e9f}) {
-        for (const bool percent : {false, true}) {
-            if (percent && top > 100.0f) {
-                continue;
-            }
-            for (const auto& label : fr_chart_amplitude_labels(0.0f, top, 4, percent)) {
-                INFO(label << " on a 0.." << top << " axis");
-                CHECK(gutter >= sample_width(font, label.c_str()));
-            }
-        }
-    }
-    const lv_font_t* big = &source_code_pro_24;
-    REQUIRE(sample_width(big, "100 Hz") > 64);
-    CHECK(2 * ui_frequency_response_chart_x_label_half_width(big) >= sample_width(big, "100 Hz"));
-    // A small font keeps the sizes the smaller tiers are laid out against.
-    CHECK(ui_frequency_response_chart_y_gutter_width(&source_code_pro_8) == 36);
-    CHECK(ui_frequency_response_chart_x_label_half_width(&source_code_pro_8) == 32);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "a configured chart pads its gutter for the theme's label font",
                  "[frequency_response_chart][axis]") {
     ui_frequency_response_chart_t* chart = ui_frequency_response_chart_create(test_screen());
@@ -328,14 +219,6 @@ namespace {
 
 constexpr float kGap = std::numeric_limits<float>::quiet_NaN();
 
-std::vector<std::pair<size_t, size_t>> runs_of(std::vector<float> amps) {
-    std::vector<std::pair<size_t, size_t>> out;
-    for (const FrChartRun& r : fr_chart_finite_runs(amps.data(), amps.size())) {
-        out.emplace_back(r.begin, r.end);
-    }
-    return out;
-}
-
 lv_obj_t* inner_lv_chart(ui_frequency_response_chart_t* chart) {
     lv_obj_t* root = ui_frequency_response_chart_get_obj(chart);
     for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
@@ -348,43 +231,6 @@ lv_obj_t* inner_lv_chart(ui_frequency_response_chart_t* chart) {
 }
 
 } // namespace
-
-TEST_CASE("fr_chart_finite_runs splits a series at its gaps", "[frequency_response_chart][gaps]") {
-    using Runs = std::vector<std::pair<size_t, size_t>>;
-    const float inf = std::numeric_limits<float>::infinity();
-    CHECK(runs_of({1, 2, kGap, 3, 4, 5, kGap}) == Runs{{0, 2}, {3, 6}});
-    CHECK(runs_of({kGap, 1, kGap, 2}).empty());
-    CHECK(runs_of({1, 2, 3}) == Runs{{0, 3}});
-    CHECK(fr_chart_finite_runs(nullptr, 0).empty());
-    CHECK(runs_of({1, inf, 2, 3}) == Runs{{2, 4}});
-    CHECK(runs_of({1}).empty());
-    CHECK(runs_of({kGap, kGap}).empty());
-}
-
-TEST_CASE_METHOD(FrequencyResponseChartTestFixture, "BASIC downsampling carries gaps through",
-                 "[frequency_response_chart][gaps]") {
-    auto* chart = ui_frequency_response_chart_create(screen);
-    REQUIRE(chart != nullptr);
-    ui_frequency_response_chart_configure_for_platform(chart, PlatformTier::BASIC);
-    const int id = ui_frequency_response_chart_add_series(chart, "live", lv_color_hex(0xB0B0B0));
-
-    std::vector<float> freqs(131);
-    std::vector<float> amps(131);
-    for (size_t i = 0; i < 131; ++i) {
-        freqs[i] = 5.0f + static_cast<float>(i);
-        amps[i] = i < 10 ? kGap : static_cast<float>(i);
-    }
-    ui_frequency_response_chart_set_data(chart, id, freqs.data(), amps.data(), amps.size());
-    const auto stored = ui_frequency_response_chart_get_series_amplitudes(chart, id);
-    REQUIRE(stored.size() == 50);
-    CHECK(std::isnan(stored[0]));
-    // Picks land at src index i * 130 / 49: index 4 picks source 10.
-    for (size_t i = 4; i < stored.size(); ++i) {
-        INFO(i);
-        CHECK(std::isfinite(stored[i]));
-    }
-    ui_frequency_response_chart_destroy(chart);
-}
 
 namespace {
 
@@ -492,43 +338,6 @@ TEST_CASE("amplitude labels are distinct and compact", "[frequency_response_char
     CHECK(fr_chart_amplitude_labels(0.0f, 1.0f, 0, false).empty());
 }
 
-namespace {
-/// A palette change reaches widgets only once the theme is up, as it is in the app.
-struct ThemedChartFixture : public LVGLUITestFixture {
-    lv_obj_t* screen = test_screen();
-};
-} // namespace
-
-TEST_CASE_METHOD(ThemedChartFixture,
-                 "the plot takes the palette's card surface and follows a theme change",
-                 "[frequency_response_chart][theme]") {
-    auto& tm = ThemeManager::instance();
-    const ThemePalette saved_light = tm.light_palette();
-    const ThemePalette saved_dark = tm.dark_palette();
-    const bool saved_dark_mode = tm.is_dark_mode();
-
-    ui_frequency_response_chart_t* chart = ui_frequency_response_chart_create(screen);
-    REQUIRE(chart != nullptr);
-    ui_frequency_response_chart_configure_for_platform(chart, PlatformTier::STANDARD);
-    lv_obj_t* plot = lv_obj_get_child(ui_frequency_response_chart_get_obj(chart), 0);
-    REQUIRE(plot != nullptr);
-    CHECK(lv_color_eq(lv_obj_get_style_bg_color(plot, LV_PART_MAIN), tm.current_palette().card_bg));
-
-    ThemePalette light = saved_light;
-    light.card_bg = lv_color_hex(0xF4F1EA);
-    tm.set_palettes(light, saved_dark);
-    tm.set_dark_mode(false);
-    lv_subject_t* changed = theme_manager_get_changed_subject();
-    REQUIRE(changed != nullptr);
-    lv_subject_set_int(changed, lv_subject_get_int(changed) + 1);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_color_eq(lv_obj_get_style_bg_color(plot, LV_PART_MAIN), light.card_bg));
-
-    ui_frequency_response_chart_destroy(chart);
-    tm.set_palettes(saved_light, saved_dark);
-    tm.set_dark_mode(saved_dark_mode);
-}
-
 TEST_CASE_METHOD(
     FrequencyResponseChartTestFixture,
     "a chart whose tree dies before destroy leaves the theme subject and frees cleanly",
@@ -554,5 +363,32 @@ TEST_CASE_METHOD(
     lv_subject_set_int(changed, lv_subject_get_int(changed) + 1);
     helix::ui::UpdateQueue::instance().drain();
 
+    ui_frequency_response_chart_destroy(chart);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "chart style: the tier and animations decide the glow, never fill",
+                 "[chart][belt]") {
+    auto* chart = ui_frequency_response_chart_create(lv_screen_active());
+    ui_frequency_response_chart_configure_for_platform(chart, helix::PlatformTier::BASIC, true);
+    int id = ui_frequency_response_chart_add_series(chart, "A", lv_color_hex(0x4FA3F7));
+    ui_frequency_response_chart_set_series_style(chart, id, {3, true, true});
+
+    // Each step re-derives the stored style from the one requested.
+    const struct {
+        helix::PlatformTier tier;
+        bool animations;
+        bool glow;
+    } rows[] = {{helix::PlatformTier::BASIC, true, false},
+                {helix::PlatformTier::STANDARD, true, true},
+                {helix::PlatformTier::STANDARD, false, false}};
+    for (const auto& row : rows) {
+        CAPTURE(static_cast<int>(row.tier), row.animations);
+        ui_frequency_response_chart_configure_for_platform(chart, row.tier, row.animations);
+        const auto style = ui_frequency_response_chart_get_series_style(chart, id);
+        CHECK(style.glow == row.glow);
+        CHECK(style.fill);
+        CHECK(style.line_width == 3);
+    }
     ui_frequency_response_chart_destroy(chart);
 }

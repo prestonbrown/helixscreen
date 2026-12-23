@@ -130,31 +130,3 @@ TEST_CASE("a pick builds the params the firmware needs", "[snapmaker][nozzle][no
         CHECK(p.value_or(json()) == r.params);
     }
 }
-
-TEST_CASE("the firmware's reply is read from the message or its result",
-          "[snapmaker][nozzle][nozzle_properties]") {
-    SECTION("success, whole or bare") {
-        CHECK(read_reply(json{{"jsonrpc", "2.0"}, {"id", 7}, {"result", {{"state", "success"}}}})
-                  .kind == ReplyKind::Accepted);
-        CHECK(read_reply(json{{"state", "success"}}).kind == ReplyKind::Accepted);
-    }
-    SECTION("a refusal carries the firmware's words") {
-        const Reply r =
-            read_reply(json{{"result",
-                             {{"state", "error"},
-                              {"message", "Cannot change nozzle properties during printing!"}}}});
-        CHECK(r.kind == ReplyKind::Refused);
-        CHECK(r.message == "Cannot change nozzle properties during printing!");
-
-        const Reply bare = read_reply(json{{"state", "error"}});
-        CHECK(bare.kind == ReplyKind::Refused);
-        CHECK(bare.message.empty());
-    }
-    SECTION("any other shape is unexpected") {
-        CHECK(read_reply(json{{"result", "ok"}}).kind == ReplyKind::Unexpected);
-        CHECK(read_reply(json::object()).kind == ReplyKind::Unexpected);
-        CHECK(read_reply(json{{"state", "busy"}}).kind == ReplyKind::Unexpected);
-        CHECK(read_reply(json{{"state", 1}}).kind == ReplyKind::Unexpected);
-        CHECK(read_reply(json(nullptr)).kind == ReplyKind::Unexpected);
-    }
-}

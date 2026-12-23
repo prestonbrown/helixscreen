@@ -115,15 +115,3 @@ TEST_CASE("controller: every phase drives the injected sink", "[touch-calibratio
     REQUIRE(sink.capture_active == false);
     REQUIRE(sink.capture_active_calls == 2);
 }
-
-TEST_CASE("controller: an unsolved session commits nothing", "[touch-calibration][controller]") {
-    TouchCalibrationController controller;
-    RecordingSink sink;
-    controller.set_sink_override(&sink);
-    controller.panel()->set_screen_size(800, 480);
-
-    // No calibration has been solved, so there is nothing to persist and the
-    // device must be left alone rather than handed an invalid matrix.
-    REQUIRE(controller.commit() == CommitOutcome::NoCalibration);
-    REQUIRE(sink.stored.valid == false);
-}

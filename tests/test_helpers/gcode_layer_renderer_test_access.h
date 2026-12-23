@@ -81,17 +81,6 @@ class GCodeLayerRendererTestAccess {
         return renderer.ghost_buf_;
     }
 
-    /// One ARGB word of the finished ghost, or 0 outside it / with none built.
-    static uint32_t ghost_pixel(const GCodeLayerRenderer& renderer, int x, int y) {
-        const uint8_t* px = ghost_pixels(renderer);
-        if (!px || x < 0 || y < 0 || x >= ghost_width(renderer) || y >= ghost_height(renderer)) {
-            return 0;
-        }
-        uint32_t word;
-        std::memcpy(&word, px + static_cast<size_t>(y) * ghost_stride(renderer) + x * 4u, 4);
-        return word;
-    }
-
     /// The per-tool palette every draw path resolves segment colors through.
     /// Private for that reason; a test asking "which color is tool N wearing
     /// now" - after a slicer palette, after AMS overrides, after a retraction -
@@ -139,12 +128,6 @@ class GCodeLayerRendererTestAccess {
         renderer.layers_per_frame_ = layers;
     }
 
-    /// Hand the solid-cache batch box a clock of the test's own.
-    static void set_batch_clock(GCodeLayerRenderer& renderer,
-                                GCodeLayerRenderer::BatchClock clock) {
-        renderer.batch_clock_ = clock;
-    }
-
     /// Stop the solid-cache batch box's clock, so a batch runs every layer it
     /// is given however long the host takes to draw them.
     static void freeze_batch_clock(GCodeLayerRenderer& renderer) {
@@ -154,10 +137,6 @@ class GCodeLayerRendererTestAccess {
     /// The layer a batch stopped inside, or -1 when every drawn layer is whole.
     static int partial_layer(const GCodeLayerRenderer& renderer) {
         return renderer.partial_layer_.layer;
-    }
-
-    static constexpr size_t segments_per_clock_check() {
-        return GCodeLayerRenderer::kSegmentsPerClockCheck;
     }
 
     /// Advance the batch box's clock @p StepMs on every read, so where a batch

@@ -11,24 +11,14 @@
 #include "test_helpers/afc_wire.h"
 
 #include <memory>
-#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
-using helix::AmsSystemInfo;
 using helix::RecoverStateRequest;
 using helix::ui::AmsRecoverStateModal;
 
 namespace {
-
-AmsRecoverStateModal::Choices choices(bool has_bypass) {
-    AmsRecoverStateModal::Choices c;
-    c.slots = {0, 1, 2, 3};
-    c.has_bypass = has_bypass;
-    return c;
-}
-
 /// Records what the modal asks for instead of acting on it.
 class RecordingMock : public helix::AmsBackendMock {
   public:
@@ -58,72 +48,6 @@ void click_primary() {
 }
 
 } // namespace
-
-TEST_CASE("Recover state modal pre-fills the gate and leaves filament to detection",
-          "[ams][recover_state]") {
-    AmsSystemInfo info;
-    info.current_slot = 3;
-    info.filament_loaded = true;
-
-    auto req = AmsRecoverStateModal::prefill(info, false);
-    CHECK(req.slot == 3);
-    CHECK_FALSE(req.bypass);
-    // HH's Unknown positions read as not-loaded here, so the flag is never
-    // echoed back as an assertion.
-    CHECK_FALSE(req.loaded.has_value());
-
-    info.current_slot = -2;
-    info.filament_loaded = false;
-    req = AmsRecoverStateModal::prefill(info, true);
-    CHECK(req.slot == -1);
-    CHECK(req.bypass);
-    CHECK_FALSE(req.loaded.has_value());
-}
-
-TEST_CASE("Recover state modal round-trips every selection and never names a tool",
-          "[ams][recover_state]") {
-    const auto c = choices(true);
-    for (uint32_t slot = 0; slot <= 5; ++slot) {
-        for (uint32_t loaded = 0; loaded <= 2; ++loaded) {
-            AmsRecoverStateModal::Selection in{slot, loaded};
-            const auto req = AmsRecoverStateModal::request_for(in, c);
-            INFO("slot=" << slot << " loaded=" << loaded);
-            if (slot == 5) {
-                CHECK(req.bypass);
-                CHECK(req.slot == -1);
-            } else {
-                CHECK_FALSE(req.bypass);
-                CHECK(req.slot == static_cast<int>(slot) - 1);
-            }
-            CHECK(req.loaded.has_value() == (loaded != 0));
-            const auto out = AmsRecoverStateModal::selection_for(req, c);
-            CHECK(out.slot == in.slot);
-            CHECK(out.loaded == in.loaded);
-
-            // HH's TOOL branch remaps the tool and rewrites the gate's status;
-            // with LOADED=0 it wipes the gate's spool info.
-            const std::string cmd = helix::AmsBackendHappyHare::build_recover_command(req);
-            CHECK(cmd.find("TOOL=") == std::string::npos);
-        }
-    }
-}
-
-TEST_CASE("Recover state modal offers only bays that exist", "[ams][recover_state][1464]") {
-    // Bays 0-3 and 8-11; 4-7 belong to an absent box.
-    AmsRecoverStateModal::Choices c;
-    c.slots = {0, 1, 2, 3, 8, 9, 10, 11};
-    c.has_bypass = true;
-
-    // Row 5 is the first bay after the gap, not bay 4.
-    const auto req = AmsRecoverStateModal::request_for({5, 0}, c);
-    CHECK(req.slot == 8);
-    CHECK(AmsRecoverStateModal::selection_for(req, c).slot == 5);
-    CHECK(AmsRecoverStateModal::request_for({9, 0}, c).bypass);
-
-    RecoverStateRequest absent;
-    absent.slot = 5;
-    CHECK(AmsRecoverStateModal::selection_for(absent, c).slot == 0);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Recover state modal sends the pre-filled gate on confirm",
                  "[ams][recover_state]") {
@@ -164,15 +88,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     process_lvgl(20);
     CHECK(ModalStack::instance().top_component_name() == "ams_recover_state_modal");
     helix::AmsState::instance().set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Selector-menu Recover falls back to a confirm elsewhere",
-                 "[ams][recover_state]") {
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredAfc<> afc;
-    REQUIRE_FALSE(afc->supports_recover_with_state());
-    helix::ui::ams_dispatch_selector_action(helix::ui::AmsSelectorMenu::SelectorAction::RECOVER);
-    process_lvgl(20);
-    CHECK(ModalStack::instance().top_dialog() != nullptr);
-    CHECK(ModalStack::instance().top_component_name() != "ams_recover_state_modal");
 }

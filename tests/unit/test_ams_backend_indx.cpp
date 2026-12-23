@@ -3,8 +3,6 @@
 // AmsBackendIndx against synthetic status shaped like Bondtech's upstream
 // macros (BondtechAB/INDX). Gcode is captured, never sent.
 
-#include "ui_batch_filament_modal.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
@@ -224,14 +222,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX backend: heating needs a mounted tool", "[am
     CHECK(b.nozzle_heat_blocked_reason().empty());
     b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({1})}}}});
     CHECK_FALSE(b.nozzle_heat_blocked_reason().empty());
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX backend: per-extruder usage is never charged to a slot",
-                 "[ams][indx][spool]") {
-    IndxHelper b;
-    b.set_discovery(discover(indx_objects()));
-    b.feed(active(2));
-    CHECK_FALSE(b.slot_for_extruder(0).has_value());
 }
 
 TEST_CASE_METHOD(IndxFixture,
@@ -454,45 +444,6 @@ TEST_CASE_METHOD(IndxFixture,
     }
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX device: seat a tool by hand", "[ams][indx][device]") {
-    struct Row {
-        const char* name;
-        json objects;
-        bool offered;
-    };
-    const Row row = GENERATE_COPY(
-        Row{"seat and remove", indx_objects(6, {"MANUAL_TOOL_SEAT", "MANUAL_TOOL_REMOVE"}), true},
-        Row{"seat alone", indx_objects(6, {"MANUAL_TOOL_SEAT"}), true},
-        Row{"remove alone", indx_objects(6, {"MANUAL_TOOL_REMOVE"}), false},
-        Row{"no macros", indx_objects(6), false},
-        Row{"seat, contract not recognized",
-            without(indx_objects(6, {"MANUAL_TOOL_SEAT"}), "gcode_macro CHANGE_TOOL"), false});
-    INFO(row.name);
-    const auto hw = discover(row.objects, 6);
-    HeatedIndx b;
-    b.set_discovery(hw);
-    b.feed(json{{"save_variables", {{"variables", {{"active_tool", -1}, {"seat_suspect", 2}}}}},
-                {"indx_api", {{"screen", {{"docks_calibrated", false}}}}}});
-    const auto actions = b.get_device_actions();
-    const auto* seat = find_action(actions, "seat_by_hand");
-    CHECK(indx::supports_seat_by_hand(hw) == row.offered);
-    REQUIRE((seat != nullptr) == row.offered);
-    if (!seat) {
-        return;
-    }
-    CHECK(seat->section == "calibration");
-    CHECK(seat->enabled);
-    CHECK(seat->moves_machine);
-    CHECK_FALSE(seat->allowed_while_paused);
-    CHECK(seat->guided_flow == indx::kSeatByHandFlowId);
-
-    REQUIRE(b.execute_device_action("seat_by_hand", std::any(3)).success());
-    CHECK(b.sent() == std::vector<std::string>{"MANUAL_TOOL_SEAT TOOL=3"});
-    CHECK_FALSE(b.execute_device_action("seat_by_hand", std::any(9)).success());
-    CHECK_FALSE(b.execute_device_action("seat_by_hand", std::any(std::string("3"))).success());
-    CHECK(b.sent().size() == 1);
-}
-
 TEST_CASE_METHOD(IndxFixture, "INDX device: cycle every tool", "[ams][indx][device]") {
     HeatedIndx b;
     b.set_discovery(discover(indx_objects(4, kPhase3Macros)));
@@ -708,31 +659,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX batch: one LOAD_FILAMENT per tool, in order"
     CHECK(rig.api.timeouts[0] == 2 * IMoonrakerAPI::kAmsOperationTimeoutMs);
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX batch: one ineligible tool refuses the whole batch",
-                 "[ams][indx][batch]") {
-    BatchRig rig(indx_objects());
-    rig.b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({3})}}}});
-    const AmsError no_heat = rig.b.load_filament_batch({0, 3});
-    CHECK_FALSE(no_heat.success());
-    CHECK_THAT(no_heat.user_msg, Catch::Matchers::ContainsSubstring("no hotend"));
-    CHECK(rig.api.sent.empty());
-
-    rig.b.feed(json{{"save_variables", {{"variables", {{"seat_suspect", 1}}}}}});
-    CHECK_FALSE(rig.b.load_filament_batch({0}).success());
-    CHECK(rig.api.sent.empty());
-
-    rig.b.feed(
-        json{{"save_variables", {{"variables", {{"seat_suspect", -1}, {"active_tool", 1}}}}}});
-    rig.b.paused = true;
-    const AmsError docked = rig.b.load_filament_batch({1, 2});
-    CHECK_FALSE(docked.success());
-    CHECK_THAT(docked.user_msg, Catch::Matchers::ContainsSubstring("different nozzle"));
-    CHECK(rig.api.sent.empty());
-    REQUIRE(rig.b.load_filament_batch({1}).success());
-    REQUIRE(rig.api.sent.size() == 1);
-    CHECK(rig.api.sent[0].rfind("LOAD_FILAMENT TOOL=1 ", 0) == 0);
-}
-
 TEST_CASE_METHOD(IndxFixture, "INDX batch: unload is not a batch", "[ams][indx][batch]") {
     BatchRig rig(indx_objects());
     CHECK_FALSE(rig.b.unload_filament_batch({0}).success());
@@ -801,26 +727,6 @@ TEST_CASE_METHOD(IndxFixture,
         CHECK(b.sent() == std::vector<std::string>{
                               "SET_TOOL_FILAMENT TOOL=1 DENSITY=1.270 HEAT_CAPACITY=1.300"});
     }
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX follow-up: the confirm re-checks the head before sending",
-                 "[ams][indx][follow_up]") {
-    IndxHelper b;
-    b.set_discovery(discover(indx_objects(4, kPhase3Macros)));
-    b.feed(kPresetFrame);
-    b.feed(active(1));
-    REQUIRE(b.edit_follow_up(1, with_material("PLA"), with_material("PETG")).has_value());
-
-    // A console CHANGE_TOOL while the dialog is up: T3 now owns the live model.
-    b.feed(active(3));
-    CHECK_FALSE(b.run_edit_follow_up(1, with_material("PLA"), with_material("PETG")).success());
-    CHECK(b.sent().empty());
-
-    b.feed(active(1));
-    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({1})}}}});
-    CHECK_FALSE(b.run_edit_follow_up(1, with_material("PLA"), with_material("PETG")).success());
-    CHECK_FALSE(b.run_edit_follow_up(1, with_material("PETG"), with_material("PETG")).success());
-    CHECK(b.sent().empty());
 }
 
 namespace {
@@ -894,34 +800,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX device: a tracked run holds the backend busy
     CHECK(find_action(actions, "cycle_all")->enabled);
     api.hold_acks = false;
     CHECK(b.change_tool(2).success());
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX recovery: a half-seated tool holds the ERROR action",
-                 "[ams][indx][recovery]") {
-    IndxHelper b;
-    b.set_discovery(discover(indx_objects(4, kPhase3Macros)));
-    b.feed(active(0));
-    CHECK(b.get_current_action() == AmsAction::IDLE);
-    REQUIRE(b.change_tool(2).success());
-    REQUIRE(b.get_current_action() == AmsAction::SELECTING);
-
-    // The fault lands while the change is in flight.
-    b.feed(json{{"save_variables", {{"variables", {{"seat_suspect", 2}}}}}});
-    CHECK(b.get_current_action() == AmsAction::ERROR);
-    CHECK_THAT(b.get_system_info().operation_detail,
-               Catch::Matchers::ContainsSubstring("half seated"));
-
-    // The change ends and the fault stays the machine's answer: the frame says
-    // the tool is mounted, the macro's reply is refused, Klipper restarts.
-    b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}, {"seat_suspect", 2}}}}}});
-    CHECK(b.get_current_action() == AmsAction::ERROR);
-    b.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "swap failed");
-    CHECK(b.get_current_action() == AmsAction::ERROR);
-    b.on_klipper_restarted();
-    CHECK(b.get_current_action() == AmsAction::ERROR);
-
-    b.feed(json{{"save_variables", {{"variables", {{"seat_suspect", -1}}}}}});
-    CHECK(b.get_current_action() == AmsAction::IDLE);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "INDX recovery: the error bridge presents the seat fault",

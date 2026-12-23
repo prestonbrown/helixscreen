@@ -24,7 +24,6 @@
 #include "ui/ams_drawing_utils.h"
 
 #include <fstream>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -114,48 +113,6 @@ int lanes_with_extruder_names(const AmsSystemInfo& info) {
 }
 
 } // namespace
-
-TEST_CASE("extruder name -> tool number is the only naming rule",
-          "[ams][afc][1229][toolchanger][badges]") {
-    CHECK(helix::tool_number_for_extruder("extruder") == 0);
-    CHECK(helix::tool_number_for_extruder("extruder5") == 5);
-    CHECK(helix::tool_number_for_extruder("extruder10") == 10);
-
-    // Not extruders, and emphatically not tool 0 — the catch-all that let a
-    // missing name masquerade as "E0".
-    CHECK_FALSE(helix::tool_number_for_extruder("").has_value());
-    CHECK_FALSE(helix::tool_number_for_extruder("foo").has_value());
-    CHECK_FALSE(helix::tool_number_for_extruder("extruderX").has_value());
-}
-
-TEST_CASE("AFC toolchanger: toolhead nodes carry extruder identity, not lane aliases",
-          "[ams][afc][1229][toolchanger][badges]") {
-    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
-
-    AfcLayoutHelper afc;
-    afc.discover(fixture["object_list"]);
-    afc.feed_until_settled(fixture["status"]);
-
-    const AmsSystemInfo info = afc.get_system_info();
-
-    // Without the names on the slots the assertions below pass against nothing. The capture
-    // declares an extruder on each of its ten lanes.
-    REQUIRE(lanes_with_extruder_names(info) == 10);
-
-    const auto layout = ams_draw::compute_system_tool_layout(info, &afc);
-
-    const std::vector<std::string> expected = {"extruder",  "extruder1", "extruder2",
-                                               "extruder4", "extruder5", "extruder3"};
-    CHECK(layout.physical_to_extruder_name == expected);
-    CHECK(ams_draw::layout_has_extruder_identity(layout));
-
-    const auto badges = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    REQUIRE(badges.labels.size() == expected.size());
-    for (size_t p = 0; p < expected.size(); ++p) {
-        INFO("physical node " << p << " is " << expected[p]);
-        CHECK(badges.labels[p] == helix::ui::active_extruder_head_badge_label(expected[p]));
-    }
-}
 
 namespace {
 

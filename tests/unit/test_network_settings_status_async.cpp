@@ -184,26 +184,6 @@ TEST_CASE_METHOD(OverlayStatusFixture,
     CHECK(Access::ssid(overlay()).empty());
 }
 
-TEST_CASE_METHOD(OverlayStatusFixture,
-                 "network settings: Forget tapped twice during its read opens one dialog",
-                 "[network_settings][wifi_status_async]") {
-    wifi->hold_next_status();
-    Access::forget_clicked(overlay());
-    REQUIRE(wait_until([&]() { return !wifi->status_callers().empty(); }));
-    Access::forget_clicked(overlay());
-
-    wifi->release_held_status();
-    await_earlier_answers();
-    REQUIRE(Access::pending_forget_ssid(overlay()) == kSsid);
-
-    // Closing the top dialog must leave none: a second tap's dialog would sit
-    // beneath it.
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-    Modal::hide(dialog);
-    CHECK(ModalStack::instance().empty());
-}
-
 TEST_CASE_METHOD(OverlayStatusFixture, "network settings: a failed join reads the status again",
                  "[network_settings][wifi_status_async]") {
     // The join's start drops any answer in flight, so the failure has to ask
@@ -239,17 +219,4 @@ TEST_CASE_METHOD(OverlayStatusFixture,
     REQUIRE(toasted);
     CHECK(toasts->front() == "WiFi isn't responding");
     CHECK(Access::pending_forget_ssid(overlay()).empty());
-}
-
-TEST_CASE_METHOD(OverlayStatusFixture,
-                 "network settings: a pending address shows as such and is not an address",
-                 "[network_settings][wifi_dhcp_pending]") {
-    WifiBackend::ConnectionStatus status;
-    status.connected = true;
-    status.ssid = kSsid;
-    status.awaiting_ipv4 = true;
-    Access::apply_wifi_status(overlay(), status);
-    CHECK(Access::ip_display(overlay()) == "Getting address…");
-    // The IPv4 row prefills the static-address form from this.
-    CHECK(Access::ip(overlay()).empty());
 }

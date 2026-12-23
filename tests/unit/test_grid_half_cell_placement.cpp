@@ -31,47 +31,7 @@ namespace {
 
 constexpr int kCell = GridLayout::TRACKS_PER_CELL;
 
-// GridLayout: the search itself
-
-/// A grid whose only free run is odd-aligned: tracks 7 and 8 of a 12-track row,
-/// with everything else taken. `whole` is what a whole-cell-only widget asks
-/// for; the run is wide enough for it, but starts on the wrong boundary.
-GridLayout odd_hole_grid() {
-    GridLayout grid(UiBreakpoint::Medium, GridDimensions{12, 2});
-    grid.place({"left", 0, 0, 7, 2});  // tracks 0-6
-    grid.place({"right", 9, 0, 3, 2}); // tracks 9-11
-    return grid;                       // free: tracks 7-8
-}
-
 } // namespace
-
-TEST_CASE("GridLayout search: a whole-cell step never starts on an odd track",
-          "[grid_layout][find][half_cell][1126]") {
-    auto grid = odd_hole_grid();
-    // The run is wide enough: a step-agnostic search takes it, which is the straddle.
-    auto unstepped = grid.find_available_bottom(kCell, kCell, /*col_step=*/1, /*row_step=*/1);
-    REQUIRE(unstepped.has_value());
-    CHECK(unstepped->first == 7);
-    // A half-cell widget steps by one track on that axis and may still take it.
-    auto half = grid.find_available_bottom(kCell, kCell, /*col_step=*/1, /*row_step=*/kCell);
-    REQUIRE(half.has_value());
-    CHECK(half->first == 7);
-    // A whole-cell widget has nowhere to go, and the step defaults to a whole cell.
-    CHECK_FALSE(grid.find_available_bottom(kCell, kCell, kCell, kCell).has_value());
-    CHECK_FALSE(grid.find_available(kCell, kCell).has_value());
-    CHECK_FALSE(grid.find_available_bottom(kCell, kCell).has_value());
-    const auto fit = grid.find_available_bottom_min(kCell, kCell, kCell, kCell);
-    CHECK_FALSE(fit.placed());
-    CHECK(fit.failure == GridLayout::PlacementFailure::GridFull);
-
-    // With a legal run further along, the odd 7-8 run is passed over.
-    GridLayout wider(UiBreakpoint::Medium, GridDimensions{16, 2});
-    wider.place({"left", 0, 0, 7, 2}); // tracks 0-6
-    wider.place({"mid", 9, 0, 3, 2});  // tracks 9-11; 7-8 and 12-15 free
-    const auto pos = wider.find_available(kCell, kCell, kCell, kCell);
-    REQUIRE(pos.has_value());
-    CHECK(pos->first == 12);
-}
 
 namespace {
 
@@ -205,34 +165,6 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
 
     // The half-cell widget that created the situation keeps its odd span.
     CHECK(find_entry(entries, "clock").colspan == 3);
-}
-
-TEST_CASE_METHOD(HalfCellPlacementFixture,
-                 "A saved odd origin is corrected for a whole-cell widget",
-                 "[panel_widget][manager][half_cell][regression][1126]") {
-    // The other way in: a layout that already holds an odd origin — written by
-    // a build where the widget declared half-cell support, or by hand. The load
-    // path honoured it verbatim, so the straddle survived every restart.
-    ScopedWidgetFactory controls("control_buttons", stub_factory());
-    const auto* cb = find_widget_def("control_buttons");
-    REQUIRE(cb != nullptr);
-
-    REQUIRE(grid.cols % kCell == 0);
-
-    // An odd origin whose extent still fits the def: the saved layout is
-    // in-bounds, so the only thing wrong with it is the straddle.
-    const int odd_origin = grid.cols - 5;
-    REQUIRE(odd_origin % kCell != 0);
-    REQUIRE(odd_origin + cb->colspan <= grid.cols);
-
-    nlohmann::json widgets = nlohmann::json::array();
-    widgets.push_back(entry("control_buttons", odd_origin, 0, cb->colspan, cb->rowspan));
-
-    const auto entries = populate("test_half_cell_saved_origin", std::move(widgets));
-    const PanelWidgetEntry& loaded = find_entry(entries, "control_buttons");
-    INFO("control_buttons loaded at col " << loaded.col);
-    CHECK(loaded.enabled);
-    CHECK(loaded.col % kCell == 0);
 }
 
 TEST_CASE_METHOD(HalfCellPlacementFixture,

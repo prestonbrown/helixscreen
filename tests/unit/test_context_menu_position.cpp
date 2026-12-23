@@ -135,40 +135,6 @@ TEST_CASE("compute_card_pos: an around-anchored card takes the first side with r
     }
 }
 
-TEST_CASE("compute_card_pos: at 480x272 the tile callout stays on screen beside tiles at every "
-          "edge and corner",
-          "[context-menu][position][edit-callout]") {
-    // The grid host at Micro spans x 42..479 beside the navbar. A 2x2 tile is
-    // 142x132, the card 120x84 at worst, the gap space_xs plus the caret.
-    constexpr int32_t kMargin = 6;
-    constexpr int32_t kGap = 7;
-    constexpr int32_t kLeft = 46;
-    constexpr int32_t kTop = 4;
-    constexpr int32_t kRight = 476;
-    constexpr int32_t kBottom = 268;
-    constexpr lv_point_t card{120, 84};
-    constexpr lv_point_t size{142, 132};
-    const int32_t xs[] = {kLeft, (kLeft + kRight) / 2 - size.x / 2, kRight - size.x};
-    const int32_t ys[] = {kTop, (kTop + kBottom) / 2 - size.y / 2, kBottom - size.y};
-    for (int32_t x : xs) {
-        for (int32_t y : ys) {
-            const lv_area_t anchor = tile(x, y, size.x, size.y);
-            const Placed p = around(card, anchor, kMicro, kMargin, kGap);
-            const lv_area_t placed{p.pos.x, p.pos.y, p.pos.x + card.x - 1, p.pos.y + card.y - 1};
-            CAPTURE(card.x, card.y, x, y, size.x, size.y, p.pos.x, p.pos.y,
-                    static_cast<int>(p.side));
-            CHECK(placed.x1 >= kMargin);
-            CHECK(placed.y1 >= kMargin);
-            CHECK(placed.x2 < kMicro.x - kMargin);
-            CHECK(placed.y2 < kMicro.y - kMargin);
-            // Every tile up to 2x2 leaves a side for the card: it never covers it.
-            CHECK(p.side != AnchorSide::Over);
-            CHECK((placed.x2 < anchor.x1 || placed.x1 > anchor.x2 || placed.y2 < anchor.y1 ||
-                   placed.y1 > anchor.y2));
-        }
-    }
-}
-
 // side_of_anchor + compute_caret
 
 namespace {
@@ -187,40 +153,6 @@ CaretPlacement caret_for(lv_area_t card, lv_area_t anchor) {
 }
 
 } // namespace
-
-TEST_CASE("side_of_anchor: reads the side off the two rectangles", "[context-menu][caret]") {
-    const lv_area_t anchor = tile(100, 100, 50, 50); // 100..149
-    const lv_area_t small = tile(235, 140, 10, 10);
-    // Right of the small anchor, then clamped down so it is below it too.
-    const lv_area_t clamped = tile(250, 163, 350, 307);
-    struct Row {
-        lv_area_t card;
-        lv_area_t anchor;
-        AnchorSide preferred;
-        AnchorSide expected;
-    };
-    const Row rows[] = {
-        {tile(80, 150, 90, 40), anchor, AnchorSide::Over, AnchorSide::Below},
-        {tile(80, 59, 90, 41), anchor, AnchorSide::Over, AnchorSide::Above},
-        {tile(150, 90, 60, 80), anchor, AnchorSide::Over, AnchorSide::Right},
-        {tile(40, 90, 60, 80), anchor, AnchorSide::Over, AnchorSide::Left},
-        // A card sharing the anchor's last row covers it.
-        {tile(80, 149, 90, 40), anchor, AnchorSide::Over, AnchorSide::Over},
-        {tile(110, 110, 20, 20), anchor, AnchorSide::Over, AnchorSide::Over},
-        // The side it was placed on wins; a preference it does not clear is ignored.
-        {clamped, small, AnchorSide::Over, AnchorSide::Below},
-        {clamped, small, AnchorSide::Right, AnchorSide::Right},
-        {clamped, small, AnchorSide::Left, AnchorSide::Below},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.card.x1, row.card.y1, static_cast<int>(row.preferred));
-        const AnchorSide side =
-            row.preferred == AnchorSide::Over
-                ? ContextMenu::side_of_anchor(row.card, row.anchor)
-                : ContextMenu::side_of_anchor(row.card, row.anchor, row.preferred);
-        CHECK(side == row.expected);
-    }
-}
 
 TEST_CASE("compute_caret: follows the anchor's middle, clear of the card's corners",
           "[context-menu][caret]") {

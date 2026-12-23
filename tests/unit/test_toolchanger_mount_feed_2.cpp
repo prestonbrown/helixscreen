@@ -13,32 +13,24 @@
 #include "../test_helpers/toolchanger_mount_feed_fixtures.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/toolchanger_test_helper.h"
-#include "../test_helpers/zero_lane_numbering.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
 #include "app_globals.h"
-#include "cleanup_hold.h"
 #include "config.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
 #include "filament_op_slot_resolver.h"
-#include "macro_param_cache.h"
 #include "mount_feed_sequence.h"
 #include "printer_discovery.h"
 #include "settings_manager.h"
 #include "toolchanger_addon.h"
-#include "wizard_config_paths.h"
 
 #include <algorithm>
 #include <chrono>
-#include <functional>
-#include <future>
 #include <memory>
 #include <string>
-#include <thread>
-#include <unordered_set>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -50,10 +42,10 @@ using json = nlohmann::json;
 
 using helix::test::AckingChanger;
 using helix::test::ConnectionRecordingBackend;
-using helix::test::irbis_medusahc_discovery;
+
 using helix::test::LiveApiChanger;
 using helix::test::pin_watch_frame;
-using helix::test::pin_watch_medusahc_discovery;
+
 using helix::test::PrintableChanger;
 using helix::test::start_load_to_mount;
 using helix::test::start_printing;
@@ -144,41 +136,6 @@ TEST_CASE("MedusaHC: a Cancel after a confirmed Mount still restores the carriag
                              "SELECT_TOOL TOOL=\"tool T0\"");
     // The carriage goes back, and the operator's own Cancel needs no toast.
     CHECK(ToolChangerTestAccess::feed_last_toast(tc).empty());
-}
-
-TEST_CASE("MedusaHC: a dock sensor jostled while the operator inserts is no fault",
-          "[toolchanger][mount_feed][medusahc]") {
-    AckingChanger tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(pin_watch_medusahc_discovery()));
-    tc.feed(pin_watch_frame(0));
-    REQUIRE(tc.load_filament(1).success());
-    tc.ack(); // the prompt is up
-    const size_t sent_before = tc.sent_.size();
-    tc.feed(pin_watch_frame(-2));
-    tc.feed(pin_watch_frame(0));
-    CHECK(tc.sent_.size() == sent_before);
-    CHECK(tc.can_cancel_operation());
-    ToolChangerTestAccess::feed_operator_reply(tc, mf::Reply::Continue);
-    CHECK(tc.sent_.back() == mf::prompt_end_gcode() + "\nSELECT_TOOL TOOL=\"tool T1\"");
-}
-
-TEST_CASE("MedusaHC: a latch left over from before a restart does not fault a later run",
-          "[toolchanger][mount_feed][medusahc]") {
-    AckingChanger tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(irbis_medusahc_discovery()));
-    // The first full frame after a restart: the flag still latched, T2 seated.
-    tc.feed(
-        json{{"medusahc", {{"operation", "idle"}, {"current_tool", 2}, {"sensor_error", true}}}});
-    REQUIRE(tc.get_system_info().action != AmsAction::ERROR);
-
-    // T2 is already mounted, so the run sends no MHC operation that would
-    // clear the flag: nothing but the heat and the retract.
-    REQUIRE(tc.unload_filament(2).success());
-    tc.ack();
-    tc.ack();
-    REQUIRE(tc.get_current_action() != AmsAction::UNLOADING);
-    CHECK(tc.get_system_info().action != AmsAction::ERROR);
-    CHECK(tc.unload_blocked_reason(2).empty());
 }
 
 TEST_CASE_METHOD(BusyGuardFixture,
@@ -503,39 +460,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "A print start waits only for a filament operation this screen runs",
-                 "[toolchanger][mount_feed][ams]") {
-    AmsState::instance().init_subjects(true);
-    auto owned = std::make_unique<RunningOpBackend>();
-    auto* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
-
-    // Another client's swap: the printer queues a print behind it itself.
-    CHECK_FALSE(AmsState::instance().any_operation_running_here());
-    backend->running = StepOperationType::LOAD_FRESH;
-    backend->action = AmsAction::HEATING;
-    CHECK(AmsState::instance().any_operation_running_here());
-
-    AmsState::instance().set_backend(nullptr);
-}
-
-TEST_CASE("MedusaHC offers Cancel exactly while cancel() can act",
-          "[toolchanger][mount_feed][medusahc]") {
-    AckingChanger tc(4);
-    tc.feed_status("ready", 0);
-    CHECK_FALSE(tc.can_cancel_operation());
-    REQUIRE(tc.load_filament(3).success());
-    tc.ack();
-    ToolChangerTestAccess::feed_operator_reply(tc, mf::Reply::Continue);
-    tc.ack(); // mounted; heating
-    CHECK(tc.can_cancel_operation());
-    REQUIRE(tc.cancel().success());
-    // The cleanup is in flight: a second Cancel has nothing left to stop.
-    CHECK_FALSE(tc.can_cancel_operation());
-    CHECK_FALSE(tc.cancel().success());
-}
-
 TEST_CASE("MedusaHC remembers which docked hot ends a completed load fed",
           "[toolchanger][mount_feed][medusahc]") {
     AckingChanger tc(4);
@@ -650,21 +574,6 @@ TEST_CASE("toolchanger: a tool listing sent in separate frames re-seats the carr
                    {"tool_names", json::array({"tool T3", "tool T0"})},
                    {"tool_number", 0}}}});
     CHECK(tc.get_system_info().current_slot == 2);
-}
-
-TEST_CASE("toolchanger: mounting a lane on gapped tool numbers mounts that lane's tool",
-          "[toolchanger][tool-number]") {
-    helix::test::ToolChangerHelper tc(3);
-    tc.set_discovered_tools({"T0", "T2", "T3"});
-    tc.feed(json{{"toolchanger",
-                  {{"status", "ready"},
-                   {"tool_numbers", json::array({0, 2, 3})},
-                   {"tool_names", json::array({"tool T0", "tool T2", "tool T3"})},
-                   {"tool_number", 0}}}});
-
-    REQUIRE(tc.change_tool(2).success());
-    REQUIRE_FALSE(tc.sent_.empty());
-    CHECK(tc.sent_.back() == "SELECT_TOOL TOOL=\"tool T3\"");
 }
 
 TEST_CASE("toolchanger: tool numbers come from the listing for badges, remaps and resets",

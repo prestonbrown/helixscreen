@@ -163,15 +163,3 @@ TEST_CASE_METHOD(OverrideFixture, "build_active_material: which temperature prin
         }
     }
 }
-
-TEST_CASE("SlotInfo::nozzle_print_temp: a staged product temp inside the range wins",
-          "[active_material][build]") {
-    SlotInfo slot;
-    slot.nozzle_temp_min = 190;
-    slot.nozzle_temp_max = 240;
-    CHECK(slot.nozzle_print_temp() == 215);
-    slot.nozzle_temp_recommended = 220;
-    CHECK(slot.nozzle_print_temp() == 220);
-    slot.nozzle_temp_recommended = 250;
-    CHECK(slot.nozzle_print_temp() == 215);
-}

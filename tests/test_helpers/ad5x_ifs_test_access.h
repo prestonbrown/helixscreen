@@ -175,10 +175,6 @@ class Ad5xIfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         return b.system_info_.operation_indeterminate;
     }
-    static std::string var_prefix(const AmsBackendAd5xIfs& b) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        return b.var_prefix_;
-    }
     static bool has_per_port_sensors(const AmsBackendAd5xIfs& b) {
         return b.has_per_port_sensors_;
     }
@@ -239,22 +235,6 @@ class Ad5xIfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.port_presence_[idx] = val;
         b.update_slot_from_state(static_cast<int>(idx));
-    }
-    // Mirror eject_lane()'s optimistic clear (#1065): drop presence and stamp the
-    // eject instant so the settling-suppression window is active. Used to test that
-    // a lagging follow-up Ports read can't resurrect the just-ejected lane.
-    static void mark_ejected(AmsBackendAd5xIfs& b, int slot) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.port_presence_[static_cast<size_t>(slot)] = false;
-        b.last_eject_time_[static_cast<size_t>(slot)] = std::chrono::steady_clock::now();
-        b.update_slot_from_state(slot);
-    }
-    // Age a lane's eject stamp past the suppression window so a genuine
-    // re-insertion (false->true presence) is honored again.
-    static void expire_eject_window(AmsBackendAd5xIfs& b, int slot) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.last_eject_time_[static_cast<size_t>(slot)] =
-            std::chrono::steady_clock::now() - std::chrono::hours(1);
     }
     static bool zcolor_silent_supported(const AmsBackendAd5xIfs& b) {
         return b.zcolor_silent_supported_.load();
@@ -370,11 +350,6 @@ class Ad5xIfsTestAccess {
             return std::nullopt;
         return it->second;
     }
-    // Moves the clock past the timeout of the edit waiting for its echo.
-    static void time_out_edit(AmsBackendAd5xIfs& b, int slot_index) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.edit_awaiting_echo_.at(slot_index).deadline -= helix::ams::kPendingWriteTimeout;
-    }
     // Inject an override store so apply_user_edit has somewhere to
     // write. Production creates the store inside on_started(); tests that
     // build the backend with a concrete MoonrakerAPIMock but never call
@@ -430,15 +405,6 @@ class Ad5xIfsTestAccess {
         if (it == b.last_firmware_material_.end())
             return std::nullopt;
         return it->second;
-    }
-    // Listener feedback fix (v0.99.51 spam loop) + JSON-poll watcher hooks.
-    // The two burst counters the coalesced re-read reports. Counted apart
-    // because an edit and a menu render mean opposite things.
-    static int external_change_burst_count(const AmsBackendAd5xIfs& b) {
-        return b.external_change_burst_count_;
-    }
-    static int menu_render_burst_count(const AmsBackendAd5xIfs& b) {
-        return b.menu_render_burst_count_;
     }
     static bool on_gcode_response_line(AmsBackendAd5xIfs& b, const std::string& line) {
         return b.on_gcode_response_line(line);
@@ -625,10 +591,6 @@ class Ad5xIfsTestAccess {
     static int find_backup_slot(const AmsBackendAd5xIfs& b, int runout_slot) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         return b.find_backup_slot_locked(runout_slot);
-    }
-    static std::chrono::seconds runout_confirm_delay(const AmsBackendAd5xIfs& b) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        return b.runout_confirm_delay_locked();
     }
 
     // --- Plugin visibility (#1250 B1-4) ---

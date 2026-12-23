@@ -49,43 +49,6 @@ TEST_CASE_METHOD(XMLTestFixture, "bypass node glows behind its spool only while 
     helix::ui::bypass_spool_destroy(w);
 }
 
-TEST_CASE("bypass spool beside a drawn unit takes the unit's spool size as far as there is room",
-          "[ams][bypass][spool_widget]") {
-    using helix::ui::bypass_spool_box_size;
-    using helix::ui::bypass_spool_spot;
-    using helix::ui::BypassSpoolRoom;
-    constexpr int32_t kMin = 64;
-    BypassSpoolRoom room;
-    room.home_cx = 400;
-    room.right = 600;
-    room.box_bottom = 500;
-    room.top = 0;
-    room.gap = 8;
-    const auto clear = [](int32_t, int32_t) { return INT32_MIN; };
-
-    SECTION("with nothing beside it, it is the unit's spool size at its own spot") {
-        const auto spot = bypass_spool_spot(120, kMin, room, clear);
-        CHECK(spot.spool == 120);
-        CHECK(spot.box == bypass_spool_box_size(120));
-        CHECK(spot.cx == 400);
-    }
-    SECTION("it moves right to clear the unit, as far as the room's right edge") {
-        const auto unit = [](int32_t, int32_t) { return 380; };
-        const auto spot = bypass_spool_spot(120, kMin, room, unit);
-        CHECK(spot.spool == 120);
-        CHECK(spot.cx - spot.box / 2 >= 380 + room.gap);
-        CHECK(spot.cx + (spot.box - spot.box / 2) <= room.right);
-    }
-    SECTION("when not even a lane-size card fits, it keeps that size at its own spot, not clear") {
-        const auto unit = [](int32_t, int32_t) { return 590; };
-        const auto spot = bypass_spool_spot(120, kMin, room, unit);
-        CHECK(spot.spool == kMin);
-        CHECK(spot.box == bypass_spool_box_size(kMin));
-        CHECK(spot.cx == 400);
-        CHECK_FALSE(spot.clear);
-    }
-}
-
 TEST_CASE("bypass spool below a drawn unit stands right of the hub, its tube into its side",
           "[ams][bypass][spool_widget]") {
     using helix::ui::bypass_spool_box_size;

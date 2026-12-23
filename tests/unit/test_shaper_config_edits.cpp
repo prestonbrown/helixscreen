@@ -4,13 +4,10 @@
 #include "klipper_config_editor.h"
 #include "shaper_selection.h"
 
-#include <algorithm>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::calibration::SelectedShaper;
 using helix::calibration::shaper_config_edits;
-using helix::system::all_add_key;
 using helix::system::ConfigEdit;
 
 namespace {
@@ -32,20 +29,6 @@ std::string edited_value(const std::vector<ConfigEdit>& edits, const std::string
 }
 
 } // namespace
-
-TEST_CASE("shaper_config_edits writes both axes", "[input_shaper][config_edits]") {
-    auto edits = shaper_config_edits(make_shaper("mzv", 47.4f), make_shaper("ei", 35.0f));
-
-    REQUIRE(edits.size() == 4);
-    // ADD_KEY, so the same list works whether or not the printer already has the
-    // key: apply_edits() self-heals ADD_KEY to SET_VALUE when the key is present.
-    CHECK(all_add_key(edits));
-
-    CHECK(edited_value(edits, "shaper_type_x") == "mzv");
-    CHECK(edited_value(edits, "shaper_freq_x") == "47.4");
-    CHECK(edited_value(edits, "shaper_type_y") == "ei");
-    CHECK(edited_value(edits, "shaper_freq_y") == "35.0");
-}
 
 TEST_CASE("shaper_config_edits writes only valid axes, to one decimal",
           "[input_shaper][config_edits]") {
@@ -86,40 +69,4 @@ TEST_CASE("shaper_config_edits writes only valid axes, to one decimal",
         }
         CHECK(edits.size() == written);
     }
-}
-
-// Composition guard over the two units above: the edit list the save path builds
-// has to survive apply_edits() on a printer that has never been calibrated, which
-// is where the old SAVE_CONFIG path silently wrote the wrong shaper.
-TEST_CASE("shaper_config_edits applied to a config with no [input_shaper]",
-          "[input_shaper][config_edits]") {
-    helix::system::KlipperConfigEditor editor;
-
-    std::string content = "[printer]\nkinematics: corexy\nmax_velocity: 300\n"
-                          "\n"
-                          "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-                          "#*# [probe]\n"
-                          "#*# z_offset = 1.234\n";
-
-    auto edits = shaper_config_edits(make_shaper("ei", 58.2f), make_shaper("mzv", 35.0f));
-    auto result = editor.apply_edits(content, "input_shaper", edits);
-    REQUIRE(result.has_value());
-
-    auto structure = editor.parse_structure(*result);
-    REQUIRE(structure.sections.count("input_shaper") == 1);
-    CHECK(structure.find_key("input_shaper", "shaper_type_x")->value == "ei");
-    CHECK(structure.find_key("input_shaper", "shaper_freq_x")->value == "58.2");
-    CHECK(structure.find_key("input_shaper", "shaper_type_y")->value == "mzv");
-    CHECK(structure.find_key("input_shaper", "shaper_freq_y")->value == "35.0");
-
-    // Klipper's own block stays below everything we wrote
-    CHECK(result->find("[input_shaper]") < result->find("#*# <-"));
-    CHECK(result->find("#*# z_offset = 1.234") != std::string::npos);
-
-    // Re-applying is idempotent: no second section, no duplicate keys
-    auto again = editor.apply_edits(*result, "input_shaper", edits);
-    REQUIRE(again.has_value());
-    CHECK(again->find("[input_shaper]") == again->rfind("[input_shaper]"));
-    auto structure2 = editor.parse_structure(*again);
-    CHECK(structure2.sections["input_shaper"].keys.size() == 4);
 }

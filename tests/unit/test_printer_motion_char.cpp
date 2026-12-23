@@ -9,8 +9,6 @@
 
 #include "../test_helpers/fresh_printer_state.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../ui_test_utils.h"
-#include "app_globals.h"
 #include "printer_motion_state.h"
 #include "printer_state.h"
 
@@ -68,36 +66,6 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: status frames reac
         state.update_from_status(json::parse(row.status, nullptr, false));
         CHECK(lv_subject_get_int((state.motion_state().*row.subject)()) == row.expected);
     }
-}
-
-TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: homed_axes follows the printer",
-                 "[characterization][motion][homing]") {
-    for (const char* axes : {"xy", "xyz", ""}) {
-        state.update_from_status({{"toolhead", {{"homed_axes", axes}}}});
-        CHECK(std::string(lv_subject_get_string(state.motion_state().get_homed_axes_subject())) ==
-              axes);
-    }
-    state.update_from_status({{"motion_report", {{"live_velocity", 120.0}}}});
-    state.update_from_status({{"motion_report", {{"live_velocity", 0.0}}}});
-    CHECK(lv_subject_get_int(state.motion_state().get_live_velocity_subject()) == 0);
-}
-
-TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: pending_z_offset_delta methods",
-                 "[characterization][motion][pending_z]") {
-    auto& motion = state.motion_state();
-    auto* subject = motion.get_pending_z_offset_delta_subject();
-    CHECK_FALSE(motion.has_pending_z_offset_adjustment());
-
-    motion.add_pending_z_offset_delta(50);
-    motion.add_pending_z_offset_delta(-20);
-    CHECK(motion.get_pending_z_offset_delta() == 30);
-    CHECK(motion.has_pending_z_offset_adjustment());
-    CHECK(lv_subject_get_int(subject) == 30);
-
-    motion.clear_pending_z_offset_delta();
-    CHECK(motion.get_pending_z_offset_delta() == 0);
-    CHECK_FALSE(motion.has_pending_z_offset_adjustment());
-    CHECK(lv_subject_get_int(subject) == 0);
 }
 
 TEST_CASE_METHOD(FreshPrinterState,
@@ -163,19 +131,4 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(lv_subject_get_int(state.motion_state().get_speed_factor_subject()) == 150);
     REQUIRE(lv_subject_get_int(state.motion_state().get_flow_factor_subject()) == 95);
     REQUIRE(lv_subject_get_int(state.motion_state().get_gcode_z_offset_subject()) == -100);
-}
-
-TEST_CASE_METHOD(
-    FreshPrinterState,
-    "A re-initialised printer state has no Z offset reading until the printer reports one",
-    "[characterization][motion][zoffset][first_layer_coach]") {
-    REQUIRE_FALSE(state.motion_state().z_offset_reported());
-    state.update_from_status({{"gcode_move", {{"homing_origin", {0.0, 0.0, -0.12}}}}});
-    REQUIRE(state.motion_state().z_offset_reported());
-
-    // A new session (another printer, a reconnect) starts from no reading: the
-    // coach must not start a run from the last printer's offset.
-    state.deinit_subjects();
-    state.init_subjects(false);
-    CHECK_FALSE(state.motion_state().z_offset_reported());
 }

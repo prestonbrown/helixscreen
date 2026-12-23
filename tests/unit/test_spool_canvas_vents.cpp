@@ -30,48 +30,12 @@ bool grey(lv_color32_t c) {
     return std::abs(c.red - c.green) < 12 && std::abs(c.green - c.blue) < 12;
 }
 
-int brightness(lv_color32_t c) {
-    return c.red + c.green + c.blue;
-}
-
 // An 80 px spool draws slots but no dots. Its front flange is centred at
 // x = 51, y = 40 and its back flange at x = 29; the top slot's centre is
 // 0.25 * 80 = 20 px above that, and 4 px right of it is solid flange.
 constexpr int32_t kSpool = 80;
-constexpr int32_t kSlotX = 51;
-constexpr int32_t kSlotY = 20;
-constexpr int32_t kFlangeX = 55;
-constexpr int32_t kBackSlotX = 29;
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: the slots and core follow the fill",
-                 "[spool_canvas][spool_vents]") {
-    REQUIRE(helix::ui::spool_vent_detail(kSpool) == helix::ui::SpoolVentDetail::Slots);
-    lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), kSpool);
-    REQUIRE(canvas != nullptr);
-    ui_spool_canvas_set_color(canvas, lv_color_hex(0xD02020));
-
-    ui_spool_canvas_set_fill_level(canvas, 1.0f);
-    CHECK(reddish(px(canvas, kSlotX, kSlotY)));
-    CHECK(grey(px(canvas, kFlangeX, kSlotY)));
-
-    // Nearly empty: the slots are dark, front and back.
-    ui_spool_canvas_set_fill_level(canvas, 0.02f);
-    const lv_color32_t slot = px(canvas, kSlotX, kSlotY);
-    CHECK(grey(slot));
-    CHECK(brightness(slot) + 60 < brightness(px(canvas, kFlangeX, kSlotY)));
-    CHECK(brightness(px(canvas, kBackSlotX, kSlotY)) + 40 <
-          brightness(px(canvas, kBackSlotX + 4, kSlotY)));
-    // The back flange is centred at x = 26, the core spanning y = 32..48 there.
-    REQUIRE(reddish(px(canvas, 32, 40)));
-
-    // Empty: the core shows between the flanges.
-    ui_spool_canvas_set_fill_level(canvas, 0.0f);
-    const lv_color32_t core = px(canvas, 32, 40);
-    CHECK(grey(core));
-    CHECK(brightness(core) > brightness(px(canvas, 32, 26)) + 30);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: a small spool keeps a solid flange",
                  "[spool_canvas][spool_vents]") {

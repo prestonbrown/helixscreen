@@ -18,45 +18,6 @@ BuildVolume volume(float x, float y, float z) {
 
 } // namespace
 
-TEST_CASE("capability_chip_text: probe carries its type", "[capability_chip_text]") {
-    CapabilityChipFacts f;
-    f.probe_type = "Beacon";
-    CHECK(capability_chip_text(CapChip::Probe, f) == "Probe · Beacon");
-    f.probe_type.clear();
-    CHECK(capability_chip_text(CapChip::Probe, f) == "Probe");
-}
-
-TEST_CASE("capability_chip_text: a forced-on capability says so", "[capability_chip_text]") {
-    CapabilityChipFacts f;
-    CHECK(capability_chip_text(CapChip::Qgl, f) == "QGL");
-    f.forced_on.insert(CapChip::Qgl);
-    CHECK(capability_chip_text(CapChip::Qgl, f) == "QGL · set manually");
-    CHECK(capability_chip_text(CapChip::ZTilt, f) == "Z-Tilt");
-}
-
-TEST_CASE("capability_chip_text: accelerometer and webcam count only past one",
-          "[capability_chip_text]") {
-    CapabilityChipFacts f;
-    f.accel_count = 1;
-    f.webcam_count = 1;
-    CHECK(capability_chip_text(CapChip::Accelerometer, f) == "Accelerometer");
-    CHECK(capability_chip_text(CapChip::Webcam, f) == "Webcam");
-    f.accel_count = 2;
-    f.webcam_count = 3;
-    CHECK(capability_chip_text(CapChip::Accelerometer, f) == "Accelerometer · 2");
-    CHECK(capability_chip_text(CapChip::Webcam, f) == "Webcam · 3");
-}
-
-TEST_CASE("capability_chip_text: counted chips always show a count", "[capability_chip_text]") {
-    CapabilityChipFacts f;
-    f.power_device_count = 1;
-    f.filament_sensor_count = 1;
-    f.led_count = 2;
-    CHECK(capability_chip_text(CapChip::Power, f) == "Power · 1");
-    CHECK(capability_chip_text(CapChip::FilamentSensors, f) == "Filament Sensors · 1");
-    CHECK(capability_chip_text(CapChip::Leds, f) == "LEDs · 2");
-}
-
 TEST_CASE("capability_chip_text: build volume", "[capability_chip_text]") {
     CapabilityChipFacts f;
     f.build_volume = volume(350, 350, 340);

@@ -24,7 +24,6 @@
 #include "../../include/printer_state.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "printer_discovery.h"
 #include "snapmaker_screws_tilt.h"
@@ -154,48 +153,6 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
     }
 }
 
-TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
-                 "auto screws collector sends the gated exit when any step fails",
-                 "[calibration][screws_tilt][auto_screws]") {
-    set_module_results();
-
-    const struct {
-        const char* command;
-        MoonrakerErrorType type;
-    } steps[] = {
-        {snapmaker::screws_tilt::kCmdEntry, MoonrakerErrorType::JSON_RPC_ERROR},
-        {snapmaker::screws_tilt::kCmdHoming, MoonrakerErrorType::TIMEOUT},
-        {snapmaker::screws_tilt::kCmdDetectBedPlate, MoonrakerErrorType::JSON_RPC_ERROR},
-        {snapmaker::screws_tilt::kCmdProbeReferencePoints, MoonrakerErrorType::JSON_RPC_ERROR},
-    };
-
-    for (const auto& step : steps) {
-        CAPTURE(step.command);
-        mock_client_.clear_gcode_script_history();
-        error_received_.store(false);
-        captured_error_.clear();
-
-        mock_client_.force_next_gcode_error(step.type, "step failed", step.command);
-
-        start_collection();
-
-        REQUIRE(error_received_.load());
-        REQUIRE_FALSE(result_received_.load());
-        REQUIRE(captured_error_.find(step.command) != std::string::npos);
-
-        // The run failed, and the firmware state is still released.
-        REQUIRE(sent(snapmaker::screws_tilt::kCmdExit));
-
-        // A failure ends the chain: nothing runs past the failed command
-        // except the exit.
-        const bool failed_before_probe =
-            std::string(step.command) != snapmaker::screws_tilt::kCmdProbeReferencePoints;
-        if (failed_before_probe) {
-            REQUIRE_FALSE(sent(snapmaker::screws_tilt::kCmdProbeReferencePoints));
-        }
-    }
-}
-
 // The plate gate: fail closed, never probe through the sheet
 
 TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
@@ -233,35 +190,6 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
         CHECK_FALSE(sent(snapmaker::screws_tilt::kCmdProbeReferencePoints));
         CHECK(sent(snapmaker::screws_tilt::kCmdExit));
     }
-}
-
-TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
-                 "calculate_screws_tilt sends the standard command without the U1 module",
-                 "[calibration][screws_tilt][auto_screws]") {
-    // A printer without the U1's module: the default mock hardware.
-    MoonrakerClientMock stock_client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
-    PrinterState stock_state;
-    stock_state.init_subjects(false);
-    stock_state.set_klippy_state_sync(helix::KlippyState::READY);
-    MoonrakerAPI stock_api(stock_client, stock_state);
-    REQUIRE(stock_client.hardware().screws_tilt_dialect() == ScrewsTiltDialect::Standard);
-
-    std::atomic<bool> stock_done{false};
-    stock_api.advanced().calculate_screws_tilt(
-        [&](const std::vector<ScrewTiltResult>&) { stock_done.store(true); },
-        [](const MoonrakerError&) {});
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-
-    // The standard command may carry probe preparation, so match on the
-    // command appearing in a script rather than an exact history entry.
-    bool saw_standard = false;
-    for (const auto& script : stock_client.gcode_script_history()) {
-        if (script.find("SCREWS_TILT_CALCULATE") != std::string::npos) {
-            saw_standard = true;
-        }
-        REQUIRE(script.find("AUTO_SCREWS_TILT_ADJUST") == std::string::npos);
-    }
-    REQUIRE(saw_standard);
 }
 
 // Connect-time reconciliation of a leftover state

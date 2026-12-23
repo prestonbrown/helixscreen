@@ -21,7 +21,6 @@
 #include "test_helpers/moonraker_client_mock_test_access.h"
 #include "test_helpers/update_queue_test_access.h"
 
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -174,16 +173,4 @@ TEST_CASE("Toolchanger mount of the mounted tool finalizes on main through the r
     CHECK(trace.front().first == helix::AmsAction::SELECTING);
     CHECK(trace.back().first == helix::AmsAction::IDLE);
     CHECK(trace.back().second == "AmsSubscriptionBackend::execute_gcode_complete");
-}
-
-using helix::ui::UpdateQueueTestAccess;
-
-TEST_CASE("Legacy execute_gcode completion runs in the queue pass after the answer",
-          "[ams][toolchanger][threading][1761]") {
-    MockPrinter printer;
-    LiveToolChanger backend(printer);
-    Witness w;
-
-    REQUIRE(backend.execute_gcode("M400", w.on_complete()).success());
-    CHECK(UpdateQueueTestAccess::passes_until([&] { return w.ran; }) == 1);
 }

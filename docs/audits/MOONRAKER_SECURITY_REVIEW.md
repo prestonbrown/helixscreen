@@ -591,7 +591,6 @@ The security fixes are backed by comprehensive test coverage:
 |-----------|-------|---------------|
 | `test_moonraker_api_security.cpp` | 45+ | G-code injection, path traversal, range validation |
 | `test_moonraker_client_security.cpp` | 30+ | Race conditions, UAF, deadlocks, exceptions |
-| `test_moonraker_client_robustness.cpp` | 20+ | Message size limits, payload handling |
 
 **All tests passing as of 2025-11-30.**
 

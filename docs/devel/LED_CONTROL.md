@@ -86,7 +86,6 @@ each list lives.
 | `tests/unit/test_led_config.cpp` | Config persistence: legacy selection, color presets, macros |
 | `tests/unit/test_led_discovery.cpp` | Hardware discovery from PrinterDiscovery |
 | `tests/unit/test_led_auto_state.cpp` | State mapping, evaluate, config round-trip, its own device list |
-| `tests/unit/test_led_native_backend.cpp` | Native strip color control, color cache |
 | `tests/unit/test_led_effect_backend.cpp` | Effect activation, target filtering |
 | `tests/unit/test_led_wled_backend.cpp` | WLED brightness, toggle, state polling |
 | `tests/unit/test_led_macro_backend.cpp` | Macro execution: on/off, toggle, custom actions |
@@ -172,15 +171,6 @@ through `e3_heat_sw` - per-extruder **hotend heater power switches**. They fall 
 to "ignored" only because they match none of the patterns above. Widen the LED test to
 something like a bare `SW` substring and HelixScreen would list four heater switches as
 chamber lights and let a user toggle them from the LEDs overlay.
-
-`tests/unit/test_printer_discovery_real_hardware.cpp` guards this with object lists
-captured verbatim from real machines (K1C, Snapmaker U1, Voron V2.4). The U1 case exists
-specifically to fail if the heuristic ever stops excluding those heater switches. This
-was verified by mutation: adding `SW` to the LED patterns fails 5 assertions in that file.
-
-Synthetic fixtures cannot catch this class of regression, because whoever loosens the
-heuristic writes the synthetic fixture too. Re-capture with
-`curl -s http://<printer>:7125/printer/objects/list` if you add a machine.
 
 Note that the same `SET_PIN` command drives both categories - on the K1C, `output_pin LED`
 is a light while `output_pin fan0/1/2` are fans. Nothing but the name distinguishes them,

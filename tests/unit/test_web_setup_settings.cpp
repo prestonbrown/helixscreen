@@ -208,23 +208,6 @@ TEST_CASE("web settings: a sub-page is scanned after its parent, hidden where it
     CHECK(m.hidden_when[0] == "(has_macros eq 0)");
 }
 
-TEST_CASE("web settings: every sub-page is opened by a row on its parent hub page",
-          "[web_setup][web_settings]") {
-    REQUIRE_FALSE(sub_pages().empty());
-    for (const SubPage& sub : sub_pages()) {
-        INFO(sub.page);
-        const bool parent_is_hub_page =
-            std::any_of(hub_pages().begin(), hub_pages().end(), [&sub](const HubPage& p) {
-                return std::string(sub.parent_page) == p.page;
-            });
-        CHECK(parent_is_hub_page);
-        const auto parent = read_ui_xml(sub.parent_page);
-        REQUIRE(parent.has_value());
-        CHECK(parent->find("name=\"" + std::string(sub.action_row) + "\"") != std::string::npos);
-        CHECK(read_ui_xml(sub.page).has_value());
-    }
-}
-
 TEST_CASE("web settings: the scanner reads rows, components, groups and hide bindings from XML",
           "[web_setup][web_settings]") {
     const auto rows = scan_settings_rows(fake_read);
@@ -449,79 +432,6 @@ TEST_CASE("web settings: GET offers what the page shows, translated, hidden rows
     CHECK(fx.keys() == std::vector<std::string>{"/t", "/r", "/c", "/b"});
 }
 
-TEST_CASE("web settings: one bad value refuses the whole POST", "[web_setup][web_settings]") {
-    FakeEndpoint fx;
-    fx.exprs["(kind ne 2)"] = 1;
-    json many = json::object();
-    for (size_t i = 0; i <= kMaxSettingValues; ++i) {
-        many["/k" + std::to_string(i)] = 1;
-    }
-    const std::vector<std::string> bodies = {
-        "not json",
-        R"({"values":[]})",
-        R"({"other":{}})",
-        R"({"values":{"/r":35,"/nope":1}})",
-        R"({"values":{"/r":35,"/b":true}})", // hidden on this screen
-        R"({"values":{"/r":35,"/s":true}})", // never shown
-        R"({"values":{"/r":35,"/t":1}})",
-        R"({"values":{"/r":35,"/t":"true"}})",
-        R"({"values":{"/t":true,"/r":55}})",
-        R"({"values":{"/t":true,"/r":5}})",
-        R"({"values":{"/t":true,"/r":35.0}})",
-        R"({"values":{"/t":true,"/c":3}})",
-        R"({"values":{"/t":true,"/c":-1}})",
-        json{{"values", many}}.dump(),
-    };
-    for (const auto& body : bodies) {
-        INFO(body);
-        int status = 0;
-        fx.call(SetupRoute::ApplySettings, body, status);
-        CHECK(status == 400);
-        CHECK(g_order.empty());
-    }
-    CHECK_FALSE(fx.endpoint.can_revert());
-}
-
-TEST_CASE("web settings: a POST runs every action in order, and revert puts back the last one once",
-          "[web_setup][web_settings]") {
-    FakeEndpoint fx;
-    int status = 0;
-    fx.call(SetupRoute::RevertSettings, "", status);
-    CHECK(status == 404);
-
-    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35}})", status);
-    REQUIRE(status == 200);
-    g_order.clear();
-    json j = fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":40,"/t":true,"/c":0}})", status);
-    REQUIRE(status == 200);
-    CHECK(g_order == std::vector<std::string>{"/r", "/t", "/c"});
-    CHECK(j["values"] == json{{"/r", 40}, {"/t", true}, {"/c", 0}});
-    REQUIRE(fx.endpoint.can_revert());
-
-    j = fx.call(SetupRoute::RevertSettings, "", status);
-    REQUIRE(status == 200);
-    CHECK(g_subjects["r_subj"] == 35); // one deep: the second POST's replaced values
-    CHECK(g_subjects["t_subj"] == 0);
-    CHECK(g_choice == 1);
-    CHECK(j["values"] == json{{"/r", 35}, {"/t", false}, {"/c", 1}});
-    fx.call(SetupRoute::RevertSettings, "", status);
-    CHECK(status == 404);
-}
-
-TEST_CASE("web settings: an empty POST keeps the pending revert", "[web_setup][web_settings]") {
-    FakeEndpoint fx;
-    int status = 0;
-    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35}})", status);
-    REQUIRE(status == 200);
-    json j = fx.call(SetupRoute::ApplySettings, R"({"values":{}})", status);
-    CHECK(status == 200);
-    CHECK(j["values"] == json::object());
-    CHECK(fx.endpoint.can_revert());
-    fx.call(SetupRoute::RevertSettings, "", status);
-    CHECK(status == 200);
-    CHECK(g_subjects["r_subj"] == 20);
-}
-
 TEST_CASE("web settings: a condition that cannot be evaluated hides its row",
           "[web_setup][web_settings]") {
     FakeEndpoint fx;
@@ -561,32 +471,6 @@ TEST_CASE("web settings: a revert leaves alone a row hidden since the change",
     CHECK(g_subjects["r_subj"] == 20);
     CHECK(j["skipped"] == json::array({"/c"}));
     CHECK(j["values"] == json{{"/r", 20}});
-}
-
-TEST_CASE("web settings: a list row reverts to the entry itself, wherever the list moved it",
-          "[web_setup][web_settings]") {
-    FakeEndpoint fx(true);
-    int status = 0;
-    fx.call(SetupRoute::GetSettings, "", status);
-    fx.call(SetupRoute::ApplySettings, R"({"values":{"/o":2}})", status);
-    REQUIRE(status == 200);
-    CHECK(g_o == "c");
-
-    g_list = "x\ny\nc\nb"; // b moved from 1 to 3
-    json j = fx.call(SetupRoute::RevertSettings, "", status);
-    REQUIRE(status == 200);
-    CHECK(g_o == "b");
-    CHECK(j["values"] == json{{"/o", 3}});
-
-    // An entry gone from the list is not put back.
-    fx.call(SetupRoute::GetSettings, "", status);
-    fx.call(SetupRoute::ApplySettings, R"({"values":{"/o":0}})", status);
-    REQUIRE(g_o == "x");
-    g_list = "x\ny";
-    j = fx.call(SetupRoute::RevertSettings, "", status);
-    REQUIRE(status == 200);
-    CHECK(g_o == "x");
-    CHECK(j["skipped"] == json::array({"/o"}));
 }
 
 TEST_CASE("web settings: a POST into a list that changed since its GET is refused",

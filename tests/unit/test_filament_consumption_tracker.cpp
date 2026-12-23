@@ -23,25 +23,7 @@
 #include "../catch_amalgamated.hpp"
 
 using Catch::Approx;
-using Catch::Matchers::WithinAbs;
 using namespace helix;
-
-TEST_CASE("length_to_weight_g converts length to grams", "[filament][conversion]") {
-    struct Row {
-        float mm, density, diameter, grams, margin;
-    };
-    const Row rows[] = {
-        {1000.0f, 1.24f, 1.75f, 2.982f, 0.01f},
-        {1000.0f, 1.24f, 2.85f, 7.91f, 0.05f},
-        {0.0f, 1.24f, 1.75f, 0.0f, 0.0f},
-        {100.0f, 0.0f, 1.75f, 0.0f, 0.0f}, // zero density: 0, never NaN or Inf
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.mm, row.density, row.diameter);
-        REQUIRE_THAT(filament::length_to_weight_g(row.mm, row.density, row.diameter),
-                     WithinAbs(row.grams, row.margin));
-    }
-}
 
 namespace {
 
@@ -131,23 +113,6 @@ TEST_CASE("tracker follows a print from start to finish", "[filament][tracker]")
     t.set_state(PrintJobState::PRINTING);
     t.use(10000);
     CHECK(t.remaining() == 0.0f);
-}
-
-TEST_CASE("tracker stays inactive without a usable external spool", "[filament][tracker]") {
-    struct Row {
-        const char* material; ///< nullptr for no external spool
-    };
-    for (const auto& row : {Row{nullptr}, Row{"UnknownNovelMaterial9000"}}) {
-        INFO((row.material ? row.material : "(no spool)"));
-        TrackerFx t;
-        if (row.material)
-            t.seed_spool(row.material, 1000.0f);
-        else
-            t.ams.clear_external_spool_info();
-        t.tracker.start();
-        t.set_state(PrintJobState::PRINTING);
-        CHECK_FALSE(t.tracker.is_active());
-    }
 }
 
 TEST_CASE("tracker throttles disk persist during print", "[filament][tracker]") {

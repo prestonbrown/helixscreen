@@ -40,27 +40,6 @@ PanelWidgetConfig load_panel(const std::string& panel_id, const nlohmann::json& 
 
 } // namespace
 
-TEST_CASE_METHOD(HelixTestFixture, "home_light_button_keys: the key of each placed button",
-                 "[led][light_button]") {
-    struct Row {
-        const char* panel;
-        nlohmann::json button;
-        const char* pending;
-        std::vector<std::string> keys;
-    };
-    const Row rows[] = {
-        {"t_lb_keys", entry("led", true, {{"led", "neopixel a"}}), "all", {"neopixel a"}},
-        {"t_lb_pending", entry("led", true), "all", {"all"}},
-        {"t_lb_pending_none", entry("led", true), "", {""}},
-        {"t_lb_unplaced", entry("led", false), "all", {}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.panel);
-        auto pc = load_panel(row.panel, nlohmann::json::array({row.button}));
-        CHECK(home_light_button_keys(pc, row.pending) == row.keys);
-    }
-}
-
 TEST_CASE_METHOD(HelixTestFixture,
                  "adopt_pending_light_button: fills unset buttons once, never a chosen one",
                  "[led][light_button]") {

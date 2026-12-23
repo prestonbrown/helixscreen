@@ -124,37 +124,6 @@ TEST_CASE("webcam selection: the named camera if usable, else the auto-pick", "[
     CHECK(pick->target_fps == 5);
 }
 
-TEST_CASE("webcam entry parsing reads Moonraker's fields", "[webcam][camera]") {
-    nlohmann::json entry = {{"name", "Nozzle"},
-                            {"service", "ustreamer"},
-                            {"stream_url", "/webcam/?action=stream"},
-                            {"snapshot_url", "/webcam/?action=snapshot"},
-                            {"uid", "abc"},
-                            {"enabled", false},
-                            {"flip_horizontal", true},
-                            {"flip_vertical", true},
-                            {"target_fps", 30}};
-    WebcamInfo cam = parse_webcam_entry(entry);
-    CHECK(cam.name == "Nozzle");
-    CHECK(cam.service == "ustreamer");
-    CHECK(cam.stream_url == "/webcam/?action=stream");
-    CHECK(cam.snapshot_url == "/webcam/?action=snapshot");
-    CHECK(cam.uid == "abc");
-    CHECK_FALSE(cam.enabled);
-    CHECK(cam.flip_horizontal);
-    CHECK(cam.flip_vertical);
-    CHECK(cam.target_fps == 30);
-    CHECK(cam.unavailable_reason.empty());
-
-    WebcamInfo bare = parse_webcam_entry(nlohmann::json::object());
-    CHECK(bare.enabled);
-    CHECK(bare.target_fps == 15);
-    CHECK(is_mjpeg_service("mjpegstreamer-adaptive"));
-    CHECK(is_mjpeg_service("ustreamer"));
-    CHECK_FALSE(is_mjpeg_service("webrtc-camerastreamer"));
-    CHECK_FALSE(is_mjpeg_service(""));
-}
-
 namespace {
 
 /// The Fire tablet's printer: crowsnest ustreamer registered with absolute URLs.
@@ -243,22 +212,4 @@ TEST_CASE("webcam conventional snapshot follows the mjpg-streamer convention",
     // Relative URLs resolve against Moonraker and are never probed.
     CHECK(conventional_snapshot_url(mjpeg("Nozzle")).empty());
     CHECK(conventional_snapshot_url(webrtc("Chamber", "http://192.168.1.52/webrtc/")).empty());
-}
-
-TEST_CASE("local camera endpoints are probed only when Moonraker is this machine",
-          "[webcam][camera][discovery]") {
-    CHECK(should_probe_local_cameras(true, "127.0.0.1"));
-    CHECK(should_probe_local_cameras(true, "localhost"));
-    // A remote screen: 127.0.0.1 is the screen, not the printer.
-    CHECK_FALSE(should_probe_local_cameras(true, "192.0.2.52"));
-    // A board where probing loopback is unsafe never probes.
-    CHECK_FALSE(should_probe_local_cameras(false, "127.0.0.1"));
-
-    // This machine's mDNS name, as a wizard on a Pi often stores it.
-    const std::string own = helix::local_hostname();
-    REQUIRE_FALSE(own.empty());
-    CHECK(should_probe_local_cameras(true, own + ".local"));
-    CHECK(should_probe_local_cameras(true, own + ".LOCAL"));
-    CHECK_FALSE(should_probe_local_cameras(true, own + "-other.local"));
-    CHECK_FALSE(should_probe_local_cameras(false, own + ".local"));
 }

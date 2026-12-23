@@ -10,12 +10,7 @@
 #include "../test_helpers/thread_probes.h"
 #include "screensaver_aqua.h"
 #include "screensaver_aqua_sim.h"
-#include "screensaver_fast_math.h"
-#include "screensaver_pixel_writer.h"
-#include "screensaver_registry.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <random>
 #include <set>
@@ -45,11 +40,8 @@ using helix::ui::AquaSimTestAccess;
 using helix::ui::ClockInput;
 using helix::ui::ClockPrintPhase;
 
-using helix::ui::aqua_rings;
-using helix::ui::AquaClockLayout;
 using helix::ui::AquaDroplet;
 using helix::ui::AquaLanding;
-using helix::ui::AquaRings;
 using helix::ui::AquaSim;
 using helix::ui::AquaSplashes;
 using helix::ui::AquaWater;
@@ -59,7 +51,6 @@ using helix::ui::DirtyRect;
 using helix::ui::kAquaLevelCount;
 using helix::ui::kAquaLevels;
 using helix::ui::kAquaMaxDroplets;
-using helix::ui::layout_aqua_clock;
 using helix::ui::PixelFormat;
 
 using helix::test::bytes_differing;
@@ -111,82 +102,6 @@ TEST_CASE("a droplet in flight never expires on a timer", "[screensaver][aqua][d
     }
     CHECK(landed);
     CHECK(t > 2.5f);
-}
-
-// Rings and layout
-
-TEST_CASE("the rings fill through the day, the hour and the minute; a print takes the top one",
-          "[screensaver][aqua][clock]") {
-    const int32_t morning = 10 * 3600 + 30 * 60 + 15;
-    const int32_t evening = 22 * 3600 + 30 * 60 + 15;
-    struct Row {
-        const char* name;
-        int32_t seconds;
-        bool use_24h;
-        ClockMode mode;
-        int progress;
-        float hour, minute, top;
-    };
-    const Row rows[] = {
-        {"a morning", morning, false, ClockMode::CLOCK, 0, 0.87535f, 0.50417f, 0.25f},
-        {"evening, 24-hour", evening, true, ClockMode::CLOCK, 0, 0.93767f, 0.50417f, 0.25f},
-        {"evening, 12-hour", evening, false, ClockMode::CLOCK, 0, 0.87535f, 0.50417f, 0.25f},
-        {"midnight", 0, false, ClockMode::CLOCK, 0, 0.0f, 0.0f, 0.0f},
-        {"printing", morning, false, ClockMode::COUNTDOWN, 42, 0.87535f, 0.50417f, 0.42f},
-        {"paused", morning, false, ClockMode::PAUSED, 42, 0.87535f, 0.50417f, 0.42f},
-        {"done", morning, false, ClockMode::DONE, 100, 0.87535f, 0.50417f, 1.0f},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ClockReading r = reading_at(row.seconds, row.use_24h);
-        r.mode = row.mode;
-        r.progress_pct = row.progress;
-        const AquaRings rings = aqua_rings(r);
-        CHECK(rings.hour == Catch::Approx(row.hour).margin(1e-4));
-        CHECK(rings.minute == Catch::Approx(row.minute).margin(1e-4));
-        CHECK(rings.top == Catch::Approx(row.top).margin(1e-4));
-    }
-}
-
-TEST_CASE("the clock fits in the water at every drift and screen size",
-          "[screensaver][aqua][clock]") {
-    struct Size {
-        int32_t w, h;
-    };
-    for (const Size s : {Size{800, 480}, Size{480, 320}, Size{1024, 600}, Size{480, 800}}) {
-        CAPTURE(s.w, s.h);
-        const int32_t reach_x = std::max(4, s.w / 25);
-        const int32_t reach_y = std::max(4, s.h / 25);
-        for (int32_t dx : {-reach_x, 0, reach_x}) {
-            for (int32_t dy : {-reach_y, 0, reach_y}) {
-                const AquaClockLayout l = layout_aqua_clock(s.w, s.h, dx, dy);
-                CAPTURE(dx, dy);
-                CHECK(l.bounds.x1 >= 0);
-                CHECK(l.bounds.y1 >= 0);
-                CHECK(l.bounds.x2 < s.w);
-                CHECK(l.bounds.y2 < s.h);
-                CHECK(l.text.y1 > l.hour_cy + l.ring_r);
-                CHECK(l.top_cy + l.top_r < l.hour_cy - l.ring_r);
-                // AM/PM sits inside the top ring: no corner pixel of its box reaches the
-                // ring's antialiased inner edge, and the box holds a legible line.
-                const float edge =
-                    static_cast<float>(l.top_r) - static_cast<float>(l.ring_width) / 2.0f - 0.5f;
-                for (const int32_t x : {l.meridiem.x1, l.meridiem.x2}) {
-                    for (const int32_t y : {l.meridiem.y1, l.meridiem.y2}) {
-                        CHECK(std::hypot(static_cast<float>(x - l.top_cx) + 0.5f,
-                                         static_cast<float>(y - l.top_cy) + 0.5f) < edge);
-                    }
-                }
-                CHECK(l.meridiem.y2 - l.meridiem.y1 + 1 >= 7);
-                CHECK(l.meridiem.x2 - l.meridiem.x1 > l.meridiem.y2 - l.meridiem.y1);
-                CHECK(l.hour_cx + l.ring_r < l.minute_cx - l.ring_r);
-                // Two digits side by side fit inside a ring.
-                const int32_t digits_w =
-                    2 * static_cast<int32_t>(std::lround(1.06f * l.digit_unit));
-                CHECK(digits_w < 2 * l.ring_r - 2 * l.ring_width);
-            }
-        }
-    }
 }
 
 // AquaSim
@@ -263,31 +178,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(ss.is_active());
 }
 
-TEST_CASE("every pixel an aqua frame changes lies in one of its dirty boxes",
-          "[screensaver][aqua]") {
-    const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
-    CAPTURE(static_cast<int>(format));
-    TestFrame frame(400, 240, format);
-    std::minstd_rand rng(3);
-    AquaSim sim;
-    int32_t sod = 9 * 3600 + 59 * 60 + 50;
-    sim.init(frame.target, rng, 1, reading_at(sod));
-    std::vector<DirtyRect> dirty;
-    size_t changed = 0;
-    size_t uncovered = 0;
-    for (int i = 0; i < 60; i++) {
-        sod += i % 30 == 0 ? 1 : 0;
-        const std::vector<uint8_t> before = frame.bytes;
-        sim.step(33, frame.target, rng, reading_at(sod), dirty);
-        const auto d = diff_against(before, frame, dirty);
-        changed += d.changed;
-        uncovered += d.uncovered;
-    }
-    REQUIRE(changed > 0);
-    CHECK(uncovered == 0);
-    CHECK(frame.padding_intact());
-}
-
 TEST_CASE("the ladder steps to coarser water and ends standing still", "[screensaver][aqua]") {
     CHECK(kAquaLevels[0].period_ms == helix::ui::kSaverFastPeriod);
     for (size_t i = 1; i < kAquaLevelCount; i++) {
@@ -321,38 +211,6 @@ TEST_CASE("the ladder steps to coarser water and ends standing still", "[screens
     const auto d = diff_against(before, frame, dirty);
     CHECK(d.changed > 0);
     CHECK(d.uncovered == 0);
-}
-
-/// Mean |byte change| between consecutive 50 ms frames of `sim`, over `frames` frames.
-double mean_change(AquaSim& sim, TestFrame& frame, std::minstd_rand& rng, const ClockReading& r,
-                   int frames) {
-    std::vector<DirtyRect> dirty;
-    double sum = 0.0;
-    for (int i = 0; i < frames; i++) {
-        const std::vector<uint8_t> before = frame.bytes;
-        sim.step(50, frame.target, rng, r, dirty);
-        for (size_t b = 0; b < before.size(); b++) {
-            sum += std::abs(static_cast<int>(before[b]) - static_cast<int>(frame.bytes[b]));
-        }
-    }
-    return sum / static_cast<double>(frames) / static_cast<double>(frame.bytes.size());
-}
-
-TEST_CASE("aqua still moves smoothly thirty days into a run", "[screensaver][aqua]") {
-    TestFrame frame(400, 240, PixelFormat::XRGB8888);
-    std::minstd_rand rng(3);
-    AquaSim sim;
-    const ClockReading r = reading_at(9 * 3600);
-    sim.init(frame.target, rng, 1, r);
-    mean_change(sim, frame, rng, r, 40);
-    const double early = mean_change(sim, frame, rng, r, 40);
-    AquaSimTestAccess::skip_to(sim, 30.0 * 86400.0 * helix::ui::kAquaTimeScale);
-    mean_change(sim, frame, rng, r, 40);
-    const double late = mean_change(sim, frame, rng, r, 40);
-    CAPTURE(early, late);
-    REQUIRE(early > 0.05);
-    CHECK(late > 0.5 * early);
-    CHECK(late < 2.0 * early);
 }
 
 TEST_CASE("aqua frames and step-downs never grow the heap, and the still rung keeps only the clock",

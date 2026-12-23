@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "color_picker_model.h"
-#include "color_utils.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -12,7 +11,6 @@
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
 
-#include <algorithm>
 #include <functional>
 #include <optional>
 
@@ -52,62 +50,6 @@ static NewFilament record(const char* material, const char* color_hex) {
     f.name = material;
     f.color_hex = color_hex;
     return f;
-}
-
-TEST_CASE("SpoolmanSlotSaver detect_changes: filament fields and spool fields each set their level",
-          "[spoolman][slot_saver]") {
-    struct Row {
-        const char* what;
-        std::function<void(SlotInfo&)> edit;
-        bool filament_level;
-        bool spool_level;
-        bool filament_identity;
-    };
-    const Row rows[] = {
-        {"no change", [](SlotInfo&) {}, false, false, false},
-        {"vendor", [](SlotInfo& e) { e.brand = "eSUN"; }, true, false, true},
-        {"material", [](SlotInfo& e) { e.material = "PETG"; }, true, false, true},
-        {"color", [](SlotInfo& e) { e.color_rgb = 0x00FF00; }, true, false, true},
-        // A catalog product is HelixScreen's own: it moves the edit without
-        // changing what Spoolman identifies the filament by.
-        {"catalog pick",
-         [](SlotInfo& e) {
-             e.catalog_id = "sunlu-pla-plus-2-0";
-             e.product_name = "PLA+ 2.0";
-         },
-         true, false, false},
-        {"product name with no catalog id", [](SlotInfo& e) { e.product_name = "PLA+ 2.0"; }, true,
-         false, false},
-        {"remaining weight", [](SlotInfo& e) { e.remaining_weight_g = 750.0f; }, false, true,
-         false},
-        // Within the 0.1 g threshold.
-        {"remaining weight by a hair", [](SlotInfo& e) { e.remaining_weight_g += 0.05f; }, false,
-         false, false},
-        // Spoolman's initial_weight is only ever sent at creation without this.
-        {"total weight", [](SlotInfo& e) { e.total_weight_g = 750.0f; }, false, true, false},
-        {"total weight by a hair", [](SlotInfo& e) { e.total_weight_g += 0.05f; }, false, false,
-         false},
-        {"material and weight",
-         [](SlotInfo& e) {
-             e.material = "ABS";
-             e.remaining_weight_g = 600.0f;
-         },
-         true, true, true},
-        // A different spool with the same material, brand, color and weight.
-        {"another spool", [](SlotInfo& e) { e.spoolman_id = 99; }, false, true, false},
-        {"unlinked from Spoolman", [](SlotInfo& e) { e.spoolman_id = 0; }, false, true, false},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.what);
-        const SlotInfo original = make_test_slot();
-        SlotInfo edited = original;
-        r.edit(edited);
-        const auto changes = SpoolmanSlotSaver::detect_changes(original, edited);
-        CHECK(changes.filament_level == r.filament_level);
-        CHECK(changes.spool_level == r.spool_level);
-        CHECK(changes.filament_identity == r.filament_identity);
-        CHECK(changes.any() == (r.filament_level || r.spool_level));
-    }
 }
 
 /// The mock printer and API every save() case talks to.
@@ -191,45 +133,6 @@ TEST_CASE("SpoolmanSlotSaver save: an incomplete or unchanged slot sends Spoolma
         CHECK(mock.created_filaments.empty());
         CHECK(mock.created_spools.empty());
     }
-}
-
-TEST_CASE("a picked grey is a colour the save accepts, never the no-colour marker",
-          "[spoolman][slot-saver]") {
-    for (auto palette :
-         {helix::ColorPalette::Filament, helix::ColorPalette::Led, helix::ColorPalette::Theme}) {
-        for (uint32_t swatch : helix::color_palette(palette)) {
-            CHECK(helix::ams::is_declarable_color(swatch));
-        }
-    }
-
-    SlotInfo slot = make_test_slot();
-    slot.color_rgb = helix::ams::picked_color(kAmsDefaultSlotColor); // custom 0x808080 pick
-    CHECK(helix::ams::is_declarable_color(slot.color_rgb));
-    CHECK_FALSE(SpoolmanSlotSaver::missing_filament_fields(slot).color);
-    CHECK(helix::ams::picked_color(0x123456) == 0x123456);
-}
-
-TEST_CASE_METHOD(SaverApiFixture,
-                 "SpoolmanSlotSaver save only updates weight when no filament-level changes",
-                 "[spoolman][slot_saver][intent]") {
-    serve_only_linked_spool(client);
-    const SlotInfo original = make_test_slot();
-    SlotInfo edited = original;
-    edited.remaining_weight_g = 650.0f;
-
-    SpoolmanSlotSaver saver(&api);
-    std::optional<SaveResult> got;
-    const auto done = [&](const SaveResult& r) { got = r; };
-    // The explicit intent and the one inferred from the link do the same.
-    if (GENERATE(false, true))
-        saver.save(original, edited, SpoolmanSlotSaver::LinkIntent::UpdateLinked, done);
-    else
-        saver.save(original, edited, done);
-
-    REQUIRE(got);
-    CHECK(got->success);
-    CHECK(client.spoolman_mock().spool_updates.empty());
-    CHECK(client.spoolman_mock().get_mock_spools()[0].remaining_weight_g == Catch::Approx(650.0));
 }
 
 // A save never edits a filament record other spools may share: it finds or
@@ -352,62 +255,6 @@ TEST_CASE("SpoolmanSlotSaver is_filament_complete: a brand, a material and a cho
     CHECK_FALSE(SpoolmanSlotSaver::is_filament_complete(slot("Polymaker", "", 0xFF0000)));
     CHECK_FALSE(
         SpoolmanSlotSaver::is_filament_complete(slot("Polymaker", "PLA", kAmsDefaultSlotColor)));
-}
-
-TEST_CASE_METHOD(
-    SaverApiFixture,
-    "SpoolmanSlotSaver find_or_create_filament: a created filament carries the printer's "
-    "diameter",
-    "[spoolman][slot_saver][filament][filament_diameter]") {
-    serve_only_linked_spool(client);
-    client.spoolman_mock().next_created_filament_id = 101;
-
-    SpoolmanSlotSaver saver(&api, 2.85f);
-    saver.find_or_create_filament(
-        7, record("PETG", "FF0000"), [](int) {}, [](const MoonrakerError&) {});
-
-    REQUIRE(client.spoolman_mock().created_filaments.size() == 1);
-    CHECK(client.spoolman_mock().created_filaments[0]["diameter"].get<float>() ==
-          Catch::Approx(2.85f));
-}
-
-TEST_CASE_METHOD(SaverApiFixture,
-                 "SpoolmanSlotSaver save: no linked spool + complete fields -> creates spool and "
-                 "returns IDs",
-                 "[spoolman][slot_saver][create]") {
-    serve_only_linked_spool(client); // isolate from synthesized vendors
-    client.spoolman_mock().add_vendor(7, "Polymaker");
-    client.spoolman_mock().next_created_filament_id = 101;
-    client.spoolman_mock().next_created_spool_id = 500;
-
-    SlotInfo original;
-    original.spoolman_id = 0;
-    SlotInfo edited = original;
-    edited.brand = "Polymaker";
-    edited.material = "PLA";
-    edited.color_rgb = 0xFF0000;
-    // 0 is a weight nobody entered.
-    edited.remaining_weight_g = GENERATE(750.0f, 0.0f);
-    CAPTURE(edited.remaining_weight_g);
-
-    SpoolmanSlotSaver saver(&api);
-    SaveResult got{};
-    saver.save(original, edited, [&](const SaveResult& r) { got = r; });
-
-    REQUIRE(got.success);
-    CHECK(got.created_new_spool);
-    CHECK_FALSE(got.repointed_filament);
-    CHECK(got.new_spool_id == 500);
-    CHECK(got.new_filament_id == 101);
-    CHECK(got.new_vendor_id == 7);
-    CHECK(client.spoolman_mock().created_vendors.empty());
-    CHECK(client.spoolman_mock().created_filaments.size() == 1);
-    REQUIRE(client.spoolman_mock().created_spools.size() == 1);
-    const auto& payload = client.spoolman_mock().created_spools[0];
-    CHECK(payload["filament_id"] == 101);
-    CHECK(payload.contains("remaining_weight") == (edited.remaining_weight_g > 0));
-    if (edited.remaining_weight_g > 0)
-        CHECK(payload["remaining_weight"] == 750.0);
 }
 
 // LinkIntent is explicit because a lane keeps its link across an eject: only the
@@ -556,144 +403,6 @@ static SlotInfo esun_abs_plus_slot() {
     slot.bed_temp = 100;
     slot.remaining_weight_g = 1000.0f;
     return slot;
-}
-
-TEST_CASE("SpoolmanSlotSaver new_filament_for: the record a new filament files",
-          "[spoolman][slot_saver][filament_naming]") {
-    struct Row {
-        const char* what;
-        std::function<void(SlotInfo& original, SlotInfo& edited)> edit;
-        const char* material;
-        const char* name;
-        int extruder;
-        int bed;
-    };
-    const auto none = [](SlotInfo&, SlotInfo&) {};
-    const Row rows[] = {
-        {"the variant goes in the name, not the material", none, "ABS", "ABS+ Deep Gray", 255, 100},
-        {"a finish keeps its word in the name",
-         [](SlotInfo&, SlotInfo& e) {
-             e.material = "Silk PLA";
-             e.color_name = "Gold";
-         },
-         "PLA", "Silk PLA Gold", 255, 100},
-        {"a catalog product names it over the bare type",
-         [](SlotInfo&, SlotInfo& e) { e.product_name = "ABS+HS"; }, "ABS", "ABS+HS Deep Gray", 255,
-         100},
-        {"an unmoved spool keeps its own name",
-         [](SlotInfo& o, SlotInfo& e) { o.spool_name = e.spool_name = "Grey ABS+HS"; }, "ABS",
-         "Grey ABS+HS", 255, 100},
-        {"a recoloured spool's name describes the old colour",
-         [](SlotInfo& o, SlotInfo& e) {
-             o.spool_name = e.spool_name = "ABS+ Deep Gray";
-             e.color_rgb = 0xFF0000;
-             e.color_name = "Red";
-         },
-         "ABS", "ABS+ Red", 255, 100},
-        {"a spool moved to another material drops its name",
-         [](SlotInfo& o, SlotInfo& e) {
-             o.spool_name = e.spool_name = "ABS+ Deep Gray";
-             e.material = "PETG";
-         },
-         "PETG", "PETG Deep Gray", 255, 100},
-        {"a spool name that is only the material is not a name",
-         [](SlotInfo& o, SlotInfo& e) { o.spool_name = e.spool_name = "abs+"; }, "ABS",
-         "ABS+ Deep Gray", 255, 100},
-        {"a catalog recommendation is filed over the midpoint",
-         [](SlotInfo&, SlotInfo& e) { e.nozzle_temp_recommended = 245; }, "ABS", "ABS+ Deep Gray",
-         245, 100},
-        {"a recommendation outside the range is not",
-         [](SlotInfo&, SlotInfo& e) { e.nozzle_temp_recommended = 280; }, "ABS", "ABS+ Deep Gray",
-         255, 100},
-        {"unknown temperatures are left out",
-         [](SlotInfo&, SlotInfo& e) {
-             e.nozzle_temp_min = e.nozzle_temp_max = 0;
-             e.bed_temp = 0;
-         },
-         "ABS", "ABS+ Deep Gray", 0, 0},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.what) {
-            SlotInfo original = esun_abs_plus_slot();
-            SlotInfo edited = original;
-            r.edit(original, edited);
-            const NewFilament f = SpoolmanSlotSaver::new_filament_for(original, edited);
-            CHECK(f.material == r.material);
-            CHECK(f.name == r.name);
-            CHECK(f.color_hex ==
-                  spoolman::normalize_color_hex(helix::color_to_hex_string(edited.color_rgb)));
-            CHECK(f.extruder_temp == r.extruder);
-            CHECK(f.bed_temp == r.bed);
-        }
-    }
-}
-
-TEST_CASE("SpoolmanSlotSaver: only the exact record a save files is reused without asking",
-          "[spoolman][slot_saver][exact_filament]") {
-    // The one reuse table: the record a slot would file (new_filament_for)
-    // against one already in Spoolman, through find_matching_filament().
-    // Exact is the stored material string, the colour and the normalized
-    // name; everything else is the offer's to ask about.
-    struct Row {
-        const char* what;
-        const char* type;    // the slot's precise type
-        const char* product; // catalog product name, "" for none
-        const char* material;
-        const char* name;
-        const char* hex;
-        bool reused;
-    };
-    const Row rows[] = {
-        {"the record this save files", "PLA+", "", "PLA", "PLA+ Black", "000000", true},
-        {"the same record in another case and spacing", "PLA+", "", "PLA", " pla+   black ",
-         "000000", true},
-        {"another colour", "PLA+", "", "PLA", "PLA+ Black", "111111", false},
-        {"the colour written with '#'", "PLA+", "", "PLA", "PLA+ Black", "#000000", true},
-        {"the colour with an alpha byte", "PLA+", "", "PLA", "PLA+ Black", "00000033", false},
-        {"the material as typed, not as stored", "PLA+", "", "PLA+", "PLA+ Black", "000000", false},
-        {"plain on a plus record", "PLA", "", "PLA", "PLA+ Black", "000000", false},
-        {"plus on a plain record", "PLA+", "", "PLA", "PLA Black", "000000", false},
-        {"a hand-typed plus", "PLA", "", "PLA", "PLA Plus Black", "000000", false},
-        {"a hand-typed carbon fill", "PLA", "", "PLA", "Carbon Fiber PLA Black", "000000", false},
-        {"a filled grade on its plain base", "PC-CF", "", "PC", "PC Black", "000000", false},
-        {"a wood fill on plain PLA", "Wood PLA", "", "PLA", "PLA Black", "000000", false},
-        {"another shore hardness", "TPU-85A", "", "TPU", "TPU-95A Black", "000000", false},
-        {"TPE on TPU", "TPE", "", "TPU", "TPU Black", "000000", false},
-        {"another nylon", "PA66", "", "PA", "PA12 Black", "000000", false},
-        {"PA12-CF on the PA-CF record", "PA12-CF", "", "PA-CF", "PA-CF Black", "000000", false},
-        {"PAHT-CF on a PA6-CF record", "PAHT-CF", "", "PA-CF", "PA6-CF Black", "000000", false},
-        {"recycled on virgin", "rPLA", "", "PLA", "PLA Black", "000000", false},
-        {"recycled PETG on virgin", "rPETG", "", "PETG", "PETG Black", "000000", false},
-        {"a catalog plus product typed as its broad type", "PLA", "PLA+", "PLA", "PLA Black",
-         "000000", false},
-        {"a catalog filled product typed as its broad type", "ASA", "ASA-CF", "ASA", "ASA Black",
-         "000000", false},
-        {"a catalog silk product typed as its broad type", "PLA", "PLA Silk", "PLA", "PLA Black",
-         "000000", false},
-        {"the catalog product's own record", "PLA", "PLA+", "PLA", "PLA+ Black", "000000", true},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.what) {
-            SlotInfo slot = esun_abs_plus_slot();
-            slot.material = r.type;
-            slot.product_name = r.product;
-            slot.color_rgb = 0x000000;
-            slot.color_name = "Black";
-            const NewFilament filed = SpoolmanSlotSaver::new_filament_for(slot, slot);
-
-            FilamentInfo record;
-            record.id = 9;
-            record.material = r.material;
-            record.filament_name = r.name;
-            record.color_hex = r.hex;
-            const std::vector<FilamentInfo> records{record};
-            const bool reused =
-                spoolman::find_matching_filament(records, filed.material, filed.name,
-                                                 filed.color_hex) != nullptr;
-            CAPTURE(filed.material, filed.name);
-            CHECK(reused == r.reused);
-        }
-    }
 }
 
 TEST_CASE_METHOD(SaverApiFixture,

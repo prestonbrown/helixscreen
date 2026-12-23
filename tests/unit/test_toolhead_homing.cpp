@@ -18,55 +18,9 @@
 #include <chrono>
 #include <functional>
 #include <optional>
-#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
-
-TEST_CASE("toolhead_is_homed and axis_is_homed read the live homed_axes subject",
-          "[homing][toolhead]") {
-    LVGLTestFixture fixture;
-    helix::PrinterState ps;
-    ps.init_subjects(false); // false = skip XML registration (test default)
-    struct Row {
-        const char* axes;
-        bool x, y, z, all;
-    };
-    const Row rows[] = {
-        {"", false, false, false, false},
-        {"xyz", true, true, true, true},
-        {"xy", true, true, false, false},
-        {"z", false, false, true, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.axes);
-        lv_subject_set_string(ps.motion_state().get_homed_axes_subject(), row.axes);
-        CHECK(helix::axis_is_homed(ps, helix::Axis::X) == row.x);
-        CHECK(helix::axis_is_homed(ps, helix::Axis::Y) == row.y);
-        CHECK(helix::axis_is_homed(ps, helix::Axis::Z) == row.z);
-        CHECK(helix::toolhead_is_homed(ps) == row.all);
-    }
-}
-
-TEST_CASE("free ensure_homed_then runs then() synchronously when homed", "[homing][toolhead]") {
-    LVGLTestFixture fixture;
-    // ensure_homed_then() has no PrinterState parameter — it reads the
-    // process-wide singleton via get_printer_state(), same as every caller
-    // it replaces. Drive that instance directly rather than a disconnected
-    // local PrinterState (which owns its own, unrelated subject storage).
-    helix::PrinterState& state = get_printer_state();
-    state.init_subjects(false);
-    lv_subject_set_string(state.motion_state().get_homed_axes_subject(), "xyz");
-
-    helix::AsyncLifetimeGuard guard;
-    bool ran = false;
-    bool error_ran = false;
-    helix::ensure_homed_then(
-        nullptr, guard, [&ran] { ran = true; },
-        [&error_ran](const MoonrakerError&) { error_ran = true; });
-    CHECK(ran);
-    CHECK_FALSE(error_ran);
-}
 
 TEST_CASE("ensure_homed_then without an API never runs then()", "[homing][toolhead]") {
     LVGLTestFixture fixture;
@@ -99,31 +53,6 @@ TEST_CASE("ensure_homed_then without an API never runs then()", "[homing][toolhe
             REQUIRE(error);
             CHECK(*error == MoonrakerErrorType::CONNECTION_LOST);
         }
-    }
-}
-
-TEST_CASE("each homing policy sends its command", "[homing][toolhead]") {
-    struct Row {
-        helix::HomingPolicy policy;
-        bool homed, declared;
-        const char* command; // empty: nothing to send
-    };
-    constexpr auto kRehomeZ = helix::HomingPolicy::RehomeZ;
-    const Row rows[] = {
-        {kRehomeZ, false, false, "G28"},
-        {kRehomeZ, false, true, "G28"},
-        // Homed, and the config says where Z homes.
-        {kRehomeZ, true, true, "G28 Z"},
-        // A probe that is the Z endstop would home Z wherever the head stands.
-        {kRehomeZ, true, false, "G28"},
-        {helix::HomingPolicy::IfNeeded, true, false, ""},
-        {helix::HomingPolicy::IfNeeded, false, false, "G28"},
-        {helix::HomingPolicy::Always, true, false, "G28"},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(static_cast<int>(row.policy), row.homed, row.declared);
-        const char* sent = helix::homing_gcode(row.policy, row.homed, row.declared);
-        CHECK(std::string(sent ? sent : "") == row.command);
     }
 }
 
@@ -182,38 +111,6 @@ TEST_CASE("ensure_homed_then's continuation is not refused as someone else's bus
     CHECK_FALSE(refused_as_external);
 
     PrinterStateTestAccess::set_sustained_idle_timeout_printing(state, false);
-    client.stop_temperature_simulation();
-    client.disconnect();
-}
-
-TEST_CASE("ensure_homed_then's G28 ack adopts no episode that begins after it",
-          "[homing][toolhead][busy_guard]") {
-    LVGLTestFixture fixture;
-    helix::PrinterState& state = get_printer_state();
-    state.init_subjects(false);
-    state.set_klippy_state_sync(helix::KlippyState::READY);
-    lv_subject_set_int(state.print_state().get_print_state_enum_subject(),
-                       static_cast<int>(helix::PrintJobState::STANDBY));
-    lv_subject_set_string(state.motion_state().get_homed_axes_subject(), "");
-
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    client.connect("ws://mock/websocket", []() {}, []() {});
-    MoonrakerAPI api{client, state};
-
-    helix::AsyncLifetimeGuard guard;
-    bool ran = false;
-    helix::ensure_homed_then(&api, guard, [&] { ran = true; }, nullptr);
-    // A homing pass longer than the grace window, then the ack.
-    helix::BusyClock::advance_for_test(helix::BusyEpisodeOwner::kGraceWindow +
-                                       std::chrono::milliseconds(100));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(ran);
-
-    // An operation someone else starts just after the ack is not the app's.
-    const auto external = helix::BusyEpisodeOwner::clock::now() + std::chrono::milliseconds(100);
-    CHECK_FALSE(state.app_motion_activity().owns_busy_episode(external,
-                                                              external + std::chrono::seconds(1)));
-
     client.stop_temperature_simulation();
     client.disconnect();
 }

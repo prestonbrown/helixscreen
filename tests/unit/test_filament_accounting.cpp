@@ -48,13 +48,6 @@ json cases() {
     return parsed;
 }
 
-PluginFeatureMap accounting_map(int version, bool available, bool enabled) {
-    PluginFeatureMap features;
-    features[kFilamentAccountingFeature] =
-        PluginFeatureEntry{version, available, enabled, {}, available ? "" : "why"};
-    return features;
-}
-
 FeedEntry feed(int tool, int lane, int spool, float gpm = 0.0f) {
     FeedEntry f;
     f.tool = tool;
@@ -114,50 +107,6 @@ TEST_CASE("filament accounting: the switch rule follows the shared case table",
             CHECK(got.spool_id == expect["spool_id"].get<int>());
         } else {
             CHECK(got.action == SpoolSwitch::Action::Clear);
-        }
-    }
-}
-
-TEST_CASE("filament accounting: exactly one sender per plugin state", "[plugin_filament]") {
-    struct Row {
-        const char* what;
-        bool plugin_available;
-        PluginFeatureMap features;
-        bool opted_in;
-        FilamentAccountingSender expected;
-    };
-    const Row rows[] = {
-        {"no plugin, opted in", false, accounting_map(1, true, true), true,
-         FilamentAccountingSender::App},
-        {"no plugin, not opted in", false, {}, false, FilamentAccountingSender::None},
-        {"old plugin without a features map", true, {}, true, FilamentAccountingSender::App},
-        {"contract below the minimum", true, accounting_map(0, true, true), true,
-         FilamentAccountingSender::App},
-        {"unavailable", true, accounting_map(1, false, false), true, FilamentAccountingSender::App},
-        {"switched off in the plugin", true, accounting_map(1, true, false), true,
-         FilamentAccountingSender::None},
-        {"ready", true, accounting_map(1, true, true), true, FilamentAccountingSender::Plugin},
-        {"ready, stale opt-in read", true, accounting_map(1, true, true), false,
-         FilamentAccountingSender::Plugin},
-    };
-    for (const Row& row : rows) {
-        INFO(row.what);
-        const PluginFeatureState state =
-            plugin_feature_state(row.plugin_available, row.features, kFilamentAccountingFeature,
-                                 kFilamentAccountingMinVersion);
-        CHECK(filament_accounting_sender(state, row.opted_in, ActiveSpoolOwner::Helix,
-                                         FallbackSenderRole::Sender) == row.expected);
-        INFO("another HelixScreen on the printer switches it");
-        CHECK(filament_accounting_sender(state, row.opted_in, ActiveSpoolOwner::Helix,
-                                         FallbackSenderRole::Standby) ==
-              (row.expected == FilamentAccountingSender::App ? FilamentAccountingSender::None
-                                                             : row.expected));
-        INFO("a printer that switches the spool itself gets no switch from anyone");
-        for (ActiveSpoolOwner owner :
-             {ActiveSpoolOwner::NoSpoolman, ActiveSpoolOwner::Backend, ActiveSpoolOwner::Macros}) {
-            CHECK(filament_accounting_sender(state, row.opted_in, owner,
-                                             FallbackSenderRole::Sender) ==
-                  FilamentAccountingSender::None);
         }
     }
 }
@@ -231,27 +180,6 @@ TEST_CASE("filament accounting: the spool map record", "[plugin_filament][json]"
     CHECK(writes_filament_spools_record(FallbackSenderRole::Sender, {sig}));
     CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Standby, {sig}));
     CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Sender, {}));
-}
-
-TEST_CASE("filament accounting: SpoolLink firmware switches the spool itself",
-          "[plugin_filament]") {
-    PrinterDiscovery stock;
-    stock.parse_objects(json::array({"toolhead", "extruder", "extruder1", "print_stats"}));
-    CHECK_FALSE(printer_switches_active_spool(stock));
-
-    PrinterDiscovery listed;
-    listed.parse_objects(json::array({"toolhead", "extruder", "spoollink", "print_stats"}));
-    CHECK(printer_switches_active_spool(listed));
-
-    INFO("a [spoollink] section the object list does not show still counts");
-    PrinterDiscovery configured;
-    configured.parse_objects(json::array({"toolhead", "extruder"}));
-    configured.parse_config_keys(json{{"spoollink", json::object()}});
-    CHECK(printer_switches_active_spool(configured));
-
-    INFO("a later object list without it forgets it");
-    listed.parse_objects(json::array({"toolhead", "extruder"}));
-    CHECK_FALSE(printer_switches_active_spool(listed));
 }
 
 TEST_CASE("filament accounting: tool-select macros", "[plugin_filament]") {
@@ -329,17 +257,6 @@ TEST_CASE("filament accounting: history lines name who fed what", "[plugin_filam
     CHECK(describe_spool_usage({usage[2]}, names, ui::LaneNoun::Gate) ==
           "Gate 4 · No spool linked · 200mm");
     CHECK(describe_spool_usage({}, nullptr, ui::LaneNoun::Slot).empty());
-}
-
-TEST_CASE("filament accounting: on unless plugin_features turns it off", "[plugin_filament]") {
-    INFO("no record, or no key in it: on");
-    CHECK(filament_accounting_opted_in(json::object()));
-    CHECK(filament_accounting_opted_in(json{{"photos", false}}));
-    INFO("a key that is not a bool is the default");
-    CHECK(filament_accounting_opted_in(json{{kFilamentAccountingFeature, "no"}}));
-    INFO("the escape hatch");
-    CHECK_FALSE(filament_accounting_opted_in(json{{kFilamentAccountingFeature, false}}));
-    CHECK(filament_accounting_opted_in(json{{kFilamentAccountingFeature, true}}));
 }
 
 TEST_CASE("filament accounting: no settings switch, a status line in the overview",

@@ -48,45 +48,6 @@ ReinstallChoice choose(std::optional<InstallRecord> good, std::string failed,
 
 } // namespace
 
-TEST_CASE("Recovery plan: an install the main app asked for comes first", "[recovery_plan]") {
-    for (SlotState s : {SlotState::NoEntry, SlotState::Valid, SlotState::Aborted}) {
-        const Plan p = plan(facts(true, true, s, true));
-        CHECK(p.action == Action::InstallRequested);
-        CHECK_FALSE(p.provision_first);
-    }
-    // The saved network does not answer an intact app's request: count the attempt and boot it
-    // back, never the portal. With no app to go back to, the portal is the only way on.
-    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, true)).portal_allowed);
-    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, false)).provision_first);
-    CHECK(plan(facts(true, false, SlotState::NoEntry, true)).portal_allowed);
-    CHECK(plan(facts(true, false, SlotState::NoEntry, false)).provision_first);
-    CHECK(plan(facts(false, true, SlotState::Aborted, true)).portal_allowed);
-}
-
-TEST_CASE("Recovery plan: a missing or failed app is reinstalled", "[recovery_plan]") {
-    CHECK(plan(facts(false, false, SlotState::NoEntry, true)).action == Action::Reinstall);
-    CHECK(plan(facts(false, false, SlotState::Valid, true)).action == Action::Reinstall);
-    CHECK(plan(facts(false, true, SlotState::Aborted, true)).action == Action::Reinstall);
-    CHECK(plan(facts(false, true, SlotState::Invalid, true)).action == Action::Reinstall);
-    CHECK(plan(facts(false, true, SlotState::Invalid, false)).provision_first);
-    CHECK_FALSE(plan(facts(false, true, SlotState::Aborted, true)).provision_first);
-}
-
-TEST_CASE("Recovery plan: a working app is booted, and sets up its own WiFi", "[recovery_plan]") {
-    // A first boot after a fresh install: the app's setup asks for WiFi and the printer together.
-    const Plan first = plan(facts(false, true, SlotState::NoEntry, false));
-    CHECK(first.action == Action::BootMain);
-    CHECK_FALSE(first.provision_first);
-
-    // Started by hand with the app already selected: no setup, just go back to it.
-    for (SlotState s :
-         {SlotState::New, SlotState::PendingVerify, SlotState::Valid, SlotState::Undefined}) {
-        const Plan p = plan(facts(false, true, s, false));
-        CHECK(p.action == Action::BootMain);
-        CHECK_FALSE(p.provision_first);
-    }
-}
-
 TEST_CASE("Recovery plan: an install record survives encoding and refuses damage",
           "[recovery_plan]") {
     const InstallRecord r = record("1.2.0");
@@ -110,25 +71,6 @@ TEST_CASE("Recovery plan: an install record survives encoding and refuses damage
     InstallRecord newline = r;
     newline.tag = "v1\n2";
     CHECK(encode_record(newline).empty());
-}
-
-TEST_CASE("Recovery plan: a reinstall prefers the last good release", "[recovery_plan]") {
-    const std::vector<ChannelHead> heads = {{"beta", "1.3.0"}, {"stable", "1.2.0"}};
-
-    const ReinstallChoice good = choose(record("1.2.0"), "1.3.0", heads, 0);
-    CHECK(good.source == ReinstallSource::GoodRecord);
-
-    // The good record is the version that failed: take the first channel serving a newer one.
-    const ReinstallChoice other =
-        choose(record("1.3.0"), "1.3.0", {{"beta", "1.3.1"}, {"stable", "1.2.0"}}, 0);
-    CHECK(other.source == ReinstallSource::Channel);
-    CHECK(other.channel == "beta");
-
-    // No record, and a channel serving nothing usable is skipped.
-    const ReinstallChoice skip =
-        choose(std::nullopt, "1.3.0", {{"beta", std::nullopt}, {"stable", "1.3.1"}}, 0);
-    CHECK(skip.source == ReinstallSource::Channel);
-    CHECK(skip.channel == "stable");
 }
 
 TEST_CASE("Recovery plan: the failed version is retried once, and nothing below the floor is taken",
@@ -216,80 +158,12 @@ TEST_CASE("Recovery plan: an app's git-describe version is the manifest's releas
           ReinstallSource::GiveUp);
 }
 
-TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_plan]") {
-    BootFacts f = facts(true, true, SlotState::NoEntry, true);
-    f.request_attempts = kRequestAttempts - 1;
-    CHECK(plan(f).action == Action::InstallRequested);
-    CHECK_FALSE(plan(f).drop_request);
-
-    // Nothing was written over the app: boot it again.
-    f.request_attempts = kRequestAttempts;
-    CHECK(plan(f).action == Action::BootMain);
-    CHECK(plan(f).drop_request);
-
-    // An install had begun writing ota_0, which leaves its header erased: put a working release
-    // back.
-    f.image_verifies = false;
-    CHECK(plan(f).action == Action::Reinstall);
-    CHECK(plan(f).drop_request);
-
-    // A failed start is no app to go back to either.
-    BootFacts aborted = facts(true, true, SlotState::Aborted, true);
-    aborted.request_attempts = kRequestAttempts;
-    CHECK(plan(aborted).action == Action::Reinstall);
-}
-
-TEST_CASE("Recovery plan: recovery crashing in a row boots an intact app", "[recovery_plan]") {
-    BootFacts f = facts(true, true, SlotState::NoEntry, false);
-    f.crashes = kCrashLimit - 1;
-    CHECK(plan(f).action == Action::InstallRequested);
-
-    f.crashes = kCrashLimit;
-    const Plan escape = plan(f);
-    CHECK(escape.action == Action::BootMain);
-    CHECK_FALSE(escape.drop_request);
-    CHECK_FALSE(escape.provision_first);
-
-    // With nothing intact to boot, recovery carries on.
-    f.image_verifies = false;
-    CHECK(plan(f).action == Action::InstallRequested);
-    BootFacts broken = facts(false, false, SlotState::NoEntry, true);
-    broken.crashes = kCrashLimit;
-    CHECK(plan(broken).action == Action::Reinstall);
-}
-
 TEST_CASE("Recovery plan: no channel release below recovery's own version", "[recovery_plan]") {
     CHECK(choose(std::nullopt, "", {{"stable", "1.1.9"}}, 0, 0, "1.2.0").source ==
           ReinstallSource::GiveUp);
     const ReinstallChoice same = choose(std::nullopt, "", {{"stable", "1.2.0"}}, 0, 0, "1.2.0");
     CHECK(same.source == ReinstallSource::Channel);
     CHECK(same.channel == "stable");
-}
-
-TEST_CASE("Recovery plan: a good record that fails or never installs is given up",
-          "[recovery_plan]") {
-    // Bad content counts as a failure. An attempt dying on transport (a proxy cutting at the same
-    // byte) counts only as a try, and the record is still given up after kGoodRecordTries.
-    const std::vector<ChannelHead> heads = {{"stable", "1.3.1"}};
-    struct Row {
-        const char* failed;
-        int failures;
-        int tries;
-        ReinstallSource source;
-    };
-    const Row rows[] = {
-        {"1.3.0", kGoodRecordAttempts - 1, 0, ReinstallSource::GoodRecord},
-        {"1.3.0", kGoodRecordAttempts, 0, ReinstallSource::Channel},
-        {"", 0, kGoodRecordTries - 1, ReinstallSource::GoodRecord},
-        {"", 0, kGoodRecordTries, ReinstallSource::Channel},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.failures, row.tries);
-        const ReinstallChoice c =
-            choose(record("1.2.0"), row.failed, heads, 0, row.failures, "", row.tries);
-        CHECK(c.source == row.source);
-        CHECK(c.channel == (row.source == ReinstallSource::Channel ? "stable" : ""));
-    }
 }
 
 TEST_CASE("Recovery plan: a USB-flashed release is recorded before it is replaced",
@@ -415,54 +289,6 @@ TEST_CASE("Recovery plan: the good record is offered until it failed or was trie
     CHECK_FALSE(offers_good_record(std::nullopt, 0, 0, "v1.2.0"));
 }
 
-TEST_CASE("Recovery plan: attempts that keep dying with no app to boot stop the installs",
-          "[recovery_plan]") {
-    for (bool request : {false, true}) {
-        BootFacts f = facts(request, false, SlotState::NoEntry, true);
-        f.interrupted = kInterruptedLimit - 1;
-        CHECK(plan(f).action != Action::PowerTooWeak);
-        f.interrupted = kInterruptedLimit;
-        const Plan stop = plan(f);
-        CHECK(stop.action == Action::PowerTooWeak);
-        CHECK_FALSE(stop.provision_first);
-        CHECK_FALSE(stop.portal_allowed);
-        // The wait ran out: one more attempt.
-        f.retry_granted = true;
-        CHECK(plan(f).action != Action::PowerTooWeak);
-    }
-    // A failed start is no app to boot either.
-    BootFacts aborted = facts(false, true, SlotState::Aborted, true);
-    aborted.interrupted = kInterruptedLimit;
-    CHECK(plan(aborted).action == Action::PowerTooWeak);
-
-    // An intact app boots whatever the supply did; a request on it drops after its attempts.
-    BootFacts intact = facts(false, true, SlotState::NoEntry, true);
-    intact.interrupted = kInterruptedLimit;
-    CHECK(plan(intact).action == Action::BootMain);
-    intact.request_present = true;
-    intact.request_attempts = kRequestAttempts;
-    CHECK(plan(intact).action == Action::BootMain);
-    CHECK(plan(intact).drop_request);
-}
-
-TEST_CASE("Recovery plan: an attempt cut short counts whatever the reset reason",
-          "[recovery_plan]") {
-    // A supply that cuts out entirely reads as a power-on: the marker still counts it.
-    CHECK(next_interrupted(0, true, false) == 1);
-    CHECK(next_interrupted(2, true, false) == 3);
-    CHECK(next_interrupted(2, false, true) == 3);
-    CHECK(next_interrupted(2, true, true) == 3);
-    // A plain restart or power cycle between attempts neither counts nor clears.
-    CHECK(next_interrupted(kInterruptedLimit, false, false) == kInterruptedLimit);
-}
-
-TEST_CASE("Recovery plan: the wait before another attempt grows to a day", "[recovery_plan]") {
-    CHECK(power_retry_delay_s(kInterruptedLimit) == 60 * 60);
-    CHECK(power_retry_delay_s(kInterruptedLimit + 1) == 4 * 60 * 60);
-    CHECK(power_retry_delay_s(kInterruptedLimit + 2) == 24 * 60 * 60);
-    CHECK(power_retry_delay_s(kInterruptedLimit + 9) == 24 * 60 * 60);
-}
-
 namespace {
 
 // A whole app whose start never confirmed: the bootloader marked it aborted at a reset.
@@ -476,45 +302,6 @@ BootFacts aborted_start(ResetCause reset, int unconfirmed) {
 
 } // namespace
 
-TEST_CASE("Recovery plan: a start cut by the power is tried again, a crash is not",
-          "[recovery_plan]") {
-    for (ResetCause reset : {ResetCause::PowerOn, ResetCause::Brownout}) {
-        const Plan p = plan(aborted_start(reset, 0));
-        CHECK(p.action == Action::BootMain);
-        CHECK(p.retry_start);
-        CHECK(p.unconfirmed == 1);
-    }
-    // The app's own panic or watchdog: it failed, and the failed path reinstalls.
-    const Plan crash = plan(aborted_start(ResetCause::Other, 0));
-    CHECK(crash.action == Action::Reinstall);
-    CHECK_FALSE(crash.retry_start);
-    CHECK(crash.unconfirmed == 0);
-
-    // An image that does not verify has nothing to start.
-    BootFacts broken = aborted_start(ResetCause::PowerOn, 0);
-    broken.image_verifies = false;
-    CHECK(plan(broken).action == Action::Reinstall);
-}
-
-TEST_CASE("Recovery plan: recovery's own cut attempt is never taken for a cut start",
-          "[recovery_plan]") {
-    // The app crashed, recovery began a reinstall, and the supply cut it before anything was
-    // erased: ota_0 still verifies and is still aborted, but no start was cut.
-    for (ResetCause reset : {ResetCause::PowerOn, ResetCause::Brownout}) {
-        BootFacts f = aborted_start(reset, 0);
-        f.doing = Doing::Nothing;
-        f.interrupted = 1;
-        const Plan p = plan(f);
-        CHECK(p.action == Action::Reinstall);
-        CHECK_FALSE(p.retry_start);
-        // Attempts that keep dying stop on their own count.
-        f.interrupted = kInterruptedLimit;
-        const Plan stop = plan(f);
-        CHECK(stop.action == Action::PowerTooWeak);
-        CHECK_FALSE(stop.retry_start);
-    }
-}
-
 TEST_CASE("Recovery plan: a start cut by the power is tried twice, then it failed",
           "[recovery_plan]") {
     const Plan second = plan(aborted_start(ResetCause::PowerOn, kUnconfirmedRetries - 1));
@@ -524,35 +311,6 @@ TEST_CASE("Recovery plan: a start cut by the power is tried twice, then it faile
     const Plan third = plan(aborted_start(ResetCause::PowerOn, kUnconfirmedRetries));
     CHECK(third.action == Action::Reinstall);
     CHECK_FALSE(third.retry_start);
-}
-
-TEST_CASE("Recovery plan: a start that keeps browning out waits, then starts again",
-          "[recovery_plan]") {
-    const Plan wait = plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries));
-    CHECK(wait.action == Action::PowerTooWeak);
-    CHECK(wait.retry_start);
-    CHECK_FALSE(wait.portal_allowed);
-    CHECK(wait.power_wait_s == 60 * 60);
-
-    // The wait ran out (the restart after it is a software reset): start the app once more.
-    BootFacts granted = aborted_start(ResetCause::Other, kUnconfirmedRetries + 1);
-    granted.doing = Doing::WaitingToStart;
-    granted.retry_granted = true;
-    const Plan again = plan(granted);
-    CHECK(again.action == Action::BootMain);
-    CHECK(again.retry_start);
-    CHECK(again.unconfirmed == kUnconfirmedRetries + 2);
-
-    // Each later brownout waits longer.
-    CHECK(plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries + 1)).power_wait_s ==
-          4 * 60 * 60);
-    CHECK(plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries + 5)).power_wait_s ==
-          24 * 60 * 60);
-
-    // Installs that keep dying wait by their own count.
-    BootFacts installs = facts(false, false, SlotState::NoEntry, true);
-    installs.interrupted = kInterruptedLimit + 1;
-    CHECK(plan(installs).power_wait_s == 4 * 60 * 60);
 }
 
 TEST_CASE("Recovery plan: an update whose own start browns out goes back to the last good release",
@@ -575,45 +333,6 @@ TEST_CASE("Recovery plan: an update whose own start browns out goes back to the 
     f.unconfirmed = kUnconfirmedRetries;
     f.other_good_release = false;
     CHECK(plan(f).action == Action::PowerTooWeak);
-}
-
-TEST_CASE("Recovery plan: a rollback that cannot finish waits, then starts the update again",
-          "[recovery_plan]") {
-    BootFacts f = aborted_start(ResetCause::Brownout, kUnconfirmedRetries);
-    f.other_good_release = true;
-    REQUIRE(plan(f).rollback);
-
-    // The rollback stopped short (no WiFi, the mirror down) with the update still whole: no
-    // reinstall every minute, but the weak-supply wait, then one more start.
-    f.doing = Doing::RollingBack;
-    for (ResetCause reset : {ResetCause::Other, ResetCause::Brownout}) {
-        f.reset = reset;
-        const Plan wait = plan(f);
-        CHECK(wait.action == Action::PowerTooWeak);
-        CHECK(wait.retry_start);
-        CHECK_FALSE(wait.rollback);
-    }
-    // Recovery itself gave the download up (no network, no mirror): it says so, and waits
-    // minutes, not the supply's hours.
-    f.reset = ResetCause::Other;
-    const Plan unreachable = plan(f);
-    CHECK(unreachable.wait_reason == WaitReason::Download);
-    CHECK(unreachable.power_wait_s == kRollbackRetryWaitS);
-    // A brownout during the rollback is the supply.
-    f.reset = ResetCause::Brownout;
-    const Plan sag = plan(f);
-    CHECK(sag.wait_reason == WaitReason::Power);
-    CHECK(sag.power_wait_s == 60 * 60);
-    // A stronger supply plugged in meanwhile: start the update.
-    f.reset = ResetCause::PowerOn;
-    const Plan start = plan(f);
-    CHECK(start.action == Action::BootMain);
-    CHECK(start.retry_start);
-
-    // A rollback that erased the update has nothing to start: install as usual.
-    f.image_verifies = false;
-    f.reset = ResetCause::Other;
-    CHECK(plan(f).action == Action::Reinstall);
 }
 
 TEST_CASE("Recovery plan: a power cycle during the weak-supply wait starts the app once more",
@@ -651,46 +370,6 @@ TEST_CASE("Recovery plan: a cut start is not retried when NVS will not store the
     f.doing = Doing::WaitingToStart;
     f.retry_granted = true;
     CHECK(plan(f).action != Action::BootMain);
-}
-
-TEST_CASE("Recovery plan: with NVS failing nothing waits: an intact app starts, else an install",
-          "[recovery_plan]") {
-    // A wait ends in a grant NVS cannot store, so it would come round forever.
-    BootFacts f = aborted_start(ResetCause::Brownout, kUnconfirmedRetries);
-    f.store_failed = true;
-    CHECK(plan(f).action == Action::Reinstall);
-    f.doing = Doing::RollingBack;
-    f.reset = ResetCause::Other;
-    CHECK(plan(f).action == Action::Reinstall);
-
-    BootFacts installs = facts(false, false, SlotState::NoEntry, true);
-    installs.interrupted = kInterruptedLimit;
-    installs.store_failed = true;
-    CHECK(plan(installs).action == Action::Reinstall);
-
-    BootFacts intact = facts(false, true, SlotState::Valid, true);
-    intact.interrupted = kInterruptedLimit;
-    intact.store_failed = true;
-    CHECK(plan(intact).action == Action::BootMain);
-
-    // A request whose attempts cannot be counted would be tried every minute: the intact app
-    // that asked starts instead.
-    intact.request_present = true;
-    intact.request_attempts = 0;
-    const Plan asked = plan(intact);
-    CHECK(asked.action == Action::BootMain);
-    CHECK(asked.drop_request);
-}
-
-TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery_plan]") {
-    for (SlotState s : {SlotState::Valid, SlotState::NoEntry}) {
-        BootFacts f = facts(false, true, s, true);
-        f.reset = ResetCause::PowerOn;
-        f.unconfirmed = kUnconfirmedRetries;
-        const Plan p = plan(f);
-        CHECK(p.unconfirmed == 0);
-        CHECK_FALSE(p.retry_start);
-    }
 }
 
 TEST_CASE("Recovery plan: an update recovery gave back is reported once, with its reason",

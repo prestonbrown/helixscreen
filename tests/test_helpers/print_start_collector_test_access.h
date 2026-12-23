@@ -86,14 +86,6 @@ class PrintStartCollectorTestAccess {
         return c.predicted_total_seconds_;
     }
 
-    /// Wind back the silent-progression "temps ready" timestamp to simulate
-    /// elapsed seconds since temps became ready. The collector sets this on
-    /// the first tick where bed+nozzle reach target — bypassing the natural
-    /// path keeps tests deterministic.
-    static void set_temps_ready_elapsed_seconds(PrintStartCollector& c, int seconds) {
-        c.temps_ready_time_ = helix::sim::SimulatedClock::now() - std::chrono::seconds(seconds);
-    }
-
     /// Read mesh_probe_total_ — used to verify the "Adapted probe count"
     /// gcode parser updates the live denominator.
     static int get_mesh_probe_total(PrintStartCollector& c) {
@@ -136,14 +128,6 @@ class PrintStartCollectorTestAccess {
     static int get_mesh_probe_current(PrintStartCollector& c) {
         std::lock_guard<std::mutex> lock(c.state_mutex_);
         return c.mesh_probe_current_;
-    }
-
-    /// Set the monotonic anchor directly. Production sets it on every ETA
-    /// publish; a test uses this to model a prior low estimate without
-    /// replaying the whole ease-down that produced it.
-    static void set_last_remaining(PrintStartCollector& c, int seconds) {
-        std::lock_guard<std::mutex> lock(c.state_mutex_);
-        c.last_remaining_ = seconds;
     }
 
     /// Read the monotonic anchor.

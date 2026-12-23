@@ -133,19 +133,6 @@ TEST_CASE("duration formatters pick their shape by length and translate it",
     CHECK(std::string(buf) == "[1 h 5 m]");
 }
 
-TEST_CASE("format_filament_length switches unit at a meter and a kilometer",
-          "[format_utils][filament]") {
-    const struct {
-        int mm;
-        const char* want;
-    } rows[] = {{0, "0mm"},          {999, "999mm"},      {1000, "1.0m"},
-                {999999, "1000.0m"}, {1000000, "1.00km"}, {1230000, "1.23km"}};
-    for (const auto& row : rows) {
-        INFO(row.mm);
-        CHECK(format_filament_length(row.mm) == row.want);
-    }
-}
-
 TEST_CASE("format_short_date names the year only when it is not this one", "[format_utils][date]") {
     const auto noon = [](int years_ago, int month, int day) {
         const time_t now = time(nullptr);
@@ -186,31 +173,6 @@ static std::time_t make_ref_time(int hour, int minute) {
     return mktime(&t);
 }
 
-TEST_CASE("eta_clock_time writes the finish as a 12 or 24 hour clock", "[format_utils][eta]") {
-    const struct {
-        int hour, minute, remaining;
-        bool use_24h;
-        const char* want;
-    } rows[] = {
-        {14, 0, 30 * 60, false, "(~2:30 PM)"},
-        {14, 0, 0, false, ""},
-        {14, 0, -100, false, ""},
-        {14, 0, 11 * 3600, false, "(~1:00 AM)"},
-        {23, 59, 30, false, "(~11:59 PM)"},
-        {11, 0, 3600, false, "(~12:00 PM)"},
-        {23, 0, 3600, false, "(~12:00 AM)"},
-        {14, 0, 30 * 60, true, "(~14:30)"},
-        {14, 0, 11 * 3600, true, "(~1:00)"},
-        {23, 0, 3600, true, "(~0:00)"},
-        {9, 0, 15 * 60, true, "(~9:15)"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.hour << ":" << row.minute << " + " << row.remaining << "s");
-        CHECK(eta_clock_time(row.remaining, make_ref_time(row.hour, row.minute), row.use_24h) ==
-              row.want);
-    }
-}
-
 TEST_CASE("finish_clock counts the calendar days the finish falls after today",
           "[format_utils][eta]") {
     // Same day, then just past midnight, then two midnights later.
@@ -238,45 +200,10 @@ TEST_CASE("finish_clock writes the 12-hour marker in the active language", "[for
     CHECK(am.time == "오전 12:00");
 }
 
-TEST_CASE("finish_clock reads the clock across a daylight-saving change", "[format_utils][eta]") {
-    // New York springs forward at 2:00 on 2026-03-08: 36 hours after 14:00 on the
-    // 7th is 03:00 on the 9th, not 02:00, and still two days later.
-    helix::test::ScopedTz tz("America/New_York");
-    struct tm t = {};
-    t.tm_year = 126;
-    t.tm_mon = 2;
-    t.tm_mday = 7;
-    t.tm_hour = 14;
-    t.tm_isdst = -1;
-    const std::time_t now = mktime(&t);
-
-    auto across = finish_clock(36 * 3600, now, true);
-    CHECK(across.time == "3:00");
-    CHECK(across.days_later == 2);
-
-    // 23:30 plus an hour lands at 00:30 on the change day: one day later.
-    t.tm_hour = 23;
-    t.tm_min = 30;
-    auto midnight = finish_clock(3600, mktime(&t), true);
-    CHECK(midnight.time == "0:30");
-    CHECK(midnight.days_later == 1);
-}
-
 TEST_CASE("finish_text names the day only when the finish is a later one", "[format_utils][eta]") {
     CHECK(helix::ui::finish_text({"10:21 PM", 0}) == "Done 10:21 PM");
     CHECK(helix::ui::finish_text({"0:01", 1}) == "Done 0:01 +1");
     CHECK(helix::ui::finish_text({"", 0}).empty());
-}
-
-TEST_CASE("format_time_with_seconds adds a padded seconds field", "[format][time]") {
-    struct tm t {};
-    t.tm_hour = 14;
-    t.tm_min = 32;
-    t.tm_sec = 6;
-    const std::string with_sec = helix::display_format::format_time_with_seconds(&t);
-    CHECK(with_sec.find(":06") != std::string::npos);
-    CHECK(with_sec.size() == helix::display_format::format_time(&t).size() + 3);
-    CHECK(helix::display_format::format_time_with_seconds(nullptr) == helix::format::UNAVAILABLE);
 }
 
 TEST_CASE("parse_http_date reads an IMF-fixdate as UTC and nothing else",

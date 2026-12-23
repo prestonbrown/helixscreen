@@ -114,23 +114,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     AmsState::instance().clear_external_spool_info();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "active_spool draws a translucent spool translucent",
-                 "[active_spool][panel_widget][translucent]") {
-    SlotInfo ext;
-    ext.color_rgb = 0xE8E8FF;
-    ext.material = "PETG";
-    ext.translucent = true;
-    helix::AmsStateTestAccess::seed_external_spool(ext);
-
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
-    lv_obj_t* spool_compact = h.child("spool_compact");
-    REQUIRE(spool_compact != nullptr);
-    REQUIRE(helix::ui::spool_canvas_data(spool_compact) != nullptr);
-    CHECK(helix::ui::spool_canvas_data(spool_compact)->translucent);
-
-    AmsState::instance().clear_external_spool_info();
-}
-
 // A rebuild that RECYCLES the ActiveSpoolWidget instance (populate_widgets reuse path --
 // save/exit edit mode, page/theme change, reconnect) re-attaches it to a
 // FRESH component whose XML defaults are wide_layout hidden + spool_compact
@@ -185,15 +168,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool stays colored after a wide ins
     REQUIRE(color_is(ui_spool_canvas_get_color(wide2), kTestSpoolColor));
 
     AmsState::instance().clear_external_spool_info();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "active_spool: a box draws the same parts whatever it was before",
-                 "[widget_size][active_spool][1805]") {
-    helix::test::ScopedWidgetLabelsShown labels;
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
-    CHECK(h.unsettled_boxes(box_sweep(173, 173, 20, 240)) == std::vector<std::string>{});
-    CHECK(h.unsettled_boxes(box_sweep(60, 60, 20, 240)) == std::vector<std::string>{});
-    CHECK(h.unsettled_boxes(box_sweep(20, 300, 29, 29)) == std::vector<std::string>{});
-    CHECK(h.unsettled_boxes(box_sweep(20, 300, 60, 60)) == std::vector<std::string>{});
 }

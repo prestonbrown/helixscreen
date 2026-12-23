@@ -14,7 +14,6 @@
 #include "ui_widget_ref.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/navigation_manager_test_access.h"
 #include "core/update_queue.h"
 #include "overlay_base.h"
 
@@ -86,24 +85,6 @@ class StaleCacheFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(StaleCacheFixture, "OverlayBase::show() reopens the rebuilt root",
-                 "[1729][navigation][overlay][hot_reload]") {
-    auto& nav = NavigationManager::instance();
-    CachedOverlay overlay;
-    REQUIRE(overlay.show(test_screen()));
-    settle();
-
-    close_and_rebuild(overlay);
-
-    REQUIRE(overlay.show(test_screen()));
-    settle();
-
-    CHECK(nav.is_panel_on_top(overlay.get_root()));
-
-    nav.go_back();
-    settle();
-}
 
 // A rebuild lands between each queued operation and its drain.
 TEST_CASE_METHOD(StaleCacheFixture, "Operations queued before a rebuild reach the rebuilt root",

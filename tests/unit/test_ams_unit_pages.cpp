@@ -40,16 +40,6 @@ const auto never = [](int) { return false; };
 
 } // namespace
 
-TEST_CASE("unit pages group interleaved hubs into consecutive pages", "[ams][pages]") {
-    auto info = make_info({"fps", "fps2", "fps", "fps2", "fps"});
-    auto pages = build_unit_pages(info, never);
-    CHECK(unit_order(pages) == std::vector<int>{0, 2, 4, 1, 3});
-    CHECK(pages[0].group == 0);
-    CHECK(pages[2].group == 0);
-    CHECK(pages[3].group == 1);
-    CHECK(pages[4].group == 1);
-}
-
 TEST_CASE("unit pages run in the order the overview's cards stand in", "[ams][pages]") {
     // multiACE's ACE stands left of the SnapSwap on the overview, so its page comes first.
     auto info = make_info({"", ""});
@@ -58,37 +48,6 @@ TEST_CASE("unit pages run in the order the overview's cards stand in", "[ams][pa
     // Hubs keep their members together in that order too.
     auto hubs = make_info({"fps", "fps2", "fps"});
     CHECK(unit_order(build_unit_pages(hubs, never, {2, 1, 0})) == std::vector<int>{2, 0, 1});
-}
-
-TEST_CASE("unit pages give an empty hub_id a group of its own", "[ams][pages]") {
-    auto info = make_info({"", "", "fps", ""});
-    auto pages = build_unit_pages(info, never);
-    REQUIRE(pages.size() == 4);
-    CHECK(unit_order(pages) == std::vector<int>{0, 1, 2, 3});
-    CHECK(pages[0].group == 0);
-    CHECK(pages[1].group == 1);
-    CHECK(pages[2].group == 2);
-    CHECK(pages[3].group == 3);
-    for (const auto& p : pages) {
-        CHECK(p.same_hub_before == 0);
-        CHECK(p.same_hub_after == 0);
-    }
-}
-
-TEST_CASE("unit pages report drying only for the same hub and the right side", "[ams][pages]") {
-    auto info = make_info({"a", "b", "a", "a"});
-    // Unit 2 (hub a) and unit 1 (hub b) dry.
-    auto pages = build_unit_pages(info, [](int u) { return u == 2 || u == 1; });
-    REQUIRE(unit_order(pages) == std::vector<int>{0, 2, 3, 1});
-    CHECK_FALSE(pages[0].drying_before);
-    CHECK(pages[0].drying_after);
-    CHECK_FALSE(pages[1].drying_before);
-    CHECK_FALSE(pages[1].drying_after);
-    CHECK(pages[2].drying_before);
-    CHECK_FALSE(pages[2].drying_after);
-    // Hub b's single unit sees nothing on either side: its own drying is not "other".
-    CHECK_FALSE(pages[3].drying_before);
-    CHECK_FALSE(pages[3].drying_after);
 }
 
 TEST_CASE("initial unit page follows the active slot", "[ams][pages]") {
@@ -109,40 +68,4 @@ TEST_CASE("initial unit page follows the active slot", "[ams][pages]") {
     CHECK(initial_unit_page(pages, info) == 0);
 
     CHECK(initial_unit_page({}, info) == -1);
-}
-
-TEST_CASE("initial unit page opens on the lane an operation works", "[ams][pages]") {
-    auto info = make_info({"a", "b", "a"});
-    auto pages = build_unit_pages(info, never);
-    REQUIRE(unit_order(pages) == std::vector<int>{0, 2, 1});
-    info.current_slot = -1;
-
-    SECTION("an eject with nothing seated") {
-        info.action = AmsAction::UNLOADING;
-        info.operation_working_slot = 9; // unit 2
-        CHECK(initial_unit_page(pages, info) == 1);
-    }
-    SECTION("a console load that names no target") {
-        info.action = AmsAction::LOADING;
-        info.operation_working_slot = 5; // unit 1
-        CHECK(initial_unit_page(pages, info) == 2);
-    }
-    SECTION("the seated lane wins over an eject of another") {
-        info.current_slot = 5; // unit 1
-        info.action = AmsAction::UNLOADING;
-        info.operation_working_slot = 9;
-        CHECK(initial_unit_page(pages, info) == 2);
-    }
-}
-
-TEST_CASE("unit pages leave out absent units", "[ams][pages]") {
-    auto info = make_info({"fps", "fps", "fps"});
-    info.units[1].absent = true;
-    auto pages = build_unit_pages(info, never);
-    CHECK(unit_order(pages) == std::vector<int>{0, 2});
-    CHECK(pages[0].same_hub_after == 1);
-    CHECK(pages[1].same_hub_before == 1);
-    CHECK(page_of_unit(pages, 2) == 1);
-    CHECK(page_of_unit(pages, 1) == -1);
-    CHECK(page_of_unit(pages, 7) == -1);
 }

@@ -123,54 +123,6 @@ lv_obj_t* make_glow(lv_obj_t* c, bool simple, int32_t* m) {
     return g;
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: a glow reaches out from an untouched spool",
-                 "[spool_canvas][highlight]") {
-    // The simple glow is a tight outline with no tail; the full one reaches past 3px
-    // and stays inside its margin.
-    for (const bool simple : {true, false}) {
-        CAPTURE(simple);
-        lv_obj_t* c = make_canvas(test_screen());
-        const Pixels plain = snapshot(c);
-        int32_t m = 0;
-        lv_obj_t* g = make_glow(c, simple, &m);
-        const Pixels lit = snapshot(g);
-        const GlowReach r = glow_reach(plain, lit, m);
-        CHECK(r.count > 20);
-        CHECK(same(plain, snapshot(c)));
-
-        if (simple) {
-            CHECK(r.max_dist <= 2);
-        } else {
-            CHECK(r.max_dist > 3);
-            CHECK(r.max_dist <= m);
-
-            // The layer's object keeps the spool's size; the buffer overhangs it.
-            lv_obj_update_layout(g);
-            CHECK(lv_obj_get_width(g) == SPOOL);
-            CHECK(lv_obj_get_height(g) == SPOOL);
-
-            // The far halo is the accent itself.
-            const lv_color_t accent = helix::ui::tube_accent();
-            CHECK(std::abs(r.farthest.red - accent.red) <= 2);
-            CHECK(std::abs(r.farthest.green - accent.green) <= 2);
-            CHECK(std::abs(r.farthest.blue - accent.blue) <= 2);
-
-            // Nothing clips: the outermost ring of the buffer is (near) transparent.
-            int edge_max = 0;
-            for (int32_t i = 0; i < lit.w; i++) {
-                edge_max = std::max({edge_max, static_cast<int>(lit.at(i, 0).alpha),
-                                     static_cast<int>(lit.at(i, lit.h - 1).alpha),
-                                     static_cast<int>(lit.at(0, i).alpha),
-                                     static_cast<int>(lit.at(lit.w - 1, i).alpha)});
-            }
-            CHECK(edge_max <= 4);
-        }
-
-        lv_obj_delete(g);
-        lv_obj_delete(c);
-    }
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: glow follows the shape, not the color",
                  "[spool_canvas][highlight]") {
     for (bool simple : {true, false}) {

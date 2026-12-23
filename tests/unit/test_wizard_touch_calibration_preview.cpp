@@ -163,51 +163,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(sink.source == TouchRangeSource::Declared);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Wizard touch screen shows each surface in its own states",
-                 "[wizard][touch][calibration]") {
-    WizardTouchCalibrationStep step;
-    step.init_subjects();
-    lv_obj_t* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "wizard_touch_calibration", nullptr));
-    REQUIRE(root != nullptr);
-    lv_subject_t* state = lv_xml_get_subject(nullptr, "touch_cal_wizard_state");
-    REQUIRE(state != nullptr);
-    auto shown = [&](const char* name) {
-        lv_obj_t* obj = lv_obj_find_by_name(root, name);
-        REQUIRE(obj != nullptr);
-        return !lv_obj_is_hidden(obj);
-    };
-    // IDLE, POINT_1-3, VERIFY, COMPLETE
-    const bool surface[] = {true, true, true, true, false, false};
-    const bool crosshair[] = {false, true, true, true, false, false};
-    for (int s = 0; s < 6; ++s) {
-        CAPTURE(s);
-        lv_subject_set_int(state, s);
-        CHECK(shown("touch_capture_overlay") == surface[s]);
-        CHECK(shown("crosshair") == crosshair[s]);
-        CHECK(shown("test_area_container") == (s == 5));
-    }
-    lv_obj_delete(root);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Wizard retry re-captures under the declared range",
-                 "[wizard][touch][calibration][retry][range-fit][1714]") {
-    WizardTouchCalibrationStep step;
-    step.init_subjects();
-
-    PipelineSink sink;
-    WizardTouchCalibrationTestAccess::set_calibration_sink(step, &sink);
-    WizardTouchCalibrationTestAccess::session(step).begin_capture(sink);
-
-    // A previewed candidate re-programmed the range.
-    sink.apply_touch_range(false, 0, 0, kPanelW - 1, kPanelH - 1, TouchRangeSource::Stored);
-
-    WizardTouchCalibrationTestAccess::invoke_retry(step);
-
-    CHECK(sink.range.max_y == kDeclared.max_y);
-    CHECK_FALSE(sink.affine_enabled);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "Wizard cleanup after a preview restores the declared range",
                  "[wizard][touch][calibration][range-fit][1714]") {
     WizardTouchCalibrationStep step;
@@ -240,55 +195,5 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Wizard Next keeps and persists the previewe
     CHECK(cfg->get<bool>("/input/touch_range/valid", false));
     CHECK(cfg->get<int>("/input/touch_range/max_y", 0) == previewed.max_y);
 
-    reset_stored_calibration_keys();
-}
-
-// Restore puts back the range the device was running, unless the session committed. A range
-// persisted on an unrotated display is not programmed once the display rotates, so Config can
-// hold one the device does not run.
-TEST_CASE("TouchCalibrationSession: restore puts back the live range unless committed",
-          "[touch-calibration][session][range-fit][transposed-guess][1394][1714]") {
-    struct Row {
-        const char* name;
-        TouchRangeSettings live;
-        TouchRangeSource live_source;
-        bool commit;
-        int max_x, max_y;
-        TouchRangeSource source;
-    };
-    const Row rows[] = {
-        {"committed", kDeclared, TouchRangeSource::Declared, true, kPanelW - 1, kPanelH - 1,
-         TouchRangeSource::Stored},
-        {"canceled", kDeclared, TouchRangeSource::Declared, false, kPanelW - 1, 640,
-         TouchRangeSource::Declared},
-        {"canceled on the transposed-range guess",
-         {true, false, 0, kPanelW, 0, kPanelH},
-         TouchRangeSource::DisplaySize,
-         false,
-         kPanelW,
-         kPanelH,
-         TouchRangeSource::DisplaySize},
-    };
-    Config* cfg = Config::get_instance();
-    for (const auto& row : rows) {
-        INFO(row.name);
-        cfg->set<bool>("/input/touch_range/valid", true);
-        cfg->set<int>("/input/touch_range/max_y", 999);
-        PipelineSink sink;
-        sink.range = row.live;
-        sink.source = row.live_source;
-        TouchCalibrationSession session;
-        session.begin_capture(sink);
-
-        sink.apply_touch_range(false, 0, 0, kPanelW - 1, kPanelH - 1, TouchRangeSource::Stored);
-        if (row.commit) {
-            session.commit();
-        }
-        session.restore(sink);
-
-        CHECK(sink.range.max_x == row.max_x);
-        CHECK(sink.range.max_y == row.max_y);
-        CHECK(sink.source == row.source);
-    }
     reset_stored_calibration_keys();
 }

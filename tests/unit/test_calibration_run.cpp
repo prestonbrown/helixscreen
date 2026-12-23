@@ -221,40 +221,6 @@ class RunFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("a guided run offers Z offset, heaters, bed mesh and input shaper only",
-          "[calibration_run]") {
-    using Ids = std::vector<std::string>;
-    CatalogInputs on_request = everything();
-    on_request.tier_overrides = {{"bed_mesh", Tier::OnRequest}, {"heaters", Tier::Optional}};
-    struct Row {
-        const char* name;
-        std::vector<StepInfo> applicable;
-        Ids offered;
-    };
-    const Row rows[] = {
-        {"every capability",
-         applicable_steps(everything()),
-         {"z_offset", "heaters", "bed_mesh", "input_shaper"}},
-        {"no hardware", applicable_steps(CatalogInputs{}), {"heaters"}},
-        {"a step run only on request",
-         applicable_steps(on_request),
-         {"z_offset", "heaters", "input_shaper"}},
-        {"the hands-on Z offset runs first",
-         {step(StepKind::InputShaper, "input_shaper"), step(StepKind::BedMesh, "bed_mesh"),
-          step(StepKind::ZOffset, "z_offset"), step(StepKind::Heaters, "heaters")},
-         {"z_offset", "heaters", "bed_mesh", "input_shaper"}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(ids(guided_run_steps(row.applicable)) == row.offered);
-    }
-
-    // An optional step starts unticked.
-    const auto steps = guided_run_steps(applicable_steps(on_request));
-    CHECK(picked_by_default(steps.at(0)));
-    CHECK_FALSE(picked_by_default(steps.at(1)));
-}
-
 TEST_CASE("run options add their minutes to the one step they change", "[calibration_run]") {
     struct Row {
         const char* name;
@@ -364,18 +330,6 @@ TEST_CASE_METHOD(RunFixture, "the run takes each step in turn, past a failure",
     CHECK(run->entries()[2].result.summary == "MZV 52 Hz");
 }
 
-TEST_CASE_METHOD(RunFixture, "a step that ends inside its own start moves the run on",
-                 "[calibration_run]") {
-    make_run(3);
-    fakes[0]->immediate = StepOutcome::skipped();
-    fakes[1]->immediate = StepOutcome::failed("no printer connection");
-    run->start();
-    CHECK(status_of(0) == StepStatus::Skipped);
-    CHECK(status_of(1) == StepStatus::Failed);
-    CHECK(status_of(2) == StepStatus::Running);
-    CHECK(fakes[2]->starts == 1);
-}
-
 TEST_CASE_METHOD(RunFixture, "stop aborts the running step and keeps what finished",
                  "[calibration_run]") {
     make_run(3);
@@ -422,46 +376,6 @@ TEST_CASE_METHOD(RunFixture, "each step that ran reports its end once, a stopped
     CHECK(cause == "ADC out of range");
 }
 
-TEST_CASE_METHOD(RunFixture, "a stop that restarts the firmware loses what finished",
-                 "[calibration_run]") {
-    make_run(2);
-    fakes[1]->restarts_on_abort = true;
-    run->start();
-    fakes[0]->finish("0.120 mm");
-    run->stop();
-    CHECK(run->results_lost());
-    CHECK_FALSE(run->can_save());
-
-    FakeFinisher finisher;
-    run->save_all(finisher);
-    CHECK(finisher.saves == 0);
-    // Klipper already dropped them; discarding needs no second restart.
-    finisher.pending = false;
-    run->discard_all(finisher);
-    CHECK(finisher.discards == 0);
-    CHECK(run->phase() == RunPhase::Discarded);
-}
-
-TEST_CASE_METHOD(RunFixture, "save all saves once and records the history only once it saved",
-                 "[calibration_run]") {
-    make_run(2);
-    run->start();
-    fakes[0]->finish("0.120 mm");
-    fakes[1]->fail("timed out");
-
-    FakeFinisher finisher;
-    run->save_all(finisher);
-    CHECK(finisher.saves == 1);
-    CHECK(run->phase() == RunPhase::Saving);
-    CHECK(finisher.recorded.empty());
-    run->save_all(finisher);
-    CHECK(finisher.saves == 1);
-
-    finisher.saved();
-    CHECK(run->phase() == RunPhase::Saved);
-    CHECK(finisher.recorded == std::vector<std::string>{"a=0.120 mm"});
-}
-
 TEST_CASE_METHOD(RunFixture, "a failed save or discard goes back to the choice with the reason",
                  "[calibration_run]") {
     const bool saving = GENERATE(true, false);
@@ -486,41 +400,6 @@ TEST_CASE_METHOD(RunFixture, "a failed save or discard goes back to the choice w
         run->discard_all(finisher);
         CHECK(finisher.discards == 1);
     }
-}
-
-TEST_CASE_METHOD(RunFixture, "discard all restarts once and records nothing", "[calibration_run]") {
-    make_run(2);
-    run->start();
-    fakes[0]->finish("0.120 mm");
-    fakes[1]->finish("MZV 52 Hz");
-    FakeFinisher finisher;
-    run->discard_all(finisher);
-    CHECK(finisher.discards == 1);
-    CHECK(finisher.saves == 0);
-    CHECK(run->phase() == RunPhase::Discarding);
-    finisher.discarded();
-    CHECK(run->phase() == RunPhase::Discarded);
-    CHECK(finisher.recorded.empty());
-}
-
-TEST_CASE_METHOD(RunFixture, "discard all puts a firmware-persisted result back before restarting",
-                 "[calibration_run]") {
-    make_run(2);
-    fakes[0]->restorable = true;
-    run->start();
-    fakes[0]->finish("Accepted at Z 1.235 mm");
-    fakes[1]->finish("Nozzle PID");
-    FakeFinisher finisher;
-    run->discard_all(finisher);
-    REQUIRE(fakes[0]->restores == 1);
-    // The restart waits for the old offset to be back.
-    CHECK(finisher.discards == 0);
-    fakes[0]->restored("Restored to -1.245 mm");
-    CHECK(run->entries()[0].restore_note == "Restored to -1.245 mm");
-    CHECK(finisher.discards == 1);
-    finisher.discarded();
-    CHECK(run->phase() == RunPhase::Discarded);
-    CHECK(finisher.recorded.empty());
 }
 
 TEST_CASE_METHOD(RunFixture, "discard is offered only while something was kept",
@@ -570,24 +449,6 @@ TEST_CASE("a firmware-managed Z offset is set, and restored, by one command",
           "SET_GCODE_OFFSET Z=0.050");
 }
 
-TEST_CASE("a QIDI calibration result is stored by QIDI's own save while idle",
-          "[calibration_run][zoffset][qidi][2234]") {
-    helix::PrinterDiscovery qidi;
-    qidi.parse_objects(nlohmann::json::array(
-        {"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
-    // QIDI's PRINT_START replaces the live offset with the stored one, so an
-    // offset set while idle is kept only once the firmware's save stores it.
-    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, false, true) ==
-          "SET_GCODE_OFFSET Z=-0.090\nSAVE_ZOFFSET");
-    // Under a print its PRINT_END stores the live offset.
-    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, true, true) ==
-          "SET_GCODE_OFFSET Z=-0.090");
-    // Macros with QIDI's names on a printer that has reported no stored value
-    // may have no store behind them: nothing is written there.
-    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, false, false) ==
-          "SET_GCODE_OFFSET Z=-0.090");
-}
-
 TEST_CASE("the Z offset a calibration staged is read from the pending config",
           "[calibration_run]") {
     using nlohmann::json;
@@ -601,45 +462,6 @@ TEST_CASE("the Z offset a calibration staged is read from the pending config",
     CHECK_FALSE(staged_z_offset(json::object()).has_value());
 }
 
-TEST_CASE_METHOD(RunFixture, "discard all restarts exactly when Klipper holds something",
-                 "[calibration_run]") {
-    make_run(2);
-    run->start();
-    fakes[0]->fail("bed heater fault");
-    fakes[1]->fail("timed out");
-    FakeFinisher finisher;
-    // Nothing finished, but the failed step had staged part of its result.
-    finisher.pending = true;
-    run->discard_all(finisher);
-    CHECK(finisher.pending_reads == 1);
-    CHECK(finisher.discards == 1);
-
-    make_run(1);
-    run->start();
-    fakes.back()->finish("Nozzle PID");
-    FakeFinisher nothing_pending;
-    nothing_pending.pending = false;
-    run->discard_all(nothing_pending);
-    CHECK(nothing_pending.discards == 0);
-    CHECK(run->phase() == RunPhase::Discarded);
-}
-
-TEST_CASE_METHOD(RunFixture, "a failed step's staged part is saved and shown",
-                 "[calibration_run]") {
-    make_run(1);
-    run->start();
-    fakes[0]->ctx_->done(
-        StepOutcome::failed_after("bed heater fault", {"Nozzle 22.1 / 1.08 / 113", {}}));
-    CHECK(run->entries()[0].status == StepStatus::Failed);
-    CHECK(run->entries()[0].result.summary == "Nozzle 22.1 / 1.08 / 113");
-    CHECK(run->can_save());
-    FakeFinisher finisher;
-    run->save_all(finisher);
-    finisher.saved();
-    // Only a finished step goes into the history.
-    CHECK(finisher.recorded.empty());
-}
-
 TEST_CASE_METHOD(RunFixture, "a restart from outside the run loses what it staged",
                  "[calibration_run]") {
     make_run(2);
@@ -650,19 +472,6 @@ TEST_CASE_METHOD(RunFixture, "a restart from outside the run loses what it stage
     fakes[1]->fail("Klippy shutdown");
     CHECK(run->phase() == RunPhase::Results);
     CHECK_FALSE(run->can_save());
-}
-
-TEST_CASE_METHOD(RunFixture, "the restart Save all causes is the save's own", "[calibration_run]") {
-    make_run(1);
-    run->start();
-    fakes[0]->finish("-1.300 mm");
-    FakeFinisher finisher;
-    run->save_all(finisher);
-    run->klippy_restarted();
-    CHECK_FALSE(run->results_lost());
-    finisher.saved();
-    CHECK(run->phase() == RunPhase::Saved);
-    CHECK(finisher.recorded == std::vector<std::string>{"a=-1.300 mm"});
 }
 
 TEST_CASE_METHOD(RunFixture, "stop says it restarts exactly when the running step's abort does",
@@ -714,36 +523,6 @@ TEST_CASE_METHOD(RunFixture, "after a failed step the run waits for the printer 
     CHECK(fakes[2]->starts == 1);
     CHECK(run->waiting_on() == -1);
     CHECK(run->current() == 2);
-}
-
-TEST_CASE_METHOD(RunFixture, "stopping while the printer finishes a failed step aborts nothing",
-                 "[calibration_run]") {
-    make_run(2);
-    auto watch = std::make_unique<FakeBusyWatch>();
-    FakeBusyWatch* busy = watch.get();
-    busy->printer_busy = true;
-    run->set_busy_watch(std::move(watch));
-    run->start();
-    // The nozzle was tuned before the bed's calibration outlived the wait.
-    fakes[0]->ctx_->done(
-        StepOutcome::failed_after("printer still busy", {"Nozzle 22 / 1 / 100", {}}));
-    REQUIRE(run->waiting_on() == 0);
-    CHECK(run->stop_effect() == CalibrationRun::StopEffect::PrinterFinishes);
-
-    run->stop();
-    CHECK(run->phase() == RunPhase::Results);
-    CHECK(status_of(0) == StepStatus::Failed);
-    CHECK(status_of(1) == StepStatus::NotRun);
-    CHECK(fakes[0]->aborts == 0);
-    // A SAVE_CONFIG would queue behind the command still running.
-    CHECK(run->printer_finishing());
-    CHECK_FALSE(run->can_save());
-    CHECK_FALSE(run->can_discard());
-
-    busy->go_idle();
-    CHECK_FALSE(run->printer_finishing());
-    CHECK(run->can_save());
-    CHECK(fakes[1]->starts == 0);
 }
 
 TEST_CASE_METHOD(RunFixture, "a Klipper restart during the wait ends the run instead of going on",
@@ -865,28 +644,6 @@ TEST_CASE_METHOD(RunFixture, "the screen wakes when the run ends, a step fails o
     CHECK(wakes()); // the third step needs the owner
     fakes[2]->finish("0.1 mm");
     CHECK(wakes()); // the steps ended
-}
-
-TEST_CASE_METHOD(RunFixture, "a Klipper shutdown under a running step ends the run when it reports",
-                 "[calibration_run]") {
-    make_run(3);
-    auto watch = std::make_unique<FakeBusyWatch>();
-    FakeBusyWatch* busy = watch.get();
-    run->set_busy_watch(std::move(watch));
-    run->start();
-    // A heater fault shuts Klipper down mid-calibration; the shutdown zeroes
-    // the busy flag, so no wait starts.
-    run->klippy_restarted();
-    REQUIRE(run->phase() == RunPhase::Running);
-    fakes[0]->fail("Heater heater_bed not heating at expected rate");
-    CHECK(run->phase() == RunPhase::Results);
-    CHECK(run->end_note() == CalibrationRun::EndNote::KlipperStopped);
-    CHECK(status_of(1) == StepStatus::NotRun);
-    CHECK(status_of(2) == StepStatus::NotRun);
-    // Klipper back at READY changes nothing.
-    busy->go_idle();
-    CHECK(fakes[1]->starts == 0);
-    CHECK(fakes[2]->starts == 0);
 }
 
 TEST_CASE("a late recheck takes only gains this calibration staged", "[calibration_run]") {

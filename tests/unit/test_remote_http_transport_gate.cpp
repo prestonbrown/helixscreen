@@ -1,11 +1,10 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The HTTP transport's two gates, against a real listener: an address
-// reachable from off-box does not come up without a token, and a configured
-// token is demanded on every request. The pure policy behind both decisions is
-// covered in test_remote_http_bind_policy.cpp; these cover the wiring, which a
-// pure test cannot reach.
+// The HTTP transport's two gates: an address reachable from off-box does not
+// come up without a token, and a configured token is demanded on every
+// request. The request check is a pure function; the gates are driven against a
+// real listener.
 
 #include "remote_control_server.h"
 #include "src/remote/http_transport.h"
@@ -19,8 +18,11 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::http_token_matches;
+
 namespace {
 
+// 32 hex chars, the shape `openssl rand -hex 16` produces.
 constexpr const char* TOKEN = "9f2c41ab7e0d6835c1a4be97f30d5e62";
 
 /// Parallel shards run concurrently, so each process needs its own port. The
@@ -80,6 +82,23 @@ std::string post(int port, const std::string& authorization) {
 }
 
 } // namespace
+
+TEST_CASE("http auth: anything else is rejected", "[remote][ctl][http]") {
+    REQUIRE_FALSE(http_token_matches(TOKEN, ""));
+    REQUIRE_FALSE(http_token_matches(TOKEN, "Bearer wrong"));
+    // A correct token with no scheme is still not a bearer credential.
+    REQUIRE_FALSE(http_token_matches(TOKEN, TOKEN));
+    REQUIRE_FALSE(http_token_matches(TOKEN, std::string("Basic ") + TOKEN));
+    // A prefix of the token must not pass.
+    REQUIRE_FALSE(http_token_matches(TOKEN, "Bearer 9f2c41ab"));
+}
+
+TEST_CASE("http auth: an unconfigured token fails closed", "[remote][ctl][http]") {
+    // serve_client() skips the check when no token is set; if it ever stops
+    // skipping, an empty expectation must not match an empty header.
+    REQUIRE_FALSE(http_token_matches("", ""));
+    REQUIRE_FALSE(http_token_matches("", "Bearer "));
+}
 
 TEST_CASE("http transport: an off-box bind without a token never listens", "[remote][ctl][http]") {
     const int port = test_port();

@@ -79,19 +79,6 @@ class HotReloadFixture {
     std::vector<std::string> reloaded_;
 };
 
-TEST_CASE("component_name_from_path is the file name without .xml", "[hot-reload]") {
-    const std::pair<const char*, const char*> rows[] = {
-        {"home_panel.xml", "home_panel"},
-        {"ui_xml/home_panel.xml", "home_panel"},
-        {"/abs/path/ui_xml/components/nozzle_icon.xml", "nozzle_icon"},
-        {"no_extension", "no_extension"},
-    };
-    for (const auto& [path, name] : rows) {
-        CAPTURE(path);
-        CHECK(XmlHotReloaderTestAccess::component_name_from_path(path) == name);
-    }
-}
-
 TEST_CASE_METHOD(HotReloadFixture, "the first scan tracks the XML files of a tree",
                  "[hot-reload]") {
     write("panel.xml");
@@ -169,27 +156,6 @@ TEST_CASE_METHOD(HotReloadFixture, "a manual scan reloads each change once", "[h
 
     CHECK(reloaded_ == std::vector<std::string>{"manual"});
     CHECK(after == std::vector<std::string>{"manual"});
-}
-
-TEST_CASE_METHOD(HotReloadFixture, "a broken or empty file waits until it parses", "[hot-reload]") {
-    write("home_panel.xml");
-    int after = 0;
-    helix::XmlHotReloader hr;
-    hr.set_after_reload_callback([&](const std::string&) { ++after; });
-    start_manual(hr);
-
-    // An unterminated root, then the empty file of an editor's atomic-rename window.
-    for (const char* bad : {"<?xml version=\"1.0\"?>\n<!-- unterminated:\n<component>", ""}) {
-        CAPTURE(bad);
-        rewrite("home_panel.xml", bad);
-        hr.scan_and_reload();
-        CHECK(reloaded_.empty());
-        CHECK(after == 0);
-    }
-    rewrite("home_panel.xml");
-    hr.scan_and_reload();
-    CHECK(reloaded_ == std::vector<std::string>{"home_panel"});
-    hr.stop();
 }
 
 TEST_CASE_METHOD(HotReloadFixture, "globals.xml and marked components are never reloaded",

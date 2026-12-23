@@ -519,7 +519,7 @@ from the content box alone.
 
 **Measured grids.** Content boxes read off a live instance
 (`HELIX_SCREEN_SIZE=<WxH> helix-screen --test -vv`, then the `[PanelWidgetManager] Grid
-layout:` / `Track geometry:` lines); pinned in `tests/unit/test_grid_square_cells.cpp`.
+layout:` / `Track geometry:` lines); pinned in `tests/unit/test_grid_layout.cpp`.
 
 | Panel | Tier | Content box | Gutter | Grid | Track (w x h) | Aspect |
 |-------|------|-------------|--------|------|---------------|--------|

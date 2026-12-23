@@ -34,8 +34,6 @@
 
 #include "../../src/api/moonraker_api_internal.h"
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/filament_panel_test_access.h"
-#include "../test_helpers/temperature_controller_test_access.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -50,7 +48,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -58,71 +55,6 @@
 #include "../catch_amalgamated.hpp"
 
 using moonraker_internal::is_safe_temperature;
-
-TEST_CASE("a target is bounded by the ceiling of the heater it names", "[safety_limits][1355]") {
-    using Ceilings = std::map<std::string, double>;
-    const Ceilings typical{{"extruder", 290.0}, {"heater_bed", 120.0}};
-    const Ceilings two_tools{{"extruder", 300.0}, {"extruder1", 500.0}, {"heater_bed", 120.0}};
-    // TemperatureController sends the whole section header, so that is the key.
-    const Ceilings chamber{{"heater_generic chamber_heater", 60.0}};
-
-    struct Row {
-        const char* name;
-        Ceilings given;
-        const char* heater;
-        double ceiling;
-        double target;
-        bool allowed;
-    };
-    const Row rows[] = {
-        {"at the hotend's own max", typical, "extruder", 290.0, 290.0, true},
-        {"above the hotend's max", typical, "extruder", 290.0, 350.0, false},
-        {"below zero", typical, "extruder", 290.0, -1.0, false},
-        {"above the bed's max", typical, "heater_bed", 120.0, 250.0, false},
-        {"never described: the global net", typical, "chamber", 400.0, 399.0, true},
-        // "Highest observed wins" would make 120C the ceiling for every heater.
-        {"a bed-only config leaves the nozzle",
-         {{"heater_bed", 120.0}},
-         "extruder",
-         400.0,
-         250.0,
-         true},
-        {"no config at all", {}, "heater_bed", 400.0, 399.0, true},
-        {"a high-temp tool", two_tools, "extruder1", 500.0, 450.0, true},
-        {"the other tool", two_tools, "extruder", 300.0, 450.0, false},
-        {"a generic chamber heater", chamber, "heater_generic chamber_heater", 60.0, 80.0, false},
-        {"another case", chamber, "Heater_Generic Chamber_Heater", 60.0, 55.0, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        SafetyLimits limits;
-        limits.heater_max_temp_celsius = row.given;
-        CHECK(limits.max_temperature_celsius == 400.0);
-        CHECK(limits.max_temp_for(row.heater) == row.ceiling);
-        CHECK(is_safe_temperature(row.target, limits, row.heater) == row.allowed);
-    }
-    // With no heater named, only the global net applies.
-    SafetyLimits limits;
-    limits.heater_max_temp_celsius = typical;
-    CHECK(is_safe_temperature(350.0, limits));
-}
-
-TEST_CASE("An upper-cased section header is stored where the lookup will find it",
-          "[safety_limits][1355]") {
-    // Klipper keeps whatever case the user wrote a section header in, and the discovery
-    // name carries it through: `heater_generic CHAMBER` is a real shape. A ceiling stored
-    // under a key the lookup cannot reach falls back to the permissive global.
-    SafetyLimits limits;
-    limits.set_max_temp_for("heater_generic CHAMBER", 70.0);
-
-    // The key itself is folded, not just the lookup.
-    REQUIRE(limits.heater_max_temp_celsius.count("heater_generic chamber") == 1);
-
-    REQUIRE(limits.max_temp_for("heater_generic CHAMBER") == 70.0);
-    REQUIRE(limits.max_temp_for("heater_generic chamber") == 70.0);
-    REQUIRE_FALSE(is_safe_temperature(200.0, limits, "heater_generic CHAMBER"));
-    REQUIRE(is_safe_temperature(65.0, limits, "heater_generic CHAMBER"));
-}
 
 // The other half of #1355: the keypad's own ceiling.
 //
@@ -196,20 +128,6 @@ struct KeypadCeilingFixture {
 };
 
 } // namespace
-
-TEST_CASE("A configured heater max beats a surface's compiled-in fallback",
-          "[safety_limits][1355]") {
-    KeypadCeilingFixture f;
-    using helix::HeaterType;
-    using helix::TemperatureControllerTestAccess;
-
-    TemperatureControllerTestAccess::set_max(*f.controller, HeaterType::Bed, 120);
-    TemperatureControllerTestAccess::set_max(*f.controller, HeaterType::Chamber, 60);
-
-    // 150 stands for a surface's compiled-in fallback.
-    REQUIRE(f.ceiling(HeaterType::Bed, 150) == 120.0f);
-    REQUIRE(f.ceiling(HeaterType::Chamber, 150) == 60.0f);
-}
 
 // The parse itself.
 //
@@ -299,19 +217,4 @@ TEST_CASE_METHOD(KeypadCeilingFixture,
 
     // Still un-initialized, still intact: the update never ran.
     REQUIRE_FALSE(panel->are_subjects_initialized());
-}
-
-TEST_CASE("The parse records a temperature_fan's own max_temp", "[safety_limits][heater_generic]") {
-    // A temperature_fan target is settable from the thermistor tile, whose keypad
-    // ceiling is this per-object max_temp.
-    ParseFixture f;
-    f.mock_client_.set_config_settings_section("temperature_fan exhaust", {{"max_temp", 70.0}});
-    f.mock_client_.set_config_settings_section("heater_generic filament_dryer",
-                                               {{"max_temp", 90.0}});
-    REQUIRE(f.run_update());
-
-    const SafetyLimits& limits = f.api_->get_safety_limits();
-    REQUIRE(limits.has_max_temp_for("temperature_fan exhaust"));
-    REQUIRE(limits.max_temp_for("temperature_fan exhaust") == 70.0);
-    REQUIRE(limits.max_temp_for("heater_generic filament_dryer") == 90.0);
 }

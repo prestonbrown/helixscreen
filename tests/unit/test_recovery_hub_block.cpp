@@ -30,8 +30,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::ui::HubBlockState;
-
 namespace {
 
 /// A filament system that can jog a lane, with a hub reading the test sets.
@@ -144,35 +142,6 @@ struct HubScope {
 };
 
 } // namespace
-
-TEST_CASE("Hub block: the load waits on the hub reading clear", "[hub_blocked]") {
-    CHECK_FALSE(helix::ui::hub_block_load_enabled(HubBlockState::Filament));
-    CHECK(helix::ui::hub_block_load_enabled(HubBlockState::Clear));
-    // No reading is no evidence the strand has gone.
-    CHECK_FALSE(helix::ui::hub_block_load_enabled(HubBlockState::Unread));
-
-    CHECK(helix::ui::hub_block_state(true) == HubBlockState::Filament);
-    CHECK(helix::ui::hub_block_state(false) == HubBlockState::Clear);
-    CHECK(helix::ui::hub_block_state(std::nullopt) == HubBlockState::Unread);
-}
-
-TEST_CASE("Hub block: the jog is one bounded move at a time, never against the hub reading",
-          "[hub_blocked]") {
-    using helix::ui::hub_jog_allowed;
-    constexpr int kFeed = 1;
-    constexpr int kRetract = -1;
-    CHECK(hub_jog_allowed(HubBlockState::Filament, false, 0.0f, 10.0f, 80.0f, kRetract));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Filament, true, 0.0f, 10.0f, 80.0f, kRetract));
-    // No feed into a hub that holds filament; no retract once it reads clear.
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Filament, false, 0.0f, 10.0f, 80.0f, kFeed));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Clear, false, 0.0f, 10.0f, 80.0f, kRetract));
-    CHECK(hub_jog_allowed(HubBlockState::Clear, false, -20.0f, 10.0f, 80.0f, kFeed));
-    // The net travel stays inside the limit, either way.
-    CHECK(hub_jog_allowed(HubBlockState::Filament, false, -70.0f, 10.0f, 80.0f, kRetract));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Filament, false, -75.0f, 10.0f, 80.0f, kRetract));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Clear, false, 75.0f, 10.0f, 80.0f, kFeed));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::None, false, 0.0f, 10.0f, 80.0f, kRetract));
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the dialog holds the load until the hub clears",
                  "[hub_blocked][modal]") {

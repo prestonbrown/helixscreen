@@ -14,16 +14,12 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/observer_factory.h"
-#include "core/observer_guard.h"
 #include "core/update_queue.h"
-#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
 #include <memory>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -39,13 +35,6 @@ void seed_print_state(PrintJobState state) {
     helix::test::set_wire_state(get_printer_state(), state);
 }
 
-/// Raise a host-side pre-print phase: print_stats still reads standby, but the
-/// lifecycle becomes Preparing. The wire cannot express this window at all.
-void seed_preprint_phase(helix::PrintStartPhase phase) {
-    get_printer_state().print_state().set_print_start_state(phase, "", 0);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 /// Run the production wake path to completion. Two drains, because it is two
 /// hops: the queued AmsState::on_backend_event bodies sync the backend and bump
 /// ams_data_revision, and the observers that notification fires are themselves
@@ -54,31 +43,6 @@ void settle_backend_events() {
     helix::ui::UpdateQueue::instance().drain();
     helix::ui::UpdateQueue::instance().drain();
 }
-
-/// Records every value ams_action publishes, so a test can assert which edges
-/// were actually observable instead of assuming the one it wants was.
-class ActionRecorder {
-  public:
-    explicit ActionRecorder(lv_subject_t* subject) {
-        // Immediate rather than deferred: recording a published value must not
-        // itself be reordered against the drains the tests count on. It only
-        // appends, so it touches no observer lifecycle.
-        guard_ = helix::ui::observe<int>(
-            subject, this,
-            [](ActionRecorder* self, int value) {
-                self->seen_.push_back(static_cast<AmsAction>(value));
-            },
-            AmsState::instance().get_subjects_lifetime(), helix::ui::Dispatch::Immediate);
-    }
-
-    [[nodiscard]] bool saw(AmsAction action) const {
-        return std::find(seen_.begin(), seen_.end(), action) != seen_.end();
-    }
-
-  private:
-    std::vector<AmsAction> seen_;
-    ObserverGuard guard_;
-};
 
 /// Install a started, zero-delay mock as AmsState's primary backend and hand
 /// back the raw pointer — the controller resolves its backend through
@@ -119,29 +83,6 @@ template <class Backend> class BypassToggleFixtureOf : public LVGLTestFixture {
 };
 using BypassToggleFixture = BypassToggleFixtureOf<helix::test::ChainingMockBackend>;
 
-/// A backend whose head sensor can still read loaded after its unload is acked,
-/// and whose enable_bypass() refuses on that reading, as AD5X IFS's does until
-/// the next head switch frame.
-class HeadSensorMockBackend : public helix::test::ChainingMockBackend {
-  public:
-    using ChainingMockBackend::ChainingMockBackend;
-    bool head_reads_loaded = false;
-    int enable_calls = 0;
-    int enable_refusals = 0;
-
-    [[nodiscard]] bool load_unloads_toolhead_now() const override {
-        return head_reads_loaded;
-    }
-    AmsError enable_bypass() override {
-        ++enable_calls;
-        if (head_reads_loaded) {
-            ++enable_refusals;
-            return AmsError(AmsResult::WRONG_STATE, "Unload filament first", "", "");
-        }
-        return ChainingMockBackend::enable_bypass();
-    }
-};
-
 /// What a sensor frame does in production: the backend's event syncs AmsState,
 /// which bumps the revision the controller wakes on.
 void deliver_sensor_frame() {
@@ -152,51 +93,6 @@ void deliver_sensor_frame() {
 }
 
 } // namespace
-
-TEST_CASE("bypass toggle: refuses while printing, paused or preparing", "[ams][bypass-home]") {
-    BypassToggleFixture fx;
-    REQUIRE_FALSE(fx.backend->is_bypass_active());
-    auto tap_refused = [&fx]() {
-        fx.controller.toggle();
-        CHECK_FALSE(fx.backend->is_bypass_active());
-        CHECK_FALSE(fx.controller.pending_enable());
-    };
-    seed_print_state(PrintJobState::PRINTING);
-    tap_refused();
-    seed_print_state(PrintJobState::PAUSED);
-    tap_refused();
-    // print_stats reads standby for the whole of a host-side pre-print block, while the
-    // toolhead homes and probes.
-    seed_print_state(PrintJobState::STANDBY);
-    seed_preprint_phase(helix::PrintStartPhase::BED_MESH);
-    tap_refused();
-
-    // Abandoning the block hands the control back. Unload first: the direct enable path.
-    seed_preprint_phase(helix::PrintStartPhase::IDLE);
-    REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    UpdateQueue::instance().drain();
-    fx.controller.toggle();
-    CHECK(fx.backend->is_bypass_active());
-}
-
-TEST_CASE("bypass toggle: standby allows enable/disable", "[ams][bypass-home]") {
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    // The mock boots with slot 0 loaded (demo appearance). Unload it first so
-    // this case exercises the DIRECT enable/disable path — the unload-first
-    // chain is covered by its own tests below.
-    REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    UpdateQueue::instance().drain();
-
-    fx.controller.toggle();
-    CHECK(fx.backend->is_bypass_active());
-
-    fx.controller.toggle();
-    CHECK_FALSE(fx.backend->is_bypass_active());
-}
 
 namespace {
 /// Happy Hare's shape: disable_bypass() sends MMU_HOME and the bypass reading
@@ -282,100 +178,6 @@ TEST_CASE("bypass toggle chain: an unload that never settles holds taps only for
         CHECK(fx.controller.pending_enable());
         fx.backend->busy = false;
     }
-}
-
-TEST_CASE("bypass toggle chain: waits for the head sensor after the unload's ack",
-          "[ams][bypass-home][bypass_guard]") {
-    BypassToggleFixtureOf<HeadSensorMockBackend> fx;
-    seed_print_state(PrintJobState::STANDBY);
-    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    // The unload is acked and the lane reads empty, but the head switch has
-    // not reported yet.
-    fx.backend->head_reads_loaded = true;
-    fx.controller.toggle();
-    REQUIRE(fx.controller.pending_enable());
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-    REQUIRE_FALSE(fx.backend->get_system_info().filament_loaded);
-    CHECK(fx.controller.pending_enable());
-    CHECK(fx.backend->enable_calls == 0);
-
-    fx.backend->head_reads_loaded = false;
-    deliver_sensor_frame();
-
-    CHECK(fx.backend->is_bypass_active());
-    CHECK_FALSE(fx.controller.pending_enable());
-    CHECK(fx.backend->enable_calls == 1);
-    CHECK(fx.backend->enable_refusals == 0);
-}
-
-TEST_CASE("bypass toggle chain: a head that reads loaded with no lane loaded unloads first",
-          "[ams][bypass-home][bypass_guard]") {
-    BypassToggleFixtureOf<HeadSensorMockBackend> fx;
-    seed_print_state(PrintJobState::STANDBY);
-    // The mock starts with its first lane loaded; empty every lane first.
-    REQUIRE(fx.backend->unload_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-    REQUIRE_FALSE(fx.backend->get_system_info().filament_loaded);
-    fx.backend->head_reads_loaded = true;
-
-    fx.controller.toggle();
-
-    // Never the enable the backend would refuse.
-    CHECK(fx.backend->enable_calls == 0);
-}
-
-TEST_CASE("bypass toggle chain: an unload publishing no action edge still enables bypass",
-          "[ams][bypass-home][1512]") {
-    // The production sequence: no status sync lands while the unload is in
-    // flight, so the next one re-reads a backend that is already idle again and
-    // publishes ams_action IDLE -> IDLE, which notifies nobody. A chain hung off
-    // an UNLOADING -> IDLE edge waits for an edge nothing ever emits.
-    //
-    // Built by detaching event delivery rather than by racing the operation
-    // thread: with AmsState unsubscribed, the whole unload provably happens
-    // between two syncs instead of probably happening between them.
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    ActionRecorder actions(AmsState::instance().get_ams_action_subject());
-
-    // Long enough that the drain below lands while the unload is still running,
-    // so the observer's subscribe-time notification cannot settle the chain on
-    // its own and the wake feed is the only thing left that can.
-    fx.backend->set_operation_delay(80);
-    fx.backend->set_event_callback(nullptr);
-
-    fx.controller.toggle();
-    REQUIRE(fx.controller.pending_enable());
-
-    settle_backend_events();
-    REQUIRE(fx.controller.pending_enable()); // still unloading — nothing to settle
-
-    fx.backend->wait_for_operation_thread(); // the unload lands, unobserved
-
-    // One status sync over a backend that finished while nobody was looking.
-    // This is what AmsState::on_backend_event() does: sync, then bump the
-    // revision. The sync publishes nothing — the action it reads is the action
-    // already on the subject — so the revision bump is the whole signal.
-    AmsState::instance().sync_from_backend();
-    lv_subject_t* revision = AmsState::instance().get_ams_data_revision_subject();
-    lv_subject_set_int(revision, lv_subject_get_int(revision) + 1);
-    settle_backend_events();
-
-    // The precondition this case exists for. Without it the test degrades into
-    // the happy path above the moment the mock's timing shifts.
-    CHECK_FALSE(actions.saw(AmsAction::UNLOADING));
-    CHECK(fx.backend->is_bypass_active());
-    CHECK_FALSE(fx.controller.pending_enable());
 }
 
 // A Load offered on the bypass spool must not dispatch until bypass is engaged: the

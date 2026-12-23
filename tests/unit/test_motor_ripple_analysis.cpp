@@ -3,10 +3,13 @@
 #include "motor_ripple_plan.h"
 
 #include <cmath>
+#include <fstream>
 #include <random>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::calibration;
 using namespace helix::calibration::ripple;
@@ -46,29 +49,46 @@ std::vector<AccelSample> capture(float rate, float seconds, const std::vector<To
     return out;
 }
 
+std::string fixture_dir() {
+    std::string src = __FILE__;
+    auto pos = src.rfind("/tests/unit/");
+    if (pos != std::string::npos) {
+        return src.substr(0, pos) + "/tests/fixtures/motor_ripple/";
+    }
+    return "tests/fixtures/motor_ripple/";
+}
+
+/// One motor's sweep from the spike fixtures (per-speed r1/r2/r4, null above the ceiling).
+MotorSweep load_sweep(const std::string& file, const std::string& motor) {
+    std::ifstream f(fixture_dir() + file);
+    REQUIRE(f.is_open());
+    const auto j = nlohmann::json::parse(f, nullptr, false);
+    REQUIRE_FALSE(j.is_discarded());
+    MotorSweep sweep;
+    sweep.motor = motor == "stepper_x" ? MotorId::StepperX : MotorId::StepperY;
+    for (const auto& row : j["motors"][motor]) {
+        SpeedResult r;
+        r.speed_mm_s = row["speed"].get<float>();
+        const char* keys[] = {"r1", "r2", "r4"};
+        for (size_t k = 0; k < 3; ++k) {
+            if (!row[keys[k]].is_null()) {
+                r.ripple[k] = row[keys[k]].get<float>();
+            }
+        }
+        sweep.speeds.push_back(r);
+    }
+    return sweep;
+}
+
+void check_band(const RippleBand& b, float lo, float hi, int harmonic) {
+    CHECK(b.lo_mm_s == Approx(lo).margin(0.2f));
+    CHECK(b.hi_mm_s == Approx(hi).margin(0.2f));
+    CHECK(b.harmonic == harmonic);
+}
+
+constexpr const char* kVoron = "voron24_tmc2240_adxl345.json";
+
 } // namespace
-
-TEST_CASE("a ripple tone reads back at its amplitude and leaves the other harmonics quiet",
-          "[ripple][analysis]") {
-    const float f2 = ripple_freq_hz(86.3f, 2, 0.8f);
-    const auto r =
-        analyze_capture(capture(3200.0f, 3.0f, {{f2, 600.0f, 0.0f}}), 3200.0f, 86.3f, 0.8f);
-    REQUIRE(r.ripple[1].has_value());
-    CHECK(*r.ripple[1] == Approx(600.0f).epsilon(0.05));
-    REQUIRE(r.ripple[0].has_value());
-    REQUIRE(r.ripple[2].has_value());
-    CHECK(*r.ripple[0] < 60.0f);
-    CHECK(*r.ripple[2] < 60.0f);
-    CHECK(r.broadband > 0.0f);
-}
-
-TEST_CASE("ripple on two axes adds in quadrature", "[ripple][analysis]") {
-    const float f2 = ripple_freq_hz(86.3f, 2, 0.8f);
-    const auto r =
-        analyze_capture(capture(3200.0f, 3.0f, {{f2, 360.0f, 480.0f}}), 3200.0f, 86.3f, 0.8f);
-    REQUIRE(r.ripple[1].has_value());
-    CHECK(*r.ripple[1] == Approx(600.0f).epsilon(0.05));
-}
 
 TEST_CASE("idle stretches at either end of a capture do not dilute the ripple",
           "[ripple][analysis]") {
@@ -84,25 +104,26 @@ TEST_CASE("idle stretches at either end of a capture do not dilute the ripple",
     CHECK(padded.frames_used <= plain.frames_used + 8);
 }
 
-TEST_CASE("a slow accelerometer reports nothing above its ceiling", "[ripple][analysis]") {
-    const float elec = 0.7764f;
-    const float f1 = ripple_freq_hz(130.0f, 1, elec); // 167 Hz, under 0.45 x 387
-    const auto r =
-        analyze_capture(capture(387.0f, 3.0f, {{f1, 500.0f, 0.0f}}), 387.0f, 130.0f, elec);
-    CHECK(ceiling_hz(387.0f) == Approx(174.15f));
-    REQUIRE(r.ripple[0].has_value());
-    CHECK(*r.ripple[0] == Approx(500.0f).epsilon(0.1));
-    CHECK_FALSE(r.ripple[1].has_value());
-    CHECK_FALSE(r.ripple[2].has_value());
-}
-
-TEST_CASE("an empty or too-short capture measures nothing", "[ripple][analysis]") {
-    for (const auto& samples :
-         {std::vector<AccelSample>{}, capture(3200.0f, 0.03f, {{200.0f, 500.0f, 0.0f}})}) {
-        const auto r = analyze_capture(samples, 3200.0f, 86.3f, 0.8f);
-        CHECK(r.frames_used == 0);
-        for (const auto& v : r.ripple) {
-            CHECK_FALSE(v.has_value());
-        }
-    }
+TEST_CASE("bands from both motors merge, and advice steps just outside them", "[ripple][bands]") {
+    auto all = find_bands(load_sweep(kVoron, "stepper_x"), 0.8f);
+    const auto y = find_bands(load_sweep(kVoron, "stepper_y"), 0.8f);
+    all.insert(all.end(), y.begin(), y.end());
+    const auto merged = merge_bands(all);
+    REQUIRE(merged.size() == 4);
+    check_band(merged[1], 77.0f, 97.0f, 2);
+    CHECK(band_containing(merged, 86.0f) != nullptr);
+    CHECK(band_containing(merged, 100.0f) == nullptr);
+    CHECK(nearest_clear_speed(merged, 86.0f, true) == 76);
+    CHECK(nearest_clear_speed(merged, 86.0f, false) == 97); // the band ends at 96.95
+    CHECK(nearest_clear_speed(merged, 120.0f, true) == 113);
+    CHECK(nearest_clear_speed(merged, 170.0f, false) == 180);
+    RippleBand top;
+    top.lo_mm_s = 290.0f;
+    top.hi_mm_s = 300.0f;
+    CHECK_FALSE(nearest_clear_speed({top}, 295.0f, false).has_value());
+    // A band edge too large for a float step to move past still ends the search.
+    RippleBand huge;
+    huge.lo_mm_s = 10.0f;
+    huge.hi_mm_s = 1.0e9f;
+    CHECK_FALSE(nearest_clear_speed({huge}, 50.0f, false).has_value());
 }

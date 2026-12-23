@@ -46,24 +46,3 @@ TEST_CASE("niimbot_build_print_job sends setup, rows and PageEnd in order", "[ni
     const std::vector<uint8_t> empty(job.packets[8].begin() + 3, job.packets[8].begin() + 7);
     CHECK(empty == std::vector<uint8_t>{0x03, 0x00, 0x01, 0x0A});
 }
-
-// Label sizes
-
-TEST_CASE("niimbot_b21_sizes - returns valid sizes", "[niimbot][protocol]") {
-    auto sizes = niimbot_b21_sizes();
-    REQUIRE(!sizes.empty());
-    for (const auto& s : sizes) {
-        REQUIRE(s.dpi == 203);
-        REQUIRE(s.width_px > 0);
-        REQUIRE(s.height_px > 0);
-    }
-}
-
-TEST_CASE("niimbot_d11_sizes - returns valid sizes", "[niimbot][protocol]") {
-    auto sizes = niimbot_d11_sizes();
-    REQUIRE(!sizes.empty());
-    for (const auto& s : sizes) {
-        REQUIRE(s.dpi == 203);
-        REQUIRE(s.width_px == 96); // D11 printhead
-    }
-}

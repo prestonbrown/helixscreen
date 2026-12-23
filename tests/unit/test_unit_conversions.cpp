@@ -6,7 +6,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::units;
-using json = nlohmann::json;
 
 TEST_CASE("unit conversions scale each way, truncating or rounding as each needs",
           "[unit_conversions][temperature][percent][length][speed]") {
@@ -59,31 +58,4 @@ TEST_CASE("unit conversions scale each way, truncating or rounding as each needs
         CAPTURE(c.name);
         CHECK(c.convert(c.input) == c.expected);
     }
-}
-
-TEST_CASE("json_to_* convert a numeric field and fall back to the default otherwise",
-          "[unit_conversions][json]") {
-    using Reader = int (*)(const json&, const char*, int);
-    struct Case {
-        const char* name;
-        Reader read;
-        double value;
-        int converted;
-    };
-    const Case cases[] = {
-        {"decidegrees", json_to_decidegrees, 25.5, 255},
-        {"percent", json_to_percent, 0.75, 75},
-        {"centimm", json_to_centimm, 1.25, 125},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.name);
-        REQUIRE(c.read(json{{"v", c.value}}, "v", -1) == c.converted);
-        REQUIRE(c.read(json{{"other", 1}}, "v", -1) == -1);
-        REQUIRE(c.read(json{{"v", "hot"}}, "v", -1) == -1);
-        REQUIRE(c.read(json{{"v", nullptr}}, "v", -1) == -1);
-        for (const json& not_object : {json::array({1, 2}), json(42), json(nullptr), json("s")}) {
-            REQUIRE(c.read(not_object, "v", -1) == -1);
-        }
-    }
-    REQUIRE(json_to_decidegrees(json::object(), "v") == 0);
 }

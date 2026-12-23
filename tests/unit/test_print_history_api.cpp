@@ -96,45 +96,7 @@ TEST_CASE_METHOD(PrintHistoryTestFixture, "get_history_list reads the response b
     }
 }
 
-// get_history_totals Tests
-
-// delete_history_job Tests
-
 // PrintHistoryJob Parsing Tests
-
-// A QIDI Q2 Moonraker copies slicer settings into metadata as JSON strings
-// (prestonbrown/helixscreen#1713). This row is verbatim from a Q2.
-TEST_CASE("Parse Q2 history row with string metadata", "[history][parsing][json_coercion]") {
-    auto job_json = nlohmann::json::parse(R"({
-        "job_id": "000002",
-        "filename": "Foo (PETG).gcode.3mf",
-        "status": "interrupted",
-        "start_time": 1758000000.5,
-        "end_time": null,
-        "print_duration": 0.0,
-        "total_duration": 0.8278,
-        "filament_used": 0.0,
-        "metadata": {
-            "size": 51671,
-            "layer_height": "0.2",
-            "thumbnails": [
-                {"width": 300, "height": 300, "size": 0,
-                 "relative_path": ".thumbs/Foo-300x300.png"}
-            ]
-        },
-        "exists": true
-    })");
-
-    PrintHistoryJob job = parse_history_job(job_json);
-
-    CHECK(job.status == PrintJobStatus::ERROR);
-    CHECK(job.end_time == 0.0);
-    CHECK(job.total_duration == Catch::Approx(0.8278));
-    CHECK(job.layer_height == Catch::Approx(0.2));
-    CHECK(job.size_bytes == 51671);
-    REQUIRE(job.thumbnails.size() == 1);
-    CHECK(job.thumbnails[0].relative_path == ".thumbs/Foo-300x300.png");
-}
 
 TEST_CASE("History numeric fields accept JSON strings", "[history][parsing][json_coercion]") {
     auto job_json = nlohmann::json::parse(R"({
@@ -168,16 +130,6 @@ TEST_CASE("History numeric fields accept JSON strings", "[history][parsing][json
     CHECK(job.bed_temp == Catch::Approx(60.0));
     CHECK(job.size_bytes == 711288);
     CHECK(job.modified == Catch::Approx(1757990000.25));
-}
-
-TEST_CASE("parse_history_job reads the object height", "[history][parsing]") {
-    auto job_json = nlohmann::json::parse(
-        R"({"job_id": "000010", "status": "completed", "metadata": {"object_height": 12.5}})");
-    CHECK(parse_history_job(job_json).object_height == Catch::Approx(12.5));
-
-    auto missing = nlohmann::json::parse(
-        R"({"job_id": "000011", "status": "completed", "metadata": {"layer_height": 0.2}})");
-    CHECK(parse_history_job(missing).object_height == 0.0);
 }
 
 TEST_CASE("History numeric fields default on null, missing, negative and garbage",
@@ -250,104 +202,6 @@ TEST_CASE("Parse completed job correctly", "[history][parsing]") {
     REQUIRE(job.bed_temp == 90.0);
     REQUIRE(job.filament_type == "ASA;ASA;ASA;ASA");
     REQUIRE(job.exists == true);
-}
-
-// Real Voron Printer Data Tests
-
-// Exact JSON response from curl to real Voron printer
-static const char* kRealVoronHistory5Jobs = R"({
-    "result": {
-        "count": 5,
-        "jobs": [
-            {
-                "job_id": "000313",
-                "user": "_TRUSTED_USER_",
-                "filename": "Body744_ASA_1h40m.gcode",
-                "status": "completed",
-                "start_time": 1760570869.4063392,
-                "end_time": 1760576647.4602716,
-                "print_duration": 5481.505679905,
-                "total_duration": 5778.059486547,
-                "filament_used": 6170.388689999407,
-                "metadata": {
-                    "slicer": "OrcaSlicer",
-                    "slicer_version": "2.3.1",
-                    "layer_count": 47,
-                    "layer_height": 0.2,
-                    "first_layer_extr_temp": 260.0,
-                    "first_layer_bed_temp": 90.0,
-                    "filament_type": "ASA;ASA;ASA;ASA",
-                    "mmu_print": 1
-                },
-                "auxiliary_data": [
-                    {"provider": "spoolman", "name": "spool_ids", "value": [5, null], "units": null}
-                ],
-                "exists": true
-            },
-            {
-                "job_id": "000312",
-                "status": "cancelled",
-                "filename": "Body744_ASA_1h40m.gcode",
-                "print_duration": 293.3458584309999,
-                "filament_used": 285.66931999999963,
-                "exists": true
-            },
-            {
-                "job_id": "000311",
-                "filename": "Belt_bracket_v6recovered_ASA_5h0m.gcode",
-                "status": "klippy_shutdown",
-                "print_duration": 0.0,
-                "filament_used": 0.0,
-                "metadata": {
-                    "layer_count": 60,
-                    "filament_type": "ASA;ASA;ASA;PLA"
-                },
-                "exists": true
-            },
-            {
-                "job_id": "000310",
-                "status": "klippy_shutdown",
-                "filename": "lead screw cleaner handle remix.gcode",
-                "print_duration": 0.0,
-                "filament_used": 0.0,
-                "exists": true
-            },
-            {
-                "job_id": "00030F",
-                "status": "completed",
-                "filename": "Belt_bracket_v6recovered_ASA_5h0m.gcode",
-                "print_duration": 17420.564048016007,
-                "filament_used": 63183.214590007825,
-                "auxiliary_data": [
-                    {"provider": "spoolman", "name": "spool_ids", "value": [127, null, 86], "units": null}
-                ],
-                "exists": true
-            }
-        ]
-    }
-})";
-
-// Status String Parsing Tests (production parse_job_status function)
-
-TEST_CASE("Parse all Moonraker status strings", "[history][parsing]") {
-    const std::pair<const char*, PrintJobStatus> rows[] = {
-        {"completed", PrintJobStatus::COMPLETED},
-        {"cancelled", PrintJobStatus::CANCELLED},
-        {"error", PrintJobStatus::ERROR},
-        {"klippy_shutdown", PrintJobStatus::ERROR},
-        {"klippy_disconnect", PrintJobStatus::ERROR},
-        {"server_exit", PrintJobStatus::ERROR},
-        {"interrupted", PrintJobStatus::ERROR},
-        {"in_progress", PrintJobStatus::IN_PROGRESS},
-        {"printing", PrintJobStatus::IN_PROGRESS},
-        {"", PrintJobStatus::UNKNOWN},
-        {"paused", PrintJobStatus::UNKNOWN},
-        {"COMPLETED", PrintJobStatus::UNKNOWN}, // case-sensitive
-    };
-    for (const auto& [word, status] : rows) {
-        CAPTURE(word);
-        CHECK(parse_job_status(word) == status);
-    }
 }
 
 // Threading

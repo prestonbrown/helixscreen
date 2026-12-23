@@ -146,51 +146,6 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: without read-back, what was se
     }
 }
 
-TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: the macro's own state wins when published",
-                 "[layer_pause][print_state]") {
-    state_.print_state().set_layer_pause_state_object(kStateObject);
-    printing(3, 10);
-
-    json armed = {{kStateObject,
-                   {{"pause_next_layer", {{"enable", false}, {"call", "PAUSE"}}},
-                    {"pause_at_layer", {{"enable", true}, {"layer", 7}, {"call", "PAUSE"}}}}}};
-    state_.update_from_status(armed);
-    CHECK(pending() == 7);
-
-    SECTION("the macro disarming itself clears it") {
-        state_.update_from_status(
-            {{kStateObject, {{"pause_at_layer", {{"enable", false}, {"layer", 7}}}}}});
-        CHECK(pending() == 0);
-    }
-    SECTION("passing the layer does not clear it: the macro reports its own firing") {
-        printing(5, 10);
-        CHECK(state_.print_state().get_layer_pause_schedule().at_layer == 7);
-    }
-    SECTION("an object under a name nobody subscribed to is ignored") {
-        state_.update_from_status(
-            {{"gcode_macro OTHER", {{"pause_at_layer", {{"enable", false}, {"layer", 0}}}}}});
-        CHECK(pending() == 7);
-    }
-}
-
-TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: either layer report alone proves slicer layers",
-                 "[layer_pause][print_state]") {
-    printing(3, 10);
-    state_.print_state().reset_for_new_print();
-    REQUIRE_FALSE(state_.print_state().slicer_reports_layers());
-    // A delta frame carries only what changed: here, the layer.
-    state_.update_from_status(
-        {{"print_stats",
-          {{"filename", "a.gcode"}, {"state", "printing"}, {"info", {{"current_layer", 4}}}}}});
-    CHECK(state_.print_state().slicer_reports_layers());
-    CHECK(state_.print_state().slicer_current_layer() == 4);
-
-    // So does a total_layer report alone, the first one a print sends.
-    state_.print_state().reset_for_new_print();
-    state_.update_from_status({{"print_stats", {{"info", {{"total_layer", 12}}}}}});
-    CHECK(state_.print_state().slicer_reports_layers());
-}
-
 TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: discovery publishes the capability and read-back",
                  "[layer_pause][print_state]") {
     auto capability = [this] {

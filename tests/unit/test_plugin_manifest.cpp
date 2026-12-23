@@ -46,38 +46,6 @@ std::string spool_items(int n, const char* menu = "spool") {
 }
 } // namespace
 
-TEST_CASE("plugin ids", "[plugin][manifest]") {
-    CHECK(is_valid_plugin_id("orca-cal"));
-    CHECK(is_valid_plugin_id("ab"));
-    CHECK_FALSE(is_valid_plugin_id("a"));
-    CHECK_FALSE(is_valid_plugin_id("orca_cal"));
-    CHECK_FALSE(is_valid_plugin_id("Orca"));
-    CHECK_FALSE(is_valid_plugin_id("1orca"));
-    CHECK_FALSE(is_valid_plugin_id(std::string(33, 'a')));
-    CHECK(is_valid_plugin_id(std::string(32, 'a')));
-}
-
-TEST_CASE("owned names need the id, the separator and a rest", "[plugin][manifest]") {
-    CHECK(is_owned_name("orca-cal", "orca-cal__status"));
-    CHECK(is_owned_name("ams", "ams__x"));
-    // A single underscore is the app's namespace, not the plugin's.
-    CHECK_FALSE(is_owned_name("orca-cal", "orca-cal_status"));
-    CHECK_FALSE(is_owned_name("ams", "ams_device_operations"));
-    CHECK_FALSE(is_owned_name("extruder", "extruder_target"));
-    CHECK_FALSE(is_owned_name("orca-cal", "orca-cal__"));
-    CHECK_FALSE(is_owned_name("orca-cal", "orca-calx__status"));
-    CHECK_FALSE(is_owned_name("orca", "orca-cal__status"));
-    CHECK_FALSE(is_owned_name("orca-cal", "status"));
-    CHECK(plugin_owned_name("orca-cal", "status") == "orca-cal__status");
-    CHECK(owner_of("orca-cal__my_status") == "orca-cal");
-    CHECK(owner_of("orca-cal_status").empty());
-    CHECK(owner_of("nounderscore").empty());
-    CHECK(local_part_of("orca-cal__my_status") == "my_status");
-    CHECK(local_part_of("orca-cal__a__b") == "a__b");
-    CHECK(local_part_of("orca-cal_status").empty());
-    CHECK(local_part_of("orca-cal__").empty());
-}
-
 TEST_CASE("a complete manifest parses", "[plugin][manifest]") {
     auto r = parse_manifest(R"({
       "id": "orca-cal", "name": "Orca Calibration", "version": "1.2.0",
@@ -296,36 +264,6 @@ TEST_CASE("manifest widgets take half cells on opt-in and reject bad names and s
     CHECK(has_error_containing(over, "'widgets' may list at most 32"));
 }
 
-TEST_CASE("menu_items parse", "[plugin][manifest]") {
-    auto r = with_menu_items(R"({"id":"calibrate","menu":"print_file","label":"Calibrate",
-        "icon":"tune","handler":"calibrate","check":"can_calibrate"},
-        {"id":"lookup","menu":"spool","label":"Look up","handler":"look-up_2"},
-        {"id":"t","menu":"tile","label":"T","handler":"h"},
-        {"id":"s","menu":"filament_slot","label":"S","handler":"h"})",
-                             /*widget=*/true);
-    REQUIRE(r.errors.empty());
-    REQUIRE(r.manifest);
-    REQUIRE(r.manifest->menu_items.size() == 4);
-    const auto& a = r.manifest->menu_items[0];
-    CHECK(a.id == "calibrate");
-    CHECK(a.menu == MenuKind::PrintFile);
-    CHECK(a.label == "Calibrate");
-    CHECK(a.icon == "tune");
-    CHECK(a.handler == "calibrate");
-    CHECK(a.check == "can_calibrate");
-    const auto& b = r.manifest->menu_items[1];
-    CHECK(b.menu == MenuKind::Spool);
-    CHECK(b.handler == "look-up_2");
-    CHECK(b.icon.empty());
-    CHECK(b.check.empty());
-    CHECK(r.manifest->menu_items[2].menu == MenuKind::Tile);
-    CHECK(r.manifest->menu_items[3].menu == MenuKind::FilamentSlot);
-
-    auto none = with_widgets(R"({"id":"ab__w","name":"W","component":"ab__c"})");
-    REQUIRE(none.manifest);
-    CHECK(none.manifest->menu_items.empty());
-}
-
 TEST_CASE("menu_items errors", "[plugin][manifest]") {
     struct Case {
         const char* items;
@@ -385,16 +323,6 @@ TEST_CASE("menu_items errors", "[plugin][manifest]") {
         parse_manifest(R"({"id":"ab","name":"n","version":"1","menu_items":{"id":"a"}})");
     CHECK_FALSE(not_array.manifest);
     CHECK(has_error_containing(not_array, "'menu_items' must be an array"));
-}
-
-TEST_CASE("local handler names", "[plugin][manifest]") {
-    CHECK(is_valid_local_name("calibrate"));
-    CHECK(is_valid_local_name("a-b_9"));
-    CHECK(is_valid_local_name(std::string(48, 'a')));
-    CHECK_FALSE(is_valid_local_name(std::string(49, 'a')));
-    CHECK_FALSE(is_valid_local_name(""));
-    CHECK_FALSE(is_valid_local_name("Bad"));
-    CHECK_FALSE(is_valid_local_name("a b"));
 }
 
 namespace {

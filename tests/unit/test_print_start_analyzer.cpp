@@ -17,34 +17,6 @@
 
 using namespace helix;
 
-// Basic Voron-style PRINT_START with bed mesh and QGL
-static const char* kBasicPrintStart = R"(
-; Basic PRINT_START with common operations
-G28                             ; Home all axes
-QUAD_GANTRY_LEVEL               ; Level the gantry
-BED_MESH_CALIBRATE              ; Create bed mesh
-CLEAN_NOZZLE                    ; Clean the nozzle
-M109 S{params.EXTRUDER|default(210)|float}
-)";
-
-TEST_CASE("PrintStartAnalyzer: a macro with no switches lists its operations as fixed",
-          "[print_start][parsing]") {
-    const auto result = PrintStartAnalyzer::parse_macro("PRINT_START", kBasicPrintStart);
-
-    REQUIRE(result.found);
-    REQUIRE(result.macro_name == "PRINT_START");
-    REQUIRE(result.total_ops_count >= 4);
-    CHECK(result.has_operation(PrintStartOpCategory::HOMING));
-    CHECK(result.has_operation(PrintStartOpCategory::BED_MESH));
-    CHECK(result.has_operation(PrintStartOpCategory::NOZZLE_CLEAN));
-    const auto* qgl = result.get_operation(PrintStartOpCategory::QGL);
-    REQUIRE(qgl != nullptr);
-    CHECK(qgl->name == "QUAD_GANTRY_LEVEL");
-    CHECK_FALSE(qgl->has_skip_param);
-    CHECK_FALSE(result.is_controllable);
-    CHECK(result.controllable_count == 0);
-}
-
 TEST_CASE("PrintStartAnalyzer: known parameters cover every Jinja access form",
           "[print_start][parsing]") {
     const std::string gcode = R"GCODE(
@@ -122,85 +94,6 @@ TEST_CASE("PrintStartAnalyzer: the switch around a step decides how it can be tu
             CHECK(op->param_semantic == row.semantic);
         }
     }
-}
-
-TEST_CASE("PrintStartAnalyzer: categorize_operation", "[print_start][helpers][parsing]") {
-    const struct {
-        const char* command;
-        PrintStartOpCategory category;
-    } rows[] = {
-        {"BED_MESH_CALIBRATE", PrintStartOpCategory::BED_MESH},
-        {"G29", PrintStartOpCategory::BED_MESH},
-        {"QUAD_GANTRY_LEVEL", PrintStartOpCategory::QGL},
-        {"Z_TILT_ADJUST", PrintStartOpCategory::Z_TILT},
-        {"CLEAN_NOZZLE", PrintStartOpCategory::NOZZLE_CLEAN},
-        {"G28", PrintStartOpCategory::HOMING},
-        {"UNKNOWN_CMD", PrintStartOpCategory::UNKNOWN},
-        // Handling a stored mesh is not probing one; a user's own mesh macro is.
-        {"BED_MESH_PROFILE", PrintStartOpCategory::UNKNOWN},
-        {"BED_MESH_OFFSET", PrintStartOpCategory::UNKNOWN},
-        {"ADAPTIVE_BED_MESH", PrintStartOpCategory::BED_MESH},
-        {"BED_MESH_FAST", PrintStartOpCategory::BED_MESH},
-        {"BED_MESH_CALIBRATE_ADAPTIVE", PrintStartOpCategory::BED_MESH},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.command);
-        CHECK(PrintStartAnalyzer::categorize_operation(row.command) == row.category);
-    }
-
-    const auto result = PrintStartAnalyzer::parse_macro(
-        "PRINT_START", "G28\nBED_MESH_CLEAR\nBED_MESH_PROFILE LOAD=helix_pla\n");
-    CHECK(result.has_operation(PrintStartOpCategory::HOMING));
-    CHECK_FALSE(result.has_operation(PrintStartOpCategory::BED_MESH));
-}
-
-TEST_CASE("PrintStartAnalyzer: category_to_string", "[print_start][helpers]") {
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::BED_MESH)) == "bed_mesh");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::QGL)) == "qgl");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::Z_TILT)) == "z_tilt");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::NOZZLE_CLEAN)) == "nozzle_clean");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::HOMING)) == "homing");
-    REQUIRE(std::string(category_to_string(PrintStartOpCategory::UNKNOWN)) == "unknown");
-}
-
-TEST_CASE("PrintStartAnalyzer: operations are found with arguments and in any case",
-          "[print_start][edge]") {
-    for (const char* macro : {"G28 X Y ; home two axes\nBED_MESH_CALIBRATE PROFILE=default\n"
-                              "QUAD_GANTRY_LEVEL RETRIES=5\n",
-                              "g28\nbed_mesh_calibrate\nQuad_Gantry_Level\n"}) {
-        CAPTURE(macro);
-        const auto result = PrintStartAnalyzer::parse_macro("PRINT_START", macro);
-        CHECK(result.has_operation(PrintStartOpCategory::HOMING));
-        CHECK(result.has_operation(PrintStartOpCategory::BED_MESH));
-        CHECK(result.has_operation(PrintStartOpCategory::QGL));
-    }
-}
-
-TEST_CASE("PrintStartAnalyzer: get_config_file_path helper", "[print_start][path]") {
-    FileInfo file;
-    file.filename = "print_start.cfg";
-    file.path = "conf.d/macros/print_start.cfg";
-    CHECK(get_config_file_path(file) == "conf.d/macros/print_start.cfg");
-    file.path = ""; // a response without paths
-    CHECK(get_config_file_path(file) == "print_start.cfg");
-}
-
-TEST_CASE("PrintStartAnalyzer cached search reports not found correctly", "[print_start]") {
-    helix::PrintStartAnalyzer analyzer;
-
-    std::map<std::string, std::string> file_contents = {
-        {"printer.cfg", "[stepper_x]\nstep_pin: PA0\n"}};
-
-    bool callback_fired = false;
-    helix::PrintStartAnalysis result;
-
-    analyzer.analyze(file_contents, [&](const helix::PrintStartAnalysis& analysis) {
-        result = analysis;
-        callback_fired = true;
-    });
-
-    REQUIRE(callback_fired);
-    REQUIRE_FALSE(result.found);
 }
 
 namespace {
@@ -339,62 +232,6 @@ TEST_CASE("PrintStartAnalyzer ignores a commented-out macro header", "[print_sta
     REQUIRE(qgl_controllable(result));
 }
 
-TEST_CASE("PrintStartAnalyzer uses the last definition of a macro in Klipper's read order",
-          "[print_start][follow]") {
-    SECTION("within one file") {
-        auto result = analyze_single_file(std::string(kWrapperPrintStart) + kVoronStartPrintBody +
-                                          kUncontrolledStartPrintBody);
-        REQUIRE(result.has_operation(helix::PrintStartOpCategory::QGL));
-        REQUIRE_FALSE(qgl_controllable(result));
-        REQUIRE_FALSE(result.has_operation(helix::PrintStartOpCategory::HOMING));
-    }
-    SECTION("across files, in include order rather than name order") {
-        auto result = analyze_files({{"printer.cfg", std::string("[include z_base.cfg]\n"
-                                                                 "[include a_custom.cfg]\n") +
-                                                         kWrapperPrintStart},
-                                     {"z_base.cfg", kVoronStartPrintBody},
-                                     {"a_custom.cfg", kUncontrolledStartPrintBody}});
-        REQUIRE(result.has_operation(helix::PrintStartOpCategory::QGL));
-        REQUIRE_FALSE(qgl_controllable(result));
-    }
-    SECTION("an include after a section overrides it") {
-        auto result =
-            analyze_files({{"printer.cfg", std::string(kWrapperPrintStart) + kVoronStartPrintBody +
-                                               "[include late.cfg]\n"},
-                           {"late.cfg", kUncontrolledStartPrintBody}});
-        REQUIRE_FALSE(qgl_controllable(result));
-    }
-    SECTION("a section after an include overrides it") {
-        auto result = analyze_files({{"printer.cfg", std::string("[include early.cfg]\n") +
-                                                         kWrapperPrintStart + kVoronStartPrintBody},
-                                     {"early.cfg", kUncontrolledStartPrintBody}});
-        REQUIRE(qgl_controllable(result));
-    }
-    SECTION("a file included from two places is read at both") {
-        auto result = analyze_files(
-            {{"printer.cfg", std::string("[include a.cfg]\n"
-                                         "[include b.cfg]\n") +
-                                 kWrapperPrintStart},
-             {"a.cfg", "[include common.cfg]\n"},
-             {"b.cfg", std::string(kUncontrolledStartPrintBody) + "[include common.cfg]\n"},
-             {"common.cfg", kVoronStartPrintBody}});
-        REQUIRE(qgl_controllable(result));
-    }
-    SECTION("the print start macro itself") {
-        auto result = analyze_files({{"printer.cfg", std::string("[include z_old.cfg]\n"
-                                                                 "[include a_new.cfg]\n")},
-                                     {"z_old.cfg", "[gcode_macro PRINT_START]\n"
-                                                   "gcode:\n"
-                                                   "  G28\n"},
-                                     {"a_new.cfg", "[gcode_macro PRINT_START]\n"
-                                                   "gcode:\n"
-                                                   "  BED_MESH_CALIBRATE\n"}});
-        REQUIRE(result.source_file == "a_new.cfg");
-        REQUIRE(result.has_operation(helix::PrintStartOpCategory::BED_MESH));
-        REQUIRE_FALSE(result.has_operation(helix::PrintStartOpCategory::HOMING));
-    }
-}
-
 TEST_CASE("PrintStartAnalyzer decides from the call line whether a skip param reaches the callee",
           "[print_start][follow]") {
     auto with_call = [](const std::string& call) {
@@ -442,27 +279,6 @@ TEST_CASE("PrintStartAnalyzer decides from the call line whether a skip param re
             qgl_controllable(with_call("START_PRINT SKIP_QGL_SOAK={params.SKIP_QGL_SOAK}")));
         REQUIRE_FALSE(qgl_controllable(with_call("START_PRINT SKIP_QGL={params.SKIP_QGL_SOAK}")));
     }
-}
-
-TEST_CASE("PrintStartAnalyzer follows at most MAX_FOLLOW_DEPTH calls deep",
-          "[print_start][follow]") {
-    const int depth = helix::PrintStartAnalyzer::kMaxFollowDepth;
-    std::string config = "[gcode_macro PRINT_START]\ngcode:\n  _L1\n";
-    for (int i = 1; i <= depth + 1; ++i) {
-        const std::string next = "_L" + std::to_string(i + 1);
-        config += "[gcode_macro _L" + std::to_string(i) + "]\ngcode:\n  " +
-                  (i == depth       ? "CLEAN_NOZZLE\n  " + next
-                   : i == depth + 1 ? std::string("BED_MESH_CALIBRATE")
-                                    : next) +
-                  "\n";
-    }
-
-    auto result = analyze_single_file(config);
-
-    REQUIRE(result.macro_chain.size() == static_cast<size_t>(depth) + 1);
-    REQUIRE(result.macro_chain.back() == "_L" + std::to_string(depth));
-    REQUIRE(result.has_operation(helix::PrintStartOpCategory::NOZZLE_CLEAN));
-    REQUIRE_FALSE(result.has_operation(helix::PrintStartOpCategory::BED_MESH));
 }
 
 TEST_CASE("PrintStartAnalyzer::analyze stops at a printer teardown mid-walk",

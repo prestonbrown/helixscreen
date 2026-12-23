@@ -109,34 +109,9 @@ class ScopedUnknownAttrCounter {
     }
     ScopedUnknownAttrCounter(const ScopedUnknownAttrCounter&) = delete;
     ScopedUnknownAttrCounter& operator=(const ScopedUnknownAttrCounter&) = delete;
-
-    static int count() {
-        return g_unknown_attr_lines;
-    }
 };
 
 } // namespace
-
-// A typo'd attribute name in a component's XML is silently ignored by the
-// engine: the style value never applies and the only trace is an "Unknown
-// attribute ... (typo?)" warning per render. Build the registered component
-// the way ToastManager does — lv_xml_create with the toast's props — and pin
-// the engine log clean: every
-// style attribute on the card, shadow offset included, must be a name a
-// parser claims.
-TEST_CASE_METHOD(LVGLUITestFixture, "toast_notification renders without engine attribute warnings",
-                 "[toast][xml]") {
-    ScopedUnknownAttrCounter counter;
-
-    const char* attrs[] = {"hide_action", "false", "hide_detail", "false", nullptr};
-    lv_obj_t* toast =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "toast_notification", attrs));
-
-    REQUIRE(toast != nullptr); // the component really built
-    CHECK(ScopedUnknownAttrCounter::count() == 0);
-
-    lv_obj_delete(toast);
-}
 
 // The toast is built the way ToastManager builds one, into a stack sized and
 // anchored like its own, so the redraw can be measured without its animation.

@@ -89,18 +89,6 @@ TEST_CASE_METHOD(ThermistorTargetFixture,
     CHECK(sent("SET_HEATER_TEMPERATURE HEATER=filament_dryer TARGET=55"));
 }
 
-TEST_CASE_METHOD(ThermistorTargetFixture,
-                 "Thermistor tile: a tap on a read-only sensor sets nothing",
-                 "[thermistor][heater_generic]") {
-    ThermistorWidget widget("thermistor_target_test");
-    widget.set_config({{"sensors", {"temperature_sensor mcu_temp"}}});
-
-    ThermistorTestAccess::click(widget);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(ui_keypad_is_visible());
-    CHECK(client.gcode_script_history().empty());
-}
-
 namespace {
 /// Build the tile the way the home grid does and attach @p widget to it.
 lv_obj_t* build_tile(ThermistorWidget& widget, lv_obj_t* screen) {

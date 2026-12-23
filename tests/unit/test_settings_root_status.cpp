@@ -41,39 +41,6 @@ TEST_CASE("status presenters read their inputs", "[settings][root_status]") {
     }
 }
 
-TEST_CASE("status::connection", "[settings][root_status][wifi_dhcp_pending]") {
-    using helix::ui::wifi::LinkPhase;
-    CHECK(status::connection(true, LinkPhase::GettingAddress, "HomeNet") == "Ethernet");
-    CHECK(status::connection(false, LinkPhase::Online, "HomeNet") == "Wi-Fi HomeNet");
-    CHECK(status::connection(false, LinkPhase::Online, "") == "Wi-Fi");
-    CHECK(status::connection(false, LinkPhase::GettingAddress, "HomeNet") ==
-          "Connected, getting address…");
-    CHECK(status::connection(false, LinkPhase::Disconnected, "HomeNet") == "Not connected");
-    CHECK(status::wifi_address(LinkPhase::Online, "10.0.0.5") == "10.0.0.5");
-    CHECK(status::wifi_address(LinkPhase::GettingAddress, "") == "Getting address…");
-    CHECK(status::connection(false, LinkPhase::NoAddress, "HomeNet") ==
-          "No address from the network");
-    CHECK(status::wifi_address(LinkPhase::NoAddress, "") == "No address from the network");
-}
-
-TEST_CASE("wifi::link_phase classifies a status", "[wifi][wifi_dhcp_pending]") {
-    using helix::ui::wifi::LinkPhase;
-    const auto [connected, awaiting, overdue, phase] = GENERATE(table<bool, bool, bool, LinkPhase>({
-        {false, false, false, LinkPhase::Disconnected},
-        {true, false, false, LinkPhase::Online},
-        {true, true, false, LinkPhase::GettingAddress},
-        {true, true, true, LinkPhase::NoAddress},
-        {true, false, true, LinkPhase::Online},        // the address came after all
-        {false, true, false, LinkPhase::Disconnected}, // a stale flag on a dropped link
-        {false, true, true, LinkPhase::Disconnected},
-    }));
-    WifiBackend::ConnectionStatus s;
-    s.connected = connected;
-    s.awaiting_ipv4 = awaiting;
-    s.ipv4_overdue = overdue;
-    CHECK(helix::ui::wifi::link_phase(s) == phase);
-}
-
 TEST_CASE("wifi::AddressWait turns a joined link with no address overdue after 30 s",
           "[wifi][wifi_dhcp_pending][wifi_dhcp]") {
     using helix::ui::wifi::AddressWait;

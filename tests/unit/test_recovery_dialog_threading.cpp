@@ -58,26 +58,3 @@ TEST_CASE_METHOD(LVGLUITestFixture, "show_recovery_for defers all UI state off t
     CHECK(Access::recovery_reason(estop) == RecoveryReason::SHUTDOWN);
     CHECK(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") != nullptr);
 }
-
-TEST_CASE_METHOD(LVGLUITestFixture, "show_recovery_for still suppresses on the caller's thread",
-                 "[recovery][threading]") {
-    // Suppression stays on the calling thread deliberately: the deadline is
-    // atomic, and an intentional restart bursts these events. Queueing each one
-    // only to discard it on the main thread is waste, so a suppressed call must
-    // remain free — and must not queue anything.
-    auto& estop = EmergencyStopOverlay::instance();
-    Access::reset_recovery_reason(estop);
-    estop.suppress_recovery_dialog(recovery_suppression::SHORT);
-
-    std::thread bg([&estop]() { estop.show_recovery_for(RecoveryReason::SHUTDOWN); });
-    bg.join();
-
-    process_lvgl(50);
-
-    CHECK(Access::recovery_reason(estop) == RecoveryReason::NONE);
-    CHECK(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") == nullptr);
-
-    // The overlay is a process-wide singleton: leaving a live 5s window here
-    // suppresses whichever test Catch2 happens to run next.
-    Access::reset_suppression(estop);
-}

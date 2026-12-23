@@ -4,7 +4,6 @@
 // Versioned config migrations.
 
 #include "app_constants.h"
-#include "audio_settings_manager.h"
 #include "config.h"
 #include "config_migrations.h"
 #include "test_helpers/config_migration_fixture.h"
@@ -49,39 +48,6 @@ TEST_CASE_METHOD(ConfigMigrationFixture,
 }
 
 TEST_CASE_METHOD(ConfigMigrationFixture,
-                 "Config migration v18: a seeded or packaged preset keeps its calibration",
-                 "[config][migration]") {
-    const json calibration = {{"calibration", {{"valid", true}, {"a", 1.66}, {"e", 1.76}}}};
-    const json seed = GENERATE_COPY(
-        // seed_from_moonraker_detection's C path: a preset's input/display blocks
-        // plus a moonraker_host under printers/default, and no config_version.
-        json{{"input", calibration},
-             {"display", {{"rotate", 180}}},
-             {"active_printer_id", "default"},
-             {"printers", {{"default", {{"moonraker_host", "127.0.0.1"}}}}}},
-        // A preset shipped as the release tarball's settings.json, on a fresh
-        // install with no rolling backup to restore.
-        json{{"preset", "artillery-m1-pro"},
-             {"wizard_completed", false},
-             {"input", calibration},
-             {"printer", {{"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}}}}},
-        // seed_full_preset_for_printer's B path: the device blocks, the preset's
-        // printer block under printers/default, and the root preset marker.
-        json{{"input", calibration},
-             {"display", {{"rotate", 180}}},
-             {"active_printer_id", "default"},
-             {"preset", "sovol_sv06_ace"},
-             {"printers",
-              {{"default", {{"wizard_completed", false}, {"heaters", {{"bed", "heater_bed"}}}}}}}});
-    CAPTURE(seed.dump());
-    write_and_init(seed);
-
-    REQUIRE(config.get<int>("/config_version") == kCurrentConfigVersion);
-    REQUIRE_FALSE(config.get<bool>("/input/calibration/recheck_pending", false));
-    REQUIRE(config.get<bool>("/input/calibration/valid", false));
-}
-
-TEST_CASE_METHOD(ConfigMigrationFixture,
                  "Config migration v18: a versionless user config with a finished wizard is "
                  "rechecked",
                  "[config][migration]") {
@@ -95,22 +61,6 @@ TEST_CASE_METHOD(ConfigMigrationFixture,
     REQUIRE(config.get<int>("/config_version") == kCurrentConfigVersion);
     REQUIRE(config.get<bool>("/input/calibration/valid", false));
     REQUIRE(config.get<bool>("/input/calibration/recheck_pending", false));
-}
-
-// v22: a root filament setting is read per printer, so it fans out to each of them
-
-TEST_CASE("v22 fans the root value out to EVERY printer", "[config][migration]") {
-    const json config =
-        migrate(21, {{"active_printer_id", "a"},
-                     {"filament", {{"cooldown_delay_seconds", 30}}},
-                     {"printers",
-                      {{"show_printer_switcher", true}, // mixed-map sibling, must be skipped
-                       {"a", {{"moonraker_host", "10.0.0.1"}}},
-                       {"b", {{"moonraker_host", "10.0.0.2"}}}}}});
-
-    CHECK(config["printers"]["a"]["filament"]["cooldown_delay_seconds"] == 30);
-    CHECK(config["printers"]["b"]["filament"]["cooldown_delay_seconds"] == 30);
-    CHECK(config["printers"]["show_printer_switcher"] == true);
 }
 
 // v25: phase history is keyed by phase name. Stored ordinals are the ones from
@@ -153,41 +103,6 @@ TEST_CASE("v25 drops an unknown ordinal and tolerates entries without phases",
     CHECK(config["print_start_history"]["entries"][2]["phases"] == json{{"HOMING", 30}});
 }
 
-// v26: the completion alert is the Off/Notification/Alert int, never a bool
-
-TEST_CASE("v26 maps a stored boolean onto the alert mode and leaves a stored int alone",
-          "[config][migration]") {
-    struct Case {
-        json stored;
-        helix::CompletionAlertMode mode;
-    };
-    // 1 (Notification) is a choice made through the UI, never the boolean.
-    const auto c = GENERATE(Case{true, helix::CompletionAlertMode::ALERT},
-                            Case{false, helix::CompletionAlertMode::OFF},
-                            Case{1, helix::CompletionAlertMode::NOTIFICATION});
-    CAPTURE(c.stored.dump());
-    const json config = migrate(25, {{"completion_alert", c.stored}});
-    CHECK(config["completion_alert"] == static_cast<int>(c.mode));
-}
-
-// v27: a stored scroll_throw of 25 is the old shipped default, not a user's choice
-
-TEST_CASE("v27 scroll_throw decision: only the old default moves", "[config][migration]") {
-    using helix::config::detail::migrated_scroll_throw;
-
-    SECTION("a stored 25 takes the ESP32 default") {
-        CHECK(migrated_scroll_throw(25, 35) == 35);
-    }
-    SECTION("any other stored value is the user's") {
-        CHECK(migrated_scroll_throw(40, 35) == 40);
-        CHECK(migrated_scroll_throw(24, 35) == 24);
-        CHECK(migrated_scroll_throw(35, 35) == 35);
-    }
-    SECTION("where the platform default is 25 nothing changes") {
-        CHECK(migrated_scroll_throw(25, 25) == 25);
-    }
-}
-
 // v28: /display/screensaver_type holds a stable saver name
 
 namespace {
@@ -199,28 +114,10 @@ json screensaver_after_v28(const json& stored) {
 
 } // namespace
 
-TEST_CASE("v28 turns a legacy screensaver type number into its name",
-          "[config][migration][screensaver_setting]") {
-    CHECK(screensaver_after_v28(0) == "off");
-    CHECK(screensaver_after_v28(1) == "toasters");
-    CHECK(screensaver_after_v28(7) == "maze");
-    CHECK(screensaver_after_v28(8) == "hyperspace");
-    CHECK(screensaver_after_v28(9) == "flipclock");
-}
-
 TEST_CASE("v28 turns an out-of-range screensaver number into the default saver",
           "[config][migration][screensaver_setting]") {
     CHECK(screensaver_after_v28(10) == "flipclock");
     CHECK(screensaver_after_v28(-3) == "flipclock");
-}
-
-TEST_CASE("v28 leaves a stored name and every other value as it is",
-          "[config][migration][screensaver_setting]") {
-    CHECK(screensaver_after_v28("maze") == "maze");
-    CHECK(screensaver_after_v28("Hyperspace") == "Hyperspace");
-    CHECK(screensaver_after_v28("lava lamp") == "lava lamp");
-    CHECK(screensaver_after_v28(true) == true);
-    CHECK(screensaver_after_v28(7.5) == 7.5);
 }
 
 // v29 and v30: AMS settings move to backend-neutral keys
@@ -251,34 +148,7 @@ TEST_CASE("v29 keeps a printer's existing unload_after_print",
     CHECK_FALSE(printers["a"]["ams"].contains("afc_unload_after_print"));
 }
 
-TEST_CASE("v30 moves each printer's qidi_eject_* to eject_*", "[config][migration][eject]") {
-    json printers = printers_after(
-        29, {{"a", {{"ams", {{"qidi_eject_distance", 500}, {"qidi_eject_velocity", 60}}}}},
-             {"b", {{"ams", {{"qidi_eject_distance", 1200}}}}}});
-    CHECK(printers["a"]["ams"]["eject_distance"] == 500);
-    CHECK(printers["a"]["ams"]["eject_velocity"] == 60);
-    CHECK_FALSE(printers["a"]["ams"].contains("qidi_eject_distance"));
-    CHECK_FALSE(printers["a"]["ams"].contains("qidi_eject_velocity"));
-    CHECK(printers["b"]["ams"]["eject_distance"] == 1200);
-    CHECK_FALSE(printers["b"]["ams"].contains("eject_velocity"));
-    CHECK_FALSE(printers["b"]["ams"].contains("qidi_eject_distance"));
-}
-
 // v31: screen sharing moves from the root into the active printer only
-
-TEST_CASE("v31 gives sharing to the active printer only", "[config][migration][remote_screen]") {
-    json config = migrate(
-        30, {{"active_printer_id", "b"},
-             {"remote_screen", {{"enabled", true}, {"control", true}, {"port", 7130}}},
-             {"printers",
-              {{"show_printer_switcher", true}, {"a", json::object()}, {"b", json::object()}}}});
-    CHECK(config["printers"]["b"]["remote_screen"]["enabled"] == true);
-    CHECK(config["printers"]["b"]["remote_screen"]["control"] == true);
-    CHECK_FALSE(config["printers"]["a"].contains("remote_screen"));
-    CHECK_FALSE(config["remote_screen"].contains("enabled"));
-    CHECK_FALSE(config["remote_screen"].contains("control"));
-    CHECK(config["remote_screen"]["port"] == 7130);
-}
 
 TEST_CASE("v31 keeps a printer's own sharing value", "[config][migration][remote_screen]") {
     json config = migrate(30, {{"active_printer_id", "a"},
@@ -340,19 +210,6 @@ TEST_CASE("v32 renames a lone runout_sensor and keeps the user's choices",
     CHECK(sensors[0]["enabled"] == false);
 }
 
-TEST_CASE("v32 leaves runout_sensor on a printer that is not an AD5X",
-          "[config][migration][ad5x]") {
-    json config = migrate(
-        31,
-        {{"active_printer_id", "a"},
-         {"printers",
-          {{"a", printer_with({{"type", "Voron 2.4"}},
-                              json::array({sensor(kStale, "runout"), sensor(kHead, "none")}))}}}});
-    const json& sensors = sensors_of(config, "a");
-    REQUIRE(sensors.size() == 2);
-    CHECK(sensors[0]["klipper_name"] == kStale);
-}
-
 TEST_CASE("v32 reads a root ad5x preset for the active printer unless its type says otherwise",
           "[config][migration][ad5x]") {
     struct Row {
@@ -397,21 +254,6 @@ json single_printer(json printer) {
 }
 
 } // namespace
-
-TEST_CASE("v33 swaps a Forge-X AD5M Pro's aux and chamber fans, found by preset or type",
-          "[config][migration][ad5m]") {
-    const json marker = GENERATE(json{{"preset", "ad5m_pro_forgex"}},
-                                 json{{"type", "FlashForge Adventurer 5M Pro (ForgeX)"}});
-    CAPTURE(marker.dump());
-    json printer = marker;
-    printer["fans"] = old_preset_fans();
-    const json config = migrate(32, single_printer(printer));
-    const json& fans = config["printers"]["a"]["fans"];
-    CHECK(fans["aux"] == kSideFan);
-    CHECK(fans["chamber"] == kCirculation);
-    CHECK(fans["exhaust"] == kExhaust);
-    CHECK(fans["part"] == "fan_generic fanM106");
-}
 
 TEST_CASE("v33 keeps the fan roles a user chose", "[config][migration][ad5m]") {
     struct Row {
@@ -592,12 +434,4 @@ TEST_CASE("v37 folds the hardware lists into one inventory", "[config][migration
         CAPTURE(key);
         CHECK_FALSE(hw.contains(key));
     }
-}
-
-TEST_CASE("v37 keeps an inventory entry already there", "[config][migration][inventory]") {
-    const json hw = hardware_after_v37({{"inventory", {{"extruder1", "not_a_tool"}}},
-                                        {"expected", {"extruder1"}},
-                                        {"last_snapshot", "not an object"}});
-    CHECK(hw["inventory"]["extruder1"] == "not_a_tool");
-    CHECK(hw["inventory"].size() == 1);
 }

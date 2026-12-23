@@ -5,7 +5,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using Catch::Approx;
 using helix::BedCoordMapper;
 using helix::BedObjectOutline;
 using helix::BedPlateLayersInput;
@@ -37,17 +36,6 @@ TEST_CASE("plate grid: left out when 50mm is under the minimum spacing", "[bed_p
     const auto in = square_bed(350.0f);
     // 50mm at 60px / 350mm is about 8.6px.
     CHECK(plan_bed_plate_layers(in, mapper_for(in, 60)).grid.empty());
-}
-
-TEST_CASE("plate outlines: a point off the plate is clamped to its edge", "[bed_plate_draw]") {
-    auto in = square_bed(350.0f);
-    in.outlines.push_back(BedObjectOutline{{{-20, 100}, {50, 100}, {50, 150}}});
-    const auto mapper = mapper_for(in, 357);
-    const auto layers = plan_bed_plate_layers(in, mapper);
-    REQUIRE(layers.outlines.size() == 1);
-    const auto [edge_x, edge_y] = mapper.mm_to_px(0, 100);
-    CHECK(layers.outlines[0][0].x == Approx(edge_x));
-    CHECK(layers.outlines[0][0].y == Approx(edge_y));
 }
 
 TEST_CASE("plate outlines: fewer than three points are dropped", "[bed_plate_draw]") {

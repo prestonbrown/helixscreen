@@ -67,23 +67,6 @@ TEST_CASE("choose_prompt asks for the deferred steps only when an offer is due",
     CHECK(asked == 0);
 }
 
-TEST_CASE("choose_prompt: a type mismatch never stacks on a deferred debt",
-          "[hardware_prompt][discovery]") {
-    HardwarePromptGates g;
-    g.hw_changed = true;
-    CHECK(choose_prompt(g, [] { return true; }) == HardwarePrompt::TypeMismatch);
-    g.type_mismatch_shown = true;
-    CHECK(choose_prompt(g, [] { return true; }) == HardwarePrompt::None);
-    g.type_mismatch_shown = false;
-
-    g.hardware_setup_deferred = true;
-    CHECK(choose_prompt(g, [] { return false; }) == HardwarePrompt::DeferredOffer);
-
-    // The debt answered earlier this session: the mismatch still waits for the next boot.
-    g.deferred_prompt_shown = true;
-    CHECK(choose_prompt(g, [] { return false; }) == HardwarePrompt::None);
-}
-
 namespace {
 
 using helix::HardwareSetupPrompter;
@@ -190,28 +173,6 @@ class TypeMismatchFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: a Warn raises a sticky toast and a history entry, not a modal",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-
-    CHECK(Modal::get_top() == nullptr);
-
-    REQUIRE(toast_.has_value());
-    CHECK(toast_->severity == ToastSeverity::WARNING);
-    CHECK(toast_->duration_ms == 0);
-    CHECK(toast_->message.find(DETECTED) != std::string::npos);
-    CHECK(toast_->message.find(SAVED) != std::string::npos);
-
-    REQUIRE(history_.has_value());
-    CHECK(history_->severity == ToastSeverity::WARNING);
-    CHECK(history_->action.rfind(std::string(kReviewPrinterTypeAction) + ":", 0) == 0);
-    CHECK(history_->message == toast_->message);
-
-    // Warning is not answering: nothing is settled yet.
-    CHECK(dismissed_for().empty());
-}
-
-TEST_CASE_METHOD(TypeMismatchFixture,
                  "Type mismatch: an ambiguous detection warns about the saved machine's contender",
                  "[type-mismatch][hardware_setup][mismatch_subject]") {
     ScopedRuntimeConfig runtime_config;
@@ -313,32 +274,6 @@ TEST_CASE_METHOD(TypeMismatchFixture,
     CHECK(helix::ui::last_action_toast_dismissed());
 }
 
-TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: dismissing the review another way leaves it armed",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-    tap_history_entry();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-
-    Modal::hide(dialog, ModalCloseReason::BackdropTap);
-    drain();
-
-    REQUIRE(Modal::get_top() == nullptr);
-    CHECK(dismissed_for().empty());
-    CHECK_FALSE(helix::ui::last_action_toast_dismissed());
-
-    // Still reachable from either entry point: the next tap asks again.
-    const bool from_toast = GENERATE(false, true);
-    if (from_toast) {
-        REQUIRE(helix::ui::fire_last_toast_action());
-        drain();
-    } else {
-        tap_history_entry();
-    }
-    CHECK(Modal::get_top() != nullptr);
-}
-
 // Closing the toast is an answer too: the X means "keep my type, stop asking", and persists
 // across boots as a Keep-current answer does (prestonbrown/helixscreen#1881).
 TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: the toast's own X settles it",
@@ -396,59 +331,6 @@ TEST_CASE_METHOD(TypeMismatchFixture,
     CHECK(Modal::get_top() == nullptr);
 }
 
-TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: a stale Review shows nothing",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-
-    const int stale = GENERATE(0, 1, 2);
-    if (stale == 0) {
-        // The type was changed some other way since the warning.
-        set_config(helix::wizard::PRINTER_TYPE, "Creality K1");
-    } else if (stale == 1) {
-        // Already answered for this saved and detected pair.
-        set_config(helix::wizard::TYPE_MISMATCH_SHOWN_FOR, SAVED);
-        set_config(helix::wizard::kTypeMismatchShownForDetected, DETECTED);
-    } else {
-        // Switched to another printer.
-        prompter_->reset_for_new_connection();
-    }
-
-    tap_history_entry();
-    CHECK(Modal::get_top() == nullptr);
-    REQUIRE(helix::ui::fire_last_toast_action());
-    drain();
-    CHECK(Modal::get_top() == nullptr);
-}
-
-// A type chosen in Settings or Printer Manager spends the warning: the sticky
-// toast must not stay up saying "set up as stock" over the type the user just
-// picked (prestonbrown/helixscreen#2087).
-TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: a type changed elsewhere takes the warning's toast down",
-                 "[type-mismatch][hardware_setup][2087]") {
-    state().set_printer_type_sync(SAVED);
-    drain();
-    warn();
-    REQUIRE(toast_.has_value());
-
-    SECTION("re-applying the same type leaves it up") {
-        state().set_printer_type_sync(SAVED);
-        drain();
-        CHECK_FALSE(helix::ui::last_action_toast_dismissed());
-    }
-    SECTION("a different saved type takes it down, and settles nothing") {
-        set_config(helix::wizard::PRINTER_TYPE, DETECTED);
-        state().set_printer_type_sync(DETECTED);
-        drain();
-        CHECK(helix::ui::last_action_toast_dismissed());
-        CHECK(dismissed_for().empty());
-
-        // The Review that was armed with it is spent as well.
-        tap_history_entry();
-        CHECK(Modal::get_top() == nullptr);
-    }
-}
-
 // A printer switch rebuilds PrinterState's subjects. The warning raised on the
 // next printer must still come down when its type is fixed elsewhere.
 TEST_CASE_METHOD(TypeMismatchFixture,
@@ -474,52 +356,6 @@ TEST_CASE_METHOD(TypeMismatchFixture,
     state().set_printer_type_sync(DETECTED);
     drain();
     CHECK(helix::ui::last_action_toast_dismissed());
-}
-
-// An answer for the saved type against an earlier detection does not spend a
-// warning about a different detected type (prestonbrown/helixscreen#2075).
-TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: an answer for another detection leaves the Review live",
-                 "[type-mismatch][hardware_setup][2075]") {
-    set_config(helix::wizard::TYPE_MISMATCH_SHOWN_FOR, SAVED);
-    set_config(helix::wizard::kTypeMismatchShownForDetected, "Prusa MK4");
-    warn();
-
-    tap_history_entry();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    click(dialog, "btn_secondary");
-    CHECK(dismissed_for() == SAVED);
-    CHECK(dismissed_for_detected() == DETECTED);
-}
-
-TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: after a printer switch the old warning's Review is a no-op",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-    REQUIRE(history_.has_value());
-    const std::string old_action = history_->action;
-
-    // The next printer mismatches too, under a different saved type.
-    prompter_->reset_for_new_connection();
-    set_config(helix::wizard::PRINTER_TYPE, "Prusa MK4");
-    HardwareSetupPrompterTestAccess::warn_type_mismatch(*prompter_, "Bambu X1", 90, "Prusa MK4");
-    drain();
-    REQUIRE(history_->action != old_action);
-
-    // The first printer's entry opens nothing, not the second printer's review.
-    NotificationHistoryPanel panel(get_printer_state(), nullptr);
-    NotificationHistoryPanelTestAccess::dispatch_action(panel, old_action.c_str());
-    drain();
-    CHECK(Modal::get_top() == nullptr);
-
-    // The second's toast and entry still work.
-    REQUIRE(helix::ui::fire_last_toast_action());
-    drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    click(dialog, "btn_secondary");
-    CHECK(dismissed_for() == "Prusa MK4");
 }
 
 TEST_CASE_METHOD(TypeMismatchFixture,

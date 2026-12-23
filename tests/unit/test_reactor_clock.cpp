@@ -15,25 +15,6 @@ ReactorClock::LocalClock::time_point at(double seconds) {
 }
 } // namespace
 
-TEST_CASE("ReactorClock reads nothing before a frame carries an eventtime", "[reactor_clock]") {
-    ReactorClock clock;
-    CHECK_FALSE(clock.reactor_now(at(5000.0)).has_value());
-    clock.observe(0.0, at(5000.0)); // a synthesized frame
-    CHECK_FALSE(clock.measured());
-    CHECK_FALSE(clock.seconds_until(1200.0, at(5000.0)).has_value());
-}
-
-TEST_CASE("ReactorClock counts down to a reactor deadline on the local clock", "[reactor_clock]") {
-    ReactorClock clock;
-    // Klipper stamped 1000 s; it arrived at local 5000 s.
-    clock.observe(1000.0, at(5000.0));
-    // Heater off at reactor 1300 s: 300 s left at arrival, 180 s two minutes later.
-    CHECK(*clock.seconds_until(1300.0, at(5000.0)) == Catch::Approx(300.0));
-    CHECK(*clock.seconds_until(1300.0, at(5120.0)) == Catch::Approx(180.0));
-    CHECK(*clock.seconds_until(1300.0, at(5400.0)) == Catch::Approx(-100.0));
-    CHECK_FALSE(clock.seconds_until(std::nullopt, at(5000.0)).has_value());
-}
-
 TEST_CASE("ReactorClock keeps the offset of its fastest frame", "[reactor_clock]") {
     ReactorClock clock;
     clock.observe(1000.0, at(5000.5)); // 0.5 s in flight

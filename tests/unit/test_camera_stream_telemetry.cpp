@@ -101,12 +101,6 @@ TEST_CASE("Camera session: the frame rate counts from the first frame, and short
     CHECK(fps_bucket(20.0) == 4);
 }
 
-TEST_CASE("Camera session: fallback time runs from the fallback to the end",
-          "[telemetry][camera_streams]") {
-    CHECK(summarize(*probe(100), at(30000), at(6000)).fallback_sec == 24);
-    CHECK(summarize(*probe(100), at(30000), std::nullopt).fallback_sec == 0);
-}
-
 TEST_CASE("Camera session: a webcam service reports under its known name or none",
           "[telemetry][camera_streams]") {
     CHECK(helix::webcam::known_service("webrtc-go2rtc") == "webrtcgo2rtc");

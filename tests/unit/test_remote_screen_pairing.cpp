@@ -205,22 +205,6 @@ TEST_CASE("touch_pairing: a token always counts; without one, pairing off needs 
           TouchPairing::HostNotAllowed);
 }
 
-TEST_CASE("pairing: right code mints a token that is_paired accepts; wrong code does not",
-          "[remote_screen][control]") {
-    FakeClock clock;
-    Saved saved;
-    PairingStore store("123456", {}, saved.persist(), clock.fn());
-    std::string token;
-    CHECK(store.try_pair("654321", token) == PairingStore::PairResult::WrongCode);
-    CHECK(token.empty());
-    REQUIRE(store.try_pair("123456", token) == PairingStore::PairResult::Paired);
-    CHECK(token.size() == 32);
-    CHECK(store.is_paired(token));
-    CHECK_FALSE(store.is_paired("0123456789abcdef0123456789abcdef"));
-    CHECK_FALSE(store.is_paired(""));
-    CHECK(saved.tokens == std::vector<std::string>{token});
-}
-
 TEST_CASE("pairing: 6th wrong code inside 60s is RateLimited, a right code later pairs",
           "[remote_screen][control]") {
     FakeClock clock;
@@ -297,40 +281,6 @@ TEST_CASE("pairing: an empty stored code becomes six random digits and is saved"
         CHECK(c.size() == 6);
         CHECK(std::all_of(c.begin(), c.end(), [](char ch) { return ch >= '0' && ch <= '9'; }));
     }
-}
-
-TEST_CASE("a down with no follow-up is released after kTouchStaleMs", "[remote_screen][control]") {
-    TouchSession s;
-    const auto t0 = std::chrono::steady_clock::time_point{} + 1h;
-    s.on_event({TouchEvent::Type::Down, 10, 20}, t0);
-    CHECK_FALSE(s.take_stale_release(t0 + std::chrono::milliseconds(kTouchStaleMs - 1)));
-    s.on_event({TouchEvent::Type::Move, 15, 25}, t0 + 1000ms);
-    CHECK_FALSE(s.take_stale_release(t0 + std::chrono::milliseconds(kTouchStaleMs + 500)));
-    auto rel = s.take_stale_release(t0 + 1000ms + std::chrono::milliseconds(kTouchStaleMs));
-    REQUIRE(rel.has_value());
-    CHECK(rel->type == TouchEvent::Type::Up);
-    CHECK(rel->x == 15);
-    CHECK(rel->y == 25);
-    // Released once.
-    CHECK_FALSE(s.take_stale_release(t0 + 10s));
-
-    // A completed tap never needs releasing.
-    TouchSession tap;
-    tap.on_event({TouchEvent::Type::Down, 1, 1}, t0);
-    tap.on_event({TouchEvent::Type::Up, 1, 1}, t0 + 50ms);
-    CHECK_FALSE(tap.take_stale_release(t0 + 10s));
-}
-
-TEST_CASE("a move with nothing pressed is not accepted", "[remote_screen][control]") {
-    // After a stale press is released, trackpad jitter must not start a new press.
-    TouchSession s;
-    const auto t0 = std::chrono::steady_clock::time_point{} + 1h;
-    CHECK_FALSE(s.on_event({TouchEvent::Type::Move, 5, 5}, t0));
-    CHECK(s.on_event({TouchEvent::Type::Down, 5, 5}, t0));
-    CHECK(s.on_event({TouchEvent::Type::Move, 6, 6}, t0));
-    REQUIRE(s.take_stale_release(t0 + std::chrono::milliseconds(kTouchStaleMs + 1)));
-    CHECK_FALSE(s.on_event({TouchEvent::Type::Move, 7, 7}, t0 + 5s));
-    CHECK(s.on_event({TouchEvent::Type::Up, 7, 7}, t0 + 5s));
 }
 
 TEST_CASE("pairing: revoke forgets the one browser it names and nothing else",

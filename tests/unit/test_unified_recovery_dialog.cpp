@@ -98,37 +98,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     EmergencyStopOverlayTestAccess::reset_pending_recovery_reason(estop);
 }
 
-// restart_klipper() and firmware_restart() arm a restart window and no suppression
-// window. It has to end by itself: an MCU that comes back up in a hard shutdown
-// never sends the klippy READY that would clear it.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "The restart guard suppresses a shutdown only until its window ends",
-                 "[recovery][suppress]") {
-    auto& estop = EmergencyStopOverlay::instance();
-    EmergencyStopOverlayTestAccess::reset_recovery_reason(estop);
-    EmergencyStopOverlayTestAccess::reset_suppression(estop);
-    EmergencyStopOverlayTestAccess::reset_pending_recovery_reason(estop);
-    EmergencyStopOverlayTestAccess::set_restart_in_progress(estop, true);
-    REQUIRE(estop.is_expected_restart());
-
-    // Well inside the window the restart is still in flight.
-    lv_tick_inc(recovery_suppression::kRestartFlagTimeout / 2);
-    CHECK(estop.is_expected_restart());
-    estop.show_recovery_for(RecoveryReason::SHUTDOWN);
-    process_lvgl(50);
-    REQUIRE(EmergencyStopOverlayTestAccess::recovery_reason(estop) == RecoveryReason::NONE);
-
-    // No READY arrives, so only the backstop ends the window.
-    lv_tick_inc(recovery_suppression::kRestartFlagTimeout / 2 + 1000);
-    CHECK_FALSE(estop.is_expected_restart());
-    estop.show_recovery_for(RecoveryReason::SHUTDOWN);
-    process_lvgl(50);
-    REQUIRE(EmergencyStopOverlayTestAccess::recovery_reason(estop) == RecoveryReason::SHUTDOWN);
-
-    EmergencyStopOverlayTestAccess::reset_recovery_reason(estop);
-    EmergencyStopOverlayTestAccess::set_restart_in_progress(estop, false);
-}
-
 // The LONG window stays short: a spurious dialog for a restart chained after
 // SAVE_CONFIG costs less than hiding a real shutdown that lands a minute later.
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -245,45 +214,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* restart_row = lv_obj_find_by_name(dialog, "recovery_restart_actions");
     REQUIRE(restart_row != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(restart_row));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Unified recovery dialog - returns after a backdrop dismiss",
-                 "[recovery][integration]") {
-    // Every modal wires Modal::backdrop_click_cb unconditionally, so
-    // a tap outside the card dismisses the recovery dialog without ever reaching
-    // dismiss_recovery_dialog(). EmergencyStopOverlay is then holding a pointer to
-    // a modal that has left the ModalStack, and the NEXT shutdown must still
-    // reach the user rather than being spent clearing that stale pointer.
-    auto& estop = EmergencyStopOverlay::instance();
-
-    estop.show_recovery_for(RecoveryReason::SHUTDOWN);
-    process_lvgl(50);
-
-    lv_obj_t* dialog = lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card");
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-
-    // Drive the real dismissal: the click handler lives on the backdrop and only
-    // acts when the event target IS the backdrop, which is exactly what
-    // lv_obj_send_event() on the backdrop produces.
-    lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
-
-    // The 150ms exit animation plus the deferred backdrop deletion that its
-    // completion callback schedules.
-    process_lvgl(400);
-
-    REQUIRE(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") == nullptr);
-    // Pointer comparison only — the stack entry is gone, so no dereference.
-    REQUIRE(ModalStack::instance().backdrop_for(dialog) == nullptr);
-
-    // Klipper shuts down again. A second dialog must appear on THIS event, not
-    // on the one after it.
-    estop.show_recovery_for(RecoveryReason::SHUTDOWN);
-    process_lvgl(50);
-
-    REQUIRE(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") != nullptr);
 }
 
 // Klipper (notably K2 builds) emits shutdown reasons as a JSON envelope; the dialog

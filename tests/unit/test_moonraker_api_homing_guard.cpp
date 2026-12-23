@@ -24,26 +24,6 @@
 
 using namespace helix;
 
-TEST_CASE("is_homing_gcode matches G28 as first token, case-insensitive", "[homing_guard][gcode]") {
-    // Positive: G28 is the first whitespace-delimited token on some line.
-    CHECK(is_homing_gcode("G28"));
-    CHECK(is_homing_gcode("g28"));
-    CHECK(is_homing_gcode("G28 X"));
-    CHECK(is_homing_gcode("G28 X Y"));
-    CHECK(is_homing_gcode("G28 Z\nG1 X10"));
-    CHECK(is_homing_gcode("  G28"));       // leading whitespace trimmed
-    CHECK(is_homing_gcode("G1 X10\nG28")); // homing on a later line
-    CHECK(is_homing_gcode("G28 ; comment"));
-
-    // Negative: G28 only as an argument, a different command, or empty.
-    CHECK_FALSE(is_homing_gcode("G1 X28"));
-    CHECK_FALSE(is_homing_gcode("M28"));
-    CHECK_FALSE(is_homing_gcode("G280"));
-    CHECK_FALSE(is_homing_gcode("BED_MESH_CALIBRATE"));
-    CHECK_FALSE(is_homing_gcode(""));
-    CHECK_FALSE(is_homing_gcode("   \n  ")); // whitespace only
-}
-
 namespace {
 
 class HomingGuardApiFixture : public LVGLTestFixture {

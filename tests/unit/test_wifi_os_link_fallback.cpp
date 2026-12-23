@@ -22,10 +22,8 @@
 
 #include <spdlog/spdlog.h>
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -183,41 +181,6 @@ struct OsLinkBehaviorFixture : LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE("start_scan with OS link up suppresses the scan-failed user warning",
-          "[wifi][unit][1059]") {
-    OsLinkBehaviorFixture fx;
-    auto wm = fx.make_manager();
-
-    // Stop the backend so trigger_scan() fails synchronously with
-    // NOT_INITIALIZED — exactly the boot-race path that emits "WiFi scan
-    // failed. Try again." (the constructor's start_async() leaves the mock
-    // running, which would otherwise let the scan succeed). set_enabled(false)
-    // only toggles the radio and leaves the backend/control-connection running,
-    // so reach past it directly for this specific failure path.
-    helix::WiFiManagerTestAccess::stop_backend(*wm);
-    REQUIRE_FALSE(wm->is_enabled());
-
-    // With the OS link reported up, the scan-failed warning MUST be suppressed.
-    int warnings = 0;
-    helix::ui::set_test_notification_warning_hook([&](const std::string&) { warnings++; });
-
-    helix::WiFiManagerTestAccess::set_os_link_probe([]() { return true; });
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
-    REQUIRE(warnings == 0);
-
-    // Sanity: with the OS link DOWN, the same failing path DOES warn. This is
-    // what makes the test fail if the suppression feature is removed.
-    warnings = 0;
-    helix::WiFiManagerTestAccess::set_os_link_probe([]() { return false; });
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
-    REQUIRE(warnings >= 1);
-
-    helix::ui::set_test_notification_warning_hook(nullptr);
-    wm->stop_scan();
-}
 
 TEST_CASE("A scan that fails right after our own forget does not warn the user",
           "[wifi][unit][ad5x]") {

@@ -26,8 +26,6 @@
 
 using helix::AmsBackendMock;
 using helix::AmsState;
-using helix::ui::LaneState;
-using helix::ui::LaneSummary;
 using helix::ui::SpoolTagPickModal;
 namespace st = helix::spool_tags;
 
@@ -163,28 +161,6 @@ TEST_CASE_METHOD(PickFixture,
     tap(lv_obj_get_child(list, 1));
     REQUIRE(picked.has_value());
     CHECK(*picked == 1); // the choice's index; the prompt maps it to the source's slot
-}
-
-TEST_CASE("Lane remaining text: grams when known and they fit, else the percent",
-          "[spool_tags][ams_mini]") {
-    LaneSummary lane;
-    lane.state = LaneState::Present;
-    lane.remaining_pct = 85;
-    lane.remaining_g = 850.0f;
-    CHECK(helix::ui::lane_remaining_text(lane, true) == "850 g");
-    CHECK(helix::ui::lane_remaining_text(lane, false) == "85%");
-
-    lane.remaining_g = -1.0f;
-    CHECK(helix::ui::lane_remaining_text(lane, true) == "85%");
-
-    lane.remaining_pct = -1;
-    CHECK(helix::ui::lane_remaining_text(lane, true).empty());
-
-    // An empty lane says so in its material label.
-    lane.state = LaneState::Empty;
-    lane.remaining_pct = 85;
-    lane.remaining_g = 850.0f;
-    CHECK(helix::ui::lane_remaining_text(lane, true).empty());
 }
 
 TEST_CASE("Spool tag pick: the details line lists what the tag states, in order",

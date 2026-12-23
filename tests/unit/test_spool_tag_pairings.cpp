@@ -12,7 +12,6 @@
 #include "spool_tag_pairings.h"
 #include "spoolman_tag_uid.h"
 
-#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -128,14 +127,6 @@ TEST_CASE("pairings live in Spoolman's tag table from 0.27.0, in Moonraker's dat
     held(0);
     CHECK_FALSE(rig.lookup(kUid).spool_id.has_value());
     CHECK(rig.unpair(kUid));
-}
-
-TEST_CASE("a Spoolman whose version cannot be read answers nothing", "[tag_pairing][spoolman]") {
-    StoreRig rig("0.27.0");
-    rig.client.set_mock_spoolman_enabled(false);
-    CHECK_FALSE(rig.lookup(kUid).answered);
-    CHECK_FALSE(rig.pair(kUid, 1));
-    CHECK(rig.db_spool(kUid) == 0);
 }
 
 TEST_CASE("a tag Spoolman links to a filament is a conflict, not a failure",

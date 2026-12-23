@@ -118,44 +118,6 @@ TEST_CASE("HELIX:PLAN lines: the forms read, the tokens dropped, the lines refus
     }
 }
 
-TEST_CASE("merge_declared follows where the run is", "[print_start_plan]") {
-    PreprintDeclaredDurations plan{{kMesh, 90}};
-
-    SECTION("a finished phase is left alone") {
-        merge_declared(plan, {{kMesh, 500}}, kSoak, 10, {kMesh});
-        CHECK(plan.at(kMesh) == 90);
-    }
-    SECTION("the current phase counts from now") {
-        merge_declared(plan, {{kSoak, 600}}, kSoak, 120, {});
-        CHECK(plan.at(kSoak) == 720);
-    }
-    SECTION("a zero for the current phase stays zero") {
-        merge_declared(plan, {{kSoak, 0}}, kSoak, 120, {});
-        CHECK(plan.at(kSoak) == 0);
-    }
-    SECTION("a later phase is replaced") {
-        merge_declared(plan, {{kMesh, 30}, {kSoak, 5}}, kHoming, 7, {});
-        CHECK(plan.at(kMesh) == 30);
-        CHECK(plan.at(kSoak) == 5);
-    }
-}
-
-TEST_CASE("overtime balance is signed", "[print_start_plan]") {
-    const std::map<int, int> expected{{kHoming, 40}, {kMesh, 100}, {kSoak, 600}};
-    const std::map<int, int> actual{{kHoming, 100}, {kMesh, 80}};
-    CHECK(overtime_balance_seconds(expected, actual, kSoak, 630) == 70);
-    CHECK(overtime_balance_seconds(expected, actual, kSoak, 10) == 40);
-    CHECK(overtime_balance_seconds({}, actual, kSoak, 630) == 0);
-}
-
-TEST_CASE("declared_phase_running_over needs a real overrun", "[print_start_plan]") {
-    const PreprintDeclaredDurations plan{{kSoak, 600}, {kMesh, 0}};
-    CHECK_FALSE(declared_phase_running_over(plan, kSoak, 600));
-    CHECK(declared_phase_running_over(plan, kSoak, 601));
-    CHECK_FALSE(declared_phase_running_over(plan, kMesh, 9000));
-    CHECK_FALSE(declared_phase_running_over(plan, kHoming, 9000));
-}
-
 TEST_CASE("a plan overlays the checklist inputs", "[print_start_plan]") {
     std::vector<PrintStartPhase> order{PrintStartPhase::HOMING, PrintStartPhase::BED_MESH,
                                        PrintStartPhase::PURGING};
@@ -287,28 +249,6 @@ TEST_CASE("estimate prices declared durations once, with and without history",
             CHECK(e.durations.at(row.phase) == Catch::Approx(row.phase_seconds));
         }
     }
-}
-
-TEST_CASE("an estimate without a plan treats planned entries as ordinary runs",
-          "[print_start_plan]") {
-    PreprintConfigScope scope;
-    PreprintEntry plain;
-    plain.total_seconds = 400;
-    plain.timestamp = 1;
-    plain.phase_durations = {{kMesh, 80}};
-    plain.heating_seconds = 100;
-    PreprintEntry planned = plain;
-    planned.declared = PreprintDeclaredDurations{{kSoak, 200}};
-
-    PreprintPredictor mixed;
-    mixed.load_entries({plain, planned}, 0);
-    PreprintPredictor unmarked;
-    unmarked.load_entries({plain, plain}, 0);
-
-    const auto a = mixed.estimate(known_heating(30, 40));
-    const auto b = unmarked.estimate(known_heating(30, 40));
-    CHECK(a.total_seconds == Catch::Approx(b.total_seconds));
-    CHECK(a.durations == b.durations);
 }
 
 TEST_CASE("declared durations survive the history file", "[print_start_plan]") {

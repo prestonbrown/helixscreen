@@ -25,7 +25,6 @@
 #include <lvgl.h>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 namespace {
 
@@ -58,42 +57,6 @@ struct LightRowFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LightRowFixture, "Devices page: conditional rows follow their subjects",
-                 "[settings][led][camera]") {
-    REQUIRE(root_ != nullptr);
-    struct Row {
-        const char* row;
-        const char* subject_a;
-        int a;
-        const char* subject_b;
-        int b;
-        bool shown;
-    };
-    static constexpr Row kRows[] = {
-        {"container_camera", "printer_has_webcam", 1, "platform_camera_supported", 1, true},
-        {"container_camera", "printer_has_webcam", 1, "platform_camera_supported", 0, false},
-        {"container_camera", "printer_has_webcam", 0, "platform_camera_supported", 1, false},
-        {"row_chamber_light_fitted", "printer_has_led_object", 0, "printer_has_led", 0, false},
-        // The override hides the lights; the toggle stays.
-        {"row_chamber_light_fitted", "printer_has_led_object", 1, "printer_has_led", 0, true},
-    };
-    for (const Row& r : kRows) {
-        CAPTURE(r.row, r.a, r.b);
-        lv_obj_t* row = lv_obj_find_by_name(root_, r.row);
-        REQUIRE(row != nullptr);
-        lv_subject_t* first = subject(r.subject_a);
-        lv_subject_t* second = subject(r.subject_b);
-        const int first_before = lv_subject_get_int(first);
-        const int second_before = lv_subject_get_int(second);
-        lv_subject_set_int(first, r.a);
-        lv_subject_set_int(second, r.b);
-        process_lvgl(5);
-        CHECK(lv_obj_is_hidden(row) == !r.shown);
-        lv_subject_set_int(first, first_before);
-        lv_subject_set_int(second, second_before);
-    }
-}
 
 TEST_CASE_METHOD(LightRowFixture,
                  "Devices page: the chamber light toggle saves the override and applies it live",

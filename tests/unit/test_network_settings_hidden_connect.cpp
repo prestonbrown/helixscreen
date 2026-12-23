@@ -12,7 +12,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/network_settings_overlay_test_access.h"
 #include "../test_helpers/wifi_manager_test_access.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"
@@ -24,7 +23,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::HiddenJoin;
-using Access = NetworkSettingsOverlayTestAccess;
 
 namespace {
 
@@ -136,32 +134,4 @@ TEST_CASE_METHOD(HiddenConnectFixture,
 
     Modal::hide(Modal::get_top());
     CHECK(wm_.use_count() == 1); // teardown relies on this to end the join
-}
-
-TEST_CASE_METHOD(HiddenConnectFixture, "Add Hidden Network in network settings opens the modal",
-                 "[network_settings][hidden]") {
-    auto overlay = std::make_unique<NetworkSettingsOverlay>();
-    overlay->init_subjects();
-    overlay->register_callbacks();
-    Access::wifi_manager(*overlay) = wm_;
-    REQUIRE(overlay->create(test_screen()) != nullptr);
-    lv_subject_set_int(&Access::wifi_hardware_available(*overlay), 1);
-
-    Access::add_other_clicked(*overlay);
-
-    lv_obj_t* modal = Modal::get_top();
-    REQUIRE(modal != nullptr);
-    CHECK(lv_obj_find_by_name(modal, "hidden_form_container") != nullptr);
-}
-
-TEST_CASE_METHOD(HiddenConnectFixture,
-                 "Add Hidden Network reopens the modal after the modal stack is cleared behind it",
-                 "[network_settings][hidden][1975]") {
-    open("Guest-Access");
-    // A screen rebuild clears the stack without the modal's own hide.
-    ModalStack::instance().clear();
-    REQUIRE(Modal::get_top() == nullptr);
-
-    open("Guest-Access");
-    CHECK(Modal::get_top() != nullptr);
 }

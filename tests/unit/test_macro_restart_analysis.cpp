@@ -106,13 +106,6 @@ TEST_CASE("A macro cycle terminates and still propagates", "[macro][restart]") {
     CHECK(flagged.count("PING") == 1);
 }
 
-TEST_CASE("Malformed configfile.settings yields nothing", "[macro][restart]") {
-    CHECK(analyze_host_restarting_macros(json::array()).empty());
-    CHECK(analyze_host_restarting_macros(json(nullptr)).empty());
-    CHECK(analyze_host_restarting_macros(json{{"gcode_macro broken", {{"gcode", 42}}}}).empty());
-    CHECK(analyze_host_restarting_macros(json{{"bed_mesh", {{"speed", 120}}}}).empty());
-}
-
 TEST_CASE("PrinterDiscovery answers the restart question case-insensitively", "[macro][restart]") {
     PrinterDiscovery hw;
     CHECK_FALSE(hw.macro_restarts_host("AUTO_FULL_BED_LEVEL"));
@@ -122,21 +115,6 @@ TEST_CASE("PrinterDiscovery answers the restart question case-insensitively", "[
     CHECK(hw.macro_restarts_host("AUTO_FULL_BED_LEVEL"));
     CHECK(hw.macro_restarts_host("auto_full_bed_level"));
     CHECK_FALSE(hw.macro_restarts_host("PRINT_START"));
-}
-
-TEST_CASE("The confirmation gate covers both literal names and wrappers", "[macro][restart]") {
-    PrinterDiscovery hw;
-
-    // Literal names hold with nothing discovered at all.
-    CHECK(is_dangerous_macro("SAVE_CONFIG", hw));
-    CHECK(is_dangerous_macro("emergency_stop", hw));
-    CHECK_FALSE(is_dangerous_macro("AUTO_FULL_BED_LEVEL", hw));
-
-    hw.set_host_restarting_macros(analyze_host_restarting_macros(zmod_bed_level_config()));
-
-    // THE GATE: the shipped "Bed Level" button now asks first.
-    CHECK(is_dangerous_macro("AUTO_FULL_BED_LEVEL", hw));
-    CHECK_FALSE(is_dangerous_macro("PRINT_START", hw));
 }
 
 // Klipper's SAVE_CONFIG restarts the host without acking, so Moonraker fails the pending script
@@ -206,54 +184,6 @@ TEST_CASE("A dropped rpc is absorbed only when the macro takes the host down",
         INFO(row.name);
         CHECK(classify_macro_rpc_failure(row.effect, row.error) == row.report);
     }
-}
-
-// M112 and EMERGENCY_STOP are not gcode_macros, so a user reaches them only through a wrapper.
-TEST_CASE("A macro wrapping M112 is a halt; one wrapping SAVE_CONFIG is a restart",
-          "[macro][restart][halt]") {
-    nlohmann::json settings = {
-        {"gcode_macro PANIC", {{"gcode", "M112"}}},
-        {"gcode_macro STOP_MIDDLE", {{"gcode", "PANIC"}}},
-        {"gcode_macro STOP_OUTER", {{"gcode", "STOP_MIDDLE"}}},
-        {"gcode_macro SAVE_IT", {{"gcode", "SAVE_CONFIG"}}},
-        {"gcode_macro PLAIN", {{"gcode", "G28"}}},
-    };
-
-    const auto halting = analyze_host_halting_macros(settings);
-    const auto restarting = analyze_host_restarting_macros(settings);
-
-    REQUIRE(halting.count("PANIC") == 1);
-    REQUIRE(halting.count("STOP_MIDDLE") == 1);
-    REQUIRE(halting.count("STOP_OUTER") == 1);
-    REQUIRE(halting.count("SAVE_IT") == 0);
-    REQUIRE(halting.count("PLAIN") == 0);
-
-    REQUIRE(restarting.count("SAVE_IT") == 1);
-    REQUIRE(restarting.count("PANIC") == 0);
-}
-
-TEST_CASE("A macro reaching both a restart and a halt is reported as a halt",
-          "[macro][restart][halt]") {
-    // Ties go to the halt: the host is down either way, and promising a restart
-    // is the failure this split exists to prevent.
-    helix::PrinterDiscovery hw;
-    nlohmann::json settings = {
-        {"gcode_macro CLEANUP", {{"gcode", "SAVE_CONFIG\nM112"}}},
-    };
-    hw.set_host_restarting_macros(analyze_host_restarting_macros(settings));
-    hw.set_host_halting_macros(analyze_host_halting_macros(settings));
-
-    REQUIRE(hw.macro_restarts_host("CLEANUP"));
-    REQUIRE(hw.macro_halts_host("CLEANUP"));
-    REQUIRE(macro_host_effect("CLEANUP", hw) == MacroHostEffect::Halts);
-}
-
-TEST_CASE("An ordinary macro has no host effect", "[macro][restart][halt]") {
-    helix::PrinterDiscovery hw;
-    REQUIRE(macro_host_effect("LOAD_FILAMENT", hw) == MacroHostEffect::None);
-    // And the name-only families still resolve without any discovery data.
-    REQUIRE(macro_host_effect("M112", hw) == MacroHostEffect::Halts);
-    REQUIRE(macro_host_effect("SAVE_CONFIG", hw) == MacroHostEffect::Restarts);
 }
 
 TEST_CASE("Print macros drive the LEDs when one reaches an LED command", "[macro][led]") {

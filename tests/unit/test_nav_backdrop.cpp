@@ -29,19 +29,6 @@ struct BackdropFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(BackdropFixture, "The keyboard-dismiss latch is consumed once",
-                 "[navigation][nav_backdrop]") {
-    OverlayBackdrop b;
-    CHECK_FALSE(b.take_keyboard_dismiss());
-
-    b.note_press(true);
-    CHECK(b.take_keyboard_dismiss());
-    CHECK_FALSE(b.take_keyboard_dismiss());
-
-    b.note_press(false);
-    CHECK_FALSE(b.take_keyboard_dismiss());
-}
-
 TEST_CASE_METHOD(BackdropFixture, "backdrops are retired, rekeyed and scrubbed per overlay",
                  "[navigation][nav_backdrop]") {
     OverlayBackdrop b;

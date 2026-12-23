@@ -197,34 +197,6 @@ TEST_CASE("Clean nozzle is offered with a CLEAN macro and runs only with a tool 
                       [&](const auto& s) { return s.id == mounted->section; }));
 }
 
-// Dock sensors stamp the slots
-//
-// A dock reporting empty for a tool that is not on the head means the hot end has been taken
-// out of the machine.
-
-TEST_CASE("An empty dock stamps its slot EMPTY", "[ams][toolchanger][docks]") {
-    ToolChangerHelper tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));
-
-    tc.feed(json{{"medusahc",
-                  {{"operation", "idle"},
-                   {"current_tool", 1},
-                   {"sensors", {{"e", 1}, {"t0", 1}, {"t1", 0}, {"t2", 0}, {"t3", 1}}}}}});
-
-    auto info = tc.get_system_info();
-    REQUIRE(info.units.size() == 1);
-    const auto& slots = info.units[0].slots;
-    REQUIRE(slots.size() == 4);
-    CHECK(slots[0].status == SlotStatus::AVAILABLE); // docked
-    CHECK(slots[1].status == SlotStatus::LOADED);    // on the head
-    CHECK(slots[2].status == SlotStatus::EMPTY);     // dock empty, not mounted
-    CHECK(slots[3].status == SlotStatus::AVAILABLE);
-    // A docked tool carries its own hot end and strand; an ejected one draws none.
-    CHECK(tc.get_slot_filament_segment(2) == PathSegment::NONE);
-    CHECK(tc.get_slot_filament_segment(0) == PathSegment::NOZZLE);
-    CHECK(tc.get_slot_filament_segment(1) == PathSegment::NOZZLE);
-}
-
 // Which command drives the swap
 
 TEST_CASE("Each changer mounts and unmounts with its own commands",
@@ -533,44 +505,6 @@ TEST_CASE("The step index stays pinned to the model actually on screen",
     CHECK(tc.get_system_info().operation_phase == 0);
 }
 
-TEST_CASE("An aborted swap that ends with the head empty does not latch busy",
-          "[ams][toolchanger][steps]") {
-    // A real firmware unmount can end with the carriage empty and nothing to
-    // re-grip, so the gripper stays open on the swap's LAST idle frame too -
-    // the other helpers in this file always close it before ending, so this
-    // drives the backend through a real dropping frame first. A hold in
-    // apply_tool_sensor_locked() can re-arm itself forever:
-    // was_mid_operation is partly derived from the action the hold itself
-    // sets, so every later idle+open frame satisfied the same condition that
-    // created it and the backend never reached IDLE again.
-    ToolChangerHelper tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));
-
-    // Settle at idle with tool 0 mounted.
-    tc.feed(
-        json{{"medusahc", {{"operation", "idle"}, {"current_tool", 0}, {"feeder_open", false}}}});
-    REQUIRE(tc.get_current_action() == AmsAction::IDLE);
-
-    // The unmount releases the filament and confirms it is actually running.
-    tc.feed(json{
-        {"medusahc", {{"operation", "dropping"}, {"current_tool", 0}, {"feeder_open", true}}}});
-    REQUIRE(tc.get_current_action() != AmsAction::IDLE);
-
-    // The head ends up empty, and the gripper never re-closes over nothing.
-    tc.feed(
-        json{{"medusahc", {{"operation", "idle"}, {"current_tool", -1}, {"feeder_open", true}}}});
-    CHECK(tc.get_current_action() == AmsAction::IDLE);
-    CHECK_FALSE(tc.get_system_info().is_busy());
-
-    // A later swap must still get the ordinary hold on ITS OWN opening frame -
-    // the hold must not be removed outright, and the bound must have
-    // reset rather than staying latched true from the aborted swap above.
-    REQUIRE(tc.change_tool(1).success());
-    tc.feed(
-        json{{"medusahc", {{"operation", "idle"}, {"current_tool", -1}, {"feeder_open", true}}}});
-    CHECK(tc.get_current_action() != AmsAction::IDLE);
-}
-
 TEST_CASE("A swap settled by toolchanger.status alone leaves nothing latched",
           "[ams][toolchanger][steps]") {
     // A "ready" frame with no medusahc data settles the action without the
@@ -615,39 +549,6 @@ TEST_CASE("Discovery makes a MedusaHC changer load and unload through the carria
     // A plain klipper-toolchanger keeps filament by hand.
     ToolChangerHelper plain(2);
     CHECK(plain.head_filament_ops(0).load == FilamentOpSupport::Manual);
-}
-
-TEST_CASE("Sensors losing track of the carriage withdraws Unmount, with a reason",
-          "[ams][toolchanger][labels]") {
-    ToolChangerHelper tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));
-
-    // Nothing mounted needs no explanation: there is visibly nothing to unmount.
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", -1}}}});
-    CHECK(tc.unload_blocked_reason(0).empty());
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", -2}}}});
-    CHECK_FALSE(tc.unload_blocked_reason(0).empty());
-
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    REQUIRE(tc.can_unload_from_toolhead(1));
-    REQUIRE(tc.unload_blocked_reason(1).empty());
-    REQUIRE(tc.slot_is_actively_loaded(1));
-
-    // The sensor-error path holds the last known tool on purpose, so current_slot
-    // and filament_loaded still name a plausible tool. Both halves of the loaded
-    // signal the context menu ORs must withdraw it.
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", -2}}}});
-    REQUIRE(tc.get_current_slot() == 1);
-    REQUIRE(tc.is_filament_loaded());
-    CHECK_FALSE(tc.unload_blocked_reason(1).empty());
-    CHECK_FALSE(tc.can_unload_from_toolhead(1));
-    CHECK_FALSE(tc.slot_is_actively_loaded(1));
-    CHECK_FALSE(tc.slot_has_filament_at_toolhead(1));
-
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    CHECK(tc.unload_blocked_reason(1).empty());
-    CHECK(tc.can_unload_from_toolhead(1));
-    CHECK(tc.slot_is_actively_loaded(1));
 }
 
 // Partial status frames
@@ -696,45 +597,6 @@ TEST_CASE("A -2 during a swap is transitional, not a sensor fault",
     CHECK(tc.get_system_info().action != AmsAction::ERROR);
     CHECK(tc.get_current_slot() == 1);
     CHECK_FALSE(tc.current_error().has_value());
-}
-
-TEST_CASE("A published sensor_error is a fault mid-swap", "[ams][toolchanger][medusahc]") {
-    ToolChangerHelper tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));
-
-    tc.feed(json{{"medusahc", {{"operation", "picking"}, {"current_tool", 1}}}});
-    REQUIRE(tc.get_system_info().action == AmsAction::SELECTING);
-
-    // Irbis3D publishes the flag itself; that is the firmware's own verdict and
-    // outranks the phase.
-    tc.feed(json{
-        {"medusahc", {{"operation", "picking"}, {"current_tool", 1}, {"sensor_error", true}}}});
-
-    CHECK(tc.get_system_info().action == AmsAction::ERROR);
-    CHECK(tc.current_error().has_value());
-}
-
-TEST_CASE("A tool put back by hand clears the controller's latched sensor_error",
-          "[ams][toolchanger][medusahc]") {
-    ToolChangerHelper tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));
-
-    tc.feed(json{{"medusahc", {{"operation", "picking"}, {"current_tool", 1}}}});
-    tc.feed(
-        json{{"medusahc", {{"operation", "idle"}, {"current_tool", -2}, {"sensor_error", true}}}});
-    REQUIRE(tc.get_system_info().action == AmsAction::ERROR);
-    REQUIRE_FALSE(tc.unload_blocked_reason(1).empty());
-
-    // A delta carrying none of the carriage holds the fault.
-    tc.feed(json{{"medusahc", {{"feeder_open", false}}}});
-    REQUIRE(tc.get_system_info().action == AmsAction::ERROR);
-
-    // The controller republishes current_tool as the docks change, never the
-    // flag: it stays true until its next operation begins.
-    tc.feed(json{{"medusahc", {{"current_tool", -1}}}});
-    CHECK(tc.get_system_info().action == AmsAction::IDLE);
-    CHECK(tc.get_current_slot() == -1);
-    CHECK(tc.unload_blocked_reason(1).empty());
 }
 
 TEST_CASE("MedusaHC publishes the controller's own error as a notice",

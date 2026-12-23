@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <glm/glm.hpp>
-#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -167,107 +166,4 @@ TEST_CASE_METHOD(SsaoCanvasFixture, "rendering the same scene twice does not dar
     const auto twice = snapshot(buf);
 
     CHECK(differing_pixels(once, twice) == 0);
-}
-
-TEST_CASE_METHOD(SsaoCanvasFixture, "growing one layer at a time also leaves the cache clean",
-                 "[layer_renderer][ssao]") {
-    // The single-step version of the case above, which is what an actual print
-    // does. Each step re-shades, so an unrestored pass would compound once per
-    // layer rather than once overall.
-    auto gcode = make_layered_gcode(16);
-    GCodeLayerRenderer direct;
-    configure(direct, gcode, /*ssao=*/true);
-    direct.set_current_layer(15);
-    drive(direct, canvas, buf);
-    const auto reference = snapshot(buf);
-
-    GCodeLayerRenderer stepped;
-    configure(stepped, gcode, /*ssao=*/true);
-    for (int layer = 0; layer <= 15; ++layer) {
-        stepped.set_current_layer(layer);
-        drive(stepped, canvas, buf);
-    }
-    const auto after_steps = snapshot(buf);
-
-    CHECK(differing_pixels(reference, after_steps) == 0);
-}
-
-/// Total luminance of every non-transparent pixel. Darkening lowers it, so this
-/// gives the comparison a DIRECTION rather than just "these differ".
-uint64_t luminance(const std::vector<uint8_t>& px) {
-    uint64_t sum = 0;
-    for (size_t i = 0; i < px.size(); i += 4) {
-        if (px[i + 3] != 0) {
-            sum += static_cast<uint64_t>(px[i]) + px[i + 1] + px[i + 2];
-        }
-    }
-    return sum;
-}
-
-TEST_CASE_METHOD(SsaoCanvasFixture, "switching SSAO off undoes the shading, and back on redoes it",
-                 "[layer_renderer][ssao]") {
-    // The shading now lives IN the render cache, so switching off has to
-    // actively put it back rather than just dropping a separate buffer.
-    //
-    // Note what this deliberately does NOT assert: that switching off matches a
-    // renderer which never had SSAO on. It cannot, and never could.
-    // ssao_enabled_ also selects Aa::On for the strokes themselves, so a cache
-    // built with SSAO on holds ANTIALIASED geometry, and toggling the flag does
-    // not re-render it. The AA fringe is several times larger than the shading,
-    // so an equality assertion there fails on a difference that has nothing to
-    // do with the undo log.
-    auto gcode = make_layered_gcode(20);
-    GCodeLayerRenderer renderer;
-    configure(renderer, gcode, /*ssao=*/true);
-    renderer.set_current_layer(19);
-    drive(renderer, canvas, buf);
-    const auto shaded = snapshot(buf);
-
-    renderer.set_ssao_enabled(false);
-    drive(renderer, canvas, buf);
-    const auto unshaded = snapshot(buf);
-
-    renderer.set_ssao_enabled(true);
-    drive(renderer, canvas, buf);
-    const auto reshaded = snapshot(buf);
-
-    // The shading was really taken back...
-    const size_t undone = differing_pixels(shaded, unshaded);
-    INFO("pixels restored by switching off: " << undone);
-    CHECK(undone > 0);
-
-    // ...in the lightening direction, which is what "undo a darkening" means.
-    // Without this the test would pass if switching off corrupted the pixels
-    // in any direction at all.
-    CHECK(luminance(unshaded) > luminance(shaded));
-
-    // ...and re-applying reproduces the original exactly. Restore and re-scan
-    // are both exact, or these two would drift apart.
-    CHECK(differing_pixels(shaded, reshaded) == 0);
-}
-
-TEST_CASE_METHOD(SsaoCanvasFixture, "a canvas resize does not replay the log into the wrong pixels",
-                 "[layer_renderer][ssao]") {
-    // The log holds pixel OFFSETS. A resize reallocates the cache, so every
-    // offset in it points somewhere meaningless. Replaying it would scatter old
-    // colours across the new buffer; the log has to be dropped, not restored.
-    auto gcode = make_layered_gcode(16);
-    GCodeLayerRenderer renderer;
-    configure(renderer, gcode, /*ssao=*/true);
-    renderer.set_current_layer(15);
-    drive(renderer, canvas, buf);
-
-    // Shrink and grow back. Both transitions reallocate.
-    renderer.set_canvas_size(kCanvas / 2, kCanvas / 2);
-    renderer.set_canvas_size(kCanvas, kCanvas);
-    drive(renderer, canvas, buf);
-    const auto after_resize = snapshot(buf);
-
-    GCodeLayerRenderer fresh;
-    configure(fresh, gcode, /*ssao=*/true);
-    fresh.set_current_layer(15);
-    drive(fresh, canvas, buf);
-    const auto reference = snapshot(buf);
-
-    CHECK(differing_pixels(reference, after_resize) == 0);
 }

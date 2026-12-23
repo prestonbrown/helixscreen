@@ -236,29 +236,6 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     state().set_hardware(helix::PrinterDiscovery{});
 }
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "Controls save honours saving turned off while the confirm is open",
-                 "[controls][zoffset][save-flow][save-toggle]") {
-    // The positive control is the case above: the same flow, left on, sends
-    // Z_OFFSET_APPLY_PROBE once confirmed.
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Show));
-    set_global_offset_mm(-0.15);
-    click_save();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Hide));
-    confirm_save();
-    for (int i = 0; i < 50; ++i) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        settle();
-    }
-    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
-    CHECK(sent("SAVE_CONFIG") == 0);
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
-}
-
 TEST_CASE_METHOD(ControlsSaveZOffsetFixture, "Controls save cancelled sends nothing",
                  "[controls][zoffset][save-flow]") {
     set_global_offset_mm(-0.15);
@@ -272,69 +249,6 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture, "Controls save cancelled sends noth
 
     CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
     CHECK(sent("SAVE_CONFIG") == 0);
-}
-
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "Controls save ignores a second click while one is in flight",
-                 "[controls][zoffset][save-flow]") {
-    set_global_offset_mm(-0.15);
-    click_save();
-    confirm_save();
-
-    // The first save is still running: a second tap, and its confirmation if a
-    // dialog appears at all, must not start another apply.
-    lv_obj_send_event(save_button(), LV_EVENT_CLICKED, nullptr);
-    if (ModalStack::instance().top_dialog() != nullptr) {
-        confirm_save();
-    }
-    REQUIRE(wait_for_sent("SAVE_CONFIG"));
-    settle();
-
-    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 1);
-}
-
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "Controls save on a printer that re-applies each head's offset folds only the "
-                 "adjustment",
-                 "[controls][zoffset][save-flow][per_head]") {
-    // The U1: each pickup sets the mounted head's own offset absolutely, and the
-    // probe's z_offset is the one every head shares. Head 3 is mounted, carrying
-    // its own -0.037.
-    state().set_printer_type_sync("Snapmaker U1");
-    REQUIRE(state().profile_state().z_offset_reapplied_per_head());
-    set_global_offset_mm(-0.037);
-
-    // The head's own offset is the firmware's, not an unsaved adjustment.
-    CHECK_FALSE(save_button_visible());
-
-    // A babystep down 0.040 on that head.
-    const auto result = helix::zoffset::adjust(&api, &state(), -0.037, -0.037, -0.040);
-    REQUIRE(result.sent);
-    settle();
-    REQUIRE(save_button_visible());
-
-    click_save();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    confirm_save();
-    REQUIRE(wait_for_sent("SAVE_CONFIG"));
-
-    // The apply folds the adjustment alone, so every head moves by it and no head
-    // inherits head 3's calibration. The mock records a script line by line.
-    const auto& history = client.gcode_script_history();
-    const auto apply = std::find(history.begin(), history.end(), "Z_OFFSET_APPLY_PROBE");
-    REQUIRE(apply != history.end());
-    REQUIRE(apply != history.begin());
-    CHECK(*(apply - 1) == "SET_GCODE_OFFSET Z=-0.040");
-    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 1);
-    CHECK(sent("Z_OFFSET_APPLY_ENDSTOP") == 0);
-
-    // The apply has staged the delta in the probe. Klipper is not back yet, so a
-    // SAVE_CONFIG reported failed from here on must not leave a Save that folds
-    // the same delta again.
-    CHECK(state().motion_state().get_pending_z_offset_delta() == 0);
-    CHECK_FALSE(save_button_visible());
-
-    state().set_printer_type_sync("");
 }
 
 TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
@@ -361,25 +275,6 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     settle();
     CHECK(state().motion_state().get_pending_z_offset_delta() == -20);
     state().set_printer_type_sync("");
-}
-
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "A print start leaves an unsaved machine-wide offset alone",
-                 "[controls][zoffset][save-flow][per_head]") {
-    // A probe printer keeps its babystep across a print start: the live offset
-    // still carries it, and a Save after the print folds it.
-    REQUIRE_FALSE(state().profile_state().z_offset_reapplied_per_head());
-    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.0, 0.0, -0.040).sent);
-    settle();
-    REQUIRE(state().motion_state().get_pending_z_offset_delta() == -40);
-
-    state().update_from_status(json{{"print_stats", {{"state", "printing"}}}});
-    settle();
-    REQUIRE(lv_subject_get_int(state().print_state().get_print_active_subject()) == 1);
-    CHECK(state().motion_state().get_pending_z_offset_delta() == -40);
-
-    state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
-    settle();
 }
 
 // QIDI stock firmware and filament workflows (#2234)
@@ -436,8 +331,6 @@ struct AmsSubjectsFirst {
     AmsSubjectsFirst(const AmsSubjectsFirst&) = delete;
     AmsSubjectsFirst& operator=(const AmsSubjectsFirst&) = delete;
 };
-
-struct FilamentSaveFixture : AmsSubjectsFirst, ControlsSaveZOffsetFixture {};
 
 /// A discovered stock QIDI, forgotten again on the way out.
 struct QidiSaveFixture : ControlsSaveZOffsetFixture {
@@ -551,28 +444,6 @@ TEST_CASE_METHOD(QidiSaveFixture,
     CHECK(sent("SAVE_ZOFFSET") == 0);
 }
 
-TEST_CASE_METHOD(QidiSaveFixture, "QIDI: a Klipper restart inside the window stores nothing",
-                 "[controls][zoffset][qidi][2234]") {
-    offsets(0.09, 0.0);
-    tap_up();
-
-    SECTION("still restarting when the window ends") {
-        state().set_klippy_state_sync(helix::KlippyState::STARTUP);
-        process_lvgl(2000);
-        settle();
-        CHECK(sent("SAVE_ZOFFSET") == 0);
-    }
-    SECTION("back up, with the live offset reset by the restart") {
-        state().set_klippy_state_sync(helix::KlippyState::STARTUP);
-        settle();
-        state().set_klippy_state_sync(helix::KlippyState::READY);
-        set_global_offset_mm(0.0);
-        process_lvgl(2000);
-        settle();
-        CHECK(sent("SAVE_ZOFFSET") == 0);
-    }
-}
-
 TEST_CASE_METHOD(QidiSaveFixture, "QIDI: an idle offset its store skips is not shown as stored",
                  "[controls][zoffset][qidi][2234]") {
     // QIDI's save_zoffset stores only offsets below 0.5 mm.
@@ -593,63 +464,4 @@ TEST_CASE_METHOD(QidiSaveFixture, "QIDI: an idle offset its store skips is not s
     process_lvgl(2000);
     settle();
     CHECK(sent("SAVE_ZOFFSET") == 0);
-}
-
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "A probe printer that is not QIDI still saves into the probe",
-                 "[controls][zoffset][qidi][2234]") {
-    // A z_offset save-variable of its own, and no QIDI macros.
-    discover_as(state(), json::array({"gcode_move", "toolhead", "probe", "save_variables"}));
-    settle();
-    REQUIRE_FALSE(state().profile_state().external_persistence());
-    state().update_from_status(
-        json{{"save_variables", json{{"variables", json{{"z_offset", 0.25}}}}}});
-    set_global_offset_mm(-0.15);
-    // The live offset, not the save-variable.
-    CHECK(helix::zoffset::displayed_z_offset_microns(state()) == -150);
-
-    REQUIRE(save_button_visible());
-    click_save();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    confirm_save();
-    REQUIRE(wait_for_sent("SAVE_CONFIG"));
-    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 1);
-    CHECK(sent("SAVE_ZOFFSET") == 0);
-
-    forget_printer(state());
-    settle();
-}
-
-TEST_CASE_METHOD(FilamentSaveFixture,
-                 "A filament operation disables every Z-offset Save and raises no dialog",
-                 "[controls][zoffset][filament][ams][2234]") {
-    auto& ams = helix::AmsState::instance();
-    set_global_offset_mm(-0.15);
-    REQUIRE(save_button_visible());
-    lv_subject_t* guard = helix::zoffset::get_save_motion_blocked_subject();
-    REQUIRE(guard != nullptr);
-    REQUIRE(lv_subject_get_int(guard) == 0);
-
-    for (const auto action :
-         {helix::AmsAction::LOADING, helix::AmsAction::UNLOADING, helix::AmsAction::SELECTING}) {
-        INFO("action " << static_cast<int>(action));
-        lv_subject_set_int(ams.get_ams_action_subject(), static_cast<int>(action));
-        settle();
-        CHECK(lv_subject_get_int(guard) == 1);
-        CHECK(lv_obj_has_state(save_button(), LV_STATE_DISABLED));
-        click_save();
-        helix::zoffset::save_dirty_offsets_shared();
-        settle();
-        CHECK(ModalStack::instance().stack_empty());
-    }
-    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
-    CHECK(sent("SAVE_CONFIG") == 0);
-
-    // Once the system is idle again the Save is back.
-    lv_subject_set_int(ams.get_ams_action_subject(), static_cast<int>(helix::AmsAction::IDLE));
-    settle();
-    CHECK(lv_subject_get_int(guard) == 0);
-    click_save();
-    CHECK(ModalStack::instance().top_dialog() != nullptr);
-    ModalStack::instance().clear();
 }

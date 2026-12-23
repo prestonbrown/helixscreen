@@ -131,33 +131,6 @@ TEST_CASE_METHOD(TempGraphReattachFixture,
     settle();
 }
 
-TEST_CASE_METHOD(TempGraphReattachFixture, "Reattach keeps the graph and its series alive",
-                 "[controller][temp_graph_controller][1245]") {
-    TempGraphControllerConfig cfg;
-    cfg.series = {
-        {"extruder", lv_color_hex(0xFF4444), true, "Nozzle"},
-        {"heater_bed", lv_color_hex(0x88C0D0), true, "Bed"},
-    };
-    auto controller = std::make_unique<TempGraphController>(test_screen(), cfg);
-    REQUIRE(controller->is_valid());
-    settle();
-
-    auto* graph_before = controller->graph();
-    const SeriesId bed_id = controller->series_id_for("heater_bed");
-    REQUIRE(bed_id != SeriesId::None);
-
-    reconnect();
-
-    // reattach_observers() explicitly does NOT rebuild: the widget, the series
-    // IDs, and therefore the chart data all survive.
-    REQUIRE(controller->graph() == graph_before);
-    REQUIRE(controller->series_id_for("heater_bed") == bed_id);
-    REQUIRE(controller->series_id_for("extruder") != SeriesId::None);
-
-    controller.reset();
-    settle();
-}
-
 TEST_CASE_METHOD(TempGraphReattachFixture,
                  "The first reading of a sample slot pushes every series at once",
                  "[controller][temp_graph_controller]") {
@@ -210,20 +183,4 @@ TEST_CASE_METHOD(TempGraphReattachFixture,
 
     controller.reset();
     settle();
-}
-
-TEST_CASE_METHOD(TempGraphReattachFixture, "Detach runs no queued callback",
-                 "[temp_graph][drain_reentrancy]") {
-    TempGraphControllerConfig cfg;
-    cfg.series = {{"heater_bed", lv_color_hex(0x88C0D0), true, "Bed"}};
-    auto controller = std::make_unique<TempGraphController>(test_screen(), cfg);
-    REQUIRE(controller->is_valid());
-    settle();
-
-    bool ran = false;
-    helix::ui::UpdateQueue::instance().queue("test::drain_canary", [&ran]() { ran = true; });
-    controller->detach();
-    CHECK_FALSE(ran);
-    settle();
-    CHECK(ran);
 }

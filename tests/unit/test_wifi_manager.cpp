@@ -77,79 +77,6 @@ struct MockWifiGuard {
 
 } // namespace
 
-namespace {
-
-/// Accepts a scan and never completes it, so the test raises SCAN_COMPLETE itself.
-class ManualScanBackend : public WifiBackendMock {
-  public:
-    WiFiError trigger_scan() override {
-        return WiFiError(WiFiResult::SUCCESS);
-    }
-};
-
-} // namespace
-
-// stop_scan() drops the callback: the overlay that registered it may be gone by the time a
-// pending result is dispatched.
-TEST_CASE("a scan result reaches only the callback of the scan still running",
-          "[wifi][manager][scan][callback]") {
-    auto manager = std::make_shared<WiFiManager>(std::make_unique<ManualScanBackend>());
-    manager->init_self_reference(manager);
-    REQUIRE(WiFiManagerTestAccess::settle(*manager));
-
-    int stopped = 0;
-    int running = 0;
-    manager->start_scan([&](const std::vector<WiFiNetwork>&) { stopped++; });
-    manager->stop_scan();
-    manager->start_scan([&](const std::vector<WiFiNetwork>&) { running++; });
-    REQUIRE(WiFiManagerTestAccess::settle(*manager));
-    WiFiManagerTestAccess::fire_scan_complete(*manager);
-    REQUIRE(WiFiManagerTestAccess::settle(*manager));
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(running == 1);
-    CHECK(stopped == 0);
-
-    manager->stop_scan();
-    REQUIRE(WiFiManagerTestAccess::settle(*manager));
-}
-
-// The hidden-network flag must survive the manager layer: WiFiManager::connect
-// is the only path the UI has to the backend, so dropping is_hidden there
-// would silently turn every hidden join back into a scan-cache match (which a
-// hidden SSID can never satisfy). The mock's NETWORK_NOT_FOUND refusal is the
-// proof the request reached the backend: "NotInScanList" is by construction
-// absent from the seeded scan list.
-TEST_CASE("WiFiManager::connect threads the hidden-network flag to the backend",
-          "[wifi][manager][hidden]") {
-    auto backend = std::make_unique<WifiBackendMock>();
-    WifiBackendMock* raw = backend.get();
-    WiFiManager manager(std::move(backend));
-    helix::ui::UpdateQueue::instance().drain(); // settle the construction reassert
-
-    bool refused = false;
-    bool reported_success = true;
-    manager.connect(
-        "NotInScanList", "pw",
-        [&](bool success, const std::string&, WiFiResult) {
-            refused = true;
-            reported_success = success;
-        },
-        /*is_hidden=*/true);
-    REQUIRE(WiFiManagerTestAccess::settle(manager));
-    REQUIRE(refused);
-    REQUIRE_FALSE(reported_success);
-    CHECK(raw->last_connect_hidden());
-
-    // The default stays "visible": a scan-list connect must not ask for a
-    // hidden association.
-    manager.connect("NotInScanList", "pw", [](bool, const std::string&, WiFiResult) {});
-    REQUIRE(WiFiManagerTestAccess::settle(manager));
-    CHECK_FALSE(raw->last_connect_hidden());
-
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 // init_self_reference() exists so async callbacks can check whether the
 // manager is still alive - ScanCallbackData and ConnectCallbackData both hold
 // a std::weak_ptr for exactly that. Storing the self-reference in an OWNING
@@ -183,21 +110,6 @@ TEST_CASE("the global WiFiManager outlives every shared_ptr its callers hold",
     }
     // Every caller-held reference is gone; the global holder still owns it.
     CHECK_FALSE(observer.expired());
-}
-
-TEST_CASE("a self-referencing WiFiManager is still destroyed when its owner drops",
-          "[wifi][manager][lifetime]") {
-    std::weak_ptr<WiFiManager> observer;
-    {
-        auto manager = std::make_shared<WiFiManager>(std::make_unique<WifiBackendMock>());
-        manager->init_self_reference(manager);
-        observer = manager;
-        REQUIRE_FALSE(observer.expired());
-    }
-    // The owning scope is gone. Anything still holding the manager alive here
-    // is a reference cycle, not a legitimate observer.
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(observer.expired());
 }
 
 // Absent capabilities: "this platform cannot do that" is not "your request

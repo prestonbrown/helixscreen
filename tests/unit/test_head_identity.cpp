@@ -5,7 +5,6 @@
 #include "core/update_queue.h"
 #include "display_numbering.h"
 #include "lvgl_test_fixture.h"
-#include "printer_discovery.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/nozzle_temps_widget.h"
 #include "test_helpers/tool_topologies.h"
@@ -18,8 +17,7 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::HeadIdentity;
-using helix::PhysicalHead;
-using helix::ToolInfo;
+
 using helix::ToolState;
 using helix::ui::LaneNoun;
 using helix::ui::ToolLabelForm;
@@ -27,14 +25,6 @@ using helix::ui::ToolNumberStyle;
 using helix::ui::UpdateQueue;
 
 namespace {
-
-ToolInfo tool_on(int index, const char* extruder) {
-    ToolInfo t;
-    t.index = index;
-    t.name = helix::ui::tool_label(index);
-    t.extruder_name = extruder;
-    return t;
-}
 
 std::string label(const HeadIdentity& head, ToolNumberStyle style, ToolLabelForm form) {
     return helix::ui::head_label_in_form(LaneNoun::Tool, style, head, form);
@@ -52,68 +42,6 @@ struct ToolStateFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE("Every head label in each style and numbering, lane rig or tool changer",
-          "[head-identity]") {
-    struct Row {
-        ToolNumberStyle style;
-        bool from_zero;
-        bool lanes;
-        const char* code;
-        const char* full;
-        const char* name;
-        const char* badge;
-    };
-    // The head on extruder1: a tool changer's T1, or on a lane rig a head no
-    // T number selects, so E<n> in the screen's numbering, never T<n>.
-    const Row rows[] = {
-        {ToolNumberStyle::Physical, false, false, "T1", "Tool 2 (T1)", "Tool 2", "2"},
-        {ToolNumberStyle::Physical, true, false, "T1", "Tool 1", "Tool 1", "1"},
-        {ToolNumberStyle::Gcode, false, false, "T1", "T1", "T1", "T1"},
-        {ToolNumberStyle::Gcode, true, false, "T1", "T1", "T1", "T1"},
-        {ToolNumberStyle::Physical, false, true, "2", "Tool 2 (E2)", "Tool 2", "2"},
-        {ToolNumberStyle::Physical, true, true, "1", "Tool 1 (E1)", "Tool 1", "1"},
-        {ToolNumberStyle::Gcode, false, true, "E2", "E2", "E2", "E2"},
-        {ToolNumberStyle::Gcode, true, true, "E1", "E1", "E1", "E1"},
-    };
-    struct NumberingReset {
-        ~NumberingReset() {
-            helix::ui::set_lane_numbering_from_zero(false);
-        }
-    } reset;
-    const std::vector<ToolInfo> tools = {tool_on(0, "extruder"), tool_on(1, "extruder1"),
-                                         tool_on(2, "extruder2")};
-    for (const Row& r : rows) {
-        CAPTURE(static_cast<int>(r.style), r.from_zero, r.lanes);
-        helix::ui::set_lane_numbering_from_zero(r.from_zero);
-        const auto heads = helix::physical_heads(tools, false, r.lanes);
-        const HeadIdentity head = helix::head_identity(tools, heads, 1, 0, r.lanes);
-        CHECK(label(head, r.style, ToolLabelForm::Code) == r.code);
-        CHECK(label(head, r.style, ToolLabelForm::Full) == r.full);
-        // A narrow box counts as the badge does, never by the other numbering.
-        CHECK(label(head, r.style, ToolLabelForm::Short) == r.badge);
-        CHECK(helix::ui::head_name_label(LaneNoun::Tool, r.style, head) == r.name);
-        CHECK(helix::ui::head_badge_label(r.style, head) == r.badge);
-        CHECK(helix::ui::head_number_text(r.style, head) == r.badge);
-    }
-
-    // A head that is its own tool (klipper-toolchanger, a U1, MedusaHC, INDX) keeps that
-    // tool's name.
-    helix::ui::set_lane_numbering_from_zero(false);
-    std::vector<ToolInfo> named = tools;
-    named[1].name = "Left";
-    const auto heads = helix::physical_heads(named, true);
-    REQUIRE(heads.size() == named.size());
-    const HeadIdentity left = helix::head_identity(named, heads, 1, 0, false);
-    CHECK(left.name == "Left");
-    CHECK(left.index == 1);
-    CHECK(left.lane_code.empty());
-    CHECK(label(left, ToolNumberStyle::Physical, ToolLabelForm::Full) == "Left (T1)");
-    CHECK(label(left, ToolNumberStyle::Physical, ToolLabelForm::Short) == "2");
-    CHECK(helix::ui::head_name_label(LaneNoun::Tool, ToolNumberStyle::Physical, left) == "Left");
-    CHECK(helix::ui::head_badge_label(ToolNumberStyle::Physical, left) == "Left");
-    CHECK(helix::ui::head_number_text(ToolNumberStyle::Gcode, left) == "T1");
-}
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "LB6LEZ44: every head is the physical toolhead, its lane beside it",

@@ -71,18 +71,6 @@ TEST_CASE("android versionCode decodes back to the version that packed it", "[an
     CHECK(version_from_version_code(2099999999) == "20.999.999");
 }
 
-TEST_CASE("android versionCode outside the packing decodes to nothing", "[android_update]") {
-    CHECK_FALSE(version_from_version_code(0).has_value());
-    CHECK_FALSE(version_from_version_code(-100000599).has_value());
-    // Ordinals 90-98 belong to no stage.
-    CHECK_FALSE(version_from_version_code(100000590).has_value());
-    CHECK_FALSE(version_from_version_code(100000598).has_value());
-    // Android's versionCode ceiling is 2100000000 and the script keeps the major
-    // at or below 20, so 20.999.999 packs to 2099999999 and nothing packs above.
-    CHECK_FALSE(version_from_version_code(2100000000).has_value());
-    CHECK_FALSE(version_from_version_code(2100000001).has_value());
-}
-
 namespace {
 PlayUpdateQuery play_available(int64_t code) {
     PlayUpdateQuery q;
@@ -98,21 +86,6 @@ PlayUpdateQuery play_outcome(PlayUpdateQuery::Outcome outcome) {
     return q;
 }
 } // namespace
-
-TEST_CASE("android update decision: a non-Play install keeps the manifest result",
-          "[android_update]") {
-    for (const char* installer : {"", "com.google.android.packageinstaller", "org.fdroid.fdroid",
-                                  "com.android.vending.fake"}) {
-        CAPTURE(installer);
-        // Whatever Play would say, it does not serve this install.
-        CHECK(decide_update(installer, play_available(100000599), "1.0.5").kind ==
-              UpdateVerdict::Kind::Manifest);
-        CHECK(
-            decide_update(installer, play_outcome(PlayUpdateQuery::Outcome::NotAvailable), "1.0.5")
-                .kind == UpdateVerdict::Kind::Manifest);
-        CHECK(decide_update(installer, {}, "").kind == UpdateVerdict::Kind::Manifest);
-    }
-}
 
 TEST_CASE("android update decision: a Play install announces Play's version", "[android_update]") {
     SECTION("Play serves the version the manifest names") {

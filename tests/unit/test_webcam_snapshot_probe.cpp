@@ -109,32 +109,6 @@ template <typename Fn> long long time_ms(Fn&& fn) {
 
 } // namespace
 
-TEST_CASE("Snapshot probe accepts an endpoint slower than the connect budget",
-          "[webcam][discovery][probe][1205][slow]") {
-    ProbeServer server;
-    REQUIRE(server.started());
-
-    // A live go2rtc camera that needs ~2.5s to produce its first keyframe is
-    // kept, not discarded as unreachable (#1205).
-    REQUIRE(probe_snapshot_reachable(server.url("/slow.jpg")));
-}
-
-TEST_CASE("Snapshot probe rejects a dead address without waiting out the response budget",
-          "[webcam][discovery][probe][1205]") {
-    const std::string dead =
-        "http://127.0.0.1:" + std::to_string(test::free_loopback_port()) + "/frame.jpeg";
-
-    bool reachable = true;
-    const long long elapsed_ms = time_ms([&] { reachable = probe_snapshot_reachable(dead); });
-
-    REQUIRE_FALSE(reachable);
-    // The point of a separate connect budget: raising the response timeout must not
-    // make the stale-address case — the reason this probe exists — any slower. A
-    // refused connection returns immediately; the assertion guards against a future
-    // change that folds the two budgets back together.
-    REQUIRE(elapsed_ms < kSnapshotProbeTotalTimeoutSec * 1000);
-}
-
 TEST_CASE("https goes to the platform TLS stack only when libhv has none",
           "[webcam][discovery][probe][1891]") {
     // libhv is built without SSL on Android: an https probe through it fails

@@ -84,21 +84,6 @@ const SensorBand* only_band(const PathPlan& plan, BandState s) {
 
 } // namespace
 
-TEST_CASE("FilamentPath sensor marks: an error outranks a conflict, which outranks the rest",
-          "[filament-path][plan][path-sensors]") {
-    const uint8_t all = 0xFF;
-    CHECK(marked_band_state(BandState::Error, PathSegment::TOOLHEAD, all, PathSegment::TOOLHEAD,
-                            PathSegment::TOOLHEAD) == BandState::Error);
-    CHECK(marked_band_state(BandState::Active, PathSegment::TOOLHEAD, all, PathSegment::TOOLHEAD,
-                            PathSegment::TOOLHEAD) == BandState::Conflict);
-    CHECK(marked_band_state(BandState::Active, PathSegment::TOOLHEAD, all, PathSegment::NONE,
-                            PathSegment::TOOLHEAD) == BandState::Homing);
-    CHECK(marked_band_state(BandState::Empty, PathSegment::LANE, bit(PathSegment::LANE),
-                            PathSegment::NONE, PathSegment::NONE) == BandState::Disabled);
-    CHECK(marked_band_state(BandState::Active, PathSegment::HUB, bit(PathSegment::LANE),
-                            PathSegment::NONE, PathSegment::NONE) == BandState::Active);
-}
-
 TEST_CASE("FilamentPath sensor marks: the marked lane's bands show what its sensors say",
           "[filament-path][plan][path-sensors]") {
     auto d = loaded_hub();

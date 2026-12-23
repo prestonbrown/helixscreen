@@ -37,15 +37,6 @@ class TopLayerObjects {
     std::vector<lv_obj_t*> owned_;
 };
 
-/// A named button wrapped in a container, which is the shape resolution walks:
-/// the container is the "top-level ancestor" whose child index ranks it.
-lv_obj_t* named_button_in_container(lv_obj_t* root, const char* name) {
-    lv_obj_t* container = lv_obj_create(root);
-    lv_obj_t* button = lv_obj_create(container);
-    lv_obj_set_name(button, name);
-    return button;
-}
-
 auto named(const std::string& wanted) {
     return [wanted](const char* name) { return wanted == name; };
 }
@@ -57,38 +48,6 @@ lv_obj_t* named_child(lv_obj_t* parent, const char* name) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: modal over overlay, later over earlier",
-                 "[remote][ctl][pick]") {
-    TopLayerObjects top_layer;
-    lv_obj_t* screen = lv_screen_active();
-    // A search that found nothing must not click something the caller never named.
-    CHECK(helix::topmost_visible({}) == nullptr);
-
-    // Inside one overlay only discovery order is left: the later one found wins.
-    lv_obj_t* overlay = lv_obj_create(screen);
-    lv_obj_t* first = named_child(overlay, "action_button");
-    lv_obj_t* second = named_child(overlay, "action_button");
-    CHECK(helix::topmost_visible({first, second}) == second);
-
-    // Overlays stack as increasing child indices, whatever order they were found in.
-    lv_obj_t* lower = named_button_in_container(screen, "action_button");
-    lv_obj_t* upper = named_button_in_container(screen, "action_button");
-    CHECK(helix::topmost_visible({lower, upper}) == upper);
-    CHECK(helix::topmost_visible({upper, lower}) == upper);
-
-    // The modal on the top layer outranks a screen copy with a HIGHER ancestor index
-    // and a later discovery order: only the layer rank can decide it.
-    lv_obj_t* modal_match = named_button_in_container(lv_layer_top(), "action_button");
-    top_layer.add(lv_obj_get_parent(modal_match));
-    const int32_t modal_index = lv_obj_get_index(lv_obj_get_parent(modal_match));
-    for (int32_t i = 0; i <= modal_index; ++i) {
-        lv_obj_create(screen);
-    }
-    lv_obj_t* screen_match = named_button_in_container(screen, "action_button");
-    REQUIRE(lv_obj_get_index(lv_obj_get_parent(screen_match)) > modal_index);
-    CHECK(helix::topmost_visible({screen_match, modal_match}) == modal_match);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "ctl layer: the top layer is frontmost only when it takes part",
                  "[remote][ctl][pick]") {

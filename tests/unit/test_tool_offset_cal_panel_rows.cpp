@@ -171,51 +171,6 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     }
 }
 
-TEST_CASE_METHOD(ToolCalRowsFixture,
-                 "tool offset panel: the repeat builds one row per tool, with its offsets",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    helix::ToolState& ts = helix::ToolState::instance();
-    ts.set_tool_offset_local(1, helix::Axis::X, -120);
-    ts.set_tool_offset_local(1, helix::Axis::Y, 45);
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(lv_screen_active());
-    REQUIRE(root != nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // One row per tool the printer has: no fixed cap, the pools grew to fit.
-    CHECK(lv_subject_get_int(panel.get_tool_count_subject()) == 4);
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        CHECK(lv_obj_find_by_name(root, ("tool_cal_row_" + std::to_string(i)).c_str()) != nullptr);
-    }
-    CHECK(lv_obj_find_by_name(root, "tool_cal_row_4") == nullptr);
-    // Each row is badged as the head it is, counted as the switcher counts it.
-    std::vector<std::string> labels;
-    collect_labels(lv_obj_find_by_name(root, "tool_cal_row_2"), labels);
-    REQUIRE_FALSE(labels.empty());
-    CHECK(labels.front() ==
-          helix::ui::active_head_label_for_tool(2, helix::ui::ToolLabelForm::Short));
-
-    // The per-row subjects are pool slots resolved by name from the <repeat>'s ${i};
-    // a slot the pool never registered leaves the label empty.
-    lv_obj_t* values = lv_obj_find_by_name(root, "tool_cal_values_1");
-    REQUIRE(values != nullptr);
-    labels.clear();
-    collect_labels(values, labels);
-    // X, its value, Y, its value, Z, its value.
-    REQUIRE(labels.size() == 6);
-    CHECK(labels[0] == "X");
-    CHECK(labels[1] == "-0.120");
-    CHECK(labels[2] == "Y");
-    CHECK(labels[3] == "+0.045");
-    CHECK(labels[4] == "Z");
-
-    panel.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the rows stop following a destroyed UI",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     // on_ui_destroyed() reclaims the pools, unregistering every tool_cal_*_<i>

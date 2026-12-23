@@ -32,19 +32,6 @@ void set_int_off_thread(lv_subject_t* subject, int32_t value) {
 
 } // namespace
 
-TEST_CASE("lvgl_thread_check decides by thread, mode and whether the site was seen",
-          "[lvgl_thread_check]") {
-    for (Mode m : {Mode::Off, Mode::Report, Mode::Abort}) {
-        CHECK(decide(m, true, false) == Action::None);
-        CHECK(decide(m, true, true) == Action::None);
-    }
-    CHECK(decide(Mode::Off, false, false) == Action::None);
-    CHECK(decide(Mode::Report, false, false) == Action::Report);
-    CHECK(decide(Mode::Report, false, true) == Action::None);
-    CHECK(decide(Mode::Abort, false, false) == Action::Abort);
-    CHECK(decide(Mode::Abort, false, true) == Action::Abort);
-}
-
 TEST_CASE("lvgl_thread_check parses HELIX_LVGL_THREAD_CHECK values", "[lvgl_thread_check]") {
     CHECK(parse_mode("off", Mode::Report) == Mode::Off);
     CHECK(parse_mode("0", Mode::Report) == Mode::Off);

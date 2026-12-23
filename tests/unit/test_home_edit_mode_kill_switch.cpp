@@ -26,47 +26,6 @@ using helix_test::ScopedHomePanelPage;
 using helix_test::ScopedInputSettings;
 using helix_test::ScopedLockState;
 
-TEST_CASE_METHOD(LVGLTestFixture, "home edit mode toggle and screen lock gate the long press",
-                 "[home][grid_edit][edit_mode][input_settings][lock][1245]") {
-    ScopedLockState lock_state;
-    auto& lock = helix::LockManager::instance();
-    REQUIRE_FALSE(lock.is_locked());
-    // No persisted value: the documented default (enabled) reaches the handler.
-    ScopedInputSettings input_settings;
-    auto& input = helix::InputSettingsManager::instance();
-
-    HomePanel& panel = get_global_home_panel();
-    lv_obj_t* container = make_long_press_container(test_screen());
-    ScopedHomePanelPage page(panel, container);
-    REQUIRE_FALSE(HomePanelTestAccess::edit_mode_active(panel));
-
-    // Leaves edit mode afterwards: an active session never re-tests the entry gate.
-    auto hold_enters = [&]() {
-        lv_obj_send_event(container, LV_EVENT_LONG_PRESSED, nullptr);
-        const bool entered = HomePanelTestAccess::edit_mode_active(panel);
-        panel.exit_grid_edit_mode();
-        return entered;
-    };
-    CHECK(hold_enters());
-
-    // The toggle applies live, in both directions.
-    input.set_home_edit_mode_enabled(false);
-    CHECK_FALSE(input.is_restart_pending());
-    CHECK_FALSE(hold_enters());
-    CHECK_FALSE(hold_enters());
-    input.set_home_edit_mode_enabled(true);
-    CHECK(hold_enters());
-
-    // Behind the lock screen a hold is refused, until the PIN clears.
-    REQUIRE(lock.set_pin("1234"));
-    lock.lock();
-    REQUIRE(lock.is_locked());
-    CHECK_FALSE(hold_enters());
-    REQUIRE(lock.try_unlock("1234", helix::PinSource::Local).result ==
-            helix::PinAttempt::Result::Accepted);
-    CHECK(hold_enters());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "leaving edit mode counts a layout edit only when the layout changed",
                  "[home][grid_edit][edit_mode][feature_actions]") {

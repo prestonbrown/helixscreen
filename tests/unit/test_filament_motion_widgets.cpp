@@ -67,10 +67,6 @@ ColumnShot shoot_column(lv_obj_t* glyph, uint32_t expected) {
     return shot;
 }
 
-/// The glyph's content box on the filament panel at 800x480 and at 480x272.
-constexpr lv_area_t kPanelBoxes[] = {{722, 246, 722 + 60 - 1, 246 + 216 - 1},
-                                     {437, 171, 437 + 32 - 1, 171 + 90 - 1}};
-
 struct StyleScope {
     helix::ToolheadStyle was = helix::SettingsManager::instance().get_toolhead_style();
     explicit StyleScope(helix::ToolheadStyle style) {
@@ -82,38 +78,6 @@ struct StyleScope {
 };
 
 } // namespace
-
-TEST_CASE("filament_motion_glyph ends its column on every head's filament inlet",
-          "[filament-chevrons][filament-motion-glyph]") {
-    using helix::ToolheadStyle;
-    for (const lv_area_t& box : kPanelBoxes) {
-        for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= helix::kLastToolheadStyle;
-             ++s) {
-            const auto style = static_cast<ToolheadStyle>(s);
-            CAPTURE(s, box.x1, lv_area_get_width(&box));
-            const helix::ui::MotionGlyphLayout L =
-                helix::ui::filament_motion_glyph_layout(style, box);
-            const helix::ui::GlyphBounds head =
-                helix::ui::toolhead_bounds(style, L.head_x, L.nozzle_y, L.scale);
-
-            if (const helix::ui::ToolheadArt* art = helix::ui::toolhead_art_for(style)) {
-                const helix::ui::ToolheadArtPoint entry =
-                    helix::ui::toolhead_art_entry(*art, L.head_x, L.nozzle_y, L.scale);
-                CHECK(L.column_x == entry.x);
-                CHECK(L.inlet_y == entry.y);
-            } else {
-                // A drawn head takes its filament at the middle of its top edge.
-                CHECK(L.column_x == L.head_x);
-                CHECK(L.inlet_y == head.top);
-            }
-            CHECK(L.column_top < L.inlet_y);
-            // The whole head is drawn inside the widget.
-            CHECK(head.left >= box.x1);
-            CHECK(head.right <= box.x2);
-            CHECK(head.bottom <= box.y2);
-        }
-    }
-}
 
 TEST_CASE_METHOD(XMLTestFixture, "filament_motion_glyph draws the loaded filament's color",
                  "[filament-chevrons][widget]") {

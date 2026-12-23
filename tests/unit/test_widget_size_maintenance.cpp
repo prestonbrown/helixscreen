@@ -8,7 +8,6 @@
  */
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/config_test_access.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/tile_boxes.h"
 #include "config.h"
@@ -152,14 +151,4 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
     seed_print(3600 * 20);
     CHECK(std::string(lv_subject_get_string(row)) == "Nozzle");
     CHECK(subject_int("maintenance_rung") == rung);
-}
-
-TEST_CASE_METHOD(MaintenanceTileFixture,
-                 "maintenance tile: a box draws the same parts whatever it was before",
-                 "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
-    for (int w : {test::kTileCellW, test::kTileWideW}) {
-        INFO(w);
-        CHECK(h.unsettled_boxes(box_sweep(w, w, 40, 240)) == std::vector<std::string>{});
-    }
 }

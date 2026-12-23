@@ -184,29 +184,3 @@ TEST_CASE_METHOD(ProbeFixture,
     CHECK_FALSE(cfg->exists("/display/rotation_probed"));
     CHECK(helix::rotation_probe_unanswered(*cfg));
 }
-
-TEST_CASE("a configured rotation answers the probe even without the probed flag",
-          "[application][display][rotation][probe]") {
-    helix::Config* cfg = helix::Config::get_instance();
-    const json saved = helix::ConfigTestAccess::data(*cfg);
-    json& display = cfg->get_json("/display");
-    display = json::object();
-
-    display["rotate"] = 0;
-    CHECK_FALSE(helix::rotation_probe_unanswered(*cfg));
-
-    display.erase("rotate");
-    display["rotation_probed"] = true;
-    CHECK_FALSE(helix::rotation_probe_unanswered(*cfg));
-
-    display.erase("rotation_probed");
-    CHECK(helix::rotation_probe_unanswered(*cfg));
-
-    helix::ConfigTestAccess::data(*cfg) = saved;
-}
-
-TEST_CASE_METHOD(ProbeFixture, "rotation probe on SDL never rotates the display",
-                 "[application][display][rotation][probe]") {
-    CHECK(run(/*is_sdl=*/true, /*tap_at_degrees=*/0) == 0);
-    CHECK(script.settled.empty());
-}

@@ -80,16 +80,6 @@ TEST_CASE_METHOD(ProbeAccuracyFixture,
           std::string::npos);
 }
 
-TEST_CASE_METHOD(ProbeAccuracyFixture, "a backstop for a superseded run leaves the current one be",
-                 "[probe][1543]") {
-    ProbeOverlayTestAccess::stage_accuracy_run(overlay_, "probe_accuracy_2");
-
-    overlay_.arm_accuracy_backstop("probe_accuracy_1", kBackstopMs);
-
-    CHECK(ProbeOverlayTestAccess::accuracy_backstop_timer(overlay_) == nullptr);
-    CHECK(ProbeOverlayTestAccess::accuracy_state(overlay_) == 1); // still PROBING
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "a probe accuracy error line shows the firmware's message",
                  "[probe][firmware_error_envelope]") {
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};

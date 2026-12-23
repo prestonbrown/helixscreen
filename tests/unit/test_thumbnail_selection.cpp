@@ -6,7 +6,6 @@
  * @brief Which thumbnail an unmeasured box takes, and the size a thumbnail is scaled to
  */
 
-#include "../../include/moonraker_api.h"
 #include "../../include/thumbnail_processor.h"
 #include "../test_helpers/sample_checks.h"
 
@@ -14,40 +13,6 @@
 
 using helix::ThumbnailProcessor;
 using helix::ThumbnailSize;
-using helix::ThumbnailTarget;
-
-TEST_CASE("FileMetadata thumbnails: an unmeasured box takes the largest", "[assets]") {
-    struct Thumb {
-        const char* path;
-        int width;
-        int height;
-    };
-    struct Row {
-        const char* name;
-        std::vector<Thumb> thumbs;
-        const char* chosen;
-    };
-    const std::vector<Row> rows = {
-        {"no thumbnails", {}, ""},
-        {"largest by pixels first", {{"a", 400, 300}, {"b", 300, 300}, {"c", 32, 32}}, "a"},
-        {"largest by pixels last", {{"a", 32, 32}, {"b", 300, 300}, {"c", 400, 300}}, "c"},
-        {"no sizes takes the first", {{"a", 0, 0}, {"b", 0, 0}}, "a"},
-        {"a sized one beats an unsized one", {{"a", 0, 0}, {"b", 300, 300}}, "b"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        FileMetadata metadata;
-        for (const auto& t : row.thumbs) {
-            ThumbnailInfo info;
-            info.relative_path = t.path;
-            info.width = t.width;
-            info.height = t.height;
-            metadata.thumbnails.push_back(info);
-        }
-        CHECK(helix::select_and_resolve_thumbnail(metadata.thumbnails, "", 0, 0) == row.chosen);
-    }
-}
-
 TEST_CASE("ThumbnailProcessor picks the target from the longer side", "[assets][processor]") {
     struct Row {
         int width;

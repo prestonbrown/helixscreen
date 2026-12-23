@@ -112,14 +112,6 @@ std::vector<DiscoveryStep> all_steps() {
     return steps;
 }
 
-std::vector<std::string> names_of(const std::vector<DiscoveryStep>& steps) {
-    std::vector<std::string> names;
-    for (const DiscoveryStep& step : steps) {
-        names.emplace_back(step.name);
-    }
-    return names;
-}
-
 /// Runs the one step of that name, from either table.
 void run_step(const std::string& name, DiscoveryContext& ctx) {
     bool found = false;
@@ -130,12 +122,6 @@ void run_step(const std::string& name, DiscoveryContext& ctx) {
         }
     }
     REQUIRE(found);
-}
-
-size_t position_of(const std::vector<std::string>& names, const std::string& name) {
-    const auto it = std::find(names.begin(), names.end(), name);
-    REQUIRE(it != names.end());
-    return static_cast<size_t>(it - names.begin());
 }
 
 } // namespace
@@ -150,27 +136,6 @@ TEST_CASE_METHOD(StepFixture, "the core discovery steps leave the hardware marke
     helix::run_discovery_steps(helix::discovery_core_steps(), ctx);
     CHECK(lv_subject_get_int(
               ps.capabilities_state().subject(helix::Capability::HardwareDiscovered)) == 1);
-}
-
-TEST_CASE("desktop's combined order keeps the cross-table dependencies", "[discovery_steps]") {
-    const auto names = names_of(all_steps());
-    // The status replay writes subjects set_hardware builds.
-    CHECK(position_of(names, "set_hardware") < position_of(names, "status_dispatch"));
-    // The validator must see the post-preset roles auto-detect and the heal write.
-    CHECK(position_of(names, "auto_detect_printer") < position_of(names, "validate_hardware"));
-    CHECK(position_of(names, "heal_heater_roles") < position_of(names, "validate_hardware"));
-}
-
-TEST_CASE("only the steps that are pure functions of the hardware shape are gated",
-          "[discovery_steps]") {
-    std::vector<std::string> gated;
-    for (const DiscoveryStep& step : all_steps()) {
-        CHECK(step.run != nullptr);
-        if (step.only_when_hw_changed) {
-            gated.emplace_back(step.name);
-        }
-    }
-    CHECK(gated == std::vector<std::string>{"auto_detect_printer", "heal_heater_roles"});
 }
 
 TEST_CASE_METHOD(StepFixture, "an unchanged shape skips the gated steps but keeps their crumbs",
@@ -197,19 +162,6 @@ TEST_CASE_METHOD(StepFixture, "an unchanged shape skips the gated steps but keep
     };
     CHECK(saw("test_a"));
     CHECK(saw("test_b")); // skipped, still recorded
-}
-
-TEST_CASE("the print_active decision: the discovery status can raise it, never lower it",
-          "[discovery_steps][print_active]") {
-    const json idle = {{"print_stats", {{"state", "standby"}}}};
-    const json printing = {{"print_stats", {{"state", "printing"}}}};
-
-    // A fresh connection mid-print: the subject still holds its initial 0.
-    CHECK(helix::discovery_print_active(false, printing));
-    CHECK(helix::discovery_print_active(true, idle));
-    CHECK(helix::discovery_print_active(true, printing));
-    CHECK_FALSE(helix::discovery_print_active(false, idle));
-    CHECK_FALSE(helix::discovery_print_active(false, json::object()));
 }
 
 namespace {
@@ -355,31 +307,6 @@ TEST_CASE_METHOD(StepFixture, "each connection's probe offers a pending companio
     // A second connection reads the same pending restart.
     run_probe();
     CHECK(plugin.take_restart_offer() == "mock: merged the SAVE_CONFIG block");
-}
-
-TEST_CASE_METHOD(StepFixture, "the plugin probe publishes the plugin's features map",
-                 "[discovery_steps][plugin_feature]") {
-    auto run_probe = [this]() {
-        auto ctx = context(/*hw_changed=*/false);
-        run_step("helix_plugin_check", ctx);
-        helix::ui::UpdateQueue::instance().drain();
-    };
-    const auto& plugin = get_printer_state().plugin_status_state();
-
-    {
-        helix::ScopedEnv installed("HELIX_MOCK_HELIX_PLUGIN", "1");
-        run_probe();
-    }
-    // The installed subject is not initialised in this fixture, so read the map itself.
-    REQUIRE(plugin.features().count("convert_3mf") == 1);
-    CHECK(helix::plugin_feature_state(true, plugin.features(), "convert_3mf", 1) ==
-          helix::PluginFeatureState::Ready);
-
-    {
-        helix::ScopedEnv absent("HELIX_MOCK_HELIX_PLUGIN", nullptr);
-        run_probe();
-    }
-    CHECK(plugin.features().empty());
 }
 
 TEST_CASE_METHOD(

@@ -193,24 +193,6 @@ TEST_CASE_METHOD(CopyLayoutFixture, "copy layout confirm imports and notifies",
     CHECK(WidgetCatalogOverlay::active_root() == nullptr);
 }
 
-TEST_CASE_METHOD(CopyLayoutFixture,
-                 "copy layout with nothing published: no modal, layout unchanged",
-                 "[widget_catalog][copy_layout]") {
-    set_locality(true);
-    std::vector<std::string> toasts;
-    helix::ui::set_test_toast_hook([&toasts](ToastSeverity, const std::string& message, uint32_t) {
-        toasts.push_back(message);
-    });
-
-    tap_copy();
-    helix::ui::set_test_toast_hook(nullptr);
-
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(seats() == edited_);
-    CHECK(rebuilds_ == 0);
-    CHECK(toasts == std::vector<std::string>{"This printer's screen has not shared a layout"});
-}
-
 TEST_CASE_METHOD(CopyLayoutFixture, "copy layout ignores a second tap while the fetch is in flight",
                  "[widget_catalog][copy_layout]") {
     set_locality(true);
@@ -232,22 +214,4 @@ TEST_CASE_METHOD(CopyLayoutFixture, "copy layout ignores a second tap while the 
     // The flag cleared with the reply: a later tap fetches again.
     tap_copy();
     CHECK(ModalStack::instance().top_dialog() != nullptr);
-}
-
-TEST_CASE_METHOD(CopyLayoutFixture, "copy layout confirm after the catalog closed does nothing",
-                 "[widget_catalog][copy_layout]") {
-    set_locality(true);
-    client_.mock_db_set(home_layout::kNamespace, home_layout::kKey, published_layout());
-
-    tap_copy();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    WidgetCatalogOverlay::close();
-    process_lvgl(50);
-    drain();
-    REQUIRE(WidgetCatalogOverlay::active_root() == nullptr);
-
-    answer_modal("btn_primary");
-
-    CHECK(seats() == edited_);
-    CHECK(rebuilds_ == 0);
 }

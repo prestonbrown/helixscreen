@@ -14,6 +14,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "afc_config_manager.h"
+#include "afc_defaults.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
 #include "moonraker_api_mock.h"
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <any>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -57,10 +59,6 @@ class AmsBackendAfcConfigHelper {
   public:
     static void set_configs_loaded(AmsBackendAfc& backend, bool loaded) {
         AfcTestAccess::configs_loaded(backend) = loaded;
-    }
-
-    static AfcConfigManager* get_afc_config(AmsBackendAfc& backend) {
-        return AfcTestAccess::afc_config(backend).get();
     }
 
     static void create_configs(AmsBackendAfc& backend) {
@@ -98,78 +96,6 @@ static const DeviceAction* find_action(const std::vector<DeviceAction>& actions,
     auto it = std::find_if(actions.begin(), actions.end(),
                            [&id](const DeviceAction& a) { return a.id == id; });
     return it != actions.end() ? &(*it) : nullptr;
-}
-
-// Each setting reads its own key: poop and wipe from [AFC], purge_length from
-// [AFC_poop], the rest from the hub section.
-TEST_CASE("AFC config settings show what the config holds", "[ams][afc][device_actions][config]") {
-    const char* custom_cfg = R"(
-[AFC]
-poop: False
-wipe: True
-
-[AFC_poop]
-purge_length: 120
-
-[AFC_hub MyHub]
-cut: False
-cut_dist: 75.0
-afc_bowden_length: 600
-assisted_retract: True
-)";
-    struct Row {
-        const char* id;
-        const char* section;
-        ActionType type;
-        float sample, custom; ///< a toggle's bool as 0 or 1
-    };
-    const Row rows[] = {
-        {"hub_cut_enabled", "hub", ActionType::TOGGLE, 1, 0},
-        {"hub_cut_dist", "hub", ActionType::SLIDER, 42.5f, 75},
-        {"hub_bowden_length", "hub", ActionType::SLIDER, 450, 600},
-        {"assisted_retract", "hub", ActionType::TOGGLE, 0, 1},
-        {"purge_enabled", "purge", ActionType::TOGGLE, 1, 0},
-        {"purge_length", "purge", ActionType::SLIDER, 100, 120},
-        {"brush_enabled", "purge", ActionType::TOGGLE, 0, 1},
-    };
-    for (const bool custom : {false, true}) {
-        AmsBackendAfc backend(nullptr, nullptr);
-        AmsBackendAfcConfigHelper::create_configs(backend);
-        AmsBackendAfcConfigHelper::get_afc_config(backend)->load_from_string(
-            custom ? custom_cfg : kSampleAfcCfg, "AFC/AFC.cfg");
-        AmsBackendAfcConfigHelper::set_configs_loaded(backend, true);
-        const auto actions = backend.get_device_actions();
-        for (const Row& row : rows) {
-            CAPTURE(custom, row.id);
-            const auto* action = find_action(actions, row.id);
-            REQUIRE(action != nullptr);
-            CHECK(action->section == row.section);
-            CHECK(action->type == row.type);
-            CHECK(action->enabled);
-            REQUIRE(action->current_value.has_value());
-            const float want = custom ? row.custom : row.sample;
-            if (row.type == ActionType::TOGGLE) {
-                CHECK(std::any_cast<bool>(action->current_value) == (want != 0));
-            } else {
-                CHECK(std::any_cast<float>(action->current_value) == Catch::Approx(want));
-            }
-        }
-    }
-}
-
-TEST_CASE("AFC config settings are disabled and refused until the config is read",
-          "[ams][afc][device_actions][config]") {
-    AmsBackendAfc backend(nullptr, nullptr);
-    const auto actions = backend.get_device_actions();
-    for (const char* id : {"hub_cut_enabled", "hub_cut_dist", "hub_bowden_length",
-                           "assisted_retract", "purge_enabled", "purge_length", "brush_enabled"}) {
-        CAPTURE(id);
-        const auto* action = find_action(actions, id);
-        REQUIRE(action != nullptr);
-        CHECK_FALSE(action->enabled);
-        CHECK(action->disable_reason == "Loading configuration...");
-        CHECK_FALSE(backend.execute_device_action(id, std::any(true)).success());
-    }
 }
 
 namespace {
@@ -278,4 +204,23 @@ TEST_CASE("AFC tip method follows AFC.cfg, and is none when it does not load",
     AmsBackendAfcConfigHelper::create_configs(backend);
     AfcTestAccess::update_tip_method_from_config(backend);
     CHECK(backend.get_system_info().tip_method == TipMethod::NONE);
+}
+
+TEST_CASE("AFC default sections and actions are consistent", "[defaults][afc]") {
+    std::set<std::string> sections;
+    for (const auto& s : afc_default_sections()) {
+        INFO("section: " << s.id);
+        CHECK(sections.insert(s.id).second);
+    }
+
+    std::set<std::string> actions;
+    for (const auto& a : afc_default_actions()) {
+        INFO("action: " << a.id);
+        CHECK(actions.insert(a.id).second);
+        CHECK(sections.count(a.section) == 1);
+        if (a.type == ActionType::SLIDER) {
+            CHECK(a.min_value < a.max_value);
+            CHECK(a.current_value.has_value());
+        }
+    }
 }

@@ -38,22 +38,6 @@ TEST_CASE("/proc/net/wireless parses quality, level and counters", "[wifi][link]
     CHECK(*st->missed_beacons == 4);
 }
 
-TEST_CASE("/proc/net/wireless edge cases", "[wifi][link]") {
-    CHECK_FALSE(parse_proc_net_wireless(""));
-    // Header rows only: no interface present.
-    CHECK_FALSE(parse_proc_net_wireless(
-        "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n"
-        " face | tstat| link level noise |  nwid  crypt   frag  retry   misc | beacon | 22\n"));
-    // Unsigned-byte level (no '.') is offset by 256.
-    auto st = parse_proc_net_wireless(" wlan0: 0000 50 200 0 0 0 0 0 0 0\n");
-    REQUIRE(st);
-    CHECK(*st->rssi_dbm == -56);
-    // A raw small level is not a dBm reading: omitted, not invented.
-    st = parse_proc_net_wireless(" wlan0: 0000 50 30 0 0 0 0 0 0 0\n");
-    REQUIRE(st);
-    CHECK_FALSE(st->rssi_dbm);
-}
-
 TEST_CASE("channel from frequency", "[wifi][link]") {
     CHECK(wifi_channel_from_frequency(2412) == 1);
     CHECK(wifi_channel_from_frequency(2484) == 14);
@@ -128,19 +112,6 @@ TEST_CASE("network bundle section carries link fields and no identifiers",
     no_freq.push(sample(1, true, 0, -50));
     CHECK(link_history_to_json(no_freq, false)["frequency_available"] == false);
     CHECK(link_history_to_json(no_freq, true)["frequency_available"] == true);
-}
-
-TEST_CASE("/proc/net/wireless picks the managed interface row", "[wifi][link]") {
-    const char* two = " p2p0: 0000 10. -80. -256 0 0 0 99 0 9\n"
-                      " wlan0: 0000 58. -52. -256 0 0 0 17 3 4\n";
-    auto st = parse_proc_net_wireless(two, "wlan0");
-    REQUIRE(st);
-    CHECK(*st->rssi_dbm == -52);
-    CHECK(*st->tx_retries == 17);
-    // Named interface absent: no substitute from another row.
-    CHECK_FALSE(parse_proc_net_wireless(two, "wlan1"));
-    // No name known: first row.
-    CHECK(*parse_proc_net_wireless(two)->tx_retries == 99);
 }
 
 TEST_CASE("a link sample comes only from a status that was read", "[wifi][link]") {

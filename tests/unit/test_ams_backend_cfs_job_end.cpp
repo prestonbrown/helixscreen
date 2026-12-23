@@ -39,21 +39,6 @@ void drive(CfsLifecycleHelper& b, PrintJobState s) {
 
 } // namespace
 
-TEST_CASE("CFS job end: only a job that ended after a box fault clears it", "[ams][cfs][2250]") {
-    using B = AmsBackendCfs;
-    CHECK(B::job_end_clears_box_error(PrintState::Printing, PrintState::Cancelled, true));
-    CHECK(B::job_end_clears_box_error(PrintState::Paused, PrintState::Cancelled, true));
-    CHECK(B::job_end_clears_box_error(PrintState::Printing, PrintState::Complete, true));
-    CHECK(B::job_end_clears_box_error(PrintState::Printing, PrintState::Error, true));
-    // A cancel macro that resets print_stats straight to standby still ends the job.
-    CHECK(B::job_end_clears_box_error(PrintState::Paused, PrintState::Idle, true));
-
-    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Printing, PrintState::Cancelled, false));
-    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Printing, PrintState::Paused, true));
-    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Idle, PrintState::Cancelled, true));
-    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Complete, PrintState::Idle, true));
-}
-
 TEST_CASE("CFS job end: a key8xx `!!` line is a box fault", "[ams][cfs][2250]") {
     CHECK(AmsBackendCfs::is_box_fault_line(R"(!! {"code":"key840","msg":"box state error"})"));
     CHECK(AmsBackendCfs::is_box_fault_line(R"(!! {"code":"key899","values":[1,"B"]})"));

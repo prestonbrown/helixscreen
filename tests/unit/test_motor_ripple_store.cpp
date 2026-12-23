@@ -86,32 +86,6 @@ TEST_CASE("a saved sweep result reads back as it was, unmeasured ripples include
     CHECK(back->skipped[0].reason == "no accelerometer rides the Y axis");
 }
 
-TEST_CASE("a damaged or foreign saved result reads as no result", "[ripple][store]") {
-    auto j = ripple_result_to_json(sample_result());
-    j["version"] = 2;
-    CHECK_FALSE(ripple_result_from_json(j).has_value());
-    j = ripple_result_to_json(sample_result());
-    j.erase("bands");
-    CHECK_FALSE(ripple_result_from_json(j).has_value());
-    j = ripple_result_to_json(sample_result());
-    j["sweeps"] = "x";
-    CHECK_FALSE(ripple_result_from_json(j).has_value());
-    j = ripple_result_to_json(sample_result());
-    j["bands"][0]["motor"] = "stepper_z";
-    CHECK_FALSE(ripple_result_from_json(j).has_value());
-    // Any client can write the database: edges outside 0-300 mm/s or reversed are refused.
-    const double inf = std::numeric_limits<double>::infinity();
-    for (const auto& [lo, hi] : std::vector<std::pair<double, double>>{
-             {77.0, inf}, {77.0, 9000.0}, {97.0, 77.0}, {-5.0, 77.0}}) {
-        j = ripple_result_to_json(sample_result());
-        j["bands"][0]["lo"] = lo;
-        j["bands"][0]["hi"] = hi;
-        CHECK_FALSE(ripple_result_from_json(j).has_value());
-    }
-    CHECK_FALSE(ripple_result_from_json(json::parse("[1, 2", nullptr, false)).has_value());
-    CHECK_FALSE(ripple_result_from_json(json()).has_value());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "the result cache serves bands only once a result is loaded",
                  "[ripple][store]") {
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);

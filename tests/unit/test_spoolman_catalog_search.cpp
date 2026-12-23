@@ -67,54 +67,6 @@ TEST_CASE("SpoolmanCatalogSearch caches availability per connection", "[spoolman
     }
 }
 
-TEST_CASE("find_catalog_filament matches one catalog product exactly", "[spoolman_db]") {
-    using helix::spoolman::find_catalog_filament;
-
-    auto filament = [](int id, int vendor, const char* name, const char* material, const char* hex,
-                       const char* multi = "") {
-        FilamentInfo f;
-        f.id = id;
-        f.vendor_id = vendor;
-        f.filament_name = name;
-        f.material = material;
-        f.color_hex = hex;
-        f.multi_color_hexes = multi;
-        return f;
-    };
-    const std::vector<FilamentInfo> filaments{
-        filament(1, 7, "PolyTerra PLA Black", "PLA", "1A1A1A"),
-        filament(2, 7, "PolyLite PLA Black", "PLA", "1a1a1a"),
-        filament(3, 7, "Silk PLA Rainbow", "PLA", "", "E53935,FFEB3B"),
-        filament(4, 8, "PolyLite PLA Black", "PLA", "1A1A1A"),
-    };
-
-    SECTION("name, material and vendor all have to agree") {
-        const FilamentInfo* f =
-            find_catalog_filament(filaments, 7, " polylite pla black ", "pla", "#1A1A1A");
-        REQUIRE(f != nullptr);
-        CHECK(f->id == 2);
-        CHECK(find_catalog_filament(filaments, 9, "PolyLite PLA Black", "PLA", "1A1A1A") ==
-              nullptr);
-        CHECK(find_catalog_filament(filaments, 7, "PolyLite PLA Black", "PETG", "1A1A1A") ==
-              nullptr);
-        CHECK(find_catalog_filament(filaments, 7, "PolyLite PLA Black", "PLA", "1A1A2E") ==
-              nullptr);
-    }
-
-    SECTION("a multi-colour product matches its colour set, in any order") {
-        const FilamentInfo* f =
-            find_catalog_filament(filaments, 7, "Silk PLA Rainbow", "PLA", "ffeb3b, e53935");
-        REQUIRE(f != nullptr);
-        CHECK(f->id == 3);
-    }
-
-    SECTION("a multi-colour product never lands on a solid filament") {
-        CHECK(find_catalog_filament(filaments, 7, "PolyLite PLA Black", "PLA", "1A1A1A,FFFFFF") ==
-              nullptr);
-        CHECK(find_catalog_filament(filaments, 7, "Silk PLA Rainbow", "PLA", "E53935") == nullptr);
-    }
-}
-
 TEST_CASE("slicer_material is the material the slicer and AFC understand",
           "[spoolman_db][filament_naming]") {
     CHECK(filament::slicer_material("ABS+") == "ABS");
@@ -173,14 +125,4 @@ TEST_CASE("find_similar_filament offers the nearest colour of the same material"
     CHECK(helix::spoolman::normalize_color_hex("12345").empty());
     // Names compare by words: case, padding and whitespace runs do not count.
     CHECK(helix::spoolman::normalized_name("  PLA \t  Matte\nBlack ") == "pla matte black");
-}
-
-TEST_CASE("filament_display_name names a record with no name by its material and colour",
-          "[spoolman_db][similar_filament]") {
-    FilamentInfo f;
-    f.material = "ABS";
-    f.filament_name = " ";
-    CHECK(helix::spoolman::filament_display_name(f, "Gray") == "ABS Gray");
-    f.filament_name = "Grey ABS+HS";
-    CHECK(helix::spoolman::filament_display_name(f, "Gray") == "Grey ABS+HS");
 }

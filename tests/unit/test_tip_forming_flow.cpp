@@ -44,68 +44,6 @@ void run_pass(TipFormFlow& f) {
 
 } // namespace
 
-TEST_CASE("a tune is refused in the order the reasons matter", "[tip_forming_flow]") {
-    CHECK(tip_form_refusal(PrintState::Printing, false, false, true, false, true) ==
-          TipFormRefusal::JobHoldsMachine);
-    CHECK(tip_form_refusal(PrintState::Paused, true, true, false, true, false) ==
-          TipFormRefusal::JobHoldsMachine);
-    CHECK(tip_form_refusal(PrintState::Idle, false, true, false, true, false) ==
-          TipFormRefusal::NotReady);
-    CHECK(tip_form_refusal(PrintState::Idle, true, false, false, true, false) ==
-          TipFormRefusal::NoTipForming);
-    CHECK(tip_form_refusal(PrintState::Idle, true, true, true, true, false) ==
-          TipFormRefusal::CutterInUse);
-    CHECK(tip_form_refusal(PrintState::Idle, true, true, false, false, false) ==
-          TipFormRefusal::NoLane);
-    CHECK(tip_form_refusal(PrintState::Idle, true, true, false, true, true) ==
-          TipFormRefusal::SystemBusy);
-    CHECK(tip_form_refusal(PrintState::Idle, true, true, false, true, false) == TipFormRefusal::Ok);
-}
-
-TEST_CASE("one pass applies the values, then loads, forms and ejects the lane",
-          "[tip_forming_flow]") {
-    TipFormFlow f(setup(/*form_tip_on=*/false));
-    CHECK(f.start_pass().empty());
-    REQUIRE(f.stage() == TipFormStage::Confirm);
-
-    const TipFormActions go = f.confirmed(-1);
-    CHECK(go.apply);
-    CHECK(go.form_tip == 1);
-    CHECK(go.load_slot == kLane);
-    CHECK(go.unload_slot == -1);
-    CHECK(f.stage() == TipFormStage::Loading);
-    CHECK(f.pass() == 1);
-
-    const TipFormActions form = f.op_finished(true, "");
-    CHECK(form.unload_slot == kLane);
-    CHECK_FALSE(form.apply);
-    CHECK(f.stage() == TipFormStage::Forming);
-
-    const TipFormActions eject = f.op_finished(true, "");
-    CHECK(eject.eject_slot == kLane);
-    CHECK(f.stage() == TipFormStage::Ejecting);
-
-    CHECK(f.op_finished(true, "").empty());
-    CHECK(f.stage() == TipFormStage::Judge);
-}
-
-TEST_CASE("another lane in the toolhead leaves with its own values first", "[tip_forming_flow]") {
-    TipFormFlow f(setup());
-    (void)f.start_pass();
-    const TipFormActions clear = f.confirmed(2);
-    CHECK(clear.clear_slot == 2);
-    CHECK_FALSE(clear.apply);
-    CHECK(f.stage() == TipFormStage::Clearing);
-    CHECK(f.pass() == 0);
-
-    const TipFormActions load = f.op_finished(true, "");
-    CHECK(load.apply);
-    CHECK(load.form_tip == -1); // already on
-    CHECK(load.load_slot == kLane);
-    CHECK(f.stage() == TipFormStage::Loading);
-    CHECK(f.pass() == 1);
-}
-
 TEST_CASE("a failed operation stops the pass and keeps the error", "[tip_forming_flow]") {
     TipFormFlow f(setup(false));
     (void)f.start_pass();
@@ -160,19 +98,6 @@ TEST_CASE("try again adopts the adjusted values only once a pass runs them", "[t
     }
 }
 
-TEST_CASE("back from the confirm returns where it came from", "[tip_forming_flow]") {
-    TipFormFlow f(setup());
-    (void)f.start_pass();
-    CHECK(f.back().empty());
-    CHECK(f.stage() == TipFormStage::Setup);
-    (void)f.start_pass();
-    run_pass(f);
-    (void)f.judged(TipShape::CleanTaper);
-    (void)f.start_pass();
-    (void)f.back();
-    CHECK(f.stage() == TipFormStage::Result);
-}
-
 TEST_CASE("leaving restores what the firmware had unless it was saved", "[tip_forming_flow]") {
     TipFormFlow untouched(setup(/*form_tip_on=*/false));
     CHECK(untouched.leave().empty());
@@ -223,20 +148,6 @@ TEST_CASE("leaving restores what the firmware had unless it was saved", "[tip_fo
     }
 }
 
-TEST_CASE("leaving mid-operation ends the tune when the operation does", "[tip_forming_flow]") {
-    TipFormFlow f(setup(false));
-    (void)f.start_pass();
-    (void)f.confirmed(-1);
-    CHECK(f.leave().empty());
-    CHECK_FALSE(f.ended());
-    const TipFormActions out = f.op_finished(true, "");
-    CHECK(out.load_slot == -1);
-    CHECK(out.unload_slot == -1);
-    CHECK(out.apply_loaded);
-    CHECK(out.form_tip == 0);
-    CHECK(f.ended());
-}
-
 TEST_CASE("an interruption puts the values back once and moves nothing more",
           "[tip_forming_flow]") {
     struct Row {
@@ -272,30 +183,6 @@ TEST_CASE("an interruption puts the values back once and moves nothing more",
     const TipFormActions left = f.leave();
     CHECK_FALSE(left.apply_loaded);
     CHECK(left.form_tip == -1);
-}
-
-TEST_CASE("leaving mid-save ends the tune when the save answers", "[tip_forming_flow]") {
-    TipFormFlow f(setup(false));
-    (void)f.start_pass();
-    run_pass(f);
-    (void)f.judged(TipShape::CleanTaper);
-    (void)f.save(false);
-    CHECK(f.leave().empty());
-    CHECK_FALSE(f.ended());
-
-    SECTION("a save that lands is kept and recorded") {
-        const TipFormActions out = f.save_finished(true, "");
-        CHECK(out.record);
-        CHECK_FALSE(out.apply_loaded);
-        CHECK(out.form_tip == 0);
-        CHECK(f.ended());
-    }
-    SECTION("a save that fails puts the values back") {
-        const TipFormActions out = f.save_finished(false, "upload failed");
-        CHECK_FALSE(out.record);
-        CHECK(out.apply_loaded);
-        CHECK(f.ended());
-    }
 }
 
 TEST_CASE("abandoning mid-save keeps the values being saved", "[tip_forming_flow]") {

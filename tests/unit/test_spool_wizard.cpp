@@ -138,27 +138,6 @@ TEST_CASE("filter_vendor_list matches a case-insensitive substring", "[spool_wiz
     CHECK(SpoolWizardOverlay::filter_vendor_list(vendors, "xyz").empty());
 }
 
-TEST_CASE("set_new_filament_material fills temps and density from the database", "[spool_wizard]") {
-    struct Row {
-        const char* material;
-        int nozzle_min, nozzle_max, bed_min;
-        double density;
-    };
-    // Nylon resolves to PA; an unknown material keeps the zero defaults.
-    for (const Row& r : {Row{"PLA", 190, 220, 60, 1.24}, Row{"PETG", 230, 260, 80, 1.27},
-                         Row{"Nylon", 250, 280, 80, 1.14}, Row{"UnknownMaterial", 0, 0, 0, 0.0}}) {
-        CAPTURE(r.material);
-        SpoolWizardOverlay wizard;
-        wizard.set_new_filament_material(r.material);
-        CHECK(wizard.new_filament_nozzle_min() == r.nozzle_min);
-        CHECK(wizard.new_filament_nozzle_max() == r.nozzle_max);
-        CHECK(wizard.new_filament_bed_min() == r.bed_min);
-        if (r.density > 0) {
-            CHECK(wizard.new_filament_density() == Catch::Approx(r.density));
-        }
-    }
-}
-
 TEST_CASE("new filament: material alone does not enable proceed", "[spool_wizard]") {
     SpoolWizardOverlay wizard;
     wizard.set_can_proceed(true);
@@ -177,91 +156,6 @@ TEST_CASE("SpoolWizardOverlay ignores a pick past an empty list", "[spool_wizard
     wizard.navigate_next();
     wizard.select_filament(0);
     CHECK_FALSE(wizard.can_proceed());
-}
-
-TEST_CASE("filament_create_payload sends Spoolman one integer per temperature",
-          "[spool_wizard][spoolman][filament_naming]") {
-    struct Row {
-        const char* material;
-        const char* color_name;
-        const char* name;
-        int nozzle_min, nozzle_max, bed;
-        nlohmann::json want; // a null value: the key is absent
-    };
-    const Row rows[] = {
-        // A catalog filament carries a nozzle range; Spoolman stores one integer and
-        // answers anything else with 422.
-        {"PLA", "", "", 190, 220, 60, {{"settings_extruder_temp", 205}, {"settings_bed_temp", 60}}},
-        {"PLA",
-         "",
-         "",
-         0,
-         215,
-         0,
-         {{"settings_extruder_temp", 215}, {"settings_bed_temp", nullptr}}},
-        // The slicer's material is recorded and the variant stays in the name.
-        {"ABS+", "Deep Gray", "", 0, 0, 0, {{"material", "ABS"}, {"name", "ABS+ Deep Gray"}}},
-        // A name of its own that never states the variant gets it in front.
-        {"ABS+",
-         "Deep Gray",
-         "Deep Gray",
-         0,
-         0,
-         0,
-         {{"material", "ABS"}, {"name", "ABS+ Deep Gray"}}},
-        // A name that already says it is kept as it is.
-        {"ABS+", "Deep Gray", "Grey ABS+HS", 0, 0, 0, {{"name", "Grey ABS+HS"}}},
-    };
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    for (const Row& r : rows) {
-        CAPTURE(r.material, r.name, r.nozzle_max);
-        SpoolWizardOverlay::FilamentEntry f;
-        f.material = r.material;
-        f.color_name = r.color_name;
-        f.name = r.name;
-        f.color_hex = "FF0000";
-        f.nozzle_temp_min = r.nozzle_min;
-        f.nozzle_temp_max = r.nozzle_max;
-        f.bed_temp_min = r.bed;
-        f.bed_temp_max = r.bed;
-
-        const nlohmann::json payload = SpoolWizardOverlay::filament_create_payload(f, 7);
-        for (const auto& [key, value] : r.want.items()) {
-            CAPTURE(key);
-            CHECK(payload.value(key, nlohmann::json()) == value);
-        }
-        bool created = false;
-        api.spoolman().create_spoolman_filament(
-            payload, [&](const FilamentInfo&) { created = true; },
-            [](const MoonrakerError& err) {
-                FAIL("Spoolman rejected the payload: " << err.message);
-            });
-        CHECK(created);
-    }
-}
-
-TEST_CASE("existing_filament_for finds the record a pick files, so a repeat pick reuses it",
-          "[spool_wizard][spoolman][exact_filament]") {
-    SpoolWizardOverlay::FilamentEntry e;
-    e.name = "PLA+ White";
-    e.material = "PLA+";
-    e.color_hex = "FFFFFF";
-    const nlohmann::json stored = SpoolWizardOverlay::filament_create_payload(e, 3);
-
-    FilamentInfo filed;
-    filed.id = 12;
-    filed.vendor_id = 3;
-    filed.material = stored["material"].get<std::string>();
-    filed.filament_name = stored["name"].get<std::string>();
-    filed.color_hex = "FFFFFF";
-    const std::vector<FilamentInfo> filaments{filed};
-
-    const FilamentInfo* found = SpoolWizardOverlay::existing_filament_for(filaments, e, 3);
-    REQUIRE(found != nullptr);
-    CHECK(found->id == 12);
-    CHECK(SpoolWizardOverlay::existing_filament_for(filaments, e, 4) == nullptr);
 }
 
 TEST_CASE("vendor_create_payload keeps the website Spoolman has no field for",

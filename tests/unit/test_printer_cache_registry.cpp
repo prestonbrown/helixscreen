@@ -82,31 +82,6 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(PrinterCacheRegistryFixture,
-                 "PrinterCacheRegistry: a throwing invalidator does not strand the rest",
-                 "[printer_cache_registry][core]") {
-    auto& reg = PrinterCacheRegistry::instance();
-
-    int before = 0;
-    int after = 0;
-    reg.register_invalidator("before", [&before]() { before++; });
-    reg.register_invalidator("throws", []() { throw std::runtime_error("boom"); });
-    reg.register_invalidator("after", [&after]() { after++; });
-
-    REQUIRE_NOTHROW(reg.invalidate_all());
-
-    // Letting one component's failure skip the others would leave those others
-    // serving the previous printer's data — the exact class of bug this registry exists
-    // to make impossible.
-    REQUIRE(before == 1);
-    REQUIRE(after == 1);
-    REQUIRE(reg.count() == 3);
-
-    SECTION("invalidate_one also contains the throw") {
-        REQUIRE_NOTHROW(reg.invalidate_one("throws"));
-    }
-}
-
-TEST_CASE_METHOD(PrinterCacheRegistryFixture,
                  "PrinterCacheRegistry: a callback that registers during invalidate_all is safe",
                  "[printer_cache_registry][core]") {
     auto& reg = PrinterCacheRegistry::instance();

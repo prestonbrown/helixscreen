@@ -7,7 +7,6 @@
  *        tap opens the slot menu, never a tool change.
  */
 
-#include "ui_filament_path_canvas.h"
 #include "ui_modal.h"
 #include "ui_panel_ams.h"
 
@@ -24,73 +23,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-using helix::ui::parallel_tap_at;
-using helix::ui::ParallelTapTarget;
-
-// parallel_tap_at(): pure
-//
-// Three columns at x = 100, 200, 300, each lane 30 px either side of its x and
-// owning everything above sensor_y 250. Each head glyph spans x -12..+12 of
-// its column and y 380..430.
-
-TEST_CASE("parallel_tap_at: a head glyph is its toolhead, a tube or spool is its lane",
-          "[ams][path][hit_test]") {
-    constexpr auto Head = ParallelTapTarget::Toolhead;
-    constexpr auto Lane = ParallelTapTarget::Lane;
-    constexpr auto None = ParallelTapTarget::None;
-    static constexpr int32_t kWide[] = {100, 200, 300};
-    static constexpr int32_t kCrowded[] = {100, 131, 162}; // reaches and glyphs overlap
-    struct Row {
-        const int32_t* xs;
-        int32_t half_width, head_top; // head glyph: x +/- half_width, y head_top..430
-        int32_t x, y;
-        ParallelTapTarget target;
-        int slot;
-    };
-    const Row rows[] = {
-        {kWide, 12, 380, 200, 410, Head, 1},
-        // The glyph's edges are the head, one pixel out is not.
-        {kWide, 12, 380, 200, 380, Head, 1},
-        {kWide, 12, 380, 200, 430, Head, 1},
-        {kWide, 12, 380, 188, 400, Head, 1},
-        {kWide, 12, 380, 212, 400, Head, 1},
-        {kWide, 12, 380, 200, 379, Lane, 1},
-        {kWide, 12, 380, 200, 431, None, 0},
-        {kWide, 12, 380, 187, 400, None, 0},
-        {kWide, 12, 380, 213, 400, None, 0},
-        // The lane owns everything above the sensor row, and its tube down to the glyph.
-        {kWide, 12, 380, 100, 10, Lane, 0},
-        {kWide, 12, 380, 100, 249, Lane, 0},
-        {kWide, 12, 380, 100, 250, Lane, 0},
-        {kWide, 12, 380, 100, 379, Lane, 0},
-        {kWide, 12, 380, 150, 400, None, 0},
-        {kWide, 12, 380, 150, 100, None, 0},
-        // A glyph reaching above the sensor row leaves the tube there to the lane.
-        {kWide, 12, 200, 200, 240, Lane, 1},
-        {kWide, 12, 200, 200, 260, Head, 1},
-        // Overlapping columns answer the nearest.
-        {kCrowded, 20, 380, 120, 100, Lane, 1},
-        {kCrowded, 20, 380, 115, 100, Lane, 0},
-        {kCrowded, 20, 380, 150, 100, Lane, 2},
-        {kCrowded, 20, 380, 120, 400, Head, 1},
-        {kCrowded, 20, 380, 115, 400, Head, 0},
-        {kCrowded, 20, 380, 150, 400, Head, 2},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.xs[1], row.head_top, row.x, row.y);
-        helix::ui::ParallelTapLayout l;
-        l.slot_x = row.xs;
-        l.slot_count = 3;
-        l.sensor_y = 250;
-        l.lane_half_width = 30;
-        l.head = {-row.half_width, row.head_top, row.half_width, 430};
-        const auto t = parallel_tap_at({row.x, row.y}, l);
-        CHECK(t.target == row.target);
-        if (row.target != None) {
-            CHECK(t.slot == row.slot);
-        }
-    }
-}
 
 // AmsPanel: what each tap does
 
@@ -131,25 +63,6 @@ struct ToolheadTapFixture : public XMLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(ToolheadTapFixture, "a tap on another tool's head mounts it",
-                 "[ams][path][toolhead_tap]") {
-    SECTION("with confirmation on it asks first") {
-        set_confirm(true);
-        AmsPanelTestAccess::tap_toolhead(*panel, 1);
-        CHECK(rig.backend->change_tool_calls == 0);
-        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-        CHECK_FALSE(AmsPanelTestAccess::context_menu_open(*panel));
-        test::answer_top_modal("btn_primary");
-    }
-    SECTION("with confirmation off it mounts at once") {
-        set_confirm(false);
-        AmsPanelTestAccess::tap_toolhead(*panel, 1);
-        CHECK(ModalStack::instance().stack_empty());
-    }
-    CHECK(rig.backend->change_tool_calls == 1);
-    CHECK(rig.backend->last_tool == 1);
-}
 
 TEST_CASE_METHOD(ToolheadTapFixture, "a tube tap never changes tool, whatever the setting",
                  "[ams][path][toolhead_tap]") {

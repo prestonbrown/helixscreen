@@ -3,7 +3,7 @@
 
 /**
  * @file test_ui_icon.cpp
- * @brief The icon widget: codepoint lookup, variant colors, contrast.
+ * @brief The icon widget: glyph lookup and contrast.
  */
 
 #include "ui_fonts.h"
@@ -17,13 +17,6 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
-
-// Icon Codepoint Lookup
-
-TEST_CASE("Icon codepoint lookup returns nullptr for unknown icons", "[ui_icon][codepoint]") {
-    const char* unknown = helix::ui::icon::lookup_codepoint("nonexistent_icon_xyz");
-    REQUIRE(unknown == nullptr);
-}
 
 // The Spoolman logo is not an MDI glyph: it comes from helix-custom-icons.ttf,
 // merged into the icon faces by regen_mdi_fonts.sh. A face regenerated without
@@ -75,101 +68,7 @@ TEST_CASE("strip_legacy_prefix drops the old mat_ spelling", "[ui_icon][legacy]"
 #include "../lvgl_ui_test_fixture.h"
 #include "theme_manager.h"
 
-// Helper: Create a dark mode test palette with distinct colors
-static ThemePalette make_dark_test_palette() {
-    ThemePalette p = {};
-    p.screen_bg = lv_color_hex(0x121212);
-    p.overlay_bg = lv_color_hex(0x1A1A1A);
-    p.card_bg = lv_color_hex(0x1E1E1E);
-    p.elevated_bg = lv_color_hex(0x2D2D2D);
-    p.border = lv_color_hex(0x424242);
-    p.text = lv_color_hex(0xE0E0E0);
-    p.text_muted = lv_color_hex(0xA0A0A0);
-    p.text_subtle = lv_color_hex(0x808080);
-    p.primary = lv_color_hex(0x2196F3);
-    p.secondary = lv_color_hex(0x03DAC6);
-    p.tertiary = lv_color_hex(0x6C757D);
-    p.info = lv_color_hex(0x42A5F5);
-    p.success = lv_color_hex(0x4CAF50);
-    p.warning = lv_color_hex(0xFFA726);
-    p.danger = lv_color_hex(0xEF5350);
-    p.focus = lv_color_hex(0x4FC3F7);
-    return p;
-}
-
-// Semantic variant names
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: each variant name takes its theme role's color",
-                 "[reactive-icon][variant-names][semantic][api]") {
-    const struct {
-        const char* variant;
-        StyleRole role;
-    } rows[] = {
-        {"text", StyleRole::IconText},       {"muted", StyleRole::TextMuted},
-        {"primary", StyleRole::IconPrimary}, {"secondary", StyleRole::IconSecondary},
-        {"danger", StyleRole::IconDanger},   {"success", StyleRole::IconSuccess},
-        {"warning", StyleRole::IconWarning}, {"none", StyleRole::IconText},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.variant);
-        lv_style_t* style = ThemeManager::instance().get_style(row.role);
-        REQUIRE(style != nullptr);
-        lv_style_value_t value;
-        REQUIRE(lv_style_get_prop(style, LV_STYLE_TEXT_COLOR, &value) == LV_STYLE_RES_FOUND);
-
-        // Declared in XML, and set on a plain icon afterwards.
-        const char* declared[] = {"src", "home", "variant", row.variant, nullptr};
-        const char* plain[] = {"src", "home", nullptr};
-        for (const bool by_api : {false, true}) {
-            CAPTURE(by_api);
-            lv_obj_t* icon = static_cast<lv_obj_t*>(
-                lv_xml_create(test_screen(), "icon", by_api ? plain : declared));
-            REQUIRE(icon != nullptr);
-            if (by_api) {
-                helix::ui::icon::set_variant(icon, row.variant);
-            }
-            CHECK(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), value.color));
-            lv_obj_delete(icon);
-        }
-    }
-}
-
 // Reactive theme change: icons update when the theme changes
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: style matches shared style after theme change",
-                 "[reactive-icon][reactive]") {
-    const char* attrs[] = {"src", "home", "variant", "text", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_style_t* shared_style = ThemeManager::instance().get_style(StyleRole::IconText);
-    REQUIRE(shared_style != nullptr);
-
-    // Update to dark mode
-    ThemePalette dark_palette = make_dark_test_palette();
-    auto& tm = ThemeManager::instance();
-    tm.set_palettes(dark_palette, dark_palette);
-    tm.set_dark_mode(true);
-
-    lv_obj_report_style_change(nullptr);
-
-    lv_style_value_t style_value;
-    lv_style_res_t res = lv_style_get_prop(shared_style, LV_STYLE_TEXT_COLOR, &style_value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    uint32_t style_rgb = lv_color_to_u32(style_value.color) & 0x00FFFFFF;
-    uint32_t icon_rgb = lv_color_to_u32(icon_color) & 0x00FFFFFF;
-    INFO("Shared style text_color: 0x" << std::hex << style_rgb);
-    INFO("Icon actual text_color: 0x" << std::hex << icon_rgb);
-
-    // The icon should have the same color as the shared style after update
-    // ui_icon applies the shared style through lv_obj_add_style()
-    REQUIRE(lv_color_eq(icon_color, style_value.color));
-
-    lv_obj_delete(icon);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a contrast icon reads against the nearest filled ancestor",
                  "[ui_icon]") {

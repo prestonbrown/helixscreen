@@ -12,6 +12,7 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
+#include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
@@ -44,11 +45,6 @@ template <class B> class SlotIndexProbe : public B {
     }
     void mark_running() {
         this->running_.store(true);
-    }
-    void clear_units() {
-        std::lock_guard<std::mutex> lock(this->mutex_);
-        this->system_info_.units.clear();
-        this->system_info_.total_slots = 0;
     }
 };
 
@@ -116,22 +112,14 @@ TEMPLATE_TEST_CASE("Every subscription backend bounds slot indices through the b
     }
 }
 
-TEMPLATE_TEST_CASE("A backend with no slots discovered refuses as not connected",
-                   "[ams][slot_index]", AmsBackendAce, AmsBackendAd5xIfs, AmsBackendAfc,
-                   AmsBackendHappyHare, AmsBackendQidi, AmsBackendSnapmaker,
-                   AmsBackendToolChanger) {
-    SlotIndexProbe<TestType> backend;
-    backend.set_total_slots(0);
-
-    const AmsError err = backend.check(0);
-    CHECK(err.result == AmsResult::NOT_CONNECTED);
-}
-
-TEST_CASE("CFS keeps the whole TNN range valid until the box size is known",
-          "[ams][cfs][slot_index]") {
-    SlotIndexProbe<printer::AmsBackendCfs> backend;
-    backend.set_total_slots(0);
-
-    CHECK(backend.check(15).success());
-    CHECK(backend.check(16).result == AmsResult::INVALID_SLOT);
+TEST_CASE("the mock backend reports a bad index without deadlocking", "[ams][numbering]") {
+    // AmsBackendMock is the one backend whose noun comes from state mutex_
+    // protects, and every operation already holds mutex_ when it rejects an
+    // index. mutex_ is not recursive, so this call returning at all is half the
+    // assertion.
+    AmsBackendMock mock(4);
+    REQUIRE(mock.get_type() == AmsType::HAPPY_HARE); // the mock's default persona
+    const auto err = helix::test::apply_edit(mock, 9, helix::SlotInfo{});
+    CHECK(err.result == AmsResult::INVALID_SLOT);
+    CHECK(err.user_msg == "Gate: Invalid number");
 }

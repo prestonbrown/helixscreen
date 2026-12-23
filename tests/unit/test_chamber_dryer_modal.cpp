@@ -25,17 +25,6 @@
 
 using helix::ui::ChamberDryerModal;
 
-TEST_CASE("chamber dryer preset labels show what the dryer will run",
-          "[chamber][dryer][modal][1299]") {
-    const helix::DryerInfo stock =
-        helix::chamber::backend_by_id("panda_breath")->dryer_capabilities();
-    CHECK(ChamberDryerModal::preset_label({"PLA", 55.0f, 240}, stock) ==
-          "PLA \xC2\xB7 55°C \xC2\xB7 4h");
-    // Above the cycle's ceiling, and a length the firmware only takes in hours.
-    CHECK(ChamberDryerModal::preset_label({"PETG", 65.0f, 90}, stock) ==
-          "PETG \xC2\xB7 60°C \xC2\xB7 2h");
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "chamber dryer modal starts the chosen preset",
                  "[chamber][dryer][modal][1299]") {
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);

@@ -909,7 +909,6 @@ populated page (`ui_xml/home_panel.xml`):
 |-------|------|-----|
 | Cross-page rules | `tests/unit/test_grid_edit_cross_page.cpp` | `[cross_page]` |
 | Drop resolution | `tests/unit/test_grid_edit_drop.cpp` | `[cross_page]` |
-| Where a page-set rebuild lands | `tests/unit/test_grid_edit_page_set.cpp` | `[home]` |
 | Page operations | `tests/unit/test_panel_widget_config.cpp` | `[widget_config]` |
 | Carousel swipe, bubbling, `goto_tile`, the reach of tiles past the pages | `tests/unit/test_ui_carousel.cpp` | `[carousel]` |
 | Scoped input reset | `tests/unit/test_reset_input_within.cpp` | `[indev]` |
@@ -917,7 +916,7 @@ populated page (`ui_xml/home_panel.xml`):
 | The wiring | `tests/unit/test_home_edit_page_swipe.cpp` | `[edit-swipe]` |
 
 `[1638]` runs the cases written for the pages work in `test_home_edit_page_swipe.cpp`,
-`test_grid_edit_cross_page.cpp`, `test_grid_edit_drop.cpp`, `test_grid_edit_page_set.cpp` and
+`test_grid_edit_cross_page.cpp`, `test_grid_edit_drop.cpp` and
 `test_panel_widget_config.cpp`.
 The carousel and input-reset cases carry only their own tags.
 

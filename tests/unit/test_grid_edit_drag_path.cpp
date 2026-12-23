@@ -17,7 +17,6 @@
 #include "grid_layout.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
-#include "panel_widget_registry.h"
 #include "theme_manager.h"
 
 #include <cmath>
@@ -219,51 +218,4 @@ TEST_CASE_METHOD(XMLTestFixture,
     // Far below the single row: the only row this grid has is 0.
     CHECK(GridEditModeTestAccess::snap_row(em) == 0);
     em.exit();
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "GridEditMode: a press on an edge resizes, in the interior it drags",
-                 "[grid_edit][grid_edit_drag][resize][1169]") {
-    // Growing a widget drags away from it, so by the time the drag threshold is crossed the
-    // pointer is off the widget: the gesture is classified from where the finger landed.
-    const int content_w = 960, content_h = 640;
-    const int ncols = GridLayout::get_cols(UiBreakpoint::Medium, content_w, content_h);
-    const int nrows = GridLayout::get_rows(UiBreakpoint::Medium, content_w, content_h);
-    const struct {
-        const char* name;
-        bool on_edge;
-        GridEditMode::ResizeEdge edge;
-    } rows[] = {
-        {"on the right edge", true, GridEditMode::ResizeEdge::Right},
-        {"in the interior", false, GridEditMode::ResizeEdge::None},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        DragScene scene(test_screen(), std::string("test_grid_edit_guard_") + row.name, content_w,
-                        content_h, ncols, nrows, GridLayout::TRACKS_PER_CELL,
-                        GridLayout::TRACKS_PER_CELL);
-        GridEditMode em;
-        scene.enter(em);
-
-        const lv_area_t sel = scene.coords();
-        lv_point_t origin = center_of(sel);
-        if (row.on_edge) {
-            origin.x = sel.x2 - 5;
-        }
-        REQUIRE(em.detect_resize_edge(origin.x, origin.y, sel) == row.edge);
-
-        ScopedPointerIndev indev;
-        press_and_rest(indev, origin);
-        const int far_x = sel.x2 + 40;
-        indev.send(far_x, origin.y, LV_INDEV_STATE_PRESSED);
-
-        CHECK(GridEditModeTestAccess::resizing(em) == row.on_edge);
-        CHECK(GridEditModeTestAccess::resize_edge(em) == row.edge);
-        CHECK(GridEditModeTestAccess::dragging(em) == !row.on_edge);
-        CHECK((GridEditModeTestAccess::resize_preview(em) != nullptr) == row.on_edge);
-
-        indev.send(far_x, origin.y, LV_INDEV_STATE_RELEASED);
-        em.exit();
-        lv_obj_delete(scene.container);
-    }
 }

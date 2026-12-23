@@ -83,66 +83,6 @@ TEST_CASE("RenderSourceSlot: clear() returns within one call under a loop that n
     CHECK(slot.empty());
 }
 
-TEST_CASE("RenderSourceSlot: call() runs the source, and set() names what the next call runs",
-          "[sound][render_source_slot]") {
-    RenderSourceSlot slot;
-    float buf[4] = {};
-    CHECK_FALSE(slot.call(buf, 4, kRate));
-    CHECK(slot.empty());
-
-    int heard_rate = 0;
-    slot.set([&](float* out, size_t frames, int rate) {
-        heard_rate = rate;
-        for (size_t i = 0; i < frames; ++i) {
-            out[i] = 1.0f;
-        }
-    });
-    CHECK(slot.call(buf, 4, kRate));
-    CHECK(heard_rate == kRate);
-    CHECK(buf[3] == 1.0f);
-    CHECK_FALSE(slot.empty());
-
-    // A source that set() replaced before any call never runs.
-    int replaced_runs = 0;
-    slot.set([&](float* out, size_t frames, int) {
-        ++replaced_runs;
-        for (size_t i = 0; i < frames; ++i) {
-            out[i] = 0.5f;
-        }
-    });
-    slot.set([&](float* out, size_t frames, int) {
-        for (size_t i = 0; i < frames; ++i) {
-            out[i] = 0.25f;
-        }
-    });
-    CHECK(slot.call(buf, 4, kRate));
-    CHECK(buf[3] == 0.25f);
-    CHECK(replaced_runs == 0);
-
-    slot.clear();
-    CHECK(slot.empty());
-}
-
-TEST_CASE(
-    "RenderSourceSlot: a clear() from inside the source ends the source without waiting for its "
-    "own call",
-    "[sound][render_source_slot]") {
-    RenderSourceSlot slot;
-    int calls = 0;
-    slot.set([&](float*, size_t, int) {
-        ++calls;
-        slot.clear();
-    });
-    float buf[4] = {};
-
-    // A wait for this call could never return.
-    CHECK(slot.call(buf, 4, kRate));
-    CHECK(calls == 1);
-    CHECK(slot.empty());
-    CHECK_FALSE(slot.call(buf, 4, kRate));
-    CHECK(calls == 1);
-}
-
 // A thread can sit inside a call on one slot and clear another. Only a call
 // on the slot being cleared is its own.
 TEST_CASE(

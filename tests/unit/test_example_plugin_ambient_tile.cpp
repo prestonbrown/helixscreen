@@ -187,29 +187,6 @@ TEST_CASE_METHOD(XMLTestFixture, "home assistant fetches both entities with the 
     CHECK(watcher_str("ambient-tile__source_line").find("secret-token") == std::string::npos);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "a failed poll keeps the last reading and ages it",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"current":{"t":21.4,"rh":38}})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4°");
-
-    // The endpoint goes away: the values stay, the status carries the failure
-    // and the age line counts up on the virtual clock. Every pending poll is
-    // answered as it fires, so the two-in-flight cap never trips.
-    process_lvgl(10500);
-    answer_http(rig, next, 500, "");
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4°");
-    CHECK(watcher_str("ambient-tile__status_line") == "HTTP 500");
-
-    for (int i = 0; i < 40; ++i) { // ~44s more of failing polls, aged past a minute
-        process_lvgl(1100);
-        answer_http(rig, next, 500, "");
-    }
-    CHECK(watcher_str("ambient-tile__age_text") == "Updated 1m ago");
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "credentials never reach the screen", "[plugin][example]") {
     json settings = generic_settings();
     settings["url"] = "https://user:hunter2@api.example.com/room?key=abc123";

@@ -3,7 +3,7 @@
 
 /**
  * @file test_ui_text.cpp
- * @brief Semantic text widgets: stroke and uppercase transform.
+ * @brief Semantic text widgets: the uppercase transform.
  */
 
 #include "../../include/ui_text.h"

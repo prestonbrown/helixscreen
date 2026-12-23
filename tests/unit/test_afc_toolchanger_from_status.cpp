@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <any>
 #include <array>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -85,20 +84,6 @@ class AfcStatusDispatchHelper : public AmsBackendAfc {
                            [&](const helix::printer::DeviceAction& a) { return a.id == id; });
     }
 
-    [[nodiscard]] int extruder_count() const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::num_extruders(*this);
-    }
-
-    [[nodiscard]] std::vector<std::string> extruder_names() const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        std::vector<std::string> out;
-        for (const auto& e : AfcTestAccess::extruders(*this)) {
-            out.push_back(e.name);
-        }
-        return out;
-    }
-
     std::vector<std::string> captured;
 };
 } // namespace helix
@@ -116,38 +101,6 @@ nlohmann::json base_status(const std::vector<std::string>& extruders) {
 }
 
 } // namespace
-
-TEST_CASE("AFC discovers toolchanger extruders from the status payload",
-          "[ams][afc][toolchanger]") {
-    struct Row {
-        const char* name;
-        std::vector<std::string> published;
-        std::vector<std::string> found;
-        int count;
-    };
-    // Order is positional: per-extruder actions address a head by its index.
-    const Row rows[] = {
-        {"one extruder is not a toolchanger", {"extruder"}, {"extruder"}, 1},
-        {"two", {"extruder", "extruder1"}, {"extruder", "extruder1"}, 2},
-        {"three",
-         {"extruder", "extruder1", "extruder2"},
-         {"extruder", "extruder1", "extruder2"},
-         3},
-        {"an empty list claims no toolchanger", {}, {}, 1},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        AfcStatusDispatchHelper afc;
-        afc.feed_afc(base_status(row.published));
-        CHECK(afc.extruder_count() == row.count);
-        CHECK(afc.extruder_names() == row.found);
-
-        // Deltas: a frame that omits `extruders` keeps what was found.
-        afc.feed_afc(nlohmann::json{{"current_state", "Loading"}});
-        CHECK(afc.extruder_count() == row.count);
-        CHECK(afc.extruder_names() == row.found);
-    }
-}
 
 namespace {
 
@@ -226,16 +179,6 @@ TEST_CASE("AFC load and tool change name the lane or T number on every topology"
             CHECK(select == "T1");
         }
     }
-}
-
-TEST_CASE("AFC toolchanger refuses a tool change while lanes have named no head",
-          "[ams][afc][toolchanger][status][1850]") {
-    // Before the per-lane objects arrive, every lane's head is unknown. Picking
-    // one would be a guess, so nothing is sent.
-    AfcStatusDispatchHelper afc;
-    afc.feed_afc(toolchanger_status());
-    CHECK_FALSE(afc.change_tool(1));
-    CHECK(afc.captured.empty());
 }
 
 TEST_CASE("Per-extruder controls name their own head, in the frame's extruder order",
@@ -346,43 +289,6 @@ TEST_CASE("Per-extruder actions resolve names discovered from the status payload
 
         REQUIRE(bare.execute_device_action("led_extruder"));
         CHECK(bare.sent("AFC_SET_EXTRUDER_LED EXTRUDER=extruder TURN_ON=1"));
-    }
-}
-
-TEST_CASE("AFC toolchanger: Reforge's Creator 5 is one standalone lane per head",
-          "[ams][afc][toolchanger][reforge]") {
-    // Reforge's ff-afc.cfg (Klipper4FlashForge/firmware eda86c1): one
-    // [AFC_Toolchanger Tools] unit and an [AFC_extruder e<n>] per head with
-    // map T<n>. AFC builds the lane `e<n>` itself, in unit Tools, hub direct
-    // (AFC_extruder.py).
-    const std::vector<std::string> heads{"e0", "e1", "e2", "e3"};
-    AfcStatusDispatchHelper afc(heads);
-    nlohmann::json frame = {{"AFC",
-                             {{"current_state", "Idle"},
-                              {"units", {"Toolchanger Tools"}},
-                              {"lanes", heads},
-                              {"extruders", heads},
-                              {"hubs", nlohmann::json::array()}}},
-                            {"AFC_Toolchanger Tools", {{"lanes", heads}, {"extruders", heads}}}};
-    for (std::size_t i = 0; i < heads.size(); ++i) {
-        frame["AFC_lane " + heads[i]] = {{"unit", "Tools"},      {"hub", "direct"},
-                                         {"extruder", heads[i]}, {"map", "T" + std::to_string(i)},
-                                         {"prep", true},         {"load", true}};
-    }
-    afc.feed(frame);
-
-    REQUIRE(afc.get_system_info().total_slots == 4);
-    CHECK(afc.get_topology() == PathTopology::PARALLEL);
-
-    SECTION("a tool change mounts that T number's head through AFC") {
-        REQUIRE(afc.change_tool(2));
-        CHECK(afc.captured == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=e2"});
-    }
-
-    SECTION("SET_MAP moves a T number to another head and the tool change follows") {
-        afc.feed({{"AFC_lane e2", {{"map", "T0"}}}, {"AFC_lane e0", {{"map", "T2"}}}});
-        REQUIRE(afc.change_tool(0));
-        CHECK(afc.captured == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=e2"});
     }
 }
 

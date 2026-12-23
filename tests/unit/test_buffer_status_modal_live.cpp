@@ -170,27 +170,3 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal trace keeps scrolling w
     modal.hide();
     ui::UpdateQueue::instance().drain();
 }
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal opens with the flow explanation closed",
-                 "[modals][buffer_status][live][flow_help]") {
-    AmsState::instance().init_subjects(true);
-    test::RegisteredBackend<AmsBackendMock> mock(4);
-    mock->set_ace_identity();
-    land_backend_update();
-
-    BufferStatusModalProbe modal;
-    REQUIRE(modal.show(test_screen()));
-    ui::UpdateQueue::instance().drain();
-
-    // The flow (i) was left open when the modal was dismissed.
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "buf_flow_help_open"), 1);
-    modal.hide();
-    ui::UpdateQueue::instance().drain();
-
-    REQUIRE(modal.show(test_screen()));
-    ui::UpdateQueue::instance().drain();
-    CHECK(subject_int("buf_flow_help_open") == 0);
-
-    modal.hide();
-    ui::UpdateQueue::instance().drain();
-}

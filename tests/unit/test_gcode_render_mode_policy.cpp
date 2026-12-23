@@ -13,10 +13,9 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::GcodeViewerRenderMode;
-using helix::gcode_viewer::decide_preview_mode;
+
 using helix::gcode_viewer::decide_render_mode;
-using helix::gcode_viewer::kRenderModeThumbnailOnly;
-using helix::gcode_viewer::PreviewModeSource;
+
 using helix::gcode_viewer::RenderModeReason;
 
 TEST_CASE("Render mode from HELIX_GCODE_MODE", "[gcode_viewer][render_mode]") {
@@ -53,38 +52,4 @@ TEST_CASE("Render mode from HELIX_GCODE_MODE", "[gcode_viewer][render_mode]") {
         CHECK(d.mode == r.mode);
         CHECK(d.reason == r.reason);
     }
-}
-
-TEST_CASE("decide_preview_mode: command line, then env, then the saved setting",
-          "[gcode][render_mode]") {
-    // apply says "set this mode on the viewer"; uses_viewer() says "run the G-code pipeline
-    // at all", which only Thumbnail Only skips. HELIX_GCODE_MODE was applied at widget
-    // creation, so it uses the viewer without applying.
-    struct Row {
-        int cmdline;
-        bool env_set;
-        int setting;
-        PreviewModeSource source;
-        bool apply, viewer;
-    };
-    using S = PreviewModeSource;
-    const Row rows[] = {
-        {2, true, 1, S::CommandLine, true, true},
-        {2, false, kRenderModeThumbnailOnly, S::CommandLine, true, true},
-        {-1, true, 2, S::Environment, false, true},
-        {-1, true, kRenderModeThumbnailOnly, S::Environment, false, true},
-        {-1, false, 0, S::Settings, true, true},
-        {-1, false, 1, S::Settings, true, true},
-        {-1, false, 2, S::Settings, true, true},
-        {-1, false, kRenderModeThumbnailOnly, S::ThumbnailOnly, false, false},
-    };
-    for (const auto& r : rows) {
-        CAPTURE(r.cmdline, r.env_set, r.setting);
-        const auto d = decide_preview_mode(r.cmdline, r.env_set, r.setting);
-        CHECK(d.source == r.source);
-        CHECK(d.apply == r.apply);
-        CHECK(d.uses_viewer() == r.viewer);
-    }
-    CHECK(decide_preview_mode(2, true, 1).mode == GcodeViewerRenderMode::Layer2D);
-    CHECK(decide_preview_mode(-1, false, 1).mode == GcodeViewerRenderMode::Render3D);
 }

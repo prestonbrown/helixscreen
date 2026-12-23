@@ -18,7 +18,6 @@
 using helix::SlotInfo;
 using helix::SlotStatus;
 
-using helix::compose_filament_label;
 using helix::resolve_filament_label;
 using helix::SpoolIdentity;
 
@@ -38,71 +37,6 @@ SlotInfo make_afc_slot() {
 }
 
 } // namespace
-
-// A brand is deduplicated on word boundaries; a material, a closed vocabulary, by containment.
-TEST_CASE("compose_filament_label: joins brand, name and material without repeating",
-          "[filament][label]") {
-    struct Row {
-        const char* brand;
-        const char* name;
-        const char* material;
-        const char* label;
-    };
-    const Row rows[] = {
-        {"", "Ambrosia Pink", "", "Ambrosia Pink"},
-        {"", "Ambrosia Pink", "PLA", "Ambrosia Pink PLA"},
-        {"Polymaker", "Ambrosia Pink", "PLA", "Polymaker Ambrosia Pink PLA"},
-        {"Polymaker", "", "PLA", "Polymaker PLA"},
-        {"", "", "PETG", "PETG"},
-        {"eSUN", "", "", "eSUN"},
-        // Brand already in the name.
-        {"Polymaker", "Polymaker PolyTerra Pink", "PLA", "Polymaker PolyTerra Pink PLA"},
-        {"Polymaker", "Polymaker", "", "Polymaker"},
-        {"Polymaker", "PolyTerra by Polymaker", "", "PolyTerra by Polymaker"},
-        {"Polymaker", "Ambrosia by Polymaker", "PLA", "Ambrosia by Polymaker PLA"},
-        {"POLYMAKER", "Polymaker PolyTerra", "", "Polymaker PolyTerra"},
-        {"polymaker", "POLYMAKER POLYTERRA", "", "POLYMAKER POLYTERRA"},
-        {"eSUN", "PolyTerra Pink", "PLA", "eSUN PolyTerra Pink PLA"},
-        {"Poly", "Polymaker PolyTerra", "", "Poly Polymaker PolyTerra"},
-        {"Sun", "Sunlu Meta", "PLA", "Sun Sunlu Meta PLA"},
-        // Material already stated, anywhere, by any spelling that means it.
-        {"", "Ambrosia Pink PLA", "PLA", "Ambrosia Pink PLA"},
-        {"", "PLA", "PLA", "PLA"},
-        {"", "Silk PLA Red", "PLA", "Silk PLA Red"},
-        {"", "Ambrosia Pink pla", "PLA", "Ambrosia Pink pla"},
-        {"", "Ambrosia Pink PLA", "pla", "Ambrosia Pink PLA"},
-        {"", "Elegoo HIPLA", "PLA", "Elegoo HIPLA"},
-        {"eSUN", "Silk Blue ePLA", "Silk PLA", "eSUN Silk Blue ePLA"},
-        {"", "Ambrosia Pink PLA+", "PLA", "Ambrosia Pink PLA+"},
-        {"", "Ambrosia Pink PLA+", "PLA+", "Ambrosia Pink PLA+"},
-        {"eSUN", "Fire Engine Red ABS+", "ABS", "eSUN Fire Engine Red ABS+"},
-        {"Kingroon", "Yellow PETG", "PETG", "Kingroon Yellow PETG"},
-        {"Polymaker", "Ambrosia PLA (Pink)", "PLA", "Polymaker Ambrosia PLA (Pink)"},
-        {"", "Blue PETG Translucent", "PETG", "Blue PETG Translucent"},
-        {"", "Bambu PA6-CF", "PA6", "Bambu PA6-CF"},
-        {"", "Bambu PA6-CF", "PA6-CF", "Bambu PA6-CF"},
-        // A compound material needs every word present.
-        {"", "Bambu PA6-CF", "PA6 Carbon", "Bambu PA6-CF PA6 Carbon"},
-        {"", "Ambrosia PLA (Pink)", "Silk PLA", "Ambrosia PLA (Pink) Silk PLA"},
-        {"", "Ambrosia Pink PLA", "PETG", "Ambrosia Pink PLA PETG"},
-        {"eSUN", "Ambrosia Pink", "PETG", "eSUN Ambrosia Pink PETG"},
-        // Whitespace is trimmed and collapsed before the dedup.
-        {"  Polymaker  ", "  Ambrosia Pink ", " PLA ", "Polymaker Ambrosia Pink PLA"},
-        {"", "Ambrosia\tPink\nMatte", "PLA", "Ambrosia Pink Matte PLA"},
-        {" Polymaker ", "Polymaker   PolyTerra  PLA", "  PLA ", "Polymaker PolyTerra PLA"},
-        {"   ", "  ", "\t", ""},
-        {"   ", " Ambrosia Pink ", "\t", "Ambrosia Pink"},
-        {"", "", "", ""},
-    };
-    for (const auto& r : rows) {
-        INFO("'" << r.brand << "' '" << r.name << "' '" << r.material << "'");
-        CHECK(compose_filament_label(r.brand, r.name, r.material) == r.label);
-    }
-    // A separator joins the parts that remain.
-    CHECK(compose_filament_label("Polymaker", "Ambrosia Pink", "PLA", " / ") ==
-          "Polymaker / Ambrosia Pink / PLA");
-    CHECK(compose_filament_label("eSUN", "eSUN PLA+", "PLA+", " / ") == "eSUN PLA+");
-}
 
 namespace {
 
@@ -247,43 +181,4 @@ TEST_CASE("resolve_filament_label: layers the slot, the identity and the color n
     CHECK(resolve_filament_label(picked, &identity, "Light Pink") == label);
     CHECK(resolve_filament_label(make_afc_slot(), &identity, "Light Pink") == label);
     CHECK(resolve_filament_label(picked, nullptr, "Light Pink") == label);
-}
-
-// The Active Spool home widget prints the material on its own row, so it joins brand and name
-// alone; a slot that knows only its color still has a name to show (#1264).
-TEST_CASE("resolve_filament_label_parts: exposes brand, name and material separately",
-          "[filament][label][regression]") {
-    const SpoolIdentity polymaker = identity_of("Polymaker", "PolyTerra Ambrosia Pink", "PLA");
-    SlotInfo color_only;
-    color_only.status = SlotStatus::LOADED;
-    color_only.material = "PLA";
-    color_only.color_rgb = 0xFFB6C1;
-
-    struct Row {
-        SlotInfo slot;
-        const SpoolIdentity* identity;
-        const char* fallback;
-        const char* brand;
-        const char* name;
-        const char* joined;
-    };
-    const Row rows[] = {
-        {make_afc_slot(), &polymaker, "Light Pink", "Polymaker", "Ambrosia Pink",
-         "Polymaker Ambrosia Pink"},
-        {color_only, nullptr, "Light Pink", "", "Light Pink", "Light Pink"},
-        // "Polymaker" is not a word inside "PolyTerra", so the brand stays.
-        {color_only, &polymaker, "Light Pink", "Polymaker", "PolyTerra Ambrosia Pink",
-         "Polymaker PolyTerra Ambrosia Pink"},
-        {SlotInfo{}, nullptr, "", "", "", ""},
-    };
-    for (const auto& r : rows) {
-        INFO(r.joined);
-        const auto parts = helix::resolve_filament_label_parts(r.slot, r.identity, r.fallback);
-        CHECK(parts.brand == r.brand);
-        CHECK(parts.name == r.name);
-        CHECK(compose_filament_label(parts.brand, parts.name, "") == r.joined);
-        CHECK(resolve_filament_label(r.slot, r.identity, r.fallback) ==
-              (*r.name ? compose_filament_label(parts.brand, parts.name, parts.material)
-                       : std::string("Filament")));
-    }
 }

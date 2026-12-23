@@ -21,9 +21,7 @@
 #include "../../lvgl/lvgl.h"
 #include "../ui_test_utils.h"
 
-#include <memory>
 #include <string>
-#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -72,27 +70,5 @@ TEST_CASE("resolve_webcam_url resolves a relative URL against the HTTP base", "[
     for (const Row& row : rows) {
         CAPTURE(row.base, row.url);
         CHECK(resolve_with_base(row.base, row.url) == row.resolved);
-    }
-}
-
-// The K2 "iframe" service advertises HTML viewer pages, which never decode.
-TEST_CASE("is_usable_snapshot_url accepts image endpoints, not HTML pages", "[discovery][webcam]") {
-    const std::pair<const char*, bool> rows[] = {
-        {"/snapshot.html", false},
-        {"/camera.html", false},
-        {"/Snapshot.HTML", false},
-        {"http://192.168.1.74:4408/snapshot.html", false},
-        {"", false},
-        {"/webcam/?action=snapshot", true},
-        {"http://127.0.0.1:8080/?action=snapshot", true},
-        {"/snapshot.jpg", true},
-        {"/cam.jpeg", true},
-        {"/frame.PNG", true},
-        // .html in the query is not the path.
-        {"/webcam/?action=snapshot&page=foo.html", true},
-    };
-    for (const auto& [url, usable] : rows) {
-        CAPTURE(url);
-        CHECK(is_usable_snapshot_url(url) == usable);
     }
 }

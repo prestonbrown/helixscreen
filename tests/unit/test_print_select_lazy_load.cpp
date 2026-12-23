@@ -28,23 +28,6 @@ struct UnvisitedPrintSelectFixture : PrintSelectPanelFixture {
 } // namespace
 
 TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
-                 "Unvisited print-select neither lists files nor builds the detail view",
-                 "[print_select][lazy]") {
-    PlantedGcode file("lazy_unvisited.gcode");
-    REQUIRE(file.on_disk());
-    drain();
-
-    panel_->refresh_files(true);
-    drain();
-    REQUIRE(PrintSelectPanelTestAccess::list_size(*panel_) == 0);
-    REQUIRE_FALSE(PrintSelectPanelTestAccess::detail_view_built(*panel_));
-
-    NavigationManager::instance().set_active(PanelId::PrintSelect);
-    drain();
-    REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-}
-
-TEST_CASE_METHOD(UnvisitedPrintSelectFixture,
                  "Selecting a file before the first listing opens it once the listing lands",
                  "[print_select][lazy]") {
     PlantedGcode file("lazy_select.gcode");

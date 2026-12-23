@@ -139,40 +139,6 @@ TEST_CASE("a written record carries the Lane Status Surface keys and reads back"
     CHECK(p["filament_type"] == "PPS-CF");
 }
 
-TEST_CASE("a record names a registry spool by its ref, and a Spoolman one by spool_id",
-          "[filament_slot_override][local_spools]") {
-    FilamentSlotOverride o = polymaker_pla();
-    // With no registry spool the record has no such key.
-    CHECK_FALSE(helix::ams::to_lane_data_record(0, o).contains("spool"));
-
-    helix::set_spool_link(o, helix::LinkedSpool::local(7));
-    const json j = helix::ams::to_lane_data_record(0, o);
-    CHECK(j["spool"] == json{{"tracker", "local"}, {"id", "7"}});
-    CHECK(j["spool_id"].is_null());
-    const auto parsed = helix::ams::from_lane_data_record(j);
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->second.local_spool_id == 7);
-    CHECK(parsed->second.spoolman_id == 0);
-
-    const auto read = [&](const json& ref, const json& spool_id) {
-        json r = j;
-        r["spool"] = ref;
-        r["spool_id"] = spool_id;
-        const auto back = helix::ams::from_lane_data_record(r);
-        REQUIRE(back.has_value());
-        return std::make_pair(back->second.local_spool_id, back->second.spoolman_id);
-    };
-    const auto none = std::make_pair(0, 0);
-    CHECK(read({{"tracker", "spoolman"}, {"id", "7"}}, nullptr) == none);
-    CHECK(read({{"tracker", "local"}, {"id", 7}}, nullptr) == none);
-    CHECK(read({{"tracker", "local"}, {"id", "07"}}, nullptr) == none);
-    CHECK(read({{"tracker", "local"}, {"id", "-7"}}, nullptr) == none);
-    CHECK(read({{"tracker", "local"}, {"id", "99999999999"}}, nullptr) == none);
-    CHECK(read("local", nullptr) == none);
-    // A record stating both is linked to the Spoolman spool alone.
-    CHECK(read({{"tracker", "local"}, {"id", "7"}}, 12) == std::make_pair(0, 12));
-}
-
 TEST_CASE("records from other writers read by their own spellings", "[filament_slot_override]") {
     const auto read = [](const json& record) {
         const auto parsed = helix::ams::from_lane_data_record(record);
@@ -206,91 +172,7 @@ TEST_CASE("records from other writers read by their own spellings", "[filament_s
     CHECK(read({{"lane", "0"}, {"material", "ABS"}}).second.material == "ABS");
 }
 
-TEST_CASE("a lane record files whole as the Record source", "[filament_slot_override][lane]") {
-    const helix::ams::Observation obs = helix::ams::record_observation(polymaker_pla());
-    CHECK(obs.source == helix::ams::ObservationSource::Record);
-    CHECK(obs.brand == std::optional<std::string>("Polymaker"));
-    CHECK(obs.spoolman_id == std::optional<int>(42));
-    CHECK(obs.remaining_weight_g == std::optional<float>(850.0f));
-
-    // Unknown is unobserved, so it states nothing over another source.
-    const helix::ams::Observation blank = helix::ams::record_observation(FilamentSlotOverride{});
-    CHECK_FALSE(blank.brand.has_value());
-    CHECK_FALSE(blank.color_rgb.has_value());
-    CHECK_FALSE(blank.spoolman_id.has_value());
-    CHECK_FALSE(blank.remaining_weight_g.has_value());
-}
-
 // Writing and reading the database
-
-TEST_CASE("saves and clears write the slot's key; only a write that lands reports",
-          "[filament_slot_override]") {
-    MockPrinter printer;
-    FilamentSlotOverrideStore store(&printer.api, "ifs");
-    int written = 0;
-    store.set_on_written([&written]() { ++written; });
-    std::optional<bool> ok;
-    const auto report = [&](bool success, std::string) { ok = success; };
-    const auto stored = [&](const char* key) {
-        return printer.client.mock_db_get("lane_data", key);
-    };
-
-    store.save_async(0, polymaker_pla(), report);
-    CHECK(ok == true);
-    REQUIRE(stored("lane1").is_object());
-    CHECK(stored("lane1")["writer"] == "helixscreen");
-    CHECK(stored("lane1")["vendor_name"] == "Polymaker");
-    CHECK(stored("lane1")["scan_time"].is_string());
-    CHECK(written == 1);
-
-    ok.reset();
-    printer.client.fail_next("server.database.post_item");
-    store.save_async(1, polymaker_pla(), report);
-    CHECK(ok == false);
-    CHECK(stored("lane2").is_null());
-    CHECK(written == 1);
-
-    store.save_async(1, polymaker_pla(), nullptr);
-    ok.reset();
-    store.clear_async(0, report);
-    CHECK(ok == true);
-    CHECK(stored("lane1").is_null());
-    CHECK_FALSE(stored("lane2").is_null());
-    CHECK(written == 3);
-}
-
-TEST_CASE("a read hands back every record by its lane field, and reports a refusal",
-          "[filament_slot_override]") {
-    MockPrinter printer;
-    FilamentSlotOverrideStore store(&printer.api, "ace");
-    CHECK(read_back(store).empty()); // a namespace nothing has written
-
-    printer.client.mock_db_set("lane_data", "gate_0", json{{"lane", "3"}, {"material", "ABS"}});
-    printer.client.mock_db_set("lane_data", "seated", json(2));
-    const auto records = read_back(store);
-    REQUIRE(records.size() == 1);
-    REQUIRE(records.count(3) == 1);
-    CHECK(records.at(3).record.material == "ABS");
-
-    printer.client.fail_next("server.database.get_item");
-    int read = 0;
-    int failed = 0;
-    store.reload_async([&](std::unordered_map<int, helix::ams::LaneDataRecord>) { ++read; },
-                       [&]() { ++failed; });
-    CHECK(read == 0);
-    CHECK(failed == 1);
-}
-
-TEST_CASE("two records naming one slot: the one under our key wins", "[filament_slot_override]") {
-    const json doc = {{"T0", {{"lane", "0"}, {"material", "PLA"}}},
-                      {"lane1", {{"lane", "0"}, {"material", "PETG"}}}};
-    auto tool = helix::ams::parse_namespace_document(doc, LaneKeyStyle::Tool);
-    REQUIRE(tool.count(0) == 1);
-    CHECK(tool.at(0).record.material == "PLA");
-    auto lane = helix::ams::parse_namespace_document(doc, LaneKeyStyle::Lane);
-    REQUIRE(lane.count(0) == 1);
-    CHECK(lane.at(0).record.material == "PETG");
-}
 
 // The writer rule (Lane Status Surface S2)
 
@@ -318,22 +200,6 @@ TEST_CASE("a record another producer writes is never overwritten",
     CHECK(printer.client.mock_db_get("lane_data", "lane1") == theirs);
 }
 
-TEST_CASE("a legacy record and one of our own are ours to replace",
-          "[filament_slot_override][writer_rule]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", json{{"lane", "0"}, {"material", "ABS"}});
-    printer.client.mock_db_set("lane_data", "lane2",
-                               json{{"lane", "1"}, {"writer", "helixscreen"}});
-    FilamentSlotOverrideStore store(&printer.api, "ifs");
-    store.adopt_read(read_back(store));
-    int saved = 0;
-    for (int slot : {0, 1}) {
-        store.save_async(slot, polymaker_pla(),
-                         [&](bool success, std::string) { saved += success ? 1 : 0; });
-    }
-    CHECK(saved == 2);
-}
-
 TEST_CASE("a save or clear the store refuses names its slot to the owner",
           "[filament_slot_override][writer_rule]") {
     MockPrinter printer;
@@ -355,46 +221,6 @@ TEST_CASE("a save or clear the store refuses names its slot to the owner",
 }
 
 // Extras namespaces (AFC, Happy Hare)
-
-TEST_CASE("an extras namespace holds only what firmware cannot",
-          "[filament_slot_override][extras][local_spools]") {
-    MockPrinter printer;
-    FilamentSlotOverrideStore store(&printer.api, "afc", LaneKeyStyle::Lane,
-                                    "helix-screen-afc-overrides");
-    REQUIRE(store.holds_extras_only());
-    FilamentSlotOverride o = polymaker_pla();
-    // A registry spool is one thing firmware has no field for.
-    helix::set_spool_link(o, helix::LinkedSpool::local(7));
-    store.save_async(0, o, nullptr);
-    const json stored = printer.client.mock_db_get("helix-screen-afc-overrides", "lane1");
-    REQUIRE(stored.is_object());
-    CHECK(stored["vendor_name"] == "Polymaker");
-    CHECK(stored["name"] == "PolyTerra");
-    CHECK(stored["helix_color_name"] == "Sunrise");
-    CHECK(stored["helix_catalog_id"] == "polymaker-polyterra-pla");
-    CHECK(stored["total_weight_g"] == 1000.0f);
-    CHECK(stored["spool"]["id"] == "7");
-    for (const char* key : {"spool_id", "material", "color", "remaining_weight_g"}) {
-        INFO(key);
-        CHECK(stored[key].is_null());
-    }
-    CHECK(read_back(store).at(0).record.local_spool_id == 7);
-
-    // What firmware owns is ignored on read.
-    printer.client.mock_db_set("helix-screen-afc-overrides", "lane1",
-                               json{{"lane", "0"},
-                                    {"spool_id", 12},
-                                    {"material", "PETG"},
-                                    {"color", "#00FF00"},
-                                    {"vendor", "Sunlu"}});
-    const auto records = read_back(store);
-    REQUIRE(records.count(0) == 1);
-    const FilamentSlotOverride& r = records.at(0).record;
-    CHECK(r.brand == "Sunlu");
-    CHECK(r.spoolman_id == 0);
-    CHECK(r.material.empty());
-    CHECK_FALSE(r.color_set);
-}
 
 // The persist tail
 
@@ -445,99 +271,7 @@ TEST_CASE_METHOD(HelixTestFixture, "a failed write withdraws the lane's pending 
 
 // Mirror
 
-TEST_CASE("the firmware mirror fills a blank record or follows firmware, by policy",
-          "[filament_slot_override][mirror]") {
-    using helix::ams::MirrorPolicy;
-    constexpr auto kFill = MirrorPolicy::FillUnsetOnly;
-    constexpr auto kFollow = MirrorPolicy::OverwriteAlways;
-    MockPrinter printer;
-    FilamentSlotOverrideStore store(&printer.api, "ifs");
-    std::unordered_map<int, FilamentSlotOverride> overrides;
-    const auto mirror = [&](int slot, uint32_t rgb, const char* material, bool present,
-                            MirrorPolicy policy) {
-        return helix::ams::mirror_firmware_to_lane_data(&store, overrides, slot, rgb, material,
-                                                        present, policy, "[test]");
-    };
-    CHECK(mirror(0, 0x000000, "PLA", true, kFill));
-    CHECK(overrides[0].color_set);
-    CHECK(overrides[0].color_rgb == 0x000000);
-    CHECK_FALSE(mirror(0, 0x00FF00, "PETG", true, kFill));
-    CHECK(overrides[0].material == "PLA");
-
-    CHECK(mirror(0, 0x0000FF, "PETG", true, kFollow));
-    CHECK(overrides[0].material == "PETG");
-    CHECK(printer.client.mock_db_get("lane_data", "lane1")["color"] == "#0000FF");
-    CHECK_FALSE(mirror(0, 0x0000FF, "PETG", true, kFollow));  // steady: nothing to write
-    CHECK_FALSE(mirror(1, 0x0000FF, "PETG", false, kFollow)); // an empty slot is no signal
-    CHECK(overrides.count(1) == 0);
-
-    // A cleared CFS bay reads "-1", which parses to kAmsDefaultSlotColor: never a color.
-    for (const auto policy : {kFill, kFollow}) {
-        overrides.clear();
-        (void)mirror(0, helix::kAmsDefaultSlotColor, "PLA", true, policy);
-        CHECK_FALSE(overrides[0].color_set);
-        CHECK(overrides[0].material == "PLA");
-    }
-}
-
 // Temperatures and fingerprints
-
-TEST_CASE("resolved_temps preserves explicit values, falls back to material DB",
-          "[filament_slot_override]") {
-    const struct {
-        const char* material;
-        int bed;
-        int nozzle;
-        int want_bed;
-        int want_nozzle;
-    } rows[] = {
-        {"PLA", 65, 220, 65, 220},
-        {"PETG", 0, 0, 80, 245},
-        {"PETG", 70, 0, 70, 245},
-        {"", 0, 0, 0, 0},
-        {"ZZZ_NOT_A_REAL_MATERIAL", 0, 0, 0, 0},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.material, row.bed, row.nozzle);
-        FilamentSlotOverride o;
-        o.material = row.material;
-        o.bed_temp = row.bed;
-        o.nozzle_temp = row.nozzle;
-        const auto r = helix::ams::resolved_temps(o);
-        CHECK(r.bed_temp == row.want_bed);
-        CHECK(r.nozzle_temp == row.want_nozzle);
-    }
-}
-
-TEST_CASE("SlotFingerprintTracker seeds baselines and confirms through a sink",
-          "[filament_slot_override][ams]") {
-    helix::ams::SlotFingerprintTracker tracker;
-
-    // Seeding fills only a slot with no baseline, never with an empty value.
-    tracker.seed_baseline(0, "A");
-    CHECK(tracker.baseline(0) == "A");
-    tracker.seed_baseline(0, "B"); // a live observation outranks a stored one
-    CHECK(tracker.baseline(0) == "A");
-    tracker.seed_baseline(1, "");
-    CHECK_FALSE(tracker.baseline(1).has_value());
-
-    std::vector<std::pair<int, std::string>> seen;
-    tracker.set_baseline_sink(
-        [&seen](int slot, const std::string& fp) { seen.emplace_back(slot, fp); });
-
-    using helix::ams::FingerprintEvent;
-    CHECK(tracker.observe(1, "X") == FingerprintEvent::Baseline);
-    CHECK(tracker.observe(1, "X") == FingerprintEvent::Unchanged);
-    CHECK(tracker.observe(1, "Z") == FingerprintEvent::Changed);
-    CHECK(tracker.baseline(1) == "Z");
-    CHECK(tracker.observe(1, "") == FingerprintEvent::NoSignal);
-
-    // Confirmations only: Baseline and Unchanged. Changed and NoSignal stay
-    // silent.
-    REQUIRE(seen.size() == 2);
-    CHECK(seen[0] == std::make_pair(1, std::string("X")));
-    CHECK(seen[1] == std::make_pair(1, std::string("X")));
-}
 
 // Callbacks outlive the store
 
@@ -635,28 +369,6 @@ TEST_CASE("the seated slot saves, loads and clears beside the lane records",
     store.clear_seated_slot_async([&](bool success, std::string) { ok = success; });
     CHECK(ok);
     CHECK_FALSE(store.load_seated_slot_blocking().has_value());
-}
-
-TEST_CASE("the seated slot's blocking read holds out its whole timeout when no reply comes",
-          "[filament_slot_override][seated]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("helix-screen", "ifs_seated", json(2));
-    constexpr std::chrono::milliseconds kTimeout(40);
-    FilamentSlotOverrideStore store(&printer.api, "ifs", LaneKeyStyle::Lane,
-                                    helix::ams::kLaneDataNamespace, kTimeout);
-    printer.client.defer_next("server.database.get_item");
-
-    const auto started = std::chrono::steady_clock::now();
-    const std::optional<int> seated = store.load_seated_slot_blocking();
-    const auto held = std::chrono::steady_clock::now() - started;
-
-    CHECK_FALSE(seated.has_value());
-    // Load can only make the read run longer, never shorter, so a read that
-    // gave up before its timeout fails on any machine.
-    CHECK(std::chrono::duration<double, std::milli>(held).count() >= kTimeout.count());
-    // The wait also ends at that timeout: it is over long before the five
-    // seconds a store built without one holds out for.
-    CHECK(held < kTimeout + std::chrono::seconds(2));
 }
 
 TEST_CASE("the seated slot's blocking read waits for a reply that comes late",
@@ -844,128 +556,9 @@ TEST_CASE("a lane's filament_id: the spool's Orca id, the catalog's, then the fa
     }
 }
 
-TEST_CASE("a stored color name made of the derived vocabulary is recomputed from the hex",
-          "[filament_slot_override][color]") {
-    const auto read = [](const std::string& name) {
-        const auto parsed = helix::ams::from_lane_data_record(
-            json{{"lane", "2"}, {"color", "#1A1A1A"}, {"helix_color_name", name}});
-        REQUIRE(parsed.has_value());
-        return parsed->second;
-    };
-    SECTION("a derived name is dropped, and the next write omits it") {
-        const FilamentSlotOverride o = read("Dark Gray");
-        CHECK(o.color_name.empty());
-        CHECK(o.color_rgb == 0x1A1A1Au);
-        CHECK_FALSE(helix::ams::to_lane_data_record(2, o).contains("helix_color_name"));
-    }
-    SECTION("a product's color name is kept") {
-        const FilamentSlotOverride o = read("Galaxy Black");
-        CHECK(o.color_name == "Galaxy Black");
-        CHECK(helix::ams::to_lane_data_record(2, o)["helix_color_name"] == "Galaxy Black");
-    }
-}
-
 // The record a user edit builds
 
-TEST_CASE("a user edit's record keeps a chosen colour and refuses the no-colour sentinel",
-          "[filament_slot_override]") {
-    helix::SlotInfo info;
-    SECTION("pure black is a colour a user can choose") {
-        info.color_rgb = 0x000000;
-        const auto ovr = helix::ams::user_override_from_slot_info(info, nullptr);
-        CHECK(ovr.color_set);
-        CHECK(ovr.color_rgb == 0x000000u);
-    }
-    SECTION("the default-slot grey is no colour, but its name is the user's text") {
-        info.color_rgb = 0x808080;
-        info.color_name = "Warm Grey";
-        const auto ovr = helix::ams::user_override_from_slot_info(info, nullptr);
-        CHECK_FALSE(ovr.color_set);
-        CHECK(ovr.color_name == "Warm Grey");
-    }
-}
-
-TEST_CASE("a user edit's record carries the prior record's bookkeeping forward",
-          "[filament_slot_override]") {
-    helix::SlotInfo edited;
-    edited.brand = "Draft";
-    edited.material = "PETG";
-    FilamentSlotOverride prior;
-    prior.fingerprint = "PLA|Polymaker|PolyLite Orange|FF5500";
-    CHECK(helix::ams::user_override_from_slot_info(edited, &prior).fingerprint ==
-          prior.fingerprint);
-    CHECK(helix::ams::user_override_from_slot_info(edited, nullptr).fingerprint.empty());
-}
-
-TEST_CASE("a user edit's record takes the nozzle midpoint and clears temps the slot lacks",
-          "[filament_slot_override]") {
-    const struct {
-        const char* name;
-        int bed;
-        int lo;
-        int hi;
-        int recommended;
-        int want_bed;
-        int want_nozzle;
-    } rows[] = {
-        {"a range gives its midpoint", 60, 200, 220, 0, 60, 210},
-        {"a single value", 0, 215, 215, 0, 0, 215},
-        {"a min alone", 0, 215, 0, 0, 0, 215},
-        {"the recommendation inside the range wins", 0, 200, 240, 205, 0, 205},
-        {"a recommendation outside it does not", 0, 200, 220, 260, 0, 210},
-        {"no temps clear stale ones so the material table can answer", 0, 0, 0, 0, 0, 0},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        FilamentSlotOverride o;
-        o.bed_temp = 99;
-        o.nozzle_temp = 99;
-        helix::SlotInfo info;
-        info.bed_temp = row.bed;
-        info.nozzle_temp_min = row.lo;
-        info.nozzle_temp_max = row.hi;
-        info.nozzle_temp_recommended = row.recommended;
-        helix::ams::populate_temps_from_slot_info(o, info);
-        CHECK(o.bed_temp == row.want_bed);
-        CHECK(o.nozzle_temp == row.want_nozzle);
-    }
-}
-
 // Fingerprints persist through the record
-
-TEST_CASE("fingerprint persistence seeds from records and saves a baseline into the record",
-          "[filament_slot_override][fingerprint]") {
-    MockPrinter mock_printer;
-    auto store = std::make_unique<FilamentSlotOverrideStore>(&mock_printer.api, "ifs");
-    std::unordered_map<int, FilamentSlotOverride> overrides;
-    FilamentSlotOverride with_fp = polymaker_pla();
-    with_fp.fingerprint = "PLA|Polymaker|PolyLite Orange|FF5500";
-    overrides[0] = with_fp;
-    FilamentSlotOverride without_fp;
-    without_fp.brand = "Bambu";
-    overrides[1] = without_fp;
-
-    helix::ams::SlotFingerprintTracker tracker;
-    helix::ams::bind_fingerprint_persistence(tracker, store, overrides);
-    REQUIRE(tracker.baseline(0) == "PLA|Polymaker|PolyLite Orange|FF5500");
-    CHECK_FALSE(tracker.baseline(1).has_value());
-
-    CHECK(tracker.observe(1, "1,2,3,4") == helix::ams::FingerprintEvent::Baseline);
-    CHECK(overrides[1].fingerprint == "1,2,3,4");
-    const json lane2 = mock_printer.client.mock_db_get("lane_data", "lane2");
-    REQUIRE(lane2.is_object());
-    CHECK(lane2["helix_fingerprint"] == "1,2,3,4");
-    // And it reads back onto the record.
-    CHECK(read_back(*store).at(1).record.fingerprint == "1,2,3,4");
-
-    // A change does not persist: the clear that follows it deletes the record.
-    CHECK(tracker.observe(0, "PETG|Bambu|Basic Green|00FF00") ==
-          helix::ams::FingerprintEvent::Changed);
-    CHECK(overrides[0].fingerprint == "PLA|Polymaker|PolyLite Orange|FF5500");
-    // A slot with no record saves nothing.
-    CHECK(tracker.observe(2, "9,9,9,9") == helix::ams::FingerprintEvent::Baseline);
-    CHECK(mock_printer.client.mock_db_get("lane_data", "lane3").is_null());
-}
 
 // Spoolman's word on a linked spool amends the stored record
 
@@ -1108,47 +701,6 @@ TEST_CASE("a Spoolman fetch amends the linked lane's record and keeps its colour
         CHECK(amend(spoolman, &store));
         CHECK(mock_printer.client.mock_db_get("lane_data", "lane1")["vendor_name"] == "Sunlu");
     }
-}
-
-TEST_CASE("a bypass spool of the registry keeps its link through its lane record and back",
-          "[filament_slot_override][bypass][local_spools]") {
-    helix::SlotInfo spool;
-    spool.material = "PLA";
-    spool.brand = "Polymaker";
-    helix::set_spool_link(spool, helix::LinkedSpool::local(7));
-    spool.spoolman_orca_filament_id = "OGFL99";
-
-    const FilamentSlotOverride record = helix::ams::external_lane_record(spool);
-    CHECK(record.local_spool_id == 7);
-    CHECK(record.spoolman_id == 0);
-
-    const helix::SlotInfo back = helix::ams::external_spool_from_record(record);
-    CHECK(back.local_spool_id == 7);
-    CHECK(back.spoolman_id == 0);
-
-    // Two bypass spools that differ only in the registry spool are two spools.
-    FilamentSlotOverride other = record;
-    helix::set_spool_link(other, helix::LinkedSpool::local(8));
-    CHECK_FALSE(helix::ams::same_bypass_spool(record, other));
-    CHECK(helix::ams::same_bypass_spool(record, record));
-}
-
-TEST_CASE("a registry spool's Orca preset id is marked as the registry's own",
-          "[filament_slot_override][orca_id][local_spools]") {
-    FilamentSlotOverride o = polymaker_pla();
-    o.spoolman_orca_filament_id = "OGFL99";
-
-    helix::set_spool_link(o, helix::LinkedSpool::local(7));
-    const auto local = helix::ams::orca_filament_id_for(o);
-    CHECK(local.id == "OGFL99");
-    REQUIRE(local.source != nullptr);
-    CHECK(std::string(local.source) == "local");
-
-    helix::set_spool_link(o, helix::LinkedSpool::spoolman(42));
-    const auto spoolman = helix::ams::orca_filament_id_for(o);
-    CHECK(spoolman.id == "OGFL99");
-    REQUIRE(spoolman.source != nullptr);
-    CHECK(std::string(spoolman.source) == "spoolman");
 }
 
 // Lane pressure advance

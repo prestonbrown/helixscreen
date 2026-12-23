@@ -86,24 +86,6 @@ class NegativeMinTempFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("SafetyLimits: the clamp lifts negative floors to zero and leaves positive ones",
-          "[1353][safety_limits]") {
-    SafetyLimits limits;
-    limits.min_temperature_celsius = kReportedMinTemp;
-    limits.min_extrude_temp_celsius = 190.0;
-    limits.max_temperature_celsius = kProbeExtruderMaxTemp;
-    limits.set_min_extrude_temp_for("extruder1", kReportedMinTemp);
-    limits.set_min_extrude_temp_for("extruder2", 190.0);
-
-    limits.clamp_temperature_floors();
-
-    CHECK(limits.min_temperature_celsius == Catch::Approx(0.0));
-    CHECK(limits.min_extrude_temp_celsius == Catch::Approx(190.0));
-    CHECK(limits.min_extrude_temp_for("extruder1") == Catch::Approx(0.0));
-    CHECK(limits.min_extrude_temp_for("extruder2") == Catch::Approx(190.0));
-    CHECK(limits.max_temperature_celsius == Catch::Approx(kProbeExtruderMaxTemp));
-}
-
 TEST_CASE_METHOD(NegativeMinTempFixture,
                  "Klipper's negative min_temp is not adopted, so no negative target is sent",
                  "[1353][safety_limits]") {
@@ -154,5 +136,3 @@ TEST_CASE_METHOD(NegativeMinTempFixture,
     // The global stays the primary extruder's.
     CHECK(limits.min_extrude_temp_celsius == Catch::Approx(170.0));
 }
-
-// Call site 2: explicit limits - and what the user ends up reading

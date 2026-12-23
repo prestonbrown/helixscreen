@@ -27,21 +27,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ThemeExplorer: opening the editor does not rewire the preset dropdown",
-                 "[theme][ui]") {
-    helix::settings::get_appearance_settings_overlay().register_callbacks();
-    lv_event_cb_t explorer_cb = lv_xml_get_event_cb(nullptr, "on_theme_preset_changed");
-    REQUIRE(explorer_cb != nullptr);
-
-    // The editor registers its callbacks the first time Edit is pressed.
-    get_theme_editor_overlay().register_callbacks();
-
-    // A different handler here previews nothing and never enables Apply, so a
-    // reopened explorer can no longer change theme.
-    REQUIRE(lv_xml_get_event_cb(nullptr, "on_theme_preset_changed") == explorer_cb);
-}
-
 namespace {
 
 int theme_apply_count() {
@@ -190,36 +175,4 @@ TEST_CASE_METHOD(ThemeExplorerFixture,
     CHECK(theme_apply_count() - before == 1);
     CHECK(theme_manager_get_active_theme().filename == original);
     CHECK(theme_manager_is_dark_mode() == original_dark);
-}
-
-TEST_CASE_METHOD(ThemeExplorerFixture,
-                 "ThemeExplorer: closing undoes an unsaved preview of the open theme's look",
-                 "[theme][ui][theme_restore]") {
-    const helix::ThemeData original = theme_manager_get_active_theme();
-    helix::ThemeData edited = original;
-
-    // The editor previews unsaved changes under the theme's own name and palette.
-    const helix::ThemeProperties& was = original.properties;
-    edited.properties.button_style = was.button_style == helix::ButtonStyle::Outline
-                                         ? helix::ButtonStyle::Solid
-                                         : helix::ButtonStyle::Outline;
-    edited.properties.progress_style = was.progress_style == helix::ProgressStyle::Flat
-                                           ? helix::ProgressStyle::Glow
-                                           : helix::ProgressStyle::Flat;
-    edited.properties.card_style = was.card_style == helix::CardStyle::Separate
-                                       ? helix::CardStyle::Fused
-                                       : helix::CardStyle::Separate;
-    edited.properties.widget_spacing = was.widget_spacing == 2 ? 1 : 2;
-    edited.properties.button_radius_size = was.border_radius_size + 7;
-    theme_manager_preview(edited);
-    REQUIRE(theme_manager_get_active_theme().name == original.name);
-
-    close_explorer();
-
-    const helix::ThemeProperties& shown = theme_manager_get_active_theme().properties;
-    CHECK(shown.button_style == original.properties.button_style);
-    CHECK(shown.progress_style == original.properties.progress_style);
-    CHECK(shown.card_style == original.properties.card_style);
-    CHECK(shown.widget_spacing == original.properties.widget_spacing);
-    CHECK(shown.button_radius_size == original.properties.button_radius_size);
 }

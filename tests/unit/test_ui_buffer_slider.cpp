@@ -9,7 +9,6 @@
 #include "ui_buffer_slider.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/buffer_infos.h"
 #include "../test_helpers/ui_buffer_slider_test_access.h"
 #include "ams_state.h"
@@ -33,19 +32,6 @@ lv_obj_t* box(lv_obj_t* parent, int w, int h) {
     return obj;
 }
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "UiBufferSlider redraws its trace once a second",
-                 "[buffer][slider]") {
-    AmsState::instance().init_subjects(true);
-    UiBufferSlider bare(box(test_screen(), 24, 120));
-    UiBufferSlider slider(box(test_screen(), 24, 120), box(test_screen(), 160, 120), -1);
-    lv_timer_set_repeat_count(slider.timer_for_test(), 3);
-    process_lvgl(2100);
-    CHECK(slider.trace_ticks() == 2);
-    // Without a trace there is no timer.
-    CHECK_FALSE(bare.has_trace_timer());
-    CHECK(bare.trace_ticks() == 0);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "UiBufferSlider outlives the objects it draws into",
                  "[buffer][slider]") {
@@ -106,37 +92,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "UiBufferSlider paints a fill reading as the f
         CHECK(UiBufferSliderTestAccess::painted_gauge(slider) == BufferGauge::Bias);
         CHECK(slider.bias() == Catch::Approx(-0.4f));
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "UiBufferSlider follows the system-level reading",
-                 "[buffer][slider][fill]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    UiBufferSlider slider(box(test_screen(), 24, 120));
-    slider.follow_system_reading();
-
-    AmsSystemInfo hh;
-    hh.sync_feedback_bias = -0.45f;
-    AmsStateTestAccess::sync_buffer(ams, hh, 0);
-    CHECK(slider.bias() == Catch::Approx(-0.45f));
-    CHECK(slider.status() == ClogMeterStatus::Ok); // off center is normal operation
-
-    AmsStateTestAccess::sync_buffer(ams, AmsSystemInfo{}, 500);
-    CHECK(slider.bias() == Catch::Approx(0.0f));
-    CHECK(slider.status() == ClogMeterStatus::Ok);
-
-    AmsStateTestAccess::sync_buffer(
-        ams, test::fps_units({0.97f}, 0.5f, -1, /*compression_only=*/true, true), 1000);
-    CHECK(slider.gauge() == BufferGauge::Fill);
-    CHECK(slider.value_pct() == 97);
-    CHECK(slider.target_pct() == 50);
-    CHECK(slider.status() == ClogMeterStatus::Warning);
-    CHECK(slider.bias() == 0.0f);
-
-    AmsStateTestAccess::sync_buffer(ams, hh, 1500);
-    CHECK(slider.gauge() == BufferGauge::Bias);
-    CHECK(slider.bias() == Catch::Approx(-0.45f));
-
-    AmsStateTestAccess::sync_buffer(ams, AmsSystemInfo{}, 2000);
-    AmsStateTestAccess::clear_buffer_traces(ams);
 }

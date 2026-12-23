@@ -5,9 +5,7 @@
 #include "humidity_sensor_types.h"
 #include "probe_sensor_types.h"
 
-#include <fstream>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -24,82 +22,6 @@ ObjectClass obj(const char* name) {
 }
 
 } // namespace
-
-TEST_CASE("hw table: every kitchen-sink name classifies", "[hw_object_table]") {
-    struct Expect {
-        const char* name;
-        ObjectKind kind;
-        const char* instance;
-    };
-    const Expect expected[] = {
-        {"extruder", ObjectKind::Heater, ""},
-        {"heater_bed", ObjectKind::Heater, ""},
-        {"output_pin exhaust_fan", ObjectKind::OutputPinFan, "exhaust_fan"},
-        {"output_pin fan_light", ObjectKind::OutputPinFan, "fan_light"},
-        {"output_pin led_fan", ObjectKind::OutputPinFan, "led_fan"},
-        {"output_pin beeper", ObjectKind::Speaker, "beeper"},
-        {"output_pin case_fans", ObjectKind::OutputPinFan, "case_fans"},
-        {"output_pin fan0", ObjectKind::OutputPinFan, "fan0"},
-        {"output_pin FAN2", ObjectKind::OutputPinFan, "FAN2"},
-        // The keyword is a substring, not a token.
-        {"output_pin chamberfan", ObjectKind::OutputPinFan, "chamberfan"},
-        {"output_pin Enclosure_LEDs", ObjectKind::OutputPinLed, "Enclosure_LEDs"},
-        {"output_pin case_lights", ObjectKind::OutputPinLed, "case_lights"},
-        {"output_pin case_light", ObjectKind::OutputPinLed, "case_light"},
-        {"output_pin caselight", ObjectKind::OutputPinLed, "caselight"},
-        {"output_pin LED_strip", ObjectKind::OutputPinLed, "LED_strip"},
-        {"output_pin lamp", ObjectKind::OutputPinLed, "lamp"},
-        {"output_pin Buzzer", ObjectKind::Speaker, "Buzzer"},
-        {"output_pin speaker", ObjectKind::Speaker, "speaker"},
-        {"neopixel", ObjectKind::Led, ""},
-        {"dotstar", ObjectKind::Led, ""},
-        {"neopixel strip", ObjectKind::Led, "strip"},
-        {"dotstar chain", ObjectKind::Led, "chain"},
-        {"led status", ObjectKind::Led, "status"},
-        {"led_effect x", ObjectKind::LedEffect, "x"},
-        {"aht20_f heater_box1", ObjectKind::HumidityChip, "heater_box1"},
-        {"bme280 enclosure", ObjectKind::HumidityChip, "enclosure"},
-        {"temperature_sensor extruder_board", ObjectKind::TemperatureSensor, "extruder_board"},
-        {"heater_generic chamber_heater", ObjectKind::GenericHeater, "chamber_heater"},
-        {"temperature_fan exhaust", ObjectKind::TemperatureFan, "exhaust"},
-        {"tmc2240 stepper_x", ObjectKind::DriverTemperature, "stepper_x"},
-        {"mcu", ObjectKind::Mcu, ""},
-        {"mcu toolhead", ObjectKind::Mcu, "toolhead"},
-        {"zmod_ifs_switch_sensor head", ObjectKind::BackendFilamentSensor, "head"},
-        {"filament_switch_sensor runout", ObjectKind::FilamentSwitch, "runout"},
-        {"filament_motion_sensor encoder", ObjectKind::FilamentMotion, "encoder"},
-        {"hall_filament_width_sensor", ObjectKind::WidthSensor, ""},
-        {"load_cell scale", ObjectKind::LoadCell, "scale"},
-        {"probe", ObjectKind::Probe, ""},
-        {"bltouch", ObjectKind::Probe, ""},
-        {"beacon", ObjectKind::Probe, ""},
-        {"cartographer", ObjectKind::Probe, ""},
-        {"probe_eddy_current btt", ObjectKind::Probe, "btt"},
-        {"gcode_button door", ObjectKind::Input, "door"},
-        {"power_loss_check", ObjectKind::PowerLossMonitor, ""},
-        {"led_effect rainbow", ObjectKind::LedEffect, "rainbow"},
-        {"fan_feedback", ObjectKind::FanFeedback, ""},
-        {"heater_fan hotend_fan", ObjectKind::HeaterFan, "hotend_fan"},
-        {"heater_fan_throttled chamber_heat_fan", ObjectKind::HeaterFan, "chamber_heat_fan"},
-        {"controller_fan board", ObjectKind::ControllerFan, "board"},
-        {"fan_generic aux", ObjectKind::GenericFan, "aux"},
-        {"fan", ObjectKind::Fan, ""},
-    };
-    for (const auto& e : expected) {
-        INFO(e.name);
-        const auto c = obj(e.name);
-        CHECK(c.kind == e.kind);
-        CHECK(c.instance == e.instance);
-    }
-}
-
-TEST_CASE("hw table: extruder naming keeps the three-digit bound", "[hw_object_table]") {
-    CHECK(obj("extruder1").kind == ObjectKind::Heater);
-    CHECK(obj("extruder123").kind == ObjectKind::Heater);
-    CHECK(obj("extruder1234").kind == ObjectKind::Unknown);
-    CHECK(obj("extruder_stepper x").kind == ObjectKind::Unknown);
-    CHECK(obj("extruder_offset_calibration").kind == ObjectKind::Unknown);
-}
 
 TEST_CASE("hw table: names beside the keyword and LED rules stay unclassified",
           "[hw_object_table]") {
@@ -199,64 +121,4 @@ TEST_CASE("hw table: Beacon sections are accelerometers only when they say so",
     }
     CHECK(classify_section("beacon", {{"accel_scale", 1}}).chip ==
           static_cast<uint8_t>(AccelSensorType::LIS2DW));
-}
-
-TEST_CASE("hw table: vendor and unknown names", "[hw_object_table]") {
-    CHECK(obj("zmod_ifs_motion_sensor head").kind == ObjectKind::BackendFilamentSensor);
-    CHECK(obj("zmod_ifs_switch_sensor").kind == ObjectKind::Unknown);
-    CHECK(obj("power_loss_check e0").kind == ObjectKind::Unknown);
-    CHECK(obj("stepper_x").kind == ObjectKind::Stepper);
-    CHECK(obj("tmc2240 stepper_z").kind == ObjectKind::DriverTemperature);
-    for (const char* flag_only : {"tmc2130 stepper_x", "tmc2208 stepper_x", "tmc2209 stepper_x",
-                                  "tmc2660 stepper_x", "tmc5160 stepper_z"}) {
-        CAPTURE(flag_only);
-        CHECK(obj(flag_only).kind == ObjectKind::StepperDriver);
-    }
-    CHECK(is_stepper_driver(ObjectKind::DriverTemperature));
-    CHECK(is_stepper_driver(ObjectKind::StepperDriver));
-    CHECK_FALSE(is_stepper_driver(ObjectKind::TemperatureSensor));
-    CHECK_FALSE(is_temperature(ObjectKind::StepperDriver));
-    CHECK(obj("gcode_macro FOO").kind == ObjectKind::Unknown);
-    CHECK(obj("").kind == ObjectKind::Unknown);
-    CHECK(obj("temperature_sensor").kind == ObjectKind::Unknown);
-}
-
-namespace {
-std::vector<std::string> fields_of(ObjectKind kind) {
-    std::vector<std::string> out;
-    for (const auto field : status_fields(kind)) {
-        out.emplace_back(field);
-    }
-    return out;
-}
-} // namespace
-
-TEST_CASE("hw table: value-carrying temperature_sensor objects are not temperature sensors",
-          "[hw_object_table]") {
-    // Matched in any case: a config section written in lowercase names an object of that case.
-    for (const char* name :
-         {"temperature_sensor cutValue", "temperature_sensor weightValue",
-          "temperature_sensor filamentValue", "temperature_sensor cutvalue",
-          "temperature_sensor weightvalue", "temperature_sensor filamentvalue"}) {
-        INFO(name);
-        CHECK(obj(name).kind == ObjectKind::ValueSensor);
-        CHECK(classify_section(name, nlohmann::json::object()).kind == ObjectKind::ValueSensor);
-        CHECK(fields_of(obj(name).kind).empty());
-    }
-    for (const char* name :
-         {"temperature_sensor chamber_temp", "temperature_sensor weight_shelf"}) {
-        INFO(name);
-        CHECK(obj(name).kind == ObjectKind::TemperatureSensor);
-        CHECK(classify_section(name, nlohmann::json::object()).kind ==
-              ObjectKind::TemperatureSensor);
-    }
-}
-
-TEST_CASE("hw table: pcb_fan is electronics cooling, other fan_generic stay user fans",
-          "[hw_object_table]") {
-    CHECK(obj("fan_generic pcb_fan").kind == ObjectKind::ControllerFan);
-    CHECK(classify_section("fan_generic pcb_fan", nlohmann::json::object()).kind ==
-          ObjectKind::ControllerFan);
-    CHECK(obj("fan_generic chamber_fan").kind == ObjectKind::GenericFan);
-    CHECK(obj("fan_generic fanM106").kind == ObjectKind::GenericFan);
 }

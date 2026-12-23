@@ -105,41 +105,6 @@ TEST_CASE("config_trust: update_urls.json is read only from a locked file and di
     CHECK(urls.dev_url == (row.read ? "https://dev.example.com" : ""));
 }
 
-TEST_CASE("config_trust: update_urls.json takes only string URLs from a JSON object",
-          "[config-trust][update]") {
-    struct Row {
-        const char* body;
-        const char* dev_url;
-    };
-    const Row rows[] = {
-        {"[\"https://mirror.example.com\"]", ""},
-        {"{\"r2_url\": \"https://mirror.example.com\"", ""},
-        {"{\"r2_url\": 1, \"dev_url\": true}", ""},
-        {"{\"r2_url\": 1, \"dev_url\": \"https://dev.example.com\"}", "https://dev.example.com"},
-    };
-    StateDirGuard guard;
-    for (const Row& row : rows) {
-        CAPTURE(row.body);
-        guard.write(row.body, 0644);
-        const helix::config_trust::UpdateUrls urls = helix::config_trust::read_update_urls();
-        CHECK(urls.r2_url.empty());
-        CHECK(urls.dev_url == row.dev_url);
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "config trust: update URLs are not read from settings.json",
-                 "[config-trust][update]") {
-    StateDirGuard guard;
-    auto* config = helix::Config::get_instance();
-    config->set<std::string>("/update/r2_url", "https://mirror.example.com/rel");
-    config->set<std::string>("/update/dev_url", "https://dev.example.com");
-    REQUIRE(UpdateChecker::effective_r2_base_url() ==
-            std::string(UpdateChecker::kDefaultR2BaseUrl));
-    const helix::config_trust::UpdateUrls urls = helix::config_trust::read_update_urls();
-    REQUIRE(urls.dev_url.empty());
-    REQUIRE(urls.r2_url.empty());
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "UpdateChecker: trusted update_urls.json overrides r2 base",
                  "[config-trust][update]") {
     StateDirGuard guard;

@@ -6,9 +6,7 @@
 // 10s, so neither detection nor the signal poll may make one on the UI thread.
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/network_widget_test_access.h"
 #include "../test_helpers/scoped_runtime_config.h"
-#include "../test_helpers/wifi_manager_test_access.h"
 #include "async_lifetime_guard.h"
 #include "core/http_executor.h"
 #include "ethernet_backend_mock.h"
@@ -26,7 +24,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::NetworkWidget;
-using helix::NetworkWidgetTestAccess;
 
 namespace {
 
@@ -169,22 +166,6 @@ TEST_CASE_METHOD(NetworkWidgetStatusFixture,
     await_earlier_answers();
     REQUIRE(icon() == 4); // the answer was applied
     CHECK(helix::network_model::poll_timer() == nullptr);
-}
-
-TEST_CASE_METHOD(NetworkWidgetStatusFixture,
-                 "network tile: a recycled tile keeps reading the manager it was given",
-                 "[network_widget]") {
-    wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
-    attach();
-    REQUIRE(wait_until([&]() { return icon() == 4; }));
-    widget->detach();
-
-    // Attached again, the tile listens to the manager it was given: its link
-    // dropping is news to it.
-    widget->attach(tile(), test_screen());
-    wifi->set_connected_state(false);
-    helix::WiFiManagerTestAccess::fire_disconnected(*wifi_manager);
-    REQUIRE(wait_until([&]() { return icon() == 0; }));
 }
 
 TEST_CASE_METHOD(

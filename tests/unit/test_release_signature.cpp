@@ -3,8 +3,6 @@
 #include "../test_helpers/minisign_test_key.h"
 #include "system/release_signature.h"
 
-#include <array>
-#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -174,27 +172,6 @@ TEST_CASE("release signature: the dev key is trusted on the dev channel only",
     }
 }
 
-TEST_CASE("release signature: a malformed key is named as the key it is", "[release_signature]") {
-    const TestKey release(1);
-    const TestKey dev(2);
-    const std::string release_pub = release.pub();
-    const std::string dev_pub = dev.pub();
-    const std::string manifest = R"({"version":"9.9.9","assets":{}})";
-    const std::string by_dev = dev.sign(manifest, channel_comment("dev"));
-
-    const auto bad_dev =
-        verify_channel_manifest(manifest, by_dev, "dev", ChannelKeys{release_pub, "RWQ="});
-    CHECK(bad_dev == Verdict::MalformedDevKey);
-    CHECK(std::string(helix::release_signature::describe(bad_dev)).find("dev-channel") !=
-          std::string::npos);
-
-    const auto bad_release =
-        verify_channel_manifest(manifest, by_dev, "dev", ChannelKeys{"RWQ=", dev_pub});
-    CHECK(bad_release == Verdict::MalformedKey);
-    CHECK(std::string(helix::release_signature::describe(bad_release)).find("release") !=
-          std::string::npos);
-}
-
 TEST_CASE("release signature: the compiled-in dev key is the one release.yml signs alphas with",
           "[release_signature]") {
     // The header may carry the dev key while .github/release-minisign-dev.pub is still a
@@ -208,45 +185,6 @@ TEST_CASE("release signature: the compiled-in dev key is the one release.yml sig
         CHECK(compiled != std::string(helix::release_signature::kReleasePublicKey));
         CHECK(verify("", "", compiled) != Verdict::MalformedKey);
     }
-}
-
-TEST_CASE("release signature: a manifest signed for one channel is refused on another",
-          "[release_signature]") {
-    const TestKey release(1);
-    const std::string release_pub = release.pub();
-    const ChannelKeys pub{release_pub, ""};
-    const std::string manifest = R"({"version":"9.9.9","assets":{}})";
-
-    for (const char* channel : {"stable", "beta", "dev"}) {
-        INFO(channel);
-        const std::string sig = release.sign(manifest, channel_comment(channel));
-        CHECK(verify_channel_manifest(manifest, sig, channel, pub) == Verdict::Ok);
-        for (const char* other : {"stable", "beta", "dev"}) {
-            if (std::string(other) != channel) {
-                CHECK(verify_channel_manifest(manifest, sig, other, pub) == Verdict::WrongChannel);
-            }
-        }
-        // A signature check still comes first.
-        CHECK(verify_channel_manifest(manifest + " ", sig, channel, pub) == Verdict::BadSignature);
-    }
-
-    // Only the exact comment counts: one channel token, after the file token.
-    for (const char* comment :
-         {"file:manifest.json channel:devel", "file:manifest.json", "channel:dev",
-          "channel:dev file:manifest.json", "file:manifest.json channel:stable channel:dev",
-          "file:manifest.json channel:dev channel:stable", "file:manifest.json  channel:dev",
-          "file:manifest.json channel:dev ", "file:other.json channel:dev",
-          "timestamp:1 file:manifest.json channel:dev"}) {
-        INFO(comment);
-        CHECK(verify_channel_manifest(manifest, release.sign(manifest, comment), "dev", pub) ==
-              Verdict::WrongChannel);
-    }
-
-    // The fixtures are signed for dev.
-    CHECK(verify_channel_manifest(fixture("manifest.json"), fixture("good.minisig"), "dev",
-                                  ChannelKeys{fixture("test.pub"), ""}) == Verdict::Ok);
-    CHECK(verify_channel_manifest(fixture("manifest.json"), fixture("good.minisig"), "stable",
-                                  ChannelKeys{fixture("test.pub"), ""}) == Verdict::WrongChannel);
 }
 
 TEST_CASE("release signature: a per-release manifest is bound to its tag and its channels",

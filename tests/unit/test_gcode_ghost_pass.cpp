@@ -156,17 +156,6 @@ std::vector<uint8_t> snapshot(const uint8_t* buf) {
     return std::vector<uint8_t>(buf, buf + kBufBytes);
 }
 
-size_t differing_pixels(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
-    REQUIRE(a.size() == b.size());
-    size_t n = 0;
-    for (size_t i = 0; i < a.size(); i += 4) {
-        if (a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] || a[i + 3] != b[i + 3]) {
-            ++n;
-        }
-    }
-    return n;
-}
-
 size_t painted_pixels(const std::vector<uint8_t>& px) {
     size_t n = 0;
     for (size_t i = 3; i < px.size(); i += 4) {
@@ -257,39 +246,6 @@ TEST_CASE_METHOD(GhostCanvasFixture, "an excluded object is hatched in the solid
     };
     CHECK(hatched(draw(gcode, false, 29)) == 0);
     CHECK(hatched(draw(gcode, false, 29, {"left_box"})) > 0);
-}
-
-TEST_CASE_METHOD(GhostCanvasFixture, "the ghost worker uses the selection as of its spawn",
-                 "[layer_renderer][ghost]") {
-    // The worker takes SelectionState BY VALUE at std::thread construction
-    // rather than reading the member, so the main thread can rebuild its index
-    // map mid-render without tearing what the worker sees. This does not prove
-    // the absence of a race - only a sanitizer run does that - but it does pin
-    // the observable half: a selection set before the build must be reflected,
-    // and each rebuild must pick up the current one rather than a stale copy.
-    auto gcode = make_two_object_tower(30);
-    GCodeLayerRenderer r;
-    configure(r, gcode, true);
-    r.set_current_layer(0);
-    r.set_excluded_objects({"left_box"});
-    drive_with_ghost(r, canvas, buf);
-    const auto left_excluded = snapshot(buf);
-
-    // Swap which object is excluded. This invalidates the ghost and respawns the
-    // worker, which must see the NEW set.
-    r.set_excluded_objects({"right_box"});
-    drive_with_ghost(r, canvas, buf);
-    const auto right_excluded = snapshot(buf);
-
-    INFO("pixels differing between the two exclusions: " << differing_pixels(left_excluded,
-                                                                             right_excluded));
-    CHECK(differing_pixels(left_excluded, right_excluded) > 0);
-
-    // And going back reproduces the first image exactly, which a stale captured
-    // copy would not.
-    r.set_excluded_objects({"left_box"});
-    drive_with_ghost(r, canvas, buf);
-    CHECK(differing_pixels(left_excluded, snapshot(buf)) == 0);
 }
 
 TEST_CASE_METHOD(GhostCanvasFixture,

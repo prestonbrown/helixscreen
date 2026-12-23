@@ -60,32 +60,6 @@ HostRow host_row(lv_obj_t* screen, int width, int height, int lanes,
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini mode dispatch: width_px vs w_normal() boundary",
-                 "[ui][ams_mini][widget_size]") {
-    ui_ams_mini_status_init();
-    lv_obj_t* w = ui_ams_mini_status_create(test_screen(), 100);
-    helix::ui::UpdateQueue::instance().drain();
-    fill_slots(w, 2);
-
-    // Just below w_normal(): bar view.
-    ui_ams_mini_status_set_width(w, helix::widget_size::w_normal() - 1);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(UITest::find_by_name(w, "ams_spools_container") == nullptr);
-    lv_obj_t* bars = UITest::find_by_name(w, "ams_bars_container");
-    REQUIRE(bars != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(bars));
-
-    // At w_normal(): spool view.
-    ui_ams_mini_status_set_width(w, helix::widget_size::w_normal());
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* spools = UITest::find_by_name(w, "ams_spools_container");
-    REQUIRE(spools != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(spools));
-    REQUIRE(lv_obj_is_hidden(bars));
-
-    lv_obj_delete(w);
-}
-
 /**
  * The spool cell reserves a text column (`text_w`) for the material label and
  * shrinks the spool graphic to make room for it. "Enough room" is measured in

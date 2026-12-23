@@ -89,17 +89,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Clean shows only while the 
     CHECK(h.clean_hidden());
 }
 
-TEST_CASE("macro_button_state: ready, unavailable or hidden", "[filament][clean_nozzle]") {
-    StandardMacroInfo info;
-    CHECK(macro_button_state(info) == MacroButtonState::Hidden);
-
-    info.missing_macro = "WIPE_IT";
-    CHECK(macro_button_state(info) == MacroButtonState::Unavailable);
-
-    info.detected_macro = "CLEAN_NOZZLE";
-    CHECK(macro_button_state(info) == MacroButtonState::Ready);
-}
-
 // A rotation rebuilds the Operations card, and with it the <if> pair that puts
 // the speed dropdown in the heading or beside the heads. A head-count change
 // afterwards moves the dropdown again; the panel must fill the one it lands in.

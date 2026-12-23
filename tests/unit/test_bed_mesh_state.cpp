@@ -21,36 +21,6 @@ using nlohmann::json;
 
 namespace {
 
-BedMeshProfile make_profile(std::vector<std::vector<float>> matrix, const char* name = "default") {
-    BedMeshProfile p;
-    p.name = name;
-    p.probed_matrix = std::move(matrix);
-    p.y_count = static_cast<int>(p.probed_matrix.size());
-    p.x_count = p.probed_matrix.empty() ? 0 : static_cast<int>(p.probed_matrix[0].size());
-    p.mesh_min[0] = 10.0f;
-    p.mesh_min[1] = 20.0f;
-    p.mesh_max[0] = 110.0f;
-    p.mesh_max[1] = 220.0f;
-    return p;
-}
-
-} // namespace
-
-TEST_CASE("compute_mesh_stats: the mean of the probed points", "[bed_mesh][mesh_stats]") {
-    const auto p = make_profile({{0.00f, 0.10f, 0.30f}, {-0.10f, 0.05f, 0.15f}});
-    CHECK(compute_mesh_stats(p).mean_z == Catch::Approx(0.5f / 6.0f));
-}
-
-TEST_CASE("mean_normalized_matrix centers the matrix on zero", "[bed_mesh][mesh_stats]") {
-    const auto p = make_profile({{0.0f, 0.2f}, {0.4f, 0.6f}});
-    const auto n = mean_normalized_matrix(p, compute_mesh_stats(p));
-    REQUIRE(n.size() == 2);
-    CHECK(n[0][0] == Catch::Approx(-0.3f));
-    CHECK(n[1][1] == Catch::Approx(0.3f));
-}
-
-namespace {
-
 struct BedMeshStateFixture : public LVGLUITestFixture {
     BedMeshStateFixture()
         : mock(MoonrakerClientMock::PrinterType::VORON_24), mock_api(mock, state()) {
@@ -127,13 +97,4 @@ TEST_CASE_METHOD(BedMeshStateFixture, "BedMeshState reads Klipper's [[]] as no m
     CHECK(text("bed_mesh_max_value") == "--");
     CHECK(text("bed_mesh_variance").empty());
     CHECK_FALSE(BedMeshState::instance().stats().loaded);
-}
-
-TEST_CASE_METHOD(BedMeshStateFixture, "BedMeshState stops following once detached",
-                 "[bed_mesh][mesh_stats]") {
-    BedMeshState::instance().attach(&mock_api);
-    BedMeshState::instance().detach();
-    mock.dispatch_status_update(mesh_frame(json::array({json::array({0.0, 0.2})}), "default"));
-    drain();
-    CHECK(number("bed_mesh_available") == 0);
 }

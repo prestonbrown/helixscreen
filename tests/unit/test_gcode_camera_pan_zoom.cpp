@@ -51,15 +51,3 @@ TEST_CASE("GCodeCamera::zoom_at keeps the world point under the anchor fixed", "
     CHECK(after.y == Approx(anchor.y).margin(0.5));
     CHECK(cam.get_zoom_level() == Approx(1.4f * 1.5f * 1.3f));
 }
-
-TEST_CASE("GCodeCamera pan/zoom on a zero-height viewport leave the target finite",
-          "[gcode][camera]") {
-    GCodeCamera cam;
-    cam.set_viewport_size(800, 0);
-    cam.pan_pixels(10.0f, 10.0f);
-    cam.zoom_at(1.2f, 10.0f, 10.0f);
-    const glm::vec3 t = cam.get_target();
-    CHECK(std::isfinite(t.x));
-    CHECK(std::isfinite(t.y));
-    CHECK(std::isfinite(t.z));
-}

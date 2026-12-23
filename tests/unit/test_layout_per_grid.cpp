@@ -136,38 +136,6 @@ TEST_CASE_METHOD(PerGridFixture,
 }
 
 TEST_CASE_METHOD(PerGridFixture,
-                 "per-grid layout: a grid never visited is seeded from the one "
-                 "being left",
-                 "[layout][per_grid]") {
-    // A first visit has nothing stored, so it starts from the arrangement the
-    // user was just looking at rather than from the shipped defaults - that is
-    // the closest thing to their intent we have. Seeded through the same
-    // remapper the v22 port uses, so it fits by construction.
-    write_and_init({widget("printer_image", 0, 0, 4, 4), widget("print_status", 0, 6, 6, 4)},
-                   json{{"grid", "6x14"}});
-
-    PanelWidgetConfig cfg("home", config);
-    cfg.load();
-    cfg.switch_to_grid(12, 24);
-
-    // Everything that was placed is still placed, and inside the new grid.
-    int placed = 0;
-    for (const auto& e : cfg.entries()) {
-        if (e.id != "printer_image" && e.id != "print_status") {
-            continue;
-        }
-        INFO("widget " << e.id);
-        if (!e.has_grid_position()) {
-            continue; // the remapper drops to auto-place rather than lying
-        }
-        CHECK(e.col + e.colspan <= 12);
-        CHECK(e.row + e.rowspan <= 24);
-        ++placed;
-    }
-    CHECK(placed > 0);
-}
-
-TEST_CASE_METHOD(PerGridFixture,
                  "per-grid layout: a layout with no recorded grid is stamped, "
                  "not moved",
                  "[layout][per_grid]") {

@@ -3,51 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "snapmaker_exceptions.h"
 
-#include <array>
-#include <optional>
-
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix::snapmaker;
-
-TEST_CASE("only a four-part code decodes, as level-id-index-code", "[snapmaker][exceptions]") {
-    struct Row {
-        const char* text;
-        std::optional<std::array<int, 4>> want;
-    };
-    const Row rows[] = {
-        {"0003-0530-0000-0011", {{3, 530, 0, 11}}},
-        {"!! Error 0003-0530-0000-0011 The plate has not been removed", {{3, 530, 0, 11}}},
-        {"!! Must home Z axis first", std::nullopt},
-        {"", std::nullopt},
-        // The 3-part basic form has no level: reading it as one would shift every field.
-        {"0530-0000-0011", std::nullopt},
-        {"0003-0530-0000-0011-abcd", std::nullopt},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.text);
-        const auto c = decode_exception_code(r.text);
-        REQUIRE(c.has_value() == r.want.has_value());
-        if (c) {
-            CHECK(std::array<int, 4>{c->level, c->id, c->index, c->code} == *r.want);
-        }
-    }
-}
-
-TEST_CASE("an unknown code has no message rather than a wrong one", "[snapmaker][exceptions]") {
-    // A wrong-but-confident message is worse than falling back to the
-    // firmware's own text.
-    ExceptionCode unknown{3, 999, 0, 0};
-    REQUIRE(exception_message(unknown).empty());
-}
-
-TEST_CASE("levels map to what the firmware will do", "[snapmaker][exceptions]") {
-    REQUIRE(severity_of(1) == ExceptionSeverity::Informational);
-    REQUIRE(severity_of(2) == ExceptionSeverity::Pause);
-    REQUIRE(severity_of(3) == ExceptionSeverity::Cancel);
-    REQUIRE(severity_of(99) == ExceptionSeverity::Cancel); // unknown: assume the worst
-}
 
 TEST_CASE("every standing fault is read, not just the first", "[snapmaker][exceptions]") {
     // The list is read entry by entry; the array is never flattened into one

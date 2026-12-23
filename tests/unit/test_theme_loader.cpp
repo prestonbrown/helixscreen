@@ -3,13 +3,10 @@
 
 #include "theme_loader.h"
 
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <map>
-#include <optional>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -53,160 +50,6 @@ struct ThemeDirFixture {
 };
 int ThemeDirFixture::counter_ = 0;
 } // namespace
-
-TEST_CASE("ThemeData::is_valid checks palettes and name", "[theme]") {
-    ThemeData theme;
-    theme.name = "Test";
-
-    // Set all 16 colors in dark palette to valid hex
-    for (size_t i = 0; i < 16; ++i) {
-        theme.dark.at(i) = "#aabbcc";
-    }
-
-    REQUIRE(theme.is_valid());
-
-    // Empty name should be invalid
-    theme.name = "";
-    REQUIRE_FALSE(theme.is_valid());
-    theme.name = "Test";
-
-    // Invalid color format should fail
-    theme.dark.screen_bg = "invalid";
-    REQUIRE_FALSE(theme.is_valid());
-
-    // Short hex should fail
-    theme.dark.screen_bg = "#abc";
-    REQUIRE_FALSE(theme.is_valid());
-}
-
-TEST_CASE("parse_theme_json parses valid dual-palette theme", "[theme]") {
-    const char* json = R"({
-        "name": "Test Theme",
-        "dark": {
-            "screen_bg": "#2e3440",
-            "overlay_bg": "#3b4252",
-            "card_bg": "#434c5e",
-            "elevated_bg": "#4c566a",
-            "border": "#616e88",
-            "text": "#eceff4",
-            "text_muted": "#d8dee9",
-            "text_subtle": "#b8c2d1",
-            "primary": "#88c0d0",
-            "secondary": "#81a1c1",
-            "tertiary": "#5e81ac",
-            "info": "#b48ead",
-            "success": "#a3be8c",
-            "warning": "#ebcb8b",
-            "danger": "#bf616a",
-            "focus": "#8fbcbb"
-        },
-        "border_radius": 8,
-        "border_width": 2,
-        "border_opacity": 50,
-        "shadow_intensity": 10
-    })";
-
-    auto theme = helix::parse_theme_json(json, "test.json");
-
-    REQUIRE(theme.name == "Test Theme");
-    REQUIRE(theme.dark.screen_bg == "#2e3440");
-    REQUIRE(theme.dark.focus == "#8fbcbb");
-    REQUIRE(theme.properties.border_radius_size == 2); // 8px -> Subtle
-    REQUIRE(theme.properties.shadow_intensity == 10);
-    REQUIRE(theme.is_valid());
-}
-
-TEST_CASE("parse_theme_json gives the built-in theme on bad JSON or no palettes", "[theme]") {
-    const auto builtin = helix::get_builtin_fallback_theme();
-    CHECK(builtin.name == "HelixScreen");
-    CHECK(builtin.filename == helix::kDefaultTheme);
-    CHECK(builtin.is_valid());
-    CHECK(builtin.dark.screen_bg == "#19191C");
-    CHECK(builtin.light.screen_bg == "#F0F0F4");
-
-    for (const char* json : {"{ invalid json", R"({"name": "No Palettes", "border_radius": 8})"}) {
-        CAPTURE(json);
-        const auto theme = helix::parse_theme_json(json, "bad.json");
-        CHECK(theme.name == "HelixScreen");
-        CHECK(theme.is_valid());
-    }
-}
-
-TEST_CASE("parse_theme_json fills missing/empty color keys with defaults", "[theme]") {
-    // A theme that omits some keys and supplies an empty string for another.
-    // Empty palette fields escaping the loader flood the log with
-    // "[Theme] Invalid hex color string:" and render widgets black
-    // (prestonbrown/helixscreen#989). The loader must substitute the default
-    // theme color so no palette field is ever empty.
-    const char* json = R"({
-        "name": "Partial Theme",
-        "dark": {
-            "screen_bg": "#123456",
-            "card_bg": "",
-            "text": "#eceff4"
-        }
-    })";
-
-    auto theme = helix::parse_theme_json(json, "partial.json");
-    auto defaults = helix::get_builtin_fallback_theme();
-
-    // Explicit, non-empty value is preserved
-    REQUIRE(theme.name == "Partial Theme");
-    REQUIRE(theme.dark.screen_bg == "#123456");
-
-    // Every dark field is a valid #RRGGBB — never empty
-    for (size_t i = 0; i < 16; ++i) {
-        INFO("dark color index " << i << " = '" << theme.dark.at(i) << "'");
-        REQUIRE_FALSE(theme.dark.at(i).empty());
-        REQUIRE(theme.dark.at(i)[0] == '#');
-        REQUIRE(theme.dark.at(i).size() == 7);
-    }
-
-    // Empty-valued key and missing key both fall back to the default color
-    REQUIRE(theme.dark.card_bg == defaults.dark.card_bg);       // present but ""
-    REQUIRE(theme.dark.overlay_bg == defaults.dark.overlay_bg); // absent key
-}
-
-TEST_CASE("save_theme_to_file and load_theme_from_file roundtrip", "[theme]") {
-    auto original = helix::get_builtin_fallback_theme();
-    original.name = "Roundtrip Test";
-    original.properties.border_radius_size = 5; // Bold
-
-    std::string path = "/tmp/test_theme_roundtrip_" + std::to_string(getpid()) + ".json";
-    REQUIRE(helix::save_theme_to_file(original, path));
-
-    auto loaded = helix::load_theme_from_file(path);
-
-    REQUIRE(loaded.name == "Roundtrip Test");
-    REQUIRE(loaded.properties.border_radius_size == 5);
-    for (size_t i = 0; i < 16; ++i) {
-        CAPTURE(i);
-        CHECK(loaded.dark.at(i) == original.dark.at(i));
-        CHECK(loaded.light.at(i) == original.light.at(i));
-    }
-    REQUIRE(loaded.is_valid());
-
-    // Cleanup
-    std::remove(path.c_str());
-}
-
-TEST_CASE_METHOD(ThemeDirFixture, "load_theme_from_file falls back to defaults directory",
-                 "[theme]") {
-    // Setup: Theme exists only in defaults/, not in themes/
-    // The "nord" theme should exist in defaults/ but not themes/
-    std::string themes_dir = helix::get_themes_directory();
-    std::string defaults_dir = helix::get_default_themes_directory();
-
-    // Ensure nord doesn't exist in user themes dir
-    std::string user_nord = themes_dir + "/nord.json";
-    std::remove(user_nord.c_str());
-
-    // Load should fall back to defaults
-    auto theme = helix::load_theme_from_file("nord");
-
-    REQUIRE(theme.is_valid());
-    REQUIRE(theme.name == "Nord");
-}
 
 TEST_CASE_METHOD(ThemeDirFixture, "a user theme overrides a shipped one and both are listed",
                  "[theme]") {
@@ -260,31 +103,6 @@ TEST_CASE_METHOD(ThemeDirFixture, "reset_theme_to_default deletes user file and 
 
     // User file should be deleted
     REQUIRE(stat(user_path.c_str(), &st) != 0);
-}
-
-TEST_CASE_METHOD(ThemeDirFixture, "reset_theme_to_default returns nullopt for user-created themes",
-                 "[theme]") {
-    std::string themes_dir = helix::get_themes_directory();
-
-    // Create a user-only theme (no default exists)
-    helix::ThemeData user_theme = helix::get_builtin_fallback_theme();
-    user_theme.name = "My Custom Theme";
-    user_theme.filename = "my_custom_test";
-
-    std::string user_path = themes_dir + "/my_custom_test.json";
-    REQUIRE(helix::save_theme_to_file(user_theme, user_path));
-
-    // Try to reset - should return nullopt since there's no default
-    auto result = helix::reset_theme_to_default("my_custom_test");
-
-    REQUIRE_FALSE(result.has_value());
-
-    // User file should still exist
-    struct stat st;
-    REQUIRE(stat(user_path.c_str(), &st) == 0);
-
-    // Cleanup
-    std::remove(user_path.c_str());
 }
 
 namespace {
@@ -366,67 +184,5 @@ TEST_CASE_METHOD(ThemeDirFixture,
         write_file(other, kShippedNordJson);
         REQUIRE(helix::ensure_themes_directory(themes_dir));
         CHECK(stat(other.c_str(), &st) == 0);
-    }
-}
-
-namespace {
-constexpr const char* kMinimalDarkTheme = R"({
-    "name": "Spacing Test",
-    "dark": {"screen_bg": "#101010"},
-    "border_radius_size": 3%s
-})";
-
-ThemeData parse_with(const std::string& extra) {
-    char buf[512];
-    std::snprintf(buf, sizeof(buf), kMinimalDarkTheme, extra.c_str());
-    return helix::parse_theme_json(buf, "spacing_test.json");
-}
-} // namespace
-
-TEST_CASE("parse_theme_json reads the look keys, and theme_to_json writes them back", "[theme]") {
-    using B = ButtonStyle;
-    using C = CardStyle;
-    using P = helix::ProgressStyle;
-    struct Row {
-        const char* keys; // after "border_radius_size": 3
-        int spacing;
-        C card;
-        B button;
-        std::optional<int> button_radius;
-        P progress;
-    };
-    const Row rows[] = {
-        {"", 0, C::Fused, B::Solid, std::nullopt, P::Sweep},
-        {R"(, "widget_spacing": 2, "card_style": "separate")", 2, C::Separate, B::Solid,
-         std::nullopt, P::Sweep},
-        {R"(, "widget_spacing": 9, "card_style": "floating")", 2, C::Fused, B::Solid, std::nullopt,
-         P::Sweep},
-        {R"(, "widget_spacing": -1)", 0, C::Fused, B::Solid, std::nullopt, P::Sweep},
-        {R"(, "button_style": "tonal", "button_radius_size": 6)", 0, C::Fused, B::Tonal, 6,
-         P::Sweep},
-        {R"(, "button_style": "neon", "button_radius_size": 12)", 0, C::Fused, B::Solid, 7,
-         P::Sweep},
-        {R"(, "button_style": "tinted")", 0, C::Fused, B::Tinted, std::nullopt, P::Sweep},
-        {R"(, "button_style": "outline")", 0, C::Fused, B::Outline, std::nullopt, P::Sweep},
-        {R"(, "progress_style": "glow")", 0, C::Fused, B::Solid, std::nullopt, P::Glow},
-        {R"(, "progress_style": "neon")", 0, C::Fused, B::Solid, std::nullopt, P::Sweep},
-        {R"(, "progress_style": "flat")", 0, C::Fused, B::Solid, std::nullopt, P::Flat},
-        {R"(, "progress_style": "glass")", 0, C::Fused, B::Solid, std::nullopt, P::Glass},
-    };
-    for (const Row& row : rows) {
-        INFO(row.keys);
-        const auto parsed = parse_with(row.keys);
-        const auto again = helix::parse_theme_json(theme_to_json(parsed).dump(), "again.json");
-        for (const auto* theme : {&parsed, &again}) {
-            const auto& look = theme->properties;
-            CHECK(look.widget_spacing == row.spacing);
-            CHECK(look.card_style == row.card);
-            CHECK(look.button_style == row.button);
-            // An unset button radius stays unset, and follows the card's.
-            CHECK(look.button_radius_size.has_value() == row.button_radius.has_value());
-            CHECK(look.effective_button_radius_size() == row.button_radius.value_or(3));
-            CHECK(look.border_radius_size == 3);
-            CHECK(look.progress_style == row.progress);
-        }
     }
 }

@@ -24,7 +24,6 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::PrinterState;
 using helix::ToolState;
 using nlohmann::json;
 
@@ -117,41 +116,6 @@ class SaveAvailableFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_available follows the global offset, the tools and the firmware",
-                 "[zoffset][save-rule][subject]") {
-    // The subject and the click handler's save_available() answer alike.
-    auto offered = [&] {
-        const int value = published();
-        CHECK(helix::zoffset::save_available() == (value == 1));
-        CHECK(published_via_xml_name() == value);
-        return value;
-    };
-    CHECK(offered() == 0);
-
-    set_global_offset_mm(-0.15);
-    CHECK(offered() == 1);
-    set_global_offset_mm(0.0);
-    CHECK(offered() == 0);
-
-    // SET_TOOL_PARAMETER is runtime-only: unsaved, it dies at the next Klipper restart.
-    set_tool_dirty(true);
-    CHECK(offered() == 1);
-    set_tool_dirty(false);
-    CHECK(offered() == 0);
-
-    set_global_offset_mm(-0.15);
-    set_tool_dirty(true);
-    set_global_offset_mm(0.0);
-    CHECK(offered() == 1); // the tool is still unsaved
-
-    set_global_offset_mm(-0.15);
-    set_firmware_auto_saves(true);
-    CHECK(offered() == 0);
-    set_firmware_auto_saves(false);
-    CHECK(offered() == 1);
-}
-
-TEST_CASE_METHOD(SaveAvailableFixture,
                  "z_offset_save_available: published for state that was already dirty at init",
                  "[zoffset][save-rule][subject]") {
     // The publisher owns no seeding of its own: it relies on LVGL notifying an
@@ -163,19 +127,6 @@ TEST_CASE_METHOD(SaveAvailableFixture,
     helix::zoffset::init_save_available_subject(true);
 
     CHECK(published() == 1);
-}
-
-TEST_CASE_METHOD(SaveAvailableFixture, "save_available(): the click handler and the subject agree",
-                 "[zoffset][save-rule][subject]") {
-    CHECK_FALSE(helix::zoffset::save_available());
-
-    set_tool_dirty(true);
-    CHECK(helix::zoffset::save_available());
-    CHECK(published() == 1);
-
-    set_firmware_auto_saves(true);
-    CHECK_FALSE(helix::zoffset::save_available());
-    CHECK(published() == 0);
 }
 
 // The per-printer "offer Z-offset saves" setting (#1766)

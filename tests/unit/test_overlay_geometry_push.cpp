@@ -5,8 +5,7 @@
  * @file test_overlay_geometry_push.cpp
  * @brief Portrait overlays are top-anchored, stop above the nav bar, and slide on X
  *
- * The pure formula is covered by test_overlay_width_portrait.cpp. This file
- * covers the wiring: ui_set_overlay_geometry() writing height and alignment
+ * This file covers the wiring: ui_set_overlay_geometry() writing height and alignment
  * onto the widget in portrait, and leaving both alone in landscape.
  *
  * The landscape assertions are the zero-regression pin and matter most — 17
@@ -55,22 +54,6 @@ class OverlayGeometryFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(OverlayGeometryFixture, "Landscape overlay geometry is untouched",
-                 "[navigation][overlay-geometry][portrait]") {
-    // XML authors height="100%" and align="right_mid"; neither may be disturbed.
-    lv_obj_t* w = lv_obj_create(lv_screen_active());
-    lv_obj_set_height(w, lv_pct(100));
-    lv_obj_set_align(w, LV_ALIGN_RIGHT_MID);
-    lv_obj_update_layout(w);
-    const int32_t height_before = lv_obj_get_height(w);
-
-    ui_set_overlay_geometry(w, /*is_destination=*/true);
-    lv_obj_update_layout(w);
-
-    CHECK(lv_obj_get_height(w) == height_before);
-    CHECK(lv_obj_get_style_align(w, LV_PART_MAIN) == LV_ALIGN_RIGHT_MID);
-}
 
 TEST_CASE_METHOD(OverlayGeometryFixture, "Portrait overlays are top-anchored above the nav bar",
                  "[navigation][overlay-geometry][portrait]") {

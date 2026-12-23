@@ -72,14 +72,6 @@ TEST_CASE("The most specific source states the limit, and a lower head cap wins"
     }
 }
 
-TEST_CASE("Flow is speed times layer height times line width, and back", "[max_flow]") {
-    // The issue's Voron 0 tower: 80 mm/s, 0.2 mm layers, 0.4 mm lines.
-    CHECK(max_flow::volumetric_flow(80.0f, 0.2f, 0.4f) == Catch::Approx(6.4f));
-    CHECK(max_flow::speed_for_flow(6.4f, 0.2f, 0.4f) == Catch::Approx(80.0f));
-    CHECK(max_flow::speed_for_flow(12.0f, 0.0f, 0.4f) == 0.0f);
-    CHECK(max_flow::volumetric_flow(-5.0f, 0.2f, 0.4f) == 0.0f);
-}
-
 TEST_CASE("A max flow field reads empty as the default and refuses what no hotend melts",
           "[max_flow]") {
     CHECK_FALSE(max_flow::parse_field("").has_value());

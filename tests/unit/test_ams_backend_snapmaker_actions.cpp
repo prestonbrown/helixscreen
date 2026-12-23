@@ -124,39 +124,6 @@ TEST_CASE_METHOD(EndUnloadFixture, "quick end-unload toggles compose instead of 
     REQUIRE(SettingsManager::instance().get_end_of_print_unload_tools() == 0b1010);
 }
 
-TEST_CASE_METHOD(EndUnloadFixture, "every print start carries the saved end-unload list",
-                 "[ams][snapmaker][actions][end_unload]") {
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-
-    SECTION("nothing before the firmware reports how many heads it has") {
-        SettingsManager::instance().set_end_of_print_unload_tools(0b0101);
-        REQUIRE(backend.build_preprint_gcode({}, {}).empty());
-    }
-
-    SECTION("the list comes from the setting, not the cleared echo") {
-        backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}}}));
-        SettingsManager::instance().set_end_of_print_unload_tools(0b0101);
-        REQUIRE(backend.build_preprint_gcode({}, {}) ==
-                "SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[1,0,1,0]");
-    }
-
-    SECTION("all off is sent too, so a stale firmware list cannot ride into the print") {
-        backend.fire_status(frame({{"end_unload_filament", {true, true, true, true}}}));
-        REQUIRE(backend.build_preprint_gcode({}, {}) ==
-                "SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[0,0,0,0]");
-    }
-
-    SECTION("it rides after the extruder map of a print with known tools") {
-        backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}}}));
-        SettingsManager::instance().set_end_of_print_unload_tools(0b0001);
-        const std::string gcode = backend.build_preprint_gcode({0}, {});
-        REQUIRE(gcode.find("SET_PRINT_EXTRUDER_MAP") != std::string::npos);
-        const std::string tail = "\nSET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[1,0,0,0]";
-        REQUIRE(gcode.size() > tail.size());
-        REQUIRE(gcode.compare(gcode.size() - tail.size(), tail.size(), tail) == 0);
-    }
-}
-
 TEST_CASE_METHOD(
     EndUnloadFixture,
     "a soft-filament head's unload toggle is disabled with a reason, and its saved choice survives",

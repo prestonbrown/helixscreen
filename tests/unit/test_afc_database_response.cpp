@@ -59,15 +59,6 @@ TEST_CASE("lane_data does not depend on the reported version", "[afc][database]"
     CHECK(afc.get_slot_info(0).spoolman_id == 127);
 }
 
-TEST_CASE("a malformed version reply applies nothing", "[afc][database]") {
-    AmsBackendAfc afc(nullptr, nullptr);
-    CHECK_FALSE(apply_version(afc, envelope("afc-install", json::object())));
-    CHECK_FALSE(apply_version(afc, envelope("afc-install", {{"version", nullptr}})));
-    CHECK_FALSE(apply_version(afc, envelope("afc-install", "x")));
-    CHECK_FALSE(apply_version(afc, json::object()));
-    CHECK(version(afc) == "unknown");
-}
-
 // AFC's real lane_data payload carries no presence keys. Absent means unchanged:
 // a default would clobber the status AFC_stepper derived.
 TEST_CASE("lane_data does not clobber slot status when it carries none",

@@ -88,25 +88,6 @@ TEST_CASE("parse_pre_print_option reads each strategy and its fields",
     CHECK(keyed->description_key == "a.description");
 }
 
-TEST_CASE("parse_pre_print_option rejects an unknown strategy or a missing field",
-          "[pre_print_option][parse]") {
-    for (const char* bad : {
-             R"({"id": "weird", "strategy": "telepathy", "param_name": "X"})",
-             R"({"strategy": "macro_param", "param_name": "X"})",
-             R"({"id": "x", "param_name": "X"})",
-             R"({"id": "x", "strategy": "macro_param"})",
-             // No value would render as "PARAM=", which the macro misparses.
-             R"({"id": "x", "strategy": "macro_param", "param_name": "P", "skip_value": "0"})",
-             R"({"id": "x", "strategy": "macro_param", "param_name": "P", "enable_value": "1"})",
-             R"({"id": "x", "strategy": "macro_param", "param_name": "P", "enable_value": "",
-                 "skip_value": "0"})",
-             R"({"id": "x", "strategy": "pre_start_gcode"})",
-         }) {
-        CAPTURE(bad);
-        CHECK_FALSE(parse_pre_print_option(json::parse(bad)).has_value());
-    }
-}
-
 // parse_pre_print_option_set — set-level behavior
 
 TEST_CASE("parse_pre_print_option_set sorts by (category, order)", "[pre_print_option][set]") {

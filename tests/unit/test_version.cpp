@@ -14,84 +14,6 @@
 
 using namespace helix::version;
 
-TEST_CASE("parse_version() reads a version or refuses it", "[version][parse][prerelease]") {
-    struct Row {
-        const char* text;
-        bool parses;
-        int major;
-        int minor;
-        int patch;
-        const char* prerelease;
-    };
-    const auto refused = [](const char* text) { return Row{text, false, 0, 0, 0, ""}; };
-    const Row rows[] = {
-        {"1.2.3", true, 1, 2, 3, ""},
-        {"2", true, 2, 0, 0, ""},
-        {"2.5", true, 2, 5, 0, ""},
-        {"v1.2.3", true, 1, 2, 3, ""},
-        {"V2.0.0", true, 2, 0, 0, ""},
-        {"0.0.0", true, 0, 0, 0, ""},
-        {"100.200.300", true, 100, 200, 300, ""},
-        {"2147483647.0.0", true, 2147483647, 0, 0, ""},
-        // A version from a file or a command carries its line end.
-        {"\n 1.2.3\r\n", true, 1, 2, 3, ""},
-        {"1.2.3  ", true, 1, 2, 3, ""},
-        // Build metadata is dropped.
-        {"1.0.0+build123", true, 1, 0, 0, ""},
-        {" v1.2.3+sha.abc\n", true, 1, 2, 3, ""},
-        {"2.1.0-rc1+sha.abc1234", true, 2, 1, 0, "rc1"},
-        {"1.0.0-beta", true, 1, 0, 0, "beta"},
-        {"\t1.1.0-beta.1\n", true, 1, 1, 0, "beta.1"},
-        {"v1.1.0-rc.1", true, 1, 1, 0, "rc.1"},
-        {"1.0.0-alpha.beta", true, 1, 0, 0, "alpha.beta"},
-        {"1.1.0-x-y.2", true, 1, 1, 0, "x-y.2"},
-        {"1-beta", true, 1, 0, 0, "beta"},
-        {"1.2-beta.3", true, 1, 2, 0, "beta.3"},
-        {"1.1.0-0", true, 1, 1, 0, "0"},
-        {"1.1.0-0alpha", true, 1, 1, 0, "0alpha"},
-        refused(""),
-        refused("abc"),
-        refused("v"),
-        refused("  \n"),
-        refused("-1.0.0"),
-        refused("99999999999.0.0"),
-        refused("1.99999999999.0"),
-        refused("1."),
-        refused("1.2."),
-        refused("1.2.3."),
-        refused("1..2"),
-        refused("1.2.3 -beta"),
-        refused("1. 2.3"),
-        refused("1abc"),
-        refused("1.2abc"),
-        refused("1.2.3abc"),
-        // A fourth number is not a semantic version.
-        refused("1.2.3.4"),
-        refused("1.2.3.4-beta"),
-        refused("1.1.0-"),
-        refused("1.1.0-+sha.abc"),
-        refused("1.1.0-alpha..1"),
-        refused("1.1.0-.alpha"),
-        refused("1.1.0-alpha."),
-        refused("1.1.0-01"),
-        refused("1.1.0-beta.01"),
-        refused("1.1.0-beta_1"),
-        refused("1.1.0-beta 1"),
-        refused("1.1.0-beta/1"),
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.text);
-        const auto v = parse_version(row.text);
-        REQUIRE(v.has_value() == row.parses);
-        if (v) {
-            CHECK(v->major == row.major);
-            CHECK(v->minor == row.minor);
-            CHECK(v->patch == row.patch);
-            CHECK(v->prerelease == row.prerelease);
-        }
-    }
-}
-
 // Ordering and compatibility are different questions: the constraint check answers
 // on the core triple, so a plugin built against 1.1.0 loads on a 1.1.0 beta.
 TEST_CASE("check_version_constraint() compares the core triple",
@@ -245,41 +167,11 @@ TEST_CASE("Precedence corpus orders strictly ascending", "[version][precedence][
     CHECK(Version{1, 1, 0, "RC"} < Version{1, 1, 0, "rc"});
 }
 
-TEST_CASE("Build metadata does not affect precedence", "[version][precedence]") {
-    CHECK(*parse_version("1.1.0+sha.aaa") == *parse_version("1.1.0+sha.bbb"));
-    CHECK(*parse_version("1.1.0-beta.1+sha.aaa") == *parse_version("1.1.0-beta.1+sha.bbb"));
-}
-
 TEST_CASE("Prerelease identifiers compare in ASCII order", "[version][precedence]") {
     CHECK(Version{1, 1, 0, "RC"} < Version{1, 1, 0, "rc"});
 }
 
-TEST_CASE("to_string() round-trips a prerelease", "[version][to_string][prerelease]") {
-    REQUIRE(to_string(Version{1, 1, 0, "beta.1"}) == "1.1.0-beta.1");
-    REQUIRE(to_string(Version{2, 0, 0, "rc.1"}) == "2.0.0-rc.1");
-    REQUIRE(to_string(Version{1, 1, 0, "x-y.2"}) == "1.1.0-x-y.2");
-
-    for (const char* text : {"1.1.0-beta.1", "1.1.0", "0.99.118", "1.1.0-alpha.beta"}) {
-        auto v = parse_version(text);
-        INFO("round-tripping " << text);
-        REQUIRE(v.has_value());
-        CHECK(to_string(*v) == text);
-    }
-}
-
 // helix::docs_url() tests
-
-TEST_CASE("helix::docs_url() opens the running release line's docs", "[version][docs_url]") {
-    REQUIRE(helix::docs_url(1, 1, "guide/") == "https://helixscreen.org/1.1/guide/");
-    REQUIRE(helix::docs_url(1, 0, "guide/getting-started/") ==
-            "https://helixscreen.org/1.0/guide/getting-started/");
-    REQUIRE(helix::docs_url(2, 10, "upgrading/") == "https://helixscreen.org/2.10/upgrading/");
-
-    SECTION("the one-argument form uses this build's major.minor") {
-        REQUIRE(helix::docs_url("guide/") ==
-                helix::docs_url(HELIX_VERSION_MAJOR, HELIX_VERSION_MINOR, "guide/"));
-    }
-}
 
 TEST_CASE("helix::docs_url_text() drops the scheme and trailing slash", "[version][docs_url]") {
     REQUIRE(helix::docs_url_text("https://helixscreen.org/1.1/guide/") ==

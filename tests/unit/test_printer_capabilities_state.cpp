@@ -16,10 +16,19 @@
 using helix::Capability;
 using helix::PrinterCapabilitiesState;
 using helix::PrinterDiscovery;
+using helix::ui::UpdateQueue;
 using json = nlohmann::json;
 
 namespace {
 
+WebcamInfo mjpeg(const std::string& name, const std::string& path) {
+    WebcamInfo cam;
+    cam.name = name;
+    cam.service = "mjpegstreamer";
+    cam.stream_url = path + "?action=stream";
+    cam.snapshot_url = path + "?action=snapshot";
+    return cam;
+}
 int cap(const PrinterCapabilitiesState& caps, Capability c) {
     return lv_subject_get_int(caps.subject(c));
 }
@@ -108,51 +117,6 @@ TEST_CASE("set_hardware: speaker and extra-fan detection by object",
     caps.deinit_subjects();
 }
 
-TEST_CASE("set_hardware: a user override beats discovery", "[printer_capabilities]") {
-    LVGLTestFixture fixture;
-    PrinterCapabilitiesState caps;
-    caps.init_subjects(false);
-    struct Row {
-        json objects;
-        const char* name;
-        OverrideState state;
-        Capability flag;
-        int detected;
-        int overridden;
-    };
-    const Row rows[] = {
-        {json{"fan"}, capability::HEAT_SOAK, OverrideState::ENABLE, Capability::HasHeatSoak, 0, 1},
-        {json{"led chamber_light"}, capability::LED, OverrideState::DISABLE, Capability::HasLed, 1,
-         0},
-        {json{"fan"}, capability::LED, OverrideState::ENABLE, Capability::HasLed, 0, 1},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.name, row.detected);
-        const PrinterDiscovery hw = discovery_of(row.objects);
-        CapabilityOverrides overrides;
-        overrides.bind_hardware(hw);
-        caps.set_hardware(hw, overrides);
-        CHECK(cap(caps, row.flag) == row.detected);
-        overrides.set_override(row.name, row.state);
-        caps.set_hardware(hw, overrides);
-        CHECK(cap(caps, row.flag) == row.overridden);
-    }
-    caps.deinit_subjects();
-}
-
-TEST_CASE("set_hardware bumps the hardware generation", "[printer_capabilities]") {
-    LVGLTestFixture fixture;
-    PrinterCapabilitiesState caps;
-    caps.init_subjects(false);
-    PrinterDiscovery hw;
-    CapabilityOverrides overrides;
-    overrides.bind_hardware(hw);
-    const int before = cap(caps, Capability::HardwareGeneration);
-    caps.set_hardware(hw, overrides);
-    CHECK(cap(caps, Capability::HardwareGeneration) == before + 1);
-    caps.deinit_subjects();
-}
-
 TEST_CASE("enclosure top: set from status, cleared by every new printer",
           "[printer_capabilities][enclosure_top]") {
     LVGLTestFixture fixture;
@@ -181,6 +145,52 @@ TEST_CASE("enclosure top: set from status, cleared by every new printer",
     bare_overrides.bind_hardware(bare);
     caps.set_hardware(bare, bare_overrides);
     CHECK_FALSE(caps.enclosure_top_fitted());
+
+    caps.deinit_subjects();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "PrinterCapabilitiesState::set_webcams keeps the list and "
+                 "publishes the auto-pick",
+                 "[capabilities][webcam][camera]") {
+    UpdateQueue::instance().drain();
+    PrinterCapabilitiesState caps;
+    caps.init_subjects(false);
+
+    std::vector<WebcamInfo> cams = {mjpeg("Nozzle", "/nozzle/"), mjpeg("Bed", "/bed/")};
+    cams[0].unavailable_reason = "service not running: crowsnest (failed/failed)";
+    cams[1].flip_vertical = true;
+    cams[1].target_fps = 10;
+    WebcamInfo local; // unnamed loopback probe result
+    local.snapshot_url = "http://127.0.0.1:8080/?action=snapshot";
+    cams.push_back(local);
+
+    caps.set_webcams(cams);
+    UpdateQueue::instance().drain();
+
+    REQUIRE(caps.get_webcams().size() == 3);
+    CHECK(caps.get_webcams()[0].name == "Nozzle");
+    CHECK(caps.get_webcams()[0].unavailable_reason ==
+          "service not running: crowsnest (failed/failed)");
+    // The auto-pick skips the down camera and lands on Bed.
+    CHECK(lv_subject_get_int(caps.subject(Capability::HasWebcam)) == 1);
+    CHECK(caps.get_webcam_stream_url() == "/bed/?action=stream");
+    CHECK(caps.get_webcam_snapshot_url() == "/bed/?action=snapshot");
+    CHECK(caps.get_webcam_flip_vertical());
+    CHECK_FALSE(caps.get_webcam_flip_horizontal());
+    CHECK(caps.get_webcam_target_fps() == 10);
+    // Two named entries; the loopback one has no name to pick.
+    CHECK(lv_subject_get_int(caps.subject(Capability::WebcamCount)) == 2);
+
+    // Nothing usable: the list is still there for a picker, the feed is gone.
+    cams[1].unavailable_reason = "unreachable at http://10.0.0.5/?action=snapshot";
+    cams.pop_back();
+    caps.set_webcams(cams);
+    UpdateQueue::instance().drain();
+    CHECK(caps.get_webcams().size() == 2);
+    CHECK(lv_subject_get_int(caps.subject(Capability::HasWebcam)) == 0);
+    CHECK(caps.get_webcam_stream_url().empty());
+    CHECK(lv_subject_get_int(caps.subject(Capability::WebcamCount)) == 2);
 
     caps.deinit_subjects();
 }

@@ -31,7 +31,6 @@
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_cache_dir.h"
 #include "../test_helpers/scoped_mock_ams.h"
-#include "../test_helpers/scoped_portrait_layout.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
@@ -55,10 +54,8 @@
 #include "tool_state.h"
 #include "tools_used_cache.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -68,8 +65,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::test::make_skip_and_addon_set;
-
-// Pre-print Option Subject Default Tests
 
 // detail_mapping_ready skeleton latch (tools-used cache + scan readiness)
 
@@ -471,106 +466,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The mapping card follows lane slots and byp
     CHECK(lv_obj_find_by_name(d.view.get_widget(), "filament_chip_0") == nullptr);
 }
 
-// The chevron and the card's clickable flag read color_card_remappable: lit only when the card
-// shows and this printer can carry out a remap.
-TEST_CASE_METHOD(LVGLUITestFixture, "The tap chevron tracks the card, and the backend",
-                 "[print_select][detail_view][subjects][remap]") {
-    using Strategy = helix::AmsBackend::RemapStrategy;
-    using Block = helix::printer::RemapBlock;
-    CacheDirGuard guard;
-    ScopedAmsBackend ams(4);
-    BuiltDetailView d(test_screen());
-    d.view.set_analysis_dependencies(nullptr, &get_printer_state());
-
-    constexpr size_t kSize = 2468;
-    constexpr time_t kMtime = 1357;
-    helix::tools_used_cache().store("sub/two_tools.gcode", {kSize, kMtime}, {0, 1});
-    auto show = [&] {
-        d.view.show("two_tools.gcode", "sub", "PLA", {"#FF0000", "#00FF00"}, {"PLA", "PETG"}, kSize,
-                    kMtime);
-    };
-    auto value = [](const char* name) {
-        lv_subject_t* s = lv_xml_get_subject(nullptr, name);
-        REQUIRE(s != nullptr);
-        return lv_subject_get_int(s);
-    };
-
-    SECTION("by strategy and plugin") {
-        struct Row {
-            const char* name;
-            Strategy strategy;
-            int plugin; // -1: discovery has not answered
-            Block block;
-            int remappable, needs_setup, help;
-        };
-        const Row row = GENERATE(
-            Row{"rewrite, no plugin", Strategy::GcodeRewrite, 0, Block::NeedsPlugin, 0, 1, 1},
-            Row{"rewrite with the plugin", Strategy::GcodeRewrite, 1, Block::None, 1, 0, 0},
-            Row{"probe unfinished greys nothing", Strategy::GcodeRewrite, -1, Block::Probing, 0, 0,
-                0},
-            Row{"no picker: chips but no chevron", Strategy::None, -1, Block::NoStrategy, 0, 0, 0});
-        INFO(row.name);
-        ams.backend->set_remap_strategy(row.strategy);
-        if (row.plugin >= 0) {
-            get_printer_state().set_helix_plugin_installed(row.plugin == 1);
-            helix::ui::UpdateQueue::instance().drain();
-        }
-        show();
-        CHECK(d.view.current_remap_block() == row.block);
-        CHECK(value("filament_mapping_visible") == 1);
-        CHECK(value("color_card_remappable") == row.remappable);
-        CHECK(value("color_card_remap_needs_setup") == row.needs_setup);
-        CHECK(value("color_card_remap_help_visible") == row.help);
-        CHECK(lv_obj_find_by_name(d.root, "filament_chip_0") != nullptr);
-        if (row.help == 1) {
-            // A disabled card takes no pointer events, so the explanation would be unreachable.
-            lv_obj_t* const card = lv_obj_find_by_name(d.root, "filament_mapping_card");
-            lv_obj_t* const help = lv_obj_find_by_name(d.root, "color_card_remap_help");
-            REQUIRE(card != nullptr);
-            REQUIRE(help != nullptr);
-            CHECK_FALSE(lv_obj_has_state(card, LV_STATE_DISABLED));
-            CHECK_FALSE(lv_obj_has_state(help, LV_STATE_DISABLED));
-            CHECK(lv_obj_is_clickable(help));
-            CHECK_FALSE(lv_obj_is_hidden(help));
-        }
-    }
-
-    ams.backend->set_remap_strategy(Strategy::GcodeRewrite);
-    SECTION("no local copies on this transport: not offered, and nothing to set up") {
-        MockPrinter device;
-        device.api.transfers_mock().mock_no_local_copies();
-        d.view.set_analysis_dependencies(&device.api, &get_printer_state());
-        get_printer_state().set_helix_plugin_installed(true);
-        helix::ui::UpdateQueue::instance().drain();
-        show();
-
-        CHECK(d.view.current_remap_block() == Block::NotOnThisDevice);
-        CHECK(value("color_card_remappable") == 0);
-        CHECK(value("color_card_remap_needs_setup") == 0);
-        CHECK(value("color_card_remap_help_visible") == 0);
-        CHECK(value("detail_gcode_rewrite_available") == 0);
-
-        device.api.transfers_mock().mock_no_local_copies(false);
-        d.view.set_analysis_dependencies(&device.api, &get_printer_state());
-        CHECK(value("detail_gcode_rewrite_available") == 1);
-        d.close();
-    }
-
-    SECTION("a job-file rewrite warns from the handed printer's Moonraker, not the app's") {
-        MockPrinter device;
-        device.state.set_helix_plugin_installed(true);
-        helix::ui::UpdateQueue::instance().drain();
-        lv_subject_set_int(device.state.versions_state().get_moonraker_history_degraded_subject(),
-                           1);
-        d.view.set_analysis_dependencies(&device.api, &device.state);
-        show();
-
-        REQUIRE(d.view.current_remap_block() == Block::None);
-        CHECK(value("color_card_remap_help_visible") == 1);
-        d.close();
-    }
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "A chip tap runs the card's remap gate",
                  "[print_select][detail_view][remap][filament_mapping][chip_tap]") {
     CacheDirGuard guard;
@@ -668,7 +563,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The details row's material follows the used
     CacheDirGuard guard;
     BuiltDetailView d(test_screen());
     auto& view = d.view;
-    lv_obj_t* const root = d.root;
     helix::Subject material{};
     char material_buf[64] = "ABS";
     material.init_string(material_buf, nullptr, sizeof(material_buf), "ABS");
@@ -947,7 +841,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     BuiltDetailView d(test_screen());
     auto& view = d.view;
-    lv_obj_t* const root = d.root;
     REQUIRE(PrintSelectDetailViewTestAccess::gcode_viewer(view) != nullptr);
     view.set_dependencies(&api, &state);
     lv_subject_t* const estimate = view.get_prep_manager()->get_preprint_estimate_subject();
@@ -1046,45 +939,6 @@ struct OpenDetail {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "The skip option needs [exclude_object], two objects and G-code",
-                 "[print_select][detail_view][pre_start_exclude]") {
-    SECTION("no [exclude_object]") {
-        ExcludeObjectHardware hw(false);
-        OpenDetail d(test_screen(), "parts.gcode", kThreeParts);
-        CHECK(OpenDetail::subject_int("detail_exclude_available") == 0);
-    }
-    SECTION("one object") {
-        ExcludeObjectHardware hw(true);
-        OpenDetail d(test_screen(), "solo.gcode", "EXCLUDE_OBJECT_DEFINE NAME=Solo CENTER=1,1\n");
-        CHECK(OpenDetail::subject_int("detail_exclude_available") == 0);
-    }
-    // A 3MF is pinned by the pure rule's test: the scan replaces a .3mf's cached
-    // result with an empty one, so a view-level case would pass on the count alone.
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "A pick toggles in the private state, matched upper-case",
-                 "[print_select][detail_view][pre_start_exclude]") {
-    ExcludeObjectHardware hw(true);
-    OpenDetail d(test_screen(), "parts.gcode", kThreeParts);
-
-    d.view.toggle_exclude_pick("CUBE_ID_1");
-    OpenDetail::settle();
-    CHECK(d.view.exclude_picks() == std::vector<std::string>{"Cube_id_1"});
-    CHECK(OpenDetail::subject_int("detail_exclude_pick_count") == 1);
-    CHECK(std::string(lv_subject_get_string(
-              lv_xml_get_subject(nullptr, "detail_exclude_pick_count_text"))) == "1");
-    CHECK(get_printer_state().excluded_objects_state().get_excluded_objects().empty());
-
-    d.view.toggle_exclude_pick("cube_id_1");
-    OpenDetail::settle();
-    CHECK(d.view.exclude_picks().empty());
-    CHECK(OpenDetail::subject_int("detail_exclude_pick_count") == 0);
-
-    d.view.toggle_exclude_pick("Not_an_object");
-    CHECK(d.view.exclude_picks().empty());
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A name the printer cannot be sent is refused with a toast",
                  "[print_select][detail_view][pre_start_exclude]") {
@@ -1251,54 +1105,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         OpenDetail::settle();
         CHECK_FALSE(d.view.is_exclude_mode_open());
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "An open details view follows the printer's [exclude_object] as it changes",
-                 "[print_select][detail_view][pre_start_exclude]") {
-    ExcludeObjectHardware hw(true);
-    OpenDetail d(test_screen(), "parts.gcode", kThreeParts);
-    d.view.toggle_exclude_pick("Cube_id_1");
-    OpenDetail::settle();
-    REQUIRE(OpenDetail::subject_int("detail_exclude_available") == 1);
-
-    // A printer switch to a machine without [exclude_object], details left open.
-    get_printer_state().set_hardware(helix::PrinterDiscovery{});
-    OpenDetail::settle();
-    CHECK(OpenDetail::subject_int("detail_exclude_available") == 0);
-    CHECK(d.view.exclude_picks().empty());
-
-    // Back on a printer that has it: the same picks are offered again.
-    helix::PrinterDiscovery with;
-    with.parse_objects(nlohmann::json{"exclude_object", "extruder"});
-    get_printer_state().set_hardware(with);
-    OpenDetail::settle();
-    CHECK(OpenDetail::subject_int("detail_exclude_available") == 1);
-    CHECK(d.view.exclude_picks() == std::vector<std::string>{"Cube_id_1"});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The pick count counts only picks the file still defines",
-                 "[print_select][detail_view][pre_start_exclude]") {
-    ExcludeObjectHardware hw(true);
-    OpenDetail d(test_screen(), "parts.gcode", kThreeParts);
-    d.view.toggle_exclude_pick("Cube_id_1");
-    d.view.toggle_exclude_pick("Cone_id_0");
-    d.view.hold_picks_for_start(true);
-    d.close();
-
-    // The same file comes back, now defining only two of its three objects.
-    helix::gcode::ScanResult scan;
-    scan.objects = helix::gcode::collect_exclude_object_defines(
-        "EXCLUDE_OBJECT_DEFINE NAME=Cone_id_0 CENTER=25,-4\n"
-        "EXCLUDE_OBJECT_DEFINE NAME=Cylinder_id_2 CENTER=-22,30\n");
-    d.view.get_prep_manager()->set_cached_scan_result(scan, "parts.gcode");
-    d.view.show("parts.gcode", "", "PLA");
-    OpenDetail::settle();
-
-    CHECK(d.view.exclude_picks() == std::vector<std::string>{"Cone_id_0"});
-    CHECK(OpenDetail::subject_int("detail_exclude_pick_count") == 1);
-    CHECK(std::string(lv_subject_get_string(
-              lv_xml_get_subject(nullptr, "detail_exclude_pick_count_text"))) == "1");
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

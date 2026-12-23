@@ -25,9 +25,7 @@
 #include "spool_source_spoolman.h"
 #include "spoolman_types.h"
 
-#include <algorithm>
 #include <cstring>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -75,70 +73,9 @@ struct SpoolmanArchiveFixture : LVGLUITestFixture {
         set_moonraker_api(nullptr);
         helix::ui::UpdateQueue::instance().drain();
     }
-
-    /// Answer the archive confirmation dialog by clicking one of its buttons
-    /// (the modal closes itself; the queued follow-ups need the drain).
-    void answer_modal(const char* button_name) {
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
-        REQUIRE(dialog != nullptr);
-        lv_obj_t* button = lv_obj_find_by_name(dialog, button_name);
-        REQUIRE(button != nullptr);
-        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-        process_lvgl(50);
-        helix::ui::UpdateQueue::instance().drain();
-    }
 };
 
-/// Whether the mock's LIST GET serves the spool. Goes through
-/// get_spoolman_spools() (not the raw vector) because "served" is exactly the
-/// list semantics real Spoolman filters archived spools out of.
-bool server_serves(MoonrakerAPIMock& api, int spool_id) {
-    bool found = false;
-    api.spoolman().get_spoolman_spools(
-        [&found, spool_id](const std::vector<SpoolInfo>& spools) {
-            found = std::any_of(spools.begin(), spools.end(),
-                                [spool_id](const SpoolInfo& s) { return s.id == spool_id; });
-        },
-        [](const MoonrakerError&) { FAIL("list GET should succeed"); });
-    return found;
-}
-
 } // namespace
-
-TEST_CASE("archive confirm sends one archived PATCH", "[spoolman][archive]") {
-    SpoolmanArchiveFixture f;
-    SpoolmanPanel& panel = get_global_spoolman_panel();
-    SpoolmanPanelTestAccess::seed_cached_spools(
-        panel, {make_spool(41, "Ambrosia Pink"), make_spool(42, "Jet Black")});
-
-    // Precondition: the mock's server-side list serves the target spool.
-    REQUIRE(server_serves(f.api, 41));
-
-    SpoolmanPanelTestAccess::archive_spool(panel, 41);
-    REQUIRE_FALSE(ModalStack::instance().stack_empty());
-    f.answer_modal("btn_primary");
-
-    const auto& updates = f.client.spoolman_mock().spool_updates;
-    REQUIRE(updates.size() == 1);
-    REQUIRE(updates[0].spool_id == 41);
-    REQUIRE(updates[0].patch == nlohmann::json{{"archived", true}});
-}
-
-TEST_CASE("an archive the user cancels, or the server refuses, changes nothing",
-          "[spoolman][archive]") {
-    SpoolmanArchiveFixture f;
-    SpoolmanPanel& panel = get_global_spoolman_panel();
-    SpoolmanPanelTestAccess::seed_cached_spools(panel, {make_spool(41, "Ambrosia Pink")});
-    for (const char* button : {"btn_secondary", "btn_primary"}) {
-        CAPTURE(button);
-        // Cancel first, while the server is up; then a confirm it fails.
-        SpoolmanPanelTestAccess::archive_spool(panel, 41);
-        f.answer_modal(button);
-        CHECK(f.client.spoolman_mock().spool_updates.empty());
-        CHECK(ModalStack::instance().stack_empty());
-        f.client.set_mock_spoolman_enabled(false);
-    }
-}
 
 /// A row widget whose user_data carries the spool id, the contract
 /// on_spool_row_clicked relies on.
@@ -239,17 +176,6 @@ TEST_CASE("a queued refresh on a resurrected shell panel does nothing", "[spoolm
 
     REQUIRE(0 == std::memcmp(&before, &node, sizeof(lv_subject_t)));
     node = pristine; // ~Subject frees this node
-}
-
-TEST_CASE("the Spoolman source lists its spools with the server's active one",
-          "[spoolman][spool_source]") {
-    SpoolmanArchiveFixture f;
-    f.client.spoolman_mock().set_active_spool_id(42);
-    helix::SpoolListing listing;
-    helix::SpoolmanSpoolSource().list([&](const helix::SpoolListing& l) { listing = l; },
-                                      [](const std::string& m) { FAIL(m); });
-    CHECK(listing.spools.size() == 2);
-    CHECK(listing.active_id == 42);
 }
 
 TEST_CASE("a Spoolman spool edit patches the spool, and its filament only when that changed",

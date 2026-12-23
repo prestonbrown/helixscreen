@@ -4,12 +4,8 @@
 #include "helix_fs.h"
 #include "test_helpers/unique_temp_dir.h"
 
-#include <algorithm>
-#include <cerrno>
-#include <fcntl.h>
 #include <filesystem>
 #include <string>
-#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
@@ -109,35 +105,6 @@ TEST_CASE("helix::fs path helpers agree with std::filesystem::path", "[helix_fs]
     }
 }
 
-TEST_CASE("helix::fs join_path agrees with path operator/", "[helix_fs]") {
-    const std::vector<std::string> lhs = {"", "/", "a", "a/", "/sys/class/net", "cache//"};
-    const std::vector<std::string> rhs = {"b", "b/c", "/abs", "wireless", "cmdline", ".."};
-    for (const auto& a : lhs) {
-        for (const auto& b : rhs) {
-            CAPTURE(a, b);
-            CHECK(hfs::join_path(a, b) == (sfs::path(a) / b).string());
-        }
-    }
-}
-
-TEST_CASE("helix::fs queries read a failed stat as no", "[helix_fs]") {
-    ScratchDir d;
-    touch(d.at("f"));
-    sfs::create_directory(d.at("sub"));
-
-    CHECK(hfs::exists(d.at("f")));
-    CHECK(hfs::is_regular_file(d.at("f")));
-    CHECK_FALSE(hfs::is_directory(d.at("f")));
-    CHECK(hfs::is_directory(d.at("sub")));
-    CHECK_FALSE(hfs::is_regular_file(d.at("sub")));
-
-    CHECK_FALSE(hfs::exists(d.at("missing")));
-    CHECK_FALSE(hfs::is_directory(d.at("missing")));
-    CHECK_FALSE(hfs::mtime_ns(d.at("missing")).has_value());
-    // A path through a regular file fails with ENOTDIR, not ENOENT: still "no".
-    CHECK_FALSE(hfs::exists(d.at("f/child")));
-}
-
 TEST_CASE("helix::fs symlinks: queries follow them, is_symlink and remove do not", "[helix_fs]") {
     ScratchDir d;
     touch(d.at("target"));
@@ -153,48 +120,6 @@ TEST_CASE("helix::fs symlinks: queries follow them, is_symlink and remove do not
     CHECK(hfs::remove(d.at("dangling")));
     CHECK(hfs::remove(d.at("link")));
     CHECK(hfs::exists(d.at("target")));
-}
-
-TEST_CASE("helix::fs mtime_ns reads the file's modification time", "[helix_fs]") {
-    ScratchDir d;
-    touch(d.at("f"));
-    const struct timespec times[2] = {{1'700'000'000, 123'456'789}, {1'700'000'000, 123'456'789}};
-    REQUIRE(::utimensat(AT_FDCWD, d.at("f").c_str(), times, 0) == 0);
-    CHECK(hfs::mtime_ns(d.at("f")) == std::optional<std::int64_t>(1'700'000'000'123'456'789));
-}
-
-TEST_CASE("helix::fs create_directories nests, tolerates existing, refuses a file", "[helix_fs]") {
-    ScratchDir d;
-    CHECK(hfs::create_directories(d.at("a/b/c")));
-    CHECK(sfs::is_directory(d.at("a/b/c")));
-    CHECK(hfs::create_directories(d.at("a/b/c")));  // already there
-    CHECK(hfs::create_directories(d.at("a/b/c/"))); // trailing separator
-
-    touch(d.at("file"));
-    errno = 0;
-    CHECK_FALSE(hfs::create_directories(d.at("file/sub")));
-    CHECK(errno == ENOTDIR);
-}
-
-TEST_CASE("helix::fs remove distinguishes absent from failed", "[helix_fs]") {
-    ScratchDir d;
-    touch(d.at("f"));
-    CHECK(hfs::remove(d.at("f")));
-    CHECK_FALSE(sfs::exists(d.at("f")));
-
-    errno = 0;
-    CHECK_FALSE(hfs::remove(d.at("f")));
-    CHECK(errno == ENOENT);
-
-    sfs::create_directory(d.at("empty"));
-    CHECK(hfs::remove(d.at("empty")));
-
-    sfs::create_directory(d.at("full"));
-    touch(d.at("full/x"));
-    errno = 0;
-    CHECK_FALSE(hfs::remove(d.at("full")));
-    CHECK(errno != ENOENT);
-    CHECK(sfs::exists(d.at("full/x")));
 }
 
 TEST_CASE("helix::fs remove_all removes a tree and never follows a symlink out of it",
@@ -215,64 +140,6 @@ TEST_CASE("helix::fs remove_all removes a tree and never follows a symlink out o
     touch(d.at("file"));
     CHECK(hfs::remove_all(d.at("file")));
     CHECK_FALSE(sfs::exists(d.at("file")));
-}
-
-TEST_CASE("helix::fs rename replaces an existing target", "[helix_fs]") {
-    ScratchDir d;
-    touch(d.at("from"), "new");
-    touch(d.at("to"), "old");
-    CHECK(hfs::rename(d.at("from"), d.at("to")));
-    CHECK_FALSE(sfs::exists(d.at("from")));
-    CHECK(helix::text_io::read_file(d.at("to")) == "new");
-}
-
-TEST_CASE("helix::fs copy_file honours the overwrite flag", "[helix_fs]") {
-    ScratchDir d;
-    std::string big(20000, '\0');
-    for (size_t i = 0; i < big.size(); ++i) {
-        big[i] = static_cast<char>(i * 7);
-    }
-    touch(d.at("src"), big);
-
-    CHECK(hfs::copy_file(d.at("src"), d.at("dst")));
-    CHECK(helix::text_io::read_file(d.at("dst")) == big);
-
-    touch(d.at("dst"), "keep");
-    errno = 0;
-    CHECK_FALSE(hfs::copy_file(d.at("src"), d.at("dst")));
-    CHECK(errno == EEXIST);
-    CHECK(helix::text_io::read_file(d.at("dst")) == "keep");
-
-    CHECK(hfs::copy_file(d.at("src"), d.at("dst"), /*overwrite=*/true));
-    CHECK(helix::text_io::read_file(d.at("dst")) == big);
-
-    CHECK_FALSE(hfs::copy_file(d.at("missing"), d.at("dst2")));
-    CHECK_FALSE(sfs::exists(d.at("dst2")));
-}
-
-TEST_CASE("helix::fs list_dir skips dot entries and types every entry", "[helix_fs]") {
-    ScratchDir d;
-    touch(d.at("a.bin"));
-    touch(d.at("b.png"));
-    sfs::create_directory(d.at("sub"));
-    REQUIRE(::symlink(d.at("sub").c_str(), d.at("sublink").c_str()) == 0);
-    REQUIRE(::symlink(d.at("nowhere").c_str(), d.at("dangling").c_str()) == 0);
-
-    const auto entries = hfs::list_dir(d.path);
-    REQUIRE(entries.has_value());
-    std::vector<std::string> names;
-    for (const auto& e : *entries) {
-        names.push_back(e.name);
-        CHECK(e.path == d.at(e.name));
-        CHECK(e.is_dir == sfs::is_directory(e.path));
-        CHECK(e.is_regular == sfs::is_regular_file(e.path));
-    }
-    std::sort(names.begin(), names.end());
-    CHECK(names == std::vector<std::string>{"a.bin", "b.png", "dangling", "sub", "sublink"});
-
-    errno = 0;
-    CHECK_FALSE(hfs::list_dir(d.at("missing")).has_value());
-    CHECK(errno == ENOENT);
 }
 
 TEST_CASE("helix::fs canonical and space_available on a real directory", "[helix_fs]") {

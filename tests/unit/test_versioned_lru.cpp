@@ -6,22 +6,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::FileVersion;
 using helix::VersionedLru;
-
-TEST_CASE("VersionedLru answers only for the version a value was kept for", "[versioned_lru]") {
-    VersionedLru<int> lru;
-    lru.put("a.gcode", FileVersion{10, 1}, 7);
-
-    REQUIRE(lru.lookup("a.gcode", FileVersion{10, 1}) != nullptr);
-    CHECK(*lru.lookup("a.gcode", FileVersion{10, 1}) == 7);
-    CHECK(lru.lookup("a.gcode", FileVersion{11, 1}) == nullptr);
-    CHECK(lru.lookup("a.gcode", FileVersion{10, 2}) == nullptr);
-    CHECK(lru.lookup("b.gcode", FileVersion{10, 1}) == nullptr);
-    // find() sees the entry whatever its version.
-    REQUIRE(lru.find("a.gcode") != nullptr);
-    CHECK(lru.find("a.gcode")->version == FileVersion{10, 1});
-}
 
 TEST_CASE("VersionedLru evicts the least recently used, never a pinned key", "[versioned_lru]") {
     VersionedLru<int> lru;

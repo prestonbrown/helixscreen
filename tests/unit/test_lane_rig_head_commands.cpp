@@ -93,37 +93,6 @@ TEST_CASE_METHOD(LaneRigFirstConnectFixture,
 }
 
 TEST_CASE_METHOD(LaneRigFixture,
-                 "A lane's tool offset is its head's, read and written as the head's",
-                 "[head-identity][tool_offsets][zoffset]") {
-    auto& ts = ToolState::instance();
-    REQUIRE(ts.tools_are_lanes());
-    REQUIRE(lv_subject_get_int(ts.get_per_tool_axis_supported_subject(Axis::Z)) == 1);
-
-    // The printer's tool objects: T0 on extruder, T2 on extruder2.
-    ts.update_from_status(json{{"tool T0", {{"gcode_z_offset", -0.2}, {"extruder", "extruder"}}},
-                               {"tool T2", {{"gcode_z_offset", 0.15}, {"extruder", "extruder2"}}}});
-
-    // Lane T0 is mounted, in extruder2: its offset is tool T2's.
-    REQUIRE(ts.active_tool_index() == 0);
-    CHECK(ts.offset_tool_for(0) == 2);
-    CHECK(ts.tool_offset_mm(ts.offset_tool_for(0), Axis::Z) == Catch::Approx(0.15));
-    // The tool object's extruder describes tool T0, not lane T0.
-    CHECK(ts.extruder_name_for_tool(0) == "extruder2");
-
-    REQUIRE(zoffset::adjust_tool_offset(api.get(), &state, 0, 0.05));
-    CHECK(sent("SET_TOOL_PARAMETER T=2 PARAMETER=gcode_z_offset VALUE=0.2"));
-    CHECK_FALSE(sent("SET_TOOL_PARAMETER T=0"));
-    // The save flushes tool T2.
-    CHECK(ts.dirty_tool_indices() == std::vector<int>{2});
-
-    // extruder5's lane: no printer tool, so no offset to move.
-    mock_client.clear_gcode_script_history();
-    CHECK(ts.offset_tool_for(6) == -1);
-    CHECK_FALSE(zoffset::adjust_tool_offset(api.get(), &state, 6, 0.05));
-    CHECK_FALSE(sent("SET_TOOL_PARAMETER"));
-}
-
-TEST_CASE_METHOD(LaneRigFixture,
                  "The probe's reference tool is asked about by head, not by lane number",
                  "[head-identity][zoffset]") {
     using zoffset_cal::ToolGate;

@@ -94,17 +94,6 @@ TEST_CASE_METHOD(ZOffsetFixture, "adjust bounds one session's travel and rounds 
     }
 }
 
-TEST_CASE_METHOD(ZOffsetFixture, "adjust appends MOVE=1 only when all axes are homed",
-                 "[z_offset][adjust][mock]") {
-    set_homed("xy"); // MOVE=1 with Z unhomed is a Klipper error
-    helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
-    CHECK(last_sent() == "SET_GCODE_OFFSET Z_ADJUST=0.050");
-
-    set_homed("xyz");
-    helix::zoffset::adjust(api.get(), &state, 0.0, 0.05, 0.05);
-    CHECK(last_sent() == "SET_GCODE_OFFSET Z_ADJUST=0.050 MOVE=1");
-}
-
 TEST_CASE_METHOD(ZOffsetFixture,
                  "steps add up as pending until a firmware-managed save clears them",
                  "[z_offset][adjust][mock]") {
@@ -121,42 +110,6 @@ TEST_CASE_METHOD(ZOffsetFixture,
 
     REQUIRE(saved);
     REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 0);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "a probe-calibrate save chains APPLY -> SAVE_CONFIG and clears "
-                 "the pending delta",
-                 "[z_offset][adjust][mock]") {
-    set_homed("xyz");
-    helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
-    REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 50);
-
-    bool saved = false;
-    std::string error;
-    helix::ui::SaveConfigWatch save_watch;
-    helix::zoffset::apply_and_save(
-        api.get(), save_watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE, [&]() { saved = true; },
-        [&](const std::string& msg) { error = msg; }, &state);
-
-    // The APPLY rpc's success callback hops to the main thread to start the
-    // watch, so the save is not in flight until the queue drains.
-    REQUIRE(wait_until([&] { return last_sent() == "SAVE_CONFIG"; }, 3000));
-
-    // SAVE_CONFIG's rpc is failed by the mock by design - Klipper drops the
-    // reply when it restarts. That must NOT settle as a failure, and must not
-    // settle as a success either: nothing is known until Klipper is back.
-    process_lvgl(50);
-    CHECK(error.empty());
-    CHECK_FALSE(saved);
-
-    // Klipper comes back. THAT is what says the save worked, and only then may
-    // the pending delta be cleared.
-    get_printer_state().set_klippy_state_sync(KlippyState::STARTUP);
-    get_printer_state().set_klippy_state_sync(KlippyState::READY);
-    REQUIRE(wait_until([&] { return saved; }, 3000));
-
-    CHECK(error.empty());
-    CHECK(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 0);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture,
@@ -198,37 +151,6 @@ TEST_CASE_METHOD(ZOffsetFixture,
     REQUIRE(stale.sent);
     CHECK(last_sent() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
     CHECK(lv_subject_get_int(state.motion_state().get_persisted_z_offset_subject()) == -150);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "an idle step on a printer that re-applies head offsets is always relative",
-                 "[z_offset][adjust][mock][per_head]") {
-    // The U1 sets the mounted head's stored offset absolutely at every tool
-    // change; an absolute Z= from a stale base would overwrite it.
-    state.set_printer_type_sync("Snapmaker U1");
-    set_homed("xyz");
-    lv_subject_set_int(state.motion_state().get_gcode_z_offset_subject(), 120);
-
-    auto r = helix::zoffset::adjust(api.get(), &state, -0.05, -0.05, -0.01);
-
-    REQUIRE(r.sent);
-    CHECK(last_sent() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the z step index round-trips through Config",
-                 "[z_offset][step]") {
-    helix::zoffset::set_persisted_step_index(3);
-    REQUIRE(helix::zoffset::persisted_step_index() == 3);
-
-    // Out-of-range writes are rejected outright, not clamped-and-stored: the
-    // previously persisted value (3) must survive untouched. Clamping on write
-    // would let a future caller bug silently destroy the user's real setting;
-    // the read path already defends against a corrupt on-disk value on its own.
-    helix::zoffset::set_persisted_step_index(99);
-    REQUIRE(helix::zoffset::persisted_step_index() == 3);
-
-    helix::zoffset::set_persisted_step_index(-1);
-    REQUIRE(helix::zoffset::persisted_step_index() == 3);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture,

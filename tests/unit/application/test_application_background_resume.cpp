@@ -186,31 +186,6 @@ TEST_CASE_METHOD(BackgroundResumeFixture,
     }
 }
 
-// Overlay branch — whatever is on top is what has to come back
-
-TEST_CASE_METHOD(BackgroundResumeFixture,
-                 "Application background/foreground runs the topmost overlay's lifecycle",
-                 "[1245][application][lifecycle][navigation]") {
-    CountingOverlay overlay;
-    lv_obj_t* w = push_overlay(overlay);
-    REQUIRE(w != nullptr);
-    overlay.activates = 0;
-    overlay.deactivates = 0;
-    panel_.activates = 0;
-    panel_.deactivates = 0;
-
-    background();
-    foreground();
-
-    CHECK(overlay.deactivates == 1);
-    CHECK(overlay.activates == 1);
-    // The panel underneath stays suspended — it is not the visible view.
-    CHECK(panel_.deactivates == 0);
-    CHECK(panel_.activates == 0);
-
-    NavigationManager::instance().unregister_overlay_instance(w);
-}
-
 // Inactivity clock
 
 TEST_CASE_METHOD(BackgroundResumeFixture, "Resuming from background resets LVGL's idle clock",

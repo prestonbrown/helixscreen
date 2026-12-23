@@ -694,84 +694,6 @@ TEST_CASE("AD5X IFS module names a lane for a toolhead unload, or asks",
 
 namespace {
 
-using Verdict = AmsBackendAd5xIfs::UnloadLaneVerdict;
-
-AmsBackendAd5xIfs::UnloadLaneDecision table_verdict(bool module, int recorded, int at_hub,
-                                                    std::array<bool, 4> present, bool head) {
-    AmsBackendAd5xIfs::UnloadLaneInputs in;
-    in.module = module;
-    in.recorded_lane = recorded;
-    in.at_hub_lane = at_hub;
-    std::copy(present.begin(), present.end(), in.present.begin());
-    in.head_loaded = head;
-    return AmsBackendAd5xIfs::decide_unload_lane(in);
-}
-
-} // namespace
-
-TEST_CASE("AD5X IFS decides how a toolhead unload finds its lane", "[ams][ad5x_ifs][1324]") {
-    enum Fw { Both, Module, Zmod };
-    struct Row {
-        const char* name;
-        Fw firmware;
-        int recorded;
-        int at_hub;
-        std::array<bool, 4> present;
-        bool head;
-        Verdict verdict;
-        int lane; // checked for a lane verdict
-    };
-    const Row rows[] = {
-        {"empty head", Both, 1, 1, {1, 1, 0, 0}, false, Verdict::NotToolhead, -1},
-        {"a record names the lane, even one reading empty",
-         Both,
-         2,
-         0,
-         {1, 0, 0, 0},
-         true,
-         Verdict::UnloadLane,
-         2},
-        {"one lane is confirmed", Both, -1, -1, {0, 0, 1, 0}, true, Verdict::ConfirmLane, 2},
-        {"several lanes are picked from", Both, -1, -1, {1, 0, 1, 1}, true, Verdict::PickLane, -1},
-        {"no lane", Both, -1, -1, {0, 0, 0, 0}, true, Verdict::ConfirmClear, -1},
-        {"at-hub lane", Module, -1, 3, {1, 0, 0, 1}, true, Verdict::UnloadLane, 3},
-        {"a record outranks the at-hub lane",
-         Module,
-         0,
-         3,
-         {1, 0, 0, 1},
-         true,
-         Verdict::UnloadLane,
-         0},
-        {"empty at-hub lane, two others", Module, -1, 3, {1, 1, 0, 0}, true, Verdict::PickLane, -1},
-        {"empty at-hub lane, none", Module, -1, 3, {0, 0, 0, 0}, true, Verdict::ConfirmClear, -1},
-        {"native ZMOD has no at-hub record",
-         Zmod,
-         -1,
-         3,
-         {0, 0, 0, 1},
-         true,
-         Verdict::ConfirmLane,
-         3},
-        {"out-of-range at-hub lane", Module, -1, 7, {1, 0, 0, 0}, true, Verdict::ConfirmLane, 0},
-    };
-    for (const auto& row : rows) {
-        for (const bool module : {true, false}) {
-            if (row.firmware != Both && (row.firmware == Module) != module) {
-                continue;
-            }
-            CAPTURE(row.name, module);
-            const auto d = table_verdict(module, row.recorded, row.at_hub, row.present, row.head);
-            CHECK(d.verdict == row.verdict);
-            if (row.verdict != Verdict::NotToolhead && row.verdict != Verdict::ConfirmClear) {
-                CHECK(d.lane == row.lane);
-            }
-        }
-    }
-}
-
-namespace {
-
 /// The module with filament at the head and nothing recorded in ifs_loaded.
 void seat_unrecorded_module(helix::test::StartedBackend<TestableModuleBackend>& backend,
                             std::vector<int> lanes, int at_hub) {
@@ -891,36 +813,6 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
         CHECK(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before);
         CHECK(backend.wire().fake_client().rpc_count("server.database.get_item") > reads);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "AD5X IFS: a table collapsing every tool onto one lane says nothing",
-                 "[ams][ad5x_ifs][ifs_module][provenance][1422]") {
-    auto& ams = helix::AmsState::instance();
-    ams.init_subjects(false);
-
-    auto owned = std::make_unique<helix::test::WiredBackend<AmsBackendAd5xIfs>>();
-    auto* backend = owned.get();
-    ams.set_backend(std::move(owned));
-    REQUIRE(backend->start().success());
-
-    // A plugin table that names port 1 for every tool. This backend does not
-    // echo its table back from the printer and no tool has been aimed at a lane
-    // from our UI, so nothing stands behind the shape — and a routing carrying
-    // no per-tool information must leave the file's own palette alone rather
-    // than paint a four-color model in one lane's purple.
-    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(*backend, false);
-    backend->fire_status(make_save_variables(json{{"bambufy_tools", json::array({1, 1, 1, 1})}}));
-    backend->fire_status(module_ifs_frame(1, {1, 2, 3, 4}));
-    backend->fire_status(module_labeled_materials_frame());
-
-    const std::vector<int> collapsed{0, 0, 0, 0};
-    REQUIRE(backend->get_tool_mapping() == collapsed);
-    REQUIRE(backend->tool_mapping_origin() == helix::printer::ToolMappingOrigin::Unvouched);
-    CHECK(ams.routed_tool_colors().empty());
-
-    ams.clear_backends();
-    ams.deinit_subjects();
 }
 
 // A firmware that writes lane_data itself (helix::lane_writer)

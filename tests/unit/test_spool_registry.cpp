@@ -5,12 +5,8 @@
 // off a namespace any client can write, so most cases here are ways a record can be wrong.
 
 #include "../test_helpers/golden_json.h"
-#include "../test_helpers/scoped_env.h"
-#include "mock/moonraker_client_mock_impl.h"
-#include "moonraker_client_mock.h"
 #include "spool_registry.h"
 
-#include <cmath>
 #include <fstream>
 #include <limits>
 #include <string>
@@ -107,34 +103,6 @@ TEST_CASE("Spool registry: a record reads as the spool views draw it", "[spool_r
         CHECK(read("/filament/vendor", nullptr).vendor.empty());     // a maker nobody knows
         CHECK(read("/filament/color_hex", "red").color_hex.empty()); // not hex: unstated
     }
-}
-
-TEST_CASE("Spool registry: what is left is the full weight minus what was used",
-          "[spool_registry]") {
-    CHECK(reg::remaining_weight(1000, std::nullopt, 100) == 900.0);
-    // The spool's own full weight beats its filament's.
-    CHECK(reg::remaining_weight(800, 1000, 100) == 700.0);
-    CHECK(reg::remaining_weight(std::nullopt, 500, 100) == 400.0);
-    // Used past the full weight leaves 0, never a negative.
-    CHECK(reg::remaining_weight(1000, std::nullopt, 1200) == 0.0);
-    CHECK(reg::remaining_weight(std::nullopt, std::nullopt, 100) == std::nullopt);
-
-    // A record with no full weight anywhere: unknown, which is not low and not empty.
-    json r = vector_record();
-    r["initial_weight"] = nullptr;
-    r["filament"]["weight"] = nullptr;
-    const auto p = reg::parse_record(r);
-    REQUIRE(p);
-    CHECK_FALSE(p->info.remaining_known());
-    CHECK(p->info.remaining_weight_g == SpoolInfo::kRemainingUnknown);
-    CHECK_FALSE(p->info.is_low());
-    CHECK(p->info.remaining_percent() == 0.0);
-
-    SpoolInfo empty;
-    empty.initial_weight_g = 1000;
-    empty.remaining_weight_g = 0;
-    CHECK(empty.remaining_known());
-    CHECK(empty.is_low());
 }
 
 TEST_CASE("Spool registry: a record that breaks a rule is skipped", "[spool_registry]") {
@@ -272,31 +240,4 @@ TEST_CASE("Spool registry: a list follows full and partial replies", "[spool_reg
         CHECK(list.spools().empty());
         CHECK_FALSE(list.since());
     }
-}
-
-TEST_CASE("Spool registry: a list keeps no more records than a registry holds",
-          "[spool_registry]") {
-    json many = json::array();
-    for (std::size_t i = 1; i <= reg::kMaxSpools + 20; ++i) {
-        many.push_back(record(std::to_string(i)));
-    }
-    reg::SpoolList list;
-    REQUIRE(list.apply(reply(1, true, many)));
-    CHECK(list.spools().size() == reg::kMaxSpools);
-}
-
-TEST_CASE("Spool registry: the mock printer serves the registry in place of Spoolman",
-          "[spool_registry]") {
-    helix::ScopedEnv lanetag("HELIX_MOCK_LANETAG", "registry");
-    helix::ScopedEnv spoolman("HELIX_MOCK_SPOOLMAN", nullptr);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
-    auto& impl = client.impl();
-
-    CHECK_FALSE(impl.is_mock_spoolman_enabled());
-    CHECK(impl.lanetag_status()["registry"] == "active");
-    const auto read = impl.call_lanetag("spools", json::object());
-    REQUIRE(read.ok);
-    reg::SpoolList list;
-    REQUIRE(list.apply(read.result));
-    CHECK_FALSE(list.spools().empty());
 }

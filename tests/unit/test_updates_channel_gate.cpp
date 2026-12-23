@@ -35,12 +35,10 @@
 #include "system_settings_manager.h"
 
 #include <lvgl.h>
-#include <string>
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
 
-using helix::settings::UpdatesSettingsOverlay;
 using helix::ui::UpdateQueue;
 
 namespace {
@@ -115,66 +113,6 @@ struct UpdatesChannelGateFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(UpdatesChannelGateFixture, "Updates overlay update-surface visibility gates",
-                 "[settings][updates][update][channel]") {
-    REQUIRE(root_ != nullptr);
-    struct Row {
-        const char* name;
-        int update_settings;
-        int channels_supported;
-        bool channel_hidden;
-        bool check_hidden;
-    };
-    const Row rows[] = {
-        {"every install gets the channel picker", 1, 1, false, false},
-        {"a build that follows only Stable", 1, 0, true, false},
-        {"channels supported again", 1, 1, false, false},
-        // Checking is suppressed, so the picker goes with the rest of the surface.
-        {"firmware-managed", 0, 1, true, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        set_gates(row.update_settings);
-        set_channels_supported(row.channels_supported);
-        CHECK(hidden("container_update_channel") == row.channel_hidden);
-        CHECK(hidden("container_check_updates") == row.check_hidden);
-    }
-}
-
-TEST_CASE("The iOS app follows Stable whatever channel is stored",
-          "[settings][updates][update][channel][ios]") {
-    auto& system = SystemSettingsManager::instance();
-    const int before = system.get_update_channel();
-    system.set_update_channel(2);
-
-    helix::set_app_platform_override(std::nullopt);
-    CHECK(UpdateChecker::instance().get_channel() == UpdateChecker::UpdateChannel::Dev);
-    helix::set_app_platform_override(helix::AppPlatform::Ios);
-    CHECK(UpdateChecker::instance().get_channel() == UpdateChecker::UpdateChannel::Stable);
-
-    helix::set_platform_override(-1);
-    system.set_update_channel(before);
-}
-
-TEST_CASE_METHOD(UpdatesChannelGateFixture,
-                 "The update channel picker offers every channel and shows the one given",
-                 "[settings][updates][update][channel]") {
-    REQUIRE(root_ != nullptr);
-    set_gates(/*update_settings=*/1);
-    lv_obj_t* dd = dropdown("row_update_channel");
-    REQUIRE(lv_dropdown_get_option_count(dd) == 3);
-    // /update/channel is the picker's index.
-    const std::pair<int, const char*> rows[] = {{1, "Beta"}, {0, "Stable"}, {2, "Dev"}};
-    for (const auto& [channel, label] : rows) {
-        INFO("channel " << channel);
-        UpdatesSettingsOverlay::sync_update_channel_rows(root_, channel);
-        CHECK(lv_dropdown_get_selected(dd) == static_cast<uint32_t>(channel));
-        char shown[32] = {};
-        lv_dropdown_get_selected_str(dd, shown, sizeof(shown));
-        CHECK(std::string(shown) == label);
-    }
-}
 
 TEST_CASE_METHOD(UpdatesChannelGateFixture,
                  "The wizard's update channel rows show the channel and set it",

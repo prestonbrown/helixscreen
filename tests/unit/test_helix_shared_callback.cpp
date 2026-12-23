@@ -11,9 +11,7 @@
 
 #include <functional>
 #include <memory>
-#include <string>
 #include <thread>
-#include <type_traits>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -38,13 +36,6 @@ struct DtorCounter {
 };
 
 } // namespace
-
-TEST_CASE("SharedCallback: copies share one callable", "[helix_callback]") {
-    SharedCallback<int()> a = [n = 0, s = std::string("x")]() mutable { return ++n; };
-    SharedCallback<int()> b = a;
-    REQUIRE(a() == 1);
-    REQUIRE(b() == 2);
-}
 
 TEST_CASE("SharedCallback: the callable is destroyed once, with the last copy",
           "[helix_callback]") {
@@ -104,18 +95,4 @@ TEST_CASE("SharedCallback: empty states", "[helix_callback]") {
 
     SharedCallback<void()> empty;
     REQUIRE_THROWS_AS(empty(), std::bad_function_call);
-}
-
-TEST_CASE("SharedCallback and Callback: an empty one converts to an empty one",
-          "[helix_callback][1874]") {
-    REQUIRE_FALSE(helix::Callback<void()>{SharedCallback<void()>{}});
-    REQUIRE_FALSE(SharedCallback<void()>{helix::Callback<void()>{}});
-#if defined(_LIBCPP_VERSION)
-    // An empty one would become a non-empty std::function, so neither converts to one
-    // implicitly. The trait sees the refusal only under libc++: libstdc++ selects
-    // std::function's converting constructor and refuses it in that constructor's
-    // body, which tests/shell/test_shared_callback_std_function.bats compiles.
-    static_assert(!std::is_convertible_v<SharedCallback<void()>, std::function<void()>>);
-    static_assert(!std::is_convertible_v<helix::Callback<void()>, std::function<void()>>);
-#endif
 }

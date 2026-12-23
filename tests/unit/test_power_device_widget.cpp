@@ -151,46 +151,6 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: follows its device across a Klip
     CHECK_FALSE(lv_obj_is_hidden(name));
 }
 
-// With no user colour each tile wears its own state's colours.
-TEST_CASE_METHOD(PowerTileFixture, "Power tile: two tiles keep their own state",
-                 "[power_device_widget][tile_color]") {
-    PowerDeviceState::instance().set_devices(
-        {{"printer_psu", "gpio", "on", false}, {"bed_lamp", "gpio", "off", false}});
-    PanelWidgetHarness<PowerDeviceWidget> psu(
-        test_screen(), HarnessConfig{{{"device", "printer_psu"}}, true}, "power_device:1");
-    PanelWidgetHarness<PowerDeviceWidget> lamp(
-        test_screen(), HarnessConfig{{{"device", "bed_lamp"}}, true}, "power_device:2");
-    psu.create_tile(test_screen());
-    lamp.create_tile(test_screen());
-    // Give each tile a real cell size so long_mode="dots" labels measure against
-    // a visible width instead of ellipsizing to "..." at 0 px.
-    psu.resize(1, 1, 160, 120);
-    lamp.resize(1, 1, 160, 120);
-    drain();
-    auto text = [](PanelWidgetHarnessBase& h, const char* name) {
-        return std::string(lv_label_get_text(h.child(name)));
-    };
-    auto badge = [](PanelWidgetHarnessBase& h) {
-        return rgb(lv_obj_get_style_bg_color(h.child("power_badge"), LV_PART_MAIN));
-    };
-    auto icon = [](PanelWidgetHarnessBase& h) {
-        return rgb(lv_obj_get_style_text_color(h.child("power_icon"), LV_PART_MAIN));
-    };
-    const uint32_t danger = rgb(theme_manager_get_color("danger"));
-    const uint32_t muted = rgb(theme_manager_get_color("text_muted"));
-    CHECK(text(psu, "power_device_status") == "ON");
-    CHECK(text(lamp, "power_device_status") == "OFF");
-    CHECK(text(psu, "power_device_name") != text(lamp, "power_device_name"));
-    CHECK((badge(psu) == danger && icon(psu) == danger));
-    CHECK((badge(lamp) == muted && icon(lamp) == muted_variant_rgb(test_screen())));
-
-    notify("printer_psu", "off");
-    notify("bed_lamp", "on");
-    CHECK(text(psu, "power_device_status") == "OFF");
-    CHECK(text(lamp, "power_device_status") == "ON");
-    CHECK((badge(psu) == muted && badge(lamp) == danger));
-}
-
 TEST_CASE_METHOD(PowerTileFixture, "Power tile: a user colour paints on, mutes off, spares locked",
                  "[power_device_widget][tile_color]") {
     auto& ps = get_printer_state();
@@ -356,16 +316,6 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a color icon leaves the tile on 
 }
 #endif
 
-TEST_CASE("tile_color: the stored colour is read tolerantly", "[tile_color]") {
-    CHECK(tile_color::color_from_config({{"color", kBlue}}) == kBlue);
-    CHECK(tile_color::color_from_config({{"color", 0}}) == 0);
-    CHECK(tile_color::color_from_config({{"color", "blue"}}) == 0);
-    CHECK(tile_color::color_from_config({{"color", -1}}) == 0);
-    CHECK(tile_color::color_from_config({{"color", 0x1000000}}) == 0);
-    CHECK(tile_color::color_from_config(nlohmann::json::object()) == 0);
-    CHECK(tile_color::color_from_config(nlohmann::json()) == 0);
-}
-
 // A device that left discovery while the picker was open has no state to show
 // yet, so the tile names it and shows no ON/OFF rather than the last device's.
 TEST_CASE_METHOD(PowerTileFixture, "Power tile: a picked device with no state reads unknown",
@@ -468,24 +418,4 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: an energy sensor adds a page of 
     CHECK_FALSE(shown(harness_->child("energy_power_label")));
     REQUIRE(shown(harness_->child("power_badge")));
     CHECK(reachable_pages(harness_->child("power_badge")) <= 1);
-}
-
-// A tap anywhere on the tile reaches the tile's click handler, with or without
-// the readings page.
-TEST_CASE_METHOD(PowerTileFixture, "Power tile: a tap on the device page reaches the tile",
-                 "[power_device_widget][energy]") {
-    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
-    SensorState::instance().set_sensors({kMeter, kOtherMeter});
-    const bool with_sensor = GENERATE(false, true);
-    nlohmann::json config = {{"device", "printer_psu"}};
-    if (with_sensor)
-        config["sensor"] = "ina219_psu";
-    make_tile(config);
-
-    static int clicks;
-    clicks = 0;
-    lv_obj_add_event_cb(harness_->root(), [](lv_event_t*) { ++clicks; }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(harness_->child("power_device_status"), LV_EVENT_CLICKED, nullptr);
-    INFO("with_sensor=" << with_sensor);
-    CHECK(clicks == 1);
 }

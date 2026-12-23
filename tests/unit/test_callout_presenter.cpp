@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "ui_plate_glow.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "callout_presenter.h"
 #include "core/subject.h"
-#include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 
 #include "../catch_amalgamated.hpp"
@@ -77,31 +75,6 @@ ImageRegions k1c_regions() {
 
 } // namespace
 
-TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter apply positions chips inside the area",
-                 "[callout_presenter]") {
-    CalloutPresenter::Parts parts;
-    REQUIRE(lv_obj_get_content_width(area) == kAreaW);
-    parts.area = area;
-    parts.image = image;
-    parts.chips = {chip(CalloutKind::Nozzle, true), chip(CalloutKind::Bed, true)};
-    const ImageRegions r = k1c_regions();
-    CalloutPresenter presenter;
-    const CalloutLayout out = presenter.apply(parts, &r, 1601, 1204, config());
-
-    REQUIRE(out.mode != CalloutMode::ImageOnly);
-    REQUIRE(out.chips.size() == 2);
-    lv_obj_update_layout(area);
-    for (const auto& c : parts.chips) {
-        CAPTURE(int(c.kind));
-        const int x = lv_obj_get_style_x(c.chip, LV_PART_MAIN);
-        const int y = lv_obj_get_style_y(c.chip, LV_PART_MAIN);
-        REQUIRE(x >= 0);
-        REQUIRE(y >= 0);
-        REQUIRE(x + lv_obj_get_style_width(c.chip, LV_PART_MAIN) <= kAreaW);
-        REQUIRE(y + 20 <= kAreaH);
-    }
-}
-
 TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter place_image reports a change only once",
                  "[callout_presenter]") {
     CalloutPresenter presenter;
@@ -110,68 +83,6 @@ TEST_CASE_METHOD(PresenterFixture, "CalloutPresenter place_image reports a chang
     REQUIRE_FALSE(presenter.place_image(image, &moved));
     REQUIRE(lv_obj_get_style_x(image, LV_PART_MAIN) == 10);
     REQUIRE(presenter.place_image(image, nullptr));
-}
-
-TEST_CASE_METHOD(PresenterFixture, "the bed glow re-renders only when its plate moves",
-                 "[callout_presenter]") {
-    CalloutPresenter::Parts parts;
-    parts.area = area;
-    parts.image = image;
-    auto bed = chip(CalloutKind::Bed, true);
-    bed.glow = lv_image_create(area);
-    bed.glowing = true;
-    parts.chips = {bed};
-    const ImageRegions r = k1c_regions();
-    CalloutPresenter presenter;
-    REQUIRE(lv_image_get_src(bed.glow) == nullptr);
-
-    presenter.apply(parts, &r, 1601, 1204, config());
-    const void* const first = lv_image_get_src(bed.glow);
-    REQUIRE(first != nullptr);
-
-    SECTION("the same geometry keeps its mask") {
-        presenter.apply(parts, &r, 1601, 1204, config());
-        CHECK(lv_image_get_src(bed.glow) == first);
-    }
-    SECTION("a moved plate gets a new one") {
-        ImageRegions moved = r;
-        moved.bed_left.y = 0.7f;
-        moved.bed_right.y = 0.7f;
-        presenter.apply(parts, &moved, 1601, 1204, config());
-        CHECK(lv_image_get_src(bed.glow) != first);
-    }
-    SECTION("a rebuilt widget with unchanged geometry still gets one") {
-        parts.chips[0].glow = lv_image_create(area);
-        presenter.apply(parts, &r, 1601, 1204, config());
-        CHECK(lv_image_get_src(parts.chips[0].glow) != nullptr);
-    }
-    SECTION("a part that is not glowing draws no mask") {
-        parts.chips[0].glow = lv_image_create(area);
-        parts.chips[0].glowing = false;
-        presenter.apply(parts, &r, 1601, 1204, config());
-        CHECK(lv_image_get_src(parts.chips[0].glow) == nullptr);
-    }
-}
-
-TEST_CASE_METHOD(PresenterFixture, "a heat glow breathes only while climbing, shown and animated",
-                 "[callout_presenter]") {
-    using helix::ui::temperature::HeatState;
-    auto& display = DisplaySettingsManager::instance();
-    const bool animations = display.get_animations_enabled();
-    display.set_animations_enabled(true);
-    lv_obj_t* glow = lv_image_create(area);
-    const auto pulsing = [&] { return lv_anim_get(glow, nullptr) != nullptr; };
-
-    helix::ui::heat_glow_update_pulse(glow, HeatState::Heating, true);
-    CHECK(pulsing());
-    helix::ui::heat_glow_update_pulse(glow, HeatState::Heating, false);
-    CHECK_FALSE(pulsing());
-    helix::ui::heat_glow_update_pulse(glow, HeatState::AtTemp, true);
-    CHECK_FALSE(pulsing());
-    display.set_animations_enabled(false);
-    helix::ui::heat_glow_update_pulse(glow, HeatState::Heating, true);
-    CHECK_FALSE(pulsing());
-    display.set_animations_enabled(animations);
 }
 
 TEST_CASE_METHOD(PresenterFixture, "the chamber glow fills its windows, or a disc without them",

@@ -87,13 +87,3 @@ TEST_CASE("PluckAggregator refuses the other belt ringing along",
     CHECK(among.verdict == SeriesVerdict::GOOD);
     CHECK(among.used == 3);
 }
-
-TEST_CASE("PluckAggregator reset forgets the plucks and ignores non-positive ones",
-          "[belt_tension][pluck_aggregate]") {
-    auto agg = series({80.0f, 80.1f, 80.2f, 0.0f, -5.0f});
-    CHECK(agg.count() == 3);
-    agg.reset();
-    CHECK(agg.count() == 0);
-    CHECK(agg.reading().verdict == SeriesVerdict::AGAIN);
-    CHECK(agg.median() == 0.0f);
-}

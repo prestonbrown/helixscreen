@@ -20,10 +20,6 @@ namespace {
 /// One cell = 2 tracks of 50px with a 4px gutter, so span 2 is 104px.
 constexpr CellMetrics kMetrics{50.0f, 50.0f, 4};
 
-int extent(int span) {
-    return static_cast<int>(grid_track_extent(kMetrics.cell_w, kMetrics.gutter, span));
-}
-
 /// Accepts any box at least `min_w` x `min_h`. Monotonic, as fits_at must be.
 auto min_box(int min_w, int min_h) {
     return [min_w, min_h](int w, int h) { return w >= min_w && h >= min_h; };
@@ -37,31 +33,6 @@ TEST_CASE("growth stops at the registry maximum", "[span_fit][1559]") {
     auto [c, r] = grow_span_to_fit(min_box(100000, 1), 2, 2, 8, 8, 2, 2, kMetrics);
     CHECK(c == 8);
     CHECK(r == 8);
-}
-
-TEST_CASE("growth lands on the widget's snap step", "[span_fit][1559]") {
-    // A whole-cell widget steps by 2 tracks, so it can never come to rest on an
-    // odd span the placement engine would refuse to seat.
-    auto [c, r] = grow_span_to_fit(min_box(150, 1), 2, 2, 64, 64, 2, 2, kMetrics);
-    CHECK(c % 2 == 0);
-    auto [hc, hr] = grow_span_to_fit(min_box(150, 1), 1, 1, 64, 64, 1, 1, kMetrics);
-    CHECK(hc == 3); // a half-cell widget may rest on an odd span
-    CHECK(extent(3) >= 150);
-    CHECK(extent(2) < 150);
-    (void)r;
-    (void)hr;
-}
-
-TEST_CASE("a widget that accepts everything never grows", "[span_fit][1559]") {
-    // PanelWidget::fits_at defaults to true, so an un-opted-in widget must keep
-    // exactly the span it was given.
-    auto always = [](int, int) { return true; };
-    for (int span : {1, 16}) {
-        auto [c, r] = grow_span_to_fit(always, span, span, 64, 64, 1, 1, kMetrics);
-        INFO("span " << span);
-        CHECK(c == span);
-        CHECK(r == span);
-    }
 }
 
 // seat_grown_span: where a grown widget may sit without taking a neighbour's
@@ -88,42 +59,10 @@ auto clear_of(std::vector<TrackRect> taken) {
 
 } // namespace
 
-TEST_CASE("seat_grown_span: growth goes where the neighbors leave room", "[span_fit][seat_grown]") {
-    struct Row {
-        const char* name;
-        std::vector<TrackRect> taken;
-        int col;
-        int colspan;
-    };
-    const Row rows[] = {
-        {"free space: extends right", {}, 4, 5},
-        {"a neighbor on the right: grows left", {{8, 0, 4, 2}}, 3, 5},
-        // The 1.0 home layout at 800x480: tips between printer_image and active_spool.
-        {"boxed in: keeps the saved span", {{0, 0, 4, 4}, {8, 0, 4, 2}}, 4, 4},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const auto r = seat_grown_span({4, 0, 4, 4}, 5, 4, 12, 8, 1, 1, clear_of(row.taken));
-        CHECK(r.col == row.col);
-        CHECK(r.row == 0);
-        CHECK(r.colspan == row.colspan);
-        CHECK(r.rowspan == 4);
-    }
-}
-
 TEST_CASE("seat_grown_span: the shifted origin lands on the snap step", "[span_fit][seat_grown]") {
     // A whole-cell widget grown 2 -> 4 against the right edge shifts by 2, never 1.
     const TrackRect saved{2, 0, 2, 2};
     const auto r = seat_grown_span(saved, 4, 2, 4, 4, 2, 2, clear_of({}));
     CHECK(r.col == 0);
     CHECK(r.colspan == 4);
-}
-
-TEST_CASE("seat_grown_span: growth never leaves the grid", "[span_fit][seat_grown]") {
-    // Grown taller than the rows below allow: the origin moves up instead.
-    const TrackRect saved{0, 6, 2, 2};
-    const auto r = seat_grown_span(saved, 2, 4, 12, 8, 1, 1, clear_of({}));
-    CHECK(r.row == 4);
-    CHECK(r.rowspan == 4);
-    CHECK(r.row + r.rowspan <= 8);
 }

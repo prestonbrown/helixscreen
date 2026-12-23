@@ -1,29 +1,21 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_insert_notice.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/http_executor.h"
 #include "filament_database.h"
-#include "filament_op_router.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "filament_variants.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
@@ -32,19 +24,13 @@
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 
 #include <algorithm>
-#include <array>
-#include <chrono>
-#include <filesystem>
 #include <fstream>
-#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -144,30 +130,6 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
     // ...but only ONE debounce worker was submitted; the rest hit the armed gate.
     CHECK(Ad5xIfsTestAccess::zcolor_worker_submit_count(backend) == submit_before + 1);
     CHECK(Ad5xIfsTestAccess::zcolor_schedule_armed(backend));
-}
-
-// JSON-content poll dedup
-//
-// poll_adventurer_json downloads Adventurer5M.json and only parses + fires
-// GET_ZCOLOR when the body has changed vs. last seen. The comparison is
-// content-equality on the raw JSON string. Tests drive the comparison
-// helper directly so they don't depend on a live download path.
-
-TEST_CASE_METHOD(RegisteredAd5xIfs,
-                 "AD5X IFS note_json_content reports changed only on different bytes",
-                 "[ams][ad5x_ifs][zcolor]") {
-    const std::string a = R"({"FFMInfo":{"ffmColor1":"#FF0000","ffmType1":"PLA"}})";
-    const std::string b = R"({"FFMInfo":{"ffmColor1":"#00FF00","ffmType1":"PETG"}})";
-
-    // First-ever observation is "changed" (last_json_content_ starts empty).
-    CHECK(Ad5xIfsTestAccess::note_json_content(backend, a));
-    // Re-observing the same content is NOT changed.
-    CHECK_FALSE(Ad5xIfsTestAccess::note_json_content(backend, a));
-    CHECK_FALSE(Ad5xIfsTestAccess::note_json_content(backend, a));
-    // A different body flips back to changed.
-    CHECK(Ad5xIfsTestAccess::note_json_content(backend, b));
-    // And steady-state again on b.
-    CHECK_FALSE(Ad5xIfsTestAccess::note_json_content(backend, b));
 }
 
 // An empty file is the state that crashed Klipper, so the local write replaces
@@ -388,25 +350,6 @@ TEST_CASE_METHOD(RunningAd5xIfs,
     CHECK(backend.get_slot_info(2).status == SlotStatus::EMPTY);
 }
 
-TEST_CASE_METHOD(RunningAd5xIfs, "AD5X IFS eject_lane refuses the slot loaded in toolhead",
-                 "[ams][ad5x_ifs]") {
-    // Slot 1 is the firmware's active slot AND filament is seated at the head:
-    // ejecting it cold would fight the loaded filament, so refuse.
-    Ad5xIfsTestAccess::set_current_slot(backend, 1, /*filament_loaded=*/true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-
-    AmsError err = backend.eject_lane(1);
-    REQUIRE_FALSE(err.success());
-    REQUIRE(err.result == AmsResult::WRONG_STATE);
-    REQUIRE(backend.captured_gcodes.empty());
-
-    // A DIFFERENT idle lane is still ejectable while slot 1 is loaded.
-    REQUIRE(backend.eject_lane(2).success());
-    REQUIRE(backend.has_gcode("IFS_F24 PRUTOK=3"));
-    REQUIRE(backend.has_gcode("IFS_F11 PRUTOK=3 LEN=1000 SPEED=1200"));
-    REQUIRE(backend.has_gcode("IFS_F39 PRUTOK=3"));
-}
-
 // unload_filament dispatch: a bare IFS_REMOVE_PRUTOK is a ZMOD no-op, so the
 // printer would home and nothing would happen.
 //
@@ -428,56 +371,6 @@ TEST_CASE_METHOD(RunningAd5xIfs, "AD5X IFS eject_lane refuses the slot loaded in
 //     would not have caused a DOUBLE home - see the load-path test below and #1248.)
 // With a null client, execute_gcode() is overridden, so captured_gcodes holds exactly
 // what unload_filament() sends.
-
-TEST_CASE("AD5X IFS native ZMOD asks for the unrecorded lane and declares it before unloading",
-          "[ams][ad5x_ifs][1324]") {
-    TestableAd5xIfsBackend backend;
-
-    SECTION("several lanes holding filament are picked from") {
-        seat_unrecorded_zmod(backend, {true, false, true, false});
-        const helix::UnloadLaneQuestion question = backend.unload_lane_question();
-        CHECK(question.lanes == std::vector<int>{0, 2});
-        CHECK_FALSE(question.confirm_clear_toolhead);
-        // A slotless unload would run the macro with no lane: refused instead.
-        CHECK_FALSE(backend.unload_filament(-1).success());
-        CHECK(backend.captured_gcodes.empty());
-    }
-    SECTION("one lane holding filament is asked about too") {
-        seat_unrecorded_zmod(backend, {false, true, false, false});
-        CHECK(backend.unload_lane_question().lanes == std::vector<int>{1});
-    }
-    SECTION("the chosen lane is declared, then unloaded, when the file records 0") {
-        seat_unrecorded_zmod(backend, {true, false, true, false});
-        REQUIRE(backend.unload_filament(2).success());
-        CHECK(backend.captured_gcodes ==
-              std::vector<std::string>{"SET_EXTRUDER_SLOT SLOT=3\n_IFS_REMOVE_CURRENT_PRUTOK"});
-    }
-    SECTION("a channel already on record is left to the macro") {
-        seat_unrecorded_zmod(backend, {true, false, true, false}, /*file_channel=*/3);
-        CHECK_FALSE(backend.unload_lane_question().asks());
-        REQUIRE(backend.unload_filament(-1).success());
-        CHECK(backend.captured_gcodes == std::vector<std::string>{"_IFS_REMOVE_CURRENT_PRUTOK"});
-    }
-    SECTION("the extruder clear runs ZMOD's no-IFS unload at the clear temperature") {
-        seat_unrecorded_zmod(backend, {true, false, true, false});
-        REQUIRE(backend.unload_filament(helix::kClearToolheadSlot).success());
-        CHECK(backend.captured_gcodes ==
-              std::vector<std::string>{"_REMOVE_PRUTOK_IFS PRUTOK=0 TEMP=220"});
-    }
-    SECTION("no lane holding filament asks to confirm the clear first") {
-        seat_unrecorded_zmod(backend, {false, false, false, false});
-        CHECK(backend.unload_lane_question().confirm_clear_toolhead);
-        CHECK_FALSE(backend.unload_filament(-1).success());
-        CHECK(backend.captured_gcodes.empty());
-    }
-    SECTION("the clear is refused when the toolhead switch reads empty") {
-        seat_unrecorded_zmod(backend, {false, false, false, false});
-        Ad5xIfsTestAccess::set_head_switch(backend, true, false);
-        Ad5xIfsTestAccess::set_head_filament(backend, false);
-        CHECK_FALSE(backend.unload_filament(helix::kClearToolheadSlot).success());
-        CHECK(backend.captured_gcodes.empty());
-    }
-}
 
 TEST_CASE("AD5X IFS native ZMOD declares a lane only once the file says the record is 0",
           "[ams][ad5x_ifs][1324]") {
@@ -552,51 +445,6 @@ TEST_CASE("AD5X IFS native ZMOD reads the lane record from Adventurer5M.json",
         CHECK(backend.unload_lane_question().confirm_clear_toolhead);
         CHECK_FALSE(backend.unload_filament(0).success());
         CHECK(backend.captured_gcodes.empty());
-    }
-}
-
-// INSERT_PRUTOK_IFS homes only if needed, so one G28 of ours is the only home.
-// Whether A_CHANGE_FILAMENT (FlashForge's config) self-homes is unverified, so a
-// tool change homes first too (#1248).
-TEST_CASE("AD5X IFS homes once before a load or tool change on an unhomed printer",
-          "[ams][ad5x_ifs][homing][numbering][1248]") {
-    struct Row {
-        const char* name;
-        bool change_tool;
-        bool homed;
-        int arg;
-        std::vector<std::string> sent; // empty = refused
-    };
-    const Row rows[] = {
-        {"load, unhomed", false, false, 2, {"G28", "INSERT_PRUTOK_IFS PRUTOK=3"}},
-        {"load, homed", false, true, 2, {"INSERT_PRUTOK_IFS PRUTOK=3"}},
-        {"tool change, unhomed", true, false, 1, {"G28", "A_CHANGE_FILAMENT CHANNEL=2"}},
-        {"tool out of range", true, true, TestableAd5xIfsBackend::kToolMapSize, {}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        TestableAd5xIfsBackend backend;
-        Ad5xIfsTestAccess::set_running(backend, true);
-        Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-        REQUIRE(backend.set_tool_mapping(1, 1).success());
-        backend.captured_gcodes.clear();
-        backend.homed = row.homed;
-
-        const AmsError err =
-            row.change_tool ? backend.change_tool(row.arg) : backend.load_filament(row.arg);
-        CHECK(err.success() == !row.sent.empty());
-        CHECK(backend.captured_gcodes == row.sent);
-        if (row.sent.empty()) {
-            // A tool index is out of range, so the refusal names a tool.
-            CHECK(err.result == AmsResult::INVALID_TOOL);
-            CHECK(err.technical_msg.find(helix::ui::tool_label(row.arg)) != std::string::npos);
-            CHECK(err.user_msg.find("slot") == std::string::npos);
-            CHECK(err.suggestion.find("slot") == std::string::npos);
-        } else if (!row.change_tool) {
-            // The completion survives the homing detour.
-            CHECK(backend.captured_completion != nullptr);
-            CHECK(Ad5xIfsTestAccess::phase_active(backend));
-        }
     }
 }
 

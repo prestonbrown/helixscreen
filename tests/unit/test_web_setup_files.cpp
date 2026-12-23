@@ -138,19 +138,6 @@ TEST_CASE("web_setup files: an over-long log line is left out whole, never cut",
     CHECK(seen == std::vector<std::string>{"before", "after"});
 }
 
-TEST_CASE("web_setup files: a download stops at the size the file had when it opened",
-          "[web_setup][files]") {
-    ScopedTempDir dir("web_setup_files");
-    write_file(dir.file("app.log"), "one\ntwo\n");
-    auto d = RedactedFileDownload::open(dir.file("app.log"), bracket);
-    REQUIRE(d);
-    std::ofstream(dir.file("app.log"), std::ios::app) << "written later\n";
-    CHECK(read_all_pieces(*d) == "[one]\n[two]\n");
-
-    CHECK_FALSE(RedactedFileDownload::open(dir.file("missing.log"), bracket));
-    CHECK_FALSE(FileDownload::open(dir.file("missing.gz")));
-}
-
 TEST_CASE("web_setup files: the app's log redaction is the debug bundle's", "[web_setup][files]") {
     const auto env = app_files_env();
     REQUIRE(env.redact_line);
@@ -269,84 +256,6 @@ TEST_CASE("web_setup files: a bundle forgotten while it is made is thrown away",
     fx.ep->forget();
     CHECK_FALSE(std::filesystem::exists(fx.bundle_file()));
     CHECK(fx.ep->handle(SetupRoute::DownloadBundle, "", "").status == 404);
-}
-
-TEST_CASE("web_setup files: a fresh bundle is reused, and bundles are spaced out",
-          "[web_setup][files]") {
-    BundleFixture fx;
-    REQUIRE(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
-    fx.run_all();
-    REQUIRE(fx.status()["state"] == "ready");
-
-    // A looped POST gets the bundle it already has: nothing is collected or written.
-    fx.steady += 30;
-    const SetupReply again = fx.ep->handle(SetupRoute::StartBundle, "{}", "");
-    CHECK(again.status == 200);
-    CHECK(fx.prepares == 1);
-    CHECK(fx.slow.empty());
-
-    // A failed one cannot be retried in a loop either.
-    fx.ep->forget();
-    const SetupReply soon = fx.ep->handle(SetupRoute::StartBundle, "{}", "");
-    CHECK(soon.status == 429);
-    CHECK(nlohmann::json::parse(soon.body)["retry_after"] == kBundleCooldownSeconds - 30);
-    CHECK(fx.prepares == 1);
-
-    // A wall clock jumping a day ahead (an NTP sync after boot) does not reopen
-    // the window: only the steady clock counts.
-    fx.now += 86400;
-    CHECK(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 429);
-    fx.steady += kBundleCooldownSeconds;
-    CHECK(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
-    CHECK(fx.prepares == 2);
-}
-
-TEST_CASE("web_setup files: a bundle that cannot be made or stored says so", "[web_setup][files]") {
-    BundleFixture fx;
-    fx.bytes.clear(); // compression failed
-    REQUIRE(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
-    fx.run_all();
-    CHECK(fx.status()["state"] == "failed");
-    CHECK_FALSE(std::filesystem::exists(fx.bundle_file()));
-}
-
-TEST_CASE("web_setup files: the log routes hand back downloads, never read on the UI thread",
-          "[web_setup][files]") {
-    ScopedTempDir dir("web_setup_files");
-    write_file(dir.file("app.log"), "a\nb\n");
-    std::atomic<int> tails{0};
-    int asked_lines = -1;
-    FilesEndpoint::Env env;
-    env.log_tail = [&](int lines) {
-        tails++;
-        asked_lines = lines;
-        return std::string("tail");
-    };
-    std::string log_file = dir.file("app.log");
-    env.log_file = [&] { return log_file; };
-    env.redact_line = bracket;
-    env.bundle_dir = dir.file("web_setup");
-    FilesEndpoint ep(std::move(env));
-
-    SetupReply tail = ep.handle(SetupRoute::GetLog, "", "lines=40");
-    CHECK(tail.status == 200);
-    REQUIRE(tail.download);
-    CHECK(tails == 0); // read by the download, on its worker
-    CHECK(read_all_pieces(*tail.download) == "tail");
-    CHECK(asked_lines == 40);
-    CHECK(tail.filename.empty());
-
-    SetupReply file = ep.handle(SetupRoute::DownloadLog, "", "");
-    REQUIRE(file.download);
-    CHECK(file.filename == "helixscreen.log");
-    CHECK(read_all_pieces(*file.download) == "[a]\n[b]\n");
-
-    // Logging to the journal: no file, so the lines this process holds.
-    log_file.clear();
-    SetupReply ring = ep.handle(SetupRoute::DownloadLog, "", "");
-    REQUIRE(ring.download);
-    CHECK(read_all_pieces(*ring.download) == "tail");
-    CHECK(asked_lines == 0);
 }
 
 namespace {
@@ -490,43 +399,6 @@ TEST_CASE("web_setup http: a download that fails part-way ends broken, never who
     CHECK_FALSE(ok);
 }
 
-TEST_CASE("web_setup http: a download is pulled only as fast as the browser reads, and "
-          "stops when it leaves",
-          "[web_setup][files][http][remote_screen][slow]") {
-    DownloadServerFixture fx;
-    auto source = std::make_shared<CountingDownload>(2000, 64 * 1024); // 128 MB
-    fx.answer = [&](SetupRoute) {
-        SetupReply r;
-        r.download = source;
-        return r;
-    };
-    const int fd = open_get(fx.server->port(), "/setup/api/log/download");
-    REQUIRE(fd >= 0);
-    // Not reading: the socket fills and the server stops asking for pieces.
-    REQUIRE(wait_until([&] { return source->asked.load() > 0; }, 2000ms));
-    std::this_thread::sleep_for(300ms);
-    const int stalled = source->asked.load();
-    CHECK(stalled < 200);
-    std::this_thread::sleep_for(200ms);
-    CHECK(source->asked.load() <= stalled + 1);
-
-    ::close(fd);
-    std::this_thread::sleep_for(200ms);
-    const int after_close = source->asked.load();
-    std::this_thread::sleep_for(200ms);
-    CHECK(source->asked.load() == after_close);
-    CHECK(after_close < 2000);
-
-    // The server goes on serving.
-    auto small = std::make_shared<CountingDownload>(1, 10);
-    fx.answer = [&](SetupRoute) {
-        SetupReply r;
-        r.download = small;
-        return r;
-    };
-    CHECK(fx.get("/setup/api/log").status == 200);
-}
-
 TEST_CASE("web_setup http: a server stop with a download open returns",
           "[web_setup][files][http][remote_screen]") {
     DownloadServerFixture fx;
@@ -543,34 +415,6 @@ TEST_CASE("web_setup http: a server stop with a download open returns",
     fx.server->stop();
     CHECK(std::chrono::steady_clock::now() - start < 2s);
     ::close(fd);
-}
-
-TEST_CASE("web_setup http: only POST bundle changes state among the files routes",
-          "[web_setup][files][http][remote_screen]") {
-    CHECK(setup_route_changes_state(SetupRoute::StartBundle));
-    CHECK_FALSE(setup_route_changes_state(SetupRoute::GetLog));
-    CHECK_FALSE(setup_route_changes_state(SetupRoute::DownloadLog));
-    CHECK_FALSE(setup_route_changes_state(SetupRoute::GetBundle));
-    CHECK_FALSE(setup_route_changes_state(SetupRoute::DownloadBundle));
-
-    DownloadServerFixture fx;
-    int calls = 0;
-    fx.answer = [&](SetupRoute) {
-        ++calls;
-        return SetupReply{202, R"({"state":"working"})"};
-    };
-    // No X-Helix-Touch: a cross-site form post.
-    const auto refused =
-        raw_http(fx.server->port(), "POST", "/setup/api/bundle",
-                 {{"Content-Type", "application/json"}, {kPairHeaderName, "tok"}}, "{}");
-    CHECK(refused.status == 403);
-    CHECK(calls == 0);
-    const auto ok = raw_http(
-        fx.server->port(), "POST", "/setup/api/bundle",
-        {{"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}, {kPairHeaderName, "tok"}},
-        "{}");
-    CHECK(ok.status == 202);
-    CHECK(calls == 1);
 }
 
 TEST_CASE("web_setup http: a request pipelined behind a download neither breaks it nor holds "

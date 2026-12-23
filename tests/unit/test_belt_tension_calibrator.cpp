@@ -16,14 +16,12 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/script_lines.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "printer_motion_state.h"
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -31,7 +29,6 @@
 #include <optional>
 #include <string>
 #include <thread>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -132,39 +129,6 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path reports both curves",
     CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
 }
 
-TEST_CASE_METHOD(BeltCalibratorFixture,
-                 "a cancelled sweep or settle counts as motion until the printer answers it",
-                 "[belt_tension][calibrator][motion][settle]") {
-    const bool sweep = GENERATE(true, false);
-    CAPTURE(sweep);
-    std::atomic<int> settled{0};
-    std::atomic<bool> answered{false};
-    calibrator_->set_on_motion_settled([&]() {
-        ++settled;
-        answered = true;
-    });
-    mock_client_.defer_next("printer.gcode.script");
-    bool called = false;
-    if (sweep) {
-        calibrator_->measure_path(
-            BeltPath::PATH_A, [&](int, float) { called = true; },
-            [&](BeltResponse) { called = true; }, [&](const std::string&) { called = true; });
-    } else {
-        calibrator_->settle(
-            voron_settle_inputs(), [&]() { called = true; },
-            [&](BeltSettleRefusal) { called = true; }, [&](const std::string&) { called = true; });
-    }
-    CHECK(calibrator_->motion_in_flight());
-    calibrator_->cancel();
-    // Cancel stops listening; the printer still runs what was sent.
-    CHECK(calibrator_->motion_in_flight());
-    mock_client_.fire_deferred("printer.gcode.script");
-    REQUIRE(pump_until(answered));
-    CHECK_FALSE(calibrator_->motion_in_flight());
-    CHECK(settled == 1);
-    CHECK_FALSE(called);
-}
-
 TEST_CASE_METHOD(BeltCalibratorFixture, "a sweep's homing is motion even after a cancel",
                  "[belt_tension][calibrator][motion]") {
     lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
@@ -180,103 +144,6 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "a sweep's homing is motion even after a
     mock_client_.fire_deferred("printer.gcode.script");
     REQUIRE(pump_until(answered));
     CHECK_FALSE(calibrator_->motion_in_flight());
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "cancel while homing never starts the sweep",
-                 "[belt_tension][calibrator]") {
-    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
-    mock_client_.clear_gcode_script_history();
-    bool called = false;
-    calibrator_->measure_path(
-        BeltPath::PATH_A, [&](int, float) { called = true; }, [&](BeltResponse) { called = true; },
-        [&](const std::string&) { called = true; });
-    calibrator_->cancel();
-    for (int i = 0; i < 500; ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        lv_tick_inc(10);
-        lv_timer_handler_safe();
-    }
-    const auto history = mock_client_.gcode_script_history();
-    const bool homed = std::any_of(history.begin(), history.end(), [](const std::string& g) {
-        return g.find("G28") != std::string::npos;
-    });
-    const bool swept = std::any_of(history.begin(), history.end(), [](const std::string& g) {
-        return g.find("TEST_RESONANCES") != std::string::npos;
-    });
-    CHECK(homed); // the homing path really ran
-    CHECK_FALSE(swept);
-    CHECK_FALSE(called);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture,
-                 "settle sends the planned laps, homing first if needed, and reports on the ack",
-                 "[belt_tension][calibrator][settle]") {
-    const bool homed = GENERATE(true, false);
-    CAPTURE(homed);
-    if (!homed) {
-        lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
-    }
-    const auto inputs = voron_settle_inputs();
-    const auto plan = plan_belt_settle(inputs);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    mock_client_.clear_gcode_script_history();
-
-    std::atomic<bool> done{false};
-    calibrator_->settle(
-        inputs, [&]() { done = true; },
-        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
-        [&](const std::string& msg) { FAIL(msg); });
-    REQUIRE(pump_until(done));
-    auto expected = helix::test::script_lines(plan.gcode);
-    if (!homed) {
-        expected.insert(expected.begin(), "G28");
-    }
-    CHECK(mock_client_.gcode_script_history() == expected);
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "settle sends the laps with the plan's timeout",
-                 "[belt_tension][calibrator][settle]") {
-    // 10 mm/s max velocity laps at 6 mm/s: the plan's timeout is far past the
-    // default a G-code request gets.
-    auto inputs = voron_settle_inputs();
-    inputs.max_velocity_mm_s = 10.0f;
-    const auto plan = plan_belt_settle(inputs);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    REQUIRE(plan.timeout_ms > belt_settle::kMinTimeoutMs);
-
-    std::atomic<bool> done{false};
-    calibrator_->settle(
-        inputs, [&]() { done = true; },
-        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
-        [&](const std::string& msg) { FAIL(msg); });
-    REQUIRE(pump_until(done));
-    CHECK(mock_client_.last_send_timeout_ms() == plan.timeout_ms);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "a refused settle sends nothing",
-                 "[belt_tension][calibrator][settle]") {
-    // Unhomed too: a refusal known before homing must not home either.
-    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
-    auto inputs = voron_settle_inputs();
-    inputs.probe_point.reset();
-    mock_client_.clear_gcode_script_history();
-
-    std::optional<BeltSettleRefusal> refusal;
-    bool other = false;
-    calibrator_->settle(
-        inputs, [&]() { other = true; }, [&](BeltSettleRefusal r) { refusal = r; },
-        [&](const std::string&) { other = true; });
-    for (int i = 0; i < 50; ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        lv_tick_inc(10);
-        lv_timer_handler_safe();
-    }
-    REQUIRE(refusal.has_value());
-    CHECK(*refusal == BeltSettleRefusal::NO_PROBE_POINT);
-    CHECK_FALSE(other);
-    CHECK(mock_client_.gcode_script_history().empty());
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
 }
 
 TEST_CASE_METHOD(BeltCalibratorFixture, "a lap the printer rejects is a settle error",

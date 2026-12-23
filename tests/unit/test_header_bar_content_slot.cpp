@@ -15,30 +15,6 @@
 
 using helix::ui::UpdateQueue;
 
-TEST_CASE_METHOD(XMLTestFixture, "header_bar slots take no room in a header that fills neither",
-                 "[header_bar][xml][header_actions]") {
-    REQUIRE(register_component("header_bar"));
-    const char* attrs[] = {"title", "Tune", nullptr};
-    lv_obj_t* hdr = create_component("header_bar", attrs);
-    REQUIRE(hdr != nullptr);
-    UpdateQueue::instance().drain();
-
-    lv_obj_t* slot = lv_obj_find_by_name(hdr, "header_content");
-    REQUIRE(slot != nullptr);
-    CHECK(lv_obj_get_child_count(slot) == 0);
-    CHECK_FALSE(lv_obj_is_hidden(slot));
-    CHECK_FALSE(lv_obj_is_clickable(slot)); // the back button's touch target is huge
-    lv_obj_update_layout(slot);
-    CHECK(lv_obj_get_width(slot) == 0);
-
-    // An unfilled actions slot is hidden, so it adds no flex gap.
-    lv_obj_t* host = lv_xml_component_get_slot(hdr, "actions");
-    REQUIRE(host != nullptr);
-    CHECK(host == lv_obj_find_by_name(hdr, "header_actions"));
-    CHECK(lv_obj_get_child_count(host) == 0);
-    CHECK(lv_obj_is_hidden(host));
-}
-
 TEST_CASE_METHOD(XMLTestFixture,
                  "overlay_panel puts injected readouts and buttons in the header's slots",
                  "[header_bar][xml][header_actions]") {

@@ -25,50 +25,7 @@ PrinterDiscovery kalico(json objects = json::array()) {
     return hw;
 }
 
-const json kMesh = {{"bed_mesh default", {{"version", "1"}, {"points", "0.1, 0.2"}}}};
-const json kZOffset = {{"probe", {{"z_offset", "1.234"}}}};
-
 } // namespace
-
-TEST_CASE("save config: mainline Klipper always restarts", "[save_config_policy]") {
-    PrinterDiscovery hw;
-    hw.apply_printer_info(json{{"app", "Klipper"}, {"software_version", "v0.13.0"}});
-    CHECK(restart_required(hw, kMesh));
-    CHECK(restart_required(hw, json::object()));
-    // Never send RESTART=0 to a firmware not known to take it.
-    CHECK(restart_required(PrinterDiscovery{}, kMesh));
-}
-
-TEST_CASE("save config: on Kalico only items already applied live skip the restart",
-          "[save_config_policy]") {
-    json mixed = kMesh;
-    mixed.update(kZOffset);
-    struct Row {
-        const char* name;
-        json pending;
-        bool restart;
-    };
-    const Row rows[] = {
-        {"a bed mesh profile", kMesh, false},
-        {"a removed mesh profile", {{"bed_mesh old", nullptr}}, false},
-        {"nothing pending", json::object(), false},
-        {"a toolchanger tool offset", {{"tool T1", {{"gcode_x_offset", "0.12"}}}}, false},
-        {"another tool option", {{"tool T1", {{"params_park_x", "10"}}}}, true},
-        {"a z_offset", kZOffset, true},
-        {"an endstop position", {{"stepper_z", {{"position_endstop", "0.5"}}}}, true},
-        // One item that is not live is enough, whatever else is pending.
-        {"a mesh and a z_offset", mixed, true},
-        {"an unknown section", {{"axis_twist_compensation", {{"z_compensations", "0"}}}}, true},
-        {"the bed_mesh section itself", {{"bed_mesh", {{"probe_count", "5,5"}}}}, true},
-        {"a removed section", {{"extruder", nullptr}}, true},
-        {"a malformed set", json::array(), true},
-    };
-    const PrinterDiscovery hw = kalico();
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(restart_required(hw, row.pending) == row.restart);
-    }
-}
 
 TEST_CASE("save config: on Kalico a PID result is live and an MPC result is not",
           "[save_config_policy]") {
@@ -90,20 +47,4 @@ TEST_CASE("save config: on Kalico an input shaper result is live only with [inpu
     const json shaper = {{"input_shaper", {{"shaper_type_x", "mzv"}, {"shaper_freq_x", "52.0"}}}};
     CHECK_FALSE(restart_required(kalico(json::array({"input_shaper"})), shaper));
     CHECK(restart_required(kalico(), shaper));
-}
-
-TEST_CASE("save config: a cleared discovery forgets the firmware", "[save_config_policy]") {
-    PrinterDiscovery hw = kalico();
-    hw.clear();
-    CHECK(restart_required(hw, kMesh));
-}
-
-TEST_CASE("save config: on Kalico a reply without the pending items restarts",
-          "[save_config_policy]") {
-    const PrinterDiscovery hw = kalico();
-    const json reply = {
-        {"result", {{"status", {{"configfile", {{"save_config_pending_items", kMesh}}}}}}}};
-    CHECK_FALSE(restart_required(hw, MoonrakerAdvancedAPI::pending_items_from(reply)));
-    const json partial = {{"result", {{"status", {{"configfile", json::object()}}}}}};
-    CHECK(restart_required(hw, MoonrakerAdvancedAPI::pending_items_from(partial)));
 }

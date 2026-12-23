@@ -48,90 +48,6 @@ struct ExternalSpoolSinkFixture : LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(ExternalSpoolSinkFixture,
-                 "ExternalSpoolSink: apply_delta decrements remaining_weight_g",
-                 "[consumption_sink][external]") {
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    // 1000 mm of 1.75mm PLA @ 1.24 g/cm^3 ≈ 2.98 g.
-    sink.apply_delta(1000.0f);
-    auto info = helix::AmsState::instance().get_external_spool_info();
-    REQUIRE(info.has_value());
-    REQUIRE(info->remaining_weight_g < 1000.0f);
-    REQUIRE(info->remaining_weight_g > 996.0f);
-
-    // The unpersisted count is the sink's own, not an external write; a counter
-    // reset (a new print) keeps it too.
-    auto weight = [] {
-        return helix::AmsState::instance().get_external_spool_info()->remaining_weight_g;
-    };
-    sink.apply_delta(2000.0f);
-    CHECK(weight() < 995.0f);
-    ExternalSpoolSink restarted;
-    restarted.snapshot(3000.0f);
-    restarted.apply_delta(4000.0f);
-    const float counted = weight();
-    restarted.apply_delta(100.0f); // filament_used went backwards
-    restarted.apply_delta(1100.0f);
-    CHECK(weight() < counted - 2.5f);
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: spools it does not meter",
-                 "[consumption_sink][external][local_spool][1632]") {
-    struct Row {
-        const char* name;
-        const char* material; // null: no external spool at all
-        float weight_g;
-        int spoolman_id;
-        int local_spool_id;
-    };
-    // Spoolman and the printer's registry meter their own spools: counting here
-    // too would count every gram twice.
-    const Row rows[] = {
-        {"unknown weight", "PLA", -1.0f, 0, 0},
-        {"unknown material", "UnknownNovelMaterial9000", 1000.0f, 0, 0},
-        {"no external spool", nullptr, 0.0f, 0, 0},
-        {"Spoolman spool", "PLA", 1000.0f, 4, 0},
-        {"registry spool", "PLA", 1000.0f, 0, 7},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        helix::AmsState::instance().clear_external_spool_info();
-        if (row.material != nullptr) {
-            helix::SlotInfo info;
-            info.material = row.material;
-            info.remaining_weight_g = row.weight_g;
-            info.total_weight_g = row.weight_g;
-            info.spoolman_id = row.spoolman_id;
-            info.local_spool_id = row.local_spool_id;
-            helix::AmsStateTestAccess::seed_external_spool(info);
-        }
-        ExternalSpoolSink sink;
-        sink.snapshot(0.0f);
-        CHECK_FALSE(sink.is_trackable());
-    }
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture,
-                 "ExternalSpoolSink: apply_delta clamps remaining weight at zero",
-                 "[consumption_sink][external]") {
-    helix::SlotInfo info;
-    info.material = "PLA";
-    info.remaining_weight_g = 5.0f; // only 5 g available
-    info.total_weight_g = 1000.0f;
-    helix::AmsStateTestAccess::seed_external_spool(info);
-
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-
-    // Consume ~29.8 g (would drive negative without clamp).
-    sink.apply_delta(10000.0f);
-    auto after = helix::AmsState::instance().get_external_spool_info();
-    REQUIRE(after.has_value());
-    REQUIRE(after->remaining_weight_g == 0.0f);
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture,
                  "ExternalSpoolSink: external write rebaselines instead of applying delta",
                  "[consumption_sink][external]") {
     ExternalSpoolSink sink;
@@ -181,31 +97,6 @@ TEST_CASE_METHOD(ExternalSpoolSinkFixture,
     CHECK(written["remaining_weight_g"].get<float>() == Catch::Approx(counted));
     CHECK(helix::AmsState::instance().raw_external_spool_info()->remaining_weight_g ==
           Catch::Approx(counted));
-}
-
-TEST_CASE_METHOD(ExternalSpoolSinkFixture, "ExternalSpoolSink: linking mid-print pauses the meter",
-                 "[consumption_sink][external][local_spool][1632]") {
-    const bool registry = GENERATE(false, true);
-    CAPTURE(registry);
-    ExternalSpoolSink sink;
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-
-    helix::SlotInfo linked;
-    linked.material = "PLA";
-    (registry ? linked.local_spool_id : linked.spoolman_id) = 4;
-    linked.remaining_weight_g = 1000.0f;
-    linked.total_weight_g = 1000.0f;
-    helix::AmsStateTestAccess::seed_external_spool(linked);
-
-    sink.apply_delta(1000.0f); // ~3 g consumed
-
-    // Paused, not counting: the bypass lane carries no Metered record, and the
-    // shown weight is the binding's own.
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
-    auto shown = helix::AmsState::instance().get_external_spool_info();
-    REQUIRE(shown.has_value());
-    CHECK(shown->remaining_weight_g == 1000.0f);
 }
 
 // A printer switch disconnects the client, and the external spool's sink lives

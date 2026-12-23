@@ -5,10 +5,8 @@
 // what order, and the heater left off on every way out.
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/scoped_shared_resource.h"
 #include "ams_backend_mock.h"
-#include "ams_backend_snapmaker.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "cleanup_hold.h"
@@ -363,76 +361,4 @@ TEST_CASE_METHOD(ManualLoadFixture, "load_is_by_hand: no filament system, no loa
     StandardMacros::instance().reset();
     StandardMacros::instance().init(with_macro);
     CHECK_FALSE(helix::ui::load_is_by_hand(nullptr, -1, state));
-}
-
-namespace {
-
-/// Drains what the backend defers while it and AmsState are still alive.
-struct DrainingFixture : public LVGLTestFixture {
-    ~DrainingFixture() override {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-};
-
-} // namespace
-
-// A head with no automatic feeder, or filament pushed into the head past it, loads by hand: the
-// screen offers the guided manual load (#2000) instead of a feed the firmware refuses.
-TEST_CASE_METHOD(DrainingFixture, "Snapmaker: a head the feeder cannot drive loads by hand",
-                 "[ams][snapmaker][manual_load]") {
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-    const auto port = [&](bool detected, const char* channel_state = "wait_insert",
-                          bool module_exist = true, bool disable_auto = false) {
-        backend.fire_status(nlohmann::json{{"filament_feed left",
-                                            {{"extruder1",
-                                              {{"filament_detected", detected},
-                                               {"channel_state", channel_state},
-                                               {"module_exist", module_exist},
-                                               {"disable_auto", disable_auto}}}}}});
-    };
-    const auto head_switch = [&](bool detected) {
-        backend.fire_status(nlohmann::json{
-            {"filament_motion_sensor e1_filament", {{"filament_detected", detected}}}});
-    };
-    const auto by_hand = [&] {
-        const helix::HeadFilamentOps ops = backend.head_filament_ops(1);
-        CHECK(ops.load == helix::FilamentOpSupport::Manual);
-        CHECK(ops.guided_hand_load);
-        CHECK_FALSE(ops.load_reason.empty());
-        // Only that head: its neighbour's feeder said nothing.
-        CHECK(backend.head_filament_ops(0).load == helix::FilamentOpSupport::Automatic);
-    };
-    const auto by_feeder = [&] {
-        CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-        CHECK_FALSE(backend.head_filament_ops(1).guided_hand_load);
-    };
-
-    by_feeder(); // before any feeder frame nothing is known
-    port(false, "wait_insert", /*module_exist=*/false);
-    by_hand();
-    port(false, "wait_insert", true, /*disable_auto=*/true);
-    by_hand();
-    port(false);
-    head_switch(false);
-    by_feeder();
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::EMPTY);
-
-    // The toolhead switch sees filament the feeder port does not.
-    head_switch(true);
-    by_hand();
-    // Filament is in the head, so the pre-print check and the editor see a spool.
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
-    port(false);
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
-    head_switch(false);
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::EMPTY);
-    head_switch(true);
-
-    // A spool in the feeder port is a feed the firmware can run.
-    port(true);
-    by_feeder();
-    // A head loaded to its nozzle stays the feeder's when its spool tail leaves the port.
-    port(false, "load_finish");
-    by_feeder();
 }

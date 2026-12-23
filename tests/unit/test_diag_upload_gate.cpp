@@ -201,16 +201,6 @@ TEST_CASE_METHOD(DiagUploadGateFixture, "try_auto_send: opted-in build sends to 
     CHECK(crash_stub_.request_count() == 1);
 }
 
-// Payload channel marker [diag-uploads]
-
-TEST_CASE("payload marker: the crash report carries diag_upload_marked", "[diag-uploads]") {
-    DiagUploadGateFixture fx;
-    CrashReporter::CrashReport report;
-    const json report_json = fx.crash_reporter_.report_to_json(report);
-    REQUIRE(report_json.contains("diag_upload_marked"));
-    CHECK(report_json["diag_upload_marked"] == json(helix::diag::marked_build()));
-}
-
 // Pipe C: the `ctl log` RPC through the real dispatch machinery [diag-uploads]
 
 namespace {

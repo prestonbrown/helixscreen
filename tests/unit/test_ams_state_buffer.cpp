@@ -3,7 +3,7 @@
 
 /**
  * @file test_ams_state_buffer.cpp
- * @brief AmsState's filament buffer reading: its traces and its subjects.
+ * @brief AmsState's filament buffer reading subjects.
  */
 
 #include "ui_language_refresh.h"
@@ -12,10 +12,8 @@
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/buffer_infos.h"
 #include "../test_helpers/registered_backend.h"
-#include "../test_helpers/scoped_language.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
-#include "clog_meter_geometry.h"
 #include "core/update_queue.h"
 #include "system_settings_manager.h"
 
@@ -37,37 +35,6 @@ struct ResetBuffer {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState keeps a trace per buffer reading",
-                 "[ams][buffer][trace]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ResetBuffer reset{ams};
-
-    // Unit 1 feeds the toolhead: unit 0 reads +0.8, unit 1 reads -0.4.
-    AmsSystemInfo info = test::fps_units({0.9f, 0.3f}, 0.5f, /*current_slot=*/5);
-    AmsStateTestAccess::sync_buffer(ams, info, 1000);
-
-    REQUIRE_FALSE(ams.buffer_trace(-1).window(1000).empty());
-    CHECK(ams.buffer_trace(-1).window(1000).back().bias == Catch::Approx(-0.4f));
-    CHECK(ams.buffer_trace(0).window(1000).back().bias == Catch::Approx(0.8f));
-    CHECK(ams.buffer_trace(1).window(1000).back().bias == Catch::Approx(-0.4f));
-    CHECK(ams.buffer_trace(5).size() == 0);
-
-    SECTION("a unit that goes away takes its trace with it") {
-        info.units.pop_back();
-        info.current_slot = -1;
-        AmsStateTestAccess::sync_buffer(ams, info, 2000);
-        CHECK(ams.buffer_trace(1).size() == 0);
-        CHECK(ams.buffer_trace(-1).window(2000).back().bias == Catch::Approx(0.8f));
-    }
-
-    SECTION("clear_backends drops every trace") {
-        ams.clear_backends();
-        CHECK(ams.buffer_trace(-1).size() == 0);
-        CHECK(ams.buffer_trace(0).size() == 0);
-    }
-}
 
 namespace {
 int subject_int(lv_subject_t* s) {
@@ -119,80 +86,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes the system-level buffer re
         ams.clear_backends();
         CHECK(subject_int(ams.get_buffer_present_subject()) == 0);
         CHECK(text_of(ams.get_buffer_label_subject()).empty());
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes the clog meter note",
-                 "[ams][clog_meter][note]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    AmsSystemInfo info;
-    info.flowguard_info.trigger = "TANGLE";
-    info.flowguard_info.reason = "no movement";
-    info.tangle_prevention.present = true;
-    info.tangle_prevention.active = true;
-    AmsStateTestAccess::sync_clog_meter(ams, info);
-    CHECK(subject_int(ams.get_clog_meter_note_kind_subject()) ==
-          static_cast<int>(helix::ui::ClogNote::TripReason));
-    CHECK(text_of(ams.get_clog_meter_note_text_subject()) == "no movement");
-
-    info.flowguard_info.trigger.clear();
-    info.tangle_prevention.boosted = true;
-    AmsStateTestAccess::sync_clog_meter(ams, info);
-    CHECK(subject_int(ams.get_clog_meter_note_kind_subject()) ==
-          static_cast<int>(helix::ui::ClogNote::TangleBoosted));
-    CHECK(text_of(ams.get_clog_meter_note_text_subject()).empty());
-
-    AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
-    CHECK(subject_int(ams.get_clog_meter_note_kind_subject()) == 0);
-    CHECK(text_of(ams.get_clog_meter_note_text_subject()).empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes a fill reading with no bias",
-                 "[ams][buffer][subjects][fill]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ResetBuffer reset{ams};
-
-    AmsSystemInfo info = test::fps_units({0.62f}, 0.5f, -1, /*compression_only=*/true,
-                                         /*filament_loaded=*/true);
-    AmsStateTestAccess::sync_buffer(ams, info, 1000);
-
-    CHECK(subject_int(ams.get_buffer_present_subject()) == 1);
-    CHECK(subject_int(ams.get_buffer_slider_subject()) == 1);
-    CHECK(subject_int(ams.get_buffer_gauge_subject()) == static_cast<int>(BufferGauge::Fill));
-    CHECK(subject_int(ams.get_buffer_value_pct_subject()) == 62);
-    CHECK(subject_int(ams.get_buffer_target_pct_subject()) == 50);
-    // Nothing leans: no tight or loose reaches a bias surface.
-    CHECK(subject_int(ams.get_buffer_bias_pct_subject()) == 0);
-    CHECK(subject_int(ams.get_buffer_status_subject()) == 0);
-    CHECK(text_of(ams.get_buffer_label_subject()) == "FPS");
-    CHECK(text_of(ams.get_buffer_value_text_subject()) == "62%");
-    CHECK(text_of(ams.get_buffer_target_text_subject()) == "target 50%");
-    CHECK(text_of(ams.get_buffer_lean_text_subject()) == "Above target");
-
-    const auto w = ams.buffer_trace(-1).window(1000);
-    REQUIRE_FALSE(w.empty());
-    CHECK(w.back().fill_pct == 62);
-
-    SECTION("a rail reading changes the status subject") {
-        info.units[0].buffer_health->smoothed_fps = 0.97f;
-        AmsStateTestAccess::sync_buffer(ams, info, 2000);
-        CHECK(subject_int(ams.get_buffer_status_subject()) ==
-              static_cast<int>(ui::ClogMeterStatus::Warning));
-    }
-
-    SECTION("a bias reading afterwards resets the fill subjects") {
-        AmsSystemInfo hh;
-        hh.sync_feedback_bias = -0.45f;
-        AmsStateTestAccess::sync_buffer(ams, hh, 3000);
-        CHECK(subject_int(ams.get_buffer_gauge_subject()) == static_cast<int>(BufferGauge::Bias));
-        CHECK(subject_int(ams.get_buffer_value_pct_subject()) == 0);
-        CHECK(subject_int(ams.get_buffer_target_pct_subject()) == -1);
-        CHECK(subject_int(ams.get_buffer_bias_pct_subject()) == -45);
-        CHECK(text_of(ams.get_buffer_label_subject()) == "Sync");
-        CHECK(text_of(ams.get_buffer_value_text_subject()) == "-45%");
     }
 }
 

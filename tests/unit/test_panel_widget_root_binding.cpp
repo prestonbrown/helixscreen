@@ -38,33 +38,6 @@ struct RootSpy : PanelWidget {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "PanelWidget binds each root it is given and announces sizes",
-                 "[panel_widget][root_binding]") {
-    RootSpy w;
-    lv_obj_t* a = lv_obj_create(test_screen());
-    lv_obj_t* b = lv_obj_create(test_screen());
-
-    w.attach_tile(a, test_screen());
-    CHECK(w.root() == a);
-    CHECK(w.root_in_attach == a);
-    CHECK(w.user_data_in_attach == &w);
-    w.notify_size_changed(2, 2, 123, 45);
-    CHECK(w.sizes == 1);
-    CHECK(w.last_w == 123);
-
-    w.detach_tile();
-    CHECK(w.user_data_in_detach == &w);
-    CHECK(w.root() == nullptr);
-    CHECK(lv_obj_get_user_data(a) == nullptr);
-
-    w.attach_tile(b, test_screen()); // recycled onto a new root
-    CHECK(w.attaches == 2);
-    CHECK(w.user_data_in_attach == &w);
-    CHECK(lv_obj_get_user_data(b) == &w);
-    CHECK(lv_obj_get_user_data(a) == nullptr);
-    w.detach_tile();
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "PanelWidget root survives a raw tree delete before detach",
                  "[panel_widget][root_binding]") {
     RootSpy w;

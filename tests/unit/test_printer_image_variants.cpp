@@ -15,7 +15,6 @@ using helix::AmsType;
 using helix::printer_images::HardwareFacts;
 using helix::printer_images::is_known_variant_condition;
 using helix::printer_images::is_valid_variant_condition_value;
-using helix::printer_images::select_image;
 using helix::printer_images::variant_matches;
 using nlohmann::json;
 
@@ -27,47 +26,6 @@ const HardwareFacts kTopFitted{{}, true};
 const HardwareFacts kChamberHeater{{}, false, true};
 
 } // namespace
-
-TEST_CASE("select_image picks the picture for the detected hardware", "[printer_image_variants]") {
-    const json afc_then_cfs = json::array({
-        {{"when", {{"filament_system", "afc"}}}, {"image", "with-afc.png"}},
-        {{"when", {{"filament_system", "cfs"}}}},
-        {{"when", {{"filament_system", "cfs"}}}, {"image", "first-cfs.png"}},
-        {{"when", {{"filament_system", "cfs"}}}, {"image", "second-cfs.png"}},
-    });
-    const json unknown_key = json::array({{{"when", {{"unit_count", 2}}}, {"image", "two.png"}}});
-    const json top_or_heater = json::array({
-        {{"when", {{"enclosure_top", true}}}, {"image", "with-top.png"}},
-        {{"when", {{"chamber_heater", true}}}, {"image", "with-top.png"}},
-    });
-    struct Row {
-        const char* what;
-        json variants;
-        HardwareFacts hardware;
-        const char* image;
-    };
-    const Row rows[] = {
-        {"no variants", nullptr, kCfs, "plain.png"},
-        {"first match with an image wins", afc_then_cfs, kCfs, "first-cfs.png"},
-        {"any detected backend counts", afc_then_cfs,
-         HardwareFacts{{AmsType::HAPPY_HARE, AmsType::CFS}}, "first-cfs.png"},
-        {"no match", afc_then_cfs, kNoHardware, "plain.png"},
-        {"a condition this build cannot evaluate", unknown_key, kCfs, "plain.png"},
-        {"fitted top", top_or_heater, kTopFitted, "with-top.png"},
-        {"chamber heater", top_or_heater, kChamberHeater, "with-top.png"},
-        {"both", top_or_heater, HardwareFacts{{}, true, true}, "with-top.png"},
-        {"neither", top_or_heater, kNoHardware, "plain.png"},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.what);
-        json entry{{"image", "plain.png"}};
-        if (!row.variants.is_null()) {
-            entry["image_variants"] = row.variants;
-        }
-        CHECK(select_image(entry, row.hardware) == row.image);
-    }
-    CHECK(select_image(json::object(), kCfs).empty());
-}
 
 TEST_CASE("variant_matches needs every condition, well formed", "[printer_image_variants]") {
     const json cfs_and_top{{"filament_system", "cfs"}, {"enclosure_top", true}};

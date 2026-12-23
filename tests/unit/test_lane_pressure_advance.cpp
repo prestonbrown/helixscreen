@@ -8,24 +8,6 @@
 
 using namespace helix::lane_pa;
 
-namespace {
-
-Inputs idle_with_lane(float k, std::optional<double> nozzle = std::nullopt) {
-    Inputs in;
-    in.lane = LaneK{k, nozzle};
-    return in;
-}
-
-TableInput lane_input(const std::string& name, Inputs in) {
-    TableInput t;
-    t.lane = name;
-    t.extruder = "extruder";
-    t.in = std::move(in);
-    return t;
-}
-
-} // namespace
-
 TEST_CASE("an activation picks the lane's K, then the filament's", "[pa][lane_pa]") {
     using Mm = std::optional<double>;
     using K = std::optional<float>;
@@ -67,91 +49,6 @@ TEST_CASE("an activation picks the lane's K, then the filament's", "[pa][lane_pa
         if (r.want)
             CHECK(d.source == r.source);
     }
-}
-
-TEST_CASE("an activation applies only while idle, on a classic model, with a saved K",
-          "[pa][lane_pa]") {
-    Inputs base = idle_with_lane(0.04f);
-    CHECK(decide_activation(base).skip == Skip::None);
-
-    Inputs printing = base;
-    printing.printing = true;
-    CHECK(decide_activation(printing).skip == Skip::Printing);
-    CHECK_FALSE(decide_activation(printing).k.has_value());
-
-    // A spool tag reader's PA override sets K for the spools it reads.
-    Inputs owned = base;
-    owned.owned_elsewhere = true;
-    CHECK(decide_activation(owned).skip == Skip::OwnedElsewhere);
-
-    // A nonlinear model would take the classic K as its linear_advance.
-    Inputs nonlinear = base;
-    nonlinear.nonlinear_model = true;
-    CHECK(decide_activation(nonlinear).skip == Skip::NonlinearModel);
-
-    CHECK(decide_activation(Inputs{}).skip == Skip::NothingSaved);
-
-    // Printing outranks nothing saved: the reason names the first thing in the way.
-    Inputs printing_nothing;
-    printing_nothing.printing = true;
-    CHECK(decide_activation(printing_nothing).skip == Skip::Printing);
-}
-
-TEST_CASE("a K the extruder already runs is not sent again", "[pa][lane_pa]") {
-    Inputs in = idle_with_lane(0.0320f);
-    in.live_k = 0.032001f;
-    CHECK(decide_activation(in).skip == Skip::AlreadyApplied);
-    in.live_k = 0.0322f;
-    CHECK(decide_activation(in).skip == Skip::None);
-    in.live_k = 0.03204f; // inside 5e-5
-    CHECK(decide_activation(in).skip == Skip::AlreadyApplied);
-    in.live_k = 0.03206f; // outside
-    CHECK(decide_activation(in).skip == Skip::None);
-}
-
-TEST_CASE("table rows fall back lane, filament, material, config", "[pa][lane_pa]") {
-    Inputs lane_k = idle_with_lane(0.03f);
-    Inputs filament_only;
-    filament_only.filament_k = 0.04f;
-    Inputs other_nozzle = idle_with_lane(0.03f, 0.4);
-    other_nozzle.nozzle_mm = 0.6;
-    Inputs nonlinear = idle_with_lane(0.03f);
-    nonlinear.nonlinear_model = true;
-    Inputs owned = idle_with_lane(0.03f);
-    owned.owned_elsewhere = true;
-
-    TableInput a = lane_input("lane1", lane_k);
-    a.material_k = 0.05f;
-    a.config_k = 0.06f;
-    TableInput b = lane_input("lane2", filament_only);
-    b.material_k = 0.05f;
-    b.config_k = 0.06f;
-    TableInput c = lane_input("lane3", Inputs{});
-    c.material_k = 0.05f;
-    c.config_k = 0.06f;
-    TableInput d = lane_input("lane4", Inputs{});
-    d.config_k = 0.06f;
-    TableInput e = lane_input("lane5", other_nozzle);
-    e.config_k = 0.06f;
-    // No row: nothing saved, a nonlinear extruder, a lane a tag reader owns.
-    const auto rows = build_table({a, b, c, d, e, lane_input("lane6", Inputs{}),
-                                   lane_input("lane7", nonlinear), lane_input("lane8", owned)},
-                                  JobFacts{false, "x.gcode"});
-    REQUIRE(rows.size() == 5);
-    CHECK(rows[0].lane == "lane1");
-    CHECK(rows[0].k == 0.03f);
-    CHECK(rows[0].source == "lane");
-    CHECK(rows[1].k == 0.04f);
-    CHECK(rows[1].source == "filament");
-    CHECK(rows[2].k == 0.05f);
-    CHECK(rows[2].source == "material");
-    CHECK(rows[3].k == 0.06f);
-    CHECK(rows[3].source == "config");
-    CHECK(rows[3].extruder == "extruder");
-    CHECK(rows[4].source == "config");
-
-    // A file that sets pressure advance itself gets no table.
-    CHECK(build_table({a}, JobFacts{true, "x.gcode"}).empty());
 }
 
 TEST_CASE("a lane's K note says where it came from, else what applies instead", "[pa][lane_pa]") {

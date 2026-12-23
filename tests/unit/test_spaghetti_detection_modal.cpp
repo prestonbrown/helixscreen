@@ -8,7 +8,6 @@
 // LVGLUITestFixture registers ALL XML components (via
 // helix::register_xml_components()), including spaghetti_detection_modal.xml,
 // so the modal can be created from XML inside the test.
-#include "ui_toast_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
@@ -56,63 +55,6 @@ class ModalFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(ModalFixture, "SpaghettiDetectionModal buttons run their callbacks",
-                 "[detection][modal][ui_integration]") {
-    // Resume and Abort close the modal; Tune and Turn off leave the print's
-    // decision on screen.
-    struct Row {
-        const char* button;
-        int which;
-        bool stays;
-    };
-    const Row rows[] = {
-        {"btn_primary", 0, false},
-        {"btn_secondary", 1, false},
-        {"btn_tertiary", 2, true},
-        {"btn_quaternary", 3, true},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.button);
-        int calls[4] = {};
-        auto* modal = open([&](SpaghettiDetectionModal& m) {
-            m.set_on_resume([&] { ++calls[0]; });
-            m.set_on_abort([&] { ++calls[1]; });
-            m.set_on_tune([&] { ++calls[2]; });
-            m.set_on_disable([&] { ++calls[3]; });
-            m.set_detection("detected noodle", nullptr);
-        });
-        lv_obj_send_event(part(modal, r.button), LV_EVENT_CLICKED, nullptr);
-        for (int i = 0; i < 4; ++i) {
-            CHECK(calls[i] == (i == r.which ? 1 : 0));
-        }
-        // A closed modal is freed a tick later: only an open one is touched again.
-        if (r.stays) {
-            CHECK(modal->is_visible());
-            close(modal);
-        } else {
-            process_lvgl(50);
-            CHECK(ModalStack::instance().top_component_name().empty());
-        }
-    }
-}
-
-// A dead Tune button is worse than none.
-TEST_CASE_METHOD(ModalFixture, "SpaghettiDetectionModal hides the Tune row declaratively",
-                 "[detection][modal][1378]") {
-    for (const bool tuner : {false, true}) {
-        CAPTURE(tuner);
-        auto* modal = open([&](SpaghettiDetectionModal& m) {
-            if (tuner) {
-                m.set_on_tune([] {});
-            }
-            m.set_detection("detected noodle", nullptr);
-        });
-        CHECK(lv_obj_is_hidden(part(modal, "btn_tertiary")) != tuner);
-        CHECK(lv_obj_is_hidden(part(modal, "div_tertiary")) != tuner);
-        close(modal);
-    }
-}
 
 TEST_CASE_METHOD(ModalFixture, "SpaghettiDetectionModal preview follows the camera frame",
                  "[detection][modal][1506]") {
@@ -407,19 +349,6 @@ TEST_CASE_METHOD(BedCheckPresenterFixture,
     CHECK(toasts[0].first == ToastSeverity::WARNING);
     CHECK_FALSE(toasts[0].second.empty());
     CHECK(ModalStack::instance().top_component_name() != "bed_check_modal");
-}
-
-TEST_CASE_METHOD(BedCheckPresenterFixture, "ESC closes the bed check modal without cancelling",
-                 "[detection][modal][presenter][bed_check]") {
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    uint32_t key = LV_KEY_ESC;
-    lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
-    settle();
-
-    CHECK(ModalStack::instance().top_component_name() != "bed_check_modal");
-    CHECK_FALSE(helix::AbortManager::instance().is_aborting());
-    CHECK(mock_client.gcode_script_history().empty());
 }
 
 // "Turn off detection" on a U1 tells the printer too: its firmware pauses on

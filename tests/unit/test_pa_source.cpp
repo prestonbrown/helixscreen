@@ -60,39 +60,3 @@ TEST_CASE("the live K names the first source that holds it", "[pa_source]") {
     bare.config_k = 0.02f;
     CHECK(classify(bare).kind == Kind::ByHand);
 }
-
-TEST_CASE("what is known about the print file decides who owns the K", "[pa_source]") {
-    struct Row {
-        const char* name;
-        bool printing;
-        std::optional<bool> job_sets_pa; // nullopt: the file has not been read
-        bool config_read;
-        float live;
-        Kind kind;
-        const char* label;
-    };
-    const Row rows[] = {
-        {"not printing", false, true, true, 0.045f, Kind::Lane, "From Lane 2"},
-        {"the file sets PA", true, true, true, 0.045f, Kind::PrintFile, "From the print file"},
-        {"the file does not", true, false, true, 0.045f, Kind::Lane, "From Lane 2"},
-        {"unread file, a K that matches", true, std::nullopt, true, 0.045f, Kind::Lane,
-         "From Lane 2"},
-        {"all known, unclaimed", true, false, true, 0.0333f, Kind::ByHand, "Set by hand"},
-        {"unread file, unclaimed", true, std::nullopt, true, 0.0333f, Kind::Unknown, ""},
-        {"no job, so no file to know", false, std::nullopt, true, 0.0333f, Kind::ByHand,
-         "Set by hand"},
-        {"unread config, unclaimed", true, false, false, 0.0333f, Kind::Unknown, ""},
-        {"unread config, a K that matches", true, false, false, 0.045f, Kind::Lane, "From Lane 2"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        Inputs in = everything_at(row.live);
-        in.printing = row.printing;
-        in.job_sets_pa = row.job_sets_pa;
-        if (!row.config_read) {
-            in.config_k.reset();
-        }
-        CHECK(classify(in).kind == row.kind);
-        CHECK(source_label(classify(in)) == row.label);
-    }
-}

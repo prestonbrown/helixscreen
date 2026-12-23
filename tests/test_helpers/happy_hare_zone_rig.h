@@ -32,9 +32,6 @@ class HappyHareZoneRig : public AmsBackendHappyHare {
     void set_gate_states(std::vector<std::string> states) {
         HappyHareTestAccess::gate_drying_states(*this) = std::move(states);
     }
-    void set_dryer(DryerInfo d) {
-        HappyHareTestAccess::dryer_info(*this) = d;
-    }
     void set_heater_temp(const std::string& heater, float temp_c) {
         HappyHareTestAccess::heater_temp(*this)[heater] = temp_c;
     }

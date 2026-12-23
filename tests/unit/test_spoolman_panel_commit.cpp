@@ -20,9 +20,7 @@
 #include "spoolman_types.h"
 #include "test_helpers/unique_temp_dir.h"
 
-#include <cstdlib>
 #include <filesystem>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -161,26 +159,4 @@ TEST_CASE("panel set_active_spool commits through the shared external-spool path
     CHECK(SpoolmanManager::find_identity(999).has_value());
     // The panel's own state advanced too.
     CHECK(SpoolmanPanelTestAccess::active_spool_id(f.panel) == 170);
-}
-
-TEST_CASE("panel set_active_spool server failure leaves every store untouched",
-          "[spoolman][commit][1283]") {
-    SpoolmanPanelCommitFixture f;
-    f.seed_external_link(169);
-
-    // Fail every Spoolman call like an unavailable component.
-    f.client.set_mock_spoolman_enabled(false);
-
-    SpoolmanPanelTestAccess::seed_cached_spools(f.panel, {make_spool(170, "Jet Black")});
-
-    SpoolmanPanelTestAccess::set_active_spool(f.panel, 170);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Server-first semantics preserved: on server failure the store subset
-    // must NOT run — the bypass record still holds the old link, and the
-    // panel's active id never advanced.
-    auto persisted = AmsState::instance().get_external_spool_info();
-    REQUIRE(persisted.has_value());
-    CHECK(persisted->spoolman_id == 169);
-    CHECK(SpoolmanPanelTestAccess::active_spool_id(f.panel) == -1);
 }

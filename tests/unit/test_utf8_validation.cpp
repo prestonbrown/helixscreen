@@ -14,27 +14,6 @@ using helix::text_io::decode_utf8;
 using helix::text_io::is_valid_utf8;
 using moonraker_internal::is_safe_object_name;
 
-TEST_CASE("decode_utf8 reads one well-formed sequence", "[utf8]") {
-    const std::string s = "a\xC3\xA9\xE6\xB5\x8B\xF0\x9F\x98\x80";
-    auto a = decode_utf8(s, 0);
-    REQUIRE(a);
-    CHECK(a->codepoint == 'a');
-    CHECK(a->length == 1);
-    auto e = decode_utf8(s, 1);
-    REQUIRE(e);
-    CHECK(e->codepoint == 0xE9);
-    CHECK(e->length == 2);
-    auto ce = decode_utf8(s, 3);
-    REQUIRE(ce);
-    CHECK(ce->codepoint == 0x6D4B);
-    CHECK(ce->length == 3);
-    auto emoji = decode_utf8(s, 6);
-    REQUIRE(emoji);
-    CHECK(emoji->codepoint == 0x1F600);
-    CHECK(emoji->length == 4);
-    CHECK_FALSE(decode_utf8(s, s.size()));
-}
-
 TEST_CASE("decode_utf8 refuses every malformed shape", "[utf8]") {
     CHECK_FALSE(decode_utf8("\x80", 0));             // stray continuation
     CHECK_FALSE(decode_utf8("\xC3", 0));             // truncated

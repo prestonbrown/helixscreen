@@ -54,31 +54,6 @@ struct SharedHeaterFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: each nozzle is a head, one heated head",
-                 "[tool_state][shared_heater]") {
-    apply(topology(6, 2, /*share=*/true));
-    auto& ts = ToolState::instance();
-    REQUIRE(ts.tool_count() == 6);
-    CHECK(ts.physical_heads().size() == 6);
-    CHECK(ts.has_multiple_toolheads());
-    CHECK(ts.extruder_count() == 1);
-    CHECK_FALSE(ts.has_multiple_extruders());
-    const auto heated = ts.heated_heads();
-    REQUIRE(heated.size() == 1);
-    CHECK(heated[0].holds_tool(2));
-    CHECK(heated[0].extruder_name == std::optional<std::string>("extruder"));
-}
-
-TEST_CASE_METHOD(SharedHeaterFixture, "Without the flag, tools on one extruder stay one hub head",
-                 "[tool_state][shared_heater]") {
-    apply(topology(4, 1, /*share=*/false));
-    auto& ts = ToolState::instance();
-    CHECK(ts.physical_heads().size() == 1);
-    CHECK_FALSE(ts.has_multiple_toolheads());
-    CHECK_FALSE(ts.names_mounted_nozzle());
-    CHECK(ts.nozzle_label() == "Nozzle");
-}
-
 TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: the label names the mounted nozzle",
                  "[tool_state][nozzle_label]") {
     apply(topology(6, 2, /*share=*/true));

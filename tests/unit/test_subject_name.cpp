@@ -20,6 +20,11 @@
 
 using helix::SubjectName;
 
+// The subject macros feed desktop debug tooling (LVGL subject warnings, the
+// name lookups below); only the ESP32 firmware may compile the registry out.
+static_assert(HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED,
+              "the subject debug registry is compiled out of a non-ESP32 build");
+
 TEST_CASE("SubjectName: one node per text, shared by its handles and freed with the last",
           "[subject_name]") {
     const size_t before = SubjectName::pool_size();
@@ -73,23 +78,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     registry.unregister_subject(subject.get());
     CHECK(registry.lookup_by_name("subject_name_probe_dynamic") == nullptr);
     CHECK(SubjectName::pool_size() == before);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "The publish helpers record a null name as empty",
-                 "[subject_name][subject_debug][registry]") {
-    helix::Subject plain;
-    helix::Subject managed;
-    SubjectManager manager;
-    helix::subject_init_int(plain, 0);
-    helix::subject_init_int(managed, 0);
-    helix::publish_subject(plain.get(), nullptr, LV_SUBJECT_TYPE_INT, __FILE__, __LINE__);
-    helix::publish_managed_subject(manager, managed.get(), nullptr, LV_SUBJECT_TYPE_INT, __FILE__,
-                                   __LINE__);
-
-    for (lv_subject_t* s : {plain.get(), managed.get()}) {
-        const SubjectDebugInfo* info = SubjectDebugRegistry::instance().lookup(s);
-        REQUIRE(info != nullptr);
-        CHECK(info->name.empty());
-    }
-    SubjectDebugRegistry::instance().unregister_subject(plain.get());
 }

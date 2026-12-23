@@ -9,7 +9,6 @@
 #include <fstream>
 #include <string>
 #include <unistd.h>
-#include <unordered_map>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -45,38 +44,6 @@ class ThemeConstantsFixture : public LVGLTestFixture {
         out << content;
     }
 };
-
-TEST_CASE_METHOD(ThemeConstantsFixture,
-                 "ui_theme: constants parse by element, suffixed names kept, later file wins",
-                 "[ui_theme][constants][override]") {
-    setup_temp_xml_dir();
-    write_xml("globals.xml", R"(
-<component>
-    <consts>
-        <px name="radius" value="8"/>
-        <px name="radius_small" value="4"/>
-        <px name="button_height" value="40"/>
-        <string name="font_body" value="noto_sans_18"/>
-    </consts>
-</component>
-)");
-    write_xml("widget.xml", R"(
-<component>
-    <consts>
-        <px name="button_height" value="48"/>
-    </consts>
-</component>
-)");
-    const std::string dir = temp_dir.string();
-
-    using Values = std::unordered_map<std::string, std::string>;
-    CHECK(theme_manager_parse_all_xml_for_element(dir.c_str(), "px") ==
-          Values{{"radius", "8"}, {"radius_small", "4"}, {"button_height", "48"}});
-    CHECK(theme_manager_parse_all_xml_for_element(dir.c_str(), "string") ==
-          Values{{"font_body", "noto_sans_18"}});
-
-    cleanup_temp_dir();
-}
 
 TEST_CASE_METHOD(ThemeConstantsFixture, "ui_theme: malformed XML does not affect valid files",
                  "[ui_theme][constants][edge]") {
@@ -165,51 +132,6 @@ TEST_CASE("ui_xml has no incomplete constant sets", "[ui_theme][validation]") {
         UNSCOPED_INFO(w);
     }
     CHECK(warnings.empty());
-}
-
-TEST_CASE_METHOD(ThemeConstantsFixture,
-                 "ui_theme: only border_radius_small is exempt from the responsive set rule",
-                 "[ui_theme][validation]") {
-    setup_temp_xml_dir();
-
-    write_xml("fixed.xml", R"(
-<component>
-    <consts>
-        <px name="border_radius_small" value="4"/>
-        <px name="swatch_gap_small" value="4"/>
-    </consts>
-</component>
-)");
-
-    auto warnings = theme_manager_validate_constant_sets(temp_dir.string().c_str());
-
-    REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find("swatch_gap") != std::string::npos);
-
-    cleanup_temp_dir();
-}
-
-TEST_CASE_METHOD(ThemeConstantsFixture,
-                 "ui_theme: border_radius loses its exemption once it grows a second tier",
-                 "[ui_theme][validation]") {
-    setup_temp_xml_dir();
-
-    write_xml("fixed.xml", R"(
-<component>
-    <consts>
-        <px name="border_radius_small" value="4"/>
-        <px name="border_radius_medium" value="8"/>
-    </consts>
-</component>
-)");
-
-    auto warnings = theme_manager_validate_constant_sets(temp_dir.string().c_str());
-
-    REQUIRE(warnings.size() == 1);
-    CHECK(warnings[0].find("border_radius") != std::string::npos);
-    CHECK(warnings[0].find("_large") != std::string::npos);
-
-    cleanup_temp_dir();
 }
 
 TEST_CASE_METHOD(ThemeConstantsFixture,

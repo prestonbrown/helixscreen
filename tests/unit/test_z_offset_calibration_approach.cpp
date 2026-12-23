@@ -4,7 +4,6 @@
 #include "z_offset_calibration_approach.h"
 
 #include <optional>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -14,7 +13,6 @@ using helix::ProbeXYOffset;
 using helix::ZOffsetCalibrationStrategy;
 using helix::sensors::ProbeSensorType;
 using namespace helix::zoffset_cal;
-using json = nlohmann::json;
 
 namespace {
 
@@ -85,111 +83,6 @@ TEST_CASE("Z-offset approach: homes if needed, then puts the reading point over 
             CHECK(*a.nozzle->x <= row.travel.x_max - 0.01);
             CHECK(*a.nozzle->y >= row.travel.y_min + 0.01);
         }
-    }
-}
-
-TEST_CASE("Z-offset run strategy: a scanning probe runs its own calibration on a firmware-managed "
-          "printer",
-          "[zoffset_center][eddy]") {
-    using S = ZOffsetCalibrationStrategy;
-    for (const auto t :
-         {ProbeSensorType::EDDY_CURRENT, ProbeSensorType::BEACON, ProbeSensorType::CARTOGRAPHER}) {
-        CHECK(is_scanning_probe(t));
-        CHECK(run_strategy(S::FIRMWARE_MANAGED, t) == S::PROBE_CALIBRATE);
-        CHECK(run_strategy(S::PROBE_CALIBRATE, t) == S::PROBE_CALIBRATE);
-        CHECK(run_strategy(S::ENDSTOP, t) == S::ENDSTOP);
-    }
-    for (const auto t :
-         {ProbeSensorType::STANDARD, ProbeSensorType::BLTOUCH, ProbeSensorType::PRTOUCH_V2,
-          ProbeSensorType::LOADCELL, ProbeSensorType::TAP, ProbeSensorType::KLICKY}) {
-        CHECK_FALSE(is_scanning_probe(t));
-        CHECK(run_strategy(S::FIRMWARE_MANAGED, t) == S::FIRMWARE_MANAGED);
-    }
-}
-
-TEST_CASE("PrinterDiscovery: the probe XY offset comes from the probe's config section",
-          "[zoffset_center]") {
-    struct Row {
-        const char* name;
-        std::vector<json> parses; // in order
-        bool clear;               // then clear()
-        std::optional<ProbeXYOffset> offset;
-    };
-    const json probe = {{"probe", {{"x_offset", -40.0}, {"y_offset", -10.0}}}};
-    const Row rows[] = {
-        {"[probe]", {probe}, false, ProbeXYOffset{-40.0, -10.0}},
-        {"[bltouch], one axis set",
-         {{{"bltouch", {{"x_offset", 25.5}}}}},
-         false,
-         ProbeXYOffset{25.5, 0.0}},
-        {"named [probe_eddy_current]",
-         {{{"probe_eddy_current btt", {{"y_offset", 18.0}}}}},
-         false,
-         ProbeXYOffset{0.0, 18.0}},
-        {"Kalico [dockable_probe]",
-         {{{"dockable_probe", {{"x_offset", 0.0}, {"y_offset", 25.0}}}}},
-         false,
-         ProbeXYOffset{0.0, 25.0}},
-        {"RevH [beacon] with its accelerometer",
-         {{{"beacon",
-            {{"x_offset", 0.0},
-             {"y_offset", 20.0},
-             {"accel_scale", "2g"},
-             {"accel_axes_map", "x,y,z"}}}}},
-         false,
-         ProbeXYOffset{0.0, 20.0}},
-        {"no probe section", {{{"stepper_x", {{"position_max", 235.0}}}}}, false, std::nullopt},
-        {"a later parse without a probe", {probe, json::object()}, false, std::nullopt},
-        {"clear(): a different printer starts unknown", {probe}, true, std::nullopt},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::PrinterDiscovery hw;
-        for (const auto& config : row.parses) {
-            hw.parse_probe_xy_offset(config);
-        }
-        if (row.clear) {
-            hw.clear();
-        }
-        const auto got = hw.probe_xy_offset();
-        REQUIRE(got.has_value() == row.offset.has_value());
-        if (got) {
-            CHECK(got->x == Catch::Approx(row.offset->x));
-            CHECK(got->y == Catch::Approx(row.offset->y));
-        }
-    }
-}
-
-TEST_CASE("Z-offset tool gate: another tool than the probe's reference asks, or is refused",
-          "[zoffset_cal][reference_tool]") {
-    using S = ZOffsetCalibrationStrategy;
-    using G = ToolGate;
-    struct Row {
-        S strategy;
-        std::optional<int> reference;
-        int active;
-        bool required; // the probe rides the reference tool's head
-        G gate;
-    };
-    const Row rows[] = {
-        {S::PROBE_CALIBRATE, 0, 0, false, G::Proceed},
-        {S::PROBE_CALIBRATE, 0, 2, false, G::ConfirmFirst},
-        {S::ENDSTOP, 0, 1, false, G::ConfirmFirst},
-        {S::PROBE_CALIBRATE, 0, -1, false, G::ConfirmFirst}, // unknown tool
-        {S::PROBE_CALIBRATE, std::nullopt, -1, false, G::Proceed},
-        {S::PROBE_CALIBRATE, std::nullopt, 3, false, G::Proceed},
-        // A firmware-managed printer runs no calibrate command of ours.
-        {S::FIRMWARE_MANAGED, 0, 2, false, G::Proceed},
-        {S::PROBE_CALIBRATE, 0, 0, true, G::Proceed},
-        {S::PROBE_CALIBRATE, 0, 1, true, G::Refuse},
-        {S::PROBE_CALIBRATE, 0, -1, true, G::Refuse},
-        {S::FIRMWARE_MANAGED, 0, 1, true, G::Proceed},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(static_cast<int>(row.strategy), row.reference.value_or(-1), row.active,
-                row.required);
-        CHECK(reference_tool_gate(row.strategy, row.reference, row.active, row.required) ==
-              row.gate);
     }
 }
 

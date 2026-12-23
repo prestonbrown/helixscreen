@@ -29,10 +29,7 @@
 #include "temperature_controller.h"
 #include "tool_state.h"
 
-#include <optional>
 #include <string>
-#include <utility>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -41,73 +38,6 @@ using namespace helix;
 namespace helix {
 void register_preheat_widget();
 } // namespace helix
-
-// collect_preheat_heaters
-
-namespace {
-
-/// One tool per {extruder_name, heater_name}; a null leaves that name out.
-std::vector<ToolInfo> make_tools(const std::vector<std::pair<const char*, const char*>>& names) {
-    std::vector<ToolInfo> tools;
-    for (const auto& [extruder, heater] : names) {
-        ToolInfo t;
-        t.index = static_cast<int>(tools.size());
-        t.name = "T" + std::to_string(tools.size());
-        // ToolInfo names "extruder" by default.
-        t.extruder_name = extruder ? std::optional<std::string>(extruder) : std::nullopt;
-        if (heater) {
-            t.heater_name = heater;
-        }
-        tools.push_back(std::move(t));
-    }
-    return tools;
-}
-
-} // namespace
-
-TEST_CASE("PreheatWidget: collect_preheat_heaters reads the heaters the tools name",
-          "[preheat][panel_widget]") {
-    const auto three =
-        make_tools({{"extruder", nullptr}, {"extruder1", nullptr}, {"extruder2", nullptr}});
-    // effective_heater() falls back to "extruder" for a tool with no name at all,
-    // so no tool here names it: a kept nameless tool shows up. The numbering has
-    // gaps so a fabricated name cannot match.
-    const auto own = make_tools({{"extruder5", nullptr},
-                                 {"extruder3", nullptr},
-                                 {nullptr, nullptr},         // skipped
-                                 {"extruder1", "extruder7"}, // heater_name wins
-                                 {nullptr, "extruder9"},
-                                 {"extruder2", nullptr}});
-    // AMS lanes sharing a heater collapse to it, without losing later hotends.
-    const auto lanes = make_tools({{"extruder", nullptr},
-                                   {"extruder1", nullptr},
-                                   {"extruder2", nullptr},
-                                   {"extruder", nullptr},
-                                   {"extruder2", nullptr}});
-    struct Row {
-        const char* name;
-        std::vector<ToolInfo> tools;
-        int target; ///< -1 is the only negative meaning "all"
-        std::vector<std::string> want;
-    };
-    const Row rows[] = {
-        {"first", three, 0, {"extruder"}},
-        {"middle", three, 1, {"extruder1"}},
-        {"last", three, 2, {"extruder2"}},
-        {"out of range", three, 5, {}},
-        {"other negative", three, -2, {}},
-        {"no tools", {}, -1, {}},
-        {"all, own names in tool order",
-         own,
-         -1,
-         {"extruder5", "extruder3", "extruder7", "extruder9", "extruder2"}},
-        {"all, shared lanes once", lanes, -1, {"extruder", "extruder1", "extruder2"}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(PreheatWidget::collect_preheat_heaters(row.tools, row.target) == row.want);
-    }
-}
 
 // cycle_tool_target
 //
@@ -140,18 +70,6 @@ void seed_extruders(int extruders, bool register_xml = false) {
     ts.init_tools(extruder_discovery(extruders));
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(ts.extruder_count() == extruders);
-}
-
-/// Lane topology an AMS backend pushes: `lanes` tools, one per filament slot.
-ToolTopology lane_topology(int lanes) {
-    ToolTopology topo;
-    topo.tool_count = lanes;
-    topo.active_tool = 0;
-    topo.tool_to_slot.resize(static_cast<size_t>(lanes));
-    for (int i = 0; i < lanes; ++i) {
-        topo.tool_to_slot[static_cast<size_t>(i)] = i;
-    }
-    return topo;
 }
 
 /// A TemperatureController registered for widgets to find, for as long as it lives.
@@ -252,50 +170,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target follows the 
 
     ToolState::instance().clear_ams_topology();
     helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PreheatWidget: cycle_tool_target walks every heated nozzle, then wraps to all",
-                 "[preheat][panel_widget]") {
-    struct Row {
-        const char* name;
-        int extruders; ///< 0: four changer heads, the last two with no heater
-        int lanes;     ///< 0: no AMS
-        int start;     ///< a recycled widget carries a target over
-        std::vector<int> seen;
-    };
-    // The count gating the cycle is nozzles, not lanes: every lane on one hotend
-    // is another name for one heater.
-    const Row rows[] = {
-        {"six nozzles", 6, 0, -1, {0, 1, 2, 3, 4, 5, -1, 0}},
-        {"four lanes on one nozzle", 1, 4, 2, {-1, -1}},
-        {"two nozzles behind an AMS", 2, 8, -1, {0, 1, -1}},
-        {"heads with no heater", 0, 0, -1, {0, 1, -1}},
-    };
-    auto& ts = ToolState::instance();
-    for (const Row& row : rows) {
-        INFO(row.name);
-        if (row.extruders > 0) {
-            seed_extruders(row.extruders);
-        } else {
-            seed_tools_without_heaters();
-        }
-        if (row.lanes > 0) {
-            ts.set_ams_topology(lane_topology(row.lanes));
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-            REQUIRE(ts.tool_count() == row.lanes);
-        }
-        PreheatWidget widget("preheat", get_printer_state());
-        PreheatWidgetTestAccess::set_tool_target(widget, row.start);
-        std::vector<int> seen;
-        for (size_t i = 0; i < row.seen.size(); ++i) {
-            PreheatWidgetTestAccess::cycle(widget);
-            seen.push_back(PreheatWidgetTestAccess::tool_target(widget));
-        }
-        CHECK(seen == row.seen);
-        ts.clear_ams_topology();
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

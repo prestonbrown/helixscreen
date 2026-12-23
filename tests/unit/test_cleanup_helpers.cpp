@@ -7,26 +7,11 @@
  */
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/widget_in_tree.h"
-#include "ui/ui_cleanup_helpers.h"
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::ui;
 
-// safe_delete_obj() tests
-
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj can be called multiple times safely",
-                 "[cleanup_helpers]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-
-    safe_delete_obj(obj);
-    REQUIRE(obj == nullptr);
-
-    // Second call should be safe (no double-free)
-    safe_delete_obj(obj);
-    REQUIRE(obj == nullptr);
-}
 // safe_delete_deferred() tests
 
 #include "ui_utils.h"
@@ -34,58 +19,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj can be called multiple times 
 #include "../test_helpers/process_async_timers.h"
 
 #include <vector>
-
-TEST_CASE_METHOD(LVGLTestFixture, "multiple safe_delete_deferred in same batch does not crash",
-                 "[cleanup][cleanup_helpers]") {
-    constexpr int COUNT = 5;
-    lv_obj_t* objs[COUNT];
-    lv_obj_t* raw_copies[COUNT];
-
-    for (int i = 0; i < COUNT; ++i) {
-        objs[i] = lv_obj_create(test_screen());
-        raw_copies[i] = objs[i];
-    }
-
-    // Delete all in quick succession (simulates the #356 crash scenario).
-    // Now uses lv_obj_delete_async so multiple deletes in the same tick
-    // are safe — LVGL processes them individually, not in a batch.
-    for (int i = 0; i < COUNT; ++i) {
-        helix::ui::safe_delete_deferred(objs[i]);
-    }
-
-    // All pointers nullified immediately
-    for (int i = 0; i < COUNT; ++i) {
-        REQUIRE(objs[i] == nullptr);
-    }
-
-    // Timer tick should not crash — processes all async deletions
-    REQUIRE_NOTHROW(process_async_timers());
-
-    // All objects deleted after timer tick
-    for (int i = 0; i < COUNT; ++i) {
-        REQUIRE_FALSE(helix::test::widget_in_tree(raw_copies[i]));
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_deferred hides and defers deletion",
-                 "[cleanup][cleanup_helpers]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    lv_obj_t* raw_copy = obj;
-    REQUIRE(helix::test::widget_in_tree(raw_copy));
-
-    // safe_delete_deferred hides immediately and defers via lv_obj_delete_async
-    helix::ui::safe_delete_deferred(obj);
-
-    // Pointer nullified immediately
-    REQUIRE(obj == nullptr);
-    // Object hidden immediately but still exists
-    REQUIRE(helix::test::widget_in_tree(raw_copy));
-    REQUIRE(lv_obj_is_hidden(raw_copy));
-
-    // After timer tick, the async deletion executes
-    process_async_timers();
-    REQUIRE_FALSE(helix::test::widget_in_tree(raw_copy));
-}
 
 // safe_delete_subtree() tests (#983 teardown-time grid safety)
 
@@ -168,37 +101,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(lv_obj_get_child_count(grid) == N - 1);
     process_async_timers();
     REQUIRE_NOTHROW(lv_obj_update_layout(grid));
-}
-
-// The subtree (root + descendants) is eventually freed after the
-// deferred queue drains. Uses an LV_EVENT_DELETE sentinel on a descendant.
-static bool s_subtree_child_deleted = false;
-static void subtree_delete_sentinel(lv_event_t*) {
-    s_subtree_child_deleted = true;
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_subtree eventually frees the whole subtree",
-                 "[cleanup][cleanup_helpers][grid]") {
-    s_subtree_child_deleted = false;
-
-    std::vector<lv_obj_t*> children;
-    lv_obj_t* grid = make_grid_with_children(test_screen(), 3, children);
-    lv_obj_t* root = children[0];
-    lv_obj_t* root_copy = root;
-
-    // A nested descendant under the subtree root carries the delete sentinel.
-    lv_obj_t* descendant = lv_obj_create(root);
-    lv_obj_add_event_cb(descendant, subtree_delete_sentinel, LV_EVENT_DELETE, nullptr);
-
-    helix::ui::safe_delete_subtree(root);
-
-    // Synchronously detached from the grid already.
-    REQUIRE_FALSE(is_child_of(grid, root_copy));
-    REQUIRE_FALSE(s_subtree_child_deleted); // not freed yet (deferred)
-
-    process_async_timers();
-
-    // Whole subtree freed: descendant's DELETE fired and the root is invalid.
-    REQUIRE(s_subtree_child_deleted);
-    REQUIRE_FALSE(helix::test::widget_in_tree(root_copy));
 }

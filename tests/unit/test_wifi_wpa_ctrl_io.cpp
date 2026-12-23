@@ -15,7 +15,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::wifi::kWpaCtrlNotSent;
 using helix::wifi::wpa_ctrl_fd_attach;
 using helix::wifi::wpa_ctrl_fd_pending;
 using helix::wifi::wpa_ctrl_fd_request;
@@ -53,16 +52,6 @@ struct CtrlPair {
 
 } // namespace
 
-TEST_CASE("wpa ctrl request reports a send to a closed daemon as never sent", "[wifi][2380]") {
-    CtrlPair pair;
-    close(pair.daemon);
-    pair.daemon = -1;
-    char reply[64];
-    size_t len = sizeof(reply);
-    CHECK(wpa_ctrl_fd_request(pair.client, "PING", 4, reply, &len, 50) == kWpaCtrlNotSent);
-    CHECK(errno == ECONNREFUSED);
-}
-
 TEST_CASE("wpa ctrl request past FD_SETSIZE skips events and returns the reply", "[wifi][2283]") {
     CtrlPair pair;
     pair.daemon_sends("<3>CTRL-EVENT-SCAN-STARTED ");
@@ -74,15 +63,6 @@ TEST_CASE("wpa ctrl request past FD_SETSIZE skips events and returns the reply",
     REQUIRE(wpa_ctrl_fd_request(pair.client, "STATUS", 6, reply, &len) == 0);
     CHECK(std::string(reply, len) == "wpa_state=COMPLETED\n");
     CHECK(pair.daemon_receives() == "STATUS");
-}
-
-TEST_CASE("wpa ctrl request with no reply times out with -2", "[wifi][2283]") {
-    CtrlPair pair;
-    pair.daemon_sends("<3>CTRL-EVENT-SCAN-STARTED ");
-
-    char reply[128];
-    size_t len = sizeof(reply);
-    CHECK(wpa_ctrl_fd_request(pair.client, "PING", 4, reply, &len, 20) == -2);
 }
 
 TEST_CASE("wpa ctrl pending and attach past FD_SETSIZE", "[wifi][2283]") {

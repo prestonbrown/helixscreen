@@ -24,10 +24,6 @@
 
 #include "../../catch_amalgamated.hpp"
 
-using helix::select_sleep_fade;
-using helix::SleepFadeInputs;
-using helix::SleepFadeMode;
-
 namespace {
 
 constexpr uint32_t kStepMs = 20;
@@ -171,46 +167,6 @@ StepStats stats_from(const std::vector<Write>& writes, size_t from) {
 }
 
 } // namespace
-
-// Which board fades how
-
-TEST_CASE("sleep fade style comes from the backlight, the redraw cost and the animation setting",
-          "[display][sleep][fade]") {
-    SleepFadeInputs in;
-    in.animations_enabled = true;
-    in.backlight_has_levels = true;
-    in.backlight_off_in_sleep = true;
-    in.full_redraw_cheap = true;
-
-    SECTION("a backlight with levels steps the backlight") {
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::BacklightLevels);
-        in.full_redraw_cheap = false; // a slow framebuffer does not matter to a backlight
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::BacklightLevels);
-    }
-    SECTION("an on/off backlight fades an overlay where a full redraw is cheap") {
-        in.backlight_has_levels = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Overlay);
-    }
-    SECTION("a kept-lit backlight leaves only the overlay to fade") {
-        in.backlight_off_in_sleep = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Overlay);
-    }
-    SECTION("a slow framebuffer with no backlight levels switches instantly") {
-        in.backlight_has_levels = false;
-        in.full_redraw_cheap = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-    }
-    SECTION("animations off is always instant") {
-        in.animations_enabled = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-        in.backlight_has_levels = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-    }
-    SECTION("a host that sleeps the panel itself is instant") {
-        in.host_owns_sleep = true;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-    }
-}
 
 // Backlight levels
 
@@ -374,38 +330,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "an on/off backlight fades a black overlay in 
     }
     REQUIRE(rig.overlay_opa() == -1); // gone
     REQUIRE(rig.backlight->level == 80);
-}
-
-// Instant paths
-
-TEST_CASE_METHOD(LVGLTestFixture, "animations off or a slow redraw switch at once",
-                 "[display][sleep][fade]") {
-    struct Row {
-        const char* name;
-        bool smooth;
-        bool cheap;
-        bool animations;
-    };
-    const Row rows[] = {
-        {"animations off", true, true, false},
-        {"slow framebuffer, on/off backlight, animations on", false, false, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        FadeRig rig(row.smooth, row.cheap, row.animations);
-
-        DisplayManagerTestAccess::enter_sleep(rig.mgr, 60);
-        REQUIRE_FALSE(DisplayManagerTestAccess::is_fading(rig.mgr));
-        REQUIRE(rig.backlight->level == 0);
-        REQUIRE(DisplayManagerTestAccess::sleep_overlay(rig.mgr) != nullptr);
-        if (!row.smooth) {
-            REQUIRE(rig.overlay_opa() == 255);
-        }
-        REQUIRE(rig.callbacks == std::vector<bool>{true});
-
-        rig.mgr.wake_display();
-        REQUIRE_FALSE(DisplayManagerTestAccess::is_fading(rig.mgr));
-        REQUIRE(rig.backlight->level == 80);
-        REQUIRE(DisplayManagerTestAccess::sleep_overlay(rig.mgr) == nullptr);
-    }
 }

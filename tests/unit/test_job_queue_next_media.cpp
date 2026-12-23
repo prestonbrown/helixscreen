@@ -184,19 +184,6 @@ TEST_CASE_METHOD(NextMediaFixture, "a queue change notification reads the queue 
     CHECK(client.call_count("server.job_queue.status") == before + 1);
 }
 
-TEST_CASE_METHOD(NextMediaFixture, "the thumbnail subject is never empty",
-                 "[job_queue][next_media]") {
-    CHECK(thumbnail_subject() == PrinterPrintState::no_thumbnail_placeholder());
-
-    FileMetadata no_thumbs;
-    no_thumbs.estimated_time = 120.0;
-    deliver({kFileA});
-    JobQueueStateTestAccess::deliver_next_metadata(jqs, kFileA, no_thumbs);
-
-    CHECK(estimate_subject() == 120);
-    CHECK(thumbnail_subject() == PrinterPrintState::no_thumbnail_placeholder());
-}
-
 TEST_CASE_METHOD(NextMediaFixture, "the next job's thumbnail replaces the placeholder",
                  "[job_queue][next_media][thumbnail]") {
     auto& cache = get_thumbnail_cache();

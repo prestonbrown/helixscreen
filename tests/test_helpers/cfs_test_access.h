@@ -125,12 +125,6 @@ class CfsTestAccess {
         return b.bypass_declared_;
     }
 
-    static void set_bypass_declared(helix::printer::AmsBackendCfs& b, bool declared) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.bypass_declared_ = declared;
-        b.system_info_.supports_bypass = true;
-    }
-
     /// What a read of the bypass declaration finding @p declared does.
     static bool adopt_bypass_declaration(helix::printer::AmsBackendCfs& b, bool declared) {
         std::lock_guard<std::mutex> lock(b.mutex_);

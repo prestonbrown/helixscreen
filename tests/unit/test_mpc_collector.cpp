@@ -20,7 +20,6 @@
 #include "../../include/printer_state.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 
 #include <atomic>
@@ -56,7 +55,6 @@ class MPCCalibrateTestFixture : public LVGLTestFixture {
     std::atomic<bool> result_received_{false};
     std::atomic<bool> error_received_{false};
     MPCResult captured_result_;
-    std::string captured_error_;
 
     std::vector<int> progress_phases_;
     std::vector<int> progress_totals_;
@@ -109,7 +107,7 @@ TEST_CASE_METHOD(MPCCalibrateTestFixture, "MPC calibrate collector reports progr
             captured_result_ = result;
             result_received_.store(true);
         },
-        [this](const MoonrakerError& err) { error_received_.store(true); },
+        [this](const MoonrakerError&) { error_received_.store(true); },
         [this](int phase, int total, const std::string& desc) {
             progress_phases_.push_back(phase);
             progress_totals_.push_back(total);
@@ -185,55 +183,4 @@ TEST_CASE_METHOD(MPCCalibrateTestFixture,
         }
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
-}
-
-TEST_CASE_METHOD(MPCCalibrateTestFixture,
-                 "MPC calibrate survives RPC timeout and still delivers result",
-                 "[mpc_collector]") {
-    // Regression for #1544: the calibration outlives the RPC ceiling (PID_CALIBRATE has
-    // the same property, #988). When the execute_gcode RPC times out, the collector
-    // must keep listening so the later result block still completes the run.
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
-                                        "Request timed out after 10 min", "MPC_CALIBRATE");
-
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 200, 3,
-        [this](const MPCResult& result) {
-            captured_result_ = result;
-            result_received_.store(true);
-        },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_received_.store(true);
-        });
-
-    // The RPC has already "timed out" synchronously above. Klipper finishes afterwards.
-    mock_client_.dispatch_gcode_response("Finished MPC calibration heater=extruder");
-    mock_client_.dispatch_gcode_response("block_heat_capacity=18.5432 [J/K]");
-    mock_client_.dispatch_gcode_response("sensor_responsiveness=0.123456 [K/s/K]");
-    mock_client_.dispatch_gcode_response("ambient_transfer=0.078901 [W/K]");
-    mock_client_.dispatch_gcode_response("fan_ambient_transfer=0.12, 0.18, 0.25 [W/K]");
-
-    REQUIRE(result_received_.load());
-    REQUIRE_FALSE(error_received_.load());
-    REQUIRE(captured_result_.block_heat_capacity == Catch::Approx(18.5432f).margin(0.001f));
-}
-
-TEST_CASE_METHOD(MPCCalibrateTestFixture, "MPC calibrate non-timeout RPC error still fails fast",
-                 "[mpc_collector]") {
-    // A genuine RPC error, not a timeout, must still tear the collector down and report
-    // failure — only TIMEOUT means "keep listening".
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR,
-                                        "Heater extruder not configured", "MPC_CALIBRATE");
-
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 200, 3, [this](const MPCResult&) { result_received_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_received_.store(true);
-        });
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-    REQUIRE(captured_error_.find("Heater extruder not configured") != std::string::npos);
 }

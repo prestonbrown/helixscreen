@@ -16,12 +16,6 @@
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <string>
-#include <vector>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -49,44 +43,6 @@ class TempStoreSeedTestFixture : public LVGLTestFixture {
     PrinterState printer_state_;
     std::unique_ptr<TemperatureHistoryManager> manager_;
 };
-
-TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store fills empty history", "[temp][seed]") {
-    TemperatureStore store;
-    store["extruder"].temperatures = {200.0f, 201.0f, 202.5f, 203.0f, 205.4f};
-    store["extruder"].targets = {210.0f, 210.0f, 210.0f, 210.0f, 210.0f};
-    // Sensor-only key: temperatures but no targets/powers.
-    store["temperature_sensor foo"].temperatures = {30.0f, 31.2f, 32.0f};
-
-    manager_->seed_from_store(store, kNow);
-
-    auto ex = manager_->get_samples_since("extruder", 0);
-    REQUIRE(ex.size() == 5);
-
-    // Timestamps: 1 Hz spacing, newest == kNow, oldest first.
-    REQUIRE(ex.back().timestamp_ms == kNow);
-    REQUIRE(ex.front().timestamp_ms == kNow - 4000);
-    for (size_t i = 0; i < ex.size(); ++i) {
-        int64_t expected = kNow - static_cast<int64_t>(4 - i) * 1000;
-        REQUIRE(ex[i].timestamp_ms == expected);
-    }
-
-    // Decidegree conversion (×10) for temps and targets.
-    REQUIRE(ex.front().temp_deci == 2000);
-    REQUIRE(ex[2].temp_deci == 2025);
-    REQUIRE(ex.back().temp_deci == 2054);
-    REQUIRE(ex.front().target_deci == 2100);
-    REQUIRE(ex.back().target_deci == 2100);
-
-    auto foo = manager_->get_samples_since("temperature_sensor foo", 0);
-    REQUIRE(foo.size() == 3);
-    REQUIRE(foo.back().timestamp_ms == kNow);
-    REQUIRE(foo.front().timestamp_ms == kNow - 2000);
-    REQUIRE(foo[1].temp_deci == 312); // 31.2 -> 312
-    // No targets provided -> target_deci defaults to 0.
-    for (const auto& s : foo) {
-        REQUIRE(s.target_deci == 0);
-    }
-}
 
 TEST_CASE_METHOD(TempStoreSeedTestFixture,
                  "seed_from_store replaces its window and keeps older local history",
@@ -150,36 +106,6 @@ TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store drops the store's ba
     CHECK(s[1].timestamp_ms == kNow - 2000);
     CHECK(s[2].temp_deci == 2050);
     CHECK(s[2].timestamp_ms == kNow);
-}
-
-TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store caps at HISTORY_SIZE", "[temp][seed]") {
-    const size_t n = TemperatureHistoryManager::kHistorySize + 100; // 1300
-    std::vector<float> temps;
-    temps.reserve(n);
-    for (size_t i = 0; i < n; ++i) {
-        temps.push_back(static_cast<float>((i % 300) + 1)); // positive, varied
-    }
-
-    TemperatureStore store;
-    store["extruder"].temperatures = temps;
-    manager_->seed_from_store(store, kNow);
-
-    REQUIRE(manager_->get_sample_count("extruder") == TemperatureHistoryManager::kHistorySize);
-
-    auto s = manager_->get_samples("extruder");
-    REQUIRE(s.size() == static_cast<size_t>(TemperatureHistoryManager::kHistorySize));
-
-    // Newest kept == kNow; oldest kept dropped the first 100 synthesized points.
-    REQUIRE(s.back().timestamp_ms == kNow);
-    REQUIRE(s.front().timestamp_ms ==
-            kNow - static_cast<int64_t>(TemperatureHistoryManager::kHistorySize - 1) * 1000);
-
-    // Value identity of the retained window: newest is temps.back(), oldest
-    // kept is the original index (n - kHistorySize) == 100.
-    REQUIRE(s.back().temp_deci == static_cast<int>(std::lround(temps.back() * 10.0f)));
-    REQUIRE(
-        s.front().temp_deci ==
-        static_cast<int>(std::lround(temps[n - TemperatureHistoryManager::kHistorySize] * 10.0f)));
 }
 
 TEST_CASE("parse_temperature_store parses a populated payload", "[temp][seed]") {

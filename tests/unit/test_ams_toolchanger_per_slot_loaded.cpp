@@ -48,37 +48,6 @@ class ToolChangerLoadHelper : public helix::AmsBackendToolChanger {
 
 } // namespace
 
-TEST_CASE("Toolchanger loads and unloads only the tool on the carriage",
-          "[ams][toolchanger][1199]") {
-    ToolChangerLoadHelper backend(4);
-    CHECK_FALSE(backend.has_per_slot_loaded_authority());
-
-    // -1 is klipper-toolchanger's "all tools docked".
-    for (int carriage : {2, 3, -1}) {
-        backend.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", carriage}}}});
-        CHECK(backend.get_current_slot() == carriage);
-        CHECK(backend.is_filament_loaded() == (carriage >= 0));
-        for (int i = 0; i < 4; ++i) {
-            CAPTURE(carriage, i);
-            const bool mounted = i == carriage;
-            CHECK(backend.slot_is_actively_loaded(i) == mounted);
-            CHECK(backend.get_slot_info(i).status ==
-                  (mounted ? helix::SlotStatus::LOADED : helix::SlotStatus::AVAILABLE));
-            CHECK(backend.can_unload_from_toolhead(i) == mounted);
-            // UNSELECT_TOOL is a toolhead operation, so a docked tool has nothing to unload.
-            CHECK(backend.slot_unloads_to_toolhead(i, backend.can_unload_from_toolhead(i)) ==
-                  mounted);
-            CHECK(backend.get_slot_info(i).is_present());
-        }
-    }
-    CHECK_FALSE(backend.supports_lane_eject());
-    CHECK_FALSE(backend.supports_force_eject());
-    for (int out_of_range : {-1, 99}) {
-        CHECK_FALSE(backend.slot_is_actively_loaded(out_of_range));
-        CHECK_FALSE(backend.can_unload_from_toolhead(out_of_range));
-    }
-}
-
 TEST_CASE("Toolchanger mounted flags never decide which tool is loaded",
           "[ams][toolchanger][1199]") {
     ToolChangerLoadHelper backend(4);

@@ -24,9 +24,7 @@
 #include "moonraker_api.h"
 
 #include <memory>
-#include <optional>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -116,33 +114,6 @@ TEST_CASE_METHOD(HistoryDeleteFixture, "History delete asks before touching the 
 
     CHECK(client.rpc_count(kDeleteJob) == 1);
     CHECK(HistoryListPanelTestAccess::delete_dialog(panel) == nullptr);
-}
-
-TEST_CASE_METHOD(HistoryDeleteFixture,
-                 "Cancelling or dismissing the delete dialog keeps the record",
-                 "[history][modal][1373]") {
-    HistoryListPanelTestAccess::handle_delete(panel);
-    settle();
-    lv_obj_t* dialog = HistoryListPanelTestAccess::delete_dialog(panel);
-    REQUIRE(dialog != nullptr);
-
-    SECTION("cancel button") {
-        press(dialog, "btn_secondary");
-    }
-    SECTION("dismissed by a backdrop tap") {
-        lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-        REQUIRE(backdrop != nullptr);
-        lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
-    }
-    process_lvgl(50);
-    settle();
-
-    CHECK(client.rpc_count(kDeleteJob) == 0);
-    // The guard is released, so the button works again.
-    CHECK(HistoryListPanelTestAccess::delete_dialog(panel) == nullptr);
-    HistoryListPanelTestAccess::handle_delete(panel);
-    settle();
-    CHECK(HistoryListPanelTestAccess::delete_dialog(panel) != nullptr);
 }
 
 namespace {

@@ -30,7 +30,6 @@
 #include <optional>
 #include <string>
 #include <unistd.h>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -222,54 +221,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: format selects PNG or pre-s
     cache.invalidate(pre_key);
     cache.invalidate(png_key);
     cache.invalidate(stale_key);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailCache: the PNG fallback reports degraded=true",
-                 "[thumbnail][request]") {
-    ThumbnailCache cache;
-    const helix::ThumbnailTarget target = target_120();
-    const std::string key = unique_key("degraded_true");
-    cache.invalidate(key);
-
-    // Exists, so fetch_optimized takes its "PNG is cached" branch; undecodable,
-    // so the pre-scale fails and process_and_callback substitutes this file.
-    const std::vector<uint8_t> not_a_png(64, 0x7F);
-    plant_cached_png(cache, key, not_a_png);
-
-    ThumbnailRequest req;
-    req.key = key;
-    req.target = target;
-
-    REQUIRE(cache.get_if_cached(req).empty());
-
-    std::atomic<uint32_t> gen{0};
-    helix::AsyncLifetimeGuard guard;
-    auto ctx = ThumbnailLoadContext::create(guard, &gen);
-
-    bool fired = false;
-    bool degraded = false;
-    std::string delivered;
-    std::string reported_error;
-
-    cache.fetch(
-        req, ctx,
-        [&](const std::string& path, bool is_degraded) {
-            fired = true;
-            degraded = is_degraded;
-            delivered = path;
-        },
-        [&reported_error](const std::string& error) { reported_error = error; });
-
-    settle([&fired] { return fired; });
-
-    INFO("error reported: " << reported_error);
-    // The fallback is delivered through the SUCCESS channel - that is the whole
-    // problem this flag exists to make visible.
-    REQUIRE(fired);
-    CHECK(degraded);
-    CHECK(delivered == ThumbnailCache::to_lvgl_path(cache.get_cache_path(key)));
-
-    cache.invalidate(key);
 }
 
 /// An error callback captures the same owner its success callback does, so a

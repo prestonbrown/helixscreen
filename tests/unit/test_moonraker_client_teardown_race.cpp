@@ -3,7 +3,7 @@
 
 /**
  * @file test_moonraker_client_teardown_race.cpp
- * @brief Tests for the client/event-loop teardown SIGSEGV (#1212)
+ * @brief Client teardown against the event loop (#1212) and a running callback
  *
  * libhv arms an auto-reconnect timer whenever a connect attempt fails, and
  * never stores its TimerID, so nothing can cancel it. Two consequences,
@@ -28,8 +28,11 @@
 
 #include "../../include/moonraker_client.h"
 #include "../helix_test_fixture.h"
+#include "../test_helpers/moonraker_client_test_access.h"
 
+#include <atomic>
 #include <chrono>
+#include <future>
 #include <memory>
 #include <thread>
 
@@ -98,4 +101,51 @@ TEST_CASE_METHOD(HelixTestFixture,
     CHECK(client.get_connection_state() == ConnectionState::DISCONNECTED);
 
     loop_thread->stop(true);
+}
+
+// disconnect() drops the WebSocket but does not retire the client. It takes the
+// callback lifecycle lock with a bounded wait, so a running callback delays it
+// without parking the UI thread for good.
+TEST_CASE("disconnect()'s callback drain is bounded by a running callback, not blocked by it",
+          "[moonraker][connection][reconnect][disconnect][1474][slow]") {
+    using namespace std::chrono;
+
+    MoonrakerClient client;
+
+    std::atomic<bool> holding{false};
+    std::atomic<bool> release{false};
+    std::thread holder([&] {
+        auto lk = MoonrakerClientTestAccess::hold_callback_lock(client);
+        holding.store(true);
+        while (!release.load()) {
+            std::this_thread::sleep_for(milliseconds(2));
+        }
+    });
+    while (!holding.load()) {
+        std::this_thread::sleep_for(milliseconds(1));
+    }
+
+    // disconnect() runs on its own thread: a shared_mutex is not upgradeable, so the
+    // holder cannot be the thread that calls it. The future is the failure channel — an
+    // unbounded drain would park here forever rather than reporting anything.
+    auto elapsed_ms = std::async(std::launch::async, [&] {
+        auto started = steady_clock::now();
+        client.disconnect();
+        return duration_cast<milliseconds>(steady_clock::now() - started).count();
+    });
+
+    const auto status = elapsed_ms.wait_for(seconds(30));
+
+    // Release the holder before asserting, so a failure reports instead of hanging.
+    release.store(true);
+    holder.join();
+
+    REQUIRE(status == std::future_status::ready);
+    const auto waited = elapsed_ms.get();
+
+    // It waits for the callback to finish...
+    REQUIRE(waited >= 1000);
+    // ...and then proceeds anyway, because a UI thread parked in pthread_rwlock_wrlock
+    // is a lit screen that ignores touch.
+    REQUIRE(waited < 20000);
 }
