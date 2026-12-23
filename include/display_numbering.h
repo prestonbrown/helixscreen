@@ -57,9 +57,11 @@ std::vector<int> lane_tools_active_first(int active, const std::vector<int>& lan
 /// lane carries fewer than two.
 std::string lane_tools_text(int active, const std::vector<int>& lane_tools);
 
-/// What a lane's tool badge says: tool_label() for one tool; for several, the full list when
-/// @p full_list (lane_tools_text()), else the tool in use and a count of the rest ("T2 +2").
-std::string lane_tool_badge_text(int active, const std::vector<int>& lane_tools, bool full_list);
+/// What a lane's tool badge says: tool_label() for one tool; for several, the tool in use and a
+/// count of the rest ("T2 +2"), or with @p compact just the tool in use and a "+" ("T2 +"), for a
+/// lane too tight for the count. The lane's menu lists them all (lane_tools_text()).
+std::string lane_tool_badge_text(int active, const std::vector<int>& lane_tools,
+                                 bool compact = false);
 
 /**
  * @brief The number of the tool at @p index in @p style: "1", or "T0".

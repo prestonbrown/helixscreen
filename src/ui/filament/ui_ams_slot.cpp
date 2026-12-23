@@ -622,7 +622,11 @@ static void apply_tool_badge(AmsSlotData* data, int mapped_tool, bool is_overrid
     if (mapped_tool >= 0) {
         // Warning for user overrides, muted for firmware defaults; the toolhead
         // badge takes the same colors.
-        helix::ui::paint_tool_badge(data->tool_badge_bg, mapped_tool, is_override, lane_tools);
+        data->badge_tool = mapped_tool;
+        data->badge_override = is_override;
+        data->badge_lane_tools = lane_tools;
+        helix::ui::paint_tool_badge(data->tool_badge_bg, mapped_tool, is_override, lane_tools,
+                                    data->badge_compact);
         lv_obj_set_hidden(data->tool_badge_bg, false);
         spdlog::trace("[AmsSlot] Slot {} tool badge: T{} (override={})", data->slot_index,
                       mapped_tool, is_override);
@@ -1260,6 +1264,26 @@ std::string ui_ams_slot_get_material_text(lv_obj_t* obj, bool short_form) {
     if (data->slot_index < 0)
         return lv_label_get_text(data->material_label);
     return card_lines(data, short_form).lower;
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+bool ui_ams_slot_shows_multi_tool_badge(lv_obj_t* obj) {
+    const auto* data = get_slot_data(obj);
+    return data && data->badge_lane_tools.size() >= 2 && data->tool_badge_bg &&
+           !lv_obj_is_hidden(data->tool_badge_bg);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+bool ui_ams_slot_set_tool_compact(lv_obj_t* obj, bool compact) {
+    auto* data = get_slot_data(obj);
+    if (!data || data->badge_lane_tools.size() < 2 || !data->tool_badge_bg)
+        return false;
+    if (data->badge_compact != compact) {
+        data->badge_compact = compact;
+        helix::ui::paint_tool_badge(data->tool_badge_bg, data->badge_tool, data->badge_override,
+                                    data->badge_lane_tools, compact);
+    }
+    return true;
 }
 
 // NAMESPACE_OK: the widget's C API, beside its siblings

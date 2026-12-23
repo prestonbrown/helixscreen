@@ -809,7 +809,8 @@ int32_t reserved_labels_top(LabelRowMemory& memory, int unit, int lanes, int32_t
 /// characters, each clear of the ticks rising past it; the lanes' climate readings over their
 /// labels; and each label's tick straight down to its spool. Returns the highest top any of
 /// them reaches, INT32_MAX with none.
-int32_t place_unit_labels() {
+int32_t place_unit_labels_pass(bool& dropped_any) {
+    dropped_any = false;
     lv_obj_t* layer = s_tray.labels_layer;
     lv_obj_t* container = s_tray.container;
     if (!layer || !container)
@@ -903,8 +904,13 @@ int32_t place_unit_labels() {
             rows >= over_lane_label_max_rows() && span[k].left + span[k].right < need[k];
         // DECLARATIVE_OK: measured layout; a label shows only where it reads
         lv_obj_set_hidden(label, dropped);
-        if (dropped)
-            continue;
+        if (dropped) {
+            dropped_any = true;
+            // A multi-tool lane's badge stands alone where its label would, so the lane still
+            // says what feeds from it; the label is laid out as if shown to give it the place.
+            if (!ui_ams_slot_shows_multi_tool_badge(s_tray.slot[lane_of[k]]))
+                continue;
+        }
         // A centered label takes all the room either side allows evenly, so a longer name
         // that fits needs no new layout; a slid one keeps to its span.
         const bool centered = span[k].left == span[k].right;
@@ -1033,7 +1039,11 @@ int32_t place_unit_labels() {
             continue;
         ui_ams_slot_hide_leader(slot);
         lv_obj_t* label = ui_ams_slot_get_material_label(slot);
-        if (!label || lv_obj_get_parent(label) != layer || lv_obj_is_hidden(label))
+        if (!label || lv_obj_get_parent(label) != layer)
+            continue;
+        const bool alone = lv_obj_is_hidden(label) && s_tray.label_shown[i] &&
+                           ui_ams_slot_shows_multi_tool_badge(slot);
+        if (lv_obj_is_hidden(label) && !alone)
             continue;
         lv_area_t la;
         lv_obj_get_coords(label, &la);
@@ -1050,6 +1060,25 @@ int32_t place_unit_labels() {
                                         label_bottom, rows, label_row_h + reading_h));
 }
 
+/// place_unit_labels_pass() with each multi-tool lane's badge reading "T2 +2"; when a label
+/// is then left out for want of room, again with them reading "T2 +", which stands narrower.
+/// One-tool lanes' badges never change.
+int32_t place_unit_labels() {
+    bool dropped = false;
+    bool multi = false;
+    for (int i = 0; i < s_tray.lane_count; ++i)
+        multi = (s_tray.slot[i] && ui_ams_slot_set_tool_compact(s_tray.slot[i], false)) || multi;
+    int32_t top = place_unit_labels_pass(dropped);
+    if (multi && dropped) {
+        for (int i = 0; i < s_tray.lane_count; ++i) {
+            if (s_tray.slot[i])
+                ui_ams_slot_set_tool_compact(s_tray.slot[i], true);
+        }
+        top = place_unit_labels_pass(dropped);
+    }
+    return top;
+}
+
 /// Over the art each lane's tool badge stands just right of its label, off the drawing.
 void place_tool_badges() {
     const int32_t tool_inset = theme_manager_get_spacing("ams_slot_tool_badge_inset");
@@ -1062,6 +1091,23 @@ void place_tool_badges() {
         lv_obj_t* label = ui_ams_slot_get_material_label(slot);
         const bool beside = layer && label && !lv_obj_is_hidden(label) &&
                             lv_obj_get_parent(label) == layer && !lv_obj_is_hidden(tool);
+        if (!beside && layer && label && lv_obj_is_hidden(label) && s_tray.label_shown[i] &&
+            lv_obj_get_parent(label) == layer && !lv_obj_is_hidden(tool) &&
+            ui_ams_slot_shows_multi_tool_badge(slot)) {
+            // Its label left out for want of room: the badge stands over the lane's tick in
+            // the label's place.
+            ui_ams_slot_move_tool_badge_to_layer(slot, layer);
+            clear_translate(tool);
+            lv_obj_update_layout(tool);
+            lv_area_t la, layer_area;
+            lv_obj_get_coords(label, &la);
+            lv_obj_get_coords(layer, &layer_area);
+            const int32_t x = (la.x1 + la.x2) / 2 - lv_obj_get_width(tool) / 2;
+            const int32_t y = la.y2 - lv_obj_get_height(tool);
+            // DECLARATIVE_OK: measured layout; the badge takes its dropped label's place
+            lv_obj_set_pos(tool, x - layer_area.x1, y - layer_area.y1);
+            continue;
+        }
         if (!beside) {
             // In its default spot, the corner of the slot it belongs to; a tag already on the
             // labels layer takes that corner there.

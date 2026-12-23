@@ -435,10 +435,10 @@ class AfcCaptureHelper : public AmsBackendAfc {
     }
 };
 
-const SlotInfo* find_slot(const AmsSystemInfo& info, const std::string& unit_name, int index) {
+const SlotInfo* unit_slot(const AmsSystemInfo& info, const std::string& unit_name, int index) {
     for (const auto& unit : info.units) {
-        if (unit.name == unit_name && index < static_cast<int>(unit.slots.size()))
-            return &unit.slots[static_cast<size_t>(index)];
+        if (unit.name == unit_name && index < unit.slot_count)
+            return info.get_slot_global(unit.first_slot_global_index + index);
     }
     return nullptr;
 }
@@ -505,7 +505,7 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
     }
 
     const AmsSystemInfo at_boot = afc.get_system_info();
-    const SlotInfo* booted = find_slot(at_boot, "Box_Turtle Turtle_1", 1);
+    const SlotInfo* booted = unit_slot(at_boot, "Box_Turtle Turtle_1", 1);
     REQUIRE(booted != nullptr);
     REQUIRE(booted->spoolman_id == 70); // precondition: boot state reads right
     // Every tool the lane maps reaches the slot, in AFC's order; the one in use is still
@@ -525,7 +525,7 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
     };
     const Expect turtle[] = {{"ASA", 73, 16}, {"ASA", 70, 0}, {"PLA", 12, 4}, {"", 0, 10}};
     for (int i = 0; i < 4; ++i) {
-        const SlotInfo* slot = find_slot(info, "Box_Turtle Turtle_1", i);
+        const SlotInfo* slot = unit_slot(info, "Box_Turtle Turtle_1", i);
         REQUIRE(slot != nullptr);
         INFO("Turtle 1 lane index " << i);
         CHECK(slot->material == turtle[i].material);
@@ -533,12 +533,12 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
         CHECK(slot->mapped_tool == turtle[i].tool);
     }
 
-    const SlotInfo* lane2 = find_slot(info, "Box_Turtle Turtle_1", 1);
+    const SlotInfo* lane2 = unit_slot(info, "Box_Turtle Turtle_1", 1);
     REQUIRE(lane2 != nullptr);
     CHECK(lane2->lane_tools == std::vector<int>{2, 20, 0});
-    CHECK(find_slot(info, "Box_Turtle Turtle_1", 0)->lane_tools.empty());
+    CHECK(unit_slot(info, "Box_Turtle Turtle_1", 0)->lane_tools.empty());
 
-    const SlotInfo* e1 = find_slot(info, "Toolchanger Tools", 0);
+    const SlotInfo* e1 = unit_slot(info, "Toolchanger Tools", 0);
     REQUIRE(e1 != nullptr);
     CHECK(e1->material == "ASA-CF");
     CHECK(e1->spoolman_id == 29);

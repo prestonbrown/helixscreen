@@ -70,12 +70,12 @@ std::string lane_tools_text(int active, const std::vector<int>& lane_tools) {
     return text;
 }
 
-std::string lane_tool_badge_text(int active, const std::vector<int>& lane_tools, bool full_list) {
+std::string lane_tool_badge_text(int active, const std::vector<int>& lane_tools, bool compact) {
     const std::vector<int> ordered = lane_tools_active_first(active, lane_tools);
     if (ordered.size() < 2)
         return tool_label(active);
-    if (full_list)
-        return lane_tools_text(active, lane_tools);
+    if (compact)
+        return tool_label(ordered.front()) + " +";
     return tool_label(ordered.front()) + " +" + std::to_string(ordered.size() - 1);
 }
 

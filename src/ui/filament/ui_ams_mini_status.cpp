@@ -1416,11 +1416,9 @@ static int widest_meta_line(const GridInputs& in, const lv_font_t* font) {
             w = size.x;
         }
         if (in.chip_h > 0 && cd.mapped_tool >= 0)
-            w +=
-                helix::ui::tool_badge_width(
-                    look,
-                    helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools, false).c_str()) +
-                (w > 0 ? in.gap : 0);
+            w += helix::ui::tool_badge_width(
+                     look, helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools).c_str()) +
+                 (w > 0 ? in.gap : 0);
         widest = std::max(widest, w);
     }
     return widest;
@@ -1971,11 +1969,11 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
                 // Warning for a user override, muted for the firmware's own
                 // mapping: the AMS panel's tool badge.
                 helix::ui::paint_tool_badge(tool, cd.mapped_tool, cd.tool_override, cd.lane_tools);
-                chip_w = helix::ui::tool_badge_width(
-                             chip_look,
-                             helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools, false)
-                                 .c_str()) +
-                         gap;
+                chip_w =
+                    helix::ui::tool_badge_width(
+                        chip_look,
+                        helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools).c_str()) +
+                    gap;
             }
             lv_obj_set_hidden(tool, !chip);
         }

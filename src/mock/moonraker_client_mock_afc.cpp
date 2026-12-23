@@ -530,43 +530,55 @@ void MoonrakerClientMock::Impl::AfcRig::init_afc_rig(int lanes) {
         std::string_view rest(fill);
         for (size_t i = 0; !rest.empty() && i < afc_lanes_.size(); ++i) {
             const size_t comma = rest.find(',');
-            const std::string_view item = rest.substr(0, comma);
+            std::string_view whole = rest.substr(0, comma);
             rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
             AfcLane& l = afc_lanes_[i];
-            if (item == "empty") {
-                l.name.clear();
-                l.material.clear();
-                l.color.clear();
-                l.spool_id = 0;
-                l.weight = -1.0;
-                l.map = -1;
-                l.present = false;
-            } else if (item == "ghost") {
-                l.present = false;
-            } else if (item.rfind("m:", 0) == 0) {
-                l.material = std::string(item.substr(2));
-            } else if (item.rfind("tools:", 0) == 0) {
-                // AFC multiple tool mapping: the lane's own tool plus N-1 more, each lane's
-                // extras numbered apart from every other lane's.
-                const int count =
-                    text_io::parse_leading<int>(std::string(item.substr(6))).value_or(1);
-                l.extra_tools.clear();
-                for (int k = 1; k < count; ++k) {
-                    l.extra_tools.push_back(20 + 10 * static_cast<int>(i) + k);
+            // "+" joins several settings for one lane ("tools:3@12+m:Silk PLA").
+            while (!whole.empty()) {
+                const size_t plus = whole.find('+');
+                const std::string_view item = whole.substr(0, plus);
+                whole =
+                    plus == std::string_view::npos ? std::string_view{} : whole.substr(plus + 1);
+                if (item == "empty") {
+                    l.name.clear();
+                    l.material.clear();
+                    l.color.clear();
+                    l.spool_id = 0;
+                    l.weight = -1.0;
+                    l.map = -1;
+                    l.present = false;
+                } else if (item == "ghost") {
+                    l.present = false;
+                } else if (item.rfind("m:", 0) == 0) {
+                    l.material = std::string(item.substr(2));
+                } else if (item.rfind("tools:", 0) == 0) {
+                    // AFC multiple tool mapping: "tools:N" gives the lane its own tool plus N-1
+                    // more, "tools:N@T" makes T its own. Each lane's extras are numbered apart
+                    // from every other lane's.
+                    const std::string spec(item.substr(6));
+                    const size_t at = spec.find('@');
+                    const int count = text_io::parse_leading<int>(spec.substr(0, at)).value_or(1);
+                    if (at != std::string::npos) {
+                        l.map = text_io::parse_leading<int>(spec.substr(at + 1)).value_or(l.map);
+                    }
+                    l.extra_tools.clear();
+                    for (int k = 1; k < count; ++k) {
+                        l.extra_tools.push_back(30 + 10 * static_cast<int>(i) + k);
+                    }
+                } else if (item == "unset") {
+                    l.name.clear();
+                    l.material.clear();
+                    l.spool_id = 0;
+                } else if (item == "prepfault") {
+                    l.fault = 1;
+                } else if (item == "loadfault") {
+                    l.fault = 2;
+                } else if (item == "staging") {
+                    l.staged = false;
+                } else if (item == "toolfault") {
+                    l.fault = 3;
+                    tooled_fault = static_cast<int>(i);
                 }
-            } else if (item == "unset") {
-                l.name.clear();
-                l.material.clear();
-                l.spool_id = 0;
-            } else if (item == "prepfault") {
-                l.fault = 1;
-            } else if (item == "loadfault") {
-                l.fault = 2;
-            } else if (item == "staging") {
-                l.staged = false;
-            } else if (item == "toolfault") {
-                l.fault = 3;
-                tooled_fault = static_cast<int>(i);
             }
         }
     }

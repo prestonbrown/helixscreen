@@ -59,9 +59,10 @@ ToolBadgeColors tool_badge_colors(bool is_override);
 /// override, its label in tool_badge_colors()' contrast color.
 ///
 /// @p lane_tools is the lane's whole tool list when it carries several: the badge then reads
-/// the tool in use and a count of the rest ("T2 +2"), lane_tool_badge_text().
+/// the tool in use and a count of the rest ("T2 +2"), lane_tool_badge_text(); @p compact_tools
+/// drops the count.
 void paint_tool_badge(lv_obj_t* badge, int tool, bool is_override,
-                      const std::vector<int>& lane_tools = {});
+                      const std::vector<int>& lane_tools = {}, bool compact_tools = false);
 
 struct ToolBadgeLook {
     int32_t height, min_width, pad_h, radius, inset;
