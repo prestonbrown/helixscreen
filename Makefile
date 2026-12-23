@@ -362,6 +362,12 @@ endif
 ifeq ($(COVERAGE),1)
     OBJ_DIR ?= $(BUILD_DIR)/obj-cov
 endif
+ifeq ($(COVMAP),1)
+    OBJ_DIR ?= $(BUILD_DIR)/obj-covmap
+endif
+ifeq ($(MUTANTS),1)
+    OBJ_DIR ?= $(BUILD_DIR)/obj-mutants
+endif
 
 BIN_DIR ?= $(BUILD_DIR)/bin
 OBJ_DIR ?= $(BUILD_DIR)/obj
@@ -1163,6 +1169,19 @@ ifeq ($(COVERAGE),1)
     CFLAGS += $(COVERAGE_FLAGS)
     CXXFLAGS += $(COVERAGE_FLAGS)
     LDFLAGS += --coverage
+endif
+
+# Per-case coverage, for scripts/test_covmap.py -- which app code each test case
+# reaches. Clang only. The allowlist limits the counters to src/, and
+# tests/unit/test_covmap_listener.cpp reads them between cases.
+ifeq ($(COVMAP),1)
+    CXXFLAGS += -DHELIX_COVMAP=1 -fsanitize-coverage=inline-8bit-counters,pc-table \
+        -fsanitize-coverage-allowlist=$(CURDIR)/scripts/covmap_allowlist.txt
+endif
+# The switchable breaks of scripts/mutant_switches.py, in a tree it rewrote. The
+# same listener records which of them each case reaches.
+ifeq ($(MUTANTS),1)
+    CXXFLAGS += -DHELIX_COVMAP=1 -DHELIX_MUTANTS=1 -include $(CURDIR)/tests/mutant_switch.h -w
 endif
 
 # Fast linker for host builds. helix-tests links 18 GB of objects into a 5 GB
