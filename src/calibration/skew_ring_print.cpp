@@ -78,6 +78,15 @@ std::optional<Move> parse_move(std::string_view line) {
     return m;
 }
 
+constexpr double kFirstLayerAccel = 500.0;
+constexpr double kAccel = 3000.0;
+
+/// Accelerate at @p wanted, or at the printer's own limit when that is lower.
+void set_accel(double wanted, const PrintJob& job, const LineSink& out) {
+    const double accel = job.max_accel_mm_s2 > 0.0 ? std::min(wanted, job.max_accel_mm_s2) : wanted;
+    out(fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}", accel));
+}
+
 /// Change to @p tool's filament and wait until the nozzle is at the print's temperature again.
 void change_filament(const tuning::MachineSetup& m, int tool, const LineSink& out) {
     out(fmt::format("T{}", tool)); // DISPLAY_NUMBERING_OK: gcode
@@ -90,10 +99,10 @@ void change_filament(const tuning::MachineSetup& m, int tool, const LineSink& ou
 /// Moves a toolpath onto the bed and holds its extrusion to the flow limit.
 class Placer {
   public:
-    Placer(const PrintJob& job, bool primed)
-        : cx_((job.bed.x_min + job.bed.x_max) / 2.0), cy_((job.bed.y_min + job.bed.y_max) / 2.0),
-          max_flow_(job.max_flow_mm3_s), drop_retract_(primed), machine_(job.machine),
-          marks_tool_(job.marks_tool) {}
+    Placer(const PrintJob& job, double first_layer_mm, bool primed)
+        : job_(job), first_layer_mm_(first_layer_mm), cx_((job.bed.x_min + job.bed.x_max) / 2.0),
+          cy_((job.bed.y_min + job.bed.y_max) / 2.0), max_flow_(job.max_flow_mm3_s),
+          drop_retract_(primed), machine_(job.machine), marks_tool_(job.marks_tool) {}
 
     void line(std::string_view in, const LineSink& out) {
         if (in == kMarksLine) {
@@ -134,6 +143,11 @@ class Placer {
 
         if (m.e && *m.e > 0.0 && (m.x || m.y)) {
             (in_marks_ ? marks_mm_ : ring_mm_) += *m.e;
+            // By an extrusion, since travel lifts over the first layer too.
+            if (on_first_layer_ && z_ > first_layer_mm_ + kLayerToleranceMm) {
+                on_first_layer_ = false;
+                set_accel(kAccel, job_, out);
+            }
         }
 
         double feed = file_feed_;
@@ -184,6 +198,7 @@ class Placer {
     void change_for_marks(int tool, const LineSink& out) {
         out(fmt::format("G1 Z{:.3f} F600", z_ + kChangeLiftMm));
         change_filament(machine_, tool, out);
+        set_accel(kAccel, job_, out);
         if (!fan_.empty()) {
             out(fan_);
         }
@@ -193,6 +208,11 @@ class Placer {
         sent_feed_ = 0.0;
     }
 
+    static constexpr double kLayerToleranceMm = 0.01;
+
+    const PrintJob& job_;
+    double first_layer_mm_;
+    bool on_first_layer_ = true;
     double cx_;
     double cy_;
     double max_flow_;
@@ -275,6 +295,7 @@ void open_file(const ToolpathInfo& info, const PrintJob& job, bool primed, const
     if (job.clear_skew) {
         out("SET_SKEW CLEAR=1");
     }
+    set_accel(kFirstLayerAccel, job, out);
     out("M107");
     if (primed) {
         for (const auto& l : tuning::prime_line_lines(
@@ -390,7 +411,7 @@ bool assemble(const ToolpathLines& toolpath, const PrintJob& job, const LineSink
                 return;
             }
             const bool primed = prime_fits(job.bed, info->ring_mm);
-            placer.emplace(job, primed);
+            placer.emplace(job, info->first_layer_mm, primed);
             open_file(*info, job, primed, out);
         } else if (placer) {
             placer->line(line, out);
@@ -398,6 +419,9 @@ bool assemble(const ToolpathLines& toolpath, const PrintJob& job, const LineSink
     });
     if (!read || !placer) {
         return false;
+    }
+    if (job.max_accel_mm_s2 > 0.0) {
+        set_accel(job.max_accel_mm_s2, job, out);
     }
     for (const auto& l : tuning::machine_finish_lines(job.machine)) {
         out(l);

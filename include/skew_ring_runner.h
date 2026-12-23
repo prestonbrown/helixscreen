@@ -13,6 +13,7 @@
 #include "core/subject.h"
 #include "filament_mapper.h"
 #include "json_fwd.h"
+#include "skew_ring_print.h"
 #include "skew_ring_session.h"
 #include "skew_save_runner.h"
 #include "subject_managed_panel.h"
@@ -205,6 +206,7 @@ class SkewRingRunner {
 
   private:
     void set_stage(SkewRingStage stage);
+    void write_print(const skew_ring::PrintJob& job, int ring, const std::string& dir);
     void upload(const std::string& local_path);
     void start_uploaded_print();
     void fail_print(const std::string& reason);

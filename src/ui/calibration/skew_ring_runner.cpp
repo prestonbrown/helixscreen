@@ -657,12 +657,38 @@ void SkewRingRunner::begin_print() {
     printing_material_ = job.machine.material;
     set_stage(SkewRingStage::Preparing);
 
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        fail_print(lv_tr("No connection to the printer."));
+        return;
+    }
+    const auto gen = ++print_gen_;
+    api->advanced().get_machine_limits(
+        lifetime_.bg_cb("SkewRingRunner::limits",
+                        [this, job, ring, dir, gen](const MachineLimits& limits) {
+                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
+                                auto limited = job;
+                                limited.max_accel_mm_s2 = limits.max_accel;
+                                write_print(limited, ring, dir);
+                            }
+                        }),
+        lifetime_.bg_cb("SkewRingRunner::limits_failed",
+                        [this, job, ring, dir, gen](const MoonrakerError& err) {
+                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
+                                spdlog::warn("{} No motion limits ({}), so none are put back",
+                                             kLogTag, err.message);
+                                write_print(job, ring, dir);
+                            }
+                        }));
+}
+
+void SkewRingRunner::write_print(const skew_ring::PrintJob& job, int ring, const std::string& dir) {
     const std::string source = asset_path(*skew_ring::toolpath_asset(nozzle_mm(), ring));
     const std::string out = dir + "/" + skew_ring::upload_filename();
     spdlog::info("{} Writing {} mm ring from {}", kLogTag, ring, source);
     // A megabyte of moves to unpack and place: off the UI thread.
     helix::http::HttpExecutor::slow().submit(
-        [this, tok = lifetime_.token(), gen = ++print_gen_, job, source, out]() {
+        [this, tok = lifetime_.token(), gen = print_gen_, job, source, out]() {
             std::ofstream file(out, std::ios::binary | std::ios::trunc);
             bool ok = file.good() &&
                       skew_ring::assemble(skew_ring::lines_of_file(source), job,

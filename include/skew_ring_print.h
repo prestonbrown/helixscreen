@@ -53,6 +53,9 @@ struct PrintJob {
     tuning::MachineSetup machine;
     tuning::PrintArea bed;
     float max_flow_mm3_s = 0.0f; ///< 0: unknown, speeds stay as sliced
+    /// The printer's acceleration, put back at the end; 0: unknown, and it is not. The print
+    /// sets its own: at a fast printer's limit the first layer's short lines do not hold.
+    double max_accel_mm_s2 = 0.0;
     /// The printer has [skew_correction]: its correction is cleared, because
     /// the ring has to show the printer as it is.
     bool clear_skew = false;

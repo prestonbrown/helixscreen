@@ -230,6 +230,42 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
     }
 }
 
+TEST_CASE("the skew ring keeps to an acceleration its first layer holds at",
+          "[calibration][skew_ring]") {
+    // The first layer is 0.2 mm; travel lifts over it before the second one starts.
+    const std::string moves = "G1 X0 Y0 Z.2 F9000\n"
+                              "G1 X5 E0.1 F3000\n"
+                              "G1 Z.6\n"
+                              "G1 X0 Y0\n"
+                              "G1 Z.2\n"
+                              "G1 X6 E0.1\n"
+                              "G1 Z.4\n"
+                              "G1 X7 E0.1\n";
+    auto job = job_on(0, 250, 0, 250);
+    const auto accels = [&] {
+        std::vector<std::string> found;
+        for (const auto& l : assemble(moves, job)) {
+            if (l.rfind("SET_VELOCITY_LIMIT", 0) == 0) {
+                found.push_back(l);
+            } else if (word(l, 'E').value_or(0) > 0 && l.rfind("G1 X", 0) == 0) {
+                found.push_back("line");
+            }
+        }
+        return found;
+    };
+    const std::string slow = "SET_VELOCITY_LIMIT ACCEL=500";
+    const std::string rest = "SET_VELOCITY_LIMIT ACCEL=3000";
+
+    CHECK(accels() == std::vector<std::string>{slow, "line", "line", "line", rest, "line"});
+    job.max_accel_mm_s2 = 30000;
+    CHECK(accels() == std::vector<std::string>{slow, "line", "line", "line", rest, "line",
+                                               "SET_VELOCITY_LIMIT ACCEL=30000"});
+    job.max_accel_mm_s2 = 1500; // never faster than the printer
+    CHECK(accels() == std::vector<std::string>{slow, "line", "line", "line",
+                                               "SET_VELOCITY_LIMIT ACCEL=1500", "line",
+                                               "SET_VELOCITY_LIMIT ACCEL=1500"});
+}
+
 TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][skew_ring]") {
     std::vector<std::string> out;
     const auto sink = [&out](std::string_view l) { out.emplace_back(l); };
