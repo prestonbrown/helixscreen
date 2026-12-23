@@ -242,7 +242,8 @@ template <typename NextLine> ScanResult GCodeOpsDetector::scan_lines(NextLine ne
         }
 
         // Skip comment-only lines and empty lines (but still track byte offset)
-        if (!line.empty() && line[0] != ';') {
+        const size_t first = line.find_first_not_of(" \t\r");
+        if (first != std::string::npos && line[first] != ';') {
             // Check for PRINT_START or START_PRINT macro call (case-insensitive)
             std::string upper_line = helix::text_io::to_upper(line);
 
