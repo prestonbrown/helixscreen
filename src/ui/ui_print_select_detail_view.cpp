@@ -2818,6 +2818,11 @@ void PrintSelectDetailView::begin_viewer_load(const std::string& path,
     if (!gcode_viewer_) {
         return;
     }
+    // A print can have started since the download was judged.
+    if (!helix::ui::preview_viewer_enabled()) {
+        show_gcode_viewer(false);
+        return;
+    }
     viewer_file_ = current_filename_;
     // Set up the (single) load callback, then load the file. The body was
     // identical in the former cached-file and post-download paths.

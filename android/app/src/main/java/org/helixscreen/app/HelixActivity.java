@@ -109,8 +109,9 @@ public class HelixActivity extends SDLActivity {
     private static volatile boolean sKeepScreenOn = true;
 
     /**
-     * True while an overlay sleep wants the backlight at its minimum. Static and
-     * re-applied from {@link #onResume} for the same reason as {@link #sKeepScreenOn}.
+     * True while a sleep on a panel Android keeps on wants the backlight at its
+     * minimum. A touch, a resume or a focus gain ends it here, on the UI thread, so
+     * the window stays readable even when native code is slow or stuck.
      */
     private static volatile boolean sWindowDim = false;
 
@@ -122,12 +123,12 @@ public class HelixActivity extends SDLActivity {
     private static final float DIM_BRIGHTNESS = 0.01f;
 
     /**
-     * Incremented on every {@link #onResume}. Native code samples this when it
-     * releases the screen lock and again while idle: a change means the app was
-     * paused and resumed (i.e. the panel powered off and came back), which is the
-     * only "wake" signal available when the user never touches our surface.
+     * Incremented whenever the user gets this window back: every {@link #onResume}
+     * and every focus gain. Native code samples it at sleep entry and again while
+     * asleep: a change wakes the display, the only "wake" signal available when the
+     * user never touches our surface.
      */
-    private static volatile int sResumeSeq = 0;
+    private static volatile int sWakeSeq = 0;
 
     /** Keeps printer traffic on the connected Wi-Fi; see {@link WifiBinder}. */
     private WifiBinder mWifiBinder;
@@ -300,6 +301,7 @@ public class HelixActivity extends SDLActivity {
 
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                endWindowDim();
                 if (!mNavBarVisible
                         && !sNavBarAlwaysVisible
                         && decorHeight > 0
@@ -399,6 +401,10 @@ public class HelixActivity extends SDLActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
+            // The notification shade and dialogs take the focus without pausing the
+            // activity, so closing one gives no onResume.
+            sWakeSeq++;
+            endWindowDim();
             applySystemUi();
         }
     }
@@ -422,13 +428,13 @@ public class HelixActivity extends SDLActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // A resume means the panel is on again — the signal native code uses to
-        // wake a display it put to sleep by releasing FLAG_KEEP_SCREEN_ON (#1245).
-        sResumeSeq++;
+        // A resume means the panel is on again and the app is back in front — the
+        // signal native code uses to wake the display (#1245, #2370).
+        sWakeSeq++;
+        endWindowDim();
         // Android may have recreated the window with default flags, so re-apply
         // the desired keep-screen-on state. We are already on the UI thread here.
         applyKeepScreenOn();
-        applyWindowDim();
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.
@@ -611,7 +617,7 @@ public class HelixActivity extends SDLActivity {
 
     /**
      * Drop the window brightness override to its minimum (true) or restore the
-     * system brightness (false). Used by overlay sleep, where the panel stays on so
+     * system brightness (false). Used by a sleep on a panel Android keeps on, where
      * touch keeps working.
      */
     public static void setWindowDim(final boolean dim) {
@@ -628,6 +634,13 @@ public class HelixActivity extends SDLActivity {
         });
     }
 
+    /** Give the window the system brightness back if a sleep dimmed it. UI thread only. */
+    private void endWindowDim() {
+        if (!sWindowDim) return;
+        sWindowDim = false;
+        applyWindowDim();
+    }
+
     /** Push {@link #sWindowDim} onto the window. UI thread only. */
     private void applyWindowDim() {
         Window window = getWindow();
@@ -640,11 +653,11 @@ public class HelixActivity extends SDLActivity {
     }
 
     /**
-     * Number of times {@link #onResume} has run. Read from native code to detect a
-     * pause/resume cycle without a touch event. See {@link #sResumeSeq}.
+     * Number of times the user got this window back. Read from native code to wake
+     * the display without a touch event. See {@link #sWakeSeq}.
      */
-    public static int getResumeSeq() {
-        return sResumeSeq;
+    public static int getWakeSeq() {
+        return sWakeSeq;
     }
 
     /** Push {@link #sKeepScreenOn} onto the window. UI thread only. */

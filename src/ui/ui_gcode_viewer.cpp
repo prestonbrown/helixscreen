@@ -1078,7 +1078,7 @@ void helix::ui::gcode_viewer_clear_all_active() {
     if (snapshot.empty()) {
         return;
     }
-    spdlog::warn("[GCode Viewer] Pressure response: clearing {} active viewer(s)", snapshot.size());
+    spdlog::warn("[GCode Viewer] Clearing {} active viewer(s)", snapshot.size());
     for (lv_obj_t* obj : snapshot) {
         if (obj && lv_obj_is_valid(obj)) {
             helix::ui::gcode_viewer_clear(obj);
@@ -1092,6 +1092,11 @@ bool helix::ui::gcode_viewer_has_content(lv_obj_t* obj) {
     // set on a successful full-file or streaming load and cleared back to Empty
     // by helix::ui::gcode_viewer_clear(). Loading/Error/Empty all mean no content.
     return st && st->viewer_state == GcodeViewerState::Loaded;
+}
+
+bool helix::ui::gcode_viewer_is_loading(lv_obj_t* obj) {
+    const gcode_viewer_state_t* st = get_state(obj);
+    return st && st->viewer_state == GcodeViewerState::Loading;
 }
 
 // ==============================================
@@ -2017,6 +2022,10 @@ void helix::ui::gcode_viewer_set_clear_callback(lv_obj_t*, helix::ui::gcode_view
                                                 void*) {}
 
 bool helix::ui::gcode_viewer_has_content(lv_obj_t*) {
+    return false;
+}
+
+bool helix::ui::gcode_viewer_is_loading(lv_obj_t*) {
     return false;
 }
 

@@ -2179,6 +2179,8 @@ void FilamentPanel::handle_spool_preset_button() {
     const auto& mat = cached_active_material_->material_info;
     nozzle_target_ = mat.nozzle_recommended();
     bed_target_ = mat.bed_temp;
+    chamber_target_ = helix::ui::temperature::degrees_to_deci(
+        helix::presets::chamber_request(mat.chamber_temp_c, printer_state_.temperature_state()));
 
     // Deselect all fixed presets
     selected_material_ = -1;
@@ -2201,14 +2203,7 @@ void FilamentPanel::handle_spool_preset_button() {
                                   cached_active_material_->material_name),
                               hw),
         [this]() {
-            send_nozzle_target();
-            const auto bed = helix::presets::heater_targets(bed_target_).bed;
-            if (auto* c = get_temperature_controller(); c && bed) {
-                c->set_target(helix::HeaterType::Bed, static_cast<double>(*bed),
-                              {.toast = true, .on_success = [t = *bed]() {
-                                   NOTIFY_SUCCESS(lv_tr("Bed target set to {}°C"), t);
-                               }});
-            }
+            send_preset_targets();
             spdlog::info("[{}] Spool preset applied: {} (nozzle={}°C, bed={}°C)", get_name(),
                          cached_active_material_->display_name, nozzle_target_, bed_target_);
         },

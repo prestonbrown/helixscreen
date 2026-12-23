@@ -833,8 +833,7 @@ translations:
   Choose head: Choisir une tête
   Choose how frames are captured during printing: Choisir comment les images sont
     capturées pendant l'impression
-  Choose rendering mode for G-code visualization: Choisir le mode de rendu pour la
-    visualisation du G-code
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Comment l'aperçu du G-code est dessiné. Les imprimantes K1 affichent la miniature pendant l'impression."
   Choose rendering mode for bed mesh visualization: Choisir le mode de rendu pour
     la visualisation du maillage du plateau
   Choose sound style: Choisir le style de son

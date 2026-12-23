@@ -859,8 +859,7 @@ translations:
   Choose head: Выберите головку
   Choose how frames are captured during printing: Выберите способ захвата кадров во
     время печати
-  Choose rendering mode for G-code visualization: Выберите режим рендеринга для визуализации
-    G-code
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Как рисуется предпросмотр G-code. Принтеры K1 во время печати показывают миниатюру."
   Choose rendering mode for bed mesh visualization: Выберите режим рендеринга для
     визуализации сетки стола
   Choose sound style: Выберите стиль звука

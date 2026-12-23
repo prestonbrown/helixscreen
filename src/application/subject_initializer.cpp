@@ -53,6 +53,7 @@
 #include "filament_database.h"
 #include "filament_op_heater.h"
 #include "filament_variants.h"
+#include "gcode_preview_setup.h"
 #include "lock_manager.h"
 #include "lvgl/lvgl.h"
 #include "material_settings_manager.h"
@@ -454,6 +455,9 @@ void SubjectInitializer::init_observers() {
 
     // Print start navigation observer (auto-navigate to print status)
     m_observers.push_back(helix::init_print_start_navigation_observer());
+
+    // Boards whose previews wait for a print drop them as one starts
+    m_observers.push_back(helix::ui::init_preview_print_start_observer());
 
     // Power-loss-recovery offer controller. Registered unconditionally — the
     // pure plr_should_offer() self-guards printers without a recovery backend.

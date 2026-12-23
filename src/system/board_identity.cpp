@@ -17,24 +17,24 @@ namespace {
 //                        key             display_name                 legacy   cam    jz     fx dim
 //                        fw-pkg   installer-root
 constexpr std::array<Info, kBoardCount> kRows = {{
-    {Board::Generic, "generic", "", nullptr, true, false, false, false, nullptr, nullptr},
+    {Board::Generic, "generic", "", nullptr, true, false, false, false, nullptr, nullptr, false},
     {Board::Ad5m, "ad5m", "FlashForge Adventurer 5M", nullptr, false, false, false, true, nullptr,
-     nullptr},
+     nullptr, false},
     {Board::Ad5x, "ad5x", "FlashForge Adventurer 5X", "ad5x", false, true, false, true, nullptr,
-     nullptr},
+     nullptr, false},
     {Board::Creator5, "creator5", "FlashForge Creator 5", nullptr, false, true, false, true,
-     nullptr, nullptr},
+     nullptr, nullptr, false},
     {Board::Creator5Pro, "creator5-pro", "FlashForge Creator 5 Pro", nullptr, false, true, false,
-     true, nullptr, nullptr},
-    {Board::K1, "k1", "Creality K1", "k1", true, false, false, false, nullptr, nullptr},
-    {Board::K2, "k2", "Creality K2", nullptr, true, false, true, false, nullptr, nullptr},
+     true, nullptr, nullptr, false},
+    {Board::K1, "k1", "Creality K1", "k1", true, false, false, false, nullptr, nullptr, true},
+    {Board::K2, "k2", "Creality K2", nullptr, true, false, true, false, nullptr, nullptr, false},
     {Board::Cc1, "cc1", "Elegoo Centauri Carbon", nullptr, true, false, false, false, nullptr,
-     nullptr},
+     nullptr, false},
     // PAXX Extended Firmware's extended-pkg unpacks HelixScreen into a versioned dir under
     // /oem/apps/helixscreen and points `latest` at it; its lmd hook bind-mounts that
     // binary over /usr/bin/gui. On stock firmware our installer owns /userdata/helixscreen.
     {Board::SnapmakerU1, "snapmaker-u1", "Snapmaker U1", nullptr, true, false, false, false,
-     "/oem/apps/helixscreen", "/userdata/helixscreen"},
+     "/oem/apps/helixscreen", "/userdata/helixscreen", false},
 }};
 
 constexpr bool rows_follow_enum_order() {
