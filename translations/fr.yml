@@ -5387,3 +5387,4 @@ translations:
   RUNNING: "ACTIF"
   NOT AVAILABLE HERE: "NON DISPONIBLE ICI"
   The plugin didn't say why.: "Le plugin n'a pas donné de raison."
+  'Can''t tell which tool {} is for, so it was not run': 'Impossible de savoir à quel outil {} est destiné, la macro n''a donc pas été exécutée'

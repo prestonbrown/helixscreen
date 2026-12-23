@@ -614,6 +614,7 @@
   <translation tag="Can&apos;t reach this printer. Save anyway?" ja="このプリンターに接続できません。保存しますか？"/>
   <translation tag="Can&apos;t read filament RFID tag" ja="フィラメントの RFID タグを読み取れません"/>
   <translation tag="Can&apos;t restart Klipper while a print is running." ja="印刷中はKlipperを再起動できません。"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" ja="{} の対象ツールを特定できないため、実行しませんでした"/>
   <translation tag="Cancel" ja="キャンセル"/>
   <translation tag="Cancel Escalation" ja="エスカレーションをキャンセル"/>
   <translation tag="Cancel Print" ja="印刷をキャンセル"/>

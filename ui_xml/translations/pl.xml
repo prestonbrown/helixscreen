@@ -650,6 +650,7 @@
   <translation tag="Can&apos;t reach this printer. Save anyway?" pl="Nie można połączyć się z tą drukarką. Zapisać mimo to?"/>
   <translation tag="Can&apos;t read filament RFID tag" pl="Nie można odczytać tagu RFID filamentu"/>
   <translation tag="Can&apos;t restart Klipper while a print is running." pl="Nie można zrestartować Klippera w trakcie drukowania."/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" pl="Nie można ustalić, którego narzędzia dotyczy {}, więc nie uruchomiono"/>
   <translation tag="Cancel" pl="Anuluj"/>
   <translation tag="Cancel Escalation" pl="Anuluj eskalację"/>
   <translation tag="Cancel Print" pl="Anuluj druk"/>

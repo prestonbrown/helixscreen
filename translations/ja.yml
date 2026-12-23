@@ -5083,3 +5083,4 @@ translations:
   RUNNING: "動作中"
   NOT AVAILABLE HERE: "この環境では利用不可"
   The plugin didn't say why.: "プラグインは理由を示していません。"
+  'Can''t tell which tool {} is for, so it was not run': '{} の対象ツールを特定できないため、実行しませんでした'

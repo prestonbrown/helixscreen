@@ -439,6 +439,12 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
         // top of it would ask the same question twice. The confirmed run still sends
         // the same params.
         std::map<std::string, std::string> params = plain_run_params(cached, req);
+        if (req.needs_tool &&
+            std::any_of(cached.params.begin(), cached.params.end(), [&](const MacroParam& p) {
+                return selects_tool(p) && params.count(p.name) == 0;
+            })) {
+            return {MacroRunAction::NeedsTool, {}};
+        }
         if (req.confirm_plain_run && !req.dangerous && !req.held_job_confirmed) {
             return {MacroRunAction::ConfirmRun, std::move(params)};
         }
@@ -468,6 +474,16 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
     }
 
     return {MacroRunAction::PromptUnknown, {}};
+}
+
+void require_tool_number(std::vector<MacroParam>& params) {
+    for (auto& param : params) {
+        if (selects_tool(param)) {
+            param.default_value.clear();
+            param.default_kind = MacroDefaultKind::Absent;
+            param.number_required = true;
+        }
+    }
 }
 
 MacroParamResult macro_param_result_from_values(const std::vector<MacroParam>& params,

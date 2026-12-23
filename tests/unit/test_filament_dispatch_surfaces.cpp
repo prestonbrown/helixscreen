@@ -53,6 +53,7 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "standard_macros.h"
+#include "tool_state.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -521,6 +522,21 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout purge routes through the shared
 
     CHECK(prompt_count == 0); // ParamPolicy::Suppress, even though params are UNKNOWN
     CHECK(gcode_sent_containing("PURGE"));
+
+    // A purge that picks a tool, on an empty carriage: left alone it would mount the first.
+    cache_macros({{"PURGE", "T{params.T|default(0)|int}\nG1 E25"}});
+    helix::PrinterDiscovery two_heads;
+    two_heads.parse_objects(nlohmann::json{"extruder", "extruder1"});
+    helix::ToolState::instance().init_subjects(false);
+    helix::ToolState::instance().init_tools(two_heads);
+    helix::ToolState::instance().set_backend_active_tool(-1);
+    const auto sent = mock_client.gcode_script_history().size();
+    FilamentRunoutHandlerTestAccess::dispatch_purge(handler);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(mock_client.gcode_script_history().size() == sent);
+    helix::ToolState::instance().clear_backend_active_tool();
+    helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
+    helix::ToolState::instance().deinit_subjects();
 }
 
 TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout purge with no macro falls back to raw gcode",

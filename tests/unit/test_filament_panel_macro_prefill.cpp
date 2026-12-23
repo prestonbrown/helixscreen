@@ -35,6 +35,7 @@
 #include "filament_op_slot_resolver.h"
 #include "layout_manager.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "macro_executor.h"
 #include "macro_param_cache.h"
 #include "macro_param_modal.h"
 #include "moonraker_api.h"
@@ -631,6 +632,20 @@ TEST_CASE_METHOD(ParamModalFixture, "A cleared prefill leaves the parameter to t
 
     CHECK(runs == 1);
     CHECK(sent.params.empty());
+
+    // A tool nobody knows has to be typed: empty or not a number does not run.
+    auto tool = helix::parse_macro_params("T{params.T|default(0)|int}");
+    helix::require_tool_number(tool);
+    show(tool, {});
+    lv_obj_t* tool_field = lv_obj_find_by_name(modal.dialog(), "field_input");
+    REQUIRE(tool_field != nullptr);
+    for (const char* text : {"", "x", "1"}) {
+        lv_textarea_set_text(tool_field, text);
+        helix::MacroParamModal::run_cb(nullptr);
+        CHECK(runs == (std::string(text) == "1" ? 2 : 1));
+    }
+    process_lvgl(20);
+    CHECK(sent.params == ParamValues{{"T", "1"}});
 }
 
 TEST_CASE_METHOD(ParamModalFixture,
