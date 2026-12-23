@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "ui_observer_guard.h"
+
 #include "lvgl.h"
 
 #include <cstddef>
@@ -58,6 +60,10 @@ bool preview_viewer_enabled();
  * choice is the user's.
  */
 bool preview_waits_for_print();
+
+/// Drops every viewer's G-code, loaded or still loading, as a print takes the machine
+/// under preview_waits_for_print(). The caller holds the guard while subjects live.
+ObserverGuard init_preview_print_start_observer();
 
 /**
  * @brief Is the preview's render mode left to Auto?
