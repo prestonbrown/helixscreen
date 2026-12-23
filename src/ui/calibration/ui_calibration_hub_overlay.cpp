@@ -226,9 +226,7 @@ void init_calibration_hub_row_handler() {
              if (entry == calibration::PaEntry::Measured) {
                  open_pa_cal_panel(lv_screen_active());
              } else if (entry == calibration::PaEntry::PrintedTest) {
-                 auto& tuner = get_global_pa_tuning_overlay();
-                 tuner.set_api(get_moonraker_api());
-                 tuner.show(lv_screen_active());
+                 open_pa_tuning_overlay(lv_screen_active(), get_moonraker_api());
              }
 #endif
          }},
