@@ -149,6 +149,13 @@ TEST_CASE("decide_macro_run picks how a click proceeds and what it sends",
     const Values purge{{"PURGE", "1"}};
     const Values temp_purge{{"PURGE", "1"}, {"TEMP", "210"}};
     const Values none{};
+    CachedMacroInfo takes_tool = params({"T"});
+    takes_tool.params[0].default_value = "0";
+    takes_tool.params[0].default_kind = helix::MacroDefaultKind::Literal;
+    const auto for_tool = [](MacroRunRequest req, int number) {
+        req.tool_number = number;
+        return req;
+    };
 
     struct Row {
         const char* name;
@@ -177,6 +184,16 @@ TEST_CASE("decide_macro_run picks how a click proceeds and what it sends",
         // No prompt wanted.
         {"router suppressed, full set", params({"TEMP", "SPEED"}), router_click(true, both), A::Run,
          both},
+        {"suppressed, the tool is sent",
+         takes_tool,
+         for_tool(router_click(true), 3),
+         A::Run,
+         {{"T", "3"}}},
+        {"the tool beats a saved one",
+         takes_tool,
+         for_tool(with_saved(quick_button(false), true, {{"T", "1"}}), 3),
+         A::Run,
+         {{"T", "3"}}},
         {"quick button, nothing offered", params({"TEMP", "SPEED"}), quick_button(false), A::Run,
          none},
         {"quick button, unknown", unknown_params(), quick_button(false), A::Run, none},

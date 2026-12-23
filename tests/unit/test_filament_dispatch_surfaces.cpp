@@ -337,7 +337,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "dispatch_filament_macro prompts, prefi
     int runs = 0;
     MacroParamResult received;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", row.policy,
+        "LOAD_FILAMENT", row.policy, /*tool_index=*/-1,
         [&](const MacroParamResult& result) {
             ++runs;
             received = result;

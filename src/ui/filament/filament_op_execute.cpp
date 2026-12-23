@@ -314,6 +314,21 @@ bool needs_prerequisite_home(const FilamentOpPlan& plan, StandardMacroSlot slot,
 
 namespace {
 
+/// The ToolState tool an op on @p slot is for: the head the slot feeds, or the active
+/// tool for an op that names no lane. -1 when the slot feeds no known head.
+int tool_for_slot(AmsBackend* backend, int slot) {
+    const auto& tools = ToolState::instance();
+    if (!backend || slot < 0) {
+        return tools.active_tool_index();
+    }
+    const auto head = backend->head_for_slot(slot);
+    const auto& heads = tools.physical_heads();
+    if (!head || *head < 0 || *head >= static_cast<int>(heads.size())) {
+        return -1;
+    }
+    return heads[static_cast<size_t>(*head)].representative_tool(tools.active_tool_index());
+}
+
 /// Run @p fn through the surface's lifetime wrapper, or directly when it has none.
 void guarded(const FilamentOpSurface& surface, helix::SharedCallback<void()> fn) {
     if (surface.guard) {
@@ -672,7 +687,7 @@ void dispatch_load(AmsBackend* backend, int slot, const FilamentOpSurface& surfa
         spdlog::info("{} Using StandardMacros load: {}", log_tag, macro_name);
         const FilamentOpSurface s = surface;
         helix::ui::dispatch_filament_macro(
-            macro_name, surface.param_policy,
+            macro_name, surface.param_policy, tool_for_slot(backend, slot),
             [api, s, plan, ticket, macro_name](const helix::MacroParamResult& result) {
                 // Under ParamPolicy::Prompt this lands whenever the user presses
                 // Run, which can be after the asking surface is gone.
@@ -850,7 +865,7 @@ void dispatch_unload(AmsBackend* backend, int slot, const FilamentOpSurface& sur
         spdlog::info("{} Using StandardMacros unload: {}", log_tag, macro_name);
         const FilamentOpSurface s = surface;
         helix::ui::dispatch_filament_macro(
-            macro_name, surface.param_policy,
+            macro_name, surface.param_policy, tool_for_slot(backend, slot),
             [api, s, plan, ticket, macro_name](const helix::MacroParamResult& result) {
                 guarded(s, [api, s, plan, ticket, macro_name, params = result.params]() {
                     begin(s, plan);
@@ -988,7 +1003,7 @@ void dispatch_purge(const char* log_tag, FilamentOpTicket ticket) {
         const std::string macro_name = purge_info.get_macro();
         spdlog::info("{} Using StandardMacros purge: {}", log_tag, macro_name);
         helix::ui::dispatch_filament_macro(
-            macro_name, helix::ui::ParamPolicy::Suppress,
+            macro_name, helix::ui::ParamPolicy::Suppress, ToolState::instance().active_tool_index(),
             [api, log_tag, ticket, purge_failed](const helix::MacroParamResult& result) {
                 run_after_purge_preamble(
                     api, log_tag,

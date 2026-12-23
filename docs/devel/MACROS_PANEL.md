@@ -204,9 +204,17 @@ quick buttons. Its rules, which the header comment states in full:
 - A run that raises no modal carries the saved values overlaid by the caller's
   known_values - a filament load's computed nozzle temp wins over a saved TEMP
   on the same name - both filtered to the macro's declared names. A
-  `Suppress`-policy surface passes no known values, so it keeps sending only
-  the saved record's values (nothing without a record). Dangerous-macro
+  `Suppress`-policy surface passes no known values, so it sends only the saved
+  record's values and the tool. Dangerous-macro
   confirmation is decided before any of this and cannot be disarmed by it.
+
+- **The tool is a known value.** Load, Unload, Purge and Clean Nozzle set
+  `MacroRunRequest::tool_number` on a printer with several toolheads, and it goes out
+  under every parameter that `selects_tool()` (`include/macro_params.h`): `T`, `TOOL`,
+  `TOOLHEAD`, `HEAD` or `EXTRUDER` with a literal default of `0`, the macros that act on
+  the first tool when it is left out. It applies under every policy and beats a saved
+  value. The Macros panel, Favorite Macro and Toolhead widgets run a macro the user
+  picked by name, so they do not set it.
 
 Each surface builds the same `MacroRunRequest`: `prompt_for_params` is the
 conjunction of its own policy and the record's `ask_for_params` - the panel

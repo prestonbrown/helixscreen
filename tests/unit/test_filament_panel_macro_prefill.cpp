@@ -78,6 +78,14 @@ constexpr const char* kTempBetweenTwo = "{% set l = params.LENGTH|default(100)|f
                                         "{% set s = params.SPEED|default(5)|float %}\n"
                                         "M109 S{t}\nG1 E{l} F{s * 60}";
 
+/// A purge that changes to tool T first, the first tool unless told.
+constexpr const char* kPurgeOnTool = "{% set t = params.T|default(0)|int %}\n"
+                                     "{% set s = params.SPEED|default(450)|int %}\n"
+                                     "T{t}\nG1 E25 F{s}";
+
+/// T is a temperature.
+constexpr const char* kPurgeTIsTemp = "{% set c = params.T|default(45)|int %}\nM109 S{c}\nG1 E25";
+
 constexpr const char* kPurgeTempOnly =
     "{% set t = params.PURGE_TEMP|default(240)|int %}\nM109 S{t}\nG1 E30 F300";
 
@@ -115,8 +123,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
         int spool_c; ///< external spool temperature, 0 for none
         int lane_c;  ///< an AMS lane's material temperature, 0 for no backend
         int lane, selected_slot;
-        ParamValues prefill; ///< what the dialog opens with
-        std::string sent;    ///< empty: the dialog opens instead
+        ParamValues prefill;      ///< what the dialog opens with
+        std::string sent;         ///< empty: the dialog opens instead
+        bool second_tool = false; ///< two toolheads, the second one active
     };
     const std::string load = "LOAD_FILAMENT EXTRUDER_TEMP=";
     const Row row = GENERATE_COPY(values<Row>({
@@ -296,6 +305,34 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
          3,
          {},
          "PURGE PURGE_TEMP=235"},
+        {"purge names the active tool",
+         Op::Purge,
+         kPurgeOnTool,
+         255,
+         0,
+         0,
+         kNotChosen,
+         0,
+         0,
+         0,
+         -1,
+         {{"T", "1"}},
+         "",
+         true},
+        {"T that is a temperature",
+         Op::Purge,
+         kPurgeTIsTemp,
+         255,
+         0,
+         0,
+         kNotChosen,
+         0,
+         0,
+         0,
+         -1,
+         {},
+         "",
+         true},
     }));
     CAPTURE(row.name);
     const char* macro_name = row.op == Op::Load     ? "LOAD_FILAMENT"
@@ -307,6 +344,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
                                                                      row.selected_slot);
     PrefillPanelHarness h(std::move(backend));
     h.cache_macros({{macro_name, row.macro}});
+    if (row.second_tool) {
+        h.use_two_extruders();
+        ToolState::instance().update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
+    }
     if (row.max_c > 0)
         h.set_safety_limits(row.min_c, row.max_c);
     else if (row.min_c > 0)

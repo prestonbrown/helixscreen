@@ -176,6 +176,19 @@ std::vector<MacroParam> helix::parse_macro_params(const std::string& gcode_templ
     return result;
 }
 
+bool helix::selects_tool(const MacroParam& param) {
+    if (param.is_variable || param.default_kind != MacroDefaultKind::Literal ||
+        param.default_value != "0") {
+        return false;
+    }
+    for (const char* name : {"T", "TOOL", "TOOLHEAD", "HEAD", "EXTRUDER"}) {
+        if (param.name == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::map<std::string, std::string>
 helix::parse_raw_macro_params(const std::string& raw_text, std::vector<std::string>* rejected) {
     std::map<std::string, std::string> result;
