@@ -227,6 +227,20 @@ set_source_files_properties(${LUA_SOURCES} PROPERTIES LANGUAGE CXX)
 add_library(lua STATIC ${LUA_SOURCES})
 target_compile_options(lua PRIVATE -std=c++17 -w)
 
+# ML-DSA-87 (mldsa-native) and SLH-DSA-SHAKE-128f (slhdsa-c): the post-quantum signatures on
+# release manifests, the Makefile's PQ_SRCS. A library of its own so mldsa-native's options
+# header reaches only these sources.
+add_library(pq_verify STATIC
+    "${PROJECT_ROOT}/lib/mldsa-native/mldsa/mldsa_native.c"
+    "${PROJECT_ROOT}/lib/slhdsa-c/slh_dsa.c"
+    "${PROJECT_ROOT}/lib/slhdsa-c/slh_shake.c"
+    "${PROJECT_ROOT}/lib/slhdsa-c/sha3_api.c"
+    "${PROJECT_ROOT}/lib/slhdsa-c/sha3_f1600.c")
+target_compile_definitions(pq_verify PRIVATE
+    "MLD_CONFIG_FILE=\"mldsa-native/helix_mldsa_config.h\"")
+target_include_directories(pq_verify PRIVATE "${PROJECT_ROOT}/lib")
+target_compile_options(pq_verify PRIVATE -w)
+
 set(HELIX_APP_SOURCES ${HELIX_SOURCES} ${FONT_SOURCES} ${TRANS_SOURCES} ${QUIRC_SOURCES} ${MONOCYPHER_SOURCES})
 if(HELIX_APP_KIND STREQUAL "shared")
     add_library(main SHARED ${HELIX_APP_SOURCES})
@@ -398,6 +412,7 @@ target_link_libraries(main
     helix_xml
     lv_markdown
     lua
+    pq_verify
     hv_static
     yuv
 )
