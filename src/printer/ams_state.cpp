@@ -13,8 +13,6 @@
 
 #include "ams_state.h"
 
-#include "ui_ams_edit_follow_up.h"
-
 #include "ams_backend_registry.h"
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
@@ -1189,6 +1187,11 @@ bool klippy_reads_ready(int klippy_state) {
 void AmsState::set_lane_edit_listener(LaneEditListener listener) {
     assert_main_thread();
     lane_edit_listener_ = std::move(listener);
+}
+
+void AmsState::set_tag_move_listener(TagMoveListener listener) {
+    assert_main_thread();
+    tag_move_listener_ = std::move(listener);
 }
 
 void AmsState::report_dropped_local_links(AmsBackend& backend) {
@@ -3086,8 +3089,9 @@ std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_inde
     if (const std::optional<int> pick = tag_pairing_tracker_.observe(slot_index, uid)) {
         if (hold_tag_move(slot_index, uid, *pick)) {
             // The pick was the user's, made before the pairing answer came.
-            const SlotInfo info = backend.get_slot_info(slot_index);
-            helix::ui::offer_edit_follow_up(slot_index, info, info);
+            if (tag_move_listener_) {
+                tag_move_listener_(slot_index, backend.get_slot_info(slot_index));
+            }
         } else {
             store_tag_pairing(slot_index, uid, *pick);
         }

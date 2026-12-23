@@ -2280,6 +2280,12 @@ class AmsState {
                                                 const SlotInfo& after, SlotEditOrigin origin)>;
     void set_lane_edit_listener(LaneEditListener listener);
 
+    /// Runs when the pairing store's answer turns a user's earlier pick into a tag move, which
+    /// waits for the user's yes (confirm_tag_move()). One listener: the question on screen.
+    /// Without one the tag keeps its pairing. Main thread.
+    using TagMoveListener = std::function<void(int slot_index, const SlotInfo& lane)>;
+    void set_tag_move_listener(TagMoveListener listener);
+
     /// The result of the last commit_slot_edit() on @p slot_index, taken (a
     /// second call answers nullopt). Lets the spool editor, which hands its
     /// edit to a caller's completion, learn whether the commit was refused.
@@ -2830,6 +2836,7 @@ class AmsState {
     /// commit_slot_edit()'s last result, for take_slot_edit_result().
     std::optional<std::pair<int, AmsError>> last_slot_edit_;
     LaneEditListener lane_edit_listener_;
+    TagMoveListener tag_move_listener_;
     AmsError commit_slot_edit_unrecorded(int slot_index, const SlotInfo& original,
                                          const SlotInfo& info);
     /// The mounted tool last seen on a shared-heater backend, -2 before any.
