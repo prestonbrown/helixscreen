@@ -198,6 +198,7 @@ MOCK_EOF
 # Whole-second sleeps take a tenth of their time (`sleep 30` sleeps 3 s), so a
 # test counts seconds ten times the wall time it means; other sleeps pass.
 mock_sleep_tenfold() {
+    [ "$(command -v sleep)" != "$BATS_TEST_TMPDIR/bin/sleep" ] || return 0
     REAL_SLEEP=$(command -v sleep)
     export REAL_SLEEP
     mock_command_script sleep 'case "$1" in *[!0-9]*|"") exec "$REAL_SLEEP" "$@" ;; esac

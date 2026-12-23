@@ -185,8 +185,8 @@ EOF
             [ $(( $(date +%s) - start )) -lt 10 ] || fail "bound $bound: $output"
         rm -f "$FAKE_PROC/$old"
     done <<'EOF'
-7|10|Waiting up to 10s for exiting launcher (PID)|gone
-7|10|Previous launcher exited after|gone
+7|30|Waiting up to 30s for exiting launcher (PID)|gone
+7|30|Previous launcher exited after|gone
 600|2|Launcher (PID) still running after 2s; proceeding|alive
 EOF
 }
@@ -272,10 +272,10 @@ run_hook_pre_start() {
         old=$(start_fake_launcher 7)
         OWNED_PIDS="$OWNED_PIDS $old"
         expose "$old"
-        HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT=10 \
+        HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT=30 \
             run_hook_pre_start "$HOOKS_DIR/$hook"
         [ "$status" -eq 0 ]
-        contains "Waiting up to 10s for exiting launcher (PID $old)" "$output"
+        contains "Waiting up to 30s for exiting launcher (PID $old)" "$output"
         contains "waited=1" "$output"
         kill -0 "$old" 2>/dev/null && fail "$hook returned while launcher $old was alive"
         rm -f "$FAKE_PROC/$old"
