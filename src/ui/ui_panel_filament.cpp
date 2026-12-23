@@ -302,6 +302,10 @@ FilamentPanel::FilamentPanel(PrinterState& printer_state, IMoonrakerAPI* api)
         AmsState::instance().get_current_slot_subject(), this,
         [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
         AmsState::instance().get_subjects_lifetime());
+    ams_slots_observer_ = observe<int>(
+        AmsState::instance().get_slots_version_subject(), this,
+        [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
+        AmsState::instance().get_subjects_lifetime());
 
     // The same gating depends on print state: a runout pause arrives while the
     // panel is already open, so without this the buttons keep the pre-pause
@@ -363,6 +367,10 @@ void FilamentPanel::init_subjects() {
                                subjects_); // true (cold at start)
         UI_MANAGED_SUBJECT_STRING(warning_temps_subject_, warning_temps_buf_, warning_temps_buf_,
                                   "filament_warning_temps", subjects_);
+        UI_MANAGED_SUBJECT_STRING(manual_heat_text_subject_, manual_heat_text_buf_,
+                                  manual_heat_text_buf_, "filament_manual_heat_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(change_needs_heat_subject_, 1, "filament_change_needs_heat",
+                               subjects_);
         UI_MANAGED_SUBJECT_STRING(safety_warning_text_subject_, safety_warning_text_buf_,
                                   safety_warning_text_buf_, "filament_safety_warning_text",
                                   subjects_);
@@ -438,6 +446,7 @@ void FilamentPanel::deinit_subjects() {
     breakpoint_observer_.reset();
     ams_loaded_observer_.reset();
     ams_current_slot_observer_.reset();
+    ams_slots_observer_.reset();
     // Watches PrinterState's print_state_enum, a subject tests deinit between
     // cases — must be released alongside the AmsState guards above.
     print_active_observer_.reset();
@@ -862,8 +871,14 @@ void FilamentPanel::update_warning_text() {
 void FilamentPanel::update_safety_warning_text() {
     std::snprintf(safety_warning_text_buf_, sizeof(safety_warning_text_buf_),
                   lv_tr("Heat to at least %d°C for filament operations"), min_extrude_temp_);
+    char manual[sizeof(manual_heat_text_buf_)] = {};
+    std::snprintf(manual, sizeof(manual), lv_tr("Heat to %d°C to purge or extrude"),
+                  min_extrude_temp_);
     if (subjects_initialized_) {
         lv_subject_copy_string(&safety_warning_text_subject_, safety_warning_text_buf_);
+        lv_subject_copy_string(&manual_heat_text_subject_, manual);
+    } else {
+        std::memcpy(manual_heat_text_buf_, manual, sizeof(manual));
     }
 }
 
@@ -879,6 +894,8 @@ void FilamentPanel::update_safety_state() {
 
     lv_subject_set_int(&extrusion_allowed_subject_, allowed ? 1 : 0);
     lv_subject_set_int(&safety_warning_visible_subject_, show_warning ? 1 : 0);
+    lv_subject_set_int(&change_needs_heat_subject_,
+                       show_warning && !filament_change_heats_itself() ? 1 : 0);
 
     spdlog::trace("[{}] Safety state updated: allowed={}, known_spool={} (temp={}°C)", get_name(),
                   allowed, has_known_spool, nozzle_current_);
@@ -2345,6 +2362,18 @@ bool FilamentPanel::is_extrusion_allowed() const {
         return true;
     }
     return helix::ui::temperature::is_extrusion_safe(nozzle_current_, min_extrude_temp_);
+}
+
+bool FilamentPanel::filament_change_heats_itself() const {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    // A refused op sends nothing, so it waits for no heat either.
+    const auto self_heats = [backend](const helix::ui::FilamentOpPlan& plan,
+                                      StandardMacroSlot slot) {
+        return plan.tier == helix::ui::FilamentTier::Refused ||
+               helix::ui::preheat_skip_reason(plan, slot, backend) != helix::ui::PreheatSkip::None;
+    };
+    return self_heats(current_load_plan(), StandardMacroSlot::LoadFilament) &&
+           self_heats(current_unload_plan(), StandardMacroSlot::UnloadFilament);
 }
 
 bool FilamentPanel::has_known_op_material() const {

@@ -8,8 +8,10 @@
 #include "ui_update_queue.h"
 
 #include "ams_backend.h"
+#include "ams_error.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "display_numbering.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_execute.h"
 #include "filament_sensor_manager.h"
@@ -23,6 +25,7 @@
 #include "runout_surface_ownership.h"
 #include "runtime_config.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <lvgl.h>
@@ -168,6 +171,8 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
         return;
     }
 
+    end_guidance();
+
     // Fresh modal: re-arm the sensor-driven auto-close. Any in-dialog
     // Load/Unload/Purge will set this true to suppress auto-close.
     user_took_manual_action_ = false;
@@ -189,7 +194,23 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
     // happens on the main thread), so a direct subject set is safe here.
     {
         AmsBackend* backend = AmsState::instance().get_backend();
-        bool autofeed = backend && backend->recovers_filament_on_resume();
+        const int slot = runout_lane_ >= 0 ? runout_lane_
+                         : backend         ? backend->get_current_slot()
+                                           : -1;
+        const auto reload =
+            backend ? backend->runout_reload(backend->head_for_slot(slot).value_or(slot))
+                    : AmsBackend::RunoutReload::Load;
+        const bool autofeed = reload == AmsBackend::RunoutReload::OnResume;
+        const bool by_hand = reload == AmsBackend::RunoutReload::ByHand;
+        // The other heads of such a backend load on Resume, so this one says how it differs.
+        if (by_hand || (!autofeed && backend && backend->recovers_filament_on_resume())) {
+            runout_modal_.set_manual_reload_guidance(fmt::format(
+                "{}: {}", active_slot_head_name_label(*backend, slot),
+                by_hand ? lv_tr("Push filament into the toolhead by hand, then tap Resume.")
+                        : lv_tr("Load filament to the toolhead, then tap Resume.")));
+        }
+        // A hand push clears the sensor while the user still needs Purge and Resume.
+        user_took_manual_action_ = by_hand;
         autofeed_context_ = autofeed;
         runout_modal_.set_autofeed_capable(autofeed);
         spdlog::debug("[FilamentRunoutHandler] Runout dialog autofeed_capable={}", autofeed);
@@ -205,6 +226,9 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
             // immediately on show, then keep it in sync via the observer.
             int present =
                 lv_subject_get_int(AmsState::instance().get_active_tool_port_present_subject());
+            port_was_empty_ = present == 0 ||
+                              backend->feeder_refilled(backend->head_for_slot(slot).value_or(slot));
+            publish_refill_guidance(present == 0);
             runout_modal_.set_resume_blocked(present == 0);
             // AmsState frees the subject in deinit_subjects(); hold its lifetime.
             port_present_observer_ = helix::ui::observe<int>(
@@ -215,6 +239,8 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
                         return;
                     if (!self->runout_modal_.is_visible())
                         return;
+                    self->port_was_empty_ = self->port_was_empty_ || port_present == 0;
+                    self->publish_refill_guidance(port_present == 0);
                     self->runout_modal_.set_resume_blocked(port_present == 0);
                 },
                 AmsState::instance().get_subjects_lifetime());
@@ -301,6 +327,14 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
             return;
         user_took_manual_action_ = true; // in-dialog action suppresses auto-close
         dispatch_purge();
+    });
+
+    // Whatever closes the dialog (a button, ESC, the backdrop), the state behind it
+    // goes with it: the subjects it drives are shared with every other runout dialog.
+    runout_modal_.set_on_hidden([this, token]() {
+        if (token.expired())
+            return;
+        end_guidance();
     });
 
     runout_modal_.set_on_ok_dismiss([token]() {
@@ -430,20 +464,52 @@ void FilamentRunoutHandler::hide_modal() {
     hide_runout_guidance_modal();
 }
 
-void FilamentRunoutHandler::hide_runout_guidance_modal() {
-    if (!runout_modal_.is_visible()) {
+void FilamentRunoutHandler::publish_refill_guidance(bool port_empty) {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend) {
         return;
     }
+    const int slot = runout_lane_ >= 0 ? runout_lane_ : backend->get_current_slot();
+    if (slot < 0) {
+        return;
+    }
+    const std::string feeder = AmsErrorHelper::position_label(backend->lane_noun_for(slot), slot);
+    if (port_empty) {
+        runout_modal_.set_refill_guidance(
+            fmt::format(fmt::runtime(lv_tr("{0} is out of filament. Push new filament into {1}, "
+                                           "then tap Load & Resume.")),
+                        active_slot_head_name_label(*backend, slot), feeder),
+            /*refilled=*/false);
+        return;
+    }
+    runout_modal_.set_refill_guidance(
+        fmt::format(fmt::runtime(lv_tr("{} has filament again. Tap Load & Resume to load it and "
+                                       "continue the print.")),
+                    feeder),
+        /*refilled=*/port_was_empty_);
+}
 
-    spdlog::debug("[FilamentRunoutHandler] Hiding runout guidance modal");
-    runout_modal_.hide();
+void FilamentRunoutHandler::hide_runout_guidance_modal() {
+    if (runout_modal_.is_visible()) {
+        spdlog::debug("[FilamentRunoutHandler] Hiding runout guidance modal");
+        // Its on_hidden hook runs end_guidance().
+        runout_modal_.hide();
+    }
+    end_guidance();
+}
+
+void FilamentRunoutHandler::end_guidance() {
     // Stop observing the runout-cleared subject so it doesn't linger across pauses.
     runout_cleared_observer_.reset();
     // Stop gating Resume; clear the block so a future non-auto-feed modal starts
     // ungated (the subject is component-scoped and persists across show/hide).
     port_present_observer_.reset();
     autofeed_context_ = false;
+    port_was_empty_ = false;
     runout_modal_.set_resume_blocked(false);
+    runout_modal_.set_manual_reload_guidance({});
+    // The home tile shows this dialog too, with Load, Unload and Purge.
+    runout_modal_.set_autofeed_capable(false);
 }
 
 } // namespace helix::ui

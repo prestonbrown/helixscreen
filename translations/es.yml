@@ -1339,6 +1339,7 @@ translations:
   Empty: Vacío
   Empty slots disable the associated functionality: Las ranuras vacías desactivan
     la funcionalidad asociada
+  'Empty: insert filament to load': 'Vacío: inserta filamento para cargar'
   Enable: Activar
   Enable Brush Wipe: 'Activar limpieza con cepillo'
   Enable Bypass: Activar Bypass
@@ -1873,6 +1874,7 @@ translations:
   Heat the bed to {}°C: Calentar la cama a {}°C
   Heat the chamber too: Calentar también la cámara
   Heat the extruder to at least {}°C before loading filament: Caliente el extrusor a al menos {}°C antes de cargar filamento
+  Heat to %d°C to purge or extrude: 'Calienta a %d°C para purgar o extruir'
   Heat to at least %d°C for filament operations: Calienta a al menos %d°C para operaciones
     de filamento
   Heat {} above {}°C before resuming: 'Caliente {} por encima de {}°C antes de reanudar'
@@ -2306,6 +2308,7 @@ translations:
   Live Z-offset, with baby steps and Save: Z-Offset en vivo, con pasos finos y Guardar
   Live view from your webcam: Vista en vivo de tu webcam
   Load: Cargar
+  Load & Resume: 'Cargar y reanudar'
   Load Cell: 'Celda de carga'
   Load Cells: 'Celdas de carga'
   Load Extruder: 'Cargar extrusor'
@@ -3310,6 +3313,7 @@ translations:
   Purging: Purgando
   Purging nozzle: Purgando boquilla
   Purging...: Purgando...
+  Push new filament into {}, then tap Resume.: 'Inserta filamento nuevo en {} y luego toca Reanudar.'
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Empuja el filamento dentro del extrusor hasta que se detenga. Se sujeta automáticamente, o pulsa Extruir."
   QGL: QGL
   'QGL failed: {}': 'Error en QGL: {}'
@@ -5204,6 +5208,7 @@ translations:
   : '{0} están abiertas. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérralas o inicia de todos modos.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} está abierta. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérrala o inicia de todos modos.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} se quedó sin filamento. Inserta filamento nuevo en {1} y luego toca Cargar y reanudar.'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
   : "{0} resuena mucho más que {1} a {2:.0f} Hz. Eso apunta a una diferencia mecánica (prisioneros de la polea, rodamientos de las poleas locas, alineación de la correa), no a la tensión."
   '{:.0f} g left': 'quedan {:.0f} g'
@@ -5248,6 +5253,7 @@ translations:
   '{} free of {}': '{} libres de {}'
   '{} h': '{} h'
   '{} h of {} h': '{} h de {} h'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} vuelve a tener filamento. Toca Cargar y reanudar para cargarlo y continuar la impresión.'
   '{} has no hotend': "{} no tiene hotend"
   '{} heater turned off': Calentador {} apagado
   '{} is asking to connect to this printer.': '{} quiere conectarse a esta impresora.'

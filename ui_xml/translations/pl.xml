@@ -1240,6 +1240,7 @@
   <translation tag="Emergency stop failed: {}" pl="Zatrzymanie awaryjne nieudane: {}"/>
   <translation tag="Empty" pl="Pusty"/>
   <translation tag="Empty slots disable the associated functionality" pl="Puste sloty wyłączają powiązaną funkcję"/>
+  <translation tag="Empty: insert filament to load" pl="Pusto: włóż filament, aby załadować"/>
   <translation tag="Enable" pl="Włącz"/>
   <translation tag="Enable Brush Wipe" pl="Włącz wycieranie szczotką"/>
   <translation tag="Enable Bypass" pl="Włącz obejście"/>
@@ -1744,6 +1745,7 @@
   <translation tag="Heat the bed to {}°C" pl="Podgrzej stół do {}°C"/>
   <translation tag="Heat the chamber too" pl="Grzej też komorę"/>
   <translation tag="Heat the extruder to at least {}°C before loading filament" pl="Przed ładowaniem filamentu podgrzej ekstruder do co najmniej {}°C"/>
+  <translation tag="Heat to %d°C to purge or extrude" pl="Nagrzej do %d°C, aby płukać lub wytłaczać"/>
   <translation tag="Heat to at least %d°C for filament operations" pl="Podgrzej do co najmniej %d°C, aby wykonywać operacje na filamencie"/>
   <translation tag="Heat {} above {}°C before resuming" pl="Przed wznowieniem podgrzej {} powyżej {}°C"/>
   <translation tag="Heatbed Temperature" pl="Temperatura stołu"/>
@@ -2134,6 +2136,7 @@
   <translation tag="Live Z-offset, with baby steps and Save" pl="Offset Z na żywo, z babystepami i zapisem"/>
   <translation tag="Live view from your webcam" pl="Obraz na żywo z kamery"/>
   <translation tag="Load" pl="Ładuj"/>
+  <translation tag="Load &amp; Resume" pl="Załaduj i wznów"/>
   <translation tag="Load Cell" pl="Tensometr"/>
   <translation tag="Load Cells" pl="Tensometry"/>
   <translation tag="Load Extruder" pl="Załaduj ekstruder"/>
@@ -3098,6 +3101,7 @@
   <translation tag="Purging nozzle" pl="Płukanie dyszy"/>
   <translation tag="Purging..." pl="Płukanie..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." pl="Wepchnij filament ręcznie do głowicy, potem dotknij Wznów."/>
+  <translation tag="Push new filament into {}, then tap Resume." pl="Wsuń nowy filament do: {}, potem dotknij Wznów."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." pl="Wsuń filament do ekstrudera do oporu. Zostanie chwycony automatycznie albo dotknij Wytłocz."/>
   <translation tag="QGL" pl="QGL"/>
   <translation tag="QGL failed: {}" pl="QGL nieudane: {}"/>
@@ -4826,6 +4830,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." pl="{0} są otwarte. {1} najlepiej drukuje się w ciepłej, zamkniętej obudowie; otwarte drzwi chłodzą komorę i mogą powodować wypaczanie lub rozwarstwienie. Zamknij je albo rozpocznij mimo to."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" pl="Zamontowany jest {0}. Przy jednej wspólnej sondzie kalibruj z {1}. Kontynuować z {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." pl="{0} jest otwarte. {1} najlepiej drukuje się w ciepłej, zamkniętej obudowie; otwarte drzwi chłodzą komorę i mogą powodować wypaczanie lub rozwarstwienie. Zamknij je albo rozpocznij mimo to."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." pl="{0}: skończył się filament. Wsuń nowy filament do: {1}, potem dotknij Załaduj i wznów."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." pl="{0} rezonuje znacznie mocniej niż {1} przy {2:.0f} Hz. Wskazuje to na różnicę mechaniczną (śruby koła pasowego, łożyska rolek, prowadzenie pasa), a nie napięcie."/>
   <translation tag="{:.0f} g left" pl="Pozostało {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" pl="{:.0f} g z {} · {}%"/>
@@ -4875,6 +4880,7 @@
   <translation tag="{} free of {}" pl="Wolne {} z {}"/>
   <translation tag="{} h" pl="{} h"/>
   <translation tag="{} h of {} h" pl="{} h z {} h"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." pl="{}: filament znów jest. Dotknij Załaduj i wznów, aby go załadować i kontynuować druk."/>
   <translation tag="{} has no hotend" pl="{} nie ma hotendu"/>
   <translation tag="{} heater turned off" pl="Grzałka {} wyłączona"/>
   <translation tag="{} is asking to connect to this printer." pl="{} prosi o połączenie z tą drukarką."/>

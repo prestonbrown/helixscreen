@@ -1269,6 +1269,7 @@ translations:
   'Emergency stop failed: {}': '緊急停止に失敗しました: {}'
   Empty: 空
   Empty slots disable the associated functionality: 空のスロットは関連機能を無効にします
+  'Empty: insert filament to load': '空です: フィラメントを挿入して装填'
   Enable: 有効化
   Enable Brush Wipe: 'ブラシワイプを有効化'
   Enable Bypass: バイパスを有効化
@@ -1783,6 +1784,7 @@ translations:
   Heat the bed to {}°C: ベッドを {}°C に加熱
   Heat the chamber too: チャンバーも加熱
   Heat the extruder to at least {}°C before loading filament: フィラメントを装填する前に、エクストルーダーを最低 {}°C まで加熱してください
+  Heat to %d°C to purge or extrude: 'パージや押出には%d°Cまで加熱'
   Heat to at least %d°C for filament operations: フィラメント操作には少なくとも %d°C まで加熱してください
   Heat {} above {}°C before resuming: '再開前に{}を{}°C以上に加熱してください'
   Heatbed Temperature: ヒートベッド温度
@@ -2190,6 +2192,7 @@ translations:
   Live Z-offset, with baby steps and Save: ライブ Z-Offset、微調整と保存つき
   Live view from your webcam: ウェブカメラのライブ表示
   Load: 装填
+  Load & Resume: '装填して再開'
   Load Cell: 'ロードセル'
   Load Cells: 'ロードセル'
   Load Extruder: 'エクストルーダーに装填'
@@ -3159,6 +3162,7 @@ translations:
   Purging: パージ中
   Purging nozzle: ノズルをパージ中
   Purging...: パージ中...
+  Push new filament into {}, then tap Resume.: '{}に新しいフィラメントを挿入してから、再開をタップしてください。'
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   QGL: QGL
   'QGL failed: {}': 'QGL に失敗しました: {}'
@@ -4950,6 +4954,7 @@ translations:
   : '{0}が開いています。{1}は暖かく閉じたエンクロージャーで最もよく印刷できます。ドアが開いているとチャンバーが冷え、反りやレイヤーの分離の原因になります。閉じるか、このまま開始してください。'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0}が開いています。{1}は暖かく閉じたエンクロージャーで最もよく印刷できます。ドアが開いているとチャンバーが冷え、反りやレイヤーの分離の原因になります。閉じるか、このまま開始してください。'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}のフィラメントがなくなりました。{1}に新しいフィラメントを挿入してから、「装填して再開」をタップしてください。'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
   : "{0}は{2:.0f} Hzで{1}よりはるかに強く共振しています。張力ではなく機械的な違い(プーリーのイモネジ、アイドラーのベアリング、ベルトの走行)を示しています。"
   '{:.0f} g left': '残り {:.0f} g'
@@ -4994,6 +4999,7 @@ translations:
   '{} free of {}': '空き {} / {}'
   '{} h': '{} 時間'
   '{} h of {} h': '{} / {} 時間'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}にフィラメントが入りました。「装填して再開」をタップすると、装填して印刷を続けます。'
   '{} has no hotend': "{}にはホットエンドがありません"
   '{} heater turned off': '{} ヒーターをオフにしました'
   '{} is asking to connect to this printer.': '{} がこのプリンターへの接続を求めています。'

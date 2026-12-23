@@ -195,6 +195,9 @@ class FilamentRunoutHandler {
     /// captured at show time. Gates whether the port-present observer drives the
     /// Resume block — non-auto-feed backends never gate Resume.
     bool autofeed_context_{false};
+    /// The runout head's port has read empty since the guidance opened, so filament
+    /// there now is a new spool.
+    bool port_was_empty_{false};
 
     /// Rechecks a runout pause once the backend's own fault is overdue.
     LvglTimerGuard backend_fault_timer_;
@@ -226,6 +229,12 @@ class FilamentRunoutHandler {
      * @brief Hide and cleanup the runout guidance modal
      */
     void hide_runout_guidance_modal();
+
+    /// Reset the shared dialog subjects and the observers behind the guidance.
+    void end_guidance();
+
+    /// Say which feeder to refill, or that it holds filament to load.
+    void publish_refill_guidance(bool port_empty);
 
     /**
      * @brief Dispatch the dialog's "Load filament" action.

@@ -58,9 +58,9 @@ class RunoutGuidanceModal : public Modal {
      * @brief Set whether the active backend recovers filament on resume.
      *
      * Drives the capability-aware layout: when true (e.g. Snapmaker U1, where
-     * Resume runs AUTO_FEEDING), the message reads "Refill the spool, then
-     * Resume.", the manual Load/Unload/Purge row is demoted (muted + "Manual"
-     * label), and Resume is emphasized. When false (basic runout sensor), Load
+     * Resume runs AUTO_FEEDING), the message is set_refill_guidance()'s, the
+     * manual Load/Unload/Purge row is hidden, and Resume is ringed and reads
+     * "Load & Resume". When false (basic runout sensor), Load
      * stays prominent and the message reads "Load filament, then Resume."
      *
      * Safe to call only on the main thread (the modal is shown from the main
@@ -70,6 +70,36 @@ class RunoutGuidanceModal : public Modal {
      */
     void set_autofeed_capable(bool autofeed_capable) {
         lv_subject_set_int(&autofeed_capable_subject_, autofeed_capable ? 1 : 0);
+        publish_resume_text();
+    }
+
+    /**
+     * @brief What an autofeed runout asks of the user: refill the feeder, or
+     *        load what the refilled feeder now holds.
+     *
+     * @param message  The guidance, translated, naming the head and its feeder.
+     * @param refilled true once the feeder that ran empty holds filament again.
+     *                 False with Resume enabled reads as a stuck motion sensor.
+     *
+     * Main thread only.
+     */
+    void set_refill_guidance(const std::string& message, bool refilled) {
+        if (message != lv_subject_get_string(&refill_message_subject_)) {
+            lv_subject_copy_string(&refill_message_subject_, message.c_str());
+        }
+        set_int_if_changed(&refilled_subject_, refilled ? 1 : 0);
+    }
+
+    /**
+     * @brief Say how the user loads a runout head that Resume cannot load: @p message
+     *        replaces the generic question over the Load/Unload/Purge row. Empty ends it.
+     *
+     * set_autofeed_capable(false) goes with it.
+     * Main thread only.
+     */
+    void set_manual_reload_guidance(const std::string& message) {
+        set_refill_guidance(message, /*refilled=*/false);
+        set_int_if_changed(&manual_reload_subject_, message.empty() ? 0 : 1);
     }
 
     /**
@@ -185,6 +215,11 @@ class RunoutGuidanceModal : public Modal {
         on_ok_dismiss_ = std::move(cb);
     }
 
+    /// Runs whenever the dialog closes, whatever closed it.
+    void set_on_hidden(Callback cb) {
+        on_hidden_ = std::move(cb);
+    }
+
     /// @name Which handlers are currently installed
     ///
     /// Every on_*() below null-checks its callback and then hide()s (or stays
@@ -223,6 +258,12 @@ class RunoutGuidanceModal : public Modal {
      * Wires up all 6 buttons to their respective handlers.
      */
     void on_show() override;
+
+    void on_hide() override {
+        if (on_hidden_) {
+            on_hidden_();
+        }
+    }
 
     /**
      * @brief Called when user clicks Load Filament button
@@ -321,6 +362,7 @@ class RunoutGuidanceModal : public Modal {
     Callback on_resume_;
     Callback on_cancel_print_;
     Callback on_ok_dismiss_;
+    Callback on_hidden_;
 
     // Capability subject driving the capable-aware layout (0 = manual Load
     // prominent, 1 = autofeed: Resume-first, manual row demoted). C++-owned and
@@ -339,7 +381,24 @@ class RunoutGuidanceModal : public Modal {
     // surface's private state when all three share it. Default 0: a caller that forgets
     // set_advisory() gets the warning icon, which is the safe direction to fail.
     static inline lv_subject_t advisory_subject_{};
+    // set_refill_guidance()'s message, and 1 once the feeder is refilled.
+    static inline lv_subject_t refill_message_subject_{};
+    static inline lv_subject_t refilled_subject_{};
+    static inline char refill_message_buf_[256] = {};
+    // 1 while set_manual_reload_guidance() holds a message.
+    static inline lv_subject_t manual_reload_subject_{};
+    // btn_resume's label: Resume also loads the head on an autofeed backend.
+    static inline lv_subject_t resume_text_subject_{};
+    static inline char resume_text_buf_[64] = {};
     static inline bool subjects_initialized_ = false;
+
+    static void set_int_if_changed(lv_subject_t* subject, int value) {
+        if (lv_subject_get_int(subject) != value) {
+            lv_subject_set_int(subject, value);
+        }
+    }
+
+    static void publish_resume_text();
 
     static void init_subjects() {
         if (subjects_initialized_)
@@ -349,10 +408,21 @@ class RunoutGuidanceModal : public Modal {
         lv_subject_init_int(&autofeed_capable_subject_, 0);
         lv_subject_init_int(&resume_blocked_subject_, 0);
         lv_subject_init_int(&advisory_subject_, 0);
+        lv_subject_init_string(&refill_message_subject_, refill_message_buf_, nullptr,
+                               sizeof(refill_message_buf_), "");
+        lv_subject_init_int(&refilled_subject_, 0);
+        lv_subject_init_int(&manual_reload_subject_, 0);
+        lv_subject_init_string(&resume_text_subject_, resume_text_buf_, nullptr,
+                               sizeof(resume_text_buf_), "");
+        publish_resume_text();
 
         lv_xml_register_subject(nullptr, "runout_autofeed_capable", &autofeed_capable_subject_);
         lv_xml_register_subject(nullptr, "runout_resume_blocked", &resume_blocked_subject_);
         lv_xml_register_subject(nullptr, "runout_is_advisory", &advisory_subject_);
+        lv_xml_register_subject(nullptr, "runout_refill_message", &refill_message_subject_);
+        lv_xml_register_subject(nullptr, "runout_refilled", &refilled_subject_);
+        lv_xml_register_subject(nullptr, "runout_manual_reload", &manual_reload_subject_);
+        lv_xml_register_subject(nullptr, "runout_resume_text", &resume_text_subject_);
 
         StaticSubjectRegistry::instance().register_deinit("RunoutGuidanceModal", []() {
             if (!subjects_initialized_)
@@ -360,9 +430,17 @@ class RunoutGuidanceModal : public Modal {
             lv_xml_unregister_subject(nullptr, "runout_autofeed_capable");
             lv_xml_unregister_subject(nullptr, "runout_resume_blocked");
             lv_xml_unregister_subject(nullptr, "runout_is_advisory");
+            lv_xml_unregister_subject(nullptr, "runout_refill_message");
+            lv_xml_unregister_subject(nullptr, "runout_refilled");
+            lv_xml_unregister_subject(nullptr, "runout_manual_reload");
+            lv_xml_unregister_subject(nullptr, "runout_resume_text");
             lv_subject_deinit(&autofeed_capable_subject_);
             lv_subject_deinit(&resume_blocked_subject_);
             lv_subject_deinit(&advisory_subject_);
+            lv_subject_deinit(&refill_message_subject_);
+            lv_subject_deinit(&refilled_subject_);
+            lv_subject_deinit(&manual_reload_subject_);
+            lv_subject_deinit(&resume_text_subject_);
             subjects_initialized_ = false;
         });
     }

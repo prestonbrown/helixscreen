@@ -136,7 +136,9 @@ struct FilamentPanelOutcome {
  * - `filament_status` - Status message (e.g., "✓ Ready to load")
  * - `filament_material_selected` - Selected material ID (-1=none, 0-3)
  * - `filament_extrusion_allowed` - Boolean: 1=hot enough, 0=too cold
- * - `filament_safety_warning_visible` - Boolean: 1=show warning, 0=hide
+ * - `filament_safety_warning_visible` - Boolean: 1=too cold to purge, extrude or retract
+ * - `filament_change_needs_heat` - Boolean: 1=too cold to load or unload, and neither
+ *   heats the nozzle itself
  * - `filament_warning_temps` - Warning card temp text
  *
  * ## Key Features:
@@ -176,7 +178,7 @@ class FilamentPanel : public PanelBase {
      *
      * Registers: filament_temp_display, filament_status, filament_material_selected,
      *            filament_extrusion_allowed, filament_safety_warning_visible,
-     *            filament_warning_temps
+     *            filament_change_needs_heat, filament_warning_temps
      */
     void init_subjects() override;
 
@@ -384,6 +386,8 @@ class FilamentPanel : public PanelBase {
     lv_subject_t material_selected_subject_{};
     lv_subject_t extrusion_allowed_subject_{};
     lv_subject_t safety_warning_visible_subject_{};
+    lv_subject_t change_needs_heat_subject_{};
+    lv_subject_t manual_heat_text_subject_{}; ///< "Heat to X°C to purge or extrude"
     lv_subject_t warning_temps_subject_{};
     lv_subject_t
         safety_warning_text_subject_{}; ///< "Heat to at least X°C to load/unload" with dynamic temp
@@ -413,6 +417,7 @@ class FilamentPanel : public PanelBase {
     lv_subject_t unload_disabled_subject_{};  ///< 1 = Unload/Purge buttons disabled
     ObserverGuard ams_loaded_observer_;       ///< Re-eval gating on live load change
     ObserverGuard ams_current_slot_observer_; ///< Re-eval gating on active-slot change
+    ObserverGuard ams_slots_observer_;        ///< Re-eval gating on slot presence or material
     ObserverGuard print_active_observer_;     ///< Re-eval gating on print start/pause/end
     void update_filament_op_buttons(); ///< Recompute Load/Unload/Purge gating from live state
 
@@ -538,6 +543,7 @@ class FilamentPanel : public PanelBase {
     char status_buf_[64];
     char warning_temps_buf_[64];
     char safety_warning_text_buf_[128]; ///< "Heat to at least X°C for filament operations"
+    char manual_heat_text_buf_[128] = {};
     char material_nozzle_buf_[16];
     char material_bed_buf_[16];
 
@@ -715,6 +721,9 @@ class FilamentPanel : public PanelBase {
     /// Whether every slot a cold-nozzle op would preheat for names a material:
     /// the selected slot (Load/Unload) and the loaded lane (Purge/Extrude/Retract).
     bool has_known_op_material() const;
+    /// Load and Unload each heat the nozzle themselves (the filament system or the macro),
+    /// so a cold nozzle holds back neither.
+    bool filament_change_heats_itself() const;
 
     //
     // === Instance Handlers ===

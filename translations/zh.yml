@@ -1265,6 +1265,7 @@ translations:
   'Emergency stop failed: {}': '紧急停止失败: {}'
   Empty: 空
   Empty slots disable the associated functionality: 空槽位将禁用相关功能
+  'Empty: insert filament to load': '空：插入耗材以加载'
   Enable: 启用
   Enable Brush Wipe: '启用刷子擦拭'
   Enable Bypass: 启用旁路
@@ -1779,6 +1780,7 @@ translations:
   Heat the bed to {}°C: 将热床加热到 {}°C
   Heat the chamber too: 同时加热腔体
   Heat the extruder to at least {}°C before loading filament: 装载耗材前请将挤出机加热至至少 {}°C
+  Heat to %d°C to purge or extrude: '加热至%d°C以排料或挤出'
   Heat to at least %d°C for filament operations: 请加热至至少 %d°C 以进行耗材操作
   Heat {} above {}°C before resuming: '恢复前请将{}加热到{}°C以上'
   Heatbed Temperature: 热床温度
@@ -2184,6 +2186,7 @@ translations:
   Live Z-offset, with baby steps and Save: 实时 Z 偏移，支持微调与保存
   Live view from your webcam: 摄像头实时画面
   Load: 加载
+  Load & Resume: '加载并恢复'
   Load Cell: '称重传感器'
   Load Cells: '称重传感器'
   Load Extruder: '加载挤出机'
@@ -3150,6 +3153,7 @@ translations:
   Purging: 正在清料
   Purging nozzle: 正在清洗喷嘴
   Purging...: 正在清料...
+  Push new filament into {}, then tap Resume.: '将新耗材推入{}，然后点按恢复。'
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"
   QGL: QGL
   'QGL failed: {}': 'QGL 失败: {}'
@@ -4940,6 +4944,7 @@ translations:
   : '{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}的耗材已用完。将新耗材推入{1}，然后点按“加载并恢复”。'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
   : "{0} 在 {2:.0f} Hz 处的共振远强于 {1}。这说明是机械差异(同步轮顶丝、惰轮轴承、皮带走向),而不是张力。"
   '{:.0f} g left': '剩余 {:.0f} g'
@@ -4984,6 +4989,7 @@ translations:
   '{} free of {}': '可用 {} / 共 {}'
   '{} h': '{} 小时'
   '{} h of {} h': '{} / {} 小时'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}已有耗材。点按“加载并恢复”即可加载并继续打印。'
   '{} has no hotend': "{} 没有热端"
   '{} heater turned off': '{} 加热器已关闭'
   '{} is asking to connect to this printer.': '{} 请求连接到此打印机。'
