@@ -3,6 +3,7 @@
 #include "skew_ring_print.h"
 
 #include "core/text_io.h"
+#include "gcode_wait_line.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -24,6 +25,10 @@ constexpr float kNozzleToleranceMm = 0.05f;
 
 constexpr double kFilamentDiameterMm = 1.75;
 constexpr std::string_view kHeaderTag = "; helix-skew-ring ";
+/// Stands in the toolpath where the markings start.
+constexpr std::string_view kMarksLine = "; marks";
+/// Lift off the ring for a filament change, and the speeds of the way back.
+constexpr double kChangeLiftMm = 10.0;
 /// Room between the prime line and the ring's front tabs.
 constexpr double kPrimeClearMm = 3.0;
 /// prime_line_lines() draws this far in front of the bed's front edge.
@@ -73,16 +78,35 @@ std::optional<Move> parse_move(std::string_view line) {
     return m;
 }
 
+/// Change to @p tool's filament and wait until the nozzle is at the print's temperature again.
+void change_filament(const tuning::MachineSetup& m, int tool, const LineSink& out) {
+    out(fmt::format("T{}", tool)); // DISPLAY_NUMBERING_OK: gcode
+    out("G90");
+    out("M83");
+    out(fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET={}", m.heater, m.nozzle_temp));
+    out(heat_wait_line(m.heater, m.nozzle_temp));
+}
+
 /// Moves a toolpath onto the bed and holds its extrusion to the flow limit.
 class Placer {
   public:
     Placer(const PrintJob& job, bool primed)
         : cx_((job.bed.x_min + job.bed.x_max) / 2.0), cy_((job.bed.y_min + job.bed.y_max) / 2.0),
-          max_flow_(job.max_flow_mm3_s), drop_retract_(primed) {}
+          max_flow_(job.max_flow_mm3_s), drop_retract_(primed), machine_(job.machine),
+          marks_tool_(job.marks_tool) {}
 
     void line(std::string_view in, const LineSink& out) {
+        if (in == kMarksLine) {
+            if (marks_tool_) {
+                change_for_marks(*marks_tool_, out);
+            }
+            return;
+        }
         const auto parsed = parse_move(in);
         if (!parsed) {
+            if (in.substr(0, 3) == "M10") {
+                fan_.assign(in);
+            }
             out(in);
             return;
         }
@@ -142,10 +166,27 @@ class Placer {
     }
 
   private:
+    /// Lift, change, and come back to the same point: the macro may leave the nozzle, the
+    /// fan and the speed anywhere.
+    void change_for_marks(int tool, const LineSink& out) {
+        out(fmt::format("G1 Z{:.3f} F600", z_ + kChangeLiftMm));
+        change_filament(machine_, tool, out);
+        if (!fan_.empty()) {
+            out(fan_);
+        }
+        out(fmt::format("G1 Z{:.3f} F600", z_ + kChangeLiftMm));
+        out(fmt::format("G1 X{:.3f} Y{:.3f} F9000", x_ + cx_, y_ + cy_));
+        out(fmt::format("G1 Z{:.3f} F600", z_));
+        sent_feed_ = 0.0;
+    }
+
     double cx_;
     double cy_;
     double max_flow_;
     bool drop_retract_;
+    const tuning::MachineSetup& machine_;
+    std::optional<int> marks_tool_;
+    std::string fan_;
     // The toolpath's own position, centered on 0,0. Its first move is a travel,
     // so where it starts from is never measured.
     double x_ = 0.0;
@@ -183,6 +224,9 @@ void open_file(const ToolpathInfo& info, const PrintJob& job, bool primed, const
     }
     for (const auto& l : tuning::machine_ready_lines(m)) {
         out(l);
+    }
+    if (job.filament_tool) {
+        change_filament(m, *job.filament_tool, out);
     }
     out("G90");
     out("M83");

@@ -11,6 +11,7 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
+#include "filament_mapper.h"
 #include "json_fwd.h"
 #include "skew_ring_session.h"
 #include "skew_save_runner.h"
@@ -21,6 +22,7 @@
 #include <ctime>
 #include <functional>
 #include <lvgl.h>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -134,6 +136,19 @@ class SkewRingRunner {
     /// Shows Setup unless a print or the cooling after it is under way.
     void prepare_setup();
     void select_preset(int slot);
+
+    /// The lanes the ring can print from: loaded, reachable by a tool, and with known
+    /// temperatures. Empty without a filament system, while it is bypassed, and on a tool
+    /// changer, where the ring prints from the mounted head: the presets apply there.
+    [[nodiscard]] std::vector<helix::AvailableSlot> lanes() const;
+    /// The other lanes whose filament prints and bonds like the ring's.
+    [[nodiscard]] std::vector<helix::AvailableSlot> marks_lanes() const;
+    void select_lane(int slot);
+    /// The lane for the letters and dots; nullopt prints them with the ring's filament.
+    void select_marks_lane(std::optional<int> slot);
+    /// The ring's lane: the one picked, else the loaded one, else the first.
+    [[nodiscard]] std::optional<helix::AvailableSlot> lane() const;
+    [[nodiscard]] std::optional<helix::AvailableSlot> marks_lane() const;
     /// "Print the ring": asks first, then begin_print().
     void print_ring();
     /// Writes the print file, uploads it and starts it.
@@ -214,6 +229,9 @@ class SkewRingRunner {
 
     void publish();
     void publish_setup();
+    void publish_lanes();
+    /// What the ring prints in: the lane's material, else the preset's.
+    [[nodiscard]] std::string ring_material() const;
     void publish_measure();
     void publish_result();
     void publish_cooling();
@@ -222,6 +240,8 @@ class SkewRingRunner {
     PrinterState& state_;
     SkewRingStage stage_ = SkewRingStage::Setup;
     int preset_ = 0;
+    std::optional<int> lane_;
+    std::optional<int> marks_lane_;
     /// Measuring, with no ring picked yet.
     bool choosing_ = false;
     /// Cooling, with the printed ring not yet said to be good.
@@ -236,8 +256,8 @@ class SkewRingRunner {
     std::string error_text_;
     /// The sentence about the reading just typed, or about the side to redo.
     std::string message_text_;
-    /// The head the print was asked to use, for its start.
-    int print_tool_ = -1;
+    /// The tools the print file uses and the lane each one feeds from, for its start.
+    std::map<int, int> print_routing_;
     /// The ring and material of the print under way.
     int printing_ring_ = skew_ring::kRingSizesMm[0];
     std::string printing_material_;
@@ -252,6 +272,7 @@ class SkewRingRunner {
 
     ObserverGuard print_state_observer_;
     ObserverGuard bed_observer_;
+    ObserverGuard lanes_observer_;
     AsyncLifetimeGuard lifetime_;
     SkewSaveRunner save_;
 
@@ -269,6 +290,11 @@ class SkewRingRunner {
     helix::Subject stage_subject_{};
     helix::Subject refusal_{};
     helix::Subject preset_subject_{};
+    helix::Subject has_lanes_{};
+    helix::Subject has_marks_lanes_{};
+    helix::Subject has_marks_{};
+    helix::Subject lane_color_{};
+    helix::Subject marks_color_{};
     helix::Subject has_session_{};
     helix::Subject has_last_{};
     helix::Subject has_error_{};
@@ -286,6 +312,8 @@ class SkewRingRunner {
     helix::Subject primary_hidden_{};
     Text<160> refusal_text_;
     Text<64> ring_text_;
+    Text<96> lane_text_;
+    Text<96> marks_text_;
     Text<64> heat_badge_;
     Text<96> last_text_;
     Text<64> continue_text_;

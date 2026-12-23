@@ -56,6 +56,10 @@ struct PrintJob {
     /// The printer has [skew_correction]: its correction is cleared, because
     /// the ring has to show the printer as it is.
     bool clear_skew = false;
+    /// The tool (T<n>) whose filament prints the ring; nullopt prints what is loaded.
+    std::optional<int> filament_tool;
+    /// The tool for the letters, dots and pads; nullopt keeps the ring's filament.
+    std::optional<int> marks_tool;
 };
 
 /// The name the file is uploaded and printed under.

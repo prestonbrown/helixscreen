@@ -5,6 +5,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/modal_answer.h"
 #include "ams_backend_mock.h"
@@ -21,6 +22,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <tuple>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -252,6 +254,62 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: print, cool, measure", "[calibration][
     CHECK(runner->stage() == SkewRingStage::Cooling);
     runner->skip_cooling();
     CHECK(runner->stage() == SkewRingStage::Measuring);
+}
+
+TEST_CASE_METHOD(SkewFixture, "skew ring: prints from the lanes of a filament system",
+                 "[calibration][skew_ring]") {
+    CHECK(runner->lanes().empty());
+    CHECK_FALSE(runner->lane());
+
+    // PLA, silk PLA, ASA and an empty lane; the loaded one is the silk PLA, fed by tool 6.
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    auto* mmu = mock.get();
+    REQUIRE(mmu->start().success());
+    AmsState::instance().set_backend(std::move(mock));
+    for (const auto& [slot, material, nozzle, bed] :
+         {std::tuple{0, "PLA", 211, 61}, {1, "Silk PLA", 226, 57}, {2, "ASA", 250, 100}}) {
+        SlotInfo info = mmu->get_slot_info(slot);
+        info.material = material;
+        info.nozzle_temp_min = info.nozzle_temp_max = info.nozzle_temp_recommended = nozzle;
+        info.bed_temp = bed;
+        REQUIRE(helix::test::apply_edit(*mmu, slot, info).success());
+    }
+    mmu->force_slot_status(3, SlotStatus::EMPTY);
+    REQUIRE(mmu->set_tool_mapping(6, 1).success());
+    AmsState::instance().sync_from_backend();
+    drain();
+
+    const auto slots = [](const std::vector<AvailableSlot>& lanes) {
+        std::vector<int> out;
+        for (const auto& l : lanes) {
+            out.push_back(l.slot_index);
+        }
+        return out;
+    };
+    CHECK(slots(runner->lanes()) == std::vector<int>{0, 1, 2});
+
+    runner->select_lane(2);
+    CHECK(runner->marks_lanes().empty()); // nothing here bonds to ASA
+    runner->select_lane(1);
+    CHECK(slots(runner->marks_lanes()) == std::vector<int>{0});
+    CHECK_FALSE(runner->marks_lane());
+    runner->select_marks_lane(0);
+    REQUIRE(runner->marks_lane());
+
+    start_print();
+    const std::string& file = api->transfers_mock().path_uploads().front().content;
+    const auto ring = file.find("\nT6\n");
+    const auto marks = file.find("\nT0\n");
+    REQUIRE(ring != std::string::npos);
+    REQUIRE(marks != std::string::npos);
+    CHECK(ring < marks);
+    CHECK(file.find("TARGET=226") != std::string::npos);
+    CHECK(file.find("M190 S57") != std::string::npos);
+
+    job("printing", kFile);
+    job("complete", kFile);
+    REQUIRE(runner->current());
+    CHECK(runner->current()->material == "Silk PLA");
 }
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: a canceled or refused print says why",

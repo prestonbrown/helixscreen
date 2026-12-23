@@ -4,6 +4,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
+#include "ui_filament_slot_picker.h"
 #include "ui_nav.h"
 #include "ui_panel_print_status.h"
 
@@ -33,6 +34,44 @@ template <typename F> void with_runner(F&& fn) {
     }
 }
 
+/// The lane list for the ring's filament, or for its letters and dots.
+void pick_lane(lv_event_t* e, bool marks) {
+    auto* runner = get_skew_ring_runner();
+    if (!runner) {
+        return;
+    }
+    // Never destroyed: its destructor deletes LVGL objects, and a static's runs after
+    // lv_deinit() has freed them.
+    static FilamentSlotPicker* picker = new FilamentSlotPicker();
+    const auto now = marks ? runner->marks_lane() : runner->lane();
+    FilamentSlotPicker::Selection current;
+    if (now) {
+        current.slot_index = now->slot_index;
+        current.backend_index = now->backend_index;
+    }
+    FilamentSlotPicker::Options options;
+    options.highlight_trigger = false;
+    if (marks) {
+        options.extra_choice = lv_tr("Same as the ring");
+    }
+    options.cancel_choice = lv_tr("Cancel");
+    picker->show(
+        lv_screen_active(), lv_event_get_current_target_obj(e),
+        marks ? runner->marks_lanes() : runner->lanes(), current,
+        [marks](const FilamentSlotPicker::Selection& sel) {
+            with_runner([&](SkewRingRunner& r) {
+                if (!marks) {
+                    r.select_lane(sel.slot_index);
+                } else if (sel.is_extra) {
+                    r.select_marks_lane(std::nullopt);
+                } else {
+                    r.select_marks_lane(sel.slot_index);
+                }
+            });
+        },
+        options);
+}
+
 } // namespace
 
 SkewRingOverlay& get_skew_ring_overlay() {
@@ -46,6 +85,8 @@ void SkewRingOverlay::register_callbacks() {
              const int slot = event_user_int(e).value_or(0);
              with_runner([slot](SkewRingRunner& r) { r.select_preset(slot); });
          }},
+        {"on_skew_ring_lane", [](lv_event_t* e) { pick_lane(e, false); }},
+        {"on_skew_ring_marks", [](lv_event_t* e) { pick_lane(e, true); }},
         {"on_skew_ring_print",
          [](lv_event_t*) { with_runner([](SkewRingRunner& r) { r.print_ring(); }); }},
         {"on_skew_ring_have",

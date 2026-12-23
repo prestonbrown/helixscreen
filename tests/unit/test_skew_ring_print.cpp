@@ -172,6 +172,50 @@ TEST_CASE("the skew ring file opens and ends as this printer does", "[calibratio
     CHECK(index_of(out, "PRINT_END") > index_of(out, kRingStart));
 }
 
+TEST_CASE("the skew ring changes filament before the ring and at the markings",
+          "[calibration][skew_ring]") {
+    const std::string moves = "M106 S128\n"
+                              "G1 X1 Y2 Z6 F9000\n"
+                              "G1 X5 E0.1 F3000\n"
+                              "; marks\n"
+                              "G1 X7 E0.1\n";
+    auto job = job_on(0, 250, 0, 250);
+    job.machine.nozzle_temp = 215;
+
+    SECTION("nothing is changed unless asked") {
+        const auto out = assemble(moves, job);
+        CHECK(std::none_of(out.begin(), out.end(), [](const std::string& l) {
+            return (l[0] == 'T' && l.size() == 2) || l == "; marks";
+        }));
+    }
+    SECTION("the ring's filament is loaded hot, before the prime line") {
+        job.filament_tool = 3;
+        const auto out = assemble(moves, job);
+        const auto change = index_of(out, "T3");
+        REQUIRE(change > 0);
+        const auto hot = std::find_if(out.begin(), out.end(), [](const std::string& l) {
+            return l.rfind("TEMPERATURE_WAIT", 0) == 0;
+        });
+        CHECK(hot < out.begin() + change);
+        CHECK(std::none_of(out.begin(), out.begin() + change,
+                           [](const std::string& l) { return word(l, 'E').value_or(0) > 0; }));
+        CHECK(std::count(out.begin(), out.end(), "T3") == 1);
+    }
+    SECTION("the markings' filament, off the ring and back to the same point") {
+        job.marks_tool = 1;
+        const auto out = assemble(moves, job);
+        const auto change = index_of(out, "T1");
+        REQUIRE(change > 0);
+        CHECK(out[change - 1] == "G1 Z16.000 F600");
+        const auto fan = std::find(out.begin() + change, out.end(), "M106 S128");
+        REQUIRE(out.end() - fan > 4);
+        CHECK(fan[1] == "G1 Z16.000 F600");
+        CHECK(fan[2] == "G1 X130.000 Y127.000 F9000");
+        CHECK(fan[3] == "G1 Z6.000 F600");
+        CHECK(fan[4] == "G1 X132.000 E0.10000 F3000"); // at the file's own speed again
+    }
+}
+
 TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][skew_ring]") {
     std::vector<std::string> out;
     const auto sink = [&out](std::string_view l) { out.emplace_back(l); };
@@ -212,9 +256,15 @@ TEST_CASE("every shipped skew ring toolpath is whole, centered and the right siz
             std::optional<skew_ring::ToolpathInfo> info;
             double x = 0, y = 0, x_min = 1e9, x_max = -1e9, y_min = 1e9, y_max = -1e9;
             size_t foreign = 0;
+            size_t marks = 0;
+            double body_top = 0, marks_bottom = 1e9, z = 0;
             const auto read = skew_ring::lines_of_file(*path)([&](std::string_view view) {
                 if (!info) {
                     info = skew_ring::parse_toolpath_info(view);
+                    return;
+                }
+                if (view == "; marks") {
+                    ++marks;
                     return;
                 }
                 if (view.substr(0, 3) != "G1 ") {
@@ -224,7 +274,13 @@ TEST_CASE("every shipped skew ring toolpath is whole, centered and the right siz
                 const std::string line(view);
                 const auto nx = word(line, 'X');
                 const auto ny = word(line, 'Y');
+                z = word(line, 'Z').value_or(z);
                 if (word(line, 'E').value_or(0) > 0 && (nx || ny)) {
+                    if (marks == 0) {
+                        body_top = std::max(body_top, z);
+                    } else {
+                        marks_bottom = std::min(marks_bottom, z);
+                    }
                     for (const double px : {x, nx.value_or(x)}) {
                         x_min = std::min(x_min, px);
                         x_max = std::max(x_max, px);
@@ -240,6 +296,10 @@ TEST_CASE("every shipped skew ring toolpath is whole, centered and the right siz
             REQUIRE(read);
             REQUIRE(info);
             CHECK(foreign == 0);
+            CHECK(marks == 1);
+            // The body is 6 mm, to within half a layer; only the markings are above it.
+            CHECK(body_top == Approx(6.0).margin(info->layer_mm / 2));
+            CHECK(marks_bottom == Approx(body_top + info->layer_mm).margin(0.001));
             CHECK(info->ring_mm == ring);
             CHECK(info->nozzle_mm == Approx(nozzle));
             // Line centers sit half a line inside the model, tabs included.

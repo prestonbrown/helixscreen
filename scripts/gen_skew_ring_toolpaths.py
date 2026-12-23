@@ -30,6 +30,10 @@ NOZZLES = ("0.4", "0.6")
 # Across the flats the ring is SIZE; its stop tabs add 6 mm on each side.
 TABS_MM = 12.0
 FILAMENT_DIAMETER_MM = 1.75
+# The ring's body ends here (skew_ring.scad); the letters, dots and pads are above.
+BODY_MM = 6.0
+# The app changes filament at this line when the markings get their own color.
+MARKS_LINE = "; marks"
 # Extruded line centers sit inside the model's outline by about half a line.
 EXTENT_TOLERANCE_MM = 0.3
 CENTER_TOLERANCE_MM = 0.05
@@ -100,9 +104,16 @@ def toolpath(gcode):
     )
     if not block:
         fail("no executable block")
+    layer = float(setting(gcode, "layer_height"))
     moves = []
     relative_e = False
+    marked = False
     for raw in block.group(1).splitlines():
+        top = re.match(r";Z:([\d.]+)$", raw)
+        # A layer belongs to the body or the markings by its middle, as it was sliced.
+        if top and not marked and float(top.group(1)) - layer / 2 > BODY_MM:
+            marked = True
+            moves.append((MARKS_LINE, None))
         code = raw.split(";", 1)[0].strip()
         if not code:
             continue
@@ -120,6 +131,8 @@ def toolpath(gcode):
             relative_e = True
         elif command not in ("G90", "G21", "M73", "M140"):
             fail(f"unexpected command: {code}")
+    if not marked:
+        fail("no layer above the ring's body")
     return moves
 
 

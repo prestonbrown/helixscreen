@@ -57,9 +57,24 @@
           </ui_button>
         </lv_obj>
         <calibration_intro-settings>
+          <!-- With a filament system: the lane to print from, and one for the letters and dots. -->
+          <cal_lane_row name="skew_ring_lane"
+                        bind_label="skew_ring_lane_text" color_subject="skew_ring_lane_color"
+                        dot_subject="skew_ring_has_lanes" callback="on_skew_ring_lane">
+            <bind_flag_if_eq subject="skew_ring_has_lanes" flag="hidden" ref_value="0"/>
+          </cal_lane_row>
+          <cal_intro_section_label name="skew_ring_marks_label" text="Letters and dots">
+            <bind_flag_if_eq subject="skew_ring_has_marks_lanes" flag="hidden" ref_value="0"/>
+          </cal_intro_section_label>
+          <cal_lane_row name="skew_ring_marks"
+                        bind_label="skew_ring_marks_text" color_subject="skew_ring_marks_color"
+                        dot_subject="skew_ring_has_marks" callback="on_skew_ring_marks">
+            <bind_flag_if_eq subject="skew_ring_has_marks_lanes" flag="hidden" ref_value="0"/>
+          </cal_lane_row>
           <lv_obj name="skew_ring_presets_a"
                   width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
                   style_border_width="0" flex_flow="row" scrollable="false">
+            <bind_flag_if_eq subject="skew_ring_has_lanes" flag="hidden" ref_value="1"/>
             <cal_intro_chip name="skew_ring_preset_0"
                             bind_label="preset_material_0_name" no_detail="true" choice="skew_ring_preset" value="0"
                             index="0" callback="on_skew_ring_preset"/>
@@ -70,6 +85,7 @@
           <lv_obj name="skew_ring_presets_b"
                   width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
                   style_border_width="0" flex_flow="row" scrollable="false">
+            <bind_flag_if_eq subject="skew_ring_has_lanes" flag="hidden" ref_value="1"/>
             <cal_intro_chip name="skew_ring_preset_2"
                             bind_label="preset_material_2_name" no_detail="true" choice="skew_ring_preset" value="2"
                             index="2" callback="on_skew_ring_preset"/>
