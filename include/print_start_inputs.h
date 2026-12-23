@@ -68,9 +68,9 @@ struct FileStartFacts {
 };
 
 /// @p file's plate against the one set for this printer, with what the live
-/// printer adds: its bed limit, its macros, and whether the plugin edits files.
-/// @p scan is the plugin's whole-file read of the bed lines, and @p can_edit
-/// says this start can carry edits; without either the answer only warns.
+/// printer adds: its bed limit and its macros. @p scan is the plugin's
+/// whole-file read of the bed lines, and @p can_edit says the plugin can edit
+/// the file for this start; without either the answer only warns.
 /// @p remap: the start's tool remap, which a rewriting backend puts in the file.
 [[nodiscard]] build_plate::Check
 current_plate_check(const build_plate::FilePlate& file, const std::set<int>& tools_used,

@@ -10,7 +10,6 @@
 #include "filament_chip_model.h"
 #include "filament_mapping_plan.h"
 #include "file_analysis.h"
-#include "gcode_edit_list.h"
 #include "gcode_parser.h"
 #include "gcode_preview_cache.h"
 #include "i_moonraker_api.h"
@@ -251,9 +250,7 @@ build_plate::Check current_plate_check(const build_plate::FilePlate& file,
     in.file = file;
     in.tools_used = tools_used;
     in.scan = scan;
-    in.can_rewrite = can_edit && get_printer_state().plugin_status_state().plugin_feature(
-                                     gcode::kServerEditsFeature, gcode::kServerEditsMinVersion) ==
-                                     PluginFeatureState::Ready;
+    in.can_rewrite = can_edit;
     const AmsBackend* backend = AmsState::instance().get_backend();
     in.remap_rewrites_file =
         !remap.empty() && backend != nullptr &&
