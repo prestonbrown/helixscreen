@@ -383,6 +383,7 @@ TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacte
               "stream_url = http://cam:CamPass9@192.168.1.41/stream\n"
               "[notifier print_done]\n"
               "url = tgram://123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/987654321\n"
+              "Cached: A://.cache/helix_thumbs/1.bin\n"
               "events = complete\n"
               "[notifier failed]\n"
               "url = discord://4174216298/JHMHI8qBe7bk2ZwO5U711o3dV_js\n"
@@ -422,6 +423,7 @@ TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacte
     CHECK(log.find("\npassword = [REDACTED]\n") != std::string::npos);
     // A notifier URL keeps its scheme, so the line still names the service.
     CHECK(log.find("\nurl = tgram://[REDACTED]\n") != std::string::npos);
+    CHECK(log.find("A://.cache/helix_thumbs/1.bin") != std::string::npos);
     CHECK(log.find("\nurl = discord://[REDACTED]\n") != std::string::npos);
     CHECK(log.find("\nurl = mailto://[REDACTED]\n") != std::string::npos);
     CHECK(log.find("\nurl = pover://[REDACTED]\n") != std::string::npos);
