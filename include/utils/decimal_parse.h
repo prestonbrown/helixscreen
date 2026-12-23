@@ -52,7 +52,8 @@ inline DecimalParseResult parse_decimal(const char* first, const char* last, flo
     // Digits gather in an integer and are scaled once, by a division. Double multiplies on
     // one core of a K1C make those on the other, where Klipper times its steps, return
     // wrong results (prestonbrown/helixscreen#2366), and a preview reads several numbers a
-    // line.
+    // line. The integer becomes a double without a multiply only under the MIPS build's
+    // -mfp64 (mk/cross.mk).
     constexpr double kPow10[] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
                                  1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
                                  1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22}; // all exact
