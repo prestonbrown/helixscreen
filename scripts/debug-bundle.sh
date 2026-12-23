@@ -14,6 +14,7 @@
 #   ./scripts/debug-bundle.sh --list --until 2026-02-26           # Until date
 #   ./scripts/debug-bundle.sh --list --match "0.13.8"             # Match version/model/platform
 #   ./scripts/debug-bundle.sh --list --match "pi" --limit 10      # Combined filters
+#   ./scripts/debug-bundle.sh --codes                             # Every share code, one per line
 #
 # Auth: Set HELIX_ADMIN_KEY env var, or create .env.telemetry with HELIX_TELEMETRY_ADMIN_KEY=...
 
@@ -41,6 +42,7 @@ fi
 usage() {
     echo "Usage: $(basename "$0") <share_code> [--raw|--save|--summary]"
     echo "       $(basename "$0") --list [--since DATE] [--until DATE] [--match PATTERN] [--limit N]"
+    echo "       $(basename "$0") --codes"
     echo ""
     echo "Options:"
     echo "  --raw       Output raw JSON (for piping to jq, etc.)"
@@ -63,6 +65,22 @@ usage() {
     echo "  $(basename "$0") --list --match pi --limit 10"
     exit 1
 }
+
+# --- Every share code ---
+# Unfiltered pages follow the server's cursor to the end; --list reads one page.
+if [[ "${1:-}" == "--codes" ]]; then
+    CURSOR=""
+    while :; do
+        PAGE=$(curl -sf -G \
+            -H "X-Admin-Key: $HELIX_ADMIN_KEY" \
+            --data-urlencode "limit=100" \
+            ${CURSOR:+--data-urlencode "cursor=$CURSOR"} \
+            "$CRASH_URL") || { echo "Error: listing failed" >&2; exit 1; }
+        jq -r '.bundles[].share_code' <<<"$PAGE"
+        CURSOR=$(jq -r '.cursor // empty' <<<"$PAGE")
+        [[ -n "$CURSOR" ]] || exit 0
+    done
+fi
 
 # --- List mode ---
 if [[ "${1:-}" == "--list" ]]; then
@@ -141,6 +159,8 @@ for b in bundles:
     if len(printer) > 16:
         printer = printer[:15] + '…'
     line = fmt.format(code, size_str, uploaded, version, printer, platform)
+    if b.get('scrub'):
+        line += '  [scrub ' + b['scrub'] + ']'
     note = meta.get('user_note', '') or ''
     if note:
         note_preview = note[:60] + ('…' if len(note) > 60 else '')

@@ -529,6 +529,8 @@
   <translation tag="Are you sure? This will power off or restart this device." ko="계속할까요? 이 기기의 전원이 꺼지거나 재시작됩니다."/>
   <translation tag="Arrows" ko="방향키"/>
   <translation tag="Arrows + Home" ko="방향키 + 홈"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." ko="파일의 베드 온도는 첫 레이어 {0}, 이후 {1}입니다."/>
+  <translation tag="As sliced, the bed is {0}." ko="파일의 베드 온도는 {0}입니다."/>
   <translation tag="Ask before switching to another tool" ko="다른 툴로 전환하기 전에 확인"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" ko="고급 패널에서 종료 또는 재부팅하기 전에 확인"/>
   <translation tag="Ask before turning off the stepper motors" ko="스테퍼 모터를 끄기 전에 확인"/>
@@ -665,6 +667,7 @@
   <translation tag="Bed mesh profile not found" ko="베드 메시 프로필을 찾을 수 없음"/>
   <translation tag="Bed mesh..." ko="베드 메시..."/>
   <translation tag="Bed needs manual leveling" ko="수동 베드 레벨링 필요"/>
+  <translation tag="Bed plate" ko="빌드 플레이트"/>
   <translation tag="Bed screws" ko="베드 나사"/>
   <translation tag="Bed size unknown" ko="베드 크기를 알 수 없음"/>
   <translation tag="Bed target set to {}" ko="베드 목표 온도가 {}(으)로 설정됨"/>
@@ -923,6 +926,7 @@
   <translation tag="Can&apos;t restart Klipper while a print is running." ko="출력이 진행 중일 때는 Klipper를 재시작할 수 없습니다."/>
   <translation tag="Can&apos;t save: the value is set in another file" ko="저장할 수 없습니다: 다른 파일에 값이 설정되어 있습니다"/>
   <translation tag="Can&apos;t talk to stepper driver {1}" ko="스테퍼 드라이버 {1}과(와) 통신할 수 없습니다"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" ko="{}의 대상 툴을 알 수 없어 실행하지 않았습니다"/>
   <translation tag="Cancel" ko="취소"/>
   <translation tag="Cancel Escalation" ko="비상 정지 전환 취소"/>
   <translation tag="Cancel Print" ko="출력 취소"/>
@@ -1121,7 +1125,6 @@
   <translation tag="Choose display language" ko="표시 언어 선택"/>
   <translation tag="Choose head" ko="헤드 선택"/>
   <translation tag="Choose how frames are captured during printing" ko="출력 중 프레임 캡처 방식 선택"/>
-  <translation tag="Choose rendering mode for G-code visualization" ko="G-code 시각화 렌더링 모드 선택"/>
   <translation tag="Choose rendering mode for bed mesh visualization" ko="베드 메시 시각화 렌더링 모드 선택"/>
   <translation tag="Choose sound style" ko="사운드 스타일 선택"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." ko="프린터와 일치하는 모델을 선택하세요. HelixScreen이 사용할 출력 매크로, 팬 역할 및 보정 동작이 설정됩니다."/>
@@ -1759,6 +1762,7 @@
   <translation tag="Emergency stop pressed" ko="비상 정지 눌림"/>
   <translation tag="Empty" ko="비어 있음"/>
   <translation tag="Empty slots disable the associated functionality" ko="빈 슬롯은 해당 기능을 비활성화합니다"/>
+  <translation tag="Empty: insert filament to load" ko="비어 있음: 로드하려면 필라멘트를 넣으세요"/>
   <translation tag="Enable" ko="활성화"/>
   <translation tag="Enable Brush Wipe" ko="브러시 닦기 활성화"/>
   <translation tag="Enable Bypass" ko="바이패스 활성화"/>
@@ -1803,6 +1807,8 @@
   <translation tag="Endless Spool is turned off on this MMU" ko="이 MMU에서는 무한 스풀이 꺼져 있습니다"/>
   <translation tag="Endless Spool state unknown" ko="무한 스풀 상태 알 수 없음"/>
   <translation tag="Endstop {1} is stuck triggered" ko="엔드스톱 {1}이(가) 트리거된 상태로 고정되었습니다"/>
+  <translation tag="Engineering" ko="엔지니어링"/>
+  <translation tag="Engineering Plate" ko="엔지니어링 플레이트"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" ko="Happy Hare 또는 AFC가 설치 및 구성되어 있는지 확인하세요"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" ko="제한 없음을 원하면 0을 입력하고, 그렇지 않으면 최소 {} mm³/s 이상 입력하세요"/>
   <translation tag="Enter API Key" ko="API 키 입력"/>
@@ -2162,6 +2168,7 @@
   <translation tag="Filament is loaded at the toolhead. Unload it first, so it does not soften in the extruder while the bed heats." ko="툴헤드에 필라멘트가 로드되어 있습니다. 베드가 가열되는 동안 익스트루더 내부에서 녹아 늘어붙지 않도록 먼저 언로드하세요."/>
   <translation tag="Filament is still at the empty head&apos;s feeder" ko="비어 있는 헤드의 피더에 필라멘트가 남아 있습니다"/>
   <translation tag="Filament is still at the nozzle after unloading. The cut or retract may not have completed. Clear the toolhead before loading another spool." ko="언로드 후에도 노즐에 필라멘트가 남아 있습니다. 절단이나 리트랙트가 완료되지 않았을 수 있습니다. 다른 스풀을 로드하기 전에 툴헤드를 비우세요."/>
+  <translation tag="Filament is still in {}. Pull it out by hand." ko="{}에 필라멘트가 아직 남아 있습니다. 손으로 당겨 빼내세요."/>
   <translation tag="Filament is still loaded. Unload it before enabling bypass." ko="필라멘트가 여전히 로드되어 있습니다. 바이패스를 활성화하기 전에 언로드하세요."/>
   <translation tag="Filament is still present after the cut — the blade may be dull or misaligned" ko="절단 후에도 필라멘트가 남아 있습니다 — 커터 날이 무뎌졌거나 정렬이 어긋났을 수 있습니다"/>
   <translation tag="Filament is tangled" ko="필라멘트가 엉켰습니다"/>
@@ -2296,6 +2303,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" ko="최초 Z 원점 복귀용: 헤드에 장착한 툴을 지정하세요"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ko="ABS 또는 ASA처럼 따뜻한 챔버 환경이 필요한 재질용"/>
   <translation tag="For prices that do not come from Spoolman" ko="Spoolman에서 가져오지 않은 가격 정보용"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." ko="{0}: 첫 레이어 {1}, 이후 {2}."/>
+  <translation tag="For {0}, it is {1}." ko="{0}: {1}."/>
   <translation tag="For: {}" ko="대상: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ko="MMU 팬을 강제로 끄거나 켜거나, 팬 제어 설정을 따릅니다"/>
   <translation tag="Force/weight sensors" ko="하중/무게 센서"/>
@@ -2457,6 +2466,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." ko="노즐을 필라멘트 출력 온도로 가열하고 도달할 때까지 기다린 후 다시 시도하세요."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." ko="노즐을 출력 온도로 가열한 후 재개하세요."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." ko="노즐을 가열하고 툴헤드에서 필라멘트를 손으로 당겨 빼낸 뒤 커터 날을 점검하고 다시 시도하세요."/>
+  <translation tag="Heat to %s to purge or extrude" ko="퍼지·압출하려면 %s까지 가열"/>
   <translation tag="Heat to at least %s for filament operations" ko="필라멘트 작업을 위해 최소 %s 이상으로 가열하세요"/>
   <translation tag="Heat {} above {} before resuming" ko="재개하기 전에 {0} 온도를 {1} 이상으로 가열하세요"/>
   <translation tag="Heatbed Temperature" ko="히팅 베드 온도"/>
@@ -2521,6 +2531,7 @@
   <translation tag="HelixScreen Crashed" ko="HelixScreen 충돌 발생"/>
   <translation tag="HelixScreen Macros" ko="HelixScreen 매크로"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." ko="HelixScreen이 printer.cfg에 [include helix-plr/*.cfg]를 추가하여 재개 시 출력 시작 당시의 메시를 다시 불러옵니다. printer.cfg 옆에 백업이 보관되며 적용하려면 Klipper를 재시작해야 합니다."/>
+  <translation tag="HelixScreen can&apos;t change this file." ko="HelixScreen에서 이 파일을 변경할 수 없습니다."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ko="HelixScreen에서 이 프린터의 Klipper를 재시작할 수 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ko="HelixScreen에서 이 프린터의 Moonraker를 재시작할 수 없습니다. 프린터 전원을 껐다가 다시 켜세요."/>
   <translation tag="HelixScreen is detecting your display orientation" ko="HelixScreen이 디스플레이 방향을 감지하고 있습니다"/>
@@ -2639,6 +2650,7 @@
   <translation tag="How many labels to print" ko="인쇄할 라벨 매수"/>
   <translation tag="How much a load pushes through the nozzle" ko="로드 시 노즐을 통해 밀어낼 압출량"/>
   <translation tag="How progress bars are drawn" ko="진행률 표시줄 스타일"/>
+  <translation tag="How the G-code preview is drawn. K1 printers show the thumbnail during a print." ko="G-code 미리보기를 그리는 방식입니다. K1 프린터는 출력 중 썸네일을 표시합니다."/>
   <translation tag="How the Jog tab arranges its buttons" ko="조그(Jog) 탭 버튼 배열 방식"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." ko="Klipper 구성에 선언된 프린터 축 구동 방식입니다. HelixScreen이 원점 복귀 작동 방식과 적용할 벨트 및 모션 도구를 결정하는 데 사용됩니다."/>
   <translation tag="How the toolhead icon appears" ko="툴헤드 아이콘 표시 스타일"/>
@@ -2745,6 +2757,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" ko="야간 자동 설치는 프린터가 유휴 상태일 때 오전 3시에 화면을 재시작합니다"/>
   <translation tag="Install plugin" ko="플러그인 설치"/>
   <translation tag="Install script not found. Use the remote install command instead." ko="설치 스크립트를 찾을 수 없습니다. 대신 원격 설치 명령을 사용하세요."/>
+  <translation tag="Install the HelixPrint plugin to change it here." ko="여기서 변경하려면 HelixPrint 플러그인을 설치하세요."/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" ko="빠른 G-code 수정을 활성화하려면 HelixPrint 플러그인을 설치하세요. 프린터에서 SSH로 다음 명령을 실행하세요:"/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." ko="해당 플러그인을 설치하거나 섹션 이름을 변경 또는 제거한 후 Klipper를 재시작하세요."/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." ko="플러그인을 설치하거나 중복되거나 알 수 없는 섹션을 제거한 후 Klipper를 재시작하세요."/>
@@ -3063,6 +3076,7 @@
   <translation tag="Live now, until Klipper restarts" ko="현재 즉시 적용됨 (Klipper 재시작 전까지 유지)"/>
   <translation tag="Live view from your webcam" ko="웹캠 실시간 화면"/>
   <translation tag="Load" ko="로드"/>
+  <translation tag="Load &amp; Resume" ko="로드 후 재개"/>
   <translation tag="Load Cell" ko="로드셀"/>
   <translation tag="Load Cells" ko="로드셀"/>
   <translation tag="Load Extruder" ko="익스트루더 로드"/>
@@ -3418,6 +3432,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." ko="손으로 프린트헤드를 중앙으로, 베드를 맨 아래로 이동하세요."/>
   <translation tag="Move the toolhead end to end by hand to spread it." ko="손으로 툴헤드를 끝에서 끝까지 왕복 이동시켜 도포하세요."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." ko="툴헤드 이동, 축 원점 복귀, 베드 수평 보정 및 온도, 팬, 기타 모션 설정을 미세 조정합니다."/>
+  <translation tag="Move this tag?" ko="이 태그를 옮길까요?"/>
   <translation tag="Move would go past the printer&apos;s limits" ko="이동 위치가 프린터의 작동 한계를 벗어납니다"/>
   <translation tag="Moved" ko="이동량"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." ko="각 축의 진동 주파수를 측정하기 위해 프린트헤드를 이동합니다. 약 2~3분 정도 소요되며 소음이 발생하지만 정상적인 현상입니다."/>
@@ -4374,6 +4389,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." ko="손으로 필라멘트를 툴헤드 안으로 밀어 넣은 후 재개를 누르세요."/>
   <translation tag="Push it in by hand and extrude until it comes out" ko="손으로 밀어 넣고 나올 때까지 압출하세요"/>
   <translation tag="Push it in by hand and load until plastic comes out" ko="손으로 밀어 넣고 플라스틱이 나올 때까지 로드하세요"/>
+  <translation tag="Push new filament into {}, then tap Resume." ko="{}에 새 필라멘트를 넣은 후 재개를 누르세요."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." ko="클리닝 필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣은 후 압출을 누르세요."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ko="필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ko="익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요."/>
@@ -5060,7 +5076,6 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ko="화면 밝기와 절전 전환 시간을 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."/>
   <translation tag="Set local timezone for time display" ko="시간 표시용 현지 시간대 설정"/>
   <translation tag="Set logging verbosity for troubleshooting" ko="문제 해결을 위한 로그 상세 수준 설정"/>
-  <translation tag="Set material" ko="재질 설정"/>
   <translation tag="Set max_accel to your highest." ko="max_accel 값을 최댓값으로 설정하세요."/>
   <translation tag="Set temperature between {} and {}" ko="{}에서 {} 사이의 온도를 설정하세요"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" ko="전동 텐셔너로 X 및 Y 벨트 장력 조절"/>
@@ -5169,6 +5184,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." ko="올바른 노즐 크기와 U1 프로필로 파일을 다시 슬라이싱하세요."/>
   <translation tag="Slice the file in millimeters." ko="밀리미터(mm) 단위로 파일을 다시 슬라이싱하세요."/>
   <translation tag="Sliced colors" ko="슬라이싱된 색상"/>
+  <translation tag="Sliced for Another Plate" ko="다른 플레이트용 파일"/>
   <translation tag="Sliced for a Different Setup" ko="다른 하드웨어 구성용으로 슬라이싱됨"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ko="T{}의 고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다."/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." ko="고유량(High Flow) 노즐용으로 슬라이싱되었으나 프린터에는 표준 노즐이 장착되어 있습니다."/>
@@ -5176,6 +5192,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." ko="표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ko="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ko="{:g} mm 노즐용으로 슬라이싱되었으나 프린터는 {:g} mm입니다."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." ko="{0}용 파일입니다. 프린터: {1}."/>
   <translation tag="Sliced for {}, not {}." ko="{1}이(가) 아닌 {0}용으로 슬라이싱되었습니다."/>
   <translation tag="Slicer" ko="슬라이서"/>
   <translation tag="Slide the paper back and forth." ko="종이를 앞뒤로 움직이세요."/>
@@ -5191,6 +5208,11 @@
   <translation tag="Slots" ko="슬롯"/>
   <translation tag="Slow pull" ko="천천히 당기기"/>
   <translation tag="Small labels help keep controls calm and focused." ko="간결한 레이블을 사용하면 화면 구성이 깔끔하고 집중하기 쉬워집니다."/>
+  <translation tag="Smooth Cool" ko="매끄러운 쿨"/>
+  <translation tag="Smooth Cool Plate" ko="매끄러운 쿨 플레이트"/>
+  <translation tag="Smooth PEI" ko="매끄러운 PEI"/>
+  <translation tag="Smooth PEI Plate" ko="매끄러운 PEI 플레이트"/>
+  <translation tag="Smooth PEI Plate (High Temp)" ko="매끄러운 PEI 플레이트 (고온)"/>
   <translation tag="Snapmaker SnapSwap" ko="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ko="Snapmaker U1"/>
   <translation tag="Snapshot only" ko="스냅샷만 저장"/>
@@ -5363,6 +5385,7 @@
   <translation tag="Stepper driver {} overheated and shut down" ko="스테퍼 드라이버 {}이(가) 과열되어 셧다운되었습니다"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." ko="프린터의 레인 기록을 아직 읽고 있습니다. 잠시 후 다시 시도하세요."/>
   <translation tag="Still reading the printer&apos;s lane records" ko="프린터의 레인 기록을 읽는 중입니다"/>
+  <translation tag="Still reading this file. Try again in a moment." ko="파일을 읽는 중입니다. 잠시 후 다시 시도하세요."/>
   <translation tag="Still running; no reply after {} min" ko="여전히 실행 중입니다. {}분 경과 후에도 응답이 없습니다"/>
   <translation tag="Still saving this spool…" ko="이 스풀을 저장하는 중…"/>
   <translation tag="Still working... taking longer than usual" ko="작업 진행 중... 평소보다 시간이 더 걸리고 있습니다"/>
@@ -5410,6 +5433,8 @@
   <translation tag="Success Rate" ko="성공률"/>
   <translation tag="Success!" ko="성공!"/>
   <translation tag="Summary" ko="요약"/>
+  <translation tag="SuperTack" ko="SuperTack"/>
+  <translation tag="SuperTack Plate" ko="SuperTack 플레이트"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" ko="Suppress periodic &apos;T:.../B:...&apos; status lines"/>
   <translation tag="Suppress periodic temperature status lines" ko="주기적인 온도 상태 메시지 숨기기"/>
   <translation tag="Suppress raw debug output from printer firmware modules" ko="프린터 펌웨어 모듈의 원시 디버그 출력 숨기기"/>
@@ -5562,6 +5587,10 @@
   <translation tag="Testing, servo, and motor operations" ko="테스트, 서보 및 모터 작업"/>
   <translation tag="Text Clock" ko="텍스트 시계"/>
   <translation tag="Text and button size. Applies after restart." ko="텍스트와 버튼 크기입니다. 재시작 후 적용됩니다."/>
+  <translation tag="Textured Cool" ko="텍스처 쿨"/>
+  <translation tag="Textured Cool Plate" ko="텍스처 쿨 플레이트"/>
+  <translation tag="Textured PEI" ko="텍스처 PEI"/>
+  <translation tag="Textured PEI Plate" ko="텍스처 PEI 플레이트"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ko="감사합니다! 익명 사용 데이터는 HelixScreen 개선에 도움이 됩니다."/>
   <translation tag="That file command cannot run here." ko="여기에서는 해당 파일 명령을 실행할 수 없습니다."/>
   <translation tag="That lane is not known" ko="알 수 없는 레인입니다"/>
@@ -5631,6 +5660,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." ko="베드 메시 프로필 &apos;{1}&apos;이(가) 이 프린터에 저장된 적이 없습니다."/>
   <translation tag="The bed no longer matches the saved mesh" ko="베드 상태가 저장된 메시와 더 이상 일치하지 않습니다"/>
   <translation tag="The bed temperature asked for is outside the allowed range." ko="요청한 베드 온도가 허용 범위를 벗어났습니다."/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." ko="베드 온도를 변경할 수 없어 아무것도 시작하지 않았습니다."/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." ko="베드 온도 측정값이 허용 범위를 벗어났습니다: 센서가 헐거워졌거나 손상되었습니다."/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." ko="베드 가열이 꺼집니다. 베드에서 스풀을 내렸음을 확인할 때까지 스풀 배치 상태가 유지됩니다."/>
   <translation tag="The bed was reported dirty, so this print cannot resume." ko="베드가 오염된 상태로 보고되어 이 출력을 재개할 수 없습니다."/>
@@ -6018,7 +6048,9 @@
   <translation tag="The step didn&apos;t finish" ko="단계가 완료되지 않았습니다"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ko="서브넷 마스크가 올바르지 않습니다. 255.255.255.0 또는 24 형식으로 입력하세요."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." ko="{}의 태그는 Spoolman 스풀 #{}의 것입니다. 스풀 #{}(으)로 옮길까요? 옮기지 않으면 다음에 태그를 읽을 때 이전 스풀로 돌아갑니다."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" ko="{}의 태그는 스풀 #{}의 것입니다. 스풀 #{}(으)로 옮길까요?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." ko="이 프린터에서는 태그 리더가 프레셔 어드밴스를 설정하므로 스풀에 저장한 값은 사용되지 않습니다."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" ko="태그를 옮기지 못했습니다: 스풀 또는 태그가 변경되었습니다"/>
   <translation tag="The tag was not remembered: the spool changed" ko="태그를 저장하지 못했습니다: 스풀이 변경되었습니다"/>
   <translation tag="The temperature was changed elsewhere." ko="다른 곳에서 온도가 변경되었습니다."/>
   <translation tag="The tensioners pull each belt to its target" ko="텐셔너가 각 벨트를 목표 장력까지 당깁니다"/>
@@ -6626,6 +6658,8 @@
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
   <translation tag="Use the default" ko="기본값 사용"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ko="프린터 자체 화면에 설정된 홈 레이아웃 사용"/>
+  <translation tag="Use {0}" ko="{0} 사용"/>
+  <translation tag="Use {0} / {1}" ko="{0} / {1} 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>
   <translation tag="Use {}" ko="{} 사용"/>
   <translation tag="Used when a material has no entry" ko="재질 항목이 없을 때 사용됨"/>
@@ -6725,6 +6759,7 @@
   <translation tag="Warn if a door is open" ko="도어가 열려 있을 때 경고 표시"/>
   <translation tag="Warning" ko="경고"/>
   <translation tag="Warnings &amp; errors" ko="경고 및 오류"/>
+  <translation tag="Warns if a file is for another plate" ko="다른 플레이트용으로 슬라이싱된 파일을 경고합니다"/>
   <translation tag="Watch" ko="관찰"/>
   <translation tag="Watch and control this screen from a browser" ko="브라우저에서 이 화면 보기 및 제어"/>
   <translation tag="Watch on Your Phone" ko="휴대폰에서 보기"/>
@@ -7166,11 +7201,15 @@
   <translation tag="you have" ko="현재 보유량:"/>
   <translation tag="you: first {} min" ko="사용자 조작: 처음 {}분"/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" ko="{0:.0f}~{1:.0f} mm/s: {2}배 진동 주파수가 {3:.0f} Hz 공진과 겹칩니다"/>
+  <translation tag="{0} Is On" ko="{0} 장착됨"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." ko="{0}이(가) 열려 있습니다. {1}은(는) 따뜻하게 밀폐된 챔버에서 가장 잘 출력되며, 도어가 열려 있으면 챔버가 식어 수축 변형이나 레이어 갈라짐이 발생할 수 있습니다. 닫고 시작하거나 그래도 진행하세요."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" ko="현재 {0}이(가) 장착되어 있습니다. 단일 공유 프로브를 사용하는 경우 {1}(으)로 보정해야 합니다. {0}(으)로 계속 진행할까요?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." ko="{0}이(가) 열려 있습니다. {1}은(는) 따뜻하게 밀폐된 챔버에서 가장 잘 출력되며, 도어가 열려 있으면 챔버가 식어 수축 변형이나 레이어 갈라짐이 발생할 수 있습니다. 닫고 시작하거나 그래도 진행하세요."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." ko="{0}의 필라멘트가 떨어졌습니다. {1}에 새 필라멘트를 넣은 후 &apos;로드 후 재개&apos;를 누르세요."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" ko="{0} 모터, 보정 켜짐: {1:.0f} mm/s ({3} 중 {2})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" ko="{0} 모터: {1:.0f} mm/s ({3} 중 {2})"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." ko="{0}: 첫 레이어 {1}, 이후 {2} 필요."/>
+  <translation tag="{0} needs {1}." ko="{0}: {1} 필요."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." ko="{2:.0f} Hz에서 {0}의 공진이 {1}보다 훨씬 큽니다. 이는 장력이 아니라 기구부 상태 차이(풀리 고정 나사, 아이들러 베어링, 벨트 정렬 등)가 원인입니다."/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" ko="{1:.0f} mm/s에서 {0}배 진동: 보정 전 {2:.0f}, 보정 후 {3:.0f} ({4}% 감소)"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" ko="{1:.0f} mm/s에서 {0}배 진동: 보정 전 {2:.0f}, 보정 후 {3:.0f} ({4}% 증가)"/>
@@ -7264,6 +7303,7 @@
   <translation tag="{} h of {} h" ko="{1}시간 중 {0}시간"/>
   <translation tag="{} h {} min" ko="{}시간 {}분"/>
   <translation tag="{} hand feed did not finish" ko="{} 수동 공급이 완료되지 않았습니다"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." ko="{}에 필라멘트가 다시 있습니다. &apos;로드 후 재개&apos;를 누르면 로드하고 출력을 계속합니다."/>
   <translation tag="{} has no filament" ko="{}에 필라멘트가 없습니다"/>
   <translation tag="{} has no filament type set" ko="{}에 필라멘트 종류가 설정되지 않았습니다"/>
   <translation tag="{} has no hotend" ko="{}에 핫엔드가 없습니다"/>

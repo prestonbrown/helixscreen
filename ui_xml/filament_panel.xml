@@ -58,9 +58,10 @@
   <!-- Filament Management Panel -->
   <!-- Cards in the Controls panel's style. Landscape: two columns, left (the
        Temperature card, the graph, the Multi-Filament card) and right
-       (Material, then Operations, which holds the tool chooser where several
-       heads dock). Portrait: one column - Temperature, Material, graph,
-       Operations, and the multi-filament strip. The shared subtrees live in
+       (Material, then Operations). Portrait: one column - Temperature,
+       Material, graph, Operations, and the multi-filament strip. With several
+       heads both start with the head strip (filament_head_strip.xml), which
+       aims every card below it. The shared subtrees live in
        ui_xml/components/filament_*.xml and heater_rows.xml and are
        instantiated by both branches so their markup exists exactly once.
        ui_is_portrait is reactive, so a rotation rebuilds this <if> in place -
@@ -88,6 +89,7 @@
         <lv_obj name="portrait_column"
                 width="100%" height="100%" style_pad_all="0" scrollable="false" flex_flow="column"
                 style_flex_main_place="start" style_flex_cross_place="center" style_pad_gap="#space_xs">
+          <filament_head_strip/>
           <filament_temp_card/>
           <filament_material_group/>
 
@@ -125,43 +127,48 @@
         <!-- ================================================================== -->
         <!-- LANDSCAPE: two columns                                            -->
         <!-- ================================================================== -->
-        <lv_obj name="content_row"
-                width="100%" height="100%" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_cross_place="start" style_pad_gap="#space_md">
-          <lv_obj name="left_column"
-                  width="40%" height="100%" style_pad_all="0" scrollable="false" flex_flow="column"
-                  style_flex_main_place="start" style_pad_gap="#space_md">
-            <filament_temp_card/>
+        <lv_obj name="landscape_column"
+                width="100%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                flex_flow="column" style_pad_gap="#space_sm">
+          <filament_head_strip/>
+          <lv_obj name="content_row"
+                  width="100%" height="0" flex_grow="1" style_pad_all="0" scrollable="false" flex_flow="row"
+                  style_flex_cross_place="start" style_pad_gap="#space_md">
+            <lv_obj name="left_column"
+                    width="40%" height="100%" style_pad_all="0" scrollable="false" flex_flow="column"
+                    style_flex_main_place="start" style_pad_gap="#space_md">
+              <filament_temp_card/>
 
-            <!-- Temperature Graph (combined nozzle + bed). Height and flex_grow
-                 are set from C++ (apply_left_column_sizing). The spacer subject
-                 stays 0 in landscape; the bindings are the same pair the
-                 portrait branch carries. -->
-            <lv_obj name="temp_graph_card"
-                    width="100%" height="0" style_pad_all="0" scrollable="false" style_bg_color="#card_bg"
-                    style_radius="#border_radius">
-              <bind_style name="temp_graph_card_shown" subject="filament_graph_spacer" ref_value="0"/>
-              <bind_style name="temp_graph_card_spacer" subject="filament_graph_spacer" ref_value="1"/>
-              <bind_flag_if_eq subject="filament_graph_spacer" flag="clickable" ref_value="0"/>
-              <event_cb trigger="clicked" callback="filament_temp_graph_cb"/>
-              <!-- Graph container - populated by C++ via TempControlPanel -->
-              <lv_obj name="temp_graph_container"
-                      width="100%" height="100%" style_pad_all="0" clickable="false" event_bubble="true">
-                <bind_flag_if_eq subject="filament_graph_spacer" flag="hidden" ref_value="1"/>
+              <!-- Temperature Graph (combined nozzle + bed). Height and flex_grow
+                   are set from C++ (apply_left_column_sizing). The spacer subject
+                   stays 0 in landscape; the bindings are the same pair the
+                   portrait branch carries. -->
+              <lv_obj name="temp_graph_card"
+                      width="100%" height="0" style_pad_all="0" scrollable="false" style_bg_color="#card_bg"
+                      style_radius="#border_radius">
+                <bind_style name="temp_graph_card_shown" subject="filament_graph_spacer" ref_value="0"/>
+                <bind_style name="temp_graph_card_spacer" subject="filament_graph_spacer" ref_value="1"/>
+                <bind_flag_if_eq subject="filament_graph_spacer" flag="clickable" ref_value="0"/>
+                <event_cb trigger="clicked" callback="filament_temp_graph_cb"/>
+                <!-- Graph container - populated by C++ via TempControlPanel -->
+                <lv_obj name="temp_graph_container"
+                        width="100%" height="100%" style_pad_all="0" clickable="false" event_bubble="true">
+                  <bind_flag_if_eq subject="filament_graph_spacer" flag="hidden" ref_value="1"/>
+                </lv_obj>
               </lv_obj>
-            </lv_obj>
 
-            <filament_spool_card/>
-          </lv_obj>
-          <lv_obj name="right_column"
-                  width="0" height="100%" flex_grow="1" style_pad_all="0" scrollable="false" flex_flow="column"
-                  style_pad_gap="#space_md">
-            <filament_material_group/>
-            <!-- Operations takes the column's slack, so it sits level with the
-                 left column's bottom and its rows grow into bigger targets. -->
-            <filament_operations_group name="filament_operations_group"
-                                       height="0" flex_grow="1" row_height="#filament_landscape_row_h"
-                                       length_height="#filament_portrait_length_h"/>
+              <filament_spool_card/>
+            </lv_obj>
+            <lv_obj name="right_column"
+                    width="0" height="100%" flex_grow="1" style_pad_all="0" scrollable="false" flex_flow="column"
+                    style_pad_gap="#space_md">
+              <filament_material_group/>
+              <!-- Operations takes the column's slack, so it sits level with the
+                   left column's bottom and its rows grow into bigger targets. -->
+              <filament_operations_group name="filament_operations_group"
+                                         height="0" flex_grow="1" row_height="#filament_landscape_row_h"
+                                         length_height="#filament_portrait_length_h"/>
+            </lv_obj>
           </lv_obj>
         </lv_obj>
       </if>

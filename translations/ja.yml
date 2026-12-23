@@ -1170,7 +1170,7 @@ translations:
   Choose display language: 表示言語を選択
   Choose head: ヘッドを選択
   Choose how frames are captured during printing: 印刷中のフレームキャプチャ方法を選択
-  Choose rendering mode for G-code visualization: G-codeの視覚化レンダリングモードを選択
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "G-codeプレビューの描画方法。K1プリンターは印刷中サムネイルを表示します。"
   Choose rendering mode for bed mesh visualization: ベッドメッシュの視覚化レンダリングモードを選択
   Choose sound style: サウンドスタイルを選択
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: 緊急停止が押されました
   Empty: 空
   Empty slots disable the associated functionality: 空のスロットは関連機能を無効にします
+  'Empty: insert filament to load': '空です: フィラメントを挿入して装填'
   Enable: 有効化
   Enable Brush Wipe: 'ブラシワイプを有効化'
   Enable Bypass: バイパスを有効化
@@ -2232,6 +2233,7 @@ translations:
   Filament Grade Mismatch: フィラメントグレード不一致
   Filament Humidity: フィラメント湿度
   Filament In The Toolhead: ツールヘッドにフィラメントがあります
+  Filament is still in {}. Pull it out by hand.: '{} にフィラメントが残っています。手で引き抜いてください。'
   Filament Jam: 'フィラメントの詰まり'
   Filament Management: 'フィラメント管理'
   Filament Mapping: フィラメントマッピング
@@ -2580,6 +2582,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: ノズルをフィラメントの印刷温度まで加熱し、到達するのを待ってから、もう一度お試しください。
   Heat the nozzle to the print temperature, then resume.: ノズルを印刷温度まで加熱してから、再開してください。
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: ノズルを加熱し、ツールヘッドからフィラメントを手で引き抜いてカッターの刃を確認してから、もう一度お試しください。
+  Heat to %s to purge or extrude: 'パージや押出には%sまで加熱'
   Heat to at least %s for filament operations: フィラメント操作には少なくとも %s まで加熱してください
   Heat {} above {} before resuming: 再開前に{}を{}以上に加熱してください
   Heatbed Temperature: ヒートベッド温度
@@ -3214,6 +3217,7 @@ translations:
   Live now, until Klipper restarts: "今すぐ有効、Klipper の再起動まで"
   Live view from your webcam: ウェブカメラのライブ表示
   Load: 装填
+  Load & Resume: '装填して再開'
   Load Cell: 'ロードセル'
   Load Cells: 'ロードセル'
   Load Extruder: 'エクストルーダーに装填'
@@ -3557,6 +3561,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "手でツールヘッドを中央に、ベッドを一番下に動かしてください。"
   Move the toolhead end to end by hand to spread it.: "ツールヘッドを手で端から端まで動かしてなじませます。"
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': ツールヘッドを動かし、軸をホーミングし、ベッドをレベリングし、温度、ファン、その他のモーション設定を微調整します。
+  Move this tag?: 'このタグを移しますか？'
   Move would go past the printer's limits: 移動がプリンターの範囲を超えます
   Moved: '移動量'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -4524,6 +4529,7 @@ translations:
   Purging...: パージ中...
   Push it in by hand and extrude until it comes out: '手で押し込み、出てくるまで押し出す'
   Push it in by hand and load until plastic comes out: '手で押し込み、フィラメントが出てくるまでロードする'
+  Push new filament into {}, then tap Resume.: '{}に新しいフィラメントを挿入してから、再開をタップしてください。'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "清掃用フィラメントを止まるまでエクストルーダーに押し込み、押し出しをタップしてください。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
@@ -5221,7 +5227,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。'
   Set local timezone for time display: 時刻表示用のローカルタイムゾーンを設定
   Set logging verbosity for troubleshooting: トラブルシューティング用のログの詳細レベルを設定
-  Set material: 素材を設定
   Set max_accel to your highest.: max_accel を最も高い値に設定してください。
   Set temperature between {} and {}: 温度は {}〜{} にしてください
   Set the X and Y belts with the motorized tensioners: "電動テンショナーでXとYのベルトを調整します"
@@ -6224,7 +6229,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : '{} のタグは Spoolman スプール #{} のものです。スプール #{} に移しますか？移さない場合、次にタグを読み取ると元のスプールに戻ります。'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': '{} のタグはスプール #{} のものです。スプール #{} に移しますか？'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'このプリンターではタグリーダーがPressure Advanceを設定するため、スプールに保存した値は使用されません。'
+  'The tag was not moved: the spool or the tag changed': 'タグは移されませんでした: スプールまたはタグが変わりました'
   'The tag was not remembered: the spool changed': 'タグは記憶されませんでした: スプールが変わりました'
   The temperature was changed elsewhere.: "温度が別の場所で変更されました。"
   The tensioners pull each belt to its target: 'テンショナーが各ベルトを目標まで引っ張ります'
@@ -7427,6 +7434,7 @@ translations:
   : '{0}が開いています。{1}は暖かく閉じたエンクロージャーで最もよく印刷できます。ドアが開いているとチャンバーが冷え、反りやレイヤーの分離の原因になります。閉じるか、このまま開始してください。'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0}が開いています。{1}は暖かく閉じたエンクロージャーで最もよく印刷できます。ドアが開いているとチャンバーが冷え、反りやレイヤーの分離の原因になります。閉じるか、このまま開始してください。'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}のフィラメントがなくなりました。{1}に新しいフィラメントを挿入してから、「装填して再開」をタップしてください。'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0} モーター、補正オン: {1:.0f} mm/s ({2} / {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0} モーター: {1:.0f} mm/s ({2} / {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7523,6 +7531,7 @@ translations:
   '{} h of {} h': '{} / {} 時間'
   "{} h {} min": "{} 時間 {} 分"
   '{} hand feed did not finish': '{} の手動供給が完了しませんでした'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}にフィラメントが入りました。「装填して再開」をタップすると、装填して印刷を続けます。'
   '{} has no filament': '{} にフィラメントがありません'
   '{} has no filament type set': '{} にフィラメントの種類が設定されていません'
   '{} has no hotend': "{}にはホットエンドがありません"
@@ -7693,3 +7702,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。'
   '• Homing: a homing move is seeking this sensor.': '• ホーミング: ホーミング動作がこのセンサーを探しています。'
+  'Bed plate': 'ビルドプレート'
+  'Warns if a file is for another plate': '別のプレート用にスライスされたファイルを警告します'
+  'Smooth PEI': 'スムースPEI'
+  'Textured PEI': 'テクスチャPEI'
+  'Smooth Cool': 'スムースクール'
+  'Smooth Cool Plate': 'スムースクールプレート'
+  'Textured Cool': 'テクスチャクール'
+  'Textured Cool Plate': 'テクスチャクールプレート'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'エンジニアリング'
+  'Engineering Plate': 'エンジニアリングプレート'
+  'Sliced for Another Plate': '別のプレート用のファイル'
+  'Sliced for {0}. {1} is on the printer.': '{0}用。プリンターは{1}。'
+  'As sliced, the bed is {0}.': 'ファイルのベッド温度は{0}です。'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'ファイルのベッド温度は最初の層が{0}、その後{1}です。'
+  'For {0}, it is {1}.': '{0}では{1}です。'
+  'For {0}, it is {1} for the first layer, then {2}.': '{0}では最初の層が{1}、その後{2}です。'
+  'Use {0}': '{0}を使用'
+  'Use {0} / {1}': '{0} / {1}を使用'
+  '{0} Is On': '{0}を装着中'
+  'The bed temperature could not be changed, so nothing was started.': 'ベッド温度を変更できなかったため、何も開始しませんでした。'
+  'Smooth PEI Plate (High Temp)': 'スムースPEIプレート (高温)'
+  'Smooth PEI Plate': 'スムースPEIプレート'
+  'Textured PEI Plate': 'テクスチャPEIプレート'
+  'SuperTack Plate': 'SuperTackプレート'
+  '{0} needs {1}.': '{0}には{1}が必要です。'
+  '{0} needs {1} for the first layer, then {2}.': '{0}は最初の層が{1}、その後{2}が必要です。'
+  'HelixScreen can''t change this file.': 'HelixScreenはこのファイルを変更できません。'
+  'Install the HelixPrint plugin to change it here.': 'ここで変更するにはHelixPrintプラグインが必要です。'
+  'Still reading this file. Try again in a moment.': 'ファイルを読み込み中です。少し待ってからお試しください。'
+  'Can''t tell which tool {} is for, so it was not run': '{} の対象ツールを特定できないため、実行しませんでした'

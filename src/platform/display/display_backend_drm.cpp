@@ -368,6 +368,20 @@ DetectedResolution DisplayBackendDRM::detect_resolution() const {
     return result;
 }
 
+void DisplayBackendDRM::wait_frame_shown() {
+    lv_linux_drm_wait_flip(display_);
+}
+
+namespace {
+
+/// Refresh rate in millihertz from the mode's clock (kHz) and total size.
+uint32_t mode_refresh_mhz(const drmModeModeInfo& m) {
+    const uint64_t total = uint64_t{m.htotal} * m.vtotal;
+    return total == 0 ? 0 : static_cast<uint32_t>(uint64_t{m.clock} * 1'000'000U / total);
+}
+
+} // namespace
+
 lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
     spdlog::info("[DRM Backend] Creating DRM display on {}", drm_device_);
 
@@ -388,7 +402,8 @@ lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
                     for (int m = 0; m < connector->count_modes; m++) {
                         const auto& mm = connector->modes[m];
                         modes.push_back({mm.hdisplay, mm.vdisplay, mm.vrefresh,
-                                         (mm.type & DRM_MODE_TYPE_PREFERRED) != 0});
+                                         (mm.type & DRM_MODE_TYPE_PREFERRED) != 0,
+                                         mode_refresh_mhz(mm)});
                     }
                     drmModeFreeConnector(connector);
                     break; // first connected connector only
@@ -563,6 +578,9 @@ lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
 
     screen_width_ = lv_display_get_horizontal_resolution(display_);
     screen_height_ = lv_display_get_vertical_resolution(display_);
+    const int shown = helix::find_matching_mode(modes, static_cast<uint32_t>(screen_width_),
+                                                static_cast<uint32_t>(screen_height_));
+    panel_refresh_mhz_ = shown != helix::DrmModeMatch::kNoMatch ? modes[shown].refresh_mhz : 0;
     apply_render_scale();
     panel_width_ = lv_display_get_horizontal_resolution(display_);
     panel_height_ = lv_display_get_vertical_resolution(display_);

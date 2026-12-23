@@ -9,10 +9,12 @@
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
 #include "core/temp_unit_subject.h"
+#include "core/temperature_units.h"
 #include "helix/ui/text_metrics.h"
 #include "helix_psram_attr.h"
 #include "observe_language.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/content_chrome.h"
 #include "src/ui/panel_widgets/tool_switcher_layout.h"
 #include "system/subject_registry.h"
 #include "target_tool.h"
@@ -23,6 +25,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
 
 namespace helix::ui {
 
@@ -42,6 +45,12 @@ IndexedSubjectPool s_seg_finish{"tool_switcher_seg", IndexedSubjectPool::Type::S
                                 "_finish"};
 // The head's temperature whatever the label form.
 IndexedSubjectPool s_seg_temp{"tool_switcher_seg", IndexedSubjectPool::Type::String, 16, "_temp"};
+// Its HeatState, and 1 where the head is known to hold no filament.
+IndexedSubjectPool s_seg_heat{"tool_switcher_seg", IndexedSubjectPool::Type::Int, 0, "_heat"};
+IndexedSubjectPool s_seg_empty{"tool_switcher_seg", IndexedSubjectPool::Type::Int, 0, "_empty"};
+// The head strip's second line.
+IndexedSubjectPool s_seg_strip_sub{"tool_switcher_seg", IndexedSubjectPool::Type::String, 24,
+                                   "_strip_sub"};
 // The head's label, second line and look in its picker cell.
 IndexedSubjectPool s_seg_pick{"tool_switcher_seg", IndexedSubjectPool::Type::String, 48, "_pick"};
 IndexedSubjectPool s_seg_pick_sub{"tool_switcher_seg", IndexedSubjectPool::Type::String, 48,
@@ -70,9 +79,10 @@ IndexedSubjectPool s_seg_band_text{"tool_switcher_seg", IndexedSubjectPool::Type
                                    "_band_text"};
 
 IndexedSubjectPool* const s_pools[] = {
-    &s_seg_color, &s_seg_has_color, &s_seg_colors,     &s_seg_finish,   &s_seg_temp,
-    &s_seg_pick,  &s_seg_pick_sub,  &s_seg_pick_state, &s_seg_state,    &s_seg_target_state,
-    &s_seg_row,   &s_seg_row_graph, &s_seg_material,   &s_seg_band_text};
+    &s_seg_color, &s_seg_has_color, &s_seg_colors,     &s_seg_finish,    &s_seg_temp,
+    &s_seg_pick,  &s_seg_pick_sub,  &s_seg_pick_state, &s_seg_state,     &s_seg_target_state,
+    &s_seg_row,   &s_seg_row_graph, &s_seg_material,   &s_seg_band_text, &s_seg_heat,
+    &s_seg_empty, &s_seg_strip_sub};
 
 const HeadFilament kNoFilament{};
 
@@ -81,6 +91,13 @@ constexpr int kCompactRowCellPx = 40;
 
 /// Never narrower than this, whatever the badges measure.
 constexpr int kRowCellFloorPx = 16;
+
+/// The breakpoint tier (medium) from which the head strip's tabs name the material.
+constexpr int kStripTallTier = 3;
+
+/// A head-strip tab is never narrower than this: heads past what fits drag
+/// sideways, and a tab stays wide enough to tap.
+constexpr int kStripCellFloorPx = 34;
 
 void set_color_if_changed(lv_subject_t* subject, uint32_t rgb) {
     if ((lv_color_to_u32(lv_subject_get_color(subject)) & 0xFFFFFF) != rgb) {
@@ -93,19 +110,34 @@ int resolve_px_token(const char* name, int fallback) {
     return s ? std::atoi(s) : fallback;
 }
 
+/// The backend slot whose filament @p tool draws, or -1. A backend with a tool
+/// table wires each tool to a slot. One with several heads and no table (the
+/// Snapmaker U1, multiACE) leaves its tools unwired: they are its heads, and it
+/// names the slot feeding each. A backend that knows of one head cannot say
+/// which slot another head holds.
+int filament_slot(const ToolInfo& tool, const AmsBackend& backend) {
+    if (tool.backend_slot >= 0) // wired; only the first backend's slots are read here
+        return tool.backend_index == 0 ? tool.backend_slot : -1;
+    if (backend.owns_tool_mapping_table() || backend.filament_head_count() <= 1)
+        return -1;
+    return backend.head_source_slot(tool.index, backend.get_system_info()).value_or(-1);
+}
+
 /// A head's filament from its own slot. An empty slot keeps reporting the
 /// color of whatever was in it, and the default gray is no color at all, so
 /// neither counts as known: the band is omitted rather than drawn gray.
+/// An empty slot says the head is empty; the gray one says nothing.
 HeadFilament read_filament(const ToolInfo& tool) {
     HeadFilament out;
-    if (tool.backend_index != 0 || tool.backend_slot < 0)
-        return out;
     const AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend)
+    const int slot_index = backend ? filament_slot(tool, *backend) : -1;
+    if (slot_index < 0)
         return out;
-    const SlotInfo slot = backend->get_slot_info(tool.backend_slot);
-    if (slot.status == SlotStatus::EMPTY)
+    const SlotInfo slot = backend->get_slot_info(slot_index);
+    if (slot.status == SlotStatus::EMPTY) {
+        out.empty = true;
         return out;
+    }
     out.has_color = slot.color_rgb != kAmsDefaultSlotColor;
     out.color_rgb = slot.color_rgb;
     out.colors = slot.multi_color_hexes;
@@ -116,18 +148,20 @@ HeadFilament read_filament(const ToolInfo& tool) {
 
 /// Whether @p head holds filament. A tool that is its own head carries its own
 /// filament; where tools are lanes, the head holds its active or seated lane,
-/// or the backend senses filament in the head its tool's lane feeds.
-bool head_holds_filament(const PhysicalHead& head, int active_tool, const ToolInfo& tool) {
+/// or the backend senses filament in the head its tool's lane feeds. nullopt
+/// where nothing can tell.
+std::optional<bool> head_holds_filament(const PhysicalHead& head, int active_tool,
+                                        const ToolInfo& tool) {
     if (!ToolState::instance().tools_are_lanes() || head.holds_tool(active_tool) ||
         head.seated_tool >= 0)
         return true;
     if (tool.backend_index != 0 || tool.backend_slot < 0)
-        return false;
+        return std::nullopt;
     const AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend)
-        return false;
+        return std::nullopt;
     const auto backend_head = backend->head_for_slot(tool.backend_slot);
-    return backend_head && backend->head_has_filament(*backend_head).value_or(false);
+    return backend_head ? backend->head_has_filament(*backend_head) : std::nullopt;
 }
 
 /// Text that reads on a band filled with @p rgb.
@@ -136,6 +170,10 @@ uint32_t band_text_rgb(uint32_t rgb) {
 }
 
 } // namespace
+
+std::string HeadFilament::label() const {
+    return empty ? lv_tr("Empty") : material;
+}
 
 ToolHeadsModel& ToolHeadsModel::instance() {
     static ToolHeadsModel s_instance;
@@ -167,6 +205,16 @@ void ToolHeadsModel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(row_compact_cell_h_subject_, kCompactRowCellPx,
                            "tool_row_compact_cell_h",
                            subjects_); // SUBJECT_OK: bound as ${size}_h by tool_switcher_segment
+    // The head strip's tabs; fit_strip() sizes them.
+    UI_MANAGED_SUBJECT_INT(strip_cell_w_subject_, kStripCellFloorPx, "tool_strip_cell_w",
+                           subjects_); // SUBJECT_OK: bound as ${size}_w by tool_switcher_segment
+    UI_MANAGED_SUBJECT_INT(strip_cell_h_subject_, resolve_px_token("touch_target_min", 48),
+                           "tool_strip_cell_h", subjects_);
+    UI_MANAGED_SUBJECT_INT(strip_band_h_subject_,
+                           tool_switcher_strip_px(resolve_px_token("touch_target_min", 48)),
+                           "tool_strip_band_h", subjects_);
+    UI_MANAGED_SUBJECT_INT(strip_band_labelled_subject_, 0, "tool_strip_band_labelled", subjects_);
+    UI_MANAGED_SUBJECT_INT(strip_two_line_subject_, 0, "tool_strip_two_line", subjects_);
     // Every slot a cell can bind exists before any XML is parsed.
     for (IndexedSubjectPool* pool : s_pools) {
         pool->ensure_size(kPoolSize);
@@ -281,6 +329,18 @@ std::string ToolHeadsModel::head_temp_text(int i) const {
         helix::temperature_rules::deci_to_degrees(head_temps_[i].deci), buf, sizeof(buf));
 }
 
+std::string ToolHeadsModel::head_temp_fit(int i, int room) const {
+    std::string temp = head_temp_text(i);
+    if (temp.empty() || head_temps_[i].target_deci <= 0 ||
+        text_width("888/888°", theme_manager_get_font("font_small")) > room)
+        return temp;
+    const units::TempUnit unit = units::display_temp_unit();
+    const auto whole = [unit](int deci) {
+        return units::celsius_to_unit_whole(temperature_rules::deci_to_degrees_f(deci), unit);
+    };
+    return fmt::format("{}/{}°", whole(head_temps_[i].deci), whole(head_temps_[i].target_deci));
+}
+
 bool ToolHeadsModel::changer_fault() {
     // Only a machine whose heads dock can have one out of place; a shared
     // toolhead's filament-system error says nothing about the heads.
@@ -328,11 +388,13 @@ std::string ToolHeadsModel::row_label(int i, bool names) const {
     return head.name.empty() ? extruder_label(head.index) : active_head_badge_label(head);
 }
 
-void ToolHeadsModel::fit_row_labels(const std::string& key, int cell_w) {
+void ToolHeadsModel::fit_row_labels(const std::string& key, int row_w) {
     for (size_t r = 0; r < std::size(s_row_pools); ++r) {
         if (key == s_row_pools[r].key) {
-            row_cell_w_[r] = cell_w;
+            row_w_[r] = row_w;
             fit_row_pool(r);
+            if (r == 0)
+                fit_strip();
             return;
         }
     }
@@ -352,13 +414,73 @@ void ToolHeadsModel::publish_row_cell_floor(int heads) {
     const int floor_px = std::max(kRowCellFloorPx, widest + 2 * resolve_px_token("space_xs", 4));
     set_int_if_changed(&row_cell_w_subject_, floor_px);
     set_int_if_changed(&row_compact_cell_w_subject_, floor_px);
+    strip_floor_ = std::max(floor_px, kStripCellFloorPx);
+    set_int_if_changed(&strip_cell_w_subject_, strip_floor_);
+}
+
+void ToolHeadsModel::refit_strip_sub(int i) {
+    const int room = strip_text_room();
+    const std::string sub = head_temp_fit(i, room);
+    copy_string_if_changed(s_seg_strip_sub.at(i), sub.c_str());
+    // A reading that outgrew its tab takes the second line off every tab.
+    if (lv_subject_get_int(&strip_two_line_subject_) != 0 &&
+        text_width(sub.c_str(), theme_manager_get_font("font_small")) > room)
+        fit_strip();
+}
+
+int ToolHeadsModel::strip_text_room() const {
+    return row_cell_w(0) - 2 * resolve_px_token("space_xs", 4);
+}
+
+void ToolHeadsModel::fit_strip() {
+    if (!subjects_initialized_)
+        return;
+    const lv_font_t* small = theme_manager_get_font("font_small");
+    const int body_px = line_px(theme_manager_get_font("font_body"));
+    const int small_px = line_px(small);
+    const int min_target = resolve_px_token("touch_target_min", 48);
+    const int band_pad = resolve_px_token("space_xxs", 2);
+    const int room = strip_text_room();
+    const int heads = std::min(head_count(), static_cast<int>(filament_.size()));
+
+    // Below the medium breakpoint the cards under the strip have no height to
+    // give: a tab is one touch target tall and its band a plain strip.
+    lv_subject_t* breakpoint = theme_manager_get_breakpoint_subject();
+    const bool tall =
+        subject_is_live(breakpoint) && lv_subject_get_int(breakpoint) >= kStripTallTier;
+    const int labelled_px = small_px + 2 * band_pad;
+    const int cell_h = tall ? std::max(min_target, body_px + small_px + labelled_px) : min_target;
+    bool names_fit = true;
+    bool subs_fit = true;
+    for (int i = 0; i < heads; ++i) {
+        const std::string sub = head_temp_fit(i, room);
+        copy_string_if_changed(s_seg_strip_sub.at(i), sub.c_str());
+        subs_fit = subs_fit && text_width(sub.c_str(), small) <= room;
+        names_fit = names_fit &&
+                    text_width(filament(i).label().c_str(), small) <= row_cell_w(0) - 2 * band_pad;
+    }
+    const bool labelled = tall && names_fit;
+    const int band_px = labelled ? labelled_px : tall ? small_px : tool_switcher_strip_px(cell_h);
+    set_int_if_changed(&strip_cell_h_subject_, cell_h);
+    set_int_if_changed(&strip_band_h_subject_, band_px);
+    set_int_if_changed(&strip_band_labelled_subject_, labelled ? 1 : 0);
+    set_int_if_changed(&strip_two_line_subject_,
+                       subs_fit && cell_h - band_px >= body_px + small_px ? 1 : 0);
+}
+
+int ToolHeadsModel::row_cell_w(size_t r) const {
+    const int heads = head_count();
+    if (heads < 1 || row_w_[r] <= 0)
+        return 0;
+    const int shared = (row_w_[r] - kToolRailGap * (heads - 1)) / heads;
+    return r == 0 ? std::max(shared, strip_floor_) : shared;
 }
 
 void ToolHeadsModel::fit_row_pool(size_t r) {
     if (!subjects_initialized_)
         return;
     IndexedSubjectPool& pool = *s_row_pools[r].pool;
-    const int cell_w = row_cell_w_[r];
+    const int cell_w = row_cell_w(r);
     const int heads = std::min(head_count(), static_cast<int>(pool.size()));
     const lv_font_t* body = theme_manager_get_font("font_body");
     const int room = cell_w - 2 * resolve_px_token("space_xs", 4);
@@ -375,11 +497,12 @@ void ToolHeadsModel::fit_row_pool(size_t r) {
 void ToolHeadsModel::on_row_resized(lv_event_t* e) {
     auto* row = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
     const char* key = static_cast<const char*>(lv_event_get_user_data(e));
-    lv_obj_t* cell = row ? lv_obj_get_child(row, 0) : nullptr;
-    if (!cell || !key) {
+    if (!row || !key) {
         return;
     }
-    instance().fit_row_labels(key, lv_obj_get_width(cell));
+    // The row's width, not a cell's: the cells take theirs in the layout this
+    // event comes ahead of.
+    instance().fit_row_labels(key, lv_obj_get_content_width(row));
 }
 
 IndexedSubjectPool& ToolHeadsModel::pick_pool() {
@@ -444,6 +567,21 @@ void ToolHeadsModel::rebuild_head_temps() {
                 self->publish_head_temp(static_cast<int>(i));
             },
             head.lifetime);
+        lv_subject_t* target = printer_state_->temperature_state().get_extruder_target_subject(
+            *all_heads[i].extruder_name, head.target_lifetime);
+        if (!target)
+            continue;
+        head.target_deci = lv_subject_get_int(target);
+        head.target_observer = observe<int>(
+            target, this,
+            [i](ToolHeadsModel* self, int deci) {
+                if (i >= self->head_temps_.size())
+                    return;
+                self->head_temps_[i].target_deci = deci;
+                self->publish_head_temp(static_cast<int>(i));
+                self->fit_strip();
+            },
+            head.target_lifetime);
     }
 }
 
@@ -464,10 +602,15 @@ void ToolHeadsModel::publish() {
         const int active = ts.active_tool_index();
         const ToolInfo& tool = ts.tools()[static_cast<size_t>(head.representative_tool(active))];
         HeadFilament& f = filament_[static_cast<size_t>(i)];
-        if (head_holds_filament(head, active, tool)) {
+        if (const std::optional<bool> holds = head_holds_filament(head, active, tool);
+            holds.value_or(false)) {
             f = read_filament(tool);
+        } else {
+            f.empty = holds.has_value();
         }
+        set_int_if_changed(s_seg_empty.at(i), f.empty ? 1 : 0);
         copy_string_if_changed(s_seg_temp.at(i), head_temp_text(i).c_str());
+        publish_heat(i);
         set_int_if_changed(s_seg_has_color.at(i), f.has_color ? 1 : 0);
         if (f.has_color) {
             set_color_if_changed(s_seg_color.at(i), f.color_rgb);
@@ -481,9 +624,17 @@ void ToolHeadsModel::publish() {
     for (size_t r = 0; r < std::size(s_row_pools); ++r) {
         fit_row_pool(r);
     }
+    fit_strip();
     publish_states();
     set_int_if_changed(&heads_subject_, heads);
     notify_heads();
+}
+
+void ToolHeadsModel::publish_heat(int i) {
+    temperature::HeatState heat = temperature::HeatState::Off;
+    if (i < static_cast<int>(head_temps_.size()) && head_temps_[i].known)
+        heat = temperature::heater_display(head_temps_[i].deci, head_temps_[i].target_deci).state;
+    set_int_if_changed(s_seg_heat.at(i), static_cast<int>(heat));
 }
 
 void ToolHeadsModel::publish_states() {
@@ -506,6 +657,8 @@ void ToolHeadsModel::publish_head_temp(int i) {
         static_cast<size_t>(i) >= s_seg_temp.size())
         return;
     copy_string_if_changed(s_seg_temp.at(i), head_temp_text(i).c_str());
+    publish_heat(i);
+    refit_strip_sub(i);
     const auto listeners = listeners_;
     for (const auto& l : listeners) {
         if (l.on_temp)

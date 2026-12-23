@@ -25,6 +25,13 @@ class IOwnToolNumbers {
      */
     [[nodiscard]] virtual int lane_own_tool_number(int slot_index) const = 0;
 
+    /**
+     * @brief The number `T<n>` and `T=<n>` reach lane @p slot_index's tool by now, or -1
+     *
+     * What ASSIGN_TOOL gave it, else the number it owns while no other tool holds that.
+     */
+    [[nodiscard]] virtual int lane_gcode_tool_number(int slot_index) const = 0;
+
   protected:
     ~IOwnToolNumbers() = default;
 };

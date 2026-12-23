@@ -576,7 +576,9 @@ whether a change is blocked, the action cells offered, and the rail's and detail
 slot counts its `<repeat>`s expand over (each copy hides the detail rows it has no room for).
 Every cell carries its filament colour as one band (`ui_xml/components/tool_switcher_band.xml`),
 sized per surface by the pure `tool_switcher_band()`: the lower part of the cell with the
-material name on it where one small line fits, else a plain bar. Each head's look follows
+material name on it where one small line fits, else a plain bar. A head known to be empty
+(`_empty`) says "Empty" on the neutral band or outlines the plain bar; an unknown one keeps the
+neutral band alone. A second line that is a temperature takes its heater's color (`_heat`). Each head's look follows
 `tool_switcher_seg_<i>_state` (`tool_switcher_cell_state()`): idle, mounted, or faulted while
 the changer reports an error. The per-head data the cells bind (filament band, temperature,
 mounted and target looks, the picker's and the target rows' labels) is published by

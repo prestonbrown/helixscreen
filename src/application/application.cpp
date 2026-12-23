@@ -1246,6 +1246,9 @@ int Application::main_loop() {
                 // A running screensaver's refresh-period hold lowers the floor to pace its frames.
                 timing.loop_min_sleep_ms =
                     helix::active_refresh_period_hold().loop_min_sleep_ms(timing.loop_min_sleep_ms);
+                if (m_display->touch_pacer().fast()) {
+                    timing.loop_min_sleep_ms = helix::RefreshTiming::kMinLoopSleepMs;
+                }
                 const bool display_sleeping = m_display->is_display_sleeping();
                 // Set from the sleep state on every pass, so no wake path can leave it slow.
                 auto& update_queue = helix::ui::UpdateQueue::instance();

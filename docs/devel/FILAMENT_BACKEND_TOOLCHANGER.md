@@ -39,6 +39,19 @@ resolve_tool_commands()` answers this, and the provider table only has to name w
 differs - the unmount, which a machine whose tools are plain extruders does not have, or a
 `SELECT_TOOL` that takes other arguments than klipper-toolchanger's (Reforge, below).
 
+**Fixed heads.** Several extruders with no changer of any kind (IDEX, several hot ends on one
+carriage) are heads that never leave the machine. `toolchanger_addon::fixed_head_extruders()`
+names them in slot order; it is empty for klipper-toolchanger, for every provider in
+`toolchanger_addon.cpp`, and for a printer with `tool` objects of its own, whose heads may
+dock. The backend then seats the tool `toolhead.extruder` names, answers `heads_are_fixed()`
+true and `carriage_can_be_empty()` false, so nothing offers Pick up or Park, and keeps Load
+and Unload open on every head, since the active head says nothing about filament. An
+operation aimed at another head sends its `T<n>` first. IDEX copy and mirror modes still read
+as one active head (prestonbrown/helixscreen#1201), so a runout sensor on either head counts
+while a print is paused, and bed drying does not take the active head as loaded. A home-built changer with real docks and
+no Klipper tool objects counts as fixed heads too, so T0 reads as active after a boot with
+every tool docked.
+
 ### Key Differences from Filament Systems
 
 - Each "slot" is a complete toolhead with its own extruder

@@ -1472,16 +1472,21 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // back as a spool going in. Caller must hold mutex_.
     void note_presence_transition_locked(int slot_index, bool was_present, bool now_present,
                                          bool sensor_edge = true);
-    // Per-port instant of the last optimistic eject clear. On the constrained
-    // AD5X the RS-485 silk sensor lags ~1s after IFS_F11 cold-retracts a lane, so
-    // the eject follow-up IFS_STATUS/GET_ZCOLOR can still read the just-ejected
-    // lane present and resurrect it. Within kEjectPresenceSuppression of the
-    // stamp, a false->true presence transition for that lane is ignored so the
-    // optimistic clear survives the settling window (#1065 — the last-ejected
-    // lane had no later query to re-correct it and kept offering Unload). A
-    // present->absent transition and any transition after the window still apply.
-    std::array<std::chrono::steady_clock::time_point, kMaxPorts> last_eject_time_{};
-    static constexpr std::chrono::milliseconds kEjectPresenceSuppression{4000};
+    // An ejected lane reads empty at once, but its port reads occupied until the
+    // retract clears it, 25 to 100 s later, or until the user pulls the filament
+    // out. The hold keeps those readings from passing for a fresh spool. It ends
+    // at the port's first empty reading, or at the first occupied one after the
+    // eject finished, which means the filament never left. Guarded by mutex_.
+    enum class EjectHold : uint8_t { None, Running, Finished };
+    std::array<EjectHold, kMaxPorts> eject_hold_{};
+    // The silk sensor lags the end of the retract by about a second.
+    static constexpr uint32_t kEjectSettleMs = 1500;
+    // True when an occupied reading of @p idx is its eject still running. An
+    // empty reading releases the hold. Caller holds mutex_.
+    bool eject_holds_reading_locked(size_t idx, bool detected);
+    // The eject's last command was answered: judge the port once it has settled.
+    void on_eject_finished(int slot_index);
+    void judge_ejected_port(int slot_index);
     int active_tool_ = -1; // -1 = none
     // Physically seated port from IFS_STATUS "Chan" (1-based; 0 = none). Persists at
     // the seated port while loaded-idle (when GET_ZCOLOR's "Extruder:" reads

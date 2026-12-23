@@ -36,6 +36,14 @@
     <!-- Suffix of the per-head look subject (ToolSwitcherCellState): _state
          highlights the mounted head, _target_state the target tool's. -->
     <prop name="state_key" type="string" default="_state"/>
+    <!-- 1 where the second line is a temperature, which then takes its heater's
+         color: heating, at target or cooling. -->
+    <prop name="tone" type="string" default="tool_row_off"/>
+    <!-- 1 where the cell is a tab over the line it opens onto
+         (filament_head_strip.xml): the highlighted tab's own color runs round
+         its band and down into the line, and a dot marks the head the carriage
+         holds, which the highlight does not say there. -->
+    <prop name="tab" type="string" default="tool_row_off"/>
     <!-- The subject that disables the cell, and the tap callback. -->
     <prop name="blocked" type="string" default="tool_switcher_change_blocked"/>
     <prop name="callback" type="string" default="tool_switcher_segment_cb"/>
@@ -53,6 +61,10 @@
            bg_color="#danger" bg_opa="255" border_side="bottom" border_width="2" border_color="#elevated_bg"/>
     <style name="seg_fault_text" text_color="#text_on_danger"/>
     <style name="seg_disabled" opa="50%"/>
+    <!-- Borders, not padding: the band keeps its height, so the highlighted
+         tab's text stands level with its neighbors'. -->
+    <style name="seg_tab_band" border_side="full" border_width="2" border_color="#primary"/>
+    <style name="seg_tab_strip" border_side="left|right|bottom" border_width="2" border_color="#primary"/>
   </styles>
   <view extends="lv_obj"
         flex_flow="column" style_pad_all="0" style_pad_gap="0" style_radius="0" style_border_width="0" clickable="true"
@@ -88,6 +100,9 @@
                   bind_text="tool_switcher_seg_${index}${sub_key}" style_text_align="center" clickable="false"
                   event_bubble="true">
         <bind_flag_if_eq subject="$two_line" flag="hidden" ref_value="0"/>
+        <bind_style_if name="styles.text_tone_danger" cond="${tone} eq 1 and tool_switcher_seg_${index}_heat eq 1"/>
+        <bind_style_if name="styles.text_tone_success" cond="${tone} eq 1 and tool_switcher_seg_${index}_heat eq 2"/>
+        <bind_style_if name="styles.text_tone_info" cond="${tone} eq 1 and tool_switcher_seg_${index}_heat eq 3"/>
         <bind_style_if_eq name="seg_mounted_text" subject="tool_switcher_seg_${index}${state_key}" ref_value="1"/>
         <bind_style_if_eq name="seg_fault_text" subject="tool_switcher_seg_${index}${state_key}" ref_value="2"/>
       </text_small>
@@ -96,7 +111,18 @@
                         band_h="$band_h" band_labelled="$band_labelled" color="tool_switcher_seg_${index}_color"
                         colors="tool_switcher_seg_${index}_colors" finish="tool_switcher_seg_${index}_finish"
                         has_color="tool_switcher_seg_${index}_has_color" text="tool_switcher_seg_${index}_material"
-                        text_color="tool_switcher_seg_${index}_band_text"/>
+                        text_color="tool_switcher_seg_${index}_band_text" empty="tool_switcher_seg_${index}_empty">
+      <bind_style_if name="seg_tab_band"
+                     cond="${tab} eq 1 and ${band_labelled} eq 1 and tool_switcher_seg_${index}${state_key} eq 1"/>
+      <bind_style_if name="seg_tab_strip"
+                     cond="${tab} eq 1 and ${band_labelled} eq 0 and tool_switcher_seg_${index}${state_key} eq 1"/>
+    </tool_switcher_band>
+    <lv_obj name="tool_switcher_seg_mounted"
+            width="#space_md" height="#space_md" floating="true" align="top_right" x="#space_xxs_neg" y="#space_xs"
+            style_radius="9999" style_pad_all="0" style_bg_color="#success" style_bg_opa="255" style_border_width="0"
+            clickable="false" event_bubble="true" scrollable="false" hidden="true">
+      <bind_flag_if cond="${tab} eq 0 or tool_switcher_seg_${index}_state ne 1" flag="hidden"/>
+    </lv_obj>
     <event_cb trigger="clicked" callback="$callback" user_data="$index"/>
   </view>
 </component>

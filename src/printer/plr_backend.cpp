@@ -2,6 +2,7 @@
 #include "plr_backend.h"
 
 #include "core/file_io.h"
+#include "core/gcode_filename.h"
 #include "json_utils.h"
 #include "moonraker_subscription_merge.h"
 #include "printer_discovery.h"
@@ -27,9 +28,6 @@ constexpr std::array<const char*, 2> kCrealityDataRoots = {"/usr/data", "/mnt/UD
 /// which older regex-path forks strip before shlex ever runs. Spaces are NOT
 /// here — that is exactly what the quoting buys us.
 constexpr const char* kGcodeParamBreakers = "\n\r;#*=\"\\";
-
-/// Path segment that ends the virtual_sdcard root in every Creality image.
-constexpr const char* kGcodesDirMarker = "/gcodes/";
 
 /// A firmware that resumes a power-loss job from its own copy of it, so print_stats
 /// names the copy for the rest of the job. The copy keeps the original's basename.
@@ -258,12 +256,9 @@ std::string plr_gcodes_relative_name(const std::string& path) {
             return path.substr(prefix.size());
         }
     }
-    // Fallback for a relocated virtual_sdcard path: first "/gcodes/" segment.
-    // First, not last — a job really stored in a "gcodes" subfolder must keep
-    // that subfolder in its relative name.
-    size_t pos = path.find(kGcodesDirMarker);
-    if (pos != std::string::npos) {
-        return path.substr(pos + std::string(kGcodesDirMarker).size());
+    // Fallback for a relocated virtual_sdcard path.
+    if (std::string name = path_from_gcodes_root(path); !name.empty()) {
+        return name;
     }
     spdlog::debug("[PLR] '{}' has no recognizable gcodes root; leaving it unchanged", path);
     return path;

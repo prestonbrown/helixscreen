@@ -98,6 +98,29 @@ struct ToolBadgeFixture : public LVGLTestFixture {
 
 } // namespace
 
+// Two extruders and no changer (IDEX): one head is always active, the one
+// toolhead.extruder names, and either may hold filament to unload.
+TEST_CASE_METHOD(ToolStateFixture, "On fixed heads the active extruder is the active tool",
+                 "[tool-state][ams-topology][toolchanger]") {
+    helix::PrinterDiscovery idex;
+    idex.parse_objects({"extruder", "extruder1", "gcode_macro T0", "gcode_macro T1", "toolhead"});
+    helix::test::WiredBackend<helix::AmsBackendToolChanger> fixed;
+    fixed.set_discovery(idex);
+    REQUIRE(fixed.start().success());
+    for (const int head : {1, 0}) {
+        fixed.fire_status({{"toolhead", {{"extruder", head == 1 ? "extruder1" : "extruder"}}}});
+        // A frame about something else leaves the active head alone.
+        fixed.fire_status({{"toolhead", {{"homed_axes", "xyz"}}}});
+        const auto topo = helix::build_ams_topology(&fixed);
+        REQUIRE(topo.has_value());
+        CHECK(topo->active_tool == head);
+        CHECK_FALSE(topo->allows_empty_carriage);
+        CHECK(fixed.slot_filament_parked_in_toolhead(1 - head));
+    }
+    CHECK(fixed.load_feeds_filament());
+    CHECK_FALSE(fixed.supports_tool_park());
+}
+
 // A backend-owned active tool. A backend whose carriage can be empty but owns
 // no tool table still decides which head is mounted, because toolhead.extruder
 // names the last head used rather than a mounted one

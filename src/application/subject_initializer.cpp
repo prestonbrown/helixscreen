@@ -4,6 +4,7 @@
 #include "subject_initializer.h"
 
 #include "ui_ams_dryer_entry.h"
+#include "ui_ams_edit_follow_up.h"
 #include "ui_ams_pause_countdown.h"
 #include "ui_ams_statistics_watch.h"
 #include "ui_bed_drying_modal.h"
@@ -225,6 +226,10 @@ void SubjectInitializer::init_core_and_state() {
     helix::spool_tags::init_subjects();
     helix::ui::start_spool_tag_prompt(helix::spool_tags::version_subject(),
                                       helix::spool_tags::subjects_lifetime());
+    helix::AmsState::instance().set_tag_move_listener(
+        [](int slot_index, const helix::SlotInfo& lane) {
+            helix::ui::offer_edit_follow_up(slot_index, lane, lane);
+        });
 
     // Z-offset save availability. Derived from PrinterState's strategy and
     // machine-wide offset plus ToolState's per-tool dirty flag, so it registers

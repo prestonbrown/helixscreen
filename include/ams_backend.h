@@ -120,6 +120,7 @@ struct BackendTraits {
     bool remap_swaps_lanes = false;
     bool heads_share_heater = false;
     bool carriage_can_be_empty = false;
+    bool heads_are_fixed = false;
     bool firmware_owns_lane_identity = false;
     bool select_slot_moves_toolhead = false;
     bool clears_override_without_slot = false;
@@ -725,6 +726,24 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool carriage_can_be_empty() const {
         return traits().carriage_can_be_empty;
+    }
+
+    /**
+     * @brief True when every tool is a head that never leaves the machine (IDEX,
+     *        several hot ends on one carriage): a tool change only makes another
+     *        head active.
+     *
+     * One head is always active, so carriage_can_be_empty() is false there, and
+     * no surface offers to pick a tool up or park one. An operation aimed at
+     * another head still changes to it first.
+     *
+     * The active head says nothing about filament, though the backend's
+     * is_filament_loaded() follows it so that its spool is the active one, and
+     * nothing about the other head being idle: IDEX copy and mirror modes print
+     * with both.
+     */
+    [[nodiscard]] bool heads_are_fixed() const {
+        return traits().heads_are_fixed;
     }
 
     /**
@@ -3233,6 +3252,7 @@ class AmsBackend : public AmsCapabilityHost {
      * Load/Unload/Purge to a secondary row, because Resume alone recovers a runout.
      * Backends without this (basic runout sensors, most MMUs) need a manual Load
      * before resume, so they keep Load prominent. Default false (conservative).
+     * Speaks for the whole backend; IRunoutReload answers for one head.
      */
     [[nodiscard]] bool recovers_filament_on_resume() const {
         return traits().recovers_filament_on_resume;

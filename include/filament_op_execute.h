@@ -313,7 +313,8 @@ struct FilamentOpSurface {
     helix::SharedCallback<std::optional<PreheatTarget>()> preheat_fallback_material;
 
     /// The preheat this op waited on ended without running it: the user
-    /// withdrew it, another op replaced it, or it could not complete. Unset is
+    /// withdrew it, another op replaced it, or it could not complete; or its macro was
+    /// refused because it picks a tool and none is known. Unset is
     /// right for a surface whose user saw the heater's toast and has nothing
     /// waiting on the op; a surface with a continuation (a flow that moves on
     /// once the op finishes) must set it, or that flow stalls silently. Runs on

@@ -139,6 +139,36 @@ std::string_view param_value(std::string_view upper_line, std::string_view key) 
     return {};
 }
 
+/// Whether an upper-cased template line sets a bed target above 0: nullopt when
+/// it does not, else whether that target is a plain number.
+std::optional<bool> bed_target(std::string_view command, std::string_view line) {
+    std::string_view value;
+    if (command == "M140" || command == "M190") {
+        const size_t at = line.find_first_of("SR", command.size());
+        if (at == std::string_view::npos) {
+            return std::nullopt; // no target turns it off
+        }
+        value = helix::text_io::trim(line.substr(at + 1));
+    } else if (command == "SET_HEATER_TEMPERATURE") {
+        const std::string_view heater = param_value(line, "HEATER=");
+        if (heater.find("HEATER_BED") == std::string_view::npos &&
+            heater.find('{') == std::string_view::npos) {
+            return std::nullopt;
+        }
+        value = param_value(line, "TARGET=");
+    } else {
+        return std::nullopt;
+    }
+    if (value.empty()) {
+        return std::nullopt;
+    }
+    const auto number = helix::text_io::parse_leading<double>(value);
+    if (number && *number == 0.0) {
+        return std::nullopt;
+    }
+    return number.has_value();
+}
+
 } // namespace
 
 TemplateTemperatureUse template_temperature_use(std::string_view gcode_template) {
@@ -159,6 +189,13 @@ TemplateTemperatureUse template_temperature_use(std::string_view gcode_template)
         }
         const std::string_view command = line.substr(0, word_end);
         use.commands.emplace_back(command);
+        if (line.find('{') == std::string_view::npos) {
+            use.commands_given_no_value.emplace(command);
+        }
+        if (const auto target = bed_target(command, line)) {
+            use.heats_bed = true;
+            use.heats_bed_to_number = use.heats_bed_to_number || *target;
+        }
 
         const char* kind = nullptr;
         std::string_view value;
@@ -284,6 +321,8 @@ std::string target_key(const std::string& full_name) {
 }
 
 constexpr int kMaxMacroCallDepth = 4;
+/// Past this the callees go unread, which bed_use() reports as unreadable.
+constexpr int kMaxBedCallDepth = 8;
 
 std::optional<bool> sets_target(const std::unordered_map<std::string, CachedMacroInfo>& cache,
                                 const std::string& macro, const std::string& key,
@@ -343,7 +382,59 @@ bool runs_command(const std::unordered_map<std::string, CachedMacroInfo>& cache,
     return false;
 }
 
+/// Adds what @p macro and the macros it calls do to the bed to @p use.
+void add_bed_use(const std::unordered_map<std::string, CachedMacroInfo>& cache,
+                 const std::string& macro, int depth, std::unordered_set<std::string>& visited,
+                 MacroBedUse& use) {
+    const auto it = cache.find(macro);
+    if (it == cache.end() || !it->second.has_template || depth > kMaxBedCallDepth) {
+        use.kind = MacroBedUse::Kind::Unreadable;
+        return;
+    }
+    const TemplateTemperatureUse& own = it->second.temperature_use;
+    use.heats = use.heats || own.heats_bed;
+    use.fixed = use.fixed || own.heats_bed_to_number;
+    for (const std::string& command : own.commands) {
+        std::string callee = command;
+        to_lower_inplace(callee);
+        if (cache.find(callee) == cache.end() || !visited.insert(callee).second) {
+            continue;
+        }
+        MacroBedUse called;
+        called.kind = MacroBedUse::Kind::Known;
+        add_bed_use(cache, callee, depth + 1, visited, called);
+        if (called.kind != MacroBedUse::Kind::Known) {
+            use.kind = called.kind;
+        }
+        use.heats = use.heats || called.heats;
+        use.fixed = use.fixed || called.fixed ||
+                    (called.heats && own.commands_given_no_value.count(command) > 0);
+    }
+}
+
 } // namespace
+
+MacroBedUse MacroParamCache::bed_use(const std::string& command) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    MacroBedUse use;
+    if (!populated_) {
+        return use;
+    }
+    std::string macro = command;
+    to_lower_inplace(macro);
+    const auto it = cache_.find(macro);
+    if (it == cache_.end()) {
+        use.kind = MacroBedUse::Kind::NotAMacro;
+        return use;
+    }
+    use.kind = MacroBedUse::Kind::Known;
+    for (const MacroParam& param : it->second.params) {
+        use.params.insert(helix::text_io::to_upper(param.name));
+    }
+    std::unordered_set<std::string> visited{macro};
+    add_bed_use(cache_, macro, 0, visited, use);
+    return use;
+}
 
 bool MacroParamCache::macro_runs(const std::string& macro_name, const std::string& command) const {
     std::lock_guard<std::mutex> lock(mutex_);

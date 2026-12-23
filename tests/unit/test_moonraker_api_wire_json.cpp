@@ -167,9 +167,11 @@ TEST_CASE("file metadata parser reads its lists", "[api_wire_json]") {
               {"sliced_plates", json::array({1, 0, 3, "x", 2})},
               {"plate_index", 2},
               {"thumbnails",
-               json::array({{{"relative_path", ".thumbs/a.png"}, {"width", 32}, {"height", "48"}},
-                            {{"width", 10}},
-                            {{"relative_path", ".thumbs/b.png"}}})}}}};
+               json::array(
+                   {{{"relative_path", ".thumbs/a.png"}, {"width", 32}, {"height", "48"}},
+                    {{"relative_path", "/etc/elsewhere.png"}},
+                    {{"relative_path", "/home/mks/printer_data/gcodes/../b.png"}},
+                    {{"relative_path", "/home/mks/printer_data/gcodes/.thumbs/b/plate_.png"}}})}}}};
         const FileMetadata md = files.parse_file_metadata(reply);
         CHECK(md.filament_colors == std::vector<std::string>{"#FF0000", "#00FF00"});
         CHECK(md.nozzle_diameter_list == std::vector<double>{0.4, 0.6});
@@ -181,7 +183,8 @@ TEST_CASE("file metadata parser reads its lists", "[api_wire_json]") {
         CHECK(md.thumbnails[0].relative_path == ".thumbs/a.png");
         CHECK(md.thumbnails[0].width == 32);
         CHECK(md.thumbnails[0].height == 48);
-        CHECK(md.thumbnails[1].relative_path == ".thumbs/b.png");
+        CHECK(resolve_thumbnail_path(md.thumbnails[1].relative_path, "b") ==
+              ".thumbs/b/plate_.png");
         CHECK(md.thumbnails[1].width == 0);
     }
 

@@ -1,12 +1,24 @@
 diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
-index 18fc6981f..6a0c80b38 100644
 --- a/src/indev/lv_indev.c
 +++ b/src/indev/lv_indev.c
-@@ -1287,6 +1287,28 @@ static int32_t indev_scroll_throw_decay(int32_t x, int32_t t)
-     return x * (512 - (512 * t) / 99) / 512;
+@@ -237,6 +237,13 @@
+         indev_proc_reset_query_handler(indev);
+         indev_obj_act = NULL;
+ 
++        /*HelixScreen: a held lift stays unreported, the pointer pressed where it was,
++         *until a read without the hold. A press that bounces in between is then part
++         *of the same touch.*/
++        if(indev->hold_release && indev->state == LV_INDEV_STATE_PRESSED && data.state == LV_INDEV_STATE_RELEASED) {
++            break;
++        }
++
+         indev->state = data.state;
+ 
+         /*Save the last activity time*/
+@@ -1284,6 +1291,68 @@
  }
  
-+/**
+ /**
 + * HelixScreen: a history sample's share of the scroll throw vector.
 + * A sample covering more than one read period is split into period-long
 + * slices, each decayed by its own age, so a slow read cadence yields the same
@@ -28,10 +40,69 @@ index 18fc6981f..6a0c80b38 100644
 +    return sum / span;
 +}
 +
- /**
++/** HelixScreen: a history sample that spans this long is complete.
++ *  Below LV_DEF_REFR_PERIOD, so reads of any shorter period close it near one period.*/
++#define VECT_HIST_SPAN_MIN (LV_DEF_REFR_PERIOD * 3 / 4)
++
++/** HelixScreen: index of the newest history sample */
++static int vect_hist_newest(const lv_indev_t * indev)
++{
++    return (indev->pointer.vect_hist_index + LV_INDEV_VECT_HIST_SIZE - 1) % LV_INDEV_VECT_HIST_SIZE;
++}
++
++/** HelixScreen: time covered by the newest history sample in milliseconds */
++static uint32_t vect_hist_newest_span(const lv_indev_t * indev)
++{
++    int i = vect_hist_newest(indev);
++    int prev = (i + LV_INDEV_VECT_HIST_SIZE - 1) % LV_INDEV_VECT_HIST_SIZE;
++    return lv_tick_diff(indev->pointer.vect_hist_timestamp[i], indev->pointer.vect_hist_timestamp[prev]);
++}
++
++/**
++ * HelixScreen: add the current movement to the history. With `arrival_reads` set,
++ * reads add up into samples about one period long, so the history covers the same
++ * time and weighs the same as with one read per LV_DEF_REFR_PERIOD.
++ * Without it each read is one sample.
++ */
++static void indev_vect_hist_add(lv_indev_t * indev)
++{
++    int i = vect_hist_newest(indev);
++    if(indev->arrival_reads && vect_hist_newest_span(indev) < VECT_HIST_SPAN_MIN &&
++       lv_tick_diff(indev->timestamp, indev->pointer.vect_hist_timestamp[i]) < VECT_HIST_SPAN_MIN) {
++        indev->pointer.vect_hist[i].x += indev->pointer.vect.x;
++        indev->pointer.vect_hist[i].y += indev->pointer.vect.y;
++    }
++    else {
++        i = indev->pointer.vect_hist_index;
++        indev->pointer.vect_hist[i] = indev->pointer.vect;
++        indev->pointer.vect_hist_index = (indev->pointer.vect_hist_index + 1) % LV_INDEV_VECT_HIST_SIZE;
++    }
++    indev->pointer.vect_hist_timestamp[i] = indev->timestamp;
++}
++
++/**
   * Process the pressed state of LV_INDEV_TYPE_POINTER input devices
   * @param indev pointer to an input device 'proc'
-@@ -1409,9 +1431,14 @@ static void indev_proc_press(lv_indev_t * indev)
+  */
+@@ -1366,6 +1435,9 @@
+             indev->pointer.gesture_sent   = 0;
+             indev->pointer.gesture_sum.x  = 0;
+             indev->pointer.gesture_sum.y  = 0;
++            indev->pointer.gesture_vect.x = 0;
++            indev->pointer.gesture_vect.y = 0;
++            indev->pointer.gesture_timestamp = indev->timestamp;
+             indev->pointer.press_moved    = 0;
+             indev->pointer.vect.x         = 0;
+             indev->pointer.vect.y         = 0;
+@@ -1398,16 +1470,19 @@
+     indev->pointer.vect.x = indev->pointer.act_point.x - indev->pointer.last_point.x;
+     indev->pointer.vect.y = indev->pointer.act_point.y - indev->pointer.last_point.y;
+ 
+-    indev->pointer.vect_hist[indev->pointer.vect_hist_index] = indev->pointer.vect;
+-    indev->pointer.vect_hist_timestamp[indev->pointer.vect_hist_index] = indev->timestamp;
+-    indev->pointer.vect_hist_index = (indev->pointer.vect_hist_index + 1) % LV_INDEV_VECT_HIST_SIZE;
++    indev_vect_hist_add(indev);
+ 
      indev->pointer.scroll_throw_vect.x = 0;
      indev->pointer.scroll_throw_vect.y = 0;
      for(int i = 0; i < LV_INDEV_VECT_HIST_SIZE; i++) {
@@ -48,40 +119,118 @@ index 18fc6981f..6a0c80b38 100644
      }
  
      indev->pointer.scroll_throw_vect_ori = indev->pointer.scroll_throw_vect;
-@@ -2049,5 +2076,7 @@ static void indev_scroll_throw_anim_start(lv_indev_t * indev)
+@@ -1830,6 +1905,30 @@
+ }
+ 
+ /**
++ * HelixScreen: gesture_min_velocity is pixels per LV_DEF_REFR_PERIOD. For a device read
++ * several times in one, judge it on the movement of about a period, so reading more often
++ * does not ask for a faster swipe. A movement counts as up to half a pixel longer than
++ * read, the most that whole coordinates can hide.
++ */
++static void gesture_check_velocity(lv_indev_t * indev)
++{
++    lv_point_t * v = &indev->pointer.gesture_vect;
++    v->x += indev->pointer.vect.x;
++    v->y += indev->pointer.vect.y;
++
++    const int32_t span = lv_tick_diff(indev->timestamp, indev->pointer.gesture_timestamp);
++    if(span < VECT_HIST_SPAN_MIN) return;
++
++    const int32_t moved = LV_MAX(LV_ABS(v->x), LV_ABS(v->y));
++    if((2 * moved + 1) * LV_DEF_REFR_PERIOD < 2 * indev->gesture_min_velocity * span) {
++        indev->pointer.gesture_sum = *v;
++    }
++    v->x = 0;
++    v->y = 0;
++    indev->pointer.gesture_timestamp = indev->timestamp;
++}
++
++/**
+ * Handle the gesture of indev_proc_p->pointer.act_obj
+ * @param indev pointer to an input device state
+ */
+@@ -1848,7 +1947,8 @@
+ 
+     if(gesture_obj == NULL) return;
+ 
+-    if((LV_ABS(indev->pointer.vect.x) < indev_act->gesture_min_velocity) &&
++    if(!indev->arrival_reads &&
++       (LV_ABS(indev->pointer.vect.x) < indev_act->gesture_min_velocity) &&
+        (LV_ABS(indev->pointer.vect.y) < indev_act->gesture_min_velocity)) {
+         indev->pointer.gesture_sum.x = 0;
+         indev->pointer.gesture_sum.y = 0;
+@@ -1858,6 +1958,8 @@
+     indev->pointer.gesture_sum.x += indev->pointer.vect.x;
+     indev->pointer.gesture_sum.y += indev->pointer.vect.y;
+ 
++    if(indev->arrival_reads) gesture_check_velocity(indev);
++
+     if((LV_ABS(indev->pointer.gesture_sum.x) > indev_act->gesture_min_distance) ||
+        (LV_ABS(indev->pointer.gesture_sum.y) > indev_act->gesture_min_distance)) {
+ 
+@@ -2045,5 +2147,9 @@
      lv_anim_set_deleted_cb(&a, indev_scroll_throw_anim_completed_cb);
      lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
  
 +    /*HelixScreen: the early-applied first step counts as one full period*/
 +    indev->pointer.scroll_throw_timestamp = lv_tick_get() - LV_DEF_REFR_PERIOD;
++    indev->pointer.scroll_throw_early.x = 0;
++    indev->pointer.scroll_throw_early.y = 0;
      indev->scroll_throw_anim = lv_anim_start(&a);
  }
 diff --git a/src/indev/lv_indev_private.h b/src/indev/lv_indev_private.h
-index 48837d659..18b112bb4 100644
 --- a/src/indev/lv_indev_private.h
 +++ b/src/indev/lv_indev_private.h
-@@ -96,6 +96,7 @@ struct _lv_indev_t {
+@@ -43,6 +43,8 @@
+     /*Flags*/
+     uint8_t long_pr_sent : 1;
+     uint8_t reset_query : 1;
++    uint8_t arrival_reads : 1;     /**< HelixScreen: read as events arrive, several times per LV_DEF_REFR_PERIOD. */
++    uint8_t hold_release : 1;      /**< HelixScreen: leave a lift for a later read to report. */
+     uint8_t enabled : 1;
+     uint8_t wait_until_release : 1;
+     uint8_t stop_processing_query : 1;
+@@ -96,12 +98,16 @@
          lv_point_t scroll_sum; /*Count the dragged pixels to check LV_INDEV_DEF_SCROLL_LIMIT*/
          lv_point_t scroll_throw_vect;
          lv_point_t scroll_throw_vect_ori;
 +        uint32_t scroll_throw_timestamp; /*HelixScreen: tick of the last scroll throw step*/
++        lv_point_t scroll_throw_early;   /*HelixScreen: pixels of the next throw step already scrolled*/
          lv_obj_t * act_obj;      /*The object being pressed*/
          lv_obj_t * scroll_obj;   /*The object being scrolled*/
          lv_obj_t * last_pressed; /*The lastly pressed object*/
+         lv_obj_t * last_hovered; /*The lastly hovered object*/
+         lv_area_t scroll_area;
+         lv_point_t gesture_sum; /*Count the gesture pixels to check LV_INDEV_DEF_GESTURE_LIMIT*/
++        lv_point_t gesture_vect; /*HelixScreen: pixels moved since gesture_timestamp*/
++        uint32_t gesture_timestamp; /*HelixScreen: when gesture_min_velocity was last checked*/
+         int32_t diff;
+         /*Short click streaks*/
+         uint8_t short_click_streak;
 diff --git a/src/indev/lv_indev_scroll.c b/src/indev/lv_indev_scroll.c
-index 61306bdf5..2bc2f7d1e 100644
 --- a/src/indev/lv_indev_scroll.c
 +++ b/src/indev/lv_indev_scroll.c
-@@ -31,6 +31,8 @@ static int32_t find_snap_point_y(const lv_obj_t * obj, int32_t min, int32_t max,
+@@ -12,6 +12,7 @@
+ #include "lv_indev_private.h"
+ #include "lv_indev_scroll.h"
+ #include "../core/lv_obj_style_internal.h"
++#include "../misc/lv_timer_private.h" /*HelixScreen: the animation timer's period*/
+ 
+ /*********************
+  *      DEFINES
+@@ -31,6 +32,10 @@
  static void scroll_limit_diff(lv_indev_t * indev, int32_t * diff_x, int32_t * diff_y);
  static int32_t elastic_diff(lv_obj_t * scroll_obj, int32_t diff, int32_t scroll_start, int32_t scroll_end,
                              lv_dir_t dir);
 +static int32_t throw_steps(lv_obj_t * scroll_obj, int32_t * vect, int32_t scroll_throw, uint32_t steps,
 +                           int32_t scroll_start, int32_t scroll_end, lv_dir_t dir);
++static int32_t throw_advance(lv_obj_t * scroll_obj, int32_t * vect, int32_t * early, int32_t scroll_throw,
++                             uint32_t steps, uint32_t early_ms, int32_t scroll_start, int32_t scroll_end, lv_dir_t dir);
  static void has_more_snap_points(lv_obj_t * scroll_obj, lv_dir_t dir, bool * has_start_snap, bool * has_end_snap);
  
  /**********************
-@@ -130,6 +132,14 @@ void lv_indev_scroll_throw_handler(lv_indev_t * indev)
+@@ -130,6 +135,18 @@
  
      int32_t scroll_throw = indev->scroll_throw;
  
@@ -93,10 +242,14 @@ index 61306bdf5..2bc2f7d1e 100644
 +    uint32_t steps = elapsed / LV_DEF_REFR_PERIOD;
 +    indev->pointer.scroll_throw_timestamp = now - elapsed % LV_DEF_REFR_PERIOD;
 +
++    /*When animations run faster than one step per frame, each frame also shows its
++     *share of the step under way.*/
++    uint32_t early_ms = lv_anim_get_timer()->period < LV_DEF_REFR_PERIOD ? elapsed % LV_DEF_REFR_PERIOD : 0;
++
      if(lv_obj_is_scroll_momentum(scroll_obj) == false) {
          indev->pointer.scroll_throw_vect.y = 0;
          indev->pointer.scroll_throw_vect.x = 0;
-@@ -142,16 +152,13 @@ void lv_indev_scroll_throw_handler(lv_indev_t * indev)
+@@ -142,16 +159,14 @@
          indev->pointer.scroll_throw_vect.x = 0;
          /*If no snapping "throw"*/
          if(align_y == LV_SCROLL_SNAP_NONE) {
@@ -108,15 +261,16 @@ index 61306bdf5..2bc2f7d1e 100644
  
 -            indev->pointer.scroll_throw_vect.y = elastic_diff(scroll_obj, indev->pointer.scroll_throw_vect.y, st, sb,
 -                                                              LV_DIR_VER);
-+            int32_t diff_y = throw_steps(scroll_obj, &indev->pointer.scroll_throw_vect.y, scroll_throw, steps, st, sb,
-+                                         LV_DIR_VER);
++            int32_t diff_y = throw_advance(scroll_obj, &indev->pointer.scroll_throw_vect.y,
++                                           &indev->pointer.scroll_throw_early.y, scroll_throw, steps, early_ms,
++                                           st, sb, LV_DIR_VER);
  
 -            lv_obj_scroll_by_raw(scroll_obj, 0,  indev->pointer.scroll_throw_vect.y);
 +            lv_obj_scroll_by_raw(scroll_obj, 0, diff_y);
              if(indev->reset_query) return;
          }
          /*With snapping find the nearest snap point and scroll there*/
-@@ -168,16 +175,13 @@ void lv_indev_scroll_throw_handler(lv_indev_t * indev)
+@@ -168,16 +183,14 @@
          indev->pointer.scroll_throw_vect.y = 0;
          /*If no snapping "throw"*/
          if(align_x == LV_SCROLL_SNAP_NONE) {
@@ -128,15 +282,16 @@ index 61306bdf5..2bc2f7d1e 100644
  
 -            indev->pointer.scroll_throw_vect.x = elastic_diff(scroll_obj, indev->pointer.scroll_throw_vect.x, sl, sr,
 -                                                              LV_DIR_HOR);
-+            int32_t diff_x = throw_steps(scroll_obj, &indev->pointer.scroll_throw_vect.x, scroll_throw, steps, sl, sr,
-+                                         LV_DIR_HOR);
++            int32_t diff_x = throw_advance(scroll_obj, &indev->pointer.scroll_throw_vect.x,
++                                           &indev->pointer.scroll_throw_early.x, scroll_throw, steps, early_ms,
++                                           sl, sr, LV_DIR_HOR);
  
 -            lv_obj_scroll_by_raw(scroll_obj, indev->pointer.scroll_throw_vect.x, 0);
 +            lv_obj_scroll_by_raw(scroll_obj, diff_x, 0);
              if(indev->reset_query) return;
          }
          /*With snapping find the nearest snap point and scroll there*/
-@@ -644,6 +648,28 @@ static void scroll_limit_diff(lv_indev_t * indev, int32_t * diff_x, int32_t * di
+@@ -644,6 +657,56 @@
      }
  }
  
@@ -160,6 +315,34 @@ index 61306bdf5..2bc2f7d1e 100644
 +    }
 +    *vect = v;
 +    return moved;
++}
++
++/**
++ * HelixScreen: advance a scroll throw by `steps` whole steps plus `early_ms` of the
++ * next one. The part shown early is taken off that step when it completes, so the
++ * throw is where throw_steps() alone puts it at every step and covers the same distance.
++ * @param early     pixels of the step under way that are already scrolled, updated in place
++ * @param early_ms  time into the step under way, below LV_DEF_REFR_PERIOD
++ * @return the distance to scroll by
++ */
++static int32_t throw_advance(lv_obj_t * scroll_obj, int32_t * vect, int32_t * early, int32_t scroll_throw,
++                             uint32_t steps, uint32_t early_ms, int32_t scroll_start, int32_t scroll_end, lv_dir_t dir)
++{
++    const int32_t was_early = *early;
++    if(steps == 0 && early_ms == 0) return 0;
++
++    /*The edges as they would be with nothing shown early*/
++    scroll_start += was_early;
++    scroll_end -= was_early;
++    int32_t moved = throw_steps(scroll_obj, vect, scroll_throw, steps, scroll_start, scroll_end, dir);
++
++    *early = 0;
++    if(early_ms > 0) {
++        int32_t v = *vect;
++        int32_t next = throw_steps(scroll_obj, &v, scroll_throw, 1, scroll_start - moved, scroll_end + moved, dir);
++        *early = next * (int32_t)early_ms / LV_DEF_REFR_PERIOD;
++    }
++    return moved + *early - was_early;
 +}
 +
  static int32_t elastic_diff(lv_obj_t * scroll_obj, int32_t diff, int32_t scroll_start, int32_t scroll_end,

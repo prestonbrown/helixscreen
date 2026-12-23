@@ -4,6 +4,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
@@ -325,30 +326,32 @@ TEST_CASE("AD5X IFS eject_lane retracts its port by the material's length and sp
     }
 }
 
-TEST_CASE_METHOD(RunningAd5xIfs,
-                 "AD5X IFS eject_lane optimistically clears the ejected lane's presence (#1065)",
+// The lane reads empty at once, while its port reads occupied until the retract
+// clears it. Occupied after the eject finished is filament left behind, not a spool.
+TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS eject holds its lane empty until the port is judged",
                  "[ams][ad5x_ifs][1065]") {
-    // Field repro: after ejecting a lane the multi-filament menu kept showing it
-    // loaded and still offered Eject. eject_lane's only refresh is
-    // schedule_zcolor_query, and that confirming GET_ZCOLOR/IFS_STATUS poll starves
-    // behind the blocking eject gcode on the constrained AD5X, so presence never
-    // updates. The eject physically retracts the filament clear of the port silk
-    // sensor, so the lane IS empty — reflect that locally at once, without waiting
-    // for the poll (SILENT disabled here to model the starved poll).
-    Ad5xIfsTestAccess::set_zcolor_supported(backend, false); // confirming poll won't run
-
-    // Lane 3 (slot 2) present with filament -> AVAILABLE (menu offers Eject).
-    Ad5xIfsTestAccess::set_port_presence(backend, 2, true);
-    Ad5xIfsTestAccess::set_color(backend, 2, "F72224");
-    Ad5xIfsTestAccess::set_material(backend, 2, "PETG");
-    REQUIRE(backend.get_slot_info(2).status == SlotStatus::AVAILABLE);
-
+    TestableAd5xIfsBackend backend;
+    Ad5xIfsTestAccess::set_running(backend, true);
+    helix::test::ScopedNoticeCapture notices;
+    const auto reads = [&](bool present) {
+        Ad5xIfsTestAccess::status_frame(
+            backend, json{{"zmod_ifs", {{"Chan", 3}, {"Ports", {true, true, present, true}}}}});
+        drain_queue();
+        return backend.get_slot_info(2).status;
+    };
+    REQUIRE(reads(true) == SlotStatus::AVAILABLE);
     REQUIRE(backend.eject_lane(2).success());
-
-    // Menu must update immediately: the lane reads empty (offers Load, not Eject)
-    // even though the confirming poll never ran.
-    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 2));
     CHECK(backend.get_slot_info(2).status == SlotStatus::EMPTY);
+    CHECK(reads(true) == SlotStatus::EMPTY);
+    CHECK(backend.slot_insert_presence(2) == true);
+    CHECK(backend.get_system_info().current_slot != 2);
+
+    backend.captured_completion();
+    process_lvgl(2000);
+    CHECK(reads(true) == SlotStatus::AVAILABLE);
+    CHECK(notices.count("Filament is still in Slot 3. Pull it out by hand.") == 1);
+    CHECK(reads(false) == SlotStatus::EMPTY);
+    CHECK(backend.slot_insert_presence(2) == false);
 }
 
 // unload_filament dispatch: a bare IFS_REMOVE_PRUTOK is a ZMOD no-op, so the

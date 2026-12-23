@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "build_plate.h"
 #include "gcode_ops_detector.h"
 
 #include <functional>
@@ -189,14 +190,6 @@ class GCodeFileModifier {
     [[nodiscard]] ModificationResult apply(const std::string& filepath);
 
     /**
-     * @brief Apply modifications to G-code content string (for testing)
-     *
-     * @param content The G-code content as a string
-     * @return Modified content as string, or empty on error
-     */
-    [[nodiscard]] std::string apply_to_content(const std::string& content);
-
-    /**
      * @brief Apply modifications using streaming (for large files)
      *
      * This method processes the file line-by-line without loading it entirely
@@ -265,6 +258,17 @@ class GCodeFileModifier {
     bool add_print_start_skip_params(
         const ScanResult& scan_result,
         const std::vector<std::pair<std::string, std::string>>& skip_params);
+
+    /**
+     * @brief Change every bed target in @p change, after the other edits were added
+     *
+     * Only the last edit of a line applies, so a line another edit already
+     * replaces gets its new target inside that replacement.
+     *
+     * @return false when any target could not be placed; the modifications are
+     *         then not to be applied
+     */
+    [[nodiscard]] bool change_bed_targets(const build_plate::BedChange& change);
 
     // Static utilities
 

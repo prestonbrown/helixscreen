@@ -73,20 +73,7 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
         job.nozzle_temp = helix::json_util::safe_double(meta, "first_layer_extr_temp");
         job.bed_temp = helix::json_util::safe_double(meta, "first_layer_bed_temp");
 
-        // Parse all available thumbnails with dimensions
-        if (const json* thumbnails = helix::json_util::find_array(meta, "thumbnails")) {
-            helix::json_util::for_each_element(*thumbnails, [&job](const json& t) {
-                ThumbnailInfo info;
-                info.relative_path = helix::json_util::safe_string(t, "relative_path", "");
-                // safe_int also coerces the string-encoded dimensions some
-                // slicers emit ("400" rather than 400).
-                info.width = helix::json_util::safe_int(t, "width", 0);
-                info.height = helix::json_util::safe_int(t, "height", 0);
-                if (!info.relative_path.empty()) {
-                    job.thumbnails.push_back(info);
-                }
-            });
-        }
+        job.thumbnails = helix::parse_thumbnails(meta);
 
         // UUID and file size for precise history matching
         job.uuid = helix::json_util::safe_string(meta, "uuid", "");

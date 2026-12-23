@@ -529,6 +529,8 @@
   <translation tag="Are you sure? This will power off or restart this device." it="Sei sicuro? Questo spegnerà o riavvierà questo dispositivo."/>
   <translation tag="Arrows" it="Frecce"/>
   <translation tag="Arrows + Home" it="Frecce + Home"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." it="Secondo il file, il piano è a {0} per il primo strato, poi {1}."/>
+  <translation tag="As sliced, the bed is {0}." it="Secondo il file, il piano è a {0}."/>
   <translation tag="Ask before switching to another tool" it="Chiedi prima di passare a un altro utensile"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" it="Chiedi prima che il pannello Avanzate spenga o riavvii"/>
   <translation tag="Ask before turning off the stepper motors" it="Chiedi prima di disattivare i motori stepper"/>
@@ -665,6 +667,7 @@
   <translation tag="Bed mesh profile not found" it="Profilo mesh del piano non trovato"/>
   <translation tag="Bed mesh..." it="Mesh piano..."/>
   <translation tag="Bed needs manual leveling" it="Il piano richiede livellamento manuale"/>
+  <translation tag="Bed plate" it="Piatto di stampa"/>
   <translation tag="Bed screws" it="Viti piano"/>
   <translation tag="Bed size unknown" it="Dimensione del piatto sconosciuta"/>
   <translation tag="Bed target set to {}" it="Obiettivo piano impostato a {}"/>
@@ -923,6 +926,7 @@
   <translation tag="Can&apos;t restart Klipper while a print is running." it="Impossibile riavviare Klipper durante una stampa."/>
   <translation tag="Can&apos;t save: the value is set in another file" it="Impossibile salvare: il valore è impostato in un altro file"/>
   <translation tag="Can&apos;t talk to stepper driver {1}" it="Impossibile comunicare con il driver passo-passo {1}"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" it="Impossibile capire a quale utensile è destinato {}, quindi non è stato eseguito"/>
   <translation tag="Cancel" it="Annulla"/>
   <translation tag="Cancel Escalation" it="Annulla escalation"/>
   <translation tag="Cancel Print" it="Annulla stampa"/>
@@ -1121,7 +1125,6 @@
   <translation tag="Choose display language" it="Scegli lingua di visualizzazione"/>
   <translation tag="Choose head" it="Scegli testina"/>
   <translation tag="Choose how frames are captured during printing" it="Scegli come vengono catturati i fotogrammi durante la stampa"/>
-  <translation tag="Choose rendering mode for G-code visualization" it="Scegli modalità di rendering per visualizzazione G-code"/>
   <translation tag="Choose rendering mode for bed mesh visualization" it="Scegli modalità di rendering per visualizzazione mesh piano"/>
   <translation tag="Choose sound style" it="Scegli stile sonoro"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." it="Scegli il modello corrispondente alla tua stampante. Questo imposta le macro di stampa, i ruoli delle ventole e il comportamento di calibrazione usati da HelixScreen."/>
@@ -1759,6 +1762,7 @@
   <translation tag="Emergency stop pressed" it="Arresto di emergenza premuto"/>
   <translation tag="Empty" it="Vuoto"/>
   <translation tag="Empty slots disable the associated functionality" it="Gli slot vuoti disabilitano le funzionalità associate"/>
+  <translation tag="Empty: insert filament to load" it="Vuoto: inserisci il filamento per caricare"/>
   <translation tag="Enable" it="Abilita"/>
   <translation tag="Enable Brush Wipe" it="Abilita la pulizia con spazzola"/>
   <translation tag="Enable Bypass" it="Abilita bypass"/>
@@ -1803,6 +1807,8 @@
   <translation tag="Endless Spool is turned off on this MMU" it="La bobina infinita è disattivata su questo MMU"/>
   <translation tag="Endless Spool state unknown" it="Stato della bobina infinita sconosciuto"/>
   <translation tag="Endstop {1} is stuck triggered" it="Il finecorsa {1} è bloccato in stato attivato"/>
+  <translation tag="Engineering" it="Engineering"/>
+  <translation tag="Engineering Plate" it="Piatto Engineering"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" it="Assicurati che Happy Hare o AFC sia installato e configurato"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" it="0 per nessun limite, altrimenti almeno {} mm³/s"/>
   <translation tag="Enter API Key" it="Inserisci chiave API"/>
@@ -2162,6 +2168,7 @@
   <translation tag="Filament is loaded at the toolhead. Unload it first, so it does not soften in the extruder while the bed heats." it="C&apos;è filamento caricato nella testina. Scaricalo prima, così non si ammorbidisce nell&apos;estrusore mentre il piano si scalda."/>
   <translation tag="Filament is still at the empty head&apos;s feeder" it="C&apos;è ancora filamento nell&apos;alimentatore della testina vuota"/>
   <translation tag="Filament is still at the nozzle after unloading. The cut or retract may not have completed. Clear the toolhead before loading another spool." it="Dopo lo scaricamento il filamento è ancora all&apos;ugello. Il taglio o la retrazione potrebbe non essere completato. Libera la testina prima di caricare un&apos;altra bobina."/>
+  <translation tag="Filament is still in {}. Pull it out by hand." it="C&apos;è ancora filamento in {}. Estrailo a mano."/>
   <translation tag="Filament is still loaded. Unload it before enabling bypass." it="Il filamento è ancora caricato. Scaricalo prima di attivare il bypass."/>
   <translation tag="Filament is still present after the cut — the blade may be dull or misaligned" it="Dopo il taglio è ancora presente del filamento. La lama potrebbe essere consumata o disallineata"/>
   <translation tag="Filament is tangled" it="Il filamento è aggrovigliato"/>
@@ -2296,6 +2303,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" it="Per il primo homing Z: registra lo strumento messo sulla testina"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" it="Per materiali che richiedono un&apos;enclosure calda, come ABS o ASA"/>
   <translation tag="For prices that do not come from Spoolman" it="Per i prezzi che non provengono da Spoolman"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." it="Per {0}: {1} per il primo strato, poi {2}."/>
+  <translation tag="For {0}, it is {1}." it="Per {0}: {1}."/>
   <translation tag="For: {}" it="Per: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" it="Forza le ventole MMU spente o accese, o segui il controllo ventola"/>
   <translation tag="Force/weight sensors" it="Sensori di forza/peso"/>
@@ -2457,6 +2466,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." it="Riscalda l&apos;ugello alla temperatura di stampa del filamento, attendi che la raggiunga, poi riprova."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." it="Riscalda l&apos;ugello alla temperatura di stampa, poi riprendi."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." it="Riscalda l&apos;ugello, estrai a mano il filamento dalla testina e controlla la lama della taglierina, poi riprova."/>
+  <translation tag="Heat to %s to purge or extrude" it="Riscalda a %s per spurgare o estrudere"/>
   <translation tag="Heat to at least %s for filament operations" it="Riscalda ad almeno %s per le operazioni sul filamento"/>
   <translation tag="Heat {} above {} before resuming" it="Riscaldare {} sopra {} prima di riprendere"/>
   <translation tag="Heatbed Temperature" it="Temperatura piano riscaldato"/>
@@ -2521,6 +2531,7 @@
   <translation tag="HelixScreen Crashed" it="HelixScreen si è arrestato"/>
   <translation tag="HelixScreen Macros" it="Macro HelixScreen"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." it="HelixScreen aggiunge [include helix-plr/*.cfg] a printer.cfg così che una ripresa ricarichi la mesh con cui è iniziata la stampa. Accanto a printer.cfg viene conservato un backup, e Klipper va riavviato perché la modifica abbia effetto."/>
+  <translation tag="HelixScreen can&apos;t change this file." it="HelixScreen non può modificare questo file."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." it="HelixScreen non può riavviare Klipper su questa stampante. Spegni e riaccendi la stampante per riavviarlo."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." it="HelixScreen non può riavviare Moonraker su questa stampante. Spegni e riaccendi la stampante."/>
   <translation tag="HelixScreen is detecting your display orientation" it="HelixScreen sta rilevando l&apos;orientamento del display"/>
@@ -2639,6 +2650,7 @@
   <translation tag="How many labels to print" it="Quante etichette stampare"/>
   <translation tag="How much a load pushes through the nozzle" it="Quanto un caricamento spinge attraverso l&apos;ugello"/>
   <translation tag="How progress bars are drawn" it="Come vengono disegnate le barre di avanzamento"/>
+  <translation tag="How the G-code preview is drawn. K1 printers show the thumbnail during a print." it="Come viene disegnata l&apos;anteprima del G-code. Le stampanti K1 mostrano la miniatura durante la stampa."/>
   <translation tag="How the Jog tab arranges its buttons" it="Come la scheda Jog dispone i suoi pulsanti"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." it="Come sono azionati gli assi della stampante, secondo la configurazione Klipper. HelixScreen lo usa per decidere come funziona l&apos;homing e quali strumenti per cinghie e movimento si applicano."/>
   <translation tag="How the toolhead icon appears" it="Aspetto dell&apos;icona della testina"/>
@@ -2745,6 +2757,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" it="Installa di notte riavvia lo schermo alle 3 quando la stampante è inattiva"/>
   <translation tag="Install plugin" it="Installa plugin"/>
   <translation tag="Install script not found. Use the remote install command instead." it="Script di installazione non trovato. Usa invece il comando di installazione remota."/>
+  <translation tag="Install the HelixPrint plugin to change it here." it="Installa il plugin HelixPrint per cambiarlo qui."/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" it="Installa il plugin HelixPrint per abilitare modifiche G-code rapide. Esegui questo comando via SSH sulla stampante:"/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." it="Installa il plugin a cui appartiene, oppure rinomina o rimuovi la sezione, poi riavvia Klipper."/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." it="Installa il plugin, oppure rimuovi la sezione duplicata o sconosciuta, poi riavvia Klipper."/>
@@ -3063,6 +3076,7 @@
   <translation tag="Live now, until Klipper restarts" it="Attivo ora, fino al riavvio di Klipper"/>
   <translation tag="Live view from your webcam" it="Vista live dalla webcam"/>
   <translation tag="Load" it="Carica"/>
+  <translation tag="Load &amp; Resume" it="Carica e riprendi"/>
   <translation tag="Load Cell" it="Cella di carico"/>
   <translation tag="Load Cells" it="Celle di carico"/>
   <translation tag="Load Extruder" it="Carica estrusore"/>
@@ -3418,6 +3432,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." it="Sposta a mano la testina al centro e il piano in fondo."/>
   <translation tag="Move the toolhead end to end by hand to spread it." it="Muovi a mano la testina da un capo all&apos;altro per distribuirlo."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." it="Sposta la testina, esegui l&apos;homing degli assi, livella il piano e regola con precisione temperature, ventole e altre impostazioni di movimento."/>
+  <translation tag="Move this tag?" it="Spostare questo tag?"/>
   <translation tag="Move would go past the printer&apos;s limits" it="Il movimento supererebbe i limiti della stampante"/>
   <translation tag="Moved" it="Spostato"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." it="Muove la testina per misurare le frequenze di vibrazione su ogni asse. Richiede 2-3 minuti. La stampante farà rumore — è normale."/>
@@ -4374,6 +4389,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." it="Spingi il filamento a mano nella testina, poi tocca Riprendi."/>
   <translation tag="Push it in by hand and extrude until it comes out" it="Spingilo dentro a mano ed estrudi finché non esce"/>
   <translation tag="Push it in by hand and load until plastic comes out" it="Spingilo dentro a mano e carica finché non esce plastica"/>
+  <translation tag="Push new filament into {}, then tap Resume." it="Inserisci il nuovo filamento in {}, poi tocca Riprendi."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." it="Spingere il filamento di pulizia nell&apos;estrusore fino in fondo, poi toccare Estrusione."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." it="Spingi il filamento nell&apos;estrusore fino in fondo. Viene afferrato automaticamente, oppure tocca Estrusione."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." it="Spingi il filamento nella testina finché l&apos;estrusore non lo afferra, poi riprova."/>
@@ -5060,7 +5076,6 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." it="Scegli la luminosità dello schermo e quando va a riposo. Puoi cambiare tutto più tardi in Impostazioni."/>
   <translation tag="Set local timezone for time display" it="Imposta fuso orario locale per l&apos;ora"/>
   <translation tag="Set logging verbosity for troubleshooting" it="Imposta il livello di dettaglio del log per la risoluzione dei problemi"/>
-  <translation tag="Set material" it="Imposta materiale"/>
   <translation tag="Set max_accel to your highest." it="Imposta max_accel al tuo valore più alto."/>
   <translation tag="Set temperature between {} and {}" it="Imposta una temperatura tra {} e {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" it="Regola le cinghie X e Y con i tenditori motorizzati"/>
@@ -5169,6 +5184,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." it="Esegui di nuovo lo slicing del file con il diametro dell&apos;ugello corretto e il profilo U1."/>
   <translation tag="Slice the file in millimeters." it="Esegui lo slicing del file in millimetri."/>
   <translation tag="Sliced colors" it="Colori sezionati"/>
+  <translation tag="Sliced for Another Plate" it="Sliced per un altro piatto"/>
   <translation tag="Sliced for a Different Setup" it="Preparato per un&apos;altra configurazione"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." it="Elaborato per un ugello High Flow su T{}; la stampante ha un ugello standard."/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." it="Elaborato per un ugello High Flow; la stampante ha un ugello standard."/>
@@ -5176,6 +5192,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." it="Elaborato per un ugello standard; la stampante ha High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." it="Preparato per un ugello da {:g} mm su T{}; la stampante ha {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." it="Preparato per un ugello da {:g} mm; la stampante ha {:g} mm."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." it="Sliced per {0}. Sulla stampante: {1}."/>
   <translation tag="Sliced for {}, not {}." it="Preparato per {}, non per {}."/>
   <translation tag="Slicer" it="Slicer"/>
   <translation tag="Slide the paper back and forth." it="Fai scorrere la carta avanti e indietro."/>
@@ -5191,6 +5208,11 @@
   <translation tag="Slots" it="Slot"/>
   <translation tag="Slow pull" it="Ritiro lento"/>
   <translation tag="Small labels help keep controls calm and focused." it="Le etichette piccole aiutano a mantenere i controlli ordinati e mirati."/>
+  <translation tag="Smooth Cool" it="Freddo liscio"/>
+  <translation tag="Smooth Cool Plate" it="Piatto freddo liscio"/>
+  <translation tag="Smooth PEI" it="PEI liscio"/>
+  <translation tag="Smooth PEI Plate" it="Piatto PEI liscio"/>
+  <translation tag="Smooth PEI Plate (High Temp)" it="Piatto PEI liscio (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" it="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" it="Snapmaker U1"/>
   <translation tag="Snapshot only" it="Solo istantanea"/>
@@ -5363,6 +5385,7 @@
   <translation tag="Stepper driver {} overheated and shut down" it="Il driver del motore passo-passo {} si è surriscaldato e si è spento"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." it="Lettura del registro delle corsie della stampante in corso. Riprova tra un momento."/>
   <translation tag="Still reading the printer&apos;s lane records" it="Lettura dei dati delle corsie della stampante in corso"/>
+  <translation tag="Still reading this file. Try again in a moment." it="Lettura del file in corso. Riprova tra un attimo."/>
   <translation tag="Still running; no reply after {} min" it="Ancora in corso; nessuna risposta dopo {} min"/>
   <translation tag="Still saving this spool…" it="Salvataggio di questa bobina in corso…"/>
   <translation tag="Still working... taking longer than usual" it="Ancora in corso... ci vuole più tempo del solito"/>
@@ -5410,6 +5433,8 @@
   <translation tag="Success Rate" it="Tasso di successo"/>
   <translation tag="Success!" it="Successo!"/>
   <translation tag="Summary" it="Riepilogo"/>
+  <translation tag="SuperTack" it="SuperTack"/>
+  <translation tag="SuperTack Plate" it="Piatto SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" it="Sopprime le righe di stato periodiche &apos;T:.../B:...&apos;"/>
   <translation tag="Suppress periodic temperature status lines" it="Sopprime le righe di stato periodiche della temperatura"/>
   <translation tag="Suppress raw debug output from printer firmware modules" it="Sopprime l&apos;output di debug grezzo dai moduli firmware della stampante"/>
@@ -5562,6 +5587,10 @@
   <translation tag="Testing, servo, and motor operations" it="Operazioni di test, servo e motore"/>
   <translation tag="Text Clock" it="Orologio testuale"/>
   <translation tag="Text and button size. Applies after restart." it="Dimensione di testo e pulsanti. Attiva dopo il riavvio."/>
+  <translation tag="Textured Cool" it="Freddo ruvido"/>
+  <translation tag="Textured Cool Plate" it="Piatto freddo ruvido"/>
+  <translation tag="Textured PEI" it="PEI ruvido"/>
+  <translation tag="Textured PEI Plate" it="Piatto PEI ruvido"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." it="Grazie! I dati anonimi di utilizzo aiutano a migliorare HelixScreen."/>
   <translation tag="That file command cannot run here." it="Quel comando file non può essere eseguito qui."/>
   <translation tag="That lane is not known" it="Questa corsia non è nota"/>
@@ -5631,6 +5660,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." it="Il profilo mesh del piano &apos;{1}&apos; non è mai stato salvato su questa stampante."/>
   <translation tag="The bed no longer matches the saved mesh" it="Il piano non corrisponde più alla mesh salvata"/>
   <translation tag="The bed temperature asked for is outside the allowed range." it="La temperatura del piano richiesta è fuori dall&apos;intervallo consentito."/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." it="Non è stato possibile cambiare la temperatura del piano, quindi non è stato avviato nulla."/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." it="La lettura della temperatura del piano è fuori intervallo: il suo sensore è allentato o danneggiato."/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." it="Il piano si spegne. Le bobine restano registrate sul piano finché non confermi di averle tolte."/>
   <translation tag="The bed was reported dirty, so this print cannot resume." it="Il piano è stato segnalato come sporco, quindi questa stampa non può riprendere."/>
@@ -6018,7 +6048,9 @@
   <translation tag="The step didn&apos;t finish" it="Il passaggio non è stato completato"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." it="La subnet mask non è valida. Usa una forma come 255.255.255.0 o 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." it="Il tag su {} appartiene alla bobina Spoolman #{}. Spostarlo alla bobina #{}? In caso contrario, la stampante tornerà alla vecchia bobina alla prossima lettura del tag."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" it="Il tag su {} appartiene alla bobina #{}. Spostarlo alla bobina #{}?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." it="Il lettore di tag imposta Pressure Advance su questa stampante, quindi un valore salvato sulla bobina non verrebbe usato."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" it="Il tag non è stato spostato: la bobina o il tag è cambiato"/>
   <translation tag="The tag was not remembered: the spool changed" it="Il tag non è stato ricordato: la bobina è cambiata"/>
   <translation tag="The temperature was changed elsewhere." it="La temperatura è stata modificata altrove."/>
   <translation tag="The tensioners pull each belt to its target" it="I tenditori portano ogni cinghia alla tensione obiettivo"/>
@@ -6626,6 +6658,8 @@
   <translation tag="Use printer type to select image" it="Usa il tipo di stampante per selezionare l&apos;immagine"/>
   <translation tag="Use the default" it="Usa il valore predefinito"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" it="Usa il layout iniziale impostato sullo schermo della stampante"/>
+  <translation tag="Use {0}" it="Usa {0}"/>
+  <translation tag="Use {0} / {1}" it="Usa {0} / {1}"/>
   <translation tag="Use {:.1f} mm" it="Usa {:.1f} mm"/>
   <translation tag="Use {}" it="Usa {}"/>
   <translation tag="Used when a material has no entry" it="Usato quando un materiale non ha una voce"/>
@@ -6725,6 +6759,7 @@
   <translation tag="Warn if a door is open" it="Avvisa se una porta è aperta"/>
   <translation tag="Warning" it="Avviso"/>
   <translation tag="Warnings &amp; errors" it="Avvisi ed errori"/>
+  <translation tag="Warns if a file is for another plate" it="Avvisa quando un file è stato preparato per un altro piatto"/>
   <translation tag="Watch" it="Osserva"/>
   <translation tag="Watch and control this screen from a browser" it="Visualizza e controlla questo schermo da un browser"/>
   <translation tag="Watch on Your Phone" it="Guarda sul telefono"/>
@@ -7166,11 +7201,15 @@
   <translation tag="you have" it="hai"/>
   <translation tag="you: first {} min" it="tu: primi {} min"/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" it="{0:.0f}-{1:.0f} mm/s: l&apos;ondulazione {2}x incontra una risonanza a {3:.0f} Hz"/>
+  <translation tag="{0} Is On" it="C&apos;è {0}"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." it="{0} sono aperte. {1} si stampa meglio in un&apos;enclosure calda e chiusa; una porta aperta raffredda la camera e può causare deformazioni o strati che si separano. Chiudile o avvia comunque."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" it="{0} è montato. Con una sonda condivisa, calibra con {1}. Continuare con {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." it="{0} è aperta. {1} si stampa meglio in un&apos;enclosure calda e chiusa; una porta aperta raffredda la camera e può causare deformazioni o strati che si separano. Chiudila o avvia comunque."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." it="{0} ha finito il filamento. Inserisci il nuovo filamento in {1}, poi tocca Carica e riprendi."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" it="Motore {0}, compensazione attivata: {1:.0f} mm/s ({2} di {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" it="Motore {0}: {1:.0f} mm/s ({2} di {3})"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." it="{0}: {1} per il primo strato, poi {2}."/>
+  <translation tag="{0} needs {1}." it="{0}: servono {1}."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." it="{0} risuona molto più di {1} a {2:.0f} Hz. Indica una differenza meccanica (grani della puleggia, cuscinetti dei rinvii, scorrimento della cinghia), non la tensione."/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" it="Ondulazione {0}x a {1:.0f} mm/s: {2:.0f} prima, {3:.0f} dopo ({4}% in meno)"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" it="Ondulazione {0}x a {1:.0f} mm/s: {2:.0f} prima, {3:.0f} dopo ({4}% in più)"/>
@@ -7264,6 +7303,7 @@
   <translation tag="{} h of {} h" it="{} h su {} h"/>
   <translation tag="{} h {} min" it="{} h {} min"/>
   <translation tag="{} hand feed did not finish" it="{} alimentazione manuale non terminata"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." it="{} ha di nuovo filamento. Tocca Carica e riprendi per caricarlo e continuare la stampa."/>
   <translation tag="{} has no filament" it="{} non ha filamento"/>
   <translation tag="{} has no filament type set" it="{} non ha un tipo di filamento impostato"/>
   <translation tag="{} has no hotend" it="{} non ha un hotend"/>

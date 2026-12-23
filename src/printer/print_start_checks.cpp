@@ -590,6 +590,70 @@ CheckResult gate_timelapse_frames(const PrintStartContext& ctx) {
     return as_alert(std::move(r), alerts::Alert::NoTimelapseFrames);
 }
 
+CheckResult gate_build_plate(const PrintStartContext& ctx) {
+    const build_plate::Check& plate = ctx.plate;
+    if (!plate.other_plate || !plate.temps_differ) {
+        return pass_result();
+    }
+    const std::string on_printer = build_plate::plate_name(plate.on_printer);
+    spdlog::info("[PrintStartController] Sliced for {}, {} is set - showing pre-print warning ({})",
+                 plate.file_plate_name, on_printer,
+                 plate.change ? "bed change offered" : plate.no_change_reason);
+
+    // One number when both targets read the same.
+    const auto shown = [](const build_plate::BedTemps& t) {
+        return std::make_pair(units::format_display_temp(t.first),
+                              units::format_display_temp(t.rest));
+    };
+    std::string body = build_plate::mismatch_text(plate);
+    if (plate.sliced) {
+        const auto [first, rest] = shown(*plate.sliced);
+        body += "\n";
+        body += first == rest
+                    ? fmt::format(fmt::runtime(lv_tr("As sliced, the bed is {0}.")), first)
+                    : fmt::format(fmt::runtime(lv_tr(
+                                      "As sliced, the bed is {0} for the first layer, then {1}.")),
+                                  first, rest);
+    }
+    if (plate.wanted) {
+        const auto [first, rest] = shown(*plate.wanted);
+        const char* one = plate.change ? lv_tr("For {0}, it is {1}.") : lv_tr("{0} needs {1}.");
+        const char* two = plate.change ? lv_tr("For {0}, it is {1} for the first layer, then {2}.")
+                                       : lv_tr("{0} needs {1} for the first layer, then {2}.");
+        body += "\n";
+        body += first == rest ? fmt::format(fmt::runtime(one), on_printer, first)
+                              : fmt::format(fmt::runtime(two), on_printer, first, rest);
+    }
+    if (!plate.change && plate.file_plate) {
+        body += "\n";
+        using build_plate::EditRoute;
+        body += plate.blocked == EditRoute::PluginMissing
+                    ? lv_tr("Install the HelixPrint plugin to change it here.")
+                : plate.blocked == EditRoute::StillReading
+                    ? lv_tr("Still reading this file. Try again in a moment.")
+                    : lv_tr("HelixScreen can't change this file.");
+    }
+
+    CheckResult r =
+        warn_result(lv_tr("Sliced for Another Plate"), std::move(body), lv_tr("Start Anyway"));
+    r.recommends_alternative = plate.change.has_value();
+    if (plate.change) {
+        const auto [first, rest] = shown(plate.change->temps);
+        r.alternatives.push_back(
+            {first == rest
+                 ? fmt::format(fmt::runtime(lv_tr("Use {0}")), first)
+                 : fmt::format(fmt::runtime(lv_tr("Use {0} / {1}")),
+                               units::to_display_temp_whole(plate.change->temps.first), rest),
+             GateChoice::BedForPlate});
+    }
+    if (plate.file_plate) {
+        r.alternatives.push_back({fmt::format(fmt::runtime(lv_tr("{0} Is On")),
+                                              build_plate::plate_short_name(*plate.file_plate)),
+                                  GateChoice::FilePlateIsOn});
+    }
+    return r;
+}
+
 CheckResult gate_outer_wall_speed(const PrintStartContext& ctx) {
     namespace ripple = calibration::ripple;
     if (!ctx.outer_wall_speed_mm_s || ctx.ripple_bands.empty()) {
@@ -1173,6 +1237,8 @@ const std::vector<PrintStartGate>& default_print_start_gates() {
         {"printer_stopping_command", gate_printer_stopping_command},
         // Then a file the printer cannot run as sliced.
         {"fit_check", gate_fit_check},
+        // Then a file made for another build plate: its bed temperatures are wrong.
+        {"build_plate", gate_build_plate},
         // Then a file whose materials cannot share one print.
         {"mixed_temperature_materials", gate_mixed_temperature_materials},
         {"insufficient_spool_weight", gate_insufficient_spool_weight},

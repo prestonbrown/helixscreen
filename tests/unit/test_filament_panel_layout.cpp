@@ -387,6 +387,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const Layout layouts[] = {
         {"800x480", 800, 480, "413", "287", 0, "purge_clean_row", "purge_clean_row",
          "extrude_block"},
+        {"800x480 toolchanger", 800, 480, "413", "206", 1, "purge_clean_row", "purge_clean_row",
+         "purge_clean_row"},
         {"480x400", 480, 400, "238", "230", 0, "purge_clean_row", "purge_clean_row",
          "purge_clean_row"},
         {"480x272", 480, 272, "250", "144", 0, "filament_change_row", "operations_heading_row",

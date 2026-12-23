@@ -46,6 +46,11 @@ class PrintPreparationManagerTestAccess {
     preprint_phase_overrides(const helix::ui::PrintPreparationManager& m) {
         return m.preprint_phase_overrides();
     }
+    /// The bed change start_print() took for the start in flight.
+    static void set_start_bed(helix::ui::PrintPreparationManager& m,
+                              helix::build_plate::BedTemps temps) {
+        m.start_bed_ = helix::build_plate::BedChange{temps, {}};
+    }
     /// Keep @p scan as the answer for the file whose scan_key() is @p key.
     static void keep_scan(helix::ui::PrintPreparationManager& m, const std::string& key,
                           helix::gcode::ScanResult scan) {

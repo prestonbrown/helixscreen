@@ -9,6 +9,8 @@
 
 #include <spdlog/fmt/fmt.h>
 
+#include <cstring>
+
 std::string RunoutGuidanceModal::switching_text(const std::string& target_name) {
     return fmt::format(
         fmt::runtime(lv_tr("Switching to {}. The printer heats and purges it, then resumes the "
@@ -16,7 +18,18 @@ std::string RunoutGuidanceModal::switching_text(const std::string& target_name) 
         target_name);
 }
 
+void RunoutGuidanceModal::publish_resume_text() {
+    const char* text = lv_subject_get_int(&autofeed_capable_subject_) == 1 ? lv_tr("Load & Resume")
+                                                                           : lv_tr("Resume Print");
+    if (std::strcmp(text, lv_subject_get_string(&resume_text_subject_)) != 0) {
+        lv_subject_set_string(&resume_text_subject_, text);
+    }
+}
+
 void RunoutGuidanceModal::on_show() {
+    // The language may have changed since the label was last published.
+    publish_resume_text();
+
     // The XML header icon is the runout warning; an advisory show (a tap on the
     // home Filament tile) takes the neutral filament glyph instead.
     if (lv_subject_get_int(&advisory_subject_) == 1) {

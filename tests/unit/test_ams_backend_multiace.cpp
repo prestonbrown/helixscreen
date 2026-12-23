@@ -923,6 +923,8 @@ TEST_CASE_METHOD(MultiAceFixture, "Resume on an ACE head proceeds only once the 
         }
         if (row.runout) {
             SnapmakerTestAccess::set_sensor_present(b, 1, false);
+            // The dialog asks for a load too, and holds Resume for no feeder.
+            CHECK(b.runout_reload(1) == helix::RunoutReload::Load);
         }
         b.sent.clear();
 

@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "frame_pacing.h"
 #include "refresh_timing_env.h"
 #include "test_helpers/scoped_env.h"
 
@@ -57,6 +58,26 @@ TEST_CASE("refresh timing defaults when nothing is set", "[application][display]
     const RefreshTiming defaults;
     CHECK(defaults.screensaver_refr_period_ms == t.screensaver_refr_period_ms);
     CHECK(defaults.screensaver_loop_min_sleep_ms == t.screensaver_loop_min_sleep_ms);
+}
+
+TEST_CASE("a board redraws at the panel's rate while touched only where it has room",
+          "[application][display][refresh_period]") {
+    using helix::board::Board;
+    const auto period = [](Board b, bool drm, uint32_t mhz, unsigned cores,
+                           std::optional<uint32_t> forced = {}) {
+        return helix::decide_frame_pacing({b, drm, mhz, cores, forced}).period_ms;
+    };
+    CHECK(period(Board::Generic, true, 60'000, 4) == 16);
+    CHECK(period(Board::Generic, true, 68'350, 4) == 14);
+    CHECK(period(Board::SnapmakerU1, true, 44'996, 4) == 22);
+    CHECK(period(Board::Generic, true, 0, 4) == 0);
+    CHECK(period(Board::Generic, false, 60'000, 4) == 0);
+    CHECK(period(Board::Generic, true, 60'000, 2) == 0);
+    for (Board b : {Board::K1, Board::K2, Board::Cc1, Board::Ad5m, Board::Ad5x, Board::Creator5}) {
+        CHECK(period(b, true, 60'000, 4) == 0);
+    }
+    CHECK(period(Board::Generic, true, 60'000, 4, 0) == 0); // the environment wins both ways
+    CHECK(period(Board::K1, false, 0, 2, 20) == 20);
 }
 
 TEST_CASE("an EGL switch reaches the driver unless it is 0, and reports a refusal",

@@ -1,0 +1,80 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Filament panel's heads, across its top on a printer with several: a tab
+     per head (tool_target_row.xml) with its name, temperature and filament,
+     then Pick up / Park, over a line in the highlighted tab's color. The tab
+     aims every card below the line at that head and never changes tools; Pick
+     up / Park does. ToolHeadsModel sizes the tabs: tall enough to name the
+     material where the screen has the height, else one touch target. More heads
+     than fit drag sideways inside the row of tabs. -->
+<component>
+  <consts>
+    <!-- The width of a labelled Pick up / Park. Both hold it, so the tabs keep
+         their size when the button flips. -->
+    <px name="tool_action_btn_min_w" value="112"/>
+  </consts>
+  <api>
+    <!-- Where the heads crowd the tabs, Pick up / Park show their glyph alone:
+         any row of heads below 800x480 (an ultrawide's row has the width), more
+         than six above it. -->
+    <prop name="tool_action_crowded"
+          type="string" default="(ui_breakpoint le 2 and ui_is_ultrawide eq 0) or tool_switcher_heads gt 6"/>
+  </api>
+  <styles>
+    <style name="tool_action_label_w" min_width="#tool_action_btn_min_w"/>
+    <style name="tool_action_glyph_w" min_width="#touch_target_min"/>
+  </styles>
+  <view name="filament_head_strip"
+        extends="lv_obj" width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0"
+        style_radius="#border_radius" style_clip_corner="true" style_bg_opa="0" style_border_width="0"
+        scrollable="false" hidden="true">
+    <bind_flag_if_eq subject="target_tool_multi_head" flag="hidden" ref_value="0"/>
+    <!-- SIZE_OK: the 2 px gap is kToolRailGap, the gap between the tabs -->
+    <lv_obj name="tool_card_row"
+            width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+            style_pad_gap="2" style_bg_opa="0" style_border_width="0" scrollable="false">
+      <tool_target_row name="tool_target_cells"
+                       width="0" flex_grow="1" style_radius="0" labels="_row" size="tool_strip_cell"
+                       band_h="tool_strip_band_h" band_labelled="tool_strip_band_labelled"
+                       two_line="tool_strip_two_line" sub_key="_strip_sub" tab="target_tool_multi_head"/>
+      <!-- Pick up / Park the tool the strip aims at (hidden when neither
+           applies). Park carries the Home tool switcher's Park glyph. Pick up
+           answers to the tool-change verdict, which confirms a paused job's
+           swap, so it carries no toolhead guard; Park does: a print resumed
+           with its tool docked prints nothing. -->
+      <ui_button name="btn_target_tool_pickup"
+                 width="content" style_radius="0" style_pad_ver="0" style_pad_hor="#space_sm" icon="swap_horizontal"
+                 text="Pick up" style_text_font="#font_small" hidden="true" label_hidden_cond="$tool_action_crowded">
+        <bind_style_prop prop="height" subject="tool_strip_cell_h"/>
+        <style name="tool_action_label_w"/>
+        <bind_style_if name="tool_action_glyph_w" cond="$tool_action_crowded"/>
+        <bind_flag_if_not_eq subject="filament_target_tool_action" flag="hidden" ref_value="1"/>
+        <event_cb trigger="clicked" callback="on_filament_target_tool_action"/>
+      </ui_button>
+      <ui_button name="btn_target_tool_park"
+                 width="content" style_radius="0" style_pad_ver="0" style_pad_hor="#space_sm" icon="garage_variant"
+                 text="Park" style_text_font="#font_small" moves_machine="true" hidden="true"
+                 label_hidden_cond="$tool_action_crowded">
+        <bind_style_prop prop="height" subject="tool_strip_cell_h"/>
+        <style name="tool_action_label_w"/>
+        <bind_style_if name="tool_action_glyph_w" cond="$tool_action_crowded"/>
+        <bind_flag_if_not_eq subject="filament_target_tool_action" flag="hidden" ref_value="2"/>
+        <event_cb trigger="clicked" callback="on_filament_target_tool_action"/>
+      </ui_button>
+      <!-- At 480x272 and a landscape 480x400 the Operations rows have no width
+           for the extrude speed. -->
+      <if cond="(ui_breakpoint eq 0 or (ui_breakpoint eq 2 and ui_is_ultrawide eq 0)) and ui_is_portrait eq 0 and target_tool_multi_head eq 1">
+        <!-- DUPLICATE_NAME_OK: the Operations card's <if>s exclude this one, so one exists -->
+        <lv_dropdown name="extrude_speed_dropdown"
+                     width="content" height="#filament_portrait_length_h" style_radius="#border_radius_sm"
+                     style_pad_ver="0" style_pad_hor="#space_sm" style_text_font="#font_small">
+          <event_cb trigger="value_changed" callback="on_filament_extrude_speed_changed"/>
+        </lv_dropdown>
+      </if>
+    </lv_obj>
+    <lv_obj name="filament_head_strip_line"
+            width="100%" height="#tab_underline_width" style_radius="0" style_pad_all="0" style_bg_color="#primary"
+            style_bg_opa="255" style_border_width="0" clickable="false" scrollable="false"/>
+  </view>
+</component>

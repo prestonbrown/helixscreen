@@ -194,6 +194,10 @@ void PixelBuffer::draw_line(int x0, int y0, int x1, int y1, uint8_t r, uint8_t g
 }
 
 // fill_triangle_solid (scanline rasterization)
+//
+// Single precision: each scanline's edge positions and colors become whole pixels and 8-bit
+// values, and chained double multiplies behind data-dependent branches on one core of a K1 make
+// double math on its other core wrong (prestonbrown/helixscreen#2366).
 
 void PixelBuffer::fill_triangle_solid(int x1, int y1, int x2, int y2, int x3, int y3, uint8_t r,
                                       uint8_t g, uint8_t b, uint8_t a) {
@@ -225,7 +229,7 @@ void PixelBuffer::fill_triangle_solid(int x1, int y1, int x2, int y2, int x3, in
 
     for (int y = y_start; y <= y_end; y++) {
         // Long edge: y1 -> y3
-        double t_long = (y - y1) / static_cast<double>(y3 - y1);
+        float t_long = (y - y1) / static_cast<float>(y3 - y1);
         int x_long = x1 + static_cast<int>(t_long * (x3 - x1));
 
         // Short edge: split at y2
@@ -234,14 +238,14 @@ void PixelBuffer::fill_triangle_solid(int x1, int y1, int x2, int y2, int x3, in
             if (y2 == y1) {
                 x_short = x1;
             } else {
-                double t = (y - y1) / static_cast<double>(y2 - y1);
+                float t = (y - y1) / static_cast<float>(y2 - y1);
                 x_short = x1 + static_cast<int>(t * (x2 - x1));
             }
         } else {
             if (y3 == y2) {
                 x_short = x2;
             } else {
-                double t = (y - y2) / static_cast<double>(y3 - y2);
+                float t = (y - y2) / static_cast<float>(y3 - y2);
                 x_short = x2 + static_cast<int>(t * (x3 - x2));
             }
         }
@@ -266,13 +270,13 @@ constexpr int kGradientMediumLineThreshold = 50;
 constexpr int kGradientThinSegmentCount = 2;
 constexpr int kGradientMediumSegmentCount = 3;
 constexpr int kGradientWideSegmentCount = 4;
-constexpr double kGradientSegmentSamplePosition = 0.5;
+constexpr float kGradientSegmentSamplePosition = 0.5f;
 
 struct ColorRGB {
     uint8_t r, g, b;
 };
 
-inline ColorRGB lerp_color(const ColorRGB& a, const ColorRGB& b, double t) {
+inline ColorRGB lerp_color(const ColorRGB& a, const ColorRGB& b, float t) {
     return {static_cast<uint8_t>(a.r + t * (b.r - a.r)),
             static_cast<uint8_t>(a.g + t * (b.g - a.g)),
             static_cast<uint8_t>(a.b + t * (b.b - a.b))};
@@ -311,7 +315,7 @@ void PixelBuffer::fill_triangle_gradient(int x1, int y1, uint8_t r1, uint8_t g1,
 
     for (int y = y_start; y <= y_end; y++) {
         // Interpolate along long edge (v[0] -> v[2])
-        double t_long = (y - v[0].y) / static_cast<double>(v[2].y - v[0].y);
+        float t_long = (y - v[0].y) / static_cast<float>(v[2].y - v[0].y);
         int x_long = v[0].x + static_cast<int>(t_long * (v[2].x - v[0].x));
         ColorRGB c_long = lerp_color(v[0].color, v[2].color, t_long);
 
@@ -323,7 +327,7 @@ void PixelBuffer::fill_triangle_gradient(int x1, int y1, uint8_t r1, uint8_t g1,
                 x_short = v[0].x;
                 c_short = v[0].color;
             } else {
-                double t = (y - v[0].y) / static_cast<double>(v[1].y - v[0].y);
+                float t = (y - v[0].y) / static_cast<float>(v[1].y - v[0].y);
                 x_short = v[0].x + static_cast<int>(t * (v[1].x - v[0].x));
                 c_short = lerp_color(v[0].color, v[1].color, t);
             }
@@ -332,7 +336,7 @@ void PixelBuffer::fill_triangle_gradient(int x1, int y1, uint8_t r1, uint8_t g1,
                 x_short = v[1].x;
                 c_short = v[1].color;
             } else {
-                double t = (y - v[1].y) / static_cast<double>(v[2].y - v[1].y);
+                float t = (y - v[1].y) / static_cast<float>(v[2].y - v[1].y);
                 x_short = v[1].x + static_cast<int>(t * (v[2].x - v[1].x));
                 c_short = lerp_color(v[1].color, v[2].color, t);
             }
@@ -350,7 +354,7 @@ void PixelBuffer::fill_triangle_gradient(int x1, int y1, uint8_t r1, uint8_t g1,
         }
 
         if (line_width < kGradientMinLineWidth) {
-            ColorRGB avg = lerp_color(c_left, c_right, 0.5);
+            ColorRGB avg = lerp_color(c_left, c_right, 0.5f);
             fill_hline(xl, line_width, y, avg.r, avg.g, avg.b, a);
         } else {
             // Adaptive segment count based on width
@@ -371,7 +375,7 @@ void PixelBuffer::fill_triangle_gradient(int x1, int y1, uint8_t r1, uint8_t g1,
                 }
 
                 // Sample color at segment center
-                double factor = (si + kGradientSegmentSamplePosition) / segment_count;
+                float factor = (si + kGradientSegmentSamplePosition) / segment_count;
                 ColorRGB seg_color = lerp_color(c_left, c_right, factor);
                 fill_hline(seg_x_start, seg_x_end - seg_x_start + 1, y, seg_color.r, seg_color.g,
                            seg_color.b, a);

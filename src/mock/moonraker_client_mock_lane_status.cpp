@@ -94,6 +94,12 @@ nlohmann::json MoonrakerClientMock::Impl::lane_status_json() const {
     };
 }
 
+bool MoonrakerClientMock::Impl::is_mock_lane_tags() const {
+    const char* afc_tags = std::getenv("HELIX_MOCK_AFC_TAGS");
+    return is_mock_lane_status() ||
+           (is_mock_afc_rig() && afc_tags != nullptr && std::string(afc_tags) == "1");
+}
+
 nlohmann::json MoonrakerClientMock::Impl::lane_tags_json() const {
     // Every key from the first status (SPEC.md §2.2): a reader per fed lane, a
     // tag seated on lane1, lane2's spool taken out after its tag was read.

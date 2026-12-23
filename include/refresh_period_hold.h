@@ -110,6 +110,10 @@ class RefreshPeriodHold {
 /// The hold every running screensaver shares.
 RefreshPeriodHold& active_refresh_period_hold();
 
+/// Sets the default display's refresh timer and the animation timer to @p period_ms, or,
+/// while a screensaver holds them, what its final release puts back. Main thread only.
+void set_global_refresh_period(uint32_t period_ms);
+
 /**
  * @brief Applies refresh pacing to the running LVGL instance
  *

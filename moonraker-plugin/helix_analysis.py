@@ -10,10 +10,13 @@ through helix_gcode_reader (one reader for the whole plugin): its reducer
 supplies positions, tools and heater targets, and a ScanObserver collects the
 rest in the same pass.
 
-Record (schema 1); a field the file does not answer is null, never a guess:
+Record (schema 1); a field the file does not answer is null, never a guess. A
+field added later is absent from an older record, and raises RECORD_REVISION so
+each file is read again; the schema stays, so a screen that knows only the older
+fields still reads the record:
 
     {
-      "schema": 1,
+      "schema": 1, "revision": 2,
       "filename": "sub/part.gcode",
       "file_size": 1234567, "file_mtime": 1760000000.5,  # the version analyzed
       "analyzed_at": 1760000100.0,
@@ -48,6 +51,15 @@ Record (schema 1); a field the file does not answer is null, never a guess:
                   "polygon": [[x, y], ...]}]
       },
       "layers": {"count": 412, "index": ".helix_index/sub/part.gcode.layers.jsonl" | null},
+      "bed": {                      # what a change of the bed temperature needs
+        "settings": {"curr_bed_type": "High Temp Plate", "hot_plate_temp": "60,60", ...},
+                                    # the PLATE_KEYS the file has, as written
+        "lines": [{"line": 7, "text": "M140 S60 ; bed", "layer": 0}],
+                                    # every command that names the bed, whole, with the
+                                    # layer it runs in (0 ahead of the first)
+        "commands": ["G28", "M140"],  # every command word the file runs but moves
+        "complete": true            # false when the file has more than is listed here
+      },
       "pauses": 0,                  # M600 / M601 / PAUSE / M0 lines
       "sets_pressure_advance": false,  # a SET_PRESSURE_ADVANCE with ADVANCE=
       "thumbnail": {"relative_path": "sub/.thumbs/part-300x300.png", "width": 300,
@@ -89,6 +101,7 @@ import json
 import logging
 import math
 import os
+import re
 import struct
 import sys
 import threading
@@ -104,6 +117,8 @@ from helix_gcode_reader import ModalState, ScanObserver
 ANALYSIS_FEATURE = "file_analysis"
 ANALYSIS_FEATURE_VERSION = 1
 RECORD_SCHEMA = 1
+# 2: `bed`
+RECORD_REVISION = 2
 DB_NAMESPACE = "helix_analysis"
 # A file version that failed MAX_ATTEMPTS times, by path: [size, mtime, attempts].
 # Kept across restarts, so a file that crashes the worker is not retried at
@@ -146,6 +161,17 @@ TOOL_SELECT_MACROS = frozenset((b"SELECT_TOOL", b"ACTIVATE_EXTRUDER", b"MMU_CHAN
 # + "T<n>" (GCodeWriter::toolchange_prefix()), compared upper-cased.
 MANUAL_CHANGE_MARKER = b"MANUAL_TOOL_CHANGE"
 
+# M140 or M190 anywhere in a line, however it is spaced or numbered.
+_BED_GCODE = re.compile(rb"M1[49]0(?![0-9])")
+# Commands whose text or names may say "bed" without touching it.
+BED_NAME_ONLY = frozenset((b"M117", b"M118", b"M486", b"RESPOND", b"SET_DISPLAY_TEXT",
+                           b"EXCLUDE_OBJECT", b"EXCLUDE_OBJECT_DEFINE",
+                           b"EXCLUDE_OBJECT_START", b"EXCLUDE_OBJECT_END"))
+# Past these a file is not one a slicer wrote for one bed temperature.
+MAX_BED_LINES = 64
+MAX_BED_LINE_BYTES = 1024
+MAX_COMMAND_WORDS = 256
+
 # `;TYPE:` sections that are not the part (start gcode purge, wipe tower):
 # a generated thumbnail leaves them out, as the screen's preview does.
 AUXILIARY_FEATURES = frozenset(("Custom", "CUSTOM", "Wipe tower", "Prime tower", "PRIME-TOWER"))
@@ -161,6 +187,7 @@ def is_analyzable(path: str) -> bool:
 def record_current(record: Any, size: int, mtime: float) -> bool:
     """A record answers for the file version (size, mtime) it was made from."""
     return (isinstance(record, dict) and record.get("schema") == RECORD_SCHEMA
+            and record.get("revision") == RECORD_REVISION
             and record.get("file_size") == size and record.get("file_mtime") == mtime)
 
 
@@ -168,8 +195,15 @@ def record_current(record: Any, size: int, mtime: float) -> bool:
 # Slicer config comments
 # ============================================================================
 
+# The plate a file was sliced for, and its bed temperatures for every plate
+# (OrcaSlicer and its family); the screen reads them as written.
+PLATE_KEYS = ("curr_bed_type", "support_multi_bed_types") + tuple(
+    "%s_plate_temp%s" % (plate, layer)
+    for plate in ("cool", "eng", "hot", "supertack", "textured", "textured_cool")
+    for layer in ("", "_initial_layer"))
+
 # `; key = value` keys the record reads (Orca, PrusaSlicer, SuperSlicer, Bambu).
-CONFIG_KEYS = frozenset((
+CONFIG_KEYS = frozenset(PLATE_KEYS + (
     "filament used [mm]", "filament used [g]", "filament_colour", "filament_color",
     "extruder_colour", "extruder_color", "filament_type", "nozzle_diameter",
     "nozzle_volume_type",
@@ -839,6 +873,10 @@ class AnalysisCollector(ScanObserver):
         self.feature = None  # type: Optional[str]
         self.progress_lines = []  # type: List[Tuple[int, str]]
         self.pauses = 0
+        # (line number, offset, layer) per command that names the bed
+        self.bed_lines = []  # type: List[Tuple[int, int, int]]
+        self.command_words = set()  # type: Set[bytes]
+        self.bed_complete = True
         # [layer, offset, state, extra] per layer start, file order
         self.layer_starts = []  # type: List[list]
         self._layer_tools = set()  # type: Set[int]
@@ -928,6 +966,7 @@ class AnalysisCollector(ScanObserver):
 
     def command(self, state: ModalState, cmd: bytes, words: List[bytes],
                 body: bytes, offset: int) -> None:
+        self._note_bed(state, cmd, body, offset)
         if cmd[:1] == b"T" and cmd[1:].isdigit():
             self.tools_seen.add(int(cmd[1:]))
             if self.initial_tool is None:
@@ -962,6 +1001,21 @@ class AnalysisCollector(ScanObserver):
             self.progress_lines.append((offset, body.strip().decode("utf-8", "replace")))
             if cmd in PAUSE_COMMANDS:
                 self.pauses += 1
+
+    def _note_bed(self, state: ModalState, cmd: bytes, body: bytes, offset: int) -> None:
+        if cmd not in self.command_words:
+            if len(self.command_words) >= MAX_COMMAND_WORDS:
+                self.bed_complete = False
+            else:
+                self.command_words.add(cmd)
+        if cmd in BED_NAME_ONLY:
+            return
+        code = body.upper()
+        if b"BED" in code or _BED_GCODE.search(code):
+            if len(self.bed_lines) >= MAX_BED_LINES:
+                self.bed_complete = False
+            else:
+                self.bed_lines.append((self.line_number, offset, state.layer or 0))
 
     def comment(self, state: ModalState, line: bytes, offset: int) -> None:
         if self._thumb is not None:
@@ -1040,6 +1094,31 @@ class AnalysisCollector(ScanObserver):
         return {"source": "none", "list": []}
 
 
+def bed_record(collector: AnalysisCollector, path: Path) -> Dict[str, Any]:
+    """The record's `bed`, its lines read back whole from the file: an edit
+    names a line by its number and its full text."""
+    complete = collector.bed_complete
+    lines = []
+    with open(str(path), "rb") as f:
+        for number, offset, layer in collector.bed_lines:
+            f.seek(offset)
+            raw = f.readline(MAX_BED_LINE_BYTES)
+            try:
+                text = raw.decode("utf-8").rstrip("\r\n")
+            except UnicodeDecodeError:
+                text = ""
+            if not text or not raw.endswith(b"\n"):
+                complete = False
+                continue
+            lines.append({"line": number, "text": text, "layer": layer})
+    return {
+        "settings": {k: collector.config[k] for k in PLATE_KEYS if k in collector.config},
+        "lines": lines,
+        "commands": sorted(w.decode("utf-8", "replace") for w in collector.command_words),
+        "complete": complete,
+    }
+
+
 # ============================================================================
 # Analysis of one file (blocking; runs on the analysis thread)
 # ============================================================================
@@ -1102,6 +1181,7 @@ def analyze_file(
 
     record = {
         "schema": RECORD_SCHEMA,
+        "revision": RECORD_REVISION,
         "filename": relpath,
         "file_size": identity["file_size"],
         "file_mtime": identity["file_mtime"],
@@ -1120,6 +1200,7 @@ def analyze_file(
         "header": header_from_config(collector.config),
         "objects": collector.objects(),
         "layers": {"count": len(collector.layer_starts), "index": index_rel},
+        "bed": bed_record(collector, full),
         "pauses": collector.pauses,
         # A slicer profile with pressure advance on sets it for the whole job,
         # over any value measured or saved before the print.
@@ -1518,11 +1599,21 @@ class HelixAnalysis(file_queue.FileTracker):
             record["thumbnail"] = await self._run_in_thread(
                 self._publish_thumbnail, path, out.thumbnail_png)
             await self._add_metadata_thumbnail(path, record["thumbnail"])
+        else:
+            record["thumbnail"] = self._kept_thumbnail(path, st)
         self.records[path] = record
         await self._save(path)
         self._notify(path)
         self._answer_waiters(path, record)
         return record
+
+    def _kept_thumbnail(self, path: str, st: os.stat_result) -> Optional[Dict[str, Any]]:
+        """The thumbnail an older record of this file version published, which
+        Moonraker lists as the file's own since."""
+        old = self.records.get(path) or {}
+        if old.get("file_size") != st.st_size or old.get("file_mtime") != st.st_mtime:
+            return None
+        return old.get("thumbnail")
 
     async def _still_the_version(self, path: str, before: os.stat_result) -> bool:
         """After a pass: whether the file is still the version it read. A file

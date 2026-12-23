@@ -281,7 +281,7 @@ void register_plr_handlers(std::unordered_map<std::string, MethodHandler>& regis
  * mock configfile.config response. Single source of truth used by both
  * populate_capabilities() and the objects.query/subscribe handlers.
  */
-json get_mock_gcode_macro_config();
+json get_mock_gcode_macro_config(helix::mock::PrinterType type);
 
 /**
  * @brief Get mock accelerometer configfile entries

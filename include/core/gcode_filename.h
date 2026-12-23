@@ -344,4 +344,13 @@ namespace helix {
     return slash == std::string::npos ? std::string() : gcode_path.substr(0, slash);
 }
 
+/// An absolute path as one from the gcodes root: what follows its first "/gcodes/".
+/// First, not last, so a file in a folder that is itself named "gcodes" keeps that
+/// folder. Empty when nothing in the path names the root.
+[[nodiscard]] inline std::string path_from_gcodes_root(const std::string& absolute) {
+    constexpr std::string_view kMarker = "/gcodes/";
+    const auto pos = absolute.find(kMarker);
+    return pos == std::string::npos ? std::string() : absolute.substr(pos + kMarker.size());
+}
+
 } // namespace helix

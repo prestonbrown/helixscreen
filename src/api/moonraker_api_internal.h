@@ -30,8 +30,18 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace helix {
+
+/**
+ * @brief The usable entries of a metadata object's "thumbnails"
+ *
+ * QIDI's Moonraker lists one entry by absolute filesystem path. One under the
+ * gcodes root becomes a path from that root (ThumbnailInfo::relative_path); any
+ * other absolute path is dropped, since no file request can reach it.
+ */
+std::vector<ThumbnailInfo> parse_thumbnails(const nlohmann::json& meta);
 
 /**
  * @brief True when @p obj's "filament_weights" say what each extruder used.

@@ -62,7 +62,23 @@ struct FileStartFacts {
     /// nothing read them. `tools_used` can be the footer's filaments used
     /// instead, which a manual filament change makes differ.
     std::optional<gcode::ToolsSent> tools_sent;
+    /// The build plate the file was sliced for, read only while the printer's
+    /// own is set.
+    build_plate::FilePlate plate;
 };
+
+/// @p file's plate against the one set for this printer, with what the live
+/// printer adds: its bed limit and its macros. @p scan is the plugin's
+/// whole-file read of the bed lines, and @p edit_route says whether the plugin
+/// edits the file for this start; without either the answer only warns.
+/// @p remap: the start's tool remap, which a rewriting backend puts in the file.
+[[nodiscard]] build_plate::Check
+current_plate_check(const build_plate::FilePlate& file, const std::set<int>& tools_used,
+                    const std::optional<build_plate::BedScan>& scan,
+                    build_plate::EditRoute edit_route, const std::map<int, int>& remap);
+
+/// A build plate is set for this printer, so a file's own is worth reading.
+[[nodiscard]] bool build_plate_is_set();
 
 /// The mapping a print uses: @p card_mappings when the file view's mapping card
 /// holds any (its seed, or the user's edit), else the automatic seed for

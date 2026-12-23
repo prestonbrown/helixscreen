@@ -127,6 +127,7 @@ void AmsBackendToolChanger::set_discovery(const helix::PrinterDiscovery& discove
     set_swap_macro(addon::resolve_swap_macro(discovery));
     set_tool_feed(addon::resolve_tool_feed(discovery));
     set_mounts_to_feed(addon::feeds_through_mount(discovery));
+    set_fixed_head_extruders(addon::fixed_head_extruders(discovery));
     tool_number_style_ = addon::tool_number_style(discovery);
     head_style_ = addon::head_style(discovery);
     set_resume_rule(addon::resume_rule(discovery));
@@ -669,8 +670,8 @@ bool AmsBackendToolChanger::slot_is_actively_loaded(int slot_index) const {
 
 bool AmsBackendToolChanger::slot_filament_parked_in_toolhead(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return mounts_to_feed_ && !sensor_error_ && slot_index >= 0 &&
-           slot_index < system_info_.total_slots;
+    return (mounts_to_feed_ || !fixed_head_extruders_.empty()) && !sensor_error_ &&
+           slot_index >= 0 && slot_index < system_info_.total_slots;
 }
 
 std::string AmsBackendToolChanger::unload_blocked_reason(int slot_index) const {
@@ -1192,6 +1193,21 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
             spdlog::trace("[AMS ToolChanger] Received toolchanger status update");
             parse_toolchanger_state(*tc_data);
             state_changed = true;
+        }
+
+        // Fixed heads: Klipper's active extruder is the active tool.
+        if (!fixed_head_extruders_.empty()) {
+            if (const auto* head = json_util::find_object(params, "toolhead")) {
+                if (const auto extruder = json_util::read_field<std::string>(*head, "extruder")) {
+                    const auto it = std::find(fixed_head_extruders_.begin(),
+                                              fixed_head_extruders_.end(), *extruder);
+                    if (it != fixed_head_extruders_.end()) {
+                        seat_tool_number_locked(
+                            static_cast<int>(it - fixed_head_extruders_.begin()));
+                        state_changed = true;
+                    }
+                }
+            }
         }
 
         // Dock sensors, when the machine has them, are the physical truth and
@@ -1815,6 +1831,22 @@ std::string AmsBackendToolChanger::loaded_lane_key(int slot, int /*tool*/) const
     return slot >= 0 && slot < static_cast<int>(tool_names_.size())
                ? tool_names_[static_cast<size_t>(slot)]
                : std::string();
+}
+
+int AmsBackendToolChanger::lane_gcode_tool_number(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const int listed = listed_number_for_slot_locked(slot_index);
+    if (listed >= 0) {
+        // A spare number is a tool parked mid-remap, which no T<n> mounts.
+        return listed < kSpareToolNumberBase ? listed : -1;
+    }
+    const int own = own_tool_number_locked(slot_index);
+    for (int i = 0; own >= 0 && i < static_cast<int>(tool_names_.size()); ++i) {
+        if (listed_number_for_slot_locked(i) == own) {
+            return -1;
+        }
+    }
+    return own;
 }
 
 int AmsBackendToolChanger::own_tool_number_locked(int slot_index) const {

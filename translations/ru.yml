@@ -1170,7 +1170,7 @@ translations:
   Choose display language: Выберите язык интерфейса
   Choose head: Выберите головку
   Choose how frames are captured during printing: Выберите способ захвата кадров во время печати
-  Choose rendering mode for G-code visualization: Выберите режим рендеринга для визуализации G-code
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Как рисуется предпросмотр G-code. Принтеры K1 во время печати показывают миниатюру."
   Choose rendering mode for bed mesh visualization: Выберите режим рендеринга для визуализации сетки стола
   Choose sound style: Выберите стиль звука
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: Нажата аварийная остановка
   Empty: Пусто
   Empty slots disable the associated functionality: Пустые слоты отключают связанный функционал
+  'Empty: insert filament to load': 'Пусто: вставьте филамент для загрузки'
   Enable: Включить
   Enable Brush Wipe: 'Включить очистку щёткой'
   Enable Bypass: Включить байпас
@@ -2232,6 +2233,7 @@ translations:
   Filament Grade Mismatch: Несоответствие марки филамента
   Filament Humidity: Влажность филамента
   Filament In The Toolhead: Филамент в печатающей головке
+  Filament is still in {}. Pull it out by hand.: '{}: филамент всё ещё внутри. Вытяните его вручную.'
   Filament Jam: 'Затор филамента'
   Filament Management: 'Управление филаментом'
   Filament Mapping: Сопоставление филамента
@@ -2580,6 +2582,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Нагрейте сопло до температуры печати филамента, дождитесь её, затем попробуйте снова.
   Heat the nozzle to the print temperature, then resume.: Нагрейте сопло до температуры печати, затем продолжите.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Нагрейте сопло, вручную вытяните филамент из печатающей головки и проверьте лезвие резака, затем попробуйте снова.
+  Heat to %s to purge or extrude: 'Нагрейте до %s для прочистки или выдавливания'
   Heat to at least %s for filament operations: Нагрейте минимум до %s для операций с филаментом
   Heat {} above {} before resuming: Перед возобновлением нагрейте {} выше {}
   Heatbed Temperature: Температура стола
@@ -3214,6 +3217,7 @@ translations:
   Live now, until Klipper restarts: "Действует сейчас, до перезапуска Klipper"
   Live view from your webcam: Прямая трансляция с веб-камеры
   Load: Загрузить
+  Load & Resume: 'Загрузить и продолжить'
   Load Cell: 'Тензодатчик'
   Load Cells: 'Тензодатчики'
   Load Extruder: 'Загрузить экструдер'
@@ -3557,6 +3561,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "Вручную переместите печатающую головку в центр, а стол в самый низ."
   Move the toolhead end to end by hand to spread it.: "Подвигайте головку вручную от края до края, чтобы распределить."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Перемещайте печатающую головку, паркуйте оси, выравнивайте стол и точно настраивайте температуры, вентиляторы и другие параметры движения.'
+  Move this tag?: 'Перенести эту метку?'
   Move would go past the printer's limits: Перемещение выйдет за пределы принтера
   Moved: 'Сдвинулось'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -4524,6 +4529,7 @@ translations:
   Purging...: Прочистка...
   Push it in by hand and extrude until it comes out: 'Вставьте его рукой и выдавливайте, пока не выйдет'
   Push it in by hand and load until plastic comes out: 'Вставьте его рукой и загружайте, пока не выйдет пластик'
+  Push new filament into {}, then tap Resume.: 'Вставьте новый филамент ({}), затем нажмите «Продолжить».'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Вставьте чистящий филамент в экструдер до упора и нажмите Экструзия."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
@@ -5221,7 +5227,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set local timezone for time display: Установить часовой пояс для отображения времени
   Set logging verbosity for troubleshooting: Установить уровень детализации журнала для устранения неполадок
-  Set material: Задать материал
   Set max_accel to your highest.: Задайте max_accel по вашему максимуму.
   Set temperature between {} and {}: Установите температуру от {} до {}
   Set the X and Y belts with the motorized tensioners: "Натянуть ремни X и Y моторизованными натяжителями"
@@ -6224,7 +6229,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24.'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'Метка на {} принадлежит катушке Spoolman #{}. Перенести её на катушку #{}? Если нет, при следующем чтении метки принтер вернётся к прежней катушке.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'Метка на {} принадлежит катушке #{}. Перенести её на катушку #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'На этом принтере Pressure Advance задаёт считыватель меток, поэтому значение, сохранённое на катушке, не использовалось бы.'
+  'The tag was not moved: the spool or the tag changed': 'Метка не перенесена: катушка или метка изменилась'
   'The tag was not remembered: the spool changed': 'Метка не запомнена: катушка изменилась'
   The temperature was changed elsewhere.: "Температуру изменили в другом месте."
   The tensioners pull each belt to its target: 'Натяжители тянут каждый ремень до целевого натяжения'
@@ -7427,6 +7434,7 @@ translations:
   : '{0} открыты. {1} лучше всего печатается в тёплом закрытом корпусе; открытая дверь охлаждает камеру и может вызвать коробление или расслоение. Закройте их или начните всё равно.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} открыта. {1} лучше всего печатается в тёплом закрытом корпусе; открытая дверь охлаждает камеру и может вызвать коробление или расслоение. Закройте её или начните всё равно.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}: закончился филамент. Вставьте новый филамент ({1}), затем нажмите «Загрузить и продолжить».'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': 'Мотор {0}, компенсация вкл.: {1:.0f} mm/s ({2} из {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': 'Мотор {0}: {1:.0f} mm/s ({2} из {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7523,6 +7531,7 @@ translations:
   '{} h of {} h': '{} ч из {} ч'
   "{} h {} min": "{} ч {} мин"
   '{} hand feed did not finish': '{}: ручная подача не завершилась'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}: филамент снова есть. Нажмите «Загрузить и продолжить», чтобы загрузить его и продолжить печать.'
   '{} has no filament': '{}: нет филамента'
   '{} has no filament type set': '{}: не задан тип филамента'
   '{} has no hotend': "У {} нет хотэнда"
@@ -7693,3 +7702,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Янтарный: показание не совпадает с ожидаемым положением филамента.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Отключён: игнорируется до повторного включения, и прошивка это запоминает.'
   '• Homing: a homing move is seeking this sensor.': '• Хоминг: движение хоминга ищет этот датчик.'
+  'Bed plate': 'Печатная пластина'
+  'Warns if a file is for another plate': 'Предупреждает, если файл нарезан для другой пластины'
+  'Smooth PEI': 'Гладкий PEI'
+  'Textured PEI': 'Текстурный PEI'
+  'Smooth Cool': 'Cool гладкая'
+  'Smooth Cool Plate': 'Гладкая Cool Plate'
+  'Textured Cool': 'Cool текстурная'
+  'Textured Cool Plate': 'Текстурная Cool Plate'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Engineering'
+  'Engineering Plate': 'Engineering Plate'
+  'Sliced for Another Plate': 'Нарезано для другой пластины'
+  'Sliced for {0}. {1} is on the printer.': 'Файл: {0}. На принтере: {1}.'
+  'As sliced, the bed is {0}.': 'По файлу стол греется до {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'По файлу стол: {0} на первом слое, затем {1}.'
+  'For {0}, it is {1}.': '{0}: {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': '{0}: {1} на первом слое, затем {2}.'
+  'Use {0}': 'Взять {0}'
+  'Use {0} / {1}': 'Взять {0} / {1}'
+  '{0} Is On': 'Стоит {0}'
+  'The bed temperature could not be changed, so nothing was started.': 'Не удалось изменить температуру стола, поэтому печать не начата.'
+  'Smooth PEI Plate (High Temp)': 'Гладкая PEI Plate (High Temp)'
+  'Smooth PEI Plate': 'Гладкая PEI Plate'
+  'Textured PEI Plate': 'Текстурная PEI Plate'
+  'SuperTack Plate': 'SuperTack Plate'
+  '{0} needs {1}.': '{0}: нужно {1}.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: нужно {1} на первом слое, затем {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen не может изменить этот файл.'
+  'Install the HelixPrint plugin to change it here.': 'Чтобы изменить здесь, установите плагин HelixPrint.'
+  'Still reading this file. Try again in a moment.': 'Файл ещё читается. Повторите чуть позже.'
+  'Can''t tell which tool {} is for, so it was not run': 'Не удалось определить, для какого инструмента предназначен {}, поэтому он не выполнен'

@@ -1170,7 +1170,7 @@ translations:
   Choose display language: 选择显示语言
   Choose head: 选择打印头
   Choose how frames are captured during printing: 选择打印期间的帧捕获方式
-  Choose rendering mode for G-code visualization: 选择 G-code 可视化的渲染模式
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "G-code 预览的绘制方式。K1 打印机在打印时显示缩略图。"
   Choose rendering mode for bed mesh visualization: 选择热床网格可视化的渲染模式
   Choose sound style: 选择声音风格
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: 已按下紧急停止
   Empty: 空
   Empty slots disable the associated functionality: 空槽位将禁用相关功能
+  'Empty: insert filament to load': '空：插入耗材以加载'
   Enable: 启用
   Enable Brush Wipe: '启用刷子擦拭'
   Enable Bypass: 启用旁路
@@ -2232,6 +2233,7 @@ translations:
   Filament Grade Mismatch: 耗材等级不匹配
   Filament Humidity: 耗材湿度
   Filament In The Toolhead: 工具头处有耗材
+  Filament is still in {}. Pull it out by hand.: '{} 中仍有耗材。请手动将其拉出。'
   Filament Jam: '耗材堵塞'
   Filament Management: '耗材管理'
   Filament Mapping: 耗材映射
@@ -2580,6 +2582,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: 请将喷嘴加热到该耗材的打印温度，等待达到后重试。
   Heat the nozzle to the print temperature, then resume.: 请将喷嘴加热到打印温度，然后恢复。
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: 请加热喷嘴，在工具头处手动拉出耗材并检查切刀刀片，然后重试。
+  Heat to %s to purge or extrude: '加热至%s以排料或挤出'
   Heat to at least %s for filament operations: 请加热至至少 %s 以进行耗材操作
   Heat {} above {} before resuming: 恢复前请将{}加热到{}以上
   Heatbed Temperature: 热床温度
@@ -3214,6 +3217,7 @@ translations:
   Live now, until Klipper restarts: "立即生效，直到 Klipper 重启"
   Live view from your webcam: 摄像头实时画面
   Load: 加载
+  Load & Resume: '加载并恢复'
   Load Cell: '称重传感器'
   Load Cells: '称重传感器'
   Load Extruder: '加载挤出机'
@@ -3557,6 +3561,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "用手将工具头移到中间，并将热床移到最低处。"
   Move the toolhead end to end by hand to spread it.: "用手将工具头从一端移到另一端，使其分布均匀。"
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 移动打印头、归位轴、调平热床，并微调温度、风扇及其他运动设置。
+  Move this tag?: '移动此标签？'
   Move would go past the printer's limits: 移动将超出打印机的限位
   Moved: '移动'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -4524,6 +4529,7 @@ translations:
   Purging...: 正在清料...
   Push it in by hand and extrude until it comes out: '用手推入并挤出，直到耗材流出'
   Push it in by hand and load until plastic comes out: '用手推入并装载，直到有耗材流出'
+  Push new filament into {}, then tap Resume.: '将新耗材推入{}，然后点按恢复。'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "将清洁耗材推入挤出机直到推不动,然后点击挤出。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
@@ -5221,7 +5227,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
   Set local timezone for time display: 设置本地时区以显示时间
   Set logging verbosity for troubleshooting: 设置日志详细级别以便故障排除
-  Set material: 设置材料
   Set max_accel to your highest.: 请将 max_accel 设为你的最高值。
   Set temperature between {} and {}: 请设置 {} 到 {} 之间的温度
   Set the X and Y belts with the motorized tensioners: "用电动张紧器调整X和Y皮带"
@@ -6224,7 +6229,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : '{} 上的标签属于 Spoolman 料盘 #{}。要将其移到料盘 #{} 吗？否则打印机下次读取标签时会恢复为原料盘。'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': '{} 上的标签属于料盘 #{}。要将其移到料盘 #{} 吗？'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: '此打印机的压力提前由标签读取器设置，因此保存到料盘的值不会被使用。'
+  'The tag was not moved: the spool or the tag changed': '未移动标签：料盘或标签已更改'
   'The tag was not remembered: the spool changed': '未记住标签：料盘已更改'
   The temperature was changed elsewhere.: "温度已在其他位置更改。"
   The tensioners pull each belt to its target: '张紧器将每条皮带拉到目标张力'
@@ -7427,6 +7434,7 @@ translations:
   : '{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}的耗材已用完。将新耗材推入{1}，然后点按“加载并恢复”。'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0} 电机，补偿开启：{1:.0f} mm/s（{2}/{3}）'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0} 电机：{1:.0f} mm/s（{2}/{3}）'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7523,6 +7531,7 @@ translations:
   '{} h of {} h': '{} / {} 小时'
   "{} h {} min": "{} 小时 {} 分钟"
   '{} hand feed did not finish': '{} 手动送料未完成'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}已有耗材。点按“加载并恢复”即可加载并继续打印。'
   '{} has no filament': '{} 没有耗材'
   '{} has no filament type set': '{} 未设置耗材类型'
   '{} has no hotend': "{} 没有热端"
@@ -7693,3 +7702,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'
   '• Homing: a homing move is seeking this sensor.': '• 归位：归位动作正在定位此传感器。'
+  'Bed plate': '打印板'
+  'Warns if a file is for another plate': '文件为其他打印板切片时发出警告'
+  'Smooth PEI': '光滑 PEI'
+  'Textured PEI': '纹理 PEI'
+  'Smooth Cool': '光滑低温'
+  'Smooth Cool Plate': '光滑低温板'
+  'Textured Cool': '纹理低温'
+  'Textured Cool Plate': '纹理低温板'
+  'SuperTack': 'SuperTack'
+  'Engineering': '工程'
+  'Engineering Plate': '工程板'
+  'Sliced for Another Plate': '为其他打印板切片'
+  'Sliced for {0}. {1} is on the printer.': '文件为{0}切片。打印机上是{1}。'
+  'As sliced, the bed is {0}.': '按文件，热床为 {0}。'
+  'As sliced, the bed is {0} for the first layer, then {1}.': '按文件，热床首层为 {0}，之后为 {1}。'
+  'For {0}, it is {1}.': '用于{0}时为 {1}。'
+  'For {0}, it is {1} for the first layer, then {2}.': '用于{0}时首层为 {1}，之后为 {2}。'
+  'Use {0}': '使用 {0}'
+  'Use {0} / {1}': '使用 {0} / {1}'
+  '{0} Is On': '已装{0}'
+  'The bed temperature could not be changed, so nothing was started.': '无法更改热床温度，因此未启动任何任务。'
+  'Smooth PEI Plate (High Temp)': '光滑 PEI 板（高温）'
+  'Smooth PEI Plate': '光滑 PEI 板'
+  'Textured PEI Plate': '纹理 PEI 板'
+  'SuperTack Plate': 'SuperTack 板'
+  '{0} needs {1}.': '{0}需要 {1}。'
+  '{0} needs {1} for the first layer, then {2}.': '{0}首层需要 {1}，之后 {2}。'
+  'HelixScreen can''t change this file.': 'HelixScreen 无法更改此文件。'
+  'Install the HelixPrint plugin to change it here.': '安装 HelixPrint 插件后即可在此更改。'
+  'Still reading this file. Try again in a moment.': '仍在读取此文件，请稍后再试。'
+  'Can''t tell which tool {} is for, so it was not run': '无法确定 {} 针对哪个工具，因此未运行'

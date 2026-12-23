@@ -104,18 +104,21 @@ static void init_color_gradient_lut() {
 lv_color_t bed_mesh_gradient_height_to_color(double value, double min_val, double max_val) {
     std::call_once(g_color_gradient_lut_init_flag, init_color_gradient_lut);
 
+    // Single precision: this runs per mesh cell in the heatmap, and chained double multiplies
+    // on one core of a K1 make double math on its other core wrong
+    // (prestonbrown/helixscreen#2366). The index is a whole number out of 1024.
     // Apply color compression for enhanced contrast
-    double data_range = max_val - min_val;
-    double adjusted_range = data_range * BED_MESH_COLOR_COMPRESSION;
-    double data_center = (min_val + max_val) / 2.0;
-    double color_min = data_center - (adjusted_range / 2.0);
+    const float data_range = static_cast<float>(max_val - min_val);
+    const float adjusted_range = data_range * static_cast<float>(BED_MESH_COLOR_COMPRESSION);
+    const float data_center = static_cast<float>(min_val + max_val) / 2.0f;
+    const float color_min = data_center - (adjusted_range / 2.0f);
 
-    double normalized = (value - color_min) / adjusted_range;
-    normalized = std::max(0.0, std::min(1.0, normalized));
+    float normalized = (static_cast<float>(value) - color_min) / adjusted_range;
+    normalized = std::max(0.0f, std::min(1.0f, normalized));
 
     // Look up color in pre-computed gradient table (10-15% faster than computing)
     // Map normalized [0.0, 1.0] to LUT index [0, 1023]
-    int lut_index = static_cast<int>(normalized * (kColorGradientLutSize - 1));
+    int lut_index = static_cast<int>(normalized * static_cast<float>(kColorGradientLutSize - 1));
     lut_index = std::max(0, std::min(kColorGradientLutSize - 1, lut_index));
 
     return g_color_gradient_lut[lut_index];

@@ -214,7 +214,8 @@ ClogReading detector_reading(const AmsState::ClogInputs& in, int source_override
             copy_utf8(r.center, lv_tr("Disarmed"));
         } else if (r.value == helix::ui::kMotionJammedValue) {
             r.warning = 1;
-            copy_utf8(r.center, lv_tr("Jammed"));
+            // Nothing moves because the spool ran out, not because it is stuck.
+            copy_utf8(r.center, in.feeder_empty ? lv_tr("Empty") : lv_tr("Jammed"));
         }
         // Moving: the status glyph's check says it, so the centre stays empty.
     }
@@ -285,6 +286,7 @@ void AmsState::sync_clog_meter_from_info(const AmsSystemInfo& info) {
     in.motion =
         FilamentSensorManager::instance().clog_motion_sensor(active_lane, info.external_spool_only);
     in.print_running = print_job_running(get_printer_state().print_state().get_print_lifecycle());
+    in.feeder_empty = lv_subject_get_int(&active_tool_port_present_) == 0;
     clog_inputs_ = std::move(in);
 
     const ClogReading r = configured_reading(clog_inputs_, 0, 0);

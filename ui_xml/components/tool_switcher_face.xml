@@ -53,7 +53,7 @@
     <tool_switcher_band name="tool_switcher_face_band"
                         band_h="${inst}_band_h" band_labelled="${inst}_band_labelled" color="${inst}_face_color"
                         colors="${inst}_face_colors" finish="${inst}_face_finish" has_color="${inst}_face_has_color"
-                        text="${inst}_face_material" text_color="${inst}_face_band_text"/>
+                        text="${inst}_face_material" text_color="${inst}_face_band_text" empty="${inst}_face_empty"/>
     <event_cb trigger="clicked" callback="tool_switcher_face_cb"/>
   </view>
 </component>

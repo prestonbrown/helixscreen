@@ -121,6 +121,11 @@ void PrintingSettingsOverlay::register_callbacks() {
              SettingsManager::instance().set_enclosure_style(
                  static_cast<helix::bed_drying::EnclosureStyle>(event_selected(e)));
          }},
+        {"on_build_plate_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_build_plate(
+                 static_cast<helix::build_plate::Plate>(event_selected(e)));
+         }},
         {"on_machine_limits_clicked",
          [](lv_event_t*) {
              auto& overlay = get_machine_limits_overlay();
