@@ -529,6 +529,8 @@
   <translation tag="Are you sure? This will power off or restart this device." en="Are you sure? This will power off or restart this device."/>
   <translation tag="Arrows" en="Arrows"/>
   <translation tag="Arrows + Home" en="Arrows + Home"/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." en="As sliced, the bed is {0} for the first layer, then {1}."/>
+  <translation tag="As sliced, the bed is {0}." en="As sliced, the bed is {0}."/>
   <translation tag="Ask before switching to another tool" en="Ask before switching to another tool"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" en="Ask before the Advanced panel shuts down or reboots"/>
   <translation tag="Ask before turning off the stepper motors" en="Ask before turning off the stepper motors"/>
@@ -665,6 +667,7 @@
   <translation tag="Bed mesh profile not found" en="Bed mesh profile not found"/>
   <translation tag="Bed mesh..." en="Bed mesh..."/>
   <translation tag="Bed needs manual leveling" en="Bed needs manual leveling"/>
+  <translation tag="Bed plate" en="Bed plate"/>
   <translation tag="Bed screws" en="Bed screws"/>
   <translation tag="Bed size unknown" en="Bed size unknown"/>
   <translation tag="Bed target set to {}" en="Bed target set to {}"/>
@@ -1802,6 +1805,8 @@
   <translation tag="Endless Spool is turned off on this MMU" en="Endless Spool is turned off on this MMU"/>
   <translation tag="Endless Spool state unknown" en="Endless Spool state unknown"/>
   <translation tag="Endstop {1} is stuck triggered" en="Endstop {1} is stuck triggered"/>
+  <translation tag="Engineering" en="Engineering"/>
+  <translation tag="Engineering Plate" en="Engineering Plate"/>
   <translation tag="Ensure Happy Hare or AFC is installed and configured" en="Ensure Happy Hare or AFC is installed and configured"/>
   <translation tag="Enter 0 for no cap, or at least {} mm³/s" en="Enter 0 for no cap, or at least {} mm³/s"/>
   <translation tag="Enter API Key" en="Enter API Key"/>
@@ -2295,6 +2300,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" en="For a first Z home: claim the tool you put on the head"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" en="For materials that need a warm enclosure, like ABS or ASA"/>
   <translation tag="For prices that do not come from Spoolman" en="For prices that do not come from Spoolman"/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." en="For {0}, it is {1} for the first layer, then {2}."/>
+  <translation tag="For {0}, it is {1}." en="For {0}, it is {1}."/>
   <translation tag="For: {}" en="For: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" en="Force the MMU fans off or on, or follow Fan Control"/>
   <translation tag="Force/weight sensors" en="Force/weight sensors"/>
@@ -2520,6 +2527,7 @@
   <translation tag="HelixScreen Crashed" en="HelixScreen Crashed"/>
   <translation tag="HelixScreen Macros" en="HelixScreen Macros"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." en="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect."/>
+  <translation tag="HelixScreen can&apos;t change this file." en="HelixScreen can&apos;t change this file."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." en="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." en="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again."/>
   <translation tag="HelixScreen is detecting your display orientation" en="HelixScreen is detecting your display orientation"/>
@@ -2745,6 +2753,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" en="Install overnight restarts the screen at 3 AM when the printer is idle"/>
   <translation tag="Install plugin" en="Install plugin"/>
   <translation tag="Install script not found. Use the remote install command instead." en="Install script not found. Use the remote install command instead."/>
+  <translation tag="Install the HelixPrint plugin to change it here." en="Install the HelixPrint plugin to change it here."/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" en="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:"/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." en="Install the plugin it belongs to, or rename or remove the section, then restart Klipper."/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." en="Install the plugin, or remove the duplicate or unknown section, then restart Klipper."/>
@@ -5168,6 +5177,7 @@
   <translation tag="Slice the file again with the right nozzle size and the U1 profile." en="Slice the file again with the right nozzle size and the U1 profile."/>
   <translation tag="Slice the file in millimeters." en="Slice the file in millimeters."/>
   <translation tag="Sliced colors" en="Sliced colors"/>
+  <translation tag="Sliced for Another Plate" en="Sliced for Another Plate"/>
   <translation tag="Sliced for a Different Setup" en="Sliced for a Different Setup"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." en="Sliced for a High Flow nozzle on T{}; the printer has a standard one."/>
   <translation tag="Sliced for a High Flow nozzle; the printer has a standard one." en="Sliced for a High Flow nozzle; the printer has a standard one."/>
@@ -5175,6 +5185,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." en="Sliced for a standard nozzle; the printer has High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." en="Sliced for a {:g} mm nozzle; the printer has {:g} mm."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." en="Sliced for {0}. {1} is on the printer."/>
   <translation tag="Sliced for {}, not {}." en="Sliced for {}, not {}."/>
   <translation tag="Slicer" en="Slicer"/>
   <translation tag="Slide the paper back and forth." en="Slide the paper back and forth."/>
@@ -5190,6 +5201,11 @@
   <translation tag="Slots" en="Slots"/>
   <translation tag="Slow pull" en="Slow pull"/>
   <translation tag="Small labels help keep controls calm and focused." en="Small labels help keep controls calm and focused."/>
+  <translation tag="Smooth Cool" en="Smooth Cool"/>
+  <translation tag="Smooth Cool Plate" en="Smooth Cool Plate"/>
+  <translation tag="Smooth PEI" en="Smooth PEI"/>
+  <translation tag="Smooth PEI Plate" en="Smooth PEI Plate"/>
+  <translation tag="Smooth PEI Plate (High Temp)" en="Smooth PEI Plate (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" en="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" en="Snapmaker U1"/>
   <translation tag="Snapshot only" en="Snapshot only"/>
@@ -5362,6 +5378,7 @@
   <translation tag="Stepper driver {} overheated and shut down" en="Stepper driver {} overheated and shut down"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." en="Still reading the printer&apos;s lane record. Try again in a moment."/>
   <translation tag="Still reading the printer&apos;s lane records" en="Still reading the printer&apos;s lane records"/>
+  <translation tag="Still reading this file. Try again in a moment." en="Still reading this file. Try again in a moment."/>
   <translation tag="Still running; no reply after {} min" en="Still running; no reply after {} min"/>
   <translation tag="Still saving this spool…" en="Still saving this spool…"/>
   <translation tag="Still working... taking longer than usual" en="Still working... taking longer than usual"/>
@@ -5409,6 +5426,8 @@
   <translation tag="Success Rate" en="Success Rate"/>
   <translation tag="Success!" en="Success!"/>
   <translation tag="Summary" en="Summary"/>
+  <translation tag="SuperTack" en="SuperTack"/>
+  <translation tag="SuperTack Plate" en="SuperTack Plate"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" en="Suppress periodic &apos;T:.../B:...&apos; status lines"/>
   <translation tag="Suppress periodic temperature status lines" en="Suppress periodic temperature status lines"/>
   <translation tag="Suppress raw debug output from printer firmware modules" en="Suppress raw debug output from printer firmware modules"/>
@@ -5561,6 +5580,10 @@
   <translation tag="Testing, servo, and motor operations" en="Testing, servo, and motor operations"/>
   <translation tag="Text Clock" en="Text Clock"/>
   <translation tag="Text and button size. Applies after restart." en="Text and button size. Applies after restart."/>
+  <translation tag="Textured Cool" en="Textured Cool"/>
+  <translation tag="Textured Cool Plate" en="Textured Cool Plate"/>
+  <translation tag="Textured PEI" en="Textured PEI"/>
+  <translation tag="Textured PEI Plate" en="Textured PEI Plate"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." en="Thanks! Anonymous usage data helps improve HelixScreen."/>
   <translation tag="That file command cannot run here." en="That file command cannot run here."/>
   <translation tag="That lane is not known" en="That lane is not known"/>
@@ -5630,6 +5653,7 @@
   <translation tag="The bed mesh profile &apos;{1}&apos; was never saved on this printer." en="The bed mesh profile &apos;{1}&apos; was never saved on this printer."/>
   <translation tag="The bed no longer matches the saved mesh" en="The bed no longer matches the saved mesh"/>
   <translation tag="The bed temperature asked for is outside the allowed range." en="The bed temperature asked for is outside the allowed range."/>
+  <translation tag="The bed temperature could not be changed, so nothing was started." en="The bed temperature could not be changed, so nothing was started."/>
   <translation tag="The bed temperature reading is out of range: its sensor is loose or damaged." en="The bed temperature reading is out of range: its sensor is loose or damaged."/>
   <translation tag="The bed turns off. The spools stay latched on the bed until you confirm they are off." en="The bed turns off. The spools stay latched on the bed until you confirm they are off."/>
   <translation tag="The bed was reported dirty, so this print cannot resume." en="The bed was reported dirty, so this print cannot resume."/>
@@ -6624,6 +6648,8 @@
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
   <translation tag="Use the default" en="Use the default"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" en="Use the home layout set on the printer&apos;s own screen"/>
+  <translation tag="Use {0}" en="Use {0}"/>
+  <translation tag="Use {0} / {1}" en="Use {0} / {1}"/>
   <translation tag="Use {:.1f} mm" en="Use {:.1f} mm"/>
   <translation tag="Use {}" en="Use {}"/>
   <translation tag="Used when a material has no entry" en="Used when a material has no entry"/>
@@ -6723,6 +6749,7 @@
   <translation tag="Warn if a door is open" en="Warn if a door is open"/>
   <translation tag="Warning" en="Warning"/>
   <translation tag="Warnings &amp; errors" en="Warnings &amp; errors"/>
+  <translation tag="Warns if a file is for another plate" en="Warns if a file is for another plate"/>
   <translation tag="Watch" en="Watch"/>
   <translation tag="Watch and control this screen from a browser" en="Watch and control this screen from a browser"/>
   <translation tag="Watch on Your Phone" en="Watch on Your Phone"/>
@@ -7164,11 +7191,14 @@
   <translation tag="you have" en="you have"/>
   <translation tag="you: first {} min" en="you: first {} min"/>
   <translation tag="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance" en="{0:.0f}-{1:.0f} mm/s: the {2}x ripple meets a {3:.0f} Hz resonance"/>
+  <translation tag="{0} Is On" en="{0} Is On"/>
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." en="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" en="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." en="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" en="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" en="{0} motor: {1:.0f} mm/s ({2} of {3})"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." en="{0} needs {1} for the first layer, then {2}."/>
+  <translation tag="{0} needs {1}." en="{0} needs {1}."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." en="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension."/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" en="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" en="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)"/>
