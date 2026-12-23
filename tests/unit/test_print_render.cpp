@@ -788,9 +788,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a tile appearing mid-print starts the hidde
     REQUIRE(render.view_count() == 0);
 
     HiddenRenderRig rig(test_screen(), get_printer_state(), nullptr);
-    auto& thumb = rig.thumb;
     auto& viewer = rig.viewer;
-    auto& src = rig.src;
     auto& lifecycle = rig.lifecycle;
     auto& controller = rig.controller;
     lifecycle.on_job_state_changed(helix::PrintJobState::PRINTING, helix::PrintOutcome::NONE);
@@ -831,12 +829,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a tile appearing mid-print starts the hidde
     controller.reset();
     render.set_source(nullptr);
     helix::ui::UpdateQueue::instance().drain();
-    helix::ui::gcode_viewer_discard_handoff();
-    helix::ui::gcode_viewer_clear(viewer);
-    helix::ui::gcode_viewer_clear(src);
-    lv_obj_delete(viewer);
-    lv_obj_delete(src);
-    lv_obj_delete(thumb);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a job ending takes the tile's render down", "[print_render]") {
