@@ -4428,6 +4428,7 @@ translations:
   Printer not ready: Impresora no lista
   Printer power: "Potencia de la impresora"
   Printer ready: Impresora lista
+  Printer recognized: "Impresora reconocida"
   Printer reconnected before the save finished: 'La impresora se reconectó antes de terminar de guardar'
   Printer status unknown: 'Estado de la impresora desconocido'
   Printer type mismatch: El tipo de impresora no coincide
@@ -6404,6 +6405,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "Este carril aún figura como cargado, pero su filamento está fuera de la boquilla. Antes de imprimir, empújalo de nuevo por el extrusor y extruye hasta que fluya."
   This light chip controls: Este chip de luz controla
+  This looks like a {}: "Parece una {}"
   This looks like a {}, but it is set up as a {}: Esta impresora parece una {}, pero está configurada como {}
   This may take up to 30 seconds: Esto puede tardar hasta 30 segundos
   Needs file analysis, which isn't running.: "Necesita el análisis de archivos, que no está en marcha."
@@ -6441,6 +6443,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'Esta impresora guarda el Offset Z por sí misma: no hay nada que guardar.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Esta impresora parece una {} ({}% de confianza), pero está configurada como {}. Un tipo erróneo aplica opciones y preajustes de preimpresión incorrectos.
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Esta impresora parece una {} ({}% de confianza). Al elegir el modelo se activan sus opciones y preajustes de preimpresión."
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Esta impresora usa un modelo de pressure advance no lineal, y una torre K clásica sobrescribiría parte de él. Usa el ajuste No lineal."
   "This printer's INDX macros are missing: {}": "A las macros de INDX de esta impresora les falta: {}"

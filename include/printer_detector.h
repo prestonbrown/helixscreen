@@ -68,6 +68,12 @@ struct PrinterDetectionResult {
     /// separated; empty when nothing was identified.
     std::vector<std::string> contenders;
 
+    /// The best few machines, winner first, one name per machine, when the
+    /// winner scored below PrinterDetector::kAutosaveMinConfidence and the
+    /// result is not ambiguous. A guess that weak is offered as a choice, not
+    /// preselected. Empty when the winner clears the bar or nothing scored.
+    std::vector<std::string> shortlist;
+
     /**
      * @brief Check if detection succeeded
      * @return true if confidence > 0, false otherwise
@@ -707,6 +713,9 @@ class PrinterDetector {
     /// Mirrors HELIX_DETECT_MIN_CONFIDENCE in scripts/lib/installer/printer_seed.sh.
     static constexpr int kAutosaveMinConfidence = 85;
 
+    /// Machines a result below the autosave bar lists for the user to pick from.
+    static constexpr size_t kShortlistSize = 3;
+
     /// Minimum detection confidence before the saved-vs-detected type warning
     /// may be offered. Telling a user the type they chose is wrong is a
     /// stronger claim than filling in a blank, so it is derived from the
@@ -754,7 +763,7 @@ class PrinterDetector {
         ConfidenceTooLow,     ///< Below kMismatchMinConfidence.
         Ambiguous,            ///< Scored well, but a rival outcome scored within kDetectMinMargin.
         MatchesSavedType,     ///< Detected type equals the saved one.
-        SavedTypeNotSpecific, ///< Saved type is empty, Custom/Other, or Unknown.
+        SavedTypeNotSpecific, ///< Saved type is empty: the wizard picks it, not this prompt.
         AlreadyDismissed      ///< The user already answered for this saved and detected pair.
     };
 
@@ -766,9 +775,10 @@ class PrinterDetector {
      *
      * Warn iff detection is high-confidence (>= kMismatchMinConfidence), leads
      * its nearest rival outcome by kDetectMinMargin, contradicts a meaningful
-     * saved type (not Custom/Other, Unknown, or empty), and @p answered is not
-     * this same saved and detected pair (changing either re-arms the warning
-     * once).
+     * saved type, and @p answered is not this same saved and detected pair
+     * (changing either re-arms the warning once). A saved Custom/Other or
+     * Unknown contradicts nothing but is offered the detected model the same
+     * way; only an empty saved type is left to the wizard.
      *
      * @param detected_margin PrinterDetectionResult::margin() for the detection
      *        being classified. Every caller states it: a margin left implicit

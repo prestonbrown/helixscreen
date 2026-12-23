@@ -642,7 +642,7 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
     }
 
     if (name == "type-mismatch-toast" || name == "type-mismatch-toast-model" ||
-        name == "type-mismatch-review") {
+        name == "type-mismatch-review" || name == "type-mismatch-review-custom") {
         // The mock never raises this warning: a mock persona's identity says
         // nothing about real hardware, so detection is skipped. The variant case
         // uses the longest base name a variant entry has; -model shows the
@@ -653,6 +653,11 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
                 *error = "no printer session to raise the warning";
             }
             return false;
+        }
+        if (name == "type-mismatch-review-custom") {
+            // A printer saved as Custom/Other, offered its detected model.
+            demo("Snapmaker U1", 92, "Custom/Other", true);
+            return true;
         }
         const bool model = name == "type-mismatch-toast-model";
         demo(model ? "Creality K1 Max" : "FlashForge Adventurer 5M Pro (ForgeX)", 92,

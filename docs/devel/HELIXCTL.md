@@ -887,7 +887,7 @@ then `freeze`, holds it at a fixed point for a stable capture; the next `demo` c
 the mock's previous speed), `print-tune`, `ams`, `camera`,
 `ams-error-toast`, `volume-up` and `volume-down` (one press of a hardware volume key:
 the volume steps and the volume HUD shows, then fades and saves the level 1.5 s later),
-`type-mismatch-toast`, `type-mismatch-toast-model`, `type-mismatch-review`,
+`type-mismatch-toast`, `type-mismatch-toast-model`, `type-mismatch-review`, `type-mismatch-review-custom`,
 `action-prompt-worst`, `action-prompt-many`, `action-prompt-hex`, `action-prompt-zmod`,
 `action-prompt-afc-cal`, `recovery-fault-afc`, `recovery-fault-hh` (the filament fault
 dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons),
@@ -924,7 +924,7 @@ through the session's `HardwareSetupPrompter`, for an AD5M Pro saved as stock an
 detected as its ForgeX variant (the longest base name a variant entry has).
 `type-mismatch-toast-model` shows the two-printers wording (K1 Max detected on an
 AD5M Pro), and `type-mismatch-review` raises the variant toast and opens its review
-modal. Detection never runs this check against a mock printer, so these are the only
+modal; `type-mismatch-review-custom` opens it for a printer saved as Custom/Other. Detection never runs this check against a mock printer, so these are the only
 way to see either.
 
 ### Diagnostics & lifecycle

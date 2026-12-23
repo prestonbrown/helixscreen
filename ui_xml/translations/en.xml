@@ -4290,6 +4290,7 @@
   <translation tag="Printer not ready" en="Printer not ready"/>
   <translation tag="Printer power" en="Printer power"/>
   <translation tag="Printer ready" en="Printer ready"/>
+  <translation tag="Printer recognized" en="Printer recognized"/>
   <translation tag="Printer reconnected before the save finished" en="Printer reconnected before the save finished"/>
   <translation tag="Printer status unknown" en="Printer status unknown"/>
   <translation tag="Printer type mismatch" en="Printer type mismatch"/>
@@ -6178,6 +6179,7 @@
   <translation tag="This is what data would be sent if enabled" en="This is what data would be sent if enabled"/>
   <translation tag="This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows." en="This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows."/>
   <translation tag="This light chip controls" en="This light chip controls"/>
+  <translation tag="This looks like a {}" en="This looks like a {}"/>
   <translation tag="This looks like a {}, but it is set up as a {}" en="This looks like a {}, but it is set up as a {}"/>
   <translation tag="This may take up to 30 seconds" en="This may take up to 30 seconds"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." en="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2."/>
@@ -6212,6 +6214,7 @@
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." en="This printer has no {} command, so the Z-offset cannot be saved."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." en="This printer keeps the Z offset on its own: nothing to save."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." en="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."/>
+  <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." en="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." en="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" en="This printer&apos;s INDX macros are missing: {}"/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." en="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection."/>

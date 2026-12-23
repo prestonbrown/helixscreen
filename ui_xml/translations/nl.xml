@@ -4290,6 +4290,7 @@
   <translation tag="Printer not ready" nl="Printer niet gereed"/>
   <translation tag="Printer power" nl="Printervermogen"/>
   <translation tag="Printer ready" nl="Printer gereed"/>
+  <translation tag="Printer recognized" nl="Printer herkend"/>
   <translation tag="Printer reconnected before the save finished" nl="Printer maakte opnieuw verbinding voordat het opslaan klaar was"/>
   <translation tag="Printer status unknown" nl="Printerstatus onbekend"/>
   <translation tag="Printer type mismatch" nl="Printertype komt niet overeen"/>
@@ -6178,6 +6179,7 @@
   <translation tag="This is what data would be sent if enabled" nl="Deze gegevens zouden worden verzonden als dit is ingeschakeld"/>
   <translation tag="This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows." nl="Deze baan staat nog als geladen, maar het filament is uit de nozzle. Duw het voor het printen terug door de extruder en extrudeer tot het vloeit."/>
   <translation tag="This light chip controls" nl="Deze lichtchip bedient"/>
+  <translation tag="This looks like a {}" nl="Dit lijkt een {}"/>
   <translation tag="This looks like a {}, but it is set up as a {}" nl="Dit lijkt een {}, maar is ingesteld als {}"/>
   <translation tag="This may take up to 30 seconds" nl="Dit kan tot 30 seconden duren"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." nl="Dit netwerk staat alleen WPA3 toe, wat dit scherm mogelijk niet ondersteunt. Probeer een netwerk dat WPA2 toestaat."/>
@@ -6212,6 +6214,7 @@
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." nl="Deze printer heeft geen {}-commando, dus de Z-offset kan niet worden opgeslagen."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." nl="Deze printer houdt de Z-offset zelf bij: niets op te slaan."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." nl="Deze printer lijkt een {} ({}% zekerheid), maar is ingesteld als {}. Een verkeerd type past onjuiste voorbereidingsopties en presets toe."/>
+  <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." nl="Deze printer lijkt een {} ({}% zekerheid). Als je het model kiest, worden de voorbereidingsopties en presets ervan ingeschakeld."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." nl="Deze printer gebruikt een niet-lineair pressure advance-model, en een klassieke K-toren zou een deel ervan overschrijven. Gebruik de niet-lineaire tuner."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" nl="De INDX-macro&apos;s van deze printer ontbreken: {}"/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." nl="De Moonraker van deze printer weigerde de API-sleutel. Controleer de sleutel in Instellingen &gt; Verbinding."/>
