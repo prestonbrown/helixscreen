@@ -356,3 +356,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "Scroll throw glides the same distance at any 
         CHECK(slow.at_600ms * 100 >= slow.total * 95);
     }
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "A tap on a gliding list stops it and clicks nothing",
+                 "[indev][scroll_throw]") {
+    lv_obj_t* list = lv_obj_create(test_screen());
+    lv_obj_set_size(list, kTestDisplayWidth, kTestDisplayHeight);
+    lv_obj_set_size(lv_obj_create(list), 700, 5000);
+    lv_obj_update_layout(test_screen());
+    helix_test::ScopedPointerIndev pointer;
+    int clicks = 0;
+    lv_indev_add_event_cb(
+        pointer.indev(), [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
+        LV_EVENT_CLICKED, &clicks);
+
+    pointer.press(400, 420);
+    for (int y = 387; y > 200; y -= 33) {
+        lv_tick_inc(kNominalMs);
+        pointer.move(400, y);
+    }
+    pointer.release(400, 200);
+    REQUIRE(lv_indev_get_scroll_obj(pointer.indev()) == list);
+
+    pointer.press(400, 240);
+    pointer.release(400, 240);
+    CHECK(clicks == 0);
+    CHECK(lv_indev_get_scroll_obj(pointer.indev()) == nullptr);
+
+    pointer.press(400, 240); // the list is still now
+    pointer.release(400, 240);
+    CHECK(clicks == 1);
+}

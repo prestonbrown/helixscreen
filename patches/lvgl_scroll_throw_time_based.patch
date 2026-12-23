@@ -1,15 +1,16 @@
 diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
 --- a/src/indev/lv_indev.c
 +++ b/src/indev/lv_indev.c
-@@ -48,6 +48,7 @@
+@@ -48,6 +48,8 @@
  static lv_result_t indev_proc_short_click(lv_indev_t * indev);
  static void indev_proc_pointer_diff(lv_indev_t * indev);
  static lv_obj_t * pointer_search_obj(lv_display_t * disp, lv_point_t * p);
 +static bool is_other_touch(const lv_indev_t * indev, const lv_indev_data_t * press);
++static bool is_in_tree(const lv_obj_t * obj, const lv_obj_t * root);
  static void indev_proc_reset_query_handler(lv_indev_t * indev);
  static void indev_click_focus(lv_indev_t * indev);
  static void indev_gesture(lv_indev_t * indev);
-@@ -227,16 +228,37 @@
+@@ -227,16 +229,37 @@
  
      bool continue_reading;
      lv_indev_data_t data;
@@ -48,7 +49,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
          indev->state = data.state;
  
          /*Save the last activity time*/
-@@ -1284,6 +1306,117 @@
+@@ -1284,6 +1307,124 @@
  }
  
  /**
@@ -89,6 +90,13 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
 +    int i = vect_hist_newest(indev);
 +    int prev = (i + LV_INDEV_VECT_HIST_SIZE - 1) % LV_INDEV_VECT_HIST_SIZE;
 +    return lv_tick_diff(indev->pointer.vect_hist_timestamp[i], indev->pointer.vect_hist_timestamp[prev]);
++}
++
++/** HelixScreen: whether `obj` is `root` or inside it */
++static bool is_in_tree(const lv_obj_t * obj, const lv_obj_t * root)
++{
++    while(obj && obj != root) obj = lv_obj_get_parent(obj);
++    return obj != NULL;
 +}
 +
 +/**
@@ -166,7 +174,30 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
   * Process the pressed state of LV_INDEV_TYPE_POINTER input devices
   * @param indev pointer to an input device 'proc'
   */
-@@ -1366,6 +1499,9 @@
+@@ -1312,7 +1453,12 @@
+     }
+ 
+     /*The scroll object might have scroll throw. Stop it manually*/
++    bool stopped_glide = false;
+     if(new_obj_searched && indev->pointer.scroll_obj) {
++        /*HelixScreen: whether this press only stops the list gliding under it*/
++        stopped_glide = indev->scroll_throw_anim && indev_obj_act &&
++                        is_in_tree(indev_obj_act, indev->pointer.scroll_obj);
++
+         /*Attempt to stop scroll throw animation firstly*/
+         if(indev->scroll_throw_anim) {
+             lv_anim_delete(indev, indev_scroll_throw_anim_cb);
+@@ -1330,7 +1476,8 @@
+             indev->pointer.last_point.x = indev->pointer.act_point.x;
+             indev->pointer.last_point.y = indev->pointer.act_point.y;
+         }
+-        indev->pointer.pressed = indev->prev_state == LV_INDEV_STATE_RELEASED;
++        /*HelixScreen: a press that stops a glide does not click when it lifts*/
++        indev->pointer.pressed = indev->prev_state == LV_INDEV_STATE_RELEASED && !stopped_glide;
+ 
+         /*Without `LV_OBJ_FLAG_PRESS_LOCK` new widget can be found while pressing.*/
+         if(indev->pointer.last_hovered && indev->pointer.last_hovered != indev_obj_act) {
+@@ -1366,6 +1513,9 @@
              indev->pointer.gesture_sent   = 0;
              indev->pointer.gesture_sum.x  = 0;
              indev->pointer.gesture_sum.y  = 0;
@@ -176,7 +207,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
              indev->pointer.press_moved    = 0;
              indev->pointer.vect.x         = 0;
              indev->pointer.vect.y         = 0;
-@@ -1398,16 +1534,19 @@
+@@ -1398,16 +1548,19 @@
      indev->pointer.vect.x = indev->pointer.act_point.x - indev->pointer.last_point.x;
      indev->pointer.vect.y = indev->pointer.act_point.y - indev->pointer.last_point.y;
  
@@ -201,7 +232,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      }
  
      indev->pointer.scroll_throw_vect_ori = indev->pointer.scroll_throw_vect;
-@@ -1830,6 +1969,30 @@
+@@ -1830,6 +1983,30 @@
  }
  
  /**
@@ -232,7 +263,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
  * Handle the gesture of indev_proc_p->pointer.act_obj
  * @param indev pointer to an input device state
  */
-@@ -1848,7 +2011,8 @@
+@@ -1848,7 +2025,8 @@
  
      if(gesture_obj == NULL) return;
  
@@ -242,7 +273,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
         (LV_ABS(indev->pointer.vect.y) < indev_act->gesture_min_velocity)) {
          indev->pointer.gesture_sum.x = 0;
          indev->pointer.gesture_sum.y = 0;
-@@ -1858,6 +2022,8 @@
+@@ -1858,6 +2036,8 @@
      indev->pointer.gesture_sum.x += indev->pointer.vect.x;
      indev->pointer.gesture_sum.y += indev->pointer.vect.y;
  
@@ -251,7 +282,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      if((LV_ABS(indev->pointer.gesture_sum.x) > indev_act->gesture_min_distance) ||
         (LV_ABS(indev->pointer.gesture_sum.y) > indev_act->gesture_min_distance)) {
  
-@@ -2045,5 +2211,9 @@
+@@ -2045,5 +2225,9 @@
      lv_anim_set_deleted_cb(&a, indev_scroll_throw_anim_completed_cb);
      lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
  
