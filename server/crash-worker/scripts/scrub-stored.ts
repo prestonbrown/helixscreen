@@ -5,19 +5,30 @@
 //   npx vite-node ../crash-worker/scripts/scrub-stored.ts CODES_FILE
 //       Dry run: says what would be redacted and checks the copies; writes nothing.
 //   npx vite-node ../crash-worker/scripts/scrub-stored.ts CODES_FILE --write --backup DIR
-//       Saves each original as DIR/CODE.json.gz (mode 0600), then replaces it.
+//       Saves each original as DIR/CODE.json.gz, then replaces it. DIR is created,
+//       or must already be, mode 0700.
 //       The backups hold the credentials: delete DIR once the result is accepted.
 //   ... --pending [--write --backup DIR]
 //       The bundles the worker marked scrub-pending, in place of a CODES_FILE.
 //   ... CODES_FILE --restore DIR
-//       Puts the saved originals back.
+//       Puts the saved originals back, marked scrub-pending.
 //
 // CODES_FILE has one share code per line, first word; the rest is ignored. Use
 // absolute paths. The admin key comes from HELIX_TELEMETRY_ADMIN_KEY, else from
 // .env.telemetry at the root of the checkout this file is in. Output is codes
 // and key names, never a value.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -40,43 +51,150 @@ interface StoredBundle {
 
 // The checks below restate what may be redacted instead of importing the
 // scrubber's rules, so a mistake in those rules fails here before a write.
-const PLATFORM_KEY =
-  /^"(?:userPass|lanCode|flashCloudAccount|flashCloudRegCode|polarCloudAccount|polarCloudPINCode|polarCloudSerialNo|printerSerialNumber)"$/;
-const CREDENTIAL_HEAD =
-  /(?:^|[^a-z])(?:password|passwd|pwd|token|api[_-]?key|secret|userpass|lancode)["']?\s*[:=]\s*$/i;
-const USER_HEAD = /\buser["']?\s*[:=]\s*["']?$/i;
-const STRING_LITERAL = /"[^"\\]*(?:\\.[^"\\]*)*"/g;
+const NAMES =
+  "password|passwd|pwd|passphrase|psk|secret|tokens?|api[_-]?key|auth|authorization|pin_hash|" +
+  "userpass|lancode|printerserialnumber|(?:flash|polar)cloud(?:account|regcode|pincode|serialno)";
+const CREDENTIAL_KEY = new RegExp(`^(?:[\\w.-]*[_.-]|[\\w.-]*[a-z])?(?:${NAMES})$`, "i");
+const NAMED = new RegExp(`(?:^|[^a-z0-9])(?:${NAMES})["']?\\s*[:=]\\s*$`, "i");
+const NAMED_IN_QUERY = new RegExp(`[?&](?:[\\w-]*[_-])?(?:${NAMES})=$`, "i");
+const AUTH_SCHEME = /(?:^|[^a-z0-9])auth(?:orization)?["']?\s*[:=]\s*[a-z]+\s+$/i;
+const NEXT_ITEM = /^\s*(?:$|[,;&}\])])|^\s+["']?[\w.-]+["']?\s*[:=]/;
+
+/** Whether cutting `value` out from between `head` and `tail` cut a credential and no more. */
+function isCredentialCut(head: string, value: string, tail: string): boolean {
+  if (/:\/\/$/.test(head)) {
+    if (tail.startsWith("@")) return value.includes(":") && !/[\s/"]/.test(value);
+    const web = /(?:^|[^a-z0-9+.-])(?:https?|wss?|unix|file):\/\/$/i.test(head);
+    return !web && !/[\s"'<>]/.test(value) && /^(?:$|[\s"'<>])/.test(tail);
+  }
+  if (/\/webhooks?\/$/i.test(head)) return !/[\s?#"'<>]/.test(value) && /^(?:$|[\s?#"'<>])/.test(tail);
+  if (/^\$[a-z0-9-]+\$[^\s"'<>]+$/i.test(value)) return /^(?:$|[\s"'<>])/.test(tail);
+  if (NAMED_IN_QUERY.test(head)) return !/[&\s#"']/.test(value) && /^(?:$|[&\s#"'])/.test(tail);
+  if (/\buser["']?\s*[:=]\s*["']?$/i.test(head)) return /^[\w-]{30,}$/.test(value) && !/^[\w-]/.test(tail);
+  if (AUTH_SCHEME.test(head)) return tail === "";
+  if (!NAMED.test(head)) return false;
+  const quoted = /^(["'])(?:\\.|(?!\1)[^\\])*\1/.exec(value)?.[0];
+  if (quoted && NEXT_ITEM.test(value.slice(quoted.length) + tail)) return quoted === value;
+  return tail === "";
+}
 
 function lineOnlyLosesCredentials(before: string, after: string): boolean {
   const kept = after.split(REDACTED);
   const escaped = kept.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const removed = new RegExp(`^${escaped.join("(.+?)")}$`).exec(before);
-  if (!removed || kept.length < 2) return false;
-  return removed.slice(1).every((value, i) => {
-    if (value === REDACTED || CREDENTIAL_HEAD.test(kept[i])) return true;
-    return USER_HEAD.test(kept[i]) && /^[\w-]{30,}$/.test(value);
+  const removed = new RegExp(`^${escaped.join("(.+?)")}$`).exec(before)?.slice(1);
+  if (!removed?.length) return false;
+  let head = "";
+  return removed.every((value, i) => {
+    head += kept[i];
+    const tail = kept.slice(i + 1).join(REDACTED);
+    const ok = value === REDACTED || isCredentialCut(head, value, tail);
+    head += REDACTED;
+    return ok;
   });
 }
 
-/** What besides credential values differs between two bundles' JSON, or null. */
-export function unexpectedDifference(before: string, after: string): string | null {
-  JSON.parse(after);
-  if (before.replace(STRING_LITERAL, '""') !== after.replace(STRING_LITERAL, '""')) {
-    return "structure or a number changed";
+function noteOnlyLosesCredentials(before: string, after: string): boolean {
+  const kept = after.split(REDACTED);
+  let at = kept[0].length;
+  if (!before.startsWith(kept[0])) return false;
+  for (let i = 1; i < kept.length; i++) {
+    const word = /^\S+/.exec(before.slice(at))?.[0] ?? "";
+    if (word !== REDACTED && !(NAMED.test(kept[i - 1]) && /\d/.test(word) && /[a-z]/i.test(word))) return false;
+    at += word.length;
+    if (!before.startsWith(kept[i], at)) return false;
+    at += kept[i].length;
   }
-  const old = before.match(STRING_LITERAL) ?? [];
-  const now = after.match(STRING_LITERAL) ?? [];
-  for (let i = 0; i < old.length; i++) {
-    if (old[i] === now[i]) continue;
-    if (now[i] === `"${REDACTED}"` && PLATFORM_KEY.test(old[i - 1] ?? "")) continue;
-    const oldLines = (JSON.parse(old[i]) as string).split("\n");
-    const nowLines = (JSON.parse(now[i]) as string).split("\n");
+  return at === before.length;
+}
+
+/** Parse with each number kept as its own text, since a double cannot tell 2^64 from 2^64 - 1. */
+function parseExact(json: string): unknown {
+  return JSON.parse(
+    json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[\d.eE+-]*/g, (m) => (m[0] === '"' ? m : `"\\u0000${m}"`))
+  );
+}
+
+function differs(before: unknown, after: unknown, key: string, path: string): string | null {
+  if (before === after) return null;
+  const at = `${path || "the bundle"} changed`;
+  if (after === REDACTED && CREDENTIAL_KEY.test(key)) return null;
+  if (typeof before === "string" && typeof after === "string") {
+    if (before[0] === "\0" || after[0] === "\0") return at;
+    if (path === "user_note") return noteOnlyLosesCredentials(before, after) ? null : at;
+    const old = before.split(/\r?\n/);
+    const now = after.split(/\r?\n/);
     const ok =
-      oldLines.length === nowLines.length &&
-      oldLines.every((line, n) => line === nowLines[n] || lineOnlyLosesCredentials(line, nowLines[n]));
-    if (!ok) return `string ${i} changed outside a credential value`;
+      old.length === now.length &&
+      old.every((line, n) => line === now[n] || lineOnlyLosesCredentials(line, now[n]));
+    return ok ? null : `${at} outside a credential value`;
+  }
+  if (typeof before !== "object" || typeof after !== "object" || !before || !after) return at;
+  if (Array.isArray(before) !== Array.isArray(after)) return at;
+  const keys = Object.keys(before);
+  if (keys.join("\0") !== Object.keys(after).join("\0")) return at;
+  for (const k of keys) {
+    const found = differs(
+      (before as Record<string, unknown>)[k],
+      (after as Record<string, unknown>)[k],
+      Array.isArray(before) ? "" : k,
+      path ? `${path}.${k}` : k
+    );
+    if (found) return found;
   }
   return null;
+}
+
+/** What besides credential values differs between two bundles' JSON, or null. Never a value. */
+export function unexpectedDifference(before: string, after: string): string | null {
+  return differs(parseExact(before), parseExact(after), "", "");
+}
+
+/** Create DIR for backups, or refuse one that other users can enter. */
+export function prepareBackupDir(dir: string): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const stat = statSync(dir);
+  if (!stat.isDirectory() || (stat.mode & 0o077) !== 0) {
+    throw new Error(`the backups hold credentials: ${dir} must be a directory with mode 0700`);
+  }
+}
+
+function syncPath(path: string): void {
+  const fd = openSync(path, "r");
+  fsyncSync(fd);
+  closeSync(fd);
+}
+
+const readBackup = (path: string) =>
+  new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(gunzipSync(readFileSync(path)));
+
+/**
+ * Make sure DIR/CODE.json.gz is on disk and is the original of `clean`. One
+ * already there is an earlier run's and is never overwritten: it is accepted if
+ * it unpacks and scrubs to the same copy, and refused otherwise.
+ */
+export function ensureBackup(dir: string, code: string, original: string, clean: string): void {
+  const path = join(dir, `${code}.json.gz`);
+  if (existsSync(path)) {
+    let scrubbed: string | undefined;
+    try {
+      scrubbed = scrubBundle(readBackup(path)).text;
+    } catch {
+      // Unreadable: refused below.
+    }
+    if (scrubbed !== clean) throw new Error("not replaced: the backup already there is damaged or of another bundle");
+    return;
+  }
+  const temp = join(dir, `.${code}.${process.pid}.tmp`);
+  const fd = openSync(temp, "wx", 0o600);
+  try {
+    writeFileSync(fd, gzipSync(original));
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(temp, path);
+  syncPath(dir);
+  if (readBackup(path) !== original) throw new Error("not replaced: the backup does not read back");
 }
 
 async function request(store: Store, path: string, init: RequestInit = {}): Promise<Response> {
@@ -98,10 +216,10 @@ async function getBundle(store: Store, code: string): Promise<StoredBundle> {
 }
 
 /** Replace `stored` by `text`, then read it back and compare. */
-async function putBundle(store: Store, code: string, stored: StoredBundle, text: string) {
+async function putBundle(store: Store, code: string, stored: StoredBundle, text: string, pending = false) {
   await request(store, `/${code}`, {
     method: "PUT",
-    headers: { "X-Bundle-Etag": stored.etag },
+    headers: { "X-Bundle-Etag": stored.etag, ...(pending ? { "X-Bundle-Scrub": "pending" } : {}) },
     body: gzipSync(text),
   });
   const now = await getBundle(store, code);
@@ -123,23 +241,23 @@ export async function scrubStored(
   const stored = await getBundle(store, code);
   JSON.parse(stored.text);
   const { text, redacted } = scrubBundle(stored.text);
-  const names = redacted.join(", ") || "nothing to redact";
+  const names = `${redacted.join(", ") || "nothing to redact"} (${stored.text.length - text.length} fewer characters)`;
   const difference = unexpectedDifference(stored.text, text);
   if (difference) throw new Error(`not replaced: ${difference}`);
   if (redacted.length === 0 && !clearMark) return `${code} clean`;
   if (!backupDir) return `${code} would redact: ${names}`;
 
-  const backup = join(backupDir, `${code}.json.gz`);
-  // An existing backup is an earlier run's, closer to the original than this copy.
-  if (!existsSync(backup)) writeFileSync(backup, gzipSync(stored.text), { mode: 0o600, flag: "wx" });
+  ensureBackup(backupDir, code, stored.text, text);
   await putBundle(store, code, stored, text);
   return `${code} replaced, redacted: ${names}`;
 }
 
+/** Put a saved original back. It holds credentials again, so it is marked pending. */
 export async function restoreStored(store: Store, code: string, backupDir: string): Promise<string> {
-  const original = gunzipSync(readFileSync(join(backupDir, `${code}.json.gz`))).toString("utf8");
-  await putBundle(store, code, await getBundle(store, code), original);
-  return `${code} restored`;
+  const original = readBackup(join(backupDir, `${code}.json.gz`));
+  JSON.parse(original);
+  await putBundle(store, code, await getBundle(store, code), original, true);
+  return `${code} restored, marked scrub-pending`;
 }
 
 export async function pendingCodes(store: Store): Promise<string[]> {
@@ -188,7 +306,7 @@ async function main(): Promise<void> {
     backup = resolve(backup);
     const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
     if (!relative(repo, backup).startsWith("..")) usage("the backups hold credentials: keep DIR out of the repo");
-    mkdirSync(backup, { recursive: true, mode: 0o700 });
+    prepareBackupDir(backup);
   }
 
   const adminKey = adminKeyFromEnvOrFile();

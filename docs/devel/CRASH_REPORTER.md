@@ -232,20 +232,20 @@ Field naming follows the **worker's expectations** (not the C++ struct names). K
 | POST | `/v1/debug-bundle` | `X-API-Key` | Upload a debug bundle, returns its share code |
 | GET | `/v1/debug-bundle` | `X-Admin-Key` | List bundles |
 | GET | `/v1/debug-bundle/:code` | `X-Admin-Key` | Retrieve a bundle |
-| PUT | `/v1/debug-bundle/:code` | `X-Admin-Key` | Replace a stored bundle by its scrubbed copy; needs the `X-Bundle-Etag` that GET returned |
+| PUT | `/v1/debug-bundle/:code` | `X-Admin-Key` | Replace a stored bundle by its scrubbed copy; needs the `X-Bundle-Etag` that GET returned; `X-Bundle-Scrub: pending` marks the body as unscrubbed |
 
 ### Credentials in Debug Bundles
 
 The app redacts credentials before it uploads, but installed versions keep the rules they shipped
-with, so the worker removes what those miss (`server/crash-worker/src/bundle-scrub.ts#"export function scrubBundle"`):
-FlashForge's login, pairing code, cloud accounts and serial number in `platform_files`, and the
-values of password, token, API key and secret settings and a Hue `user` in log and config text.
+with, so the worker applies its own (`server/crash-worker/src/bundle-scrub.ts#"export function scrubBundle"`):
+values of credential-named keys, FlashForge's account and serial keys included, and the credentials
+in log and config text. An unquoted value in text goes to the end of its line. The user's note loses
+only an unmistakable `password: x1y2z3`.
 
-- A bundle with nothing to redact is stored as it came.
-- Any other is stored as it came with the metadata mark `scrub: "pending"`, and replaced by the
-  clean copy (plain JSON, not gzip) right after the response. The upload survives a scrub that
-  fails or is killed at the CPU limit; the mark then stays, and `debug-bundle.sh --list` shows
-  `[scrub pending]`.
+- Every upload is stored as it came with the metadata mark `scrub: "pending"`. After the response
+  it is replaced by the clean copy (plain JSON, not gzip), or by its own bytes when there is nothing
+  to redact, and the mark goes. The upload survives a scrub that fails or is killed at the CPU
+  limit; the mark then stays, and `debug-bundle.sh --list` shows `[scrub pending]`.
 - `server/crash-worker/scripts/scrub-stored.ts --pending` scrubs the marked ones from a
   workstation, and given a file of share codes, any stored bundle. Its header has the commands.
   A marked bundle that is not JSON cannot be scrubbed: it is reported as failed and stays marked.

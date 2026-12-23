@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tests for credential removal: the rules, the upload path, and the pass over stored bundles.
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import worker from "../index";
-import { scrubBundle, scrubText } from "../bundle-scrub";
-import { pendingCodes, restoreStored, scrubStored, unexpectedDifference } from "../../scripts/scrub-stored";
+import { scrubBundle } from "../bundle-scrub";
+import { pendingCodes, prepareBackupDir, restoreStored, scrubStored, unexpectedDifference } from "../../scripts/scrub-stored";
 
 const HUE = "fakeHueLogin0123456789-abcdefghijklmnop_";
 
@@ -17,7 +17,7 @@ const DIRTY = String.raw`{"version":"1.0.2","user_note":"it stopped","device_id"
 "system":{"platform":"ad5m","big":18446744073709551615,"ratio":1.0},"printer":{"model":"AD5M"},
 "platform_files":{"Adventurer5M.json":{"general":{"userPass":"fakePass1","lanCode":"","name":"é \"x\""},
 "cloud":[{"polarCloudPINCode":"fakePin","printerSerialNumber":"FAKESN","polarCloudSerialNo":null}]}},
-"other":{"lanCode":"outside platform_files"},
+"other":{"count":3},
 "moonraker_log":"[mqtt]\nmqtt_password = fake pass\nuser = ${HUE}\nuser = pi\nport: 1883"}`;
 const CLEAN = DIRTY.replace("fakePass1", "[REDACTED]")
   .replace("fakePin", "[REDACTED]")
@@ -34,7 +34,7 @@ interface Stored {
   customMetadata: Record<string, string>;
 }
 
-function harness() {
+function harness(extraEnv: Record<string, string> = {}) {
   const objects = new Map<string, Stored>();
   const waits: Promise<unknown>[] = [];
   let puts = 0;
@@ -42,6 +42,7 @@ function harness() {
   const env = {
     INGEST_API_KEY: "ingest",
     ADMIN_API_KEY: "admin",
+    ...extraEnv,
     DEBUG_BUNDLE_LIMITER: { limit: async () => ({ success: true }) },
     DEBUG_BUNDLES: {
       async put(key: string, body: ArrayBuffer | string, o: any) {
@@ -89,28 +90,100 @@ describe("scrubBundle", () => {
     expect(scrubBundle(text)).toEqual({ text, redacted: [] });
   });
 
-  // Through a bundle, so the cheap first test on the JSON text is covered too.
+  // Each line sits after a newline, which JSON text spells as the letter n
+  // right before the key.
   it.each([
     ["password = hunter2", "password = [REDACTED]"],
     ["\tdb_pwd:\tab c", "\tdb_pwd:\t[REDACTED]"],
     ["Passwd\t= x", "Passwd\t= [REDACTED]"],
+    ["password = ab&Secret9", "password = [REDACTED]"],
+    ["password: ab Secret9: x", "password: [REDACTED]"],
+    ["password = 'ab\"Secret9", "password = [REDACTED]"],
+    ['password = "ab"Secret9', "password = [REDACTED]"],
+    ["password = true-Secret9", "password = [REDACTED]"],
+    ["password = none&Secret9", "password = [REDACTED]"],
+    ["wifi_psk=Secret9", "wifi_psk=[REDACTED]"],
+    ["passphrase: Secret9", "passphrase: [REDACTED]"],
+    ["Authorization: Bearer Secret9", "Authorization: Bearer [REDACTED]"],
+    ["{'Authorization': 'Bearer Secret9', 'n': 1}", "{'Authorization': [REDACTED], 'n': 1}"],
+    ["auth = open Secret9", "auth = [REDACTED]"],
+    ["flashCloudRegCode: Secret9", "flashCloudRegCode: [REDACTED]"],
+    ["printerSerialNumber=Secret9", "printerSerialNumber=[REDACTED]"],
+    ["url mqtt://pi:Secret9@host:1883 up", "url mqtt://[REDACTED] up"],
+    ["GET http://pi:Sec@ret9@host/x?a=1 ok", "GET http://[REDACTED]@host/x?a=1 ok"],
+    ["url: tgram://Secret9/123", "url: tgram://[REDACTED]"],
+    ["POST http://ha:8123/api/webhook/Secret9 200", "POST http://ha:8123/api/webhook/[REDACTED] 200"],
+    ["root:$6$salt$Secret9:1", "root:[REDACTED]"],
+    ["{'token': None, 'password': 'Secret9', 'port': 80}", "{'token': None, 'password': [REDACTED], 'port': 80}"],
     [`{'api_key': 'a\\'b', 'port': 80}`, `{'api_key': [REDACTED], 'port': 80}`],
     [`"access_token": "ab c", "n": 1`, `"access_token": [REDACTED], "n": 1`],
-    ["secret: one two host: pi", "secret: [REDACTED] host: pi"],
     ["GET /websocket?token=ABC123 HTTP/1.1 200", "GET /websocket?token=[REDACTED] HTTP/1.1 200"],
+    [`user: ${HUE}`, "user: [REDACTED]"],
     [`'user': '${HUE}'`, `'user': '[REDACTED]'`],
     ["password:\nport: 1", null],
     ["tokens: 12", null],
+    ["; token = 3", null],
     ["pwm: PB3\npwm_pin = PA1", null],
     ["enable_api_key = True", null],
     ["api_key = None", null],
     ["password: '[REDACTED]'", null],
     ["user: preston\nusername = pi", null],
     ["Unknown token near line 4", null],
+    ["ws://192.168.1.5:7125/websocket http://h:80/a@b", null],
   ])("text rule: %j", (line, expected) => {
-    const { text } = scrubBundle(JSON.stringify({ klipper_log: `a\n${line}\nb` }));
+    const before = JSON.stringify({ klipper_log: `a\n${line}\nb` });
+    const { text } = scrubBundle(before);
     expect(JSON.parse(text).klipper_log).toBe(`a\n${expected ?? line}\nb`);
-    expect(scrubText(line)).toBe(expected ?? line);
+    expect(unexpectedDifference(before, text)).toBeNull();
+    expect(scrubBundle(text).redacted).toEqual([]);
+  });
+
+  it("redacts a credential-named key's value of any type, in any section", () => {
+    const before = String.raw`{"platform_files":{"f":{"lanCode":12345678, "userPass":["a",{"b":"]"}],"polarCloudAccount":{"x":1},"printerSerialNumber":""}},
+"moonraker":{"mqtt_password":"a","passwd":7,"db":{"api_key":"k","enable_api_key":true,"password":null},"authorization":{"cors":["*"]}},
+"n":{"max_tokens":128000,"token":3,"token_id":"x","gcode_macro SET_TOKEN":{"v":1},"author":"me","pwm":1}}`;
+    const { text } = scrubBundle(before);
+    expect(text).toBe(
+      before
+        .replace("12345678", '"[REDACTED]"')
+        .replace('["a",{"b":"]"}]', '"[REDACTED]"')
+        .replace('{"x":1}', '"[REDACTED]"')
+        .replace('"mqtt_password":"a"', '"mqtt_password":"[REDACTED]"')
+        .replace('"passwd":7', '"passwd":"[REDACTED]"')
+        .replace('"k"', '"[REDACTED]"')
+    );
+    expect(unexpectedDifference(before, text)).toBeNull();
+  });
+
+  it.each([
+    ["the wifi password: does not work, screen is black", null],
+    ["token: 3 of 4 fail, auth: broken since 1.0.9", null],
+    ["it stopped. password: Hunter22, thanks", "it stopped. password: [REDACTED] thanks"],
+  ])("user note: %j", (note, expected) => {
+    const before = JSON.stringify({ user_note: note });
+    const { text } = scrubBundle(before);
+    expect(JSON.parse(text).user_note).toBe(expected ?? note);
+    expect(unexpectedDifference(before, text)).toBeNull();
+  });
+
+  it("stays linear on crafted lines", () => {
+    const n = 200_000;
+    const lines = [
+      `password=${" ".repeat(n)}`,
+      `password${" ".repeat(n)}`,
+      `password="${"\\a ".repeat(n)}`,
+      "token=1 ".repeat(n / 8),
+      "auth= bearer ".repeat(n / 12),
+      "a-a.".repeat(n / 4),
+      `://${"a:".repeat(n / 2)}`,
+      "?a_".repeat(n / 3),
+      "$a$".repeat(n / 3),
+    ];
+    for (const line of lines) {
+      const start = performance.now();
+      scrubBundle(JSON.stringify({ klipper_log: `$ :// ${line}` }));
+      expect(performance.now() - start, line.slice(0, 12)).toBeLessThan(250);
+    }
   });
 });
 
@@ -120,6 +193,7 @@ describe("POST /v1/debug-bundle", () => {
     const { status, code, atResponse } = await h.upload(gzipSync(DIRTY));
     expect(status).toBe(201);
     expect(atResponse.customMetadata.scrub).toBe("pending");
+    expect(textOf(atResponse)).toBe(DIRTY);
     await Promise.all(h.waits);
 
     const { scrub: _, ...metadata } = atResponse.customMetadata;
@@ -132,13 +206,39 @@ describe("POST /v1/debug-bundle", () => {
     expect(await res.text()).toBe(CLEAN);
   });
 
-  it("stores a clean bundle once, as it came", async () => {
+  it("starts the scrub only after a slow notification and the response", async () => {
+    vi.stubGlobal("fetch", async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return new Response("{}");
+    });
+    try {
+      const h = harness({ RESEND_API_KEY: "fake", NOTIFICATION_EMAIL: "to@example.com" });
+      const { code, atResponse } = await h.upload(gzipSync(DIRTY));
+      expect(atResponse.etag).toBe("etag1");
+      expect(atResponse.customMetadata.scrub).toBe("pending");
+      await Promise.all(h.waits);
+      expect(textOf(h.objects.get(code)!)).toBe(CLEAN);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("marks a log bundle whose only credential follows a newline", async () => {
     const h = harness();
-    const body = gzipSync(CLEAN.replace("outside platform_files", ""));
-    const { atResponse } = await h.upload(body);
-    expect(h.waits).toEqual([]);
-    expect(Buffer.from(atResponse.bytes)).toEqual(body);
-    expect(atResponse.customMetadata).not.toHaveProperty("scrub");
+    const { code } = await h.upload(gzipSync(JSON.stringify({ moonraker_log: `[power x]\nuser: ${HUE}` })));
+    await Promise.all(h.waits);
+    expect(textOf(h.objects.get(code)!)).not.toMatch(SECRETS);
+  });
+
+  it("keeps a clean bundle's bytes and clears its mark", async () => {
+    const h = harness();
+    const body = gzipSync(CLEAN);
+    const { code } = await h.upload(body);
+    await Promise.all(h.waits);
+    const stored = h.objects.get(code)!;
+    expect(Buffer.from(stored.bytes)).toEqual(body);
+    expect(stored.httpMetadata.contentEncoding).toBe("gzip");
+    expect(stored.customMetadata).not.toHaveProperty("scrub");
   });
 
   it("keeps the upload, marked, when it cannot be scrubbed", async () => {
@@ -195,6 +295,29 @@ describe("the pass over stored bundles", () => {
 
       await restoreStored(h.store, "NEWMETA2", dir);
       expect(textOf(h.objects.get("NEWMETA2")!)).toBe(DIRTY);
+      expect(await pendingCodes(h.store)).toEqual(["NEWMETA2"]);
+      expect(readdirSync(dir).sort()).toEqual(["NEWMETA2.json.gz", "NQMETA22.json.gz"]);
+      // The backup from the first run is the same original, so a second run accepts it.
+      expect(await scrubStored(h.store, "NEWMETA2", dir)).toContain("replaced");
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  it("replaces nothing when the backup already there is not this bundle's", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "scrub-"));
+    try {
+      const h = harness();
+      put(h, "NEWMETA2", {});
+      for (const bad of [Buffer.from("cut short"), gzipSync(DIRTY).subarray(0, 100), gzipSync('{"a":1}')]) {
+        writeFileSync(join(dir, "NEWMETA2.json.gz"), bad);
+        await expect(scrubStored(h.store, "NEWMETA2", dir)).rejects.toThrow("not replaced");
+        expect(h.objects.get("NEWMETA2")!.etag).toBe("old");
+      }
+      chmodSync(dir, 0o750);
+      expect(() => prepareBackupDir(dir)).toThrow("0700");
+      prepareBackupDir(join(dir, "new"));
+      expect(existsSync(join(dir, "new"))).toBe(true);
     } finally {
       rmSync(dir, { recursive: true });
     }
@@ -214,6 +337,8 @@ describe("the pass over stored bundles", () => {
     expect(await attempt("ingest", "old", gzipSync(CLEAN))).toBe(401);
     expect(await attempt("admin", "stale", gzipSync(CLEAN))).toBe(412);
     expect(await attempt("admin", "old", new TextEncoder().encode(CLEAN))).toBe(400);
+    expect(await attempt("admin", "old", gzipSync("{not json"))).toBe(400);
+    expect(await attempt("admin", "old", gzipSync(`"${" ".repeat(17 * 1024 * 1024)}"`))).toBe(400);
     expect(await attempt("admin", "old", gzipSync(CLEAN), "ABSENT22")).toBe(404);
     expect(textOf(h.objects.get("NEWMETA2")!)).toBe(DIRTY);
   });
@@ -229,6 +354,16 @@ describe("the pass over stored bundles", () => {
     ]) {
       expect(CLEAN).toContain(from);
       expect(unexpectedDifference(DIRTY, CLEAN.replace(from, to)), to).not.toBeNull();
+    }
+    const line = (log: string) => JSON.stringify({ klipper_log: log });
+    for (const [before, after] of [
+      ["'api_key': 'x', 'port': 80", "'api_key': [REDACTED]"],
+      ["GET /a?token=x HTTP/1.1 200", "GET /a?token=[REDACTED]"],
+      ["http://a:b@host/path", "http://[REDACTED]"],
+      ["password = ab cd", "password = [REDACTED] cd"],
+      [`user: ${HUE} on`, "user: [REDACTED]"],
+    ]) {
+      expect(unexpectedDifference(line(before), line(after)), before).not.toBeNull();
     }
   });
 });

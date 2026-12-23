@@ -25,7 +25,7 @@
 
 import { getInstallationToken } from "../../shared/github";
 import { escapeHtml, sendEmail } from "../../shared/email";
-import { mayHoldCredentials, scrubBundle, scrubText } from "./bundle-scrub";
+import { scrubBundle, scrubNote } from "./bundle-scrub";
 import {
   crashFingerprint,
   findExistingIssue,
@@ -855,11 +855,11 @@ function generateShareCode(length = 8): string {
  * Handle an incoming debug bundle upload.
  * Validates the API key and payload, stores in R2, returns a share code.
  *
- * A bundle that may hold credentials is stored as it came, marked
- * `scrub: "pending"`, and replaced by its scrubbed copy after the response: a
- * Workers Free request is killed at its CPU limit, which no catch sees, and that
- * must cost neither the bundle nor its share code. A mark that stays is cleared
- * by `scripts/scrub-stored.ts --pending`.
+ * Every bundle is stored as it came, marked `scrub: "pending"`, and checked for
+ * credentials only once the response is out: a Workers Free request is killed at
+ * its CPU limit, which no catch sees, and that must cost neither the bundle nor
+ * its share code. A mark that stays is cleared by
+ * `scripts/scrub-stored.ts --pending`.
  */
 async function handleDebugBundleUpload(
   request: Request,
@@ -898,7 +898,6 @@ async function handleDebugBundleUpload(
   const shareCode = generateShareCode();
   const text = await gunzipText(body);
   const { parsed, metadata } = extractBundleMetadata(text);
-  const needsScrub = !parsed || mayHoldCredentials(text);
 
   const customMetadata = {
     version: metadata.version,
@@ -913,11 +912,8 @@ async function handleDebugBundleUpload(
       contentType: "application/json",
       contentEncoding: "gzip",
     },
-    customMetadata: needsScrub ? { ...customMetadata, scrub: "pending" } : customMetadata,
+    customMetadata: { ...customMetadata, scrub: "pending" },
   });
-  if (parsed && needsScrub) {
-    ctx.waitUntil(replaceWithScrubbed(env, shareCode, text, customMetadata));
-  }
 
   // --- Send email notification (best-effort, don't fail the upload) ---
   try {
@@ -926,32 +922,57 @@ async function handleDebugBundleUpload(
     console.error("Failed to send bundle notification:", (err as Error).message);
   }
 
+  // Nothing may be awaited between this and the return: the scrub's timer then
+  // cannot fire before the runtime has the response.
+  if (parsed) {
+    ctx.waitUntil(scrubAfterResponse(env, shareCode, body, text, customMetadata));
+  }
   return jsonResponse(201, { share_code: shareCode });
 }
 
+/** Time for a response already handed to the runtime to be sent. Waiting costs no CPU. */
+const RESPONSE_SEND_MS = 100;
+
 /**
- * Overwrite a just-stored bundle with its scrubbed copy, without the pending mark.
- * Stored as plain JSON: compressing it again costs more CPU than the rest of the
- * request, and few bundles need this.
+ * Settle a just-stored bundle's pending mark: overwrite it with its scrubbed
+ * copy, or with the same bytes when there is nothing to redact. A scrubbed copy
+ * is stored as plain JSON, since compressing it again costs more CPU than the
+ * rest of the request.
  */
-async function replaceWithScrubbed(
+async function scrubAfterResponse(
   env: Env,
   shareCode: string,
+  body: ArrayBuffer,
   text: string,
   customMetadata: Record<string, string>
 ): Promise<void> {
-  // Lets the response leave before the CPU work starts.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, RESPONSE_SEND_MS));
   try {
     const { text: clean, redacted } = scrubBundle(text);
-    await env.DEBUG_BUNDLES.put(shareCode, clean, {
-      httpMetadata: { contentType: "application/json" },
+    const unchanged = redacted.length === 0;
+    await env.DEBUG_BUNDLES.put(shareCode, unchanged ? body : clean, {
+      httpMetadata: {
+        contentType: "application/json",
+        ...(unchanged ? { contentEncoding: "gzip" } : {}),
+      },
       customMetadata,
     });
-    console.log(`Scrubbed bundle ${shareCode}: ${redacted.join(", ") || "nothing to redact"}`);
+    if (!unchanged) console.log(`Scrubbed bundle ${shareCode}: ${redacted.join(", ")}`);
   } catch (err) {
     console.error(`Bundle ${shareCode} stays scrub-pending:`, (err as Error).message);
   }
+}
+
+/** Whether the request carries the admin key. The comparison's time says nothing about the key. */
+async function isAdmin(request: Request, env: Env): Promise<boolean> {
+  const given = request.headers.get("X-Admin-Key");
+  if (!given || !env.ADMIN_API_KEY) return false;
+  const digest = async (key: string) =>
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)));
+  const [a, b] = await Promise.all([digest(given), digest(env.ADMIN_API_KEY)]);
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
 }
 
 /**
@@ -959,10 +980,10 @@ async function replaceWithScrubbed(
  * Requires the admin API key, and the X-Bundle-Etag that GET returned, so the
  * copy can only replace the object it was made from. Metadata is kept, and the
  * original upload time is pinned in it: R2's own `uploaded` moves on overwrite.
+ * `X-Bundle-Scrub: pending` marks the body as one that still needs scrubbing.
  */
 async function handleDebugBundleReplace(request: Request, env: Env, url: URL): Promise<Response> {
-  const adminKey = request.headers.get("X-Admin-Key");
-  if (!adminKey || adminKey !== env.ADMIN_API_KEY) {
+  if (!(await isAdmin(request, env))) {
     return jsonResponse(401, { error: "Unauthorized: invalid or missing admin key" });
   }
 
@@ -977,19 +998,25 @@ async function handleDebugBundleReplace(request: Request, env: Env, url: URL): P
   }
 
   const body = await request.arrayBuffer();
-  const magic = new Uint8Array(body.slice(0, 2));
-  if (magic[0] !== 0x1f || magic[1] !== 0x8b) {
-    return jsonResponse(400, { error: "Body must be gzipped JSON" });
-  }
   if (body.byteLength > 1024 * 1024) {
     return jsonResponse(413, { error: "Payload too large (max 1MB)" });
   }
+  try {
+    JSON.parse(await gunzipText(body));
+  } catch {
+    return jsonResponse(400, { error: "Body must be gzipped JSON" });
+  }
 
-  const { scrub: _pending, ...kept } = existing.customMetadata ?? {};
+  const { scrub: _mark, ...kept } = existing.customMetadata ?? {};
+  const pending = request.headers.get("X-Bundle-Scrub") === "pending";
   const stored = await env.DEBUG_BUNDLES.put(code, body, {
     onlyIf: { etagMatches: etag },
     httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
-    customMetadata: { ...kept, uploaded: kept.uploaded || existing.uploaded.toISOString() },
+    customMetadata: {
+      ...kept,
+      uploaded: kept.uploaded || existing.uploaded.toISOString(),
+      ...(pending ? { scrub: "pending" } : {}),
+    },
   });
   if (!stored) {
     return jsonResponse(412, { error: "The stored bundle changed meanwhile" });
@@ -1003,8 +1030,7 @@ async function handleDebugBundleReplace(request: Request, env: Env, url: URL): P
  */
 async function handleDebugBundleRetrieve(request: Request, env: Env, url: URL): Promise<Response> {
   // --- Authentication (admin key) ---
-  const adminKey = request.headers.get("X-Admin-Key");
-  if (!adminKey || adminKey !== env.ADMIN_API_KEY) {
+  if (!(await isAdmin(request, env))) {
     return jsonResponse(401, { error: "Unauthorized: invalid or missing admin key" });
   }
 
@@ -1049,8 +1075,7 @@ async function handleDebugBundleRetrieve(request: Request, env: Env, url: URL): 
  */
 async function handleDebugBundleList(request: Request, env: Env, url: URL): Promise<Response> {
   // --- Authentication (admin key) ---
-  const adminKey = request.headers.get("X-Admin-Key");
-  if (!adminKey || adminKey !== env.ADMIN_API_KEY) {
+  if (!(await isAdmin(request, env))) {
     return jsonResponse(401, { error: "Unauthorized: invalid or missing admin key" });
   }
 
@@ -1163,7 +1188,7 @@ function extractBundleMetadata(text: string): { parsed: boolean; metadata: Bundl
     const json = JSON.parse(text) as Record<string, unknown>;
     const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
     const systemInfo = (json.system ?? json.system_info) as Record<string, string> | undefined;
-    const rawNote = typeof json.user_note === "string" ? scrubText(json.user_note) : "";
+    const rawNote = typeof json.user_note === "string" ? scrubNote(json.user_note) : "";
     const metadata = {
       version: (json.version as string) || "unknown",
       printer_model: printerInfo?.model || "unknown",
