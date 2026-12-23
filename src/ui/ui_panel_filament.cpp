@@ -1027,7 +1027,7 @@ void FilamentPanel::update_target_tool_action() {
     AmsBackend* backend = AmsState::instance().get_backend();
     const auto action = helix::ui::decide_target_tool_action(
         target_tool(), ts.active_tool_index(), ts.has_multiple_toolheads(),
-        backend && backend->supports_tool_park());
+        backend && backend->supports_tool_park(), backend && backend->heads_are_fixed());
     lv_subject_set_int(&target_tool_action_subject_, static_cast<int>(action));
 }
 

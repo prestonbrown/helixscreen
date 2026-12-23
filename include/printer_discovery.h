@@ -577,6 +577,12 @@ class PrinterDiscovery {
         return tool_names_;
     }
 
+    /// @brief Whether the tools came from tool objects (klipper-toolchanger's
+    ///        [tool N]) rather than from the extruder count.
+    [[nodiscard]] bool tool_objects_reported() const {
+        return tool_objects_reported_;
+    }
+
     /**
      * @brief Put the tools in the order klipper-toolchanger numbers them.
      *
@@ -1229,6 +1235,7 @@ class PrinterDiscovery {
     std::vector<std::string> afc_buffer_names_;   // Buffer suffixes: "TN", "TN1", etc.
     std::vector<std::string> afc_extruder_names_; // [AFC_extruder <name>]: "extruder", ...
     std::vector<std::string> tool_names_;
+    bool tool_objects_reported_ = false;
     std::vector<int> tool_numbers_; // Parallel to tool_names_ (order_tools_by_number)
     std::vector<std::string> filament_sensor_names_;
     std::vector<std::string> width_sensor_objects_;

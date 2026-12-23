@@ -39,8 +39,10 @@
 #include "../test_helpers/lane_material_backend.h"
 #include "../test_helpers/load_filament_expression_default.h"
 #include "../test_helpers/registered_backend.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "ams_tool_topology.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "bed_drying_controller.h"
@@ -547,6 +549,25 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout purge routes through the shared
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(mock_client.gcode_script_history().size() == sent + 1);
     CHECK(mock_client.gcode_script_history().back() == "PURGE");
+
+    // Fixed heads (IDEX): the active extruder is the tool, through the real backend.
+    {
+        helix::test::RegisteredBackend<helix::test::ToolChangerHelper> idex(2);
+        idex->set_discovery(two_heads);
+        helix::ToolState::instance().init_tools(two_heads);
+        for (const char* extruder : {"extruder1", "extruder"}) {
+            idex->feed({{"toolhead", {{"extruder", extruder}}}});
+            const auto heads = helix::build_ams_topology(&*idex, 0);
+            REQUIRE(heads.has_value());
+            helix::ToolState::instance().set_ams_topology(*heads);
+            helix::ui::UpdateQueue::instance().drain();
+            CHECK_FALSE(idex->carriage_can_be_empty());
+            FilamentRunoutHandlerTestAccess::dispatch_purge(handler);
+            helix::ui::UpdateQueue::instance().drain();
+            CHECK(mock_client.gcode_script_history().back() ==
+                  (std::string(extruder) == "extruder1" ? "PURGE T=1" : "PURGE T=0"));
+        }
+    }
     helix::ToolState::instance().clear_backend_active_tool();
     helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
     helix::ToolState::instance().deinit_subjects();

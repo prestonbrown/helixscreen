@@ -65,6 +65,7 @@ void AmsBackendToolChanger::set_discovery(const helix::PrinterDiscovery& discove
     set_tool_commands(addon::resolve_tool_commands(discovery));
     set_tool_feed(addon::resolve_tool_feed(discovery));
     set_mounts_to_feed(addon::feeds_through_mount(discovery));
+    set_fixed_head_extruders(addon::fixed_head_extruders(discovery));
     set_resume_rule(addon::resume_rule(discovery));
     set_clean_nozzle_gcode(addon::clean_nozzle_gcode(discovery));
     {
@@ -448,8 +449,8 @@ bool AmsBackendToolChanger::slot_is_actively_loaded(int slot_index) const {
 
 bool AmsBackendToolChanger::slot_filament_parked_in_toolhead(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return mounts_to_feed_ && !sensor_error_ && slot_index >= 0 &&
-           slot_index < system_info_.total_slots;
+    return (mounts_to_feed_ || !fixed_head_extruders_.empty()) && !sensor_error_ &&
+           slot_index >= 0 && slot_index < system_info_.total_slots;
 }
 
 std::string AmsBackendToolChanger::unload_blocked_reason(int slot_index) const {
@@ -946,6 +947,21 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
                 spdlog::trace("[AMS ToolChanger] Received toolchanger status update");
                 parse_toolchanger_state(tc_data);
                 state_changed = true;
+            }
+        }
+
+        // Fixed heads: Klipper's active extruder is the active tool.
+        if (!fixed_head_extruders_.empty()) {
+            if (const auto* head = json_util::find_object(params, "toolhead")) {
+                if (const auto extruder = json_util::read_field<std::string>(*head, "extruder")) {
+                    const auto it = std::find(fixed_head_extruders_.begin(),
+                                              fixed_head_extruders_.end(), *extruder);
+                    if (it != fixed_head_extruders_.end()) {
+                        seat_tool_number_locked(
+                            static_cast<int>(it - fixed_head_extruders_.begin()));
+                        state_changed = true;
+                    }
+                }
             }
         }
 
@@ -1512,19 +1528,22 @@ void AmsBackendToolChanger::parse_toolchanger_state(const nlohmann::json& tc_dat
         return;
     }
     if (tc_data.contains("tool_number") && tc_data["tool_number"].is_number_integer()) {
-        int tool_num = tc_data["tool_number"].get<int>();
-        system_info_.current_tool = tool_num;
-        system_info_.current_slot = slot_for_tool_number_locked(tool_num);
-        system_info_.filament_loaded = (tool_num >= 0);
-        refresh_slot_statuses_locked();
-        spdlog::trace("[AMS ToolChanger] Current tool: T{} (physical slot {})", tool_num,
-                      system_info_.current_slot);
+        seat_tool_number_locked(tc_data["tool_number"].get<int>());
     } else if (listing_changed && system_info_.current_tool >= 0) {
         // ASSIGN_TOOL moved the carriage tool's number onto another tool, or
         // renumbered it, with tool_number itself unchanged.
         system_info_.current_slot = slot_for_tool_number_locked(system_info_.current_tool);
         refresh_slot_statuses_locked();
     }
+}
+
+void AmsBackendToolChanger::seat_tool_number_locked(int tool_number) {
+    system_info_.current_tool = tool_number;
+    system_info_.current_slot = slot_for_tool_number_locked(tool_number);
+    system_info_.filament_loaded = (tool_number >= 0);
+    refresh_slot_statuses_locked();
+    spdlog::trace("[AMS ToolChanger] Current tool: T{} (physical slot {})", tool_number,
+                  system_info_.current_slot);
 }
 
 bool AmsBackendToolChanger::parse_tool_listing_locked(const nlohmann::json& tc_data) {

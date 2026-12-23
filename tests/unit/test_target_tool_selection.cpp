@@ -39,6 +39,7 @@ TEST_CASE("decide_target_tool_action offers pick up or park", "[target_tool]") {
     CHECK(decide_target_tool_action(3, 3, true, false) == TargetToolAction::None);
     CHECK(decide_target_tool_action(3, 1, true, false) == TargetToolAction::PickUp);
     CHECK(decide_target_tool_action(3, 1, false, true) == TargetToolAction::None);
+    CHECK(decide_target_tool_action(3, 1, true, false, true) == TargetToolAction::None);
 }
 
 namespace {
