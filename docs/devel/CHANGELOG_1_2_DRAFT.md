@@ -27,152 +27,90 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 ## [1.2.0] - UNRELEASED
 
+HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper filament systems with a spool registry that works without Spoolman, rebuilt calibration with pressure advance per lane, updates that look after themselves, and a faster screen on the K2 and other small boards. Over 1.1, 1.2 brings:
+
+- **A home screen you lay out yourself** - Glance, Balanced and Pro layouts, widgets placed more than once, full-page widgets, a Print Status tile with a live render, clock faces, and layouts for 1024x600, 1280x720 and 480x272 screens.
+- **A Printers dashboard** - every printer you use on one screen, with a state on each tile.
+- **Printer pictures that show what is happening** - drawn toolheads that look like yours, live spool colors, a glow where the heat is, and the lane tray on Print Status.
+- **Filament systems, drawn and deeper** - drawn units, path sensors you can trust, a Tool Map editor, statistics, guided load and cold pull, and much more for AFC, Happy Hare, the K2 CFS, ACE, IFS, INDX and the Elegoo CANVAS.
+- **A new lane editor and spools without Spoolman** - one screen that saves each change at once, brands and products side by side, and a spool registry on printers running LaneTag.
+- **Pressure advance per lane** - a tuned K saved on the lane wins over the spool's, the material's and the printer's, and Gauge PA measures K on printers with a nozzle force sensor.
+- **Calibration rebuilt** - routines on their own screen, pressure advance towers, the First-Layer Coach, rotation distance, and results that wait for your decision. Pressure advance, input shaper and nozzle size apply without a restart where the firmware allows.
+- **Filament dryers** - redesigned dryer screens, standalone dryers, the Flashforge VDS, and custom bed drying.
+- **Updates that look after themselves** - overnight installs with automatic rollback, recovery from a power loss mid-install, and a fallback to GitHub.
+- **Updates you can trust** - every release is signed three independent ways, including two signature schemes built to resist attacks from quantum computers, and the screen, the installer and the K-Touch refuse an update unless all three check out.
+- **Web Setup** - change settings and manage files from a browser.
+- **Network** - static IP addresses for Wi-Fi and Ethernet, and failed Wi-Fi joins that retry and say why.
+- **Faster on small boards** - screens open faster, covered screens stop drawing, and images are decoded once.
+- **New printers and firmware** - the Elegoo Centauri Carbon 2, WonderMaker ZR Ultra and ZR Ultra S, QIDI Plus 5, Creator 5 Reforge and the community K2 image.
+- **Android and iPhone** - Android TV, kiosk mode, printer power from Android, and the iPhone and iPad app through TestFlight.
+- **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK). **New themes** - Petrol and Bamboo.
+- **K-Touch** - Wi-Fi setup from your phone, a boot splash, and a recovery program that installs updates and brings the screen back when one fails.
+- **Light and safety** - hold-to-fire E-Stop on the lock screen, Z jogs that never go below Z 0, a light that follows the screen's sleep or stays on after a failed print, and a Service Mode for working inside the printer.
+
+**Upgrading a K-Touch from 1.1?** The first install of 1.2 has to be done over USB, because 1.2 lays out the panel's memory differently. Use the browser flasher, the easy installer or the `@flash_args` command in [Moving from 1.1 to 1.2](docs/user/guide/install-esp32.md#moving-from-11-to-12). The recovery program installs every update after that.
+
+**Using the power-loss mesh include?** Builds before 1.2.0-beta.2 could place it after Klipper's SAVE_CONFIG block, where Klipper ignores every saved value. Open **Settings > Printing** and press **Add**: it moves the include, backs printer.cfg up first, and asks you to restart Klipper.
+
 ### Added
 
-**Pressure advance**
+**Filament and spools**
 
-- **Pressure advance per lane** - **Save to Spool** also saves the tuned K on the lane, **Edit Spool >
-  Lane Settings** edits it, and a lane's K wins over its Spoolman filament's, the material's and
-  the printer config's. The K is applied when the lane starts feeding, and at each filament change
-  during a print whose file leaves pressure advance alone. The Tune PA row says which source set
-  the K now running.
+- **Clear a slot and archive its spool** - Clear Lane offers to archive the slot's Spoolman spool when it ran out or has under 20 g left.
+- **Add a slot's spool to Spoolman in one tap** - Spoolman then tracks its weight.
+- **Spool tags with LaneTag** (#1861) - scan a tagged spool and pick its lane on the screen.
+- **Remaining filament reads the same everywhere** - grams and a percent, such as "850 g · 85%".
+- **Filament always has a material you chose** - an undescribed slot shows "Not set", not an assumed PLA.
+- **Happy Hare FlowGuard** - a switch, the reason a clog trip fired, and the buffer's state in plain words.
+- **ACE PRO units** - each unit shows its own slots, dryer and readings.
+- **CFS slot edits reach Creality Print** (#2048), and the CFS step bar follows what the box is doing.
+- **Spool tags ask before they move** - a pick that would replace a tag's pairing asks "Move this tag?" first, on AFC, CFS and Lane Status.
 
-**Tool changers and multi-toolhead printers**
+**Tool changers**
 
-- **Print Status shows every toolhead's temperature** (#1818) - the nozzle chip on the
-  printer picture keeps the active tool, and one more chip lists the others
-  (`2 150° · 3 off · 4 off`). A parked head heating up leads that chip with its reading,
-  target and a progress bar, so you can see the next tool pre-heating; where the chip has
-  no room for every head it shows the heating one and a count of the rest. Tap it for the
-  temperature graph. Lanes that share one nozzle count as one head.
-
-**Filament systems**
-
-- **The CFS step bar shows what the box is doing** - on a printer running the community box
-  module, loading, swapping and unloading list the steps the box reports (heat, cut, retract,
-  feed, heat again, purge) and follow the one it is on, including a heat step the box adds
-  mid-run and a change started by a print or the box's own screen. Other CFS firmware keeps
-  the three-step bar.
-- **Edit Filament is one full-width screen that saves at once** - tap a slot and choose Edit
-  Spool. The slots run along the top, with the slot's filament, color and remaining weight below. Each
-  opens a panel of its own, and confirming it saves right away: there is no Save button. The
-  Filament panel lists brands on the left and their products on the right, with the full catalog
-  one tap away. Remaining opens a keypad with buttons for 250, 500, 750 and 1000 g. An empty slot
-  shows what it last held, with Same Filament, New Spool to put in a full spool of it in one tap.
-  My Spools lists your spools, and one that sits in another slot moves over. Lane Settings sets
-  the tool a slot feeds and its runout backup. Colors can be multi-color on systems that store
-  them.
-- **Filament always has a material you chose** - a slot nobody described shows "Not set", not an
-  assumed PLA. Change its color or weight first, and HelixScreen asks for the material and saves
-  both together.
-- **A spool is never lost when a move is refused** - if the printer refuses to take a spool into
-  another slot, the slot it came from keeps it, and a message says what happened.
-- **Recent colors keep their place** - picking a recent color again no longer moves it to the
-  front.
-- **Clear a slot and archive its spool** - Clear Lane asks first, and where the slot holds a
-  Spoolman spool it offers to archive that spool in Spoolman, ticked for you when the spool
-  ran out or has under 20 g left. The spool is archived only once the slot is cleared.
-- **Add a slot's spool to Spoolman in one tap** - a slot whose spool Spoolman does not track
-  shows Add to Spoolman on its summary, which adds the spool as the slot describes it and
-  links the slot, so Spoolman tracks its weight from then on.
-- **Remaining filament reads the same everywhere** - the Active Spool widget, the external
-  spool line and the spool editor with its spool list show what is left as grams and a percent
-  ("850 g · 85%"), and the loaded card shows the percent alone where space is tight.
+- **Print Status shows every toolhead's temperature** (#1818) - and which parked head is preheating.
+- **Heads across the top of the Filament panel** - each with its target temperature or "Empty", and the same on Home's Tool Switcher.
+- **Snapmaker U1: set each toolhead's nozzle** - size and flow type per head, without the printer's own screen.
+- **Snapmaker U1 motor vibration compensation** - firmware 2.2.0's calibration, with a before and after check.
+- **Snapmaker U1 detection settings and SpoolLink** - bed and print detection levels (#2432), and SpoolLink tags read and written both ways with "Remember this tag?" (#2246).
 
 **Printing**
 
-- **Motor sync step at print start** - AWD printers running motors-sync's `SYNC_MOTORS` in
-  their start sequence now see a Syncing Motors step while the belt motors are synchronized,
-  instead of the previous step's label sitting there. A `SYNC_MOTORS RESTORE_SYNC=1`, which
-  only reapplies the last sync, shows no step (prestonbrown/helixscreen#1880).
-
-- **Nozzle size warning for prints started elsewhere** - when a print started from a slicer or
-  web page was sliced for another nozzle size than the printer's, the screen asks whether to
-  carry on or cancel it.
+- **Nozzle size checks** - a print sliced for another nozzle asks first, including one started from a slicer or web page, and an opted-in upload hold also covers nozzle size.
+- **Motor sync step at print start** (#1880) - AWD printers running `SYNC_MOTORS` see a Syncing Motors step.
+- **Bed plate setting** (#2383) - warns when a file was sliced for another plate, and can print at your plate's bed temperature with the HelixPrint plugin.
 
 **Printers**
 
-- **Snapmaker U1: set each toolhead's nozzle** - Toolhead settings has a Nozzle size and a
-  Flow type row per toolhead, so a nozzle swap is recorded on the printer without the
-  printer's own screen. The rows lock while a print runs, and a refusal is shown.
-
-**Display, sound and touch**
-
-- **Lane tray on Print Status** - with a filament system or several toolheads, Print Status
-  shows the lane tray, which follows the active lane and its colors through the print and
-  opens the filament system screen on a tap. On ultrawide screens it takes the readouts
-  card's column; in portrait it sits under the buttons, as tall as the preview card can
-  spare, and none on a screen too short for it.
-
-**Setup and settings**
-
-- **Static IP address for Wi-Fi and Ethernet** (#1900) - Settings > Connection > Network
-  Settings has an IPv4 row under each connection: set the IP address, subnet mask, gateway and
-  DNS server, or go back to DHCP with one tap. After a change the screen asks whether to keep
-  it, and puts the previous settings back on its own after 60 seconds, so an address that
-  leaves the printer unreachable undoes itself. The row appears where NetworkManager manages the
-  printer's network.
-
-- **Rotation distance calibration** - Calibration > Rotation distance walks you through
-  measuring how much filament the extruder really feeds: mark the filament, measure it with a
-  caliper, let the printer extrude, measure again, save. The new value works without a restart.
-  When the result is far off, it lists the extruders whose gear ratio would explain it and fixes
-  the gear ratio too.
+- **More toolhead pictures** (#1873) - EVA 2.4, the Qidi X-3 series head and the Dragon Burner.
+- **Elegoo Centauri Carbon preset**, a K1 purge-chute X jog, and Z offset calibration on eddy probes.
+- **Forge-X: update from Mainsail and Fluidd** (#2147) - on the Stable channel, keeping your settings.
 
 ### Changed
 
-**Updates**
-
-- **Updates are checked with post-quantum signatures too** - every release list now carries
-  three signatures, and the app and the installer accept it only when all three verify: the
-  existing Ed25519 one, ML-DSA-87 and SLH-DSA. A future break of any one of them can no longer
-  be used to push a forged update. (#2434)
-
-**Printing**
-
-- **The upload-and-print hold also covers nozzle size** - with the file-fits-printer hold
-  turned on in Settings > Safety & Alerts (off by default), a slicer's upload-and-print is now
-  also held when the file was sliced for another nozzle size. The file stays uploaded.
-
-**Settings**
-
-- **Pressure advance, input shaper and nozzle size change without a restart** - where the
-  firmware allows it, a new value takes effect at once and is saved. Elsewhere Klipper restarts
-  normally instead of through a firmware restart, and the screen asks first.
-
-**Printer-specific**
-
-- **Forge-X: update from Mainsail and Fluidd** (#2147) - a Forge-X install on the AD5M
-  appears in Mainsail and Fluidd's update manager on the Stable channel, and an update from
-  there keeps your settings. On every printer, Mainsail and Fluidd list HelixScreen only on
-  Stable, except where a firmware mod owns the stanza: on Beta or Dev it updates from the screen.
+- **Updates carry post-quantum signatures** (#2434) - an update installs only when its Ed25519, ML-DSA-87 and SLH-DSA signatures all verify.
+- **Belt Balance** - the belt check has a new name.
+- **The spool screen is named Filament Management.**
+- **Config edits restart Klipper with RESTART** instead of FIRMWARE_RESTART, so the printer's boards are not reset, and a running print refuses a restart.
+- **Install guide** - a short chooser with its own page per platform, plus pages on beta releases and going back to stable.
+- **Lower memory use**, and the K1 and other MIPS printers page in less of the program from flash.
+- **Smoother scrolling and faster touch** on Raspberry Pi class boards and the Snapmaker U1.
 
 ### Fixed
 
-- **Joining a Wi-Fi network you joined before, with a new password** - on screens that use
-  NetworkManager, a join that failed on the old saved settings now retries once on fresh ones.
-  A failed join also says when the network allows only WPA3, or when the screen's Wi-Fi is
-  2.4 GHz only and a router steering devices to 5 GHz may turn it away.
-- **The CFS drawing no longer shrinks under a long Endless Spool message** - lanes are wide
-  enough to tap, and the message no longer says no lanes match when only the loaded lane has
-  no backup.
-- **Probe handling after switching from a K2 to a printer HelixScreen cannot name** - the
-  second printer kept the K2's probe, so Calibration offered it the K2's nozzle-touch probe
-  steps and the Printer Manager named the K2's sensor. It is treated as a standard probe again.
-- **Sliced for a Different Setup named a toolhead the print never uses** - the nozzle check
-  now looks only at the toolheads the file prints with.
-- **The fit check knows which nozzle each Snapmaker U1 head really has** - it uses the size
-  and flow type the printer reports, and warns when a file was sliced for High Flow on a
-  standard nozzle or the reverse.
-- **A print start longer than ten minutes no longer reads as failed** - on printers that run
-  their whole start sequence before answering the start, a long heat soak or chamber wait
-  outlasted the screen's wait for that answer. The screen said "Print did not start" and
-  dropped the heater targets while the printer carried on and printed, with Stop unavailable.
-  The print now stays preparing until the printer reports it, and Stop can cancel it.
+- **Cancel and long operations during print start** - a print start longer than ten minutes no longer reads as failed, a cancel waits for the start macro, and long loads and unloads no longer time out early.
+- **A spool is never lost when a move is refused.**
+- **Lane edits and colors** - edits keep their colors until the printer confirms them, and Blue and Teal are named right.
+- **Tool numbers follow the printer** (#2297) - remapped or out-of-order tools no longer show "Tool is not assigned".
+- **AFC** - lanes keep their own spool when tools move, and a carriage machine no longer picks a wrong current lane (#2359).
+- **Happy Hare** - weights, dryer time, path position, endless spool groups and the tool map read correctly.
+- **QIDI** - the chamber light turns off when the screen sleeps (#2344), the Q2 and Plus 4 are told apart (#2351), Home shows the right picture (#2437), and a power-loss resume shows its thumbnail (#2342).
+- **AD5X** - a slot no longer shows filament after it was ejected.
+- **Settings after an update** (#2350) - an install no longer adopts another install's settings folder.
+- **Klipper starts after a reboot on the WonderMaker ZR Ultra S** (#2336).
+- **Remote screen on 24-bit displays** (#2334), and the wake tap no longer clicks what is under it.
+- **Android** - Display Sleep works on tablets that stay awake, and a lost graphics context recovers (#2370).
+- **Probe after switching from a K2** to a printer HelixScreen cannot name.
+- **Debug bundles** no longer stall on hosts with a huge system log.
 
-### Internal
-
-- The pluck-based belt tuner libraries (#1303, #1231: pluck detection, harmonic pitch
-  estimation, the five-pluck median) stay in the tree with no UI. They have never measured a
-  real belt and their thresholds come from one Voron's captures; `BELT_TUNER.md` § Validation
-  status lists the hardware runs needed before any screen uses them.
+Every change, with the details, is in the 1.2.0-beta entries of the [changelog](https://github.com/prestonbrown/helixscreen/blob/main/CHANGELOG.md).
