@@ -15,16 +15,18 @@ SLOT = 4.25;         // jaws run to about 3.5 mm, with room to move
 TAB_W = 4; TAB_L = 6;
 FUNNEL = 0.8;        // the slot's top edges open this much, to lead the jaw in
 GAP = 1.2;           // the tabs are cut back here, so a rounded print corner never lifts the jaw
-PITCH = 3.4; DOT = 2.2; RAISE = 0.48; POST = 16; POST_W = 5; POST_FOOT = 1.5;
+PITCH = 3.9; DOT = 2.7; RAISE = 0.72;
+STROKE = 1.3;        // two lines of a 0.6 nozzle; a thinner stroke prints as a blob or not at all
+CUT = 0.7;           // how deep the sizes are cut into the posts and bars
+ POST = 16; POST_W = 5; POST_FOOT = 1.5;
 REST = 8.5; REST_IN = 9.5; REST_W = 4;   // the jaw's root stays clear of the bar
 CUT_X = 7; CUT_Z = 3; CUT_HALF = 11.5;   // the cut under the housing: from the inner face, floor, half width
 MID = (OUT + INN) / 4;
 BIG = SIZE >= 100;
 OUT_Y = 12;
 IN_Y = BIG ? 6.3 : 2.2;   // neighboring bars must not meet at a corner
-LO = BIG ? -17 : -13; HI = OUT_Y - POST_W/2 - POST_FOOT - 0.4;   // raised markings fit between these
+LO = BIG ? -17.4 : -13.6; HI = OUT_Y - POST_W/2 - POST_FOOT - 0.4;   // raised markings fit between these
 STRIP = INN/2 + (CH + CUT_X) / 2;   // middle of the full-height strip along the inner edge
-FIT = min(1, (HI - LO) / 23);
 module oct(af, h) { rotate(22.5) cylinder(d = af / cos(22.5), h = h, $fn = 8); }
 module flare(a, b, h) { rotate(22.5) cylinder(d1 = a / cos(22.5), d2 = b / cos(22.5), h = h, $fn = 8); }
 module ring() difference() {
@@ -56,7 +58,6 @@ module tabs(outside) for (m = [0, 1]) mirror([0, m, 0]) difference() {
     translate([outside ? OUT/2 : INN/2 - REST_IN, lo, H]) rotate([45, 0, 0])
         cube([outside ? TAB_L + 1 : REST_IN, FUNNEL * sqrt(2), FUNNEL * sqrt(2)], center = false);
 }
-F = "DejaVu Sans:style=Bold";
 // Both ends of every direction. Mirroring keeps a measuring line straight across the ring.
 module ends() for (k = [0:3]) rotate(k * 45) for (m = [0, 1]) mirror([m, 0, 0]) children();
 module post() translate([MID, OUT_Y, H]) {
@@ -76,32 +77,58 @@ module rest() translate([INN/2 - REST_IN - REST_W, 0, 0]) {
         translate([0, -w, CH]) cube([REST_W, 2*w, 0.01]);
     }
 }
-module dots(n) {
-    q = 3.0 * FIT;
-    p = n == 4 ? [[-q/2,-q/2],[q/2,-q/2],[-q/2,q/2],[q/2,q/2]] * 0.95
-      : [for (i = [0:n-1]) [0, (i - (n-1)/2) * q]];
-    for (c = p) translate(c) circle(d = DOT * FIT, $fn = 32);
+// Letters and digits as strokes along straight lines, so every line and every gap is wide
+// enough to print. The box w by h is the strokes' middle, from 0,0.
+module stroke(points, t) for (i = [0:len(points)-2]) hull()
+    for (p = [points[i], points[i+1]]) translate(p) circle(d = t, $fn = 16);
+function lines(c, w, h) = let (m = h/2, k = 0.7)
+    c == "L" ? [[[0,h],[0,0],[w,0]]] :
+    c == "F" ? [[[0,0],[0,h],[w,h]], [[0,m],[w*0.8,m]]] :
+    c == "R" ? [[[0,0],[0,h],[w-k,h],[w,h-k],[w,m+k],[w-k,m],[0,m]], [[w*0.45,m],[w,0]]] :
+    c == "B" ? [[[0,0],[0,h],[w-k,h],[w,h-k],[w,m+k],[w-k,m],[0,m]], [[w-k,m],[w,m-k],[w,k],[w-k,0],[0,0]]] :
+    c == "1" ? [[[0,0],[0,h]]] :
+    c == "2" ? [[[0,h],[w,h],[w,m],[0,m],[0,0],[w,0]]] :
+    c == "6" ? [[[w,h],[0,h],[0,0],[w,0],[w,m],[0,m]]] :
+    c == "8" ? [[[0,0],[0,h],[w,h],[w,0],[0,0]], [[0,m],[w,m]]] :
+    c == "9" ? [[[w,m],[0,m],[0,h],[w,h],[w,0],[0,0]]] : [];
+module glyph(c, w, h, t) for (l = lines(c, w, h)) stroke(l, t);
+function wide(c, w) = c == "1" ? 0 : w;
+function start(s, i, w, gap) = i == 0 ? 0 : start(s, i-1, w, gap) + wide(s[i-1], w) + gap;
+// A number centered on 0,0; gap is from one digit's stroke middle to the next one's.
+module number(s, w, h, t, gap) {
+    all = start(s, len(s)-1, w, gap) + wide(s[len(s)-1], w);
+    for (i = [0:len(s)-1]) translate([start(s, i, w, gap) - all/2, -h/2]) glyph(s[i], w, h, t);
 }
-// Along the inner edge, from the far end to the post: a side's initial, its dots, the inside size.
-module mark(t, n, a) rotate(a) {
+module dots(n) {
+    q = PITCH;
+    p = n == 4 ? [[-q/2,-q/2],[q/2,-q/2],[-q/2,q/2],[q/2,q/2]] * 0.82
+      : [for (i = [0:n-1]) [0, (i - (n-1)/2) * q]];
+    for (c = p) translate(c) circle(d = DOT, $fn = 32);
+}
+// Along the inner edge, from the far end to the post: a side's initial, then its dots.
+LW = 3.9; LH = 4.6;       // a letter's box; 5.9 mm tall with its stroke, on a 6 mm strip
+module mark(c, n, a) rotate(a) {
     s = a < 180 ? 1 : -1;     // which way this end's outside line lies
     translate([STRIP, 0, H]) linear_extrude(RAISE) {
-        if (len(t) > 0) translate([0, s * (LO + 2.7 * FIT)]) rotate(-a)
-            text(t, size = 4.8 * FIT, font = F, halign = "center", valign = "center");
-        translate([0, s * (LO + 10.2 * FIT)]) dots(n);
-        translate([0, s * (HI - 3.6 * FIT)]) rotate(-90)
-            text(str(INN), size = 4 * FIT, font = F, halign = "center", valign = "center");
+        if (len(c) > 0) translate([0, s * (LO + 3.2)]) rotate(-a)
+            translate([-LW/2, -LH/2]) glyph(c, LW, LH, STROKE);
+        translate([0, s * (len(c) > 0 ? LO + 8.6 + (n-1) * PITCH/2 : (LO + HI)/2)]) dots(n);
     }
 }
-// The outside size, cut into the lowered floor beside the outer edge.
-module out_text(a) rotate(a) translate([OUT/2 - 2.6, (a < 180 ? -1 : 1) * IN_Y, CUT_Z - 0.6]) rotate(-90)
-    linear_extrude(1) text(str(OUT), size = 3.4, font = F, halign = "center", valign = "center");
+// The sizes, each cut into what the beam rests on for that reading: the outside one into the
+// post's face above the markings, the inside one into the bar's face toward the middle.
+module sizes(a) rotate(a) {
+    s = a < 180 ? 1 : -1;
+    translate([MID, s * (OUT_Y - POST_W/2 + CUT), H + 2*POST_FOOT + 6.2])
+        rotate([90, 0, s > 0 ? 0 : 180]) linear_extrude(CUT + 1) number(str(OUT), 2.6, 6.6, 1.2, 2.5);
+    translate([INN/2 - REST_IN - REST_W + CUT, -s * IN_Y, H + REST/2 - 0.2])
+        rotate([90, 0, -90]) linear_extrude(CUT + 1) number(str(INN), 3.3, 5.0, 1.2, 2.6);
+}
 module body() {
     difference() {
         ring();
         ends() translate([INN/2 + CUT_X, -IN_Y - CUT_HALF, CUT_Z])
             cube([20, CUT_HALF + min(CUT_HALF, IN_Y + HI), H]);
-        for (k = [0:7]) out_text(k * 45);
     }
     ends() { translate([0, OUT_Y, 0]) tabs(true); translate([0, -IN_Y, 0]) tabs(false); }
 }
@@ -111,5 +138,8 @@ module marks() {
     mark("", 2, 45);     mark("", 2, 225);
     mark("", 4, 135);    mark("", 4, 315);
 }
-module part() { body(); translate([0, 0, -0.02]) { marks(); ends() { post(); translate([0, -IN_Y, 0]) rest(); } } }
+module part() difference() {
+    union() { body(); translate([0, 0, -0.02]) { marks(); ends() { post(); translate([0, -IN_Y, 0]) rest(); } } }
+    for (k = [0:7]) sizes(k * 45);
+}
 part();

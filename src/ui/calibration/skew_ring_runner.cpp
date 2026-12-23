@@ -646,6 +646,7 @@ void SkewRingRunner::begin_print() {
                 .mm3_s;
     }
     job.clear_skew = state_.get_discovery().has_skew_correction();
+    job.define_object = state_.get_discovery().has_exclude_object();
 
     const int ring = rings_that_fit().front();
     const std::string dir = get_helix_cache_dir("skew_ring");

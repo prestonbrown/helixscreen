@@ -103,7 +103,7 @@
   "1"
  ],
  "retraction_length": [
-  "0.8"
+  "1"
  ],
  "retract_length_toolchange": [
   "2"
@@ -118,7 +118,7 @@
   "0"
  ],
  "retraction_speed": [
-  "30"
+  "40"
  ],
  "single_extruder_multi_material": "1",
  "change_filament_gcode": "",

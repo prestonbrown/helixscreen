@@ -283,6 +283,15 @@ void open_file(const ToolpathInfo& info, const PrintJob& job, bool primed, const
     if (!m.material.empty()) {
         out(fmt::format("; filament_type = {}", m.material));
     }
+    if (job.define_object) {
+        const double x = (job.bed.x_min + job.bed.x_max) / 2.0;
+        const double y = (job.bed.y_min + job.bed.y_max) / 2.0;
+        const double r = (info.ring_mm + kTabsMm) / 2.0;
+        out(fmt::format("EXCLUDE_OBJECT_DEFINE NAME=skew_ring CENTER={0:.1f},{1:.1f} "
+                        "POLYGON=[[{2:.1f},{3:.1f}],[{4:.1f},{3:.1f}],[{4:.1f},{5:.1f}],"
+                        "[{2:.1f},{5:.1f}]]",
+                        x, y, x - r, y - r, x + r, y + r));
+    }
     for (const auto& l : tuning::machine_ready_lines(m)) {
         out(l);
     }

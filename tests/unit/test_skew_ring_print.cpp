@@ -267,6 +267,39 @@ TEST_CASE("the skew ring keeps to an acceleration its first layer holds at",
                                                "SET_VELOCITY_LIMIT ACCEL=1500"});
 }
 
+TEST_CASE("the skew ring names its outline before the start macro meshes the bed",
+          "[calibration][skew_ring]") {
+    auto job = job_on(0, 250, 0, 250);
+    job.machine.macros.start = "PRINT_START";
+    const std::string moves = "G1 X0 Y0 F6000\n";
+    const auto defined = [&] {
+        const auto out = assemble(moves, job);
+        const auto it = std::find_if(out.begin(), out.end(), [](const std::string& l) {
+            return l.rfind("EXCLUDE_OBJECT_DEFINE", 0) == 0;
+        });
+        return it == out.end() ? -1 : it - out.begin();
+    };
+    CHECK(defined() == -1); // unknown to a printer without the section
+
+    job.define_object = true;
+    const auto out = assemble(moves, job);
+    REQUIRE(defined() >= 0);
+    CHECK(defined() < index_of(out, "PRINT_START"));
+    CHECK(out[defined()] == "EXCLUDE_OBJECT_DEFINE NAME=skew_ring CENTER=125.0,125.0 "
+                            "POLYGON=[[73.0,73.0],[177.0,73.0],[177.0,177.0],[73.0,177.0]]");
+}
+
+TEST_CASE("the skew ring does not wait for a bed that overshot to cool",
+          "[calibration][skew_ring]") {
+    auto job = job_on(0, 250, 0, 250);
+    job.machine.macros.start = "PRINT_START";
+    job.machine.bed_temp = 60;
+    const auto out = assemble("G1 X0 Y0 F6000\n", job);
+    CHECK(index_of(out, "M190 S60") == -1);
+    CHECK(index_of(out, "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=58") >
+          index_of(out, "PRINT_START"));
+}
+
 TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][skew_ring]") {
     std::vector<std::string> out;
     const auto sink = [&out](std::string_view l) { out.emplace_back(l); };
