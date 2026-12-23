@@ -4290,6 +4290,7 @@
   <translation tag="Printer not ready" zh="打印机未就绪"/>
   <translation tag="Printer power" zh="打印机功率"/>
   <translation tag="Printer ready" zh="打印机就绪"/>
+  <translation tag="Printer recognized" zh="已识别打印机"/>
   <translation tag="Printer reconnected before the save finished" zh="保存完成前打印机已重新连接"/>
   <translation tag="Printer status unknown" zh="打印机状态未知"/>
   <translation tag="Printer type mismatch" zh="打印机类型不匹配"/>
@@ -6177,6 +6178,7 @@
   <translation tag="This is what data would be sent if enabled" zh="这是启用后将发送的数据"/>
   <translation tag="This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows." zh="此耗材通道仍显示为已装载，但耗材已离开喷嘴。打印前请将其重新推入挤出机并挤出，直到耗材流出。"/>
   <translation tag="This light chip controls" zh="此灯光标签控制"/>
+  <translation tag="This looks like a {}" zh="看起来是 {}"/>
   <translation tag="This looks like a {}, but it is set up as a {}" zh="这台打印机看起来是 {}，但被设置为 {}"/>
   <translation tag="This may take up to 30 seconds" zh="这可能需要 30 秒"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." zh="此网络仅允许 WPA3，此屏幕可能不支持。请尝试允许 WPA2 的网络。"/>
@@ -6211,6 +6213,7 @@
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." zh="此打印机没有 {} 命令，因此无法保存 Z 偏移。"/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." zh="这台打印机会自行保存 Z 偏移：无需保存。"/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." zh="此打印机看起来是 {}（置信度 {}%），但当前设置为 {}。错误的类型会应用不正确的打印前选项和预设。"/>
+  <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." zh="此打印机看起来是 {}（置信度 {}%）。选择型号后会启用其打印前选项和预设。"/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." zh="此打印机使用非线性 Pressure advance 模型，经典 K 值测试塔会覆盖其中一部分。请使用非线性调校。"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" zh="此打印机的 INDX 宏缺少：{}"/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." zh="此打印机的 Moonraker 拒绝了其 API 密钥。请在 设置 &gt; 连接 中检查密钥。"/>

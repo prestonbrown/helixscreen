@@ -94,7 +94,16 @@ void* toast_generation(uint32_t generation) {
 // fmt::runtime. Two entries for one machine are worded as the firmware mod or
 // add-on that separates them: naming the same printer twice reads as nonsense.
 
+// A printer saved as Custom/Other or Unknown holds no model that detection could
+// contradict, so it is told what it looks like, not that it is wrong.
+bool saved_type_names_no_model(const std::string& saved) {
+    return saved == "Custom/Other" || saved == "Unknown";
+}
+
 std::string type_mismatch_toast_text(const std::string& saved, const std::string& detected) {
+    if (saved_type_names_no_model(saved)) {
+        return fmt::format(fmt::runtime(lv_tr("This looks like a {}")), detected);
+    }
     using Relation = PrinterDetector::TypeRelation;
     const auto rel = PrinterDetector::relate_types(saved, detected);
     switch (rel.relation) {
@@ -118,6 +127,12 @@ std::string type_mismatch_toast_text(const std::string& saved, const std::string
 
 std::string type_mismatch_review_text(const std::string& saved, const std::string& detected,
                                       int confidence) {
+    if (saved_type_names_no_model(saved)) {
+        return fmt::format(
+            fmt::runtime(lv_tr("This printer looks like a {} ({}% confidence). Choosing the "
+                               "model turns on its pre-print options and presets.")),
+            detected, confidence);
+    }
     using Relation = PrinterDetector::TypeRelation;
     const auto rel = PrinterDetector::relate_types(saved, detected);
     switch (rel.relation) {
@@ -495,8 +510,10 @@ void HardwareSetupPrompter::warn_type_mismatch(TypeMismatchReview review,
     }
 
     const std::string action = fmt::format("{}:{}", kReviewPrinterTypeAction, generation);
-    ui_notification_warning_with_action(lv_tr("Printer type mismatch"), message.c_str(),
-                                        action.c_str());
+    ui_notification_warning_with_action(saved_type_names_no_model(pending_review_->saved)
+                                            ? lv_tr("Printer recognized")
+                                            : lv_tr("Printer type mismatch"),
+                                        message.c_str(), action.c_str());
     // Sticky: a wrong type applies wrong pre-print options to every print, so the
     // warning stays until it is answered or closed; either way settles it.
     ToastManager::instance().show_with_action(
@@ -595,7 +612,10 @@ void HardwareSetupPrompter::open_type_mismatch_review() {
 
     review_open_ =
         helix::ui::modal_confirm(
-            lv_tr("Printer type mismatch"), body.c_str(), ModalSeverity::Warning,
+            saved_type_names_no_model(review.saved) ? lv_tr("Printer recognized")
+                                                    : lv_tr("Printer type mismatch"),
+            body.c_str(),
+            saved_type_names_no_model(review.saved) ? ModalSeverity::Info : ModalSeverity::Warning,
             lv_tr("Choose Model"),
             [this] {
                 // Settle first: the wizard tears itself down asynchronously, and a

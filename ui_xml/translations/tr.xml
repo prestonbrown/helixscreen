@@ -4290,6 +4290,7 @@
   <translation tag="Printer not ready" tr="Yazıcı hazır değil"/>
   <translation tag="Printer power" tr="Yazıcı gücü"/>
   <translation tag="Printer ready" tr="Yazıcı hazır"/>
+  <translation tag="Printer recognized"/>
   <translation tag="Printer reconnected before the save finished" tr="Kaydetme bitmeden yazıcı yeniden bağlandı"/>
   <translation tag="Printer status unknown" tr="Yazıcı durumu bilinmiyor"/>
   <translation tag="Printer type mismatch" tr="Yazıcı türü uyuşmuyor"/>
@@ -6177,6 +6178,7 @@
   <translation tag="This is what data would be sent if enabled" tr="Etkin olsaydı gönderilecek veriler bunlar olurdu"/>
   <translation tag="This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows." tr="Bu kanal hâlâ yüklü görünüyor ancak filament nozuldan çıkmış. Yazdırmadan önce filamenti yeniden ekstrüderden geçirip akana kadar ekstrüzyon yapın."/>
   <translation tag="This light chip controls" tr="Bu ışık çipi şunu kontrol eder:"/>
+  <translation tag="This looks like a {}"/>
   <translation tag="This looks like a {}, but it is set up as a {}" tr="Bu cihaz {} gibi görünüyor ancak {} olarak yapılandırılmış"/>
   <translation tag="This may take up to 30 seconds" tr="Bu işlem 30 saniyeye kadar sürebilir"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." tr="Bu ağ yalnızca WPA3&apos;e izin veriyor; bu ekran WPA3&apos;ü desteklemeyebilir. WPA2&apos;ye izin veren bir ağ deneyin."/>
@@ -6211,6 +6213,7 @@
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." tr="Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." tr="Bu yazıcı Z ofsetini otomatik olarak saklar. Kaydetmeniz gerekmez."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." tr="Bu yazıcı {} gibi görünüyor ({}% güven), ancak {} olarak yapılandırılmış. Yanlış yazıcı türü, hatalı baskı öncesi seçenekleri ve hazır ayarları uygular."/>
+  <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." tr="Bu yazıcı doğrusal olmayan basınç ilerletme modeli kullanıyor; klasik K kulesi modelin bir kısmının üzerine yazar. Doğrusal Olmayan Ayarlayıcı&apos;yı kullanın."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" tr="Bu yazıcının INDX makroları eksik: {}"/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." tr="Bu yazıcının Moonraker&apos;ı API anahtarını reddetti. Ayarlar &gt; Bağlantı bölümündeki anahtarı kontrol edin."/>

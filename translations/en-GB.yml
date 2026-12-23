@@ -4408,6 +4408,7 @@ translations:
   Printer not ready: ''
   Printer power: "Printer power"
   Printer ready: ''
+  Printer recognized: ''
   Printer reconnected before the save finished: ''
   Printer status unknown: ''
   Printer type mismatch: ''
@@ -6365,6 +6366,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : ''
   This light chip controls: ''
+  This looks like a {}: ''
   This looks like a {}, but it is set up as a {}: ''
   This may take up to 30 seconds: ''
   Needs file analysis, which isn't running.: ""
@@ -6402,6 +6404,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': ''
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : ''
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: ''
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : ''
   "This printer's INDX macros are missing: {}": ""

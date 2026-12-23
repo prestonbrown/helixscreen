@@ -4519,6 +4519,7 @@ translations:
   Printer not ready: Printer niet gereed
   Printer power: Printervermogen
   Printer ready: Printer gereed
+  Printer recognized: "Printer herkend"
   Printer reconnected before the save finished: Printer maakte opnieuw verbinding voordat het opslaan klaar was
   Printer status unknown: Printerstatus onbekend
   Printer type mismatch: Printertype komt niet overeen
@@ -6504,6 +6505,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : Deze baan staat nog als geladen, maar het filament is uit de nozzle. Duw het voor het printen terug door de extruder en extrudeer tot het vloeit.
   This light chip controls: Deze lichtchip bedient
+  This looks like a {}: "Dit lijkt een {}"
   This looks like a {}, but it is set up as a {}: Dit lijkt een {}, maar is ingesteld als {}
   This may take up to 30 seconds: Dit kan tot 30 seconden duren
   Needs file analysis, which isn't running.: Vereist bestandsanalyse, die niet draait.
@@ -6541,6 +6543,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'Deze printer houdt de Z-offset zelf bij: niets op te slaan.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Deze printer lijkt een {} ({}% zekerheid), maar is ingesteld als {}. Een verkeerd type past onjuiste voorbereidingsopties en presets toe.
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Deze printer lijkt een {} ({}% zekerheid). Als je het model kiest, worden de voorbereidingsopties en presets ervan ingeschakeld."
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : Deze printer gebruikt een niet-lineair pressure advance-model, en een klassieke K-toren zou een deel ervan overschrijven. Gebruik de niet-lineaire tuner.
   'This printer''s INDX macros are missing: {}': 'De INDX-macro''s van deze printer ontbreken: {}'

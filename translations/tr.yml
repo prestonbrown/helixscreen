@@ -4366,6 +4366,7 @@ translations:
   "Printer not ready": "Yazıcı hazır değil"
   "Printer power": "Yazıcı gücü"
   "Printer ready": "Yazıcı hazır"
+  Printer recognized: ''
   "Printer reconnected before the save finished": "Kaydetme bitmeden yazıcı yeniden bağlandı"
   "Printer status unknown": "Yazıcı durumu bilinmiyor"
   "Printer type mismatch": "Yazıcı türü uyuşmuyor"
@@ -6289,6 +6290,7 @@ translations:
   ? "This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows."
   : "Bu kanal hâlâ yüklü görünüyor ancak filament nozuldan çıkmış. Yazdırmadan önce filamenti yeniden ekstrüderden geçirip akana kadar ekstrüzyon yapın."
   "This light chip controls": "Bu ışık çipi şunu kontrol eder:"
+  This looks like a {}: ''
   "This looks like a {}, but it is set up as a {}": "Bu cihaz {} gibi görünüyor ancak {} olarak yapılandırılmış"
   "This may take up to 30 seconds": "Bu işlem 30 saniyeye kadar sürebilir"
   "Needs file analysis, which isn't running.": "Çalışmayan dosya analizi gerekiyor."
@@ -6323,6 +6325,7 @@ translations:
   "This printer has no {} command, so the Z-offset cannot be saved.": "Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."
   ? "This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."
   : "Bu yazıcı {} gibi görünüyor ({}% güven), ancak {} olarak yapılandırılmış. Yanlış yazıcı türü, hatalı baskı öncesi seçenekleri ve hazır ayarları uygular."
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: ''
   ? "This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner."
   : "Bu yazıcı doğrusal olmayan basınç ilerletme modeli kullanıyor; klasik K kulesi modelin bir kısmının üzerine yazar. Doğrusal Olmayan Ayarlayıcı'yı kullanın."
   "This printer's INDX macros are missing: {}": "Bu yazıcının INDX makroları eksik: {}"

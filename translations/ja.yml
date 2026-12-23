@@ -4428,6 +4428,7 @@ translations:
   Printer not ready: プリンターの準備ができていません
   Printer power: "プリンターの消費電力"
   Printer ready: プリンター準備完了
+  Printer recognized: "プリンターを認識しました"
   Printer reconnected before the save finished: '保存が終わる前にプリンターが再接続しました'
   Printer status unknown: 'プリンターの状態が不明です'
   Printer type mismatch: プリンタータイプの不一致
@@ -6403,6 +6404,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "このレーンはロード済みと表示されていますが、フィラメントはノズルから抜けています。印刷前にエクストルーダーに戻し、流れ出るまで押し出してください。"
   This light chip controls: このライトチップの制御対象
+  This looks like a {}: "{}のようです"
   This looks like a {}, but it is set up as a {}: このプリンターは{}のようですが、{}として設定されています
   This may take up to 30 seconds: 最大30秒かかる場合があります
   Needs file analysis, which isn't running.: "ファイル解析が必要ですが、実行されていません。"
@@ -6440,6 +6442,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'このプリンターはZオフセットを自身で保持します: 保存は不要です。'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : このプリンターは {} のようです（信頼度 {}%）が、{} として設定されています。誤ったタイプでは不正確な印刷前オプションとプリセットが適用されます。
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "このプリンターは {} のようです（信頼度 {}%）。モデルを選択すると、印刷前オプションとプリセットが有効になります。"
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "このプリンターは非線形のPressure advanceモデルを使用しており、従来のKタワーではその一部が上書きされます。非線形チューナーを使用してください。"
   "This printer's INDX macros are missing: {}": "このプリンターのINDXマクロに不足があります: {}"

@@ -4513,6 +4513,7 @@ translations:
   Printer not ready: Drukarka nie jest gotowa
   Printer power: Zasilanie drukarki
   Printer ready: Drukarka gotowa
+  Printer recognized: "Drukarka rozpoznana"
   Printer reconnected before the save finished: 'Drukarka połączyła się ponownie przed zakończeniem zapisu'
   Printer status unknown: Nieznany stan drukarki
   Printer type mismatch: Niezgodny typ drukarki
@@ -6496,6 +6497,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : Ten tor nadal jest pokazywany jako załadowany, ale filament wyszedł z dyszy. Przed drukiem wepchnij go z powrotem przez ekstruder i wytłaczaj, aż zacznie płynąć.
   This light chip controls: Ten kafelek oświetlenia steruje
+  This looks like a {}: "Wygląda to na {}"
   This looks like a {}, but it is set up as a {}: Wygląda to na {}, ale jest skonfigurowane jako {}
   This may take up to 30 seconds: To może potrwać do 30 sekund
   Needs file analysis, which isn't running.: Wymaga analizy plików, która nie działa.
@@ -6533,6 +6535,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'Ta drukarka sama przechowuje Offset Z: nie ma czego zapisywać.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Ta drukarka wygląda na {} (pewność {}%), ale jest skonfigurowana jako {}. Zły typ stosuje nieprawidłowe opcje przed drukiem i ustawienia.
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Ta drukarka wygląda na {} (pewność {}%). Wybór modelu włącza jego opcje przed drukiem i ustawienia."
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : Ta drukarka działa w nieliniowym modelu pressure advance, a klasyczna wieża K nadpisałaby jego część. Użyj stroika nieliniowego.
   'This printer''s INDX macros are missing: {}': 'Brakuje makr INDX tej drukarki: {}'

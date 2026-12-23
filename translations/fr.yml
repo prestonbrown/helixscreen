@@ -4436,6 +4436,7 @@ translations:
   Printer not ready: Imprimante non prête
   Printer power: "Puissance de l'imprimante"
   Printer ready: Imprimante prête
+  Printer recognized: "Imprimante reconnue"
   Printer reconnected before the save finished: 'L''imprimante s''est reconnectée avant la fin de l''enregistrement'
   Printer status unknown: 'État de l''imprimante inconnu'
   Printer type mismatch: Type d'imprimante incompatible
@@ -6406,6 +6407,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "Cette voie apparaît encore comme chargée, mais son filament est sorti de la buse. Avant d'imprimer, repoussez-le dans l'extrudeur et extrudez jusqu'à ce qu'il s'écoule."
   This light chip controls: Cette puce lumineuse contrôle
+  This looks like a {}: "Cela ressemble à un {}"
   This looks like a {}, but it is set up as a {}: Cette imprimante ressemble à une {}, mais elle est configurée comme {}
   This may take up to 30 seconds: Cela peut prendre jusqu'à 30 secondes
   Needs file analysis, which isn't running.: "Nécessite l'analyse des fichiers, qui ne tourne pas."
@@ -6443,6 +6445,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'Cette imprimante conserve l''Offset Z elle-même : rien à enregistrer.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Cette imprimante ressemble à un {} ({} % de confiance), mais elle est configurée en {}. Un type erroné applique des options et des préréglages de pré-impression incorrects.
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Cette imprimante ressemble à un {} ({} % de confiance). Choisir le modèle active ses options et préréglages de pré-impression."
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Cette imprimante utilise un modèle de pressure advance non linéaire, et une tour K classique en écraserait une partie. Utilisez le réglage non linéaire."
   "This printer's INDX macros are missing: {}": "Il manque aux macros INDX de cette imprimante : {}"
