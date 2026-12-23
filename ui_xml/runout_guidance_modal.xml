@@ -46,13 +46,14 @@
            Hidden when autofeed-capable (runout_autofeed_capable == 1). -->
     <text_body name="dialog_message"
                width="100%" text="$message" translation_tag="$message" style_text_align="left" long_mode="wrap">
-      <bind_flag_if cond="runout_autofeed_capable eq 1 or runout_switch_in_progress eq 1" flag="hidden"/>
+      <bind_flag_if cond="runout_autofeed_capable eq 1 or runout_by_hand eq 1 or runout_switch_in_progress eq 1"
+                    flag="hidden"/>
     </text_body>
     <!-- Autofeed, a real runout: which feeder to refill while its port is
            empty, then that Resume loads the new filament. -->
     <text_body name="dialog_message_autofeed"
                width="100%" bind_text="runout_refill_message" style_text_align="left" long_mode="wrap">
-      <bind_flag_if cond="runout_autofeed_capable ne 1 or (runout_resume_blocked eq 0 and runout_refilled eq 0) or runout_switch_in_progress eq 1"
+      <bind_flag_if cond="(runout_autofeed_capable ne 1 and runout_by_hand ne 1) or (runout_autofeed_capable eq 1 and runout_resume_blocked eq 0 and runout_refilled eq 0) or runout_switch_in_progress eq 1"
                     flag="hidden"/>
     </text_body>
     <!-- Autofeed, port still sees filament: the motion sensor reported the

@@ -599,6 +599,17 @@ bool AmsBackendSnapmaker::slot_has_prep_sensor(int slot_index) const {
     return slot_index >= 0 && slot_index < kNumTools && !head_is_upstream_fed_locked(slot_index);
 }
 
+AmsBackend::RunoutReload AmsBackendSnapmaker::runout_reload(int head) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (head < 0 || head >= kNumTools) {
+        return RunoutReload::OnResume;
+    }
+    if (loads_by_hand_locked(head)) {
+        return RunoutReload::ByHand;
+    }
+    return resume_may_refeed_locked(head) ? RunoutReload::OnResume : RunoutReload::Load;
+}
+
 std::optional<bool> AmsBackendSnapmaker::slot_insert_presence(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (slot_index < 0 || slot_index >= kNumTools || !feed_presence_seen_[slot_index] ||
@@ -1199,7 +1210,7 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
     bool feeder_empty = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        hand_fed = slot >= 0 && slot < kNumTools && hand_fed_head_[slot];
+        hand_fed = slot >= 0 && slot < kNumTools && loads_by_hand_locked(slot);
         if (hand_fed && sensor_filament_present_[slot]) {
             load_unconfirmed_[slot] = false;
         }

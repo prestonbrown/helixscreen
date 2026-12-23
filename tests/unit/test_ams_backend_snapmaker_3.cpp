@@ -292,6 +292,8 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resumes a head loaded by hand past
     SECTION("ran out: Resume asks for a hand load instead of a refeed") {
         h.backend.fire_status(switch_on);
         h.backend.fire_status(switch_off);
+        // The runout dialog asks for the same push, so it never waits on the feeder.
+        CHECK(h.backend.runout_reload(0) == AmsBackend::RunoutReload::ByHand);
         const AmsError err = resume_once(h, 0);
         CHECK_FALSE(err.success());
         CHECK(err.suggestion == "Push filament into the toolhead by hand, then tap Resume.");
