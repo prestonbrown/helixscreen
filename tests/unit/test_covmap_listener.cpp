@@ -2,6 +2,7 @@
 //
 // Records which app code each test case reaches (make COVMAP=1). Read by
 // scripts/test_covmap.py, which documents the file format.
+// TEST_MIRROR_OK: a Catch2 listener for COVMAP builds, no test case and no app code
 #ifdef HELIX_COVMAP
 
 #include <chrono>
