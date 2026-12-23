@@ -38,16 +38,20 @@ plugin_files() {
     sed -n 's/^PLUGIN_FILES="\(.*\)"$/\1/p' "$REPO_ROOT/moonraker-plugin/remote-install.sh"
 }
 
-# Lay out release $1's plugin files the way raw.githubusercontent.com serves a
-# tag: <ref>/moonraker-plugin/<file>, the wrapper itself included.
-publish_release() {
-    local dir="$RELEASE_ROOT/$1/moonraker-plugin"
-    mkdir -p "$dir"
+# The plugin files a release serves, the wrapper itself included, laid out once.
+setup_file() {
+    local dir="$BATS_FILE_TMPDIR/moonraker-plugin" f
     for f in $(plugin_files); do
         mkdir -p "$(dirname "$dir/$f")"
         cp "$REPO_ROOT/moonraker-plugin/$f" "$dir/$f"
     done
     cp "$WRAPPER" "$dir/remote-install.sh"
+}
+
+# Lay out release $1's plugin files the way raw.githubusercontent.com serves a
+# tag: <ref>/moonraker-plugin/<file>.
+publish_release() {
+    mkdir -p "$RELEASE_ROOT/$1" && cp -R "$BATS_FILE_TMPDIR/moonraker-plugin" "$RELEASE_ROOT/$1/"
 }
 
 # Publish release $1's plugin tarball where the release workflow puts it on
