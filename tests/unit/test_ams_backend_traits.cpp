@@ -105,6 +105,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .insert = &snapmaker,
          .routing = &snapmaker,
          .runout_other_head = &snapmaker,
+         .edit_follow_up = &snapmaker,
          .park = &snapmaker},
         {.backend = &indx, .feeder = &indx, .steps = &indx, .edit_follow_up = &indx, .park = &indx},
         {.backend = &tool_changer,

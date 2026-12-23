@@ -704,6 +704,7 @@
   <translation tag="Bed Screws" ru="Винты стола"/>
   <translation tag="Bed Temp" ru="Темп. стола"/>
   <translation tag="Bed Temperature" ru="Температура стола"/>
+  <translation tag="Bed check sensitivity" ru="Чувствительность проверки стола"/>
   <translation tag="Bed check turned off" ru="Проверка стола отключена"/>
   <translation tag="Bed clear · Start next" ru="Стол свободен · Запустить следующую"/>
   <translation tag="Bed cooling, spools still on the bed:" ru="Стол остывает, катушки всё ещё на нём:"/>
@@ -2610,9 +2611,12 @@
   <translation tag="Hide Firmware Noise" ru="Скрыть служебные сообщения прошивки"/>
   <translation tag="Hide Temperature Reports" ru="Скрыть отчёты о температуре"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" ru="Скрывать экранную клавиатуру, пока подключена USB-клавиатура"/>
+  <translation tag="High" ru="Высокая"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" ru="Для High Flow нужно сопло 0,4 мм"/>
   <translation tag="High Fly" ru="Над облаками"/>
   <translation tag="High Water Mark" ru="Пиковое значение"/>
+  <translation tag="High flags a problem sooner" ru="Высокая замечает проблему раньше"/>
+  <translation tag="High flags objects on the bed sooner" ru="Высокая раньше замечает предметы на столе"/>
   <translation tag="High-temp" ru="Высокотемп."/>
   <translation tag="Hold anywhere to cancel" ru="Удерживайте в любом месте для отмены"/>
   <translation tag="Hold slicer prints that do not fit" ru="Задерживать печать из слайсера, если файл не подходит"/>
@@ -3118,6 +3122,7 @@
   <translation tag="Lines from other apps replace tips" ru="Строки из других приложений заменяют советы"/>
   <translation tag="Link Spools from Tags" ru="Привязывать катушки по меткам"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" ru="Привязывать слот к катушке Spoolman, указанной в его метке"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." ru="Привязать метку на {} к катушке Spoolman #{}? Тогда принтер узнает катушку, прочитав метку."/>
   <translation tag="Link to a {}" ru="Связать с: {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" ru="Показывать общий экран среди веб-камер этого принтера"/>
   <translation tag="Listen to all theme sounds" ru="Прослушать все звуки темы"/>
@@ -3236,6 +3241,7 @@
   <translation tag="Loud" ru="Громко"/>
   <translation tag="Loud and hot at times." ru="Временами громко и горячо."/>
   <translation tag="Loud at times." ru="Временами громко."/>
+  <translation tag="Low" ru="Низкая"/>
   <translation tag="Low Memory" ru="Мало памяти"/>
   <translation tag="Lower" ru="Опустить"/>
   <translation tag="Lower bed" ru="Опустить стол"/>
@@ -4599,7 +4605,9 @@
   <translation tag="Remaining distance" ru="Оставшееся расстояние"/>
   <translation tag="Remaining weight" ru="Остаток веса"/>
   <translation tag="Remap tools and Endless Spool backups" ru="Переназначить инструменты и резервы бесконечной катушки"/>
+  <translation tag="Remember" ru="Запомнить"/>
   <translation tag="Remember slot spool details across an eject" ru="Запоминать данные катушки слота после извлечения"/>
+  <translation tag="Remember this tag?" ru="Запомнить эту метку?"/>
   <translation tag="Reminder Intervals" ru="Интервалы напоминаний"/>
   <translation tag="Reminder intervals" ru="Интервалы напоминаний"/>
   <translation tag="Remove" ru="Удалить"/>
@@ -5297,6 +5305,7 @@
   <translation tag="Spaghetti Detection" ru="Обнаружение «спагетти»"/>
   <translation tag="Spaghetti detected" ru="Обнаружены «спагетти»"/>
   <translation tag="Spaghetti detected (%d%%)" ru="Обнаружены «спагетти» (%d%%)"/>
+  <translation tag="Spaghetti sensitivity" ru="Чувствительность к спагетти"/>
   <translation tag="Speaker" ru="Динамик"/>
   <translation tag="Speed" ru="Скорость"/>
   <translation tag="Speed &amp; Flow in mm/s" ru="Скорость и поток в мм/с"/>
@@ -5969,6 +5978,8 @@
   <translation tag="The printer could not work out where to resume." ru="Принтер не смог определить, откуда продолжить."/>
   <translation tag="The printer did not change its bed check" ru="Принтер не изменил проверку стола"/>
   <translation tag="The printer did not change its bed check: {}" ru="Принтер не изменил проверку стола: {}"/>
+  <translation tag="The printer did not change its detection level" ru="Принтер не изменил уровень обнаружения"/>
+  <translation tag="The printer did not change its detection level: {}" ru="Принтер не изменил уровень обнаружения: {}"/>
   <translation tag="The printer did not confirm the calibration." ru="Принтер не подтвердил калибровку."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ru="Принтер не подтвердил изменение, поэтому оно могло сохраниться. Проверьте настройку перед повторным сохранением."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ru="Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова."/>
@@ -6102,7 +6113,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." ru="Запись катушки сохранена, а канал нет: {}."/>
   <translation tag="The step didn&apos;t finish" ru="Шаг не завершён"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ru="Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." ru="Метка на {} принадлежит катушке Spoolman #{}. Перенести её на катушку #{}? Если нет, при следующем чтении метки принтер вернётся к прежней катушке."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." ru="На этом принтере Pressure Advance задаёт считыватель меток, поэтому значение, сохранённое на катушке, не использовалось бы."/>
+  <translation tag="The tag was not remembered: the spool changed" ru="Метка не запомнена: катушка изменилась"/>
   <translation tag="The temperature was changed elsewhere." ru="Температуру изменили в другом месте."/>
   <translation tag="The tensioners pull each belt to its target" ru="Натяжители тянут каждый ремень до целевого натяжения"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." ru="Тестовой башни пока нет в конфигурации принтера."/>

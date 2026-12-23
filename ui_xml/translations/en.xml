@@ -653,6 +653,7 @@
   <translation tag="Bed Screws" en="Bed Screws"/>
   <translation tag="Bed Temp" en="Bed Temp"/>
   <translation tag="Bed Temperature" en="Bed Temperature"/>
+  <translation tag="Bed check sensitivity" en="Bed check sensitivity"/>
   <translation tag="Bed check turned off" en="Bed check turned off"/>
   <translation tag="Bed clear · Start next" en="Bed clear · Start next"/>
   <translation tag="Bed cooling, spools still on the bed:" en="Bed cooling, spools still on the bed:"/>
@@ -2550,9 +2551,12 @@
   <translation tag="Hide Firmware Noise" en="Hide Firmware Noise"/>
   <translation tag="Hide Temperature Reports" en="Hide Temperature Reports"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" en="Hide the on-screen keyboard while a USB keyboard is attached"/>
+  <translation tag="High" en="High"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" en="High Flow needs a 0.4 mm nozzle"/>
   <translation tag="High Fly" en="High Fly"/>
   <translation tag="High Water Mark" en="High Water Mark"/>
+  <translation tag="High flags a problem sooner" en="High flags a problem sooner"/>
+  <translation tag="High flags objects on the bed sooner" en="High flags objects on the bed sooner"/>
   <translation tag="High-temp" en="High-temp"/>
   <translation tag="Hold anywhere to cancel" en="Hold anywhere to cancel"/>
   <translation tag="Hold slicer prints that do not fit" en="Hold slicer prints that do not fit"/>
@@ -3058,6 +3062,7 @@
   <translation tag="Lines from other apps replace tips" en="Lines from other apps replace tips"/>
   <translation tag="Link Spools from Tags" en="Link Spools from Tags"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" en="Link a slot to the Spoolman spool its tag names"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." en="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag."/>
   <translation tag="Link to a {}" en="Link to a {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" en="List the shared screen with this printer&apos;s webcams"/>
   <translation tag="Listen to all theme sounds" en="Listen to all theme sounds"/>
@@ -3176,6 +3181,7 @@
   <translation tag="Loud" en="Loud"/>
   <translation tag="Loud and hot at times." en="Loud and hot at times."/>
   <translation tag="Loud at times." en="Loud at times."/>
+  <translation tag="Low" en="Low"/>
   <translation tag="Low Memory" en="Low Memory"/>
   <translation tag="Lower" en="Lower"/>
   <translation tag="Lower bed" en="Lower bed"/>
@@ -4527,7 +4533,9 @@
   <translation tag="Remaining distance" en="Remaining distance"/>
   <translation tag="Remaining weight" en="Remaining weight"/>
   <translation tag="Remap tools and Endless Spool backups" en="Remap tools and Endless Spool backups"/>
+  <translation tag="Remember" en="Remember"/>
   <translation tag="Remember slot spool details across an eject" en="Remember slot spool details across an eject"/>
+  <translation tag="Remember this tag?" en="Remember this tag?"/>
   <translation tag="Reminder Intervals" en="Reminder Intervals"/>
   <translation tag="Reminder intervals" en="Reminder intervals"/>
   <translation tag="Remove" en="Remove"/>
@@ -5225,6 +5233,7 @@
   <translation tag="Spaghetti Detection" en="Spaghetti Detection"/>
   <translation tag="Spaghetti detected" en="Spaghetti detected"/>
   <translation tag="Spaghetti detected (%d%%)" en="Spaghetti detected (%d%%)"/>
+  <translation tag="Spaghetti sensitivity" en="Spaghetti sensitivity"/>
   <translation tag="Speaker" en="Speaker"/>
   <translation tag="Speed" en="Speed"/>
   <translation tag="Speed &amp; Flow in mm/s" en="Speed &amp; Flow in mm/s"/>
@@ -5897,6 +5906,8 @@
   <translation tag="The printer could not work out where to resume." en="The printer could not work out where to resume."/>
   <translation tag="The printer did not change its bed check" en="The printer did not change its bed check"/>
   <translation tag="The printer did not change its bed check: {}" en="The printer did not change its bed check: {}"/>
+  <translation tag="The printer did not change its detection level" en="The printer did not change its detection level"/>
+  <translation tag="The printer did not change its detection level: {}" en="The printer did not change its detection level: {}"/>
   <translation tag="The printer did not confirm the calibration." en="The printer did not confirm the calibration."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." en="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." en="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again."/>
@@ -6030,7 +6041,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." en="The spool&apos;s record was saved, but not the lane: {}."/>
   <translation tag="The step didn&apos;t finish" en="The step didn&apos;t finish"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." en="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." en="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." en="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used."/>
+  <translation tag="The tag was not remembered: the spool changed" en="The tag was not remembered: the spool changed"/>
   <translation tag="The temperature was changed elsewhere." en="The temperature was changed elsewhere."/>
   <translation tag="The tensioners pull each belt to its target" en="The tensioners pull each belt to its target"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." en="The test tower is not in the printer&apos;s config yet."/>

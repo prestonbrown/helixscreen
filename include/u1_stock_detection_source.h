@@ -62,6 +62,7 @@ class U1StockSource : public DetectionSource {
     /// DEFECT_DETECTION_CONFIG NOODLE_SENSITIVITY=low, the stock firmware's
     /// one-step-down sensitivity command.
     void tune() override;
+    void tune(std::function<void(bool accepted, std::string refusal)> done) override;
 
     /// DEFECT_DETECTION_CONFIG NOODLE_ENABLE=0|1: the firmware's own
     /// spaghetti detection, which pauses prints by itself, follows the switch.
@@ -76,6 +77,15 @@ class U1StockSource : public DetectionSource {
     }
     void read_bed_check(BedCheckReadCallback done) override;
     void set_bed_check(bool enabled, BedCheckSetCallback done) override;
+
+    /// noodle.sensitivity and clean_bed.sensitivity ("high" or "low") from the
+    /// defect_detection status; set with DEFECT_DETECTION_CONFIG
+    /// NOODLE_SENSITIVITY= / CLEAN_BED_SENSITIVITY=.
+    bool has_levels() const override {
+        return capable_;
+    }
+    void read_levels(LevelsReadCallback done) override;
+    void set_level(LevelFeature feature, Level level, BedCheckSetCallback done) override;
 
     /// Install the print-state observer. Called once.
     void start();

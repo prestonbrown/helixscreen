@@ -1,9 +1,15 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_gcode_viewer.h"
+
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/scoped_board.h"
+#include "app_globals.h"
 #include "config.h"
 #include "display_settings_manager.h"
+#include "gcode_preview_gate.h"
 #include "gcode_preview_setup.h"
 #include "gcode_render_mode_policy.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -21,6 +27,53 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+
+// The preview asks one question before it fetches anything: is the G-code viewer
+// used at all. Thumbnail Only answers no, and that answer has to reach the live
+// reader, because the whole G-code pipeline - download, layer index, background
+// render pass - hangs off it.
+TEST_CASE_METHOD(LVGLTestFixture, "preview_viewer_enabled follows the persisted render mode",
+                 "[display_settings][render_mode]") {
+    DisplaySettingsManager::instance().init_subjects();
+
+    // The ladder puts a command-line mode above the setting, so this test only
+    // says anything about the settings tier while nothing is pinned above it.
+    const RuntimeConfig* runtime = get_runtime_config();
+    REQUIRE((runtime == nullptr || runtime->gcode_render_mode < 0));
+    REQUIRE(std::getenv("HELIX_GCODE_MODE") == nullptr);
+
+    DisplaySettingsManager::instance().set_gcode_render_mode(
+        helix::gcode_viewer::kRenderModeThumbnailOnly);
+    CHECK_FALSE(helix::ui::preview_viewer_enabled());
+
+    DisplaySettingsManager::instance().set_gcode_render_mode(2);
+    CHECK(helix::ui::preview_viewer_enabled());
+
+    DisplaySettingsManager::instance().set_gcode_render_mode(0);
+    CHECK(helix::ui::preview_viewer_enabled());
+
+    // A K1 previews nothing while a print holds the machine, unless the user picked a mode.
+    const helix::test::ScopedBoard k1(helix::board::Board::K1);
+    CHECK(helix::ui::preview_viewer_enabled());
+    get_printer_state().init_subjects(false);
+    const ObserverGuard print_start = helix::ui::init_preview_print_start_observer();
+    lv_obj_t* viewer = helix::ui::gcode_viewer_create(test_screen());
+    helix::ui::gcode_viewer_load_file(viewer, "assets/test_gcodes/pause_markers_demo.gcode");
+    REQUIRE(helix::ui::gcode_viewer_is_loading(viewer));
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    process_lvgl(50);
+    CHECK_FALSE(helix::ui::gcode_viewer_is_loading(viewer));
+    CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+    CHECK_FALSE(helix::ui::preview_viewer_enabled());
+    CHECK(helix::ui::preview_gate(1, "test") == helix::ui::PreviewGate::TooExpensive);
+    DisplaySettingsManager::instance().set_gcode_render_mode(2);
+    CHECK(helix::ui::preview_viewer_enabled());
+    DisplaySettingsManager::instance().set_gcode_render_mode(0);
+    helix::board::set_current_override(helix::board::Board::Ad5x);
+    CHECK(helix::ui::preview_viewer_enabled());
+
+    DisplaySettingsManager::instance().deinit_subjects();
+}
 
 // An explicit render-mode pick is a clear "retry GPU features" signal, so it must
 // clear BOTH persistent crash-loop blocks (3D GLES viewer + 2D backdrop blur) so

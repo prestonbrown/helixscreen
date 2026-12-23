@@ -85,6 +85,14 @@ class DetectionSource {
     /// Lower the source's sensitivity (the response modal's Tune button).
     /// Called only while can_tune() is true, on the main thread.
     virtual void tune() {}
+    /// tune() with the printer's answer: @p done gets whether the printer
+    /// accepted it and, when it did not, its own reason. Sources that report
+    /// no answer keep this default, which runs tune() and calls @p done
+    /// accepted. Any thread; the caller marshals.
+    virtual void tune(std::function<void(bool accepted, std::string refusal)> done) {
+        tune();
+        done(true, {});
+    }
     /// Re-run the local capability probe. Called on every connect: answers
     /// that depend on state saved after boot (e.g. the wizard's printer
     /// type) can change without a restart. Sources whose capability arrives
@@ -140,6 +148,34 @@ class DetectionSource {
     /// Callback for a switch: whether the printer accepted it, and when it did
     /// not, the printer's own reason (empty when it gave none). Any thread.
     using BedCheckSetCallback = std::function<void(bool accepted, std::string refusal)>;
+
+    /// How quick a check is to flag a problem. The printer owns the level; it
+    /// is never stored here.
+    enum class Level { High, Low };
+    enum class LevelFeature { Spaghetti, BedClear };
+    /// The levels the printer reports; a member is empty when it reports none
+    /// for that check (older firmware).
+    struct Levels {
+        std::optional<Level> spaghetti;
+        std::optional<Level> bed_clear;
+    };
+    /// Callback for a read: the levels, or nullopt when the printer could not
+    /// be asked. Any thread; the caller marshals.
+    using LevelsReadCallback = std::function<void(std::optional<Levels>)>;
+    /// Whether the printer has user-settable detection levels.
+    virtual bool has_levels() const {
+        return false;
+    }
+    /// Ask the printer for its levels. Called only while has_levels().
+    virtual void read_levels(LevelsReadCallback done) {
+        done(std::nullopt);
+    }
+    /// Set one check's level. Called only while has_levels().
+    virtual void set_level(LevelFeature feature, Level level, BedCheckSetCallback done) {
+        (void)feature;
+        (void)level;
+        done(false, {});
+    }
     /// Whether the printer runs a pre-print check for objects left on the bed
     /// that the user can switch on and off.
     virtual bool has_bed_check() const {

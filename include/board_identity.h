@@ -52,6 +52,11 @@ struct Info {
     /// when HelixScreen drives wpa_supplicant itself it also starts the board's DHCP
     /// client for the interface it joined.
     bool app_starts_wifi_dhcp;
+    /// No G-code preview is downloaded, indexed or drawn while a print holds the machine,
+    /// unless the user picked a render mode. A K1C measured wrong double-precision results,
+    /// most of them while both cores compute, and Klipper generates steps with that math
+    /// on the same two cores (prestonbrown/helixscreen#2366).
+    bool preview_waits_for_print;
 };
 
 /// What decided a resolve(): the strongest signal that named the board.

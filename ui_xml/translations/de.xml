@@ -653,6 +653,7 @@
   <translation tag="Bed Screws" de="Bettschrauben"/>
   <translation tag="Bed Temp" de="Betttemperatur"/>
   <translation tag="Bed Temperature" de="Betttemperatur"/>
+  <translation tag="Bed check sensitivity" de="Empfindlichkeit der Bettprüfung"/>
   <translation tag="Bed check turned off" de="Bettprüfung ausgeschaltet"/>
   <translation tag="Bed clear · Start next" de="Bett frei · Nächstes starten"/>
   <translation tag="Bed cooling, spools still on the bed:" de="Heizbett kühlt ab, Spulen liegen noch darauf:"/>
@@ -2550,9 +2551,12 @@
   <translation tag="Hide Firmware Noise" de="Firmware-Rauschen ausblenden"/>
   <translation tag="Hide Temperature Reports" de="Temperaturberichte ausblenden"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" de="Bildschirmtastatur ausblenden, solange eine USB-Tastatur angeschlossen ist"/>
+  <translation tag="High" de="Hoch"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" de="High Flow erfordert eine 0,4-mm-Düse"/>
   <translation tag="High Fly" de="Über den Wolken"/>
   <translation tag="High Water Mark" de="Höchststand"/>
+  <translation tag="High flags a problem sooner" de="Hoch erkennt ein Problem früher"/>
+  <translation tag="High flags objects on the bed sooner" de="Hoch erkennt Objekte auf dem Bett früher"/>
   <translation tag="High-temp" de="Hochtemperatur"/>
   <translation tag="Hold anywhere to cancel" de="Zum Abbrechen an beliebiger Stelle gedrückt halten"/>
   <translation tag="Hold slicer prints that do not fit" de="Slicer-Drucke zurückhalten, die nicht passen"/>
@@ -3058,6 +3062,7 @@
   <translation tag="Lines from other apps replace tips" de="Zeilen aus anderen Apps ersetzen die Tipps"/>
   <translation tag="Link Spools from Tags" de="Spulen über Tags verknüpfen"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" de="Einen Slot mit der Spoolman-Spule verknüpfen, die sein Tag nennt"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." de="Das Tag an {} mit Spoolman-Spule #{} verknüpfen? Der Drucker erkennt die Spule dann, wenn er das Tag liest."/>
   <translation tag="Link to a {}" de="Mit {} verknüpfen"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" de="Den geteilten Bildschirm bei den Webcams dieses Druckers aufführen"/>
   <translation tag="Listen to all theme sounds" de="Alle Themensounds anhören"/>
@@ -3176,6 +3181,7 @@
   <translation tag="Loud" de="Laut"/>
   <translation tag="Loud and hot at times." de="Zeitweise laut und heiß."/>
   <translation tag="Loud at times." de="Zeitweise laut."/>
+  <translation tag="Low" de="Niedrig"/>
   <translation tag="Low Memory" de="Wenig Speicher"/>
   <translation tag="Lower" de="Senken"/>
   <translation tag="Lower bed" de="Heizbett senken"/>
@@ -4527,7 +4533,9 @@
   <translation tag="Remaining distance" de="Restabstand"/>
   <translation tag="Remaining weight" de="Restgewicht"/>
   <translation tag="Remap tools and Endless Spool backups" de="Werkzeuge und Endlosspulen-Ersatz neu zuordnen"/>
+  <translation tag="Remember" de="Merken"/>
   <translation tag="Remember slot spool details across an eject" de="Spulendetails des Slots über ein Auswerfen hinweg merken"/>
+  <translation tag="Remember this tag?" de="Dieses Tag merken?"/>
   <translation tag="Reminder Intervals" de="Erinnerungsintervalle"/>
   <translation tag="Reminder intervals" de="Erinnerungsintervalle"/>
   <translation tag="Remove" de="Entfernen"/>
@@ -5225,6 +5233,7 @@
   <translation tag="Spaghetti Detection" de="Spaghetti-Erkennung"/>
   <translation tag="Spaghetti detected" de="Spaghetti erkannt"/>
   <translation tag="Spaghetti detected (%d%%)" de="Spaghetti erkannt (%d%%)"/>
+  <translation tag="Spaghetti sensitivity" de="Spaghetti-Empfindlichkeit"/>
   <translation tag="Speaker" de="Lautsprecher"/>
   <translation tag="Speed" de="Geschwindigkeit"/>
   <translation tag="Speed &amp; Flow in mm/s" de="Geschwindigkeit &amp; Fluss in mm/s"/>
@@ -5897,6 +5906,8 @@
   <translation tag="The printer could not work out where to resume." de="Der Drucker konnte nicht ermitteln, wo fortgesetzt werden soll."/>
   <translation tag="The printer did not change its bed check" de="Der Drucker hat seine Bettprüfung nicht geändert"/>
   <translation tag="The printer did not change its bed check: {}" de="Der Drucker hat seine Bettprüfung nicht geändert: {}"/>
+  <translation tag="The printer did not change its detection level" de="Der Drucker hat seine Erkennungsstufe nicht geändert"/>
+  <translation tag="The printer did not change its detection level: {}" de="Der Drucker hat seine Erkennungsstufe nicht geändert: {}"/>
   <translation tag="The printer did not confirm the calibration." de="Der Drucker hat die Kalibrierung nicht bestätigt."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." de="Der Drucker hat die Änderung nicht bestätigt, sie ist daher möglicherweise gespeichert. Prüfe die Einstellung, bevor du erneut speicherst."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." de="Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest."/>
@@ -6030,7 +6041,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." de="Der Eintrag der Spule wurde gespeichert, die Spur aber nicht: {}."/>
   <translation tag="The step didn&apos;t finish" de="Der Schritt wurde nicht abgeschlossen"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." de="Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." de="Das Tag an {} gehört zu Spoolman-Spule #{}. Zu Spule #{} verschieben? Andernfalls wechselt der Drucker beim nächsten Lesen des Tags zur alten Spule zurück."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." de="Der Tag-Leser legt Pressure Advance auf diesem Drucker fest, ein auf der Spule gespeicherter Wert würde daher nicht verwendet."/>
+  <translation tag="The tag was not remembered: the spool changed" de="Das Tag wurde nicht gemerkt: Die Spule hat sich geändert"/>
   <translation tag="The temperature was changed elsewhere." de="Die Temperatur wurde anderswo geändert."/>
   <translation tag="The tensioners pull each belt to its target" de="Die Spanner ziehen jeden Riemen auf seinen Zielwert"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." de="Der Test-Turm ist noch nicht in der Druckerkonfiguration."/>

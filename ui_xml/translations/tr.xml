@@ -653,6 +653,7 @@
   <translation tag="Bed Screws" tr="Tabla Vidaları"/>
   <translation tag="Bed Temp" tr="Tabla Sıcaklığı"/>
   <translation tag="Bed Temperature" tr="Tabla Sıcaklığı"/>
+  <translation tag="Bed check sensitivity" tr="Tabla kontrol hassasiyeti"/>
   <translation tag="Bed check turned off" tr="Tabla kontrolü kapatıldı"/>
   <translation tag="Bed clear · Start next" tr="Tabla boş · Sonrakini başlat"/>
   <translation tag="Bed cooling, spools still on the bed:" tr="Tabla soğuyor, makaralar hâlâ tablada:"/>
@@ -2550,9 +2551,12 @@
   <translation tag="Hide Firmware Noise" tr="Firmware Günlük Gürültüsünü Gizle"/>
   <translation tag="Hide Temperature Reports" tr="Sıcaklık Bildirimlerini Gizle"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" tr="USB klavye takılıyken ekran klavyesini gizle"/>
+  <translation tag="High" tr="Yüksek"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" tr="Yüksek akış için 0,4 mm nozul gerekir"/>
   <translation tag="High Fly" tr="Yüksek Uçuş"/>
   <translation tag="High Water Mark" tr="En Yüksek Değer"/>
+  <translation tag="High flags a problem sooner" tr="Yüksek, sorunu daha erken bildirir"/>
+  <translation tag="High flags objects on the bed sooner" tr="Yüksek, tabladaki nesneleri daha erken bildirir"/>
   <translation tag="High-temp" tr="Yüksek sıcaklık"/>
   <translation tag="Hold anywhere to cancel" tr="İptal etmek için ekranda herhangi bir yere basılı tutun"/>
   <translation tag="Hold slicer prints that do not fit" tr="Yazıcı sınırlarını aşan baskıları beklet"/>
@@ -3058,6 +3062,7 @@
   <translation tag="Lines from other apps replace tips" tr="Diğer uygulamaların satırları ipuçlarının yerini alır"/>
   <translation tag="Link Spools from Tags" tr="Etiketlerden makara eşleştir"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" tr="Yuvayı, etiketinin gösterdiği Spoolman makarasına bağla"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." tr="{} üzerindeki etiket Spoolman makarası #{} ile eşleştirilsin mi? Yazıcı etiketi okuduğunda makarayı tanır."/>
   <translation tag="Link to a {}" tr="{} ile bağla"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" tr="Paylaşılan ekranı yazıcının web kameraları arasında listele"/>
   <translation tag="Listen to all theme sounds" tr="Tüm tema seslerini dinle"/>
@@ -3176,6 +3181,7 @@
   <translation tag="Loud" tr="Gürültülü"/>
   <translation tag="Loud and hot at times." tr="Zaman zaman gürültülü ve sıcak olabilir."/>
   <translation tag="Loud at times." tr="Zaman zaman gürültülü olabilir."/>
+  <translation tag="Low" tr="Düşük"/>
   <translation tag="Low Memory" tr="Yetersiz Bellek"/>
   <translation tag="Lower" tr="Alt"/>
   <translation tag="Lower bed" tr="Tablayı indir"/>
@@ -4527,7 +4533,9 @@
   <translation tag="Remaining distance" tr="Kalan mesafe"/>
   <translation tag="Remaining weight" tr="Kalan ağırlık"/>
   <translation tag="Remap tools and Endless Spool backups" tr="Araçları ve Kesintisiz Makara yedeklerini yeniden eşle"/>
+  <translation tag="Remember" tr="Hatırla"/>
   <translation tag="Remember slot spool details across an eject" tr="Çıkarma işleminden sonra yuva ve makara bilgilerini hatırla"/>
+  <translation tag="Remember this tag?" tr="Bu etiket hatırlansın mı?"/>
   <translation tag="Reminder Intervals" tr="Hatırlatma Aralıkları"/>
   <translation tag="Reminder intervals" tr="Hatırlatma aralıkları"/>
   <translation tag="Remove" tr="Kaldır"/>
@@ -5225,6 +5233,7 @@
   <translation tag="Spaghetti Detection" tr="Spagetti hatası algılama"/>
   <translation tag="Spaghetti detected" tr="Spagetti hatası algılandı"/>
   <translation tag="Spaghetti detected (%d%%)" tr="Spagetti hatası algılandı (%d%%)"/>
+  <translation tag="Spaghetti sensitivity" tr="Spagetti hassasiyeti"/>
   <translation tag="Speaker" tr="Hoparlör"/>
   <translation tag="Speed" tr="Hız"/>
   <translation tag="Speed &amp; Flow in mm/s" tr="Hız ve akış (mm/s)"/>
@@ -5897,6 +5906,8 @@
   <translation tag="The printer could not work out where to resume." tr="Yazıcı baskının nereden sürdürüleceğini belirleyemedi."/>
   <translation tag="The printer did not change its bed check" tr="Yazıcı tabla kontrol ayarını değiştirmedi"/>
   <translation tag="The printer did not change its bed check: {}" tr="Yazıcı tabla kontrol ayarını değiştirmedi: {}"/>
+  <translation tag="The printer did not change its detection level" tr="Yazıcı algılama düzeyini değiştirmedi"/>
+  <translation tag="The printer did not change its detection level: {}" tr="Yazıcı algılama düzeyini değiştirmedi: {}"/>
   <translation tag="The printer did not confirm the calibration." tr="Yazıcı kalibrasyonu onaylamadı."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." tr="Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." tr="Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."/>
@@ -6030,7 +6041,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." tr="Makaranın kaydı saklandı, ancak kanal kaydedilmedi: {}."/>
   <translation tag="The step didn&apos;t finish" tr="Adım tamamlanmadı"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." tr="Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." tr="{} üzerindeki etiket Spoolman makarası #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi? Aksi halde yazıcı etiketi bir sonraki okuyuşunda eski makaraya döner."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." tr="Bu yazıcıda basınç ilerlemesini etiket okuyucu ayarlar, bu yüzden makaraya kaydedilen bir değer kullanılmaz."/>
+  <translation tag="The tag was not remembered: the spool changed" tr="Etiket hatırlanmadı: makara değişti"/>
   <translation tag="The temperature was changed elsewhere." tr="Sıcaklık başka bir yerden değiştirildi."/>
   <translation tag="The tensioners pull each belt to its target" tr="Gerdiriciler her kayışı hedef gerginliğine çeker"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." tr="Test kulesi henüz yazıcının yapılandırmasında yok."/>

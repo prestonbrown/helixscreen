@@ -25,13 +25,11 @@ void U1StockSource::on_objects_listed(const std::vector<std::string>& objects) {
 }
 
 void U1StockSource::tune() {
-    // Null callbacks, not empty lambdas: a non-null error_cb reads as "this
-    // caller reports the failure itself", which would suppress Klipper's `!!`
-    // broadcast for a rejected DEFECT_DETECTION_CONFIG and leave the user with
-    // nothing.
-    get_moonraker_client()->send_jsonrpc(
-        "printer.gcode.script", json{{"script", "DEFECT_DETECTION_CONFIG NOODLE_SENSITIVITY=low"}},
-        nullptr, nullptr);
+    tune([](bool, std::string) {});
+}
+
+void U1StockSource::tune(std::function<void(bool accepted, std::string refusal)> done) {
+    set_level(LevelFeature::Spaghetti, Level::Low, std::move(done));
 }
 
 void U1StockSource::apply_detection_enabled(bool enabled) {
@@ -124,6 +122,61 @@ void U1StockSource::set_bed_check(bool enabled, BedCheckSetCallback done) {
         "printer.gcode.script", json{{"script", script}}, [done](const json&) { done(true, {}); },
         [done](const MoonrakerError& err) {
             spdlog::warn("[U1StockSource] bed check switch refused: {}", err.message);
+            done(false, err.message);
+        });
+}
+
+namespace {
+
+/// The block's `sensitivity` as a level; empty for anything but "high" or "low".
+std::optional<DetectionSource::Level> feature_level(const json* module, const char* feature) {
+    if (!module) {
+        return std::nullopt;
+    }
+    auto* block = helix::json_util::find_object(*module, feature);
+    if (block == nullptr) {
+        return std::nullopt;
+    }
+    const auto text = helix::json_util::read_field<std::string>(*block, "sensitivity");
+    if (text == "high") {
+        return DetectionSource::Level::High;
+    }
+    if (text == "low") {
+        return DetectionSource::Level::Low;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+void U1StockSource::read_levels(LevelsReadCallback done) {
+    query_module("detection levels", [done](const json* module) {
+        if (!module) {
+            done(std::nullopt);
+            return;
+        }
+        Levels levels;
+        levels.spaghetti = feature_level(module, "noodle");
+        levels.bed_clear = feature_level(module, "clean_bed");
+        done(levels);
+    });
+}
+
+void U1StockSource::set_level(LevelFeature feature, Level level, BedCheckSetCallback done) {
+    const char* key =
+        feature == LevelFeature::Spaghetti ? "NOODLE_SENSITIVITY" : "CLEAN_BED_SENSITIVITY";
+    const std::string script = std::string("DEFECT_DETECTION_CONFIG ") + key + "=" +
+                               (level == Level::High ? "high" : "low");
+    IMoonrakerClient* client = get_moonraker_client();
+    if (!client) {
+        done(false, {});
+        return;
+    }
+    spdlog::info("[U1StockSource] {}", script);
+    client->send_jsonrpc(
+        "printer.gcode.script", json{{"script", script}}, [done](const json&) { done(true, {}); },
+        [done](const MoonrakerError& err) {
+            spdlog::warn("[U1StockSource] detection level refused: {}", err.message);
             done(false, err.message);
         });
 }

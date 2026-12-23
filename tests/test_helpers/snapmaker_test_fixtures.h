@@ -255,6 +255,15 @@ inline json seated_tag_frame(uint32_t argb, const std::string& main_type) {
     return status;
 }
 
+inline SpoolInfo spool_42() {
+    SpoolInfo spool;
+    spool.id = 42;
+    spool.vendor = "Polymaker";
+    spool.material = "PLA";
+    spool.color_hex = "FF5500";
+    return spool;
+}
+
 struct ResumeRecoveryHarness {
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState api_state;

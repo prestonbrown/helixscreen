@@ -519,6 +519,10 @@ TEST_CASE_METHOD(HelixTestFixture, "Built-in source table registers each source 
     m.apply_objects_list_for_test(json::array({"defect_detection"}));
     CHECK(m.any_available());
 
+    // The next printer's sources replace these: nothing carries over.
+    register_builtin_sources(m, nullptr);
+    CHECK_FALSE(m.any_available());
+
     sm.set_detection_policy_u1(saved);
     m.reset_for_test();
 }

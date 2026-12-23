@@ -294,6 +294,7 @@ PrintTaskConfigDelta parse_print_task_config(const nlohmann::json& status) {
     d.filament_vendor = ams::read_indexed<std::string, kToolCount>(ptc, "filament_vendor");
     d.filament_sub_type = ams::read_indexed<std::string, kToolCount>(ptc, "filament_sub_type");
     d.filament_official = ams::read_indexed<bool, kToolCount>(ptc, "filament_official");
+    d.filament_spool_id = ams::read_indexed<int, kToolCount>(ptc, "filament_spool_id");
     d.filament_color_rgba = ams::read_indexed<std::string, kToolCount>(ptc, "filament_color_rgba");
     d.filament_color_multi = ams::read_indexed<ColorRecord, kToolCount>(
         ptc, "filament_color_multi", [](const nlohmann::json& entry) -> std::optional<ColorRecord> {
