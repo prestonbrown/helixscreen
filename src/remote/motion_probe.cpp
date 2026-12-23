@@ -8,6 +8,7 @@
 #include "input_settings_manager.h"
 #include "lvgl/src/indev/lv_indev_private.h"
 #include "print_health_log.h"
+#include "refresh_period_hold.h"
 #include "remote_pointer.h"
 
 #include <spdlog/spdlog.h>
@@ -202,7 +203,8 @@ nlohmann::json MotionProbe::stop() {
         const Frame& p = s.frames[i - 1];
         const double gap = ms(f.start_ns - p.start_ns);
         frame_gap_ms.push_back(gap);
-        if (!f.scrolling || !p.scrolling) {
+        // A new press starts a new movement, whatever the last one left on screen.
+        if (!f.scrolling || !p.scrolling || (f.pressed && !p.pressed)) {
             last_step_ns = 0;
             continue;
         }
@@ -277,8 +279,12 @@ bool MotionProbe::ensure_pointer() {
     lv_indev_set_read_cb(s.indev, read_cb);
     lv_indev_set_display(s.indev, disp);
     InputSettingsManager::instance().apply_to_pointer(s.indev);
-    if (auto* dm = DisplayManager::instance(); dm != nullptr && dm->backend() != nullptr) {
-        dm->backend()->add_input_wake_source(s.indev, s.read_fd);
+    if (auto* dm = DisplayManager::instance(); dm != nullptr) {
+        // A new device starts at LVGL's default read period.
+        helix::apply_refresh_timing(dm->refresh_timing());
+        if (dm->backend() != nullptr) {
+            dm->backend()->add_input_wake_source(s.indev, s.read_fd);
+        }
     }
     lv_indev_add_event_cb(
         s.indev, [](lv_event_t*) { s.indev = nullptr; }, LV_EVENT_DELETE, nullptr);
