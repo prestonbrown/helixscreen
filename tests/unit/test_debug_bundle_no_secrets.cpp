@@ -223,6 +223,7 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
         {"webConsole", {{"userID", "admin"}, {"userPass", web_password}}},
         {"general", {{"lanCode", lan_code}, {"bypass", true}}},
         {"flashcloud", {{"flashCloudAccount", cloud_login}}},
+        {"AppUserInfo", {{"UserName", cloud_login}}},
     };
     {
         std::ofstream out(guard.dir / "settings.json");
@@ -290,6 +291,14 @@ TEST_CASE("A log line carrying a PIN hash or a token list is redacted",
     CHECK(tokens_line.find("tokA1b2c3d4e5f6") == std::string::npos);
     CHECK(tokens_line.find("tokG7h8i9j0k1l2") == std::string::npos);
     CHECK(tokens_line.find("paired_tokens") != std::string::npos);
+
+    // FlashForge's own names, and a Philips Hue login in Moonraker's config dump.
+    CHECK(DebugBundleCollector::sanitize_value(
+              "{'lanCode': '4c61c2a3', 'userPass': 'ff61c2web', 'flashCloudAccount': 'o-61c2'}") ==
+          "{'lanCode': [REDACTED], 'userPass': [REDACTED], 'flashCloudAccount': [REDACTED]}");
+    CHECK(DebugBundleCollector::sanitize_value("user = hUe61c2abcdefghijklmnopqrstuvwxyz0123") ==
+          "user = [REDACTED]");
+    CHECK(DebugBundleCollector::sanitize_value("username = printer") == "username = printer");
 }
 
 TEST_CASE("Printer pins, hashes and network fields stay diagnostic", "[debug-bundle][privacy]") {

@@ -859,7 +859,7 @@ bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
         "serialnumber", "bearer", "pin_hash", "pin_misses", "salt", "psk", "passphrase", "ssid",
         // FlashForge's Adventurer5M.json: the web console login, the LAN pairing code and the
         // cloud accounts. A bare "pass" would take every `bypass` field.
-        "userpass", "lancode", "regcode", "pincode", "cloudaccount", "cloudserial"};
+        "userpass", "lancode", "regcode", "pincode", "cloudaccount", "cloudserial", "appuserinfo"};
 
     // Klipper's `webhooks` object is klippy state and state_message, not a
     // notification URL; webhook URLs are caught by value in sanitize_value().
@@ -969,7 +969,8 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
         static const helix::Regex key_value_re(
             R"(((?:\b|[_.-]))"
             R"((?:password|passwd|passphrase|psk|secret|tokens?|api[_-]?key|apikey|auth|)"
-            R"(authorization|pin_hash))"
+            R"(authorization|pin_hash|userpass|lancode|)"
+            R"((?:flash|polar)cloud(?:account|regcode|pincode|serialno)))"
             R"(["']?\s*[:=]\s*))"
             R"((?!\[REDACTED|[A-Za-z][\w-]*\s+\[REDACTED\]))"
             R"((?!(?:true|false|yes|no|none|null|on|off)\s*(?:$|[,;&])))"
@@ -977,6 +978,12 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
             R"([^\s"'].*?(?=\s*$|[,;&]\s*[\w.-]+["']?\s*[:=]|\s+[\w.-]+["']?\s*[:=]|&)))",
             helix::Regex::ICase);
         redact(key_value_re, "$1[REDACTED]");
+
+        // A Philips Hue bridge's login is the option `user` of Moonraker's [power]: a long
+        // opaque key, where any other `user` or `username` is a name worth reading.
+        static const helix::Regex opaque_user_re(
+            R"((\buser["']?\s*[:=]\s*["']?)[A-Za-z0-9_-]{30,})", helix::Regex::ICase);
+        redact(opaque_user_re, "$1[REDACTED]");
 
         // Redact email addresses. The last label must be alphabetic, because a
         // bare `<word>@<number>.<number><unit>` is a diagnostic value, not an
