@@ -116,7 +116,7 @@
                               disabled="detection_bed_check_switchable" disabled_ref_value="0"/>
           <lv_obj name="container_bed_level" width="100%" style_pad_all="0" scrollable="false" flex_flow="column">
             <bind_flag_if_eq subject="detection_bed_level_available" flag="hidden" ref_value="0"/>
-            <setting_dropdown_row name="row_bed_level"
+            <setting_dropdown_row name="row_bed_check_level"
                                   label="Bed check sensitivity" icon="train_flatbed"
                                   description="High flags objects on the bed sooner" options="High&#10;Low"
                                   options_tag="High&#10;Low" bind_selected="detection_bed_level"

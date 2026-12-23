@@ -163,7 +163,7 @@ static helix::Subject g_wizard_active_subject;
 // Safety & Alerts binds DetectionManager's subjects and bed-check toggle. The firmware cut
 // has no detection (detection_manager.cpp is excluded), so every gate reads 0 and the
 // detection and bed-check rows stay hidden; the toggle's callback is inert.
-static helix::Subject g_detection_subjects[5];
+static helix::Subject g_detection_subjects[9];
 static helix::Subject g_platform_tier_subject;
 // The navbar's update dot binds upgrade_settings_badge (UpgradeBanner on Linux). The firmware
 // updates over its own OTA path and has no UpgradeNudge, so the dot stays hidden.
@@ -232,6 +232,11 @@ void app_globals_init_subjects() {
     lv_xml_register_subject(nullptr, "detection_bed_check_available", &g_detection_subjects[2]);
     lv_xml_register_subject(nullptr, "detection_bed_check_enabled", &g_detection_subjects[3]);
     lv_xml_register_subject(nullptr, "detection_bed_check_switchable", &g_detection_subjects[4]);
+    lv_xml_register_subject(nullptr, "detection_spaghetti_level_available",
+                            &g_detection_subjects[5]);
+    lv_xml_register_subject(nullptr, "detection_spaghetti_level", &g_detection_subjects[6]);
+    lv_xml_register_subject(nullptr, "detection_bed_level_available", &g_detection_subjects[7]);
+    lv_xml_register_subject(nullptr, "detection_bed_level", &g_detection_subjects[8]);
     helix::ui::modal_init_subjects();
     g_subjects_initialized = true;
     StaticSubjectRegistry::instance().register_deinit("AppGlobals", app_globals_deinit_subjects);
