@@ -68,6 +68,12 @@ struct PrinterDetectionResult {
     /// separated; empty when nothing was identified.
     std::vector<std::string> contenders;
 
+    /// The best few machines, winner first, one name per machine, when the
+    /// winner scored below PrinterDetector::kAutosaveMinConfidence and the
+    /// result is not ambiguous. A guess that weak is offered as a choice, not
+    /// preselected. Empty when the winner clears the bar or nothing scored.
+    std::vector<std::string> shortlist;
+
     /**
      * @brief Check if detection succeeded
      * @return true if confidence > 0, false otherwise
@@ -706,6 +712,9 @@ class PrinterDetector {
     /// Minimum winning confidence before detection may persist a printer type.
     /// Mirrors HELIX_DETECT_MIN_CONFIDENCE in scripts/lib/installer/printer_seed.sh.
     static constexpr int kAutosaveMinConfidence = 85;
+
+    /// Machines a result below the autosave bar lists for the user to pick from.
+    static constexpr size_t kShortlistSize = 3;
 
     /// Minimum detection confidence before the saved-vs-detected type warning
     /// may be offered. Telling a user the type they chose is wrong is a

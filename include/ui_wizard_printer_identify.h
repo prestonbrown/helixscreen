@@ -239,10 +239,11 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
  * @brief Printer auto-detection hint (confidence + reasoning)
  */
 struct PrinterDetectionHint {
-    int type_index;                       // Index into PrinterDetector list
-    int confidence;                       // 0-100 (>=70 = auto-select, <70 = suggest)
-    std::string type_name;                // Detected printer type name
-    bool ambiguous = false;               // The detector could not separate its candidates
+    int type_index;         // Index into PrinterDetector list
+    int confidence;         // 0-100 (>= PrinterDetector::kAutosaveMinConfidence = auto-select)
+    std::string type_name;  // Detected printer type name
+    bool ambiguous = false; // The detector could not separate its candidates
+    bool weak = false;      // Scored below the autosave bar: offered, not selected
     std::vector<int> candidate_indices{}; // Those candidates' list indices, winner first
 };
 

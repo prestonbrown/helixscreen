@@ -355,7 +355,7 @@ The bundled `assets/config/printer_database.json` is schema-checked by the `[pri
 | `build_volume_exclude` | Exclude the entry when every axis the window names is known and inside it |
 | `macro_match` | Match G-code macro names |
 
-Detection scores are combined across multiple heuristics. A confidence of >= 70 is considered high-confidence.
+Detection scores are combined across multiple heuristics. A confidence of >= 85 (`PrinterDetector::kAutosaveMinConfidence`) is saved and preselected; a weaker winner comes with a `shortlist` of its best few machines, which the wizard offers with nothing selected.
 
 ### Image Lookup
 

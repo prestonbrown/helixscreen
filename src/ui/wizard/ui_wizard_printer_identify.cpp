@@ -126,11 +126,19 @@ static PrinterDetectionHint detect_printer_type(const std::string& kinematics,
     PrinterDetectionHint hint{PrinterDetector::find_list_index(result.type_name, kinematics),
                               result.confidence, result.type_name};
 
-    // A tie is the detector's verdict, not a detection: carry the printers it
-    // could not separate so the step offers them instead of its winner.
+    // A tie is the detector's verdict, not a detection, and so is a guess below
+    // the autosave bar: carry the printers it could not separate, or its best
+    // few, so the step offers them instead of its winner.
+    const std::vector<std::string>* offered = nullptr;
     if (result.ambiguous() && settled.empty()) {
-        hint.ambiguous = true;
-        for (const auto& name : result.contenders) {
+        offered = &result.contenders;
+    } else if (!result.shortlist.empty() && settled.empty()) {
+        offered = &result.shortlist;
+        hint.weak = true;
+    }
+    if (offered != nullptr) {
+        hint.ambiguous = !hint.weak;
+        for (const auto& name : *offered) {
             const int index = PrinterDetector::find_list_index(name, kinematics);
             if (index != unknown_index &&
                 std::find(hint.candidate_indices.begin(), hint.candidate_indices.end(), index) ==
@@ -266,18 +274,19 @@ void WizardPrinterIdentifyStep::init_subjects() {
         default_type = kNoSelection;
         spdlog::info("[{}] Auto-detection tied {} printers in the list; asking the user",
                      get_name(), candidate_indices_.size());
-    } else if (hint.confidence >= 70) {
-        // High-confidence detection overrides saved type
+    } else if (hint.weak) {
+        // Below the autosave bar a guess is a question: offer the best few and
+        // select nothing, unless the config already names a type.
+        spdlog::info("[{}] Auto-detection suggestion: {} (confidence: {}%), offering {} printers",
+                     get_name(), hint.type_name, hint.confidence, candidate_indices_.size());
+        if (saved_type.empty()) {
+            default_type = kNoSelection;
+        }
+    } else if (hint.confidence > 0) {
+        // Detection cleared the autosave bar: it overrides the saved type.
         default_type = hint.type_index;
         spdlog::info("[{}] Auto-detection: {} (confidence: {}%)", get_name(), hint.type_name,
                      hint.confidence);
-    } else if (hint.confidence > 0) {
-        spdlog::info("[{}] Auto-detection suggestion: {} (confidence: {}%)", get_name(),
-                     hint.type_name, hint.confidence);
-        // Low confidence: keep saved type if available, otherwise use suggestion
-        if (saved_type.empty()) {
-            default_type = hint.type_index;
-        }
     } else {
         spdlog::debug("[{}] Auto-detection: no match", get_name());
     }
@@ -293,15 +302,13 @@ void WizardPrinterIdentifyStep::init_subjects() {
     UI_MANAGED_SUBJECT_INT(match_count_, 1, "wizard_printer_match_count", subjects_);
 
     const char* status_msg;
-    if (hint.ambiguous) {
+    if (hint.ambiguous || (hint.weak && saved_type.empty())) {
         status_msg = lv_tr("Several printers match - choose yours");
-    } else if (hint.confidence >= 70) {
+    } else if (hint.weak) {
+        status_msg = "Loaded from configuration";
+    } else if (hint.confidence > 0) {
         snprintf(printer_detection_status_buffer_, sizeof(printer_detection_status_buffer_), "%s",
                  hint.type_name.c_str());
-        status_msg = printer_detection_status_buffer_;
-    } else if (hint.confidence > 0) {
-        snprintf(printer_detection_status_buffer_, sizeof(printer_detection_status_buffer_),
-                 "%s (low confidence)", hint.type_name.c_str());
         status_msg = printer_detection_status_buffer_;
     } else if (!saved_type.empty()) {
         status_msg = "Loaded from configuration";

@@ -1207,6 +1207,23 @@ PrinterDetectionResult PrinterDetector::detect(const PrinterHardwareData& hardwa
                 }
             }
         }
+
+        if (best_match.confidence < kAutosaveMinConfidence && !best_match.ambiguous()) {
+            std::vector<const ScoredCandidate*> listed;
+            for (const auto& candidate : candidates) {
+                const bool same_machine =
+                    std::any_of(listed.begin(), listed.end(), [&](const ScoredCandidate* c) {
+                        return candidate.same_outcome_as(*c);
+                    });
+                if (!same_machine) {
+                    listed.push_back(&candidate);
+                    best_match.shortlist.push_back(candidate.result.type_name);
+                    if (listed.size() == kShortlistSize) {
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     if (best_match.confidence > 0) {
