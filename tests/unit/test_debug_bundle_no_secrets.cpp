@@ -368,6 +368,10 @@ TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacte
               "[power plug]\n"
               "type = homeassistant\n"
               "token: eyJ0eXAiOiJKV1QiLCJhbGciOi\n"
+              "[power lamp]\n"
+              "type = hue\n"
+              "user = hUe61c2abcdefghijklmnopqrstuvwxyz01234567\n"
+              "{'lanCode': '4c61c2a3', 'userPass': 'ff61c2web', 'flashCloudAccount': 'o-61c2'}\n"
               "[webcam cam1]\n"
               "stream_url = http://cam:CamPass9@192.168.1.41/stream\n"
               "[notifier print_done]\n"
@@ -400,8 +404,9 @@ TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacte
     const std::string log = bundle["moonraker_log"].get<std::string>();
     INFO(log);
     for (const char* secret :
-         {"Hunter2-mqtt", "eyJ0eXAiOiJKV1QiLCJhbGciOi", "CamPass9", "Q8F2K1ZP7XWM",
-          "6b1d3c9fa0e24e57", "eyJhbGciOiJSUzI1Nb", "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw",
+         {"hUe61c2abc", "4c61c2a3", "ff61c2web", "o-61c2", "Hunter2-mqtt",
+          "eyJ0eXAiOiJKV1QiLCJhbGciOi", "CamPass9", "Q8F2K1ZP7XWM", "6b1d3c9fa0e24e57",
+          "eyJhbGciOiJSUzI1Nb", "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw",
           "JHMHI8qBe7bk2ZwO5U711o3dV_js", "MailPass7", "ownername",
           "uQiRzpo4DXghDmr9QzzfQu27cmVRsG", "azGDORePK8gMaC0QOYAMyEEuzJnyUi"}) {
         INFO("secret: " << secret);
@@ -488,6 +493,7 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
         {"webConsole", {{"userID", "admin"}, {"userPass", web_password}}},
         {"general", {{"lanCode", lan_code}, {"bypass", true}}},
         {"flashcloud", {{"flashCloudAccount", cloud_login}}},
+        {"AppUserInfo", {{"UserName", cloud_login}}},
     };
     {
         std::ofstream out(guard.dir / "settings.json");
