@@ -163,44 +163,6 @@ class IdleRunoutEdgeFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(IdleRunoutEdgeFixture, "Filament pulled out while idle stays quiet (1497)",
-                 "[print_status_widget][runout][1497]") {
-    struct Row {
-        const char* name;
-        bool loaded_before; ///< the sensor read filament before the card was built
-        bool restart;       ///< Klipper restarted and discovery ran again, still loaded
-        bool loaded_after;  ///< a loaded reading arrives after the card is built
-        int pulls;
-    };
-    // Built before the first reading: that reading leaves any_runout at the 0 it already
-    // held, so the widget hears nothing until the filament comes out.
-    const Row row = GENERATE(Row{"loaded on arrival", true, false, false, 1},
-                             Row{"card built before the first reading", false, false, true, 1},
-                             Row{"after a Klipper restart", true, true, true, 1},
-                             Row{"reloaded and pulled again", true, false, false, 3});
-    CAPTURE(row.name);
-    if (row.loaded_before) {
-        set_filament(true);
-    }
-    if (row.restart) {
-        rediscover();
-    }
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-    REQUIRE_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-    if (row.loaded_after) {
-        set_filament(true);
-    }
-
-    for (int cycle = 0; cycle < row.pulls; ++cycle) {
-        set_filament(false);
-        REQUIRE(FilamentSensorManager::instance().has_real_runout());
-        CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-        set_filament(true);
-    }
-}
-
 // The filament left while nobody at this UI could see it go, so the empty sensor is news.
 TEST_CASE_METHOD(IdleRunoutEdgeFixture, "An empty sensor found on arrival offers Load",
                  "[print_status_widget][runout][1497]") {

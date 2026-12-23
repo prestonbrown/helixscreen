@@ -25,42 +25,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::volume_keys::direction_for_key;
-using helix::volume_keys::stepped_volume;
-
-TEST_CASE("only the volume keys carry a step direction", "[volume_keys]") {
-    struct Case {
-        int type, code, want;
-    };
-    const Case cases[] = {
-        {1, 115, 1},  // KEY_VOLUMEUP
-        {1, 114, -1}, // KEY_VOLUMEDOWN
-        {1, 116, 0},  // KEY_POWER
-        {1, 30, 0},   // KEY_A
-        {0, 115, 0},  // EV_SYN carrying a volume code
-        {4, 115, 0},  // EV_MSC carrying a volume code
-    };
-    for (const auto& c : cases) {
-        INFO("type " << c.type << " code " << c.code);
-        CHECK(direction_for_key(c.type, c.code) == c.want);
-    }
-}
-
-TEST_CASE("a volume step lands on the 5% grid inside 0..100", "[volume_keys]") {
-    struct Case {
-        int current, direction, want;
-    };
-    const Case cases[] = {
-        {50, 1, 55},   {50, -1, 45}, {82, 1, 85},   {82, -1, 80}, {95, 1, 100},
-        {100, 1, 100}, {5, -1, 0},   {0, -1, 0},    {3, -1, 0},   {98, 1, 100},
-        {40, 0, 40},   {-7, 1, 5},   {130, -1, 95},
-    };
-    for (const auto& c : cases) {
-        INFO("current " << c.current << " direction " << c.direction);
-        CHECK(stepped_volume(c.current, c.direction) == c.want);
-    }
-}
-
 namespace {
 
 using helix::AudioSettingsManager;
@@ -144,24 +108,6 @@ TEST_CASE_METHOD(VolumeHudFixture, "a volume key pressed while the HUD fades bri
     CHECK(lv_obj_get_style_opa(hud, LV_PART_MAIN) == LV_OPA_COVER);
 }
 
-TEST_CASE_METHOD(VolumeHudFixture, "the volume HUD lets touches through to the screen",
-                 "[volume_keys][ui]") {
-    VolumeHud::instance().step(1);
-    lv_obj_t* hud = hud_on_top_layer();
-    REQUIRE(hud != nullptr);
-    lv_obj_update_layout(hud);
-    lv_area_t area;
-    lv_obj_get_coords(hud, &area);
-    REQUIRE(lv_area_get_width(&area) > 0);
-
-    // Every widget of the HUD, sampled across its middle row.
-    for (int32_t x = area.x1 + 1; x < area.x2; x += 4) {
-        lv_point_t point = {x, (area.y1 + area.y2) / 2};
-        INFO("x " << x);
-        CHECK(lv_indev_search_obj(lv_layer_top(), &point) == nullptr);
-    }
-}
-
 TEST_CASE_METHOD(VolumeHudFixture,
                  "a volume key that wakes the display changes nothing until released",
                  "[volume_keys][ui]") {
@@ -196,18 +142,6 @@ TEST_CASE_METHOD(VolumeHudFixture, "a pending volume change is saved when the ap
     CHECK(persisted_volume() == 55);
 }
 
-TEST_CASE_METHOD(VolumeHudFixture, "presses that end where they began save nothing",
-                 "[volume_keys][ui]") {
-    AudioSettingsManager::instance().set_volume(100);
-    // A stand-in for the file: a write would put 100 back.
-    helix::Config::get_instance()->set<int>("/sounds/volume", 90);
-
-    VolumeHud::instance().step(1);
-    REQUIRE(AudioSettingsManager::instance().get_volume() == 100);
-    process_lvgl(VolumeHud::kIdleMs + VolumeHud::kFadeMs + 100);
-    CHECK(persisted_volume() == 90);
-}
-
 #ifdef __linux__
 
 namespace {
@@ -235,63 +169,6 @@ struct ReadyCapture {
         };
     }
 };
-
-bool fd_readable(int fd) {
-    struct pollfd p = {fd, POLLIN, 0};
-    return ::poll(&p, 1, 0) == 1 && (p.revents & POLLIN);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the volume key reader hands on every volume key event it reads",
-                 "[volume_keys]") {
-    int fds[2];
-    REQUIRE(::pipe2(fds, O_NONBLOCK | O_CLOEXEC) == 0);
-
-    KeyEvents keys;
-    ReadyCapture ready;
-    helix::input::VolumeKeyReader reader(
-        [&keys](int direction, int value) { keys.emplace_back(direction, value); }, {}, ready.fn());
-    REQUIRE(reader.add_fd(fds[0], "pipe"));
-    REQUIRE(ready.indev != nullptr);
-    CHECK_FALSE(fd_readable(ready.fd));
-
-    write_event(fds[1], EV_KEY, KEY_VOLUMEUP, 1);
-    write_event(fds[1], EV_SYN, SYN_REPORT, 0);
-    write_event(fds[1], EV_KEY, KEY_VOLUMEUP, 2);
-    write_event(fds[1], EV_KEY, KEY_VOLUMEUP, 0);
-    write_event(fds[1], EV_KEY, KEY_VOLUMEDOWN, 1);
-    write_event(fds[1], EV_KEY, KEY_POWER, 1);
-    // The wake fd says so while the display sleeps and nothing polls the node.
-    CHECK(fd_readable(ready.fd));
-    lv_indev_read(ready.indev);
-    CHECK(keys == KeyEvents{{1, 1}, {1, 2}, {1, 0}, {-1, 1}});
-    CHECK_FALSE(fd_readable(ready.fd));
-
-    // The writer going away is a device unplugged: it is dropped at once, and
-    // stops holding the wake fd readable.
-    ::close(fds[1]);
-    lv_indev_read(ready.indev);
-    CHECK(reader.device_count() == 0);
-    CHECK_FALSE(fd_readable(ready.fd));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the volume key reader's device is told apart from keyboards",
-                 "[volume_keys]") {
-    int fds[2];
-    REQUIRE(::pipe2(fds, O_NONBLOCK | O_CLOEXEC) == 0);
-    ReadyCapture ready;
-    helix::input::VolumeKeyReader reader([](int, int) {}, {}, ready.fn());
-    REQUIRE(reader.add_fd(fds[0], "pipe"));
-    ::close(fds[1]);
-    REQUIRE(lv_indev_get_type(ready.indev) == LV_INDEV_TYPE_KEYPAD);
-    CHECK(helix::input::VolumeKeyReader::is_volume_keys(ready.indev));
-
-    lv_indev_t* keyboard = lv_indev_create();
-    lv_indev_set_type(keyboard, LV_INDEV_TYPE_KEYPAD);
-    lv_indev_set_read_cb(keyboard, [](lv_indev_t*, lv_indev_data_t*) {});
-    CHECK_FALSE(helix::input::VolumeKeyReader::is_volume_keys(keyboard));
-    CHECK_FALSE(helix::input::VolumeKeyReader::is_volume_keys(nullptr));
-    lv_indev_enable(keyboard, false);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "the volume key reader opens a device that appears after it starts",

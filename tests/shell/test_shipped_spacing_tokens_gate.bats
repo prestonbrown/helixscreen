@@ -1,25 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for the shipped-spacing-tokens rule of scripts/check_xml_rules.py,
 # the gate on spacing tokens that shipping code reads and a release does not carry.
-#
-# theme_manager_get_spacing("foo") resolves a const registered from the
-# foo_small/foo_medium/foo_large triplet found in the top level of ui_xml/. When
-# the const is absent lv_xml_get_const_silent() returns nullptr, get_spacing
-# returns 0, and the caller takes its hardcoded fallback with no warning on
-# either side.
-#
-# release-copy-xml-config (mk/cross.mk) stages ui_xml/ and then deletes the
-# DEV_PANEL_XML files, so a token declared only in a dev-only panel is present
-# in the development tree and absent on every device. The failure is invisible
-# in development, and invisible on the tier whose value happens to equal the
-# fallback.
-#
-# The silent half matters as much as the loud one: border_radius and
-# button_height come from C++ tables per breakpoint and have no XML declaration
-# at all. A gate that demanded XML for those would fire on every release and get
-# switched off.
 
 load helpers
 
@@ -47,8 +29,6 @@ run_gate() {
         --cross-mk "$FIXTURE/mk/cross.mk"
 }
 
-# the shape that ships broken
-
 @test "flags a triplet declared only in a dev-only panel" {
     xml step_test_panel '<component>
   <consts>
@@ -71,6 +51,3 @@ run_gate() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"DEV_PANEL_XML"* ]]
 }
-
-# idioms that must stay silent
-

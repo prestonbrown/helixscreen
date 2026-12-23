@@ -15,6 +15,7 @@
 #include "core/update_queue.h"
 #include "input_settings_manager.h"
 #include "input_settings_test_helpers.h"
+#include "keypad_input.h"
 #include "settings_manager.h"
 
 #include <array>
@@ -194,44 +195,6 @@ TEST_CASE_METHOD(KeypadLayoutFixture, "typing on the pad signs, range-checks and
     CHECK_FALSE(ui_keypad_is_visible());
 }
 
-TEST_CASE_METHOD(KeypadLayoutFixture,
-                 "the sign and reset keys show only on fields that can use them",
-                 "[keypad][keypad_layout]") {
-    struct Row {
-        const char* name;
-        bool decimal, negative;
-        float min, max;
-        std::optional<float> fallback;
-        bool sign_key, reset_key;
-        const char* types; ///< display after "4" then reset; nullptr: not pressed
-    };
-    const Row rows[] = {
-        {"plain", true, false, 0, 300, std::nullopt, false, false, nullptr},
-        {"negatives allowed", true, true, -5, 300, std::nullopt, true, false, nullptr},
-        {"integer default", false, false, 1, 500, 25.0f, false, true, "25"},
-        {"fractional default", true, false, 0, 10, 0.85f, false, true, "0.85"},
-        {"default outside the range", false, false, 1, 10, 25.0f, false, false, nullptr},
-        {"default the keys cannot type", false, false, 1, 500, 2.5f, false, true, "4"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        lv_obj_t* keypad = show(row.decimal, row.negative, row.min, row.max, nullptr, row.fallback);
-        CHECK(shown(keypad, "btn_sign") == row.sign_key);
-        CHECK(shown(keypad, "btn_default") == row.reset_key);
-        if (row.types) {
-            press(keypad, "btn_4");
-            press(keypad, "btn_default");
-            CHECK(display() == row.types);
-        }
-        ui_keypad_hide();
-        helix::ui::UpdateQueue::instance().drain();
-    }
-    lv_obj_t* keypad = show(false, false, 1, 500, nullptr, 25.0f);
-    press(keypad, "btn_default");
-    press(keypad, "btn_set");
-    CHECK(confirmed_ == 25.0f);
-}
-
 TEST_CASE_METHOD(KeypadLayoutFixture, "A preset button sets its value and confirms it",
                  "[keypad][keypad_layout]") {
     ui_keypad_config_t config = {};
@@ -261,4 +224,59 @@ TEST_CASE_METHOD(KeypadLayoutFixture, "A preset button sets its value and confir
     // A field with no presets shows no row.
     lv_obj_t* plain = show(false);
     CHECK_FALSE(shown(plain, "keypad_presets"));
+}
+
+using helix::ui::KeypadInput;
+
+namespace {
+
+/// Presses each key of @p keys ('.' dot, '-' sign, '<' backspace, anything else a digit counted
+/// from '0') and returns the keys that were refused.
+std::string press(KeypadInput& kp, const char* keys) {
+    std::string refused;
+    for (const char* k = keys; *k; ++k) {
+        const bool ok = *k == '.'   ? kp.append_dot()
+                        : *k == '-' ? kp.toggle_sign()
+                        : *k == '<' ? kp.backspace()
+                                    : kp.append_digit(*k - '0');
+        if (!ok)
+            refused += *k;
+    }
+    return refused;
+}
+
+} // namespace
+
+TEST_CASE("KeypadInput refuses a sign the buffer cannot hold", "[keypad]") {
+    KeypadInput kp;
+    kp.allow_sign = true;
+    kp.max_int_digits = static_cast<int>(KeypadInput::BUF_SIZE) - 1;
+    for (size_t i = 0; i < KeypadInput::BUF_SIZE - 1; ++i)
+        REQUIRE(kp.append_digit(9));
+    CHECK_FALSE(kp.toggle_sign());
+    CHECK(kp.buf[0] == '9');
+}
+
+TEST_CASE("KeypadInput Ipv4 mode types a dotted quad", "[keypad][ipv4]") {
+    struct Row {
+        const char* keys;
+        const char* refused;
+        const char* text;
+    };
+    // Every row allows the sign, which an address still refuses.
+    const Row rows[] = {
+        {"192.168.1.50.-", ".-", "192.168.1.50"}, // a fourth point
+        {"0011", "1", "001"},                     // three digits an octet
+        {".10..", "..", "10."},                   // a point needs an octet before it
+        {"2565.260", "60", "255.26"},             // an octet stops at 255
+        {"10.0.<<<00", "0", "100"},               // backspace resumes the octet before the point
+    };
+    for (const Row& row : rows) {
+        INFO(row.keys);
+        KeypadInput kp;
+        kp.mode = KeypadInput::Mode::Ipv4;
+        kp.allow_sign = true;
+        CHECK(press(kp, row.keys) == row.refused);
+        CHECK(std::string(kp.text()) == row.text);
+    }
 }

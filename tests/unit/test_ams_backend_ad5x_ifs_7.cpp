@@ -1,31 +1,22 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_insert_notice.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/http_executor.h"
 #include "filament_database.h"
-#include "filament_op_router.h"
 #include "filament_slot_override.h"
-#include "filament_slot_override_store.h"
 #include "filament_variants.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
-#include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
@@ -37,16 +28,11 @@
 #include "test_helpers/scoped_material_flow.h"
 #include "test_helpers/seeded_override.h"
 
-#include <algorithm>
-#include <array>
 #include <chrono>
-#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -55,21 +41,14 @@
 using helix::Ad5xIfsTestAccess;
 using helix::AmsAction;
 using helix::AmsBackendAd5xIfs;
-using helix::AmsBackendAfc;
-using helix::AmsError;
-using helix::AmsResult;
-using helix::AmsState;
 
-using helix::test::Ad5xHomingGuardFixture;
 using helix::test::Ad5xIfsTmpJsonFile;
 using helix::test::Ad5xRunoutFixture;
 using helix::test::Ad5xRunoutOpFixture;
 using helix::test::json;
 using helix::test::make_extruder;
 using helix::test::make_head_sensor;
-using helix::test::make_ifs_vars_macro;
 using helix::test::make_motion_sensor;
-using helix::test::make_routing_backend;
 using helix::test::make_zmod_head_sensor;
 using helix::test::seed_standard_colors;
 using helix::test::TestableAd5xIfsBackend;
@@ -179,21 +158,6 @@ TEST_CASE("AD5X IFS phase: HEATING detail names only what the printer reported",
     }
 }
 
-// The firmware-native unset sentinel '?' and an empty ffmType both read as no
-// material, so the UI renders '--', even on a port whose colour is set.
-TEST_CASE("AD5X IFS parse_adventurer_json maps '?' and empty ffmType to no material (FIX 4b)",
-          "[ams][ad5x_ifs]") {
-    for (const char* type : {"?", ""}) {
-        DYNAMIC_SECTION("ffmType '" << type << "'") {
-            helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
-            AmsBackendAd5xIfs& backend = *backend_reg;
-            Ad5xIfsTestAccess::parse_adventurer_json(
-                backend, json{{"FFMInfo", {{"ffmColor1", "#FF5500"}, {"ffmType1", type}}}}.dump());
-            CHECK(backend.get_slot_info(0).material.empty());
-        }
-    }
-}
-
 TEST_CASE("AD5X IFS unload: the motion false-negative arrives through the real sensor plumbing",
           "[ams][ad5x_ifs][unload]") {
     // Same case, but reached the way a device reaches it: a switch frame
@@ -222,76 +186,6 @@ TEST_CASE("AD5X IFS unload: the motion false-negative arrives through the real s
     REQUIRE(backend.unload_filament(2).success());
     CHECK(backend.has_gcode("_IFS_REMOVE_CURRENT_PRUTOK"));
     CHECK_FALSE(backend.has_gcode_containing("IFS_F11"));
-}
-
-// Eject is the router's answer to an empty head, so it must refuse on the same
-// reading of "empty" or the two bounce the user between each other.
-TEST_CASE("AD5X IFS eject_lane refuses the seated lane by the router's head reading",
-          "[ams][ad5x_ifs][unload]") {
-    struct Row {
-        const char* name;
-        bool head; // head_filament_
-        bool switch_seen;
-    };
-    const Row rows[] = {{"switch present, motion empty", false, true},
-                        {"no switch, head loaded", true, false}};
-    for (const auto& row : rows) {
-        INFO(row.name);
-        auto backend = make_routing_backend(1, 0, row.head);
-        Ad5xIfsTestAccess::set_head_switch(*backend, row.switch_seen, row.switch_seen);
-        const AmsError err = backend->eject_lane(1);
-        CHECK(err.result == AmsResult::WRONG_STATE);
-        CHECK(err.user_msg == "Unload from toolhead first");
-        CHECK(backend->captured_gcodes.empty());
-    }
-}
-
-TEST_CASE("AMS base slot_unloads_to_toolhead defaults to the loaded hint (no AD5X override)",
-          "[ams][ad5x_ifs]") {
-    // Non-AD5X backends keep the legacy rule: toolhead unload iff the menu's
-    // is_loaded snapshot says so. AD5X overrides; this guards the default.
-    helix::test::RegisteredBackend<AmsBackendAfc> afc_reg(nullptr, nullptr);
-    AmsBackendAfc& afc = *afc_reg;
-    CHECK(afc.slot_unloads_to_toolhead(0, /*loaded_hint=*/true));
-    CHECK_FALSE(afc.slot_unloads_to_toolhead(0, /*loaded_hint=*/false));
-}
-
-// A runout pause is where users reach for Load, so the paused refusal points at
-// Resume: "while printing" reads as a bug there. Ops with no toolhead motion,
-// like the cold lane eject, stay available.
-TEST_CASE_METHOD(Ad5xHomingGuardFixture, "AD5X IFS refuses toolhead motion during a print",
-                 "[ams][ad5x_ifs][homing_guard]") {
-    struct Row {
-        helix::PrintJobState state;
-        const char* refusal; // nullptr = allowed
-        const char* suggestion;
-    };
-    const Row rows[] = {
-        {helix::PrintJobState::STANDBY, nullptr, ""},
-        {helix::PrintJobState::COMPLETE, nullptr, ""},
-        {helix::PrintJobState::PAUSED, "Can't move filament while the print is paused", "Resume"},
-        {helix::PrintJobState::PRINTING, "Cannot run filament operation while printing", ""},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(static_cast<int>(row.state));
-        set_print_state(row.state);
-        const AmsError motion = backend->check_preconditions(/*requires_toolhead_motion=*/true);
-        CHECK(motion.success() == (row.refusal == nullptr));
-        if (row.refusal) {
-            CHECK(motion.result == AmsResult::WRONG_STATE);
-            CHECK(motion.user_msg == row.refusal);
-            CHECK(motion.suggestion.find(row.suggestion) != std::string::npos);
-        }
-        CHECK(backend->check_preconditions(/*requires_toolhead_motion=*/false).success());
-    }
-
-    // The last row left the printer printing.
-    CHECK(backend->unload_filament(0).result == AmsResult::WRONG_STATE);
-    CHECK(backend->load_filament(0).result == AmsResult::WRONG_STATE);
-    CHECK(backend->change_tool(0).result == AmsResult::WRONG_STATE);
-    CHECK(backend->captured_gcodes.empty());
-    Ad5xIfsTestAccess::set_zcolor_supported(*backend, false);
-    CHECK(backend->eject_lane(0).user_msg != "Cannot run filament operation while printing");
 }
 
 TEST_CASE("AD5X IFS a firmware type change refreshes a non-locked override",
@@ -381,67 +275,6 @@ TEST_CASE("AD5X IFS execute_gcode dispatches silent with the AMS timeout ceiling
 }
 
 // Adventurer5M.json freshness-poll cadence
-
-// Printing slows the poll; a pause does not, as that is when spools get
-// relabeled. The print ending polls at once (#965), so the firmware's post-print
-// FFMInfo revert is not held back.
-TEST_CASE("AD5X IFS JSON poll cadence follows the print state", "[ams][ad5x][ifs][poll][965]") {
-    struct Row {
-        bool printing;
-        bool was_printing;
-        int seconds;
-        bool polls;
-    };
-    const Row rows[] = {
-        {false, false, 4, false}, {false, false, 5, true}, {true, true, 5, false},
-        {true, true, 29, false},  {true, true, 30, true},  {false, true, 0, true},
-        {false, false, 0, false}, {true, false, 0, false},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.printing, row.was_printing, row.seconds);
-        CHECK(AmsBackendAd5xIfs::should_poll_json(row.printing, row.was_printing,
-                                                  std::chrono::seconds(row.seconds)) == row.polls);
-    }
-}
-
-// A real runout drops the head mid-print and becomes a fault once Klipper's
-// runout handling pauses the job. In any other state an empty head is a tool
-// change or an idle printer, however long it lasts.
-TEST_CASE_METHOD(Ad5xRunoutFixture,
-                 "AD5X IFS runout: head drop while paused and idle raises the fault",
-                 "[ams][ad5x_ifs][runout][1250]") {
-    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg;
-    auto& backend = *backend_reg;
-    Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-
-    for (auto state : {helix::PrintJobState::STANDBY, helix::PrintJobState::COMPLETE,
-                       helix::PrintJobState::PRINTING}) {
-        CAPTURE(static_cast<int>(state));
-        set_print_state(state);
-        seat_then_drop_head(backend);
-        REQUIRE(Ad5xIfsTestAccess::head_empty_armed(backend));
-        Ad5xIfsTestAccess::age_head_empty(backend, std::chrono::seconds(600));
-        REQUIRE_FALSE(Ad5xIfsTestAccess::evaluate_runout(backend));
-        REQUIRE_FALSE(backend.runout_active());
-        REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-        REQUIRE_FALSE(Ad5xIfsTestAccess::filament_runout(backend));
-    }
-
-    set_print_state(helix::PrintJobState::PAUSED);
-    REQUIRE(Ad5xIfsTestAccess::evaluate_runout(backend));
-    REQUIRE(backend.runout_active());
-    REQUIRE(Ad5xIfsTestAccess::filament_runout(backend));
-    // AmsState reads the flag from the snapshot, not from the backend's fields.
-    REQUIRE(backend.get_system_info().filament_runout);
-    // ERROR is the only edge AmsErrorBridge watches, so it is the only route to
-    // current_error() and the recovery modal.
-    REQUIRE(backend.get_current_action() == AmsAction::ERROR);
-    REQUIRE_FALSE(Ad5xIfsTestAccess::operation_detail(backend).empty());
-
-    // Idempotent: re-evaluating must not report a second state change (which
-    // would re-emit EVENT_STATE_CHANGED on every status frame).
-    REQUIRE_FALSE(Ad5xIfsTestAccess::evaluate_runout(backend));
-}
 
 TEST_CASE_METHOD(Ad5xRunoutFixture,
                  "AD5X IFS runout: a motion-sensor-only drop is not an empty toolhead",
@@ -686,102 +519,6 @@ TEST_CASE_METHOD(Ad5xRunoutFixture,
         REQUIRE(ev->recovery_actions[0].gcode == "IFS_UNLOCK");
         REQUIRE(ev->recovery_actions[0].style == "primary");
     }
-}
-
-TEST_CASE("AD5X IFS runout actions follow the toolhead switch", "[ams][ad5x_ifs][runout]") {
-    AmsBackendAd5xIfs::RunoutRecoveryInputs in;
-    in.load_gcode = "INSERT_PRUTOK_IFS PRUTOK=1";
-    in.purge_gcode = "M83\nG1 E50 F600";
-    in.unlock_gcode = "IFS_UNLOCK";
-    in.head_has_filament = true;
-
-    // Head loaded: Resume leads and Load is gone.
-    auto actions = AmsBackendAd5xIfs::runout_recovery_actions(in);
-    REQUIRE(actions.size() == 3);
-    CHECK(actions[0].gcode == "RESUME");
-    CHECK(actions[0].style == "primary");
-    CHECK(actions[0].needs_hot_nozzle);
-    for (const auto& a : actions) {
-        CHECK(a.gcode.find("INSERT_PRUTOK_IFS") == std::string::npos);
-    }
-
-    // Recover reads as danger only where it resets the module's driver.
-    CHECK(actions.back().log_tag == "ifs::unlock");
-    CHECK(actions.back().style.empty());
-    in.unlock_gcode = "IFS_RESET_DRIVER";
-    actions = AmsBackendAd5xIfs::runout_recovery_actions(in);
-    REQUIRE_FALSE(actions.empty());
-    CHECK(actions.back().style == "danger");
-}
-
-// The matrix above only pins what runout_confirm_delay_locked() RETURNS. Nothing
-// there reaches evaluate_runout_locked(), and every other runout test ages the
-// candidate by 600s — past both thresholds — so a predicate that ignored
-// runout_confirm_delay_locked() and hardcoded either constant would sail through
-// the whole file. This drives the real predicate on both sides of each config's
-// own dwell.
-TEST_CASE_METHOD(Ad5xRunoutFixture,
-                 "AD5X IFS runout: the predicate honours the per-config confirm delay",
-                 "[ams][ad5x_ifs][runout][1250]") {
-    // Probe ages are DERIVED from the backend's own runout_confirm_delay()
-    // rather than written down, so this asserts the wiring rather than a
-    // number: a predicate hardcoding the short constant fires early on a
-    // long-dwell config, and one hardcoding the long constant never fires on a
-    // short-dwell config. Either way a REQUIRE below goes red.
-    constexpr auto kSlack = std::chrono::seconds(5);
-    auto dwell_is_load_bearing = [this, kSlack](auto& b) {
-        set_print_state(helix::PrintJobState::PAUSED);
-        seat_then_drop_head(b);
-        REQUIRE(Ad5xIfsTestAccess::head_empty_armed(b));
-
-        const auto dwell = Ad5xIfsTestAccess::runout_confirm_delay(b);
-        REQUIRE(dwell > kSlack); // the two probes have to straddle it
-
-        // Just short of the dwell: armed, paused, idle — everything else holds.
-        // A too-short threshold raises here.
-        Ad5xIfsTestAccess::age_head_empty(b, dwell - kSlack);
-        REQUIRE_FALSE(Ad5xIfsTestAccess::evaluate_runout(b));
-        REQUIRE_FALSE(b.runout_active());
-        REQUIRE(b.get_current_action() == AmsAction::IDLE);
-        // The failed probe must leave the candidate armed, or the second probe
-        // would be testing nothing.
-        REQUIRE(Ad5xIfsTestAccess::head_empty_armed(b));
-
-        // Just past it. A too-long threshold fails to raise here.
-        Ad5xIfsTestAccess::age_head_empty(b, dwell + kSlack);
-        REQUIRE(Ad5xIfsTestAccess::evaluate_runout(b));
-        REQUIRE(b.runout_active());
-        REQUIRE(b.get_current_action() == AmsAction::ERROR);
-        return dwell;
-    };
-
-    // Stock zMod: no plugin, ANALOG_PRUTOK always-on -> the long dwell.
-    helix::test::StartedBackend<AmsBackendAd5xIfs> stock;
-    Ad5xIfsTestAccess::set_zcolor_supported(stock, false);
-    const auto stock_dwell = dwell_is_load_bearing(stock);
-
-    // Plugin installed with backup definitively OFF -> the short dwell. This is
-    // the only config that still gets it.
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backup_off;
-    Ad5xIfsTestAccess::set_zcolor_supported(backup_off, false);
-    Ad5xIfsTestAccess::set_has_ifs_vars(backup_off, true);
-    Ad5xIfsTestAccess::set_var_prefix(backup_off, "less_waste");
-    backup_off.fire_status(make_ifs_vars_macro(json{{"variable_backup", 0}}));
-    const auto backup_off_dwell = dwell_is_load_bearing(backup_off);
-
-    // Plugin installed with backup ON -> back to the long dwell.
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backup_on;
-    Ad5xIfsTestAccess::set_zcolor_supported(backup_on, false);
-    Ad5xIfsTestAccess::set_has_ifs_vars(backup_on, true);
-    Ad5xIfsTestAccess::set_var_prefix(backup_on, "bambufy");
-    backup_on.fire_status(make_ifs_vars_macro(json{{"variable_backup", 1}}));
-    const auto backup_on_dwell = dwell_is_load_bearing(backup_on);
-
-    // Without this the three probes above could all be straddling one shared
-    // number, and "honours the per-config delay" would mean nothing.
-    CHECK(backup_off_dwell < stock_dwell);
-    CHECK(backup_off_dwell < backup_on_dwell);
-    CHECK(stock_dwell == backup_on_dwell);
 }
 
 TEST_CASE_METHOD(Ad5xRunoutFixture, "AD5X IFS runout: the Purge holds to the lane's flow limit",

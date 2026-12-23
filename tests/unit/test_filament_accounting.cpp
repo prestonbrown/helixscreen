@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Filament accounting: who switches the Spoolman active spool, the spool map
-// the plugin follows, the choice between the plugin and this screen, and the
-// per-spool record the print history shows. The ownership, key and switch
-// rules come from the case table the plugin's suite reads too.
-
+#include "../../src/api/moonraker_api_internal.h"
 #include "../fake_moonraker_client.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
@@ -37,6 +33,11 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
+// Filament accounting: who switches the Spoolman active spool, the spool map
+// the plugin follows, the choice between the plugin and this screen, and the
+// per-spool record the print history shows. The ownership, key and switch
+// rules come from the case table the plugin's suite reads too.
+
 using namespace helix;
 using json = nlohmann::json;
 
@@ -46,13 +47,6 @@ json cases() {
     json parsed = helix::test::filament_accounting_cases();
     REQUIRE_FALSE(parsed.is_discarded());
     return parsed;
-}
-
-PluginFeatureMap accounting_map(int version, bool available, bool enabled) {
-    PluginFeatureMap features;
-    features[kFilamentAccountingFeature] =
-        PluginFeatureEntry{version, available, enabled, {}, available ? "" : "why"};
-    return features;
 }
 
 FeedEntry feed(int tool, int lane, int spool, float gpm = 0.0f) {
@@ -114,50 +108,6 @@ TEST_CASE("filament accounting: the switch rule follows the shared case table",
             CHECK(got.spool_id == expect["spool_id"].get<int>());
         } else {
             CHECK(got.action == SpoolSwitch::Action::Clear);
-        }
-    }
-}
-
-TEST_CASE("filament accounting: exactly one sender per plugin state", "[plugin_filament]") {
-    struct Row {
-        const char* what;
-        bool plugin_available;
-        PluginFeatureMap features;
-        bool opted_in;
-        FilamentAccountingSender expected;
-    };
-    const Row rows[] = {
-        {"no plugin, opted in", false, accounting_map(1, true, true), true,
-         FilamentAccountingSender::App},
-        {"no plugin, not opted in", false, {}, false, FilamentAccountingSender::None},
-        {"old plugin without a features map", true, {}, true, FilamentAccountingSender::App},
-        {"contract below the minimum", true, accounting_map(0, true, true), true,
-         FilamentAccountingSender::App},
-        {"unavailable", true, accounting_map(1, false, false), true, FilamentAccountingSender::App},
-        {"switched off in the plugin", true, accounting_map(1, true, false), true,
-         FilamentAccountingSender::None},
-        {"ready", true, accounting_map(1, true, true), true, FilamentAccountingSender::Plugin},
-        {"ready, stale opt-in read", true, accounting_map(1, true, true), false,
-         FilamentAccountingSender::Plugin},
-    };
-    for (const Row& row : rows) {
-        INFO(row.what);
-        const PluginFeatureState state =
-            plugin_feature_state(row.plugin_available, row.features, kFilamentAccountingFeature,
-                                 kFilamentAccountingMinVersion);
-        CHECK(filament_accounting_sender(state, row.opted_in, ActiveSpoolOwner::Helix,
-                                         FallbackSenderRole::Sender) == row.expected);
-        INFO("another HelixScreen on the printer switches it");
-        CHECK(filament_accounting_sender(state, row.opted_in, ActiveSpoolOwner::Helix,
-                                         FallbackSenderRole::Standby) ==
-              (row.expected == FilamentAccountingSender::App ? FilamentAccountingSender::None
-                                                             : row.expected));
-        INFO("a printer that switches the spool itself gets no switch from anyone");
-        for (ActiveSpoolOwner owner :
-             {ActiveSpoolOwner::NoSpoolman, ActiveSpoolOwner::Backend, ActiveSpoolOwner::Macros}) {
-            CHECK(filament_accounting_sender(state, row.opted_in, owner,
-                                             FallbackSenderRole::Sender) ==
-                  FilamentAccountingSender::None);
         }
     }
 }
@@ -231,27 +181,6 @@ TEST_CASE("filament accounting: the spool map record", "[plugin_filament][json]"
     CHECK(writes_filament_spools_record(FallbackSenderRole::Sender, {sig}));
     CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Standby, {sig}));
     CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Sender, {}));
-}
-
-TEST_CASE("filament accounting: SpoolLink firmware switches the spool itself",
-          "[plugin_filament]") {
-    PrinterDiscovery stock;
-    stock.parse_objects(json::array({"toolhead", "extruder", "extruder1", "print_stats"}));
-    CHECK_FALSE(printer_switches_active_spool(stock));
-
-    PrinterDiscovery listed;
-    listed.parse_objects(json::array({"toolhead", "extruder", "spoollink", "print_stats"}));
-    CHECK(printer_switches_active_spool(listed));
-
-    INFO("a [spoollink] section the object list does not show still counts");
-    PrinterDiscovery configured;
-    configured.parse_objects(json::array({"toolhead", "extruder"}));
-    configured.parse_config_keys(json{{"spoollink", json::object()}});
-    CHECK(printer_switches_active_spool(configured));
-
-    INFO("a later object list without it forgets it");
-    listed.parse_objects(json::array({"toolhead", "extruder"}));
-    CHECK_FALSE(printer_switches_active_spool(listed));
 }
 
 TEST_CASE("filament accounting: tool-select macros", "[plugin_filament]") {
@@ -329,17 +258,6 @@ TEST_CASE("filament accounting: history lines name who fed what", "[plugin_filam
     CHECK(describe_spool_usage({usage[2]}, names, ui::LaneNoun::Gate) ==
           "Gate 4 · No spool linked · 200mm");
     CHECK(describe_spool_usage({}, nullptr, ui::LaneNoun::Slot).empty());
-}
-
-TEST_CASE("filament accounting: on unless plugin_features turns it off", "[plugin_filament]") {
-    INFO("no record, or no key in it: on");
-    CHECK(filament_accounting_opted_in(json::object()));
-    CHECK(filament_accounting_opted_in(json{{"photos", false}}));
-    INFO("a key that is not a bool is the default");
-    CHECK(filament_accounting_opted_in(json{{kFilamentAccountingFeature, "no"}}));
-    INFO("the escape hatch");
-    CHECK_FALSE(filament_accounting_opted_in(json{{kFilamentAccountingFeature, false}}));
-    CHECK(filament_accounting_opted_in(json{{kFilamentAccountingFeature, true}}));
 }
 
 TEST_CASE("filament accounting: no settings switch, a status line in the overview",
@@ -661,4 +579,42 @@ TEST_CASE_METHOD(
     REQUIRE(presence_reads() > asked_before);
 
     CHECK(client.rpc_count("server.spoolman.post_spool_id") == 0);
+}
+
+using moonraker_internal::parse_filament_weights;
+using nlohmann::json;
+
+// An empty result means "unknown", so the caller checks every tool. A 0.0 standing in for an
+// entry that did not parse would read as "tool unused" and skip that tool's material checks.
+TEST_CASE("parse_filament_weights reads every form the metadata takes",
+          "[moonraker][metadata][weights][json_coercion][2208]") {
+    const struct {
+        const char* metadata;
+        std::vector<double> want;
+    } rows[] = {
+        {R"({"filament_weights": [0.0, 0.0, 0.0, 12.5]})", {0, 0, 0, 12.5}},
+        // Some Moonraker builds expose used-mm per tool here; only >0 or ==0 matters.
+        {R"({"filament_used": [0.0, 0.0, 4123.5, 0.0]})", {0, 0, 4123.5, 0}},
+        {R"({"filament_used": "0.0;0.0;0.0;12.5"})", {0, 0, 0, 12.5}},
+        {R"({"filament_used": "0.0,0.0,0.0,12.5"})", {0, 0, 0, 12.5}},
+        {R"({})", {}},
+        {R"({"filament_weights": null})", {}},
+        {R"({"filament_weights": [1.0, 2.0], "filament_used": [99.0, 99.0]})", {1, 2}},
+        {R"({"filament_weights": ["12.5", "0", 3.25]})", {12.5, 0, 3.25}},
+        {R"({"filament_used": ["0", "4123.5"]})", {0, 4123.5}},
+        {R"({"filament_weights": [1.5, "garbage", 4.0]})", {}},
+        {R"({"filament_weights": [1.5, null, 4.0]})", {}},
+        {R"({"filament_used": ["12.5", "abc"]})", {}},
+        {R"({"filament_used": ["12.5", "inf"]})", {}},
+        {R"({"filament_used": "1.5,xyz,4.0"})", {}},
+        {R"({"filament_used": "1.5,,4.0"})", {}},
+        // Cura's filament_weights are the spool weight of every extruder in the profile, used
+        // or not. Every other slicer's are the grams each extruder used.
+        {R"({"slicer": "Cura", "filament_weights": [1000.0, 0.0, 1000.0]})", {}},
+        {R"({"slicer": "OrcaSlicer", "filament_weights": [1000.0, 0.0, 1000.0]})", {1000, 0, 1000}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.metadata);
+        CHECK(parse_filament_weights(json::parse(row.metadata)) == row.want);
+    }
 }

@@ -200,25 +200,6 @@ TEST_CASE_METHOD(RecorderFixture, "recorder records a pause with the firmware's 
     }
 }
 
-TEST_CASE_METHOD(RecorderFixture, "recorder stands down while the plugin's journal is ready",
-                 "[plugin_event_journal][event_journal_recorder]") {
-    auto& plugin = get_printer_state().plugin_status_state();
-    PluginFeatureMap features;
-    features[kJournalFeatureName] = PluginFeatureEntry{1, true, true, {}, ""};
-    plugin.set_features(features);
-    plugin.set_installed(true);
-    REQUIRE(plugin.plugin_feature(kJournalFeatureName, kJournalFeatureMinVersion) ==
-            PluginFeatureState::Ready);
-
-    client_.fire_notification("notify_klippy_ready", json::object());
-    client_.fire_notification("notify_gcode_response", json{{"params", {"!! Must home"}}});
-    settle();
-    EventJournalRecorderTestAccess::connected(*recorder_);
-
-    CHECK(journal_.snapshot().empty());
-    CHECK(rpc("server.history.list") == nullptr);
-}
-
 TEST_CASE_METHOD(RecorderFixture, "recorder backfills the reconnect gap from history",
                  "[plugin_event_journal][event_journal_recorder]") {
     client_.fire_notification("notify_klippy_ready", json::object());
@@ -243,19 +224,6 @@ TEST_CASE_METHOD(RecorderFixture, "recorder backfills the reconnect gap from his
     CHECK(held[1].kind == journal_kind::kJobEnd);
     CHECK(held[1].recovered);
     CHECK(held[1].filename == "gap.gcode");
-}
-
-TEST_CASE_METHOD(RecorderFixture, "recorder classifies a live error by the printer's firmware",
-                 "[plugin_event_journal][event_journal_recorder][error-wording]") {
-    get_printer_state().set_hardware(zmod_printer());
-    REQUIRE(client_.fire_notification("notify_gcode_response",
-                                      json{{"params", {"!! No filament 2 in IFS"}}}));
-    settle();
-
-    const auto held = journal_.snapshot();
-    REQUIRE(held.size() == 1);
-    CHECK(held[0].kind == journal_kind::kGcodeError);
-    CHECK(held[0].cls == "filament");
 }
 
 namespace {

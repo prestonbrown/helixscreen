@@ -28,21 +28,14 @@
 #include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
 #include "printer_state.h"
-#include "test_helpers/backend_user_edit.h"
 #include "test_helpers/openams_status_json.h"
 #include "test_helpers/openams_test_access.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_env.h"
 #include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
-#include "ui/ams_drawing_utils.h"
 
 #include <cstdint>
-#include <filesystem>
-#include <functional>
-#include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -51,11 +44,7 @@
 #include "hv/json.hpp"
 
 using helix::AmsAction;
-using helix::AmsBackendOpenAms;
 using helix::AmsResult;
-using helix::AmsType;
-using helix::PathTopology;
-using helix::SlotStatus;
 using json = nlohmann::json;
 using namespace openams_json;
 
@@ -64,7 +53,6 @@ using helix::test::component_status;
 using helix::test::ComponentRig;
 using helix::test::kClearHt;
 using helix::test::OpenAmsHarness;
-using helix::test::TmpCacheDir;
 using helix::test::tool_group;
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS unload names the lane, for either command map",
@@ -332,23 +320,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "openams_spoolman's refusal reaches the edit
     CHECK_FALSE(helix::ams::lane_sources(rig.reg.lane(2)).pending.has_value());
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "with openams_spoolman a field it cannot hold is refused before anything is sent",
-                 "[ams][openams][openams_spoolman]") {
-    ComponentRig rig;
-    const int which = GENERATE(0, 1, 2);
-    const helix::AmsError err =
-        which == 0   ? rig.edit(2, [](SlotInfo& s) { s.spool_name = "PolyTerra"; })
-        : which == 1 ? rig.edit(2, [](SlotInfo& s) { s.spoolman_id = 9; })
-                     : rig.edit(2, [](SlotInfo& s) {
-                           helix::set_spool_link(s, helix::LinkedSpool::local(9));
-                       });
-    CHECK_FALSE(err.success());
-    CHECK_FALSE(err.partially_applied);
-    CHECK(rig.printer.client.impl().openams_spoolman_edits().empty());
-    CHECK_FALSE(helix::ams::lane_sources(rig.reg.lane(2)).pending.has_value());
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS surfaces a latched unit fault in plain words",
                  "[ams][openams][fault]") {
     OpenAmsHarness backend;
@@ -613,40 +584,6 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses to dry a unit that must be u
     backend.feed(dryer_manager(-1));
     REQUIRE(backend.start_drying(55.0f, 60, -1, 1).success());
     CHECK(backend.commands.back() == "OAMS_DRYER_START OAMS=2 TARGET=55 DURATION=3600");
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS maps a tool to the one slot serving it",
-                 "[ams][openams][mapping]") {
-    OpenAmsHarness backend;
-
-    SECTION("the first ready member serves; its backup carries no tool") {
-        backend.feed(backup_pair_manager());
-        const auto info = backend.get_system_info();
-        CHECK(info.units[0].slots[1].mapped_tool == 0);
-        CHECK(info.units[0].slots[2].mapped_tool == -1);
-        CHECK(backend.get_tool_mapping()[0] == 1);
-    }
-
-    SECTION("when the serving slot is empty, the backup takes the tool") {
-        json m = backup_pair_manager();
-        m["units"][0]["slots"][1]["ready"] = false;
-        backend.feed(m);
-        const auto info = backend.get_system_info();
-        CHECK(info.units[0].slots[1].mapped_tool == -1);
-        CHECK(info.units[0].slots[2].mapped_tool == 0);
-        CHECK(backend.get_tool_mapping()[0] == 2);
-    }
-
-    SECTION("a loaded backup serves the tool over a ready member") {
-        json m = backup_pair_manager();
-        m["lanes"] = json::array({lane("loaded", "T0", 2)});
-        m["units"][0]["slots"][2]["loaded"] = true;
-        backend.feed(m);
-        const auto info = backend.get_system_info();
-        CHECK(info.units[0].slots[2].mapped_tool == 0);
-        CHECK(info.units[0].slots[1].mapped_tool == -1);
-        CHECK(backend.get_tool_mapping()[0] == 2);
-    }
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS reports a runout-backup group as endless spool",

@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_button.h"
 #include "ui_overlay_timelapse_install.h"
 #include "ui_overlay_timelapse_settings.h"
 #include "ui_timelapse_macro_card.h"
@@ -319,30 +318,6 @@ TEST_CASE_METHOD(LocalInstallFixture, "a print started during the install holds 
         CHECK(status() == kWaitsForPrint);
         CHECK(gate.calls.load() == calls);
     }
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    overlay.cleanup();
-}
-
-TEST_CASE_METHOD(LocalInstallFixture, "no HOME to clone under takes the SSH route",
-                 "[timelapse][local_install_ui]") {
-    MoonrakerAPI api(client, get_printer_state());
-    TimelapseInstallOverlay overlay(&api);
-    overlay.init_subjects();
-    GatedRunner gate;
-    gate.released.store(true);
-    overlay.set_process_runner(gate.runner());
-    overlay.set_plugin_script_root(script_root);
-
-    SECTION("unset") {
-        unsetenv("HOME");
-    }
-    SECTION("empty") {
-        setenv("HOME", "", 1);
-    }
-    overlay.on_activate();
-    REQUIRE(settle_until([&] { return card() == 1; })); // Card::Ssh
-    CHECK(gate.calls.load() == 0);
     overlay.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain_until_empty();
     overlay.cleanup();

@@ -1,15 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for the nss-lookup rule of scripts/check_source_rules.py. The armv7
-# build links glibc statically, and any NSS lookup there dlopens the host's
-# libnss_*.so with the host's own libc; on a host glibc that differs from the
-# toolchain's, dlopen asserts and the process aborts. include/safe_resolve.h is the
-# one file allowed to ask NSS.
-#
-# Both halves are pinned: the lookups it must flag, and the neighbours it must stay
-# quiet about (freeaddrinfo/getnameinfo, comments, strings, the marker, the one
-# allowed file). A gate that fires on those gets switched off.
 
 GATE="scripts/check_source_rules.py --rule nss-lookup"
 

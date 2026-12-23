@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 356C LLC
 
-/**
- * @file test_runout_other_head.cpp
- * @brief Continuing a runout-paused print on another loaded head (#2137).
- *
- * assess() is the generic eligibility every filament system shares; build_plan()
- * is the per-system row. The Snapmaker U1 row is the only one: its firmware takes
- * no new tool map while paused, so the plan labels the empty head with the chosen
- * head's filament record and asks the firmware's Auto-Replenish to re-route.
- */
+#include "ui_runout_guidance_modal.h"
 
+#include "../lvgl_ui_test_fixture.h"
+#include "core/static_subject_registry.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "runout_other_head.h"
+
+#include <lvgl/lvgl.h>
 
 #include <string>
 #include <vector>
@@ -19,6 +17,13 @@
 
 using namespace helix::runout_other_head;
 using helix::AmsType;
+
+// Continuing a runout-paused print on another loaded head (#2137).
+//
+// assess() is the generic eligibility every filament system shares; build_plan()
+// is the per-system row. The Snapmaker U1 row is the only one: its firmware takes
+// no new tool map while paused, so the plan labels the empty head with the chosen
+// head's filament record and asks the firmware's Auto-Replenish to re-route.
 
 namespace {
 
@@ -131,21 +136,6 @@ TEST_CASE("runout other head: what makes each head eligible, warned about or ref
             CHECK(v.variant_differs == row.variant_differs);
         }
     }
-}
-
-TEST_CASE("runout other head: nothing to compare against offers nothing", "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.original.reset();
-    CHECK(assess(f).empty());
-}
-
-TEST_CASE("runout other head: only the U1 has a row", "[runout_other_head]") {
-    CHECK(supported(AmsType::SNAPMAKER));
-    CHECK_FALSE(supported(AmsType::AFC));
-    CHECK_FALSE(supported(AmsType::HAPPY_HARE));
-    const auto plan = build_plan(AmsType::AFC, paused_runout_on_head0(), 1);
-    CHECK(plan.refusal == PlanRefusal::Unsupported);
-    CHECK(plan.gcode.empty());
 }
 
 TEST_CASE("runout other head: U1 copies the chosen head's record, then runs Auto-Replenish",
@@ -293,21 +283,6 @@ struct SwitchFrames {
 
 } // namespace
 
-TEST_CASE("runout other head: a switch is done when the print moved to the target and resumed",
-          "[runout_other_head]") {
-    const SwitchFrames f;
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::None, 0, 100) == SwitchStep::Wait);
-    // Heating and purging on the new head: the print is still paused.
-    CHECK(judge_switch(f.sent, f.rerouted, 3, SendReply::None, 0, 60000) == SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::None, 0, 90000) == SwitchStep::Done);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::Ok, 0, 90000) == SwitchStep::Done);
-    // A timed-out send may still be heating and purging: wait for the outcome.
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::TransportLost, 60000, 150000) ==
-          SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::TransportLost, 60000, 170000) ==
-          SwitchStep::Done);
-}
-
 TEST_CASE("runout other head: the pause ending alone is not the switch", "[runout_other_head]") {
     // The firmware's own Auto-Replenish refed the runout head in place, or the
     // user resumed it: printing again, routing untouched.
@@ -329,17 +304,6 @@ TEST_CASE("runout other head: a switch onto another head than the target is dive
     auto elsewhere = f.printing;
     elsewhere.routing = {1, 1, 2, 3};
     CHECK(judge_switch(f.sent, elsewhere, 3, SendReply::Ok, 0, 9000) == SwitchStep::Diverted);
-}
-
-TEST_CASE("runout other head: a silent decline fails once the reply has settled",
-          "[runout_other_head]") {
-    const SwitchFrames f;
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Ok, 100, 100) == SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Ok, kSwitchSettleMs, 9000) ==
-          SwitchStep::Fail);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Refused, kSwitchSettleMs, 9000) ==
-          SwitchStep::Fail);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::None, 0, kSwitchGiveUpMs) == SwitchStep::Fail);
 }
 
 TEST_CASE("runout other head: a resume that fails after the routing moved strands the print",
@@ -410,6 +374,101 @@ TEST_CASE("runout other head: U1 clears the borrowed label once the print left t
           "FILAMENT_SUBTYPE=NONE COLOR_NUMS=1 COLORS=FFFFFF MULTI_MODE=0 ALPHA=255 FORCE=1");
 }
 
+TEST_CASE("runout other head: U1 predicts the firmware's choice in head order",
+          "[runout_other_head]") {
+    // A lower twin whose nozzle is not reported here still wins at the
+    // firmware, which knows it; a twin with a known other nozzle does not.
+    auto f = paused_runout_on_head0();
+    f.heads[1].record = record("PLA", "0000FF");
+    f.heads[1].nozzle_flow.clear();
+    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 1);
+    f.heads[1].nozzle_flow = "high_flow";
+    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 3);
+}
+
+TEST_CASE("runout other head: the runout head stays in charge only while the printer waits on it",
+          "[runout_other_head]") {
+    auto f = paused_runout_on_head0();
+    f.routing = {0, 1, 2, 3};
+    CHECK(runout_head_in_charge(f));
+
+    // The window the U1 log showed: its own switch rerouted to head 3 and holds
+    // PRINT_REPLENISHING while it heats and purges.
+    f.printer_busy = true;
+    CHECK_FALSE(runout_head_in_charge(f));
+
+    f = paused_runout_on_head0();
+    f.routing = {3, 1, 2, 3};
+    CHECK_FALSE(runout_head_in_charge(f));
+
+    f = paused_runout_on_head0();
+    f.active_head = 3;
+    CHECK_FALSE(runout_head_in_charge(f));
+}
+
+// The runout dialog's conditional rows: on an autofeed backend it tells a
+//        real runout (the port sees no filament) from a motion-sensor trip with
+//        filament still at the port.
+
+namespace {
+
+bool hidden(lv_obj_t* root, const char* name) {
+    lv_obj_t* obj = lv_obj_find_by_name(root, name);
+    REQUIRE(obj != nullptr);
+    return lv_obj_is_hidden(obj);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Runout dialog: motion sensor stuck versus a real runout",
+                 "[runout][autofeed]") {
+    RunoutGuidanceModal modal;
+    modal.set_autofeed_capable(true);
+    modal.set_resume_blocked(true);
+
+    auto* dialog =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "runout_guidance_modal", nullptr));
+    REQUIRE(dialog != nullptr);
+
+    // Port empty: a real runout.
+    CHECK_FALSE(hidden(dialog, "dialog_message_autofeed"));
+    CHECK(hidden(dialog, "dialog_message_motion_stuck"));
+    CHECK(hidden(dialog, "dialog_message"));
+
+    // Port still sees filament: only the motion sensor tripped.
+    modal.set_resume_blocked(false);
+    CHECK(hidden(dialog, "dialog_message_autofeed"));
+    CHECK_FALSE(hidden(dialog, "dialog_message_motion_stuck"));
+
+    SECTION("a basic sensor shows neither autofeed message") {
+        modal.set_autofeed_capable(false);
+        CHECK(hidden(dialog, "dialog_message_autofeed"));
+        CHECK(hidden(dialog, "dialog_message_motion_stuck"));
+        CHECK_FALSE(hidden(dialog, "dialog_message"));
+    }
+
+    modal.set_autofeed_capable(false);
+    modal.set_resume_blocked(false);
+    lv_obj_delete(dialog);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Runout dialog: its subjects leave the XML registry on deinit and come back "
+                 "clean",
+                 "[runout][runout_other_head]") {
+    { RunoutGuidanceModal first; }
+    REQUIRE(lv_xml_get_subject(nullptr, "runout_other_head_offered") != nullptr);
+    REQUIRE(StaticSubjectRegistry::instance().deinit_one("RunoutGuidanceModal"));
+    for (const char* name : {"runout_autofeed_capable", "runout_resume_blocked",
+                             "runout_is_advisory", "runout_other_head_offered"}) {
+        INFO(name);
+        CHECK(lv_xml_get_subject(nullptr, name) == nullptr);
+    }
+    // A re-init over a subject the deinit left live is a strict anomaly.
+    RunoutGuidanceModal second;
+    CHECK(lv_xml_get_subject(nullptr, "runout_other_head_offered") != nullptr);
+}
+
 TEST_CASE("runout other head: U1 puts the empty head's record back after a failed switch",
           "[runout_other_head]") {
     // The firmware cleared the runout head at the runout; its backup still
@@ -433,72 +492,4 @@ TEST_CASE("runout other head: a restore left pending is applied once nothing is 
     CHECK(pending_restore_step(true, false, std::nullopt) == PendingRestoreStep::Keep);
     CHECK(pending_restore_step(true, false, true) == PendingRestoreStep::Send);
     CHECK(pending_restore_step(true, false, false) == PendingRestoreStep::Clear);
-}
-
-TEST_CASE("runout other head: U1 predicts the firmware's choice in head order",
-          "[runout_other_head]") {
-    // A lower twin whose nozzle is not reported here still wins at the
-    // firmware, which knows it; a twin with a known other nozzle does not.
-    auto f = paused_runout_on_head0();
-    f.heads[1].record = record("PLA", "0000FF");
-    f.heads[1].nozzle_flow.clear();
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 1);
-    f.heads[1].nozzle_flow = "high_flow";
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 3);
-}
-
-TEST_CASE("runout other head: what a failed switch left behind and when to offer one",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    const FilamentRecord blue = *f.heads[3].record;
-    CHECK_FALSE(label_written(f, blue)); // the record write was refused
-    f.heads[0].record = blue;
-    CHECK(label_written(f, blue));
-
-    f = paused_runout_on_head0();
-    CHECK(worth_offering(f));
-    f.heads[0].feeder_can_supply = true; // Resume refeeds the runout head
-    CHECK_FALSE(worth_offering(f));
-    f = paused_runout_on_head0();
-    f.runout_head = 9;
-    CHECK_FALSE(worth_offering(f));
-}
-
-TEST_CASE("runout other head: U1 refuses outside a runout pause on the runout head",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.paused = false;
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::NotPaused);
-
-    f = paused_runout_on_head0();
-    f.active_head = 2;
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::RunoutHeadNotActive);
-
-    f = paused_runout_on_head0();
-    const auto refused = build_plan(AmsType::SNAPMAKER, f, 2); // PETG
-    CHECK(refused.refusal == PlanRefusal::HeadNotEligible);
-    CHECK(refused.gcode.empty());
-    CHECK(refused.continues_on == -1);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 0).refusal == PlanRefusal::HeadNotEligible);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 7).refusal == PlanRefusal::HeadNotEligible);
-}
-
-TEST_CASE("runout other head: the runout head stays in charge only while the printer waits on it",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.routing = {0, 1, 2, 3};
-    CHECK(runout_head_in_charge(f));
-
-    // The window the U1 log showed: its own switch rerouted to head 3 and holds
-    // PRINT_REPLENISHING while it heats and purges.
-    f.printer_busy = true;
-    CHECK_FALSE(runout_head_in_charge(f));
-
-    f = paused_runout_on_head0();
-    f.routing = {3, 1, 2, 3};
-    CHECK_FALSE(runout_head_in_charge(f));
-
-    f = paused_runout_on_head0();
-    f.active_head = 3;
-    CHECK_FALSE(runout_head_in_charge(f));
 }

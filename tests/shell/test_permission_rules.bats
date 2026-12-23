@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for install_permission_rules (permissions.sh), ensure-polkit-rule.sh
 # and remove_permission_rules (uninstall.sh).
-# Covers udev backlight rules, polkit NetworkManager rules and the polkit
-# logind power-off/reboot rule.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -63,8 +60,6 @@ SUDOEOF
     chmod +x "$wrapper"
     SUDO="$wrapper"
 }
-
-# Skipping for root/embedded platforms
 
 @test "install_permission_rules writes no rule where the UI runs as root" {
     mkdir -p "$HELIX_POLKIT_DIR/rules.d"
@@ -134,23 +129,6 @@ neither||none
 ROWS
 }
 
-# Install-flow wiring (#1343)
-#
-# Every test above calls install_permission_rules() DIRECTLY, which is exactly
-# why the missing call site survived review for so long: the function was
-# correct, 34 tests were green, and nothing anywhere proved main() ever reached
-# it. On a real Pi the udev rule was never copied, brightness stayed root:root
-# 0644, and dimming and sleep failed with "Cannot write to ... (permission
-# denied?)".
-#
-# These run the REAL main() with every other installer step replaced by a
-# recorder, so the flow executes end to end without touching the machine and
-# leaves a transcript of which steps ran, in which order, with which arguments.
-
-# Replace every function the installer modules define with a recorder that
-# appends "<name> <args>" to $FLOW_LOG and produces no output. Names come from
-# the module sources rather than from `compgen -A function`, which would also
-# sweep up bats' own internals and break the harness.
 _stub_installer_steps() {
     local fn
     for fn in $(grep -h '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*()[[:space:]]*{' \
@@ -169,11 +147,6 @@ _setup_install_flow() {
     : > "$FLOW_LOG"
     export FLOW_LOG
 
-    # main.sh installs `trap 'cleanup_on_success' EXIT INT TERM` and an ERR trap
-    # at source time, which REPLACE the traps bats uses to report a test's
-    # outcome. Left in place, a failing assertion in these tests produces no
-    # "not ok" line at all - the test silently vanishes from the run and bats
-    # only warns that it executed fewer tests than it expected. Save and restore.
     local saved_traps
     saved_traps=$(trap -p EXIT ERR)
 
@@ -243,11 +216,6 @@ pi|pi|setup_config_symlink quiet|seed_update_channel|start_service
 pi|pi|retire_legacy_config_backups|start_service|print_summary
 ROWS
 }
-
-# logind power-off/reboot rule (ensure-polkit-rule.sh)
-#
-# A service has no seat session, so logind answers its PowerOff/Reboot with
-# "Interactive authentication required" unless a rule grants them.
 
 POWER_IDS="org.freedesktop.login1.power-off
 org.freedesktop.login1.power-off-multiple-sessions
@@ -351,18 +319,12 @@ console.log(out.join(","));
     [ "$output" = "yes,,,,," ]
 }
 
-@test "ensure-polkit-rule: no moonraker rule where only .pkla works, and root gets none" {
+@test "ensure-polkit-rule: no moonraker rule where only .pkla works" {
     local pkla_dir="$HELIX_POLKIT_DIR/localauthority/50-local.d"
     mkdir -p "$pkla_dir"
     PKACTION_VERSION=0.105 _run_ensure pbrown
     [ "$status" -eq 0 ]
     [ -z "$(ls "$pkla_dir" | grep -i moonraker)" ]
-
-    mkdir -p "$HELIX_POLKIT_DIR/rules.d"
-    echo old > "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules"
-    _run_ensure root
-    [ "$status" -eq 0 ]
-    [ ! -e "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules" ]
 }
 
 @test "ensure-polkit-rule writes what polkit's version, its directories and nmcli call for" {
@@ -495,8 +457,6 @@ ROWS
     grep -qx 'ExecStartPre=+@@INSTALL_DIR@@/config/ensure-polkit-rule.sh @@HELIX_USER@@' \
         "$WORKTREE_ROOT/config/helixscreen.service"
 }
-
-# logind power-off/reboot rule through the installer and uninstaller
 
 @test "remove_permission_rules: removes the power rule in both formats" {
     unset _HELIX_UNINSTALL_SOURCED

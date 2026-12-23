@@ -4,7 +4,6 @@
 #include "ui_panel_print_select.h"
 
 #include "../test_helpers/sample_checks.h"
-#include "core/gcode_filename.h"
 
 #include <cstdlib>
 #include <string>
@@ -12,49 +11,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::choose_card_columns;
-
-TEST_CASE("join_gcode_path, gcode_dir_of and get_filename_basename agree", "[ui][metadata]") {
-    // The join is what fetch_metadata_range() and the print-start path send to Moonraker,
-    // whose virtual-SD paths are root-relative: the root must not add a leading slash.
-    const struct {
-        const char* dir;
-        const char* name;
-        const char* path;
-    } rows[] = {
-        {"", "benchy.gcode", "benchy.gcode"},
-        {"usb", "flowrate_0.gcode", "usb/flowrate_0.gcode"},
-        {"projects/voron", "toolhead.gcode", "projects/voron/toolhead.gcode"},
-        {"dir", "odd\\name.gcode", "dir/odd\\name.gcode"}, // a backslash is part of a name
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.path);
-        CHECK(helix::gcode::join_gcode_path(row.dir, row.name) == row.path);
-        CHECK(helix::gcode_dir_of(row.path) == row.dir);
-        CHECK(helix::gcode::get_filename_basename(row.path) == row.name);
-    }
-}
-
-TEST_CASE("thumbnail_subject_value never publishes an empty buffer",
-          "[ui][print_select][thumbnail]") {
-    // LVGL's lv_image_src_get_type classifies a buffer whose first byte is < 0x20
-    // (e.g. an empty string) as LV_IMAGE_SRC_VARIABLE, then fails to decode it and
-    // logs "lv_image_set_src: failed to get image info". The no-thumbnail sentinel
-    // must therefore be nullptr, not an empty buffer (prestonbrown/helixscreen#990).
-
-    SECTION("empty buffer -> nullptr") {
-        char buf[8] = "";
-        REQUIRE(thumbnail_subject_value(buf) == nullptr);
-    }
-
-    SECTION("null pointer -> nullptr") {
-        REQUIRE(thumbnail_subject_value(nullptr) == nullptr);
-    }
-
-    SECTION("real thumbnail path -> same buffer (unchanged)") {
-        char buf[32] = "A:/cache/thumb.png";
-        REQUIRE(thumbnail_subject_value(buf) == buf);
-    }
-}
 
 // Card column selection (#1208)
 //

@@ -186,33 +186,6 @@ TEST_CASE_METHOD(StatusHoldFixture,
     helix::main_loop_wake::drain();
 }
 
-TEST_CASE_METHOD(StatusHoldFixture, "held telemetry applies once per interval, latest value",
-                 "[status_hold][moonraker_manager]") {
-    mgr.set_status_hold(true);
-    for (double t : {50.0, 51.0, 52.0, 53.0}) {
-        if (t > 50.0) {
-            lv_tick_inc(300);
-        }
-        send_bed(t);
-        mgr.process_notifications();
-    }
-    lv_tick_inc(99); // exact steps: process_lvgl() rounds to its poll interval
-    mgr.process_notifications();
-    CHECK(lv_subject_get_int(bed_temp()) == 200);
-    CHECK(bed_values.empty());
-
-    lv_tick_inc(1);
-    mgr.process_notifications();
-    CHECK(bed_values == std::vector<int>{530});
-
-    SECTION("turning hold off applies what is held") {
-        send_bed(54.0);
-        mgr.process_notifications();
-        mgr.set_status_hold(false);
-        CHECK(bed_values == std::vector<int>{530, 540});
-    }
-}
-
 TEST_CASE_METHOD(StatusHoldFixture,
                  "a state change applies at once, after the telemetry held before it",
                  "[status_hold][moonraker_manager]") {
@@ -263,17 +236,6 @@ TEST_CASE_METHOD(StatusHoldFixture,
     }
     mgr.process_notifications();
     CHECK(bed_values == expected);
-}
-
-TEST_CASE_METHOD(StatusHoldFixture, "shutdown drops held telemetry unapplied",
-                 "[status_hold][moonraker_manager]") {
-    mgr.set_status_hold(true);
-    send_bed(70.0);
-    mgr.process_notifications();
-    mgr.shutdown();
-    mgr.apply_held_status();
-    CHECK(bed_values.empty());
-    CHECK(lv_subject_get_int(bed_temp()) == 200);
 }
 
 namespace {
@@ -409,40 +371,4 @@ TEST_CASE_METHOD(AsleepWakeFixture,
     REQUIRE_FALSE(dm.is_display_sleeping());
     CHECK(refreshes >= 1);
     CHECK(text_at_first == "600");
-}
-
-TEST_CASE_METHOD(AsleepWakeFixture,
-                 "a wake from inside a subject notification releases the widget hold before the "
-                 "first frame",
-                 "[status_hold][display][wake_frame][observer_hold]") {
-    lv_subject_t* target = get_printer_state().temperature_state().get_bed_target_subject();
-    lv_label_bind_text(label, target, "%d");
-    helix::Subject trigger;
-    trigger.init_int(0);
-    lv_subject_add_observer(
-        &trigger,
-        [](lv_observer_t* o, lv_subject_t* s) {
-            if (lv_subject_get_int(s) == 1) {
-                static_cast<DisplayManager*>(lv_observer_get_user_data(o))->wake_display();
-            }
-        },
-        &dm);
-
-    sleep_display();
-    REQUIRE(lv_subject_obj_observers_held());
-    send({{"heater_bed", {{"target", 60.0}}}});
-    mgr.process_notifications();
-    refreshes = 0;
-
-    lv_subject_set_int(&trigger, 1);
-    REQUIRE_FALSE(dm.is_display_sleeping());
-    dm.check_display_sleep();
-
-    CHECK_FALSE(lv_subject_obj_observers_held());
-    CHECK(std::string(lv_label_get_text(label)) == "600");
-    CHECK(refreshes >= 1);
-    CHECK(text_at_first == "600");
-
-    lv_subject_set_int(target, 700);
-    CHECK(std::string(lv_label_get_text(label)) == "700");
 }

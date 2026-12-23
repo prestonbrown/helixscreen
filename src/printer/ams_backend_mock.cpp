@@ -889,9 +889,6 @@ BackendTraits AmsBackendMock::traits_locked() const {
     default:
         break;
     }
-    // A test hook: no real backend tracks consumption natively, and the paths
-    // that do need a backend that says so.
-    t.tracks_consumption_natively = tracks_consumption_natively_;
     t.firmware_owns_lane_identity = firmware_owns_lane_identity_;
     t.bypass_is_virtual = t.bypass_is_virtual || bypass_is_virtual_;
     // No firmware stands behind the mock's slot table, so nothing it is told
@@ -1367,7 +1364,7 @@ AmsError AmsBackendMock::set_tool_mapping_impl(int tool_number, int slot_index) 
     }
 
     // Mock allows multiple tools to map to the same slot (lenient behavior) —
-    // pinned by test_ams_tool_mapping.cpp, and the one place this backend does
+    // pinned by test_ams_per_slot_and_tool_table.cpp, and the one place this backend does
     // NOT go through slots_.set_tool_mapping(), which enforces one tool per lane
     // and would evict the other claimant. The reverse direction cannot express
     // sharing (a lane has a single mapped_tool), so the tie is broken

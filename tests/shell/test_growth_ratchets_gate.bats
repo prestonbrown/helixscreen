@@ -1,12 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_growth_ratchets.py (prestonbrown/helixscreen#1945):
-# from its fork point a branch may not add a global accessor call inside a class
-# that already receives that dependency, or add a static active-instance pointer,
-# and a branch that grows a C++ file past the size cap is warned (exit 3,
-# ratchet.WARN_EXIT). Each ratchet is proven to report the shape it guards and to
-# stay quiet on the idioms beside it.
+# Meta-tests for scripts/check_growth_ratchets.py (#1945): one case per ratchet
+# that it fires, one that the idioms beside them all stay quiet.
 
 load helpers
 
@@ -70,10 +66,10 @@ ratchets() {
     run python3 "$GATE" --root "$REPO" --base "$BASE"
 }
 
-# inject_in <file> <header> <line>: $3 as the first line of the body of the
-# function in <file> whose header starts with $2.
-inject_in() {
-    python3 - "$1" "$2" "$3" <<'EOF'
+# inject <header> <line>: <line> as the first line of the body of the function
+# in panel.cpp whose header starts with <header>.
+inject() {
+    python3 - "$REPO/src/ui/panel.cpp" "$1" "$2" <<'EOF'
 import sys
 path, head, line = sys.argv[1:]
 s = open(path).read()
@@ -81,13 +77,6 @@ i = s.index("{", s.index(head))
 open(path, "w").write(s[:i + 1] + "\n    " + line + s[i + 1:])
 EOF
 }
-
-# Inserts $2 as the first line of the body of the function whose header starts with $1.
-inject() {
-    inject_in "$REPO/src/ui/panel.cpp" "$1" "$2"
-}
-
-# --- the fork point ---------------------------------------------------------
 
 # The checkout CI makes for a pull request: its merge commit fetched at depth 2,
 # detached, with no branch of the base in the clone.
@@ -112,16 +101,6 @@ pr_checkout() { # <dir>
     run python3 "$GATE" --root "$BATS_TEST_TMPDIR/pr" --base auto
     [ "$status" -eq 1 ]
     contains "❌ src/ui/panel.cpp: get_printer_state()" "$output"
-}
-
-# --- global access beside an injected dependency ------------------------------
-
-@test "get_printer_state() in a member of a class that receives PrinterState fails" {
-    inject "void Panel::refresh()" "get_printer_state().touch();"
-    commit_all "reach for the global"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "src/ui/panel.cpp: get_printer_state() inside a class that receives PrinterState grew 0 -> 1" "$output"
 }
 
 @test "the legitimate neighbors of every ratcheted shape pass" {
@@ -200,19 +179,6 @@ EOF
     contains "active-instance pointers +0" "$output"
 }
 
-# --- static active-instance pointers ------------------------------------------
-
-@test "a static active-instance member in a class fails" {
-    sed -i.bak 's/^    IMoonrakerAPI\* api_;/    IMoonrakerAPI* api_;\n    static Panel* active_instance_;/' "$REPO/include/panel.h"
-    rm "$REPO/include/panel.h.bak"
-    commit_all "static pointer"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "static active-instance pointers grew by 1 (include/panel.h: active_instance_)" "$output"
-}
-
-# --- widget validity ban ----------------------------------------------------
-
 @test "each banned validity call fails, in src, include and tests, even with no branch work" {
     printf 'bool a(lv_obj_t* o) { return lv_obj_is_valid(o); }\n' > "$REPO/src/ui/v.cpp"
     printf 'bool b(lv_obj_t* o) { return lv_obj_is_in_widget_tree(o); }\n' > "$REPO/include/v.h"
@@ -226,8 +192,6 @@ EOF
     contains "include/v.h:1: lv_obj_is_in_widget_tree()" "$output"
     contains "tests/unit/v.cpp:1: lv_obj_is_valid()" "$output"
 }
-
-# --- bare modal factory ban ---------------------------------------------------
 
 @test "the bare Modal::show factory fails in app code, in every spelling, even with no branch work" {
     cat > "$REPO/src/ui/m.cpp" <<'EOF2'
@@ -246,8 +210,6 @@ EOF2
     contains "src/ui/m.cpp:3:" "$output"
     contains "include/m.h:1:" "$output"
 }
-
-# --- WidgetRef against the delete target -------------------------------------
 
 @test "a WidgetRef compared with the target in a DELETE callback fails, in every spelling" {
     cat > "$REPO/include/o.h" <<'EOF'
@@ -291,8 +253,6 @@ EOF
     contains "src/ui/o.cpp:17: a WidgetRef compared" "$output"
 }
 
-# --- the qc wrapper -------------------------------------------------------------
-
 qc_ratchets() {
     run bash -c '
         STAGED_ONLY=false; QC_TMP="$(mktemp -d)"; QC_COUNTS="$QC_TMP/counts"
@@ -303,13 +263,16 @@ qc_ratchets() {
         qc_growth_ratchets' _ "$BATS_TEST_DIRNAME/../.." "$REPO"
 }
 
-@test "a blocking ratchet fails in the checker and the wrapper, and file size says nothing" {
+@test "a global accessor or static pointer fails the checker and the wrapper, file size says nothing" {
     echo "int more;" >> "$REPO/src/big.cpp"
     inject "void Panel::refresh()" "get_printer_state().touch();"
+    sed -i.bak 's/^    IMoonrakerAPI\* api_;/    IMoonrakerAPI* api_;\n    static Panel* active_instance_;/' "$REPO/include/panel.h"
+    rm "$REPO/include/panel.h.bak"
     commit_all "grow and reach for the global"
     ratchets
     [ "$status" -eq 1 ]
-    contains "❌ src/ui/panel.cpp: get_printer_state()" "$output"
+    contains "src/ui/panel.cpp: get_printer_state() inside a class that receives PrinterState grew 0 -> 1" "$output"
+    contains "static active-instance pointers grew by 1 (include/panel.h: active_instance_)" "$output"
     lacks "src/big.cpp" "$output"
     qc_ratchets
     [ "$status" -eq 1 ]

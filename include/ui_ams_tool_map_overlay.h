@@ -59,8 +59,6 @@ class AmsToolMapOverlay : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
 
   private:
-    friend class AmsToolMapOverlayTestAccess;
-
     /// Open a fresh draft on the backend's live state.
     void load_draft();
     /// Publish the header and note subjects from the draft.

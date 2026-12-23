@@ -203,8 +203,6 @@ class BedDryingController {
     }
 
   private:
-    friend struct BedDryingControllerTestAccess;
-
     long long now() const;
     void end_run(const char* why);
     bool begin_placement();

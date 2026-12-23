@@ -1,36 +1,40 @@
-// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_moonraker_local_probe.cpp
- * @brief Local /proc evidence about Moonraker, for when Moonraker cannot answer.
- *
- * When the WebSocket to 127.0.0.1:7125 is refused instantly, every
- * Moonraker-derived section of a debug bundle (fetched THROUGH Moonraker) carries
- * `{"error": "No response from ..."}`, and the bundle cannot distinguish:
- *
- *   - nothing listening on 7125 at all (service never started, or exited), from
- *   - Moonraker listening on the LAN address only, so a loopback dial is refused
- *     while the printer is perfectly reachable over the network.
- *
- * Those need completely different fixes. These parsers let a bundle tell them
- * apart.
- */
-
+#include "../lvgl_ui_test_fixture.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "printer_state.h"
+#include "runtime_config.h"
 #include "system/moonraker_local_probe.h"
 
+#include <filesystem>
+#include <lvgl.h>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::diag::candidate_log_paths;
-using helix::diag::cmdline_matches_any;
-using helix::diag::decode_proc_cmdline;
+using helix::diag::LocalIncludePlan;
 using helix::diag::parse_listeners_for_port;
-using helix::diag::parse_log_hints;
-using helix::diag::select_moonraker_processes;
+using helix::diag::plan_local_include;
+using helix::diag::ProcMatch;
 using helix::diag::split_host_port;
+
+// Local /proc evidence about Moonraker, for when Moonraker cannot answer.
+//
+// When the WebSocket to 127.0.0.1:7125 is refused instantly, every
+// Moonraker-derived section of a debug bundle (fetched THROUGH Moonraker) carries
+// `{"error": "No response from ..."}`, and the bundle cannot distinguish:
+//
+//   - nothing listening on 7125 at all (service never started, or exited), from
+//   - Moonraker listening on the LAN address only, so a loopback dial is refused
+//     while the printer is perfectly reachable over the network.
+//
+// Those need completely different fixes. These parsers let a bundle tell them
+// apart.
 
 namespace {
 
@@ -117,33 +121,6 @@ TEST_CASE("split_host_port reads the endpoint off a base URL", "[bundle][ad5x]")
     }
 }
 
-TEST_CASE("decode_proc_cmdline collapses the NUL-separated argv", "[bundle][ad5x]") {
-    SECTION("NULs become spaces and the trailing one is dropped") {
-        const std::string raw("python3\0/opt/moonraker/moonraker.py\0-d\0/root/printer_data\0", 58);
-        CHECK(decode_proc_cmdline(raw) ==
-              "python3 /opt/moonraker/moonraker.py -d /root/printer_data");
-    }
-
-    SECTION("a kernel thread has an empty cmdline") {
-        CHECK(decode_proc_cmdline(std::string()).empty());
-        CHECK(decode_proc_cmdline(std::string(3, '\0')).empty());
-    }
-}
-
-TEST_CASE("cmdline_matches_any picks out moonraker and klippy", "[bundle][ad5x]") {
-    const std::vector<std::string> needles = {"moonraker", "klippy"};
-
-    CHECK(cmdline_matches_any("python3 /opt/moonraker/moonraker.py -d /data", needles));
-    CHECK(cmdline_matches_any("/usr/bin/python3 /opt/klipper/klippy/klippy.py /data/printer.cfg",
-                              needles));
-    CHECK_FALSE(cmdline_matches_any("/usr/sbin/wpa_supplicant -i wlan0", needles));
-    CHECK_FALSE(cmdline_matches_any("", needles));
-
-    SECTION("an empty needle must not match everything") {
-        CHECK_FALSE(cmdline_matches_any("anything at all", {""}));
-    }
-}
-
 // Paths come from the daemon's own argv: a hardcoded list of platform data roots
 // would read as knowledge on a layout nobody can see.
 TEST_CASE("candidate_log_paths derives log locations from daemon argv", "[bundle][ad5x]") {
@@ -197,93 +174,6 @@ TEST_CASE("candidate_log_paths derives log locations from daemon argv", "[bundle
     CHECK(paths == std::vector<std::string>{"/root/printer_data/logs/moonraker.log"});
 }
 
-TEST_CASE("parse_log_hints pulls out only the flags it knows", "[bundle][ad5x]") {
-    const auto h =
-        parse_log_hints("python3 moonraker.py -d /data/pd -l /data/pd/logs/moonraker.log "
-                        "-c /data/pd/config/moonraker.conf");
-    CHECK(h.data_path == "/data/pd");
-    CHECK(h.log_file == "/data/pd/logs/moonraker.log");
-    CHECK(h.config_file == "/data/pd/config/moonraker.conf");
-
-    SECTION("a flag with no value does not consume the next flag") {
-        const auto none = parse_log_hints("moonraker -d");
-        CHECK(none.data_path.empty());
-    }
-}
-
-TEST_CASE("select_moonraker_processes reports daemons and never ourselves", "[bundle][ad5x]") {
-    // A fixture table, not /proc. Read live, this rule is un-testable: whether
-    // the interesting case is present at all is decided by what else the machine
-    // is running. A developer box's live table can hold only
-    // `tail -f .../klippy.log` and shells: no daemon, and no process the rule has
-    // an opinion about.
-    const std::vector<helix::diag::ProcMatch> table{
-        {101,
-         "/usr/bin/python3 /home/pi/moonraker/moonraker/moonraker.py -d /home/pi/printer_data"},
-        {102, "/usr/bin/python3 /home/pi/klipper/klippy/klippy.py -l /home/pi/printer_data/logs/"
-              "klippy.log"},
-        {103, "/usr/bin/helix-screen --moonraker-url http://127.0.0.1:7125"},
-        {104, "/usr/lib/systemd/systemd-journald"},
-        {105, ""},
-    };
-
-    const auto found = select_moonraker_processes(table);
-
-    REQUIRE(found.size() == 2);
-    CHECK(found[0].pid == 101);
-    CHECK(found[1].pid == 102);
-    CHECK(found[0].cmdline.find("moonraker.py") != std::string::npos);
-    CHECK(found[1].cmdline.find("klippy.py") != std::string::npos);
-
-    SECTION("a cmdline naming BOTH a daemon and helix-screen is ours, not a daemon") {
-        // Not a contrived shape: every line here is one a developer box or a
-        // printer running HelixScreen produces by itself. Matching on the daemon
-        // needle alone reports all four as Moonraker.
-        const std::vector<helix::diag::ProcMatch> ours{
-            {201, "/usr/bin/helix-screen --moonraker-url http://127.0.0.1:7125"},
-            {202, "grep -rn moonraker /home/dev/helix-screen/src"},
-            {203, "cc1plus -o moonraker_local_probe.o /home/dev/helix-screen/src/system/"
-                  "moonraker_local_probe.cpp"},
-            {204, "/bin/sh -c helix-screen ctl navigate settings # klippy"},
-        };
-        CHECK(select_moonraker_processes(ours).empty());
-    }
-
-    SECTION("klipper in a path is not klippy the daemon") {
-        // The needle is "klippy" on purpose: "klipper" would match every tool
-        // that merely lives in the klipper directory.
-        const std::vector<helix::diag::ProcMatch> tools{
-            {301, "/usr/bin/python3 /home/pi/klipper/scripts/calibrate_shaper.py"},
-            {302, "/usr/bin/python3 /home/pi/klipper/scripts/flash_usb.py"},
-        };
-        CHECK(select_moonraker_processes(tools).empty());
-    }
-
-    SECTION("RustiCC's daemons are daemons") {
-        const std::vector<helix::diag::ProcMatch> rusticc{
-            {401, "/usr/bin/rusticc"},
-            {402, "/usr/bin/moonruster"},
-        };
-        const auto rust_found = select_moonraker_processes(rusticc);
-        REQUIRE(rust_found.size() == 2);
-        CHECK(rust_found[0].pid == 401);
-        CHECK(rust_found[1].pid == 402);
-    }
-
-    SECTION("nothing running is a real answer, not a failure") {
-        CHECK(select_moonraker_processes({}).empty());
-    }
-}
-
-TEST_CASE("moonraker_loads_python_addons reads the daemon's executable", "[plugin_installer]") {
-    using helix::diag::moonraker_loads_python_addons;
-    CHECK(moonraker_loads_python_addons({}));
-    CHECK(moonraker_loads_python_addons({{1, "/usr/bin/python3 /opt/moonraker/moonraker.py"}}));
-    CHECK(moonraker_loads_python_addons({{2, "/usr/bin/tail -f /var/log/moonruster"}}));
-    CHECK_FALSE(moonraker_loads_python_addons({{3, "/usr/bin/moonruster -d /etc/klipper"}}));
-    CHECK_FALSE(moonraker_loads_python_addons({{4, "moonruster"}, {5, "/usr/bin/rusticc"}}));
-}
-
 TEST_CASE("is_moonraker_server names Moonraker itself, never a companion",
           "[plugin_installer][2252]") {
     using helix::diag::is_moonraker_server;
@@ -302,4 +192,183 @@ TEST_CASE("is_moonraker_server names Moonraker itself, never a companion",
                                     "klippy.py /home/pi/printer_data/config/printer.cfg"));
     CHECK_FALSE(is_moonraker_server("/usr/bin/tail -f /home/pi/printer_data/logs/moonraker.log"));
     CHECK_FALSE(is_moonraker_server(""));
+}
+
+// The local-write fallback decision, against a real Creality K2
+//
+// On stock K2 firmware Moonraker is launched as
+//   moonraker.py -c /usr/share/moonraker/moonraker.conf
+// while the file manager's only writable config root is
+//   /mnt/UDISK/printer_data/config
+// so GET /server/files/config/moonraker.conf is a 404 and no HTTP call exists
+// that can reach the file. HelixScreen runs on that printer as root, and the
+// config it needs to edit is a local file, so the fallback is to write it
+// directly, but only once we know exactly which file and which line.
+
+namespace {
+
+/// What /proc looks like on the K2: moonraker pointed at a vendor config, plus
+/// klippy, which plan_local_include() must not mistake for moonraker.
+std::vector<ProcMatch> k2_procs() {
+    return {
+        {412, "/usr/bin/python3 /usr/share/klipper/klippy/klippy.py "
+              "/mnt/UDISK/printer_data/config/printer.cfg -l "
+              "/mnt/UDISK/printer_data/logs/klippy.log -a /tmp/klippy_uds"},
+        {455, "/usr/bin/python3 /usr/share/moonraker/moonraker/moonraker.py -c "
+              "/usr/share/moonraker/moonraker.conf"},
+    };
+}
+
+const char* kK2Root = "/mnt/UDISK/printer_data/config";
+
+} // namespace
+
+TEST_CASE("plan_local_include writes beside a config the file API cannot reach",
+          "[local_include]") {
+    const struct {
+        const char* name;
+        std::vector<ProcMatch> procs;
+        const char* root;
+        const char* vendor_config;
+    } rows[] = {
+        {"K2 -c vendor config, klippy beside it", k2_procs(), kK2Root,
+         "/usr/share/moonraker/moonraker.conf"},
+        {"-d with no -c",
+         {{455, "python3 /opt/moonraker/moonraker.py -d /var/lib/printer_data"}},
+         kK2Root,
+         "/var/lib/printer_data/config/moonraker.conf"},
+        {"-c beats -d",
+         {{455, "python3 moonraker.py -d /var/lib/printer_data -c /etc/moonraker/moonraker.conf"}},
+         kK2Root,
+         "/etc/moonraker/moonraker.conf"},
+        {"sibling sharing the root's prefix",
+         {{455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config_backup/moonraker.conf"}},
+         kK2Root,
+         "/mnt/UDISK/printer_data/config_backup/moonraker.conf"},
+        {"trailing slash on the root", k2_procs(), "/mnt/UDISK/printer_data/config/",
+         "/usr/share/moonraker/moonraker.conf"},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto plan = plan_local_include(r.procs, r.root);
+        REQUIRE(plan.viable);
+        CHECK(plan.error.empty());
+        CHECK(plan.vendor_config_abs == r.vendor_config);
+        CHECK(plan.helix_conf_abs == "/mnt/UDISK/printer_data/config/helixscreen.conf");
+        // The file API addresses the same file relative to the config root.
+        CHECK(plan.helix_conf_upload == "helixscreen.conf");
+        // Absolute, because a bare name would resolve against the vendor config's
+        // directory, and an include of a missing file stops Moonraker.
+        CHECK(plan.include_line == "[include /mnt/UDISK/printer_data/config/helixscreen.conf]");
+    }
+}
+
+TEST_CASE("plan_local_include refuses when a local write is wrong or unsafe", "[local_include]") {
+    const struct {
+        const char* name;
+        std::vector<ProcMatch> procs;
+        const char* root;
+    } rows[] = {
+        {"K1: -d config already under the root",
+         {{455, "python3 /usr/share/moonraker/moonraker/moonraker.py -d /usr/data/printer_data"}},
+         "/usr/data/printer_data/config"},
+        {"config directly in the root",
+         {{455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config/moonraker.conf"}},
+         kK2Root},
+        {"config in a subdirectory of the root",
+         {{455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config/vendor/moonraker.conf"}},
+         kK2Root},
+        {"klippy alone",
+         {{412, "/usr/bin/python3 /usr/share/klipper/klippy/klippy.py "
+                "/mnt/UDISK/printer_data/config/printer.cfg -l "
+                "/mnt/UDISK/printer_data/logs/klippy.log"}},
+         kK2Root},
+        {"no processes", {}, kK2Root},
+        {"no path flags", {{455, "python3 /usr/share/moonraker/moonraker/moonraker.py"}}, kK2Root},
+        {"no writable root", k2_procs(), ""},
+        {"relative root", k2_procs(), "printer_data/config"},
+        {"relative -c", {{455, "python3 moonraker.py -c moonraker.conf"}}, kK2Root},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto plan = plan_local_include(r.procs, r.root);
+        CHECK_FALSE(plan.viable);
+        CHECK_FALSE(plan.error.empty());
+    }
+}
+
+// Symlinked trees, the AD5M
+//
+// /root/printer_data/config is a symlink to /opt/config (verified on the device,
+// 2026-08-15), so Moonraker's -c and the file manager's root name ONE directory
+// two ways. A literal prefix test calls that a local-write case and would edit a
+// vendor file behind Moonraker's back on a printer whose config the file API
+// addresses perfectly well.
+
+TEST_CASE("AD5M: a config reached through a symlinked root is not a local-write case",
+          "[local_include]") {
+    namespace fs = std::filesystem;
+
+    // Build the real shape rather than assert on strings: plan_local_include()
+    // resolves through the filesystem, so the link has to exist.
+    const fs::path base =
+        fs::temp_directory_path() / ("helix-linkplan-" + std::to_string(::getpid()));
+    std::error_code ec;
+    fs::remove_all(base, ec);
+    fs::create_directories(base / "opt" / "config", ec);
+    fs::create_directories(base / "root" / "printer_data", ec);
+    fs::create_symlink(base / "opt" / "config", base / "root" / "printer_data" / "config", ec);
+    if (ec) {
+        fs::remove_all(base, ec);
+        SKIP("cannot create symlinks here: " + ec.message());
+    }
+
+    const std::string root = (base / "opt" / "config").string();
+    const std::string reported =
+        (base / "root" / "printer_data" / "config" / "moonraker.conf").string();
+    std::vector<ProcMatch> procs = {
+        {455, "/usr/bin/python3 /opt/moonraker/moonraker.py -c " + reported}};
+
+    auto plan = plan_local_include(procs, root);
+
+    CHECK_FALSE(plan.viable);
+    CHECK(plan.error.find("already inside the writable config root") != std::string::npos);
+
+    fs::remove_all(base, ec);
+}
+
+// moonraker_is_remote subject lifecycle
+//
+// The subject publishes helix::is_moonraker_on_same_host() to the UI,
+// evaluated against the live websocket endpoint. Default is 0 (local/
+// unknown); it flips on every connected edge, so a mid-session printer
+// switch re-truths every gated affordance.
+
+namespace {
+struct RemoteSubjectFixture : public LVGLUITestFixture {
+    lv_subject_t* subject() {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, "moonraker_is_remote");
+        REQUIRE(s != nullptr);
+        return s;
+    }
+
+    /// set_moonraker_is_remote() defers through UpdateQueue; drain before
+    /// asserting or the write has not happened yet.
+    void set_remote_and_drain(bool remote) {
+        get_printer_state().set_moonraker_is_remote(remote);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(RemoteSubjectFixture, "moonraker_is_remote flips per connected edge",
+                 "[subjects][network]") {
+    set_remote_and_drain(true);
+    REQUIRE(lv_subject_get_int(subject()) == 1);
+    REQUIRE(get_printer_state().is_moonraker_remote());
+
+    // Printer switch: same session, opposite verdict
+    set_remote_and_drain(false);
+    REQUIRE(lv_subject_get_int(subject()) == 0);
+    REQUIRE_FALSE(get_printer_state().is_moonraker_remote());
 }

@@ -1,17 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for the Snapmaker U1 WiFi-decouple logic in hooks-snapmaker-u1.sh.
-#
-# The stock Snapmaker UI (which HelixScreen replaces) is what loads the user's
-# saved WiFi credentials into wpa_supplicant at runtime. With the stock UI
-# disabled, nothing restores WiFi unless HelixScreen does. The old hook tried
-# once, synchronously, in platform_pre_start — racing wpa_supplicant/wlan0 at
-# early boot and silently failing, AND coupling network recovery to helix's
-# lifetime so a momentary helix death stranded the device off-network.
-#
-# The fix: a synchronous, idempotent apply (_helix_wifi_apply_saved) wrapped in
-# a DETACHED, retrying worker (ensure_wifi_associated) that outlives helix.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-snapmaker-u1.sh"

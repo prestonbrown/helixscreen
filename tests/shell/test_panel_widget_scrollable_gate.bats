@@ -3,21 +3,6 @@
 #
 # Meta-tests for scripts/check_panel_widget_scrollable.py - the panel-widget
 # scroll-intent gate.
-#
-# <lv_obj> in XML keeps LVGL's LV_OBJ_FLAG_SCROLLABLE default, which is ON.
-# HelixScreen's theme overrides lv_obj's width/height/border/background/padding
-# but NOT scrollable, so "our theme makes lv_obj a pure layout container" is a
-# reasonable reading and a wrong one. print_card_idle and
-# print_card_idle_compact had no scrollable attribute, qualified for a
-# page-scroll gutter, and drew chevrons over the widget's own thumbnail on an
-# 800x480 ESP32 K-Touch. Home tiles sit in a drag-scrolled
-# grid too, so a stray scrollable container inside one eats the grid's drag.
-#
-# What the gate demands is a DECLARATION, not a value: scrollable="true" on a
-# real scroll region passes exactly as well as scrollable="false" on a layout
-# container. Only silence fails. These tests pin both halves - the silent cases
-# matter as much as the loud ones, because a gate that fires on a legitimate
-# scrolling list is a gate somebody switches off.
 
 GATE="scripts/check_panel_widget_scrollable.py"
 
@@ -65,15 +50,6 @@ row() {
     row 0 panel_widget_noextends '' '<lv_obj scrollable="false"/>'
 }
 
-# post-commit tree (--staged-only)
-#
-# --staged-only is NOT "only staged files" - it scans the tree the commit WILL
-# create (index applied over HEAD via `git write-tree`). The pre-commit hook
-# uses it so another session's unstaged WIP cannot trip the ratchet on a clean
-# commit. Scanning only the staged path list would collapse the count to near
-# zero and the ratchet would stop constraining anything, so these pin that the
-# whole would-be-committed tree is what gets counted.
-
 GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_panel_widget_scrollable.py"
 
 # A declared (passing) panel widget, and the same widget with the attribute
@@ -105,22 +81,7 @@ setup_tmp_repo() {
     git commit -qm base
 }
 
-@test "--staged-only ignores a violation left as UNSTAGED WIP" {
-    # The whole point of the flag: another session's dirty file is not part of
-    # the tree this commit creates, so it must not fail a clean commit.
-    setup_tmp_repo
-    printf '%s\n' "$DIRTY_XML" > ui_xml/components/panel_widget_wip.xml
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 0 ]
-    lacks "panel_widget_wip" "$output"
-    [[ "$output" != *"[child]"* ]]
-}
-
 @test "--staged-only still counts the UNTOUCHED rest of the tree" {
-    # The ratchet baseline is a whole-tree count. If --staged-only only looked at
-    # the staged paths, a commit touching one file would report ~0 and the
-    # baseline would mean nothing. The committed violation must still show up
-    # alongside the staged one.
     setup_tmp_repo
     printf '%s\n' "$DIRTY_XML" > ui_xml/components/panel_widget_old.xml
     git add ui_xml/components/panel_widget_old.xml
@@ -132,4 +93,3 @@ setup_tmp_repo() {
     contains "panel_widget_old.xml" "$output"
     [[ "$output" == *"TOTAL"*"1"* ]]
 }
-

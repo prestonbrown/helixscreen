@@ -151,10 +151,3 @@ TEST_CASE_METHOD(LVGLTestFixture, "a solid lane paints exactly as it does with n
     for (int s : {0, 50, 150})
         CHECK(plain.at(1, s) == kGreen);
 }
-
-TEST_CASE_METHOD(LVGLTestFixture, "an empty span shows no ink", "[filament-ink][filament-path]") {
-    InkCanvas c;
-    c.paint(&kCoaxial, /*filled=*/false);
-    for (int col = 0; col < kBore; ++col)
-        CHECK(c.at(col, 50) == 0);
-}

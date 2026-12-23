@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/telemetry-pull.sh against a fake API: what a pull downloads and keeps.
 
 setup() {

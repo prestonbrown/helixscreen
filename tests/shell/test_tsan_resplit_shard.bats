@@ -1,15 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/tsan_resplit_shard.sh, the retry `make test-tsan` runs
 # on a shard that died on TSan's reporter abort (#1293).
-#
-# The fake binary stands in for helix-tests-tsan: it lists a fixed set of test
-# names, reads them back through --input-file the way Catch2 does (one escaped
-# spec per line), and decides each run's outcome from the names it was given.
-# POISON_A and POISON_B abort only when they share a process, which is how the
-# real abort behaves: it needs an earlier case's event loop to tear down under
-# a later one.
 
 load helpers
 
@@ -99,4 +91,3 @@ run_resplit() { # rounds
     [ "$status" -eq 1 ]
     [[ "$output" == *"do not round-trip"* ]]
 }
-

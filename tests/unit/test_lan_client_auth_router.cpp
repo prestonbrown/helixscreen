@@ -173,32 +173,6 @@ TEST_CASE_METHOD(LanAuthRouterFixture,
     CHECK(rpc->params["app_id"] == "orca-second");
 }
 
-TEST_CASE_METHOD(LanAuthRouterFixture,
-                 "lan auth router: a second client waits rather than stacking a dialog",
-                 "[lanauth][router]") {
-    FakeMoonrakerClient client;
-    LanClientAuthRouter router(&client);
-
-    REQUIRE(deliver(client, request_frame("orca-abc", "orca-1")));
-    lv_obj_t* prompt = ModalStack::instance().top_dialog();
-    REQUIRE(prompt != nullptr);
-
-    // A different client while one prompt is up. Two dialogs would need two
-    // people standing at one printer to make sense of.
-    REQUIRE(deliver(client, request_frame("app-phone", "app-1")));
-    CHECK(ModalStack::instance().top_dialog() == prompt);
-
-    press_button(prompt, "btn_primary");
-
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    // The one answer belongs to the client that was actually being asked
-    // about — approving the wrong one would admit a device nobody looked at.
-    REQUIRE(client.rpc_count(kApproveMethod) == 1);
-    const auto* rpc = client.last_rpc();
-    REQUIRE(rpc != nullptr);
-    CHECK(rpc->params["clientid"] == "orca-abc");
-}
-
 // The gate cannot wedge shut
 
 TEST_CASE_METHOD(LanAuthRouterFixture,

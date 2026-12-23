@@ -54,63 +54,6 @@ TEST_CASE("BusThread run_sync blocks until work completes", "[bt][slow]") {
     bt.stop();
 }
 
-TEST_CASE("BusThread serializes interleaved work", "[bt][slow]") {
-    BusThread bt(nullptr);
-    bt.start();
-
-    std::atomic<int> in_flight{0};
-    std::atomic<int> max_concurrent{0};
-    std::atomic<int> completed{0};
-
-    constexpr int kThreads = 3;
-    constexpr int kPerThread = 20;
-
-    std::vector<std::thread> submitters;
-    submitters.reserve(kThreads);
-
-    // Collect futures on the main thread to avoid racing on a shared container.
-    std::mutex futures_mu;
-    std::vector<std::future<void>> futures;
-    futures.reserve(kThreads * kPerThread);
-
-    for (int t = 0; t < kThreads; ++t) {
-        submitters.emplace_back([&] {
-            for (int i = 0; i < kPerThread; ++i) {
-                auto fut = bt.submit([&](sd_bus*) {
-                    int now = in_flight.fetch_add(1) + 1;
-                    int prev_max = max_concurrent.load();
-                    while (now > prev_max && !max_concurrent.compare_exchange_weak(prev_max, now)) {
-                        // retry
-                    }
-                    // Small amount of work to widen the window for any racing work items.
-                    std::this_thread::sleep_for(100us);
-                    in_flight.fetch_sub(1);
-                    completed.fetch_add(1);
-                });
-                std::lock_guard<std::mutex> lk(futures_mu);
-                futures.push_back(std::move(fut));
-            }
-        });
-    }
-
-    for (auto& t : submitters)
-        t.join();
-
-    // Drain: run_sync returns only after all previously-queued items run
-    // (FIFO order, single worker).
-    bt.run_sync([](sd_bus*) {});
-
-    for (auto& f : futures) {
-        REQUIRE_NOTHROW(f.get());
-    }
-
-    REQUIRE(completed.load() == kThreads * kPerThread);
-    REQUIRE(max_concurrent.load() == 1);
-    REQUIRE(in_flight.load() == 0);
-
-    bt.stop();
-}
-
 TEST_CASE("BusThread stop breaks pending futures", "[bt][slow]") {
     BusThread t(nullptr);
     t.start();

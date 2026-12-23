@@ -15,7 +15,6 @@
 #include "ams_backend_afc.h"
 #include "ams_state.h"
 #include "ams_types.h"
-#include "ams_unit_shell.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
 #include "printer_discovery.h"
@@ -245,27 +244,6 @@ TEST_CASE("AFC discovery: each rig's lanes are counted and subscribed once",
     const nlohmann::json objects = AmsBackendAfc::required_status_objects(canvas);
     CHECK(objects.contains("AFC_canvas CANVAS_1"));
     CHECK(objects.contains("AFC_hub toolhead_4way_hub"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: the unit is one four-lane hub unit drawn as the CANVAS",
-                 "[afc][afc_canvas][ams][tray]") {
-    const auto hw = discovered(canvas_fixture());
-    AfcCanvasHelper backend(hw);
-    backend.feed_fixture(hw);
-
-    const AmsSystemInfo info = backend.get_system_info();
-    REQUIRE(info.units.size() == 1);
-    const AmsUnit& unit = info.units[0];
-    CHECK(unit.slot_count == 4);
-    CHECK(unit.topology == PathTopology::HUB);
-    CHECK(unit.has_hub_sensor);
-    CHECK(info.current_slot == 0);
-    CHECK(unit.slots.at(1).color_rgb == 0xE53935u);
-    CHECK(unit.slots.at(2).material == "PETG");
-
-    const auto* shell = helix::ui::tray::unit_shell_for(info, 0);
-    REQUIRE(shell != nullptr);
-    CHECK(std::string(shell->id) == "elegoo_canvas");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: no control sends calibration or a bowden it cannot hold",

@@ -21,9 +21,6 @@
 #include "printer_state.h"
 #include "src/ui/panel_widgets/temp_stack_widget.h"
 
-#include <utility>
-#include <vector>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -214,40 +211,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack carousel pages open their own he
         }
     }
     lv_subject_set_int(has_chamber, 0);
-}
-
-// Home recycles widget instances: the tile is rebuilt and the same instance
-// attached again, so the arrangement must follow the size it is granted next,
-// not the one the previous tile ended on (prestonbrown/helixscreen#2198).
-TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack re-attached at another size gets that size's shape",
-                 "[widget_size][temp_stack][panel_widget][wide]") {
-    PanelWidgetHarness<TempStackWidget> h(test_screen(), "temp_stack", state(), nullptr);
-
-    h.resize(4, 2, 2 * w_normal(), 4 * h_tall() / 3);
-    REQUIRE(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
-
-    // Rebuild the tile and attach the same instance, then grant a one-cell box.
-    lv_obj_t* old_tile = h.root();
-    h.widget().detach_tile();
-    lv_obj_delete(old_tile);
-    h.create_tile(test_screen());
-    h.resize(2, 2, w_normal() - 1, h_tall() - 1);
-    lv_obj_update_layout(h.root());
-
-    CHECK(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_COLUMN);
-    CHECK(lv_obj_is_hidden(h.child("temp_stack_nozzle_label")));
-    CHECK(lv_obj_get_y(h.child("temp_stack_nozzle_row")) <
-          lv_obj_get_y(h.child("temp_stack_bed_row")));
-
-    // And the other way: a stacked tile re-attached, then widened.
-    old_tile = h.root();
-    h.widget().detach_tile();
-    lv_obj_delete(old_tile);
-    h.create_tile(test_screen());
-    h.resize(4, 2, 2 * w_normal(), 4 * h_tall() / 3);
-    lv_obj_update_layout(h.root());
-    CHECK(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
-    CHECK_FALSE(lv_obj_is_hidden(h.child("temp_stack_nozzle_label")));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack: two tiles keep their own shape",

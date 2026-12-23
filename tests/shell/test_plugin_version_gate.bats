@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for check_plugin_version.py and its qc_plugin_version wiring: plugin
 # code that differs from the last release under the same PLUGIN_VERSION fails.
 

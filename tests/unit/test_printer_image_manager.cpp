@@ -1,41 +1,53 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2026 356C LLC
 
-/**
- * @file test_printer_image_manager.cpp
- * @brief Unit tests for PrinterImageManager — image selection, import, and conversion
- */
+#include "ui_nav_manager.h"
+#include "ui_overlay_printer_image.h"
 
-#include "../../include/lvgl_image_writer.h"
 #include "../../include/printer_image_manager.h"
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/icon_test_images.h"
 #include "../test_helpers/printer_image_regions_test_access.h"
 #include "../test_helpers/typed_mock_backend.h"
+#include "../test_helpers/usb_scan_wait.h"
 #include "ams_state.h"
-#include "app_globals.h"
 #include "config.h"
+#include "core/http_executor.h"
+#include "core/update_queue.h"
 #include "lvgl/lvgl.h"
 #include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_image_regions.h"
+#include "printer_image_variants.h"
 #include "printer_state.h"
 #include "stb_alloc_budget.h"
+#include "usb_backend_mock.h"
+#include "usb_manager.h"
 #include "wizard_config_paths.h"
 
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <map>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 namespace fs = std::filesystem;
+using helix::AmsType;
+using helix::printer_images::HardwareFacts;
+using helix::printer_images::is_known_variant_condition;
+using helix::printer_images::is_valid_variant_condition_value;
+using helix::printer_images::variant_matches;
+using nlohmann::json;
 
 /// A 24-bit all-red BMP. stb reads by content, so it works under any extension.
 static void write_test_bmp(const std::string& path, int width = 4, int height = 4) {
@@ -63,16 +75,6 @@ static void write_test_bmp(const std::string& path, int width = 4, int height = 
     }
     std::ofstream f(path, std::ios::binary);
     f.write(reinterpret_cast<const char*>(bmp.data()), bmp.size());
-}
-
-/// Write a file filled with zeros (to exceed size limit)
-static void write_oversized_file(const std::string& path, size_t size) {
-    std::vector<char> data(size, 0);
-    // Minimum valid BMP header so it's recognized as an image
-    data[0] = 'B';
-    data[1] = 'M';
-    std::ofstream f(path, std::ios::binary);
-    f.write(data.data(), data.size());
 }
 
 /// Helper: read entire file into byte vector
@@ -104,53 +106,6 @@ struct TempDir {
     }
 };
 } // namespace
-
-TEST_CASE("PrinterImageManager get_shipped_images returns list", "[printer_image_manager]") {
-    auto& pim = helix::PrinterImageManager::instance();
-    auto shipped = pim.get_shipped_images(800);
-
-    // Should find PNG files in assets/images/printers/
-    // This test depends on the actual assets being present (they are in the worktree)
-    if (fs::exists("assets/images/printers/")) {
-        REQUIRE(shipped.size() > 0);
-
-        // Each entry should have valid fields
-        for (const auto& img : shipped) {
-            CHECK(img.id.rfind("shipped:", 0) == 0);
-            CHECK_FALSE(img.display_name.empty());
-            CHECK_FALSE(img.preview_path.empty());
-        }
-
-        // Should contain a known printer
-        bool found_voron = false;
-        for (const auto& img : shipped) {
-            if (img.id == "shipped:voron-v2") {
-                found_voron = true;
-                break;
-            }
-        }
-        CHECK(found_voron);
-    }
-}
-
-TEST_CASE("PrinterImageManager refuses a file or a picture that is too large",
-          "[printer_image_manager]") {
-    TempDir tmp;
-    auto& pim = helix::PrinterImageManager::instance();
-    pim.init(tmp.str());
-
-    const std::string big_file = tmp.str() + "/huge.bmp";
-    write_oversized_file(big_file, 6 * 1024 * 1024); // over 5 MB
-    const std::string big_picture = tmp.str() + "/wide.bmp";
-    write_test_bmp(big_picture, 3000, 4); // over 2048 px, in a small file
-
-    for (const auto& path : {big_file, big_picture}) {
-        CAPTURE(path);
-        const auto result = pim.import_image(path);
-        CHECK_FALSE(result.success);
-        CHECK(result.error.find("too large") != std::string::npos);
-    }
-}
 
 TEST_CASE("PrinterImageManager import stores both sizes, lists the picture and deletes it",
           "[printer_image_manager]") {
@@ -217,25 +172,6 @@ TEST_CASE("PrinterImageManager lists only the pictures that could not be importe
     CHECK(invalid[0].display_name == "aaa bad");
 }
 
-TEST_CASE("PrinterImageManager scan_for_images finds PNG/JPG case-insensitively",
-          "[printer_image_manager]") {
-    TempDir tmp;
-    auto& pim = helix::PrinterImageManager::instance();
-    pim.init(tmp.str());
-
-    std::string custom_dir = pim.get_custom_dir();
-
-    // scan_for_images checks .png/.jpg/.jpeg — not .bmp
-    // Create files with mixed-case extensions
-    write_test_bmp(custom_dir + "lower.png");
-    write_test_bmp(custom_dir + "upper.PNG");
-    write_test_bmp(custom_dir + "mixed.JpG");
-
-    auto found = pim.scan_for_images(custom_dir);
-    // All three should be found (case-insensitive extension matching)
-    CHECK(found.size() == 3);
-}
-
 TEST_CASE("PrinterImageManager auto_import_raw_images imports valid, skips converted",
           "[printer_image_manager]") {
     TempDir tmp;
@@ -245,22 +181,6 @@ TEST_CASE("PrinterImageManager auto_import_raw_images imports valid, skips conve
 
     CHECK(pim.auto_import_raw_images() == 1);
     CHECK(pim.auto_import_raw_images() == 0);
-}
-
-TEST_CASE("PrinterImageManager::format_display_name", "[printer_image_manager]") {
-    struct Row {
-        const char* file;
-        const char* label;
-    };
-    // A separator between two digits is a version dot.
-    for (const Row& row :
-         {Row{"voron-trident", "voron trident"}, Row{"voron_trident", "voron trident"},
-          Row{"voron-0-2", "voron 0.2"}, Row{"v1_0_0", "v1.0.0"},
-          Row{"my_printer-v2-0-1", "my printer v2.0.1"}, Row{"model-24r2", "model 24r2"},
-          Row{"-hello-", " hello "}, Row{"printer", "printer"}, Row{"", ""}}) {
-        CAPTURE(row.file);
-        CHECK(helix::PrinterImageManager::format_display_name(row.file) == row.label);
-    }
 }
 
 TEST_CASE("PrinterImageManager import and delete clear the image's user tags",
@@ -355,33 +275,6 @@ TEST_CASE_METHOD(DetectedK2Fixture,
     }
 }
 
-TEST_CASE_METHOD(DetectedK2Fixture, "PrinterImageManager custom image wins over an image variant",
-                 "[printer_image_manager][printer_image_variants]") {
-    auto& pim = PrinterImageManager::instance();
-    // Declared after cfg so it unwinds first, while the directory still exists.
-    struct ClearActive {
-        PrinterImageManager& pim;
-        ~ClearActive() {
-            pim.set_active_image("");
-        }
-    };
-    const ConfigDirGuard cfg("pim_custom_beats_variant");
-    const ClearActive clear_active{pim};
-    pim.init(cfg.dir.string());
-    AmsState::instance().add_backend(std::make_unique<test::TypedMockBackend>(AmsType::CFS));
-    REQUIRE(pim.get_displayed_image_path(800).find("creality-k2-cfs") != std::string::npos);
-
-    const std::string image = cfg.dir.string() + "/my-k2.bmp";
-    write_test_bmp(image);
-    const auto imported = pim.import_image(image);
-    REQUIRE(imported.success);
-    pim.set_active_image(imported.id);
-
-    const std::string displayed = pim.get_displayed_image_path(800);
-    CHECK(displayed.find("my-k2") != std::string::npos);
-    CHECK(displayed.find("creality-k2") == std::string::npos);
-}
-
 TEST_CASE_METHOD(DetectedK2Fixture,
                  "PrinterImageManager a filament system that reports no hardware shows the plain "
                  "image",
@@ -415,4 +308,124 @@ TEST_CASE("PrinterImageManager import of a PNG that inflates without end fails w
     const auto result = pim.import_image(bomb_path);
     CHECK_FALSE(result.success);
     CHECK(outer.peak() < 8u * 1024 * 1024);
+}
+
+// The printer image overlay lists a stick's images without walking it
+//        on the UI thread.
+
+TEST_CASE_METHOD(LVGLUITestFixture, "printer image overlay walks the stick off the UI thread",
+                 "[usb][usb_async][printer_image]") {
+    const fs::path stick =
+        fs::temp_directory_path() / ("helix_image_stick_" + std::to_string(::getpid()));
+    fs::remove_all(stick);
+    fs::create_directories(stick);
+    REQUIRE(fs::exists("assets/images/filament_spool.png"));
+    fs::copy_file("assets/images/filament_spool.png", stick / "printer.png");
+
+    UsbManager manager(true);
+    REQUIRE(manager.start());
+    auto* backend = static_cast<UsbBackendMock*>(manager.get_backend());
+    REQUIRE(backend != nullptr);
+    backend->simulate_drive_insert(UsbDrive(stick.string(), "/dev/sda1", "STICK"));
+
+    auto& overlay = helix::settings::get_printer_image_overlay();
+    overlay.set_usb_manager(&manager);
+
+    // Hold every fast-lane worker so a walk handed to the lane cannot finish.
+    auto& lane = helix::http::HttpExecutor::fast();
+    REQUIRE(lane.running());
+    std::promise<void> release;
+    std::shared_future<void> gate = release.get_future().share();
+    for (int i = 0; i < 4; ++i) {
+        lane.submit([gate] { gate.wait(); });
+    }
+
+    REQUIRE(overlay.show(test_screen()));
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* list = lv_obj_find_by_name(lv_screen_active(), "usb_images_list");
+    REQUIRE(list != nullptr);
+    CHECK(lv_obj_get_child_count(list) == 0);
+
+    release.set_value();
+    helix::test::wait_for_usb_scan([&] { return overlay.usb_scan_in_flight(); });
+    CHECK(lv_obj_get_child_count(list) == 1);
+
+    overlay.close();
+    helix::ui::UpdateQueue::instance().drain();
+    overlay.set_usb_manager(nullptr);
+    manager.stop();
+    fs::remove_all(stick);
+}
+
+// The image_variants matcher: which database image a detected printer shows
+
+namespace {
+
+const HardwareFacts kNoHardware{};
+const HardwareFacts kCfs{{AmsType::CFS}};
+const HardwareFacts kTopFitted{{}, true};
+const HardwareFacts kChamberHeater{{}, false, true};
+
+} // namespace
+
+TEST_CASE("variant_matches needs every condition, well formed", "[printer_image_variants]") {
+    const json cfs_and_top{{"filament_system", "cfs"}, {"enclosure_top", true}};
+    struct Row {
+        json when;
+        HardwareFacts hardware;
+        bool matches;
+    };
+    const Row rows[] = {
+        {json::object(), kNoHardware, true},
+        {{{"enclosure", true}}, kCfs, false},
+        {{{"filament_system", "cfs"}, {"unit_count", 2}}, kCfs, false},
+        {"cfs", kCfs, false},
+        {json::array(), kCfs, false},
+        {{{"filament_system", 6}}, kCfs, false},
+        {{{"filament_system", "not-a-system"}}, kNoHardware, false},
+        // "none" names no filament system, so it cannot match a bare printer.
+        {{{"filament_system", "none"}}, kNoHardware, false},
+        // A tool changer is a kind of toolhead, not a filament system.
+        {{{"filament_system", "tool_changer"}}, HardwareFacts{{AmsType::TOOL_CHANGER}}, false},
+        // false names the bare printer, which includes one that reports no top or heater.
+        {{{"enclosure_top", false}}, kNoHardware, true},
+        {{{"enclosure_top", false}}, kTopFitted, false},
+        {{{"chamber_heater", false}}, kNoHardware, true},
+        {{{"chamber_heater", false}}, kChamberHeater, false},
+        {cfs_and_top, HardwareFacts{{AmsType::CFS}, true}, true},
+        {cfs_and_top, kCfs, false},
+        {cfs_and_top, kTopFitted, false},
+        {{{"enclosure_top", 1}}, kTopFitted, false},
+        {{{"enclosure_top", "true"}}, kTopFitted, false},
+        {{{"enclosure_top", nullptr}}, kNoHardware, false},
+        {{{"enclosure_top", 0}}, kNoHardware, false},
+        {{{"chamber_heater", 1}}, kChamberHeater, false},
+        {{{"chamber_heater", nullptr}}, kNoHardware, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.when.dump());
+        CHECK(variant_matches(row.when, row.hardware) == row.matches);
+    }
+}
+
+TEST_CASE("variant condition vocabulary", "[printer_image_variants]") {
+    struct Row {
+        const char* key;
+        json value;
+        bool known, valid;
+    };
+    const Row rows[] = {
+        {"filament_system", "cfs", true, true},   {"filament_system", "happy_hare", true, true},
+        {"filament_system", "none", true, false}, {"filament_system", "tool_changer", true, false},
+        {"filament_system", 6, true, false},      {"enclosure", true, false, false},
+        {"enclosure_top", true, true, true},      {"enclosure_top", false, true, true},
+        {"enclosure_top", 1, true, false},        {"enclosure_top", "true", true, false},
+        {"chamber_heater", true, true, true},     {"chamber_heater", false, true, true},
+        {"chamber_heater", 1, true, false},       {"chamber_heater", "true", true, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.key, row.value.dump());
+        CHECK(is_known_variant_condition(row.key) == row.known);
+        CHECK(is_valid_variant_condition_value(row.key, row.value) == row.valid);
+    }
 }

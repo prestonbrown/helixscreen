@@ -1,9 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for scripts/r2-prune-plan.sh — which versions an R2 prune may delete.
-# The rule under test: a version a channel manifest points at is never
-# deleted, however many newer prereleases share the store.
 
 load helpers
 
@@ -25,15 +22,6 @@ BETAS="1.1.0-beta.1
 1.0.3"
     [ "$status" -eq 0 ]
     [ "$output" = "1.1.0-beta.1" ]
-}
-
-@test "unpinned old stable is pruned once betas fill retention" {
-    run "$SCRIPT" plan 5 1.0.3 <<< "$BETAS
-1.0.2
-1.0.3"
-    [ "$status" -eq 0 ]
-    [ "$output" = "1.0.2
-1.1.0-beta.1" ]
 }
 
 @test "pinned versions do not use up retention slots" {

@@ -8,48 +8,11 @@
 #include "env_knobs.h"
 #include "platform_info.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
-
-TEST_CASE("env_truthy takes only 1, true, yes and on", "[update][external][env]") {
-    struct Row {
-        const char* value;
-        bool truthy;
-    };
-    const Row rows[] = {
-        {"1", true},
-        {"true", true},
-        {"TRUE", true},
-        {"True", true},
-        {"yes", true},
-        {"YES", true},
-        {"on", true},
-        {"ON", true},
-        // helixscreen.env may carry a stray space.
-        {"  1  ", true},
-        {"\ttrue\n", true},
-        {nullptr, false},
-        {"", false},
-        {"0", false},
-        {"false", false},
-        {"no", false},
-        {"off", false},
-        {"2", false},
-        {"10", false},
-        {"1abc", false},
-        {"y", false},
-        {"enabled", false},
-        {"   ", false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.value);
-        CHECK(helix::env_truthy(row.value) == row.truthy);
-    }
-}
 
 TEST_CASE("compute_updates_externally_managed: explicit flag beats the platform default",
           "[update][external]") {

@@ -59,12 +59,6 @@ SH
     done
 }
 
-# --- Re-run safety -----------------------------------------------------------
-# Seeding also runs on `install.sh --update`, after the user's settings.json has
-# been restored. Clearing wizard_completed there sends a configured user back
-# through first-boot setup; on a multi-printer config the app's stale-entry
-# recovery then archives the active printer out of the list entirely.
-
 # Write a settings.json that looks like a user who finished the wizard.
 _seed_configured_settings() {
     cat > "$SETTINGS_FILE" <<'JSON'
@@ -97,10 +91,6 @@ assert p['moonraker_host'] == '192.168.1.50', p
 assert p['heaters']['bed'] == 'heater_bed', p
 "
 }
-
-# --- Every settings.json writer: symlink, corruption ------------------------
-# These writers run after setup_config_symlink, so settings.json can be a link
-# into printer_data, and an unparseable file is Config::init's to recover.
 
 _link_settings_into_printer_data() {
     PD="$BATS_TEST_TMPDIR/printer_data/config/helixscreen"

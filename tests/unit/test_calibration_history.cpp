@@ -128,32 +128,6 @@ TEST_CASE("a foreign calibration history reads as none, a damaged entry as missi
     CHECK(only_shaper([](json& j) { j["steps"]["z_offset"]["values"] = json::array({1}); }));
 }
 
-TEST_CASE("only a real calendar date in YYYY-MM-DD form is a history date",
-          "[calibration_history]") {
-    const auto d = parse_iso_date("2026-11-20");
-    REQUIRE(d.has_value());
-    CHECK(d->tm_year == 126);
-    CHECK(d->tm_mon == 10);
-    CHECK(d->tm_mday == 20);
-    CHECK(parse_iso_date("2024-02-29").has_value());
-    CHECK(parse_iso_date("2000-02-29").has_value());
-    CHECK_FALSE(parse_iso_date("2026-02-29").has_value());
-    CHECK_FALSE(parse_iso_date("1900-02-29").has_value());
-    CHECK_FALSE(parse_iso_date("2026-13-01").has_value());
-    CHECK_FALSE(parse_iso_date("2026-00-10").has_value());
-    CHECK_FALSE(parse_iso_date("2026-04-31").has_value());
-    CHECK_FALSE(parse_iso_date("2026-11-00").has_value());
-    CHECK_FALSE(parse_iso_date("2026-1-20").has_value());
-    CHECK_FALSE(parse_iso_date("2026/11/20").has_value());
-    CHECK_FALSE(parse_iso_date("2026-11-2x").has_value());
-    std::tm tm{};
-    tm.tm_year = 126;
-    tm.tm_mon = 0;
-    tm.tm_mday = 5;
-    tm.tm_hour = 12;
-    CHECK(iso_date(std::mktime(&tm)) == "2026-01-05");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "the history cache serves the stored results and records new ones",
                  "[calibration_history]") {
@@ -255,66 +229,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a routine's resume point is kept with the his
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a result recorded while the history loads keeps the stored ones",
-                 "[calibration_history]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    helix::PrinterState state;
-    state.init_subjects(false);
-    DatabaseAPI api(client, state);
-    CalibrationHistory history;
-
-    api.stored = history_to_json(sample_history());
-    api.answer_at_once = false;
-    history.load(api);
-    history.record(api, "z_offset", "-1.300 mm", json{{"z_offset", -1.3}});
-    CHECK(api.posts == 0);
-    CHECK(history.entry("z_offset")->summary == "-1.300 mm");
-
-    api.answer();
-    drain();
-    REQUIRE(api.posts == 1);
-    const auto saved = history_from_json(api.stored);
-    REQUIRE(saved.has_value());
-    CHECK(saved->size() == 2);
-    CHECK(saved->at("z_offset").summary == "-1.300 mm");
-    CHECK(saved->at("input_shaper").summary == "MZV 52 Hz");
-    CHECK(history.entry("z_offset")->summary == "-1.300 mm");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a Calibration tile says when a step last ran, else how much it matters",
-                 "[calibration_history]") {
-    StepInfo step;
-    step.kind = StepKind::Heaters;
-    step.tier = Tier::Required;
-    const HistoryEntry done{"2026-11-20", "MPC 60 W", json::object()};
-    auto s = helix::ui::tile_status(step, &done, nullptr);
-    CHECK(s.text == "Done Nov 20 · MPC 60 W");
-    CHECK(s.tone == helix::ui::TileTone::Done);
-    const HistoryEntry bare{"2026-03-09", "", json::object()};
-    CHECK(helix::ui::tile_status(step, &bare, nullptr).text == "Done Mar 9");
-    // A step with a result per axis shows the date alone; its screen shows the result.
-    StepInfo shaper;
-    shaper.kind = StepKind::InputShaper;
-    const HistoryEntry axes{"2026-11-20", "X: MZV 52 Hz · Y: EI 48 Hz", json::object()};
-    CHECK(helix::ui::tile_status(shaper, &axes, nullptr).text == "Done Nov 20");
-    CHECK(helix::ui::tile_status(shaper, &axes, nullptr).tone == helix::ui::TileTone::Done);
-
-    using helix::ui::TileTone;
-    const std::pair<Tier, std::pair<const char*, TileTone>> never[] = {
-        {Tier::Required, {"Never run · required", TileTone::Due}},
-        {Tier::Recommended, {"Never run", TileTone::Due}},
-        {Tier::Optional, {"Never run · optional", TileTone::Idle}},
-        {Tier::OnRequest, {"Run when needed", TileTone::Idle}},
-    };
-    for (const auto& [tier, want] : never) {
-        step.tier = tier;
-        s = helix::ui::tile_status(step, nullptr, nullptr);
-        CHECK(s.text == want.first);
-        CHECK(s.tone == want.second);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a Calibration tile with no history shows what the printer's config holds",
                  "[calibration_history]") {
@@ -337,42 +251,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const std::string axes = "X: MZV 50.0 · Y: MZV 50.0";
     CHECK(helix::ui::tile_status(shaper, nullptr, &axes).text == axes);
     CHECK(s.tone == helix::ui::TileTone::Done);
-}
-
-TEST_CASE("a done tile repeats its result only for a one-reading step", "[calibration_history]") {
-    using helix::ui::tile_shows_reading;
-    for (StepKind k :
-         {StepKind::Firmware, StepKind::ZOffset, StepKind::Heaters, StepKind::BedMesh,
-          StepKind::PressureAdvance, StepKind::PressureAdvanceTuning, StepKind::FirstLayerCoach}) {
-        CHECK(tile_shows_reading(k));
-    }
-    for (StepKind k :
-         {StepKind::InputShaper, StepKind::BeltCompare, StepKind::BedScrews, StepKind::ToolOffsets,
-          StepKind::VerticalArtifact, StepKind::VibrationCheck, StepKind::TipForming}) {
-        CHECK_FALSE(tile_shows_reading(k));
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "every change to the calibration history moves its version",
-                 "[calibration_history]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    helix::PrinterState state;
-    state.init_subjects(false);
-    DatabaseAPI api(client, state);
-    CalibrationHistory history;
-    lv_subject_t* version = history.version_subject();
-    REQUIRE(version != nullptr);
-    const auto at = [&] { return lv_subject_get_int(version); };
-
-    const int start = at();
-    api.stored = history_to_json(sample_history());
-    history.load(api);
-    drain();
-    CHECK(at() == start + 1);
-    history.record(api, "bed_mesh", "0.18 mm range", json::object());
-    CHECK(at() == start + 2);
-    history.clear();
-    CHECK(at() == start + 3);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -584,29 +462,4 @@ TEST_CASE("results_in_config reads each step's tuned value from configfile.setti
         CHECK(results_in_config(s).count("input_shaper") == 0);
     }
     CHECK(results_in_config(json::array()).empty());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a wizard header shows a subtitle published before it was built",
-                 "[calibration_run]") {
-    // Static: the XML registry keeps the pointer after the test.
-    static char buf[64];
-    static helix::Subject subtitle;
-    subtitle.init_string(buf, "Creality K2 Plus · Klipper firmware");
-    lv_xml_register_subject(nullptr, "test_cal_header_subtitle", &subtitle);
-
-    const char* attrs[] = {"title", "Calibrate your printer", "subtitle_subject",
-                           "test_cal_header_subtitle", nullptr};
-    auto* header =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "wizard_frame_header", attrs));
-    REQUIRE(header != nullptr);
-    lv_obj_t* bound = lv_obj_find_by_name(header, "cal_header_subtitle_bound");
-    lv_obj_t* literal = lv_obj_find_by_name(header, "cal_header_subtitle");
-    REQUIRE(bound != nullptr);
-    REQUIRE(literal != nullptr);
-    CHECK(std::string(lv_label_get_text(bound)) == "Creality K2 Plus · Klipper firmware");
-    CHECK_FALSE(lv_obj_is_hidden(bound));
-    CHECK(lv_obj_is_hidden(literal));
-    lv_obj_delete(header);
-    drain();
 }

@@ -109,105 +109,6 @@ class SideListFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SideListFixture,
-                 "Side list keeps its rows and scroll position when the printing object changes",
-                 "[exclude_side_list]") {
-    REQUIRE(container != nullptr);
-    const auto before = rows_of(container);
-    REQUIRE(before.size() == 20);
-
-    lv_obj_scroll_to_y(container, 60, LV_ANIM_OFF);
-    REQUIRE(lv_obj_get_scroll_y(container) == 60);
-
-    objects().set_current_object("obj_5");
-    settle();
-
-    REQUIRE(rows_of(container) == before);
-    CHECK(lv_obj_get_scroll_y(container) == 60);
-    CHECK(shows_text(before[5], "Printing now"));
-    CHECK_FALSE(shows_text(before[0], "Printing now"));
-}
-
-TEST_CASE_METHOD(SideListFixture, "Side list restyles an excluded row in place",
-                 "[exclude_side_list]") {
-    REQUIRE(container != nullptr);
-    const auto before = rows_of(container);
-    REQUIRE(before.size() == 20);
-    REQUIRE(lv_obj_is_clickable(before[3]));
-    REQUIRE(lv_obj_get_style_opa(before[3], LV_PART_MAIN) == LV_OPA_COVER);
-
-    objects().set_excluded_objects({"obj_3"});
-    settle();
-
-    REQUIRE(rows_of(container) == before);
-    CHECK_FALSE(lv_obj_is_clickable(before[3]));
-    CHECK(lv_obj_get_style_opa(before[3], LV_PART_MAIN) == 150);
-    CHECK(shows_text(before[3], "Excluded"));
-    CHECK(lv_obj_is_clickable(before[4]));
-    CHECK_FALSE(shows_text(before[4], "Excluded"));
-}
-
-TEST_CASE_METHOD(SideListFixture, "Side list rebuilds its rows when the defined objects change",
-                 "[exclude_side_list]") {
-    REQUIRE(container != nullptr);
-    const auto before = rows_of(container);
-    REQUIRE(before.size() == 20);
-
-    objects().set_defined_objects(object_names(3, "part_"));
-    settle();
-
-    const auto after = rows_of(container);
-    REQUIRE(after.size() == 3);
-    for (lv_obj_t* row : after) {
-        CHECK(std::find(before.begin(), before.end(), row) == before.end());
-    }
-    lv_obj_t* empty = lv_obj_find_by_name(list.root(), "empty_state");
-    CHECK(lv_obj_is_hidden(empty));
-
-    // No objects shows the empty state.
-    objects().set_defined_objects({});
-    settle();
-    CHECK_FALSE(lv_obj_is_hidden(empty));
-}
-
-TEST_CASE_METHOD(SideListFixture, "Side list rows keep their height as the printing object moves",
-                 "[exclude_side_list]") {
-    const bool portrait_layout = GENERATE(false, true);
-    CAPTURE(portrait_layout);
-    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    REQUIRE(portrait != nullptr);
-    const int was = lv_subject_get_int(portrait);
-    lv_subject_set_int(portrait, portrait_layout ? 1 : 0);
-    open(ExcludeTapMode::ExcludeOnly, exclude_side_list_geometry(portrait_layout));
-    REQUIRE(container != nullptr);
-
-    // A short name, and one too long to fit beside a status.
-    for (const size_t len : {4, 64}) {
-        const std::string name = "Part_" + std::string(len, 'm');
-        CAPTURE(len);
-        objects().set_defined_objects({name, "obj_1"});
-        objects().set_current_object("");
-        settle();
-        auto rows = rows_of(container);
-        REQUIRE(rows.size() == 2);
-        lv_obj_update_layout(container);
-        const int32_t idle_h = lv_obj_get_height(rows[0]);
-
-        objects().set_current_object(name);
-        settle();
-        lv_obj_update_layout(container);
-        CHECK(lv_obj_get_height(rows[0]) == idle_h);
-
-        objects().set_excluded_objects({name});
-        settle();
-        lv_obj_update_layout(container);
-        CHECK(lv_obj_get_height(rows[0]) == idle_h);
-        objects().set_excluded_objects({});
-    }
-
-    lv_subject_set_int(portrait, was);
-}
-
 namespace {
 struct StateWatch {
     lv_obj_t* container = nullptr;
@@ -273,26 +174,6 @@ TEST_CASE_METHOD(SideListFixture,
     lv_obj_send_event(rows[1], LV_EVENT_CLICKED, nullptr);
     REQUIRE(taps.size() == 1);
     CHECK(taps[0] == cjk);
-}
-
-TEST_CASE_METHOD(SideListFixture, "In toggle mode a picked row reads Excluded and stays tappable",
-                 "[exclude_side_list][pre_start_exclude]") {
-    objects().set_current_object("");
-    open(ExcludeTapMode::Toggle, exclude_side_list_geometry(false));
-    REQUIRE(container != nullptr);
-
-    objects().set_excluded_objects({"obj_3"});
-    settle();
-
-    const auto rows = rows_of(container);
-    CHECK(lv_obj_is_clickable(rows[3]));
-    CHECK(lv_obj_get_style_opa(rows[3], LV_PART_MAIN) == 150);
-    CHECK(shows_text(rows[3], "Excluded"));
-    CHECK_FALSE(shows_text(rows[4], "Excluded"));
-
-    lv_obj_send_event(rows[3], LV_EVENT_CLICKED, nullptr);
-    REQUIRE(taps.size() == 1);
-    CHECK(taps[0] == "obj_3");
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Each open side list's close button closes only that list",

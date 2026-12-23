@@ -162,7 +162,7 @@ above and from CI:
 | ea36bbac3e | main-batch46 | ci-shards | `tests/unit/test_print_status_widget_detailed_format.cpp:198` |
 | e5af2c8998 | main-batch46 | ci-shards | `tests/unit/test_persisted_setting.cpp:571` (the setting mirror, fixed in 08b7539ae1) |
 | 45e0c6567f | beta18 | ci-shards | `tests/unit/test_xml_bind_compose.cpp:269` |
-| 2efbeed9b5 | beta18 | ci-shards | `test_context_menu_row_width.cpp:207`, `test_printer_retarget.cpp:177` |
+| 2efbeed9b5 | beta18 | ci-shards | `test_context_menu.cpp`, `test_printer_retarget.cpp:177` |
 | e5d00a9b31 | beta18 | ci-shards | `test_prep_start_waiter.cpp:199`, `test_queued_job_start.cpp:516` |
 | eeaa26e97e | beta17-recut | ci-shards | sweep log for it is gone; rerun to name it |
 | 30381fe81f | beta18 | bats, quality | bats `not ok 575` (override_store_ assignment lint); quality: 2 `src/` files undecided for ESP32 |

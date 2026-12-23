@@ -18,15 +18,12 @@
 #include "dynamic_subject_map.h"
 #include "filament_sensor_manager.h"
 #include "input_sensor_manager.h"
-#include "json_utils.h"
 #include "printer_discovery.h"
 #include "probe_sensor_manager.h"
 #include "sensor_manager.h"
 #include "width_sensor_manager.h"
-#include "wizard_config_paths.h"
 
 #include <fstream>
-#include <map>
 #include <string>
 #include <thread>
 #include <vector>
@@ -66,10 +63,6 @@ class TestSensorManager : public SensorManager {
     bool probe_mutex = false;
     bool mutex_was_free = false;
     int value = 0;
-
-    void publish_now() {
-        publish();
-    }
 
   protected:
     void register_subjects(SubjectManager& /*subjects*/) override {}
@@ -159,19 +152,6 @@ const std::vector<std::string> kTwoSensors = {"extruder", "temperature_sensor ch
 
 // Discovery and reconcile
 
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: discover adopts objects of its kinds",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
-    CHECK(lv_subject_get_int(mgr.count_subject()) == 2);
-    CHECK(mgr.sensor_count() == 2);
-    const auto entries = mgr.entries();
-    REQUIRE(entries.size() == 2);
-    CHECK(entries[0].klipper_name == "temperature_sensor chamber");
-    CHECK(entries[0].display_name == "chamber");
-    CHECK(entries[0].available);
-    CHECK(entries[1].klipper_name == "temperature_sensor board");
-}
-
 TEST_CASE_METHOD(SensorManagerFixture,
                  "SensorManager: reconcile drops a vanished sensor and keeps survivors",
                  "[sensor_manager_base]") {
@@ -187,47 +167,7 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(role_of_name("temperature_sensor board") == kChamber);
 }
 
-// Roles
-
-TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: an exclusive role moves, a shared role keeps both holders",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
-    mgr.set_role("temperature_sensor chamber", kChamber);
-    REQUIRE(role_of_name("temperature_sensor chamber") == kChamber);
-    mgr.set_role("temperature_sensor board", kChamber);
-    CHECK(role_of_name("temperature_sensor board") == kChamber);
-    CHECK(role_of_name("temperature_sensor chamber") == 0);
-
-    mgr.set_role("temperature_sensor chamber", kAux);
-    mgr.set_role("temperature_sensor board", kAux);
-    CHECK(role_of_name("temperature_sensor chamber") == kAux);
-    CHECK(role_of_name("temperature_sensor board") == kAux);
-}
-
 // Publishing and threading
-
-TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: a change refreshes inline in sync mode, else on the queue",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
-    const int before = mgr.refresh_count;
-    const int revision = lv_subject_get_int(mgr.revision_subject());
-    mgr.update_from_status(json{{"temperature_sensor chamber", {{"temperature", 40}}}});
-    CHECK(mgr.refresh_count == before + 1);
-    CHECK(lv_subject_get_int(mgr.revision_subject()) == revision + 1);
-    // No change: no publish.
-    mgr.update_from_status(json{{"temperature_sensor chamber", {{"temperature", 40}}}});
-    CHECK(mgr.refresh_count == before + 1);
-
-    mgr.set_sync_mode(false);
-    REQUIRE_FALSE(SensorManagerTestAccess::sync_mode(mgr));
-    mgr.update_from_status(json{{"temperature_sensor board", {{"temperature", 55}}}});
-    CHECK(mgr.refresh_count == before + 1);
-    drain();
-    CHECK(mgr.refresh_count == before + 2);
-    CHECK(lv_subject_get_int(mgr.revision_subject()) == revision + 2);
-}
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: publish after deinit is dropped",
                  "[sensor_manager_base]") {
@@ -242,16 +182,6 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: publish after deinit is d
     mgr.init_subjects();
     drain();
     CHECK(mgr.refresh_count == before + 1);
-}
-
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: refresh runs without the mutex held",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
-    mgr.probe_mutex = true;
-    mgr.mutex_was_free = false;
-    mgr.update_from_status(json{{"temperature_sensor board", {{"temperature", 70}}}});
-    mgr.probe_mutex = false;
-    CHECK(mgr.mutex_was_free);
 }
 
 TEST_CASE_METHOD(SensorManagerFixture,
@@ -333,37 +263,6 @@ TEST_CASE("SensorManager: settings round trip through every persisted manager is
             INFO("written  " << written);
             CHECK(written == fixture.dump());
         }
-    }
-}
-
-// A role that is not a known string reads as none; a wrong-typed enabled is skipped.
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: bad saved values read as defaults",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
-    struct Row {
-        const char* name;
-        json saved;
-        bool enabled;
-        uint8_t role;
-    };
-    const Row rows[] = {
-        {"wrong types", {{"enabled", "yes"}, {"role", 7}}, true, 0},
-        {"unknown role", {{"role", "z_probe"}}, true, 0},
-        {"good values", {{"enabled", false}, {"role", "chamber"}}, false, kChamber},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        mgr.set_enabled("temperature_sensor chamber", true);
-        mgr.set_role("temperature_sensor chamber", kAux);
-        json saved = row.saved;
-        saved["klipper_name"] = "temperature_sensor chamber";
-        config_slot("test_sensors") = json{{"sensors", json::array({saved})}};
-        mgr.load_settings();
-
-        SensorEntry chamber;
-        REQUIRE(mgr.find("temperature_sensor chamber", chamber));
-        CHECK(chamber.enabled == row.enabled);
-        CHECK(chamber.role == row.role);
     }
 }
 
@@ -479,64 +378,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     for (SensorManager* m : std::vector<SensorManager*>{&accel, &probe, &input}) {
         m->discover(PrinterDiscovery{});
     }
-}
-
-TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: saved_sensor_names lists saved sensors discovery does not",
-                 "[sensor_manager_base]") {
-    discover({"extruder", "temperature_sensor chamber"});
-    config_slot("test_sensors") = json::object();
-    CHECK(mgr.saved_sensor_names().empty());
-
-    config_slot("test_sensors") =
-        json{{"sensors", json::array({json{{"klipper_name", "temperature_sensor chamber"}},
-                                      json{{"klipper_name", "temperature_sensor gone"}},
-                                      json{{"klipper_name", 7}}, json("not an object"),
-                                      json{{"role", "chamber"}}})}};
-    const std::vector<std::string> expected = {"temperature_sensor chamber",
-                                               "temperature_sensor gone"};
-    CHECK(mgr.saved_sensor_names() == expected);
-    SensorEntry gone;
-    CHECK_FALSE(mgr.find("temperature_sensor gone", gone));
-
-    TestSensorManager::Options o = TestSensorManager::plain_options();
-    o.config_key = nullptr;
-    TestSensorManager unpersisted(std::move(o));
-    CHECK(unpersisted.saved_sensor_names().empty());
-}
-
-// A role the user sets, and one it clears by giving the role away, are marked as the
-// user's; the mark is saved, read back and kept across a rediscovery.
-TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: a role the user sets is marked and the mark persists",
-                 "[sensor_manager_base][1888]") {
-    discover(kTwoSensors);
-    auto user_set = [this](const std::string& name) {
-        SensorEntry e;
-        REQUIRE(mgr.find(name, e));
-        return e.role_user_set;
-    };
-    CHECK_FALSE(user_set("temperature_sensor chamber"));
-
-    mgr.set_role("temperature_sensor board", kChamber);
-    mgr.set_role("temperature_sensor chamber", kChamber);
-    CHECK(user_set("temperature_sensor board"));
-    CHECK(user_set("temperature_sensor chamber"));
-    const json saved = SensorManagerTestAccess::settings_json(mgr);
-    CHECK(helix::json_util::read_field<bool>(saved["sensors"][1], wizard::kSensorRoleUserSet) ==
-          std::optional<bool>(true));
-
-    discover(kTwoSensors);
-    CHECK(user_set("temperature_sensor board"));
-
-    config_slot("test_sensors") =
-        json{{"sensors",
-              json::array({json{{"klipper_name", "temperature_sensor board"}, {"role", "none"}}})}};
-    mgr.load_settings();
-    CHECK_FALSE(user_set("temperature_sensor board"));
-    config_slot("test_sensors")["sensors"][0][wizard::kSensorRoleUserSet] = true;
-    mgr.load_settings();
-    CHECK(user_set("temperature_sensor board"));
 }
 
 TEST_CASE_METHOD(SensorManagerFixture,

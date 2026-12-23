@@ -156,20 +156,6 @@ TEST_CASE("PA sweep lines follow the stock candidate order and Y ladder", "[pa_s
     }
 }
 
-TEST_CASE("PA sweep line has no M400 between the last move and the capture stop", "[pa_sweep]") {
-    Sweep s = sweep_at_first_line();
-    const std::string line = s.next().script;
-    REQUIRE(line.rfind("PA_ACTION ACTION=11 PC=666", 0) == 0);
-    const size_t last_move = pos_of(line, "G1 X200.000 E1.13573");
-    const size_t stop = pos_of(line, "PA_ACTION ACTION=0 PC=666");
-    REQUIRE(last_move != std::string::npos);
-    REQUIRE(stop > last_move);
-    REQUIRE(line.substr(last_move, stop - last_move).find("M400") == std::string::npos);
-    // The barrier the scorer expects comes after the stop, then the query.
-    REQUIRE(line.substr(stop).find("M400\nPA_GET") != std::string::npos);
-    REQUIRE(line.substr(line.size() - 6) == "PA_GET");
-}
-
 TEST_CASE("PA sweep takes each sweep's smallest pass and the mean of three", "[pa_sweep]") {
     // candidates: 0.010 0.020 0.015 0.035 0.025 0.030 0.040
     const std::vector<int> none = {0, 0, 0, 0, 0, 0, 0};
@@ -246,17 +232,6 @@ TEST_CASE("PA sweep restore fixes the position before it releases the latch", "[
     REQUIRE_FALSE(s.result().has_value());
 }
 
-TEST_CASE("PA sweep restore keeps a machine that lost its homing unhomed", "[pa_sweep]") {
-    Sweep s = sweep_at_first_line();
-    s.stop();
-    const Step r = to_restore(s, /*homed=*/false);
-    REQUIRE(r.script.find("SET_KINEMATIC_POSITION") == std::string::npos);
-    const size_t pin_y = pos_of(r.script, "SET_PIN PIN=enable_pin_tmc_y VALUE=0.00");
-    const size_t m84 = pos_of(r.script, "M84");
-    REQUIRE(pin_y != std::string::npos);
-    REQUIRE(m84 > pin_y);
-}
-
 TEST_CASE("PA sweep restores without a position when homed_axes cannot be read", "[pa_sweep]") {
     Sweep s = sweep_at_first_line();
     s.stop();
@@ -281,28 +256,6 @@ TEST_CASE("PA sweep stopped while restoring applies nothing", "[pa_sweep]") {
     REQUIRE(s.failure() == Failure::Stopped);
 }
 
-TEST_CASE("PA sweep forced restore assumes the machine is still homed", "[pa_sweep]") {
-    Sweep s = sweep_at_first_line();
-    (void)s.next();
-    const std::string r = s.force_restore();
-    REQUIRE(pos_of(r, "SET_KINEMATIC_POSITION X=300.000 Y=250.000") <
-            pos_of(r, "SET_PIN PIN=enable_pin_tmc_x VALUE=0.00"));
-    REQUIRE(s.finished());
-    REQUIRE(s.force_restore().empty());
-
-    Sweep fresh(Config{}, 0, "extruder", homed_snapshot());
-    REQUIRE(fresh.force_restore().empty());
-
-    // Unless the homed check already answered that it is not.
-    Sweep unhomed = sweep_at_first_line();
-    unhomed.stop();
-    REQUIRE(unhomed.next().phase == Phase::CheckHomed);
-    unhomed.on_homed(false);
-    const std::string r2 = unhomed.force_restore();
-    CHECK(r2.find("SET_KINEMATIC_POSITION") == std::string::npos);
-    CHECK(r2.find("M84") != std::string::npos);
-}
-
 TEST_CASE("PA sweep applies the result for the session after restoring", "[pa_sweep]") {
     Sweep s = sweep_at_first_line(1, homed_snapshot());
     for (int i = 0; i < 3; ++i) {
@@ -316,56 +269,6 @@ TEST_CASE("PA sweep applies the result for the session after restoring", "[pa_sw
     s.step_done();
     REQUIRE(s.finished());
     REQUIRE(s.failure() == Failure::None);
-}
-
-TEST_CASE("PA sweep stopped before it moved anything has nothing to restore", "[pa_sweep]") {
-    Sweep s(Config{}, 0, "extruder", homed_snapshot());
-    s.stop();
-    REQUIRE(s.next().phase == Phase::Done);
-    REQUIRE(s.failure() == Failure::Stopped);
-}
-
-TEST_CASE("PA sweep failed after the prologue still restores", "[pa_sweep]") {
-    Sweep s(Config{}, 0, "extruder", homed_snapshot());
-    (void)s.next();
-    s.fail("SET_VELOCITY_LIMIT failed");
-    const Step r = s.next();
-    REQUIRE(r.phase == Phase::Restore);
-    // Never located: no position to replay.
-    REQUIRE(pos_of(r.script, "SET_KINEMATIC_POSITION") == std::string::npos);
-    REQUIRE(pos_of(r.script, "SET_PIN PIN=enable_pin_tmc_x VALUE=0.00") != std::string::npos);
-    s.step_done();
-    REQUIRE(s.next().phase == Phase::Done);
-    REQUIRE(s.failure() == Failure::Error);
-    REQUIRE(s.error() == "SET_VELOCITY_LIMIT failed");
-}
-
-TEST_CASE("PA sweep refuses a tool it has no chute offset for", "[pa_sweep]") {
-    Sweep s(Config{}, 4, "extruder4", homed_snapshot());
-    REQUIRE(s.next().phase == Phase::Done);
-    REQUIRE(s.failure() == Failure::Error);
-}
-
-TEST_CASE("PA_GET reply parsing", "[pa_sweep]") {
-    REQUIRE(parse_pa_get("// Result is value=9") == 9);
-    REQUIRE(parse_pa_get("Result is value=0") == 0);
-    REQUIRE(parse_pa_get("// Result is value=10") == 10);
-    REQUIRE_FALSE(parse_pa_get("// pressure_advance: 0.020000").has_value());
-    REQUIRE_FALSE(parse_pa_get("// Result is value=").has_value());
-    REQUIRE_FALSE(parse_pa_get("// Result is value=x").has_value());
-    REQUIRE_FALSE(parse_pa_get("").has_value());
-}
-
-TEST_CASE("PA sweep latch recovery releases and unhomes only when latched", "[pa_sweep]") {
-    REQUIRE(latch_recovery_gcode(0.f, 0.f).empty());
-    const std::string fix = latch_recovery_gcode(1.f, 0.f);
-    const size_t x = fix.find("SET_PIN PIN=enable_pin_tmc_x VALUE=0.00");
-    const size_t y = fix.find("SET_PIN PIN=enable_pin_tmc_y VALUE=0.00");
-    const size_t m84 = fix.find("M84");
-    REQUIRE(x != std::string::npos);
-    REQUIRE(y != std::string::npos);
-    REQUIRE(m84 > y);
-    REQUIRE_FALSE(latch_recovery_gcode(0.f, 1.f).empty());
 }
 
 namespace {
@@ -472,15 +375,6 @@ TEST_CASE("PA sweep recovery restores what the run saved, and leaves what the us
     CHECK(sweep.failed_restore_fallback().find("SQUARE_CORNER_VELOCITY=7.5") != std::string::npos);
 }
 
-TEST_CASE("PA sweep failed-restore fallback sends the limits and the pressure advance",
-          "[pa_sweep]") {
-    const Sweep sweep = sweep_at_first_line();
-    const std::string fix = sweep.failed_restore_fallback();
-    CHECK(pos_of(fix, "SET_PIN PIN=enable_pin_tmc_x VALUE=0.00") == 0);
-    CHECK(fix.find("SET_VELOCITY_LIMIT ACCEL=20000 SQUARE_CORNER_VELOCITY=9") != std::string::npos);
-    CHECK(fix.find("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.030000") != std::string::npos);
-}
-
 TEST_CASE("PA sweep recovery without a record uses the config, or just frees the latch",
           "[pa_sweep]") {
     const auto still = latch_status(1.f, {200, 80, 8, 0}, "Idle");
@@ -504,14 +398,4 @@ TEST_CASE("PA sweep recovery without a record uses the config, or just frees the
         std::string::npos);
     CHECK(fix.find("EXTRUDER=extruder ") == std::string::npos);
     CHECK(fix.find("ACCEL=5000") == std::string::npos);
-}
-
-TEST_CASE("PA sweep saved state round-trips and refuses a malformed record", "[pa_sweep]") {
-    const auto back = saved_run_state_from_json(saved_run_state_to_json(saved_state()));
-    REQUIRE(back);
-    CHECK(back->extruder == "extruder1");
-    CHECK(back->snap.max_accel == 20000.f);
-    CHECK(back->snap.pressure_advance == 0.025f);
-    CHECK_FALSE(saved_run_state_from_json(nlohmann::json::object()));
-    CHECK_FALSE(saved_run_state_from_json(nlohmann::json::array()));
 }

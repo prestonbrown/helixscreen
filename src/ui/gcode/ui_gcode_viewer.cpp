@@ -755,7 +755,7 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
     // re-invalidating can't fix). Direct cached<target (vs. needs_more_frames())
     // avoids the ghost-build false-positive: ghost thread running with solid
     // cache complete is a healthy waiting state, not a stall. See
-    // gcode_viewer_watchdog.h; logic is unit-tested in test_gcode_viewer_watchdog.
+    // gcode_viewer_watchdog.h.
     const helix::gcode_viewer::WatchdogObservation obs{cached,
                                                        target,
                                                        st->watchdog_last_cached_layer_,

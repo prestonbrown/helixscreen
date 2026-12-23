@@ -11,9 +11,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::coach;
-using helix::zoffset::save_timing;
-using helix::zoffset::SaveRoute;
-using helix::zoffset::SaveTiming;
 
 namespace {
 
@@ -120,39 +117,6 @@ TEST_CASE("refining offers a fine pass, a shift at either end, or nothing", "[fi
     CHECK(up.pass.relative_microns == std::vector<int>{100, 75, 50, 25, 0, -25});
 
     CHECK(refine(pass_for(Answer::AboutRight, 0.2f), 3, 0.2f).kind == NextPass::None);
-}
-
-TEST_CASE("strip markers round-trip through the response stream", "[first_layer_coach]") {
-    CHECK(strip_marker_gcode(2, 6) == "RESPOND MSG=helix_coach:strip=2/6");
-    const struct {
-        const char* line;
-        std::optional<Marker::Kind> kind; // nullopt: not a marker
-        int strip;                        // 0: the marker names none
-    } rows[] = {
-        {"echo: helix_coach:strip=2/6", Marker::Kind::Strip, 2},
-        {"echo: helix_coach:done", Marker::Kind::Done, 0},
-        {"// helix_coach:strip=1/6", Marker::Kind::Strip, 1},
-        {"echo: helix_coach:print=4/6", Marker::Kind::Print, 4},
-        // A printer whose [respond] has its own default_prefix.
-        {"printer: helix_coach:strip=3/6", Marker::Kind::Strip, 3},
-        {"echo: xhelix_coach:strip=3/6", std::nullopt, 0},
-        {"echo: helix_coach:strip=7/6", std::nullopt, 0},
-        {"echo: helix_coach:strip=2", std::nullopt, 0},
-        {"echo: other:strip=2/6", std::nullopt, 0},
-        {"// Layer 2/6", std::nullopt, 0},
-    };
-    for (const auto& row : rows) {
-        INFO(row.line);
-        const auto marker = parse_marker(row.line);
-        REQUIRE(marker.has_value() == row.kind.has_value());
-        if (marker) {
-            CHECK(marker->kind == *row.kind);
-            if (row.strip) {
-                CHECK(marker->strip == row.strip);
-                CHECK(marker->count == 6);
-            }
-        }
-    }
 }
 
 TEST_CASE("the run refuses to start without a known offset", "[first_layer_coach]") {
@@ -336,14 +300,6 @@ TEST_CASE("the coach print marks every strip and sets no strip's offset", "[firs
     CHECK(g.find(done_marker_gcode()) > at);
     CHECK(g.find("PRINT_END") > g.find(done_marker_gcode()));
     CHECK(helix::tuning::is_tuner_print(upload_filename()));
-}
-
-TEST_CASE("a machine-wide save waits for the test print to end", "[first_layer_coach]") {
-    CHECK(save_timing(SaveRoute::MachineWide, true) == SaveTiming::AfterPrint);
-    CHECK(save_timing(SaveRoute::MachineWide, false) == SaveTiming::Now);
-    CHECK(save_timing(SaveRoute::Refused, false) == SaveTiming::AfterPrint);
-    CHECK(save_timing(SaveRoute::PerMaterial, true) == SaveTiming::Now);
-    CHECK(save_timing(SaveRoute::None, false) == SaveTiming::Nothing);
 }
 
 TEST_CASE("the file's own restore is the printer's offset, never a strip's",

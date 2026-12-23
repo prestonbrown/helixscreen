@@ -1,14 +1,6 @@
 #!/usr/bin/env bats
 # Copyright (C) 2025-2026 356C LLC
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for the modal-chrome-budget rule of scripts/check_xml_rules.py (#1277).
-#
-# Both halves of the contract are pinned: the shape it must catch (a pinned
-# block below the scroll area, which clips the button row off the card) and the
-# shapes it must stay quiet about. The silent cases matter as much as the loud
-# ones — a gate that fires on correct markup gets switched off, and then it
-# protects nothing.
 
 load helpers
 

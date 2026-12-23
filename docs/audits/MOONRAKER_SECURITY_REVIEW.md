@@ -114,7 +114,7 @@ std::function<void(json)> success_cb;  // Pass by value
 }
 ```
 
-**Verification:** Tests in `test_moonraker_client_security.cpp:109-167` confirm pass-by-value semantics prevent data races.
+**Verification:** Tests in `test_moonraker_client_lifecycle.cpp` confirm pass-by-value semantics prevent data races.
 
 ---
 
@@ -141,7 +141,7 @@ RequestId id = request_id_.fetch_add(1) + 1;  // Atomic increment, no race
 
 **Mathematical Analysis:** At 1000 requests/second, `uint64_t` provides 584 million years before wraparound.
 
-**Verification:** Tests in `test_moonraker_client_security.cpp:173-248` verify `uint64_t` type usage and no wraparound.
+**Verification:** Tests in `test_moonraker_client_lifecycle.cpp` verify `uint64_t` type usage and no wraparound.
 
 ---
 
@@ -192,7 +192,7 @@ if (is_destroying_.load()) {
 }
 ```
 
-**Verification:** Tests in `test_moonraker_client_security.cpp:255-353` and `test_moonraker_api_security.cpp:995-1117` verify proper lifecycle management.
+**Verification:** Tests in `test_moonraker_client_lifecycle.cpp` and `test_moonraker_api_security.cpp` verify proper lifecycle management.
 
 ---
 
@@ -263,7 +263,7 @@ void MoonrakerClient::check_request_timeouts() {
 // Same pattern in cleanup_pending_requests() at lines 1279-1320
 ```
 
-**Verification:** Tests in `test_moonraker_client_security.cpp:362-452` verify nested `send_jsonrpc` calls don't deadlock.
+**Verification:** Tests in `test_moonraker_client_lifecycle.cpp` verify nested `send_jsonrpc` calls don't deadlock.
 
 ---
 
@@ -301,7 +301,7 @@ if (callback_copy && !is_destroying_.load()) {
 }
 ```
 
-**Verification:** Tests in `test_moonraker_client_security.cpp:588-614` verify exception safety.
+**Verification:** Tests in `test_moonraker_client_lifecycle.cpp` verify exception safety.
 
 ---
 
@@ -590,8 +590,7 @@ The security fixes are backed by comprehensive test coverage:
 | Test File | Tests | Coverage Area |
 |-----------|-------|---------------|
 | `test_moonraker_api_security.cpp` | 45+ | G-code injection, path traversal, range validation |
-| `test_moonraker_client_security.cpp` | 30+ | Race conditions, UAF, deadlocks, exceptions |
-| `test_moonraker_client_robustness.cpp` | 20+ | Message size limits, payload handling |
+| `test_moonraker_client_lifecycle.cpp` | 30+ | Race conditions, UAF, deadlocks, exceptions |
 
 **All tests passing as of 2025-11-30.**
 

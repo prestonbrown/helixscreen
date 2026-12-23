@@ -86,79 +86,6 @@ TEST_CASE("country table is ISO 3166 alpha-2, unique and round-trips the dropdow
     CHECK(options.find("(US)") == options.rfind("(US)"));
 }
 
-TEST_CASE("country normalize accepts table codes in any case and nothing else",
-          "[wifi][wifi_country]") {
-    CHECK(country::normalize("us") == "US");
-    CHECK(country::normalize("De") == "DE");
-    CHECK(country::normalize("00").empty());
-    CHECK(country::normalize("ZZ").empty());
-    CHECK(country::normalize("USA").empty());
-    CHECK(country::normalize("U").empty());
-    CHECK(country::is_world(""));
-    CHECK(country::is_world("00"));
-    CHECK_FALSE(country::is_world("US"));
-}
-
-TEST_CASE("country parsers read wpa GET, iw reg get and REGDOM-CHANGE", "[wifi][wifi_country]") {
-    CHECK(country::parse_wpa_get_country("US") == "US");
-    CHECK(country::parse_wpa_get_country("de\n") == "DE");
-    CHECK(country::parse_wpa_get_country("FAIL\n").empty());
-    CHECK(country::parse_wpa_get_country("").empty());
-
-    // The global section comes first; a self-managed phy's own line follows it.
-    const std::string iw = "global\n"
-                           "country US: DFS-FCC\n"
-                           "\t(2400 - 2472 @ 40), (N/A, 30), (N/A)\n"
-                           "\n"
-                           "phy#0 (self-managed)\n"
-                           "country DE: DFS-ETSI\n";
-    CHECK(country::parse_iw_reg_get(iw) == "US");
-    CHECK(country::parse_iw_reg_get("global\ncountry 00: DFS-UNSET\n").empty());
-    CHECK(country::parse_iw_reg_get("").empty());
-
-    CHECK(country::parse_regdom_change_alpha2(
-              "<3>CTRL-EVENT-REGDOM-CHANGE init=USER type=COUNTRY alpha2=US") == "US");
-    CHECK(country::parse_regdom_change_alpha2("<3>CTRL-EVENT-REGDOM-CHANGE init=CORE type=WORLD")
-              .empty());
-}
-
-TEST_CASE("country plan applies a saved choice and never overrides the system's own",
-          "[wifi][wifi_country]") {
-    struct Row {
-        const char* name;
-        const char* saved;
-        const char* radio;
-        const char* remembered;
-        const char* apply;
-        const char* display;
-    };
-    const Row rows[] = {
-        {"saved, radio disagrees", "DE", "", "", "DE", "DE"},
-        {"saved, radio already agrees", "de", "DE", "", "", "DE"},
-        {"saved beats remembered", "DE", "00", "US", "DE", "DE"},
-        {"system set a country", "", "GB", "", "", "GB"},
-        {"system country beats the remembered one", "", "GB", "US", "", "GB"},
-        // Display stays world until the radio takes it.
-        {"world radio, country remembered", "", "00", "us", "US", ""},
-        {"world, nothing remembered", "", "00", "", "", ""},
-        {"junk remembered", "", "", "XX", "", ""},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const auto p = country::plan(row.saved, row.radio, row.remembered);
-        CHECK(p.apply == row.apply);
-        CHECK(p.display == row.display);
-    }
-}
-
-TEST_CASE("country 5 GHz hint shows only for a dual-band radio in the world domain",
-          "[wifi][wifi_country]") {
-    CHECK(country::should_hint_5ghz(true, ""));
-    CHECK(country::should_hint_5ghz(true, "00"));
-    CHECK_FALSE(country::should_hint_5ghz(true, "US"));
-    CHECK_FALSE(country::should_hint_5ghz(false, ""));
-}
-
 TEST_CASE("CapEff parsing finds CAP_NET_ADMIN, and only on the CapEff line",
           "[wifi][wifi_country]") {
     const std::string service = "Name:\thelix-screen\n"
@@ -373,21 +300,6 @@ TEST_CASE_METHOD(CountryFixture, "a regulatory domain change rescans only an ope
     wm->set_country_async("DE", guard.token(), nullptr);
     REQUIRE(WiFiManagerTestAccess::settle(*wm));
     CHECK(backend->triggers() == before + 1);
-}
-
-TEST_CASE_METHOD(CountryFixture, "a country the radio refuses is not saved",
-                 "[wifi][wifi_country]") {
-    SystemSettingsManager::instance().set_wifi_country("FR");
-    start("FR");
-    backend->refuse_country = true;
-    bool ok = true;
-    wm->set_country_async("DE", guard.token(), [&](bool success) { ok = success; });
-    REQUIRE(WiFiManagerTestAccess::settle(*wm));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(ok);
-    // The previous choice stands; DE would fail again at every start.
-    CHECK(SystemSettingsManager::instance().get_wifi_country() == "FR");
-    CHECK(radio_country(*backend) == "FR");
 }
 
 TEST_CASE_METHOD(CountryFixture,

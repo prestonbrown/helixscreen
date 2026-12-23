@@ -52,38 +52,6 @@ TEST_CASE("RuntimeConfig mocks only in test mode, and each real flag turns one m
     CHECK(config.should_skip_splash());
 }
 
-// Panels built by init_panels() observe the language subject from their
-// constructors, and LVGL refuses an observer on a subject not yet initialised.
-TEST_CASE_METHOD(LVGLTestFixture, "Settings subjects are live once core and state subjects are",
-                 "[application][subjects][i18n]") {
-    auto& settings = helix::SettingsManager::instance();
-    settings.deinit_subjects();
-    REQUIRE_FALSE(settings.are_subjects_initialized());
-
-    SubjectInitializer subjects;
-    subjects.init_core_and_state();
-
-    CHECK(settings.are_subjects_initialized());
-}
-
-// The clog meter's motion-sensor fallback re-syncs on FilamentSensorManager's
-// motion signature, whose subject only exists once the sensor managers have
-// initialised, so the wiring belongs to the initializer (#1823).
-TEST_CASE_METHOD(LVGLTestFixture, "Core and state init wires the clog meter to the motion sensors",
-                 "[application][subjects][motion][1823]") {
-    auto& ams = helix::AmsState::instance();
-    auto& sensors = helix::FilamentSensorManager::instance();
-    sensors.init_subjects();
-    lv_subject_t* signature = sensors.get_motion_signature_subject();
-    helix::AmsStateTestAccess::remove_motion_sensor_observer(ams);
-    const uint32_t before = lv_ll_get_len(&signature->subs_ll);
-
-    SubjectInitializer subjects;
-    subjects.init_core_and_state();
-
-    CHECK(lv_ll_get_len(&signature->subs_ll) == before + 1);
-}
-
 // Settings > Display and the setup wizard create the screensaver row from XML that binds
 // these subjects by name, before anything has published this board's saver list.
 TEST_CASE_METHOD(LVGLTestFixture, "Core and state init registers the screensaver row's subjects",

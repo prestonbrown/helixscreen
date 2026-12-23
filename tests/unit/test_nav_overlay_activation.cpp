@@ -182,45 +182,6 @@ class OverlayActivationFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(OverlayActivationFixture,
-                 "Each overlay close activates what it restored exactly once",
-                 "[navigation][overlay][lifecycle][1245]") {
-    auto& nav = NavigationManager::instance();
-
-    // A destination overlay hides the panel it covers.
-    overlay_lifecycle_.destination = true;
-    open_overlay();
-    REQUIRE(lv_obj_is_hidden(home_widget_));
-
-    lv_obj_t* second = lv_obj_create(test_screen());
-    lv_obj_set_hidden(second, true);
-    RecordingOverlay second_lifecycle;
-    nav.register_overlay_instance(second, &second_lifecycle);
-    nav.push_overlay(second);
-    drain();
-
-    overlay_lifecycle_.activates = 0;
-    nav.go_back(); // pops `second`, restoring overlay_
-    drain();
-    REQUIRE(overlay_lifecycle_.activates == 1);
-    REQUIRE(nav.has_open_overlays());
-
-    home_panel_.activates = 0;
-    home_panel_.visible_on_last_activate = false;
-    nav.go_back();
-    drain();
-    REQUIRE(home_panel_.activates == 1);
-    // Already un-hidden when told it is active, so what on_activate() does to
-    // the panel stack is not undone by go_back's own un-hide.
-    REQUIRE(home_panel_.visible_on_last_activate);
-    REQUIRE_FALSE(lv_obj_is_hidden(home_widget_));
-    REQUIRE_FALSE(nav.has_open_overlays());
-
-    nav.unregister_overlay_instance(second);
-    drain();
-    lv_obj_delete(second);
-}
-
-TEST_CASE_METHOD(OverlayActivationFixture,
                  "Navigation from on_activate survives the overlay close that triggered it",
                  "[navigation][overlay][lifecycle][1245]") {
     auto& nav = NavigationManager::instance();
@@ -247,22 +208,6 @@ TEST_CASE_METHOD(OverlayActivationFixture,
     REQUIRE(nav.is_panel_in_stack(home_widget_));
     REQUIRE_FALSE(lv_obj_is_hidden(home_widget_));
     REQUIRE(lv_obj_is_hidden(controls_widget_));
-}
-
-TEST_CASE_METHOD(OverlayActivationFixture,
-                 "set_active puts the new panel on screen before activating it",
-                 "[navigation][lifecycle]") {
-    auto& nav = NavigationManager::instance();
-    controls_panel_.activates = 0;
-
-    nav.set_active(PanelId::Controls);
-
-    // Nothing drained: a switch that paints before it returns (the ESP32 loading
-    // pill lifts with a forced refresh) must find the new panel already shown,
-    // not wait for the queued active_panel observer to un-hide it.
-    REQUIRE(controls_panel_.activates == 1);
-    REQUIRE(controls_panel_.visible_on_last_activate);
-    REQUIRE(lv_obj_is_hidden(home_widget_));
 }
 
 TEST_CASE_METHOD(OverlayActivationFixture,
@@ -346,42 +291,6 @@ TEST_CASE_METHOD(OverlayActivationFixture, "A push dismissed before it drains ne
     CHECK_FALSE(nav.is_push_pending(overlay_));
     CHECK_FALSE(nav.has_open_overlays());
     CHECK(lv_obj_is_hidden(overlay_));
-}
-
-TEST_CASE_METHOD(OverlayActivationFixture,
-                 "A duplicate push of a stacked overlay does not swallow its close",
-                 "[navigation][overlay][pending_push]") {
-    auto& nav = NavigationManager::instance();
-    open_overlay();
-    nav.push_overlay(overlay_);
-    SECTION("go_back") {
-        nav.go_back();
-    }
-    SECTION("close_overlay") {
-        nav.close_overlay(overlay_);
-    }
-    drain();
-
-    REQUIRE(overlay_lifecycle_.deactivates == 1);
-    CHECK_FALSE(nav.is_push_pending(overlay_));
-    CHECK_FALSE(nav.has_open_overlays());
-}
-
-TEST_CASE_METHOD(OverlayActivationFixture, "Deleting a root with a pending push drops the push",
-                 "[navigation][overlay][pending_push]") {
-    auto& nav = NavigationManager::instance();
-
-    nav.push_overlay(overlay_);
-    lv_obj_t* deleted = overlay_;
-    lv_obj_delete(overlay_);
-    overlay_ = nullptr;
-
-    // A new overlay allocated at the freed address must not read as already
-    // opening, nor be pushed by the dead root's queued push.
-    CHECK_FALSE(nav.is_push_pending(deleted));
-    drain();
-    CHECK(overlay_lifecycle_.activates == 0);
-    CHECK_FALSE(nav.has_open_overlays());
 }
 
 TEST_CASE_METHOD(OverlayActivationFixture, "The loading pill shows over a slow build and lifts",
@@ -476,28 +385,6 @@ class ConnectionGatingFixture : public OverlayActivationFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ConnectionGatingFixture, "Expected disconnect survives an undrained CONNECTED",
-                 "[navigation][connection][overlay][1245]") {
-    auto& nav = NavigationManager::instance();
-
-    open_overlay();
-    REQUIRE(nav.has_open_overlays());
-
-    // Exactly the resume ordering from #1245: a CONNECTED notification is still
-    // sitting in the queue when the app backgrounds, and the synthetic
-    // DISCONNECTED is queued behind it. Both drain together on resume.
-    connect_undrained();
-    nav.mark_disconnect_expected();
-    disconnect_undrained();
-    drain();
-
-    // The CONNECTED apply rewrote previous_connection_state_ on its way through,
-    // so a latch stored there would already be gone by the time the disconnect
-    // lands — that is the bug. The one-shot is consumed on the falling edge.
-    REQUIRE(nav.get_active() == PanelId::Controls);
-    REQUIRE(nav.has_open_overlays());
-}
-
 TEST_CASE_METHOD(ConnectionGatingFixture, "Expected-disconnect latch is consumed, not sticky",
                  "[navigation][connection][overlay][1245]") {
     auto& nav = NavigationManager::instance();
@@ -519,100 +406,6 @@ TEST_CASE_METHOD(ConnectionGatingFixture, "Expected-disconnect latch is consumed
 
     REQUIRE(nav.get_active() == PanelId::Home);
     REQUIRE_FALSE(nav.has_open_overlays());
-}
-
-TEST_CASE_METHOD(OverlayActivationFixture,
-                 "A cached overlay pushed after a navbar switch still gets on_deactivate",
-                 "[navigation][overlay][lifecycle][1469]") {
-    auto& nav = NavigationManager::instance();
-
-    open_overlay();
-    nav.go_back();
-    drain();
-    REQUIRE(overlay_lifecycle_.deactivates == 1);
-
-    // A navbar tap tears the overlay stack down. The widget itself survives, so a
-    // lazily created overlay is pushed again straight from its cache, with no
-    // create() call and so no second register_overlay_instance().
-    NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Controls);
-    drain();
-
-    // Pushed without re-registering. The registration has to survive the switch,
-    // or this push arrives unpaired: the fixture runs with
-    // overlay_registration_strict() on, which aborts, and in production
-    // on_deactivate() would simply never be called.
-    nav.push_overlay(overlay_);
-    drain();
-    nav.go_back();
-    drain();
-
-    REQUIRE(overlay_lifecycle_.deactivates == 2);
-}
-
-TEST_CASE_METHOD(OverlayActivationFixture,
-                 "Over the dim-layer backdrop a transient overlay leaves the panel drawn",
-                 "[navigation][backdrop][overlay]") {
-    auto& nav = NavigationManager::instance();
-    open_overlay();
-    lv_obj_t* backdrop = NavigationManagerTestAccess::overlay_backdrop(nav);
-    REQUIRE(backdrop != nullptr);
-    REQUIRE_FALSE(lv_obj_check_type(backdrop, &lv_image_class));
-    REQUIRE(lv_obj_get_width(overlay_) < lv_obj_get_width(test_screen()));
-    // Hidden, it would leave dimmed emptiness beside the narrow overlay.
-    CHECK_FALSE(lv_obj_is_hidden(home_widget_));
-    CHECK(lv_obj_get_index(backdrop) > lv_obj_get_index(home_widget_));
-    CHECK(lv_obj_get_index(backdrop) < lv_obj_get_index(overlay_));
-}
-
-// A near-full-screen slide plus fade costs more per frame than the limited tiers
-// can render, so they open and close overlays in their final state.
-TEST_CASE_METHOD(OverlayActivationFixture, "Overlay slides follow the tier's style-effects rule",
-                 "[navigation][overlay][modal_tier][platform_tier]") {
-    auto& nav = NavigationManager::instance();
-    DisplaySettingsManager::instance().set_animations_enabled(true);
-    lv_subject_t* tier = lv_xml_get_subject(nullptr, "platform_tier");
-    REQUIRE(tier != nullptr);
-    struct RestoreTier {
-        lv_subject_t* tier;
-        int saved = lv_subject_get_int(tier);
-        ~RestoreTier() {
-            lv_subject_set_int(tier, saved);
-        }
-    } restore_tier{tier};
-    int closes = 0;
-    nav.register_overlay_close_callback(overlay_, [&closes] { ++closes; });
-
-    SECTION("limited tier: no animation, close callback fires once") {
-        lv_subject_set_int(tier, static_cast<int>(helix::PlatformTier::EMBEDDED));
-        open_overlay();
-        CHECK(lv_anim_get(overlay_, nullptr) == nullptr);
-        CHECK(lv_obj_get_style_translate_x(overlay_, LV_PART_MAIN) == 0);
-        CHECK(lv_obj_get_style_opa(overlay_, LV_PART_MAIN) == LV_OPA_COVER);
-
-        nav.go_back();
-        drain();
-        CHECK(lv_anim_get(overlay_, nullptr) == nullptr);
-        CHECK(lv_obj_is_hidden(overlay_));
-        CHECK_FALSE(nav.has_open_overlays());
-        process_lvgl(50); // the close callback runs on the next tick
-        drain();
-        CHECK(closes == 1);
-        process_lvgl(500);
-        CHECK(closes == 1);
-    }
-
-    SECTION("capable tier: slides in and out") {
-        lv_subject_set_int(tier, static_cast<int>(helix::PlatformTier::STANDARD));
-        open_overlay();
-        CHECK(lv_anim_get(overlay_, nullptr) != nullptr);
-        process_lvgl(500);
-        nav.go_back();
-        drain();
-        CHECK(lv_anim_get(overlay_, nullptr) != nullptr);
-        CHECK(closes == 0);
-        process_lvgl(500);
-        CHECK(closes == 1);
-    }
 }
 
 TEST_CASE_METHOD(OverlayActivationFixture,
@@ -681,4 +474,21 @@ TEST_CASE_METHOD(OverlayActivationFixture,
     nav.unregister_overlay_instance(second);
     drain();
     lv_obj_delete(second);
+}
+
+TEST_CASE_METHOD(OverlayActivationFixture, "Deleting a root with a pending push drops the push",
+                 "[navigation][overlay][pending_push]") {
+    auto& nav = NavigationManager::instance();
+
+    nav.push_overlay(overlay_);
+    lv_obj_t* deleted = overlay_;
+    lv_obj_delete(overlay_);
+    overlay_ = nullptr;
+
+    // A new overlay allocated at the freed address must not read as already
+    // opening, nor be pushed by the dead root's queued push.
+    CHECK_FALSE(nav.is_push_pending(deleted));
+    drain();
+    CHECK(overlay_lifecycle_.activates == 0);
+    CHECK_FALSE(nav.has_open_overlays());
 }

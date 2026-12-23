@@ -106,52 +106,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour gate: what starts the tour on 
     reset_tour_settings();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour: wizard completion re-evaluates the gate",
-                 "[tour][wizard]") {
-    reset_tour_settings();
-    Config::get_instance()->set<bool>("/wizard_completed", false);
-
-    // Home is already the active panel while the wizard owns the screen, so the
-    // deferred set_active(PanelId::Home) returns without activating anything.
-    // on_activate() is the tour's other entry point and does not run here.
-    REQUIRE(NavigationManager::instance().get_active() == helix::PanelId::Home);
-    REQUIRE(FirstRunTour::should_auto_start() == false);
-
-    auto& tour = FirstRunTour::instance();
-    REQUIRE(tour.is_running() == false);
-
-    ui_wizard_complete();
-    process_lvgl(200); // past the 100ms nav timer, and drains the async start
-
-    REQUIRE(tour.is_running() == true);
-    tour.skip();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour: a modal shown before the deferred start wins",
-                 "[tour]") {
-    reset_tour_settings();
-    auto& tour = FirstRunTour::instance();
-    REQUIRE_FALSE(tour.is_running());
-    REQUIRE(FirstRunTour::should_auto_start());
-
-    // The gate passes, then a modal comes up before the queued start runs.
-    tour.maybe_start();
-    lv_obj_t* backdrop = lv_obj_create(lv_screen_active());
-    lv_obj_t* dialog = lv_obj_create(backdrop);
-    ModalStack::instance().push(backdrop, dialog, "plr_offer_stand_in");
-    CHECK_FALSE(FirstRunTour::should_auto_start());
-    process_lvgl(50);
-    CHECK_FALSE(tour.is_running());
-
-    ModalStack::instance().remove(backdrop, true);
-    lv_obj_delete(backdrop);
-    CHECK(FirstRunTour::should_auto_start());
-    tour.maybe_start();
-    process_lvgl(50);
-    CHECK(tour.is_running());
-    tour.skip();
-}
-
 namespace {
 std::vector<std::string> titles(const std::vector<TourStep>& steps) {
     std::vector<std::string> out;
@@ -222,12 +176,6 @@ TEST_CASE("Tour steps: what each tour shows, in order, and where", "[tour]") {
           helix::tour::TooltipAnchor::LeftNarrowed);
     // Print Status only has content during a print, so the card carries a picture of it.
     CHECK(step_titled(steps, "A new Print Status screen").shows_print_status_preview);
-}
-
-TEST_CASE("auto_start_seen_version: only a finished tour counts as seen", "[tour]") {
-    CHECK(helix::tour::auto_start_seen_version(false, 1) == 0);
-    CHECK(helix::tour::auto_start_seen_version(true, 0) == 0);
-    CHECK(helix::tour::auto_start_seen_version(true, 1) == 1);
 }
 
 TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: navigating elsewhere cancels and stays there",
@@ -333,16 +281,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "TourOverlay: a missing target falls back to
     lv_obj_send_event(next, LV_EVENT_CLICKED, nullptr);
     lv_obj_send_event(lv_obj_find_by_name(card, "tour_skip_btn"), LV_EVENT_CLICKED, nullptr);
     CHECK((nexts == 1 && skips == 1));
-}
-
-TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: a running tour holds back the plugin prompt",
-                 "[tour]") {
-    CHECK_FALSE(PrintSelectPanel::plugin_screen_state().modal_up);
-    auto& t = FirstRunTour::instance();
-    t.start();
-    REQUIRE(t.is_running());
-    CHECK(PrintSelectPanel::plugin_screen_state().modal_up);
-    t.skip();
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

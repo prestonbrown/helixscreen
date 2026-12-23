@@ -1,14 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_batch_filament_modal.h"
-#include "ui_insert_notice.h"
-
-#include "../helix_test_fixture.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/scoped_env.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "../test_helpers/snapmaker_test_fixtures.h"
 #include "../test_helpers/step_operation_helpers.h"
@@ -17,18 +11,14 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
-#include "ams_bypass_policy.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
-#include "filament_insert_watcher.h"
 #include "filament_op_execute.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
-#include "lane_translation.h"
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
@@ -36,17 +26,12 @@
 #include "preflight_validator.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
-#include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "tool_state.h"
-#include "translation_loader.h"
 
-#include <chrono>
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -57,99 +42,14 @@
 
 using namespace helix::printer;
 using namespace helix;
-
-using helix::test::answers;
-using helix::test::any_script_contains;
-using helix::test::blue_translucent_rgba;
-using helix::test::CapturingSnapmakerBackend;
-using helix::test::check_head_writes;
-using helix::test::count_containing;
-using helix::test::declare_head0_asa;
-using helix::test::declare_heads_0_and_2;
-using helix::test::edit_head0_unechoed;
-using helix::test::fail_refeed_then_switch_present;
-using helix::test::fed;
-using helix::test::fed_head0;
-using helix::test::feed_with_action;
-using helix::test::feeder;
-using helix::test::FilamentRecordHarness;
-using helix::test::FileToolsProbe;
-using helix::test::golden_extruder;
-using helix::test::golden_feed;
-using helix::test::golden_full_frame;
-using helix::test::heads_0_and_2_cleared;
-using helix::test::identity_map;
-using helix::test::index_of_containing;
-using helix::test::inland_pla;
 using helix::test::json;
-using helix::test::judge;
-using helix::test::kGolden;
-using helix::test::linked_to_spool_42;
-using helix::test::LoadAnswers;
-using helix::test::make_detect_card;
 using helix::test::make_feed_status;
 using helix::test::make_filament_detect_status;
-using helix::test::make_head_record;
-using helix::test::make_official_task;
-using helix::test::make_rig_detect;
-using helix::test::make_task_config;
-using helix::test::make_task_filament;
-using helix::test::make_task_routing;
-using helix::test::make_written_entry;
-using helix::test::merged;
-using helix::test::pause_on_runout;
-using helix::test::petg_blue;
-using helix::test::petg_blue_translucent;
-using helix::test::polymaker_asa;
-using helix::test::resume_once;
-using helix::test::ResumeRecoveryHarness;
 using helix::test::seated_tag_frame;
-using helix::test::slicer_print_ready;
 using helix::test::SnapmakerFixture;
-using helix::test::SnapmakerGoldenFixture;
-using helix::test::SnapmakerInsertFixture;
 using helix::test::SnapmakerLaneRig;
 using helix::test::SnapmakerTmpCacheDir;
-using helix::test::spool_42;
-using helix::test::t0_switch_off;
-using helix::test::t3_feed;
-using helix::test::t3_picked;
-using helix::test::t3_switch;
-using helix::test::translucent_head_echoed;
-using helix::test::u1_all_parked_frame;
 using helix::test::untagged_frame;
-using helix::test::used_heads;
-using helix::test::Warnings;
-using helix::test::writes_for_head;
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker motion-sensor runout path is independent of the loaded latch",
-                 "[ams][snapmaker][channel_state][runout]") {
-    // Mid-print runout is driven by the per-tool motion
-    // sensor (e{N}_filament), a different question from "is the lane loaded".
-    // The loaded latch must NOT be touched by a motion-sensor runout — filament
-    // that stops moving is still loaded at the toolhead, it just ran out upstream.
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-
-    // Active tool 0 loaded to its nozzle, with filament present everywhere.
-    json loaded = json{
-        {"toolhead", json{{"extruder", "extruder"}}},
-        {"filament_feed left",
-         json{{"extruder0", json{{"filament_detected", true}, {"channel_state", "load_finish"}}}}},
-        {"print_task_config", json{{"filament_exist", json::array({true, true, true, true})}}}};
-    backend.fire_status(loaded);
-    REQUIRE(backend.get_system_info().filament_loaded);
-
-    // Active lane's motion sensor drops during extrusion → runout.
-    json runout = json{{"filament_motion_sensor e0_filament", json{{"filament_detected", false}}}};
-    backend.fire_status(runout);
-
-    // Runout path fired: the global loaded flag reflects the motion sensor.
-    CHECK_FALSE(backend.get_system_info().filament_loaded);
-    // But the channel_state loaded latch is untouched by the motion sensor.
-    CHECK(SnapmakerTestAccess::loaded_at_toolhead(backend, 0));
-}
 
 // Extruder State Parser Tests
 
@@ -196,38 +96,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker extruder state parsing", "[ams][sn
         CHECK(state.retry_count == row.counts[1]);
         CHECK(state.error_count == row.counts[2]);
     }
-}
-
-// RFID Info Parser Tests
-
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker RFID info parsing", "[ams][snapmaker]") {
-    const auto full = snapmaker::parse_rfid_info(json::parse(R"({
-        "VERSION": 1, "VENDOR": "Snapmaker", "MANUFACTURER": "Polymaker", "MAIN_TYPE": "PLA",
-        "SUB_TYPE": "SnapSpeed", "ARGB_COLOR": 4278716941, "DIAMETER": 175, "WEIGHT": 500,
-        "HOTEND_MAX_TEMP": 230, "HOTEND_MIN_TEMP": 190, "BED_TEMP": 60, "OFFICIAL": true,
-        "CARD_UID": [144, 32, 196, 2]})"));
-    CHECK(full.main_type == "PLA");
-    CHECK(full.sub_type == "SnapSpeed");
-    CHECK(full.manufacturer == "Polymaker");
-    CHECK(full.vendor == "Snapmaker");
-    CHECK(full.hotend_min_temp == 190);
-    CHECK(full.hotend_max_temp == 230);
-    CHECK(full.bed_temp == 60);
-    CHECK(full.weight_g == 500);
-    CHECK(full.color_rgb == 0x080A0Du); // ARGB 0xFF080A0D with the alpha masked off
-    CHECK(full.uid == "144,32,196,2");
-
-    const auto none = snapmaker::parse_rfid_info(json::parse("{}"));
-    CHECK(none.main_type.empty());
-    CHECK(none.sub_type.empty());
-    CHECK(none.manufacturer.empty());
-    CHECK(none.vendor.empty());
-    CHECK(none.hotend_min_temp == 0);
-    CHECK(none.hotend_max_temp == 0);
-    CHECK(none.bed_temp == 0);
-    CHECK(none.weight_g == 0);
-    CHECK(none.color_rgb == 0x808080u);
-    CHECK(none.uid.empty());
 }
 
 // Filament slot override integration
@@ -328,29 +196,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker tag reader naming no tag leaves no
     CHECK(events == 0);
 }
 
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker print_task_config type NONE is no material",
-                 "[ams][snapmaker][print_task_config]") {
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-
-    backend.fire_status(json{
-        {"print_task_config", json{{"filament_type", json::array({"PLA", "NONE", "PETG", ""})}}}});
-    CHECK(backend.get_slot_info(0).material == "PLA");
-    CHECK(backend.get_slot_info(1).material.empty());
-    CHECK(backend.get_slot_info(2).material == "PETG");
-    CHECK(backend.get_slot_info(3).material.empty());
-
-    // The firmware stops a print on a head whose record names no type.
-    CHECK_FALSE(backend.get_slot_info(0).material_required);
-    CHECK(backend.get_slot_info(1).material_required);
-    CHECK_FALSE(backend.get_slot_info(2).material_required);
-    CHECK(backend.get_slot_info(3).material_required);
-
-    backend.fire_status(json{
-        {"print_task_config", json{{"filament_type", json::array({"PLA", "PLA", "PETG", ""})}}}});
-    CHECK_FALSE(backend.get_slot_info(1).material_required);
-}
-
 TEST_CASE_METHOD(SnapmakerFixture,
                  "a U1 head with no material set blocks a print that calibrates it",
                  "[ams][snapmaker][print_task_config][preflight]") {
@@ -443,36 +288,6 @@ TEST_CASE_METHOD(SnapmakerFixture,
             CHECK(info.spoolman_id == 42);
         }
     }
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker restart forgets the previous session's tag and task values",
-                 "[ams][snapmaker][rfid]") {
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-
-    // print_task_config names one colour, then the tag reads another, so the
-    // slot shows the tag's while the task colour waits behind it.
-    backend.fire_status(
-        json{{"print_task_config",
-              json{{"filament_color_rgba",
-                    json::array({"AA0000FF", "AA0000FF", "AA0000FF", "AA0000FF"})}}}});
-    backend.fire_status(
-        make_filament_detect_status(0, "PLA", 0xFF202020u, "Snapmaker", json::array({1, 2, 3, 4})));
-    REQUIRE(backend.get_slot_info(0).color_rgb == 0x202020u);
-    REQUIRE(backend.get_slot_info(0).nozzle_temp_max == 220);
-
-    SnapmakerTestAccess::call_on_started(backend);
-    backend.fire_status(untagged_frame());
-
-    // Neither value the previous session recorded is judged against: the
-    // temperatures are not taken back as that session's tag's, and the colour
-    // does not fall back to that session's task colour.
-    auto info = backend.get_slot_info(0);
-    CHECK(info.nozzle_temp_min == 190);
-    CHECK(info.nozzle_temp_max == 220);
-    CHECK(info.bed_temp == 60);
-    CHECK(info.color_rgb != 0xAA0000u);
 }
 
 // The mirror at the tail of handle_status rewrites lane_data from what the
@@ -788,35 +603,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Snapmaker an untagged channel insert offers
     CHECK(toasts.size() == 1);
 
     helix::ui::set_test_toast_hook(nullptr);
-}
-
-// Auto-mirror
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker a frame repeating a linked lane's values writes nothing",
-                 "[ams][snapmaker][lane][1654]") {
-    SnapmakerLaneRig rig("mirror_idle_frame");
-    auto& backend = *rig.backend_reg;
-
-    // The record already carries the tag's fingerprint, so the repeat has nothing to file.
-    backend.fire_status(seated_tag_frame(0xFFFF5500u, "PLA"));
-    auto linked = linked_to_spool_42();
-    linked.fingerprint = SnapmakerTestAccess::last_rfid_uid(backend, 0).value();
-    SnapmakerTestAccess::seed_override(backend, 0, linked);
-    const int posts_before = rig.client.call_count("server.database.post_item");
-
-    backend.fire_status(seated_tag_frame(0xFFFF5500u, "PLA"));
-
-    const auto sources = helix::ams::lane_sources(rig.backend_reg.lane(0));
-    // The frame was parsed, and the slot is one the mirror runs on.
-    REQUIRE(sources.sensed.has_value());
-    REQUIRE(sources.sensed->present == true);
-    REQUIRE(backend.get_slot_info(0).status == SlotStatus::AVAILABLE);
-
-    CHECK(rig.client.call_count("server.database.post_item") == posts_before);
-    CHECK_FALSE(sources.pending.has_value());
-    REQUIRE(sources.record.has_value());
-    CHECK(sources.record->spoolman_id == 42);
 }
 
 // prepare_for_resume: classify_pause() decides whether a pause can resume.

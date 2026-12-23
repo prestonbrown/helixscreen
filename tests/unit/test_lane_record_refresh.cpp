@@ -461,36 +461,3 @@ TEST_CASE_METHOD(LVGLTestFixture, "reconnecting reopens editing once the lanes a
     settle();
     CHECK(lv_subject_get_int(ams.get_ams_lane_records_ready_subject()) == 1);
 }
-
-TEST_CASE_METHOD(ChangerFixture,
-                 "a tool changer edit writes the tool's whole record, temps included",
-                 "[lane][refresh][toolchanger][lane_truth]") {
-    start();
-
-    helix::SlotInfo edit = reg->get_slot_info(1);
-    edit.material = "PETG";
-    edit.color_rgb = 0x1E5AA8;
-    edit.brand = "Polymaker";
-    edit.spoolman_id = 42;
-    edit.nozzle_temp_min = 240;
-    edit.bed_temp = 80;
-    REQUIRE(reg->commit_user_edit(1, reg->get_slot_info(1), edit).success());
-    CHECK(reg->get_slot_info(1).material == "PETG");
-    // The write's success starts a read; its record is the echo.
-    settle();
-
-    const nlohmann::json stored = printer.client.mock_db_get("lane_data", "T1");
-    REQUIRE(stored.is_object());
-    CHECK(stored["writer"] == "helixscreen");
-    CHECK(stored["material"] == "PETG");
-    CHECK(stored["filament_type"] == "PETG");
-    CHECK(stored["color"] == "#1E5AA8");
-    CHECK(stored["vendor_name"] == "Polymaker");
-    CHECK(stored["spool_id"] == 42);
-    CHECK(stored["nozzle_temp"] == 240);
-    CHECK(stored["bed_temp"] == 80);
-    const auto slot = reg->get_slot_info(1);
-    CHECK(slot.material == "PETG");
-    CHECK(slot.spoolman_id == 42);
-    CHECK_FALSE(helix::ams::lane_sources(reg.lane(1)).pending.has_value());
-}

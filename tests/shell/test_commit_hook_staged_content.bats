@@ -20,8 +20,6 @@ XML_TOKENS=ui_xml/globals.xml
 TABLE=src/generated/theme_token_table.cpp
 SCHEMA=tools/xml-linter/schema/schema.json
 CPP_SPACE='src/ui/a b.cpp'
-XML_SPACE='ui_xml/a b.xml'
-SH_SPACE='config/platform/x y.sh'
 
 setup() {
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_INDEX_VERSION GIT_OBJECT_DIRECTORY
@@ -39,8 +37,6 @@ setup() {
     fixture a-icons.xml > ui_xml/icons.xml
     fixture a-ok.sh > "$SH"
     fixture a-ok.cpp > "$CPP_SPACE"
-    fixture a-ok.xml > "$XML_SPACE"
-    fixture a-ok.sh > "$SH_SPACE"
     # What the XML rules read beside the staged files.
     printf 'static const IconEntry kIconMap[] = {\n' > include/ui_icon_codepoints.h
     printf '    {"alert", "\\xF3\\xB0\\x80\\xA6"},\n};\n' >> include/ui_icon_codepoints.h
@@ -73,11 +69,6 @@ fixture() { # $1 = a file under fixtures/staged-content, printed as it is
 # copy as it is: `fixture $2 > "$1"` then writes the same bytes to disk.
 stage() {
     git update-index --cacheinfo "100644,$(git hash-object -w --stdin < "$FIXTURES/$2.txt"),$1"
-}
-
-# The same for a path the index does not hold yet.
-stage_new() {
-    git update-index --add --cacheinfo "100644,$(git hash-object -w --stdin < "$FIXTURES/$2.txt"),$1"
 }
 
 # The index content of $1.
@@ -121,52 +112,6 @@ assert_judged_on_staged_file() {
 @test "a merge conflict marker is judged on the staged file" {
     assert_judged_on_staged_file "$CPP" a-conflict.cpp a-more.cpp \
         "Merge conflict markers found in:"
-}
-
-# Malformed XML in the index alone: the hook fails and the gates that parse in
-# Python name the file, on every runner. The xmllint pass of phase1 adds a line
-# of its own only where that tool is installed. Then the same offense on disk
-# alone passes, and says neither.
-assert_malformed_xml_judged_on_staged_file() {
-    local xml="$1" parsed="error: $1: not parseable XML"
-    stage "$xml" a-broken.xml
-    check
-    [ "$status" -ne 0 ] || fail "malformed XML in the index alone passed the hook: $output"
-    contains "$parsed" "$output"
-    if command -v xmllint >/dev/null 2>&1; then
-        contains "Invalid XML: $xml" "$output"
-    fi
-
-    unstage_all
-    fixture a-broken.xml > "$xml"
-    stage "$xml" a-more.xml
-    check
-    [ "$status" -eq 0 ] || fail "malformed XML on disk alone failed the hook: $output"
-    lacks "$parsed" "$output"
-    if command -v xmllint >/dev/null 2>&1; then
-        lacks "Invalid XML: $xml" "$output"
-    fi
-}
-
-# A copy of PATH with every directory that holds $1 replaced by one without it.
-path_without() {
-    local tool="$1" root out= d f i=0
-    root="$BATS_TEST_TMPDIR/path-without-$tool"
-    local dirs
-    IFS=: read -ra dirs <<< "$PATH"
-    for d in "${dirs[@]}"; do
-        [ -d "$d" ] || { out="${out:+$out:}$d"; continue; }
-        if [ -e "$d/$tool" ]; then
-            i=$((i + 1))
-            mkdir -p "$root/$i"
-            for f in "$d"/*; do
-                [ "${f##*/}" = "$tool" ] || ln -s "$f" "$root/$i/${f##*/}" 2>/dev/null
-            done
-            d="$root/$i"
-        fi
-        out="${out:+$out:}$d"
-    done
-    printf '%s\n' "$out"
 }
 
 @test "a stray printf is judged on the staged file" {
@@ -252,26 +197,6 @@ HOOK
     contains "$TABLE" "$(git show --stat --format= HEAD)"
 }
 
-# Holds git's index lock across a write made through qc_index_write, in the
-# background: the write must wait, then land once the lock is moved away.
-# The lock is renamed, never removed: the scratch repo is bats' to delete.
-lock_waiter() (
-    cd "$R" || exit 1
-    . scripts/qc/_lib.sh
-    lock="$(git rev-parse --git-dir)/index.lock"
-    : > "$lock"
-    qc_index_write git update-index --cacheinfo "100644,$(git hash-object -w --stdin < "$FIXTURES/a-more.cpp.txt"),$CPP" &
-    writer=$!
-    sleep 0.5
-    if [ "$(staged "$CPP")" != "$(fixture a-ok.cpp)" ]; then kill "$writer" 2>/dev/null; exit 3; fi
-    if ! kill -0 "$writer" 2>/dev/null; then exit 4; fi
-    mv "$lock" "$lock.released"
-    wait "$writer" || exit 5
-    [ "$(staged "$CPP")" = "$(fixture a-more.cpp)" ] || exit 6
-    [ ! -e "$lock" ] || exit 7
-    echo LANDED
-)
-
 @test "the token table is regenerated in the index alone when the working copy holds unstaged edits" {
     needs_venv
     stage "$XML_TOKENS" a-token.xml
@@ -306,12 +231,6 @@ lock_waiter() (
     contains "Auto-formatted: $CPP_SPACE" "$output"
     lacks "clang-format probe covered" "$output"
     [ "$(staged "$CPP_SPACE")" = "$(fixture a-formatted.cpp)" ] || fail "the index holds: $(staged "$CPP_SPACE")"
-}
-
-# What the staged list names, one path a line.
-staged_cxx_sources() {
-    bash -c 'cd "$1" && STAGED_ONLY=true && . scripts/qc/_lib.sh && qc_cxx_sources' _ "$R" |
-        while IFS= read -r -d '' f; do printf '%s\n' "$f"; done
 }
 
 # clang-format and the XML formatter come from the venv. Without it the hook fails

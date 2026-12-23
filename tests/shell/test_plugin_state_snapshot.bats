@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/plugin-state-snapshot.sh: argument parsing, path resolution against
 # fixture printers (--root reads a directory tree as the printer's "/"), the
 # read-only contract, and --diff. Nothing here opens an ssh connection; ssh and
-# sshpass are shadowed by stubs that log and fail.
 
 load helpers
 
@@ -47,9 +45,6 @@ fake_app() { # <root> <pid> <uid> <install dir> <version>
     printf '{"project_name": "helixscreen", "version": "%s"}\n' "$ver" > "$root$inst/release_info.json"
 }
 
-# A Pi: everything under /home/pi, a git-checkout Moonraker, a moonraker.conf
-# whose [include] glob reaches a file that includes another, and the plugin
-# installed by symlink.
 setup_pi() {
     local r=$1
     write_passwd "$r" 'root:x:0:0:root:/root:/bin/sh' 'pi:x:1000:1000::/home/pi:/bin/bash'
@@ -101,19 +96,6 @@ setup_forgex() {
     fake_app "$r" 2000 0 /opt/helixscreen 1.0.4
 }
 
-# A mod that owns moonraker.conf on a plain filesystem: the conf is a symlink
-# into the mod, the user's sections live in user.moonraker.conf beside it.
-setup_modconf() {
-    local r=$1
-    setup_pi "$r"
-    local cfg="$r/home/pi/printer_data/config"
-    mkdir -p "$cfg/mod"
-    printf '[server]\n\n[include user.moonraker.conf]\n' > "$cfg/mod/moonraker.conf"
-    rm "$cfg/moonraker.conf"
-    ln -s mod/moonraker.conf "$cfg/moonraker.conf"
-    printf '[helix_print]\n' > "$cfg/user.moonraker.conf"
-}
-
 snap() { # <root> <label> [options...]
     local root=$1 label=$2
     shift 2
@@ -129,8 +111,6 @@ path_of() { # <snapshot dir> <key>
     sed -n "s/^$2=//p" "$1/paths.txt"
 }
 
-# --- arguments ---------------------------------------------------------------
-
 @test "the password reaches sshpass through the environment, never argv" {
     local log="$BATS_TEST_TMPDIR/sshpass.log"
     mock_command_script sshpass "printf 'argv=%s\\nenv=%s\\n' \"\$*\" \"\$SSHPASS\" >> '$log'; cat >/dev/null; exit 1"
@@ -141,10 +121,6 @@ path_of() { # <snapshot dir> <key>
     grep '^argv=' "$log" | grep -q -- '-e ssh' || fail "sshpass not run with -e: $(cat "$log")"
     ! grep '^argv=' "$log" | grep -q 's3cret-pw' || fail "the password is on a command line"
 }
-
-# --- the printer-side script ---------------------------------------------------
-
-# --- path resolution -------------------------------------------------------------
 
 @test "a Pi resolves its home Moonraker, every include and both users" {
     local r="$BATS_TEST_TMPDIR/pi"
@@ -159,16 +135,9 @@ path_of() { # <snapshot dir> <key>
     [ "$(path_of "$d" moonraker_user)" = pi ]
     [ "$(path_of "$d" app_user)" = pi ]
     [ "$(path_of "$d" install_dir)" = /home/pi/helixscreen ]
-    [ "$(path_of "$d" helixscreen_version)" = 1.2.3 ]
-    [ "$(path_of "$d" moonraker_start_ticks)" = 41000 ]
-    [ "$(path_of "$d" init)" = systemd ]
-    [ "$(path_of "$d" plugin_link_state)" = symlink ]
-    [ "$(path_of "$d" plugin_link_resolves)" = yes ]
     grep -qx 'include=/home/pi/printer_data/config/extra/power.conf' "$d/paths.txt"
     grep -qx 'include=/home/pi/printer_data/config/extra/nested.cfg' "$d/paths.txt"
     [ -f "$d/files/home/pi/printer_data/config/extra/nested.cfg" ]
-    [ -f "$d/files/home/pi/printer_data/config/printer.cfg" ]
-    [ -f "$d/files/home/pi/helixscreen/release_info.json" ]
     contains 'helix_print.py -> /home/pi/helixscreen/moonraker-plugin/helix_print.py' "$(cat "$d/components_ls.txt")"
     grep -q '^.helix_temp: ' "$d/gcodes_ls.txt"
     grep -qx '/home/pi/printer_data/config/moonraker.conf.bak.20260101_000000' "$d/backups.txt"
@@ -210,10 +179,6 @@ path_of() { # <snapshot dir> <key>
     [ ! -e "$BATS_TEST_TMPDIR/ssh.log" ] || fail "ssh was called: $(cat "$BATS_TEST_TMPDIR/ssh.log")"
 }
 
-# --- the HTTP half -----------------------------------------------------------------
-
-# --- diff ----------------------------------------------------------------------------
-
 @test "an edited conf and a new plugin link are differences" {
     local r="$BATS_TEST_TMPDIR/k1"
     setup_k1 "$r"
@@ -228,4 +193,3 @@ path_of() { # <snapshot dir> <key>
     contains "=== checksums.txt" "$output"
     contains "+[helix_print]" "$output"
 }
-

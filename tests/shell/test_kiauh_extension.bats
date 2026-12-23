@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# The KIAUH extension loads the way KIAUH loads it. A malformed metadata.json
-# crashes KIAUH's menu (#3), and an import through "kiauh." makes a second
-# BaseExtension class that fails issubclass() (#30).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

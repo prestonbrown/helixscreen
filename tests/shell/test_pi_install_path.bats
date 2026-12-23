@@ -1,13 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Tests for detect_pi_install_dir() and Pi install path logic in platform.sh
-# Tests the ecosystem detection cascade:
-#   1. klipper/moonraker dir in KLIPPER_HOME → ~/helixscreen
-#   2. printer_data dir in KLIPPER_HOME → ~/helixscreen
-#   3. moonraker.service active → ~/helixscreen
-#   4. Fallback → /opt/helixscreen
-# Also tests: INSTALL_DIR override and existing installs
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -29,9 +21,6 @@ setup() {
     _HELIX_KNOWN_INSTALL_DIRS=""
 
     # Source common.sh + platform.sh (skip source guards by unsetting them).
-    # common.sh owns validate_install_dir/validate_tmp_dir, which platform.sh
-    # calls; the bundled installer always carries both, so loading platform.sh
-    # alone would test a shape that never ships.
     unset _HELIX_PLATFORM_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
@@ -77,14 +66,6 @@ home of another user|somebodyelse|home/other|/opt/helixscreen
 no home|||/opt/helixscreen
 ROWS
 }
-
-#
-# An update applies by renaming the install root ("mv <root> <root>.old; mv <new>
-# <root>"), which mutates the PARENT's directory entries — so the parent is what
-# needs to be writable by the service user. /opt is root-owned and the service
-# runs unprivileged, which leaves only install.sh's in-place fallback: delete the
-# root's contents, then move the new ones in. That works, but it deletes before it
-# moves. A home-owned parent keeps the atomic path available.
 
 @test "an existing install pins the location" {
     # Relocating an install the user already has orphans the old tree and the

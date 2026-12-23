@@ -32,7 +32,6 @@
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/post_unload_grace_test_access.h"
 #include "../test_helpers/print_status_panel_fixture.h"
-#include "../test_helpers/snapmaker_test_access.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -53,7 +52,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::FilamentSensorManager;
 using helix::FilamentSensorRole;
@@ -251,46 +249,6 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     CHECK(lv_subject_get_int(RunoutGuidanceModal::other_head_offered_subject()) == 0);
 }
 
-TEST_CASE_METHOD(RunoutGuidanceFixture, "the dialog shows at most once per pause event",
-                 "[runout_guidance][gate]") {
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_visible());
-
-    // The user dismissed it with OK, then another status push re-enters Paused.
-    // Klipper republishes print_stats on every temperature tick, so this is the
-    // common case, not an edge one.
-    handler->hide_modal();
-    settle();
-    REQUIRE_FALSE(handler->is_modal_visible());
-
-    transition(::PrintState::Paused, ::PrintState::Paused);
-
-    CHECK_FALSE(handler->is_modal_visible());
-    CHECK(handler->is_modal_shown_for_pause()); // latch still held
-}
-
-TEST_CASE_METHOD(RunoutGuidanceFixture, "leaving the pause clears the latch and hides the dialog",
-                 "[runout_guidance][gate]") {
-    // Cancelling from the dialog ends the job at Cancelled, never passing through Printing.
-    const auto next = GENERATE(::PrintState::Printing, ::PrintState::Cancelled);
-
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_visible());
-
-    set_filament_present(true);
-    transition(::PrintState::Paused, next);
-    CHECK_FALSE(handler->is_modal_shown_for_pause());
-    CHECK_FALSE(handler->is_modal_visible());
-
-    // A second runout gets guidance again.
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    CHECK(handler->is_modal_shown_for_pause());
-    CHECK(handler->is_modal_visible());
-}
-
 // The U1's bed check pauses with exception 532 code 1. That pause is the detection's to
 // explain: the runout dialog stays away, whether the sensor empties before or after it.
 TEST_CASE_METHOD(RunoutGuidanceFixture, "a pause a detection explains shows no runout dialog",
@@ -323,35 +281,6 @@ TEST_CASE_METHOD(RunoutGuidanceFixture, "a pause a detection explains shows no r
         print_stats({{"state", "paused"}, {"exception", nlohmann::json::object()}}));
     settle();
     REQUIRE_FALSE(detection.manager.pause_explained_by_detection());
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    CHECK(handler->is_modal_visible());
-}
-
-// An exception describes the pause it came with. A later pause whose frames
-// carry none is a pause of its own, and a runout there still gets guidance.
-TEST_CASE_METHOD(RunoutGuidanceFixture, "a plain pause after a detection's pause is not explained",
-                 "[runout_guidance][gate][bed_check]") {
-    U1Detection detection;
-    auto& dm = detection.manager;
-    auto& ps = get_printer_state();
-
-    ps.update_from_status(
-        print_stats({{"state", "printing"}, {"exception", nlohmann::json::object()}}));
-    ps.update_from_status(
-        print_stats({{"state", "paused"}, {"exception", defect(2, "detected noodle")}}));
-    settle();
-    REQUIRE(dm.pause_explained_by_detection());
-
-    // Resumed: the firmware leaves its exception as it was, so no frame
-    // clears it.
-    ps.update_from_status(print_stats({{"state", "printing"}}));
-    settle();
-    CHECK_FALSE(dm.pause_explained_by_detection());
-
-    set_filament_present(false);
-    ps.update_from_status(print_stats({{"state", "paused"}}));
-    settle();
-    CHECK_FALSE(dm.pause_explained_by_detection());
     transition(::PrintState::Printing, ::PrintState::Paused);
     CHECK(handler->is_modal_visible());
 }

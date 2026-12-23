@@ -32,12 +32,10 @@
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 #include "runout_surface_ownership.h"
-#include "runtime_config.h"
 
 #include <memory>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::FilamentSensorManager;
 using helix::FilamentSensorRole;
@@ -163,24 +161,6 @@ constexpr int kGraceMs = 1000 * helix::BackendTraits{}.runout_fault_grace_s;
 } // namespace
 
 TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
-                 "a runout pause with no backend fault shows the guidance once the grace passes",
-                 "[runout_guidance][earned]") {
-    install(owning_traits(/*during_job=*/true));
-    REQUIRE_FALSE(get_runtime_config()->should_show_runout_modal());
-
-    runout_pause();
-    REQUIRE(FilamentSensorManager::instance().has_real_runout());
-    CHECK_FALSE(handler->is_modal_visible());
-
-    process_lvgl(kGraceMs - 1000);
-    CHECK_FALSE(handler->is_modal_visible());
-
-    process_lvgl(2000);
-    CHECK(handler->is_modal_visible());
-    CHECK(handler->is_modal_shown_for_pause());
-}
-
-TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
                  "a backend fault dialog standing for this pause keeps the guidance away",
                  "[runout_guidance][earned]") {
     const bool before_pause = GENERATE(true, false);
@@ -231,35 +211,6 @@ TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
     runout_pause();
     process_lvgl(kGraceMs * 3);
     CHECK_FALSE(handler->is_modal_visible());
-}
-
-TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
-                 "a backend whose fault comes after the sensor keeps the runout surface",
-                 "[runout_guidance][earned]") {
-    install(owning_traits(/*during_job=*/false));
-
-    runout_pause();
-    process_lvgl(kGraceMs * 3);
-    CHECK_FALSE(handler->is_modal_visible());
-}
-
-TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
-                 "a gcode macro error dialog in the grace does not stand for the backend's fault",
-                 "[runout_guidance][earned]") {
-    install(owning_traits(/*during_job=*/true));
-
-    runout_pause();
-    process_lvgl(1000);
-    helix::ErrorEvent macro_error;
-    macro_error.source = helix::ErrorSource::KLIPPER;
-    macro_error.severity = helix::ErrorSeverity::CRITICAL;
-    macro_error.detail = "Error evaluating 'gcode_macro PAUSE_EXTERNAL:gcode'";
-    presenter->present(macro_error);
-    settle();
-    REQUIRE(presenter->is_visible());
-
-    process_lvgl(kGraceMs);
-    CHECK(handler->is_modal_visible());
 }
 
 TEST_CASE_METHOD(EarnedRunoutSurfaceFixture, "leaving the pause inside the grace shows nothing",

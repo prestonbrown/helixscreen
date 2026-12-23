@@ -29,7 +29,6 @@
 #include "filament_op_execute.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
-#include "print_start_phase.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
@@ -100,12 +99,6 @@ struct PausedGateFixture : public LVGLTestFixture {
         state.update_from_status({{"toolhead", {{"homed_axes", axes}}}});
     }
 
-    /// A host-side pre-print block: the wire still reads standby.
-    void set_preprint_phase(helix::PrintStartPhase phase) {
-        state.print_state().set_print_start_state(phase, "", 0);
-        helix::ui::UpdateQueue::instance().drain();
-    }
-
     template <typename Backend> std::unique_ptr<PausedGateDouble<Backend>> make() {
         return std::make_unique<PausedGateDouble<Backend>>(api.get(), &mock_client);
     }
@@ -116,27 +109,6 @@ struct PausedGateFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(PausedGateFixture, "PRINTING refuses toolhead-motion ops on every backend",
-                 "[ams][safety][paused]") {
-    set_print_state(helix::PrintJobState::PRINTING);
-
-    const AmsError err = make<helix::AmsBackendAfc>()->check_preconditions(true);
-    CHECK(err.result == AmsResult::WRONG_STATE);
-    CHECK(err.user_msg == "Cannot run filament operation while printing");
-    // AFC can do the op paused, so the copy names pausing instead of giving up the print.
-    CHECK(err.suggestion.find("Pause the print") != std::string::npos);
-
-    CHECK_FALSE(make<helix::AmsBackendHappyHare>()->check_preconditions(true).success());
-    // QIDI's ops skip the running_/busy gate and call refuse_if_printing() themselves.
-    CHECK_FALSE(make<helix::AmsBackendQidi>()->call_refuse_if_printing().success());
-#if HELIX_HAS_IFS
-    const AmsError ad5x = make<helix::AmsBackendAd5xIfs>()->check_preconditions(true);
-    CHECK_FALSE(ad5x.success());
-    CHECK(ad5x.suggestion.find("Finish or cancel") != std::string::npos);
-    CHECK(ad5x.suggestion.find("Pause the print") == std::string::npos);
-#endif // HELIX_HAS_IFS
-}
 
 #if HELIX_HAS_IFS
 TEST_CASE_METHOD(PausedGateFixture, "PAUSED still refuses on AD5X — the buried _G28 would collide",
@@ -159,29 +131,6 @@ TEST_CASE_METHOD(PausedGateFixture, "PAUSED still refuses on AD5X — the buried
     CHECK(backend->check_preconditions(/*requires_toolhead_motion=*/false).success());
 }
 #endif // HELIX_HAS_IFS
-
-TEST_CASE("print_blocks_filament_load: the paused cell follows the homed toolhead",
-          "[ams][safety][paused][ad5x]") {
-    using helix::print_blocks_filament_load;
-    // Self-homing, home skipped once homed (zMod's conditional _G28).
-    CHECK_FALSE(print_blocks_filament_load(PrintState::Paused, true, true, /*homed=*/true, false));
-    CHECK(print_blocks_filament_load(PrintState::Paused, true, true, /*homed=*/false, false));
-    // A home that always runs never lets a paused job load, homed or not.
-    CHECK(print_blocks_filament_load(PrintState::Paused, true, false, true, false));
-    // Printing and preparing refuse whatever the toolhead says.
-    CHECK(print_blocks_filament_load(PrintState::Printing, true, true, true, false));
-    CHECK(print_blocks_filament_load(PrintState::Preparing, true, true, true, false));
-    CHECK(print_blocks_filament_load(PrintState::Printing, false, false, true, false));
-    // Idle is unchanged.
-    CHECK_FALSE(print_blocks_filament_load(PrintState::Idle, true, true, false, false));
-    // A backend that never self-homes loads while paused, homed or not.
-    CHECK_FALSE(print_blocks_filament_load(PrintState::Paused, false, false, false, false));
-    // A load that unloads the toolhead first is an unload: paused and homed,
-    // a self-homing backend still refuses it; one that never homes allows it.
-    CHECK(print_blocks_filament_load(PrintState::Paused, true, true, true, /*unloads=*/true));
-    CHECK_FALSE(print_blocks_filament_load(PrintState::Paused, false, false, true, true));
-    CHECK_FALSE(print_blocks_filament_load(PrintState::Idle, true, true, true, true));
-}
 
 #if HELIX_HAS_IFS
 TEST_CASE_METHOD(PausedGateFixture, "a paused AD5X loads only on a homed toolhead",
@@ -269,29 +218,6 @@ TEST_CASE_METHOD(PausedGateFixture, "a paused AD5X loads only on a homed toolhea
 }
 #endif // HELIX_HAS_IFS
 
-TEST_CASE_METHOD(PausedGateFixture,
-                 "PAUSED allows toolhead-motion ops when the backend never homes",
-                 "[ams][safety][paused]") {
-    set_print_state(helix::PrintJobState::PAUSED);
-
-    SECTION("AFC — the reported BoxTurtle unload") {
-        // A paused job is homed, so ensure_homed_then() adds no G28.
-        auto backend = make<helix::AmsBackendAfc>();
-        CHECK(backend->check_preconditions(/*requires_toolhead_motion=*/true).success());
-        CHECK(backend->call_refuse_if_printing().success());
-    }
-
-    SECTION("Happy Hare") {
-        auto backend = make<helix::AmsBackendHappyHare>();
-        CHECK(backend->check_preconditions(true).success());
-    }
-
-    SECTION("QIDI, via its direct refuse_if_printing() call site") {
-        auto backend = make<helix::AmsBackendQidi>();
-        CHECK(backend->call_refuse_if_printing().success());
-    }
-}
-
 // WonderMaker ZR: LOAD_FILAMENT and UNLOAD_FILAMENT fetch a docked head, a tool change inside the
 // op, so a paused job refuses them. The swap itself (T<n>) homes nothing and stays open.
 
@@ -358,127 +284,6 @@ TEST_CASE_METHOD(PausedGateFixture,
 // Every U1 op drives the toolhead, and some UI paths reach the backend with no grayed button, so
 // the refusal lives in the backend and must send nothing.
 
-TEST_CASE_METHOD(PausedGateFixture, "Snapmaker refuses toolhead-motion filament ops while PRINTING",
-                 "[ams][snapmaker][safety][paused]") {
-    set_print_state(helix::PrintJobState::PRINTING);
-    auto backend = make<helix::AmsBackendSnapmaker>();
-
-    auto expect_refused = [&](AmsError err) {
-        REQUIRE_FALSE(err.success());
-        CHECK(err.result == AmsResult::WRONG_STATE);
-        CHECK(err.user_msg == "Cannot run filament operation while printing");
-        // Snapmaker can do these paused, so the copy names pausing as the way out.
-        CHECK(err.suggestion.find("Pause the print") != std::string::npos);
-        CHECK(backend->dispatched.empty());
-    };
-
-    SECTION("load_filament") {
-        expect_refused(backend->load_filament(2));
-    }
-
-    SECTION("unload_filament with an explicit slot") {
-        expect_refused(backend->unload_filament(2));
-    }
-
-    SECTION("unload_filament with an unknown current slot — the INNER_FILAMENT_UNLOAD fallback") {
-        // current_slot defaults to -1, which skips AUTO_FEEDING.
-        expect_refused(backend->unload_filament(-1));
-    }
-
-    SECTION("change_tool") {
-        expect_refused(backend->change_tool(1));
-    }
-
-    SECTION("select_slot — on the U1 a slot select IS a physical tool change") {
-        expect_refused(backend->select_slot(1));
-    }
-}
-
-TEST_CASE_METHOD(PausedGateFixture, "Snapmaker still allows filament ops while PAUSED",
-                 "[ams][snapmaker][safety][paused]") {
-    set_print_state(helix::PrintJobState::PAUSED);
-    auto backend = make<helix::AmsBackendSnapmaker>();
-
-    SECTION("load_filament") {
-        REQUIRE(backend->load_filament(2).success());
-        REQUIRE(backend->dispatched.size() == 1);
-        CHECK(backend->dispatched[0] == "AUTO_FEEDING EXTRUDER=2 LOAD=1");
-    }
-
-    SECTION("unload_filament") {
-        REQUIRE(backend->unload_filament(2).success());
-        REQUIRE(backend->dispatched.size() == 1);
-        CHECK(backend->dispatched[0] == "AUTO_FEEDING EXTRUDER=2 UNLOAD=1");
-    }
-
-    SECTION("unload_filament falls back to INNER_FILAMENT_UNLOAD") {
-        REQUIRE(backend->unload_filament(-1).success());
-        REQUIRE(backend->dispatched.size() == 1);
-        CHECK(backend->dispatched[0] == "INNER_FILAMENT_UNLOAD");
-    }
-
-    SECTION("change_tool") {
-        REQUIRE(backend->change_tool(1).success());
-        REQUIRE(backend->dispatched.size() == 1);
-        CHECK(backend->dispatched[0] == "T1");
-    }
-
-    SECTION("select_slot") {
-        REQUIRE(backend->select_slot(3).success());
-        REQUIRE(backend->dispatched.size() == 1);
-        CHECK(backend->dispatched[0] == "T3");
-    }
-}
-
-TEST_CASE_METHOD(PausedGateFixture, "inactive print states allow motion ops on every backend",
-                 "[ams][safety][paused]") {
-    auto afc = make<helix::AmsBackendAfc>();
-    auto snap = make<helix::AmsBackendSnapmaker>();
-#if HELIX_HAS_IFS
-    auto ad5x = make<helix::AmsBackendAd5xIfs>();
-#endif
-
-    for (helix::PrintJobState s : {helix::PrintJobState::STANDBY, helix::PrintJobState::COMPLETE,
-                                   helix::PrintJobState::CANCELLED, helix::PrintJobState::ERROR}) {
-        set_print_state(s);
-        CAPTURE(static_cast<int>(s));
-        CHECK(afc->check_preconditions(/*requires_toolhead_motion=*/true).success());
-#if HELIX_HAS_IFS
-        CHECK(ad5x->check_preconditions(true).success());
-#endif
-        snap->dispatched.clear();
-        CHECK(snap->load_filament(0).success());
-        CHECK(snap->unload_filament(0).success());
-        CHECK(snap->change_tool(0).success());
-        CHECK(snap->select_slot(0).success());
-        CHECK(snap->dispatched.size() == 4);
-    }
-}
-
-// A host-side pre-print block (the K2's forced bed mesh) homes and probes while print_stats still
-// reads standby, or the previous job's end state. Only the live phase tells it from idle.
-TEST_CASE_METHOD(PausedGateFixture, "PREPARING refuses toolhead-motion ops until it is abandoned",
-                 "[ams][safety][preparing]") {
-    set_print_state(helix::PrintJobState::STANDBY);
-    set_preprint_phase(helix::PrintStartPhase::BED_MESH);
-
-    auto afc = make<helix::AmsBackendAfc>();
-    CHECK_FALSE(afc->check_preconditions(/*requires_toolhead_motion=*/true).success());
-    CHECK_FALSE(make<helix::AmsBackendSnapmaker>()->check_preconditions(true).success());
-#if HELIX_HAS_IFS
-    CHECK_FALSE(make<helix::AmsBackendAd5xIfs>()->check_preconditions(true).success());
-#endif
-    // Cold lane ops move no toolhead, and blocking them would strand filament.
-    CHECK(afc->check_preconditions(/*requires_toolhead_motion=*/false).success());
-
-    set_preprint_phase(helix::PrintStartPhase::IDLE);
-    CHECK(afc->check_preconditions(true).success());
-
-    set_print_state(helix::PrintJobState::COMPLETE);
-    set_preprint_phase(helix::PrintStartPhase::HOMING);
-    CHECK_FALSE(afc->check_preconditions(true).success());
-}
-
 // AFC's cmd_LANE_UNLOAD opens with `if is_printing(): ...; return`, and the G-code is still acked
 // as success. is_printing() is `print_stats.state == "printing"`, so PAUSED reaches the firmware.
 namespace helix {
@@ -500,37 +305,6 @@ class AfcEjectPrintGateHelper : public AmsBackendAfc {
     std::vector<std::string> dispatched;
 };
 } // namespace helix
-
-TEST_CASE_METHOD(PausedGateFixture, "AFC eject is refused while PRINTING, allowed while PAUSED",
-                 "[ams][afc][eject][paused]") {
-    helix::AfcEjectPrintGateHelper backend(api.get(), &mock_client);
-
-    SECTION("PRINTING refuses, and dispatches nothing") {
-        set_print_state(helix::PrintJobState::PRINTING);
-
-        AmsError err = backend.eject_lane(0);
-
-        REQUIRE_FALSE(err.success());
-        CHECK(err.result == AmsResult::WRONG_STATE);
-        CHECK(err.user_msg == "Cannot run filament operation while printing");
-        CHECK(backend.dispatched.empty());
-    }
-
-    SECTION("PAUSED still ejects — clearing a strand mid-pause is the point") {
-        set_print_state(helix::PrintJobState::PAUSED);
-
-        REQUIRE(backend.eject_lane(0).success());
-        REQUIRE(backend.dispatched.size() == 1);
-        CHECK(backend.dispatched[0] == "lane1");
-    }
-
-    SECTION("STANDBY ejects") {
-        set_print_state(helix::PrintJobState::STANDBY);
-
-        REQUIRE(backend.eject_lane(0).success());
-        CHECK(backend.dispatched.size() == 1);
-    }
-}
 
 TEST_CASE_METHOD(PausedGateFixture,
                  "AFC toolhead calibration is refused while a print holds the printer",

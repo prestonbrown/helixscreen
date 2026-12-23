@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # HELIX_BUILD_ROOT: setup-worktree.sh makes a worktree's build/ a symlink onto a
 # separate drive, and teardown-worktree.sh removes that target, only when it is
 # strictly inside the root.
-#
-# The fixture is a tiny repo carrying a copy of scripts/. Setup runs far enough
-# to settle build/ and then fails on pieces the fixture lacks (patches, a Makefile),
-# so these tests read the filesystem and ignore the exit status.
 
 REPO="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
 

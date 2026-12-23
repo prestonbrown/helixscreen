@@ -46,23 +46,14 @@ class AmsEditOverlayViewTestAccess {
     void set_working_info(const SlotInfo& info) {
         overlay_.working_info_ = info;
     }
-    void call_update_ui() {
-        overlay_.update_ui();
-    }
     int view() {
         return lv_subject_get_int(&overlay_.view_mode_subject_);
     }
     int spool_disagrees() {
         return lv_subject_get_int(&overlay_.spool_disagrees_subject_);
     }
-    int firmware_lacks_material() {
-        return lv_subject_get_int(&overlay_.firmware_lacks_material_subject_);
-    }
     std::string spool_disagreement_text() {
         return lv_subject_get_string(&overlay_.spool_disagreement_text_subject_);
-    }
-    std::string selected_family() {
-        return overlay_.sel_.family;
     }
     bool dirty() {
         return overlay_.is_dirty();
@@ -152,10 +143,6 @@ class AmsEditOverlayViewTestAccess {
     }
     void call_row_use(size_t row) {
         overlay_.handle_row_use(row);
-    }
-    /// Clear Lane, confirmed.
-    void clear_lane() {
-        overlay_.send_clear(overlay_.clear_from_form());
     }
     void call_add_new_spool() {
         overlay_.handle_add_new_spool();
@@ -301,9 +288,6 @@ class AmsEditOverlayViewTestAccess {
         }
         return true;
     }
-    std::string detail_comment() const {
-        return overlay_.detail_working_.comment;
-    }
     int detail_id() const {
         return overlay_.detail_working_.id;
     }
@@ -353,10 +337,6 @@ class AmsEditOverlayViewTestAccess {
         SpoolChange change = overlay_.change_from_form(SpoolOp::Edit);
         change.update_record = true;
         send(std::move(change));
-    }
-    /// The form confirmed as a new Spoolman spool, whatever it is still missing.
-    void save_as_new_spool() {
-        send(overlay_.change_from_form(SpoolOp::CreateSpoolman));
     }
     void call_open_color_page() {
         overlay_.open_color_page();

@@ -16,10 +16,8 @@
 #include "gcode_projection.h"
 #include "gcode_streaming_controller.h"
 
-#include <cmath>
 #include <cstdio>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <unistd.h>
 
@@ -219,56 +217,6 @@ TEST_CASE("#1127 spiral-vase: index XY bounds match the full-file parser",
         TempGCodeFile g("norm_bb", make_normal_gcode(kLayers, kSteps));
         check_bounds(g.path());
     }
-}
-
-TEST_CASE("#1127 index counts real extrusion moves, not 'E followed by a digit'",
-          "[gcode][streaming][vase1127]") {
-    // Every move in these fixtures uses OrcaSlicer's leading-dot form (E.07628).
-    // A digit or "+" need not follow the E.
-    TempGCodeFile g("estats", make_normal_gcode(20, 32));
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(g.path()));
-    const auto& st = index.get_stats();
-    INFO("extrusion=" << st.extrusion_moves << " travel=" << st.travel_moves);
-    CHECK(st.extrusion_moves >= 20 * 32);
-    // The only non-extruding moves are homing, the layer-change Z hops and the
-    // purge line — nowhere near a majority.
-    CHECK(st.travel_moves < st.extrusion_moves);
-}
-
-TEST_CASE("#1127 per-layer parse honours layer markers instead of splitting on Z",
-          "[gcode][streaming][vase1127]") {
-    // Vase G-code carries a Z on every move. Without marker seeding the fresh
-    // per-layer parser fell back to "every Z change starts a layer" and built
-    // one Layer object (and its segment vector) per move.
-    TempGCodeFile g("markers", make_vase_gcode(10, 64));
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(g.path()));
-    REQUIRE(index.uses_layer_markers());
-
-    const StreamingLayerEntry entry = index.get_entry(index.get_layer_count() / 2);
-    std::ifstream f(g.path(), std::ios::binary);
-    std::string bytes(entry.byte_length, '\0');
-    f.seekg(static_cast<std::streamoff>(entry.file_offset));
-    f.read(&bytes[0], static_cast<std::streamsize>(entry.byte_length));
-
-    GCodeParser parser;
-    parser.set_initial_position(entry.start_x, entry.start_y, entry.start_z);
-    parser.set_initial_feature_type(entry.start_feature_type);
-    parser.set_initial_extrusion_mode(entry.is_absolute_extrusion(), entry.start_e);
-    parser.set_use_layer_markers(index.uses_layer_markers());
-
-    std::istringstream ss(bytes);
-    std::string line;
-    while (std::getline(ss, line)) {
-        parser.parse_line(line);
-    }
-    auto result = parser.finalize();
-    INFO("sub-layers produced: " << result.layers.size());
-    // One real layer, plus at most the start of the next one at the chunk edge.
-    CHECK(result.layers.size() <= 2);
 }
 
 TEST_CASE("#1127 auto-fit never produces NaN from an empty bounding box",

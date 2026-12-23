@@ -10,8 +10,6 @@
 #include "lua_bindings.h"
 #include "plugin_canvas.h"
 
-#include <filesystem>
-#include <fstream>
 #include <lvgl.h>
 
 #include "../catch_amalgamated.hpp"
@@ -198,25 +196,6 @@ TEST_CASE_METHOD(XMLTestFixture, "each primitive validates its arguments",
     CHECK(list->prims.size() == 5);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "the unit cap holds and the list stays usable",
-                 "[plugin][lua][canvas]") {
-    BoundRuntime b({&install_canvas_bindings});
-    REQUIRE(b.t.run(R"(
-        local c = helix.canvas("u")
-        for i = 1, 4096 do c:line(0, 0, 1, 1) end
-        ok, err = pcall(c.line, c, 0, 0, 1, 1)
-    )"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("at most 4096 primitives") != std::string::npos);
-
-    REQUIRE(b.t.run("c = nil; local c = helix.canvas('u'); c:clear(); c:line(0, 0, 1, 1); "
-                    "c:commit()"));
-    const DisplayList* list = canvas_committed("test-plugin__u");
-    REQUIRE(list);
-    CHECK(list->prims.size() == 1);
-    CHECK(list->units == 1);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "canvas names and drawings count against the memory budget",
                  "[plugin][lua][canvas]") {
     LuaRuntime::Limits limits;
@@ -292,79 +271,6 @@ TEST_CASE_METHOD(XMLTestFixture, "canvas names and drawings count against the me
     CHECK(b.t.global("err").find("helix.canvas: plugin memory budget exceeded") !=
           std::string::npos);
     CHECK_FALSE(b.t.rt->faulted());
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "unload releases a plugin's canvases", "[plugin][lua][canvas]") {
-    TempDir tmp;
-    std::filesystem::create_directories(tmp.path / "canvas-fill");
-    std::ofstream(tmp.path / "canvas-fill" / "manifest.json")
-        << R"({"id":"canvas-fill","name":"Canvas Fill","version":"1.0.0","memory_mb":1})";
-    // Fills canvases until the budget refuses and commits each, so the plugin
-    // holds as many canvas bytes as its budget allows.
-    std::ofstream(tmp.path / "canvas-fill" / "main.lua") << R"(
-        filled = 0
-        local i = 0
-        while true do
-            i = i + 1
-            local ok, c = pcall(helix.canvas, "c" .. i)
-            if not ok then break end
-            local drew = true
-            while drew do
-                drew = pcall(c.text, c, 0, 0, string.rep("q", 200))
-                if drew then filled = filled + 1 end
-            end
-            c:commit()
-            if i >= 64 then break end
-        end
-    )";
-    // Filling a whole budget's worth of canvas is far more work than a plugin
-    // entry is sized for, and a sanitizer build multiplies it.
-    HostRig rig(enabled("canvas-fill", {}), size_t(64) << 20, kSanitizerSlowdown);
-    rig.host->load_from(tmp.path.string());
-    REQUIRE(rig.info("canvas-fill")->status == PluginStatus::Loaded);
-    auto filled = [&] {
-        lua_State* L = rig.host->runtime("canvas-fill")->state();
-        lua_getglobal(L, "filled");
-        long v = static_cast<long>(lua_tointeger(L, -1));
-        lua_pop(L, 1);
-        return v;
-    };
-    const long first = filled();
-    REQUIRE(first > 0);
-    REQUIRE(canvas_committed("canvas-fill__c1") != nullptr);
-
-    rig.host->disable("canvas-fill");
-    drain();
-    CHECK(canvas_committed("canvas-fill__c1") == nullptr);
-    REQUIRE(rig.host->enable("canvas-fill"));
-    CHECK(filled() == first);
-    CHECK_FALSE(rig.host->runtime("canvas-fill")->faulted());
-    rig.host->disable("canvas-fill");
-    drain();
-}
-
-TEST_CASE_METHOD(DemoRig, "on_size runs on the main loop with each new content size",
-                 "[plugin][lua][canvas]") {
-    REQUIRE(demo_subject("sz") == "160x80");
-    REQUIRE(demo_int("n") == 1);
-
-    resize(200);
-    drain();
-    CHECK(demo_subject("sz") == "200x80");
-    CHECK(demo_int("n") == 2);
-
-    // Back to the last delivered size before the drain: nothing to deliver.
-    resize(160);
-    resize(200);
-    drain();
-    CHECK(demo_int("n") == 2);
-
-    // Two resizes before one drain deliver one call, with the latest size.
-    resize(220);
-    resize(240);
-    drain();
-    CHECK(demo_subject("sz") == "240x80");
-    CHECK(demo_int("n") == 3);
 }
 
 TEST_CASE_METHOD(DemoRig, "an on_size handler can remove itself", "[plugin][lua][canvas]") {

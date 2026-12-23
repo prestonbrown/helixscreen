@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for detect_klipper_user() in platform.sh
 # Tests the detection cascade: systemd → process → printer_data → well-known → fallback
 
@@ -23,9 +22,6 @@ setup() {
     export KLIPPER_HOMES_ROOT="$BATS_TEST_TMPDIR/home"
     mkdir -p "$KLIPPER_HOMES_ROOT"
 
-    # Source common.sh + platform.sh (skip source guards by unsetting them).
-    # platform.sh calls common.sh's validate_install_dir/validate_tmp_dir; the
-    # bundled installer always carries both.
     unset _HELIX_PLATFORM_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
@@ -34,7 +30,6 @@ setup() {
     # into $output). Restore helpers.bash's silent stubs.
     load helpers
 }
-
 
 @test "systemd detection takes the service user and its home" {
     mock_command_script "systemctl" '
@@ -70,7 +65,6 @@ root service user|root|
 no klipper process|-|root     bash
 ROWS
 }
-
 
 @test "without systemd: process, then printer_data owner, then well-known user" {
     mock_command_fail "systemctl"

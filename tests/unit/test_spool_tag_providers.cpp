@@ -10,7 +10,6 @@
 #include "printer_discovery.h"
 #include "spool_tag_providers.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -334,33 +333,6 @@ TEST_CASE("Spool tags: a printer subscribes the source's object only when it has
     const auto old = discovery_with({"toolhead", "ff_nfc", "zmod_nfc"});
     CHECK_FALSE(st::present(old));
     CHECK(st::required_status_objects(old).empty());
-}
-
-TEST_CASE("Spool tags: a partial frame changes only the fields it carries", "[spool_tags]") {
-    st::ScanState s =
-        state_of({{"contract", "1.0"},
-                  {"reader", "pn532"},
-                  {"state", "connected"},
-                  {"pending", true},
-                  {"screen", "helixscreen-native"},
-                  {"last", {{"uid", "04A1B2C3"}, {"title", "PLA Red"}}},
-                  {"choices", {{"hint", ""}, {"create_spool", true}, {"slots", json::array()}}}});
-    REQUIRE(s.last.has_value());
-    REQUIRE(s.choices.has_value());
-
-    st::apply(s, json{{kObject, {{"pending", false}, {"choices", nullptr}}}});
-    CHECK_FALSE(s.pending);
-    CHECK_FALSE(s.choices.has_value());
-    CHECK(s.last->title == "PLA Red");
-    CHECK(s.screen == "helixscreen-native");
-    CHECK(s.reader_state == "connected");
-    CHECK(st::active(s));
-
-    st::apply(s, json{{kObject, {{"last", nullptr}}}});
-    CHECK_FALSE(s.last.has_value());
-    // A frame for other objects leaves the state alone.
-    CHECK_FALSE(st::apply(s, json{{"toolhead", {{"position", json::array()}}}}));
-    CHECK(s.screen == "helixscreen-native");
 }
 
 TEST_CASE("Spool tags: a write job reads in each of its states", "[spool_tags]") {

@@ -29,18 +29,6 @@ run_gate() {
     run python3 "$GATE" --repo-root "$ROOT" --list
 }
 
-@test "a callback and subject registered only by an excluded file are reported" {
-    cat > "$ROOT/src/excluded.cpp" <<'CPP'
-void reg() {
-    lv_xml_register_event_cb(nullptr, "on_row", on_row);
-    lv_xml_register_subject(nullptr, "row_available", &row_available_);
-}
-CPP
-    run_gate
-    contains "callback:on_row" "$output"
-    contains "subject:row_available" "$output"
-}
-
 @test "a listed file, a firmware stub, an enabled widget, an unshipped translation and an overridden file stay silent" {
     disabled_widget_tree
     echo 'void reg() { lv_xml_register_event_cb(nullptr, "on_row", on_row); }' > "$ROOT/src/kept.cpp"
@@ -72,8 +60,6 @@ CPP
     run_gate
     lacks "on_row" "$output"
 }
-
-# --- custom widget tags ---
 
 widget_tree() {
     cat > "$FW/CMakeLists.txt" <<'CMAKE'
@@ -107,13 +93,12 @@ CPP
     lacks "fancy_widget" "$output"
 }
 
-# --- the exempt-screens list ---
-
 exempt_tree() {
     cat > "$ROOT/src/excluded.cpp" <<'CPP'
 void reg() {
     lv_xml_register_event_cb(nullptr, "on_row", on_row);
     lv_xml_register_event_cb(nullptr, "on_tune", on_tune);
+    lv_xml_register_subject(nullptr, "row_available", &row_available_);
 }
 CPP
     echo '<component><view><x callback="on_tune"/></view></component>' > "$ROOT/ui_xml/tuning.xml"
@@ -133,11 +118,10 @@ run_exempt() {
     run_exempt
     [ "$status" -eq 1 ]
     contains "callback:on_row" "$output"
+    contains "subject:row_available" "$output"
     contains "demo.xml" "$output"
     lacks "on_tune" "$output"
 }
-
-# --- a widget the firmware compiles out ---
 
 disabled_widget_tree() {
     mkdir -p "$ROOT/firmware/helixscreen-esp32/components/helixcore" "$ROOT/lib/helix-xml/src/xml"
@@ -162,16 +146,13 @@ CONF
 C
 }
 
-@test "firmware XML using a widget lv_conf.h compiles out fails, naming tag and option" {
+@test "firmware XML using a widget lv_conf.h compiles out fails, an unreadable registration table fails too" {
     disabled_widget_tree
     echo '<component><view><lv_scale-section/></view></component>' > "$ROOT/ui_xml/gauge.xml"
     run python3 "$GATE" --repo-root "$ROOT"
     [ "$status" -eq 1 ]
     contains "gauge.xml: <lv_scale-section> needs LV_USE_SCALE" "$output"
-}
 
-@test "a registration table the gate cannot read fails rather than passing" {
-    disabled_widget_tree
     echo '/* no registrations */' > "$ROOT/lib/helix-xml/src/xml/lv_xml.c"
     run python3 "$GATE" --repo-root "$ROOT"
     [ "$status" -eq 1 ]

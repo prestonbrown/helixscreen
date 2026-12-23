@@ -1,12 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The community K2 image (prestonbrown/helixscreen#2257) ships HelixScreen's
 # systemd units in its root file system and marks itself with /etc/.k2_custom.
-# Its root is an overlay, so a unit the installer writes to
-# /etc/systemd/system lands in the upper layer and shadows the image's own.
-# The stock-K2 hooks and the procd web-server carve-out assume stock firmware.
-# On that image the installer installs the payload and touches none of them.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

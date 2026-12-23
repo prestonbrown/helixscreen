@@ -1,12 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The shellcheck and clang-format stages of the quality gate (scripts/qc/) fan their
 # file lists out through xargs. `xargs -a FILE` is a GNU extension; BSD xargs
-# rejects it with "invalid option -- a", lints nothing, and both stages read
-# an empty result as a clean one (prestonbrown/helixscreen#1488). These cases
-# pin the portable spelling and the corpus count that makes an empty run a
-# failure instead of a pass.
 
 load helpers
 
@@ -34,15 +29,9 @@ run_shellcheck_gate() {
 }
 
 @test "a fan-out that examines nothing fails the shellcheck gate" {
-  # An xargs that exits clean without running anything is what a dead fan-out
-  # looks like from the outside: no findings, no files. It must not touch
-  # stdin: with the list fed by redirect that is harmless, but a gate that
-  # still passed the list as an argument would leave the stub waiting on the
-  # terminal instead of failing.
   mock_command_script "xargs" 'exit 0'
   run run_shellcheck_gate
   [ "$status" -eq 1 ]
   contains "examined 0 of" "$output"
   lacks "All shell scripts pass" "$output"
 }
-

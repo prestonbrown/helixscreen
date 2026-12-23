@@ -1,11 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Installer and Moonraker-update refresh gating for the QIDI .3mf
 # plate-thumbnail helper (prestonbrown/helixscreen#1713). Both paths run the
-# same shipped script, config/qidi-3mf-thumbs-units.sh, whose capability gate
-# is generate_thumb_path in Moonraker's file_manager metadata.py; uninstall
-# removes the units again.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -87,27 +83,13 @@ write_moonraker_metadata() {
     grep -q "enable helixscreen-3mf-thumbs.path" "$SYSTEMD_LOG"
     grep -q "start helixscreen-3mf-thumbs.path" "$SYSTEMD_LOG"
     grep -q "start helixscreen-3mf-thumbs.service" "$SYSTEMD_LOG"
-}
-
-@test "qidi thumbs: unchanged units are not rewritten, only enablement is repaired" {
-    write_moonraker_metadata "def generate_thumb_path(): pass"
-
-    run install_qidi_3mf_thumbs
-    [ "$status" -eq 0 ]
-    local first
-    first=$(cat "$ETC_SYSTEMD/helixscreen-3mf-thumbs.service")
-
+    # A second run repairs enablement only: no reload, no backfill.
     : > "$SYSTEMD_LOG"
     run install_qidi_3mf_thumbs
     [ "$status" -eq 0 ]
-    [ "$(cat "$ETC_SYSTEMD/helixscreen-3mf-thumbs.service")" = "$first" ]
-    # Cheap idempotent state repair runs on the no-change path too...
-    grep -q "enable helixscreen-3mf-thumbs.service" "$SYSTEMD_LOG"
     grep -q "enable helixscreen-3mf-thumbs.path" "$SYSTEMD_LOG"
-    grep -q "start helixscreen-3mf-thumbs.path" "$SYSTEMD_LOG"
-    # ...but nothing heavier: no reload, no backfill re-run.
-    ! grep -q "daemon-reload" "$SYSTEMD_LOG"
-    ! grep -q "start helixscreen-3mf-thumbs.service" "$SYSTEMD_LOG"
+    refute_grep "daemon-reload" "$SYSTEMD_LOG"
+    refute_grep "start helixscreen-3mf-thumbs.service" "$SYSTEMD_LOG"
 }
 
 @test "qidi thumbs: the install is skipped, saying why" {
@@ -148,9 +130,6 @@ ROWS
     [ "$status" -eq 0 ]
 }
 
-# The Moonraker web-update refresh: an in-app update runs install.sh under
-# NoNewPrivileges (no sudo), so this root-privileged path is what installs the
-# units on a machine updating from a release that lacked them.
 setup_refresh_fixture() {
     sed -e "s|/etc/systemd/system|$ETC_SYSTEMD|g" \
         "$WORKTREE_ROOT/config/refresh-service-units.sh" \

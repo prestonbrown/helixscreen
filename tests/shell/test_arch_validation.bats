@@ -54,16 +54,12 @@ EOF
         run validate_binary_architecture "$BATS_TEST_TMPDIR/candidate" ad5m
         [ "$status" -eq 1 ] || fail "$kind binary: status $status"
     done
-}
-
-@test "validate_binary_architecture: unknown platform skips validation" {
-    local binary="$BATS_TEST_TMPDIR/helix-screen"
-    create_fake_arm32_elf "$binary"
-    run validate_binary_architecture "$binary" "windows"
+    # An unknown platform skips validation.
+    create_fake_arm32_elf "$BATS_TEST_TMPDIR/candidate"
+    run validate_binary_architecture "$BATS_TEST_TMPDIR/candidate" windows
     [ "$status" -eq 0 ]
 }
 
-# --- Hex-reader fallback chain (see validate_binary_architecture) ---
 #
 # Tools are shadowed on PATH as on real devices; a valid binary still validates.
 
@@ -99,19 +95,14 @@ segv dd
 missing hexdump
 missing od xxd
 EOF
-}
-
-@test "validate_binary_architecture: an od emitting address offsets falls through, not misread" {
-    local binary="$BATS_TEST_TMPDIR/helix-screen"
-    create_fake_arm32_elf "$binary"
-    # hexdump absent, and od ignores -A n so it prefixes an offset column.
+    # An od that ignores -A n prefixes an offset column: fall through to xxd.
+    rm -rf "$BATS_TEST_TMPDIR/bin"
+    PATH="$path"
     _shadow_tools missing hexdump
-    mkdir -p "$BATS_TEST_TMPDIR/bin"
     printf '#!/bin/sh\necho "0000000 7f 45 4c 46 01 01 01 00"\n' > "$BATS_TEST_TMPDIR/bin/od"
     chmod +x "$BATS_TEST_TMPDIR/bin/od"
-    # xxd must still carry it to a correct verdict.
-    run validate_binary_architecture "$binary" "pi32"
-    [ "$status" -eq 0 ]
+    run validate_binary_architecture "$binary" pi32
+    [ "$status" -eq 0 ] || fail "offset od: $output"
 }
 
 @test "validate_binary_architecture: no working hex reader at all reports read failure" {

@@ -1,15 +1,11 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/qc_file_cache.py, the per-file cache the registration and
 # ESP32 gates share. A cache that answers for a file it has not read is a gate that
-# passes on yesterday's tree, so the edits below keep the size and the modification
-# time and change only the bytes: content alone must decide.
 
 load helpers
 
 CALLBACKS="scripts/check_orphan_callbacks.py"
-SUBJECTS="scripts/check_orphan_subjects.py"
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -59,4 +55,3 @@ PY
     [ "$status" -ne 2 ] || fail "a corrupt cache broke the gate: $output"
     ! contains "unregistered:on_live" "$output" || fail "a corrupt cache changed the answer: $output"
 }
-

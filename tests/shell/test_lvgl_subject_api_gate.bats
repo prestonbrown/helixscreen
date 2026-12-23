@@ -3,9 +3,6 @@
 #
 # Meta-tests for the lvgl-subject-api rule of scripts/check_source_rules.py: the wall keeping
 # every LVGL subject on helix::Subject (include/core/subject.h).
-#
-# The quiet half matters as much as the loud one: lv_subject_t* and lv_subject_t& appear
-# at nearly every subject call site, and a gate that counted them would be switched off.
 
 load helpers
 

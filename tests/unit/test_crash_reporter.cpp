@@ -10,8 +10,6 @@
 #include "system/crash_history.h"
 #include "system/crash_record.h"
 #include "system/crash_reporter.h"
-#include "system/diagnostics.h"
-#include "test_helpers/scoped_board.h"
 
 #include <chrono>
 #include <filesystem>
@@ -113,16 +111,6 @@ void write_full_crash_file(const fs::path& dir) {
     ofs << "map:b1b6a000-b1f6a000 rw-p 00000000 00:00 0 [stack:1234]\n";
 }
 
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: has_crash_report returns false after consume_crash_file",
-                 "[crash_reporter]") {
-    write_crash_file();
-    REQUIRE(cr.has_crash_report());
-
-    cr.consume_crash_file();
-    REQUIRE_FALSE(cr.has_crash_report());
-}
-
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: a full record parses into every field",
                  "[crash_reporter]") {
     write_full_crash_file(temp_dir_);
@@ -151,24 +139,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: a full record parses 
         }
     }
     CHECK(found_r0);
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: a short record leaves the missing fields empty",
-                 "[crash_reporter]") {
-    write_crash_file(6, "SIGABRT", "0.9.9", {});
-    auto report = cr.collect_report();
-
-    CHECK(report.signal == 6);
-    CHECK(report.signal_name == "SIGABRT");
-    CHECK(report.app_version == "0.9.9");
-    CHECK(report.backtrace.empty());
-    CHECK(report.printer_model.empty());
-    CHECK(report.klipper_version.empty());
-    CHECK(report.fault_addr.empty());
-    CHECK(report.fault_code == 0);
-    CHECK(report.fault_code_name.empty());
-    CHECK(report.reg_pc.empty());
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
@@ -308,98 +278,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(bare.find("-1") == std::string::npos);
 }
 
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: a SIGKILL no OOM counter explains is not called an OOM kill",
-                 "[crash_reporter][oom_kill]") {
-    namespace cr_rec = helix::crash_record;
-    cr_rec::KillEvidence ev;
-    REQUIRE(cr_rec::write_record_if_absent(
-        (temp_dir_ / "crash.txt").string(),
-        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
-
-    auto report = cr.collect_report();
-    CHECK(report.kill.cause == "unknown");
-    CHECK_FALSE(report.kill.is_oom());
-    CHECK(cr.report_to_json(report).value("kill_cause", "") == "unknown");
-    CHECK(cr.report_to_text(report).find("OOM killer") == std::string::npos);
-}
-
-// A handler killed mid-write leaves only "signal:". An empty signal_name is what
-// keeps Application::run from showing the crash dialog for it.
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: collect_report yields empty signal_name for truncated crash file",
-                 "[crash_reporter]") {
-    std::ofstream ofs((temp_dir_ / "crash.txt").string());
-    ofs << "signal:";
-    ofs.close();
-
-    auto report = cr.collect_report();
-
-    REQUIRE(report.signal_name.empty());
-    REQUIRE(report.signal == 0);
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: collect_report sources system context from diagnostics",
-                 "[crash_reporter]") {
-    write_crash_file();
-    auto report = cr.collect_report();
-    const helix::diagnostics::Diagnostics diag = helix::diagnostics::collect();
-
-    // Every startup-context field must equal the producer's value, so a
-    // separate lookup cannot quietly drift back in.
-    CHECK(report.platform == diag.identity.platform_key);
-    CHECK(report.printer_model == diag.identity.printer_model);
-    CHECK(report.mod_flavor == diag.identity.mod_flavor);
-    CHECK(report.config_dir == diag.paths.config_dir);
-    CHECK(report.cache_dir == diag.paths.cache_dir);
-    CHECK(report.cache_tier == diag.paths.cache_tier);
-    CHECK(report.ram_total_mb == static_cast<int>(diag.machine.mem_total_kb / 1024));
-    CHECK(report.cpu_cores == diag.machine.cpu_cores);
-
-    // mod_flavor is "none" at minimum. config_dir stays "" until Config
-    // initializes, which this bare fixture never does; the equality checks
-    // above are what pin it.
-    REQUIRE_FALSE(report.mod_flavor.empty());
-
-    // The JSON payload carries the new fields; cache_tier is present even when
-    // the cascade fell through to a rung with no name.
-    json j = cr.report_to_json(report);
-    CHECK(j.contains("mod_flavor"));
-    CHECK(j.contains("config_dir"));
-    CHECK(j.contains("cache_dir"));
-    CHECK(j.contains("cache_tier"));
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: crash reports carry the board",
-                 "[crash_reporter]") {
-    helix::test::ScopedBoard board(helix::board::Board::Creator5Pro);
-    write_crash_file();
-    auto report = cr.collect_report();
-
-    CHECK(report.board == "creator5-pro");
-    CHECK(cr.report_to_json(report)["board"] == "creator5-pro");
-    CHECK(cr.report_to_text(report).find(report.platform + " / creator5-pro") != std::string::npos);
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: get_log_tail returns last 50 lines",
-                 "[crash_reporter]") {
-    // Write 100 lines
-    std::string content;
-    for (int i = 1; i <= 100; i++) {
-        content += "line " + std::to_string(i) + "\n";
-    }
-    write_log_file(content);
-
-    std::string tail = cr.get_log_tail(50);
-
-    // Should contain line 51 through line 100
-    REQUIRE(tail.find("line 51") != std::string::npos);
-    REQUIRE(tail.find("line 100") != std::string::npos);
-    // Should NOT contain line 1
-    REQUIRE(tail.find("line 1\n") == std::string::npos);
-}
-
 // The session that reports a crash writes its own boot lines to syslog before it
 // collects the log tail, so lines stamped after the crash are dropped and
 // unparseable lines are kept.
@@ -425,24 +303,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(report.log_tail.find("without any parseable timestamp") != std::string::npos);
     REQUIRE(report.log_tail.find("post_crash_noise") == std::string::npos);
     REQUIRE(report.log_tail.find("post_crash_more_noise") == std::string::npos);
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: collect_report keeps full tail when filter would drop everything",
-                 "[crash_reporter][log_tail]") {
-    // Crash time is 2024-02-08, but all log lines are stamped AFTER. Rather
-    // than return empty, the collector falls back to the unfiltered tail so
-    // triage always sees something.
-    write_crash_file();
-    std::string content;
-    content += "[2030-12-31 00:00:00.000] [info] only_post_crash_1\n";
-    content += "[2030-12-31 00:00:01.000] [info] only_post_crash_2\n";
-    write_log_file(content);
-
-    auto report = cr.collect_report();
-
-    REQUIRE(report.log_tail.find("only_post_crash_1") != std::string::npos);
-    REQUIRE(report.log_tail.find("only_post_crash_2") != std::string::npos);
 }
 
 // A syslog line carries no year. Each line takes the year that puts it nearest
@@ -576,29 +436,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: save_to_file writes t
     const std::string saved((std::istreambuf_iterator<char>(ifs)),
                             std::istreambuf_iterator<char>());
     CHECK(saved == expected_text);
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: save_to_file returns false on bad path",
-                 "[crash_reporter]") {
-    // root bypasses the permission bits this case depends on, so the bad path is still writable
-    // and the assertion below would be asserting the opposite of the point.
-    if (::geteuid() == 0) {
-        SKIP("Test requires non-root euid - root bypasses permission bits");
-    }
-    // Re-init with a non-existent directory that cannot be created
-    cr.shutdown();
-    cr.init("/nonexistent/path/that/should/not/exist");
-
-    CrashReporter::CrashReport report;
-    report.signal = 11;
-    report.signal_name = "SIGSEGV";
-    report.app_version = "0.9.9";
-
-    REQUIRE(cr.save_to_file(report) == false);
-
-    // Re-init back to temp dir for fixture cleanup
-    cr.shutdown();
-    cr.init(temp_dir_.string());
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,

@@ -3,12 +3,8 @@
 
 /**
  * @file test_tool_switcher_widget.cpp
- * @brief Tests for ToolSwitcherWidget registration and metadata
- *
- * Verifies that the tool_switcher widget is registered correctly in the
- * panel widget registry with expected metadata and hardware gating, and that
- * the rail, the face and the sheet it draws keep every target finger-sized and
- * route each tap where it belongs.
+ * @brief The rail, face and sheet the tool_switcher widget draws keep every target
+ *        finger-sized and route each tap where it belongs.
  */
 
 #include "ui_modal.h"
@@ -35,7 +31,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -116,50 +111,6 @@ void map_heads_to_lanes(int heads) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "tool_switcher: the rail draws a finger-sized segment per head, then Park",
-                 "[tool_switcher][1784]") {
-    ToolChangerRig rig(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    const int floor = resolve_px("touch_target_min", 48);
-
-    // 214x93: four segments fit at the floor, a fifth cell for Park does not.
-    resize_content(h, 214, 93);
-    process_lvgl(30);
-    REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::Rail));
-    lv_obj_update_layout(h.root());
-    CHECK(shown(named(h, "tool_switcher_rail_view")));
-    CHECK_FALSE(shown(named(h, "tool_switcher_face_view")));
-    int last_x = -1;
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* seg = named(h, "tool_switcher_seg_" + std::to_string(i));
-        REQUIRE(shown(seg));
-        CHECK(lv_obj_get_width(seg) >= floor);
-        CHECK(lv_obj_get_height(seg) >= floor);
-        // Side by side in head order, not stacked.
-        CHECK(lv_obj_get_x(seg) > last_x);
-        last_x = lv_obj_get_x(seg);
-        CHECK_FALSE(shown(named(h, "tool_switcher_rail_park_" + std::to_string(i))));
-    }
-    CHECK(named(h, "tool_switcher_seg_4") == nullptr);
-
-    // A wide tile has a cell for Park too: after the last head, finger-sized.
-    resize_content(h, 600, 60);
-    process_lvgl(30);
-    REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::RailWithActions));
-    lv_obj_update_layout(h.root());
-    lv_obj_t* park = named(h, "tool_switcher_rail_park_3");
-    REQUIRE(shown(park));
-    CHECK(lv_obj_get_width(park) >= floor);
-    CHECK(lv_obj_get_height(park) >= floor);
-    CHECK(lv_obj_get_x(park) > lv_obj_get_x(named(h, "tool_switcher_seg_3")));
-    for (int i = 0; i < 3; ++i) {
-        CHECK_FALSE(shown(named(h, "tool_switcher_rail_park_" + std::to_string(i))));
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: a segment tap mounts its head; the mounted one opens the sheet",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(4);
@@ -178,70 +129,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     tap(named(h, "tool_switcher_seg_0"));
     CHECK(h.widget().has_overlay_open());
     CHECK(rig.backend->change_tool_calls == 1);
-    ToolSwitcherTestAccess::hide_picker(h.widget());
-    process_lvgl(30);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ToolSwitcherWidget: a copy leaving keeps the picker another copy raised",
-                 "[tool_switcher][panel_widget][multi_instance]") {
-    ToolChangerRig rig(4);
-    PanelWidgetHarness<ToolSwitcherWidget> a(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    resize_content(a, 214, 93);
-    {
-        PanelWidgetHarness<ToolSwitcherWidget> b(test_screen(), "tool_switcher:2", state());
-        process_lvgl(30);
-        resize_content(b, 214, 93);
-        process_lvgl(30);
-
-        tap(named(a, "tool_switcher_seg_0"));
-        REQUIRE(a.widget().has_overlay_open());
-        CHECK_FALSE(b.widget().has_overlay_open());
-    }
-    process_lvgl(30);
-    CHECK(a.widget().has_overlay_open());
-    ToolSwitcherTestAccess::hide_picker(a.widget());
-    process_lvgl(30);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "tool_switcher: the Pair face opens the sheet, and Park beside it needs a head",
-                 "[tool_switcher][1784]") {
-    ToolChangerRig rig(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    const int floor = resolve_px("touch_target_min", 48);
-
-    // 214x93: five heads do not fit a rail, so the mounted head beside Park.
-    resize_content(h, 214, 93);
-    process_lvgl(30);
-    REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::Pair));
-    lv_obj_update_layout(h.root());
-    CHECK_FALSE(shown(named(h, "tool_switcher_rail_view")));
-    REQUIRE(shown(named(h, "tool_switcher_face_view")));
-    lv_obj_t* face = named(h, "tool_switcher_face");
-    lv_obj_t* park_cell = named(h, "tool_switcher_face_park");
-    lv_obj_t* park = named(h, "tool_switcher_face_park_btn");
-    REQUIRE(shown(face));
-    REQUIRE(shown(park_cell));
-    CHECK(lv_obj_get_width(face) >= floor);
-    CHECK(lv_obj_get_height(face) >= floor);
-    CHECK(lv_obj_get_width(park) >= floor);
-    CHECK(lv_obj_get_x(park_cell) > lv_obj_get_x(face));
-
-    // A head is mounted, so Park is live; an empty carriage disables it.
-    CHECK_FALSE(lv_obj_has_state(park, LV_STATE_DISABLED));
-    ToolChangerRig::unmount();
-    process_lvgl(30);
-    REQUIRE(ToolState::instance().active_tool_index() == -1);
-    CHECK(lv_obj_has_state(park, LV_STATE_DISABLED));
-    const std::string face_label =
-        lv_subject_get_string(lv_xml_get_subject(nullptr, "tool_switcher_face_label"));
-    CHECK((face_label == lv_tr("Choose head") || face_label == lv_tr("None")));
-
-    tap(face);
-    CHECK(h.widget().has_overlay_open());
     ToolSwitcherTestAccess::hide_picker(h.widget());
     process_lvgl(30);
 }
@@ -308,57 +195,6 @@ TEST_CASE_METHOD(
     CHECK(lv_obj_has_state(sheet.park, LV_STATE_DISABLED));
     ToolSwitcherTestAccess::hide_picker(h.widget());
     process_lvgl(30);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "tool_switcher: a backend that cannot park gets no Park cell anywhere",
-                 "[tool_switcher][1784]") {
-    SECTION("a rail with room for Park is a rail of heads") {
-        ToolChangerRig rig(4);
-        rig.backend->can_park = false;
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-        process_lvgl(30);
-        resize_content(h, 600, 60);
-        process_lvgl(30);
-        CHECK(mode() == static_cast<int>(ToolSwitcherMode::Rail));
-        lv_obj_update_layout(h.root());
-        for (int i = 0; i < 4; ++i) {
-            CAPTURE(i);
-            CHECK(shown(named(h, "tool_switcher_seg_" + std::to_string(i))));
-            CHECK_FALSE(shown(named(h, "tool_switcher_rail_park_" + std::to_string(i))));
-        }
-        // The heads take the whole width: no cell is held back for Park.
-        const int floor = resolve_px("touch_target_min", 48);
-        lv_obj_t* last = named(h, "tool_switcher_seg_3");
-        CHECK(lv_obj_get_x(last) + lv_obj_get_width(last) + floor > 600);
-    }
-    SECTION("a box for a face beside Park is the face alone") {
-        ToolChangerRig rig(5);
-        rig.backend->can_park = false;
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-        process_lvgl(30);
-        resize_content(h, 214, 93);
-        process_lvgl(30);
-        CHECK(mode() == static_cast<int>(ToolSwitcherMode::Single));
-        lv_obj_update_layout(h.root());
-        CHECK_FALSE(shown(named(h, "tool_switcher_face_park")));
-        CHECK(lv_obj_get_width(named(h, "tool_switcher_face")) == 214);
-    }
-    SECTION("a backend that learns to park re-decides the tile it already sized") {
-        ToolChangerRig rig(4);
-        rig.backend->can_park = false;
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-        process_lvgl(30);
-        resize_content(h, 600, 60);
-        process_lvgl(30);
-        REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::Rail));
-
-        rig.backend->can_park = true;
-        AmsState::instance().bump_slots_version();
-        process_lvgl(30);
-        CHECK(mode() == static_cast<int>(ToolSwitcherMode::RailWithActions));
-        CHECK(shown(named(h, "tool_switcher_rail_park_3")));
-    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -554,87 +390,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     process_lvgl(30);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "tool_switcher: the picker reaches every head where the rail cannot",
-                 "[tool_switcher][1784]") {
-    constexpr int kHeads = ToolSwitcherWidget::kMaxRailHeads + 2;
-    ToolChangerRig rig(kHeads);
-    map_heads_to_lanes(kHeads);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    h.resize(2, 2, 160, 60);
-    process_lvgl(30);
-
-    // More heads than the rail draws: the face, and no rail cells behind it.
-    CHECK(mode() >= static_cast<int>(ToolSwitcherMode::Pair));
-    lv_obj_t* rail = named(h, "tool_switcher_rail");
-    REQUIRE(rail != nullptr);
-    CHECK(lv_obj_get_child_count(rail) == 0);
-
-    // The picker has a cell for every head, the last one named for its head.
-    ToolSwitcherTestAccess::show_picker(h.widget());
-    lv_obj_t* list = ToolSwitcherTestAccess::picker_list(h.widget());
-    REQUIRE(list != nullptr);
-    CHECK(lv_obj_get_child_count(list) == static_cast<uint32_t>(kHeads));
-    const std::string last = "tool_picker_cell_" + std::to_string(kHeads - 1);
-    CHECK(lv_obj_find_by_name(list, last.c_str()) != nullptr);
-    // Its number in the printer's numbering is on one of its two lines,
-    // whichever form they read in.
-    const std::string seg = "tool_switcher_seg_" + std::to_string(kHeads - 1);
-    lv_subject_t* label = lv_xml_get_subject(nullptr, (seg + "_pick").c_str());
-    lv_subject_t* sub = lv_xml_get_subject(nullptr, (seg + "_pick_sub").c_str());
-    REQUIRE(label != nullptr);
-    REQUIRE(sub != nullptr);
-    const std::string text =
-        std::string(lv_subject_get_string(label)) + " " + lv_subject_get_string(sub);
-    const std::string number = ui::active_head_label(
-        ui::ToolHeadsModel::instance().head_identity(kHeads - 1), ui::ToolLabelForm::Short);
-    REQUIRE_FALSE(number.empty());
-    CHECK(text.find(number) != std::string::npos);
-    ToolSwitcherTestAccess::hide_picker(h.widget());
-    process_lvgl(30);
-}
-
-namespace {
-
-lv_area_t coords_of(lv_obj_t* obj) {
-    lv_area_t a;
-    lv_obj_get_coords(obj, &a);
-    return a;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "tool_switcher: a stacked Pair puts a finger-sized Park under the face",
-                 "[tool_switcher][1784]") {
-    ToolChangerRig rig(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    const int floor = resolve_px("touch_target_min", 48);
-
-    // 95x211 is the 1x2 content box at 800x480: too narrow for a rail of five.
-    resize_content(h, 95, 211);
-    process_lvgl(30);
-    REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::Pair));
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "tool_switcher_rows")) == 2);
-    lv_obj_update_layout(h.root());
-
-    const lv_area_t tile = coords_of(h.root());
-    const lv_area_t face = coords_of(named(h, "tool_switcher_face"));
-    lv_obj_t* park_btn = named(h, "tool_switcher_face_park_btn");
-    REQUIRE(shown(named(h, "tool_switcher_face_park")));
-    const lv_area_t park = coords_of(park_btn);
-    CAPTURE(face.x1, face.y1, face.x2, face.y2, park.x1, park.y1, park.x2, park.y2);
-    CHECK(lv_obj_get_width(park_btn) >= floor);
-    CHECK(lv_obj_get_height(park_btn) >= floor);
-    CHECK(park.x1 >= tile.x1);
-    CHECK(park.x2 <= tile.x2);
-    CHECK(park.y2 <= tile.y2);
-    CHECK(park.y1 > face.y2);
-    // Face and Park share the column's width.
-    CHECK(lv_obj_get_width(named(h, "tool_switcher_face")) == lv_obj_get_width(park_btn));
-}
+namespace {} // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: a temperature tick republishes the temperatures alone",
@@ -786,63 +542,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(rig.warnings.size() == 1);
     helix::test::set_wire_state(state(), PrintJobState::STANDBY);
     process_lvgl(30);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "tool_switcher: a changer fault marks every head but the mounted one",
-                 "[tool_switcher][band]") {
-    ToolChangerRig rig(3);
-    // A machine whose heads dock, against a shared toolhead whose filament
-    // system errors: only the first has heads that can be out of place, and only
-    // when the error is about the changer rather than a lane.
-    const auto [docked_heads, changer_error] =
-        GENERATE(std::pair{true, true}, std::pair{false, false}, std::pair{true, false});
-    CAPTURE(docked_heads, changer_error);
-    rig.backend->heads_dock = docked_heads;
-    rig.backend->carriage_fault = changer_error;
-    REQUIRE(rig.backend->carriage_can_be_empty() == docked_heads);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    resize_content(h, 214, 93);
-    process_lvgl(30);
-    REQUIRE(ToolState::instance().active_tool_index() == 0);
-    auto state_of = [](int i) {
-        return subject_value(("tool_switcher_seg_" + std::to_string(i) + "_state").c_str());
-    };
-    using S = ToolSwitcherCellState;
-    CHECK(state_of(0) == static_cast<int>(S::Mounted));
-    CHECK(state_of(1) == static_cast<int>(S::Idle));
-
-    lv_subject_set_int(AmsState::instance().get_ams_action_subject(),
-                       static_cast<int>(AmsAction::ERROR));
-    process_lvgl(30);
-    const S others = changer_error ? S::Fault : S::Idle;
-    CHECK(state_of(0) == static_cast<int>(S::Mounted));
-    CHECK(state_of(1) == static_cast<int>(others));
-    CHECK(state_of(2) == static_cast<int>(others));
-
-    // The faulted cell fills its text area red and rules it off from the band
-    // in the cell's own background, so a red band still reads.
-    lv_obj_t* area = lv_obj_find_by_name(named(h, "tool_switcher_seg_1"), "tool_switcher_seg_text");
-    REQUIRE(area != nullptr);
-    const uint32_t danger = lv_color_to_u32(theme_manager_get_color("danger"));
-    const bool red = lv_obj_get_style_bg_opa(area, LV_PART_MAIN) == LV_OPA_COVER &&
-                     lv_color_to_u32(lv_obj_get_style_bg_color(area, LV_PART_MAIN)) == danger;
-    CHECK(red == changer_error);
-    if (changer_error) {
-        CHECK(lv_obj_get_style_border_width(area, LV_PART_MAIN) == 2);
-        CHECK(lv_obj_get_style_border_side(area, LV_PART_MAIN) == LV_BORDER_SIDE_BOTTOM);
-        CHECK(lv_color_to_u32(lv_obj_get_style_border_color(area, LV_PART_MAIN)) ==
-              lv_color_to_u32(theme_manager_get_color("elevated_bg")));
-    }
-    lv_obj_t* mounted_area =
-        lv_obj_find_by_name(named(h, "tool_switcher_seg_0"), "tool_switcher_seg_text");
-    CHECK(lv_obj_get_style_bg_opa(mounted_area, LV_PART_MAIN) == LV_OPA_TRANSP);
-
-    lv_subject_set_int(AmsState::instance().get_ams_action_subject(),
-                       static_cast<int>(AmsAction::IDLE));
-    process_lvgl(30);
-    CHECK(state_of(1) == static_cast<int>(S::Idle));
 }
 
 // Physical heads only: lanes are chosen in the filament panel

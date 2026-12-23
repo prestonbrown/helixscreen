@@ -169,25 +169,6 @@ TEST_CASE_METHOD(HelixTestFixture, "DetectionManager U1 capability follows the o
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager hands every source the objects list",
-                 "[detection][manager]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    auto stub = std::make_unique<StubSource>();
-    auto* raw = stub.get();
-    m.register_source(std::move(stub));
-
-    // Non-string entries are not object names and are dropped.
-    m.apply_objects_list_for_test(json::array({"gcode_move", 7, "toolhead"}));
-    REQUIRE(raw->listed.size() == 1);
-    CHECK(raw->listed[0] == std::vector<std::string>{"gcode_move", "toolhead"});
-
-    // A malformed answer still reaches the source, as an empty list.
-    m.apply_objects_list_for_test(json::object());
-    REQUIRE(raw->listed.size() == 2);
-    CHECK(raw->listed[1].empty());
-}
-
 namespace {
 /// SettingsManager subjects persist across tests in this binary while the
 /// Config sandbox resets, so rebuild them from Config the way
@@ -438,29 +419,6 @@ TEST_CASE_METHOD(HelixTestFixture, "The detection switch tells a U1 its own nood
 
     set_moonraker_client(nullptr);
     m.reset_for_test();
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "A detection's pause is not open to the runout surfaces",
-                 "[detection][manager][bed_check]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    CHECK_FALSE(helix::non_filament_pause::explained());
-
-    auto stub = std::make_unique<StubSource>();
-    auto* raw = stub.get();
-    m.register_source(std::move(stub));
-    CHECK_FALSE(helix::non_filament_pause::explained());
-
-    raw->explains = true;
-    CHECK(m.pause_explained_by_detection());
-    CHECK(helix::non_filament_pause::explained());
-
-    // An incapable source's word does not count.
-    raw->avail = false;
-    CHECK_FALSE(helix::non_filament_pause::explained());
-
-    m.reset_for_test();
-    CHECK_FALSE(helix::non_filament_pause::explained());
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "DetectionManager bed check switch waits for the printer",

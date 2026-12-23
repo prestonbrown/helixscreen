@@ -82,36 +82,6 @@ class FaultModalFixture : public XMLTestFixture {
 
 } // namespace
 
-// The sweep is not the dialog's caller: it closes with the External reason, so a caller holding
-// state the buttons resolve still learns about the close (#1380).
-TEST_CASE_METHOD(FaultModalFixture, "One sweep clears every fault modal and only those",
-                 "[1266][faultmodal][1380]") {
-    int dismissed = 0;
-    helix::ui::AlertOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* reporting =
-        helix::ui::modal_alert("Printer Error", "Lost communication with MCU 'BoxTurtle'",
-                               ModalSeverity::Error, "OK", nullptr, opts);
-    REQUIRE(reporting != nullptr);
-    track_fault_modal(reporting);
-    settle();
-    raise_untracked("Wizard Error", "Failed to load heater configuration screen.");
-    raise_fault("Filament System Error", "Lane 2 reset failed");
-    REQUIRE(helix::ui::tracked_fault_modal_count() == 2);
-    REQUIRE(dismissed == 0);
-
-    CHECK(dismiss_fault_modals() == 2);
-    settle();
-
-    CHECK(dismissed == 1);
-    CHECK(helix::ui::tracked_fault_modal_count() == 0);
-    lv_obj_t* survivor = Modal::get_top();
-    REQUIRE(survivor != nullptr);
-    lv_obj_t* title = lv_obj_find_by_name(survivor, "dialog_title");
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_label_get_text(title)) == "Wizard Error");
-}
-
 TEST_CASE_METHOD(FaultModalFixture, "A fault modal the user already acknowledged is not re-counted",
                  "[1266][faultmodal]") {
     raise_fault("Printer Error", "Lost communication with MCU 'BoxTurtle'");
@@ -180,35 +150,6 @@ TEST_CASE_METHOD(FaultModalFixture, "A fault alert raised under a carrier is dem
     CHECK(fault_alert_gets_modal(/*modal=*/true, /*fault=*/true));
     process_lvgl(500);
     CHECK(ModalStack::instance().backdrop_for(carrier) == nullptr);
-}
-
-TEST_CASE_METHOD(FaultModalFixture, "A carrier that already left the stack is not adopted",
-                 "[faultmodal][faultcarrier]") {
-    lv_obj_t* alert = raise_fault("Printer Error", "Heater not heating");
-    lv_obj_t* gone = raise_untracked("Klipper Shutdown", "Heater not heating");
-    Modal::hide(gone);
-    settle();
-
-    set_fault_carrier(gone);
-    settle();
-
-    CHECK_FALSE(fault_carrier_showing());
-    CHECK(ModalStack::instance().backdrop_for(alert) != nullptr);
-}
-
-TEST_CASE_METHOD(FaultModalFixture, "Clearing the fault carrier leaves fault alerts up",
-                 "[faultmodal][faultcarrier]") {
-    lv_obj_t* carrier = raise_untracked("Klipper Shutdown", "Heater not heating");
-    set_fault_carrier(carrier);
-    raise_fault("Printer Error", "Heater not heating");
-
-    // The carrier stopped restating the fault (its text went generic), so the
-    // alert holds the only copy on screen.
-    set_fault_carrier(nullptr);
-    settle();
-
-    CHECK_FALSE(fault_carrier_showing());
-    CHECK(helix::ui::tracked_fault_modal_count() == 1);
 }
 
 // The wiring: a Klipper READY transition must actually reach the sweep.

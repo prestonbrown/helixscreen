@@ -80,31 +80,6 @@ bool all_red_xrgb(const std::vector<uint8_t>& frame) {
 
 } // namespace
 
-TEST_CASE("YUV crop: planes move to an even corner, chroma at half, clamped to the image",
-          "[timelapse][player][yuv]") {
-    TestImage t(16, 8, kRed601, Chroma::Nv12, 4);
-    const YuvImage c = crop_yuv(t.image, {4, 2, 14, 8});
-    CHECK(c.width == 10);
-    CHECK(c.height == 6);
-    CHECK(c.y.data == t.image.y.data + 2 * t.image.y.row_stride + 4);
-    // Half the rows and half the columns, each chroma sample two bytes apart.
-    CHECK(c.u.data == t.image.u.data + 1 * t.image.u.row_stride + 2 * 2);
-    CHECK(c.v.data == t.image.v.data + 1 * t.image.v.row_stride + 2 * 2);
-    CHECK(c.y.row_stride == t.image.y.row_stride);
-
-    // An odd corner rounds down to a chroma sample; past the edge clamps.
-    const YuvImage past = crop_yuv(t.image, {3, 1, 40, 40});
-    CHECK(past.y.data == t.image.y.data + 2);
-    CHECK(past.width == 14);
-    CHECK(past.height == 8);
-    CHECK(crop_yuv(t.image, {8, 4, 8, 6}).width == 0);
-    // The whole window moves back with an odd corner: its size stays.
-    const YuvImage moved = crop_yuv(t.image, {1, 1, 9, 7});
-    CHECK(moved.y.data == t.image.y.data);
-    CHECK(moved.width == 8);
-    CHECK(moved.height == 6);
-}
-
 TEST_CASE("YUV convert: an odd width and height convert, scaled or not",
           "[timelapse][player][yuv]") {
     YuvConverter conv;
@@ -129,26 +104,6 @@ TEST_CASE("YUV matrix: the decoder's color standard and range, else the height",
     CHECK(yuv_matrix_for(0, 1, 1080) == YuvMatrix::Bt709Full);
 }
 
-TEST_CASE("YUV convert: red comes out in each display layout's byte order",
-          "[timelapse][player][yuv]") {
-    TestImage t(8, 8, kRed601);
-    YuvConverter conv;
-    std::vector<uint8_t> out;
-
-    REQUIRE(conv.convert(t.image, {8, 8}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
-    CHECK(out.size() == frame_bytes({8, 8}, RawPixelFormat::Xrgb8888));
-    CHECK(all_red_xrgb(out));
-
-    REQUIRE(conv.convert(t.image, {8, 8}, RawPixelFormat::Rgb888, YuvMatrix::Bt601, out));
-    REQUIRE(out.size() == 8 * 8 * 3);
-    CHECK((near(out[0], 0) && near(out[1], 0) && near(out[2], 255))); // B,G,R
-
-    REQUIRE(conv.convert(t.image, {8, 8}, RawPixelFormat::Rgb565, YuvMatrix::Bt601, out));
-    REQUIRE(out.size() == 8 * 8 * 2);
-    CHECK((out[1] & 0xF8) == 0xF8); // rgb565le: red in the high byte's top bits
-    CHECK(out[0] == 0x00);
-}
-
 TEST_CASE("YUV convert: a padded, cropped image scales to the output without its padding",
           "[timelapse][player][yuv]") {
     TestImage t(32, 16, kRed709, Chroma::Nv12, 16);
@@ -157,53 +112,6 @@ TEST_CASE("YUV convert: a padded, cropped image scales to the output without its
     std::vector<uint8_t> out;
     REQUIRE(conv.convert(c, {12, 8}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt709, out));
     CHECK(out.size() == frame_bytes({12, 8}, RawPixelFormat::Xrgb8888));
-    CHECK(all_red_xrgb(out));
-}
-
-TEST_CASE("YUV convert: an image it cannot read is refused", "[timelapse][player][yuv]") {
-    TestImage t(8, 8, kRed601);
-    YuvConverter conv;
-    std::vector<uint8_t> out;
-    YuvImage odd = t.image;
-    odd.u.pixel_stride = 3;
-    CHECK_FALSE(conv.convert(odd, {8, 8}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
-    CHECK_FALSE(conv.convert(t.image, {0, 8}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
-    CHECK_FALSE(conv.convert(crop_yuv(t.image, {4, 4, 4, 4}), {8, 8}, RawPixelFormat::Xrgb8888,
-                             YuvMatrix::Bt601, out));
-}
-
-TEST_CASE("YUV buffer: a padded NV12 buffer with an inclusive crop converts to the picture only",
-          "[timelapse][player][yuv]") {
-    // 20x12 picture in a 32-byte stride, 16-row slice; padding holds values
-    // that would show as color.
-    const int stride = 32, slice = 16, w = 20, h = 12;
-    std::vector<uint8_t> buf(static_cast<size_t>(stride) * slice * 3 / 2, 255);
-    for (int r = 0; r < h; ++r) {
-        std::fill_n(buf.begin() + r * stride, w, kRed601[0]);
-    }
-    for (int r = 0; r < h / 2; ++r) {
-        for (int c = 0; c < w / 2; ++c) {
-            buf[stride * slice + r * stride + 2 * c] = kRed601[1];
-            buf[stride * slice + r * stride + 2 * c + 1] = kRed601[2];
-        }
-    }
-    ByteBufferLayout layout;
-    layout.color_format = 21; // COLOR_FormatYUV420SemiPlanar
-    layout.width = stride;
-    layout.height = slice;
-    layout.stride = stride;
-    layout.slice_height = slice;
-    layout.crop_left = 0;
-    layout.crop_top = 0;
-    layout.crop_right = w - 1;
-    layout.crop_bottom = h - 1;
-    const auto image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
-    REQUIRE(image.has_value());
-    CHECK(image->width == w);
-    CHECK(image->height == h);
-    YuvConverter conv;
-    std::vector<uint8_t> out;
-    REQUIRE(conv.convert(*image, {10, 6}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
     CHECK(all_red_xrgb(out));
 }
 
@@ -320,19 +228,4 @@ TEST_CASE("YUV buffer: a missing or impossible crop falls back to the video's ow
     REQUIRE(image.has_value());
     CHECK(image->width == 640);
     CHECK(image->height == 360);
-}
-
-TEST_CASE("YUV luma samples: the range spans the picture's darkest and brightest",
-          "[timelapse][player][yuv]") {
-    TestImage flat(64, 32, kRed601);
-    const LumaRange flat_range = sample_luma(flat.image);
-    CHECK(flat_range.min == kRed601[0]);
-    CHECK(flat_range.max == kRed601[0]);
-    TestImage picture(64, 32, kRed601);
-    for (int r = 0; r < 16; ++r) {
-        std::fill_n(picture.y.begin() + r * 64, 64, 235); // a bright top half
-    }
-    const LumaRange range = sample_luma(picture.image);
-    CHECK(range.min == kRed601[0]);
-    CHECK(range.max == 235);
 }

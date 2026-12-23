@@ -9,8 +9,6 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
-#include "../test_helpers/scoped_try_reserve_failure.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "printer_state.h"
 
@@ -69,51 +67,6 @@ class MetadataAPITestFixture : public LVGLTestFixture {
     PrinterState state;
     std::unique_ptr<MoonrakerAPI> api;
 };
-
-// Metadata API Tests
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "get_file_metadata forwards its silent flag to the send",
-                 "[metadata][api][silent]") {
-    // silent=true is what keeps check_timeouts() from toasting REQUEST_TIMEOUT when a
-    // file isn't indexed yet. Asserting only success_called would pass even if the flag
-    // were dropped on the floor, so read it back off the transport.
-    bool success_called = false;
-
-    api->files().get_file_metadata(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) {}, true // silent
-    );
-
-    REQUIRE(success_called);
-    REQUIRE(mock_client.last_send_method() == "server.files.metadata");
-    REQUIRE(mock_client.last_send_silent() == true);
-
-    // The default (4th argument omitted) must NOT be silent — otherwise a genuine
-    // metadata failure would go unreported.
-    success_called = false;
-    api->files().get_file_metadata(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) {});
-
-    REQUIRE(success_called);
-    REQUIRE(mock_client.last_send_silent() == false);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "metascan_file is silent by default",
-                 "[metadata][api][metascan]") {
-    // metascan_file defaults silent=true: it is the fallback the UI fires when
-    // get_file_metadata() came back unindexed, so its own failure must not toast.
-    // The case above already proves success_called alone cannot see the flag.
-    bool success_called = false;
-
-    api->files().metascan_file(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) {});
-
-    REQUIRE(success_called);
-    REQUIRE(mock_client.last_send_method() == "server.files.metascan");
-    REQUIRE(mock_client.last_send_silent() == true);
-}
 
 // The metascan single-flight gate: the print-select panel re-triggers metascan
 // on every metadata miss (list refresh, detail view, activation retry) and
@@ -255,60 +208,6 @@ class MetadataParseProbe : public MoonrakerFileAPI {
 } // namespace
 
 TEST_CASE_METHOD(MetadataAPITestFixture,
-                 "Metadata numbers parse from strings and default to 0 on bad values",
-                 "[metadata][api][qidi_3mf][json_coercion]") {
-    MetadataParseProbe probe(mock_client);
-    // A QIDI Moonraker copies layer_height out of the 3mf project config as a string.
-    json response;
-    response["result"] = {
-        {"filename", "Foo (PETG).gcode.3mf"},
-        {"layer_height", "0.2"},
-        {"first_layer_height", "0.25"},
-        {"object_height", "12.5"},
-        {"estimated_time", 600.0},
-        {"size", "711288"},
-        {"layer_count", "42"},
-        {"gcode_start_byte", "1024"},
-        {"gcode_end_byte", "700000"},
-        {"thumbnails",
-         json::array({{{"relative_path", ".thumbs/a.png"}, {"width", "300"}, {"height", "200"}}})}};
-    const FileMetadata m = probe.parse_file_metadata(response);
-    CHECK(m.layer_height == Catch::Approx(0.2));
-    CHECK(m.first_layer_height == Catch::Approx(0.25));
-    CHECK(m.object_height == Catch::Approx(12.5));
-    CHECK(m.estimated_time == Catch::Approx(600.0));
-    CHECK(m.size == 711288);
-    CHECK(m.layer_count == 42);
-    CHECK(m.gcode_start_byte == 1024);
-    CHECK(m.gcode_end_byte == 700000);
-    REQUIRE(m.thumbnails.size() == 1);
-    CHECK(m.thumbnails[0].width == 300);
-    CHECK(m.thumbnails[0].height == 200);
-
-    const json bad_results[] = {{{"size", "-1"}, {"layer_count", "-1"}},
-                                {{"size", -5}, {"layer_count", -1}},
-                                {{"layer_count", 5000000000LL}},
-                                {{"gcode_start_byte", nullptr}, {"gcode_end_byte", "garbage"}},
-                                {{"thumbnails", json::array({{{"relative_path", ".thumbs/a.png"},
-                                                              {"width", nullptr},
-                                                              {"height", "tall"}}})}},
-                                json::object()};
-    for (const json& result : bad_results) {
-        CAPTURE(result.dump());
-        const FileMetadata bad = probe.parse_file_metadata({{"result", result}});
-        CHECK(bad.size == 0);
-        CHECK(bad.layer_count == 0);
-        CHECK(bad.gcode_start_byte == 0);
-        CHECK(bad.gcode_end_byte == 0);
-        CHECK(bad.thumbnails.size() == (result.contains("thumbnails") ? 1 : 0));
-        for (const auto& thumb : bad.thumbnails) {
-            CHECK(thumb.width == 0);
-            CHECK(thumb.height == 0);
-        }
-    }
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture,
                  "Metadata carries the slicer's nozzle diameter, one or a list",
                  "[metadata][api][plugin_fitcheck]") {
     MetadataParseProbe probe(mock_client);
@@ -362,44 +261,6 @@ TEST_CASE_METHOD(MetadataAPITestFixture,
     m = probe.parse_file_metadata(response);
     REQUIRE(m.filament_weights.size() == 4);
     CHECK(m.filament_weight_total == Catch::Approx(4000.0));
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "File list sizes and times sent as JSON strings parse",
-                 "[metadata][api][json_coercion]") {
-    MetadataParseProbe probe(mock_client);
-    json response;
-
-    SECTION("flat server.files.list array") {
-        response["result"] =
-            json::array({{{"path", "a.gcode"}, {"size", "711288"}, {"modified", "1757990000.5"}},
-                         {{"path", "b.gcode"}, {"size", "-1"}, {"modified", nullptr}}});
-        const auto files = *probe.parse_file_list(response);
-        REQUIRE(files.size() == 2);
-        CHECK(files[0].size == 711288);
-        CHECK(files[0].modified == Catch::Approx(1757990000.5));
-        CHECK(files[1].size == 0);
-        CHECK(files[1].modified == 0.0);
-    }
-
-    SECTION("dirs and files object") {
-        response["result"] = {
-            {"dirs", json::array({{{"dirname", "sub"}, {"modified", "1757990000.5"}}})},
-            {"files",
-             json::array(
-                 {{{"filename", "c.gcode"}, {"size", "42"}, {"modified", "1757990001.5"}}})}};
-        const auto files = *probe.parse_file_list(response);
-        REQUIRE(files.size() == 2);
-        CHECK(files[0].modified == Catch::Approx(1757990000.5));
-        CHECK(files[1].size == 42);
-        CHECK(files[1].modified == Catch::Approx(1757990001.5));
-    }
-
-    SECTION("a listing too big for memory is reported, not truncated") {
-        response["result"] = json::array({{{"path", "a.gcode"}}});
-        helix::ScopedTryReserveFailure no_memory;
-        const auto files = probe.parse_file_list(response);
-        CHECK_FALSE(files.has_value());
-    }
 }
 
 namespace {
@@ -462,27 +323,4 @@ TEST_CASE("PrintSelectUsbSource follows the drive and Moonraker's USB access", "
     usb_source.set_moonraker_has_usb_access(false);
     REQUIRE_FALSE(usb_source.moonraker_has_usb_access());
     REQUIRE(subject_int_value("print_source_moonraker_usb_access") == 0);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "Metadata carries a .3mf's sliced plates where listed",
-                 "[metadata][api][native_3mf]") {
-    MetadataParseProbe probe(mock_client);
-    json response;
-    response["result"] = {
-        {"filename", "Set.gcode.3mf"}, {"sliced_plates", {2, "5", 0, "x"}}, {"plate_index", 2}};
-    FileMetadata m = probe.parse_file_metadata(response);
-    REQUIRE(m.sliced_plates);
-    CHECK(*m.sliced_plates == std::vector<int>{2, 5});
-    CHECK(m.plate_index == 2);
-
-    // An empty list is still a list; no list at all is none.
-    response["result"]["sliced_plates"] = json::array();
-    m = probe.parse_file_metadata(response);
-    REQUIRE(m.sliced_plates);
-    CHECK(m.sliced_plates->empty());
-    response["result"].erase("sliced_plates");
-    response["result"].erase("plate_index");
-    m = probe.parse_file_metadata(response);
-    CHECK_FALSE(m.sliced_plates);
-    CHECK(m.plate_index == 0);
 }

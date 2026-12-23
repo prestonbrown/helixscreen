@@ -41,32 +41,9 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::Axis;
-using helix::JogButtonStep;
 using helix::MotionLayout;
 
 // Pure helpers
-
-TEST_CASE("jog steps: distances sort ascending and duplicates merge", "[motion-layout]") {
-    // The shipped table: Coarse inner repeats Fine outer, Turbo inner Coarse outer.
-    const auto steps = helix::unique_sorted_steps({0.1f, 1.0f, 1.0f, 10.0f, 10.0f, 50.0f});
-    REQUIRE(steps.size() == 4);
-    CHECK(steps[0] == Catch::Approx(0.1f));
-    CHECK(steps[1] == Catch::Approx(1.0f));
-    CHECK(steps[2] == Catch::Approx(10.0f));
-    CHECK(steps[3] == Catch::Approx(50.0f));
-
-    // Out of order in, ascending out; a keypad float a hair off still merges.
-    const auto messy = helix::unique_sorted_steps({100.0f, 25.0f, 0.1f, 0.1000001f, 25.0005f});
-    REQUIRE(messy.size() == 3);
-    CHECK(messy[0] == Catch::Approx(0.1f));
-    CHECK(messy[1] == Catch::Approx(25.0f));
-    CHECK(messy[2] == Catch::Approx(100.0f));
-
-    // Distinct steps 0.01mm apart both survive.
-    CHECK(helix::unique_sorted_steps({0.05f, 0.06f}).size() == 2);
-    CHECK(helix::unique_sorted_steps({}).empty());
-}
 
 TEST_CASE("jog steps: the nearest step wins", "[motion-layout]") {
     const std::vector<float> steps{0.1f, 1.0f, 10.0f, 50.0f};
@@ -76,40 +53,6 @@ TEST_CASE("jog steps: the nearest step wins", "[motion-layout]") {
     CHECK(helix::nearest_step_index(steps, 0.0f) == 0);
     CHECK(helix::nearest_step_index(steps, 500.0f) == 3);
     CHECK(helix::nearest_step_index({}, 5.0f) == 0);
-}
-
-TEST_CASE("jog buttons: user_data names decode", "[motion-layout]") {
-    auto z = helix::parse_jog_button("z_up_large");
-    REQUIRE(z);
-    CHECK(z->axis == Axis::Z);
-    CHECK(z->sign == 1);
-    CHECK(z->step == JogButtonStep::Outer);
-
-    auto zd = helix::parse_jog_button("z_down_small");
-    REQUIRE(zd);
-    CHECK(zd->sign == -1);
-    CHECK(zd->step == JogButtonStep::Inner);
-
-    auto x = helix::parse_jog_button("x_minus_step");
-    REQUIRE(x);
-    CHECK(x->axis == Axis::X);
-    CHECK(x->sign == -1);
-    CHECK(x->step == JogButtonStep::Selected);
-
-    auto y = helix::parse_jog_button("y_plus_large");
-    REQUIRE(y);
-    CHECK(y->axis == Axis::Y);
-    CHECK(y->sign == 1);
-
-    // X and Y take plus/minus, Z takes up/down; nothing else decodes.
-    CHECK_FALSE(helix::parse_jog_button("x_up_step"));
-    CHECK_FALSE(helix::parse_jog_button("z_plus_step"));
-    CHECK_FALSE(helix::parse_jog_button("e_plus_step"));
-    CHECK_FALSE(helix::parse_jog_button("x_plus_huge"));
-    CHECK_FALSE(helix::parse_jog_button("x_plus"));
-    CHECK_FALSE(helix::parse_jog_button("xx_plus_step"));
-    CHECK_FALSE(helix::parse_jog_button(""));
-    CHECK_FALSE(helix::parse_jog_button(nullptr));
 }
 
 // Panel
@@ -541,22 +484,6 @@ TEST_CASE_METHOD(LayoutFixture, "motion layout: a held key deleted mid-hold stop
     CHECK_FALSE(panel.jog_hold_timer().ticking());
     CHECK_FALSE(
         panel.jog_hold_timer().poll(helix::HoldRepeat::DELAY_MS + helix::HoldRepeat::kIntervalMs));
-    CHECK(motion().moves.empty());
-}
-
-TEST_CASE_METHOD(LayoutFixture, "motion layout: a layout change ends a hold",
-                 "[motion-layout][xml]") {
-    show_with(MotionLayout::Arrows);
-    auto& panel = get_global_motion_panel();
-    lv_obj_t* arrow = find("arrows_y_plus");
-    REQUIRE(arrow);
-    lv_obj_send_event(arrow, LV_EVENT_PRESSED, nullptr);
-    REQUIRE(panel.jog_hold_timer().ticking());
-
-    helix::SettingsManager::instance().set_motion_layout(MotionLayout::AxisRows);
-    drain();
-    CHECK_FALSE(panel.jog_hold_timer().ticking());
-    CHECK_FALSE(panel.jog_hold_timer().poll(helix::HoldRepeat::DELAY_MS));
     CHECK(motion().moves.empty());
 }
 

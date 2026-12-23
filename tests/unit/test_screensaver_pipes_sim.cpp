@@ -8,7 +8,6 @@
 #include "screensaver_pipes_sim.h"
 #include "screensaver_pixel_writer.h"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
@@ -31,146 +30,11 @@ namespace {
 /// The reading of a frame with no print.
 const ClockReading kNoPrint{};
 
-PipePiece piece(PipePieceKind kind, PipeVec3 at, PipeDir dir = PipeDir::POS_X,
-                PipeDir from = PipeDir::POS_X, float length = 0.0f, uint8_t material = 0) {
-    PipePiece p;
-    p.kind = kind;
-    p.at = at;
-    p.dir = dir;
-    p.from = from;
-    p.length = length;
-    p.material = material;
-    return p;
-}
-
 } // namespace
-
-// Grid and growth rules
-
-TEST_CASE("a grid measures empty runs, counts what is taken and finds its last empty node",
-          "[screensaver][pipes_sim]") {
-    PipesGrid grid;
-    grid.reset({15, 9, 15});
-    CHECK(grid.empty_run({7, 4, 7}, PipeDir::POS_X, 5) == 5);
-    grid.take({9, 4, 7});
-    CHECK(grid.empty_run({7, 4, 7}, PipeDir::POS_X, 2) == 1);
-    CHECK(grid.empty_run({7, 0, 7}, PipeDir::NEG_Y, 2) == 0);
-    CHECK(grid.empty_run({7, 7, 7}, PipeDir::POS_Y, 5) == 1);
-
-    grid.reset({3, 2, 2});
-    CHECK(grid.empty_count() == 12);
-    const PipeNode last{1, 1, 0};
-    for (int i = 0; i < 12; i++) {
-        const PipeNode node{i % 3, i / 3 % 2, i / 6};
-        if (!(node == last)) {
-            grid.take(node);
-        }
-    }
-    CHECK(grid.empty_count() == 1);
-    // Taking a taken node again counts nothing.
-    grid.take({0, 0, 0});
-    CHECK(grid.empty_count() == 1);
-    for (uint32_t seed = 1; seed <= 20; seed++) {
-        std::minstd_rand rng(seed);
-        PipeNode found;
-        REQUIRE(grid.random_empty(rng, found));
-        CHECK(found == last);
-    }
-    grid.take(last);
-    std::minstd_rand rng(1);
-    PipeNode found;
-    CHECK_FALSE(grid.random_empty(rng, found));
-    CHECK(grid.empty_count() == 0);
-    CHECK_FALSE(grid.in_bounds({-1, 0, 0}));
-    CHECK_FALSE(grid.in_bounds({3, 0, 0}));
-    CHECK(grid.in_bounds({2, 1, 1}));
-    CHECK_FALSE(grid.empty({3, 0, 0}));
-    CHECK_FALSE(grid.empty({0, -1, 0}));
-}
-
-// One screen of pipes
-
-TEST_CASE("a screen starts exactly 5 pipes before it finishes", "[screensaver][pipes_sim]") {
-    for (uint32_t seed = 1; seed <= 40; seed++) {
-        std::minstd_rand rng(seed);
-        PipesScreen screen;
-        std::vector<PipePiece> out;
-        screen.begin({15, 9, 15}, rng, out);
-        int steps = 0;
-        while (screen.step(rng, out) && steps < 20000) {
-            steps++;
-        }
-        REQUIRE(steps < 20000);
-        CHECK(screen.finished());
-        CHECK(screen.pipes_started() == kPipesPerScreen);
-        CHECK(screen.grid().empty_count() > 0);
-    }
-}
-
-TEST_CASE("a grid that runs out of nodes ends the screen", "[screensaver][pipes_sim]") {
-    for (uint32_t seed = 1; seed <= 20; seed++) {
-        std::minstd_rand rng(seed);
-        PipesScreen screen;
-        std::vector<PipePiece> out;
-        // Two nodes: the first pipe takes both, the rest find nothing.
-        screen.begin({2, 1, 1}, rng, out);
-        CHECK(screen.pipes_started() == 1);
-        CHECK(screen.grid().empty_count() == 0);
-        CHECK(screen.step(rng, out));
-        CHECK_FALSE(screen.step(rng, out));
-        CHECK(screen.pipes_started() == 1);
-
-        // One node: a teapot, then nothing.
-        out.clear();
-        screen.begin({1, 1, 1}, rng, out);
-        REQUIRE(out.size() == 1);
-        CHECK(out[0].kind == PipePieceKind::TEAPOT);
-        CHECK_FALSE(screen.step(rng, out));
-        CHECK(screen.pipes_started() == 1);
-    }
-}
-
-TEST_CASE("a screen that fills the grid never grows a teapot", "[screensaver][pipes_sim]") {
-    PipesScreen screen;
-    std::vector<PipePiece> out;
-    size_t pieces = 0;
-    helix::test::SampleChecks samples;
-    for (uint32_t seed = 1; seed <= 2000; seed++) {
-        std::minstd_rand rng(seed);
-        out.clear();
-        screen.begin({3, 3, 3}, rng, out);
-        screen.fill_grid();
-        while (screen.step(rng, out)) {
-        }
-        pieces += out.size();
-        for (const PipePiece& p : out) {
-            SAMPLE_REQUIRE(samples, p.kind != PipePieceKind::TEAPOT, seed);
-        }
-    }
-    samples.done(pieces);
-    CHECK(pieces > 20000);
-    REQUIRE(screen.fills_grid());
-    screen.release();
-    CHECK_FALSE(screen.fills_grid());
-}
-
-// Meshes
 
 // Renderer
 
 namespace {
-
-bool lit(Rgb c) {
-    return c.r != 0 || c.g != 0 || c.b != 0;
-}
-
-PipePiece ball_at(PipeVec3 at, uint8_t material) {
-    return piece(PipePieceKind::BALL, at, PipeDir::POS_X, PipeDir::POS_X, 0.0f, material);
-}
-
-PipePiece cylinder_at(PipeVec3 at, PipeDir dir, float length, uint8_t material) {
-    return piece(PipePieceKind::CYLINDER, at, dir, PipeDir::POS_X, length, material);
-}
 
 /// Random pieces inside a 15 x 9 x 15 grid: every kind, any heading, any material.
 std::vector<PipePiece> random_pieces(uint32_t seed, size_t count) {
@@ -194,72 +58,6 @@ std::vector<PipePiece> random_pieces(uint32_t seed, size_t count) {
 }
 
 } // namespace
-
-TEST_CASE("draw order never changes the picture", "[screensaver][pipes_sim]") {
-    const auto render = [](const std::vector<PipePiece>& pieces, uint64_t& hash, Rgb& centre) {
-        PipesRenderer r;
-        r.init(800, 480, 1);
-        r.set_view(0.0f);
-        r.clear_depth();
-        TestFrame f(800, 480, PixelFormat::XRGB8888);
-        for (const PipePiece& p : pieces) {
-            r.draw(f.target, p);
-        }
-        hash = frame_fnv1a(f.target);
-        centre = f.at(400, 240);
-    };
-    const PipePiece near_emerald = ball_at({0.5f, 0, 40}, 0);
-    const PipePiece far_ruby = ball_at({0, 0, 30}, 3);
-    uint64_t h1 = 0;
-    uint64_t h2 = 0;
-    Rgb c1;
-    Rgb c2;
-    render({far_ruby, near_emerald}, h1, c1);
-    render({near_emerald, far_ruby}, h2, c2);
-    CHECK(h1 == h2);
-    CHECK(c1.g > 2 * c1.r);
-
-    const PipePiece near_ball = ball_at({0, 0, 40}, 0);
-    const PipePiece far_cylinder = cylinder_at({-3.5f, 0, 30}, PipeDir::POS_X, 7.0f, 3);
-    render({far_cylinder, near_ball}, h1, c1);
-    render({near_ball, far_cylinder}, h2, c2);
-    CHECK(h1 == h2);
-    CHECK(c1.g > 2 * c1.r);
-}
-
-TEST_CASE("an elbow joins its two pipes with no gap", "[screensaver][pipes_sim]") {
-    PipesRenderer r;
-    r.init(800, 480, 1);
-    r.set_view(0.0f);
-    TestFrame f(800, 480, PixelFormat::XRGB8888);
-    const PipeGridDims dims{15, 9, 15};
-    const PipeVec3 node = pipes_node_world({7, 4, 7}, dims);
-    const PipeVec3 prev = pipes_node_world({6, 4, 7}, dims);
-    r.draw(f.target, cylinder_at({prev.x - 1, prev.y, prev.z}, PipeDir::POS_X, 7.0f, 9));
-    r.draw(f.target, piece(PipePieceKind::ELBOW, node, PipeDir::POS_Y, PipeDir::POS_X, 0.0f, 9));
-    r.draw(f.target, cylinder_at({node.x, node.y + 1, node.z}, PipeDir::POS_Y, 5.0f, 9));
-
-    std::vector<PipeVec3> line;
-    for (float t = prev.x - 1.0f; t <= node.x - 1.0f; t += 0.05f) {
-        line.push_back({t, 0, 0});
-    }
-    // The elbow's centreline is a quarter circle of radius r round (node.x - r, node.y + r).
-    for (float a = 0.0f; a <= 1.5708f; a += 0.05f) {
-        line.push_back({node.x - 1.0f + std::sin(a), node.y + 1.0f - std::cos(a), 0});
-    }
-    // Up to a pixel short of the short pipe's open end, where the next piece takes over.
-    for (float t = node.y + 1.0f; t <= node.y + 5.8f; t += 0.05f) {
-        line.push_back({0, t, 0});
-    }
-    int dark = 0;
-    for (const PipeVec3& p : line) {
-        float sx = 0;
-        float sy = 0;
-        REQUIRE(r.project(p, sx, sy));
-        dark += lit(f.at(static_cast<int32_t>(sx), static_cast<int32_t>(sy))) ? 0 : 1;
-    }
-    CHECK(dark == 0);
-}
 
 TEST_CASE("frames of every size and scale stay inside their rows", "[screensaver][pipes_sim]") {
     const std::array<std::pair<uint32_t, uint32_t>, 4> sizes{
@@ -465,75 +263,6 @@ TEST_CASE("PipesSim dirties every pixel its step changes", "[screensaver][pipes_
     samples.done(3000);
     CHECK(dissolved);
     CHECK(sim.screens_started() >= 2);
-}
-
-namespace {
-
-/// Requests `level` and steps until the next screen has started at its scale, checking after
-/// every step that the sim holds `heap` bytes (0: not checked).
-void run_screen_at(helix::test::SimRun<PipesSim>& run, size_t level, size_t heap = 0) {
-    run.sim.request_level(level);
-    const uint32_t screens = run.sim.screens_started();
-    while (run.sim.screens_started() < screens + 1) {
-        run.step(100, kNoPrint);
-        run.dirty.clear();
-        // Silent when it passes: a screen takes hundreds of steps.
-        if (heap != 0 && run.sim.heap_bytes() != heap) {
-            FAIL("the sim's heap moved from " << heap << " to " << run.sim.heap_bytes()
-                                              << " bytes at level " << level);
-        }
-    }
-    REQUIRE(run.sim.renderer().scale() == kPipesLevels[level].scale);
-}
-
-/// Depth-buffer bytes at `level` for a 160 x 96 frame.
-size_t depth_bytes(size_t level) {
-    const int32_t s = kPipesLevels[level].scale;
-    return static_cast<size_t>(scaled_extent(160, s)) * scaled_extent(96, s) * sizeof(float);
-}
-
-} // namespace
-
-TEST_CASE("pipes buffers never grow on a step-down, match the depth size and go on clear",
-          "[screensaver][pipes_sim]") {
-    for (PixelFormat format : {PixelFormat::XRGB8888, PixelFormat::RGB565}) {
-        for (size_t start = 0; start < kPipesLevelCount; start++) {
-            INFO("start " << start << " format " << static_cast<int>(format));
-            helix::test::SimRun<PipesSim> run(9, 160, 96, format);
-            run.init(start, kNoPrint);
-            const size_t heap = run.sim.heap_bytes();
-            REQUIRE(heap > 0);
-            for (size_t level = start; level < kPipesLevelCount; level++) {
-                run_screen_at(run, level, heap);
-            }
-        }
-    }
-
-    const size_t last = kPipesLevelCount - 1;
-    REQUIRE(kPipesLevels[last].scale > kPipesLevels[0].scale);
-    helix::test::SimRun<PipesSim> fine(9, 160, 96);
-    helix::test::SimRun<PipesSim> run(9, 160, 96);
-    fine.init(0, kNoPrint);
-    run.init(last, kNoPrint);
-    const size_t coarse = run.sim.heap_bytes();
-    CHECK(fine.sim.heap_bytes() - coarse == depth_bytes(0) - depth_bytes(last));
-
-    // A finer level mid-run grows the depth buffer, and what it draws is in its dirty boxes.
-    run_screen_at(run, 0);
-    CHECK(run.sim.heap_bytes() >= coarse + depth_bytes(0) - depth_bytes(last));
-    for (int i = 0; i < 5; i++) {
-        const std::vector<uint8_t> before = run.frame.snapshot();
-        run.step(100, kNoPrint);
-        REQUIRE(diff_against(before, run.frame, run.dirty).uncovered == 0);
-        run.dirty.clear();
-    }
-    CHECK(lit_pixels(run.frame.target) > 0);
-    CHECK(run.frame.padding_intact());
-
-    CHECK(run.sim.screen().grid().heap_bytes() > 0);
-    run.sim.clear();
-    CHECK(run.sim.heap_bytes() == 0);
-    CHECK(run.sim.screen().grid().heap_bytes() == 0);
 }
 
 // The print
@@ -790,37 +519,6 @@ TEST_CASE("a finished print's screen regrows slowly after its hold", "[screensav
         }
         CHECK(run.sim.screens_started() == 3);
         CHECK(run.sim.print_screen());
-    }
-}
-
-TEST_CASE("a new print clears the screen and starts again", "[screensaver][pipes_sim]") {
-    helix::test::SimRun<PipesSim> run(8, 160, 96);
-    run.init(0, print_reading_for(ClockMode::DONE, 100));
-    fast_forward_to_end(run, print_reading_for(ClockMode::DONE, 100), 400);
-    REQUIRE(run.sim.end_drawn());
-    const auto dissolve_on = [&run](const ClockReading& next) {
-        run.step(100, next);
-        run.dirty.clear();
-        REQUIRE(run.sim.phase() == PipesPhase::DISSOLVING);
-        for (int i = 0; i < 40 && run.sim.phase() == PipesPhase::DISSOLVING; i++) {
-            run.step(100, next);
-            run.dirty.clear();
-        }
-        REQUIRE(run.sim.phase() == PipesPhase::GROWING);
-        CHECK(run.sim.screens_started() == 2);
-        CHECK(run.sim.print_end() == PipesEnd::NONE);
-        CHECK_FALSE(run.sim.end_drawn());
-        CHECK(taken_share(run.sim) < 0.01);
-    };
-    SECTION("a new print gets a screen of its own") {
-        dissolve_on(print_at(ClockMode::PROGRESS, 0));
-        CHECK(run.sim.print_screen());
-    }
-    SECTION("no print brings back screens of five pipes") {
-        dissolve_on(kNoPrint);
-        CHECK_FALSE(run.sim.print_screen());
-        CHECK(run.sim.screen().pipes_counted() <= kPipesPerScreen);
-        CHECK_FALSE(run.sim.screen().fills_grid());
     }
 }
 

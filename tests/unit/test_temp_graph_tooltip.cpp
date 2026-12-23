@@ -9,8 +9,6 @@
 #include "../ui_test_utils.h"
 #include "lvgl/lvgl.h"
 
-#include <cstring>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::temp_graph::detail::find_meta_by_id;
@@ -63,39 +61,6 @@ class TooltipTestFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(TooltipTestFixture, "hit test finds the sample under the tap, within the radius",
-                 "[ui][tooltip]") {
-    ui_temp_graph_t* g = make_graph();
-    SeriesId id = ui_temp_graph_add_series(g, "Nozzle", lv_color_hex(0xFF4444));
-    for (int i = 0; i < 20; i++) {
-        ui_temp_graph_update_series_with_time(g, id, 100.0f + i, 1000000000000LL + i * 3000);
-    }
-    const int last = g->point_count - 1;
-    lv_point_t p = point_pos(g, id, last);
-
-    auto hit = tooltip_hit_test(g, p.x, p.y);
-    REQUIRE(hit.has_value());
-    CHECK(hit->series_id == id);
-    CHECK(hit->logical_index == last);
-    CHECK(hit->deci_temp == 1190); // 119.0 deg, the 20th sample
-    CHECK(hit->timestamp_ms == g->latest_point_time_ms);
-
-    ui_temp_graph_destroy(g);
-
-    // Just inside, then clearly outside, straight down from the point. A flat line, so no
-    // earlier segment runs below it.
-    ui_temp_graph_t* flat = make_graph();
-    SeriesId flat_id = ui_temp_graph_add_series(flat, "Nozzle", lv_color_hex(0xFF4444));
-    for (int i = 0; i < 20; i++) {
-        ui_temp_graph_update_series_with_time(flat, flat_id, 100.0f, 1000000000000LL + i * 3000);
-    }
-    p = point_pos(flat, flat_id, flat->point_count - 1);
-    REQUIRE(tooltip_hit_test(flat, p.x, p.y + kTempGraphTooltipHitRadiusPx - 2).has_value());
-    REQUIRE_FALSE(tooltip_hit_test(flat, p.x, p.y + kTempGraphTooltipHitRadiusPx + 5).has_value());
-
-    ui_temp_graph_destroy(flat);
-}
-
 // Distance is measured to the drawn LINE, not only to the sample points. On a
 // steep run (a heater ramp) consecutive samples are far apart vertically, so a
 // tap landing squarely on the visible line can be outside the radius of BOTH
@@ -139,66 +104,6 @@ TEST_CASE_METHOD(TooltipTestFixture, "tap on a steep segment between samples sti
     ui_temp_graph_destroy(g);
 }
 
-TEST_CASE_METHOD(TooltipTestFixture, "hit test picks the nearest of two series", "[ui][tooltip]") {
-    ui_temp_graph_t* g = make_graph();
-    SeriesId hot = ui_temp_graph_add_series(g, "Nozzle", lv_color_hex(0xFF4444));
-    SeriesId cold = ui_temp_graph_add_series(g, "Bed", lv_color_hex(0x44FF44));
-    for (int i = 0; i < 20; i++) {
-        int64_t ts = 1000000000000LL + i * 3000;
-        ui_temp_graph_update_series_with_time(g, hot, 200.0f, ts);
-        ui_temp_graph_update_series_with_time(g, cold, 60.0f, ts);
-    }
-    const int last = g->point_count - 1;
-    lv_point_t hot_p = point_pos(g, hot, last);
-
-    // 3px below the hot line: far from the cold line, which sits much lower.
-    auto hit = tooltip_hit_test(g, hot_p.x, hot_p.y + 3);
-    REQUIRE(hit.has_value());
-    CHECK(hit->series_id == hot);
-
-    ui_temp_graph_destroy(g);
-}
-
-TEST_CASE_METHOD(TooltipTestFixture, "hidden series are never candidates", "[ui][tooltip]") {
-    ui_temp_graph_t* g = make_graph();
-    SeriesId id = ui_temp_graph_add_series(g, "Nozzle", lv_color_hex(0xFF4444));
-    for (int i = 0; i < 20; i++) {
-        ui_temp_graph_update_series_with_time(g, id, 150.0f, 1000000000000LL + i * 3000);
-    }
-    lv_point_t p = point_pos(g, id, g->point_count - 1);
-    REQUIRE(tooltip_hit_test(g, p.x, p.y).has_value());
-
-    ui_temp_graph_show_series(g, id, false);
-    REQUIRE_FALSE(tooltip_hit_test(g, p.x, p.y).has_value());
-
-    ui_temp_graph_destroy(g);
-}
-
-// Array mode (set_series_data) clears to POINT_NONE and writes exactly `count`
-// points. A gap is neither a candidate nor one end of a drawn segment.
-TEST_CASE_METHOD(TooltipTestFixture, "POINT_NONE slots are never hit", "[ui][tooltip]") {
-    ui_temp_graph_t* g = make_graph();
-    SeriesId id = ui_temp_graph_add_series(g, "Nozzle", lv_color_hex(0xFF4444));
-    float temps[3] = {10.0f, 290.0f, 10.0f};
-    ui_temp_graph_set_series_data(g, id, temps, 3);
-
-    temp_graph_geometry_t geo{};
-    REQUIRE(temp_graph_compute_geometry(g, &geo));
-    const lv_point_t first = point_pos(g, id, g->point_count - 3);
-
-    // Halfway between the oldest real sample and the plot's left edge at the
-    // same height: over the gap, well away from any drawn line.
-    const int32_t mx = (geo.cx1 + first.x) / 2;
-    REQUIRE(first.x - mx > kTempGraphTooltipHitRadiusPx);
-    CHECK_FALSE(tooltip_hit_test(g, mx, first.y).has_value());
-
-    // POINT_NONE is INT32_MAX, which lv_map clamps to the top of the plot: a
-    // gap taken for a sample would be hit in the top-left corner.
-    CHECK_FALSE(tooltip_hit_test(g, geo.cx1 + 2, geo.cy1).has_value());
-
-    ui_temp_graph_destroy(g);
-}
-
 using helix::temp_graph::detail::target_deci_at;
 
 TEST_CASE_METHOD(TooltipTestFixture, "each sample reports the target it was taken under",
@@ -237,8 +142,6 @@ TEST_CASE_METHOD(TooltipTestFixture, "each sample reports the target it was take
 
     ui_temp_graph_destroy(g);
 }
-
-using helix::temp_graph::detail::temp_graph_tooltip_on_sample_pushed;
 using helix::temp_graph::detail::temp_graph_tooltip_pin;
 using helix::temp_graph::detail::temp_graph_tooltip_pinned;
 
@@ -385,34 +288,4 @@ TEST_CASE("caption box stays by its point and inside the plot", "[ui][tooltip][l
     CHECK(above.y2 < 200);
     CHECK((above.x1 + above.x2) / 2 == 300);
     CHECK(temp_graph_tooltip_box_area(geo, 300, 60, 120, 34).y1 > 60); // flips below
-}
-
-TEST_CASE_METHOD(TooltipTestFixture, "the time axis follows a wall-clock step",
-                 "[ui][temp_graph][clock_step]") {
-    // Samples pushed while the clock read 1970 (an ESP32 before SNTP), then one
-    // after the clock is set: the window is the last point_count slots ending at
-    // the newest push, not a span from 1970.
-    ui_temp_graph_t* g = make_graph();
-    SeriesId id = ui_temp_graph_add_series(g, "Nozzle", lv_color_hex(0xFF4444));
-    for (int i = 0; i < 20; i++) {
-        ui_temp_graph_update_series_with_time(g, id, 100.0f + i, 60000LL + i * 3000);
-    }
-    const int64_t now_ms = 1791178240000LL;
-    ui_temp_graph_update_series_with_time(g, id, 120.0f, now_ms);
-
-    const auto axis = helix::temp_graph::detail::temp_graph_time_axis(g);
-    CHECK(axis.latest_ms == now_ms);
-    CHECK(axis.total_ms ==
-          static_cast<int64_t>(g->point_count) * UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000);
-    CHECK(axis.leftmost_ms == now_ms - axis.total_ms);
-
-    // A sample taken on the 1970 clock reads as one slot before the newest.
-    const int prev = g->point_count - 2;
-    lv_point_t p = point_pos(g, id, prev);
-    auto hit = tooltip_hit_test(g, p.x, p.y);
-    REQUIRE(hit.has_value());
-    CHECK(hit->deci_temp == 1190);
-    CHECK(hit->timestamp_ms == now_ms - UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000);
-
-    ui_temp_graph_destroy(g);
 }

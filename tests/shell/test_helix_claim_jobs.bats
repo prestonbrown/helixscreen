@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# `helix-claim jobs` is the -j a build takes when nothing else decides it: the
-# Makefile's JOBS, the unit sweep's shard concurrency, the commit hook's build
-# and the resource advisor all read it. With a jobpool daemon live it reports
-# the machine pool; without jobpool (CI, a Mac, a contributor's box) it reports
-# the cores capped by memory, and it always exits 0 with a usable number.
-#
-# The pool is always a fake named through HELIX_JOBPOOL; no test reaches the
-# real one.
+# `helix-claim jobs`, the -j every build here reads: the jobpool's target when a
+# daemon is live, else cores capped by memory. The pool is always a fake.
 
 bats_require_minimum_version 1.5.0
 load helpers
@@ -61,28 +55,7 @@ FAKE_EOF
     contains "-> -j$output" "$stderr"
 }
 
-# --- The callers read the same decision -------------------------------------
-
 REPO="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
-
-qc_jobs() {
-    (cd "$REPO" && . scripts/qc/_lib.sh && qc_build_jobs)
-}
-
-# make, with no jobpool shim in front of it, printing what the sweep and the
-# build would size from.
-sizes() {
-    (cd "$(scratch_tree)" && env PATH="$(path_without_jobpool)" make --no-print-directory \
-        --eval 'jp-sizes: ; @echo SHARDS=$(SHARD_CONCURRENCY) JOBS=$(JOBS)' jp-sizes)
-}
-
-# make's two-phase re-invoke (mk/rules.mk `all:`, mk/tests.mk `$(TEST_BIN)`),
-# dry-run with the sub-make replaced by an echo of its command line, and clear
-# of any jobserver the suite itself runs under (`make test-shell`).
-reinvoke() {
-    (cd "$(scratch_tree)" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL PATH="$(path_without_jobpool)" \
-        make -n --no-print-directory MAKE='echo SUBMAKE' "$@" 2>&1)
-}
 
 # The Makefile's JOBS_QUERY shell text, run in a scratch tree whose
 # scripts/helix-claim prints $1 (a printf format) and exits $2.

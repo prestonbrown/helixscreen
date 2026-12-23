@@ -31,15 +31,13 @@ EOF
     PRESENT_LOG='[DisplayBackend] Auto-detected: Framebuffer'
 }
 
-@test "hidden: probe exits 3 and every run stays up on the framebuffer" {
+@test "hidden and present: the expected probe answer and a run that stays up on the framebuffer pass" {
     FAKE_PROBE_RC=3 FAKE_LOG="$HIDDEN_LOG" run "$SCRIPT" pass hidden "$FAKE"
     [ "$status" -eq 0 ]
     contains "ok: libs hidden, backend auto" "$output"
     contains "ok: libs hidden, backend drm" "$output"
     contains "ok: libs hidden, backend egl" "$output"
-}
 
-@test "present: probe exits 1 and every run stays up on the framebuffer" {
     FAKE_PROBE_RC=1 FAKE_LOG="$PRESENT_LOG" run "$SCRIPT" pass present "$FAKE"
     [ "$status" -eq 0 ]
     contains "ok: libs present, backend egl" "$output"

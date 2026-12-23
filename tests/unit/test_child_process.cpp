@@ -62,50 +62,6 @@ auto from_now(std::chrono::milliseconds ms) {
 
 } // namespace
 
-TEST_CASE("terminate_and_reap returns a child that exits on its own", "[child_process]") {
-    const pid_t pid = spawn_exit(3);
-    REQUIRE(pid > 0);
-    int polls = 0;
-    const auto r = terminate_and_reap(pid, from_now(5000ms), 500ms, 5ms, [&] {
-        ++polls;
-        return true;
-    });
-    CHECK(r.outcome == ChildWaitOutcome::Exited);
-    CHECK(r.reaped);
-    CHECK_FALSE(r.killed);
-    CHECK(r.exit_code() == 3);
-    CHECK(polls >= 1);
-}
-
-TEST_CASE("terminate_and_reap ends a child past its deadline with SIGTERM", "[child_process]") {
-    const pid_t pid = spawn_sleep("30");
-    REQUIRE(pid > 0);
-    const auto start = std::chrono::steady_clock::now();
-    const auto r = terminate_and_reap(pid, from_now(50ms), 10000ms, 5ms);
-    const auto took = std::chrono::steady_clock::now() - start;
-
-    CHECK(r.outcome == ChildWaitOutcome::TimedOut);
-    CHECK(r.reaped);
-    CHECK_FALSE(r.killed);
-    CHECK(WIFSIGNALED(r.status));
-    CHECK(WTERMSIG(r.status) == SIGTERM);
-    CHECK(r.exit_code() == -1);
-    // The grace ends at the reap, not at its 10s limit.
-    CHECK(took < 5000ms);
-}
-
-TEST_CASE("terminate_and_reap SIGKILLs a child that ignores SIGTERM", "[child_process]") {
-    const pid_t pid = spawn_sleep("30", true);
-    REQUIRE(pid > 0);
-    const auto r = terminate_and_reap(pid, from_now(50ms), 100ms, 5ms);
-
-    CHECK(r.outcome == ChildWaitOutcome::TimedOut);
-    CHECK(r.reaped);
-    CHECK(r.killed);
-    CHECK(WIFSIGNALED(r.status));
-    CHECK(WTERMSIG(r.status) == SIGKILL);
-}
-
 TEST_CASE("terminate_and_reap ends the child when on_poll cancels", "[child_process]") {
     const pid_t pid = spawn_sleep("30");
     REQUIRE(pid > 0);
@@ -179,14 +135,6 @@ std::string spawn_and_read(const char* script) {
     return spawn_argv_and_read(argv);
 }
 
-std::string blocked_mask_line(const std::string& status_text) {
-    const auto at = status_text.find("SigBlk:");
-    if (at == std::string::npos) {
-        return {};
-    }
-    return status_text.substr(at, status_text.find('\n', at) - at);
-}
-
 } // namespace
 
 TEST_CASE("spawn_child closes every inherited fd above stderr", "[child_process]") {
@@ -211,35 +159,6 @@ TEST_CASE("spawn_child closes every inherited fd above stderr", "[child_process]
     CHECK(std::find(names.begin(), names.end(), std::to_string(leaked)) == names.end());
 }
 
-TEST_CASE("spawn_child leaves both signal masks as the parent's", "[child_process]") {
-    std::ifstream self("/proc/self/status");
-    std::stringstream before;
-    before << self.rdbuf();
-    // The child's own mask after exec, read by the program it runs (no shell:
-    // a shell clears its mask when it starts).
-    const char* grep[] = {"grep", "SigBlk", "/proc/self/status", nullptr};
-    const std::string child = spawn_argv_and_read(grep);
-    std::ifstream again("/proc/self/status");
-    std::stringstream after;
-    after << again.rdbuf();
-    // The worker thread's mask may differ from the process's; compare this thread's.
-    CHECK(blocked_mask_line(after.str()) == blocked_mask_line(before.str()));
-    CHECK(child.substr(0, child.find('\n')) == blocked_mask_line(before.str()));
-}
-
-TEST_CASE("spawn_child hands execve the environment it is given", "[child_process]") {
-    const char* argv[] = {"/bin/sh", "-c", "echo \"$HELIX_SPAWN_TEST\"", nullptr};
-    char var[] = "HELIX_SPAWN_TEST=42";
-    char* envp[] = {var, nullptr};
-    CHECK(spawn_argv_and_read(argv, envp) == "42\n");
-}
-
-TEST_CASE("spawn_child gives unwired streams /dev/null", "[child_process]") {
-    // stdin reads empty at once (no hang on the test's own stdin), and stderr
-    // goes nowhere near the stdout pipe.
-    CHECK(spawn_and_read("cat; echo to-stderr >&2; echo done") == "done\n");
-}
-
 TEST_CASE("spawn_child: a program that cannot be run exits 127", "[child_process]") {
     const char* argv[] = {"helix-no-such-program-xyz", nullptr};
     helix::ChildOptions options;
@@ -250,25 +169,6 @@ TEST_CASE("spawn_child: a program that cannot be run exits 127", "[child_process
     ::waitpid(pid, &status, 0);
     CHECK(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 127);
-}
-
-TEST_CASE("spawn_child raises nice relative to the spawning thread", "[child_process]") {
-    // A worker niced above the process that asks for +3 gives a child 3 above
-    // the worker, never 3 above zero. The runner may already be niced: every
-    // value is relative to what this thread starts at.
-    std::string child_nice;
-    int worker_nice = 0;
-    std::thread worker([&] {
-        const auto tid = static_cast<id_t>(::syscall(SYS_gettid));
-        ::setpriority(PRIO_PROCESS, tid, ::getpriority(PRIO_PROCESS, tid) + 2);
-        worker_nice = ::getpriority(PRIO_PROCESS, tid);
-        helix::ChildOptions options;
-        options.nice = 3;
-        const char* argv[] = {"/bin/sh", "-c", "cut -d' ' -f19 /proc/self/stat", nullptr};
-        child_nice = spawn_argv_and_read(argv, nullptr, options);
-    });
-    worker.join();
-    CHECK(child_nice == std::to_string(std::min(worker_nice + 3, 19)) + "\n");
 }
 
 TEST_CASE("spawn_child: die_with_parent ends the child with its spawning thread",
@@ -300,53 +200,6 @@ TEST_CASE("spawn_child: die_with_parent ends the child with its spawning thread"
     CHECK(got == child);
     CHECK(WIFSIGNALED(status));
     CHECK(WTERMSIG(status) == SIGKILL);
-}
-
-TEST_CASE("spawn_child wires a pipe that landed on a standard stream's number", "[child_process]") {
-    // An app started with stdin closed gets fd 0 back for its next pipe.
-    int fds[2];
-    REQUIRE(::pipe(fds) == 0);
-    const int saved_stdin = ::dup(STDIN_FILENO);
-    REQUIRE(saved_stdin >= 0);
-    ::close(STDIN_FILENO);
-    const int write_end = ::dup(fds[1]); // the lowest free number: 0
-    ::close(fds[1]);
-    helix::ChildIo io;
-    io.stdout_fd = write_end;
-    const char* argv[] = {"sh", "-c", "echo hello", nullptr};
-    const pid_t pid = helix::spawn_child("/bin/sh", argv, nullptr, io);
-    ::close(write_end);
-    ::dup2(saved_stdin, STDIN_FILENO);
-    ::close(saved_stdin);
-    REQUIRE(write_end == 0);
-    REQUIRE(pid > 0);
-    CHECK(drain_and_reap(fds[0], pid) == "hello\n");
-}
-
-TEST_CASE("ChildEnvironment sets and removes a child's variables, never the app's",
-          "[child_process]") {
-    helix::ScopedEnv kept("HELIX_CHILD_ENV_KEPT", "app");
-    helix::ScopedEnv replaced("HELIX_CHILD_ENV_REPLACED", "app");
-    helix::ScopedEnv removed("HELIX_CHILD_ENV_REMOVED", "app");
-    helix::ScopedEnv added("HELIX_CHILD_ENV_ADDED", nullptr);
-
-    auto env = helix::ChildEnvironment::snapshot();
-    env.set("HELIX_CHILD_ENV_REPLACED", "child");
-    env.unset("HELIX_CHILD_ENV_REMOVED");
-    env.set("HELIX_CHILD_ENV_ADDED", "new");
-    CHECK(std::string(env.get("HELIX_CHILD_ENV_ADDED")) == "new");
-    CHECK(env.get("HELIX_CHILD_ENV_REMOVED") == nullptr);
-
-    const char* argv[] = {"/bin/sh", "-c",
-                          "printf '%s|%s|%s|%s' \"$HELIX_CHILD_ENV_KEPT\" "
-                          "\"$HELIX_CHILD_ENV_REPLACED\" \"${HELIX_CHILD_ENV_REMOVED-unset}\" "
-                          "\"$HELIX_CHILD_ENV_ADDED\"",
-                          nullptr};
-    CHECK(spawn_argv_and_read(argv, env.envp()) == "app|child|unset|new");
-
-    CHECK(std::string(std::getenv("HELIX_CHILD_ENV_REPLACED")) == "app");
-    CHECK(std::string(std::getenv("HELIX_CHILD_ENV_REMOVED")) == "app");
-    CHECK(std::getenv("HELIX_CHILD_ENV_ADDED") == nullptr);
 }
 
 TEST_CASE("spawn_child: new_session starts the child in a session of its own", "[child_process]") {

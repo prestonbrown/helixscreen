@@ -1,30 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The STANDALONE uninstaller's --mod-payload arm.
-#
-# bundle-uninstaller.sh's main() must be able to undo a payload-contract
-# install: its sweeps refuse mod-owned paths by design, so an operator who
-# installed with the (auto-detected) payload contract could not uninstall --
-# the shipped uninstaller exited at the mod-owned refusal and left the payload
-# subtree, the display takeover and the optional user.moonraker.conf stanza all
-# in place. The arm makes that removal an explicit opt-in:
-#   sh uninstall.sh --mod-payload
-# arms the same mod-owned exemption install.sh uses and runs the payload-root
-# uninstall: display-mode restore FIRST (while the payload is still in place),
-# then the stanza, then the payload subtree.
-#
-# The tests drive the GENERATED uninstall.sh, because the arm's value
-# is reachability: a lib function nothing calls is the exact dead-code shape
-# test_uninstall_platform_restore_wiring.bats was written to catch.
-#
-# No `set +e` here, deliberately: bats detects a failing assertion through its
-# ERR discipline, and disarming it makes every test in the file vacuously
-# green (a mutation that restored the display mode under an unarmed run once
-# sailed through exactly that way). The bundle ships `set -e`, which is safe
-# because every call below is run-wrapped or || fail-guarded.
-
-WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 setup() {
     load helpers
@@ -39,14 +15,6 @@ setup() {
     # shellcheck disable=SC1090
     . "$UNINSTALL_BUNDLE"
 
-    # An AD5X-shaped mod host, post payload install:
-    #   - payload root at the mod_data sibling of the mod tree (the probed
-    #     default), recorded by the install
-    #   - display mode taken over (HEADLESS) with the arrival recorded (STOCK)
-    #   - an --auto-update stanza in the mod's user.moonraker.conf
-    #
-    # HOST_* are set AFTER sourcing: host_profile.sh declares them blank at
-    # source time, so a pre-source assignment is silently wiped.
     SANDBOX="$BATS_TEST_TMPDIR/root"
     MOD_ROOT="$SANDBOX/usr/data/config/mod"
     MOD_DATA="$SANDBOX/usr/data/config/mod_data"
@@ -102,10 +70,6 @@ EOF
 }
 
 @test "unarmed run leaves the payload root alone" {
-    # Without the arm nothing the arm does may happen as a side effect of a
-    # plain uninstall run: the removal is gated on HELIX_MOD_PAYLOAD itself,
-    # which stands guard wherever the root sits - inside the mod's namespaces
-    # or, like the default, beside them.
     HELIX_MOD_PAYLOAD=""
 
     run uninstall_mod_payload
@@ -131,15 +95,6 @@ EOF
     export SUDO
 }
 
-# --- F1: the display restore runs exactly once across the stacked callers ---
-#
-# The armed uninstall stacks THREE uninstall_forgex callers on a forge_x host:
-# the payload arm, restore_previous_ui_platform, and reenable_previous_ui's
-# own forge_x branch. A second call finds the restore record already consumed
-# and must not fall back to GUPPY, which would rewrite a still-HEADLESS rig.
-
-# A second restore of a HEADLESS arrival would read it as GuppyScreen's and
-# rewrite it, so the stacked callers restore once, to the recorded mode.
 @test "an armed uninstall restores the recorded display mode exactly once across its callers" {
     local mode
     for mode in HEADLESS STOCK; do
@@ -161,10 +116,6 @@ EOF
 }
 
 @test "the arm restores the display only for the flavor the takeover targeted" {
-    # Gating coherence: the takeover (configure_platform) runs the forgex
-    # display takeover only for forge_x, so the arm's restore must key on the
-    # same flavor -- not on the module merely being present. A Z-Mod payload
-    # install never took the display over.
     printf 'STOCK\n' > "$MOD_DATA/helixscreen_prev_display"
     HELIX_MOD_PAYLOAD=1
     AD5M_FIRMWARE=zmod
@@ -178,13 +129,6 @@ EOF
         || fail "restore record consumed on a non-forge_x flavor"
     [ ! -d "$PAYLOAD_ROOT" ] || fail "payload root not removed"
 }
-
-# --- F2: the payload root is where the operator put it ---
-#
-# --payload-root lets an install land outside the probed default (the
-# OTA-durable seam), so an armed uninstall must remove THAT root: the flag on
-# this run, else the root the install recorded in mod_data, else the probed
-# default.
 
 make_custom_root() {
     CUSTOM_ROOT="$SANDBOX/usr/data/helixscreen"
@@ -217,9 +161,6 @@ neither|||default|custom
 ROWS
 }
 
-# --- bundle main() wiring: the arm must be reachable from the shipped CLI ---
-
-
 @test "the shipped uninstaller's main() runs the payload arm only under --mod-payload" {
     make_custom_root
     run main --help
@@ -240,14 +181,6 @@ ROWS
     [ ! -d "$CUSTOM_ROOT" ] || fail "the armed run left the named root"
     grep -q "^display = 'STOCK'$" "$MOD_DATA/variables.cfg" || fail "the armed run did not restore the display"
 }
-
-# --- R2b: a root that is not recognisably ours is refused, never removed ---
-#
-# The arm's resolved root gets install's name gating; without it
-# --payload-root /usr/data (or a corrupted record — the tee write is
-# non-atomic) could rm -rf an arbitrary existing directory. Every tier of the
-# resolution now passes the same last-component-helixscreen gate install
-# roots pass; a refusal names the offending source and touches nothing.
 
 @test "a --payload-root or record naming a directory that is not ours refuses, touching nothing" {
     mkdir -p "$SANDBOX/usr/data"

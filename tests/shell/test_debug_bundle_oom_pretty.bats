@@ -99,4 +99,3 @@ JSON
     contains "960 kB" "$output"
     contains "Pagetypeinfo: skipped: printing" "$output"
 }
-

@@ -35,21 +35,11 @@
 #include "system_settings_manager.h"
 #include "theme_manager.h"
 
-#include <cstdlib>
 #include <memory>
 
 #include "../catch_amalgamated.hpp"
 
 namespace {
-
-/// A widget that overrides nothing, to pin the base-class default. Widgets that
-/// have not opted in must keep exactly their registry limits.
-class PlainWidget : public helix::PanelWidget {
-  public:
-    PlainWidget() : PanelWidget("plain") {}
-    void attach(lv_obj_t*, lv_obj_t*) override {}
-    void detach() override {}
-};
 
 /// Every widget whose home tile is a centred icon sized by a TileSizing.
 const std::vector<std::string> kCentredIconTiles = {"shutdown",
@@ -95,40 +85,6 @@ TEST_CASE("every widget can draw in a generous box", "[widget_size][tile][1559]"
     }
     CHECK(constructed > 10);
 }
-
-namespace {
-
-/// A tile component whose icon face is bound to whichever per-instance subject
-/// it is handed. Two instances get different subject names, so a verdict
-/// published to one must not move the other.
-constexpr const char* kTileFixtureXml = R"(<component>
-  <api>
-    <prop name="tile_icon_subject" type="string" default=""/>
-  </api>
-  <styles>
-    <style name="rung_xs" text_font="#icon_font_xs"/>
-    <style name="rung_xl" text_font="#icon_font_xl"/>
-  </styles>
-  <view name="root" extends="lv_obj">
-    <icon name="tile_glyph" src="power" size="md">
-      <bind_style_if_eq name="rung_xs" subject="$tile_icon_subject" ref_value="0"/>
-      <bind_style_if_eq name="rung_xl" subject="$tile_icon_subject" ref_value="4"/>
-    </icon>
-  </view>
-</component>)";
-
-lv_obj_t* create_tile(lv_obj_t* parent, const helix::TileSizing& sizing) {
-    static bool registered = false;
-    if (!registered) {
-        REQUIRE(lv_xml_register_component_from_data("tile_size_fixture", kTileFixtureXml) ==
-                LV_RESULT_OK);
-        registered = true;
-    }
-    return static_cast<lv_obj_t*>(
-        lv_xml_create(parent, "tile_size_fixture", sizing.subject_attrs()));
-}
-
-} // namespace
 
 TEST_CASE("two real fan tiles at different sizes draw different glyphs",
           "[widget_size][tile][1559]") {
@@ -327,41 +283,6 @@ TEST_CASE("a badged tile scales its disc with its glyph", "[widget_size][tile][b
     }
 }
 
-TEST_CASE("every tile exposes its live instance to edit mode", "[widget_size][tile][1559]") {
-    // The resize clamp reaches the selected tile through its root's user data
-    // (grid_edit_mode.cpp#handle_resize_move). A tile that does not set it
-    // reads as nullptr, the clamp is skipped entirely, and any span the drag
-    // produced is accepted and saved: the tile renders surrendered and the next
-    // load quietly grows it somewhere else. Nothing about that is visible at
-    // the call site, which is why it is pinned here.
-    LVGLUITestFixture fixture;
-    helix::init_widget_registrations();
-
-    std::vector<std::string> unreachable;
-    for (const auto& id : kCentredIconTiles) {
-        const auto* def = find_widget_def(id);
-        INFO("tile " << id);
-        REQUIRE(def != nullptr);
-        REQUIRE(def->factory != nullptr);
-
-        // The harness owns attach/detach and the teardown some of these
-        // widgets need: attaching them by hand leaves a poll thread running
-        // into later tests.
-        RegistryWidgetHarness harness(fixture.test_screen(), *def);
-        REQUIRE(harness.created());
-        if (lv_obj_get_user_data(harness.root()) == nullptr) {
-            unreachable.push_back(id);
-        }
-    }
-
-    std::string joined;
-    for (const auto& u : unreachable) {
-        joined += "\n  " + u;
-    }
-    INFO("these tiles are invisible to the resize clamp:" << joined);
-    CHECK(unreachable.empty());
-}
-
 TEST_CASE("a hidden label costs a tile no glyph, and toggling it re-measures",
           "[widget_size][tile][labels]") {
     // The label is drawn only while show_widget_labels is on, so a tile that
@@ -416,35 +337,6 @@ TEST_CASE("a hidden label costs a tile no glyph, and toggling it re-measures",
 
     lv_subject_set_int(shown, original);
     drain();
-}
-
-TEST_CASE("a sensor tile's name stays one line however narrow the tile",
-          "[widget_size][tile][labels]") {
-    // The name is long_mode="dots", which ellipsizes only at a fixed height; at
-    // content height a narrow tile wraps it onto a second line instead.
-    LVGLUITestFixture fixture;
-    helix::init_widget_registrations();
-    for (const char* id : {"fan", "thermistor"}) {
-        INFO("tile " << id);
-        const auto* def = find_widget_def(id);
-        REQUIRE(def != nullptr);
-        auto instance = def->factory(id);
-        REQUIRE(instance != nullptr);
-        lv_obj_t* root = static_cast<lv_obj_t*>(lv_xml_create(
-            fixture.test_screen(), instance->get_component_name().c_str(), instance->xml_attrs()));
-        REQUIRE(root != nullptr);
-        lv_obj_t* name =
-            lv_obj_find_by_name(root, std::string(id) == "fan" ? "fan_name" : "thermistor_name");
-        REQUIRE(name != nullptr);
-        lv_label_set_text(name, "A very long sensor name indeed");
-        lv_obj_set_size(root, 40, 160);
-        instance->notify_size_changed(1, 3, 40, 160);
-        lv_obj_update_layout(root);
-
-        const lv_font_t* face = lv_obj_get_style_text_font(name, LV_PART_MAIN);
-        CHECK(lv_obj_get_height(name) == lv_font_get_line_height(face));
-        lv_obj_delete(root);
-    }
 }
 
 namespace {
@@ -610,200 +502,6 @@ TEST_CASE("the alerts badge scales with the bell and hangs from its shoulder",
     lv_obj_delete(root);
 }
 
-TEST_CASE("a tile measures its label in the language it draws", "[widget_size][tile][labels]") {
-    // The component draws the translated caption, so an English measurement
-    // under a wider translation keeps a label the tile has no room for.
-    LVGLUITestFixture fixture;
-    // Always drawn, so the measurement does not hinge on show_widget_labels.
-    helix::TileSizing sizing("trtest", helix::TileSizing::Content{"", "", "Shutdown", false, "",
-                                                                  /*label_always_drawn=*/true});
-    auto label_at = [&](int w) {
-        sizing.measure_and_publish(w, 120);
-        return lv_subject_get_int(lv_xml_get_subject(nullptr, "trtest_tile_label"));
-    };
-
-    helix::SystemSettingsManager::instance().set_language("de");
-    REQUIRE(std::string(lv_tr("Shutdown")) == "Herunterfahren");
-    int de_first = -1;
-    for (int w = 30; w <= 300 && de_first < 0; w += 2) {
-        if (label_at(w)) {
-            de_first = w;
-        }
-    }
-    helix::SystemSettingsManager::instance().set_language("en");
-    int en_first = -1;
-    for (int w = 30; w <= 300 && en_first < 0; w += 2) {
-        if (label_at(w)) {
-            en_first = w;
-        }
-    }
-    INFO("label first fits at " << en_first << "px in English, " << de_first << "px in German");
-    REQUIRE(en_first > 0);
-    REQUIRE(de_first > 0);
-    CHECK(de_first > en_first);
-}
-
-TEST_CASE("fan and sensor tiles keep their name while the glyph shrinks",
-          "[widget_size][tile][identity]") {
-    // Two fan tiles differ only by name, so where a tile would drop its label
-    // to keep its glyph, these shrink the glyph and keep the name. The same
-    // content without that flag is the control.
-    LVGLUITestFixture fixture;
-    helix::init_widget_registrations();
-    for (const char* id : {"fan", "thermistor"}) {
-        INFO(id);
-        const auto* def = find_widget_def(id);
-        REQUIRE(def != nullptr);
-        auto instance = def->factory(id);
-        REQUIRE(instance != nullptr);
-        lv_obj_t* root = static_cast<lv_obj_t*>(lv_xml_create(
-            fixture.test_screen(), instance->get_component_name().c_str(), instance->xml_attrs()));
-        REQUIRE(root != nullptr);
-        instance->attach(root, fixture.test_screen());
-        helix::TileSizing* sizing = instance->tile_sizing();
-        REQUIRE(sizing != nullptr);
-        REQUIRE(sizing->content().label_is_identity);
-
-        helix::TileSizing::Content plain = sizing->content();
-        plain.label_is_identity = false;
-        helix::TileSizing twin(std::string(id) + "_twin", plain);
-        twin.set_content_root(sizing->content_root());
-
-        auto get = [](const std::string& name) {
-            return lv_subject_get_int(lv_xml_get_subject(nullptr, name.c_str()));
-        };
-        const std::string named = std::string(id) + "_tile_";
-        const std::string control = std::string(id) + "_twin_tile_";
-        int kept_where_control_dropped = 0;
-        for (int px = 40; px <= 200; px += 2) {
-            INFO(px << "px square");
-            instance->notify_size_changed(2, 2, px, px);
-            twin.measure_and_publish(px, px);
-            // Never fewer labels than the control, and only ever by giving up glyph.
-            CHECK(get(named + "label") >= get(control + "label"));
-            if (get(named + "label") > get(control + "label")) {
-                CHECK(get(named + "icon") < get(control + "icon"));
-                ++kept_where_control_dropped;
-            }
-        }
-        CHECK(kept_where_control_dropped > 0);
-        twin.set_content_root(nullptr);
-        instance->detach();
-        lv_obj_delete(root);
-    }
-}
-
-TEST_CASE("a wide light tile reserves the chevron zone it draws", "[widget_size][tile][led]") {
-    // The › zone is at least #button_height wide, and wider when its glyph is,
-    // so the bulb must be measured in what that zone actually leaves.
-    LVGLUITestFixture fixture;
-    helix::init_widget_registrations();
-    const auto* def = find_widget_def("led");
-    REQUIRE(def != nullptr);
-    auto instance = def->factory("led");
-    REQUIRE(instance != nullptr);
-    lv_obj_t* root = static_cast<lv_obj_t*>(lv_xml_create(
-        fixture.test_screen(), instance->get_component_name().c_str(), instance->xml_attrs()));
-    REQUIRE(root != nullptr);
-    lv_obj_t* button = lv_obj_find_by_name(root, "light_button");
-    lv_obj_t* bulb = lv_obj_find_by_name(root, "light_icon");
-    REQUIRE(button != nullptr);
-    REQUIRE(bulb != nullptr);
-
-    for (int w : {120, 220, 320}) {
-        for (int h : {110, 150, 200}) {
-            lv_obj_set_size(root, w, h);
-            instance->notify_size_changed(4, 4, w, h);
-            lv_obj_update_layout(root);
-            lv_area_t b, g;
-            lv_obj_get_coords(button, &b);
-            lv_obj_get_coords(bulb, &g);
-            INFO(w << "x" << h << ": bulb " << g.x1 << ".." << g.x2 << " in button " << b.x1 << ".."
-                   << b.x2);
-            CHECK(g.x1 >= b.x1);
-            CHECK(g.x2 <= b.x2);
-        }
-    }
-
-    // At the bulb's top rung the chevron draws one rung under it, the widest it
-    // gets; the width reserved for the zone must cover what it draws there.
-    lv_obj_t* zone = lv_obj_find_by_name(root, "light_more_button");
-    REQUIRE(zone != nullptr);
-    lv_obj_set_size(root, 420, 420);
-    instance->notify_size_changed(8, 8, 420, 420);
-    lv_obj_update_layout(root);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "led_tile_icon")) ==
-            helix::kTileRungs - 1);
-    INFO("zone draws " << lv_obj_get_width(zone) << "px, reserve "
-                       << helix::light_chevron_reserve_px());
-    CHECK(lv_obj_get_width(zone) <= helix::light_chevron_reserve_px());
-    lv_obj_delete(root);
-}
-
-TEST_CASE("a tile forgets its content root when the root is deleted", "[widget_size][tile]") {
-    // The deferred label-setting re-measure walks the root long after the tree
-    // it named may be gone; a deleted root must leave nothing to walk.
-    LVGLUITestFixture fixture;
-    helix::TileSizing sizing("roottest", helix::TileSizing::Content{"", "", "Motion", false});
-    lv_obj_t* root = lv_obj_create(fixture.test_screen());
-    sizing.set_content_root(root);
-    CHECK(sizing.content_root() == root);
-    lv_obj_delete(root);
-    CHECK(sizing.content_root() == nullptr);
-    sizing.measure_and_publish(120, 120); // walks nothing
-}
-
-namespace {
-
-/// Each of @p tiles, with the boxes it draws differently on a second decision.
-std::vector<std::string> unsettled_tiles(lv_obj_t* screen, const std::vector<std::string>& tiles,
-                                         const std::vector<std::pair<int, int>>& boxes) {
-    std::vector<std::string> unsettled;
-    for (const auto& id : tiles) {
-        const auto* def = find_widget_def(id);
-        INFO("tile " << id);
-        REQUIRE(def != nullptr);
-        RegistryWidgetHarness h(screen, *def);
-        REQUIRE(h.created());
-        std::string joined;
-        for (const auto& box : h.unsettled_boxes(boxes)) {
-            joined += " " + box;
-        }
-        if (!joined.empty()) {
-            unsettled.push_back(id + ":" + joined);
-        }
-    }
-    return unsettled;
-}
-
-} // namespace
-
-// [slow]: a pixel-by-pixel box sweep of every centred-icon tile.
-TEST_CASE("every centred-icon tile draws a box the same whatever it drew before",
-          "[widget_size][tile][1805][slow]") {
-    LVGLUITestFixture fixture;
-    helix::init_widget_registrations();
-    helix::test::ScopedWidgetLabelsShown labels;
-
-    std::vector<std::pair<int, int>> boxes;
-    for (int w : {44, 114, 173}) {
-        const auto column = box_sweep(w, w, 20, 160);
-        boxes.insert(boxes.end(), column.begin(), column.end());
-    }
-    for (int h : {30, 60}) {
-        const auto row = box_sweep(20, 240, h, h);
-        boxes.insert(boxes.end(), row.begin(), row.end());
-    }
-
-    {
-        helix::test::BypassEngagedSeed engaged;
-        CHECK(unsettled_tiles(fixture.test_screen(), {"bypass"}, boxes) ==
-              std::vector<std::string>{});
-    }
-    CHECK(unsettled_tiles(fixture.test_screen(), kCentredIconTiles, boxes) ==
-          std::vector<std::string>{});
-}
-
 TEST_CASE("a bypass tile re-decides its box as bypass engages, and its spool row fits",
           "[widget_size][tile][1805]") {
     LVGLUITestFixture fixture;
@@ -860,50 +558,6 @@ TEST_CASE("a bypass tile re-decides its box as bypass engages, and its spool row
 }
 
 // The notifications tile's count badge follows the rung its bell glyph draws at
-
-namespace {
-
-/// One notifications tile, built the way the manager builds it: a factory
-/// instance owns the TileSizing (so the per-instance subjects exist before the
-/// component is parsed) and the component is created with its attrs.
-struct NotificationsTile {
-    std::unique_ptr<helix::PanelWidget> widget;
-    lv_obj_t* root = nullptr;
-    lv_obj_t* bell = nullptr;
-    lv_obj_t* badge = nullptr;
-
-    explicit NotificationsTile(LVGLUITestFixture& fixture) {
-        const helix::PanelWidgetDef* def = helix::find_widget_def("notifications");
-        REQUIRE(def != nullptr);
-        REQUIRE(def->factory != nullptr);
-        widget = def->factory("notifications:0");
-        REQUIRE(widget != nullptr);
-
-        root = static_cast<lv_obj_t*>(lv_xml_create(
-            fixture.test_screen(), "panel_widget_notifications", widget->xml_attrs()));
-        REQUIRE(root != nullptr);
-        bell = lv_obj_find_by_name(root, "status_notification_icon");
-        badge = lv_obj_find_by_name(root, "notification_badge");
-        REQUIRE(bell != nullptr);
-        REQUIRE(badge != nullptr);
-    }
-
-    ~NotificationsTile() {
-        if (widget)
-            widget->detach();
-    }
-
-    /// Publish @p rung as TileSizing does: the requested rung, and the rung
-    /// the glyph draws at (@p drawn, or this build's own answer).
-    void set_rung(int rung, int drawn = -1) const {
-        lv_subject_set_int(lv_xml_get_subject(nullptr, "notifications:0_tile_icon"), rung);
-        lv_subject_set_int(lv_xml_get_subject(nullptr, "notifications:0_tile_drawn"),
-                           drawn >= 0 ? drawn : helix::ui::tile_drawn_rung(rung));
-        helix::ui::UpdateQueue::instance().drain();
-    }
-};
-
-} // namespace
 
 TEST_CASE("an ams tile's caption never squeezes the spool view below its least height",
           "[widget_size][tile][ams_caption][icon_min_h]") {

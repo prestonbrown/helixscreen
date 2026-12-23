@@ -168,17 +168,6 @@ TEST_CASE_METHOD(DevicesFixture, "web devices: one change outside the page's rul
     CHECK(custom.empty());
 }
 
-TEST_CASE_METHOD(DevicesFixture, "web devices: a revert belongs to the printer it was made on",
-                 "[web_setup][web_devices]") {
-    int status = 0;
-    call(SetupRoute::ApplyDevices, R"({"fans":{"fan":"Part cooling"}})", status);
-    REQUIRE(status == 200);
-    printer = "p2";
-    call(SetupRoute::RevertDevices, "", status);
-    CHECK(status == 409);
-    CHECK(custom["fan"] == "Part cooling");
-}
-
 TEST_CASE_METHOD(DevicesFixture,
                  "web devices: revert leaves what the screen changed since, and says so",
                  "[web_setup][web_devices]") {

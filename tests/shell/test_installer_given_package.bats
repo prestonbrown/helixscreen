@@ -1,14 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# A package handed to the installer is the package it installs: an archive
-# named on the command line (with or without --local), or the extracted
-# release tree the installer itself was unpacked with. Neither consults the
-# channel or the network. --version and --update still resolve online, and a
-# version with no build for this platform names the release that has one.
-#
-# The whole-install cases run main() as an x86 desktop box: that flavour
-# installs into the user's home, so every path it writes is the test's own.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 LIB="$WORKTREE_ROOT/scripts/lib/installer"
@@ -94,12 +85,6 @@ run_main_from() { # dir args...
     run main "$@"
 }
 
-# An archive on the command line
-
-# A release archive for an ARM build: ASSET names it in its release_info.json
-# (default helixscreen-pi.zip), its binary has ELF class $1 and machine $2, and
-# FORMAT=zip makes the flat .zip an in-app update stages instead of the
-# .tar.gz with a helixscreen/ top directory. Echoes its path.
 make_arm_archive() { # class machine
     local root="$BATS_TEST_TMPDIR/pkg-arm"
     local pkg="$root/helixscreen"
@@ -259,8 +244,6 @@ survived" ] || fail "$sh: $output"
     if reached_out; then fail "the --local run reached out: $(calls)"; fi
 }
 
-# The package the installer was unpacked with
-
 @test "the installer installs the package it sits in, keeping links and modes, without the network" {
     make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip
     echo pkg > "$DL/helixscreen/ui_xml/marker.txt"
@@ -360,8 +343,6 @@ EOF
     called "NETWORK get_latest_version" || fail "--update did not resolve online: $(calls)"
 }
 
-# A version with no build for this platform
-
 manifest() { # version assets...
     local v=$1 a
     shift
@@ -412,8 +393,6 @@ EOF
     [ ! -e "$DESK" ]
 }
 
-# A channel named in the environment
-
 env_channel() { R2_CHANNEL=$1; _R2_CHANNEL_FROM_ENV=yes; }
 
 @test "desktop e2e: a beta install records the beta channel, whichever way it came" {
@@ -451,7 +430,5 @@ env_channel() { R2_CHANNEL=$1; _R2_CHANNEL_FROM_ENV=yes; }
     [ "$status" -eq 0 ] || fail "main failed ($status): $output"
     [ "$(desk_channel)" = 0 ]
 }
-
-# A desktop install of a beta records the beta channel, whichever way it came
 
 desk_channel() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$DESK/config/settings.json"; }

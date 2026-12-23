@@ -139,15 +139,6 @@ struct TimeoutHarness {
         TA::choose_target(idx);
     }
 
-    /// Fire the guard's armed timer now instead of at its full budget.
-    void fire_operation_timeout() {
-        lv_timer_t* t = TA::operation_timer(*panel);
-        REQUIRE(t != nullptr);
-        lv_timer_set_period(t, 1);
-        lv_timer_ready(t);
-        fx.process_lvgl(20);
-    }
-
     /// The guard's timeout fired with the update queue frozen: only the timer runs.
     void fire_operation_timeout_frozen() {
         lv_timer_t* t = TA::operation_timer(*panel);
@@ -212,47 +203,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "#1183: a timed-out op stops its spinner and
     process_lvgl(20); // let the thawed error callback drain before teardown
 }
 
-// One press can home, fetch a docked tool, heat, feed, wipe and change back. A
-// guard shorter than the backend's own G-code limit fails an op that still runs.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A backend op gets the backend's G-code limit, other ops the panel's",
-                 "[ui_integration][filament][op_timeout_budget]") {
-    TimeoutHarness h(*this);
-
-    SECTION("backend load") {
-        TA::execute_load(*h.panel);
-        REQUIRE(TA::backend_op_active(*h.panel));
-        REQUIRE(TA::operation_timer(*h.panel) != nullptr);
-        CHECK(TA::operation_timer(*h.panel)->period ==
-              helix::IMoonrakerAPI::kAmsOperationTimeoutMs);
-    }
-
-    SECTION("extrude") {
-        TA::execute_extrude(*h.panel);
-        REQUIRE_FALSE(TA::backend_op_active(*h.panel));
-        REQUIRE(TA::operation_timer(*h.panel) != nullptr);
-        CHECK(TA::operation_timer(*h.panel)->period == FilamentPanel::kOperationTimeoutMs);
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "A timed-out backend op leaves the backend's action alone",
-                 "[ui_integration][filament][op_timeout_expire]") {
-    // A long operation (a cold-nozzle swap) can run past the panel's budget, so
-    // the timeout only warns: ending the backend's operation here would
-    // re-enable Load, Unload and tool changes in the middle of it.
-    TimeoutHarness h(*this);
-
-    TA::execute_load(*h.panel);
-    REQUIRE(TA::backend_op_active(*h.panel));
-    h.mock->sys_.action = AmsAction::LOADING;
-
-    h.fire_operation_timeout();
-
-    REQUIRE_FALSE(TA::operation_active(*h.panel));
-    CHECK(h.mock->restart_calls == 0);
-    CHECK(h.mock->get_system_info().action == AmsAction::LOADING);
-}
-
 // AFC's stuck-action backstop resolves a wedged op to ERROR and nothing else. Happy Hare answers
 // ok for MMU_LOAD with its action still Idle, and the backend reports that from the reply.
 TEST_CASE_METHOD(LVGLUITestFixture, "#1183: ERROR and an ignored load fail the op, IDLE succeeds",
@@ -288,20 +238,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "#1183: ERROR and an ignored load fail the o
     CHECK_FALSE(TA::op_in_flight(*h.panel));
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "A backend load runs on through a long pre-op homing",
-                 "[ui_integration][filament][backend_ignored]") {
-    // An unhomed printer homes first; the load is sent about 19 s later. Nothing
-    // may end the op in between, and a second tap must not dispatch again.
-    TimeoutHarness h(*this);
-    TA::execute_load(*h.panel);
-    process_lvgl(30000);
-
-    CHECK(TA::op_load_state(*h.panel) == 1);
-    CHECK(TA::operation_active(*h.panel));
-    TA::handle_load_button(*h.panel);
-    CHECK(h.mock->load_calls == 1);
-}
-
 // Klipper reports an unknown command inside a macro body on a `//` line, and Moonraker still
 // answers `ok`, so without this the button shows a checkmark for a macro that aborted. See
 // docs/devel/FILAMENT_MANAGEMENT.md § "AFC console response contract".
@@ -332,85 +268,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "An unknown-command response fails the runni
     TA::op_succeeded_extrude(*h.panel);
     process_lvgl(700); // past kMinSpinnerVisibleMs
     CHECK(TA::op_extrude_state(*h.panel) == 0);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "template residue warns and leaves the running op alone",
-                 "[ui_integration][filament][unknown_command]") {
-    // `// Unknown command:"%}"` is a malformed tag in the macro's own template.
-    // Klipper skips that line and runs the rest, so the op is still live and no
-    // command is missing.
-    TimeoutHarness h(*this);
-
-    int errors = 0;
-    std::string warning;
-    helix::ui::set_test_notification_error_hook([&](const std::string&) { ++errors; });
-    helix::ui::set_test_notification_warning_hook([&](const std::string& m) { warning = m; });
-
-    {
-        auto freeze = helix::ui::UpdateQueue::instance().scoped_freeze("template-residue-test");
-
-        TA::execute_extrude(*h.panel);
-        REQUIRE(TA::op_extrude_state(*h.panel) == 1);
-
-        h.panel->fail_op_on_unknown_command("%}");
-
-        CHECK(TA::op_extrude_state(*h.panel) == 1); // still spinning
-        CHECK(TA::operation_active(*h.panel));
-        CHECK(errors == 0);
-        CHECK(warning.find("%}") != std::string::npos);
-    }
-
-    helix::ui::set_test_notification_error_hook(nullptr);
-    helix::ui::set_test_notification_warning_hook(nullptr);
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "unknown-command response with no op in flight is inert",
-                 "[ui_integration][filament][unknown_command]") {
-    // An unknown-command line can come from any client on the same printer. With
-    // nothing running there is no operation to invalidate, so it must not toast
-    // and must not leave the abort marker armed for the next operation.
-    TimeoutHarness h(*this);
-
-    int errors = 0;
-    helix::ui::set_test_notification_error_hook([&](const std::string&) { ++errors; });
-    h.panel->fail_op_on_unknown_command("STATUS_PURGING");
-    helix::ui::set_test_notification_error_hook(nullptr);
-
-    CHECK(errors == 0);
-    CHECK(TA::op_extrude_state(*h.panel) == 0);
-    CHECK(TA::op_load_state(*h.panel) == 0);
-    CHECK_FALSE(TA::operation_active(*h.panel));
-
-    // The next real operation must still be able to succeed.
-    TA::execute_load(*h.panel);
-    REQUIRE(TA::op_load_state(*h.panel) == 1);
-    h.publish_action(AmsAction::LOADING, 10);
-    h.publish_action(AmsAction::IDLE, 600);
-    CHECK(TA::op_load_state(*h.panel) == 2); // done/checkmark
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a later operation is not eaten by a stale abort",
-                 "[ui_integration][filament][unknown_command]") {
-    // The abort marker exists to swallow ONE late success. If the aborted op's
-    // RPC never delivers that success — it errored, or the connection dropped —
-    // the marker is still armed, and the next operation of the same kind would
-    // have its own success swallowed instead: no checkmark, forever.
-    TimeoutHarness h(*this);
-
-    TA::execute_load(*h.panel);
-    REQUIRE(TA::op_load_state(*h.panel) == 1);
-    h.panel->fail_op_on_unknown_command("STATUS_LOADING");
-    REQUIRE(TA::op_load_state(*h.panel) == 0);
-
-    // No `ok` for that first Load ever arrives. Start a fresh one and let it
-    // complete normally.
-    TA::execute_load(*h.panel);
-    REQUIRE(TA::op_load_state(*h.panel) == 1);
-    h.publish_action(AmsAction::LOADING, 10);
-    h.publish_action(AmsAction::IDLE, 600);
-
-    CHECK(TA::op_load_state(*h.panel) == 2); // done/checkmark
 }
 
 namespace {

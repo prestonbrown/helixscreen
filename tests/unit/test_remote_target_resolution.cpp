@@ -13,8 +13,6 @@
 #include "screen_hide_hold.h"
 #include "widget_resolution.h"
 
-#include <algorithm>
-#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <functional>
@@ -171,22 +169,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl path: every path printed reads back to it
     CHECK(helix::resolve_path("s/0/0/0") == inserted);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "ctl path: a bad or ambiguous locator resolves to nothing",
-                 "[remote][ctl]") {
-    PathTree t = build_path_tree(lv_screen_active());
-
-    for (const char* path :
-         {"s/main_content/nope", "s/main_content/settings_list/toggle[9]", "s/99", ""}) {
-        CAPTURE(path);
-        CHECK(helix::resolve_path(path) == nullptr);
-    }
-
-    // Two children are "toggle": both are handed back, neither is picked (#1179).
-    std::vector<lv_obj_t*> ambiguous;
-    CHECK(helix::resolve_path("toggle", t.settings_list, &ambiguous) == nullptr);
-    CHECK(ambiguous == std::vector<lv_obj_t*>{t.toggle_a, t.toggle_b});
-}
-
 // --- bounded container-to-control descent (#1179) -----------------------
 //
 // resolve_actionable() descends a composite row to the control inside it, so
@@ -288,45 +270,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl: descent reaches a lone control and never
         CHECK(helix::resolve_actionable(r.target, &descended, &ambiguous) == r.resolved);
         CHECK(descended == r.descended);
         CHECK(ambiguous == r.ambiguous);
-    }
-}
-
-// --- reachability -------------------------------------------------------
-//
-// lv_obj_send_event(o, LV_EVENT_CLICKED) reaches any object at all, so a
-// synthetic click reports success on widgets no finger could activate. That is
-// not a theoretical gap: it produced a green "tap opens the install modal"
-// against a card carrying LV_STATE_DISABLED, which on a real panel did nothing.
-
-TEST_CASE_METHOD(LVGLTestFixture, "ctl click: each reason a tap would miss", "[remote][ctl]") {
-    struct Row {
-        const char* name;
-        bool clickable, disabled, hidden, parent_disabled, parent_hidden;
-        const char* blocker; // "" for none
-    };
-    const Row rows[] = {
-        {"reachable", true, false, false, false, false, ""},
-        {"not a click target", false, false, false, false, false, "not clickable"},
-        {"disabled", true, true, false, false, false, "disabled"},
-        // Hidden is inherited: nothing inside a hidden parent is hit-tested.
-        {"hidden ancestor", true, false, false, false, true, "hidden"},
-        // lv_indev.c checks the hit object's state only: a help button stays live on
-        // a greyed-out card.
-        {"disabled parent", true, false, false, true, false, ""},
-        {"hidden outranks the rest", false, true, true, false, false, "hidden"},
-    };
-    CHECK(std::string(helix::click_blocker(nullptr)) == "not found");
-    for (const auto& r : rows) {
-        INFO(r.name);
-        lv_obj_t* parent = lv_obj_create(lv_screen_active());
-        lv_obj_t* btn = lv_button_create(parent);
-        lv_obj_set_clickable(btn, r.clickable);
-        lv_obj_set_state(btn, LV_STATE_DISABLED, r.disabled);
-        lv_obj_set_hidden(btn, r.hidden);
-        lv_obj_set_state(parent, LV_STATE_DISABLED, r.parent_disabled);
-        lv_obj_set_hidden(parent, r.parent_hidden);
-        const char* blocker = helix::click_blocker(btn);
-        CHECK(std::string(blocker ? blocker : "") == r.blocker);
     }
 }
 
@@ -728,36 +671,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_obj_update_layout(test_screen());
 
     CHECK(helix::scroll_into_view(t.row) == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ctl scroll: overflow-visible ancestors do not clip",
-                 "[remote][ctl][scroll]") {
-    lv_obj_t* host = lv_obj_create(test_screen());
-    lv_obj_set_size(host, 100, 100);
-    lv_obj_set_style_pad_all(host, 0, 0);
-    lv_obj_t* child = lv_obj_create(host);
-    lv_obj_set_size(child, 50, 50);
-    lv_obj_set_pos(child, 0, 150);
-    lv_obj_update_layout(test_screen());
-    REQUIRE(helix::view_clipper(child) == host);
-
-    lv_obj_set_overflow_visible(host, true);
-    CHECK(helix::view_clipper(child) == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ctl scroll: an empty clipping ancestor shows nothing",
-                 "[remote][ctl][scroll]") {
-    lv_obj_t* host = lv_obj_create(test_screen());
-    lv_obj_set_size(host, 0, 100);
-    lv_obj_set_pos(host, 50, 0);
-    lv_obj_set_style_pad_all(host, 0, 0);
-    lv_obj_t* child = lv_obj_create(host);
-    lv_obj_set_size(child, 50, 50);
-    // Straddling the empty box's edge, so an overlap test alone would pass it.
-    lv_obj_set_pos(child, -10, 0);
-    lv_obj_update_layout(test_screen());
-
-    CHECK(helix::view_clipper(child) == host);
 }
 
 namespace {

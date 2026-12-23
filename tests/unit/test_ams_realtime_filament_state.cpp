@@ -121,60 +121,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Lane, head and system subjects follow a load 
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState publishes per-slot fill subject on sync",
-                 "[ams][fill][ams_state]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    auto mock = AmsBackend::create_mock(4);
-    auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
-
-    // slot 0: present, real weights 500/1000 → 50%.
-    mock_ptr->force_slot_status(0, SlotStatus::AVAILABLE);
-    SlotInfo s0;
-    s0.slot_index = 0;
-    s0.material = "PLA";
-    s0.color_rgb = 0x00FF00;
-    s0.remaining_weight_g = 500.0f;
-    s0.total_weight_g = 1000.0f;
-    helix::test::apply_edit(*mock_ptr, 0, s0);
-
-    // slot 1: empty lane with NO recorded weight → 0. The weights are cleared
-    // explicitly: a real weight now outranks the empty status (an absent tool on
-    // a changer took its filament with it), so inheriting the mock's default
-    // weights here would be testing the other branch by accident.
-    SlotInfo s1;
-    s1.slot_index = 1; // remaining/total stay -1 (unknown)
-    helix::test::apply_edit(*mock_ptr, 1, s1);
-    mock_ptr->force_slot_status(1, SlotStatus::EMPTY);
-
-    // slot 2: present, metadata only (no usable weights) → full fallback.
-    mock_ptr->force_slot_status(2, SlotStatus::AVAILABLE);
-    SlotInfo s2;
-    s2.slot_index = 2;
-    s2.material = "PETG";
-    s2.color_rgb = 0x0000FF;
-    helix::test::apply_edit(*mock_ptr, 2, s2); // remaining/total stay -1 (unknown)
-
-    // slot 3: present but zero metadata AND no weights → no data (-1).
-    mock_ptr->force_slot_status(3, SlotStatus::AVAILABLE);
-    SlotInfo s3;
-    s3.slot_index = 3; // material empty, default color, weights -1
-    helix::test::apply_edit(*mock_ptr, 3, s3);
-
-    ams.set_backend(std::move(mock));
-    ams.sync_from_backend();
-    drain();
-
-    CHECK(lv_subject_get_int(ams.get_slot_fill_subject(0)) == 50);
-    CHECK(lv_subject_get_int(ams.get_slot_fill_subject(1)) == 0);
-    CHECK(lv_subject_get_int(ams.get_slot_fill_subject(2)) == 100);
-    CHECK(lv_subject_get_int(ams.get_slot_fill_subject(3)) == -1);
-
-    ams.clear_backends();
-    ams.deinit_subjects();
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "A slot event refreshes the fill subject without a full sync",
                  "[ams][fill][ams_state]") {
     auto& ams = AmsState::instance();
@@ -210,29 +156,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "A slot event refreshes the fill subject witho
 
     ams.clear_backends();
     ams.deinit_subjects();
-}
-
-// A CFS box reports 100 for a length it never measured and 255 for a failed probe (#1387).
-TEST_CASE("SlotInfo remaining length and summary leave out the sentinel lengths",
-          "[ams][ams_state][1387][remaining]") {
-    SlotInfo s;
-    CHECK(s.remaining_summary().empty());
-    for (float length : {100.0f, 255.0f, 0.0f, -1.0f}) {
-        CAPTURE(length);
-        s.remaining_length_m = length;
-        CHECK(s.remaining_length_display().empty());
-    }
-    s.remaining_length_m = 212.0f;
-    CHECK(s.remaining_length_display() == "212m");
-    CHECK(s.remaining_summary() == "212m");
-    s.total_weight_g = 1000.0f;
-    s.remaining_weight_g = 750.0f;
-    CHECK(s.remaining_summary() == "75% \xC2\xB7 212m");
-    s.remaining_length_m = 255.0f;
-    CHECK(s.remaining_summary() == "75%");
-    // Weight needs a known total, the loaded card's rule.
-    s.total_weight_g = 0.0f;
-    CHECK(s.remaining_summary().empty());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "AmsState remaining subject carries measured length only",

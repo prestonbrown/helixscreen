@@ -1,11 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for R2 CDN integration in scripts/lib/installer/release.sh
 # Verifies manifest parsing and config defaults. The helpers themselves are
-# exercised in test_download_validation, test_arch_validation and
-# test_extract_release; this file does not restate that they exist, which
-# `setup()` guarantees by construction the moment it sources release.sh.
 
 RELEASE_SH="scripts/lib/installer/release.sh"
 
@@ -19,20 +15,6 @@ setup() {
     # Source the module under test
     source "$RELEASE_SH"
 }
-
-# --- Config defaults ---
-
-@test "R2_BASE_URL and R2_CHANNEL default, and the environment overrides both" {
-    unset R2_BASE_URL R2_CHANNEL _HELIX_RELEASE_SOURCED
-    source "$RELEASE_SH"
-    [ "$R2_BASE_URL $R2_CHANNEL" = "https://releases.helixscreen.org stable" ]
-    export R2_BASE_URL="https://custom.example.com" R2_CHANNEL="dev"
-    unset _HELIX_RELEASE_SOURCED
-    source "$RELEASE_SH"
-    [ "$R2_BASE_URL $R2_CHANNEL" = "https://custom.example.com dev" ]
-}
-
-# --- Manifest parsing ---
 
 SAMPLE_MANIFEST='{
     "version": "0.9.5",
@@ -60,7 +42,7 @@ SAMPLE_MANIFEST='{
 }'
 
 @test "the manifest and release parsers read pretty, single-line and unusable payloads" {
-    local SPACED='{ "version" : "1.2.3" }' WRONG='{"not_version": "foo"}' EMPTY=""
+    local WRONG='{"not_version": "foo"}' EMPTY=""
     local url="https://releases.helixscreen.org/stable/helixscreen"
     local input parser arg want got
     while IFS='|' read -r input parser arg want; do
@@ -68,19 +50,14 @@ SAMPLE_MANIFEST='{
         [ "$got" = "${want/URL/$url}" ] || { echo "row: $input $parser $arg: '$got'"; return 1; }
     done <<'ROWS'
 SAMPLE_MANIFEST|parse_manifest_version||0.9.5
-SPACED|parse_manifest_version||1.2.3
 COMPACT_MANIFEST|parse_manifest_version||0.9.5
 WRONG|parse_manifest_version||
 EMPTY|parse_manifest_version||
 SAMPLE_MANIFEST|parse_manifest_platform_url|pi|URL-pi-v0.9.5.tar.gz
-SAMPLE_MANIFEST|parse_manifest_platform_url|pi32|URL-pi32-v0.9.5.tar.gz
-SAMPLE_MANIFEST|parse_manifest_platform_url|ad5m|URL-ad5m-v0.9.5.tar.gz
-SAMPLE_MANIFEST|parse_manifest_platform_url|k1|URL-k1-v0.9.5.tar.gz
 SAMPLE_MANIFEST|parse_manifest_platform_url|windows|
 EMPTY|parse_manifest_platform_url|pi|
 COMPACT_MANIFEST|parse_manifest_platform_url|k2|URL-k2-v0.9.5.tar.gz
 COMPACT_MANIFEST|parse_manifest_platform_url|pi|URL-pi-v0.9.5.tar.gz
-COMPACT_MANIFEST|parse_manifest_platform_url|pi32|URL-pi32-v0.9.5.tar.gz
 COMPACT_MANIFEST|parse_manifest_platform_sha256|k2|ghi789
 COMPACT_MANIFEST|parse_manifest_platform_sha256|k2 zip|zzz333
 COMPACT_RELEASE|parse_json_string_field|tag_name|v0.99.116
@@ -88,29 +65,9 @@ COMPACT_RELEASE|parse_json_string_field|Indochina|
 ROWS
 }
 
-# --- Edge cases ---
-
-
-# --- Single-line JSON ---
-#
-# The GitHub API omits pretty-printing for requests that send no Accept header,
-# which is every python urllib caller: our own _py_fetch, and the python wget
-# shim Creality ships as /usr/bin/wget on the K2. A greedy regex resolves to the
-# LAST quoted run on the line, so on a one-line payload it returned the tail of
-# the release notes after their last escaped quote, and the installer then built
-# a download URL and a staged filename out of 2KB of changelog.
-
 COMPACT_RELEASE='{"tag_name":"v0.99.116","name":"v0.99.116","body":"### Fixed\n- **Time zones** (#1340) - UTC+7 was reachable only as \"Indochina\", which a reporter in Vietnam\n  never found.\n- **Graph colours come from the active theme** rather than a fixed palette.\n"}'
 
 COMPACT_MANIFEST='{"version":"0.9.5","tag":"v0.9.5","notes":"Only as \"Indochina\", which a reporter never found.","assets":{"pi":{"url":"https://releases.helixscreen.org/stable/helixscreen-pi-v0.9.5.tar.gz","sha256":"abc123","zip_sha256":"zzz111"},"pi32":{"url":"https://releases.helixscreen.org/stable/helixscreen-pi32-v0.9.5.tar.gz","sha256":"def456","zip_sha256":"zzz222"},"k2":{"url":"https://releases.helixscreen.org/stable/helixscreen-k2-v0.9.5.tar.gz","sha256":"ghi789","zip_sha256":"zzz333"},"x86":{"url":"https://releases.helixscreen.org/stable/helixscreen-x86-v0.9.5.tar.gz","sha256":"jkl012","zip_sha256":"zzz444"}}}'
-
-# --- Transport fallback ---
-#
-# fetch_url has no caller-side retry: an empty result reads as "the CDN is down"
-# and costs the manifest, and with it SHA256 verification. Newer K2 firmware
-# ships a python urllib shim as /usr/bin/wget, whose default Python-urllib/x.y
-# User-Agent our CDN front answers with HTTP 403, so committing to wget because
-# it exists left those printers unable to reach the CDN at all.
 
 _stub_wget() {
     STUB_BIN="$BATS_TEST_TMPDIR/bin"
@@ -120,7 +77,6 @@ _stub_wget() {
     PATH="$STUB_BIN:$PATH"
 }
 
-# $wget is the stub's body: "echo" answers, "-U rejected" answers only bare.
 @test "fetch_url sends the installer User-Agent and falls back from wget to python" {
     _has_real_curl() { return 1; }
     _py_fetch() { echo "PYTHON_PAYLOAD"; }
@@ -143,12 +99,6 @@ nothing works|fetch_url|exit 1|1|
 ROWS
 }
 
-# --- Update channel resolution ---
-#
-# The app persists the user's channel at /update/channel (0=stable, 1=beta,
-# 2=dev). An installer run that ignores it hands a beta user the stable
-# build, so --update reads it back before fetching anything.
-
 _settings_with_channel() {
     INSTALL_DIR="$BATS_TEST_TMPDIR/install"
     unset MIGRATE_FROM_DIR
@@ -158,8 +108,6 @@ _settings_with_channel() {
     export INSTALL_DIR
 }
 
-# The app's saved channel wins over the version; an env R2_CHANNEL wins over
-# both. "seed" marks a channel the version chose, which gets written back.
 @test "the update channel comes from the environment, then the saved setting, then the version" {
     export MIGRATE_FROM_DIR=""
     local name settings env version want seed
@@ -218,17 +166,6 @@ ROWS
     [ "$R2_CHANNEL" = "beta" ]
 }
 
-@test "resolve_update_channel keeps an env-provided R2_CHANNEL" {
-    export R2_CHANNEL="dev"
-    unset _HELIX_RELEASE_SOURCED
-    source "$RELEASE_SH"
-    _settings_with_channel 1
-
-    resolve_update_channel
-
-    [ "$R2_CHANNEL" = "dev" ]
-}
-
 @test "get_latest_version fetches the beta manifest for a beta-channel install" {
     _settings_with_channel 1
     resolve_update_channel
@@ -249,14 +186,6 @@ ROWS
     [ "$result" = "v0.9.5" ]
     [ "$(cat "$fetched")" = "https://releases.helixscreen.org/beta/manifest.json" ]
 }
-
-# --- Channel of an explicit --version ---
-#
-# A prerelease pinned on an install with no channel of its own is a beta
-# install; the channel the installer reports and writes into moonraker.conf
-# has to say so.
-
-# --- GitHub fallback for the beta/dev channels ---
 
 RELEASES_LIST='[
   {

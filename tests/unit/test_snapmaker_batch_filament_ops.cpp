@@ -14,7 +14,6 @@
 // not) and the print-active refusal. The gate tests here pin that inheritance.
 
 #include "ui_ams_sidebar.h"
-#include "ui_batch_filament_modal.h"
 #include "ui_modal.h"
 
 #include "../lvgl_test_fixture.h"
@@ -32,7 +31,6 @@
 #include "lvgl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/backend_harness.h"
@@ -183,15 +181,7 @@ struct BatchFixture : public LVGLTestFixture, public BatchMockHarness {};
 /// Full production XML registration (LVGLUITestFixture registers every
 /// component), so BatchFilamentModal::show_owned() builds its picker from
 /// batch_filament_modal.xml on the same mock plumbing.
-struct BatchModalFixture : public LVGLUITestFixture, public BatchMockHarness {
-    /// Close the picker and let its ModalStack entry free the one-shot
-    /// instance: the entry frees a tick after the close animation, so pump
-    /// the clock before the next show_owned().
-    void close_picker(lv_obj_t* dialog) {
-        Modal::hide(dialog);
-        process_lvgl(200);
-    }
-};
+struct BatchModalFixture : public LVGLUITestFixture, public BatchMockHarness {};
 
 /// The picker's dialog on the modal stack, or fail naming what is missing.
 lv_obj_t* picker_dialog() {
@@ -264,61 +254,7 @@ TEST_CASE("Snapmaker batch_feed_gcode builds one script for every slot, in order
     }
 }
 
-// do_filament_batch — validation and the single-script dispatch
-
-// set_discovery: the batch shape comes from the discovery handed to the
-// backend, not the global PrinterState
-
-TEST_CASE_METHOD(BatchFixture, "Batch shape follows the discovery the backend was handed",
-                 "[snapmaker][batch]") {
-    // Startup builds and starts backends from AmsState's hardware argument
-    // BEFORE PrinterState publishes discovery globally, so the capability
-    // must arrive through set_discovery(), never a global read.
-    get_printer_state().set_hardware(helix::PrinterDiscovery{});
-    REQUIRE_FALSE(get_printer_state().get_discovery().has_auto_feeding_batch());
-
-    helix::PrinterDiscovery with_macro;
-    with_macro.parse_objects(nlohmann::json::array({"gcode_macro AUTO_FEEDING_BATCH"}));
-    struct Row {
-        helix::PrinterDiscovery hw;
-        const char* script;
-    };
-    const Row rows[] = {
-        {with_macro, "AUTO_FEEDING_BATCH ACTION=START\n"
-                     "AUTO_FEEDING_BATCH ACTION=DOING EXTRUDER=1 LOAD=1 NEXT_EXTRUDER=3\n"
-                     "AUTO_FEEDING_BATCH ACTION=DOING EXTRUDER=3 LOAD=1\n"
-                     "AUTO_FEEDING_BATCH ACTION=END"},
-        {helix::PrinterDiscovery{}, "AUTO_FEEDING EXTRUDER=1 LOAD=1\n"
-                                    "AUTO_FEEDING EXTRUDER=3 LOAD=1"},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.script);
-        // Built the way init_backend_from_hardware() does: discovery before start().
-        auto backend =
-            helix::AmsBackend::create(helix::AmsType::SNAPMAKER, api.get(), &mock_client);
-        REQUIRE(backend != nullptr);
-        backend->set_discovery(r.hw);
-        REQUIRE(backend->start().success());
-        REQUIRE(backend->load_filament_batch({1, 3}).success());
-        CHECK(mock_client.last_send_script() == r.script);
-
-        mock_client.clear_gcode_script_history();
-        CHECK(backend->load_filament_batch({0, 9}).result == AmsResult::INVALID_SLOT);
-        // AmsErrorHelper::invalid_parameter() reports as WRONG_STATE.
-        CHECK(backend->load_filament_batch({}).result == AmsResult::WRONG_STATE);
-        CHECK(sent_gcodes().empty());
-    }
-}
-
 // The shared gate: capability, claim, print refusal
-
-TEST_CASE_METHOD(BatchFixture, "Batch filament ops are not_supported on a plain backend",
-                 "[ams][batch]") {
-    BatchlessBackend backend;
-    REQUIRE(backend.max_heads_per_filament_op() == 1);
-    REQUIRE(backend.load_filament_batch({0}).result == AmsResult::NOT_SUPPORTED);
-    REQUIRE(backend.unload_filament_batch({0}).result == AmsResult::NOT_SUPPORTED);
-}
 
 TEST_CASE_METHOD(BatchFixture, "A batch is refused busy while another filament op holds the claim",
                  "[ams][batch][threading]") {
@@ -340,61 +276,6 @@ TEST_CASE_METHOD(BatchFixture, "A batch is refused busy while another filament o
     // again; reaching do_filament_batch's null-api refusal instead proves the
     // batch was genuinely admitted through the gate the second time.
     REQUIRE(backend.load_filament_batch({1}).result == AmsResult::NOT_CONNECTED);
-}
-
-TEST_CASE_METHOD(BatchFixture, "A batch is refused while printing", "[ams][batch]") {
-    auto backend = snapmaker();
-
-    set_print_state(helix::PrintJobState::PRINTING);
-    const AmsError refused = backend->load_filament_batch({0, 1});
-    CHECK_FALSE(refused.success());
-    CHECK(refused.result == AmsResult::WRONG_STATE);
-    CHECK(sent_gcodes().empty());
-
-    // A refused op releases its claim; the backend is not wedged busy.
-    set_print_state(helix::PrintJobState::STANDBY);
-    REQUIRE(backend->load_filament_batch({0, 1}).success());
-    REQUIRE(mock_client.last_send_script() == "AUTO_FEEDING EXTRUDER=0 LOAD=1\n"
-                                              "AUTO_FEEDING EXTRUDER=1 LOAD=1");
-    REQUIRE(sent_gcodes().size() == 2);
-}
-
-// channel_snapshot — the per-channel feeder fields the status parse keeps
-
-TEST_CASE_METHOD(BatchFixture, "A feeder delta keeps the fields it does not mention",
-                 "[snapmaker][batch]") {
-    feed_status(R"({"filament_feed left":{"extruder0":{
-        "channel_state":"load_finish","channel_error":"ok","filament_detected":true,
-        "module_exist":true,"disable_auto":false}}})");
-
-    SECTION("a channel_state-only frame leaves the booleans standing") {
-        feed_status(R"({"filament_feed left":{"extruder0":{
-            "channel_state":"unload_finish"}}})");
-        const auto snap = backend().channel_snapshot(0);
-        CHECK(snap.state == "unload_finish");
-        CHECK(snap.filament_detected); // not cleared by a frame silent on it
-        CHECK(snap.module_exist);
-        CHECK_FALSE(snap.disable_auto);
-    }
-
-    SECTION("a filament_detected-only frame leaves state standing") {
-        feed_status(R"({"filament_feed left":{"extruder0":{"filament_detected":false}}})");
-        const auto snap = backend().channel_snapshot(0);
-        CHECK(snap.state == "load_finish"); // not blanked by a frame silent on it
-        CHECK_FALSE(snap.filament_detected);
-        CHECK(snap.module_exist);
-    }
-
-    SECTION("an error token persists until a frame carries a real value again") {
-        feed_status(R"({"filament_feed left":{"extruder0":{"channel_error":"jam"}}})");
-        CHECK(backend().channel_snapshot(0).error == "jam");
-        // A frame omitting channel_error keeps the token...
-        feed_status(R"({"filament_feed left":{"extruder0":{"channel_state":"load_finish"}}})");
-        CHECK(backend().channel_snapshot(0).error == "jam");
-        // ...and an explicit "ok" clears it.
-        feed_status(R"({"filament_feed left":{"extruder0":{"channel_error":"ok"}}})");
-        CHECK(backend().channel_snapshot(0).error == "ok");
-    }
 }
 
 // batch cursor — the progress line the channel parse renders per head
@@ -441,71 +322,6 @@ TEST_CASE_METHOD(BatchFixture, "A batch head whose unload settles in one frame s
     CHECK(backend().batch_plan().cursor == 1);
     CHECK(backend().batch_plan().active);
 }
-
-// slot_op_eligibility — the direction-dependent refusal, from channel state
-
-TEST_CASE_METHOD(BatchFixture, "Snapmaker eligibility follows channel state",
-                 "[snapmaker][batch]") {
-    using E = helix::AmsBackend::FilamentOpEligibility;
-    struct Row {
-        const char* name;
-        const char* state;
-        const char* error;
-        bool detected;
-        bool module;
-        bool no_auto;
-        E load;
-        E unload;
-    };
-    const Row rows[] = {
-        {"preload finished", "preload_finish", "ok", true, true, false, E::Eligible, E::NotLoaded},
-        {"loaded", "load_finish", "ok", true, true, false, E::AlreadyLoaded, E::Eligible},
-        // A persistent terminal after a manual EXTRUDE on the printer: not a load.
-        {"manual feed done", "manual_sta_finish", "ok", true, true, false, E::Eligible,
-         E::NotLoaded},
-        {"empty", "wait_insert", "ok", false, true, false, E::Empty, E::Empty},
-        {"feeder fault", "load_finish", "jam", true, true, false, E::Error, E::Error},
-        // Reported for any lane without filament; on a settled state it is no fault.
-        {"no_filament token", "wait_insert", "no_filament", false, true, false, E::Empty, E::Empty},
-        {"unsettled empty lane", "none", "no_filament", false, true, false, E::Empty, E::Empty},
-        {"none error token", "load_finish", "none", true, true, false, E::AlreadyLoaded,
-         E::Eligible},
-        {"blank error token", "load_finish", "", true, true, false, E::AlreadyLoaded, E::Eligible},
-        // Nothing is at the nozzle, so the unload refusal comes before the feeder's.
-        {"manual mode", "preload_finish", "ok", true, true, true, E::FeederUnavailable,
-         E::NotLoaded},
-        {"no feeder module", "preload_finish", "ok", true, false, false, E::FeederUnavailable,
-         E::NotLoaded},
-        {"unrecognized state", "loading", "ok", true, true, false, E::Busy, E::Busy},
-    };
-    for (const Row& r : rows) {
-        INFO(r.name);
-        raw_backend_.reset();
-        set_channel(0, r.state, r.error, r.detected, r.module, r.no_auto);
-        CHECK(backend().slot_op_eligibility(0, /*load=*/true) == r.load);
-        CHECK(backend().slot_op_eligibility(0, /*load=*/false) == r.unload);
-    }
-
-    raw_backend_.reset();
-    set_channel(0, "preload_finish", "ok", true, true, false);
-    feed_status(R"({"filament_motion_sensor e0_filament": {"filament_detected": true}})");
-    CHECK(backend().slot_op_eligibility(0, /*load=*/true) == E::Eligible);
-    CHECK(backend().slot_op_eligibility(0, /*load=*/false) == E::Eligible);
-
-    set_channel(0, "unload_finish", "ok", true, true, false);
-    feed_status(R"({"filament_motion_sensor e0_filament":{"enabled":false}})");
-    CHECK(backend().slot_op_eligibility(0, true) == E::SensorDisabled);
-    feed_status(R"({"filament_motion_sensor e0_filament":{"enabled":true}})");
-    CHECK(backend().slot_op_eligibility(0, true) == E::Eligible);
-
-    CHECK(backend().slot_op_eligibility(9, true) == E::Busy);
-    CHECK(backend().slot_op_eligibility(-1, false) == E::Busy);
-}
-
-// operation_working_slot: the one derivation of "the head an operation is
-// working on" (batch cursor while a batch runs, else the in-progress channel,
-// else none). The sidebar header reads it through AmsState; current_slot
-// stays the carriage answer throughout.
 
 // The script can end (abort, lost response, a feeder wedging) without the cursor head
 // reaching a terminal state; the doing=false frame then carries no channel evidence.

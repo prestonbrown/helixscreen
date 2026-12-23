@@ -11,6 +11,7 @@
 #include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/cfs_test_access.h"
 #include "../test_helpers/gcode_recording_api.h"
+#include "../test_helpers/mock_printer.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "ams_backend_ad5x_ifs.h"
@@ -20,6 +21,7 @@
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
+#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -27,10 +29,12 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
-#include "tool_offset_calibration.h"
+#include "test_helpers/moonraker_client_mock_test_access.h"
+#include "test_helpers/update_queue_test_access.h"
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -271,54 +275,229 @@ TEST_CASE_METHOD(KlipperRestartFixture,
     settle();
 }
 
-TEST_CASE_METHOD(KlipperRestartFixture,
-                 "Z-Mod's calibration lines pass the console watcher's pre-filter",
-                 "[ams][toolchanger][zmod][calibration]") {
-    // A Z-Mod offset run is narrated on the console, not in status. The
-    // watcher queues only the lines its background-side pre-filter lets
-    // through, so a calibration line dropped there never reaches the progress
-    // sink however the main-thread half handles it.
-    namespace cal = helix::tool_offset_calibration;
-    cal::set_progress_sink(nullptr);
-    cal::end_progress_run();
-    struct QuietAfter {
-        ~QuietAfter() {
-            cal::set_progress_sink(nullptr);
-            cal::end_progress_run();
+// The callback-taking execute_gcode() forms run their callbacks on the
+//        main thread, behind earlier status frames (#1761).
+//
+// The real MoonrakerAPI answers on the libhv response thread, while the
+// backend applies status frames on the main thread through the UpdateQueue. A
+// completion run inline can judge state those queued frames are about to
+// replace. The mock client answers inside the send, so a callback that has
+// already run when execute_gcode() returns ran inline.
+
+using json = nlohmann::json;
+
+namespace {
+
+/// A real ToolChanger backend talking to the mock client through the real
+/// MoonrakerAPI. Nothing overrides execute_gcode(), so every send takes the
+/// production path.
+class LiveToolChanger : public helix::AmsBackendToolChanger {
+  public:
+    explicit LiveToolChanger(MockPrinter& p) : helix::AmsBackendToolChanger(&p.api, &p.client) {
+        set_discovered_tools({"T0", "T1", "T2", "T3", "T4"});
+        running_ = true;
+    }
+
+    ~LiveToolChanger() override {
+        if (drain_on_destroy) {
+            drain();
         }
-    } quiet_after;
-    // Outlives the backend: stopping it ends the run, which the sink hears.
-    std::vector<cal::ProgressEvent> heard;
+    }
 
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    helix::PrinterState api_state;
-    api_state.init_subjects(false);
-    helix::test::GcodeRecordingApi api{client, api_state};
+    /// Off to destroy the backend with its deferred callbacks still queued.
+    bool drain_on_destroy = true;
 
-    const auto hw = zmod_c5_tinfo_discovery();
-    auto owned = std::make_unique<helix::AmsBackendToolChanger>(&api, &client);
-    auto* backend = owned.get();
-    backend->set_discovery(hw);
-    backend->set_discovered_tools({"T0", "T1", "T2", "T3"});
-    AmsState::instance().set_backend(std::move(owned));
-    struct StopBackend {
-        helix::AmsBackendToolChanger* backend;
-        ~StopBackend() {
-            backend->stop();
-            AmsState::instance().set_backend(nullptr);
-            helix::ui::UpdateQueue::instance().drain_until_empty();
+    static void drain() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    /// Put tool @p n on the carriage with the toolchanger idle.
+    void seat_tool(int n) {
+        handle_status_update(
+            json{{"method", "notify_status_update"},
+                 {"params",
+                  json::array(
+                      {json{{"toolchanger", {{"status", "ready"}, {"tool_number", n}}}}, 0.0})}});
+        drain();
+    }
+
+    [[nodiscard]] bool toolhead_homed() const override {
+        return true;
+    }
+};
+
+/// Records whether a callback ran and which UpdateQueue callback it ran from.
+struct Witness {
+    bool ran = false;
+    std::string ran_from;
+
+    helix::SharedCallback<void()> on_complete() {
+        return [this]() { record(); };
+    }
+    helix::SharedCallback<void(const MoonrakerError&)> on_error() {
+        return [this](const MoonrakerError&) { record(); };
+    }
+
+  private:
+    void record() {
+        ran = true;
+        const char* tag = helix::ui::UpdateQueue::current_callback_tag();
+        ran_from = tag ? tag : "";
+    }
+};
+
+void refuse_every_script(MockPrinter& p) {
+    helix::MoonrakerClientMockTestAccess::set_method_handler(
+        p.client, "printer.gcode.script",
+        [](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)>,
+           helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
+            if (error_cb) {
+                error_cb(MoonrakerError::unknown("Unknown command", "printer.gcode.script"));
+            }
+            return true;
+        });
+}
+
+} // namespace
+
+TEST_CASE("Legacy execute_gcode error runs from the UpdateQueue, not the answering thread",
+          "[ams][toolchanger][threading][1761]") {
+    MockPrinter printer;
+    refuse_every_script(printer);
+    LiveToolChanger backend(printer);
+    Witness complete;
+    Witness error;
+
+    REQUIRE(backend.execute_gcode("M400", complete.on_complete(), error.on_error()).success());
+    CHECK_FALSE(error.ran);
+    LiveToolChanger::drain();
+    REQUIRE(error.ran);
+    CHECK(error.ran_from == "AmsSubscriptionBackend::execute_gcode_error");
+    CHECK_FALSE(complete.ran);
+}
+
+TEST_CASE(
+    "Legacy execute_gcode callbacks are dropped when the backend dies before the queue drains",
+    "[ams][toolchanger][threading][1761]") {
+    MockPrinter acking;
+    MockPrinter refusing;
+    refuse_every_script(refusing);
+    Witness complete;
+    Witness error;
+    Witness refused_complete;
+    Witness refused_error;
+
+    {
+        LiveToolChanger acked(acking);
+        LiveToolChanger refused(refusing);
+        acked.drain_on_destroy = false;
+        refused.drain_on_destroy = false;
+        REQUIRE(acked.execute_gcode("M400", complete.on_complete(), error.on_error()).success());
+        REQUIRE(
+            refused.execute_gcode("M400", refused_complete.on_complete(), refused_error.on_error())
+                .success());
+    }
+    // Both answers are queued; their owner is gone.
+    LiveToolChanger::drain();
+    CHECK_FALSE(complete.ran);
+    CHECK_FALSE(error.ran);
+    CHECK_FALSE(refused_complete.ran);
+    CHECK_FALSE(refused_error.ran);
+}
+
+TEST_CASE("Toolchanger mount of the mounted tool finalizes on main through the real API",
+          "[ams][toolchanger][dispatch][threading][1761]") {
+    MockPrinter printer;
+    LiveToolChanger backend(printer);
+    backend.seat_tool(4);
+    REQUIRE(backend.get_current_action() == helix::AmsAction::IDLE);
+
+    std::vector<std::pair<helix::AmsAction, std::string>> trace;
+    backend.set_event_callback([&](const std::string& event, const std::string&) {
+        if (event == helix::AmsBackend::EVENT_STATE_CHANGED) {
+            const char* tag = helix::ui::UpdateQueue::current_callback_tag();
+            trace.emplace_back(backend.get_current_action(), tag ? tag : "");
         }
-    } stop_backend{backend};
+    });
 
-    REQUIRE(backend->start().success());
-    settle();
+    REQUIRE(backend.change_tool(4).success());
+    // The mock already acked SELECT_TOOL; the finalize is still queued.
+    CHECK(backend.get_current_action() == helix::AmsAction::SELECTING);
 
-    cal::set_progress_sink([&heard](const cal::ProgressEvent& e) { heard.push_back(e); });
-    // The frame as the WebSocket delivers it: params is the line itself.
-    client.dispatch_gcode_response("// [CALIB] T2: ...");
-    settle();
+    LiveToolChanger::drain();
+    CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
+    REQUIRE_FALSE(trace.empty());
+    CHECK(trace.front().first == helix::AmsAction::SELECTING);
+    CHECK(trace.back().first == helix::AmsAction::IDLE);
+    CHECK(trace.back().second == "AmsSubscriptionBackend::execute_gcode_complete");
+}
 
-    REQUIRE(heard.size() == 1);
-    CHECK(heard[0].kind == cal::ProgressEvent::Kind::Started);
-    CHECK(heard[0].tool == 2);
+using helix::ams_action_is_filament_operation;
+using helix::detect_step_operation;
+using helix::StepOperationType;
+
+TEST_CASE("Step operation: which bar an action transition shows", "[ams-step][step-detect]") {
+    constexpr auto kIdle = AmsAction::IDLE;
+    constexpr auto kHeating = AmsAction::HEATING;
+    constexpr auto kLoading = AmsAction::LOADING;
+    constexpr auto kUnloading = AmsAction::UNLOADING;
+    constexpr auto kFresh = StepOperationType::LOAD_FRESH;
+    constexpr auto kSwap = StepOperationType::LOAD_SWAP;
+    constexpr auto kUnload = StepOperationType::UNLOAD;
+    struct Row {
+        const char* name;
+        AmsAction action;
+        AmsAction prev;
+        StepOperationType current;
+        bool external;
+        bool loaded;
+        bool stand_alone;
+        bool recreate;
+        StepOperationType shown; // LOAD_FRESH and -1 when nothing is recreated
+        int jump;
+    };
+    const Row rows[] = {
+        {"swap starting cold", kHeating, kIdle, kFresh, true, true, false, true, kSwap, -1},
+        {"swap starting at the unload", kUnloading, kIdle, kFresh, true, true, false, true, kSwap,
+         -1},
+        {"load into an empty head", kHeating, kIdle, kFresh, true, false, false, true, kFresh, -1},
+        {"LOADING first is a fresh load", kLoading, kIdle, kFresh, true, true, false, true, kFresh,
+         -1},
+        {"unload", kUnloading, kHeating, kFresh, true, false, false, true, kUnload, -1},
+        {"unloading after a cut", kUnloading, AmsAction::CUTTING, kFresh, true, false, false, false,
+         kFresh, -1},
+        {"unloading after tip forming", kUnloading, AmsAction::FORMING_TIP, kFresh, true, false,
+         false, false, kFresh, -1},
+        {"unloading inside a swap", kUnloading, kHeating, kSwap, true, false, false, false, kFresh,
+         -1},
+        {"unload that heats mid-way", kUnloading, kHeating, kUnload, true, true, false, false,
+         kFresh, -1},
+        // Skips the heat and cut/tip steps already done.
+        {"a load turns the unload into a swap", kLoading, kUnloading, kUnload, true, false, false,
+         true, kSwap, 2},
+        {"loading inside a swap", kLoading, kUnloading, kSwap, true, false, false, false, kFresh,
+         -1},
+        {"mid-operation step", kHeating, kLoading, kFresh, true, true, false, false, kFresh, -1},
+        {"idle", kIdle, kIdle, kFresh, true, true, false, false, kFresh, -1},
+        {"our own start", kHeating, kIdle, kFresh, false, true, false, false, kFresh, -1},
+        {"our own unload", kUnloading, kHeating, kFresh, false, false, false, false, kFresh, -1},
+        {"our own unload then load", kLoading, kUnloading, kUnload, false, false, false, false,
+         kFresh, -1},
+        // Stand-alone unloads (one toolhead per lane): never the first half of a swap.
+        {"stand-alone unload", kUnloading, kIdle, kFresh, true, true, true, true, kUnload, -1},
+        {"stand-alone heat is no swap", kHeating, kIdle, kFresh, true, true, true, true, kFresh,
+         -1},
+        {"stand-alone load after an unload", kLoading, kUnloading, kUnload, true, false, true, true,
+         kFresh, -1},
+    };
+
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto result =
+            detect_step_operation(row.action, row.prev, row.current, row.external, row.loaded,
+                                  ams_action_is_filament_operation(row.action), row.stand_alone);
+        CHECK(result.should_recreate == row.recreate);
+        CHECK(result.op_type == row.shown);
+        CHECK(result.jump_to_step == row.jump);
+    }
 }

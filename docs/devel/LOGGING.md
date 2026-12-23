@@ -207,7 +207,7 @@ The runtime target is set by precedence (highest → lowest):
 
 ### Per-Sink Log Patterns
 
-Each sink gets its **own** spdlog pattern (applied via `sink->set_pattern()` right after construction — not a global `spdlog::set_pattern()`, since the formats differ). The pattern strings come from the pure helper `helix::logging::pattern_for_sink(SinkKind)` in `logging_init.h`, so the format decision is unit-testable without constructing real sinks (`tests/unit/test_log_pattern.cpp`, tag `[logging][pattern]`).
+Each sink gets its **own** spdlog pattern (applied via `sink->set_pattern()` right after construction — not a global `spdlog::set_pattern()`, since the formats differ). The pattern strings come from the pure helper `helix::logging::pattern_for_sink(SinkKind)` in `logging_init.h`, so the format decision is unit-testable without constructing real sinks (`tests/unit/test_log_capture.cpp`, tag `[logging][pattern]`).
 
 | Sink (`SinkKind`) | Pattern | Notes |
 |---|---|---|

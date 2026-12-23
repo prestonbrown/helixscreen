@@ -1,14 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The completion gate's contract: `make full-test-run` runs the bats shell suite
-# as well as the C++ unit sweep. No other local gate invokes bats - not the
-# commit hook, not test-xml - so if this chain is broken the shell suite reaches
-# CI unrun and nothing local reports it.
-#
-# The [.] and [slow] sets stay outside the gate deliberately: quality-checks.sh
-# runs [.] on any staged code change and nightly CI runs [slow], which keeps the
-# gate cheap enough to be worth reaching for when work is finished.
+# `make full-test-run` runs the bats suite; no other local gate does.
 
 load helpers
 
@@ -27,4 +20,3 @@ recipe_of() {
     contains "scripts/full-test-run.sh" "$(recipe_of full-test-run)"
     grep -q 'test-shell' "$BATS_TEST_DIRNAME/../../scripts/full-test-run.sh"
 }
-

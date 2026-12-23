@@ -28,8 +28,6 @@ using helix::plugin::test::TempDir;
 
 namespace {
 
-constexpr const char* kFixtures = "tests/fixtures/plugins";
-
 /// Serves a canned listing, or a failure, in place of the injected config root.
 class ScriptedFiles : public MoonrakerFileAPIMock {
   public:
@@ -150,30 +148,6 @@ struct ScriptedDepsFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE("is_plugin_filelist_change matches only the plugin folder", "[plugin][source_app]") {
-    auto msg = [](const std::string& root, const std::string& path) {
-        return json{{"method", "notify_filelist_changed"},
-                    {"params", json::array({{{"action", "create_file"},
-                                             {"item", {{"root", root}, {"path", path}}}}})}};
-    };
-    CHECK(is_plugin_filelist_change(msg("config", "helixscreen/plugins/spark/main.lua")));
-    CHECK(is_plugin_filelist_change(msg("config", "helixscreen/plugins/spark")));
-    CHECK(is_plugin_filelist_change(msg("config", "helixscreen/plugins")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("config", "saved_variables.cfg")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("config", "helixscreen/settings.json")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("config", "helixscreen/plugins_extra/x.lua")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("gcodes", "helixscreen/plugins/x/main.lua")));
-    CHECK_FALSE(is_plugin_filelist_change(json::object()));
-
-    json moved = {
-        {"params",
-         json::array({{{"action", "move_file"},
-                       {"item", {{"root", "config"}, {"path", "old/x.lua"}}},
-                       {"source_item",
-                        {{"root", "config"}, {"path", "helixscreen/plugins/spark/x.lua"}}}}})}};
-    CHECK(is_plugin_filelist_change(moved));
-}
 
 TEST_CASE("watch_plugin_changes asks for a sync on a plugin change or a finished update",
           "[plugin][source_app][2254]") {

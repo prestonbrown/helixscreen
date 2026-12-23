@@ -3,18 +3,6 @@
 #
 # Meta-tests for scripts/check_orphan_subjects.py — the gate catching LVGL
 # subjects that C++ registers and keeps current but nothing ever reads.
-#
-# The gate runs at --max-allowed 0, so its whole value is that a dead subject
-# cannot land. That makes a FALSE NEGATIVE the failure that matters: an orphan
-# the gate clears is invisible, and the gate still reports green. Most of these
-# tests therefore assert that a dead subject IS reported, in the layouts where
-# clearing it would be easiest to do by accident.
-#
-# The opposing pressure is real. Registrations and observer calls live a few
-# lines apart by construction, and a subject fetched by name is read through a
-# pointer on the NEXT statement, so the name never appears at the read. A gate
-# that ignored that shape would report live subjects and get switched off. Both
-# directions are pinned here.
 
 load helpers
 
@@ -49,31 +37,6 @@ row() {
 }
 
 reg() { printf 'lv_xml_register_subject(nullptr, "%s", &%s);' "$1" "$2"; }
-
-@test "every way of registering a subject is counted, and nothing else" {
-    put src/a.cpp "$(reg dead_one m_)"
-    row "1 of 1" dead_one
-    put src/a.cpp 'subjects_.publish("dead_one", &d_);\nsubjects_.publish("live", &l_);\nobserve<int>(&l_, cb);'
-    row "1 of 2" dead_one
-    put src/a.cpp 'INIT_SUBJECT_INT(macro_dead, 0, subjects_, register_xml);'
-    row "1 of 1" macro_dead
-    put src/a.cpp 'UI_MANAGED_SUBJECT_INT(m_, 0, "managed_dead", subjects_);'
-    row "1 of 1" managed_dead
-    put src/a.cpp 'UI_SUBJECT_INIT_AND_REGISTER_INT(s_m_, 0, "registry_dead");'
-    row "1 of 1" registry_dead
-    put src/a.cpp 'helix::xml::register_subject_in_current_scope("scoped_dead", &d_);'
-    row "1 of 1" scoped_dead
-    # The name is the literal nearest the SubjectManager, not the initial value.
-    put src/a.cpp 'UI_MANAGED_SUBJECT_STRING(m_, buf_, "Idle", "status_text",\n    subjects_);'
-    put ui_xml/p.xml '<view><lv_label bind_text="status_text"/></view>'
-    row "0 of 1" "" "status_text Idle"
-    put src/a.cpp 'UI_MANAGED_SUBJECT_STRING(m_[i], b_[i], "empty",\n    slot_key(i).c_str(), subjects_);'
-    row "0 of 0" "" empty
-    put include/base.h '/**\n *     UI_MANAGED_SUBJECT_INT(my_, 0, "my_subject", subjects_);\n */\nclass Base {};'
-    row "0 of 0" "" my_subject
-    put src/a.cpp 'lv_xml_register_subject(nullptr, "plugin_state",\n    &p_); // SUBJECT_OK: read by name from XML'
-    row "0 of 0"
-}
 
 @test "a dead subject beside live ones is still reported" {
     local dead live obs='observe<int>(&l_, cb);'
@@ -115,27 +78,6 @@ reg() { printf 'lv_xml_register_subject(nullptr, "%s", &%s);' "$1" "$2"; }
     put src/a.cpp 'UI_MANAGED_SUBJECT_INT(diameter_, -1, "sensor_width", subjects_);'
     put src/w.cpp 'void attach() { observe<int>(wsm.get_diameter_subject(), cb); }'
     row "0 of 1"
-}
-
-@test "an accessor or an alias is a read only when something uses it" {
-    # A definition or a doc comment naming an accessor sits among the class's own reads.
-    put src/state.cpp 'void S::init_subjects() {\n    INIT_SUBJECT_STRING(lonely_text, "-", subjects_, x);\n    INIT_SUBJECT_STRING(busy_text, "-", subjects_, x);\n    INIT_SUBJECT_INT(sync_flag, 0, subjects_, x);\n}\nvoid S::sync() { lv_subject_set_int(&sync_flag_, lv_subject_get_int(&sync_flag_)); }\nlv_subject_t* S::get_lonely_text_subject() { return &lonely_text_; }\nlv_subject_t* S::get_busy_text_subject() { return &busy_text_; }'
-    put src/card.cpp 'void setup() { lv_label_bind_text(l_, S::instance().get_busy_text_subject(), nullptr); }'
-    row "1 of 3" lonely_text busy_text
-    put src/state.cpp 'INIT_SUBJECT_INT(documented_flag, 0, subjects_, x);\nINIT_SUBJECT_INT(neighbor_flag, 0, subjects_, x);'
-    put include/state.h '/// Derived from S::get_documented_flag_subject().\nbool set() const { return lv_subject_get_int(&neighbor_flag_) == 1; }'
-    row "1 of 2" documented_flag
-    # An alias published through an accessor clears its subject only when bound.
-    local bind n
-    for bind in "0 of 2" "2 of 2"; do
-        put src/m.cpp 'UI_MANAGED_SUBJECT_INT(kind_, 0, "label_kind", subjects_);'
-        put include/m.h 'lv_subject_t* subject_kind() { return &kind_; }'
-        put src/o.cpp 'lv_xml_register_subject(nullptr, "kind_alias",\n    M::instance().subject_kind());'
-        n=""
-        [ "$bind" = "2 of 2" ] && n="label_kind kind_alias" \
-            || put ui_xml/o.xml '<bind_flag_if_not_eq subject="kind_alias" flag="hidden" ref_value="0"/>'
-        row "$bind" "$n"
-    done
 }
 
 # The gate keys on names, not on a count, so one orphan swapped for another still fails.

@@ -1,12 +1,4 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_afc_delegates_homing.cpp
- * @brief delegates_homing_to_printer(): true only when AFC.cfg's [AFC]
- * auto_home is loaded and set (#1265). False-until-loaded is the safety
- * posture — never skip a needed home, at worst one redundant G28.
- */
 
 #include "../lvgl_test_fixture.h"
 #include "afc_config_manager.h"
@@ -27,6 +19,7 @@
 using namespace helix;
 
 namespace {
+
 const char* kCfgWithAutoHome = R"(
 [AFC]
 auto_home: True
@@ -36,9 +29,6 @@ const char* kCfgWithoutAutoHome = R"(
 [AFC]
 tool_start: direct
 )";
-} // namespace
-
-namespace helix {
 
 // Drives the REAL ensure_homed_then() path with a captured-gcode API, the
 // same shape the other AFC helpers use.
@@ -81,7 +71,8 @@ class AfcDispatchHelper : public AmsBackendAfc {
 
     std::vector<std::string> captured;
 };
-} // namespace helix
+
+} // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "ensure_homed_then sends no G28 only when AFC.cfg says AFC homes itself (#1265)",

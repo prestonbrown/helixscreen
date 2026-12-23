@@ -1,11 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/verify_mdi_codepoints.py (a codepoint's label must be
-# the name MDI gives it) and scripts/validate_icon_fonts.sh (every required
-# glyph is compiled into the font, every XML icon is defined, kIconMap is
-# sorted). Each copies the script into a scratch tree beside a stub table
-# generator, so the verdict is about the fixture, never the repo.
 
 load helpers
 
@@ -54,8 +48,6 @@ verify() { run python3 "$ROOT/scripts/verify_mdi_codepoints.py"; }
         done
     done
 }
-
-# validate_icon_fonts.sh
 
 # font <path> <codepoint>...: a generated font whose header lists its glyph range.
 font() {

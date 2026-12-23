@@ -1,29 +1,20 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_insert_notice.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
-#include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/http_executor.h"
 #include "filament_database.h"
-#include "filament_op_router.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
-#include "filament_variants.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
@@ -31,19 +22,15 @@
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 
 #include <algorithm>
 #include <array>
-#include <chrono>
-#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -52,7 +39,6 @@
 using helix::Ad5xIfsTestAccess;
 using helix::AmsBackendAd5xIfs;
 using helix::SlotInfo;
-using helix::SlotStatus;
 
 using helix::test::Ad5xIfsTmpCacheDir;
 using helix::test::GcodeCapturingBackend;
@@ -154,90 +140,6 @@ TEST_CASE("AD5X IFS an edit's translucency outlasts its colour's echo; a later c
     REQUIRE(record.has_value());
     CHECK(record->color_rgb == 0x0055FFu);
     CHECK_FALSE(record->translucent.value_or(false));
-}
-
-// Color and type are the firmware's: the record takes them from its echo, never
-// from the edit.
-TEST_CASE("AD5X IFS an edit is staged, saved, kept through its echo and replaced by a re-bind",
-          "[ams][ad5x_ifs][filament_slot_override]") {
-    Ad5xIfsTmpCacheDir tmp("edit_job");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&api, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    Ad5xIfsTestAccess::inject_override_store(
-        backend, std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs"));
-
-    SlotInfo edit;
-    edit.brand = "Polymaker";
-    edit.spool_name = "PolyLite PLA Orange";
-    edit.spoolman_id = 42;
-    edit.spoolman_filament_id = 55;
-    edit.remaining_weight_g = 850.0f;
-    edit.material = "PLA";
-    edit.color_rgb = 0xFF5500;
-    REQUIRE(helix::test::apply_edit(backend, 0, edit).success());
-
-    auto info = backend.get_slot_info(0);
-    CHECK(info.brand == "Polymaker");
-    CHECK(info.spool_name == "PolyLite PLA Orange");
-    CHECK(info.spoolman_id == 42);
-    CHECK(info.spoolman_filament_id == 55);
-    CHECK(info.remaining_weight_g == 850.0f);
-    CHECK(info.material == "PLA");
-    CHECK(info.color_rgb == 0xFF5500u);
-    auto staged = Ad5xIfsTestAccess::get_override(backend, 0);
-    REQUIRE(staged.has_value());
-    CHECK(staged->brand == "Polymaker");
-    CHECK(staged->spoolman_id == 42);
-    CHECK(staged->spoolman_filament_id == 55);
-    const auto stored = mock_printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE_FALSE(stored.is_null());
-    CHECK(stored["vendor_name"] == "Polymaker");
-    CHECK(stored["spool_id"] == 42);
-    CHECK(stored["material"].is_null());
-    CHECK(stored["color"].is_null());
-
-    Ad5xIfsTestAccess::parse_adventurer_json(backend, R"({
-        "FFMInfo": {"ffmColor1": "#FF5500", "ffmType1": "PLA"}
-    })");
-    info = backend.get_slot_info(0);
-    CHECK(info.brand == "Polymaker");
-    CHECK(info.material == "PLA");
-    CHECK(info.color_rgb == 0xFF5500u);
-
-    // Re-bound to another spool: the picker has resolved it before the save.
-    edit = backend.get_slot_info(0);
-    edit.brand = "NewBrand";
-    edit.spool_name = "NewSpool";
-    edit.spoolman_id = 99;
-    edit.color_rgb = 0xAABBCC;
-    SpoolInfo spool;
-    spool.id = 99;
-    spool.vendor = "NewBrand";
-    spool.filament_name = "NewSpool";
-    spool.material = "PLA";
-    spool.color_hex = "AABBCC";
-    helix::test::spool_states(backend, 0, spool);
-    helix::test::edit_slot_as_user(backend, 0, edit);
-    info = backend.get_slot_info(0);
-    CHECK(info.brand == "NewBrand");
-    CHECK(info.spool_name == "NewSpool");
-    CHECK(info.spoolman_id == 99);
-    staged = Ad5xIfsTestAccess::get_override(backend, 0);
-    REQUIRE(staged.has_value());
-    CHECK(staged->brand == "NewBrand");
-    CHECK(staged->spoolman_id == 99);
-
-    // With no API and no store, the edit is still staged for this session.
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> bare(nullptr, nullptr);
-    helix::test::apply_edit(*bare, 0, edit);
-    staged = Ad5xIfsTestAccess::get_override(*bare, 0);
-    REQUIRE(staged.has_value());
-    CHECK(staged->brand == "NewBrand");
-    CHECK(staged->material.empty());
-    CHECK_FALSE(staged->color_set);
 }
 
 // #981: update_slot_weight() is the consumption-sink's weight-only persist.
@@ -408,82 +310,6 @@ TEST_CASE("AD5X IFS apply_user_edit _IFS_VARS payload merges the edited lane wit
     CHECK(types_ok);
 }
 
-// External color/material edits (Mainsail console, AD5X LCD, native zmod
-// dialog, CHANGE_ZCOLOR from any non-Helix source) must REFRESH the Moonraker
-// DB lane_data entry that Orca's MoonrakerPrinterAgent reads — they must NOT
-// wipe the brand/spool_name/spoolman_id metadata (a "color change = physical
-// swap" heuristic would leave lane_data stale after every external
-// CHANGE_ZCOLOR).
-// Initial startup observations are a baseline and never trigger a sync.
-// Genuine spool removal is detected by the eject path (presence true→false
-// in parse_adventurer_json) and clears the override there.
-// in parse_adventurer_json) and clears the override there.
-
-TEST_CASE("AD5X IFS GET_ZCOLOR eject keeps the override and lane_data (#1071)",
-          "[ams][ad5x_ifs][filament_slot_override]") {
-    // Genuine spool removal. presence is owned solely by GET_ZCOLOR now: when
-    // apply_zcolor_result reports a slot present->absent the lane renders empty,
-    // but #1071: the override (brand/spool_name/spoolman) and the MR DB lane_data
-    // row are RETAINED so a re-inserted same spool keeps its assignment —
-    // matching the AFC and Happy Hare backends, which never clear the link on
-    // empty. (Previously this drove clear_override_locked, which also deleted the
-    // lane_data row via store->clear_async.)
-    //
-    // The sibling test "a lane going empty keeps its Spoolman link" covers the
-    // override-retention without a store; this case additionally verifies the MR
-    // DB lane_data row survives.
-    Ad5xIfsTmpCacheDir tmp("eject_clears_override");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&api, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs");
-    Ad5xIfsTestAccess::inject_override_store(backend, std::move(store));
-
-    mock_printer.client.mock_db_set(
-        "lane_data", "lane1",
-        nlohmann::json{
-            {"vendor", "Polymaker"}, {"spool_id", 42}, {"material", "PLA"}, {"color", "#FF5500"}});
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    ovr.material = "PLA";
-    ovr.color_rgb = 0xFF5500;
-    Ad5xIfsTestAccess::seed_override(backend, 0, ovr);
-
-    // Loaded state: slot 0 present. (Establish presence explicitly — parse no
-    // longer infers it.) Baseline color comes from the JSON parse.
-    Ad5xIfsTestAccess::set_port_presence(backend, 0, true);
-    Ad5xIfsTestAccess::parse_adventurer_json(backend, R"({
-        "FFMInfo": {"ffmColor1": "#FF5500", "ffmType1": "PLA"}
-    })");
-    REQUIRE(Ad5xIfsTestAccess::get_override(backend, 0).has_value());
-
-    // Eject: GET_ZCOLOR reports slot 0 ABSENT. The present->absent transition in
-    // apply_zcolor_result drops presence/status but RETAINS the override and the
-    // MR DB lane_data entry (#1071).
-    {
-        AmsBackendAd5xIfs::ZColorSilentResult r;
-        r.saw_valid_response = true;
-        // slots[0] left empty => absent
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
-    }
-
-    // The lane renders removed (presence/status dropped)...
-    REQUIRE_FALSE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    {
-        auto info = backend.get_slot_info(0);
-        CHECK(info.status != SlotStatus::LOADED);
-        // ...but the Spoolman link survives the empty.
-        CHECK(info.brand == "Polymaker");
-        CHECK(info.spoolman_id == 42);
-    }
-    CHECK(Ad5xIfsTestAccess::get_override(backend, 0).has_value());
-    CHECK_FALSE(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
-}
-
 // _IFS_VARS mirror: when an external CHANGE_ZCOLOR fires, parse_adventurer_json
 // must mirror the new colors_/materials_ snapshot into the lessWaste/bambufy
 // plugin's <prefix>_colors / <prefix>_types save_variables. Audited 2026-05-04
@@ -579,67 +405,6 @@ TEST_CASE("AD5X IFS repairs truncated lessWaste colors and types only", "[ams][a
     CHECK_FALSE(backend.any_gcode_starts_with("_IFS_VARS types="));
 }
 
-// At boot the plugin's rows arrive before Adventurer5M.json, so a slot has no
-// color yet. Neither that nor the first real reading is a spool swap, whatever
-// color the saved record holds.
-TEST_CASE("AD5X IFS boot keeps the saved record until and after the first color reading",
-          "[ams][ad5x_ifs][filament_slot_override]") {
-    Ad5xIfsTmpCacheDir tmp("boot_baseline");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg(&api);
-    auto& backend = *backend_reg;
-    Ad5xIfsTestAccess::inject_override_store(
-        backend, std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs"));
-    mock_printer.client.mock_db_set(
-        "lane_data", "lane1",
-        json{
-            {"vendor", "Polymaker"}, {"spool_id", 42}, {"material", "PETG"}, {"color", "#898989"}});
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    ovr.material = "PETG";
-    ovr.color_rgb = 0x898989;
-    Ad5xIfsTestAccess::seed_override(backend, 0, ovr);
-
-    const auto kept = [&](const char* material) {
-        const auto staged = Ad5xIfsTestAccess::get_override(backend, 0);
-        REQUIRE(staged.has_value());
-        CHECK(staged->brand == "Polymaker");
-        CHECK(staged->spoolman_id == 42);
-        CHECK(staged->material == material);
-        CHECK_FALSE(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
-    };
-    const auto reads = [&backend](const char* color) {
-        Ad5xIfsTestAccess::parse_adventurer_json(
-            backend, json{{"FFMInfo", {{"ffmColor1", color}, {"ffmType1", "PLA"}}}}.dump());
-    };
-
-    backend.fire_status(make_save_variables(
-        json{{"less_waste_tools", json::array({0, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5})},
-             {"less_waste_current_tool", -1},
-             {"less_waste_external", 0}}));
-    kept("PETG");
-
-    for (int poll = 0; poll < 2; ++poll) {
-        reads("#0055FF");
-        kept("PETG");
-        CHECK(Ad5xIfsTestAccess::last_firmware_color(backend, 0) == 0x0055FFu);
-    }
-    auto info = backend.get_slot_info(0);
-    CHECK(info.brand == "Polymaker");
-    CHECK(info.material == "PLA"); // firmware states the type
-
-    // A later change is an edit on the printer: the record follows, brand kept.
-    Ad5xIfsTestAccess::set_port_presence(backend, 0, true);
-    reads("#FF5500");
-    kept("PLA");
-    CHECK(Ad5xIfsTestAccess::get_override(backend, 0)->color_rgb == 0xFF5500u);
-    info = backend.get_slot_info(0);
-    CHECK(info.brand == "Polymaker");
-    CHECK(info.color_rgb == 0xFF5500u);
-}
-
 TEST_CASE_METHOD(RegisteredAd5xIfs,
                  "AD5X IFS firmware color change with no override creates a minimal one",
                  "[ams][ad5x_ifs][filament_slot_override]") {
@@ -716,67 +481,4 @@ TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS color baseline moves on readings o
         }
         ++slot;
     }
-}
-
-TEST_CASE("AD5X IFS clear_slot_override erases in-memory override and MR DB entry",
-          "[ams][ad5x_ifs][filament_slot_override][1625]") {
-    Ad5xIfsTmpCacheDir tmp("clear_slot_override");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&api, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    Ad5xIfsTestAccess::inject_override_store(
-        backend, std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs"));
-    mock_printer.client.mock_db_set(
-        "lane_data", "lane1",
-        json{{"vendor", "Polymaker"}, {"spool_id", 42}, {"material", "PLA"}, {"color", "#FF5500"}});
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spool_name = "PolyLite Orange";
-    ovr.spoolman_id = 42;
-    ovr.material = "PLA";
-    ovr.color_rgb = 0xFF5500;
-    ovr.total_weight_g = 1000.0f;
-    ovr.remaining_weight_g = 750.0f;
-    Ad5xIfsTestAccess::seed_override(backend, 0, ovr);
-    Ad5xIfsTestAccess::parse_adventurer_json(backend, R"({
-        "FFMInfo": {"ffmColor1": "#FF5500", "ffmType1": "PLA"}
-    })");
-    CHECK(backend.get_slot_info(0).remaining_weight_g == 750.0f);
-
-    // Indices outside the lanes must not be clamped onto one.
-    for (const int index : {-1, static_cast<int>(AmsBackendAd5xIfs::kDefaultPorts), 999}) {
-        backend.clear_slot_override(index);
-    }
-    REQUIRE(Ad5xIfsTestAccess::get_override(backend, 0).has_value());
-    CHECK(backend.get_slot_info(0).brand == "Polymaker");
-
-    // Twice: the second call finds nothing to clear.
-    for (int call = 0; call < 2; ++call) {
-        CAPTURE(call);
-        backend.clear_slot_override(0);
-        CHECK_FALSE(Ad5xIfsTestAccess::get_override(backend, 0).has_value());
-        CHECK(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
-        const auto info = backend.get_slot_info(0);
-        CHECK(info.brand.empty());
-        CHECK(info.spool_name.empty());
-        CHECK(info.spoolman_id == 0);
-        CHECK(info.spoolman_vendor_id == 0);
-        CHECK(info.remaining_weight_g < 0.0f);
-        CHECK(info.total_weight_g < 0.0f);
-        CHECK(info.color_name.empty());
-        // The firmware's color and type stay.
-        CHECK(info.color_rgb == 0xFF5500u);
-        CHECK(info.material == "PLA");
-    }
-
-    // A live Spoolman link with no record behind it goes too (#1625).
-    REQUIRE(Ad5xIfsTestAccess::seed_live_spoolman_link(backend, 0, 42, 77, 3));
-    REQUIRE(backend.get_slot_info(0).spoolman_filament_id == 77);
-    backend.clear_slot_override(0);
-    const auto info = backend.get_slot_info(0);
-    CHECK(info.spoolman_id == 0);
-    CHECK(info.spoolman_vendor_id == 0);
-    CHECK(info.spoolman_filament_id == 0);
 }

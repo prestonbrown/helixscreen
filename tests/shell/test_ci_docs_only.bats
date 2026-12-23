@@ -34,19 +34,17 @@ docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
 
 # The jobs a docs-only push skips: each needs `changes` and tests its output
 # alongside success(), since a custom `if:` drops the implicit success check.
-@test "every compile and link job is gated on the docs-only verdict" {
+@test "every compile and link job is gated on the docs-only verdict, and Build Status accepts the skip" {
     for job in compile-ubuntu build-macos build-ios build-android link-aux-binaries; do
         body=$(awk -v j="  $job:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
         contains "changes" "$(grep -m1 '^    needs:' <<<"$body")"
         contains "success() && needs.changes.outputs.docs_only != 'true'" "$(grep -m1 '^    if:' <<<"$body")"
     done
-}
-
-@test "Build Status accepts a skipped compile job only on a docs-only push" {
+    # Build Status accepts a skipped compile job only on a docs-only push, and
+    # the suites that always run still have to succeed.
     body=$(awk '$0 == "  build-status:" { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
     contains 'DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}' "$body"
     contains '[ "$DOCS_ONLY" = "true" ] && [ "$1" = "skipped" ]' "$body"
-    # The suites that always run still have to succeed.
     contains '[ "${{ needs.test-shell.result }}" = "success" ]' "$body"
 }
 

@@ -34,7 +34,6 @@
 #include "tool_state.h"
 #include "width_sensor_manager.h"
 
-#include <array>
 #include <memory>
 #include <string_view>
 
@@ -424,23 +423,6 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
     lv_obj_t* root = helix::ui::get_global_tool_offset_cal_panel().get_root();
     REQUIRE(root != nullptr);
     CHECK(helix::nav::is_in_stack(root));
-}
-
-TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: a chip whose screen is a main panel switches to it",
-                 "[printer_manager]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels) {
-        p = lv_obj_create(test_screen());
-    }
-    auto& nav = NavigationManager::instance();
-    nav.set_panels(panels.data());
-    nav.set_active(helix::PanelId::Home);
-    REQUIRE(show() != nullptr);
-
-    click("pm_chip_helix_macros");
-    CHECK(nav.get_active() == helix::PanelId::Advanced);
-    nav.set_active(helix::PanelId::Home);
 }
 
 TEST_CASE_METHOD(CapabilityChipsFixture,

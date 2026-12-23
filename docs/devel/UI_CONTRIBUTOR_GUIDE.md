@@ -567,7 +567,7 @@ it, and with animations off nothing moves at all. Each drop rasterizes itself in
 ARGB8888 buffer it owns (re-rendered only when size, reading, phase or palette changes) and
 draws that as one image, so a frame costs one blit per drop. The pure geometry and the
 rasterizer live in `include/humidity_drop_geometry.h` (no LVGL; tested in
-`tests/unit/test_humidity_drop.cpp`, tag `[humidity_drop]`), the widget in
+`tests/unit/test_environment_sensors.cpp`, tag `[humidity_drop]`), the widget in
 `src/ui/filament/ui_humidity_drop.cpp`.
 
 ### spinner
@@ -764,7 +764,7 @@ rule itself is the pure `lv_xml_grid_fit_columns()`; code that has to size
 something per cell (a gradient buffer) asks `lv_xml_responsive_grid_get_fit(grid)`
 after `lv_obj_update_layout()` instead of repeating it. The rule is tested in
 helix-xml's suite (`tests/cases/test_responsive_grid.c`); where children land
-on this app's display config, in `tests/unit/test_responsive_grid.cpp`.
+on this app's display config, in `tests/unit/test_ui_layout_helpers.cpp`.
 
 Users: `macro_param_modal.xml` (fields; the card widens once there are two),
 `timelapse_videos_overlay.xml` (video cards, 140-230px), `belt_names_modal.xml`

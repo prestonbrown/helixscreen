@@ -1,5 +1,5 @@
 {
-"_comment": "Literal UI strings and whether each can be a translation key. should_skip_text() in scripts/translations/extractor.py and helix::ui::is_translation_key() must both agree with every row (tests/python/test_implied_tags.py, tests/unit/test_translation_key_filter.cpp).",
+"_comment": "Literal UI strings and whether each can be a translation key. should_skip_text() in scripts/translations/extractor.py and helix::ui::is_translation_key() must both agree with every row (tests/python/test_implied_tags.py, tests/unit/test_translation_loader.cpp).",
 "cases": [
   ["", false],
   [" ", false],

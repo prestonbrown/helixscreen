@@ -4,6 +4,7 @@
 #include "../../src/api/moonraker_api_internal.h"
 #include "filament_database.h"
 #include "i_moonraker_api.h"
+#include "moonraker_file_api.h"
 
 #include <string>
 
@@ -121,31 +122,6 @@ TEST_CASE("material and text params refuse every character Klipper acts on",
           "\"say \\\"hi\\\" a\\\\b\"");
 }
 
-TEST_CASE("is_safe_material_param() accepts every material HelixScreen offers",
-          "[moonraker_validation][material]") {
-    // Any name the filament
-    // database offers must survive the validator that persists it, or picking it
-    // in the UI silently writes nothing.
-    for (const auto& mat : *filament::materials()) {
-        INFO("material: " << mat.name);
-        REQUIRE(is_safe_material_param(mat.name) == true);
-    }
-}
-
-TEST_CASE("gcode_param_value() quotes only what Klipper would tokenize",
-          "[moonraker_validation][material]") {
-    SECTION("values without whitespace go out unchanged") {
-        REQUIRE(gcode_param_value("PLA") == "PLA");
-        REQUIRE(gcode_param_value("PLA+") == "PLA+");
-        REQUIRE(gcode_param_value("PA6-CF") == "PA6-CF");
-    }
-
-    SECTION("values with whitespace are quoted so shlex keeps them as one token") {
-        REQUIRE(gcode_param_value("Silk PLA") == "\"Silk PLA\"");
-        REQUIRE(gcode_param_value("Matte PLA") == "\"Matte PLA\"");
-    }
-}
-
 // A power device is a config section name such as `[power -Power-]` (#1241), and it
 // is percent-encoded into a query string, so only control characters are refused.
 TEST_CASE("is_safe_url_param() is looser than is_safe_identifier for power devices",
@@ -178,45 +154,6 @@ TEST_CASE("is_safe_url_param() is looser than is_safe_identifier for power devic
         CHECK(is_safe_url_param(r.value) == r.safe);
     }
     CHECK_FALSE(is_safe_identifier("-Power-"));
-}
-
-TEST_CASE("is_valid_axis() accepts X, Y, Z and E in either case", "[moonraker_validation][axis]") {
-    for (char axis : std::string("XYZExyze")) {
-        CAPTURE(axis);
-        CHECK(is_valid_axis(axis));
-    }
-    for (char axis : std::string("ABW1 \0", 6)) {
-        CAPTURE(axis);
-        CHECK_FALSE(is_valid_axis(axis));
-    }
-}
-
-TEST_CASE("reject_invalid_path() and reject_invalid_identifier() report through the callback",
-          "[moonraker_validation][reject]") {
-    int errors = 0;
-    MoonrakerError captured;
-    MoonrakerAPI::ErrorCallback on_error = [&](const MoonrakerError& err) {
-        ++errors;
-        captured = err;
-    };
-
-    CHECK_FALSE(reject_invalid_path("models/file.gcode", "file_op", on_error));
-    CHECK_FALSE(reject_invalid_identifier("heater_bed", "set_temp", on_error));
-    CHECK(errors == 0);
-
-    CHECK(reject_invalid_path("../secret", "file_op", on_error, true));
-    CHECK(errors == 1);
-    CHECK(captured.type == MoonrakerErrorType::VALIDATION_ERROR);
-    CHECK(captured.method == "file_op");
-    CHECK(reject_invalid_identifier("heater;G28", "set_temp", on_error, true));
-    CHECK(errors == 2);
-    CHECK(captured.type == MoonrakerErrorType::VALIDATION_ERROR);
-    CHECK(captured.method == "set_temp");
-
-    CHECK(reject_invalid_path("../bad", "test", nullptr, true));
-    CHECK_FALSE(reject_invalid_path("good/path", "test", nullptr));
-    CHECK(reject_invalid_identifier("bad;id", "test", nullptr, true));
-    CHECK_FALSE(reject_invalid_identifier("good_id", "test", nullptr));
 }
 
 TEST_CASE("reject_invalid_file_root() accepts hidden Moonraker roots",
@@ -302,5 +239,27 @@ TEST_CASE("the safety limit checks take their bounds and refuse past them",
         CHECK(r.check(r.max, limits));
         CHECK_FALSE(r.check(r.below, limits));
         CHECK_FALSE(r.check(r.above, limits));
+    }
+}
+
+// FlashForge's Moonraker fork returns get_directory names as paths from the gcodes
+// root where stock Moonraker returns the leaf. Navigation appends the name to the
+// current path, so an uncut one doubles a segment and the Print Files panel wedges.
+TEST_CASE("[moonraker_path_leaf] a directory entry name is cut to its last component",
+          "[files][path][regression]") {
+    const struct {
+        const char* input;
+        const char* leaf;
+    } rows[] = {
+        {"Gridfinity", "Gridfinity"},
+        {"benchy.gcode", "benchy.gcode"},
+        {"Feinkost/Gridfinity", "Gridfinity"}, // the value from the field report
+        {"a/b/c", "c"},
+        {"Feinkost/Gridfinity/", "Gridfinity"},
+        {"", ""},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.input);
+        CHECK(moonraker_path_leaf(r.input) == r.leaf);
     }
 }

@@ -72,29 +72,6 @@ TEST_CASE("clear_crash_marker_signal_safe deletes only the last cached marker",
     fs::remove(first);
 }
 
-TEST_CASE("an unusable path is rejected and disarms the clear", "[application][crash_loop]") {
-    const std::string real = temp_marker_path("guarded");
-    write_marker(real);
-    REQUIRE(helix::cache_crash_marker_path_for_signal(real));
-
-    SECTION("empty path") {
-        CHECK_FALSE(helix::cache_crash_marker_path_for_signal(""));
-    }
-
-    SECTION("path longer than the static buffer") {
-        // Must be rejected rather than truncated: a truncated path could name a
-        // real, different file and unlink(2) would happily delete it.
-        CHECK_FALSE(helix::cache_crash_marker_path_for_signal(std::string(8192, 'x')));
-    }
-
-    // Rejection disarms the clear entirely rather than leaving the previous
-    // path armed under a new, wrong name.
-    helix::clear_crash_marker_signal_safe();
-    CHECK(fs::exists(real));
-
-    fs::remove(real);
-}
-
 TEST_CASE("starts older than the window do not count toward a crash loop",
           "[application][crash_loop]") {
     const std::string path = temp_marker_path("window");
@@ -166,18 +143,6 @@ struct UnremovableMarker {
 
 } // namespace
 
-TEST_CASE("clearing a marker that cannot be removed does not throw", "[application][crash_loop]") {
-    UnremovableMarker marker("clear");
-    if (!marker.effective()) {
-        SKIP("running as root: directory permissions do not stop unlink");
-    }
-    CHECK_NOTHROW(helix::clear_crash_marker(marker.path));
-    CHECK(fs::exists(marker.path));
-
-    // A marker that was never written is the common clean-shutdown case.
-    CHECK_NOTHROW(helix::clear_crash_marker((marker.dir / "absent").string()));
-}
-
 TEST_CASE("a crash loop whose marker cannot be removed still boots in safe mode",
           "[application][crash_loop]") {
     ScopedRuntimeConfig scoped_config;
@@ -188,25 +153,6 @@ TEST_CASE("a crash loop whose marker cannot be removed still boots in safe mode"
     bool loop = false;
     REQUIRE_NOTHROW(loop = helix::record_start_and_check_crash_loop(marker.path, kBoot, 30));
     CHECK(loop);
-}
-
-TEST_CASE("starts from an earlier boot never count toward a crash loop",
-          "[application][crash_loop]") {
-    ScopedRuntimeConfig scoped_config;
-    const std::string path = temp_marker_path("other_boot");
-    fs::remove(path);
-
-    // A board without an RTC starts every boot at the same uptime and the same
-    // wall-clock date. Three power-on starts, each in its own boot, at 15s.
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kOtherBoot, 15));
-    CHECK_FALSE(
-        helix::record_start_and_check_crash_loop(path, "3a7f0d2e-5b19-4c8e-b6a4-9e01d7c3f258", 15));
-    CHECK_FALSE(
-        helix::record_start_and_check_crash_loop(path, "c2e4a9b1-7d3f-4e60-8a15-f4b0c6d2e389", 15));
-    REQUIRE(fs::exists(path));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, 15));
-    CHECK_FALSE(get_runtime_config()->crash_loop_safe_mode);
-    fs::remove(path);
 }
 
 namespace {

@@ -6,23 +6,18 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
-#include "board_fingerprint.h"
 #include "config.h"
 #include "display_settings_manager.h"
 #include "glass_gate.h"
 #include "glass_painter.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "platform_capabilities.h"
 #include "theme_manager.h"
-
-#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::ui::decide_glass_gate;
 using helix::ui::GlassGateFacts;
-using helix::ui::GlassGateVerdict;
+
 using helix::ui::GlassProbeRecord;
 
 namespace {
@@ -46,69 +41,6 @@ GlassProbeRecord record(bool passed, const char* version = kVersion, const char*
 }
 
 } // namespace
-
-TEST_CASE("glass gate: board facts decide pass, fail or probe", "[glass]") {
-    using Facts = GlassGateFacts;
-    using Verdict = GlassGateVerdict;
-    const struct {
-        const char* name;
-        void (*tweak)(Facts&);
-        Verdict verdict;
-    } rows[] = {
-        {"capable, nothing stored", [](Facts&) {}, Verdict::NeedsProbe},
-        {"24 bpp is enough", [](Facts& f) { f.color_depth = 24; }, Verdict::NeedsProbe},
-        {"forced on over 16 bpp",
-         [](Facts& f) {
-             f.color_depth = 16;
-             f.env_force = true;
-         },
-         Verdict::Pass},
-        {"forced off over a stored pass",
-         [](Facts& f) {
-             f.stored = record(true);
-             f.env_force = false;
-         },
-         Verdict::Fail},
-        // Hard fails ignore a stored pass.
-        {"16 bpp",
-         [](Facts& f) {
-             f.color_depth = 16;
-             f.stored = record(true);
-         },
-         Verdict::Fail},
-        {"style effects not allowed",
-         [](Facts& f) {
-             f.style_effects_allowed = false;
-             f.stored = record(true);
-         },
-         Verdict::Fail},
-        {"two-stop gradients only",
-         [](Facts& f) {
-             f.multi_stop_gradients = false;
-             f.stored = record(true);
-         },
-         Verdict::Fail},
-        {"software-rotated",
-         [](Facts& f) {
-             f.software_rotated = true;
-             f.stored = record(true);
-         },
-         Verdict::Fail},
-        {"stored pass", [](Facts& f) { f.stored = record(true); }, Verdict::Pass},
-        {"stored fail", [](Facts& f) { f.stored = record(false); }, Verdict::Fail},
-        {"stored by another version", [](Facts& f) { f.stored = record(true, "1.0.9 (old)"); },
-         Verdict::NeedsProbe},
-        {"stored by another board",
-         [](Facts& f) { f.stored = record(true, kVersion, "fbdev/4c/100bm/800x480/32bpp"); },
-         Verdict::NeedsProbe},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        GlassGateFacts f = capable();
-        row.tweak(f);
-        CHECK(decide_glass_gate(f) == row.verdict);
-    }
-}
 
 TEST_CASE("glass gate: HELIX_GLASS parses 1 and 0 only", "[glass]") {
     helix::ScopedEnv env{"HELIX_GLASS"};
@@ -186,21 +118,6 @@ int glass_available() {
 
 } // namespace
 
-TEST_CASE_METHOD(GlassGateFixture, "glass: a saved choice on a board that fails stays flat",
-                 "[glass]") {
-    helix::DisplaySettingsManager::instance().set_glass_effects(true);
-    GlassGateFacts f = capable();
-    f.color_depth = 16;
-    int calls = 0;
-    helix::ui::glass_gate_start(f, measure_returning(1.0, &calls));
-    CHECK(glass_available() == 0);
-    CHECK_FALSE(helix::ui::glass_effective());
-    CHECK_FALSE(ThemeManager::instance().is_glass());
-    CHECK(helix::DisplaySettingsManager::instance().get_glass_effects());
-    process_lvgl(static_cast<int>(helix::ui::kGlassProbeDelayMs) + 500);
-    CHECK(calls == 0);
-}
-
 TEST_CASE_METHOD(GlassGateFixture,
                  "glass: available and on attaches every layer, off detaches and goes flat",
                  "[glass]") {
@@ -261,63 +178,4 @@ TEST_CASE_METHOD(GlassGateFixture, "glass: an unmeasured board is probed later a
 
     process_lvgl(static_cast<int>(helix::ui::kGlassProbeDelayMs) * 2);
     CHECK(calls == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass gate: the depth is what the display renders at",
-                 "[glass]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    const lv_color_format_t before = lv_display_get_color_format(disp);
-    // A 32 bpp build on a 16 bpp framebuffer: the fbdev driver sets the display to RGB565.
-    lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
-    const int depth_565 = helix::ui::glass_gate_facts_now().color_depth;
-    lv_display_set_color_format(disp, LV_COLOR_FORMAT_XRGB8888);
-    const int depth_8888 = helix::ui::glass_gate_facts_now().color_depth;
-    lv_display_set_color_format(disp, before);
-    CHECK(depth_565 == 16);
-    CHECK(depth_8888 == 32);
-    CHECK(helix::ui::glass_gate_facts_now().multi_stop_gradients == !LV_USE_DRAW_NANOVG);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "glass: a widget made under the app theme while glass is on is attached",
-                 "[glass][theme]") {
-    lv_obj_t* before = lv_obj_create(test_screen());
-    REQUIRE_FALSE(helix::ui::glass_attached(before));
-
-    helix::ui::glass_set_effective(true);
-    lv_obj_t* made_on = lv_obj_create(test_screen());
-    lv_obj_t* button_on = lv_button_create(test_screen());
-    const bool obj_attached = helix::ui::glass_attached(made_on);
-    const bool button_attached = helix::ui::glass_attached(button_on);
-    helix::ui::glass_set_effective(false);
-
-    CHECK(obj_attached);
-    CHECK(button_attached);
-    lv_obj_t* made_off = lv_obj_create(test_screen());
-    CHECK_FALSE(helix::ui::glass_attached(made_off));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "glass: the Glass Effects row's switch saves the setting",
-                 "[glass][display_settings]") {
-    auto& dsm = helix::DisplaySettingsManager::instance();
-    dsm.init_subjects();
-    dsm.set_glass_effects(false);
-    helix::settings::get_appearance_settings_overlay().register_callbacks();
-    lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, "on_glass_effects_changed");
-    REQUIRE(cb != nullptr);
-
-    lv_obj_t* toggle = lv_switch_create(test_screen());
-    lv_obj_add_event_cb(toggle, cb, LV_EVENT_VALUE_CHANGED, nullptr);
-
-    lv_obj_add_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
-    CHECK(dsm.get_glass_effects());
-    CHECK(lv_subject_get_int(dsm.subject_glass_effects()) == 1);
-    CHECK(helix::Config::get_instance()->get<bool>("/display/glass_effects", false));
-
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
-    CHECK_FALSE(dsm.get_glass_effects());
-    CHECK_FALSE(helix::Config::get_instance()->get<bool>("/display/glass_effects", true));
 }

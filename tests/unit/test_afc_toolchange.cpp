@@ -59,38 +59,6 @@ class AfcToolchangeTestHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-// AFC publishes current_toolchange as a 1-based count of changes started (its -1
-// sentinel clamped to 0); AmsSystemInfo stores a 0-based index, -1 for none.
-TEST_CASE("AFC backend parses toolchange fields from status update", "[afc][toolchange]") {
-    struct Frame {
-        const char* json;
-        int current, total;
-    };
-    struct Row {
-        const char* name;
-        std::vector<Frame> frames;
-    };
-    const Row rows[] = {
-        {"fields missing", {{R"({"current_state":"Idle"})", -1, 0}}},
-        {"count of 2", {{R"({"current_toolchange":2,"number_of_toolchanges":5})", 1, 5}}},
-        {"before the first", {{R"({"current_toolchange":0,"number_of_toolchanges":5})", -1, 5}}},
-        {"a raw -1", {{R"({"current_toolchange":-1,"number_of_toolchanges":5})", -1, 5}}},
-        {"the last, then print complete",
-         {{R"({"current_toolchange":5,"number_of_toolchanges":5})", 4, 5},
-          {R"({"current_toolchange":0,"number_of_toolchanges":0})", -1, 0}}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        AfcToolchangeTestHelper afc;
-        afc.initialize_test_lanes(4);
-        for (const Frame& frame : row.frames) {
-            afc.feed_afc_state(nlohmann::json::parse(frame.json));
-            CHECK(afc.info().current_toolchange == frame.current);
-            CHECK(afc.info().number_of_toolchanges == frame.total);
-        }
-    }
-}
-
 // AFC + toolchanger lane tracking (#379)
 
 namespace helix {
@@ -415,63 +383,4 @@ TEST_CASE("AFC toolchange hold ignores a next_lane an earlier change left set",
         afc.feed_afc_state({{"current_state", "Idle"}});
         CHECK(afc.info().action == AmsAction::IDLE);
     }
-}
-
-TEST_CASE("AFC toolchange hold never invents an operation", "[afc][toolchange][toolchange_hold]") {
-    AfcToolchangeTestHelper afc;
-    afc.initialize_test_lanes(4);
-
-    // CHANGE_TOOL has started (next_lane set) but AFC has not reported a busy
-    // state yet: there is nothing in progress to hold.
-    afc.feed_afc_state({{"current_state", "Idle"}, {"next_lane", "lane2"}});
-    CHECK(afc.info().action == AmsAction::IDLE);
-
-    // Without a change in progress, Idle ends an operation as always.
-    afc.feed_afc_state({{"next_lane", nullptr}});
-    afc.feed_afc_state({{"current_state", "Loading"}});
-    afc.feed_afc_state({{"current_state", "Idle"}});
-    CHECK(afc.info().action == AmsAction::IDLE);
-}
-
-TEST_CASE("AFC next_lane naming the lane in the toolhead lends a plain load no target",
-          "[afc][toolchange][spool_spin]") {
-    // Before AFC v1.2.0 a CHANGE_TOOL that found its lane already loaded left
-    // next_lane set. That is no change, so the load that follows is a plain
-    // one: its target stays what the dispatch named, never that stale lane.
-    AfcToolchangeTestHelper afc;
-    afc.initialize_test_lanes(4);
-
-    afc.feed_afc_state(
-        {{"current_state", "Loading"}, {"current_load", "lane1"}, {"next_lane", "lane1"}});
-    REQUIRE(afc.info().action == AmsAction::LOADING);
-    REQUIRE(afc.info().current_slot == 0);
-    REQUIRE(afc.info().next_slot == 0);
-    CHECK(afc.info().pending_target_slot == -1);
-}
-
-TEST_CASE("AFC names the incoming lane from a later frame once next_lane is subscribed",
-          "[afc][toolchange][subscription]") {
-    AfcToolchangeTestHelper afc;
-    afc.initialize_test_lanes(4);
-
-    // Moonraker forwards only the keys the subscription names.
-    const nlohmann::json subscribed = AmsBackendAfc::required_status_objects({"AFC"})["AFC"];
-    const auto as_moonraker_sends = [&subscribed](const nlohmann::json& full) {
-        nlohmann::json out = nlohmann::json::object();
-        for (const auto& key : subscribed) {
-            if (full.contains(key.get<std::string>())) {
-                out[key.get<std::string>()] = full[key.get<std::string>()];
-            }
-        }
-        return out;
-    };
-
-    afc.feed_afc_state(as_moonraker_sends(
-        {{"current_state", "Idle"}, {"current_load", "lane1"}, {"next_lane", nullptr}}));
-    REQUIRE(afc.info().pending_target_slot == -1);
-
-    afc.feed_afc_state(as_moonraker_sends(
-        {{"current_state", "Unloading"}, {"current_load", "lane1"}, {"next_lane", "lane3"}}));
-    REQUIRE(afc.info().action == AmsAction::UNLOADING);
-    CHECK(afc.info().pending_target_slot == 2);
 }

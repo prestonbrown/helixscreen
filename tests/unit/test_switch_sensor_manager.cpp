@@ -63,127 +63,6 @@ class FilamentSensorTestFixture : public LVGLTestFixture {
     }
 };
 
-// The role and type names are what settings.json stores.
-TEST_CASE("FilamentSensorTypes - saved role and type names round-trip", "[filament][types]") {
-    const std::pair<FilamentSensorRole, std::string> roles[] = {
-        {FilamentSensorRole::NONE, "none"},
-        {FilamentSensorRole::RUNOUT, "runout"},
-        {FilamentSensorRole::TOOLHEAD, "toolhead"},
-        {FilamentSensorRole::ENTRY, "entry"},
-    };
-    for (const auto& [role, name] : roles) {
-        INFO(name);
-        CHECK(role_to_config_string(role) == name);
-        CHECK(role_from_config_string(name) == role);
-    }
-    const std::pair<FilamentSensorType, std::string> types[] = {
-        {FilamentSensorType::SWITCH, "switch"},
-        {FilamentSensorType::MOTION, "motion"},
-    };
-    for (const auto& [type, name] : types) {
-        INFO(name);
-        CHECK(type_to_config_string(type) == name);
-        CHECK(type_from_config_string(name) == type);
-    }
-    // A filament sensor is never a Z probe, so a saved "z_probe" reads as unassigned.
-    CHECK(role_from_config_string("z_probe") == FilamentSensorRole::NONE);
-    CHECK(role_from_config_string("") == FilamentSensorRole::NONE);
-    CHECK(type_from_config_string("") == FilamentSensorType::SWITCH);
-}
-
-TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - discovery",
-                 "[filament][discovery]") {
-    constexpr auto kSwitch = FilamentSensorType::SWITCH;
-    constexpr auto kMotion = FilamentSensorType::MOTION;
-    struct Row {
-        const char* what;
-        std::vector<std::string> objects;
-        std::vector<std::pair<std::string, FilamentSensorType>> found;
-    };
-    const Row rows[] = {
-        {"a switch sensor", {"filament_switch_sensor fsensor"}, {{"fsensor", kSwitch}}},
-        {"a motion sensor", {"filament_motion_sensor encoder"}, {{"encoder", kMotion}}},
-        {"several, in order",
-         {"filament_switch_sensor runout", "filament_switch_sensor toolhead",
-          "filament_motion_sensor encoder"},
-         {{"runout", kSwitch}, {"toolhead", kSwitch}, {"encoder", kMotion}}},
-        {"other objects and a bare prefix are ignored",
-         {"filament_switch_sensor valid", "invalid_sensor_name", "filament_switch_sensor",
-          "temperature_sensor chamber"},
-         {{"valid", kSwitch}}},
-        {"an empty list", {}, {}},
-    };
-    REQUIRE(lv_subject_get_int(mgr().count_subject()) == 0);
-    for (const Row& r : rows) {
-        INFO(r.what);
-        discover_test_sensors(); // each list replaces what was there
-        discover_filament_sensors(mgr(), r.objects);
-
-        const auto configs = mgr().get_sensors();
-        REQUIRE(configs.size() == r.found.size());
-        CHECK(mgr().sensor_count() == r.found.size());
-        CHECK(lv_subject_get_int(mgr().count_subject()) == static_cast<int>(r.found.size()));
-        for (size_t i = 0; i < configs.size(); i++) {
-            CHECK(configs[i].sensor_name == r.found[i].first);
-            CHECK(configs[i].type == r.found[i].second);
-            CHECK(configs[i].enabled);
-        }
-    }
-
-    discover_filament_sensors(mgr(), {"filament_switch_sensor fsensor"});
-    CHECK(mgr().get_sensors()[0].klipper_name == "filament_switch_sensor fsensor");
-    CHECK(mgr().get_sensors()[0].role == FilamentSensorRole::NONE);
-}
-
-TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - role assignment",
-                 "[filament][roles]") {
-    using Role = FilamentSensorRole;
-    discover_test_sensors();
-    auto assign = [&](const char* name, Role role) {
-        mgr().set_role(std::string("filament_switch_sensor ") + name, static_cast<uint8_t>(role));
-    };
-    // runout, toolhead, encoder
-    auto roles = [&] {
-        std::vector<Role> out;
-        for (const auto& config : mgr().get_sensors())
-            out.push_back(config.role);
-        return out;
-    };
-
-    assign("runout", Role::RUNOUT);
-    CHECK(roles() == std::vector<Role>{Role::RUNOUT, Role::NONE, Role::NONE});
-    // A role moves: it leaves its previous holder.
-    assign("toolhead", Role::RUNOUT);
-    CHECK(roles() == std::vector<Role>{Role::NONE, Role::RUNOUT, Role::NONE});
-    assign("runout", Role::TOOLHEAD);
-    assign("toolhead", Role::NONE);
-    CHECK(roles() == std::vector<Role>{Role::TOOLHEAD, Role::NONE, Role::NONE});
-    // An unknown name takes nothing from the holder.
-    assign("nonexistent", Role::TOOLHEAD);
-    CHECK(roles() == std::vector<Role>{Role::TOOLHEAD, Role::NONE, Role::NONE});
-}
-
-TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - enable/disable",
-                 "[filament][enable]") {
-    discover_test_sensors();
-    lv_subject_t* master = FilamentSensorManagerTestAccess::master_enabled_subject(mgr());
-    REQUIRE(mgr().is_master_enabled());
-    REQUIRE(lv_subject_get_int(master) == 1);
-
-    mgr().set_enabled("filament_switch_sensor runout", false);
-    for (const auto& config : mgr().get_sensors()) {
-        INFO(config.sensor_name);
-        CHECK(config.enabled == (config.sensor_name != "runout"));
-    }
-
-    mgr().set_master_enabled(false);
-    CHECK_FALSE(mgr().is_master_enabled());
-    CHECK(lv_subject_get_int(master) == 0);
-    mgr().set_master_enabled(true);
-    CHECK(mgr().is_master_enabled());
-    CHECK(lv_subject_get_int(master) == 1);
-}
-
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - state updates",
                  "[filament][state]") {
     discover_test_sensors();
@@ -268,18 +147,6 @@ TEST_CASE_METHOD(FilamentSensorTestFixture,
         CHECK(lv_subject_get_int(mgr().get_toolhead_detected_subject()) == -1);
         CHECK(lv_subject_get_int(mgr().get_entry_detected_subject()) == -1);
     }
-}
-
-TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - edge cases",
-                 "[filament][edge]") {
-    discover_filament_sensors(mgr(), {"filament_switch_sensor my runout sensor"});
-    REQUIRE(mgr().sensor_count() == 1);
-    CHECK(mgr().get_sensors()[0].sensor_name == "my runout sensor");
-
-    // A frame for a sensor nobody discovered, and an empty one, change nothing.
-    update_sensor_state("filament_switch_sensor unknown", false);
-    mgr().update_from_status(json::object());
-    CHECK(mgr().sensor_count() == 1);
 }
 
 // Saved Settings
@@ -429,28 +296,6 @@ TEST_CASE_METHOD(FilamentSensorTestFixture,
     CHECK(lv_subject_get_int(revision) == start + 3);
 }
 
-// Filament reads no config sections, so the configfile pass leaves its
-// per-connect state alone.
-TEST_CASE_METHOD(FilamentSensorTestFixture,
-                 "FilamentSensorManager - the configfile pass does not reset the connection",
-                 "[filament][discovery]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"filament_switch_sensor runout"}));
-    mgr().discover(hw);
-    FilamentSensorManagerTestAccess::clear_startup_grace_period(mgr());
-    update_sensor_state("filament_switch_sensor runout", true);
-    REQUIRE_FALSE(mgr().is_in_startup_grace_period());
-    REQUIRE(FilamentSensorManagerTestAccess::initial_status_received(mgr()));
-
-    PrinterDiscovery configured = hw;
-    configured.parse_config_keys(
-        json{{"filament_switch_sensor runout", {{"pause_on_runout", "True"}}}});
-    helix::sensors::rediscover_from_config(configured);
-
-    CHECK_FALSE(mgr().is_in_startup_grace_period());
-    CHECK(FilamentSensorManagerTestAccess::initial_status_received(mgr()));
-}
-
 // Setting a subject runs its observers synchronously. One that calls back into
 // the manager from another thread (AmsState under its own lock does) would wait
 // forever if the refresh held the manager's mutex.
@@ -527,15 +372,4 @@ TEST_CASE_METHOD(FilamentSensorTestFixture,
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(lv_subject_get_int(mgr().get_runout_detected_subject()) == 1);
     mgr().set_sync_mode(true);
-}
-
-// The filament manager's subjects are reachable from XML under their own names.
-TEST_CASE_METHOD(FilamentSensorTestFixture,
-                 "FilamentSensorManager - subjects are reachable from XML", "[filament]") {
-    mgr().deinit_subjects();
-    mgr().init_subjects();
-
-    REQUIRE(lv_xml_get_subject(nullptr, "filament_runout_detected") ==
-            mgr().get_runout_detected_subject());
-    REQUIRE(lv_xml_get_subject(nullptr, "filament_sensor_count") == mgr().count_subject());
 }

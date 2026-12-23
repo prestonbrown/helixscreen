@@ -29,41 +29,7 @@ std::string edited(const std::string& in, const char* material, int microns) {
     return *r.text;
 }
 
-std::string refusal(const std::string& in, const char* material = "PETG") {
-    auto r = mz::edit_config_text(in, kSection, material, 80);
-    CHECK_FALSE(r.text.has_value());
-    CHECK_FALSE(r.error.empty());
-    return r.error;
-}
-
 } // namespace
-
-TEST_CASE("material zoffset config edit: replacing an existing line", "[material_zoffset]") {
-    const std::string in = "[gcode_macro START_PRINT]\n"
-                           "gcode:\n"
-                           "  SET_GCODE_OFFSET Z={OFFSET}\n"
-                           "\n"
-                           "[gcode_macro _START_PRINT_VARS]\n"
-                           "# copy this to overrides.cfg\n"
-                           "variable_offset_PLA: 0\n"
-                           "variable_offset_PETG: 0.02   # tuned on the satin sheet\n"
-                           "variable_offset_DEFAULT: 0\n"
-                           "variable_heat_soak: 0 # minutes\n"
-                           "gcode:\n";
-    CHECK(edited(in, "PETG", 80) == "[gcode_macro START_PRINT]\n"
-                                    "gcode:\n"
-                                    "  SET_GCODE_OFFSET Z={OFFSET}\n"
-                                    "\n"
-                                    "[gcode_macro _START_PRINT_VARS]\n"
-                                    "# copy this to overrides.cfg\n"
-                                    "variable_offset_PLA: 0\n"
-                                    "variable_offset_PETG: 0.080   # tuned on the satin sheet\n"
-                                    "variable_offset_DEFAULT: 0\n"
-                                    "variable_heat_soak: 0 # minutes\n"
-                                    "gcode:\n");
-    // DEFAULT is the empty material; a negative value keeps its sign.
-    CHECK(edited(in, "", -25).find("variable_offset_DEFAULT: -0.025\n") != std::string::npos);
-}
 
 TEST_CASE("material zoffset config edit: case and spelling", "[material_zoffset]") {
     // Klipper lower-cases section and option names, so any case is the same line.
@@ -118,6 +84,52 @@ TEST_CASE("material zoffset config edit: inserting a missing line", "[material_z
     }
 }
 
+TEST_CASE("material zoffset config edit: line endings survive", "[material_zoffset]") {
+    CHECK(edited("[gcode_macro _START_PRINT_VARS]\r\nvariable_offset_PLA: 0\r\ngcode:\r\n", "PLA",
+                 50) == "[gcode_macro _START_PRINT_VARS]\r\nvariable_offset_PLA: 0.050\r\n"
+                        "gcode:\r\n");
+    CHECK(edited("[gcode_macro _START_PRINT_VARS]\r\nvariable_x: 1\r\n", "PLA", 50) ==
+          "[gcode_macro _START_PRINT_VARS]\r\nvariable_x: 1\r\nvariable_offset_PLA: 0.050\r\n");
+    // No final newline: the edited last line keeps none, an appended one gets one before it.
+    CHECK(edited("[gcode_macro _START_PRINT_VARS]\nvariable_offset_PLA: 0", "PLA", 50) ==
+          "[gcode_macro _START_PRINT_VARS]\nvariable_offset_PLA: 0.050");
+    CHECK(edited("[gcode_macro _START_PRINT_VARS]\nvariable_x: 1", "PLA", 50) ==
+          "[gcode_macro _START_PRINT_VARS]\nvariable_x: 1\nvariable_offset_PLA: 0.050");
+}
+
+TEST_CASE("material zoffset config edit: finding the file through includes", "[material_zoffset]") {
+    CHECK(mz::include_targets("[include mainsail.cfg]\n"
+                              "#[include old.cfg]\n"
+                              "  [include indented.cfg]\n"
+                              "[include macros/*.cfg]  # all of them\n"
+                              "[printer]\n") ==
+          std::vector<std::string>{"mainsail.cfg", "macros/*.cfg"});
+    CHECK(mz::include_matches("macros/*.cfg", "macros/start.cfg"));
+    CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/sub/start.cfg"));
+    CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/start.cfg.bak"));
+    CHECK(mz::include_matches("overrides.cfg", "overrides.cfg"));
+    CHECK(mz::include_matches("k?.cfg", "k2.cfg"));
+    CHECK_FALSE(mz::include_matches("k?.cfg", "k22.cfg"));
+    // Klipper globs with Python's fnmatch: [...] is a class, [!...] its complement.
+    CHECK(mz::include_matches("k[12].cfg", "k1.cfg"));
+    CHECK_FALSE(mz::include_matches("k[12].cfg", "k3.cfg"));
+    CHECK(mz::include_matches("k[0-9].cfg", "k7.cfg"));
+    CHECK_FALSE(mz::include_matches("k[!0-9].cfg", "k7.cfg"));
+    CHECK(mz::include_matches("timelapse.cf[g]", "timelapse.cfg"));
+    CHECK_FALSE(mz::include_matches("k[12.cfg", "k1.cfg")); // an unclosed class matches nothing
+}
+
+namespace {
+
+std::string refusal(const std::string& in, const char* material = "PETG") {
+    auto r = mz::edit_config_text(in, kSection, material, 80);
+    CHECK_FALSE(r.text.has_value());
+    CHECK_FALSE(r.error.empty());
+    return r.error;
+}
+
+} // namespace
+
 TEST_CASE("material zoffset config edit: other sections are not touched", "[material_zoffset]") {
     const std::string in = "[gcode_macro _START_PRINT_VARS_OLD]\n"
                            "variable_offset_PETG: 0.5\n"
@@ -168,39 +180,4 @@ TEST_CASE("material zoffset config edit: refusals", "[material_zoffset]") {
         refusal(in, "PROBE");
         refusal(in, "probe");
     }
-}
-
-TEST_CASE("material zoffset config edit: line endings survive", "[material_zoffset]") {
-    CHECK(edited("[gcode_macro _START_PRINT_VARS]\r\nvariable_offset_PLA: 0\r\ngcode:\r\n", "PLA",
-                 50) == "[gcode_macro _START_PRINT_VARS]\r\nvariable_offset_PLA: 0.050\r\n"
-                        "gcode:\r\n");
-    CHECK(edited("[gcode_macro _START_PRINT_VARS]\r\nvariable_x: 1\r\n", "PLA", 50) ==
-          "[gcode_macro _START_PRINT_VARS]\r\nvariable_x: 1\r\nvariable_offset_PLA: 0.050\r\n");
-    // No final newline: the edited last line keeps none, an appended one gets one before it.
-    CHECK(edited("[gcode_macro _START_PRINT_VARS]\nvariable_offset_PLA: 0", "PLA", 50) ==
-          "[gcode_macro _START_PRINT_VARS]\nvariable_offset_PLA: 0.050");
-    CHECK(edited("[gcode_macro _START_PRINT_VARS]\nvariable_x: 1", "PLA", 50) ==
-          "[gcode_macro _START_PRINT_VARS]\nvariable_x: 1\nvariable_offset_PLA: 0.050");
-}
-
-TEST_CASE("material zoffset config edit: finding the file through includes", "[material_zoffset]") {
-    CHECK(mz::include_targets("[include mainsail.cfg]\n"
-                              "#[include old.cfg]\n"
-                              "  [include indented.cfg]\n"
-                              "[include macros/*.cfg]  # all of them\n"
-                              "[printer]\n") ==
-          std::vector<std::string>{"mainsail.cfg", "macros/*.cfg"});
-    CHECK(mz::include_matches("macros/*.cfg", "macros/start.cfg"));
-    CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/sub/start.cfg"));
-    CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/start.cfg.bak"));
-    CHECK(mz::include_matches("overrides.cfg", "overrides.cfg"));
-    CHECK(mz::include_matches("k?.cfg", "k2.cfg"));
-    CHECK_FALSE(mz::include_matches("k?.cfg", "k22.cfg"));
-    // Klipper globs with Python's fnmatch: [...] is a class, [!...] its complement.
-    CHECK(mz::include_matches("k[12].cfg", "k1.cfg"));
-    CHECK_FALSE(mz::include_matches("k[12].cfg", "k3.cfg"));
-    CHECK(mz::include_matches("k[0-9].cfg", "k7.cfg"));
-    CHECK_FALSE(mz::include_matches("k[!0-9].cfg", "k7.cfg"));
-    CHECK(mz::include_matches("timelapse.cf[g]", "timelapse.cfg"));
-    CHECK_FALSE(mz::include_matches("k[12.cfg", "k1.cfg")); // an unclosed class matches nothing
 }

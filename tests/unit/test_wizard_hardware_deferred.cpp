@@ -1,28 +1,22 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// #1160: the setup wizard can finish while Klipper is in `error`, so that state
-// is not a dead end. But discovery never runs in that state, so every hardware
-// picker is empty and the user selects nothing. Committing that emptiness as
-// the printer's expected-hardware snapshot would make the first boot where
-// Klipper DOES come up report every fan, filament sensor and LED as newly
-// appeared.
-//
-// The snapshot is deferred instead: a per-printer marker records the debt, the
-// first successful discovery accepts what is there as expected, and the user is
-// offered the hardware steps their broken printer made them skip.
-//
-// The LVGL-side glue (ui_wizard_complete, the modal, the targeted session) is
-// covered by the wizard UI tests; what is exercised here is the decision itself,
-// the per-printer storage, and the discovery-side snapshot write.
+#include "ui_wizard_fan_select.h"
+#include "ui_wizard_helpers.h"
+#include "ui_wizard_led_select.h"
 
 #include "../helix_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/printer_state_test_access.h"
+#include "app_globals.h"
 #include "config.h"
 #include "hardware_inventory.h"
 #include "hardware_validator.h"
+#include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "wizard_step.h"
 #include "wizard_step_logic.h"
 
@@ -31,6 +25,7 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using json = nlohmann::json;
 using helix::wizard::StepId;
@@ -243,3 +238,102 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
 }
 
 } // namespace
+
+// #1160: the setup wizard can finish while Klipper is in `error`, so that state
+// is not a dead end. But discovery never runs in that state, so every hardware
+// picker is empty and the user selects nothing. Committing that emptiness as
+// the printer's expected-hardware snapshot would make the first boot where
+// Klipper DOES come up report every fan, filament sensor and LED as newly
+// appeared.
+//
+// The snapshot is deferred instead: a per-printer marker records the debt, the
+// first successful discovery accepts what is there as expected, and the user is
+// offered the hardware steps their broken printer made them skip.
+//
+// The LVGL-side glue (ui_wizard_complete, the modal, the targeted session) is
+// covered by the wizard UI tests; what is exercised here is the decision itself,
+// the per-printer storage, and the discovery-side snapshot write.
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "wizard LED step names each light the way the LEDs overlay does",
+                 "[wizard][led][dropdown]") {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::PrinterState state;
+    MoonrakerAPIMock api{client, state};
+    helix::writable_hardware(api).parse_objects(
+        nlohmann::json::array({"led caselight", "neopixel chamber_light", "extruder"}));
+    set_moonraker_api(&api);
+    struct ApiGuard {
+        ~ApiGuard() {
+            set_moonraker_api(nullptr);
+        }
+    } api_guard;
+
+    auto* step = get_wizard_led_select_step();
+    step->init_subjects();
+    step->register_callbacks();
+    lv_obj_t* root = step->create(test_screen());
+    REQUIRE(root != nullptr);
+    lv_obj_t* dropdown = lv_obj_find_by_name(root, "led_main_dropdown");
+    REQUIRE(dropdown != nullptr);
+
+    // get_display_name(..., DeviceType::LED) would read "Caselight LED".
+    CHECK(std::string(lv_dropdown_get_options(dropdown)) == "None\nCaselight\nChamber Light");
+
+    // Picking a light stages its index for cleanup() to save.
+    lv_dropdown_set_selected(dropdown, 2);
+    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(lv_subject_get_int(step->get_led_strip_subject()) == 2);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "wizard fan step shows the optional row past two fans and flags a reused fan",
+                 "[wizard][fan][dropdown]") {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::PrinterState state;
+    MoonrakerAPIMock api{client, state};
+    set_moonraker_api(&api);
+    struct ApiGuard {
+        ~ApiGuard() {
+            set_moonraker_api(nullptr);
+        }
+    } api_guard;
+    auto* step = get_wizard_fan_select_step();
+    step->register_callbacks();
+    auto shown = [](lv_obj_t* root, const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(root, name);
+        REQUIRE(obj != nullptr);
+        return !lv_obj_is_hidden(obj);
+    };
+
+    helix::writable_hardware(api).parse_objects(
+        nlohmann::json::array({"heater_fan hotend_fan", "fan"}));
+    step->init_subjects();
+    lv_obj_t* root = step->create(test_screen());
+    REQUIRE(root != nullptr);
+    CHECK_FALSE(shown(root, "optional_fans_row"));
+    step->cleanup();
+    lv_obj_delete(root);
+
+    helix::writable_hardware(api).parse_objects(
+        nlohmann::json::array({"heater_fan hotend_fan", "fan", "fan_generic nevermore"}));
+    step->init_subjects();
+    root = step->create(test_screen());
+    REQUIRE(root != nullptr);
+    CHECK(shown(root, "optional_fans_row"));
+    CHECK_FALSE(shown(root, "fan_status_text"));
+
+    // The part fan's own fan picked again as the chamber fan.
+    lv_obj_t* part = lv_obj_find_by_name(root, "part_cooling_fan_dropdown");
+    lv_obj_t* chamber = lv_obj_find_by_name(root, "chamber_fan_dropdown");
+    REQUIRE((part && chamber));
+    char picked[64];
+    lv_dropdown_get_selected_str(part, picked, sizeof(picked));
+    const int32_t again = lv_dropdown_get_option_index(chamber, picked);
+    REQUIRE(again > 0);
+    lv_dropdown_set_selected(chamber, again);
+    lv_obj_send_event(chamber, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(shown(root, "fan_status_text"));
+    step->cleanup();
+    lv_obj_delete(root);
+}

@@ -1,16 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for ensure_root_ssh in hooks-snapmaker-u1.sh.
-#
-# On stock Snapmaker U1 firmware, /etc/init.d/S50dropbear exits without starting
-# dropbear on a retail build unless it is invoked as `start --force`, and the
-# only caller of `--force` is the stock UI (/usr/bin/gui), which does so at
-# startup when its Settings > Maintenance > Root Access toggle has stored
-# "open_root": 1 under "system" in gui_config.json. HelixScreen disables
-# /usr/bin/gui, so the hook carries that duty. PAXX Extended Firmware comments
-# the --force gate out of S50dropbear and decides SSH from its own config, so
-# the hook leaves it alone there.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-snapmaker-u1.sh"
@@ -77,6 +67,17 @@ EOF
     chmod +x "$HELIX_DROPBEAR_INIT"
 }
 
+# gui_config.json as the stock UI writes it (cJSON_Print, tab-indented).
+seed_gui_config() {
+    local open_root="$1"
+    printf '{\n\t"system":\t{\n\t\t"guide_pass":\t1,\n\t\t"language":\t"en",\n\t\t"wifi_opened":\t1,\n\t\t"open_root":\t%s,\n\t\t"top_cover_guide":\t1\n\t},\n\t"calibration":\t{\n\t\t"offset_pass":\t1\n\t}\n}\n' \
+        "$open_root" > "$HELIX_GUI_CONFIG"
+}
+
+run_ensure_root_ssh() {
+    ( . "$HOOK"; ensure_root_ssh )
+}
+
 # PAXX S50dropbear: the --force gate commented out, SSH decided by
 # extended2.cfg's `ssh:` key inside start().
 seed_paxx_dropbear() {
@@ -91,19 +92,6 @@ EOF
     chmod +x "$HELIX_DROPBEAR_INIT"
 }
 
-# gui_config.json as the stock UI writes it (cJSON_Print, tab-indented).
-seed_gui_config() {
-    local open_root="$1"
-    printf '{\n\t"system":\t{\n\t\t"guide_pass":\t1,\n\t\t"language":\t"en",\n\t\t"wifi_opened":\t1,\n\t\t"open_root":\t%s,\n\t\t"top_cover_guide":\t1\n\t},\n\t"calibration":\t{\n\t\t"offset_pass":\t1\n\t}\n}\n' \
-        "$open_root" > "$HELIX_GUI_CONFIG"
-}
-
-run_ensure_root_ssh() {
-    ( . "$HOOK"; ensure_root_ssh )
-}
-
-# The hook starts a stock (--force gated) dropbear only when the screen's Root
-# Access setting is on; a PAXX script has no gate and follows its own setting.
 @test "u1 root ssh: S50dropbear is started only for a gated script, Root Access on and dropbear down" {
     local name script json pid want got
     while IFS='|' read -r name script json pid want; do
@@ -144,8 +132,6 @@ ROWS
     [ "$(cat "$DROPBEAR_LOG")" = "start --force" ]
 }
 
-# --- A start that leaves no dropbear is reported, not swallowed --------------
-
 @test "u1 root ssh: start --force leaves no dropbear -> syslog error, stderr, app flag" {
     seed_stock_dropbear
     seed_gui_config 1
@@ -180,8 +166,6 @@ STUB
     [ ! -e "$LOGGER_LOG" ]
 }
 
-
-# Stock 2.1.x gates the whole script, above its own start and stop functions.
 @test "u1 root ssh: the stock 2.1.x S50dropbear gate is recognized, and the setting is read" {
     printf '%s\n' 'if [ "$2" != "--force" ] ; then' \
         '	[ x"$(custom_misc vertype 2>/dev/null)" = x"dbg" ] || exit 0' 'fi' \

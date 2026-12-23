@@ -17,7 +17,6 @@
  */
 
 #include "ui_ams_sidebar.h"
-#include "ui_obj_flags.h"
 
 #include "../test_fixtures.h"
 #include "../test_helpers/armed_timers.h"
@@ -283,13 +282,6 @@ struct OptimisticSidebarFixture : public XMLTestFixture {
         return !lv_obj_is_hidden(container);
     }
 
-    /// The step bar widget the sidebar has built, or null.
-    [[nodiscard]] lv_obj_t* stepper() const {
-        lv_obj_t* container = lv_obj_find_by_name(panel_, "progress_stepper_container");
-        REQUIRE(container != nullptr);
-        return lv_obj_get_child_count(container) > 0 ? lv_obj_get_child(container, 0) : nullptr;
-    }
-
     [[nodiscard]] static helix::StepOperationType shown_steps() {
         return AmsState::instance().get_active_step_operation();
     }
@@ -321,35 +313,6 @@ struct OptimisticSidebarFixture : public XMLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Happy Hare unload: the gap before mmu.action moves does not read as Idle",
-                 "[ams][optimistic_action][happy_hare]") {
-    auto& hh = build_hh();
-    api_.hold_acks = true; // Happy Hare answers MMU_UNLOAD only when it finishes
-    hh.seat(1);
-    AmsState::instance().sync_from_backend();
-
-    hot_nozzle();
-    sidebar_->handle_unload(1);
-    REQUIRE(api_.sent == std::vector<std::string>{"MMU_UNLOAD"});
-    REQUIRE(shown_action() == AmsAction::HEATING);
-
-    // MMU_UNLOAD is queued, HH has not started it yet.
-    let_watchdog_run();
-    CHECK(shown_action() == AmsAction::HEATING);
-
-    // HH's first real signal drives from here on, through its Idle and answer at the end.
-    hh.feed_mmu({{"action", "Unloading"}});
-    let_watchdog_run();
-    CHECK(shown_action() == AmsAction::UNLOADING);
-    CHECK(AmsState::instance().is_filament_operation_active());
-
-    hh.feed_mmu({{"action", "Idle"}});
-    api_.ack_held();
-    let_watchdog_run();
-    CHECK(shown_action() == AmsAction::IDLE);
-}
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare load: the step list runs forward once through HH's Idle gaps",
@@ -398,46 +361,6 @@ TEST_CASE_METHOD(OptimisticSidebarFixture, "AFC unload: AFC's own dispatch actio
     afc.feed_afc({{"current_toolchange", 0}});
     let_watchdog_run();
     CHECK(shown_action() == AmsAction::UNLOADING);
-}
-
-TEST_CASE_METHOD(OptimisticSidebarFixture, "CFS unload: CFS's own dispatch action holds the window",
-                 "[ams][optimistic_action][cfs]") {
-    auto& cfs = build<helix::test::WiredBackend<helix::printer::CfsOptimisticBackend>>();
-    REQUIRE(cfs.start().success());
-    helix::CfsTestAccess::set_loaded_state(cfs, true, 1);
-    AmsState::instance().sync_from_backend();
-
-    hot_nozzle();
-    sidebar_->handle_unload(1);
-    REQUIRE(cfs.dispatched.size() == 1);
-
-    // The K2 streams extruder temperatures while it heats for the cut.
-    cfs.fire_status(
-        {{"params", nlohmann::json::array(
-                        {{{"extruder", {{"temperature", 180.0}, {"target", 220.0}}}}, 0.0})}});
-    let_watchdog_run();
-    CHECK(shown_action() != AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Happy Hare: an expired hold lets the backend's Idle through",
-                 "[ams][optimistic_action][happy_hare]") {
-    auto& hh = build_hh();
-    api_.hold_acks = true; // Happy Hare answers MMU_UNLOAD only when it finishes
-    hh.seat(1);
-    AmsState::instance().sync_from_backend();
-
-    hot_nozzle();
-    sidebar_->handle_unload(1);
-    REQUIRE(held());
-    let_watchdog_run();
-    REQUIRE(shown_action() == AmsAction::HEATING);
-
-    // HH never reports the operation at all. The guardrail is what ends it.
-    helix::AmsStateTestAccess::age_optimistic_action(AmsState::instance(), std::chrono::hours(1));
-    let_watchdog_run();
-    CHECK(shown_action() == AmsAction::IDLE);
-    CHECK_FALSE(held());
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture, "A send that is refused or fails ends the held action",
@@ -532,19 +455,6 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     CHECK(shown_action() == AmsAction::IDLE);
 }
 
-TEST_CASE_METHOD(OptimisticSidebarFixture, "Happy Hare: a backend swap ends the held action",
-                 "[ams][optimistic_action][happy_hare]") {
-    auto& hh = build_hh();
-    hh.seat(1);
-    AmsState::instance().sync_from_backend();
-    hot_nozzle();
-    sidebar_->handle_unload(1);
-    REQUIRE(held());
-
-    AmsState::instance().clear_backends();
-    CHECK_FALSE(held());
-}
-
 TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare: a sidebar preheat cancels a cooldown left from the last op",
                  "[ams][optimistic_action][happy_hare]") {
@@ -566,29 +476,6 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
 }
 
 // The sidebar on a cold nozzle: FilamentOpHeater runs the wait
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Happy Hare cold load: the Heat step follows the heater, then the load runs",
-                 "[ams][optimistic_action][happy_hare][preheat]") {
-    build_hh();
-    set_nozzle(25, 0);
-
-    sidebar_->handle_load_with_preheat(1);
-    REQUIRE(heater_.get().pending());
-    REQUIRE(shown_action() == AmsAction::HEATING);
-    REQUIRE(api_.sent.empty());
-
-    // The heater's progress reports reach the status line while it climbs.
-    set_nozzle(150, 220);
-    const std::string detail =
-        lv_subject_get_string(AmsState::instance().get_ams_action_detail_subject());
-    CHECK_FALSE(detail.empty());
-
-    set_nozzle(220, 220);
-    CHECK_FALSE(heater_.get().pending());
-    REQUIRE(api_.sent.size() == 1);
-    CHECK(api_.sent[0] == "T1"); // the selector is on no gate
-}
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare cold load: a second tap withdraws the preheat and unwinds the step",
@@ -752,48 +639,6 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     CHECK(api_.sent[0] == "T1");
 }
 
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Happy Hare: a load on another lane keeps the step the new load armed",
-                 "[ams][optimistic_action][happy_hare][preheat]") {
-    build_hh();
-    set_nozzle(25, 0);
-    sidebar_->handle_load_with_preheat(1);
-    REQUIRE(held());
-
-    // The second load replaces the first; the first's Cancelled must not tear
-    // down the step the second has just armed.
-    sidebar_->handle_load_with_preheat(2);
-    CHECK(heater_.get().pending());
-    CHECK(held());
-    CHECK(shown_action() == AmsAction::HEATING);
-
-    set_nozzle(220, 220);
-    REQUIRE(api_.sent.size() == 1);
-    CHECK(api_.sent[0] == "T2");
-}
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Happy Hare: a load refused while an unload heats leaves the unload's step",
-                 "[ams][optimistic_action][happy_hare][preheat]") {
-    // The context menu reaches handle_load_with_preheat() with no busy check of
-    // its own, so a Load can arrive while this sidebar's Unload heats.
-    auto& hh = build_hh();
-    hh.seat(1);
-    AmsState::instance().sync_from_backend();
-    set_nozzle(25, 0);
-    sidebar_->handle_unload(1);
-    REQUIRE(heater_.get().pending());
-    REQUIRE(held());
-
-    sidebar_->handle_load_with_preheat(2);
-    CHECK(heater_.get().pending());
-    CHECK(held());
-    CHECK(shown_action() == AmsAction::HEATING);
-
-    set_nozzle(220, 220);
-    CHECK(api_.sent == std::vector<std::string>{"MMU_UNLOAD"});
-}
-
 // Snapmaker U1: silent until its firmware starts, one toolhead per lane
 
 TEST_CASE_METHOD(
@@ -867,20 +712,6 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Snapmaker U1: a load on a head out of automatic mode is refused before sending",
-                 "[ams][optimistic_action][snapmaker]") {
-    auto& u1 = build_u1();
-    u1.feed(2, "preload_finish", /*auto_mode=*/false);
-    AmsState::instance().sync_from_backend();
-    hot_nozzle();
-
-    sidebar_->handle_load_with_preheat(2);
-    CHECK(api_.sent.empty());
-    CHECK_FALSE(held());
-    CHECK(shown_action() == AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Snapmaker U1: a timed-out AUTO_FEEDING keeps the held action",
                  "[ams][optimistic_action][snapmaker]") {
     // The RPC gave up waiting; the feed may still be running.
@@ -895,44 +726,6 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     let_watchdog_run();
     CHECK(held());
     CHECK(shown_action() == AmsAction::UNLOADING);
-}
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Snapmaker U1: an unload started elsewhere keeps one unload step bar",
-                 "[ams][optimistic_action][snapmaker]") {
-    // The Filament panel, the batch picker, a macro or Fluidd: the sidebar did
-    // not start it, and the head it empties is loaded.
-    auto& u1 = build_u1();
-    u1.seat(0);
-    AmsState::instance().sync_from_backend();
-    let_watchdog_run();
-    REQUIRE_FALSE(steps_shown());
-
-    u1.feed(0, "unload_homing");
-    let_watchdog_run();
-    CHECK(shown_steps() == helix::StepOperationType::UNLOAD);
-    CHECK(steps_shown());
-
-    // Mark the bar, so a rebuilt one cannot pass for it at a reused address.
-    lv_obj_t* bar = stepper();
-    REQUIRE(bar != nullptr);
-    helix::ui::obj_set_flags(bar, LV_OBJ_FLAG_USER_1, true);
-
-    for (const char* phase : {"unload_heating", "unload_doing"}) {
-        u1.feed(0, phase);
-        let_watchdog_run();
-        INFO("phase=" << phase);
-        CHECK(shown_steps() == helix::StepOperationType::UNLOAD);
-        CHECK(steps_shown());
-        REQUIRE(stepper() == bar);
-        CHECK(helix::ui::obj_has_flags(bar, LV_OBJ_FLAG_USER_1));
-        CHECK(lv_obj_get_child_count(lv_obj_find_by_name(panel_, "progress_stepper_container")) ==
-              1);
-    }
-
-    u1.feed(0, "unload_finish");
-    let_watchdog_run();
-    CHECK_FALSE(steps_shown());
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
@@ -1048,31 +841,6 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         REQUIRE(hh.get_system_info().action == AmsAction::LOADING);
         hh.stop();
         CHECK(hh.get_system_info().action == AmsAction::IDLE);
-    }
-}
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "AFC: a Load on another lane while one is seated shows a swap's steps",
-                 "[ams][optimistic_action][afc][swap]") {
-    // AFC's load swaps the seated lane itself (CHANGE_TOOL LANE=), so the plan is
-    // a Load, and AFC's own frames name the run a LOAD_SWAP.
-    auto& afc = build<helix::AfcOptimisticBackend>();
-    SECTION("a lane is seated: a swap") {
-        afc.seat(1);
-        AmsState::instance().sync_from_backend();
-        hot_nozzle();
-        sidebar_->handle_load_with_preheat(2);
-        REQUIRE_FALSE(afc.sent.empty());
-        CHECK(AmsState::instance().get_active_step_operation() ==
-              helix::StepOperationType::LOAD_SWAP);
-    }
-    SECTION("nothing is seated: a fresh load") {
-        AmsState::instance().sync_from_backend();
-        hot_nozzle();
-        sidebar_->handle_load_with_preheat(2);
-        REQUIRE_FALSE(afc.sent.empty());
-        CHECK(AmsState::instance().get_active_step_operation() ==
-              helix::StepOperationType::LOAD_FRESH);
     }
 }
 

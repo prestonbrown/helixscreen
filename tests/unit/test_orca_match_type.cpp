@@ -39,48 +39,6 @@ struct TableFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(TableFixture, "orca_match_type maps a type to a library type or to nothing",
-                 "[orca_match][safety]") {
-    struct Row {
-        const char* in;
-        const char* out;
-    };
-    const Row rows[] = {
-        {"PLA", "PLA"},
-        {"PLA-CF", "PLA-CF"},
-        {"ASA-CF", "ASA-CF"},
-        {"TPU", "TPU"},
-        {"ABS", "ABS"},
-        // Unmatchable variants degrade to the base material.
-        {"ASA-GF", "ASA"},
-        {"PLA-GF", "PLA"},
-        {"PETG-GF", "PETG"},
-        {"PC-GF", "PC"},
-        // Explicit overrides.
-        {"rPLA", "PLA"},
-        {"TPE", "TPU"},
-        {"TPU-95A", "TPU"},
-        {"PLA+", "PLA"},
-        {"ASA+", "ASA"},
-        // Firmware strings and typed text.
-        {"  PLA  ", "PLA"},
-        {"pla", "PLA"},
-        {"Silk PLA", "PLA"},
-        // PET is not PETG, and these have no library equivalent: a guess gives wrong temperatures.
-        {"PET", ""},
-        {"PET-GF", ""},
-        {"PPS", ""},
-        {"PPS-CF", ""},
-        {"PPA", ""},
-        {"", ""},
-        {"NotAMaterial", ""},
-    };
-    for (const Row& row : rows) {
-        INFO("'" << row.in << "'");
-        CHECK(filament::orca_match_type(row.in) == row.out);
-    }
-}
-
 // Every catalog type must resolve to a library type, or be on the explicit
 // must-not-guess list. A new catalog type that silently resolves to "" would
 // otherwise ship as a lane Orca shows empty, with nobody noticing. This case

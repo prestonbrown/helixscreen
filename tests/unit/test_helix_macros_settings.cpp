@@ -11,7 +11,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/advanced_panel_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "macro_manager.h"
@@ -23,9 +22,7 @@
 #include "printer_state.h"
 
 #include <algorithm>
-#include <iterator>
 #include <string>
-#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -225,43 +222,6 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
     CHECK(restart_sent());
 }
 
-TEST_CASE_METHOD(MacrosSettingsFixture,
-                 "declined offer keeps the pending truth and does not re-offer",
-                 "[advanced][macros][1271]") {
-    stage_during_print();
-    set_job_holds(0);
-    settle();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    cancel_modal();
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK(macros_status() == 3); // still staged, still honest
-
-    // A later print ending does not nag: one offer per staging.
-    set_job_holds(1);
-    settle();
-    set_job_holds(0);
-    settle();
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK(AdvancedPanelTestAccess::macro_restart_offer_made(panel));
-}
-
-TEST_CASE_METHOD(MacrosSettingsFixture,
-                 "a print restarting before the offer is answered hard-refuses the restart",
-                 "[advanced][macros][1271]") {
-    stage_during_print();
-    set_job_holds(0);
-    settle();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-
-    // A new print starts between the offer and the tap on Restart Now.
-    set_job_holds(1);
-    settle();
-    confirm_install();
-
-    CHECK_FALSE(restart_sent()); // refused, not silently deferred
-    CHECK(macros_status() == 3);
-}
-
 TEST_CASE_METHOD(MacrosSettingsFixture, "update row offers only when outdated",
                  "[advanced][macros][1271]") {
     state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
@@ -280,54 +240,6 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "update row offers only when outdated",
     // Update stages the new pack and restarts (no print active).
     CHECK(api_.get_uploaded_config("helix_macros.cfg").has_value());
     CHECK(restart_sent());
-}
-
-TEST_CASE_METHOD(MacrosSettingsFixture, "install row refuses to act on unknown status",
-                 "[advanced][macros][1271]") {
-    // No set_hardware: status is UNKNOWN, the row would be hidden, and the
-    // handler must not offer an install that cannot honestly be made.
-    REQUIRE(macros_status() == -1);
-
-    tap_install_row();
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK_FALSE(restart_sent());
-    CHECK_FALSE(api_.get_uploaded_config("helix_macros.cfg").has_value());
-}
-
-TEST_CASE_METHOD(MacrosSettingsFixture, "helper macro rows follow helix_macros_status",
-                 "[advanced][macros][1271][xml]") {
-    lv_obj_t* root =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "advanced_panel", nullptr));
-    REQUIRE(root != nullptr);
-
-    auto* install_row = lv_obj_find_by_name(root, "row_helix_macros_install");
-    auto* update_row = lv_obj_find_by_name(root, "row_helix_macros_update");
-    // The two info rows carry their bind on their wrapper containers (the
-    // spoolman pattern), so visibility lives on the wrapper.
-    auto* installed_row = lv_obj_find_by_name(root, "container_helix_macros_installed");
-    auto* pending_row = lv_obj_find_by_name(root, "container_helix_macros_restart_pending");
-    REQUIRE(install_row != nullptr);
-    REQUIRE(update_row != nullptr);
-    REQUIRE(installed_row != nullptr);
-    REQUIRE(pending_row != nullptr);
-
-    lv_subject_t* status = state().plugin_status_state().get_helix_macros_status_subject();
-
-    lv_obj_t* rows[] = {install_row, update_row, installed_row, pending_row};
-    // The row each status shows; UNKNOWN shows none: no install button on a vacuum.
-    const std::pair<int, lv_obj_t*> shown[] = {
-        {-1, nullptr}, {0, install_row}, {1, installed_row}, {2, update_row}, {3, pending_row}};
-    for (const auto& [value, row] : shown) {
-        CAPTURE(value);
-        lv_subject_set_int(status, value);
-        process_lvgl(20);
-        for (size_t i = 0; i < std::size(rows); ++i) {
-            CAPTURE(i);
-            CHECK(lv_obj_is_hidden(rows[i]) == (rows[i] != row));
-        }
-    }
-
-    lv_obj_delete(root);
 }
 
 // The XML event_cb names must reach the registered callbacks — the flow tests

@@ -1,21 +1,10 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Protection for the user-writable config DIRECTORIES (#1164).
-#
-# A Mainsail one-click update makes Moonraker shutil.rmtree() the whole install
-# dir before extracting the new ZIP. Anything that is a real directory under
-# INSTALL_DIR/config/ is therefore destroyed — which is how users permanently
-# lost config/custom_images/, their themes, and config/printer_database.d/.
-#
-# The fix extends the existing per-file symlink scheme to directories, because
-# rmtree UNLINKS a symlink it meets as a child entry instead of descending
-# through it. "rmtree unlinks a symlinked directory" is the load-bearing
-# assumption of the whole design.
-#
-# Covers both halves of the mechanism:
-#   setup_config_symlink()      scripts/lib/installer/platform.sh   (installer)
-#   restore_config_symlinks()   config/restore-user-config.sh        (post-update)
+# The user-writable config DIRECTORIES (#1164): a Mainsail one-click update
+# rmtree()s the install dir, which destroys real directories under config/ but
+# only unlinks symlinked ones. Covers setup_config_symlink() (platform.sh) and
+# restore_config_symlinks() (config/restore-user-config.sh).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -136,32 +125,23 @@ EOF
     [ "$(cat "$PD_HELIX/themes/helixscreen.json")" = "SHIPPED2" ]
 }
 
-@test "a re-run repairs a vanished target and repoints a stale link" {
+@test "a plain file where a directory is expected is left alone, stale links are repointed" {
     mk_tree
+    echo "not a directory" > "$INSTALL_DIR/config/themes"
     mkdir -p "$PD_HELIX"
-    ln -s "$PD_HELIX/themes" "$INSTALL_DIR/config/themes"
+    ln -s "$PD_HELIX/printer_database.d" "$INSTALL_DIR/config/printer_database.d"
     ln -s "/old/install/config/custom_images" "$INSTALL_DIR/config/custom_images"
 
     run setup_config_symlink
     [ "$status" -eq 0 ]
 
+    [ ! -L "$INSTALL_DIR/config/themes" ]
+    [ "$(cat "$INSTALL_DIR/config/themes")" = "not a directory" ]
     local d
-    for d in themes custom_images; do
+    for d in printer_database.d custom_images; do
         [ "$(readlink "$INSTALL_DIR/config/$d")" = "$PD_HELIX/$d" ] && [ -d "$INSTALL_DIR/config/$d" ] ||
             fail "not repaired: $d"
     done
-}
-
-@test "a plain file where a directory is expected is left alone" {
-    mk_tree
-    echo "not a directory" > "$INSTALL_DIR/config/themes"
-
-    run setup_config_symlink
-    [ "$status" -eq 0 ]
-
-    [ -f "$INSTALL_DIR/config/themes" ]
-    [ ! -L "$INSTALL_DIR/config/themes" ]
-    [ "$(cat "$INSTALL_DIR/config/themes")" = "not a directory" ]
 }
 
 # setup_config_symlink — failure must never destroy data
@@ -180,33 +160,20 @@ EOF
     chmod 755 "$PD_HELIX"
     [ "$status_saved" -eq 0 ]
 
-    # The original is still there and still readable, exactly as before the
-    # install ran, which is strictly better than a half-migrated delete.
     [ -d "$INSTALL_DIR/config/custom_images" ]
     [ ! -L "$INSTALL_DIR/config/custom_images" ]
     [ "$(cat "$INSTALL_DIR/config/custom_images/photo.png")" = "IRREPLACEABLE" ]
 }
 
-@test "_safe_remove_migrated_config_dir refuses when a file did not reach printer_data" {
-    mk_tree
-    mkdir -p "$INSTALL_DIR/config/custom_images" "$PD_HELIX/custom_images"
-    echo "A" > "$INSTALL_DIR/config/custom_images/a.png"
-    echo "B" > "$INSTALL_DIR/config/custom_images/b.png"
-    echo "A" > "$PD_HELIX/custom_images/a.png"          # b.png never copied
-
-    run _safe_remove_migrated_config_dir "$INSTALL_DIR/config" custom_images "$PD_HELIX/custom_images"
-    [ "$status" -ne 0 ]
-    [ -f "$INSTALL_DIR/config/custom_images/b.png" ]
-}
-
-@test "_safe_remove_migrated_config_dir refuses unmanaged, outside-config, relative and traversing paths" {
+@test "_safe_remove_migrated_config_dir refuses anything it cannot prove was copied" {
     mk_tree
     local parent name
-    for name in config/klipper_includes assets/themes; do
+    for name in config/klipper_includes assets/themes config/custom_images; do
         mkdir -p "$INSTALL_DIR/$name" "$PD_HELIX/${name#*/}"
         echo X > "$INSTALL_DIR/$name/f"
         echo X > "$PD_HELIX/${name#*/}/f"
     done
+    echo B > "$INSTALL_DIR/config/custom_images/never-copied.png"
     while read -r parent name; do
         run _safe_remove_migrated_config_dir "$parent" "$name" "$PD_HELIX/$name"
         [ "$status" -ne 0 ] || fail "removed $parent $name"
@@ -215,23 +182,18 @@ $INSTALL_DIR/config klipper_includes
 $INSTALL_DIR/assets themes
 relative/config themes
 $INSTALL_DIR/../config themes
+$INSTALL_DIR/config custom_images
 EOF
     [ -f "$INSTALL_DIR/config/klipper_includes/f" ]
     [ -f "$INSTALL_DIR/assets/themes/f" ]
-}
+    [ -f "$INSTALL_DIR/config/custom_images/never-copied.png" ]
 
-@test "_safe_remove_migrated_config_dir refuses when the directory walk comes back empty" {
-    # The walk decides whether everything was copied. On a stripped BusyBox a
-    # missing find feature would report nothing — which must read as "I don't
-    # know", never as "nothing left to copy, safe to delete".
-    mk_tree
-    mkdir -p "$INSTALL_DIR/config/custom_images" "$PD_HELIX/custom_images"
-    echo "ONLY COPY" > "$INSTALL_DIR/config/custom_images/photo.png"
+    # A find that reports nothing means "don't know", not "all copied".
+    rm "$INSTALL_DIR/config/custom_images/never-copied.png"
     mock_command_script find 'exit 1'
-
     run _safe_remove_migrated_config_dir "$INSTALL_DIR/config" custom_images "$PD_HELIX/custom_images"
     [ "$status" -ne 0 ]
-    [ "$(cat "$INSTALL_DIR/config/custom_images/photo.png")" = "ONLY COPY" ]
+    [ -f "$INSTALL_DIR/config/custom_images/f" ]
 }
 
 # remove_config_symlink (uninstall)
@@ -254,15 +216,12 @@ EOF
 
 # restore_config_symlinks — the real function from refresh-service-units.sh
 
-# Load the real function bodies from the shipped restore script, defined
-# without running them. Nothing is retyped here: a change to the shipped logic
-# is a change to what runs.
+# The shipped restore functions, defined without running them.
 load_restore_functions() {
     # shellcheck disable=SC1090
     HELIX_RESTORE_LIB_ONLY=1 . "$WORKTREE_ROOT/config/restore-user-config.sh"
     grep -q 'restore_config_symlinks()' "$WORKTREE_ROOT/config/restore-user-config.sh"
 
-    # Discovery scans absolute system paths; point it at the test tree instead.
     eval "discover_pd_helix() { printf '%s' '$1'; }"
 }
 
@@ -278,6 +237,7 @@ load_restore_functions() {
         echo "user $f" > "$INSTALL_DIR/config/$f"
     done
     setup_config_symlink
+    echo '{"edited":true}' > "$PD_HELIX/themes/nord.json"
 
     IDIR="$INSTALL_DIR"
     USER_VAL="pi"
@@ -294,26 +254,10 @@ load_restore_functions() {
         for d in custom_images themes printer_database.d; do
             [ -L "$INSTALL_DIR/config/$d" ] || fail "wipe $round: $d not linked"
         done
+        # A shipped theme the user edited stays theirs; a new one is folded in.
+        [ "$(cat "$INSTALL_DIR/config/themes/nord.json")" = '{"edited":true}' ] || fail "nord overwritten"
+        [ -f "$PD_HELIX/themes/helixscreen.json" ] || fail "new theme not folded in"
     done
-}
-
-@test "restore folds in a newly shipped theme and keeps the user-edited one" {
-    mk_tree
-    mkdir -p "$PD_HELIX/themes" "$INSTALL_DIR/config/themes"
-    echo '{"edited":true}' > "$PD_HELIX/themes/nord.json"
-    echo '{"shipped":true}' > "$INSTALL_DIR/config/themes/nord.json"
-    echo '{"new":true}' > "$INSTALL_DIR/config/themes/brand-new.json"
-
-    IDIR="$INSTALL_DIR"
-    USER_VAL="pi"
-    load_restore_functions "$PD_HELIX"
-
-    run restore_config_symlinks
-    [ "$status" -eq 0 ]
-
-    [ -L "$INSTALL_DIR/config/themes" ]
-    [ "$(cat "$PD_HELIX/themes/brand-new.json")" = '{"new":true}' ]
-    [ "$(cat "$INSTALL_DIR/config/themes/nord.json")" = '{"edited":true}' ]
 }
 
 @test "restore keeps the shipped directory when nothing can be written to printer_data" {

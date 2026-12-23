@@ -45,22 +45,6 @@ constexpr double kT0 = 1700000000.25;
 
 const std::string kJpeg = std::string("\xFF\xD8\xFF\xE0", 4) + std::string(32, '\0');
 
-PluginFeatureEntry entry(int version, bool available, bool enabled) {
-    PluginFeatureEntry e;
-    e.version = version;
-    e.available = available;
-    e.enabled = enabled;
-    return e;
-}
-
-PluginFeatureState photos_state(bool plugin, int version, bool available, bool enabled) {
-    PluginFeatureMap features;
-    if (version > 0) {
-        features[kPhotosFeature] = entry(version, available, enabled);
-    }
-    return plugin_feature_state(plugin, features, kPhotosFeature, kPhotosMinVersion);
-}
-
 WebcamInfo cam(const std::string& name, const std::string& service, const std::string& snapshot,
                const std::string& stream = "/s") {
     WebcamInfo c;
@@ -81,43 +65,6 @@ json record(double start, json photos) {
 
 } // namespace
 
-TEST_CASE("one taker of a job's photos per plugin state", "[plugin_photos]") {
-    using R = FallbackSenderRole;
-    const PluginFeatureState ready = photos_state(true, 1, true, true);
-    const PluginFeatureState disabled = photos_state(true, 1, true, false);
-    REQUIRE(ready == PluginFeatureState::Ready);
-    REQUIRE(disabled == PluginFeatureState::Disabled);
-
-    INFO("Ready: the plugin takes them, whatever this screen could do");
-    CHECK(photo_taker(ready, true, true, R::Sender) == PhotoTaker::Plugin);
-    CHECK(photo_taker(ready, false, false, R::Standby) == PhotoTaker::Plugin);
-
-    INFO("Disabled: switched off, nobody takes them");
-    CHECK(photo_taker(disabled, true, true, R::Sender) == PhotoTaker::None);
-
-    for (PluginFeatureState absent :
-         {photos_state(false, 1, true, true), photos_state(true, 0, false, false),
-          photos_state(true, 1, false, false)}) {
-        INFO("Absent: no plugin, an old plugin without the feature, or it cannot run here");
-        REQUIRE(absent == PluginFeatureState::Absent);
-        CHECK(photo_taker(absent, true, true, R::Sender) == PhotoTaker::App);
-        CHECK(photo_taker(absent, false, true, R::Sender) == PhotoTaker::None);
-        CHECK(photo_taker(absent, true, false, R::Sender) == PhotoTaker::None);
-        CHECK(photo_taker(absent, true, true, R::Standby) == PhotoTaker::None);
-    }
-}
-
-TEST_CASE("a newer version's record is left alone with its files", "[plugin_photos]") {
-    json newer = record(5, json::array({{{"kind", "end"}, {"path", ".helix_photos/v2.jpg"}}}));
-    newer["version"] = 2;
-    CHECK(photo_record_is_newer(newer));
-    CHECK_FALSE(photo_record_is_newer(record(5, json::array())));
-    CHECK_FALSE(photo_record_is_newer(json{{"version", "2"}}));
-    CHECK(photo_record_paths(newer).empty());
-    const json records = {{"A", newer}, {"B", record(10, json::array())}};
-    CHECK(photo_records_to_prune(records, 0) == std::vector<std::string>{"B"});
-}
-
 TEST_CASE("a still of a camera turns the way the camera widget turns it",
           "[plugin_photos][webcam]") {
     const json widget = {{"rotation", 180}, {"flip_h", true}};
@@ -125,27 +72,6 @@ TEST_CASE("a still of a camera turns the way the camera widget turns it",
     CHECK(webcam::view_config_for("main", shown, widget) == widget);
     CHECK(webcam::view_config_for("other", shown, widget) == json::object());
     CHECK(webcam::view_config_for("main", std::nullopt, widget) == json::object());
-}
-
-TEST_CASE("history's notifications read as job events", "[plugin_photos]") {
-    auto msg = [](json payload) {
-        return json{{"method", "notify_history_changed"}, {"params", json::array({payload})}};
-    };
-    auto added = parse_history_job_event(
-        msg({{"action", "added"},
-             {"job", {{"job_id", "00002A"}, {"filename", "a.gcode"}, {"start_time", kT0}}}}));
-    REQUIRE(added);
-    CHECK(added->action == "added");
-    CHECK(added->job_id == "00002A");
-    CHECK(added->filename == "a.gcode");
-    CHECK(added->start_time == kT0);
-    auto finished = parse_history_job_event(
-        msg({{"action", "finished"}, {"job", {{"job_id", "00002A"}, {"status", "cancelled"}}}}));
-    REQUIRE(finished);
-    CHECK(finished->status == "cancelled");
-    CHECK_FALSE(parse_history_job_event(msg({{"action", "deleted"}, {"job", {{"job_id", "1"}}}})));
-    CHECK_FALSE(parse_history_job_event(msg({{"action", "added"}, {"job", {{"filename", "a"}}}})));
-    CHECK_FALSE(parse_history_job_event(msg({{"action", "added"}})));
 }
 
 TEST_CASE("photo paths carry the job and its start, and stay in the photos dir",
@@ -360,33 +286,6 @@ TEST_CASE_METHOD(PhotosFx, "a job first seen past layer 2 gets no layer photo", 
     CHECK(fetched.empty());
 }
 
-TEST_CASE_METHOD(PhotosFx, "the end photo follows how the job ended", "[plugin_photos]") {
-    controller->on_job_finished(kJob, "klippy_shutdown");
-    CHECK(fetched.empty());
-    controller->on_job_finished(kJob, "cancelled");
-    CHECK(fetched.size() == 1);
-}
-
-TEST_CASE_METHOD(PhotosFx, "the screen takes nothing when opted out or without a camera",
-                 "[plugin_photos]") {
-    SECTION("opted out") {
-        get_printer_state().plugin_status_state().set_stored_opt_ins(json{{kPhotosFeature, false}});
-        controller->on_job_finished(kJob, "completed");
-        CHECK(fetched.empty());
-    }
-    SECTION("no camera") {
-        get_printer_state().capabilities_state().set_webcam_available(false);
-        ui::UpdateQueue::instance().drain();
-        controller->on_job_finished(kJob, "completed");
-        CHECK(fetched.empty());
-    }
-    SECTION("a build that cannot fetch a snapshot") {
-        PrintPhotosController blind(nullptr);
-        blind.on_job_finished(kJob, "completed");
-        CHECK(fetched.empty());
-    }
-}
-
 namespace {
 
 /// The fallback against a mock Moonraker published as the app's: uploads and
@@ -572,24 +471,6 @@ TEST_CASE_METHOD(PhotosStatusFx,
     CHECK(photos_state() == PluginFeatureState::Absent);
     history("finished");
     CHECK(api->transfers_mock().named_uploads().size() == 1);
-}
-
-TEST_CASE_METHOD(PhotosStatusFx, "the plugin's change notice hands photos back to it",
-                 "[plugin_photos]") {
-    setenv("HELIX_MOCK_PHOTOS", "unavailable", 1);
-    refresh->refresh();
-    drain();
-    REQUIRE(photos_state() == PluginFeatureState::Absent);
-
-    unsetenv("HELIX_MOCK_PHOTOS");
-    client.dispatch_method_callback("notify_helix_features_changed",
-                                    json{{"method", "notify_helix_features_changed"},
-                                         {"params", json::array({json::object()})}});
-    drain();
-    CHECK(photos_state() == PluginFeatureState::Ready);
-    controller->on_job_finished(kJob, "completed");
-    drain();
-    CHECK(api->transfers_mock().named_uploads().empty());
 }
 
 TEST_CASE_METHOD(PhotosStatusFx,

@@ -138,21 +138,6 @@ TEST_CASE("material pa: offered only where HelixScreen's macro applies it", "[ma
         printer_with({"_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET", "_HELIX_MATERIAL_PA"}, true)));
 }
 
-TEST_CASE("material pa: the switch is read from save_variables", "[material_pa]") {
-    const auto hw =
-        printer_with({"HELIX_MATERIAL_OFFSET", "_HELIX_MATERIAL", "_HELIX_MATERIAL_PA"}, true);
-    mz::Table t;
-    REQUIRE_FALSE(t.pa_enabled.has_value());
-    CHECK(mz::merge_status(
-        hw, json{{"save_variables", {{"variables", {{"helix_material_pa_enabled", 1}}}}}}, t));
-    CHECK(t.pa_enabled == true);
-    // Entries are not Z offsets.
-    CHECK(t.offsets.empty());
-    CHECK(mz::merge_status(
-        hw, json{{"save_variables", {{"variables", {{"helix_material_pa_enabled", 0}}}}}}, t));
-    CHECK(t.pa_enabled == false);
-}
-
 TEST_CASE("material pa: only a linear entry stands for a single K", "[material_pa][lane_pa]") {
     const auto hw =
         printer_with({"HELIX_MATERIAL_OFFSET", "_HELIX_MATERIAL", "_HELIX_MATERIAL_PA"}, true);

@@ -67,8 +67,6 @@ EOF
     export PATH="$BATS_TEST_TMPDIR:$PATH"
 }
 
-# tags
-
 @test "tags: each channel gets its own tags, and only stable gets latest" {
     local row version channel channels want
     for row in '1.1.0|stable|stable|1.1.0 stable latest' \
@@ -79,8 +77,6 @@ EOF
         [ "$status" -eq 0 ] && [ "${lines[*]}" = "$want" ] || { echo "row: $row"; echo "$output"; return 1; }
     done
 }
-
-# has-desktop
 
 MANIFEST_ON='{"version":"1.2.0-beta.2","assets":{"x86-desktop":{"zip_url":"https://r.example.invalid/releases/v1.2.0-beta.2/helixscreen-x86-desktop.zip","zip_sha256":"86384a3bb2af7162bb250823454a34ae378a82592e4abd98b9e9d641a32a0681"}}}'
 
@@ -100,25 +96,18 @@ MANIFEST_ON='{"version":"1.2.0-beta.2","assets":{"x86-desktop":{"zip_url":"https
     done
 }
 
-# channel-current
-
-# started
-
-@test "started: remote control off in the settings the container wrote" {
+@test "started: remote control off, or a server on loopback only, fails" {
     printf '%s\n' "$SETTINGS_OFF" > "$SMOKE_SETTINGS"
     run "$SCRIPT" started "$SMOKE_SETTINGS" "$SMOKE_TCP" 7130
     [ "$status" -eq 1 ]
     contains "screen sharing and remote control are not on" "$output"
-}
 
-@test "started: a server on loopback only" {
+    printf '%s\n' "$SETTINGS_ON" > "$SMOKE_SETTINGS"
     printf '%s\n' "$TCP_LOOPBACK_ONLY" > "$SMOKE_TCP"
     run "$SCRIPT" started "$SMOKE_SETTINGS" "$SMOKE_TCP" 7130
     [ "$status" -eq 1 ]
     contains "does not listen on every address" "$output"
 }
-
-# smoke
 
 @test "smoke: a container with no network and a printer address nothing answers, stopped afterwards" {
     fake_docker
@@ -129,8 +118,6 @@ MANIFEST_ON='{"version":"1.2.0-beta.2","assets":{"x86-desktop":{"zip_url":"https
     has_line "exec $NAME curl -fsS -m 2 http://127.0.0.1:7130/info" "$(cat "$CALLS")"
     [ "$(tail -n 1 "$CALLS")" = "rm -f $NAME" ]
 }
-
-# build
 
 @test "build: the Dockerfile downloads this release's package and checks it against the given sha256" {
     cat > "$BATS_TEST_TMPDIR/docker" << 'EOF'

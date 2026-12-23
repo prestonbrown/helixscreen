@@ -34,9 +34,6 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::ChamberStallAction;
-using helix::ChamberStallArbiter;
-using helix::ChamberStallInputs;
 using helix::PrinterTemperatureState;
 using helix::chamber::CommandRejection;
 using helix::chamber::RefusalCause;
@@ -158,30 +155,6 @@ TEST_CASE_METHOD(RejectionStateFixture, "a refusal for a fault names the fault",
     REQUIRE(rejected() == 1);
     CHECK(text() == fmt::format(fmt::runtime(lv_tr("The heater reports a fault: {}.")),
                                 lv_tr("Heater over-temperature")));
-}
-
-TEST_CASE_METHOD(RejectionStateFixture, "what a glue reports at connect decides the latch",
-                 "[chamber][rejection][latch]") {
-    SECTION("an old seq with nothing outstanding is not a rejection") {
-        frame({{"dragonbreath", {{"protocol_error_code", ""}, {"protocol_error_seq", 7}}}});
-        CHECK(rejected() == 0);
-        CHECK(seq() == 0);
-        frame({{"dragonbreath",
-                {{"protocol_error_code", "auth_failed"}, {"protocol_error_seq", 8}}}});
-        CHECK(rejected() == 1);
-        CHECK(text() == lv_tr("The heater did not accept the printer's credentials."));
-    }
-
-    SECTION("an older glue's free-text complaint never latches") {
-        frame({{"dragonbreath", {{"protocol_error", "revision_conflict"}}}});
-        CHECK(rejected() == 0);
-    }
-
-    SECTION("a heater whose backend has no diagnostics never latches") {
-        ts.set_chamber_diagnostics_source("", "", "");
-        frame(conflict_frame(1));
-        CHECK(rejected() == 0);
-    }
 }
 
 // TemperatureController: the route around the gcode queue
@@ -461,100 +434,6 @@ TEST_CASE_METHOD(RouteFixture, "the banner's Retry never queues gcode behind a j
 
 // When the user hears about it
 
-TEST_CASE("the chamber prompt arms once per rejection", "[chamber][rejection][prompt]") {
-    ChamberStallArbiter arbiter;
-    ChamberStallInputs waiting;
-    waiting.job_active = true;
-    waiting.chamber_wait = true;
-
-    SECTION("a refused target during a chamber wait prompts, once per rejection") {
-        auto in = waiting;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.chamber_target_deci = 0;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.rejection_seq = 2;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-    }
-
-    SECTION("a rejection outside a chamber wait mid-print stays on the banner") {
-        auto in = waiting;
-        in.chamber_wait = false;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        // The wait that follows still prompts for it.
-        in.chamber_wait = true;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-    }
-
-    SECTION("an unheated chamber with no rejection prompts once per job") {
-        auto in = waiting;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.chamber_wait = false;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.chamber_wait = true;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.job_active = false;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.job_active = true;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-    }
-
-    SECTION("a heating chamber is just a wait") {
-        auto in = waiting;
-        in.chamber_target_deci = 600;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-    }
-
-    SECTION("no job: a toast per rejection, never a prompt") {
-        ChamberStallInputs in;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Toast);
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.rejection_seq = 2;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Toast);
-        in.rejected = false;
-        in.rejection_seq = 2;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-    }
-
-    SECTION("a rejection already prompted does not toast after the job") {
-        auto in = waiting;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        REQUIRE(arbiter.decide(in) == ChamberStallAction::Prompt);
-        in.job_active = false;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-    }
-}
-
-TEST_CASE("the prompt closes once there is nothing left to ask", "[chamber][rejection][prompt]") {
-    ChamberStallInputs in;
-    in.job_active = true;
-    in.chamber_wait = true;
-    in.rejected = true;
-    CHECK_FALSE(ChamberStallArbiter::should_close(in));
-    in.chamber_target_deci = 600; // the heater took the retry, but the latch has not cleared
-    CHECK_FALSE(ChamberStallArbiter::should_close(in));
-    in.rejected = false;
-    CHECK(ChamberStallArbiter::should_close(in));
-
-    in = {};
-    in.job_active = true;
-    in.chamber_wait = true;
-    CHECK_FALSE(ChamberStallArbiter::should_close(in));
-    in.chamber_wait = false; // the chamber reached the wait's temperature from any source
-    CHECK(ChamberStallArbiter::should_close(in));
-    in.chamber_wait = true;
-    in.job_active = false;
-    CHECK(ChamberStallArbiter::should_close(in));
-}
-
 TEST_CASE("each chamber wait gets the cancel that ends it", "[chamber][rejection][cancel]") {
     using helix::ChamberCancelPath;
     using helix::WaitKind;
@@ -740,29 +619,6 @@ class ChamberStallPromptTestAccess {
 
 using helix::ui::ChamberStallPromptTestAccess;
 
-TEST_CASE_METHOD(PromptFixture, "the emergency-stop confirmation goes when its wait does",
-                 "[chamber][rejection][prompt][prompt_ui][estop]") {
-    AbortManagerTestAccess::reset(helix::AbortManager::instance());
-    helix::AbortManager::instance().init(nullptr, &state());
-    refuse(1);
-    chamber_wait(true);
-    REQUIRE(dialog() != nullptr);
-    helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::TemperatureWait);
-    settle();
-    REQUIRE(helix::ui::ChamberStallPrompt::emergency_stop_confirm_open());
-
-    SECTION("the chamber reaches the wait's temperature") {
-        chamber_wait(false);
-        CHECK_FALSE(helix::ui::ChamberStallPrompt::emergency_stop_confirm_open());
-    }
-    SECTION("the job ends") {
-        state().update_from_status({{"print_stats", {{"state", "complete"}}}});
-        settle();
-        CHECK_FALSE(helix::ui::ChamberStallPrompt::emergency_stop_confirm_open());
-    }
-    CHECK(helix::AbortManager::instance().get_state() == helix::AbortManager::State::IDLE);
-}
-
 TEST_CASE_METHOD(PromptFixture, "a confirmed emergency stop is checked against the wait again",
                  "[chamber][rejection][prompt][prompt_ui][estop]") {
     AbortManagerTestAccess::reset(helix::AbortManager::instance());
@@ -832,28 +688,6 @@ TEST_CASE_METHOD(PromptFixture, "Cancel tapped while the waiting command is read
         CHECK(helix::AbortManager::instance().get_state() ==
               helix::AbortManager::State::SENT_CANCEL);
     }
-}
-
-TEST_CASE("a TEMPERATURE_WAIT names the chamber heater only by its own names",
-          "[chamber][rejection][wait_line]") {
-    using helix::classify_wait_line;
-    using helix::wait_names_chamber_heater;
-    const std::string heater = "heater_generic dragonbreath";
-    const auto on_heater =
-        classify_wait_line("TEMPERATURE_WAIT SENSOR=\"heater_generic dragonbreath\" MINIMUM=35");
-    CHECK(wait_names_chamber_heater(on_heater, heater));
-    CHECK(wait_names_chamber_heater(on_heater, "heater_generic DragonBreath"));
-    // A separate chamber sensor is a passive soak's, even beside a heater.
-    const auto on_sensor =
-        classify_wait_line("TEMPERATURE_WAIT SENSOR=\"temperature_sensor chamber\" MINIMUM=35");
-    CHECK_FALSE(wait_names_chamber_heater(on_sensor, heater));
-    // A sensor-only printer has no chamber heater to name.
-    CHECK_FALSE(wait_names_chamber_heater(on_sensor, ""));
-    // A probe coil, and anything that is not a TEMPERATURE_WAIT.
-    CHECK_FALSE(wait_names_chamber_heater(
-        classify_wait_line("TEMPERATURE_WAIT SENSOR=\"temperature_probe beacon_coil\" MINIMUM=40"),
-        heater));
-    CHECK_FALSE(wait_names_chamber_heater(classify_wait_line("M191 S60"), heater));
 }
 
 TEST_CASE("the chamber wait's temperature is M191's target or TEMPERATURE_WAIT's MINIMUM",

@@ -1,22 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# End-to-end runs of the bundled install.sh (prestonbrown/helixscreen#1600).
-#
-# Every other installer test calls one function; these run the whole script, so
-# the handoff between steps is what they pin. The bundle is rebuilt from
-# scripts/lib/installer/ exactly as the release workflow builds it, then run
-# under BusyBox ash inside a user + mount + pid + net namespace
-# (fixtures/install_e2e_scenario.sh): tmpfs over every directory it writes, a
-# stateful systemctl stub, and a fake x86 release - /bin/true for the binaries,
-# the tracked config/ tree and launcher, and enough padding to pass the size check.
-#
-# The host is a Debian box running Klipper as root in one of two shapes. With
-# Moonraker's config at /root/printer_data/config (the default), the install
-# lands at /root/helixscreen with its config linked into printer_data. Bare
-# (E2E_HOST=bare), it lands at /opt/helixscreen with its config inside the
-# payload, which is the shape an update's backup-and-restore has to carry.
-# Each test gets a fresh root.
+# Whole runs of the bundled install.sh (#1600) under BusyBox ash in a user,
+# mount, pid and net namespace (fixtures/install_e2e_scenario.sh), with a
+# stateful systemctl stub and a fake x86 release. The host is a Debian box
+# running Klipper as root: with Moonraker's config in /root/printer_data (the
+# install lands in /root/helixscreen, config linked into printer_data), or
+# E2E_HOST=bare (/opt/helixscreen, config inside the payload).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 SCENARIO="$WORKTREE_ROOT/tests/shell/fixtures/install_e2e_scenario.sh"
@@ -28,11 +18,7 @@ setup_file() {
     local art="$BATS_FILE_TMPDIR/e2e"
     mkdir -p "$art/stubs" "$art/seed"
     bash "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$art/install.sh" >/dev/null
-    # The stub systemctl brings a unit up at once, so the installer's one-second
-    # waits for a service to start measure nothing here and were most of this
-    # file's run time. BusyBox ash runs sleep in-process, out of reach of a
-    # bound stub, so this copy of the bundle shadows it with a function that
-    # still waits on the real clock, briefly.
+    # The stub systemctl starts units at once, so shorten the installer's waits.
     sed -i '1a sleep() { command sleep 0.02; }' "$art/install.sh"
 
     _make_release "$art" 1 v1.0.0
@@ -466,30 +452,24 @@ $output"
     lacks "Dry run, nothing changed." "$output"
 }
 
-@test "install.sh e2e: answering n at the prompt changes nothing" {
+@test "install.sh e2e: at the prompt, n changes nothing and y installs" {
     command -v script >/dev/null 2>&1 || skip "no script(1) for a pseudo-terminal"
     run_scenario install-tty-no
     lacks "SKIP no script" "$output"
-    local s
-    s=$(snap 1-install-tty-no)
-
     contains "Continue? [Y/n]" "$output"
     contains "Nothing changed." "$output"
+    local s
+    s=$(snap 1-install-tty-no)
     run diff -r -x 'e2e-*.log' "$(snap_seed)" "$s"
     [ "$status" -eq 0 ] || fail "answering n changed the tree:
 $output"
     [ -z "$(changing_systemctl_calls "$s")" ] \
         || fail "answering n made changing systemctl calls: $(changing_systemctl_calls "$s")"
-}
 
-@test "install.sh e2e: answering y at the prompt installs" {
-    command -v script >/dev/null 2>&1 || skip "no script(1) for a pseudo-terminal"
+    rm -rf "$WORK/out" && mkdir "$WORK/out"
     run_scenario install-tty-yes
-    lacks "SKIP no script" "$output"
-    local s
-    s=$(snap 1-install-tty-yes)
-
     contains "Continue? [Y/n]" "$output"
+    s=$(snap 1-install-tty-yes)
     [ -f "$s$UNIT" ] || fail "no systemd unit after answering y"
     [ "$(cat "$s$INST/ui_xml/e2e-release.txt")" = "v1.0.0" ]
     grep -qx "systemctl start helixscreen" "$s/var/log/e2e-systemctl.log"
@@ -579,21 +559,20 @@ run_progress() { # step
     [ "$(printf '%s\n' "$stream" | tail -1)" = "$(printf 'HELIX-PROGRESS\tresult\tok')" ]
 }
 
-@test "install.sh e2e --progress: a failing run ends with result fail and a reason" {
-    run_progress install-progress-fail || true
+@test "install.sh e2e --progress: a failing run or bad argument ends with one result fail; --desktop names its platform" {
+    run_progress install-progress-fail
+    local last
     last=$(printf '%s\n' "$stream" | tail -1)
     [ "$(printf '%s' "$last" | cut -f1-3)" = "$(printf 'HELIX-PROGRESS\tresult\tfail')" ]
     [ -n "$(printf '%s' "$last" | cut -f4)" ]
     [ "$(printf '%s\n' "$stream" | grep -c "${TAB}result${TAB}")" -eq 1 ]
-}
 
-@test "install.sh e2e --progress: a --desktop run reports the platform it installs as" {
-    run_progress progress-desktop-dry-run
-    [ "$(lines_of platform "$stream" | cut -f3)" = "x86-desktop" ]
-}
-
-@test "install.sh e2e --progress: a bad argument ends with result fail and emits no step or platform line" {
+    rm -rf "$WORK/out" && mkdir "$WORK/out"
     run_progress progress-bad-arg
     [ "$(printf '%s\n' "$stream" | grep -c "^HELIX-PROGRESS${TAB}")" -eq 1 ]
     [ "$(printf '%s\n' "$stream" | tail -1 | cut -f1-3)" = "$(printf 'HELIX-PROGRESS\tresult\tfail')" ]
+
+    rm -rf "$WORK/out" && mkdir "$WORK/out"
+    run_progress progress-desktop-dry-run
+    [ "$(lines_of platform "$stream" | cut -f3)" = "x86-desktop" ]
 }

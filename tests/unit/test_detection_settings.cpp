@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_settings_safety.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_fixtures.h"
+#include "../test_helpers/widget_in_tree.h"
+#include "core/update_queue.h"
+#include "detection_manager.h"
+#include "detection_source.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "printer_state.h"
+#include "safety_settings_manager.h"
+#include "settings_manager.h"
+#include "u1_stock_detection_source.h"
+
+#include <lvgl.h>
+#include <memory>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
+// The detection rows in Settings > Safety are driven by XML bindings alone
+//
+// Only building the real overlay catches a dropped attribute, which leaves a row
+// always visible with no parse error. Registering the U1 source creates the
+// subjects at 0 without seeding anything.
+
+using helix::ui::UpdateQueue;
+
+namespace {
+
+struct DetectionRowsFixture : public LVGLUITestFixture {
+    DetectionRowsFixture() {
+        SettingsManager::instance().init_subjects();
+        auto& m = helix::detection::DetectionManager::instance();
+        // Registers detection_available into LVGL's global subject scope at 0
+        // (the U1 source starts unavailable; nothing seeds).
+        m.reset_for_test();
+        m.register_source(std::make_unique<helix::detection::U1StockSource>(nullptr));
+        avail_ = m.subject_detection_available();
+        REQUIRE(avail_ != nullptr);
+
+        enabled_ = lv_xml_get_subject(nullptr, "detection_enabled");
+        pause_ = lv_xml_get_subject(nullptr, "detection_pause_on_detect");
+        applicable_ = m.subject_detection_pause_applicable();
+        REQUIRE(enabled_ != nullptr);
+        REQUIRE(pause_ != nullptr);
+        REQUIRE(applicable_ != nullptr);
+    }
+
+    ~DetectionRowsFixture() override {
+        if (root_ && helix::test::widget_in_tree(root_)) {
+            lv_obj_delete(root_);
+        }
+        root_ = nullptr;
+        UpdateQueue::instance().drain();
+        // Back to the defaults other cases in this binary assume.
+        lv_subject_set_int(avail_, 0);
+        lv_subject_set_int(enabled_, 1);
+        lv_subject_set_int(pause_, 1);
+        lv_subject_set_int(applicable_, 0);
+        UpdateQueue::instance().drain();
+    }
+
+    void build() {
+        root_ = static_cast<lv_obj_t*>(
+            lv_xml_create(test_screen(), "settings_safety_overlay", nullptr));
+        REQUIRE(root_ != nullptr);
+        process_lvgl(10);
+    }
+
+    lv_obj_t* container() {
+        lv_obj_t* c = lv_obj_find_by_name(root_, "container_detection");
+        REQUIRE(c != nullptr);
+        return c;
+    }
+
+    lv_obj_t* root_ = nullptr;
+    lv_subject_t* avail_ = nullptr;
+    lv_subject_t* enabled_ = nullptr;
+    lv_subject_t* pause_ = nullptr;
+    lv_subject_t* applicable_ = nullptr;
+};
+
+} // namespace
+
+// The bed-check row stands apart from the spaghetti rows: it is gated on a
+// printer that can switch its own bed check, not on detection at large.
+TEST_CASE_METHOD(DetectionRowsFixture, "Bed check row follows detection_bed_check_available",
+                 "[detection][settings][safety][binding][bed_check]") {
+    auto& m = helix::detection::DetectionManager::instance();
+    lv_subject_t* bed_available = m.subject_bed_check_available();
+    lv_subject_t* bed_enabled = m.subject_bed_check_enabled();
+    auto bed_container = [this] {
+        lv_obj_t* c = lv_obj_find_by_name(root_, "container_bed_check");
+        REQUIRE(c != nullptr);
+        return c;
+    };
+    auto bed_toggle = [this] {
+        lv_obj_t* row = lv_obj_find_by_name(root_, "row_bed_check");
+        REQUIRE(row != nullptr);
+        lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
+        REQUIRE(toggle != nullptr);
+        return toggle;
+    };
+
+    lv_subject_set_int(avail_, 1);
+    lv_subject_set_int(bed_available, 0);
+    build();
+    CHECK_FALSE(lv_obj_is_hidden(container()));
+    CHECK(lv_obj_is_hidden(bed_container()));
+
+    // A printer with a bed check shows the row, toggled to its state.
+    lv_subject_set_int(bed_enabled, 0);
+    lv_subject_set_int(bed_available, 1);
+    process_lvgl(10);
+    CHECK_FALSE(lv_obj_is_hidden(bed_container()));
+    CHECK_FALSE(lv_obj_has_state(bed_toggle(), LV_STATE_CHECKED));
+
+    lv_subject_set_int(bed_enabled, 1);
+    process_lvgl(10);
+    CHECK(lv_obj_has_state(bed_toggle(), LV_STATE_CHECKED));
+    CHECK_FALSE(lv_obj_has_state(bed_toggle(), LV_STATE_DISABLED));
+
+    // A detection module switched off as a whole greys the row.
+    lv_subject_set_int(m.subject_bed_check_switchable(), 0);
+    process_lvgl(10);
+    CHECK(lv_obj_has_state(bed_toggle(), LV_STATE_DISABLED));
+
+    lv_subject_set_int(bed_available, 0);
+    lv_subject_set_int(bed_enabled, 1);
+    lv_subject_set_int(m.subject_bed_check_switchable(), 1);
+}
+
+TEST_CASE_METHOD(DetectionRowsFixture, "Safety rows write the motors-off and power settings",
+                 "[settings][safety][binding]") {
+    helix::settings::get_safety_settings_overlay().register_callbacks();
+    auto& safety = helix::SafetySettingsManager::instance();
+    const bool saved_motors = safety.get_motors_off_require_confirmation();
+    const bool saved_power = safety.get_power_require_confirmation();
+    const helix::PowerTarget saved_target = safety.get_power_target();
+    build();
+    auto inner = [this](const char* row, const char* widget) {
+        lv_obj_t* r = lv_obj_find_by_name(root_, row);
+        REQUIRE(r != nullptr);
+        lv_obj_t* w = lv_obj_find_by_name(r, widget);
+        REQUIRE(w != nullptr);
+        return w;
+    };
+    auto flip = [](lv_obj_t* toggle, bool on) {
+        if (on) {
+            lv_obj_add_state(toggle, LV_STATE_CHECKED);
+        } else {
+            lv_obj_remove_state(toggle, LV_STATE_CHECKED);
+        }
+        lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    };
+
+    for (bool on : {false, true}) {
+        CAPTURE(on);
+        flip(inner("row_motors_off_confirm", "toggle"), on);
+        CHECK(safety.get_motors_off_require_confirmation() == on);
+        flip(inner("row_power_confirm", "toggle"), on);
+        CHECK(safety.get_power_require_confirmation() == on);
+    }
+    lv_obj_t* target = inner("row_power_target", "dropdown");
+    lv_dropdown_set_selected(target, 2);
+    lv_obj_send_event(target, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(safety.get_power_target() == helix::PowerTarget::Screen);
+
+    safety.set_motors_off_require_confirmation(saved_motors);
+    safety.set_power_require_confirmation(saved_power);
+    safety.set_power_target(saved_target);
+}
+
+using helix::detection::DetectionEvent;
+using helix::detection::DetectionKind;
+using json = nlohmann::json;
+
+TEST_CASE_METHOD(XMLTestFixture, "U1StockSource reports a dirty bed and explains the pause",
+                 "[detection][u1][bed_check]") {
+    helix::detection::U1StockSource src(&state());
+    src.set_capable(true);
+    helix::detection::DetectionEvent got;
+    int fired = 0;
+    src.set_callback([&](const helix::detection::DetectionEvent& e) {
+        got = e;
+        ++fired;
+    });
+    src.start();
+    auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+
+    state().update_from_status(
+        json{{"print_stats", {{"state", "printing"}, {"exception", json::object()}}}});
+    drain();
+    CHECK_FALSE(src.explains_current_pause());
+
+    // The U1 bed check's own report: id 532, code 1, then the pause.
+    state().update_from_status(json{{"print_stats",
+                                     {{"state", "paused"},
+                                      {"exception",
+                                       {{"id", 532},
+                                        {"index", 0},
+                                        {"code", 1},
+                                        {"message", "detected dirty bed"},
+                                        {"level", 2}}}}}});
+    drain();
+    REQUIRE(fired == 1);
+    CHECK(got.kind == DetectionKind::DirtyBed);
+    CHECK(got.already_paused);
+    CHECK(got.message == "detected dirty bed");
+    CHECK(src.explains_current_pause());
+
+    // A source the probe never confirmed explains nothing.
+    src.set_capable(false);
+    CHECK_FALSE(src.explains_current_pause());
+}

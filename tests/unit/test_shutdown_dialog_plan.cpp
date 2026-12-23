@@ -31,6 +31,7 @@
 #include "printer_state.h"
 #include "system_power.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -169,21 +170,6 @@ TEST_CASE("logind authorization errors are recognised", "[shutdown][power]") {
     CHECK_FALSE(is_authorization_error("org.freedesktop.login1.OperationInProgress"));
     CHECK_FALSE(is_authorization_error(""));
     CHECK_FALSE(is_authorization_error(nullptr));
-}
-
-TEST_CASE("Screen power failure toast names a missing permission", "[shutdown][power]") {
-    CHECK(screen_power_failure_message(PowerResult::Dispatched, false) == nullptr);
-    CHECK(screen_power_failure_message(PowerResult::Dispatched, true) == nullptr);
-
-    const std::string denied = screen_power_failure_message(PowerResult::NotAuthorized, false);
-    CHECK(denied.find("not permitted") != std::string::npos);
-    CHECK(denied.find("Restart HelixScreen") != std::string::npos);
-    CHECK(std::string(screen_power_failure_message(PowerResult::NotAuthorized, true)) == denied);
-
-    CHECK(std::string(screen_power_failure_message(PowerResult::Failed, false)) ==
-          "Screen shutdown failed");
-    CHECK(std::string(screen_power_failure_message(PowerResult::Failed, true)) ==
-          "Screen reboot failed");
 }
 
 TEST_CASE("Local power holds black only after the request dispatched", "[shutdown][power]") {
@@ -367,5 +353,46 @@ TEST_CASE_METHOD(FreshPrinterStateFixture,
         helix::show_shutdown_dialog(&api(), modal, lifetime, test_screen());
         REQUIRE(modal.is_visible());
         CHECK_FALSE(note_visible(modal));
+    }
+}
+
+// Runs the local action only on the printer's own host: powering this device down for a
+// remote printer would kill the screen and leave the printer up.
+TEST_CASE_METHOD(HelixTestFixture, "A failed machine action runs the local one only where allowed",
+                 "[shutdown][power]") {
+    using helix::PowerResult;
+    struct Row {
+        const char* name;
+        bool is_reboot;
+        bool allow_local;
+        bool has_local;
+        PowerResult local_result;
+        int calls;
+        PowerResult handled;
+    };
+    const Row rows[] = {
+        {"same host, reboot", true, true, true, PowerResult::Dispatched, 1,
+         PowerResult::Dispatched},
+        {"same host, shutdown", false, true, true, PowerResult::Dispatched, 1,
+         PowerResult::Dispatched},
+        {"the local action fails", true, true, true, PowerResult::Failed, 1, PowerResult::Failed},
+        {"refused by polkit", false, true, true, PowerResult::NotAuthorized, 1,
+         PowerResult::NotAuthorized},
+        {"remote printer", true, false, true, PowerResult::Dispatched, 0, PowerResult::Failed},
+        {"no local action", true, true, false, PowerResult::Dispatched, 0, PowerResult::Failed},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        int calls = 0;
+        std::function<PowerResult()> local;
+        if (r.has_local) {
+            local = [&]() {
+                ++calls;
+                return r.local_result;
+            };
+        }
+        CHECK(helix::handle_machine_power_failure("sudo: not found", r.is_reboot, r.allow_local,
+                                                  local) == r.handled);
+        CHECK(calls == r.calls);
     }
 }

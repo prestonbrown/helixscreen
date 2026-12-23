@@ -81,59 +81,6 @@ TEST_CASE_METHOD(HhFourGates,
     CHECK(helper.captured_gcodes.empty());
 }
 
-TEST_CASE("A VirtualSelector disables the servo, selector and encoder actions",
-          "[ams][happy_hare][device_actions]") {
-    for (const bool type_b : {true, false}) {
-        INFO((type_b ? "VirtualSelector" : "default selector"));
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.initialize_test_gates(4);
-        helper.set_config_defaults_for_test();
-        if (type_b)
-            helper.set_selector_type("VirtualSelector");
-
-        const auto actions = helper.get_device_actions();
-        for (const char* id : {"servo_buzz", "calibrate_encoder", "servo_up", "servo_move",
-                               "servo_down", "selector_speed", "clog_detection"}) {
-            INFO(id);
-            const auto* a = find_action(actions, id);
-            REQUIRE(a != nullptr);
-            CHECK(a->enabled == !type_b);
-            if (type_b)
-                CHECK_FALSE(a->disable_reason.empty());
-        }
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a Happy Hare speed slider in the section overlay opens at its value and applies",
-                 "[ams][happy_hare][device_actions][device-section]") {
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-    AmsBackendHappyHareTestHelper& helper = *helper_reg;
-    helper.initialize_test_gates(4);
-    helper.set_config_defaults_for_test();
-
-    auto& overlay = helix::ui::get_ams_device_section_detail_overlay();
-    overlay.init_subjects();
-    overlay.show(test_screen(), "speed", "Speed");
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    lv_obj_t* slider =
-        helix::test::find_device_action_slider(overlay.get_root(), "gear_from_buffer_speed");
-    REQUIRE(slider != nullptr);
-    CHECK(lv_slider_get_value(slider) == 180);
-
-    lv_slider_set_value(slider, 200, LV_ANIM_OFF);
-    lv_obj_send_event(slider, LV_EVENT_RELEASED, nullptr);
-    CHECK(helper.has_gcode_containing("GEAR_FROM_BUFFER_SPEED=200"));
-
-    NavigationManager::instance().go_back();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(10);
-    helix::ui::destroy_static_panels();
-}
-
 TEST_CASE_METHOD(HhFourGates, "reapply_overrides sends one MMU_TEST_CONFIG command per setting",
                  "[ams][happy_hare][device_actions]") {
     helper.set_config_defaults_for_test();
@@ -335,75 +282,6 @@ TEST_CASE_METHOD(HhHelper, "an outside re-bind takes the old spool's brand off a
     CHECK(helper.get_slot_info(2).brand == "Sunlu");
 }
 
-TEST_CASE("HappyHare override survives a gate-map update that omits identity",
-          "[ams][happyhare][override]") {
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-    AmsBackendHappyHareTestHelper& helper = *helper_reg;
-    helper.initialize_test_gates(4);
-
-    SlotInfo info = helper.get_slot_info(0);
-    info.brand = "Polymaker";
-    info.spool_name = "PolyLite Grey";
-    info.spoolman_id = 42;
-    info.spoolman_filament_id = 55;
-    info.total_weight_g = 1000.0f;
-    helix::test::edit_slot_as_user(helper, 0, info);
-    REQUIRE(helper.get_slot_info(0).spoolman_filament_id == 55);
-
-    // A gate-map refresh that clears the spool id upstream.
-    helper.feed_mmu_gate_spool_ids({0, 0, 0, 0});
-
-    const SlotInfo after = helper.get_slot_info(0);
-    CHECK(after.brand == "Polymaker");
-    CHECK(after.spool_name == "PolyLite Grey");
-    CHECK(after.spoolman_id == 42);
-    CHECK(after.spoolman_filament_id == 55);
-    CHECK(after.total_weight_g == Catch::Approx(1000.0f));
-}
-
-TEST_CASE_METHOD(HhFourGates, "HappyHare clear_slot_override drops the retained identity",
-                 "[ams][happyhare][override][1625]") {
-    SlotInfo info;
-    info.brand = "Polymaker";
-    info.spoolman_id = 42;
-    helix::test::apply_edit(helper, 0, info);
-    helper.set_gate_spoolman_link(0, 42, 77, 3);
-    REQUIRE(helper.get_slot_info(0).spoolman_filament_id == 77);
-
-    helper.clear_slot_override(0);
-
-    const SlotInfo after = helper.get_slot_info(0);
-    CHECK(after.brand.empty());
-    CHECK(after.spoolman_id == 0);
-    // All three handles die together: a surviving filament handle would keep
-    // naming a Spoolman record the cleared slot is no longer linked to.
-    CHECK(after.spoolman_filament_id == 0);
-    CHECK(after.spoolman_vendor_id == 0);
-}
-
-TEST_CASE_METHOD(HhFourGates, "HappyHare persist_override records black, temps and no sentinel",
-                 "[ams][happyhare][override]") {
-    SlotInfo info;
-    info.material = "PETG";
-    info.color_rgb = 0x000000; // a deliberate pure black
-    info.bed_temp = 80;
-    info.nozzle_temp_min = 230;
-    info.nozzle_temp_max = 250;
-    helix::test::apply_edit(helper, 0, info);
-    info.color_rgb = helix::kAmsDefaultSlotColor;
-    helix::test::apply_edit(helper, 1, info);
-
-    REQUIRE(helper.has_gate_override(0));
-    REQUIRE(helper.has_gate_override(1));
-    const auto& black = helix::HappyHareTestAccess::overrides(helper).at(0);
-    CHECK(black.color_set);
-    CHECK(black.color_rgb == 0x000000u);
-    CHECK(black.material == "PETG");
-    CHECK(black.bed_temp == 80);
-    CHECK(black.nozzle_temp == 240); // midpoint of min/max
-    CHECK_FALSE(helix::HappyHareTestAccess::overrides(helper).at(1).color_set);
-}
-
 // Bypass: Happy Hare has to answer for itself, same as AFC (#1229)
 //
 // The twin of "AFC enable_bypass refuses while filament is at the toolhead" in
@@ -516,46 +394,6 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare names its sensor and heater from live 
     }
 }
 
-TEST_CASE("Happy Hare offers a dryer only with a heater, which takes a live temperature",
-          "[ams][happy_hare][v4][dryer][emu][capability]") {
-    // Happy Hare's environment manager always publishes drying_state, so a
-    // passive box with only sensors must not offer drying (MMU_HEATER would be
-    // refused with "No MMU heater configured"). MMU_HEATER TEMP= retargets a
-    // running cycle; TIMER is read only on DRY=1, which is refused mid-cycle,
-    // so the duration cannot change live, whichever form the heater config takes.
-    using J = nlohmann::json;
-    struct Row {
-        const char* name;
-        J machine;
-        bool supported;
-    };
-    const Row rows[] = {
-        {"sensors only",
-         J{{"environment_sensors", "temperature_sensor Lane_0, temperature_sensor Lane_1, "
-                                   "temperature_sensor Lane_2, temperature_sensor Lane_3"}},
-         false},
-        {"one shared heater", J{{"filament_heater", "heater_generic MMU_heater"}}, true},
-        {"a heater per gate",
-         J{{"filament_heaters", "heater_generic Lane_0_heater, heater_generic Lane_1_heater"}},
-         true},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.initialize_test_gates(4);
-        helper.test_apply_heater_config({{"mmu_machine", row.machine}});
-        helper.test_parse_mmu_state({{"drying_state", J::array({"", "", "", ""})}});
-
-        const auto d = helper.get_dryer_info();
-        CHECK(d.supported == row.supported);
-        if (row.supported) {
-            CHECK(d.supports_live_temp);
-            CHECK_FALSE(d.supports_live_duration);
-        }
-    }
-}
-
 TEST_CASE("A per-gate drying_state array reaches every gate's zone",
           "[ams][happy_hare][emu][zones]") {
     using namespace helix::printer;
@@ -577,44 +415,6 @@ TEST_CASE("A per-gate drying_state array reaches every gate's zone",
     REQUIRE(zones.size() == 3);
     CHECK(zones[0].state == ZoneDryingState::Queued);
     CHECK(zones[2].state == ZoneDryingState::Active);
-}
-
-TEST_CASE("Happy Hare updates a running dryer: TEMP alone, a restart for a new duration",
-          "[ams][happy_hare][dryer][update]") {
-    // A bare TEMP= retargets without touching the clock; a new duration needs
-    // STOP then DRY=1, since DRY=1 mid-cycle is refused.
-    struct Row {
-        const char* name;
-        float temp;
-        int minutes;
-        std::vector<const char*> sent;
-        std::vector<const char*> never;
-    };
-    const Row rows[] = {
-        {"temperature only", 50.0f, -1, {"MMU_HEATER TEMP=50"}, {"DRY=1", "TIMER=", "STOP=1"}},
-        {"a new duration",
-         50.0f,
-         90,
-         {"MMU_HEATER STOP=1", "MMU_HEATER DRY=1 TEMP=50 TIMER=90"},
-         {}},
-        {"nothing changed", -1, -1, {}, {"MMU_HEATER"}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.test_apply_heater_config(
-            {{"mmu_machine", {{"filament_heater", "heater_generic MMU_heater"}}}});
-        helper.clear_captured_gcodes();
-
-        REQUIRE(helper.update_drying(row.temp, row.minutes).success());
-        for (const char* g : row.sent)
-            CHECK(helper.has_gcode(g));
-        for (const char* fragment : row.never)
-            CHECK_FALSE(helper.has_gcode_containing(fragment));
-        if (row.sent.empty())
-            CHECK(helper.captured_gcodes.empty());
-    }
 }
 
 // A persisted override IS a user edit. The lock flags are how any consumer of
@@ -671,20 +471,4 @@ TEST_CASE("Happy Hare machine-motion actions are refused while a print holds the
             CHECK(helper.has_gcode_containing(row.sent));
         }
     }
-}
-
-TEST_CASE("Happy Hare runs only the device actions it offers and has enabled",
-          "[ams][happy_hare][device_actions]") {
-    AmsBackendHappyHareTestHelper helper;
-    CHECK(helper.execute_device_action("not_an_action").result == AmsResult::NOT_SUPPORTED);
-
-    helper.initialize_test_gates(4);
-    helper.set_config_defaults_for_test();
-    helper.set_selector_type("VirtualSelector"); // no servo on any unit
-    const auto actions = helper.get_device_actions();
-    const auto* buzz = find_action(actions, "servo_buzz");
-    REQUIRE(buzz != nullptr);
-    REQUIRE_FALSE(buzz->enabled);
-    CHECK(helper.execute_device_action("servo_buzz").result == AmsResult::WRONG_STATE);
-    CHECK(helper.captured_gcodes.empty());
 }

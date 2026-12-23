@@ -481,17 +481,6 @@ TEST_CASE_METHOD(Landscape800, "the printer tile skips the image lookup on a dat
     cfg->set<std::string>(cfg->df() + helix::wizard::PRINTER_TYPE, "");
 }
 
-TEST_CASE_METHOD(Landscape800, "chips lay out again when the printer tile resizes",
-                 "[print_status]") {
-    settle();
-    const int before = tiles().layout_count();
-    lv_obj_set_height(tile_, lv_obj_get_height(tile_) - 30);
-    lv_obj_update_layout(root_);
-    UpdateQueue::instance().drain();
-    process_lvgl(50); // the chip update is coalesced onto a timer
-    CHECK(tiles().layout_count() > before);
-}
-
 TEST_CASE_METHOD(Landscape800, "the speed_flow chip shows only during a job, Warn at speed 104",
                  "[print_status]") {
     set_int(state().motion_state().get_speed_factor_subject(), 100);
@@ -903,19 +892,6 @@ TEST_CASE_METHOD(Landscape800, "More shows only for two entries; a lone entry ge
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(Portrait320, "a narrow strip stacks progress over a full row of buttons",
-                 "[print_status]") {
-    REQUIRE(subject_int("ps_strip_stacked") == 1);
-    lv_obj_t* buttons = lv_obj_find_by_name(root_, "ps_strip_buttons");
-    lv_obj_t* progress = lv_obj_find_by_name(root_, "ps_strip_progress");
-    lv_obj_t* strip = lv_obj_find_by_name(root_, "ps_strip");
-    REQUIRE(buttons != nullptr);
-    REQUIRE(progress != nullptr);
-    CHECK(lv_obj_get_width(buttons) == lv_obj_get_content_width(strip));
-    CHECK(lv_obj_get_y(buttons) > lv_obj_get_y(progress));
-    CHECK(lv_obj_get_height(buttons) == theme_manager_get_spacing("button_height"));
-}
-
 namespace {
 
 /// Every chip the tile can show at once: three heaters, three fans, the light
@@ -1070,29 +1046,6 @@ TEST_CASE_METHOD(Landscape800, "pre-print progress and the elapsed tick re-read 
     UpdateQueue::instance().drain();
 }
 
-// Heater readings arrive with every status update, idle or not, and reading the
-// checklist asks the collector's predictor for its phase durations, which
-// falls back to a printer-database lookup when there is no history.
-TEST_CASE_METHOD(Landscape800, "a heater reading does not re-read the checklist",
-                 "[print_status]") {
-    int reads = 0;
-    tiles().set_checklist_source([&reads]() -> std::optional<PreprintChecklistInput> {
-        ++reads;
-        return PreprintChecklistInput{};
-    });
-
-    auto& temps = state().temperature_state();
-    for (int deci = 250; deci < 260; ++deci) {
-        set_int(temps.get_bed_temp_subject(), deci);
-        set_int(temps.get_active_extruder_temp_subject(), deci);
-        UpdateQueue::instance().drain();
-        process_lvgl(50); // the coalesced chip update runs on its own timer
-    }
-    settle();
-
-    CHECK(reads == 0);
-}
-
 TEST_CASE_METHOD(Landscape800, "a fan spinning up mid-print does not change the mode",
                  "[print_status]") {
     size_printer_area(root_, 200, 280);
@@ -1165,37 +1118,6 @@ TEST_CASE_METHOD(Landscape800, "heater duty and temperature readings skip the fu
     reading(temps.get_chamber_temp_subject(), 380);
     CHECK(tiles().layout_count() == settled);
     PrinterStateTestAccess::get_fan_state(state()).init_fans({});
-}
-
-TEST_CASE_METHOD(Landscape800, "a rebuilt tree gets its chips placed by the next pass",
-                 "[print_status]") {
-    auto& temps = state().temperature_state();
-    set_int(temps.get_bed_target_subject(), 600);
-    set_int(temps.get_bed_temp_subject(), 600);
-    settle();
-    const auto bed_chip = [&] {
-        lv_obj_t* chip = lv_obj_find_by_name(root_, "ps_chip_bed");
-        REQUIRE(chip != nullptr);
-        return chip;
-    };
-    REQUIRE_FALSE(lv_obj_is_hidden(bed_chip()));
-
-    lv_obj_t* cached = panel().get_panel();
-    panel().destroy_overlay_ui(cached);
-    process_lvgl(50);
-    root_ = panel().create(test_screen());
-    REQUIRE(root_ != nullptr);
-    lv_obj_set_hidden(root_, false);
-    settle();
-    // Only a pass that found the new tree's chips by name can have placed them.
-    CalloutRect placed{};
-    for (const auto& c : tiles().last_layout().chips) {
-        if (c.kind == CalloutKind::Bed) {
-            placed = c.rect;
-        }
-    }
-    CHECK_FALSE(lv_obj_is_hidden(bed_chip()));
-    CHECK(placed.w > 0);
 }
 
 TEST_CASE_METHOD(Landscape800, "a temperature tick after the tree is deleted places nothing",
@@ -1380,28 +1302,6 @@ TEST_CASE_METHOD(Landscape800,
 
     set_int(state().capabilities_state().subject(Capability::HasChamber), 0);
     set_int(lv_xml_get_subject(nullptr, "led_controllable"), 0);
-}
-
-TEST_CASE_METHOD(Landscape800, "the printer tile shows the exact-size copy of its picture",
-                 "[print_status]") {
-    tiles().use_displayed_image();
-    settle();
-    const std::string source = helix::PrinterImageManager::instance().get_displayed_image_path(
-        lv_display_get_horizontal_resolution(lv_display_get_default()));
-    REQUIRE_FALSE(source.empty());
-    lv_obj_update_layout(root_);
-    lv_obj_t* img = lv_obj_find_by_name(root_, "ps_printer_image");
-    REQUIRE(img != nullptr);
-    const std::string cache_path =
-        helix::get_cached_printer_image_path(source, lv_obj_get_width(img), lv_obj_get_height(img));
-    const std::string cache_src = "A:" + cache_path;
-    // A miss shows the scaled source and hands the copy to a worker; a hit shows it now.
-    INFO("source " << source);
-    REQUIRE(wait_until([&]() { return subject_str("ps_printer_image_src") == cache_src; }));
-    CHECK(std::filesystem::exists(cache_path));
-    // A reading tick keeps the copy.
-    settle();
-    CHECK(subject_str("ps_printer_image_src") == cache_src);
 }
 
 TEST_CASE_METHOD(Landscape800,
@@ -1736,23 +1636,6 @@ TEST_CASE_METHOD(Portrait600, "stacked tiles give the lane tray a strip under th
     CHECK_FALSE(shown(tray));
 }
 
-// The tray takes its room from the preview alone.
-TEST_CASE_METHOD(Portrait480x680Tray, "the lane tray leaves the printer tile its height at 480x680",
-                 "[print_status_tray]") {
-    ScopedLaneTrayGate gate(0);
-    settle();
-    settle();
-    const int32_t plain_h = lv_obj_get_height(tile_);
-    const int plain_mode = subject_int("ps_callout_mode");
-    REQUIRE(plain_h > 0);
-    gate.set(1);
-    settle();
-    settle();
-    CAPTURE(plain_h, lv_obj_get_height(tile_), subject_int("ps_lane_tray_h"));
-    CHECK(lv_obj_get_height(tile_) >= plain_h);
-    CHECK(subject_int("ps_callout_mode") == plain_mode);
-}
-
 TEST_CASE_METHOD(UltrawideTray, "several heads with no lanes keep the readouts, not an empty tray",
                  "[print_status_tray][ultrawide]") {
     ScopedLaneTrayGate gate(1); // a multi-head printer
@@ -1905,20 +1788,4 @@ TEST_CASE_METHOD(TallPortrait320, "the stacked Tune section is fitted again when
     lv_subject_set_int(pa_session, original);
     lv_obj_update_layout(root_);
     UpdateQueue::instance().drain();
-}
-
-TEST_CASE("a screen with no room for the Tune section keeps the Tune button",
-          "[print_status][tune_inline]") {
-    // 480x800 stacks but its job tile has no room; side by side never shows the section.
-    const bool stacked = GENERATE(true, false);
-    CAPTURE(stacked);
-    TileFixture fx(stacked ? 480 : 800, stacked ? 800 : 480);
-    show_running_print(fx.panel(), fx.root_);
-    REQUIRE(subject_int("ps_arrangement") == (stacked ? 1 : 0));
-    CHECK(subject_int("ps_tune_h") == 0);
-    CHECK_FALSE(shown(fx.root_, "ps_tune_slot"));
-    CHECK(shown(fx.root_, "btn_tune"));
-    if (!stacked) {
-        CHECK(lv_obj_find_by_name(fx.root_, "ps_tune") == nullptr); // never built
-    }
 }

@@ -1,11 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_wifi_pii_logging.py — the network-PII log gate.
-#
-# The gate flags SSIDs, BSSIDs and MACs logged at debug level or above, because
-# the log ring is captured at debug regardless of the user's verbosity and is
-# uploaded by the debug bundle, the crash reporter, and the `ctl log` RPC.
 
 GATE="scripts/check_wifi_pii_logging.py"
 
@@ -13,8 +8,6 @@ setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
 }
 
-# One bad call per line (the last wraps onto a second line). The gate must
-# report every one, by its line number.
 @test "every network identifier logged above trace is reported" {
     local -a rows=(
         'spdlog::debug("[X] ssid=@@", status.ssid);'

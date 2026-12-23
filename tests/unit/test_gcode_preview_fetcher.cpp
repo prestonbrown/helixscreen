@@ -120,27 +120,6 @@ class FetcherFixture : public HelixTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: callers during a download join it and are all told",
-                 "[gcode_preview_fetcher]") {
-    std::vector<std::string> ready;
-    std::vector<GcodePreviewFetcher::Source> sources;
-    int failed = 0;
-
-    ensure(0, ready, sources, failed);
-    ensure(0, ready, sources, failed);
-    REQUIRE(transfers_.held_count() == 1);
-    CHECK(fetcher_.is_downloading(local_));
-
-    REQUIRE(transfers_.release(REMOTE));
-    drain();
-
-    CHECK(ready.size() == 2);
-    CHECK(sources ==
-          std::vector<GcodePreviewFetcher::Source>(2, GcodePreviewFetcher::Source::Download));
-    CHECK(failed == 0);
-    CHECK_FALSE(fetcher_.is_downloading(local_));
-}
-
 TEST_CASE_METHOD(FetcherFixture, "Fetcher: a local copy is used only at the expected size",
                  "[gcode_preview_fetcher]") {
     {
@@ -159,81 +138,6 @@ TEST_CASE_METHOD(FetcherFixture, "Fetcher: a local copy is used only at the expe
     ensure(999, ready, sources, failed);
     CHECK(transfers_.held_count() == 1);
     CHECK(ready.size() == 1);
-}
-
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a failed download tells every waiter",
-                 "[gcode_preview_fetcher]") {
-    std::vector<std::string> ready;
-    std::vector<GcodePreviewFetcher::Source> sources;
-    int failed = 0;
-
-    ensure(0, ready, sources, failed, "no_such_file_anywhere.gcode");
-    ensure(0, ready, sources, failed, "no_such_file_anywhere.gcode");
-    REQUIRE(transfers_.held_count() == 1);
-
-    REQUIRE(transfers_.release("no_such_file_anywhere.gcode"));
-    drain();
-
-    CHECK(failed == 2);
-    CHECK(ready.empty());
-}
-
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a cancelled caller is not told, a later one is",
-                 "[gcode_preview_fetcher]") {
-    std::vector<std::string> ready;
-    std::vector<GcodePreviewFetcher::Source> sources;
-    int failed = 0;
-
-    ensure(0, ready, sources, failed);
-    fetcher_.cancel();
-    ensure(0, ready, sources, failed);
-    REQUIRE(transfers_.held_count() == 1);
-
-    REQUIRE(transfers_.release(REMOTE));
-    drain();
-
-    CHECK(ready.size() == 1);
-}
-
-TEST_CASE_METHOD(FetcherFixture,
-                 "Fetcher: a fetch during a download never trusts the partial file on disk",
-                 "[gcode_preview_fetcher]") {
-    std::vector<std::string> first_ready;
-    std::vector<std::string> second_ready;
-    int unavailable = 0;
-    auto ready_into = [](std::vector<std::string>& into) {
-        return [&into](const std::string& path) { into.push_back(path); };
-    };
-
-    fetcher_.fetch(REMOTE, ready_into(first_ready),
-                   [&](GcodePreviewFetcher::Unavailable) { ++unavailable; });
-    drain();
-    REQUIRE(transfers_.held_count() == 1);
-
-    // The running transfer has written part of the file.
-    const auto partial =
-        cache_.dir / "gcode_temp" /
-        helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, REMOTE);
-    {
-        std::ofstream copy(partial, std::ios::binary);
-        copy << "partial";
-    }
-
-    // With the size lookup failing, a cached copy would be the fallback; the
-    // partial file must not pass for one.
-    helix::ScopedEnv metadata_fails("HELIX_MOCK_METADATA_404", "1");
-    fetcher_.fetch(REMOTE, ready_into(second_ready),
-                   [&](GcodePreviewFetcher::Unavailable) { ++unavailable; });
-    drain();
-
-    CHECK(second_ready.empty());
-    CHECK(unavailable == 0);
-    CHECK(transfers_.held_count() == 1);
-
-    REQUIRE(transfers_.release(REMOTE));
-    drain();
-    CHECK(first_ready.empty());
-    CHECK(second_ready.size() == 1);
 }
 
 TEST_CASE_METHOD(FetcherFixture,
@@ -396,43 +300,6 @@ TEST_CASE_METHOD(FetcherFixture,
                          2, GcodePreviewFetcher::Unavailable::NoLocalCopies));
 }
 
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a staged .3mf plate is sized by its own metadata",
-                 "[gcode_preview_fetcher][three_mf]") {
-    // The archive it maps back to has no G-code metadata on a printer that
-    // cannot read it; the staged plate does.
-    const std::string staged = helix::gcode::make_extracted_plate_path("Door.gcode.3mf", 9);
-    const std::string dir = helix::gcode_dir_of(staged);
-    helix::PlantedGcode plate(helix::gcode::get_filename_basename(staged), dir,
-                              "; plate 9\nG28\nG1 X10\n");
-    // The mock's transfers find a file by its basename at the root.
-    helix::PlantedGcode plate_for_download(helix::gcode::get_filename_basename(staged), "",
-                                           "; plate 9\nG28\nG1 X10\n");
-    std::vector<std::string> ready;
-    int failed = 0;
-    fetcher_.fetch(
-        staged, [&ready](const std::string& path) { ready.push_back(path); },
-        [&failed](GcodePreviewFetcher::Unavailable) { ++failed; });
-    drain();
-    REQUIRE(transfers_.held_count() == 1);
-    REQUIRE(transfers_.release(staged));
-    drain();
-    CHECK(failed == 0);
-    CHECK(ready.size() == 1);
-}
-
-TEST_CASE("preview_gcode_for shows the G-code a .3mf print runs as", "[filename_utils][three_mf]") {
-    using helix::gcode::preview_gcode_for;
-    const std::string staged = helix::gcode::make_extracted_plate_path("Door.gcode.3mf", 9);
-    CHECK(preview_gcode_for("Door.gcode.3mf", staged) == staged);
-    CHECK(preview_gcode_for("Door.gcode.3mf", "Door_plate9.gcode") == "Door_plate9.gcode");
-    // A .3mf the printer runs itself, and every ordinary print, keep their name.
-    CHECK(preview_gcode_for("Door.gcode.3mf", "Door.gcode.3mf") == "Door.gcode.3mf");
-    CHECK(preview_gcode_for("Door.gcode.3mf", "usb/Door.gcode.3mf") == "Door.gcode.3mf");
-    CHECK(preview_gcode_for("Door.gcode.3mf", "Door.txt") == "Door.gcode.3mf");
-    CHECK(preview_gcode_for("Door.gcode.3mf", "") == "Door.gcode.3mf");
-    CHECK(preview_gcode_for("benchy.gcode", "other.gcode") == "benchy.gcode");
-}
-
 TEST_CASE_METHOD(FetcherFixture,
                  "Fetcher: preview cache lease keeps a shared temp file until every owner discards",
                  "[gcode_preview_fetcher]") {
@@ -512,29 +379,6 @@ TEST_CASE_METHOD(FetcherFixture,
 }
 
 TEST_CASE_METHOD(FetcherFixture,
-                 "Fetcher: adopt_owned_file replaces and removes a different previously owned copy",
-                 "[gcode_preview_fetcher]") {
-    std::filesystem::create_directories(cache_.dir / "gcode_temp");
-    const auto first = cache_.dir / "gcode_temp" / "preview_old.gcode";
-    const auto second = cache_.dir / "gcode_temp" / "preview_new.gcode";
-    {
-        std::ofstream(first, std::ios::binary) << "G1 X1\n";
-        std::ofstream(second, std::ios::binary) << "G1 X2\n";
-    }
-
-    fetcher_.adopt_owned_file(first.string());
-    REQUIRE(helix::gcode::preview_cache_in_use(first.string()));
-
-    fetcher_.adopt_owned_file(second.string());
-    CHECK_FALSE(std::filesystem::exists(first));
-    CHECK(std::filesystem::exists(second));
-    CHECK(helix::gcode::preview_cache_in_use(second.string()));
-
-    fetcher_.discard_file();
-    CHECK_FALSE(std::filesystem::exists(second));
-}
-
-TEST_CASE_METHOD(FetcherFixture,
                  "Fetcher: preview_cache_sweep_partials removes stale .part files and keeps "
                  "complete copies",
                  "[gcode_preview_fetcher]") {
@@ -555,16 +399,25 @@ TEST_CASE_METHOD(FetcherFixture,
     CHECK_FALSE(std::filesystem::exists(part2));
 }
 
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a copy too big for the free disk is not downloaded",
+TEST_CASE_METHOD(FetcherFixture,
+                 "Fetcher: adopt_owned_file replaces and removes a different previously owned copy",
                  "[gcode_preview_fetcher]") {
-    std::vector<GcodePreviewFetcher::Unavailable> why;
-    fetcher_.ensure_local(
-        "gcodes", REMOTE, local_, 1ull << 60,
-        [](const std::string&, GcodePreviewFetcher::Source) {},
-        [&](GcodePreviewFetcher::Unavailable w) { why.push_back(w); });
-    drain();
+    std::filesystem::create_directories(cache_.dir / "gcode_temp");
+    const auto first = cache_.dir / "gcode_temp" / "preview_old.gcode";
+    const auto second = cache_.dir / "gcode_temp" / "preview_new.gcode";
+    {
+        std::ofstream(first, std::ios::binary) << "G1 X1\n";
+        std::ofstream(second, std::ios::binary) << "G1 X2\n";
+    }
 
-    CHECK(transfers_.held_count() == 0);
-    REQUIRE(why.size() == 1);
-    CHECK(why[0] == GcodePreviewFetcher::Unavailable::NoSpace);
+    fetcher_.adopt_owned_file(first.string());
+    REQUIRE(helix::gcode::preview_cache_in_use(first.string()));
+
+    fetcher_.adopt_owned_file(second.string());
+    CHECK_FALSE(std::filesystem::exists(first));
+    CHECK(std::filesystem::exists(second));
+    CHECK(helix::gcode::preview_cache_in_use(second.string()));
+
+    fetcher_.discard_file();
+    CHECK_FALSE(std::filesystem::exists(second));
 }

@@ -1,23 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # test-host-run.sh serializes jobs on the remote workdir (scripts/test-host-run.sh).
-#
-# A job resets the checkout and rebuilds in $WORKDIR on the container host, so
-# two runs in that tree corrupt each other. The remote half of the script
-# therefore takes an flock on the host before touching anything, and a second
-# run waits, printing who holds the lock and since when. A build orphaned in
-# the container by a run whose ssh side died holds no lock at all, so the
-# run also polls the container for a live make before touching git.
-#
-# These tests stub ssh so the remote heredoc runs locally, and stub git,
-# sudo and docker so nothing leaves the sandbox and no build runs; what is
-# under test is the lock protocol itself. HELIX_TEST_LOCK_DIR points the lock at
-# the per-test sandbox, the same way HELIX_TEST_WORKDIR and TMPDIR do.
-#
-# The tsan cases pin that job's make target and its refusal to call a run with
-# no test output clean; the last case pins that a stop returns every pool token
-# the job's make holds, which needs GNU make 4.2 or later.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 SCRIPT="$WORKTREE_ROOT/scripts/test-host-run.sh"
@@ -58,12 +41,6 @@ case "$*" in
     "branch -r --contains "*) echo origin/fake ;;
     *) echo "unhandled git call: $*" >&2; exit 1 ;;
 esac'
-    # docker: enough behavior for the container checks, and an exec that
-    # records instead of running, so no git or make ever executes; the
-    # mutate_diff exec also prints the verdict a finished run ends with. The pgrep
-    # probe is stateful when MOCK_PGREP_HITS names a file: the first poll
-    # reports a running make, later polls report none, and the file counts
-    # the polls. Without the knob every poll reports no make.
     mock_command_script docker '
 case "$1" in
     ps) echo helix-test ;;
@@ -94,9 +71,6 @@ case "$1" in
                 echo "VERDICT: CLEAN"
                 ;;
             *MOCK-JOB*)
-                # A job that outlives a dropped link: its first line drops
-                # the link that relays it (MOCK_SSH_DROP_AFTER), and it ends
-                # only once the run has reconnected.
                 echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG"
                 echo job-start
                 for _ in $(seq 1 600); do [ -e "$MOCK_SSH_RECONNECTED" ] && break; sleep 0.05; done
@@ -110,18 +84,10 @@ esac
 exit 0'
 }
 
-# Pins the --commit lock name: directory overridable, file named after the
-# checkout with the helix-zeus-run- prefix, the one name every client of that
-# checkout takes. If the script renames it, these tests must follow on purpose.
 lock_file() {
     printf '%s/helix-zeus-run-%s.lock\n' "$HELIX_TEST_LOCK_DIR" "$(basename "$HELIX_TEST_WORKDIR")"
 }
 
-# The run's lock is free, or comes free within 20s. The lock is not free the
-# instant the client exits: its holder is a shell on the host that lets go
-# once it reads the client's input closing, and the job's watchdog takes the
-# lock again for its last sweep up to one poll after the job ends. A lock
-# that stays held is a real leak, and fails here.
 lock_released() {
     flock -w 20 "$(lock_file)" true
 }
@@ -298,9 +264,6 @@ job_pool_execs() {
     grep -vx "jobpool exec sh" "$MOCK_JOBPOOL_LOG"
 }
 
-# A jobpool on the test host whose state dir is $BATS_TEST_TMPDIR/mnt/.jobpool. It
-# records exec and the command it runs, and container-env prints a marker naming
-# the dir it was given.
 fake_jobpool() {
     export HELIX_TEST_JOBPOOL="$BATS_TEST_TMPDIR/fake-jobpool"
     export MOCK_JOBPOOL_LOG="$BATS_TEST_TMPDIR/jobpool.log"
@@ -317,10 +280,6 @@ FAKE
     chmod +x "$HELIX_TEST_JOBPOOL"
 }
 
-# The container half run for real: docker exec of the job exports its -e
-# variables and runs the bash -lc script here, against a make that prints what
-# it was given. container-env opens a real FIFO, so its mode decides whether
-# the job joins.
 run_container_job() {
     export POOL_FIFO="$BATS_TEST_TMPDIR/pool-fifo"
     mkfifo -m 600 "$POOL_FIFO"
@@ -367,15 +326,10 @@ exit 0'
     [ "$(job_pool_execs)" = "jobpool exec sudo" ]
 }
 
-# --- mutate yields to every other job ---------------------------------------
-
 # docker exec runs the mutate job's bash -lc script here for real, against a
 # python3 that prints the scheduling it inherited and the jobserver it was handed.
 run_mutate_for_real() {
     mock_command_script make 'echo "MAKE: $*" >> "$BATS_TEST_TMPDIR/make.log"'
-    # The host's scheduler daemon (system76-scheduler on Pop!_OS) can move a
-    # shell back to SCHED_OTHER within seconds, so the tests read the chrt call
-    # the job made rather than the policy the kernel holds afterwards.
     mock_command_script chrt 'echo "$*" >> "$BATS_TEST_TMPDIR/chrt.log"'
     mock_command_script python3 'echo "NICE: $(nice)"; echo "MAKEFLAGS=${MAKEFLAGS:-}"; echo "VERDICT: CLEAN"'
     mock_command_script docker '
@@ -421,8 +375,6 @@ exit 0'
     lacks "could not lower" "$output"
     [ ! -e "$MOCK_JOBPOOL_LOG" ]
 }
-
-# --- the watchdog, alone ----------------------------------------------------
 
 # A job directory as hold() leaves it, its wrapper a sleep in a group of its own,
 # and the watchdog's functions from the script, run with docker stubbed out.
@@ -472,8 +424,6 @@ watchdog_fixture() { # <heartbeat age in seconds>
     [ "$stopped" = 1 ]
 }
 
-# --- stopping a job keeps the pool's tokens ---------------------------------
-
 # Tokens waiting in a FIFO, by FIONREAD, without taking any: how jobpool's
 # status counts them.
 fifo_tokens() { # <fifo>
@@ -482,11 +432,6 @@ fifo_tokens() { # <fifo>
     perl -MFcntl -e 'sysopen(my $f, $ARGV[0], O_RDWR|O_NONBLOCK) or exit 1; my $n = pack("i", 0); ioctl($f, hex($ARGV[1]), $n) or exit 1; print unpack("i", $n)' "$1" "$req"
 }
 
-# A job as the container runs it, joined to a pool of its own: bash opens the
-# FIFO on 3 and 4 and exports MAKEFLAGS, make recurses once through $(MAKE),
-# and the sub-make takes every token for its six jobs. Its children take two
-# seconds to die on TERM, as a compiler under load does, so a second TERM
-# reaching the sub-make while it waits for them finds it waiting.
 pooled_job_fixture() { # <tokens>
     POOL="$BATS_TEST_TMPDIR/pool"
     mkdir -p "$POOL"
@@ -522,11 +467,6 @@ teardown() {
     make --version 2>/dev/null | head -n 1 | grep -Eq '^GNU Make (4\.[2-9]|[5-9])' || skip "joining a pool needs GNU make 4.2 or later"
     pooled_job_fixture 4
     [ "$(fifo_tokens "$POOL/fifo")" = 0 ] || { cat "$POOL/out.log"; fail "the make took no pool token"; }
-    # Two stops overlapping, the second 0.3s in: the second TERM that reaches
-    # the sub-make while it waits for its children. In the container the
-    # parent make's own forward supplies that TERM microseconds after the
-    # loop's, close enough to coalesce about half the time, so a lone stop is
-    # a coin flip; a second instance is the same TERM, on demand.
     timeout 40 bash -c '. "$1"; helix_job_kill helix-test "$2" "" 3' _ "$FUNCS" "$TAG" & local first=$!
     sleep 0.3
     timeout 40 bash -c '. "$1"; helix_job_kill helix-test "$2" "" 3' _ "$FUNCS" "$TAG" & local second=$!

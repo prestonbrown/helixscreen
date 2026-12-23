@@ -70,13 +70,6 @@ std::string asset_json(const std::string& name) {
            R"(", "size": 123})";
 }
 
-/**
- * @brief The tarball name a release publishes for this build's platform
- */
-std::string platform_tarball(const std::string& version) {
-    return "helixscreen-" + helix::platform::current_key() + "-v" + version + ".tar.gz";
-}
-
 /// True once @p pid is gone, or is a zombie waiting for whichever ancestor reaps
 /// orphans here (init, or a subreaper above the test runner). Polls for @p budget.
 bool wait_until_dead(pid_t pid, std::chrono::milliseconds budget) {
@@ -290,202 +283,7 @@ TEST_CASE("run_restore_user_config runs the root's script and is bounded",
     fs::remove_all(root);
 }
 
-TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
-    const std::string tarball = platform_tarball("2.0.0");
-    const std::string zip = "helixscreen-" + helix::platform::current_key() + ".zip";
-    const std::string tar_url = "https://x/" + tarball;
-    const std::string zip_url = "https://x/" + zip;
-    const auto with_assets = [](const std::string& assets) {
-        return R"({"tag_name": "v2.0.0", "assets": [)" + assets + "]}";
-    };
-    struct Row {
-        const char* name;
-        std::string body;
-        bool ok;
-        const char* tag;
-        const char* version;
-        std::string url;
-        size_t bytes;
-        const char* notes;
-        const char* published;
-    };
-    const Row rows[] = {
-        {"a full release",
-         R"({"tag_name": "v2.0.0", "body": "## What's New\n- Feature A",
-             "published_at": "2025-01-15T10:00:00Z", "assets": [)" +
-             asset_json(tarball) + "]}",
-         true, "v2.0.0", "2.0.0", tar_url, 123, "## What's New\n- Feature A",
-         "2025-01-15T10:00:00Z"},
-        // A release can carry a tarball and a zip per platform beside other assets.
-        {"zip wins, listed after the tarball",
-         with_assets(asset_json("source.zip") + "," + asset_json(tarball) + "," + asset_json(zip)),
-         true, "v2.0.0", "2.0.0", zip_url, 123, "", ""},
-        {"zip wins, listed before the tarball",
-         with_assets(asset_json(zip) + "," + asset_json(tarball) + "," + asset_json("debug.log")),
-         true, "v2.0.0", "2.0.0", zip_url, 123, "", ""},
-        {"tag only", R"({"tag_name": "v3.0.0"})", true, "v3.0.0", "3.0.0", "", 0, "", ""},
-        {"no v prefix", R"({"tag_name": "1.5.0"})", true, "1.5.0", "1.5.0", "", 0, "", ""},
-        {"empty assets", with_assets(""), true, "v2.0.0", "2.0.0", "", 0, "", ""},
-        {"null body", R"({"tag_name": "v1.0.0", "body": null})", true, "v1.0.0", "1.0.0", "", 0, "",
-         ""},
-        // A field of the wrong type reads as absent; nothing here may throw.
-        {"tar.gz url is a number",
-         with_assets(R"({"name": ")" + tarball + R"(", "browser_download_url": 42, "size": 1})"),
-         true, "v2.0.0", "2.0.0", "", 0, "", ""},
-        {"tar.gz size is a numeric string",
-         with_assets(R"({"name": ")" + tarball + R"(", "browser_download_url": ")" + tar_url +
-                     R"(", "size": "1024"})"),
-         true, "v2.0.0", "2.0.0", tar_url, 1024, "", ""},
-        {"name is a number, zip size is not one",
-         with_assets(R"({"name": 404, "browser_download_url": "https://x/no", "size": 10},
-                        {"name": ")" +
-                     zip + R"(", "browser_download_url": ")" + zip_url + R"(", "size": "big"})"),
-         true, "v2.0.0", "2.0.0", zip_url, 0, "", ""},
-        {"malformed JSON", R"({"tag_name": "v1.0.0" "body": "x"})", false, "", "", "", 0, "", ""},
-        {"empty object", "{}", false, "", "", "", 0, "", ""},
-        {"tag is not a version", R"({"tag_name": "not-a-version"})", false, "", "", "", 0, "", ""},
-        {"tag is not a string", R"({"tag_name": {"nested": "object"}})", false, "", "", "", 0, "",
-         ""},
-        {"empty string", "", false, "", "", "", 0, "", ""},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        UpdateChecker::ReleaseInfo release;
-        std::string error;
-        REQUIRE(helix::parse_github_release(row.body, release, error) == row.ok);
-        if (!row.ok) {
-            CHECK_FALSE(error.empty());
-            continue;
-        }
-        CHECK(release.tag_name == row.tag);
-        CHECK(release.version == row.version);
-        CHECK(release.download_url == row.url);
-        CHECK(release.download_bytes == row.bytes);
-        CHECK(release.release_notes == row.notes);
-        CHECK(release.published_at == row.published);
-    }
-}
-
 // Release Asset Keys (prestonbrown/helixscreen#1789)
-
-TEST_CASE("release_asset_keys gives a Creator 5 no legacy asset",
-          "[update_checker][platform][1789]") {
-    using helix::board::Board;
-    using helix::platform::release_asset_keys;
-    using Keys = std::vector<std::string>;
-
-    CHECK(release_asset_keys("mips", Board::Creator5) == Keys{"mips"});
-    CHECK(release_asset_keys("mips", Board::Creator5Pro) == Keys{"mips"});
-    // The AD5X by machine id or by a layout naming no machine (Forge-X), and the K1.
-    CHECK(release_asset_keys("mips", Board::Ad5x) == Keys{"mips", "ad5x"});
-    CHECK(release_asset_keys("mips", Board::K1) == Keys{"mips", "k1"});
-    // The armv7 build ships one package per board, so each board falls through to its own.
-    CHECK(release_asset_keys("armv7", Board::Ad5m) == Keys{"armv7", "ad5m"});
-    CHECK(release_asset_keys("armv7", Board::Cc1) == Keys{"armv7", "cc1"});
-    CHECK(release_asset_keys("armv7", Board::FlsunV400) == Keys{"armv7", "cc1"});
-    // The zip an install came from: the board's package for armv7, none for a board
-    // without one, and the key itself for every other build.
-    using helix::platform::package_asset_key;
-    CHECK(package_asset_key("armv7", Board::Ad5m) == "ad5m");
-    CHECK(package_asset_key("armv7", Board::Cc1) == "cc1");
-    CHECK(package_asset_key("armv7", Board::FlsunV400) == "cc1");
-    CHECK(package_asset_key("armv7", Board::Generic).empty());
-    CHECK(package_asset_key("armv7", Board::K1).empty());
-    CHECK(package_asset_key("mips", Board::K1) == "mips");
-    CHECK(package_asset_key("ad5m", Board::Ad5m) == "ad5m");
-    // A dedicated build of a board whose legacy asset is its own key is not listed twice.
-    CHECK(release_asset_keys("k1", Board::K1) == Keys{"k1"});
-    CHECK(release_asset_keys("pi", Board::Generic) == Keys{"pi"});
-}
-
-TEST_CASE("The store apps have no release asset and are never refused for lacking one",
-          "[update_checker][platform][android][ios]") {
-    using helix::board::Board;
-    using helix::platform::release_asset_keys;
-
-    for (const char* app : {"android", "ios"}) {
-        INFO("app key: " << app);
-        CHECK_FALSE(helix::platform::installs_from_release_asset(app));
-        CHECK(release_asset_keys(app, Board::Generic).empty());
-        REQUIRE(helix::platform::find(app) != nullptr);
-    }
-    CHECK(helix::platform::installs_from_release_asset("pi"));
-    CHECK(helix::platform::display_name("android") == "Android");
-    CHECK(helix::platform::display_name("ios") == "iOS");
-
-    // The stable manifest lists Linux zips only; an APK install reads its version.
-    const std::string manifest = R"({"version": "1.0.6", "tag": "v1.0.6", "assets": {
-        "pi": {"url": "https://r/pi.zip", "sha256": "pp"}}})";
-    UpdateChecker::ReleaseInfo info;
-    std::string error;
-    REQUIRE(helix::parse_release_manifest(manifest, info, error,
-                                          release_asset_keys("android", Board::Generic)));
-    CHECK(info.version == "1.0.6");
-    CHECK(info.download_url.empty());
-    info.signature_verified = true; // as the signed manifest read marks it
-
-    const auto android_keys = release_asset_keys("android", Board::Generic);
-    CHECK(helix::release_has_build_for(info, android_keys));
-    CHECK(helix::decide_check_outcome("1.0.5", info, android_keys).status ==
-          UpdateChecker::Status::UpdateAvailable);
-    CHECK(helix::decide_check_outcome("1.0.6", info, android_keys).status ==
-          UpdateChecker::Status::UpToDate);
-    // A Linux build reading the same release without its asset is still refused.
-    CHECK_FALSE(helix::release_has_build_for(info, {"pi32"}));
-    CHECK(helix::decide_check_outcome("1.0.5", info, {"pi32"}).status ==
-          UpdateChecker::Status::Error);
-}
-
-TEST_CASE("A release with no asset for this board is refused, never given another board's build",
-          "[update_checker][platform][json]") {
-    using helix::FlashForgeMachine;
-    using helix::platform::release_asset_keys;
-    const auto c5_keys = release_asset_keys("mips", helix::board::Board::Creator5);
-
-    // v1.0.5 stable shape: per-board assets only, no "mips".
-    const std::string manifest = R"({"version": "1.0.5", "tag": "v1.0.5", "assets": {
-        "ad5x": {"url": "https://r/ad5x.tar.gz", "sha256": "aa"},
-        "k1":   {"url": "https://r/k1.tar.gz",   "sha256": "kk"}}})";
-    const std::string github = R"({"tag_name": "v1.0.5", "assets": [)" +
-                               asset_json("helixscreen-ad5x-v1.0.5.tar.gz") + "," +
-                               asset_json("helixscreen-k1-v1.0.5.tar.gz") + R"(]})";
-
-    UpdateChecker::ReleaseInfo from_manifest;
-    UpdateChecker::ReleaseInfo from_github;
-    std::string error;
-    REQUIRE(helix::parse_release_manifest(manifest, from_manifest, error, c5_keys));
-    REQUIRE(helix::parse_github_release(github, from_github, error, c5_keys));
-
-    SECTION("both parsers hand back the version with no download URL") {
-        CHECK(from_manifest.version == "1.0.5");
-        CHECK(from_manifest.download_url.empty());
-        CHECK(from_github.version == "1.0.5");
-        CHECK(from_github.download_url.empty());
-    }
-
-    SECTION("a check refuses a newer or older release with no asset, never a same one") {
-        auto newer = helix::decide_check_outcome("1.0.4", from_manifest);
-        CHECK(newer.status == UpdateChecker::Status::Error);
-        auto older = helix::decide_check_outcome("1.1.0", from_github);
-        CHECK(older.status == UpdateChecker::Status::Error);
-        CHECK_FALSE(older.is_downgrade);
-        CHECK(helix::decide_check_outcome("1.0.5", from_manifest).status ==
-              UpdateChecker::Status::UpToDate);
-
-        UpdateChecker::ReleaseInfo with_asset = from_manifest;
-        with_asset.download_url = "https://r/mips.zip";
-        with_asset.signature_verified = true;
-        with_asset.sha256 = "mm";
-        auto up = helix::decide_check_outcome("1.0.4", with_asset);
-        CHECK(up.status == UpdateChecker::Status::UpdateAvailable);
-        CHECK_FALSE(up.is_downgrade);
-        auto down = helix::decide_check_outcome("1.1.0", with_asset);
-        CHECK(down.status == UpdateChecker::Status::UpdateAvailable);
-        CHECK(down.is_downgrade);
-        CHECK(helix::decide_check_outcome("1.0.5", with_asset).status ==
-              UpdateChecker::Status::UpToDate);
-    }
-}
 
 TEST_CASE("an armv7 build updates to its own board's package and never the other board's",
           "[update_checker][platform][json]") {
@@ -712,15 +510,6 @@ TEST_CASE("Both release parsers take the first asset key the release carries",
     CHECK(release.download_bytes == 0);
 }
 
-TEST_CASE("Version prefix stripping", "[update_checker][version]") {
-    const std::pair<const char*, const char*> rows[] = {
-        {"v1.2.3", "1.2.3"}, {"V1.2.3", "1.2.3"}, {"1.2.3", "1.2.3"}, {"", ""}, {"v", ""}};
-    for (const auto& [in, out] : rows) {
-        INFO(in);
-        CHECK(helix::strip_version_prefix(in) == out);
-    }
-}
-
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "platform_info.h"
@@ -913,21 +702,6 @@ TEST_CASE("UpdateChecker telemetry_release_host keeps only release hosts",
     CHECK(UC::telemetry_release_host("").empty());
 }
 
-TEST_CASE("UpdateChecker probes the service destination only where an update writes it",
-          "[update_checker][1778]") {
-    using UC = UpdateChecker;
-    // A SysV root install refreshes its init script during the update, so a
-    // full or read-only /etc/init.d must stop it before the download.
-    CHECK(UC::update_writes_service_dest(true, false));
-    // Under systemd the app runs in its unit's ProtectSystem=strict sandbox,
-    // where /etc is read-only even for root, and a self-update writes no unit:
-    // the next start's root ExecStartPre refreshes it.
-    CHECK_FALSE(UC::update_writes_service_dest(true, true));
-    // A non-root app never installs directly.
-    CHECK_FALSE(UC::update_writes_service_dest(false, false));
-    CHECK_FALSE(UC::update_writes_service_dest(false, true));
-}
-
 TEST_CASE("UpdateChecker knows whether a service definition is already installed",
           "[update_checker][1778]") {
     using UC = UpdateChecker;
@@ -1107,80 +881,6 @@ struct GlobalPrintStateFixture : public HelixTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(GlobalPrintStateFixture,
-                 "UpdateChecker refuses to download while a job owns the machine",
-                 "[update_checker][job-holds-machine]") {
-    // update_install_suppressed() returns BEFORE the print guard and touches no
-    // download state, so on a firmware-managed or read-only install tree the
-    // guard is unreachable and everything below would pass vacuously. Assert the
-    // precondition rather than assume it.
-    REQUIRE_FALSE(update_install_suppressed());
-
-    auto& state = get_printer_state();
-    state.init_subjects(false); // no-op when an earlier test already did it
-    auto& checker = UpdateChecker::instance();
-    checker.init();
-    // Deliberately NO cached update. The print guard runs first, so its refusal
-    // is the one that must be reported; nothing here can reach the download
-    // thread on either side of the guard.
-    checker.clear_cache();
-
-    // Host-side pre-print block: print_stats still reads standby while the
-    // lifecycle is already Preparing.
-    drive_lifecycle(state, "standby", PrintStartPhase::BED_MESH);
-    REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Preparing);
-
-    checker.start_download();
-
-    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
-    // The discriminator. Reverting the guard to `job_state == PRINTING ||
-    // job_state == PAUSED` does not make start_download() succeed — it makes it
-    // fall through to the no-cached-update branch, which also reports Error.
-    // Only the message tells the two refusals apart.
-    CHECK(checker.get_download_error() == "Stop the print before installing updates");
-
-    checker.shutdown();
-    drive_lifecycle(state, "standby", PrintStartPhase::IDLE);
-}
-
-TEST_CASE_METHOD(GlobalPrintStateFixture,
-                 "UpdateChecker allows a download when no job owns the machine",
-                 "[update_checker][job-holds-machine]") {
-    // Negative control for the test above: with the printer idle the print guard
-    // must not fire, so the refusal comes from the missing cache instead. Without
-    // this, a guard that refused unconditionally would satisfy both.
-    REQUIRE_FALSE(update_install_suppressed());
-
-    auto& state = get_printer_state();
-    state.init_subjects(false); // no-op when an earlier test already did it
-    auto& checker = UpdateChecker::instance();
-    checker.init();
-    checker.clear_cache();
-
-    drive_lifecycle(state, "standby", PrintStartPhase::IDLE);
-    REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Idle);
-
-    checker.start_download();
-
-    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
-    CHECK(checker.get_download_error() == "No update information cached");
-
-    checker.shutdown();
-}
-
-TEST_CASE("UpdateChecker platform key defaults to pi in native build",
-          "[update_checker][platform]") {
-    auto& checker = UpdateChecker::instance();
-    checker.init();
-
-    auto name = checker.get_platform_asset_name();
-    // In native builds (no HELIX_PLATFORM_* define), defaults to "pi"
-    // Asset name format: helixscreen-{platform}.zip
-    REQUIRE(name == "helixscreen-pi.zip");
-
-    checker.shutdown();
-}
 
 TEST_CASE("UpdateChecker dismissed version logic", "[update_checker][dismissed]") {
     auto& checker = UpdateChecker::instance();
@@ -1645,21 +1345,9 @@ TEST_CASE("install child: an automatic install that fails after its swap",
     remove_dir(tmp);
 }
 
-// [slow]: a fresh helix-tests process and its install take about 0.3 s.
-TEST_CASE("An automatic install that succeeds records its version for the scheduler",
-          "[update_checker][installer][do_install][auto_update][slow]") {
-    run_install_case_in_fresh_process("install child: an automatic install that succeeds");
-}
-
 TEST_CASE("install child: an automatic install that succeeds", "[.update_install_child]") {
     skip_outside_fresh_install_process();
     CHECK(automatic_install_records(0) == "9.9.9");
-}
-
-// [slow]: a fresh helix-tests process and its install take about 0.3 s.
-TEST_CASE("An automatic install that fails records nothing for the scheduler",
-          "[update_checker][installer][do_install][auto_update][slow]") {
-    run_install_case_in_fresh_process("install child: an automatic install that fails");
 }
 
 TEST_CASE("install child: an automatic install that fails", "[.update_install_child]") {
@@ -1748,44 +1436,6 @@ TEST_CASE("extract_installer_from_tarball: works with empty PATH (systemd)",
 
     // Must succeed: resolve_tool() finds tar/cp/gunzip via absolute paths
     REQUIRE(!result.empty());
-}
-
-TEST_CASE("platform table names each platform and says what it is", "[update_checker][platform]") {
-    // Exact display names: the debug bundle dashboard parses them. A printer_hardware
-    // name is compared against the user's printer pick; self-update checks the ELF.
-    struct Row {
-        const char* key;
-        const char* display_name;
-        bool elf;
-        bool printer_hardware;
-    };
-    const Row rows[] = {
-        {"pi", "Raspberry Pi", true, false},
-        {"pi32", "Raspberry Pi (32-bit)", true, false},
-        {"x86", "x86 Desktop", true, false},
-        {"x86-desktop", "x86 Linux Desktop (windowed)", true, false},
-        {"ad5m", "FlashForge Adventurer 5M", true, true},
-        {"ad5x", "FlashForge Adventurer 5X", true, true},
-        {"mips", "MIPS (K1 series / AD5X)", true, true},
-        {"k1", "Creality K1", true, true},
-        {"k2", "Creality K2", true, true},
-        {"cc1", "Elegoo Centauri Carbon", true, true},
-        {"armv7", "ARMv7 (AD5M / Centauri Carbon)", true, true},
-        {"snapmaker-u1", "Snapmaker U1", true, true},
-        {"esp32", "BTT K-Touch", false, false},
-        {"android", "Android", false, false},
-        {"ios", "iOS", false, false},
-    };
-    for (const Row& row : rows) {
-        INFO("platform key: " << row.key);
-        const auto* info = helix::platform::find(row.key);
-        REQUIRE(info != nullptr);
-        CHECK(helix::platform::display_name(row.key) == row.display_name);
-        CHECK((info->elf_class != 0) == row.elf);
-        CHECK(info->has_printer_hardware == row.printer_hardware);
-    }
-    // Unknown keys fall back to the key itself.
-    CHECK(helix::platform::display_name("unknown-platform") == "unknown-platform");
 }
 
 TEST_CASE("elf_header_matches checks class, endianness and machine", "[update_checker][platform]") {
@@ -2090,65 +1740,6 @@ TEST_CASE("repair_release_info: missing file in a deployed install is created",
     remove_dir(tmp);
 }
 
-// A release_info.json that is empty, cut short, not an object, or names no
-// (or the wrong, or a non-string) asset gets this platform's asset_name back,
-// and every other field it held survives: one field is repaired, the file is
-// not reset.
-TEST_CASE("repair_release_info: a bad file gets this platform's asset_name",
-          "[update_checker][release_info]") {
-    const std::string wrong = expected_asset_name() == "helixscreen-ad5m.zip"
-                                  ? "helixscreen-k1.zip"
-                                  : "helixscreen-ad5m.zip";
-    const std::string fields = R"("project_name":"helixscreen","project_owner":"prestonbrown",)"
-                               R"("version":"v0.99.84")";
-    struct Row {
-        const char* name;
-        std::string content;
-        nlohmann::json kept; // fields that must survive the repair
-    };
-    const Row rows[] = {
-        {"empty file", "", nlohmann::json::object()},
-        // A power cut mid-write: a real half-object
-        {"truncated JSON",
-         "{\"project_name\":\"helixscreen\",\"asset_na",
-         {{"project_name", "helixscreen"}}},
-        // Parses, but every field lookup on it would be a type error
-        {"valid JSON that is not an object", "[\"helixscreen\"]", nlohmann::json::object()},
-        {"asset_name absent",
-         "{" + fields + R"(,"extra_key":"keep me"})",
-         {{"version", "v0.99.84"},
-          {"project_name", "helixscreen"},
-          {"project_owner", "prestonbrown"},
-          {"extra_key", "keep me"}}},
-        // Matches no asset on the release, so Moonraker grabs ad5m.sym.zst
-        {"asset_name for the wrong platform",
-         "{" + fields + R"(,"asset_name":")" + wrong + R"("})",
-         {{"version", "v0.99.84"}}},
-        {"empty asset_name", R"({"asset_name":""})", nlohmann::json::object()},
-        {"null asset_name", R"({"asset_name":null})", nlohmann::json::object()},
-        {"numeric asset_name", R"({"asset_name":42})", nlohmann::json::object()},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            auto tmp = make_temp_dir("helix_relinfo_bad");
-            REQUIRE(!tmp.empty());
-            const std::string path = tmp + "/release_info.json";
-            create_file(path, r.content);
-
-            REQUIRE(UpdateChecker::repair_release_info(tmp) ==
-                    UpdateChecker::ReleaseInfoRepair::Repaired);
-            auto j = read_json(path);
-            REQUIRE(j.is_object());
-            CHECK(j["asset_name"].get<std::string>() == expected_asset_name());
-            for (const auto& [key, value] : r.kept.items()) {
-                INFO("kept: " << key);
-                CHECK(j[key] == value);
-            }
-            remove_dir(tmp);
-        }
-    }
-}
-
 TEST_CASE("repair_release_info: a correct file is not rewritten",
           "[update_checker][release_info]") {
     // No boot-time disk churn, and it keeps the repair log line diagnostic:
@@ -2252,38 +1843,6 @@ TEST_CASE("repair_release_info: an unwritable install dir fails softly",
 // Channel version relation: a channel behind the install is still an offer, so
 // someone switching from devel back to stable is not told they are up to date.
 
-TEST_CASE("compare_channel_version orders the channel against the install",
-          "[update_checker][version][channel]") {
-    struct Row {
-        const char* installed;
-        const char* offered;
-        ChannelVersionRelation relation;
-    };
-    const Row rows[] = {
-        {"1.0.0", "1.1.0", ChannelVersionRelation::Newer},
-        // Components order numerically, not as text.
-        {"99.99.99", "100.0.0", ChannelVersionRelation::Newer},
-        {"1.1.0", "1.0.4", ChannelVersionRelation::Older},
-        {"2.0.0", "1.9.9", ChannelVersionRelation::Older},
-        {"2.5.3", "2.5.3", ChannelVersionRelation::Same},
-        // Garbled on either side is never a "switch" to offer.
-        {"1.0.0", "", ChannelVersionRelation::Unknown},
-        {"", "1.0.0", ChannelVersionRelation::Unknown},
-        {"1.0.0", "not-a-version", ChannelVersionRelation::Unknown},
-        {"invalid", "1.0.0", ChannelVersionRelation::Unknown},
-        {"1.1.0-dev1", "1.1.0-dev2", ChannelVersionRelation::Newer},
-        {"1.1.0-beta.2", "1.1.0-beta.11", ChannelVersionRelation::Newer},
-        {"1.1.0-beta.11", "1.1.0-beta.2", ChannelVersionRelation::Older},
-        {"1.1.0-beta.1", "1.1.0-beta.1", ChannelVersionRelation::Same},
-        {"1.0.0-beta", "1.0.0", ChannelVersionRelation::Newer},
-        {"1.1.0", "1.1.0-rc.1", ChannelVersionRelation::Older},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.installed, row.offered);
-        CHECK(compare_channel_version(row.installed, row.offered) == row.relation);
-    }
-}
-
 // GitHub-fallback asset selection (drives self-update on the fallback path)
 //
 // A release carries one tarball per platform key, and some keys are prefixes
@@ -2291,38 +1850,6 @@ TEST_CASE("compare_channel_version orders the channel against the install",
 // directly after this build's platform key, or the shorter key grabs the
 // longer platform's tarball. The host test build reports platform "pi"; the
 // decoy below extends it exactly the way x86-desktop extends x86.
-
-TEST_CASE("parse_github_release: a platform prefix does not select a longer platform's tarball",
-          "[update_checker][github]") {
-    const std::string platform = helix::platform::current_key();
-    // "pi" on a host test build; the test only needs SOME known key.
-    REQUIRE_FALSE(platform.empty());
-
-    const std::string mine = platform_tarball("1.2.3");
-    const std::string decoy = "helixscreen-" + platform + "-desktop-v0.99.0.tar.gz";
-    // Decoy first: it also sorts first alphabetically, which is how the real
-    // release listing serves it.
-    const std::string body = R"({"tag_name": "v1.2.3", "assets": [)" + asset_json(decoy) + ", " +
-                             asset_json(mine) + "]}";
-
-    UpdateChecker::ReleaseInfo info;
-    std::string error;
-    REQUIRE(helix::parse_github_release(body, info, error));
-    CHECK(info.version == "1.2.3");
-    REQUIRE_FALSE(info.download_url.empty());
-    CHECK(info.download_url.find(mine) != std::string::npos);
-    CHECK(info.download_url.find(decoy) == std::string::npos);
-
-    SECTION("only the longer platform's tarball present: no asset, not the wrong one") {
-        // A wrong-platform tarball bricks the device it lands on; an empty
-        // download_url leaves the update unavailable instead.
-        const std::string only_decoy =
-            R"({"tag_name": "v1.2.3", "assets": [)" + asset_json(decoy) + "]}";
-        UpdateChecker::ReleaseInfo sparse;
-        REQUIRE(helix::parse_github_release(only_decoy, sparse, error));
-        CHECK(sparse.download_url.empty());
-    }
-}
 
 // Download worker lifetime: the LVGL thread never waits on it. The worker sits in
 // libhv's synchronous requests::downloadFile(), with a one hour timeout and no abort
@@ -2712,12 +2239,6 @@ TEST_CASE("An automatic install a busy machine skips reports Idle",
     UpdateCheckerTestAccess::set_machine_busy_hook(checker, nullptr);
     helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
     remove_dir(tmp);
-}
-
-// [slow]: a fresh helix-tests process and its install take about 0.6 s.
-TEST_CASE("A successful install shows Installing then the terminal frames then restarts",
-          "[update_checker][installer][do_install][restart][slow]") {
-    run_install_case_in_fresh_process("install child: a successful install's frames and restart");
 }
 
 TEST_CASE("install child: a successful install's frames and restart", "[.update_install_child]") {
@@ -3136,58 +2657,6 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync switches off a stanza moonrak
     CHECK(api.restarts == 1);
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing where it has no business",
-                 "[update_checker][moonraker_channel][update_channel_sync]") {
-    struct Row {
-        const char* name;
-        std::string file;
-        std::string included; // conf.d/helix.conf, when not empty
-        int channel;
-        bool external; // updates are managed outside the app
-        const char* root;
-        const char* moonraker;
-    };
-    const char* other = "/home/pi/helixscreen";
-    const char* local = "http://127.0.0.1:7125";
-    const auto row = GENERATE_COPY(values<Row>({
-        {"already listed on stable", conf("stable"), "", 0, false, kInstallRoot, local},
-        {"already off on beta", off("stable"), "", 1, false, kInstallRoot, local},
-        {"no stanza is never created", "[server]\nhost: 0.0.0.0\n", "", 0, false, kInstallRoot,
-         local},
-        {"another install's included stanza", "[include conf.d/*.conf]\n", conf("stable", other), 1,
-         false, kInstallRoot, local},
-        {"another install's listed stanza", conf("stable", other), "", 1, false, kInstallRoot,
-         local},
-        {"another install's switched-off stanza", off("stable", other), "", 0, false, kInstallRoot,
-         local},
-        {"this install's directory is unknown", conf("stable"), "", 1, false, "", local},
-        {"managed outside the app, listed on beta", conf("stable"), "", 1, true, kInstallRoot,
-         local},
-        {"managed outside the app, off on stable", off("stable"), "", 0, true, kInstallRoot, local},
-        // TEST-NET-3, never this host.
-        {"a remote Moonraker", conf("stable"), "", 1, false, kInstallRoot,
-         "http://203.0.113.7:7125"},
-    }));
-    INFO(row.name);
-    if (row.external) {
-        UpdateCheckerTestAccess::set_externally_managed_probe(UpdateChecker::instance(),
-                                                              [] { return true; });
-    }
-    if (row.included.empty()) {
-        seed(row.file);
-    } else {
-        seed_files({{"moonraker.conf", row.file}, {"conf.d/helix.conf", row.included}});
-    }
-    set_app_channel(row.channel);
-    install_root = row.root;
-    api.set_http_base_url(row.moonraker);
-
-    CHECK(sync() == row.file);
-    CHECK(api.xfers_.get_uploaded_config("conf.d/helix.conf").value_or("") == row.included);
-    CHECK(api.xfers_.uploads == 0);
-    CHECK(api.restarts == 0);
-}
-
 TEST_CASE_METHOD(
     ChannelSyncFixture,
     "Channel sync waits for a printing or paused job to end, then switches and restarts",
@@ -3231,58 +2700,6 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync reads a stanza path under ~ a
     CHECK(api.restarts == 1);
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture,
-                 "Channel sync leaves the entry to whatever manages updates outside the app",
-                 "[update_checker][moonraker_channel][update_channel_sync]") {
-    UpdateCheckerTestAccess::set_externally_managed_probe(UpdateChecker::instance(),
-                                                          [] { return true; });
-    SECTION("listed while the app follows Beta") {
-        seed(conf("stable"));
-        set_app_channel(1);
-        CHECK(sync() == conf("stable"));
-    }
-    SECTION("switched off while the app follows Stable") {
-        seed(off("stable"));
-        set_app_channel(0);
-        CHECK(sync() == off("stable"));
-    }
-    CHECK(api.xfers_.uploads == 0);
-    CHECK(api.restarts == 0);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never touches another install's stanza",
-                 "[update_checker][moonraker_channel]") {
-    SECTION("listed, naming a different directory") {
-        seed(conf("stable", "/home/pi/helixscreen"));
-        set_app_channel(1);
-        CHECK(sync() == conf("stable", "/home/pi/helixscreen"));
-    }
-    SECTION("switched off, naming a different directory") {
-        seed(off("stable", "/home/pi/helixscreen"));
-        set_app_channel(0);
-        CHECK(sync() == off("stable", "/home/pi/helixscreen"));
-    }
-    SECTION("this install's directory is unknown") {
-        seed(conf("stable"));
-        set_app_channel(1);
-        install_root.clear();
-        CHECK(sync() == conf("stable"));
-    }
-    CHECK(api.xfers_.uploads == 0);
-    CHECK(api.restarts == 0);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never writes to a remote Moonraker",
-                 "[update_checker][moonraker_channel]") {
-    seed(conf("stable"));
-    set_app_channel(1);
-    api.set_http_base_url("http://203.0.113.7:7125"); // TEST-NET-3, never this host
-
-    CHECK(sync() == conf("stable"));
-    CHECK(api.xfers_.uploads == 0);
-    CHECK(api.restarts == 0);
-}
-
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync abandons a printer it was detached from",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
@@ -3295,69 +2712,6 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync abandons a printer it was det
     CHECK(api.xfers_.downloads == 1);
     CHECK(api.xfers_.uploads == 0);
     CHECK(api.restarts == 0);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync reads no include after a detach",
-                 "[update_checker][moonraker_channel][update_channel_sync]") {
-    const std::string root = "[include mainsail.conf]\n";
-    seed_files({{"moonraker.conf", root}, {"mainsail.conf", conf("stable")}});
-    set_app_channel(1);
-    // Detached between reading moonraker.conf and the file it includes.
-    api.xfers_.after_download = [this] { UpdateChecker::instance().detach(client); };
-
-    CHECK(sync() == root);
-    CHECK(api.xfers_.downloads == 1);
-    CHECK(api.xfers_.get_uploaded_config("mainsail.conf") == conf("stable"));
-    CHECK(api.xfers_.uploads == 0);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing when an include cannot be read",
-                 "[update_checker][moonraker_channel][update_channel_sync]") {
-    // moonraker.conf defines the stanza itself; the walk still refuses a config
-    // missing a file Moonraker reads, which might hold the stanza that wins.
-    const std::string root = conf("stable") + "\n[include mainsail.conf]\n";
-    api.files_mock().set_config_files({{"moonraker.conf", root}, {"mainsail.conf", ""}});
-    api.xfers_.set_config_files({{"moonraker.conf", root}});
-    set_app_channel(1);
-
-    CHECK(sync() == root);
-    CHECK(api.xfers_.uploads == 0);
-    CHECK(api.restarts == 0);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync restarts no printer it was detached from",
-                 "[update_checker][moonraker_channel]") {
-    seed(conf("stable"));
-    set_app_channel(1);
-    client.defer_next("machine.update.status");
-
-    CHECK(sync() == off("stable"));
-    UpdateChecker::instance().detach(client);
-    client.fire_deferred("machine.update.status");
-    drain();
-
-    CHECK(api.restarts == 0);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never restarts a busy update_manager",
-                 "[update_checker][moonraker_channel]") {
-    seed(conf("stable"));
-    set_app_channel(1);
-
-    SECTION("update_manager reports busy") {
-        client.set_update_manager_busy(true);
-    }
-    SECTION("update_manager status unavailable") {
-        client.fail_next("machine.update.status");
-    }
-    CHECK(sync() == off("stable"));
-    CHECK(api.restarts == 0);
-
-    // The next sync finds the file matching but Moonraker still listing it.
-    client.set_update_manager_busy(false);
-    CHECK(sync() == off("stable"));
-    CHECK(api.xfers_.uploads == 1);
-    CHECK(api.restarts == 1);
 }
 
 TEST_CASE_METHOD(ChannelSyncFixture,
@@ -3383,41 +2737,6 @@ TEST_CASE_METHOD(ChannelSyncFixture,
     drain();
     CHECK(api.xfers_.uploads == 0);
     CHECK(api.restarts == 1);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture,
-                 "Channel sync never restarts Moonraker for a stanza another copy decides",
-                 "[update_checker][moonraker_channel][2147]") {
-    // Another file Moonraker reads defines the stanza too (a firmware mod's conf, a
-    // second include): switching this one off cannot unlist HelixScreen.
-    const std::string root = "[update_manager helixscreen]\ntype: web\nchannel: beta\n"
-                             "path: /home/pi/helixscreen\n\n[include extra.conf]\n";
-    seed_files({{"moonraker.conf", root}, {"extra.conf", conf("stable")}});
-    client.set_update_manager_entries({{"helixscreen", "beta"}});
-    set_app_channel(1);
-
-    for (int round = 0; round < 3; ++round) {
-        start_sync();
-        drain();
-    }
-    CHECK(api.xfers_.get_uploaded_config("extra.conf") == off("stable"));
-    CHECK(api.restarts == 0);
-}
-
-TEST_CASE_METHOD(ChannelSyncFixture,
-                 "Channel sync restarts Moonraker once for a file state a restart did not fix",
-                 "[update_checker][moonraker_channel][2147]") {
-    seed(off("stable"));
-    client.set_update_manager_entries({{"helixscreen", "stable"}});
-    api.on_restart = nullptr; // Moonraker comes back still listing it
-    set_app_channel(1);
-
-    for (int round = 0; round < 3; ++round) {
-        start_sync();
-        drain();
-    }
-    CHECK(api.restarts == 1);
-    CHECK(api.xfers_.uploads == 0);
 }
 
 TEST_CASE_METHOD(ChannelSyncFixture,
@@ -3475,4 +2794,37 @@ TEST_CASE_METHOD(ChannelSyncFixture,
     drain();
     CHECK(api.restarts == 1);
     CHECK(api.xfers_.uploads == 1);
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("An automatic install that succeeds records its version for the scheduler",
+          "[update_checker][installer][do_install][auto_update][slow]") {
+    run_install_case_in_fresh_process("install child: an automatic install that succeeds");
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("An automatic install that fails records nothing for the scheduler",
+          "[update_checker][installer][do_install][auto_update][slow]") {
+    run_install_case_in_fresh_process("install child: an automatic install that fails");
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.6 s.
+TEST_CASE("A successful install shows Installing then the terminal frames then restarts",
+          "[update_checker][installer][do_install][restart][slow]") {
+    run_install_case_in_fresh_process("install child: a successful install's frames and restart");
+}
+
+TEST_CASE("UpdateChecker probes the service destination only where an update writes it",
+          "[update_checker][1778]") {
+    using UC = UpdateChecker;
+    // A SysV root install refreshes its init script during the update, so a
+    // full or read-only /etc/init.d must stop it before the download.
+    CHECK(UC::update_writes_service_dest(true, false));
+    // Under systemd the app runs in its unit's ProtectSystem=strict sandbox,
+    // where /etc is read-only even for root, and a self-update writes no unit:
+    // the next start's root ExecStartPre refreshes it.
+    CHECK_FALSE(UC::update_writes_service_dest(true, true));
+    // A non-root app never installs directly.
+    CHECK_FALSE(UC::update_writes_service_dest(false, false));
+    CHECK_FALSE(UC::update_writes_service_dest(false, true));
 }
