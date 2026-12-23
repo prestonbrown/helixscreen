@@ -500,6 +500,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         return this;
     }
     [[nodiscard]] int lane_own_tool_number(int slot_index) const override;
+    [[nodiscard]] int lane_gcode_tool_number(int slot_index) const override;
     void remember_lane_spool(int slot_index) override;
     [[nodiscard]] bool lane_holds_another_spool(int slot_index) const override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;

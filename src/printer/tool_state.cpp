@@ -13,6 +13,7 @@
 
 #include "ui_update_queue.h"
 
+#include "ams_own_tool_numbers.h"
 #include "ams_state.h"
 #include "config.h"
 #include "data_root_resolver.h"
@@ -515,14 +516,22 @@ void ToolState::clear_backend_active_tool() {
     spdlog::debug("[ToolState] Backend released the active tool");
 }
 
-std::optional<int> ToolState::own_tool_number(int tool_index) const {
+std::optional<int> ToolState::gcode_tool_number(int tool_index) const {
     if (tool_index < 0 || tool_index >= tool_count() || !tool_numbers_pick_heads()) {
         return std::nullopt;
     }
-    const auto& numbers = ams_topology_active_ && !ams_topology_tool_numbers_.empty()
-                              ? ams_topology_tool_numbers_
-                              : tool_numbers_;
-    if (numbers.empty()) {
+    std::vector<int> numbers = tool_numbers_;
+    // A tool changer's tools are its slots, in order, and only it knows what
+    // ASSIGN_TOOL moved.
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (const auto* live = backend ? backend->own_tool_numbers() : nullptr;
+        live && ams_topology_active_) {
+        numbers.clear();
+        for (int slot = 0; slot < tool_count(); ++slot) {
+            numbers.push_back(live->lane_gcode_tool_number(slot));
+        }
+    }
+    if (std::all_of(numbers.begin(), numbers.end(), [](int n) { return n < 0; })) {
         return tool_index;
     }
     const auto i = static_cast<size_t>(tool_index);

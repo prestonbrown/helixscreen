@@ -226,6 +226,8 @@ TEST_CASE("toolchanger: a swap at print start assigns both numbers", "[toolchang
         {0, "tool T1"}, {1, "tool T0"}, {2, "tool T2"}, {3, "tool T3"}};
     CHECK(backend.firmware.lookup() == want);
     CHECK(backend.get_tool_mapping() == std::vector<int>{1, 0, 2, 3});
+    // T1 mounts the first tool now.
+    CHECK(backend.lane_gcode_tool_number(0) == 1);
     // Each remap went out as one script, so nothing ran between its lines.
     CHECK(backend.firmware.scripts.size() == 2);
 }

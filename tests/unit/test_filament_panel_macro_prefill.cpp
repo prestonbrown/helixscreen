@@ -26,6 +26,7 @@
 #include "../test_helpers/lane_material_backend.h"
 #include "../test_helpers/load_filament_expression_default.h"
 #include "../test_helpers/macro_param_modal_test_access.h"
+#include "../test_helpers/zmod_c5_wiring.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -213,8 +214,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                               "{% set t = params.PURGE_TEMP|default(240)|int %}\n"
                               "{% set l = params.LENGTH|default(30)|float %}\n"
                               "M109 S{t}\nG1 E{l} F300"}});
-    h.use_two_extruders();
-    ToolState::instance().update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
+    {
+        // The tool changer as Z-Mod publishes it: no tool carries a number of its own.
+        auto zmod = std::make_unique<helix::test::ToolChangerHelper>(4);
+        helix::test::wire_zmod(*zmod);
+        zmod->feed({{"zmod_color", {{"active_tool_id", 3}}}});
+        ToolState::instance().init_tools(helix::test::zmod_c5_discovery());
+        AmsState::instance().set_backend(std::move(zmod));
+        AmsState::instance().sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(ToolState::instance().active_tool_index() == 3);
+    }
     h.set_extruder_target(255.0);
 
     TA::execute_purge(*h.panel);
@@ -222,7 +232,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(h.prompt_count == 1);
     CHECK(h.prompted_macro == "PURGE");
     // The active tool goes in too: left out, the macro purges the first one.
-    CHECK(h.prompted_prefill == ParamValues{{"PURGE_TEMP", "255"}, {"T", "1"}});
+    CHECK(h.prompted_prefill == ParamValues{{"PURGE_TEMP", "255"}, {"T", "3"}});
     CHECK(h.sent_for("PURGE").empty());
 }
 

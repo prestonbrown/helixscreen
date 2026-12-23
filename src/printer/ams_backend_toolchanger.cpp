@@ -1605,6 +1605,22 @@ int AmsBackendToolChanger::lane_own_tool_number(int slot_index) const {
     return own_tool_number_locked(slot_index);
 }
 
+int AmsBackendToolChanger::lane_gcode_tool_number(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const int listed = listed_number_for_slot_locked(slot_index);
+    if (listed >= 0) {
+        // A spare number is a tool parked mid-remap, which no T<n> mounts.
+        return listed < kSpareToolNumberBase ? listed : -1;
+    }
+    const int own = own_tool_number_locked(slot_index);
+    for (int i = 0; own >= 0 && i < static_cast<int>(tool_names_.size()); ++i) {
+        if (listed_number_for_slot_locked(i) == own) {
+            return -1;
+        }
+    }
+    return own;
+}
+
 int AmsBackendToolChanger::own_tool_number_locked(int slot_index) const {
     if (slot_index < 0 || slot_index >= static_cast<int>(tool_names_.size())) {
         return -1;

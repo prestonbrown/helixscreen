@@ -144,7 +144,7 @@ struct MacroRunRequest {
     bool print_control = false;
     /// Candidate values for the macro's declared parameters, keyed by name.
     std::map<std::string, std::string> known_values;
-    /// The number of the tool this run is for (ToolState::own_tool_number()). Sent as
+    /// The number of the tool this run is for (ToolState::gcode_tool_number()). Sent as
     /// a known value under every parameter that selects_tool(), since the macro acts on
     /// the first tool without it. Unset where the tool is not known.
     std::optional<int> tool_number;

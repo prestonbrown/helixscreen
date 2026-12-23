@@ -1701,6 +1701,14 @@ void FilamentPanel::handle_purge_button() {
         return;
     }
 
+    // A macro that would be refused for want of a tool heats nothing first.
+    const auto& macro = StandardMacros::instance().get(StandardMacroSlot::Purge);
+    if (!macro.is_empty() &&
+        helix::ui::refuse_macro_without_tool(macro.get_macro(), helix::ui::ParamPolicy::Prompt,
+                                             target_tool())) {
+        return;
+    }
+
     run_after_preheat(helix::ui::FilamentHeatOp::Purge, &FilamentPanel::execute_purge);
 }
 

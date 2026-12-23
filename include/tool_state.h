@@ -334,11 +334,12 @@ class ToolState {
         return has_multiple_toolheads() && !tools_are_lanes();
     }
 
-    /// The number the printer gives the head @p tool_index is, for a macro parameter
-    /// that picks a tool. nullopt where there is nothing to pick or no sure answer: one
-    /// toolhead, tools that are lanes, no such tool (an empty carriage), or a tool
-    /// the printer left unnumbered.
-    [[nodiscard]] std::optional<int> own_tool_number(int tool_index) const;
+    /// The number that picks the head @p tool_index is in a macro parameter: the one
+    /// `T<n>` mounts it by now, or its position where the printer numbers no tool.
+    /// nullopt where there is nothing to pick or no sure answer: one toolhead, tools
+    /// that are lanes, no such tool (an empty carriage), or a tool left without a number
+    /// beside others that have one.
+    [[nodiscard]] std::optional<int> gcode_tool_number(int tool_index) const;
 
     /// Request a tool change, delegating to AMS backend or falling back to Tn gcode.
     /// Callbacks are invoked asynchronously from the API response.
