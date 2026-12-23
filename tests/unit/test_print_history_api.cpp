@@ -444,8 +444,10 @@ TEST_CASE("Parse Q2 history row with string metadata", "[history][parsing][json_
             "size": 51671,
             "layer_height": "0.2",
             "thumbnails": [
-                {"width": 300, "height": 300, "size": 0,
-                 "relative_path": ".thumbs/Foo-300x300.png"}
+                {"width": 272, "height": 272, "relative_path": "/etc/elsewhere.png"},
+                {"width": 272, "height": 272, "relative_path": "/x/printer_data/gcodes/../Foo.png"},
+                {"width": 272, "height": 272,
+                 "relative_path": "/x/printer_data/gcodes/.thumbs/.cache/Foo/plate_.png"}
             ]
         },
         "exists": true
@@ -459,7 +461,8 @@ TEST_CASE("Parse Q2 history row with string metadata", "[history][parsing][json_
     CHECK(job.layer_height == Catch::Approx(0.2));
     CHECK(job.size_bytes == 51671);
     REQUIRE(job.thumbnails.size() == 1);
-    CHECK(job.thumbnails[0].relative_path == ".thumbs/Foo-300x300.png");
+    CHECK(resolve_thumbnail_path(job.thumbnails[0].relative_path, ".cache") ==
+          ".thumbs/.cache/Foo/plate_.png");
 }
 
 TEST_CASE("History numeric fields accept JSON strings", "[history][parsing][json_coercion]") {

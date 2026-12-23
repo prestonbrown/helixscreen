@@ -118,8 +118,7 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     panel_->refresh_files(true);
     drain();
 
-    const std::string png =
-        std::filesystem::absolute("assets/images/benchy_thumbnail_white.png").string();
+    const std::string png = "assets/images/benchy_thumbnail_white.png";
     REQUIRE(std::filesystem::exists(png));
     FileMetadata meta;
     meta.filename = file.name();
