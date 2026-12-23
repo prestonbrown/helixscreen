@@ -20,7 +20,8 @@
 #   3. Stage two: every break a new case failed, run with up to --older (400) of the
 #      older cases reaching it, stopping at the first that fails.
 #   4. scripts/new_test_value.py report: per new case, the breaks only it fails.
-# Breaks run in scripts/mutant_run.py's sandboxed workers (--workers, 54).
+# Breaks run in scripts/mutant_run.py's sandboxed workers; --workers (54) also caps the
+# coverage shards running at once.
 set -euo pipefail
 
 if [ "${1:-}" = --in-container ]; then
@@ -37,7 +38,7 @@ if [ "${1:-}" = --in-container ]; then
         rm -rf "$stage"
         cd "$dst"
         # A shard that died loses its cases; the report lists them as not run.
-        MUTANTS=1 COVMAP_OUT=$out/cov bash scripts/covmap_run.sh || echo "covmap_run.sh exited $?; going on"
+        MUTANTS=1 COVMAP_OUT=$out/cov bash scripts/covmap_run.sh 240 "$5" || echo "covmap_run.sh exited $?; going on"
         python3 scripts/new_test_value.py breaks "$out/cov" "$out/new.tsv" "$out"
         python3 scripts/mutant_run.py plan "$out/cov" "$out/s1" --only "$out/new-breaks.txt" \
             --among "$out/new-names.txt" --per-mutant 1000000 ;;
@@ -105,7 +106,7 @@ fi
 # The containers write here as root; each step replaces what it wrote last week.
 on_host "mkdir -p '$out_host'"
 scp -q -o BatchMode=yes "$local_out/new.tsv" "$host:$out_host/new.tsv"
-timed build+coverage in_container build "$mt" "$out"
+timed build+coverage in_container build "$mt" "$out" "$workers"
 timed stage-one on_host "python3 '$trees_host/$mt/scripts/mutant_run.py' host '$(dirname "$trees_host")' '$mt' '$out_host/s1' $workers"
 in_container older "$mt" "$out" "$older"
 timed stage-two on_host "python3 '$trees_host/$mt/scripts/mutant_run.py' host '$(dirname "$trees_host")' '$mt' '$out_host/s2' $workers --first-fail"
