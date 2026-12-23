@@ -98,8 +98,8 @@ int resolve_px_token(const char* name, int fallback) {
 /// names the slot feeding each. A backend that knows of one head cannot say
 /// which slot another head holds.
 int filament_slot(const ToolInfo& tool, const AmsBackend& backend) {
-    if (tool.backend_slot >= 0)
-        return tool.backend_slot;
+    if (tool.backend_slot >= 0) // wired; only the first backend's slots are read here
+        return tool.backend_index == 0 ? tool.backend_slot : -1;
     if (backend.owns_tool_mapping_table() || backend.filament_head_count() <= 1)
         return -1;
     return backend.head_source_slot(tool.index, backend.get_system_info()).value_or(-1);
