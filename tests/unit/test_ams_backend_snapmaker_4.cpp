@@ -1467,7 +1467,7 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker ties a seated card to a spool only
         CHECK_FALSE(h.backend.edit_follow_up(1, before, after).has_value());
     }
     SECTION("a yes for a card that has left ties nothing") {
-        h.frame(make_detect_card(1, json::array({9, 9, 9, 9})));
+        h.frame(make_detect_card(1, 0));
         CHECK_FALSE(h.backend.run_edit_follow_up(1, before, after).success());
         CHECK(h.take_scripts().empty());
     }
