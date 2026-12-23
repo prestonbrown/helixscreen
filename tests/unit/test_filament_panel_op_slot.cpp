@@ -65,6 +65,7 @@ class RecordingBackend : public helix::AmsBackendMock {
     /// AmsBackend::filament_ops_self_home() — true only on AD5X IFS in
     /// production. Decides whether a PAUSED print still refuses filament ops.
     bool self_homes_ = false;
+    bool self_heats_ = false; ///< Its loads and unloads heat the nozzle themselves
 
     // Observed dispatches
     int last_load_slot = -999;
@@ -123,6 +124,8 @@ class RecordingBackend : public helix::AmsBackendMock {
     [[nodiscard]] helix::BackendTraits traits() const override {
         helix::BackendTraits t = helix::AmsBackendMock::traits();
         t.filament_ops_self_home = self_homes_;
+        t.supports_auto_heat_on_load = self_heats_;
+        t.supports_auto_heat_on_unload = self_heats_;
         // A seated swap goes through change_tool() here, the planner's swap arm
         // these cases drive; the mock's Happy Hare persona swaps inside its load.
         t.load_swaps_seated_lane = false;
@@ -556,4 +559,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel heat-first warning needs bot
     process_lvgl(10);
     REQUIRE(TA::selected_op_slot(*h.panel) == 0);
     CHECK(lv_subject_get_int(warning) == row.warning);
+
+    // Load and Unload are held back only where nothing else heats the nozzle.
+    lv_subject_t* change = lv_xml_get_subject(nullptr, "filament_change_needs_heat");
+    REQUIRE(change != nullptr);
+    CHECK(lv_subject_get_int(change) == row.warning);
+    h.mock->self_heats_ = true;
+    h.panel->set_temp(21, 0);
+    process_lvgl(10);
+    CHECK(lv_subject_get_int(warning) == row.warning);
+    CHECK(lv_subject_get_int(change) == 0);
 }

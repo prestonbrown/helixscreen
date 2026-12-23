@@ -1865,6 +1865,7 @@ translations:
   Emergency stop pressed: Emergency stop pressed
   Empty: Empty
   Empty slots disable the associated functionality: Empty slots disable the associated functionality
+  'Empty: insert filament to load': 'Empty: insert filament to load'
   Enable: Enable
   Enable Brush Wipe: Enable Brush Wipe
   Enable Bypass: Enable Bypass
@@ -2570,6 +2571,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.
   Heat the nozzle to the print temperature, then resume.: Heat the nozzle to the print temperature, then resume.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.
+  Heat to %s to purge or extrude: Heat to %s to purge or extrude
   Heat to at least %s for filament operations: Heat to at least %s for filament operations
   Heat {} above {} before resuming: Heat {} above {} before resuming
   Heatbed Temperature: Heatbed Temperature
@@ -3191,6 +3193,7 @@ translations:
   Live now, until Klipper restarts: Live now, until Klipper restarts
   Live view from your webcam: Live view from your webcam
   Load: Load
+  Load & Resume: Load & Resume
   Load Cell: Load Cell
   Load Cells: Load Cells
   Load Extruder: Load Extruder
@@ -4500,6 +4503,7 @@ translations:
   Purging...: Purging...
   Push it in by hand and extrude until it comes out: Push it in by hand and extrude until it comes out
   Push it in by hand and load until plastic comes out: Push it in by hand and load until plastic comes out
+  Push new filament into {}, then tap Resume.: Push new filament into {}, then tap Resume.
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Push the cleaning filament into the extruder until it stops, then tap Extrude.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
@@ -7383,6 +7387,7 @@ translations:
   : '{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0} motor: {1:.0f} mm/s ({2} of {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7479,6 +7484,7 @@ translations:
   '{} h of {} h': '{} h of {} h'
   '{} h {} min': '{} h {} min'
   '{} hand feed did not finish': '{} hand feed did not finish'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} has filament again. Tap Load & Resume to load it and continue the print.'
   '{} has no filament': '{} has no filament'
   '{} has no filament type set': '{} has no filament type set'
   '{} has no hotend': '{} has no hotend'

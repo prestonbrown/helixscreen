@@ -199,6 +199,9 @@ class FilamentRunoutHandler {
     /// captured at show time. Gates whether the port-present observer drives the
     /// Resume block — non-auto-feed backends never gate Resume.
     bool autofeed_context_{false};
+    /// The runout head's port has read empty since the guidance opened, so filament
+    /// there now is a new spool.
+    bool port_was_empty_{false};
 
     /// True from a pause that showed no guidance until the guidance shows or the
     /// pause ends; the two observers below re-check while it holds.
@@ -271,6 +274,9 @@ class FilamentRunoutHandler {
 
     /// Gate Resume on the runout head's port reading, while guidance_current().
     void sync_resume_gate();
+
+    /// Say which feeder to refill, or that it holds filament to load.
+    void publish_refill_guidance(bool port_empty);
 
     /// Close the guidance and offer Resume on the head the printer moved the
     /// print to, once it has sat there idle and paused past the settle time.

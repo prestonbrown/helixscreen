@@ -1897,6 +1897,7 @@ translations:
   Emergency stop pressed: Arrêt d'urgence activé
   Empty: Vide
   Empty slots disable the associated functionality: Les slots vides désactivent la fonctionnalité associée
+  'Empty: insert filament to load': 'Vide : insérez du filament pour charger'
   Enable: Activer
   Enable Brush Wipe: 'Activer l''essuyage par brosse'
   Enable Bypass: Activer le bypass
@@ -2603,6 +2604,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Chauffez la buse à la température d'impression du filament, attendez qu'elle l'atteigne, puis réessayez.
   Heat the nozzle to the print temperature, then resume.: Chauffez la buse à la température d'impression, puis reprenez.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Chauffez la buse, retirez le filament à la main au niveau de la tête d'outil et vérifiez la lame du coupeur, puis réessayez.
+  Heat to %s to purge or extrude: 'Chauffez à %s pour purger ou extruder'
   Heat to at least %s for filament operations: Chauffez à au moins %s pour les opérations sur le filament
   Heat {} above {} before resuming: Chauffez {} au-dessus de {} avant de reprendre
   Heatbed Temperature: Température du plateau chauffant
@@ -3235,6 +3237,7 @@ translations:
   Live now, until Klipper restarts: "Actif maintenant, jusqu'au redémarrage de Klipper"
   Live view from your webcam: Vue en direct de votre webcam
   Load: Charger
+  Load & Resume: 'Charger et reprendre'
   Load Cell: 'Cellule de charge'
   Load Cells: 'Cellules de charge'
   Load Extruder: 'Charger l''extrudeur'
@@ -4531,6 +4534,7 @@ translations:
   Purging...: Purge...
   Push it in by hand and extrude until it comes out: 'Insérez-le à la main et extrudez jusqu''à ce qu''il sorte'
   Push it in by hand and load until plastic comes out: 'Insérez-le à la main et chargez jusqu''à ce que du plastique sorte'
+  Push new filament into {}, then tap Resume.: 'Insérez un nouveau filament dans {}, puis touchez Reprendre.'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Poussez le filament de nettoyage dans l'extrudeur jusqu'en butée, puis appuyez sur Extruder."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Poussez le filament dans l'extrudeur jusqu'en butée. Il est saisi automatiquement, ou appuyez sur Extruder."
   Push the filament into the head until the extruder grabs it, then try again.: 'Poussez le filament dans la tête jusqu''à ce que l''extrudeur l''entraîne, puis réessayez.'
@@ -7425,6 +7429,7 @@ translations:
   : '{0} sont ouvertes. {1} s''imprime mieux dans une enceinte chaude et fermée ; une porte ouverte refroidit la chambre et peut provoquer du gauchissement ou des couches qui se séparent. Fermez-les ou démarrez quand même.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} est ouverte. {1} s''imprime mieux dans une enceinte chaude et fermée ; une porte ouverte refroidit la chambre et peut provoquer du gauchissement ou des couches qui se séparent. Fermez-la ou démarrez quand même.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} n''a plus de filament. Insérez un nouveau filament dans {1}, puis touchez Charger et reprendre.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': 'Moteur {0}, compensation activée : {1:.0f} mm/s ({2} sur {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': 'Moteur {0} : {1:.0f} mm/s ({2} sur {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7521,6 +7526,7 @@ translations:
   '{} h of {} h': '{} h sur {} h'
   "{} h {} min": "{} h {} min"
   '{} hand feed did not finish': '{} : alimentation manuelle non terminée'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} a de nouveau du filament. Touchez Charger et reprendre pour le charger et continuer l''impression.'
   '{} has no filament': "{} n'a pas de filament"
   '{} has no filament type set': '{} n''a aucun type de filament défini'
   '{} has no hotend': "{} n'a pas de hotend"

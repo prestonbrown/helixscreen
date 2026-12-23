@@ -1762,6 +1762,7 @@
   <translation tag="Emergency stop pressed" zh="已按下紧急停止"/>
   <translation tag="Empty" zh="空"/>
   <translation tag="Empty slots disable the associated functionality" zh="空槽位将禁用相关功能"/>
+  <translation tag="Empty: insert filament to load" zh="空：插入耗材以加载"/>
   <translation tag="Enable" zh="启用"/>
   <translation tag="Enable Brush Wipe" zh="启用刷子擦拭"/>
   <translation tag="Enable Bypass" zh="启用旁路"/>
@@ -2464,6 +2465,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." zh="请将喷嘴加热到该耗材的打印温度，等待达到后重试。"/>
   <translation tag="Heat the nozzle to the print temperature, then resume." zh="请将喷嘴加热到打印温度，然后恢复。"/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." zh="请加热喷嘴，在工具头处手动拉出耗材并检查切刀刀片，然后重试。"/>
+  <translation tag="Heat to %s to purge or extrude" zh="加热至%s以排料或挤出"/>
   <translation tag="Heat to at least %s for filament operations" zh="请加热至至少 %s 以进行耗材操作"/>
   <translation tag="Heat {} above {} before resuming" zh="恢复前请将{}加热到{}以上"/>
   <translation tag="Heatbed Temperature" zh="热床温度"/>
@@ -3073,6 +3075,7 @@
   <translation tag="Live now, until Klipper restarts" zh="立即生效，直到 Klipper 重启"/>
   <translation tag="Live view from your webcam" zh="摄像头实时画面"/>
   <translation tag="Load" zh="加载"/>
+  <translation tag="Load &amp; Resume" zh="加载并恢复"/>
   <translation tag="Load Cell" zh="称重传感器"/>
   <translation tag="Load Cells" zh="称重传感器"/>
   <translation tag="Load Extruder" zh="加载挤出机"/>
@@ -4384,6 +4387,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." zh="请用手将耗材推入工具头，然后点按恢复。"/>
   <translation tag="Push it in by hand and extrude until it comes out" zh="用手推入并挤出，直到耗材流出"/>
   <translation tag="Push it in by hand and load until plastic comes out" zh="用手推入并装载，直到有耗材流出"/>
+  <translation tag="Push new filament into {}, then tap Resume." zh="将新耗材推入{}，然后点按恢复。"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." zh="将清洁耗材推入挤出机直到推不动,然后点击挤出。"/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." zh="将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
@@ -7196,6 +7200,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." zh="{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。"/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" zh="已安装 {0}。共用一个探针时，请用 {1} 校准。继续使用 {0}？"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." zh="{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。"/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." zh="{0}的耗材已用完。将新耗材推入{1}，然后点按“加载并恢复”。"/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" zh="{0} 电机，补偿开启：{1:.0f} mm/s（{2}/{3}）"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" zh="{0} 电机：{1:.0f} mm/s（{2}/{3}）"/>
   <translation tag="{0} needs {1} for the first layer, then {2}." zh="{0}首层需要 {1}，之后 {2}。"/>
@@ -7293,6 +7298,7 @@
   <translation tag="{} h of {} h" zh="{} / {} 小时"/>
   <translation tag="{} h {} min" zh="{} 小时 {} 分钟"/>
   <translation tag="{} hand feed did not finish" zh="{} 手动送料未完成"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." zh="{}已有耗材。点按“加载并恢复”即可加载并继续打印。"/>
   <translation tag="{} has no filament" zh="{} 没有耗材"/>
   <translation tag="{} has no filament type set" zh="{} 未设置耗材类型"/>
   <translation tag="{} has no hotend" zh="{} 没有热端"/>

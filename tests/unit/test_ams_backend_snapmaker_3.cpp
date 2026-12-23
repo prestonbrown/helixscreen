@@ -73,6 +73,27 @@ TEST_CASE_METHOD(SnapmakerFixture,
     helix::ui::UpdateQueue::instance().init();
 
     ResumeRecoveryHarness h;
+    // Nothing at the port: the firmware would answer OK without feeding.
+    json dry = make_feed_status(0, "wait_insert", /*filament_detected=*/false);
+    dry["filament_feed left"]["extruder0"]["module_exist"] = true;
+    dry["filament_motion_sensor e0_filament"] = {{"enabled", true}};
+    h.backend.fire_status(dry);
+    const AmsError empty = resume_once(h, 0);
+    CHECK_FALSE(empty.success());
+    CHECK(empty.suggestion.find("into Feeder 1") != std::string::npos);
+    // With the sensor turned off there is no runout to hold the print for.
+    dry["filament_motion_sensor e0_filament"]["enabled"] = false;
+    h.backend.fire_status(dry);
+    CHECK(h.backend.runout_reload(0) == AmsBackend::RunoutReload::Load);
+    AmsError off{AmsResult::COMMAND_FAILED};
+    h.backend.prepare_for_resume(0, [&](const AmsError& err) { off = err; });
+    ResumeRecoveryHarness::drain();
+    CHECK(off.success());
+    CHECK_FALSE(any_script_contains(h.client.gcode_script_history(), "AUTO_FEEDING"));
+    h.backend.fire_status(json{{"filament_motion_sensor e0_filament", {{"enabled", true}}}});
+    CHECK_FALSE(h.backend.feeder_refilled(0));
+    h.backend.fire_status(make_feed_status(0, "preload_finish"));
+    CHECK(h.backend.feeder_refilled(0)); // a new spool, not a stuck sensor
     helix::test::ToastLog toasts;
 
     bool callback_fired = false;
@@ -283,6 +304,8 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resumes a head loaded by hand past
     SECTION("ran out: Resume asks for a hand load instead of a refeed") {
         h.backend.fire_status(switch_on);
         h.backend.fire_status(switch_off);
+        // The runout dialog asks for the same push, so it never waits on the feeder.
+        CHECK(h.backend.runout_reload(0) == AmsBackend::RunoutReload::ByHand);
         const AmsError err = resume_once(h, 0);
         CHECK_FALSE(err.success());
         CHECK(err.suggestion == "Push filament into the toolhead by hand, then tap Resume.");

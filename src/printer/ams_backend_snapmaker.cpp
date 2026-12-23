@@ -429,6 +429,7 @@ void AmsBackendSnapmaker::on_started() {
         insert_verdict_.fill(InsertIdentity::NotRead);
         feed_presence_seen_.fill(false);
         hand_fed_head_.fill(false);
+        port_emptied_since_load_.fill(false);
         switch_was_raised_.fill(false);
     }
     open_lane_record_store("snapmaker");
@@ -597,6 +598,25 @@ PathSegment AmsBackendSnapmaker::slot_segment_locked(int i) const {
 bool AmsBackendSnapmaker::slot_has_prep_sensor(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return slot_index >= 0 && slot_index < kNumTools && !head_is_upstream_fed_locked(slot_index);
+}
+
+bool AmsBackendSnapmaker::feeder_refilled(int head) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return head >= 0 && head < kNumTools && port_emptied_since_load_[head] &&
+           port_sensor_filament_present_[head];
+}
+
+AmsBackend::RunoutReload AmsBackendSnapmaker::runout_reload(int head) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (head < 0 || head >= kNumTools) {
+        return RunoutReload::OnResume;
+    }
+    if (loads_by_hand_locked(head)) {
+        return RunoutReload::ByHand;
+    }
+    return resume_may_refeed_locked(head) && !channel_snapshots_[head].sensor_off
+               ? RunoutReload::OnResume
+               : RunoutReload::Load;
 }
 
 std::optional<bool> AmsBackendSnapmaker::slot_insert_presence(int slot_index) const {
@@ -1133,7 +1153,8 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
             slot = system_info_.current_slot;
         }
         if (slot >= 0 && slot < kNumTools) {
-            sensor_present = sensor_filament_present_[slot];
+            // A sensor the user turned off reports no runout, so its reading holds nothing back.
+            sensor_present = sensor_filament_present_[slot] || channel_snapshots_[slot].sensor_off;
         }
     }
 
@@ -1196,14 +1217,37 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
     int unconfirmed = -1;
     bool may_refeed = false;
     bool hand_fed = false;
+    bool feeder_empty = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        hand_fed = slot >= 0 && slot < kNumTools && hand_fed_head_[slot];
+        hand_fed = slot >= 0 && slot < kNumTools && loads_by_hand_locked(slot);
         if (hand_fed && sensor_filament_present_[slot]) {
             load_unconfirmed_[slot] = false;
         }
         unconfirmed = unconfirmed_load_head_locked(slot);
         may_refeed = slot >= 0 && slot < kNumTools && !hand_fed && resume_may_refeed_locked(slot);
+        feeder_empty = may_refeed && feeder_serves_head(channel_snapshots_[slot]) &&
+                       channel_snapshots_[slot].sensor_enabled && feed_presence_seen_[slot] &&
+                       !port_sensor_filament_present_[slot];
+    }
+    if (feeder_empty && !sensor_present) {
+        // FEED_AUTO answers a PRINTING=1 load OK without feeding while the port is empty.
+        spdlog::warn("{} prepare_for_resume: tool {} ran out and its feeder is empty — refusing "
+                     "RESUME",
+                     backend_log_tag(), slot);
+        if (on_ready) {
+            on_ready(AmsError(
+                AmsResult::COMMAND_FAILED, "runout: feeder empty",
+                helix::ui::tool_label_in_form(tool_noun(), display_tool_number_style(),
+                                              // HEAD_LABEL_OK: Snapmaker's tools are its heads
+                                              helix::ui::tool_label(slot), slot,
+                                              helix::ui::ToolLabelForm::Full) +
+                    ": " + lv_tr("Filament runout"),
+                fmt::format(
+                    fmt::runtime(lv_tr("Push new filament into {}, then tap Resume.")),
+                    AmsErrorHelper::position_label(helix::lane_noun_for(*this, slot), slot))));
+        }
+        return;
     }
     if (unconfirmed >= 0 && unconfirmed == slot && may_refeed) {
         spdlog::warn("{} prepare_for_resume: tool {} last load unconfirmed — retrying it "
@@ -2265,6 +2309,9 @@ void AmsBackendSnapmaker::apply_port_presence_locked(int i, bool detected, Frame
             pending_insert_passes_[i] = 0;
         }
         port_sensor_filament_present_[i] = detected;
+        if (!detected) {
+            port_emptied_since_load_[i] = true;
+        }
         feed_presence_seen_[i] = true;
     }
     auto* slot = system_info_.units[0].get_slot(i);
@@ -2329,6 +2376,9 @@ void AmsBackendSnapmaker::apply_channel_progress_locked(int i, const std::string
     // fail state. Mirrors the firmware's persisted
     // config['load_finish'].
     if (!state.empty() && !info.ignore) {
+        if (info.sets_loaded) {
+            port_emptied_since_load_[i] = false;
+        }
         if (info.sets_loaded && !loaded_at_toolhead_[i]) {
             loaded_at_toolhead_[i] = true;
             fx.changed = true;
@@ -2651,6 +2701,7 @@ void AmsBackendSnapmaker::apply_toolhead_sensors_locked(const snapmaker::StatusD
         // the firmware has disabled cannot confirm feed.
         if (sensor.enabled) {
             channel_snapshots_[static_cast<size_t>(tool_idx)].sensor_enabled = *sensor.enabled;
+            channel_snapshots_[static_cast<size_t>(tool_idx)].sensor_off = !*sensor.enabled;
         }
         if (!sensor.filament_detected) {
             continue;

@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: Parada de emergencia pulsada
   Empty: Vacío
   Empty slots disable the associated functionality: Las ranuras vacías desactivan la funcionalidad asociada
+  'Empty: insert filament to load': 'Vacío: inserta filamento para cargar'
   Enable: Activar
   Enable Brush Wipe: 'Activar limpieza con cepillo'
   Enable Bypass: Activar Bypass
@@ -2580,6 +2581,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Calienta la boquilla a la temperatura de impresión del filamento, espera a que llegue e inténtalo de nuevo.
   Heat the nozzle to the print temperature, then resume.: Calienta la boquilla a la temperatura de impresión y reanuda.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Calienta la boquilla, saca el filamento a mano por el cabezal y revisa la cuchilla del cortador, e inténtalo de nuevo.
+  Heat to %s to purge or extrude: 'Calienta a %s para purgar o extruir'
   Heat to at least %s for filament operations: Calienta a al menos %s para operaciones de filamento
   Heat {} above {} before resuming: Caliente {} por encima de {} antes de reanudar
   Heatbed Temperature: Temperatura de Cama Caliente
@@ -3214,6 +3216,7 @@ translations:
   Live now, until Klipper restarts: "Activo ahora, hasta que Klipper se reinicie"
   Live view from your webcam: Vista en vivo de tu webcam
   Load: Cargar
+  Load & Resume: 'Cargar y reanudar'
   Load Cell: 'Celda de carga'
   Load Cells: 'Celdas de carga'
   Load Extruder: 'Cargar extrusor'
@@ -4524,6 +4527,7 @@ translations:
   Purging...: Purgando...
   Push it in by hand and extrude until it comes out: 'Introdúcelo a mano y extruye hasta que salga'
   Push it in by hand and load until plastic comes out: 'Introdúcelo a mano y carga hasta que salga plástico'
+  Push new filament into {}, then tap Resume.: 'Inserta filamento nuevo en {} y luego toca Reanudar.'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Empuje el filamento de limpieza en el extrusor hasta el tope y pulse Extruir."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Empuja el filamento dentro del extrusor hasta que se detenga. Se sujeta automáticamente, o pulsa Extruir."
   Push the filament into the head until the extruder grabs it, then try again.: 'Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo.'
@@ -7425,6 +7429,7 @@ translations:
   : '{0} están abiertas. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérralas o inicia de todos modos.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} está abierta. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérrala o inicia de todos modos.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} se quedó sin filamento. Inserta filamento nuevo en {1} y luego toca Cargar y reanudar.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': 'Motor {0}, compensación activada: {1:.0f} mm/s ({2} de {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': 'Motor {0}: {1:.0f} mm/s ({2} de {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7521,6 +7526,7 @@ translations:
   '{} h of {} h': '{} h de {} h'
   "{} h {} min": "{} h {} min"
   '{} hand feed did not finish': '{}: la alimentación manual no terminó'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} vuelve a tener filamento. Toca Cargar y reanudar para cargarlo y continuar la impresión.'
   '{} has no filament': '{} no tiene filamento'
   '{} has no filament type set': '{} no tiene tipo de filamento asignado'
   '{} has no hotend': "{} no tiene hotend"

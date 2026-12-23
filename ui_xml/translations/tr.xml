@@ -1762,6 +1762,7 @@
   <translation tag="Emergency stop pressed" tr="Acil durdurmaya basıldı"/>
   <translation tag="Empty" tr="Boş"/>
   <translation tag="Empty slots disable the associated functionality" tr="Boş yuvalar ilgili işlevi devre dışı bırakır"/>
+  <translation tag="Empty: insert filament to load" tr="Boş: yüklemek için filament takın"/>
   <translation tag="Enable" tr="Etkinleştir"/>
   <translation tag="Enable Brush Wipe" tr="Fırçayla Silmeyi Etkinleştir"/>
   <translation tag="Enable Bypass" tr="Harici Beslemeyi Etkinleştir"/>
@@ -2464,6 +2465,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." tr="Nozulu filamentin baskı sıcaklığına ısıtın, hedef sıcaklığa ulaşmasını bekleyip yeniden deneyin."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." tr="Nozulu baskı sıcaklığına ısıtın, ardından devam edin."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." tr="Nozulu ısıtın, filamenti baskı kafasından elle çıkarın, kesici bıçağı kontrol edip yeniden deneyin."/>
+  <translation tag="Heat to %s to purge or extrude" tr="Boşaltma veya ekstrüzyon için %s değerine ısıtın"/>
   <translation tag="Heat to at least %s for filament operations" tr="Filament işlemleri için en az %s sıcaklığına ısıtın"/>
   <translation tag="Heat {} above {} before resuming" tr="Devam etmeden önce {} öğesini {} sıcaklığının üzerine ısıtın"/>
   <translation tag="Heatbed Temperature" tr="Tabla Sıcaklığı"/>
@@ -3073,6 +3075,7 @@
   <translation tag="Live now, until Klipper restarts" tr="Klipper yeniden başlayana kadar geçerli"/>
   <translation tag="Live view from your webcam" tr="Kameranızdan canlı görüntü"/>
   <translation tag="Load" tr="Yükle"/>
+  <translation tag="Load &amp; Resume" tr="Yükle ve Devam Et"/>
   <translation tag="Load Cell" tr="Yük Hücresi"/>
   <translation tag="Load Cells" tr="Yük Hücreleri"/>
   <translation tag="Load Extruder" tr="Ekstrüdere Yükle"/>
@@ -4384,6 +4387,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." tr="Filamenti baskı kafasına elle itin, ardından Devam Et’e dokunun."/>
   <translation tag="Push it in by hand and extrude until it comes out" tr="Elle itin ve çıkana kadar ekstrüde edin"/>
   <translation tag="Push it in by hand and load until plastic comes out" tr="Elle itin ve plastik çıkana kadar yükleyin"/>
+  <translation tag="Push new filament into {}, then tap Resume." tr="{} içine yeni filament itin, ardından Devam Et&apos;e dokunun."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." tr="Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." tr="Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." tr="Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."/>
@@ -7196,6 +7200,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." tr="{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" tr="{0} takılı. Paylaşılan tek probla kalibrasyon için {1} kullanılmalıdır. {0} ile devam edilsin mi?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." tr="{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." tr="{0}: filament bitti. {1} içine yeni filament itin, ardından Yükle ve Devam Et&apos;e dokunun."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" tr="{0} motoru, telafi açık: {1:.0f} mm/sn ({3} üzerinden {2})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" tr="{0} motoru: {1:.0f} mm/sn ({3} üzerinden {2})"/>
   <translation tag="{0} needs {1} for the first layer, then {2}." tr="{0}: ilk katmanda {1}, sonra {2} gerekir."/>
@@ -7293,6 +7298,7 @@
   <translation tag="{} h of {} h" tr="{} sa / {} sa"/>
   <translation tag="{} h {} min" tr="{} sa {} dk"/>
   <translation tag="{} hand feed did not finish" tr="{} elle besleme tamamlanmadı"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." tr="{}: yeniden filament var. Yükleyip baskıya devam etmek için Yükle ve Devam Et&apos;e dokunun."/>
   <translation tag="{} has no filament" tr="{} içinde filament yok"/>
   <translation tag="{} has no filament type set" tr="{} için filament türü ayarlanmamış"/>
   <translation tag="{} has no hotend" tr="{} için hotend yok"/>

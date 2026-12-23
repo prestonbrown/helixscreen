@@ -1864,6 +1864,7 @@ translations:
   Emergency stop pressed: Noodstop ingedrukt
   Empty: Leeg
   Empty slots disable the associated functionality: Lege slots schakelen de bijbehorende functie uit
+  'Empty: insert filament to load': 'Leeg: voer filament in om te laden'
   Enable: Inschakelen
   Enable Brush Wipe: Borstelreiniging inschakelen
   Enable Bypass: Bypass inschakelen
@@ -2593,6 +2594,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Verwarm de nozzle tot de printtemperatuur van het filament, wacht tot die bereikt is en probeer het opnieuw.
   Heat the nozzle to the print temperature, then resume.: Verwarm de nozzle tot de printtemperatuur en hervat daarna.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Verwarm de nozzle, trek het filament met de hand uit bij de printkop, controleer het snijmes en probeer het opnieuw.
+  Heat to %s to purge or extrude: 'Verwarm tot %s om te purgen of extruderen'
   Heat to at least %s for filament operations: Verwarm tot minstens %s voor filamentbewerkingen
   Heat {} above {} before resuming: Verwarm {} boven {} vóór het hervatten
   Heatbed Temperature: Bedtemperatuur
@@ -3257,6 +3259,7 @@ translations:
   Live now, until Klipper restarts: Nu actief, tot Klipper herstart
   Live view from your webcam: Livebeeld van je webcam
   Load: Laden
+  Load & Resume: 'Laden en hervatten'
   Load Cell: Weegcel
   Load Cells: Weegcellen
   Load Extruder: Extruder laden
@@ -4613,6 +4616,7 @@ translations:
   Purging...: Purgen...
   Push it in by hand and extrude until it comes out: 'Duw het er met de hand in en extrudeer tot het eruit komt'
   Push it in by hand and load until plastic comes out: 'Duw het er met de hand in en laad tot er kunststof uitkomt'
+  Push new filament into {}, then tap Resume.: 'Duw nieuw filament in {} en tik dan op Hervatten.'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Duw het reinigingsfilament in de extruder tot het niet verder kan en tik dan op Extruderen.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen.
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
@@ -7543,6 +7547,7 @@ translations:
   : '{0} staan open. {1} print het best in een warme, gesloten behuizing; een open deur koelt de kamer af en kan kromtrekken of laagscheuren geven. Sluit ze, of start toch.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} staat open. {1} print het best in een warme, gesloten behuizing; een open deur koelt de kamer af en kan kromtrekken of laagscheuren geven. Sluit hem, of start toch.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} heeft geen filament meer. Duw nieuw filament in {1} en tik dan op Laden en hervatten.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0}-motor, compensatie aan: {1:.0f} mm/s ({2} van {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0}-motor: {1:.0f} mm/s ({2} van {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7639,6 +7644,7 @@ translations:
   '{} h of {} h': '{} u van {} u'
   '{} h {} min': '{} u {} min'
   '{} hand feed did not finish': '{}: handmatige toevoer niet voltooid'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} heeft weer filament. Tik op Laden en hervatten om het te laden en de print voort te zetten.'
   '{} has no filament': '{} heeft geen filament'
   '{} has no filament type set': '{} heeft geen filamenttype ingesteld'
   '{} has no hotend': '{} heeft geen hotend'

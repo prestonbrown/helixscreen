@@ -1645,6 +1645,7 @@ class AmsState {
         int encoder_flow_rate = -1;
         std::optional<ClogMotionSensor> motion;
         bool print_running = false;
+        bool feeder_empty = false; ///< The active tool's feeder port sees no filament
     };
     /**
      * @brief Publish the reading a configured clog meter shows onto @p out

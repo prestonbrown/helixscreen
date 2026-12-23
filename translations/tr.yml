@@ -1850,6 +1850,7 @@ translations:
   "Emergency stop pressed": "Acil durdurmaya basıldı"
   "Empty": "Boş"
   "Empty slots disable the associated functionality": "Boş yuvalar ilgili işlevi devre dışı bırakır"
+  'Empty: insert filament to load': 'Boş: yüklemek için filament takın'
   "Enable": "Etkinleştir"
   "Enable Brush Wipe": "Fırçayla Silmeyi Etkinleştir"
   "Enable Bypass": "Harici Beslemeyi Etkinleştir"
@@ -2547,6 +2548,7 @@ translations:
   "Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.": "Nozulu filamentin baskı sıcaklığına ısıtın, hedef sıcaklığa ulaşmasını bekleyip yeniden deneyin."
   "Heat the nozzle to the print temperature, then resume.": "Nozulu baskı sıcaklığına ısıtın, ardından devam edin."
   "Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.": "Nozulu ısıtın, filamenti baskı kafasından elle çıkarın, kesici bıçağı kontrol edip yeniden deneyin."
+  Heat to %s to purge or extrude: 'Boşaltma veya ekstrüzyon için %s değerine ısıtın'
   "Heat to at least %s for filament operations": "Filament işlemleri için en az %s sıcaklığına ısıtın"
   "Heat {} above {} before resuming": "Devam etmeden önce {} öğesini {} sıcaklığının üzerine ısıtın"
   "Heatbed Temperature": "Tabla Sıcaklığı"
@@ -3160,6 +3162,7 @@ translations:
   "Live now, until Klipper restarts": "Klipper yeniden başlayana kadar geçerli"
   "Live view from your webcam": "Kameranızdan canlı görüntü"
   "Load": "Yükle"
+  Load & Resume: 'Yükle ve Devam Et'
   "Load Cell": "Yük Hücresi"
   "Load Cells": "Yük Hücreleri"
   "Load Extruder": "Ekstrüdere Yükle"
@@ -4460,6 +4463,7 @@ translations:
   "Purging...": "Filament temizleniyor..."
   Push it in by hand and extrude until it comes out: 'Elle itin ve çıkana kadar ekstrüde edin'
   Push it in by hand and load until plastic comes out: 'Elle itin ve plastik çıkana kadar yükleyin'
+  Push new filament into {}, then tap Resume.: '{} içine yeni filament itin, ardından Devam Et''e dokunun.'
   "Push the cleaning filament into the extruder until it stops, then tap Extrude.": "Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.": "Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the head until the extruder grabs it, then try again.": "Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."
@@ -7291,6 +7295,7 @@ translations:
   : "{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."
   ? "{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway."
   : "{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}: filament bitti. {1} içine yeni filament itin, ardından Yükle ve Devam Et''e dokunun.'
   "{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})": "{0} motoru, telafi açık: {1:.0f} mm/sn ({3} üzerinden {2})"
   "{0} motor: {1:.0f} mm/s ({2} of {3})": "{0} motoru: {1:.0f} mm/sn ({3} üzerinden {2})"
   ? "{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension."
@@ -7387,6 +7392,7 @@ translations:
   "{} h of {} h": "{} sa / {} sa"
   "{} h {} min": "{} sa {} dk"
   "{} hand feed did not finish": "{} elle besleme tamamlanmadı"
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}: yeniden filament var. Yükleyip baskıya devam etmek için Yükle ve Devam Et''e dokunun.'
   "{} has no filament": "{} içinde filament yok"
   "{} has no filament type set": "{} için filament türü ayarlanmamış"
   "{} has no hotend": "{} için hotend yok"

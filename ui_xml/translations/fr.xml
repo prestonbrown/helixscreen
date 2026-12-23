@@ -1770,6 +1770,7 @@
   <translation tag="Emergency stop pressed" fr="Arrêt d&apos;urgence activé"/>
   <translation tag="Empty" fr="Vide"/>
   <translation tag="Empty slots disable the associated functionality" fr="Les slots vides désactivent la fonctionnalité associée"/>
+  <translation tag="Empty: insert filament to load" fr="Vide : insérez du filament pour charger"/>
   <translation tag="Enable" fr="Activer"/>
   <translation tag="Enable Brush Wipe" fr="Activer l&apos;essuyage par brosse"/>
   <translation tag="Enable Bypass" fr="Activer le bypass"/>
@@ -2472,6 +2473,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." fr="Chauffez la buse à la température d&apos;impression du filament, attendez qu&apos;elle l&apos;atteigne, puis réessayez."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." fr="Chauffez la buse à la température d&apos;impression, puis reprenez."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." fr="Chauffez la buse, retirez le filament à la main au niveau de la tête d&apos;outil et vérifiez la lame du coupeur, puis réessayez."/>
+  <translation tag="Heat to %s to purge or extrude" fr="Chauffez à %s pour purger ou extruder"/>
   <translation tag="Heat to at least %s for filament operations" fr="Chauffez à au moins %s pour les opérations sur le filament"/>
   <translation tag="Heat {} above {} before resuming" fr="Chauffez {} au-dessus de {} avant de reprendre"/>
   <translation tag="Heatbed Temperature" fr="Température du plateau chauffant"/>
@@ -3081,6 +3083,7 @@
   <translation tag="Live now, until Klipper restarts" fr="Actif maintenant, jusqu&apos;au redémarrage de Klipper"/>
   <translation tag="Live view from your webcam" fr="Vue en direct de votre webcam"/>
   <translation tag="Load" fr="Charger"/>
+  <translation tag="Load &amp; Resume" fr="Charger et reprendre"/>
   <translation tag="Load Cell" fr="Cellule de charge"/>
   <translation tag="Load Cells" fr="Cellules de charge"/>
   <translation tag="Load Extruder" fr="Charger l&apos;extrudeur"/>
@@ -4392,6 +4395,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." fr="Poussez le filament à la main dans la tête d&apos;outil, puis touchez Reprendre."/>
   <translation tag="Push it in by hand and extrude until it comes out" fr="Insérez-le à la main et extrudez jusqu&apos;à ce qu&apos;il sorte"/>
   <translation tag="Push it in by hand and load until plastic comes out" fr="Insérez-le à la main et chargez jusqu&apos;à ce que du plastique sorte"/>
+  <translation tag="Push new filament into {}, then tap Resume." fr="Insérez un nouveau filament dans {}, puis touchez Reprendre."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." fr="Poussez le filament de nettoyage dans l&apos;extrudeur jusqu&apos;en butée, puis appuyez sur Extruder."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." fr="Poussez le filament dans l&apos;extrudeur jusqu&apos;en butée. Il est saisi automatiquement, ou appuyez sur Extruder."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." fr="Poussez le filament dans la tête jusqu&apos;à ce que l&apos;extrudeur l&apos;entraîne, puis réessayez."/>
@@ -7204,6 +7208,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." fr="{0} sont ouvertes. {1} s&apos;imprime mieux dans une enceinte chaude et fermée ; une porte ouverte refroidit la chambre et peut provoquer du gauchissement ou des couches qui se séparent. Fermez-les ou démarrez quand même."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" fr="{0} est monté. Avec une sonde partagée, calibrez avec {1}. Continuer avec {0} ?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." fr="{0} est ouverte. {1} s&apos;imprime mieux dans une enceinte chaude et fermée ; une porte ouverte refroidit la chambre et peut provoquer du gauchissement ou des couches qui se séparent. Fermez-la ou démarrez quand même."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." fr="{0} n&apos;a plus de filament. Insérez un nouveau filament dans {1}, puis touchez Charger et reprendre."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" fr="Moteur {0}, compensation activée : {1:.0f} mm/s ({2} sur {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" fr="Moteur {0} : {1:.0f} mm/s ({2} sur {3})"/>
   <translation tag="{0} needs {1} for the first layer, then {2}." fr="{0} : {1} en première couche, puis {2}."/>
@@ -7301,6 +7306,7 @@
   <translation tag="{} h of {} h" fr="{} h sur {} h"/>
   <translation tag="{} h {} min" fr="{} h {} min"/>
   <translation tag="{} hand feed did not finish" fr="{} : alimentation manuelle non terminée"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." fr="{} a de nouveau du filament. Touchez Charger et reprendre pour le charger et continuer l&apos;impression."/>
   <translation tag="{} has no filament" fr="{} n&apos;a pas de filament"/>
   <translation tag="{} has no filament type set" fr="{} n&apos;a aucun type de filament défini"/>
   <translation tag="{} has no hotend" fr="{} n&apos;a pas de hotend"/>

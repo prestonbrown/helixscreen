@@ -61,9 +61,9 @@ class RunoutGuidanceModal : public Modal {
      * @brief Set whether the active backend recovers filament on resume.
      *
      * Drives the capability-aware layout: when true (e.g. Snapmaker U1, where
-     * Resume runs AUTO_FEEDING), the message reads "Refill the spool, then
-     * Resume.", the manual Load/Unload/Purge row is demoted (muted + "Manual"
-     * label), and Resume is emphasized. When false (basic runout sensor), Load
+     * Resume runs AUTO_FEEDING), the message is set_refill_guidance()'s, the
+     * manual Load/Unload/Purge row is hidden, and Resume is ringed and reads
+     * "Load & Resume". When false (basic runout sensor), Load
      * stays prominent and the message reads "Load filament, then Resume."
      *
      * Safe to call only on the main thread (the modal is shown from the main
@@ -73,6 +73,36 @@ class RunoutGuidanceModal : public Modal {
      */
     void set_autofeed_capable(bool autofeed_capable) {
         lv_subject_set_int(&autofeed_capable_subject_, autofeed_capable ? 1 : 0);
+        publish_resume_text();
+    }
+
+    /**
+     * @brief What an autofeed runout asks of the user: refill the feeder, or
+     *        load what the refilled feeder now holds.
+     *
+     * @param message  The guidance, translated, naming the head and its feeder.
+     * @param refilled true once the feeder that ran empty holds filament again.
+     *                 False with Resume enabled reads as a stuck motion sensor.
+     *
+     * Main thread only.
+     */
+    void set_refill_guidance(const std::string& message, bool refilled) {
+        if (message != lv_subject_get_string(&refill_message_subject_)) {
+            lv_subject_set_string(&refill_message_subject_, message.c_str());
+        }
+        set_int_if_changed(&refilled_subject_, refilled ? 1 : 0);
+    }
+
+    /**
+     * @brief Say how the user loads a runout head that Resume cannot load: @p message
+     *        replaces the generic question over the Load/Unload/Purge row. Empty ends it.
+     *
+     * set_autofeed_capable(false) goes with it.
+     * Main thread only.
+     */
+    void set_manual_reload_guidance(const std::string& message) {
+        set_refill_guidance(message, /*refilled=*/false);
+        set_int_if_changed(&manual_reload_subject_, message.empty() ? 0 : 1);
     }
 
     /**
@@ -449,6 +479,15 @@ class RunoutGuidanceModal : public Modal {
     // ends on its own; the printer's own work leaves it enabled.
     static inline helix::Subject cancel_blocked_subject_{};
     static inline char switch_message_buf_[192] = {};
+    // set_refill_guidance()'s message, and 1 once the feeder is refilled.
+    static inline helix::Subject refill_message_subject_{};
+    static inline helix::Subject refilled_subject_{};
+    // 1 while set_manual_reload_guidance() holds a message.
+    static inline helix::Subject manual_reload_subject_{};
+    static inline char refill_message_buf_[256] = {};
+    // btn_resume's label: Resume also loads the head on an autofeed backend.
+    static inline helix::Subject resume_text_subject_{};
+    static inline char resume_text_buf_[64] = {};
     // What set_resume_blocked() last said, and whether a switch is shown;
     // runout_resume_blocked carries either.
     static inline bool port_blocks_resume_ = false;
@@ -460,6 +499,8 @@ class RunoutGuidanceModal : public Modal {
             lv_subject_set_int(subject, value);
         }
     }
+
+    static void publish_resume_text();
 
     static void publish_resume_blocked() {
         set_int_if_changed(&resume_blocked_subject_,
@@ -478,6 +519,11 @@ class RunoutGuidanceModal : public Modal {
         switch_in_progress_subject_.init_int(0);
         cancel_blocked_subject_.init_int(0);
         switch_message_subject_.init_string(switch_message_buf_, "");
+        refill_message_subject_.init_string(refill_message_buf_, "");
+        refilled_subject_.init_int(0);
+        manual_reload_subject_.init_int(0);
+        resume_text_subject_.init_string(resume_text_buf_, "");
+        publish_resume_text();
         port_blocks_resume_ = false;
         switch_in_progress_ = false;
 
@@ -488,6 +534,10 @@ class RunoutGuidanceModal : public Modal {
         lv_xml_register_subject(nullptr, "runout_switch_in_progress", &switch_in_progress_subject_);
         lv_xml_register_subject(nullptr, "runout_switch_message", &switch_message_subject_);
         lv_xml_register_subject(nullptr, "runout_cancel_blocked", &cancel_blocked_subject_);
+        lv_xml_register_subject(nullptr, "runout_refill_message", &refill_message_subject_);
+        lv_xml_register_subject(nullptr, "runout_refilled", &refilled_subject_);
+        lv_xml_register_subject(nullptr, "runout_manual_reload", &manual_reload_subject_);
+        lv_xml_register_subject(nullptr, "runout_resume_text", &resume_text_subject_);
 
         StaticSubjectRegistry::instance().register_deinit("RunoutGuidanceModal", []() {
             if (!subjects_initialized_)
@@ -499,6 +549,10 @@ class RunoutGuidanceModal : public Modal {
             lv_xml_unregister_subject(nullptr, "runout_switch_in_progress");
             lv_xml_unregister_subject(nullptr, "runout_switch_message");
             lv_xml_unregister_subject(nullptr, "runout_cancel_blocked");
+            lv_xml_unregister_subject(nullptr, "runout_refill_message");
+            lv_xml_unregister_subject(nullptr, "runout_refilled");
+            lv_xml_unregister_subject(nullptr, "runout_manual_reload");
+            lv_xml_unregister_subject(nullptr, "runout_resume_text");
             autofeed_capable_subject_.reset();
             resume_blocked_subject_.reset();
             advisory_subject_.reset();
@@ -506,6 +560,10 @@ class RunoutGuidanceModal : public Modal {
             switch_in_progress_subject_.reset();
             switch_message_subject_.reset();
             cancel_blocked_subject_.reset();
+            refill_message_subject_.reset();
+            refilled_subject_.reset();
+            manual_reload_subject_.reset();
+            resume_text_subject_.reset();
             subjects_initialized_ = false;
         });
     }

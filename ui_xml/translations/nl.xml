@@ -1762,6 +1762,7 @@
   <translation tag="Emergency stop pressed" nl="Noodstop ingedrukt"/>
   <translation tag="Empty" nl="Leeg"/>
   <translation tag="Empty slots disable the associated functionality" nl="Lege slots schakelen de bijbehorende functie uit"/>
+  <translation tag="Empty: insert filament to load" nl="Leeg: voer filament in om te laden"/>
   <translation tag="Enable" nl="Inschakelen"/>
   <translation tag="Enable Brush Wipe" nl="Borstelreiniging inschakelen"/>
   <translation tag="Enable Bypass" nl="Bypass inschakelen"/>
@@ -2464,6 +2465,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." nl="Verwarm de nozzle tot de printtemperatuur van het filament, wacht tot die bereikt is en probeer het opnieuw."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." nl="Verwarm de nozzle tot de printtemperatuur en hervat daarna."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." nl="Verwarm de nozzle, trek het filament met de hand uit bij de printkop, controleer het snijmes en probeer het opnieuw."/>
+  <translation tag="Heat to %s to purge or extrude" nl="Verwarm tot %s om te purgen of extruderen"/>
   <translation tag="Heat to at least %s for filament operations" nl="Verwarm tot minstens %s voor filamentbewerkingen"/>
   <translation tag="Heat {} above {} before resuming" nl="Verwarm {} boven {} vóór het hervatten"/>
   <translation tag="Heatbed Temperature" nl="Bedtemperatuur"/>
@@ -3073,6 +3075,7 @@
   <translation tag="Live now, until Klipper restarts" nl="Nu actief, tot Klipper herstart"/>
   <translation tag="Live view from your webcam" nl="Livebeeld van je webcam"/>
   <translation tag="Load" nl="Laden"/>
+  <translation tag="Load &amp; Resume" nl="Laden en hervatten"/>
   <translation tag="Load Cell" nl="Weegcel"/>
   <translation tag="Load Cells" nl="Weegcellen"/>
   <translation tag="Load Extruder" nl="Extruder laden"/>
@@ -4384,6 +4387,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." nl="Duw het filament met de hand in de printkop en tik dan op Hervatten."/>
   <translation tag="Push it in by hand and extrude until it comes out" nl="Duw het er met de hand in en extrudeer tot het eruit komt"/>
   <translation tag="Push it in by hand and load until plastic comes out" nl="Duw het er met de hand in en laad tot er kunststof uitkomt"/>
+  <translation tag="Push new filament into {}, then tap Resume." nl="Duw nieuw filament in {} en tik dan op Hervatten."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." nl="Duw het reinigingsfilament in de extruder tot het niet verder kan en tik dan op Extruderen."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." nl="Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." nl="Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw."/>
@@ -7196,6 +7200,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." nl="{0} staan open. {1} print het best in een warme, gesloten behuizing; een open deur koelt de kamer af en kan kromtrekken of laagscheuren geven. Sluit ze, of start toch."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" nl="{0} is gemonteerd. Met één gedeelde probe kalibreer je met {1}. Doorgaan met {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." nl="{0} staat open. {1} print het best in een warme, gesloten behuizing; een open deur koelt de kamer af en kan kromtrekken of laagscheuren geven. Sluit hem, of start toch."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." nl="{0} heeft geen filament meer. Duw nieuw filament in {1} en tik dan op Laden en hervatten."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" nl="{0}-motor, compensatie aan: {1:.0f} mm/s ({2} van {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" nl="{0}-motor: {1:.0f} mm/s ({2} van {3})"/>
   <translation tag="{0} needs {1} for the first layer, then {2}." nl="{0}: eerste laag {1}, daarna {2}."/>
@@ -7293,6 +7298,7 @@
   <translation tag="{} h of {} h" nl="{} u van {} u"/>
   <translation tag="{} h {} min" nl="{} u {} min"/>
   <translation tag="{} hand feed did not finish" nl="{}: handmatige toevoer niet voltooid"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." nl="{} heeft weer filament. Tik op Laden en hervatten om het te laden en de print voort te zetten."/>
   <translation tag="{} has no filament" nl="{} heeft geen filament"/>
   <translation tag="{} has no filament type set" nl="{} heeft geen filamenttype ingesteld"/>
   <translation tag="{} has no hotend" nl="{} heeft geen hotend"/>

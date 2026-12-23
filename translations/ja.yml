@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: 緊急停止が押されました
   Empty: 空
   Empty slots disable the associated functionality: 空のスロットは関連機能を無効にします
+  'Empty: insert filament to load': '空です: フィラメントを挿入して装填'
   Enable: 有効化
   Enable Brush Wipe: 'ブラシワイプを有効化'
   Enable Bypass: バイパスを有効化
@@ -2580,6 +2581,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: ノズルをフィラメントの印刷温度まで加熱し、到達するのを待ってから、もう一度お試しください。
   Heat the nozzle to the print temperature, then resume.: ノズルを印刷温度まで加熱してから、再開してください。
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: ノズルを加熱し、ツールヘッドからフィラメントを手で引き抜いてカッターの刃を確認してから、もう一度お試しください。
+  Heat to %s to purge or extrude: 'パージや押出には%sまで加熱'
   Heat to at least %s for filament operations: フィラメント操作には少なくとも %s まで加熱してください
   Heat {} above {} before resuming: 再開前に{}を{}以上に加熱してください
   Heatbed Temperature: ヒートベッド温度
@@ -3214,6 +3216,7 @@ translations:
   Live now, until Klipper restarts: "今すぐ有効、Klipper の再起動まで"
   Live view from your webcam: ウェブカメラのライブ表示
   Load: 装填
+  Load & Resume: '装填して再開'
   Load Cell: 'ロードセル'
   Load Cells: 'ロードセル'
   Load Extruder: 'エクストルーダーに装填'
@@ -4524,6 +4527,7 @@ translations:
   Purging...: パージ中...
   Push it in by hand and extrude until it comes out: '手で押し込み、出てくるまで押し出す'
   Push it in by hand and load until plastic comes out: '手で押し込み、フィラメントが出てくるまでロードする'
+  Push new filament into {}, then tap Resume.: '{}に新しいフィラメントを挿入してから、再開をタップしてください。'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "清掃用フィラメントを止まるまでエクストルーダーに押し込み、押し出しをタップしてください。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
@@ -7425,6 +7429,7 @@ translations:
   : '{0}が開いています。{1}は暖かく閉じたエンクロージャーで最もよく印刷できます。ドアが開いているとチャンバーが冷え、反りやレイヤーの分離の原因になります。閉じるか、このまま開始してください。'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0}が開いています。{1}は暖かく閉じたエンクロージャーで最もよく印刷できます。ドアが開いているとチャンバーが冷え、反りやレイヤーの分離の原因になります。閉じるか、このまま開始してください。'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}のフィラメントがなくなりました。{1}に新しいフィラメントを挿入してから、「装填して再開」をタップしてください。'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0} モーター、補正オン: {1:.0f} mm/s ({2} / {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0} モーター: {1:.0f} mm/s ({2} / {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7521,6 +7526,7 @@ translations:
   '{} h of {} h': '{} / {} 時間'
   "{} h {} min": "{} 時間 {} 分"
   '{} hand feed did not finish': '{} の手動供給が完了しませんでした'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}にフィラメントが入りました。「装填して再開」をタップすると、装填して印刷を続けます。'
   '{} has no filament': '{} にフィラメントがありません'
   '{} has no filament type set': '{} にフィラメントの種類が設定されていません'
   '{} has no hotend': "{}にはホットエンドがありません"
