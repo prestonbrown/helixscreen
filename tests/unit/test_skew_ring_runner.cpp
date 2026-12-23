@@ -304,7 +304,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: prints from the lanes of a filament sy
     REQUIRE(marks != std::string::npos);
     CHECK(ring < marks);
     CHECK(file.find("TARGET=226") != std::string::npos);
-    CHECK(file.find("M190 S57") != std::string::npos);
+    CHECK(file.find("TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=55") != std::string::npos);
 
     job("printing", kFile);
     job("complete", kFile);

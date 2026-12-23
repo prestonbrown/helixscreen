@@ -163,7 +163,10 @@ std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
         out.emplace_back("G90");
     }
     out.emplace_back("M83");
-    out.push_back(fmt::format("M190 S{}", m.bed_temp));
+    // Not M190: it also waits for a bed the start macro overshot to cool, minutes in which the
+    // plate moves away from the height the macro measured.
+    out.push_back(fmt::format("M140 S{}", m.bed_temp));
+    out.push_back(heat_wait_line("heater_bed", m.bed_temp));
     out.push_back(heat_nozzle);
     // Hot before any tool change: a toolchange purges or wipes.
     out.push_back(heat_wait_line(m.heater, m.nozzle_temp));

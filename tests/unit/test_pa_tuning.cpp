@@ -98,7 +98,7 @@ TEST_CASE("generated gcode reports layers, heats, and never sets K", "[pa_tuning
     CHECK(gcode.find("SET_PRINT_STATS_INFO CURRENT_LAYER=157\n") != std::string::npos);
     CHECK(gcode.find("SET_PRINT_STATS_INFO CURRENT_LAYER=1\n") != std::string::npos);
     CHECK(gcode.find("SET_PRINT_STATS_INFO CURRENT_LAYER=156\n") != std::string::npos);
-    CHECK(gcode.find("M190 S65") != std::string::npos);
+    CHECK(gcode.find("TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=63") != std::string::npos);
     CHECK(gcode.find("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=215") != std::string::npos);
     CHECK(gcode.find("TEMPERATURE_WAIT SENSOR=extruder MINIMUM=213") != std::string::npos);
     // No T parameter on a heater command: on lanes it is an error.
