@@ -387,7 +387,7 @@ TEST_CASE("has_real_runout: a mid-print load half does not read the loading lane
         idex->set_discovery(two_heads);
         idex->feed(json{{"toolhead", {{"extruder", "extruder"}}}});
         REQUIRE(idex->get_current_slot() == 0);
-        AmsState::instance().init_subjects(false);
+        AmsState::instance().init_subjects(true);
         AmsState::instance().set_backend(std::move(idex));
         AmsState::instance().sync_from_backend();
         fsm.update_from_status(make_sensor_status(1, false));
