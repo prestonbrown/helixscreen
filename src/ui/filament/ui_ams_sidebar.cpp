@@ -604,7 +604,9 @@ void AmsOperationSidebar::register_callbacks_static() {
          }},
         {"ams_sidebar_action_resized",
          [](lv_event_t* e) {
-             if (auto* self = from_event(e)) {
+             // The buttons are first sized while the panel is still being built, before
+             // setup() lists this sidebar; the gating refresh that follows fits the labels.
+             if (auto* self = open_sidebars().owner_of(lv_event_get_current_target_obj(e))) {
                  self->fit_action_labels();
              }
          }},
