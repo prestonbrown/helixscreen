@@ -211,7 +211,8 @@ TEST_CASE("AD5X IFS write_adventurer_json_local updates one lane of the file on 
         std::stringstream ss;
         ss << f.rdbuf();
         const auto doc = json::parse(ss.str());
-        for (const auto& [key, value] : json::parse(row.expected).items()) {
+        const json expected = json::parse(row.expected);
+        for (const auto& [key, value] : expected.items()) {
             CAPTURE(key);
             CHECK(doc["FFMInfo"][key] == value);
         }
