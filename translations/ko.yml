@@ -6609,6 +6609,7 @@ translations:
   Tools: '툴'
   Tools Used: '사용된 툴'
   'Tools: ': '툴: '
+  'Tools: {}': '툴: {}'
   Top Cover: '상단 커버'
   Total: '합계'
   Total Prints: '총 출력 수'

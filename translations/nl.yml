@@ -6760,6 +6760,7 @@ translations:
   Tools: Tools
   Tools Used: Gebruikte tools
   'Tools: ': 'Tools: '
+  'Tools: {}': 'Tools: {}'
   Top Cover: Bovenklep
   Total: 'Totaal'
   Total Prints: Totaal aantal prints

@@ -74,9 +74,11 @@ struct MoonrakerClientMock::Impl::AfcRig {
         std::string name;     ///< filament_name, "" when unlinked
         std::string material;
         std::string color;
-        int spool_id = 0;      ///< 0 = not linked
-        double weight = -1.0;  ///< < 0 = unknown
-        int map = -1;          ///< T number, -1 = none
+        int spool_id = 0;     ///< 0 = not linked
+        double weight = -1.0; ///< < 0 = unknown
+        int map = -1;         ///< T number, -1 = none
+        std::vector<int>
+            extra_tools;       ///< further T numbers the lane carries (multiple tool mapping)
         bool present = false;  ///< prep/load sensors see filament
         bool tooled = false;   ///< in its extruder's toolhead
         std::string vendor;    ///< spool_vendor, from SET_FILAMENT_INFO

@@ -6411,6 +6411,7 @@
   <translation tag="Tools" tr="Araçlar"/>
   <translation tag="Tools Used" tr="Kullanılan Kafalar"/>
   <translation tag="Tools: " tr="Baskı kafaları: "/>
+  <translation tag="Tools: {}" tr="Araçlar: {}"/>
   <translation tag="Top Cover" tr="Üst kapak"/>
   <translation tag="Total" tr="Toplam"/>
   <translation tag="Total Prints" tr="Toplam Baskı"/>

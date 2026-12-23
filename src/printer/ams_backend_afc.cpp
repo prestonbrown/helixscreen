@@ -3456,6 +3456,8 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
             lane_current_tool_.erase(lane_name);
             lane_map_tools_.erase(lane_name);
             slots_.clear_tool_mapping(slot_index);
+            if (auto* entry = slots_.get_mut(slot_index))
+                entry->info.lane_tools.clear();
             firmware_mapped_lanes_.erase(lane_name);
         } else {
             if (has_map) {
@@ -3504,6 +3506,16 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
                                         helix::printer::SlotRegistry::MappingSource::Firmware);
                 firmware_mapped_lanes_.insert(lane_name);
                 spdlog::trace("[AMS AFC] Lane {} mapped to tool T{}", lane_name, chosen);
+
+                // The lane's whole list, for display only: mapped_tool stays the one tool
+                // that resolves a tool change.
+                if (auto* entry = slots_.get_mut(slot_index)) {
+                    const auto listed = lane_map_tools_.find(lane_name);
+                    entry->info.lane_tools =
+                        (listed != lane_map_tools_.end() && listed->second.size() > 1)
+                            ? listed->second
+                            : std::vector<int>{};
+                }
 
                 // A T(n)-keyed lane_data payload that arrived before any mapping
                 // existed could not resolve its records. This mapping may be the

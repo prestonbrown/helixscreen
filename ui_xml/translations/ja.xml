@@ -6411,6 +6411,7 @@
   <translation tag="Tools" ja="ツール"/>
   <translation tag="Tools Used" ja="使用したツール"/>
   <translation tag="Tools: " ja="ツール: "/>
+  <translation tag="Tools: {}" ja="ツール: {}"/>
   <translation tag="Top Cover" ja="トップカバー"/>
   <translation tag="Total" ja="合計"/>
   <translation tag="Total Prints" ja="総印刷数"/>

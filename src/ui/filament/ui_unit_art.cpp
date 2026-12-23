@@ -977,6 +977,20 @@ std::map<std::string, std::string> unit_art_effective_picks(const AmsSystemInfo&
     return picks;
 }
 
+std::string lane_tools_layout_key(const AmsSystemInfo& info) {
+    std::string key;
+    for (int i = 0; i < info.total_slots; ++i) {
+        const SlotInfo* slot = info.get_slot_global(i);
+        if (!slot || slot->lane_tools.size() < 2)
+            continue;
+        key += std::to_string(i) + ":" + std::to_string(slot->mapped_tool) + ":";
+        for (const int tool : slot->lane_tools)
+            key += std::to_string(tool) + ",";
+        key += ";";
+    }
+    return key;
+}
+
 const tray::UnitShell* unit_art_shell_for(const AmsSystemInfo& info, int unit_index,
                                           bool has_dryer) {
     return tray::unit_shell_for(info, unit_index, has_dryer, unit_art_choices(info));

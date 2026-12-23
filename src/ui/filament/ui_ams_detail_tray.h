@@ -12,6 +12,8 @@
 #include "ams_tray_shell_draw.h"
 #include "lvgl/lvgl.h"
 
+#include <string>
+
 // Dry-box unit: box, spools on its floor, glass lid
 // One camera (ams_tray_projection.h) for the spools, their box and the lid.
 // The geometry is computed by ams_detail_update_tray() relative to the

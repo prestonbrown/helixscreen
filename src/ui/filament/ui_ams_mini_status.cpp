@@ -120,7 +120,8 @@ struct SpoolCellData : LaneSummary {
     bool operator==(const SpoolCellData& o) const {
         return state == o.state && material == o.material && remaining_pct == o.remaining_pct &&
                active == o.active && slot == o.slot && mapped_tool == o.mapped_tool &&
-               tool_override == o.tool_override && remaining_g == o.remaining_g;
+               lane_tools == o.lane_tools && tool_override == o.tool_override &&
+               remaining_g == o.remaining_g;
     }
 };
 } // namespace
@@ -1034,6 +1035,12 @@ struct UnitSpan {
 };
 
 /** What a grid plan is measured against. */
+/// Whether @p cd's lane gets a tool chip: where tool numbers say something (@p informative) any
+/// lane that feeds a tool, else only a lane that carries several.
+static bool lane_has_chip(const SpoolCellData& cd, bool informative) {
+    return cd.mapped_tool >= 0 && (informative || cd.lane_tools.size() >= 2);
+}
+
 struct GridInputs {
     const AmsMiniStatusData* data = nullptr;
     lv_obj_t* sc = nullptr; // the lanes' scroller, whose text styles the labels inherit
@@ -1041,9 +1048,10 @@ struct GridInputs {
     int avail_h = 0;
     int gap = 0;
     bool bypass = false;
-    int chip_h = 0;      // the tool chip's height; 0 when no lane shows one
-    int max_spool = 0;   // the largest spool the tray's fill mode allows
-    int scrollbar_h = 0; // what a scrolling layout's scrollbar takes off the height
+    int chip_h = 0;                      // the tool chip's height; 0 when no lane shows one
+    bool tool_chips_informative = false; // slot_tool_badges_informative(), for lane_has_chip()
+    int max_spool = 0;                   // the largest spool the tray's fill mode allows
+    int scrollbar_h = 0;                 // what a scrolling layout's scrollbar takes off the height
 };
 
 /** A grid plan and the type it is drawn in. */
@@ -1414,8 +1422,9 @@ static int widest_meta_line(const GridInputs& in, const lv_font_t* font) {
                              LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             w = size.x;
         }
-        if (in.chip_h > 0 && cd.mapped_tool >= 0)
-            w += helix::ui::tool_badge_width(look, helix::ui::tool_label(cd.mapped_tool).c_str()) +
+        if (in.chip_h > 0 && lane_has_chip(cd, in.tool_chips_informative))
+            w += helix::ui::tool_badge_width(
+                     look, helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools).c_str()) +
                  (w > 0 ? in.gap : 0);
         widest = std::max(widest, w);
     }
@@ -1760,9 +1769,9 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
     // The tool chip shares the remaining line, so the line is as tall as the
     // taller of the two when any lane shows one.
     bool chips = false;
-    if (helix::ui::slot_tool_badges_informative())
-        for (const SpoolCellData& cd : data->spool_cells)
-            chips = chips || cd.mapped_tool >= 0;
+    const bool informative = helix::ui::slot_tool_badges_informative();
+    for (const SpoolCellData& cd : data->spool_cells)
+        chips = chips || lane_has_chip(cd, informative);
     GridInputs in;
     in.data = data;
     in.sc = sc;
@@ -1771,6 +1780,7 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
     in.gap = gap;
     in.bypass = bypass_cell;
     in.chip_h = chips ? helix::ui::tool_badge_look().height : 0;
+    in.tool_chips_informative = informative;
     in.max_spool =
         helix::ui_px(data->fill || data->fill_auto ? kFillMaxSpoolImgPx : kMaxSpoolImgPx);
     in.scrollbar_h = scrollbar_room_px(sc, gap);
@@ -1960,16 +1970,18 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
         }
 
         // The tool chip, when the lane feeds a tool worth naming.
-        const bool chip = tool_chips && cd.mapped_tool >= 0;
+        const bool chip = tool_chips && lane_has_chip(cd, informative);
         int chip_w = 0;
         if (lv_obj_t* tool = cell_part(cell, "spool_tool_%d", slot)) {
             if (chip) {
                 // Warning for a user override, muted for the firmware's own
                 // mapping: the AMS panel's tool badge.
-                helix::ui::paint_tool_badge(tool, cd.mapped_tool, cd.tool_override);
-                chip_w = helix::ui::tool_badge_width(
-                             chip_look, helix::ui::tool_label(cd.mapped_tool).c_str()) +
-                         gap;
+                helix::ui::paint_tool_badge(tool, cd.mapped_tool, cd.tool_override, cd.lane_tools);
+                chip_w =
+                    helix::ui::tool_badge_width(
+                        chip_look,
+                        helix::ui::lane_tool_badge_text(cd.mapped_tool, cd.lane_tools).c_str()) +
+                    gap;
             }
             lv_obj_set_hidden(tool, !chip);
         }

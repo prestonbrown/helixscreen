@@ -1202,6 +1202,9 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
         return;
     s_tray.valid = false;
     s_tray.leader_count = 0;
+    // The compact badge form belongs to the labels' layout, which lays it out again below.
+    for (int i = 0; i < slot_count; ++i)
+        ui_ams_slot_set_tool_compact(slot_widgets[i].get(), false);
     if (unit_index != s_tray.unit_index)
         s_tray.pressed_lane = -1;
     lv_obj_t* container = lv_obj_get_parent(w.slot_grid);
