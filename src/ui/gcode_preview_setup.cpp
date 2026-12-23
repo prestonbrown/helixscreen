@@ -74,7 +74,7 @@ bool apply_preview_render_mode(lv_obj_t* viewer, const char* log_tag) {
 }
 
 bool preview_waits_for_print() {
-    return board::current_info().preview_waits_for_print && preview_mode_is_auto() &&
+    return board::current_info().preview_waits_for_print &&
            job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
 }
 

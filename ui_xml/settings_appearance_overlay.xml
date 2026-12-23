@@ -53,7 +53,7 @@
                               options="Auto" callback="on_toolhead_style_changed"/>
         <setting_dropdown_row name="row_gcode_mode"
                               label="G-code Preview" icon="printer_3d"
-                              description="Choose rendering mode for G-code visualization"
+                              description="How the G-code preview is drawn. K1 printers show the thumbnail during a print."
                               options="Auto&#10;3D View&#10;2D Layers&#10;Thumbnail Only"
                               options_tag="Auto&#10;3D View&#10;2D Layers&#10;Thumbnail Only"
                               callback="on_gcode_mode_changed"/>

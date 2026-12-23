@@ -41,9 +41,10 @@ struct Info {
     /// Where our own installer puts HelixScreen on this board, or nullptr.
     const char* installer_root;
     /// No G-code preview is downloaded, indexed or drawn while a print holds the machine,
-    /// unless the user picked a render mode. A K1C measured wrong double-precision results,
-    /// most of them while both cores compute, and Klipper generates steps with that math
-    /// on the same two cores (prestonbrown/helixscreen#2366).
+    /// whichever render mode is picked. On a K1C, double-precision multiplies return wrong
+    /// results, about a thousand times more often while the other core parses G-code for
+    /// a preview, and Klipper's step generator beside that parser computes wrong steps and
+    /// can stop with "Invalid sequence" (prestonbrown/helixscreen#2366).
     bool preview_waits_for_print;
 };
 

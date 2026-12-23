@@ -56,8 +56,8 @@ bool preview_viewer_enabled();
  * @brief Does this board keep previews off until the running print ends?
  *
  * True on a board whose row says so (board::Info::preview_waits_for_print) while a
- * print holds the machine, with the render mode left to Auto. An explicit 2D or 3D
- * choice is the user's.
+ * print holds the machine, whichever render mode is picked: the preview can end the
+ * print there.
  */
 bool preview_waits_for_print();
 
