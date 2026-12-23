@@ -15,6 +15,34 @@
 
 using namespace moonraker_internal;
 
+std::vector<ThumbnailInfo> helix::parse_thumbnails(const json& meta) {
+    std::vector<ThumbnailInfo> thumbnails;
+    const json* list = helix::json_util::find_array(meta, "thumbnails");
+    if (!list) {
+        return thumbnails;
+    }
+    helix::json_util::for_each_element(*list, [&thumbnails](const json& t) {
+        ThumbnailInfo info;
+        info.relative_path = helix::json_util::safe_string(t, "relative_path", "");
+        if (info.relative_path.empty()) {
+            return;
+        }
+        if (info.relative_path.front() == '/') {
+            const std::string from_root = helix::path_from_gcodes_root(info.relative_path);
+            if (!is_safe_path(from_root)) {
+                return;
+            }
+            info.relative_path = "/" + from_root;
+        }
+        // safe_int also coerces the string-encoded dimensions some slicers
+        // emit ("400" rather than 400).
+        info.width = helix::json_util::safe_int(t, "width");
+        info.height = helix::json_util::safe_int(t, "height");
+        thumbnails.push_back(std::move(info));
+    });
+    return thumbnails;
+}
+
 // Root List Parsing (pure — unit-tested against real K1/K2 payloads)
 
 namespace helix {
@@ -669,21 +697,7 @@ FileMetadata MoonrakerFileAPI::parse_file_metadata(const json& response) {
     }
     metadata.plate_index = std::max(helix::json_util::safe_int(result, "plate_index"), 0);
 
-    // Thumbnails - parse with dimensions for selecting largest
-    if (const json* thumbnails = helix::json_util::find_array(result, "thumbnails")) {
-        helix::json_util::for_each_element(*thumbnails, [&metadata](const json& thumb) {
-            if (auto relative_path =
-                    helix::json_util::read_field<std::string>(thumb, "relative_path")) {
-                ThumbnailInfo info;
-                info.relative_path = std::move(*relative_path);
-                info.width = helix::json_util::safe_int(thumb, "width");
-                info.height = helix::json_util::safe_int(thumb, "height");
-                metadata.thumbnails.push_back(info);
-                spdlog::trace("[FileAPI] Found thumbnail {}x{}: {}", info.width, info.height,
-                              info.relative_path);
-            }
-        });
-    }
+    metadata.thumbnails = helix::parse_thumbnails(result);
 
     return metadata;
 }
