@@ -25,6 +25,7 @@
 #include "klipper_config_includes.h"
 #include "logging_init.h"
 #include "mock_scenarios.h"
+#include "motion_probe.h"
 #include "printer_network_state.h"
 #ifdef HELIX_ENABLE_MOCKS
 #include "moonraker_client_mock.h"
@@ -69,6 +70,7 @@
 #include <mutex>
 #include <optional>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace helix {
@@ -386,6 +388,7 @@ void RemoteControlServer::register_builtin_handlers() {
     handlers_["screenshot"] = [this](const nlohmann::json& p) { return handle_screenshot(p); };
     handlers_["status"] = [this](const nlohmann::json& p) { return handle_status(p); };
     handlers_["perf"] = [this](const nlohmann::json& p) { return handle_perf(p); };
+    handlers_["motion"] = [this](const nlohmann::json& p) { return handle_motion(p); };
     handlers_["demo"] = [this](const nlohmann::json& p) { return handle_demo(p); };
 
     // Phase 2: Subject get/set/list/wait_for
@@ -687,6 +690,41 @@ nlohmann::json RemoteControlServer::handle_perf(const nlohmann::json& /*params*/
     return execute_on_ui_thread([]() -> nlohmann::json {
         return helix::ui_perf_to_json(helix::capture_ui_perf(lv_display_get_default()));
     });
+}
+
+nlohmann::json RemoteControlServer::handle_motion(const nlohmann::json& params) {
+    auto& probe = helix::remote::MotionProbe::instance();
+    const std::string action = params.value("action", std::string());
+    if (action == "start") {
+        return execute_on_ui_thread([&probe]() -> nlohmann::json {
+            wake_display();
+            probe.start();
+            return {{"recording", true}};
+        });
+    }
+    if (action == "stop") {
+        return execute_on_ui_thread([&probe]() { return probe.stop(); });
+    }
+    if (action != "flick") {
+        throw std::invalid_argument("motion takes start, stop or flick");
+    }
+    helix::remote::FlickScript script;
+    std::tie(script.x, script.y) = required_point(params);
+    script.dx = params.value("dx", 0);
+    script.dy = params.value("dy", 0);
+    script.ms = std::clamp(params.value("ms", script.ms), 10, 5000);
+    script.hz = std::clamp(params.value("hz", script.hz), 10, 1000);
+    script.hold_ms = std::clamp(params.value("hold_ms", script.hold_ms), 0, 5000);
+    script.press_ms = std::clamp(params.value("press_ms", script.press_ms), 0, 5000);
+    execute_on_ui_thread([&probe]() -> nlohmann::json {
+        wake_display();
+        if (!probe.ensure_pointer()) {
+            throw std::runtime_error("No display for the scripted finger");
+        }
+        return nullptr;
+    });
+    probe.flick(script, [this] { return running_.load(); });
+    return {{"played", true}};
 }
 
 nlohmann::json RemoteControlServer::handle_list_callbacks(const nlohmann::json& /*params*/) {

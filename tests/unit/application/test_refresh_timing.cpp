@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "frame_pacing.h"
 #include "refresh_timing_env.h"
 #include "test_helpers/scoped_env.h"
 
@@ -57,6 +58,42 @@ TEST_CASE("refresh timing defaults when nothing is set", "[application][display]
     const RefreshTiming defaults;
     CHECK(defaults.screensaver_refr_period_ms == t.screensaver_refr_period_ms);
     CHECK(defaults.screensaver_loop_min_sleep_ms == t.screensaver_loop_min_sleep_ms);
+}
+
+TEST_CASE("a board redraws at the panel's rate while touched only where it has room",
+          "[application][display][refresh_period]") {
+    using helix::board::Board;
+    helix::FramePacingFacts pi;
+    pi.drm = true;
+    pi.panel_mhz = 60'000;
+    pi.cores = 4;
+    const auto period = [&pi](auto change) {
+        helix::FramePacingFacts f = pi;
+        change(f);
+        return helix::decide_frame_pacing(f).period_ms;
+    };
+    CHECK(period([](auto&) {}) == 16);
+    CHECK(period([](auto& f) { f.panel_mhz = 68'350; }) == 14);
+    CHECK(period([](auto& f) { f.panel_mhz = 120'000; }) == 16);
+    CHECK(period([](auto& f) { f.panel_mhz = 30'000; }) == 0);
+    CHECK(period([](auto& f) { f.panel_mhz = 0; }) == 0);
+    CHECK(period([](auto& f) { f.drm = false; }) == 0);
+    CHECK(period([](auto& f) { f.cores = 2; }) == 0);
+    CHECK(period([](auto& f) {
+              f.board = Board::SnapmakerU1;
+              f.panel_mhz = 44'996;
+          }) == 22);
+    for (Board b : {Board::K1, Board::K2, Board::Cc1, Board::Ad5m, Board::Ad5x, Board::Creator5,
+                    Board::Creator5Pro, Board::FlsunV400}) {
+        CHECK(period([b](auto& f) { f.board = b; }) == 0);
+    }
+    // The environment wins both ways, for support.
+    CHECK(period([](auto& f) { f.global_period_set = true; }) == 0);
+    CHECK(period([](auto& f) { f.forced_period_ms = 0; }) == 0);
+    CHECK(period([](auto& f) {
+              f.board = Board::K1;
+              f.forced_period_ms = 20;
+          }) == 20);
 }
 
 TEST_CASE("an EGL switch reaches the driver unless it is 0, and reports a refusal",

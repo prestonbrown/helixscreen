@@ -99,6 +99,10 @@ class DisplayBackendDRM : public DisplayBackend {
     void add_input_wake_source(lv_indev_t* indev, int fd) override {
         input_wake_sources_.add(indev, fd);
     }
+    uint32_t panel_refresh_mhz() const override {
+        return panel_refresh_mhz_;
+    }
+    void wait_frame_shown() override;
 
     // Display rotation via DRM plane property
     void set_display_rotation(lv_display_t* disp, lv_display_rotation_t rot, int phys_w,
@@ -236,6 +240,8 @@ class DisplayBackendDRM : public DisplayBackend {
     /// The paths pointer_ and mouse_ were opened on, which decide their kind.
     std::string pointer_path_;
     std::string mouse_path_;
+
+    uint32_t panel_refresh_mhz_ = 0;
 
     /// Every evdev device this backend opened, for input_wake_sources().
     helix::InputWakeSourceList input_wake_sources_;
