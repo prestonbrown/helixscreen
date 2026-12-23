@@ -206,18 +206,13 @@ static SlotLabelLines slot_lines(const AmsSlotData* data, bool short_form) {
     const char* name = name_subject ? lv_subject_get_string(name_subject) : "";
 
     // A label standing above a drawn unit has its own share of the width, so it reads
-    // like an uncrowded card's material line, alone. With that room a spool with no material
-    // asks for one; a crowded card keeps the short form.
+    // like an uncrowded card's material line, alone. A spool with no material reads "?" at
+    // any width: tap it to set one.
     const int shown = data->label_spread ? 1 : data->total_count;
-    const bool asks = shown <= helix::kSlotCardMaxTwoLineCount &&
-                      helix::ui::lane_material_kind(data->last_lane_state, material) ==
-                          helix::ui::LaneMaterialKind::Unset;
-    // "Set material" that would not fit the label's width on one line reads "?" instead.
-    const char* ask_text = lv_tr("Set material");
-    if (asks && !text_fits(data, data->material_label, ask_text))
-        ask_text = "?";
+    const bool asks = helix::ui::lane_material_kind(data->last_lane_state, material) ==
+                      helix::ui::LaneMaterialKind::Unset;
     const char* material_text =
-        asks ? ask_text : helix::ui::lane_material_text(data->last_lane_state, material);
+        asks ? "?" : helix::ui::lane_material_text(data->last_lane_state, material);
     SlotLabelLines lines;
     static_cast<helix::SlotCardLines&>(lines) = helix::slot_card_lines(
         name, material, material_text, shown, data->last_lane_state == helix::ui::LaneState::Empty);

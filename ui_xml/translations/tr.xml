@@ -5060,7 +5060,6 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." tr="Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
   <translation tag="Set local timezone for time display" tr="Saat gösterimi için yerel saat dilimini ayarla"/>
   <translation tag="Set logging verbosity for troubleshooting" tr="Sorun giderme için günlük ayrıntı düzeyini ayarla"/>
-  <translation tag="Set material" tr="Malzemeyi ayarla"/>
   <translation tag="Set max_accel to your highest." tr="max_accel değerini en yüksek değere ayarlayın."/>
   <translation tag="Set temperature between {} and {}" tr="Sıcaklığı {} ile {} arasında ayarlayın"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" tr="X ve Y kayışlarını motorlu gergilerle ayarlayın"/>

@@ -5060,7 +5060,6 @@
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ko="화면 밝기와 절전 전환 시간을 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."/>
   <translation tag="Set local timezone for time display" ko="시간 표시용 현지 시간대 설정"/>
   <translation tag="Set logging verbosity for troubleshooting" ko="문제 해결을 위한 로그 상세 수준 설정"/>
-  <translation tag="Set material" ko="재질 설정"/>
   <translation tag="Set max_accel to your highest." ko="max_accel 값을 최댓값으로 설정하세요."/>
   <translation tag="Set temperature between {} and {}" ko="{}에서 {} 사이의 온도를 설정하세요"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" ko="전동 텐셔너로 X 및 Y 벨트 장력 조절"/>
