@@ -712,7 +712,9 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
             // is idle, whatever the backend says sits in that lane: a head
             // whose filament waits in its feeder, never loaded to the nozzle,
             // reads empty at its own switch without anything running out.
-            if (fed_slot >= 0 && !fed) {
+            // Fixed heads are the exception: IDEX copy and mirror modes print
+            // with both while Klipper names one active, so neither is idle.
+            if (fed_slot >= 0 && !fed && !backend->heads_are_fixed()) {
                 spdlog::debug("[FilamentSensorManager] has_real_runout: ignoring {} - lane {} "
                               "is not the one being fed (slot {}, tool {})",
                               sensor.sensor_name, lane, fed_slot, current_tool);
