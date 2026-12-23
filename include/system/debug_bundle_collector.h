@@ -713,8 +713,9 @@ class DebugBundleCollector {
     /// don't exist (404) are skipped silently; other errors are recorded in-line.
     static nlohmann::json collect_platform_files();
 
-    /// Sanitize a string value for PII patterns (emails, credentials, webhooks, tokens, MACs)
-    static std::string sanitize_value(const std::string& value);
+    /// Sanitize a string value for PII patterns (emails, credentials, webhooks, tokens, MACs).
+    /// @p free_text marks prose a person typed, where a credential's name is usually just a word.
+    static std::string sanitize_value(const std::string& value, bool free_text = false);
 
     /// Recursively strip sensitive keys from JSON (public for integration testing)
     static nlohmann::json sanitize_json(const nlohmann::json& input, int depth = 0);
