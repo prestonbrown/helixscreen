@@ -208,16 +208,20 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "Purge with a parameter nothing fills asks through the shared prompt",
                  "[filament][prefill]") {
     PrefillPanelHarness h;
-    h.cache_macros({{"PURGE", "{% set t = params.PURGE_TEMP|default(240)|int %}\n"
+    h.cache_macros({{"PURGE", "T{params.T|default(0)|int}\n"
+                              "{% set t = params.PURGE_TEMP|default(240)|int %}\n"
                               "{% set l = params.LENGTH|default(30)|float %}\n"
                               "M109 S{t}\nG1 E{l} F300"}});
+    h.use_two_extruders();
+    ToolState::instance().update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
     h.set_extruder_target(255.0);
 
     TA::execute_purge(*h.panel);
 
     CHECK(h.prompt_count == 1);
     CHECK(h.prompted_macro == "PURGE");
-    CHECK(h.prompted_prefill == ParamValues{{"PURGE_TEMP", "255"}});
+    // The active tool goes in too: left out, the macro purges the first one.
+    CHECK(h.prompted_prefill == ParamValues{{"PURGE_TEMP", "255"}, {"T", "1"}});
     CHECK(h.sent_for("PURGE").empty());
 }
 

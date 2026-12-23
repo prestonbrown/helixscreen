@@ -1726,7 +1726,7 @@ void FilamentPanel::execute_purge() {
         // FilamentPanel is an immortal singleton, so [this] outlives the shared
         // param modal's retained callback [L012] and the purge preamble's.
         helix::ui::dispatch_filament_macro(
-            macro_name, helix::ui::ParamPolicy::Prompt,
+            macro_name, helix::ui::ParamPolicy::Prompt, target_tool(),
             [this, macro_name](const MacroParamResult& result) {
                 // The button spins and the guard holds through the preamble too;
                 // run_filament_macro() re-arms it for the purge itself.

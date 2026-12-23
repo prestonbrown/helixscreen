@@ -515,6 +515,21 @@ void ToolState::clear_backend_active_tool() {
     spdlog::debug("[ToolState] Backend released the active tool");
 }
 
+std::optional<int> ToolState::own_tool_number(int tool_index) const {
+    if (tool_index < 0 || tool_index >= tool_count() || tools_are_lanes() ||
+        !has_multiple_toolheads()) {
+        return std::nullopt;
+    }
+    const auto& numbers = ams_topology_active_ && !ams_topology_tool_numbers_.empty()
+                              ? ams_topology_tool_numbers_
+                              : tool_numbers_;
+    if (numbers.empty()) {
+        return tool_index;
+    }
+    const auto i = static_cast<size_t>(tool_index);
+    return i < numbers.size() && numbers[i] >= 0 ? std::optional<int>(numbers[i]) : std::nullopt;
+}
+
 std::string ToolState::own_part_fan_for_extruder(const std::string& extruder) const {
     std::string first, found;
     bool distinct = false;

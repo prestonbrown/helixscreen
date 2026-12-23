@@ -240,11 +240,11 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
                  "[filament][dispatch][wiring][params]") {
     bool ran = false;
     MacroParamResult seen;
-    const bool prompted = helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Suppress,
-                                                             [&](const MacroParamResult& r) {
-                                                                 ran = true;
-                                                                 seen = r;
-                                                             });
+    const bool prompted = helix::ui::dispatch_filament_macro(
+        "LOAD_FILAMENT", ParamPolicy::Suppress, /*tool_index=*/-1, [&](const MacroParamResult& r) {
+            ran = true;
+            seen = r;
+        });
 
     CHECK_FALSE(prompted);
     CHECK(prompt_count == 0);
@@ -259,8 +259,9 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
     // Guard rail on the test above: the same macro under the other policy MUST
     // prompt, or "Suppress suppresses" would be asserting nothing.
     bool ran = false;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; });
+    const bool prompted =
+        helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
+                                           [&](const MacroParamResult&) { ran = true; });
 
     CHECK(prompted);
     CHECK(prompt_count == 1);
@@ -281,6 +282,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
 
     int runs = 0;
     CHECK_FALSE(helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Prompt,
+                                                   /*tool_index=*/-1,
                                                    [&](const MacroParamResult&) { ++runs; }));
     CHECK(prompt_count == 0);
     CHECK(runs == 1);
@@ -650,7 +652,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
 
     MacroParamResult received;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
+        "LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
         [&received](const MacroParamResult& result) { received = result; });
 
     CHECK_FALSE(prompted);
@@ -670,7 +672,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
 
     MacroParamResult received;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
+        "LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
         [&received](const MacroParamResult& result) { received = result; });
 
     // A saved set never completes the run on its own - ask is on, so the
@@ -690,7 +692,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "a suppressed surface still sends the s
 
     MacroParamResult received;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Suppress,
+        "LOAD_FILAMENT", ParamPolicy::Suppress, /*tool_index=*/-1,
         [&received](const MacroParamResult& result) { received = result; });
 
     CHECK_FALSE(prompted);
@@ -707,8 +709,9 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
     record.values = {{"TEMP", "210"}, {"SPEED", "60"}};
     helix::MacroParamDefaults::instance().set("LOAD_FILAMENT", record);
 
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [](const MacroParamResult&) {}, {{"TEMP", "220"}});
+    const bool prompted =
+        helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
+                                           [](const MacroParamResult&) {}, {{"TEMP", "220"}});
 
     // Known covers TEMP but not SPEED, so the prompt still appears - with the
     // surface's live temperature over the record's, and SPEED from the record.
@@ -730,7 +733,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
 
     MacroParamResult received;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
+        "LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
         [&received](const MacroParamResult& result) { received = result; }, {{"TEMP", "250"}});
 
     CHECK_FALSE(prompted);
@@ -748,13 +751,13 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
 
     bool ran = false;
     MacroParamResult received;
-    const bool prompted =
-        helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Suppress,
-                                           [&ran, &received](const MacroParamResult& result) {
-                                               ran = true;
-                                               received = result;
-                                           },
-                                           {{"TEMP", "250"}});
+    const bool prompted = helix::ui::dispatch_filament_macro(
+        "LOAD_FILAMENT", ParamPolicy::Suppress, /*tool_index=*/-1,
+        [&ran, &received](const MacroParamResult& result) {
+            ran = true;
+            received = result;
+        },
+        {{"TEMP", "250"}});
 
     CHECK_FALSE(prompted);
     CHECK(prompt_count == 0);
@@ -849,7 +852,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
     bool ran = false;
     MacroParamResult seen;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
+        "LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
         [&](const MacroParamResult& r) {
             ran = true;
             seen = r;
@@ -873,8 +876,8 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
 
     bool ran = false;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; },
-        ParamValues{{"EXTRUDER_TEMP", "260"}});
+        "LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
+        [&](const MacroParamResult&) { ran = true; }, ParamValues{{"EXTRUDER_TEMP", "260"}});
 
     CHECK(prompted);
     CHECK(prompt_count == 1);
@@ -888,8 +891,9 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
     cache_macros({{"LOAD_FILAMENT", helix::test::kLoadFilamentExpressionDefault}});
 
     bool ran = false;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; }, {});
+    const bool prompted =
+        helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
+                                           [&](const MacroParamResult&) { ran = true; }, {});
 
     CHECK(prompted);
     CHECK(prompt_count == 1);
@@ -904,8 +908,8 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
     // unasked would be a guess.
     bool ran = false;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; },
-        ParamValues{{"EXTRUDER_TEMP", "260"}});
+        "LOAD_FILAMENT", ParamPolicy::Prompt, /*tool_index=*/-1,
+        [&](const MacroParamResult&) { ran = true; }, ParamValues{{"EXTRUDER_TEMP", "260"}});
 
     CHECK(prompted);
     CHECK(prompt_count == 1);

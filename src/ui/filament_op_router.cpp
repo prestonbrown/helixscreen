@@ -7,6 +7,7 @@
 #include "filament_op_slot_resolver.h"
 #include "macro_executor.h"
 #include "macro_param_defaults.h"
+#include "tool_state.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -46,7 +47,7 @@ void set_filament_param_prompter(ParamPrompter prompter) {
     prompter_slot() = std::move(prompter);
 }
 
-bool dispatch_filament_macro(const std::string& macro_name, ParamPolicy policy,
+bool dispatch_filament_macro(const std::string& macro_name, ParamPolicy policy, int tool_index,
                              helix::MacroExecuteCallback run,
                              const std::map<std::string, std::string>& known_values) {
     if (!run) {
@@ -69,6 +70,7 @@ bool dispatch_filament_macro(const std::string& macro_name, ParamPolicy policy,
     req.known_values =
         policy == ParamPolicy::Suppress ? std::map<std::string, std::string>{} : known_values;
     req.saved_values = defaults.values;
+    req.tool_number = ToolState::instance().own_tool_number(tool_index);
 
     const helix::MacroRunDecision decision = helix::decide_macro_run(cached, req);
 

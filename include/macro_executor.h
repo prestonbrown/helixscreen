@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <unordered_set>
 
@@ -142,6 +143,10 @@ struct MacroRunRequest {
     bool print_control = false;
     /// Candidate values for the macro's declared parameters, keyed by name.
     std::map<std::string, std::string> known_values;
+    /// The number of the tool this run is for (ToolState::own_tool_number()). Sent as
+    /// a known value under every parameter that selects_tool(), since the macro acts on
+    /// the first tool without it. Unset where the tool is not known.
+    std::optional<int> tool_number;
     /// The macro's saved defaults (MacroParamDefaults record values), keyed by
     /// name. They prefill the prompt and ride along on unattended runs — where
     /// known_values name the same parameter, the known value wins — but they
@@ -176,6 +181,8 @@ struct MacroRunDecision {
 /// this run. An UNKNOWN macro always prompts free-form. KNOWN_PARAMS always
 /// carries at least one parameter (MacroParamCache never stores an empty list
 /// as known).
+///
+/// The request's tool_number counts as a known value wherever the macro takes a tool.
 [[nodiscard]] MacroRunDecision decide_macro_run(const CachedMacroInfo& cached,
                                                 const MacroRunRequest& req);
 
