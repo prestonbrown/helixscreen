@@ -28,9 +28,8 @@ setup() {
     export PREVIOUS="${INSTALL}.old"
     export HELIX_ROLLBACK_DIR="$BATS_TEST_TMPDIR/state"
     export LAUNCHES="$BATS_TEST_TMPDIR/launches"
-    # Every count of seconds here is ten times its wall time. The window is
-    # counted in polls across launcher, watchdog and app, so only the case
-    # about its end shortens it.
+    # Seconds here are tenths of wall time. The window counts polls across
+    # launcher, watchdog and app; only the case about its end shortens it.
     mock_sleep_tenfold
     export HELIX_ROLLBACK_WINDOW=600
     export HELIX_ROLLBACK_POLL=1

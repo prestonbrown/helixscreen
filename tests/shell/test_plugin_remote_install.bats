@@ -51,8 +51,7 @@ setup_file() {
 # Lay out release $1's plugin files the way raw.githubusercontent.com serves a
 # tag: <ref>/moonraker-plugin/<file>.
 publish_release() {
-    mkdir -p "$RELEASE_ROOT/$1"
-    cp -R "$BATS_FILE_TMPDIR/moonraker-plugin" "$RELEASE_ROOT/$1/"
+    mkdir -p "$RELEASE_ROOT/$1" && cp -R "$BATS_FILE_TMPDIR/moonraker-plugin" "$RELEASE_ROOT/$1/"
 }
 
 # Publish release $1's plugin tarball where the release workflow puts it on

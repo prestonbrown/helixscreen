@@ -195,9 +195,8 @@ MOCK_EOF
     export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# Whole-second sleeps take a tenth of their time (`sleep 30` sleeps 3 s); any
-# other sleep passes through. A test using it counts seconds ten times larger
-# than the wall time it means.
+# Whole-second sleeps take a tenth of their time (`sleep 30` sleeps 3 s), so a
+# test counts seconds ten times the wall time it means; other sleeps pass.
 mock_sleep_tenfold() {
     REAL_SLEEP=$(command -v sleep)
     export REAL_SLEEP
