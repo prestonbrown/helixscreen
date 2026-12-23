@@ -1668,6 +1668,12 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
             wanted_spool == 0 &&
             (link_out || (held_spool > 0 && (prior_spool > 0 || firmware_spool_head_locked(
                                                                     held_spool) != slot_index)));
+        // The firmware may name a spool the lane has not followed yet: only an
+        // unlink takes it off the head.
+        if (record_write && !relinked && !unlink && held_spool > 0 &&
+            !spool_edit_out_locked(slot_index)) {
+            record_write->spool_id = held_spool;
+        }
         // SpoolLink's link leaves the head's flow calibration alone. Every
         // other write here is a SET_PRINT_FILAMENT_CONFIG.
         if ((record_write || unlink || past_card) && record_writes_held_locked(slot_index)) {
@@ -3754,8 +3760,10 @@ std::string AmsBackendSnapmaker::unset_record_restore_locked(int head) const {
         }
     }
     // The reset dropped SpoolLink's id for the head too. A seated card tied to
-    // another spool brings that one back.
-    const int linked = spoollink_ ? record_spool_locked(head) : 0;
+    // another spool brings that one back, and filament that went in since the
+    // lane was described may be another spool's, so its use is not charged here.
+    const int linked =
+        spoollink_ && !insert_since_declaration_[idx] ? record_spool_locked(head) : 0;
     const int spool_id = card_spool_[idx] == 0 || card_spool_[idx] == linked ? linked : 0;
     return build_filament_config_gcode(head, restore, *needs_force, RecordLines::Both, {},
                                        spool_id);

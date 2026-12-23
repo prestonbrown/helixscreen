@@ -46,9 +46,10 @@ AmsBackendSnapmaker::plan_link_past_card_locked(int head, const SlotInfo& info) 
 }
 
 std::optional<EditFollowUp> AmsBackendSnapmaker::edit_follow_up(int slot_index,
-                                                                const SlotInfo& /*before*/,
+                                                                const SlotInfo& before,
                                                                 const SlotInfo& after) const {
-    if (slot_index < 0 || slot_index >= kNumTools || after.spoolman_id <= 0) {
+    if (slot_index < 0 || slot_index >= kNumTools || after.spoolman_id <= 0 ||
+        after.spoolman_id == before.spoolman_id) {
         return std::nullopt;
     }
     int tied_to = 0;
@@ -56,6 +57,7 @@ std::optional<EditFollowUp> AmsBackendSnapmaker::edit_follow_up(int slot_index,
         std::lock_guard<std::mutex> lock(mutex_);
         const auto idx = static_cast<size_t>(slot_index);
         if (card_linked_past_[idx].empty() || card_linked_past_[idx] != card_uid_[idx] ||
+            card_spool_[idx] == after.spoolman_id ||
             record_spool_locked(slot_index) != after.spoolman_id) {
             return std::nullopt;
         }
@@ -162,6 +164,10 @@ std::optional<int> AmsBackendSnapmaker::firmware_spool_to_link(int slot_index) c
         return std::nullopt;
     }
     std::lock_guard<std::mutex> lock(mutex_);
+    // Another writer's record would refuse the link, and be offered it again.
+    if (override_store_ && override_store_->written_by_another(slot_index)) {
+        return std::nullopt;
+    }
     const int id = task_spool_id_[static_cast<size_t>(slot_index)].value_or(0);
     if (id <= 0 || id == record_spool_locked(slot_index) || spool_edit_out_locked(slot_index) ||
         firmware_spool_head_locked(id) != slot_index) {
@@ -179,7 +185,8 @@ std::optional<int> AmsBackendSnapmaker::firmware_spool_to_link(int slot_index) c
 void AmsBackendSnapmaker::release_moved_spools_locked(FrameEffects& fx) {
     for (int head = 0; head < kNumTools; ++head) {
         const int linked = record_spool_locked(head);
-        if (linked <= 0 || spool_edit_out_locked(head)) {
+        if (linked <= 0 || spool_edit_out_locked(head) ||
+            (override_store_ && override_store_->written_by_another(head))) {
             continue;
         }
         const int holder = firmware_spool_head_locked(linked);

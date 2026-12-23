@@ -1364,6 +1364,10 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker links and unlinks a spool through 
     // SpoolLink writes the record, so no SET_PRINT_FILAMENT_CONFIG goes out.
     REQUIRE(h.take_scripts() == Scripts{"SET_SPOOL_ID CHANNEL=1 SPOOL_ID=42"});
 
+    json forgotten = spoollink_task({0, 0, 0, 0});
+    forgotten["print_task_config"]["filament_type"][1] = "NONE";
+    forgotten["print_task_config"]["filament_official"][1] = false;
+
     SECTION("a frame from before the edit does not take it back, unless SpoolLink never answers") {
         h.frame(spoollink_task({0, 7, 0, 0}));
         CHECK_FALSE(h.backend.firmware_spool_to_link(1).has_value());
@@ -1394,14 +1398,27 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker links and unlinks a spool through 
     }
     SECTION("the id a load made the firmware forget goes back with the record") {
         h.frame(spoollink_task({0, 42, 0, 0}));
-        json forgotten = spoollink_task({0, 0, 0, 0});
-        forgotten["print_task_config"]["filament_type"][1] = "NONE";
-        forgotten["print_task_config"]["filament_official"][1] = false;
         h.frame(forgotten);
         CHECK(h.record_spool(1) == 42);
         const auto scripts = h.take_scripts();
         CHECK(count_containing(scripts, "FILAMENT_TYPE=PLA") == 1);
         CHECK(count_containing(scripts, "FILAMENT_SPOOL_ID=42") == 2);
+    }
+    SECTION("a roll put in during the print resumes with a type and no spool") {
+        h.frame(spoollink_task({0, 42, 0, 0}));
+        h.print("printing");
+        h.frame(make_feed_status(1, "wait_insert", /*filament_detected=*/false));
+        h.frame(make_feed_status(1, "wait_insert", /*filament_detected=*/true));
+        h.frame(forgotten);
+        h.print("paused");
+        SnapmakerTestAccess::set_current_slot(h.backend, 1);
+        SnapmakerTestAccess::set_sensor_present(h.backend, 1, true);
+        h.take_scripts();
+        h.backend.prepare_for_resume(1, [](const AmsError&) {});
+        h.drain();
+        const auto scripts = h.take_scripts();
+        CHECK(count_containing(scripts, "FILAMENT_TYPE=PLA") == 1);
+        CHECK(count_containing(scripts, "FILAMENT_SPOOL_ID") == 0);
     }
 }
 
@@ -1422,6 +1439,12 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker follows the spool SpoolLink names,
     CHECK_FALSE(h.backend.firmware_spool_to_link(0).has_value());
     CHECK(h.backend.firmware_spool_to_link(3) == std::optional<int>(91));
 
+    // A color edit before the lane follows leaves the firmware its spool.
+    SlotInfo recolored = h.backend.get_slot_info(3);
+    recolored.color_rgb = 0x112233;
+    REQUIRE(h.edit(3, recolored).success());
+    CHECK(count_containing(h.take_scripts(), "FILAMENT_SPOOL_ID=91") == 1);
+
     // Taking the firmware's spool tells it nothing it does not hold.
     REQUIRE(h.link(3, 91).success());
     CHECK(h.record_spool(3) == 91);
@@ -1433,6 +1456,14 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker follows the spool SpoolLink names,
     CHECK(h.record_spool(0) == 0);
     CHECK_FALSE(h.backend.firmware_spool_to_link(0).has_value());
     CHECK(h.backend.firmware_spool_to_link(1) == std::optional<int>(112));
+
+    // A record another tool writes is neither linked nor cleared.
+    h.printer.client.mock_db_set("lane_data", "T1",
+                                 json{{"lane", "1"}, {"writer", "other"}, {"spool_id", 7}});
+    SnapmakerTestAccess::call_on_started(h.backend);
+    h.frame(spoollink_task({0, 112, 7, 91}));
+    CHECK_FALSE(h.backend.firmware_spool_to_link(1).has_value());
+    CHECK(h.record_spool(1) == 7);
 }
 
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker ties a seated card to a spool only on a yes",
@@ -1454,6 +1485,8 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker ties a seated card to a spool only
     const auto offer = h.backend.edit_follow_up(1, before, after);
     REQUIRE(offer.has_value());
     CHECK((offer->message.find("#15") != std::string::npos) == tied_elsewhere);
+    // "Not now" holds: a later save of the same spool does not ask again.
+    CHECK_FALSE(h.backend.edit_follow_up(1, after, after).has_value());
 
     SECTION("yes ties it, and the spool is then linked with no question") {
         REQUIRE(h.backend.run_edit_follow_up(1, before, after).success());
@@ -1464,6 +1497,10 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker ties a seated card to a spool only
         h.take_scripts();
         REQUIRE(h.link(1, 42).success());
         CHECK(h.take_scripts() == Scripts{"SET_SPOOL_ID CHANNEL=1 SPOOL_ID=42"});
+        CHECK_FALSE(h.backend.edit_follow_up(1, before, after).has_value());
+    }
+    SECTION("a card tied elsewhere meanwhile needs no question") {
+        h.frame(spoollink_task({0, 42, 0, 0}));
         CHECK_FALSE(h.backend.edit_follow_up(1, before, after).has_value());
     }
     SECTION("a yes for a card that has left ties nothing") {
