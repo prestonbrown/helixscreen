@@ -40,9 +40,9 @@
         <!-- BUILD PLATE: build_plate::Plate, in its order -->
         <setting_dropdown_row name="row_build_plate"
                               label="Bed plate" icon="layers" description="Warns if a file is for another plate"
-                              dropdown_width="45%"
-                              options="Not set&#10;Smooth PEI (High Temp)&#10;Textured PEI&#10;Smooth Cool Plate&#10;Textured Cool Plate&#10;SuperTack&#10;Engineering Plate"
-                              options_tag="Not set&#10;Smooth PEI (High Temp)&#10;Textured PEI&#10;Smooth Cool Plate&#10;Textured Cool Plate&#10;SuperTack&#10;Engineering Plate"
+                              dropdown_width="52%"
+                              options="Not set&#10;Smooth PEI Plate (High Temp)&#10;Textured PEI Plate&#10;Smooth Cool Plate&#10;Textured Cool Plate&#10;SuperTack Plate&#10;Engineering Plate"
+                              options_tag="Not set&#10;Smooth PEI Plate (High Temp)&#10;Textured PEI Plate&#10;Smooth Cool Plate&#10;Textured Cool Plate&#10;SuperTack Plate&#10;Engineering Plate"
                               bind_selected="settings_build_plate" callback="on_build_plate_changed"/>
       </setting_group>
       <!-- ================================================================== -->

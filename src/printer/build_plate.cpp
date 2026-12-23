@@ -23,19 +23,20 @@ constexpr double kMaxStepC = 30.0;
 
 struct PlateRow {
     Plate plate;
-    const char* name;        ///< translated where shown
+    const char* name;        ///< in running text; translated where shown
+    const char* short_name;  ///< on a button
     const char* slicer_name; ///< `curr_bed_type`
     const char* temp_key;    ///< the settings key of the later layers; the first adds a suffix
 };
 
 // clang-format off
 constexpr PlateRow kPlates[] = {
-    {Plate::SmoothPei,    TR_NOOP("Smooth PEI"),    "High Temp Plate",     "hot_plate_temp"},
-    {Plate::TexturedPei,  TR_NOOP("Textured PEI"),  "Textured PEI Plate",  "textured_plate_temp"},
-    {Plate::SmoothCool,   TR_NOOP("Smooth Cool"),   "Cool Plate",          "cool_plate_temp"},
-    {Plate::TexturedCool, TR_NOOP("Textured Cool"), "Textured Cool Plate", "textured_cool_plate_temp"},
-    {Plate::SuperTack,    TR_NOOP("SuperTack"),     "Supertack Plate",     "supertack_plate_temp"},
-    {Plate::Engineering,  TR_NOOP("Engineering"),   "Engineering Plate",   "eng_plate_temp"},
+    {Plate::SmoothPei,    TR_NOOP("Smooth PEI Plate"),    TR_NOOP("Smooth PEI"),    "High Temp Plate",     "hot_plate_temp"},
+    {Plate::TexturedPei,  TR_NOOP("Textured PEI Plate"),  TR_NOOP("Textured PEI"),  "Textured PEI Plate",  "textured_plate_temp"},
+    {Plate::SmoothCool,   TR_NOOP("Smooth Cool Plate"),   TR_NOOP("Smooth Cool"),   "Cool Plate",          "cool_plate_temp"},
+    {Plate::TexturedCool, TR_NOOP("Textured Cool Plate"), TR_NOOP("Textured Cool"), "Textured Cool Plate", "textured_cool_plate_temp"},
+    {Plate::SuperTack,    TR_NOOP("SuperTack Plate"),     TR_NOOP("SuperTack"),     "Supertack Plate",     "supertack_plate_temp"},
+    {Plate::Engineering,  TR_NOOP("Engineering Plate"),   TR_NOOP("Engineering"),   "Engineering Plate",   "eng_plate_temp"},
 };
 // clang-format on
 
@@ -351,6 +352,11 @@ plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
 std::string plate_name(Plate plate) {
     const PlateRow* row = row_of(plate);
     return row ? lv_tr(row->name) : std::string();
+}
+
+std::string plate_short_name(Plate plate) {
+    const PlateRow* row = row_of(plate);
+    return row ? lv_tr(row->short_name) : std::string();
 }
 
 std::optional<Plate> plate_from_slicer(std::string_view slicer_name) {

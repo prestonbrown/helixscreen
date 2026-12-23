@@ -5176,7 +5176,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." ja="スタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。"/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ja="{:g} mmノズル（T{}）用にスライスされています。プリンターは{:g} mmです。"/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ja="{:g} mmノズル用にスライスされています。プリンターは{:g} mmです。"/>
-  <translation tag="Sliced for {0}. {1} is on the printer." ja="{0}用のファイルです。プリンターには{1}があります。"/>
+  <translation tag="Sliced for {0}. {1} is on the printer." ja="{0}用。プリンターは{1}。"/>
   <translation tag="Sliced for {}, not {}." ja="{}用にスライスされています。{}用ではありません。"/>
   <translation tag="Slicer" ja="スライサー"/>
   <translation tag="Slide the paper back and forth." ja="紙を前後に動かしてください。"/>
@@ -5195,7 +5195,8 @@
   <translation tag="Smooth Cool" ja="スムースクール"/>
   <translation tag="Smooth Cool Plate" ja="スムースクールプレート"/>
   <translation tag="Smooth PEI" ja="スムースPEI"/>
-  <translation tag="Smooth PEI (High Temp)" ja="スムースPEI (高温)"/>
+  <translation tag="Smooth PEI Plate" ja="スムースPEIプレート"/>
+  <translation tag="Smooth PEI Plate (High Temp)" ja="スムースPEIプレート (高温)"/>
   <translation tag="Snapmaker SnapSwap" ja="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ja="Snapmaker U1"/>
   <translation tag="Snapshot only" ja="スナップショットのみ"/>
@@ -5415,6 +5416,7 @@
   <translation tag="Success!" ja="成功！"/>
   <translation tag="Summary" ja="概要"/>
   <translation tag="SuperTack" ja="SuperTack"/>
+  <translation tag="SuperTack Plate" ja="SuperTackプレート"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" ja="定期的な &apos;T:.../B:...&apos; ステータス行を抑制"/>
   <translation tag="Suppress periodic temperature status lines" ja="定期的な温度ステータス行を抑制"/>
   <translation tag="Suppress raw debug output from printer firmware modules" ja="プリンターファームウェアモジュールからの生のデバッグ出力を抑制"/>
@@ -5570,6 +5572,7 @@
   <translation tag="Textured Cool" ja="テクスチャクール"/>
   <translation tag="Textured Cool Plate" ja="テクスチャクールプレート"/>
   <translation tag="Textured PEI" ja="テクスチャPEI"/>
+  <translation tag="Textured PEI Plate" ja="テクスチャPEIプレート"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ja="ご協力ありがとうございます！匿名の使用データが HelixScreen の改善に役立ちます。"/>
   <translation tag="That file command cannot run here." ja="そのファイルコマンドはここでは実行できません。"/>
   <translation tag="That lane is not known" ja="そのレーンは不明です"/>

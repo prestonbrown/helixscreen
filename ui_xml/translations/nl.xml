@@ -5195,7 +5195,8 @@
   <translation tag="Smooth Cool" nl="Cool glad"/>
   <translation tag="Smooth Cool Plate" nl="Cool Plate glad"/>
   <translation tag="Smooth PEI" nl="Glad PEI"/>
-  <translation tag="Smooth PEI (High Temp)" nl="Glad PEI (High Temp)"/>
+  <translation tag="Smooth PEI Plate" nl="Gladde PEI-plaat"/>
+  <translation tag="Smooth PEI Plate (High Temp)" nl="Gladde PEI-plaat (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" nl="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" nl="Snapmaker U1"/>
   <translation tag="Snapshot only" nl="Alleen momentopname"/>
@@ -5415,6 +5416,7 @@
   <translation tag="Success!" nl="Gelukt!"/>
   <translation tag="Summary" nl="Samenvatting"/>
   <translation tag="SuperTack" nl="SuperTack"/>
+  <translation tag="SuperTack Plate" nl="SuperTack-plaat"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" nl="Periodieke &apos;T:.../B:...&apos;-statusregels onderdrukken"/>
   <translation tag="Suppress periodic temperature status lines" nl="Periodieke temperatuurstatusregels onderdrukken"/>
   <translation tag="Suppress raw debug output from printer firmware modules" nl="Ruwe debuguitvoer van firmwaremodules onderdrukken"/>
@@ -5570,6 +5572,7 @@
   <translation tag="Textured Cool" nl="Cool textuur"/>
   <translation tag="Textured Cool Plate" nl="Cool Plate textuur"/>
   <translation tag="Textured PEI" nl="Textuur-PEI"/>
+  <translation tag="Textured PEI Plate" nl="Textuur-PEI-plaat"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." nl="Bedankt! Anonieme gebruiksgegevens helpen HelixScreen te verbeteren."/>
   <translation tag="That file command cannot run here." nl="Dat bestandscommando kan hier niet worden uitgevoerd."/>
   <translation tag="That lane is not known" nl="Die baan is onbekend"/>

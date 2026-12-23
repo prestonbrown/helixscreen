@@ -2300,8 +2300,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" pt="Para a primeira referência de Z: registrar a ferramenta colocada no cabeçote"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" pt="Para materiais que precisam de um gabinete quente, como ABS ou ASA"/>
   <translation tag="For prices that do not come from Spoolman" pt="Para preços que não vêm do Spoolman"/>
-  <translation tag="For {0}, it is {1} for the first layer, then {2}." pt="Para {0}, fica a {1} na primeira camada e depois a {2}."/>
-  <translation tag="For {0}, it is {1}." pt="Para {0}, fica a {1}."/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." pt="Para {0}: {1} na primeira camada, depois {2}."/>
+  <translation tag="For {0}, it is {1}." pt="Para {0}: {1}."/>
   <translation tag="For: {}" pt="Para: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" pt="Forçar as ventoinhas do MMU desligadas ou ligadas, ou seguir o controle da ventoinha"/>
   <translation tag="Force/weight sensors" pt="Sensores de força/peso"/>
@@ -5176,7 +5176,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." pt="Fatiado para um bico padrão; a impressora tem High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." pt="Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." pt="Fatiado para um bico de {:g} mm; a impressora tem {:g} mm."/>
-  <translation tag="Sliced for {0}. {1} is on the printer." pt="Fatiado para {0}. Na impressora está {1}."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." pt="Fatiado para {0}. Na impressora: {1}."/>
   <translation tag="Sliced for {}, not {}." pt="Fatiado para {}, não para {}."/>
   <translation tag="Slicer" pt="Fatiador"/>
   <translation tag="Slide the paper back and forth." pt="Deslize o papel para frente e para trás."/>
@@ -5195,7 +5195,8 @@
   <translation tag="Smooth Cool" pt="Fria lisa"/>
   <translation tag="Smooth Cool Plate" pt="Placa fria lisa"/>
   <translation tag="Smooth PEI" pt="PEI liso"/>
-  <translation tag="Smooth PEI (High Temp)" pt="PEI liso (High Temp)"/>
+  <translation tag="Smooth PEI Plate" pt="Placa PEI lisa"/>
+  <translation tag="Smooth PEI Plate (High Temp)" pt="Placa PEI lisa (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" pt="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" pt="Snapmaker U1"/>
   <translation tag="Snapshot only" pt="Apenas captura"/>
@@ -5415,6 +5416,7 @@
   <translation tag="Success!" pt="Sucesso!"/>
   <translation tag="Summary" pt="Resumo"/>
   <translation tag="SuperTack" pt="SuperTack"/>
+  <translation tag="SuperTack Plate" pt="Placa SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" pt="Suprimir linhas de status periódicas &apos;T:.../B:...&apos;"/>
   <translation tag="Suppress periodic temperature status lines" pt="Suprimir linhas de status periódicas de temperatura"/>
   <translation tag="Suppress raw debug output from printer firmware modules" pt="Suprimir saída bruta de depuração dos módulos de firmware da impressora"/>
@@ -5570,6 +5572,7 @@
   <translation tag="Textured Cool" pt="Fria texturizada"/>
   <translation tag="Textured Cool Plate" pt="Placa fria texturizada"/>
   <translation tag="Textured PEI" pt="PEI texturizado"/>
+  <translation tag="Textured PEI Plate" pt="Placa PEI texturizada"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." pt="Obrigado! Dados de uso anônimos ajudam a melhorar o HelixScreen."/>
   <translation tag="That file command cannot run here." pt="Esse comando de arquivo não pode ser executado aqui."/>
   <translation tag="That lane is not known" pt="Essa lane não é conhecida"/>

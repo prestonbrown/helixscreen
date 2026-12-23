@@ -2357,8 +2357,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" ru="Для первой парковки Z: закрепить инструмент, установленный на головку"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ru="Для материалов, которым нужен тёплый закрытый корпус, например ABS или ASA"/>
   <translation tag="For prices that do not come from Spoolman" ru="Для цен, которые не берутся из Spoolman"/>
-  <translation tag="For {0}, it is {1} for the first layer, then {2}." ru="Для {0}: {1} на первом слое, затем {2}."/>
-  <translation tag="For {0}, it is {1}." ru="Для {0}: {1}."/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." ru="{0}: {1} на первом слое, затем {2}."/>
+  <translation tag="For {0}, it is {1}." ru="{0}: {1}."/>
   <translation tag="For: {}" ru="Для: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ru="Принудительно выключить или включить вентиляторы MMU, или следовать управлению вентилятором"/>
   <translation tag="Force/weight sensors" ru="Датчики силы/веса"/>
@@ -5248,7 +5248,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." ru="Нарезано для стандартного сопла; в принтере сопло High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм; у принтера {:g} мм."/>
-  <translation tag="Sliced for {0}. {1} is on the printer." ru="Нарезано для: {0}. На принтере: {1}."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." ru="Файл: {0}. На принтере: {1}."/>
   <translation tag="Sliced for {}, not {}." ru="Нарезано для {}, а не для {}."/>
   <translation tag="Slicer" ru="Слайсер"/>
   <translation tag="Slide the paper back and forth." ru="Двигайте бумагу вперёд и назад."/>
@@ -5267,7 +5267,8 @@
   <translation tag="Smooth Cool" ru="Cool гладкая"/>
   <translation tag="Smooth Cool Plate" ru="Гладкая Cool Plate"/>
   <translation tag="Smooth PEI" ru="Гладкий PEI"/>
-  <translation tag="Smooth PEI (High Temp)" ru="Гладкий PEI (High Temp)"/>
+  <translation tag="Smooth PEI Plate" ru="Гладкая PEI Plate"/>
+  <translation tag="Smooth PEI Plate (High Temp)" ru="Гладкая PEI Plate (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" ru="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ru="Snapmaker U1"/>
   <translation tag="Snapshot only" ru="Только снимок"/>
@@ -5487,6 +5488,7 @@
   <translation tag="Success!" ru="Успешно!"/>
   <translation tag="Summary" ru="Сводка"/>
   <translation tag="SuperTack" ru="SuperTack"/>
+  <translation tag="SuperTack Plate" ru="SuperTack Plate"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" ru="Скрывать периодические строки статуса &apos;T:.../B:...&apos;"/>
   <translation tag="Suppress periodic temperature status lines" ru="Скрывать периодические строки статуса температуры"/>
   <translation tag="Suppress raw debug output from printer firmware modules" ru="Скрывать отладочный вывод модулей прошивки принтера"/>
@@ -5642,6 +5644,7 @@
   <translation tag="Textured Cool" ru="Cool текстурная"/>
   <translation tag="Textured Cool Plate" ru="Текстурная Cool Plate"/>
   <translation tag="Textured PEI" ru="Текстурный PEI"/>
+  <translation tag="Textured PEI Plate" ru="Текстурная PEI Plate"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ru="Спасибо! Анонимные данные использования помогают улучшить HelixScreen."/>
   <translation tag="That file command cannot run here." ru="Эту файловую команду здесь выполнить нельзя."/>
   <translation tag="That lane is not known" ru="Этот канал неизвестен"/>

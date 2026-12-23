@@ -2300,8 +2300,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" ko="최초 Z 원점 복귀용: 헤드에 장착한 툴을 지정하세요"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ko="ABS 또는 ASA처럼 따뜻한 챔버 환경이 필요한 재질용"/>
   <translation tag="For prices that do not come from Spoolman" ko="Spoolman에서 가져오지 않은 가격 정보용"/>
-  <translation tag="For {0}, it is {1} for the first layer, then {2}." ko="{0}에서는 첫 레이어 {1}, 이후 {2}입니다."/>
-  <translation tag="For {0}, it is {1}." ko="{0}에서는 {1}입니다."/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." ko="{0}: 첫 레이어 {1}, 이후 {2}."/>
+  <translation tag="For {0}, it is {1}." ko="{0}: {1}."/>
   <translation tag="For: {}" ko="대상: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ko="MMU 팬을 강제로 끄거나 켜거나, 팬 제어 설정을 따릅니다"/>
   <translation tag="Force/weight sensors" ko="하중/무게 센서"/>
@@ -5176,7 +5176,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." ko="표준 노즐용으로 슬라이싱되었으나 프린터에는 고유량(High Flow) 노즐이 장착되어 있습니다."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ko="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." ko="{:g} mm 노즐용으로 슬라이싱되었으나 프린터는 {:g} mm입니다."/>
-  <translation tag="Sliced for {0}. {1} is on the printer." ko="{0}용으로 슬라이싱되었습니다. 프린터에는 {1}이(가) 있습니다."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." ko="{0}용 파일입니다. 프린터: {1}."/>
   <translation tag="Sliced for {}, not {}." ko="{1}이(가) 아닌 {0}용으로 슬라이싱되었습니다."/>
   <translation tag="Slicer" ko="슬라이서"/>
   <translation tag="Slide the paper back and forth." ko="종이를 앞뒤로 움직이세요."/>
@@ -5195,7 +5195,8 @@
   <translation tag="Smooth Cool" ko="매끄러운 쿨"/>
   <translation tag="Smooth Cool Plate" ko="매끄러운 쿨 플레이트"/>
   <translation tag="Smooth PEI" ko="매끄러운 PEI"/>
-  <translation tag="Smooth PEI (High Temp)" ko="매끄러운 PEI (고온)"/>
+  <translation tag="Smooth PEI Plate" ko="매끄러운 PEI 플레이트"/>
+  <translation tag="Smooth PEI Plate (High Temp)" ko="매끄러운 PEI 플레이트 (고온)"/>
   <translation tag="Snapmaker SnapSwap" ko="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ko="Snapmaker U1"/>
   <translation tag="Snapshot only" ko="스냅샷만 저장"/>
@@ -5415,6 +5416,7 @@
   <translation tag="Success!" ko="성공!"/>
   <translation tag="Summary" ko="요약"/>
   <translation tag="SuperTack" ko="SuperTack"/>
+  <translation tag="SuperTack Plate" ko="SuperTack 플레이트"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" ko="Suppress periodic &apos;T:.../B:...&apos; status lines"/>
   <translation tag="Suppress periodic temperature status lines" ko="주기적인 온도 상태 메시지 숨기기"/>
   <translation tag="Suppress raw debug output from printer firmware modules" ko="프린터 펌웨어 모듈의 원시 디버그 출력 숨기기"/>
@@ -5570,6 +5572,7 @@
   <translation tag="Textured Cool" ko="텍스처 쿨"/>
   <translation tag="Textured Cool Plate" ko="텍스처 쿨 플레이트"/>
   <translation tag="Textured PEI" ko="텍스처 PEI"/>
+  <translation tag="Textured PEI Plate" ko="텍스처 PEI 플레이트"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ko="감사합니다! 익명 사용 데이터는 HelixScreen 개선에 도움이 됩니다."/>
   <translation tag="That file command cannot run here." ko="여기에서는 해당 파일 명령을 실행할 수 없습니다."/>
   <translation tag="That lane is not known" ko="알 수 없는 레인입니다"/>

@@ -5195,7 +5195,8 @@
   <translation tag="Smooth Cool" en="Smooth Cool"/>
   <translation tag="Smooth Cool Plate" en="Smooth Cool Plate"/>
   <translation tag="Smooth PEI" en="Smooth PEI"/>
-  <translation tag="Smooth PEI (High Temp)" en="Smooth PEI (High Temp)"/>
+  <translation tag="Smooth PEI Plate" en="Smooth PEI Plate"/>
+  <translation tag="Smooth PEI Plate (High Temp)" en="Smooth PEI Plate (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" en="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" en="Snapmaker U1"/>
   <translation tag="Snapshot only" en="Snapshot only"/>
@@ -5415,6 +5416,7 @@
   <translation tag="Success!" en="Success!"/>
   <translation tag="Summary" en="Summary"/>
   <translation tag="SuperTack" en="SuperTack"/>
+  <translation tag="SuperTack Plate" en="SuperTack Plate"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" en="Suppress periodic &apos;T:.../B:...&apos; status lines"/>
   <translation tag="Suppress periodic temperature status lines" en="Suppress periodic temperature status lines"/>
   <translation tag="Suppress raw debug output from printer firmware modules" en="Suppress raw debug output from printer firmware modules"/>
@@ -5570,6 +5572,7 @@
   <translation tag="Textured Cool" en="Textured Cool"/>
   <translation tag="Textured Cool Plate" en="Textured Cool Plate"/>
   <translation tag="Textured PEI" en="Textured PEI"/>
+  <translation tag="Textured PEI Plate" en="Textured PEI Plate"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." en="Thanks! Anonymous usage data helps improve HelixScreen."/>
   <translation tag="That file command cannot run here." en="That file command cannot run here."/>
   <translation tag="That lane is not known" en="That lane is not known"/>

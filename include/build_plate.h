@@ -32,8 +32,10 @@ enum class Plate {
 };
 inline constexpr size_t kPlateCount = 7;
 
-/// The plate's name for a sentence or a button, translated: "Smooth PEI".
+/// The plate's name in running text, translated: "Smooth PEI Plate".
 [[nodiscard]] std::string plate_name(Plate plate);
+/// The same without the word plate, for a button: "Smooth PEI".
+[[nodiscard]] std::string plate_short_name(Plate plate);
 
 /// The plate OrcaSlicer calls @p slicer_name ("High Temp Plate"); nullopt for
 /// one this list does not hold.
@@ -132,7 +134,7 @@ struct Check {
 /// while no plate is set or the file names none.
 [[nodiscard]] Check check(const Inputs& in);
 
-/// "Sliced for Smooth PEI. Textured PEI is on the printer.", translated.
+/// "Sliced for Smooth PEI Plate. Textured PEI Plate is on the printer.", translated.
 [[nodiscard]] std::string mismatch_text(const Check& check);
 
 } // namespace helix::build_plate

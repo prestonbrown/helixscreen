@@ -637,9 +637,9 @@ CheckResult gate_build_plate(const PrintStartContext& ctx) {
              GateChoice::BedForPlate});
     }
     if (plate.file_plate) {
-        r.alternatives.push_back(
-            {fmt::format(fmt::runtime(lv_tr("{0} Is On")), plate.file_plate_name),
-             GateChoice::FilePlateIsOn});
+        r.alternatives.push_back({fmt::format(fmt::runtime(lv_tr("{0} Is On")),
+                                              build_plate::plate_short_name(*plate.file_plate)),
+                                  GateChoice::FilePlateIsOn});
     }
     return r;
 }

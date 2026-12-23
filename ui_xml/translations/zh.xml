@@ -5195,7 +5195,8 @@
   <translation tag="Smooth Cool" zh="光滑低温"/>
   <translation tag="Smooth Cool Plate" zh="光滑低温板"/>
   <translation tag="Smooth PEI" zh="光滑 PEI"/>
-  <translation tag="Smooth PEI (High Temp)" zh="光滑 PEI（高温）"/>
+  <translation tag="Smooth PEI Plate" zh="光滑 PEI 板"/>
+  <translation tag="Smooth PEI Plate (High Temp)" zh="光滑 PEI 板（高温）"/>
   <translation tag="Snapmaker SnapSwap" zh="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" zh="Snapmaker U1"/>
   <translation tag="Snapshot only" zh="仅快照"/>
@@ -5415,6 +5416,7 @@
   <translation tag="Success!" zh="成功！"/>
   <translation tag="Summary" zh="摘要"/>
   <translation tag="SuperTack" zh="SuperTack"/>
+  <translation tag="SuperTack Plate" zh="SuperTack 板"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" zh="抑制周期性 &apos;T:.../B:...&apos; 状态行"/>
   <translation tag="Suppress periodic temperature status lines" zh="抑制周期性温度状态行"/>
   <translation tag="Suppress raw debug output from printer firmware modules" zh="抑制打印机固件模块的原始调试输出"/>
@@ -5570,6 +5572,7 @@
   <translation tag="Textured Cool" zh="纹理低温"/>
   <translation tag="Textured Cool Plate" zh="纹理低温板"/>
   <translation tag="Textured PEI" zh="纹理 PEI"/>
+  <translation tag="Textured PEI Plate" zh="纹理 PEI 板"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." zh="感谢！匿名使用数据有助于改进 HelixScreen。"/>
   <translation tag="That file command cannot run here." zh="该文件命令无法在此运行。"/>
   <translation tag="That lane is not known" zh="未知的耗材通道"/>

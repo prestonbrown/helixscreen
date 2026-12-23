@@ -5195,7 +5195,8 @@
   <translation tag="Smooth Cool" tr="Pürüzsüz Cool"/>
   <translation tag="Smooth Cool Plate" tr="Pürüzsüz Cool plaka"/>
   <translation tag="Smooth PEI" tr="Pürüzsüz PEI"/>
-  <translation tag="Smooth PEI (High Temp)" tr="Pürüzsüz PEI (High Temp)"/>
+  <translation tag="Smooth PEI Plate" tr="Pürüzsüz PEI plaka"/>
+  <translation tag="Smooth PEI Plate (High Temp)" tr="Pürüzsüz PEI plaka (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" tr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" tr="Snapmaker U1"/>
   <translation tag="Snapshot only" tr="Yalnızca anlık görüntü"/>
@@ -5415,6 +5416,7 @@
   <translation tag="Success!" tr="Başarılı!"/>
   <translation tag="Summary" tr="Özet"/>
   <translation tag="SuperTack" tr="SuperTack"/>
+  <translation tag="SuperTack Plate" tr="SuperTack plaka"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" tr="Periyodik &apos;T:.../B:...&apos; durum satırlarını gizle"/>
   <translation tag="Suppress periodic temperature status lines" tr="Periyodik sıcaklık durum satırlarını gizle"/>
   <translation tag="Suppress raw debug output from printer firmware modules" tr="Yazıcı firmware modüllerinin ham hata ayıklama çıktısını gizle"/>
@@ -5570,6 +5572,7 @@
   <translation tag="Textured Cool" tr="Dokulu Cool"/>
   <translation tag="Textured Cool Plate" tr="Dokulu Cool plaka"/>
   <translation tag="Textured PEI" tr="Dokulu PEI"/>
+  <translation tag="Textured PEI Plate" tr="Dokulu PEI plaka"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." tr="Teşekkürler! Anonim kullanım verileri HelixScreen&apos;in geliştirilmesine yardımcı olur."/>
   <translation tag="That file command cannot run here." tr="Bu dosya komutu burada çalıştırılamaz."/>
   <translation tag="That lane is not known" tr="Bu kanal tanınmıyor"/>

@@ -536,8 +536,8 @@
   <translation tag="Are you sure? This will power off or restart this device." fr="Êtes-vous sûr ? Cela va éteindre ou redémarrer cet appareil."/>
   <translation tag="Arrows" fr="Flèches"/>
   <translation tag="Arrows + Home" fr="Flèches + Origine"/>
-  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." fr="Selon le fichier, le plateau est à {0} pour la première couche, puis {1}."/>
-  <translation tag="As sliced, the bed is {0}." fr="Selon le fichier, le plateau est à {0}."/>
+  <translation tag="As sliced, the bed is {0} for the first layer, then {1}." fr="Selon le fichier : {0} en première couche, puis {1}."/>
+  <translation tag="As sliced, the bed is {0}." fr="Plateau selon le fichier : {0}."/>
   <translation tag="Ask before switching to another tool" fr="Demander avant de passer à un autre outil"/>
   <translation tag="Ask before the Advanced panel shuts down or reboots" fr="Demander avant que le panneau Avancé n&apos;éteigne ou ne redémarre"/>
   <translation tag="Ask before turning off the stepper motors" fr="Demander avant de désactiver les moteurs pas à pas"/>
@@ -2308,8 +2308,8 @@
   <translation tag="For a first Z home: claim the tool you put on the head" fr="Pour une première prise d&apos;origine Z : déclarer l&apos;outil posé sur la tête"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" fr="Pour les matériaux qui demandent une enceinte chaude, comme l&apos;ABS ou l&apos;ASA"/>
   <translation tag="For prices that do not come from Spoolman" fr="Pour les prix qui ne viennent pas de Spoolman"/>
-  <translation tag="For {0}, it is {1} for the first layer, then {2}." fr="Pour {0}, il est à {1} pour la première couche, puis {2}."/>
-  <translation tag="For {0}, it is {1}." fr="Pour {0}, il est à {1}."/>
+  <translation tag="For {0}, it is {1} for the first layer, then {2}." fr="Pour {0} : {1} en première couche, puis {2}."/>
+  <translation tag="For {0}, it is {1}." fr="Pour {0} : {1}."/>
   <translation tag="For: {}" fr="Pour : {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" fr="Forcer les ventilateurs du MMU à l&apos;arrêt ou en marche, ou suivre le contrôle du ventilateur"/>
   <translation tag="Force/weight sensors" fr="Capteurs de force/poids"/>
@@ -5184,7 +5184,7 @@
   <translation tag="Sliced for a standard nozzle; the printer has High Flow." fr="Découpé pour une buse standard ; l&apos;imprimante a une buse High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." fr="Tranché pour une buse de {:g} mm sur T{} ; l&apos;imprimante a {:g} mm."/>
   <translation tag="Sliced for a {:g} mm nozzle; the printer has {:g} mm." fr="Tranché pour une buse de {:g} mm ; l&apos;imprimante a {:g} mm."/>
-  <translation tag="Sliced for {0}. {1} is on the printer." fr="Tranché pour {0}. {1} est sur l&apos;imprimante."/>
+  <translation tag="Sliced for {0}. {1} is on the printer." fr="Tranché pour {0}. Installée : {1}."/>
   <translation tag="Sliced for {}, not {}." fr="Tranché pour {}, pas pour {}."/>
   <translation tag="Slicer" fr="Trancheur"/>
   <translation tag="Slide the paper back and forth." fr="Fais glisser le papier d&apos;avant en arrière."/>
@@ -5203,7 +5203,8 @@
   <translation tag="Smooth Cool" fr="Froide lisse"/>
   <translation tag="Smooth Cool Plate" fr="Plaque froide lisse"/>
   <translation tag="Smooth PEI" fr="PEI lisse"/>
-  <translation tag="Smooth PEI (High Temp)" fr="PEI lisse (High Temp)"/>
+  <translation tag="Smooth PEI Plate" fr="Plaque PEI lisse"/>
+  <translation tag="Smooth PEI Plate (High Temp)" fr="Plaque PEI lisse (High Temp)"/>
   <translation tag="Snapmaker SnapSwap" fr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" fr="Snapmaker U1"/>
   <translation tag="Snapshot only" fr="Instantané seulement"/>
@@ -5423,6 +5424,7 @@
   <translation tag="Success!" fr="Succès !"/>
   <translation tag="Summary" fr="Résumé"/>
   <translation tag="SuperTack" fr="SuperTack"/>
+  <translation tag="SuperTack Plate" fr="Plaque SuperTack"/>
   <translation tag="Suppress periodic &apos;T:.../B:...&apos; status lines" fr="Supprimer les lignes d&apos;état périodiques &apos;T:.../B:...&apos;"/>
   <translation tag="Suppress periodic temperature status lines" fr="Supprimer les lignes d&apos;état périodiques de température"/>
   <translation tag="Suppress raw debug output from printer firmware modules" fr="Supprimer la sortie de débogage brute des modules du firmware de l&apos;imprimante"/>
@@ -5578,6 +5580,7 @@
   <translation tag="Textured Cool" fr="Froide texturée"/>
   <translation tag="Textured Cool Plate" fr="Plaque froide texturée"/>
   <translation tag="Textured PEI" fr="PEI texturé"/>
+  <translation tag="Textured PEI Plate" fr="Plaque PEI texturée"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." fr="Merci ! Les données d&apos;utilisation anonymes aident à améliorer HelixScreen."/>
   <translation tag="That file command cannot run here." fr="Cette commande de fichier ne peut pas s&apos;exécuter ici."/>
   <translation tag="That lane is not known" fr="Cette voie est inconnue"/>
