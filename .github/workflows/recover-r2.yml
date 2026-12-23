@@ -20,7 +20,8 @@ name: Recover R2 Publish
 # unsigned one would leave every install unable to update. The key is an
 # environment secret: release-signing's (approve the deployment when it waits),
 # or for an alpha publishing to dev alone release-signing-dev's, which needs no
-# reviewer. Both environments admit only tags, so run this FROM THE TAG:
+# reviewer. release-signing admits v* tags and main, release-signing-dev only alpha tags; the
+# guard below wants the tag, so run this FROM THE TAG:
 #
 #   gh workflow run recover-r2.yml --ref v1.2.0 -f tag=v1.2.0
 
@@ -258,6 +259,17 @@ jobs:
             sleep $((attempt * 10)); attempt=$((attempt + 1))
           done
         }
+
+        # Every channel's manifest and both its signature files exist before anything uploads,
+        # so a signing step that made only some of them publishes nothing.
+        for CHANNEL in $UPLOAD_CHANNELS; do
+          for f in "manifest-${CHANNEL}.json" "manifest-${CHANNEL}.json.minisig" "manifest-${CHANNEL}.json.pqsig"; do
+            if [ ! -s "release-files/$f" ]; then
+              echo "::error::release-files/$f is missing; nothing is uploaded"
+              exit 1
+            fi
+          done
+        done
 
         # 1. Archives the manifest references: they must land before the manifest.
         echo "=== Uploading archives to releases/v${RELEASE_VERSION}/ ==="
