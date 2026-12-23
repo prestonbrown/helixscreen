@@ -77,20 +77,8 @@ inline constexpr EnumName<TemperatureSensorType> kTemperatureSensorTypes[] = {
     return enum_id(kTemperatureSensorRoles, role);
 }
 
-[[nodiscard]] inline TemperatureSensorRole temp_role_from_string(const std::string& str) {
-    return enum_from_id(kTemperatureSensorRoles, str);
-}
-
-[[nodiscard]] inline std::string temp_role_to_display_string(TemperatureSensorRole role) {
-    return enum_display(kTemperatureSensorRoles, role);
-}
-
 [[nodiscard]] inline std::string temp_type_to_string(TemperatureSensorType type) {
     return enum_id(kTemperatureSensorTypes, type);
-}
-
-[[nodiscard]] inline TemperatureSensorType temp_type_from_string(const std::string& str) {
-    return enum_from_id(kTemperatureSensorTypes, str);
 }
 
 } // namespace helix::sensors

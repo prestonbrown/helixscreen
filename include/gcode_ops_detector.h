@@ -195,13 +195,6 @@ class GCodeOpsDetector {
     [[nodiscard]] ScanResult scan_content(std::string_view content) const;
 
     /**
-     * @brief Add a custom detection pattern
-     *
-     * @param pattern The pattern to add
-     */
-    void add_pattern(OperationPattern pattern);
-
-    /**
      * @brief Get the current configuration
      */
     [[nodiscard]] const DetectionConfig& config() const {

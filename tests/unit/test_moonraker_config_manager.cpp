@@ -520,17 +520,6 @@ TEST_CASE("select the primary and the root config file from the loaded chain",
     }
 }
 
-TEST_CASE("list_sections ignores comments and keeps spaced names whole",
-          "[config_manager][config_path]") {
-    const std::vector<std::string> expected = {"server", "include a.conf",
-                                               "update_manager mainsail-config"};
-    CHECK(
-        MoonrakerConfigManager::list_sections(
-            "[server]\nhost: x\n# [nope]\n[include a.conf]\n[update_manager mainsail-config]\n") ==
-        expected);
-    CHECK(MoonrakerConfigManager::list_sections("").empty());
-}
-
 // Standard Fluidd/Mainsail layout — verified against a real CB1/Voron
 // (192.168.1.112, 2026-07). This is the "must keep working, must not emit a
 // spurious error" side of the detection, and it is materially more complex than

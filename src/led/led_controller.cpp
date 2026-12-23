@@ -298,7 +298,6 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
         LedEffectInfo info;
         info.name = effect_name;
         info.display_name = LedEffectBackend::display_name_for_effect(effect_name);
-        info.icon_hint = LedEffectBackend::icon_hint_for_effect(effect_name);
         effects_.add_effect(info);
     }
 
@@ -986,29 +985,6 @@ void LedEffectBackend::stop_effect(const std::string& effect_name,
 
     api_->execute_gcode(gcode, std::move(on_success), forward_error(on_error),
                         /*timeout_ms=*/0, silent, std::move(on_queued), caller_surfaces);
-}
-
-std::string LedEffectBackend::icon_hint_for_effect(const std::string& effect_name) {
-    // Convert to lowercase for matching
-    std::string lower = effect_name;
-    lower = helix::text_io::to_lower(lower);
-
-    if (lower.find("breathing") != std::string::npos || lower.find("pulse") != std::string::npos) {
-        return "air";
-    }
-    if (lower.find("fire") != std::string::npos || lower.find("flame") != std::string::npos) {
-        return "local_fire_department";
-    }
-    if (lower.find("rainbow") != std::string::npos) {
-        return "palette";
-    }
-    if (lower.find("chase") != std::string::npos || lower.find("comet") != std::string::npos) {
-        return "fast_forward";
-    }
-    if (lower.find("static") != std::string::npos) {
-        return "lightbulb";
-    }
-    return "auto_awesome";
 }
 
 std::string LedEffectBackend::display_name_for_effect(const std::string& config_name) {

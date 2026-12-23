@@ -99,7 +99,6 @@ TEST_CASE_METHOD(LedDiscoveryFixture,
     REQUIRE(ctrl.effects().is_available());
     REQUIRE(ctrl.effects().effects().size() == 2);
     REQUIRE(ctrl.effects().effects()[0].display_name == "Breathing");
-    REQUIRE(ctrl.effects().effects()[0].icon_hint == "air");
     REQUIRE(ctrl.effects().effects()[1].display_name == "Fire Comet");
 
     // Discovered macros stored as candidates (for UI dropdown)
