@@ -3632,6 +3632,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "Przesuń ręcznie głowicę na środek, a stół na sam dół."
   Move the toolhead end to end by hand to spread it.: Przesuń głowicę ręcznie od końca do końca, aby go rozprowadzić.
   Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.: Przesuwaj głowicę, bazuj osie, poziomuj stół i dostrajaj temperatury, wentylatory i inne ustawienia ruchu.
+  Move this tag?: 'Przenieść ten tag?'
   Move would go past the printer's limits: Ruch wyszedłby poza limity drukarki
   Moved: 'Przesunięto'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -6309,7 +6310,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Maska podsieci jest nieprawidłowa. Użyj formy 255.255.255.0 lub 24.
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'Tag na {} należy do szpuli Spoolman #{}. Przenieść go do szpuli #{}? Jeśli nie, drukarka wróci do poprzedniej szpuli przy następnym odczycie tagu.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'Tag na {} należy do szpuli #{}. Przenieść go do szpuli #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Czytnik tagów ustawia Pressure advance na tej drukarce, więc wartość zapisana na szpuli nie zostałaby użyta.'
+  'The tag was not moved: the spool or the tag changed': 'Tag nie został przeniesiony: szpula lub tag się zmienił'
   'The tag was not remembered: the spool changed': 'Tag nie został zapamiętany: szpula się zmieniła'
   The temperature was changed elsewhere.: Temperatura została zmieniona gdzie indziej.
   The tensioners pull each belt to its target: Napinacze naciągają każdy pas do wartości docelowej

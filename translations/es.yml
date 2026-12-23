@@ -3560,6 +3560,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "Mueve a mano el cabezal al centro y la cama hasta abajo."
   Move the toolhead end to end by hand to spread it.: "Mueve el cabezal a mano de extremo a extremo para repartirlo."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Mueve el cabezal, haz origen de los ejes, nivela la cama y ajusta temperaturas, ventiladores y otros parámetros de movimiento.'
+  Move this tag?: '¿Mover esta etiqueta?'
   Move would go past the printer's limits: El movimiento superaría los límites de la impresora
   Moved: 'Movido'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -6227,7 +6228,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'La máscara de subred no es válida. Usa un formato como 255.255.255.0 o 24.'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'La etiqueta de {} pertenece a la bobina #{} de Spoolman. ¿Pasarla a la bobina #{}? Si no, la impresora volverá a la bobina anterior la próxima vez que lea la etiqueta.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'La etiqueta de {} pertenece a la bobina #{}. ¿Pasarla a la bobina #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'El lector de etiquetas fija Pressure Advance en esta impresora, por lo que un valor guardado en la bobina no se usaría.'
+  'The tag was not moved: the spool or the tag changed': 'No se movió la etiqueta: la bobina o la etiqueta cambió'
   'The tag was not remembered: the spool changed': 'No se recordó la etiqueta: la bobina cambió'
   The temperature was changed elsewhere.: "La temperatura se cambió desde otro lugar."
   The tensioners pull each belt to its target: 'Los tensores llevan cada correa a su tensión objetivo'

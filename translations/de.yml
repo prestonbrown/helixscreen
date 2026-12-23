@@ -3560,6 +3560,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "Bewegen Sie den Werkzeugkopf von Hand in die Mitte und das Heizbett ganz nach unten."
   Move the toolhead end to end by hand to spread it.: "Werkzeugkopf von Hand hin und her bewegen, um es zu verteilen."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Verfahren Sie den Druckkopf, referenzieren Sie Achsen, nivellieren Sie das Bett und justieren Sie Temperaturen, Lüfter und weitere Bewegungseinstellungen.'
+  Move this tag?: 'Dieses Tag verschieben?'
   Move would go past the printer's limits: Bewegung würde über die Grenzen des Druckers hinausgehen
   Moved: 'Bewegt'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -6227,7 +6228,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24.'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'Das Tag an {} gehört zu Spoolman-Spule #{}. Zu Spule #{} verschieben? Andernfalls wechselt der Drucker beim nächsten Lesen des Tags zur alten Spule zurück.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'Das Tag an {} gehört zu Spule #{}. Zu Spule #{} verschieben?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Der Tag-Leser legt Pressure Advance auf diesem Drucker fest, ein auf der Spule gespeicherter Wert würde daher nicht verwendet.'
+  'The tag was not moved: the spool or the tag changed': 'Das Tag wurde nicht verschoben: Die Spule oder das Tag hat sich geändert'
   'The tag was not remembered: the spool changed': 'Das Tag wurde nicht gemerkt: Die Spule hat sich geändert'
   The temperature was changed elsewhere.: "Die Temperatur wurde anderswo geändert."
   The tensioners pull each belt to its target: 'Die Spanner ziehen jeden Riemen auf seinen Zielwert'

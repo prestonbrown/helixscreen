@@ -3431,6 +3431,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." it="Sposta a mano la testina al centro e il piano in fondo."/>
   <translation tag="Move the toolhead end to end by hand to spread it." it="Muovi a mano la testina da un capo all&apos;altro per distribuirlo."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." it="Sposta la testina, esegui l&apos;homing degli assi, livella il piano e regola con precisione temperature, ventole e altre impostazioni di movimento."/>
+  <translation tag="Move this tag?" it="Spostare questo tag?"/>
   <translation tag="Move would go past the printer&apos;s limits" it="Il movimento supererebbe i limiti della stampante"/>
   <translation tag="Moved" it="Spostato"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." it="Muove la testina per misurare le frequenze di vibrazione su ogni asse. Richiede 2-3 minuti. La stampante farà rumore — è normale."/>
@@ -6046,7 +6047,9 @@
   <translation tag="The step didn&apos;t finish" it="Il passaggio non è stato completato"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." it="La subnet mask non è valida. Usa una forma come 255.255.255.0 o 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." it="Il tag su {} appartiene alla bobina Spoolman #{}. Spostarlo alla bobina #{}? In caso contrario, la stampante tornerà alla vecchia bobina alla prossima lettura del tag."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" it="Il tag su {} appartiene alla bobina #{}. Spostarlo alla bobina #{}?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." it="Il lettore di tag imposta Pressure Advance su questa stampante, quindi un valore salvato sulla bobina non verrebbe usato."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" it="Il tag non è stato spostato: la bobina o il tag è cambiato"/>
   <translation tag="The tag was not remembered: the spool changed" it="Il tag non è stato ricordato: la bobina è cambiata"/>
   <translation tag="The temperature was changed elsewhere." it="La temperatura è stata modificata altrove."/>
   <translation tag="The tensioners pull each belt to its target" it="I tenditori portano ogni cinghia alla tensione obiettivo"/>

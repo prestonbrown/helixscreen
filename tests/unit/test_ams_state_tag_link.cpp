@@ -357,10 +357,36 @@ TEST_CASE_METHOD(TagLinkFixture,
     insert_uid(kUid);
     REQUIRE(linked() == kTaggedSpool);
 
+    const SlotInfo before = backend->get_slot_info(0);
     pick(kOtherSpool);
     frame();
     CHECK(linked() == kOtherSpool);
+    CHECK(store->pairings.at(kUid) == kTaggedSpool); // moves only when the user agrees
+    CHECK(AmsState::instance().tag_move_question(0, kOtherSpool) == kTaggedSpool);
+    REQUIRE(AmsState::instance().confirm_tag_move(0, kOtherSpool));
     CHECK(store->pairings.at(kUid) == kOtherSpool);
+
+    SECTION("Undo puts the tag's old pairing back without asking") {
+        const SlotInfo after = backend->get_slot_info(0);
+        REQUIRE(AmsState::instance().undo_slot_edit(0, after, before).success());
+        CHECK(linked() == kTaggedSpool);
+        CHECK(store->pairings.at(kUid) == kTaggedSpool);
+        CHECK_FALSE(AmsState::instance().tag_move_question(0, kTaggedSpool).has_value());
+    }
+
+    SECTION("Undo leaves a pairing its pick never made") {
+        constexpr const char* kFresh = "04FFFFFFFFFF80";
+        insert_uid(kFresh);
+        pick(kTaggedSpool); // pairs the unpaired tag
+        REQUIRE(store->pairings.at(kFresh) == kTaggedSpool);
+        pick(kOtherSpool); // would move it; the user says no
+        const SlotInfo declined = backend->get_slot_info(0);
+        pick(kTaggedSpool); // back on the paired spool: stores nothing
+        const SlotInfo again = backend->get_slot_info(0);
+        REQUIRE(AmsState::instance().undo_slot_edit(0, again, declined).success());
+        ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(store->pairings.at(kFresh) == kTaggedSpool);
+    }
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "a tag that names its spool is never paired",
@@ -413,6 +439,9 @@ TEST_CASE_METHOD(TagLinkFixture, "a pick whose pairing is not written stays on t
     insert_uid(kUid);
     REQUIRE(linked() == (conflict ? 0 : kTaggedSpool));
     pick(kOtherSpool);
+    if (!conflict) {
+        REQUIRE(AmsState::instance().confirm_tag_move(0, kOtherSpool));
+    }
     // Long enough for a pairing to be read again and answer the old spool.
     for (int i = 0; i <= helix::ams::SpoolTagPairingTracker::kLookupRetryFrames + 2; ++i) {
         frame();
@@ -429,6 +458,7 @@ TEST_CASE_METHOD(TagLinkFixture, "a pick whose pairing is not written stays on t
 
 TEST_CASE_METHOD(TagLinkFixture, "a pick made while the tag's lookup is out stays on the lane",
                  "[ams][tag_link][tag_pairing]") {
+    // A pick that would move a paired tag leaves the pairing until the user agrees.
     auto store = use_pairings();
     store->pairings[kUid] = kTaggedSpool;
     store->hold_lookups = true;
@@ -442,6 +472,10 @@ TEST_CASE_METHOD(TagLinkFixture, "a pick made while the tag's lookup is out stay
     frame();
     frame();
     CHECK(linked() == kOtherSpool);
+    CHECK(store->pairings.at(kUid) == kTaggedSpool);
+    auto& ams = AmsState::instance();
+    CHECK_FALSE(ams.confirm_tag_move(0, kTaggedSpool));
+    CHECK(ams.confirm_tag_move(0, kOtherSpool));
     CHECK(store->pairings.at(kUid) == kOtherSpool);
 }
 

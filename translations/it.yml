@@ -3560,6 +3560,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "Sposta a mano la testina al centro e il piano in fondo."
   Move the toolhead end to end by hand to spread it.: "Muovi a mano la testina da un capo all'altro per distribuirlo."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Sposta la testina, esegui l''homing degli assi, livella il piano e regola con precisione temperature, ventole e altre impostazioni di movimento.'
+  Move this tag?: 'Spostare questo tag?'
   Move would go past the printer's limits: Il movimento supererebbe i limiti della stampante
   Moved: 'Spostato'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -6227,7 +6228,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'La subnet mask non è valida. Usa una forma come 255.255.255.0 o 24.'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'Il tag su {} appartiene alla bobina Spoolman #{}. Spostarlo alla bobina #{}? In caso contrario, la stampante tornerà alla vecchia bobina alla prossima lettura del tag.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'Il tag su {} appartiene alla bobina #{}. Spostarlo alla bobina #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Il lettore di tag imposta Pressure Advance su questa stampante, quindi un valore salvato sulla bobina non verrebbe usato.'
+  'The tag was not moved: the spool or the tag changed': 'Il tag non è stato spostato: la bobina o il tag è cambiato'
   'The tag was not remembered: the spool changed': 'Il tag non è stato ricordato: la bobina è cambiata'
   The temperature was changed elsewhere.: "La temperatura è stata modificata altrove."
   The tensioners pull each belt to its target: 'I tenditori portano ogni cinghia alla tensione obiettivo'

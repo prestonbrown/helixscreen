@@ -3431,6 +3431,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." en="Move the printhead to the middle and the bed to the bottom by hand."/>
   <translation tag="Move the toolhead end to end by hand to spread it." en="Move the toolhead end to end by hand to spread it."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." en="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings."/>
+  <translation tag="Move this tag?" en="Move this tag?"/>
   <translation tag="Move would go past the printer&apos;s limits" en="Move would go past the printer&apos;s limits"/>
   <translation tag="Moved" en="Moved"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." en="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal."/>
@@ -6046,7 +6047,9 @@
   <translation tag="The step didn&apos;t finish" en="The step didn&apos;t finish"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." en="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." en="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" en="The tag on {} belongs to spool #{}. Move it to spool #{}?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." en="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" en="The tag was not moved: the spool or the tag changed"/>
   <translation tag="The tag was not remembered: the spool changed" en="The tag was not remembered: the spool changed"/>
   <translation tag="The temperature was changed elsewhere." en="The temperature was changed elsewhere."/>
   <translation tag="The tensioners pull each belt to its target" en="The tensioners pull each belt to its target"/>

@@ -3431,6 +3431,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." zh="用手将工具头移到中间，并将热床移到最低处。"/>
   <translation tag="Move the toolhead end to end by hand to spread it." zh="用手将工具头从一端移到另一端，使其分布均匀。"/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." zh="移动打印头、归位轴、调平热床，并微调温度、风扇及其他运动设置。"/>
+  <translation tag="Move this tag?" zh="移动此标签？"/>
   <translation tag="Move would go past the printer&apos;s limits" zh="移动将超出打印机的限位"/>
   <translation tag="Moved" zh="移动"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." zh="移动打印头以测量每个轴上的振动频率。需要 2-3 分钟。打印机会发出噪音——这是正常的。"/>
@@ -6046,7 +6047,9 @@
   <translation tag="The step didn&apos;t finish" zh="该步骤未完成"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." zh="子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。"/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." zh="{} 上的标签属于 Spoolman 料盘 #{}。要将其移到料盘 #{} 吗？否则打印机下次读取标签时会恢复为原料盘。"/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" zh="{} 上的标签属于料盘 #{}。要将其移到料盘 #{} 吗？"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." zh="此打印机的压力提前由标签读取器设置，因此保存到料盘的值不会被使用。"/>
+  <translation tag="The tag was not moved: the spool or the tag changed" zh="未移动标签：料盘或标签已更改"/>
   <translation tag="The tag was not remembered: the spool changed" zh="未记住标签：料盘已更改"/>
   <translation tag="The temperature was changed elsewhere." zh="温度已在其他位置更改。"/>
   <translation tag="The tensioners pull each belt to its target" zh="张紧器将每条皮带拉到目标张力"/>

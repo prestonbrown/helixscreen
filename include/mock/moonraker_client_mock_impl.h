@@ -1043,6 +1043,9 @@ class MoonrakerClientMock::Impl {
     /// (SPEC.md §2.4) reporting a tag on lane1 and the UID last read on lane2.
     static constexpr const char* kMockLaneTagsObject = "lane_tags mock_reader";
     [[nodiscard]] nlohmann::json lane_tags_json() const;
+    /// Whether that reader is published: with the lane_status mock, and on an AFC rig under
+    /// HELIX_MOCK_AFC_TAGS=1.
+    [[nodiscard]] bool is_mock_lane_tags() const;
     /// Happy Hare mock hardware: "mmu" is published (moonraker_client_mock_happy_hare.cpp).
     bool is_mock_happy_hare() const;
     /// The Happy Hare `mmu` frame: a v4 ERCF unit whose state follows the MMU_* commands.

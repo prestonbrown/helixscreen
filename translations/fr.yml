@@ -3575,6 +3575,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "Déplacez à la main la tête d'outil au milieu et le plateau tout en bas."
   Move the toolhead end to end by hand to spread it.: "Déplacez la tête d'outil à la main d'un bout à l'autre pour répartir."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Déplacez la tête d''impression, faites l''origine des axes, mettez le plateau à niveau et ajustez les températures, les ventilateurs et les autres paramètres de mouvement.'
+  Move this tag?: 'Déplacer cette étiquette ?'
   Move would go past the printer's limits: Le déplacement dépasserait les limites de l'imprimante
   Moved: 'Déplacé'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -6230,7 +6231,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Le masque de sous-réseau n''est pas valide. Utilisez une forme comme 255.255.255.0 ou 24.'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'L''étiquette sur {} appartient à la bobine Spoolman #{}. La déplacer vers la bobine #{} ? Sinon, l''imprimante reviendra à l''ancienne bobine à la prochaine lecture de l''étiquette.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'L''étiquette sur {} appartient à la bobine #{}. La déplacer vers la bobine #{} ?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Le lecteur d''étiquettes règle Pressure Advance sur cette imprimante : une valeur enregistrée sur la bobine ne serait pas utilisée.'
+  'The tag was not moved: the spool or the tag changed': 'L''étiquette n''a pas été déplacée : la bobine ou l''étiquette a changé'
   'The tag was not remembered: the spool changed': 'L''étiquette n''a pas été mémorisée : la bobine a changé'
   The temperature was changed elsewhere.: "La température a été modifiée ailleurs."
   The tensioners pull each belt to its target: 'Les tendeurs amènent chaque courroie à sa tension cible'

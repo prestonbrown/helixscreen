@@ -3509,6 +3509,7 @@ translations:
   "Move the printhead to the middle and the bed to the bottom by hand.": "Baskı kafasını elle ortaya, tablayı en alta getirin."
   "Move the toolhead end to end by hand to spread it.": "Eşit dağıtmak için baskı kafasını elle bir uçtan diğerine hareket ettirin."
   "Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.": "Baskı kafasını hareket ettirin, eksenleri referanslayın, tablayı düzleyin; sıcaklıkları, fanları ve diğer hareket ayarlarını hassas biçimde düzenleyin."
+  Move this tag?: 'Bu etiket taşınsın mı?'
   "Move would go past the printer's limits": "Hareket, yazıcının sınırlarını aşacak"
   Moved: 'Hareket'
   ? "Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal."
@@ -6118,7 +6119,9 @@ translations:
   "The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.": "Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : '{} üzerindeki etiket Spoolman makarası #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi? Aksi halde yazıcı etiketi bir sonraki okuyuşunda eski makaraya döner.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': '{} üzerindeki etiket makara #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Bu yazıcıda basınç ilerlemesini etiket okuyucu ayarlar, bu yüzden makaraya kaydedilen bir değer kullanılmaz.'
+  'The tag was not moved: the spool or the tag changed': 'Etiket taşınmadı: makara veya etiket değişti'
   'The tag was not remembered: the spool changed': 'Etiket hatırlanmadı: makara değişti'
   "The temperature was changed elsewhere.": "Sıcaklık başka bir yerden değiştirildi."
   "The tensioners pull each belt to its target": "Gerdiriciler her kayışı hedef gerginliğine çeker"

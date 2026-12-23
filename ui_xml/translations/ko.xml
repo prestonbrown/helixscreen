@@ -3431,6 +3431,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." ko="손으로 프린트헤드를 중앙으로, 베드를 맨 아래로 이동하세요."/>
   <translation tag="Move the toolhead end to end by hand to spread it." ko="손으로 툴헤드를 끝에서 끝까지 왕복 이동시켜 도포하세요."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." ko="툴헤드 이동, 축 원점 복귀, 베드 수평 보정 및 온도, 팬, 기타 모션 설정을 미세 조정합니다."/>
+  <translation tag="Move this tag?" ko="이 태그를 옮길까요?"/>
   <translation tag="Move would go past the printer&apos;s limits" ko="이동 위치가 프린터의 작동 한계를 벗어납니다"/>
   <translation tag="Moved" ko="이동량"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." ko="각 축의 진동 주파수를 측정하기 위해 프린트헤드를 이동합니다. 약 2~3분 정도 소요되며 소음이 발생하지만 정상적인 현상입니다."/>
@@ -6046,7 +6047,9 @@
   <translation tag="The step didn&apos;t finish" ko="단계가 완료되지 않았습니다"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ko="서브넷 마스크가 올바르지 않습니다. 255.255.255.0 또는 24 형식으로 입력하세요."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." ko="{}의 태그는 Spoolman 스풀 #{}의 것입니다. 스풀 #{}(으)로 옮길까요? 옮기지 않으면 다음에 태그를 읽을 때 이전 스풀로 돌아갑니다."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" ko="{}의 태그는 스풀 #{}의 것입니다. 스풀 #{}(으)로 옮길까요?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." ko="이 프린터에서는 태그 리더가 프레셔 어드밴스를 설정하므로 스풀에 저장한 값은 사용되지 않습니다."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" ko="태그를 옮기지 못했습니다: 스풀 또는 태그가 변경되었습니다"/>
   <translation tag="The tag was not remembered: the spool changed" ko="태그를 저장하지 못했습니다: 스풀이 변경되었습니다"/>
   <translation tag="The temperature was changed elsewhere." ko="다른 곳에서 온도가 변경되었습니다."/>
   <translation tag="The tensioners pull each belt to its target" ko="텐셔너가 각 벨트를 목표 장력까지 당깁니다"/>
