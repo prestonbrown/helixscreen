@@ -936,6 +936,54 @@ TEST_CASE("wpa a mistyped password never replaces the saved one", "[network][wpa
     backend.stop();
 }
 
+TEST_CASE("wpa a newer join keeps the others disabled while an older one resolves",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
+    ScanEventCounter scans;
+    scans.register_with(backend);
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
+
+    // A second join lands between the first one's resolution and its re-enable.
+    // The hook runs on the backend's loop thread: no assertions there.
+    std::atomic<bool> second_join{false};
+    std::atomic<bool> second_join_ok{false};
+    backend.set_before_enable_others_for_test([&] {
+        if (!second_join.exchange(true)) {
+            second_join_ok = backend.connect_saved_network("Home").success();
+        }
+    });
+    const size_t before = fx.fake->commands().size();
+    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:02 completed "
+                        "[id=2 id_str=]");
+    // Events are handled in order on the loop thread: once the scan event
+    // behind it is delivered, the first join's finish is done.
+    fx.fake->push_event("<3>CTRL-EVENT-SCAN-RESULTS \n");
+    REQUIRE(scans.wait_for(1));
+    REQUIRE(second_join_ok);
+    {
+        const auto cmds = commands_since(*fx.fake, before);
+        REQUIRE(has_command(cmds, "SELECT_NETWORK 0"));
+        // Re-enabling or saving after the newer SELECT would let the supplicant
+        // leave it, or write its others-disabled state to disk.
+        const auto select = std::find(cmds.begin(), cmds.end(), "SELECT_NETWORK 0");
+        CHECK(std::find(select, cmds.end(), "ENABLE_NETWORK all") == cmds.end());
+        CHECK_FALSE(has_command(cmds, "SAVE_CONFIG"));
+    }
+
+    // The newer join's finish saves for both, the first join's key included.
+    backend.set_before_enable_others_for_test(nullptr);
+    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:01 completed "
+                        "[id=0 id_str=]");
+    REQUIRE(helix_test::wait_until(
+        [&] { return has_command(commands_since(*fx.fake, before), "SAVE_CONFIG"); }, 5000));
+    // The key is stored after the save is acknowledged.
+    CHECK(helix_test::wait_until(hotspot_key_stored, 5000));
+    backend.stop();
+}
+
 TEST_CASE("wpa a superseded typed join drops its unproven entry", "[network][wpa][wifi_saved]") {
     SavedNetworkFixture fx;
     fx.fake->set_reply("ADD_NETWORK", "2\n");

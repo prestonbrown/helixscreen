@@ -313,11 +313,12 @@ TEST_CASE("Spool source: a call answered after the printer switched does nothing
         });
     controller.update_from_status({{"lanetag_klipper", producer.status()}});
 
+    const size_t before = held.size();
     int answered = 0;
     controller.request(
         st::Call::Spools, st::spools_params(std::nullopt, false), [&](const json&) { ++answered; },
         [&](const std::string&) { ++answered; });
-    REQUIRE(held.size() == 1);
+    REQUIRE(held.size() == before + 1);
 
     controller.detach();
     for (auto& run : held) {
