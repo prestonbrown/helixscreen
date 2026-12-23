@@ -48,7 +48,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **K-Touch** - Wi-Fi setup from your phone, a boot splash, and a recovery program that installs updates and brings the screen back when one fails.
 - **Light and safety** - hold-to-fire E-Stop on the lock screen, Z jogs that never go below Z 0, a light that follows the screen's sleep or stays on after a failed print, and a Service Mode for working inside the printer.
 
-**Upgrading a K-Touch from 1.1?** The first install of 1.2 has to be done over USB, because 1.2 lays out the panel's memory differently. Use the browser flasher, the easy installer or the `@flash_args` command in [Moving from 1.1 to 1.2](docs/user/guide/install-esp32.md#moving-from-11-to-12). The recovery program installs every update after that.
+**Upgrading a K-Touch from 1.1?** The first install of 1.2 has to be done over USB, because 1.2 lays out the panel's memory differently. Use the browser flasher, the easy installer or the `@flash_args` command in [Moving from 1.1 to 1.2](https://github.com/prestonbrown/helixscreen/blob/main/docs/user/guide/install-esp32.md#moving-from-11-to-12). The recovery program installs every update after that.
 
 **Using the power-loss mesh include?** Builds before 1.2.0-beta.2 could place it after Klipper's SAVE_CONFIG block, where Klipper ignores every saved value. Open **Settings > Printing** and press **Add**: it moves the include, backs printer.cfg up first, and asks you to restart Klipper.
 
@@ -104,8 +104,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Tool numbers follow the printer** (#2297) - remapped or out-of-order tools no longer show "Tool is not assigned".
 - **AFC** - lanes keep their own spool when tools move, and a carriage machine no longer picks a wrong current lane (#2359).
 - **Happy Hare** - weights, dryer time, path position, endless spool groups and the tool map read correctly.
-- **QIDI** - the chamber light turns off when the screen sleeps (#2344), the Q2 and Plus 4 are told apart (#2351), Home shows the right picture (#2437), and a power-loss resume shows its thumbnail (#2342).
-- **AD5X** - a slot no longer shows filament after it was ejected.
+- **QIDI** - the chamber light turns off when the screen sleeps (#2344), the Q2 and Plus 4 are told apart (#2351), and a power-loss resume shows its thumbnail (#2342).
 - **Settings after an update** (#2350) - an install no longer adopts another install's settings folder.
 - **Klipper starts after a reboot on the WonderMaker ZR Ultra S** (#2336).
 - **Remote screen on 24-bit displays** (#2334), and the wake tap no longer clicks what is under it.
