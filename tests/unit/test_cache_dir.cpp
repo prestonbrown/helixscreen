@@ -431,6 +431,10 @@ TEST_CASE("state_root_candidates and cache rungs name each board's roots", "[cac
         for (const auto& r : row.roots) {
             cache.push_back(r + "/cache/x");
         }
+        if ((row.board == Board::Creator5 || row.board == Board::Creator5Pro) &&
+            row.tree != Tree::ForgeX) {
+            cache.push_back("/usr/data/helixscreen-state/cache/x"); // Reforge, which has no /srv
+        }
         CHECK(rungs == cache);
         // The telemetry identity resolves here: the board's roots, then the host's.
         V roots = row.roots;
