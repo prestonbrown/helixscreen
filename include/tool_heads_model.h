@@ -22,11 +22,15 @@ namespace helix::ui {
 
 /// What a head is loaded with, as far as the filament system knows.
 struct HeadFilament {
+    bool empty = false; ///< known to hold nothing; false while that is unknown
     bool has_color = false;
     uint32_t color_rgb = 0;
     std::string colors; ///< SlotInfo::multi_color_hexes
     std::string finish; ///< the finish by name, for the band
     std::string material;
+
+    /// What the band says: the material, "Empty", or nothing while unknown.
+    [[nodiscard]] std::string label() const;
 };
 
 /**
@@ -39,19 +43,22 @@ struct HeadFilament {
  * share, per physical head (ToolState::physical_heads()), as the
  * `tool_switcher_seg_<i>_*` pools:
  *  - the filament band: `_color`, `_has_color`, `_colors`, `_finish`,
- *    `_material`, `_band_text`;
- *  - `_temp`, the head's temperature;
+ *    `_material`, `_band_text`, `_empty`;
+ *  - `_temp`, the head's temperature, and `_heat`, its HeatState;
  *  - `_state`, the cell look with the mounted head highlighted, and
  *    `_target_state`, the same with the target tool's head highlighted
  *    (ToolSwitcherCellState);
  *  - `_row` and `_row_graph`, the labels the Filament panel's and the
  *    temperature graph's target rows show, in the display numbering so they
  *    agree with "Nozzle 2" beside them (fit_row_labels());
+ *  - `_strip_sub`, the Filament panel head strip's second line;
  *  - `_label`/`_sub` and `_pick`/`_pick_sub`/`_pick_state`, which the Home
  *    widget and the picker fill for their own cells.
  * and `tool_switcher_heads`, the head count. `tool_row_cell_w`/`_h`,
  * `tool_row_band_h` and `tool_row_off` (constantly 0) size a row's cells; the width is
  * their minimum (what the widest badge needs), above which the row's flex shares its width.
+ * `tool_strip_*` size the head strip's tabs (filament_head_strip.xml) the same way, taller where
+ * the screen has the height.
  *
  * Main thread only.
  */
@@ -83,6 +90,11 @@ class ToolHeadsModel {
     [[nodiscard]] const HeadFilament& filament(int i) const;
     /// Head @p i's temperature, empty while unknown.
     [[nodiscard]] std::string head_temp_text(int i) const;
+    /// Head @p i's temperature for a small-font line @p room px wide: the
+    /// reading over its target ("165/250°") while its heater is on and the
+    /// widest such pair fits, else head_temp_text(). Fitting the widest pair
+    /// keeps the form from flipping as the reading climbs.
+    [[nodiscard]] std::string head_temp_fit(int i, int room) const;
     /// Whether a changer whose heads dock reports a fault.
     [[nodiscard]] static bool changer_fault();
 
@@ -100,10 +112,10 @@ class ToolHeadsModel {
     /// its temperature.
     [[nodiscard]] std::pair<std::string, std::string> target_lines(int i, bool names) const;
 
-    /// Label every head in the row pool @p key ("_row", "_row_graph") for
-    /// cells @p cell_w wide: "Tool 2" (or a configured name) where every
-    /// head's fits, else "2". A row calls it as it resizes.
-    void fit_row_labels(const std::string& key, int cell_w);
+    /// Label every head in the row pool @p key ("_row", "_row_graph") for a row
+    /// @p row_w wide that its cells share: "Tool 2" (or a configured name)
+    /// where every head's fits its cell, else "2". A row calls it as it resizes.
+    void fit_row_labels(const std::string& key, int row_w);
 
     /// The pools a surface writes for its own cells.
     xml::IndexedSubjectPool& pick_pool();
@@ -124,7 +136,10 @@ class ToolHeadsModel {
         // Declared before the observer, so the observer goes first.
         SubjectLifetime lifetime;
         ObserverGuard observer;
+        SubjectLifetime target_lifetime;
+        ObserverGuard target_observer;
         int deci = 0;
+        int target_deci = 0;
         bool known = false;
     };
     struct Listener {
@@ -136,8 +151,17 @@ class ToolHeadsModel {
     void rebuild_head_temps();
     void publish_head_temp(int i);
     void publish_states();
+    void publish_heat(int i);
+    /// Size the head strip's tabs and fit their second lines and bands to the
+    /// width they have.
+    void fit_strip();
+    /// Refresh head @p i's second line in the strip after a reading.
+    void refit_strip_sub(int i);
+    [[nodiscard]] int strip_text_room() const;
     void notify_heads();
     void fit_row_pool(size_t r);
+    /// The width row @p r's cells get, 0 before the row is laid out.
+    [[nodiscard]] int row_cell_w(size_t r) const;
     /// The row cells' minimum width: what the widest badge needs. See the definition.
     void publish_row_cell_floor(int heads);
     static void on_row_resized(lv_event_t* e);
@@ -145,8 +169,10 @@ class ToolHeadsModel {
     PrinterState* printer_state_ = nullptr;
     SubjectLifetime printer_lifetime_;
     bool subjects_initialized_ = false;
-    /// Each row pool's last cell width.
-    int row_cell_w_[2] = {0, 0};
+    /// Each row's last width; the first is the head strip's.
+    int row_w_[2] = {0, 0};
+    /// The head strip's least tab width.
+    int strip_floor_ = 0;
 
     SubjectManager subjects_;
     helix::Subject heads_subject_{};
@@ -156,6 +182,11 @@ class ToolHeadsModel {
     helix::Subject row_cell_h_subject_{};
     helix::Subject row_compact_cell_w_subject_{};
     helix::Subject row_compact_cell_h_subject_{};
+    helix::Subject strip_cell_w_subject_{};
+    helix::Subject strip_cell_h_subject_{};
+    helix::Subject strip_band_h_subject_{};
+    helix::Subject strip_band_labelled_subject_{};
+    helix::Subject strip_two_line_subject_{};
 
     std::vector<HeadTemp> head_temps_;
     std::vector<HeadFilament> filament_;

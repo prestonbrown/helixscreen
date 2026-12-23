@@ -207,6 +207,21 @@ static int64_t align_first_tick(int64_t leftmost, int64_t interval) {
     return first;
 }
 
+// The Y-axis ticks for a plot @p content_height px tall, which the labels and the
+// grid lines share. A plot too short for the configured increment takes the
+// smallest multiple of it whose labels do not touch.
+static std::vector<helix::units::TempAxisTick> y_axis_ticks(const ui_temp_graph_t* graph,
+                                                            int32_t content_height) {
+    constexpr int32_t kLabelGapPx = 2;
+    const float range = graph->max_temp - graph->min_temp;
+    const int32_t needed = theme_manager_get_font_height(graph->axis_font) + kLabelGapPx;
+    float step = graph->y_axis_increment;
+    while (step > 0 && step < range && step / range * static_cast<float>(content_height) < needed)
+        step += graph->y_axis_increment;
+    return helix::units::temp_axis_ticks(graph->min_temp, graph->max_temp, step,
+                                         helix::units::display_temp_unit());
+}
+
 // Width the Y-axis labels actually need, measured with the axis font rather than
 // assumed from a size table. The font ladder scales per breakpoint (font_xs is
 // 10px on small screens and 20px at xxlarge), so a fixed 30px box holds "300°"
@@ -1607,9 +1622,7 @@ static void draw_grid_lines_cb(lv_event_t* e) {
     const float temp_range = graph->max_temp - graph->min_temp;
     if (graph->grid_on_y_ticks && graph->y_axis_increment > 0 && temp_range > 0) {
         // One line under each Y label, from the same ticks the labels use.
-        const auto ticks =
-            helix::units::temp_axis_ticks(graph->min_temp, graph->max_temp, graph->y_axis_increment,
-                                          helix::units::display_temp_unit());
+        const auto ticks = y_axis_ticks(graph, content_height);
         for (const helix::units::TempAxisTick& tick : ticks) {
             const float fraction =
                 (graph->max_temp - static_cast<float>(tick.celsius)) / temp_range;
@@ -1709,9 +1722,7 @@ static void draw_y_axis_labels_cb(lv_event_t* e) {
     temp_str_idx = 0; // Reset each draw cycle
 
     // The axis is drawn in Celsius; the ticks sit on round values of the unit shown.
-    const auto ticks =
-        helix::units::temp_axis_ticks(graph->min_temp, graph->max_temp, graph->y_axis_increment,
-                                      helix::units::display_temp_unit());
+    const auto ticks = y_axis_ticks(graph, content_height);
     for (const helix::units::TempAxisTick& tick : ticks) {
         const float temp = static_cast<float>(tick.celsius);
         // Calculate Y position: (max_temp - temp) / range * height

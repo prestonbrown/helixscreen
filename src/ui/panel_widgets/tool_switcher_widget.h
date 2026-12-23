@@ -88,11 +88,13 @@ class ToolSwitcherWidget : public PanelWidget {
         lv_subject_t* face_finish;
         lv_subject_t* face_material;
         lv_subject_t* face_band_text;
+        lv_subject_t* face_empty;
         lv_subject_t* face_w;
         lv_subject_t* face_h;
         lv_subject_t* band_h;
         lv_subject_t* band_labelled;
         lv_subject_t* two_line;
+        lv_subject_t* sub_temp;
     };
     Subjects subj_{};
     /// The names the pools below compose theirs from; they must outlive the pools.
@@ -163,6 +165,9 @@ class ToolSwitcherWidget : public PanelWidget {
     void publish_two_line();
     /// Head @p i's temperature, empty while unknown.
     std::string head_temp_text(int i) const;
+    /// The same for a cell's second line, over its target while the heater is
+    /// on where the cell has the width beside the lane it names.
+    std::string cell_temp_text(int i) const;
     /// The detail line for head @p i (or kToolSwitcherEmptyCarriageRow): its
     /// name, the lane it holds where it has several, material and temperature,
     /// in the fullest form the row's width holds, the full name only on the
