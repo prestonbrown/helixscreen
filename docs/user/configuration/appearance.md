@@ -47,7 +47,7 @@ These rows are under **PRINTER VISUALS** in **Settings > Appearance**. The print
 |-----|---------|--------|--------------|
 | `printers.<id>.appearance.toolhead_style` | `0` | `0` Auto, `1` Default, `2` A4T, `3` AntHead, `4` JabberWocky, `5` Stealthburner, `6` Creality K1, `7` Creality K2 | The toolhead picture on the Home screen and Print Status. **Toolhead Style**. Auto works the picture out from your printer type or filament system, and uses Default when it cannot tell. Override it only when the wrong picture shows. |
 | `printers.<id>.z_movement_style` | `0` | `0` Auto, `1` Bed moves, `2` Nozzle moves | How the Z buttons on the Motion screen are labelled. **Z Movement**. Only the labels change, never the commands sent. |
-| `display.gcode_render_mode` | `0` | `0` Auto, `1` 3D View, `2` 2D Layers, `3` Thumbnail Only | How Print Status draws the file that is printing. **G-code Preview**. |
+| `display.gcode_render_mode` | `0` | `0` Auto, `1` 3D View, `2` 2D Layers, `3` Thumbnail Only | How Print Status draws the file that is printing. A Creality K1, K1C or K1 Max shows the thumbnail during a print, whatever this says. **G-code Preview**. |
 | `display.bed_mesh_render_mode` | `0` | `0` Auto, `1` 3D View, `2` 2D Heatmap | How bed mesh results are drawn. **Bed Mesh Render**. |
 | `display.bed_mesh_show_zero_plane` | `true` | `true` or `false` | A translucent reference plane at Z=0 in the 3D bed mesh view, which shows where the nozzle touches the bed. |
 | `display.gcode_3d_enabled` | `true` | `true` or `false` | When `false`, no toolpath is drawn at all and Print Status shows only the slicer's thumbnail, whatever `gcode_render_mode` says. |

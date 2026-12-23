@@ -235,6 +235,9 @@ void gcode_viewer_set_clear_callback(lv_obj_t* obj, gcode_viewer_clear_cb_t cb, 
  */
 bool gcode_viewer_has_content(lv_obj_t* obj);
 
+/// Is a file being indexed or parsed for this viewer? gcode_viewer_clear() stops it.
+bool gcode_viewer_is_loading(lv_obj_t* obj);
+
 // ==============================================
 // Rendering Pause Control
 // ==============================================

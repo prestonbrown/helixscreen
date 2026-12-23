@@ -181,6 +181,11 @@ bool PrintPreviewController::is_load_for_effective_print(const std::string& prin
 
 void PrintPreviewController::load_file(const char* file_path, const std::string& print_filename,
                                        std::string layer_index_sidecar) {
+    // The fetch behind this call can outlast the start of the print.
+    if (!helix::ui::preview_viewer_enabled()) {
+        host_.show_viewer(false);
+        return;
+    }
     // A fetch that started for the print showing when it was requested can
     // reach this point after the print has moved on - the metadata lookup and
     // the download both cross the network. Calling helix::ui::gcode_viewer_load_file()
@@ -502,7 +507,24 @@ void PrintPreviewController::apply_psram_thumbnail() {
 }
 #endif
 
+void PrintPreviewController::release_if_viewer_disabled() {
+    if (helix::ui::preview_viewer_enabled()) {
+        return;
+    }
+    // A load on its way would land in the middle of the print, and a preview parsed
+    // before it would go on drawing layers.
+    cancel_pending_load();
+    pending_gcode_filename_.clear();
+    fetcher_.cancel();
+    if (gcode_viewer_ && (helix::ui::gcode_viewer_has_content(gcode_viewer_) ||
+                          helix::ui::gcode_viewer_is_loading(gcode_viewer_))) {
+        helix::ui::gcode_viewer_clear(gcode_viewer_);
+    }
+}
+
 void PrintPreviewController::ensure_current() {
+    release_if_viewer_disabled();
+
     // Desired state = the effective filename of the current print.
     const std::string& desired = printer_state_.print_state().get_effective_print_filename();
 

@@ -763,7 +763,7 @@ translations:
   Choose display language: 选择显示语言
   Choose head: 选择打印头
   Choose how frames are captured during printing: 选择打印期间的帧捕获方式
-  Choose rendering mode for G-code visualization: 选择 G-code 可视化的渲染模式
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "G-code 预览的绘制方式。K1 打印机在打印时显示缩略图。"
   Choose rendering mode for bed mesh visualization: 选择热床网格可视化的渲染模式
   Choose sound style: 选择声音风格
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
