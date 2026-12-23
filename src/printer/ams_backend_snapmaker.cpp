@@ -3006,13 +3006,15 @@ void AmsBackendSnapmaker::track_active_port_present_locked(FrameEffects& fx) {
     // runout dialog gates Resume on THIS signal — the port/buffer sensor that
     // flips true the moment a user re-feeds a spool — NOT the toolhead motion
     // sensor (sensor_filament_present_), which stays "runout" until extrusion.
-    // No active tool → treat as present (1) so Resume is never gated. Computed
+    // No active tool → treat as present (1) so Resume is never gated. So is a
+    // head loaded by hand: its port is empty whatever the head holds. Computed
     // under mutex_ (reads current_tool + the port array); published after the
     // mutex is released. Only publish on an actual change to avoid spamming
     // the UpdateQueue on every incremental notify.
     int active_tool = system_info_.current_tool;
     bool active_port_present = !(active_tool >= 0 && active_tool < kNumTools) ||
-                               port_sensor_filament_present_[active_tool];
+                               port_sensor_filament_present_[active_tool] ||
+                               loads_by_hand_locked(active_tool);
     int port_val = active_port_present ? 1 : 0;
     if (port_val != last_published_port_present_) {
         last_published_port_present_ = port_val;
