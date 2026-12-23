@@ -41,6 +41,9 @@ for row in "lines $total" "fast_seconds $seconds"; do
     name=${row% *} now=${row#* }
     max=$(ceiling HEAD "$name") was=$(ceiling "$base" "$name")
     [ -n "$max" ] || { echo "✗ $CEILING has no $name row" >&2; exit 2; }
+    [[ $max =~ ^[0-9]+$ ]] || { echo "✗ $CEILING row '$name' is not a whole number: '$max'" >&2; exit 2; }
+    [[ -z $was || $was =~ ^[0-9]+$ ]] ||
+        { echo "✗ $CEILING row '$name' at ${base:0:10} is not a whole number: '$was'" >&2; exit 2; }
     echo "→ test suite: $name $now of $max"
     if [ "$now" -gt "$max" ]; then
         echo "✗ the test suite is over its ceiling: $name $now, at most $max ($CEILING)." >&2
