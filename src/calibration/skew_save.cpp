@@ -6,11 +6,12 @@
 #include "klipper_config_includes.h"
 #include "print_start_analyzer.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstring>
-#include <fmt/format.h>
 #include <iterator>
 #include <tuple>
 
