@@ -536,9 +536,26 @@ A 1.2 client requires a `.pqsig` on every channel it may read, so:
 2. The download worker (`server/dl-worker`) deployed with its `manifest.json.pqsig` route.
 3. `release/1.1` gains the signing script and workflow steps (CI only; 1.1 clients keep reading
    the `.minisig`), and a 1.1.x tag publishes a `.pqsig` on stable.
-4. A 1.2 beta publishes `.pqsig` on beta and dev. A 1.2 beta tagged before step 3 still publishes
-   them, but its users who switch to stable see "not signed" until step 3's tag.
-5. Then 1.2 rc. The easy installer adopts the format before its keys are filled in.
+4. `backfill-pqsig.yml` adds a `.pqsig` to every channel manifest already live, so no channel
+   waits for its next release (below).
+5. A 1.2 beta publishes `.pqsig` on beta and dev with every release from then on.
+6. Then 1.2 rc. The easy installer adopts the format before its keys are filled in.
+
+`backfill-pqsig.yml` (from `main`, in `release-signing`, so Preston approves it) downloads each
+named channel's live manifest, signs it again with the release keys and compares the new `.minisig`
+with the live one. minisign signatures are deterministic, so they match exactly when the live
+manifest is the one the release key signed for that channel; only then does the `.pqsig` go up, and
+the manifest, its `.minisig` and the release files stay untouched. It checks afterwards that R2
+serves the new `.pqsig` and the unchanged manifest and `.minisig`, and fails when a release
+published meanwhile (run it again then). Release-key manifests only.
+
+```bash
+gh workflow run backfill-pqsig.yml --ref main -f channels="stable beta dev"
+# afterwards, for each channel: the manifest and .minisig hashes the run printed are unchanged,
+# and the files verify with the release keys
+curl -fsSO https://releases.helixscreen.org/stable/manifest.json{,.minisig,.pqsig}
+helix-verify manifest stable manifest.json manifest.json.minisig manifest.json.pqsig
+```
 
 ## Testing
 
