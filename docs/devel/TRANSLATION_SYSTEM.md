@@ -567,7 +567,7 @@ Python twin `scripts/translations/extractor.py#implied_tag_value`, which the
 extractor and the coverage gate both use. The key verdict is
 `src/core/translation_loader.cpp#is_translation_key`, the engine's key
 callback; `tests/python/test_implied_tags.py` and
-`tests/unit/test_translation_key_filter.cpp` hold the two sides to the same
+`tests/unit/test_translation_loader.cpp` hold the two sides to the same
 answers.
 
 ### Semantic Text Widgets

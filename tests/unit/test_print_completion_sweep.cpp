@@ -1,12 +1,16 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_print_completion_modal.h"
+
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/mock_client_subclass.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_api.h"
 #include "plr_backend.h"
 #include "print_completion.h"
+#include "print_health_log.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -19,6 +23,9 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+using helix::format_print_health;
+using helix::PrintHealthLog;
+using helix::PrintHealthSample;
 
 namespace {
 
@@ -227,4 +234,75 @@ TEST_CASE("the startup sweep deletes only week-old copies while the power-loss s
 
         CHECK(api.staging->deleted == row.deleted);
     }
+}
+
+TEST_CASE("build_completion_stats omits optional fields when unknown",
+          "[print_completion][format]") {
+    CHECK(helix::build_completion_stats(60, 0, 10, 500).estimate.empty());
+    CHECK(helix::build_completion_stats(60, 120, 10, 0).filament.empty());
+
+    const auto stats = helix::build_completion_stats(60, 120, 10, 500);
+    CHECK_FALSE(stats.estimate.empty());
+    CHECK_FALSE(stats.filament.empty());
+    CHECK_FALSE(stats.duration.empty());
+}
+
+TEST_CASE("PrintHealthLog logs once per interval, and only during a print", "[print_health]") {
+    int samples = 0;
+    PrintHealthLog log([&samples] {
+        ++samples;
+        PrintHealthSample s;
+        s.wall_ns = static_cast<uint64_t>(samples) * 60'000'000'000ULL;
+        s.process_cpu_ns = static_cast<uint64_t>(samples) * 6'000'000'000ULL;
+        return s;
+    });
+    const uint32_t interval = PrintHealthLog::kIntervalMs;
+
+    SECTION("nothing is sampled or logged while idle") {
+        CHECK_FALSE(log.tick(0, false));
+        CHECK_FALSE(log.tick(interval * 2, false));
+        CHECK(samples == 0);
+    }
+
+    SECTION("the first active tick is a baseline, and each interval gives one line") {
+        CHECK_FALSE(log.tick(1000, true));
+        CHECK(samples == 1);
+        CHECK_FALSE(log.tick(1000 + interval - 1, true));
+        CHECK(samples == 1); // not due, so nothing is read
+        const auto line = log.tick(1000 + interval, true);
+        REQUIRE(line);
+        CHECK(line->rfind("cpu=10.0%", 0) == 0);
+        CHECK_FALSE(log.tick(1000 + interval + 1, true));
+    }
+
+    SECTION("time between prints is never measured") {
+        CHECK_FALSE(log.tick(0, true));
+        CHECK_FALSE(log.tick(1000, false));
+        CHECK_FALSE(log.tick(interval * 5, true)); // a new baseline, not a line
+        CHECK(log.tick(interval * 6, true));
+    }
+
+    SECTION("the tick counter wrapping does not stop the log") {
+        const uint32_t near_wrap = UINT32_MAX - 1000;
+        CHECK_FALSE(log.tick(near_wrap, true));
+        CHECK(log.tick(near_wrap + interval, true));
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "print health frames count renders, not refresh ticks",
+                 "[print_health]") {
+    lv_display_t* display = lv_display_get_default();
+    REQUIRE(display != nullptr);
+    helix::attach_print_health_counters(display);
+    lv_refr_now(display); // settle anything already invalid
+    const auto settled = helix::read_print_health_sample(display);
+
+    lv_refr_now(display); // a refresh with nothing to draw
+    CHECK(helix::read_print_health_sample(display).frames == settled.frames);
+
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(display);
+    const auto drawn = helix::read_print_health_sample(display);
+    CHECK(drawn.frames == settled.frames + 1);
+    CHECK(drawn.render_ns > settled.render_ns);
 }

@@ -1,16 +1,31 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../src/api/moonraker_api_internal.h"
+#include "../fake_moonraker_client.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/loopback_http_server.h"
+#include "core/http_executor.h"
 #include "http_range_reader.h"
+#include "http_request_epoch.h"
+#include "hv/requests.h"
+#include "mock_http_file_server.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "moonraker_error.h"
+#include "moonraker_file_transfer_api.h"
+#include "printer_state.h"
 #include "timelapse_stream.h"
 
 #include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <future>
+#include <memory>
 #include <mutex>
 #include <netinet/in.h>
+#include <optional>
 #include <poll.h>
 #include <string>
 #include <sys/socket.h>
@@ -250,4 +265,133 @@ TEST_CASE("Range reader: cancel ends a read the server has stopped answering", "
     // A receive slice, not the ten-second idle timeout.
     CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
     CHECK(status.load() == static_cast<int>(RangeReadStatus::Cancelled));
+}
+
+using namespace moonraker_internal;
+
+TEST_CASE("handle_http_response reports success or the error type for the status", "[api][http]") {
+    using Type = MoonrakerErrorType;
+    const struct {
+        const char* name;
+        int status; // 0: no response at all
+        int expected;
+        int also_expected; // nonzero: call the list overload with both
+        std::optional<Type> error;
+    } rows[] = {
+        {"no response", 0, 200, 0, Type::CONNECTION_LOST},
+        {"no response, list", 0, 200, 206, Type::CONNECTION_LOST},
+        {"200", 200, 200, 0, std::nullopt},
+        {"expected 201", 201, 201, 0, std::nullopt},
+        {"200 of 200 or 206", 200, 200, 206, std::nullopt},
+        {"206 of 200 or 206", 206, 200, 206, std::nullopt},
+        {"404 of 200 or 206", 404, 200, 206, Type::FILE_NOT_FOUND},
+        {"404", 404, 200, 0, Type::FILE_NOT_FOUND},
+        {"401", 401, 200, 0, Type::PERMISSION_DENIED},
+        {"403", 403, 200, 0, Type::PERMISSION_DENIED},
+        {"500", 500, 200, 0, Type::UNKNOWN},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        std::shared_ptr<HttpResponse> resp;
+        if (row.status != 0) {
+            resp = std::make_shared<HttpResponse>();
+            resp->status_code = static_cast<http_status>(row.status);
+        }
+        auto handle = [&](const MoonrakerAPI::ErrorCallback& cb) {
+            return row.also_expected != 0
+                       ? handle_http_response(resp, "test_method", cb,
+                                              {row.expected, row.also_expected})
+                       : handle_http_response(resp, "test_method", cb, row.expected);
+        };
+        std::optional<MoonrakerError> captured;
+        const bool ok = handle([&](const MoonrakerError& e) { captured = e; });
+
+        CHECK(ok == !row.error);
+        REQUIRE(captured.has_value() == row.error.has_value());
+        if (captured) {
+            CHECK(captured->type == *row.error);
+            CHECK(captured->method == "test_method");
+            if (row.status != 0) {
+                CHECK(captured->code == row.status);
+            } else {
+                CHECK(captured->message.find("No response") != std::string::npos);
+            }
+        }
+        CHECK(handle(nullptr) == ok); // no callback is safe
+    }
+}
+
+// A REST reply from the previous printer never lands as the current printer's data.
+
+namespace {
+
+struct Outcome {
+    int successes = 0;
+    int lost = 0;
+};
+
+/// Downloads mock.png while the single slow worker is held, runs `while_held`, then lets it go.
+template <typename F> Outcome download_with_worker_held(F while_held) {
+    helix::MockHttpFileServer server;
+    REQUIRE(server.start());
+    helix::test::FakeMoonrakerClient client;
+    const std::string base = server.base_url();
+    MoonrakerFileTransferAPI transfers(client, base);
+
+    std::promise<void> release;
+    std::shared_future<void> released = release.get_future().share();
+    helix::http::HttpExecutor::slow().submit([released] { released.wait(); });
+
+    Outcome outcome;
+    std::promise<void> done;
+    transfers.download_file(
+        "gcodes", "mock.png",
+        [&](const std::string&) {
+            ++outcome.successes;
+            done.set_value();
+        },
+        [&](const MoonrakerError& err) {
+            if (err.type == MoonrakerErrorType::CONNECTION_LOST) {
+                ++outcome.lost;
+            }
+            done.set_value();
+        });
+
+    while_held();
+    release.set_value();
+    REQUIRE(done.get_future().wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+    return outcome;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "HTTP epoch: a reply under the same printer lands",
+                 "[http_epoch][multi-printer]") {
+    const Outcome outcome = download_with_worker_held([] {});
+    CHECK(outcome.successes == 1);
+    CHECK(outcome.lost == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "HTTP epoch: a reply that finishes after a switch is lost",
+                 "[http_epoch][multi-printer]") {
+    const Outcome outcome = download_with_worker_held([] { helix::http_epoch::advance(); });
+    CHECK(outcome.successes == 0);
+    CHECK(outcome.lost == 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "HTTP epoch: only a new base URL starts a new epoch",
+                 "[http_epoch][multi-printer]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+
+    api.set_http_base_url("http://10.0.0.1:7125");
+    const uint64_t first = helix::http_epoch::current();
+
+    api.set_http_base_url("http://10.0.0.1:7125");
+    CHECK(helix::http_epoch::current() == first);
+
+    api.set_http_base_url("http://10.0.0.2:7125");
+    CHECK(helix::http_epoch::current() != first);
 }

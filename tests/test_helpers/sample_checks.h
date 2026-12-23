@@ -37,7 +37,7 @@ class SampleChecks {
 // INTERNAL_CATCH_TEST does: Decomposer forms the evaluated expression once,
 // ITransientExpression keeps its verdict, and AssertionHandler reports it through
 // handleExpr and complete(). Catch2 is vendored, and
-// tests/unit/test_sample_checks.cpp goes red first if an upgrade moves them.
+// tests/unit/test_small_utils.cpp goes red first if an upgrade moves them.
 namespace detail {
 
 /// What Catch2 concluded when it formed the decomposed expression. The

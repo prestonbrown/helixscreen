@@ -285,7 +285,7 @@ compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool 
  *
  * No production surface calls it: AmsOperationSidebar gates through
  * decide_filament_actions() (filament_action_set.h). The unit tests in
- * tests/unit/test_filament_op_slot_resolver.cpp pin this mapping.
+ * tests/unit/test_filament_op_dispatch.cpp pin this mapping.
  *
  * @param filament_loaded    ams_filament_loaded — something is at the toolhead.
  * @param system_busy        AmsSystemInfo::is_busy(); false when there is no backend.

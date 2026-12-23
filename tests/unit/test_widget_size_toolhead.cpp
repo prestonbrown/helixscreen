@@ -1,17 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_toolhead.cpp
- * @brief The toolhead widget draws what its ladder promises at each rung: which parts
- * carry HIDDEN, which text they show, where the plate puts the crosshair, and what Home
- * All and a tile tap do.
- *
- * Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
- * medium; 51x53 / 51x112 / 108x53 at large). The decision is toolhead_layout.h's; these
- * tests pin its wiring to the real fonts and XML.
- */
-
 #include "ui_panel_motion.h"
 
 #include "../test_helpers/printer_state_test_access.h"
@@ -19,12 +8,43 @@
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
+#include "src/ui/panel_widgets/toolhead_plate.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
 
 #include <functional>
 #include <initializer_list>
 
 #include "../catch_amalgamated.hpp"
+
+using namespace helix;
+using Catch::Approx;
+
+namespace {
+
+ToolheadPlateInput square_bed(int box_w, int box_h) {
+    ToolheadPlateInput in;
+    in.box_w = box_w;
+    in.box_h = box_h;
+    in.inset_px = 2;
+    in.bar_w_px = 6;
+    in.gap_px = 4;
+    in.bed = {200.0f, 200.0f, 0.0f, 0.0f};
+    in.homed = true;
+    in.has_z_range = true;
+    in.z_min_mm = 0.0f;
+    in.z_max_mm = 100.0f;
+    return in;
+}
+
+} // namespace
+
+// The toolhead widget draws what its ladder promises at each rung: which parts
+// carry HIDDEN, which text they show, where the plate puts the crosshair, and what Home
+// All and a tile tap do.
+//
+// Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
+// medium; 51x53 / 51x112 / 108x53 at large). The decision is toolhead_layout.h's; these
+// tests pin its wiring to the real fonts and XML.
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: each rung shows exactly its parts",
                  "[widget_size][toolhead]") {
@@ -429,4 +449,36 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: a detached tile's target timer n
     process_lvgl(ToolheadWidget::kGhostTimeoutMs + 100);
     drain();
     CHECK(all_scripts().empty());
+}
+
+// plan_toolhead_plate(): where the plate, crosshair and Z bar land in the canvas.
+
+TEST_CASE("toolhead plate: Z fills the bar, clamped, from the side the kinematics set",
+          "[toolhead][plate]") {
+    struct Row {
+        const char* name;
+        bool homed, has_range;
+        float z, fill;
+    };
+    const Row rows[] = {
+        {"part way", true, true, 25.0f, 0.25f}, {"above the range", true, true, 400.0f, 1.0f},
+        {"below it", true, true, -3.0f, 0.0f},  {"no Z range", true, false, 25.0f, 0.0f},
+        {"unhomed", false, true, 50.0f, 0.0f},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto in = square_bed(200, 100);
+        in.homed = row.homed;
+        in.has_z_range = row.has_range;
+        in.z_mm = row.z;
+        const auto g = plan_toolhead_plate(in);
+        CHECK(g.has_room);
+        CHECK(g.show_crosshair == row.homed);
+        CHECK(g.z_fraction == Approx(row.fill));
+    }
+
+    auto in = square_bed(200, 100);
+    CHECK_FALSE(plan_toolhead_plate(in).fill_from_top);
+    in.bed_moves = true;
+    CHECK(plan_toolhead_plate(in).fill_from_top);
 }

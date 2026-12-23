@@ -1,18 +1,18 @@
-// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_power_device_widget.cpp
- * @brief The home power tile: following its device across a Klipper restart,
- *        and the user colour it paints with
- */
-
 #include "ui_carousel.h"
+#include "ui_context_menu.h"
 #include "ui_icon.h"
+#include "ui_user_icons.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/icon_test_images.h"
+#include "../test_helpers/job_queue_modal_test_access.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/power_device_widget_test_access.h"
+#include "../test_helpers/press_wash_probe.h"
+#include "../test_helpers/unique_temp_dir.h"
+#include "../test_helpers/widget_in_tree.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -30,21 +30,26 @@
 #include "sensor_state.h"
 #include "theme_manager.h"
 #include "tile_color.h"
-#if HELIX_HAS_IMAGE_ICONS
-#include "ui_user_icons.h"
-
-#include "../test_helpers/icon_test_images.h"
-#include "../test_helpers/unique_temp_dir.h"
+#include "widget_resolution.h"
 
 #include <filesystem>
-#endif
-
 #include <memory>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+using helix::has_own_click_handler;
+using helix::test::row_with_label;
+using helix::ui::ContextMenu;
+
+// The home power tile: following its device across a Klipper restart,
+//        and the user color it paints with
+
+#if HELIX_HAS_IMAGE_ICONS
+
+#endif
+
 using Access = helix::PowerDeviceWidgetTestAccess;
 
 namespace {
@@ -112,7 +117,7 @@ class PowerTileFixture : public LVGLUITestFixture {
     std::unique_ptr<PanelWidgetHarness<PowerDeviceWidget>> harness_;
 };
 
-/// The colour the "muted" icon variant paints, read off a scratch label.
+/// The color the "muted" icon variant paints, read off a scratch label.
 uint32_t muted_variant_rgb(lv_obj_t* screen) {
     lv_obj_t* probe = lv_label_create(screen);
     helix::ui::icon::set_variant(probe, "muted");
@@ -159,7 +164,7 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a user colour paints on, mutes o
     PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", true}});
     make_tile({{"device", "printer_psu"}, {"color", kBlue}});
 
-    // On: the chosen colour.
+    // On: the chosen color.
     CHECK(icon_rgb() == kBlue);
     CHECK(badge_rgb() == kBlue);
     CHECK(rgb(lv_obj_get_style_text_color(harness_->child("power_device_status"), LV_PART_MAIN)) ==
@@ -173,7 +178,7 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a user colour paints on, mutes o
     CHECK(icon_rgb() == muted);
     CHECK(badge_rgb() == muted);
 
-    // Locked while a job holds the machine: today's locked look, colour or not.
+    // Locked while a job holds the machine: today's locked look, color or not.
     notify("printer_psu", "on");
     ps.print_state().set_print_start_state(helix::PrintStartPhase::BED_MESH, "", 0);
     drain();
@@ -237,7 +242,7 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a picked colour is saved and app
     make_tile(saved);
     CHECK(icon_rgb() == kBlue);
 
-    // "No colour" removes the key, so the tile is back on the state colours.
+    // "No color" removes the key, so the tile is back on the state colors.
     auto& again = harness_->widget();
     again.set_panel_id(kPanel);
     Access::set_screen(again, test_screen(), harness_->root());
@@ -268,7 +273,7 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a color icon leaves the tile on 
     } unhook;
     const uint32_t danger = rgb(theme_manager_get_color("danger"));
 
-    // A saved colour on a color icon: badge and ON line keep the theme's.
+    // A saved color on a color icon: badge and ON line keep the theme's.
     PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
     auto& widget =
         make_tile({{"device", "printer_psu"}, {"icon", "custom:logo"}, {"color", kBlue}});
@@ -418,4 +423,155 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: an energy sensor adds a page of 
     CHECK_FALSE(shown(harness_->child("energy_power_label")));
     REQUIRE(shown(harness_->child("power_badge")));
     CHECK(reachable_pages(harness_->child("power_badge")) <= 1);
+}
+
+// The power device picker acts on the widget that raised it, and on no
+//        widget once that one is gone
+//
+// Several power_device tiles can share a home page, and they share one XML
+// component and one active-menu registry. A row tap has to reach the tile whose
+// picker is open, and a tile torn down with its picker up (PanelWidget instances
+// are detached and recycled on every rebuild) must take the card with it.
+
+namespace {
+
+class PowerPickerFixture : public LVGLUITestFixture {
+  public:
+    PowerPickerFixture() {
+        // show_device_picker() returns early when no power devices exist.
+        PowerDeviceState::instance().set_devices({
+            PowerDevice{"printer_psu", "gpio", "off", false},
+            PowerDevice{"chamber_light", "gpio", "on", false},
+        });
+    }
+
+    ~PowerPickerFixture() override {
+        PowerDeviceState::instance().deinit_subjects();
+    }
+
+    std::unique_ptr<PowerDeviceWidget> make_widget(const char* id) {
+        auto widget = std::make_unique<PowerDeviceWidget>(id);
+        Access::set_screen(*widget, test_screen(), lv_obj_create(test_screen()));
+        return widget;
+    }
+
+    /// Tap the open picker's row labelled @p label.
+    void tap_row(const char* label) {
+        lv_obj_t* backdrop = Access::backdrop(test_screen());
+        REQUIRE(backdrop != nullptr);
+        lv_obj_t* row = row_with_label(backdrop, label);
+        REQUIRE(row != nullptr);
+        lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PowerPickerFixture,
+                 "Power device picker: a row tap configures the widget that "
+                 "opened it",
+                 "[power_device_widget][picker]") {
+    auto first = make_widget("power_device:1");
+    auto second = make_widget("power_device:2");
+
+    // Opening the second tile's picker closes the first's: one card at a time.
+    Access::show_picker(*first);
+    REQUIRE(Access::picker_visible(*first));
+    Access::show_picker(*second);
+    CHECK_FALSE(Access::picker_visible(*first));
+    REQUIRE(Access::picker_visible(*second));
+    REQUIRE(ContextMenu::active() == Access::picker(*second));
+    process_lvgl(50); // the first card's deferred delete
+
+    tap_row(get_display_name("printer_psu", DeviceType::POWER_DEVICE).c_str());
+
+    CHECK(Access::device_name(*second) == "printer_psu");
+    CHECK(Access::device_name(*first).empty());
+    CHECK_FALSE(Access::picker_visible(*second));
+    CHECK(ContextMenu::active() == nullptr);
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(PowerPickerFixture,
+                 "Power device picker: a widget detached or destroyed takes its card with it",
+                 "[power_device_widget][picker][teardown][uaf]") {
+    // The manager detaches and recycles instances on every rebuild; a card left
+    // up would route its taps into a widget with no tile.
+    const bool destroyed = GENERATE(false, true);
+    CAPTURE(destroyed);
+    auto widget = make_widget("power_device:1");
+    Access::show_picker(*widget);
+    lv_obj_t* backdrop = Access::backdrop(test_screen());
+    REQUIRE(backdrop != nullptr);
+
+    if (destroyed) {
+        widget.reset();
+    } else {
+        widget->detach();
+        CHECK_FALSE(Access::picker_visible(*widget));
+    }
+
+    // The card dies on LVGL's async pass without reaching back into the widget.
+    CHECK(ContextMenu::active() == nullptr);
+    process_lvgl(50);
+    CHECK_FALSE(helix::test::widget_in_tree(backdrop));
+}
+
+TEST_CASE_METHOD(PowerPickerFixture,
+                 "Power device picker: a backdrop killed with its screen clears the picker",
+                 "[power_device_widget][picker][teardown]") {
+    auto widget = make_widget("power_device:1");
+    Access::show_picker(*widget);
+    lv_obj_t* backdrop = Access::backdrop(test_screen());
+    REQUIRE(backdrop != nullptr);
+
+    lv_obj_delete(backdrop);
+
+    CHECK_FALSE(Access::picker_visible(*widget));
+    CHECK(ContextMenu::active() == nullptr);
+
+    // And it opens again afterwards.
+    Access::show_picker(*widget);
+    CHECK(Access::picker_visible(*widget));
+    widget.reset();
+    process_lvgl(50);
+}
+
+// List and picker rows that C++ creates per item press with the shared wash
+//
+// Each of these rows is an XML component instantiated from C++ once per item.
+// Its pressed feedback is styles.press_wash (ui_xml/styles.xml), so every row
+// here must paint exactly that while pressed and something else at rest
+// (prestonbrown/helixscreen#1297). The widget catalog row and the material
+// temperatures row are covered through their own screens, in
+// test_widget_catalog_categories.cpp and test_material_temps_edit.cpp.
+
+namespace {
+
+lv_obj_t* create_row(lv_obj_t* parent, const char* component, const char** attrs = nullptr) {
+    return static_cast<lv_obj_t*>(lv_xml_create(parent, component, attrs));
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A job queue row starts its job and its trash icon removes it",
+                 "[press_wash][job_queue][1297]") {
+    JobQueueModalTestAccess::register_callbacks();
+    lv_event_cb_t start = lv_xml_get_event_cb(nullptr, "on_jq_row_start");
+    lv_event_cb_t remove = lv_xml_get_event_cb(nullptr, "on_jq_row_delete");
+    REQUIRE(start != nullptr);
+    REQUIRE(remove != nullptr);
+
+    lv_obj_t* row = create_row(test_screen(), "job_queue_row");
+    REQUIRE(row != nullptr);
+    CHECK(has_own_click_handler(row, start));
+
+    // The trash icon reads its job from the row it sits directly in, and stops
+    // its own tap so removing a job never also starts it.
+    lv_obj_t* trash = lv_obj_find_by_name(row, "job_delete");
+    REQUIRE(trash != nullptr);
+    CHECK(lv_obj_get_parent(trash) == row);
+    CHECK(has_own_click_handler(trash, remove));
+    CHECK(lv_obj_is_clickable(trash));
+    CHECK_FALSE(lv_obj_is_event_bubble(trash));
 }

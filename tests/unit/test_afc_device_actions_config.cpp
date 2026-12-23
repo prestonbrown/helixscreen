@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_afc_device_actions_config.cpp
  * @brief Unit tests for AFC config-backed device actions
  *
  * Tests for AFC configuration file integration with device actions:
@@ -17,6 +16,7 @@
 #include "afc_defaults.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
+#include "klipper_config_parser.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::printer;
@@ -221,6 +222,144 @@ TEST_CASE("AFC default sections and actions are consistent", "[defaults][afc]") 
         if (a.type == ActionType::SLIDER) {
             CHECK(a.min_value < a.max_value);
             CHECK(a.current_value.has_value());
+        }
+    }
+}
+
+// Realistic AFC.cfg content for test fixtures
+static const std::string kAfcCfgContent = R"(# AFC Configuration
+[AFC]
+tool_start: extruder
+tool_end: extruder
+default_material_temps: PLA:210, ABS:250, PETG:235
+
+[AFC_hub Turtle_1]
+afc_bowden_length: 450
+cut: True
+cut_dist: 40
+assisted_retract: False
+
+[AFC_stepper lane1]
+extruder: extruder
+hub: Turtle_1
+
+[AFC_stepper lane2]
+extruder: extruder
+hub: Turtle_1
+)";
+
+// Dirty tracking
+
+TEST_CASE("AfcConfigManager write_key that fails puts the file's values back", "[afc_config]") {
+    AfcConfigManager mgr(nullptr); // no API: every write fails
+    mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
+
+    bool answered = false;
+    bool ok = true;
+    mgr.write_key("AFC_hub Turtle_1", "cut_dist", "55", [&](bool success, const std::string&) {
+        answered = true;
+        ok = success;
+    });
+
+    CHECK(answered);
+    CHECK_FALSE(ok);
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "cut_dist") == 40);
+    CHECK_FALSE(mgr.has_unsaved_changes());
+}
+
+// Discard changes
+
+TEST_CASE("AfcConfigManager discard reverts to original content", "[afc_config]") {
+    AfcConfigManager mgr(nullptr);
+
+    // Load content
+    mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
+
+    // Verify original values
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "afc_bowden_length") == 450);
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "cut_dist") == 40);
+
+    // Modify values
+    mgr.parser().set("AFC_hub Turtle_1", "afc_bowden_length", "600");
+    mgr.parser().set("AFC_hub Turtle_1", "cut_dist", "50");
+
+    // Verify modifications took effect
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "afc_bowden_length") == 600);
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "cut_dist") == 50);
+
+    // Discard changes
+    mgr.discard_changes();
+
+    // Verify original values are restored
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "afc_bowden_length") == 450);
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "cut_dist") == 40);
+    CHECK_FALSE(mgr.has_unsaved_changes());
+}
+
+// AFC TD-1 scanner readings (td1_color / td1_td / td1_scan_time on a lane object)
+// land in the slot's generic scan fields (#1151).
+
+using json = nlohmann::json;
+
+namespace {
+
+class Td1Helper : public AmsBackendAfc {
+  public:
+    Td1Helper() : AmsBackendAfc(nullptr, nullptr) {
+        std::vector<std::string> names{"lane1", "lane2"};
+        AfcTestAccess::initialize_slots(*this, names);
+    }
+    void feed_lane(const json& data) {
+        json params;
+        params["AFC_stepper lane1"] = data;
+        json notification;
+        notification["params"] = json::array({params, 0.0});
+        handle_status_update(notification);
+    }
+};
+
+} // namespace
+
+TEST_CASE("TD-1 lane scan populates the generic slot scan fields", "[ams][afc][td1]") {
+    Td1Helper afc;
+    afc.feed_lane({{"material", "PLA"},
+                   {"color", "#112233"},
+                   {"td1_color", "FF8800"},
+                   {"td1_td", 1.7},
+                   {"td1_scan_time", "2026-10-08T09:30:00"}});
+
+    const SlotInfo slot = afc.get_slot_info(0);
+    REQUIRE(slot.has_scan());
+    CHECK(*slot.scanned_color_rgb == 0xFF8800);
+    CHECK(slot.scanned_td == Catch::Approx(1.7f));
+    CHECK(slot.scanned_time == "2026-10-08T09:30:00");
+    // The scan is a hint: the lane's own colour is untouched.
+    CHECK(slot.color_rgb == 0x112233);
+}
+
+TEST_CASE("TD-1 absent, empty and malformed readings", "[ams][afc][td1]") {
+    Td1Helper afc;
+    struct Row {
+        const char* lane;
+        bool scanned;
+    };
+    // In order on one lane: deltas over what it already holds.
+    const Row rows[] = {
+        {R"({"material":"PLA"})", false},
+        {R"({"td1_color":"","td1_td":"","td1_scan_time":""})", false},
+        {R"({"td1_color":"00FF00"})", true},
+        {R"({"td1_color":"not-a-colour"})", true}, // changes nothing
+        {R"({"td1_color":""})", false},            // clears the scan
+    };
+    for (const Row& row : rows) {
+        INFO(row.lane);
+        afc.feed_lane(nlohmann::json::parse(row.lane));
+        const SlotInfo slot = afc.get_slot_info(0);
+        REQUIRE(slot.has_scan() == row.scanned);
+        if (row.scanned) {
+            CHECK(*slot.scanned_color_rgb == 0x00FF00);
+        } else {
+            CHECK(slot.scanned_td < 0.0f);
         }
     }
 }

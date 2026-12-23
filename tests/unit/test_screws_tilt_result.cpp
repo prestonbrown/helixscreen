@@ -1,15 +1,34 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2026 356C LLC
 
+#include "ui_panel_screws_tilt.h"
+
+#include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
+#include "calibration_history_store.h"
 #include "calibration_types.h"
+#include "core/update_queue.h"
+#include "display_awake_hold.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
+#include "screw_tilt_surface.h"
 #include "screws_tilt_dialect.h"
 #include "screws_tilt_parser.h"
+#include "screws_tilt_share_text.h"
+#include "theme_manager.h"
 
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
+
+using helix::build_screws_tilt_share_text;
+using helix::fit_screw_tilt_surface;
+using helix::format_screw_share_adjustment;
+using helix::ScrewTiltSurface;
 
 namespace {
 
@@ -212,4 +231,236 @@ TEST_CASE("config_screw_count counts the screwN entries of a settings section",
     CHECK(helix::screws_tilt::config_screw_count(settings) == 3);
     CHECK(helix::screws_tilt::config_screw_count(nlohmann::json::object()) == 0);
     CHECK(helix::screws_tilt::config_screw_count(nlohmann::json::array({1, 2})) == 0);
+}
+
+namespace {
+
+ScrewTiltResult screw(float x, float y, float z) {
+    ScrewTiltResult r;
+    r.x_pos = x;
+    r.y_pos = y;
+    r.z_height = z;
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("Three screws give the plane through them", "[calibration][screws_tilt]") {
+    const std::vector<ScrewTiltResult> screws = {
+        screw(0, 0, 0.0f),
+        screw(200, 0, 0.2f),
+        screw(100, 200, 0.4f),
+    };
+    const ScrewTiltSurface s = fit_screw_tilt_surface(screws, 0.0);
+    REQUIRE(s.valid);
+    CHECK(s.z_at(0, 0) == Catch::Approx(0.0).margin(1e-6));
+    CHECK(s.z_at(1, 0) == Catch::Approx(0.2).margin(1e-6));
+    CHECK(s.z_at(0.5, 1) == Catch::Approx(0.4).margin(1e-6));
+    CHECK(s.coef[3] == 0.0);
+}
+
+namespace {
+
+constexpr const char* kCheckGlyph = "\xF3\xB0\x84\xAC";       // F012C check
+constexpr const char* kRotateRightGlyph = "\xF3\xB0\x91\xA7"; // F0467 rotate-right
+
+std::vector<ScrewTiltResult> reference_and_clockwise() {
+    ScrewTiltResult ref;
+    ref.screw_name = "front_left";
+    ref.adjustment = "CW 00:00";
+    ref.is_reference = true;
+    ref.x_pos = 0.0f;
+    ref.y_pos = 0.0f;
+    ScrewTiltResult other;
+    other.screw_name = "rear_right";
+    other.adjustment = "CW 00:45";
+    other.x_pos = 200.0f;
+    other.y_pos = 200.0f;
+    return {ref, other};
+}
+
+/// Bed diagram children that are screw indicators, in creation order.
+std::vector<lv_obj_t*> indicators(lv_obj_t* root) {
+    std::vector<lv_obj_t*> out;
+    lv_obj_t* diagram = lv_obj_find_by_name(root, "bed_diagram_container");
+    if (!diagram)
+        return out;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(diagram); i++) {
+        lv_obj_t* child = lv_obj_get_child(diagram, static_cast<int32_t>(i));
+        if (lv_obj_find_by_name(child, "screw_glyph"))
+            out.push_back(child);
+    }
+    return out;
+}
+
+const char* glyph_of(lv_obj_t* indicator) {
+    return lv_label_get_text(lv_obj_find_by_name(indicator, "screw_glyph"));
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "screws tilt draws one indicator per screw",
+                 "[screws_tilt][indicator]") {
+    ScrewsTiltPanel panel;
+    panel.init_subjects();
+    lv_obj_t* root = panel.create(test_screen());
+    REQUIRE(root != nullptr);
+    panel.on_activate();
+
+    panel.on_screws_tilt_results(reference_and_clockwise());
+
+    const auto found = indicators(root);
+    REQUIRE(found.size() == 2);
+
+    // The reference screw is settled: a check on the success fill.
+    CHECK(std::strcmp(glyph_of(found[0]), kCheckGlyph) == 0);
+    CHECK(lv_color_to_u32(lv_obj_get_style_bg_color(found[0], LV_PART_MAIN)) ==
+          lv_color_to_u32(theme_manager_get_color("success")));
+
+    // Klipper's CW reads as the clockwise arrow, on a heavier ring as the worst screw.
+    CHECK(std::strcmp(glyph_of(found[1]), kRotateRightGlyph) == 0);
+    CHECK(lv_obj_get_style_border_width(found[1], LV_PART_MAIN) >
+          lv_obj_get_style_border_width(found[0], LV_PART_MAIN));
+
+    // Clearing the results takes the indicators down.
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+namespace {
+
+std::vector<ScrewTiltResult> two_screws() {
+    ScrewTiltResult ref;
+    ref.screw_name = "front_left";
+    ref.adjustment = "CW 00:00";
+    ref.is_reference = true;
+    ScrewTiltResult other;
+    other.screw_name = "front_right";
+    other.adjustment = "CW 00:45";
+    return {ref, other};
+}
+
+int screw_row_visible(size_t index) {
+    const std::string name = "screw_" + std::to_string(index) + "_visible";
+    return lv_subject_get_int(lv_xml_get_subject(nullptr, name.c_str()));
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results survive the screensaver",
+                 "[screws_tilt][suspend]") {
+    ScrewsTiltPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+
+    SECTION("results on screen before the suspend") {
+        panel.on_screws_tilt_results(two_screws());
+        REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+        REQUIRE(screw_row_visible(1) == 1);
+        panel.on_deactivate(DeactivateReason::Suspended);
+    }
+    SECTION("results landing behind the screensaver") {
+        panel.on_deactivate(DeactivateReason::Suspended);
+        panel.on_screws_tilt_results(two_screws());
+    }
+
+    panel.on_activate();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+    CHECK(screw_row_visible(0) == 1);
+    CHECK(screw_row_visible(1) == 1);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "leaving the screws results lets the screen sleep again",
+                 "[screws_tilt][calibration_holds]") {
+    ScrewsTiltPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+    panel.on_screws_tilt_results(two_screws());
+    REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+    REQUIRE(helix::display_awake_hold().is_held());
+
+    // A suspend is not leaving: the user is still turning screws.
+    panel.on_deactivate(DeactivateReason::Suspended);
+    CHECK(helix::display_awake_hold().is_held());
+    panel.on_activate();
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(helix::display_awake_hold().is_held());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results shown are recorded as a bed screws run",
+                 "[screws_tilt][history]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+
+    ScrewsTiltPanel panel;
+    panel.set_client(&client, &api);
+    panel.init_subjects();
+    panel.on_activate();
+    REQUIRE(history.entry("bed_screws") == nullptr);
+
+    panel.on_screws_tilt_results(two_screws());
+
+    REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+    CHECK(history.entry("bed_screws") != nullptr);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+    history.clear();
+}
+
+namespace {
+
+ScrewTiltResult make_screw(const char* name, float z, const char* adjustment,
+                           bool is_reference = false) {
+    ScrewTiltResult s;
+    s.screw_name = name;
+    s.z_height = z;
+    s.adjustment = adjustment;
+    s.is_reference = is_reference;
+    return s;
+}
+
+} // namespace
+
+TEST_CASE("build_screws_tilt_share_text writes one line per screw",
+          "[calibration][screws_tilt][share]") {
+    struct Row {
+        const char* name;
+        std::vector<ScrewTiltResult> results;
+        const char* body;
+    };
+    const Row rows[] = {
+        {"a bed",
+         {make_screw("front_left", 2.075f, "CW 00:20", true),
+          make_screw("front_right", 2.0755f, "  CW 00:05  "),
+          make_screw("rear_right", -0.125f, "CCW 01:30"), make_screw("rear_left", 0.0f, "   ")},
+         "Front Left: z=2.075 base\n"
+         "Front Right: z=2.076 CW 00:05\n"
+         "Rear Right: z=-0.125 CCW 01:30\n"
+         "Rear Left: z=0.000 --"},
+        {"no screws", {}, "(no results)"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(build_screws_tilt_share_text(row.results) ==
+              std::string("HelixScreen bed screw results\n") + row.body);
+    }
+
+    // The caller supplies the translated base label.
+    CHECK(format_screw_share_adjustment(make_screw("a", 2.0f, "", true), "Basis") == "Basis");
+
+    // A 6-screw bed fits the QR code: version 10, ECC-M, byte mode holds 271 bytes.
+    const std::vector<ScrewTiltResult> six(6, make_screw("rear_right", 2.125f, "CCW 01:30"));
+    CHECK(build_screws_tilt_share_text(six).size() < 271);
 }

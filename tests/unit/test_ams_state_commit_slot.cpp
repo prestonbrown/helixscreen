@@ -138,7 +138,7 @@ struct CommitFixture : LVGLTestFixture {
 
     /// Install a mock backend + the mock API into AmsState, seed slot 0 with
     /// spoolman_id, and return the mock API (mirrors the wiring shape of
-    /// test_consumption_sink_ams.cpp / test_spoolman_identity_cache.cpp).
+    /// test_consumption_sink.cpp / test_spoolman_identity_cache.cpp).
     MoonrakerAPIMock* setup(int spoolman_id) {
         return install(std::make_unique<AmsBackendMock>(4), spoolman_id);
     }

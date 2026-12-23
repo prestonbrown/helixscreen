@@ -205,7 +205,7 @@ TEST_CASE("TemperatureController with no chamber heater refuses the target or us
 namespace {
 // The last temperature gcode the controller emitted (e.g. "SET_HEATER_TEMPERATURE
 // HEATER=extruder TARGET=250"). Empty if nothing was sent. Returned exactly as
-// it reached the wire — the send layer decorates nothing (test_gcode_verbatim.cpp).
+// it reached the wire — the send layer decorates nothing (test_gcode_file_modifier.cpp).
 std::string last_temp_gcode(const MoonrakerClientMock& client) {
     const auto& hist = client.gcode_script_history();
     if (hist.empty()) {

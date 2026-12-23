@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_pluck_engine.cpp
- * @brief Belt tone from one pluck: F and 2F scored together, read to a fraction of a Hz
- *
- * The fixtures (tests/fixtures/belt_plucks/) pin the frequency a real pluck reads.
- * They are ring-down clips with no quiet recording, so they cannot judge the
- * strength rule against a real noise floor: synthetic signals check that rule,
- * and only as a veto.
- */
-
-#include "../../include/belt_tension_types.h"
-#include "../../include/pluck_engine.h"
+#include "belt_tension_types.h"
 #include "belt_test_signals.h"
+#include "pluck_aggregator.h"
+#include "pluck_engine.h"
 
 #include <cmath>
 #include <fstream>
+#include <initializer_list>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::calibration;
+
+// Belt tone from one pluck: F and 2F scored together, read to a fraction of a Hz
+//
+// The fixtures (tests/fixtures/belt_plucks/) pin the frequency a real pluck reads.
+// They are ring-down clips with no quiet recording, so they cannot judge the
+// strength rule against a real noise floor: synthetic signals check that rule,
+// and only as a veto.
 
 namespace {
 
@@ -275,4 +275,78 @@ TEST_CASE("read_pluck reads past a toolhead line the taps learned",
     CHECK(r.clear);
     // The toolhead line's skirt pulls the peak a few tenths toward it.
     CHECK(r.frequency_hz == Catch::Approx(82.0f).margin(0.5f));
+}
+
+namespace {
+
+PluckAggregator series(std::initializer_list<float> plucks, float other_hz = 0.0f) {
+    PluckAggregator agg;
+    agg.set_other_belt(other_hz);
+    for (const float f : plucks) {
+        agg.add(f);
+    }
+    return agg;
+}
+
+} // namespace
+
+TEST_CASE("PluckAggregator turns a series of plucks into a verdict",
+          "[belt_tension][pluck_aggregate]") {
+    using V = SeriesVerdict;
+    using D = SeriesDrop;
+    struct Row {
+        const char* name;
+        std::initializer_list<float> plucks;
+        V verdict;
+        size_t used; ///< 0: no group formed, not checked
+        float hz;    ///< 0: no reading
+        std::initializer_list<std::pair<int, D>> drops;
+    };
+    const Row rows[] = {
+        {"nothing plucked", {}, V::AGAIN, 0, 0.0f, {}},
+        {"two are not enough", {79.0f, 79.2f}, V::AGAIN, 0, 0.0f, {}},
+        {"three agree", {79.0f, 79.2f, 79.4f}, V::GOOD, 3, 79.2f, {}},
+        // A double knock reads as a clear 86.4 Hz among a belt's plucks at 79.
+        {"far reading", {79.1f, 79.0f, 86.4f, 79.2f, 79.1f}, V::GOOD, 4, 79.1f, {{2, D::APART}}},
+        // 1.5 Hz off: within kSpanShare of the group, beyond kSpreadHz of its median.
+        {"one stray", {80.0f, 80.1f, 81.5f, 80.2f, 80.0f}, V::GOOD, 0, 80.075f, {{2, D::STRAY}}},
+        {"two strays", {80.0f, 80.1f, 81.5f, 80.2f, 78.6f}, V::SPREAD, 0, 0.0f, {}},
+        {"no majority group", {70.0f, 75.0f, 80.0f, 85.0f}, V::SPANS, 0, 0.0f, {}},
+        // A belt just tensioned settles: the earliest plucks count least.
+        {"latest that agree",
+         {80.0f, 80.1f, 80.2f, 80.3f, 80.4f, 80.5f, 80.6f},
+         V::GOOD,
+         PluckAggregator::kUseLast,
+         80.4f,
+         {{0, D::EARLIER}, {1, D::EARLIER}, {2, D::NONE}}},
+        {"settled after a low start",
+         {78.0f, 78.5f, 80.0f, 80.1f, 80.2f, 80.1f, 80.0f},
+         V::GOOD,
+         0,
+         80.08f,
+         {{0, D::EARLIER}}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto r = series(row.plucks).reading();
+        REQUIRE(r.verdict == row.verdict);
+        if (row.used) {
+            CHECK(r.used == row.used);
+        }
+        CHECK(r.frequency_hz == Catch::Approx(row.hz).margin(0.01f));
+        for (const auto& [index, drop] : row.drops) {
+            CHECK(r.drops[index] == drop);
+        }
+    }
+}
+
+TEST_CASE("PluckAggregator refuses the other belt ringing along",
+          "[belt_tension][pluck_aggregate]") {
+    const auto with = series({79.0f, 79.2f, 81.4f}, 81.5f).reading();
+    CHECK(with.drops[2] == SeriesDrop::OTHER_BELT);
+    CHECK(with.verdict == SeriesVerdict::AGAIN);
+    // Near the other belt but among this belt's own plucks: this belt.
+    const auto among = series({81.2f, 81.4f, 81.3f}, 81.5f).reading();
+    CHECK(among.verdict == SeriesVerdict::GOOD);
+    CHECK(among.used == 3);
 }

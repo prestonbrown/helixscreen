@@ -1,31 +1,43 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-// The modals that show a QR code: the payload read off the lv_qrcode widget itself, so the
-// cases hold however the frame around the code is built.
+// Copyright (C) 2025-2026 356C LLC
 
 #include "ui_crash_report_modal.h"
 #include "ui_info_qr_modal.h"
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
+#include "ui_overlay_qr_scanner.h"
 #include "ui_screws_tilt_share_modal.h"
 #include "ui_wifi_setup_hint.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "calibration_types.h"
+#include "core/static_panel_registry.h"
+#include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/widgets/qrcode/lv_qrcode_private.h"
+#include "qr_decoder.h"
 #include "screws_tilt_share_text.h"
+#include "snapshot_qr_scanner.h"
+#include "spoolman_types.h"
 #include "system/crash_reporter.h"
 
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
-namespace {
-
 namespace fs = std::filesystem;
+using helix::QrDecoder;
+using namespace helix;
+using helix::ui::get_qr_scanner_overlay;
+
+// The modals that show a QR code: the payload read off the lv_qrcode widget itself, so the
+// cases hold however the frame around the code is built.
+
+namespace {
 
 void collect_qrcodes(lv_obj_t* obj, std::vector<lv_obj_t*>& out) {
     if (lv_obj_check_type(obj, &lv_qrcode_class)) {
@@ -173,4 +185,106 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A backdrop tap or ESC leaves the WiFi setup
     CHECK_FALSE(settings_picked);
     Modal::hide(dialog);
     process_lvgl(400);
+}
+
+TEST_CASE("parse_spoolman_id reads every Spoolman form and rejects the rest", "[qr_decoder]") {
+    struct Row {
+        const char* text;
+        int id;
+    };
+    const Row rows[] = {
+        {"web+spoolman:s-42", 42},
+        {"SM:SPOOL=123", 123},
+        // A barcode scanner using Caps Lock, not Shift, sends '=' for '+' and ';' for ':'.
+        {"web=spoolman;s-97", 97},
+        {"https://spoolman.local/view/spool/7", 7},
+        {"https://host/spool/99/", 99},
+        {"https://spoolman.local:7912/spool/show/42/", 42},
+        {"http://10.0.0.5/spool/show/123", 123},
+        {"web+spoolman:s-0", 0},
+        {"Hello World", -1},
+        {"", -1},
+        {"web+spoolman:s-99999999999999999", -1},
+        {"SM:SPOOL=99999999999999999", -1},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.text);
+        CHECK(QrDecoder::parse_spoolman_id(row.text) == row.id);
+    }
+}
+
+// QrDecoder lifecycle tests
+
+TEST_CASE("QrDecoder: decode with null data returns failure", "[qr_decoder]") {
+    QrDecoder decoder;
+    auto result = decoder.decode(nullptr, 100, 100);
+    REQUIRE_FALSE(result.success);
+}
+
+// Tagged [slow] because it spawns a real poll thread against a non-routable IP.
+// Excluded from parallel test shards (make test-run uses ~[slow]).
+// Run separately: ./build/bin/helix-tests "[slow]"
+TEST_CASE("SnapshotQrScanner destructor stops cleanly", "[qr][slow]") {
+    auto scanner = std::make_unique<SnapshotQrScanner>();
+    // A closed localhost port refuses at once on every host; a non-routable address
+    // can be black-holed and stall the join for the whole HTTP timeout.
+    scanner->start("http://127.0.0.1:1/snapshot", [](lv_draw_buf_t*) {}, [](int) {}, nullptr);
+    REQUIRE(scanner->is_running());
+    scanner.reset(); // destructor should join the poll thread promptly
+}
+
+TEST_CASE("QrDecoder spoolman ID parsing", "[qr]") {
+    const std::pair<const char*, int> rows[] = {
+        {"web+spoolman:s-42", 42},
+        {"WEB+SPOOLMAN:S-3", 3},
+        {"Web+Spoolman:S-12", 12},
+        {"WEB=SPOOLMAN;S-5", 5}, // Caps-Lock-only scanner: '+' arrives as '=', ':' as ';'
+        {"SM:SPOOL=123", 123},
+        {"http://spoolman.local/spool/5", 5},
+        {"https://example.com/api/v1/spool/99/info", 99},
+        {"random text", -1},
+        {"", -1},
+        {"web+spoolman:s-", -1},
+        {"SM:SPOOL=abc", -1},
+    };
+    for (const auto& [text, id] : rows) {
+        CAPTURE(text);
+        CHECK(QrDecoder::parse_spoolman_id(text) == id);
+    }
+}
+
+// QrScannerOverlay behind the screensaver: the camera stops, the caller's
+// result and cancel callbacks survive for the scan after the wake.
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a screensaver suspend keeps the scanner's caller callbacks",
+                 "[qr_scanner][suspend]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    auto& nav = NavigationManager::instance();
+    nav.set_panels(panels.data());
+    auto& queue = helix::ui::UpdateQueue::instance();
+
+    int cancels = 0;
+    get_qr_scanner_overlay().show(
+        lv_screen_active(), 0, [](const SpoolInfo&) {}, [&cancels]() { ++cancels; });
+    queue.drain();
+    nav.suspend_active();
+    queue.drain();
+    nav.resume_active();
+    queue.drain();
+
+    lv_event_cb_t close = lv_xml_get_event_cb(nullptr, "on_qr_scanner_close");
+    REQUIRE(close != nullptr);
+    close(nullptr);
+    queue.drain();
+    CHECK(cancels == 1);
+
+    // Closing the scanner dropped them, so a stray close reaches no caller.
+    close(nullptr);
+    queue.drain();
+    CHECK(cancels == 1);
+    StaticPanelRegistry::instance().destroy_all();
+    queue.drain();
 }

@@ -1,6 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "config.h"
+#include "display_backend.h"
 #include "lvgl_test_fixture.h"
 #include "test_helpers/scoped_board.h"
 #include "touch_calibration.h"
@@ -14,10 +16,9 @@
 
 using Catch::Approx;
 using namespace helix;
+using Triple = std::array<Point, 3>;
 
 namespace {
-
-using Triple = std::array<Point, 3>;
 
 /// Solves `screen` from `touch`, or fails the case.
 TouchCalibration solved(const Triple& screen, const Triple& touch) {
@@ -31,6 +32,56 @@ TouchCalibration solved(const Triple& screen, const Triple& touch) {
 float cross_coupling(const TouchCalibration& cal) {
     return (std::abs(cal.b) + std::abs(cal.d)) /
            std::max(std::abs(cal.a) + std::abs(cal.e), 0.001f);
+}
+
+const helix::TouchCalibration kShippedFits[] = {
+    // AD5X
+    {true, 1.171731f, -0.043628f, -66.965828f, -0.006188f, 1.478954f, -118.906227f, false},
+    // AD5M
+    {true, 1.174004f, 0.009220f, -79.064400f, -0.000000f, -1.455497f, 570.492126f, false},
+};
+
+void check_fit_equals(const helix::TouchCalibration& cal, const helix::TouchCalibration& expected) {
+    CHECK(cal.valid);
+    CHECK(cal.a == Catch::Approx(expected.a));
+    CHECK(cal.b == Catch::Approx(expected.b));
+    CHECK(cal.c == Catch::Approx(expected.c));
+    CHECK(cal.d == Catch::Approx(expected.d).margin(1e-6));
+    CHECK(cal.e == Catch::Approx(expected.e));
+    CHECK(cal.f == Catch::Approx(expected.f));
+}
+
+/// Put the display's rotation back at end of scope. LVGLTestFixture shares one
+/// display across the whole binary, so a rotation left behind changes what
+/// every later test measures.
+class ScopedRotation {
+  public:
+    explicit ScopedRotation(lv_display_rotation_t rot)
+        : disp_(lv_display_get_default()), prev_(lv_display_get_rotation(disp_)) {
+        lv_display_set_rotation(disp_, rot);
+    }
+    ~ScopedRotation() {
+        lv_display_set_rotation(disp_, prev_);
+    }
+
+    ScopedRotation(const ScopedRotation&) = delete;
+    ScopedRotation& operator=(const ScopedRotation&) = delete;
+
+  private:
+    lv_display_t* disp_;
+    lv_display_rotation_t prev_;
+};
+
+/// The shape of a record written before the rotation key existed: a valid affine
+/// and no basis to place it in.
+void write_unstamped_affine(Config& cfg) {
+    cfg.set<bool>("/input/calibration/valid", true);
+    cfg.set<double>("/input/calibration/a", 1.7);
+    cfg.set<double>("/input/calibration/b", 0.0);
+    cfg.set<double>("/input/calibration/c", -3.0);
+    cfg.set<double>("/input/calibration/d", 0.0);
+    cfg.set<double>("/input/calibration/e", 1.6);
+    cfg.set<double>("/input/calibration/f", -2.0);
 }
 
 } // namespace
@@ -491,27 +542,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 // that panel, the coefficients ride along so touch works before the user has
 // calibrated anything.
 
-namespace {
-
-const helix::TouchCalibration kShippedFits[] = {
-    // AD5X
-    {true, 1.171731f, -0.043628f, -66.965828f, -0.006188f, 1.478954f, -118.906227f, false},
-    // AD5M
-    {true, 1.174004f, 0.009220f, -79.064400f, -0.000000f, -1.455497f, 570.492126f, false},
-};
-
-void check_fit_equals(const helix::TouchCalibration& cal, const helix::TouchCalibration& expected) {
-    CHECK(cal.valid);
-    CHECK(cal.a == Catch::Approx(expected.a));
-    CHECK(cal.b == Catch::Approx(expected.b));
-    CHECK(cal.c == Catch::Approx(expected.c));
-    CHECK(cal.d == Catch::Approx(expected.d).margin(1e-6));
-    CHECK(cal.e == Catch::Approx(expected.e));
-    CHECK(cal.f == Catch::Approx(expected.f));
-}
-
-} // namespace
-
 // Only the AD5X and AD5M have a measured panel. The Creator 5's digitizer already spans
 // its panel, so the AD5X fit would throw its taps off-screen; every other board runs the
 // calibration wizard on first use.
@@ -539,4 +569,62 @@ TEST_CASE("shipped touch fits: the AD5X and AD5M only, and the platform default 
             check_fit_equals(platform, kShippedFits[row.fit]);
         }
     }
+}
+
+// The evdev range fit must not run on a rotated display
+//
+// The 3-point solve maps raw -> LOGICAL screen (the wizard's targets are
+// logical, post-rotation), but the solved range executes at the evdev stage
+// whose output LVGL rotates again — on a rotated panel the rotation folds
+// into the stored (min,max,swap) and every later tap lands through a double
+// transform, with the evdev clamp flattening the logical-shaped output
+// against the physical extents (prestonbrown/helixscreen#1394). Rotated
+// panels keep the affine-only shape, the pre-range-stage path, which composes
+// correctly with lv_display_rotate_point().
+
+// Provenance: what an ABSENT rotation key means
+//
+// The placement above is only as good as the rotation handed to it. A record
+// written before the key existed carries none, and the value chosen for it
+// decides which basis the matrix lands in.
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a calibration without a rotation stamp survives only an unrotated display",
+                 "[touch-calibration][rotation][provenance][1394]") {
+    struct Row {
+        const char* name;
+        int stamp; // -1: no rotation key
+        lv_display_rotation_t display;
+        bool kept;
+        int capture_rotation;
+    };
+    const Row row = GENERATE(values<Row>({
+        // No stamp means the matrix was fed panel-space points, which is exact
+        // with nothing rotating underneath it.
+        {"unstamped, unrotated", -1, LV_DISPLAY_ROTATION_0, true, 0},
+        // Solved against a rotation nothing recorded: every tap would land a
+        // quarter turn out on a screen the user cannot then navigate.
+        {"unstamped, rotated", -1, LV_DISPLAY_ROTATION_270, false, 0},
+        {"stamped, rotated", 90, LV_DISPLAY_ROTATION_270, true, 90},
+    }));
+    INFO(row.name);
+    Config* cfg = Config::get_instance();
+    write_unstamped_affine(*cfg);
+    REQUIRE_FALSE(cfg->exists("/input/calibration/rotation"));
+    if (row.stamp >= 0) {
+        cfg->set<int>("/input/calibration/rotation", row.stamp);
+    }
+    ScopedRotation rotation(row.display);
+
+    const TouchCalibration loaded = load_touch_calibration();
+
+    CHECK(loaded.valid == row.kept);
+    // The drop is persisted: the wizard step and the Settings row read this key
+    // to decide "already calibrated".
+    CHECK(cfg->get<bool>("/input/calibration/valid", !row.kept) == row.kept);
+    if (row.kept) {
+        CHECK(loaded.a == Catch::Approx(1.7f));
+        CHECK(loaded.capture_rotation == row.capture_rotation);
+    }
+    cfg->set<bool>("/input/calibration/valid", false);
 }

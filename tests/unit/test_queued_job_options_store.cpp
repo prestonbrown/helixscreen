@@ -1,29 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_queued_job_options_store.cpp
- * @brief Wiring of the queue option store and automatic_transition through
- * the mock Moonraker: the database round trip on refresh, and add_job
- * returning the queued_jobs list.
- *
- * Run with: ./build/bin/helix-tests "[job_queue][options_store]"
- *
- * Pure rules live in test_queued_job_options.cpp; this file proves the store
- * is actually consulted on every queue refresh and written back only through
- * the Moonraker database, and that a connect-time fetch exposes Moonraker's
- * job_queue.automatic_transition on JobQueueState.
- *
- * JobQueueState subjects are deliberately never initialized:
- * a local instance registering into
- * helix-xml's process-global scope would dangle after the test.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "job_queue_state.h"
+#include "json_fwd.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -32,9 +15,23 @@
 #include <memory>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::ui;
+
+// Wiring of the queue option store and automatic_transition through
+// the mock Moonraker: the database round trip on refresh, and add_job
+// returning the queued_jobs list.
+//
+// The store cases below prove the store
+// is actually consulted on every queue refresh and written back only through
+// the Moonraker database, and that a connect-time fetch exposes Moonraker's
+// job_queue.automatic_transition on JobQueueState.
+//
+// JobQueueState subjects are deliberately never initialized:
+// a local instance registering into
+// helix-xml's process-global scope would dangle after the test.
 
 namespace {
 
@@ -196,4 +193,70 @@ TEST_CASE_METHOD(QueueOptionsStoreFixture, "save_queued_job_options writes its o
         [&direct](const json& value) { direct = decode_queued_job_entry(value); },
         [](const MoonrakerError&) {});
     CHECK(direct.filename == "wedge.gcode");
+}
+
+// Pure encode/decode/prune rules for the per-job queue option store,
+// plus the automatic_transition parse off Moonraker's server.config.
+//
+// No fixture: everything here is a free function over json. The wiring that
+// pushes these values through the Moonraker database and the queue refresh
+// is covered separately by the store cases.
+
+TEST_CASE("queued job entry decode treats malformed shapes as defaults", "[job_queue][options]") {
+    struct Row {
+        json in;
+        std::string filename; ///< a wrong member type reads the whole entry as default
+    };
+    const Row rows[] = {
+        {json::array({"x"}), ""},
+        {json("garbage"), ""},
+        {json(nullptr), ""},
+        {json::object(), ""},
+        {json{{"filename", 7}, {"options", json::object()}}, ""},
+        {json{{"filename", "b.gcode"}, {"options", 7}}, ""},
+        {json{{"filename", "c.gcode"}, {"options", {{"y", "yes"}}}}, ""},
+        {json{{"filename", "a.gcode"}}, "a.gcode"}, // a missing options member is valid
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.in.dump());
+        const auto decoded = helix::queue::decode_queued_job_entry(row.in);
+        CHECK(decoded.filename == row.filename);
+        CHECK(decoded.options.empty());
+    }
+}
+
+namespace {
+
+helix::JobQueueEntry entry(const char* job_id, const char* filename) {
+    return {job_id, filename, 0.0, 0.0};
+}
+
+} // namespace
+
+TEST_CASE("find_new_job_id recovers the id added between two queue snapshots",
+          "[job_queue][options]") {
+    struct Row {
+        const char* name;
+        std::vector<std::string> before;
+        std::vector<helix::JobQueueEntry> after;
+        std::string found; ///< "" = none
+    };
+    const std::vector<std::string> before = {"0001", "0002"};
+    const auto a = entry("0001", "a.gcode");
+    const auto b = entry("0002", "b.gcode");
+    const auto x = entry("0003", "x.gcode");
+    const Row rows[] = {
+        {"one new id", before, {a, b, x}, "0003"},
+        {"unchanged queue", before, {a, b}, ""},
+        {"empty before, one entry", {}, {entry("0007", "only.gcode")}, "0007"},
+        // Another client queued concurrently: saved options must not attach to the wrong job.
+        {"two new ids: refuse to guess", before, {a, b, x, entry("0004", "y.gcode")}, ""},
+        {"one removed while ours was added", before, {b, x}, "0003"},
+        {"duplicate filename", before, {a, b, entry("0009", "b.gcode")}, "0009"},
+        {"empty everything", {}, {}, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(helix::queue::find_new_job_id(row.before, row.after).value_or("") == row.found);
+    }
 }

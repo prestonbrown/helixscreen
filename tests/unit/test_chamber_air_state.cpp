@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_chamber_air_state.cpp
- * @brief Live chamber air readings: what each status frame changes, what a frame
- *        that says nothing keeps, and when the accessory's presence edges fire.
- */
+#include "ui_chamber_air_notices.h"
 
 #include "../helix_test_fixture.h"
+#include "../test_helpers/scoped_runtime_config.h"
 #include "chamber_air_modes.h"
 #include "chamber_air_settings.h"
 #include "chamber_air_state.h"
 #include "config.h"
 #include "printer_discovery.h"
+#include "runtime_config.h"
 
 #include <utility>
 #include <vector>
@@ -151,4 +149,24 @@ TEST_CASE_METHOD(SettingsFixture,
     CHECK(loaded.exhaust_pct == 70);
     CHECK(loaded.recirculate_pct == 40);
     state.deinit_subjects();
+}
+
+using helix::ui::ChamberAirNotice;
+using helix::ui::decide_chamber_air_notice;
+
+TEST_CASE("chamber air notices: which notice a presence reading calls for",
+          "[chamber_air][notices]") {
+    // present, at_startup, first_fit_shown, print_active
+    CHECK(decide_chamber_air_notice(true, false, false, false) == ChamberAirNotice::FirstFit);
+    // Booting with the accessory already fitted still says so, once.
+    CHECK(decide_chamber_air_notice(true, true, false, false) == ChamberAirNotice::FirstFit);
+    CHECK(decide_chamber_air_notice(true, true, true, false) == ChamberAirNotice::None);
+    CHECK(decide_chamber_air_notice(true, false, true, false) == ChamberAirNotice::None);
+    // A first fit during a print waits for the print to end.
+    CHECK(decide_chamber_air_notice(true, false, false, true) == ChamberAirNotice::None);
+    // Removal is warned every time, mid-print included, but connecting without it is not
+    // a removal.
+    CHECK(decide_chamber_air_notice(false, false, true, false) == ChamberAirNotice::Removed);
+    CHECK(decide_chamber_air_notice(false, false, false, true) == ChamberAirNotice::Removed);
+    CHECK(decide_chamber_air_notice(false, true, false, false) == ChamberAirNotice::None);
 }

@@ -24,7 +24,7 @@ Code map:
 | `src/mock/moonraker_client_mock_plr.cpp` | The mock plugin's endpoints (`HELIX_MOCK_PLR*`, `MOCK_ENVIRONMENT_VARIABLES.md`). |
 
 Tests: `tests/unit/test_plr_backend.cpp`, `test_plr_state.cpp`,
-`test_plr_prompt.cpp`, and for GENERIC
+`test_plr_state.cpp`, and for GENERIC
 `test_plr_wizard.cpp`, `test_plr_wizard_overlay.cpp` and the
 plugin cases in `test_plr_offer_preparing.cpp` (tag `[plr]`).
 

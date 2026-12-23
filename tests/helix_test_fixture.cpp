@@ -163,7 +163,7 @@ namespace fs = std::filesystem;
 // `make test-run` DELETED and rewrote the developer's real
 // $HOME/.helixscreen/settings.json.backup and helixscreen.env.backup on every
 // run. Mechanism: test_external_spool.cpp and
-// test_filament_consumption_tracker.cpp remove the fallback backups to stop
+// test_consumption_sink.cpp remove the fallback backups to stop
 // Config::init() restoring stale data over their temp config, then init() —
 // which unconditionally writes a rolling backup — recreates them from test
 // defaults. The rolling-backup tiers (/var/lib/helixscreen, $HOME/.helixscreen)
@@ -473,7 +473,7 @@ void HelixTestFixture::reset_printer_state() {
     // actually trips is usually in some third test that looks unrelated. A test
     // author cannot be expected to know which of thirteen components they just
     // dirtied, so the fixture that every test already inherits does it for them.
-    // (test_exclude_object_long_press_gate.cpp had grown a hand-rolled version of
+    // (test_exclude_object_interaction.cpp had grown a hand-rolled version of
     // exactly this in its harness destructor; that is the pattern this replaces.)
     //
     // Deliberately clear_data() and not PrinterStateTestAccess::reset(): reset()
@@ -699,7 +699,7 @@ void HelixTestFixture::reset_all(bool case_start) {
 
     // Global RuntimeConfig's --real-*/--no-ams/--disconnected opt-out flags back
     // to their off-by-default state. Every test that exercises RuntimeConfig
-    // today constructs its own local `RuntimeConfig config;` (test_runtime_config.cpp,
+    // today constructs its own local `RuntimeConfig config;` (test_app_session.cpp,
     // test_subject_initializer.cpp) rather than touching this global, so nothing
     // currently relies on these persisting across tests — but the global is what
     // MoonrakerClientMock::connect() reads to gate its --real-ams "mmu" status seed
@@ -833,7 +833,7 @@ void HelixTestFixture::reset_all(bool case_start) {
     //
     // The name is re-pointed at the manager's own subject rather than looked up:
     // a fixture that publishes its own subject under this global name and
-    // withdraws it on teardown (test_label_scroll_motion.cpp does) leaves the
+    // withdraws it on teardown (test_label_text_layout.cpp does) leaves the
     // name unregistered, and init_subjects() is a no-op for a manager that is
     // already up, so nothing else would ever publish it again. Every later
     // animations_pref_subject() then reads null.
@@ -872,7 +872,7 @@ void HelixTestFixture::reset_all(bool case_start) {
     // from a test that ran twenty test cases earlier.
     //
     // Teardown happens both inside test bodies (test_audio_settings_manager.cpp,
-    // test_safety_settings_manager.cpp) and inside derived fixtures'
+    // test_settings_managers.cpp) and inside derived fixtures'
     // destructors (AbortManagerTestFixture in test_abort_manager.cpp). The base
     // destructor runs after the derived one, so restoring here covers both.
     //

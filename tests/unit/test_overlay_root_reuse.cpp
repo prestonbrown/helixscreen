@@ -1,25 +1,11 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_overlay_root_reuse.cpp
- * @brief Overlay singletons own one widget tree, whichever caller opens them
- *
- * Run with: ./build/bin/helix-tests "[overlay-root-reuse]"
- *
- * The fan and LED control overlays, and every panel opened through
- * OverlayBase::show, hold ONE set of widget pointers. Several
- * callers (home widgets, the Controls panel, print status, printer manager)
- * open the same singleton, so a caller opening for the first time must get the
- * tree that already exists: a second create() repoints the singleton at the
- * new tree and leaves the first one pushed with nothing updating it.
- */
 
 #include "ui_color_picker_page.h"
 #include "ui_fan_control_overlay.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_motion.h"
 #include "ui_utils.h"
+#include "ui_widget_ref.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/kept_overlay_trees.h"
@@ -27,12 +13,24 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "led/ui_led_control_overlay.h"
+#include "overlay_base.h"
 #include "printer_fan_state.h"
 #include "printer_state.h"
 
 #include <array>
 
 #include "../catch_amalgamated.hpp"
+
+using helix::PanelId;
+
+// Overlay singletons own one widget tree, whichever caller opens them
+//
+// The fan and LED control overlays, and every panel opened through
+// OverlayBase::show, hold ONE set of widget pointers. Several
+// callers (home widgets, the Controls panel, print status, printer manager)
+// open the same singleton, so a caller opening for the first time must get the
+// tree that already exists: a second create() repoints the singleton at the
+// new tree and leaves the first one pushed with nothing updating it.
 
 class FanControlOverlayTestAccess {
   public:
@@ -197,4 +195,150 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a kept fan overlay shows a fan found while 
         lv_timer_handler();
     }
     CHECK(FanControlOverlayTestAccess::dial_count(overlay) == dials + 1);
+}
+
+// An overlay reopens after a hot-reload rebuild, and work queued across the
+//        rebuild reaches the rebuilt root (prestonbrown/helixscreen#1729, #1983).
+//
+// rebuild_active_views() rebuilds closed overlays too and frees every old root.
+// Navigation takes nullptr or a live widget, so an owner holds a handle.
+
+namespace {
+
+class CachedOverlay : public OverlayBase {
+  public:
+    void init_subjects() override {
+        subjects_initialized_ = true;
+    }
+
+    lv_obj_t* create(lv_obj_t* parent) override {
+        parent_screen_ = parent;
+        overlay_root_ = lv_obj_create(parent);
+        lv_obj_set_hidden(overlay_root_, true);
+        return overlay_root_;
+    }
+
+    const char* get_name() const override {
+        return "CachedOverlay";
+    }
+    // A closed overlay that keeps its tree is the one these rebuilds reach.
+    bool destroy_on_close() const override {
+        return false;
+    }
+};
+
+class StaleCacheFixture : public LVGLUITestFixture {
+  protected:
+    lv_obj_t* base_ = nullptr;
+
+    StaleCacheFixture() {
+        base_ = lv_obj_create(test_screen());
+        lv_obj_t* panels[kUiPanelCount] = {nullptr};
+        panels[static_cast<int>(PanelId::Home)] = base_;
+        NavigationManager::instance().set_panels(panels);
+    }
+
+    ~StaleCacheFixture() override {
+        lv_obj_delete(base_);
+    }
+
+    static void settle() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            lv_timer_handler();
+        }
+    }
+
+    /// Close the overlay, then rebuild everything as a hot reload does. The handle
+    /// to the old root reads null; the owner's reads the rebuilt one.
+    void close_and_rebuild(OverlayBase& overlay) {
+        auto& nav = NavigationManager::instance();
+        helix::ui::WeakWidget old_root(overlay.get_root());
+        REQUIRE(nav.is_panel_on_top(old_root));
+        nav.go_back();
+        settle();
+        REQUIRE_FALSE(nav.is_panel_in_stack(old_root));
+
+        nav.rebuild_active_views();
+        settle();
+        REQUIRE(old_root.get() == nullptr);
+        REQUIRE(overlay.get_root() != nullptr);
+    }
+};
+
+} // namespace
+
+// A rebuild lands between each queued operation and its drain.
+TEST_CASE_METHOD(StaleCacheFixture, "Operations queued before a rebuild reach the rebuilt root",
+                 "[1729][navigation][overlay][hot_reload]") {
+    auto& nav = NavigationManager::instance();
+    CachedOverlay overlay;
+    overlay.init_subjects();
+    lv_obj_t* old_root = overlay.create(test_screen());
+    nav.register_overlay_instance(old_root, &overlay);
+
+    SECTION("a push opens it") {
+        nav.push_overlay(old_root);
+        nav.rebuild_active_views();
+        REQUIRE(overlay.get_root() != old_root);
+        settle();
+
+        CHECK(nav.is_panel_on_top(overlay.get_root()));
+        nav.go_back();
+        settle();
+    }
+
+    SECTION("a close pops it") {
+        nav.push_overlay(old_root);
+        settle();
+        nav.close_overlay(old_root);
+        nav.rebuild_active_views();
+        REQUIRE(overlay.get_root() != old_root);
+        settle();
+
+        CHECK_FALSE(nav.is_panel_in_stack(overlay.get_root()));
+    }
+
+    SECTION("a cancelled push retires it, running its close callback") {
+        int closes = 0;
+        nav.register_overlay_close_callback(old_root, [&closes] { ++closes; });
+        nav.push_overlay(old_root);
+        nav.close_overlay(old_root);
+        nav.rebuild_active_views();
+        REQUIRE(overlay.get_root() != old_root);
+        settle();
+
+        CHECK(closes == 1);
+        CHECK_FALSE(nav.is_panel_in_stack(overlay.get_root()));
+    }
+}
+
+TEST_CASE_METHOD(StaleCacheFixture,
+                 "A dead root's handle opens nothing, least of all a rebuilt overlay",
+                 "[1729][navigation][overlay][hot_reload]") {
+    auto& nav = NavigationManager::instance();
+    CachedOverlay overlay;
+    overlay.init_subjects();
+    overlay.create(test_screen());
+    nav.register_overlay_instance(overlay.get_root(), &overlay);
+    nav.push_overlay(overlay.get_root());
+    settle();
+    close_and_rebuild(overlay);
+
+    helix::ui::WidgetRef other(lv_obj_create(test_screen()));
+    lv_obj_set_hidden(other, true);
+    nav.register_overlay_instance(other, nullptr);
+
+    SECTION("deleted with a push queued") {
+        nav.push_overlay(other);
+        lv_obj_delete(other);
+    }
+    SECTION("deleted, then pushed through the handle") {
+        lv_obj_delete(other);
+        nav.push_overlay(other);
+    }
+    settle();
+
+    CHECK(other.get() == nullptr);
+    CHECK_FALSE(nav.is_panel_in_stack(overlay.get_root()));
 }

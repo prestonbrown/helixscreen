@@ -6,11 +6,15 @@
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "klipper_config_editor.h"
+#include "klipper_config_parser.h"
+#include "klipper_error_table.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
+#include "catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::system;
 
@@ -314,4 +318,196 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 8000));
     process_lvgl(1200);
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE("KlipperConfigParser: an AFC file is read, edited and written back intact",
+          "[klipper_config]") {
+    const std::string content = R"(# AFC Configuration
+[AFC]
+Type: Box_Turtle
+tool_stn = 72
+
+[AFC_hub hub1]
+switch_pin: mcu:PA0 # hub switch
+
+[AFC_stepper lane1]
+led_index: AFC_Indicator:1
+
+[AFC_stepper lane2]
+led_index: AFC_Indicator:2
+
+[gcode_macro AFC_Macro_Vars]
+variable_ramming_volume: 0
+gcode:
+    G28
+    G1 Z5
+)";
+    KlipperConfigParser p;
+    REQUIRE(p.parse(content));
+    CHECK(p.serialize() == content);
+    CHECK_FALSE(p.is_modified());
+
+    CHECK(p.get_sections() == std::vector<std::string>{"AFC", "AFC_hub hub1", "AFC_stepper lane1",
+                                                       "AFC_stepper lane2",
+                                                       "gcode_macro AFC_Macro_Vars"});
+    CHECK(p.has_section("AFC_hub hub1"));
+    CHECK_FALSE(p.has_section("extruder"));
+    CHECK(p.get_sections_matching("AFC_stepper") ==
+          std::vector<std::string>{"AFC_stepper lane1", "AFC_stepper lane2"});
+    CHECK(p.get_sections_matching("nonexistent").empty());
+    CHECK(p.get_keys("AFC") == std::vector<std::string>{"type", "tool_stn"});
+    CHECK(p.get_keys("nonexistent").empty());
+    CHECK(p.get("AFC_hub hub1", "switch_pin") == "mcu:PA0");
+
+    p.set("AFC", "tool_stn", "80");
+    p.set("gcode_macro AFC_Macro_Vars", "variable_ramming_volume", "20");
+    p.set("AFC_stepper lane1", "hub", "hub1");
+    CHECK(p.is_modified());
+    CHECK(p.get("AFC", "tool_stn") == "80");
+    CHECK(p.get("AFC_stepper lane1", "hub") == "hub1");
+
+    std::string expected = content;
+    auto swap = [&](const std::string& from, const std::string& to) {
+        const size_t at = expected.find(from);
+        REQUIRE(at != std::string::npos);
+        expected.replace(at, from.size(), to);
+    };
+    swap("tool_stn = 72", "tool_stn = 80");
+    swap("ramming_volume: 0", "ramming_volume: 20");
+    swap("AFC_Indicator:1\n", "AFC_Indicator:1\nhub: hub1\n");
+    CHECK(p.serialize() == expected);
+}
+
+// Klipper configfile.py semantics (RawConfigParser, strict=False)
+
+TEST_CASE("KlipperConfigParser: values follow Klipper's configparser", "[klipper_config]") {
+    struct Case {
+        const char* name;
+        const char* content;
+        const char* key;
+        const char* expected;
+    };
+    const Case cases[] = {
+        {"first separator wins over a later colon", "[s]\na=b: c\n", "a", "b: c"},
+        {"option names are case-insensitive", "[s]\nFoo: 1\n", "foo", "1"},
+        {"lookup name is case-insensitive", "[s]\nfoo: 1\n", "FOO", "1"},
+        {"semicolon full-line comment is not a key", "[s]\n; x: y\na: 1\n", "; x", ""},
+        {"inline semicolon comment", "[s]\na: 1 ; note\n", "a", "1"},
+        {"inline hash comment", "[s]\na: 1 # note\n", "a", "1"},
+        {"duplicate key: last wins", "[s]\na: 1\na: 2\n", "a", "2"},
+        {"duplicate section merges", "[s]\na: 1\n[t]\nb: 2\n[s]\nc: 3\n", "c", "3"},
+        {"blank line inside a multi-line value", "[s]\ng:\n  A\n\n  B\n", "g", "A\n\nB"},
+        {"comment inside a multi-line value is dropped", "[s]\ng:\n  A\n  # c\n  B\n", "g", "A\nB"},
+        {"section header with trailing comment", "[s] # hi\na: 1\n", "a", "1"},
+        {"tab around the separator", "[s]\na\t=\t1\n", "a", "1"},
+        {"empty value after a colon", "[s]\ne:\nnext: 1\n", "e", ""},
+        {"empty value after equals", "[s]\ne =\n", "e", ""},
+        {"bare hash is part of the value", "[s]\na: #FF0000\n", "a", "#FF0000"},
+        {"spaces around key and value", "[s]\n  a  :  b  \n", "a", "b"},
+        {"colons inside a value", "[s]\na: http://h:7125/v\n", "a", "http://h:7125/v"},
+        {"gcode block", "[s]\ngcode:\n    G28\n    G1 Z5\nother: 1\n", "gcode", "G28\nG1 Z5"},
+        {"gcode block ends at a section", "[s]\ng:\n    G28\n\n[t]\nk: 1\n", "g", "G28"},
+        {"missing section", "[t]\na: 1\n", "a", ""},
+    };
+    for (const auto& c : cases) {
+        DYNAMIC_SECTION(c.name) {
+            KlipperConfigParser p;
+            REQUIRE(p.parse(c.content));
+            CHECK(p.get("s", c.key) == c.expected);
+        }
+    }
+}
+
+TEST_CASE("KlipperConfigParser: duplicate sections and includes", "[klipper_config]") {
+    KlipperConfigParser p;
+    p.parse("[include extra.cfg]\n[s]\na: 1\n[t]\nb: 2\n[s]\nc: 3\n");
+    CHECK(p.get_sections() == std::vector<std::string>{"s", "t"});
+    CHECK_FALSE(p.has_section("include extra.cfg"));
+    CHECK(p.get_keys("s") == std::vector<std::string>{"a", "c"});
+}
+
+using helix::ErrorSeverity;
+using helix::printer::klipper_error_classify;
+using helix::printer::klipper_error_lookup;
+using helix::printer::klipper_error_modal_title;
+using helix::printer::KlipperErrorEntry;
+
+// This file is deliberately NOT guarded by HELIX_HAS_CFS. The codes below
+// arrive on Klipper's gcode-error channel, which every printer has, and the
+// consumer is the application-layer error router. A build with no filament
+// hardware compiled in still has to translate them.
+
+TEST_CASE("each Klipper error code has its level, severity, title and recovery",
+          "[klipper][errors]") {
+    struct Row {
+        const char* code;
+        bool in_table;
+        ErrorSeverity severity;
+        const char* title;  ///< nullptr: not asserted
+        const char* action; ///< recovery button label, "" for none
+        const char* gcode;
+        const char* log_tag;
+    };
+    constexpr auto Toast = ErrorSeverity::WARNING;
+    constexpr auto Blocks = ErrorSeverity::CRITICAL;
+    const Row rows[] = {
+        // Machine-wide Klipper faults, reported with no filament box present.
+        {"key111", true, Toast, "", "", "", ""},
+        {"key585", true, Toast, "", "", "", ""},
+        {"key777", false, Toast, "", "", "", ""},
+        {"key298", true, Toast, nullptr, "Recover", "",
+         helix::printer::kKlipperErrorRecoveryServiceTag},
+        // Box faults.
+        {"key835", true, Blocks, "Filament System Error", "", "", ""},
+        {"key899", false, Blocks, "Filament System Error", "", "", ""},
+        {"key839", true, Toast, nullptr, "", "", ""},
+        {"key843", true, Toast, nullptr, "", "", ""},
+        {"key840", true, Toast, nullptr, "Reset CFS", "BOX_ERROR_CLEAR",
+         "error_classify::key840_reset"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.code);
+        const KlipperErrorEntry* entry = klipper_error_lookup(row.code);
+        if (row.in_table) {
+            REQUIRE(entry != nullptr);
+            CHECK_FALSE(std::string(entry->message).empty());
+        }
+        const auto c = klipper_error_classify(row.code);
+        CHECK(c.severity == row.severity);
+        if (row.title)
+            CHECK(c.title == row.title);
+        if (std::string(row.action).empty()) {
+            CHECK(c.recovery_actions.empty());
+        } else {
+            REQUIRE(c.recovery_actions.size() == 1);
+            CHECK(c.recovery_actions[0].label == row.action);
+            CHECK(c.recovery_actions[0].gcode == row.gcode);
+            CHECK(c.recovery_actions[0].log_tag == row.log_tag);
+        }
+    }
+    CHECK(klipper_error_lookup("key899") == nullptr);
+    CHECK(klipper_error_classify("key835").source == helix::ErrorSource::CFS);
+    for (const char* code : {"key111", "key298", "key585"}) {
+        CAPTURE(code);
+        CHECK(klipper_error_lookup(code)->level == helix::AmsAlertLevel::SYSTEM);
+    }
+    CHECK(klipper_error_modal_title("key111") == nullptr);
+    REQUIRE(klipper_error_modal_title("key899") != nullptr);
+    CHECK(std::string(klipper_error_modal_title("key899")) == "Filament System Error");
+
+    const KlipperErrorEntry* preheat = klipper_error_lookup("key111");
+    CHECK(std::string(preheat->message) == "Pre-heat the extruder first");
+    CHECK(std::string(preheat->hint).find("minimum extrude temperature") != std::string::npos);
+
+    // A hardware code addresses a bay: `!! {"code":"key849","values":[1,"B"]}`.
+    const KlipperErrorEntry* slot = klipper_error_lookup("key849");
+    REQUIRE(slot != nullptr);
+    CHECK(slot->level == helix::AmsAlertLevel::SLOT);
+    REQUIRE(slot->format_values != nullptr);
+    CHECK(slot->format_values(nlohmann::json::array({1, "B"})) == " in unit 1 slot B");
+
+    for (const char* unknown : {"key000", "", "not-a-code"}) {
+        CAPTURE(unknown);
+        CHECK(klipper_error_lookup(unknown) == nullptr);
+    }
 }

@@ -1005,7 +1005,7 @@ odd-aligned gap left by a half-cell neighbour, a growth that stops halfway into 
 gap, or a saved odd origin would each seat a whole-cell widget off a cell boundary. A whole-cell widget with only an
 odd-aligned gap left is reported as `GridFull` and disabled with a toast, which is the honest
 answer - there is no position in that grid it is allowed to occupy.
-`tests/unit/test_grid_half_cell_placement.cpp` covers the search, the growth and the load
+`tests/unit/test_grid_layout.cpp` covers the search, the growth and the load
 path.
 
 **Which widgets opt in.** Set the flag on an axis when half a cell of extra room buys

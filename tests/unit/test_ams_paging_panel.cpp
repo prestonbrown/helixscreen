@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_paging_panel.cpp
  * @brief The overview's unit view: one unit per page, stepped, swiped and kept on its unit.
  *
  * Drives the real AmsOverviewPanel against a twelve-unit fleet shaped like the OpenAMS
@@ -26,6 +25,7 @@
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "ams_types.h"
 #include "core/update_queue.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_system_path_plan.h"
@@ -524,4 +524,30 @@ TEST_CASE_METHOD(PagingFixture,
     // One answer for the row: the overflowing unit leaves every card's readout
     // to its page.
     CHECK(subject(AmsState::instance().get_cards_env_line_subject()) == 0);
+}
+
+TEST_CASE_METHOD(PagingFixture, "Unit view: the path follows a lane motion and a bowden move",
+                 "[ams][pages][panel][overview][ace_motion][bowden]") {
+    PagedFleet* fleet = install([](PagedFleet& f) { f.loaded_slot = -1; });
+    open_at(0);
+    const auto* d = helix::ui::fpath::get_data(named("detail_path_canvas"));
+    REQUIRE(d);
+    REQUIRE(d->anim.lane_motion_slot == -1);
+    REQUIRE(d->bowden_fill == -1);
+
+    // Only the motion, then only the progress: no slot, version or action subject moves.
+    fleet->moving_slot = 1;
+    lv_subject_set_int(AmsState::instance().get_path_lane_motion_subject(),
+                       1 * 3 + static_cast<int>(LaneMotion::TowardHub));
+    settle();
+    CHECK(d->anim.lane_motion_slot == 1);
+
+    fleet->action = AmsAction::LOADING;
+    for (const int progress : {40, 80}) {
+        CAPTURE(progress);
+        fleet->bowden_progress = progress;
+        lv_subject_set_int(AmsState::instance().get_path_bowden_progress_subject(), progress);
+        settle();
+        CHECK(d->bowden_fill == progress);
+    }
 }

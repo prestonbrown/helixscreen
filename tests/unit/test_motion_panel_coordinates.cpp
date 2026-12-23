@@ -1,20 +1,4 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_motion_panel_coordinates.cpp
- * @brief The coordinate readout renders commanded or actual (live) position
- *
- * Run with: ./build/bin/helix-tests "[motion][coords]"
- *
- * The header readouts (motion_pos_x/y/z subjects) show the commanded gcode
- * position by default and the live position while the persisted preference
- * says "actual". Flipping the SettingsManager subject re-renders through the
- * panel's coordinate-mode observer, and the swap glyph recolors with it.
- * keypad_params_for_axis() decides the keypad's seed and bounds from the axis
- * envelope: always the commanded seed, negative input only where the axis
- * minimum is below zero, nothing when the envelope is unknown.
- */
 
 #include "ui_nav_manager.h"
 #include "ui_panel_motion.h"
@@ -33,11 +17,22 @@
 #include "theme_manager.h"
 #include "unit_conversions.h"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <lvgl.h>
 
 #include "../catch_amalgamated.hpp"
+
+// The coordinate readout renders commanded or actual (live) position
+//
+// The header readouts (motion_pos_x/y/z subjects) show the commanded gcode
+// position by default and the live position while the persisted preference
+// says "actual". Flipping the SettingsManager subject re-renders through the
+// panel's coordinate-mode observer, and the swap glyph recolors with it.
+// keypad_params_for_axis() decides the keypad's seed and bounds from the axis
+// envelope: always the commanded seed, negative input only where the axis
+// minimum is below zero, nothing when the envelope is unknown.
 
 namespace {
 
@@ -231,4 +226,79 @@ TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not 
     helix::ui::UpdateQueue::instance().drain();
     StaticPanelRegistry::instance().destroy_all();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+namespace {
+
+/// The global MotionPanel shown over a full panel set, as the controls screen
+/// opens it; returns its root.
+lv_obj_t* show_motion_panel() {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels)
+        p = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().set_panels(panels.data());
+    REQUIRE(get_global_motion_panel().show(lv_screen_active()));
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* root = get_global_motion_panel().get_root();
+    REQUIRE(root != nullptr);
+    return root;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "the motion panel homes single axes",
+                 "[motion][homed][xml][target_tool]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    MoonrakerAPI api(client, state);
+    IMoonrakerAPI* previous = get_moonraker_api();
+    set_moonraker_api(&api);
+
+    lv_obj_t* root = show_motion_panel();
+    lv_subject_t* individual = lv_xml_get_subject(nullptr, "printer_has_individual_xyz_homing");
+    REQUIRE(individual != nullptr);
+    lv_subject_set_int(individual, 1);
+
+    for (const char* name : {"btn_home_x", "btn_home_y", "btn_home_z"}) {
+        CAPTURE(name);
+        lv_obj_t* btn = lv_obj_find_by_name(root, name);
+        REQUIRE(btn != nullptr);
+        CHECK_FALSE(lv_obj_is_hidden(btn));
+    }
+
+    client.clear_gcode_script_history();
+    lv_obj_send_event(lv_obj_find_by_name(root, "btn_home_x"), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    const auto& h = client.gcode_script_history();
+    CHECK(std::find(h.begin(), h.end(), "G28 X") != h.end());
+
+    lv_subject_set_int(individual, 0);
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(root, "btn_home_x")));
+
+    StaticPanelRegistry::instance().destroy_all();
+    helix::ui::UpdateQueue::instance().drain();
+    set_moonraker_api(previous);
+}
+
+TEST_CASE("the motion home bar trades All for XY when five segments do not fit",
+          "[motion][homed]") {
+    using helix::kHomeBarSegmentsWithXy;
+    using helix::motion_home_bar_segments;
+    constexpr int32_t kMin = 48;
+    auto shows = [](helix::HomeBarSegments s, bool all, bool xy) {
+        return s.all == all && s.xy == xy;
+    };
+    // Room for five touch targets: All, X, Y, XY, Z.
+    CHECK(shows(motion_home_bar_segments(true, kHomeBarSegmentsWithXy * kMin, kMin), true, true));
+    // One pixel short: the jog pad's center button homes all, so All goes.
+    CHECK(shows(motion_home_bar_segments(true, kHomeBarSegmentsWithXy * kMin - 1, kMin), false,
+                true));
+    CHECK(shows(motion_home_bar_segments(true, 196, kMin), false, true));
+    // A printer that homes every axis together keeps All alone, at any width.
+    CHECK(shows(motion_home_bar_segments(false, 196, kMin), true, false));
+    CHECK(shows(motion_home_bar_segments(false, 1000, kMin), true, false));
+    // An unknown minimum is never room for five.
+    CHECK(shows(motion_home_bar_segments(true, 1000, 0), false, true));
 }

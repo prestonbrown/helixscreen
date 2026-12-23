@@ -1,30 +1,20 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_history_paging.cpp
- * @brief Older history pages in behind the newest-first cache
- *
- * A load is capped (kCompleteJobLimit), so a printer with more jobs than the
- * cap has history the cache cannot show. load_older() fetches the page before
- * the oldest cached job; ensure_covers_since() keeps paging until a window is
- * covered or the printer runs out of jobs.
- */
-
-#include "../../include/core/gcode_filename.h"
-#include "../../include/core/update_queue.h"
-#include "../../include/moonraker_api.h"
-#include "../../include/moonraker_client_mock.h"
-#include "../../include/print_history_data.h"
-#include "../../include/print_history_manager.h"
-#include "../../include/printer_state.h"
 #include "../test_helpers/history_call_counting_api.h"
 #include "../test_helpers/print_history_manager_test_access.h"
+#include "core/gcode_filename.h"
 #include "core/update_queue.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "print_activity.h"
+#include "print_history_data.h"
+#include "print_history_manager.h"
 #include "printer_network_state.h"
+#include "printer_state.h"
 
 #include <chrono>
 #include <memory>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -32,6 +22,13 @@
 
 using namespace helix;
 using namespace helix::ui;
+
+// Older history pages in behind the newest-first cache
+//
+// A load is capped (kCompleteJobLimit), so a printer with more jobs than the
+// cap has history the cache cannot show. load_older() fetches the page before
+// the oldest cached job; ensure_covers_since() keeps paging until a window is
+// covered or the printer runs out of jobs.
 
 namespace {
 
@@ -263,4 +260,49 @@ TEST_CASE_METHOD(PagingFixture, "history waits for discovery on each connection"
     CHECK(history().requests.empty());
     manager_->on_discovery_complete();
     CHECK(history().requests.size() == 1);
+}
+
+TEST_CASE("scale_day_bars scales to the tallest day", "[print_activity]") {
+    using A = std::array<double, kActivityDays>;
+    using B = std::array<int, kActivityDays>;
+    CHECK(scale_day_bars(A{0, 0, 0, 0, 0, 0, 0}) == B{0, 0, 0, 0, 0, 0, 0});
+    CHECK(scale_day_bars(A{1, 2, 4, 0, 0, 0, 8}) == B{13, 25, 50, 0, 0, 0, 100});
+    CHECK(scale_day_bars(A{0.01, 0, 0, 0, 0, 0, 10}) == B{6, 0, 0, 0, 0, 0, 100});
+}
+
+TEST_CASE("format_print_hours", "[print_activity]") {
+    CHECK(format_print_hours(0) == "0 h");
+    CHECK(format_print_hours(-3) == "0 h");
+    CHECK(format_print_hours(0.004) == "1 min");
+    CHECK(format_print_hours(0.75) == "45 min");
+    CHECK(format_print_hours(0.999) == "1 h");
+    CHECK(format_print_hours(1.0) == "1 h");
+    CHECK(format_print_hours(2.54) == "2.5 h");
+    CHECK(format_print_hours(2.04) == "2 h");
+    CHECK(format_print_hours(9.96) == "10 h");
+    CHECK(format_print_hours(23.4) == "23 h");
+    CHECK(format_print_hours(1204.6) == "1205 h");
+}
+
+TEST_CASE("print counts, filament lengths and the lifetime line format", "[print_activity]") {
+    constexpr uint64_t k412Hours = 412 * 3600;
+    const std::pair<std::string, const char*> rows[] = {
+        {format_print_count(0), "0 prints"},
+        {format_print_count(1), "1 print"},
+        {format_print_count(128), "128 prints"},
+        {format_filament_meters(0), ""},
+        {format_filament_meters(-5), ""},
+        {format_filament_meters(30), "0.1 m"},
+        {format_filament_meters(2540), "2.5 m"},
+        {format_filament_meters(2040), "2 m"},
+        {format_filament_meters(9960), "10 m"},
+        {format_filament_meters(412300), "412 m"},
+        {format_filament_meters(12345678), "12346 m"},
+        {format_lifetime_line({128, k412Hours, 412300.0}, true), "128 prints · 412 h · 412 m"},
+        {format_lifetime_line({128, k412Hours, 412300.0}, false), "128 prints · 412 h"},
+        {format_lifetime_line({128, k412Hours, 0.0}, true), "128 prints · 412 h"},
+    };
+    for (const auto& [got, want] : rows) {
+        CHECK(got == want);
+    }
 }

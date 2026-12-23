@@ -1,16 +1,14 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 1 to 27 of test_ams_backend_openams.cpp before it was split, in its order. Mostly
-// [general], [shared_hub], [discovery], [filament_slot_override][1710], [filament_slot_override],
-// and more
-
 #include "ui_ams_detail.h"
 #include "ui_test_utils.h"
 
 #include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_backend_openams_fixtures.h"
 #include "../test_helpers/mock_printer.h"
+#include "ams_backend_afc.h"
 #include "ams_backend_openams.h"
 #include "ams_error.h"
 #include "ams_state.h"
@@ -22,12 +20,14 @@
 #include "filament_op_execute.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
+#include "humidity_sensor_types.h"
 #include "lane_source_store.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "test_helpers/afc_test_access.h"
 #include "test_helpers/openams_status_json.h"
 #include "test_helpers/openams_test_access.h"
 #include "test_helpers/registered_backend.h"
@@ -35,6 +35,7 @@
 #include "ui/ams_drawing_utils.h"
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <unistd.h>
@@ -547,4 +548,86 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS units share a hub and its FPS only o
     OpenAmsHarness legacy; // a manager without lanes_by_fps names none
     legacy.feed(shared_manager(0));
     CHECK(legacy.get_system_info().units[0].slots[0].extruder_name.empty());
+}
+
+using namespace helix;
+
+namespace helix {
+
+class AfcOamsHelper : public AmsBackendAfc {
+  public:
+    explicit AfcOamsHelper(const std::vector<std::string>& names)
+        : AmsBackendAfc(nullptr, nullptr) {
+        AfcTestAccess::initialize_slots(*this, names);
+    }
+
+    void feed(const nlohmann::json& params) {
+        nlohmann::json notification;
+        notification["params"] = nlohmann::json::array({params, 0.0});
+        handle_status_update(notification);
+    }
+
+    void feed_configfile(const std::map<std::string, std::string>& oams_by_unit) {
+        nlohmann::json settings = nlohmann::json::object();
+        for (const auto& [unit, oams] : oams_by_unit) {
+            settings["afc_openams " + unit] = {{"oams", oams}};
+        }
+        const nlohmann::json response = {
+            {"result", {{"status", {{"configfile", {{"settings", settings}}}}}}}};
+        auto topo = parse_configfile_topology(response);
+        std::lock_guard<std::mutex> lock(mutex_);
+        AfcTestAccess::unit_oams_names(*this) = std::move(topo.oams_names);
+        AfcTestAccess::apply_unit_environment(*this);
+    }
+
+    [[nodiscard]] std::optional<EnvironmentData> env(int unit) const {
+        return get_system_info().units.at(static_cast<size_t>(unit)).environment;
+    }
+};
+
+} // namespace helix
+
+namespace {
+nlohmann::json two_openams_units() {
+    return {{"AFC", {{"units", {"OpenAMS AMS_1", "OpenAMS AMS_2"}}}},
+            {"AFC_OpenAMS AMS_1", {{"lanes", {"lane1", "lane2"}}, {"hubs", {"Hub_1"}}}},
+            {"AFC_OpenAMS AMS_2", {{"lanes", {"lane3", "lane4"}}, {"hubs", {"Hub_2"}}}}};
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "OpenAMS sensors attach to the unit named by configfile (#1150)",
+                 "[1150][ams][afc]") {
+    helix::test::RegisteredBackend<AfcOamsHelper> reg{
+        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
+    AfcOamsHelper& afc = *reg;
+    afc.feed(two_openams_units());
+    // Sensor names deliberately cross the unit order: AMS_1 owns oams2.
+    afc.feed_configfile({{"ams_1", "oams2"}, {"ams_2", "oams1"}});
+
+    afc.feed({{"aht3x oams1", {{"temperature", 31.5}, {"humidity", 18.0}}},
+              {"temperature_oams oams2", {{"temperature", 24.0}, {"humidity", 44.0}}}});
+
+    REQUIRE(afc.env(0).has_value());
+    CHECK(afc.env(0)->humidity_pct == Catch::Approx(44.0f));
+    CHECK(afc.env(0)->has_humidity);
+    CHECK(afc.env(1)->humidity_pct == Catch::Approx(18.0f));
+    CHECK(afc.env(1)->temperature_c == Catch::Approx(31.5f));
+    CHECK(afc.traits().has_environment_sensors);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "OpenAMS delta frames keep the other reading (#1150)",
+                 "[1150][ams][afc]") {
+    helix::test::RegisteredBackend<AfcOamsHelper> reg{
+        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
+    AfcOamsHelper& afc = *reg;
+    afc.feed(two_openams_units());
+    afc.feed_configfile({{"ams_1", "oams1"}});
+
+    afc.feed({{"temperature_oams oams1", {{"temperature", 24.0}, {"humidity", 44.0}}}});
+    afc.feed({{"temperature_oams oams1", {{"temperature", 25.0}}}});
+
+    CHECK(afc.env(0)->temperature_c == Catch::Approx(25.0f));
+    CHECK(afc.env(0)->humidity_pct == Catch::Approx(44.0f));
+    // The unit that no sensor names has none.
+    CHECK_FALSE(afc.env(1).has_value());
 }

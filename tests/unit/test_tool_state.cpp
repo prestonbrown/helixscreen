@@ -1,35 +1,25 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tool_state.cpp
- * @brief Tests for ToolInfo and the ToolState singleton
- */
-
 #include "../helix_test_fixture.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "core/update_queue.h"
+#include "lvgl_test_fixture.h"
 #include "printer_discovery.h"
 #include "tool_state.h"
 
 #include <optional>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
-
-/// AMS backend events reach AmsState::on_backend_event, which defers its subject
-/// writes. The drain sits in the derived destructor body so they run here, while
-/// AmsState's subjects are alive, and not in whichever test drains next (#1169).
-struct ToolStateFixture : public HelixTestFixture {
-    ~ToolStateFixture() override {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        // init_subjects() keeps the tools a live ToolState holds.
-        ToolState::instance().deinit_subjects();
-    }
-};
+using helix::ToolState;
+using helix::ToolTopology;
+using helix::ui::UpdateQueue;
 
 namespace {
 
@@ -61,7 +51,73 @@ int subj(lv_subject_t* s) {
     return lv_subject_get_int(s);
 }
 
+// A klipper-toolchanger printer with the given tools, numbered as its first
+// status frame reports them.
+void init_numbered_changer(ToolState& ts, const std::vector<std::pair<int, std::string>>& tools) {
+    helix::PrinterDiscovery hw;
+    nlohmann::json objects = nlohmann::json::array({"toolchanger", "gcode_move"});
+    nlohmann::json numbers = nlohmann::json::array();
+    nlohmann::json names = nlohmann::json::array();
+    for (size_t i = 0; i < tools.size(); ++i) {
+        objects.push_back("tool " + tools[i].second);
+        objects.push_back(i == 0 ? std::string("extruder") : "extruder" + std::to_string(i));
+        numbers.push_back(tools[i].first);
+        names.push_back("tool " + tools[i].second);
+    }
+    hw.parse_objects(objects);
+    hw.order_tools_by_number({{"tool_numbers", numbers}, {"tool_names", names}});
+    ts.init_tools(hw);
+    REQUIRE(ts.tool_count() == static_cast<int>(tools.size()));
+}
+
+struct SharedHeaterFixture : public LVGLTestFixture {
+    SharedHeaterFixture() {
+        ToolState::instance().init_subjects(/*register_xml=*/false);
+        helix::PrinterDiscovery disc;
+        disc.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "toolhead"}));
+        ToolState::instance().init_tools(disc);
+        UpdateQueue::instance().drain();
+    }
+    ~SharedHeaterFixture() override {
+        ToolState::instance().clear_ams_topology();
+        UpdateQueue::instance().drain();
+        ToolState::instance().deinit_subjects();
+    }
+
+    /// @p count nozzles on the one `extruder`, @p active mounted (-1 none).
+    static ToolTopology topology(int count, int active, bool share) {
+        ToolTopology topo;
+        topo.tool_count = count;
+        topo.active_tool = active;
+        topo.allows_empty_carriage = true;
+        for (int i = 0; i < count; ++i) {
+            topo.tool_to_slot.push_back(i);
+            topo.tool_extruder.emplace_back("extruder");
+        }
+        topo.heads_share_heater = share;
+        return topo;
+    }
+
+    static void apply(const ToolTopology& topo) {
+        ToolState::instance().set_ams_topology(topo);
+        UpdateQueue::instance().drain();
+    }
+};
+
 } // namespace
+
+// Tests for ToolInfo and the ToolState singleton
+
+/// AMS backend events reach AmsState::on_backend_event, which defers its subject
+/// writes. The drain sits in the derived destructor body so they run here, while
+/// AmsState's subjects are alive, and not in whichever test drains next (#1169).
+struct ToolStateFixture : public HelixTestFixture {
+    ~ToolStateFixture() override {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        // init_subjects() keeps the tools a live ToolState holds.
+        ToolState::instance().deinit_subjects();
+    }
+};
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: update_from_status reads each tool's object",
                  "[tool][tool-state]") {
@@ -86,29 +142,6 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState: update_from_status reads each too
     CHECK(ts.tools()[1].extruder_name.value() == "extruder1");
     CHECK(ts.tools()[1].fan_name.value() == "part_fan_T1");
 }
-
-namespace {
-
-// A klipper-toolchanger printer with the given tools, numbered as its first
-// status frame reports them.
-void init_numbered_changer(ToolState& ts, const std::vector<std::pair<int, std::string>>& tools) {
-    helix::PrinterDiscovery hw;
-    nlohmann::json objects = nlohmann::json::array({"toolchanger", "gcode_move"});
-    nlohmann::json numbers = nlohmann::json::array();
-    nlohmann::json names = nlohmann::json::array();
-    for (size_t i = 0; i < tools.size(); ++i) {
-        objects.push_back("tool " + tools[i].second);
-        objects.push_back(i == 0 ? std::string("extruder") : "extruder" + std::to_string(i));
-        numbers.push_back(tools[i].first);
-        names.push_back("tool " + tools[i].second);
-    }
-    hw.parse_objects(objects);
-    hw.order_tools_by_number({{"tool_numbers", numbers}, {"tool_names", names}});
-    ts.init_tools(hw);
-    REQUIRE(ts.tool_count() == static_cast<int>(tools.size()));
-}
-
-} // namespace
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "ToolState: tool_number maps through klipper-toolchanger's tool numbers",
@@ -329,4 +362,41 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState offsets: a local X change dirties 
     CHECK(ts.dirty_tool_indices().empty());
     CHECK_FALSE(ts.tool_offset_dirty(1, Axis::X));
     CHECK(subj(ts.get_any_tool_offset_dirty_subject()) == 0);
+}
+
+// Several nozzles taking turns on one extruder and heater (Bondtech INDX):
+// separate heads to every tool surface, one heated head to every heater
+// surface, and one name for the nozzle the readout shows.
+
+TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: the label names the mounted nozzle",
+                 "[tool_state][nozzle_label]") {
+    apply(topology(6, 2, /*share=*/true));
+    auto& ts = ToolState::instance();
+    CHECK(ts.names_mounted_nozzle());
+    CHECK(ts.nozzle_label() == "Nozzle 3");
+    CHECK(ts.display_label_for_extruder("extruder") == ts.tools()[2].display_label);
+    CHECK(ts.tool_name_for_extruder("extruder") == "T2");
+
+    apply(topology(6, -1, /*share=*/true));
+    CHECK(ts.active_tool_index() == -1);
+    CHECK(ts.nozzle_label() == "Nozzle");
+    CHECK(ts.display_label_for_extruder("extruder").empty());
+    CHECK(ts.tool_name_for_extruder("extruder").empty());
+}
+
+TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: only the mounted nozzle reads the heater",
+                 "[tool_state][shared_heater]") {
+    apply(topology(4, 2, /*share=*/true));
+    auto& ts = ToolState::instance();
+    CHECK(ts.head_reads_heater(2));
+    CHECK_FALSE(ts.head_reads_heater(0));
+    CHECK_FALSE(ts.head_reads_heater(3));
+
+    // Nothing mounted: no nozzle is hot, but the heater still has a stand-in.
+    apply(topology(4, -1, /*share=*/true));
+    for (int i = 0; i < 4; ++i) {
+        CHECK_FALSE(ts.head_reads_heater(i));
+    }
+    REQUIRE(ts.heated_heads().size() == 1);
+    CHECK(ts.heated_heads()[0].holds_tool(0));
 }

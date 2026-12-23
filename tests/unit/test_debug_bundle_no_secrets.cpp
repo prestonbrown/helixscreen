@@ -1,16 +1,24 @@
-// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_debug_bundle_modal.h"
+#include "ui_nav_manager.h"
+
+#include "../counting_worker_stub.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/unique_temp_dir.h"
+#include "core/update_queue.h"
 #include "json_utils.h"
+#include "netd_test_server.h"
 #include "printer_event_journal.h"
+#include "system/bundle_timeline.h"
 #include "system/debug_bundle_collector.h"
 #include "wifi_saved_config.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <atomic>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -69,7 +77,7 @@ bool contains_key_anywhere(const json& node, const std::string& key_name) {
 TEST_CASE("A saved WiFi PSK never reaches a debug bundle", "[debug-bundle][wifi][security]") {
     ConfigDirGuard guard("debug_bundle_no_secrets");
 
-    // A unique, long, greppable literal — unambiguous as a substring match,
+    // A unique, long, greppable literal, unambiguous as a substring match,
     // and distinctive enough that it could not plausibly appear in the
     // bundle for any reason other than the store leaking into it.
     const std::string distinctive_psk = "correct-horse-battery-staple-9f3e7ab21c";
@@ -88,11 +96,11 @@ TEST_CASE("A saved WiFi PSK never reaches a debug bundle", "[debug-bundle][wifi]
     // PSK but leaks the network name is still a leak.
     CHECK(serialized.find(distinctive_ssid) == std::string::npos);
 
-    // No key named "wifi_networks" anywhere in the tree — that would be the
+    // No key named "wifi_networks" anywhere in the tree, that would be the
     // shape a naive "just dump the store file" collector change would take.
     CHECK_FALSE(contains_key_anywhere(bundle, "wifi_networks"));
 
-    // Nor should the store's own filename appear — neither as a bundled
+    // Nor should the store's own filename appear, neither as a bundled
     // file's logical key nor embedded in some path/error string.
     const std::string store_basename =
         std::filesystem::path(helix::wifi::store::store_path()).filename().string();
@@ -505,4 +513,117 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
     CHECK(collected["security"]["auto_lock"] == json(true));
     CHECK(collected["remote_screen"]["port"] == json(8086));
     CHECK(collected["wifi_country"] == json("US"));
+}
+
+// The debug-bundle modal's status line follows the upload: it says it is
+//        collecting until the POST starts, then that it is uploading, then the
+//        modal shows the share code (prestonbrown/helixscreen#2374).
+//
+// The collector and the worker are stubs: the collect override blocks until the
+// test lets it go, and HELIX_BUNDLE_WORKER_URL points at a loopback stub, so
+// nothing leaves the process.
+
+namespace {
+
+struct SubjectLog {
+    std::vector<std::string> entries;
+};
+
+void on_state(lv_observer_t* o, lv_subject_t* s) {
+    auto* log = static_cast<SubjectLog*>(lv_observer_get_user_data(o));
+    log->entries.push_back("state=" + std::to_string(lv_subject_get_int(s)));
+}
+
+void on_status(lv_observer_t* o, lv_subject_t* s) {
+    auto* log = static_cast<SubjectLog*>(lv_observer_get_user_data(o));
+    log->entries.push_back(std::string("status=") + lv_subject_get_string(s));
+}
+
+class DebugBundleModalFixture : public LVGLUITestFixture {
+  protected:
+    DebugBundleModalFixture() {
+        base_ = lv_obj_create(test_screen());
+        lv_obj_t* panels[kUiPanelCount] = {nullptr};
+        panels[static_cast<int>(helix::PanelId::Home)] = base_;
+        NavigationManager::instance().set_panels(panels);
+
+        url_.set(stub_.url());
+        opt_in_.set("1");
+        helix::DebugBundleCollector::set_collect_override_for_test(
+            [this](const helix::BundleOptions&) {
+                while (!release_collect_) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                return nlohmann::json{{"diag_upload_marked", false}};
+            });
+    }
+
+    ~DebugBundleModalFixture() override {
+        release_collect_ = true;
+        helix::DebugBundleCollector::set_collect_override_for_test(nullptr);
+        lv_obj_delete(base_);
+    }
+
+    lv_obj_t* base_ = nullptr;
+    std::atomic<bool> release_collect_{false};
+    helix_test::CountingWorkerStub stub_{"{\"share_code\":\"TESTCODE\"}"};
+    helix_test::EnvVarGuard url_{"HELIX_BUNDLE_WORKER_URL"};
+    helix_test::EnvVarGuard opt_in_{"HELIX_DIAGNOSTIC_UPLOADS"};
+};
+
+} // namespace
+
+TEST_CASE_METHOD(DebugBundleModalFixture,
+                 "debug bundle modal: collecting, then uploading, then done, in that order",
+                 "[debug-bundle][ui]") {
+    DebugBundleModal modal;
+    REQUIRE(modal.show_modal(test_screen()));
+
+    lv_subject_t* state = lv_xml_get_subject(nullptr, "debug_bundle_state");
+    lv_subject_t* status = lv_xml_get_subject(nullptr, "debug_bundle_status");
+    REQUIRE(state != nullptr);
+    REQUIRE(status != nullptr);
+
+    // An observer reports the current value when it is added; drop that one.
+    SubjectLog log;
+    lv_subject_add_observer(state, on_state, &log);
+    lv_subject_add_observer(status, on_status, &log);
+    log.entries.clear();
+
+    lv_obj_t* upload = lv_obj_find_by_name(modal.dialog(), "btn_upload");
+    REQUIRE(upload != nullptr);
+    lv_obj_send_event(upload, LV_EVENT_CLICKED, nullptr);
+
+    // Collection is held open: the line must still say so after the queue ran.
+    for (int i = 0; i < 20; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+        lv_timer_handler();
+    }
+    CHECK(std::string(lv_subject_get_string(status)) == lv_tr("Collecting data..."));
+    CHECK(lv_subject_get_int(state) == 1);
+
+    release_collect_ = true;
+    REQUIRE(wait_until([&] { return lv_subject_get_int(state) == 2; }));
+
+    const std::vector<std::string> expected = {
+        "state=1",
+        std::string("status=") + lv_tr("Collecting data..."),
+        std::string("status=") + lv_tr("Uploading..."),
+        "state=2",
+    };
+    CHECK(log.entries == expected);
+    CHECK(stub_.request_count() == 1);
+}
+
+TEST_CASE("BundleTimeline: the summary names the three largest steps, largest first",
+          "[debug-bundle]") {
+    helix::BundleTimeline t;
+    t.record("system", 40);
+    t.record("klipper_log", 3210, 1490000);
+    t.record("settings", 5);
+    t.record("moonraker_log", 640, 470000);
+    t.record("kernel_log", 90);
+
+    CHECK(t.summary(4100) == "total 4100 ms; largest: klipper_log 3210 ms, moonraker_log 640 ms, "
+                             "kernel_log 90 ms");
 }

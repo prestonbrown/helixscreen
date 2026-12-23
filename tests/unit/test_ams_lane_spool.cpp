@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // What the ams_lane_spool widget draws from AmsState's per-slot subjects. The lane
-// classification itself is classify_lane() (test_ams_lane_state*.cpp).
+// classification itself is classify_lane() (test_ams_lane_bar.cpp).
 
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"

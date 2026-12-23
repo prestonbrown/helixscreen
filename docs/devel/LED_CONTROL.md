@@ -76,19 +76,12 @@ each list lives.
 
 | File | Coverage |
 |------|----------|
-| `tests/unit/test_led_devices.cpp` | The pure decisions in `led_devices.h`: chamber-light resolution, light-target resolution and union, migration planning, color-preset migration, display naming |
-| `tests/unit/test_led_device_page.cpp` | `classify_device_page()` per device kind/macro type, `white_tone()`, `fit_look()`, `ring_for_look()`, `output_rgb()` |
-| `tests/unit/test_led_device_state.cpp` | `LedController::device_state()` per backend |
-| `tests/unit/test_light_button_config.cpp` | Per-instance light button config round trip, pending adoption, `home_light_button_targets()` |
+| `tests/unit/test_led_devices.cpp` | The pure decisions in `led_devices.h`: chamber-light resolution, light-target resolution and union, migration planning, color-preset migration, display naming; `classify_device_page()` per device kind/macro type, `white_tone()`, `fit_look()`, `ring_for_look()`, `output_rgb()`; `LedController::device_state()` per backend; Hardware discovery from PrinterDiscovery; Effect activation, target filtering; Macro execution: on/off, toggle, custom actions |
+| `tests/unit/test_led_triggers.cpp` | Per-instance light button config round trip, pending adoption, `home_light_button_targets()`; Every entry point opens the LEDs overlay on the device it names; State mapping, evaluate, config round-trip, its own device list |
 | `tests/unit/test_led_widget.cpp` | `LedWidget`: default resolution, the device picker, the 2x1 arrow zone, tile rendering |
-| `tests/unit/test_led_entry_points.cpp` | Every entry point opens the LEDs overlay on the device it names |
 | `tests/unit/test_led_controller.cpp` | Controller init/deinit, singleton lifecycle, output_pin backend |
 | `tests/unit/test_led_config.cpp` | Config persistence: legacy selection, color presets, macros |
-| `tests/unit/test_led_discovery.cpp` | Hardware discovery from PrinterDiscovery |
-| `tests/unit/test_led_auto_state.cpp` | State mapping, evaluate, config round-trip, its own device list |
-| `tests/unit/test_led_effect_backend.cpp` | Effect activation, target filtering |
 | `tests/unit/test_led_wled_backend.cpp` | WLED brightness, toggle, state polling |
-| `tests/unit/test_led_macro_backend.cpp` | Macro execution: on/off, toggle, custom actions |
 | `tests/unit/test_led_control_overlay.cpp` | Tab rebuild, focus, page publishing, control handlers |
 | `tests/unit/test_led_settings_overlay.cpp` | Startup, Applies-to row, macro device editor |
 

@@ -163,7 +163,7 @@ Data every copy shows the same way has one writer: a printer or manager subject,
 (`src/ui/panel_widgets/clock_model.cpp`). Repeated work (a fetch, a poll, a command guard)
 has one owner the copies hold and release, never one per copy
 (`src/ui/panel_widgets/print_stats_model.cpp`). Callbacks find their copy with
-`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_copies.cpp` builds two copies
+`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_basics.cpp` builds two copies
 of every widget and fails when the widget's own code publishes a subject both bind.
 
 **`include/value_status.h`** is the one classification for a reading a widget colours.

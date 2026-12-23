@@ -2,18 +2,19 @@
 
 #include "../test_helpers/scoped_cache_dir.h"
 #include "tools_used_cache.h"
+#include "versioned_lru.h"
 
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-namespace {
+using helix::VersionedLru;
 using CacheDirGuard = helix::test::ScopedCacheDir;
-} // namespace
 
 TEST_CASE("ToolsUsedCache keeps what a file sends beside the tools it uses",
           "[tools_used_cache][2236]") {
@@ -114,4 +115,35 @@ TEST_CASE("ToolsUsedCache drops a malformed file entry and keeps the rest",
     expected.tools = {1};
     expected.manual_change_tools = {3};
     CHECK(reader.lookup_sent("good.gcode", {5, 6}) == expected);
+}
+
+TEST_CASE("VersionedLru evicts the least recently used, never a pinned key", "[versioned_lru]") {
+    VersionedLru<int> lru;
+    lru.put("a", {}, 1);
+    lru.put("b", {}, 2);
+    lru.put("c", {}, 3);
+
+    SECTION("a lookup keeps an entry") {
+        REQUIRE(lru.lookup("a", {}) != nullptr);
+        lru.evict(2);
+        CHECK(lru.find("a") != nullptr);
+        CHECK(lru.find("b") == nullptr);
+        CHECK(lru.find("c") != nullptr);
+    }
+    SECTION("mark_used keeps an entry") {
+        lru.mark_used("a");
+        lru.evict(2);
+        CHECK(lru.find("a") != nullptr);
+        CHECK(lru.find("b") == nullptr);
+    }
+    SECTION("a pinned key survives even as the oldest") {
+        lru.evict(1, [](const std::string& k) { return k == "a"; });
+        CHECK(lru.size() == 1);
+        CHECK(lru.find("a") != nullptr);
+    }
+    SECTION("only pinned keys left: the bound gives way") {
+        lru.evict(0, [](const std::string& k) { return k == "a" || k == "c"; });
+        CHECK(lru.size() == 2);
+        CHECK(lru.find("b") == nullptr);
+    }
 }

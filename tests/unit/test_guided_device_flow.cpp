@@ -1,10 +1,9 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Device actions that name a guided flow start it; every other action executes.
-
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_guided_device_flow.h"
+#include "ui_guided_load_modal.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
@@ -22,6 +21,8 @@
 #include "calibration_history_store.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "filament_macro_profiles.h"
+#include "guided_load_flow.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -30,11 +31,15 @@
 
 #include <lvgl/lvgl.h>
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+// Device actions that name a guided flow start it; every other action executes.
 
 using namespace helix;
 
@@ -521,4 +526,112 @@ TEST_CASE_METHOD(GuidedFlowFixture, "a dropdown with no value it lists shows a p
     settle();
     CHECK(lv_dropdown_get_text(d) == nullptr);
     CHECK(last_executed() == "speed");
+}
+
+// The stock load wizards and the flow that walks them.
+
+using helix::GuidedLoadFlow;
+using helix::GuidedLoadStage;
+using helix::filament_macros::guided_load;
+
+using helix::filament_macros::GuidedLoad;
+
+namespace {
+
+GuidedLoad steps() {
+    auto g = guided_load("M604", {{"S", "230"}});
+    REQUIRE(g.has_value());
+    return *g;
+}
+
+} // namespace
+
+TEST_CASE("guided_load: QIDI's M604 is a wizard, rendered for the temperature", "[guided_load]") {
+    const GuidedLoad g = steps();
+    CHECK(g.waiting_object == "print_stats_manager");
+    CHECK(g.waiting_field == "sub_status");
+    CHECK(g.waiting_value == "push_filamenting");
+    CHECK(g.feed == "SET_PRINT_SUB_STATUS SUB_STATUS=bit_filamenting\nM604 T1 S230");
+    CHECK(g.retry == "M604 T1 S230");
+    CHECK(g.flush == "M604 T2 S230");
+    CHECK(g.release == "SET_PRINT_MAIN_STATUS MAIN_STATUS=ready");
+    CHECK(g.cleanup == "M104 S0\nENABLE_ALL_SENSOR");
+}
+
+TEST_CASE("guided_load: M604 takes its own temperature, in any case, or its default",
+          "[guided_load]") {
+    CHECK_FALSE(guided_load("LOAD_FILAMENT", {}).has_value());
+    CHECK_FALSE(guided_load("M603", {}).has_value());
+    CHECK_FALSE(guided_load("", {}).has_value());
+    const struct {
+        const char* name;
+        std::map<std::string, std::string> sent;
+        const char* retry;
+    } rows[] = {
+        {"nothing sent", {}, "M604 T1 S250"},
+        {"its parameter, in any case", {{"s", "215"}}, "M604 T1 S215"},
+        {"another macro's parameter",
+         {{"EXTRUDER_TEMP", "215"}, {"NOZZLE_TEMP", "215"}},
+         "M604 T1 S250"},
+        {"unreadable", {{"S", "hot"}}, "M604 T1 S250"},
+        {"zero", {{"S", "0"}}, "M604 T1 S250"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto g = guided_load("m604", {row.sent.begin(), row.sent.end()});
+        REQUIRE(g.has_value());
+        CHECK(g->retry == row.retry);
+    }
+}
+
+TEST_CASE("GuidedLoadFlow: a waiting printer walks from the push to Finished", "[guided_load]") {
+    GuidedLoadFlow flow(steps(), /*waits_for_push=*/true);
+    REQUIRE(flow.stage() == GuidedLoadStage::AwaitPush);
+    CHECK(flow.command_finished(true).empty()); // nothing in flight
+    CHECK(flow.stage() == GuidedLoadStage::AwaitPush);
+
+    CHECK(flow.filament_detected() == steps().feed);
+    CHECK(flow.stage() == GuidedLoadStage::Feeding);
+    // A second edge or a tap while the bite runs must not stack a second feed.
+    CHECK(flow.filament_detected().empty());
+    CHECK(flow.extrude().empty());
+    CHECK(flow.done().empty());
+
+    CHECK(flow.command_finished(true).empty());
+    CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
+    CHECK(flow.filament_detected().empty());
+    CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
+    CHECK(flow.extrude() == steps().retry);
+    CHECK(flow.stage() == GuidedLoadStage::Feeding);
+    CHECK(flow.command_finished(true).empty());
+
+    CHECK(flow.done() == steps().flush + "\n" + steps().cleanup);
+    CHECK(flow.stage() == GuidedLoadStage::Finishing);
+    CHECK(flow.command_finished(true).empty());
+    CHECK(flow.stage() == GuidedLoadStage::Finished);
+    CHECK(flow.ended());
+    CHECK(flow.cancel().empty());
+    CHECK(flow.extrude().empty());
+    CHECK(flow.command_finished(false).empty());
+
+    // The same push step by tap, and a cancel while the flush is still running releases.
+    GuidedLoadFlow tapped(steps(), true);
+    CHECK(tapped.extrude() == steps().feed);
+    (void)tapped.command_finished(true);
+    (void)tapped.done();
+    CHECK(tapped.cancel() == steps().release + "\n" + steps().cleanup);
+}
+
+using helix::ui::GuidedLoadModal;
+
+TEST_CASE("GuidedLoadModal: never opens while a print job holds the machine", "[guided_load]") {
+    CHECK(GuidedLoadModal::opens_during(PrintState::Idle));
+    CHECK(GuidedLoadModal::opens_during(PrintState::Complete));
+    CHECK(GuidedLoadModal::opens_during(PrintState::Cancelled));
+    CHECK(GuidedLoadModal::opens_during(PrintState::Error));
+    // Paused is the runout-recovery case: its buttons are motion-gated there,
+    // and every ending would cool the nozzle under the paused job.
+    CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Paused));
+    CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Printing));
+    CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Preparing));
 }

@@ -1,9 +1,10 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/mock_bypass.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -11,11 +12,14 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "filament_sensor_manager.h"
+#include "filament_sensor_types.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
+#include "printer_state.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
 #include "test_helpers/unique_temp_dir.h"
@@ -23,6 +27,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -74,11 +80,7 @@ struct ExternalSpoolCommitFixture : LVGLTestFixture {
     }
 };
 
-} // namespace
-
 // The bypass record round trip (no filament backend: AmsState's own store)
-
-namespace {
 
 SpoolInfo server_spool_1() {
     SpoolInfo spool;
@@ -380,4 +382,144 @@ TEST_CASE("a bypass edit reaches the lane edit listener with the origin it was m
 
     REQUIRE(origins.size() == 1);
     CHECK(origins.front() == helix::SlotEditOrigin::Registry);
+}
+
+// Bypass⇄runout-sensor arming policy (FilamentSensorManager).
+//
+// When bypass engages, RUNOUT-role sensors the firmware holds disabled are
+// armed via SET_FILAMENT_SENSOR and restored on disengage. Policy lives
+// entirely in FilamentSensorManager (sensor abstraction layer); AmsState only
+// notifies the transition. The bypass spool's lane record is
+// test_bypass_lane_record.cpp.
+
+using json = nlohmann::json;
+
+namespace helix {
+
+// Friend shim reaching the manager's private state, same idiom as
+// RunoutScopeTestAccess in test_runout_empty_lane_scope.cpp (per-TU class to
+// avoid an ODR clash).
+class BypassArmingTestAccess {
+  public:
+    static void reset(FilamentSensorManager& mgr) {
+        mgr.set_sync_mode(true);
+        std::lock_guard<std::recursive_mutex> lock(mgr.mutex());
+        mgr.entries_locked().clear();
+        mgr.readings_.clear();
+        mgr.lanes_.clear();
+        mgr.known_.clear();
+        mgr.bypass_armed_.clear();
+        mgr.master_enabled_ = true;
+        mgr.initial_status_received_ = false;
+        mgr.startup_time_ = std::chrono::steady_clock::now() - std::chrono::seconds(10);
+    }
+};
+} // namespace helix
+
+namespace {
+/// Fixture with the mock pair + API; the gcode wire is the client mock's
+/// gcode_script_history().
+class BypassArmingFixture : public HelixTestFixture {
+  public:
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState state;
+    std::unique_ptr<MoonrakerAPIMock> api;
+    FilamentSensorManager& mgr = FilamentSensorManager::instance();
+
+    BypassArmingFixture() {
+        state.init_subjects(false);
+        api = std::make_unique<MoonrakerAPIMock>(client, state);
+        BypassArmingTestAccess::reset(mgr);
+        mgr.set_moonraker_api(api.get());
+    }
+
+    ~BypassArmingFixture() override {
+        helix::ui::UpdateQueue::instance().drain();
+        BypassArmingTestAccess::reset(mgr);
+        mgr.set_moonraker_api(nullptr);
+    }
+
+    /// Discover one switch sensor and give it a first status frame.
+    void seed_toolhead_sensor(bool firmware_enabled) {
+        discover_filament_sensors(mgr, {"filament_switch_sensor filament_sensor"});
+        mgr.set_role("filament_switch_sensor filament_sensor",
+                     static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
+        mgr.update_from_status(
+            json{{"filament_switch_sensor filament_sensor",
+                  {{"filament_detected", true}, {"enabled", firmware_enabled}}}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    std::vector<std::string> gcode_sent() {
+        return client.gcode_script_history();
+    }
+};
+} // namespace
+
+TEST_CASE("bypass arming: one enable on engage, one disable on disengage", "[ams][bypass-arming]") {
+    BypassArmingFixture fx;
+    fx.seed_toolhead_sensor(/*firmware_enabled=*/false);
+    const auto change = [&](bool active) {
+        fx.client.clear_gcode_script_history();
+        fx.mgr.on_bypass_active_changed(active);
+        helix::ui::UpdateQueue::instance().drain();
+        return fx.gcode_sent();
+    };
+    // SET_FILAMENT_SENSOR takes the bare name, without the config section prefix.
+    CHECK(change(true) ==
+          std::vector<std::string>{"SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=1"});
+    CHECK(FilamentSensorManagerTestAccess::has_bypass_armed_sensors(fx.mgr));
+    CHECK(change(true).empty()); // a second backend reporting the same edge
+    CHECK(change(false) ==
+          std::vector<std::string>{"SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=0"});
+    CHECK_FALSE(FilamentSensorManagerTestAccess::has_bypass_armed_sensors(fx.mgr));
+    CHECK(change(false).empty());
+}
+
+TEST_CASE("bypass arming: re-arm after a real firmware disable echo", "[ams][bypass-arming]") {
+    BypassArmingFixture fx;
+    fx.seed_toolhead_sensor(/*firmware_enabled=*/false);
+
+    fx.mgr.on_bypass_active_changed(true);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(fx.gcode_sent().size() == 1);
+
+    // Someone else (a vendor macro) disabled the sensor again mid-bypass; the
+    // next status frame reports it, and a subsequent engage edge re-arms.
+    fx.mgr.update_from_status(json{{"filament_switch_sensor filament_sensor",
+                                    {{"filament_detected", true}, {"enabled", false}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    fx.client.clear_gcode_script_history();
+    fx.mgr.on_bypass_active_changed(false); // restore path: nothing held armed
+    helix::ui::UpdateQueue::instance().drain();
+
+    fx.mgr.on_bypass_active_changed(true);
+    helix::ui::UpdateQueue::instance().drain();
+    auto sent = fx.gcode_sent();
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=1");
+}
+
+TEST_CASE("bypass arming: a wrapped SET_FILAMENT_SENSOR is bypassed for the renamed builtin",
+          "[ams][bypass-arming]") {
+    BypassArmingFixture fx;
+    // A [gcode_macro SET_FILAMENT_SENSOR] with rename_existing saves the state
+    // as a user setting; the temporary arm and restore go to the builtin.
+    REQUIRE(helix::writable_hardware(*fx.api).parse_sensor_toggle_command(
+        json{{"gcode_macro set_filament_sensor",
+              {{"rename_existing", "_SET_FILAMENT_SENSOR"}, {"gcode", "..."}}}}));
+    fx.seed_toolhead_sensor(/*firmware_enabled=*/false);
+
+    fx.mgr.on_bypass_active_changed(true);
+    helix::ui::UpdateQueue::instance().drain();
+    auto sent = fx.gcode_sent();
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "_SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=1");
+
+    fx.client.clear_gcode_script_history();
+    fx.mgr.on_bypass_active_changed(false);
+    helix::ui::UpdateQueue::instance().drain();
+    sent = fx.gcode_sent();
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "_SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=0");
 }

@@ -1,7 +1,8 @@
-// Copyright (C) 2026 356C LLC
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "wifi_interface.h"
+#include "wifi_setup_qr.h"
 
 #include <cstdlib>
 #include <fstream>
@@ -11,6 +12,8 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+using namespace helix;
 
 namespace {
 
@@ -193,4 +196,14 @@ TEST_CASE("find_rfkill_node takes the netdev's own phy, else a wlan switch", "[w
         const auto found = helix::wifi::detail::find_rfkill_node(fr.base + "/sys", "wlan0");
         CHECK(found == (row.expected ? fr.base + "/sys/class/rfkill/" + row.expected : ""));
     }
+}
+
+// The first-run WiFi hint's code: join the setup network, then open the setup page.
+
+TEST_CASE("a secured network carries WPA and its password", "[setup_qr]") {
+    CHECK(wifi_qr_payload("home", "pw") == "WIFI:T:WPA;S:home;P:pw;;");
+}
+
+TEST_CASE("the WIFI format's special characters are escaped with a backslash", "[setup_qr]") {
+    CHECK(wifi_qr_payload("a;b,c:d\\e\"f") == "WIFI:T:nopass;S:a\\;b\\,c\\:d\\\\e\\\"f;;");
 }

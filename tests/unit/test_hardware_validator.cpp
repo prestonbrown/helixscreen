@@ -1,22 +1,21 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_hardware_validator.cpp
- * @brief HardwareValidator over the hardware inventory: what is new, what is not
- *        found, and the notices each earns
- */
-
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/fresh_printer_state.h"
 #include "../test_helpers/notice_capture.h"
 #include "../test_helpers/sensor_manager_test_access.h"
+#include "../test_helpers/subject_notifications.h"
 #include "config.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
 #include "hardware_inventory.h"
+#include "hardware_role_registry.h"
 #include "hardware_validator.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_hardware_validation_state.h"
+#include "printer_state.h"
 
 #include <algorithm>
 #include <string>
@@ -498,4 +497,139 @@ TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own se
     const auto result = validator.validate(&config, client.hardware());
     REQUIRE(result.missing_sensor_roles.size() == 1);
     CHECK(result.missing_sensor_roles[0].klipper_name == kGoneSensor);
+}
+
+// The hardware validation subjects: what a verdict publishes to the Settings panel.
+
+namespace {
+
+int json_number(const char* subject) {
+    return lv_subject_get_int(lv_xml_get_subject(nullptr, subject));
+}
+
+std::string text(const char* subject) {
+    return lv_subject_get_string(lv_xml_get_subject(nullptr, subject));
+}
+
+HardwareValidationResult verdict(int critical, int missing, int fresh) {
+    HardwareValidationResult r;
+    for (int i = 0; i < critical; ++i) {
+        r.critical_missing.push_back(
+            HardwareIssue::critical("heater" + std::to_string(i), HardwareType::HEATER, "Missing"));
+    }
+    for (int i = 0; i < missing; ++i) {
+        r.expected_missing.push_back(
+            HardwareIssue::warning("sensor" + std::to_string(i), HardwareType::SENSOR, "Missing"));
+    }
+    for (int i = 0; i < fresh; ++i) {
+        r.newly_discovered.push_back(
+            HardwareIssue::info("fan" + std::to_string(i), HardwareType::FAN, "New"));
+    }
+    return r;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(FreshRegisteredPrinterState,
+                 "a hardware verdict publishes its counts, badge and wording",
+                 "[characterization][hardware-validation]") {
+    constexpr int kInfo = static_cast<int>(HardwareStatusLevel::INFO);
+    const struct {
+        int critical, missing, fresh, level;
+        const char *title, *detail, *label;
+    } rows[] = {
+        {0, 0, 0, 0, "All Healthy", "All configured hardware detected", "No Hardware Issues"},
+        {2, 0, 0, 2, "2 Issues Detected", "2 critical", "2 Hardware Issues"},
+        {0, 1, 0, 1, "1 Issue Detected", "1 missing", "1 Hardware Issue"},
+        // New hardware is no issue: the headline counts it as new items.
+        {0, 0, 3, kInfo, "3 new items", "Nothing is missing", "3 new items"},
+        {1, 2, 1, 2, "4 Issues Detected", "1 critical, 2 missing, 1 new", "4 Hardware Issues"},
+        {1, 0, 1, 2, "2 Issues Detected", "1 critical, 1 new", "2 Hardware Issues"},
+    };
+    auto& validation = state.hardware_validation_state();
+    for (const auto& row : rows) {
+        INFO(row.critical << " critical, " << row.missing << " missing, " << row.fresh << " new");
+        validation.set_hardware_validation_result(verdict(row.critical, row.missing, row.fresh));
+        CHECK(json_number("hardware_critical_count") == row.critical);
+        CHECK(json_number("hardware_warning_count") == row.missing);
+        CHECK(json_number("hardware_info_count") == row.fresh);
+        CHECK(json_number("hardware_status_level") == row.level);
+        CHECK(text("hardware_status_title") == row.title);
+        CHECK(text("hardware_status_detail") == row.detail);
+        CHECK(text("hardware_issues_label") == row.label);
+        CHECK(validation.has_hardware_issues() == (row.critical + row.missing + row.fresh > 0));
+        CHECK(validation.get_hardware_validation_result().expected_missing.size() ==
+              static_cast<size_t>(row.missing));
+    }
+}
+
+TEST_CASE_METHOD(FreshRegisteredPrinterState, "a new hardware verdict repaints both status labels",
+                 "[characterization][hardware-validation]") {
+    SubjectNotifications title(lv_xml_get_subject(nullptr, "hardware_status_title"));
+    SubjectNotifications detail(lv_xml_get_subject(nullptr, "hardware_status_detail"));
+    state.hardware_validation_state().set_hardware_validation_result(verdict(1, 0, 0));
+    CHECK(title.count == 1);
+    CHECK(detail.count == 1);
+}
+
+// TDD tests for registry-driven role validation in HardwareValidator.
+//
+// Production flow: fan and heater roles are resolved+persisted to config (pre-heal)
+// by FanRoleConfig::from_config and the heater heal block in the discovery sequence,
+// BEFORE HardwareValidator::validate() runs. When a pre-heal fires, validate() sees
+// Tier 0 Resolved and stays silent. A role naming hardware the inventory has seen
+// and discovery no longer reports surfaces as expected_missing.
+//
+// Populate pattern: MoonrakerClientMock::set_fans/set_heaters + client.hardware()
+// Config pattern:   local Config with v3 format via setup_printer_data()
+
+// Local test fixture (separate name from helix::HardwareValidatorConfigFixture
+// in test_hardware_validator.cpp to avoid ODR collision)
+namespace helix {
+class RoleValidatorFixture {
+  protected:
+    Config config;
+    MoonrakerClientMock client;
+
+    void setup_printer_data(const json& printer_data) {
+        helix::setup_printer_data(config, printer_data);
+    }
+
+    void setup_minimal(const json& fans_node = json::object(),
+                       const json& heaters_node = json::object(),
+                       const json& ignored_list = json::array()) {
+        json inventory = json::object();
+        for (const auto& name : ignored_list) {
+            inventory[name.get<std::string>()] = "ignored";
+        }
+        json printer = {{"moonraker_host", "127.0.0.1"},
+                        {"moonraker_port", 7125},
+                        {"hardware", {{"inventory", inventory}}}};
+        if (!fans_node.empty())
+            printer["fans"] = fans_node;
+        if (!heaters_node.empty())
+            printer["heaters"] = heaters_node;
+        setup_printer_data(printer);
+    }
+};
+} // namespace helix
+
+// load_seen_hardware: every fan and heater the inventory has an entry for
+
+TEST_CASE_METHOD(helix::RoleValidatorFixture,
+                 "load_seen_hardware reads the fans and heaters of the inventory",
+                 "[hwvalidate][roles][2044]") {
+    setup_minimal();
+    config.set<json>(config.df() + "hardware/inventory", {{"extruder", "seen"},
+                                                          {"heater_bed", "acknowledged"},
+                                                          {"fan", "seen"},
+                                                          {"fan_generic chamber", "new"},
+                                                          {"neopixel lights", "acknowledged"}});
+
+    const helix::SeenHardware seen = HardwareValidator::load_seen_hardware(&config);
+
+    const std::vector<std::string> fans = {"fan", "fan_generic chamber"};
+    const std::vector<std::string> heaters = {"extruder", "heater_bed"};
+    CHECK(seen.fans == fans);
+    CHECK(seen.heaters == heaters);
 }

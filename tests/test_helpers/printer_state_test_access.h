@@ -171,7 +171,7 @@ class PrinterStateTestAccess {
 
     /// Pin a capability override without going through settings.json, for tests
     /// that need one specific override arm. The config-load path has its own
-    /// coverage in test_capability_overrides.cpp; this is the wiring-level lever.
+    /// coverage in test_capability_matrix.cpp; this is the wiring-level lever.
     static void set_capability_override(PrinterState& ps, const std::string& name,
                                         OverrideState state) {
         ps.capability_overrides_.set_override(name, state);
@@ -186,7 +186,7 @@ class PrinterStateTestAccess {
      * blocking op is under way" means one that has already outlasted that window,
      * so back-date the transition rather than sleeping. Use this instead of
      * writing the subject directly; the settle behaviour itself is covered in
-     * test_idle_timeout_debounce_e2e.cpp.
+     * test_idle_behavior.cpp.
      */
     static void set_sustained_idle_timeout_printing(PrinterState& ps, bool on) {
         lv_subject_set_int(ps.calibration_state().get_idle_timeout_printing_subject(), on ? 1 : 0);

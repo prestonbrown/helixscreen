@@ -20,7 +20,7 @@ using Catch::Approx;
 
 // Anonymous namespace gives this MockBackend internal linkage. Without it, the
 // linker would merge this definition with the differently-laid-out MockBackend
-// in test_sound_polyphony.cpp (an ODR violation): the virtual set_tone()
+// in test_sound_engine.cpp (an ODR violation): the virtual set_tone()
 // dispatched through SoundSequencer would run the wrong class's body and write
 // floats over this object's std::mutex, deadlocking get_tones() forever.
 namespace {

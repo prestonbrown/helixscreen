@@ -209,7 +209,7 @@ beside the `LV_USE_DRAW_*` block it depends on - defining it earlier in `lv_conf
 those switches as unset. `LV_USE_MATRIX` stays on regardless; it is what
 `lv_obj_set_transform()` needs.
 
-`tests/unit/test_style_transform_renders.cpp` guards the behaviour rather than the macro: it
+`tests/unit/test_display_helpers.cpp` guards the behaviour rather than the macro: it
 asserts a 2x widget covers more pixels and a 0.5x widget fewer.
 
 #### Rotation is a per-driver capability

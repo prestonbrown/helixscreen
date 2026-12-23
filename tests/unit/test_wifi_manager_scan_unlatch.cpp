@@ -51,7 +51,7 @@ using namespace helix;
 namespace {
 
 // Test mode + headless LVGL + UpdateQueue for the duration of the test — same
-// shape as test_wifi_manager_auth_debounce.cpp's WifiDebounceFixture.
+// shape as test_wifi_manager.cpp's WifiDebounceFixture.
 struct ScanUnlatchFixture : LVGLTestFixture {
     ScopedRuntimeConfig scoped_config;
 

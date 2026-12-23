@@ -88,7 +88,7 @@ These validate fundamental functionality:
 
 **Print Start** (`test_print_start_collector.cpp`): PRINT_START marker, completion marker, homing/heating phase detection
 
-**UI** (`test_temp_graph.cpp`, `test_temp_graph_controller.cpp`, `test_temp_graph_overlay.cpp`, `test_temp_graph_scaling.cpp`, `test_panel_widget_temp_graph.cpp`): Graph create/destroy
+**UI** (`test_temp_graph.cpp`, `test_temp_graph_controller.cpp`, `test_temp_graph_overlay.cpp`, `test_temp_graph_mapping.cpp`, `test_panel_widget_temp_graph.cpp`): Graph create/destroy
 
 ---
 
@@ -487,7 +487,7 @@ library's `#if` guards hold.
 Seventeen engine-level `tests/unit/test_xml_*.cpp` files migrated into the submodule and were
 deleted here. What stayed: `test_xml_hot_reloader.cpp`, `test_xml_attribute_validator.cpp` and
 `test_xml_card_hittest_sweep.cpp` (HelixScreen tooling, not the engine), plus
-`test_xml_hot_reload_borrowed_subjects.cpp` (`snapshot_borrowed_subjects` /
+`test_xml_hot_reloader.cpp` (`snapshot_borrowed_subjects` /
 `restore_borrowed_subjects`).
 
 ### Adding a test to the submodule suite

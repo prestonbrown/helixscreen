@@ -2,17 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_cache_dir.cpp
  * @brief Cache directory resolution, stale-cache reclaim and state-root migration.
  */
 
+#include "../test_helpers/helix_cache_dir_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
+#include "app_globals.h"
+#include "board_identity.h"
+#include "helix_install_roots.h"
+#include "platform_info.h"
+#include "system/helix_cache_dir_internal.h"
 
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -30,8 +36,6 @@ static void cleanup_dir(const std::string& path) {
 }
 
 // peek_helix_cache_dir() answers "where does the cache go?" without creating the answer.
-
-#include "../test_helpers/helix_cache_dir_test_access.h"
 
 namespace {
 /// Build <root>/<subdir>/marker so a reclaim has something real to remove.
@@ -72,8 +76,6 @@ TEST_CASE("reclaim_cache_paths removes only the named subdir, and an emptied par
 }
 
 // select_stale_paths(): candidate shapes a host build never produces.
-
-#include "system/helix_cache_dir_internal.h"
 
 using helix::cache::detail::CacheCandidate;
 using helix::cache::detail::select_stale_paths;
@@ -239,14 +241,9 @@ TEST_CASE("migrate_state_identity moves the identity, never over one already the
     cleanup_dir(root);
 }
 
-#include "board_identity.h"
-#include "platform_info.h"
-
 using helix::FlashForgeModTree;
 using helix::board::Board;
 using helix::cache::detail::board_cache_candidates;
-
-#include "helix_install_roots.h"
 
 TEST_CASE("every board's cache rung lives under a known state root", "[cache]") {
     // A state root missing from kStateRoots is logs and crash files a debug bundle cannot
@@ -334,4 +331,20 @@ TEST_CASE("state_root_candidates and cache rungs name each board's roots", "[cac
         roots.insert(roots.end(), {"/var/lib/hs", "/h/.hs"});
         CHECK(state_root_candidates(row.board, row.tree, "/var/lib/hs", "/h/.hs") == roots);
     }
+}
+
+TEST_CASE("writable_install_root is empty when the firmware owns the install",
+          "[app_globals][paths][install_root]") {
+    struct ResetOverride {
+        ~ResetOverride() {
+            helix::set_external_updates_default_override(-1);
+        }
+    } reset;
+    const std::string root = "/oem/apps/helixscreen/latest";
+
+    helix::set_external_updates_default_override(1);
+    CHECK(helix::writable_install_root(root).empty());
+
+    helix::set_external_updates_default_override(0);
+    CHECK(helix::writable_install_root(root) == root);
 }

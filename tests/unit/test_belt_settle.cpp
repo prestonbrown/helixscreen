@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_belt_gap_gauge.h"
+
+#include "../../include/belt_pluck_run.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/script_lines.h"
+#include "belt_dsp_probe.h"
+#include "belt_pluck_gate.h"
 #include "belt_settle.h"
+#include "belt_tune_session.h"
+#include "helix-xml/src/xml/lv_xml.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -173,4 +185,127 @@ TEST_CASE("the laps stay over the probed plate", "[belt][settle]") {
         in.front_clearance_mm = 30.0f;
         CHECK(min_y(lap_corners(plan_belt_settle(in).gcode)) == Catch::Approx(40.0f));
     }
+}
+
+using namespace helix::ui;
+using helix::calibration::dsp_ms_is_capable;
+using helix::calibration::kMaxReadMs;
+
+TEST_CASE("pluck_read_budget_ms shrinks with the cores, never past the read limit",
+          "[belt][pluck_gate]") {
+    // One core keeps most of itself for the UI: a tenth of it over a pluck every 1.5 s.
+    CHECK(pluck_read_budget_ms(1, false) == Catch::Approx(150.0));
+    CHECK(pluck_read_budget_ms(0, false) == Catch::Approx(150.0));
+    CHECK(pluck_read_budget_ms(2, false) == Catch::Approx(kMaxReadMs));
+    CHECK(pluck_read_budget_ms(4, true) == Catch::Approx(kMaxReadMs));
+}
+
+TEST_CASE("dsp_ms_is_capable brackets the threshold", "[belt][dsp_probe]") {
+    CHECK(dsp_ms_is_capable(1.0));
+    CHECK(dsp_ms_is_capable(kMaxReadMs - 0.001));
+    CHECK_FALSE(dsp_ms_is_capable(kMaxReadMs + 0.001));
+    CHECK_FALSE(dsp_ms_is_capable(10000.0));
+}
+
+// The pluck flow: quiet, taps, belt A, belt B, compare
+//
+// The real case streams the 2026-11-30 Voron session (tests/fixtures/belt_plucks/
+// voron_2026_11_30/) in the order a user would make it.
+
+namespace {
+
+constexpr const char* kSession = "tests/fixtures/belt_plucks/voron_2026_11_30/";
+constexpr size_t kBatch = 64;
+
+std::vector<AccelSample> load(const std::string& name) {
+    std::ifstream in(std::string(kSession) + name);
+    REQUIRE(in.good());
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return parse_accel_csv(ss.str());
+}
+
+float session_rate() {
+    static const float rate = [] {
+        const auto q = load("quiet.csv");
+        return static_cast<float>(q.size() - 1) / (q.back().time - q.front().time);
+    }();
+    return rate;
+}
+
+/// Streams the clips in batches; returns how many pushes changed the snapshot.
+int play(BeltPluckRun& run, const std::vector<std::string>& clips) {
+    int changes = 0;
+    for (const auto& c : clips) {
+        const auto s = load(c);
+        for (size_t i = 0; i < s.size(); i += kBatch) {
+            AccelBatch b;
+            b.samples.assign(s.begin() + static_cast<std::ptrdiff_t>(i),
+                             s.begin() +
+                                 static_cast<std::ptrdiff_t>(std::min(s.size(), i + kBatch)));
+            changes += run.push(b, session_rate()) ? 1 : 0;
+        }
+    }
+    return changes;
+}
+
+} // namespace
+
+TEST_CASE("BeltPluckRun moves to the next belt only once this one reads",
+          "[belt_tension][pluck_run][slow]") {
+    BeltPluckRun run;
+    play(run, {"quiet.csv", "quiet.csv"});
+    run.skip_taps();
+    REQUIRE(run.snapshot().phase == PluckPhase::BELT_A);
+    CHECK_FALSE(run.snapshot().toolhead_learned);
+    play(run, {"a_pluck_1.csv", "a_pluck_2.csv"});
+    CHECK(run.snapshot().reading.verdict == SeriesVerdict::AGAIN);
+    CHECK_FALSE(run.next());
+    CHECK(run.snapshot().phase == PluckPhase::BELT_A);
+    run.restart_belt();
+    CHECK(run.snapshot().heard == 0);
+}
+
+// The belt gap gauge: pure mapping and severity rules, plus the widget's
+// set() contract (no children, safe before layout).
+
+using helix::calibration::belt_tune::kGaugeWarnHz;
+
+TEST_CASE("belt gap severity bands", "[belt][gauge]") {
+    constexpr float kTol = 1.0f;
+    CHECK(belt_gap_severity(0.0f, kTol) == GapSeverity::MATCHED);
+    CHECK(belt_gap_severity(kTol, kTol) == GapSeverity::MATCHED);
+    CHECK(belt_gap_severity(-kTol, kTol) == GapSeverity::MATCHED);
+    CHECK(belt_gap_severity(kTol + 0.01f, kTol) == GapSeverity::NEAR);
+    CHECK(belt_gap_severity(kGaugeWarnHz, kTol) == GapSeverity::NEAR);
+    CHECK(belt_gap_severity(-kGaugeWarnHz, kTol) == GapSeverity::NEAR);
+    CHECK(belt_gap_severity(kGaugeWarnHz + 0.01f, kTol) == GapSeverity::FAR);
+    CHECK(belt_gap_severity(-8.0f, kTol) == GapSeverity::FAR);
+    // A tolerance wider than the warning band still reads matched inside it.
+    CHECK(belt_gap_severity(3.5f, 4.0f) == GapSeverity::MATCHED);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "belt gap gauge set() is child-free and layout-safe",
+                 "[belt][gauge]") {
+    register_belt_gap_gauge_widget();
+    lv_obj_t* gauge =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "belt_gap_gauge", nullptr));
+    REQUIRE(gauge != nullptr);
+    CHECK(lv_obj_get_child_count(gauge) == 0);
+
+    ui_belt_gap_gauge_set(gauge, 2.5f, std::nullopt, 1.0f, 10.0f);
+    CHECK(lv_obj_get_child_count(gauge) == 0);
+    ui_belt_gap_gauge_set(gauge, -2.5f, 4.0f, 1.0f, 10.0f);
+    CHECK(lv_obj_get_child_count(gauge) == 0);
+
+    // Before layout the gauge has zero size; drawing must be a no-op.
+    lv_obj_set_size(gauge, 0, 0);
+    ui_belt_gap_gauge_set(gauge, 99.0f, -99.0f, 1.0f, 10.0f);
+    lv_obj_invalidate(gauge);
+    lv_refr_now(nullptr);
+
+    lv_obj_set_size(gauge, 200, 40);
+    lv_refr_now(nullptr);
+    ui_belt_gap_gauge_set(nullptr, 1.0f, std::nullopt, 1.0f, 10.0f);
+    CHECK(lv_obj_get_child_count(gauge) == 0);
 }

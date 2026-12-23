@@ -1,15 +1,22 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// Where a baked unit drawing's spools stand, from the lane geometry the bake records.
 
 #include "ams_unit_shell.h"
 #include "unit_art_geometry.h"
+#include "unit_colors.h"
+
+#include <set>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::ui::tray;
 using Catch::Approx;
+using namespace helix;
+using json = nlohmann::json;
+
+// Where a baked unit drawing's spools stand, from the lane geometry the bake records.
 
 TEST_CASE("unit art geometry: the unit view needs an outlet and a tap band per lane",
           "[unit-art][geometry]") {
@@ -96,8 +103,6 @@ TEST_CASE("unit art geometry: a unit with an entry sensor per lane draws it unde
     }
 }
 
-namespace {} // namespace
-
 TEST_CASE("unit art geometry: a flange's distance is measured from its own center",
           "[unit-art][geometry]") {
     const ArtLaneGeom& g = unit_art_geometry("box_turtle", 4)->lane[1];
@@ -114,4 +119,51 @@ TEST_CASE("unit art geometry: a flange's distance is measured from its own cente
     flat.ez_x = flat.ey_x;
     flat.ez_y = flat.ey_y;
     CHECK(std::isinf(art_lane_flange_distance(flat, g.near_x, g.near_y, true)));
+}
+
+// A printed unit's colors: presets, their saved form, and the region layers they tint.
+
+TEST_CASE("unit colors: presets are named, keyed once, and set all three regions",
+          "[unit-colors]") {
+    std::set<std::string> ids;
+    for (const UnitColorPreset& preset : unit_color_presets()) {
+        CHECK(std::string(preset.name).size() > 0);
+        CHECK(ids.insert(preset.id).second);
+        const UnitColors colors = preset.colors();
+        CHECK(colors.main == preset.main);
+        CHECK(colors.accent == preset.accent);
+        CHECK(colors.panels == preset.panels);
+        CHECK(find_unit_color_preset(preset.id) == &preset);
+    }
+    CHECK(ids.size() >= 2);
+    CHECK(find_unit_color_preset("no_such_preset") == nullptr);
+}
+
+TEST_CASE("unit colors: saved as hex by region, unset regions left out", "[unit-colors]") {
+    UnitColors colors;
+    CHECK(unit_colors_to_json(colors) == json::object());
+    colors.set(UnitColorRegion::Main, 0x112233);
+    colors.set(UnitColorRegion::Panels, 0xABCDEF);
+    const json saved = unit_colors_to_json(colors);
+    CHECK(saved == json{{"main", "#112233"}, {"panels", "#ABCDEF"}});
+    CHECK(unit_colors_from_json(saved) == colors);
+    CHECK_FALSE(unit_colors_from_json(saved).accent.has_value());
+
+    // A color carrying alpha bits is kept as plain RGB, and clearing unsets it.
+    colors.set(UnitColorRegion::Accent, 0xFF445566u);
+    CHECK(colors.get(UnitColorRegion::Accent) == 0x445566u);
+    colors.set(UnitColorRegion::Accent, std::nullopt);
+    CHECK_FALSE(colors.get(UnitColorRegion::Accent).has_value());
+}
+
+TEST_CASE("unit colors: a part keeps its own color unless its region is picked", "[unit-colors]") {
+    const uint32_t region_colors[3] = {0x808080, 0xd9bc6a, 0x3d8868};
+    UnitColors colors;
+    colors.main = 0xC02080;
+
+    CHECK(unit_color_part(0x404040, -1, region_colors, colors) == 0x404040u);
+    CHECK(unit_color_part(0x404040, 3, region_colors, colors) == 0x404040u);
+    CHECK(unit_color_part(0x1f5a3e, 2, region_colors, colors) == 0x1f5a3eu);
+    CHECK(unit_color_part(0x404040, 0, region_colors, colors) == 0x601040u);
+    CHECK(unit_color_part(0x404040, 0, region_colors, UnitColors{}) == 0x404040u);
 }

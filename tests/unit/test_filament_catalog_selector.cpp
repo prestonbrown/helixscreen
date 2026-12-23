@@ -1,10 +1,14 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_filament_catalog_picker.h"
 #include "ui_filament_catalog_selector.h"
+#include "ui_modal.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/filament_picker_test_access.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "filament_catalog.h"
 #include "filament_database.h"
 #include "filament_favorites.h"
 #include "filament_variants.h"
@@ -12,7 +16,10 @@
 #include "theme_manager.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <sstream>
+#include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -375,4 +382,141 @@ TEST_CASE_METHOD(SelectorFixture, "browsing to favorites leaves an unstarred ent
     sel.select_product_for_test("generic-abs");
     REQUIRE(sel.highlighted() != nullptr);
     CHECK(sel.highlighted()->name == "ABS");
+}
+
+using helix::ui::FilamentCatalogPickerModal;
+using helix::ui::FilamentPickerTestAccess;
+
+TEST_CASE_METHOD(XMLTestFixture, "a tap on a product row picks it and closes the picker",
+                 "[filament_picker][lane_material_save]") {
+    FilamentCatalogPickerModal modal;
+    std::optional<EffectiveFilament> got;
+    modal.show(lv_screen_active(), std::string("PLA"),
+               [&](const EffectiveFilament& ef) { got = ef; });
+
+    // A highlight the picker moves on its own is not a pick.
+    FilamentPickerTestAccess::select_first_product(modal);
+    const std::string id = FilamentPickerTestAccess::highlighted_id(modal);
+    REQUIRE_FALSE(id.empty());
+    REQUIRE_FALSE(got.has_value());
+
+    FilamentPickerTestAccess::tap_row(modal, id);
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(got.has_value());
+    CHECK(got->id == id);
+    CHECK_FALSE(modal.is_visible());
+}
+
+namespace {
+
+lv_obj_t* widget_in(lv_obj_t* parent, const char* name) {
+    lv_obj_t* found = lv_obj_find_by_name(parent, name);
+    REQUIRE(found != nullptr);
+    return found;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "picker macro row names the preset material's macro and opens its setting",
+                 "[filament_picker][2183]") {
+    // Without a macro the row reads "None"; with HEAT_ABS, by whether it heats.
+    const bool with_macro = GENERATE(false, true, true);
+    const bool heats = GENERATE(true, false);
+    CAPTURE(with_macro, heats);
+    FilamentCatalogPickerModal modal;
+    int opened = 0;
+    lv_obj_t* opened_on = nullptr;
+    modal.set_macro_callback(
+        [&](lv_obj_t* screen) {
+            ++opened;
+            opened_on = screen;
+        },
+        with_macro ? "HEAT_ABS" : "", heats);
+    modal.show(lv_screen_active(), std::string("ABS"), [](const EffectiveFilament&) {});
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE_FALSE(lv_obj_is_hidden(FilamentPickerTestAccess::macro_row(modal)));
+    CHECK(lv_obj_is_hidden(widget_in(modal.dialog(), "preheat_macro_label_heats")) == !heats);
+    CHECK(lv_obj_is_hidden(widget_in(modal.dialog(), "preheat_macro_label")) == heats);
+    CHECK(lv_obj_is_hidden(widget_in(modal.dialog(), "preheat_macro_none")) == with_macro);
+    CHECK(std::string(lv_label_get_text(widget_in(modal.dialog(), "preheat_macro_value"))) ==
+          (with_macro ? "HEAT_ABS" : ""));
+
+    FilamentPickerTestAccess::press_macro(modal);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(opened == 1);
+    // The row's callback gets the screen the picker was on.
+    CHECK(opened_on == lv_screen_active());
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+}
+
+namespace fs = std::filesystem;
+
+using helix::Config;
+
+namespace {
+
+/// Sandboxes HELIX_CONFIG_DIR into a temp directory and points the Config
+/// singleton at a settings.json inside it, so toggle_favorite()'s save() has a
+/// real file to write; a reload is simulated by re-running init() on the same
+/// path. clear_path() in teardown drops the singleton's path before the
+/// directory disappears (config.h documents exactly this fixture shape).
+class FavoritesConfigFixture {
+  protected:
+    fs::path dir_;
+
+    FavoritesConfigFixture() {
+        dir_ = fs::temp_directory_path() / ("helix_favorites_test_" + std::to_string(::getpid()));
+        fs::remove_all(dir_);
+        fs::create_directories(dir_);
+        if (const char* prev = std::getenv("HELIX_CONFIG_DIR")) {
+            saved_env_ = prev;
+            had_env_ = true;
+        }
+        setenv("HELIX_CONFIG_DIR", dir_.string().c_str(), 1);
+        Config::get_instance()->init((dir_ / "settings.json").string());
+    }
+
+    ~FavoritesConfigFixture() {
+        if (had_env_) {
+            setenv("HELIX_CONFIG_DIR", saved_env_.c_str(), 1);
+        } else {
+            unsetenv("HELIX_CONFIG_DIR");
+        }
+        Config::get_instance()->clear_path();
+        std::error_code ec;
+        fs::remove_all(dir_, ec);
+    }
+
+  private:
+    std::string saved_env_;
+    bool had_env_ = false;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FavoritesConfigFixture, "toggle_favorite persists per id across a config reload",
+                 "[favorites][filament_picker]") {
+    namespace favs = helix::filament_favorites;
+    auto stored = [] { return Config::get_instance()->get_string_array(favs::kFavoriteIdsPath); };
+    // Favorites are read from Config on every query, so init() stands in for an app restart.
+    auto reload = [this] { Config::get_instance()->init((dir_ / "settings.json").string()); };
+    REQUIRE_FALSE(favs::is_favorite("generic-pla"));
+
+    CHECK(favs::toggle_favorite("generic-pla"));
+    CHECK(favs::toggle_favorite("sunlu-pla-plus-2-0"));
+    reload();
+    CHECK(stored() == std::vector<std::string>{"generic-pla", "sunlu-pla-plus-2-0"});
+
+    CHECK_FALSE(favs::toggle_favorite("generic-pla"));
+    reload();
+    CHECK_FALSE(favs::is_favorite("generic-pla"));
+    CHECK(favs::is_favorite("sunlu-pla-plus-2-0"));
+    CHECK(stored() == std::vector<std::string>{"sunlu-pla-plus-2-0"});
+
+    // An empty id is never a member.
+    CHECK_FALSE(favs::toggle_favorite(""));
+    CHECK_FALSE(favs::is_favorite(""));
 }

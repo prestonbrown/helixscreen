@@ -110,7 +110,7 @@ class MaterialTempsOverlay : public OverlayBase {
 
     /// Reject-toast buffer for the localized range messages (nozzle, bed,
     /// chamber). Must hold the longest locale at the widest bound (ru is the
-    /// longest today); test_material_temps_chamber pins that it does.
+    /// longest today); test_material_temps_edit pins that it does.
     static constexpr size_t kToastBufBytes = 128;
 
   protected:

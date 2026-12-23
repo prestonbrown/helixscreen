@@ -3,14 +3,33 @@
 
 #include "core/gcode_filename.h"
 #include "firmware_3mf_extract.h"
+#include "print_file_data.h"
 
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 
+using helix::choose_usb_copy_target;
 using helix::firmware_3mf::is_plate_extract;
-
 using helix::gcode::resolve_gcode_filename;
+
+namespace {
+
+/// Names the plugin's link directory for one test and forgets it after.
+struct PluginLinkDir {
+    explicit PluginLinkDir(const std::string& dir) {
+        helix::gcode::set_plugin_link_dir(dir);
+    }
+    ~PluginLinkDir() {
+        helix::gcode::set_plugin_link_dir("");
+    }
+};
+
+int g_hook_calls = 0;
+
+std::string g_hook_name;
+
+} // namespace
 
 // firmware_3mf::is_plate_extract() - a firmware plate-numbered .3mf extract
 
@@ -138,18 +157,6 @@ TEST_CASE("make_rewritten_gcode_path() keeps a staged name within NAME_MAX",
 
 // thumbnail_source_describes() - may this override still name this print?
 
-namespace {
-/// Names the plugin's link directory for one test and forgets it after.
-struct PluginLinkDir {
-    explicit PluginLinkDir(const std::string& dir) {
-        helix::gcode::set_plugin_link_dir(dir);
-    }
-    ~PluginLinkDir() {
-        helix::gcode::set_plugin_link_dir("");
-    }
-};
-} // namespace
-
 TEST_CASE("the plugin's link directory comes from its status, the hidden default always",
           "[filename_utils][identity][staging]") {
     // Not reported yet: only the plugin's default resolves.
@@ -194,8 +201,48 @@ TEST_CASE("contains_cjk() finds the CJK blocks and nothing beside them", "[filen
     CHECK_FALSE(contains_cjk("\xe6\x41\x8b"));     // broken continuation byte
 }
 
-namespace {
-int g_hook_calls = 0;
-std::string g_hook_name;
+// Naming a USB file's copy in Moonraker's usb_prints folder.
 
-} // namespace
+TEST_CASE("choose_usb_copy_target never replaces a different file", "[usb][usb_copy_name]") {
+    SECTION("absent: the file's own name, uploaded") {
+        const auto t = choose_usb_copy_target("part.gcode", 100, {});
+        CHECK(t.name == "part.gcode");
+        CHECK_FALSE(t.reuse);
+    }
+
+    SECTION("present with the same size: reused") {
+        const auto t = choose_usb_copy_target("part.gcode", 100, {{"part.gcode", 100}});
+        CHECK(t.name == "part.gcode");
+        CHECK(t.reuse);
+    }
+
+    SECTION("present with another size: the first suffix") {
+        const auto t = choose_usb_copy_target("part.gcode", 100, {{"part.gcode", 99}});
+        CHECK(t.name == "part (2).gcode");
+        CHECK_FALSE(t.reuse);
+    }
+
+    SECTION("suffix (2) holding another file too: (3)") {
+        const auto t =
+            choose_usb_copy_target("part.gcode", 100, {{"part.gcode", 99}, {"part (2).gcode", 98}});
+        CHECK(t.name == "part (3).gcode");
+        CHECK_FALSE(t.reuse);
+    }
+
+    SECTION("an earlier suffixed copy of the same size is reused") {
+        const auto t = choose_usb_copy_target("part.gcode", 100,
+                                              {{"part.gcode", 99}, {"part (2).gcode", 100}});
+        CHECK(t.name == "part (2).gcode");
+        CHECK(t.reuse);
+    }
+
+    SECTION("the suffix goes before the last extension only") {
+        const auto t = choose_usb_copy_target("cube.v2.gcode", 1, {{"cube.v2.gcode", 2}});
+        CHECK(t.name == "cube.v2 (2).gcode");
+    }
+
+    SECTION("no extension") {
+        const auto t = choose_usb_copy_target("part", 1, {{"part", 2}});
+        CHECK(t.name == "part (2)");
+    }
+}

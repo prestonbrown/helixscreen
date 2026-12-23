@@ -1,20 +1,18 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_snapmaker_nozzle_offset.cpp
- * @brief The U1 multi-toolhead offset calibration plan and its runner
- *
- * The invariant the runner tests pin is the exit discipline: every command
- * after PRESTART refuses outside the firmware's XYZ_OFFSET_CALIBRATE state,
- * and EXIT is the only way out, so a finished, failed or cancelled run sends
- * it exactly once and a run that never started sends nothing.
- */
+// Copyright (C) 2025-2026 356C LLC
 
 #include "ui_snapmaker_nozzle_offset_overlay.h"
 
+#include "../lvgl_test_fixture.h"
+#include "app_globals.h"
+#include "calibration_history_store.h"
 #include "cleanup_hold.h"
+#include "core/update_queue.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
+#include "snapmaker_nozzle_properties.h"
 
 #include <memory>
 #include <string>
@@ -24,6 +22,17 @@
 #include "hv/json.hpp"
 
 using namespace helix::snapmaker::nozzle_offset;
+using namespace helix;
+using Phase = helix::snapmaker::nozzle_offset::Runner::Phase;
+using nlohmann::json;
+using namespace helix::snapmaker::nozzle;
+
+// The U1 multi-toolhead offset calibration plan and its runner
+//
+// The invariant the runner tests pin is the exit discipline: every command
+// after PRESTART refuses outside the firmware's XYZ_OFFSET_CALIBRATE state,
+// and EXIT is the only way out, so a finished, failed or cancelled run sends
+// it exactly once and a run that never started sends nothing.
 
 namespace {
 
@@ -425,5 +434,192 @@ TEST_CASE("a live run holds the heater until it ends", "[snapmaker][nozzle_offse
     SECTION("destroyed") {
         runner.reset();
         CHECK_FALSE(CleanupHold::any_held_signal_safe());
+    }
+}
+
+// A finished U1 toolhead offset calibration shows up as run on the Calibration screen
+
+namespace {
+
+/// Every gcode succeeds at once; database writes go nowhere.
+class AcceptingAPI : public MoonrakerAPI {
+  public:
+    using MoonrakerAPI::MoonrakerAPI;
+    void execute_gcode(const std::string&, SuccessCallback on_success, ErrorCallback, uint32_t,
+                       bool, SuccessCallback, bool, bool) override {
+        if (on_success) {
+            on_success();
+        }
+    }
+    void database_post_item(const std::string&, const std::string&, const nlohmann::json&,
+                            helix::SharedCallback<void()>, ErrorCallback) override {}
+};
+
+struct NozzleRunFixture : public LVGLTestFixture {
+    NozzleRunFixture() {
+        state.init_subjects(false);
+        set_moonraker_api(&api);
+        calibration::CalibrationHistory::instance().clear();
+        overlay.init_subjects();
+        overlay.runner().reset();
+    }
+    ~NozzleRunFixture() override {
+        overlay.runner().reset();
+        calibration::CalibrationHistory::instance().clear();
+        set_moonraker_api(saved_api);
+    }
+    static bool recorded() {
+        return calibration::CalibrationHistory::instance().entry("tool_offsets") != nullptr;
+    }
+
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState state;
+    AcceptingAPI api{client, state};
+    helix::IMoonrakerAPI* saved_api = get_moonraker_api();
+    ui::SnapmakerNozzleOffsetOverlay& overlay = ui::get_snapmaker_nozzle_offset_overlay();
+};
+
+} // namespace
+
+TEST_CASE_METHOD(NozzleRunFixture, "a finished nozzle offset run is recorded as a tool offsets run",
+                 "[snapmaker][nozzle_offset][history]") {
+    REQUIRE_FALSE(recorded());
+    overlay.runner().start();
+    for (int i = 0; i < 100 && overlay.runner().phase() != Phase::Done; ++i) {
+        ui::UpdateQueue::instance().drain();
+        if (overlay.runner().phase() == Phase::AwaitingUser) {
+            overlay.runner().confirm();
+        }
+    }
+    REQUIRE(overlay.runner().phase() == Phase::Done);
+    CHECK(recorded());
+}
+
+TEST_CASE_METHOD(NozzleRunFixture, "a failed nozzle offset run is not recorded",
+                 "[snapmaker][nozzle_offset][history]") {
+    overlay.runner().start();
+    ui::UpdateQueue::instance().drain();
+    overlay.runner().cancel();
+    ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(recorded());
+}
+
+// The U1's per-head nozzle call: option text, the params a pick sends, and
+//        how the firmware's reply is read.
+
+namespace {
+
+Nozzle nozzle_of(double mm, const char* type) {
+    return Nozzle{mm, std::string(type)};
+}
+
+Nozzle diameter_only(double mm) {
+    return Nozzle{mm, std::nullopt};
+}
+
+Nozzle flow_only(const char* type) {
+    return Nozzle{std::nullopt, std::string(type)};
+}
+
+} // namespace
+
+TEST_CASE("each nozzle option names exactly one firmware value, both ways",
+          "[snapmaker][nozzle][nozzle_properties]") {
+    CHECK(diameter_options() == std::vector<std::string>{"0.2 mm", "0.4 mm", "0.6 mm", "0.8 mm"});
+    CHECK(flow_options() == std::vector<std::string>{"Standard", "High Flow"});
+
+    for (const auto& [mm, option] :
+         {std::pair{0.2, "0.2 mm"}, {0.4, "0.4 mm"}, {0.6, "0.6 mm"}, {0.8, "0.8 mm"}}) {
+        CAPTURE(mm);
+        CHECK(diameter_option(mm) == option);
+        CHECK(diameter_from_option(option) == std::optional<double>(mm));
+    }
+    CHECK(diameter_option(static_cast<double>(0.2f)) == "0.2 mm");
+    CHECK(diameter_option(0.25).empty());
+    CHECK(diameter_option(1.0).empty());
+    CHECK_FALSE(diameter_from_option("0.25 mm").has_value());
+    CHECK_FALSE(diameter_from_option("0.4").has_value());
+
+    for (const auto& [value, option] :
+         {std::pair{"standard", "Standard"}, {"high_flow", "High Flow"}}) {
+        CAPTURE(value);
+        CHECK(flow_option(value) == option);
+        CHECK(volume_type_from_option(option) == std::optional<std::string>(value));
+    }
+    CHECK(flow_option("High Flow").empty());
+    CHECK(flow_option("").empty());
+    CHECK_FALSE(volume_type_from_option("high_flow").has_value());
+}
+
+TEST_CASE("the flow type can be changed where it matters",
+          "[snapmaker][nozzle][nozzle_properties]") {
+    CHECK(flow_selectable(nozzle_of(0.4, "standard")));
+    CHECK(flow_selectable(nozzle_of(0.4, "high_flow")));
+    // A head must always be able to leave High Flow.
+    CHECK(flow_selectable(nozzle_of(0.6, "high_flow")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.2, "standard")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.6, "standard")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.8, "standard")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.5, "high_flow")));
+    CHECK_FALSE(flow_selectable(flow_only("high_flow")));
+}
+
+TEST_CASE("a pick builds the params the firmware needs", "[snapmaker][nozzle][nozzle_properties]") {
+    struct Row {
+        const char* name;
+        int head;
+        Nozzle report;
+        Nozzle pick;
+        json params; // null: nothing is sent
+    };
+    const Nozzle standard = nozzle_of(0.4, "standard");
+    const Nozzle high = nozzle_of(0.4, "high_flow");
+    const Row rows[] = {
+        {"a new size sends the size alone",
+         2,
+         standard,
+         diameter_only(0.6),
+         {{"extruder", 2}, {"diameter", 0.6}}},
+        {"a flow pick names the head's own size",
+         0,
+         standard,
+         flow_only("high_flow"),
+         {{"extruder", 0}, {"diameter", 0.4}, {"volume_type", "high_flow"}}},
+        {"no size reported", 1, Nozzle{}, flow_only("standard"), nullptr},
+        {"no usable size", 1, diameter_only(0.5), flow_only("high_flow"), nullptr},
+        {"leaving 0.4 for 0.2 drops High Flow",
+         3,
+         high,
+         diameter_only(0.2),
+         {{"extruder", 3}, {"diameter", 0.2}, {"volume_type", "standard"}}},
+        {"leaving 0.4 for 0.8 drops High Flow",
+         3,
+         high,
+         diameter_only(0.8),
+         {{"extruder", 3}, {"diameter", 0.8}, {"volume_type", "standard"}}},
+        {"stuck on High Flow can leave it",
+         1,
+         nozzle_of(0.6, "high_flow"),
+         flow_only("standard"),
+         {{"extruder", 1}, {"diameter", 0.6}, {"volume_type", "standard"}}},
+        {"but not enter it", 1, nozzle_of(0.6, "standard"), flow_only("high_flow"), nullptr},
+        {"same size", 0, standard, diameter_only(0.4), nullptr},
+        {"same flow", 0, standard, flow_only("standard"), nullptr},
+        {"same both", 0, standard, standard, nullptr},
+        // Writing 0.2 again would needlessly clear the head's filament info.
+        {"a float 0.2 reading is the 0.2 option", 0, diameter_only(static_cast<double>(0.2f)),
+         diameter_only(0.2), nullptr},
+        {"nothing picked", 0, standard, Nozzle{}, nullptr},
+        {"unreported size differs from any pick",
+         3,
+         Nozzle{},
+         diameter_only(0.2),
+         {{"extruder", 3}, {"diameter", 0.2}}},
+        {"an unlisted size is never sent", 0, standard, diameter_only(0.5), nullptr},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto p = change_params(r.head, r.report, r.pick);
+        CHECK(p.value_or(json()) == r.params);
     }
 }

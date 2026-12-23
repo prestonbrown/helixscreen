@@ -31,6 +31,69 @@
 
 using namespace helix;
 
+namespace {
+
+/// Saves the active printer's host and port and puts them back, since a passed test
+/// persists the address it reached.
+struct SavedMoonrakerAddress {
+    Config* cfg = Config::get_instance();
+    std::string host_key = cfg->df() + helix::wizard::MOONRAKER_HOST;
+    std::string port_key = cfg->df() + helix::wizard::MOONRAKER_PORT;
+    std::string host = cfg->get<std::string>(host_key, "");
+    int port = cfg->get<int>(port_key, 7125);
+    ~SavedMoonrakerAddress() {
+        cfg->set<std::string>(host_key, host);
+        cfg->set<int>(port_key, port);
+    }
+};
+
+/// The connection step is a process-wide singleton: put its port field back the way a
+/// fresh step shows it.
+struct RestoreDefaultPortField {
+    WizardConnectionStep* step;
+    ~RestoreDefaultPortField() {
+        // Writing the field reads as a typed port while the screen is up, so
+        // cleanup() comes after and forgets that.
+        lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_port"), "7125");
+        step->cleanup();
+    }
+};
+
+lv_obj_t* create_step_and_test(WizardConnectionStep* step, lv_obj_t* parent) {
+    step->init_subjects();
+    step->register_callbacks();
+    step->set_mdns_discovery(std::make_unique<MockMdnsDiscovery>());
+    lv_obj_t* root = step->create(parent);
+    REQUIRE(root != nullptr);
+    lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "10.9.9.9");
+    return root;
+}
+
+void click_test(lv_obj_t* root) {
+    lv_obj_t* btn = lv_obj_find_by_name(root, "btn_test_connection");
+    REQUIRE(btn != nullptr);
+    lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+constexpr const char* kWizardKey = "0123456789abcdef0123456789abcdef";
+
+/// Puts the saved key and the step's key field back the way a fresh install has them.
+struct RestoreApiKey {
+    Config* cfg = Config::get_instance();
+    std::string key_path = cfg->df() + "moonraker_api_key";
+    nlohmann::json saved =
+        cfg->try_get_json(key_path) ? *cfg->try_get_json(key_path) : nlohmann::json(false);
+    ~RestoreApiKey() {
+        cfg->set(key_path, saved);
+        lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_api_key"), "");
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "connection_login_required"), 0);
+        helix::moonraker_auth::set_credential({});
+    }
+};
+
+} // namespace
+
 extern helix::Subject connection_test_passed;
 
 class WizardConnectionGateFixture : public LVGLTestFixture {
@@ -215,53 +278,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 // Moonraker behind a web server answers only on port 80
-
-namespace {
-
-/// Saves the active printer's host and port and puts them back, since a passed test
-/// persists the address it reached.
-struct SavedMoonrakerAddress {
-    Config* cfg = Config::get_instance();
-    std::string host_key = cfg->df() + helix::wizard::MOONRAKER_HOST;
-    std::string port_key = cfg->df() + helix::wizard::MOONRAKER_PORT;
-    std::string host = cfg->get<std::string>(host_key, "");
-    int port = cfg->get<int>(port_key, 7125);
-    ~SavedMoonrakerAddress() {
-        cfg->set<std::string>(host_key, host);
-        cfg->set<int>(port_key, port);
-    }
-};
-
-/// The connection step is a process-wide singleton: put its port field back the way a
-/// fresh step shows it.
-struct RestoreDefaultPortField {
-    WizardConnectionStep* step;
-    ~RestoreDefaultPortField() {
-        // Writing the field reads as a typed port while the screen is up, so
-        // cleanup() comes after and forgets that.
-        lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_port"), "7125");
-        step->cleanup();
-    }
-};
-
-lv_obj_t* create_step_and_test(WizardConnectionStep* step, lv_obj_t* parent) {
-    step->init_subjects();
-    step->register_callbacks();
-    step->set_mdns_discovery(std::make_unique<MockMdnsDiscovery>());
-    lv_obj_t* root = step->create(parent);
-    REQUIRE(root != nullptr);
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "10.9.9.9");
-    return root;
-}
-
-void click_test(lv_obj_t* root) {
-    lv_obj_t* btn = lv_obj_find_by_name(root, "btn_test_connection");
-    REQUIRE(btn != nullptr);
-    lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-} // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Connection step: Moonraker found on port 80 is connected to and saved",
@@ -568,26 +584,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 // Moonraker behind its login (prestonbrown/helixscreen#1929)
 
-namespace {
-
-constexpr const char* kWizardKey = "0123456789abcdef0123456789abcdef";
-
-/// Puts the saved key and the step's key field back the way a fresh install has them.
-struct RestoreApiKey {
-    Config* cfg = Config::get_instance();
-    std::string key_path = cfg->df() + "moonraker_api_key";
-    nlohmann::json saved =
-        cfg->try_get_json(key_path) ? *cfg->try_get_json(key_path) : nlohmann::json(false);
-    ~RestoreApiKey() {
-        cfg->set(key_path, saved);
-        lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_api_key"), "");
-        lv_subject_set_int(lv_xml_get_subject(nullptr, "connection_login_required"), 0);
-        helix::moonraker_auth::set_credential({});
-    }
-};
-
-} // namespace
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Connection step: a printer that requires a login asks for its API key",
                  "[wizard][connection][api-key]") {
@@ -633,5 +629,89 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         REQUIRE(client.fire_connected());
         helix::ui::UpdateQueue::instance().drain();
         CHECK(restore_key.cfg->get<std::string>(restore_key.key_path, "") == kWizardKey);
+    }
+}
+
+TEST_CASE("Wizard Connection: host validation", "[wizard][connection][validation][security]") {
+    struct Row {
+        std::string input;
+        bool valid;
+    };
+    const std::string label(63, 'a');
+    const std::string four = std::string(61, 'a') + "." + std::string(61, 'a') + "." +
+                             std::string(61, 'a') + "." + std::string(61, 'a'); // 247 chars
+    const Row rows[] = {
+        {"192.168.1.1", true},
+        {"255.255.255.255", true},
+        {"0.0.0.0", true},
+        {"256.1.1.1", false},
+        {"192.168.1", false},
+        {"192.168.1.1.1", false},
+        {"192.168.-1.1", false},
+        {"192.168..1", false},
+        {".192.168.1.1", false},
+        {"192.168.1.1.", false},
+        {"localhost", true},
+        {"a", true},
+        {"PRINTER", true},
+        {"3d-printer-01", true},
+        {"my-printer.local", true},
+        {"sub.domain.example.com", true},
+        {"", false},
+        {" ", false},
+        {"printer ", true}, // trimmed
+        {" printer", true},
+        {"my printer", false},
+        {"printer!", false},
+        {"printer@local", false},
+        {"printer#1", false},
+        {"-printer", false},
+        {"printer-", false},
+        {"printer..local", false},
+        {".printer", false},
+        {"printer.", false},
+        {label, true},
+        {label + "a", false},
+        {four, true},
+        {four + "xxxxxx", false},
+        // Shell, path, escape and markup injection.
+        {"192.168.1.1; rm -rf /", false},
+        {"localhost && echo hacked", false},
+        {"printer.local | cat /etc/passwd", false},
+        {"192.168.1.1`whoami`", false},
+        {"$(reboot)", false},
+        {"printer.local\"; DROP TABLE users; --", false},
+        {"../../../etc/passwd", false},
+        {"\\\\attacker\\share", false},
+        {"printer.local%00", false},
+        {"printer.local%0A", false},
+        {"<script>alert('xss')</script>", false},
+        {"192.168.1.1\"><script>alert(1)</script>", false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.input);
+        CHECK(is_valid_ip_or_hostname(row.input) == row.valid);
+    }
+}
+
+// A factory reset or --wizard re-run persists an empty moonraker_host, which must read as "not
+// configured": localhost, except on Android where Moonraker is always remote.
+TEST_CASE("Wizard Connection: default host resolution", "[wizard][connection][prefill]") {
+    struct Row {
+        const char* stored;
+        bool android;
+        const char* expected;
+    };
+    const Row rows[] = {
+        {"", false, "127.0.0.1"},
+        {"   ", false, "127.0.0.1"},
+        {"", true, ""},
+        {"192.168.1.50", false, "192.168.1.50"},
+        {"printer.local", false, "printer.local"},
+        {"192.168.1.50", true, "192.168.1.50"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.stored, row.android);
+        CHECK(helix::resolve_moonraker_host_default(row.stored, row.android) == row.expected);
     }
 }

@@ -1,6 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../include/wifi_5ghz_detection.h"
+#include "../../include/wifi_backend.h"
+#include "../../include/wifi_ui_utils.h"
 #include "wifi_ap_steering.h"
 
 #include <optional>
@@ -11,11 +14,15 @@
 
 using helix::WifiApSteering;
 using Bssid = WifiApSteering::Bssid;
+using helix::ui::wifi::wifi_format_band_label;
+using helix::ui::wifi::wifi_scan_spans_multiple_bands;
 
 namespace {
 
 const Bssid kApA{0x76, 0x83, 0xc2, 0x9c, 0xac, 0x2a};
+
 const Bssid kApB{0x7e, 0x45, 0x58, 0xf7, 0xae, 0x34};
+
 const Bssid kApC{0x7e, 0x45, 0x58, 0xf7, 0xa2, 0x7c};
 
 constexpr int64_t STALL = WifiApSteering::kLinkStallSilenceMs;
@@ -235,4 +242,131 @@ TEST_CASE("AP memory: reads the stored record and skips what it cannot read", "[
     auto mixed = helix::parse_ap_avoid_records("junk,76:83:c2:9c:ac:2a=2,,7e:45:58:f7:a2:7c=x");
     REQUIRE(mixed.size() == 1);
     CHECK(mixed[0] == helix::ApAvoidRecord{kApA, 2});
+}
+
+TEST_CASE("wifi_parse_freq_list_has_5ghz: any frequency of 5000 or above means 5 GHz",
+          "[wifi][5ghz]") {
+    struct Row {
+        const char* text;
+        bool has_5ghz;
+    };
+    const Row rows[] = {
+        {"2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462", false},
+        {"2412 2437 5180 5240", true},
+        {"5180", true},
+        {"", false},
+        {"FAIL", false},
+        {"UNKNOWN COMMAND", false},
+        {"2412 abc 5180 xyz", true},
+        {"2412 abc 2437 xyz", false},
+        {"2412\t5180\t5240", true},
+        {"2412   5180   5240", true},
+        {"  2412 5180  \n", true},
+        {"\t 2412 \t 2437 \n", false},
+    };
+    for (const Row& row : rows) {
+        INFO("\"" << row.text << "\"");
+        CHECK(wifi_parse_freq_list_has_5ghz(row.text) == row.has_5ghz);
+    }
+}
+
+// wifi_parse_iw_phy_has_5ghz Tests
+
+static const char* kIwOutputDualBand = "Band 1:\n"
+                                       "    Frequencies:\n"
+                                       "        * 2412 MHz [1] (20.0 dBm)\n"
+                                       "        * 2437 MHz [6] (20.0 dBm)\n"
+                                       "        * 2462 MHz [11] (20.0 dBm)\n"
+                                       "Band 2:\n"
+                                       "    Frequencies:\n"
+                                       "        * 5180 MHz [36] (20.0 dBm)\n"
+                                       "        * 5240 MHz [48] (20.0 dBm)\n";
+
+static const char* kIwOutput24Only = "Band 1:\n"
+                                     "    Frequencies:\n"
+                                     "        * 2412 MHz [1] (20.0 dBm)\n"
+                                     "        * 2417 MHz [2] (20.0 dBm)\n"
+                                     "        * 2422 MHz [3] (20.0 dBm)\n"
+                                     "        * 2427 MHz [4] (20.0 dBm)\n"
+                                     "        * 2432 MHz [5] (20.0 dBm)\n"
+                                     "        * 2437 MHz [6] (20.0 dBm)\n"
+                                     "        * 2442 MHz [7] (20.0 dBm)\n"
+                                     "        * 2447 MHz [8] (20.0 dBm)\n"
+                                     "        * 2452 MHz [9] (20.0 dBm)\n"
+                                     "        * 2457 MHz [10] (20.0 dBm)\n"
+                                     "        * 2462 MHz [11] (20.0 dBm)\n";
+
+TEST_CASE("wifi_parse_iw_phy_has_5ghz: reads the MHz lines", "[wifi][5ghz]") {
+    struct Row {
+        const char* name;
+        const char* output;
+        bool has_5ghz;
+    };
+    const Row rows[] = {
+        {"dual band", kIwOutputDualBand, true},
+        {"2.4 GHz only", kIwOutput24Only, false},
+        {"empty", "", false},
+        {"truncated", "Band 1:\n    Frequenc", false},
+        {"no MHz markers", "some random text\nwithout frequency data\n", false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(wifi_parse_iw_phy_has_5ghz(row.output) == row.has_5ghz);
+    }
+}
+
+TEST_CASE("wifi_parse_nm_wifi_properties_has_5ghz: only a 5 GHz yes counts", "[wifi][5ghz]") {
+    struct Row {
+        const char* props;
+        bool has_5ghz;
+    };
+    const Row rows[] = {
+        {"WIFI-PROPERTIES.FREQ:5GHZ:yes", true},
+        {"WIFI-PROPERTIES.FREQ:2GHZ:yes\nWIFI-PROPERTIES.FREQ:5GHZ:yes\nWIFI-PROPERTIES.WFD:no\n",
+         true},
+        {"Supports 5 GHz band", true},
+        {"WIFI-PROPERTIES.FREQ:5GHZ:no", false},
+        {"", false},
+        {"WIFI-PROPERTIES.FREQ:2GHZ:yes\nWIFI-PROPERTIES.WFD:no\n", false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.props);
+        CHECK(wifi_parse_nm_wifi_properties_has_5ghz(row.props) == row.has_5ghz);
+    }
+}
+
+// Band preservation across scan-result deduplication (helixscreen#1189)
+//
+// A dual-band router broadcasts one SSID twice and 2.4GHz usually wins on RSSI.
+// The list shows one row per SSID carrying the union of every band it was seen on.
+
+TEST_CASE("wifi_format_band_label renders a compact badge", "[wifi][band][1189]") {
+    CHECK(wifi_format_band_label(WIFI_BAND_NONE).empty());
+    CHECK(wifi_format_band_label(WIFI_BAND_2_4GHZ) == "2.4G");
+    CHECK(wifi_format_band_label(WIFI_BAND_5GHZ) == "5G");
+    CHECK(wifi_format_band_label(WIFI_BAND_6GHZ) == "6G");
+    CHECK(wifi_format_band_label(WIFI_BAND_2_4GHZ | WIFI_BAND_5GHZ) == "2.4/5G");
+    CHECK(wifi_format_band_label(WIFI_BAND_5GHZ | WIFI_BAND_6GHZ) == "5/6G");
+    CHECK(wifi_format_band_label(WIFI_BAND_2_4GHZ | WIFI_BAND_5GHZ | WIFI_BAND_6GHZ) == "2.4/5/6G");
+}
+
+TEST_CASE("Band badges are only offered when the scan spans bands", "[wifi][band][1189]") {
+    struct Row {
+        const char* name;
+        std::vector<WiFiNetwork> scan;
+        bool offered;
+    };
+    std::vector<WiFiNetwork> one_dual = {{"Only", 80, true, "WPA2", 2412}};
+    one_dual[0].band_mask = WIFI_BAND_2_4GHZ | WIFI_BAND_5GHZ;
+    const Row rows[] = {
+        {"2.4GHz only", {{"A", 80, true, "WPA2", 2412}, {"B", 60, true, "WPA2", 2437}}, false},
+        {"two bands", {{"A", 80, true, "WPA2", 2412}, {"B", 60, true, "WPA2", 5180}}, true},
+        {"one dual-band SSID", one_dual, true},
+        {"no frequency reported", {{"A", 80, true, "WPA2"}, {"B", 60, true, "WPA2"}}, false},
+        {"empty scan", {}, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(wifi_scan_spans_multiple_bands(row.scan) == row.offered);
+    }
 }

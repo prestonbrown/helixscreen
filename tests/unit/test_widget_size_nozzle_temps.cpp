@@ -218,7 +218,7 @@ constexpr ValueLook kHeaterLooks[] = {
 };
 
 /// Ends a hold a failing test left on, so the next test starts released. Same
-/// shape as test_subject_obj_observer_hold.cpp.
+/// shape as test_subject_names.cpp.
 struct HoldScope {
     HoldScope() {
         lv_subject_hold_obj_observers(true);

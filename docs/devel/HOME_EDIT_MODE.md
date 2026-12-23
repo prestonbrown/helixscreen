@@ -907,16 +907,15 @@ populated page (`ui_xml/home_panel.xml`):
 
 | Layer | File | Tag |
 |-------|------|-----|
-| Cross-page rules | `tests/unit/test_grid_edit_cross_page.cpp` | `[cross_page]` |
-| Drop resolution | `tests/unit/test_grid_edit_drop.cpp` | `[cross_page]` |
+| Cross-page rules and drop resolution | `tests/unit/test_grid_edit_drag_path.cpp` | `[cross_page]` |
 | Page operations | `tests/unit/test_panel_widget_config.cpp` | `[widget_config]` |
 | Carousel swipe, bubbling, `goto_tile`, the reach of tiles past the pages | `tests/unit/test_ui_carousel.cpp` | `[carousel]` |
-| Scoped input reset | `tests/unit/test_reset_input_within.cpp` | `[indev]` |
+| Scoped input reset | `tests/unit/test_display_helpers.cpp` | `[indev]` |
 | Drag and resize geometry | `tests/unit/test_grid_edit_drag_path.cpp`, `tests/unit/test_grid_edit_mode.cpp` | `[grid_edit_drag]`, `[grid_edit]` |
 | The wiring | `tests/unit/test_home_edit_page_swipe.cpp` | `[edit-swipe]` |
 
 `[1638]` runs the cases written for the pages work in `test_home_edit_page_swipe.cpp`,
-`test_grid_edit_cross_page.cpp`, `test_grid_edit_drop.cpp` and
+`test_grid_edit_drag_path.cpp` and
 `test_panel_widget_config.cpp`.
 The carousel and input-reset cases carry only their own tags.
 
@@ -953,7 +952,7 @@ built around:
   the read that dispatches LONG_PRESSED.
 
 The test binary links a stub `ToastManager`, so toast teardown is exercised through
-`reset_input_within()` on a toast's shape (`tests/unit/test_reset_input_within.cpp`), not through
+`reset_input_within()` on a toast's shape (`tests/unit/test_display_helpers.cpp`), not through
 a real toast.
 
 Thresholds, zones and times come from the code's constants (`drag_threshold_px()`,

@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_start_plan.cpp
- * @brief HELIX:PLAN parsing, merging and how declared durations price a start
- */
-
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/preprint_config_scope.h"
 #include "config.h"
+#include "gcode_footer_summary.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "motor_ripple_store.h"
 #include "preprint_predictor.h"
+#include "print_start_checks.h"
+#include "print_start_inputs.h"
 #include "print_start_plan.h"
+#include "print_start_purge_shape.h"
+#include "printer_state.h"
+
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix;
+using helix::PurgeFlowTracker;
+using helix::calibration::ripple::MotorId;
+using helix::calibration::ripple::RippleBand;
 
 namespace {
 
@@ -277,4 +286,145 @@ TEST_CASE("declared durations survive the history file", "[print_start_plan]") {
     REQUIRE(loaded[0].declared);
     CHECK(*loaded[0].declared == PreprintDeclaredDurations{{kSoak, 600}, {kMesh, 0}});
     CHECK_FALSE(loaded[1].declared);
+}
+
+namespace {
+
+struct Spot {
+    double x, y, z;
+};
+
+// Two geometries per shape: a rear-right spot low over a 350 bed and a
+// front-left spot higher over a 250 bed.
+const Spot kSpots[] = {{290.0, 293.0, 0.5}, {4.0, 10.0, 2.0}};
+
+enum class Motion { Blob, Chute, PurgeLine, Pulses, Probing, ZDropping };
+
+/// Feeds 250ms samples of @p motion at @p s for @p ms; returns whether the tracker ever
+/// reported a stretch.
+bool run(PurgeFlowTracker& t, const Spot& s, Motion motion, int ms) {
+    bool seen = false;
+    for (int now = 0; now <= ms; now += 250) {
+        double x = s.x, y = s.y, z = s.z;
+        bool fwd = true;
+        switch (motion) {
+        case Motion::Blob:
+            x += 0.01 * (now % 2), z += now * 0.0004;
+            break;
+        case Motion::Chute:
+            break;
+        case Motion::PurgeLine:
+            x += now * 0.02;
+            break;
+        case Motion::Pulses:
+            fwd = (now % 3000) < 2000; // 2s push, 1s stop or retract
+            break;
+        case Motion::Probing:
+            z += (now / 500) % 2 ? 5.0 : 0.0, fwd = false;
+            break;
+        case Motion::ZDropping:
+            z += (now / 1000) % 2 ? 1.0 : 0.0;
+            break;
+        }
+        seen = t.note_sample(static_cast<uint64_t>(now), fwd, x, y, z) || seen;
+    }
+    return seen;
+}
+
+} // namespace
+
+TEST_CASE("Purge shape: stationary sustained flow is a purge, the shapes around it are not",
+          "[print][voron][purge]") {
+    struct Row {
+        const char* name;
+        Motion motion;
+        int ms;
+        bool purge;
+    };
+    const Row rows[] = {
+        {"blob: Z rising, XY still", Motion::Blob, 6000, true},
+        {"chute: XYZ still", Motion::Chute, 6000, true},
+        {"shorter than the sustain window", Motion::Chute,
+         static_cast<int>(helix::kPurgeFlowSustainMs) - 250, false},
+        {"purge line: XY moving, Z flat", Motion::PurgeLine, 6000, false},
+        {"load pulses and retracts", Motion::Pulses, 12000, false},
+        {"probing: Z moving, no flow", Motion::Probing, 6000, false},
+        {"Z dropping under flow ends the stretch", Motion::ZDropping, 6000, false},
+    };
+    for (const Spot& s : kSpots) {
+        for (const auto& row : rows) {
+            INFO(row.name << " at " << s.x << "," << s.y << " z0=" << s.z);
+            PurgeFlowTracker t;
+            CHECK(run(t, s, row.motion, row.ms) == row.purge);
+        }
+    }
+}
+
+namespace {
+
+/// The Voron's saved bands, as a completed sweep stores them.
+std::vector<RippleBand> voron_bands() {
+    return {{MotorId::StepperY, 41.6f, 44.9f, 4, 43.2f, 905.0f, 216.0f},
+            {MotorId::StepperX, 77.0f, 96.95f, 2, 86.3f, 3011.0f, 215.75f},
+            {MotorId::StepperY, 77.0f, 96.95f, 2, 86.3f, 2805.0f, 215.75f},
+            {MotorId::StepperY, 153.9f, 179.4f, 1, 172.5f, 1413.0f, 215.6f}};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "outer walls in a shaky band warn, anything else passes",
+                 "[print_start][ripple]") {
+    PrintStartContext ctx;
+    ctx.ripple_bands = voron_bands();
+    ctx.outer_wall_speed_mm_s = 86.0f;
+    const auto r = gate_outer_wall_speed(ctx);
+    REQUIRE(r.verdict == CheckResult::Verdict::Warn);
+    CHECK(r.body.find("86") != std::string::npos);
+    CHECK(r.body.find("77-97") != std::string::npos);
+    CHECK(r.body.find("Try 76 or 97 mm/s") != std::string::npos);
+    CHECK_FALSE(r.proceed_label.empty());
+
+    ctx.outer_wall_speed_mm_s = 120.0f;
+    CHECK(gate_outer_wall_speed(ctx).verdict == CheckResult::Verdict::Pass);
+    ctx.outer_wall_speed_mm_s.reset();
+    CHECK(gate_outer_wall_speed(ctx).verdict == CheckResult::Verdict::Pass);
+    ctx.outer_wall_speed_mm_s = 86.0f;
+    ctx.ripple_bands.clear();
+    CHECK(gate_outer_wall_speed(ctx).verdict == CheckResult::Verdict::Pass);
+}
+
+namespace {
+
+/// Accepts a save without a database behind it.
+class NoDatabaseAPI : public MoonrakerAPI {
+  public:
+    using MoonrakerAPI::MoonrakerAPI;
+    void database_post_item(const std::string&, const std::string&, const json&,
+                            helix::SharedCallback<void()>, ErrorCallback) override {}
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "saved bands ask for the footer's wall speed and reach the check",
+                 "[print_start][ripple]") {
+    using helix::calibration::ripple::RippleResultCache;
+    CHECK_FALSE(gcode::footer_read_need(true, true, true).any());
+    CHECK(gcode::footer_read_need(true, true, true, true).any());
+
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    NoDatabaseAPI api(client, state);
+    calibration::ripple::SweepResult saved;
+    saved.bands = voron_bands();
+    RippleResultCache::instance().save(api, saved);
+
+    FileStartFacts facts;
+    facts.outer_wall_speed_mm_s = 86.0f;
+    PrintStartContext ctx;
+    fill_file_context(ctx, facts);
+    RippleResultCache::instance().clear();
+    REQUIRE(ctx.outer_wall_speed_mm_s == 86.0f);
+    REQUIRE(ctx.ripple_bands.size() == 4);
+    CHECK(gate_outer_wall_speed(ctx).verdict == CheckResult::Verdict::Warn);
 }

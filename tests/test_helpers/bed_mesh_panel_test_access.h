@@ -10,7 +10,7 @@ namespace ui {
 
 // Test-only access to BedMeshPanel's private canvas pointer.
 //
-// Used by test_bed_mesh_canvas_wiring.cpp to reach wire_canvas_and_content()
+// Used by test_bed_mesh_panel_and_thread.cpp to reach wire_canvas_and_content()
 // and canvas_ directly: bed_mesh_panel.xml's reactive <if> teardown condemns
 // the old overlay_content/bed_mesh_canvas on every ui_is_portrait flip.
 //

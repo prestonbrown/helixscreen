@@ -1,45 +1,118 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_ams_slot.cpp
- * @brief Tests for the ams_slot XML widget
- *
- * Tests cover:
- * - Widget structure (children, named parts)
- * - Public API (get/set index, fill level, layout info)
- * - Subject binding (material label, color updates)
- * - Status badge visibility based on slot status
- * - Cleanup and lifecycle (observer cleanup on delete)
- */
-
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_spool_canvas.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/snapmaker_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
+#include "ams_backend_multiace.h"
 #include "ams_lane_state.h"
 #include "ams_state.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "lvgl/src/core/lv_obj_draw_private.h"
+#include "multiace_status.h"
 #include "printer_state.h"
+#include "test_helpers/backend_harness.h"
 #include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
 #include <array>
+#include <fstream>
+#include <memory>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using helix::AmsBackend;
 using helix::AmsBackendMock;
 using helix::AmsState;
 using helix::SlotInfo;
 using helix::SlotStatus;
+using namespace helix;
+using json = nlohmann::json;
+using MultiAceOnMock = helix::test::StartedBackend<AmsBackendMultiAce>;
+
+namespace {
+
+lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
+    const std::string index_str = std::to_string(slot_index);
+    const char* attrs[] = {"slot_index", index_str.c_str(), nullptr};
+    return static_cast<lv_obj_t*>(lv_xml_create(parent, "ams_slot", attrs));
+}
+
+helix::ui::SpoolSpin g_lane3_spin{};
+
+void record_lane3_spin(void* /*user*/, const helix::ui::SpoolSpin& spin) {
+    g_lane3_spin = spin;
+}
+
+lv_obj_t* make_present_slot(lv_obj_t* parent) {
+    ui_ams_slot_register();
+    AmsState::instance().init_subjects(true);
+    lv_subject_set_int(AmsState::instance().get_slot_lane_state_subject(0),
+                       static_cast<int>(helix::ui::LaneState::Present));
+    lv_obj_t* slot = create_ams_slot(parent, 0);
+    REQUIRE(slot != nullptr);
+    return slot;
+}
+
+lv_obj_t* glow_of(lv_obj_t* slot) {
+    lv_obj_t* glow = UITest::find_by_name(slot, "spool_glow");
+    REQUIRE(glow != nullptr);
+    return glow;
+}
+
+bool shown(lv_obj_t* o) {
+    return !lv_obj_is_hidden(o);
+}
+
+void check_no_box(lv_obj_t* o) {
+    CHECK(lv_obj_get_style_border_width(o, LV_PART_MAIN) == 0);
+    CHECK(lv_obj_get_style_shadow_width(o, LV_PART_MAIN) == 0);
+    CHECK(lv_obj_get_style_outline_width(o, LV_PART_MAIN) == 0);
+}
+
+json ace_fixture() {
+    // Tests run from the repo root (make t and the documented direct run
+    // alike), and a ccache-served object can carry a __FILE__ spelled
+    // relative or from another tree, so the fixture opens cwd-relative first
+    // and falls back to the __FILE__ derivation.
+    std::ifstream f("tests/fixtures/multiace/head_mode_4ace.json");
+    if (!f.is_open()) {
+        const std::string src = __FILE__;
+        f.open(src.substr(0, src.rfind("/tests/unit/")) +
+               "/tests/fixtures/multiace/head_mode_4ace.json");
+    }
+    REQUIRE(f.is_open());
+    json j;
+    f >> j;
+    return json{{"ace", j}};
+}
+
+std::string badge_text(lv_obj_t* slot) {
+    lv_obj_t* label = lv_obj_find_by_name(slot, "slot_badge_label");
+    REQUIRE(label != nullptr);
+    return std::string(lv_label_get_text(label));
+}
+
+} // namespace
+
+// Tests for the ams_slot XML widget
+//
+// Tests cover:
+// - Widget structure (children, named parts)
+// - Public API (get/set index, fill level, layout info)
+// - Subject binding (material label, color updates)
+// - Status badge visibility based on slot status
+// - Cleanup and lifecycle (observer cleanup on delete)
 
 /**
  * @brief Create an ams_slot widget via XML
@@ -47,13 +120,6 @@ using helix::SlotStatus;
  * @param slot_index Slot index to assign (0-15)
  * @return Created widget or nullptr on failure
  */
-static lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
-    char index_str[4];
-    snprintf(index_str, sizeof(index_str), "%d", slot_index);
-    const char* attrs[] = {"slot_index", index_str, nullptr};
-    return static_cast<lv_obj_t*>(lv_xml_create(parent, "ams_slot", attrs));
-}
-
 // The widget renders fill from its per-slot subject, with no panel pushing it:
 // AmsOverviewPanel's unit-detail spools never do.
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: fill renders from subject without panel push",
@@ -266,13 +332,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: multiple slots cleanup independen
 
 // Refresh
 
-namespace {
-helix::ui::SpoolSpin g_lane3_spin{};
-void record_lane3_spin(void* /*user*/, const helix::ui::SpoolSpin& spin) {
-    g_lane3_spin = spin;
-}
-} // namespace
-
 // The spool of the lane the unit moves on its own turns with the chevrons, whatever AFC's
 // action says: staging while idle pays out, an eject winds back, and only that lane turns.
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the lane the unit moves spins, idle or not",
@@ -319,12 +378,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the lane the unit moves spins, id
 // "assigned" and waiting for a reload vs truly unused.
 //
 // The ghost/hidden decision itself is AmsState's classify_lane() (unit-tested
-// in test_ams_lane_state.cpp, covering brand/spool_name for IFS-style
+// in test_ams_lane_bar.cpp, covering brand/spool_name for IFS-style
 // backends where an override exists without a Spoolman link). These tests
 // verify the RENDERING contract: lane_state Ghosted -> ghosted spool,
 // lane_state Empty -> placeholder.
-
-namespace {} // namespace
 
 // The tool badge repeats the lane number while every tool feeds its own lane,
 // so it shows only once the map is remapped.
@@ -372,36 +429,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: tool badges show only for a remap
 }
 
 // Current-slot highlight: the spool glows; the slot draws no box
-
-namespace {
-
-lv_obj_t* make_present_slot(lv_obj_t* parent) {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    lv_subject_set_int(AmsState::instance().get_slot_lane_state_subject(0),
-                       static_cast<int>(helix::ui::LaneState::Present));
-    lv_obj_t* slot = create_ams_slot(parent, 0);
-    REQUIRE(slot != nullptr);
-    return slot;
-}
-
-lv_obj_t* glow_of(lv_obj_t* slot) {
-    lv_obj_t* glow = UITest::find_by_name(slot, "spool_glow");
-    REQUIRE(glow != nullptr);
-    return glow;
-}
-
-bool shown(lv_obj_t* o) {
-    return !lv_obj_is_hidden(o);
-}
-
-void check_no_box(lv_obj_t* o) {
-    CHECK(lv_obj_get_style_border_width(o, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_style_shadow_width(o, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_style_outline_width(o, LV_PART_MAIN) == 0);
-}
-
-} // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: current slot glows the spool, draws no box",
                  "[ui][ams_slot][highlight]") {
@@ -479,4 +506,58 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a load pulses the current and tar
     display.set_animations_enabled(animations_were);
     lv_subject_set_int(ams.get_pending_target_slot_subject(), -1);
     lv_subject_set_int(ams.get_current_slot_subject(), -1);
+}
+
+// The ams_slot badge's number is the lane's SPOOL number, and a routing change
+// re-numbers lanes far from the one that changed: a lane stops sharing a spool
+// and every lane after it shifts, with no status change of its own. The badge
+// must follow the spool table (the slots_version subject), not only this
+// lane's own status.
+
+TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot badges renumber when routing changes",
+                 "[ui][ams_slot][multiace]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto owned = std::make_unique<MultiAceOnMock>();
+    MultiAceOnMock* backend = owned.get();
+    ams.set_backend(std::move(owned));
+    ui_ams_slot_register();
+
+    // Head 0 routed to ACE 1 bay 1 and head 2 to ACE 3 bay 4, as the fixture
+    // wires them. Badges before: the routed heads wear their bays' numbers;
+    // the spool-owning lanes number 1..18 in global order.
+    backend->fire_status(ace_fixture());
+    ams.sync_from_backend();
+    process_lvgl(30);
+
+    lv_obj_t* head0 = create_ams_slot(test_screen(), 0);
+    lv_obj_t* head1 = create_ams_slot(test_screen(), 1);
+    lv_obj_t* bay0 = create_ams_slot(test_screen(), multiace::bay_global(0, 0));
+    REQUIRE(head0 != nullptr);
+    REQUIRE(head1 != nullptr);
+    REQUIRE(bay0 != nullptr);
+    process_lvgl(30);
+
+    CHECK(badge_text(head0) == "3"); // aliases bay (0,0): the third own-spooled lane
+    CHECK(badge_text(head1) == "1");
+    CHECK(badge_text(bay0) == "3");
+
+    // Unroute head 0: its lane keeps a spool number of its own now, head 1's
+    // badge changes, and every lane from bay (0,0) onward shifts up by one -
+    // including bay (0,0), whose own status did not move.
+    json unrouted = ace_fixture();
+    unrouted["ace"]["head_source"]["0"] = nullptr;
+    backend->fire_status(unrouted);
+    ams.sync_from_backend();
+    process_lvgl(30);
+
+    CHECK(badge_text(head0) == "1");
+    CHECK(badge_text(head1) == "2");
+    CHECK(badge_text(bay0) == "4");
+
+    lv_obj_delete(head0);
+    lv_obj_delete(head1);
+    lv_obj_delete(bay0);
+    process_lvgl(30);
+    ams.clear_backends();
 }

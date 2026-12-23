@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2026 356C LLC
+
 #include "ui_nav_manager.h"
 #include "ui_panel_settings.h"
 #include "ui_printer_manager_overlay.h"
@@ -26,17 +28,22 @@
 #include "settings_manager.h"
 #include "settings_root_status.h"
 #include "system_settings_manager.h"
+#include "theme_loader.h"
 #include "theme_manager.h"
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"
 
 #include <array>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using namespace helix::settings;
 
 namespace {
 struct RootFixture : LVGLUITestFixture {
@@ -320,4 +327,142 @@ TEST_CASE_METHOD(RootFixture, "settings root: Android shows the printer host as 
 
     config->set<std::string>(host_key, saved_host);
     config->set<int>(port_key, saved_port);
+}
+
+TEST_CASE("status presenters read their inputs", "[settings][root_status]") {
+    namespace status = helix::settings::status;
+    struct Row {
+        std::string got;
+        const char* want;
+    };
+    const Row rows[] = {
+        {status::display(80, 600, true), "80% · sleep 10 min"},
+        {status::display(80, 0, true), "80% · never sleeps"},
+        {status::display(100, 60, false), "Sleep 1 min"},
+        {status::display(100, 0, false), "Never sleeps"},
+        {status::appearance(true, "Ocean"), "Dark Mode · Ocean"},
+        {status::appearance(false, "Ocean"), "Light Mode · Ocean"},
+        {status::appearance(true, ""), "Dark Mode"},
+        {status::sound(true, 60), "Volume 60%"},
+        {status::sound(true, 0), "Muted"},
+        {status::sound(false, 60), "Muted"},
+        {status::devices(0), "All healthy"},
+        {status::devices(1), "Needs attention"},
+        {status::devices(2), "Problem found"},
+        {status::devices(7), "All healthy"},
+        {status::language_time("English", 1), "English · 24-hour"},
+        {status::language_time("Deutsch", 0), "Deutsch · 12-hour"},
+        {status::updates(2, "1.1.1", "1.1.0", false), "1.1.1 available"},
+        {status::updates(3, "", "1.1.0", false), "Up to date"},
+        {status::updates(1, "", "1.1.0", false), "Checking…"},
+        {status::updates(4, "", "1.1.0", false), "Check failed"},
+        {status::updates(0, "", "1.1.0", false), "Version 1.1.0"},
+        {status::updates(2, "1.1.1", "1.1.0", true), "Managed by firmware"},
+    };
+    for (const Row& r : rows) {
+        CHECK(r.got == r.want);
+    }
+}
+
+TEST_CASE("wifi::AddressWait turns a joined link with no address overdue after 30 s",
+          "[wifi][wifi_dhcp_pending][wifi_dhcp]") {
+    using helix::ui::wifi::AddressWait;
+    using std::chrono::seconds;
+    const auto t0 = AddressWait::Clock::time_point{} + seconds(1000);
+    WifiBackend::ConnectionStatus waiting;
+    waiting.connected = true;
+    WifiBackend::ConnectionStatus online = waiting;
+    online.ip_address = "10.0.0.5";
+    WifiBackend::ConnectionStatus dropped;
+
+    AddressWait wait;
+    CHECK_FALSE(wait.remaining(t0).has_value());
+    CHECK_FALSE(wait.observe(waiting, t0));
+    CHECK(wait.remaining(t0 + seconds(10)) == seconds(20));
+    CHECK_FALSE(wait.observe(waiting, t0 + seconds(29)));
+    CHECK(wait.observe(waiting, t0 + seconds(30)));
+    CHECK(wait.remaining(t0 + seconds(45)) == seconds(0));
+
+    SECTION("an address that arrives late clears it") {
+        CHECK_FALSE(wait.observe(online, t0 + seconds(40)));
+        CHECK_FALSE(wait.remaining(t0 + seconds(40)).has_value());
+    }
+    SECTION("a new join between two reads starts the wait from zero") {
+        wait.reset();
+        CHECK_FALSE(wait.observe(waiting, t0 + seconds(40)));
+        CHECK(wait.remaining(t0 + seconds(40)) == seconds(30));
+    }
+    SECTION("a dropped link starts the next wait from zero") {
+        CHECK_FALSE(wait.observe(dropped, t0 + seconds(40)));
+        CHECK_FALSE(wait.observe(waiting, t0 + seconds(41)));
+        CHECK_FALSE(wait.observe(waiting, t0 + seconds(70)));
+        CHECK(wait.observe(waiting, t0 + seconds(71)));
+    }
+}
+
+TEST_CASE("wifi::display_ssid keeps a name with control characters on one line", "[wifi][2218]") {
+    using helix::ui::wifi::display_ssid;
+    CHECK(display_ssid("Caf\xc3\xa9") == "Caf\xc3\xa9");
+    CHECK(display_ssid("a\"b\\c") == "a\"b\\c");
+    CHECK(display_ssid("two\nlines\there\x1b\x7f\x01") == "two\\nlines\\there\\e\\x7f\\x01");
+}
+
+// config/settings.json.template is what a contributor copies to config/settings.json.
+//
+// The loader depends on its structure: a missing config_version reads as a tarball
+// default and a backup is restored over the file, and a singular "printer" object
+// beside "printers" is never migrated.
+
+namespace {
+
+/// Resolve the repo root from __FILE__ so the test does not depend on cwd.
+std::string repo_root() {
+    std::string src = __FILE__;
+    auto pos = src.rfind("/tests/unit/");
+    if (pos != std::string::npos) {
+        return src.substr(0, pos);
+    }
+    return ".";
+}
+
+nlohmann::json load_template() {
+    const std::string path = repo_root() + "/config/settings.json.template";
+    std::ifstream f(path);
+    INFO("template missing or unreadable: " << path);
+    REQUIRE(f.is_open());
+    // Parse non-throwing so a malformed template reports as a clean failure
+    // rather than an exception escaping the test binary.
+    auto data = nlohmann::json::parse(f, nullptr, false);
+    INFO("template is not valid JSON: " << path);
+    REQUIRE_FALSE(data.is_discarded());
+    return data;
+}
+
+bool theme_file_exists(const std::string& name) {
+    const std::string path = repo_root() + "/assets/config/themes/defaults/" + name + ".json";
+    std::ifstream f(path);
+    return f.is_open();
+}
+
+} // namespace
+
+TEST_CASE("settings template is a config the loader applies", "[config][template]") {
+    auto tpl = load_template();
+
+    REQUIRE(tpl.contains("config_version"));
+    CHECK(tpl["config_version"] == helix::kCurrentConfigVersion);
+
+    CHECK_FALSE(tpl.contains("printer"));
+    REQUIRE(tpl.contains("active_printer_id"));
+    const auto active = tpl["active_printer_id"].get<std::string>();
+    CAPTURE(active);
+    REQUIRE(tpl["printers"].contains(active));
+    // Copied verbatim, so loopback and never a real LAN address.
+    const auto host = tpl["printers"][active]["moonraker_host"].get<std::string>();
+    CAPTURE(host);
+    CHECK((host == "127.0.0.1" || host == "localhost"));
+
+    const auto theme = tpl["display"]["theme"].get<std::string>();
+    CAPTURE(theme);
+    CHECK(theme_file_exists(theme));
 }

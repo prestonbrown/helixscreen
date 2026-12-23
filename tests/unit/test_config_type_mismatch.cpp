@@ -145,7 +145,7 @@ namespace {
 
 /// InputSettingsManager reads every one of its values through
 /// Config::get(ptr, default) inside init_subjects(). Mirrors the fixture in
-/// test_input_settings_manager.cpp: leave the manager initialized on the way
+/// test_input_device_scanner.cpp: leave the manager initialized on the way
 /// out, or later tests that build the Touch & Input overlay lose their subjects.
 class MistypedInputSettingsFixture : public LVGLTestFixture {
   public:

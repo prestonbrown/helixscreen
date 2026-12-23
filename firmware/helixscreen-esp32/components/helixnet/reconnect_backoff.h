@@ -4,7 +4,7 @@
 // Pure, platform-independent predicates used by EspMoonrakerClient's reconnect
 // logic (Task 9: F5/F8/R3/R4). Deliberately free of ESP-IDF/FreeRTOS includes
 // so it can be compiled by both the ESP32 IDF build (esp_moonraker_client.cpp)
-// and the desktop host test suite (tests/unit/test_esp32_reconnect_backoff.cpp)
+// and the desktop host test suite (tests/unit/test_esp32_policies.cpp)
 // via the repo-root include path both builds already have.
 
 #pragma once

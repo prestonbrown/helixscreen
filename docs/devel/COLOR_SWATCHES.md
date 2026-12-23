@@ -152,7 +152,7 @@ contiguous grid.
 
 The shared token ladders (`swatch_grid_*` for rows of small swatches such as the wizard's
 catalog rows, and the LED preset rows' `led_swatch_*`) hold a 44px pitch and the abutting gap
-at every size class, and `tests/unit/test_color_swatch_grid.cpp` checks them per class. A row
+at every size class, and `tests/unit/test_color_picker.cpp` checks them per class. A row
 that needs more room widens its container, never shrinks the target. A host that places its
 own row of `color_swatch`es pads its container by the reach, so the outer swatches are
 hit-testable: LVGL only hit-tests a child inside its parent's box.

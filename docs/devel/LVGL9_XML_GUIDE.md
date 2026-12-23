@@ -964,7 +964,7 @@ its siblings. HelixScreen closes that gap in one place:
   `lv_label_get_text()` returns the shortened string, so read the source value
   (the subject or the string you set), not the label.
 
-Regression cover: `tests/unit/test_label_one_line.cpp`.
+Regression cover: `tests/unit/test_label_text_layout.cpp`.
 
 #### Where a label wraps, and `wrap_at_spaces`
 
@@ -989,9 +989,9 @@ with one, sets `wrap_at_spaces="true"`:
 - The label measures its height with the same rule it draws with, so a card
   sized to the text fits the lines shown.
 
-Regression cover: `tests/unit/test_label_wrap_at_spaces.cpp`.
+Regression cover: `tests/unit/test_label_text_layout.cpp`.
 
-Regression cover: `tests/unit/test_setting_row_description_wrap.cpp` asserts the
+Regression cover: `tests/unit/test_settings_rows.cpp` asserts the
 wrapped label is taller than one line and never wider than the row.
 
 #### Flex Alignment (Three Properties - You Need ALL THREE to Center!)
@@ -1737,7 +1737,7 @@ setting (`src/settings/display_settings_manager.cpp#init_subjects`); with animat
 off, every duration authored in XML runs as `0` - instant - no matter what the XML
 says. `HelixTestFixture` forces that preference off suite-wide
 (`tests/helix_test_fixture.cpp#reset_all`), so a test asserting on a transition's
-timing must turn it on explicitly, as `tests/unit/test_xml_transition_pref.cpp` does.
+timing must turn it on explicitly, as `tests/unit/test_xml_engine.cpp` does.
 This is the first thing to check when a transition "does nothing": it may be doing
 exactly what it was told, at `0ms`.
 

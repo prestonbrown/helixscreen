@@ -1,15 +1,11 @@
-// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 356C LLC
 
-/**
- * @file test_recovery_hub_block.cpp
- * @brief The fault dialog's card for a load the hub refused (#2186): Load and Resume
- *        waits on the hub reading clear, and the jog moves the lane in the hub.
- */
-
+#include "ui_emergency_stop.h"
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/emergency_stop_test_access.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "ams_backend_mock.h"
 #include "ams_error_bridge.h"
@@ -24,11 +20,18 @@
 #include "recovery_modal_presenter.h"
 
 #include <functional>
+#include <lvgl.h>
 #include <memory>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+using Access = EmergencyStopOverlayTestAccess;
+
+// The fault dialog's card for a load the hub refused (#2186): Load and Resume
+//        waits on the hub reading clear, and the jog moves the lane in the hub.
 
 namespace {
 
@@ -371,4 +374,47 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Resumed or cancelled elsewhere.
     set_paused(false);
     CHECK_FALSE(RecoveryModalPresenterTestAccess::resume_still_due(presenter, 2));
+}
+
+// show_recovery_for() must not touch UI state on the caller's thread.
+//
+// Its callers are background threads: MoonrakerClient's event handler runs on
+// the libhv event loop (KLIPPY_DISCONNECTED / KLIPPY_SHUTDOWN), and
+// AbortManager reaches it the same way — abort_manager.cpp even documents
+// relying on it to defer for them.
+//
+// Dialog *creation* was always deferred. What was not: the preamble read and
+// wrote recovery_dialog_ and recovery_reason_ and queried ModalStack directly
+// on the calling thread, racing the main thread doing the same during teardown.
+//
+// Asserting "a dialog appeared" cannot catch that — it appears either way,
+// because the inner hop was always there. recovery_reason_ is the discriminator:
+// it must still be untouched when the background call returns, and settle only
+// once the queue drains.
+//
+// This test is only meaningful because ui_emergency_stop.o is linked into the
+// test binary. A hand-written copy in ui_test_utils.cpp would make anything
+// asserted here validate the copy instead of the shipped code.
+
+TEST_CASE_METHOD(LVGLUITestFixture, "show_recovery_for defers all UI state off the caller's thread",
+                 "[recovery][threading]") {
+    auto& estop = EmergencyStopOverlay::instance();
+    Access::reset_recovery_reason(estop);
+    Access::reset_suppression(estop); // don't inherit a window from an earlier test
+    REQUIRE(Access::recovery_reason(estop) == RecoveryReason::NONE);
+
+    // Exactly how MoonrakerClient's event handler reaches this.
+    std::thread bg([&estop]() { estop.show_recovery_for(RecoveryReason::SHUTDOWN); });
+    bg.join();
+
+    // The call has fully returned on the background thread. Nothing it owns may
+    // have moved yet — reading SHUTDOWN here means the preamble mutated shared
+    // state off the main thread.
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::NONE);
+
+    process_lvgl(50);
+
+    // ...and the work must still actually happen, not merely be dropped.
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::SHUTDOWN);
+    CHECK(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") != nullptr);
 }

@@ -1,13 +1,15 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../helix_test_fixture.h"
 #include "../test_helpers/scoped_tz.h"
 #include "display_format.h"
 #include "format_utils.h"
 #include "locale_formats.h"
 #include "lvgl.h"
 #include "print_progress_text.h"
+#include "utils/decimal_parse.h"
 
+#include <clocale>
 #include <cstring>
 #include <ctime>
 #include <string>
@@ -285,4 +287,71 @@ TEST_CASE("heights and the layer stack show only what is known",
         INFO(row.count << " / " << row.height);
         CHECK(format_layer_stack(row.count, row.height) == row.want);
     }
+}
+
+using Catch::Approx;
+using helix::parse_decimal;
+
+namespace {
+
+float parse(const std::string& s) {
+    float value = -1.0f;
+    const auto [ptr, ec] = parse_decimal(s.data(), s.data() + s.size(), value);
+    REQUIRE(ec == std::errc{});
+    REQUIRE(ptr == s.data() + s.size());
+    return value;
+}
+
+} // namespace
+
+TEST_CASE("parse_decimal - decimal point is always '.' regardless of the process locale",
+          "[decimal_parse]") {
+    std::string saved = std::setlocale(LC_NUMERIC, nullptr);
+    const char* applied = std::setlocale(LC_NUMERIC, "de_DE.UTF-8");
+    if (applied == nullptr) {
+        WARN("de_DE.UTF-8 locale not installed; checking the unchanged process locale only");
+    }
+    // A comma-decimal locale would read "42,5" as 42.5 and stop "42.5" at the dot.
+    CHECK(parse("42.5") == Approx(42.5f));
+    std::string comma = "42,5";
+    float value = 0.0f;
+    const auto [ptr, ec] = parse_decimal(comma.data(), comma.data() + comma.size(), value);
+    CHECK(ec == std::errc{});
+    CHECK(ptr == comma.data() + 2); // the comma is never a decimal separator
+    CHECK(value == Approx(42.0f));
+    std::setlocale(LC_NUMERIC, saved.c_str());
+}
+
+using helix::display_format::format_layer_progress_compact;
+using helix::display_format::format_layer_z;
+
+// The strings stay translation-neutral: their width is the row's budget.
+TEST_CASE_METHOD(HelixTestFixture, "compact layer progress shows count, known total and Z",
+                 "[format][layer]") {
+    const struct {
+        int layer, total;
+        bool exact;
+        int z_centimm;
+        const char* want;
+    } rows[] = {
+        {42, 213, true, 0, "42 / 213"},
+        // No layer count from the slicer: "7 / 0" would be worse than no total.
+        {7, 0, true, 0, "7"},
+        {7, -1, true, 0, "7"},
+        {42, 213, false, 0, "~42 / 213"},
+        {7, 0, false, 0, "~7"},
+        {474, 1334, true, 5540, "474 / 1334 · 55.4mm"},
+        {42, 213, false, 2450, "~42 / 213 · 24.5mm"},
+        {7, 0, true, 1005, "7 · 10.1mm"},
+        {42, 213, true, -5, "42 / 213"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.want);
+        CHECK(format_layer_progress_compact(row.layer, row.total, row.exact, row.z_centimm) ==
+              row.want);
+    }
+    CHECK(format_layer_z(2400) == "· 24.0mm");
+    CHECK(format_layer_z(1005) == "· 10.1mm");
+    CHECK(format_layer_z(0).empty());
+    CHECK(format_layer_z(-5).empty());
 }
