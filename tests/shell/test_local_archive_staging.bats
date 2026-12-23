@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# use_local_tarball() stages `--local <archive>` under its canonical name in
-# TMP_DIR, as a symlink where the filesystem allows one and as a copy where it
-# does not. A relative source must still resolve: a symlink in TMP_DIR to a
-# relative path would dangle.
 
 setup() {
     source tests/shell/helpers.bash

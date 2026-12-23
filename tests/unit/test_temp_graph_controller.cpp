@@ -6,6 +6,7 @@
 #include "../../include/temp_graph_controller.h"
 #include "../../include/temp_graph_internal.h"
 #include "../../include/ui_temp_graph.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/discovery_of_objects.h"
 #include "../test_helpers/log_capture.h"
@@ -21,6 +22,7 @@
 #include "temperature_sensor_manager.h"
 
 #include <chrono>
+#include <memory>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -28,102 +30,8 @@
 
 using namespace helix;
 
-// Test Fixture
-
-// XMLTestFixture brings the theme up, as the app does before any graph exists: a graph
-// binds the theme's change subject when it is created.
-class TempGraphControllerFixture : public XMLTestFixture {
-  public:
-    TempGraphControllerFixture() {
-        screen = lv_obj_create(NULL);
-
-        // Initialize PrinterState subjects (needed by controller's setup_observers)
-        get_printer_state().init_subjects(false);
-
-        // PrinterState is process-global and rediscovery keeps a surviving
-        // tool's subjects, readings included. Start every case from a freshly
-        // discovered single tool reading 0 rather than a previous case's values.
-        get_printer_state().temperature_state().init_extruders({});
-        get_printer_state().temperature_state().init_extruders({"extruder"});
-    }
-
-    ~TempGraphControllerFixture() {}
-
-    lv_obj_t* screen;
-};
-
-// Only the chamber's own objects plot chamber data, by their full Klipper name. Any
-// other heater_generic or temperature_fan is a separate object (a filament dryer,
-// an exhaust fan) and plots its own reading and target.
-TEST_CASE_METHOD(TempGraphControllerFixture,
-                 "Chamber, heater_generic and temperature_fan series bind to their own subjects",
-                 "[controller][temp_graph_controller][chamber][heater_generic]") {
-    auto& ps = get_printer_state();
-    const std::string chamber =
-        GENERATE(as<std::string>{}, "heater_generic chamber", "temperature_fan chamber");
-    CAPTURE(chamber);
-    ps.temperature_state().set_chamber_heater_name(chamber);
-    lv_subject_set_int(ps.temperature_state().get_chamber_temp_subject(), 423);   // 42.3 C
-    lv_subject_set_int(ps.temperature_state().get_chamber_target_subject(), 500); // 50.0 C
-
-    auto& tsm = sensors::TemperatureSensorManager::instance();
-    tsm.init_subjects();
-    tsm.set_sync_mode(true);
-    tsm.discover(
-        helix::test::discovery_of({"heater_generic filament_dryer", "temperature_fan exhaust"}));
-    tsm.update_from_status(
-        {{"heater_generic filament_dryer", {{"temperature", 48.5}, {"target", 55.0}}},
-         {"temperature_fan exhaust", {{"temperature", 31.0}, {"target", 40.0}}}});
-
-    TempGraphControllerConfig cfg;
-    cfg.series = {
-        {"heater_generic filament_dryer", lv_color_hex(0xA3BE8C), true},
-        {"temperature_fan exhaust", lv_color_hex(0x88C0D0), true},
-        {chamber, lv_color_hex(0xBF616A), true},
-    };
-    auto controller = std::make_unique<TempGraphController>(screen, cfg);
-    REQUIRE(controller->is_valid());
-    helix::ui::UpdateQueue::instance().drain();
-    lv_timer_handler_safe();
-
-    auto* graph = controller->graph();
-    lv_obj_t* chart = ui_temp_graph_get_chart(graph);
-    struct Row {
-        std::string name;
-        int32_t first_deci;
-        float target;
-    };
-    const Row rows[] = {{"heater_generic filament_dryer", 485, 55.0f},
-                        {"temperature_fan exhaust", 310, 40.0f},
-                        {chamber, 423, 50.0f}};
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const SeriesId id = controller->series_id_for(row.name);
-        REQUIRE(id != SeriesId::None);
-        const auto* meta = helix::temp_graph::detail::find_meta_by_id(graph, id);
-        // The first value backfills the series.
-        CHECK(lv_chart_get_series_y_array(chart, meta->chart_series)[0] == row.first_deci);
-        CHECK(meta->target_temp == Catch::Approx(row.target));
-    }
-
-    controller.reset();
-    tsm.discover({});
-    tsm.set_sync_mode(false);
-    ps.temperature_state().set_chamber_heater_name("");
-}
-
-// Regression test for #1124 — persistent graph misses post-connect history
-//
-// A graph built before the WebSocket connects (persistent panels created at
-// app startup: filament mini graph, home dashboard widget) runs its
-// construction-time backfill against an empty history manager. #944's
-// seed_from_store populates history only after discovery, and the connection
-// observer deliberately skips the initial connect — so without the seed-time
-// broadcast the graph stays empty until slowly repainted by live samples.
-// refresh_all_from_history() (called right after seed_from_store) must pull the
-// now-available history into every live controller.
-
 namespace {
+
 // RAII: install a real history manager for the duration of a test and restore
 // the nullptr default on scope exit, even if a REQUIRE throws.
 struct ScopedTestHistoryManager {
@@ -153,7 +61,130 @@ int count_series_points_eq(ui_temp_graph_t* graph, int32_t deci_value) {
             ++n;
     return n;
 }
+
+bool controller_series_visible(TempGraphController& controller, const std::string& name) {
+    const auto* meta = helix::temp_graph::detail::find_meta_by_id(controller.graph(),
+                                                                  controller.series_id_for(name));
+    REQUIRE(meta != nullptr);
+    return meta->visible;
+}
+
+/// Connection-state subject values. These are the subject's own documented
+/// contract (printer_network_state.h: 0=disconnected, 1=connecting, 2=connected,
+/// 3=reconnecting, 4=failed), not values re-derived from the observer.
+/// TEST_MIRROR_OK: the transition below is driven through the REAL
+/// setup_connection_observer() by writing the real PrinterState subject; only the
+/// two enum values it compares against are named locally, because production
+/// spells them as bare literals with no shared enum to import.
+constexpr int kConnDisconnected = 0;
+
+constexpr int kConnConnected = 2;
+
+class TempGraphReattachFixture : public LVGLTestFixture {
+  public:
+    TempGraphReattachFixture() {
+        get_printer_state().init_subjects(false);
+
+        // Zero the bed subject before any controller attaches to it. The
+        // subject is process-global and keeps whatever the previous test left
+        // in it; a non-zero value passes the handler's validity filter, so the
+        // attach fire at construction lands a real point AND arms that series'
+        // SAMPLE_INTERVAL_SEC throttle. The follow-up reading these tests push
+        // would then be throttled away, and the assertion would blame the
+        // suppression flag for a co-tenant's leftover state.
+        if (auto* bed = get_printer_state().temperature_state().get_bed_temp_subject()) {
+            lv_subject_set_int(bed, 0);
+        }
+        settle();
+    }
+
+    ~TempGraphReattachFixture() override {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    /// Run the queue until nothing new is scheduled. A single drain() is not
+    /// enough here: process_pending() swaps the queue out before running it, so
+    /// callbacks queued FROM a callback (the attach fires, then the suppression
+    /// clear behind them) land on the following tick.
+    static void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    /// Drive a disconnect → reconnect transition past the controller's
+    /// connection observer, then let everything it scheduled run.
+    static void reconnect() {
+        auto* conn = get_printer_state().network_state().get_printer_connection_state_subject();
+        REQUIRE(conn != nullptr);
+        lv_subject_set_int(conn, kConnDisconnected);
+        settle();
+        lv_subject_set_int(conn, kConnConnected);
+        settle();
+    }
+};
+
+/// Build a bed-only controller and park a stale reading in the bed subject
+/// WITHOUT letting it reach the chart, so the series' throttle timestamp stays
+/// at zero. That is the state a backgrounded graph resumes in: the subject
+/// still holds the pre-suspend temperature, and the series has not sampled for
+/// far longer than the 3 s throttle window, so the throttle will not save us.
+std::unique_ptr<TempGraphController> make_stale_controller(lv_obj_t* parent, int stale_deci) {
+    TempGraphControllerConfig cfg;
+    cfg.series = {{"heater_bed", lv_color_hex(0x88C0D0), true, "Bed"}};
+
+    auto controller = std::make_unique<TempGraphController>(parent, cfg);
+    REQUIRE(controller->is_valid());
+    TempGraphReattachFixture::settle();
+
+    // Pin the precondition the throttle reasoning depends on: nothing has been
+    // sampled yet, so a later reading cannot be rejected for arriving too soon.
+    REQUIRE(controller->graph()->visible_point_count == 0);
+
+    auto* bed = get_printer_state().temperature_state().get_bed_temp_subject();
+    REQUIRE(bed != nullptr);
+
+    controller->pause();
+    lv_subject_set_int(bed, stale_deci);
+    TempGraphReattachFixture::settle();
+    controller->resume();
+    TempGraphReattachFixture::settle();
+
+    return controller;
+}
+
 } // namespace
+
+// XMLTestFixture brings the theme up, as the app does before any graph exists: a graph
+// binds the theme's change subject when it is created.
+class TempGraphControllerFixture : public XMLTestFixture {
+  public:
+    TempGraphControllerFixture() {
+        screen = lv_obj_create(NULL);
+
+        // Initialize PrinterState subjects (needed by controller's setup_observers)
+        get_printer_state().init_subjects(false);
+
+        // PrinterState is process-global and rediscovery keeps a surviving
+        // tool's subjects, readings included. Start every case from a freshly
+        // discovered single tool reading 0 rather than a previous case's values.
+        get_printer_state().temperature_state().init_extruders({});
+        get_printer_state().temperature_state().init_extruders({"extruder"});
+    }
+
+    ~TempGraphControllerFixture() {}
+
+    lv_obj_t* screen;
+};
+
+// Regression test for #1124 — persistent graph misses post-connect history
+//
+// A graph built before the WebSocket connects (persistent panels created at
+// app startup: filament mini graph, home dashboard widget) runs its
+// construction-time backfill against an empty history manager. #944's
+// seed_from_store populates history only after discovery, and the connection
+// observer deliberately skips the initial connect — so without the seed-time
+// broadcast the graph stays empty until slowly repainted by live samples.
+// refresh_all_from_history() (called right after seed_from_store) must pull the
+// now-available history into every live controller.
 
 TEST_CASE_METHOD(TempGraphControllerFixture,
                  "Seeded history backfills live graphs, and a paused one on resume (#1124)",
@@ -215,45 +246,6 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
 // These tests exercise both shapes of the race:
 //   1. Synchronous destroy with a queued callback still pending
 //   2. The on_activate() "detach + release + async-delete" swap pattern
-
-TEST_CASE_METHOD(TempGraphControllerFixture,
-                 "Queued rebuild callback safely no-ops after synchronous destroy (#1117)",
-                 "[controller][temp_graph_controller][regression][uaf]") {
-    auto& ps = get_printer_state();
-    auto* conn_subj = ps.network_state().get_printer_connection_state_subject();
-    REQUIRE(conn_subj != nullptr);
-
-    TempGraphControllerConfig cfg;
-    cfg.series = {
-        {"extruder", lv_color_hex(0xFF4444), true},
-        {"heater_bed", lv_color_hex(0x88C0D0), true},
-    };
-
-    auto controller = std::make_unique<TempGraphController>(screen, cfg);
-    REQUIRE(controller->is_valid());
-
-    // Reset prev_state captured at construction so the test transitions are
-    // treated as real changes (otherwise the observer short-circuits on
-    // "state == *prev_state").
-    lv_subject_set_int(conn_subj, 0); // Disconnected
-    helix::ui::UpdateQueue::instance().drain();
-    lv_timer_handler_safe();
-
-    // Queue a reconnect callback but DON'T drain — leaves a rebuild()
-    // invocation pending in UpdateQueue targeting the controller.
-    lv_subject_set_int(conn_subj, 2); // Reconnected
-
-    // Destroy the controller synchronously (simulates the deferred-delete
-    // firing before the queued callback runs). Without the tearing_down_
-    // guard, the pending rebuild() would call setup_observers() on freed
-    // memory when the queue drains next.
-    controller.reset();
-
-    // Drain — must not crash. The pending callback should early-return via
-    // either weak_alive.expired() (ctx freed) or tearing_down_ check.
-    REQUIRE_NOTHROW(helix::ui::UpdateQueue::instance().drain());
-    lv_timer_handler_safe();
-}
 
 TEST_CASE_METHOD(TempGraphControllerFixture,
                  "Detach + release + deferred-delete race is safe (#1117)",
@@ -426,21 +418,6 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     REQUIRE(controller == nullptr);
 }
 
-TEST_CASE("sample_due puts every series on the same wall-clock slots", "[temp_graph_controller]") {
-    constexpr int64_t slot = UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000;
-    constexpr int64_t base = 1'000'000 * slot;
-
-    CHECK(TempGraphController::sample_due(0, base + 5));
-
-    // Late in one slot, then just past its boundary: due, though far less than
-    // an interval has elapsed.
-    CHECK(TempGraphController::sample_due(base + slot - 100, base + slot + 100));
-
-    // Early in a slot, then late in the same one: not due, though nearly an
-    // interval has elapsed.
-    CHECK_FALSE(TempGraphController::sample_due(base + 100, base + slot - 100));
-}
-
 TEST_CASE_METHOD(TempGraphControllerFixture,
                  "Controller makes no graph calls after its container is deleted",
                  "[controller][temp_graph_controller][log_once][uaf]") {
@@ -473,17 +450,6 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
 }
 
 // Per-series visibility (TempGraphSeriesSpec::visible, set_series_visible)
-
-namespace {
-
-bool controller_series_visible(TempGraphController& controller, const std::string& name) {
-    const auto* meta = helix::temp_graph::detail::find_meta_by_id(controller.graph(),
-                                                                  controller.series_id_for(name));
-    REQUIRE(meta != nullptr);
-    return meta->visible;
-}
-
-} // namespace
 
 TEST_CASE_METHOD(TempGraphControllerFixture, "A hidden series keeps recording its readings",
                  "[temp_graph_controller][series_visible]") {
@@ -558,4 +524,126 @@ TEST_CASE_METHOD(TempGraphControllerFixture, "A hidden series' target does not s
     lv_subject_set_int(temps.get_extruder_target_subject("extruder"), 2950);
     queue.drain();
     CHECK(controller->graph()->max_temp >= 295.0f);
+}
+
+// TempGraphController::reattach_observers() rebinds observers after a reconnect
+// without tearing the chart down (#1245). Attaching fires each observer with the
+// subject's pre-disconnect value, and observe<int>() only queues that handler, so
+// it runs a UpdateQueue tick later. Suppression scoped to reattach_observers()
+// itself does nothing.
+
+TEST_CASE_METHOD(TempGraphReattachFixture,
+                 "Reattach drops the stale subject value and takes the next real sample",
+                 "[controller][temp_graph_controller][1245]") {
+    auto controller = make_stale_controller(test_screen(), 2000); // 200.0 C, stale
+
+    const int baseline = controller->graph()->visible_point_count;
+
+    reconnect();
+
+    // An attach fire runs a tick after reattach_observers() returns; unsuppressed
+    // it would stamp 200.0 C at `now`.
+    REQUIRE(controller->graph()->visible_point_count == baseline);
+
+    // A fresh reading must land: suppression that is never cleared freezes the graph.
+    auto* bed = get_printer_state().temperature_state().get_bed_temp_subject();
+    lv_subject_set_int(bed, 2100);
+    settle();
+    REQUIRE(controller->graph()->visible_point_count == baseline + 1);
+
+    controller.reset();
+    settle();
+}
+
+TEST_CASE_METHOD(TempGraphReattachFixture,
+                 "The first reading of a sample slot pushes every series at once",
+                 "[controller][temp_graph_controller]") {
+    auto* bed = get_printer_state().temperature_state().get_bed_temp_subject();
+    auto* chamber = get_printer_state().temperature_state().get_chamber_temp_subject();
+    REQUIRE(bed != nullptr);
+    REQUIRE(chamber != nullptr);
+    lv_subject_set_int(chamber, 0);
+    settle();
+
+    TempGraphControllerConfig cfg;
+    cfg.series = {{"heater_bed", lv_color_hex(0x88C0D0), false, "Bed"},
+                  {"chamber", lv_color_hex(0xA3BE8C), false, "Chamber"}};
+    constexpr int64_t slot = UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000;
+    int64_t now = 1'000'000 * slot + 100;
+    cfg.now_ms = [&now] { return now; };
+    auto controller = std::make_unique<TempGraphController>(test_screen(), cfg);
+    REQUIRE(controller->is_valid());
+    settle();
+    const int baseline = controller->graph()->visible_point_count;
+
+    lv_subject_set_int(bed, 600);
+    lv_subject_set_int(chamber, 300);
+    settle();
+    REQUIRE(controller->graph()->visible_point_count == baseline + 2);
+
+    // Next slot: a bed reading alone brings the chamber's latest value with it.
+    now += slot;
+    lv_subject_set_int(bed, 610);
+    settle();
+    REQUIRE(controller->graph()->visible_point_count == baseline + 4);
+
+    // The chamber's own reading in the same slot adds nothing.
+    lv_subject_set_int(chamber, 310);
+    settle();
+    REQUIRE(controller->graph()->visible_point_count == baseline + 4);
+
+    // A reading from before a pause is not current: after resume, the bed's push
+    // in a new slot leaves the chamber out until the chamber reports again.
+    controller->pause();
+    lv_subject_set_int(chamber, 400);
+    settle();
+    controller->resume();
+    settle();
+    const int after_resume = controller->graph()->visible_point_count;
+    now += slot;
+    lv_subject_set_int(bed, 620);
+    settle();
+    REQUIRE(controller->graph()->visible_point_count == after_resume + 1);
+
+    controller.reset();
+    settle();
+}
+
+TEST_CASE_METHOD(TempGraphControllerFixture,
+                 "Queued rebuild callback safely no-ops after synchronous destroy (#1117)",
+                 "[controller][temp_graph_controller][regression][uaf]") {
+    auto& ps = get_printer_state();
+    auto* conn_subj = ps.network_state().get_printer_connection_state_subject();
+    REQUIRE(conn_subj != nullptr);
+
+    TempGraphControllerConfig cfg;
+    cfg.series = {
+        {"extruder", lv_color_hex(0xFF4444), true},
+        {"heater_bed", lv_color_hex(0x88C0D0), true},
+    };
+
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+
+    // Reset prev_state captured at construction so the test transitions are
+    // treated as real changes (otherwise the observer short-circuits on
+    // "state == *prev_state").
+    lv_subject_set_int(conn_subj, 0); // Disconnected
+    helix::ui::UpdateQueue::instance().drain();
+    lv_timer_handler_safe();
+
+    // Queue a reconnect callback but DON'T drain — leaves a rebuild()
+    // invocation pending in UpdateQueue targeting the controller.
+    lv_subject_set_int(conn_subj, 2); // Reconnected
+
+    // Destroy the controller synchronously (simulates the deferred-delete
+    // firing before the queued callback runs). Without the tearing_down_
+    // guard, the pending rebuild() would call setup_observers() on freed
+    // memory when the queue drains next.
+    controller.reset();
+
+    // Drain — must not crash. The pending callback should early-return via
+    // either weak_alive.expired() (ctx freed) or tearing_down_ check.
+    REQUIRE_NOTHROW(helix::ui::UpdateQueue::instance().drain());
+    lv_timer_handler_safe();
 }

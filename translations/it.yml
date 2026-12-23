@@ -80,6 +80,7 @@ translations:
   : "La stampante esegue l'homing di X e Y se serve, poi porta la testina contro la taglierina per trovarne la posizione. Scaricare prima il filamento."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "La stampante esegue l'homing di X e Y, porta la testina al centro del piano e regola ogni cinghia con il suo tenditore. Alla fine i motori vengono rilasciati, quindi eseguire l'homing prima di muovere la stampante."
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'Collegare il tag su {} alla bobina Spoolman #{}? La stampante riconoscerà poi la bobina quando legge il tag.'
   'Link to a {}': 'Collega a {}'
   'PRESETS: {}': 'PRESET: {}'
   'Printing label on {}...': 'Stampa dell''etichetta su {}...'
@@ -686,6 +687,7 @@ translations:
   Bed Screws: Viti piano
   Bed Temp: Temp. piatto
   Bed Temperature: Temperatura del piano
+  Bed check sensitivity: "Sensibilità controllo piano"
   Bed check turned off: 'Controllo del piano disattivato'
   Bed clear · Start next: 'Piano libero · Avvia il prossimo'
   'Bed cooling, spools still on the bed:': 'Il piano si sta raffreddando, le bobine sono ancora sopra:'
@@ -2665,9 +2667,12 @@ translations:
   Hide Firmware Noise: Nascondi rumore firmware
   Hide Temperature Reports: Nascondi report temperature
   Hide the on-screen keyboard while a USB keyboard is attached: Nascondi la tastiera su schermo quando è collegata una tastiera USB
+  High: "Alta"
   High Flow needs a 0.4 mm nozzle: "High Flow richiede un ugello da 0,4 mm"
   High Fly: 'Sopra le nuvole'
   High Water Mark: Picco massimo
+  High flags a problem sooner: "Alta segnala un problema prima"
+  High flags objects on the bed sooner: "Alta segnala prima gli oggetti sul piano"
   High-temp: 'Alta temperatura'
   Hold anywhere to cancel: Tieni premuto ovunque per annullare
   Hold slicer prints that do not fit: 'Trattieni le stampe dello slicer non adatte'
@@ -3303,6 +3308,7 @@ translations:
   Loud: "Rumoroso"
   Loud and hot at times.: A tratti rumoroso e caldo.
   Loud at times.: A tratti rumoroso.
+  Low: "Bassa"
   Low Memory: Memoria insufficiente
   Lower: Abbassa
   Lower bed: "Abbassa piano"
@@ -4667,7 +4673,9 @@ translations:
   Remaining (g): Rimanente (g)
   Remaining Weight (g): Peso rimanente (g)
   Remap tools and Endless Spool backups: "Riassegna strumenti e riserve della bobina infinita"
+  Remember: 'Ricorda'
   Remember slot spool details across an eject: Ricorda i dettagli della bobina dello slot dopo un'espulsione
+  Remember this tag?: 'Ricordare questo tag?'
   Reminder Intervals: "Intervalli promemoria"
   Reminder intervals: "Intervalli promemoria"
   Remove: Rimuovi
@@ -5375,6 +5383,7 @@ translations:
   Spaghetti Detection: Rilevamento spaghetti
   Spaghetti detected: Spaghetti rilevati
   Spaghetti detected (%d%%): Spaghetti rilevati (%d%%)
+  Spaghetti sensitivity: "Sensibilità spaghetti"
   Speaker: Altoparlante
   Speed: Velocità
   Speed & Flow in mm/s: "Velocità e flusso in mm/s"
@@ -6084,6 +6093,8 @@ translations:
   The printer could not work out where to resume.: La stampante non è riuscita a capire da dove riprendere.
   The printer did not change its bed check: 'La stampante non ha modificato il controllo del piano'
   'The printer did not change its bed check: {}': 'La stampante non ha modificato il controllo del piano: {}'
+  The printer did not change its detection level: "La stampante non ha modificato il livello di rilevamento"
+  'The printer did not change its detection level: {}': "La stampante non ha modificato il livello di rilevamento: {}"
   The printer did not confirm the calibration.: "La stampante non ha confermato la calibrazione."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "La stampante non ha confermato la modifica, quindi potrebbe essere salvata o no. Controlla l'impostazione prima di salvare di nuovo."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'La stampante non ha confermato l''avvio della stampa ({}). Potrebbe comunque avviarsi: controlla la stampante prima di avviarla di nuovo.'
@@ -6211,7 +6222,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'La scheda della bobina è stata salvata, ma non la corsia: {}.'
   The step didn't finish: "Il passaggio non è stato completato"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'La subnet mask non è valida. Usa una forma come 255.255.255.0 o 24.'
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'Il tag su {} appartiene alla bobina Spoolman #{}. Spostarlo alla bobina #{}? In caso contrario, la stampante tornerà alla vecchia bobina alla prossima lettura del tag.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Il lettore di tag imposta Pressure Advance su questa stampante, quindi un valore salvato sulla bobina non verrebbe usato.'
+  'The tag was not remembered: the spool changed': 'Il tag non è stato ricordato: la bobina è cambiata'
   The temperature was changed elsewhere.: "La temperatura è stata modificata altrove."
   The tensioners pull each belt to its target: 'I tenditori portano ogni cinghia alla tensione obiettivo'
   The test tower is not in the printer's config yet.: "La torre di test non è ancora nella configurazione della stampante."

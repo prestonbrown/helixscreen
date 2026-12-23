@@ -1,11 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests that the Sovol SV06 Ace stock touchscreen UI service `mksclient`
 # is detected and disabled by stop_competing_uis() (GitHub #986).
-#
-# `mksclient` must be in the COMPETING_UIS list; without it the installer
-# reports "No competing UIs found" on Sovol SV06 Ace hardware.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -17,10 +13,6 @@ setup() {
     mkdir -p "$INSTALL_DIR/config"
     export DISABLED_SERVICES_FILE="$INSTALL_DIR/config/.disabled_services"
 
-    # Mock root mirroring a Sovol layout so the SysV glob can be redirected
-    # at it (the production loop hardcodes absolute /etc/init.d paths). SUDO
-    # stays empty so file ops happen directly under MOCK_ROOT instead of /etc.
-    # Also mirror /home (mksclient binary) and /sys/class/gpio (camera light).
     export MOCK_ROOT="$BATS_TEST_TMPDIR/sovol"
     mkdir -p "$MOCK_ROOT/etc/init.d" \
              "$MOCK_ROOT/home/sovol/printer_data/build" \
@@ -36,10 +28,6 @@ setup() {
     PREVIOUS_UI_SCRIPT=""
     SERVICE_NAME="helixscreen"
 
-    # Source the production module with absolute /etc/init.d paths redirected
-    # to MOCK_ROOT, matching the substitution approach in
-    # test_cc1_competing_uis.bats. This exercises the real generic loop rather
-    # than a re-implementation.
     local patched="$BATS_TEST_TMPDIR/competing_uis.sh"
     sed -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
         -e "s|/home/|$MOCK_ROOT/home/|g" \
@@ -50,28 +38,6 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$patched"
 }
-
-@test "sovol: stops and disables the mksclient systemd service" {
-    # systemctl reports mksclient active; log every invocation.
-    local systemctl_log="$BATS_TEST_TMPDIR/systemctl.log"
-    mock_command_script "systemctl" \
-        "echo \"\$@\" >> \"$systemctl_log\"; case \"\$1 \$2\" in \"is-active --quiet\") [ \"\$3\" = mksclient ] && exit 0; exit 1;; esac; exit 0"
-
-    # No competing processes in the test environment.
-    kill_process_by_name() { return 1; }
-    export -f kill_process_by_name
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    # systemctl stop/disable were invoked for mksclient...
-    grep -q "stop mksclient" "$systemctl_log"
-    grep -q "disable mksclient" "$systemctl_log"
-    # ...and the service was recorded for later re-enablement.
-    grep -qF "systemd-dropin:mksclient" "$DISABLED_SERVICES_FILE"
-}
-
-# --- stop_sovol_competing_uis() handler (#986) ---
 
 # Fake the stock mksclient binary as an executable file under the mocked /home.
 write_mksclient() {
@@ -89,7 +55,8 @@ EOF
     bin="$(write_mksclient)"
     mkdir -p "$MOCK_ROOT/sys/class/gpio/gpio67"
     : > "$unexport"
-    mock_command_script "systemctl" "exit 1"
+    local ctl="$BATS_TEST_TMPDIR/systemctl.log"
+    mock_command_script "systemctl" "echo \"\$@\" >> \"$ctl\"; case \"\$1 \$2\" in 'is-active --quiet') [ \"\$3\" = mksclient ] ;; esac"
     kill_process_by_name() { echo "$1" >> "$BATS_TEST_TMPDIR/kill.log"; return 1; }
     export -f kill_process_by_name
     run stop_competing_uis
@@ -98,4 +65,7 @@ EOF
     grep -qF "sysv-chmod:$bin" "$DISABLED_SERVICES_FILE"
     grep -qw "mksclient" "$kill_log"
     grep -qx "67" "$unexport"
+    grep -q "stop mksclient" "$ctl"
+    grep -q "disable mksclient" "$ctl"
+    grep -qF "systemd-dropin:mksclient" "$DISABLED_SERVICES_FILE"
 }

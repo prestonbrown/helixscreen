@@ -3,16 +3,8 @@
 
 /**
  * @file test_ams_slot_name_label.cpp
- * @brief The AMS slot card names its spool above its material.
- *
- * Three layers:
- *
- * 1. slot_card_name() / slot_card_lines(): the pure decision of what the card
- *    reads, with no LVGL.
- * 2. AmsState's per-slot name subject: written wherever the material subject is,
- *    bounded on a UTF-8 boundary.
- * 3. The ams_slot widget: name_label over material_label, repainting from the
- *    subjects alone.
+ * @brief The AMS slot card names its spool above its material: the pure decision
+ * (slot_card_name() / slot_card_lines()) and the ams_slot widget painting it.
  */
 
 #include "ui_ams_slot.h"
@@ -28,7 +20,6 @@
 #include "helix/ui/text_metrics.h"
 #include "lvgl.h"
 #include "theme_manager.h"
-#include "utf8_validation.h"
 
 #include <memory>
 #include <string>
@@ -37,15 +28,11 @@
 
 using helix::AmsBackendMock;
 using helix::AmsState;
-using helix::SlotCardLines;
 using helix::SlotInfo;
 using helix::SlotStatus;
 using helix::SpoolIdentity;
 
 namespace {
-
-using helix::text_io::is_valid_utf8;
-
 lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
     const std::string index_str = std::to_string(slot_index);
     const char* attrs[] = {"slot_index", index_str.c_str(), nullptr};
@@ -93,7 +80,7 @@ SlotInfo named_slot(const char* spool_name, const char* color_name, const char* 
 
 } // namespace
 
-// 1. The pure decision
+// The pure decision
 
 TEST_CASE("slot_card_name: the brand, then Spoolman's vendor, never a color",
           "[ams][slot_name][pure]") {
@@ -144,104 +131,7 @@ TEST_CASE("slot_card_name: no brand, Generic, or the material names nothing",
     }
 }
 
-TEST_CASE("slot_card_lines: what the card reads over and on its material line",
-          "[ams][slot_name][pure]") {
-    const char* cjk = "\xE8\xB1\xA1\xE7\x89\x99\xE7\x99\xBD\xE8\x89\xB2"; // 象牙白色
-    const char* accented = "Cr\xC3\xA8me Br\xC3\xBBl\xC3\xA9"
-                           "e Silk Matte Extra Long Name";
-    struct Row {
-        const char* name;
-        const char* material;
-        const char* label; ///< what the material line would read alone
-        int slots;
-        bool empty;
-        const char* top;
-        const char* lower;
-        bool lower_is_material;
-    };
-    const Row rows[] = {
-        {"Bone White", "PLA+", "PLA+", 4, false, "Bone White", "PLA+", true},
-        // A name that states the material still sits over it: the card is too narrow to drop it.
-        {"Fire Engine Red ABS+", "ABS", "ABS", 4, false, "Fire Engine Red ABS+", "ABS", true},
-        {"", "PLA", "PLA", 4, false, "", "PLA", true},
-        {"", "", "--", 2, false, "", "--", true},
-        {"Bone White", "", "--", 4, false, "", "Bone White", false},
-        // Five or more slots keep the truncated material line.
-        {"Bone White", "PETG-CF", "PETG-CF", 5, false, "", "PETG", true},
-        {"PLA Bone", "PLA", "PLA", 8, false, "", "PLA", true},
-        // An Empty lane reads its placeholder only, never cut.
-        {"Bone White", "PLA", "Empty", 2, true, "", "Empty", true},
-        {"", "", "Leer gelassen", 8, true, "", "Leer gelassen", true},
-        // Multibyte names pass through whole.
-        {cjk, "PLA", "PLA", 4, false, cjk, "PLA", true},
-        {accented, "PLA", "PLA", 4, false, accented, "PLA", true},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.name, r.material, r.slots, r.empty);
-        const SlotCardLines lines =
-            helix::slot_card_lines(r.name, r.material, r.label, r.slots, r.empty);
-        CHECK(lines.name == r.top);
-        CHECK(lines.lower == r.lower);
-        CHECK(lines.lower_is_material == r.lower_is_material);
-    }
-}
-
-// 2. AmsState's per-slot name subject
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState: the slot name subject follows the backend",
-                 "[ams][slot_name][state]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(4);
-    AmsBackendMock* mock = owned.get();
-    ams.set_backend(std::move(owned));
-
-    SlotInfo info = mock->get_slot_info(0);
-    info.brand = "Polymaker";
-    info.material = "PLA";
-    REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    ams.sync_from_backend();
-    CHECK(std::string(lv_subject_get_string(ams.get_slot_name_subject(0))) == "Polymaker");
-
-    // A second PLA spool in the same lane: only the brand moves.
-    const int version = lv_subject_get_int(ams.get_slots_version_subject());
-    info = mock->get_slot_info(0);
-    info.brand = "eSUN";
-    REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    ams.sync_from_backend();
-    CHECK(std::string(lv_subject_get_string(ams.get_slot_name_subject(0))) == "eSUN");
-    CHECK(lv_subject_get_int(ams.get_slots_version_subject()) > version);
-
-    ams.clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState: a long multibyte name is cut on a codepoint",
-                 "[ams][slot_name][state]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(2);
-    AmsBackendMock* mock = owned.get();
-    ams.set_backend(std::move(owned));
-
-    // One ASCII byte then 40 three-byte codepoints: well past any slot-name
-    // buffer, and offset so a plain byte cut lands mid-codepoint.
-    std::string long_name = "A";
-    for (int i = 0; i < 40; ++i)
-        long_name += "\xE7\x99\xBD"; // 白
-    SlotInfo info = mock->get_slot_info(1);
-    info.brand = long_name;
-    REQUIRE(helix::test::apply_edit(*mock, 1, info).success());
-    ams.sync_from_backend();
-
-    const std::string published(lv_subject_get_string(ams.get_slot_name_subject(1)));
-    CHECK_FALSE(published.empty());
-    CHECK(is_valid_utf8(published));
-    CHECK(long_name.compare(0, published.size(), published) == 0);
-
-    ams.clear_backends();
-}
-
-// 3. The widget
+// The widget
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams_slot: the name sits over the material, repaints, and yields to a crowd",
@@ -294,41 +184,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_get_style_text_opa(name_label(ghost), LV_PART_MAIN) < LV_OPA_COVER);
 
     lv_obj_delete(ghost);
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_slot: a spool with no material asks for one, dimmed; a crowded card does not",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "", "");
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    // The ask is dimmer than a material reads.
-    const std::string ask = text_of(material_label(slot));
-    CHECK_FALSE(ask.empty());
-    CHECK(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-    CHECK_FALSE(lv_color_eq(lv_obj_get_style_text_color(material_label(slot), LV_PART_MAIN),
-                            theme_manager_get_color("text")));
-    // A row too crowded for the words keeps a short form, at full strength.
-    ui_ams_slot_set_layout_info(slot, 0, 8);
-    CHECK(text_of(material_label(slot)) != ask);
-    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-    // A material set reads it, undimmed.
-    ui_ams_slot_set_layout_info(slot, 0, 4);
-    seed_slot(0, "", "PLA");
-    lv_obj_update_layout(test_screen());
-    CHECK(text_of(material_label(slot)) == "PLA");
-    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-    // A named spool with no material reads its name there, undimmed.
-    seed_slot(0, "Onyx", "");
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    CHECK(text_of(material_label(slot)) == "Onyx");
-    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-
     lv_obj_delete(slot);
 }
 

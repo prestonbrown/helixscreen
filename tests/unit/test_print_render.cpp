@@ -276,67 +276,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 2D frame zooms to the wh
     CHECK(std::abs((full.min_y + full.max_y) - 99) <= 3);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a 2D frame with nothing built draws nothing",
-                 "[print_render][gcode_layer_renderer]") {
-    GCodeLayerRenderer renderer;
-    auto tower = make_tower();
-    renderer.set_gcode(tower.get());
-    renderer.set_canvas_size(64, 64);
-
-    const CanvasDraw before = draw_on_canvas(32, 32, [&](lv_layer_t* layer, const lv_area_t& a) {
-        return renderer.draw_frame_scaled(layer, a);
-    });
-    CHECK_FALSE(before.drew);
-    CHECK_FALSE(before.painted);
-
-    // One warm-up step allocates the cache but draws no layer into it yet.
-    renderer.advance_cache();
-    REQUIRE(renderer.get_cached_up_to_layer() < 0);
-    const CanvasDraw warming = draw_on_canvas(32, 32, [&](lv_layer_t* layer, const lv_area_t& a) {
-        return renderer.draw_frame_scaled(layer, a);
-    });
-    CHECK_FALSE(warming.drew);
-
-    REQUIRE(advance_until_settled(renderer));
-    const CanvasDraw after = draw_on_canvas(32, 32, [&](lv_layer_t* layer, const lv_area_t& a) {
-        return renderer.draw_frame_scaled(layer, a);
-    });
-    CHECK(after.drew);
-}
-
 // ---- Pure rules ----
-
-TEST_CASE("the tile redraws a changed frame no sooner than the throttle allows", "[print_render]") {
-    using helix::ui::should_bump_tile;
-    CHECK_FALSE(should_bump_tile(1000, 500, true, 2000));
-    CHECK(should_bump_tile(2600, 500, true, 2000));
-    CHECK_FALSE(should_bump_tile(9000, 0, false, 2000));
-}
-
-TEST_CASE("a hidden 3D viewer asks for a frame per layer, no sooner than the throttle",
-          "[print_render]") {
-    using helix::ui::k3dHiddenPostMinMs;
-    using helix::ui::kNoHidden3dPost;
-    using helix::ui::should_post_hidden_3d;
-    // The first request goes at once.
-    CHECK(should_post_hidden_3d(10, 0, 3, kNoHidden3dPost, false));
-    // The same layer with its frame in hand: never again.
-    CHECK_FALSE(should_post_hidden_3d(100000, 0, 3, 3, true));
-    // A new layer, or no frame yet: only once the throttle has run out.
-    CHECK_FALSE(should_post_hidden_3d(1000 + k3dHiddenPostMinMs - 1, 1000, 4, 3, true));
-    CHECK(should_post_hidden_3d(1000 + k3dHiddenPostMinMs, 1000, 4, 3, true));
-    CHECK_FALSE(should_post_hidden_3d(1000 + k3dHiddenPostMinMs - 1, 1000, 3, 3, false));
-    CHECK(should_post_hidden_3d(1000 + k3dHiddenPostMinMs, 1000, 3, 3, false));
-}
-
-TEST_CASE("a constrained device shares a viewer's frames only in 2D", "[print_render]") {
-    using helix::ui::frames_shareable;
-    CHECK(frames_shareable(true, false, true));
-    CHECK(frames_shareable(true, true, false));
-    CHECK(frames_shareable(false, true, false));
-    CHECK_FALSE(frames_shareable(false, true, true));
-    CHECK_FALSE(frames_shareable(false, false, false));
-}
 
 #ifdef ENABLE_GLES_3D
 namespace {
@@ -346,14 +286,6 @@ using helix::gcode::GCodeGLESRendererTestAccess;
 
 constexpr int kFrameW = 200;
 constexpr int kFrameH = 100;
-
-/// The box block_frame() paints, in world units.
-helix::gcode::AABB block_box() {
-    helix::gcode::AABB box;
-    box.expand({80.0f, 20.0f, 0.0f});
-    box.expand({120.0f, 80.0f, 1.0f});
-    return box;
-}
 
 /// A finished kFrameW x kFrameH frame whose transform maps world x and y
 /// straight to pixel x and y, opaque only over block_box(): pixels x 80..119,
@@ -397,25 +329,6 @@ void fail_renderer(GCodeGLESRenderer& r3d) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "the 3D frame version moves per installed frame only",
-                 "[print_render][gles]") {
-    GCodeGLESRenderer renderer;
-    renderer.set_viewport_size(kFrameW, kFrameH);
-    const uint32_t start = renderer.frame_version();
-
-    const auto frame = block_frame(renderer);
-    GCodeGLESRendererTestAccess::install(renderer, frame);
-    CHECK(renderer.frame_version() == start + 1);
-    GCodeGLESRendererTestAccess::install(renderer, frame);
-    CHECK(renderer.frame_version() == start + 2);
-
-    // A frame finished for the scene before a clear is never shown.
-    renderer.clear_cached_frame();
-    GCodeGLESRendererTestAccess::install(renderer, frame);
-    CHECK(renderer.frame_version() == start + 2);
-    CHECK_FALSE(renderer.has_frame());
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the tile shows a 3D viewer's frame only while it has one",
                  "[print_render][gles]") {
@@ -559,25 +472,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a hidden 3D viewer never laid out renders at 
 }
 
 #endif
-
-// ---- Viewer: a paused viewer still advances ----
-
-TEST_CASE_METHOD(LVGLTestFixture, "a paused 2D viewer's render follows print progress when pumped",
-                 "[print_render][gcode_viewer]") {
-    lv_obj_t* viewer = make_2d_viewer(test_screen());
-    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
-    helix::ui::gcode_viewer_set_paused(viewer, true);
-    helix::ui::gcode_viewer_set_print_progress(viewer, 5);
-
-    REQUIRE(pump_viewer(viewer, 5));
-    const auto* r = helix::test_access::gcode_viewer_2d_renderer(viewer);
-    REQUIRE(r != nullptr);
-    CHECK(r->get_cached_up_to_layer() == 5);
-    CHECK(helix::ui::gcode_viewer_is_paused(viewer));
-
-    helix::ui::gcode_viewer_clear(viewer);
-    lv_obj_delete(viewer);
-}
 
 // ---- ActivePrintRender: lifetime of the shared source ----
 

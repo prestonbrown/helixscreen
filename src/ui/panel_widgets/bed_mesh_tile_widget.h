@@ -123,9 +123,6 @@ void register_bed_mesh_tile_widget();
 /// restore the real panel.
 void set_bed_mesh_tile_open_hook_for_test(std::function<void()> hook);
 
-/// Forces whether the Bed Mesh panel counts as built; pass nullopt to read the build.
-void set_bed_mesh_tile_panel_available_for_test(std::optional<bool> available);
-
 /// Forces the full-tier answer a test cares about; pass nullopt to read the platform tier.
 void set_bed_mesh_tile_full_tier_for_test(std::optional<bool> full_tier);
 

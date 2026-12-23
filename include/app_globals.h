@@ -418,7 +418,8 @@ std::function<void()> get_wizard_cancel_callback();
  *    - K2:    /mnt/UDISK/helixscreen-state, then /usr/data/helixscreen-state
  *             (/usr/data is the small root overlay on the K2, not user storage)
  *    - AD5X, Creator 5, Creator 5 Pro: /srv/helixscreen-state, or
- *             /opt/config/mod_data/helixscreen-state under Forge-X
+ *             /opt/config/mod_data/helixscreen-state under Forge-X; a
+ *             Creator 5 without /srv (Reforge) uses /usr/data/helixscreen-state
  *    - Snapmaker U1: /userdata/helixscreen-state
  * 4. XDG_CACHE_HOME/helix/<subdir>
  * 5. $HOME/.cache/helix/<subdir>

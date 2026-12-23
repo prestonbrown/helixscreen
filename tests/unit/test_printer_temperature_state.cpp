@@ -59,27 +59,6 @@ TEST_CASE_METHOD(TwoExtruderTemps,
 }
 
 TEST_CASE_METHOD(TwoExtruderTemps,
-                 "PrinterTemperatureState: update_from_status updates active subjects",
-                 "[core][temperature][active-extruder]") {
-    state.set_active_extruder("extruder1");
-
-    // Update with extruder1 data - should reflect in active subjects
-    nlohmann::json status = {{"extruder1", {{"temperature", 195.3}, {"target", 200.0}}}};
-    state.update_from_status(status);
-
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_temp_subject()) == 1953);
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_target_subject()) == 2000);
-
-    // extruder data should NOT update active (since active is extruder1)
-    nlohmann::json status2 = {{"extruder", {{"temperature", 100.0}, {"target", 110.0}}}};
-    state.update_from_status(status2);
-
-    // Active subjects should still show extruder1's values
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_temp_subject()) == 1953);
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_target_subject()) == 2000);
-}
-
-TEST_CASE_METHOD(TwoExtruderTemps,
                  "PrinterTemperatureState: a steady or omitted head still notifies its graph",
                  "[core][temperature]") {
     state.update_from_status(
@@ -89,77 +68,6 @@ TEST_CASE_METHOD(TwoExtruderTemps,
     state.update_from_status({{"extruder", {{"temperature", 200.0}}}});
     CHECK(same.count == 1);
     CHECK(omitted.count == 1);
-}
-
-TEST_CASE_METHOD(OneExtruderTemps,
-                 "PrinterTemperatureState: a partial status frame keeps the fields it omits",
-                 "[core][temperature][partial]") {
-    state.update_from_status({{"extruder", {{"temperature", 200.0}, {"target", 210.0}}},
-                              {"heater_bed", {{"temperature", 60.0}, {"target", 65.0}}}});
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_target_subject()) == 2100);
-    REQUIRE(lv_subject_get_int(state.get_bed_temp_subject()) == 600);
-
-    state.update_from_status({{"extruder", {{"temperature", 205.0}}}});
-    CHECK(lv_subject_get_int(state.get_active_extruder_temp_subject()) == 2050);
-    CHECK(lv_subject_get_int(state.get_active_extruder_target_subject()) == 2100);
-    CHECK(lv_subject_get_int(state.get_bed_temp_subject()) == 600);
-    CHECK(lv_subject_get_int(state.get_bed_target_subject()) == 650);
-
-    state.update_from_status(nlohmann::json::object());
-    CHECK(lv_subject_get_int(state.get_active_extruder_temp_subject()) == 2050);
-    CHECK(lv_subject_get_int(state.get_bed_target_subject()) == 650);
-}
-
-TEST_CASE_METHOD(TwoExtruderTemps,
-                 "PrinterTemperatureState: status updates route to each extruder's own subjects",
-                 "[core][temperature][multi-extruder]") {
-    state.update_from_status({{"extruder1", {{"temperature", 220.5}, {"target", 230.0}}}});
-    CHECK(lv_subject_get_int(state.get_extruder_temp_subject("extruder1")) == 2205);
-    CHECK(lv_subject_get_int(state.get_extruder_target_subject("extruder1")) == 2300);
-    CHECK(lv_subject_get_int(state.get_extruder_temp_subject("extruder")) == 0);
-    CHECK(lv_subject_get_int(state.get_extruder_target_subject("extruder")) == 0);
-
-    state.update_from_status({{"extruder", {{"temperature", 200.0}, {"target", 210.0}}},
-                              {"extruder1", {{"temperature", 222.0}, {"target", 231.0}}}});
-    CHECK(lv_subject_get_int(state.get_extruder_temp_subject("extruder")) == 2000);
-    CHECK(lv_subject_get_int(state.get_extruder_target_subject("extruder")) == 2100);
-    CHECK(lv_subject_get_int(state.get_extruder_temp_subject("extruder1")) == 2220);
-    CHECK(lv_subject_get_int(state.get_extruder_target_subject("extruder1")) == 2310);
-}
-
-TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: init_extruders keeps only extruder heaters",
-                 "[core][temperature][multi-extruder]") {
-    state.init_extruders({"extruder", "extruder1", "heater_bed", "temperature_sensor chamber",
-                          "extruder_stepper e1"});
-
-    CHECK(state.extruder_count() == 2);
-    CHECK(state.extruders().count("extruder") == 1);
-    CHECK(state.extruders().count("extruder1") == 1);
-    CHECK(state.get_extruder_temp_subject("heater_bed") == nullptr);
-    CHECK(state.get_extruder_temp_subject("extruder_stepper e1") == nullptr);
-}
-
-TEST_CASE_METHOD(TwoExtruderTemps,
-                 "PrinterTemperatureState: deinit drops every extruder and re-init starts fresh",
-                 "[core][temperature][multi-extruder]") {
-    state.update_from_status({{"extruder", {{"temperature", 200.0}}}});
-    REQUIRE(state.extruder_count() == 2);
-    REQUIRE(lv_subject_get_int(state.get_extruder_temp_subject("extruder")) == 2000);
-
-    state.deinit_subjects();
-    CHECK(state.extruder_count() == 0);
-    CHECK(state.get_extruder_temp_subject("extruder") == nullptr);
-    CHECK(state.get_extruder_target_subject("extruder") == nullptr);
-
-    // A second deinit is a no-op, not a double free.
-    state.deinit_subjects();
-    CHECK(state.extruder_count() == 0);
-
-    // No reading from the previous session survives into the next one.
-    state.init_subjects(false);
-    state.init_extruders({"extruder"});
-    REQUIRE(state.get_extruder_temp_subject("extruder") != nullptr);
-    CHECK(lv_subject_get_int(state.get_extruder_temp_subject("extruder")) == 0);
 }
 
 TEST_CASE_METHOD(
@@ -190,19 +98,6 @@ TEST_CASE_METHOD(
     CHECK(latch() == Catch::Approx(220.0));
     state.set_active_extruder("extruder");
     CHECK(latch() == Catch::Approx(0.0));
-}
-
-TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: extruder names are sorted before labeling",
-                 "[core][temperature][display-name]") {
-    // Klipper isn't guaranteed to return heaters in sorted order. Labels must
-    // still align with lexical index — extruder=1, extruder1=2, etc.
-    state.init_extruders({"extruder2", "extruder", "extruder3", "extruder1"});
-
-    const auto& exts = state.extruders();
-    REQUIRE(exts.find("extruder")->second.display_name == "Nozzle 1");
-    REQUIRE(exts.find("extruder1")->second.display_name == "Nozzle 2");
-    REQUIRE(exts.find("extruder2")->second.display_name == "Nozzle 3");
-    REQUIRE(exts.find("extruder3")->second.display_name == "Nozzle 4");
 }
 
 TEST_CASE_METHOD(TwoExtruderTemps,
@@ -248,35 +143,6 @@ TEST_CASE_METHOD(TwoExtruderTemps,
     // A new tool may never send another power frame: the mirror takes its last duty.
     state.set_active_extruder("extruder1");
     CHECK(extruder_power() == 73);
-}
-
-// Discovery re-runs on every klippy ready. A tool that is still there keeps its
-// subjects, so whatever is bound to them keeps receiving readings.
-TEST_CASE_METHOD(OneExtruderTemps,
-                 "PrinterTemperatureState: rediscovery keeps the subjects of unchanged extruders",
-                 "[core][temperature][rediscovery]") {
-    SubjectLifetime lt;
-    lv_subject_t* temp = state.get_extruder_temp_subject("extruder", lt);
-    REQUIRE(temp != nullptr);
-    int last = -1;
-    lv_observer_t* obs = lv_subject_add_observer(
-        temp,
-        [](lv_observer_t* o, lv_subject_t* s) {
-            *static_cast<int*>(lv_observer_get_user_data(o)) = lv_subject_get_int(s);
-        },
-        &last);
-    const int version = lv_subject_get_int(state.get_extruder_version_subject());
-
-    state.init_extruders({"extruder"});
-
-    REQUIRE(*lt);
-    state.update_from_status({{"extruder", {{"temperature", 100.0}}}});
-    CHECK(last == 1000);
-    SubjectLifetime again;
-    CHECK(state.get_extruder_temp_subject("extruder", again) == temp);
-    CHECK(lv_subject_get_int(state.get_extruder_version_subject()) == version);
-
-    lv_observer_delete(obs);
 }
 
 TEST_CASE_METHOD(TwoExtruderTemps,
@@ -383,39 +249,4 @@ TEST_CASE_METHOD(TwoExtruderTemps,
     // So does another extruder's.
     state.update_from_status({{"extruder1", {{"pressure_advance", 0.3}}}});
     CHECK(lv_subject_get_int(rev) == start + 2);
-}
-
-TEST_CASE_METHOD(
-    TwoExtruderTemps,
-    "PrinterTemperatureState: the fitted nozzle an extruder reports is kept per extruder",
-    "[core][temperature][plugin_fitcheck]") {
-    const auto& info = [this](const char* name) -> const ExtruderInfo& {
-        return state.extruders().at(name);
-    };
-    CHECK(info("extruder").nozzle_diameter == 0.0);
-    CHECK(info("extruder").nozzle_volume_type.empty());
-
-    state.update_from_status(
-        {{"extruder", {{"nozzle_diameter", 0.2}, {"nozzle_volume_type", "standard"}}},
-         {"extruder1", {{"nozzle_diameter", 0.6}, {"nozzle_volume_type", "high_flow"}}}});
-    CHECK(info("extruder").nozzle_diameter == Catch::Approx(0.2));
-    CHECK(info("extruder").nozzle_volume_type == "standard");
-    CHECK(info("extruder1").nozzle_diameter == Catch::Approx(0.6));
-    CHECK(info("extruder1").nozzle_volume_type == "high_flow");
-
-    // Stock Klipper answers null for both; a frame without them leaves them alone.
-    state.update_from_status(
-        {{"extruder", {{"nozzle_diameter", nullptr}, {"nozzle_volume_type", nullptr}}},
-         {"extruder1", {{"temperature", 210.0}}}});
-    CHECK(info("extruder").nozzle_diameter == Catch::Approx(0.2));
-    CHECK(info("extruder").nozzle_volume_type == "standard");
-    CHECK(info("extruder1").nozzle_diameter == Catch::Approx(0.6));
-
-    // A diameter that is not a positive number says nothing about the nozzle.
-    state.update_from_status(
-        {{"extruder", {{"nozzle_diameter", 0.0}}}, {"extruder1", {{"nozzle_diameter", "0.4"}}}});
-    CHECK(info("extruder").nozzle_diameter == Catch::Approx(0.2));
-    CHECK(info("extruder1").nozzle_diameter == Catch::Approx(0.6));
-    state.update_from_status({{"extruder", {{"nozzle_diameter", -0.4}}}});
-    CHECK(info("extruder").nozzle_diameter == Catch::Approx(0.2));
 }

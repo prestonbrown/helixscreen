@@ -59,17 +59,6 @@ PrinterDiscovery u1() {
 
 } // namespace
 
-TEST_CASE("a nozzle force sensor makes measuring something the plugin can add",
-          "[pa_calibration]") {
-    for (const char* sensor : {"prtouch_v3", "load_cell", "load_cell_probe"}) {
-        INFO(sensor);
-        CHECK(pacal::can_add_measuring(with_objects({"extruder", sensor})));
-    }
-    CHECK_FALSE(pacal::can_add_measuring(with_objects({"extruder", "probe", "bltouch"})));
-    // Still addable once the companion runs, so its switch stays reachable.
-    CHECK(pacal::can_add_measuring(with_objects({"extruder", "prtouch_v3", "helix_pa_gauge"})));
-}
-
 TEST_CASE("Each firmware's console lines read as progress, result or failure", "[pa_calibration]") {
     const PrinterDiscovery flow = u1();
     const PrinterDiscovery ff = with_objects({"extruder", "ff_pa"});
@@ -459,21 +448,6 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run stopped mid-sweep restores and
     CHECK_FALSE(sent("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.020000"));
 }
 
-TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run keeps the record when its restore fails",
-                 "[pa_sweep]") {
-    at_attempt_n_ = 1;
-    at_attempt_ = [this]() {
-        mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "lost",
-                                            "RESTORE_GCODE_STATE");
-    };
-    start();
-    REQUIRE(wait_until([this]() { return done_.load(); }, 20000));
-    CHECK(mock_client_
-              .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
-                           helix::flashforge::pa_sweep::kSavedStateKey)
-              .is_object());
-}
-
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep connect check drops a record when the latch is clear",
                  "[pa_sweep]") {
     mock_client_.mock_db_set(helix::flashforge::pa_sweep::kSavedStateNamespace,
@@ -509,16 +483,6 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run sends the restore at once on d
     process_lvgl(200);
     CHECK_FALSE(done_.load());
     CHECK(attempts_.size() == 2);
-}
-
-TEST_CASE_METHOD(PaSweepRunFixture,
-                 "PA sweep run that loses its link before starting sends nothing", "[pa_sweep]") {
-    start();
-    run_->before_disconnect(); // before the snapshot query has even gone out
-    process_lvgl(300);
-    CHECK_FALSE(done_.load());
-    CHECK_FALSE(sent("G28"));
-    CHECK_FALSE(sent("SAVE_GCODE_STATE"));
 }
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run ends when a line never gets a verdict",

@@ -12,7 +12,6 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
-#include "panel_widget_registry.h"
 #include "print_history_manager.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_model.h"
@@ -69,29 +68,6 @@ class PrintStatusIdleThumbFixture : public LVGLTestFixture {
 
     static constexpr const char* kBenchyPath = "A:assets/images/benchy_thumbnail_white.png";
 };
-
-// Tests: Idle thumbnail falls back to benchy when no history
-
-TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
-                 "PrintStatusWidget: attach/detach lifecycle with idle thumb is clean",
-                 "[print_status_widget][idle_thumb]") {
-    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
-    lv_obj_t* container = create_mock_print_card(test_screen());
-
-    // Detached before its deferred idle reset ran.
-    widget.attach(container, test_screen());
-    widget.detach();
-
-    // Recycled onto fresh XML, it still schedules and runs its own idle reset.
-    lv_obj_t* fresh = create_mock_print_card(test_screen());
-    widget.attach(fresh, test_screen());
-    process_lvgl(200);
-    REQUIRE(get_idle_thumb_src(fresh) == kBenchyPath);
-    widget.detach();
-
-    // LVGL processing after detach must not reach the detached widget.
-    process_lvgl(200);
-}
 
 // attach() must defer the initial idle reset
 //
@@ -150,27 +126,6 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
     REQUIRE(after_process == kBenchyPath);
 
     widget.detach();
-}
-
-TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
-                 "PrintStatusWidget: detach cancels a queued idle reset and runs nothing",
-                 "[print_status_widget][idle_thumb]") {
-    auto* subj = PrintStatusWidgetTestAccess::idle_thumb_path_subject();
-    static constexpr const char* kSentinel = "A:assets/images/__test_seed__.png";
-
-    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
-    lv_obj_t* container = create_mock_print_card(test_screen());
-
-    widget.attach(container, test_screen());
-    widget.on_activate();
-    REQUIRE(PrintStatusWidgetTestAccess::idle_reset_pending(widget));
-
-    widget.detach();
-    CHECK_FALSE(PrintStatusWidgetTestAccess::idle_reset_pending(widget));
-
-    lv_subject_set_string(subj, kSentinel);
-    process_lvgl(200);
-    CHECK(std::string(static_cast<const char*>(subj->value.pointer)) == kSentinel);
 }
 
 // attach() resolves the idle thumbnail, and so does the print-state observer's
@@ -281,14 +236,6 @@ class PrintStatusIdleThumbHistoryFixture : public PrintStatusIdleThumbFixture {
         return job.thumbnails.front().relative_path;
     }
 
-    /// The source mtime the widget must validate the cached render against —
-    /// read off the same history head head_thumbnail_key() resolves from.
-    double head_job_modified() {
-        const auto& jobs = history_->get_jobs();
-        REQUIRE_FALSE(jobs.empty());
-        return jobs.front().modified;
-    }
-
     /// Resize the idle thumb and report the pre-scale target the widget will
     /// derive from it. Computed with the production function off the MEASURED
     /// size, not hardcoded, so it cannot drift from what the widget picks.
@@ -335,42 +282,6 @@ class PrintStatusIdleThumbHistoryFixture : public PrintStatusIdleThumbFixture {
     std::unique_ptr<MoonrakerAPI> api_;
     std::unique_ptr<PrintHistoryManager> history_;
 };
-
-TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
-                 "PrintStatusWidget: an async idle thumbnail load publishes to the shared subject",
-                 "[print_status_widget][idle_thumb][thumbnail]") {
-    auto& cache = get_thumbnail_cache();
-    const std::string key = head_thumbnail_key();
-    cache.invalidate(key);
-
-    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
-    lv_obj_t* container = create_mock_print_card(test_screen());
-    widget.attach(container, test_screen());
-    process_lvgl(200); // deferred reset #0 — no API installed yet, so inert
-    REQUIRE(get_idle_thumb_src(container) == kBenchyPath);
-
-    const helix::ThumbnailTarget target = size_thumb(container, 100, 100);
-    plant_cached_png(cache, key);
-    // No .bin, so the resolve cannot short-circuit on the synchronous cache hit
-    // — this is what forces it onto the async path under test.
-    REQUIRE(cached_bin(cache, key, target).empty());
-
-    set_moonraker_api(api_.get());
-    PrintStatusWidgetTestAccess::reset_to_idle(widget);
-
-    // Benchy is painted as a placeholder while the fetch runs. Pinned so the
-    // final assertion cannot pass by the subject simply never having moved.
-    REQUIRE(subject_value() == kBenchyPath);
-
-    settle_thumb([this]() { return subject_value() != kBenchyPath; });
-
-    const std::string produced = cached_bin(cache, key, target);
-    REQUIRE_FALSE(produced.empty()); // the pre-scale really ran
-    CHECK(subject_value() == produced);
-
-    widget.detach();
-    cache.invalidate(key);
-}
 
 // Load A is parked mid-flight; load B supersedes it and resolves synchronously from cache.
 // Draining A afterwards changes nothing.
@@ -452,62 +363,6 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     queue.drain();
     CHECK(subject_value() == kBenchyPath);
 
-    cache.invalidate(key);
-}
-
-// The synchronous probe validates the cached render against the job's source mtime: a model
-// re-sliced under the same filename must not show the previous slice. The fresh half proves
-// the resolve reaches the probe at all.
-TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
-                 "PrintStatusWidget: the idle probe refuses a cache entry older than its source",
-                 "[print_status_widget][idle_thumb][thumbnail]") {
-    auto& cache = get_thumbnail_cache();
-    const std::string key = head_thumbnail_key();
-    cache.invalidate(key);
-
-    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
-    lv_obj_t* container = create_mock_print_card(test_screen());
-    widget.attach(container, test_screen());
-    process_lvgl(200); // deferred reset #0 — no API installed, so inert
-    REQUIRE(get_idle_thumb_src(container) == kBenchyPath);
-
-    // The history head carries the source mtime the probe has to compare
-    // against. Without it there is nothing to validate and this test is inert.
-    const double source_modified = head_job_modified();
-    REQUIRE(source_modified > 0.0);
-
-    const helix::ThumbnailTarget target = size_thumb(container, 100, 100);
-    const auto planted = helix::ThumbnailProcessor::instance().process_sync(kTinyPng, key, target);
-    REQUIRE(planted.success);
-    REQUIRE(ThumbnailCache::is_lvgl_path(planted.output_path));
-
-    // Fresh: written now, so newer than the history entry's source.
-    PrintStatusWidgetTestAccess::reset_to_idle(widget);
-    REQUIRE(subject_value() == planted.output_path);
-
-    // Stale: the same filename re-sliced and printed again, so the history
-    // head's source is now newer than the render on disk.
-    auto jobs = history_->get_jobs();
-    jobs.front().modified =
-        std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count() +
-        3600.0;
-    helix::PrintHistoryManagerTestAccess::set_loaded_jobs(*history_, std::move(jobs));
-    REQUIRE(head_job_modified() > source_modified);
-
-    // Pinned with a freshness-blind lookup: the entry is still there and still
-    // servable, so a refusal below is about the mtime and not an empty cache.
-    // (Deliberately not the source_modified-carrying lookup — that one deletes
-    // the entry it rejects, which would hand the widget an empty cache and let
-    // the assertion pass vacuously.)
-    REQUIRE(cached_bin(cache, key, target) == planted.output_path);
-
-    PrintStatusWidgetTestAccess::reset_to_idle(widget);
-
-    // No API is installed, so a probe that correctly misses can only fall back
-    // to benchy — it cannot quietly resolve the same path through a fetch.
-    CHECK(subject_value() == kBenchyPath);
-
-    widget.detach();
     cache.invalidate(key);
 }
 

@@ -58,8 +58,7 @@ Tests: `tests/unit/test_calibration_catalog.cpp` (`[calibration_catalog]`),
 `tests/unit/test_calibration_routines.cpp` (`[calibration_routines]`),
 `tests/unit/test_calibration_run.cpp` and `tests/unit/test_calibration_run_finish.cpp`
 (`[calibration_run]`), `tests/unit/test_calibration_history.cpp` (`[calibration_history]`,
-`[calibration_hub]`), `tests/unit/test_save_config_watch.cpp` (`[save_config]`),
-`tests/unit/test_save_config_policy.cpp` (`[save_config_policy]`),
+`[calibration_hub]`), `tests/unit/test_save_config.cpp` (`[save_config]`, `[save_config_policy]`),
 `tests/unit/test_pid_calibrate_collector.cpp` (`[pid_calibrate]`),
 `tests/unit/test_z_offset_calibration_send.cpp`, and the tip forming tuner's
 `tests/unit/test_tip_forming.cpp` (`[tip_forming]`), `test_tip_forming_flow.cpp`

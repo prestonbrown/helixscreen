@@ -13,7 +13,7 @@
  * it, not even a trailing comment. An earlier " ; from helixscreen" provenance
  * tag lived here and broke three separate things (M117/M118 payloads, the AD5X
  * quoted-RESPOND echo, and Kalico/Klipper macros that branch on `rawparams`).
- * tests/unit/test_gcode_verbatim.cpp is the regression gate; read its header
+ * tests/unit/test_gcode_file_modifier.cpp is the regression gate; read its header
  * before considering any outgoing-G-code rewriting.
  */
 

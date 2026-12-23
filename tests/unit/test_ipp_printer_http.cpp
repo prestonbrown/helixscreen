@@ -363,32 +363,6 @@ struct ServerCtx {
 
 } // namespace
 
-TEST_CASE("IPP POST after an interim response judges a final body ended by a hang-up",
-          "[label][ipp][ipp_http]") {
-    // Over TLS the hang-up ends the session without close_notify.
-    const auto transport = GENERATE(ipp::Transport::Plain, ipp::Transport::Tls);
-    const bool cut_off = GENERATE(true, false);
-    CAPTURE(static_cast<int>(transport), cut_off);
-    ServerCtx tls;
-    const std::string head = "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\n";
-    const std::string final_response =
-        cut_off ? head + "Content-Length: " + std::to_string(ipp_ok_body().size() + 100) +
-                      "\r\n\r\n" + ipp_ok_body()
-                : head + "Connection: close\r\n\r\n" + ipp_ok_body();
-    ScriptedServer server(
-        {ScriptedConnection{transport == ipp::Transport::Tls, {kContinue, final_response}, true}},
-        tls.ctx, 20);
-
-    auto resp =
-        ipp::post_request("127.0.0.1", server.port(), "ipp/print", job_body(), 5, transport);
-
-    if (cut_off) {
-        REQUIRE(resp == nullptr);
-    } else {
-        require_ipp_ok(resp);
-    }
-}
-
 namespace {
 
 /// Prints one label through IppPrinter to a loopback printer and waits for the verdict.

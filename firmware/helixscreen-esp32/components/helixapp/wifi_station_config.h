@@ -2,7 +2,7 @@
 #pragma once
 
 // The WiFi driver's station credential fields, filled without ESP-IDF types so the host suite
-// tests the rule (tests/unit/test_esp32_wifi_station_config.cpp).
+// tests the rule (tests/unit/test_esp32_policies.cpp).
 
 #include <cstddef>
 #include <cstdint>

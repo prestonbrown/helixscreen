@@ -162,24 +162,6 @@ TEST_CASE("a sentinel naming a running install.sh survives a reconnect",
     CHECK_FALSE(fs::exists(scratch.sentinel()));
 }
 
-TEST_CASE("a pid-less sentinel survives a reconnect while an install is running",
-          "[discovery_attach][update_checker][sentinel]") {
-    ScratchSentinelDir scratch;
-    FakeMoonrakerClient client;
-    auto& checker = UpdateChecker::instance();
-    REQUIRE(UpdateChecker::write_self_restart_sentinel());
-    scratch.age_sentinel();
-
-    UpdateCheckerTestAccess::set_installing(checker, true);
-    checker.on_connected(client);
-    CHECK(fs::exists(scratch.sentinel()));
-    CHECK(client.rpc_count("machine.update.refresh") == 0);
-
-    UpdateCheckerTestAccess::set_installing(checker, false);
-    checker.on_connected(client);
-    CHECK_FALSE(fs::exists(scratch.sentinel()));
-}
-
 TEST_CASE("a sentinel written moments ago outlives the connect, then goes with the refresh",
           "[discovery_attach][update_checker][sentinel]") {
     ScratchSentinelDir scratch;
@@ -220,34 +202,4 @@ TEST_CASE("detach before a fresh sentinel's recheck takes the recheck with it",
     CHECK_FALSE(UpdateCheckerTestAccess::sentinel_cleanup_pending(checker));
     // Still fresh: the next connect settles it.
     CHECK(fs::exists(scratch.sentinel()));
-}
-
-TEST_CASE("a surviving self-restart sentinel is cleared once and Moonraker is told to refresh",
-          "[discovery_attach][update_checker][sentinel]") {
-    ScratchSentinelDir scratch;
-    struct Row {
-        const char* name;
-        std::chrono::seconds age; // negative: written before a reboot onto a clock that is behind
-    };
-    const Row rows[] = {{"a minute old", std::chrono::seconds(60)},
-                        {"dated in the future", std::chrono::hours(-3)}};
-    for (const Row& row : rows) {
-        INFO(row.name);
-        FakeMoonrakerClient client;
-        REQUIRE(UpdateChecker::write_self_restart_sentinel());
-        fs::last_write_time(scratch.sentinel(), fs::file_time_type::clock::now() - row.age);
-
-        UpdateChecker::instance().on_connected(client);
-        CHECK_FALSE(fs::exists(scratch.sentinel()));
-        CHECK(client.rpc_count("machine.update.refresh") == 1);
-        const auto* refresh = client.last_rpc();
-        REQUIRE(refresh != nullptr);
-        CHECK(refresh->params["name"] == "helixscreen");
-
-        // A reconnect with no sentinel left asks for nothing.
-        UpdateChecker::instance().on_connected(client);
-        CHECK(client.rpc_count("machine.update.refresh") == 1);
-
-        UpdateChecker::instance().detach(client);
-    }
 }

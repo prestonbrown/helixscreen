@@ -158,52 +158,6 @@ class WlanToggleFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(WlanToggleFixture,
-                 "The WiFi switch holds the tapped state, locked, until the radio answers",
-                 "[network_settings][wlan_toggle]") {
-    struct Row {
-        const char* name;
-        bool fail;
-    };
-    for (const Row& row : {Row{"the radio accepts", false}, Row{"the radio refuses", true}}) {
-        INFO(row.name);
-        NetworkSettingsOverlay overlay;
-        lv_obj_t* sw = open_switch(overlay);
-        REQUIRE_FALSE(lv_obj_has_state(sw, LV_STATE_CHECKED));
-        REQUIRE_FALSE(locked(sw));
-
-        tap_gated(overlay, sw, row.fail);
-        CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-        CHECK(locked(sw));
-
-        backend->release();
-        REQUIRE(drain_until([sw] { return !locked(sw); }));
-        CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED) == !row.fail);
-        close(overlay);
-    }
-}
-
-TEST_CASE_METHOD(WlanToggleFixture,
-                 "Closing Network Settings mid-change still unlocks the switch for the next visit",
-                 "[network_settings][wlan_toggle]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* sw = open_switch(overlay);
-
-    tap_gated(overlay, sw);
-    REQUIRE(locked(sw));
-
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    backend->release();
-    REQUIRE(drain_until([sw] { return !locked(sw); }));
-
-    overlay.on_activate();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(locked(sw));
-    CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-    CHECK(wm->is_enabled());
-    close(overlay);
-}
-
 TEST_CASE_METHOD(WlanToggleFixture, "The backstop unlocks a switch whose radio never answers",
                  "[network_settings][wlan_toggle]") {
     NetworkSettingsOverlay overlay;

@@ -1,12 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for ensure_lmd_running in hooks-snapmaker-u1.sh.
-#
-# lmd (the U1 camera/MQTT supervisor) is started once at boot by a firmware
-# init script and nothing restarts it. The hook restarts it through that same
-# script, found by content (whichever /etc/init.d/S* launches /usr/bin/lmd), so
-# stock and paxx firmware each set lmd up their own way.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-snapmaker-u1.sh"
@@ -49,17 +43,11 @@ STUB
     [ ! -e "$INIT_LOG" ]
 }
 
-@test "lmd not running: its init script is run once with start, without the old imposter env" {
+@test "lmd not running: the script that launches it, whatever its name, is run once with start, without the old imposter env" {
     make_init S50dropbear
-    make_init S90lmd lmd
-    make_init S99input-event-daemon
-    ( . "$HOOK"; ensure_lmd_running )
-    [ "$(cat "$INIT_LOG")" = "S90lmd start imposter=none" ]
-}
-
-@test "the init script is found by what it launches, not by its name" {
     make_init S42camera lmd
     make_init S90lmd
+    make_init S99input-event-daemon
     ( . "$HOOK"; ensure_lmd_running )
     [ "$(cat "$INIT_LOG")" = "S42camera start imposter=none" ]
 }

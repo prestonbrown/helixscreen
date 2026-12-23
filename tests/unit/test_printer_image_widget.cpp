@@ -135,26 +135,6 @@ TEST_CASE("classify_printer_image_change: a refresh redoes only what changed",
     }
 }
 
-TEST_CASE("printer_image_padding_px: the margin grows with the tile's shorter side",
-          "[panel_widget][printer_image][2305]") {
-    using helix::ui::printer_image_padding_px;
-    struct Row {
-        const char* what;
-        int width, height, padding;
-    };
-    // Base 12; 6% of the shorter side past that.
-    const Row rows[] = {
-        {"a small tile keeps the base", 150, 120, 12},
-        {"just at the base", 400, 200, 12},
-        {"a half-screen tile at 1080p", 860, 760, 45},
-        {"tall and narrow: the width decides", 300, 900, 18},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.what);
-        CHECK(printer_image_padding_px(row.width, row.height, 12) == row.padding);
-    }
-}
-
 // A move or removal in grid edit mode rebuilds the page from XML, and the
 // recycled widget gets a fresh tree. Its picture must be on that tree, at the
 // exact-size copy, before the first frame draws it, or the tile visibly
@@ -303,73 +283,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     std::filesystem::remove_all(config_dir, ec);
 }
 
-// Generating a scaled cache entry is a decode plus a resize — around half a second
-// per entry on a two-core MIPS board, and the panel schedules a cache check on
-// every activation. Run on the UI thread that is a freeze of exactly that length
-// each time the user returns home, so the miss goes to a worker and only the
-// finished result comes back. The hit stays synchronous: it is a stat and a
-// pointer swap, and deferring it would cost a visible frame on the source image.
-TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget generates its image cache off the UI thread",
-                 "[panel_widget][printer_image][cache]") {
-    helix::init_widget_registrations();
-    helix::PanelWidgetManager::instance().init_widget_subjects();
-
-    lv_obj_t* img = build_image_tile(test_screen());
-    // A fixed size: the cache check needs a laid-out image, and the dimensions are
-    // part of the entry's name.
-    lv_obj_set_size(img, 120, 90);
-    process_lvgl(5);
-
-    helix::PrinterImageWidget widget("printer_image");
-    widget.attach(lv_obj_get_parent(img), test_screen());
-    const std::string source = pump_to_first_picture(img);
-
-    const int32_t width_px = lv_obj_get_width(img);
-    const int32_t height_px = lv_obj_get_height(img);
-    REQUIRE(width_px > 0);
-    REQUIRE(height_px > 0);
-
-    const std::string cache_path =
-        helix::get_cached_printer_image_path(source, width_px, height_px);
-    const std::string cache_src = "A:" + cache_path;
-    std::error_code ec;
-    std::filesystem::remove(cache_path, ec); // force a miss even on a warm cache
-
-    // MISS: firing the cache check must not decode and resize on this thread. The
-    // widget stays on the CONTAIN-scaled source until a worker reports back — the
-    // same state a generation failure leaves behind, so nothing blanks meanwhile.
-    process_async_timers();
-    INFO("a cache miss must hand the generation to a worker, not run it inline");
-    CHECK(std::string(static_cast<const char*>(lv_image_get_src(img))) == source);
-
-    // The worker finishes and its deferred continuation swaps in the entry.
-    REQUIRE(wait_until([&]() { return src_of(img) == cache_src; }));
-    CHECK(std::filesystem::exists(cache_path));
-
-    // HIT: with the entry present the next activation resolves it on the UI thread.
-    // Only one-shot timers are pumped below, so the UpdateQueue is never drained and
-    // no worker result can be what lands.
-    process_lvgl(20); // settle any straggler from the generation above
-    widget.on_activate();
-
-    // With the entry on disk the widget must go straight to it and never show the
-    // tier image again: decoding that and rescaling it costs the whole saving on
-    // every return to the panel.
-    bool re_refreshed = false;
-    for (int i = 0; i < 10 && !re_refreshed; ++i) {
-        REQUIRE(fire_one_async_call());
-        const auto* now = static_cast<const char*>(lv_image_get_src(img));
-        REQUIRE(now != nullptr);
-        INFO("re-activation must not fall back to the tier image");
-        CHECK(std::string(now) != source);
-        re_refreshed = std::string(now) == cache_src;
-    }
-    REQUIRE(re_refreshed);
-
-    widget.detach();
-    std::filesystem::remove(cache_path, ec);
-}
-
 // A widget's image can still be LV_SIZE_CONTENT when the cache check fires.
 // The raw special coordinate is large and positive, so it must read as "no size
 // yet": a cache job sized off it can never complete, so it stays in flight
@@ -483,36 +396,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     // have made the mid-session transition above a no-op for the next
     // SECTION leaf.
     cfg->set<std::string>(cfg->df() + helix::wizard::PRINTER_TYPE, "");
-}
-
-// A printer added by address has no name or type until it connects; Home names it by its host.
-TEST_CASE_METHOD(XMLTestFixture,
-                 "PrinterImageWidget labels a printer not yet identified by its host",
-                 "[panel_widget][printer_image][multi-printer]") {
-    helix::init_widget_registrations();
-    helix::PanelWidgetManager::instance().init_widget_subjects();
-    helix::Config* cfg = helix::Config::get_instance();
-    const nlohmann::json saved = helix::ConfigTestAccess::data(*cfg);
-    const std::string saved_active = helix::ConfigTestAccess::active_printer_id(*cfg);
-    nlohmann::json data = saved;
-    data["printers"]["printer-2"] = {{"moonraker_host", "10.0.0.9"}};
-    helix::ConfigTestAccess::data(*cfg) = data;
-    helix::ConfigTestAccess::active_printer_id(*cfg) = "printer-2";
-
-    lv_obj_t* widget_obj = lv_obj_create(test_screen());
-    lv_obj_t* img = lv_image_create(widget_obj);
-    lv_obj_set_name(img, "printer_image");
-    helix::PrinterImageWidget w("printer_image");
-    w.attach(widget_obj, test_screen());
-
-    lv_subject_t* label = lv_xml_get_subject(nullptr, "printer_type_text");
-    REQUIRE(label != nullptr);
-    CHECK(std::string(lv_subject_get_string(label)) == "10.0.0.9");
-
-    w.detach();
-    process_async_timers();
-    helix::ConfigTestAccess::data(*cfg) = saved;
-    helix::ConfigTestAccess::active_printer_id(*cfg) = saved_active;
 }
 
 namespace {

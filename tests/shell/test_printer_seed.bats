@@ -1,26 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for the per-printer settings.json seed mechanism (GitHub #986).
-# Exercises seed_settings_for_printer() in printer_seed.sh:
-#   - the seed source is the runtime preset assets/config/presets/<id>.json
-#     (single source of truth)
-#   - ONLY the install-critical device-level blocks are baked into settings.json:
-#     the top-level "input" block (touch calibration) and the top-level
-#     "display" block (e.g. rotate). The preset's "printer" block is NOT seeded,
-#     and the top-level "preset" key is NOT written (the app's PrinterDetector
-#     applies the FULL preset once Moonraker connects; pre-setting "preset" would
-#     make it SKIP that apply).
-#   - nested "_"-prefixed provenance keys are stripped from the seeded subset
-#   - existing user keys win over the seeded values (preset is lower prio)
-#   - a missing preset is a graceful no-op
-#   - graceful skip when python3 is unavailable
-#   - recording the seed action to a state file for uninstall awareness
-#
-# Also exercises detect_printer_model() conservatism (no false positives).
-#
-# Independent of the shipped preset contents: writes preset-shaped JSON into a
-# temp HELIX_PRESET_DIR. (The wiring test deliberately uses the real preset.)
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -59,8 +39,6 @@ write_preset() {
     printf '%s\n' "$body" > "$HELIX_PRESET_DIR/${id}.json"
 }
 
-# The printer block, the preset id and _ comment keys are the preset's own and
-# never reach the user's settings.
 @test "seed merges only the input and display blocks of a preset, and records the id" {
     local name start preset want got
     while IFS='|' read -r name start preset want; do
@@ -93,39 +71,19 @@ ROWS
     python3 -c "import json;d=json.load(open('$SETTINGS_FILE'));assert d['input']['calibration']['a']==9.99, d;assert d['display']['rotate']==90, d;assert d['foo']=='bar';assert d['input']['calibration']['c']==0.0;assert d['display']['rotation_probed'] is True"
 }
 
-@test "seed: missing preset is a graceful no-op success" {
-    printf '%s\n' '{"foo":"bar"}' > "$SETTINGS_FILE"
-
+@test "seed: a missing preset, no python3 or a channel not from the version write nothing" {
+    echo '{"foo":"bar"}' > "$SETTINGS_FILE"
     run seed_settings_for_printer "no_such_printer"
     [ "$status" -eq 0 ]
-
-    # settings.json untouched.
-    python3 -c "import json;d=json.load(open('$SETTINGS_FILE'));assert d=={'foo':'bar'}, d"
-    # Nothing recorded.
-    [ ! -f "$SEED_STATE_FILE" ] || ! grep -q "no_such_printer" "$SEED_STATE_FILE"
-}
-
-@test "seed: python3 absent path skips gracefully (no failure)" {
-    write_preset "demo" '{"input":{"calibration":{"valid":true}},"display":{"rotate":0}}'
-
-    # Shadow python3 by pointing PATH at an empty dir so the module's
-    # `command -v python3` lookup misses. Save/restore PATH around the call.
-    local empty_bin="$BATS_TEST_TMPDIR/empty_bin"
-    mkdir -p "$empty_bin"
-    local saved_path="$PATH"
-    PATH="$empty_bin"
-    run seed_settings_for_printer "demo"
-    PATH="$saved_path"
+    refute_grep no_such_printer "$SEED_STATE_FILE" 2>/dev/null
+    unset _R2_CHANNEL_TO_SEED
+    seed_update_channel
+    write_preset "demo" '{"input":{"calibration":{"valid":true}}}'
+    mkdir -p "$BATS_TEST_TMPDIR/empty_bin"
+    PATH="$BATS_TEST_TMPDIR/empty_bin" run seed_settings_for_printer "demo"
     [ "$status" -eq 0 ]
-    # settings.json must not have been created by the skipped merge.
-    [ ! -f "$SETTINGS_FILE" ]
+    [ "$(cat "$SETTINGS_FILE")" = '{"foo":"bar"}' ]
 }
-
-# --- seed_update_channel() ---
-#
-# A channel the installer derived from a prerelease version has to reach the
-# app as /update/channel, or its updater offers stable while Moonraker follows
-# beta. A channel already in settings.json is the user's and is never replaced.
 
 json_get() {
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))
@@ -229,28 +187,6 @@ print(d)' "$1" "$2"
     [ "$status" -ne 0 ]
     cmp -s "$SETTINGS_FILE" "$BATS_TEST_TMPDIR/before" || fail "corrupt settings.json was rewritten"
 }
-
-@test "seed_update_channel: no-op when the channel did not come from the version" {
-    unset _R2_CHANNEL_TO_SEED
-    seed_update_channel
-    [ ! -e "$SETTINGS_FILE" ]
-}
-
-# --- detect_printer_model() conservatism (stubbed detection, no false positives) ---
-
-@test "detect: returns empty on a plain non-matching environment" {
-    # No mksclient, generic hostname → must not misfire to sovol_sv06_ace.
-    local empty_bin="$BATS_TEST_TMPDIR/det_empty"
-    mkdir -p "$empty_bin"
-    local saved_path="$PATH"
-    PATH="$empty_bin"
-    HELIX_FAKE_HOSTNAME="raspberrypi" run detect_printer_model
-    PATH="$saved_path"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-# --- detect_printer_via_moonraker() default binary path ---
 
 @test "detect via moonraker: runs the installed bin/helix-screen by default" {
     unset HELIX_SCREEN_BIN

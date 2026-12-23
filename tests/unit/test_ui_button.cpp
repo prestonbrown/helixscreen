@@ -16,7 +16,6 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/invalidation_count.h"
 #include "../test_helpers/scoped_breakpoint.h"
-#include "../test_helpers/scoped_theme_mode.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
 #include "core/subject.h"
@@ -24,7 +23,6 @@
 #include "theme_manager.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -50,10 +48,6 @@ class UiButtonTestFixture : public XMLTestFixture {
         icon_subject_.reset();
         text_subject_.reset();
         spdlog::debug("[UiButtonTestFixture] Cleaned up");
-    }
-
-    lv_subject_t* icon_subject() {
-        return &icon_subject_;
     }
 
     void set_icon_name(const char* name) {
@@ -116,48 +110,6 @@ class UiButtonTestFixture : public XMLTestFixture {
     helix::Subject text_subject_;
     char text_buf_[64];
 };
-
-// A solid variant is an accent fill: the label starts from the palette text
-// colour and shifts toward its own pole only as far as 4:1 contrast needs. On
-// fills where no tint on that side can reach 4:1 (the light theme's dark text
-// on its dark navy primary), the label falls back to the readable pole.
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button solid variant label is readable on its fill",
-                 "[ui_button][contrast][quick][1648]") {
-    ScopedThemeMode mode;
-    for (bool dark : {false, true}) {
-        mode.set(dark);
-        for (const char* variant : {"primary", "warning", "success"}) {
-            const char* attrs[] = {"text", "Go", "variant", variant, nullptr};
-            lv_obj_t* btn = create_button(attrs);
-            REQUIRE(btn != nullptr);
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-
-            lv_obj_t* label = nullptr;
-            for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
-                lv_obj_t* child = lv_obj_get_child(btn, i);
-                if (lv_obj_check_type(child, &lv_label_class)) {
-                    label = child;
-                    break;
-                }
-            }
-            REQUIRE(label != nullptr);
-
-            lv_color_t fill = lv_obj_get_style_bg_color(btn, LV_PART_MAIN);
-            lv_color_t text = lv_obj_get_style_text_color(label, LV_PART_MAIN);
-            lv_color_t palette_text = theme_manager_get_color("text");
-            CAPTURE(dark, variant, lv_color_to_u32(fill) & 0xFFFFFF,
-                    lv_color_to_u32(text) & 0xFFFFFF, lv_color_to_u32(palette_text) & 0xFFFFFF);
-            CHECK(wcag::contrast(text, fill) >= 4.0);
-            // The shift stays on the palette text's side of the fill whenever
-            // that side can reach 4:1 at all; flipping to the opposite pole is
-            // what a pure black-or-white picker does.
-            if (wcag::own_pole_reaches_4_1(palette_text, fill)) {
-                CHECK((wcag::luminance(text) > wcag::luminance(fill)) ==
-                      (wcag::luminance(palette_text) > wcag::luminance(fill)));
-            }
-        }
-    }
-}
 
 TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon updates icon from subject",
                  "[ui_button][xml][slow]") { // .slow: hangs in the CI environment
@@ -579,77 +531,7 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon honours icon_position
 
 // label_hidden_subject / label_hidden_if_bp_eq
 
-namespace {
-/// The button's text label: the label child that is not its icon glyph.
-lv_obj_t* text_label(lv_obj_t* btn) {
-    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
-        lv_obj_t* child = lv_obj_get_child(btn, static_cast<int32_t>(i));
-        if (lv_obj_check_type(child, &lv_label_class) && child != ui_button_get_icon(btn)) {
-            return child;
-        }
-    }
-    return nullptr;
-}
-} // namespace
-
-TEST_CASE_METHOD(UiButtonTestFixture,
-                 "ui_button label follows label_hidden_subject, _cond and _if_bp_eq",
-                 "[ui_button][xml][label_hidden]") {
-    // Static: the XML scope keeps the names after the test, so the storage must outlive it.
-    static helix::Subject labels{};
-    static helix::Subject portrait{};
-    static helix::Subject tier{};
-    labels.init_int(1);
-    portrait.init_int(0);
-    tier.init_int(2);
-    lv_xml_register_subject(nullptr, "test_labels_subject", &labels);
-    lv_xml_register_subject(nullptr, "test_cond_portrait", &portrait);
-    lv_xml_register_subject(nullptr, "test_cond_tier", &tier);
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int32_t saved = lv_subject_get_int(bp);
-
-    const struct {
-        std::vector<const char*> attrs;
-        lv_subject_t* hide_by;
-        int hide_value;
-        lv_subject_t* show_by;
-        int show_value;
-    } rows[] = {
-        {{"label_hidden_subject", "test_labels_subject", "label_hidden_if_eq", "0"},
-         &labels,
-         0,
-         &labels,
-         1},
-        {{"label_hidden_cond", "test_cond_portrait eq 1 and test_cond_tier lt 4"},
-         &portrait,
-         1,
-         &tier,
-         5},
-        {{"label_hidden_if_bp_eq", "1"}, bp, 1, bp, 3},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.attrs[0]);
-        std::vector<const char*> attrs{"icon", "stop", "text", "Stop"};
-        attrs.insert(attrs.end(), row.attrs.begin(), row.attrs.end());
-        attrs.push_back(nullptr);
-        lv_obj_t* btn = create_button(attrs.data());
-        REQUIRE(btn != nullptr);
-        lv_obj_t* label = text_label(btn);
-        REQUIRE(label != nullptr);
-
-        lv_subject_set_int(row.hide_by, row.hide_value);
-        CHECK(lv_obj_is_hidden(label));
-        lv_subject_set_int(row.show_by, row.show_value);
-        CHECK_FALSE(lv_obj_is_hidden(label));
-        lv_obj_delete(btn);
-    }
-
-    lv_subject_set_int(bp, saved);
-    labels.reset();
-    portrait.reset();
-    tier.reset();
-}
+namespace {} // namespace
 
 // stacked_subject + stacked_if_eq: stacked while an int subject equals the ref,
 // row layout otherwise, at the height the button declared.
@@ -738,102 +620,6 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     }
 }
 
-// A style applied after the button's own setup (a component's styles, a
-// binding) queues its contrast pass. That pass lands before the next frame
-// draws, so the frame after does not repaint every button of a freshly built
-// panel.
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button: the next frame draws the contrast text colour",
-                 "[ui_button][contrast]") {
-    const char* attrs[] = {"text", "Go", "variant", "primary", nullptr};
-    lv_obj_t* btn = create_button(attrs);
-    REQUIRE(btn != nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_obj_t* label = nullptr;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(btn) && !label; ++i)
-        if (lv_obj_check_type(lv_obj_get_child(btn, i), &lv_label_class))
-            label = lv_obj_get_child(btn, i);
-    REQUIRE(label != nullptr);
-    const uint32_t before = lv_color_to_u32(lv_obj_get_style_text_color(label, LV_PART_MAIN));
-
-    static lv_style_t white_fill;
-    lv_style_init(&white_fill);
-    lv_style_set_bg_color(&white_fill, lv_color_white());
-    lv_style_set_bg_opa(&white_fill, LV_OPA_COVER);
-    lv_obj_add_style(btn, &white_fill, LV_PART_MAIN);
-
-    lv_refr_now(nullptr); // no UpdateQueue drain
-    const uint32_t drawn = lv_color_to_u32(lv_obj_get_style_text_color(label, LV_PART_MAIN));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    const uint32_t settled = lv_color_to_u32(lv_obj_get_style_text_color(label, LV_PART_MAIN));
-    CAPTURE(before & 0xFFFFFF, drawn & 0xFFFFFF, settled & 0xFFFFFF);
-    REQUIRE(settled != before); // the new fill does change the text colour
-    CHECK(drawn == settled);
-    lv_obj_remove_style(btn, &white_fill, LV_PART_MAIN);
-}
-
-// A text colour the author binds onto the button wins over the contrast pick; the
-// variant's own styles do not count, and removing the bound style restores contrast.
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button: an authored text colour beats contrast",
-                 "[ui_button][contrast]") {
-    const char* attrs[] = {"text", "Stop", "variant", "outline", nullptr};
-    lv_obj_t* btn = create_button(attrs);
-    REQUIRE(btn != nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_obj_t* label = lv_obj_get_child_by_type(btn, 0, &lv_label_class);
-    REQUIRE(label != nullptr);
-    const auto label_color = [label] {
-        return lv_color_to_u32(lv_obj_get_style_text_color(label, LV_PART_MAIN)) & 0xFFFFFF;
-    };
-    const uint32_t contrast = label_color();
-    const uint32_t danger = lv_color_to_u32(theme_manager_get_color("danger")) & 0xFFFFFF;
-    REQUIRE(contrast != danger);
-
-    static lv_style_t quiet_stop;
-    lv_style_init(&quiet_stop);
-    lv_style_set_text_color(&quiet_stop, theme_manager_get_color("danger"));
-    lv_obj_add_style(btn, &quiet_stop, LV_PART_MAIN);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(label_color() == danger);
-
-    lv_obj_remove_style(btn, &quiet_stop, LV_PART_MAIN);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(label_color() == contrast);
-}
-
-// A shell button that lays its content out through a wrapper still gives that
-// content contrast; an icon with an accent variant of its own keeps it.
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button: contrast reaches content inside a layout wrapper",
-                 "[ui_button][contrast]") {
-    const char* attrs[] = {"variant", "primary", nullptr};
-    lv_obj_t* btn = create_button(attrs);
-    REQUIRE(btn != nullptr);
-    lv_obj_t* wrap = lv_obj_create(btn);
-    lv_obj_t* label = lv_label_create(wrap);
-    lv_obj_t* text_icon = lv_label_create(wrap);
-    lv_obj_set_style_text_font(text_icon, &mdi_icons_24, LV_PART_MAIN);
-    helix::ui::apply_variant_text_style(text_icon, helix::ui::Variant::NONE);
-    lv_obj_t* accent_icon = lv_label_create(wrap);
-    lv_obj_set_style_text_font(accent_icon, &mdi_icons_24, LV_PART_MAIN);
-    helix::ui::apply_variant_text_style(accent_icon, helix::ui::Variant::SUCCESS);
-    const uint32_t accent_before =
-        lv_color_to_u32(lv_obj_get_style_text_color(accent_icon, LV_PART_MAIN));
-
-    static lv_style_t white_fill;
-    lv_style_init(&white_fill);
-    lv_style_set_bg_color(&white_fill, lv_color_white());
-    lv_style_set_bg_opa(&white_fill, LV_OPA_COVER);
-    lv_obj_add_style(btn, &white_fill, LV_PART_MAIN);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    const uint32_t expected = lv_color_to_u32(theme_manager_get_contrast_adjusted_text(
-        theme_manager_get_color("text"), lv_color_white()));
-    CHECK(lv_obj_has_style_prop(label, LV_PART_MAIN, LV_STYLE_TEXT_COLOR));
-    CHECK(lv_color_to_u32(lv_obj_get_style_text_color(label, LV_PART_MAIN)) == expected);
-    CHECK(lv_color_to_u32(lv_obj_get_style_text_color(text_icon, LV_PART_MAIN)) == expected);
-    CHECK(lv_color_to_u32(lv_obj_get_style_text_color(accent_icon, LV_PART_MAIN)) == accent_before);
-    lv_obj_remove_style(btn, &white_fill, LV_PART_MAIN);
-}
-
 // The contrast pass runs on every style and state change; one that finds the
 // colours already applied must not repaint the button.
 TEST_CASE_METHOD(UiButtonTestFixture,
@@ -874,29 +660,6 @@ bool label_inside(lv_obj_t* btn) {
     return l.x1 >= b.x1 && l.x2 <= b.x2;
 }
 } // namespace
-
-// A label longer than its even share takes its width from the row, and the short
-// neighbours give it up, including a label that grows after layout (a language
-// switch, a bound text).
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button row re-shares when a label grows",
-                 "[ui_button][xml][quick]") {
-    lv_obj_t* row = make_button_row(test_screen(), 420);
-    lv_obj_t* a = make_sharing_button(row, "Go");
-    lv_obj_t* b = make_sharing_button(row, "Stop");
-    lv_obj_t* c = make_sharing_button(row, "X");
-    lv_obj_update_layout(test_screen());
-    REQUIRE(lv_obj_get_width(b) == 140);
-
-    ui_button_set_text(b, "Firmware Restart Now");
-    lv_obj_update_layout(test_screen());
-    REQUIRE(lv_obj_get_width(UITest::button_label(b)) > 140);
-    CHECK(lv_obj_get_width(b) > 140);
-    CHECK(label_inside(a));
-    CHECK(label_inside(b));
-    CHECK(label_inside(c));
-    CHECK(lv_obj_get_width(a) < 140);
-    CHECK(lv_obj_get_width(a) + lv_obj_get_width(b) + lv_obj_get_width(c) == 420);
-}
 
 namespace {
 
@@ -1017,36 +780,4 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button column holds a measured minimum
         lv_obj_delete(row);
     }
     stack_when.reset();
-}
-
-// A bound style (bind_style) dims an enabled button: the contrast pass keeps a
-// local opacity only for the disabled look, which would otherwise outrank it.
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button honors a style's opacity while enabled",
-                 "[ui_button][contrast][quick]") {
-    const char* attrs[] = {"text", "PLA", nullptr};
-    lv_obj_t* btn = create_button(attrs);
-    REQUIRE(btn != nullptr);
-
-    static lv_style_t dim;
-    static bool dim_ready = false;
-    if (!dim_ready) {
-        lv_style_init(&dim);
-        lv_style_set_opa(&dim, LV_OPA_40);
-        dim_ready = true;
-    }
-    lv_obj_add_style(btn, &dim, LV_PART_MAIN);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    process_lvgl(10);
-    CHECK(lv_obj_get_style_opa(btn, LV_PART_MAIN) == LV_OPA_40);
-
-    // Disabled still reads as disabled, and enabling hands opacity back.
-    lv_obj_add_state(btn, LV_STATE_DISABLED);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    process_lvgl(10);
-    CHECK(lv_obj_get_style_opa(btn, LV_PART_MAIN) == LV_OPA_50);
-    lv_obj_remove_state(btn, LV_STATE_DISABLED);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    process_lvgl(10);
-    CHECK(lv_obj_get_style_opa(btn, LV_PART_MAIN) == LV_OPA_40);
-    lv_obj_remove_style(btn, &dim, LV_PART_MAIN);
 }

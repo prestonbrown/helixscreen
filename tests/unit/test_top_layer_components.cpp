@@ -15,7 +15,6 @@
 #include "core/update_queue.h"
 #include "remote_screen_settings_manager.h"
 #include "theme_manager.h"
-#include "utf8_validation.h"
 
 #include <cstring>
 #include <string>
@@ -70,38 +69,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     BusyOverlay::hide();
     process_lvgl(20);
     CHECK(lv_obj_get_child_count(lv_layer_top()) == before);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Busy overlay text too long for it is cut between characters",
-                 "[ui_busy_overlay][top_layer]") {
-    BusyOverlay::hide();
-    process_lvgl(20);
-
-    // Two-byte characters only: every odd byte count lands inside one.
-    std::string accented;
-    for (int i = 0; i < 300; ++i) {
-        accented += "\xC3\xA9";
-    }
-
-    const bool progress = GENERATE(false, true);
-    CAPTURE(progress);
-    BusyOverlay::show(progress ? "Preparing..." : accented, 0);
-    if (progress) {
-        BusyOverlay::set_progress(accented, 45.0f);
-    }
-    const char* shown = label_text("busy_overlay_label");
-    REQUIRE(shown != nullptr);
-    const std::string text(shown);
-    CHECK(text::is_valid_utf8(text));
-    REQUIRE(text.size() >= 200);
-    if (progress) { // the line keeps its percentage
-        CHECK(text.compare(text.size() - 7, 7, "... 45%") == 0);
-    } else {
-        CHECK(accented.compare(0, text.size(), text) == 0);
-    }
-
-    BusyOverlay::hide();
-    process_lvgl(20);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Lock screen component is the full-screen top-layer root",

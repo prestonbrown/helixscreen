@@ -42,42 +42,6 @@ constexpr const char* kGcodeKeepSamples[] = {
 
 } // namespace
 
-TEST_CASE("ConsoleFilter: add() takes only well-formed specs", "[console_filter]") {
-    using Type = ConsoleFilterEngine::Type;
-    struct Row {
-        const char* spec;
-        bool accepted;
-        Type type;
-        const char* text;
-    };
-    const Row rows[] = {
-        {"prefix:// foo", true, Type::Prefix, "// foo"},
-        {"substring:LOAD_AI_DEAL", true, Type::Substring, "LOAD_AI_DEAL"},
-        {"regex:^// config_ioRemap", true, Type::Regex, "^// config_ioRemap"},
-        {"", false, {}, ""},
-        {"nocolon", false, {}, ""},
-        {":missing-kind", false, {}, ""},
-        {"prefix:", false, {}, ""},
-        {"unknown_kind:foo", false, {}, ""},
-        {"regex:[invalid(", false, {}, ""},
-    };
-    ConsoleFilterEngine eng;
-    size_t added = 0;
-    for (const Row& row : rows) {
-        CAPTURE(row.spec);
-        CHECK(eng.add(row.spec) == row.accepted);
-        added += row.accepted;
-        CHECK(eng.size() == added);
-        if (row.accepted) {
-            Type type{};
-            std::string text;
-            REQUIRE(ConsoleFilterEngine::parse(row.spec, type, text));
-            CHECK(type == row.type);
-            CHECK(text == row.text);
-        }
-    }
-}
-
 TEST_CASE("ConsoleFilter: remove drops only exact (type, text) match", "[console_filter]") {
     ConsoleFilterEngine eng;
     eng.add("prefix:// data_send:");
@@ -90,33 +54,6 @@ TEST_CASE("ConsoleFilter: remove drops only exact (type, text) match", "[console
 
     // The substring entry with the same text remains.
     CHECK(eng.should_filter("xx // data_send:foo"));
-}
-
-TEST_CASE("ConsoleFilter: prefix, substring and regex matching", "[console_filter]") {
-    struct Row {
-        const char* spec;
-        const char* line;
-        bool filtered;
-    };
-    const Row rows[] = {
-        {"prefix:// foo", "// foo bar", true},
-        {"prefix:// foo", "xx // foo bar", false},
-        {"prefix:// foo", "// fo", false},
-        {"prefix:// data_send:", "// data_send:foo\r\n", true},
-        {"prefix:// data_send:", "// data_send:bar\n", true},
-        {"substring:LOAD_AI_DEAL", "// LOAD_AI_DEAL: ...", true},
-        {"substring:LOAD_AI_DEAL", "xxx LOAD_AI_DEAL xxx", true},
-        {"substring:LOAD_AI_DEAL", "// load_ai_deal", false},
-        {"regex:^// config_ioRemap oid=[0-9]+", "// config_ioRemap oid=42 src_pin=PB1", true},
-        {"regex:^// config_ioRemap oid=[0-9]+", "// config_ioRemap", false},
-        {"regex:^// config_ioRemap oid=[0-9]+", "xx // config_ioRemap oid=1", false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.spec, row.line);
-        ConsoleFilterEngine eng;
-        REQUIRE(eng.add(row.spec));
-        CHECK(eng.should_filter(row.line) == row.filtered);
-    }
 }
 
 // Patterns are read from assets/config/printer_database.json, as the app does.

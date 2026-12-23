@@ -111,6 +111,15 @@ class SnapmakerTestAccess {
             at -= AmsBackendSnapmaker::kRecordRestoreSettle;
         }
     }
+    /// End every wait for SpoolLink to state an edit, as wall time passing does.
+    static void expire_spool_edits(AmsBackendSnapmaker& b) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        for (auto& edit : b.spool_edit_) {
+            if (edit) {
+                edit->deadline = std::chrono::steady_clock::now();
+            }
+        }
+    }
     /// Forget the print state, as a reconnect's on_started() does.
     static void forget_print_state(AmsBackendSnapmaker& b) {
         std::lock_guard<std::mutex> lock(b.mutex_);

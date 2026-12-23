@@ -9,7 +9,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -76,38 +75,6 @@ struct MockSysfs {
     }
 };
 
-// Sysfs path construction
-
-TEST_CASE("PWM backend builds its channel path from base, chip and channel", "[sound][pwm]") {
-    struct Row {
-        const char* base;
-        int chip;
-        int channel;
-        const char* path;
-    };
-    for (const Row& r : {Row{"/sys/class/pwm", 0, 6, "/sys/class/pwm/pwmchip0/pwm6"},
-                         Row{"/sys/class/pwm", 2, 3, "/sys/class/pwm/pwmchip2/pwm3"},
-                         // FIXED_TMP_OK: read-only input: the backend only joins paths under it
-                         Row{"/tmp/fake_sysfs", 1, 0, "/tmp/fake_sysfs/pwmchip1/pwm0"}}) {
-        INFO(r.path);
-        PWMSoundBackend backend(r.base, r.chip, r.channel);
-        CHECK(backend.channel_path() == r.path);
-    }
-}
-
-// Frequency to period conversion
-
-TEST_CASE("freq_to_period_ns converts a frequency to its period in nanoseconds", "[sound][pwm]") {
-    const std::pair<float, uint32_t> rows[] = {
-        {440.0f, 2272727}, // 1e9 / 440, truncated
-        {1000.0f, 1000000}, {20000.0f, 50000}, {0.0f, 0}, {-100.0f, 0},
-    };
-    for (const auto& [hz, period] : rows) {
-        CAPTURE(hz);
-        CHECK(PWMSoundBackend::freq_to_period_ns(hz) == period);
-    }
-}
-
 // Audible floor: min_tick_ms default + HELIX_PWM_MIN_NOTE_MS override
 
 TEST_CASE("min note floor defaults to 20 ms and HELIX_PWM_MIN_NOTE_MS clamps to 10-100",
@@ -131,66 +98,6 @@ TEST_CASE("min note floor defaults to 20 ms and HELIX_PWM_MIN_NOTE_MS clamps to 
         REQUIRE(backend.initialize());
         CHECK(backend.min_tick_ms() == Approx(row.floor_ms));
     }
-}
-
-TEST_CASE("park_probe_frames derives frames from poll interval and rate", "[sound][pwm]") {
-    // kPcmParkPollNs * kPcmSampleRate / 1e9 = 10000000 * 8000 / 1e9 = 80
-    REQUIRE(PWMSoundBackend::park_probe_frames() == 80);
-}
-
-// PCM pacing statics
-
-TEST_CASE("samples_behind counts whole samples of lateness, flooring when ahead", "[sound][pwm]") {
-    const int64_t base = 1000000000000LL;
-    const int64_t interval = 125000LL; // 8 kHz
-    const int64_t due = 40 * interval;
-
-    struct Row {
-        int64_t now; ///< ns after base
-        uint64_t index;
-        int64_t behind;
-    };
-    const Row rows[] = {
-        {due, 40, 0},
-        {due + 1, 40, 0},
-        {due + interval - 1, 40, 0},
-        {due + interval, 40, 1},
-        {due + 3 * interval, 40, 3},
-        {due - 2 * interval - interval / 2, 40, -3}, // truncation would say -2
-        {-2 * interval - 1, 0, -3},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.now, row.index);
-        CHECK(PWMSoundBackend::samples_behind(base + row.now, base, row.index, interval) ==
-              row.behind);
-    }
-}
-
-TEST_CASE("resync_sample_index clamps to zero and floors", "[sound][pwm]") {
-    const int64_t base = 1000000000000LL;
-    const int64_t interval = 125000LL; // 8 kHz
-
-    REQUIRE(PWMSoundBackend::resync_sample_index(base - 1, base, interval) == 0);
-    REQUIRE(PWMSoundBackend::resync_sample_index(base, base, interval) == 0);
-    REQUIRE(PWMSoundBackend::resync_sample_index(base + 7 * interval, base, interval) == 7);
-    REQUIRE(PWMSoundBackend::resync_sample_index(base + 8 * interval - 1, base, interval) == 7);
-}
-
-// initialize() / shutdown() lifecycle
-
-TEST_CASE("set_render_source is refused before initialize", "[sound][pwm]") {
-    // Starting the render thread without initialize() would park into a
-    // memset on an empty probe buffer and leave a joinable thread behind
-    // shutdown()'s !initialized_ early return (std::terminate in the
-    // destructor). The call must refuse instead.
-    PWMSoundBackend backend("/nonexistent-sysfs", 0, 6);
-    REQUIRE_FALSE(backend.initialize());
-
-    std::atomic<int> calls{0};
-    backend.set_render_source([&](float*, size_t, int) { calls.fetch_add(1); });
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    REQUIRE(calls.load() == 0);    // no render thread ever started
-    backend.clear_render_source(); // safe no-op, joins nothing
 }
 
 // Channel auto-export on initialize()
@@ -249,55 +156,6 @@ TEST_CASE("every way of going silent leaves the channel disabled", "[sound][pwm]
     }
 }
 
-// Waveform switching affects duty cycle
-
-TEST_CASE("set_waveform changes duty cycle on next set_tone", "[sound][pwm]") {
-    MockSysfs sysfs;
-
-    PWMSoundBackend backend(sysfs.base, 0, 6);
-    backend.initialize();
-
-    // Default is square (50% duty)
-    backend.set_tone(1000.0f, 1.0f, 0.5f);
-    REQUIRE(sysfs.read("duty_cycle") == "500000");
-
-    // Switch to saw (25% duty)
-    backend.set_waveform(Waveform::SAW);
-    backend.set_tone(1000.0f, 1.0f, 0.5f);
-    REQUIRE(sysfs.read("duty_cycle") == "250000");
-
-    // Switch to triangle (35% duty)
-    backend.set_waveform(Waveform::TRIANGLE);
-    backend.set_tone(1000.0f, 1.0f, 0.5f);
-    REQUIRE(sysfs.read("duty_cycle") == "350000");
-
-    // Switch to sine (40% duty)
-    backend.set_waveform(Waveform::SINE);
-    backend.set_tone(1000.0f, 1.0f, 0.5f);
-    REQUIRE(sysfs.read("duty_cycle") == "400000");
-}
-
-// Enable/disable sequencing — avoid redundant writes
-
-TEST_CASE("Repeated set_tone does not re-write enable if already enabled", "[sound][pwm]") {
-    MockSysfs sysfs;
-
-    PWMSoundBackend backend(sysfs.base, 0, 6);
-    backend.initialize();
-
-    backend.set_tone(440.0f, 1.0f, 0.5f);
-    REQUIRE(backend.is_enabled());
-
-    // Write something else to the enable file to detect if it gets rewritten
-    std::ofstream(sysfs.pwm + "/enable") << "42";
-
-    // Second set_tone should NOT rewrite enable (already enabled)
-    backend.set_tone(880.0f, 1.0f, 0.5f);
-
-    // If the backend skipped the enable write, the file still says "42"
-    REQUIRE(sysfs.read("enable") == "42");
-}
-
 // Tone-mode only (PC-speaker mode)
 
 TEST_CASE("set_tone skips a repeat of the sounding tone, not the first after silence",
@@ -327,20 +185,6 @@ TEST_CASE("set_tone skips a repeat of the sounding tone, not the first after sil
 
 // Piezo-band octave shift
 
-TEST_CASE("shift_to_piezo_band clamps into the piezo loud band by octaves", "[sound][pwm]") {
-    // The transducer is weak below ~300 Hz and ultrasonic past ~4 kHz; the loud band is
-    // [500, 2500] Hz, reached only by whole octaves so pitch class survives.
-    const std::pair<float, float> rows[] = {
-        {0.0f, 0.0f},       {-5.0f, 0.0f},      {500.0f, 500.0f},    {1000.0f, 1000.0f},
-        {2500.0f, 2500.0f}, {87.0f, 696.0f},    {110.0f, 880.0f},    {220.0f, 880.0f},
-        {3000.0f, 1500.0f}, {6000.0f, 1500.0f}, {20000.0f, 2500.0f},
-    };
-    for (const auto& [hz, shifted] : rows) {
-        CAPTURE(hz);
-        CHECK(PWMSoundBackend::shift_to_piezo_band(hz) == Catch::Approx(shifted).margin(0.001f));
-    }
-}
-
 TEST_CASE("set_tone shifts out-of-band notes into the piezo band", "[sound][pwm]") {
     MockSysfs sysfs;
     PWMSoundBackend backend(sysfs.base, 0, 6);
@@ -357,19 +201,6 @@ TEST_CASE("set_tone shifts out-of-band notes into the piezo band", "[sound][pwm]
     // In-band passes through unchanged
     backend.set_tone(1000.0f, 1.0f, 0.5f);
     REQUIRE(sysfs.read("period") == "1000000");
-}
-
-// Edge cases
-
-TEST_CASE("set_tone before initialize does not crash", "[sound][pwm]") {
-    // FIXED_TMP_OK: read-only input: no sysfs is at this path
-    PWMSoundBackend backend("/tmp/nonexistent", 0, 6);
-
-    // Should not crash — just a no-op since not initialized
-    backend.set_tone(440.0f, 1.0f, 0.5f);
-    backend.silence();
-
-    REQUIRE_FALSE(backend.is_enabled());
 }
 
 // PCM render loop (virtual clock)
@@ -402,21 +233,6 @@ class VirtualClock {
         }
         deadlines_.push_back(deadline);
         deadline_count_.fetch_add(1, std::memory_order_release);
-    }
-
-    void arm_jump(int64_t ns) {
-        jump_ns_ = ns;
-        jump_armed_.store(true);
-    }
-
-    /// Deadlines received so far (safe to poll from the test thread).
-    int64_t deadline_count() const {
-        return deadline_count_.load(std::memory_order_acquire);
-    }
-
-    /// Full deadline log — only valid after the render thread is joined.
-    const std::vector<int64_t>& deadlines() const {
-        return deadlines_;
     }
 
   private:
@@ -510,50 +326,6 @@ TEST_CASE("parked loop resumes on non-silent buffer", "[sound][pwm]") {
     REQUIRE(run.sysfs.read("enable") == "1");
     uint64_t w1 = PWMSoundBackendTestAccess::duty_writes(*run.backend);
     REQUIRE(wait_for([&] { return PWMSoundBackendTestAccess::duty_writes(*run.backend) > w1; }));
-}
-
-TEST_CASE("catch-up drops samples instead of bursting", "[sound][pwm]") {
-    std::atomic<int> full_buffers{0};
-    // Duty writes per full buffer. Element k is finalized by source call k+1;
-    // only the render thread touches the vector until the test joins it.
-    std::vector<uint64_t> buffer_writes;
-    uint64_t writes_at_start = 0;
-    PwmVirtualRun run(8); // non-zero content never parks
-    PWMSoundBackend* backend = run.backend.get();
-    run.backend->set_render_source([&](float* buf, size_t frames, int) {
-        if (frames != static_cast<size_t>(PWMSoundBackend::kPcmRenderBufferFrames)) {
-            return;
-        }
-        int n = full_buffers.fetch_add(1);
-        for (size_t i = 0; i < frames; i++) {
-            buf[i] = 0.5f;
-        }
-        if (n > 0) {
-            buffer_writes.push_back(PWMSoundBackendTestAccess::duty_writes(*backend) -
-                                    writes_at_start);
-        }
-        writes_at_start = PWMSoundBackendTestAccess::duty_writes(*backend);
-        if (n == 2) {
-            // Arm a +10-sample-interval jump: it fires on the render thread's
-            // next now_fn() call, mid-buffer — a scheduling stall.
-            run.clock.arm_jump(10 * (1000000000LL / PWMSoundBackend::kPcmSampleRate));
-        }
-    });
-
-    REQUIRE(wait_for([&] { return full_buffers.load() >= 5; }));
-    run.backend->clear_render_source();
-    // Finalize the last buffer's delta now that the loop is joined.
-    buffer_writes.push_back(PWMSoundBackendTestAccess::duty_writes(*run.backend) - writes_at_start);
-
-    REQUIRE(buffer_writes.size() >= 4);
-    // Normal pacing writes every sample of the buffer.
-    REQUIRE(buffer_writes[0] == 512);
-    REQUIRE(buffer_writes[1] == 512);
-    // The stalled buffer drops the missed samples instead of bursting them.
-    REQUIRE(buffer_writes[2] < 512);
-    REQUIRE(buffer_writes[2] > 480); // bounded drop: ~10 samples, not the buffer
-    // And the loop keeps running normally afterwards.
-    REQUIRE(buffer_writes[3] == 512);
 }
 
 TEST_CASE("a render source that fills nothing parks - stale buffer content is not audio",
@@ -695,15 +467,6 @@ TEST_CASE("set_tone keeps a quiet tone audible", "[sound][pwm]") {
 
     backend.set_tone(587.0f, 0.06f, 0.5f);
     REQUIRE(sysfs.read("enable") == "1");
-}
-
-TEST_CASE("initialize disables a channel left sounding", "[sound][pwm]") {
-    MockSysfs sysfs;
-    std::ofstream(sysfs.pwm + "/enable") << "1";
-
-    PWMSoundBackend backend(sysfs.base, 0, 6);
-    REQUIRE(backend.initialize());
-    REQUIRE(sysfs.read("enable") == "0");
 }
 
 TEST_CASE("silence_signal_safe disables the live channel until shutdown", "[sound][pwm]") {

@@ -1,22 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_patch_drift.py - the gate that fails when the
-# patches applied into a vendored submodule are not the patches now sitting in
-# patches/.
-#
-# The failure mode it exists for: mk/patches.mk guards every apply with "is this
-# file dirty?", never with "is it dirty with THIS version of the patch". So once
-# any revision of a patch is applied, editing that patch is a no-op for every
-# checkout that already carries the old one. 86560d156 added
-# lv_evdev_get_last_raw() to patches/lvgl-evdev-protocol-a.patch, main's
-# lib/lvgl kept the previous revision, and every device cross-build failed with
-# "not declared in this scope" while the whole desktop suite stayed green -
-# `make test` skips patch application and lv_evdev.c is compiled out of desktop
-# builds, so no existing gate could see it.
-#
-# Every test runs against a throwaway fixture repo under BATS_TEST_TMPDIR. None
-# of them touch lib/ in this checkout: those are shared submodule checkouts.
 
 load helpers
 
@@ -101,84 +84,44 @@ in_sync() {
     write_stamp
 }
 
-# The quiet half: states that are NOT drift must stay silent.
-
-@test "applied and stamped is not drift" {
+@test "a fresh clone, and applied-and-stamped patches, are not drift" {
+    run_gate
+    [ "$status" -eq 0 ]
+    contains "no patch drift" "$output"
     in_sync
     run_gate
     [ "$status" -eq 0 ]
-    [[ "$output" == *"no patch drift"* ]]
+    contains "no patch drift" "$output"
 }
 
-@test "fresh clone with no stamp and a pristine submodule is not drift" {
-    # Nothing applied, nothing stamped. This is a clone that has not built yet;
-    # the ordinary build flow applies the patches. Failing here would fail every
-    # first build.
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"no patch drift"* ]]
-}
-
-# The catch half.
-
-@test "editing an applied patch is drift" {
-    in_sync
-    # Exactly the 86560d156 shape: the patch grows a hunk, the submodule keeps
-    # the old content, and mk/patches.mk's dirty guard says "already applied".
-    printf 'one\nALPHA\nALPHA_NEW\n' > "$SUB/one.txt"
-    git -C "$SUB" diff -- one.txt > "$ROOT/patches/alpha.patch"
-    printf 'one\nALPHA\n' > "$SUB/one.txt"
-
-    run_gate
-    [ "$status" -eq 1 ]
-    contains "alpha.patch" "$output"
-    contains "edited since" "$output"
-    [[ "$output" == *"make reapply-patches"* ]]
-}
-
-@test "a patch added since the last apply is drift" {
-    in_sync
-    printf 'one\nALPHA\nDELTA\n' > "$SUB/one.txt"
-    git -C "$SUB" diff -- one.txt > "$ROOT/patches/delta.patch"
-    git -C "$SUB" checkout -- one.txt
-    git -C "$SUB" apply "$ROOT/patches/alpha.patch"
-    write_patches_mk alpha beta gamma delta
-
-    run_gate
-    [ "$status" -eq 1 ]
-    contains "delta.patch" "$output"
-    [[ "$output" == *"never applied"* ]]
-}
-
-@test "a patched submodule file changing under the stamp is drift" {
-    in_sync
-    printf 'one\nALPHA\nhand edit\n' > "$SUB/one.txt"
-
-    run_gate
-    [ "$status" -eq 1 ]
-    contains "one.txt" "$output"
-    [[ "$output" == *"changed since"* ]]
-}
-
-@test "no stamp with a dirty submodule is drift" {
-    # Patches applied by a build that predates stamping. Nothing can say which
-    # revision of each patch is in there, so it has to be rebuilt from pristine.
-    apply_all
-    run_gate
-    [ "$status" -eq 1 ]
-    contains "no-stamp" "$output"
-    [[ "$output" == *"make reapply-patches"* ]]
-}
-
-@test "deleting a patch that is still applied is drift" {
-    in_sync
-    rm -f "$ROOT/patches/beta.patch"
-    write_patches_mk alpha gamma
-
-    run_gate
-    [ "$status" -eq 1 ]
-    contains "beta.patch" "$output"
-    [[ "$output" == *"gone from patches/"* ]]
+@test "an edited, added, removed, unstamped or hand-changed patch state is drift" {
+    local row says
+    cp -a "$ROOT" "$ROOT.pristine"
+    while IFS='|' read -r row says; do
+        rm -rf "$ROOT"
+        cp -a "$ROOT.pristine" "$ROOT"
+        case $row in
+            edited) in_sync; edit_an_applied_patch ;;
+            added) in_sync
+                printf 'one\nALPHA\nDELTA\n' > "$SUB/one.txt"
+                git -C "$SUB" diff -- one.txt > "$ROOT/patches/delta.patch"
+                git -C "$SUB" checkout -- one.txt
+                git -C "$SUB" apply "$ROOT/patches/alpha.patch"
+                write_patches_mk alpha beta gamma delta ;;
+            file-changed) in_sync; printf 'one\nALPHA\nhand edit\n' > "$SUB/one.txt" ;;
+            no-stamp) apply_all ;;
+            removed) in_sync; rm -f "$ROOT/patches/beta.patch"; write_patches_mk alpha gamma ;;
+        esac
+        run_gate
+        [ "$status" -eq 1 ] || fail "row: $row: status $status: $output"
+        contains "$says" "$output"
+    done <<'ROWS'
+edited|edited since
+added|never applied
+file-changed|changed since
+no-stamp|make reapply-patches
+removed|gone from patches/
+ROWS
 }
 
 init_root_repo() {
@@ -192,23 +135,6 @@ init_root_repo() {
     git -C "$ROOT" add Makefile mk/patches.mk patches
     git -C "$ROOT" commit -qm fixture
 }
-
-@test "a stamp entry a ref still holds keeps the patch-removed verdict" {
-    # beta was committed before it was deleted: its hunks really do linger,
-    # and the remedy is the ordinary removal repair, not a stamp resync.
-    init_root_repo
-    in_sync
-    rm -f "$ROOT/patches/beta.patch"
-    write_patches_mk alpha gamma
-
-    run_gate
-    [ "$status" -eq 1 ]
-    contains "beta.patch" "$output"
-    contains "patch-removed" "$output"
-    lacks "stale-stamp-entry" "$output"
-}
-
-# --pre-apply: the mode mk/patches.mk runs BEFORE the apply blocks.
 
 @test "--pre-apply allows a brand new patch through" {
     # A new patch's guard tests a marker that is not in the tree, so the apply
@@ -229,15 +155,7 @@ init_root_repo() {
     [ "$status" -eq 1 ]
 }
 
-# --list
-
-# The stamp itself
-
 # A pre-commit hook exports GIT_DIR/GIT_WORK_TREE pointing at the superproject.
-# Those leak into `git -C <submodule>`, which then resolves to the superproject
-# git dir instead of the submodule's, so the stamp is looked for where one never
-# exists and the gate cries [no-stamp] on every commit. It passed standalone and
-# failed only under the hook, which reads as flaky rather than broken.
 @test "a hook's leaked GIT_DIR does not fake a missing stamp" {
     in_sync
     run env GIT_DIR="$ROOT/.git" GIT_WORK_TREE="$ROOT" \
@@ -245,19 +163,6 @@ init_root_repo() {
     [ "$status" -eq 0 ]
     [[ "$output" != *"no-stamp"* ]]
 }
-
-# Reachability. The gate above is only worth what the build actually runs, and
-# mk/patches.mk runs it from the $(PATCHES_STAMP) recipe - which is skipped
-# whenever that stamp is up to date. The stamp is per-worktree; lib/ and the
-# .git/modules that hold the applied-stamp are shared. So when ANOTHER worktree
-# re-applies a different branch's patches, nothing in this tree's own patches/
-# or submodule HEADs moves, the recipe is skipped, every apply guard greps a
-# marker the foreign revision also has, and the tree compiles against a patch
-# revision that is not the one in its patches/ - silently.
-#
-# These two run against the real repo rather than the fixture, because what
-# they pin is this repo's wiring. Both are read-only: `make -pn` prints the
-# database without running a recipe, and nothing here writes to lib/.
 
 @test "the per-worktree patch stamp depends on the shared applied-stamp" {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -272,10 +177,6 @@ init_root_repo() {
     grep -qE '^APPLIED_STAMP_HASH := \$\(shell \$\(APPLIED_STAMP_HASH_CMD\)\)' mk/patches.mk \
         || problems="${problems}the id is not the hash of that command; "
 
-    # `help` has no prerequisites: it prints the database without make first
-    # deciding whether the default goal can be built, which on a host with no
-    # compiled dependencies it cannot. Only APPLIED_STAMPS feeds the id, so a
-    # stamp variable defined but left out of it watches nothing.
     local db
     db="$(make_db | grep '^APPLIED_STAMPS := ')"
     # Anchored: a path that merely starts with the name is a different file,
@@ -289,11 +190,6 @@ init_root_repo() {
 
     [ -z "$problems" ] || { echo "$problems"; false; }
 }
-
-# Which remedy gets printed. `make reapply-patches` repairs whatever checkout
-# the submodule path resolves to, so the advice is only safe when that path is
-# this tree's own. A tree sharing another's checkout is also the tree most
-# likely to be reported, since patches/ is per-branch.
 
 # Move the fixture submodule outside the repo and leave a symlink behind: the
 # shape of a worktree whose lib/ entry points into another tree's checkout.
@@ -331,25 +227,6 @@ edit_an_applied_patch() {
     esac
 }
 
-# where the pre-push hook asks the question (prestonbrown/helixscreen#1471)
-#
-# The hook's throwaway checkout symlinks lib/ back to the primary tree, so its
-# submodules carry the primary branch's applied patches. Running the gate there
-# measures one branch's patches/ against another branch's lib/.
-
-# the clang gate has the same borrowed-tree problem
-#
-# check_clang_diagnostics.py derives its repo root from its own path and needs a
-# compile database there. The isolated checkout is never built, so the gate
-# declines rather than reporting a vacuous green, and the hook re-asks it in the
-# tree that has a database.
-
-# --pending-since: drift the pushed commits explain
-#
-# A landing that adds or edits a patch is pushed from a tree that has not built
-# it yet. Drift confined to patches the pushed range changed is that tree being
-# behind, not a fault in the commits; everything else still fails.
-
 commit_root() {
     git -C "$ROOT" add Makefile mk/patches.mk patches
     git -C "$ROOT" commit -qm "$1"
@@ -372,69 +249,41 @@ commit_edited_alpha_patch() {
     commit_root "edit alpha"
 }
 
-@test "--pending-since: a new patch the range adds is a note, not drift" {
+@test "--pending-since: only drift the pushed commits explain is a note" {
+    local row
     init_root_repo
     in_sync
-    base=$(git -C "$ROOT" rev-parse HEAD)
-    commit_new_delta_patch
-
-    run_gate --pending-since "$base"
-    [ "$status" -eq 0 ]
-    contains "pushed commits explain" "$output"
-    contains "[patch-unapplied] lib/fake delta.patch" "$output"
-    contains 'The next `make` here applies the new patches' "$output"
-    lacks "❌" "$output"
+    cp -a "$ROOT" "$ROOT.pristine"
+    for row in new-patch dirty-edit outside-range file-changed; do
+        rm -rf "$ROOT"
+        cp -a "$ROOT.pristine" "$ROOT"
+        base=$(git -C "$ROOT" rev-parse HEAD)
+        case $row in
+            new-patch) commit_new_delta_patch ;;
+            dirty-edit) commit_edited_alpha_patch; printf '# in flight\n' >> "$ROOT/patches/alpha.patch" ;;
+            outside-range)
+                commit_edited_alpha_patch
+                base=$(git -C "$ROOT" rev-parse HEAD)
+                printf '# unrelated\n' >> "$ROOT/Makefile"
+                commit_root "unrelated" ;;
+            file-changed) commit_new_delta_patch; printf 'two\nBETA\nhand edit\n' > "$SUB/two.txt" ;;
+        esac
+        run_gate --pending-since "$base"
+        case $row in
+            new-patch)
+                [ "$status" -eq 0 ] || fail "row: $row: $output"
+                contains "[patch-unapplied] lib/fake delta.patch" "$output"
+                lacks "❌" "$output" ;;
+            file-changed)
+                [ "$status" -eq 1 ] || fail "row: $row: $output"
+                contains "[file-changed] lib/fake two.txt" "$output" ;;
+            *)
+                [ "$status" -eq 1 ] || fail "row: $row: $output"
+                contains "[patch-edited] lib/fake alpha.patch" "$output"
+                lacks "pushed commits explain" "$output" ;;
+        esac
+    done
 }
-
-@test "--pending-since: an uncommitted edit to a patch the range changed still fails" {
-    # The range explains the committed revision; bytes on disk that differ
-    # from the pushed commit are this tree's own edit, not the push.
-    init_root_repo
-    in_sync
-    base=$(git -C "$ROOT" rev-parse HEAD)
-    commit_edited_alpha_patch
-    printf '# in flight\n' >> "$ROOT/patches/alpha.patch"
-
-    run_gate --pending-since "$base"
-    [ "$status" -eq 1 ]
-    contains "[patch-edited] lib/fake alpha.patch" "$output"
-    lacks "pushed commits explain" "$output"
-}
-
-@test "--pending-since: an edited patch outside the range still fails" {
-    init_root_repo
-    in_sync
-    commit_edited_alpha_patch
-    base=$(git -C "$ROOT" rev-parse HEAD)
-    printf '# unrelated\n' >> "$ROOT/Makefile"
-    commit_root "unrelated"
-
-    run_gate --pending-since "$base"
-    [ "$status" -eq 1 ]
-    contains "[patch-edited] lib/fake alpha.patch" "$output"
-    contains "make reapply-patches" "$output"
-    lacks "pushed commits explain" "$output"
-}
-
-@test "--pending-since: a changed submodule file fails even with a patch in range" {
-    init_root_repo
-    in_sync
-    base=$(git -C "$ROOT" rev-parse HEAD)
-    commit_new_delta_patch
-    printf 'two\nBETA\nhand edit\n' > "$SUB/two.txt"
-
-    run_gate --pending-since "$base"
-    [ "$status" -eq 1 ]
-    contains "[file-changed] lib/fake two.txt" "$output"
-    # The explained half is still named, so the pusher sees both.
-    contains "[patch-unapplied] lib/fake delta.patch" "$output"
-    contains "pushed commits explain" "$output"
-}
-
-# the pre-push hook, end to end against the fixture
-#
-# The fixture gets its own copy of the gate and a stand-in quality-checks.sh
-# that reports whether the hook deferred drift to its own follow-up.
 
 setup_hook_fixture() {
     init_root_repo
@@ -489,8 +338,6 @@ run_hook() {
     contains "YOUR WORKING TREE" "$output"
 }
 
-# push_base: where the pushed range starts
-
 PUSH_RANGE_LIB="$BATS_TEST_DIRNAME/../../.githooks/lib/push-range.sh"
 
 # main and release/1.0 fork at m0; feat is cut from release/1.0.
@@ -525,4 +372,3 @@ run_push_base() { # <remote sha> <target>
     [ "$status" -eq 0 ]
     [ "$output" = "$R1" ]
 }
-

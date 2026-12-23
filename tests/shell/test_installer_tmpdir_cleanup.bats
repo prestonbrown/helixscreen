@@ -3,13 +3,6 @@
 #
 # The installer's scratch dir must be removed even when the run does not reach
 # its success path.
-#
-# Cleanup was wired only to cleanup_on_success (normal end) and error_handler,
-# which hangs off `trap ... ERR`. ERR is a bash extension: main.sh installs it
-# with `2>/dev/null || true`, so on the ash/dash shells every embedded platform
-# actually runs it silently never arms. Any interrupted or non-zero exit
-# therefore left the full download behind — a K2 was found holding a 60MB
-# helixscreen.zip from four months earlier, on a 240MB overlay partition.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 MAIN_SH="$WORKTREE_ROOT/scripts/lib/installer/main.sh"

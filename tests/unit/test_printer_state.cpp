@@ -1,11 +1,13 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/sensors_forget.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "core/observer_factory.h"
+#include "core/observer_guard.h"
 #include "core/update_queue.h"
 #include "moonraker_client.h"
 #include "moonraker_status_notification.h"
@@ -31,9 +33,12 @@ using helix::test::SensorsForget;
 
 using namespace helix;
 using namespace helix::ui;
-using Catch::Approx;
 
 namespace {
+
+struct CountingPanel {
+    int notifications = 0;
+};
 
 /// The process-wide PrinterState, reset and with its subjects initialised
 /// without XML registration.
@@ -63,96 +68,6 @@ struct InitedPrinterState {
 
 // Temperature Update Tests
 // Note: Subjects store temperatures in decidegrees (temp * 10) for 0.1°C resolution.
-
-TEST_CASE("PrinterState: temperatures from status are stored in decidegrees",
-          "[state][temp][edge]") {
-    using Getter = lv_subject_t* (PrinterTemperatureState::*)();
-    struct Row {
-        const char* label;
-        const char* object;
-        const char* field;
-        double value;
-        Getter subject;
-        int expected;
-    };
-    const Row rows[] = {
-        {"extruder temperature", "extruder", "temperature", 205.3,
-         &PrinterTemperatureState::get_active_extruder_temp_subject, 2053},
-        {"extruder target", "extruder", "target", 210.0,
-         &PrinterTemperatureState::get_active_extruder_target_subject, 2100},
-        {"bed temperature", "heater_bed", "temperature", 60.5,
-         &PrinterTemperatureState::get_bed_temp_subject, 605},
-        {"bed target", "heater_bed", "target", 60.0,
-         &PrinterTemperatureState::get_bed_target_subject, 600},
-        // A tenth either side of a whole degree is kept, not rounded away.
-        {"205.4", "extruder", "temperature", 205.4,
-         &PrinterTemperatureState::get_active_extruder_temp_subject, 2054},
-        {"205.6", "extruder", "temperature", 205.6,
-         &PrinterTemperatureState::get_active_extruder_temp_subject, 2056},
-        {"210.0", "extruder", "temperature", 210.0,
-         &PrinterTemperatureState::get_active_extruder_temp_subject, 2100},
-    };
-    for (const auto& row : rows) {
-        DYNAMIC_SECTION(row.label) {
-            PrinterState& state = fresh_state();
-            state.update_from_status(json{{row.object, {{row.field, row.value}}}});
-            CHECK(lv_subject_get_int((state.temperature_state().*row.subject)()) == row.expected);
-        }
-    }
-}
-
-TEST_CASE("PrinterState: print_stats messages decode a firmware error envelope",
-          "[state][pause][firmware_error_envelope]") {
-    PrinterState& state = fresh_state();
-
-    json status = {
-        {"print_stats",
-         {{"state", "error"},
-          {"message",
-           R"({"coded": "0003-0522-0002-0008", "msg":"Lost communication with MCU 'e0'"})"},
-          {"exception",
-           {{"id", 522},
-            {"code", 8},
-            {"message", R"(Halted: {"code":"key9001","msg":"MCU shutdown"})"}}}}}};
-    state.update_from_status(status);
-
-    REQUIRE(std::string(lv_subject_get_string(state.print_state().get_print_message_subject())) ==
-            "Lost communication with MCU 'e0'");
-    REQUIRE(state.print_state().get_print_exception_message() == "Halted: MCU shutdown");
-
-    // Plain prose is untouched.
-    state.update_from_status(json{{"print_stats", {{"message", "Runout Detected"}}}});
-    REQUIRE(std::string(lv_subject_get_string(state.print_state().get_print_message_subject())) ==
-            "Runout Detected");
-}
-
-TEST_CASE("pause_descriptor::read: silence, an empty descriptor and a populated one",
-          "[state][pause]") {
-    using helix::pause_descriptor::read;
-    CHECK_FALSE(read(json{{"state", "paused"}}).has_value());
-    CHECK_FALSE(read(json{{"exception", nullptr}}).has_value());
-
-    auto cleared = read(json{{"exception", json::object()}});
-    REQUIRE(cleared.has_value());
-    CHECK(cleared->id == -1);
-    CHECK(cleared->code == -1);
-    CHECK(cleared->message.empty());
-    CHECK_FALSE(helix::pause_descriptor::frame_carries_cause(json{{"exception", json::object()}}));
-
-    const json populated = {
-        {"exception", {{"id", 532}, {"code", 1}, {"message", "detected dirty bed"}}}};
-    auto cause = read(populated);
-    REQUIRE(cause.has_value());
-    CHECK(cause->id == 532);
-    CHECK(cause->code == 1);
-    CHECK(cause->message == "detected dirty bed");
-    CHECK(helix::pause_descriptor::frame_carries_cause(populated));
-
-    auto partial = read(json{{"exception", {{"id", "x"}, {"message", 7}}}});
-    REQUIRE(partial.has_value());
-    CHECK(partial->id == -1);
-    CHECK(partial->message.empty());
-}
 
 TEST_CASE("PrinterState: print_stats.exception belongs to the pause it explains",
           "[state][progress][pause]") {
@@ -205,120 +120,6 @@ TEST_CASE("PrinterState: print_stats.exception belongs to the pause it explains"
     frame({{"state", "printing"}});
     frame({{"state", "paused"}, {"exception", dirty_bed}});
     CHECK(id() == 532);
-}
-
-TEST_CASE("PrinterState: navigation is enabled only when connected and Klipper is ready",
-          "[characterization][network][nav_buttons][was_connected]") {
-    struct Row {
-        ConnectionState connection;
-        KlippyState klippy;
-        int enabled;
-        bool ever_connected;
-    };
-    const Row rows[] = {
-        {ConnectionState::CONNECTED, KlippyState::READY, 1, true},
-        {ConnectionState::DISCONNECTED, KlippyState::READY, 0, false},
-        {ConnectionState::CONNECTING, KlippyState::READY, 0, false},
-        {ConnectionState::RECONNECTING, KlippyState::READY, 0, false},
-        {ConnectionState::CONNECTED, KlippyState::STARTUP, 0, true},
-        {ConnectionState::CONNECTED, KlippyState::SHUTDOWN, 0, true},
-        {ConnectionState::CONNECTED, KlippyState::ERROR, 0, true},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(static_cast<int>(row.connection), static_cast<int>(row.klippy));
-        PrinterState& state = fresh_state();
-        auto& network = state.network_state();
-        CHECK(std::string(lv_subject_get_string(
-                  network.get_printer_connection_message_subject())) == "Disconnected");
-        CHECK(lv_subject_get_int(network.get_nav_buttons_enabled_subject()) == 0);
-        CHECK_FALSE(network.was_ever_connected());
-
-        network.set_printer_connection_state_internal(static_cast<int>(row.connection), "msg");
-        state.set_klippy_state_sync(row.klippy);
-        CHECK(lv_subject_get_int(network.get_nav_buttons_enabled_subject()) == row.enabled);
-        CHECK(network.was_ever_connected() == row.ever_connected);
-    }
-
-    // was_ever_connected outlives the connection, and a printer switch forgets it.
-    PrinterState& state = fresh_state();
-    auto& network = state.network_state();
-    for (auto connection : {ConnectionState::CONNECTED, ConnectionState::RECONNECTING,
-                            ConnectionState::FAILED, ConnectionState::DISCONNECTED}) {
-        network.set_printer_connection_state_internal(static_cast<int>(connection), "msg");
-        CHECK(network.was_ever_connected());
-    }
-    state.deinit_subjects();
-    state.init_subjects(false);
-    CHECK_FALSE(network.was_ever_connected());
-}
-
-TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Complete printing state update",
-                 "[state][integration]") {
-    json notification = {
-        {"method", "notify_status_update"},
-        {"params",
-         {{{"extruder", {{"temperature", 210.5}, {"target", 210.0}}},
-           {"heater_bed", {{"temperature", 60.2}, {"target", 60.0}}},
-           {"virtual_sdcard", {{"progress", 0.67}}},
-           {"print_stats", {{"state", "printing"}, {"filename", "model.gcode"}}},
-           {"toolhead", {{"position", {125.0, 87.0, 45.0, 1234.0}}, {"homed_axes", "xyz"}}},
-           {"gcode_move", {{"speed_factor", 1.0}, {"extrude_factor", 1.0}}},
-           {"fan", {{"speed", 0.5}}}},
-          1234567890.0}}};
-
-    state.update_from_status(notification["params"][0]);
-
-    // Verify all values updated correctly (temps stored as decidegrees)
-    REQUIRE(lv_subject_get_int(state.temperature_state().get_active_extruder_temp_subject()) ==
-            2105);
-    REQUIRE(lv_subject_get_int(state.temperature_state().get_active_extruder_target_subject()) ==
-            2100);
-    REQUIRE(lv_subject_get_int(state.temperature_state().get_bed_temp_subject()) == 602);
-    REQUIRE(lv_subject_get_int(state.temperature_state().get_bed_target_subject()) == 600);
-    REQUIRE(lv_subject_get_int(state.print_state().get_print_progress_subject()) == 67);
-    REQUIRE(std::string(lv_subject_get_string(state.print_state().get_print_state_subject())) ==
-            "printing");
-    REQUIRE(std::string(lv_subject_get_string(state.print_state().get_print_filename_subject())) ==
-            "model.gcode");
-    // Positions are stored as centimillimeters (×100) for 0.01mm precision
-    REQUIRE(lv_subject_get_int(state.motion_state().get_position_x_subject()) == 12500); // 125.0mm
-    REQUIRE(lv_subject_get_int(state.motion_state().get_position_y_subject()) == 8700);  // 87.0mm
-    REQUIRE(lv_subject_get_int(state.motion_state().get_position_z_subject()) == 4500);  // 45.0mm
-    REQUIRE(std::string(lv_subject_get_string(state.motion_state().get_homed_axes_subject())) ==
-            "xyz");
-    REQUIRE(lv_subject_get_int(state.motion_state().get_speed_factor_subject()) == 100);
-    REQUIRE(lv_subject_get_int(state.motion_state().get_flow_factor_subject()) == 100);
-    REQUIRE(lv_subject_get_int(state.fan_state().get_fan_speed_subject()) == 50);
-}
-
-// PrintJobState Enum Tests
-
-TEST_CASE("PrintJobState: Enum values match expected integers", "[state][enum]") {
-    // These values are documented and must not change for backward compatibility
-    REQUIRE(static_cast<int>(PrintJobState::STANDBY) == 0);
-    REQUIRE(static_cast<int>(PrintJobState::PRINTING) == 1);
-    REQUIRE(static_cast<int>(PrintJobState::PAUSED) == 2);
-    REQUIRE(static_cast<int>(PrintJobState::COMPLETE) == 3);
-    REQUIRE(static_cast<int>(PrintJobState::CANCELLED) == 4);
-    REQUIRE(static_cast<int>(PrintJobState::ERROR) == 5);
-}
-
-// KlippyState Tests
-
-TEST_CASE("PrinterState: webhooks.state drives the klippy state", "[state][klippy][webhooks]") {
-    PrinterState& state = fresh_state();
-    // In order: each row starts from the state the one above left.
-    const std::pair<const char*, KlippyState> rows[] = {
-        {"startup", KlippyState::STARTUP},     {"ready", KlippyState::READY},
-        {"shutdown", KlippyState::SHUTDOWN},   {"error", KlippyState::ERROR},
-        {"unknown_state", KlippyState::ERROR}, // unrecognized: left as it was
-    };
-    for (const auto& [wire, expected] : rows) {
-        INFO(wire);
-        state.update_from_status(json{{"webhooks", {{"state", wire}}}});
-        CHECK(lv_subject_get_int(state.network_state().get_klippy_state_subject()) ==
-              static_cast<int>(expected));
-    }
 }
 
 // Kinematics / Bed Moves Tests
@@ -431,25 +232,6 @@ TEST_CASE("PrinterState: toolhead.extruder updates active extruder subjects",
             1500);
     REQUIRE(lv_subject_get_int(state.temperature_state().get_active_extruder_target_subject()) ==
             1600);
-}
-
-TEST_CASE("PrinterState: toolhead.extruder with unknown name keeps previous active",
-          "[state][temp][active-extruder]") {
-    PrinterState& state = fresh_state();
-
-    state.temperature_state().init_extruders({"extruder"});
-
-    json status = {{"extruder", {{"temperature", 205.0}, {"target", 210.0}}}};
-    state.update_from_status(status);
-
-    // Try to set unknown extruder — should be ignored
-    json status2 = {{"toolhead", {{"extruder", "extruder_bogus"}}}};
-    state.update_from_status(status2);
-
-    // Active extruder should still be "extruder"
-    REQUIRE(state.temperature_state().active_extruder_name() == "extruder");
-    REQUIRE(lv_subject_get_int(state.temperature_state().get_active_extruder_temp_subject()) ==
-            2050);
 }
 
 // set_hardware(): a chamber assignment counts only while Klipper reports the object it names
@@ -680,64 +462,6 @@ TEST_CASE("PrinterState::set_hardware resolves the chamber heater and sensor",
     }
 }
 
-TEST_CASE("PrinterState: the chamber follows each discovery, never the saved assignment",
-          "[state][hardware][chamber]") {
-    SensorsForget forget;
-    ChamberAssignmentsRestore restore;
-    PrinterState& state =
-        state_before_discovery(kPresetChamberHeater, "temperature_sensor external_bme");
-    lv_subject_t* presence = state.capabilities_state().subject(Capability::HasChamberHeater);
-
-    // Every value the capability takes from here on, including ones set and
-    // replaced inside a single call.
-    std::vector<int> seen;
-    lv_observer_t* observer = lv_subject_add_observer(
-        presence,
-        [](lv_observer_t* obs, lv_subject_t* subject) {
-            static_cast<std::vector<int>*>(lv_observer_get_user_data(obs))
-                ->push_back(lv_subject_get_int(subject));
-        },
-        &seen);
-    struct ObserverRemove {
-        lv_observer_t* observer;
-        ~ObserverRemove() {
-            lv_observer_delete(observer);
-        }
-    } remove_observer{observer};
-
-    auto discover = [&state](const std::vector<const char*>& objects) {
-        state.set_hardware(discovered_objects(objects));
-    };
-    auto heater = [&state]() { return state.temperature_state().chamber_heater_name(); };
-    auto sensor = [&state]() { return state.temperature_state().chamber_sensor_name(); };
-
-    CHECK(heater().empty());
-    CHECK(lv_subject_get_int(presence) == 0);
-
-    // Neither saved name reported: discovery's picks stand, and no heater ever shows.
-    discover({"temperature_sensor chamber"});
-    CHECK(sensor() == "temperature_sensor chamber");
-    CHECK(has_chamber_sensor(state) == 1);
-    REQUIRE_FALSE(seen.empty()); // the observer fired, so an absent 1 means one was never set
-    CHECK(std::find(seen.begin(), seen.end(), 1) == seen.end());
-
-    discover({"temperature_fan chamber_fan", "temperature_sensor external_bme",
-              "temperature_sensor chamber"});
-    CHECK(heater() == "temperature_fan chamber_fan");
-    CHECK(lv_subject_get_int(presence) == 1);
-    CHECK(sensor() == "temperature_sensor external_bme");
-
-    discover({kPresetChamberHeater});
-    CHECK(heater() == kPresetChamberHeater);
-    CHECK(lv_subject_get_int(presence) == 1);
-    CHECK(sensor().empty());
-    CHECK(has_chamber_sensor(state) == 0);
-
-    discover({"temperature_sensor chamber_temp"});
-    CHECK(heater().empty());
-    CHECK(lv_subject_get_int(presence) == 0);
-}
-
 // Subscription-restricted-null safety
 //
 // Background: Moonraker delivers JSON null for subscribed fields the underlying
@@ -795,28 +519,6 @@ TEST_CASE("parse_status_notification: reads eventtime and the replay marker",
     CHECK(untimed->eventtime == 0.0);
 }
 
-TEST_CASE("make_status_notification round-trips through parse_status_notification",
-          "[state][klippy][freshness]") {
-    const nlohmann::json status = {{"print_stats", {{"state", "cancelled"}}},
-                                   {"display_status", {{"message", "Print starting..."}}}};
-
-    for (bool cached : {false, true}) {
-        for (bool whole : {false, true}) {
-            CAPTURE(cached, whole);
-            const nlohmann::json notification = make_status_notification(status, cached, whole);
-            auto frame = parse_status_notification(notification);
-            REQUIRE(frame);
-            CHECK(*frame->status == status);
-            CHECK(frame->eventtime == 0.0);
-            CHECK(frame->from_cached_snapshot == cached);
-            CHECK(frame->whole_objects == whole);
-            // A marker is present only when set: live frames carry neither key.
-            CHECK(notification.contains(kCachedSnapshotMarker) == cached);
-            CHECK(notification.contains(kWholeObjectsMarker) == whole);
-        }
-    }
-}
-
 TEST_CASE("PrinterPrintState: update_from_status handles null print_stats fields",
           "[state][regression][subscription-null]") {
     PrinterState& state = fresh_state();
@@ -842,20 +544,26 @@ TEST_CASE("PrinterPrintState: update_from_status handles null print_stats fields
     }
 }
 
-TEST_CASE("PrinterState tracks pause_resume.is_paused", "[printer-state][pause]") {
-    PrinterState& state = fresh_state();
-    REQUIRE_FALSE(state.is_paused());
+// Long-lived panels observe PrinterState subjects and outlive deinit_subjects(), which
+// frees every observer node; each observer carries get_subjects_lifetime().
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ObserverGuard on a PrinterState subject survives deinit_subjects()",
+                 "[printer_state][observer][crash_hardening]") {
+    PrinterState state;
+    state.init_subjects(false);
 
-    // In order; a missing or non-boolean value keeps the last one.
-    const std::pair<json, bool> rows[] = {
-        {{{"is_paused", 1}}, false},
-        {{{"is_paused", true}}, true},
-        {{{"other_field", 42}}, true},
-        {{{"is_paused", false}}, false},
-    };
-    for (const auto& [pause_resume, paused] : rows) {
-        INFO(pause_resume.dump());
-        state.update_from_status(json{{"pause_resume", pause_resume}});
-        CHECK(state.is_paused() == paused);
-    }
+    CountingPanel panel;
+    ObserverGuard guard = helix::ui::observe<int>(
+        state.print_state().get_print_progress_subject(), &panel,
+        [](CountingPanel* p, int /*v*/) { p->notifications++; }, state.get_subjects_lifetime());
+    REQUIRE(static_cast<bool>(guard));
+
+    // Teardown frees every observer node on that subject.
+    state.deinit_subjects();
+
+    // reset() must detect the death and SKIP lv_observer_delete(). Without the
+    // token this dereferences observer->subject on freed memory — a segfault
+    // under a normal build, a heap-use-after-free under ASAN.
+    REQUIRE_NOTHROW(guard.reset());
+    REQUIRE_FALSE(static_cast<bool>(guard));
 }

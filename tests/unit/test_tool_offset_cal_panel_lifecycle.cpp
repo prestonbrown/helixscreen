@@ -206,100 +206,6 @@ TEST_CASE_METHOD(ToolCalPanelFixture,
     panel.cleanup();
 }
 
-TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: no tools is a refusal, not a run",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // ToolState is empty between an AMS topology clear and the next
-    // init_tools(). PrinterDiscovery still reports the macro - the two are
-    // filled from different places - so the panel is reachable with nothing to
-    // calibrate and nothing to show a result on.
-    helix::ToolState& ts = helix::ToolState::instance();
-    helix::ToolTopology topo;
-    topo.tool_count = 2;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0, 1};
-    ts.set_ams_topology(topo);
-    REQUIRE(ts.ams_topology_active());
-    ts.clear_ams_topology();
-    REQUIRE(ts.tools().empty());
-    REQUIRE(helix::ui::ToolOffsetCalibrationPanel::printer_supports_calibration());
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    panel.begin_run();
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK_FALSE(panel.is_calibration_active());
-    CHECK(lv_subject_get_int(panel.get_active_subject()) == 0);
-
-    // And coming back to the panel never leaves the subject ahead of the run.
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.on_activate();
-    CHECK(lv_subject_get_int(panel.get_active_subject()) == 0);
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
-}
-
-TEST_CASE_METHOD(ToolCalSaveFixture, "tool offset panel: Save commits a pending babystep too",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // The SAVE_CONFIG a tool save ends in restarts Klipper, which resets
-    // homing_origin: a babystep not applied in that same restart is lost. Save
-    // applies it once the user has turned Z-offset saving on.
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Show));
-    open_panel(0.05, /*dirty_tool=*/false);
-    // The Save button's confirmation reads the facts again, so a Z-only save reaches here
-    // when the tools went clean while its dialog was up.
-    panel->send_save();
-    // The apply's success callback sends SAVE_CONFIG; pump until both are out.
-    REQUIRE(pump_until([&] { return client->gcode_script_history().size() >= 2; }, 50));
-
-    const auto& hist = client->gcode_script_history();
-    CHECK(hist[hist.size() - 2] == "Z_OFFSET_APPLY_PROBE");
-    CHECK(hist.back() == "SAVE_CONFIG");
-
-    // Saving only the machine-wide Z adjustment calibrated no tool.
-    auto& history = helix::calibration::CalibrationHistory::instance();
-    history.clear();
-    helix::PrinterState& ps = get_printer_state();
-    ps.set_klippy_state_sync(helix::KlippyState::STARTUP);
-    ps.set_klippy_state_sync(helix::KlippyState::READY);
-    for (int i = 0; i < 50; ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-    CHECK(history.entry("tool_offsets") == nullptr);
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
-}
-
-TEST_CASE_METHOD(ToolCalSaveFixture,
-                 "tool offset panel: Save leaves the babystep alone while Z-offset saving is off",
-                 "[ui_integration][toolchanger][tool_offset_cal][save-toggle]") {
-    // A toolchanger defaults to saving off: the tool offsets still save, the
-    // machine-wide babystep is never folded into the config (#1766).
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
-    REQUIRE_FALSE(helix::zoffset::save_enabled());
-    open_panel(0.05, /*dirty_tool=*/true);
-    panel->send_save();
-    REQUIRE(pump_until([&] { return !client->gcode_script_history().empty(); }, 50));
-    CHECK(sent_has("gcode_x_offset"));
-    CHECK_FALSE(sent_has("Z_OFFSET_APPLY"));
-
-    // klipper-toolchanger commits the tool parameters with SAVE_CONFIG, whose
-    // restart resets the live offset; the unsaved babystep comes back after it.
-    REQUIRE(pump_until([&] { return sent_has("SAVE_CONFIG"); }, 50));
-    helix::PrinterState& ps = get_printer_state();
-    ps.set_klippy_state_sync(helix::KlippyState::STARTUP);
-    ps.set_klippy_state_sync(helix::KlippyState::READY);
-    REQUIRE(pump_until([&] { return sent_has("SET_GCODE_OFFSET Z=0.050"); }, 50));
-    const auto& after = client->gcode_script_history();
-    const auto save_at = std::find(after.begin(), after.end(), "SAVE_CONFIG");
-    REQUIRE(save_at != after.end());
-    CHECK(std::find(save_at, after.end(), "SET_GCODE_OFFSET Z=0.050") != after.end());
-}
-
 TEST_CASE_METHOD(ToolCalSaveFixture,
                  "tool offset panel: Save applies no babystep when none is pending",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
@@ -309,19 +215,6 @@ TEST_CASE_METHOD(ToolCalSaveFixture,
     REQUIRE(pump_until([&] { return !client->gcode_script_history().empty(); }, 50));
     CHECK(sent_has("gcode_x_offset"));
     CHECK_FALSE(sent_has("Z_OFFSET_APPLY"));
-}
-
-TEST_CASE_METHOD(ToolCalSaveFixture, "tool offset panel: Save with nothing dirty sends nothing",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // A reconnect between the confirmation and the send re-seeds the baselines,
-    // so the send cannot trust what save_offsets() saw.
-    open_panel(0.0, /*dirty_tool=*/false);
-    const std::string status_before(lv_subject_get_string(panel->get_status_subject()));
-    panel->send_save();
-    pump_until([] { return false; }, 20);
-
-    CHECK(client->gcode_script_history().empty());
-    CHECK(std::string(lv_subject_get_string(panel->get_status_subject())) == status_before);
 }
 
 TEST_CASE_METHOD(ToolCalPanelFixture,

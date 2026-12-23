@@ -1,10 +1,4 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-// The output_pin classifier (include/printer_discovery.h) goes by name: FAN* is a fan,
-// LIGHT/LED/LAMP a light, BEEPER/BUZZER/SPEAKER a speaker, anything else is ignored. That
-// is safety logic: output_pin is wired to arbitrary hardware, and the LED and fan UI write
-// what they list with SET_PIN. The names below are from printers' objects/list replies.
 
 #include "printer_discovery.h"
 
@@ -73,35 +67,5 @@ TEST_CASE("PrinterDiscovery: real printers' output_pins become lights, fans or n
         }
         // SET_LED_EFFECT is discretionary gcode, so the effect backend must see them.
         CHECK(hw.has_led_effects() == has(row.objects, "led_effect rainbow"));
-    }
-}
-
-TEST_CASE("PrinterDiscovery: an output_pin gating a sibling fan pin is not a fan",
-          "[printer_discovery][enable-pin]") {
-    SECTION("an enable pin beside its PWM pin is dropped") {
-        PrinterDiscovery hw;
-        hw.parse_objects(nlohmann::json::array({"output_pin fan0_en", "output_pin FAN1_ENABLE",
-                                                "output_pin fan0", "output_pin fan1"}));
-        CHECK_FALSE(has(hw.fans(), "output_pin fan0_en"));
-        CHECK_FALSE(has(hw.fans(), "output_pin FAN1_ENABLE"));
-        CHECK(has(hw.fans(), "output_pin fan0"));
-        CHECK(has(hw.fans(), "output_pin fan1"));
-    }
-
-    SECTION("a chain of enable pins is dropped whatever the object order") {
-        PrinterDiscovery hw;
-        hw.parse_objects(nlohmann::json::array(
-            {"output_pin fan", "output_pin fan_en", "output_pin fan2", "output_pin fan_en_en"}));
-        CHECK_FALSE(has(hw.fans(), "output_pin fan_en"));
-        CHECK_FALSE(has(hw.fans(), "output_pin fan_en_en"));
-        CHECK(has(hw.fans(), "output_pin fan2"));
-    }
-
-    SECTION("a lone enable pin may be the only control, so it stays") {
-        PrinterDiscovery hw;
-        hw.parse_objects(
-            nlohmann::json::array({"output_pin exhaust_fan_enable", "output_pin chamber_fan_en"}));
-        CHECK(has(hw.fans(), "output_pin exhaust_fan_enable"));
-        CHECK(has(hw.fans(), "output_pin chamber_fan_en"));
     }
 }

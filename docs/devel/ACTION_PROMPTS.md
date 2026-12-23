@@ -36,7 +36,6 @@ protocol itself is Klipper's: [G-Codes: action commands](https://www.klipper3d.o
 | `tests/unit/test_action_prompt_dismiss.cpp` | Empty-gcode button closes without sending; which closes reach the dismiss callback |
 | `tests/unit/test_action_prompt_modal_layout.cpp` | Wrap, one-row and grid button layouts, a row per button group, scrolling with the footer on the card, color tokens |
 | `tests/unit/test_action_prompt_modal_stress.cpp` | Rapid show/hide, reuse across prompt shapes (hidden tag) |
-| `tests/unit/test_action_prompt_gcode_failure.cpp` | Failed button gcode raises a toast |
 
 The modal mechanics (backdrop, `ModalStack`, `on_show`/`on_hide`, the chrome height budget) are
 the shared ones in [MODAL_SYSTEM.md](MODAL_SYSTEM.md) and are not repeated here.

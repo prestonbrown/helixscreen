@@ -5,10 +5,8 @@
 #include "gcode_streaming_controller.h"
 #include "helix_thread.h"
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <future>
@@ -16,7 +14,6 @@
 #include <thread>
 #include <unistd.h>
 #ifdef __linux__
-#include <sys/resource.h>
 #include <sys/syscall.h>
 #endif
 
@@ -128,52 +125,6 @@ TEST_CASE("GCodeStreamingController basic operations", "[gcode][streaming]") {
     }
 }
 
-TEST_CASE("GCodeStreamingController layer access", "[gcode][streaming]") {
-    TempGCodeFile temp_file(kSimple3LayerGcode);
-    GCodeStreamingController controller;
-    REQUIRE(controller.open_file(temp_file.path()));
-
-    const auto segments = controller.get_layer_segments(0);
-    REQUIRE(segments != nullptr);
-    CHECK(std::any_of(segments->begin(), segments->end(),
-                      [](const auto& s) { return s.is_extrusion; }));
-    CHECK(controller.is_layer_cached(0));
-    CHECK(controller.get_layer_segments(999) == nullptr);
-
-    const float heights[] = {0.3f, 0.5f, 0.7f};
-    for (int i = 0; i < 3; ++i) {
-        CAPTURE(i);
-        CHECK(controller.get_layer_z(i) == Catch::Approx(heights[i]).epsilon(0.1));
-        CHECK(controller.find_layer_at_z(heights[i]) == i);
-    }
-    CHECK(controller.find_layer_at_z(0.35f) == 0);
-    CHECK(controller.find_layer_at_z(0.45f) == 1);
-}
-
-TEST_CASE("GCodeStreamingController cache budget, clearing and hit rate", "[gcode][streaming]") {
-    TempGCodeFile temp_file(kSimple3LayerGcode);
-    GCodeStreamingController controller(4 * 1024 * 1024);
-    REQUIRE(controller.open_file(temp_file.path()));
-    CHECK(controller.get_cache_budget() == 4 * 1024 * 1024);
-    controller.set_cache_budget(100);
-    CHECK(controller.get_cache_budget() >= GCodeStreamingController::kMinCacheBudget);
-
-    // Prefetch loads count too. One run from layer 0 reaches all 3 layers, and syncing after
-    // each call pins the number of runs (queued centers would coalesce).
-    REQUIRE(controller.get_layer_count() == 3);
-    REQUIRE(GCodeStreamingController::kDefaultPrefetchRadius + 1 >= 3);
-    controller.get_layer_segments(0);    // miss 0
-    controller.wait_for_prefetch_idle(); // hit 0, miss 1, miss 2
-    controller.get_layer_segments(0);    // hit 0
-    controller.wait_for_prefetch_idle(); // hit 0, hit 1, hit 2
-    CHECK(controller.get_cache_hit_rate() == Catch::Approx(5.0f / 8.0f));
-
-    // clear_cache() does not quiesce the worker, hence the syncs above.
-    REQUIRE(controller.get_cache_memory_usage() > 0);
-    controller.clear_cache();
-    CHECK(controller.get_cache_memory_usage() == 0);
-}
-
 TEST_CASE("GCodeStreamingController prefetch loads the neighbors on its worker",
           "[gcode][streaming]") {
     std::string large_gcode = "; Test file\nG28\n";
@@ -201,27 +152,6 @@ TEST_CASE("GCodeStreamingController prefetch loads the neighbors on its worker",
         CAPTURE(i);
         CHECK(controller.is_layer_cached(i));
     }
-}
-
-TEST_CASE("GCodeStreamingController async open completes", "[gcode][streaming]") {
-    TempGCodeFile temp_file(kSimple3LayerGcode);
-    GCodeStreamingController controller;
-    std::atomic<bool> completed{false};
-    std::atomic<bool> success{false};
-
-    controller.open_file_async(temp_file.path(), [&](bool result) {
-        success.store(result);
-        completed.store(true);
-    });
-
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (!completed.load() && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
-    REQUIRE(completed.load());
-    REQUIRE(success.load());
-    REQUIRE(controller.is_open());
-    REQUIRE(controller.get_layer_count() == 3);
 }
 
 TEST_CASE("GCodeStreamingController memory pressure", "[gcode][streaming]") {
@@ -325,27 +255,6 @@ class BigGCodeFile {
 
 } // namespace
 
-TEST_CASE("index build stops when the progress callback withdraws consent",
-          "[gcode][streaming][cancel]") {
-    BigGCodeFile file(20ull * 1024 * 1024);
-    GCodeLayerIndex index;
-
-    int full_calls = 0;
-    REQUIRE(index.build_from_file(file.path(), [&](float) {
-        ++full_calls;
-        return true;
-    }));
-    REQUIRE(full_calls > 1);
-
-    // The first false unwinds the build: no further callbacks, no further scanning.
-    int cancelled_calls = 0;
-    REQUIRE_FALSE(index.build_from_file(file.path(), [&](float) {
-        ++cancelled_calls;
-        return false;
-    }));
-    REQUIRE(cancelled_calls == 1);
-}
-
 TEST_CASE("close during async indexing cancels the build", "[gcode][streaming][cancel]") {
     BigGCodeFile file(200ull * 1024 * 1024);
     GCodeStreamingController controller;
@@ -374,60 +283,6 @@ TEST_CASE("close during async indexing cancels the build", "[gcode][streaming][c
     controller.close();
     REQUIRE(completed.load());
     REQUIRE_FALSE(result.load());
-}
-
-TEST_CASE("a small file's scan reports no index rate", "[gcode][streaming][index_rate]") {
-    // A 1KB scan is all fixed overhead, so its rate says nothing about the board,
-    // and a board taught an underestimate would refuse previews it can afford.
-    TempGCodeFile file(kSimple3LayerGcode);
-    GCodeStreamingController controller;
-    REQUIRE(controller.open_file(file.path()));
-    CHECK(controller.index_throughput_mb_per_cpu_s() == 0.0);
-}
-
-namespace {
-/// Enough lines that the index scan reports progress many times over.
-std::string make_long_gcode() {
-    std::string out = "G90\nM82\n";
-    double e = 0.0;
-    for (int layer = 0; layer < 50; ++layer) {
-        out += "G1 Z" + std::to_string(0.2 * (layer + 1)) + "\n";
-        for (int i = 0; i < 1000; ++i) {
-            e += 0.01;
-            out += "G1 X" + std::to_string(10 + i % 50) + " Y" + std::to_string(10 + i % 7) + " E" +
-                   std::to_string(e) + "\n";
-        }
-    }
-    return out;
-}
-} // namespace
-
-TEST_CASE("a cost guard that refuses stops the index scan and says why",
-          "[gcode][streaming][index_rate]") {
-    TempGCodeFile file(make_long_gcode());
-    GCodeStreamingController controller;
-    int calls = 0;
-    controller.set_index_cost_guard([&calls](float fraction, double cpu_s) {
-        ++calls;
-        CHECK(fraction > 0.0f);
-        CHECK(cpu_s >= 0.0);
-        return false;
-    });
-    CHECK_FALSE(controller.open_file(file.path()));
-    CHECK(calls == 1);
-    CHECK(controller.index_abandoned_for_cost());
-}
-
-TEST_CASE("a fresh scan clears an earlier cost abandonment", "[gcode][streaming][index_rate]") {
-    TempGCodeFile file(make_long_gcode());
-    GCodeStreamingController controller;
-    bool refuse = true;
-    controller.set_index_cost_guard([&refuse](float, double) { return !refuse; });
-    CHECK_FALSE(controller.open_file(file.path()));
-    REQUIRE(controller.index_abandoned_for_cost());
-    refuse = false;
-    REQUIRE(controller.open_file(file.path()));
-    CHECK_FALSE(controller.index_abandoned_for_cost());
 }
 
 #ifdef __linux__

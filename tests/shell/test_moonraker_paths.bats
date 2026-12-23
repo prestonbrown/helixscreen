@@ -15,11 +15,6 @@ setup() {
     INSTALL_DIR="/opt/helixscreen"
     SUDO=""
 
-    # common.sh supplies klipper_config_dir() and file_sudo(), which
-    # find_moonraker_conf() and ensure_moonraker_asvc() call. host_profile.sh
-    # rides along in the bundle's module order and carries the mod-ownership
-    # guard find_moonraker_conf() consults. The bundled installer always
-    # sources all three ahead of moonraker.sh.
     unset _HELIX_MOONRAKER_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
@@ -60,8 +55,6 @@ setup_k2_layout() {
     MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
     K2_CONF="$root/usr/share/moonraker/moonraker.conf"
 }
-
-# --- The conf the running Moonraker loads ---
 
 @test "K2: finds the moonraker.conf Moonraker's -c names outside printer_data" {
     setup_k2_layout
@@ -160,8 +153,6 @@ ROWS
     [ "$(echo "$MOONRAKER_CONF_PATHS" | grep '^/' | tail -n 1)" = "/usr/share/moonraker/moonraker.conf" ]
 }
 
-# --- Dynamic detection (KLIPPER_HOME set) ---
-
 @test "find_moonraker_conf: KLIPPER_HOME wins over the static list, which serves once it is gone" {
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/biqu"
     local own="$KLIPPER_HOME/printer_data/config/moonraker.conf" static="$BATS_TEST_TMPDIR/static/moonraker.conf"
@@ -172,10 +163,6 @@ ROWS
     rm "$own"
     [ "$(find_moonraker_conf)" = "$static" ]
 }
-
-# --- Static fallback paths ---
-
-# --- COSMOS / CC1: no printer_data anywhere on the device ---
 
 @test "klipper_config_dir: KLIPPER_CONFIG_DIR, else under KLIPPER_HOME, else empty" {
     local home dir want
@@ -210,8 +197,6 @@ ROWS
     [ "$KLIPPER_CONFIG_DIR|$(klipper_config_dir)" = "|/usr/data/printer_data/config" ]
 }
 
-# --- ensure_moonraker_asvc path derivation ---
-
 @test "ensure_moonraker_asvc finds the COSMOS asvc at /etc/klipper/moonraker.asvc" {
     # Verified on a real CC1: the allowlist sits beside config/, not under it.
     local klipper="$BATS_TEST_TMPDIR/etc/klipper"
@@ -233,18 +218,6 @@ ROWS
     touch "$a" "$b"
     [ "$(find_moonraker_conf)" = "$a" ]
 }
-
-# --- No match ---
-
-# --- Mod hosts: the mod's own moonraker.conf is never ours to edit ----------
-#
-# On a Forge-X/Z-Mod host the mod's moonraker.conf is a git-tracked file in
-# the mod's repo: writing our stanza there dirties their checkout and their
-# OTA (git clean in Moonraker's git_repo flow) drops it again. The sanctioned
-# include point is user.moonraker.conf in the mod_data sibling, which the
-# mod's conf already includes. find_moonraker_conf must return that, and must
-# never return any path host_path_is_mod_owned accepts -- including a conf at
-# a plain location symlinked INTO the mod tree.
 
 @test "mod host: discovery falls past a mod-owned conf to a plain one" {
     # Same shape as above, but a legitimate conf also exists: skipping the
@@ -278,14 +251,6 @@ ROWS
     result=$(find_moonraker_conf)
     [ "$result" = "$HOST_MOONRAKER_USER_CONF" ] || fail "returned '$result'"
 }
-
-# --- Z-Mod on the AD5X: the user conf the mod's own conf includes -----------
-#
-# Z-Mod's moonraker.conf lives in its git tree (/usr/data/zmod/zmod) and is
-# linked into the config dir; its first line says to edit
-# mod_data/user.moonraker.conf instead, which it includes relative to the
-# config dir. The probe sets no HOST_MOONRAKER_USER_CONF there, so the answer
-# comes from that include line, resolved beside the link as Moonraker does.
 
 # Sets ZMOD_TREE, ZMOD_CONF_DIR (the config dir as Moonraker is given it) and
 # ZMOD_USER_CONF. Args: $1 = the include line Z-Mod's conf ends with
@@ -340,10 +305,6 @@ setup_zmod_layout() {
     [ "$(mod_conf_including_user_conf "$ZMOD_USER_CONF")" = "$ZMOD_CONF_DIR/moonraker.conf" ]
     [ -z "$(mod_conf_including_user_conf "$BATS_TEST_TMPDIR/elsewhere.conf")" ]
 }
-
-# --- generate_update_manager_config (type: web) ---
-
-# --- has_old_git_repo_section ---
 
 @test "has_old_git_repo_section matches only our section of type git_repo" {
     local conf="$BATS_TEST_TMPDIR/moonraker.conf" name type want

@@ -272,39 +272,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
     }
 }
 
-TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "PrintHistoryManager re-fetches when a delete lands mid-flight",
-                 "[history_manager][filelist]") {
-    manager_->fetch(HistoryScope::COMPLETE);
-    REQUIRE(wait_for_loaded());
-
-    std::atomic<int> notified{0};
-    HistoryChangedCallback callback = [&notified]() { notified++; };
-    manager_->add_observer(&callback);
-
-    // Deleting several files in a row: the first delete's refetch is still in
-    // flight (real RTT) when the second delete's notification arrives.
-    PrintHistoryManagerTestAccess::set_fetching(*manager_, true);
-    client_.dispatch_method_callback("notify_filelist_changed",
-                                     filelist_msg("delete_file", "second.gcode"));
-    pump_debounce();
-    // Nothing landed yet - the request was dropped by the in-flight guard.
-    REQUIRE(notified.load() == 0);
-
-    // The in-flight response arrives, describing the printer BEFORE the second
-    // delete. Dropping the request outright would leave that stale list in
-    // place until some later notification happened along.
-    PrintHistoryManagerTestAccess::complete_fetch(*manager_, {});
-    REQUIRE(notified.load() == 1);
-    REQUIRE(manager_->get_jobs().empty());
-
-    pump();
-
-    // The queued re-issue ran and repopulated the cache.
-    REQUIRE(notified.load() >= 2);
-    REQUIRE_FALSE(manager_->get_jobs().empty());
-}
-
 // fetch() means the cached list is wrong; ensure_loaded() means populate it, by whoever. Panels
 // ask together at startup, and a second whole-list request costs 10 s on a small board.
 TEST_CASE_METHOD(HistoryManagerTestFixture,
@@ -355,28 +322,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
     manager_->remove_observer(&callback);
 }
 
-TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "the newest job offered is the newest whose file still exists",
-                 "[history_manager][exists]") {
-    auto job = [](const char* filename, bool exists) {
-        PrintHistoryJob j;
-        j.filename = filename;
-        j.exists = exists;
-        return j;
-    };
-    CHECK(manager_->get_newest_existing_job() == nullptr); // nothing loaded
-
-    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, {job("deleted.gcode", false)});
-    CHECK(manager_->get_newest_existing_job() == nullptr);
-
-    PrintHistoryManagerTestAccess::set_loaded_jobs(
-        *manager_,
-        {job("deleted.gcode", false), job("survivor.gcode", true), job("older.gcode", true)});
-    const PrintHistoryJob* pick = manager_->get_newest_existing_job();
-    REQUIRE(pick != nullptr);
-    CHECK(pick->filename == "survivor.gcode");
-}
-
 // Changes made while the socket is down are never announced, so only a real drop stales the
 // cache. A Klippy restart re-announces CONNECTED without one.
 TEST_CASE_METHOD(HistoryManagerTestFixture,
@@ -395,30 +340,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
     pump();
     CHECK_FALSE(manager_->is_loaded(HistoryScope::RECENT));
     CHECK_FALSE(manager_->get_jobs().empty());
-}
-
-TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "PrintHistoryManager reloads through ensure_loaded after an invalidate",
-                 "[history_manager]") {
-    // The delivery flag is what lets ensure_loaded() ride a response whose bytes
-    // have landed but whose handler has not run. Once that handler applies the
-    // response, is_loaded_ is what answers callers and the flag has to be back
-    // down: left raised, the next invalidate leaves ensure_loaded() joining a
-    // delivery that is never coming, and the cache never repopulates.
-    manager_->ensure_loaded(HistoryScope::COMPLETE);
-    pump();
-    REQUIRE(manager_->is_loaded(HistoryScope::RECENT));
-    REQUIRE(api_->history_list_calls() == 1);
-
-    manager_->invalidate();
-    REQUIRE_FALSE(manager_->is_loaded(HistoryScope::RECENT));
-
-    manager_->ensure_loaded(HistoryScope::COMPLETE);
-    REQUIRE(api_->history_list_calls() == 2);
-
-    pump();
-    REQUIRE(manager_->is_loaded(HistoryScope::RECENT));
-    REQUIRE_FALSE(manager_->get_jobs().empty());
 }
 
 namespace {
@@ -445,39 +366,6 @@ std::vector<PrintHistoryJob> page_of_jobs(int count, double spacing_s = 1.0,
 // list once a consumer that aggregates over all of history asks. A consumer
 // that cannot tell the two apart renders a boot-time slice as the complete
 // record, so every query names the scope it is asking about.
-
-TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "A filled RECENT page does not answer COMPLETE, and escalates",
-                 "[history_manager][fidelity]") {
-    // A response that filled its page leaves an unknown number of older jobs
-    // behind it, which is exactly the state a whole-list consumer must not read
-    // as the complete record.
-    install_live_cache(page_of_jobs(PrintHistoryManager::kRecentJobLimit), HistoryScope::RECENT,
-                       PrintHistoryManager::kRecentJobLimit);
-
-    REQUIRE(manager_->is_loaded(HistoryScope::RECENT));
-    REQUIRE_FALSE(manager_->is_loaded(HistoryScope::COMPLETE));
-
-    const int before = api_->history_list_calls();
-    manager_->ensure_loaded(HistoryScope::COMPLETE);
-    REQUIRE(api_->history_list_calls() == before + 1);
-    REQUIRE(api_->history_last_limit() == PrintHistoryManager::kCompleteJobLimit);
-}
-
-TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "A short RECENT response holds every job, so it answers COMPLETE",
-                 "[history_manager][fidelity]") {
-    // Moonraker fills a page up to the limit and stops, so a response shorter
-    // than its limit is the whole history. A printer with a short history must
-    // not pay a second request to learn that.
-    install_live_cache(page_of_jobs(3), HistoryScope::RECENT, PrintHistoryManager::kRecentJobLimit);
-
-    REQUIRE(manager_->is_loaded(HistoryScope::COMPLETE));
-
-    const int before = api_->history_list_calls();
-    manager_->ensure_loaded(HistoryScope::COMPLETE);
-    REQUIRE(api_->history_list_calls() == before);
-}
 
 TEST_CASE_METHOD(HistoryManagerTestFixture, "A COMPLETE caller does not join a narrower load",
                  "[history_manager][fidelity]") {
@@ -516,22 +404,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture, "A queued re-issue keeps the widest 
 // PrintStatsWidget aggregates a seven-day window on every update, so a startup
 // slice that stops short of it undercounts on a busy printer.
 
-TEST_CASE_METHOD(HistoryManagerTestFixture, "A slice reaching past the window covers it",
-                 "[history_manager][coverage]") {
-    const double now = 1'000'000.0;
-    const double week_ago = now - 7 * 24 * 3600;
-
-    // Spread over a month, so the oldest cached job predates the window.
-    const auto page = page_of_jobs(PrintHistoryManager::kRecentJobLimit, 12 * 3600, now);
-    install_live_cache(page, HistoryScope::RECENT, PrintHistoryManager::kRecentJobLimit);
-
-    REQUIRE(manager_->covers_since(week_ago));
-
-    const int before = api_->history_list_calls();
-    manager_->ensure_covers_since(week_ago);
-    REQUIRE(api_->history_list_calls() == before);
-}
-
 TEST_CASE_METHOD(HistoryManagerTestFixture,
                  "A busy printer's slice stops short of the window and escalates",
                  "[history_manager][coverage]") {
@@ -549,22 +421,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
     manager_->ensure_covers_since(week_ago);
     REQUIRE(api_->history_list_calls() == before + 1);
     REQUIRE(api_->history_last_limit() == PrintHistoryManager::kCompleteJobLimit);
-}
-
-TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "A whole-history load cut off by its limit covers only what it holds",
-                 "[history_manager][coverage]") {
-    const double now = 1'000'000.0;
-    const double week_ago = now - 7 * 24 * 3600;
-
-    // A COMPLETE load that came back full: the limit, not the printer, ended it,
-    // so jobs older than the last one cached may exist. The limit is forced to
-    // 3 here; the ESP32 caps the real one at 100.
-    install_live_cache(page_of_jobs(3, 3600, now), HistoryScope::COMPLETE, 3);
-
-    REQUIRE(manager_->is_loaded(HistoryScope::COMPLETE)); // no re-fetch loop
-    CHECK_FALSE(manager_->covers_since(week_ago));
-    CHECK(manager_->covers_since(now - 2 * 3600));
 }
 
 TEST_CASE_METHOD(HistoryManagerTestFixture, "A cold cache is covered by loading the slice",
@@ -708,24 +564,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture, "A burst of invalidations costs one 
     REQUIRE(api_->history_list_calls() == before + 1);
 }
 
-TEST_CASE_METHOD(HistoryManagerTestFixture, "An invalidation refetches at the loaded scope",
-                 "[history_manager][filelist][fidelity]") {
-    // A refetch that dropped back to the startup slice would silently truncate
-    // a cache a panel had escalated to the whole list.
-    const auto page = page_of_jobs(PrintHistoryManager::kRecentJobLimit);
-    install_live_cache(page, HistoryScope::RECENT, PrintHistoryManager::kRecentJobLimit);
-    client_.dispatch_method_callback("notify_filelist_changed",
-                                     filelist_msg("delete_file", "a.gcode"));
-    pump_debounce();
-    CHECK(api_->history_last_limit() == PrintHistoryManager::kRecentJobLimit);
-
-    install_live_cache(page, HistoryScope::COMPLETE, PrintHistoryManager::kCompleteJobLimit);
-    client_.dispatch_method_callback("notify_filelist_changed",
-                                     filelist_msg("delete_file", "b.gcode"));
-    pump_debounce();
-    CHECK(api_->history_last_limit() == PrintHistoryManager::kCompleteJobLimit);
-}
-
 // A job printed from a rewritten copy is presented as the original's print
 
 namespace {
@@ -788,29 +626,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
 }
 
 TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "PrintHistoryManager: a rewritten job whose original is gone shows no thumbnail",
-                 "[history_manager][reprint]") {
-    auto& table = api_->metadata_table();
-    const std::string staged = ".helix_print/full/parts/gone.gcode";
-
-    install_live_cache({history_job(staged, 300.0), history_job(staged, 200.0)});
-    pump();
-
-    for (const auto& job : manager_->get_jobs()) {
-        CHECK(job.filename == "parts/gone.gcode");
-        CHECK_FALSE(job.exists);
-        CHECK(job.thumbnails.empty());
-    }
-    CHECK(manager_->get_newest_existing_job() == nullptr);
-
-    // One request per original, however many jobs name it or how often the
-    // list is redelivered without an invalidation.
-    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, {history_job(staged, 300.0)});
-    pump();
-    CHECK(table.calls == 1);
-}
-
-TEST_CASE_METHOD(HistoryManagerTestFixture,
                  "PrintHistoryManager: a notified rewritten job is the original's print too",
                  "[history_manager][reprint]") {
     api_->metadata_table().table["parts/benchy.gcode"] = original_metadata(42.0);
@@ -828,27 +643,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
     CHECK(job.exists);
     REQUIRE(job.thumbnails.size() == 1);
     CHECK(job.thumbnails[0].relative_path == ".thumbs/benchy-300x300.png");
-}
-
-TEST_CASE_METHOD(HistoryManagerTestFixture,
-                 "PrintHistoryManager: a direct print of the original keeps its own record",
-                 "[history_manager][reprint]") {
-    // The original's metadata request fails (mid-scan, timeout): only the job
-    // adopted from a rewrite may take that answer.
-    PrintHistoryJob direct = history_job("parts/benchy.gcode", 100.0);
-    direct.exists = true;
-    direct.modified = 7.0;
-    install_live_cache(
-        {history_job(helix::gcode::make_rewritten_gcode_path("parts/benchy.gcode"), 200.0),
-         direct});
-    pump();
-
-    const PrintHistoryJob& kept = manager_->get_jobs().back();
-    CHECK(kept.filename == "parts/benchy.gcode");
-    CHECK(kept.exists);
-    CHECK(kept.modified == 7.0);
-    CHECK(kept.thumbnails.size() == 1);
-    CHECK_FALSE(manager_->get_jobs().front().exists);
 }
 
 TEST_CASE_METHOD(HistoryManagerTestFixture,

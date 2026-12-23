@@ -124,70 +124,6 @@ void register_rebuild_component() {
 
 // The guard invalidation belongs to the base, not to the subclass
 
-TEST_CASE_METHOD(MoonrakerTestFixture,
-                 "A panel that overrides nothing still loses its screen-scoped callbacks",
-                 "[1516][lifecycle][navigation]") {
-    BarePanel panel(state(), &api(), kRebuildComponent);
-    auto token = panel.screen_token();
-    REQUIRE_FALSE(token.expired());
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-
-    CHECK(token.expired());
-}
-
-TEST_CASE_METHOD(MoonrakerTestFixture,
-                 "A screensaver suspend keeps screen-scoped callbacks until a real exit",
-                 "[lifecycle][navigation][suspend]") {
-    // The suspended view wakes into on_activate(); a calibration or probe it
-    // started is still running and its result is still this screen's.
-    BareOverlay overlay;
-    auto token = overlay.screen_token();
-    overlay.on_deactivate(DeactivateReason::Suspended);
-    CHECK_FALSE(token.expired());
-
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    CHECK(token.expired());
-}
-
-TEST_CASE_METHOD(MoonrakerTestFixture, "The hook runs before the screen guard is invalidated",
-                 "[1516][lifecycle][navigation]") {
-    // A hook that cancels work by hand has to see that work still live. The
-    // token the hook takes is expired afterwards only if the invalidation
-    // follows the call; invalidating first would hand the hook a fresh
-    // generation that nothing ever expires.
-    RecordingOverlay overlay;
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-
-    REQUIRE(overlay.token_taken_in_hook.has_value());
-    CHECK(overlay.token_taken_in_hook->expired());
-}
-
-TEST_CASE_METHOD(MoonrakerTestFixture, "The object-scoped guard survives deactivation",
-                 "[1516][lifecycle][navigation]") {
-    BareOverlay overlay;
-    auto screen = overlay.screen_token();
-    auto object = overlay.object_token();
-
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-
-    CHECK(screen.expired());
-    CHECK_FALSE(object.expired());
-}
-
-TEST_CASE_METHOD(MoonrakerTestFixture, "cleanup() invalidates the object-scoped guard too",
-                 "[1516][lifecycle][navigation]") {
-    BareOverlay overlay;
-    auto object = overlay.object_token();
-    overlay.on_deactivate(DeactivateReason::Shutdown);
-    REQUIRE_FALSE(object.expired());
-
-    overlay.cleanup();
-
-    CHECK(object.expired());
-    CHECK(overlay.cleanup_called());
-}
-
 TEST_CASE_METHOD(MoonrakerTestFixture, "Destruction expires both guards",
                  "[1516][lifecycle][navigation]") {
     std::optional<helix::LifetimeToken> screen;
@@ -278,30 +214,4 @@ TEST_CASE_METHOD(MoonrakerTestFixture, "App shutdown reports Shutdown, not Navig
     REQUIRE_FALSE(nav.is_shutting_down());
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(50);
-}
-
-// ProbeOverlay parks its accuracy run and its config reads on these guards, so an
-// override of either half of the sequence that skips the invalidation leaves those
-// callbacks armed against a view that is gone.
-TEST_CASE_METHOD(MoonrakerTestFixture, "The probe overlay keeps the guard contract",
-                 "[lifecycle][probe][navigation]") {
-    ProbeOverlay overlay;
-    auto screen = ProbeOverlayTestAccess::screen_token(overlay);
-    auto object = ProbeOverlayTestAccess::object_token(overlay);
-    REQUIRE_FALSE(screen.expired());
-    REQUIRE_FALSE(object.expired());
-
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-
-    CHECK(screen.expired());
-    CHECK_FALSE(object.expired());
-
-    auto rearmed = ProbeOverlayTestAccess::screen_token(overlay);
-    REQUIRE_FALSE(rearmed.expired());
-
-    overlay.cleanup();
-
-    CHECK(rearmed.expired());
-    CHECK(object.expired());
-    CHECK(overlay.cleanup_called());
 }

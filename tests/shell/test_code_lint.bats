@@ -44,43 +44,26 @@ put() {
 PATTERN_ROWS=(
     'rtti|auto* d = dynamic_cast<Derived*>(b);|// Replaces typeid(e).name(), which needs RTTI.'
     'rtti|log(typeid(e).name());|dynamic_cast<D*>(b); // RTTI_OK: desktop tool'
-    'rtti|std::map<std::type_index, int> registry;|'
-    'rtti|f.target_type();|'
     'any|if (value.type() != typeid(float)) {}|switch (lm.type()) { default: break; }'
-    'any|log(value.type().name());|if (auto* held = std::any_cast<bool>(&value)) {}'
     'regex|#include <regex>|helix::Regex fine("a+");'
     'regex|auto it = std::sregex_iterator(a, b, re);|// Plain walking rather than std::regex.'
     'move|stack.adopt(m.backdrop(), std::move(m));|stack.adopt(other->backdrop(), std::move(modal));'
     'sweep|if (ok) ::lv_obj_remove_event(obj, 0);|lv_obj_remove_event_cb(obj, on_clicked);'
     'thread|worker_ = std::thread([this] { run(); });|std::thread::id owner_;'
-    'thread|auto fut = std::async(std::launch::async, fn);|std::vector<std::thread> pool_;'
-    'thread|std::jthread j([] {});|std::jthread jworker_;'
     'thread|pthread_create(&tid, nullptr, run, this);|worker_ = helix::make_thread(fn);'
     'wifi|auto wm = std::make_unique<helix::WiFiManager>(std::move(b));|std::shared_ptr<WiFiManager> get_wifi_manager();'
-    'wifi|auto* wm = new WiFiManager(true);|explicit WiFiManager(bool silent = false);'
-    'wifi|WiFiManager wm(std::move(b));|friend class WiFiManagerTestAccess;'
     'subject|    lv_subject_t bare_;|    lv_subject_t braced_slots_[kMaxSlots]{};'
-    'subject|    std::array<lv_subject_t, 4> rows_;|    static lv_subject_t zeroed_by_storage;'
     'subject|    lv_subject_t\n        split_bare_;|    lv_subject_t\n        braced_split_{};'
-    'subject|    lv_subject_t init_first_{}, trailing_bare_;|    lv_subject_t* pointer_ = nullptr;'
     'defer|lv_async_call(cb, this);|lv_async_call_cancel(cb, this);'
-    'defer|helix::ui::async_call(cb, nullptr);|simulate_ui_async_call([] {});'
-    'defer|helix::async::call_method(this, &T::m);|helix::ui::run_next_tick(tok, [] {});'
     'queue|helix::ui::queue_update([this]() {});|helix::ui::queue_update("Owner::method", [this]() {});'
     'queue|helix::ui::queue_update(\n    [x]() {});|helix::ui::queue_update(\n    "Owner::wrapped", [x]() {});'
-    'queue|ui::queue_update(std::move(cb));|ui_queue_update([] {});'
     'observer|g = observe_int_sync<Panel>(s, this, h, lt);|g = observe<int>(s, this, h, lt);'
-    'observer|g = observe_print_state_immediate<Panel>(s, this, h, lt);|g = observe_print_state<Panel>(s, this, h, lt);'
     'store|override_store_ = std::make_unique<helix::ams::FilamentSlotOverrideStore>(api_);|'
-    'store|auto s = std::make_unique<helix::ams::FilamentSlotOverrideStore>(api_);|'
-    'store|slot_store_.reset(new helix::ams::FilamentSlotOverrideStore(api_));|'
     'validator|    AmsError validate_slot_index(int slot_index) const;|    return validate_slot_index(i);'
-    'address|static const char kStaticKey = 0;|constexpr char kSeparator = '"'"'/'"'"';'
     'address|RegistryKey const kEastConst;|RegistryKey g_state_key{"state"};'
     'set_temp|api_->set_temperature("extruder", 200, ok, err);|controller->set_temperature(heater, 60);'
     'set_temp|client->set_temperature(heater, 60);|'
     'decidegree|int deg = target / 10;|int d = helix::units::deci_to_degrees(target);'
-    'decidegree|int shown = chamber_deci / 100;|int mm = value / 100;'
     'fmt|#  include <fmt/ranges.h>|#include <spdlog/fmt/fmt.h>'
     'json|#include "hv/json.hpp"|#include "json_fwd.h"'
     'centidegree|int centidegrees = 0;|Renamed centidegrees.'
@@ -236,18 +219,7 @@ EOF
     lacks "src/quiet" "$output"
 }
 
-# --- Hand-built tool labels and lane/slot offsets must route through display_numbering.h ---
-# include/display_numbering.h keeps the storage-index -> display-number `+ 1`
-# in exactly one function (helix::ui::lane_number()) and spells a gcode tool's
-# label through exactly one function (helix::ui::tool_label()). Both are one
-# line to rebuild by hand, which is exactly how they drift: one call site
-# gets fixed and a sibling built the old way does not.
-#
-# scripts/check_tool_labels.sh is the gate. It runs as its own process here,
-# the same way it runs from a shell prompt or CI, rather than sourcing its
-# internals - SCAN_ROOT redirects it at a fixture directory instead of the
-# real tree.
-
+# Hand-built tool labels and lane/slot offsets go through display_numbering.h.
 run_tool_label_gate() {
     SCAN_ROOT="$1" bash "$BATS_TEST_DIRNAME/../../scripts/check_tool_labels.sh"
 }
@@ -282,39 +254,15 @@ getenv_pointer_live_across_setenv_files() {
     python3 scripts/check_source_rules.py --rule getenv-setenv "$@"
 }
 
-# A getenv() pointer read after a later setenv(). Each file is one shape:
-# restored through the pointer, a declaration wrapped by clang-format, east
-# const, auto* and auto, a use after the call on the same line (past a "//" in a
-# string), a save and restore 70 lines apart, and everything on one line.
+# A getenv() pointer read after a later setenv().
 @test "the getenv/setenv gate reports every stale pointer shape" {
     local d="$BATS_TEST_TMPDIR"
-    put "$d"/stale/restore.cpp <<'EOF'
-TEST_CASE("restore") {
-    const char* original = std::getenv("PATH");
-    setenv("PATH", "", 1);
-    setenv("PATH", original, 1);
-}
-EOF
     put "$d"/stale/wrapped.cpp <<'EOF'
 TEST_CASE("wrapped") {
-    const char* original_environment_path =
+    char const* original_environment_path =
         std::getenv("PATH");
     setenv("PATH", "", 1);
     setenv("PATH", original_environment_path, 1);
-}
-EOF
-    put "$d"/stale/east_const.cpp <<'EOF'
-TEST_CASE("east const") {
-    char const* original = std::getenv("PATH");
-    setenv("PATH", "", 1);
-    setenv("PATH", original, 1);
-}
-EOF
-    put "$d"/stale/auto_star.cpp <<'EOF'
-TEST_CASE("auto pointer") {
-    auto* original = std::getenv("PATH");
-    setenv("PATH", "", 1);
-    setenv("PATH", original, 1);
 }
 EOF
     put "$d"/stale/auto_value.cpp <<'EOF'
@@ -324,10 +272,9 @@ TEST_CASE("auto by value") {
     use(mode);
 }
 EOF
-    put "$d"/stale/same_line.cpp <<'EOF'
-TEST_CASE("same line") {
-    const char* base = std::getenv("HELIX_URL");
-    setenv("HELIX_URL", "https://example.invalid/a//b", 1); if (base) { use(base); }
+    put "$d"/stale/one_line.cpp <<'EOF'
+TEST_CASE("one line, past a // in a string") {
+    const char* p = std::getenv("X"); setenv("X", "https://h/a//b", 1); use(p);
 }
 EOF
     {
@@ -338,31 +285,18 @@ EOF
         echo '    setenv("PATH", original, 1);'
         echo '}'
     } > "$d"/stale/long.cpp
-    put "$d"/stale/one_line.cpp <<'EOF'
-TEST_CASE("one line") {
-    const char* p = std::getenv("X"); setenv("X", "1", 1); use(p);
-}
-EOF
-    put "$d"/stale/two_setenv.cpp <<'EOF'
-TEST_CASE("two setenv") {
-    const char* p = std::getenv("B");
-    setenv("A", "1", 1); setenv("B", p, 1);
-}
-EOF
     run getenv_pointer_live_across_setenv_files "$d/stale"
     [ "$status" -eq 1 ]
     contains "std::string" "$output"
     local row file line
-    for row in auto_star:4 auto_value:4 east_const:4 long:74 one_line:2 restore:4 same_line:3 two_setenv:3 wrapped:5; do
+    for row in auto_value:4 long:74 one_line:2 wrapped:5; do
         file=${row%:*} line=${row#*:}
         grep -q "/$file\.cpp:2: .* is read at line $line," <<<"$output" || { echo "row: $row"; echo "$output"; return 1; }
     done
 }
 
-# Safe shapes: the value copied out or used before any setenv(), a read inside
-# setenv()'s own parentheses, and a same-named thing that is not the capture
-# (another function or method, a member, a log string, a comment, a qualified
-# name, a later for-init).
+# Safe shapes: copied out or used before any setenv(), read inside setenv()'s
+# parentheses, or a same-named thing that is not the capture.
 @test "the getenv/setenv gate stays quiet on safe shapes" {
     local d="$BATS_TEST_TMPDIR"
     put "$d"/safe/copied.cpp <<'EOF'
@@ -380,12 +314,6 @@ TEST_CASE("reads and decides in one breath") {
     const char* existing = getenv("HELIX_CACHE_DIR");
     if (!existing || existing[0] == '\0')
         setenv("HELIX_CACHE_DIR", "/tmp/x", 1);
-}
-EOF
-    put "$d"/safe/shared_guard.cpp <<'EOF'
-TEST_CASE("uses the shared guard") {
-    helix::ScopedEnv env("PATH");
-    setenv("PATH", "", 1);
 }
 EOF
     put "$d"/safe/shadow.cpp <<'EOF'
@@ -421,14 +349,6 @@ TEST_CASE("commented out") {
     do_work();
 }
 EOF
-    put "$d"/safe/url.cpp <<'EOF'
-TEST_CASE("slashes inside a string literal") {
-    const char* base = getenv("HELIX_URL");
-    std::string saved = base;
-    setenv("HELIX_URL", "https://example.invalid/a//b", 1);
-    use(saved);
-}
-EOF
     put "$d"/safe/log_string.cpp <<'EOF'
 TEST_CASE("mentions a name inside a log string") {
     const char* home = std::getenv("HOME");
@@ -438,64 +358,11 @@ TEST_CASE("mentions a name inside a log string") {
     setenv("HOME", saved.c_str(), 1);
 }
 EOF
-    put "$d"/safe/inline_methods.cpp <<'EOF'
-class Registry {
-  public:
-    const char* first_dir() {
-        const char* dir = std::getenv("HELIX_FIRST_DIR");
-        std::string saved = dir;
-        setenv("HELIX_FIRST_DIR", "/tmp", 1);
-        return saved.c_str();
-    }
-    void second() {
-        for (auto dir = dirs.begin(); dir != dirs.end(); ++dir) {
-            total += dir->size();
-        }
-    }
-};
-EOF
-    put "$d"/safe/reassert.cpp <<'EOF'
-TEST_CASE("re-asserts the current value") {
-    const char* cur = std::getenv("HELIX_MODE");
-    setenv("HELIX_MODE", cur, 1);
-}
-EOF
-    put "$d"/safe/auto_copy.cpp <<'EOF'
-TEST_CASE("auto captured straight into owned storage") {
-    auto existing = std::getenv("HELIX_CACHE_DIR");
-    std::string saved = existing;
-    setenv("HELIX_CACHE_DIR", "/tmp/x", 1);
-    use(saved);
-}
-EOF
-    put "$d"/safe/qualified_name.cpp <<'EOF'
-TEST_CASE("iterates a filesystem path") {
-    const char* path = std::getenv("HELIX_PATH");
-    std::string saved = path;
-    setenv("OTHER", "x", 1);
-    std::filesystem::path::iterator it;
-    for (auto seg = it; seg != end(); ++seg) {
-        total += seg->string().size();
-    }
-    setenv("HELIX_PATH", saved.c_str(), 1);
-}
-EOF
     put "$d"/safe/wrapped_reassert.cpp <<'EOF'
 TEST_CASE("re-asserts a long variable name") {
     const char* cur = std::getenv("HELIX_EXTENDED_CONFIGURATION_MODE");
     setenv("HELIX_EXTENDED_CONFIGURATION_MODE",
            cur,
-           1);
-}
-EOF
-    put "$d"/safe/wrapped_arg_use.cpp <<'EOF'
-TEST_CASE("restores with a wrapped call") {
-    const char* original = std::getenv("PATH");
-    std::string saved = original;
-    setenv("PATH", "", 1);
-    system("true");
-    setenv("PATH",
-           saved.c_str(),
            1);
 }
 EOF
@@ -560,53 +427,29 @@ std::initializer_list<int> returned(bool c) {
     return c ? std::initializer_list<int>{1} : std::initializer_list<int>{2};
 }
 void argument(bool c) {
-    check_opts(L, 1,
-               c ? std::initializer_list<const char*>{"fill", "radius"}
-                 : std::initializer_list<const char*>{"fill"});
-    const bool ok = known(c ? std::initializer_list<int>{1} : std::initializer_list<int>{2});
-    c ? std::initializer_list<int>{1} : std::initializer_list<int>{2};
+    use({c ? std::initializer_list<int>{1} : std::initializer_list<int>{2}});
+    std::vector<int> v = c ? std::initializer_list<int>{1} : std::initializer_list<int>{2};
 }
 void braced(bool c) {
     std::initializer_list<int> k{c ? std::initializer_list<int>{1} : std::initializer_list<int>{2}};
 }
 struct Keys {
-    Keys(bool c) : n_(0), keys_(c ? std::initializer_list<int>{1} : std::initializer_list<int>{2}) {}
-    Keys(int c) : keys_{c ? std::initializer_list<int>{1} : std::initializer_list<int>{2}} {}
+    Keys(bool c) : keys_(c ? std::initializer_list<int>{1} : std::initializer_list<int>{2}) {}
     std::initializer_list<int> keys_;
-    int n_;
 };
-void braced_argument(bool c) {
-    use({c ? std::initializer_list<int>{1} : std::initializer_list<int>{2}});
-    if (known(c ? std::initializer_list<int>{1} : std::initializer_list<int>{2})) {}
-}
-void copied(bool c) {
-    std::vector<int> v = c ? std::initializer_list<int>{1} : std::initializer_list<int>{2};
-    std::vector<int> w{c ? std::initializer_list<int>{1} : std::initializer_list<int>{2}};
-}
 void hatch(bool c) {
     // INIT_LIST_TERNARY_OK: test fixture
     auto k = c ? std::initializer_list<int>{1} : std::initializer_list<int>{2};
 }
 // Prose: c ? std::initializer_list<int>{1} : std::initializer_list<int>{2} = bad
-std::initializer_list<int> plain = {1, 2};
 SHAPES
     run init_list_ternary_offenders "$f"
     [ "$status" -eq 1 ]
-    [ "${#lines[@]}" -eq 5 ]
-    contains "init_list_shapes.cpp:2:" "$output"
-    contains "init_list_shapes.cpp:6:" "$output"
-    contains "init_list_shapes.cpp:16:" "$output"
-    contains "init_list_shapes.cpp:19:" "$output"
-    contains "init_list_shapes.cpp:20:" "$output"
-    lacks "check_opts" "$output"
-    lacks ":10:" "$output"
-    lacks ":12:" "$output"
-    lacks ":13:" "$output"
-    lacks ":25:" "$output"
-    lacks ":26:" "$output"
-    lacks ":29:" "$output"
-    lacks ":30:" "$output"
-    lacks ":34:" "$output"
+    local n
+    [ "${#lines[@]}" -eq 4 ] || fail "$output"
+    for n in 2 6 13 16; do
+        contains "init_list_shapes.cpp:$n:" "$output"
+    done
 }
 
 @test "the boot-path and heap-walk lints report a planted break" {

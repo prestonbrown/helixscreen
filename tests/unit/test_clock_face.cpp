@@ -18,7 +18,6 @@
 
 using helix::ClockFace;
 using helix::ClockFaceTempo;
-using helix::kClockFaceCount;
 using helix::test::hms;
 using helix::test::reading_at;
 using helix::test::TestFrame;
@@ -31,40 +30,11 @@ using helix::ui::SaverLevelEntry;
 
 namespace {
 
-constexpr ClockFace kPainted[] = {ClockFace::CHRONOGRAPH, ClockFace::STATION, ClockFace::NEON,
-                                  ClockFace::BAUHAUS,     ClockFace::ORRERY,  ClockFace::FLIP,
-                                  ClockFace::NIXIE};
-
 SaverLevelEntry entry(size_t level, bool too_heavy) {
     return SaverLevelEntry{level, too_heavy, "v", "b"};
 }
 
 } // namespace
-
-TEST_CASE("every clock face round-trips through its stored name, and an unknown name reads Text",
-          "[clock_face]") {
-    for (size_t i = 0; i < kClockFaceCount; ++i) {
-        const auto face = static_cast<ClockFace>(i);
-        CHECK(helix::parse_clock_face(helix::clock_face_id(face)) == face);
-    }
-    CHECK(helix::parse_clock_face("") == ClockFace::TEXT);
-    CHECK(helix::parse_clock_face("sundial") == ClockFace::TEXT);
-}
-
-TEST_CASE("a face shows from its minimum size up and Text below it", "[clock_face]") {
-    for (const ClockFace face : kPainted) {
-        CAPTURE(helix::clock_face_id(face));
-        // The smallest square the face fits, found by growing one pixel at a time.
-        int32_t side = 8;
-        while (helix::clock_face_shown(face, side, side) != face) {
-            REQUIRE(side < 600);
-            ++side;
-        }
-        CHECK(helix::clock_face_measure_px(face, side, side) >= helix::clock_face_min_px(face));
-        CHECK(helix::clock_face_shown(face, side - 1, side - 1) == ClockFace::TEXT);
-    }
-    CHECK(helix::clock_face_shown(ClockFace::TEXT, 400, 400) == ClockFace::TEXT);
-}
 
 TEST_CASE("a face reuses its saver's measurement: seconds where the board affords them",
           "[clock_face]") {
@@ -97,59 +67,6 @@ TEST_CASE("a face reuses its saver's measurement: seconds where the board afford
         CHECK_FALSE(helix::ui::kNixieClockLevels[unmeasured].fade);
         const size_t heavy = helix::clock_face_tempo(ClockFace::NIXIE, entry(1, true), 4).level;
         CHECK_FALSE(helix::ui::kNixieClockLevels[heavy].fade);
-    }
-}
-
-TEST_CASE("a low-RAM board caps a face's canvas, and a capped face too small shows Text",
-          "[clock_face]") {
-    using helix::PlatformTier;
-    CHECK(helix::clock_face_area_budget_px(PlatformTier::STANDARD) == 0);
-    const int64_t embedded = helix::clock_face_area_budget_px(PlatformTier::EMBEDDED);
-    const int64_t basic = helix::clock_face_area_budget_px(PlatformTier::BASIC);
-    REQUIRE(embedded > 0);
-    REQUIRE(basic > embedded);
-
-    // No limit: a dial is the box's square, cards take the whole box.
-    const auto dial = helix::clock_face_canvas(ClockFace::NEON, 300, 200, 0);
-    CHECK(dial.w == 200);
-    CHECK(dial.h == 200);
-    const auto cards = helix::clock_face_canvas(ClockFace::FLIP, 300, 200, 0);
-    CHECK(cards.w == 300);
-    CHECK(cards.h == 200);
-
-    // Under a budget the canvas shrinks to fit it, keeping its shape.
-    for (const ClockFace face : kPainted) {
-        CAPTURE(helix::clock_face_id(face));
-        const auto capped = helix::clock_face_canvas(face, 400, 300, embedded);
-        CHECK(static_cast<int64_t>(capped.w) * capped.h <= embedded);
-        const auto free = helix::clock_face_canvas(face, 400, 300, 0);
-        CHECK(capped.w * free.h == Catch::Approx(capped.h * free.w).epsilon(0.05));
-    }
-    // A small box under the budget is left as it is.
-    const auto small = helix::clock_face_canvas(ClockFace::STATION, 100, 98, embedded);
-    CHECK(small.w == 98);
-}
-
-TEST_CASE("an analog face without seconds writes nothing until the minute turns", "[clock_face]") {
-    for (const bool seconds : {false, true}) {
-        CAPTURE(seconds);
-        TestFrame frame(160, 160, PixelFormat::XRGB8888);
-        AnalogClockSim sim;
-        sim.set_options({false, seconds, false});
-        AnalogFace face{AnalogStyle::STATION, reading_at(hms(10, 0, 5))};
-        sim.init(frame.target, 2, face);
-        std::vector<DirtyRect> dirty;
-        size_t frames_written = 0;
-        for (int32_t s = 6; s < 60; ++s) {
-            face.reading = reading_at(hms(10, 0, s));
-            sim.step(1000, frame.target, face, dirty);
-            frames_written += dirty.empty() ? 0 : 1;
-        }
-        // With seconds the hand moves every second; without, nothing moves inside the minute.
-        CHECK(frames_written == (seconds ? 54u : 0u));
-        face.reading = reading_at(hms(10, 1, 0));
-        sim.step(1000, frame.target, face, dirty);
-        CHECK_FALSE(dirty.empty());
     }
 }
 

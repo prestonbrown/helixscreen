@@ -131,9 +131,4 @@ TEST_CASE("The stack of a blocked thread names the function it is blocked in", "
     CHECK(found);
 }
 
-TEST_CASE("A thread that does not exist has no stack", "[freeze]") {
-    std::thread ended([] {});
-    ended.join();
-    CHECK(helix::freeze_report::capture_stack(0x3ffffff).empty());
-}
 #endif

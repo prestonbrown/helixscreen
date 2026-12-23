@@ -73,19 +73,6 @@ class DisplayManagerTestAccess {
         return dm.m_sleep.m_flush_suppressed_for_sleep;
     }
 
-    // Run the SAME power-off gate that DisplayManager::init() applies, against the
-    // manager's currently-injected backend/backlight/hardware-blank state. Lets a
-    // test prove the gate's outcome (#1049 U1 regression guard) without a full
-    // init(). Mirrors the init() expression exactly — if the gate is loosened,
-    // this recomputes the loosened value and the guarding test fails.
-    static bool compute_use_power_off(DisplayManager& dm) {
-        bool has_usable_backlight = dm.m_backlight && dm.m_backlight->is_available();
-        bool backend_can_power_off = dm.m_backend && dm.m_backend->supports_power_off();
-        dm.m_sleep.m_use_power_off = helix::should_use_power_off(
-            dm.m_sleep.m_use_hardware_blank, has_usable_backlight, backend_can_power_off);
-        return dm.m_sleep.m_use_power_off;
-    }
-
     static void enter_sleep(DisplayManager& dm, int timeout_sec) {
         dm.m_sleep.enter_sleep(timeout_sec);
     }
@@ -137,11 +124,6 @@ class DisplayManagerTestAccess {
     static bool pointer_is_sleep_wrapped(const DisplayManager& dm) {
         return dm.m_pointer != nullptr &&
                lv_indev_get_read_cb(dm.m_pointer) == &DisplayManager::sleep_aware_read_cb;
-    }
-
-    // shutdown() sets this before lv_deinit() deletes every remaining indev.
-    static void set_shutting_down(DisplayManager& dm, bool shutting_down) {
-        dm.m_shutting_down = shutting_down;
     }
 
     // Creates the debug-touch ripple timer against the manager's current

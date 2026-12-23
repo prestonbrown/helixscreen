@@ -252,31 +252,6 @@ TEST_CASE_METHOD(TemplateFixture, "layout templates: a changed template file re-
 }
 
 TEST_CASE_METHOD(TemplateFixture,
-                 "layout templates: Pro is offered from medium up and resolves as the default "
-                 "table below it",
-                 "[layout_templates]") {
-    CHECK(PanelWidgetConfig::template_offered("pro", UiBreakpoint::Medium));
-    CHECK(PanelWidgetConfig::template_offered("pro", UiBreakpoint::XXLarge));
-    CHECK_FALSE(PanelWidgetConfig::template_offered("pro", UiBreakpoint::Small));
-    CHECK_FALSE(PanelWidgetConfig::template_offered("pro", UiBreakpoint::Micro));
-    CHECK(PanelWidgetConfig::template_offered("glance", UiBreakpoint::Micro));
-    CHECK(PanelWidgetConfig::template_offered("balanced", UiBreakpoint::Micro));
-
-    // A Pro page on a small screen shows the default table and keeps its name,
-    // so a larger screen shows it as Pro again.
-    json pro = clock_template(2, 1);
-    pro["anchors"][1]["placements"]["small"] = pro["anchors"][1]["placements"]["medium"];
-    write_template(guard, "pro", pro);
-    helix::test::ScopedBreakpoint small(UiBreakpoint::Small);
-    PanelWidgetConfig wc("home", config);
-    wc.load();
-    REQUIRE(wc.apply_template(0, "pro", kCols, kRows));
-    CHECK(wc.page_template(0) == "pro");
-    CHECK(wc.default_signature().find("template=") == std::string::npos);
-    CHECK(placed_of_type(wc.page_entries(0), "clock") == nullptr);
-}
-
-TEST_CASE_METHOD(TemplateFixture,
                  "layout templates: a page added from a template follows it while an edited page "
                  "stays the user's",
                  "[layout_templates]") {

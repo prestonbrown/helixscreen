@@ -1,13 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# install.sh's manifest-signature check (scripts/lib/installer/signature.sh): which verdict each
-# situation reaches and what the installer does with it. A present, failing signature refuses
-# and tries nothing else. A bundle that pins a verifier also refuses a missing signature, a
-# missing manifest or a verifier it cannot find, unless HELIX_ALLOW_UNSIGNED=1; a verifier that
-# will not run only warns, as everything but a failing signature does without pins. The
-# verifier here is a stub script pinned by its own hash; the last cases run the real
-# helix-verify, compiled from the app's sources, against the signing fixtures.
 
 RELEASE_SH="scripts/lib/installer/release.sh"
 FIXTURES="tests/fixtures/release_signing"
@@ -97,7 +89,7 @@ serve_file() {
     esac
 }
 
-@test "a verified signature over plain HTTP is used and said so" {
+@test "a verified signature is used, from R2 over HTTPS and from the mirror over plain HTTP" {
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "Release signature verified" "$output"
@@ -107,6 +99,15 @@ serve_file() {
     [ "$_R2_MANIFEST_TRANSPORT" = http ]
     grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
     grep -q "DOWNLOAD http http://dl.test/verify/pi/$PIN/helix-verify" "$CALLS"
+
+    check_https_capability() { return 0; }
+    : > "$CALLS"
+    rm -rf "$TMP_DIR"
+    _R2_MANIFEST=""
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    grep -q "DOWNLOAD https https://r2.test/stable/manifest.json.minisig" "$CALLS"
+    grep -q "DOWNLOAD https https://r2.test/verify/pi/$PIN/helix-verify" "$CALLS"
 }
 
 @test "a head with no -c still reads a served signature, as on the CC1's BusyBox (#2312)" {
@@ -440,15 +441,6 @@ SH
     grep -q "DOWNLOAD http .*/verify/pi/.*/helix-verify" "$CALLS"
 }
 
-@test "over HTTPS the signature and verifier come from R2 first" {
-    check_https_capability() { return 0; }
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "Release signature verified" "$output"
-    grep -q "DOWNLOAD https https://r2.test/stable/manifest.json.minisig" "$CALLS"
-    grep -q "DOWNLOAD https https://r2.test/verify/pi/$PIN/helix-verify" "$CALLS"
-}
-
 @test "boards that share a release build share its pin" {
     _helix_verify_pin() { echo "pin-for-$1"; }
     for p in k1 ad5x; do download_platform=$p; [ "$(_helix_verify_platform)" = mips ]; done
@@ -456,8 +448,6 @@ SH
     download_platform=pi32
     [ "$(_helix_verify_platform)" = pi32 ]
 }
-
-# --- the real helix-verify, against manifests signed with a throwaway key ---
 
 use_real_verifier() {
     [ -x "$E2E_VERIFY" ] || skip "no host C/C++ compiler to build helix-verify"
@@ -524,8 +514,6 @@ use_real_verifier() {
     [ "$status" -eq 0 ]
     contains "Release signature verified" "$output"
 }
-
-# --- a wget that saves the error page for a 404 and exits 0, as the K2's python stand-in does ---
 
 use_k2_wget() {
     unset _HELIX_RELEASE_SOURCED

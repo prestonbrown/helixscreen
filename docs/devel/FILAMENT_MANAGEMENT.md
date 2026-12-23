@@ -540,7 +540,7 @@ Backends are consumers, not implementers: `AmsBackend::get_remap_strategy()` rou
 
 When it runs, the production path is `PrintSelectPanel::apply_remap()` -> `PrintPreparationManager::modify_and_print_with_remap()` (`src/ui/print/ui_print_preparation_manager.cpp`), file to file at every stage: download the original to a temp file, rewrite it to a second temp file through `apply_to_file()`, upload that, and print it via the HelixPrint plugin under the ORIGINAL filename. No stage holds the job in memory. A remap that changes no line prints the original directly, no copy. When the plugin reports its `server_edits` feature ready, nothing is downloaded or uploaded: the remap travels as a one-edit `tool_remap` list to `server.helix.print_edited`, and the plugin applies the same per-line rule beside the file (`moonraker-plugin/helix_edits.py`), pinned to `apply_to_file()` byte for byte by `tests/fixtures/gcode_edits/` ([PRINT_START_INTEGRATION.md § How a choice reaches the sliced file](PRINT_START_INTEGRATION.md#how-a-choice-reaches-the-sliced-file)). That copy prints even when it changes nothing. The staged upload path is built by `helix::gcode::make_rewritten_gcode_path()`, the one spelling of that name, because the post-print cleanup, the startup sweep and `resolve_gcode_filename()` all recognise a staged copy by its prefix, and a path built any other way is invisible to all three at once.
 
-The strategy is guarded in `open_remap_modal()` (`include/ui_panel_print_select.h`), which declines on the detail view's `current_remap_block()`; that asks `gcode_rewrite_block()` (`include/gcode_rewrite_block.h`) rather than testing for the plugin itself: rewriting a file before printing is the same act the pre-print options perform, and two copies of "may we modify this file" is how one of them ends up offering a picker the other would refuse. `tests/unit/test_gcode_tool_remapper.cpp` pins the four families, the detector and the swap collision-safety; `tests/unit/test_remap_strategy.cpp` pins the strategy half and the pick rule; `tests/unit/test_start_macro_remap_note.cpp` pins the scan lookup and the note text; `tests/unit/test_filament_mapping_modal_cancel.cpp` pins that the banner tracks the picks and never leaks into a show that set no note (the subjects behind it are process-wide).
+The strategy is guarded in `open_remap_modal()` (`include/ui_panel_print_select.h`), which declines on the detail view's `current_remap_block()`; that asks `gcode_rewrite_block()` (`include/gcode_rewrite_block.h`) rather than testing for the plugin itself: rewriting a file before printing is the same act the pre-print options perform, and two copies of "may we modify this file" is how one of them ends up offering a picker the other would refuse. `tests/unit/test_gcode_tool_remapper.cpp` pins the four families, the detector and the swap collision-safety; `tests/unit/test_start_macro_remap.cpp` pins the strategy half, the pick rule, the scan lookup and the note text; `tests/unit/test_filament_mapping_modal.cpp` pins that the banner tracks the picks and never leaks into a show that set no note (the subjects behind it are process-wide).
 
 User-facing counterpart: [Filament Mapping § Printers that map filament by rewriting the file](../user/guide/filament.md#printers-that-map-filament-by-rewriting-the-file).
 
@@ -2406,7 +2406,7 @@ reading.
 > **Unverified on hardware.** The only AFC rig here is a BoxTurtle with a
 > switched buffer; its live status carries none of the FPS fields. The key names
 > and the scale come from a source read of AFC v1.2.0 (`a06f14d`).
-> `tests/unit/test_buffer_reading.cpp` pins `fps_to_bias()` on that scale, and
+> `tests/unit/test_buffer_trace.cpp` pins `fps_to_bias()` on that scale, and
 > `tests/unit/test_afc_status_parse.cpp` feeds an `AFC_buffer` frame built from
 > that release's `AFCFPSBuffer.get_status()` through `afc::parse_buffer()`.
 > Re-check both against a real FPS_PSF buffer before trusting them.
@@ -3025,7 +3025,7 @@ is wrong for your hardware, the fix is in one of those predicates or in
 3. *Does answering it need a widget, a timer, a stepper, or `this`?* If yes it cannot live in
    the planner, which takes plain values by design so the whole decision compiles and runs in
    a binary with no printer and no display (`tests/unit/test_filament_op_dispatch.cpp`,
-   `test_filament_op_slot_resolver.cpp`). If a question fails 3 but passes 1, split it: the
+   `test_filament_op_dispatch.cpp`). If a question fails 3 but passes 1, split it: the
    *rule* goes in the planner, the *effect* stays in the surface. That split is exactly what
    `plan.ams_call` is.
 
@@ -4141,7 +4141,8 @@ whether the edit implies printer state it did not write, and offers it as a conf
 `run_edit_follow_up(slot, before, after)`, which `AmsSubscriptionBackend` refuses while a print holds the
 printer, paused included, before `do_run_edit_follow_up()`. Every `commit_slot_edit()` call site calls it on
 success or a partial apply. A backend without the capability offers nothing. INDX offers its heater-model
-update after a material edit.
+update after a material edit. The Snapmaker U1 asks whether to remember a seated card for the spool just
+linked, and runs that during a print too, since it moves nothing.
 
 #### Unavailable operations explain themselves
 
@@ -4451,6 +4452,9 @@ A caller spells out what a backend without the interface means: the sidebar's bu
 - `IOneLanePerSpool` (`include/ams_one_lane_per_spool.h`) -- Firmware that refuses a spool another lane holds,
   and why it would refuse any link now. AFC implements it. A moved spool's old lane is cleared first there
   (§ "Saving"), and last without it.
+- `IFirmwareSpoolLink` (`include/ams_firmware_spool_link.h`) -- The Spoolman spool the firmware names for a lane
+  whose record HelixScreen writes, when the lane should follow it. The Snapmaker U1 implements it for SpoolLink.
+  AmsState looks the spool up and commits the link.
 - `ILaneFaults` (`include/ams_lane_faults.h`) -- Faults that name a lane: the standing fault read with its cause,
   whether the current ERROR is the carriage's, and the lane menu's latched "Clear error". AFC implements it.
   Without it `AmsState::standing_fault()` uses `current_error()` with the cause as its detail, and the tool
@@ -4543,7 +4547,7 @@ Write tests for:
 See `tests/unit/test_ams_backend_happy_hare.cpp` and its numbered parts, from
 `tests/unit/test_ams_backend_happy_hare_2.cpp` to `tests/unit/test_ams_backend_happy_hare_5.cpp`
 (one file split in its own order; their fixtures in
-`tests/test_helpers/happy_hare_test_fixtures.h`), `test_ams_tool_mapping.cpp`,
+`tests/test_helpers/happy_hare_test_fixtures.h`), `test_ams_per_slot_and_tool_table.cpp`,
 `test_ams_endless_spool.cpp`, and `test_ams_device_actions.cpp` for patterns.
 
 ---

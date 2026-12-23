@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/lab-farm.sh against a fixture device: the device's "/" is $DEV (LAB_DEVICE_ROOT),
-# ssh runs the printer-side half here, and the HelixScreen processes are stand-ins whose
-# /proc entries live under $DEV/proc. curl answers print_stats and the Moonraker database from
-# files; lab-smoke, the plugin-state snapshot and helix-claim are stubs that log their calls.
 
 setup() {
     load helpers
@@ -18,10 +13,6 @@ setup() {
     export TURN="$BATS_TEST_TMPDIR/turn" APP_INSTALL=/opt/helix
     export BUDGETS="$BATS_TEST_TMPDIR/budgets.json" OUT="$BATS_TEST_TMPDIR/out"
     export LAB_STATE="$BATS_TEST_TMPDIR/state" PAY="$BATS_TEST_TMPDIR/payload"
-    # Every device-side wait counts rounds of a mocked sleep (a twentieth of a second each)
-    # while the fixtures work in real time, so a wait that should end on an event gets rounds
-    # enough for a loaded machine: it ends at the event, and only a broken run pays for them.
-    # A case that needs a wait to run out sets a small bound of its own.
     export LAB_STABLE=0 LAB_PING_WAIT=200 LAB_DEADMAN_TICK=1 LAB_RESTORE_POLL=0 SETTLE=0
     export LAB_START_WAIT=600 LAB_DRM_WAIT=600 LAB_LAUNCH_WAIT=600 LAB_RESTORE_WAIT=5
     export TMPDIR="$BATS_TEST_TMPDIR" RUNNER_PID="$BATS_TEST_TMPDIR/runner.pid"

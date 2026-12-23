@@ -65,7 +65,7 @@ once-per-session, idle-only gate on sending the enable command.
 ### Choosing what to show and what to send
 
 Both rules are pure functions in `helix::zoffset` (`include/z_offset_utils.h`),
-unit-tested in `tests/unit/test_z_offset_utils.cpp`:
+unit-tested in `tests/unit/test_z_offset_helpers.cpp`:
 
 - `displayed_z_offset_microns(live, persisted, print_active)` - live during a print
   (baby steps land there first) or when nothing is stored; persisted otherwise.
@@ -141,8 +141,7 @@ The storing object is typically delta-only: Moonraker re-sends it when it change
 not every frame. So `read_persisted_offset_microns()` returning `nullopt` means
 **"no news"**, never "cleared". `PrinterMotionState` only assigns when a frame
 actually carries a value; blanking on absence would wipe the reading on the very
-next `gcode_move` frame. `tests/unit/test_printer_motion_state_persisted_zoffset.cpp`
-pins this.
+next `gcode_move` frame.
 
 ---
 

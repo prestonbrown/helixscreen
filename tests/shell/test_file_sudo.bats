@@ -45,73 +45,27 @@ EOF
     chmod 755 "$t/ro_dir"
 }
 
-# file_sudo() used in moonraker.sh operations
-
-@test "moonraker add_update_manager_section: section and backup are written without sudo" {
-    . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-    local conf="$KLIPPER_HOME/printer_data/config/moonraker.conf"
-    mkdir -p "$(dirname "$conf")"
-    printf '[server]\nhost: 0.0.0.0\n' > "$conf"
-    mock_command_fail "sudo"
-
-    add_update_manager_section "$conf"
-
-    grep -q '^\[update_manager helixscreen\]' "$conf"
-    [ -f "${conf}.bak.helixscreen" ]
-}
-
-@test "moonraker ensure_moonraker_asvc: uses file_sudo for user-writable asvc" {
-    . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
-
-    local conf_dir="$BATS_TEST_TMPDIR/home/testuser/printer_data/config"
-    local printer_data="$BATS_TEST_TMPDIR/home/testuser/printer_data"
-    mkdir -p "$conf_dir"
-    local conf="$conf_dir/moonraker.conf"
-    echo "[server]" > "$conf"
-    printf "klipper\nmoonraker\n" > "$printer_data/moonraker.asvc"
-
-    mock_command_fail "sudo"
-
-    ensure_moonraker_asvc "$conf"
-
-    grep -q '^helixscreen$' "$printer_data/moonraker.asvc"
-}
-
-@test "moonraker remove_update_manager_section: works without sudo on user-writable conf" {
+@test "moonraker section add, asvc and remove work without sudo on user-writable files" {
     . "$WORKTREE_ROOT/scripts/lib/installer/helix_print_conf.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
-
-    local conf_dir="$BATS_TEST_TMPDIR/home/testuser/printer_data/config"
-    mkdir -p "$conf_dir"
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-    local conf="$conf_dir/moonraker.conf"
+    local data="$KLIPPER_HOME/printer_data" conf="$KLIPPER_HOME/printer_data/config/moonraker.conf"
+    mkdir -p "$data/config"
+    printf '[server]\nhost: 0.0.0.0\n' > "$conf"
+    printf "klipper\nmoonraker\n" > "$data/moonraker.asvc"
     MOONRAKER_CONF_PATHS="$conf"
-
-    cat > "$conf" << 'CONF'
-[server]
-host: 0.0.0.0
-
-# HelixScreen Update Manager
-# Added by HelixScreen installer - enables one-click updates from Mainsail/Fluidd
-[update_manager helixscreen]
-type: zip
-channel: stable
-repo: prestonbrown/helixscreen
-path: /opt/helixscreen
-managed_services: helixscreen
-CONF
-
     install_gnu_sed_shim
     mock_command_fail "sudo"
 
+    add_update_manager_section "$conf"
+    grep -q '^\[update_manager helixscreen\]' "$conf"
+    [ -f "${conf}.bak.helixscreen" ]
+    ensure_moonraker_asvc "$conf"
+    grep -q '^helixscreen$' "$data/moonraker.asvc"
     remove_update_manager_section
-
     refute grep -q '^\[update_manager helixscreen\]' "$conf"
     grep -q '^\[server\]' "$conf"
 }
-
-# file_sudo() used in platform.sh symlink operations
 
 @test "setup_config_symlink: makes a real directory without sudo, fresh or over an old symlink" {
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"

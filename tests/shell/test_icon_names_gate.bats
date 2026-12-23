@@ -1,22 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for the icon-names rule of scripts/check_xml_rules.py.
-#
-# `<icon src="NAME">` resolves NAME through helix::ui::icon::lookup_codepoint() at
-# runtime. A name absent from include/ui_icon_codepoints.h does not fail the
-# build and does not abort the panel: the widget substitutes
-# image_broken_variant and logs one warning, so the user sees a broken-image
-# glyph beside real text with nothing to distinguish it from a deliberate one.
-#
-# The sibling text="#icon_name" path cannot fail this way — gen_icon_consts.py
-# generates those consts from the same header, so an unknown name is a missing
-# const and the XML fails loudly. src= has no generator behind it.
-#
-# These tests pin both halves. The silent half matters as much as the loud one:
-# a name arriving as `$param` or `#const` is not resolvable from the XML alone,
-# and a gate that guessed at those would fire on every component that takes an
-# icon as a prop — which is most of them — and would get switched off.
+# Meta-tests for the icon-names rule of scripts/check_xml_rules.py: an unknown
+# <icon src> name renders a broken-image glyph with no build error. A $param or
+# #const is not judged.
 
 GATE="scripts/check_xml_rules.py --rule icon-names"
 
@@ -43,44 +30,26 @@ run_gate() {
     run python3 $GATE --root "$FIXTURE"
 }
 
-# the shapes that ship broken
-
-@test "flags an unregistered name on a direct <icon src>" {
-    write_xml panel '<component><view><icon src="alert_triangle" size="lg"/></view></component>'
-    run_gate
-    [ "$status" -eq 1 ] || fail "expected exit 1, got $status: $output"
-    echo "$output" | grep -q "alert_triangle" || fail "did not name the bad icon: $output"
-    echo "$output" | grep -q "panel.xml" || fail "did not name the file: $output"
-}
-
-@test "flags an unregistered name in a <prop> default and at an instance site" {
+@test "flags an unregistered name at a direct site, a <prop> default and an instance site" {
     write_xml widget '<component>
   <api><prop name="src" type="string" default="not_an_icon"/></api>
   <view><icon src="$src"/></view>
 </component>'
-    write_xml page '<component><view><widget src="bogus_name"/></view></component>'
+    write_xml page '<component><view><widget src="bogus_name"/><icon src="alert_triangle"/></view></component>'
     run_gate
     [ "$status" -eq 1 ] || fail "expected exit 1, got $status: $output"
     contains "not_an_icon" "$output"
     contains "bogus_name" "$output"
-}
+    contains "alert_triangle" "$output"
+    contains "page.xml" "$output"
 
-# must stay quiet
-
-@test "passes when every name is registered" {
-    write_xml panel '<component><view>
-  <icon src="alert"/><icon src="check_circle"/><icon src="info"/>
-</view></component>'
+    rm "$FIXTURE"/ui_xml/*.xml
+    write_xml panel '<component><view><icon src="alert"/><icon src="info"/></view></component>'
     run_gate
-    [ "$status" -eq 0 ] || fail "expected exit 0, got $status: $output"
+    [ "$status" -eq 0 ] || fail "$output"
 }
 
-# the corpus assertion (drift)
-#
-# Once the tree is clean this gate finds nothing forever, at which point a
-# drifted matcher and a healthy tree produce identical output. The corpus count
-# is the only thing that separates them, so an empty scan is a hard error and
-# NOT a pass.
+# An empty scan means the matcher drifted, so it is an error rather than a pass.
 
 @test "fails with exit 2 when the scan matches nothing at all" {
     write_xml panel '<component><view><lv_label text="no icons here"/></view></component>'

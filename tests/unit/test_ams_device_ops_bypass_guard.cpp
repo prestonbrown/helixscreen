@@ -29,7 +29,6 @@
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
-#include "print_lifecycle_state.h"
 #include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -308,39 +307,6 @@ TEST_CASE_METHOD(DeviceOpsBypassFixture,
     helix::ui::set_test_notification_event_hook(nullptr);
 
     CHECK(std::find(surfaced.begin(), surfaced.end(), "Bypass canceled") != surfaced.end());
-}
-
-TEST_CASE_METHOD(DeviceOpsBypassFixture,
-                 "Device Operations bypass switch unloads the lane before enabling",
-                 "[ui_integration][ams][bypass-device-ops]") {
-    // The mock boots with slot 0 loaded, and its enable_bypass() has no
-    // filament-loaded refusal of its own, as on AD5X IFS. Enabling bypass on the
-    // spot would strand this lane's filament behind the external feed (#1229).
-    REQUIRE(backend->get_system_info().filament_loaded);
-    REQUIRE(backend->get_slot_info(0).status == SlotStatus::LOADED);
-
-    lv_obj_t* toggle = show_and_find_toggle();
-    backend->close_gate();
-    tap(toggle);
-
-    // The handler syncs AmsState right after dispatching the unload; with the
-    // operation thread parked, that sync can only read UNLOADING. This pins the
-    // gate itself: without it the assertion below is a coin toss.
-    REQUIRE(lv_subject_get_int(AmsState::instance().get_ams_action_subject()) ==
-            static_cast<int>(AmsAction::UNLOADING));
-
-    backend->open_gate();
-    backend->wait_for_operation_thread();
-    settle();
-
-    // The lane was unloaded on the way in.
-    CHECK(backend->get_slot_info(0).status == SlotStatus::AVAILABLE);
-
-    // ...and the chain still finishes the job the user asked for, driven by the
-    // controller's own observer off the real backend events.
-    const bool enabled = settle_until([this] { return backend->is_bypass_active(); });
-    INFO("chain at expiry: " << chain_state());
-    CHECK(enabled);
 }
 
 TEST_CASE_METHOD(DeviceOpsBypassFixture,

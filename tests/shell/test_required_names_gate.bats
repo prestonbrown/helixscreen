@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_required_names.py: every literal passed to
 # find_required() must exist in the XML its file creates, in every layout
 # variant chain. The misses are what matter: a name missing only from a
-# portrait override, or only from a nested component, must still be reported.
 
 load helpers
 

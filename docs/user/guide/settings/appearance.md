@@ -203,6 +203,8 @@ Pick a lighter option if the print status screen is slow on your printer.
 
 In **Auto**, a file whose preview would cost your board too much CPU shows its thumbnail instead. HelixScreen judges that from how fast it read earlier files on this board, and allows less while a print is running, so a large file never slows the printer. Pick **3D View** or **2D Layers** yourself to draw such a file anyway.
 
+On a Creality K1, K1C or K1 Max, **Auto** shows the thumbnail for the whole print and loads no preview until it ends.
+
 ### Bed Mesh Render
 
 How bed mesh results are drawn: **Auto**, **3D View** or **2D Heatmap**. The heatmap is lighter on slow hardware and easier to read at a glance.

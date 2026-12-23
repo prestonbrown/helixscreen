@@ -3,14 +3,12 @@
 
 /**
  * @file test_ams_mini_grid.cpp
- * @brief The spool view's layouts: how plan_ams_mini_grid() packs units into
- * a box, how plan_ams_mini_scroll() lays out lanes that do not fit, and that
- * the widget never draws a lane below the usable minimum.
+ * @brief The spool view's layouts: lanes that do not fit scroll or fall back to bars,
+ * and the home tile titles each unit's group.
  */
 
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_mini_status.h"
-#include "ui_toolhead_badge.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/afc_wire.h"
@@ -22,120 +20,13 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "theme_manager.h"
 
-#include <algorithm>
 #include <memory>
-#include <numeric>
-#include <random>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::AmsMiniFill;
-using helix::ui::AmsMiniGridMetrics;
-using helix::ui::AmsMiniGridPlan;
-using helix::ui::plan_ams_mini_grid;
-
-namespace {
-
-/// The home tile's metrics at 800x480, titled (several units) or not.
-AmsMiniGridMetrics metrics(bool titled, bool bypass = false) {
-    AmsMiniGridMetrics m;
-    m.gap = 2;
-    m.group_gap = 4;
-    m.group_pad = titled ? 2 : 0;
-    m.title_h = titled ? 16 : 0;
-    m.badge_margin = 8;
-    m.text_h = 34;
-    m.max_spool = 120;
-    m.bypass = bypass;
-    m.bypass_margin = bypass ? 7 : 0;
-    return m;
-}
-
-/// The width the plan's widest line takes, and the height all its lines take,
-/// recomputed from the plan the way the widget lays it out.
-struct Extent {
-    int w = 0;
-    int h = 0;
-};
-Extent extent_of(const AmsMiniGridPlan& p, const AmsMiniGridMetrics& m) {
-    struct Line {
-        int cells = 0, groups = 0, rows = 0;
-    };
-    std::vector<Line> lines;
-    for (const auto& g : p.groups) {
-        if (g.lanes <= 0)
-            continue;
-        if (lines.empty() || g.new_line)
-            lines.push_back({});
-        lines.back().cells += g.cols;
-        lines.back().groups += 1;
-        lines.back().rows = std::max(lines.back().rows, g.rows);
-    }
-    Extent e;
-    for (const Line& l : lines) {
-        int w = l.cells * p.cell_w + (l.cells - l.groups) * m.gap + l.groups * 2 * m.group_pad +
-                (l.groups - 1) * m.group_gap;
-        if (m.bypass)
-            w += p.cell_w + 1 + 2 * (m.gap + m.bypass_margin);
-        e.w = std::max(e.w, w);
-        e.h += m.title_h + 2 * m.group_pad + l.rows * p.row_h + (l.rows - 1) * m.gap;
-    }
-    e.h += static_cast<int>(lines.size() - 1) * m.group_gap;
-    return e;
-}
-
-} // namespace
-
-// plan_ams_mini_grid
-
-TEST_CASE("ams_mini grid: nothing to lay out plans nothing", "[ams_mini][grid]") {
-    CHECK(plan_ams_mini_grid({}, 466, 216, metrics(false)).spool == 0);
-    CHECK(plan_ams_mini_grid({0, 0}, 466, 216, metrics(true)).spool == 0);
-    CHECK(plan_ams_mini_grid({4}, 0, 216, metrics(false)).spool == 0);
-}
-
-TEST_CASE("ams_mini grid: every plan fits its box", "[ams_mini][grid]") {
-    std::mt19937 rng(20261122);
-    std::uniform_int_distribution<int> unit_count(1, 8);
-    std::uniform_int_distribution<int> lanes(1, 8);
-    std::uniform_int_distribution<int> side(120, 900);
-    helix::test::SampleChecks samples;
-    size_t fitted = 0;
-    for (int trial = 0; trial < 300; ++trial) {
-        std::vector<int> units(unit_count(rng));
-        for (int& n : units)
-            n = lanes(rng);
-        const int w = side(rng);
-        const int h = side(rng);
-        const AmsMiniGridMetrics m = metrics(units.size() >= 2, trial % 3 == 0);
-        const AmsMiniGridPlan p = plan_ams_mini_grid(units, w, h, m);
-        if (p.spool <= 0)
-            continue;
-        const Extent e = extent_of(p, m);
-        INFO("trial " << trial << ": " << units.size() << " units in " << w << "x" << h << ", cell "
-                      << p.cell_w << "x" << p.row_h);
-        SAMPLE_CHECK(samples, e.w <= w, trial);
-        SAMPLE_CHECK(samples, e.h <= h, trial);
-        SAMPLE_CHECK(samples, p.spool <= m.max_spool, trial);
-        SAMPLE_CHECK(samples, p.spool + m.badge_margin <= p.cell_w, trial);
-        SAMPLE_CHECK(samples, p.spool + m.badge_margin + m.text_h <= p.row_h, trial);
-        fitted++;
-    }
-    REQUIRE(fitted > 0);
-    samples.done(5 * fitted);
-}
-
-// Grid or strip
-
-TEST_CASE("ams_mini scroll: a box too short for one usable row plans nothing", "[ams_mini][grid]") {
-    using helix::ui::plan_ams_mini_scroll;
-    const AmsMiniGridMetrics m = metrics(false);
-    // One row needs 8 + 36 + 34 = 78px plus the 6px scrollbar.
-    CHECK(plan_ams_mini_scroll({8}, 84, 40, 6, 36, m).spool >= 36);
-    CHECK(plan_ams_mini_scroll({8}, 83, 40, 6, 36, m).spool <= 0);
-}
 
 // The widget
 

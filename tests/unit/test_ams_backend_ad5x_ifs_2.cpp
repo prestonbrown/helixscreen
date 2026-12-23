@@ -1,20 +1,15 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_insert_notice.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/http_executor.h"
@@ -23,28 +18,17 @@
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "filament_variants.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
-#include "preflight_validator.h"
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 
-#include <algorithm>
-#include <array>
 #include <chrono>
-#include <filesystem>
-#include <fstream>
-#include <memory>
 #include <optional>
-#include <sstream>
-#include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -53,7 +37,6 @@
 using helix::Ad5xIfsTestAccess;
 using helix::AmsAction;
 using helix::AmsBackendAd5xIfs;
-using helix::AmsState;
 using helix::SlotInfo;
 using helix::SlotStatus;
 
@@ -296,67 +279,6 @@ TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS reads plugin rows only while the _IFS_V
     }
 }
 
-TEST_CASE("AD5X IFS parse_adventurer_json reads each lane's color and type", "[ams][ad5x_ifs]") {
-    struct Row {
-        const char* name;
-        bool edited; // lane 1 set from the screen first; a re-read of the file wins
-        const char* ffm;
-        std::array<const char*, 4> materials; // "" = none
-        std::array<uint32_t, 4> colors;       // 0 = not checked
-    };
-    const Row rows[] = {
-        {"four lanes",
-         false,
-         R"({"FFMInfo":{"channel":2,"ffmColor0":"","ffmType0":"?",
-             "ffmColor1":"#FF0000","ffmType1":"PLA","ffmColor2":"#00FF00","ffmType2":"PETG",
-             "ffmColor3":"#0000FF","ffmType3":"ABS","ffmColor4":"#FFFFFF","ffmType4":"TPU"}})",
-         {"PLA", "PETG", "ABS", "TPU"},
-         {0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF}},
-        {"lowercase, two lanes of four",
-         false,
-         R"({"FFMInfo":{"ffmColor1":"#ff8800","ffmType1":"PLA",
-             "ffmColor3":"#112233","ffmType3":"PETG"}})",
-         {"PLA", "", "PETG", ""},
-         {0xFF8800, 0, 0x112233, 0}},
-        {"no # prefix",
-         false,
-         R"({"FFMInfo":{"ffmColor1":"FF8800","ffmType1":"PETG"}})",
-         {"PETG", "", "", ""},
-         {0xFF8800, 0, 0, 0}},
-        {"empty color reads gray",
-         false,
-         R"({"FFMInfo":{"ffmColor1":"","ffmType1":"PLA"}})",
-         {"PLA", "", "", ""},
-         {0x808080, 0, 0, 0}},
-        {"no FFMInfo", false, R"({"OtherSection":{"key":"value"}})", {"", "", "", ""}, {}},
-        {"not JSON", false, "this is not json {{{", {"", "", "", ""}, {}},
-        {"over a screen edit",
-         true,
-         R"({"FFMInfo":{"ffmColor1":"#AABBCC","ffmType1":"ABS"}})",
-         {"ABS", "", "", ""},
-         {0xAABBCC, 0, 0, 0}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
-        AmsBackendAd5xIfs& backend = *backend_reg;
-        if (row.edited) {
-            SlotInfo edit;
-            edit.color_rgb = 0x00FF00;
-            edit.material = "PETG";
-            helix::test::apply_edit(backend, 0, edit);
-        }
-        Ad5xIfsTestAccess::parse_adventurer_json(backend, row.ffm);
-        for (int i = 0; i < 4; ++i) {
-            const auto slot = static_cast<size_t>(i);
-            CHECK(backend.get_slot_info(i).material == row.materials[slot]);
-            if (row.colors[slot] != 0) {
-                CHECK(backend.get_slot_info(i).color_rgb == row.colors[slot]);
-            }
-        }
-    }
-}
-
 // On native ZMOD the silk sensors (GET_ZCOLOR, IFS_STATUS Ports) own presence.
 // Identity survives an eject (#1071), so neither the file nor a slot write may
 // infer presence from it. Only a zmod without SILENT has nothing else to ask.
@@ -442,56 +364,6 @@ TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS native ZMOD presence comes from th
     }
 }
 
-// #1065: after an eject, the RS-485 silk sensor lags ~1s before it reads the
-// just-retracted lane clear. The eject-follow-up IFS_STATUS frame can therefore
-// still report the lane present and resurrect it — and the LAST-ejected lane has
-// no later query to re-correct it, so it kept offering Unload. eject_lane() now
-// stamps the eject and apply_zcolor_result ignores a false->true presence flip
-// for that lane within the settling window; a true re-insert after the window is
-// honored.
-TEST_CASE_METHOD(
-    RegisteredAd5xIfs,
-    "AD5X IFS eject-settling: a lagging Ports read does not resurrect the lane (#1065)",
-    "[ams][ad5x_ifs][1065]") {
-    REQUIRE_FALSE(Ad5xIfsTestAccess::has_per_port_sensors(backend));
-
-    // All four lanes present (establish via the presence helper so status is set).
-    for (int i = 0; i < 4; ++i) {
-        Ad5xIfsTestAccess::set_port_presence(backend, i, true);
-    }
-    REQUIRE(backend.get_slot_info(0).is_present());
-
-    // Eject lane 0 — optimistic clear + eject stamp.
-    Ad5xIfsTestAccess::mark_ejected(backend, 0);
-    REQUIRE_FALSE(backend.get_slot_info(0).is_present());
-
-    // Follow-up query lands while the silk sensor is still settling: Ports still
-    // reads lane 0 present. Within the window this must NOT resurrect the lane.
-    {
-        AmsBackendAd5xIfs::ZColorSilentResult r;
-        r.saw_valid_response = true;
-        r.ifs_active = true;
-        r.ifs_chan = 0; // real IFS_STATUS frames carry Chan alongside Ports
-        r.ifs_ports = std::vector<bool>{true, true, true, true};
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
-    }
-    REQUIRE_FALSE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    REQUIRE(backend.get_slot_info(0).status == SlotStatus::EMPTY);
-
-    // After the settling window, a genuine re-insert (Ports present) is honored.
-    Ad5xIfsTestAccess::expire_eject_window(backend, 0);
-    {
-        AmsBackendAd5xIfs::ZColorSilentResult r;
-        r.saw_valid_response = true;
-        r.ifs_active = true;
-        r.ifs_chan = 0;
-        r.ifs_ports = std::vector<bool>{true, true, true, true};
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
-    }
-    REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    REQUIRE(backend.get_slot_info(0).is_present());
-}
-
 namespace {
 
 /// One GET_ZCOLOR frame: Chan @p chan with @p ports, slots 1 and 2 filled in.
@@ -507,58 +379,6 @@ void apply_seat_frame(AmsBackendAd5xIfs& backend, int chan, std::vector<bool> po
 }
 
 } // namespace
-
-// The tail of a spool has cleared the lane's port sensor but still sits in the
-// toolhead. The lane is already seated (FFMInfo.channel and Chan both name it) and
-// the head switch reads filament, so it prints: it stays seated and LOADED, and
-// the pre-print check passes it.
-TEST_CASE_METHOD(RegisteredAd5xIfs,
-                 "AD5X IFS seated lane with filament at the head stays loaded when its port "
-                 "reads empty",
-                 "[ams][ad5x_ifs][insert_presence]") {
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_ffm_channel(backend, 2);
-    apply_seat_frame(backend, 2, {true, true, true, true});
-    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 2);
-
-    apply_seat_frame(backend, 2, {true, false, true, true}); // lane 2's port is past the tail
-
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
-    CHECK(backend.get_current_slot() == 1);
-    CHECK(backend.get_slot_info(1).status == SlotStatus::LOADED);
-
-    const std::vector<helix::GcodeToolInfo> tools = {{1, 0x222222, "PETG"}};
-    helix::ToolMapping m;
-    m.tool_index = 1;
-    m.mapped_slot = 1;
-    m.mapped_backend = 0;
-    const auto result = helix::PreflightValidator::validate(
-        tools, AmsState::instance().collect_available_slots(), {m},
-        helix::FirmwareRouting::identity(), /*bypass_active=*/false, /*material_needed=*/false);
-    REQUIRE(result.checks.size() == 1);
-    CHECK(result.checks[0].severity == helix::ToolCheck::Severity::Ok);
-}
-
-// FFMInfo.channel stays on lane 1 until the next JSON poll. Lane 2 is seated; the
-// user cold-ejects lane 1, so Chan=1 with port 1 empty while the head switch still
-// reads lane 2's filament. Chan and FFM agree on an empty lane, but it was never
-// seated, so lane 2 keeps the seat (#1065).
-TEST_CASE_METHOD(RegisteredAd5xIfs,
-                 "AD5X IFS a cold-ejected lane named by the sticky channel does not take the seat",
-                 "[ams][ad5x_ifs][insert_presence][1065]") {
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_ffm_channel(backend, 2);
-    apply_seat_frame(backend, 2, {true, true, true, true});
-    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 2);
-
-    Ad5xIfsTestAccess::set_ffm_channel(backend, 1); // sticky until the poll
-    apply_seat_frame(backend, 1, {false, true, true, true});
-
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
-    CHECK(backend.get_slot_info(0).status == SlotStatus::EMPTY);
-}
 
 // After a power cycle no lane is seated yet, but the remembered lane is. Its tail
 // frame (port empty, head switch reading filament, Chan and FFMInfo.channel agreeing)

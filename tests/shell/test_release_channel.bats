@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for scripts/release-channel.sh
 # Verifies the explicit RELEASE_CHANNEL -> R2 channel mapping that replaced the
 # old "tag contains a hyphen" rule.
@@ -60,8 +59,6 @@ write_channel() {
             || { echo "row $row: status $status: $output"; return 1; }
     done
 }
-
-# The signing key (docs/devel/RELEASE_SIGNING.md)
 
 # dev_pub real|placeholder: a dev public key file, its path in $DEV_PUB.
 dev_pub() {

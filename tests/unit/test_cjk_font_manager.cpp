@@ -53,16 +53,6 @@ TEST_CASE_METHOD(CjkFontManagerFixture,
     }
 }
 
-// lv_binfont_create() reads a few bytes per lv_fs_read(). Without a driver
-// cache each one is a read() syscall, about six million per CJK load, which
-// takes half a minute on a host where a syscall costs a few microseconds.
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: font drive reads through a cache",
-                 "[cjk_font]") {
-    lv_fs_drv_t* drv = lv_fs_get_drv(LV_FS_POSIX_LETTER);
-    REQUIRE(drv != nullptr);
-    CHECK(drv->cache_size >= 1024);
-}
-
 // [slow]: loads and unloads real CJK font files.
 TEST_CASE_METHOD(CjkFontManagerFixture,
                  "CjkFontManager: full lifecycle — load, switch, unload, shutdown",
@@ -129,51 +119,6 @@ TEST_CASE_METHOD(CjkFilenameFixture,
     CHECK_FALSE(mgr.is_loaded());
     CHECK(filename_fonts_draw(kFilenameOnlyGlyph));
     CHECK(filename_fonts_draw(kTranslationGlyph));
-}
-
-TEST_CASE_METHOD(CjkFilenameFixture,
-                 "CjkFontManager: filename glyphs survive a switch to zh and back",
-                 "[cjk_font][cjk_filename]") {
-    auto& mgr = CjkFontManager::instance();
-    helix::init_cjk_fonts("en");
-    helix::gcode::get_display_filename("猫.gcode");
-    REQUIRE(filename_fonts_draw(kFilenameOnlyGlyph));
-
-    mgr.on_language_changed("zh");
-    CHECK(filename_fonts_draw(kFilenameOnlyGlyph));
-    CHECK(filename_fonts_draw(kTranslationGlyph));
-
-    mgr.on_language_changed("en");
-    CHECK_FALSE(mgr.is_loaded());
-    CHECK(filename_fonts_draw(kFilenameOnlyGlyph));
-    CHECK(filename_fonts_draw(kTranslationGlyph));
-
-    mgr.shutdown();
-    CHECK(theme_manager_get_font("font_body")->fallback == nullptr);
-    CHECK_FALSE(filename_fonts_draw(kFilenameOnlyGlyph));
-}
-
-TEST_CASE_METHOD(CjkFilenameFixture,
-                 "CjkFontManager: a label laid out before the load is measured again after it",
-                 "[cjk_font][cjk_filename]") {
-    const lv_font_t* body = theme_manager_get_font("font_body");
-    auto make_label = [body]() {
-        lv_obj_t* label = lv_label_create(lv_screen_active());
-        lv_obj_set_style_text_font(label, body, 0);
-        lv_label_set_text(label, "猫猫猫猫");
-        return label;
-    };
-    lv_obj_t* early = make_label();
-    lv_obj_update_layout(early);
-    const int32_t placeholder_width = lv_obj_get_width(early);
-
-    helix::init_cjk_fonts("en");
-    helix::gcode::get_display_filename("猫.gcode");
-
-    lv_obj_t* fresh = make_label();
-    lv_obj_update_layout(lv_screen_active());
-    REQUIRE(lv_obj_get_width(fresh) != placeholder_width);
-    CHECK(lv_obj_get_width(early) == lv_obj_get_width(fresh));
 }
 
 TEST_CASE_METHOD(CjkFilenameFixture,

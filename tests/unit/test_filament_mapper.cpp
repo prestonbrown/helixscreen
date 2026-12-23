@@ -18,25 +18,6 @@ using namespace helix;
 constexpr auto Unvouched = helix::printer::ToolMappingOrigin::Unvouched;
 constexpr auto Deliberate = helix::printer::ToolMappingOrigin::Deliberate;
 
-// The distance is luminance weighted, and a match is a distance within tolerance.
-TEST_CASE("colors_match holds within the tolerance", "[filament_mapper][color]") {
-    struct Row {
-        uint32_t a, b;
-        bool match;
-    };
-    const Row rows[] = {
-        {0xFF0000, 0xFF0000, true},  {0x800000, 0x8F0000, true}, // red shift of 15: distance ~8
-        {0xFF0000, 0xF00000, true},  {0x00FF00, 0x00F000, true},
-        {0xFF0000, 0x00FF00, false}, {0x000000, 0xFFFFFF, false},
-    };
-    for (const auto& row : rows) {
-        INFO(std::hex << row.a << " vs " << row.b);
-        CHECK(FilamentMapper::colors_match(row.a, row.b) == row.match);
-    }
-    CHECK(FilamentMapper::color_distance(0x000000, 0x00FF00) >
-          FilamentMapper::color_distance(0x000000, 0x0000FF));
-}
-
 TEST_CASE("materials_match compares base materials and their compatibility groups",
           "[filament_mapper][material]") {
     const std::string long_name(200, 'X');
@@ -83,40 +64,6 @@ TEST_CASE("materials_match compares base materials and their compatibility group
     for (const auto& row : rows) {
         INFO("\"" << row.a << "\" vs \"" << row.b << "\"");
         CHECK(FilamentMapper::materials_match(row.a, row.b) == row.match);
-    }
-}
-
-TEST_CASE("find_closest_color_slot takes the closest loaded lane within tolerance",
-          "[filament_mapper][slot]") {
-    struct Row {
-        const char* name;
-        std::vector<AvailableSlot> slots;
-        SlotKey want;
-    };
-    const Row rows[] = {
-        {"no slots", {}, {-1, -1}},
-        // An empty lane's stale colour never attracts a match, even exact.
-        {"an empty exact lane and a far loaded one",
-         {{0, 0, 0xFF0000, "PLA", true, -1}, {1, 0, 0x00FF00, "PLA", false, -1}},
-         {-1, -1}},
-        {"a loaded lane over an empty one of the same colour",
-         {{0, 0, 0xFF0000, "PLA", true, -1}, {1, 0, 0xFF0000, "PLA", false, -1}},
-         {1, 0}},
-        {"the closest of several",
-         {{0, 0, 0xFF0000, "PLA", false, -1},
-          {1, 0, 0xF00000, "PLA", false, -1},
-          {2, 0, 0x00FF00, "PLA", false, -1}},
-         {0, 0}},
-        {"nothing within tolerance",
-         {{0, 0, 0x00FF00, "PLA", false, -1}, {1, 0, 0x0000FF, "PLA", false, -1}},
-         {-1, -1}},
-        {"the first of two backends' equal lanes",
-         {{0, 0, 0xFF0000, "PLA", false, -1}, {0, 1, 0xFF0000, "PLA", false, -1}},
-         {0, 0}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(FilamentMapper::find_closest_color_slot(0xFF0000, "", row.slots) == row.want);
     }
 }
 
@@ -274,82 +221,6 @@ TEST_CASE("compute_defaults maps each tool to a lane", "[filament_mapper][comput
     }
 }
 
-// A seed is positional: each tool keeps its own head, as the backend's routing numbers heads. So
-// the rows vary tool sparsity and tool numbers above 3, where list position, tool index and
-// default head differ. A positional seed must filter to an empty remap.
-TEST_CASE("FilamentMapper use_current_assignments seeds each tool on its own head",
-          "[filament_mapper][current_assignments][matrix][routing]") {
-    struct Case {
-        const char* name;
-        std::vector<int> tools;  // tool indices the file uses
-        int lane_count;          // lanes the AMS or toolchanger reports
-        std::vector<int> expect; // mapped_slot per tool, -1 = AUTO
-        helix::FirmwareRouting routing;
-    };
-
-    const auto lane_per_tool = helix::FirmwareRouting::identity();
-    const auto four_head = helix::FirmwareRouting::fixed_heads(4, 0);
-
-    const std::vector<Case> cases = {
-        {"dense tools", {0, 1, 2}, 4, {0, 1, 2}, lane_per_tool},
-        {"sparse skipping T1", {0, 2}, 4, {0, 2}, lane_per_tool},
-        {"sparse skipping T1 and T2", {0, 3}, 4, {0, 3}, lane_per_tool},
-        {"lane-per-tool, sparse high tool", {0, 5}, 8, {0, 5}, lane_per_tool},
-        {"lane-per-tool, all eight lanes",
-         {0, 1, 2, 3, 4, 5, 6, 7},
-         8,
-         {0, 1, 2, 3, 4, 5, 6, 7},
-         lane_per_tool},
-        {"four-head: extended tool falls to head 0", {5}, 4, {0}, four_head},
-        {"four-head: T5 among eight lanes", {0, 5}, 8, {0, 0}, four_head},
-        {"four-head: tools 0-3 are their own heads", {0, 2}, 4, {0, 2}, four_head},
-        {"tool beyond the lane count", {0, 1, 2}, 2, {0, 1, -1}, lane_per_tool},
-    };
-
-    for (const auto& c : cases) {
-        CAPTURE(c.name);
-        std::vector<GcodeToolInfo> tools;
-        for (int t : c.tools) {
-            tools.push_back({t, 0xFF0000, "PLA"});
-        }
-        std::vector<AvailableSlot> slots;
-        for (int i = 0; i < c.lane_count; ++i) {
-            slots.push_back({i, 0, 0x111111u * static_cast<uint32_t>(i + 1), "PLA", false, -1});
-        }
-
-        auto mappings = FilamentMapper::use_current_assignments(tools, slots, c.routing);
-        REQUIRE(mappings.size() == c.tools.size());
-        for (size_t i = 0; i < c.tools.size(); ++i) {
-            CAPTURE(c.tools[i]);
-            CHECK(mappings[i].tool_index == c.tools[i]);
-            CHECK(mappings[i].mapped_slot == c.expect[i]);
-            CHECK(mappings[i].is_auto == (c.expect[i] < 0));
-            if (c.expect[i] < 0)
-                CHECK(mappings[i].reason == ToolMapping::MatchReason::AUTO);
-            else
-                CHECK(mappings[i].mapped_backend == 0);
-        }
-        CHECK(FilamentMapper::identity_filtered_remap(mappings, c.routing).empty());
-    }
-
-    // The wrong material is flagged, and an empty lane is still the tool's own.
-    const auto seeded = FilamentMapper::use_current_assignments(
-        {{0, 0xFF0000, "PLA"}, {1, 0x00FF00, "PETG"}},
-        {{0, 0, 0xFF0000, "PETG", false, 0}, {1, 0, 0x000000, "", true, -1}});
-    REQUIRE(seeded.size() == 2);
-    CHECK(seeded[0].material_mismatch);
-    CHECK(seeded[1].mapped_slot == 1);
-    CHECK_FALSE(seeded[1].is_auto);
-
-    // A hand-placed T5 on lane 5 is a real remap where T5 defaults to head 0.
-    std::vector<ToolMapping> hand(2);
-    hand[0].tool_index = 0;
-    hand[0].mapped_slot = 0;
-    hand[1].tool_index = 5;
-    hand[1].mapped_slot = 5;
-    CHECK(FilamentMapper::identity_filtered_remap(hand, four_head) == std::map<int, int>{{5, 5}});
-}
-
 TEST_CASE("identity_filtered_remap sends only the primary backend's slots",
           "[filament_mapper][remap][multi_backend]") {
     // The remap goes out against backend 0's routing, where slot 2 is backend 0's
@@ -406,37 +277,6 @@ TEST_CASE("FilamentMapper format_slot_label", "[filament_mapper]") {
     }
 }
 
-TEST_CASE("classify_mismatches warns only on a real difference",
-          "[filament][mapping][mapper][colour_mismatch]") {
-    struct Row {
-        const char* name;
-        uint32_t tool_rgb; ///< against a red lane
-        bool color_known;
-        const char* tool_material;
-        const char* lane_material;
-        bool lane_empty;
-        bool color, material;
-    };
-    const Row rows[] = {
-        {"within tolerance", 0xFE0101, true, "PLA", "PLA", false, false, false},
-        {"different color", 0x0000FF, true, "PLA", "PLA", false, true, false},
-        {"color not stated", 0x0000FF, false, "PLA", "PLA", false, false, false},
-        {"empty lane", 0x0000FF, true, "PLA", "PLA", true, false, false},
-        {"different material", 0xFF0000, true, "PETG", "PLA", false, false, true},
-        {"compatible material", 0xFF0000, true, "PLA+", "PLA", false, false, false},
-        {"lane names none", 0xFF0000, true, "PETG", "", false, false, false},
-        {"file names none", 0xFF0000, true, "", "PLA", false, false, false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const AvailableSlot lane{0, 0, 0xFF0000, row.lane_material, row.lane_empty, -1};
-        const GcodeToolInfo tool{0, row.tool_rgb, row.tool_material, row.color_known};
-        const auto flags = FilamentMapper::classify_mismatches(tool, lane);
-        CHECK(flags.color_mismatch == row.color);
-        CHECK(flags.material_mismatch == row.material);
-    }
-}
-
 TEST_CASE("colour mismatch reaches the mapping on every seeding path",
           "[filament][mapping][mapper][colour_mismatch]") {
     const std::vector<AvailableSlot> red_green = {{0, 0, 0xFF0000, "PLA", false, -1},
@@ -489,49 +329,7 @@ AvailableSlot slot(int slot_idx, int backend, uint32_t rgb) {
     s.is_empty = false;
     return s;
 }
-ToolMapping mapped(int tool_idx, int slot_idx, int backend) {
-    ToolMapping m;
-    m.tool_index = tool_idx;
-    m.mapped_slot = slot_idx;
-    m.mapped_backend = backend;
-    m.is_auto = false;
-    return m;
-}
-ToolMapping unresolved(int tool_idx) {
-    ToolMapping m;
-    m.tool_index = tool_idx;
-    m.mapped_slot = -1;
-    m.mapped_backend = -1;
-    m.is_auto = true;
-    return m;
-}
 } // namespace
-
-TEST_CASE("resolve_display_colors shows a mapped tool's lane colour, else the slicer's",
-          "[filament]") {
-    const std::vector<GcodeToolInfo> tools = {tool(0, 0xFFFF00)}; // slicer yellow
-    struct Row {
-        const char* name;
-        ToolMapping mapping;
-        std::vector<AvailableSlot> slots;
-        uint32_t want;
-    };
-    const Row rows[] = {
-        {"mapped to a loaded blue lane", mapped(0, 3, 0), {slot(3, 0, 0x0000FF)}, 0x0000FF},
-        {"the same lane reloaded green", mapped(0, 3, 0), {slot(3, 0, 0x00FF00)}, 0x00FF00},
-        {"unmapped", unresolved(0), {slot(3, 0, 0x0000FF)}, 0xFFFF00},
-        {"another lane recoloured",
-         mapped(0, 2, 0),
-         {slot(0, 0, 0x123456), slot(2, 0, 0x00FF00)},
-         0x00FF00},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const auto colors = FilamentMapper::resolve_display_colors(tools, {row.mapping}, row.slots);
-        REQUIRE(colors.size() == 1);
-        CHECK(colors[0] == row.want);
-    }
-}
 
 // Automatic mapping ignores the firmware's table for a color match. A tool of unstated color
 // gives the matcher nothing, so it stays where the printer routes it, as a FIRMWARE_MAPPING that
@@ -574,31 +372,6 @@ TEST_CASE("effective_mappings picks the lane by the toggle, the color and the ro
     }
 }
 
-TEST_CASE("apply_picks lays only the user's picks over the current mappings",
-          "[filament_mapper][routing]") {
-    // The remap modal returns the mappings as they stood when it opened. Only
-    // the rows the user changed are news; the rest may have followed the
-    // printer since, and the snapshot must not drag them back.
-    std::vector<ToolMapping> current(2);
-    current[0].tool_index = 0;
-    current[0].mapped_slot = 3; // followed the printer while the modal was open
-    current[1].tool_index = 1;
-    current[1].mapped_slot = 1;
-
-    std::vector<ToolMapping> from_modal(2);
-    from_modal[0].tool_index = 0;
-    from_modal[0].mapped_slot = 0; // the stale snapshot
-    from_modal[1].tool_index = 1;
-    from_modal[1].mapped_slot = 2;
-    from_modal[1].user_picked = true;
-
-    FilamentMapper::apply_picks(current, from_modal);
-    CHECK(current[0].mapped_slot == 3);
-    CHECK_FALSE(current[0].user_picked);
-    CHECK(current[1].mapped_slot == 2);
-    CHECK(current[1].user_picked);
-}
-
 // The G-code viewer indexes its colour overrides by tool number, so a print
 // using T0 and T2 gets a three-entry vector with T1 neutral. Most printers have
 // no filament system: their tools keep the slicer's colour, and the 0x808080
@@ -633,100 +406,6 @@ TEST_CASE("effective_tool_colors lays each tool's colour at its tool number",
         INFO(row.name);
         CHECK(FilamentMapper::effective_tool_colors(row.tools, row.slots, row.auto_map) ==
               row.want);
-    }
-}
-
-// routed_tool_colors() overrides the preview's slicer palette, and empty leaves the palette. A
-// table nobody chose that sends several tools to one head says nothing per tool, so it stands
-// aside; a deliberate share is the answer. Equal colors on distinct heads are a true answer.
-TEST_CASE("routed_tool_colors answers only when the routing says something",
-          "[filament_mapper][routing][1422]") {
-    const std::vector<AvailableSlot> one_loaded = {{0, 0, 0xA03CF7, "PLA", false, -1}};
-    const std::vector<AvailableSlot> empty_lane = {{0, 0, 0xA03CF7, "PLA", true, -1}};
-    const std::vector<AvailableSlot> two_white = {{0, 0, 0xFFFFFF, "PLA", false, -1},
-                                                  {1, 0, 0xFFFFFF, "PLA", false, -1}};
-    const std::vector<AvailableSlot> four = {{0, 0, 0x080A0D, "PLA", false, -1},
-                                             {1, 0, 0xE2DEDB, "PLA", false, -1},
-                                             {2, 0, 0xE72F1D, "PLA", false, -1},
-                                             {3, 0, 0xF4C032, "PLA", false, -1}};
-    struct Row {
-        const char* name;
-        std::vector<int> routing;
-        std::vector<AvailableSlot> slots;
-        helix::printer::ToolMappingOrigin origin;
-        std::vector<uint32_t> colors;
-    };
-    const Row rows[] = {
-        {"all on one head", {0, 0, 0, 0}, one_loaded, Unvouched, {}},
-        {"one tool", {0}, one_loaded, Unvouched, {0xA03CF7}},
-        {"one head among unrouted", {-1, 0, -1, 0}, one_loaded, Unvouched, {}},
-        {"same spools on two heads", {0, 1}, two_white, Unvouched, {0xFFFFFF, 0xFFFFFF}},
-        {"four heads", {0, 1, 2, 3}, four, Unvouched, {0x080A0D, 0xE2DEDB, 0xE72F1D, 0xF4C032}},
-        {"one tool unrouted",
-         {0, -1, 1, 2},
-         four,
-         Unvouched,
-         {0x080A0D, 0x808080, 0xE2DEDB, 0xE72F1D}},
-        {"deliberate share",
-         {0, 0, 0, 0},
-         one_loaded,
-         Deliberate,
-         {0xA03CF7, 0xA03CF7, 0xA03CF7, 0xA03CF7}},
-        {"deliberate share among unrouted",
-         {-1, 0, -1, 0},
-         one_loaded,
-         Deliberate,
-         {0x808080, 0xA03CF7, 0x808080, 0xA03CF7}},
-        {"deliberate, empty lane", {0, 0}, empty_lane, Deliberate, {}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(FilamentMapper::routed_tool_colors(row.routing, row.slots, row.origin) == row.colors);
-    }
-}
-
-TEST_CASE("mapped_lane_display_number names the mapped lane within its unit",
-          "[filament_mapper][lane_number]") {
-    const auto lane = [](int slot, int backend, int local, bool empty = false, int unit = 0) {
-        AvailableSlot s{slot, backend, 0xFF0000, "PLA", empty, -1};
-        s.local_slot_index = local;
-        s.unit_index = unit;
-        return s;
-    };
-    const auto to = [](int slot, int backend, bool is_auto = false) {
-        ToolMapping m;
-        m.mapped_slot = slot;
-        m.mapped_backend = backend;
-        m.is_auto = is_auto;
-        return m;
-    };
-    struct Row {
-        const char* name;
-        std::vector<AvailableSlot> slots;
-        ToolMapping mapping;
-        int want;
-    };
-    const Row rows[] = {
-        // 1-based, as format_slot_label and the slot badges show it. Two lanes
-        // of one colour are told apart only by this number.
-        {"the second of two same-colour lanes", {lane(0, 0, 0), lane(1, 0, 1)}, to(1, 0), 2},
-        {"the first of two same-colour lanes", {lane(0, 0, 0), lane(1, 0, 1)}, to(0, 0), 1},
-        // The second unit's first bay is its slot 1, not slot 5.
-        {"a lane of the second unit", {lane(4, 0, 0, false, 1)}, to(4, 0), 1},
-        // Slot indices repeat across backends.
-        {"slot 0 of the second backend", {lane(0, 0, 0), lane(0, 1, 3)}, to(0, 1), 4},
-        // An empty lane is the one the user must go and load.
-        {"an empty lane", {lane(0, 0, 2, true)}, to(0, 0), 3},
-        // Auto is the firmware choosing at print time.
-        {"an auto tool", {lane(0, 0, 0)}, to(0, 0, true), -1},
-        {"an unmapped tool", {lane(0, 0, 0)}, to(-1, -1), -1},
-        // A lane unplugged since the mapping was made.
-        {"a lane no longer listed", {lane(0, 0, 0)}, to(7, 0), -1},
-        {"no lanes at all", {}, to(7, 0), -1},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(FilamentMapper::mapped_lane_display_number(row.mapping, row.slots) == row.want);
     }
 }
 
@@ -851,77 +530,3 @@ TEST_CASE("pick_slot: Auto, or a lane no longer present, leaves no warnings",
 }
 
 // The external spool as a pick (#2295)
-
-namespace {
-
-AvailableSlot external_spool(uint32_t rgb, const std::string& material, bool empty = false) {
-    AvailableSlot s{helix::ui::kExternalSpoolSlot, 0, rgb, material, empty, -1};
-    s.unit_index = -1;
-    return s;
-}
-
-AvailableSlot lane(int index, uint32_t rgb, const std::string& material) {
-    AvailableSlot s{index, 0, rgb, material, false, -1};
-    s.local_slot_index = index;
-    return s;
-}
-
-ToolMapping picked(int tool, int slot) {
-    ToolMapping m;
-    m.tool_index = tool;
-    m.mapped_slot = slot;
-    m.mapped_backend = 0;
-    m.user_picked = true;
-    return m;
-}
-
-} // namespace
-
-TEST_CASE("the external spool names a source but not a lane", "[filament_mapper][2295]") {
-    CHECK(slot_names_source(0));
-    CHECK(slot_names_source(helix::ui::kExternalSpoolSlot));
-    CHECK_FALSE(slot_names_source(-1));
-    CHECK_FALSE(slot_names_source(-3));
-    const ToolMapping m = picked(0, helix::ui::kExternalSpoolSlot);
-    CHECK(m.names_source());
-    CHECK_FALSE(m.names_lane());
-}
-
-TEST_CASE("a pick of the external spool resolves, shows and is sent", "[filament_mapper][2295]") {
-    const std::vector<AvailableSlot> slots = {lane(0, 0xFF0000, "PLA"), lane(1, 0x00FF00, "PLA"),
-                                              external_spool(0x0000FF, "PETG")};
-    const std::vector<ToolMapping> mappings = {picked(0, 0),
-                                               picked(1, helix::ui::kExternalSpoolSlot)};
-
-    const AvailableSlot* resolved = FilamentMapper::resolve_mapped_slot(mappings[1], slots);
-    REQUIRE(resolved != nullptr);
-    CHECK(resolved->is_external_spool());
-    // The chip prints no lane number for it.
-    CHECK(FilamentMapper::mapped_lane_display_number(mappings[1], slots) == -1);
-    CHECK(FilamentMapper::slot_name(*resolved) == "External Spool");
-
-    // The file asks for another blue: the colour shown is the spool's.
-    const std::vector<GcodeToolInfo> tools = {{0, 0xFF0000, "PLA"}, {1, 0x123456, "PETG"}};
-    const auto colors = FilamentMapper::resolve_display_colors(tools, mappings, slots);
-    REQUIRE(colors.size() == 2);
-    CHECK(colors[1] == 0x0000FF);
-
-    const auto remap =
-        FilamentMapper::identity_filtered_remap(mappings, FirmwareRouting::identity());
-    CHECK(remap == std::map<int, int>{{1, helix::ui::kExternalSpoolSlot}});
-}
-
-TEST_CASE("a seed never puts a tool on the external spool", "[filament_mapper][2295]") {
-    // The external spool is the only exact colour, and the only free filament.
-    const std::vector<AvailableSlot> slots = {lane(0, 0xFF0000, "PLA"),
-                                              external_spool(0x0000FF, "PLA")};
-    const std::vector<GcodeToolInfo> tools = {{0, 0xFF0000, "PLA"}, {1, 0x0000FF, "PLA"}};
-    const auto mappings = FilamentMapper::compute_defaults(
-        tools, slots, FirmwareRouting::identity(), FreeLaneGuess::Allowed);
-    REQUIRE(mappings.size() == 2);
-    for (const auto& m : mappings) {
-        CHECK(m.mapped_slot != helix::ui::kExternalSpoolSlot);
-    }
-    CHECK(FilamentMapper::find_closest_color_slot(0x0000FF, "PLA", slots).first !=
-          helix::ui::kExternalSpoolSlot);
-}

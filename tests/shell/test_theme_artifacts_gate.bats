@@ -1,16 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_theme_artifacts.py: the token table and the
 # [theme_pins] golden must move with the ui_xml/*.xml tokens they derive from.
-#
-# The catch half: a token change committed without `make regen-tokens`, and a
-# golden the change provably invalidates (a name added, a name dropped, an
-# unsuffixed value the golden records verbatim), each fail with the command
-# that fixes them. The quiet half: a regenerated commit, a change the golden
-# cannot be shown to depend on (a suffixed variant's value), a golden that is
-# part of the commit, names only C++ registers, and unstaged working-tree edits
-# all pass.
 
 load helpers
 
@@ -88,8 +79,6 @@ BASE_TOKENS='<px name="space_md" value="6"/>
     lacks "theme_token_table.cpp does not match" "$output"
 }
 
-# --write-table: the render the commit hook asks for and stages
-
 @test "--write-table writes the table the staged tokens render, and passes" {
     # A value the golden records as <unset>, so the golden stays valid and the
     # table is the only artifact that moved.
@@ -113,4 +102,3 @@ BASE_TOKENS='<px name="space_md" value="6"/>
     [ "$status" -eq 0 ] || fail "$output"
     contains "Theme artefacts match 4 tokens" "$output"
 }
-

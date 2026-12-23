@@ -1,8 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_ams_detail.h"
-
 #include "ams_backend_happy_hare_split_common.h"
 #include "ams_unit_link.h"
 
@@ -28,35 +26,6 @@ TEST_CASE("Happy Hare tuning lives in Moonraker and drops what the config has ou
     // The built-in-default record is re-pointed at the printer's, in Moonraker.
     CHECK(rig.stored()["gear_from_spool_speed"]["config_default"] == Catch::Approx(80.0));
     CHECK(rig.reg->has_gcode_containing("GEAR_LOAD_SPEED=95"));
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare endless spool groups follow the gate map with auto groups on",
-                 "[ams][happy_hare][endless_spool][auto_groups]") {
-    helper.initialize_test_gates(4);
-    nlohmann::json fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
-    SECTION("auto groups on") {
-        fx["configfile_settings"]["mmu_parameters"]["endless_spool_auto_groups"] = 1;
-        connect_with_fixture(helper, client, fx);
-
-        const auto caps = helper.get_endless_spool_capabilities();
-        CHECK_FALSE(caps.editable());
-        CHECK(caps.restriction == helix::printer::EndlessSpoolRestriction::GroupsFollowSlots);
-        CHECK_FALSE(helix::printer::endless_spool_restriction_text(caps.restriction).empty());
-        // ENABLE= is still honored.
-        CHECK(caps.switchable);
-        helper.clear_captured_gcodes();
-        CHECK_FALSE(helper.set_endless_spool_backup(0, 1).success());
-        CHECK_FALSE(helper.has_gcode_containing("GROUPS="));
-    }
-    SECTION("auto groups off, or a Happy Hare without the option") {
-        if (GENERATE(true, false)) {
-            fx["configfile_settings"]["mmu_parameters"]["endless_spool_auto_groups"] = 0;
-        }
-        connect_with_fixture(helper, client, fx);
-        CHECK(helper.get_endless_spool_capabilities().editability ==
-              helix::printer::EndlessSpoolEditability::Group);
-    }
 }
 
 TEST_CASE("Happy Hare keeps a gate's weight beside the gate map before 4.2, inside it from 4.2",
@@ -141,21 +110,6 @@ TEST_CASE("a gate name another client clears shows as cleared", "[ams][happy_har
     CHECK(rig.reg->get_slot_info(0).spool_name.empty());
 }
 
-TEST_CASE("a Happy Hare tuning change is written to Moonraker, not the local config",
-          "[ams][happy_hare][hh_overrides]") {
-    ScopedConfig config;
-    TuningRig rig;
-    rig.connect(v3_linear_fixture());
-    REQUIRE(rig.reg->execute_device_action("gear_from_spool_speed", std::any(70.0)).success());
-    CHECK(rig.stored()["gear_from_spool_speed"]["value"] == Catch::Approx(70.0));
-    // Clog detection is the MMU's to report, so it is never stored.
-    REQUIRE(
-        rig.reg->execute_device_action("clog_detection", std::any(std::string("Auto"))).success());
-    CHECK_FALSE(rig.stored().contains("clog_detection"));
-    CHECK_FALSE(config->exists("/hh_overrides"));
-    CHECK_FALSE(config->exists(config->df() + "hh_overrides"));
-}
-
 TEST_CASE("a Happy Hare tuning change before the document is read keeps what Moonraker holds",
           "[ams][happy_hare][hh_overrides]") {
     ScopedConfig config;
@@ -237,20 +191,6 @@ TEST_CASE("Happy Hare selector speed override survives a restart under either ke
     }
 }
 
-TEST_CASE_METHOD(HhHelper,
-                 "Happy Hare v3 eSpooler list covering only some gates is not read per gate",
-                 "[ams][happy_hare][hh_v4]") {
-    // v3 lists only the gates with an eSpooler fitted: here two of four.
-    helper.test_parse_mmu_state({{"gate_status", {1, 1, 1, 1}},
-                                 {"gate", 1},
-                                 {"espooler", {"rewind", "assist"}},
-                                 {"espooler_active", "print"}});
-    CHECK(helper.get_system_info().espooler_state == "print");
-    // One entry per gate lines up even on v3.
-    helper.test_parse_mmu_state({{"espooler", {"off", "rewind", "off", "off"}}});
-    CHECK(helper.get_system_info().espooler_state == "rewind");
-}
-
 TEST_CASE_METHOD(HhFourGatesWithClient,
                  "Happy Hare reapplies each override alone, under its version's name",
                  "[ams][happy_hare][hh_v4]") {
@@ -273,19 +213,6 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
     helper.test_reapply_overrides();
     CHECK(helper.captured_gcodes ==
           std::vector<std::string>{"MMU_TEST_CONFIG GEAR_FROM_SPOOL_SPEED=70", row.second});
-}
-
-TEST_CASE_METHOD(HhHelper,
-                 "Happy Hare v4 frame names v4 parameters before the config query answers",
-                 "[ams][happy_hare][hh_v4]") {
-    helper.set_config_defaults_for_test();
-    auto frame =
-        helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json")["mmu_status"];
-    frame["tangle_prevention"] = nullptr;
-    helper.test_parse_mmu_state(frame);
-    helper.clear_captured_gcodes();
-    helper.execute_device_action("gear_from_spool_speed", std::any(70.0));
-    CHECK(helper.captured_gcodes == std::vector<std::string>{"MMU_TEST_CONFIG GEAR_LOAD_SPEED=70"});
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,
@@ -751,22 +678,6 @@ TEST_CASE_METHOD(HhHelperWithClient,
     retarget_sends("6,7,8,9");
 }
 
-TEST_CASE_METHOD(HhHelper, "Happy Hare v3 never offers a gate selection",
-                 "[ams][happy_hare][dry_gates]") {
-    helper.initialize_test_gates(2);
-    helper.test_apply_heater_config(
-        {{"mmu_machine",
-          {{"filament_heaters", "heater_generic Lane_0_heater, heater_generic Lane_1_heater"},
-           {"environment_sensors", "temperature_sensor Lane_0, temperature_sensor Lane_1"}}}});
-    HappyHareTestAccess::dryer_info(helper).supported = true;
-
-    CHECK_FALSE(helper.get_dryer_info(0).supports_gate_selection);
-    helper.clear_captured_gcodes();
-    CHECK(helper.start_drying_request({.temp_c = 50.0f, .duration_min = 60, .gates = {1}}).result ==
-          AmsResult::NOT_SUPPORTED);
-    CHECK(helper.captured_gcodes.empty());
-}
-
 TEST_CASE_METHOD(HhHelperWithClient, "Each slot carries its gate's drying state",
                  "[ams][happy_hare][dry_gates]") {
     using helix::printer::ZoneDryingState;
@@ -805,94 +716,6 @@ TEST_CASE_METHOD(HhHelperWithClient, "Each slot carries its gate's drying state"
     REQUIRE_FALSE(zones.empty());
     for (const auto& z : zones) {
         CHECK(z.dryer.supports_gate_selection);
-    }
-}
-
-TEST_CASE_METHOD(HhHelper, "Happy Hare TTG remap is the routing an unremapped print runs with",
-                 "[ams][happy_hare][tool_mapping][routing]") {
-    // Gate 1 out of service, gate 3 standing in for it via MMU_TTG_MAP. A print
-    // using T1 must seed gate 3, so print start sends no MMU_TTG_MAP undoing it.
-    nlohmann::json mmu_data = {{"gate", -1},
-                               {"tool", -1},
-                               {"filament", "Unloaded"},
-                               {"action", "Idle"},
-                               {"gate_status", {1, 0, 1, 1}},
-                               {"gate_color_rgb", {0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00}},
-                               {"gate_material", {"PLA", "PLA", "PLA", "PLA"}},
-                               {"ttg_map", {0, 3, 2, 1}}};
-    helper.test_parse_mmu_state(mmu_data);
-    helix::ui::UpdateQueue::instance().drain();
-
-    const auto live = helper.get_tool_mapping();
-    REQUIRE(live.size() == 4);
-    REQUIRE(live[1] == 3);
-    CHECK(helper.firmware_default_routing().head(1) == 3);
-    CHECK(helper.firmware_default_routing().head(3) == 1);
-
-    helix::GcodeToolInfo t1{};
-    t1.tool_index = 1;
-    t1.color_rgb = 0x808080;
-    t1.color_known = false;
-    const std::vector<helix::GcodeToolInfo> tools{t1};
-    auto& ams = helix::AmsState::instance();
-    const auto slots = ams.collect_available_slots();
-    const auto seed = ams.seed_tool_mappings(tools, slots, false);
-    REQUIRE(seed.size() == 1);
-    CHECK(seed[0].mapped_slot == live[1]);
-    CHECK_FALSE(helix::PreflightValidator::validate(tools, slots, seed,
-                                                    ams.collect_firmware_routing(), false, false)
-                    .has_block());
-}
-
-TEST_CASE("Happy Hare stamps LOADED on the gate the firmware says holds filament",
-          "[ams][happy_hare][1199]") {
-    constexpr auto kAv = SlotStatus::AVAILABLE;
-    constexpr auto kLd = SlotStatus::LOADED;
-    constexpr auto kEm = SlotStatus::EMPTY;
-    constexpr auto kFb = SlotStatus::FROM_BUFFER;
-    struct Row {
-        const char* name;
-        std::vector<int> gate_status;
-        int gate;
-        std::vector<const char*> then; // later frames
-        std::array<SlotStatus, 4> status;
-        int active; // -1 = no gate is actively loaded
-    };
-    const Row row = GENERATE_COPY(
-        Row{"an unloaded from_buffer gate stays so", {1, 1, 2, 1}, 0, {}, {kLd, kAv, kFb, kAv}, 0},
-        Row{"a gate-only frame moves the stamp",
-            {1, 1, 1, 1},
-            0,
-            {R"({"gate": 3})"},
-            {kAv, kAv, kAv, kLd},
-            3},
-        Row{"a filament-only unload clears it",
-            {1, 1, 1, 1},
-            0,
-            {R"({"filament": "Unloaded"})"},
-            {kAv, kAv, kAv, kAv},
-            -1},
-        Row{"a later gate_status does not bring the old gate back",
-            {1, 1, 1, 1},
-            0,
-            {R"({"gate": 3})", R"({"gate_status": [1, 0, 1, 1]})"},
-            {kAv, kEm, kAv, kLd},
-            3},
-        Row{"an empty gate is not painted loaded", {0, 1, 1, 1}, 0, {}, {kEm, kAv, kAv, kAv}, 0},
-        Row{"bypass is not a gate index", {1, 1, 1, 1}, -2, {}, {kAv, kAv, kAv, kAv}, -1},
-        Row{"no gate selected is not one either", {1, 1, 1, 1}, -1, {}, {kAv, kAv, kAv, kAv}, -1},
-        Row{"a gate past the end is ignored", {1, 1, 1, 1}, 9, {}, {kAv, kAv, kAv, kAv}, -1});
-    INFO(row.name);
-    helix::AmsBackendHappyHareTestHelper hh;
-    hh.feed_mmu_status(hh_gates(row.gate_status, row.gate, "Loaded"));
-    for (const char* frame : row.then) {
-        hh.feed_mmu_status(nlohmann::json::parse(frame, nullptr, false));
-    }
-
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        CHECK(hh.get_slot_info(i).status == row.status[i]);
-        CHECK(hh.slot_is_actively_loaded(i) == (i == row.active));
     }
 }
 
@@ -955,49 +778,6 @@ TEST_CASE("a spool linked on Happy Hare settles on the gate map's echo",
     CHECK_FALSE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
 }
 
-TEST_CASE("a gate's filament name follows Happy Hare, gate_name over gate_filament_name",
-          "[ams][happy_hare][lane_sources]") {
-    TuningRig rig;
-    rig.connect();
-    const auto frame = [](const char* name, const char* material, int spool) {
-        return nlohmann::json{{"gate_filament_name", {"PETG", "PETG", "", name}},
-                              {"gate_material", {"PETG", "PETG", "", material}},
-                              {"gate_spool_id", {22, 20, -1, spool}}};
-    };
-    rig.reg->feed_mmu_status(frame("ABS Black", "ABS", 9));
-    rig.reg->feed_mmu_status(frame("", "", -1));
-    helix::ui::UpdateQueue::instance().drain();
-    const auto firmware = [&rig]() {
-        const auto reading = helix::ams::lane_sources(rig.reg->lane_id(3)).firmware;
-        REQUIRE(reading.has_value());
-        return *reading;
-    };
-    CHECK_FALSE(firmware().spool_name.has_value());
-    CHECK(rig.reg->get_slot_info(3).color_name.empty());
-
-    const SlotInfo original = rig.reg->get_slot_info(3);
-    SlotInfo edited = original;
-    edited.spoolman_id = 19;
-    edited.material = "PETG";
-    edited.spool_name = "PETG Clear";
-    REQUIRE(rig.reg->commit_user_edit(3, original, edited).success());
-    rig.reg->feed_mmu_status(frame("PETG Clear", "PETG", 19));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(firmware().spool_name == std::optional<std::string>("PETG Clear"));
-    CHECK_FALSE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
-
-    const auto feed_name = [&](const nlohmann::json& names) {
-        rig.reg->feed_mmu_status(names);
-        helix::ui::UpdateQueue::instance().drain();
-        return firmware().spool_name;
-    };
-    const std::optional<std::string> given("Galaxy Green");
-    CHECK(feed_name({{"gate_name", {"", "", "", "Galaxy Green"}},
-                     {"gate_filament_name", {"", "", "", "PETG"}}}) == given);
-    CHECK(feed_name({{"gate_filament_name", {"", "", "", "ABS Black"}}}) == given);
-    CHECK(feed_name({{"gate_filament_name", {"", "", "", ""}}}) == given);
-}
-
 TEST_CASE("Happy Hare switched off refuses every lane action and offers MMU ENABLE=1",
           "[ams][happy_hare][unit_link][print_guard]") {
     PrintLifecycleFixture fx;
@@ -1040,38 +820,6 @@ TEST_CASE("Happy Hare switched off refuses every lane action and offers MMU ENAB
     CHECK(helix::unit_link_refusal(helper).success());
 }
 
-TEST_CASE_METHOD(HhHelper, "Happy Hare's next_tool names the gate a change is loading",
-                 "[ams][happy_hare][toolchange]") {
-    helper.initialize_test_gates(4);
-    helper.test_parse_mmu_state({{"ttg_map", {0, 3, 2, 1}}});
-    const auto target = [this](const nlohmann::json& frame) {
-        helper.test_parse_mmu_state(frame);
-        return helper.get_system_info().pending_target_slot;
-    };
-    CHECK(helper.get_system_info().pending_target_slot == -1);
-    CHECK(target({{"next_tool", 1}, {"action", "Loading"}}) == 3);
-    CHECK(target({{"filament_pos", 5}}) == 3);
-    CHECK(target({{"next_tool", -1}, {"action", "Idle"}}) == -1);
-    CHECK(target({{"next_tool", 9}, {"action", "Loading"}}) == -1); // past the gate map
-    CHECK(target({{"next_tool", -1}, {"action", "Idle"}}) == -1);
-
-    // A marker a failed change leaves behind marks nothing while the MMU is idle.
-    CHECK(target({{"next_tool", 1}, {"action", "Idle"}}) == -1);
-    CHECK(helper.get_system_info().pending_target_tool == -1);
-    for (const char* step : {"Unloading", "Selecting", "Loading"}) {
-        CAPTURE(step);
-        CHECK(target({{"action", step}}) == 3);
-    }
-    CHECK(target({{"next_tool", -1}, {"action", "Idle"}}) == -1);
-
-    // In a print the target stands through the Idle between a change's phases.
-    CHECK(target({{"print_state", "printing"}, {"next_tool", 1}, {"action", "Unloading"}}) == 3);
-    CHECK(target({{"action", "Idle"}}) == 3);
-    CHECK(helper.get_system_info().pending_target_tool == 1);
-    CHECK(target({{"print_state", "pause_locked"}}) == 3);
-    CHECK(target({{"print_state", "cancelled"}}) == -1);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "the toolchange line names the tool Happy Hare is changing to, not the gate's "
                  "first tool",
@@ -1111,15 +859,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // Same segment, further along: the path still has to hear of it.
     CHECK(progress_after({{"bowden_progress", 80}}) == 80);
     CHECK(progress_after({{"filament_pos", 5}, {"bowden_progress", -1}}) == -1);
-}
-
-TEST_CASE("the path's bowden fill is the share holding filament, loading or unloading",
-          "[ams][happy_hare][bowden_travel]") {
-    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::LOADING, 40) == 40);
-    // Happy Hare counts an unload down: 75 is three quarters still in the tube.
-    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::UNLOADING, 75) == 75);
-    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::IDLE, 40) == -1);
-    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::LOADING, -1) == -1);
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,

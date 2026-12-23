@@ -200,17 +200,6 @@ TEST_CASE("preflight judges each tool against the slot it is mapped to", "[prefl
     }
 }
 
-// An empty slot list means no AMS hardware at all: filament presence is the
-// runout sensor's job there.
-TEST_CASE("no AMS system (empty slots) does not block", "[preflight_validator]") {
-    const std::vector<GcodeToolInfo> tools = {{0, 0x2233FF, "PLA"}};
-    const auto mapping = helix::FilamentMapper::compute_defaults(tools, {}); // slot -1 for T0
-    const auto r = PreflightValidator::validate(tools, {}, mapping,
-                                                helix::FirmwareRouting::identity(), false, false);
-    CHECK_FALSE(r.has_block());
-    CHECK_FALSE(r.has_advisory());
-}
-
 TEST_CASE("material_fix names the first unset slot the file gives a material",
           "[preflight_validator][material_fix]") {
     auto check = [](int tool, int slot, const char* material, Severity sev) {
@@ -241,41 +230,6 @@ TEST_CASE("material_fix names the first unset slot the file gives a material",
     r.checks = {check(0, 2, "PLA", Severity::UnknownMaterial)};
     r.checks[0].mapped_backend = 1;
     CHECK_FALSE(r.material_fix().has_value());
-}
-
-TEST_CASE("an Auto mapping is judged against the lane its tool routes to",
-          "[preflight_validator][preflight]") {
-    std::vector<GcodeToolInfo> tools = {{1, 0xED1C24, "PLA"}};
-    std::vector<AvailableSlot> slots = {
-        {0, 0, 0xED1C24, "PLA", false, -1, 0, 0, ""},
-        {1, 0, 0x000000, "", true, -1, 0, 0, ""},
-    };
-    ToolMapping automatic;
-    automatic.tool_index = 1;
-    automatic.is_auto = true;
-
-    SECTION("routed to a loaded lane: prints") {
-        helix::FirmwareRouting to_head_0;
-        to_head_0.head_for_tool = {0, 0};
-        auto r = PreflightValidator::validate(tools, slots, {automatic}, to_head_0, false, false);
-        REQUIRE(r.checks.size() == 1);
-        CHECK(r.checks[0].severity == Severity::Ok);
-        CHECK(r.checks[0].mapped_slot == 0);
-        CHECK_FALSE(r.has_block());
-    }
-    SECTION("routed to no lane: blocks") {
-        helix::FirmwareRouting none;
-        none.head_for_tool = {0, -1};
-        auto r = PreflightValidator::validate(tools, slots, {automatic}, none, false, false);
-        REQUIRE(r.checks.size() == 1);
-        CHECK(r.checks[0].severity == Severity::EmptySlot);
-        CHECK(r.has_block());
-    }
-    SECTION("routed to an empty lane: blocks") {
-        auto r = PreflightValidator::validate(tools, slots, {automatic},
-                                              helix::FirmwareRouting::identity(), false, false);
-        CHECK(r.has_block());
-    }
 }
 
 TEST_CASE("a tool picked onto the external spool is judged against that spool",

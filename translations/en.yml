@@ -80,6 +80,7 @@ translations:
   : "The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.'
   'Link to a {}': 'Link to a {}'
   'PRESETS: {}': 'PRESETS: {}'
   'Printing label on {}...': 'Printing label on {}...'
@@ -691,6 +692,7 @@ translations:
   Bed Screws: Bed Screws
   Bed Temp: Bed Temp
   Bed Temperature: Bed Temperature
+  Bed check sensitivity: Bed check sensitivity
   Bed check turned off: Bed check turned off
   Bed clear · Start next: Bed clear · Start next
   'Bed cooling, spools still on the bed:': 'Bed cooling, spools still on the bed:'
@@ -2655,9 +2657,12 @@ translations:
   Hide Firmware Noise: Hide Firmware Noise
   Hide Temperature Reports: Hide Temperature Reports
   Hide the on-screen keyboard while a USB keyboard is attached: Hide the on-screen keyboard while a USB keyboard is attached
+  High: High
   High Flow needs a 0.4 mm nozzle: High Flow needs a 0.4 mm nozzle
   High Fly: High Fly
   High Water Mark: High Water Mark
+  High flags a problem sooner: High flags a problem sooner
+  High flags objects on the bed sooner: High flags objects on the bed sooner
   High-temp: High-temp
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
@@ -3280,6 +3285,7 @@ translations:
   Loud: Loud
   Loud and hot at times.: Loud and hot at times.
   Loud at times.: Loud at times.
+  Low: Low
   Low Memory: Low Memory
   Lower: Lower
   Lower bed: Lower bed
@@ -4645,7 +4651,9 @@ translations:
   Remaining distance: Remaining distance
   Remaining weight: Remaining weight
   Remap tools and Endless Spool backups: Remap tools and Endless Spool backups
+  Remember: Remember
   Remember slot spool details across an eject: Remember slot spool details across an eject
+  Remember this tag?: Remember this tag?
   Reminder Intervals: Reminder Intervals
   Reminder intervals: Reminder intervals
   Remove: Remove
@@ -5351,6 +5359,7 @@ translations:
   Spaghetti Detection: Spaghetti Detection
   Spaghetti detected: Spaghetti detected
   Spaghetti detected (%d%%): Spaghetti detected (%d%%)
+  Spaghetti sensitivity: Spaghetti sensitivity
   Speaker: Speaker
   Speed: Speed
   Speed & Flow in mm/s: Speed & Flow in mm/s
@@ -6048,6 +6057,8 @@ translations:
   The printer could not work out where to resume.: The printer could not work out where to resume.
   The printer did not change its bed check: The printer did not change its bed check
   'The printer did not change its bed check: {}': 'The printer did not change its bed check: {}'
+  The printer did not change its detection level: The printer did not change its detection level
+  'The printer did not change its detection level: {}': 'The printer did not change its detection level: {}'
   The printer did not confirm the calibration.: The printer did not confirm the calibration.
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.'
@@ -6173,7 +6184,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": "The spool's record was saved, but not the lane: {}."
   The step didn't finish: The step didn't finish
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.
+  'The tag was not remembered: the spool changed': 'The tag was not remembered: the spool changed'
   The temperature was changed elsewhere.: The temperature was changed elsewhere.
   The tensioners pull each belt to its target: The tensioners pull each belt to its target
   The test tower is not in the printer's config yet.: The test tower is not in the printer's config yet.

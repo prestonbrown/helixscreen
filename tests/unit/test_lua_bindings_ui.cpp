@@ -13,14 +13,12 @@
 #include "../test_helpers/plugin_test_support.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "core/data_root_resolver.h"
-#include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "lua_bindings.h"
 #include "lvgl/src/misc/lv_text_private.h"
 #include "plugin_canvas.h"
-#include "plugin_overlay_host.h"
 #include "scope_exit.h"
 #include "xml_registration.h"
 
@@ -28,30 +26,6 @@
 
 using namespace helix::plugin;
 using namespace helix::plugin::test;
-
-TEST_CASE_METHOD(LVGLTestFixture, "subjects register under the plugin prefix",
-                 "[plugin][bindings][ui]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(R"(
-        count = helix.subject.int("count", 3)
-        label = helix.subject.string("label", "idle")
-    )"));
-    lv_subject_t* c = lv_xml_get_subject(nullptr, "test-plugin__count");
-    lv_subject_t* l = lv_xml_get_subject(nullptr, "test-plugin__label");
-    REQUIRE(c);
-    REQUIRE(l);
-    CHECK(lv_subject_get_int(c) == 3);
-    CHECK(std::string(lv_subject_get_string(l)) == "idle");
-
-    REQUIRE(b.t.run(R"(count:set(7); label:set("busy"); got = count:get() .. label:get())"));
-    CHECK(lv_subject_get_int(c) == 7);
-    CHECK(std::string(lv_subject_get_string(l)) == "busy");
-    CHECK(b.t.global("got") == "7busy");
-
-    b.t.rt.reset(); // closing the runtime unregisters them
-    CHECK(lv_xml_get_subject(nullptr, "test-plugin__count") == nullptr);
-    CHECK(lv_xml_get_subject(nullptr, "test-plugin__label") == nullptr);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "observers see changes from C++ and Lua, not registration",
                  "[plugin][bindings][ui]") {
@@ -76,45 +50,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "an observer setting its own subject stops at 
         s:set(1)
     )");
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "test-plugin__loop")) <= 10);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "subject names and sizes are validated",
-                 "[plugin][bindings][ui]") {
-    BoundRuntime b({&install_ui_bindings});
-    CHECK_FALSE(b.t.run(R"(helix.subject.int("", 0))"));
-    CHECK_FALSE(b.t.run(R"(helix.subject.int("has space", 0))"));
-    REQUIRE(b.t.run(R"(helix.subject.int("dup", 0))"));
-    // The 3rd error within 60 s faults the runtime, so the size checks need a fresh one.
-    CHECK_FALSE(b.t.run(R"(helix.subject.int("dup", 0))"));
-
-    BoundRuntime c({&install_ui_bindings});
-    CHECK_FALSE(c.t.run(R"(helix.subject.string("big", string.rep("x", 2000)))"));
-    REQUIRE(c.t.run(R"(s = helix.subject.string("small", ""))"));
-    CHECK_FALSE(c.t.run(R"(s:set(string.rep("x", 2000)))"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a plugin subject cannot take a name the app already uses",
-                 "[plugin][lua_bindings_ui]") {
-    BoundRuntime b({&install_ui_bindings});
-    helix::Subject app_subject;
-    app_subject.init_int(5);
-    helix::ScopeExit cleanup([&app_subject] {
-        lv_xml_unregister_subject(nullptr, "test-plugin__taken");
-        app_subject.reset();
-    });
-    lv_xml_register_subject(nullptr, "test-plugin__taken", &app_subject);
-    CHECK_FALSE(b.t.run(R"(helix.subject.int("taken", 1))"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "helix.subject bounds subjects per plugin",
-                 "[plugin][bindings][ui]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(R"(
-        for i = 1, 128 do helix.subject.int("s" .. i, 0) end
-        ok, err = pcall(helix.subject.int, "one-too-many", 0)
-    )"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("at most 128 subjects") != std::string::npos);
 }
 
 namespace {
@@ -150,59 +85,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "helix.ui.confirm allows one open dialog per
     answer_open_confirm(*this, nullptr, true);
     REQUIRE(b.t.run(R"(helix.ui.confirm("Five", "body"))"));
     REQUIRE(ModalStack::instance().top_dialog());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "runtime close leaves an app subject that took the name",
-                 "[plugin][bindings][ui]") {
-    helix::Subject app_subject;
-    app_subject.init_int(5);
-    helix::ScopeExit cleanup([&app_subject] {
-        if (lv_xml_get_subject(nullptr, "test-plugin__x") == &app_subject)
-            lv_xml_unregister_subject(nullptr, "test-plugin__x");
-        app_subject.reset();
-    });
-    {
-        BoundRuntime b({&install_ui_bindings});
-        REQUIRE(b.t.run(R"(helix.subject.int("x", 1))"));
-        lv_xml_register_subject(nullptr, "test-plugin__x", &app_subject);
-    }
-    CHECK(lv_xml_get_subject(nullptr, "test-plugin__x") == &app_subject);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ui.on handlers dispatch with an argument",
-                 "[plugin][bindings][ui]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(R"(
-        calls = ""
-        helix.ui.on("pick", function(arg) calls = calls .. tostring(arg) .. ";" end)
-    )"));
-    CHECK(dispatch_ui_handler(*b.t.rt, "pick", std::string("3")));
-    CHECK(dispatch_ui_handler(*b.t.rt, "pick", std::nullopt));
-    CHECK_FALSE(dispatch_ui_handler(*b.t.rt, "missing", std::nullopt));
-    CHECK(b.t.global("calls") == "3;nil;");
-}
-
-TEST_CASE("plugin_event user_data parsing", "[plugin][bindings][ui]") {
-    auto t = parse_plugin_event("orca-cal__start");
-    CHECK(t.id == "orca-cal");
-    CHECK(t.name == "start");
-    CHECK_FALSE(t.arg);
-
-    t = parse_plugin_event("orca-cal__pick:3:4");
-    CHECK(t.name == "pick");
-    CHECK(t.arg == std::optional<std::string>("3:4"));
-
-    t = parse_plugin_event("orca-cal__my_handler");
-    CHECK(t.name == "my_handler");
-
-    CHECK(parse_plugin_event("noowner").id.empty());
-    CHECK(parse_plugin_event("_x").id.empty());
-    CHECK(parse_plugin_event("__x").id.empty());
-    CHECK(parse_plugin_event("orca-cal_").id.empty());
-    CHECK(parse_plugin_event("orca-cal_x").id.empty());
-    CHECK(parse_plugin_event("Bad_x").id.empty());
-    CHECK(parse_plugin_event("").id.empty());
-    CHECK(parse_plugin_event(":x").id.empty());
 }
 
 namespace {
@@ -266,18 +148,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "an unobserved subject is freed at unload",
     CHECK(retired_subject_count() == before);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "toast and confirm validate their arguments",
-                 "[plugin][bindings][ui]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(R"(
-        helix.ui.toast("hello")
-        helix.ui.toast("careful", "warning")
-        helix.ui.confirm("Title", "Body", { severity = "warning", on_confirm = function() end })
-    )"));
-    CHECK_FALSE(b.t.run(R"(helix.ui.toast("x", "loud"))"));
-    CHECK_FALSE(b.t.run(R"(helix.ui.confirm("t", "m", { severity = "loud" }))"));
-}
-
 namespace {
 /// Width lv_draw_label gives @p text in the canvas font @p name, for comparison.
 int32_t drawn_width(const char* text, const char* name) {
@@ -309,80 +179,6 @@ TEST_CASE_METHOD(XMLTestFixture, "helix.ui.text_width measures in the live theme
     CHECK(b.t.global("is_int") == "integer");
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "helix.ui.text_width refuses fonts canvas text refuses",
-                 "[plugin][bindings][ui][text_width]") {
-    // Each refusal gets a fresh runtime: the 3rd error within 60 s faults one.
-    {
-        BoundRuntime b({&install_ui_bindings});
-        CHECK_FALSE(b.t.run(R"(helix.ui.text_width("x", "heading_large"))"));
-        CHECK_FALSE(b.t.run(R"(helix.ui.text_width("x", "nope"))"));
-    }
-    {
-        BoundRuntime b({&install_ui_bindings});
-        CHECK_FALSE(b.t.run(R"(helix.ui.text_width(nil, "body"))"));
-        CHECK_FALSE(b.t.run(R"(helix.ui.text_width(string.rep("w", 1025), "body"))"));
-    }
-    {
-        BoundRuntime b({&install_ui_bindings});
-        REQUIRE(b.t.run(R"(w = helix.ui.text_width(string.rep("w", 1024), "body"))"));
-        CHECK(std::stoi(b.t.global("w")) > 0);
-    }
-}
-
-namespace {
-/// A PluginUi double recording opens and closes without touching navigation.
-struct FakeUi {
-    int opened = 0;
-    int closed = 0;
-    bool reject = false; ///< when set, open reports failure
-    std::string last_component;
-    PluginUi::Attrs last_attrs;
-
-    PluginUi ui{
-        [this](const std::string& component, PluginUi::Callbacks, const PluginUi::Attrs& attrs) {
-            if (reject)
-                return 0;
-            ++opened;
-            last_component = component;
-            last_attrs = attrs;
-            return 7;
-        },
-        [this](int handle) { closed += handle; }};
-};
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "helix.ui.overlay checks ownership, attributes and the handle",
-                 "[plugin][lua_bindings_ui]") {
-    FakeUi fake;
-    BoundRuntime b({&install_ui_bindings});
-    b.ctx->ui = &fake.ui;
-    REQUIRE(b.t.run(R"(
-        ok1, e1 = pcall(helix.ui.overlay, "other__panel")
-        ok2, e2 = pcall(helix.ui.overlay, "test-plugin__p", { bind_text = "other__s" })
-        ok3, e3 = pcall(helix.ui.overlay, "test-plugin__p", { title = 5 })
-        ok4, e4 = pcall(helix.ui.overlay, "test-plugin__p", { on_close = "no" })
-        h = helix.ui.overlay("test-plugin__p", { title = "Hi", on_close = function() end })
-        h:close()
-    )"));
-    CHECK(b.t.global("ok1") == "false"); // component not owned by this plugin
-    CHECK(b.t.global("e1").find("not owned") != std::string::npos);
-    CHECK(b.t.global("ok2") == "false"); // policy: bind_text must name an owned subject
-    CHECK(b.t.global("e2").find("subject") != std::string::npos);
-    CHECK(b.t.global("ok3") == "false"); // attribute values must be strings
-    CHECK(b.t.global("ok4") == "false"); // on_close must be a function
-    CHECK(fake.opened == 1);
-    CHECK(fake.last_component == "test-plugin__p");
-    REQUIRE(fake.last_attrs.size() == 1); // on_close is not an attribute
-    CHECK(fake.last_attrs[0].first == "title");
-    CHECK(fake.last_attrs[0].second == "Hi");
-    CHECK(fake.closed == 7);
-
-    fake.reject = true;
-    REQUIRE(b.t.run(R"(ok5, e5 = pcall(helix.ui.overlay, "test-plugin__p"))"));
-    CHECK(b.t.global("ok5") == "false");
-    CHECK(b.t.global("e5").find("cannot open") != std::string::npos);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "closing the runtime hides the plugin's open confirm dialog",
                  "[plugin][lua_bindings_ui]") {
     {
@@ -395,20 +191,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "closing the runtime hides the plugin's open
     process_lvgl(50);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(ModalStack::instance().top_dialog() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a confirm the user closed is not hidden again at close",
-                 "[plugin][lua_bindings_ui]") {
-    helix::TextLogCapture log;
-    {
-        BoundRuntime b({&install_ui_bindings});
-        REQUIRE(b.t.run(R"(helix.ui.confirm("Q", "body"))"));
-        answer_open_confirm(*this, "btn_secondary", false);
-        REQUIRE(ModalStack::instance().top_dialog() == nullptr);
-    } // the dialog's close path cleared the pointer, so the closer must find nothing to hide
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(log.contains("Dialog not found in stack"));
 }
 
 namespace {
@@ -536,45 +318,6 @@ TEST_CASE_METHOD(XMLTestFixture, "side effects refused in check", "[plugin][bind
         // The plugin is untouched: an ordinary entry still runs.
         CHECK(b.t.run("ok = true"));
     }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "reads allowed in check", "[plugin][bindings][ui][check]") {
-    BoundRuntime b(check_installers(), {}, {check_step_decl()});
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "bed_temp"), 605);
-    REQUIRE(b.t.run(R"(
-        counter = helix.subject.int("counter", 3)
-        local calls = 0
-        helix.ui.on("check", function(ctx)
-            calls = calls + 1
-            return helix.settings.get("step") == 5 and counter:get() == 3
-                and helix.printer.get("bed_temp") == 60.5 and calls == 1
-                and helix.json.decode("[1]")[1] == 1 and type(helix.i18n.t("x")) == "string"
-        end)
-    )"));
-    bool visible = false;
-    CHECK(run_check(b, "check", &visible));
-    CHECK(visible);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "dispatch_ui_handler with a table",
-                 "[plugin][bindings][ui][check]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(R"(
-        helix.ui.on("open", function(ctx)
-            got_path = ctx.path
-            got_missing = ctx.missing
-            got_tools = #ctx.tools_used
-        end)
-    )"));
-    json ctx = {{"path", "a/b.gcode"}, {"tools_used", json::array({0, 1})}};
-    CHECK(dispatch_ui_handler(*b.t.rt, "open", LuaRuntime::PushFn([&ctx](lua_State* co) {
-        push_json(co, ctx);
-        return 1;
-    })));
-    CHECK(b.t.global("got_path") == "a/b.gcode");
-    CHECK(b.t.global("got_missing") == "nil");
-    CHECK(b.t.global("got_tools") == "2");
-    CHECK_FALSE(dispatch_ui_handler(*b.t.rt, "missing", LuaRuntime::PushFn{}));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a check's <close> handlers run inside check mode",

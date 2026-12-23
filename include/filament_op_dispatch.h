@@ -59,7 +59,7 @@ struct FilamentOpPlan {
  *
  * Taken as plain values rather than an AmsBackend* so the whole decision is
  * testable in a binary with no printer and no display — the same seam
- * test_filament_op_slot_resolver.cpp uses for its slot_loaded predicate.
+ * test_filament_op_dispatch.cpp uses for its slot_loaded predicate.
  */
 struct BackendCaps {
     bool present = false;

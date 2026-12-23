@@ -8,29 +8,16 @@ bats_require_minimum_version 1.5.0
 BIN="./build/bin/helix-screen"
 
 setup_file() {
-    # The Shell Tests (BATS) job checks out without submodules and never
-    # builds, so a hard failure here would only report "the CI job doesn't
-    # compile C++", not anything about ctl --json. Skipping keeps the file
-    # honest where a binary exists (every dev machine, `make pi-test`) and
-    # quiet where one cannot.
+    # CI checks out without submodules and never builds: skip without a binary.
     load helpers
     require_app "$BIN"
 
     export SOCK="${BATS_FILE_TMPDIR}/helix-ctl.sock"
     export APP_LOG="${BATS_FILE_TMPDIR}/app.log"
-    # Private config dir, mirroring tests/ui/helix/app.py. bats runs FILES in
-    # parallel (--jobs), and the single-instance lock lives in the config dir —
-    # so sharing the default one makes this file and test_headless_display.bats
-    # race for it, and the loser dies with "Another instance is already running".
+    # Private config dir: the single-instance lock lives there.
     export HELIX_CONFIG_DIR="${BATS_FILE_TMPDIR}/config"
     mkdir -p "$HELIX_CONFIG_DIR"
-    # Headless: this case asserts on `ctl --json` output only, so nothing here
-    # needs pixels — and any real video driver maps a "HelixScreen" window on
-    # the developer's desktop for the whole file (wayland under a Wayland
-    # session, x11 otherwise; the CI Shell Tests job never builds the binary,
-    # so only desktop runs ever saw it). test_headless_display.bats drives the
-    # same ctl surface under the dummy driver. An explicitly exported
-    # SDL_VIDEODRIVER still wins.
+    # No window on a developer desktop.
     if [ -z "$SDL_VIDEODRIVER" ]; then
         export SDL_VIDEODRIVER=dummy
     fi

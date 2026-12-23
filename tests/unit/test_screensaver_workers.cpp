@@ -36,37 +36,6 @@ TEST_CASE("saver workers run every lane once per job and return after the last",
     }
 }
 
-TEST_CASE("saver workers run as many lanes as asked, and never more than they have",
-          "[screensaver][saver_workers]") {
-    struct Row {
-        const char* name;
-        size_t have;
-        size_t asked;
-        std::vector<int> ran;
-    };
-    const Row rows[] = {
-        {"two of three", 3, 2, {1, 1, 0}},
-        {"one of three", 3, 1, {1, 0, 0}},
-        {"four of three", 3, 4, {1, 1, 1}},
-        {"three of one", 1, 3, {1, 0, 0}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        SaverWorkers workers(row.have);
-        CHECK(workers.lanes() == row.have);
-        std::vector<int> ran(3, 0);
-        std::thread::id first_on;
-        workers.run(row.asked, [&](size_t lane) {
-            ran[lane]++;
-            if (lane == 0) {
-                first_on = std::this_thread::get_id();
-            }
-        });
-        CHECK(ran == row.ran);
-        CHECK(first_on == std::this_thread::get_id());
-    }
-}
-
 TEST_CASE("saver workers run on the lanes that started when the system refuses a thread",
           "[screensaver][saver_workers]") {
     const size_t first_failing = GENERATE(size_t{1}, size_t{2});

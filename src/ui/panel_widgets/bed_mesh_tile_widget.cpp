@@ -58,7 +58,6 @@ using helix::ui::widest_word_px;
 namespace {
 
 std::optional<bool> s_full_tier_override;
-std::optional<bool> s_panel_available_override;
 std::function<void()> s_open_hook;
 
 std::string profile_count_text(int count) {
@@ -84,10 +83,6 @@ constexpr bool kPanelBuilt = false;
 #else
 constexpr bool kPanelBuilt = true;
 #endif
-
-bool panel_is_available() {
-    return s_panel_available_override.value_or(kPanelBuilt);
-}
 
 using helix::line_px;
 
@@ -254,7 +249,7 @@ BedMeshTileWidget::LiveState BedMeshTileWidget::read_live() const {
     s.measure.loaded = s.stats.loaded;
     s.measure.print_active =
         lv_subject_get_int(printer_state_.print_state().get_print_active_subject()) != 0;
-    s.measure.panel_available = panel_is_available();
+    s.measure.panel_available = kPanelBuilt;
     s.measure.profile_count = state.profile_count();
     s.measure.profile_name = state.profile().name;
     s.full_tier = platform_is_full_tier();
@@ -517,7 +512,7 @@ void BedMeshTileWidget::feed_map(const LiveState& live) {
 }
 
 void BedMeshTileWidget::open_panel() {
-    if (!panel_is_available())
+    if (!kPanelBuilt)
         return;
     if (s_open_hook) {
         s_open_hook();
@@ -615,10 +610,6 @@ void register_bed_mesh_tile_widget() {
 
 void set_bed_mesh_tile_open_hook_for_test(std::function<void()> hook) {
     s_open_hook = std::move(hook);
-}
-
-void set_bed_mesh_tile_panel_available_for_test(std::optional<bool> available) {
-    s_panel_available_override = available;
 }
 
 void set_bed_mesh_tile_full_tier_for_test(std::optional<bool> full_tier) {

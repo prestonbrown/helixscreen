@@ -10,7 +10,6 @@
 
 #include "clog_meter_geometry.h"
 
-#include <cmath>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -22,7 +21,6 @@ constexpr int kMode_Encoder = static_cast<int>(ClogMeterMode::Encoder);
 constexpr int kMode_Flowguard = static_cast<int>(ClogMeterMode::Flowguard);
 constexpr int kMode_Buffer = static_cast<int>(ClogMeterMode::Buffer);
 constexpr int kMode_Motion = static_cast<int>(ClogMeterMode::Motion); // #1823
-constexpr int kMode_None = static_cast<int>(ClogMeterMode::None);
 constexpr int kTrack = 200;
 } // namespace
 
@@ -59,43 +57,6 @@ TEST_CASE("clog_meter_tint: warning, linear ramp and Flowguard", "[clog][tint][1
         }
         CHECK(t.mix_a >= row.mix_min);
         CHECK(t.mix_a <= row.mix_max);
-    }
-}
-
-TEST_CASE("clog_meter_status and clog_meter_is_safe: one reading each",
-          "[clog][status][safe][motion][1017][1823]") {
-    using S = ClogMeterStatus;
-    struct Row {
-        const char* name;
-        int mode, value, warning, danger;
-        S status;
-        bool safe;
-    };
-    const Row rows[] = {
-        {"untracked buffer", kMode_Buffer, 0, 0, 75, S::Ok, true},
-        {"small buffer reading", kMode_Buffer, 1, 0, 75, S::Ok, false},
-        {"full buffer reading", kMode_Buffer, 100, 0, 75, S::Warning, false},
-        {"encoder zero is measured", kMode_Encoder, 0, 0, 75, S::Ok, false},
-        {"no hardware is not safe", kMode_None, 0, 0, 75, S::Ok, false},
-        {"trip below threshold", kMode_Encoder, 0, 1, 75, S::Fault, false},
-        {"Flowguard trip", kMode_Flowguard, -5, 1, 80, S::Fault, false},
-        {"under the threshold", kMode_Encoder, 74, 0, 75, S::Ok, false},
-        {"at the threshold", kMode_Encoder, 75, 0, 75, S::Warning, false},
-        {"past the threshold", kMode_Encoder, 100, 0, 75, S::Warning, false},
-        {"tangle side by magnitude", kMode_Flowguard, -85, 0, 80, S::Warning, false},
-        {"clog side", kMode_Flowguard, 85, 0, 80, S::Warning, false},
-        {"near neutral", kMode_Flowguard, -2, 0, 80, S::Ok, false},
-        {"negative Flowguard is not Off", kMode_Flowguard, -1, 0, 80, S::Ok, false},
-        {"unset threshold, neutral", kMode_Flowguard, 0, 0, 0, S::Ok, false},
-        {"unset threshold, reading", kMode_Encoder, 50, 0, 0, S::Ok, false},
-        {"motion moving", kMode_Motion, kMotionMovingValue, 0, 0, S::Ok, true},
-        {"motion jammed", kMode_Motion, kMotionJammedValue, 1, 0, S::Fault, false},
-        {"motion disarmed", kMode_Motion, kMotionDisarmedValue, 0, 0, S::Off, false},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.name);
-        CHECK(clog_meter_status(row.mode, row.value, row.warning, row.danger) == row.status);
-        CHECK(clog_meter_is_safe(row.mode, row.value) == row.safe);
     }
 }
 
@@ -174,59 +135,6 @@ TEST_CASE("clog_bar_geometry: readings to pixels", "[clog][bar][motion][1017][18
 
 // Buffer reading bands
 
-TEST_CASE("pressure_status: off center is normal; only an end stop warns, nothing faults",
-          "[clog][status][pressure]") {
-    struct Row {
-        int pct;
-        ClogMeterStatus status;
-    };
-    constexpr auto kOk = ClogMeterStatus::Ok;
-    constexpr auto kWarn = ClogMeterStatus::Warning;
-    const Row rows[] = {
-        {0, kOk},    {45, kOk},    {-45, kOk},   {89, kOk},     {-89, kOk},
-        {90, kWarn}, {-90, kWarn}, {100, kWarn}, {-100, kWarn},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.pct);
-        CHECK(pressure_status(row.pct) == row.status);
-        CHECK(pressure_status_of_bias(row.pct / 100.0f) == row.status);
-    }
-    CHECK(pressure_status_of_bias(5.0f) == kWarn);
-    CHECK(pressure_status_of_bias(std::nanf("")) == kOk);
-}
-
-TEST_CASE("buffer_lean: tension is tight, compression loose, a deadband between",
-          "[clog][pressure]") {
-    CHECK(buffer_lean(0.0f) == BufferLean::Balanced);
-    CHECK(buffer_lean(-0.019f) == BufferLean::Balanced);
-    CHECK(buffer_lean(0.019f) == BufferLean::Balanced);
-    CHECK(buffer_lean(-0.3f) == BufferLean::Tight);
-    CHECK(buffer_lean(0.15f) == BufferLean::Loose);
-}
-
-TEST_CASE("clog_meter_note: a trip reason outranks tangle prevention, which outranks silence",
-          "[clog_meter][note]") {
-    CHECK(clog_meter_note(true, true, true, true) == ClogNote::TripReason);
-    CHECK(clog_meter_note(true, false, true, true) == ClogNote::TangleBoosted);
-    CHECK(clog_meter_note(false, true, true, false) == ClogNote::TangleActive);
-    CHECK(clog_meter_note(false, false, true, false) == ClogNote::TangleActive);
-    CHECK(clog_meter_note(true, false, false, false) == ClogNote::None);
-    CHECK(clog_meter_note(false, false, false, false) == ClogNote::None);
-}
-
-TEST_CASE("fill_pressure_status: only a reading at either rail warns, and none faults",
-          "[clog-meter][buffer][fill]") {
-    using helix::ui::ClogMeterStatus;
-    using helix::ui::fill_pressure_status;
-    CHECK(fill_pressure_status(50, true) == ClogMeterStatus::Ok);
-    CHECK(fill_pressure_status(89, true) == ClogMeterStatus::Ok);
-    CHECK(fill_pressure_status(90, false) == ClogMeterStatus::Warning);
-    CHECK(fill_pressure_status(100, false) == ClogMeterStatus::Warning);
-    CHECK(fill_pressure_status(10, true) == ClogMeterStatus::Warning);
-    CHECK(fill_pressure_status(11, true) == ClogMeterStatus::Ok);
-    CHECK(fill_pressure_status(10, false) == ClogMeterStatus::Ok);
-}
-
 TEST_CASE("pressure_target_side: a deadband of five points either way",
           "[clog-meter][buffer][fill]") {
     using helix::ui::pressure_target_side;
@@ -236,23 +144,4 @@ TEST_CASE("pressure_target_side: a deadband of five points either way",
     CHECK(pressure_target_side(55, 50) == PressureTargetSide::At);
     CHECK(pressure_target_side(44, 50) == PressureTargetSide::Below);
     CHECK(pressure_target_side(56, 50) == PressureTargetSide::Above);
-}
-
-TEST_CASE("motion_sensor_value: armed, moving, print running", "[clog][motion][1823]") {
-    struct Row {
-        bool armed, moving, running;
-        int value;
-    };
-    const Row rows[] = {
-        {true, true, true, kMotionMovingValue},    // printing, moving
-        {true, false, true, kMotionJammedValue},   // printing or paused, stopped: jam
-        {true, true, false, kMotionMovingValue},   // idle, filament present
-        {true, false, false, kMotionMovingValue},  // idle, empty head: not a jam
-        {false, true, true, kMotionDisarmedValue}, // disarmed wins while printing
-        {false, false, true, kMotionDisarmedValue}, {false, false, false, kMotionDisarmedValue},
-    };
-    for (const auto& r : rows) {
-        CAPTURE(r.armed, r.moving, r.running);
-        CHECK(motion_sensor_value(r.armed, r.moving, r.running) == r.value);
-    }
 }

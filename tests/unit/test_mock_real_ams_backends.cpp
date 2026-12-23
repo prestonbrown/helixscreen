@@ -29,21 +29,6 @@ using json = nlohmann::json;
 
 namespace {
 
-/// The default persona: Happy Hare 4 on a four-gate ERCF.
-struct HappyHareMock : LVGLTestFixture {
-    helix::ScopedEnv ams{"HELIX_MOCK_AMS", nullptr};
-    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
-    std::optional<MoonrakerClientMock> mock;
-
-    HappyHareMock() {
-        mock.emplace(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
-    }
-
-    json mmu() {
-        return mock->impl().happy_hare_mmu_status();
-    }
-};
-
 /// --test as the app runs a mock-hardware mode: real discovery over the mock's objects
 /// builds the production backend, which then talks to the mock through its frames.
 struct ProductionOverMock : LVGLTestFixture {
@@ -125,26 +110,6 @@ json subscribe_like_discovery(MoonrakerClientMock& mock) {
     return snapshot;
 }
 } // namespace
-
-TEST_CASE("Happy Hare mock: every field it publishes reaches a subscribed client",
-          "[ams][mock][happy_hare][subscription]") {
-    // The mock publishes what the production backend reads. Moonraker sends a client only
-    // the fields it subscribed, so a field published here but missing from the
-    // subscription never reaches a real printer's backend.
-    helix::ScopedEnv development{"HELIX_MOCK_HH_DEVELOPMENT", "1"};
-    HappyHareMock hh;
-    (void)subscribe_like_discovery(*hh.mock);
-    const json full = hh.mmu();
-    const json delivered = hh.mock->impl().happy_hare_mmu_frame();
-    const std::vector<std::string> not_read = {};
-    std::vector<std::string> dropped;
-    for (const auto& [key, value] : full.items()) {
-        if (!delivered.contains(key)) {
-            dropped.push_back(key);
-        }
-    }
-    CHECK(dropped == not_read);
-}
 
 TEST_CASE_METHOD(ProductionOverMock,
                  "Happy Hare: gate weights reach the production backend through its subscription",

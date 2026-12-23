@@ -67,10 +67,6 @@ class FlyingToasterScreensaver : public helix::ui::SaverBase {
     void on_level_request(size_t level) override;
 
   private:
-    // Test-only seam: reads the sprites and decoded frames so frame-time-driven motion can be
-    // pinned. See tests/test_helpers/screensaver_test_access.h.
-    friend class FlyingToasterScreensaverTestAccess;
-
     struct FlyingObject {
         helix::ui::WeakWidget img;
         bool is_toaster;

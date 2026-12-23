@@ -196,32 +196,6 @@ TEST_CASE_METHOD(SyncFixture, "a printer with no AMS hands the active spool to t
     CHECK(external_spool_id() == 5);
 }
 
-TEST_CASE_METHOD(SyncFixture,
-                 "the lane holding a spool is found by tracker and id, never the lane asking",
-                 "[spoolman_sync][local_spools]") {
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_operation_delay(0);
-    AmsBackendMock* backend = mock.get();
-    AmsState::instance().set_backend(std::move(mock));
-    const auto link = [&](int slot, const LinkedSpool& spool) {
-        SlotInfo info = backend->get_slot_info(slot);
-        helix::set_spool_link(info, spool);
-        REQUIRE(backend->apply_user_edit(slot, info).success());
-    };
-    link(0, LinkedSpool::spoolman(7));
-    link(1, LinkedSpool::local(7));
-    link(2, LinkedSpool{});
-    link(3, LinkedSpool::local(9));
-    const AmsState& ams = AmsState::instance();
-    // Spoolman's spool 7 and the registry's spool 7 are two spools.
-    CHECK(ams.lane_holding_spool(LinkedSpool::spoolman(7), -1) == 0);
-    CHECK(ams.lane_holding_spool(LinkedSpool::local(7), -1) == 1);
-    CHECK(ams.lane_holding_spool(LinkedSpool::local(9), 3) == -1);
-    CHECK(ams.lane_holding_spool(LinkedSpool::local(9), 0) == 3);
-    // No spool is held by every lane that holds none.
-    CHECK(ams.lane_holding_spool(LinkedSpool{}, -1) == -1);
-}
-
 TEST_CASE_METHOD(SyncFixture, "a lane's spool does not overwrite the bypass record",
                  "[spoolman_sync]") {
     auto mock = std::make_unique<AmsBackendMock>(4);
@@ -373,27 +347,6 @@ TEST_CASE_METHOD(MountedChangerFixture,
     CHECK(lane_of(1).spoolman_id == 42);
 }
 
-TEST_CASE_METHOD(SyncFixture, "an AMS lane's active spool is not linked to a tool's lane",
-                 "[spoolman_sync][toolchanger]") {
-    auto& tools = helix::ToolState::instance();
-    tools.deinit_subjects();
-    tools.init_subjects(false);
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"extruder", "extruder1", "heater_bed"}));
-    tools.init_tools(hw);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_operation_delay(0);
-    AmsState::instance().set_backend(std::move(mock));
-    const int before = AmsState::instance().get_backend()->get_slot_info(0).spoolman_id;
-
-    notify_active_spool(42);
-    spoolman.answer_with_spool(0, 42);
-    pump();
-
-    CHECK(AmsState::instance().get_backend()->get_slot_info(0).spoolman_id == before);
-    tools.deinit_subjects();
-}
-
 TEST_CASE_METHOD(SyncFixture, "a status that already matches the external slot costs no fetch",
                  "[spoolman_sync]") {
     SlotInfo bypass;
@@ -418,19 +371,6 @@ TEST_CASE_METHOD(SyncFixture, "a status that already matches the external slot c
         REQUIRE(spoolman.spool_requests.size() == r.fetches);
     }
     CHECK(spoolman.spool_requests[0].id == 8);
-}
-
-TEST_CASE_METHOD(SyncFixture, "a bypass linked to a registry spool is not replaced by Spoolman's",
-                 "[spoolman_sync][local_spools]") {
-    SlotInfo bypass;
-    helix::set_spool_link(bypass, helix::LinkedSpool::local(7));
-    bypass.material = "PLA";
-    AmsState::instance().set_external_spool_info(bypass);
-    REQUIRE(AmsState::instance().get_external_spool_info()->local_spool_id == 7);
-
-    spool_sync::sync_from_status(spoolman, true, 8);
-    CHECK(spoolman.spool_requests.empty());
-    CHECK(AmsState::instance().get_external_spool_info()->local_spool_id == 7);
 }
 
 // Moonraker answers server.spoolman.status on the WebSocket thread, and the

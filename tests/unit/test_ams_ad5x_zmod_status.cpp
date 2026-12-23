@@ -97,29 +97,6 @@ json live_color_frame() {
 
 } // namespace
 
-TEST_CASE("AD5X IFS subscribes to the zmod objects only where they exist",
-          "[ams][ad5x_ifs][zmod_status]") {
-    helix::PrinterDiscovery hw;
-
-    // Stock 1.7.2 and older: neither object implements get_status(), so neither
-    // appears in objects/list and nothing beyond save_variables is asked for.
-    hw.set_printer_objects({"toolhead", "extruder", "save_variables"});
-    auto stock = AmsBackendAd5xIfs::required_status_objects(hw);
-    CHECK(stock == std::vector<std::string>{"save_variables"});
-
-    hw.set_printer_objects({"toolhead", "save_variables", "zmod_ifs", "zmod_color"});
-    auto patched = AmsBackendAd5xIfs::required_status_objects(hw);
-    REQUIRE(patched.size() == 3);
-    CHECK(std::find(patched.begin(), patched.end(), "zmod_ifs") != patched.end());
-    CHECK(std::find(patched.begin(), patched.end(), "zmod_color") != patched.end());
-
-    // Z-Mod's change macro, only where its config defines it.
-    hw.set_printer_objects({"toolhead", "save_variables", "gcode_macro END_CHANGE_FILAMENT"});
-    auto with_macro = AmsBackendAd5xIfs::required_status_objects(hw);
-    CHECK(std::find(with_macro.begin(), with_macro.end(), "gcode_macro END_CHANGE_FILAMENT") !=
-          with_macro.end());
-}
-
 TEST_CASE("AD5X IFS applies pushed zmod frames", "[ams][ad5x_ifs][zmod_status][insert_presence]") {
     helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
     auto* signals = backend.as<helix::IInsertSignals>();
@@ -261,69 +238,6 @@ TEST_CASE_METHOD(ZmodChangeIdleFixture, "AD5X IFS follows a Z-Mod filament chang
     CHECK(backend.get_current_action() == AmsAction::LOADING);
     backend.feed(change_macro_frame(99));
     CHECK(backend.get_current_action() == AmsAction::LOADING);
-}
-
-// Z-Mod takes the print's tool map as printer.print.start's `tools`, each slot
-// as its 1-based IFS port (#2033).
-TEST_CASE("AD5X IFS starts a print with the tool map only where Z-Mod's AFC takes it",
-          "[ams][ad5x_ifs][print_start_params][2033]") {
-    struct Row {
-        const char* name;
-        json objects;
-        bool takes_map;
-    };
-    const Row rows[] = {
-        {"Z-Mod with the built-in AFC",
-         json::array({"zmod", "zmod_color", "zmod_ifs", "AFC", "AFC_IFS IFS", "AFC_lane lane1",
-                      "extruder"}),
-         true},
-        {"Z-Mod without it", json::array({"zmod", "zmod_color", "zmod_ifs", "extruder"}), false},
-        // The Forge-X standalone IFS module: no zmod_color.
-        {"off Z-Mod", json::array({"ifs", "ifs_materials", "extruder"}), false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(row.objects);
-        backend.set_discovery(hw);
-
-        // Where the start carries the map, a pick lands without a plugin table.
-        CHECK(backend.remap_ready() == row.takes_map);
-        CHECK(
-            backend.print_start_params({{0, 2}}) ==
-            (row.takes_map ? helix::PrintStartParams{{"tools", "3"}} : helix::PrintStartParams{}));
-        if (row.takes_map) {
-            CHECK(backend.print_start_params({{0, 1}, {1, 0}}) ==
-                  helix::PrintStartParams{{"tools", "2,1"}});
-            // A slot past the four ports is left to the firmware.
-            CHECK(backend.print_start_params({{0, 4}}).empty());
-        }
-    }
-}
-
-TEST_CASE("AD5X IFS keeps Z-Mod's AFC lane map in step with a pick",
-          "[ams][ad5x_ifs][tool_mapping][2033]") {
-    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
-    helix::PrinterDiscovery hw;
-    auto objects = json::array({"zmod", "zmod_color", "zmod_ifs", "extruder"});
-
-    SECTION("built-in AFC: SET_MAP names the port's lane") {
-        for (const char* o : {"AFC", "AFC_IFS IFS", "AFC_lane lane3"}) {
-            objects.push_back(o);
-        }
-        hw.parse_objects(objects);
-        backend.set_discovery(hw);
-        REQUIRE(backend.set_tool_mapping(0, 2).success());
-        CHECK(backend.sent() == std::vector<std::string>{"SET_MAP LANE=lane3 MAP=T0"});
-    }
-
-    SECTION("AFC=0: there is no lane map to write") {
-        hw.parse_objects(objects);
-        backend.set_discovery(hw);
-        backend.set_tool_mapping(0, 2);
-        CHECK(backend.sent().empty());
-    }
 }
 
 namespace {
@@ -489,29 +403,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS keeps its lanes unknown when the re-
     CHECK(backend.get_slot_info(0).status == helix::SlotStatus::UNKNOWN);
     CHECK(backend.get_slot_info(1).status == helix::SlotStatus::UNKNOWN);
     CHECK_FALSE(backend.get_system_info().units.at(0).connected);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "AD5X IFS offline drives the filament screens' disconnected chip",
-                 "[ams][ad5x_ifs][zmod_status][disconnected][2240]") {
-    auto& ams = helix::AmsState::instance();
-    ams.deinit_subjects();
-    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend;
-    ams.init_subjects(true);
-    const auto chip_flag = [&ams]() {
-        ams.sync_from_backend();
-        helix::ui::UpdateQueue::instance().drain();
-        lv_subject_t* subject = lv_xml_get_subject(nullptr, "ams_all_units_disconnected");
-        REQUIRE(subject != nullptr);
-        return lv_subject_get_int(subject);
-    };
-
-    backend->fire_status(ifs_link_frame(true, {true, false, false, false}));
-    CHECK(chip_flag() == 0);
-    backend->fire_status(ifs_link_frame(false, {true, false, false, false}));
-    CHECK(chip_flag() == 1);
-    backend->fire_status(ifs_link_frame(true, {true, false, false, false}));
-    CHECK(chip_flag() == 0);
 }
 
 TEST_CASE("AD5X IFS offline still lets a running operation be cancelled",

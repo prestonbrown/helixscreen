@@ -64,6 +64,12 @@ EOF
     _create_config "CW-M4"
     echo "# CCW-M4 is the right value for these screws" >> "$cfg"
     platform="ad5m" AD5M_FIRMWARE="klipper_mod"
+    echo "original backup" > "$cfg.pre-helix"
+    run fix_ad5m_klipper_config
+    [ "$(cat "$cfg.pre-helix")" = "original backup" ]
+    rm "$cfg.pre-helix"
+    _create_config "CW-M4"
+    echo "# CCW-M4 is the right value for these screws" >> "$cfg"
 
     run fix_ad5m_klipper_config
     [ "$status" -eq 0 ]
@@ -72,17 +78,6 @@ EOF
 
     [ "$(grep '^screw_thread' "$cfg")" = "screw_thread: CCW-M4" ]
     grep -q 'screw_thread: CW-M4' "$cfg.pre-helix"
-}
-
-@test "does not overwrite existing backup" {
-    _create_config "CW-M4"
-    echo "original backup" > "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    # Backup should still be the original, not overwritten
-    grep -q 'original backup' "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix"
 }
 
 @test "a config that needs no fix is left byte-identical, with no backup" {
@@ -101,8 +96,6 @@ screws_tilt_adjust CW-M5
 some_other_section CW-M4
 EOF
 }
-
-# Edge cases
 
 @test "handles config in printer.cfg (not printer.base.cfg)" {
     # No printer.base.cfg, section is in printer.cfg

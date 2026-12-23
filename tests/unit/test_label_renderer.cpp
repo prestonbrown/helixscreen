@@ -1,6 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ipp_protocol.h"
+#include "label_bitmap.h"
+#include "label_printer_utils.h"
 #include "label_renderer.h"
 #include "spoolman_types.h"
 
@@ -334,4 +337,255 @@ TEST_CASE("LabelRenderer MINIMAL prints the spool number beside or below the QR"
         CHECK(number.cells == 3);
         CHECK(number.scale >= row.min_scale);
     }
+}
+
+using helix::LabelBitmap;
+
+TEST_CASE("LabelBitmap stores a pixel in the right bit and ignores writes outside", "[label]") {
+    struct Width {
+        int pixels, bytes;
+    };
+    for (const Width w :
+         {Width{1, 1}, Width{8, 1}, Width{9, 2}, Width{16, 2}, Width{17, 3}, Width{306, 39}}) {
+        CAPTURE(w.pixels);
+        CHECK(LabelBitmap::create(w.pixels, 1).row_byte_width() == w.bytes);
+    }
+
+    auto bmp = LabelBitmap::create(32, 16);
+    REQUIRE(bmp.width() == 32);
+    REQUIRE(bmp.height() == 16);
+    REQUIRE_FALSE(bmp.empty());
+    const auto black_pixels = [&bmp] {
+        int n = 0;
+        for (int y = 0; y < bmp.height(); ++y)
+            for (int x = 0; x < bmp.width(); ++x)
+                n += bmp.get_pixel(x, y) ? 1 : 0;
+        return n;
+    };
+    CHECK(black_pixels() == 0);
+
+    // Packing is MSB-first: pixel 0 is bit 7 of byte 0, pixel 8 bit 7 of byte 1.
+    bmp.set_pixel(0, 0, true);
+    CHECK(bmp.row_data(0)[0] == 0x80);
+    bmp.set_pixel(7, 0, true);
+    CHECK(bmp.row_data(0)[0] == 0x81);
+    bmp.set_pixel(8, 0, true);
+    CHECK(bmp.row_data(0)[1] == 0x80);
+    bmp.set_pixel(31, 15, true);
+    CHECK(bmp.get_pixel(31, 15));
+    CHECK(black_pixels() == 4);
+    bmp.set_pixel(31, 15, false);
+    CHECK_FALSE(bmp.get_pixel(31, 15));
+
+    const std::pair<int, int> outside[] = {{-1, 0}, {0, -1}, {32, 0}, {0, 16}};
+    for (const auto& p : outside) {
+        CAPTURE(p.first, p.second);
+        bmp.set_pixel(p.first, p.second, true);
+        CHECK_FALSE(bmp.get_pixel(p.first, p.second));
+    }
+    CHECK(black_pixels() == 3);
+
+    bmp.fill(true);
+    CHECK(black_pixels() == 32 * 16);
+    bmp.fill(false);
+    CHECK(black_pixels() == 0);
+}
+
+static helix::DiscoveredPrinter make_printer(const std::string& name,
+                                             const std::string& hostname = "printer.local") {
+    return {name, hostname, "192.168.1.100", 9100, ""};
+}
+
+TEST_CASE("label_printer_score ranks a printer by its name and hostname", "[label]") {
+    struct Row {
+        const char* name;
+        const char* hostname;
+        int score;
+    };
+    const Row rows[] = {
+        {"Brother QL-820NWB", "printer.local", 100},
+        {"QL-800", "printer.local", 100},
+        {"brother ql-820nwb", "printer.local", 100},
+        {"BROTHER QL-820NWB", "printer.local", 100},
+        {"Brother TD-4550DNWB", "printer.local", 100},
+        {"DYMO LabelWriter 450", "printer.local", 90},
+        {"Zebra ZD421", "printer.local", 80},
+        {"Some Label Maker", "printer.local", 70},
+        {"Unknown Printer", "BRW123456.local", 50},
+        {"Random Device", "printer.local", 10},
+        {"HP LaserJet Pro", "printer.local", 0},
+        {"Canon PIXMA G7020", "printer.local", 0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.name, row.hostname);
+        CHECK(helix::label_printer_score(make_printer(row.name, row.hostname)) == row.score);
+    }
+}
+
+TEST_CASE("pick_discovered_printer only replaces an automatic pick", "[label]") {
+    const std::vector<helix::RankedNetworkPrinter> ranked = {
+        {"192.168.1.205", "raw"}, // a label printer ranks first
+        {"192.168.1.239", "ipp"},
+        {"192.168.1.88", "ipp"},
+    };
+    struct Row {
+        const char* name;
+        const char* saved;
+        const char* protocol;
+        bool automatic;
+        bool empty_list;
+        int select, show;
+    };
+    const Row rows[] = {
+        // IPP answered first and its printer was saved; the label printer ranks above it now.
+        {"automatic pick beaten", "192.168.1.239", "ipp", true, false, 0, 0},
+        {"nothing saved", "", "raw", true, false, 0, 0},
+        {"automatic pick already best", "192.168.1.205", "raw", true, false, -1, 0},
+        {"the user's choice stays", "192.168.1.88", "ipp", false, false, -1, 2},
+        {"same address, other protocol", "192.168.1.205", "ipp", false, false, -1, -1},
+        {"empty list", "", "raw", true, true, -1, -1},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto pick = helix::pick_discovered_printer(
+            row.empty_list ? std::vector<helix::RankedNetworkPrinter>{} : ranked, row.saved,
+            row.protocol, row.automatic);
+        CHECK(pick.select == row.select);
+        CHECK(pick.show == row.show);
+    }
+}
+
+using namespace helix::ipp;
+
+namespace {
+
+/// Appends one attribute as the wire carries it; an empty name is another value of the last one.
+void append_attr(std::vector<uint8_t>& out, uint8_t tag, const std::string& name,
+                 const std::string& value) {
+    out.push_back(tag);
+    for (const std::string* part : {&name, &value}) {
+        out.push_back(static_cast<uint8_t>(part->size() >> 8));
+        out.push_back(static_cast<uint8_t>(part->size() & 0xFF));
+        out.insert(out.end(), part->begin(), part->end());
+    }
+}
+
+std::vector<uint8_t> response_header(StatusCode status, uint8_t request_id) {
+    const auto code = static_cast<uint16_t>(status);
+    return {0x02,
+            0x00,
+            static_cast<uint8_t>(code >> 8),
+            static_cast<uint8_t>(code & 0xFF),
+            0x00,
+            0x00,
+            0x00,
+            request_id};
+}
+
+} // namespace
+
+// The request and response share one binary layout, so parse_response() reads a request back:
+// its status field is the operation code.
+TEST_CASE("IppRequest encodes a Print-Job the parser reads back", "[label][ipp]") {
+    IppRequest req = build_print_job("ipp://printer.local/ipp/print", "my-label",
+                                     "image/pwg-raster", "na_letter_8.5x11in");
+    req.add_boolean("yes", true);
+    req.add_boolean("no", false);
+    req.begin_job_attributes();
+    req.add_integer("copies", 0x01020304);
+    const std::vector<uint8_t> head = req.encode();
+    const IppResponse read = parse_response(head);
+
+    CHECK(read.version_major == 2);
+    CHECK(read.version_minor == 0);
+    CHECK(static_cast<uint16_t>(read.status) == static_cast<uint16_t>(Operation::PRINT_JOB));
+    CHECK(read.request_id == 1);
+    CHECK(head.back() == static_cast<uint8_t>(ValueTag::END_OF_ATTRIBUTES));
+    // A printer refuses a request whose first group is not opened
+    CHECK(head[8] == static_cast<uint8_t>(ValueTag::OPERATION_ATTRIBUTES));
+
+    // RFC 8011: charset and language come first.
+    REQUIRE(read.operation_attributes.size() >= 2);
+    CHECK(read.operation_attributes[0].name == "attributes-charset");
+    CHECK(read.operation_attributes[1].name == "attributes-natural-language");
+
+    struct Row {
+        const char* name;
+        ValueTag tag;
+        const char* text;
+    };
+    const Row rows[] = {
+        {"attributes-charset", ValueTag::CHARSET, "utf-8"},
+        {"attributes-natural-language", ValueTag::NATURAL_LANGUAGE, "en"},
+        {"printer-uri", ValueTag::URI, "ipp://printer.local/ipp/print"},
+        {"job-name", ValueTag::NAME_WITHOUT_LANGUAGE, "my-label"},
+        {"document-format", ValueTag::MIME_MEDIA_TYPE, "image/pwg-raster"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const IppValue* value = read.find_attribute(row.name);
+        REQUIRE(value != nullptr);
+        CHECK(value->tag == row.tag);
+        CHECK(value->as_string() == row.text);
+    }
+    CHECK(std::string(head.begin(), head.end()).find("na_letter_8.5x11in") != std::string::npos);
+    REQUIRE(read.find_attribute("yes") != nullptr);
+    CHECK(read.find_attribute("yes")->tag == ValueTag::BOOLEAN);
+    CHECK(read.find_attribute("yes")->as_boolean());
+    REQUIRE(read.find_attribute("no") != nullptr);
+    CHECK_FALSE(read.find_attribute("no")->as_boolean());
+    // media opens the job group, so everything added after it lands there.
+    REQUIRE(read.job_attributes.size() == 4);
+    CHECK(read.job_attributes[0].name == "media");
+    CHECK(read.job_attributes[3].name == "copies");
+    CHECK(read.job_attributes[3].tag == ValueTag::INTEGER);
+    CHECK(read.job_attributes[3].as_integer() == 0x01020304);
+
+    // The document follows the end tag.
+    std::vector<uint8_t> expected = head;
+    const std::vector<uint8_t> document = {0xDE, 0xAD, 0xBE, 0xEF};
+    expected.insert(expected.end(), document.begin(), document.end());
+    CHECK(req.encode_with_data(document) == expected);
+
+    const IppResponse query =
+        parse_response(build_get_printer_attributes("ipp://printer.local/ipp/print",
+                                                    {"printer-state", "printer-state-reasons"})
+                           .encode());
+    CHECK(static_cast<uint16_t>(query.status) == 0x000B);
+    const auto wanted = query.find_all("requested-attributes");
+    REQUIRE(wanted.size() == 2);
+    CHECK(wanted[0]->as_string() == "printer-state");
+    CHECK(wanted[1]->as_string() == "printer-state-reasons");
+    CHECK(parse_response(IppRequest(Operation::PRINT_JOB, 42).encode()).request_id == 42);
+}
+
+TEST_CASE("IppResponse parses grouped and multi-valued attributes", "[label][ipp]") {
+    std::vector<uint8_t> raw = response_header(StatusCode::OK, 1);
+    raw.push_back(0x01);
+    append_attr(raw, 0x47, "attributes-charset", "utf-8");
+    raw.push_back(0x04);
+    append_attr(raw, 0x21, "printer-state", std::string("\0\0\0\3", 4));
+    append_attr(raw, 0x44, "document-format-supported", "application/pdf");
+    append_attr(raw, 0x44, "", "image/pwg-raster");
+    raw.push_back(0x03);
+
+    const IppResponse resp = parse_response(raw);
+    CHECK(resp.is_success());
+    CHECK(resp.request_id == 1);
+    REQUIRE(resp.find_attribute("attributes-charset") != nullptr);
+    CHECK(resp.find_attribute("attributes-charset")->as_string() == "utf-8");
+    REQUIRE(resp.find_attribute("printer-state") != nullptr);
+    CHECK(resp.find_attribute("printer-state")->as_integer() == 3);
+    CHECK(resp.find_attribute("nonexistent") == nullptr);
+    const auto all = resp.find_all("document-format-supported");
+    REQUIRE(all.size() == 2);
+    CHECK(all[0]->as_string() == "application/pdf");
+    CHECK(all[1]->as_string() == "image/pwg-raster");
+
+    std::vector<uint8_t> refused = response_header(StatusCode::CLIENT_NOT_FOUND, 7);
+    refused.push_back(0x03);
+    const IppResponse error = parse_response(refused);
+    CHECK(error.status == StatusCode::CLIENT_NOT_FOUND);
+    CHECK(error.request_id == 7);
+    CHECK_FALSE(error.is_success());
 }

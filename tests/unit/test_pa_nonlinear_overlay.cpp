@@ -12,7 +12,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
-#include "../test_helpers/scoped_geometry.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "config.h"
@@ -169,31 +168,6 @@ struct NonlinearFixture : LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(NonlinearFixture,
-                 "nonlinear tuner: a pass readies the machine, switches the model and starts the "
-                 "firmware tower",
-                 "[pa_nonlinear][pa_tuner]") {
-    overlay.start_for_test(params(), pa::ExtruderKind::DirectDrive);
-    REQUIRE(overlay.stage() == PaNonlinearOverlay::READY);
-    const size_t before = client.gcode_script_history().size();
-    overlay.print_pass_for_test();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(overlay.stage() == PaNonlinearOverlay::PREPARING);
-
-    const std::string sent = sent_since(before);
-    INFO(sent);
-    const auto at = [&sent](const char* needle) { return sent.find(needle); };
-    // Heated to exactly the target the tower checks, then the model, then the
-    // sweep, and the tower last: PRINT_PA_TOWER returns as soon as it starts.
-    REQUIRE(at("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=215") != std::string::npos);
-    REQUIRE(at("MODEL=tanh") != std::string::npos);
-    REQUIRE(at("PARAMETER=OFFSET") != std::string::npos);
-    REQUIRE(at("PRINT_PA_TOWER NOZZLE=0.40 TARGET_TEMP=215") != std::string::npos);
-    CHECK(at("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=215") < at("MODEL=tanh"));
-    CHECK(at("MODEL=tanh") < at("PARAMETER=OFFSET"));
-    CHECK(at("PARAMETER=OFFSET") < at("PRINT_PA_TOWER"));
-}
 
 TEST_CASE_METHOD(NonlinearFixture,
                  "nonlinear tuner: the tower's own print drives the stages and the judgement "
@@ -356,18 +330,6 @@ TEST_CASE_METHOD(NonlinearFixture,
     CHECK_FALSE(overlay.session_active());
 }
 
-TEST_CASE("nonlinear tuner: without the firmware tower a pass does not start",
-          "[pa_nonlinear][pa_tuner]") {
-    NonlinearFixture fx(false);
-    fx.overlay.start_for_test(fx.params(), pa::ExtruderKind::DirectDrive);
-    const size_t before = fx.client.gcode_script_history().size();
-    fx.overlay.print_pass_for_test();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(fx.overlay.stage() == PaNonlinearOverlay::READY);
-    CHECK(fx.client.gcode_script_history().size() == before);
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "pa_nl_has_tower")) == 0);
-}
-
 TEST_CASE_METHOD(NonlinearFixture,
                  "nonlinear tuner: a pass waits for its tower until the start has clearly failed",
                  "[pa_nonlinear][pa_tuner]") {
@@ -409,30 +371,6 @@ TEST_CASE_METHOD(NonlinearFixture,
         helix::ui::UpdateQueue::instance().drain();
         CHECK(overlay.stage() == PaNonlinearOverlay::READY);
     }
-}
-
-TEST_CASE_METHOD(NonlinearFixture,
-                 "nonlinear tuner: the reset before the next tower starts is not its end",
-                 "[pa_nonlinear][pa_tuner]") {
-    // The previous pass's tower is still the printer's last job.
-    tower("complete");
-    overlay.start_for_test(params(), pa::ExtruderKind::DirectDrive);
-    overlay.print_pass_for_test();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(overlay.stage() == PaNonlinearOverlay::PREPARING);
-    const size_t before = client.gcode_script_history().size();
-    // Loading the tower resets print_stats to standby before it prints.
-    tower("standby");
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(overlay.stage() == PaNonlinearOverlay::PREPARING);
-    CHECK(sent_since(before).find("M84") == std::string::npos);
-    tower("printing");
-    CHECK(overlay.stage() == PaNonlinearOverlay::PRINTING);
-    status({{"gcode_move", {{"gcode_position", {100.0, 100.0, 1.0, 0.0}}}}});
-    // A standby once it has printed (a restart mid-tower) still ends the pass.
-    tower("standby");
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(overlay.stage() == PaNonlinearOverlay::JUDGE);
 }
 
 TEST_CASE_METHOD(NonlinearFixture,
@@ -632,43 +570,6 @@ TEST_CASE_METHOD(NonlinearFixture,
         overlay.start_for_test(petg, pa::ExtruderKind::DirectDrive);
         CHECK(helix::ui::modal_get_top() == nullptr);
     }
-}
-
-TEST_CASE_METHOD(NonlinearFixture,
-                 "nonlinear tuner: another material on the same extruder keeps the model from "
-                 "before any tuning as the one to put back",
-                 "[pa_nonlinear][pa_tuner][pa_nl_session][2174]") {
-    overlay.start_for_test(params(), pa::ExtruderKind::DirectDrive);
-    print_tower();
-    overlay.adjust_height_for_test(50);
-    overlay.judge_for_test(1);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(session_saved());
-    // The extruder now runs PLA's procedure values.
-    status({{"extruder",
-             {{"pressure_advance_model", "tanh"},
-              {"linear_advance", 0.0},
-              {"nonlinear_offset", 0.3},
-              {"linearization_velocity", 1.0}}}});
-
-    auto petg = params();
-    petg.material = "PETG";
-    SECTION("in memory") {
-        // The procedure on screen alone knows the model from before it.
-        clear_saved_session();
-        overlay.start_for_test(petg, pa::ExtruderKind::DirectDrive);
-    }
-    SECTION("after a restart of the screen") {
-        overlay.forget_for_test();
-        overlay.start_for_test(petg, pa::ExtruderKind::DirectDrive);
-        // PLA's passes are not offered to PETG.
-        CHECK(helix::ui::modal_get_top() == nullptr);
-    }
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(overlay.procedure_for_test()->pass_number() == 1);
-    overlay.discard_for_test();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(client.last_send_script().find("MODEL=linear ADVANCE=0.040000") != std::string::npos);
 }
 
 TEST_CASE_METHOD(NonlinearFixture,
@@ -972,84 +873,6 @@ TEST_CASE_METHOD(NonlinearFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(overlay.procedure_for_test()->pass_number() == 3);
     CHECK(overlay.procedure_for_test()->values().linear_advance == Catch::Approx(0.02725f));
-}
-
-namespace {
-bool hidden(lv_obj_t* root, const char* name) {
-    lv_obj_t* w = lv_obj_find_by_name(root, name);
-    REQUIRE(w != nullptr);
-    return lv_obj_has_flag(w, LV_OBJ_FLAG_HIDDEN);
-}
-bool disabled(lv_obj_t* root, const char* name) {
-    lv_obj_t* w = lv_obj_find_by_name(root, name);
-    REQUIRE(w != nullptr);
-    return lv_obj_has_state(w, LV_STATE_DISABLED);
-}
-void set_int(const char* subject, int v) {
-    lv_subject_set_int(lv_xml_get_subject(nullptr, subject), v);
-}
-} // namespace
-
-TEST_CASE_METHOD(NonlinearFixture,
-                 "linear tuner: the start and Save to Config follow what the tuner allows",
-                 "[pa_tune][pa_tuner][pa_tune_bindings]") {
-    helix::ui::PaTuningOverlay linear;
-    linear.init_subjects();
-    lv_obj_t* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "pa_tuning_overlay", nullptr));
-    REQUIRE(root != nullptr);
-
-    // A reachable printer that nothing else holds: only the tuner's own rule decides.
-    for (const char* gate : {"machine_motion_blocked", "nav_buttons_enabled"}) {
-        REQUIRE(lv_xml_get_subject(nullptr, gate) != nullptr);
-    }
-    set_int("nav_buttons_enabled", 1);
-    // Motion is blocked by another job or an open E-stop. Linear K on an extruder that runs a
-    // nonlinear model is blocked too: the start would refuse.
-    struct Row {
-        int can_start, motion_blocked, lin_blocked;
-        bool disabled;
-    };
-    for (const Row row : {Row{0, 0, 0, true}, Row{1, 0, 0, false}, Row{1, 1, 0, true},
-                          Row{1, 0, 1, true}, Row{1, 0, 0, false}}) {
-        CAPTURE(row.can_start, row.motion_blocked, row.lin_blocked);
-        set_int("pa_tune_can_start", row.can_start);
-        set_int("machine_motion_blocked", row.motion_blocked);
-        set_int("pa_tune_lin_blocked", row.lin_blocked);
-        CHECK(disabled(root, "pa_btn_start") == row.disabled);
-    }
-
-    set_int("pa_tune_can_save_config", 0);
-    CHECK(disabled(root, "pa_btn_save_config"));
-    set_int("pa_tune_can_save_config", 1);
-    CHECK_FALSE(disabled(root, "pa_btn_save_config"));
-
-    // A tag reader that sets PA never reads the lane's or the filament's K, so the save gives
-    // way to a line that says so.
-    set_int("pa_tune_can_save_spool", 1);
-    CHECK_FALSE(hidden(root, "pa_btn_save_spool"));
-    CHECK(hidden(root, "pa_owner_note"));
-    set_int("spool_tags_owns_pa", 1);
-    CHECK(hidden(root, "pa_btn_save_spool"));
-    // Save to Config reports on the status line, so a report shows at every screen size.
-    const int breakpoint = lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_breakpoint"));
-    for (int size : {0, 1, 3}) {
-        CAPTURE(size);
-        set_int("ui_breakpoint", size);
-        set_int("pa_tune_save_reported", 0);
-        CHECK(hidden(root, "pa_spoolman_text") == (size == 0));
-        CHECK(hidden(root, "pa_owner_note") == (size == 0));
-        CHECK_FALSE(hidden(root, "pa_result_note"));
-        set_int("pa_tune_save_reported", 1);
-        CHECK_FALSE(hidden(root, "pa_spoolman_text"));
-        // The card holds the report or the advice, not both.
-        CHECK(hidden(root, "pa_owner_note"));
-        CHECK(hidden(root, "pa_result_note"));
-    }
-    set_int("ui_breakpoint", breakpoint);
-    set_int("spool_tags_owns_pa", 0);
-    lv_obj_delete(root);
-    linear.deinit_subjects();
 }
 
 namespace {

@@ -6,11 +6,9 @@
 #include "board_identity.h"
 #include "helix_test_fixture.h"
 #include "install_root_cwd.h"
-#include "platform_info.h"
 #include "platform_table.h"
 #include "test_helpers/flashforge_layout_fixture.h"
 #include "test_helpers/install_tree_fixture.h"
-#include "test_helpers/scoped_board.h"
 #include "test_helpers/unique_temp_dir.h"
 
 #include <filesystem>
@@ -28,18 +26,6 @@ using helix::board::info;
 using helix::board::resolve;
 using helix::board::resolve_with_evidence;
 using helix::test::make_flashforge_layout;
-
-TEST_CASE("no board defaults to external updates without its firmware's package running",
-          "[board][update]") {
-    // The test binary is nobody's firmware package, so even the U1 row self-updates.
-    helix::set_external_updates_default_override(-1);
-    for (int i = 0; i < helix::board::kBoardCount; ++i) {
-        const auto b = static_cast<Board>(i);
-        helix::test::ScopedBoard scoped(b);
-        INFO("board: " << info(b).key);
-        CHECK_FALSE(helix::platform_defaults_to_external_updates());
-    }
-}
 
 namespace {
 
@@ -69,48 +55,6 @@ std::string make_cosmos_root(const fs::path& root, fs::perms mode) {
 }
 
 } // namespace
-
-TEST_CASE("board::resolve names an armv7 board only from its own firmware's evidence", "[board]") {
-    TempDirGuard tmp;
-    const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
-    CHECK(resolve("armv7", make_cosmos_root(tmp.path / "cosmos", exec)) == Board::Cc1);
-    // Either other Centauri Carbon marker alone, with no update tool at all.
-    const fs::path conf = tmp.path / "cosmos-conf";
-    fs::create_directories(conf / "etc/klipper/config");
-    std::ofstream(conf / "etc/klipper/config/cosmos.conf") << "[ui]\n";
-    CHECK(resolve("armv7", conf.string()) == Board::Cc1);
-    const fs::path partition = tmp.path / "user-resource";
-    fs::create_directories(partition / "user-resource");
-    CHECK(resolve("armv7", partition.string()) == Board::Cc1);
-    // The partition is the weakest marker: beside an AD5M firmware's tree it loses.
-    for (const char* layout : {"zmod-marker", "zmod-prog"}) {
-        INFO("layout: " << layout);
-        const fs::path both = make_flashforge_layout(tmp.path / "both", layout);
-        fs::create_directories(both / "user-resource");
-        CHECK(resolve("armv7", both.string()) == Board::Ad5m);
-    }
-
-    // Every AD5M firmware: stock FlashForge, ZMOD, both Forge-X descriptors and its overlay
-    // root, and Klipper Mod before and after v00.06.
-    for (const char* layout : {"zmod-prog", "zmod-marker", "forgex-common", "forgex-common-host"}) {
-        INFO("layout: " << layout);
-        CHECK(resolve("armv7", make_flashforge_layout(tmp.path / "ff", layout).string()) ==
-              Board::Ad5m);
-    }
-    for (const char* dir :
-         {"opt/config/mod/.root", "root/printer_software", "mnt/data/.klipper_mod"}) {
-        INFO("dir: " << dir);
-        const fs::path host = tmp.path / "mods" / fs::path(dir).filename().string();
-        fs::create_directories(host / dir);
-        CHECK(resolve("armv7", host.string()) == Board::Ad5m);
-    }
-
-    // Neither board's evidence, or a COSMOS tool that cannot run: Generic, so neither
-    // board's PWM, panel or update package is applied to the other.
-    CHECK(resolve("armv7", (tmp.path / "empty").string()) == Board::Generic);
-    CHECK(resolve("armv7", make_cosmos_root(tmp.path / "noexec", fs::perms::owner_read)) ==
-          Board::Generic);
-}
 
 /// A host whose device tree lists @p compatible, NUL-separated as the kernel writes it.
 void write_dt_compatible(const fs::path& root, const std::vector<std::string>& compatible) {
@@ -219,23 +163,6 @@ TEST_CASE("installed_package_asset reads the install's release_info.json asset_n
     CHECK(helix::board::installed_package_asset(junk.string()).empty());
     CHECK(helix::board::installed_package_asset((tmp.path / "none").string()).empty());
     CHECK(helix::board::installed_package_asset("").empty());
-}
-
-TEST_CASE("board::resolve never probes for a compile-time board", "[board]") {
-    TempDirGuard tmp;
-    const std::string c5 =
-        make_flashforge_layout(tmp.path / "c5", "zmod-prog", "Creator5").string();
-    const std::string ad5x = make_flashforge_layout(tmp.path / "x", "zmod-prog", "AD5X").string();
-    const std::string plain = make_flashforge_layout(tmp.path, "plain").string();
-
-    CHECK(resolve("k2", c5) == Board::K2);
-    CHECK(resolve("pi", ad5x) == Board::Generic);
-    CHECK(resolve("ad5m", plain) == Board::Ad5m);
-    CHECK(resolve("esp32", ad5x) == Board::Generic);
-    CHECK(resolve("k1", ad5x) == Board::K1);
-    CHECK(resolve("cc1", ad5x) == Board::Cc1);
-    CHECK(resolve("snapmaker-u1", ad5x) == Board::SnapmakerU1);
-    CHECK(resolve("ad5x", plain) == Board::Ad5x);
 }
 
 TEST_CASE("each board row's hardware facts and release names", "[board]") {
@@ -380,11 +307,4 @@ TEST_CASE("chdir_to_install_root leaves a deleted working directory for the inst
 
     CHECK(entered == install.string());
     CHECK(fs::equivalent(now, install));
-}
-
-TEST_CASE("chdir_to_install_root changes nothing when no install tree is found",
-          "[board][install_root]") {
-    const fs::path before = fs::current_path();
-    CHECK(helix::board::chdir_to_install_root("/nonexistent/bin/helix-screen").empty());
-    CHECK(fs::current_path() == before);
 }

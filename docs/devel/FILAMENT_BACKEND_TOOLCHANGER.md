@@ -47,7 +47,9 @@ dock. The backend then seats the tool `toolhead.extruder` names, answers `heads_
 true and `carriage_can_be_empty()` false, so nothing offers Pick up or Park, and keeps Load
 and Unload open on every head, since the active head says nothing about filament. An
 operation aimed at another head sends its `T<n>` first. IDEX copy and mirror modes still read
-as one active head (prestonbrown/helixscreen#1201).
+as one active head (prestonbrown/helixscreen#1201). A home-built changer with real docks and
+no Klipper tool objects counts as fixed heads too, so T0 reads as active after a boot with
+every tool docked.
 
 ### Key Differences from Filament Systems
 

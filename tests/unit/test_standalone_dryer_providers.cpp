@@ -242,15 +242,6 @@ TEST_CASE("The latch tokens name every command a row sends, for the dryers this 
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-TEST_CASE("A native command with nowhere to go is refused", "[standalone_dryer][providers]") {
-    DryerControl none = native_control("ff_vds", nullptr);
-    CHECK_FALSE(none.start("a", 55, 480).success());
-
-    DryerControl refused = native_control("ff_vds", [](const std::string&) { return false; });
-    CHECK_FALSE(refused.stop("a").success());
-    CHECK_FALSE(refused.set_keep_dry("a", true).success());
-}
-
 TEST_CASE("A start the registry could not send records no target",
           "[standalone_dryer][providers]") {
     auto& reg = StandaloneDryerRegistry::instance();

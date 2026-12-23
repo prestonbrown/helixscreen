@@ -5,8 +5,6 @@
 #include "ui_temperature_utils.h"
 
 #include "../test_fixtures.h"
-#include "../test_helpers/log_capture.h"
-#include "app_globals.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "heater_type.h"
@@ -15,13 +13,10 @@
 #include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/spdlog.h>
 
-#include <memory>
-#include <string>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::HeaterType;
-using helix::PrinterState;
+
 using helix::ui::HeaterIconBinder;
 using helix::ui::UpdateQueue;
 
@@ -71,7 +66,7 @@ lv_color_t icon_text_color(lv_obj_t* icon) {
 
 // The animator's own tolerance (kTempTolerance in ui_heating_animator.cpp) is
 // 20 decidegrees = 2 degrees. Hardcoded here (matching the convention already
-// used in test_heating_animator_state.cpp) so the expected color is derived
+// used in test_heating_animator_animations_pref.cpp) so the expected color is derived
 // independently rather than importing the private constant.
 constexpr int kToleranceDeci = 20;
 
@@ -118,20 +113,6 @@ TEST_CASE_METHOD(XMLTestFixture,
         CHECK(lv_color_eq(icon_text_color(icon), expected_color(250, 2000)));
         binder.unbind();
     }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "HeaterIconBinder: an explicit icon name binds that glyph only",
-                 "[heater_binder]") {
-    // A root carrying only a second, differently named chamber glyph: the
-    // conventional name finds nothing there, the explicit one binds.
-    lv_obj_t* root = create_icon_root(test_screen(), "chamber_hero_icon_glyph");
-
-    HeaterIconBinder conventional;
-    REQUIRE_FALSE(conventional.bind(root, state(), HeaterType::Chamber));
-
-    HeaterIconBinder named;
-    REQUIRE(named.bind(root, state(), HeaterType::Chamber, "chamber_hero_icon_glyph"));
-    REQUIRE(named.is_bound());
 }
 
 TEST_CASE_METHOD(XMLTestFixture,

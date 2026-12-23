@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_printer_images.py: every image
 # printer_database.json names (an entry's own and each image_variants one) is
 # on disk, since a missing one silently renders generic-corexy. KNOWN_MISSING
-# is a ratchet: a listed image stays quiet until its art lands, and then the
-# gate fails until the entry leaves the list.
-#
-# The gate reads the database and images relative to its own location, so each
-# test runs a copy inside a scratch tree.
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1

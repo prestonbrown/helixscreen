@@ -1,23 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_tips.cpp
- * @brief tips picks its text font from physical width, not colspan, and gives
- *        its title the height of the tile.
- *
- * `compact` is the widget's only branch (`on_size_changed` predicate at
- * tips_widget.cpp:165), so no isolation is needed beyond the two cases below
- * — each contradicts colspan against width_px so a span-reading
- * implementation fails instead of passing by coincidence. The predicate
- * restyles two objects: the named tip label (`status_text_label`, cached as
- * `tip_label_`) and the unnamed "Tip:" prefix label (first child of
- * `tip_container`). The help_circle icon (last child) uses
- * `theme_manager_get_font("icon_font_md")` unconditionally — not
- * size-dependent — so it is left alone per the task brief and not asserted
- * here.
- */
-
 #include "ui_fonts.h"
 #include "ui_modal.h"
 
@@ -35,8 +18,13 @@
 #include "printer_state.h"
 #include "src/ui/panel_widgets/tips_model.h"
 #include "src/ui/panel_widgets/tips_widget.h"
+#include "tips_manager.h"
 
+#include <algorithm>
+#include <fstream>
 #include <string>
+#include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -44,6 +32,7 @@ using namespace helix;
 using namespace helix::widget_size;
 
 namespace {
+
 /// A tips tile beside a mock Moonraker whose database another program on the
 /// printer host writes its featured line to.
 class FeaturedTipFixture : public LVGLUITestFixture {
@@ -92,7 +81,22 @@ int32_t full_text_height(lv_obj_t* label, const char* text) {
                      lv_obj_get_content_width(label), LV_TEXT_FLAG_NONE);
     return size.y;
 }
+
 } // namespace
+
+// tips picks its text font from physical width, not colspan, and gives
+// its title the height of the tile.
+//
+// `compact` is the widget's only branch (`on_size_changed` predicate at
+// tips_widget.cpp:165), so no isolation is needed beyond the two cases below
+// — each contradicts colspan against width_px so a span-reading
+// implementation fails instead of passing by coincidence. The predicate
+// restyles two objects: the named tip label (`status_text_label`, cached as
+// `tip_label_`) and the unnamed "Tip:" prefix label (first child of
+// `tip_container`). The help_circle icon (last child) uses
+// `theme_manager_get_font("icon_font_md")` unconditionally — not
+// size-dependent — so it is left alone per the task brief and not asserted
+// here.
 
 TEST_CASE_METHOD(FeaturedTipFixture,
                  "a featured line drops the Tip label and shrinks until it fits, until the tips "
@@ -233,4 +237,62 @@ TEST_CASE_METHOD(FeaturedTipFixture,
 
     h.widget().attach_tile(h.root(), test_screen());
     h.widget().on_deactivate();
+}
+
+// PID-unique paths keep parallel test shards apart.
+class TipsManagerTestFixture {
+  protected:
+    const std::string test_tips_file =
+        "/tmp/test_printing_tips_" + std::to_string(getpid()) + ".json";
+
+  public:
+    TipsManagerTestFixture() {
+        write(R"({"version": "1.0.0-test", "categories": {
+            "first": {"name": "First", "tips": [
+                {"id": "tip-001", "title": "Test Tip 1", "content": "One"}]},
+            "second": {"name": "Second", "tips": [
+                {"id": "tip-002", "title": "Test Tip 2", "content": "Two"}]}}})");
+    }
+    // The file is removed however a case ends.
+    ~TipsManagerTestFixture() {
+        remove(test_tips_file.c_str());
+    }
+
+  protected:
+    void write(const char* json) {
+        std::ofstream(test_tips_file) << json;
+    }
+};
+
+TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: init() takes a tips database or refuses it",
+                 "[ui][init]") {
+    TipsManager* mgr = TipsManager::get_instance();
+    REQUIRE(mgr->init(test_tips_file));
+    REQUIRE(mgr->get_total_tips() == 2);
+    REQUIRE(mgr->get_version() == "1.0.0-test");
+    auto titles = mgr->get_all_titles();
+    std::sort(titles.begin(), titles.end());
+    CHECK(titles == std::vector<std::string>{"Test Tip 1", "Test Tip 2"});
+
+    // FIXED_TMP_OK: read-only input: the file does not exist
+    CHECK_FALSE(mgr->init("/tmp/nonexistent_tips.json"));
+    write(R"({"invalid": "json", "missing": ["categories"]})");
+    CHECK_FALSE(mgr->init(test_tips_file));
+    write(R"({"version": "1.0.0", "categories": {}})");
+    REQUIRE(mgr->init(test_tips_file));
+    CHECK(mgr->get_total_tips() == 0);
+}
+
+TEST_CASE_METHOD(TipsManagerTestFixture,
+                 "TipsManager: get_random_unique_tip() resets after exhaustion", "[ui][unique]") {
+    TipsManager* mgr = TipsManager::get_instance();
+    REQUIRE(mgr->init(test_tips_file));
+
+    const std::string first = mgr->get_random_unique_tip().id;
+    const std::string second = mgr->get_random_unique_tip().id;
+    REQUIRE_FALSE(first.empty());
+    REQUIRE_FALSE(second.empty());
+    CHECK(first != second);
+    // Every tip shown: the next call starts over.
+    CHECK_FALSE(mgr->get_random_unique_tip().id.empty());
 }

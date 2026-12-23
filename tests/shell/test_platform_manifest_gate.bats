@@ -2,18 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Meta-tests for scripts/check_platform_manifest.py and scripts/platform_manifest.py.
-#
-# The gate exists because platform facts had no home: panel geometry, install prefixes
-# and which size class a package ships were restated in shell, make, C++ and prose, and
-# the copies disagreed. It is ADVISORY, so the one thing these tests must pin hardest is
-# that advisory does not mean inert - it has to report a real regression and it has to
-# exit non-zero under --strict. config-in-payload is the exception: user config inside
-# the payload is deleted by the next update, so that finding fails without --strict. A gate that cannot go red is a gate that reports nothing
-# forever and reads exactly like a passing one.
-#
-# The deriver half matters just as much: an unknown platform must fail loudly rather than
-# fall through to "generate every size class", which is a success-shaped no-op that would
-# ship a working package and hide the typo.
 
 load helpers
 
@@ -26,10 +14,6 @@ setup() {
     mkdir -p "$WORK"
 }
 
-# A tree the gate can inspect, holding only the files it reads. Findings are
-# provoked by editing this copy, never the working tree: these run in a checkout
-# other sessions commit from, so a test that aborts between damage and repair
-# would leave the repo broken.
 make_tree() {
     TREE="$WORK/tree"
     rm -rf "$TREE"
@@ -43,8 +27,6 @@ make_tree() {
     cp src/settings/helix_cache_dir.cpp "$TREE/src/settings/"
     cp include/helix_install_roots.h "$TREE/include/"
 }
-
-# The deriver
 
 @test "deriver: resolution, splash classes and image size follow the effective panel" {
     local row query platform want
@@ -64,8 +46,6 @@ make_tree() {
     [ "$status" -ne 0 ] || fail "expected a non-zero exit, got: $output"
     contains "unknown platform" "$output"
 }
-
-# The gate
 
 @test "gate: reports a package target wired to another platform's splash classes" {
     make_tree
@@ -96,44 +76,26 @@ st.pop(k,None) if v is None else st.__setitem__(k,v); \
 json.dump(d,open(p,"w"),indent=2)' "$TREE/assets/config/platforms.json" "$@"
 }
 
-@test "check_user_config_outside_payload reports a config dir inside the payload root" {
-    make_tree
-    run python3 "$GATE" --quiet --root "$TREE"
-    lacks "[config-in-payload]" "$output"
-
-    set_storage ad5x user_config_dir '"/srv/helixscreen/config"'
-    run python3 "$GATE" --quiet --root "$TREE"
-    contains "[config-in-payload]" "$output"
-    contains "ad5x: user_config_dir /srv/helixscreen/config is inside the payload root" "$output"
-}
-
-@test "check_user_config_outside_payload fails a platform that names no config dir" {
+@test "gate: user config inside the payload, missing, or never resolved on the device is reported" {
     make_tree
     run python3 "$GATE" --quiet --root "$TREE"
     [ "$status" -eq 0 ] || fail "the shipped manifest fails the gate: $output"
-
-    set_storage ad5x user_config_dir null
-    run python3 "$GATE" --quiet --root "$TREE"
-    [ "$status" -ne 0 ] || fail "a config dir left inside the payload passed without --strict"
-    contains "ad5x: no user_config_dir, so user config stays in /srv/helixscreen/config" "$output"
+    lacks "[config-in-payload]" "$output"
+    local pid key value rc want
+    while IFS='|' read -r pid key value rc want; do
+        make_tree
+        set_storage "$pid" "$key" "$value"
+        run python3 "$GATE" --quiet --root "$TREE"
+        [ "$status" -ge "$rc" ] || fail "row: $pid $value: passed without --strict: $output"
+        contains "$want" "$output" || { echo "row: $pid $value: $output"; return 1; }
+    done <<'ROWS'
+ad5x|user_config_dir|"/srv/helixscreen/config"|0|ad5x: user_config_dir /srv/helixscreen/config is inside the payload root
+ad5x|user_config_dir|null|1|ad5x: no user_config_dir, so user config stays in /srv/helixscreen/config
+ad5m|user_config_dir_by_firmware|{"klipper_mod": "/r/c", "zmod": "/srv/helixscreen/config", "forge_x": "/r/c"}|0|ad5m (zmod): user_config_dir /srv/helixscreen/config is inside the payload root
+k1|user_config_dir|"/brand-new-mount/printer_data/config/helixscreen"|0|k1: config/restore-user-config.sh never resolves user_config_dir /brand-new-mount
+k2|root|"/brand-new-mount/helixscreen"|0|HELIX_INSTALL_DIRS does not sweep /brand-new-mount/helixscreen
+ROWS
 }
-
-@test "check_user_config_outside_payload checks each firmware's root" {
-    make_tree
-    set_storage ad5m user_config_dir_by_firmware \
-        '{"klipper_mod": "/root/printer_data/config/helixscreen", "zmod": "/srv/helixscreen/config", "forge_x": "/root/printer_data/config/helixscreen"}'
-    run python3 "$GATE" --quiet --root "$TREE"
-    contains "ad5m (zmod): user_config_dir /srv/helixscreen/config is inside the payload root /srv/helixscreen" "$output"
-}
-
-@test "check_user_config_outside_payload reports a config dir the device never resolves" {
-    make_tree
-    set_storage k1 user_config_dir '"/brand-new-mount/printer_data/config/helixscreen"'
-    run python3 "$GATE" --quiet --root "$TREE"
-    contains "k1: config/restore-user-config.sh never resolves user_config_dir /brand-new-mount" "$output"
-}
-
-# prune-assets: what actually bounds the shipped payload
 
 # A staged release tree with both printer sizes, every splash class, and source
 # PNGs - the shape a release has before pruning.
@@ -218,45 +180,20 @@ make_stage() {
     [ "$status" -ne 0 ] || fail "prune reported success for a root that does not exist"
 }
 
-# Tracker music: a platform fact, asked of the platform
-
-@test "prune: drops tracker music on a platform with no tracker player" {
-    make_stage
-    mkdir -p "$STAGE/assets/sounds"
-    echo x > "$STAGE/assets/sounds/theme.mod"
-    run python3 "$DERIVE" prune-assets k2 "$STAGE"
-    [ "$status" -eq 0 ] || fail "prune failed: $output"
-    contains "dropped assets/sounds" "$output"
-    [ ! -f "$STAGE/assets/sounds/theme.mod" ] || fail "tracker music shipped to a platform that cannot play it"
+@test "prune: tracker music ships only where the player is compiled in" {
+    local platform kept
+    for platform in k2 ad5x; do
+        make_stage
+        mkdir -p "$STAGE/assets/sounds"
+        echo x > "$STAGE/assets/sounds/theme.mod"
+        run python3 "$DERIVE" prune-assets "$platform" "$STAGE"
+        [ "$status" -eq 0 ] || fail "$platform: prune failed: $output"
+        kept=no; [ ! -f "$STAGE/assets/sounds/theme.mod" ] || kept=yes
+        [ "$platform $kept" = "k2 no" ] || [ "$platform $kept" = "ad5x yes" ] || fail "$platform: kept=$kept"
+    done
 }
-
-@test "prune: keeps tracker music where the player is compiled in" {
-    # ad5x drives the tracker's synth fallback through jz_pwm, so its music is
-    # playable and must survive.
-    make_stage
-    mkdir -p "$STAGE/assets/sounds"
-    echo x > "$STAGE/assets/sounds/theme.mod"
-    run python3 "$DERIVE" prune-assets ad5x "$STAGE"
-    [ "$status" -eq 0 ] || fail "prune failed: $output"
-    lacks "dropped assets/sounds" "$output"
-    [ -f "$STAGE/assets/sounds/theme.mod" ] || fail "pruned music a platform can play"
-}
-
-# Assets that reach no screen
-#
-# Whether the tree still references an image the release strips, or loses the
-# one the app registers, is lint_stripped_assets_unreferenced in
-# scripts/code_lint.sh, run by qc_code_lint; its fixture test is in
-# test_code_lint.bats.
-
-# Generator and gate wiring
 
 @test "the splash generator's canvas list matches the manifest" {
-    # prerender_size_class.cpp says "Must match SCREEN_SIZES in gen_splash_3d.py",
-    # which is an instruction to a human rather than a check. This is the check:
-    # every class the generator builds must be one the manifest knows, at the
-    # same composited width and height, or the app asks for a file the generator
-    # never made, or measures one it did make wrongly.
     run python3 - <<'EOF'
 import json, re, sys
 src = open("scripts/gen_splash_3d.py").read()
@@ -277,63 +214,6 @@ EOF
     contains "OK" "$output"
 }
 
-@test "the splash generator accepts every class a platform can select" {
-    # A platform selecting a class the generator refuses would fail the package
-    # build rather than ship wrong, but it fails late and opaquely.
-    run python3 "$DERIVE" list
-    [ "$status" -eq 0 ] || fail "list failed"
-    local names
-    names="$(python3 -c "
-import re
-src = open('scripts/gen_splash_3d.py').read()
-block = re.search(r'SCREEN_SIZES = \[(.*?)\]', src, re.S).group(1)
-print(' '.join(re.findall(r'\(\"([a-z_-]+)\",', block)))")"
-    for p in $output; do
-        run python3 "$DERIVE" splash-3d-sizes "$p"
-        for cls in $output; do
-            case " $names " in
-                *" $cls "*) ;;
-                *) fail "$p selects '$cls' but gen_splash_3d.py cannot generate it" ;;
-            esac
-        done
-    done
-}
-
-# The shell sweep list, which cannot read the manifest at install time
-#
-# The installer runs on devices where python is probed for, never assumed, so
-# HELIX_INSTALL_DIRS stays a literal. This is what holds that literal to the
-# manifest instead of to somebody's memory.
-
-@test "gate: reports a manifest root the uninstall sweep would miss" {
-    make_tree
-    python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); \
-d["platforms"]["k2"]["storage"]["root"]="/brand-new-mount/helixscreen"; \
-json.dump(d,open(p,"w"),indent=2)' "$TREE/assets/config/platforms.json"
-    run python3 "$GATE" --quiet --root "$TREE"
-    contains "HELIX_INSTALL_DIRS does not sweep /brand-new-mount/helixscreen" "$output"
-}
-
-@test "gate: names a root the app reads but the uninstaller never removes" {
-    # Built in the sandbox rather than pointed at a real drift: the finding this
-    # pins is one the tree is supposed to have none of, so borrowing a live
-    # example makes the case disappear the moment someone fixes it.
-    make_tree
-    python3 - "$TREE/include/helix_install_roots.h" <<'EOF'
-import io, sys
-p = sys.argv[1]
-s = io.open(p, encoding="utf-8").read()
-s = s.replace('inline constexpr const char* kInstallRoots[] = {',
-              'inline constexpr const char* kInstallRoots[] = {\n    "/unswept/helixscreen",',
-              1)
-io.open(p, "w", encoding="utf-8").write(s)
-EOF
-    run python3 "$GATE" --quiet --root "$TREE"
-    contains "/unswept/helixscreen is searched by the app as a payload root" "$output"
-}
-
-# prune-assets: CJK filename glyphs (sizes from scripts/translations/cjk_filename_fonts.py)
-
 make_font_stage() {
     make_stage
     mkdir -p "$STAGE/assets/fonts/cjk/filename"
@@ -349,9 +229,6 @@ make_font_stage() {
     [ "$status" -ne 0 ] || fail "pruned a package that cannot draw 16px filenames: $output"
     contains "noto_sans_cjk_filename_16.bin" "$output"
 }
-
-# prune-assets: translation CJK bins by the build's HELIX_MAX_FONT_TIER,
-# evaluated from include/cjk_font_faces.inc's own guards
 
 make_ui_font_stage() {
     make_font_stage
@@ -415,4 +292,44 @@ print(" ".join(missing))
 PY
         [ -z "$output" ] || fail "$platform (tier $tier) lacks bins for: $output"
     done
+}
+
+@test "the splash generator accepts every class a platform can select" {
+    # A platform selecting a class the generator refuses would fail the package
+    # build rather than ship wrong, but it fails late and opaquely.
+    run python3 "$DERIVE" list
+    [ "$status" -eq 0 ] || fail "list failed"
+    local names
+    names="$(python3 -c "
+import re
+src = open('scripts/gen_splash_3d.py').read()
+block = re.search(r'SCREEN_SIZES = \[(.*?)\]', src, re.S).group(1)
+print(' '.join(re.findall(r'\(\"([a-z_-]+)\",', block)))")"
+    for p in $output; do
+        run python3 "$DERIVE" splash-3d-sizes "$p"
+        for cls in $output; do
+            case " $names " in
+                *" $cls "*) ;;
+                *) fail "$p selects '$cls' but gen_splash_3d.py cannot generate it" ;;
+            esac
+        done
+    done
+}
+
+@test "gate: names a root the app reads but the uninstaller never removes" {
+    # Built in the sandbox rather than pointed at a real drift: the finding this
+    # pins is one the tree is supposed to have none of, so borrowing a live
+    # example makes the case disappear the moment someone fixes it.
+    make_tree
+    python3 - "$TREE/include/helix_install_roots.h" <<'EOF'
+import io, sys
+p = sys.argv[1]
+s = io.open(p, encoding="utf-8").read()
+s = s.replace('inline constexpr const char* kInstallRoots[] = {',
+              'inline constexpr const char* kInstallRoots[] = {\n    "/unswept/helixscreen",',
+              1)
+io.open(p, "w", encoding="utf-8").write(s)
+EOF
+    run python3 "$GATE" --quiet --root "$TREE"
+    contains "/unswept/helixscreen is searched by the app as a payload root" "$output"
 }

@@ -37,13 +37,6 @@ std::string lower(std::string s) {
     return s;
 }
 
-std::string join(const std::set<std::string>& s) {
-    std::string out;
-    for (const auto& x : s)
-        out += x + " ";
-    return out;
-}
-
 /// Absolute envelope for an FDM hotend. Nothing real prints at 50 °C or 900 °C;
 /// a value outside this band is a transposed digit, not a material.
 constexpr int kNozzleFloor = 150;
@@ -180,172 +173,9 @@ TEST_CASE("every material name and alias resolves to its row in any case",
     }
 }
 
-TEST_CASE("are_materials_compatible is reflexive and symmetric",
-          "[filament][database][invariant][compat]") {
-    // Endless spool asks this question in an arbitrary argument order. An
-    // asymmetric answer means a swap is allowed in one direction and refused in
-    // the other, which surfaces as an intermittent, unreproducible bug.
-    helix::test::SampleChecks samples;
-    const std::size_t count = shipped_materials()->size();
-    for (const auto& a : *shipped_materials()) {
-        SAMPLE_CHECK(samples, are_materials_compatible(a.name, a.name), a.name);
-        for (const auto& b : *shipped_materials()) {
-            const bool ab = are_materials_compatible(a.name, b.name);
-            const bool ba = are_materials_compatible(b.name, a.name);
-            const bool same_group =
-                std::string_view(a.compat_group) == std::string_view(b.compat_group);
-            const bool support = std::string_view(a.category) == "Support" ||
-                                 std::string_view(b.category) == "Support";
-            const bool expected =
-                support ? std::string_view(a.name) == std::string_view(b.name) : same_group;
-            const std::string pair = std::string(a.name) + " vs " + b.name + " (" + a.compat_group +
-                                     " / " + b.compat_group + ")";
-            SAMPLE_CHECK(samples, ab == ba, pair);
-            // Both names are known here: same group <=> compatible, except that a
-            // support material is compatible only with itself.
-            SAMPLE_CHECK(samples, ab == expected, pair);
-        }
-    }
-    samples.done(count + count * count * 2);
-}
-
-TEST_CASE("are_materials_compatible is DELIBERATELY permissive for unknown materials",
-          "[filament][database][invariant][compat]") {
-    // Pinning intent, not just behaviour. An unknown material name returns a null
-    // compat group, and the function then returns TRUE — it permits the swap.
-    //
-    // This is the chosen tradeoff: a user-typed or vendor-specific material we do
-    // not recognise must not be blocked from endless spool just because we lack a
-    // row for it. Flipping this to a fail-closed default would silently disable
-    // endless spool for every custom filament in the field, so any such change
-    // must be a conscious decision that breaks this test first.
-    CHECK(are_materials_compatible("NotAMaterial", "PLA"));
-    CHECK(are_materials_compatible("PLA", "NotAMaterial"));
-    CHECK(are_materials_compatible("NotAMaterial", "AlsoNotAMaterial"));
-    CHECK(are_materials_compatible("", "PLA"));
-    CHECK(are_materials_compatible("PLA", ""));
-    // And the underlying reason: unknown => null group.
-    CHECK(get_compatibility_group("NotAMaterial") == nullptr);
-    // Contrast — two KNOWN materials in different groups are still refused, so
-    // permissiveness is scoped to ignorance and does not leak into known data.
-    CHECK_FALSE(are_materials_compatible("PLA", "ABS"));
-}
-
 #if HELIX_HAS_IFS
-TEST_CASE("AD5X firmware material whitelist all resolves", "[filament][database][invariant]") {
-    // Derived from AmsBackendAd5xIfs::kStockWhitelist — the same array
-    // get_supported_materials() seeds from, so this cannot drift from the thing it
-    // guards. The stock AD5X firmware rejects anything outside the list, so these
-    // are the only types that printer's picker can offer. If one stops resolving in
-    // Layer A it inherits a 0 °C bed and no drying data, and the picker breaks.
-    for (const auto* type : helix::AmsBackendAd5xIfs::kStockWhitelist) {
-        INFO("AD5X whitelist type: " << type);
-        auto mat = find_material(type);
-        REQUIRE(mat.has_value());
-        CHECK(mat->nozzle_min > 0);
-        CHECK(mat->bed_temp > 0);
-        CHECK(mat->density_g_cm3 > 0.0f);
-        CHECK(std::string_view(mat->compat_group) != "");
-    }
-}
+
 #endif // HELIX_HAS_IFS
-
-// A compat group without a humidity row would drop its materials off the AMS indicator.
-TEST_CASE("every material has ordered humidity limits", "[filament][database][invariant]") {
-    std::set<std::string> groups, rows;
-    for (const auto& gr : kGroupHumidityRanges) {
-        INFO("humidity row: " << gr.group);
-        CHECK(gr.max_humidity_good < gr.max_humidity_warn);
-        CHECK(gr.max_humidity_warn <= 100.0f);
-        CHECK(rows.insert(gr.group).second);
-    }
-    for (const auto& mat : *shipped_materials()) {
-        INFO("material: " << mat.name);
-        groups.insert(mat.compat_group);
-        const auto range = get_comfort_range(mat.name);
-        REQUIRE(range.has_value());
-        CHECK(std::string_view(range->material) == std::string_view(mat.name));
-        CHECK(range->max_humidity_good > 0.0f);
-        CHECK(range->max_humidity_good < range->max_humidity_warn);
-    }
-    CHECK(rows == groups);
-    CHECK_FALSE(get_comfort_range("NoSuchMaterial").has_value());
-    CHECK_FALSE(get_comfort_range("").has_value());
-
-    // The thresholds the AMS indicator colors against.
-    const std::pair<const char*, float> shown[] = {
-        {"PLA", 50.0f}, {"PETG", 40.0f}, {"ABS", 35.0f}, {"PA", 20.0f}, {"Nylon", 20.0f}};
-    for (const auto& [name, good] : shown) {
-        INFO(name);
-        CHECK(get_comfort_range(name)->max_humidity_good == Catch::Approx(good));
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "catalog - shipped file loads a substantial catalog",
-                 "[filament_data][invariant]") {
-    // read_products() swallows parse errors and returns {} — a truncated or
-    // corrupted assets/filaments.json therefore yields an EMPTY catalog with only
-    // a spdlog warning. These floors turn that silent degradation into a test
-    // failure. They are deliberately well below the shipped counts (344 products,
-    // 42 types, 21 brands) so ordinary curation does not trip them.
-    auto cat = FilamentCatalog::load_from_file("assets/filaments.json", false, "");
-    auto all = cat.all_products();
-    INFO("product count: " << all.size());
-    CHECK(all.size() >= 300);
-    CHECK(cat.all_brands().size() >= 15);
-
-    std::set<std::string> types;
-    for (const auto* p : all)
-        types.insert(p->type);
-    INFO("distinct type count: " << types.size());
-    CHECK(types.size() >= 35);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "catalog - malformed input yields an empty catalog, not garbage",
-                 "[filament_data][invariant]") {
-    // Pins the loader's failure mode so it stays a clean empty rather than a
-    // partially-populated catalog. Paired with the floors above, an empty result
-    // for the SHIPPED file is what fails the suite.
-    namespace fs = std::filesystem;
-    const auto dir = fs::temp_directory_path() / "helix_filament_invariants";
-    fs::create_directories(dir);
-
-    struct Case {
-        const char* label;
-        const char* body;
-    };
-    const Case cases[] = {
-        {"truncated", "{\"filaments\": [{\"id\": \"a\", \"brand\": \"B\""},
-        {"not json", "this is not json at all"},
-        {"empty file", ""},
-        // Valid JSON, wrong schema: "filaments" is an object, not an array.
-        {"filaments not an array", "{\"filaments\": {\"id\": \"a\"}}"},
-        // Valid JSON, key missing entirely.
-        {"no filaments key", "{\"something_else\": []}"},
-        // nlohmann gotcha (L087): a JSON null must not reach .value() unguarded.
-        {"null document", "null"},
-    };
-
-    for (const auto& c : cases) {
-        const auto path = dir / (std::string(c.label) + ".json");
-        {
-            std::ofstream out(path);
-            out << c.body;
-        }
-        INFO("case: " << c.label << " path: " << path.string());
-        auto cat = FilamentCatalog::load_from_file(path.string(), false, "");
-        CHECK(cat.all_products().empty());
-        CHECK(cat.resolve_id("a") == nullptr);
-        fs::remove(path);
-    }
-
-    // A path that does not exist behaves the same way.
-    auto missing =
-        FilamentCatalog::load_from_file((dir / "does_not_exist.json").string(), false, "");
-    CHECK(missing.all_products().empty());
-
-    fs::remove_all(dir);
-}
 
 TEST_CASE_METHOD(HelixTestFixture, "catalog - identity fields are present and unique",
                  "[filament_data][invariant]") {
@@ -434,6 +264,17 @@ TEST_CASE_METHOD(HelixTestFixture, "catalog - every effective field is resolved 
     }
     samples.done(expected);
 }
+
+namespace {
+
+std::string join(const std::set<std::string>& s) {
+    std::string out;
+    for (const auto& x : s)
+        out += x + " ";
+    return out;
+}
+
+} // namespace
 
 TEST_CASE_METHOD(HelixTestFixture, "two-layer closure - every material type is reachable or is",
                  "[filament_data][invariant][closure]") {

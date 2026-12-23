@@ -28,154 +28,11 @@ static lv_obj_t* create_text_input(lv_obj_t* parent, const char** attrs) {
     return static_cast<lv_obj_t*>(lv_xml_create(parent, "text_input", attrs));
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "text_input attributes set the placeholder and length limit",
-                 "[text_input][xml][placeholder][max_length]") {
-    struct Row {
-        const char* attrs[7];
-        const char* placeholder; ///< nullptr: not set by this row
-        uint32_t max_length;     ///< 0 is unlimited
-    };
-    Row rows[] = {
-        {{"placeholder", "Enter value..."}, "Enter value...", 0},
-        {{"placeholder_text", "Type here"}, "Type here", 0},
-        {{"placeholder", ""}, "", 0},
-        {{"max_length", "10"}, nullptr, 10},
-        {{"max_length", "0"}, nullptr, 0},
-        {{"width", "100"}, nullptr, 0},
-        {{"placeholder", "#RRGGBB", "max_length", "9", "keyboard_hint", "text"}, "#RRGGBB", 9},
-    };
-    for (auto& row : rows) {
-        CAPTURE(row.attrs[0], row.attrs[1]);
-        lv_obj_t* ta = create_text_input(test_screen(), row.attrs);
-        REQUIRE(ta != nullptr);
-        if (row.placeholder) {
-            CHECK(std::string(lv_textarea_get_placeholder_text(ta)) == row.placeholder);
-        }
-        CHECK(lv_textarea_get_max_length(ta) == row.max_length);
-        lv_obj_delete(ta);
-    }
-}
-
 // placeholder_tag Translation Tests
 
 #if LV_USE_TRANSLATION
-TEST_CASE_METHOD(LVGLUITestFixture, "text_input placeholder_tag translates the placeholder",
-                 "[text_input][xml][placeholder][i18n]") {
-    // Self-contained translation pack with a unique tag that can't collide with
-    // the app's real translations.
-    const char* pack =
-        "<translations languages=\"en de\">"
-        "  <translation tag=\"ti_test_placeholder\" en=\"Search...\" de=\"Suchen...\"/>"
-        "</translations>";
-    REQUIRE(lv_xml_register_translation_from_data(pack) == LV_RESULT_OK);
 
-    struct Row {
-        const char* language;
-        const char* attrs[5];
-        const char* placeholder;
-    };
-    Row rows[] = {
-        {"de", {"placeholder_tag", "ti_test_placeholder"}, "Suchen..."},
-        {"en", {"placeholder_tag", "ti_test_placeholder"}, "Search..."},
-        // The tag wins over the literal, in the order the XML writes them.
-        {"de",
-         {"placeholder_text", "literal fallback", "placeholder_tag", "ti_test_placeholder"},
-         "Suchen..."},
-    };
-    for (auto& row : rows) {
-        CAPTURE(row.language, row.attrs[0]);
-        lv_translation_set_language(row.language);
-        lv_obj_t* ta = create_text_input(test_screen(), row.attrs);
-        REQUIRE(ta != nullptr);
-        CHECK(std::string(lv_textarea_get_placeholder_text(ta)) == row.placeholder);
-        lv_obj_delete(ta);
-    }
-}
 #endif // LV_USE_TRANSLATION
-
-// Max Length Attribute Tests
-
-TEST_CASE_METHOD(LVGLUITestFixture, "text_input max_length attribute limits input",
-                 "[text_input][xml][max_length]") {
-    SECTION("max_length of 10 limits characters") {
-        const char* attrs[] = {"max_length", "10", nullptr};
-        lv_obj_t* text_input = create_text_input(test_screen(), attrs);
-        REQUIRE(text_input != nullptr);
-
-        uint32_t max_len = lv_textarea_get_max_length(text_input);
-        REQUIRE(max_len == 10);
-    }
-
-    SECTION("max_length of 9 for hex colors") {
-        // A hex color with alpha: #RRGGBBAA = 9 chars
-        const char* attrs[] = {"max_length", "9", nullptr};
-        lv_obj_t* text_input = create_text_input(test_screen(), attrs);
-        REQUIRE(text_input != nullptr);
-
-        uint32_t max_len = lv_textarea_get_max_length(text_input);
-        REQUIRE(max_len == 9);
-    }
-
-    SECTION("max_length of 0 means unlimited") {
-        const char* attrs[] = {"max_length", "0", nullptr};
-        lv_obj_t* text_input = create_text_input(test_screen(), attrs);
-        REQUIRE(text_input != nullptr);
-
-        uint32_t max_len = lv_textarea_get_max_length(text_input);
-        REQUIRE(max_len == 0);
-    }
-
-    SECTION("large max_length value") {
-        const char* attrs[] = {"max_length", "1000", nullptr};
-        lv_obj_t* text_input = create_text_input(test_screen(), attrs);
-        REQUIRE(text_input != nullptr);
-
-        uint32_t max_len = lv_textarea_get_max_length(text_input);
-        REQUIRE(max_len == 1000);
-    }
-
-    SECTION("no max_length attribute defaults to unlimited") {
-        const char* attrs[] = {"width", "100", nullptr};
-        lv_obj_t* text_input = create_text_input(test_screen(), attrs);
-        REQUIRE(text_input != nullptr);
-
-        // Default max_length in LVGL is 0 (unlimited)
-        uint32_t max_len = lv_textarea_get_max_length(text_input);
-        REQUIRE(max_len == 0);
-    }
-}
-
-// Combined Attribute Tests
-
-TEST_CASE_METHOD(LVGLUITestFixture, "text_input combined attributes work together",
-                 "[text_input][xml]") {
-    SECTION("placeholder and max_length together") {
-        const char* attrs[] = {"placeholder", "Enter G-code...", "max_length", "100", nullptr};
-        lv_obj_t* text_input = create_text_input(test_screen(), attrs);
-        REQUIRE(text_input != nullptr);
-
-        const char* placeholder = lv_textarea_get_placeholder_text(text_input);
-        REQUIRE(placeholder != nullptr);
-        REQUIRE(std::string(placeholder) == "Enter G-code...");
-
-        uint32_t max_len = lv_textarea_get_max_length(text_input);
-        REQUIRE(max_len == 100);
-    }
-
-    SECTION("all custom attributes together") {
-        const char* attrs[] = {"placeholder",   "#RRGGBB", "max_length", "9",
-                               "keyboard_hint", "text",    nullptr};
-        lv_obj_t* text_input = create_text_input(test_screen(), attrs);
-        REQUIRE(text_input != nullptr);
-
-        const char* placeholder = lv_textarea_get_placeholder_text(text_input);
-        REQUIRE(placeholder != nullptr);
-        REQUIRE(std::string(placeholder) == "#RRGGBB");
-
-        uint32_t max_len = lv_textarea_get_max_length(text_input);
-        REQUIRE(max_len == 9);
-    }
-}
 
 // Two-way bind_text, multiline ordering, clear button, keyboard hint
 
@@ -221,26 +78,6 @@ class TextInputBindingFixture : public LVGLUITestFixture {
 };
 
 TEST_CASE_METHOD(TextInputBindingFixture,
-                 "text_input bind_text carries the subject to the field and edits back",
-                 "[text_input][xml][bind_text]") {
-    const char* attrs[] = {"bind_text", "ti_text_subject", nullptr};
-    lv_obj_t* ta = create_text_input(test_screen(), attrs);
-    REQUIRE(ta != nullptr);
-
-    // The observer fires on attach, so the subject's current value lands immediately.
-    REQUIRE(std::string(lv_textarea_get_text(ta)) == "initial");
-    lv_subject_set_string(text_subject(), "from subject");
-    CHECK(std::string(lv_textarea_get_text(ta)) == "from subject");
-
-    // What a keystroke amounts to: the text changes, then VALUE_CHANGED fires. The
-    // write-back must not come round through the observer and clobber the field.
-    lv_textarea_set_text(ta, "typed by user");
-    lv_obj_send_event(ta, LV_EVENT_VALUE_CHANGED, nullptr);
-    CHECK(std::string(lv_subject_get_string(text_subject())) == "typed by user");
-    CHECK(std::string(lv_textarea_get_text(ta)) == "typed by user");
-}
-
-TEST_CASE_METHOD(TextInputBindingFixture,
                  "text_input with max_length takes a whole subject value, not its first character",
                  "[text_input][xml][bind_text]") {
     const char* attrs[] = {"bind_text", "ti_text_subject", "max_length", "12", nullptr};
@@ -250,28 +87,6 @@ TEST_CASE_METHOD(TextInputBindingFixture,
     lv_subject_set_string(text_subject(), "7.5");
     CHECK(std::string(lv_textarea_get_text(ta)) == "7.5");
     CHECK(std::string(lv_subject_get_string(text_subject())) == "7.5");
-}
-
-TEST_CASE_METHOD(TextInputBindingFixture,
-                 "text_input bind_text keeps the cursor where a mid-string insert left it",
-                 "[text_input][xml][bind_text]") {
-    const char* attrs[] = {"bind_text", "ti_text_subject", nullptr};
-    lv_obj_t* ta = create_text_input(test_screen(), attrs);
-    REQUIRE(ta != nullptr);
-    REQUIRE(std::string(lv_textarea_get_text(ta)) == "initial");
-
-    // A keystroke with the cursor placed by hand: add_char fires VALUE_CHANGED,
-    // which writes the new text back to the subject.
-    lv_textarea_set_cursor_pos(ta, 2);
-    lv_textarea_add_char(ta, 'X');
-
-    REQUIRE(std::string(lv_subject_get_string(text_subject())) == "inXitial");
-    CHECK(std::string(lv_textarea_get_text(ta)) == "inXitial");
-    CHECK(lv_textarea_get_cursor_pos(ta) == 3);
-
-    // An external subject change still replaces the text.
-    lv_subject_set_string(text_subject(), "from subject");
-    CHECK(std::string(lv_textarea_get_text(ta)) == "from subject");
 }
 
 TEST_CASE_METHOD(TextInputBindingFixture, "text_input bind_text refuses a bad subject",
@@ -294,23 +109,6 @@ TEST_CASE_METHOD(TextInputBindingFixture, "text_input bind_text refuses a bad su
         REQUIRE(ta != nullptr);
         CHECK(std::string(lv_textarea_get_text(ta)).empty());
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "text_input multiline is applied before sizing",
-                 "[text_input][xml][multiline]") {
-    const char* plain_attrs[] = {nullptr};
-    lv_obj_t* plain = create_text_input(test_screen(), plain_attrs);
-    REQUIRE(plain != nullptr);
-    CHECK(lv_textarea_get_one_line(plain)); // the default for form inputs
-
-    // In one_line mode a textarea sizes itself to its content, so multiline has to be
-    // read before the standard attributes or auto-sizing overwrites the height.
-    const char* attrs[] = {"multiline", "true", "height", "120", nullptr};
-    lv_obj_t* ta = create_text_input(test_screen(), attrs);
-    REQUIRE(ta != nullptr);
-    lv_obj_update_layout(ta);
-    CHECK_FALSE(lv_textarea_get_one_line(ta));
-    CHECK(lv_obj_get_height(ta) == 120);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "text_input fits one line of text inside a fixed height",

@@ -1,22 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_cjk_font_staleness.sh — the CJK bake gate.
-#
-# The runtime CJK font (assets/fonts/cjk/*.bin) is baked from the codepoints
-# the translations, C++ sources, XML layouts and printer database actually
-# use. A translated string whose
-# glyph never got baked renders as tofu in zh/ja: no build error, no runtime
-# warning, just boxes on the screen. The gate diffs the needed set (extracted
-# by scripts/translations/cjk_charset.py — the same extractor the bake uses)
-# against the manifest the bake records. The language chooser renders from the
-# compiled .c fonts instead, so the gate also checks its characters against
-# regen_text_fonts.sh's WIZARD_CJK.
-#
-# The fixtures deliberately contain no NotoSansCJK*.otf source fonts: those
-# are gitignored downloads needed only to re-bake, and gating on their
-# presence made every fresh clone and CI runner skip the check silently —
-# a green gate that had checked nothing.
+# Meta-tests for scripts/check_cjk_font_staleness.sh: every codepoint the app
+# uses is in the baked CJK font's manifest, else it renders as tofu. The language
+# chooser renders from the .c fonts, so WIZARD_CJK is checked too (#1622).
 
 GATE="scripts/check_cjk_font_staleness.sh"
 
@@ -55,9 +42,6 @@ write_manifest() {
     echo "$output" | grep -q "regen-text-fonts" || fail "did not say how to fix it: $output"
 }
 
-# Hand-authored CJK outside the translation pipeline renders from the same baked
-# font, so the gate has to see it too (#1622).
-
 @test "red when the language chooser shows a codepoint WIZARD_CJK does not compile" {
     # 中 (0x4e2d) is in the runtime manifest, so the .bin fonts are fine, but
     # the chooser renders before any .bin loads: it draws tofu unless the .c
@@ -70,4 +54,3 @@ write_manifest() {
     echo "$output" | grep -q "0x4e2d" || fail "did not name the missing codepoint: $output"
     refute_sh 'grep -q "0x70ed" <<<"'"$output"'"'
 }
-

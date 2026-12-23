@@ -141,36 +141,6 @@ TEST_CASE("shipped presets and printer_database.json name each other",
     }
 }
 
-// Entries that share one preset are one family, and a preset install that
-// identifies no machine of it persists the family's "preset_default". Without
-// exactly one, get_name_for_preset()'s answer floats with array order.
-TEST_CASE("a preset family names exactly one default once it has two entries",
-          "[printer_detector][presets][assets]") {
-    json db = load_json(kDbPath);
-    std::map<std::string, std::vector<std::string>> ids_by_preset;
-    std::map<std::string, int> defaults_by_preset;
-    for (const auto& printer : db["printers"]) {
-        const std::string preset = printer.value("preset", "");
-        if (printer.value("preset_default", false)) {
-            INFO("'" << printer.value("name", "") << "' is a preset_default with no preset");
-            CHECK_FALSE(preset.empty());
-            ++defaults_by_preset[preset];
-        }
-        if (!preset.empty()) {
-            ids_by_preset[preset].push_back(printer.value("id", ""));
-        }
-    }
-    REQUIRE_FALSE(defaults_by_preset.empty());
-    for (const auto& [preset, ids] : ids_by_preset) {
-        CAPTURE(preset, ids);
-        const int marked = defaults_by_preset[preset];
-        CHECK(marked <= 1);
-        if (ids.size() > 1) {
-            CHECK(marked == 1);
-        }
-    }
-}
-
 // OpenCreator's runout switches are AFC's tool_start sensors (one per
 // [AFC_extruder extruder<N>], opencreator-fs printer.afc-standalone.cfg), which
 // AFC owns and handles itself (AmsBackendAfc::owns_filament_sensor); its

@@ -201,6 +201,7 @@ src/printer/qidi_fault_codes.cpp
 src/printer/qidi_status_parse.cpp
 src/printer/ams_backend_snapmaker.cpp
 src/printer/ams_backend_snapmaker_auto_load.cpp
+src/printer/ams_backend_snapmaker_spool_link.cpp
 src/printer/ams_backend_toolchanger.cpp
 src/printer/toolchanger_fw_load.cpp
 src/printer/ams_endless_spool.cpp

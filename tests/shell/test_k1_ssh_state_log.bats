@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# A K1 that loses SSH has to leave a record of when it went missing: the
-# install log says whether dropbear was up at each step of an install, and
-# hooks-k1.sh appends a timestamped line to a log under /usr/data at every
-# launch and stop. Both read dropbear's pids and whether port 22 listens.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

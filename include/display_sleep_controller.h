@@ -262,7 +262,6 @@ class DisplaySleepController {
 
     /// The branch the most recent enter_sleep() actually took, which can differ from the
     /// selector's answer: power_off() may refuse at runtime and degrade to the overlay.
-    /// The Android self-wake fires only for a sleep that really handed the panel to the OS.
     SleepMechanism m_last_sleep_mechanism = SleepMechanism::SoftwareOverlay;
 
     /// Mirror of the Android window's FLAG_KEEP_SCREEN_ON. SDL asserts it at video init, so
@@ -274,8 +273,8 @@ class DisplaySleepController {
     /// When an Android sleep last asked whether Android keeps the panel awake.
     uint32_t m_never_sleeps_checked_ms = 0;
 
-    /// HelixActivity.onResume() counter captured at host-sleep entry.
-    int m_resume_seq_at_sleep = 0;
+    /// The OS's count of returns to the app, captured at sleep entry (app builds).
+    int m_wake_seq_at_sleep = 0;
 
     lv_display_flush_cb_t m_saved_flush_cb_for_sleep = nullptr;
     bool m_flush_suppressed_for_sleep = false;

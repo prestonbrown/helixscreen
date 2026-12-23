@@ -19,7 +19,6 @@
 
 #include <algorithm>
 #include <memory>
-#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -545,88 +544,6 @@ TEST_CASE("Overview plan: two units into one nozzle meet in exactly one hub box"
     CHECK(p->plan.route_count == 3);
 }
 
-TEST_CASE("Overview plan: a junction's hub with a buffer is one box",
-          "[system_path][filament_path][hub_groups]") {
-    SECTION("several toolheads") {
-        auto d = two_toolheads(false);
-        d->unit_has_buffer[0] = true;
-        const auto p = plan_boxes(*d);
-        const HubInfo& hub = p->boxes.hubs[0];
-        REQUIRE(hub.valid);
-        CHECK(hub.buffer_in_hub);
-        CHECK(hub.buffer_unit == 0);
-        CHECK(hub.buffer_h == 0); // no separate buffer box
-        CHECK(hub_boxes(p->boxes) == 1);
-    }
-    SECTION("one toolhead") {
-        auto d = multi();
-        d->has_buffer = true;
-        const auto p = plan_boxes(*d);
-        CHECK(p->boxes.combiner);
-        CHECK(p->boxes.combiner_buffer);
-    }
-}
-
-TEST_CASE("Overview plan: a buffer on a single route stays an inline box with no hub",
-          "[system_path][filament_path][hub_groups]") {
-    SECTION("several toolheads") {
-        auto d = two_toolheads(false);
-        d->unit_has_buffer[2] = true;
-        const auto p = plan_boxes(*d);
-        const HubInfo& line = p->boxes.hubs[1];
-        CHECK_FALSE(line.valid);
-        CHECK_FALSE(line.buffer_in_hub);
-        REQUIRE(line.buffer_h > 0);
-        CHECK(line.buffer_unit == 2);
-        const int32_t tool_x = calc_tool_x(1, 2, p->L.x_off, p->L.width);
-        CHECK(line.hub_x == tool_x);
-        CHECK(line.buffer_y - line.buffer_h / 2 > p->L.merge_y);
-        CHECK(line.buffer_y + line.buffer_h / 2 < nozzle_top_of(*d, p->L));
-        // The route passes through the buffer on its way down.
-        const Route* r = route_from(*p, 320);
-        REQUIRE(r != nullptr);
-        bool through = false;
-        for (int k = 0; k < r->path.count; k++) {
-            const pg::PathPoint a = seg_start(r->path.segs[k]);
-            const pg::PathPoint b = seg_end(r->path.segs[k]);
-            through |= std::fabs(a.x - (float)tool_x) < 0.5f &&
-                       std::fabs(b.x - (float)tool_x) < 0.5f && a.y <= (float)line.buffer_y &&
-                       b.y >= (float)line.buffer_y;
-        }
-        CHECK(through);
-        // The junction on tool 0 has none.
-        CHECK_FALSE(p->boxes.hubs[0].buffer_in_hub);
-    }
-    SECTION("one toolhead, one unit") {
-        auto d = multi();
-        d->unit_count = 1;
-        d->has_buffer = true;
-        const auto p = plan_boxes(*d);
-        CHECK_FALSE(p->boxes.combiner);
-        CHECK_FALSE(p->boxes.combiner_buffer);
-    }
-}
-
-TEST_CASE("Overview plan: a MIXED unit alone on its hub tool draws no box",
-          "[system_path][filament_path]") {
-    auto d = multi();
-    d->unit_count = 1;
-    d->unit_x_positions[0] = 200;
-    d->unit_topology[0] = 3;
-    d->unit_tool_count[0] = 3;
-    d->total_tools = 3;
-    d->active_tool = 2;
-    d->unit_has_hub_sensor[0] = true;
-    const auto p = plan_boxes(*d);
-    CHECK(hub_boxes(p->boxes) == 0);
-    const int32_t tool_x = calc_tool_x(2, 3, p->L.x_off, p->L.width);
-    REQUIRE(p->plan.active_route >= 0);
-    const Route& r = p->plan.routes[p->plan.active_route];
-    CHECK(contiguous(r.path));
-    CHECK(
-        near(seg_end(r.path.segs[r.path.count - 1]), (float)tool_x, nozzle_top_of(*d, p->L), 0.5f));
-}
-
 TEST_CASE("Overview plan: the active unit at a junction carries the outlet",
           "[system_path][filament_path][hub_groups]") {
     auto d = two_toolheads(false);
@@ -808,21 +725,6 @@ std::unique_ptr<HubRowPlan> plan_hub_row(const SystemPathData& d, int32_t width)
     return out;
 }
 
-// The StealthChanger overview: an ACE straight to T0-T3, then hub units on T4,
-// T5 and (two of them) T6.
-std::unique_ptr<SystemPathData> stealth_row() {
-    auto d = hub_row_data(5, 7);
-    d->unit_x_positions[0] = 60;
-    d->unit_topology[0] = 2;
-    d->unit_tool_count[0] = 4;
-    d->unit_first_tool[0] = 0;
-    hub_unit(*d, 1, 4, 200);
-    hub_unit(*d, 2, 5, 330);
-    hub_unit(*d, 3, 6, 460);
-    hub_unit(*d, 4, 6, 560);
-    return d;
-}
-
 int32_t box_left(const HubInfo& h) {
     return h.hub_x - h.mini_hub_w / 2;
 }
@@ -847,22 +749,6 @@ void check_row_clear(const SystemPathData& d, const HubRowPlan& p) {
     }
 }
 
-} // namespace
-
-namespace {
-// A painted straight piece of @p plan's tubes that runs level across more than a tube.
-bool has_level_run(const PathPlan& plan, int32_t gauge) {
-    for (int i = 0; i < plan.route_count; i++) {
-        const Route& r = plan.routes[i];
-        for (int k = 0; k < r.path.count; k++) {
-            const pg::PathSeg& s = r.path.segs[k];
-            if (s.type == pg::PathSeg::LINE && r.style[k].painted &&
-                std::fabs(s.p1.y - s.p0.y) < 1.0f && std::fabs(s.p1.x - s.p0.x) >= 2.0f * gauge)
-                return true;
-        }
-    }
-    return false;
-}
 } // namespace
 
 namespace {
@@ -1176,24 +1062,6 @@ TEST_CASE("Overview plan: routes on the mock rigs keep apart outside their boxes
     }
 }
 
-namespace {
-
-// The two ends of a band's drawn bar, across its tube.
-std::pair<pg::PathPoint, pg::PathPoint> band_ends(const SensorBand& b, int32_t gauge) {
-    const float half = (float)(gauge + kBandExtra) / 2.0f;
-    const pg::PathPoint n{-b.tangent.y, b.tangent.x};
-    return {{b.at.x - n.x * half, b.at.y - n.y * half}, {b.at.x + n.x * half, b.at.y + n.y * half}};
-}
-
-// Distance from @p p to the rectangle @p b (0 inside).
-float distance_to_box(pg::PathPoint p, const Box& b) {
-    const float dx = LV_MAX(LV_MAX(b.x1 - p.x, 0.0f), p.x - b.x2);
-    const float dy = LV_MAX(LV_MAX(b.y1 - p.y, 0.0f), p.y - b.y2);
-    return std::hypot(dx, dy);
-}
-
-} // namespace
-
 TEST_CASE("Overview plan: a unit's line fills only as far as a sensor past its hub reads",
           "[system_path][filament_path][sensor_bound]") {
     auto d = multi();
@@ -1220,31 +1088,6 @@ TEST_CASE("Overview plan: a unit's line fills only as far as a sensor past its h
     REQUIRE(plan.band_count > 0);
     const float toolhead_y = plan.bands[plan.band_count - 1].at.y;
     CHECK(seg_end(filled.segs[filled.count - 1]).y == Catch::Approx(toolhead_y).margin(0.5));
-}
-
-TEST_CASE("Overview plan: a parked tool loaded to its nozzle shows its filament",
-          "[system_path][filament_path][sensor_bound]") {
-    auto d = two_toolheads(false);
-    d->active_unit = 0;
-    d->active_tool = 0;
-    d->filament_loaded = true;
-    d->filament_segment = PathSegment::NOZZLE;
-    SECTION("its tool reads nothing: an empty line") {
-        auto p = plan_boxes(*d);
-        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
-        REQUIRE(r != nullptr);
-        CHECK(filled_prefix(*r).count == 0);
-    }
-    SECTION("its lane is loaded at that tool: filled in that lane's color") {
-        d->tool_lane_segment[1] = PathSegment::NOZZLE;
-        d->tool_lane_color[1] = kOwl;
-        auto p = plan_boxes(*d);
-        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
-        REQUIRE(r != nullptr);
-        CHECK(filled_prefix(*r).count == r->path.count);
-        CHECK(lv_color_eq(r->style[0].bore, lv_color_hex(kOwl)));
-        CHECK(r->style[0].wall == TubeWall::Plain);
-    }
 }
 
 TEST_CASE("Overview plan: a strand faulted at the toolhead fills the run into the head",

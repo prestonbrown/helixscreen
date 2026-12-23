@@ -31,7 +31,6 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
-#include <string>
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
@@ -276,52 +275,4 @@ TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar action labels fit at 480x320",
         process_lvgl(10);
         AmsState::instance().set_backend(nullptr);
     }
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "AMS panel: the bypass spool on a virtual bypass follows the always-show setting",
-                 "[ui_integration][ams][bypass][bypass-always-show]") {
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    struct Restore {
-        bool value;
-        ~Restore() {
-            helix::SettingsManager::instance().set_ams_always_show_bypass_spool(value);
-        }
-    } restore{settings.get_ams_always_show_bypass_spool()};
-    settings.set_ams_always_show_bypass_spool(false);
-
-    // AFC publishes a virtual bypass, here disengaged.
-    AmsState::instance().init_subjects(true);
-    auto afc = std::make_unique<helix::test::WiredBackend<AmsBackendAfc>>();
-    auto* wired = afc.get();
-    AmsState::instance().set_backend(std::move(afc));
-    helix::test::bring_up_afc(*wired, helix::test::afc_boxturtle());
-    AmsState::instance().sync_from_backend();
-    register_ams_widgets_and_xml_once();
-    AmsPanel panel(state(), &api());
-    panel.init_subjects();
-    lv_obj_t* panel_obj =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
-    REQUIRE(panel_obj != nullptr);
-    panel.setup(panel_obj, test_screen());
-    panel.on_activate();
-    process_lvgl(20);
-    REQUIRE_FALSE(AmsState::instance().get_backend()->is_bypass_active());
-    lv_obj_t* box = lv_obj_find_by_name(panel_obj, "bypass_spool_box");
-    REQUIRE(box != nullptr);
-    REQUIRE(lv_obj_is_hidden(box));
-
-    // The Device Operations toggle changes nothing the backend publishes; the card follows it.
-    settings.set_ams_always_show_bypass_spool(true);
-    process_lvgl(20);
-    CHECK_FALSE(lv_obj_is_hidden(box));
-    settings.set_ams_always_show_bypass_spool(false);
-    process_lvgl(20);
-    CHECK(lv_obj_is_hidden(box));
-
-    // The backend leaves while the panel's widgets still stand: its observers touch them.
-    AmsState::instance().set_backend(nullptr);
-    process_lvgl(20);
-    lv_obj_delete(panel_obj);
 }

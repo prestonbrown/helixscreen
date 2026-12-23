@@ -283,11 +283,6 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     void set_before_enable_others_for_test(std::function<void()> hook) {
         before_enable_others_for_test_ = std::move(hook);
     }
-    /// Runs in connect_network() between the new entry's last SET_NETWORK and
-    /// its SELECT. Test seam for work that lands while a join is being built.
-    void set_before_select_for_test(std::function<void()> hook) {
-        before_select_for_test_ = std::move(hook);
-    }
     /// How long a command waits for its reply (wpa_ctrl's 10 s by default).
     void set_ctrl_reply_timeout_for_test(int timeout_ms) {
         ctrl_reply_timeout_ms_ = timeout_ms;
@@ -682,7 +677,6 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     const int join_watchdog_ms_;
     const int auth_fail_resolve_ms_;
     std::function<void()> before_enable_others_for_test_;
-    std::function<void()> before_select_for_test_;
     std::atomic<int> ctrl_reply_timeout_ms_{helix::wifi::kWpaCtrlReplyTimeoutMs};
     /// connect_network() calls between their first command and the SELECT that
     /// records the join: their entry is marked unproven but is no join's yet.

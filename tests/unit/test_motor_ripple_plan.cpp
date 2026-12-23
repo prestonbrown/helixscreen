@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "../test_helpers/script_lines.h"
+#include "motor_ripple_analysis.h"
 #include "motor_ripple_plan.h"
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -12,6 +16,7 @@
 
 using namespace helix::calibration::ripple;
 using Catch::Approx;
+using namespace helix::calibration;
 
 namespace {
 
@@ -54,51 +59,6 @@ std::vector<Move> passes_of(const std::string& gcode) {
 
 } // namespace
 
-TEST_CASE("electrical cycle and ripple frequency follow the stepper geometry", "[ripple][plan]") {
-    CHECK(electrical_cycle_mm({40.0f, 1.0f, 200}) == Approx(0.8f));
-    CHECK(electrical_cycle_mm({38.82f, 1.0f, 200}) == Approx(0.7764f));
-    CHECK(electrical_cycle_mm({40.0f, 3.0f, 200}) == Approx(0.8f / 3.0f));
-    CHECK(ripple_freq_hz(86.3f, 2, 0.8f) == Approx(215.75f));
-}
-
-TEST_CASE("sweep speeds climb 8% at a time from 20 to 300 mm/s or 90% of max velocity",
-          "[ripple][plan]") {
-    const auto sp = sweep_speeds(500.0f);
-    REQUIRE(sp.size() == 37);
-    CHECK(sp.front() == Approx(20.0f));
-    CHECK(sp.back() == Approx(300.0f));
-    for (size_t i = 1; i < sp.size(); ++i) {
-        CHECK(sp[i] / sp[i - 1] <= 1.08f + 5e-3f); // speeds are rounded to 0.1 mm/s
-    }
-    CHECK(sweep_speeds(200.0f).back() == Approx(180.0f));
-    CHECK(sweep_speeds(0.0f).empty());
-}
-
-TEST_CASE("CoreXY steps move along one motor's diagonal at speed over root two", "[ripple][plan]") {
-    const auto in = voron();
-    for (MotorId m : {MotorId::StepperX, MotorId::StepperY}) {
-        const auto plan = plan_step(in, m, 120.0f);
-        REQUIRE(plan.refusal == SweepRefusal::None);
-        const auto moves = passes_of(plan.gcode);
-        REQUIRE(moves.size() == static_cast<size_t>(plan.passes));
-        const float dx = moves[1].x - moves[0].x;
-        const float dy = moves[1].y - moves[0].y;
-        CHECK(std::fabs(dx) > 1.0f);
-        CHECK(dy == Approx(m == MotorId::StepperX ? dx : -dx).margin(0.2f));
-        CHECK(moves[0].f == Approx(120.0f / std::sqrt(2.0f) * 60.0f).margin(1.0f));
-    }
-
-    const auto slow = plan_step(in, MotorId::StepperX, 20.0f);
-    CHECK(slow.pass_mm == Approx(30.0f));
-    CHECK(slow.passes == 2);
-
-    const auto fast = plan_step(in, MotorId::StepperX, 300.0f);
-    const float diag = std::hypot(280.0f, 285.0f);
-    CHECK(fast.pass_mm <= 0.85f * diag);
-    CHECK(fast.passes % 2 == 0);
-    CHECK(fast.passes * fast.pass_mm / (300.0f / std::sqrt(2.0f)) >= 2.0f);
-}
-
 TEST_CASE("Cartesian steps move X alone and skip Y without a Y accelerometer", "[ripple][plan]") {
     auto in = voron(Kinematics::Cartesian);
     const auto moves = passes_of(plan_step(in, MotorId::StepperX, 100.0f).gcode);
@@ -115,25 +75,6 @@ TEST_CASE("Cartesian steps move X alone and skip Y without a Y accelerometer", "
     CHECK(motors_to_measure(in).size() == 2);
     in.y_motor_measurable = false;
     CHECK(motors_to_measure(in) == std::vector<MotorId>{MotorId::StepperX});
-}
-
-TEST_CASE("plans refuse what they cannot move safely", "[ripple][plan]") {
-    auto in = voron(Kinematics::Unsupported);
-    CHECK(plan_step(in, MotorId::StepperX, 50.0f).refusal == SweepRefusal::UnsupportedKinematics);
-    CHECK(motors_to_measure(in).empty());
-    in = voron();
-    in.has_xy_limits = false;
-    CHECK(plan_step(in, MotorId::StepperX, 50.0f).refusal == SweepRefusal::NoAxisLimits);
-    in = voron();
-    in.max_velocity_mm_s = 0.0f;
-    CHECK(plan_step(in, MotorId::StepperX, 50.0f).refusal == SweepRefusal::NoVelocity);
-    in = voron();
-    in.x_max = 40.0f;
-    in.y_max = 40.0f;
-    in.probe_point = std::array<float, 3>{20.0f, 20.0f, 10.0f};
-    const auto tiny = plan_step(in, MotorId::StepperX, 50.0f);
-    CHECK(tiny.refusal == SweepRefusal::SpanTooSmall);
-    CHECK(tiny.gcode.empty());
 }
 
 TEST_CASE("begin and restore bracket the run with the printer's own limits", "[ripple][plan]") {
@@ -170,24 +111,6 @@ TEST_CASE("begin and restore bracket the run with the printer's own limits", "[r
     CHECK(lines.back() == "RESTORE_GCODE_STATE NAME=helix_ripple_sweep");
 }
 
-TEST_CASE("sweep limits read the toolhead envelope", "[ripple][plan][bounds]") {
-    const nlohmann::json status = {
-        {"toolhead",
-         {{"axis_minimum", {0.0, -5.0, 0.0, 0.0}}, {"axis_maximum", {350.0, 355.0, 340.0, 0.0}}}}};
-    SweepPlanInputs in;
-    read_sweep_limits(status, in);
-    CHECK(in.has_xy_limits);
-    CHECK(in.x_min == Approx(0.0f));
-    CHECK(in.x_max == Approx(350.0f));
-    CHECK(in.y_min == Approx(-5.0f));
-    CHECK(in.y_max == Approx(355.0f));
-    CHECK(in.max_z == Approx(340.0f));
-
-    SweepPlanInputs none;
-    read_sweep_limits(nlohmann::json::object(), none);
-    CHECK_FALSE(none.has_xy_limits);
-}
-
 TEST_CASE("sweep limits stop Y at the print area on a printer with a rear service zone",
           "[ripple][plan][bounds]") {
     // A K2 just out of its brush zone still reports Y 380.
@@ -200,4 +123,117 @@ TEST_CASE("sweep limits stop Y at the print area on a printer with a rear servic
     CHECK(in.has_xy_limits);
     CHECK(in.y_max == Approx(352.0f));
     CHECK(in.x_max == Approx(352.5f));
+}
+
+namespace {
+
+constexpr float kTwoPi = 6.2831853f;
+
+struct Tone {
+    float freq_hz;
+    float amp_x;
+    float amp_y;
+};
+
+// A capture of `seconds` at `rate`, the tones summed with 1% white noise, and
+// optional near-silence of `quiet_s` at each end.
+std::vector<AccelSample> capture(float rate, float seconds, const std::vector<Tone>& tones,
+                                 float quiet_s = 0.0f) {
+    std::mt19937 rng(7);
+    std::normal_distribution<float> noise(0.0f, 6.0f);
+    const int quiet = static_cast<int>(quiet_s * rate);
+    const int moving = static_cast<int>(seconds * rate);
+    std::vector<AccelSample> out;
+    for (int i = 0; i < moving + 2 * quiet; ++i) {
+        const float t = static_cast<float>(i) / rate;
+        AccelSample s{t, noise(rng) * 0.1f, noise(rng) * 0.1f, 9810.0f + noise(rng) * 0.1f};
+        if (i >= quiet && i < quiet + moving) {
+            for (const auto& tone : tones) {
+                const float ph = kTwoPi * tone.freq_hz * t;
+                s.x += tone.amp_x * std::sin(ph) + noise(rng);
+                s.y += tone.amp_y * std::sin(ph);
+            }
+        }
+        out.push_back(s);
+    }
+    return out;
+}
+
+std::string fixture_dir() {
+    std::string src = __FILE__;
+    auto pos = src.rfind("/tests/unit/");
+    if (pos != std::string::npos) {
+        return src.substr(0, pos) + "/tests/fixtures/motor_ripple/";
+    }
+    return "tests/fixtures/motor_ripple/";
+}
+
+/// One motor's sweep from the spike fixtures (per-speed r1/r2/r4, null above the ceiling).
+MotorSweep load_sweep(const std::string& file, const std::string& motor) {
+    std::ifstream f(fixture_dir() + file);
+    REQUIRE(f.is_open());
+    const auto j = nlohmann::json::parse(f, nullptr, false);
+    REQUIRE_FALSE(j.is_discarded());
+    MotorSweep sweep;
+    sweep.motor = motor == "stepper_x" ? MotorId::StepperX : MotorId::StepperY;
+    for (const auto& row : j["motors"][motor]) {
+        SpeedResult r;
+        r.speed_mm_s = row["speed"].get<float>();
+        const char* keys[] = {"r1", "r2", "r4"};
+        for (size_t k = 0; k < 3; ++k) {
+            if (!row[keys[k]].is_null()) {
+                r.ripple[k] = row[keys[k]].get<float>();
+            }
+        }
+        sweep.speeds.push_back(r);
+    }
+    return sweep;
+}
+
+void check_band(const RippleBand& b, float lo, float hi, int harmonic) {
+    CHECK(b.lo_mm_s == Approx(lo).margin(0.2f));
+    CHECK(b.hi_mm_s == Approx(hi).margin(0.2f));
+    CHECK(b.harmonic == harmonic);
+}
+
+constexpr const char* kVoron = "voron24_tmc2240_adxl345.json";
+
+} // namespace
+
+TEST_CASE("idle stretches at either end of a capture do not dilute the ripple",
+          "[ripple][analysis]") {
+    const float f1 = ripple_freq_hz(172.5f, 1, 0.8f);
+    const auto plain =
+        analyze_capture(capture(3200.0f, 3.0f, {{f1, 800.0f, 0.0f}}), 3200.0f, 172.5f, 0.8f);
+    const auto padded =
+        analyze_capture(capture(3200.0f, 3.0f, {{f1, 800.0f, 0.0f}}, 0.5f), 3200.0f, 172.5f, 0.8f);
+    REQUIRE(padded.ripple[0].has_value());
+    CHECK(*padded.ripple[0] == Approx(800.0f).epsilon(0.05));
+    // A second of silence is about 50 frames; only the few that straddle an
+    // edge (up to 4 per edge at quarter-frame hops) carry motion and count.
+    CHECK(padded.frames_used <= plain.frames_used + 8);
+}
+
+TEST_CASE("bands from both motors merge, and advice steps just outside them", "[ripple][bands]") {
+    auto all = find_bands(load_sweep(kVoron, "stepper_x"), 0.8f);
+    const auto y = find_bands(load_sweep(kVoron, "stepper_y"), 0.8f);
+    all.insert(all.end(), y.begin(), y.end());
+    const auto merged = merge_bands(all);
+    REQUIRE(merged.size() == 4);
+    check_band(merged[1], 77.0f, 97.0f, 2);
+    CHECK(band_containing(merged, 86.0f) != nullptr);
+    CHECK(band_containing(merged, 100.0f) == nullptr);
+    CHECK(nearest_clear_speed(merged, 86.0f, true) == 76);
+    CHECK(nearest_clear_speed(merged, 86.0f, false) == 97); // the band ends at 96.95
+    CHECK(nearest_clear_speed(merged, 120.0f, true) == 113);
+    CHECK(nearest_clear_speed(merged, 170.0f, false) == 180);
+    RippleBand top;
+    top.lo_mm_s = 290.0f;
+    top.hi_mm_s = 300.0f;
+    CHECK_FALSE(nearest_clear_speed({top}, 295.0f, false).has_value());
+    // A band edge too large for a float step to move past still ends the search.
+    RippleBand huge;
+    huge.lo_mm_s = 10.0f;
+    huge.hi_mm_s = 1.0e9f;
+    CHECK_FALSE(nearest_clear_speed({huge}, 50.0f, false).has_value());
 }

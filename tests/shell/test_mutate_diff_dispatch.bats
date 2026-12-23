@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/mutate-diff.sh (make mutate-diff) runs the mutation gate locally only
-# where mutate_diff.py says parallel workers can run (--probe-workers). Anywhere
-# else it hands the run to the test host, which mutates the PUSHED HEAD, so it
-# refuses when that would judge something other than the tree here.
 
 load helpers
 

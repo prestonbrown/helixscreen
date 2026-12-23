@@ -9,6 +9,7 @@ translations:
   " · Tuned in {} rounds": " · {} turda ayarlandı"
   " · {} loosened about {}": " · {} yaklaşık {} gevşetildi"
   " · {} tightened about {}": " · {} yaklaşık {} sıkıldı"
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': '{} üzerindeki etiket Spoolman makarası #{} ile eşleştirilsin mi? Yazıcı etiketi okuduğunda makarayı tanır.'
   'Link to a {}': '{} ile bağla'
   'Spool {}': 'Makara {}'
   'The dryer''s spools could not be saved': 'Kurutucunun makaraları kaydedilemedi'
@@ -684,6 +685,7 @@ translations:
   "Bed Screws": "Tabla Vidaları"
   "Bed Temp": "Tabla Sıcaklığı"
   "Bed Temperature": "Tabla Sıcaklığı"
+  Bed check sensitivity: "Tabla kontrol hassasiyeti"
   "Bed check turned off": "Tabla kontrolü kapatıldı"
   "Bed clear · Start next": "Tabla boş · Sonrakini başlat"
   "Bed cooling, spools still on the bed:": "Tabla soğuyor, makaralar hâlâ tablada:"
@@ -2631,9 +2633,12 @@ translations:
   "Hide Firmware Noise": "Firmware Günlük Gürültüsünü Gizle"
   "Hide Temperature Reports": "Sıcaklık Bildirimlerini Gizle"
   "Hide the on-screen keyboard while a USB keyboard is attached": "USB klavye takılıyken ekran klavyesini gizle"
+  High: "Yüksek"
   "High Flow needs a 0.4 mm nozzle": "Yüksek akış için 0,4 mm nozul gerekir"
   "High Fly": "Yüksek Uçuş"
   "High Water Mark": "En Yüksek Değer"
+  High flags a problem sooner: "Yüksek, sorunu daha erken bildirir"
+  High flags objects on the bed sooner: "Yüksek, tabladaki nesneleri daha erken bildirir"
   "High-temp": "Yüksek sıcaklık"
   "Hold anywhere to cancel": "İptal etmek için ekranda herhangi bir yere basılı tutun"
   "Hold slicer prints that do not fit": "Yazıcı sınırlarını aşan baskıları beklet"
@@ -3249,6 +3254,7 @@ translations:
   "Loud": "Gürültülü"
   "Loud and hot at times.": "Zaman zaman gürültülü ve sıcak olabilir."
   "Loud at times.": "Zaman zaman gürültülü olabilir."
+  Low: "Düşük"
   "Low Memory": "Yetersiz Bellek"
   "Lower": "Alt"
   "Lower bed": "Tablayı indir"
@@ -4605,7 +4611,9 @@ translations:
   Remaining distance: 'Kalan mesafe'
   "Remaining weight": "Kalan ağırlık"
   Remap tools and Endless Spool backups: "Araçları ve Kesintisiz Makara yedeklerini yeniden eşle"
+  Remember: 'Hatırla'
   "Remember slot spool details across an eject": "Çıkarma işleminden sonra yuva ve makara bilgilerini hatırla"
+  Remember this tag?: 'Bu etiket hatırlansın mı?'
   "Reminder Intervals": "Hatırlatma Aralıkları"
   "Reminder intervals": "Hatırlatma aralıkları"
   "Remove": "Kaldır"
@@ -5305,6 +5313,7 @@ translations:
   "Spaghetti Detection": "Spagetti hatası algılama"
   "Spaghetti detected": "Spagetti hatası algılandı"
   "Spaghetti detected (%d%%)": "Spagetti hatası algılandı (%d%%)"
+  Spaghetti sensitivity: "Spagetti hassasiyeti"
   "Speaker": "Hoparlör"
   "Speed": "Hız"
   "Speed & Flow in mm/s": "Hız ve akış (mm/s)"
@@ -5981,6 +5990,8 @@ translations:
   "The printer could not work out where to resume.": "Yazıcı baskının nereden sürdürüleceğini belirleyemedi."
   "The printer did not change its bed check": "Yazıcı tabla kontrol ayarını değiştirmedi"
   "The printer did not change its bed check: {}": "Yazıcı tabla kontrol ayarını değiştirmedi: {}"
+  The printer did not change its detection level: "Yazıcı algılama düzeyini değiştirmedi"
+  'The printer did not change its detection level: {}': "Yazıcı algılama düzeyini değiştirmedi: {}"
   "The printer did not confirm the calibration.": "Yazıcı kalibrasyonu onaylamadı."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."
   "The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.": "Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."
@@ -6102,7 +6113,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'Makaranın kaydı saklandı, ancak kanal kaydedilmedi: {}.'
   "The step didn't finish": "Adım tamamlanmadı"
   "The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.": "Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : '{} üzerindeki etiket Spoolman makarası #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi? Aksi halde yazıcı etiketi bir sonraki okuyuşunda eski makaraya döner.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Bu yazıcıda basınç ilerlemesini etiket okuyucu ayarlar, bu yüzden makaraya kaydedilen bir değer kullanılmaz.'
+  'The tag was not remembered: the spool changed': 'Etiket hatırlanmadı: makara değişti'
   "The temperature was changed elsewhere.": "Sıcaklık başka bir yerden değiştirildi."
   "The tensioners pull each belt to its target": "Gerdiriciler her kayışı hedef gerginliğine çeker"
   "The test tower is not in the printer's config yet.": "Test kulesi henüz yazıcının yapılandırmasında yok."

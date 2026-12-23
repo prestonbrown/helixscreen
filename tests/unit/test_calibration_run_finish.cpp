@@ -261,36 +261,6 @@ TEST_CASE_METHOD(FinishFixture,
     panel.set_api(nullptr);
 }
 
-TEST_CASE("the results button and the stop confirmation announce a restart only when one happens",
-          "[calibration_run]") {
-    using helix::ui::results_primary_label;
-    CHECK(results_primary_label(true, false, true) == "Save and restart Klipper");
-    CHECK(results_primary_label(true, true, true) == "Save and restart Klipper");
-    CHECK(results_primary_label(true, true, false) == "Save");
-    CHECK(results_primary_label(false, true, false) == "Done");
-    CHECK(results_primary_label(false, false, true) == "Done");
-
-    using Effect = CalibrationRun::StopEffect;
-    struct Row {
-        Effect effect;
-        bool restarts;
-        bool drops;
-    };
-    const Row rows[] = {{Effect::EndsStep, false, false},
-                        {Effect::Restarts, true, false},
-                        {Effect::RestartDropsResults, true, true}};
-    for (const auto& row : rows) {
-        const std::string message = helix::ui::stop_confirm_message(row.effect);
-        INFO(message);
-        CHECK((message.find("restarts") != std::string::npos) == row.restarts);
-        CHECK((message.find("drops the results") != std::string::npos) == row.drops);
-    }
-    // Stopping while the printer finishes a failed step's command stops nothing in it.
-    const std::string finishes = helix::ui::stop_confirm_message(Effect::PrinterFinishes);
-    CHECK(finishes.find("stops") == std::string::npos);
-    CHECK(finishes.find("finishes the command") != std::string::npos);
-}
-
 TEST_CASE_METHOD(FinishFixture,
                  "the results' BEFORE is the saved value each step started from, per heater",
                  "[calibration_run]") {

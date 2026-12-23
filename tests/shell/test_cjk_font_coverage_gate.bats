@@ -1,19 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_cjk_font_coverage.py — the CJK artifact gate.
-#
-# The staleness gate compares translations against the MANIFEST, which is what
-# the bake intended. This gate parses the .bin files themselves — the cmap
-# tables lv_binfont_loader.c walks at runtime — so a stale, truncated or
-# half-written bake cannot hide behind a freshly written manifest. Both gates
-# green together mean: every CJK codepoint any locale needs resolves to a
-# glyph in every shipped runtime font.
-#
-# The green fixture is the repo's real noto_sans_cjk_14.bin plus the real
-# manifest, not a hand-built .bin: a synthetic fixture could not prove the
-# parser against the format lv_font_conv actually emits (four cmap subtable
-# types whose numeric codes come from the writer, not from LVGL's enum order).
+# Meta-tests for scripts/check_cjk_font_coverage.py, which parses the baked .bin
+# cmaps. The fixture is the repo's real 14px bin and manifest, so the parser is
+# held to what lv_font_conv emits.
 
 GATE="scripts/check_cjk_font_coverage.py"
 
@@ -51,4 +41,3 @@ run_gate() {
     [ "$status" -eq 1 ] || fail "uncovered filename character must fail, got $status: $output"
     echo "$output" | grep -q "noto_sans_cjk_filename_.*中" || fail "did not name it: $output"
 }
-

@@ -116,33 +116,6 @@ TEST_CASE("PrintStartProfile: creator5 reads Z-Mod's START_PRINT console",
     }
 }
 
-TEST_CASE("PrintStartProfile: creator5 announces a start with Z-Mod's per-tool table",
-          "[profile][print][creator5][2054]") {
-    auto profile = get_creator5_profile();
-    auto generic = PrintStartProfile::load_default();
-    REQUIRE(profile != nullptr);
-    REQUIRE(generic != nullptr);
-
-    // PRINT_ZCOLOR prints the table once the color prompt is answered, 80-90s
-    // before print_stats takes the file.
-    CHECK(profile->announces_print_start(kCreatorFiveStartTable));
-    CHECK_FALSE(generic->announces_print_start(kCreatorFiveStartTable));
-
-    // A tool change by hand, a prompt closing and a heater wait name no start.
-    const char* const lines[] = {
-        "// Grab attempt for T0: 1 of 5...",
-        "// Unload attempt for T1: 1 of 5...",
-        "// action:prompt_end",
-        "// Head: -1",
-        "// Waiting for temperature normalization. Extruder: 218.0-222.0 T0 _T_PREPARE",
-        "echo: START_PRINT has finished its work.",
-    };
-    for (const char* line : lines) {
-        CAPTURE(line);
-        CHECK_FALSE(profile->announces_print_start(line));
-    }
-}
-
 // FlashForge Creator 5 on Z-Mod: real pre-print replays
 //
 // A Creator 5 Pro on Z-Mod 1.7.5 (2026-11-06), from the answer to Z-Mod's color

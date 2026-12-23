@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Regression tests for the uninstall-reinstall race hardening:
 #   - moonraker [update_manager helixscreen] section must be removed BEFORE
 #     INSTALL_DIR (so an auto-refresh or mid-uninstall Mainsail click can't
-#     race a re-extract against us)
-#   - .uninstalling sentinel must be dropped at the start and swept at the end
-#   - helixscreen-update.service template must check for the sentinel
-#   - uninstall.sh must refuse to run from inside INSTALL_DIR (self-delete)
-#   - install.sh --uninstall must refuse the same when $0 is inside INSTALL_DIR
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -29,9 +23,6 @@ setup() {
     export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root/.helixscreen"
 }
 
-# Sentinel helpers
-
-# helixscreen-update.service hard-codes these two paths, so they must match.
 @test "uninstalling sentinel paths are the ones the shipped update unit tests" {
     grep -q "/var/lib/helixscreen/.uninstalling" "$WORKTREE_ROOT/config/helixscreen-update.service"
     grep -q "@@INSTALL_PARENT@@/.helixscreen/.uninstalling" "$WORKTREE_ROOT/config/helixscreen-update.service"
@@ -57,40 +48,19 @@ ROWS
     [ ! -f "$HELIX_STATE_VAR_LIB/.uninstalling" ]
 }
 
-# Order-of-operations: moonraker section gone BEFORE install dir
-
-# Sentinel-aware update.service template
-
-# Self-delete guards
-
-@test "guard_self_delete refuses to run from inside INSTALL_DIR, trailing slash or not" {
-    local dir="$BATS_TEST_TMPDIR/opt/helixscreen" slash
+@test "uninstall.sh and install.sh --uninstall refuse to run from inside INSTALL_DIR" {
+    local dir="$BATS_TEST_TMPDIR/opt/helixscreen" row script arg
     mkdir -p "$dir"
     cp "$UNINSTALL_BUNDLE" "$dir/uninstall.sh"
-    for slash in "" /; do
-        echo "row: $slash"
-        INSTALL_DIR="$dir$slash" run sh "$dir/uninstall.sh" --force
-        [ "$status" -ne 0 ] || { echo "row: '$slash': ran"; return 1; }
-        contains "Refusing to run" "$output"
-        [ -f "$dir/uninstall.sh" ]
+    cp "$INSTALL_BUNDLE" "$dir/install.sh"
+    for row in "uninstall.sh|--force|" "uninstall.sh|--force|/" "install.sh|--uninstall|"; do
+        IFS='|' read -r script arg slash <<< "$row"
+        INSTALL_DIR="$dir$slash" run sh "$dir/$script" "$arg"
+        [ "$status" -ne 0 ] || { echo "row: $row: ran"; return 1; }
+        contains "Refusing to run" "$output" || { echo "row: $row: $output"; return 1; }
+        [ -f "$dir/$script" ] || { echo "row: $row: deleted itself"; return 1; }
     done
 }
-
-@test "install.sh --uninstall refuses when \$0 is inside INSTALL_DIR" {
-    INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    mkdir -p "$INSTALL_DIR"
-    cp "$INSTALL_BUNDLE" "$INSTALL_DIR/install.sh"
-
-    run sh "$INSTALL_DIR/install.sh" --uninstall
-    [ "$status" -ne 0 ]
-    echo "$output" | grep -qi "Refusing to run --uninstall"
-    [ -d "$INSTALL_DIR" ]
-    [ -f "$INSTALL_DIR/install.sh" ]
-}
-
-# Sentinel sweep — file is actually removed, not just the parent dir
-
-# Determinism: every consumer builds its own bundle, and they must agree byte for byte
 
 @test "both bundlers regenerate identical output, pins included" {
     local pins="$BATS_TEST_TMPDIR/pins.txt" a="$BATS_TEST_TMPDIR/a.sh" b="$BATS_TEST_TMPDIR/b.sh"

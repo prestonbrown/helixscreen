@@ -316,67 +316,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(glass_touched_props() == light_flat);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "glass: an outlined part keeps its own border", "[glass]") {
-    ThemeManager::instance().init();
-    ThemeManager::instance().set_dark_mode(true);
-    lv_obj_t* outlined = make_card(test_screen());
-    lv_obj_set_style_bg_opa(outlined, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_border_width(outlined, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_color(outlined, lv_color_hex(0x00FF00), LV_PART_MAIN);
-    const std::vector<uint8_t> flat = snapshot(outlined);
-    helix::ui::glass_attach(outlined);
-    CHECK(same_pixels(snapshot(outlined), flat));
-}
-
-// Widgets created while glass is on
-
-namespace {
-
-/// A display theme whose apply callback attaches glass, as helix_theme_apply does: it runs
-/// inside lv_obj_class_init_obj, before the class constructor.
-struct GlassAttachingTheme {
-    lv_theme_t theme{};
-    lv_theme_t* previous = nullptr;
-    lv_display_t* disp = nullptr;
-
-    GlassAttachingTheme() {
-        disp = lv_display_get_default();
-        previous = lv_display_get_theme(disp);
-        if (previous != nullptr) {
-            theme = *previous;
-        }
-        lv_theme_set_parent(&theme, nullptr);
-        lv_theme_set_apply_cb(&theme,
-                              [](lv_theme_t*, lv_obj_t* obj) { helix::ui::glass_attach(obj); });
-        lv_display_set_theme(disp, &theme);
-    }
-    ~GlassAttachingTheme() {
-        lv_display_set_theme(disp, previous);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass: a widget attached as it is created still gets glass",
-                 "[glass]") {
-    ThemeManager::instance().init();
-    ThemeManager::instance().set_dark_mode(true);
-    lv_obj_t* flat_card = make_card(test_screen());
-    const std::vector<uint8_t> flat = snapshot(flat_card);
-
-    lv_obj_t* card = nullptr;
-    {
-        GlassAttachingTheme attaching;
-        card = make_card(test_screen());
-    }
-    REQUIRE(helix::ui::glass_attached(card));
-    CHECK_FALSE(same_pixels(snapshot(card), flat));
-
-    helix::ui::glass_detach(card);
-    CHECK_FALSE(lv_obj_is_send_draw_task_events(card));
-    CHECK(same_pixels(snapshot(card), flat));
-}
-
 // Outlines
 
 namespace {

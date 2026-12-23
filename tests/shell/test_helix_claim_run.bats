@@ -71,4 +71,3 @@ wait_for_file() {
     [ ! -e "$BATS_TEST_TMPDIR/ran" ]
     contains "someone else" "$(cat "$CF")"
 }
-

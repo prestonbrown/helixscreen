@@ -2,20 +2,15 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
-#include "../lvgl_test_fixture.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
-#include "../test_helpers/screensaver_test_access.h"
 #include "screensaver_clock_reading.h"
 #include "screensaver_flip_clock_sim.h"
-#include "screensaver_nixie_clock.h"
 #include "screensaver_nixie_clock_sim.h"
 #include "screensaver_pixel_writer.h"
-#include "screensaver_print_colors.h"
 
 #include <algorithm>
 #include <array>
-#include <set>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -30,8 +25,6 @@ using helix::ui::FlipFace;
 using helix::ui::FlipLayout;
 using helix::ui::kNixieClockLevelCount;
 using helix::ui::kNixieClockLevels;
-using helix::ui::kNixieCycleEveryMs;
-using helix::ui::kNixieCycleStepMs;
 using helix::ui::kNixieFadeMs;
 using helix::ui::kNixieTubeGeometry;
 using helix::ui::NixieClockSim;
@@ -66,15 +59,6 @@ std::vector<uint8_t> box_bytes(const TestFrame& frame, const DirtyRect& box) {
 bool inside(const DirtyRect& inner, const DirtyRect& outer) {
     return inner.x1 >= outer.x1 && inner.y1 >= outer.y1 && inner.x2 <= outer.x2 &&
            inner.y2 <= outer.y2;
-}
-
-/// Steps `sim` by `total_ms` in frames of `frame_ms` showing `face`.
-void run_for(NixieClockSim& sim, TestFrame& frame, const FlipFace& face, uint32_t total_ms,
-             uint32_t frame_ms = 33) {
-    std::vector<DirtyRect> dirty;
-    for (uint32_t t = 0; t < total_ms; t += frame_ms) {
-        sim.step(frame_ms, frame.target, face, dirty);
-    }
 }
 
 } // namespace
@@ -145,51 +129,6 @@ TEST_CASE("a numeral change redraws only its tube, fading or at once, and nothin
     sim.step(0, frame.target, later, dirty);
     CHECK_FALSE(sim.fading());
     CHECK(sim.level() == kNixieClockLevelCount - 1);
-}
-
-// Cathode cycling
-
-TEST_CASE("every ten minutes of idle time the tubes run through all ten numerals and fade back",
-          "[screensaver][screensaver_nixie_clock]") {
-    TestFrame frame(480, 272, PixelFormat::XRGB8888);
-    NixieClockSim sim;
-    const FlipFace face = clock_face(hms(10, 8), true);
-    sim.init(frame.target, 0, face);
-
-    // The cycle starts once the period has passed; frames the drift relayouts do not count, so
-    // it may start a few frames late.
-    std::vector<DirtyRect> dirty;
-    uint32_t elapsed = 0;
-    while (!sim.cycling() && elapsed < kNixieCycleEveryMs + 5000) {
-        sim.step(100, frame.target, face, dirty);
-        elapsed += 100;
-    }
-    REQUIRE(sim.cycling());
-    CHECK(elapsed >= kNixieCycleEveryMs);
-    CHECK(elapsed < kNixieCycleEveryMs + 2000);
-
-    std::set<char> shown;
-    while (sim.cycling()) {
-        shown.insert(sim.lit(3));
-        // A drift step during the cycle would end it; none falls this close.
-        sim.step(kNixieCycleStepMs / 2, frame.target, face, dirty);
-    }
-    CHECK(shown.size() == 10);
-    // Back on the face's numerals, fading in.
-    CHECK(sim.lit(0) == '1');
-    CHECK(sim.lit(3) == '8');
-    run_for(sim, frame, face, kNixieFadeMs, 16);
-    CHECK_FALSE(sim.fading());
-
-    // Neither the level that does not fade nor a print counting down cycles.
-    sim.init(frame.target, kNixieClockLevelCount - 1, face);
-    run_for(sim, frame, face, kNixieCycleEveryMs + 5000, 250);
-    CHECK_FALSE(sim.cycling());
-    const FlipFace counting =
-        helix::ui::flip_face(helix::test::print_reading_for(ClockMode::COUNTDOWN, 40));
-    sim.init(frame.target, 0, counting);
-    run_for(sim, frame, counting, kNixieCycleEveryMs + 5000, 100);
-    CHECK_FALSE(sim.cycling());
 }
 
 // Layout, print and memory

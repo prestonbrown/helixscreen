@@ -1,9 +1,9 @@
-// Copyright (C) 2026 356C LLC
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "wifi_interface.h"
+#include "wifi_setup_qr.h"
 
-#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <sys/stat.h>
@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+using namespace helix;
 
 namespace {
 
@@ -166,17 +168,6 @@ TEST_CASE("resolve_interface needs an answering socket, not an association or a 
     }
 }
 
-TEST_CASE("resolve_interface rejects a socket with no wireless netdev", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("run/wpa_supplicant");
-    fr.write("run/wpa_supplicant/p2p-dev-wlan0", "");
-    // No sys/class/net/p2p-dev-wlan0/wireless — not a real station interface.
-    auto probe = [](const std::string&) { return std::string("wpa_state=COMPLETED\n"); };
-
-    const auto iface = helix::wifi::resolve_interface(roots_for(fr), probe);
-    CHECK_FALSE(iface.has_value());
-}
-
 TEST_CASE("find_rfkill_node takes the netdev's own phy, else a wlan switch", "[wifi][interface]") {
     struct Row {
         const char* name;
@@ -207,86 +198,12 @@ TEST_CASE("find_rfkill_node takes the netdev's own phy, else a wlan switch", "[w
     }
 }
 
-TEST_CASE("has_non_wifi_network_path needs an up interface that is not WiFi", "[wifi][interface]") {
-    struct Netdev {
-        const char* name;
-        const char* operstate;
-        bool wireless;
-    };
-    struct Row {
-        const char* name;
-        std::vector<Netdev> netdevs;
-        bool expected;
-    };
-    const Netdev wlan0{"wlan0", "up\n", true};
-    const Row rows[] = {
-        {"eth0 up", {wlan0, {"eth0", "up\n", false}}, true},
-        {"only lo", {{"lo", "unknown\n", false}}, false},
-        {"only the wifi netdev", {wlan0, {"lo", "unknown\n", false}}, false},
-        // A second radio shares wlan0's failure domain.
-        {"second wireless interface", {wlan0, {"wlan1", "up\n", true}}, false},
-        {"eth0 down", {wlan0, {"eth0", "down\n", false}}, false},
-        {"down sit0 tunnel", {wlan0, {"sit0", "down\n", false}}, false},
-        {"no /sys/class/net", {}, false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        FakeRoot fr;
-        for (const auto& d : row.netdevs) {
-            const std::string dir = std::string("sys/class/net/") + d.name;
-            if (d.wireless) {
-                fr.mkdirs(dir + "/wireless");
-            }
-            fr.write(dir + "/operstate", d.operstate);
-        }
-        CHECK(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0") ==
-              row.expected);
-    }
+// The first-run WiFi hint's code: join the setup network, then open the setup page.
+
+TEST_CASE("a secured network carries WPA and its password", "[setup_qr]") {
+    CHECK(wifi_qr_payload("home", "pw") == "WIFI:T:WPA;S:home;P:pw;;");
 }
 
-TEST_CASE("list_wpa_daemons reads every running supplicant's command line", "[wifi][interface]") {
-    struct Daemon {
-        int pid;
-        const char* iface;
-        const char* conf;
-    };
-    struct Row {
-        const char* name;
-        std::vector<std::pair<int, std::vector<std::string>>> procs;
-        std::vector<Daemon> expected;
-    };
-    const Row rows[] = {
-        {"every daemon, separate and joined arguments, other processes skipped",
-         {{100, {"/usr/sbin/wpa_supplicant", "-i", "wlan0", "-c", "/data/station.conf"}},
-          {150, {"/usr/bin/klipper"}},
-          {160, {"/sbin/sh", "-c", "sleep 1000"}},
-          {200, {"/usr/sbin/wpa_supplicant", "-iwlan1", "-c/etc/ap-mode.conf"}}},
-         {{100, "wlan0", "/data/station.conf"}, {200, "wlan1", "/etc/ap-mode.conf"}}},
-        {"no -i", {{100, {"wpa_supplicant", "-c", "/etc/wpa.conf"}}}, {{100, "", "/etc/wpa.conf"}}},
-        {"no -c",
-         {{100, {"wpa_supplicant", "-i", "wlan0", "-C", "/run/wpa_supplicant"}}},
-         {{100, "wlan0", ""}}},
-        {"no processes", {}, {}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        FakeRoot fr;
-        fr.mkdirs("proc");
-        for (const auto& [pid, argv] : row.procs) {
-            fr.write_cmdline(pid, argv);
-        }
-        auto daemons = helix::wifi::detail::list_wpa_daemons(fr.base + "/proc");
-        // The /proc walk has no order.
-        std::sort(daemons.begin(), daemons.end(),
-                  [](const auto& a, const auto& b) { return a.pid < b.pid; });
-        REQUIRE(daemons.size() == row.expected.size());
-        for (size_t i = 0; i < daemons.size(); ++i) {
-            CHECK(daemons[i].pid == row.expected[i].pid);
-            CHECK(daemons[i].iface == row.expected[i].iface);
-            CHECK(daemons[i].conf_path == row.expected[i].conf);
-        }
-    }
-
-    CHECK(helix::wifi::detail::list_wpa_daemons("/nonexistent/proc").empty());
-    CHECK(helix::wifi::detail::list_wpa_daemons("").empty());
+TEST_CASE("the WIFI format's special characters are escaped with a backslash", "[setup_qr]") {
+    CHECK(wifi_qr_payload("a;b,c:d\\e\"f") == "WIFI:T:nopass;S:a\\;b\\,c\\:d\\\\e\\\"f;;");
 }

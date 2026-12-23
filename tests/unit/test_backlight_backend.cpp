@@ -161,14 +161,6 @@ struct FakeSysfsBacklight {
     FakeSysfsBacklight& operator=(const FakeSysfsBacklight&) = delete;
 };
 
-TEST_CASE("Sysfs backend discovers fake backlight device", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake;
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-
-    REQUIRE(backend->is_available());
-    REQUIRE(std::string(backend->name()) == "Sysfs");
-}
-
 // Root ignores file modes, so a root test host probes as an unprivileged user.
 // Every change of the effective uid makes the kernel mark the process
 // non-dumpable, which hides its /proc entries from other processes: the rest of
@@ -196,26 +188,6 @@ struct ScopedUnprivilegedEuid {
     }
 };
 
-TEST_CASE("Sysfs backend is unavailable when brightness cannot be written",
-          "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(255);
-    const fs::path brightness = fake.device_dir / "brightness";
-
-    fs::permissions(brightness, fs::perms::all);
-    {
-        ScopedUnprivilegedEuid unprivileged;
-        REQUIRE(BacklightBackend::create_sysfs(fake.base_dir.string())->is_available());
-    }
-
-    fs::permissions(brightness,
-                    fs::perms::owner_read | fs::perms::group_read | fs::perms::others_read);
-    ScopedUnprivilegedEuid unprivileged;
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-
-    CHECK_FALSE(backend->is_available());
-    CHECK_FALSE(backend->set_brightness(50));
-}
-
 TEST_CASE("Sysfs backend honors /display/backlight_floor_percent",
           "[api][backlight][sysfs][1709]") {
     ScopedBacklightFloor floor(20);
@@ -231,94 +203,6 @@ TEST_CASE("Sysfs backend honors /display/backlight_floor_percent",
     REQUIRE(backend->set_brightness(0));
     REQUIRE(fake.read_file("brightness") == "0");
     REQUIRE(fake.read_file("bl_power") == "1");
-}
-
-TEST_CASE("Sysfs backend reports a write the kernel rejects", "[api][backlight][sysfs][1595]") {
-    // /dev/full opens successfully and fails every write() with ENOSPC, which is
-    // the shape of a sysfs attribute whose store handler refuses the value. A
-    // buffered stream defers the write to flush, so stream state inspected before
-    // closing still reads clean and a rejected write reports success.
-    FakeSysfsBacklight fake;
-    fs::remove(fake.device_dir / "brightness");
-    fs::create_symlink("/dev/full", fake.device_dir / "brightness");
-
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    REQUIRE_FALSE(backend->set_brightness(50));
-}
-
-TEST_CASE("Sysfs backend writes brightness, and bl_power only when its state changes",
-          "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(255);
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-    REQUIRE(fake.read_file("bl_power") == "0");
-
-    REQUIRE(backend->set_brightness(50));
-    CHECK(fake.read_file("brightness") == "127");
-    // A marker the backend would overwrite with "0" if it wrote bl_power again.
-    fake.write_file("bl_power", "7");
-    REQUIRE(backend->set_brightness(40));
-    REQUIRE(backend->set_brightness(20));
-    CHECK(fake.read_file("bl_power") == "7");
-
-    REQUIRE(backend->set_brightness(0));
-    CHECK(fake.read_file("brightness") == "0");
-    CHECK(fake.read_file("bl_power") == "1");
-    fake.write_file("bl_power", "7");
-    REQUIRE(backend->set_brightness(0));
-    CHECK(fake.read_file("bl_power") == "7");
-
-    REQUIRE(backend->set_brightness(75));
-    CHECK(fake.read_file("bl_power") == "0");
-}
-
-TEST_CASE("Sysfs backend works without bl_power file", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake;
-    // Remove bl_power to simulate a driver that doesn't expose it
-    fs::remove(fake.device_dir / "bl_power");
-
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    // Should still work — bl_power write is non-fatal
-    REQUIRE(backend->set_brightness(0));
-    REQUIRE(fake.read_file("brightness") == "0");
-
-    REQUIRE(backend->set_brightness(100));
-    REQUIRE(fake.read_file("brightness") == "255");
-}
-TEST_CASE("Sysfs supports_dimming() returns false when max_brightness=1",
-          "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(1); // Binary backlight (GPIO on/off)
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-    REQUIRE_FALSE(backend->supports_dimming());
-}
-
-TEST_CASE("Binary backlight maps any non-zero brightness to ON", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(1); // Binary backlight (GPIO on/off)
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    // Any non-zero percent must map to 1 (ON), not truncate to 0 via
-    // integer division. This was the root cause of AD5X wake failure (#326).
-    REQUIRE(backend->set_brightness(50));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    REQUIRE(backend->set_brightness(10));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    REQUIRE(backend->set_brightness(1));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    REQUIRE(backend->set_brightness(100));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    // 0% must still turn OFF
-    REQUIRE(backend->set_brightness(0));
-    REQUIRE(fake.read_file("brightness") == "0");
 }
 
 #endif // __linux__

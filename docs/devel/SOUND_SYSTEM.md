@@ -685,12 +685,11 @@ if (SoundManager::instance().is_available()) {
 | `assets/config/sounds/retro.json` | Retro chiptune theme (13 sounds, 8-bit style) |
 | `assets/config/sounds/miami_vice.json` | Miami Vice theme (13 sounds, punchy 80s electronic) |
 | `assets/config/sounds/crocketts_theme.json` | Crockett's Theme (13 sounds, warm Jan Hammer synth) |
-| `tests/unit/test_sound_theme.cpp` | Theme parser tests |
+| `tests/unit/test_sound_engine.cpp` | Theme parser tests. The render source slot: the promise `clear()` makes and the call it does not hold a lock across |
 | `tests/unit/test_sound_sequencer.cpp` | Sequencer tests |
 | `tests/unit/test_sdl_sound_backend.cpp` | SDL backend tests |
 | `tests/unit/test_pwm_sound_backend.cpp` | PWM backend tests |
-| `tests/unit/test_render_source_slot.cpp` | The render source slot: the promise `clear()` makes and the call it does not hold a lock across |
-| `tests/unit/test_m300_sound_backend.cpp` | M300 backend tests |
+| `tests/unit/test_m300_sound.cpp` | M300 backend tests |
 
 ---
 

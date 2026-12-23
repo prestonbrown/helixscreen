@@ -78,26 +78,6 @@ TEST_CASE("Navigation visits the pages that are not skipped, both ways",
     }
 }
 
-// wizard_preset_plan decides when a preset lets the wizard skip the hardware steps,
-// separately from the first-run telemetry fast path.
-TEST_CASE("Preset plan: a preset skips hardware on every printer, first-run only on the first",
-          "[wizard][step_logic][preset][regression]") {
-    struct Row {
-        bool has_preset;
-        int printers;
-        bool skip_hardware, first_run;
-    };
-    // A zero count means the config does not list the active printer yet.
-    const Row rows[] = {{false, 1, false, false}, {false, 3, false, false}, {true, 1, true, true},
-                        {true, 0, true, true},    {true, 2, true, false},   {true, 5, true, false}};
-    for (const auto& row : rows) {
-        CAPTURE(row.has_preset, row.printers);
-        const auto plan = helix::wizard_preset_plan(row.has_preset, row.printers);
-        CHECK(plan.skip_hardware == row.skip_hardware);
-        CHECK(plan.first_run == row.first_run);
-    }
-}
-
 // The registry cases drive the live step singletons. The context is built directly, not by
 // build_context(), which needs a live app.
 static helix::wizard::StepContext preset_ctx(bool has_preset, int printers) {

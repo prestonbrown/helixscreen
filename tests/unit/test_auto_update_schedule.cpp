@@ -213,33 +213,6 @@ TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: installs once in the 
     CHECK(installs == 1);
 }
 
-// The installed build can report a version other than the release it came from, so the
-// release stays on offer after the restart.
-TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: after a restart only a failed or newer release installs",
-                 "[auto_update]") {
-    auto restart = [&](const char* offered) {
-        // Forgets the in-memory attempt.
-        UpdateCheckerTestAccess::reset_auto_schedule(checker);
-        UpdateCheckerTestAccess::seed_available_update(checker, offered);
-    };
-    REQUIRE(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-
-    // No success was recorded (download or install.sh failed): retried.
-    restart("9.9.9");
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-    CHECK(installs == 2);
-
-    UpdateCheckerTestAccess::remember_auto_installed(checker, "9.9.9");
-    restart("9.9.9");
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Wait);
-    CHECK(installs == 2);
-
-    restart("99.1.0");
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-    CHECK(installs == 3);
-}
-
 TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: no install while Klipper is not ready",
                  "[auto_update]") {
     for (KlippyState bad : {KlippyState::ERROR, KlippyState::SHUTDOWN, KlippyState::STARTUP}) {
@@ -263,14 +236,6 @@ TEST_CASE_METHOD(AutoUpdateTickFixture,
 }
 
 TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: a stored Install overnight asks where rollback is missing",
-                 "[auto_update]") {
-    helix::update::set_auto_rollback_supported_for_test(false);
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Download);
-    CHECK(installs == 0);
-}
-
-TEST_CASE_METHOD(AutoUpdateTickFixture,
                  "Auto-update tick: a busy night is skipped even after the job ends",
                  "[auto_update]") {
     drive_lifecycle("printing");
@@ -283,25 +248,6 @@ TEST_CASE_METHOD(AutoUpdateTickFixture,
     CHECK(checker.auto_update_tick(at(kThreeAm + 5, kAutoUpdateIdleSeconds, kToday + 1)) ==
           AutoUpdateDecision::InstallNow);
     CHECK(installs == 1);
-}
-
-TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: nothing installs while the last update is on trial",
-                 "[auto_update]") {
-    std::string tmpl =
-        (std::filesystem::temp_directory_path() / "helix-rollback-tick-XXXXXX").string();
-    REQUIRE(mkdtemp(tmpl.data()) != nullptr);
-    helix::ScopedEnv dir(helix::update::kRollbackDirEnv, tmpl.c_str());
-    REQUIRE(helix::update::write_rollback_file(tmpl, helix::update::kRollbackArmedFile, "x=1\n"));
-
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) != AutoUpdateDecision::InstallNow);
-    CHECK(installs == 0);
-
-    helix::update::remove_rollback_file(tmpl, helix::update::kRollbackArmedFile);
-    CHECK(checker.auto_update_tick(at(kThreeAm + 10)) == AutoUpdateDecision::InstallNow);
-    CHECK(installs == 1);
-    std::error_code ec;
-    std::filesystem::remove_all(tmpl, ec);
 }
 
 TEST_CASE_METHOD(
@@ -331,6 +277,60 @@ TEST_CASE_METHOD(
     CHECK_FALSE(ask());
     lv_subject_set_int(printer_state.print_state().get_plr_snapshot_valid_subject(), 1);
     CHECK(ask());
+}
+
+// The installed build can report a version other than the release it came from, so the
+// release stays on offer after the restart.
+TEST_CASE_METHOD(AutoUpdateTickFixture,
+                 "Auto-update tick: after a restart only a failed or newer release installs",
+                 "[auto_update]") {
+    auto restart = [&](const char* offered) {
+        // Forgets the in-memory attempt.
+        UpdateCheckerTestAccess::reset_auto_schedule(checker);
+        UpdateCheckerTestAccess::seed_available_update(checker, offered);
+    };
+    REQUIRE(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
+
+    // No success was recorded (download or install.sh failed): retried.
+    restart("9.9.9");
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
+    CHECK(installs == 2);
+
+    UpdateCheckerTestAccess::remember_auto_installed(checker, "9.9.9");
+    restart("9.9.9");
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Wait);
+    CHECK(installs == 2);
+
+    restart("99.1.0");
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
+    CHECK(installs == 3);
+}
+
+TEST_CASE_METHOD(AutoUpdateTickFixture,
+                 "Auto-update tick: a stored Install overnight asks where rollback is missing",
+                 "[auto_update]") {
+    helix::update::set_auto_rollback_supported_for_test(false);
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Download);
+    CHECK(installs == 0);
+}
+
+TEST_CASE_METHOD(AutoUpdateTickFixture,
+                 "Auto-update tick: nothing installs while the last update is on trial",
+                 "[auto_update]") {
+    std::string tmpl =
+        (std::filesystem::temp_directory_path() / "helix-rollback-tick-XXXXXX").string();
+    REQUIRE(mkdtemp(tmpl.data()) != nullptr);
+    helix::ScopedEnv dir(helix::update::kRollbackDirEnv, tmpl.c_str());
+    REQUIRE(helix::update::write_rollback_file(tmpl, helix::update::kRollbackArmedFile, "x=1\n"));
+
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) != AutoUpdateDecision::InstallNow);
+    CHECK(installs == 0);
+
+    helix::update::remove_rollback_file(tmpl, helix::update::kRollbackArmedFile);
+    CHECK(checker.auto_update_tick(at(kThreeAm + 10)) == AutoUpdateDecision::InstallNow);
+    CHECK(installs == 1);
+    std::error_code ec;
+    std::filesystem::remove_all(tmpl, ec);
 }
 
 TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: only a qualifying release installs",

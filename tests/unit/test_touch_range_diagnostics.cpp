@@ -22,7 +22,6 @@
 //
 // The tests below exist mostly to keep those two apart.
 
-#include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "config.h"
 #include "system/debug_bundle_collector.h"
@@ -30,7 +29,6 @@
 #include "touch_calibration_wrapper.h"
 
 #include <initializer_list>
-#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -230,77 +228,7 @@ TEST_CASE("TouchObservedExtremes seeds both bounds from the first sample and wid
     CHECK(obs.distinct_samples == 3);
 }
 
-// The transposed-range guess, tested against what the digitizer emits
-
-TEST_CASE("transposed_range_guess_disproved needs a reading only the declaration allows",
-          "[touch][touch-diagnostics][transposed-guess]") {
-    // Waveshare 2.8in DSI: declares 0..639 x 0..479 on a 480x640 framebuffer.
-    const TouchPipelineInfo waveshare = make_display_size_pipeline(639, 479, 480, 640);
-    struct Row {
-        const char* name;
-        TouchPipelineInfo range;
-        Point reading;
-        bool disproved;
-    };
-    const Row rows[] = {
-        {"past the display", waveshare, {574, 300}, true},
-        {"inside the display", waveshare, {470, 300}, false},
-        {"noise just past the display", waveshare, {504, 300}, false}, // 480 * 1.05 = 504
-        {"just past the noise", waveshare, {505, 300}, true},
-        {"inside the declared noise", waveshare, {670, 300}, true}, // 639 * 1.05 = 670.95
-        {"past the declaration fits neither", waveshare, {700, 300}, false},
-        // Creator 5 Pro Goodix: declares 799x479 and emits 0..479 x 0..799.
-        {"a lying declaration", make_display_size_pipeline(799, 479, 480, 800), {479, 799}, false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(transposed_range_guess_disproved(observe_all({{10, 10}, row.reading}), row.range) ==
-              row.disproved);
-    }
-    // A reading past the declaration is reported instead.
-    CHECK(touch_range_violation(observe_all({{10, 10}, {700, 300}}), waveshare).x);
-
-    // Only a display-size range is a guess, and it needs a reading.
-    TouchPipelineInfo cfg = waveshare;
-    for (TouchRangeSource source : {TouchRangeSource::None, TouchRangeSource::Declared,
-                                    TouchRangeSource::Stored, TouchRangeSource::Environment}) {
-        cfg.source = source;
-        CHECK_FALSE(transposed_range_guess_disproved(observe_all({{10, 10}, {574, 300}}), cfg));
-    }
-    CHECK_FALSE(transposed_range_guess_disproved(TouchObservedExtremes{}, waveshare));
-}
-
 // The read-callback seam that feeds it
-
-TEST_CASE_METHOD(LVGLTestFixture, "touch diagnostics: no raw source means no diagnostics at all",
-                 "[touch][touch-diagnostics][wrapper]") {
-    lv_indev_t* indev = lv_indev_create();
-    REQUIRE(indev != nullptr);
-    lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-
-    TouchCalibration cal;
-    CalibrationContext ctx;
-    install_calibration_wrapper(indev, ctx, cal, 800, 480);
-
-    // Desktop/SDL and libinput pointers never populate raw_source. Feeding events
-    // through the wrapper must accumulate nothing and claim nothing.
-    for (int i = 0; i < 20; i++) {
-        lv_indev_data_t data{};
-        data.point.x = 10 + i;
-        data.point.y = 20 + i;
-        data.state = LV_INDEV_STATE_PRESSED;
-        calibrated_read_cb(indev, &data);
-    }
-
-    TouchRangeDiagnostics diag;
-    CHECK_FALSE(get_touch_range_diagnostics(diag));
-    CHECK_FALSE(diag.available);
-    CHECK_FALSE(diag.unavailable_reason.empty());
-    CHECK(diag.observed.distinct_samples == 0);
-
-    uninstall_calibration_wrapper(indev, ctx);
-    lv_indev_delete(indev);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "touch diagnostics: extremes count pressed readings, each one once",
@@ -401,12 +329,6 @@ struct TransposedGuessRig {
         Config::get_instance()->set<bool>("/input/touch_range/valid", false);
     }
 
-    void release() {
-        lv_indev_data_t data{};
-        data.state = LV_INDEV_STATE_RELEASED;
-        calibrated_read_cb(indev, &data);
-    }
-
     void press(int rx, int ry) {
         raw_x = rx;
         raw_y = ry;
@@ -461,24 +383,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "touch diagnostics: a lying declaration keeps the transposed guess",
-                 "[touch][touch-diagnostics][wrapper][transposed-guess]") {
-    TransposedGuessRig rig(make_display_size_pipeline(799, 479, 480, 800), 480, 800);
-
-    rig.press(0, 0);
-    rig.press(240, 400);
-    rig.press(479, 799);
-    rig.press(470, 790);
-
-    CHECK(rig.reprograms == 0);
-    CHECK_FALSE(rig.ctx.range_violation_reported);
-    TouchRangeDiagnostics diag;
-    REQUIRE(get_touch_range_diagnostics(diag));
-    CHECK(diag.pipeline.source == TouchRangeSource::DisplaySize);
-    CHECK_FALSE(load_touch_range().valid);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "touch diagnostics: only the transposed guess is ever reprogrammed",
                  "[touch][touch-diagnostics][wrapper][transposed-guess]") {
     TouchPipelineInfo declared = make_pipeline(0, 639, 0, 479);
@@ -496,33 +400,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "touch diagnostics: a healthy panel's stray readings do not report its range",
-                 "[touch][touch-diagnostics][wrapper][2377]") {
-    TransposedGuessRig rig(make_pipeline(0, 480, 0, 320), 480, 320);
-
-    SECTION("a few units past the edge, however often") {
-        for (int i = 0; i < 6; i++) {
-            rig.press(100 + i, -14);
-        }
-    }
-    SECTION("one garbage reading in each of many presses") {
-        for (int i = 0; i < 6; i++) {
-            rig.press(100 + i, 100);
-            rig.press(4095, 100);
-            rig.release();
-        }
-    }
-    CHECK_FALSE(rig.ctx.range_violation_reported);
-
-    // The same panel does report once one press keeps landing outside.
-    rig.press(100, 470);
-    rig.press(101, 471);
-    CHECK_FALSE(rig.ctx.range_violation_reported);
-    rig.press(102, 472);
-    CHECK(rig.ctx.range_violation_reported);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "touch diagnostics: the transposed guess holds while a calibration captures",
                  "[touch][touch-diagnostics][wrapper][transposed-guess]") {
     TransposedGuessRig rig(make_display_size_pipeline(639, 479, 480, 640), 480, 640);
@@ -536,35 +413,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     rig.press(561, 300);
     CHECK(rig.reprograms == 0);
     rig.press(562, 301);
-    CHECK(rig.reprograms == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "touch diagnostics: single glitches never correct the transposed guess",
-                 "[touch][touch-diagnostics][wrapper][transposed-guess]") {
-    // A C5 Pro left up for weeks, with a lying declaration: a stray reading on X
-    // between the display edge and the declared max, never three in one press.
-    TransposedGuessRig rig(make_display_size_pipeline(799, 479, 480, 800), 480, 800);
-
-    for (int i = 0; i < 5; i++) {
-        rig.press(600 + i, 300);
-        rig.press(100 + i, 400);
-        rig.release();
-    }
-    rig.press(600, 300);
-    for (int i = 0; i < 20; i++) {
-        rig.press(100 + i, 400 + i);
-    }
-    CHECK(rig.reprograms == 0);
-    CHECK_FALSE(load_touch_range().valid);
-    TouchRangeDiagnostics diag;
-    REQUIRE(get_touch_range_diagnostics(diag));
-    CHECK(diag.pipeline.source == TouchRangeSource::DisplaySize);
-
-    // Two more readings past the edge make three in one press, which is a touch.
-    rig.press(601, 300);
-    CHECK(rig.reprograms == 0);
-    rig.press(602, 301);
     CHECK(rig.reprograms == 1);
 }
 

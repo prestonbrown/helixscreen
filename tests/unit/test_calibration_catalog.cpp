@@ -1,17 +1,50 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_calibration_holds.h"
+#include "ui_emergency_stop.h"
+#include "ui_panel_belt_tension.h"
+#include "ui_panel_calibration_pid.h"
+#include "ui_panel_calibration_zoffset.h"
+#include "ui_panel_input_shaper.h"
+#include "ui_panel_motor_ripple.h"
+#include "ui_panel_screws_tilt.h"
+
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/emergency_stop_test_access.h"
+#include "../test_helpers/fresh_printer_state.h"
+#include "../ui_test_utils.h"
+#include "app_globals.h"
 #include "bed_mesh_probe_time.h"
+#include "calibration_abort.h"
 #include "calibration_catalog.h"
+#include "core/update_queue.h"
+#include "display_awake_hold.h"
+#include "macro_executor.h"
+#include "moonraker_api.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "moonraker_error.h"
 #include "pa_tuning.h"
+#include "printer_calibration_state.h"
 #include "printer_detector.h"
+#include "printer_network_state.h"
 #include "printer_profile_state.h"
+#include "printer_state.h"
 #include "probe_sensor_types.h"
 
+#include <algorithm>
+#include <chrono>
 #include <fstream>
+#include <lvgl.h>
+#include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::calibration;
 using helix::ZOffsetCalibrationStrategy;
@@ -60,107 +93,6 @@ TEST_CASE("a printer with no calibration hardware still offers its heaters and p
           "[calibration_catalog]") {
     CHECK(ids(applicable_steps(CatalogInputs{})) ==
           std::vector<std::string>{"heaters", "pa_tuning", "first_layer_coach"});
-}
-
-TEST_CASE("the Z offset step is offered for a probe or an endstop strategy, not firmware-managed",
-          "[calibration_catalog]") {
-    struct Case {
-        bool has_probe;
-        ZOffsetCalibrationStrategy strategy;
-        bool offered;
-    };
-    const Case cases[] = {
-        {false, ZOffsetCalibrationStrategy::PROBE_CALIBRATE, false},
-        {false, ZOffsetCalibrationStrategy::ENDSTOP, true},
-        {false, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, false},
-        {true, ZOffsetCalibrationStrategy::ENDSTOP, true},
-        {true, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, true},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.has_probe, static_cast<int>(c.strategy));
-        CatalogInputs in;
-        in.has_probe = c.has_probe;
-        in.z_strategy = c.strategy;
-        CHECK((step_named(applicable_steps(in), "z_offset") != nullptr) == c.offered);
-    }
-    // Per-head offsets refuse only the strategy that ends in an absolute
-    // SET_GCODE_OFFSET; probe and endstop results are not re-applied per head.
-    CatalogInputs per_head;
-    per_head.has_probe = true;
-    per_head.z_offset_reapplied_per_head = true;
-    per_head.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
-    CHECK(step_named(applicable_steps(per_head), "z_offset") == nullptr);
-    per_head.z_strategy = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
-    CHECK(step_named(applicable_steps(per_head), "z_offset") != nullptr);
-    per_head.has_probe = false;
-    per_head.z_strategy = ZOffsetCalibrationStrategy::ENDSTOP;
-    CHECK(step_named(applicable_steps(per_head), "z_offset") != nullptr);
-}
-
-TEST_CASE("each step appears only with the capability that runs it", "[calibration_catalog]") {
-    struct Case {
-        void (*enable)(CatalogInputs&);
-        const char* id;
-    };
-    const Case cases[] = {
-        {[](CatalogInputs& in) { in.routines = {"belt_tension"}; }, "belt_tension"},
-        {[](CatalogInputs& in) { in.routines = {"cutter"}; }, "cutter"},
-        {[](CatalogInputs& in) { in.routines = {"motor_calibration"}; }, "motor_calibration"},
-        {[](CatalogInputs& in) { in.has_probe = true; }, "z_offset"},
-        {[](CatalogInputs& in) { in.has_bed_mesh = true; }, "bed_mesh"},
-        {[](CatalogInputs& in) { in.has_pa_cal = true; }, "pressure_advance"},
-        {[](CatalogInputs& in) { in.has_screws_tilt = true; }, "bed_screws"},
-        {[](CatalogInputs& in) { in.has_tool_offset_cal = true; }, "tool_offsets"},
-        {[](CatalogInputs& in) { in.has_stepper_resonance_cal = true; }, "vertical_artifact"},
-        {[](CatalogInputs& in) { in.supports_ripple_check = true; }, "vibration_check"},
-        {[](CatalogInputs& in) { in.has_tip_forming_tuning = true; }, "tip_forming"},
-        {[](CatalogInputs& in) { in.has_extruder_drive = true; }, "rotation_distance"},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.id);
-        CatalogInputs in;
-        CHECK(step_named(applicable_steps(in), c.id) == nullptr);
-        c.enable(in);
-        CHECK(step_named(applicable_steps(in), c.id) != nullptr);
-    }
-}
-
-TEST_CASE("input shaping needs an accelerometer; belt compare also needs belt-path kinematics",
-          "[calibration_catalog]") {
-    CatalogInputs in;
-    in.supports_belt_compare = true;
-    CHECK(step_named(applicable_steps(in), "input_shaper") == nullptr);
-    CHECK(step_named(applicable_steps(in), "belt_compare") == nullptr);
-    in.has_accelerometer = true;
-    CHECK(step_named(applicable_steps(in), "input_shaper") != nullptr);
-    CHECK(step_named(applicable_steps(in), "belt_compare") != nullptr);
-    in.supports_belt_compare = false;
-    CHECK(step_named(applicable_steps(in), "input_shaper") != nullptr);
-    CHECK(step_named(applicable_steps(in), "belt_compare") == nullptr);
-}
-
-TEST_CASE("Z offset steps aside where another routine owns the Z offset", "[calibration_catalog]") {
-    CatalogInputs in;
-    in.has_probe = true;
-    REQUIRE(step_named(applicable_steps(in), "z_offset") != nullptr);
-
-    in.z_offset_reapplied_per_head = true;
-    in.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
-    CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);
-    in.z_offset_reapplied_per_head = false;
-    in.z_strategy = ZOffsetCalibrationStrategy{};
-
-    in.probe_sets_nozzle_height = true;
-    CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);
-    in.probe_sets_nozzle_height = false;
-
-    // Both halves are needed: tool offset calibration alone keeps the paper test.
-    in.has_tool_offset_cal = true;
-    CHECK(step_named(applicable_steps(in), "z_offset") != nullptr);
-    in.hide_manual_z_calibration = true;
-    CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);
-    in.has_tool_offset_cal = false;
-    CHECK(step_named(applicable_steps(in), "z_offset") != nullptr);
 }
 
 TEST_CASE("Z offset asks for paper and hands only for a paper test", "[calibration_catalog]") {
@@ -221,33 +153,6 @@ TEST_CASE("only Creality's probes set the nozzle height themselves", "[calibrati
     CHECK_FALSE(probe_sets_nozzle_height(ProbeSensorType::STANDARD));
 }
 
-TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
-    CatalogInputs in;
-    in.has_probe = true;
-    in.has_bed_mesh = true;
-    in.has_accelerometer = true;
-    in.routines = {"motor_calibration", "extruder_calibration", "belt_tension", "cutter",
-                   "probe_scan_calibration"};
-    in.has_pa_cal = true;
-    in.has_tool_offset_cal = true;
-    in.has_screws_tilt = true;
-    in.has_stepper_resonance_cal = true;
-    in.supports_belt_compare = true;
-    in.supports_ripple_check = true;
-    in.has_tip_forming_tuning = true;
-    in.has_extruder_drive = true;
-    const auto steps = applicable_steps(in);
-    CHECK(ids(steps) == std::vector<std::string>{
-                            "motor_calibration", "extruder_calibration", "belt_tension", "cutter",
-                            "probe_scan_calibration", "z_offset", "heaters", "bed_mesh",
-                            "input_shaper", "pressure_advance", "belt_compare", "bed_screws",
-                            "tool_offsets", "vertical_artifact", "pa_tuning", "first_layer_coach",
-                            "vibration_check", "tip_forming", "rotation_distance"});
-    for (size_t i = 1; i < steps.size(); ++i) {
-        CHECK(steps[i - 1].order < steps[i].order);
-    }
-}
-
 TEST_CASE("the K2 Plus on Jacobean firmware gets its database tiers", "[calibration_catalog]") {
     const auto steps = applicable_steps(k2_jacobean());
     CHECK(ids(steps) == std::vector<std::string>{
@@ -269,31 +174,6 @@ TEST_CASE("the K2 Plus on Jacobean firmware gets its database tiers", "[calibrat
     CHECK(tier("belt_compare") == Tier::Optional);
     // PRTouch sets the nozzle height: no Z offset step, so no paper.
     CHECK((prerequisites_for(steps) & kPrereqPaper) == 0);
-}
-
-TEST_CASE("Heaters is optional once every heater it tunes has tuning in the config",
-          "[calibration_catalog]") {
-    CatalogInputs in = k2_jacobean();
-    in.has_heated_bed = true;
-    in.nozzle_tuned = true;
-    in.bed_tuned = true;
-    const auto steps = applicable_steps(in);
-    const StepInfo* heaters = step_named(steps, "heaters");
-    REQUIRE(heaters != nullptr);
-    // Over the database's Required: tuning that works needs no new run.
-    CHECK(heaters->tier == Tier::Optional);
-    // The bed is the owner's choice, left out until picked.
-    CHECK(heaters->bed == BedTuning::Optional);
-    CHECK_FALSE(heaters->tunes_bed);
-
-    SECTION("a printer without a heated bed needs only its nozzle tuned") {
-        in.has_heated_bed = false;
-        in.bed_tuned = false;
-        const auto bedless = applicable_steps(in);
-        CHECK(step_named(bedless, "heaters")->tier == Tier::Optional);
-        CHECK(step_named(bedless, "heaters")->bed == BedTuning::None);
-        CHECK_FALSE(step_named(bedless, "heaters")->tunes_bed);
-    }
 }
 
 TEST_CASE("a heater with no tuning keeps Heaters at its tier, and an untuned bed is required",
@@ -345,17 +225,6 @@ TEST_CASE("the Heaters step counts the bed's minutes only while it tunes the bed
     CHECK(step.minutes == both);
 }
 
-TEST_CASE("a printer without database tiers gets the defaults", "[calibration_catalog]") {
-    CHECK(PrinterDetector::get_calibration_step_tiers("Some Random Printer").empty());
-    CatalogInputs in;
-    in.routines = {"cutter"};
-    const auto steps = applicable_steps(in);
-    REQUIRE(step_named(steps, "cutter") != nullptr);
-    CHECK(step_named(steps, "cutter")->tier == Tier::Recommended);
-    CHECK(step_named(steps, "heaters")->tier == Tier::Recommended);
-    CHECK(step_named(steps, "pa_tuning")->tier == Tier::OnRequest);
-}
-
 TEST_CASE("database tier entries with an unknown step or tier are dropped",
           "[calibration_catalog]") {
     const auto overrides = tier_overrides_from({{"cutter", "required"},
@@ -370,56 +239,6 @@ TEST_CASE("database tier entries with an unknown step or tier are dropped",
     CatalogInputs in;
     in.tier_overrides = overrides;
     CHECK(step_named(applicable_steps(in), "cutter") == nullptr);
-}
-
-TEST_CASE("tiers parse from their database spelling only", "[calibration_catalog]") {
-    CHECK(parse_tier("required") == Tier::Required);
-    CHECK(parse_tier("recommended") == Tier::Recommended);
-    CHECK(parse_tier("optional") == Tier::Optional);
-    CHECK(parse_tier("on_request") == Tier::OnRequest);
-    CHECK_FALSE(parse_tier("Required").has_value());
-    CHECK_FALSE(parse_tier("").has_value());
-    CHECK_FALSE(parse_tier("on request").has_value());
-}
-
-TEST_CASE("prerequisites are the union of the steps' and time totals add up",
-          "[calibration_catalog]") {
-    StepInfo a;
-    a.minutes = 5;
-    a.needs_hands = true;
-    a.prereqs = kPrereqBedClear | kPrereqPaper;
-    StepInfo b;
-    b.minutes = 7;
-    b.prereqs = kPrereqBedClear | kPrereqAccelerometer;
-    StepInfo c;
-    c.minutes = 3;
-    c.needs_hands = true;
-    c.prereqs = kPrereqFilamentLoaded;
-    const std::vector<StepInfo> steps{a, b, c};
-    CHECK(prerequisites_for(steps) ==
-          (kPrereqBedClear | kPrereqPaper | kPrereqAccelerometer | kPrereqFilamentLoaded));
-    CHECK(total_minutes(steps) == 15);
-    CHECK(hands_on_minutes(steps) == 8);
-    CHECK(prerequisites_for({}) == kPrereqNone);
-    CHECK(total_minutes({}) == 0);
-}
-
-TEST_CASE("a step the owner only judges counts its judging as hands-on, not the whole step",
-          "[calibration_catalog][pa_tuner][pa_time]") {
-    StepInfo walk;
-    walk.minutes = 7;
-    StepInfo judged;
-    judged.minutes = 30;
-    judged.needs_hands = true;
-    judged.hands_minutes = 2;
-    StepInfo paper;
-    paper.minutes = 5;
-    paper.needs_hands = true;
-    CHECK(step_hands_minutes(judged) == 2);
-    CHECK(step_hands_minutes(paper) == 5);
-    CHECK(step_hands_minutes(walk) == 0);
-    CHECK(hands_on_minutes({walk, judged, paper}) == 7);
-    CHECK(total_minutes({walk, judged, paper}) == 42);
 }
 
 TEST_CASE("the first-layer coach in the catalog needs the owner for the whole print",
@@ -510,4 +329,286 @@ TEST_CASE("the guided run prices the bed mesh from the probe and grid, like the 
     CHECK(mesh_minutes(true, 81) == helix::bed_mesh::kScanningMeshMinutes);
     CHECK(mesh_minutes(false, 25) == helix::bed_mesh::probing_minutes(false, 25));
     CHECK(mesh_minutes(false, 81) > mesh_minutes(false, 25));
+}
+
+// The mock routes the two halves of the sequence to different objects:
+// printer.emergency_stop queues helix::ui::queue_update(SHUTDOWN) onto the
+// process-global PrinterState (fires when the queue is drained), while
+// printer.firmware_restart delivers notify_klippy_disconnected synchronously,
+// sets THIS client's klippy_state to STARTUP, and returns it to READY on a
+// background thread after 3 s divided by the speedup. So M112 is proven by the
+// global state's subject, the restart by the client leaving and re-entering READY.
+TEST_CASE_METHOD(LVGLTestFixture, "emergency_stop_and_restart sends M112 then a firmware restart",
+                 "[calibration][abort]") {
+    helix::PrinterState state;
+    state.init_subjects(false);
+    // Speedup 1000: the mock's 3 s firmware restart takes ~10 ms of real time.
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24, 1000.0);
+    MoonrakerAPIMock api(client, state);
+    // The mock's M112 lands on the global state; its subjects must exist, and
+    // READY is 0, so an uninitialised subject would pass the check below.
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+
+    // Every webhooks state the client announces and its klippy disconnect, in
+    // order. The return to READY is announced from the mock's restart thread, so
+    // the record is shared and locked, and outlives this frame for a thread that
+    // reports late.
+    struct WebhookStates {
+        std::mutex mutex;
+        std::vector<std::string> seen;
+    };
+    auto states = std::make_shared<WebhookStates>();
+    client.register_notify_update([states](const nlohmann::json& notification) {
+        const auto params = notification.find("params");
+        if (params == notification.end() || !params->is_array() || params->empty()) {
+            return;
+        }
+        const auto webhooks = (*params)[0].find("webhooks");
+        if (webhooks == (*params)[0].end() || !webhooks->contains("state")) {
+            return;
+        }
+        std::lock_guard<std::mutex> lock(states->mutex);
+        states->seen.push_back((*webhooks)["state"].get<std::string>());
+    });
+    client.register_method_callback("notify_klippy_disconnected", "calibration_abort_test",
+                                    [states](const nlohmann::json&) {
+                                        std::lock_guard<std::mutex> lock(states->mutex);
+                                        states->seen.emplace_back("disconnected");
+                                    });
+    const auto announced = [&states] {
+        std::lock_guard<std::mutex> lock(states->mutex);
+        return states->seen;
+    };
+
+    helix::emergency_stop_and_restart(&api, "Test");
+
+    // restart_firmware ran inside M112's success callback, synchronously: the
+    // restart had begun by the time the helper returned. The client's own state
+    // cannot say so, since its restart thread may already have returned it to
+    // READY on a slow runner.
+    const auto at_return = announced();
+    const auto restart = std::find(at_return.begin(), at_return.end(), "disconnected");
+    REQUIRE(restart != at_return.end());
+    // The mock announces M112's shutdown to this client too, ahead of the restart.
+    CHECK(std::find(at_return.begin(), restart, "shutdown") != restart);
+
+    bool saw_shutdown = false;
+    bool back_to_ready = false;
+    for (int i = 0; i < 400 && !back_to_ready; ++i) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        lv_tick_inc(5);
+        lv_timer_handler_safe();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        saw_shutdown =
+            saw_shutdown || static_cast<helix::KlippyState>(lv_subject_get_int(
+                                get_printer_state().network_state().get_klippy_state_subject())) ==
+                                helix::KlippyState::SHUTDOWN;
+        back_to_ready =
+            saw_shutdown && client.get_klippy_state() == MoonrakerClientMock::KlippyState::READY;
+    }
+    CHECK(saw_shutdown);
+    CHECK(back_to_ready);
+}
+
+using json = nlohmann::json;
+using namespace helix;
+
+TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: manual probe updates from JSON",
+                 "[characterization][calibration][manual_probe]") {
+    struct Row {
+        json status;
+        int active, microns;
+    };
+    // One sequence: an absent key leaves its subject where it was.
+    const Row rows[] = {
+        {{{"manual_probe", {{"is_active", true}, {"z_position", 0.125}}}}, 1, 125},
+        {{{"manual_probe", {{"z_position", 0.025}}}}, 1, 25},
+        {{{"manual_probe", {{"z_position", 1.234}}}}, 1, 1234},
+        {{{"manual_probe", {{"z_position", -0.05}}}}, 1, -50},
+        {{{"toolhead", {{"position", {100.0, 200.0, 30.0}}}}}, 1, -50},
+        {{{"manual_probe", {{"is_active", false}}}}, 0, -50},
+    };
+    auto& cal = state.calibration_state();
+    for (const Row& row : rows) {
+        CAPTURE(row.status.dump());
+        state.update_from_status(row.status);
+        CHECK(lv_subject_get_int(cal.get_manual_probe_active_subject()) == row.active);
+        CHECK(lv_subject_get_int(cal.get_manual_probe_z_position_subject()) == row.microns);
+    }
+}
+
+TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: motor state updates from JSON",
+                 "[characterization][calibration][motors]") {
+    auto steppers = [](bool x, bool others) -> json {
+        return {{"stepper_enable",
+                 {{"steppers",
+                   {{"stepper_x", x},
+                    {"stepper_y", others},
+                    {"stepper_z", others},
+                    {"extruder", others}}}}}};
+    };
+    struct Row {
+        json status;
+        int enabled;
+    };
+    const Row rows[] = {
+        {steppers(true, true), 1},
+        // idle_timeout is activity, not motor state.
+        {{{"idle_timeout", {{"state", "Idle"}}}}, 1},
+        {steppers(false, false), 0},
+        {{{"toolhead", {{"position", {100.0, 200.0, 30.0}}}}}, 0},
+        {steppers(true, false), 1}, // any one stepper counts
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.status.dump());
+        state.update_from_status(row.status);
+        CHECK(lv_subject_get_int(state.calibration_state().get_motors_enabled_subject()) ==
+              row.enabled);
+    }
+}
+
+// A calibration screen shows the E-stop and keeps the display awake while the app
+// has the machine moving or heating, and keeps the display awake while it waits on
+// the user's hands.
+
+using helix::calibration::StageHolds;
+using helix::calibration::StageNeeds;
+
+namespace {
+
+int busy_count() {
+    return EmergencyStopOverlayTestAccess::machine_busy_count(EmergencyStopOverlay::instance());
+}
+
+bool awake() {
+    return helix::display_awake_hold().is_held();
+}
+
+struct HeldRoutineFixture : LVGLTestFixture {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::PrinterState state;
+    MoonrakerAPI api{client, state};
+
+    HeldRoutineFixture() {
+        get_printer_state().init_subjects(false);
+    }
+    ~HeldRoutineFixture() override {
+        settle();
+    }
+    static void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    static helix::MachineGcode routine() {
+        helix::MachineGcode cmd;
+        cmd.gcode = cmd.log_name = "CUTTER_CALIBRATE";
+        cmd.display_name = "Cutter position";
+        return cmd;
+    }
+};
+
+} // namespace
+
+TEST_CASE("A stage's holds follow the stage and end with the screen", "[calibration_holds]") {
+    REQUIRE(busy_count() == 0);
+    REQUIRE_FALSE(awake());
+    {
+        StageHolds holds;
+        holds.apply(StageNeeds{/*machine_busy=*/true, /*hands_on=*/false});
+        CHECK(busy_count() == 1);
+        // A machine the app has moving keeps the screen up as a print does.
+        CHECK(awake());
+
+        // A repeated stage change takes nothing twice.
+        holds.apply(StageNeeds{true, true});
+        CHECK(busy_count() == 1);
+        CHECK(awake());
+
+        holds.apply(StageNeeds{false, true});
+        CHECK(busy_count() == 0);
+        CHECK(awake());
+
+        holds.apply(StageNeeds{false, false});
+        CHECK_FALSE(awake());
+
+        holds.apply(StageNeeds{true, true});
+        holds.release();
+        CHECK(busy_count() == 0);
+        CHECK_FALSE(awake());
+
+        holds.apply(StageNeeds{true, true});
+    }
+    // Destroying the screen's holds releases what it still had.
+    CHECK(busy_count() == 0);
+    CHECK_FALSE(awake());
+}
+
+TEST_CASE_METHOD(HeldRoutineFixture, "A firmware routine shows the E-stop until its script ends",
+                 "[calibration_holds]") {
+    client.defer_next("printer.gcode.script");
+    helix::calibration::start_held_calibration_gcode(&api, routine(), /*needs_home=*/false,
+                                                     "[HoldsTest]");
+    settle();
+    CHECK(busy_count() == 1);
+
+    // The screen stays up while the routine runs.
+    CHECK(awake());
+
+    SECTION("it answers") {
+        client.fire_deferred("printer.gcode.script");
+    }
+    SECTION("it fails") {
+        client.fire_deferred_error("printer.gcode.script",
+                                   MoonrakerError::unknown("mock: routine failed"));
+    }
+    settle();
+    CHECK(busy_count() == 0);
+    CHECK_FALSE(awake());
+}
+
+TEST_CASE("Each calibration screen holds the E-stop while it moves and the screen while it waits",
+          "[calibration_holds]") {
+    using Pid = PIDCalibrationPanel::State;
+    CHECK(PIDCalibrationPanel::stage_needs(Pid::CALIBRATING).machine_busy);
+    CHECK_FALSE(PIDCalibrationPanel::stage_needs(Pid::IDLE).machine_busy);
+    CHECK_FALSE(PIDCalibrationPanel::stage_needs(Pid::COMPLETE).machine_busy);
+
+    using Zo = ZOffsetCalibrationPanel::State;
+    for (Zo s : {Zo::WARMING, Zo::PROBING}) {
+        CHECK(ZOffsetCalibrationPanel::stage_needs(s).machine_busy);
+        CHECK_FALSE(ZOffsetCalibrationPanel::stage_needs(s).hands_on);
+    }
+    // The paper test: the nozzle sits at the bed and the user's hands are under it.
+    CHECK(ZOffsetCalibrationPanel::stage_needs(Zo::ADJUSTING).machine_busy);
+    CHECK(ZOffsetCalibrationPanel::stage_needs(Zo::ADJUSTING).hands_on);
+    for (Zo s : {Zo::IDLE, Zo::SAVING, Zo::COMPLETE, Zo::ERROR}) {
+        CHECK_FALSE(ZOffsetCalibrationPanel::stage_needs(s).machine_busy);
+        CHECK_FALSE(ZOffsetCalibrationPanel::stage_needs(s).hands_on);
+    }
+
+    using Is = InputShaperPanel::State;
+    CHECK(InputShaperPanel::stage_needs(Is::MEASURING).machine_busy);
+    CHECK_FALSE(InputShaperPanel::stage_needs(Is::RESULTS).machine_busy);
+
+    using St = ScrewsTiltPanel::State;
+    CHECK(ScrewsTiltPanel::stage_needs(St::PROBING).machine_busy);
+    CHECK_FALSE(ScrewsTiltPanel::stage_needs(St::RESULTS).machine_busy);
+    CHECK(ScrewsTiltPanel::stage_needs(St::RESULTS).hands_on);
+
+    using Bt = BeltTensionPanel::ViewState;
+    using Tp = BeltTensionPanel::TunePhase;
+    CHECK(BeltTensionPanel::stage_needs(Bt::RUNNING, Tp::ADJUST).machine_busy);
+    CHECK_FALSE(BeltTensionPanel::stage_needs(Bt::RUNNING, Tp::ADJUST).hands_on);
+    CHECK(BeltTensionPanel::stage_needs(Bt::TUNING, Tp::SWEEPING).machine_busy);
+    CHECK_FALSE(BeltTensionPanel::stage_needs(Bt::TUNING, Tp::ADJUST).machine_busy);
+    for (Tp p : {Tp::ADJUST, Tp::SWEEPING, Tp::MATCHED, Tp::CALIBRATE, Tp::ALREADY_MATCHED}) {
+        CHECK(BeltTensionPanel::stage_needs(Bt::TUNING, p).hands_on);
+    }
+    CHECK_FALSE(BeltTensionPanel::stage_needs(Bt::RESULTS, Tp::ADJUST).machine_busy);
+    CHECK_FALSE(BeltTensionPanel::stage_needs(Bt::RESULTS, Tp::ADJUST).hands_on);
+
+    using helix::ui::MotorRipplePanel;
+    using Rv = MotorRipplePanel::View;
+    CHECK(MotorRipplePanel::stage_needs(Rv::Running).machine_busy);
+    CHECK_FALSE(MotorRipplePanel::stage_needs(Rv::Results).machine_busy);
 }

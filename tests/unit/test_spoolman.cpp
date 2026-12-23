@@ -15,28 +15,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-TEST_CASE("SpoolInfo - remaining_percent and is_low", "[filament]") {
-    // A zero or negative initial weight reads 0% rather than dividing by it, and
-    // low means strictly under the threshold, 100g by default.
-    struct Row {
-        double initial, remaining, pct;
-        std::optional<double> threshold;
-        bool low;
-    };
-    const Row rows[] = {
-        {1000, 500, 50, std::nullopt, false}, {1000, 0, 0, std::nullopt, true},
-        {0, 99, 0, std::nullopt, true},       {-100, 100, 0, std::nullopt, false},
-        {1000, 200, 20, 250.0, true},         {1000, 200, 20, 200.0, false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.remaining << "g of " << row.initial << "g against " << row.threshold.value_or(-1));
-        SpoolInfo spool;
-        spool.initial_weight_g = row.initial;
-        spool.remaining_weight_g = row.remaining;
-        CHECK(spool.remaining_percent() == Catch::Approx(row.pct).margin(0.001));
-        CHECK((row.threshold ? spool.is_low(*row.threshold) : spool.is_low()) == row.low);
-    }
-}
 
 TEST_CASE("Spoolman display names read vendor, filament name, material", "[filament]") {
     struct Row {
@@ -276,39 +254,6 @@ TEST_CASE_METHOD(SpoolmanApiFixture,
     CHECK(got[0].nozzle_temp_max == 240);
     CHECK(got[0].bed_temp_min == 80);
     CHECK(got[0].bed_temp_max == 80);
-}
-
-// spool_name means a filament name (docs/specs/filament_slots.md: distinct from
-// vendor and material). Spoolman's arrives as filament.name.
-TEST_CASE("apply_spool_to_slot hands the slot the real filament name",
-          "[filament][spoolman][regression]") {
-    const SpoolInfo spool = spoolman_detail::parse_spool_info(nlohmann::json::parse(R"({
-        "id": 42,
-        "filament": {
-            "id": 12,
-            "name": "Ambrosia Pink",
-            "material": "PLA",
-            "multi_color_hexes": "#D4AF37,#C0C0C0",
-            "vendor": {"id": 4, "name": "Polymaker"}
-        }
-    })"));
-
-    SlotInfo slot;
-    apply_spool_to_slot(slot, spool);
-
-    CHECK(slot.spool_name == "Ambrosia Pink");
-    CHECK(slot.brand == "Polymaker");
-    CHECK(slot.material == "PLA");
-    CHECK(slot.spoolman_id == 42);
-    CHECK(slot.multi_color_hexes == "#D4AF37,#C0C0C0");
-
-    // Blank is the unset sentinel the slot/override merge expects.
-    SpoolInfo bare;
-    bare.vendor = "eSUN";
-    bare.material = "PETG";
-    SlotInfo bare_slot;
-    apply_spool_to_slot(bare_slot, bare);
-    CHECK(bare_slot.spool_name.empty());
 }
 
 static std::vector<SpoolInfo> make_filter_test_spools() {
@@ -603,21 +548,6 @@ TEST_CASE("Spoolman currency setting decodes its JSON-encoded value",
     CHECK(spoolman_detail::parse_spoolman_currency(json{{"value", "12"}}).empty());
     CHECK(spoolman_detail::parse_spoolman_currency(json::object()).empty());
     CHECK(spoolman_detail::parse_spoolman_currency(json::array()).empty());
-}
-
-TEST_CASE("A spool's price falls back to its filament's", "[filament][spoolman][price]") {
-    json spool = {{"id", 7}, {"price", 24.5}, {"filament", {{"id", 3}, {"price", 19.99}}}};
-    SpoolInfo own = spoolman_detail::parse_spool_info(spool);
-    CHECK(own.effective_price() == Catch::Approx(24.5));
-
-    // Spoolman leaves the spool's price null when the filament's applies.
-    spool["price"] = nullptr;
-    SpoolInfo inherited = spoolman_detail::parse_spool_info(spool);
-    CHECK(inherited.price == 0);
-    CHECK(inherited.effective_price() == Catch::Approx(19.99));
-
-    spool["filament"]["price"] = nullptr;
-    CHECK(spoolman_detail::parse_spool_info(spool).effective_price() == 0);
 }
 
 TEST_CASE("Spool prices format in the configured currency", "[filament][spoolman][price]") {

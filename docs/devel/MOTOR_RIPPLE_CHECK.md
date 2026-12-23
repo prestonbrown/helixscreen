@@ -74,7 +74,7 @@ ranges merge, and a band is labelled with its highest peak. Broadband shaking wa
 first and missed the Voron's 1x peak at 172 mm/s (5x its own median, 1.2x broadband).
 
 On the fixtures this gives Voron X 77-97, 113-122 and 166-179 mm/s and Voron Y 42-45,
-77-97 and 154-179 mm/s (`tests/unit/test_motor_ripple_bands.cpp`). Bands are stored per
+77-97 and 154-179 mm/s (`tests/unit/test_motor_ripple_plan.cpp`). Bands are stored per
 motor; the screen and the print-start check use their union. On compare-mode printers the
 saved bands come from the compensation-on sweep, because prints run with compensation on.
 

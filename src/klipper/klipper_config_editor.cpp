@@ -1381,7 +1381,7 @@ RestartWatch restart_watch_for(int restart_timeout_ms) {
     // A third of the window: never so long that a short test timeout runs out
     // before a lingering pre-restart state may count.
     watch.settle_ms = std::min(2000, watch.timeout_ms / 3);
-    watch.startup_allowance_ms = watch.timeout_ms;
+    watch.startup_allowance_ms = watch.timeout_ms * kStartupAllowanceFactor;
     return watch;
 }
 

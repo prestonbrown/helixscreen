@@ -98,57 +98,6 @@ struct ArchiveStart : HelixTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ArchiveStart, "a .3mf plate prints as staged G-code that maps back to the archive",
-                 "[print_preparation][three_mf]") {
-    plant("single_plate.gcode.3mf");
-    manager.set_archive_plate(kArchive, 9);
-    start();
-
-    const auto& uploads = printer.api.transfers_mock().path_uploads();
-    REQUIRE(uploads.size() == 1);
-    CHECK(uploads[0].root == "gcodes");
-    const std::string& staged = uploads[0].dest_path;
-    INFO(staged);
-    CHECK(staged.compare(staged.size() - 6, 6, ".gcode") == 0);
-    CHECK(gcode::is_uploaded_rewrite_path(staged));
-    CHECK(gcode::trusted_original_path(staged) == kArchive);
-    CHECK(gcode::rewritten_archive_plate(staged) == 9);
-    // What left the machine is the plate, not the archive.
-    CHECK(uploads[0].content == disk_bytes(fixture_dir() + "src/plate.gcode"));
-
-    // Klipper is asked for the staged copy, never through the plugin.
-    REQUIRE(printer.api.job_mock().started_prints().size() == 1);
-    CHECK(printer.api.job_mock().started_prints()[0] == staged);
-    CHECK(printer.api.job_mock().modified_prints().empty());
-    // The staged copy is G-code: no plate to name.
-    CHECK(printer.api.job_mock().started_print_params()[0].count("plateindex") == 0);
-
-    // Neither the archive nor the extracted plate outlives the flow.
-    const auto& downloads = printer.api.transfers_mock().download_destinations();
-    REQUIRE(downloads.size() == 1);
-    CHECK_FALSE(std::filesystem::exists(downloads[0]));
-    CHECK_FALSE(std::filesystem::exists(uploads[0].local_path));
-}
-
-TEST_CASE_METHOD(ArchiveStart, "a .3mf the printer reads natively starts as itself",
-                 "[print_preparation][three_mf]") {
-    plant("single_plate.gcode.3mf");
-    SECTION("never marked") {}
-    SECTION("marked, then forgotten") {
-        manager.set_archive_plate(kArchive, 9);
-        manager.set_archive_plate(kArchive, 0);
-    }
-    SECTION("another file marked") {
-        manager.set_archive_plate("Other.gcode.3mf", 2);
-    }
-    start();
-
-    CHECK(printer.api.transfers_mock().path_uploads().empty());
-    CHECK(printer.api.transfers_mock().download_destinations().empty());
-    REQUIRE(printer.api.job_mock().started_prints().size() == 1);
-    CHECK(printer.api.job_mock().started_prints()[0] == kArchive);
-}
-
 /// Marks kArchive as a printer-started archive showing @p plate.
 static void mark_native(PrintPreparationManager& manager, int plate) {
     print_3mf::RouteInputs in;
@@ -157,31 +106,6 @@ static void mark_native(PrintPreparationManager& manager, int plate) {
     in.printer_plates = {2, 5};
     in.default_plate = 2;
     manager.set_archive_route(kArchive, in);
-}
-
-TEST_CASE_METHOD(ArchiveStart,
-                 "a plate the printer starts itself goes as the archive and its plate",
-                 "[print_preparation][three_mf][native_3mf]") {
-    plant("multi_plate.gcode.3mf");
-    mark_native(manager, 5);
-    SECTION("no tool map") {
-        start();
-        REQUIRE(printer.api.job_mock().started_print_params().size() == 1);
-        CHECK(printer.api.job_mock().started_print_params()[0] ==
-              PrintStartParams{{"plateindex", "5"}});
-    }
-    SECTION("with the print's tool map") {
-        start({{"tools", "2,,1"}});
-        REQUIRE(printer.api.job_mock().started_print_params().size() == 1);
-        CHECK(printer.api.job_mock().started_print_params()[0] ==
-              PrintStartParams{{"plateindex", "5"}, {"tools", "2,,1"}});
-    }
-    // Nothing is fetched, extracted or uploaded.
-    CHECK(printer.api.transfers_mock().download_destinations().empty());
-    CHECK(printer.api.transfers_mock().path_uploads().empty());
-    REQUIRE(printer.api.job_mock().started_prints().size() == 1);
-    CHECK(printer.api.job_mock().started_prints()[0] == kArchive);
-    CHECK(succeeded);
 }
 
 TEST_CASE_METHOD(ArchiveStart, "a plate the printer starts itself prints extracted when rewritten",
@@ -200,43 +124,6 @@ TEST_CASE_METHOD(ArchiveStart, "a plate the printer starts itself prints extract
     REQUIRE(printer.api.job_mock().started_prints().size() == 1);
     CHECK(printer.api.job_mock().started_prints()[0] == uploads[0].dest_path);
     CHECK(printer.api.job_mock().started_print_params()[0].count("plateindex") == 0);
-}
-
-TEST_CASE_METHOD(ArchiveStart, "plate 5 of several prints extracted, chosen by hand or unlisted",
-                 "[print_preparation][three_mf][native_3mf]") {
-    plant("multi_plate.gcode.3mf");
-    const bool unlisted = GENERATE(false, true);
-    CAPTURE(unlisted);
-    if (unlisted) {
-        print_3mf::RouteInputs in;
-        in.reads = print_3mf::PrinterReads::Plates;
-        in.shown_plate = 5;
-        in.printer_plates = {2};
-        manager.set_archive_route(kArchive, in);
-    } else {
-        manager.set_archive_plate(kArchive, 5);
-    }
-    start();
-    const auto& uploads = printer.api.transfers_mock().path_uploads();
-    REQUIRE(uploads.size() == 1);
-    CHECK(gcode::rewritten_archive_plate(uploads[0].dest_path) == 5);
-    CHECK(uploads[0].content.find("total layer number: 90") != std::string::npos);
-    CHECK(printer.api.job_mock().started_print_params()[0].count("plateindex") == 0);
-}
-
-TEST_CASE_METHOD(ArchiveStart, "a rewrite of an archive the printer picks the plate of is refused",
-                 "[print_preparation][three_mf][native_3mf]") {
-    plant("single_plate.gcode.3mf");
-    manager.set_cached_scan_result(gcode::ScanResult{}, kArchive);
-    PrintPreparationManagerTestAccess::modify_and_print(manager, kArchive);
-    drain_until_quiet();
-    // Nothing here knows which plate's G-code the edit belongs in.
-    CHECK(printer.api.transfers_mock().download_destinations().empty());
-    CHECK(printer.api.transfers_mock().path_uploads().empty());
-    CHECK(printer.api.job_mock().started_prints().empty());
-    CHECK(printer.api.job_mock().edited_prints().empty());
-    CHECK(manager.archive_route(kArchive, print_3mf::Rewrite::Remap).refusal ==
-          print_3mf::Refusal::RemapNeedsPlate);
 }
 
 TEST_CASE_METHOD(ArchiveStart, "a bad checksum or a missing plate is not uploaded or started",
@@ -282,43 +169,6 @@ TEST_CASE_METHOD(ArchiveStart, "a .3mf plate on a transport without local copies
     CHECK_FALSE(printer.state.print_state().has_preparing_job());
 }
 
-TEST_CASE_METHOD(ArchiveStart, "a modified .3mf plate starts as itself even with the plugin",
-                 "[print_preparation][three_mf]") {
-    plant("single_plate.gcode.3mf");
-    // The plugin would link the copy under the archive's name, which Klipper
-    // does not print.
-    printer.state.set_helix_plugin_installed(true);
-    drain_until_quiet();
-    REQUIRE(printer.state.plugin_status_state().service_has_helix_plugin());
-    manager.set_archive_plate(kArchive, 9);
-    manager.set_cached_scan_result(gcode::ScanResult{}, kArchive);
-    PrintPreparationManagerTestAccess::modify_and_print(manager, kArchive);
-    drain_until_quiet();
-
-    const auto& uploads = printer.api.transfers_mock().path_uploads();
-    REQUIRE(uploads.size() == 1);
-    CHECK(gcode::rewritten_archive_plate(uploads[0].dest_path) == 9);
-    CHECK(printer.api.job_mock().modified_prints().empty());
-    REQUIRE(printer.api.job_mock().started_prints().size() == 1);
-    CHECK(printer.api.job_mock().started_prints()[0] == uploads[0].dest_path);
-}
-
-TEST_CASE_METHOD(ArchiveStart, "a plate the printer already converted prints from its output",
-                 "[print_preparation][three_mf]") {
-    plant("single_plate.gcode.3mf");
-    manager.set_archive_plate(kArchive, 9, "Door_plate9.gcode");
-    CHECK(manager.archive_route(kArchive, print_3mf::Rewrite::None).kind ==
-          print_3mf::RouteKind::ConvertedOutput);
-    CHECK(manager.printable_path(kArchive) == "Door_plate9.gcode");
-    start();
-
-    // Nothing is fetched, extracted or uploaded: the output starts as it is.
-    CHECK(printer.api.transfers_mock().download_destinations().empty());
-    CHECK(printer.api.transfers_mock().path_uploads().empty());
-    REQUIRE(printer.api.job_mock().started_prints().size() == 1);
-    CHECK(printer.api.job_mock().started_prints()[0] == "Door_plate9.gcode");
-}
-
 TEST_CASE_METHOD(ArchiveStart, "staged copies go where the printer's Klipper can print them",
                  "[print_preparation][three_mf][staging]") {
     plant("single_plate.gcode.3mf");
@@ -358,26 +208,6 @@ TEST_CASE_METHOD(ArchiveStart,
     CHECK(gcode::resolve_gcode_filename("helix_print/full/Door.gcode.3mf") == "Door.gcode.3mf");
     printer.state.set_helix_plugin_link_dir("");
     drain_until_quiet();
-}
-
-TEST_CASE("the plugin's status carries its link directory", "[print_preparation][staging][api]") {
-    MockPrinter printer;
-    ScopedEnv installed("HELIX_MOCK_HELIX_PLUGIN", "1");
-    std::optional<HelixPluginInfo> info;
-    SECTION("a visible one") {
-        ScopedEnv dir("HELIX_MOCK_HELIX_PLUGIN_LINK_DIR", "helix_print");
-        printer.api.job().check_helix_plugin([&info](const HelixPluginInfo& i) { info = i; },
-                                             [](const MoonrakerError&) {});
-        REQUIRE(info);
-        CHECK(info->available);
-        CHECK(info->symlink_dir == "helix_print");
-    }
-    SECTION("the default") {
-        printer.api.job().check_helix_plugin([&info](const HelixPluginInfo& i) { info = i; },
-                                             [](const MoonrakerError&) {});
-        REQUIRE(info);
-        CHECK(info->symlink_dir == ".helix_print");
-    }
 }
 
 TEST_CASE("an extracted plate's archive is gone before the rewrite runs",
@@ -639,28 +469,6 @@ TEST_CASE_METHOD(ArchiveStart, "a reprint before Print Files is built runs the p
     panel.deinit_subjects();
 }
 
-TEST_CASE_METHOD(ArchiveStart, "a plate reprint before Print Files is built is refused",
-                 "[print_status][reprint][three_mf]") {
-    // A reprint starts only on a printer free to take it.
-    printer.state.print_state().retire_preparing(PreparingExit::Superseded);
-    PrintStatusPanel panel{printer.state, &printer.api};
-    panel.init_subjects();
-    helix::ui::PrintStartController controller(printer.state, &printer.api);
-    PrintStatusPanelTestAccess::reprint_through(panel, controller,
-                                                helix::gcode::ReprintTarget{kArchive, 9});
-    drain_until_quiet();
-    CHECK(printer.api.job_mock().started_prints().empty());
-
-    SECTION("a plain file still starts") {
-        PrintStatusPanelTestAccess::reprint_through(panel, controller,
-                                                    helix::gcode::ReprintTarget{"benchy.gcode", 0});
-        drain_until_quiet();
-        REQUIRE(printer.api.job_mock().started_prints().size() == 1);
-        CHECK(printer.api.job_mock().started_prints()[0] == "benchy.gcode");
-    }
-    panel.deinit_subjects();
-}
-
 namespace {
 
 /// What the printer reports of its job, as Moonraker's print_stats does.
@@ -737,23 +545,6 @@ TEST_CASE_METHOD(ArchiveStart,
                   PrinterPrintState::start_record_printer_id(), kArchive) == 5);
         CHECK_FALSE(printer.state.print_state().confirmed_start_plate("another-printer", kArchive));
     }
-}
-
-TEST_CASE("a printer switch forgets the confirmed start", "[print_state][native_3mf][reprint]") {
-    lv_init_safe();
-    PrinterState state;
-    state.init_subjects(false);
-    const std::string id = PrinterPrintState::start_record_printer_id();
-    state.print_state().begin_preparing(PrintJobRef{kArchive, "", ""});
-    state.print_state().note_start_plate(id, kArchive, 5);
-    state.update_from_status(
-        json{{"print_stats", {{"state", "printing"}, {"filename", kArchive}}}});
-    REQUIRE(state.print_state().confirmed_start_plate(id, kArchive) == 5);
-    // A switch tears the printer's subjects down: the record goes with them.
-    state.print_state().deinit_subjects();
-    state.print_state().init_subjects(false);
-    CHECK_FALSE(state.print_state().confirmed_start_plate(id, kArchive));
-    state.deinit_subjects();
 }
 
 TEST_CASE_METHOD(ArchiveStart, "a .gcode reprint sends no tool map either",

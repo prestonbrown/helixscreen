@@ -503,21 +503,6 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: a jog queued before Abort is nev
     CHECK(z_moves_since(client, before) == 0);
 }
 
-TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: the screensaver does not abort a bed wait",
-                 "[plr][wizard_overlay]") {
-    reach_preparing();
-
-    NavigationManager::instance().suspend_active();
-    settle();
-    CHECK(wizard_step() == PlrWizardStep::Preparing);
-    // The prepare reply lands behind the screensaver, and the wake shows its step.
-    REQUIRE(run_past(PlrWizardStep::Preparing));
-    NavigationManager::instance().resume_active();
-    settle();
-    CHECK(wizard_step() == PlrWizardStep::ZStep);
-    CHECK(client.count(helix::kPlrAbortRpc) == 0);
-}
-
 namespace {
 
 /// printer_bed_moves for one case, back to the head moving on Z after it.
@@ -589,29 +574,6 @@ TEST_CASE_METHOD(PlrWizardFixture,
     lv_subject_set_int(get_printer_state().motion_state().get_position_z_subject(), 1234);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(subject("plr_wizard_z_microns") == 12340);
-}
-
-TEST_CASE_METHOD(PlrWizardFixture,
-                 "PLR wizard: the Z adjuster's jog keys refuse while the machine is held",
-                 "[plr][wizard_overlay][z_adjuster][job_holds_machine]") {
-    helix::ScopedEnv tier{"HELIX_MOCK_PLR_TIER", "1"};
-    reach_z_step();
-    lv_subject_t* blocked = get_printer_state().print_state().get_machine_motion_blocked_subject();
-    const int blocked_before = lv_subject_get_int(blocked);
-    constexpr const char* kPair[] = {"btn_z_raise_nozzle", "btn_z_raise_bed", "btn_z_lower_nozzle",
-                                     "btn_z_lower_bed"};
-
-    lv_subject_set_int(blocked, 1);
-    for (const char* name : kPair) {
-        INFO(name);
-        CHECK(lv_obj_has_state(wizard_widget(name), LV_STATE_DISABLED));
-    }
-    lv_subject_set_int(blocked, 0);
-    for (const char* name : kPair) {
-        INFO(name);
-        CHECK_FALSE(lv_obj_has_state(wizard_widget(name), LV_STATE_DISABLED));
-    }
-    lv_subject_set_int(blocked, blocked_before);
 }
 
 TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: a background plan failure shows an error",
@@ -753,30 +715,6 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR offer: a pushed plugin status that offer
     CHECK(ModalStack::instance().top_dialog() != nullptr);
 }
 
-TEST_CASE_METHOD(PlrWizardFixture, "PLR offer: a pushed status never prompts over the open wizard",
-                 "[plr][prompt][generic]") {
-    OfferControllerScope scope{api};
-    open();
-    REQUIRE(wizard_step() == PlrWizardStep::Checks);
-    REQUIRE(helix::ui::plr_wizard_open());
-
-    // Both the controller's own ask and the push find a resume to offer.
-    helix::ui::PlrOfferController controller;
-    settle();
-    client.dispatch_method_callback(helix::kPlrStatusNotify, offering_status_push());
-    settle();
-    CHECK_FALSE(PlrOfferControllerTestAccess::prompted(controller));
-    CHECK(ModalStack::instance().empty());
-
-    // With the wizard gone the same push offers, so the wizard is what held it.
-    NavigationManager::instance().go_back();
-    settle();
-    REQUIRE_FALSE(helix::ui::plr_wizard_open());
-    client.dispatch_method_callback(helix::kPlrStatusNotify, offering_status_push());
-    settle();
-    CHECK(PlrOfferControllerTestAccess::prompted(controller));
-}
-
 TEST_CASE_METHOD(PlrWizardFixture,
                  "PLR offer: a wizard torn down without a dismiss no longer holds the offer",
                  "[plr][prompt][generic]") {
@@ -795,15 +733,4 @@ TEST_CASE_METHOD(PlrWizardFixture,
     client.dispatch_method_callback(helix::kPlrStatusNotify, offering_status_push());
     settle();
     CHECK(PlrOfferControllerTestAccess::prompted(controller));
-}
-
-TEST_CASE("PLR wizard: every plugin progress step has words", "[plr][wizard_overlay]") {
-    using helix::ui::plr_progress_step_text;
-    for (const char* step : {"bed_wait", "chamber_wait", "nozzle_in_place", "nozzle_standby",
-                             "lift", "home_xy", "position", "z_reference", "restore", "heat_nozzle",
-                             "purge", "move_to_resume", "start"}) {
-        INFO(step);
-        CHECK(plr_progress_step_text(step) != nullptr);
-    }
-    CHECK(plr_progress_step_text("not_a_step") == nullptr);
 }

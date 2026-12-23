@@ -111,14 +111,6 @@ class PrintStartCollectorHeaterFixture : public LVGLTestFixture {
     }
 
     /**
-     * @brief Set progress and layer for completion fallback tests
-     */
-    void set_progress_and_layer(int progress, int layer) {
-        lv_subject_set_int(state_.print_state().get_print_progress_subject(), progress);
-        lv_subject_set_int(state_.print_state().get_print_layer_current_subject(), layer);
-    }
-
-    /**
      * @brief Process pending async UI updates
      *
      * Since set_print_start_state() defers subject updates through the UpdateQueue,

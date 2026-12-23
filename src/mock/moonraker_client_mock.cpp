@@ -996,14 +996,15 @@ nlohmann::json MoonrakerClientMock::Impl::defect_detection_status() const {
     if (printer_type_ != PrinterType::SNAPMAKER_U1) {
         return nlohmann::json::object();
     }
-    auto feature = [](bool enable) {
-        return nlohmann::json{{"enable", enable}, {"sensitivity", "low"}};
+    auto feature = [](bool enable, bool low = true) {
+        return nlohmann::json{{"enable", enable}, {"sensitivity", low ? "low" : "high"}};
     };
-    return nlohmann::json{{"main_enable", u1_defect_main_enable_.load()},
-                          {"clean_bed", feature(u1_clean_bed_enable_.load())},
-                          {"noodle", feature(u1_noodle_enable_.load())},
-                          {"residue", feature(false)},
-                          {"nozzle", feature(false)}};
+    return nlohmann::json{
+        {"main_enable", u1_defect_main_enable_.load()},
+        {"clean_bed", feature(u1_clean_bed_enable_.load(), u1_clean_bed_low_.load())},
+        {"noodle", feature(u1_noodle_enable_.load(), u1_noodle_low_.load())},
+        {"residue", feature(false)},
+        {"nozzle", feature(false)}};
 }
 
 json MoonrakerClientMock::Impl::zmod_color_status() const {

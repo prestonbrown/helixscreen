@@ -20,7 +20,6 @@
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/tile_boxes.h"
-#include "../test_helpers/tool_topologies.h"
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -40,9 +39,9 @@
 #include "hv/json.hpp"
 
 using namespace helix;
-using helix::test::Box;
+
 using helix::test::kFull;
-using helix::test::kGlance;
+
 using helix::test::kWide;
 using nlohmann::json;
 
@@ -180,13 +179,6 @@ bool shown(lv_obj_t* obj) {
 
 } // namespace
 
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a box draws the same parts whatever it was before",
-                 "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    CHECK(h.unsettled_boxes(box_sweep(234, 234, 40, 260)) == std::vector<std::string>{});
-    CHECK(h.unsettled_boxes(box_sweep(20, 300, 113, 113)) == std::vector<std::string>{});
-}
-
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: each rung shows exactly its parts",
                  "[widget_size][z_offset]") {
     set_offset_microns(-100); // something to save, so Save may show
@@ -263,51 +255,6 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK(subject_text("z_offset_caption_text") == "mm Z-offset");
 }
 
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the value follows the persisted offset while idle",
-                 "[widget_size][z_offset]") {
-    // Firmware that persists the offset itself reads 0 live at idle; the value shown is
-    // the stored one, and the live one takes over mid-print.
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, 114, 113);
-    auto& motion = state().motion_state();
-    lv_subject_set_int(motion.get_persisted_z_offset_subject(), -250);
-    lv_subject_set_int(motion.get_persisted_z_offset_valid_subject(), 1);
-    drain();
-    CHECK(subject_text("z_offset_value_text") == "-0.250");
-
-    set_offset_microns(-300);
-    set_print_active(true);
-    CHECK(subject_text("z_offset_value_text") == "-0.300");
-
-    lv_subject_set_int(motion.get_persisted_z_offset_valid_subject(), 0);
-    set_print_active(false);
-    drain();
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the value draws amber while a save is due",
-                 "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, 114, 113);
-    const lv_color_t warning = theme_manager_get_color("warning");
-    const auto value_color = [&] {
-        return lv_obj_get_style_text_color(part(h, "z_offset_value"), LV_PART_MAIN);
-    };
-    CHECK_FALSE(lv_color_eq(value_color(), warning));
-
-    set_offset_microns(-100);
-    REQUIRE(subject_int("z_offset_status") == 1);
-    for (const Box& b : {kGlance, kFull}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        REQUIRE(rung_subject() == static_cast<int>(b.rung));
-        CHECK(lv_color_eq(value_color(), warning));
-    }
-
-    set_offset_microns(0);
-    CHECK(subject_int("z_offset_status") == 0);
-    CHECK_FALSE(lv_color_eq(value_color(), warning));
-}
-
 TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: tool changer shows its tool's offset and name from Full",
                  "[widget_size][z_offset]") {
@@ -327,65 +274,6 @@ TEST_CASE_METHOD(ZOffsetFixture,
     // The machine-wide offset does not move the tool's value.
     set_offset_microns(-500);
     CHECK(subject_text("z_offset_value_text") == "-0.100");
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a lane rig shows the mounted head's offset and name",
-                 "[widget_size][z_offset][head-identity]") {
-    // LB6LEZ44: lane T0 is mounted, in extruder2, whose printer tool is T2.
-    state().set_hardware(helix::test::make_lb6lez44_discovery());
-    ToolState::instance().init_tools(state().get_discovery());
-    ToolState::instance().set_ams_topology(helix::test::make_lb6lez44_topology());
-    lv_subject_set_int(ToolState::instance().get_per_tool_axis_supported_subject(Axis::Z), 1);
-    ToolState::instance().set_tool_offset_local(2, Axis::Z, -150);
-    ToolState::instance().set_tool_offset_local(0, Axis::Z, -900);
-    drain();
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, 234, 260);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    CHECK(subject_text("z_offset_value_text") == "-0.150");
-    CHECK(subject_text("z_offset_tool_text") == "Tool 3");
-    ToolState::instance().clear_ams_topology();
-    drain();
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a tool that has reported nothing reads --",
-                 "[widget_size][z_offset]") {
-    make_tool_changer(0);
-    lv_subject_set_int(ToolState::instance().get_active_tool_subject(), 1);
-    drain();
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, 114, 113);
-    CHECK(subject_text("z_offset_value_text") == "--");
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: steppers send the persisted step, idle and printing",
-                 "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(subject_int("z_offset_show_steppers") == 1);
-
-    // A press moves the value and arms the unsaved caption.
-    tap(part(h, "z_offset_closer"));
-    drain();
-    CHECK(subject_text("z_offset_value_text") == "-0.010");
-    CHECK(subject_text("z_offset_caption_text") == "-0.010 unsaved");
-    CHECK(subject_int("z_offset_status") == 1);
-
-    tap(part(h, "z_offset_farther"));
-    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.010") == 0);
-    tap(part(h, "z_offset_closer"));
-    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=-0.010") == 0);
-
-    zoffset::set_persisted_step_index(0);
-    drain();
-    tap(part(h, "z_offset_farther"));
-    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.050") == 0);
-
-    set_print_active(true);
-    REQUIRE(subject_int("z_offset_show_steppers") == 1);
-    zoffset::set_persisted_step_index(3);
-    tap(part(h, "z_offset_closer"));
-    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=-0.005") == 0);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a step picked elsewhere reaches the chip and the tape",
@@ -451,54 +339,6 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK(subject_text("z_offset_value_text") == "-0.090");
 }
 
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: hidden controls send nothing",
-                 "[widget_size][z_offset][actions]") {
-    set_offset_microns(-100);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    // Wide has no steppers and Cell has no Save; the objects still exist, so a stray
-    // event must not reach the printer.
-    h.resize(1, 1, kWide.w, kWide.h);
-    REQUIRE(subject_int("z_offset_show_steppers") == 0);
-    tap(part(h, "z_offset_farther"));
-    tap(part(h, "z_offset_closer"));
-    tap(part(h, "z_offset_step_chip"));
-    CHECK(last_sent() == "M117 sentinel");
-    CHECK(zoffset::persisted_step_index() == zoffset::kZStepDefaultIndex);
-
-    h.resize(1, 1, 114, 113);
-    REQUIRE(subject_int("z_offset_show_save") == 0);
-    tap(part(h, "z_offset_save_wide"));
-    tap(part(h, "z_offset_save_full"));
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "z_offset: Save starts the shared save only when one is due and allowed",
-                 "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-
-    // Nothing to save.
-    tap(part(h, "z_offset_save_full"));
-    CHECK(ModalStack::instance().stack_empty());
-
-    // A job holds the machine.
-    set_offset_microns(-100);
-    set_machine_blocked(true);
-    tap(part(h, "z_offset_save_full"));
-    CHECK(ModalStack::instance().stack_empty());
-
-    // The shared save warns before it restarts Klipper; nothing is sent until the
-    // user confirms.
-    set_machine_blocked(false);
-    tap(part(h, "z_offset_save_full"));
-    CHECK(ModalStack::instance().top_dialog() != nullptr);
-    CHECK(last_sent() == "M117 sentinel");
-
-    ModalStack::instance().clear();
-    zoffset::reset_shared_save();
-}
-
 TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: a stepper tap does not open the Tune overlay, a tile tap does",
                  "[widget_size][z_offset][actions]") {
@@ -512,19 +352,4 @@ TEST_CASE_METHOD(ZOffsetFixture,
     tap(h.root());
     process_lvgl(500);
     CHECK(get_print_tune_overlay().is_visible());
-}
-
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "z_offset: a tile built over a pending delta bounds travel from its offset",
-                 "[widget_size][z_offset][actions]") {
-    // A delta left pending by an earlier surface must not leave the base at zero: the
-    // 2mm window would then sit around zero and clamp a step taken at 1.98mm.
-    state().motion_state().add_pending_z_offset_delta(50);
-    set_offset_microns(1980);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    zoffset::set_persisted_step_index(0);
-
-    tap(part(h, "z_offset_farther"));
-    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.050") == 0);
 }

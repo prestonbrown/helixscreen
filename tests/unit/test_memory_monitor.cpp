@@ -179,25 +179,6 @@ TEST_CASE("MemoryThresholds: a 209MB K1 does not warn at its own steady-state RS
             MemoryPressureLevel::none);
 }
 
-// Telemetry sends these words.
-TEST_CASE("memory pressure levels and causes have their own names", "[memory_monitor]") {
-    using L = MemoryPressureLevel;
-    using C = MemoryPressureCause;
-    const std::pair<const char*, const char*> rows[] = {
-        {pressure_level_to_string(L::none), "none"},
-        {pressure_level_to_string(L::elevated), "elevated"},
-        {pressure_level_to_string(L::warning), "warning"},
-        {pressure_level_to_string(L::critical), "critical"},
-        {memory_pressure_cause_code(C::none), "none"},
-        {memory_pressure_cause_code(C::rss_warning), "rss_warning"},
-        {memory_pressure_cause_code(C::sustained_low_available), "sustained_low_available"},
-        {memory_pressure_cause_code(C::growth), "growth"},
-    };
-    for (const auto& [got, want] : rows) {
-        CHECK(std::string(got) == want);
-    }
-}
-
 TEST_CASE("should_report_memory_pressure: rises and real growth report, once each",
           "[memory_monitor]") {
     using L = MemoryPressureLevel;
@@ -392,24 +373,4 @@ TEST_CASE("should_release_heap_on_pressure: each rise releases once, a held leve
         CHECK_FALSE(should_release_heap_on_pressure(state, L::critical, kHeapReleaseRearmMs));
         CHECK(should_release_heap_on_pressure(state, L::warning, 2 * kHeapReleaseRearmMs + 1));
     }
-}
-
-TEST_CASE("keeps_closed_ui_trees: only a good-tier board with memory to spare",
-          "[memory_monitor]") {
-    MemoryInfo info;
-    info.available_kb = 300 * 1024;
-
-    info.total_kb = 128 * 1024; // CC1, AD5M
-    CHECK_FALSE(info.keeps_closed_ui_trees());
-    info.total_kb = 400 * 1024; // normal tier
-    CHECK_FALSE(info.keeps_closed_ui_trees());
-    info.total_kb = 470 * 1024; // 512 MB class
-    CHECK(info.keeps_closed_ui_trees());
-
-    info.available_kb = 40 * 1024; // the same board while memory is low
-    CHECK_FALSE(info.keeps_closed_ui_trees());
-
-    info.total_kb = 0; // unreadable
-    info.available_kb = 0;
-    CHECK_FALSE(info.keeps_closed_ui_trees());
 }

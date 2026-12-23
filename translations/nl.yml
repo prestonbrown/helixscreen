@@ -687,6 +687,7 @@ translations:
   Bed Screws: Bedschroeven
   Bed Temp: Bedtemp.
   Bed Temperature: Bedtemperatuur
+  Bed check sensitivity: "Gevoeligheid bedcontrole"
   Bed check turned off: Bedcontrole uitgeschakeld
   Bed clear · Start next: Bed leeg · Volgende starten
   'Bed cooling, spools still on the bed:': 'Bed koelt af, spoelen liggen nog op het bed:'
@@ -2679,9 +2680,12 @@ translations:
   Hide Firmware Noise: Firmwareruis verbergen
   Hide Temperature Reports: Temperatuurmeldingen verbergen
   Hide the on-screen keyboard while a USB keyboard is attached: Schermtoetsenbord verbergen als er een USB-toetsenbord is aangesloten
+  High: "Hoog"
   High Flow needs a 0.4 mm nozzle: High Flow vereist een 0,4 mm-nozzle
   High Fly: Boven de wolken
   High Water Mark: Hoogste niveau
+  High flags a problem sooner: "Hoog meldt een probleem eerder"
+  High flags objects on the bed sooner: "Hoog meldt voorwerpen op het bed eerder"
   High-temp: Hoge temp.
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
@@ -3243,6 +3247,7 @@ translations:
   Lines from other apps replace tips: Regels van andere apps vervangen tips
   Link Spools from Tags: Spoelen koppelen via tags
   Link a slot to the Spoolman spool its tag names: Koppel een slot aan de Spoolman-spoel die de tag noemt
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'De tag op {} koppelen aan Spoolman-spoel #{}? De printer herkent de spoel dan wanneer hij de tag leest.'
   Link to a {}: Koppelen aan een {}
   List the shared screen with this printer's webcams: Het gedeelde scherm tonen bij de webcams van deze printer
   Listen to all theme sounds: Alle themageluiden beluisteren
@@ -3346,6 +3351,7 @@ translations:
   Loud: Luid
   Loud and hot at times.: Soms luid en heet.
   Loud at times.: Soms luid.
+  Low: "Laag"
   Low Memory: Weinig geheugen
   Lower: Verlagen
   Lower bed: Bed omlaag
@@ -4764,7 +4770,9 @@ translations:
   Remaining distance: 'Resterende afstand'
   Remaining weight: Restgewicht
   Remap tools and Endless Spool backups: "Tools en reserves van eindeloze spoel opnieuw toewijzen"
+  Remember: 'Onthouden'
   Remember slot spool details across an eject: Spoelgegevens van slot onthouden na uitwerpen
+  Remember this tag?: 'Deze tag onthouden?'
   Reminder Intervals: Herinneringsintervallen
   Reminder intervals: Herinneringsintervallen
   Remove: Verwijderen
@@ -5470,6 +5478,7 @@ translations:
   Spaghetti Detection: Spaghettidetectie
   Spaghetti detected: Spaghetti gedetecteerd
   Spaghetti detected (%d%%): Spaghetti gedetecteerd (%d%%)
+  Spaghetti sensitivity: "Spaghettigevoeligheid"
   Speaker: Luidspreker
   Speed: Snelheid
   Speed & Flow in mm/s: Snelheid & flow in mm/s
@@ -6176,6 +6185,8 @@ translations:
   The printer could not work out where to resume.: De printer kon niet bepalen waar te hervatten.
   The printer did not change its bed check: De printer heeft zijn bedcontrole niet gewijzigd
   'The printer did not change its bed check: {}': 'De printer heeft zijn bedcontrole niet gewijzigd: {}'
+  The printer did not change its detection level: "De printer heeft zijn detectieniveau niet gewijzigd"
+  'The printer did not change its detection level: {}': "De printer heeft zijn detectieniveau niet gewijzigd: {}"
   The printer did not confirm the calibration.: De printer heeft de kalibratie niet bevestigd.
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start.'
@@ -6301,7 +6312,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'De gegevens van de spoel zijn opgeslagen, maar de baan niet: {}.'
   The step didn't finish: De stap is niet voltooid
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24.
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'De tag op {} hoort bij Spoolman-spoel #{}. Verplaatsen naar spoel #{}? Zo niet, dan gaat de printer terug naar de oude spoel zodra hij de tag weer leest.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'De taglezer stelt Pressure advance in op deze printer, dus een op de spoel opgeslagen waarde zou niet worden gebruikt.'
+  'The tag was not remembered: the spool changed': 'De tag is niet onthouden: de spoel is gewijzigd'
   The temperature was changed elsewhere.: De temperatuur is elders gewijzigd.
   The tensioners pull each belt to its target: De spanners trekken elke riem naar zijn doelwaarde
   The test tower is not in the printer's config yet.: De testtoren staat nog niet in de printerconfiguratie.

@@ -1,13 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Catch2 discovers a SECTION only when a run of the test case passes its macro.
-# A return inside a section ends the run first, so every later sibling SECTION
-# is never discovered and never runs, and the case still passes.
-#
-# Fixture tests of the section-returns rule of scripts/check_source_rules.py;
-# the verdict over tests/ is qc_test_lint's (lint_section_returns in
-# scripts/code_lint.sh).
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -58,4 +51,3 @@ SHAPES
     contains "hides.cpp:18:" "$output"
     contains "hides.cpp:25:" "$output"
 }
-

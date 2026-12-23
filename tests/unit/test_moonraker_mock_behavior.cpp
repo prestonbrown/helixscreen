@@ -60,63 +60,6 @@ TEST_CASE("MoonrakerAPI never derives an HTTP base URL from a mock connection",
     mock.disconnect();
 }
 
-// A Klipper restart drops Klippy's process: Moonraker sends notify_klippy_disconnected,
-// then notify_klippy_ready once it is back, and the client reruns discovery on ready.
-// The fixture drains what the notifications queue for PrinterState after the mock is gone.
-TEST_CASE_METHOD(
-    HelixTestFixture,
-    "MoonrakerClientMock restart reaches the client as Moonraker's klippy notifications",
-    "[mock][restart]") {
-    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
-
-    std::mutex order_mutex;
-    std::vector<std::string> order;
-    std::atomic<int> connected{0};
-    auto record = [&](const char* what) {
-        std::lock_guard<std::mutex> lock(order_mutex);
-        order.emplace_back(what);
-    };
-    mock.register_method_callback("notify_klippy_disconnected", "restart_test",
-                                  [&](const json&) { record("disconnected"); });
-    mock.register_method_callback("notify_klippy_ready", "restart_test",
-                                  [&](const json&) { record("ready"); });
-    mock.connect("ws://test", [&]() { connected.fetch_add(1); }, []() {});
-    REQUIRE(connected.load() == 1);
-    auto seen = [&]() {
-        std::lock_guard<std::mutex> lock(order_mutex);
-        return order;
-    };
-    auto wait_until = [](const std::function<bool()>& done, int timeout_ms) {
-        const auto deadline =
-            std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
-        while (!done()) {
-            if (std::chrono::steady_clock::now() > deadline) {
-                return false;
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(2));
-        }
-        return true;
-    };
-
-    SECTION("a restart that comes back ready reruns discovery") {
-        mock.gcode_script("FIRMWARE_RESTART");
-        REQUIRE(wait_until([&]() { return connected.load() == 2; }, 2000));
-        CHECK(seen() == std::vector<std::string>{"disconnected", "ready"});
-    }
-
-    SECTION("a restart that ends in a config error never announces ready") {
-        mock.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
-        mock.gcode_script("RESTART");
-        REQUIRE(wait_until(
-            [&]() { return mock.get_klippy_state() == MoonrakerClientMock::KlippyState::ERROR; },
-            2000));
-        CHECK(seen() == std::vector<std::string>{"disconnected"});
-        CHECK(connected.load() == 1);
-    }
-
-    mock.disconnect();
-}
-
 // The rediscovery a restart's notify_klippy_ready starts runs on the mock's restart
 // thread, as the real client's runs on its socket thread, while the app keeps
 // sending from its own. A TSan run of this case reports any send bookkeeping the

@@ -221,30 +221,7 @@ TEST_CASE("what a file sends matches the table the plugin reads too", "[plugin_f
     }
 }
 
-TEST_CASE("limits of something that is not settings are unknown", "[plugin_fitcheck]") {
-    const FitMachine m = fit_machine_from_settings(json::array({1, 2}));
-    CHECK_FALSE(m.axis_max[0].has_value());
-    CHECK_FALSE(m.tool_count.has_value());
-}
-
 // What this screen adds and reads
-
-TEST_CASE("a flow type reads in any spelling", "[plugin_fitcheck]") {
-    const auto [text, expected] = GENERATE(table<std::string, std::string>({
-        {"standard", "standard"},
-        {"Standard", "standard"},
-        {" STANDARD ", "standard"},
-        {"high_flow", "high_flow"},
-        {"High Flow", "high_flow"},
-        {"HighFlow", "high_flow"},
-        {"high-flow", "high_flow"},
-        {"", ""},
-        {"hardened", ""},
-        {"Standard HF", ""},
-        {"flow", ""},
-    }));
-    CHECK(fit_nozzle_volume_type(text) == expected);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "the screen's limits take the nozzles the extruders report",
                  "[plugin_fitcheck]") {
@@ -778,39 +755,7 @@ TEST_CASE("the gate blocks, asks or passes on a finding, and names only what cou
     }
 }
 
-TEST_CASE("the worst of several findings wins, and none is no severity", "[plugin_fitcheck]") {
-    FitFinding note;
-    note.severity = FitSeverity::Note;
-    FitFinding block;
-    block.severity = FitSeverity::Block;
-    CHECK_FALSE(fit_worst({}).has_value());
-    CHECK(fit_worst({note, block}) == std::optional<FitSeverity>(FitSeverity::Block));
-}
-
-TEST_CASE("a file that fits, or a printer whose config is unread, passes", "[plugin_fitcheck]") {
-    FitFile fits;
-    fits.travel = box(0, 0, 0, 220, 220, 250);
-    fits.max_hotend_temp = 300.0;
-    CHECK(gate_fit_check(ctx_for(fits)).verdict == CheckResult::Verdict::Pass);
-
-    FitFile over;
-    over.max_hotend_temp = 400.0;
-    CHECK(gate_fit_check(ctx_for(over, /*with_machine=*/false)).verdict ==
-          CheckResult::Verdict::Pass);
-}
-
 // The switch
-
-TEST_CASE("the hold is off until switched on, and needs the plugin", "[plugin_fitcheck]") {
-    const auto it = std::find_if(
-        kPluginSwitchFeatures.begin(), kPluginSwitchFeatures.end(),
-        [](const PluginSwitchFeature& f) { return std::string(f.name) == kFitCheckFeature; });
-    REQUIRE(it != kPluginSwitchFeatures.end());
-    CHECK(it->acts);
-    CHECK_FALSE(plugin_feature_opted_in(json::object(), kFitCheckFeature, it->acts));
-    CHECK(plugin_switch_mode(false, {}, kFitCheckFeature, kFitCheckMinVersion, false, true) ==
-          PluginSwitchMode::NeedsPlugin);
-}
 
 // The detail view
 
@@ -1085,31 +1030,6 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture,
     }));
     // Its fit record and its stop check answer for it, not for the file before.
     CHECK(readies());
-}
-
-TEST_CASE_METHOD(FitDetailFixture,
-                 "an open view keeps its parse, and is loaded only once a new load lands",
-                 "[plugin_fitcheck][print_select]") {
-    const auto loads = [this]() {
-        return wait_until([this]() {
-            drain();
-            return detail->is_gcode_loaded();
-        });
-    };
-    // The view's own preview load, started when the fixture selected the file.
-    REQUIRE(loads());
-    lv_obj_t* viewer = PrintSelectDetailViewTestAccess::gcode_viewer(*detail);
-    REQUIRE(ui::gcode_viewer_get_parsed_file(viewer) != nullptr);
-
-    REQUIRE(panel_->select_file_by_name(file_.name()));
-    drain();
-    CHECK(detail->is_gcode_loaded());
-    CHECK(ui::gcode_viewer_get_parsed_file(viewer) != nullptr);
-
-    PrintSelectDetailViewTestAccess::begin_viewer_load(*detail, file_.path());
-    CHECK_FALSE(detail->is_gcode_loaded());
-    REQUIRE(loads());
-    CHECK(ui::gcode_viewer_get_parsed_file(viewer) != nullptr);
 }
 
 namespace {

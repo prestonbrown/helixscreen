@@ -1,10 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Real drags through GridEditMode's own event handlers: handle_drag_move() reads
-// current_metrics() and CellMetrics::gutter itself, and handle_drag_start()
-// classifies a gesture from the press origin (#1169).
-
 #include "ui_breakpoint.h"
 
 #include "../test_fixtures.h"
@@ -12,6 +8,8 @@
 #include "../test_helpers/scoped_pointer_indev.h"
 #include "../test_helpers/scoped_whole_cell_def.h"
 #include "config.h"
+#include "grid_edit_cross_page.h"
+#include "grid_edit_drop.h"
 #include "grid_edit_mode.h"
 #include "grid_edit_press_motion.h"
 #include "grid_layout.h"
@@ -26,6 +24,10 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+// Real drags through GridEditMode's own event handlers: handle_drag_move() reads
+// current_metrics() and CellMetrics::gutter itself, and handle_drag_start()
+// classifies a gesture from the press origin (#1169).
 
 using namespace helix;
 using helix_test::ScopedPointerIndev;
@@ -221,49 +223,190 @@ TEST_CASE_METHOD(XMLTestFixture,
     em.exit();
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "GridEditMode: a press on an edge resizes, in the interior it drags",
-                 "[grid_edit][grid_edit_drag][resize][1169]") {
-    // Growing a widget drags away from it, so by the time the drag threshold is crossed the
-    // pointer is off the widget: the gesture is classified from where the finger landed.
-    const int content_w = 960, content_h = 640;
-    const int ncols = GridLayout::get_cols(UiBreakpoint::Medium, content_w, content_h);
-    const int nrows = GridLayout::get_rows(UiBreakpoint::Medium, content_w, content_h);
-    const struct {
-        const char* name;
-        bool on_edge;
-        GridEditMode::ResizeEdge edge;
-    } rows[] = {
-        {"on the right edge", true, GridEditMode::ResizeEdge::Right},
-        {"in the interior", false, GridEditMode::ResizeEdge::None},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        DragScene scene(test_screen(), std::string("test_grid_edit_guard_") + row.name, content_w,
-                        content_h, ncols, nrows, GridLayout::TRACKS_PER_CELL,
-                        GridLayout::TRACKS_PER_CELL);
-        GridEditMode em;
-        scene.enter(em);
+// How a released home-grid edit drag resolves: move its widget, create
+// a page before the first or past the last one, swap it with the widget it
+// lands on, return to its origin page, or snap back
+// (prestonbrown/helixscreen#1638, prestonbrown/helixscreen#1503).
 
-        const lv_area_t sel = scene.coords();
-        lv_point_t origin = center_of(sel);
-        if (row.on_edge) {
-            origin.x = sel.x2 - 5;
+using helix::GridLayout;
+
+namespace {
+
+/// A 12x8 track grid, and a one-cell widget of two tracks each way.
+constexpr int kCols = 12;
+constexpr int kRows = 8;
+
+} // namespace
+
+// --- placement_refusal: the check behind `ctl home place` -------------------
+
+TEST_CASE("a placement is refused outside the def's spans, off whole cells, or on a taken track",
+          "[grid_edit][ctl]") {
+    helix::PanelWidgetDef def;
+    def.id = "probe";
+    def.colspan = 2;
+    def.rowspan = 2;
+    def.max_colspan = 8;
+    def.max_rowspan = 4;
+    GridLayout occupancy(UiBreakpoint::Medium, {kCols, kRows});
+    REQUIRE(occupancy.place({"other", 8, 0, 2, 2}));
+
+    CHECK(helix::placement_refusal(def, occupancy, 0, 0, 8, 4).empty());
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 10, 2).empty()); // past max
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 2, 6).empty());  // past max
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 3, 2).empty());  // half cell
+    CHECK(helix::placement_refusal(def, occupancy, 6, 0, 4, 2) ==
+          "2x1 at (3, 0) overlaps another widget");
+    CHECK(helix::placement_refusal(def, occupancy, 10, 2, 4, 2) ==
+          "2x1 at (5, 1) leaves the 6x4 grid");
+
+    def.supports_half_col = true;
+    CHECK(helix::placement_refusal(def, occupancy, 0, 0, 3, 2).empty());
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 2, 3).empty()); // rows stay whole
+}
+
+// The pure cross-page drag rules: edge push, majority crossing and edge dwell
+// (prestonbrown/helixscreen#1638).
+
+using helix::cross_page_edge_zone_px;
+using helix::cross_page_note_crossing_flip;
+
+using helix::cross_page_step;
+using helix::CrossPageInput;
+using helix::CrossPageState;
+using helix::CrossPageStep;
+
+namespace {
+
+/// The 800x480 panel's column track (docs/devel/LAYOUT_SYSTEM.md, "Measured grids").
+constexpr float TRACK_800x480 = 54.58f;
+
+/// A 700px page frame, off the screen origin so no rule can pass by reading 0
+/// for an edge.
+constexpr int kFrameX1 = 10;
+constexpr int kFrameX2 = 709;
+
+/// A two-track widget, and one wide enough that its leading side crosses a
+/// border while the pointer is still clear of the edge zone.
+constexpr int kWidgetW = 120;
+constexpr int kWideW = 400;
+
+CrossPageInput cross_move(int pointer_x, int widget_left, uint32_t elapsed_ms,
+                          int widget_w = kWidgetW) {
+    CrossPageInput in;
+    in.frame_x1 = kFrameX1;
+    in.frame_x2 = kFrameX2;
+    in.cell_w = TRACK_800x480;
+    in.pointer_x = pointer_x;
+    in.widget_left = widget_left;
+    in.widget_width = widget_w;
+    in.elapsed_ms = elapsed_ms;
+    in.page_index = 0;
+    in.page_count = 2;
+    in.has_next_page_slot = true;
+    return in;
+}
+
+int zone_px() {
+    return cross_page_edge_zone_px(TRACK_800x480);
+}
+
+} // namespace
+
+TEST_CASE("a crossing pulled back inside before its flip cancels it",
+          "[2070][grid_edit][cross_page]") {
+    SECTION("clear of the zones: the cancel comes once, and a new crossing asks again") {
+        const int x = kFrameX2 - zone_px() - 20;
+        const int crossed_left = kFrameX2 - kWideW / 2 + 30;
+        const int inside_left = kFrameX2 - kWideW / 2 - 30;
+        CrossPageState state;
+        CrossPageStep out = cross_page_step(state, cross_move(x, crossed_left, 33, kWideW));
+        REQUIRE(out.flip_dir == 1);
+        CHECK(out.flip_delay_ms == helix::kCrossPageCrossingDelayMs);
+        CHECK_FALSE(out.cancel_crossing);
+        CHECK_FALSE(
+            cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).cancel_crossing);
+        out = cross_page_step(state, cross_move(x - 60, inside_left, 33, kWideW));
+        CHECK(out.cancel_crossing);
+        CHECK(out.flip_dir == 0);
+        CHECK_FALSE(
+            cross_page_step(state, cross_move(x - 60, inside_left, 33, kWideW)).cancel_crossing);
+        out = cross_page_step(state, cross_move(x, crossed_left, 33, kWideW));
+        CHECK(out.flip_dir == 1);
+        CHECK_FALSE(out.cancel_crossing);
+    }
+
+    SECTION("left: the mirror") {
+        const int x = kFrameX1 + zone_px() + 20;
+        const int crossed_left = kFrameX1 - kWideW / 2 - 30;
+        const int inside_left = kFrameX1 - kWideW / 2 + 30;
+        CrossPageState state;
+        REQUIRE(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == -1);
+        CHECK(cross_page_step(state, cross_move(x + 60, inside_left, 33, kWideW)).cancel_crossing);
+    }
+
+    SECTION("a crossing whose flip already happened has nothing to cancel") {
+        const int x = kFrameX2 - zone_px() - 20;
+        const int crossed_left = kFrameX2 - kWideW / 2 + 30;
+        const int inside_left = kFrameX2 - kWideW / 2 - 30;
+        CrossPageState state;
+        REQUIRE(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == 1);
+        cross_page_note_crossing_flip(state);
+        CHECK_FALSE(
+            cross_page_step(state, cross_move(x - 60, inside_left, 33, kWideW)).cancel_crossing);
+    }
+
+    SECTION("in the zone: the cancel frees the zone stay, so the dwell counts again") {
+        const int x = kFrameX2 - 20;
+        // The pointer alone puts the widget past the line: an immediate crossing.
+        const int crossed_left = kFrameX2 - kWidgetW / 2 + 2;
+        CrossPageState state;
+        CrossPageStep out = cross_page_step(state, cross_move(x, crossed_left, 0));
+        REQUIRE(out.flip_dir == 1);
+        REQUIRE(out.dwell_dir == 0);
+        // Back along the zone, far enough that the push cap leaves the
+        // widget's majority inside.
+        out = cross_page_step(state, cross_move(x - 10, crossed_left - 30, 0));
+        CHECK(out.cancel_crossing);
+        CHECK(out.dwell_dir == 1);
+        CHECK(out.dwell_changed);
+    }
+}
+
+TEST_CASE("a crossing that cuts off the dwell flips no later than the dwell would have",
+          "[2070][grid_edit][cross_page]") {
+    const int x = kFrameX2 - 20;
+    // Majority inside and far from the line, so the push takes most of the
+    // dwell to carry the widget across.
+    const int raw_left = x - 180;
+    CrossPageState state;
+    REQUIRE(cross_page_step(state, cross_move(x, raw_left, 0)).dwell_dir == 1);
+    uint32_t held_ms = 0;
+    CrossPageStep out;
+    while (held_ms < 2 * helix::kCrossPageDwellMs) {
+        held_ms += 33;
+        out = cross_page_step(state, cross_move(x, raw_left, 33));
+        if (out.flip_dir != 0) {
+            break;
         }
-        REQUIRE(em.detect_resize_edge(origin.x, origin.y, sel) == row.edge);
+    }
+    INFO("crossed after " << held_ms << "ms");
+    REQUIRE(out.flip_dir == 1);
+    REQUIRE(held_ms + helix::kCrossPageCrossingDelayMs > helix::kCrossPageDwellMs);
+    REQUIRE(held_ms < helix::kCrossPageDwellMs);
+    CHECK(out.flip_delay_ms == helix::kCrossPageDwellMs - held_ms);
 
-        ScopedPointerIndev indev;
-        press_and_rest(indev, origin);
-        const int far_x = sel.x2 + 40;
-        indev.send(far_x, origin.y, LV_INDEV_STATE_PRESSED);
-
-        CHECK(GridEditModeTestAccess::resizing(em) == row.on_edge);
-        CHECK(GridEditModeTestAccess::resize_edge(em) == row.edge);
-        CHECK(GridEditModeTestAccess::dragging(em) == !row.on_edge);
-        CHECK((GridEditModeTestAccess::resize_preview(em) != nullptr) == row.on_edge);
-
-        indev.send(far_x, origin.y, LV_INDEV_STATE_RELEASED);
-        em.exit();
-        lv_obj_delete(scene.container);
+    SECTION("a dwell restarted by a zone change gives the crossing no head start") {
+        CrossPageState fresh;
+        const int mid = (kFrameX1 + kFrameX2) / 2;
+        cross_page_step(fresh, cross_move(x, raw_left, 0));
+        cross_page_step(fresh, cross_move(x, raw_left, 600));
+        cross_page_step(fresh, cross_move(mid, mid - 60, 33));
+        // Back in the zone with the pointer alone carrying the widget past the
+        // line: the crossing comes on the step the dwell would start.
+        const CrossPageStep back =
+            cross_page_step(fresh, cross_move(x, kFrameX2 - kWidgetW / 2 + 2, 33));
+        CHECK(back.flip_dir == 1);
+        CHECK(back.flip_delay_ms == helix::kCrossPageCrossingDelayMs);
     }
 }

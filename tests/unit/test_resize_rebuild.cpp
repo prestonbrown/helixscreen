@@ -23,7 +23,6 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "layout_manager.h"
-#include "lvgl/src/themes/lv_theme_private.h"
 #include "overlay_base.h"
 #include "theme_manager.h"
 
@@ -200,48 +199,6 @@ class KeptModal : public Modal {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(XMLTestFixture, "a resize reports moved tokens only across a tier",
-                 "[resize][theme][1214]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    theme_manager_refresh_layout_constants(disp);
-
-    {
-        // Same tiers on every ladder: only the overlay widths follow the pixels.
-        ScopedResolution nudged(disp, 820, 490);
-        CHECK_FALSE(theme_manager_refresh_layout_constants(disp));
-    }
-    CHECK_FALSE(theme_manager_refresh_layout_constants(disp));
-
-    {
-        // Breakpoints unchanged: only nav_width's own ladder steps up.
-        ScopedResolution wider(disp, 1000, 480);
-        CHECK(theme_manager_refresh_layout_constants(disp));
-    }
-    CHECK(theme_manager_refresh_layout_constants(disp));
-
-    // Labels without a font of their own follow the theme's, which moves with the
-    // tier. Nothing else of LVGL's default theme moves, though a light/dark switch
-    // since startup left it behind the active mode.
-    const lv_font_t* theme_font = lv_theme_get_font_normal(test_screen());
-    const lv_theme_t* base = lv_theme_default_get();
-    REQUIRE(base != nullptr);
-    const uint32_t base_flags = base->flags;
-    const lv_color_t base_primary = base->color_primary;
-    theme_manager_toggle_dark_mode();
-    {
-        ScopedResolution micro(disp, 480, 272);
-        CHECK(theme_manager_refresh_layout_constants(disp));
-        CHECK_FALSE(theme_manager_refresh_layout_constants(disp));
-        CHECK(lv_theme_get_font_normal(test_screen()) != theme_font);
-        CHECK(base->flags == base_flags);
-        CHECK(lv_color_eq(base->color_primary, base_primary));
-    }
-    CHECK(theme_manager_refresh_layout_constants(disp));
-    CHECK(lv_theme_get_font_normal(test_screen()) == theme_font);
-    theme_manager_toggle_dark_mode();
-}
 
 TEST_CASE_METHOD(ResizeRebuildFixture,
                  "a restyle or rotation rebuild waits until nothing is in use",

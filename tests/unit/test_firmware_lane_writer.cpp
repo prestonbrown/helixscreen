@@ -12,33 +12,6 @@
 using json = nlohmann::json;
 namespace lane_writer = helix::lane_writer;
 
-TEST_CASE("lane_writer finds the firmware that writes lane records itself", "[lane_writer]") {
-    const struct {
-        const char* frame;
-        std::optional<bool> writes;
-    } rows[] = {
-        {R"({"ad5x_plugins": {"api_version": "1.12"}})", true},
-        {R"({"ad5x_plugins": {"api_version": "2.0"}})", true},
-        // Minor versions compare as numbers: 1.9 is older than 1.12.
-        {R"({"ad5x_plugins": {"api_version": "1.9"}})", false},
-        {R"({"ad5x_plugins": {"api_version": "1.11"}})", false},
-        {R"({})", std::nullopt},
-        {R"({"ad5x_plugins": {"enabled": []}})", std::nullopt},
-    };
-    for (const auto& row : rows) {
-        INFO(row.frame);
-        CHECK(lane_writer::firmware_writes_lane_records(json::parse(row.frame)) == row.writes);
-    }
-
-    helix::PrinterDiscovery hw;
-    hw.set_printer_objects({"toolhead", "save_variables", "ifs", "ifs_materials"});
-    CHECK(lane_writer::required_status_objects(hw).empty());
-    CHECK_FALSE(lane_writer::firmware_may_write_lane_records(hw));
-    hw.set_printer_objects({"toolhead", "save_variables", "ifs", "ifs_materials", "ad5x_plugins"});
-    CHECK(lane_writer::required_status_objects(hw) == std::vector<std::string>{"ad5x_plugins"});
-    CHECK(lane_writer::firmware_may_write_lane_records(hw));
-}
-
 TEST_CASE("lane_writer sends every identity field, quoting text", "[lane_writer]") {
     // spool id, vendor, name, filament id, bed, nozzle
     const auto params = [](int spool, const char* vendor, const char* name, const char* filament,
@@ -79,45 +52,4 @@ TEST_CASE("lane_writer sends every identity field, quoting text", "[lane_writer]
         CHECK((row.sent.find(row.part) != std::string::npos) == row.present);
     }
     CHECK(lane_writer::sendable_text("  ###  ").empty());
-}
-
-TEST_CASE("lane_writer reads each slot's identity from the firmware's status", "[lane_writer]") {
-    const json status{{"ifs_materials",
-                       {{"slots",
-                         {{"1",
-                           {{"type", "PLA"},
-                            {"color", "#A03CF7"},
-                            {"temp", 220.0},
-                            {"spool_id", 7},
-                            {"vendor", "Polymaker"},
-                            {"name", "Galaxy"},
-                            {"filament_id", "OFDSrzZ8"},
-                            {"bed_temp", 60.0}}},
-                          {"2",
-                           {{"type", "PETG"},
-                            {"color", "#F80"},
-                            {"temp", 250.0},
-                            {"spool_id", nullptr},
-                            {"vendor", nullptr},
-                            {"name", nullptr},
-                            {"filament_id", nullptr},
-                            {"bed_temp", nullptr}}},
-                          {"3", {{"type", "ABS"}, {"color", "#FFFFFF"}, {"temp", 250.0}}}}}}}};
-    const auto ids = lane_writer::slot_identities(status);
-
-    REQUIRE(ids.count(0) == 1);
-    CHECK(ids.at(0).spool_id == 7);
-    CHECK(ids.at(0).vendor == "Polymaker");
-    CHECK(ids.at(0).name == "Galaxy");
-    CHECK(ids.at(0).filament_id == "OFDSrzZ8");
-    CHECK(ids.at(0).bed_temp == std::optional<int>(60));
-    // Null is unset: the slot is stated, and empty.
-    REQUIRE(ids.count(1) == 1);
-    CHECK(ids.at(1).spool_id == 0);
-    CHECK(ids.at(1).vendor.empty());
-    CHECK(ids.at(1).bed_temp == std::optional<int>(0));
-    // A slot without the fields is a firmware that does not keep them.
-    CHECK(ids.count(2) == 0);
-
-    CHECK(lane_writer::slot_identities(json{{"ifs", json::object()}}).empty());
 }

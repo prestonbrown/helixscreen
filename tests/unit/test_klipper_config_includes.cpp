@@ -20,82 +20,6 @@
 
 using namespace helix::system;
 
-TEST_CASE("extract_includes - takes every column-0 include directive", "[config][includes]") {
-    const std::string content = "[include macros.cfg]\n"
-                                "[printer]\n"
-                                "kinematics: corexy\n"
-                                "[include conf.d/*.cfg]\n"
-                                "[include  spaced.cfg ]\n"
-                                "  [include indented.cfg]\n"
-                                "\t[include tabbed.cfg]\n"
-                                "#[include commented.cfg]\n"
-                                "[include real.cfg]\r\n";
-    CHECK(extract_includes(content) ==
-          std::vector<std::string>{"macros.cfg", "conf.d/*.cfg", "spaced.cfg", "real.cfg"});
-    CHECK(extract_includes("[printer]\nkinematics: corexy\n").empty());
-}
-
-TEST_CASE("config_resolve_path joins an include to the including file's directory",
-          "[config][includes]") {
-    struct Row {
-        const char* from;
-        const char* include;
-        const char* expected;
-    };
-    const Row rows[] = {
-        {"conf.d/a.cfg", "/abs/x.cfg", "/abs/x.cfg"},
-        {"printer.cfg", "macros.cfg", "macros.cfg"},
-        {"printer.cfg", "conf.d/macros.cfg", "conf.d/macros.cfg"},
-        {"conf.d/base.cfg", "extras/more.cfg", "conf.d/extras/more.cfg"},
-        // Dot segments reduce to the path Moonraker lists.
-        {"printer.cfg", "./mod/config/a.cfg", "mod/config/a.cfg"},
-        {"mod/config/a.cfg", "../macros/base.cfg", "mod/macros/base.cfg"},
-        {"conf.d/a.cfg", "./*.cfg", "conf.d/*.cfg"},
-        // A path above the root keeps its dots, so it matches nothing.
-        {"a.cfg", "../b.cfg", "../b.cfg"},
-        {"conf.d/a.cfg", "../../b.cfg", "../b.cfg"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.from << " includes " << row.include);
-        CHECK(config_resolve_path(row.from, row.include) == row.expected);
-    }
-    CHECK(config_get_directory("printer.cfg") == "");
-    CHECK(config_get_directory("a/b/c.cfg") == "a/b");
-}
-
-// Klipper resolves includes with glob.glob(pattern, recursive=True) (klippy/configfile.py): `**`
-// crosses directory separators, a single `*` never matches a '/'.
-TEST_CASE("config_glob_match follows Python's recursive glob", "[config][includes][glob]") {
-    struct Row {
-        const char* pattern;
-        const char* path;
-        bool matches;
-    };
-    const Row rows[] = {
-        {"macros.cfg", "macros.cfg", true},
-        {"conf.d/options.cfg", "conf.d/other.cfg", false},
-        {"conf.d/*.cfg", "conf.d/options.cfg", true},
-        {"conf.d/*.cfg", "other/macros.cfg", false},
-        {"conf.d/*.cfg", "conf.d/nested/deep.cfg", false},
-        {"*.cfg", "conf.d/options.cfg", false},
-        {"*.cfg", ".cfg", true},
-        {"macro?.cfg", "macros.cfg", true},
-        {"macro?.cfg", "macross.cfg", false},
-        {"a?c.cfg", "a/c.cfg", false},
-        {"conf.d/**/*.cfg", "conf.d/nested/deep.cfg", true},
-        {"conf.d/**.cfg", "conf.d/nested/deep.cfg", false},
-        {"conf.d/**.cfg", "conf.d/deep.cfg", true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.pattern << " against " << row.path);
-        CHECK(config_glob_match(row.pattern, row.path) == row.matches);
-    }
-    const std::map<std::string, std::string> files = {
-        {"printer.cfg", ""}, {"macros/start.cfg", ""}, {"macros/end.cfg", ""}, {"other.cfg", ""}};
-    CHECK(config_match_glob(files, "printer.cfg", "macros/*.cfg") ==
-          std::vector<std::string>{"macros/end.cfg", "macros/start.cfg"});
-}
-
 TEST_CASE("resolve_active_files follows only what the include chain reaches",
           "[config][includes]") {
     struct Row {
@@ -193,18 +117,6 @@ struct DeferredDownloads {
         }
     }
 
-    bool fail_path(const std::string& path) {
-        for (auto it = pending.begin(); it != pending.end(); ++it) {
-            if (it->path == path) {
-                Pending p = std::move(*it);
-                pending.erase(it);
-                p.fail("connection reset", false);
-                return true;
-            }
-        }
-        return false;
-    }
-
     std::vector<std::string> listing() const {
         std::vector<std::string> out;
         for (const auto& [path, _] : server)
@@ -283,30 +195,6 @@ TEST_CASE("download_include_graph - never has more than the limit outstanding",
     CHECK(dl.requested.size() == 13);
     CHECK(dl.max_outstanding == 4);
     CHECK(r.active.size() == 13);
-}
-
-TEST_CASE("download_include_graph - a failed download reports an error, not a partial result",
-          "[config][includes][include_graph]") {
-    DeferredDownloads dl;
-    dl.server = {
-        {"printer.cfg", "[include a.cfg]\n[include b.cfg]\n[include c.cfg]\n"},
-        {"a.cfg", "[a]\n"},
-        {"b.cfg", "[gcode_macro PRINT_START]\ngcode:\n  G28\n"},
-        {"c.cfg", "[include d.cfg]\n"},
-        {"d.cfg", "[d]\n"},
-    };
-    GraphResult r;
-    run_graph(dl, r);
-    REQUIRE(dl.answer_next()); // printer.cfg
-    REQUIRE(dl.fail_path("b.cfg"));
-    CHECK(r.errors == 0); // a.cfg and c.cfg are still outstanding
-    dl.answer_all();
-
-    CHECK(r.completions == 0);
-    REQUIRE(r.errors == 1);
-    CHECK(r.error.find("b.cfg") != std::string::npos);
-    // Nothing new is started once the result is known to be incomplete.
-    CHECK(std::count(dl.requested.begin(), dl.requested.end(), "d.cfg") == 0);
 }
 
 TEST_CASE("download_include_graph - only a full queue is retried, before or after the call",

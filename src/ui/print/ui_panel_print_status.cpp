@@ -2515,7 +2515,8 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
     } else {
         update_all_displays();
         update_button_states();
-        show_gcode_viewer(result.should_show_viewer);
+        preview_.release_if_viewer_disabled();
+        show_gcode_viewer(result.should_show_viewer && helix::ui::preview_viewer_enabled());
         spdlog::debug("[{}] Print state changed: {} -> {}", get_name(),
                       print_job_state_to_string(job_state), static_cast<int>(result.new_state));
     }

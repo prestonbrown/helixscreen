@@ -71,11 +71,32 @@ void SafetySettingsOverlay::register_callbacks() {
          [](lv_event_t* e) { helix::detection::apply_detection_switch(event_checked(e)); }},
         {"on_bed_check_changed",
          [](lv_event_t* e) { helix::detection::apply_bed_check_switch(event_checked(e)); }},
+        {"on_detection_level_changed",
+         [](lv_event_t* e) {
+             helix::detection::apply_detection_level(
+                 helix::detection::DetectionSource::LevelFeature::Spaghetti, event_selected(e));
+         }},
+        {"on_bed_check_level_changed",
+         [](lv_event_t* e) {
+             helix::detection::apply_detection_level(
+                 helix::detection::DetectionSource::LevelFeature::BedClear, event_selected(e));
+         }},
         {"on_detection_pause_changed",
          [](lv_event_t* e) {
              SettingsManager::instance().set_detection_pause_on_detect(event_checked(e));
          }},
     });
+}
+
+} // namespace helix::settings
+
+namespace helix::settings {
+
+void SafetySettingsOverlay::on_activate() {
+    OverlayBase::on_activate();
+    // The printer's status object is not subscribed, so a level changed from
+    // its own screen or a console is picked up each time this page opens.
+    helix::detection::refresh_detection_levels();
 }
 
 } // namespace helix::settings

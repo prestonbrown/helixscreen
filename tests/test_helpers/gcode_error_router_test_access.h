@@ -52,9 +52,4 @@ struct GcodeErrorRouterTestAccess {
     static size_t standing_fed_count(const helix::GcodeErrorRouter& r) {
         return r.standing_fed_count_;
     }
-
-    /// Size of the standing-fault seen set: what a later frame diffs against.
-    static size_t standing_seen_count(const helix::GcodeErrorRouter& r) {
-        return r.standing_fault_lines_.size();
-    }
 };

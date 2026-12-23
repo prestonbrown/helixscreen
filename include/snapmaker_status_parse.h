@@ -136,6 +136,8 @@ struct PrintTaskConfigDelta {
     std::array<std::optional<std::string>, kToolCount> filament_color_rgba;
     /// The full colour record; nullopt where an entry is missing or malformed.
     std::array<std::optional<ColorRecord>, kToolCount> filament_color_multi;
+    /// The Spoolman spool SpoolLink holds for the head, 0 for none (Extended Firmware only).
+    std::array<std::optional<int>, kToolCount> filament_spool_id;
 };
 
 /// The RGB a `filament_color_rgba` entry names (the lane-colour grammar: bare or

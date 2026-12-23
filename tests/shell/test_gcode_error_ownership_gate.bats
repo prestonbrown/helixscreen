@@ -1,25 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_gcode_error_ownership.py - the gcode error
-# report-ownership gate.
-#
-# IMoonrakerAPI::execute_gcode's trailing caller_surfaces_errors means "my
-# on_error actually SHOWS a human something". Claiming it falsely makes
-# MoonrakerRequestTracker record the rejection for cross-channel dedup, and
-# GcodeErrorRouter then suppresses its own report of Klipper's `!!` broadcast -
-# so a rejected macro is reported by NOBODY. That is invisible in review: the
-# call site looks fully handled, because there IS an error callback. It just
-# writes to a log no user reads.
-#
-# What the gate demands is honesty about the callback, not a particular value:
-# caller_surfaces_errors=true on a callback that toasts passes exactly as well
-# as =false on one that logs. Only an unexamined log-only claim fails.
-#
-# These tests pin BOTH halves. The silent cases matter as much as the loud ones
-# - "callback only logs" is a heuristic, and a gate that fires on a legitimate
-# UI-surfacing callback is a gate somebody switches off, after which it protects
-# nothing at all.
+# Meta-tests for scripts/check_gcode_error_ownership.py:
+# caller_surfaces_errors=true suppresses the router's report, so a callback that
+# only logs must not claim it.
 
 GATE="scripts/check_gcode_error_ownership.py"
 
@@ -46,8 +30,6 @@ flagged() {
 quiet() {
     refute_grep "claims the report" "$FIXTURE_DIR/out.txt"
 }
-
-# shapes that must be CAUGHT
 
 @test "flags an error callback that only calls spdlog" {
     run_gate logs_only '
@@ -80,8 +62,6 @@ void Thing::unload() {
     flagged
     [ "$(grep -c "unreported" "$FIXTURE_DIR/out.txt")" -eq 2 ] || fail "$output"
 }
-
-# shapes that must stay QUIET
 
 @test "silent about a callback that logs AND raises a notification" {
     # The log line is deliberate: a callback with no spdlog at all is classified

@@ -1,11 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
+# so does one the case only compares or marks FIXED_TMP_OK.
 # Meta-tests for scripts/check_test_tmp_paths.py: a test must not name a /tmp
 # path that another test process can name too. The shards of a parallel run are
-# separate processes on one /tmp, so a fixture at a fixed path is rebuilt or
-# removed under the case that wrote it. A path of the process's own passes, and
-# so does one the case only compares or marks FIXED_TMP_OK.
 
 GATE="scripts/check_test_tmp_paths.py"
 
@@ -29,8 +26,6 @@ source_is() {
     gate
 }
 
-# shapes that must be CAUGHT
-
 @test "flags a fixture path a case builds at a fixed path under /tmp" {
     source_is 'void case_body() {
     const std::string page = "/tmp/helix_page_test.html";
@@ -40,8 +35,3 @@ source_is() {
     contains "tests/unit/test_page.cpp:2: /tmp/helix_page_test.html" "$output"
     contains "tests/CLAUDE.md" "$output"
 }
-
-# idioms that must stay QUIET
-
-# wiring
-

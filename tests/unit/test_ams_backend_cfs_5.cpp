@@ -77,24 +77,6 @@ TEST_CASE("CFS Endless Spool switch follows the box-reported state", "[ams][cfs]
     }
 }
 
-TEST_CASE("CFS endless spool: boot-frame grouping and tool map survive units coming up later",
-          "[ams][cfs][endless_spool]") {
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    json full = make_runout_box(0);
-    full["same_material"] =
-        json::array({json::array({"101001", "0FFFFFF", json::array({"T1A"}), "PLA"}),
-                     json::array({"101001", "01A1A1A", json::array({"T1B"}), "PLA"})});
-    full["map"]["T1A"] = "T1B";
-
-    backend.fire_status(make_cfs_notification(make_boot_box_all_units_down(full)));
-    backend.fire_status(make_cfs_notification(make_unit_up_delta(full)));
-
-    CHECK(backend.get_endless_spool_capabilities().enabled == EndlessSpoolEnabled::OnWithoutBackup);
-    const auto map = backend.get_tool_mapping();
-    REQUIRE_FALSE(map.empty());
-    CHECK(map[0] == 1);
-}
-
 TEST_CASE("CFS Endless Spool switch speaks the box module's dialect",
           "[ams][cfs][flat][endless_spool]") {
     helix::test::StartedBackend<CfsAutoRefillHelper> backend;
@@ -150,20 +132,6 @@ TEST_CASE("CFS Endless Spool switch speaks the box module's dialect",
 // Dropping the declaration on `enable` alone therefore threw bypass away on the
 // first full frame after every restart (partial frames omit the field, so it only
 // ever bit at startup) while the external spool was still feeding the nozzle.
-
-TEST_CASE("CFS drops the bypass declaration once a bay is actually loaded", "[ams][cfs][bypass]") {
-    const int armed = GENERATE(1, 0); // the box armed, or stood down
-    CAPTURE(armed);
-    helix::test::StartedBackend<CfsRemapHelper> cfs;
-    CfsTestAccess::set_bypass_declared(cfs, true);
-
-    json box = make_single_unit_box({"101001", "-1", "-1", "-1"}, {"01A1A1A", "-1", "-1", "-1"});
-    box["enable"] = armed;
-    box["T1"]["filament"] = "A"; // bay 1 slot A is the active lane
-    cfs.fire_status(make_cfs_notification(box));
-
-    CHECK_FALSE(CfsTestAccess::bypass_declared(cfs));
-}
 
 TEST_CASE("CFS with no unit on the bus feeds only the external spool", "[ams][cfs][bypass][1904]") {
     helix::test::StartedBackend<CfsRemapHelper> cfs;
@@ -421,26 +389,6 @@ TEST_CASE("CFS with a registered unit gets a new settle window on a Klipper rest
     }
 }
 
-TEST_CASE("CFS keeps a unit it has seen when a later frame drops it", "[ams][cfs][bypass][1904]") {
-    helix::test::StartedBackend<CfsRemapHelper> cfs;
-    json box = make_single_unit_box({"101001", "-1", "-1", "-1"}, {"01A1A1A", "-1", "-1", "-1"});
-    cfs.fire_status(make_cfs_notification(box));
-    REQUIRE_FALSE(cfs.get_system_info().units.empty());
-
-    cfs.fire_status(make_cfs_notification(make_empty_bus_box()));
-    CHECK_FALSE(cfs.get_system_info().external_spool_only);
-    CHECK_FALSE(cfs.is_bypass_active());
-}
-
-TEST_CASE("CFS flat schema is never external-spool-only", "[ams][cfs][bypass][1904]") {
-    helix::test::StartedBackend<CfsRemapHelper> cfs;
-    json box = make_flat_fork_box();
-    box["slots"] = json::array();
-    cfs.fire_status(make_cfs_notification(box));
-    REQUIRE(CfsTestAccess::schema(cfs) == CfsSchema::Flat);
-    CHECK_FALSE(cfs.get_system_info().external_spool_only);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "CFS bypass setters refuse an empty bus, forced controls included",
                  "[ams][cfs][bypass][1904]") {
@@ -458,94 +406,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(cfs.disable_bypass().result == AmsResult::NOT_SUPPORTED);
     CHECK(cfs.captured.empty());
     CHECK_FALSE(CfsTestAccess::bypass_declared(cfs));
-}
-
-TEST_CASE("CFS with a unit on the bus is not external-spool-only", "[ams][cfs][bypass][1904]") {
-    helix::test::StartedBackend<CfsRemapHelper> cfs;
-    json box = make_single_unit_box({"101001", "-1", "-1", "-1"}, {"01A1A1A", "-1", "-1", "-1"});
-    // A box stood down by the bypass declaration still has its unit.
-    box["enable"] = 0;
-    cfs.fire_status(make_cfs_notification(box));
-    CHECK_FALSE(cfs.get_system_info().external_spool_only);
-    CHECK_FALSE(cfs.is_bypass_active());
-}
-
-TEST_CASE("CFS flat: the runout-swap plan is not a runout event", "[ams][cfs][flat][1390]") {
-    // The plan rides every frame once a lane is loaded and swapping is on, so
-    // treating it as an event arms an episode against the lane that just
-    // loaded successfully. That episode then strips the lane's remembered
-    // Spoolman link the first time the bay reads empty — silent, permanent
-    // data loss for a fork user who also runs Spoolman.
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-
-    // Mid-load: gate already fed, nothing loaded yet, so no chain is published.
-    json loading = make_flat_fork_box();
-    loading["runout"] = nullptr;
-    loading["loaded_slot"] = -1;
-    loading["loaded_mask"] = 0;
-    loading["slots"][0]["loaded"] = false;
-    backend.fire_status(make_cfs_notification(loading));
-    REQUIRE_FALSE(backend.get_system_info().filament_runout);
-
-    // Bay 0 remembers a Spoolman link. Seeded directly: the strip reads the
-    // override, and nothing about this case depends on how it got there.
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.material = "PLA";
-    ovr.brand = "eSUN";
-    ovr.spool_name = "Black PLA";
-    ovr.spoolman_id = 137;
-    ovr.spoolman_vendor_id = 21;
-    CfsTestAccess::seed_override(backend, 0, ovr);
-
-    // Load completes: bay 0 feeding, gate reading true, chain published.
-    backend.fire_status(make_cfs_notification(make_flat_fork_box()));
-    CHECK_FALSE(backend.get_system_info().filament_runout);
-
-    // The user pulls bay 0's spool later. With an episode armed against that
-    // lane, this is the poll that drops its Spoolman link for good.
-    json pulled = make_flat_fork_box();
-    pulled["slots"][0]["present"] = false;
-    pulled["slots"][0]["loaded"] = false;
-    pulled["loaded_slot"] = -1;
-    pulled["loaded_mask"] = 0;
-    backend.fire_status(make_cfs_notification(pulled));
-
-    REQUIRE(backend.get_slot_info(0).status == SlotStatus::EMPTY);
-    auto after = CfsTestAccess::get_override(backend, 0);
-    REQUIRE(after.has_value());
-    CHECK(after->spoolman_id == 137);
-    CHECK(after->spoolman_vendor_id == 21);
-}
-
-TEST_CASE("CFS flat: a gate reading the frame did not publish leaves the latch",
-          "[ams][cfs][flat]") {
-    struct Row {
-        const char* name;
-        bool latched; // the gate read empty before
-        bool omitted; // false = the key reads null
-    };
-    const Row row = GENERATE(Row{"null on a healthy box", false, false},
-                             Row{"null on a latched runout", true, false},
-                             Row{"omitted on a latched runout", true, true});
-    INFO(row.name);
-
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    json first = make_flat_fork_box();
-    if (row.latched) {
-        first["filament_detected"] = false;
-        first["runout"] = nullptr;
-    }
-    backend.fire_status(make_cfs_notification(first));
-    REQUIRE(backend.get_system_info().filament_runout == row.latched);
-
-    json unread = first;
-    if (row.omitted) {
-        unread.erase("filament_detected");
-    } else {
-        unread["filament_detected"] = nullptr;
-    }
-    REQUIRE_NOTHROW(backend.fire_status(make_cfs_notification(unread)));
-    CHECK(backend.get_system_info().filament_runout == row.latched);
 }
 
 TEST_CASE("CFS flat: runout.chain is the loaded slot's backup edge",
@@ -691,43 +551,6 @@ TEST_CASE("CFS fork: commands name the firmware slot, or are refused",
     }
     REQUIRE(err.success());
     CHECK(backend.dispatched == std::vector<std::string>{row.sent});
-}
-
-TEST_CASE("CFS fork: a slot write names the firmware slot and the product",
-          "[ams][cfs][fork][1464]") {
-    const bool has_product = GENERATE(true, false);
-    CAPTURE(has_product);
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    backend.fire_status(make_cfs_notification(make_gapped_fork_box()));
-
-    SlotInfo info;
-    info.material = "PLA";
-    info.brand = "Creality";
-    info.color_rgb = 0xD74242;
-    info.spool_name = "Shelf 3 red";
-    if (has_product) {
-        info.product_name = "Hyper PLA";
-    }
-    REQUIRE(backend.push_info(6, info).success());
-    REQUIRE(backend.captured.size() == 1);
-    CHECK(backend.captured[0].rfind("_BOX_SLOT_SET SLOT=6 ", 0) == 0);
-    CHECK(backend.captured[0].find(has_product ? R"( NAME="Hyper PLA" )"
-                                               : R"( NAME="Shelf 3 red" )") != std::string::npos);
-    // The stock builders never name the fork's selector.
-    CHECK(AmsBackendCfs::load_gcode(7, CfsMacroVariant::K2).find("BOX_SELECT_SLOT") ==
-          std::string::npos);
-    CHECK(AmsBackendCfs::swap_gcode(7, CfsMacroVariant::K1).find("BOX_SELECT_SLOT") ==
-          std::string::npos);
-}
-
-// The fork's slots[] states what the box holds, set by _BOX_SLOT_SET or read
-// off a tag, and says nothing about which: none of it is badged as a tag read.
-TEST_CASE("CFS fork: slot data is not a tag reading", "[ams][cfs][fork][tag_link]") {
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    backend.fire_status(make_cfs_notification(make_flat_fork_box()));
-    REQUIRE(backend.get_slot_info(0).material == "PLA");
-    CHECK_FALSE(backend.tag_reading(0));
-    CHECK_FALSE(backend.tag_reading(2));
 }
 
 // The fork's box.py registers NOZZLE_CLEAN and no error-clear, error-resume
@@ -878,102 +701,6 @@ TEST_CASE("CFS comm test reports the printer's answer", "[ams][cfs][fork][comm_t
     }
 }
 
-TEST_CASE("CFS fork: print mapping goes out as BOX_PRINT_MAP before the print",
-          "[ams][cfs][fork][print_map][2295][1464]") {
-    constexpr int kExternal = helix::ui::kExternalSpoolSlot;
-    // Gapped: boxes 2 and 3. Offline: the same with box 2 offline. Flat: no
-    // external entry.
-    enum class Box { Gapped, Offline, One, Two, Flat, Stock, NoFrame };
-    struct Row {
-        Box box;
-        int revision;
-        std::set<int> tools;
-        std::map<int, int> remap;
-        const char* sent; // "" = no pre-print send
-        AmsResult check;  // of the remap, at revision 4
-        bool external;    // the map can reach the external spool
-    };
-    const char* clear = "BOX_PRINT_MAP MAP=";
-    const Row row = GENERATE_COPY(
-        Row{Box::Gapped,
-            4,
-            {0, 1},
-            {{0, 5}, {1, 6}},
-            "BOX_PRINT_MAP MAP=0:5,1:6",
-            AmsResult::SUCCESS,
-            true},
-        Row{Box::Gapped, 4, {0, 1}, {}, "BOX_PRINT_MAP MAP=0:0,1:1", AmsResult::SUCCESS, true},
-        Row{Box::Gapped,
-            4,
-            {0, 1},
-            {{0, 0}, {1, 1}},
-            "BOX_PRINT_MAP MAP=0:0,1:1",
-            AmsResult::SUCCESS,
-            true},
-        Row{Box::Gapped, 4, {}, {{2, 2}}, clear, AmsResult::SUCCESS, true},
-        Row{Box::Gapped,
-            4,
-            {0},
-            {{0, 9}, {3, 1}},
-            "BOX_PRINT_MAP MAP=0:9",
-            AmsResult::SUCCESS,
-            true},
-        Row{Box::Offline, 4, {0}, {{0, 5}}, clear, AmsResult::WRONG_STATE, true},
-        Row{Box::Offline, 4, {0}, {{0, 1}}, clear, AmsResult::INVALID_SLOT, true},
-        Row{Box::Offline, 4, {0, 1}, {{0, 9}, {1, 5}}, clear, AmsResult::WRONG_STATE, true},
-        Row{Box::Offline, 4, {0}, {{0, 9}}, "BOX_PRINT_MAP MAP=0:9", AmsResult::SUCCESS, true},
-        Row{Box::One,
-            4,
-            {0, 1},
-            {{0, kExternal}, {1, 2}},
-            "BOX_PRINT_MAP MAP=0:4,1:2",
-            AmsResult::SUCCESS,
-            true},
-        Row{Box::Two, 4, {0}, {{0, kExternal}}, "BOX_PRINT_MAP MAP=0:8", AmsResult::SUCCESS, true},
-        Row{Box::Flat, 4, {0}, {{0, kExternal}}, clear, AmsResult::INVALID_SLOT, false},
-        Row{Box::Flat, 4, {0, 1}, {{0, 2}}, "BOX_PRINT_MAP MAP=0:2,1:1", AmsResult::SUCCESS, false},
-        Row{Box::Gapped, 3, {0, 1}, {{0, 5}, {1, 6}}, "", AmsResult::SUCCESS, false},
-        Row{Box::One, 3, {0}, {{0, kExternal}}, "", AmsResult::SUCCESS, false},
-        Row{Box::Gapped, 2, {}, {}, "", AmsResult::SUCCESS, false},
-        Row{Box::Gapped, 1, {0, 1}, {{0, 5}}, "", AmsResult::SUCCESS, false},
-        Row{Box::Stock, 0, {0}, {{0, kExternal}}, "", AmsResult::SUCCESS, false},
-        Row{Box::NoFrame, 0, {0, 1}, {{0, 5}, {1, 2}}, "", AmsResult::SUCCESS, false});
-    CAPTURE(static_cast<int>(row.box), row.revision, row.tools, row.remap);
-
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    if (row.box == Box::Stock) {
-        backend.fire_status(make_cfs_notification(make_cfs_status_json()["box"]));
-    } else if (row.box != Box::NoFrame) {
-        json box = row.box == Box::One    ? make_fork_box_with_boxes({1})
-                   : row.box == Box::Two  ? make_fork_box_with_boxes({1, 2})
-                   : row.box == Box::Flat ? make_flat_fork_box()
-                                          : make_gapped_fork_box();
-        if (row.box == Box::Offline) {
-            box["boxes"] = json::array(
-                {json{{"address", 2}, {"online", false}}, json{{"address", 3}, {"online", true}}});
-        }
-        box["api_revision"] = row.revision;
-        backend.fire_status(make_cfs_notification(box));
-    }
-
-    const bool sends = row.revision >= 4;
-    const bool stock = row.box == Box::Stock || row.box == Box::NoFrame;
-    CHECK(backend.get_remap_strategy() == (stock   ? AmsBackend::RemapStrategy::Native
-                                           : sends ? AmsBackend::RemapStrategy::PrePrintSend
-                                                   : AmsBackend::RemapStrategy::None));
-    CHECK(backend.requires_preprint_send() == sends);
-    CHECK(backend.print_map_reaches_external_spool() == row.external);
-    if (sends) {
-        const auto err = backend.check_preprint_remap(row.tools, row.remap);
-        CHECK(err.result == row.check);
-        if (row.check == AmsResult::WRONG_STATE) {
-            CHECK(err.slot_index == 5);
-            CHECK(err.user_msg.find("Disconnected") != std::string::npos);
-        }
-    }
-    CHECK(backend.build_preprint_gcode(row.tools, row.remap) == row.sent);
-}
-
 TEST_CASE("CFS fork: the print map replaces a pending one and is no tool table write",
           "[ams][cfs][fork][print_map][1464]") {
     CHECK(AmsBackendCfs::print_map_gcode({0, 1, 2}, {{0, 5}}) == "BOX_PRINT_MAP MAP=0:5,1:1,2:2");
@@ -1006,88 +733,4 @@ TEST_CASE("CFS fork: the print map replaces a pending one and is no tool table w
     backend.fire_status(make_cfs_notification(make_cfs_status_json()["box"]));
     CHECK(backend.get_remap_strategy() == AmsBackend::RemapStrategy::Native);
     CHECK_FALSE(backend.requires_preprint_send());
-}
-
-TEST_CASE("CFS fork: per-bay state stays on its physical slot when a box drops",
-          "[ams][cfs][fork][lane][1464]") {
-    helix::test::RegisteredWired<CfsRemapHelper> backend;
-    backend->fire_status(make_cfs_notification(make_fork_box_with_boxes({1, 2, 3})));
-
-    // A Spoolman-linked and an unlinked override in box 2, a linked one in box 3.
-    const std::map<int, std::pair<std::string, int>> saved = {
-        {4, {"Box 2 A spool", 104}}, {5, {"Box 2 B spool", 0}}, {8, {"Box 3 A spool", 108}}};
-    for (const auto& [bay, spool] : saved) {
-        helix::ams::FilamentSlotOverride kept;
-        kept.spool_name = spool.first;
-        kept.spoolman_id = spool.second;
-        CfsTestAccess::seed_override(*backend, bay, kept);
-    }
-    std::map<int, std::optional<std::string>> baselines;
-    for (int bay = 0; bay < 12; ++bay) {
-        baselines[bay] = CfsTestAccess::last_rfid_uid(*backend, bay);
-    }
-    REQUIRE(baselines[8].has_value());
-    auto check_kept = [&] {
-        for (const auto& [bay, spool] : saved) {
-            INFO("bay " << bay);
-            REQUIRE(CfsTestAccess::get_override(*backend, bay).has_value());
-            CHECK(CfsTestAccess::get_override(*backend, bay)->spool_name == spool.first);
-        }
-        for (const auto& [bay, uid] : baselines) {
-            INFO("bay " << bay);
-            CHECK(CfsTestAccess::last_rfid_uid(*backend, bay) == uid);
-        }
-    };
-
-    // The last box dropping takes its bays off the end.
-    backend->fire_status(make_cfs_notification(make_fork_box_with_boxes({1, 2})));
-    CHECK(backend->get_system_info().total_slots == 8);
-    CHECK(backend->get_system_info().present_slot_count() == 8);
-    CHECK(backend->load_filament(8).result == AmsResult::INVALID_SLOT);
-    check_kept();
-    const auto trailing = helix::ams::lane_sources(backend.lane(8));
-    REQUIRE(trailing.firmware.has_value());
-    CHECK(trailing.firmware->product_name == std::optional<std::string>("Box 3 A"));
-    backend->fire_status(make_cfs_notification(make_fork_box_with_boxes({1, 2, 3})));
-
-    backend->fire_status(
-        make_cfs_notification(make_fork_box_with_boxes({1, 3}, /*loaded_slot=*/9)));
-    check_kept();
-
-    const auto info = backend->get_system_info();
-    CHECK(info.current_slot == 9);
-    CHECK(info.current_tool == 9);
-    CHECK(info.total_slots == 12);
-    CHECK(info.present_slot_count() == 8);
-    CHECK(info.slot_absent(5));
-    CHECK_FALSE(info.slot_exists(5));
-    CHECK(info.slot_exists(9));
-    REQUIRE(info.tool_to_slot_map.size() > 8);
-    CHECK(info.tool_to_slot_map[8] == 8);
-    for (int bay : {0, 3, 8, 11}) {
-        INFO("bay " << bay);
-        CHECK(backend->get_slot_info(bay).color_rgb == 0x101010u * (bay + 1));
-        CHECK(backend->get_slot_info(bay).mapped_tool == bay);
-    }
-    const auto box2a = helix::ams::lane_sources(backend.lane(4));
-    REQUIRE(box2a.firmware.has_value());
-    CHECK(box2a.firmware->product_name == std::optional<std::string>("Box 2 A"));
-    CHECK(box2a.firmware->spoolman_id == std::optional<int>(104));
-    const auto box3a = helix::ams::lane_sources(backend.lane(8));
-    REQUIRE(box3a.firmware.has_value());
-    CHECK(box3a.firmware->product_name == std::optional<std::string>("Box 3 A"));
-    const auto offered = helix::AmsState::instance().collect_available_slots();
-    CHECK(offered.size() == 8);
-    for (const auto& slot : offered) {
-        INFO("slot " << slot.slot_index);
-        CHECK((slot.slot_index < 4 || slot.slot_index >= 8));
-    }
-
-    CHECK(backend->load_filament(5).result == AmsResult::INVALID_SLOT);
-    CHECK(backend->dispatched.empty());
-    REQUIRE(backend->load_filament(9).result == AmsResult::SUCCESS);
-    CHECK(backend->dispatched == std::vector<std::string>{"T9"});
-
-    backend->fire_status(make_cfs_notification(make_fork_box_with_boxes({1, 2, 3})));
-    check_kept();
 }

@@ -129,43 +129,6 @@ TEST_CASE_METHOD(CameraViewFixture,
     drain();
 }
 
-TEST_CASE_METHOD(CameraViewFixture, "CameraView: views of one camera share its stream",
-                 "[camera][camera_view]") {
-    CameraView first;
-    CameraView second;
-    lv_obj_t* first_image = lv_image_create(lv_screen_active());
-    lv_obj_t* second_image = lv_image_create(lv_screen_active());
-
-    REQUIRE(first.start("", nlohmann::json::object(), {first_image}, nullptr, nullptr));
-    REQUIRE(second.start("", nlohmann::json{{"rotation", 90}}, {second_image}, nullptr, nullptr));
-    const CameraStream* stream = CameraViewTestAccess::stream(first);
-    REQUIRE(stream != nullptr);
-    CHECK(CameraViewTestAccess::stream(second) == stream);
-    CHECK(CameraViewTestAccess::fan_out(first)->size() == 2);
-    CHECK(stream->is_running());
-
-    // One leaving keeps the stream running for the other.
-    first.stop({first_image});
-    CHECK_FALSE(first.has_stream());
-    REQUIRE(second.has_stream());
-    CHECK(CameraViewTestAccess::stream(second) == stream);
-    CHECK(stream->is_running());
-    CHECK(CameraViewTestAccess::fan_out(second)->size() == 1);
-
-    // The camera's next view joins it rather than opening a second client.
-    REQUIRE(first.start("", nlohmann::json::object(), {first_image}, nullptr, nullptr));
-    CHECK(CameraViewTestAccess::stream(first) == stream);
-
-    // The last view leaving stops it.
-    first.stop({first_image});
-    second.stop({second_image});
-    CHECK(CameraViewTestAccess::live_streams() == 0);
-
-    lv_obj_delete(first_image);
-    lv_obj_delete(second_image);
-    drain();
-}
-
 TEST_CASE_METHOD(CameraViewFixture,
                  "CameraView: a shared stream decodes for its largest view and fastest rate",
                  "[camera][camera_view]") {

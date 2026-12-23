@@ -1,11 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The helixscreen.service ExecStartPre that unbinds the framebuffer console:
 # it runs on a board without a DRM card and leaves fbcon bound on one with a
 # card, where the DRM backend's KD_GRAPHICS keeps kernel text off the UI and
-# Ctrl+Alt+Fn needs fbcon to draw the console (#955), unless the settings force
-# the fbdev backend. The setting is read by the shipped launcher's --print-env.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 UNIT="$WORKTREE_ROOT/config/helixscreen.service"
@@ -26,9 +23,6 @@ setup() {
     chmod +x "$INSTALL/bin/helix-screen"
 }
 
-# The unit's own command, with systemd's $$ unescaped and the two system
-# directories and the install dir pointed at this test's stand-ins. The
-# ambient HELIX_DISPLAY_BACKEND is the test's own, as systemd's Environment=.
 run_unbind_step() {
     local line cmd
     line=$(grep '^ExecStartPre=+/bin/sh -c .*vtconsole' "$UNIT")

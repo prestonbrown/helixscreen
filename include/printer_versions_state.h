@@ -162,8 +162,6 @@ class PrinterVersionsState {
     }
 
   private:
-    friend class PrinterVersionsStateTestAccess;
-
     SubjectManager subjects_;
     bool subjects_initialized_ = false;
 

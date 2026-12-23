@@ -1,16 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_bats_inert_assertions.py - the gate that finds
-# assertions bash 3.2 swallows.
-#
-# Both halves matter and the quiet half matters more. The suite is ~600
-# legitimate `[[ ]]` in final position; a gate that flagged those would be
-# switched off within a day, and the four honoured-but-not-final forms below
-# (|| fail, || { }, && continue, || problems=) are all in real use.
-#
-# The catch half is written as fixtures rather than assertions about the tree,
-# so the gate's contract does not move when the tree does.
+# Meta-test for scripts/check_bats_inert_assertions.py, which finds assertions
+# bash 3.2 swallows.
 
 load helpers
 
@@ -22,24 +14,16 @@ setup() {
     rm -rf "$WORK"; mkdir -p "$WORK"
 }
 
-# $1 = filename, stdin = file body.
-#
-# bats rewrites any line starting with `@test` into its own function form
-# BEFORE the file runs, and it does that inside heredocs too - so a fixture
-# spelling `@test` literally would reach disk as `bats_test_function ...` and
-# the gate would correctly find no test bodies in it. Fixtures write %TEST%
-# and it is restored here.
+# $1 = filename, stdin = body. bats rewrites a line starting `@test` even inside
+# a heredoc, so fixtures write %TEST%.
 fixture() {
     sed 's/^%TEST%/@test/' > "$WORK/$1"
 }
 
 gate() { run python3 "$GATE" --list "$WORK"; }
 
-# One file holds every shape. The flagged ones are a bare mid-body [[ ]], (( ))
-# and ! [[ ]] (all exempt from errexit), one with a trailing comment, sites after
-# a heredoc or a quoted string that holds braces, and a second site in one body.
-# Every other [[ ]] is honored and must stay unlisted: a gate that flags those
-# gets switched off.
+# Bare mid-body [[ ]], (( )) and ! [[ ]] are flagged, also after a heredoc or a
+# quoted string holding braces; every honored form stays unlisted.
 @test "lists every swallowed assertion and no honored one" {
     fixture all.bats <<'EOF'
 %TEST% "bare, arithmetic, negated, commented, two in a body" {

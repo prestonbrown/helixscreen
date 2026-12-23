@@ -139,32 +139,6 @@ TEST_CASE_METHOD(ConnFailedFixture, "Connection-failed prompt offers Reconnect a
     CHECK(lv_obj_find_by_name(now_top, "host_input") != nullptr);
 }
 
-TEST_CASE_METHOD(ConnFailedFixture,
-                 "Connection-failed prompt drops Change Address when the printer IS this machine",
-                 "[modal][connection][change_host]") {
-    // HelixScreen runs on the printer and Moonraker never started: the address
-    // is already right, so the one action is Reconnect.
-    SavedPrinter saved("127.0.0.1", "");
-    ScopedGlobalClient client;
-
-    helix::ui::show_connection_failed_modal("Connection Failed",
-                                            "Moonraker is not responding at 127.0.0.1:7125.");
-    UpdateQueue::instance().drain();
-
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    const std::string primary_text = UITest::button_text(dialog, "btn_primary");
-    CHECK(primary_text.find("Change Address") == std::string::npos);
-    CHECK(primary_text.find("Reconnect") != std::string::npos);
-
-    lv_obj_t* primary = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(primary != nullptr);
-    lv_obj_send_event(primary, LV_EVENT_CLICKED, nullptr);
-    UpdateQueue::instance().drain();
-    CHECK(client.reconnect_calls() == 1);
-    CHECK(Modal::get_top() == nullptr);
-}
-
 TEST_CASE_METHOD(ConnFailedFixture, "An unconfigured host still offers Change Address",
                  "[modal][connection][change_host]") {
     // An empty host is not a local one: changing the address is the fix.
@@ -230,46 +204,6 @@ TEST_CASE_METHOD(ConnFailedFixture,
 
 // Re-discovering a printer whose address changed (#1217)
 
-TEST_CASE("find_moved_printer picks the one printer carrying the saved identity",
-          "[connection][mdns][rediscover]") {
-    using helix::DiscoveredPrinter;
-    using helix::ui::find_moved_printer;
-    using Found = std::vector<DiscoveredPrinter>;
-    const Found found = {{"voron", "voron.local", "192.168.1.50", 7125},
-                         {"k1", "k1.local", "192.168.1.60", 7125}};
-    const Found fqdn = {{"Voron", "Voron.local.", "192.168.1.50", 7125}};
-    const Found twins = {{"voron", "voron.local", "192.168.1.50", 7125},
-                         {"voron", "voron.local", "192.168.1.51", 7125}};
-    struct Row {
-        const char* name;
-        const Found* found;
-        const char* saved_host;
-        std::vector<std::string> identity;
-        const char* moved_to; // nullptr: nothing offered
-    };
-    const Row rows[] = {
-        {"a single match at another address", &found, "192.168.1.20", {"voron"}, "192.168.1.50"},
-        {"hostnames compare without case, .local or a trailing dot",
-         &fqdn,
-         "192.168.1.20",
-         {"VORON.local"},
-         "192.168.1.50"},
-        {"no printer carries the identity", &found, "192.168.1.20", {"ender"}, nullptr},
-        {"two printers carry it", &twins, "192.168.1.20", {"voron"}, nullptr},
-        {"it still answers at the saved address", &found, "192.168.1.50", {"voron"}, nullptr},
-        {"a saved name re-resolves on its own", &found, "voron.local", {"voron"}, nullptr},
-        {"no identity is known", &found, "192.168.1.20", {"", ""}, nullptr},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const auto moved = find_moved_printer(*row.found, row.saved_host, 7125, row.identity);
-        CHECK(moved.has_value() == (row.moved_to != nullptr));
-        if (moved && row.moved_to) {
-            CHECK(moved->ip_address == row.moved_to);
-        }
-    }
-}
-
 namespace {
 
 /// Hands out MockMdnsDiscovery instances answering with `printers`, counting each browse.
@@ -321,57 +255,6 @@ TEST_CASE_METHOD(ConnFailedFixture, "Connection-failed prompt offers the printer
     lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
     UpdateQueue::instance().drain();
     CHECK(saved.cfg->get<std::string>(saved.host_key, "") == "192.0.2.50");
-    CHECK(Modal::get_top() == nullptr);
-}
-
-TEST_CASE_METHOD(ConnFailedFixture,
-                 "Connection-failed prompt offers nothing new without exactly one match",
-                 "[modal][connection][change_host][mdns][rediscover]") {
-    ScopedGlobalClient client;
-    SavedPrinter saved("192.0.2.1", "voron");
-    FakeMdnsSource mdns;
-    mdns.printers = {{"voron", "voron.local", "192.0.2.50", 7125},
-                     {"voron", "voron.local", "192.0.2.51", 7125}};
-
-    helix::ui::show_connection_failed_modal("Connection Failed",
-                                            "Unable to reach printer at 192.0.2.1:7125.");
-    UpdateQueue::instance().drain();
-    process_lvgl(helix::ui::kRediscoveryWindowMs + 100);
-    UpdateQueue::instance().drain();
-
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    CHECK(mdns.browses == 1);
-    CHECK(UITest::button_text(dialog, "btn_primary").find("Reconnect") != std::string::npos);
-    // A never-connected remote host keeps Change Address.
-    lv_obj_t* secondary = lv_obj_find_by_name(dialog, "btn_secondary");
-    REQUIRE(secondary != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(secondary));
-    CHECK(UITest::button_text(dialog, "btn_secondary").find("Change Address") != std::string::npos);
-    CHECK(saved.cfg->get<std::string>(saved.host_key, "") == "192.0.2.1");
-}
-
-TEST_CASE_METHOD(ConnFailedFixture, "A failure escalation browses once",
-                 "[modal][connection][change_host][mdns][rediscover]") {
-    ScopedGlobalClient client;
-    SavedPrinter saved("192.0.2.1", "voron");
-    FakeMdnsSource mdns;
-
-    helix::ui::show_connection_failed_modal("Connection Failed", "Unable to reach printer.");
-    helix::ui::show_connection_failed_modal("Connection Failed", "Unable to reach printer.");
-    UpdateQueue::instance().drain();
-    process_lvgl(helix::ui::kRediscoveryWindowMs + 100);
-    UpdateQueue::instance().drain();
-    CHECK(mdns.browses == 1);
-    process_lvgl(3 * helix::ui::kRediscoveryWindowMs);
-    CHECK(mdns.browses == 1);
-
-    // One prompt: dismissing it leaves nothing behind.
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    Modal::hide(dialog);
-    UpdateQueue::instance().drain();
-    process_lvgl(500);
     CHECK(Modal::get_top() == nullptr);
 }
 
@@ -441,18 +324,4 @@ TEST_CASE_METHOD(ConnFailedFixture, "The printer's hostname is saved only when i
     CHECK(writes.writes() == 1);
     helix::remember_printer_hostname("trident");
     CHECK(writes.writes() == 2);
-}
-
-TEST_CASE_METHOD(ConnFailedFixture, "A printer on this machine is never browsed for",
-                 "[modal][connection][change_host][mdns][rediscover]") {
-    ScopedGlobalClient client;
-    SavedPrinter saved("127.0.0.1", "voron");
-    FakeMdnsSource mdns;
-    mdns.printers = {{"voron", "voron.local", "192.0.2.50", 7125}};
-
-    helix::ui::show_connection_failed_modal("Connection Failed",
-                                            "Moonraker is not responding at 127.0.0.1:7125.");
-    UpdateQueue::instance().drain();
-    REQUIRE(Modal::get_top() != nullptr);
-    CHECK(mdns.browses == 0);
 }

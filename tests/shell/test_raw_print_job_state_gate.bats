@@ -1,12 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
+# get_print_state_enum_subject()) carries `// RAW_PRINT_STATE_OK: <reason>`
 # Meta-tests for the raw-print-state rule of scripts/check_source_rules.py: every read of the raw
 # print wire (PrintJobState::PRINTING/PAUSED/STANDBY, get_print_job_state(),
-# get_print_state_enum_subject()) carries `// RAW_PRINT_STATE_OK: <reason>`
 # within the lines above it. The gate does not forbid the wire, only reading it
-# silently, so the quiet cases (terminal states, comments, a marked switch, the
-# derivation layer) matter as much as the loud ones.
 
 GATE="scripts/check_source_rules.py"
 RULE="--rule raw-print-state"

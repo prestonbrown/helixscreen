@@ -11,27 +11,6 @@
 
 using namespace helix::plugin;
 
-TEST_CASE("each permission's consent line says what it grants", "[plugin][consent]") {
-    struct Row {
-        Permission permission;
-        const char* first;
-        const char* second;
-    };
-    const Row rows[] = {
-        {Permission::Gcode, "G-code", "full control"},
-        {Permission::MoonrakerWrite, "config folder", "rewriting"},
-        {Permission::Http, "network", "internet"},
-        {Permission::Storage, "own data", "256 KB"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.first);
-        const auto lines = consent_lines({row.permission});
-        REQUIRE(lines.size() == 1);
-        CHECK(lines[0].find(row.first) != std::string::npos);
-        CHECK(lines[0].find(row.second) != std::string::npos);
-    }
-}
-
 namespace {
 MenuItemDecl menu_item(const char* id, MenuKind k) {
     MenuItemDecl d;

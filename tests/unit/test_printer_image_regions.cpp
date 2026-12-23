@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <set>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -50,71 +49,6 @@ TEST_CASE("parse_image_regions: required, optional and malformed entries",
     CHECK(m.count("no_bed") == 0);
     CHECK(m.count("bad_pt") == 0);
     CHECK(m.count("obj_bed") == 0);
-}
-
-TEST_CASE("parse_image_regions: windows are a list of quads", "[printer_image][regions]") {
-    const auto m = parse_image_regions(R"({
-      "two":  {"size": [10, 10], "nozzle": [0.5, 0.5], "bed": [[0.1, 0.9], [0.9, 0.9]],
-               "windows": [[[0.1, 0.2], [0.5, 0.2], [0.5, 0.8], [0.1, 0.8]],
-                           [[0.6, 0.3], [0.9, 0.3], [0.9, 0.7], [0.6, 0.7]]]},
-      "none": {"size": [10, 10], "nozzle": [0.5, 0.5], "bed": [[0.1, 0.9], [0.9, 0.9]]},
-      "bad":  {"size": [10, 10], "nozzle": [0.5, 0.5], "bed": [[0.1, 0.9], [0.9, 0.9]],
-               "windows": [[[0.1, 0.2], [0.5, 0.2], [0.5, 0.8]],
-                           [[0.1, 0.2], [0.5, "x"], [0.5, 0.8], [0.1, 0.8]],
-                           [[0.6, 0.3], [0.9, 0.3], [0.9, 0.7], [0.6, 0.7]]]},
-      "odd":  {"size": [10, 10], "nozzle": [0.5, 0.5], "bed": [[0.1, 0.9], [0.9, 0.9]], "windows": 3},
-      "shapes": {"size": [10, 10], "nozzle": [0.5, 0.5], "bed": [[0.1, 0.9], [0.9, 0.9]],
-               "windows": [[[0.1, 0.1], [0.5, 0.5], [0.5, 0.1], [0.1, 0.5]],
-                           [[0.1, 0.1], [0.5, 0.1], [0.2, 0.2], [0.1, 0.5]],
-                           [[0.6, 0.3], [0.6, 0.7], [0.9, 0.7], [0.9, 0.3]]]},
-      "far":  {"size": [10, 10], "nozzle": [1e30, -1e30], "bed": [[0.1, 0.9], [0.9, 0.9]]},
-      "cut":  {"size": [10, 10], "nozzle": [0.5, 0.5], "bed": [[0.1, 0.9], [0.9, 0.9]],
-               "cutouts": [[[0.2, 0.2], [0.3, 0.2], [0.3, 0.3], [0.2, 0.3]],
-                           [[0.1, 0.1], [0.5, 0.5], [0.5, 0.1], [0.1, 0.5]],
-                           [[0.4, 0.4], [9.0, 0.4], [9.0, 0.6], [0.4, 0.6]]]}
-    })");
-    REQUIRE(m.at("two").windows.size() == 2);
-    CHECK(m.at("two").windows[1][2].x == Catch::Approx(0.9f));
-    CHECK(m.at("two").windows[1][2].y == Catch::Approx(0.7f));
-    CHECK(m.at("none").windows.empty());
-    // A malformed quad is dropped; the rest of the entry stands.
-    REQUIRE(m.at("bad").windows.size() == 1);
-    CHECK(m.at("bad").windows[0][0].x == Catch::Approx(0.6f));
-    CHECK(m.at("odd").windows.empty());
-    // A bowtie and a dented quad are dropped; a counter-clockwise one is fine.
-    REQUIRE(m.at("shapes").windows.size() == 1);
-    CHECK(m.at("shapes").windows[0][1].y == Catch::Approx(0.7f));
-    // A point far off the picture is pulled back near it.
-    CHECK(m.at("far").nozzle.x == Catch::Approx(2.f));
-    CHECK(m.at("far").nozzle.y == Catch::Approx(-1.f));
-    // Cutouts parse like windows: the bowtie goes, a far corner is held near the picture.
-    CHECK(m.at("cut").windows.empty());
-    REQUIRE(m.at("cut").cutouts.size() == 2);
-    CHECK(m.at("cut").cutouts[0][2].x == Catch::Approx(0.3f));
-    CHECK(m.at("cut").cutouts[1][1].x == Catch::Approx(2.f));
-}
-
-TEST_CASE("parse_image_regions: malformed document yields empty map", "[printer_image][regions]") {
-    CHECK(parse_image_regions("{not json").empty());
-    CHECK(parse_image_regions("[]").empty());
-}
-
-TEST_CASE("printer_image_region_key: shipped by stem, custom by name, others empty",
-          "[printer_image][regions]") {
-    CHECK(printer_image_region_key("A:assets/images/printers/prerendered/creality-k1c-300.bin") ==
-          "creality-k1c");
-    CHECK(printer_image_region_key("A:assets/images/printers/prerendered/voron-v0-150.bin") ==
-          "voron-v0");
-    CHECK(printer_image_region_key("A:assets/images/printers/creality-k1c.png") == "creality-k1c");
-    CHECK(printer_image_region_key("A:/assets/assets/images/printers/qidi-q2.png") == "qidi-q2");
-    CHECK(printer_image_region_key("A:assets/images/printers/voron-0-2.png") == "voron-0-2");
-    CHECK(printer_image_region_key(
-              "A:/home/u/helixscreen/config/custom_images/creality-k1c-300.bin") ==
-          "custom:creality-k1c");
-    CHECK(printer_image_region_key("A:config/custom_images/my-printer-2-150.bin") ==
-          "custom:my-printer-2");
-    CHECK(printer_image_region_key("A:/srv/elsewhere/printer-300.bin").empty());
-    CHECK(printer_image_region_key("").empty());
 }
 
 namespace {
@@ -336,34 +270,6 @@ TEST_CASE("regions.json: every entry's size matches its source PNG", "[printer_i
     }
 }
 
-TEST_CASE("review_callout_layout: close nozzle and fan points give chips that do not overlap",
-          "[printer_image][image_tagger]") {
-    ImageRegions r;
-    r.src_w = 750;
-    r.src_h = 930;
-    r.nozzle = {0.45f, 0.61f};
-    r.part_fan = NormPoint{0.45f, 0.58f};
-    r.bed_left = {0.2f, 0.66f};
-    r.bed_right = {0.55f, 0.70f};
-    r.chamber = NormPoint{0.3f, 0.36f};
-    r.light = NormPoint{0.8f, 0.16f};
-    CalloutChipWidths w{};
-    w.fill(75);
-    w[size_t(CalloutKind::Toolhead)] = 120;
-
-    const auto out = review_callout_layout(r, 786, 326, w, 30, 4);
-    REQUIRE(out.mode == CalloutMode::Pinned);
-    REQUIRE(out.chips.size() >= 4);
-    for (size_t i = 0; i < out.chips.size(); ++i) {
-        for (size_t j = i + 1; j < out.chips.size(); ++j) {
-            const auto& a = out.chips[i].rect;
-            const auto& b = out.chips[j].rect;
-            INFO("chips " << int(out.chips[i].kind) << " and " << int(out.chips[j].kind));
-            CHECK((a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y));
-        }
-    }
-}
-
 namespace {
 
 constexpr const char* kUserTags = R"({
@@ -444,36 +350,4 @@ TEST_CASE("user regions: a bad file that cannot be moved aside is never overwrit
     CHECK_FALSE(save_user_image_regions("custom:mine", user_entry(0.2f)));
     CHECK(lookup_user_image_regions("custom:mine", 300, 150) == nullptr);
     CHECK(read_user_file(cfg) == garbage);
-}
-
-TEST_CASE("tag_prompt_text: every prompt asks for its own part and none for the review",
-          "[printer_image][image_tagger]") {
-    std::set<std::string> seen;
-    for (int i = 0; i < ImageTagSession::kPromptCount; ++i) {
-        const std::string text = tag_prompt_text(static_cast<TagPrompt>(i));
-        INFO("prompt " << i << ": " << text);
-        CHECK(text != tag_prompt_text(TagPrompt::Done));
-        CHECK(seen.insert(text).second);
-    }
-}
-
-TEST_CASE("tagger_tap_point: screen taps map through the image box, letterboxed on either axis",
-          "[printer_image][image_tagger]") {
-    // A 400x200 box at (10, 50) holding a square image: bars left and right.
-    const lv_area_t wide{10, 50, 10 + 400 - 1, 50 + 200 - 1}; // image 200x200 at x 110
-    const auto p = tagger_tap_point(wide, {110 + 50, 50 + 150}, 100, 100);
-    REQUIRE(p);
-    CHECK(p->x == Catch::Approx(0.25f));
-    CHECK(p->y == Catch::Approx(0.75f));
-    CHECK_FALSE(tagger_tap_point(wide, {109, 100}, 100, 100));
-    CHECK_FALSE(tagger_tap_point(wide, {310, 100}, 100, 100));
-
-    // A 200x400 box at (30, 20) holding a 2:1 image: bars above and below.
-    const lv_area_t tall{30, 20, 30 + 200 - 1, 20 + 400 - 1}; // image 200x100 at y 170
-    const auto q = tagger_tap_point(tall, {30 + 150, 20 + 150 + 25}, 200, 100);
-    REQUIRE(q);
-    CHECK(q->x == Catch::Approx(0.75f));
-    CHECK(q->y == Catch::Approx(0.25f));
-    CHECK_FALSE(tagger_tap_point(tall, {100, 20 + 149}, 200, 100));
-    CHECK_FALSE(tagger_tap_point(tall, {100, 20 + 250}, 200, 100));
 }

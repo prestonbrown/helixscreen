@@ -38,4 +38,3 @@ setup() {
     run "$CLAIM" check device:rig
     contains "FREE" "$output"
 }
-

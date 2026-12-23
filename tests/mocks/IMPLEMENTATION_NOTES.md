@@ -289,7 +289,7 @@ LVGLMock::process_timers();
 ## Next Steps
 
 1. **Create wizard connection integration test**
-   - `tests/unit/test_wizard_connection.cpp`
+   - `tests/unit/test_wizard_connection_ui.cpp`
    - Test complete connection flow from button click to discovery
    - Verify validation errors, timeout handling
 

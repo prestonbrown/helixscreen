@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The Android release compiles each ABI in its own job (release.yml
-# build-android-native), packages them once from the prebuilt libraries
-# (build-android), and reads per-ABI ccaches that ccache-warm.yml's warm-android
-# writes and cache-prune.yml trims. Four files name the ABI list; when they
-# disagree, an ABI either ships missing, builds cold every release, or has its
-# warm cache pruned away by another ABI's newer one. Nothing goes red on its own
-# in any of those cases.
+# release.yml, ccache-warm.yml and cache-prune.yml each name the Android ABI list.
+# A disagreement ships an ABI missing or builds it cold, and nothing else goes red.
 
 load helpers
 
@@ -48,26 +43,3 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
     [ -z "$output" ] || fail "$output"
 }
-
-# Runs cache-prune.yml's own selection program over a cache listing and prints
-# the keys it would delete.
-doomed_keys() {
-    local caches="$1" include_release="$2"
-    python3 - "$caches" "$include_release" <<'PY'
-import json, re, subprocess, sys, yaml
-with open(".github/workflows/cache-prune.yml") as fh:
-    step = yaml.safe_load(fh)["jobs"]["prune"]["steps"][0]
-prefixes = json.loads(step["env"]["PREFIXES"])
-if sys.argv[2] == "yes":
-    extra = re.search(r"PREFIXES=\$\(jq -c '\. \+ (\[.*?\])'", step["run"], re.S).group(1)
-    prefixes += json.loads(extra)
-prog = re.search(r"jq -r --argjson prefixes \"\$PREFIXES\" --argjson keep \"\$KEEP\" '(.*?)' /tmp/caches.json",
-                 step["run"], re.S).group(1)
-out = subprocess.run(["jq", "-r", "--argjson", "prefixes", json.dumps(prefixes),
-                      "--argjson", "keep", str(step["env"]["KEEP"]), prog, sys.argv[1]],
-                     check=True, capture_output=True, text=True).stdout
-for line in out.splitlines():
-    print(line.split("\t")[3])
-PY
-}
-

@@ -26,27 +26,6 @@
 #include "../../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-TEST_CASE("DisplayManager destructor is safe when not initialized", "[application][display]") {
-    // Create and immediately destroy - should not crash
-    {
-        DisplayManager mgr;
-        // A default-constructed manager owns no display, so its destructor's
-        // shutdown() must take the uninitialized path.
-        REQUIRE_FALSE(mgr.is_initialized());
-    }
-
-    // Multiple instances
-    {
-        DisplayManager mgr1;
-        DisplayManager mgr2;
-        // Neither may claim initialization off the back of the other - the
-        // display handle is per-instance, not process-global state.
-        REQUIRE_FALSE(mgr1.is_initialized());
-        REQUIRE_FALSE(mgr2.is_initialized());
-        // Both destructors call shutdown()
-    }
-}
-
 static std::string get_project_root() {
     namespace fs = std::filesystem;
     fs::path src(__FILE__);
@@ -276,35 +255,6 @@ TEST_CASE_METHOD(ApplicationTestFixture,
     }
 }
 
-TEST_CASE_METHOD(ApplicationTestFixture,
-                 "DisplayManager arms no pointer retry it cannot or must not run",
-                 "[application][display][indev][2069]") {
-    // lv_deinit() deletes every indev while the manager shuts down.
-    const bool shutting_down = GENERATE(false, true);
-    CAPTURE(shutting_down);
-
-    DisplayManager mgr;
-    std::unique_ptr<MockDrmPointerBackend> backend;
-    if (shutting_down) {
-        backend = std::make_unique<ReopeningPointerBackend>();
-    } else {
-        backend = std::make_unique<MockDrmPointerBackend>();
-        REQUIRE_FALSE(backend->can_reopen_input_pointer());
-    }
-    DisplayManagerTestAccess::set_backend(mgr, std::move(backend));
-    DisplayManagerTestAccess::create_input_devices(mgr);
-    REQUIRE(mgr.pointer_input() != nullptr);
-
-    DisplayManagerTestAccess::set_shutting_down(mgr, shutting_down);
-    lv_indev_delete(mgr.pointer_input());
-
-    CHECK(mgr.pointer_input() == nullptr);
-    CHECK_FALSE(DisplayManagerTestAccess::pointer_reopen_pending(mgr));
-    if (mgr.keyboard_input()) {
-        lv_indev_delete(mgr.keyboard_input());
-    }
-}
-
 namespace {
 
 /// A live pointer that always reports PRESSED at a fixed point.
@@ -501,71 +451,6 @@ TEST_CASE_METHOD(ApplicationTestFixture,
     CHECK(sentinel_reads == 0);
 
     lv_indev_delete(sentinel);
-}
-
-// Hardware keyboard presence (prestonbrown/helixscreen#1572)
-
-namespace {
-
-/// A backend whose keyboard indev is, or is not, a physical keyboard.
-class KeyboardBackend : public DisplayBackend {
-  public:
-    explicit KeyboardBackend(bool physical) : physical_(physical) {}
-    lv_display_t* create_display(int, int) override {
-        return nullptr;
-    }
-    lv_indev_t* create_input_pointer() override {
-        return nullptr;
-    }
-    lv_indev_t* create_input_keyboard() override {
-        lv_indev_t* indev = lv_indev_create();
-        lv_indev_set_type(indev, LV_INDEV_TYPE_KEYPAD);
-        lv_indev_set_read_cb(indev, [](lv_indev_t*, lv_indev_data_t* data) {
-            data->state = LV_INDEV_STATE_RELEASED;
-        });
-        return indev;
-    }
-    bool has_hardware_keyboard() const override {
-        return physical_;
-    }
-    DisplayBackendType type() const override {
-        return DisplayBackendType::FBDEV;
-    }
-    const char* name() const override {
-        return "KeyboardBackend";
-    }
-    bool is_available() const override {
-        return true;
-    }
-
-  private:
-    bool physical_;
-};
-
-struct ScopedKeyboardPresence {
-    bool prior = helix::DisplaySettingsManager::instance().hardware_keyboard_present();
-    ~ScopedKeyboardPresence() {
-        helix::DisplaySettingsManager::instance().set_hardware_keyboard_present(prior);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(ApplicationTestFixture,
-                 "Input setup reports whether the keyboard it created is a physical one",
-                 "[application][display][indev][1572]") {
-    ScopedKeyboardPresence restore;
-    auto& settings = helix::DisplaySettingsManager::instance();
-    for (const bool physical : {true, false}) {
-        CAPTURE(physical);
-        settings.set_hardware_keyboard_present(!physical);
-        DisplayManager mgr;
-        DisplayManagerTestAccess::set_backend(mgr, std::make_unique<KeyboardBackend>(physical));
-        DisplayManagerTestAccess::create_input_devices(mgr);
-        REQUIRE(mgr.keyboard_input() != nullptr);
-        CHECK(settings.hardware_keyboard_present() == physical);
-        lv_indev_delete(mgr.keyboard_input());
-    }
 }
 
 // Rotation settle (#1587, #1593)

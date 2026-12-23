@@ -68,7 +68,14 @@ auto MoonrakerClientMock::get_mock_state() const -> std::shared_ptr<MockPrinterS
 
 auto MoonrakerClientMock::connect(const char* url, helix::SharedCallback<void()> on_connected,
                                   helix::SharedCallback<void()> on_disconnected) -> int {
-    return impl_->connect_body(url, std::move(on_connected), std::move(on_disconnected));
+    const int rc = impl_->connect_body(url, std::move(on_connected), std::move(on_disconnected));
+    if (rc == 0 && get_connection_state() == helix::ConnectionState::CONNECTED) {
+        // The real client fans a connect out to every registered observer
+        // (DetectionManager's capability probe among them); the caller's own
+        // callback has already run inside connect_body().
+        invoke_connected_callback(nullptr, "Mock connect");
+    }
+    return rc;
 }
 
 auto MoonrakerClientMock::set_connection_callbacks(helix::SharedCallback<void()> on_connected,

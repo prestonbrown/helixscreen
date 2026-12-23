@@ -12,6 +12,8 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+
 #include "hv/json.hpp"
 
 namespace helix::detection {
@@ -35,6 +37,12 @@ void DetectionManager::ensure_availability_subject() {
     UI_MANAGED_SUBJECT_INT(bed_check_enabled_subject_, 1, "detection_bed_check_enabled", subjects_);
     UI_MANAGED_SUBJECT_INT(bed_check_switchable_subject_, 1, "detection_bed_check_switchable",
                            subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[0].available, 0, "detection_spaghetti_level_available",
+                           subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[0].selected, 0, "detection_spaghetti_level", subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[1].available, 0, "detection_bed_level_available",
+                           subjects_);
+    UI_MANAGED_SUBJECT_INT(level_subjects_[1].selected, 0, "detection_bed_level", subjects_);
     availability_subject_ready_ = true;
     // Bound only by XML and written only here, so a printer switch leaves them up.
     StaticSubjectRegistry::instance().register_deinit(
@@ -51,6 +59,9 @@ void DetectionManager::update_availability() {
         lv_subject_set_int(&detection_available_subject_, any_available() ? 1 : 0);
         lv_subject_set_int(&detection_pause_applicable_subject_, any_pause_applicable() ? 1 : 0);
         lv_subject_set_int(&bed_check_available_subject_, bed_check_source() ? 1 : 0);
+        if (!levels_source()) {
+            clear_level_subjects();
+        }
     }
     maybe_seed_settings();
 }
@@ -80,6 +91,91 @@ void DetectionManager::refresh_bed_check() {
                                state->enabled && state->module_enabled ? 1 : 0);
             lv_subject_set_int(&bed_check_switchable_subject_, state->module_enabled ? 1 : 0);
         }));
+}
+
+DetectionSource* DetectionManager::levels_source() const {
+    for (const auto& src : sources_) {
+        if (src && src->available() && src->has_levels()) {
+            return src.get();
+        }
+    }
+    return nullptr;
+}
+
+void DetectionManager::clear_level_subjects() {
+    if (!availability_subject_ready_) {
+        return;
+    }
+    for (auto& f : level_subjects_) {
+        lv_subject_set_int(&f.available, 0);
+    }
+}
+
+void DetectionManager::refresh_levels() {
+    DetectionSource* src = levels_source();
+    if (!src) {
+        return;
+    }
+    // A level read before a later set_level(), or answered while one is out, is the
+    // printer's old value; the set's own answer settles that row.
+    const unsigned epochs[2] = {level_subjects_[0].epoch, level_subjects_[1].epoch};
+    src->read_levels(lifetime_.bg_cb(
+        "DetectionManager::on_levels_read",
+        [this, epochs](std::optional<DetectionSource::Levels> levels) {
+            if (!levels || !availability_subject_ready_) {
+                return;
+            }
+            const std::optional<DetectionSource::Level> reported[2] = {levels->spaghetti,
+                                                                       levels->bed_clear};
+            for (int i = 0; i < 2; ++i) {
+                lv_subject_set_int(&level_subjects_[i].available, reported[i] ? 1 : 0);
+                const bool settled =
+                    level_subjects_[i].pending_sets == 0 && level_subjects_[i].epoch == epochs[i];
+                if (reported[i] && settled) {
+                    lv_subject_set_int(&level_subjects_[i].selected,
+                                       *reported[i] == DetectionSource::Level::Low ? 1 : 0);
+                }
+            }
+        }));
+}
+
+bool DetectionManager::set_level(DetectionSource::LevelFeature feature,
+                                 DetectionSource::Level level) {
+    DetectionSource* src = levels_source();
+    if (!src || !availability_subject_ready_) {
+        return false;
+    }
+    LevelSubjects& row = level_subjects_[static_cast<int>(feature)];
+    const int before = lv_subject_get_int(&row.selected);
+    const int wanted = level == DetectionSource::Level::Low ? 1 : 0;
+    lv_subject_set_int(&row.selected, wanted);
+    ++row.pending_sets;
+    ++row.epoch;
+    src->set_level(
+        feature, level,
+        lifetime_.bg_cb("DetectionManager::on_level_set",
+                        [this, &row, before, wanted](bool accepted, const std::string& refusal) {
+                            --row.pending_sets;
+                            ++row.epoch;
+                            if (accepted) {
+                                lv_subject_set_int(&row.selected, wanted);
+                                return;
+                            }
+                            lv_subject_set_int(&row.selected, before);
+                            show_level_refusal(refusal);
+                            // Another set may have been refused too: the printer's
+                            // own answer decides what the row ends on.
+                            refresh_levels();
+                        }));
+    return true;
+}
+
+void DetectionManager::show_level_refusal(const std::string& refusal) {
+    const std::string text =
+        refusal.empty()
+            ? std::string(lv_tr("The printer did not change its detection level"))
+            : fmt::format(lv_tr("The printer did not change its detection level: {}"), refusal);
+    publish_notice({NoticeSeverity::ERROR, text, 6000});
 }
 
 bool DetectionManager::set_bed_check_enabled(bool enabled, std::function<void()> on_accepted) {
@@ -210,11 +306,12 @@ void DetectionManager::init(helix::IMoonrakerClient* client, helix::PrinterState
     // Do NOT probe here: init() runs during PrinterSession::init_panel_subjects, before
     // the WebSocket connects. printer.objects.list would fail (not connected) and the
     // capability would latch false forever. Instead, run the probe on every connect.
-    if (client_ && !connect_observer_registered_) {
+    // Every client gets its own observer: a printer switch destroys the old client and
+    // builds a new one. The name keys the observer, so a repeat on one client replaces it.
+    if (client_) {
         client_->add_connected_observer("DetectionManager::refresh_capabilities",
                                         lifetime_.bg_cb("DetectionManager::on_connected",
                                                         [this]() { refresh_capabilities(); }));
-        connect_observer_registered_ = true;
     }
 }
 
@@ -227,7 +324,17 @@ void DetectionManager::register_source(std::unique_ptr<DetectionSource> src) {
     if (policies_.find(id) == policies_.end()) {
         policies_[id] = DetectionPolicy::DeferToSource;
     }
-    sources_.push_back(std::move(src));
+    auto existing = std::find_if(sources_.begin(), sources_.end(),
+                                 [&](const auto& s) { return s && s->id() == id; });
+    if (existing != sources_.end()) {
+        // The next printer's source replaces this one. Answers still out for the old
+        // printer, and the old printer's levels and bed check, must not reach the screen.
+        lifetime_.invalidate();
+        *existing = std::move(src);
+        reset_printer_subjects();
+    } else {
+        sources_.push_back(std::move(src));
+    }
     helix::non_filament_pause::set_explainer([this]() { return pause_explained_by_detection(); });
     ensure_availability_subject();
     update_availability();
@@ -286,8 +393,20 @@ bool DetectionManager::source_can_tune(const std::string& source_id) const {
 void DetectionManager::tune_source(const std::string& source_id) {
     for (const auto& src : sources_) {
         if (src && src->id() == source_id) {
-            if (src->can_tune())
-                src->tune();
+            if (!src->can_tune()) {
+                return;
+            }
+            // A source with levels reports tuning as a level change, so the
+            // Safety settings row follows it without a reconnect.
+            const bool leveled = src->has_levels() && src->available();
+            src->tune(lifetime_.bg_cb("DetectionManager::on_tune_done",
+                                      [this, leveled](bool accepted, const std::string& refusal) {
+                                          if (!accepted) {
+                                              show_level_refusal(refusal);
+                                          } else if (leveled) {
+                                              refresh_levels();
+                                          }
+                                      }));
             return;
         }
     }
@@ -370,6 +489,7 @@ void DetectionManager::refresh_capabilities() {
                             }
                             apply_objects_list(objects);
                             refresh_bed_check();
+                            refresh_levels();
                         }),
         [](const MoonrakerError& err) {
             spdlog::warn("DetectionManager: capability probe failed: {}", err.message);
@@ -388,7 +508,6 @@ void DetectionManager::reset_for_test() {
     presenter_ = nullptr;
     client_ = nullptr;
     state_ = nullptr;
-    connect_observer_registered_ = false;
     lifetime_.invalidate();
     // Keep the subject initialized (observers may still be bound from an
     // earlier test in this process); only its value resets.
@@ -396,8 +515,19 @@ void DetectionManager::reset_for_test() {
         lv_subject_set_int(&detection_available_subject_, 0);
         lv_subject_set_int(&detection_pause_applicable_subject_, 0);
         lv_subject_set_int(&bed_check_available_subject_, 0);
+        reset_printer_subjects();
+    }
+}
+
+void DetectionManager::reset_printer_subjects() {
+    for (auto& f : level_subjects_) {
+        f.pending_sets = 0;
+        f.epoch = 0;
+    }
+    if (availability_subject_ready_) {
         lv_subject_set_int(&bed_check_enabled_subject_, 1);
         lv_subject_set_int(&bed_check_switchable_subject_, 1);
+        clear_level_subjects();
     }
 }
 
@@ -407,6 +537,15 @@ void apply_detection_switch(bool enabled) {
 
 void apply_bed_check_switch(bool enabled) {
     DetectionManager::instance().set_bed_check_enabled(enabled);
+}
+
+void apply_detection_level(DetectionSource::LevelFeature feature, int selected) {
+    DetectionManager::instance().set_level(feature, selected == 1 ? DetectionSource::Level::Low
+                                                                  : DetectionSource::Level::High);
+}
+
+void refresh_detection_levels() {
+    DetectionManager::instance().refresh_levels();
 }
 
 } // namespace helix::detection

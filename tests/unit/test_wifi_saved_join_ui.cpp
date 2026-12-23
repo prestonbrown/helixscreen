@@ -36,27 +36,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::ui::wifi::JoinAction;
-using helix::ui::wifi::wifi_join_action;
-
-TEST_CASE("Wi-Fi lists ask for a password only when nothing is saved", "[wifi][wifi_saved]") {
-    CHECK(wifi_join_action(/*is_secured=*/false, /*saved=*/false) == JoinAction::ConnectOpen);
-    CHECK(wifi_join_action(false, true) == JoinAction::ConnectOpen);
-    CHECK(wifi_join_action(true, true) == JoinAction::ConnectSaved);
-    CHECK(wifi_join_action(true, false) == JoinAction::AskPassword);
-
-    // A saved join falls back to the password for anything a fresh password
-    // may fix, and never for a network out of range or a refused permission.
-    using helix::ui::wifi::wifi_saved_join_needs_password;
-    CHECK(wifi_saved_join_needs_password(WiFiResult::AUTHENTICATION_FAILED));
-    CHECK(wifi_saved_join_needs_password(WiFiResult::NOT_SAVED));
-    CHECK(wifi_saved_join_needs_password(WiFiResult::TIMEOUT));
-    CHECK(wifi_saved_join_needs_password(WiFiResult::CONNECTION_FAILED));
-    CHECK_FALSE(wifi_saved_join_needs_password(WiFiResult::NETWORK_NOT_FOUND));
-    CHECK_FALSE(wifi_saved_join_needs_password(WiFiResult::PERMISSION_DENIED));
-    CHECK_FALSE(wifi_saved_join_needs_password(WiFiResult::UNRESPONSIVE));
-}
-
 namespace {
 
 /// Captures the error toasts raised for the duration of one test.

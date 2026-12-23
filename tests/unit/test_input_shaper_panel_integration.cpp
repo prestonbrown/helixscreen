@@ -22,7 +22,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/input_shaper_panel_test_access.h"
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
@@ -35,16 +34,11 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cstdio>
-#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <regex>
 #include <string>
-#include <thread>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -274,30 +268,6 @@ TEST_CASE_METHOD(InputShaperDeltaFixture,
     // The chart's Y quantity is named above the plot.
     REQUIRE(lv_obj_find_by_name(view_, "chart_x_caption") != nullptr);
     REQUIRE(lv_obj_find_by_name(view_, "chart_y_caption") != nullptr);
-}
-
-TEST_CASE_METHOD(InputShaperDeltaFixture, "delta rows stay hidden without a live-before config",
-                 "[input_shaper][panel][delta]") {
-    mock_client_.set_input_shaper_configured(false);
-
-    panel_->handle_calibrate_x_clicked();
-
-    const bool done = pump_until([&] { return panel_state() == 2; },
-                                 /*inject_copy_marker=*/false);
-    REQUIRE(done);
-
-    CHECK(subject_int("is_x_has_delta") == 0);
-    CHECK(subject_int("is_x_has_verdict") == 0);
-    CHECK(subject_string("is_x_delta_text").empty());
-    CHECK(subject_int("is_x_fw_overwrite_warn") == 0);
-
-    // The Previous legend entry hides with the delta rows (no before-config),
-    // while the always-on key entries and the chart caption remain.
-    CHECK(lv_obj_is_hidden(view_widget(view_, "legend_x_previous_dot")));
-    CHECK(lv_obj_is_hidden(view_widget(view_, "legend_x_previous_label")));
-    CHECK_FALSE(lv_obj_is_hidden(view_widget(view_, "legend_x_measured_label")));
-    CHECK(lv_label_get_text(view_widget(view_, "legend_x_measured_label"))[0] != '\0');
-    REQUIRE(lv_obj_find_by_name(view_, "chart_x_caption") != nullptr);
 }
 
 TEST_CASE_METHOD(InputShaperDeltaFixture,
@@ -532,47 +502,6 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "the measuring view draws the live s
     CHECK(subject_int("is_measuring_has_chart") == 0);
 }
 
-TEST_CASE_METHOD(InputShaperPreviewFixture, "Calibrate All gives Y a fresh live sweep",
-                 "[input_shaper][panel][preview]") {
-    panel_->handle_calibrate_all_clicked();
-    // Once a curve is up, the chart never goes blank while measuring: X's CSV
-    // curve holds it between X's result and Y's first points.
-    bool shown = false;
-    bool blanked = false;
-    auto watch = [&] {
-        const int has = subject_int("is_measuring_has_chart");
-        shown = shown || has == 1;
-        blanked = blanked || (shown && has == 0 && panel_state() == 1);
-    };
-    REQUIRE(run_until([&] {
-        watch();
-        return log_.created == 2;
-    }));
-    CHECK(subject_int("is_measuring_has_chart") == 1);
-    REQUIRE(run_until([&] {
-        watch();
-        return !chart().preview().points().empty();
-    }));
-    CHECK(chart_shows(SweepColumn::Y));
-    CHECK_FALSE(blanked);
-    REQUIRE(run_until([&] { return panel_state() == 2; }));
-    CHECK(log_.created == 2);
-    CHECK(log_.stopped == 2);
-}
-
-TEST_CASE_METHOD(InputShaperPreviewFixture, "no live sweep without klippy's socket",
-                 "[input_shaper][panel][preview]") {
-    set_reachable(false);
-    bool ever_shown = false;
-    panel_->handle_calibrate_x_clicked();
-    REQUIRE(run_until([&] {
-        ever_shown = ever_shown || subject_int("is_measuring_has_chart") == 1;
-        return panel_state() == 2;
-    }));
-    CHECK(log_.created == 0);
-    CHECK_FALSE(ever_shown);
-}
-
 TEST_CASE_METHOD(InputShaperPreviewFixture, "aborting the sweep stops the live stream",
                  "[input_shaper][panel][preview]") {
     panel_->handle_calibrate_x_clicked();
@@ -582,24 +511,6 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "aborting the sweep stops the live s
     CHECK(log_.created >= 1);
     CHECK(log_.stopped == log_.created);
     CHECK(subject_int("is_measuring_has_chart") == 0);
-}
-
-TEST_CASE_METHOD(InputShaperPreviewFixture, "no stream where the layout hides the live chart",
-                 "[input_shaper][panel][preview]") {
-    lv_subject_t* fits = lv_xml_find_subject(lv_xml_component_get_scope("input_shaper_panel"),
-                                             "is_measuring_chart_fits");
-    REQUIRE(fits != nullptr);
-    CHECK(helix::ui::live_chart_layout_fits("input_shaper_panel", "is_measuring_chart_fits"));
-    lv_subject_set_int(fits, 0);
-    CHECK_FALSE(helix::ui::live_chart_layout_fits("input_shaper_panel", "is_measuring_chart_fits"));
-
-    panel_->handle_calibrate_x_clicked();
-    const bool done = run_until([&] { return panel_state() == 2; });
-    lv_subject_set_int(fits, 1);
-    REQUIRE(done);
-    CHECK(log_.created == 0);
-    // An absent gate reads as fitting.
-    CHECK(helix::ui::live_chart_layout_fits("input_shaper_panel", "no_such_gate"));
 }
 
 TEST_CASE_METHOD(InputShaperPreviewFixture,

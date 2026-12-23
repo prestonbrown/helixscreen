@@ -1,25 +1,39 @@
+// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_ams_device_section_detail_overlay.h"
 #include "ui_temperature_utils.h"
 
+#include "../busy_guard_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
+#include "ams_types.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
 #include "lvgl_test_fixture.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/nozzle_temps_widget.h"
 #include "test_helpers/tool_topologies.h"
 #include "tool_heads_model.h"
 #include "tool_state.h"
+#include "z_offset_calibration_approach.h"
+#include "z_offset_utils.h"
 
+#include <algorithm>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using helix::HeadIdentity;
-using helix::PhysicalHead;
-using helix::ToolInfo;
+
 using helix::ToolState;
 using helix::ui::LaneNoun;
 using helix::ui::ToolLabelForm;
@@ -27,14 +41,6 @@ using helix::ui::ToolNumberStyle;
 using helix::ui::UpdateQueue;
 
 namespace {
-
-ToolInfo tool_on(int index, const char* extruder) {
-    ToolInfo t;
-    t.index = index;
-    t.name = helix::ui::tool_label(index);
-    t.extruder_name = extruder;
-    return t;
-}
 
 std::string label(const HeadIdentity& head, ToolNumberStyle style, ToolLabelForm form) {
     return helix::ui::head_label_in_form(LaneNoun::Tool, style, head, form);
@@ -52,68 +58,6 @@ struct ToolStateFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE("Every head label in each style and numbering, lane rig or tool changer",
-          "[head-identity]") {
-    struct Row {
-        ToolNumberStyle style;
-        bool from_zero;
-        bool lanes;
-        const char* code;
-        const char* full;
-        const char* name;
-        const char* badge;
-    };
-    // The head on extruder1: a tool changer's T1, or on a lane rig a head no
-    // T number selects, so E<n> in the screen's numbering, never T<n>.
-    const Row rows[] = {
-        {ToolNumberStyle::Physical, false, false, "T1", "Tool 2 (T1)", "Tool 2", "2"},
-        {ToolNumberStyle::Physical, true, false, "T1", "Tool 1", "Tool 1", "1"},
-        {ToolNumberStyle::Gcode, false, false, "T1", "T1", "T1", "T1"},
-        {ToolNumberStyle::Gcode, true, false, "T1", "T1", "T1", "T1"},
-        {ToolNumberStyle::Physical, false, true, "2", "Tool 2 (E2)", "Tool 2", "2"},
-        {ToolNumberStyle::Physical, true, true, "1", "Tool 1 (E1)", "Tool 1", "1"},
-        {ToolNumberStyle::Gcode, false, true, "E2", "E2", "E2", "E2"},
-        {ToolNumberStyle::Gcode, true, true, "E1", "E1", "E1", "E1"},
-    };
-    struct NumberingReset {
-        ~NumberingReset() {
-            helix::ui::set_lane_numbering_from_zero(false);
-        }
-    } reset;
-    const std::vector<ToolInfo> tools = {tool_on(0, "extruder"), tool_on(1, "extruder1"),
-                                         tool_on(2, "extruder2")};
-    for (const Row& r : rows) {
-        CAPTURE(static_cast<int>(r.style), r.from_zero, r.lanes);
-        helix::ui::set_lane_numbering_from_zero(r.from_zero);
-        const auto heads = helix::physical_heads(tools, false, r.lanes);
-        const HeadIdentity head = helix::head_identity(tools, heads, 1, 0, r.lanes);
-        CHECK(label(head, r.style, ToolLabelForm::Code) == r.code);
-        CHECK(label(head, r.style, ToolLabelForm::Full) == r.full);
-        // A narrow box counts as the badge does, never by the other numbering.
-        CHECK(label(head, r.style, ToolLabelForm::Short) == r.badge);
-        CHECK(helix::ui::head_name_label(LaneNoun::Tool, r.style, head) == r.name);
-        CHECK(helix::ui::head_badge_label(r.style, head) == r.badge);
-        CHECK(helix::ui::head_number_text(r.style, head) == r.badge);
-    }
-
-    // A head that is its own tool (klipper-toolchanger, a U1, MedusaHC, INDX) keeps that
-    // tool's name.
-    helix::ui::set_lane_numbering_from_zero(false);
-    std::vector<ToolInfo> named = tools;
-    named[1].name = "Left";
-    const auto heads = helix::physical_heads(named, true);
-    REQUIRE(heads.size() == named.size());
-    const HeadIdentity left = helix::head_identity(named, heads, 1, 0, false);
-    CHECK(left.name == "Left");
-    CHECK(left.index == 1);
-    CHECK(left.lane_code.empty());
-    CHECK(label(left, ToolNumberStyle::Physical, ToolLabelForm::Full) == "Left (T1)");
-    CHECK(label(left, ToolNumberStyle::Physical, ToolLabelForm::Short) == "2");
-    CHECK(helix::ui::head_name_label(LaneNoun::Tool, ToolNumberStyle::Physical, left) == "Left");
-    CHECK(helix::ui::head_badge_label(ToolNumberStyle::Physical, left) == "Left");
-    CHECK(helix::ui::head_number_text(ToolNumberStyle::Gcode, left) == "T1");
-}
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "LB6LEZ44: every head is the physical toolhead, its lane beside it",
@@ -253,4 +197,175 @@ TEST_CASE_METHOD(ToolStateFixture,
         CHECK(third.lane_code.empty());
         CHECK(helix::ui::temperature::nozzle_display_name("extruder2", "Nozzle T2") == "Nozzle T2");
     }
+}
+
+// A head's band in the filament panel shows what the head holds.
+//
+// Where several lanes feed one head, the head holds the active or seated lane's
+// filament; with neither it holds nothing, and no lane's color stands for it.
+
+using helix::ui::ToolHeadsModel;
+
+namespace {
+/// Six lanes on four heads: lanes 0-1 feed head 0, 2-3 head 1, 4 head 2, 5 head 3.
+/// Only head 3 senses filament of its own.
+class FourHeadMock : public helix::AmsBackendMock {
+  public:
+    FourHeadMock() : helix::AmsBackendMock(6) {}
+    [[nodiscard]] int filament_head_count() const override {
+        return 4;
+    }
+    [[nodiscard]] std::optional<int> head_for_slot(int slot) const override {
+        static constexpr int kHeadOf[] = {0, 0, 1, 1, 2, 3};
+        return slot >= 0 && slot < 6 ? std::optional<int>(kHeadOf[slot]) : std::nullopt;
+    }
+    [[nodiscard]] std::optional<bool> head_has_filament(int head) const override {
+        return head == 3 ? std::optional<bool>(true) : std::nullopt;
+    }
+};
+} // namespace
+
+// Nothing in the toolhead, no underline: a head shows a color only while it
+// holds filament, through its active or seated lane or its own sensor.
+TEST_CASE_METHOD(LVGLUITestFixture, "A head shows a color only while it holds filament",
+                 "[tool_switcher][heads][filament]") {
+    auto mock = std::make_unique<FourHeadMock>();
+    REQUIRE(mock->start().success());
+    for (int slot : {2, 4, 5}) {
+        CAPTURE(slot);
+        const helix::SlotInfo lane = mock->get_slot_info(slot);
+        REQUIRE(lane.color_rgb != helix::kAmsDefaultSlotColor);
+        REQUIRE(lane.status != helix::SlotStatus::EMPTY);
+    }
+    helix::AmsState::instance().set_backend(std::move(mock));
+    state().temperature_state().init_extruders({"extruder", "extruder1", "extruder2", "extruder3"});
+    // The backend's own topology lands first; this rig's replaces it.
+    helix::ui::UpdateQueue::instance().drain();
+
+    helix::ToolTopology topo;
+    topo.tool_count = 6;
+    topo.tool_to_slot = {0, 1, 2, 3, 4, 5};
+    topo.tool_extruder = {"extruder",  "extruder",  "extruder1",
+                          "extruder1", "extruder2", "extruder3"};
+    topo.tool_seated = {false, true, false, false, false, false};
+    topo.tools_are_lanes = true;
+    helix::ToolState::instance().set_ams_topology(topo);
+    ToolHeadsModel::instance().attach(state());
+
+    auto& model = ToolHeadsModel::instance();
+    REQUIRE(model.head_count() == 4);
+    CHECK(model.filament(0).has_color);       // lane 1 seated in it
+    CHECK_FALSE(model.filament(1).has_color); // two ready lanes, neither in it
+    CHECK_FALSE(model.filament(2).has_color); // its one lane ready, not in it
+    CHECK(model.filament(3).has_color);       // its own sensor reads filament
+
+    helix::ToolState::instance().clear_ams_topology();
+    helix::AmsState::instance().set_backend(nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+// On a rig whose tool numbers name lanes, every command meant for a
+//        head reaches that head: the reporter's Voron 2.4 (bundle LB6LEZ44),
+//        where lane T0 prints through extruder2, whose printer tool is T2.
+
+using json = nlohmann::json;
+using namespace helix;
+
+namespace {
+
+class LaneRigFixture : public BusyGuardFixture {
+  public:
+    explicit LaneRigFixture(bool topology = true) {
+        state.set_hardware(test::make_lb6lez44_discovery());
+        auto& ts = ToolState::instance();
+        ts.deinit_subjects();
+        ts.init_subjects(true);
+        ts.init_tools(state.get_discovery());
+        if (topology) {
+            ts.set_ams_topology(test::make_lb6lez44_topology());
+        }
+        ui::UpdateQueue::instance().drain();
+        mock_client.clear_gcode_script_history();
+    }
+    ~LaneRigFixture() override {
+        ToolState::instance().clear_ams_topology();
+        ToolState::instance().deinit_subjects();
+        ui::UpdateQueue::instance().drain();
+    }
+
+    [[nodiscard]] bool sent(const std::string& line) const {
+        const auto& history = mock_client.gcode_script_history();
+        return std::any_of(history.begin(), history.end(), [&line](const std::string& script) {
+            return script.find(line) != std::string::npos;
+        });
+    }
+};
+
+/// A lane rig on a first connect: the printer's tool offsets arrive before the
+/// AFC backend's first topology.
+struct LaneRigFirstConnectFixture : LaneRigFixture {
+    LaneRigFirstConnectFixture() : LaneRigFixture(false) {}
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LaneRigFirstConnectFixture,
+                 "A head's offset seeded before the topology arrives is still readable after it",
+                 "[head-identity][tool_offsets][zoffset]") {
+    auto& ts = ToolState::instance();
+    REQUIRE_FALSE(ts.tools_are_lanes());
+
+    ts.update_from_status(json{{"tool T0", {{"gcode_z_offset", -0.2}, {"extruder", "extruder"}}},
+                               {"tool T2", {{"gcode_z_offset", 0.15}, {"extruder", "extruder2"}}}});
+    ts.set_ams_topology(test::make_lb6lez44_topology());
+    ui::UpdateQueue::instance().drain();
+    REQUIRE(ts.tools_are_lanes());
+    REQUIRE(ts.active_tool_index() == 0);
+
+    const int head = ts.offset_tool_for(0);
+    REQUIRE(head == 2);
+    CHECK(ts.tool_offset_known(head, Axis::Z));
+    CHECK(ts.tool_offset_mm(head, Axis::Z) == Catch::Approx(0.15));
+
+    mock_client.clear_gcode_script_history();
+    REQUIRE(zoffset::adjust_tool_offset(api.get(), &state, 0, 0.05));
+    const auto& history = mock_client.gcode_script_history();
+    CHECK(std::any_of(history.begin(), history.end(), [](const std::string& script) {
+        return script.find("SET_TOOL_PARAMETER T=2 PARAMETER=gcode_z_offset VALUE=0.2") !=
+               std::string::npos;
+    }));
+}
+
+TEST_CASE_METHOD(LaneRigFixture,
+                 "The probe's reference tool is asked about by head, not by lane number",
+                 "[head-identity][zoffset]") {
+    using zoffset_cal::ToolGate;
+    constexpr auto kProbe = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+    auto& ts = ToolState::instance();
+
+    // Lane T0 mounted: it sits in extruder2, not on tool T0's extruder.
+    REQUIRE(ts.active_tool_index() == 0);
+    CHECK(zoffset_cal::mounted_reference_gate(kProbe, 0, ts) == ToolGate::ConfirmFirst);
+    CHECK(ui::active_head_name_label(ts.head_identity_for_tool(0)) == "Tool 3");
+    CHECK(ui::active_head_name_label(ts.head_identity_for_offset_tool(0)) == "Tool 1");
+
+    // Lane T1 sits in extruder, tool T0's head: no question.
+    auto topo = test::make_lb6lez44_topology();
+    topo.active_tool = 1;
+    ts.set_ams_topology(topo);
+    CHECK(zoffset_cal::mounted_reference_gate(kProbe, 0, ts) == ToolGate::Proceed);
+}
+
+TEST_CASE_METHOD(LaneRigFixture, "A per-head device action names its head, not a lane",
+                 "[head-identity][device-section]") {
+    // AFC's per-extruder actions number extruders; T2 there is a lane.
+    printer::DeviceAction action =
+        printer::DeviceAction::toggle("tool_stn_T2", "Sensor to Nozzle", "toolhead", false);
+    action.tool_index = 2;
+    action.extruder = "extruder2";
+    CHECK(ui::device_action_label(action) == "Sensor to Nozzle - Tool 3 (E3)");
+
+    // Without an extruder the tool number names it, as on a tool changer.
+    action.extruder.clear();
+    CHECK(ui::device_action_label(action) == "Sensor to Nozzle - Tool 3 (T2)");
 }

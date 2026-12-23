@@ -1,15 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # `make print-compile-command F=<source>` prints the command the source's object
 # rule runs, as its .ccj fragment records it. scripts/compile_command.py trusts it
-# like a current database entry: the clang gate fails a push on what it says. So
-# it has to carry each rule's own flags (the tests/ rules add include paths and
-# the test binary's defines, three app objects add large-file support), print
-# nothing for a file no rule compiles, and build nothing on the way.
-#
-# Every make here runs in scratch_tree: a make in the tree under test races a
-# gate's own lanes there.
 
 load helpers
 
@@ -50,10 +42,6 @@ pcc() {
     done
 }
 
-# A target-specific CXXFLAGS on an object never reaches a recipe outside that
-# object, so print-compile-command repeats them; this fails the day an object
-# gains one the target does not carry.
-# usage: check_target_specific_flags <object dir> [make args...]
 check_target_specific_flags() {
     local objdir=$1 db obj flags src seen=0
     shift
@@ -80,8 +68,6 @@ check_target_specific_flags() {
     check_target_specific_flags build/obj
 }
 
-# A syntax-only check of an unbuilt tree makes compile-prereqs and nothing else,
-# so it must cover everything the object rules wait for.
 @test "compile-prereqs covers every prerequisite of the app and test object rules" {
     local db want have p
     db=$(make_db)

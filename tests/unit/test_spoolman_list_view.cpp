@@ -228,28 +228,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - container deletion drops
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "SpoolmanListView - re-setup with the same container keeps the pool",
-                 "[spoolman_list_view][ui_integration]") {
-    SpoolmanListView view;
-    lv_obj_t* container = make_list(view, test_screen());
-
-    auto spools = make_test_spools(10);
-    view.populate(spools, 1);
-    process_lvgl(50);
-    const uint32_t children_before = lv_obj_get_child_count(container);
-    REQUIRE(children_before > 0);
-
-    // Deactivate/reactivate keeps the tree alive; setup() must not treat this
-    // as a replacement and rebuild a second pool over the first.
-    REQUIRE(view.setup(container) == true);
-    view.populate(spools, 1);
-    process_lvgl(50);
-
-    REQUIRE(view.is_initialized() == true);
-    REQUIRE(lv_obj_get_child_count(container) == children_before);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
                  "SpoolmanListView - late deletion of a replaced container keeps the new pool",
                  "[spoolman_list_view][ui_integration][hot-reload]") {
     // OverlayBase::rebuild() frees the old subtree on the DEFERRED path

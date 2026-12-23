@@ -123,15 +123,6 @@ TEST_CASE("CompressedRecordLog keeps an in-place edit of the newest record once 
     REQUIRE(all[1] == "count=9");
 }
 
-TEST_CASE("CompressedRecordLog cuts a record longer than a chunk", "[record_log]") {
-    CompressedRecordLog log(4, 256, 0);
-    log.append({std::string(1000, 'x'), "tail"});
-    std::vector<std::string> storage;
-    const auto all = log.tail(0, storage);
-    REQUIRE(all.size() == 1);
-    REQUIRE(all[0] == std::string(log.max_record_bytes(), 'x'));
-}
-
 TEST_CASE("CompressedRecordLog clear empties it for reuse", "[record_log]") {
     CompressedRecordLog log(10, 1024, 0);
     for (size_t i = 0; i < 200; ++i) {

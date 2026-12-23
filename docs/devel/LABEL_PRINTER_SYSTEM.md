@@ -248,7 +248,7 @@ Layout adapts to the physical stock:
 
 | Test File | Coverage |
 |-----------|----------|
-| `tests/unit/test_niimbot_protocol.cpp` | Packet framing, checksum, print job sequence, blank rows, label sizes |
+| `tests/unit/test_label_printer_protocols.cpp` | Packet framing, checksum, print job sequence, blank rows, label sizes |
 | `tests/unit/test_bt_discovery_utils.cpp` | UUID matching, brand detection, BLE classification |
 
 ## Adding a New Printer Protocol

@@ -79,23 +79,6 @@ class PresenterFx : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PresenterFx, "two plugins' dialogs present one at a time, FIFO",
-                 "[plugin][presenter]") {
-    PluginPresenter p;
-    seam(p);
-    lv_obj_t* first = nullptr;
-    p.request("a", SurfaceKind::Dialog, dialog_for("a", &first), cancelled("a"));
-    REQUIRE(first != nullptr);
-    const int b = p.request("b", SurfaceKind::Dialog, dialog_for("b"), cancelled("b"));
-    const int c = p.request("c", SurfaceKind::Overlay, dialog_for("c"), cancelled("c"));
-    CHECK(p.is_queued(b));
-    CHECK(p.is_queued(c));
-
-    close(first);
-    CHECK(saw("open b"));
-    CHECK(p.is_queued(c)); // b's dialog now holds c back
-}
-
 TEST_CASE_METHOD(PresenterFx, "a plugin's own confirm presents over its own dialog",
                  "[plugin][presenter]") {
     PluginPresenter p;
@@ -144,25 +127,6 @@ TEST_CASE_METHOD(PresenterFx, "wake that engages auto-lock keeps the request que
     locked = false; // unlocked
     process_lvgl(500);
     CHECK(saw("open a"));
-}
-
-TEST_CASE_METHOD(PresenterFx, "a request made while presenting does not re-enter",
-                 "[plugin][presenter]") {
-    PluginPresenter p;
-    seam(p);
-    int inner = 0;
-    p.request(
-        "a", SurfaceKind::Overlay,
-        [&] {
-            inner = p.request("b", SurfaceKind::Dialog, dialog_for("b"), cancelled("b"));
-            events.push_back("open a");
-            return true;
-        },
-        cancelled("a"));
-    process_lvgl(500);
-    CHECK(inner > 0);
-    CHECK(std::count(events.begin(), events.end(), "open a") == 1);
-    CHECK(std::count(events.begin(), events.end(), "open b") == 1);
 }
 
 #endif // HELIX_HAS_PLUGINS

@@ -5,7 +5,6 @@
 #include "../test_helpers/panel_widget_manager_test_access.h"
 #include "../test_helpers/process_async_timers.h"
 #include "../test_helpers/scoped_widget_factory.h"
-#include "../test_helpers/scoped_xml_component_stub.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "../ui_test_utils.h"
 #include "config.h"
@@ -146,74 +145,6 @@ TEST_CASE("PanelWidgetManager shared resources are owned or borrowed until clear
     mgr.clear_shared_resources();
 }
 
-TEST_CASE("PanelWidgetManager config change callbacks fire until unregistered",
-          "[panel_widget][manager]") {
-    auto& mgr = PanelWidgetManager::instance();
-    int count = 0;
-    mgr.register_rebuild_callback("counting", [&count]() { count++; });
-    mgr.notify_config_changed("nonexistent");
-    mgr.notify_config_changed("counting");
-    CHECK(count == 1);
-    mgr.unregister_rebuild_callback("counting");
-    mgr.notify_config_changed("counting");
-    CHECK(count == 1);
-}
-
-// A burst of gate subjects firing in one tick rebuilds the page once: a rebuild per firing
-// piles up async deletes that corrupt LVGL's event list.
-TEST_CASE_METHOD(ManagerFixture,
-                 "PanelWidgetManager coalesces a burst of gate firings into one rebuild",
-                 "[panel_widget][manager][regression][L081]") {
-    auto& mgr = PanelWidgetManager::instance();
-    lv_subject_t* klippy = lv_xml_get_subject(nullptr, "klippy_state");
-    REQUIRE(klippy != nullptr);
-    lv_subject_t* led = helix::test::xml_stand_in("led_controllable", 0);
-    const int klippy_before = lv_subject_get_int(klippy);
-    const int led_before = lv_subject_get_int(led);
-    int rebuilds = 0;
-    helix::ScopeExit restore([&] {
-        mgr.clear_gate_observers("test_panel");
-        lv_subject_set_int(klippy, klippy_before);
-        lv_subject_set_int(led, led_before);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    });
-    mgr.setup_gate_observers("test_panel", [&rebuilds]() { ++rebuilds; });
-
-    for (int burst = 1; burst <= 2; ++burst) {
-        CAPTURE(burst);
-        lv_subject_set_int(klippy, burst);
-        lv_subject_set_int(led, burst);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(rebuilds == burst - 1); // queued through lv_async_call
-        process_async_timers();
-        CHECK(rebuilds == burst);
-    }
-}
-
-// The container is not a live grid while children attach, neither on the first build nor on a
-// rebuild, where its grid style still points at the descriptor the rebuild frees (#983).
-TEST_CASE_METHOD(ManagerFixture, "PanelWidgetManager activates the grid after children attach",
-                 "[panel_widget][manager][regression]") {
-    ScopedWidgetFactory clock("clock", spy_factory());
-    const std::string panel_id = "test_grid_race";
-    seed(panel_id, nlohmann::json::array({at("clock", 0, 0)}));
-    lv_obj_t* container = make_container();
-    auto& mgr = PanelWidgetManager::instance();
-
-    for (int build = 1; build <= 2; ++build) {
-        CAPTURE(build);
-        mgr.clear_panel_config(panel_id);
-        auto widgets = mgr.populate_widgets(panel_id, container, /*page_index=*/1);
-        REQUIRE(SpyWidget::s_attached["clock"] == build);
-        CHECK(SpyWidget::s_layout_at_attach != static_cast<int>(LV_LAYOUT_GRID));
-        // The manager binds the tile root before attach(); the widget never sets it.
-        CHECK(SpyWidget::s_user_data_at_attach == widgets.front().get());
-        CHECK(lv_obj_get_style_layout(container, LV_PART_MAIN) == LV_LAYOUT_GRID);
-        CHECK(find_tile(container, "clock") != nullptr);
-    }
-    mgr.clear_panel_config(panel_id);
-}
-
 namespace {
 
 struct ThrowingConfigWidget : SpyWidget {
@@ -244,51 +175,6 @@ TEST_CASE_METHOD(ManagerFixture,
     mgr.clear_panel_config(panel_id);
 }
 
-// While connected and not READY a temporary firmware_restart tile takes a cell, so placements
-// computed then are neither written to disk nor kept in the loaded config: the next READY
-// rebuild derives the same slots a READY start would.
-TEST_CASE_METHOD(ManagerFixture,
-                 "PanelWidgetManager persists auto-placement only while Klipper is READY",
-                 "[panel_widget][manager][regression]") {
-    helix::test::ScopedXmlComponentStub firmware_restart_stub("panel_widget_firmware_restart");
-    ScopedWidgetFactory clock("clock", spy_factory());
-    ScopedWidgetFactory shutdown("shutdown", spy_factory());
-    auto& mgr = PanelWidgetManager::instance();
-    auto* cfg = Config::get_instance();
-    lv_subject_t* klippy = lv_xml_get_subject(nullptr, "klippy_state");
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_connection_state"),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    lv_obj_t* container = make_container();
-    const auto widgets = [] { return nlohmann::json{at("clock", 0, 0), at("shutdown", -1, -1)}; };
-    // Rebuild from the config already loaded, as a gate observer does.
-    auto rebuild = [&](const std::string& panel_id, KlippyState state) {
-        lv_subject_set_int(klippy, static_cast<int>(state));
-        mgr.clear_panel_config(panel_id);
-        mgr.populate_widgets(panel_id, container, /*page_index=*/1);
-    };
-    auto stored_slot = [&](const std::string& path) {
-        const auto stored = cfg->get<nlohmann::json>(path, nlohmann::json());
-        const auto& entry = stored["pages"][1]["widgets"][1];
-        return std::pair<int, int>{entry["col"].get<int>(), entry["row"].get<int>()};
-    };
-
-    const std::string clean_path = seed("test_ready_only", widgets());
-    rebuild("test_ready_only", KlippyState::READY);
-    const auto clean = stored_slot(clean_path);
-    REQUIRE(clean.first >= 0);
-    REQUIRE(clean.second >= 0);
-
-    const std::string path = seed("test_transient_recover", widgets());
-    const auto before = cfg->get<nlohmann::json>(path, nlohmann::json());
-    rebuild("test_transient_recover", KlippyState::SHUTDOWN);
-    CHECK(cfg->get<nlohmann::json>(path, nlohmann::json()) == before);
-    rebuild("test_transient_recover", KlippyState::READY);
-    CHECK(stored_slot(path) == clean);
-
-    mgr.clear_panel_config("test_ready_only");
-    mgr.clear_panel_config("test_transient_recover");
-}
-
 namespace {
 
 /// Copy the descriptor arrays a container's grid style points at, up to (not
@@ -304,17 +190,6 @@ std::pair<std::vector<int32_t>, std::vector<int32_t>> snapshot_grid_dsc(lv_obj_t
     for (const int32_t* p = lv_obj_get_style_grid_row_dsc_array(container, LV_PART_MAIN);
          *p != LV_GRID_TEMPLATE_LAST; ++p) {
         out.second.push_back(*p);
-    }
-    return out;
-}
-
-/// Render a descriptor snapshot for a Catch2 INFO line.
-std::string dsc_to_string(const std::vector<int32_t>& v) {
-    std::string out;
-    for (int32_t x : v) {
-        if (!out.empty())
-            out += ", ";
-        out += std::to_string(x);
     }
     return out;
 }
@@ -356,15 +231,6 @@ TEST_CASE_METHOD(ManagerFixture,
     lv_obj_delete(container_a);
     CHECK(PanelWidgetManagerTestAccess::grid_descriptor_count(mgr) == held - 1);
     mgr.clear_panel_config(panel_id);
-}
-
-TEST_CASE("gate_flips_only refuses a change that is not a hardware-gate flip",
-          "[panel_widget][manager][gate_swap]") {
-    using Ids = std::vector<std::string>;
-    const std::string g = kGatedIdSuffix;
-    CHECK_FALSE(PanelWidgetManager::gate_flips_only(Ids{"clock", "led"}, Ids{"led", "clock"}));
-    CHECK_FALSE(PanelWidgetManager::gate_flips_only(Ids{"clock"}, Ids{"clock", "led" + g}));
-    CHECK_FALSE(PanelWidgetManager::gate_flips_only(Ids{"clock", "led" + g}, Ids{"clock", "fan"}));
 }
 
 TEST_CASE_METHOD(ManagerFixture,

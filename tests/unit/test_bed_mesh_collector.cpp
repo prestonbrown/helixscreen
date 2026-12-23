@@ -3,7 +3,17 @@
 
 // The bed mesh console parsers and ProbePointCounter.
 
+#include "../../include/bed_dimensions.h"
+#include "../test_helpers/mock_printer.h"
+#include "../test_helpers/printer_state_test_access.h"
+#include "bed_mesh_calibration_plan.h"
 #include "bed_mesh_probe_parser.h"
+#include "bed_mesh_probe_temp.h"
+#include "bed_mesh_profile_name.h"
+#include "moonraker_api_mock.h"
+#include "printer_detector.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -14,66 +24,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-
-TEST_CASE("parse_probe_progress reads both progress formats and nothing else",
-          "[bed_mesh_collector][regex]") {
-    struct Row {
-        const char* line;
-        int current; // 0: rejected
-        int total;
-    };
-    const Row rows[] = {
-        {"Probing point 1/25", 1, 25},
-        {"Probing point 49/100", 49, 100},
-        {"// Probing point 3/9", 3, 9},
-        {"Probe point 5 of 25", 5, 25},
-        {"Probe point 77 of 144", 77, 144},
-        {"", 0, 0},
-        {"ok", 0, 0},
-        {"M104 S200", 0, 0},
-        {"Moving to point 5/25", 0, 0},
-        {"Point 5 of 25", 0, 0},
-        {"Probing point abc/def", 0, 0},
-    };
-    for (const Row& row : rows) {
-        INFO(row.line);
-        const auto progress = helix::parse_probe_progress(row.line);
-        REQUIRE(progress.has_value() == (row.current != 0));
-        if (progress) {
-            CHECK(progress->current == row.current);
-            CHECK(progress->total == row.total);
-        }
-    }
-}
-
-TEST_CASE("probe result lines are recognized and their position read",
-          "[bed_mesh_collector][samples][probe_position]") {
-    struct Row {
-        const char* line;
-        bool result;
-        bool has_position;
-        double x, y;
-    };
-    const Row rows[] = {
-        {"probe at 150.000,120.500 is z=-0.050", true, true, 150.0, 120.5},
-        {"probe at -5.500,-10.250 is z=0.000", true, true, -5.5, -10.25},
-        // Snapmaker U1 Klipper labels the coordinates.
-        {"probe at x: 181.474, y: 55.048 is z=-0.214167", true, true, 181.474, 55.048},
-        {"Probing point 5/25", false, false, 0, 0},
-        {"ok", false, false, 0, 0},
-    };
-    for (const Row& row : rows) {
-        INFO(row.line);
-        CHECK(helix::is_probe_result_line(row.line) == row.result);
-        const auto p = helix::parse_probe_position(row.line);
-        REQUIRE(p.has_value() == row.has_position);
-        if (p) {
-            CHECK(p->x == Catch::Approx(row.x));
-            CHECK(p->y == Catch::Approx(row.y));
-        }
-    }
-    CHECK_FALSE(helix::parse_probe_position("probe at is z=0").has_value());
-}
 
 // Stock Klipper's adaptive bed_mesh signal.
 TEST_CASE("parse_adapted_probe_count extracts N*M and nothing else",
@@ -135,152 +85,11 @@ int sweep_grid(int grid_rows, int grid_cols, int actual_samples, int configured_
 
 } // namespace
 
-TEST_CASE("Sample dedupe survives an unknown probe section at any sample count",
-          "[bed_mesh_collector][dedupe][1224]") {
-    // Positional dedupe needs no configuration at all, which is the whole point:
-    // the set of probe section names across firmware forks is open-ended.
-    REQUIRE(sweep_grid(5, 5, 3, /*configured_samples=*/1) == 25);
-    REQUIRE(sweep_grid(3, 3, 5, /*configured_samples=*/1) == 9);
-}
-
-TEST_CASE("Sample dedupe: tolerance retries at one point do not inflate the count",
-          "[bed_mesh_collector][dedupe][1224]") {
-    // samples_tolerance_retries re-probes the SAME point an unpredictable number
-    // of times. A fixed divisor cannot model that; position dedupe absorbs it.
-    helix::ProbePointCounter counter(2);
-    for (int i = 0; i < 7; ++i) { // 7 samples at one point — not a multiple of 2
-        counter.feed(probe_line(100.0, 100.0));
-    }
-    REQUIRE(counter.points() == 1);
-    counter.feed(probe_line(150.0, 100.0));
-    REQUIRE(counter.points() == 2);
-}
-
 TEST_CASE("Sample dedupe: tolerance distinguishes adjacent grid points",
           "[bed_mesh_collector][dedupe]") {
     // Neighboring probe positions 1mm apart must NOT collapse. Tolerance is
     // 0.05mm — repeated samples differ by exactly 0, real grid moves by mm.
     REQUIRE(sweep_grid(2, 2, 2, /*configured_samples=*/1, 1.0, 1.0) == 4);
-}
-
-TEST_CASE("ProbePointCounter reports the U1 'x:'/'y:' prefixed form",
-          "[bed_mesh_collector][dedupe][1224]") {
-    helix::ProbePointCounter counter(1);
-    REQUIRE(counter.feed("// probe at x: 181.474, y: 55.048 is z=-0.031") == 1);
-    REQUIRE(counter.feed("// probe at x: 181.474, y: 55.048 is z=-0.029") == 1);
-    REQUIRE(counter.feed("// probe at x: 227.574, y: 55.048 is z=-0.030") == 2);
-}
-
-TEST_CASE("ProbePointCounter ignores lines that are not probe results",
-          "[bed_mesh_collector][dedupe][1224]") {
-    helix::ProbePointCounter counter(1);
-    REQUIRE_FALSE(counter.feed("// Klipper state: Ready").has_value());
-    REQUIRE_FALSE(counter.feed("Probing point 3/25").has_value());
-    REQUIRE_FALSE(counter.feed("").has_value());
-    REQUIRE(counter.points() == 0);
-}
-
-TEST_CASE("ProbePointCounter falls back to the divisor when coordinates do not parse",
-          "[bed_mesh_collector][dedupe][1224]") {
-    // A probe result line whose coordinates are unreadable still has to advance
-    // progress; the configured sample count is the only signal left.
-    helix::ProbePointCounter counter(2);
-    const std::string bad = "// probe at nan,nan is z=-0.031";
-    REQUIRE(counter.feed(bad) == 1); // ceil(1/2)
-    REQUIRE(counter.feed(bad) == 1); // ceil(2/2)
-    REQUIRE(counter.feed(bad) == 2); // ceil(3/2)
-}
-
-TEST_CASE("ProbePointCounter never counts backwards", "[bed_mesh_collector][dedupe][1224]") {
-    // A malformed line landing mid-sweep must not drag a positional count down
-    // to the divisor's smaller estimate — progress readouts only move forward.
-    helix::ProbePointCounter counter(4);
-    counter.feed(probe_line(10.0, 10.0));
-    counter.feed(probe_line(20.0, 10.0));
-    counter.feed(probe_line(30.0, 10.0));
-    REQUIRE(counter.points() == 3);
-    counter.feed("// probe at nan,nan is z=-0.031"); // ceil(4/4) = 1
-    REQUIRE(counter.points() == 3);
-}
-
-TEST_CASE("Adjacent grid points stay distinct at the widened tolerance",
-          "[bed_mesh_collector][dedupe]") {
-    // The tolerance has to absorb 0.5mm of re-probe jitter without merging real
-    // neighbors. The tightest mesh spacing any firmware ships is millimetres.
-    helix::ProbePointCounter counter(1);
-    counter.feed(probe_line(100.0, 100.0));
-    counter.feed(probe_line(101.0, 100.0));
-    counter.feed(probe_line(100.0, 101.0));
-    REQUIRE(counter.points() == 3);
-}
-
-// The K2 Plus emits two "probe at" lines per touch (raw and z_compensation-adjusted Z),
-// trims its adaptive sweep so five Y=5 cells of the 9x9 grid are never probed, and closes
-// with eight G29_RE_CHECK rounds of +/-0.25mm offsets around two corners already probed.
-static std::vector<std::pair<double, double>> k2_adaptive_grid() {
-    const double xs[] = {5.0, 47.5, 90.0, 132.5, 175.0, 217.5, 260.0, 302.5, 345.0};
-    const double ys[] = {5.0, 47.5, 90.0, 132.5, 175.0, 217.5, 260.0, 302.5};
-    std::vector<std::pair<double, double>> grid;
-    for (double x : xs) {
-        for (double y : ys) {
-            // The five Y=5 cells past mid-bed fall outside the print area and
-            // were never touched on the captured run.
-            if (y == 5.0 && x > 132.5) {
-                continue;
-            }
-            grid.push_back({x, y});
-        }
-    }
-    return grid;
-}
-
-/// Both lines Klipper emits for one K2 probe touch.
-static void feed_k2_touch(helix::ProbePointCounter& counter, double x, double y) {
-    char buf[160];
-    std::snprintf(buf, sizeof(buf), "// probe at %.3f,%.3f is z=-0.647500 z_compensation=0.050000",
-                  x, y);
-    counter.feed(buf);
-    std::snprintf(buf, sizeof(buf), "// probe at %.3f,%.3f is z=-0.597500", x, y);
-    counter.feed(buf);
-}
-
-TEST_CASE("K2 Plus adaptive mesh replay counts the grid, not the sample lines",
-          "[bed_mesh_collector][dedupe][k2]") {
-    constexpr int kRecheckRounds = 8;
-    constexpr int kRecheckCorners = 2;
-    constexpr int kQuadrantOffsets = 4;
-    constexpr int kLinesPerTouch = 2;
-
-    const auto grid = k2_adaptive_grid();
-    helix::ProbePointCounter counter(1);
-
-    for (const auto& [x, y] : grid) {
-        feed_k2_touch(counter, x, y);
-    }
-    const int after_sweep = counter.points();
-
-    // Eight G29_RE_CHECK rounds over two corners the sweep already covered.
-    for (int round = 0; round < kRecheckRounds; ++round) {
-        for (double dx : {-0.25, 0.25}) {
-            for (double dy : {-0.25, 0.25}) {
-                feed_k2_touch(counter, 345.0 + dx, 47.5 + dy);
-                feed_k2_touch(counter, 345.0 + dx, 302.5 + dy);
-            }
-        }
-    }
-
-    // The sweep itself must collapse two lines per touch down to one point...
-    REQUIRE(after_sweep == static_cast<int>(grid.size()));
-    // ...and the re-check rounds must add nothing, having touched no new point.
-    REQUIRE(counter.points() == static_cast<int>(grid.size()));
-
-    // Guard the premise. Spelling out the lines fed keeps the two quantities
-    // visibly different, so a counter that regressed to counting lines — or to
-    // any fixed divisor of them — cannot coincidentally land on the grid size.
-    const int touches =
-        static_cast<int>(grid.size()) + kRecheckRounds * kRecheckCorners * kQuadrantOffsets;
-    REQUIRE(counter.sample_lines() == touches * kLinesPerTouch);
-    REQUIRE(counter.sample_lines() > counter.points() * 3);
 }
 
 // A PROBE command's samples end in "Result is z=" and are not mesh points.
@@ -385,52 +194,6 @@ TEST_CASE("CC1 COSMOS mesh replay counts the 81 mesh points, not the standalone 
     CHECK(counter.points() == 81);
 }
 
-TEST_CASE("A standalone probe over an existing mesh point leaves that point counted",
-          "[bed_mesh_collector][dedupe][cc1]") {
-    helix::ProbePointCounter counter(1);
-    counter.feed(probe_line(98.5, 128.0));
-    counter.feed(probe_line(128.0, 128.0));
-    counter.feed(probe_line(157.5, 128.0));
-    REQUIRE(counter.points() == 3);
-
-    for (int s = 0; s < 3; ++s) {
-        counter.feed(probe_line(128.0, 128.0));
-    }
-    counter.feed("// Result is z=-0.108591");
-    CHECK(counter.points() == 3);
-    CHECK(counter.feed(probe_line(187.0, 128.0)) == 4);
-}
-
-TEST_CASE("A Result that follows no probe of its own discards nothing",
-          "[bed_mesh_collector][dedupe][cc1]") {
-    SECTION("before any probe") {
-        helix::ProbePointCounter counter(1);
-        CHECK_FALSE(counter.feed("// Result is z=0.075980").has_value());
-        CHECK(counter.points() == 0);
-        CHECK(counter.feed(probe_line(10.0, 10.0)) == 1);
-    }
-
-    SECTION("twice in a row") {
-        helix::ProbePointCounter counter(1);
-        counter.feed(probe_line(10.0, 10.0));
-        counter.feed(probe_line(128.0, 128.0));
-        counter.feed("// Result is z=0.1");
-        REQUIRE(counter.points() == 1);
-        counter.feed("// Result is z=0.1");
-        CHECK(counter.points() == 1);
-    }
-
-    SECTION("after samples whose coordinates do not parse") {
-        // Nothing says where such samples were, so there is no group to take back,
-        // and the mesh point before them must survive.
-        helix::ProbePointCounter counter(1);
-        counter.feed(probe_line(10.0, 10.0));
-        REQUIRE(counter.feed("// probe at somewhere is z=0.100000") == 2);
-        counter.feed("// Result is z=0.1");
-        CHECK(counter.points() == 2);
-    }
-}
-
 TEST_CASE("ProbePointCounter reset clears the counts, the history and any open probe",
           "[bed_mesh_collector][dedupe][cc1]") {
     helix::ProbePointCounter counter(1);
@@ -448,4 +211,241 @@ TEST_CASE("ProbePointCounter reset clears the counts, the history and any open p
     // The Result belongs to the run at (30,30) only.
     counter.feed("// Result is z=0.1");
     CHECK(counter.points() == 1);
+}
+
+using namespace helix;
+
+TEST_CASE("bed_dimensions follows the build volume, else 235x235", "[bed_dimensions]") {
+    struct Row {
+        const char* name;
+        float x_min, x_max, y_min, y_max;
+        float w, h, origin_x, origin_y;
+    };
+    const Row rows[] = {
+        // Not yet populated: a zero-width bed would give BedCoordMapper a zero scale.
+        {"degenerate", 0, 0, 0, 0, 235, 235, 0, 0},
+        {"populated", 0, 350, 0, 350, 350, 350, 0, 0},
+        {"delta", -100, 100, -100, 100, 200, 200, -100, -100},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto d =
+            helix::bed_dimensions_from_volume(row.x_min, row.x_max, row.y_min, row.y_max);
+        CHECK(d.w_mm == Catch::Approx(row.w));
+        CHECK(d.h_mm == Catch::Approx(row.h));
+        CHECK(d.origin_x == Catch::Approx(row.origin_x));
+        CHECK(d.origin_y == Catch::Approx(row.origin_y));
+    }
+    const auto none = helix::bed_dimensions(nullptr, nullptr);
+    CHECK(none.w_mm == Catch::Approx(235.0f));
+    CHECK(none.h_mm == Catch::Approx(235.0f));
+    CHECK(none.origin_x == Catch::Approx(0.0f));
+}
+
+// A bed that really measures 235x235 with a non-zero origin is API data, though its
+// size equals the fallback's.
+TEST_CASE("bed_dimensions preserves origin for a coincidentally-235mm bed", "[bed_dimensions]") {
+    MockPrinter mock_printer;
+    auto& api = mock_printer.api;
+
+    BuildVolume vol;
+    vol.x_min = -5.0f;
+    vol.x_max = 230.0f;
+    vol.y_min = -5.0f;
+    vol.y_max = 230.0f;
+    helix::writable_hardware(api).set_build_volume(vol);
+
+    helix::BedDimensions d = helix::bed_dimensions(&api, nullptr);
+    REQUIRE(d.w_mm == Catch::Approx(235.0f));
+    REQUIRE(d.h_mm == Catch::Approx(235.0f));
+    REQUIRE(d.origin_x == Catch::Approx(-5.0f));
+    REQUIRE(d.origin_y == Catch::Approx(-5.0f));
+}
+
+TEST_CASE("bed_dimensions reports a delta's bed as round", "[bed_dimensions][bed_grid]") {
+    MockPrinter mock_printer;
+    auto& api = mock_printer.api;
+    BuildVolume vol;
+    vol.x_min = -100.0f;
+    vol.x_max = 100.0f;
+    vol.y_min = -100.0f;
+    vol.y_max = 100.0f;
+    helix::writable_hardware(api).set_build_volume(vol);
+
+    helix::writable_hardware(api).set_kinematics("corexy");
+    CHECK_FALSE(helix::bed_dimensions(&api, nullptr).circular);
+    helix::writable_hardware(api).set_kinematics("delta");
+    CHECK(helix::bed_dimensions(&api, nullptr).circular);
+    // No api: no kinematics to go on.
+    CHECK_FALSE(helix::bed_dimensions(nullptr, nullptr).circular);
+}
+
+// The bed temperature an in-app mesh calibration probes at. Inputs are decidegrees, the
+// unit PrinterState's bed subjects hold.
+
+using helix::bed_mesh::kDefaultProbeBedTempC;
+using helix::bed_mesh::probe_bed_temp_c;
+
+TEST_CASE("probe bed temp: the target, a hotter bed, or 60", "[bed_mesh][probe_temp]") {
+    CHECK(kDefaultProbeBedTempC == 60);
+    struct Row {
+        int target_deci, current_deci, probe_c;
+    };
+    const Row rows[] = {
+        {1050, 240, 105}, // a set target wins
+        {450, 200, 45},   // even below the default
+        {1059, 240, 105}, // whole degrees, never above what was asked
+        // The heat-and-wait also waits for cooling, so a hotter bed is probed as it is.
+        {600, 1000, 100},
+        {700, 950, 95},
+        {450, 605, 60},
+        {1050, 950, 105},
+        // Heater off, bed warm from a print: floored so the wait is satisfied at once.
+        {0, 952, 95},
+        {0, 619, 61},
+        // "Above 60" is strict.
+        {0, 240, 60},
+        {0, 609, 60},
+        {0, 0, 60},
+        // Neither a negative nor a fraction of a degree is a set target, and a
+        // disconnected thermistor can read far below zero.
+        {-10, 240, 60},
+        {5, 240, 60},
+        {0, -2730, 60},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.target_deci, row.current_deci);
+        CHECK(probe_bed_temp_c(row.target_deci, row.current_deci) == row.probe_c);
+    }
+}
+
+// The name check the calibrate, save and rename dialogs share (#1360): an empty field
+// must never mean "default".
+
+using helix::ui::bed_mesh::check_profile_name;
+using helix::ui::bed_mesh::ProfileNameVerdict;
+
+namespace {
+const std::vector<std::string> kStored = {"default", "cold", "PEI Sheet"};
+}
+
+TEST_CASE("A name holding a character Klipper cuts a command at is unusable",
+          "[bed_mesh][profile_name]") {
+    // Klipper ends a gcode line at ';' before any quoting is read, and a line
+    // break starts another command, so neither can reach it inside a name.
+    for (const char* raw : {"cold;hot", ";", "a\nb", "a\rb"}) {
+        const auto check = check_profile_name(raw, kStored);
+        INFO("raw = '" << raw << "'");
+        CHECK(check.verdict == ProfileNameVerdict::Unusable);
+    }
+    // Quoting carries these, so they are ordinary names.
+    for (const char* raw : {"PEI Sheet", "a#b", "say \"hi\"", "it's"}) {
+        const auto check = check_profile_name(raw, kStored);
+        INFO("raw = '" << raw << "'");
+        CHECK(check.verdict != ProfileNameVerdict::Unusable);
+    }
+}
+
+// Where each bed mesh calibration tier stores a mesh the user named before
+// probing, and what has to be copied once it finishes.
+
+using helix::bed_mesh::gcode_param_value;
+using helix::bed_mesh::is_profile_save_refusal;
+using helix::bed_mesh::plan_calibration;
+
+TEST_CASE("calibration plan: the command, the profile it writes and the copy owed",
+          "[bed_mesh][calibration_plan][cc1]") {
+    PrinterDetector::reload();
+    const std::string cc1 = PrinterDetector::get_bed_mesh_calibrate_gcode("Elegoo Centauri Carbon");
+    const bool cc1_prepares = PrinterDetector::get_bed_mesh_self_prepares("Elegoo Centauri Carbon");
+    REQUIRE_FALSE(cc1.empty());
+    REQUIRE(cc1_prepares);
+
+    constexpr const char* kTemplate = "BED_MESH_CALIBRATE{profile_arg} BED_TEMP={bed_temp}";
+    constexpr const char* kSequence = "CLEAN_NOZZLE\nBED_MESH_CALIBRATE";
+    struct Row {
+        const char* name;
+        std::string detected, configured, shipped;
+        bool self_prepares;
+        const char* profile;
+        int bed_temp;
+        const char* command; // nullptr: not the point of the row
+        const char* writes;
+        const char* copy_to;
+        const char* final_profile;
+    };
+    const Row rows[] = {
+        // Klipper writes default itself when no profile is named.
+        {"own, default", "", "", "", false, "default", 60, "BED_MESH_CALIBRATE", "default", "",
+         "default"},
+        {"own, named", "", "", "", false, "cold", 60, "BED_MESH_CALIBRATE PROFILE=cold", "cold", "",
+         "cold"},
+        {"own, name with a space", "", "", "", false, "PEI Sheet", 60,
+         "BED_MESH_CALIBRATE PROFILE=\"PEI Sheet\"", "PEI Sheet", "", "PEI Sheet"},
+        {"detected", "BED_MESH_CALIBRATE", "", "", false, "cold", 60,
+         "BED_MESH_CALIBRATE PROFILE=cold", "cold", "", "cold"},
+        {"configured with arguments, any case", "", "bed_mesh_calibrate ADAPTIVE=1", "", false,
+         "cold", 60, "bed_mesh_calibrate ADAPTIVE=1 PROFILE=cold", "cold", "", "cold"},
+        {"configured with a quoted PROFILE", "",
+         "BED_MESH_CALIBRATE PROFILE=\"PEI Sheet\" ADAPTIVE=1", "", false, "cold", 60, nullptr,
+         "PEI Sheet", "cold", "cold"},
+        {"single quoted", "", "BED_MESH_CALIBRATE PROFILE='a b'", "", false, "cold", 60, nullptr,
+         "a b", "cold", "cold"},
+        {"escaped quotes", "", "BED_MESH_CALIBRATE PROFILE=\"say \\\"hi\\\"\"", "", false, "cold",
+         60, nullptr, "say \"hi\"", "cold", "cold"},
+        {"a PROFILE of its own", "", "BED_MESH_CALIBRATE PROFILE=pei", "", false, "cold", 60,
+         "BED_MESH_CALIBRATE PROFILE=pei", "pei", "cold", "cold"},
+        // Klipper refuses BED_MESH_PROFILE SAVE=default.
+        {"never copied into default", "", "BED_MESH_CALIBRATE PROFILE=pei", "", false, "default",
+         60, nullptr, "pei", "", "pei"},
+        {"G29", "G29", "", "", false, "cold", 60, "G29", "default", "cold", "cold"},
+        {"G29, default", "G29", "", "", false, "default", 60, "G29", "default", "", "default"},
+        {"shipped without a placeholder", "", "", kSequence, true, "cold", 60, kSequence, "default",
+         "cold", "cold"},
+        {"shipped, not self preparing", "", "", kTemplate, false, "default", 60,
+         "BED_MESH_CALIBRATE BED_TEMP=60", "default", "", "default"},
+        {"CC1, default", "", "", cc1, cc1_prepares, "default", 60, "BED_MESH_CALIBRATE BED_TEMP=60",
+         "default", "", "default"},
+        {"CC1, named", "", "", cc1, cc1_prepares, "cold", 95,
+         "BED_MESH_CALIBRATE PROFILE=cold BED_TEMP=95", "cold", "", "cold"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        StandardMacroInfo slot;
+        slot.detected_macro = row.detected;
+        slot.configured_macro = row.configured;
+        slot.shipped_macro = row.shipped;
+        slot.shipped_self_prepares = row.self_prepares;
+        // The conditional HELIX fallback is never what a calibration sends.
+        slot.fallback_macro = "HELIX_BED_MESH_IF_NEEDED";
+
+        const auto plan = plan_calibration(slot, row.profile, row.bed_temp);
+        if (row.command) {
+            CHECK(plan.command == row.command);
+        }
+        CHECK(plan.writes_profile == row.writes);
+        CHECK(plan.copy_to == row.copy_to);
+        CHECK(plan.final_profile() == row.final_profile);
+        CHECK(plan.shipped == !row.shipped.empty());
+        CHECK(plan.self_prepares == row.self_prepares);
+    }
+}
+
+TEST_CASE("gcode_param_value quotes only what Klipper would split",
+          "[bed_mesh][calibration_plan]") {
+    CHECK(gcode_param_value("cold") == "cold");
+    CHECK(gcode_param_value("PEI Sheet") == "\"PEI Sheet\"");
+    CHECK(gcode_param_value("a#b") == "\"a#b\"");
+    CHECK(gcode_param_value("say \"hi\"") == "\"say \\\"hi\\\"\"");
+}
+
+TEST_CASE("profile save refusals are recognised in the firmware's own words",
+          "[bed_mesh][calibration_plan]") {
+    // Klipper's bed_mesh.py, as notify_gcode_response delivers it.
+    CHECK(is_profile_save_refusal(
+        "// Unable to save to profile [cold], the bed has not been probed"));
+    CHECK(is_profile_save_refusal(
+        "// Profile 'default' is reserved, please choose another profile name."));
+    CHECK_FALSE(is_profile_save_refusal("// Bed Mesh state has been saved to profile [cold]"));
+    CHECK_FALSE(is_profile_save_refusal("// Mesh Bed Leveling Complete"));
 }

@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_overlay_boilerplate.py: the hand-rolled overlay
-# guard string and global-accessor slot only shrink. Each counted shape is
-# proven to be counted, comments are proven not to be, and the baseline is
-# proven to fail growth and pass a hold.
 
 load helpers
 

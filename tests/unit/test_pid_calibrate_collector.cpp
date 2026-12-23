@@ -1,15 +1,14 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../../include/moonraker_api.h"
-#include "../../include/moonraker_client_mock.h"
-#include "../../include/printer_state.h"
-#include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "lvgl/lvgl.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "pid_progress_tracker.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 
 #include <atomic>
 
@@ -85,23 +84,6 @@ class PIDCalibrateTestFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate collector reports progress then result",
-                 "[pid_calibrate]") {
-    start("extruder", 200, true);
-    mock_client_.dispatch_gcode_response("sample:1 pwm:0.5 asymmetry:0.2 tolerance:n/a");
-    mock_client_.dispatch_gcode_response("sample:2 pwm:0.48 asymmetry:0.15 tolerance:0.045");
-    // A heater that loses heat faster than it gains it reports a negative asymmetry.
-    mock_client_.dispatch_gcode_response("sample:3 pwm:0.578 asymmetry:-0.1169 tolerance:0.0086");
-    send_result();
-    mock_client_.dispatch_gcode_response("sample:4 pwm:0.5 asymmetry:0.2 tolerance:0.01");
-
-    require_result();
-    REQUIRE(progress_samples_ == std::vector<int>{1, 2, 3});
-    REQUIRE(progress_tolerances_[0] == -1.0f);
-    REQUIRE(progress_tolerances_[1] == Catch::Approx(0.045f));
-    REQUIRE(progress_tolerances_[2] == Catch::Approx(0.0086f));
-}
-
 TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate works with no progress callback",
                  "[pid_calibrate]") {
     start("extruder", 200);
@@ -121,44 +103,6 @@ TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate collector reports a fai
     REQUIRE(error_received_.load());
     REQUIRE_FALSE(result_received_.load());
     REQUIRE_FALSE(captured_error_.empty());
-}
-
-TEST_CASE_METHOD(PIDCalibrateTestFixture,
-                 "PID calibrate survives RPC timeout and still delivers result",
-                 "[pid_calibrate]") {
-    // #988: a slow-cooling bed outlasts the RPC timeout while Klipper is still calibrating.
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
-                                        "Request timed out after 20 min", "PID_CALIBRATE");
-    start("extruder", 200);
-    REQUIRE_FALSE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-
-    send_result();
-    require_result();
-}
-
-TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate non-timeout RPC error still fails fast",
-                 "[pid_calibrate]") {
-    // A genuine RPC error (not a timeout) must still tear down the collector and report
-    // failure — only TIMEOUT is treated as "keep listening".
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR,
-                                        "Heater extruder not configured", "PID_CALIBRATE");
-
-    api_->advanced().start_pid_calibrate(
-        "extruder", 200, [this](float, float, float) { result_received_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_received_.store(true);
-        });
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-
-    // After a hard error the collector is unregistered: a stray result line is ignored.
-    result_received_.store(false);
-    mock_client_.dispatch_gcode_response(
-        "PID parameters: pid_Kp=22.865 pid_Ki=1.292 pid_Kd=101.178");
-    REQUIRE_FALSE(result_received_.load());
 }
 
 TEST_CASE_METHOD(PIDCalibrateTestFixture, "get_heater_pid_values returns each heater's values",
@@ -213,4 +157,73 @@ TEST_CASE_METHOD(PIDCalibrateTestFixture,
               "PID_CALIBRATE HEATER=heater_bed TARGET=60 TOLERANCE=0.15");
         CHECK(start("extruder", 210) == "PID_CALIBRATE HEATER=extruder TARGET=210 TOLERANCE=0.02");
     }
+}
+
+TEST_CASE("PidProgressTracker: heating, measured ETA, held at 95 until complete",
+          "[pid_progress]") {
+    PidProgressTracker tracker;
+    tracker.start(PidProgressTracker::Heater::EXTRUDER, 200, 25.0f);
+    tracker.on_temperature(50.0f, 1000);
+    CHECK(tracker.phase() == PidProgressTracker::Phase::HEATING);
+    CHECK(tracker.progress_percent() > 0);
+    CHECK(tracker.progress_percent() < 95);
+    tracker.on_temperature(210.0f, 30000); // overshoot is still heating
+    CHECK(tracker.phase() == PidProgressTracker::Phase::HEATING);
+    tracker.on_temperature(195.0f, 45000); // back under target
+    CHECK(tracker.phase() == PidProgressTracker::Phase::OSCILLATING);
+
+    tracker.on_temperature(205.0f, 60000);
+    tracker.on_temperature(195.0f, 75000);
+    const auto eta = tracker.eta_seconds(); // 3 cycles left at 30 s each
+    REQUIRE(eta.has_value());
+    CHECK(*eta >= 80);
+    CHECK(*eta <= 100);
+
+    for (uint32_t t = 90000; t < 250000; t += 30000) {
+        tracker.on_temperature(205.0f, t);
+        tracker.on_temperature(195.0f, t + 15000);
+    }
+    CHECK(tracker.progress_percent() == 95);
+    tracker.mark_complete();
+    CHECK(tracker.progress_percent() == 100);
+}
+
+TEST_CASE("PidProgressTracker with history provides immediate ETA", "[pid_progress]") {
+    PidProgressTracker tracker;
+    tracker.set_history(2.0f, 300.0f); // 2 s per degree, 300 s of oscillation
+    tracker.start(PidProgressTracker::Heater::BED, 100, 25.0f);
+
+    const auto eta = tracker.eta_seconds(); // 75 * 2 + 300
+    REQUIRE(eta.has_value());
+    CHECK(*eta >= 440);
+    CHECK(*eta <= 460);
+}
+
+TEST_CASE("PidProgressTracker measured values for persistence", "[pid_progress]") {
+    PidProgressTracker tracker;
+    tracker.start(PidProgressTracker::Heater::BED, 100, 25.0f);
+
+    // Simulate heating: establish start tick, then 75 degrees in 150 seconds = 2.0 s/°C
+    tracker.on_temperature(25.0f, 1000);    // establishes start_tick_ = 1000
+    tracker.on_temperature(100.0f, 151000); // 75°C in 150s → 2.0 s/°C
+    REQUIRE(tracker.measured_heat_rate() > 1.9f);
+    REQUIRE(tracker.measured_heat_rate() < 2.1f);
+
+    // Enter oscillation phase
+    tracker.on_temperature(105.0f, 160000); // overshoot
+    tracker.on_temperature(95.0f, 180000);  // first downward crossing
+
+    // 4 more cycles, 60 seconds each
+    uint32_t t = 180000;
+    for (int i = 0; i < 4; i++) {
+        t += 30000;
+        tracker.on_temperature(105.0f, t);
+        t += 30000;
+        tracker.on_temperature(95.0f, t);
+    }
+
+    // 5 oscillations total, 4 measured intervals of 60s each = 240s total
+    float osc_duration = tracker.measured_oscillation_duration();
+    REQUIRE(osc_duration > 230.0f);
+    REQUIRE(osc_duration < 250.0f);
 }

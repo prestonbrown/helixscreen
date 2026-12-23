@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # A helix::SharedCallback never becomes a std::function: an empty one would become a
 # non-empty std::function whose call aborts. The refusal is a static_assert inside a
-# function body, which no type trait can see, so these cases compile small files
-# against include/helix_shared_callback.h with -fsyntax-only and read the verdict.
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1

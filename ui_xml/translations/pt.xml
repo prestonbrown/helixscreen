@@ -651,6 +651,7 @@
   <translation tag="Bed Screws" pt="Parafusos da Mesa"/>
   <translation tag="Bed Temp" pt="Temp. Mesa"/>
   <translation tag="Bed Temperature" pt="Temperatura da Mesa"/>
+  <translation tag="Bed check sensitivity" pt="Sensibilidade da verificação da mesa"/>
   <translation tag="Bed check turned off" pt="Verificação da mesa desligada"/>
   <translation tag="Bed clear · Start next" pt="Mesa livre · Iniciar próximo"/>
   <translation tag="Bed cooling, spools still on the bed:" pt="A mesa está esfriando, os carretéis ainda estão sobre ela:"/>
@@ -2542,9 +2543,12 @@
   <translation tag="Hide Firmware Noise" pt="Ocultar Ruído do Firmware"/>
   <translation tag="Hide Temperature Reports" pt="Ocultar Relatórios de Temperatura"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" pt="Ocultar o teclado na tela enquanto um teclado USB estiver conectado"/>
+  <translation tag="High" pt="Alta"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" pt="High Flow requer um bico de 0,4 mm"/>
   <translation tag="High Fly" pt="Acima das nuvens"/>
   <translation tag="High Water Mark" pt="Marca de Pico"/>
+  <translation tag="High flags a problem sooner" pt="Alta sinaliza um problema mais cedo"/>
+  <translation tag="High flags objects on the bed sooner" pt="Alta sinaliza objetos na mesa mais cedo"/>
   <translation tag="High-temp" pt="Alta temperatura"/>
   <translation tag="Hold anywhere to cancel" pt="Segure em qualquer lugar para cancelar"/>
   <translation tag="Hold slicer prints that do not fit" pt="Reter impressões do fatiador que não cabem"/>
@@ -3049,6 +3053,7 @@
   <translation tag="Lines from other apps replace tips" pt="Linhas de outros apps substituem as dicas"/>
   <translation tag="Link Spools from Tags" pt="Vincular carretéis pela etiqueta"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" pt="Vincula um slot ao carretel do Spoolman indicado pela etiqueta"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." pt="Vincular a etiqueta em {} ao carretel #{} do Spoolman? Assim a impressora reconhece o carretel ao ler a etiqueta."/>
   <translation tag="Link to a {}" pt="Vincular a {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" pt="Listar a tela compartilhada entre as webcams desta impressora"/>
   <translation tag="Listen to all theme sounds" pt="Ouvir todos os sons do tema"/>
@@ -3167,6 +3172,7 @@
   <translation tag="Loud" pt="Ruidoso"/>
   <translation tag="Loud and hot at times." pt="Barulhento e quente às vezes."/>
   <translation tag="Loud at times." pt="Barulhento às vezes."/>
+  <translation tag="Low" pt="Baixa"/>
   <translation tag="Low Memory" pt="Pouca Memória"/>
   <translation tag="Lower" pt="Descer"/>
   <translation tag="Lower bed" pt="Baixar mesa"/>
@@ -4518,7 +4524,9 @@
   <translation tag="Remaining distance" pt="Distância restante"/>
   <translation tag="Remaining weight" pt="Peso restante"/>
   <translation tag="Remap tools and Endless Spool backups" pt="Remapear ferramentas e reservas do carretel infinito"/>
+  <translation tag="Remember" pt="Lembrar"/>
   <translation tag="Remember slot spool details across an eject" pt="Lembrar os detalhes do carretel do slot ao ejetar"/>
+  <translation tag="Remember this tag?" pt="Lembrar esta etiqueta?"/>
   <translation tag="Reminder Intervals" pt="Intervalos de lembrete"/>
   <translation tag="Reminder intervals" pt="Intervalos de lembrete"/>
   <translation tag="Remove" pt="Remover"/>
@@ -5209,6 +5217,7 @@
   <translation tag="Spaghetti Detection" pt="Detecção de espaguete"/>
   <translation tag="Spaghetti detected" pt="Espaguete detectado"/>
   <translation tag="Spaghetti detected (%d%%)" pt="Espaguete detectado (%d%%)"/>
+  <translation tag="Spaghetti sensitivity" pt="Sensibilidade de espaguete"/>
   <translation tag="Speaker" pt="Alto-falante"/>
   <translation tag="Speed" pt="Velocidade"/>
   <translation tag="Speed &amp; Flow in mm/s" pt="Velocidade e fluxo em mm/s"/>
@@ -5873,6 +5882,8 @@
   <translation tag="The printer could not work out where to resume." pt="A impressora não conseguiu determinar onde retomar."/>
   <translation tag="The printer did not change its bed check" pt="A impressora não alterou a verificação da mesa"/>
   <translation tag="The printer did not change its bed check: {}" pt="A impressora não alterou a verificação da mesa: {}"/>
+  <translation tag="The printer did not change its detection level" pt="A impressora não alterou o nível de detecção"/>
+  <translation tag="The printer did not change its detection level: {}" pt="A impressora não alterou o nível de detecção: {}"/>
   <translation tag="The printer did not confirm the calibration." pt="A impressora não confirmou a calibração."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pt="A impressora não confirmou a alteração, por isso pode estar guardada ou não. Verifique a definição antes de guardar novamente."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pt="A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo."/>
@@ -6006,7 +6017,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." pt="O registro do carretel foi salvo, mas a lane não: {}."/>
   <translation tag="The step didn&apos;t finish" pt="A etapa não terminou"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." pt="A máscara de sub-rede não é válida. Use um formato como 255.255.255.0 ou 24."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." pt="A etiqueta em {} pertence ao carretel #{} do Spoolman. Movê-la para o carretel #{}? Caso contrário, a impressora volta ao carretel antigo na próxima vez que ler a etiqueta."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." pt="O leitor de etiquetas define o Pressure Advance nesta impressora, portanto um valor salvo no carretel não seria usado."/>
+  <translation tag="The tag was not remembered: the spool changed" pt="A etiqueta não foi lembrada: o carretel mudou"/>
   <translation tag="The temperature was changed elsewhere." pt="A temperatura foi alterada em outro lugar."/>
   <translation tag="The tensioners pull each belt to its target" pt="Os tensores puxam cada correia até a tensão alvo"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." pt="A torre de teste ainda não está na configuração da impressora."/>

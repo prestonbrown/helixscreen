@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/check_toolhead_census.py: a control that moves the machine never ships without its lock.
 
 load helpers

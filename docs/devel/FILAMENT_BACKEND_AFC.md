@@ -501,8 +501,8 @@ AFC narrates its operations over `notify_gcode_response`, and the toolchange ste
 entirely by matching those strings — there is no structured field for "which phase am I in". This
 is the undocumented string contract of #1153; the shapes below were captured verbatim from a live
 12-toolchange print on the BoxTurtle rig via `server/gcode_store`
-(`N` = a digit run; the verbatim strings live in `tests/unit/test_afc_console_corpus.cpp`). Tests drive the exact
-strings: `tests/unit/test_afc_console_corpus.cpp`.
+(`N` = a digit run; the verbatim strings live in `tests/unit/test_afc_fixture_contract.cpp`). Tests drive the exact
+strings: `tests/unit/test_afc_fixture_contract.cpp`.
 
 **AFC emits narration on two different channels, and they need different matchers.**
 
@@ -775,7 +775,7 @@ console, is anchored.
 **On an AFC version bump:**
 
 1. Grep the new AFC tree for each literal in the table above. Anything that has moved needs the
-   needle updated *and* the verbatim new string added to `tests/unit/test_afc_console_corpus.cpp`.
+   needle updated *and* the verbatim new string added to `tests/unit/test_afc_fixture_contract.cpp`.
 2. Re-check Channel 3's five error sites in extras/AFC.py and extras/AFC_BoxTurtle.py; those
    are matched on message text, not on the position art, so a reworded *sentence* is what breaks
    them, not a redrawn bar.

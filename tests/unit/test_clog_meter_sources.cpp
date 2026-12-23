@@ -38,20 +38,6 @@ int mode(AmsState& ams) {
     return lv_subject_get_int(ams.get_clog_meter_mode_subject());
 }
 
-AmsSystemInfo fps_info(float pressure) {
-    AmsSystemInfo info;
-    AmsUnit unit;
-    unit.slot_count = 4;
-    BufferHealth fps;
-    fps.fps_value = fps.smoothed_fps = pressure;
-    fps.fps_set_point = 0.5f;
-    fps.fps_reported = true;
-    unit.buffer_health = fps;
-    info.units.push_back(unit);
-    info.sync_feedback_bias = info.pressure_sensor_bias();
-    return info;
-}
-
 /// The meter subjects are the singleton's, read by later tests.
 struct ResetMeter {
     AmsState& ams;
@@ -60,96 +46,7 @@ struct ResetMeter {
     }
 };
 
-/// The reading a meter configured with @p source shows, published onto the
-/// clog_meter_* subjects for mode() to read.
-void publish_for_source(AmsState& ams, int source) {
-    ams.publish_clog_meter(ams.clog_meter_subjects(), source, 0);
-}
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer reading alone is not clog detection",
-                 "[ams][clog][sources]") {
-    get_printer_state().init_subjects(false);
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ResetMeter reset{ams};
-
-    SECTION("Happy Hare sync feedback") {
-        AmsSystemInfo info;
-        info.sync_feedback_bias = -0.45f;
-        AmsStateTestAccess::sync_clog_meter(ams, info);
-        CHECK(mode(ams) == 0);
-    }
-
-    SECTION("a filament pressure sensor") {
-        AmsStateTestAccess::sync_clog_meter(ams, fps_info(0.32f));
-        CHECK(mode(ams) == 0);
-    }
-
-    SECTION("beside a detector, the meter shows the detector") {
-        AmsSystemInfo info = fps_info(0.9f);
-        info.encoder_info.enabled = true;
-        AmsStateTestAccess::sync_clog_meter(ams, info);
-        CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Encoder));
-        CHECK(std::string(lv_subject_get_string(ams.get_clog_meter_mode_text_subject())) != "FPS");
-    }
-
-    SECTION("a forced detector this printer lacks leaves the meter empty") {
-        AmsStateTestAccess::sync_clog_meter(ams, fps_info(0.32f));
-        publish_for_source(ams, 2); // Flowguard
-        CHECK(mode(ams) == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "clog meter: FlowGuard keeps each end's worst reading apart",
-                 "[ams][clog][sources][flowguard]") {
-    get_printer_state().init_subjects(false);
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ResetMeter reset{ams};
-
-    AmsSystemInfo info;
-    info.flowguard_info.enabled = true;
-    info.flowguard_info.level = 0.1f;
-    info.flowguard_info.max_clog = 0.25f;
-    info.flowguard_info.max_tangle = -0.75f;
-    AmsStateTestAccess::sync_clog_meter(ams, info);
-
-    const auto subjects = ams.clog_meter_subjects();
-    CHECK(lv_subject_get_int(subjects.peak_pct) == 25);
-    CHECK(lv_subject_get_int(subjects.peak_lo_pct) == 75);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer fault counter is named by its system",
-                 "[ams][clog][sources]") {
-    get_printer_state().init_subjects(false);
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ResetMeter reset{ams};
-
-    AmsSystemInfo info;
-    AmsUnit unit;
-    BufferHealth health;
-    health.fault_detection_enabled = true;
-    unit.buffer_health = health;
-    info.units.push_back(unit);
-
-    struct Row {
-        AmsType type;
-        const char* name;
-    };
-    // A system with no name of its own gets the generic one.
-    const Row rows[] = {{AmsType::AFC, "AFC buffer"}, {AmsType::CFS, "Buffer"}};
-    for (const auto& row : rows) {
-        CAPTURE(row.name);
-        info.type = row.type;
-        AmsStateTestAccess::sync_clog_meter(ams, info);
-        CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Buffer));
-        CHECK(std::string(lv_subject_get_string(ams.get_clog_meter_mode_text_subject())) ==
-              row.name);
-    }
-}
 
 // A Klipper filament_motion_sensor as the last-priority source (#1823)
 
@@ -289,48 +186,6 @@ TEST_CASE_METHOD(MotionSensorFixture,
     CHECK(warning() == 0);
     CHECK(status() == static_cast<int>(ClogMeterStatus::Off));
     CHECK(center() == "Disarmed");
-}
-
-TEST_CASE_METHOD(MotionSensorFixture, "clog meter: the motion sensor only stands in last",
-                 "[ams][clog][sources][motion][1823]") {
-    discover({kEncoder});
-    feed(motion_frame(kEncoder, false, true));
-    REQUIRE(mode(ams) == static_cast<int>(ClogMeterMode::Motion));
-
-    struct Row {
-        const char* name;
-        bool encoder, flowguard, buffer;
-        int legacy;
-        bool force_flowguard; // a configured source this printer may lack
-        ClogMeterMode shown;
-    };
-    const Row rows[] = {
-        {"Happy Hare encoder", true, false, false, 0, false, ClogMeterMode::Encoder},
-        {"FlowGuard", false, true, false, 0, false, ClogMeterMode::Flowguard},
-        {"AFC buffer", false, false, true, 0, false, ClogMeterMode::Buffer},
-        {"legacy clog detection", false, false, false, 1, false, ClogMeterMode::Encoder},
-        {"forced and absent falls back", false, false, false, 0, true, ClogMeterMode::Motion},
-        {"forced beside a detector does not", true, false, false, 0, true, ClogMeterMode::None},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.name);
-        AmsSystemInfo info;
-        info.encoder_info.enabled = row.encoder;
-        info.flowguard_info.enabled = row.flowguard;
-        info.clog_detection = row.legacy;
-        if (row.buffer) {
-            AmsUnit unit;
-            BufferHealth health;
-            health.fault_detection_enabled = true;
-            unit.buffer_health = health;
-            info.units.push_back(unit);
-        }
-        AmsStateTestAccess::sync_clog_meter(ams, info);
-        if (row.force_flowguard) {
-            publish_for_source(ams, 2);
-        }
-        CHECK(mode(ams) == static_cast<int>(row.shown));
-    }
 }
 
 TEST_CASE_METHOD(MotionSensorFixture, "clog meter: which motion sensors make the tile available",

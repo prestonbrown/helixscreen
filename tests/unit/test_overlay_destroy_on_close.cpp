@@ -462,13 +462,6 @@ TEST_CASE_METHOD(DestroyOnCloseFixture, "Label Printer keeps an address typed be
     settings.set_printer_type(type);
 }
 
-TEST_CASE_METHOD(DestroyOnCloseFixture, "Motion Settings rebuilds its tree on reopen",
-                 "[overlay_destroy_on_close][motion_settings]") {
-    expect_rebuilt_on_reopen(
-        [&] { helix::settings::show_motion_settings_overlay(); },
-        [&] { return lv_obj_find_by_name(lv_screen_active(), "jog_speed_xy_slider"); });
-}
-
 TEST_CASE_METHOD(DestroyOnCloseFixture,
                  "PID Calibration results and ticks after close touch no tree",
                  "[overlay_destroy_on_close][pid_cal]") {
@@ -580,32 +573,6 @@ class LedDestroyFixture : public DestroyOnCloseFixture {
     }
 };
 
-/// A capped two-box AMS rig whose first box is mid-dry.
-class AmsEnvDestroyFixture : public DestroyOnCloseFixture {
-  protected:
-    AmsEnvDestroyFixture() {
-        auto& ams = AmsState::instance();
-        ams.deinit_subjects();
-        auto backend = std::make_unique<AmsBackendMock>(6);
-        backend->set_unit_layout({4, 2});
-        backend->set_environment_mode("capped");
-        REQUIRE(backend->start().success());
-        ams.set_backend(std::move(backend));
-        ams.init_subjects(true);
-        ams.sync_from_backend();
-        zones_ = ams.get_backend()->get_environment_zones(-1);
-        REQUIRE(zones_.size() == 2);
-    }
-
-    ~AmsEnvDestroyFixture() override {
-        StaticPanelRegistry::instance().destroy_all();
-        settle();
-        AmsState::instance().set_backend(nullptr);
-    }
-
-    std::vector<helix::printer::EnvironmentZone> zones_;
-};
-
 } // namespace
 
 TEST_CASE_METHOD(LedDestroyFixture, "LED Control takes late events closed and rebuilds its tabs",
@@ -656,56 +623,6 @@ TEST_CASE_METHOD(LedDestroyFixture, "LED Control takes late events closed and re
         CHECK(tab_label_text(row, i) == lv_subject_get_string(name));
         CHECK_FALSE(tab_label_text(row, i).empty());
     }
-    NavigationManager::instance().go_back();
-    settle();
-}
-
-TEST_CASE_METHOD(AmsEnvDestroyFixture,
-                 "AMS Environment takes late updates closed and rebuilds its zone tabs",
-                 "[overlay_destroy_on_close][ams_environment]") {
-    auto& p = get_ams_environment_overlay();
-    p.show_zone(lv_screen_active(), zones_, 0, true);
-    settle();
-    int deletes = 0;
-    lv_obj_add_event_cb(p.get_root(), count_delete, LV_EVENT_DELETE, &deletes);
-    NavigationManager::instance().go_back();
-    settle();
-    CHECK(deletes == 1);
-    REQUIRE(p.get_root() == nullptr);
-    CHECK(lv_xml_get_subject(nullptr, "env_zone_tab_label_0") == nullptr); // the pools go too
-
-    // select_zone() republishes the dryer presets and inputs; refresh() and the
-    // dryer subjects are what the live-update path drives.
-    p.select_zone(1);
-    p.select_zone(0);
-    p.refresh();
-    auto& ams = AmsState::instance();
-    lv_subject_set_int(ams.get_dryer_active_subject(), 0);
-    lv_subject_set_int(ams.get_dryer_current_temp_subject(), 42);
-    settle();
-    CHECK(p.get_root() == nullptr);
-    ams.sync_from_backend();
-
-    // A reopen builds its tab strip against live pools, and re-derives the dryer
-    // state from the backend: box one is still drying.
-    p.show_zone(lv_screen_active(), zones_, 0, true);
-    settle();
-    lv_obj_t* strip = lv_obj_find_by_name(p.get_root(), "zone_tab_strip");
-    REQUIRE(strip != nullptr);
-    REQUIRE(lv_obj_get_child_count(strip) == 2);
-    for (uint32_t i = 0; i < 2; ++i) {
-        lv_subject_t* label =
-            lv_xml_get_subject(nullptr, ("env_zone_tab_label_" + std::to_string(i)).c_str());
-        REQUIRE(label != nullptr);
-        CHECK(tab_label_text(strip, i) == lv_subject_get_string(label));
-        CHECK_FALSE(tab_label_text(strip, i).empty());
-    }
-    lv_subject_t* drying = lv_xml_get_subject(nullptr, "ams_env_overlay_drying_active");
-    REQUIRE(drying != nullptr);
-    CHECK(lv_subject_get_int(drying) == 1);
-    lv_obj_t* temp = lv_obj_find_by_name(p.get_root(), "temp_input");
-    REQUIRE(temp != nullptr);
-    CHECK(std::string(lv_textarea_get_text(temp)) != "");
     NavigationManager::instance().go_back();
     settle();
 }

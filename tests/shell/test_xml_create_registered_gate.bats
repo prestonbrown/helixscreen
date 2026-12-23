@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for the xml-create-registered rule of scripts/check_source_rules.py: every
 # component name src/ passes to lv_xml_create must be registrable, or the call returns NULL.
 
@@ -34,4 +33,3 @@ EOF
     run python3 $GATE --root "$ROOT"
     [ "$status" -eq 1 ]
 }
-

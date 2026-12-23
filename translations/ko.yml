@@ -687,6 +687,7 @@ translations:
   Bed Screws: 베드 나사
   Bed Temp: 베드 온도
   Bed Temperature: 베드 온도
+  Bed check sensitivity: "베드 점검 민감도"
   Bed check turned off: 베드 확인 꺼짐
   Bed clear · Start next: 베드 비어 있음 · 다음 출력 시작
   'Bed cooling, spools still on the bed:': '베드 냉각 중, 스풀이 아직 베드 위에 있음:'
@@ -2651,9 +2652,12 @@ translations:
   Hide Firmware Noise: '펌웨어 불필요 로그 숨기기'
   Hide Temperature Reports: '온도 보고 숨기기'
   Hide the on-screen keyboard while a USB keyboard is attached: 'USB 키보드가 연결된 동안 화상 키보드 숨기기'
+  High: "높음"
   High Flow needs a 0.4 mm nozzle: '고유량(High Flow) 모드에는 0.4 mm 노즐이 필요합니다'
   High Fly: '고공 비행'
   High Water Mark: '최대 사용량 기록'
+  High flags a problem sooner: "높을수록 문제를 더 빨리 감지합니다"
+  High flags objects on the bed sooner: "높을수록 베드 위 물체를 더 빨리 감지합니다"
   High-temp: '고온용'
   Hold anywhere to cancel: '취소하려면 아무 곳이나 길게 누르세요'
   Hold slicer prints that do not fit: '크기가 맞지 않는 슬라이서 출력물 보류'
@@ -3174,6 +3178,7 @@ translations:
   Lines from other apps replace tips: '다른 앱의 라인이 팁을 대체함'
   Link Spools from Tags: '태그로 스풀 연결'
   Link a slot to the Spoolman spool its tag names: '태그에 지정된 이름의 Spoolman 스풀에 슬롯 연결'
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': '{}의 태그를 Spoolman 스풀 #{}에 연결할까요? 그러면 프린터가 태그를 읽을 때 스풀을 인식합니다.'
   Link to a {}: '{}에 연결'
   List the shared screen with this printer's webcams: '이 프린터의 웹캠 목록에 공유 화면 표시'
   Listen to all theme sounds: '모든 테마 사운드 미리 듣기'
@@ -3277,6 +3282,7 @@ translations:
   Loud: '시끄러움'
   Loud and hot at times.: '간헐적으로 시끄럽고 뜨거움'
   Loud at times.: '간헐적으로 시끄러움'
+  Low: "낮음"
   Low Memory: '메모리 부족'
   Lower: '내리기'
   Lower bed: '베드 내리기'
@@ -4642,7 +4648,9 @@ translations:
   Remaining distance: '남은 거리'
   Remaining weight: '남은 무게'
   Remap tools and Endless Spool backups: "툴과 무한 스풀 백업 다시 지정"
+  Remember: '저장'
   Remember slot spool details across an eject: '배출 후에도 슬롯의 스풀 정보 유지'
+  Remember this tag?: '이 태그를 저장할까요?'
   Reminder Intervals: '알림 주기'
   Reminder intervals: '알림 주기'
   Remove: '제거'
@@ -5348,6 +5356,7 @@ translations:
   Spaghetti Detection: '스파게티 현상 감지'
   Spaghetti detected: '스파게티 현상 감지됨'
   Spaghetti detected (%d%%): '스파게티 현상 감지됨 (%d%%)'
+  Spaghetti sensitivity: "스파게티 감지 민감도"
   Speaker: '스피커'
   Speed: '속도'
   Speed & Flow in mm/s: '속도 및 유량 (mm/s 단위)'
@@ -6049,6 +6058,8 @@ translations:
   The printer could not work out where to resume.: '프린터가 재개할 위치를 계산하지 못했습니다.'
   The printer did not change its bed check: '프린터의 베드 점검 설정이 변경되지 않았습니다'
   'The printer did not change its bed check: {}': '프린터의 베드 점검 설정이 변경되지 않았습니다: {}'
+  The printer did not change its detection level: "프린터의 감지 수준이 변경되지 않았습니다"
+  'The printer did not change its detection level: {}': "프린터의 감지 수준이 변경되지 않았습니다: {}"
   The printer did not confirm the calibration.: '프린터에서 보정 완료가 확인되지 않았습니다.'
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "프린터가 변경을 확인하지 않아 저장되었을 수도 있습니다. 다시 저장하기 전에 설정을 확인하세요."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '프린터에서 출력 시작이 확인되지 않았습니다 ({}). 아직 시작 중일 수 있으니 다시 실행하기 전에 프린터 상태를 확인하세요.'
@@ -6174,7 +6185,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": '스풀 기록은 저장되었지만 레인은 저장되지 않았습니다: {}.'
   The step didn't finish: '단계가 완료되지 않았습니다'
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '서브넷 마스크가 올바르지 않습니다. 255.255.255.0 또는 24 형식으로 입력하세요.'
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : '{}의 태그는 Spoolman 스풀 #{}의 것입니다. 스풀 #{}(으)로 옮길까요? 옮기지 않으면 다음에 태그를 읽을 때 이전 스풀로 돌아갑니다.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: '이 프린터에서는 태그 리더가 프레셔 어드밴스를 설정하므로 스풀에 저장한 값은 사용되지 않습니다.'
+  'The tag was not remembered: the spool changed': '태그를 저장하지 못했습니다: 스풀이 변경되었습니다'
   The temperature was changed elsewhere.: '다른 곳에서 온도가 변경되었습니다.'
   The tensioners pull each belt to its target: '텐셔너가 각 벨트를 목표 장력까지 당깁니다'
   The test tower is not in the printer's config yet.: '테스트 타워가 아직 프린터 구성에 설정되어 있지 않습니다.'

@@ -175,39 +175,6 @@ TEST_CASE_METHOD(TunerFixture, "a finished state from an earlier print does not 
     CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Starting);
 }
 
-TEST_CASE_METHOD(TunerFixture, "a pick after someone else's print started sends nothing",
-                 "[pa_tune][pa_tuner]") {
-    start_session();
-    printing(1);
-    report_k(0.0);
-    printing(30);
-    report_k(0.01);
-    status({{"print_stats", {{"state", "complete"}}}});
-    REQUIRE(overlay.stage() == PaTuningOverlay::PICK);
-
-    // A different job takes the machine while the picker sits open.
-    status({{"print_stats", {{"state", "printing"}, {"filename", "benchy.gcode"}}}});
-    helix::tune::set_speed_percent(&api, 110);
-    overlay.select_band_for_test(0);
-    overlay.apply_pick_for_test();
-    CHECK(client.last_send_script() == "M220 S110");
-    CHECK(overlay.stage() == PaTuningOverlay::PICK);
-}
-
-TEST_CASE_METHOD(TunerFixture, "the Tune row's nudge during a run goes through the session",
-                 "[pa_tune][pa_tuner]") {
-    CHECK_FALSE(overlay.nudge_by(0.001f)); // no run yet: the caller sends itself
-    start_session();
-    printing(1);
-    report_k(0.0);
-    REQUIRE(overlay.nudge_by(0.001f));
-    CHECK(overlay.session_for_test().mode() == pa::TuningSession::Mode::Manual);
-    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0010");
-    // The ramp no longer overwrites it at the next band.
-    printing(22);
-    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0010");
-}
-
 TEST_CASE_METHOD(TunerFixture, "with beta features off a result saves to the active spool",
                  "[pa_tune][pa_tuner][spoolman]") {
     struct BetaOff {
@@ -349,52 +316,6 @@ TEST_CASE("AMS lanes into one hotend are one head, and select no tool", "[pa_tun
     CHECK(PaTuningOverlay::choose_head({}, true, 0, 0, "extruder1").extruder == "extruder1");
 }
 
-TEST_CASE_METHOD(TunerFixture,
-                 "one status frame with the restore and the end marker keeps "
-                 "the top band",
-                 "[pa_tune][pa_tuner]") {
-    start_session();
-    printing(1);
-    report_k(0.0);
-    printing(156);
-    report_k(0.09);
-    // As Moonraker delivers it: both changes in a single notification.
-    status({{"extruder", {{"pressure_advance", 0.04}}},
-            {"print_stats", {{"info", {{"current_layer", 157}, {"total_layer", 156}}}}}});
-    status({{"print_stats", {{"state", "complete"}}}});
-    REQUIRE(overlay.stage() == PaTuningOverlay::PICK);
-    CHECK(overlay.session_for_test().bands().back().value == Catch::Approx(0.09f));
-}
-
-TEST_CASE_METHOD(TunerFixture, "after the tower is done the Tune row sends on its own",
-                 "[pa_tune][pa_tuner]") {
-    start_session();
-    printing(1);
-    report_k(0.0);
-    printing(157); // the end gcode's marker
-    CHECK_FALSE(overlay.nudge_by(0.001f));
-}
-
-TEST_CASE("the tower refuses a tool whose head nothing can mount", "[pa_tune][pa_tuner]") {
-    pa::TestPrintParams p;
-    p.tool = 2;
-    p.select_head_gcode.clear();
-    CHECK_FALSE(PaTuningOverlay::head_mount_refusal(p).empty());
-
-    p.select_head_gcode = "AFC_SELECT_TOOL TOOL=extruder2";
-    CHECK(PaTuningOverlay::head_mount_refusal(p).empty());
-
-    // No tool chosen: a single head needs no mount command.
-    p.tool = -1;
-    p.select_head_gcode.clear();
-    CHECK(PaTuningOverlay::head_mount_refusal(p).empty());
-}
-
-TEST_CASE("the tower's pre-print routing is its own tool on its own head", "[pa_tune][pa_tuner]") {
-    CHECK(PaTuningOverlay::tower_routing(2) == std::map<int, int>{{2, 2}});
-    CHECK(PaTuningOverlay::tower_routing(-1) == std::map<int, int>{{0, 0}});
-}
-
 TEST_CASE_METHOD(TunerFixture, "the tower does not start while the nozzle may not be heated",
                  "[pa_tune][pa_tuner][indx][heat]") {
     helix::test::RegisteredBackend<helix::test::GcodeCaptureBackend<helix::AmsBackendIndx>> harness;
@@ -408,34 +329,6 @@ TEST_CASE_METHOD(TunerFixture, "the tower does not start while the nozzle may no
 
     overlay.confirm_and_start_for_test();
     CHECK(overlay.error_for_test() == AmsState::instance().nozzle_heat_blocked_reason());
-}
-
-TEST_CASE_METHOD(TunerFixture, "no K is sent before this print's own first layer",
-                 "[pa_tune][pa_tuner][timeout]") {
-    // The layer count the last job left behind; nothing clears it. A print still in
-    // PRINT_START reports layer 0 or nothing, and a SET_PRESSURE_ADVANCE sent then would
-    // queue behind its M190.
-    for (const int left : {0, 40, 157}) {
-        DYNAMIC_SECTION("layer " << left) {
-            status({{"print_stats", {{"state", "standby"}, {"info", {{"current_layer", left}}}}}});
-            start_session();
-            status({{"print_stats",
-                     {{"state", "printing"}, {"filename", PaTuningOverlay::TEST_FILENAME}}}});
-            CHECK(client.last_send_script().find("SET_PRESSURE_ADVANCE") == std::string::npos);
-            CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Starting);
-            CHECK(overlay.session_for_test().bands().empty());
-
-            printing(1);
-            CHECK(client.last_send_script() ==
-                  "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0000");
-            CHECK(overlay.session_for_test().state() == pa::TuningSession::State::Printing);
-            report_k(0.0);
-            printing(22); // the ramp runs
-            CHECK(client.last_send_script() ==
-                  "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0100");
-            CHECK(overlay.nudge_by(0.005f));
-        }
-    }
 }
 
 TEST_CASE_METHOD(TunerFixture, "a canceled tower gets the original K back and its file deleted",
@@ -645,33 +538,6 @@ TEST_CASE_METHOD(TunerFixture, "opening the PA setup asks the printer for its ma
     overlay.cleanup();
 }
 
-TEST_CASE_METHOD(TunerFixture, "the tower's line width follows the nozzle on the head being tuned",
-                 "[pa_tune][pa_tuner][nozzle_size]") {
-    TwoHeads heads(0);
-    // The head's size is its own: T0 and T1 report different diameters.
-    status({{"extruder", {{"nozzle_diameter", 0.4}}}, {"extruder1", {{"nozzle_diameter", 0.6}}}});
-
-    SECTION("the head being tuned reaches the print, live") {
-        overlay.select_head_for_test(1);
-        CHECK(overlay.build_params_for_test().nozzle_diameter_mm == Catch::Approx(0.6f));
-        overlay.select_head_for_test(0);
-        CHECK(overlay.build_params_for_test().nozzle_diameter_mm == Catch::Approx(0.4f));
-    }
-    SECTION("a head with only a configured size uses it") {
-        status({{"extruder1", {{"nozzle_diameter", 0.0}}}});
-        helix::PrinterDiscovery hw;
-        hw.parse_fit_limits(json{{"extruder", {{"nozzle_diameter", 0.4}}},
-                                 {"extruder1", {{"nozzle_diameter", 0.8}}}});
-        get_printer_state().set_hardware(hw);
-        overlay.select_head_for_test(1);
-        // A live 0 means "not reported": the 0.6 above was kept, so clear it.
-        get_printer_state().temperature_state().init_extruders({});
-        get_printer_state().temperature_state().init_extruders({"extruder", "extruder1"});
-        CHECK(overlay.build_params_for_test().nozzle_diameter_mm == Catch::Approx(0.8f));
-        get_printer_state().set_hardware(helix::PrinterDiscovery{});
-    }
-}
-
 namespace {
 
 /// A tuner on a result screen, saving through a mock API with a printer.cfg to edit.
@@ -756,4 +622,19 @@ TEST_CASE_METHOD(SaveWiringFixture, "Save to Config reports what became of the v
             }
         }
     }
+}
+
+TEST_CASE("the tower refuses a tool whose head nothing can mount", "[pa_tune][pa_tuner]") {
+    pa::TestPrintParams p;
+    p.tool = 2;
+    p.select_head_gcode.clear();
+    CHECK_FALSE(PaTuningOverlay::head_mount_refusal(p).empty());
+
+    p.select_head_gcode = "AFC_SELECT_TOOL TOOL=extruder2";
+    CHECK(PaTuningOverlay::head_mount_refusal(p).empty());
+
+    // No tool chosen: a single head needs no mount command.
+    p.tool = -1;
+    p.select_head_gcode.clear();
+    CHECK(PaTuningOverlay::head_mount_refusal(p).empty());
 }

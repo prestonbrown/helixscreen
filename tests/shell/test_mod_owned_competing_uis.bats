@@ -2,18 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The mod-owned competing-UI short-circuit (lib/installer/competing_uis.sh).
-#
-# On a host the mod profile recognized (HOST_OWNS_COMPETING_UIS=1: the probe
-# found the mod's git tree), the mod owns its UI lifecycle. Stopping, killing,
-# and de-execing its init scripts is the mod's business, not the standalone
-# installer's - the generic sweep's chmod a-x on /opt/config/mod/.root/S*
-# scripts is exactly the footprint the mod did not ask for. Our display
-# takeover lives in configure_forgex_display instead. stop_competing_uis must
-# return before ANY of the sweep runs.
-#
-# The unprobed ZMOD host keeps its own early return: ZMOD manages
-# S80guppyscreen and friends (#314), and the probe does not recognize a ZMOD
-# tree, so the flavor arm is still what protects it.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -25,11 +13,6 @@ setup() {
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     mkdir -p "$INSTALL_DIR/config"
 
-    # Redirect the production loop's absolute /etc/init.d paths at a mock
-    # root (same substitution approach as test_sovol_competing_uis.bats) so
-    # the plain-host control test below can run the real generic loop safely.
-    # /opt/PROGRAM/ is the stock FlashForge UI's home, redirected for the
-    # flavor-decoupled stock-UI kill tests below.
     export MOCK_ROOT="$BATS_TEST_TMPDIR/host"
     mkdir -p "$MOCK_ROOT/etc/init.d"
 
@@ -105,18 +88,6 @@ _logging_kill() {
     [[ "$output" != *"SWEEP-RAN"* ]]
 }
 
-# Stock-UI guards are keyed on the stock UI's own files, not the mod flavor.
-#
-# The forge_x flavor carries these two implicitly; with
-# the honest `stock` flavor a mod-less AD5M must STILL kill and disable the
-# stock FlashForge UI when its files are present - that UI fights us for the
-# framebuffer whatever firmware is on the box.
-
-# Source configure_platform (main.sh) with forgex.sh's stock-UI file paths
-# redirected at MOCK_ROOT. main.sh's source-time traps (ERR/EXIT) are stripped
-# from the copy: an ERR trap left armed inside a bats test fires on the first
-# failing assertion into an undefined error_handler and swallows bats' result
-# line for that test.
 _load_configure_platform() {
     local forgex_patched="$BATS_TEST_TMPDIR/forgex.sh"
     sed -e "s|auto_run=\"/opt/auto_run.sh\"|auto_run=\"$MOCK_ROOT/opt/auto_run.sh\"|g" \

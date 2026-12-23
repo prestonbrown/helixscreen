@@ -9,7 +9,6 @@
 #include "moonraker_error.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
-#include "standalone_dryer_providers.h"
 
 #include <map>
 #include <memory>
@@ -160,62 +159,6 @@ TEST_CASE("a damaged or foreign dryer record reads as unassigned places", "[drye
     CHECK_FALSE(any_assigned(positions_from_json(json("nonsense"), 2)));
 }
 
-TEST_CASE("a place linked to a lane shows what the lane holds now", "[dryer_spools][link]") {
-    std::map<int, SlotInfo> lanes = {{1, spool(0x2060E0, "PLA")}};
-    const LaneReader read = [&lanes](int lane) -> std::optional<SlotInfo> {
-        const auto it = lanes.find(lane);
-        return it == lanes.end() ? std::nullopt : std::optional<SlotInfo>(it->second);
-    };
-    const SpoolPositions places = {linked(1), {}};
-
-    auto shown = position_spool(places[0], read);
-    REQUIRE(shown.has_value());
-    CHECK(shown->color_rgb == 0x2060E0u);
-
-    // The user swaps the lane's spool: the place follows without being told.
-    lanes[1] = spool(0x30A040, "PETG");
-    shown = position_spool(places[0], read);
-    REQUIRE(shown.has_value());
-    CHECK(shown->color_rgb == 0x30A040u);
-    CHECK(shown->material == "PETG");
-    std::vector<helix::ui::UnitArtLane> drawn = helix::ui::dryer_drawn_lanes(places, 2, read);
-    REQUIRE(drawn.size() == 2);
-    CHECK(drawn[0].filled);
-    CHECK(drawn[0].color == 0x30A040u);
-
-    // A lane the filament system no longer has shows nothing.
-    lanes.clear();
-    CHECK_FALSE(position_spool(places[0], read).has_value());
-    drawn = helix::ui::dryer_drawn_lanes(places, 2, read);
-    REQUIRE(drawn.size() == 2);
-    CHECK_FALSE(drawn[0].filled);
-}
-
-TEST_CASE("unassigned places keep stand-ins only until any place is assigned",
-          "[dryer_spools][bare_reel]") {
-    const LaneReader no_lanes = [](int) { return std::optional<SlotInfo>(); };
-    SpoolPositions places(4);
-    CHECK(helix::ui::dryer_drawn_lanes(places, 4, no_lanes).empty());
-
-    places[2] = own(spool(0xE0C020, "ABS"));
-    const auto drawn = helix::ui::dryer_drawn_lanes(places, 4, no_lanes);
-    REQUIRE(drawn.size() == 4);
-    CHECK_FALSE(drawn[0].filled);
-    CHECK_FALSE(drawn[1].filled);
-    CHECK(drawn[2].filled);
-    CHECK(drawn[2].color == 0xE0C020u);
-    CHECK_FALSE(drawn[3].filled);
-}
-
-TEST_CASE("a dryer's places split evenly across its zones", "[dryer_spools]") {
-    CHECK(zone_places(0, 2, 4).first == 0);
-    CHECK(zone_places(0, 2, 4).count == 2);
-    CHECK(zone_places(1, 2, 4).first == 2);
-    CHECK(zone_places(1, 2, 4).count == 2);
-    CHECK(zone_places(2, 2, 4).count == 0);
-    CHECK(zone_places(0, 3, 4).count == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "Undo of a spool chosen for a lane-linked place links it again",
                  "[dryer_spools][link]") {
     helix::ui::DryerSpoolPlaces places;
@@ -230,25 +173,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Undo of a spool chosen for a lane-linked plac
     target.undo();
     CHECK(places.positions()[0].kind == Kind::Lane);
     CHECK(places.positions()[0].lane == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "A registry spool with no material still fills the place it is put in",
-                 "[dryer_spools][local_spools]") {
-    helix::ui::DryerSpoolPlaces places;
-    places.open("ff_vds", 4, nullptr);
-
-    helix::ui::AmsEditOverlay::SpoolTarget target = places.editor_target(0, "Chamber A · Left");
-    SlotInfo registry;
-    helix::set_spool_link(registry, helix::LinkedSpool::local(5));
-    REQUIRE(registry.material.empty());
-    CHECK(target.commit(registry));
-    REQUIRE(places.positions()[0].kind == Kind::Spool);
-    CHECK(places.positions()[0].spool.local_spool_id == 5);
-
-    // A pick naming no spool and no material empties the place.
-    target.commit(SlotInfo{});
-    CHECK(places.positions()[0].kind != Kind::Spool);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a spool for a place that is gone is not reported as put there",

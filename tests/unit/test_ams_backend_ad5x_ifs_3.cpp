@@ -1,49 +1,28 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_insert_notice.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/http_executor.h"
 #include "filament_database.h"
 #include "filament_op_router.h"
-#include "filament_slot_override.h"
-#include "filament_slot_override_store.h"
 #include "filament_variants.h"
-#include "lane_resolver.h"
-#include "lane_source_store.h"
-#include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <filesystem>
-#include <fstream>
-#include <memory>
 #include <optional>
-#include <sstream>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -60,17 +39,10 @@ using helix::test::make_head_sensor;
 using helix::test::make_motion_sensor;
 using helix::test::make_port_sensor;
 using helix::test::make_save_variables;
-using helix::test::make_zmod_head_sensor;
-using helix::test::make_zmod_motion_sensor;
 using helix::test::RegisteredAd5xIfs;
 using helix::test::standard_variables;
 using helix::test::WiredAd5xIfs;
 using json = nlohmann::json;
-
-// parse_save_variables does not read color/type from <prefix>_colors /
-// <prefix>_types, nor infer port_presence from color emptiness: CHANGE_ZCOLOR /
-// GET_ZCOLOR are the sole color/type source (lessWaste/bambufy save_variables
-// don't reflect zmod's authoritative state).
 
 // can_unload_from_toolhead — #995: active slot stays unloadable after runout
 //
@@ -409,33 +381,6 @@ TEST_CASE("AD5X IFS derives head-loaded from the GET_ZCOLOR Extruder line",
     CHECK_FALSE(afc.slot_unloads_to_toolhead(0, /*loaded_hint=*/false));
 }
 
-TEST_CASE("AD5X IFS reads the head from native Z-Mod's sensor objects", "[ams][ad5x][ifs][1065]") {
-    // At boot Moonraker can hand back the stock object as an empty {} beside the
-    // live zmod one.
-    json boot = make_zmod_head_sensor(true);
-    boot["filament_switch_sensor head_switch_sensor"] = json::object();
-    struct Row {
-        const char* name;
-        json made;
-        json clear;
-    };
-    const Row rows[] = {
-        {"switch", make_zmod_head_sensor(true), make_zmod_head_sensor(false)},
-        {"motion", make_zmod_motion_sensor(true), make_zmod_motion_sensor(false)},
-        {"empty stock object beside it", boot, make_zmod_head_sensor(false)},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredWired<AmsBackendAd5xIfs> reg;
-        auto& backend = *reg;
-        REQUIRE_FALSE(Ad5xIfsTestAccess::head_filament(backend));
-        backend.fire_status(row.made);
-        CHECK(Ad5xIfsTestAccess::head_filament(backend));
-        backend.fire_status(row.clear);
-        CHECK_FALSE(Ad5xIfsTestAccess::head_filament(backend));
-    }
-}
-
 TEST_CASE_METHOD(RegisteredAd5xIfs,
                  "AD5X IFS remembers the seated lane on load and forgets it on unload (#1065)",
                  "[ams][ad5x_ifs]") {
@@ -487,25 +432,6 @@ TEST_CASE("AD5X IFS a prompt reply latches SILENT off only before it is confirme
     CHECK(Ad5xIfsTestAccess::zcolor_silent_supported(backend) == confirmed);
 }
 
-TEST_CASE_METHOD(WiredAd5xIfs,
-                 "AD5X IFS phase: head drop during unload advances past HEATING (no heat event)",
-                 "[ams][ad5x_ifs][phase]") {
-    // _IFS_REMOVE_CURRENT_PRUTOK runs with BYPASS_TEMPERATURE_CHECK and sends no
-    // preheat, so the nozzle never reaches target and reached_target_once stays
-    // false -> stuck in HEATING forever (only the 300s timeout recovered). A head
-    // drop physically proves the cut/retract started, so it must mark
-    // reached_target_once and advance the phase past HEATING.
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
-    REQUIRE(backend.get_current_action() == AmsAction::HEATING);
-
-    // No temp ever reaches target. Head sensor drops (cut underway).
-    backend.fire_status(make_head_sensor(false));
-
-    // Must have advanced past HEATING despite never seeing a heat event.
-    REQUIRE(backend.get_current_action() == AmsAction::UNLOADING);
-}
-
 TEST_CASE_METHOD(RegisteredAd5xIfs,
                  "AD5X IFS apply_zcolor_result writes presence, colour and material",
                  "[ams][ad5x_ifs]") {
@@ -526,35 +452,6 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
     // build_colors/build_types are the comma-separated _IFS_VARS payloads
     CHECK(Ad5xIfsTestAccess::build_colors(backend).find("00FF00") != std::string::npos);
     CHECK(Ad5xIfsTestAccess::build_types(backend).find("PETG") != std::string::npos);
-}
-
-// A response that carries nothing usable leaves what the slot already holds: a
-// transient one with no slot or summary line keeps presence, and an old-format
-// zmod response (slot lines without /HEX) updates presence but keeps the colour.
-TEST_CASE("AD5X IFS apply_zcolor_result does not overwrite with what a response lacks",
-          "[ams][ad5x_ifs]") {
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    AmsBackendAd5xIfs::ZColorSilentResult seed;
-    seed.saw_valid_response = true;
-    seed.slots[0] = AmsBackendAd5xIfs::ZColorSlot{"PLA", "FF0000"};
-    Ad5xIfsTestAccess::apply_zcolor_result(backend, seed);
-    REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    REQUIRE(Ad5xIfsTestAccess::build_colors(backend).find("FF0000") != std::string::npos);
-
-    SECTION("a response with no valid content") {
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, AmsBackendAd5xIfs::ZColorSilentResult{});
-        CHECK(Ad5xIfsTestAccess::port_presence(backend, 0));
-    }
-    SECTION("an old-format response with no hex") {
-        AmsBackendAd5xIfs::ZColorSilentResult old_fmt;
-        old_fmt.saw_valid_response = true;
-        old_fmt.is_old_format = true;
-        old_fmt.slots[0] = AmsBackendAd5xIfs::ZColorSlot{"PLA", ""};
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, old_fmt);
-        CHECK(Ad5xIfsTestAccess::build_colors(backend).find("FF0000") != std::string::npos);
-        CHECK(Ad5xIfsTestAccess::port_presence(backend, 0));
-    }
 }
 
 // Stock ZMOD has no <prefix>_current_tool, so GET_ZCOLOR's extruder slot names

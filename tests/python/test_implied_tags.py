@@ -7,7 +7,7 @@ The engine rule is modelled here from an ElementTree parse, independently of the
 extractor's regex scan, and the two must agree on every element in ui_xml.
 helix::ui::is_translation_key() is the engine's key callback; it and
 should_skip_text() must agree on tests/fixtures/translation_key_cases.json,
-which tests/unit/test_translation_key_filter.cpp checks from the C++ side.
+which tests/unit/test_translation_loader.cpp checks from the C++ side.
 """
 
 import json
