@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <cstdint>
+#include <iterator>
 #include <limits>
 #include <system_error>
 
@@ -47,33 +49,45 @@ inline DecimalParseResult parse_decimal(const char* first, const char* last, flo
         ++p;
     }
 
-    const char* int_start = p;
-    double whole = 0.0;
-    while (p != last && *p >= '0' && *p <= '9') {
-        whole = whole * 10.0 + static_cast<double>(*p - '0');
-        ++p;
-    }
-    const bool have_int_digits = (p != int_start);
-
-    double frac = 0.0;
-    bool have_frac_digits = false;
-    if (p != last && *p == '.') {
-        ++p;
-        const char* frac_start = p;
-        double scale = 1.0;
-        while (p != last && *p >= '0' && *p <= '9') {
-            scale *= 10.0;
-            frac += static_cast<double>(*p - '0') / scale;
-            ++p;
+    // Digits gather in an integer and are scaled once, by a division. Double multiplies on
+    // one core of a K1C make those on the other, where Klipper times its steps, return
+    // wrong results (prestonbrown/helixscreen#2366), and a preview reads several numbers a
+    // line. The integer becomes a double without a multiply only under the MIPS build's
+    // -mfp64 (mk/cross.mk).
+    constexpr double kPow10[] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
+                                 1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
+                                 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22}; // all exact
+    constexpr uint64_t kMantissaFull = 100000000000000000; // far past a float's precision
+    uint64_t mantissa = 0;
+    int int_digits_dropped = 0;
+    int frac_digits = 0;
+    bool have_digits = false;
+    for (; p != last && *p >= '0' && *p <= '9'; ++p) {
+        have_digits = true;
+        if (mantissa < kMantissaFull) {
+            mantissa = mantissa * 10 + static_cast<uint64_t>(*p - '0');
+        } else {
+            ++int_digits_dropped;
         }
-        have_frac_digits = (p != frac_start);
     }
-
-    if (!have_int_digits && !have_frac_digits) {
+    if (p != last && *p == '.') {
+        for (++p; p != last && *p >= '0' && *p <= '9'; ++p) {
+            have_digits = true;
+            if (mantissa < kMantissaFull && frac_digits + 1 < static_cast<int>(std::size(kPow10))) {
+                mantissa = mantissa * 10 + static_cast<uint64_t>(*p - '0');
+                ++frac_digits;
+            }
+        }
+    }
+    if (!have_digits) {
         return {first, std::errc::invalid_argument};
     }
-    const double magnitude = whole + frac;
-    if (magnitude > static_cast<double>(std::numeric_limits<float>::max())) {
+    double magnitude = static_cast<double>(mantissa) / kPow10[frac_digits];
+    constexpr double kFloatMax = std::numeric_limits<float>::max();
+    for (; int_digits_dropped > 0 && magnitude <= kFloatMax; --int_digits_dropped) {
+        magnitude /= 0.1; // times ten, for the same reason
+    }
+    if (magnitude > kFloatMax) {
         return {p, std::errc::result_out_of_range};
     }
     value = static_cast<float>(negative ? -magnitude : magnitude);
