@@ -172,16 +172,35 @@ def same_file(record_file: str, rel: str) -> bool:
     return os.path.normpath(record_file).endswith(os.path.normpath(rel))
 
 
+def match_records(rows, records, decls: dict[str, list[int]]) -> dict[int, int]:
+    """Row index -> index of its record. ROWS: (file, declaration line, ...);
+    RECORDS: (name, file, line, ...); DECLS: every declaration line of each file.
+    A row takes the nearest record at or after its declaration, never one at or past
+    the file's next declaration, which belongs to the case declared there."""
+    out = {}
+    for i, (f, ln, *_rest) in enumerate(rows):
+        nxt = min([d for d in decls.get(f, []) if d > ln], default=ln + TITLE_LINES)
+        end = min(nxt, ln + TITLE_LINES)
+        best = None
+        for k, (_name, file, line, *_r) in enumerate(records):
+            if ln <= line < end and same_file(file, f) and (best is None or line < records[best][2]):
+                best = k
+        if best is not None:
+            out[i] = best
+    return out
+
+
 def cmd_breaks(a) -> int:
     from test_covmap import read  # numpy: the container has it, a CI runner may not
 
     _meta, rows = read_new(a.new)
-    found: dict[int, tuple[str, int, set]] = {}
-    for p in sorted(a.cov.glob("*.cov")):
-        for name, file, line, _tags, _us, _n, failed, hits in read(p):
-            for i, (f, ln, _nm, _c) in enumerate(rows):
-                if ln <= line < ln + TITLE_LINES and same_file(file, f):
-                    found[i] = (name, failed, set(map(int, hits)))
+    records = [(name, file, line, failed, set(map(int, hits)))
+               for p in sorted(a.cov.glob("*.cov"))
+               for name, file, line, _tags, _us, _n, failed, hits in read(p)]
+    # Run from the tree the binary was built from, so the test files are HEAD's.
+    decls = {f: [ln for _n, ln in names_in_text(Path(f).read_text(errors="replace"))]
+             for f in {r[0] for r in rows} if Path(f).is_file()}
+    found = {i: records[k][0:1] + records[k][3:] for i, k in match_records(rows, records, decls).items()}
     a.out.mkdir(parents=True, exist_ok=True)
     breaks = set()
     with (a.out / "new-map.tsv").open("w") as m:

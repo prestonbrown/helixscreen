@@ -11,7 +11,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from new_test_value import cases_in, new_cases, verdict  # noqa: E402
+from new_test_value import cases_in, match_records, new_cases, verdict  # noqa: E402
 
 
 def case(name, *body):
@@ -66,3 +66,14 @@ def test_an_older_case_red_without_a_break_does_not_leave_the_break_open():
     res2 = {20: (2, "ok", set()), 21: (1, "crash", set())}
     v = verdict(res1, plan2, res2, {9}, {20, 21})
     assert v[0] == ({20, 21}, {20}, {21})
+
+
+def test_a_new_case_takes_its_own_record_not_a_close_neighbor():
+    # Declarations at lines 39 and 44; a compiler may name line 40 for the first.
+    decls = {"tests/unit/t.cpp": [39, 44]}
+    records = [("first", "../tests/unit/t.cpp", 40), ("second", "../tests/unit/t.cpp", 44)]
+    assert match_records([("tests/unit/t.cpp", 39)], records, decls) == {0: 0}
+    assert match_records([("tests/unit/t.cpp", 44)], records, decls) == {0: 1}
+    assert match_records([("tests/unit/t.cpp", 39)], records[1:], decls) == {}
+    # With the file's declarations unknown, the nearest record still wins.
+    assert match_records([("tests/unit/t.cpp", 39)], records, {}) == {0: 0}

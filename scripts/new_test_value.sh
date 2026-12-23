@@ -105,6 +105,15 @@ if [ "$count" = 0 ]; then
 fi
 # The containers write here as root; each step replaces what it wrote last week.
 on_host "mkdir -p '$out_host'"
+# One run at a time per mutants tree: an ssh holds a flock on the test host for as long
+# as this script lives, and its stdin closing (any exit, even a kill) releases it.
+lock=$(dirname "$trees_host")/new-test-value/$mt.lock
+coproc HOLD { on_host "exec 9>'$lock' && flock -n 9 && echo locked && exec cat >/dev/null"; }
+read -r held <&"${HOLD[0]}" || true
+if [ "${held:-}" != locked ]; then
+    echo "✗ another new_test_value.sh run holds $host:$lock" >&2
+    exit 1
+fi
 scp -q -o BatchMode=yes "$local_out/new.tsv" "$host:$out_host/new.tsv"
 timed build+coverage in_container build "$mt" "$out" "$workers"
 timed stage-one on_host "python3 '$trees_host/$mt/scripts/mutant_run.py' host '$(dirname "$trees_host")' '$mt' '$out_host/s1' $workers"

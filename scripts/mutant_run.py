@@ -124,6 +124,8 @@ def ask(binary, m, pick, cases, first_fail=False):
         if not seen:
             break  # died before its first case: nothing to pin on a case
         state = "hang" if rc is None else "crash"
+        if first_fail and failed:
+            break  # the case running at the crash failed: the break is caught
         rest = [i for i in left if i not in ran]
         if not rest or state == "hang":
             break
