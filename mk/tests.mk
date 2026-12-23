@@ -1926,6 +1926,14 @@ flake-hunt:
 		--at-once $(FLAKE_AT_ONCE) --filter '$(FLAKE_FILTER)' \
 		$(if $(FLAKE_SEED),--seed $(FLAKE_SEED)) $(FLAKE_ARGS)
 
+# Weekly: does each test case added since NEW_TEST_BASE (default a week ago) catch a
+# code break the older cases miss? Builds and runs on the test host; reports only.
+NEW_TEST_BASE ?=
+
+.PHONY: new-test-value
+new-test-value:
+	$(Q)scripts/new_test_value.sh $(if $(NEW_TEST_BASE),--base $(NEW_TEST_BASE))
+
 .PHONY: check-tautology
 check-tautology:
 	$(Q)python3 scripts/check_test_tautology.py --max-allowed $(TAUTOLOGY_MAX)

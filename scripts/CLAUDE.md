@@ -132,6 +132,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `path_scope.py` | Whether a gate skips a file by directory name, judged on its repo-relative path so a worktree is scanned |
 | `ratchet.py` | The shared ratchet verdicts: under the baseline passes at every stage; `WARN_EXIT` for a warning |
 | `check_test_growth.sh` | Refuses a batch bound for main that adds net test lines without a `Test-growth: <reason>`, or that puts the suite over `tests/ceiling.tsv`; `land-gate` runs it first |
+| `new_test_value.sh` + `new_test_value.py` | `make new-test-value`, weekly by hand: each test case added since a week ago, and the code breaks only it catches (switchable breaks of `mutant_switches.py`, run by `mutant_run.py` on the test host); reports, never blocks. Tests: `tests/python/test_new_test_value.py` |
 | `ratchet_report.py` | Weekly trend of every count ratchet, and each new design-ratchet site with its commit and stated reason; `.github/workflows/ratchet-report.yml` |
 | `design_ratchets.py` | The architecture ratchets (namespace, layering, vendor, declarative UI, swatches, LVGL 9.6, markers, comment SHAs, AmsBackend virtual count): a warning naming each new site, never a failure |
 | `bats_select.py` | Which `tests/shell/*.bats` files a run needs; `--gate` narrows the product files to what a change reaches |
