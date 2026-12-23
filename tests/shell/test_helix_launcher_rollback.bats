@@ -28,9 +28,15 @@ setup() {
     export PREVIOUS="${INSTALL}.old"
     export HELIX_ROLLBACK_DIR="$BATS_TEST_TMPDIR/state"
     export LAUNCHES="$BATS_TEST_TMPDIR/launches"
-    # The window is wall-clock time across launcher, watchdog and app, so only
-    # the case about its end shortens it.
-    export HELIX_ROLLBACK_WINDOW=60
+    # A whole-second sleep takes a tenth of its time, so every count of seconds
+    # here is ten times the wall time it stands for. The window is counted in
+    # polls across launcher, watchdog and app, so only the case about its end
+    # shortens it.
+    REAL_SLEEP=$(command -v sleep)
+    export REAL_SLEEP
+    mock_command_script "sleep" 'case "$1" in *[!0-9]*|"") exec "$REAL_SLEEP" "$@" ;; esac
+exec "$REAL_SLEEP" "$(($1 / 10)).$(($1 % 10))"'
+    export HELIX_ROLLBACK_WINDOW=600
     export HELIX_ROLLBACK_POLL=1
     # The launch reads the real /proc, where launchers of test files running
     # beside this one would read as predecessors still exiting.
@@ -111,9 +117,9 @@ assert_rolled_back() {
         [ "$(reason)" = "$want" ] || fail "reason $(reason), want $want"
         [ "$(cat "$LAUNCHES")" = "$(printf 'new\nold')" ] || fail "$want: launches"
     done <<EOF
-sleep 30|3|timeout
-exit 3|60|exit_3
-echo reason=crash_loop > '$HELIX_ROLLBACK_DIR/update_rollback.request'; sleep 30|60|crash_loop
+sleep 300|30|timeout
+exit 3|600|exit_3
+echo reason=crash_loop > '$HELIX_ROLLBACK_DIR/update_rollback.request'; sleep 300|600|crash_loop
 EOF
 }
 
@@ -147,7 +153,7 @@ EOF
 }
 
 @test "rollback: under a restarting service the previous tree is kept until the restarted start is healthy" {
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 400"
+    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 4000"
     arm
     export HELIX_SERVICE_RESTARTS=1
     launch
@@ -167,7 +173,7 @@ EOF
 
 @test "rollback: the unit-refresh restart waits while a job holds the machine" {
     set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy' '$HELIX_ROLLBACK_DIR/update_rollback.busy'
-sleep 2; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 400"
+sleep 20; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 4000"
     arm
     export HELIX_SERVICE_RESTARTS=1
     SECONDS=0
@@ -248,7 +254,7 @@ kill_launch_unclean() {
 }
 
 @test "rollback: unclean ends of the guarded launch still spend guarded starts" {
-    set_app "$INSTALL" 'sleep 30'
+    set_app "$INSTALL" 'sleep 300'
     arm
     local i
     for i in 1 2 3; do
@@ -262,7 +268,7 @@ kill_launch_unclean() {
 }
 
 @test "rollback: a shutdown signal to the launcher during the window restores nothing" {
-    set_app "$INSTALL" 'sleep 30'
+    set_app "$INSTALL" 'sleep 300'
     arm
     sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
     local pid=$!
@@ -279,11 +285,11 @@ kill_launch_unclean() {
 }
 
 @test "rollback: a stop while a rollback request is pending keeps its guarded start spent" {
-    set_app "$INSTALL" 'sleep 30'
+    set_app "$INSTALL" 'sleep 300'
     arm
     printf 'reason=crash_loop\n' > "$HELIX_ROLLBACK_DIR/update_rollback.request"
     # The watcher must not act on the request before the stop arrives.
-    export HELIX_ROLLBACK_POLL=30
+    export HELIX_ROLLBACK_POLL=300
     sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
     local pid=$!
     wait_while_running "$pid" '[ -s "$LAUNCHES" ]'
@@ -367,7 +373,7 @@ if [ \$n = $run ]; then
   printf 'install_dir=%s\\nprevious_dir=%s\\nfrom_version=1.1.0\\nto_version=1.2.0\\n' '$INSTALL' '$PREVIOUS' > '$HELIX_ROLLBACK_DIR/update_rollback.armed'
   exit 0
 fi
-[ \$n -lt $run ] && { touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 30; }
+[ \$n -lt $run ] && { touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 300; }
 touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
 }
 
