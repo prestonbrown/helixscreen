@@ -266,6 +266,17 @@ Before a print, the U1's camera looks over the bed. If it thinks something is on
 
 Turn the check off or back on any time with **Settings > Safety & Alerts > Bed Clear Check**. The row is greyed out when the printer's detection module is off.
 
+### Detection sensitivity (Snapmaker U1)
+
+HelixScreen has no sensitivity setting. The U1 keeps its own level for each check in `/oem/printer_data/config/snapmaker/defect_detection.json` and uses it whenever the check is on. Switching a check off and on in HelixScreen leaves the level alone, so it is the level last chosen on the printer's screen.
+
+- **Reduce Sensitivity** sets spaghetti detection to `low` and it stays there. The U1's factory default is also `low`.
+- To change a level, type one of these in the Mainsail or Fluidd console (firmware release `Snapmaker/u1-klipper` main, December 2026):
+  - `DEFECT_DETECTION_CONFIG NOODLE_SENSITIVITY=high` (spaghetti: `high` or `low`)
+  - `DEFECT_DETECTION_CONFIG CLEAN_BED_SENSITIVITY=high` (foreign object, the Bed Clear Check: `high` or `low`)
+  - `DEFECT_DETECTION_CONFIG WRAPHEAD_SENSITIVITY=medium` (the check with three levels, probably the one the printer calls air printing: `high`, `medium` or `low`)
+- `high` flags sooner and `low` flags later. The command saves the level; it survives a restart.
+
 ---
 
 ## See Also
