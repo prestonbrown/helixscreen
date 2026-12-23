@@ -302,7 +302,6 @@
   <translation tag="A print holds the printer. Continue once it ends." ru="Принтер занят печатью. Продолжите, когда она закончится."/>
   <translation tag="A print is already running" ru="Печать уже идёт"/>
   <translation tag="A print is already running." ru="Печать уже идёт."/>
-  <translation tag="A print is in progress - remove the macros after it ends" ru="Идёт печать - удалите макросы после её окончания"/>
   <translation tag="A print is in progress - restart still pending" ru="Идёт печать - перезапуск ещё отложен"/>
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" ru="На столе находится печать. {} может переместить печатающую головку в неё. Выполнить?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ru="На этом шлюзе идёт печать. HelixScreen очистил свою копию; после окончания печати очистите его снова."/>
@@ -2073,7 +2072,6 @@
   <translation tag="Failed to read moonraker.conf." ru="Не удалось прочитать moonraker.conf."/>
   <translation tag="Failed to read printer status" ru="Не удалось прочитать статус принтера"/>
   <translation tag="Failed to refresh file list" ru="Не удалось обновить список файлов"/>
-  <translation tag="Failed to remove helper macros" ru="Не удалось удалить вспомогательные макросы"/>
   <translation tag="Failed to render label" ru="Не удалось отрендерить этикетку"/>
   <translation tag="Failed to reprint: {}" ru="Не удалось перепечатать: {}"/>
   <translation tag="Failed to reset theme" ru="Не удалось сбросить тему"/>
@@ -2610,9 +2608,7 @@
   <translation tag="Help improve HelixScreen?" ru="Помочь улучшить HelixScreen?"/>
   <translation tag="Helper Macros" ru="Вспомогательные макросы"/>
   <translation tag="Helper macros already installed" ru="Вспомогательные макросы уже установлены"/>
-  <translation tag="Helper macros are not installed" ru="Вспомогательные макросы не установлены"/>
   <translation tag="Helper macros are up to date" ru="Вспомогательные макросы актуальны"/>
-  <translation tag="Helper macros removed - Klipper restarting" ru="Вспомогательные макросы удалены - перезапуск Klipper"/>
   <translation tag="Here&apos;s a quick look at what changed since your last version." ru="Краткий обзор изменений с вашей последней версии."/>
   <translation tag="Hex" ru="Hex"/>
   <translation tag="Hide Firmware Noise" ru="Скрыть служебные сообщения прошивки"/>
@@ -3312,7 +3308,6 @@
   <translation tag="Macros" ru="Макросы"/>
   <translation tag="Macros installed - restart pending" ru="Макросы установлены - ожидается перезапуск"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." ru="Макросы установлены. Перезапустите Klipper после печати, чтобы активировать их."/>
-  <translation tag="Macros removed. Restart Klipper after the print to finish." ru="Макросы удалены. Перезапустите Klipper после печати, чтобы завершить."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." ru="Макросы обновлены. Перезапустите Klipper после печати, чтобы активировать их."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." ru="Макросы, консоль G-code, инструменты калибровки (PID, Input Shaper, Z-смещение), обновления прошивки и утилиты для разработчиков."/>
   <translation tag="Main LED Strip" ru="Основная LED-лента"/>
@@ -4625,8 +4620,6 @@
   <translation tag="Remove" ru="Удалить"/>
   <translation tag="Remove Filament" ru="Извлечь филамент"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" ru="Удаляет строки include HelixScreen из printer.cfg; при возобновлении будет использоваться стандартный профиль сетки принтера"/>
-  <translation tag="Remove Helper Macros" ru="Удалить вспомогательные макросы"/>
-  <translation tag="Remove Helper Macros?" ru="Удалить вспомогательные макросы?"/>
   <translation tag="Remove PIN" ru="Удалить PIN"/>
   <translation tag="Remove Spoolman?" ru="Удалить Spoolman?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." ru="Уберите отвалившуюся деталь и очистите сопло, затем продолжите. При ложных срабатываниях увеличьте предел командой NOZZLE_CONTROL WEIGHT=."/>
@@ -4644,12 +4637,10 @@
   <translation tag="Remove the spools" ru="Снимите катушки"/>
   <translation tag="Remove the spools from the bed" ru="Снимите катушки со стола"/>
   <translation tag="Remove the spools now?" ru="Снять катушки сейчас?"/>
-  <translation tag="Remove them and restart Klipper" ru="Удалить их и перезапустить Klipper"/>
   <translation tag="Remove tool" ru="Снять инструмент"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." ru="Уберите то, что мешает оси, и снова выполните парковку перед продолжением."/>
   <translation tag="Remove your tags for this image?" ru="Удалить ваши отметки для этого изображения?"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." ru="Удалить ваши отметки для этого изображения? Метки вернутся на исходные места."/>
-  <translation tag="Removed, restart Klipper" ru="Удалены, перезапустите Klipper"/>
   <translation tag="Rename" ru="Переименовать"/>
   <translation tag="Rename Fan" ru="Переименовать вентилятор"/>
   <translation tag="Rename Mesh Profile" ru="Переименовать профиль сетки"/>
@@ -5885,7 +5876,6 @@
   <translation tag="The heater will cycle on and off several times." ru="Нагреватель будет несколько раз включаться и выключаться."/>
   <translation tag="The height where the left side is cleanest, then where the front is." ru="Высота, на которой левая сторона чище всего, затем высота для передней."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." ru="Вспомогательные макросы установлены и активируются после перезапуска Klipper."/>
-  <translation tag="The helper macros are removed and stop after Klipper restarts." ru="Вспомогательные макросы удалены и перестанут работать после перезапуска Klipper."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." ru="Хост-компьютер не отправил перемещения плате управления вовремя, обычно из-за перегрузки: высокая загрузка CPU или swap, медленная SD-карта, нестабильное питание или поток с веб-камеры."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." ru="Хост несколько секунд не получал ответа от этой платы: ослаблен или неисправен кабель USB или CAN, плата потеряла питание или у шины CAN нет терминатора."/>
   <translation tag="The hub is clear. {} can load now." ru="Хаб свободен. {} теперь можно загрузить."/>
@@ -6330,7 +6320,6 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." ru="Данные этой катушки ещё не загружены из Spoolman. Повторите попытку."/>
   <translation tag="This strip did not print." ru="Эта полоска не напечаталась."/>
   <translation tag="This system does not support bypass mode" ru="Эта система не поддерживает режим обхода"/>
-  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." ru="Строки include вспомогательных макросов будут убраны из printer.cfg, файлы макросов очищены, затем Klipper перезапустится. Помощники печати, послойный таймлапс и любой [save_variables], добавленный HelixScreen, перестанут работать, как и ваши макросы, вызывающие команды HELIX_."/>
   <translation tag="This theme" ru="Эта тема"/>
   <translation tag="This tool has no number with a T command: assign it one first" ru="У этого инструмента нет номера с командой T: сначала назначьте его"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." ru="Этот инструмент проверяет каждый винт стола и показывает, насколько его нужно отрегулировать."/>

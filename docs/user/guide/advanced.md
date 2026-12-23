@@ -282,22 +282,26 @@ When no job is running, the device unlocks and toggles normally again — that i
 
 ## Helper Macros
 
-The **ADD-ONS** section offers HelixScreen's helper macros, a file called `helix_macros.cfg` that **Install Helper Macros** puts next to your `printer.cfg`. Once they are installed, the row reads **Update Helper Macros** when a newer version is waiting, and **Remove Helper Macros** appears below it.
+The **ADD-ONS** section offers HelixScreen's helper macros, a file called `helix_macros.cfg` that **Install Helper Macros** puts next to your `printer.cfg` (and `helix_skips.cfg` next to it on printers that need it). The row reads **Update Helper Macros** when a newer version is waiting. There is no remove button: taking the macros out changes your Klipper config in ways only you can check, so it is done by hand.
 
-**Remove Helper Macros** saves a copy of your `printer.cfg` next to it as `printer.cfg.helixbak-<date>-<time>` and takes HelixScreen's own `[include helix_macros.cfg]` and `[include helix_skips.cfg]` lines out of it (a trailing `# comment` goes with the line). Every other line stays as it was, and nothing is changed if the copy cannot be saved. It then replaces the contents of `helix_macros.cfg` (and `helix_skips.cfg`, if your printer has it) with a one-line comment. The files are emptied, not deleted, so an include of them in another config file keeps working; delete them yourself once nothing includes them.
+**Removing the helper macros by hand**
 
-HelixScreen asks you to confirm and then restarts Klipper. The row is refused while a print is running or paused. If a print starts while the files are being emptied, the row reads **Removed, restart Klipper** and HelixScreen offers the restart when the print ends. Until Klipper restarts, the macros it already loaded keep working. After the restart the row offers **Install Helper Macros** again, which writes the full files and includes back.
+1. Wait until no print is running.
+2. In `printer.cfg`, delete the `[include helix_macros.cfg]` line, and `[include helix_skips.cfg]` if it is there. Keep a copy of `printer.cfg` first; HelixScreen's install saved one next to it as `printer.cfg.helixbak-<date>-<time>`, but it is from install time.
+3. Search all your config files, `printer.cfg` included, for what depended on the macros. Klipper refuses to start if any of these is left behind:
+   - **A section that only changes ours.** Most printers keep settings for a macro in `printer.cfg`, for example `[gcode_macro HELIX_CLEAN_NOZZLE]` with only `variable_brush_x: ...` lines. Without ours that section has no `gcode:`, so delete it, or give it a `gcode:` of your own. Check every `[gcode_macro HELIX_...]` and `[gcode_macro _HELIX_...]` section.
+   - **`[save_variables]`.** If `helix_macros.cfg` holds it (HelixScreen adds it only to a printer that had none), a tool that stores values through it, such as Happy Hare, fails without it. Move the section into `printer.cfg` first.
+   - **Another include of the files**, for example from `moonraker-timelapse`'s setup. Remove the line, or leave the files in place.
+4. Delete `helix_macros.cfg` and `helix_skips.cfg` from the config folder, then restart Klipper.
+5. If Klipper does not start, put the saved `printer.cfg` back and look at the message Klipper shows.
 
 These stop working without the macros:
 
 - **Clean Nozzle** and **Bed Mesh** slots that fall back to the helper macros when your printer has none of its own.
-- **Z Offset by Material**, and **Pressure advance by material**, which use `HELIX_MATERIAL_OFFSET`. Removing the macros does not delete `helix_variables.cfg`, where the saved values live.
+- **Z Offset by Material**, and **Pressure advance by material**, which use `HELIX_MATERIAL_OFFSET`. The saved values stay in `helix_variables.cfg`.
 - The **Auto Bed Mesh**, **Quad gantry level** and **Z tilt** skip tiles on the print setup screen, when they depended on the macros.
 - **Layer-mode timelapse**, when the timelapse setup added its include to `helix_macros.cfg`.
-- Any `[save_variables]` section HelixScreen added to `helix_macros.cfg` (only for a printer that had none), and so any macro of yours that uses `SAVE_VARIABLE` through it.
-- Anything of your own that calls a `HELIX_` or `_HELIX_` macro, such as `_HELIX_READY` or `_HELIX_PLAN` at the end of `PRINT_START`. Klipper reports an unknown command there, so take those lines out first.
-
-To remove them by hand, delete the `[include helix_macros.cfg]` line (and `[include helix_skips.cfg]`) from `printer.cfg`, delete the two files, and restart Klipper. Delete the files only after every include of them is gone, or Klipper will not start.
+- Any macro of yours that calls a `HELIX_` or `_HELIX_` macro, such as `_HELIX_READY` or `_HELIX_PLAN` at the end of `PRINT_START`. Klipper reports an unknown command there, so take those lines out first.
 
 ---
 

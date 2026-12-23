@@ -257,7 +257,6 @@
   <translation tag="A print holds the printer. Continue once it ends." ko="출력 작업이 프린터를 점유 중입니다. 출력이 끝난 후 계속하세요."/>
   <translation tag="A print is already running" ko="이미 출력이 진행 중입니다"/>
   <translation tag="A print is already running." ko="이미 출력이 진행 중입니다."/>
-  <translation tag="A print is in progress - remove the macros after it ends" ko="출력이 진행 중입니다 - 출력이 끝난 뒤 매크로를 제거하세요"/>
   <translation tag="A print is in progress - restart still pending" ko="출력이 진행 중입니다 - 재시작 대기 중"/>
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" ko="베드 위에 출력물이 있습니다. {} 실행 시 툴헤드가 출력물과 충돌할 수 있습니다. 실행할까요?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ko="이 게이트에서 출력이 진행 중입니다. HelixScreen 자체 사본은 비웠으며, 출력이 끝나면 다시 비우세요."/>
@@ -2016,7 +2015,6 @@
   <translation tag="Failed to read moonraker.conf." ko="moonraker.conf를 읽지 못했습니다."/>
   <translation tag="Failed to read printer status" ko="프린터 상태 읽기 실패"/>
   <translation tag="Failed to refresh file list" ko="파일 목록 새로고침 실패"/>
-  <translation tag="Failed to remove helper macros" ko="보조 매크로 제거 실패"/>
   <translation tag="Failed to render label" ko="라벨 렌더링 실패"/>
   <translation tag="Failed to reprint: {}" ko="재출력 실패: {}"/>
   <translation tag="Failed to reset theme" ko="테마 초기화 실패"/>
@@ -2550,9 +2548,7 @@
   <translation tag="Help improve HelixScreen?" ko="HelixScreen 개선에 참여할까요?"/>
   <translation tag="Helper Macros" ko="보조 매크로"/>
   <translation tag="Helper macros already installed" ko="보조 매크로가 이미 설치되어 있습니다"/>
-  <translation tag="Helper macros are not installed" ko="보조 매크로가 설치되어 있지 않습니다"/>
   <translation tag="Helper macros are up to date" ko="보조 매크로가 최신 상태입니다"/>
-  <translation tag="Helper macros removed - Klipper restarting" ko="보조 매크로를 제거했습니다 - Klipper 재시작 중"/>
   <translation tag="Here&apos;s a quick look at what changed since your last version." ko="이전 버전 이후 변경된 내용을 빠르게 확인하세요."/>
   <translation tag="Hex" ko="16진수(Hex)"/>
   <translation tag="Hide Firmware Noise" ko="펌웨어 불필요 로그 숨기기"/>
@@ -3252,7 +3248,6 @@
   <translation tag="Macros" ko="매크로"/>
   <translation tag="Macros installed - restart pending" ko="매크로 설치됨 - 재시작 대기 중"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." ko="매크로가 설치되었습니다. 활성화하려면 출력 완료 후 Klipper를 재시작하세요."/>
-  <translation tag="Macros removed. Restart Klipper after the print to finish." ko="매크로를 제거했습니다. 완료하려면 출력 후 Klipper를 재시작하세요."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." ko="매크로가 업데이트되었습니다. 활성화하려면 출력 완료 후 Klipper를 재시작하세요."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." ko="매크로, G-code 콘솔, 보정 도구(PID, 입력 셰이퍼, Z 오프셋), 펌웨어 업데이트 및 개발자 유틸리티입니다."/>
   <translation tag="Main LED Strip" ko="메인 LED 스트립"/>
@@ -4553,8 +4548,6 @@
   <translation tag="Remove" ko="제거"/>
   <translation tag="Remove Filament" ko="필라멘트 제거"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" ko="printer.cfg에서 HelixScreen의 include 줄을 제거합니다. 이후 재개 시 프린터의 기본 메시 프로필을 사용합니다"/>
-  <translation tag="Remove Helper Macros" ko="보조 매크로 제거"/>
-  <translation tag="Remove Helper Macros?" ko="보조 매크로를 제거할까요?"/>
   <translation tag="Remove PIN" ko="PIN 제거"/>
   <translation tag="Remove Spoolman?" ko="Spoolman을 제거할까요?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." ko="떨어진 출력물을 치우고 노즐을 청소한 후 재개하세요. 오탐지가 잦으면 NOZZLE_CONTROL WEIGHT= 명령으로 한계치를 높이세요."/>
@@ -4572,12 +4565,10 @@
   <translation tag="Remove the spools" ko="스풀 제거"/>
   <translation tag="Remove the spools from the bed" ko="베드에서 스풀을 내리세요"/>
   <translation tag="Remove the spools now?" ko="지금 스풀을 제거할까요?"/>
-  <translation tag="Remove them and restart Klipper" ko="제거하고 Klipper 재시작"/>
   <translation tag="Remove tool" ko="툴 제거"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." ko="축 이동을 방해하는 장애물을 제거하고 원점 복귀를 다시 실행한 후 재개하세요."/>
   <translation tag="Remove your tags for this image?" ko="이 이미지의 태그를 제거할까요?"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." ko="이 이미지의 태그를 제거할까요? 칩 위치가 기본값으로 초기화됩니다."/>
-  <translation tag="Removed, restart Klipper" ko="제거됨, Klipper 재시작 필요"/>
   <translation tag="Rename" ko="이름 변경"/>
   <translation tag="Rename Fan" ko="팬 이름 변경"/>
   <translation tag="Rename Mesh Profile" ko="메시 프로필 이름 변경"/>
@@ -5813,7 +5804,6 @@
   <translation tag="The heater will cycle on and off several times." ko="히터가 여러 차례 켜졌다 꺼지기를 반복합니다."/>
   <translation tag="The height where the left side is cleanest, then where the front is." ko="왼쪽 면이 가장 깔끔한 높이를 먼저 확인한 후 전면이 가장 깔끔한 높이를 확인하세요."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." ko="보조 매크로가 설치되었으며 Klipper 재시작 후 활성화됩니다."/>
-  <translation tag="The helper macros are removed and stop after Klipper restarts." ko="보조 매크로가 제거되었으며 Klipper를 재시작하면 멈춥니다."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." ko="호스트 컴퓨터가 제시간에 컨트롤러 보드로 이동 명령을 전송하지 못했습니다. 주로 높은 CPU 또는 스왑 사용량, 느린 SD 카드, 불안정한 전원 공급 또는 웹캠 스트리밍으로 인한 과부하가 원인입니다."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." ko="호스트가 몇 초 동안 이 보드로부터 응답을 받지 못했습니다: USB 또는 CAN 케이블 풀림/손상, 보드 전원 차단 또는 CAN 버스 종단 저항 누락을 확인하세요."/>
   <translation tag="The hub is clear. {} can load now." ko="허브가 비었습니다. 이제 {}을(를) 로드할 수 있습니다."/>
@@ -6258,7 +6248,6 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." ko="이 스풀의 세부 정보를 아직 Spoolman에서 불러오지 못했습니다. 다시 시도하세요."/>
   <translation tag="This strip did not print." ko="이 스트립은 출력되지 않았습니다."/>
   <translation tag="This system does not support bypass mode" ko="이 시스템은 바이패스 모드를 지원하지 않습니다"/>
-  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." ko="printer.cfg에서 보조 매크로의 include 줄을 빼고 매크로 파일을 비운 뒤 Klipper를 재시작합니다. 출력 도우미, 레이어 방식 타임랩스, HelixScreen이 추가한 [save_variables]는 동작하지 않게 되며, HELIX_ 명령을 쓰는 매크로도 동작하지 않습니다."/>
   <translation tag="This theme" ko="이 테마"/>
   <translation tag="This tool has no number with a T command: assign it one first" ko="이 툴에 T 명령 번호가 할당되지 않았습니다: 먼저 번호를 지정하세요"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." ko="각 베드 나사 위치를 프로빙하여 조절해야 할 양을 안내합니다."/>

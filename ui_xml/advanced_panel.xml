@@ -187,8 +187,7 @@
              objects list yet) matches none, so the whole feature stays hidden
              rather than offering an install that cannot honestly be made.
              Values: 0 not installed (install offer), 1 installed, 2 outdated
-             (update offer; both also offer the removal), 3 staged, awaiting the Klipper restart,
-             4 removed, awaiting the Klipper restart. -->
+             (update offer), 3 staged, awaiting the Klipper restart. -->
         <setting_action_row name="row_helix_macros_install"
                             label="Install Helper Macros" icon="script_text"
                             description="Enable Clean Nozzle and other print helpers">
@@ -204,18 +203,6 @@
         <lv_obj name="container_helix_macros_installed" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_not_eq subject="helix_macros_status" flag="hidden" ref_value="1"/>
           <setting_info_row name="row_helix_macros_installed" label="Helper Macros" icon="script_text" value="Installed"/>
-        </lv_obj>
-        <setting_action_row name="row_helix_macros_uninstall"
-                            label="Remove Helper Macros" icon="script_text"
-                            description="Remove them and restart Klipper">
-          <bind_flag_if cond="(helix_macros_status ne 1 and helix_macros_status ne 2) or firmware_supervised eq 1"
-                        flag="hidden"/>
-          <event_cb trigger="clicked" callback="on_helix_macros_uninstall_clicked"/>
-        </setting_action_row>
-        <lv_obj name="container_helix_macros_removal_pending" width="100%" style_pad_all="0" scrollable="false">
-          <bind_flag_if_not_eq subject="helix_macros_status" flag="hidden" ref_value="4"/>
-          <setting_info_row name="row_helix_macros_removal_pending"
-                            label="Helper Macros" icon="script_text" value="Removed, restart Klipper"/>
         </lv_obj>
         <lv_obj name="container_helix_macros_restart_pending" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_not_eq subject="helix_macros_status" flag="hidden" ref_value="3"/>

@@ -286,7 +286,6 @@ translations:
   A print holds the printer. Continue once it ends.: "Drukarkę zajmuje wydruk. Kontynuuj po jego zakończeniu."
   A print is already running: Druk już trwa
   A print is already running.: Druk już trwa.
-  "A print is in progress - remove the macros after it ends": "Trwa druk - usuń makra po jego zakończeniu"
   A print is in progress - restart still pending: Trwa druk - restart nadal oczekuje
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Na stole jest wydruk. {} może wjechać w niego głowicą. Uruchomić?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Na tym gate trwa druk. HelixScreen wyczyścił własną kopię; wyczyść ponownie po zakończeniu druku.
@@ -1464,7 +1463,6 @@ translations:
   : W trakcie druku widzisz etykietę każdej grzałki, wentylatora i światła, listę kroków sekwencji startowej oraz postęp ze sterowaniem w jednym pasku.
   Every screen and setting explained: Każdy ekran i ustawienie wyjaśnione
   Getting Started: Pierwsze kroki
-  "Helper macros removed - Klipper restarting": "Makra pomocnicze usunięte - restart Klippera"
   Here's a quick look at what changed since your last version.: Krótki przegląd zmian od twojej ostatniej wersji.
   Klipper has not come up. It may not be running on the printer.: Klipper nie wystartował. Może nie działać na drukarce.
   'Klipper: {}': 'Klipper: {}'
@@ -2132,7 +2130,6 @@ translations:
   Failed to read moonraker.conf.: Nie udało się odczytać moonraker.conf.
   Failed to read printer status: Nie udało się odczytać stanu drukarki
   Failed to refresh file list: Nie udało się odświeżyć listy plików
-  "Failed to remove helper macros": "Nie udało się usunąć makr pomocniczych"
   Failed to render label: Nie udało się wyrenderować etykiety
   'Failed to reprint: {}': 'Nie udało się wydrukować ponownie: {}'
   Failed to reset theme: Nie udało się zresetować motywu
@@ -2686,7 +2683,6 @@ translations:
   Help improve HelixScreen?: Pomóc ulepszyć HelixScreen?
   Helper Macros: Makra pomocnicze
   Helper macros already installed: Makra pomocnicze są już zainstalowane
-  "Helper macros are not installed": "Makra pomocnicze nie są zainstalowane"
   Helper macros are up to date: Makra pomocnicze są aktualne
   Hex: Hex
   Hide Firmware Noise: Ukryj szum firmware
@@ -3415,7 +3411,6 @@ translations:
   Macros: Makra
   Macros installed - restart pending: Makra zainstalowane - restart oczekuje
   Macros installed. Restart Klipper after the print to activate them.: Makra zainstalowane. Zrestartuj Klippera po druku, aby je aktywować.
-  "Macros removed. Restart Klipper after the print to finish.": "Makra usunięte. Zrestartuj Klippera po druku, aby dokończyć."
   Macros updated. Restart Klipper after the print to activate them.: Makra zaktualizowane. Zrestartuj Klippera po druku, aby je aktywować.
   Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.: Makra, konsola G-code, narzędzia kalibracji (PID, input shaper, offset Z), aktualizacje firmware i narzędzia deweloperskie.
   Main LED Strip: Główna taśma LED
@@ -4783,8 +4778,6 @@ translations:
   Remove: Usuń
   Remove Filament: 'Wyjmij filament'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Usuń linie include HelixScreen z printer.cfg; wznowienie użyje wtedy domyślnego profilu siatki drukarki
-  "Remove Helper Macros": "Usuń makra pomocnicze"
-  "Remove Helper Macros?": "Usunąć makra pomocnicze?"
   Remove PIN: Usuń PIN
   Remove Spoolman?: Usunąć Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Usuń luźne części i oczyść dyszę, potem wznów. Przy fałszywych alarmach zwiększ limit poleceniem NOZZLE_CONTROL WEIGHT=.
@@ -4802,12 +4795,10 @@ translations:
   Remove the spools: Zdejmij szpule
   Remove the spools from the bed: Zdejmij szpule ze stołu
   Remove the spools now?: Zdjąć teraz szpule?
-  "Remove them and restart Klipper": "Usuń je i zrestartuj Klippera"
   Remove tool: Zdejmij narzędzie
   Remove whatever blocks the axis and home again before resuming.: Usuń to, co blokuje oś, i zbazuj ponownie przed wznowieniem.
   Remove your tags for this image?: Usunąć twoje tagi dla tego obrazu?
   Remove your tags for this image? Its chips go back to the shipped positions.: Usunąć twoje tagi dla tego obrazu? Jego etykiety wrócą do fabrycznych pozycji.
-  "Removed, restart Klipper": "Usunięte, zrestartuj Klippera"
   Rename: Zmień nazwę
   Rename Fan: Zmień nazwę wentylatora
   Rename Mesh Profile: Zmień nazwę profilu siatki
@@ -6073,7 +6064,6 @@ translations:
   The heater will cycle on and off several times.: Grzałka będzie się kilka razy włączać i wyłączać.
   The height where the left side is cleanest, then where the front is.: Wysokość, na której lewa strona jest najczystsza, a potem przód.
   The helper macros are installed and activate after Klipper restarts.: Makra pomocnicze są zainstalowane i zadziałają po restarcie Klippera.
-  "The helper macros are removed and stop after Klipper restarts.": "Makra pomocnicze usunięte; przestaną działać po restarcie Klippera."
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'Komputer hosta nie wysłał ruchów do płyty sterującej na czas, zwykle z powodu przeciążenia: wysokie użycie CPU lub swapu, wolna karta SD, niestabilny zasilacz albo stream z kamery.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6584,8 +6574,6 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie.'
   This strip did not print.: Ten pasek się nie wydrukował.
   This system does not support bypass mode: Ten system nie obsługuje trybu obejścia
-  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : "To usuwa z printer.cfg wiersze include makr pomocniczych, opróżnia pliki makr, a potem restartuje Klippera. Pomocniki druku, timelapse warstwowy i każdy [save_variables] dodany przez HelixScreen przestają działać, tak samo jak Twoje makra wywołujące polecenia HELIX_."
   This theme: Ten motyw
   'This tool has no number with a T command: assign it one first': 'To narzędzie nie ma numeru z poleceniem T: najpierw go przypisz'
   This tool probes each bed screw and tells you how much to adjust.: To narzędzie mierzy każdą śrubę stołu i podaje, o ile ją wyregulować.

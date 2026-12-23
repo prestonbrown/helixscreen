@@ -282,7 +282,6 @@ translations:
   A print holds the printer. Continue once it ends.: Een print bezet de printer. Ga verder zodra die klaar is.
   A print is already running: Er loopt al een print
   A print is already running.: Er loopt al een print.
-  "A print is in progress - remove the macros after it ends": "Er loopt een print - verwijder de macro's na de print"
   A print is in progress - restart still pending: Er loopt een print - herstart nog in afwachting
   A print is on the bed. {} may move the toolhead into it. Run it?: Er ligt een print op het bed. {} kan de printkop ertegenaan bewegen. Uitvoeren?
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Er loopt een print op deze gate. HelixScreen heeft zijn eigen kopie gewist; wis hem opnieuw zodra de print klaar is.
@@ -1460,7 +1459,6 @@ translations:
   : Zie tijdens een print een chip voor elke verwarming, ventilator en lamp, een checklist van de startreeks, en voortgang met bediening in één strook.
   Every screen and setting explained: Elk scherm en elke instelling uitgelegd
   Getting Started: Aan de slag
-  "Helper macros removed - Klipper restarting": "Hulpmacro's verwijderd - Klipper herstart"
   Here's a quick look at what changed since your last version.: Een kort overzicht van wat er veranderd is sinds je vorige versie.
   Klipper has not come up. It may not be running on the printer.: Klipper is niet opgestart. Mogelijk draait het niet op de printer.
   'Klipper: {}': 'Klipper: {}'
@@ -2127,7 +2125,6 @@ translations:
   Failed to read moonraker.conf.: moonraker.conf lezen mislukt.
   Failed to read printer status: Printerstatus lezen mislukt
   Failed to refresh file list: Bestandslijst vernieuwen mislukt
-  "Failed to remove helper macros": "Hulpmacro's verwijderen mislukt"
   Failed to render label: Label renderen mislukt
   'Failed to reprint: {}': 'Opnieuw printen mislukt: {}'
   Failed to reset theme: Thema resetten mislukt
@@ -2681,7 +2678,6 @@ translations:
   Help improve HelixScreen?: HelixScreen helpen verbeteren?
   Helper Macros: Hulpmacro's
   Helper macros already installed: Hulpmacro's al geïnstalleerd
-  "Helper macros are not installed": "Hulpmacro's zijn niet geïnstalleerd"
   Helper macros are up to date: Hulpmacro's zijn up-to-date
   Hex: Hex
   Hide Firmware Noise: Firmwareruis verbergen
@@ -3421,7 +3417,6 @@ translations:
   Macros: Macro's
   Macros installed - restart pending: Macro's geïnstalleerd - herstart nodig
   Macros installed. Restart Klipper after the print to activate them.: Macro's geïnstalleerd. Herstart Klipper na de print om ze te activeren.
-  "Macros removed. Restart Klipper after the print to finish.": "Macro's verwijderd. Herstart Klipper na de print om af te ronden."
   Macros updated. Restart Klipper after the print to activate them.: Macro's bijgewerkt. Herstart Klipper na de print om ze te activeren.
   Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.: Macro's, G-codeconsole, kalibratietools (PID, input shaper, Z-offset), firmware-updates en ontwikkelaarstools.
   Main LED Strip: Hoofd-ledstrip
@@ -4789,8 +4784,6 @@ translations:
   Remove: Verwijderen
   Remove Filament: Filament verwijderen
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Verwijdert de include-regels van HelixScreen uit printer.cfg; hervatten gebruikt dan het standaard mesh-profiel van de printer
-  "Remove Helper Macros": "Hulpmacro's verwijderen"
-  "Remove Helper Macros?": "Hulpmacro's verwijderen?"
   Remove PIN: PIN verwijderen
   Remove Spoolman?: Spoolman verwijderen?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Verwijder losse delen en maak de nozzle vrij, en hervat dan. Bij vals alarm verhoog je de limiet met NOZZLE_CONTROL WEIGHT=.
@@ -4808,12 +4801,10 @@ translations:
   Remove the spools: Verwijder de spoelen
   Remove the spools from the bed: Verwijder de spoelen van het bed
   Remove the spools now?: Spoelen nu verwijderen?
-  "Remove them and restart Klipper": "Verwijderen en Klipper herstarten"
   Remove tool: Tool verwijderen
   Remove whatever blocks the axis and home again before resuming.: Verwijder wat de as blokkeert en home opnieuw voordat je hervat.
   Remove your tags for this image?: Je tags voor deze afbeelding verwijderen?
   Remove your tags for this image? Its chips go back to the shipped positions.: Je tags voor deze afbeelding verwijderen? De labels gaan terug naar de standaardposities.
-  "Removed, restart Klipper": "Verwijderd, herstart Klipper"
   Rename: Hernoemen
   Rename Fan: Ventilator hernoemen
   Rename Mesh Profile: Mesh-profiel hernoemen
@@ -6081,7 +6072,6 @@ translations:
   The heater will cycle on and off several times.: De verwarming schakelt meerdere keren aan en uit.
   The height where the left side is cleanest, then where the front is.: De hoogte waarop de linkerkant het schoonst is, daarna die van de voorkant.
   The helper macros are installed and activate after Klipper restarts.: De hulpmacro's zijn geïnstalleerd en worden actief na een herstart van Klipper.
-  "The helper macros are removed and stop after Klipper restarts.": "De hulpmacro's zijn verwijderd en stoppen na de herstart van Klipper."
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'De hostcomputer stuurde bewegingen niet op tijd naar het controllerbord, meestal door overbelasting: hoog CPU- of swapgebruik, een trage SD-kaart, een instabiele voeding of een webcamstream.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6592,8 +6582,6 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: 'De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw.'
   This strip did not print.: Deze strook is niet geprint.
   This system does not support bypass mode: Dit systeem ondersteunt geen bypassmodus
-  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : "Dit haalt de include-regels van de hulpmacro's uit printer.cfg, maakt de macrobestanden leeg en herstart daarna Klipper. Printhulpen, laag-timelapse en een [save_variables] dat HelixScreen heeft toegevoegd werken dan niet meer, net als je macro's die HELIX_-commando's aanroepen."
   This theme: Dit thema
   'This tool has no number with a T command: assign it one first': 'Deze tool heeft geen nummer met een T-commando: wijs er eerst een toe'
   This tool probes each bed screw and tells you how much to adjust.: Deze functie meet elke bedschroef en vertelt hoeveel je moet bijstellen.

@@ -1102,16 +1102,7 @@ void MoonrakerFileTransferAPIMock::upload_file_with_name(const std::string& root
                                                          const std::string& content,
                                                          SuccessCallback on_success,
                                                          ErrorCallback on_error, UploadLane lane) {
-    if (!failing_upload_prefix_.empty() && filename.rfind(failing_upload_prefix_, 0) == 0) {
-        MoonrakerError err;
-        err.type = MoonrakerErrorType::UNKNOWN;
-        err.method = "upload_file_with_name";
-        err.message = "Mock upload failure: " + filename;
-        if (on_error) {
-            on_error(err);
-        }
-        return;
-    }
+    (void)on_error; // Unused - mock always succeeds
     named_uploads_.push_back({root, path, filename, content, lane});
 
     spdlog::info(

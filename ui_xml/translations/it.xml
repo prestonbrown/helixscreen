@@ -257,7 +257,6 @@
   <translation tag="A print holds the printer. Continue once it ends." it="Una stampa occupa la stampante. Prosegui quando finisce."/>
   <translation tag="A print is already running" it="Una stampa è già in corso"/>
   <translation tag="A print is already running." it="Una stampa è già in corso."/>
-  <translation tag="A print is in progress - remove the macros after it ends" it="Stampa in corso - rimuovi le macro dopo la stampa"/>
   <translation tag="A print is in progress - restart still pending" it="Stampa in corso - riavvio in attesa"/>
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" it="C&apos;è una stampa sul piano. {} può spostare la testina contro di essa. Eseguirla?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." it="Una stampa è in corso su questo gate. HelixScreen ha svuotato la propria copia; svuotalo di nuovo a stampa terminata."/>
@@ -2016,7 +2015,6 @@
   <translation tag="Failed to read moonraker.conf." it="Lettura moonraker.conf fallita."/>
   <translation tag="Failed to read printer status" it="Impossibile leggere lo stato della stampante"/>
   <translation tag="Failed to refresh file list" it="Impossibile aggiornare elenco file"/>
-  <translation tag="Failed to remove helper macros" it="Rimozione delle macro di ausilio non riuscita"/>
   <translation tag="Failed to render label" it="Rendering dell&apos;etichetta non riuscito"/>
   <translation tag="Failed to reprint: {}" it="Impossibile ristampare: {}"/>
   <translation tag="Failed to reset theme" it="Ripristino tema fallito"/>
@@ -2550,9 +2548,7 @@
   <translation tag="Help improve HelixScreen?" it="Aiutare a migliorare HelixScreen?"/>
   <translation tag="Helper Macros" it="Macro di ausilio"/>
   <translation tag="Helper macros already installed" it="Macro di ausilio già installate"/>
-  <translation tag="Helper macros are not installed" it="Le macro di ausilio non sono installate"/>
   <translation tag="Helper macros are up to date" it="Le macro di ausilio sono aggiornate"/>
-  <translation tag="Helper macros removed - Klipper restarting" it="Macro di ausilio rimosse - riavvio di Klipper"/>
   <translation tag="Here&apos;s a quick look at what changed since your last version." it="Una rapida panoramica di ciò che è cambiato dalla tua ultima versione."/>
   <translation tag="Hex" it="Hex"/>
   <translation tag="Hide Firmware Noise" it="Nascondi rumore firmware"/>
@@ -3252,7 +3248,6 @@
   <translation tag="Macros" it="Macro"/>
   <translation tag="Macros installed - restart pending" it="Macro installate - riavvio in attesa"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." it="Macro installate. Riavvia Klipper dopo la stampa per attivarle."/>
-  <translation tag="Macros removed. Restart Klipper after the print to finish." it="Macro rimosse. Riavvia Klipper dopo la stampa per terminare."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." it="Macro aggiornate. Riavvia Klipper dopo la stampa per attivarle."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." it="Macro, console G-code, strumenti di calibrazione (PID, input shaper, z-offset), aggiornamenti firmware e utilità per sviluppatori."/>
   <translation tag="Main LED Strip" it="Striscia LED principale"/>
@@ -4553,8 +4548,6 @@
   <translation tag="Remove" it="Rimuovi"/>
   <translation tag="Remove Filament" it="Rimuovi filamento"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" it="Rimuove le righe include di HelixScreen da printer.cfg; una ripresa userà quindi il profilo mesh predefinito della stampante"/>
-  <translation tag="Remove Helper Macros" it="Rimuovi macro di ausilio"/>
-  <translation tag="Remove Helper Macros?" it="Rimuovere le macro di ausilio?"/>
   <translation tag="Remove PIN" it="Rimuovi PIN"/>
   <translation tag="Remove Spoolman?" it="Rimuovere Spoolman?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." it="Rimuovi eventuali pezzi staccati e libera l&apos;ugello, poi riprendi. Per i falsi allarmi, alza il limite con NOZZLE_CONTROL WEIGHT=."/>
@@ -4572,12 +4565,10 @@
   <translation tag="Remove the spools" it="Togli le bobine"/>
   <translation tag="Remove the spools from the bed" it="Togli le bobine dal piano"/>
   <translation tag="Remove the spools now?" it="Togliere le bobine adesso?"/>
-  <translation tag="Remove them and restart Klipper" it="Rimuovile e riavvia Klipper"/>
   <translation tag="Remove tool" it="Rimuovi strumento"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." it="Rimuovi ciò che blocca l&apos;asse ed esegui di nuovo l&apos;homing prima di riprendere."/>
   <translation tag="Remove your tags for this image?" it="Rimuovere i tuoi contrassegni per questa immagine?"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." it="Rimuovere i tuoi contrassegni per questa immagine? Le etichette tornano alle posizioni predefinite."/>
-  <translation tag="Removed, restart Klipper" it="Rimosse, riavvia Klipper"/>
   <translation tag="Rename" it="Rinomina"/>
   <translation tag="Rename Fan" it="Rinomina ventola"/>
   <translation tag="Rename Mesh Profile" it="Rinomina profilo mesh"/>
@@ -5813,7 +5804,6 @@
   <translation tag="The heater will cycle on and off several times." it="Il riscaldatore si accenderà e spegnerà diverse volte."/>
   <translation tag="The height where the left side is cleanest, then where the front is." it="L&apos;altezza in cui il lato sinistro è più pulito, poi quella del davanti."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." it="Le macro di ausilio sono installate e si attivano dopo il riavvio di Klipper."/>
-  <translation tag="The helper macros are removed and stop after Klipper restarts." it="Le macro di ausilio sono rimosse e si fermano dopo il riavvio di Klipper."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." it="Il computer host non ha inviato in tempo i movimenti alla scheda di controllo, di solito perché è sovraccarico: uso elevato di CPU o di swap, una scheda SD lenta, un alimentatore instabile o uno stream della webcam."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." it="L&apos;host non ha ricevuto nulla da questa scheda per diversi secondi: un cavo USB o CAN allentato o guasto, la scheda che ha perso l&apos;alimentazione oppure un bus CAN senza terminazione."/>
   <translation tag="The hub is clear. {} can load now." it="L&apos;hub è libero. {} ora può caricare."/>
@@ -6258,7 +6248,6 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." it="I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Riprova."/>
   <translation tag="This strip did not print." it="Questa striscia non è stata stampata."/>
   <translation tag="This system does not support bypass mode" it="Questo sistema non supporta la modalità bypass"/>
-  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." it="Questo toglie da printer.cfg le righe include delle macro di ausilio, svuota i loro file e riavvia Klipper. Gli aiuti di stampa, il timelapse per livello e qualsiasi [save_variables] aggiunto da HelixScreen smettono di funzionare, così come le tue macro che chiamano comandi HELIX_."/>
   <translation tag="This theme" it="Questo tema"/>
   <translation tag="This tool has no number with a T command: assign it one first" it="Questo strumento non ha un numero con comando T: assegnagliene uno prima"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." it="Questo strumento sonda ogni vite del piano e indica quanto regolare."/>

@@ -257,7 +257,6 @@
   <translation tag="A print holds the printer. Continue once it ends." tr="Yazıcı baskı için kullanılıyor. Baskı bitince devam edin."/>
   <translation tag="A print is already running" tr="Zaten bir baskı devam ediyor"/>
   <translation tag="A print is already running." tr="Zaten bir baskı devam ediyor."/>
-  <translation tag="A print is in progress - remove the macros after it ends" tr="Baskı sürüyor - makroları baskıdan sonra kaldırın"/>
   <translation tag="A print is in progress - restart still pending" tr="Baskı sürüyor; yeniden başlatma beklemede"/>
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" tr="Tablada bir baskı var. {} baskı kafasını ona çarptırabilir. Çalıştırılsın mı?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." tr="Bu geçitte baskı devam ediyor. HelixScreen kendi kaydını temizledi; baskı bitince yeniden temizleyin."/>
@@ -2016,7 +2015,6 @@
   <translation tag="Failed to read moonraker.conf." tr="moonraker.conf okunamadı."/>
   <translation tag="Failed to read printer status" tr="Yazıcı durumu okunamadı"/>
   <translation tag="Failed to refresh file list" tr="Dosya listesi yenilenemedi"/>
-  <translation tag="Failed to remove helper macros" tr="Yardımcı makrolar kaldırılamadı"/>
   <translation tag="Failed to render label" tr="Etiket oluşturulamadı"/>
   <translation tag="Failed to reprint: {}" tr="Yeniden basılamadı: {}"/>
   <translation tag="Failed to reset theme" tr="Tema sıfırlanamadı"/>
@@ -2550,9 +2548,7 @@
   <translation tag="Help improve HelixScreen?" tr="HelixScreen’in geliştirilmesine yardımcı olmak ister misiniz?"/>
   <translation tag="Helper Macros" tr="Yardımcı Makrolar"/>
   <translation tag="Helper macros already installed" tr="Yardımcı makrolar zaten kurulu"/>
-  <translation tag="Helper macros are not installed" tr="Yardımcı makrolar kurulu değil"/>
   <translation tag="Helper macros are up to date" tr="Yardımcı makrolar güncel"/>
-  <translation tag="Helper macros removed - Klipper restarting" tr="Yardımcı makrolar kaldırıldı - Klipper yeniden başlatılıyor"/>
   <translation tag="Here&apos;s a quick look at what changed since your last version." tr="Son sürümünüzden bu yana değişenlerin kısa özeti."/>
   <translation tag="Hex" tr="Onaltılık"/>
   <translation tag="Hide Firmware Noise" tr="Firmware Günlük Gürültüsünü Gizle"/>
@@ -3252,7 +3248,6 @@
   <translation tag="Macros" tr="Makrolar"/>
   <translation tag="Macros installed - restart pending" tr="Makrolar kuruldu — yeniden başlatma bekleniyor"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." tr="Makrolar kuruldu. Etkinleştirmek için baskıdan sonra Klipper&apos;ı yeniden başlatın."/>
-  <translation tag="Macros removed. Restart Klipper after the print to finish." tr="Makrolar kaldırıldı. Tamamlamak için baskıdan sonra Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." tr="Makrolar güncellendi. Etkinleştirmek için baskıdan sonra Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." tr="Makrolar, G-code konsolu, kalibrasyon araçları (PID, Input Shaper, Z ofseti), firmware güncellemeleri ve geliştirici araçları."/>
   <translation tag="Main LED Strip" tr="Ana LED Şeridi"/>
@@ -4553,8 +4548,6 @@
   <translation tag="Remove" tr="Kaldır"/>
   <translation tag="Remove Filament" tr="Filamenti Çıkar"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" tr="printer.cfg dosyasından HelixScreen include satırlarını kaldırın; böylece devam işleminde yazıcının varsayılan tabla ağı profili kullanılır"/>
-  <translation tag="Remove Helper Macros" tr="Yardımcı Makroları Kaldır"/>
-  <translation tag="Remove Helper Macros?" tr="Yardımcı makrolar kaldırılsın mı?"/>
   <translation tag="Remove PIN" tr="PIN kaldır"/>
   <translation tag="Remove Spoolman?" tr="Spoolman kaldırılsın mı?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." tr="Gevşek parçaları temizleyin ve nozulu açın, ardından devam edin. Yanlış alarmlarda sınırı NOZZLE_CONTROL WEIGHT= ile yükseltin."/>
@@ -4572,12 +4565,10 @@
   <translation tag="Remove the spools" tr="Makaraları çıkarın"/>
   <translation tag="Remove the spools from the bed" tr="Makaraları tabladan çıkarın"/>
   <translation tag="Remove the spools now?" tr="Makaralar şimdi çıkarılsın mı?"/>
-  <translation tag="Remove them and restart Klipper" tr="Kaldır ve Klipper&apos;ı yeniden başlat"/>
   <translation tag="Remove tool" tr="Baskı kafasını çıkar"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." tr="Ekseni engelleyen nesneyi kaldırın ve devam etmeden önce eksenleri yeniden referanslayın."/>
   <translation tag="Remove your tags for this image?" tr="Bu görsele ait etiketleriniz kaldırılsın mı?"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." tr="Bu görsele ait etiketleriniz kaldırılsın mı? Renk işaretleri varsayılan konumlarına dönecek."/>
-  <translation tag="Removed, restart Klipper" tr="Kaldırıldı, Klipper&apos;ı yeniden başlatın"/>
   <translation tag="Rename" tr="Yeniden Adlandır"/>
   <translation tag="Rename Fan" tr="Fanı Yeniden Adlandır"/>
   <translation tag="Rename Mesh Profile" tr="Tabla Ağı Profilini Yeniden Adlandır"/>
@@ -5813,7 +5804,6 @@
   <translation tag="The heater will cycle on and off several times." tr="Isıtıcı birkaç kez açılıp kapanacak."/>
   <translation tag="The height where the left side is cleanest, then where the front is." tr="Önce sol tarafın, ardından ön tarafın en temiz göründüğü yükseklik."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." tr="Yardımcı makrolar kuruldu; Klipper yeniden başladıktan sonra etkinleşecek."/>
-  <translation tag="The helper macros are removed and stop after Klipper restarts." tr="Yardımcı makrolar kaldırıldı ve Klipper yeniden başlayınca duracak."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." tr="Ana bilgisayar hareket komutlarını kontrol kartına zamanında gönderemedi. Genellikle yüksek CPU veya takas alanı kullanımı, yavaş SD kart, kararsız güç kaynağı ya da kamera yayını nedeniyle aşırı yüklenmeden kaynaklanır."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." tr="Ana bilgisayar bu karttan birkaç saniye boyunca yanıt alamadı: gevşek veya arızalı USB/CAN kablosu, kartın güç kaybetmesi ya da sonlandırma direnci bulunmayan CAN veri yolu buna neden olabilir."/>
   <translation tag="The hub is clear. {} can load now." tr="Birleştirme noktası boş. {} artık yüklenebilir."/>
@@ -6258,7 +6248,6 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." tr="Bu makaranın ayrıntıları henüz Spoolman&apos;dan yüklenmedi. Tekrar deneyin."/>
   <translation tag="This strip did not print." tr="Bu şerit basılmadı."/>
   <translation tag="This system does not support bypass mode" tr="Bu sistem baypas modunu desteklemiyor"/>
-  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." tr="Bu işlem yardımcı makroların include satırlarını printer.cfg içinden çıkarır, makro dosyalarını boşaltır ve Klipper&apos;ı yeniden başlatır. Baskı yardımcıları, katman modlu timelapse ve HelixScreen&apos;in eklediği [save_variables] çalışmaz; HELIX_ komutlarını çağıran makrolarınız da çalışmaz."/>
   <translation tag="This theme" tr="Bu tema"/>
   <translation tag="This tool has no number with a T command: assign it one first" tr="Bu baskı kafasına T komutu için bir numara atanmadı. Önce numara atayın."/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." tr="Bu araç her tabla vidasını ölçer ve ne kadar ayarlamanız gerektiğini bildirir."/>

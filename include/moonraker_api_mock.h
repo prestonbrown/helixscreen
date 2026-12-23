@@ -320,11 +320,6 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
     /// uploaded since seeding. std::nullopt when the path is unknown.
     std::optional<std::string> get_uploaded_config(const std::string& path) const;
 
-    /// Fail every upload_file_with_name() whose filename starts with @p prefix, writing nothing.
-    void fail_uploads_named(std::string prefix) {
-        failing_upload_prefix_ = std::move(prefix);
-    }
-
     /// Every config path the mock currently holds (for list_files mirroring)
     std::map<std::string, std::string> get_config_files() const;
 
@@ -537,7 +532,6 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
 
     /// Injected config root: full relative path -> content. Empty = use disk.
     std::map<std::string, std::string> config_files_;
-    std::string failing_upload_prefix_;
     /// Config paths whose download fails, and how.
     std::map<std::string, MoonrakerError> config_file_errors_;
     std::vector<std::string> config_downloads_;

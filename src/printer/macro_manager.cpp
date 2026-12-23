@@ -209,36 +209,13 @@ std::string with_include_after_last(const std::string& content, const std::strin
     return include_line(filename) + "\n" + content;
 }
 
-/// The path a live `[include ...]` line names, read as Klipper reads it: cut at
-/// any '#', the text up to the closing ']', trimmed, a leading "./" dropped.
-/// Empty for a comment, a blank line or any other line.
-std::string include_target(std::string_view raw) {
-    const std::string_view line = raw.substr(0, raw.find('#'));
-    const std::string_view t = helix::text_io::trim(line);
-    constexpr std::string_view kOpen = "[include";
-    if (t.size() < kOpen.size() + 2 ||
-        helix::text_io::to_lower(std::string(t.substr(0, kOpen.size()))) != kOpen ||
-        (t[kOpen.size()] != ' ' && t[kOpen.size()] != '\t')) {
-        return {};
-    }
-    const size_t close = t.find(']', kOpen.size());
-    if (close == std::string_view::npos) {
-        return {};
-    }
-    std::string path(helix::text_io::trim(t.substr(kOpen.size(), close - kOpen.size())));
-    while (path.rfind("./", 0) == 0) {
-        path.erase(0, 2);
-    }
-    return path;
-}
-
-/// Whether @p content has a live include of exactly this config-root file;
-/// a commented-out one does not count.
+/// Whether printer.cfg has this include as a live line; a commented-out one
+/// does not count.
 bool has_include(const std::string& content, const std::string& filename) {
     std::istringstream input(content);
     std::string line;
     while (std::getline(input, line)) {
-        if (include_target(line) == filename) {
+        if (helix::text_io::trim(line) == include_line(filename)) {
             return true;
         }
     }
@@ -259,9 +236,8 @@ std::string with_includes(const std::string& content, bool with_skips) {
     return out;
 }
 
-/// printer.cfg without the live include lines for these files, a trailing
-/// comment on the line going with it. Other lines, commented-out includes
-/// among them, are kept byte for byte.
+/// printer.cfg without the live include lines for these files. Other lines,
+/// commented-out includes among them, are kept byte for byte.
 std::string without_includes(const std::string& content, const std::vector<std::string>& files) {
     std::string out;
     size_t start = 0;
@@ -269,9 +245,10 @@ std::string without_includes(const std::string& content, const std::vector<std::
         size_t end = content.find('\n', start);
         end = end == std::string::npos ? content.size() : end + 1;
         const std::string_view line(content.data() + start, end - start);
-        const std::string target = include_target(line);
-        const bool drop =
-            !target.empty() && std::find(files.begin(), files.end(), target) != files.end();
+        const auto trimmed = helix::text_io::trim(line);
+        const bool drop = std::any_of(files.begin(), files.end(), [&](const std::string& f) {
+            return trimmed == include_line(f);
+        });
         if (!drop) {
             out.append(line);
         }
@@ -422,20 +399,6 @@ void MacroManager::update_files(SuccessCallback on_success, ErrorCallback on_err
     api_.transfers().download_file(
         "config", kHelixMacrosFilename,
         [this, token, on_success, on_error](const std::string& installed) {
-            if (is_removed_file(installed)) {
-                // Removed, not installed: an update would bring the macros back.
-                spdlog::warn("[HelixMacroManager] {} was removed; not updating it",
-                             kHelixMacrosFilename);
-                token.defer("MacroManager::update_removed", [on_error]() {
-                    MoonrakerError err;
-                    err.type = MoonrakerErrorType::FILE_NOT_FOUND;
-                    err.message = "Helper macros were removed";
-                    if (on_error) {
-                        on_error(err);
-                    }
-                });
-                return;
-            }
             token.defer("MacroManager::update_stage",
                         [this, keep = find_timelapse_include(installed),
                          save_vars = find_save_variables(installed), on_success,
@@ -496,17 +459,6 @@ void MacroManager::include_timelapse_macros(const std::string& repo_dir, Success
     api_.transfers().download_file(
         "config", kHelixMacrosFilename,
         [this, token, line, on_success, on_error](const std::string& content) {
-            if (is_removed_file(content)) {
-                token.defer("MacroManager::timelapse_include_removed", [on_error]() {
-                    MoonrakerError err;
-                    err.type = MoonrakerErrorType::FILE_NOT_FOUND;
-                    err.message = "Helper macros were removed";
-                    if (on_error) {
-                        on_error(err);
-                    }
-                });
-                return;
-            }
             if (has_timelapse_include(content)) {
                 spdlog::info("[HelixMacroManager] {} already includes the timelapse macros",
                              kHelixMacrosFilename);
@@ -691,19 +643,21 @@ void MacroManager::uninstall(SuccessCallback on_success, ErrorCallback on_error)
 
     auto token = lifetime_.token();
 
-    // printer.cfg first (backed up), the files after. The files are emptied, not
-    // deleted: an include of them that this does not find, in another file or
-    // spelled another way, must still load. A failure after the first step leaves
-    // Klipper starting on the old files, and a retry finishes the job. Restarting
-    // Klipper is the caller's call: it knows whether a print is running.
     remove_include_from_config(
         {kHelixMacrosFilename, skip_wrappers::FILENAME},
         [this, token, on_success, on_error]() {
-            token.defer("MacroManager::uninstall_empty", [this, on_success, on_error]() {
-                empty_macro_file(
+            // L081 Mechanism C: defer chained this-> work to main thread
+            // (remove_include cb fires on HTTP bg thread).
+            token.defer("MacroManager::uninstall_delete", [this, on_success, on_error]() {
+                delete_macro_file(
                     kHelixMacrosFilename,
                     [this, on_success, on_error]() {
-                        empty_macro_file(skip_wrappers::FILENAME, on_success, on_error);
+                        delete_macro_file(
+                            skip_wrappers::FILENAME,
+                            [this, on_success, on_error]() {
+                                request_restart(on_success, on_error);
+                            },
+                            on_error);
                     },
                     on_error);
             });
@@ -848,12 +802,58 @@ void MacroManager::add_include_to_config(bool with_skips, SuccessCallback on_suc
                 return;
             }
 
-            token.defer("MacroManager::add_include_upload",
-                        [this, on_success, on_error, original_content = content,
-                         modified_content = std::move(modified_content)]() {
-                            write_printer_cfg_with_backup(original_content, modified_content,
-                                                          on_success, on_error);
-                        });
+            // Defer the upload kick-off to main thread (needs api_)
+            const std::string backup_name = printer_cfg_backup_name();
+            token.defer(
+                "MacroManager::add_include_upload",
+                [this, on_success, on_error, backup_name, original_content = content,
+                 modified_content = std::move(modified_content)]() mutable {
+                    // Back up the original first: if the backup upload
+                    // fails, the overwrite must not happen. Its
+                    // completion fires on the HTTP lane, so the
+                    // follow-up upload kick-off hops back to main.
+                    api_.transfers().upload_file_with_name(
+                        "config", "", backup_name, original_content,
+                        lifetime_.bg_cb(
+                            "MacroManager::backup_done",
+                            [this, on_success, on_error, backup_name,
+                             modified_content = std::move(modified_content)]() mutable {
+                                spdlog::info("[HelixMacroManager] Backed up printer.cfg "
+                                             "to {}",
+                                             backup_name);
+                                api_.transfers().upload_file_with_name(
+                                    "config", "", "printer.cfg", modified_content,
+                                    lifetime_.bg_cb(
+                                        "MacroManager::add_include_done",
+                                        [on_success]() {
+                                            spdlog::info("[HelixMacroManager] Successfully added "
+                                                         "include to printer.cfg");
+                                            if (on_success) {
+                                                on_success();
+                                            }
+                                        }),
+                                    lifetime_.bg_cb("MacroManager::add_include_failed",
+                                                    [on_error](const MoonrakerError& err) {
+                                                        spdlog::error(
+                                                            "[HelixMacroManager] Failed to upload "
+                                                            "modified printer.cfg: {}",
+                                                            err.message);
+                                                        if (on_error) {
+                                                            on_error(err);
+                                                        }
+                                                    }));
+                            }),
+                        lifetime_.bg_cb("MacroManager::backup_failed",
+                                        [on_error, backup_name](const MoonrakerError& err) {
+                                            spdlog::error("[HelixMacroManager] Backup upload of {} "
+                                                          "failed - refusing to overwrite "
+                                                          "printer.cfg: {}",
+                                                          backup_name, err.message);
+                                            if (on_error) {
+                                                on_error(err);
+                                            }
+                                        }));
+                });
         },
         // Download error — fires on the HTTP lane; hop the caller's continuation.
         lifetime_.bg_cb("MacroManager::download_failed", [on_error](const MoonrakerError& err) {
@@ -864,50 +864,6 @@ void MacroManager::add_include_to_config(bool with_skips, SuccessCallback on_suc
         }));
 }
 
-void MacroManager::write_printer_cfg_with_backup(const std::string& original,
-                                                 const std::string& modified,
-                                                 SuccessCallback on_success,
-                                                 ErrorCallback on_error) {
-    // The upload overwrites printer.cfg wholesale, so the original goes to a
-    // sibling first, and a failed backup means no overwrite. The backup's
-    // completion fires on the HTTP lane; bg_cb hops the follow-up to main.
-    const std::string backup_name = printer_cfg_backup_name();
-    api_.transfers().upload_file_with_name(
-        "config", "", backup_name, original,
-        lifetime_.bg_cb(
-            "MacroManager::backup_done",
-            [this, on_success, on_error, backup_name, modified]() {
-                spdlog::info("[HelixMacroManager] Backed up printer.cfg to {}", backup_name);
-                api_.transfers().upload_file_with_name(
-                    "config", "", "printer.cfg", modified,
-                    lifetime_.bg_cb("MacroManager::printer_cfg_written",
-                                    [on_success]() {
-                                        spdlog::info("[HelixMacroManager] Wrote printer.cfg");
-                                        if (on_success) {
-                                            on_success();
-                                        }
-                                    }),
-                    lifetime_.bg_cb("MacroManager::printer_cfg_write_failed",
-                                    [on_error](const MoonrakerError& err) {
-                                        spdlog::error("[HelixMacroManager] Failed to upload "
-                                                      "modified printer.cfg: {}",
-                                                      err.message);
-                                        if (on_error) {
-                                            on_error(err);
-                                        }
-                                    }));
-            }),
-        lifetime_.bg_cb("MacroManager::backup_failed",
-                        [on_error, backup_name](const MoonrakerError& err) {
-                            spdlog::error("[HelixMacroManager] Backup upload of {} failed - "
-                                          "refusing to overwrite printer.cfg: {}",
-                                          backup_name, err.message);
-                            if (on_error) {
-                                on_error(err);
-                            }
-                        }));
-}
-
 void MacroManager::remove_include_from_config(std::vector<std::string> filenames,
                                               SuccessCallback on_success, ErrorCallback on_error) {
     spdlog::info("[HelixMacroManager] Removing include lines from printer.cfg");
@@ -916,9 +872,11 @@ void MacroManager::remove_include_from_config(std::vector<std::string> filenames
 
     api_.transfers().download_file(
         "config", "printer.cfg",
-        // Download success - runs on the HTTP bg thread: parse here, then hop
-        // to main for everything that touches api_.
-        [this, token, filenames, on_success, on_error](const std::string& content) {
+        // Download success — runs on HTTP bg thread.
+        // L081 Mechanism C: do pure parsing/construction locally on BG, then defer
+        // the api_-> kick-off to main thread.
+        [this, token, filenames = std::move(filenames), on_success,
+         on_error](const std::string& content) {
             std::string modified_content = without_includes(content, filenames);
             if (modified_content == content) {
                 spdlog::info("[HelixMacroManager] Include lines not found in printer.cfg");
@@ -929,11 +887,32 @@ void MacroManager::remove_include_from_config(std::vector<std::string> filenames
                 });
                 return;
             }
-            token.defer("MacroManager::remove_include_upload",
-                        [this, on_success, on_error, original = content,
-                         modified = std::move(modified_content)]() {
-                            write_printer_cfg_with_backup(original, modified, on_success, on_error);
-                        });
+
+            // Defer the upload kick-off to main thread (needs api_)
+            token.defer("MacroManager::remove_include_upload", [this, on_success, on_error,
+                                                                modified_content = std::move(
+                                                                    modified_content)]() mutable {
+                api_.transfers().upload_file_with_name(
+                    "config", "", "printer.cfg", modified_content,
+                    lifetime_.bg_cb("MacroManager::remove_include_done",
+                                    [on_success]() {
+                                        spdlog::info("[HelixMacroManager] Successfully removed "
+                                                     "include from printer.cfg");
+                                        if (on_success) {
+                                            on_success();
+                                        }
+                                    }),
+                    lifetime_.bg_cb("MacroManager::remove_include_failed",
+                                    [on_error](const MoonrakerError& err) {
+                                        spdlog::error(
+                                            "[HelixMacroManager] Failed to upload modified "
+                                            "printer.cfg: {}",
+                                            err.message);
+                                        if (on_error) {
+                                            on_error(err);
+                                        }
+                                    }));
+            });
         },
         // Download error - fires on the HTTP lane; hop the caller's continuation.
         lifetime_.bg_cb("MacroManager::remove_include_download_failed",
@@ -958,48 +937,18 @@ void MacroManager::delete_macro_file(const std::string& filename, SuccessCallbac
                                 on_success();
                             }
                         }),
-        lifetime_.bg_cb("MacroManager::delete_failed", [on_success,
-                                                        on_error](const MoonrakerError& err) {
-            // Already gone is fine. Moonraker answers a missing file
-            // with 400 "Invalid file path", not 404.
-            if (err.type == MoonrakerErrorType::FILE_NOT_FOUND ||
-                (err.code == 400 && err.message.find("Invalid file path") != std::string::npos)) {
-                spdlog::debug("[HelixMacroManager] Macro file already deleted");
-                if (on_success) {
-                    on_success(); // Continue with success path
-                }
-            } else if (on_error) {
-                on_error(err);
-            }
-        }));
-}
-
-void MacroManager::empty_macro_file(const std::string& filename, SuccessCallback on_success,
-                                    ErrorCallback on_error) {
-    auto token = lifetime_.token();
-    api_.transfers().download_file(
-        "config", filename,
-        [this, token, filename, on_success, on_error](const std::string&) {
-            token.defer("MacroManager::empty_write", [this, filename, on_success, on_error]() {
-                upload_macro_file(filename, kRemovedFileText, on_success, on_error);
-            });
-        },
-        lifetime_.bg_cb("MacroManager::empty_read_failed",
-                        [filename, on_success, on_error](const MoonrakerError& err) {
-                            // A file that is not there needs no emptying, and is not created.
+        lifetime_.bg_cb("MacroManager::delete_failed",
+                        [on_success, on_error](const MoonrakerError& err) {
+                            // File might not exist - that's OK for uninstall
                             if (err.type == MoonrakerErrorType::FILE_NOT_FOUND) {
-                                spdlog::debug("[HelixMacroManager] {} is not there", filename);
+                                spdlog::debug("[HelixMacroManager] Macro file already deleted");
                                 if (on_success) {
-                                    on_success();
+                                    on_success(); // Continue with success path
                                 }
                             } else if (on_error) {
                                 on_error(err);
                             }
                         }));
-}
-
-bool MacroManager::is_removed_file(const std::string& content) {
-    return content.rfind(kRemovedFileText, 0) == 0;
 }
 
 } // namespace helix

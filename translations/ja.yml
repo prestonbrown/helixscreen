@@ -288,7 +288,6 @@ translations:
   A print holds the printer. Continue once it ends.: "印刷中のためプリンターを使用できません。印刷が終わってから続行してください。"
   A print is already running: 'すでに印刷中です'
   A print is already running.: すでに印刷中です。
-  "A print is in progress - remove the macros after it ends": "印刷中です - マクロの削除は印刷後に行ってください"
   A print is in progress - restart still pending: '印刷中です - 再起動は保留中'
   A print is on the bed. {} may move the toolhead into it. Run it?: 'ベッド上に印刷物があります。{} はツールヘッドを印刷物に接触させる可能性があります。実行しますか？'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: このゲートで印刷中です。HelixScreen 側のコピーはクリアしました。印刷終了後に再度クリアしてください。
@@ -1462,7 +1461,6 @@ translations:
   : "印刷中は、ヒーター、ファン、ライトごとのチップ、開始シーケンスのチェックリスト、進行状況と操作をまとめたバーが表示されます。"
   "Every screen and setting explained": "すべての画面と設定の説明"
   "Getting Started": "はじめに"
-  "Helper macros removed - Klipper restarting": "ヘルパーマクロを削除しました - Klipper を再起動しています"
   "Here's a quick look at what changed since your last version.": "前回のバージョンからの変更点を簡単に説明します。"
   'Klipper has not come up. It may not be running on the printer.': 'Klipper が起動していません。プリンターで実行されていない可能性があります。'
   'Klipper: {}': "Klipper: {}"
@@ -2127,7 +2125,6 @@ translations:
   Failed to read moonraker.conf.: moonraker.confの読み込みに失敗しました。
   Failed to read printer status: プリンターステータスの読み込みに失敗しました
   Failed to refresh file list: ファイルリストの更新に失敗しました
-  "Failed to remove helper macros": "ヘルパーマクロを削除できませんでした"
   Failed to render label: ラベルのレンダリングに失敗しました
   'Failed to reprint: {}': '再印刷に失敗しました: {}'
   Failed to reset theme: テーマのリセットに失敗しました
@@ -2668,7 +2665,6 @@ translations:
   Help improve HelixScreen?: HelixScreenの改善に協力しますか？
   Helper Macros: 'ヘルパーマクロ'
   Helper macros already installed: 'ヘルパーマクロはすでにインストールされています'
-  "Helper macros are not installed": "ヘルパーマクロはインストールされていません"
   Helper macros are up to date: 'ヘルパーマクロは最新です'
   Hex: 16進
   Hide Firmware Noise: ファームウェアノイズを非表示
@@ -3378,7 +3374,6 @@ translations:
   Macros: マクロ
   Macros installed - restart pending: 'マクロをインストールしました - 再起動は保留中'
   Macros installed. Restart Klipper after the print to activate them.: 'マクロをインストールしました。印刷後に Klipper を再起動すると有効になります。'
-  "Macros removed. Restart Klipper after the print to finish.": "マクロを削除しました。完了するには印刷後に Klipper を再起動してください。"
   Macros updated. Restart Klipper after the print to activate them.: 'マクロを更新しました。印刷後に Klipper を再起動すると有効になります。'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': マクロ、G-code コンソール、キャリブレーションツール（PID、入力シェイパー、Z オフセット）、ファームウェア更新、開発者向けユーティリティ。
   Main LED Strip: メインLEDストリップ
@@ -4692,8 +4687,6 @@ translations:
   Remove: 削除
   Remove Filament: 'フィラメントを取り外す'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: printer.cfg から HelixScreen の include 行を削除します。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます
-  "Remove Helper Macros": "ヘルパーマクロを削除"
-  "Remove Helper Macros?": "ヘルパーマクロを削除しますか？"
   Remove PIN: PIN を削除
   Remove Spoolman?: Spoolman を削除しますか？
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: 外れた部品を取り除いてノズルを掃除してから、再開してください。誤検出の場合は、NOZZLE_CONTROL WEIGHT= で上限を上げてください。
@@ -4714,12 +4707,10 @@ translations:
 
   Remove the spools now?: 今スプールを取り出しますか?
 
-  "Remove them and restart Klipper": "削除して Klipper を再起動します"
   Remove tool: ツールを取り外す
   Remove whatever blocks the axis and home again before resuming.: 軸の動きを妨げているものを取り除き、再開する前に再度ホーミングしてください。
   Remove your tags for this image?: この画像のタグを削除しますか？
   Remove your tags for this image? Its chips go back to the shipped positions.: この画像のタグを削除しますか？チップは出荷時の位置に戻ります。
-  "Removed, restart Klipper": "削除済み、Klipper を再起動してください"
   Rename: 名前を変更
   Rename Fan: ファン名を変更
   Rename Mesh Profile: メッシュプロファイルの名前を変更
@@ -5986,7 +5977,6 @@ translations:
   The heater will cycle on and off several times.: ヒーターは数回オン/オフを繰り返します。
   The height where the left side is cleanest, then where the front is.: "左側が最もきれいな高さ、次に手前が最もきれいな高さ。"
   The helper macros are installed and activate after Klipper restarts.: 'ヘルパーマクロはインストール済みで、Klipper の再起動後に有効になります。'
-  "The helper macros are removed and stop after Klipper restarts.": "ヘルパーマクロは削除済みで、Klipper の再起動後に停止します。"
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'ホストコンピューターが制御ボードへ時間内に移動を送れませんでした。通常は過負荷が原因です: CPU やスワップの使用率が高い、SD カードが遅い、電源が不安定、またはウェブカメラの配信です。'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6491,8 +6481,6 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: 'このスプールの詳細はまだ Spoolman から読み込まれていません。もう一度お試しください。'
   This strip did not print.: このストリップは印刷されませんでした。
   This system does not support bypass mode: 'このシステムはバイパスモードに対応していません'
-  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : "printer.cfg からヘルパーマクロの include 行を取り除き、マクロのファイルを空にして、Klipper を再起動します。印刷ヘルパー、レイヤー方式のタイムラプス、HelixScreen が追加した [save_variables] は使えなくなり、HELIX_ コマンドを使うご自身のマクロも動作しなくなります。"
   This theme: このテーマ
   'This tool has no number with a T command: assign it one first': 'このツールには T コマンドの番号がありません: 先に番号を割り当ててください'
   This tool probes each bed screw and tells you how much to adjust.: このツールは各ベッドネジをプローブし、どのくらい調整が必要かを教えます。

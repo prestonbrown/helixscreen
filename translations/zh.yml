@@ -288,7 +288,6 @@ translations:
   A print holds the printer. Continue once it ends.: "打印机正在打印。打印结束后再继续。"
   A print is already running: '已有打印正在进行'
   A print is already running.: 已有打印正在进行。
-  "A print is in progress - remove the macros after it ends": "正在打印 - 请在打印结束后移除宏"
   A print is in progress - restart still pending: '打印进行中 - 重启待执行'
   A print is on the bed. {} may move the toolhead into it. Run it?: '热床上有打印件。{} 可能会将工具头移入打印件。要运行吗？'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: 此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。
@@ -1462,7 +1461,6 @@ translations:
   : "打印时，您可以看到每个加热器、风扇和灯的状态标签、启动流程清单，以及集中在一条栏中的进度和控制按钮。"
   "Every screen and setting explained": "每个界面和设置的说明"
   "Getting Started": "入门"
-  "Helper macros removed - Klipper restarting": "帮助宏已移除 - 正在重启 Klipper"
   "Here's a quick look at what changed since your last version.": "快速了解自您上个版本以来的变化。"
   'Klipper has not come up. It may not be running on the printer.': 'Klipper 尚未启动。它可能没有在打印机上运行。'
   'Klipper: {}': "Klipper: {}"
@@ -2127,7 +2125,6 @@ translations:
   Failed to read moonraker.conf.: 读取 moonraker.conf 失败。
   Failed to read printer status: 读取打印机状态失败
   Failed to refresh file list: 刷新文件列表失败
-  "Failed to remove helper macros": "移除帮助宏失败"
   Failed to render label: 渲染标签失败
   'Failed to reprint: {}': '重新打印失败: {}'
   Failed to reset theme: 重置主题失败
@@ -2668,7 +2665,6 @@ translations:
   Help improve HelixScreen?: 帮助改进 HelixScreen？
   Helper Macros: '帮助宏'
   Helper macros already installed: '帮助宏已安装'
-  "Helper macros are not installed": "帮助宏未安装"
   Helper macros are up to date: '帮助宏已是最新版本'
   Hex: 十六进制
   Hide Firmware Noise: 隐藏固件噪声
@@ -3378,7 +3374,6 @@ translations:
   Macros: 宏
   Macros installed - restart pending: '宏已安装 - 重启待执行'
   Macros installed. Restart Klipper after the print to activate them.: '宏已安装。打印结束后重启 Klipper 即可启用。'
-  "Macros removed. Restart Klipper after the print to finish.": "宏已移除。打印结束后请重启 Klipper 以完成。"
   Macros updated. Restart Klipper after the print to activate them.: '宏已更新。打印结束后重启 Klipper 即可启用。'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 宏、G-code 控制台、校准工具（PID、输入整形、Z 偏移）、固件更新以及开发者实用工具。
   Main LED Strip: 主 LED 灯带
@@ -4692,8 +4687,6 @@ translations:
   Remove: 移除
   Remove Filament: '取出耗材'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: 从 printer.cfg 中移除 HelixScreen 的 include 行；恢复时将使用打印机的默认网格配置
-  "Remove Helper Macros": "移除帮助宏"
-  "Remove Helper Macros?": "移除帮助宏？"
   Remove PIN: 移除 PIN
   Remove Spoolman?: 移除 Spoolman？
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: 请移除松脱的部件并清理喷嘴，然后恢复。如果是误报，请用 NOZZLE_CONTROL WEIGHT= 调高上限。
@@ -4714,12 +4707,10 @@ translations:
 
   Remove the spools now?: 现在取下料盘吗?
 
-  "Remove them and restart Klipper": "移除并重启 Klipper"
   Remove tool: 取下工具
   Remove whatever blocks the axis and home again before resuming.: 请移除阻挡该轴的物体，并在恢复前重新归位。
   Remove your tags for this image?: 删除此图片的标记？
   Remove your tags for this image? Its chips go back to the shipped positions.: 删除此图片的标记？标签将回到出厂位置。
-  "Removed, restart Klipper": "已移除，请重启 Klipper"
   Rename: 重命名
   Rename Fan: 重命名风扇
   Rename Mesh Profile: 重命名网格配置
@@ -5986,7 +5977,6 @@ translations:
   The heater will cycle on and off several times.: 加热器将多次开关循环。
   The height where the left side is cleanest, then where the front is.: "左侧最干净的高度，然后是前面最干净的高度。"
   The helper macros are installed and activate after Klipper restarts.: '帮助宏已安装，将在 Klipper 重启后启用。'
-  "The helper macros are removed and stop after Klipper restarts.": "帮助宏已移除，Klipper 重启后停止生效。"
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 主机未能及时向控制板发送移动指令，通常是因为负载过高：CPU 或交换空间占用高、SD 卡太慢、电源不稳，或正在推送摄像头视频流。
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6491,8 +6481,6 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: '此料盘的详细信息尚未从 Spoolman 加载。请重试。'
   This strip did not print.: 这条测试条没有打印。
   This system does not support bypass mode: '此系统不支持旁通模式'
-  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : "这会从 printer.cfg 中去掉帮助宏的 include 行，清空宏文件，然后重启 Klipper。打印辅助功能、按层模式延时摄影，以及 HelixScreen 添加的 [save_variables] 将停止工作，调用 HELIX_ 命令的自定义宏也一样。"
   This theme: 此主题
   'This tool has no number with a T command: assign it one first': 此工具没有带 T 命令的编号：请先分配一个
   This tool probes each bed screw and tells you how much to adjust.: 此工具探测每个热床螺丝并告诉您需要调整多少。

@@ -286,7 +286,6 @@ translations:
   A print holds the printer. Continue once it ends.: A print holds the printer. Continue once it ends.
   A print is already running: A print is already running
   A print is already running.: A print is already running.
-  A print is in progress - remove the macros after it ends: A print is in progress - remove the macros after it ends
   A print is in progress - restart still pending: A print is in progress - restart still pending
   A print is on the bed. {} may move the toolhead into it. Run it?: A print is on the bed. {} may move the toolhead into it. Run it?
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.
@@ -1465,7 +1464,6 @@ translations:
   : "During a print, see a chip for each heater, fan, and light, a checklist of the start sequence, and progress with controls in one strip."
   "Every screen and setting explained": "Every screen and setting explained"
   "Getting Started": "Getting Started"
-  Helper macros removed - Klipper restarting: Helper macros removed - Klipper restarting
   "Here's a quick look at what changed since your last version.": "Here's a quick look at what changed since your last version."
   'Klipper has not come up. It may not be running on the printer.': 'Klipper has not come up. It may not be running on the printer.'
   'Klipper: {}': 'Klipper: {}'
@@ -2120,7 +2118,6 @@ translations:
   Failed to read moonraker.conf.: Failed to read moonraker.conf.
   Failed to read printer status: Failed to read printer status
   Failed to refresh file list: Failed to refresh file list
-  Failed to remove helper macros: Failed to remove helper macros
   Failed to render label: Failed to render label
   'Failed to reprint: {}': 'Failed to reprint: {}'
   Failed to reset theme: Failed to reset theme
@@ -2658,7 +2655,6 @@ translations:
   Help improve HelixScreen?: Help improve HelixScreen?
   Helper Macros: Helper Macros
   Helper macros already installed: Helper macros already installed
-  Helper macros are not installed: Helper macros are not installed
   Helper macros are up to date: Helper macros are up to date
   Hex: Hex
   Hide Firmware Noise: Hide Firmware Noise
@@ -3355,7 +3351,6 @@ translations:
   Macros: Macros
   Macros installed - restart pending: Macros installed - restart pending
   Macros installed. Restart Klipper after the print to activate them.: Macros installed. Restart Klipper after the print to activate them.
-  Macros removed. Restart Klipper after the print to finish.: Macros removed. Restart Klipper after the print to finish.
   Macros updated. Restart Klipper after the print to activate them.: Macros updated. Restart Klipper after the print to activate them.
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.'
   Main LED Strip: Main LED Strip
@@ -4670,8 +4665,6 @@ translations:
   Remove: Remove
   Remove Filament: Remove Filament
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile
-  Remove Helper Macros: Remove Helper Macros
-  Remove Helper Macros?: Remove Helper Macros?
   Remove PIN: Remove PIN
   Remove Spoolman?: Remove Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.
@@ -4689,12 +4682,10 @@ translations:
   Remove the spools: Remove the spools
   Remove the spools from the bed: Remove the spools from the bed
   Remove the spools now?: Remove the spools now?
-  Remove them and restart Klipper: Remove them and restart Klipper
   Remove tool: Remove tool
   Remove whatever blocks the axis and home again before resuming.: Remove whatever blocks the axis and home again before resuming.
   Remove your tags for this image?: Remove your tags for this image?
   Remove your tags for this image? Its chips go back to the shipped positions.: Remove your tags for this image? Its chips go back to the shipped positions.
-  Removed, restart Klipper: Removed, restart Klipper
   Rename: Rename
   Rename Fan: Rename Fan
   Rename Mesh Profile: Rename Mesh Profile
@@ -5955,7 +5946,6 @@ translations:
   The heater will cycle on and off several times.: The heater will cycle on and off several times.
   The height where the left side is cleanest, then where the front is.: The height where the left side is cleanest, then where the front is.
   The helper macros are installed and activate after Klipper restarts.: The helper macros are installed and activate after Klipper restarts.
-  The helper macros are removed and stop after Klipper restarts.: The helper macros are removed and stop after Klipper restarts.
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6450,8 +6440,6 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: This spool's details haven't loaded from Spoolman yet. Try again.
   This strip did not print.: This strip did not print.
   This system does not support bypass mode: This system does not support bypass mode
-  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
   This theme: This theme
   'This tool has no number with a T command: assign it one first': 'This tool has no number with a T command: assign it one first'
   This tool probes each bed screw and tells you how much to adjust.: This tool probes each bed screw and tells you how much to adjust.

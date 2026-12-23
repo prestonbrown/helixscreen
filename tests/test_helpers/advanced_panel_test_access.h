@@ -51,10 +51,6 @@ struct AdvancedPanelTestAccess {
         panel.handle_helix_macros_update_clicked();
     }
 
-    static void tap_macros_uninstall_row(AdvancedPanel& panel) {
-        panel.handle_helix_macros_uninstall_clicked();
-    }
-
     /// The panel wires this itself at init_subjects(); tests driving handlers
     /// without that path attach it explicitly.
     static void wire_macro_observer(AdvancedPanel& panel) {
