@@ -986,6 +986,56 @@ json extruder_settings(const std::string& control) {
 
 } // namespace
 
+TEST_CASE("judge_restart_poll counts a READY or ERROR only once the restart shows",
+          "[plugin_config_edit][config][restart_watch]") {
+    struct Poll {
+        std::optional<KlippyState> state;
+        int ms;
+        RestartVerdict verdict;
+    };
+    struct Row {
+        const char* name;
+        int timeout_ms;
+        std::vector<Poll> polls;
+    };
+    constexpr auto kWait = RestartVerdict::Waiting;
+    constexpr auto kReady = RestartVerdict::Ready;
+    constexpr auto kFail = RestartVerdict::Failed;
+    const Row rows[] = {
+        {"a READY lingering from before the restart is not the new Klippy",
+         30000,
+         {{KlippyState::READY, 500, kWait},
+          {std::nullopt, 1000, kWait},
+          {KlippyState::STARTUP, 1500, kWait},
+          {KlippyState::READY, 4000, kReady}}},
+        {"an ERROR after the restart fails at once",
+         30000,
+         {{KlippyState::STARTUP, 500, kWait}, {KlippyState::ERROR, 1000, kFail}}},
+        {"an ERROR from before the restart is waited past",
+         30000,
+         {{KlippyState::ERROR, 500, kWait}, {KlippyState::ERROR, 2000, kFail}}},
+        {"a restart too fast to see still counts once it settles",
+         kSafeEditRestartTimeoutMs,
+         {{KlippyState::READY, 1999, kWait}, {KlippyState::READY, 2000, kReady}}},
+        {"a slow board's 40 s startup is waited out, one that never ends fails",
+         kSafeEditRestartTimeoutMs,
+         {{std::nullopt, 3000, kWait},
+          {KlippyState::STARTUP, 40000, kWait},
+          {KlippyState::STARTUP, 120000, kFail}}},
+        {"a SHUTDOWN waits out the timeout, then fails",
+         10000,
+         {{KlippyState::SHUTDOWN, 9999, kWait}, {KlippyState::SHUTDOWN, 10000, kFail}}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        RestartWatch watch = restart_watch_for(row.timeout_ms);
+        for (const Poll& poll : row.polls) {
+            CAPTURE(poll.ms);
+            CHECK(judge_restart_poll(watch, poll.state, poll.ms) == poll.verdict);
+        }
+    }
+}
+
 TEST_CASE("settings_hold compares what configfile.settings reports",
           "[plugin_config_edit][config][restart_watch]") {
     const json settings = {{"extruder", {{"control", "mpc"}, {"heater_power", 50.0}}},
