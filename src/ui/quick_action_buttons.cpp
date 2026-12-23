@@ -228,7 +228,7 @@ void QuickActionButtons::execute(size_t index, IMoonrakerAPI* api, const Lifetim
     if (slot_works_on_head(*slot)) {
         const auto& tools = ToolState::instance();
         run_req.tool_number = tools.own_tool_number(tools.active_tool_index());
-        run_req.needs_tool = tools.has_multiple_toolheads();
+        run_req.needs_tool = tools.tool_numbers_pick_heads();
     }
     // Asked past the held-job question, so nobody confirms a run that cannot be sent.
     MacroRunRequest past_confirm = run_req;

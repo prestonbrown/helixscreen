@@ -56,7 +56,7 @@ helix::MacroRunRequest macro_request(const std::string& macro_name, ParamPolicy 
         policy == ParamPolicy::Suppress ? std::map<std::string, std::string>{} : known_values;
     req.saved_values = defaults.values;
     req.tool_number = ToolState::instance().own_tool_number(tool_index);
-    req.needs_tool = ToolState::instance().has_multiple_toolheads();
+    req.needs_tool = ToolState::instance().tool_numbers_pick_heads();
     return req;
 }
 

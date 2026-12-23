@@ -534,6 +534,19 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout purge routes through the shared
     FilamentRunoutHandlerTestAccess::dispatch_purge(handler);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(mock_client.gcode_script_history().size() == sent);
+
+    // Lanes and heads both number tools there: the macro runs as written.
+    helix::ToolTopology topo;
+    topo.tool_count = 2;
+    topo.tool_to_slot = {0, 1};
+    topo.tool_extruder = {"extruder", "extruder1"};
+    topo.tools_are_lanes = true;
+    topo.active_tool = 1;
+    helix::ToolState::instance().set_ams_topology(topo);
+    FilamentRunoutHandlerTestAccess::dispatch_purge(handler);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(mock_client.gcode_script_history().size() == sent + 1);
+    CHECK(mock_client.gcode_script_history().back() == "PURGE");
     helix::ToolState::instance().clear_backend_active_tool();
     helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
     helix::ToolState::instance().deinit_subjects();
