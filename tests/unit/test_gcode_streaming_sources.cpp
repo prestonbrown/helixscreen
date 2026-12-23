@@ -585,3 +585,35 @@ TEST_CASE("GCodeLayerRenderer switches from a parsed file to streaming and back"
     CHECK(renderer.get_gcode() == &gcode);
     CHECK(renderer.get_streaming_controller() == nullptr);
 }
+
+namespace {
+
+static constexpr size_t kMb = 1024 * 1024;
+
+template <typename T> struct ScopedConfigValue {
+    const char* key;
+    T original;
+    ScopedConfigValue(const char* k, T value)
+        : key(k), original(helix::Config::get_instance()->get<T>(k, T{})) {
+        helix::Config::get_instance()->set<T>(key, value);
+    }
+    ~ScopedConfigValue() {
+        helix::Config::get_instance()->set<T>(key, original);
+    }
+};
+
+} // namespace
+
+TEST_CASE("force_streaming in the streaming section forces streaming mode", "[gcode][streaming]") {
+    ScopedConfigValue<std::string> mode("/gcode_viewer/streaming_mode", "auto");
+    ScopedConfigValue<bool> force("/streaming/force_streaming", true);
+    CHECK(get_gcode_streaming_mode() == GCodeStreamingMode::ON);
+}
+
+TEST_CASE("threshold_mb streams files above it even when RAM would allow a full load",
+          "[gcode][streaming]") {
+    ScopedConfigValue<int> threshold("/streaming/threshold_mb", 2);
+    auto mem = make_mem(8 * kGbKb, 4 * kGbKb); // RAM alone would full-load ~109MB
+    CHECK(should_use_gcode_streaming(3 * kMb, mem));
+    CHECK_FALSE(should_use_gcode_streaming(1 * kMb, mem));
+}

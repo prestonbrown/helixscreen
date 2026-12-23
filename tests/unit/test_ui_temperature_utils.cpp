@@ -176,3 +176,48 @@ TEST_CASE("Temperature Utils: default cooldown turns off every extruder heater",
         CHECK(build_cooldown_gcode(edited, {"extruder", "extruder1"}, "") == edited);
     }
 }
+
+TEST_CASE("Temperature Utils: extrusion_floor_c rounds a fractional minimum up",
+          "[temp_utils][safety]") {
+    SafetyLimits limits;
+    limits.min_extrude_temp_celsius = 180.5;
+    CHECK(extrusion_floor_c(limits) == 181);
+
+    limits.min_extrude_temp_celsius = 180.0;
+    CHECK(extrusion_floor_c(limits) == 180);
+
+    limits.min_extrude_temp_celsius = 0.0;
+    CHECK(extrusion_floor_c(limits) == 0);
+}
+
+TEST_CASE("Temperature Utils: floor and ceiling are the named extruder's own",
+          "[temp_utils][safety]") {
+    SafetyLimits limits;
+    limits.min_extrude_temp_celsius = 170.0;
+    limits.set_max_temp_for("heater_bed", 120.0);
+    REQUIRE(limits.max_temperature_celsius > 290.0);
+    const int global_max = static_cast<int>(limits.max_temperature_celsius);
+    // Before the extruder section is read, the global ceiling and not another heater's.
+    CHECK(nozzle_max_temp_c(limits) == global_max);
+
+    limits.set_min_extrude_temp_for("extruder", 170.0);
+    limits.set_max_temp_for("extruder", 280.0);
+    limits.set_min_extrude_temp_for("extruder1", 200.5);
+    limits.set_max_temp_for("extruder1", 250.5);
+    const struct {
+        const char* extruder; ///< nullptr: none named, so the primary one
+        int floor, ceiling;
+    } rows[] = {
+        {nullptr, 170, 280},
+        // The floor rounds up and the ceiling down, so neither is ever overstepped.
+        {"extruder1", 201, 250},
+        {"extruder2", 170, global_max}, // never read
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.extruder ? row.extruder : "primary");
+        CHECK((row.extruder ? extrusion_floor_c(limits, row.extruder)
+                            : extrusion_floor_c(limits)) == row.floor);
+        CHECK((row.extruder ? nozzle_max_temp_c(limits, row.extruder)
+                            : nozzle_max_temp_c(limits)) == row.ceiling);
+    }
+}

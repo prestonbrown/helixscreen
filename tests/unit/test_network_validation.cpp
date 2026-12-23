@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../include/netd_protocol.h"
 #include "hv/base64.h"
 #include "lan_sweep.h"
 #include "netd_protocol.h"
@@ -26,8 +27,10 @@
 
 using helix::connect_failure_hint;
 using helix::ConnectFailureKind;
+using helix::netd::Ack;
 using helix::netd::LineAssembler;
 using helix::netd::NetdSnapshot;
+using helix::netd::ScanRow;
 using helix_test::b64;
 using helix_test::EnvVarGuard;
 
@@ -224,4 +227,13 @@ TEST_CASE("netd query_snapshot gives up on a socket nobody answers", "[netd][pro
     for (const int c : fds) {
         ::close(c);
     }
+}
+
+TEST_CASE("netd auth failure reasons classify exactly", "[netd][protocol]") {
+    REQUIRE(helix::netd::is_auth_failure_reason("WRONG_KEY"));
+    REQUIRE(helix::netd::is_auth_failure_reason("AUTH_FAILED"));
+    REQUIRE(helix::netd::is_auth_failure_reason("INVALID_PSK"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason("SCAN_FAILED"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason("BUSY"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason(""));
 }

@@ -176,3 +176,14 @@ TEST_CASE("full backup-restore cycle survives simulated Moonraker wipe", "[confi
     REQUIRE(helix::text_io::read_file(config_path).value_or("") == R"({"printer":"voron"})");
     REQUIRE(helix::text_io::read_file(env_path).value_or("") == "MOONRAKER_HOST=192.168.1.100");
 }
+
+TEST_CASE("restore_from_backup skips when target exists", "[config_backup]") {
+    TmpDir dir("restore_exists");
+    std::string target = dir.file("config.json");
+    std::string backup = dir.file("config.backup");
+    write_file(target, "original");
+    write_file(backup, "backup_data");
+
+    REQUIRE_FALSE(restore_from_backup(target, "Config", {backup}));
+    REQUIRE(helix::text_io::read_file(target).value_or("") == "original");
+}

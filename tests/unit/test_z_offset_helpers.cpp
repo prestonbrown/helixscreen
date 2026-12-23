@@ -69,27 +69,9 @@ class SaveAvailableFixture : public LVGLTestFixture {
         return lv_subject_get_int(subj);
     }
 
-    /// The name XML binds. Separate from published() because a subject that
-    /// exists but was never registered leaves every binding inert.
-    int published_via_xml_name() {
-        lv_subject_t* subj = lv_xml_get_subject(nullptr, "z_offset_save_available");
-        REQUIRE(subj != nullptr);
-        return lv_subject_get_int(subj);
-    }
-
     void set_global_offset_mm(double mm) {
         get_printer_state().update_from_status(
             json{{"gcode_move", json{{"homing_origin", {0.0, 0.0, mm, 0.0}}}}});
-    }
-
-    void set_tool_dirty(bool dirty) {
-        if (dirty) {
-            // A new value each time: writing the saved value again is no change.
-            tool_z_um_ += 10;
-            ToolState::instance().set_tool_offset_local(0, helix::Axis::Z, tool_z_um_);
-        } else {
-            ToolState::instance().mark_tool_offsets_saved(0);
-        }
     }
 
     /// Whether each tool keeps its own Z offset, as init_tools() publishes it
@@ -104,11 +86,6 @@ class SaveAvailableFixture : public LVGLTestFixture {
         lv_subject_t* subj = lv_xml_get_subject(nullptr, "z_offset_save_enabled");
         REQUIRE(subj != nullptr);
         return lv_subject_get_int(subj);
-    }
-
-    void set_firmware_auto_saves(bool auto_saves) {
-        lv_subject_set_int(get_printer_state().profile_state().get_z_offset_can_save_subject(),
-                           auto_saves ? 0 : 1);
     }
 
     int tool_z_um_ = 50;

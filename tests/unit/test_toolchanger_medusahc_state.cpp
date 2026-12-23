@@ -199,3 +199,22 @@ TEST_CASE("A MedusaHC refuses a firmware remap and leaves the table alone",
     CHECK(tc.get_slot_info(2).mapped_tool == 2);
     CHECK_FALSE(sent_contains(tc, "ASSIGN_TOOL"));
 }
+
+TEST_CASE("Beside klipper-toolchanger a MedusaHC mounts with T<n> and parks with its own drop",
+          "[ams][toolchanger][medusahc][commands]") {
+    // klipper-toolchanger's SELECT_TOOL/UNSELECT_TOOL do not move this
+    // hardware; the controller's own T<n> macros do.
+    ToolChangerHelper tc(4);
+    wire(tc, irbis_tc_discovery());
+    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}},
+                 {"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
+
+    REQUIRE(tc.change_tool(2).success());
+    CHECK(tc.sent().back() == "T2");
+
+    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 2}}}});
+    REQUIRE(tc.park_active_tool().success());
+    // No DROP_TOOL macro in this config: the controller's pair it wraps.
+    CHECK(tc.sent().back() == "MHC_DROP\nMHC_CLOSE");
+    CHECK_FALSE(sent_contains(tc, "SELECT_TOOL"));
+}

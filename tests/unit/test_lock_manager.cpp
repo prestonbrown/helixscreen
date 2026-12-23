@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/lock_manager_test_access.h"
+#include "core/secret_compare.h"
 #include "lock_manager.h"
 #include "system/sha256_util.h"
 
@@ -200,4 +201,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "LockManager: lock_pin_set follows setting and
     CHECK(lv_subject_get_int(pin_set) == 1);
     mgr.remove_pin();
     CHECK(lv_subject_get_int(pin_set) == 0);
+}
+
+TEST_CASE("secret_equal compares whole secrets", "[lock]") {
+    CHECK(helix::secret_equal("abc123", "abc123"));
+    CHECK_FALSE(helix::secret_equal("abc123", "abc124"));
+    CHECK_FALSE(helix::secret_equal("xbc123", "abc123"));
+    CHECK_FALSE(helix::secret_equal("abc12", "abc123"));
+    CHECK(helix::secret_equal("", ""));
 }

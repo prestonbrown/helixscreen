@@ -29,7 +29,10 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::control_socket_dir;
+using helix::decide_http_bind;
 using helix::http_token_matches;
+using helix::HttpBindDecision;
 using helix::remote::RemotePointer;
 using namespace std::chrono_literals;
 using helix::ClientSocketResolution;
@@ -603,4 +606,68 @@ TEST_CASE("resolve_client_socket_path: one instance is picked, two equals are re
     result = resolve_client_socket_path({b.path()});
     CHECK(result.status == S::Ambiguous);
     CHECK(result.candidates.size() == 2);
+}
+
+namespace {
+
+// 32 hex chars - the shape `openssl rand -hex 16` produces.
+constexpr const char* kStrong = "9f2c41ab7e0d6835c1a4be97f30d5e62";
+
+} // namespace
+
+TEST_CASE("http bind: the host and token decide whether a listener may come up",
+          "[remote][ctl][http]") {
+    using D = HttpBindDecision;
+    struct Row {
+        const char* host;
+        const char* token;
+        D verdict;
+    };
+    const Row rows[] = {
+        // The whole 127/8 is loopback, not just .0.0.1.
+        {"127.0.0.1", "", D::Allow},
+        {"127.255.255.254", "", D::Allow},
+        {"127.0.0.1", "hunter2", D::Allow},
+        {"0.0.0.0", "", D::TokenRequired},
+        {"192.168.1.50", "", D::TokenRequired},
+        {"192.168.1.50", kStrong, D::Allow},
+        {"0.0.0.0", "hunter2", D::TokenTooWeak},
+        // 16 bytes is the floor.
+        {"0.0.0.0", "0123456789abcde", D::TokenTooWeak},
+        {"0.0.0.0", "0123456789abcdef", D::Allow},
+        // create_listener() feeds the host to inet_pton, which resolves nothing.
+        {"localhost", "", D::InvalidHost},
+        {"", "", D::InvalidHost},
+        {"999.1.1.1", "", D::InvalidHost},
+        {"::1", kStrong, D::InvalidHost},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.host, r.token);
+        CHECK(decide_http_bind(r.host, r.token) == r.verdict);
+    }
+}
+
+TEST_CASE("control socket dir: RUNTIME_DIRECTORY, then XDG_RUNTIME_DIR, then /tmp",
+          "[remote][ctl][socketdir]") {
+    struct Row {
+        const char* runtime; // nullptr: unset
+        const char* xdg;
+        const char* dir;
+    };
+    const Row rows[] = {
+        {"/run/helixscreen", "/run/user/1000", "/run/helixscreen"},
+        // systemd joins multiple RuntimeDirectory= entries with ':'.
+        {"/run/helixscreen:/run/helixscreen-extra", nullptr, "/run/helixscreen"},
+        {"", "/run/user/1000", "/run/user/1000"},
+        {nullptr, "/run/user/1000", "/run/user/1000"},
+        {nullptr, nullptr, "/tmp"},
+    };
+    EnvSandbox sandbox;
+    for (const auto& r : rows) {
+        CAPTURE(r.runtime ? r.runtime : "(unset)", r.xdg ? r.xdg : "(unset)");
+        r.runtime ? setenv("RUNTIME_DIRECTORY", r.runtime, 1) : unsetenv("RUNTIME_DIRECTORY");
+        r.xdg ? setenv("XDG_RUNTIME_DIR", r.xdg, 1) : unsetenv("XDG_RUNTIME_DIR");
+        CHECK(control_socket_dir() == r.dir);
+        CHECK(well_known_socket_path() == std::string(r.dir) + "/helixscreen-control.sock");
+    }
 }

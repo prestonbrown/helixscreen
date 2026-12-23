@@ -108,9 +108,6 @@ class OverlayWidthFixture : public LVGLTestFixture {
         return lv_display_get_horizontal_resolution(lv_display_get_default());
     }
 
-    static int32_t expected_transient() {
-        return read_const("overlay_width_transient");
-    }
     static int32_t expected_destination() {
         return read_const("overlay_width_destination");
     }

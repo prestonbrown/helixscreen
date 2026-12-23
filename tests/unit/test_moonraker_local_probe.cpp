@@ -339,7 +339,7 @@ TEST_CASE("AD5M: a config reached through a symlinked root is not a local-write 
 
 // moonraker_is_remote subject lifecycle
 //
-// The subject is the UI-facing mirror of helix::is_moonraker_on_same_host()
+// The subject publishes helix::is_moonraker_on_same_host() to the UI,
 // evaluated against the live websocket endpoint. Default is 0 (local/
 // unknown); it flips on every connected edge, so a mid-session printer
 // switch re-truths every gated affordance.

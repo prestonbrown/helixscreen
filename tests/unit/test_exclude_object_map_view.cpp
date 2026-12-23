@@ -422,3 +422,18 @@ TEST_CASE_METHOD(MapFixture, "Map rects show the printing and excluded objects t
     view.destroy();
     process_lvgl(20);
 }
+
+TEST_CASE_METHOD(MapFixture, "ExcludeObjectMapView destroy runs no queued callback",
+                 "[exclude_map][lifecycle][drain_reentrancy]") {
+    auto view = std::make_unique<ExcludeObjectMapView>();
+    open(*view);
+
+    bool ran = false;
+    helix::ui::UpdateQueue::instance().queue("test::drain_canary", [&ran]() { ran = true; });
+    view->destroy();
+    CHECK_FALSE(ran);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(ran);
+    view.reset();
+    process_lvgl(20);
+}

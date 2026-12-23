@@ -2422,9 +2422,6 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
     join.replaces = saved_id;
     join.added = true;
     join.id_str = replaced_id_str;
-    if (before_select_for_test_) {
-        before_select_for_test_();
-    }
     const std::string select_result = select_and_track(std::move(join));
     if (select_result != "OK\n") {
         LOG_ERROR_INTERNAL("Failed to select network: {}", select_result);

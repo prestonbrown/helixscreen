@@ -391,15 +391,6 @@ inline void drain_queue() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-inline helix::ams::FilamentSlotOverride make_locked_override(uint32_t color_rgb,
-                                                             const std::string& material) {
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.color_rgb = color_rgb;
-    ovr.color_set = true;
-    ovr.material = material;
-    return ovr;
-}
-
 inline std::string slot_row(int slot1, const std::string& type, const std::string& hex) {
     return "// action:prompt_button " + std::to_string(slot1) + ": " + type +
            "|RUN_ZCOLOR SLOT=" + std::to_string(slot1) + " HEX=" + hex + " TYPE=" + type +
@@ -556,28 +547,6 @@ template <typename Backend> static bool macro_changes_state(Backend& backend, co
 
 inline json zmod_change_frame(int channel) {
     return json{{"gcode_macro END_CHANGE_FILAMENT", {{"last_data", {{"channel", channel}}}}}};
-}
-
-/// lessWaste's private save_variables namespace: a 1:1 tool->port map and the
-/// active tool. less_waste_tools sets has_ifs_vars_, so current_slot resolves
-/// through the tool map rather than the native seated-channel path.
-inline json less_waste_vars(int current_tool) {
-    return json{{"less_waste_tools", json::array({1, 2, 3, 4})},
-                {"less_waste_current_tool", current_tool}};
-}
-
-inline json lesswaste_frame(const json& vars) {
-    return json{{"save_variables", json{{"variables", vars}}}};
-}
-
-/// Slot 0 seated and printing: T0 active, its port sensor sees the spool, the
-/// head switch sees filament at the extruder.
-template <typename Backend> void seat_slot0(Backend& ifs) {
-    json frame = lesswaste_frame(less_waste_vars(0));
-    frame.update(make_port_sensor(1, true));
-    frame.update(make_port_sensor(3, true));
-    frame.update(make_head_sensor(true));
-    ifs.fire_status(frame);
 }
 
 struct IfsLaneTruth {

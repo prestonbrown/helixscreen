@@ -32,13 +32,6 @@ list_strip() {
         grep -o '/config/[^ ]*' | sed 's|/config/||'
 }
 
-# Names come only from DEPLOY_RUNTIME_EXCLUDES: the asset list is mostly source
-# tree junk (test_gcodes, *.pyc) that is nobody's runtime state.
-list_deploy() {
-    grep -E '^DEPLOY_(RUNTIME|ASSET)_EXCLUDES :=' "$WORKTREE_ROOT/mk/cross.mk" |
-        grep -o "\-\-exclude='[^']*'" | sed "s/--exclude='//; s/'$//"
-}
-
 names_deploy() {
     grep -E '^DEPLOY_RUNTIME_EXCLUDES :=' "$WORKTREE_ROOT/mk/cross.mk" |
         grep -o "\-\-exclude='[^']*'" | sed "s/--exclude='//; s/'$//"

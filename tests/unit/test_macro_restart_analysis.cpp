@@ -215,3 +215,42 @@ TEST_CASE("Print macros drive the LEDs when one reaches an LED command", "[macro
         CHECK(hw.print_macros_drive_leds() == row.drives);
     }
 }
+
+TEST_CASE("The confirmation gate covers both literal names and wrappers", "[macro][restart]") {
+    PrinterDiscovery hw;
+
+    // Literal names hold with nothing discovered at all.
+    CHECK(is_dangerous_macro("SAVE_CONFIG", hw));
+    CHECK(is_dangerous_macro("emergency_stop", hw));
+    CHECK_FALSE(is_dangerous_macro("AUTO_FULL_BED_LEVEL", hw));
+
+    hw.set_host_restarting_macros(analyze_host_restarting_macros(zmod_bed_level_config()));
+
+    // THE GATE: the shipped "Bed Level" button now asks first.
+    CHECK(is_dangerous_macro("AUTO_FULL_BED_LEVEL", hw));
+    CHECK_FALSE(is_dangerous_macro("PRINT_START", hw));
+}
+
+// M112 and EMERGENCY_STOP are not gcode_macros, so a user reaches them only through a wrapper.
+TEST_CASE("A macro wrapping M112 is a halt; one wrapping SAVE_CONFIG is a restart",
+          "[macro][restart][halt]") {
+    nlohmann::json settings = {
+        {"gcode_macro PANIC", {{"gcode", "M112"}}},
+        {"gcode_macro STOP_MIDDLE", {{"gcode", "PANIC"}}},
+        {"gcode_macro STOP_OUTER", {{"gcode", "STOP_MIDDLE"}}},
+        {"gcode_macro SAVE_IT", {{"gcode", "SAVE_CONFIG"}}},
+        {"gcode_macro PLAIN", {{"gcode", "G28"}}},
+    };
+
+    const auto halting = analyze_host_halting_macros(settings);
+    const auto restarting = analyze_host_restarting_macros(settings);
+
+    REQUIRE(halting.count("PANIC") == 1);
+    REQUIRE(halting.count("STOP_MIDDLE") == 1);
+    REQUIRE(halting.count("STOP_OUTER") == 1);
+    REQUIRE(halting.count("SAVE_IT") == 0);
+    REQUIRE(halting.count("PLAIN") == 0);
+
+    REQUIRE(restarting.count("SAVE_IT") == 1);
+    REQUIRE(restarting.count("PANIC") == 0);
+}

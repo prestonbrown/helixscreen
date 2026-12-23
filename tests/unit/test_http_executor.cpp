@@ -527,6 +527,37 @@ TEST_CASE("commit() queues onto a live worker when the spawn hits EAGAIN",
 
     pool.stop();
 }
+
+TEST_CASE("HttpExecutor: submit from inside work item does not deadlock", "[http_executor][slow]") {
+    HttpExecutor ex("test", 1);
+    ex.start();
+
+    // Reentrant submit must not deadlock; order is outer-then-inner.
+    std::vector<int> order;
+    std::mutex order_mu;
+    std::future<void> inner_fut;
+    auto outer = ex.submit([&]() {
+        {
+            std::lock_guard<std::mutex> lk(order_mu);
+            order.push_back(1);
+        }
+        // Must NOT call .get()/.wait() on the inner future here — that
+        // would self-wait and deadlock. Fire-and-forget is the rule.
+        inner_fut = ex.submit([&]() {
+            std::lock_guard<std::mutex> lk(order_mu);
+            order.push_back(2);
+        });
+    });
+
+    outer.wait();
+    inner_fut.wait();
+    REQUIRE(order.size() == 2);
+    REQUIRE(order[0] == 1);
+    REQUIRE(order[1] == 2);
+
+    ex.stop();
+}
+
 #endif
 
 } // namespace

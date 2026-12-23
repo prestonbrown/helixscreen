@@ -247,3 +247,17 @@ TEST_CASE("the live K names the first source that holds it", "[pa_source]") {
     bare.config_k = 0.02f;
     CHECK(classify(bare).kind == Kind::ByHand);
 }
+
+TEST_CASE("pa_model: the tower sweep, its command and the value at a height", "[pa_model]") {
+    const helix::pa::TowerSweep s{helix::pa::NlParam::Offset, 0.0f, 0.01f};
+    CHECK(helix::pa::tuning_tower_gcode(s) ==
+          "TUNING_TOWER COMMAND=SET_PRESSURE_ADVANCE PARAMETER=OFFSET START=0.000000 "
+          "FACTOR=0.010000");
+    CHECK(helix::pa::value_at(s, 27.0f) == Catch::Approx(0.27f));
+    CHECK(helix::pa::value_at(s, -3.0f) == Catch::Approx(0.0f));
+    CHECK(helix::pa::print_tower_gcode(0.4f, 210) == "PRINT_PA_TOWER NOZZLE=0.40 TARGET_TEMP=210");
+    CHECK(helix::pa::print_tower_gcode(0.6f, 245, " FAST_VELOCITY=150") ==
+          "PRINT_PA_TOWER NOZZLE=0.60 TARGET_TEMP=245 FAST_VELOCITY=150");
+    CHECK(helix::pa::has_tower_module({"extruder", "pa_test"}));
+    CHECK_FALSE(helix::pa::has_tower_module({"extruder", "pa_test_x"}));
+}

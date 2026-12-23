@@ -4,9 +4,13 @@
 #include "gcode_tool_remapper.h"
 #include "test_helpers/unique_temp_dir.h"
 
+#include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <optional>
+#include <sstream>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -83,4 +87,46 @@ TEST_CASE("a tool change's macro parameters survive the rewrite byte for byte",
     CHECK(stream_remap("t0\n", remap) == "t2\n");
     // Klipper splits at letters, so "T0X" runs as T0 too.
     CHECK(stream_remap("T0X\n", remap) == "T2X\n");
+}
+
+namespace {
+
+// INITIAL_TOOL: the one start-macro parameter whose meaning is fixed by the
+// slicer's own placeholder name, so it is rewritten like a T line.
+
+// The line and the body a MedusaHC user sliced: tool 0 only, remapped to tool 1.
+static const char* const kOrcaToolchangerStart =
+    "PRINT_START INITIAL_TOOL=0 INITIAL_TEMP=230 EXTRUDER_TEMP=150 EXTRUDER1_TEMP=0 "
+    "EXTRUDER2_TEMP=0 EXTRUDER3_TEMP=0 EXTRUDER4_TEMP=0 EXTRUDER5_TEMP=0 BED_TEMP=60";
+
+} // namespace
+
+TEST_CASE("unremapped_tool_params names what the rewrite leaves on a line", "[remap][gcode]") {
+    using helix::GcodeToolRemapper;
+    using V = std::vector<std::string>;
+
+    CHECK(GcodeToolRemapper::unremapped_tool_params(kOrcaToolchangerStart) ==
+          V{"EXTRUDER_TEMP", "EXTRUDER1_TEMP", "EXTRUDER2_TEMP", "EXTRUDER3_TEMP", "EXTRUDER4_TEMP",
+            "EXTRUDER5_TEMP"});
+
+    CHECK(GcodeToolRemapper::unremapped_tool_params("PRINT_START BED_TEMP=60 CHAMBER=40").empty());
+    CHECK(GcodeToolRemapper::unremapped_tool_params("PRINT_START INITIAL_TOOL=0").empty());
+    CHECK(GcodeToolRemapper::unremapped_tool_params("PRINT_START T0_TEMP=220 T1=0 TX=4") ==
+          V{"T0_TEMP", "T1"});
+    // TOOL= is rewritten, so it is not reported; keys that merely contain TOOL are.
+    CHECK(GcodeToolRemapper::unremapped_tool_params("START_PRINT tool=2 Extruder=210") ==
+          V{"Extruder"});
+    CHECK(GcodeToolRemapper::unremapped_tool_params("START_PRINT TOOL_TEMP=220 TOOLS=3 XTOOL=1") ==
+          V{"TOOL_TEMP", "TOOLS", "XTOOL"});
+    // A bare T= names a tool (MedusaHC's own SET/MHC_SET take it) and is not rewritten.
+    CHECK(GcodeToolRemapper::unremapped_tool_params("MHC_SET T=1 BED=60") == V{"T"});
+    // A rewritten key whose value is a tool NAME is left by the rewrite, so it is reported.
+    CHECK(GcodeToolRemapper::unremapped_tool_params("PRINT_START TOOL=T0 INITIAL_TOOL=0") ==
+          V{"TOOL"});
+    CHECK(GcodeToolRemapper::unremapped_tool_params("PRINT_START initial_tool=T1") ==
+          V{"initial_tool"});
+    // Nothing after a comment, and a bare word is not a parameter.
+    CHECK(GcodeToolRemapper::unremapped_tool_params("PRINT_START BED=60 ; EXTRUDER_TEMP=200")
+              .empty());
+    CHECK(GcodeToolRemapper::unremapped_tool_params("EXTRUDER_TEMP").empty());
 }

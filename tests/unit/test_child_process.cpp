@@ -135,14 +135,6 @@ std::string spawn_and_read(const char* script) {
     return spawn_argv_and_read(argv);
 }
 
-std::string blocked_mask_line(const std::string& status_text) {
-    const auto at = status_text.find("SigBlk:");
-    if (at == std::string::npos) {
-        return {};
-    }
-    return status_text.substr(at, status_text.find('\n', at) - at);
-}
-
 } // namespace
 
 TEST_CASE("spawn_child closes every inherited fd above stderr", "[child_process]") {

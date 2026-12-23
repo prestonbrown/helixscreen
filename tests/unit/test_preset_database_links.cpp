@@ -12,8 +12,10 @@
 // misses every setting it carries. That is how the Elegoo Centauri Carbon shipped
 // with an orphaned cc1.json (#1260).
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -136,5 +138,42 @@ TEST_CASE("shipped presets and printer_database.json name each other",
         FAIL_CHECK("orphaned preset '"
                    << stem << "': no printer_database.json entry has \"preset\": \"" << stem
                    << "\", so only the mk/cross.mk factory tarball can ever apply it");
+    }
+}
+
+// OpenCreator's runout switches are AFC's tool_start sensors (one per
+// [AFC_extruder extruder<N>], opencreator-fs printer.afc-standalone.cfg), which
+// AFC owns and handles itself (AmsBackendAfc::owns_filament_sensor); its
+// fm_ex<N> wheel sensors are clog-only (printer.filament.cfg), its chamber
+// heater fan is a Kalico heater_fan_throttled (printer.pro.cfg) and its dock
+// macro DOCK_EXISTING_TOOL (printer.macro.cfg). The stock firmware's fd_ex<N>
+// switches, heater_fan chamber_heat_fan and TOOLCHANGE_PARK do not exist
+// there, and naming them raises missing-hardware warnings.
+TEST_CASE("the OpenCreator Creator 5 presets name the hardware OpenCreator has",
+          "[printer_detector][presets][assets]") {
+    auto ends_with_any = [](const std::string& name) {
+        return ends_with(name, "_tool_start") || ends_with(name, "_tool_end");
+    };
+    for (const char* stem : {"creator5_opencreator", "creator5_pro_opencreator"}) {
+        CAPTURE(stem);
+        const json preset = load_json(std::string(kPresetDir) + "/" + stem + ".json");
+        const std::string text = preset.dump();
+        CHECK(text.find("fd_ex") == std::string::npos);
+        CHECK(text.find("\"heater_fan chamber_heat_fan\"") == std::string::npos);
+        CHECK(text.find("TOOLCHANGE_PARK") == std::string::npos);
+
+        // AFC raises its own runout; a runout role on its switches stacks
+        // HelixScreen's handling on top and hides them from Settings.
+        const json* sensors = nullptr;
+        if (preset["printer"].contains("filament_sensors")) {
+            sensors = &preset["printer"]["filament_sensors"]["sensors"];
+        }
+        if (sensors != nullptr && sensors->is_array()) {
+            for (const auto& s : *sensors) {
+                const std::string name = s.value("klipper_name", "");
+                CAPTURE(name);
+                CHECK_FALSE((ends_with_any(name) && s.value("role", "") == "runout"));
+            }
+        }
     }
 }

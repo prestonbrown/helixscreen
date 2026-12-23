@@ -272,3 +272,45 @@ TEST_CASE_METHOD(MigrationFutureFixture,
         CHECK(read_bytes(snapshot) == old_doc.dump(2));
     }
 }
+
+namespace {
+
+/// A config as a NEWER build would have written it: a version this build has
+/// never heard of, plus a settings block introduced after this build shipped.
+json future_config(int version) {
+    return json{{"config_version", version},
+                {"active_printer_id", "voronv2"},
+                {"appearance", {{"show_widget_labels", true}}},
+                // A key this build knows nothing about — stands in for whatever
+                // the devel track added.
+                {"feature_from_the_future", {{"enabled", true}, {"threshold", 42}}},
+                {"printers", {{"voronv2", {{"moonraker_host", "192.168.1.112"}}}}}};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(MigrationFutureFixture,
+                 "Config migration: unknown keys from a newer build survive a save",
+                 "[config][migration]") {
+    const int future = kCurrentConfigVersion + 1;
+    write_and_init(future_config(future));
+
+    // The older build reads and writes settings it knows about...
+    config.set<bool>("/appearance/show_widget_labels", false);
+    REQUIRE(config.save());
+
+    // ...and the block it has never heard of is still on disk afterwards. If
+    // this fails, switching channels back and forth silently destroys settings.
+    std::ifstream disk(config_path);
+    const json raw = json::parse(disk);
+    REQUIRE(raw.contains("feature_from_the_future"));
+    CHECK(raw["feature_from_the_future"]["enabled"] == true);
+    CHECK(raw["feature_from_the_future"]["threshold"] == 42);
+
+    // And the version is still the future one, not ours.
+    CHECK(raw["config_version"] == future);
+
+    // The known key really was written (proves the save actually happened and
+    // the assertions above are not passing against an untouched file).
+    CHECK(raw["appearance"]["show_widget_labels"] == false);
+}

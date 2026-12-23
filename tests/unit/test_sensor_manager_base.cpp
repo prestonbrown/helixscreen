@@ -64,10 +64,6 @@ class TestSensorManager : public SensorManager {
     bool mutex_was_free = false;
     int value = 0;
 
-    void publish_now() {
-        publish();
-    }
-
   protected:
     void register_subjects(SubjectManager& /*subjects*/) override {}
 

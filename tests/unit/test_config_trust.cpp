@@ -177,3 +177,16 @@ TEST_CASE("config_trust: an existing log path must be a single-link regular file
     REQUIRE_FALSE(helix::config_trust::log_path_allowed(dir + "/twin.log"));
     std::filesystem::remove_all(dir, ec);
 }
+
+TEST_CASE_METHOD(HelixTestFixture, "config trust: update URLs are not read from settings.json",
+                 "[config-trust][update]") {
+    StateDirGuard guard;
+    auto* config = helix::Config::get_instance();
+    config->set<std::string>("/update/r2_url", "https://mirror.example.com/rel");
+    config->set<std::string>("/update/dev_url", "https://dev.example.com");
+    REQUIRE(UpdateChecker::effective_r2_base_url() ==
+            std::string(UpdateChecker::kDefaultR2BaseUrl));
+    const helix::config_trust::UpdateUrls urls = helix::config_trust::read_update_urls();
+    REQUIRE(urls.dev_url.empty());
+    REQUIRE(urls.r2_url.empty());
+}

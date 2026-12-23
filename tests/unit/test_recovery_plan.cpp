@@ -414,3 +414,222 @@ TEST_CASE("Recovery plan: an update recovery gave back is reported once, with it
         }
     }
 }
+
+TEST_CASE("Recovery plan: an install the main app asked for comes first", "[recovery_plan]") {
+    for (SlotState s : {SlotState::NoEntry, SlotState::Valid, SlotState::Aborted}) {
+        const Plan p = plan(facts(true, true, s, true));
+        CHECK(p.action == Action::InstallRequested);
+        CHECK_FALSE(p.provision_first);
+    }
+    // The saved network does not answer an intact app's request: count the attempt and boot it
+    // back, never the portal. With no app to go back to, the portal is the only way on.
+    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, true)).portal_allowed);
+    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, false)).provision_first);
+    CHECK(plan(facts(true, false, SlotState::NoEntry, true)).portal_allowed);
+    CHECK(plan(facts(true, false, SlotState::NoEntry, false)).provision_first);
+    CHECK(plan(facts(false, true, SlotState::Aborted, true)).portal_allowed);
+}
+
+TEST_CASE("Recovery plan: a missing or failed app is reinstalled", "[recovery_plan]") {
+    CHECK(plan(facts(false, false, SlotState::NoEntry, true)).action == Action::Reinstall);
+    CHECK(plan(facts(false, false, SlotState::Valid, true)).action == Action::Reinstall);
+    CHECK(plan(facts(false, true, SlotState::Aborted, true)).action == Action::Reinstall);
+    CHECK(plan(facts(false, true, SlotState::Invalid, true)).action == Action::Reinstall);
+    CHECK(plan(facts(false, true, SlotState::Invalid, false)).provision_first);
+    CHECK_FALSE(plan(facts(false, true, SlotState::Aborted, true)).provision_first);
+}
+
+TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_plan]") {
+    BootFacts f = facts(true, true, SlotState::NoEntry, true);
+    f.request_attempts = kRequestAttempts - 1;
+    CHECK(plan(f).action == Action::InstallRequested);
+    CHECK_FALSE(plan(f).drop_request);
+
+    // Nothing was written over the app: boot it again.
+    f.request_attempts = kRequestAttempts;
+    CHECK(plan(f).action == Action::BootMain);
+    CHECK(plan(f).drop_request);
+
+    // An install had begun writing ota_0, which leaves its header erased: put a working release
+    // back.
+    f.image_verifies = false;
+    CHECK(plan(f).action == Action::Reinstall);
+    CHECK(plan(f).drop_request);
+
+    // A failed start is no app to go back to either.
+    BootFacts aborted = facts(true, true, SlotState::Aborted, true);
+    aborted.request_attempts = kRequestAttempts;
+    CHECK(plan(aborted).action == Action::Reinstall);
+}
+
+TEST_CASE("Recovery plan: recovery crashing in a row boots an intact app", "[recovery_plan]") {
+    BootFacts f = facts(true, true, SlotState::NoEntry, false);
+    f.crashes = kCrashLimit - 1;
+    CHECK(plan(f).action == Action::InstallRequested);
+
+    f.crashes = kCrashLimit;
+    const Plan escape = plan(f);
+    CHECK(escape.action == Action::BootMain);
+    CHECK_FALSE(escape.drop_request);
+    CHECK_FALSE(escape.provision_first);
+
+    // With nothing intact to boot, recovery carries on.
+    f.image_verifies = false;
+    CHECK(plan(f).action == Action::InstallRequested);
+    BootFacts broken = facts(false, false, SlotState::NoEntry, true);
+    broken.crashes = kCrashLimit;
+    CHECK(plan(broken).action == Action::Reinstall);
+}
+
+TEST_CASE("Recovery plan: attempts that keep dying with no app to boot stop the installs",
+          "[recovery_plan]") {
+    for (bool request : {false, true}) {
+        BootFacts f = facts(request, false, SlotState::NoEntry, true);
+        f.interrupted = kInterruptedLimit - 1;
+        CHECK(plan(f).action != Action::PowerTooWeak);
+        f.interrupted = kInterruptedLimit;
+        const Plan stop = plan(f);
+        CHECK(stop.action == Action::PowerTooWeak);
+        CHECK_FALSE(stop.provision_first);
+        CHECK_FALSE(stop.portal_allowed);
+        // The wait ran out: one more attempt.
+        f.retry_granted = true;
+        CHECK(plan(f).action != Action::PowerTooWeak);
+    }
+    // A failed start is no app to boot either.
+    BootFacts aborted = facts(false, true, SlotState::Aborted, true);
+    aborted.interrupted = kInterruptedLimit;
+    CHECK(plan(aborted).action == Action::PowerTooWeak);
+
+    // An intact app boots whatever the supply did; a request on it drops after its attempts.
+    BootFacts intact = facts(false, true, SlotState::NoEntry, true);
+    intact.interrupted = kInterruptedLimit;
+    CHECK(plan(intact).action == Action::BootMain);
+    intact.request_present = true;
+    intact.request_attempts = kRequestAttempts;
+    CHECK(plan(intact).action == Action::BootMain);
+    CHECK(plan(intact).drop_request);
+}
+
+TEST_CASE("Recovery plan: the wait before another attempt grows to a day", "[recovery_plan]") {
+    CHECK(power_retry_delay_s(kInterruptedLimit) == 60 * 60);
+    CHECK(power_retry_delay_s(kInterruptedLimit + 1) == 4 * 60 * 60);
+    CHECK(power_retry_delay_s(kInterruptedLimit + 2) == 24 * 60 * 60);
+    CHECK(power_retry_delay_s(kInterruptedLimit + 9) == 24 * 60 * 60);
+}
+
+TEST_CASE("Recovery plan: recovery's own cut attempt is never taken for a cut start",
+          "[recovery_plan]") {
+    // The app crashed, recovery began a reinstall, and the supply cut it before anything was
+    // erased: ota_0 still verifies and is still aborted, but no start was cut.
+    for (ResetCause reset : {ResetCause::PowerOn, ResetCause::Brownout}) {
+        BootFacts f = aborted_start(reset, 0);
+        f.doing = Doing::Nothing;
+        f.interrupted = 1;
+        const Plan p = plan(f);
+        CHECK(p.action == Action::Reinstall);
+        CHECK_FALSE(p.retry_start);
+        // Attempts that keep dying stop on their own count.
+        f.interrupted = kInterruptedLimit;
+        const Plan stop = plan(f);
+        CHECK(stop.action == Action::PowerTooWeak);
+        CHECK_FALSE(stop.retry_start);
+    }
+}
+
+TEST_CASE("Recovery plan: a start that keeps browning out waits, then starts again",
+          "[recovery_plan]") {
+    const Plan wait = plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries));
+    CHECK(wait.action == Action::PowerTooWeak);
+    CHECK(wait.retry_start);
+    CHECK_FALSE(wait.portal_allowed);
+    CHECK(wait.power_wait_s == 60 * 60);
+
+    // The wait ran out (the restart after it is a software reset): start the app once more.
+    BootFacts granted = aborted_start(ResetCause::Other, kUnconfirmedRetries + 1);
+    granted.doing = Doing::WaitingToStart;
+    granted.retry_granted = true;
+    const Plan again = plan(granted);
+    CHECK(again.action == Action::BootMain);
+    CHECK(again.retry_start);
+    CHECK(again.unconfirmed == kUnconfirmedRetries + 2);
+
+    // Each later brownout waits longer.
+    CHECK(plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries + 1)).power_wait_s ==
+          4 * 60 * 60);
+    CHECK(plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries + 5)).power_wait_s ==
+          24 * 60 * 60);
+
+    // Installs that keep dying wait by their own count.
+    BootFacts installs = facts(false, false, SlotState::NoEntry, true);
+    installs.interrupted = kInterruptedLimit + 1;
+    CHECK(plan(installs).power_wait_s == 4 * 60 * 60);
+}
+
+TEST_CASE("Recovery plan: a rollback that cannot finish waits, then starts the update again",
+          "[recovery_plan]") {
+    BootFacts f = aborted_start(ResetCause::Brownout, kUnconfirmedRetries);
+    f.other_good_release = true;
+    REQUIRE(plan(f).rollback);
+
+    // The rollback stopped short (no WiFi, the mirror down) with the update still whole: no
+    // reinstall every minute, but the weak-supply wait, then one more start.
+    f.doing = Doing::RollingBack;
+    for (ResetCause reset : {ResetCause::Other, ResetCause::Brownout}) {
+        f.reset = reset;
+        const Plan wait = plan(f);
+        CHECK(wait.action == Action::PowerTooWeak);
+        CHECK(wait.retry_start);
+        CHECK_FALSE(wait.rollback);
+    }
+    // Recovery itself gave the download up (no network, no mirror): it says so, and waits
+    // minutes, not the supply's hours.
+    f.reset = ResetCause::Other;
+    const Plan unreachable = plan(f);
+    CHECK(unreachable.wait_reason == WaitReason::Download);
+    CHECK(unreachable.power_wait_s == kRollbackRetryWaitS);
+    // A brownout during the rollback is the supply.
+    f.reset = ResetCause::Brownout;
+    const Plan sag = plan(f);
+    CHECK(sag.wait_reason == WaitReason::Power);
+    CHECK(sag.power_wait_s == 60 * 60);
+    // A stronger supply plugged in meanwhile: start the update.
+    f.reset = ResetCause::PowerOn;
+    const Plan start = plan(f);
+    CHECK(start.action == Action::BootMain);
+    CHECK(start.retry_start);
+
+    // A rollback that erased the update has nothing to start: install as usual.
+    f.image_verifies = false;
+    f.reset = ResetCause::Other;
+    CHECK(plan(f).action == Action::Reinstall);
+}
+
+TEST_CASE("Recovery plan: with NVS failing nothing waits: an intact app starts, else an install",
+          "[recovery_plan]") {
+    // A wait ends in a grant NVS cannot store, so it would come round forever.
+    BootFacts f = aborted_start(ResetCause::Brownout, kUnconfirmedRetries);
+    f.store_failed = true;
+    CHECK(plan(f).action == Action::Reinstall);
+    f.doing = Doing::RollingBack;
+    f.reset = ResetCause::Other;
+    CHECK(plan(f).action == Action::Reinstall);
+
+    BootFacts installs = facts(false, false, SlotState::NoEntry, true);
+    installs.interrupted = kInterruptedLimit;
+    installs.store_failed = true;
+    CHECK(plan(installs).action == Action::Reinstall);
+
+    BootFacts intact = facts(false, true, SlotState::Valid, true);
+    intact.interrupted = kInterruptedLimit;
+    intact.store_failed = true;
+    CHECK(plan(intact).action == Action::BootMain);
+
+    // A request whose attempts cannot be counted would be tried every minute: the intact app
+    // that asked starts instead.
+    intact.request_present = true;
+    intact.request_attempts = 0;
+    const Plan asked = plan(intact);
+    CHECK(asked.action == Action::BootMain);
+    CHECK(asked.drop_request);
+}

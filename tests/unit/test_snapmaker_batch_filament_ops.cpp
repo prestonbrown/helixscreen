@@ -181,15 +181,7 @@ struct BatchFixture : public LVGLTestFixture, public BatchMockHarness {};
 /// Full production XML registration (LVGLUITestFixture registers every
 /// component), so BatchFilamentModal::show_owned() builds its picker from
 /// batch_filament_modal.xml on the same mock plumbing.
-struct BatchModalFixture : public LVGLUITestFixture, public BatchMockHarness {
-    /// Close the picker and let its ModalStack entry free the one-shot
-    /// instance: the entry frees a tick after the close animation, so pump
-    /// the clock before the next show_owned().
-    void close_picker(lv_obj_t* dialog) {
-        Modal::hide(dialog);
-        process_lvgl(200);
-    }
-};
+struct BatchModalFixture : public LVGLUITestFixture, public BatchMockHarness {};
 
 /// The picker's dialog on the modal stack, or fail naming what is missing.
 lv_obj_t* picker_dialog() {

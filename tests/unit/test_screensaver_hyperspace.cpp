@@ -59,10 +59,6 @@ struct Flight : helix::test::SimRun<HyperspaceSim> {
     bool run_to_tunnel(uint32_t limit_ms = 90000) {
         return run_until([this] { return sim.tunnel_amount() == 255; }, limit_ms);
     }
-    bool run_to_open_space(uint32_t limit_ms = 90000) {
-        return run_until(
-            [this] { return sim.tunnel_amount() == 0 && sim.burst_flares_alive() == 0; }, limit_ms);
-    }
 };
 
 int max_channel(Rgb c) {

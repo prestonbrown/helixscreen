@@ -207,19 +207,11 @@ class BeltPanelFixture : public XMLTestFixture {
                               const std::vector<helix::calibration::SweepPoint>& points) {
         panel_->on_preview_points(path, points);
     }
-    /// One "Testing frequency" line, as the collector reports it.
-    void panel_sweep_progress(float freq_hz) {
-        panel_->on_sweep_progress(0, freq_hz);
-    }
-    void panel_set_socket_reachable(bool reachable) {
-        panel_->klippy_socket_reachable_ = reachable;
-    }
+
     std::optional<helix::calibration::BeltSweepWindow> panel_run_window() {
         return panel_->run_window_;
     }
-    lv_obj_t* panel_chart_host_tuning() {
-        return panel_->chart_host_tuning_;
-    }
+
     int panel_tune_ghost_id(int path_index, int k) {
         return panel_->tune_ghost_series_[path_index][k];
     }
@@ -350,12 +342,6 @@ class BeltPanelFixture : public XMLTestFixture {
                {"axis_maximum", {axis_max.x, axis_max.y, axis_max.z, 0.0}},
                {"max_velocity", max_velocity}}}});
         UpdateQueue::instance().drain();
-    }
-
-    void set_klippy_ready(bool ready) {
-        get_printer_state().set_klippy_state_sync(ready ? KlippyState::READY
-                                                        : KlippyState::SHUTDOWN);
-        pump_ms(2000);
     }
 
   private:

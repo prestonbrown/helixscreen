@@ -350,3 +350,30 @@ TEST_CASE_METHOD(ReadOnlyLoadFixture, "Config: a read-only load writes no rollin
     config.init(config_path);
     CHECK(fs::exists(primary));
 }
+
+TEST_CASE("Config::init() end-to-end: chmod-000 config routes into corrupt-preserve",
+          "[config][storage]") {
+    if (::geteuid() == 0) {
+        SKIP("Test requires non-root euid — root bypasses permission bits, chmod 000 still opens");
+    }
+
+    ConfigDirGuard guard("chmod000");
+    std::string config_path = (guard.dir / "settings-test.json").string();
+    {
+        std::ofstream f(config_path);
+        f << R"({"config_version": 19, "wizard_completed": true})";
+    }
+    REQUIRE(::chmod(config_path.c_str(), 0) == 0);
+
+    helix::Config cfg;
+    // Filename only — ConfigDirGuard's HELIX_CONFIG_DIR supplies the directory.
+    cfg.init("settings-test.json");
+
+    // Recovery path taken: the unreadable document was preserved for
+    // diagnosis exactly as a corrupt/unparseable one would be. If this were
+    // (incorrectly) treated as "absent", no .corrupt file would ever appear.
+    REQUIRE(fs::exists(config_path + ".corrupt"));
+
+    cfg.clear_path();
+    ::chmod(config_path.c_str(), 0644);
+}

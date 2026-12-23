@@ -264,3 +264,59 @@ TEST_CASE_METHOD(HelixTestFixture, "catalog - every effective field is resolved 
     }
     samples.done(expected);
 }
+
+namespace {
+
+std::string join(const std::set<std::string>& s) {
+    std::string out;
+    for (const auto& x : s)
+        out += x + " ";
+    return out;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(HelixTestFixture, "two-layer closure - every material type is reachable or is",
+                 "[filament_data][invariant][closure]") {
+    auto cat = FilamentCatalog::load_from_file("assets/filaments.json", false, "");
+    auto all = cat.all_products();
+    REQUIRE(!all.empty());
+
+    std::set<std::string> reachable;
+    for (const auto* p : all) {
+        auto base = find_material(p->type);
+        INFO("catalog product " << p->id << " has type " << p->type);
+        REQUIRE(base.has_value()); // no orphan types in Layer B
+        reachable.insert(base->name);
+    }
+
+    std::set<std::string> unreachable;
+    for (const auto& mat : *shipped_materials()) {
+        if (reachable.count(mat.name) == 0)
+            unreachable.insert(mat.name);
+    }
+
+    std::set<std::string> declared;
+    for (const auto* m : kResolutionOnlyMaterials) {
+        INFO("RESOLUTION_ONLY entry: " << m);
+        auto mat = find_material(m);
+        REQUIRE(mat.has_value());
+        CHECK(std::string_view(mat->name) == std::string_view(m));
+        CHECK(declared.insert(m).second); // no duplicate declarations
+    }
+
+    INFO("unreachable: " << join(unreachable));
+    INFO("declared resolution-only: " << join(declared));
+
+    for (const auto& name : unreachable) {
+        INFO("material with no catalog product: " << name);
+        CHECK(is_resolution_only(name));
+    }
+    for (const auto& name : declared) {
+        INFO("resolution-only material: " << name);
+        CHECK(unreachable.count(name) == 1);
+    }
+    CHECK(unreachable == declared);
+    CHECK(declared.size() == kResolutionOnlyCount);
+    CHECK(reachable.size() + declared.size() == shipped_materials()->size());
+}

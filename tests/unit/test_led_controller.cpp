@@ -254,20 +254,6 @@ struct LedMockApiFixture : public HelixTestFixture {
         strip.supports_white = false;
         ctrl.native().add_strip(strip);
     }
-
-    void setup_controller_with_rgbw_strip(const std::string& strip_id = "neopixel chamber") {
-        auto& ctrl = helix::led::LedController::instance();
-        ctrl.deinit();
-        ctrl.init(mock_api.get(), &mock_client);
-
-        helix::led::LedStripInfo strip;
-        strip.name = "Chamber";
-        strip.id = strip_id;
-        strip.backend = helix::led::LedBackendType::NATIVE;
-        strip.supports_color = true;
-        strip.supports_white = true;
-        ctrl.native().add_strip(strip);
-    }
 };
 
 // "LED on at start" means AT START — not on every rediscovery

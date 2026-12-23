@@ -207,3 +207,21 @@ TEST_CASE("abandoning mid-operation ends the tune at once", "[tip_forming_flow]"
     CHECK(f.ended());
     CHECK(f.abandon().empty());
 }
+
+TEST_CASE("a tune is refused in the order the reasons matter", "[tip_forming_flow]") {
+    CHECK(tip_form_refusal(PrintState::Printing, false, false, true, false, true) ==
+          TipFormRefusal::JobHoldsMachine);
+    CHECK(tip_form_refusal(PrintState::Paused, true, true, false, true, false) ==
+          TipFormRefusal::JobHoldsMachine);
+    CHECK(tip_form_refusal(PrintState::Idle, false, true, false, true, false) ==
+          TipFormRefusal::NotReady);
+    CHECK(tip_form_refusal(PrintState::Idle, true, false, false, true, false) ==
+          TipFormRefusal::NoTipForming);
+    CHECK(tip_form_refusal(PrintState::Idle, true, true, true, true, false) ==
+          TipFormRefusal::CutterInUse);
+    CHECK(tip_form_refusal(PrintState::Idle, true, true, false, false, false) ==
+          TipFormRefusal::NoLane);
+    CHECK(tip_form_refusal(PrintState::Idle, true, true, false, true, true) ==
+          TipFormRefusal::SystemBusy);
+    CHECK(tip_form_refusal(PrintState::Idle, true, true, false, true, false) == TipFormRefusal::Ok);
+}

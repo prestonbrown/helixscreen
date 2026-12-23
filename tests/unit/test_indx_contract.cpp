@@ -371,3 +371,30 @@ TEST_CASE("INDX Suite: INDX_SET_MATERIAL records a type, a color and a temperatu
     CHECK(indx::set_material_gcode(5, "PVB", std::nullopt, std::nullopt) ==
           "INDX_SET_MATERIAL TOOL=5 TYPE=PVB");
 }
+
+TEST_CASE("INDX contract: speed modes round-trip", "[ams][indx][contract]") {
+    CHECK(indx::parse_speed_mode("normal") == indx::SpeedMode::Normal);
+    CHECK(indx::parse_speed_mode("SPORT") == indx::SpeedMode::Sport);
+    CHECK(indx::parse_speed_mode("Stealth") == indx::SpeedMode::Stealth);
+    CHECK_FALSE(indx::parse_speed_mode("ludicrous").has_value());
+    CHECK_FALSE(indx::parse_speed_mode("").has_value());
+    for (auto mode : indx::kSpeedModes) {
+        CHECK(indx::parse_speed_mode(indx::speed_mode_option(mode)) == mode);
+    }
+    CHECK(std::string(indx::speed_mode_option(indx::SpeedMode::Stealth)) == "Stealth");
+    CHECK(indx::speed_mode_gcode(indx::SpeedMode::Sport) == "MODE_SPORT");
+    CHECK(indx::speed_mode_gcode(indx::SpeedMode::Normal) == "MODE_NORMAL");
+    CHECK(indx::speed_mode_gcode(indx::SpeedMode::Stealth) == "MODE_STEALTH");
+}
+
+TEST_CASE("INDX contract: filament model command", "[ams][indx][contract]") {
+    CHECK(indx::set_tool_filament_gcode(2, {240, 1.27f, 1.30f}) ==
+          "SET_TOOL_FILAMENT TOOL=2 DENSITY=1.270 HEAT_CAPACITY=1.300");
+    std::map<std::string, indx::FilamentPreset> presets = {{"PLA", {210, 1.24f, 1.8f}},
+                                                           {"PETG", {240, 1.27f, 1.3f}}};
+    CHECK(indx::preset_for_material("petg", presets) == std::optional<std::string>("PETG"));
+    CHECK(indx::preset_for_material("PLA+", presets) == std::optional<std::string>("PLA"));
+    CHECK_FALSE(indx::preset_for_material("Nylon; G28", presets).has_value());
+    CHECK_FALSE(indx::preset_for_material("", presets).has_value());
+    CHECK_FALSE(indx::preset_for_material("Xenomat-9", presets).has_value());
+}

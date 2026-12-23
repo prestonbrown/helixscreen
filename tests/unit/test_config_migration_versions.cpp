@@ -303,3 +303,29 @@ TEST_CASE_METHOD(MigrationV24Fixture, "Config migration v24: handles a legacy fl
     CHECK(widgets[0]["col"] == 2);         // and so does its position
     CHECK(widgets[0]["colspan"] == 4);
 }
+
+TEST_CASE_METHOD(MigrationV24Fixture,
+                 "Config migration v24: carries the cached row count onto the panel",
+                 "[config][migration][24]") {
+    // /ui/cached_grid/<panel>/rows is a row count in cells of the old grid. It
+    // is the one thing about that grid a saved layout cannot re-derive on its
+    // own — the old row axis was sized from the widgets in use, with this as a
+    // floor for widgets whose hardware gate had not yet fired. So it moves onto
+    // the panel beside the tag rather than being dropped, and /ui loses the key.
+    write_and_init({{"config_version", 23},
+                    {"ui", {{"cached_grid", {{"home", {{"rows", 4}}}}}}},
+                    {"active_printer_id", "default"},
+                    {"printers",
+                     {{"default",
+                       {{"panel_widgets",
+                         {{"home", home({{{"id", "led"},
+                                          {"enabled", true},
+                                          {"col", 1},
+                                          {"row", 1},
+                                          {"colspan", 1},
+                                          {"rowspan", 1}}})}}}}}}}});
+
+    auto ui = config.get<json>("/ui", json());
+    CHECK_FALSE(ui.contains("cached_grid"));
+    CHECK(panel_of()["legacy_rows"] == 4);
+}

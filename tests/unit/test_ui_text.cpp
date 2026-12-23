@@ -15,36 +15,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-namespace {
-
-/// The middle of what @p obj draws, from its top-left corner: the box of every pixel any glyph
-/// covers at all. False when it draws nothing.
-bool drawn_middle(lv_obj_t* obj, float& x, float& y) {
-    lv_draw_buf_t* snap = lv_snapshot_take(obj, LV_COLOR_FORMAT_ARGB8888);
-    if (!snap)
-        return false;
-    const uint32_t w = snap->header.w;
-    const uint32_t h = snap->header.h;
-    const uint32_t stride = snap->header.stride ? snap->header.stride : w * 4;
-    int32_t x1 = INT32_MAX, y1 = INT32_MAX, x2 = INT32_MIN, y2 = INT32_MIN;
-    for (uint32_t r = 0; r < h; ++r) {
-        const uint8_t* row = snap->data + r * stride;
-        for (uint32_t c = 0; c < w; ++c) {
-            if (row[c * 4 + 3] > 0) {
-                x1 = std::min<int32_t>(x1, (int32_t)c);
-                x2 = std::max<int32_t>(x2, (int32_t)c);
-                y1 = std::min<int32_t>(y1, (int32_t)r);
-                y2 = std::max<int32_t>(y2, (int32_t)r);
-            }
-        }
-    }
-    lv_draw_buf_destroy(snap);
-    x = (float)(x1 + x2 + 1) / 2.0f;
-    y = (float)(y1 + y2 + 1) / 2.0f;
-    return x1 <= x2;
-}
-
-} // namespace
+namespace {} // namespace
 
 // Test fixture for text widget tests
 class TextTest {

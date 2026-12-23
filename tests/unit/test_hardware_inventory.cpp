@@ -18,7 +18,9 @@
 #include "tool_state.h"
 
 #include <algorithm>
+#include <fstream>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -421,4 +423,46 @@ TEST_CASE("hw table: Beacon sections are accelerometers only when they say so",
     }
     CHECK(classify_section("beacon", {{"accel_scale", 1}}).chip ==
           static_cast<uint8_t>(AccelSensorType::LIS2DW));
+}
+
+namespace {
+
+std::vector<std::string> fields_of(ObjectKind kind) {
+    std::vector<std::string> out;
+    for (const auto field : status_fields(kind)) {
+        out.emplace_back(field);
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("hw table: value-carrying temperature_sensor objects are not temperature sensors",
+          "[hw_object_table]") {
+    // Matched in any case: a config section written in lowercase names an object of that case.
+    for (const char* name :
+         {"temperature_sensor cutValue", "temperature_sensor weightValue",
+          "temperature_sensor filamentValue", "temperature_sensor cutvalue",
+          "temperature_sensor weightvalue", "temperature_sensor filamentvalue"}) {
+        INFO(name);
+        CHECK(obj(name).kind == ObjectKind::ValueSensor);
+        CHECK(classify_section(name, nlohmann::json::object()).kind == ObjectKind::ValueSensor);
+        CHECK(fields_of(obj(name).kind).empty());
+    }
+    for (const char* name :
+         {"temperature_sensor chamber_temp", "temperature_sensor weight_shelf"}) {
+        INFO(name);
+        CHECK(obj(name).kind == ObjectKind::TemperatureSensor);
+        CHECK(classify_section(name, nlohmann::json::object()).kind ==
+              ObjectKind::TemperatureSensor);
+    }
+}
+
+TEST_CASE("hw table: pcb_fan is electronics cooling, other fan_generic stay user fans",
+          "[hw_object_table]") {
+    CHECK(obj("fan_generic pcb_fan").kind == ObjectKind::ControllerFan);
+    CHECK(classify_section("fan_generic pcb_fan", nlohmann::json::object()).kind ==
+          ObjectKind::ControllerFan);
+    CHECK(obj("fan_generic chamber_fan").kind == ObjectKind::GenericFan);
+    CHECK(obj("fan_generic fanM106").kind == ObjectKind::GenericFan);
 }

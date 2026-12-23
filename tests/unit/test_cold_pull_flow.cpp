@@ -397,3 +397,20 @@ TEST_CASE("cold pull: edits persist per material; unset and corrupt read as defa
     CHECK(msm.get_cold_pull_temps(ColdPullMaterial::Nylon) == ColdPullTemps{250, 140});
     config->get_json("/cold_pull") = nlohmann::json::object();
 }
+
+TEST_CASE("cold pull: Start is refused while anything else owns the printer", "[cold_pull]") {
+    using ui::cold_pull_refusal;
+    using ui::ColdPullRefusal;
+    for (const PrintState job : {PrintState::Printing, PrintState::Paused, PrintState::Preparing}) {
+        CHECK(cold_pull_refusal(job, false, true, true, false) == ColdPullRefusal::JobHoldsMachine);
+    }
+    CHECK(cold_pull_refusal(PrintState::Idle, true, true, true, false) ==
+          ColdPullRefusal::PreheatPending);
+    CHECK(cold_pull_refusal(PrintState::Idle, false, false, true, false) ==
+          ColdPullRefusal::NotReady);
+    CHECK(cold_pull_refusal(PrintState::Idle, false, true, false, false) ==
+          ColdPullRefusal::NoHeater);
+    CHECK(cold_pull_refusal(PrintState::Complete, false, true, true, true) ==
+          ColdPullRefusal::Running);
+    CHECK(cold_pull_refusal(PrintState::Complete, false, true, true, false) == ColdPullRefusal::Ok);
+}

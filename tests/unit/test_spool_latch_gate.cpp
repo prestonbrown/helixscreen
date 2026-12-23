@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -333,4 +334,24 @@ TEST_CASE("gcode_restarts_klipper reads a line's own command", "[restart_guard][
     CHECK_FALSE(gcode_restarts_klipper("; RESTART"));
     CHECK_FALSE(gcode_restarts_klipper("RESTART_MACRO"));
     CHECK_FALSE(gcode_restarts_klipper(""));
+}
+
+TEST_CASE_METHOD(SpoolLatchFixture, "machine_motion_blocked is job_holds_machine or the latch",
+                 "[spool_latch][job_holds_machine]") {
+    lv_subject_t* blocked = state.print_state().get_machine_motion_blocked_subject();
+    REQUIRE(lv_subject_get_int(blocked) == 0);
+
+    state.print_state().set_spool_latch(true);
+    CHECK(lv_subject_get_int(blocked) == 1);
+    CHECK(lv_subject_get_int(state.print_state().get_job_holds_machine_subject()) == 0);
+
+    state.print_state().set_spool_latch(false);
+    CHECK(lv_subject_get_int(blocked) == 0);
+
+    state.print_state().set_print_start_state(PrintStartPhase::BED_MESH, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(blocked) == 1);
+    state.print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(blocked) == 0);
 }

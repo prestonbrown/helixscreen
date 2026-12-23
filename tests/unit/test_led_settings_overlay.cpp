@@ -33,12 +33,6 @@
 namespace helix::settings {
 class LedSettingsOverlayTestAccess {
   public:
-    static void delete_macro(int index) {
-        get_led_settings_overlay().handle_delete_macro_device(index);
-    }
-    static void tap_applies_to(const std::string& id) {
-        get_led_settings_overlay().handle_led_chip_clicked(id);
-    }
     static void add_macro() {
         get_led_settings_overlay().handle_add_macro_device();
     }

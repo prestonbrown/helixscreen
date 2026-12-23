@@ -4,6 +4,8 @@
 
 #include "system/helix_verify.h"
 
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -111,4 +113,49 @@ TEST_CASE("helix-verify version-compare orders by the app's semver precedence", 
     CHECK(compare("v1.2.0", "1.2.0", &printed) == kExitVerified);
     CHECK(printed == "0\n");
     CHECK(compare("1.2.0", "latest", &printed) == kExitUsage);
+}
+
+namespace {
+
+struct ScratchDir {
+    std::filesystem::path path;
+    ScratchDir() {
+        std::string tmpl =
+            (std::filesystem::temp_directory_path() / "helix-verify-XXXXXX").string();
+        REQUIRE(mkdtemp(tmpl.data()) != nullptr);
+        path = tmpl;
+    }
+    ~ScratchDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+    }
+    std::string write(const std::string& name, const std::string& content) const {
+        const auto p = (path / name).string();
+        std::ofstream(p, std::ios::binary) << content;
+        return p;
+    }
+};
+
+} // namespace
+
+TEST_CASE("helix-verify refuses a manifest with one changed byte", "[helix_verify]") {
+    ScratchDir dir;
+    std::string manifest = read_fixture("manifest.json");
+    REQUIRE(manifest.size() > 10);
+    manifest[10] = manifest[10] == 'x' ? 'y' : 'x';
+    const auto tampered = dir.write("manifest.json", manifest);
+    CHECK(run({"manifest", "dev", tampered, fixture_path("good.minisig"), "--key",
+               key_of("test.pub")}) == kExitRefused);
+}
+
+TEST_CASE("helix-verify refuses a malformed, legacy or other-channel signature", "[helix_verify]") {
+    ScratchDir dir;
+    const auto garbage = dir.write("bad.minisig", "untrusted comment: x\nnot base64\n");
+    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), garbage, "--key",
+               key_of("test.pub")}) == kExitRefused);
+    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("legacy.minisig"),
+               "--key", key_of("test.pub")}) == kExitRefused);
+    // good.minisig names channel:dev in its trusted comment.
+    CHECK(run({"manifest", "stable", fixture_path("manifest.json"), fixture_path("good.minisig"),
+               "--key", key_of("test.pub")}) == kExitRefused);
 }

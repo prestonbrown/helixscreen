@@ -263,3 +263,11 @@ tree +sentinel" ] || fail "order: $(cat "$ORDER")"
         refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
     done
 }
+
+@test "restore: a UI the record does not name stays off" {
+    printf 'systemd:cage@tty1\n' > "$STATE_FILE"
+    mock_host_units KlipperScreen cage@tty1
+    run run_restore
+    [ "$status" -eq 0 ]
+    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+}

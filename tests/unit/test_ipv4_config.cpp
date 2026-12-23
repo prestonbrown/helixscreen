@@ -14,6 +14,7 @@
 #include "runtime_config.h"
 
 #include <array>
+#include <cstdlib>
 #include <lvgl.h>
 #include <string>
 
@@ -558,4 +559,12 @@ TEST_CASE_METHOD(Ipv4ApplyFixture, "IPv4 Apply in the header is shown and its ta
     REQUIRE(UITest::click(apply));
     settle();
     CHECK_FALSE(std::string(lv_subject_get_string(subject("ipv4_error"))).empty());
+}
+
+TEST_CASE("ipv4_keep_unshown keeps the DNS servers the form cannot show", "[ipv4]") {
+    const auto current = static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1", "9.9.9.9"});
+    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1"})) ==
+          current);
+    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"8.8.8.8"})).dns ==
+          std::vector<std::string>{"8.8.8.8"});
 }

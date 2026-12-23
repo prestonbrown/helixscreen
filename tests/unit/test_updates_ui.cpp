@@ -72,14 +72,6 @@ struct UpdatesChannelGateFixture : public LVGLUITestFixture {
         UpdateQueue::instance().drain();
     }
 
-    /// Drive the channel-support subject, then let the observers land.
-    void set_channels_supported(int supported) {
-        lv_subject_t* s = lv_xml_get_subject(nullptr, "platform_update_channels_supported");
-        REQUIRE(s != nullptr);
-        lv_subject_set_int(s, supported);
-        process_lvgl(10);
-    }
-
     /// Drive the gate subject, then let the observers land.
     void set_gates(int update_settings) {
         lv_subject_t* u = lv_xml_get_subject(nullptr, "show_update_settings");
@@ -219,6 +211,8 @@ int badge_value() {
 TEST_CASE_METHOD(UpdatesChannelGateFixture,
                  "The wizard's update channel rows show the channel and set it",
                  "[wizard][updates][update][channel]") {
+    // Picking a channel starts a check, which a running checker sends to the network.
+    UpdateChecker::instance().shutdown();
     auto& system = SystemSettingsManager::instance();
     const int before = system.get_update_channel();
     set_gates(/*update_settings=*/1);

@@ -18,6 +18,7 @@
 #include "web_setup_layout.h"
 
 #include <arpa/inet.h>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -26,6 +27,7 @@
 #include <string>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -468,4 +470,66 @@ TEST_CASE("web_setup http: the page and its files are served, nothing outside th
         CHECK((r.status == 404 || r.status == 400));
         CHECK(r.body.find("setup</html>") == std::string::npos);
     }
+}
+
+namespace {
+
+struct HeadersOnlyReply {
+    std::string bytes;
+    bool closed = false; ///< The server closed; false when 2 s passed with it still waiting.
+};
+
+/// Send @p head (request line and headers, no body) and read until the server closes
+/// or 2 s pass.
+HeadersOnlyReply send_headers_only(int port, const std::string& head) {
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(static_cast<uint16_t>(port));
+    HeadersOnlyReply got;
+    if (fd < 0 || ::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        if (fd >= 0) {
+            ::close(fd);
+        }
+        return got;
+    }
+    timeval tv{2, 0};
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    ::send(fd, head.data(), head.size(), 0);
+    char buf[512];
+    ssize_t n = 0;
+    while ((n = ::recv(fd, buf, sizeof(buf), 0)) > 0) {
+        got.bytes.append(buf, static_cast<size_t>(n));
+    }
+    got.closed = n == 0;
+    ::close(fd);
+    return got;
+}
+
+} // namespace
+
+TEST_CASE("web_setup http: an oversized body is refused at its headers, body never sent",
+          "[web_setup][http][remote_screen][slow]") {
+    SetupServerFixture fx(true);
+    const int port = fx.server->port();
+    const std::string rest = " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+                             "\r\nContent-Type: application/json\r\nX-Helix-Touch: 1\r\n" +
+                             std::string(kPairHeaderName) + ": tok\r\n";
+    const std::string post = "POST /setup/api/layout" + rest;
+    const std::string huge = "Content-Length: 100000000\r\n";
+    // Any method: a PUT, on a route or not, would be buffered before its 405 or 404.
+    for (const std::string& head :
+         {post + huge, post + "Transfer-Encoding: chunked\r\n", post,
+          "PUT /setup/api/layout" + rest + huge, "PUT /nowhere" + rest + huge}) {
+        INFO(head);
+        // Refused before any body: the server closes (or answers 413) without waiting
+        // for 100 MB that never comes.
+        const HeadersOnlyReply reply = send_headers_only(port, head + "\r\n");
+        CHECK(reply.closed);
+        CHECK((reply.bytes.empty() || reply.bytes.find(" 413 ") != std::string::npos));
+    }
+    CHECK(fx.call_count() == 0);
+    // The server is still serving.
+    CHECK(raw_http(port, "GET", "/setup/api/layout", {{kPairHeaderName, "tok"}}).status == 200);
 }

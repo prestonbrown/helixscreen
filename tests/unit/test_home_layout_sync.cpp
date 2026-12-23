@@ -392,10 +392,6 @@ class SeedPopulateFixture : public HomeLayoutSyncFixture {
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
 
-    void clear_container() {
-        lv_obj_clean(container_);
-    }
-
     PanelWidgetConfig& home() {
         return PanelWidgetManager::instance().get_widget_config("home");
     }

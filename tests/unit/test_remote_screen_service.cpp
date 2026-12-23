@@ -41,6 +41,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -709,4 +710,49 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     CHECK(svc.answer_web_setup(SetupRoute::Unlock, R"({"pin":"2468"})", token).status == 200);
     CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
     CHECK(svc.answer_web_setup(SetupRoute::GetSettings, "", token).status == 200);
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: off by default, view starts the server live and turning it off frees it",
+                 "[remote_screen][settings]") {
+    erase_sharing_config();
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.deinit_subjects();
+    m.init_subjects();
+    CHECK_FALSE(m.get_enabled());
+    CHECK_FALSE(m.get_control());
+    CHECK_FALSE(m.get_pairing_required());
+    CHECK(m.get_port() == 7130);
+    Config::get_instance()->set<int>("/remote_screen/port", 0);
+
+    auto& svc = RemoteScreenService::instance();
+    svc.init(nullptr);
+    CHECK_FALSE(svc.running());
+
+    // The settings change alone starts it: the toggle's callback knows no server.
+    m.set_enabled(true);
+    REQUIRE(svc.running());
+    REQUIRE(svc.port() > 0);
+    CHECK(helix::test::raw_http(svc.port(), "GET", "/info").status == 200);
+
+    // A viewer has been served a frame.
+    std::vector<uint8_t> px(16 * 16 * 4, 0x33);
+    RemoteScreenFrame f;
+    f.px_map = px.data();
+    f.px_map_len = px.size();
+    f.x2 = 15;
+    f.y2 = 15;
+    f.disp_w = 16;
+    f.disp_h = 16;
+    f.src_stride = 64;
+    f.src_format = RemoteScreenPixelFormat::BGRA8888;
+    svc.store()->note_request();
+    svc.store()->on_frame(f);
+    REQUIRE(svc.store()->snapshot(false, {5, 2}).has_value());
+
+    m.set_enabled(false);
+    CHECK_FALSE(svc.running());
+    CHECK(svc.port() == 0);
+    CHECK_FALSE(svc.store()->snapshot(false, {5, 2}).has_value());
+    CHECK_FALSE(svc.store()->wants_frames());
 }

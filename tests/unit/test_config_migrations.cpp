@@ -4,6 +4,7 @@
 // Versioned config migrations.
 
 #include "app_constants.h"
+#include "audio_settings_manager.h"
 #include "config.h"
 #include "config_migrations.h"
 #include "test_helpers/config_migration_fixture.h"
@@ -434,4 +435,17 @@ TEST_CASE("v37 folds the hardware lists into one inventory", "[config][migration
         CAPTURE(key);
         CHECK_FALSE(hw.contains(key));
     }
+}
+
+TEST_CASE("v30 moves each printer's qidi_eject_* to eject_*", "[config][migration][eject]") {
+    json printers = printers_after(
+        29, {{"a", {{"ams", {{"qidi_eject_distance", 500}, {"qidi_eject_velocity", 60}}}}},
+             {"b", {{"ams", {{"qidi_eject_distance", 1200}}}}}});
+    CHECK(printers["a"]["ams"]["eject_distance"] == 500);
+    CHECK(printers["a"]["ams"]["eject_velocity"] == 60);
+    CHECK_FALSE(printers["a"]["ams"].contains("qidi_eject_distance"));
+    CHECK_FALSE(printers["a"]["ams"].contains("qidi_eject_velocity"));
+    CHECK(printers["b"]["ams"]["eject_distance"] == 1200);
+    CHECK_FALSE(printers["b"]["ams"].contains("eject_velocity"));
+    CHECK_FALSE(printers["b"]["ams"].contains("qidi_eject_distance"));
 }

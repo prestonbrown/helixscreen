@@ -5,6 +5,7 @@
 // never hold the LVGL thread, must not be polled while it is wedged, and must
 // not be asked twice for a scan it is already running.
 
+#include "../../include/wifi_control_breaker.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/wifi_fallback_recorder.h"
 #include "../test_helpers/wifi_manager_test_access.h"
@@ -31,6 +32,7 @@
 using helix::WiFiManager;
 using helix::WiFiManagerTestAccess;
 using helix::http::HttpExecutor;
+using helix::wifi::ControlBreaker;
 
 namespace {
 
@@ -598,4 +600,50 @@ TEST_CASE("ControlBreaker admits one probe per backoff window and doubles it to 
     }
     CHECK_FALSE(b.allow_call(now + 120000 - 1));
     CHECK(b.allow_call(now + 120000));
+}
+
+namespace {
+
+using Change = ControlBreaker::Change;
+
+constexpr uint32_t kFast = 20;
+
+constexpr uint32_t kSlow = 5000;
+
+} // namespace
+
+TEST_CASE("ControlBreaker trips on consecutive slow calls and recovers on a fast one",
+          "[wifi][wifi_breaker]") {
+    ControlBreaker b;
+    REQUIRE(b.config().trip_after == 3);
+    REQUIRE(b.config().slow_call_ms == kSlow);
+
+    // A call under the threshold resets the strike count.
+    b.record(kSlow, 0);
+    b.record(kSlow, 0);
+    CHECK(b.record(kSlow - 1, 0) == Change::None);
+    CHECK(b.record(kSlow, 0) == Change::None);
+    CHECK(b.record(kSlow, 0) == Change::None);
+    CHECK_FALSE(b.open());
+    CHECK(b.allow_call(0));
+    CHECK(b.record(kSlow, 0) == Change::Tripped);
+    CHECK(b.open());
+
+    REQUIRE(b.allow_call(15000));
+    CHECK(b.record(kFast, 15000) == Change::Recovered);
+    CHECK_FALSE(b.open());
+    CHECK(b.allow_call(15000));
+
+    // Recovery starts the count over.
+    b.record(kSlow, 16000);
+    b.record(kSlow, 16000);
+    CHECK_FALSE(b.open());
+
+    ControlBreaker injected(ControlBreaker::Config{50, 2, 100, 400});
+    injected.record(49, 0);
+    injected.record(50, 0);
+    CHECK_FALSE(injected.open());
+    CHECK(injected.record(50, 0) == Change::Tripped);
+    CHECK_FALSE(injected.allow_call(99));
+    CHECK(injected.allow_call(100));
 }

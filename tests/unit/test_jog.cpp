@@ -251,3 +251,45 @@ TEST_CASE("A full jog pad keeps its home button and eight wedges", "[jog_pad][mo
     CHECK(jog_pad_zone_for_offset(0, -40, kRadius, kFullPad).inner);
     CHECK_FALSE(jog_pad_zone_for_offset(0, -80, kRadius, kFullPad).inner);
 }
+
+TEST_CASE("clamp_jog_with_warn: the delta stops at the envelope and warns once when blocked",
+          "[jog_coalescer]") {
+    struct Row {
+        double current, uncommitted, delta, min, max;
+        bool already_warned;
+        double allowed;
+    };
+    const Row rows[] = {
+        {195.0, 0.0, 10.0, 0.0, 200.0, false, 5.0},
+        {190.0, 5.0, 10.0, 0.0, 200.0, false, 5.0}, // queued travel counts
+        {240.0, 8.0, 10.0, 0.0, 250.0, false, 2.0},
+        {200.0, 0.0, 1.0, 0.0, 200.0, false, 0.0},
+        {200.0, 0.0, 1.0, 0.0, 200.0, true, 0.0},   // blocked again: silent
+        {205.0, 0.0, 1.0, 0.0, 200.0, false, 0.0},  // never reverses direction
+        {200.0, 0.0, -1.0, 0.0, 200.0, true, -1.0}, // moving away clears the latch
+        // A head parked past the max (a K2 at its brush) keeps its step toward the bed.
+        {370.0, 0.0, -0.1, -6.2, 352.0, false, -0.1},
+        {370.0, 0.0, -10.0, -6.2, 352.0, false, -10.0},
+        {370.0, 0.0, 1.0, -6.2, 352.0, false, 0.0},
+        {370.0, 0.0, -400.0, -6.2, 352.0, false, -376.2},
+        {5.0, 0.0, -10.0, 0.0, 200.0, false, -5.0},
+        {10.0, -5.0, -10.0, 0.0, 200.0, false, -5.0},
+        {0.0, 0.0, -1.0, 0.0, 200.0, false, 0.0},
+        {0.0, 0.0, 1.0, 0.0, 200.0, false, 1.0},
+        // A negative soft limit is an ordinary bound.
+        {0.0, 0.0, -10.0, -5.0, 200.0, false, -5.0},
+        {-3.0, -1.0, -10.0, -5.0, 200.0, false, -1.0},
+        {-5.0, 0.0, -1.0, -5.0, 200.0, false, 0.0},
+        {-7.0, 0.0, -1.0, -5.0, 200.0, false, 0.0},
+        {-5.0, 0.0, 2.0, -5.0, 200.0, false, 2.0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.current, row.uncommitted, row.delta, row.min, row.max, row.already_warned);
+        const auto r = helix::clamp_jog_with_warn(row.current, row.uncommitted, row.delta, row.min,
+                                                  row.max, row.already_warned);
+        const bool blocked = row.allowed == 0.0;
+        CHECK_THAT(r.allowed, Catch::Matchers::WithinAbs(row.allowed, 1e-9));
+        CHECK(r.latch == blocked);
+        CHECK(r.warn == (blocked && !row.already_warned));
+    }
+}

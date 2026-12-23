@@ -18,6 +18,8 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::BedJobSummary;
+using helix::BedOccupancyInput;
 using namespace helix;
 
 namespace {
@@ -251,4 +253,57 @@ TEST_CASE("a malformed outline snapshot parses to nothing", "[bed_occupancy]") {
         CHECK_FALSE(helix::bed_outline_snapshot_from_json(text).has_value());
     }
     CHECK(helix::bed_outline_snapshot_from_json(R"({"filename":"a","objects":[]})").has_value());
+}
+
+namespace {
+
+constexpr double kStart = 1700000000.5;
+
+BedOccupancyInput finished(PrintJobStatus status, double height = 38.0, std::string cleared = "",
+                           double cleared_start = kStart) {
+    BedOccupancyInput in;
+    BedJobSummary job;
+    job.job_id = "a";
+    job.start_time = kStart;
+    job.filename = "part.gcode";
+    job.status = status;
+    job.object_height_mm = height;
+    in.newest = job;
+    in.cleared = {std::move(cleared), cleared_start};
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("which newest job leaves a part on the bed", "[bed_occupancy]") {
+    struct Row {
+        const char* name;
+        PrintJobStatus status;
+        double height;
+        const char* cleared;
+        double cleared_start;
+        bool print_active;
+        bool occupied;
+    };
+    using S = PrintJobStatus;
+    const Row rows[] = {
+        // Moonraker reuses ids after its history is reset: another start time is another job.
+        {"same id, other start time", S::COMPLETED, 38, "a", kStart + 3600, false, true},
+        {"cleared", S::COMPLETED, 38, "a", kStart, false, false},
+        {"cancelled", S::CANCELLED, 38, "", kStart, false, true},
+        {"failed", S::ERROR, 38, "", kStart, false, true},
+        {"unknown", S::UNKNOWN, 38, "", kStart, false, false},
+        {"running", S::IN_PROGRESS, 38, "", kStart, false, false},
+        {"another print active", S::COMPLETED, 38, "", kStart, true, false},
+        {"no object height", S::COMPLETED, 0, "", kStart, false, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto in = finished(row.status, row.height, row.cleared, row.cleared_start);
+        in.print_active = row.print_active;
+        const auto occ = helix::decide_bed_occupancy(in);
+        CHECK(occ.occupied == row.occupied);
+        CHECK(occ.part_height_mm.has_value() == (row.occupied && row.height > 0));
+    }
+    CHECK_FALSE(helix::decide_bed_occupancy(BedOccupancyInput{}).occupied); // no history
 }

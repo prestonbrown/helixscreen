@@ -17,6 +17,7 @@
 #include "watchdog_restart_policy.h"
 
 #include <cerrno>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -196,5 +197,55 @@ TEST_CASE("After an OOM kill the relaunch waits until the kills stop", "[watchdo
         CHECK(ep.observe(kOomFirstQuietSec - 1, -1) == V::Wait);
         CHECK(ep.observe(kOomFirstQuietSec, -1) == V::Quiet);
         CHECK(ep.later_kills() == 0);
+    }
+}
+
+TEST_CASE("An exec errno is classified, and the parent decodes it from the exit code",
+          "[watchdog][restart]") {
+    struct Row {
+        int err;
+        ExecFailureClass cls;
+        int exit_code;
+    };
+    const auto transient = [](int err) {
+        return Row{err, ExecFailureClass::TRANSIENT, kExecFailedTransientExit};
+    };
+    const auto permanent = [](int err) {
+        return Row{err, ExecFailureClass::PERMANENT, kExecFailedPermanentExit};
+    };
+    // An unrecognized errno must not inherit the generous transient budget.
+    const auto unknown = [](int err) {
+        return Row{err, ExecFailureClass::NONE, kExecFailedUnclassifiedExit};
+    };
+    const Row rows[] = {
+        transient(ENOEXEC), transient(ENOMEM), transient(EAGAIN), transient(ETXTBSY),
+        transient(EIO),     transient(EBUSY),  permanent(ENOENT), permanent(EACCES),
+        permanent(ENOTDIR), permanent(ELOOP),  permanent(EPERM),  unknown(EINVAL),
+        unknown(EMFILE),    unknown(0),
+    };
+    for (const Row& row : rows) {
+        INFO("errno " << row.err);
+        CHECK(classify_exec_errno(row.err) == row.cls);
+        CHECK(exec_failure_exit_code(row.err) == row.exit_code);
+        CHECK(classify_child_exit_code(row.exit_code) == row.cls);
+    }
+
+    // The parent tells the three apart, and none reads as a clean exit (0), a
+    // startup failure (1), the surrender signal (42) or a signal (128..159).
+    CHECK(kExecFailedTransientExit != kExecFailedPermanentExit);
+    CHECK(kExecFailedTransientExit != kExecFailedUnclassifiedExit);
+    CHECK(kExecFailedPermanentExit != kExecFailedUnclassifiedExit);
+    for (int code :
+         {kExecFailedTransientExit, kExecFailedPermanentExit, kExecFailedUnclassifiedExit}) {
+        INFO("reserved exit code " << code);
+        CHECK(code > 1);
+        CHECK(code < 128);
+        CHECK(code != 42);
+    }
+
+    // A child that ran and exited non-zero is not an exec failure.
+    for (int code : {0, 1, 139}) {
+        CAPTURE(code);
+        CHECK(classify_child_exit_code(code) == ExecFailureClass::NONE);
     }
 }

@@ -4,10 +4,14 @@
 #include "../lvgl_test_fixture.h"
 #include "config.h"
 #include "display_settings_manager.h"
+#include "gcode_preview_setup.h"
+#include "gcode_render_mode_policy.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "runtime_config.h"
+#include "screensaver_registry.h"
 #include "settings_manager.h"
 #include "timezone_env.h"
+#include "translation_loader.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -162,6 +166,79 @@ TEST_CASE_METHOD(LVGLTestFixture, "a browser-reported zone is adopted only while
     }
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager setters reach getter, subject and config",
+                 "[display_settings]") {
+    using M = DisplaySettingsManager;
+    struct Row {
+        const char* name;
+        const char* path;
+        void (*set)(M&, int);
+        int (*get)(M&);
+        lv_subject_t* (*subject)(M&);
+        int in;
+        int out;
+        bool stored_as_bool;
+    };
+#define INT_ROW(label, path, setter, getter, subj, in, out, is_bool)                               \
+    Row{label,                                                                                     \
+        path,                                                                                      \
+        [](M& m, int v) { m.setter(v); },                                                          \
+        [](M& m) { return static_cast<int>(m.getter()); },                                         \
+        [](M& m) { return m.subj(); },                                                             \
+        in,                                                                                        \
+        out,                                                                                       \
+        is_bool}
+#define BRIGHTNESS(label, in, out)                                                                 \
+    INT_ROW(label, "/brightness", set_brightness, get_brightness, subject_brightness, in, out,     \
+            false)
+    const Row rows[] = {
+        BRIGHTNESS("brightness", 75, 75),
+        BRIGHTNESS("brightness below 10", 5, 10),
+        BRIGHTNESS("brightness negative", -10, 10),
+        BRIGHTNESS("brightness above 100", 200, 100),
+        INT_ROW("animations", "/display/animations_enabled", set_animations_enabled,
+                get_animations_enabled, subject_animations_enabled, 0, 0, true),
+        INT_ROW("navbar", "/display/keep_navbar_visible", set_keep_navbar_visible,
+                get_keep_navbar_visible, subject_keep_navbar_visible, 1, 1, true),
+        INT_ROW("dim", "/display/dim_sec", set_display_dim_sec, get_display_dim_sec,
+                subject_display_dim, 120, 120, false),
+        INT_ROW("sleep", "/display/sleep_sec", set_display_sleep_sec, get_display_sleep_sec,
+                subject_display_sleep, 1200, 1200, false),
+        INT_ROW("sleep while printing", "/display/sleep_while_printing", set_sleep_while_printing,
+                get_sleep_while_printing, subject_sleep_while_printing, 0, 0, true),
+        INT_ROW("screensaver print progress", "/display/screensaver_print_progress",
+                set_screensaver_print_progress, get_screensaver_print_progress,
+                subject_screensaver_print_progress, 0, 0, true),
+        INT_ROW("bed mesh mode", "/display/bed_mesh_render_mode", set_bed_mesh_render_mode,
+                get_bed_mesh_render_mode, subject_bed_mesh_render_mode, 2, 2, false),
+        INT_ROW("gcode mode", "/display/gcode_render_mode", set_gcode_render_mode,
+                get_gcode_render_mode, subject_gcode_render_mode, 1, 1, false),
+        {"time format", "/display/time_format",
+         [](M& m, int v) { m.set_time_format(static_cast<TimeFormat>(v)); },
+         [](M& m) { return static_cast<int>(m.get_time_format()); },
+         [](M& m) { return m.subject_time_format(); }, 1, 1, false},
+    };
+#undef BRIGHTNESS
+#undef INT_ROW
+    Config* config = Config::get_instance();
+    M& mgr = M::instance();
+    mgr.init_subjects();
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const int before = row.get(mgr);
+        row.set(mgr, row.in);
+        CHECK(row.get(mgr) == row.out);
+        CHECK(lv_subject_get_int(row.subject(mgr)) == row.out);
+        const nlohmann::json* stored = config->try_get_json(row.path);
+        REQUIRE(stored != nullptr);
+        CHECK(*stored ==
+              (row.stored_as_bool ? nlohmann::json(row.out != 0) : nlohmann::json(row.out)));
+        row.set(mgr, before);
+        CHECK(row.get(mgr) == before);
+    }
+    mgr.deinit_subjects();
+}
+
 #if HELIX_ENABLE_SCREENSAVER
 
 namespace {
@@ -196,5 +273,68 @@ struct ScreensaverKeysScope {
 };
 
 } // namespace
+
+// The default saver comes from the registry on every tier, not from a platform probe:
+// the gate steps a too-heavy default down on the device.
+TEST_CASE_METHOD(LVGLTestFixture, "screensaver type defaults to the registry default on every tier",
+                 "[display_settings][screensaver]") {
+    ScreensaverKeysScope scope;
+    Config* config = scope.config;
+    config->get_json("/display").erase("screensaver_type");
+    config->get_json("/display").erase("screensaver_enabled");
+    DisplaySettingsManager& mgr = DisplaySettingsManager::instance();
+    mgr.deinit_subjects();
+    const int registry_default = static_cast<int>(helix::ui::kDefaultScreensaverType);
+
+    SECTION("a fresh install runs the registry default") {
+        mgr.init_subjects();
+        REQUIRE(mgr.get_screensaver_type() == registry_default);
+    }
+
+    SECTION("legacy screensaver_enabled=true migrates onto the registry default") {
+        config->set<bool>("/display/screensaver_enabled", true);
+        mgr.init_subjects();
+        REQUIRE(mgr.get_screensaver_type() == registry_default);
+        // The migration persists its answer, by name, so the legacy key is read once.
+        REQUIRE(config->get<std::string>("/display/screensaver_type", "") ==
+                helix::ui::screensaver_name(helix::ui::kDefaultScreensaverType));
+    }
+
+    SECTION("legacy screensaver_enabled=false migrates to Off") {
+        config->set<bool>("/display/screensaver_enabled", false);
+        mgr.init_subjects();
+        REQUIRE(mgr.get_screensaver_type() == 0);
+    }
+
+    SECTION("a stored name selects its saver, in any case") {
+        config->set<std::string>("/display/screensaver_type", "Fireworks");
+        mgr.init_subjects();
+        REQUIRE(mgr.get_screensaver_type() == static_cast<int>(ScreensaverType::FIREWORKS));
+    }
+
+    SECTION("a legacy type number still selects the saver it stood for") {
+        config->set<int>("/display/screensaver_type", 7);
+        mgr.init_subjects();
+        REQUIRE(mgr.get_screensaver_type() == static_cast<int>(ScreensaverType::MAZE_3D));
+    }
+
+    SECTION("an unknown name or an out-of-range number reads as the registry default") {
+        config->set<std::string>("/display/screensaver_type", "lava lamp");
+        mgr.init_subjects();
+        CHECK(mgr.get_screensaver_type() == registry_default);
+        mgr.deinit_subjects();
+        config->set<int>("/display/screensaver_type", 42);
+        mgr.init_subjects();
+        CHECK(mgr.get_screensaver_type() == registry_default);
+    }
+
+    SECTION("a choice persists as its stable name") {
+        mgr.init_subjects();
+        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::HYPERSPACE));
+        CHECK(config->get<std::string>("/display/screensaver_type", "") == "hyperspace");
+        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::OFF));
+        CHECK(config->get<std::string>("/display/screensaver_type", "") == "off");
+    }
+}
 
 #endif // HELIX_ENABLE_SCREENSAVER

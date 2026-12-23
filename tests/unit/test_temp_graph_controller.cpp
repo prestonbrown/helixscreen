@@ -8,6 +8,7 @@
 #include "../../include/ui_temp_graph.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/discovery_of_objects.h"
 #include "../test_helpers/log_capture.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
@@ -18,6 +19,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "temperature_history_manager.h"
+#include "temperature_sensor_manager.h"
 
 #include <chrono>
 #include <memory>
@@ -605,4 +607,43 @@ TEST_CASE_METHOD(TempGraphReattachFixture,
 
     controller.reset();
     settle();
+}
+
+TEST_CASE_METHOD(TempGraphControllerFixture,
+                 "Queued rebuild callback safely no-ops after synchronous destroy (#1117)",
+                 "[controller][temp_graph_controller][regression][uaf]") {
+    auto& ps = get_printer_state();
+    auto* conn_subj = ps.network_state().get_printer_connection_state_subject();
+    REQUIRE(conn_subj != nullptr);
+
+    TempGraphControllerConfig cfg;
+    cfg.series = {
+        {"extruder", lv_color_hex(0xFF4444), true},
+        {"heater_bed", lv_color_hex(0x88C0D0), true},
+    };
+
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+
+    // Reset prev_state captured at construction so the test transitions are
+    // treated as real changes (otherwise the observer short-circuits on
+    // "state == *prev_state").
+    lv_subject_set_int(conn_subj, 0); // Disconnected
+    helix::ui::UpdateQueue::instance().drain();
+    lv_timer_handler_safe();
+
+    // Queue a reconnect callback but DON'T drain — leaves a rebuild()
+    // invocation pending in UpdateQueue targeting the controller.
+    lv_subject_set_int(conn_subj, 2); // Reconnected
+
+    // Destroy the controller synchronously (simulates the deferred-delete
+    // firing before the queued callback runs). Without the tearing_down_
+    // guard, the pending rebuild() would call setup_observers() on freed
+    // memory when the queue drains next.
+    controller.reset();
+
+    // Drain — must not crash. The pending callback should early-return via
+    // either weak_alive.expired() (ctx freed) or tearing_down_ check.
+    REQUIRE_NOTHROW(helix::ui::UpdateQueue::instance().drain());
+    lv_timer_handler_safe();
 }

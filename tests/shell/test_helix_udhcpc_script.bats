@@ -190,3 +190,14 @@ EOF
     interface=wlan0 sh "$SCRIPT" deconfig
     [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
 }
+
+@test "a renew keeps the value from before the first change for deconfig" {
+    echo "10.0.0.1 eth0 0" > "$ROUTES"
+    carrier eth0 0
+    set_linkdown eth0 0
+    bound
+    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
+        dns="" sh "$SCRIPT" renew
+    interface=wlan0 sh "$SCRIPT" deconfig
+    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
+}

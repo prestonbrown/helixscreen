@@ -465,3 +465,20 @@ allow=/media/my disk/helixscreen-rollback
 allow=mnt/helixscreen-rollback
 ROWS
 }
+
+@test "tight + roomy alternate: an earlier run's tree holding only links is replaced" {
+    setup_existing_install
+    create_test_tarball "ad5m"
+    local roomy="$BATS_TEST_TMPDIR/roomy"
+    mkdir -p "$roomy/helixscreen-rollback/helixscreen/config" "$BATS_TEST_TMPDIR/printer_data"
+    echo '{}' > "$BATS_TEST_TMPDIR/printer_data/settings.json"
+    ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" \
+        "$roomy/helixscreen-rollback/helixscreen/config/settings.json"
+    export HELIX_ROLLBACK_CANDIDATES="$roomy"
+    mock_df_du "$(dirname "$INSTALL_DIR")" "$roomy" 51200 1048576 200
+
+    extract_release "ad5m" > "$BATS_TEST_TMPDIR/out" 2>&1 || fail "update failed: $(cat "$BATS_TEST_TMPDIR/out")"
+
+    [ -z "$(find "$roomy" -maxdepth 1 -name 'helixscreen-rollback.kept.*')" ] || fail "kept a tree holding only links"
+    grep -q "old binary" "$roomy/helixscreen-rollback/helixscreen/bin/helix-screen"
+}

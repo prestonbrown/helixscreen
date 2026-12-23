@@ -4,6 +4,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/mock_client_subclass.h"
+#include "display_format.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_api.h"
@@ -305,4 +306,78 @@ TEST_CASE_METHOD(LVGLTestFixture, "print health frames count renders, not refres
     const auto drawn = helix::read_print_health_sample(display);
     CHECK(drawn.frames == settled.frames + 1);
     CHECK(drawn.render_ns > settled.render_ns);
+}
+
+TEST_CASE("decide_preparing_exit_action: what each way a start ends reports and cools",
+          "[print_completion][preparing][preparing_cancel]") {
+    using helix::PreparingExit;
+    struct Row {
+        const char* name;
+        PreparingExit exit;
+        bool cancelled;
+        bool failed;
+        bool cool_down;
+    };
+    // A pre-start block heats to print temperature, so a start that no print follows
+    // drops the heaters. A timeout is a failure: nothing downstream would report it.
+    const Row rows[] = {
+        {"user cancel", PreparingExit::Cancelled, true, false, true},
+        {"failed", PreparingExit::Failed, false, true, true},
+        {"timed out", PreparingExit::TimedOut, false, true, true},
+        // The printer took the job and ended it: the completion observer reports it,
+        // and its end G-code owns the heaters.
+        {"ended by the printer", PreparingExit::EndedByPrinter, false, false, false},
+        {"confirmed", PreparingExit::Confirmed, false, false, false},
+        // Another print is now running and owns the printer.
+        {"superseded", PreparingExit::Superseded, false, false, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto a = helix::decide_preparing_exit_action(row.exit);
+        CHECK(a.notify_cancelled == row.cancelled);
+        CHECK(a.notify_failure == row.failed);
+        CHECK(a.cool_down == row.cool_down);
+    }
+}
+
+TEST_CASE("should_notify_print_ended fires only when an active print reaches a terminal state",
+          "[print_completion][lifecycle]") {
+    using S = PrintState;
+    using O = PrintOutcome;
+    struct Row {
+        S prev;
+        S current;
+        O outcome;
+        bool notify;
+    };
+    const Row rows[] = {
+        {S::Printing, S::Complete, O::COMPLETE, true},
+        {S::Printing, S::Cancelled, O::CANCELLED, true},
+        {S::Printing, S::Error, O::ERROR, true},
+        {S::Paused, S::Cancelled, O::CANCELLED, true},
+        // A firmware-side PRINT_START sits at Preparing while print_stats already
+        // says printing, so a fault or cancel there goes straight to terminal.
+        {S::Preparing, S::Error, O::ERROR, true},
+        {S::Preparing, S::Cancelled, O::CANCELLED, true},
+        {S::Preparing, S::Complete, O::COMPLETE, true},
+        // During a host-side block print_stats still holds the previous job's end;
+        // only the outcome, cleared to NONE, tells it from a real ending.
+        {S::Preparing, S::Complete, O::NONE, false},
+        {S::Preparing, S::Cancelled, O::NONE, false},
+        {S::Preparing, S::Error, O::NONE, false},
+        // Booting into a terminal state: nothing ended on our watch.
+        {S::Idle, S::Complete, O::COMPLETE, false},
+        {S::Idle, S::Cancelled, O::CANCELLED, false},
+        {S::Printing, S::Paused, O::NONE, false},
+        {S::Paused, S::Printing, O::NONE, false},
+        {S::Printing, S::Idle, O::NONE, false},
+        // Moonraker reports standby after a terminal state.
+        {S::Complete, S::Idle, O::COMPLETE, false},
+        {S::Cancelled, S::Idle, O::CANCELLED, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.prev), static_cast<int>(row.current),
+                static_cast<int>(row.outcome));
+        CHECK(helix::should_notify_print_ended(row.prev, row.current, row.outcome) == row.notify);
+    }
 }

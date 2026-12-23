@@ -8,6 +8,7 @@
 #include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
 #include "config.h"
+#include "core/data_root_resolver.h"
 #include "klipper_extruder_naming.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
@@ -24,6 +25,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <set>
 #include <thread>
 #include <unistd.h>
 
@@ -1780,4 +1782,99 @@ TEST_CASE("PrinterDetector: lookups from two threads at once agree with one thre
     a.join();
     b.join();
     CHECK(mismatches == 0);
+}
+
+// The replacement firmware ships a _START_PRINT_VARS of its own, the macro the
+// k2-improvements entries read as definitive; extended_zone_transform tells it apart. It runs
+// on the K2 Plus and Pro alike and declares no bed, so stepper travel names the model. No K2
+// Pro on it has been captured: that machine is the Plus capture with the K2 Pro config's travel.
+TEST_CASE_METHOD(PrinterDetectorFixture,
+                 "PrinterDetector: Jacobean's firmware is its own entry, named by its travel",
+                 "[printer][detector][build_volume][mismatch][k2][k2improvements][2087][2148]") {
+    using PD = PrinterDetector;
+    for (const char* capture :
+         {"creality_k2_plus_jacobean", "creality_k2_plus_jacobean_cartographer"}) {
+        for (const bool reported : {false, true}) {
+            PrinterHardwareData hardware = printer_capture(capture);
+            hardware.objects_reported = reported;
+            const auto result = PD::detect(hardware);
+            CAPTURE(capture, reported, result.type_name, result.confidence, result.margin());
+
+            REQUIRE(result.type_name == "Creality K2 Plus (Jacobean firmware)");
+            CHECK(result.contenders ==
+                  std::vector<std::string>{"Creality K2 Plus (Jacobean firmware)"});
+            CHECK(result.margin() >= PD::kDetectMinMargin);
+            CHECK(PD::meets_autosave_threshold(result));
+            CHECK(result.runner_up_type_name.find("k2-improvements") == std::string::npos);
+            CHECK(PD::classify_type_mismatch("Creality K2 Plus", result, {}) ==
+                  PD::MismatchDecision::Warn);
+            CHECK(PD::classify_type_mismatch(result.type_name, result, {}) ==
+                  PD::MismatchDecision::MatchesSavedType);
+        }
+    }
+    const std::string plus = "Creality K2 Plus (Jacobean firmware)";
+    const auto from_stock = PD::relate_types("Creality K2 Plus", plus);
+    CHECK(from_stock.relation == PD::TypeRelation::DetectedVariant);
+    CHECK(from_stock.detected_label == "Jacobean firmware");
+    const auto from_mod = PD::relate_types("Creality K2 Plus (k2-improvements)", plus);
+    CHECK(from_mod.relation == PD::TypeRelation::SiblingVariants);
+    CHECK(from_mod.saved_label == "k2-improvements");
+
+    PrinterHardwareData pro = printer_capture("creality_k2_plus_jacobean");
+    auto& objects = pro.printer_objects;
+    objects.erase(
+        std::remove_if(objects.begin(), objects.end(),
+                       [](const std::string& o) { return o == "stepper_z1" || o == "z_tilt"; }),
+        objects.end());
+    pro.build_volume = {
+        .x_min = -4.0f, .x_max = 302.0f, .y_min = -6.5f, .y_max = 302.0f, .z_max = 303.0f};
+    const auto named = PD::detect(pro);
+    REQUIRE(named.type_name == "Creality K2 Pro (Jacobean firmware)");
+    CHECK(named.margin() >= PD::kDetectMinMargin);
+    CHECK(PD::meets_autosave_threshold(named));
+
+    // Without travel the two stay a tie nothing may save.
+    pro.build_volume = {};
+    const auto tied = PD::detect(pro);
+    CHECK(tied.type_name.find("(Jacobean firmware)") != std::string::npos);
+    CHECK(tied.runner_up_type_name.find("(Jacobean firmware)") != std::string::npos);
+    CHECK(tied.margin() == 0);
+    CHECK_FALSE(PD::meets_autosave_threshold(tied));
+
+    const auto stock = PD::detect(printer_capture("creality_k2_pro"));
+    REQUIRE(stock.type_name == "Creality K2 Pro");
+    for (const auto& contender : stock.contenders) {
+        CHECK(contender.find("Jacobean") == std::string::npos);
+    }
+}
+
+TEST_CASE("Z-offset strategy and persistence lookups", "[printer_detector][zoffset]") {
+    struct Strategy {
+        const char* printer;
+        const char* strategy;
+    };
+    for (const Strategy& row :
+         {Strategy{"FlashForge Adventurer 5M (ForgeX)", "firmware_managed"},
+          Strategy{"flashforge adventurer 5m pro (forgex)", "firmware_managed"},
+          Strategy{"FlashForge Adventurer 5M", "probe_calibrate"},
+          Strategy{"FlashForge Adventurer 5M Pro", "probe_calibrate"},
+          Strategy{"Elegoo Centauri Carbon", "endstop"}, Strategy{"Some Random Printer", ""}}) {
+        CAPTURE(row.printer);
+        CHECK(PrinterDetector::get_z_offset_calibration_strategy(row.printer) == row.strategy);
+    }
+
+    struct Saving {
+        const char* printer;
+        bool persists;
+        bool tool_change_resets;
+        const char* save;
+    };
+    for (const Saving& row : {Saving{"Snapmaker U1", false, true, "probe"},
+                              Saving{"FlashForge Adventurer 5X", true, false, ""},
+                              Saving{"Some Random Printer", true, false, ""}}) {
+        CAPTURE(row.printer);
+        CHECK(PrinterDetector::z_offset_persists(row.printer) == row.persists);
+        CHECK(PrinterDetector::tool_change_resets_z_offset(row.printer) == row.tool_change_resets);
+        CHECK(PrinterDetector::z_offset_save(row.printer) == row.save);
+    }
 }

@@ -38,14 +38,7 @@ class HighFlySimTestAccess {
     static void set_fly_start(HighFlySim& sim, double t) {
         sim.fly_start_s_ = t;
     }
-    /// Flattens the wisp table, so a fly-through shows its interior alone.
-    static void still_wisps(HighFlySim& sim) {
-        std::fill(sim.wisp_.begin(), sim.wisp_.end(), 0.0f);
-    }
-    /// Makes the next step repaint the whole canvas, as the first frame does.
-    static void repaint_all(HighFlySim& sim) {
-        sim.painted_ = false;
-    }
+
     static const HighFlyTexture& band(const HighFlySim& sim) {
         return sim.band_;
     }

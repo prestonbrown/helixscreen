@@ -403,3 +403,25 @@ TEST_CASE("a plugin start loses the tool map unless the plugin passes it on",
     CHECK_FALSE(plugin_drops_tool_map({}, PluginFeatureState::Absent));
     CHECK_FALSE(plugin_drops_tool_map({{"plateindex", "2"}}, PluginFeatureState::Absent));
 }
+
+TEST_CASE("tools: one entry per G-code tool, its 1-based slot or empty",
+          "[print_start_params][2033]") {
+    struct Row {
+        std::map<int, int> mapped;
+        const char* tools; ///< nullptr sends no parameter
+    };
+    const Row rows[] = {
+        {{{0, 2}, {2, 1}}, "2,,1"},
+        {{{0, 2}, {1, 1}}, "2,1"},
+        {{{1, 3}}, ",3"},
+        {{{0, 1}, {3, 4}}, "1,,,4"},
+        {{{0, 0}, {1, 2}}, ",2"}, // a slot below 1 names no slot
+        {{}, nullptr},
+        {{{0, 0}, {-1, 2}}, nullptr},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.mapped);
+        CHECK(tool_slot_params(row.mapped) ==
+              (row.tools ? PrintStartParams{{"tools", row.tools}} : PrintStartParams{}));
+    }
+}

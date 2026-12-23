@@ -78,20 +78,6 @@ run_ensure_root_ssh() {
     ( . "$HOOK"; ensure_root_ssh )
 }
 
-# PAXX S50dropbear: the --force gate commented out, SSH decided by
-# extended2.cfg's `ssh:` key inside start().
-seed_paxx_dropbear() {
-    cat > "$HELIX_DROPBEAR_INIT" <<EOF
-#!/bin/sh
-echo "\$*" >> "$DROPBEAR_LOG"
-# if [ "\$2" != "--force" ] ; then
-# 	[ x"\$(custom_misc vertype 2>/dev/null)" = x"dbg" ] || exit 0
-# fi
-exit 0
-EOF
-    chmod +x "$HELIX_DROPBEAR_INIT"
-}
-
 @test "u1 root ssh: S50dropbear is started only for a gated script, Root Access on and dropbear down" {
     local name script json pid want got
     while IFS='|' read -r name script json pid want; do

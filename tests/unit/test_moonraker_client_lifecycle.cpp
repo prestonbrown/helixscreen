@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../include/moonraker_client.h"
 #include "../helix_test_fixture.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "hv/EventLoopThread.h"
@@ -541,4 +542,66 @@ TEST_CASE_METHOD(HelixTestFixture,
     CHECK(client.get_connection_state() == ConnectionState::CONNECTED);
 
     loop_thread->stop(true);
+}
+
+namespace {
+
+// Unreachable loopback port — open() fails fast, no external dependency.
+constexpr const char* kBadUrl = "ws://127.0.0.1:19998/websocket";
+
+constexpr const char* kBadUrl2 = "ws://127.0.0.1:19997/websocket";
+
+// Brief settle to let libhv's internal loop drain the prior close before the next open().
+inline void settle() {
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+}
+
+} // namespace
+
+TEST_CASE("MoonrakerClient install-once: destruction during pending connect is safe",
+          "[moonraker][connection][reconnect][cleanup][eventloop][slow]") {
+    // Construct, connect to an unreachable host, then destroy immediately while the
+    // event loop thread may still be servicing the failing connection. The install-once
+    // trampolines must self-cancel via destruction_guard_ (reset in the dtor before the
+    // base hv::WebSocketClient destructor runs) and not touch a destroyed `this`.
+    SECTION("destroy right after connect") {
+        auto loop_thread = std::make_shared<hv::EventLoopThread>();
+        loop_thread->start();
+        {
+            MoonrakerClient client(loop_thread->loop());
+            client.connect(kBadUrl, []() {}, []() {});
+            settle(); // let the failing connect start churning on the libhv thread
+            // Client destroyed here at scope exit — the dtor resets destruction_guard_
+            // before the base hv::WebSocketClient destructor, so any in-flight trampoline
+            // sees dg.expired() and bails. No crash expected.
+        }
+        // JOIN before scope exit. The client was destroyed above mid-connect; a
+        // bare stop() leaves the loop thread running a reconnect timer that fires
+        // startConnect() on freed io in a later test. stop(true) drains the loop
+        // (the dtor's setReconnect(nullptr) keeps the drained timer from
+        // reconnecting).
+        loop_thread->stop(true);
+        REQUIRE(true);
+    }
+
+    SECTION("destroy after a connect/disconnect churn") {
+        auto loop_thread = std::make_shared<hv::EventLoopThread>();
+        loop_thread->start();
+        {
+            MoonrakerClient client(loop_thread->loop());
+            for (int i = 0; i < 5; ++i) {
+                client.connect(kBadUrl, []() {}, []() {});
+                client.disconnect();
+                settle();
+            }
+            client.connect(kBadUrl2, []() {}, []() {});
+            settle();
+            // Destroyed while last connect is still pending — dtor must self-cancel the
+            // install-once trampolines via destruction_guard_.
+        }
+        // JOIN before scope exit (see the section above) — stop(true) drains the
+        // loop so no reconnect timer fires on freed io in a later test.
+        loop_thread->stop(true);
+        REQUIRE(true);
+    }
 }

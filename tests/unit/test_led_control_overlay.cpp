@@ -61,9 +61,6 @@ class LedControlOverlayTestAccess {
         overlay_.on_activate();
     }
 
-    void tap_tab(int i) {
-        overlay_.handle_tab_clicked(i);
-    }
     [[nodiscard]] std::string focused() const {
         return overlay_.focused_device();
     }
@@ -244,12 +241,6 @@ struct LedApplyColorFixture : public LVGLUITestFixture {
         return std::any_of(h.begin(), h.end(), [&needle](const std::string& s) {
             return s.find(needle) != std::string::npos;
         });
-    }
-
-    static nlohmann::json leds_config() {
-        auto* cfg = Config::get_instance();
-        const auto* node = cfg->try_get_json(cfg->df() + "leds");
-        return node != nullptr ? *node : nlohmann::json();
     }
 };
 

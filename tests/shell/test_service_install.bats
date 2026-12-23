@@ -577,3 +577,19 @@ U1 running|start_service_snapmaker_u1||yes|restart
 systemd running|start_service_systemd||yes|restart
 ROWS
 }
+
+@test "_sed_inplace: a temp copy that cannot be created leaves the file untouched" {
+    seed_bare_path_init
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+    printf '#!/bin/sh\necho "cp: No space left on device" >&2\nexit 1\n' > "$BATS_TEST_TMPDIR/fakebin/cp"
+    chmod +x "$BATS_TEST_TMPDIR/fakebin/cp"
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
+
+    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
+
+    [ "$status" -ne 0 ]
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}

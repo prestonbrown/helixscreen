@@ -5,6 +5,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_test_access.h"
+#include "screensaver_pipes.h"
 #endif
 
 #include <cstdint>

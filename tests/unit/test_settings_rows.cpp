@@ -324,20 +324,7 @@ TEST_CASE_METHOD(LightRowFixture,
 // @see include/calibration_types.h - MachineLimits
 // @see src/ui/settings/ui_settings_machine_limits.cpp - MachineLimitsOverlay
 
-namespace {
-
-MachineLimits typical_limits() {
-    MachineLimits limits;
-    limits.max_velocity = 300.0;
-    limits.max_accel = 3000.0;
-    limits.max_accel_to_decel = 1500.0;
-    limits.square_corner_velocity = 5.0;
-    limits.max_z_velocity = 15.0;
-    limits.max_z_accel = 100.0;
-    return limits;
-}
-
-} // namespace
+namespace {} // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Machine Limits: the Z rows show the printer's reported limits",
                  "[calibration][machine_limits]") {

@@ -470,6 +470,7 @@ TEST_CASE("The print collector stops once no print is coming",
 #include "application_test_fixture.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
+#include "print_collector_arming.h"
 #include "print_start_collector.h"
 #include "print_start_phase.h"
 #include "spoolman_manager.h"
@@ -612,4 +613,15 @@ TEST_CASE("MoonrakerManager redials a test connection that closed before it took
     manager.reclaim_connection();
 
     CHECK(client->force_reconnect_calls == (state == helix::ConnectionState::CONNECTED ? 0 : 1));
+}
+
+TEST_CASE_METHOD(ManagerCollectorArmingFixture,
+                 "shutdown drops the stop-reason tracker before the client it taps",
+                 "[application][moonraker_manager][stop_reason]") {
+    // The tracker unregisters from its client when destroyed; outliving shutdown
+    // would make that call on the freed client.
+    mgr.init_print_stop_reason();
+    REQUIRE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
+    mgr.shutdown();
+    CHECK_FALSE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
 }

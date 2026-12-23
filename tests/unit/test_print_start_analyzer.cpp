@@ -498,3 +498,33 @@ TEST_CASE("Position classifier tracks the captured prep chains", "[print][collec
         CHECK(tl.back() == PositionActivity::RASTER); // latches through the sweep
     }
 }
+
+TEST_CASE("PrintStartAnalyzer: categorize_operation", "[print_start][helpers][parsing]") {
+    const struct {
+        const char* command;
+        PrintStartOpCategory category;
+    } rows[] = {
+        {"BED_MESH_CALIBRATE", PrintStartOpCategory::BED_MESH},
+        {"G29", PrintStartOpCategory::BED_MESH},
+        {"QUAD_GANTRY_LEVEL", PrintStartOpCategory::QGL},
+        {"Z_TILT_ADJUST", PrintStartOpCategory::Z_TILT},
+        {"CLEAN_NOZZLE", PrintStartOpCategory::NOZZLE_CLEAN},
+        {"G28", PrintStartOpCategory::HOMING},
+        {"UNKNOWN_CMD", PrintStartOpCategory::UNKNOWN},
+        // Handling a stored mesh is not probing one; a user's own mesh macro is.
+        {"BED_MESH_PROFILE", PrintStartOpCategory::UNKNOWN},
+        {"BED_MESH_OFFSET", PrintStartOpCategory::UNKNOWN},
+        {"ADAPTIVE_BED_MESH", PrintStartOpCategory::BED_MESH},
+        {"BED_MESH_FAST", PrintStartOpCategory::BED_MESH},
+        {"BED_MESH_CALIBRATE_ADAPTIVE", PrintStartOpCategory::BED_MESH},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.command);
+        CHECK(PrintStartAnalyzer::categorize_operation(row.command) == row.category);
+    }
+
+    const auto result = PrintStartAnalyzer::parse_macro(
+        "PRINT_START", "G28\nBED_MESH_CLEAR\nBED_MESH_PROFILE LOAD=helix_pla\n");
+    CHECK(result.has_operation(PrintStartOpCategory::HOMING));
+    CHECK_FALSE(result.has_operation(PrintStartOpCategory::BED_MESH));
+}

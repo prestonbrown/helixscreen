@@ -358,3 +358,28 @@ TEST_CASE("web_setup http: an icon upload needs a paired, same-site browser",
     CHECK(fx.send("POST", "/setup/api/upload/icon?name=../bolt", fx.png).status == 400);
     CHECK(files_in(fx.icons()) == std::vector<std::string>{"bolt.bmp", "flux.png"});
 }
+
+TEST_CASE("web_setup icons: a download is named by the icon, never by the folder's file",
+          "[web_setup][icons]") {
+    IconsFx fx;
+    fx.put("My \"Fav\" Icon.png", fx.png);
+    const auto r = fx.ep->handle(SetupRoute::DownloadIcon, "", "name=my__fav__icon");
+    REQUIRE(r.download);
+    CHECK(r.filename == "my__fav__icon.png");
+    CHECK(r.content_type == "image/png");
+
+    // The server sends no filename it could not quote safely.
+    CHECK(is_safe_attachment_name("my__fav__icon.png"));
+    CHECK(is_safe_attachment_name("debug bundle.tar.gz"));
+    CHECK_FALSE(is_safe_attachment_name("a\"b.png"));
+    CHECK_FALSE(is_safe_attachment_name("a\r\nSet-Cookie: x.png"));
+    CHECK_FALSE(is_safe_attachment_name("a\\b.png"));
+    CHECK_FALSE(is_safe_attachment_name(""));
+
+    // Only a regular file at that very path is served.
+    REQUIRE(::symlink((fx.icons() + "/flux.png").c_str(), fx.dir.file("link.png").c_str()) == 0);
+    CHECK_FALSE(FileDownload::open(fx.dir.file("link.png")));
+    REQUIRE(::mkfifo(fx.dir.file("pipe.png").c_str(), 0600) == 0);
+    CHECK_FALSE(FileDownload::open(fx.dir.file("pipe.png"))); // and the open does not block
+    CHECK(FileDownload::open(fx.icons() + "/flux.png"));
+}

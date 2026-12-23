@@ -70,13 +70,6 @@ std::string asset_json(const std::string& name) {
            R"(", "size": 123})";
 }
 
-/**
- * @brief The tarball name a release publishes for this build's platform
- */
-std::string platform_tarball(const std::string& version) {
-    return "helixscreen-" + helix::platform::current_key() + "-v" + version + ".tar.gz";
-}
-
 /// True once @p pid is gone, or is a zombie waiting for whichever ancestor reaps
 /// orphans here (init, or a subreaper above the test runner). Polls for @p budget.
 bool wait_until_dead(pid_t pid, std::chrono::milliseconds budget) {
@@ -2801,4 +2794,37 @@ TEST_CASE_METHOD(ChannelSyncFixture,
     drain();
     CHECK(api.restarts == 1);
     CHECK(api.xfers_.uploads == 1);
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("An automatic install that succeeds records its version for the scheduler",
+          "[update_checker][installer][do_install][auto_update][slow]") {
+    run_install_case_in_fresh_process("install child: an automatic install that succeeds");
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("An automatic install that fails records nothing for the scheduler",
+          "[update_checker][installer][do_install][auto_update][slow]") {
+    run_install_case_in_fresh_process("install child: an automatic install that fails");
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.6 s.
+TEST_CASE("A successful install shows Installing then the terminal frames then restarts",
+          "[update_checker][installer][do_install][restart][slow]") {
+    run_install_case_in_fresh_process("install child: a successful install's frames and restart");
+}
+
+TEST_CASE("UpdateChecker probes the service destination only where an update writes it",
+          "[update_checker][1778]") {
+    using UC = UpdateChecker;
+    // A SysV root install refreshes its init script during the update, so a
+    // full or read-only /etc/init.d must stop it before the download.
+    CHECK(UC::update_writes_service_dest(true, false));
+    // Under systemd the app runs in its unit's ProtectSystem=strict sandbox,
+    // where /etc is read-only even for root, and a self-update writes no unit:
+    // the next start's root ExecStartPre refreshes it.
+    CHECK_FALSE(UC::update_writes_service_dest(true, true));
+    // A non-root app never installs directly.
+    CHECK_FALSE(UC::update_writes_service_dest(false, false));
+    CHECK_FALSE(UC::update_writes_service_dest(false, true));
 }

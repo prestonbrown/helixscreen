@@ -59,15 +59,6 @@ uint32_t rgb(lv_color_t c) {
     return lv_color_to_u32(c) & 0xFFFFFF;
 }
 
-/// Save As New is behind the header's more button.
-void open_save_as(ThemeEditorOverlay& editor) {
-    lv_obj_send_event(lv_obj_find_by_name(editor.get_root(), "btn_theme_more"), LV_EVENT_CLICKED,
-                      nullptr);
-    lv_obj_t* item = lv_obj_find_by_name(lv_screen_active(), "btn_theme_save_as");
-    REQUIRE(item != nullptr);
-    lv_obj_send_event(item, LV_EVENT_CLICKED, nullptr);
-}
-
 lv_obj_t* row_control(lv_obj_t* root, const char* row, const char* control) {
     lv_obj_t* row_obj = lv_obj_find_by_name(root, row);
     REQUIRE(row_obj != nullptr);

@@ -10,6 +10,7 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::AxisBounds;
+using helix::circular_bed_kinematics;
 using helix::motion_preset_target;
 using helix::MotionPreset;
 
@@ -113,4 +114,39 @@ TEST_CASE("bed map guides span the plate, or the chord of a round one", "[motion
     CHECK(helix::bed_map_guide_half_span(-60.0f, 100.0f, true) == Catch::Approx(80.0f));
     // A head off the round plate draws no guide rather than a NaN.
     CHECK(helix::bed_map_guide_half_span(120.0f, 100.0f, true) == 0.0f);
+}
+
+TEST_CASE("plate_lift decides the lift floor", "[motion][presets][lift]") {
+    using Kind = helix::PlateLift::Kind;
+    const auto expect_lift = [](const helix::PlateLift& lift, double z) {
+        CHECK(lift.kind == Kind::Lift);
+        CHECK(lift.z == Catch::Approx(z));
+    };
+
+    expect_lift(helix::plate_lift(0.2, 5.0, 300.0, std::nullopt), 5.0);
+    CHECK(helix::plate_lift(6.0, 5.0, 300.0, std::nullopt).kind == Kind::None);
+    CHECK(helix::plate_lift(5.0 - 1e-7, 5.0, 300.0, std::nullopt).kind == Kind::None);
+    CHECK(helix::plate_lift(5.0, 5.0, 250.0, std::nullopt).kind == Kind::None);
+    CHECK(helix::plate_lift(12.0, 5.0, 250.0, std::nullopt).kind == Kind::None);
+
+    // A part on the bed raises the floor by its height.
+    expect_lift(helix::plate_lift(0.2, 5.0, 300.0, 38.0), 43.0);
+    CHECK(helix::plate_lift(45.0, 5.0, 300.0, 38.0).kind == Kind::None);
+
+    // The floor is capped at z_max while z_max still clears the part by the minimum.
+    expect_lift(helix::plate_lift(0.2, 5.0, 40.0, 38.0), 40.0);
+    CHECK(helix::plate_lift(0.2, 5.0, 38.5, 38.0).kind == Kind::Refuse);
+
+    // With nothing on the bed a short travel caps the clearance and never refuses.
+    expect_lift(helix::plate_lift(0.2, 5.0, 3.0, std::nullopt), 3.0);
+    expect_lift(helix::plate_lift(1.0, 5.0, 3.0, std::nullopt), 3.0);
+    CHECK(helix::plate_lift(3.0, 5.0, 3.0, std::nullopt).kind == Kind::None);
+}
+
+TEST_CASE("clamp_z_down_to_floor floors an occupied bed of unknown height at the clearance",
+          "[motion][presets][lift]") {
+    CHECK(helix::clamp_z_down_to_floor(0.0, 5.0, true, std::nullopt) == Catch::Approx(5.0));
+    CHECK(helix::clamp_z_down_to_floor(12.0, 5.0, true, std::nullopt) == Catch::Approx(12.0));
+    CHECK(helix::plate_z_floor(5.0, std::nullopt) == Catch::Approx(5.0));
+    CHECK(helix::plate_z_floor(5.0, 38.0) == Catch::Approx(43.0));
 }

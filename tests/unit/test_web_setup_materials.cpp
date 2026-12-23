@@ -299,3 +299,19 @@ TEST_CASE_METHOD(WebMaterialsFixture,
     REQUIRE(saved != nullptr);
     CHECK_FALSE(saved->max_flow_mm3_s.has_value());
 }
+
+TEST_CASE_METHOD(WebMaterialsFixture,
+                 "web materials: one refused record keeps every other one unsaved",
+                 "[web_setup][web_materials]") {
+    json good = pla_record();
+    good["bed"] = 70;
+    json hot = pla_record();
+    hot["nozzle_max"] = settings::kMaterialNozzleMaxC + 1;
+    const std::string request = json{{"materials", {{"PLA", good}, {"PETG", hot}}}}.dump();
+
+    int status = 0;
+    const json j = call(SetupRoute::ApplyMaterials, request, status);
+    CHECK(status == 400);
+    CHECK(j["material"] == "PETG");
+    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
+}

@@ -25,7 +25,9 @@
 
 using helix::ConnectionState;
 using helix::KlippyState;
+using helix::PrinterDiscovery;
 using helix::light_hold::SleepReporter;
+using nlohmann::json;
 
 namespace {
 
@@ -209,4 +211,57 @@ TEST_CASE("chamber light sleep: each sleep arms its own timer", "[chamber_light_
     CHECK(rig.scheduled == std::vector<uint32_t>{300000, 60000});
     rig.follower.fire();
     CHECK(rig.sent.size() == 2);
+}
+
+namespace {
+
+PrinterDiscovery printer_with_objects(std::initializer_list<const char*> extra) {
+    json objects = json::array({"gcode_move", "toolhead", "print_stats"});
+    for (const char* o : extra) {
+        objects.push_back(o);
+    }
+    PrinterDiscovery hw;
+    hw.parse_objects(objects);
+    return hw;
+}
+
+/// The part of a QIDI Q2's objects list (firmware 01.01.02.01) that carries its
+/// screen-state hook: the macro and the one smart pin, the caselight.
+PrinterDiscovery qidi_q2() {
+    return printer_with_objects({"gcode_macro SMART_STATUS", "output_pin caselight",
+                                 "smart_output_pin caselight", "save_variables"});
+}
+
+} // namespace
+
+TEST_CASE("display sleep report: the printer's objects decide the screen-state G-code",
+          "[display_sleep_report]") {
+    struct Row {
+        const char* name;
+        PrinterDiscovery hw;
+        const char* sleep;
+        const char* wake;
+    };
+    const Row rows[] = {
+        {"QIDI Q2", qidi_q2(), "SMART_STATUS SCREEN=0", "SMART_STATUS SCREEN=1"},
+        {"plain printer", printer_with_objects({"gcode_macro START_PRINT", "output_pin caselight"}),
+         "", ""},
+        {"idle light timer", printer_with_objects({"led_idle_manager"}), "", ""},
+        // Without QIDI's smart_output_pin module nothing listens for the macro's event, and a
+        // user macro of that name could do anything with SCREEN=0.
+        {"macro alone", printer_with_objects({"gcode_macro SMART_STATUS"}), "", ""},
+        {"pin module alone", printer_with_objects({"smart_output_pin caselight"}), "", ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(helix::light_hold::display_sleep_gcode(row.hw) == row.sleep);
+        CHECK(helix::light_hold::display_wake_gcode(row.hw) == row.wake);
+    }
+
+    CHECK_FALSE(helix::light_hold::provider_name(rows[0].hw).empty());
+    CHECK(helix::light_hold::provider_name(rows[1].hw).empty());
+    // QIDI has no idle light timer to suspend; an idle-timer firmware does.
+    CHECK(helix::light_hold::hold_gcode(rows[0].hw).empty());
+    CHECK(helix::light_hold::release_gcode(rows[0].hw).empty());
+    CHECK_FALSE(helix::light_hold::hold_gcode(rows[2].hw).empty());
 }

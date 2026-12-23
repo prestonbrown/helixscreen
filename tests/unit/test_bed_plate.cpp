@@ -269,3 +269,26 @@ TEST_CASE("plate gesture: send_once asks can_move and lift every call", "[bed_pl
     CHECK(r.sent.size() == 2);
     CHECK(r.lift_calls == 3);
 }
+
+namespace {
+
+double clearance() {
+    return static_cast<double>(SettingsManager::instance().get_bed_map_clearance_mm());
+}
+
+} // namespace
+
+TEST_CASE_METHOD(PlateContextFixture, "Z down stops at the floor over a part of unknown height",
+                 "[bed_plate_context][motion]") {
+    REQUIRE(clearance() > 0.0);
+
+    put_part(false, std::nullopt);
+    CHECK(clamp_z_down_to_current_floor(0.0) == Catch::Approx(0.0));
+
+    put_part(true, std::nullopt);
+    CHECK(clamp_z_down_to_current_floor(0.0) == Catch::Approx(clearance()));
+    CHECK(clamp_z_down_to_current_floor(clearance() + 3.0) == Catch::Approx(clearance() + 3.0));
+
+    put_part(true, 38.0);
+    CHECK(clamp_z_down_to_current_floor(0.0) == Catch::Approx(38.0 + clearance()));
+}

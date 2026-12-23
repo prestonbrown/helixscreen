@@ -343,3 +343,61 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // A still-armed tick would dispatch into the freed panel here.
     process_lvgl(50);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "Panel registry: destroy_all runs in reverse order",
+                 "[shutdown][registry][panel-lifecycle]") {
+    auto& registry = StaticPanelRegistry::instance();
+    registry.destroy_all(); // Start clean
+
+    std::vector<std::string> destruction_order;
+
+    registry.register_destroy("PanelA",
+                              [&destruction_order]() { destruction_order.push_back("A"); });
+    registry.register_destroy("PanelB",
+                              [&destruction_order]() { destruction_order.push_back("B"); });
+    registry.register_destroy("PanelC",
+                              [&destruction_order]() { destruction_order.push_back("C"); });
+
+    registry.destroy_all();
+
+    // Panels destroyed in reverse registration order (LIFO)
+    REQUIRE(destruction_order.size() == 3);
+    REQUIRE(destruction_order[0] == "C");
+    REQUIRE(destruction_order[1] == "B");
+    REQUIRE(destruction_order[2] == "A");
+}
+
+// The drain runs queued work, which can include a close callback that tears the same
+// overlay down, and after it an open that builds a fresh tree into the same pointer. The
+// inner teardown completes it: the outer call runs no hook again and leaves a new tree.
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "teardown_overlay_ui: a teardown the drain completes is not repeated",
+                 "[overlay_teardown][drain_reentrancy]") {
+    for (const bool reopen : {false, true}) {
+        CAPTURE(reopen);
+        helix::ui::WidgetRef root(lv_obj_create(lv_screen_active()));
+        lv_obj_t* fresh = nullptr;
+        int before_runs = 0;
+        int after_runs = 0;
+        auto hooks = [&]() { return TeardownHooks{[&] { ++before_runs; }, [&] { ++after_runs; }}; };
+
+        helix::ui::UpdateQueue::instance().queue("test::nested_overlay_teardown", [&]() {
+            teardown_overlay_ui(root, "NestedCase", TeardownDelete::Deferred, nullptr, hooks());
+            if (reopen) {
+                fresh = lv_obj_create(lv_screen_active());
+                root = fresh;
+            }
+        });
+        CHECK_FALSE(
+            teardown_overlay_ui(root, "NestedCase", TeardownDelete::Deferred, nullptr, hooks()));
+
+        CHECK(before_runs == 1);
+        CHECK(after_runs == 1);
+        CHECK(root == fresh);
+        process_async_timers();
+        if (reopen) {
+            CHECK(helix::test::widget_in_tree(fresh));
+            lv_obj_delete(fresh);
+        }
+    }
+}

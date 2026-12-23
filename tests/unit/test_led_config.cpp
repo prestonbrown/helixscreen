@@ -343,3 +343,15 @@ TEST_CASE_METHOD(LedConfigFixture,
 
     auto_state.set_strips({});
 }
+
+TEST_CASE_METHOD(LedConfigFixture,
+                 "LedController: the pre-1.1 default presets load as the new default",
+                 "[led][config][migration]") {
+    auto* cfg = Config::get_instance();
+    cfg->set(cfg->df() + "leds/color_presets",
+             nlohmann::json::array({"#FFFFFF", "#FFD700", "#FF6B35", "#4FC3F7", "#FF4444",
+                                    "#66BB6A", "#9C27B0", "#00BCD4"}));
+    ctrl.init(nullptr, nullptr);
+    CHECK(ctrl.color_presets().size() == 7);
+    CHECK(ctrl.color_presets().front() == 0xFF4444);
+}

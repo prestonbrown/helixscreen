@@ -25,6 +25,7 @@
 #include "test_helpers/scoped_env.h"
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <unistd.h>
 #include <utility>
@@ -327,4 +328,20 @@ TEST_CASE_METHOD(RollbackDirFixture, "The swap note counts only when it names th
     REQUIRE(write_rollback_file(dir, kRollbackSwappedFile, "previous_dir=/opt/helixscreen.old\n"));
     CHECK(install_swapped_tree(dir));
     CHECK_FALSE(install_swapped_tree(""));
+}
+
+TEST_CASE("Rollback support: nothing is offered while the rollback path is not device-proven",
+          "[auto_update][rollback]") {
+    struct UnprovenSeam {
+        UnprovenSeam() {
+            set_rollback_device_proven_for_test(false);
+        }
+        ~UnprovenSeam() {
+            set_rollback_device_proven_for_test(std::nullopt);
+        }
+    } unproven;
+    // FIXED_TMP_OK: read-only input: the facts read the variable, nothing opens the directory
+    helix::ScopedEnv dir(kRollbackDirEnv, "/tmp/helix-rollback-guard");
+    helix::ScopedEnv supervised("HELIX_SUPERVISED", "1");
+    CHECK_FALSE(auto_rollback_supported());
 }

@@ -238,10 +238,6 @@ class RowTestManager : public SensorManager {
 
     RowTestManager() : SensorManager(options_for()) {}
 
-    void set_entries(std::vector<SensorEntry> entries) {
-        SensorManagerTestAccess::reconcile(*this, std::move(entries));
-    }
-
   protected:
     void register_subjects(SubjectManager& /*subjects*/) override {}
     void refresh_subjects() override {}

@@ -118,3 +118,66 @@ TEST_CASE("material zoffset config edit: finding the file through includes", "[m
     CHECK(mz::include_matches("timelapse.cf[g]", "timelapse.cfg"));
     CHECK_FALSE(mz::include_matches("k[12.cfg", "k1.cfg")); // an unclosed class matches nothing
 }
+
+namespace {
+
+std::string refusal(const std::string& in, const char* material = "PETG") {
+    auto r = mz::edit_config_text(in, kSection, material, 80);
+    CHECK_FALSE(r.text.has_value());
+    CHECK_FALSE(r.error.empty());
+    return r.error;
+}
+
+} // namespace
+
+TEST_CASE("material zoffset config edit: other sections are not touched", "[material_zoffset]") {
+    const std::string in = "[gcode_macro _START_PRINT_VARS_OLD]\n"
+                           "variable_offset_PETG: 0.5\n"
+                           "[gcode_macro START_PRINT_VARS]\n"
+                           "variable_offset_PETG: 0.6\n"
+                           "#[gcode_macro _START_PRINT_VARS]\n"
+                           "[gcode_macro _START_PRINT_VARS]\n"
+                           "variable_offset_probe: 0.123\n"
+                           "variable_offset_PETG: 0.7\n"
+                           "[gcode_macro _START_PRINT_VARS_NEW]\n"
+                           "variable_offset_PETG: 0.8\n";
+    CHECK(mz::count_sections(in, kSection) == 1);
+    CHECK(edited(in, "PETG", 90) == "[gcode_macro _START_PRINT_VARS_OLD]\n"
+                                    "variable_offset_PETG: 0.5\n"
+                                    "[gcode_macro START_PRINT_VARS]\n"
+                                    "variable_offset_PETG: 0.6\n"
+                                    "#[gcode_macro _START_PRINT_VARS]\n"
+                                    "[gcode_macro _START_PRINT_VARS]\n"
+                                    "variable_offset_probe: 0.123\n"
+                                    "variable_offset_PETG: 0.090\n"
+                                    "[gcode_macro _START_PRINT_VARS_NEW]\n"
+                                    "variable_offset_PETG: 0.8\n");
+}
+
+TEST_CASE("material zoffset config edit: refusals", "[material_zoffset]") {
+    SECTION("no such section") {
+        refusal("[printer]\nkinematics: corexy\n");
+        CHECK(mz::count_sections("", kSection) == 0);
+    }
+    SECTION("the section twice") {
+        const std::string twice = "[gcode_macro _START_PRINT_VARS]\nvariable_offset_PLA: 0\n"
+                                  "[gcode_macro _START_PRINT_VARS]\nvariable_offset_PLA: 0\n";
+        CHECK(mz::count_sections(twice, kSection) == 2);
+        refusal(twice, "PLA");
+    }
+    SECTION("the material's line twice") {
+        refusal("[gcode_macro _START_PRINT_VARS]\n"
+                "variable_offset_PETG: 0\nvariable_offset_petg: 0.1\n");
+    }
+    SECTION("the material's value runs onto the next line") {
+        refusal("[gcode_macro _START_PRINT_VARS]\nvariable_offset_PETG:\n  0.1\n");
+    }
+    SECTION("a material no option name can hold") {
+        refusal("[gcode_macro _START_PRINT_VARS]\n", "PLA PRO");
+    }
+    SECTION("the macro's probe offset is not a material") {
+        const std::string in = "[gcode_macro _start_print_vars]\nvariable_offset_probe: 0.123\n";
+        refusal(in, "PROBE");
+        refusal(in, "probe");
+    }
+}

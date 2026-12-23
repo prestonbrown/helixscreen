@@ -4,18 +4,27 @@
 #include "ui_nav_manager.h"
 #include "ui_panel_base.h"
 
+#include "../../include/theme_manager.h"
+#include "../../include/ui_nav_manager.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
+#include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "lvgl/lvgl.h"
 #include "panel_lifecycle.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
+#include <array>
+#include <cstdlib>
 
 #include "../catch_amalgamated.hpp"
 
@@ -332,4 +341,24 @@ TEST_CASE_METHOD(DeferredBuildFixture,
     REQUIRE(builds_ == 1);
     REQUIRE(deferred_panel_.activations == 1);
     REQUIRE_FALSE(lv_obj_is_hidden(nav.get_panel_widget(PanelId::PrintSelect)));
+}
+
+TEST_CASE_METHOD(OverlayStackFixture, "Out-of-band widget deletion scrubs panel_stack_",
+                 "[navigation][overlay][l081]") {
+    auto& nav = NavigationManager::instance();
+    REQUIRE(nav.is_panel_in_stack(base_));
+    MockPanelLifecycle mock_panel, mock_panel2;
+    lv_obj_t* overlay = push(mock_panel);
+    REQUIRE(nav.is_panel_in_stack(overlay));
+
+    // As OverlayBase::destroy_overlay_ui() does during a klippy-shutdown teardown.
+    lv_obj_delete(overlay);
+    REQUIRE_FALSE(nav.is_panel_in_stack(overlay));
+    REQUIRE(nav.is_panel_in_stack(base_));
+
+    // The next push must not touch the freed previous top.
+    lv_obj_t* overlay2 = push(mock_panel2);
+    REQUIRE(nav.is_panel_in_stack(overlay2));
+    lv_obj_delete(overlay2);
+    REQUIRE_FALSE(nav.is_panel_in_stack(overlay2));
 }

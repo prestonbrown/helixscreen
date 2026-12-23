@@ -475,3 +475,20 @@ TEST_CASE_METHOD(OverlayActivationFixture,
     drain();
     lv_obj_delete(second);
 }
+
+TEST_CASE_METHOD(OverlayActivationFixture, "Deleting a root with a pending push drops the push",
+                 "[navigation][overlay][pending_push]") {
+    auto& nav = NavigationManager::instance();
+
+    nav.push_overlay(overlay_);
+    lv_obj_t* deleted = overlay_;
+    lv_obj_delete(overlay_);
+    overlay_ = nullptr;
+
+    // A new overlay allocated at the freed address must not read as already
+    // opening, nor be pushed by the dead root's queued push.
+    CHECK_FALSE(nav.is_push_pending(deleted));
+    drain();
+    CHECK(overlay_lifecycle_.activates == 0);
+    CHECK_FALSE(nav.has_open_overlays());
+}

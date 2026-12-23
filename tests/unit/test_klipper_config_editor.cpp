@@ -511,3 +511,104 @@ TEST_CASE("each Klipper error code has its level, severity, title and recovery",
         CHECK(klipper_error_lookup(unknown) == nullptr);
     }
 }
+
+TEST_CASE("apply_edits creates an absent section", "[config][editor]") {
+    KlipperConfigEditor editor;
+
+    SECTION("Appends the section and its keys, preserving what was there") {
+        std::string content = "# my printer\n[printer]\nkinematics: corexy\nmax_velocity: 300\n";
+
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
+            {ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "47.4"},
+        };
+
+        auto result = editor.apply_edits(content, "input_shaper", edits);
+        REQUIRE(result.has_value());
+
+        // Original content survives, comment included
+        CHECK(result->find("# my printer") != std::string::npos);
+        CHECK(result->find("kinematics: corexy") != std::string::npos);
+        CHECK(result->find("max_velocity: 300") != std::string::npos);
+
+        // The new section parses back with both keys attached to it
+        auto structure = editor.parse_structure(*result);
+        REQUIRE(structure.sections.count("input_shaper") == 1);
+        auto type_key = structure.find_key("input_shaper", "shaper_type_x");
+        auto freq_key = structure.find_key("input_shaper", "shaper_freq_x");
+        REQUIRE(type_key.has_value());
+        REQUIRE(freq_key.has_value());
+        CHECK(type_key->value == "mzv");
+        CHECK(freq_key->value == "47.4");
+
+        // Section header appears exactly once
+        CHECK(result->find("[input_shaper]") == result->rfind("[input_shaper]"));
+    }
+
+    SECTION("Inserts before the SAVE_CONFIG block, never inside or after it") {
+        std::string content =
+            "[printer]\nkinematics: corexy\n"
+            "\n"
+            "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+            "#*#\n"
+            "#*# [probe]\n"
+            "#*# z_offset = 1.234\n";
+
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
+        };
+
+        auto result = editor.apply_edits(content, "input_shaper", edits);
+        REQUIRE(result.has_value());
+
+        auto section_pos = result->find("[input_shaper]");
+        auto save_pos = result->find("#*# <-");
+        REQUIRE(section_pos != std::string::npos);
+        REQUIRE(save_pos != std::string::npos);
+        CHECK(section_pos < save_pos);
+
+        // The key landed with the section, also above the block
+        auto key_pos = result->find("shaper_type_x: mzv");
+        REQUIRE(key_pos != std::string::npos);
+        CHECK(key_pos < save_pos);
+
+        // Klipper's block is untouched
+        CHECK(result->find("#*# z_offset = 1.234") != std::string::npos);
+        CHECK(result->find("#*# [probe]") != std::string::npos);
+    }
+
+    SECTION("Edits an existing section in place instead of duplicating it") {
+        std::string content = "[input_shaper]\n# tuned by hand\nshaper_type_x: ei\n"
+                              "shaper_freq_x: 60.0\n\n[printer]\nkinematics: corexy\n";
+
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
+            {ConfigEdit::Type::ADD_KEY, "shaper_freq_y", "35.0"},
+        };
+
+        auto result = editor.apply_edits(content, "input_shaper", edits);
+        REQUIRE(result.has_value());
+
+        // Exactly one [input_shaper] header
+        CHECK(result->find("[input_shaper]") == result->rfind("[input_shaper]"));
+        CHECK(result->find("shaper_type_x: mzv") != std::string::npos);
+        CHECK(result->find("shaper_type_x: ei") == std::string::npos);
+        CHECK(result->find("shaper_freq_x: 60.0") != std::string::npos);
+        CHECK(result->find("shaper_freq_y: 35.0") != std::string::npos);
+        CHECK(result->find("# tuned by hand") != std::string::npos);
+    }
+
+    SECTION("SET_VALUE on an absent section is still an error") {
+        std::string content = "[printer]\nkinematics: corexy\n";
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::SET_VALUE, "shaper_type_x", "mzv"},
+        };
+        CHECK_FALSE(editor.apply_edits(content, "input_shaper", edits).has_value());
+    }
+
+    SECTION("Empty edit list does not invent a section") {
+        std::string content = "[printer]\nkinematics: corexy\n";
+        CHECK_FALSE(editor.apply_edits(content, "input_shaper", {}).has_value());
+    }
+}

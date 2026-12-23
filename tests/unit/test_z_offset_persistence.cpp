@@ -6,9 +6,11 @@
 #include "z_offset_calibration_approach.h"
 #include "z_offset_persistence.h"
 
+#include <algorithm>
 #include <fstream>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -360,4 +362,107 @@ TEST_CASE("Z-offset calibration command: strategy and probe pick the command and
     check(S::ENDSTOP, ProbeSensorType::EDDY_CURRENT, "Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle);
     check(S::ENDSTOP, ProbeSensorType::BLTOUCH, "Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle);
     check(S::FIRMWARE_MANAGED, ProbeSensorType::STANDARD, "", ReadingPoint::Nozzle);
+}
+
+namespace {
+
+// TEST_MIRROR_OK: contains() is a one-line assertion utility (vector membership), not logic
+// under test
+bool contains(const std::vector<std::string>& v, const std::string& s) {
+    return std::find(v.begin(), v.end(), s) != v.end();
+}
+
+/// A QIDI Q2's z-offset relevant objects: save_variables and the two macros
+/// its PRINT_START / PRINT_END call.
+PrinterDiscovery qidi_printer() {
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"gcode_move", "toolhead", "save_variables", "bed_mesh",
+                                  "gcode_macro PRINT_START", "gcode_macro PRINT_END",
+                                  "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
+    return hw;
+}
+
+} // namespace
+
+TEST_CASE("z-offset persistence: each firmware is known by its macros or objects",
+          "[zoffset][persistence][1401][qidi][2234]") {
+    struct Row {
+        const char* name;
+        PrinterDiscovery hw;
+        const char* provider;  // "" for a printer whose live offset is the truth
+        const char* subscribe; // the status object holding the store
+        const char* enable;
+        const char* idle_store = "";
+        std::optional<int> idle_limit = std::nullopt;
+    };
+    const Row rows[] = {
+        {"plain", printer_with_macros({"START_PRINT", "END_PRINT"}), "", "", ""},
+        {"ZMOD", printer_with_macros({"SAVE_ZMOD_DATA"}), "ZMOD", "save_variables",
+         "SAVE_ZMOD_DATA LOAD_ZOFFSET=1"},
+        {"ZMOD, lower case", printer_with_macros({"save_zmod_data"}), "ZMOD", "save_variables",
+         "SAVE_ZMOD_DATA LOAD_ZOFFSET=1"},
+        // Forge-X wraps SET_GCODE_OFFSET too, which must not read as Helper-Script.
+        {"Forge-X", forge_x_printer(), "Forge-X", "mod_params",
+         "SET_MOD PARAM=\"load_zoffset\" VALUE=1"},
+        {"macros named like Forge-X's commands", printer_with_macros({"SET_MOD", "SET_MOD_PARAM"}),
+         "", "", ""},
+        // Shadowing a builtin requires rename_existing, so the object is the wrapper.
+        {"Helper-Script", printer_with_macros({"SET_GCODE_OFFSET"}), "Helper-Script",
+         "save_variables", ""},
+        // QIDI stores at print end, only below 0.5mm, so an idle adjustment needs the save.
+        {"QIDI", qidi_printer(), "QIDI", "save_variables", "", "SAVE_ZOFFSET", 500},
+        {"QIDI's save macro alone", printer_with_macros({"SAVE_ZOFFSET"}), "", "", ""},
+        {"QIDI's set macro alone", printer_with_macros({"SET_ZOFFSET"}), "", "", ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const std::string provider = row.provider;
+        CHECK(helix::zoffset::persistence_provider_name(row.hw) == provider);
+        CHECK(helix::zoffset::firmware_persists_z_offset(row.hw) == !provider.empty());
+        const auto objects = helix::zoffset::required_status_objects(row.hw);
+        CHECK(objects.empty() == provider.empty());
+        if (!provider.empty()) {
+            CHECK(contains(objects, row.subscribe));
+        }
+        CHECK(helix::zoffset::persistence_enable_gcode(row.hw) == row.enable);
+        CHECK(helix::zoffset::idle_store_gcode(row.hw) == row.idle_store);
+        CHECK(helix::zoffset::idle_store_limit_microns(row.hw) == row.idle_limit);
+        // Only ZMOD has a stale probe-delta variable to clear.
+        if (provider != "ZMOD") {
+            CHECK(helix::zoffset::stale_probe_delta_clear_gcode(row.hw).empty());
+        }
+    }
+}
+
+TEST_CASE("Z-offset tool gate: another tool than the probe's reference asks, or is refused",
+          "[zoffset_cal][reference_tool]") {
+    using S = ZOffsetCalibrationStrategy;
+    using G = ToolGate;
+    struct Row {
+        S strategy;
+        std::optional<int> reference;
+        int active;
+        bool required; // the probe rides the reference tool's head
+        G gate;
+    };
+    const Row rows[] = {
+        {S::PROBE_CALIBRATE, 0, 0, false, G::Proceed},
+        {S::PROBE_CALIBRATE, 0, 2, false, G::ConfirmFirst},
+        {S::ENDSTOP, 0, 1, false, G::ConfirmFirst},
+        {S::PROBE_CALIBRATE, 0, -1, false, G::ConfirmFirst}, // unknown tool
+        {S::PROBE_CALIBRATE, std::nullopt, -1, false, G::Proceed},
+        {S::PROBE_CALIBRATE, std::nullopt, 3, false, G::Proceed},
+        // A firmware-managed printer runs no calibrate command of ours.
+        {S::FIRMWARE_MANAGED, 0, 2, false, G::Proceed},
+        {S::PROBE_CALIBRATE, 0, 0, true, G::Proceed},
+        {S::PROBE_CALIBRATE, 0, 1, true, G::Refuse},
+        {S::PROBE_CALIBRATE, 0, -1, true, G::Refuse},
+        {S::FIRMWARE_MANAGED, 0, 1, true, G::Proceed},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(static_cast<int>(row.strategy), row.reference.value_or(-1), row.active,
+                row.required);
+        CHECK(reference_tool_gate(row.strategy, row.reference, row.active, row.required) ==
+              row.gate);
+    }
 }

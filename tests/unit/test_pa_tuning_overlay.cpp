@@ -623,3 +623,18 @@ TEST_CASE_METHOD(SaveWiringFixture, "Save to Config reports what became of the v
         }
     }
 }
+
+TEST_CASE("the tower refuses a tool whose head nothing can mount", "[pa_tune][pa_tuner]") {
+    pa::TestPrintParams p;
+    p.tool = 2;
+    p.select_head_gcode.clear();
+    CHECK_FALSE(PaTuningOverlay::head_mount_refusal(p).empty());
+
+    p.select_head_gcode = "AFC_SELECT_TOOL TOOL=extruder2";
+    CHECK(PaTuningOverlay::head_mount_refusal(p).empty());
+
+    // No tool chosen: a single head needs no mount command.
+    p.tool = -1;
+    p.select_head_gcode.clear();
+    CHECK(PaTuningOverlay::head_mount_refusal(p).empty());
+}

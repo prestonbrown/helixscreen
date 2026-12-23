@@ -203,3 +203,42 @@ TEST_CASE("should_extend_save_timeout: only an expected restart, within its budg
     CHECK_FALSE(should_extend_save_timeout(true, 5, 4));
     CHECK_FALSE(should_extend_save_timeout(true, 0, 0));
 }
+
+namespace {
+
+const json kMesh = {{"bed_mesh default", {{"version", "1"}, {"points", "0.1, 0.2"}}}};
+
+const json kZOffset = {{"probe", {{"z_offset", "1.234"}}}};
+
+} // namespace
+
+TEST_CASE("save config: on Kalico only items already applied live skip the restart",
+          "[save_config_policy]") {
+    json mixed = kMesh;
+    mixed.update(kZOffset);
+    struct Row {
+        const char* name;
+        json pending;
+        bool restart;
+    };
+    const Row rows[] = {
+        {"a bed mesh profile", kMesh, false},
+        {"a removed mesh profile", {{"bed_mesh old", nullptr}}, false},
+        {"nothing pending", json::object(), false},
+        {"a toolchanger tool offset", {{"tool T1", {{"gcode_x_offset", "0.12"}}}}, false},
+        {"another tool option", {{"tool T1", {{"params_park_x", "10"}}}}, true},
+        {"a z_offset", kZOffset, true},
+        {"an endstop position", {{"stepper_z", {{"position_endstop", "0.5"}}}}, true},
+        // One item that is not live is enough, whatever else is pending.
+        {"a mesh and a z_offset", mixed, true},
+        {"an unknown section", {{"axis_twist_compensation", {{"z_compensations", "0"}}}}, true},
+        {"the bed_mesh section itself", {{"bed_mesh", {{"probe_count", "5,5"}}}}, true},
+        {"a removed section", {{"extruder", nullptr}}, true},
+        {"a malformed set", json::array(), true},
+    };
+    const PrinterDiscovery hw = kalico();
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(restart_required(hw, row.pending) == row.restart);
+    }
+}

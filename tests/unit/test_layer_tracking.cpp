@@ -47,10 +47,7 @@ struct LayerFixture {
         state.print_state().set_print_layer_total(total);
         UpdateQueue::instance().drain();
     }
-    void set_heights(double layer, double first) {
-        state.print_state().set_print_layer_heights(layer, first);
-        UpdateQueue::instance().drain();
-    }
+
     /// The gcode response path.
     void echo(int current) {
         state.print_state().set_print_layer_current(current);
@@ -70,10 +67,6 @@ struct LayerFixture {
     }
     bool reports() {
         return state.print_state().printer_reports_layers();
-    }
-    bool preprint_done(double print_duration, bool seen_layer_zero) {
-        return MoonrakerManager::should_complete_preprint(reports(), layer(), print_duration,
-                                                          seen_layer_zero);
     }
 };
 

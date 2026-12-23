@@ -220,4 +220,5 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     checker.report_download_status(DownloadStatus::Downloading, 10, "Downloading...");
     settle();
     CHECK(g_status_sentinel_fires == 1);
+    checker.shutdown();
 }

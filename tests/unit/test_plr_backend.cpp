@@ -259,3 +259,139 @@ TEST_CASE("plr_offer_availability: the firmware's own recovery prompt displaces 
     CHECK_FALSE(plan.discard_available());
     CHECK_FALSE(helix::plr_reoffers_after_job_drop(PlrBackendType::FIRMWARE_PROMPT));
 }
+
+TEST_CASE("plr_build_plan: each passive backend's actions, with no probe", "[plr][backend]") {
+    struct Row {
+        PlrBackendType backend;
+        std::string resume_gcode, discard_gcode, resume_rpc, discard_rpc;
+        bool resume, discard;
+    };
+    const Row rows[] = {
+        {PlrBackendType::SNAPMAKER, "SDCARD_PRINT_PL_RESTORE", "SDCARD_PRINT_PL_CLEAR_ENV", "", "",
+         true, true},
+        {PlrBackendType::QIDI, "RESUME_INTERRUPTED", "CLEAR_LAST_FILE", "", "", true, true},
+        // the plugin's guided resume, never a gcode
+        {PlrBackendType::GENERIC, "", "", std::string(helix::kPlrPlanRpc),
+         std::string(helix::kPlrDiscardRpc), true, true},
+        {PlrBackendType::NONE, "", "", "", "", false, false},
+    };
+    for (const auto& row : rows) {
+        for (const char* file : {"benchy.gcode", ""}) {
+            CAPTURE(static_cast<int>(row.backend), file);
+            const PlrRecoveryPlan plan =
+                helix::plr_build_plan(row.backend, file, PlrDetectResult{});
+            CHECK(plan.backend == row.backend);
+            CHECK(plan.recovery_file == file);
+            CHECK(plan.resume_gcode == row.resume_gcode);
+            CHECK(plan.discard_gcode == row.discard_gcode);
+            CHECK(plan.resume_rpc == row.resume_rpc);
+            CHECK(plan.discard_rpc_method == row.discard_rpc);
+            CHECK(plan.resume_allowed() == row.resume);
+            CHECK(plan.discard_available() == row.discard);
+        }
+    }
+    CHECK(helix::plr_build_plan(PlrBackendType::CREALITY, "a.gcode", confirmed_detect())
+              .resume_rpc.empty());
+}
+
+TEST_CASE("plr_select_backend: the precedence table", "[plr][backend]") {
+    using helix::PlrPluginBackend;
+    using helix::PluginFeatureState;
+    constexpr auto ready = PluginFeatureState::Ready;
+    constexpr auto generic = PlrPluginBackend::Generic;
+    struct Row {
+        const char* name;
+        PlrCapabilitySignals caps;
+        PlrBackendType expected;
+    };
+    const Row rows[] = {
+        {"no markers", {}, PlrBackendType::NONE},
+        {"power_loss field", {.probe_capable = true}, PlrBackendType::CREALITY},
+        {"pl_env_valid", {.snapshot_valid = true}, PlrBackendType::SNAPMAKER},
+        {"snapshot beats probe",
+         {.snapshot_valid = true, .probe_capable = true},
+         PlrBackendType::SNAPMAKER},
+        {"qidi macro and flag",
+         {.resume_macro = true, .interrupted_flag = true},
+         PlrBackendType::QIDI},
+        // save_variables entries are user-writable on any Klipper
+        {"flag without the macro", {.interrupted_flag = true}, PlrBackendType::NONE},
+        {"macro without the flag", {.resume_macro = true}, PlrBackendType::NONE},
+        {"snapshot beats qidi",
+         {.snapshot_valid = true, .resume_macro = true, .interrupted_flag = true},
+         PlrBackendType::SNAPMAKER},
+        {"qidi beats probe",
+         {.probe_capable = true, .resume_macro = true, .interrupted_flag = true},
+         PlrBackendType::QIDI},
+        {"snapshot beats the plugin",
+         {.snapshot_valid = true,
+          .resume_macro = true,
+          .interrupted_flag = true,
+          .plugin_backend = PlrPluginBackend::QidiPrintState,
+          .plugin_offer_available = true,
+          .plr_feature = ready},
+         PlrBackendType::SNAPMAKER},
+        {"print_state adapter beats the legacy macros",
+         {.resume_macro = true,
+          .interrupted_flag = true,
+          .plugin_backend = PlrPluginBackend::QidiPrintState,
+          .plr_feature = ready},
+         PlrBackendType::GENERIC},
+        {"legacy macros without an adapter",
+         {.resume_macro = true, .interrupted_flag = true, .plr_feature = ready},
+         PlrBackendType::QIDI},
+        {"creality beats the plugin",
+         {.probe_capable = true,
+          .plugin_backend = generic,
+          .plugin_offer_available = true,
+          .plr_feature = ready},
+         PlrBackendType::CREALITY},
+        {"qidi beats the generic plugin",
+         {.resume_macro = true,
+          .interrupted_flag = true,
+          .plugin_backend = generic,
+          .plugin_offer_available = true,
+          .plr_feature = ready},
+         PlrBackendType::QIDI},
+        {"plugin",
+         {.plugin_backend = generic, .plugin_offer_available = true, .plr_feature = ready},
+         PlrBackendType::GENERIC},
+        {"plugin names no backend", {.plr_feature = ready}, PlrBackendType::NONE},
+        {"feature absent",
+         {.plugin_backend = generic, .plugin_offer_available = true},
+         PlrBackendType::NONE},
+        {"feature disabled",
+         {.plugin_backend = generic,
+          .plugin_offer_available = true,
+          .plr_feature = PluginFeatureState::Disabled},
+         PlrBackendType::NONE},
+        {"adapter with the feature absent",
+         {.resume_macro = true,
+          .interrupted_flag = true,
+          .plugin_backend = PlrPluginBackend::QidiPrintState,
+          .plugin_offer_available = true},
+         PlrBackendType::QIDI},
+        // the firmware's own prompt displaces only the plugin's generic recovery
+        {"firmware prompt",
+         {.plugin_backend = generic,
+          .plugin_offer_available = true,
+          .plr_feature = ready,
+          .firmware_prompts_recovery = true},
+         PlrBackendType::FIRMWARE_PROMPT},
+        // switched off, the firmware saves no record and never prompts
+        {"firmware prompt switched off",
+         {.plugin_backend = generic,
+          .plugin_offer_available = true,
+          .plr_feature = ready,
+          .firmware_prompts_recovery = true,
+          .firmware_restore_saving = false},
+         PlrBackendType::GENERIC},
+        {"snapshot beats the firmware prompt",
+         {.snapshot_valid = true, .firmware_prompts_recovery = true},
+         PlrBackendType::SNAPMAKER},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(helix::plr_select_backend(row.caps) == row.expected);
+    }
+}

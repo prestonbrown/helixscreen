@@ -5,8 +5,10 @@
 #include "rotation_distance_flow.h"
 
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::rotation_distance;
 using json = nlohmann::json;
@@ -157,4 +159,95 @@ TEST_CASE("rotation distance flow: a link lost while marking is waited out",
     run.flow.reachable(false, run.t + kMarkIdleTimeout);
     CHECK(run.flow.tick(run.t + kMarkIdleTimeout + 1min).empty());
     CHECK(run.flow.stage() == Stage::Mark);
+}
+
+namespace {
+
+bool names(const std::vector<GearMatch>& m, const std::string& name) {
+    for (const auto& g : m) {
+        if (g.name == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+TEST_CASE("rotation distance: each extruder section's drive is read", "[rotation_distance]") {
+    const auto drives = drives_from(
+        json{{"extruder",
+              {{"rotation_distance", 53.494165},
+               {"gear_ratio", json::array({json::array({44.0, 10.0}), json::array({37.0, 17.0})})},
+               {"max_extrude_only_distance", 101.0}}},
+             {"extruder1", {{"rotation_distance", 4.637}, {"gear_ratio", json::array()}}},
+             {"extruder2", {{"nozzle_diameter", 0.4}}},
+             {"extruder_stepper belt", {{"rotation_distance", 20.0}}}});
+    REQUIRE(drives.size() == 2);
+    CHECK(drives[0].section == "extruder");
+    CHECK(drives[0].gear_text == "44:10, 37:17");
+    CHECK(drives[0].gear_ratio == Catch::Approx(9.5765).epsilon(1e-4));
+    CHECK(drives[0].max_extrude_mm == Catch::Approx(101.0));
+    CHECK(drives[1].section == "extruder1");
+    CHECK(drives[1].gear_text.empty());
+    CHECK(drives[1].gear_ratio == Catch::Approx(1.0));
+    CHECK(drives[1].max_extrude_mm == Catch::Approx(50.0)); // Klipper's default
+}
+
+TEST_CASE("rotation distance: the length leaves the mark in sight", "[rotation_distance]") {
+    CHECK(extrude_length_for(120.0, false) == Catch::Approx(100.0));
+    CHECK(extrude_length_for(110.0, false) == Catch::Approx(100.0));
+    CHECK(extrude_length_for(109.0, false) == Catch::Approx(90.0));
+    CHECK(extrude_length_for(90.0, false) == Catch::Approx(80.0));
+    CHECK(extrude_length_for(60.0, false) == Catch::Approx(50.0));
+    CHECK(extrude_length_for(59.0, false) == Catch::Approx(0.0));
+    CHECK(extrude_length_for(120.0, true) == Catch::Approx(20.0));
+}
+
+TEST_CASE("rotation distance: a wrong gear ratio names the extruder that fits",
+          "[rotation_distance]") {
+    SECTION("a missing 50:17 moves a third") {
+        const Drive d = drive_of(22.68, 1.0, "");
+        const Result r = evaluate(d, 100.0, 120.0, 86.0, false);
+        const auto m = gear_matches(d, r);
+        REQUIRE(names(m, "Clockwork 1 / BMG"));
+        for (const auto& g : m) {
+            if (g.name == "Clockwork 1 / BMG") {
+                CHECK(g.gear_text == "50:17");
+                CHECK(g.rotation_distance == Catch::Approx(22.68).margin(0.01));
+            }
+        }
+    }
+    SECTION("50:17 in the config on a 50:10 extruder") {
+        const Drive d = drive_of(22.68, 50.0 / 17.0, "50:17");
+        const auto m = gear_matches(d, evaluate(d, 100.0, 120.0, 61.2, false));
+        CHECK(names(m, "Clockwork 2"));
+        CHECK_FALSE(names(m, "Clockwork 1 / BMG"));
+    }
+    SECTION("a trim never blames the gears") {
+        const Drive d = drive_of(22.68, 1.0, "");
+        CHECK(gear_matches(d, evaluate(d, 100.0, 120.0, 25.0, false)).empty());
+    }
+    SECTION("nothing known fits") {
+        const Drive d = drive_of(22.68, 1.0, "");
+        CHECK(gear_matches(d, evaluate(d, 100.0, 120.0, 60.0, false)).empty());
+    }
+}
+
+TEST_CASE("rotation distance flow: a far-off distance is saved only when a second pass agrees",
+          "[rotation_distance]") {
+    Run run;
+    run.measure(120.0, 60.0);
+    REQUIRE(run.flow.result().verdict == Verdict::GearSuspect);
+    REQUIRE(run.flow.matches().empty());
+    CHECK(run.flow.save().empty());
+    const double second_left = GENERATE(61.0, 80.0);
+    CAPTURE(second_left);
+    (void)run.flow.again(run.t);
+    (void)run.flow.temperature(210, 210, run.t);
+    (void)run.feed(120.0);
+    (void)run.flow.measured(second_left);
+    (void)run.flow.no_match();
+    CHECK(run.flow.far_off_repeated() == (second_left == 61.0));
+    CHECK(run.flow.save().save_distance.has_value() == (second_left == 61.0));
 }

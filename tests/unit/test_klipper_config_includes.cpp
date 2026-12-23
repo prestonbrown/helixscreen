@@ -117,18 +117,6 @@ struct DeferredDownloads {
         }
     }
 
-    bool fail_path(const std::string& path) {
-        for (auto it = pending.begin(); it != pending.end(); ++it) {
-            if (it->path == path) {
-                Pending p = std::move(*it);
-                pending.erase(it);
-                p.fail("connection reset", false);
-                return true;
-            }
-        }
-        return false;
-    }
-
     std::vector<std::string> listing() const {
         std::vector<std::string> out;
         for (const auto& [path, _] : server)

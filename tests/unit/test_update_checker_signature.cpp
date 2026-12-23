@@ -486,3 +486,52 @@ TEST_CASE("a download tries the mirror only after the first source fails", "[upd
         CHECK(tried == std::vector<std::string>{"cdn"});
     }
 }
+
+TEST_CASE("GitHub fallback: a release without a good signed manifest stays refused",
+          "[update_checker][signature][2237]") {
+    FakeGithub github;
+    const std::string manifest = fixture("release_manifest.json");
+    std::string channel = "stable";
+    const std::string other_key = test_key();
+    auto keys = release_keys();
+
+    SECTION("no manifest on the release (published before #2237)") {}
+    SECTION("manifest without a signature") {
+        github.files[kGithubV99] = manifest;
+    }
+    SECTION("signed for the dev channel only") {
+        github.serve(manifest, fixture("release_manifest_dev.minisig"));
+    }
+    SECTION("signed for stable and beta, checked on dev") {
+        github.serve(manifest, fixture("release_manifest.minisig"));
+        channel = "dev";
+    }
+    SECTION("signed for another release") {
+        github.serve(manifest, fixture("release_manifest_other_tag.minisig"));
+    }
+    SECTION("signed for this tag over a manifest describing another release") {
+        github.serve(fixture("release_manifest_v98.json"), fixture("release_manifest_v98.minisig"));
+    }
+    SECTION("sha256 changed after signing") {
+        std::string tampered = manifest;
+        const auto pos = tampered.find(kPiGithubZipSha);
+        REQUIRE(pos != std::string::npos);
+        tampered.replace(pos, 64, std::string(64, 'f'));
+        github.serve(tampered, fixture("release_manifest.minisig"));
+    }
+    SECTION("signed by a key this build does not trust") {
+        github.serve(manifest, fixture("release_manifest.minisig"));
+        keys = test_keys(other_key);
+    }
+    SECTION("an oversized signature") {
+        github.serve(manifest, fixture("release_manifest.minisig") + std::string(1100, '\n'));
+    }
+
+    const auto info = helix::verify_github_fallback_release(github_api_release(), "1.0.0", channel,
+                                                            github.get(), keys, kPi);
+    CHECK_FALSE(info.signature_verified);
+    CHECK(info.sha256.empty());
+    const auto outcome = helix::decide_check_outcome("1.0.0", info, kPi);
+    CHECK(outcome.status == UpdateChecker::Status::Error);
+    CHECK(outcome.refusal == helix::CheckRefusal::Unverified);
+}

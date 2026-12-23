@@ -527,4 +527,35 @@ TEST_CASE_METHOD(RootPresetLiftFixture,
     CHECK_FALSE(ConfigTestAccess::data(config).contains("preset"));
 }
 
+TEST_CASE_METHOD(PresetConfigFixture,
+                 "Config::apply_preset_file skips device display/input for a remote printer",
+                 "[config][preset][device-scope]") {
+    // HelixScreen is running somewhere else and talking to this printer over the
+    // network — e.g. a Pi with its own touchscreen that detected a Centauri Carbon.
+    printer_data()["moonraker_host"] = kRemoteTestHost;
+
+    json preset = {
+        {"printer", {{"heaters", {{"bed", "heater_bed"}}}}},
+        {"display", {{"rotate", 270}, {"rotation_probed", true}, {"r_gain", 90}}},
+        {"input",
+         {{"jitter_threshold", 7}, {"calibration", {{"valid", true}, {"a", 1.66}, {"e", 1.76}}}}}};
+    write_preset("remote_preset", preset);
+
+    REQUIRE(config.apply_preset_file("remote_preset") == true);
+
+    // The printer's own hardware still merges — that block is about the printer.
+    REQUIRE(printer_data()["heaters"]["bed"] == "heater_bed");
+
+    // The host's screen is untouched: no rotation, no probe suppression, no gains.
+    REQUIRE_FALSE(data()["display"].contains("rotate"));
+    REQUIRE_FALSE(data()["display"].contains("rotation_probed"));
+    REQUIRE_FALSE(data()["display"].contains("r_gain"));
+    // Keys the host already had survive.
+    REQUIRE(data()["display"]["animations_enabled"] == false);
+
+    // Touch calibration from a foreign panel would make this screen unusable.
+    REQUIRE(config.get<bool>("/input/calibration/valid", false) == false);
+    REQUIRE_FALSE(data().contains("input"));
+}
+
 } // namespace

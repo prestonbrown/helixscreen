@@ -348,3 +348,18 @@ TEST_CASE("web_setup sounds: a temp file never follows a planted link, and a the
     CHECK(rename_no_replace(fx.dir.file("a"), fx.dir.file("c")));
     CHECK_FALSE(on_disk(fx.dir.file("a")));
 }
+
+TEST_CASE("web_setup sounds: only upload paths get the larger header-stage ceiling",
+          "[web_setup][sounds]") {
+    CHECK(is_setup_upload_route(true, "/setup/api/upload/sound"));
+    CHECK_FALSE(is_setup_upload_route(false, "/setup/api/upload/sound")); // a PUT or GET
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/other"));
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/"));
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/layout"));
+    CHECK_FALSE(is_setup_upload_route(true, "/x/setup/api/upload/sound"));
+    CHECK(request_body_allowed(true, "40000", "", kMaxUploadBytes));
+    CHECK_FALSE(request_body_allowed(true, "40000", ""));
+    CHECK_FALSE(
+        request_body_allowed(true, std::to_string(kMaxUploadBytes + 1), "", kMaxUploadBytes));
+    CHECK_FALSE(request_body_allowed(true, "", "chunked", kMaxUploadBytes));
+}

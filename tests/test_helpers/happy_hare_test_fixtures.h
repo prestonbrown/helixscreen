@@ -142,11 +142,6 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
         helix::test::file_override_as_lane_records(*this, slot_index, o);
     }
 
-    [[nodiscard]] bool has_gate_override(int slot_index) const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return HappyHareTestAccess::overrides(*this).count(slot_index) > 0;
-    }
-
     void clear_slot_override(int slot_index) {
         AmsBackendHappyHare::clear_slot_override(slot_index);
     }

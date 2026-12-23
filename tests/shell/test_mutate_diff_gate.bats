@@ -262,15 +262,6 @@ data_only_change() {
     printf '<view><lv_label text="new"/></view>\n' > "$WORK/ui_xml/home.xml"
 }
 
-# A `make test-build` that links the stub suite from $WORK/.suite and records
-# every invocation, so a test can assert how many builds a run cost.
-stub_make_links_suite() {
-    BUILD_LOG="$(dirname "$WORK")/builds"
-    : > "$BUILD_LOG"
-    printf 'test-build:\n\t@echo build >> %s\n\t@cp %s/.suite build/bin/helix-tests\n\t@chmod +x build/bin/helix-tests\n' \
-        "$BUILD_LOG" "$WORK" > "$WORK/Makefile"
-}
-
 # A `make test-build` that exits 0 and leaves no binary — the shape the prune
 # race produces, where the link succeeded and something else took the output.
 stub_make_leaves_no_binary() {
@@ -278,8 +269,6 @@ stub_make_leaves_no_binary() {
     : > "$BUILD_LOG"
     printf 'test-build:\n\t@echo build >> %s\n' "$BUILD_LOG" > "$WORK/Makefile"
 }
-
-builds_run() { awk 'END { print NR }' "$BUILD_LOG"; }
 
 # The stub suite detects the XML change, and a peer make prunes the binary once
 # the first suite run is over: the next run finds nothing to exec.

@@ -889,9 +889,6 @@ BackendTraits AmsBackendMock::traits_locked() const {
     default:
         break;
     }
-    // A test hook: no real backend tracks consumption natively, and the paths
-    // that do need a backend that says so.
-    t.tracks_consumption_natively = tracks_consumption_natively_;
     t.firmware_owns_lane_identity = firmware_owns_lane_identity_;
     t.bypass_is_virtual = t.bypass_is_virtual || bypass_is_virtual_;
     // No firmware stands behind the mock's slot table, so nothing it is told

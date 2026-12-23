@@ -286,3 +286,53 @@ TEST_CASE("moonraker auth: a refused login is recognized and reported once per c
     CHECK_FALSE(unauthorized());
     CHECK(mark_unauthorized());
 }
+
+TEST_CASE("moonraker auth: every libhv request to the printer carries the key",
+          "[moonraker-auth]") {
+    CredentialGuard guard;
+    install_http_request_hook();
+
+    std::mutex m;
+    std::string seen;
+    test::LoopbackHttpServer server;
+    server.service().GET("/server/info", [&](HttpRequest* req, HttpResponse* resp) {
+        std::lock_guard<std::mutex> lock(m);
+        seen = req->GetHeader(kApiKeyHeader);
+        return resp->String("{}");
+    });
+    REQUIRE(server.start());
+    const std::string url = server.url("/server/info");
+    const int port = std::stoi(url.substr(url.rfind(':') + 1));
+
+    auto get_and_read = [&](const http_headers& headers = {}) {
+        {
+            std::lock_guard<std::mutex> lock(m);
+            seen = "<none>";
+        }
+        auto resp = requests::get(url.c_str(), headers);
+        REQUIRE(resp);
+        REQUIRE(resp->status_code == HTTP_STATUS_OK);
+        std::lock_guard<std::mutex> lock(m);
+        return seen;
+    };
+
+    set_credential({"127.0.0.1", port, "secret"});
+    CHECK(get_and_read() == "secret");
+
+    // Another port is another server: it gets no key.
+    set_credential({"127.0.0.1", port + 1, "secret"});
+    CHECK(get_and_read().empty());
+
+    // A key the caller set for that server stays as the caller set it.
+    CHECK(get_and_read({{kApiKeyHeader, "callers-own"}}) == "callers-own");
+}
+
+TEST_CASE("moonraker auth: a plausible key is 32 hex digits", "[moonraker-auth][api-key]") {
+    CHECK(is_plausible_api_key("0123456789abcdef0123456789abcdef"));
+    CHECK(is_plausible_api_key("0123456789ABCDEF0123456789ABCDEF"));
+    CHECK_FALSE(is_plausible_api_key(""));
+    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcde"));
+    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcdef0"));
+    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcdeg"));
+    CHECK_FALSE(is_plausible_api_key(" 123456789abcdef0123456789abcdef"));
+}

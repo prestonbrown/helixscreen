@@ -424,3 +424,18 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A fan tile takes its name from the fan list
     REQUIRE(list != nullptr);
     CHECK(lv_obj_get_child_count(list) == 2);
 }
+
+TEST_CASE("The AD5X mainboard fan is automatic; its circulation and part fans are user fans",
+          "[fan][1981]") {
+    using helix::FanType;
+    using helix::PrinterFanState;
+    CHECK(PrinterFanState::classify_fan_type("fan_generic pcb_fan", "fan_generic fanM106") ==
+          FanType::CONTROLLER_FAN);
+    CHECK_FALSE(PrinterFanState::is_fan_controllable(
+        PrinterFanState::classify_fan_type("fan_generic pcb_fan", "")));
+    // fanM106 holds the part slot, so chamber_fan is the one extra user fan.
+    CHECK(PrinterFanState::count_extra_controllable_fans(
+              {"heater_fan heat_fan", "fan_generic fanM106", "fan_generic pcb_fan",
+               "fan_generic chamber_fan"},
+              "fan_generic fanM106") == 1);
+}

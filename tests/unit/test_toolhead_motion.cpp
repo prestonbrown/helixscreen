@@ -7,6 +7,7 @@
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
+#include "lvgl_test_fixture.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
@@ -21,6 +22,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -244,4 +246,51 @@ TEST_CASE("ensure_homed_then's continuation is not refused as someone else's bus
     PrinterStateTestAccess::set_sustained_idle_timeout_printing(state, false);
     client.stop_temperature_simulation();
     client.disconnect();
+}
+
+TEST_CASE("each homing policy sends its command", "[homing][toolhead]") {
+    struct Row {
+        helix::HomingPolicy policy;
+        bool homed, declared;
+        const char* command; // empty: nothing to send
+    };
+    constexpr auto kRehomeZ = helix::HomingPolicy::RehomeZ;
+    const Row rows[] = {
+        {kRehomeZ, false, false, "G28"},
+        {kRehomeZ, false, true, "G28"},
+        // Homed, and the config says where Z homes.
+        {kRehomeZ, true, true, "G28 Z"},
+        // A probe that is the Z endstop would home Z wherever the head stands.
+        {kRehomeZ, true, false, "G28"},
+        {helix::HomingPolicy::IfNeeded, true, false, ""},
+        {helix::HomingPolicy::IfNeeded, false, false, "G28"},
+        {helix::HomingPolicy::Always, true, false, "G28"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.policy), row.homed, row.declared);
+        const char* sent = helix::homing_gcode(row.policy, row.homed, row.declared);
+        CHECK(std::string(sent ? sent : "") == row.command);
+    }
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: a stale-high start never sends Z below the floor",
+                 "[move_sender][z-floor]") {
+    // The report says 0.5, but the head already stands at 0: a status older than
+    // the last ack. The caller judged -1 from 0.5 and let it through; the wire
+    // still never names a Z below 0.
+    sender_.report_z(0.5);
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -1.0}, 0.5));
+    REQUIRE(held().size() == 1);
+    REQUIRE(held()[0].target.z.has_value());
+    CHECK(*held()[0].target.z >= helix::kZJogFloorMm);
+
+    // An absolute target below the floor is raised to it too.
+    ack(0);
+    AxisTarget below;
+    below.z = -3.0;
+    helix::AxisBounds deep = bounds_xyz();
+    deep.z_min = -5.0f;
+    REQUIRE(sender_.send_target(&api_, below, deep, 0.5));
+    REQUIRE(held().size() == 2);
+    CHECK(*held()[1].target.z == Catch::Approx(helix::kZJogFloorMm));
 }

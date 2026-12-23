@@ -277,3 +277,23 @@ TEST_CASE("PLR prepare and commit outlast the plugin's longest heat waits", "[pl
     CHECK(helix::plr_rpc::kPrepareTimeoutMs >= kHeatWaitsMs + kMotionMarginMs);
     CHECK(helix::plr_rpc::kCommitTimeoutMs >= kHeatWaitsMs + kMotionMarginMs);
 }
+
+TEST_CASE("plr_bed_decision: the edges of each band", "[plr][wizard]") {
+    struct Row {
+        float target, current;
+        PlrBedState expected;
+    };
+    const Row rows[] = {
+        {60.0f, 60.0f, PlrBedState::Ok},
+        {60.0f, 55.0f, PlrBedState::Ok}, // within max_diff
+        {60.0f, 54.9f, PlrBedState::NeedsWait},
+        {60.0f, 60.0f - helix::kPlrColdBedDiffC, PlrBedState::NeedsWait},
+        {60.0f, 49.9f, PlrBedState::ColdWarn},
+        {60.0f, 70.0f, PlrBedState::Ok}, // above target is never cold
+        {0.0f, 22.0f, PlrBedState::Ok},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.target, row.current);
+        CHECK(helix::plr_bed_decision(row.target, row.current, 5.0f) == row.expected);
+    }
+}

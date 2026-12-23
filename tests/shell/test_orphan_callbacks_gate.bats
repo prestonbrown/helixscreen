@@ -60,16 +60,6 @@ CPP
     contains "unreferenced:on_dead" "$output"
 }
 
-qc_orphans() { # <staged-only>
-    run bash -c '
-        STAGED_ONLY=$3; QC_TMP="$(mktemp -d)"; QC_COUNTS="$QC_TMP/counts"
-        . "$1/scripts/qc/_lib.sh"
-        . "$1/scripts/qc/orphan_callbacks.sh"
-        cd "$2" && mkdir -p scripts && ln -sf "$1/scripts/check_orphan_callbacks.py" \
-            "$1/scripts/check_required_names.py" "$1/scripts/source_strip.py" "$1/scripts/ratchet.py" scripts/
-        qc_orphan_callbacks' _ "$BATS_TEST_DIRNAME/../.." "$ROOT" "$1"
-}
-
 @test "a name handed to a component's callback prop from C++ counts as referenced" {
     echo '<component><view><x callback="$click_callback"/></view></component>' > "$ROOT/ui_xml/demo.xml"
     cat > "$ROOT/src/demo.cpp" <<'CPP'

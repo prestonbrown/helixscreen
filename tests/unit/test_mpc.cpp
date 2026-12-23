@@ -2,6 +2,8 @@
 
 #include "ui_panel_calibration_pid.h"
 
+#include "../../include/klipper_config_editor.h"
+#include "../../include/ui_panel_calibration_pid.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
@@ -362,5 +364,84 @@ TEST_CASE_METHOD(MPCDetectionTestFixture,
         } else {
             CHECK(error.empty());
         }
+    }
+}
+
+TEST_CASE("PID -> MPC -> PID round trip leaves no MPC keys active", "[mpc_migration]") {
+    KlipperConfigEditor editor;
+    const std::string original = "[extruder]\n"
+                                 "step_pin: PA1\n"
+                                 "control: pid\n"
+                                 "pid_kp: 22.865\n"
+                                 "pid_ki: 1.292\n"
+                                 "pid_kd: 101.178\n";
+
+    // Forward: the panel's migration.
+    auto to_mpc = editor.apply_edits(
+        original, "extruder",
+        PIDCalibrationPanel::build_control_migration_edits(CalibMethod::MPC, 50, "fan"));
+    REQUIRE(to_mpc.has_value());
+    REQUIRE(to_mpc->find("control: mpc") != std::string::npos);
+    REQUIRE(to_mpc->find("heater_power: 50") != std::string::npos);
+    REQUIRE(to_mpc->find("\ncooling_fan: fan") != std::string::npos);
+
+    // A hand-written config carrying the thermal model in the section itself.
+    auto calibrated = editor.apply_edits(
+        *to_mpc, "extruder",
+        {
+            {ConfigEdit::Type::ADD_KEY, "block_heat_capacity", "22.7"},
+            {ConfigEdit::Type::ADD_KEY, "sensor_responsiveness", "0.148"},
+            {ConfigEdit::Type::ADD_KEY, "ambient_transfer", "0.148"},
+            {ConfigEdit::Type::ADD_KEY, "fan_ambient_transfer", "0.05, 0.1, 0.2"},
+        });
+    REQUIRE(calibrated.has_value());
+
+    // Reverse: back to PID.
+    auto to_pid = editor.apply_edits(
+        *calibrated, "extruder",
+        PIDCalibrationPanel::build_control_migration_edits(CalibMethod::PID, 50));
+    REQUIRE(to_pid.has_value());
+
+    REQUIRE(to_pid->find("control: pid") != std::string::npos);
+    REQUIRE(to_pid->find("control: mpc") == std::string::npos);
+
+    // REMOVE_KEY comments keys out rather than deleting the line, so assert on
+    // the active form: no MPC key may survive at the start of a line.
+    for (const char* key : {"heater_power", "block_heat_capacity", "sensor_responsiveness",
+                            "ambient_transfer", "fan_ambient_transfer", "cooling_fan"}) {
+        const std::string active = "\n" + std::string(key) + ":";
+        INFO("MPC key still active after reverse migration: " << key);
+        REQUIRE(to_pid->find(active) == std::string::npos);
+    }
+
+    // The PID values the heater needs are untouched.
+    REQUIRE(to_pid->find("pid_kp: 22.865") != std::string::npos);
+    REQUIRE(to_pid->find("step_pin: PA1") != std::string::npos);
+}
+
+TEST_CASE("Migration edits leave the SAVE_CONFIG block untouched", "[mpc_migration]") {
+    // Klipper refuses to start with "autosave state corrupted" if a "#*# " line
+    // appears above the autosave header, so edits must never reach past it.
+    KlipperConfigEditor editor;
+    const std::string autosave =
+        "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+        "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+        "#*#\n"
+        "#*# [extruder]\n"
+        "#*# control = pid\n"
+        "#*# pid_kp = 35.492\n"
+        "#*# block_heat_capacity = 8.88445\n";
+    const std::string content = "[extruder]\nstep_pin: PA1\ncontrol: pid\n\n" + autosave;
+
+    for (auto target : {CalibMethod::MPC, CalibMethod::PID}) {
+        auto result = editor.apply_edits(
+            content, "extruder", PIDCalibrationPanel::build_control_migration_edits(target, 50));
+        REQUIRE(result.has_value());
+
+        INFO("target = " << (target == CalibMethod::MPC ? "mpc" : "pid"));
+        // The block survives verbatim...
+        REQUIRE(result->find(autosave) != std::string::npos);
+        // ...and nothing was inserted above the header.
+        REQUIRE(result->find("#*# ") == result->find(autosave));
     }
 }

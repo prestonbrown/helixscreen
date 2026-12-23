@@ -4,7 +4,9 @@
 #include "printer_discovery.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <json.hpp> // nlohmann/json from libhv
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -404,4 +406,37 @@ TEST_CASE("PrinterDiscovery: build volume carries the firmware's declared bed si
         CHECK(discovery.build_volume().declared_bed_x == 0.0f);
         CHECK(discovery.build_volume().declared_bed_y == 0.0f);
     }
+}
+
+TEST_CASE("PrinterDiscovery fills each macro slot from the macro list", "[printer_discovery]") {
+    using Get = std::string (*)(const PrinterDiscovery&);
+    const Get clean = [](const PrinterDiscovery& d) -> std::string {
+        return d.nozzle_clean_macro();
+    };
+    const Get purge = [](const PrinterDiscovery& d) -> std::string { return d.purge_line_macro(); };
+    const Get soak = [](const PrinterDiscovery& d) -> std::string { return d.heat_soak_macro(); };
+    struct Row {
+        const char* macro;
+        Get slot;
+    };
+    for (const Row& row : {Row{"CLEAN_NOZZLE", clean}, Row{"NOZZLE_WIPE", clean},
+                           Row{"PURGE_LINE", purge}, Row{"HEAT_SOAK", soak}}) {
+        CAPTURE(row.macro);
+        PrinterDiscovery hw;
+        hw.parse_objects(json{std::string("gcode_macro ") + row.macro});
+        CHECK(row.slot(hw) == row.macro);
+        CHECK(hw.macros().size() == 1);
+    }
+    PrinterDiscovery hw;
+    hw.parse_objects(json{"gcode_macro CLEAN_NOZZLE"});
+    CHECK(hw.has_macro("clean_nozzle"));
+    CHECK(hw.has_macro("Clean_Nozzle"));
+    CHECK_FALSE(hw.has_auto_feeding_batch());
+
+    // The U1's batch feeding is its own macro, not AUTO_FEEDING.
+    hw.parse_objects(json{"gcode_macro AUTO_FEEDING", "filament_feed left"});
+    CHECK_FALSE(hw.has_auto_feeding_batch());
+    hw.parse_objects(
+        json{"gcode_macro AUTO_FEEDING", "gcode_macro AUTO_FEEDING_BATCH", "filament_feed left"});
+    CHECK(hw.has_auto_feeding_batch());
 }

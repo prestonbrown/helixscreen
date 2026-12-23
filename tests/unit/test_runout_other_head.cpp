@@ -468,3 +468,28 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     RunoutGuidanceModal second;
     CHECK(lv_xml_get_subject(nullptr, "runout_other_head_offered") != nullptr);
 }
+
+TEST_CASE("runout other head: U1 puts the empty head's record back after a failed switch",
+          "[runout_other_head]") {
+    // The firmware cleared the runout head at the runout; its backup still
+    // holds the original, which the label write replaced.
+    auto f = paused_runout_on_head0();
+    f.heads[0].record.reset();
+    const auto plan = build_plan(AmsType::SNAPMAKER, f, 3);
+    REQUIRE(plan.ok());
+    CHECK(plan.unlabel_gcode ==
+          "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"Snapmaker\" FILAMENT_TYPE=PLA "
+          "FILAMENT_SUBTYPE=Basic COLOR_NUMS=1 COLORS=FF0000 MULTI_MODE=0 ALPHA=255 FORCE=1\n"
+          "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"NONE\" FILAMENT_TYPE=NONE "
+          "FILAMENT_SUBTYPE=NONE COLOR_NUMS=1 COLORS=FFFFFF MULTI_MODE=0 ALPHA=255 FORCE=1");
+}
+
+TEST_CASE("runout other head: a restore left pending is applied once nothing is in flight",
+          "[runout_other_head]") {
+    CHECK(pending_restore_step(false, false, true) == PendingRestoreStep::Keep);
+    // The switch's own script turns it off; never race it.
+    CHECK(pending_restore_step(true, true, true) == PendingRestoreStep::Keep);
+    CHECK(pending_restore_step(true, false, std::nullopt) == PendingRestoreStep::Keep);
+    CHECK(pending_restore_step(true, false, true) == PendingRestoreStep::Send);
+    CHECK(pending_restore_step(true, false, false) == PendingRestoreStep::Clear);
+}

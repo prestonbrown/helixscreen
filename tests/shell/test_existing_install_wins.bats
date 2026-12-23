@@ -102,3 +102,13 @@ use_sandbox_dirs() {
     [ "$INSTALL_DIR" = "/mnt/UDISK/helixscreen" ] || \
         fail "an empty directory was treated as an install: '$INSTALL_DIR'"
 }
+
+@test "k2: an existing install at a non-default root wins over the default" {
+    use_sandbox_dirs
+    local existing
+    existing="$(seed_install /mnt/UDISK/helixscreen)"
+
+    set_install_paths k2
+    [ "$INSTALL_DIR" = "$existing" ] || \
+        fail "k2 chose '$INSTALL_DIR'; the tree on disk is at '$existing'"
+}

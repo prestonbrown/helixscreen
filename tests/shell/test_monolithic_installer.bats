@@ -11,13 +11,6 @@ get_defined_functions() {
     grep -oE '^[a-zA-Z_][a-zA-Z0-9_]*\(\)' "$1" | sed 's/()//'
 }
 
-# Extract function calls of the form "funcname " or "funcname\n" that look like
-# top-level calls (not definitions). This is a rough heuristic.
-get_called_functions() {
-    # Get all function-like calls, excluding definitions and comments
-    grep -oE '[a-zA-Z_][a-zA-Z0-9_]*' "$1" | sort -u
-}
-
 @test "all modular lib functions called in main() are defined in install.sh" {
     # Get all functions defined across modular sources
     local modular_funcs=""

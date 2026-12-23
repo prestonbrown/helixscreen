@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -55,18 +56,6 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::validate_input;
 
     // Friend access allows TestableNMBackend to reach private members.
-
-    /// Reset the connection-transition latch, standing in for what start() does
-    /// on a reused backend (wifi_backend_networkmanager.cpp) so the next poll
-    /// re-fires CONNECTED even if the system was already connected (#1059).
-    /// TEST_MIRROR_OK: start() shells out to nmcli and refuses without a live
-    /// NetworkManager, so the latch is seeded directly; the transition rule the
-    /// reset feeds is production's own apply_polled_status(), not a copy.
-    /// Exposed as a public hook because free TEST_CASE bodies aren't covered by
-    /// friendship.
-    void reset_prev_connected() {
-        prev_connected_.store(false);
-    }
 
     /// Feed one poll result through production's own poll handler — the same
     /// apply_polled_status() call status_thread_func() makes on each tick, minus
@@ -881,4 +870,69 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
 TEST_CASE("NM backend: not available on macOS", "[network][nm]") {
     SUCCEED("NetworkManager backend is Linux-only");
 }
+
+// The password pair and 'hidden yes' appear only when they apply, and ifname is always last.
+TEST_CASE("NM backend: connect_argv", "[network][nm][hidden]") {
+    struct Row {
+        const char* ssid;
+        const char* password;
+        bool hidden;
+        std::vector<std::string> argv;
+    };
+    const Row rows[] = {
+        {"HomeNet",
+         "secret",
+         false,
+         {"device", "wifi", "connect", "HomeNet", "password", "secret", "ifname", "wlan0"}},
+        {"HiddenNet",
+         "secret",
+         true,
+         {"device", "wifi", "connect", "HiddenNet", "password", "secret", "hidden", "yes", "ifname",
+          "wlan0"}},
+        {"HiddenOpen",
+         "",
+         true,
+         {"device", "wifi", "connect", "HiddenOpen", "hidden", "yes", "ifname", "wlan0"}},
+        {"OpenNet", "", false, {"device", "wifi", "connect", "OpenNet", "ifname", "wlan0"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.ssid);
+        CHECK(TestableNMBackend::connect_argv(row.ssid, row.password, row.hidden, "wlan0") ==
+              row.argv);
+    }
+}
+
+TEST_CASE("NM backend: a profile with settings of its own is not replaceable",
+          "[network][nm][wifi_saved]") {
+    const std::map<std::string, std::string> dhcp{{"connection.interface-name", ""},
+                                                  {"connection.autoconnect", "yes"},
+                                                  {"connection.autoconnect-priority", "0"},
+                                                  {"ipv4.method", "auto"},
+                                                  {"ipv4.addresses", ""},
+                                                  {"ipv4.gateway", ""},
+                                                  {"ipv4.dns", ""},
+                                                  {"ipv4.routes", ""},
+                                                  {"ipv6.method", "auto"},
+                                                  {"ipv6.addresses", ""},
+                                                  {"802-11-wireless.cloned-mac-address", ""}};
+    CHECK_FALSE(TestableNMBackend::profile_holds_own_settings(dhcp));
+    const std::vector<std::pair<std::string, std::string>> own{
+        {"ipv4.method", "manual"},
+        {"ipv4.addresses", "192.168.1.50/24"},
+        {"ipv4.gateway", "192.168.1.1"},
+        {"ipv4.dns", "1.1.1.1"},
+        {"ipv4.routes", "10.0.0.0/8 192.168.1.2"},
+        {"ipv6.method", "manual"},
+        {"ipv6.addresses", "fd00::5/64"},
+        {"802-11-wireless.cloned-mac-address", "02:11:22:33:44:55"},
+        {"connection.autoconnect", "no"},
+        {"connection.autoconnect-priority", "10"}};
+    for (const auto& [key, value] : own) {
+        CAPTURE(key, value);
+        auto fields = dhcp;
+        fields[key] = value;
+        CHECK(TestableNMBackend::profile_holds_own_settings(fields));
+    }
+}
+
 #endif // __APPLE__

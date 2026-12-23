@@ -7,8 +7,10 @@
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_print_state.h"
@@ -747,6 +749,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "a printer switch that destroys the applier se
     helix::ui::UpdateQueue::instance().drain_until_empty();
     set_moonraker_api(nullptr);
 
+    CHECK(bench.seen.results.empty());
+    CHECK(bench.client.scripts().empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "an applier destroyed with a change in flight answers nobody",
+                 "[settings_apply][lifetime]") {
+    Bench bench;
+    {
+        SettingApplier applier;
+        REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    }
+    // Its callbacks are already queued or on their way: none may reach the caller.
+    wait_until([]() { return false; }, 300);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(bench.seen.results.empty());
     CHECK(bench.client.scripts().empty());
 }

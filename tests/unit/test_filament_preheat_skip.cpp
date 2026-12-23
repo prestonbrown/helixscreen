@@ -259,3 +259,50 @@ TEST_CASE("Load preheat uses the recommended temp, not the bottom of the window"
         CHECK(resolved->temp_c == temp);
     }
 }
+
+// A firmware-specific spelling says the body heats. A name any user could write says nothing,
+// and guessing wrong means a cold extrude Klipper refuses.
+TEST_CASE("macro_heats_hotend: only QIDI's stock load and unload heat in their own body",
+          "[filament][preheat]") {
+    for (const char* name : {"M604", "M603", "m604"}) {
+        INFO(name);
+        CHECK(helix::filament_macros::macro_heats_hotend(name));
+    }
+    for (const char* name : {"LOAD_FILAMENT", "UNLOAD_FILAMENT", "M701", "M702", ""}) {
+        INFO(name);
+        CHECK_FALSE(helix::filament_macros::macro_heats_hotend(name));
+    }
+}
+
+TEST_CASE("prerequisite_home_needed: homes only for a backend or profile that needs it",
+          "[filament][homing]") {
+    struct Row {
+        const char* what;
+        FilamentTier tier;
+        bool toolhead_homed;
+        bool backend_delegates_homing;
+        bool macro_needs_home_first;
+        bool expect_home;
+    };
+    // An unrecognized macro is the user's own and runs as it is (#1819): its
+    // body may only extrude, and a G28 in front of it leaves the head low.
+    const Row row = GENERATE(values<Row>({
+        {"unrecognized macro, unhomed", FilamentTier::Macro, false, false, false, false},
+        {"profile needing a home, unhomed", FilamentTier::Macro, false, false, true, true},
+        {"profile needing a home, already homed", FilamentTier::Macro, true, false, true, false},
+        {"backend homing for itself, unhomed", FilamentTier::AmsBackend, false, false, false, true},
+        {"backend delegating to the printer, unhomed", FilamentTier::AmsBackend, false, true, false,
+         false},
+        {"backend, already homed", FilamentTier::AmsBackend, true, false, false, false},
+        {"profile claim does not reach the backend tier", FilamentTier::AmsBackend, false, true,
+         true, false},
+        {"backend claim does not reach the macro tier", FilamentTier::Macro, false, true, true,
+         true},
+        {"raw gcode, unhomed", FilamentTier::RawGcode, false, false, true, false},
+        {"refused, unhomed", FilamentTier::Refused, false, false, true, false},
+    }));
+    INFO(row.what);
+    CHECK(helix::ui::prerequisite_home_needed(row.tier, row.toolhead_homed,
+                                              row.backend_delegates_homing,
+                                              row.macro_needs_home_first) == row.expect_home);
+}

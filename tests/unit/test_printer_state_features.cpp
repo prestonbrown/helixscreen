@@ -379,14 +379,6 @@ class BlockingOpFixture : public LVGLTestFixture {
         state.set_klippy_state_sync(KlippyState::READY);
     }
 
-    // Every case here means "a blocking op is under way", i.e. one that has
-    // already outlasted the IdleTimeoutBusy settle window. Back-date the
-    // debounce so these read as sustained rather than just-started; the settle
-    // behaviour itself is covered in test_idle_behavior.cpp.
-    void set_idle_timeout_printing(int v) {
-        helix::PrinterStateTestAccess::set_sustained_idle_timeout_printing(state, v != 0);
-    }
-
     void set_manual_probe(int v) {
         lv_subject_set_int(state.calibration_state().get_manual_probe_active_subject(), v);
     }

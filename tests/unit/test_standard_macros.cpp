@@ -6,6 +6,7 @@
 #include "config.h"
 #include "macro_patterns.h"
 #include "moonraker_api.h"
+#include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "quick_action_slots.h"
@@ -380,4 +381,198 @@ TEST_CASE("Quick slot picker: shows the resolved value", "[quick_slots]") {
     CHECK(helix::quick_slot_picker_index(QuickSlotKind::Empty, "", names) == 0);
     // A stored slot this printer cannot run still shows what the user chose.
     CHECK(helix::quick_slot_picker_index(QuickSlotKind::Empty, "bed_level", names) == 3);
+}
+
+TEST_CASE("StandardMacros - auto-detection", "[standard_macros]") {
+    auto& macros = StandardMacros::instance();
+    macros.reset();
+
+    SECTION("Detects standard macro patterns") {
+        helix::PrinterDiscovery hardware;
+        json objects = {"extruder",
+                        "heater_bed",
+                        "gcode_macro LOAD_FILAMENT",
+                        "gcode_macro UNLOAD_FILAMENT",
+                        "gcode_macro PAUSE",
+                        "gcode_macro RESUME",
+                        "gcode_macro CANCEL_PRINT",
+                        "gcode_macro BED_MESH_CALIBRATE",
+                        "gcode_macro CLEAN_NOZZLE"};
+        hardware.parse_objects(objects);
+
+        macros.init(hardware);
+
+        REQUIRE(macros.is_initialized());
+
+        // Verify detection
+        REQUIRE(macros.get(StandardMacroSlot::LoadFilament).detected_macro == "LOAD_FILAMENT");
+        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).detected_macro == "UNLOAD_FILAMENT");
+        REQUIRE(macros.get(StandardMacroSlot::Pause).detected_macro == "PAUSE");
+        REQUIRE(macros.get(StandardMacroSlot::Resume).detected_macro == "RESUME");
+        REQUIRE(macros.get(StandardMacroSlot::Cancel).detected_macro == "CANCEL_PRINT");
+        REQUIRE(macros.get(StandardMacroSlot::BedMesh).detected_macro == "BED_MESH_CALIBRATE");
+        REQUIRE(macros.get(StandardMacroSlot::CleanNozzle).detected_macro == "CLEAN_NOZZLE");
+
+        // Slots without matching macros should be empty
+        REQUIRE(macros.get(StandardMacroSlot::Purge).detected_macro.empty());
+        REQUIRE(macros.get(StandardMacroSlot::BedLevel).detected_macro.empty());
+        REQUIRE(macros.get(StandardMacroSlot::HeatSoak).detected_macro.empty());
+    }
+
+    SECTION("Detects M-code variants") {
+        helix::PrinterDiscovery hardware;
+        json objects = {"extruder", "gcode_macro M701", "gcode_macro M702", "gcode_macro M601",
+                        "gcode_macro M602"};
+        hardware.parse_objects(objects);
+
+        macros.init(hardware);
+
+        REQUIRE(macros.get(StandardMacroSlot::LoadFilament).detected_macro == "M701");
+        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).detected_macro == "M702");
+        REQUIRE(macros.get(StandardMacroSlot::Pause).detected_macro == "M601");
+        REQUIRE(macros.get(StandardMacroSlot::Resume).detected_macro == "M602");
+    }
+
+    SECTION("QIDI's stock M604/M603 fill an otherwise empty slot") {
+        // The macros QIDI's own screen drives. Neither spelling means anything
+        // in stock Klipper, and Marlin has no M604 at all, so a printer that
+        // defines them is running QIDI's convention.
+        //
+        // The set below is the stock Q2 one (the config dump in #1030): it
+        // carries NO LOAD_FILAMENT, LOAD_MATERIAL, M701, UNLOAD_FILAMENT,
+        // UNLOAD_MATERIAL, M702 or QUIT_MATERIAL, so every earlier pattern in
+        // both lists misses and the tail entries are what stands between that
+        // printer and an empty slot.
+        helix::PrinterDiscovery qidi;
+        json objects = {"extruder",          "gcode_macro M604",         "gcode_macro M603",
+                        "gcode_macro _CG28", "gcode_macro CLEAR_NOZZLE", "gcode_macro PRINT_START"};
+        qidi.parse_objects(objects);
+        macros.init(qidi);
+
+        REQUIRE(macros.get(StandardMacroSlot::LoadFilament).detected_macro == "M604");
+        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).detected_macro == "M603");
+    }
+
+    SECTION("M604/M603 rank last — a conventionally named macro keeps the slot") {
+        // Marlin's M603 configures a filament change rather than running one, so
+        // a printer that has both readings must not have the QIDI one win.
+        helix::PrinterDiscovery mixed;
+        json objects = {"extruder", "gcode_macro LOAD_FILAMENT", "gcode_macro UNLOAD_FILAMENT",
+                        "gcode_macro M604", "gcode_macro M603"};
+        mixed.parse_objects(objects);
+        macros.init(mixed);
+
+        REQUIRE(macros.get(StandardMacroSlot::LoadFilament).detected_macro == "LOAD_FILAMENT");
+        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).detected_macro == "UNLOAD_FILAMENT");
+    }
+
+    SECTION("Helix override beats Creality QUIT_MATERIAL, not native macros") {
+        // The Creality K1 family's stock "unload" (QUIT_MATERIAL) purges
+        // filament FORWARD and retracts only part of it — a melt-zone
+        // clearer for manually-cut filament, not an unload. With our macro
+        // pack installed, HELIX_UNLOAD_FILAMENT takes the slot.
+        helix::PrinterDiscovery k1c;
+        json objects = {"extruder", "gcode_macro LOAD_MATERIAL", "gcode_macro QUIT_MATERIAL",
+                        "gcode_macro HELIX_UNLOAD_FILAMENT"};
+        k1c.parse_objects(objects);
+        macros.init(k1c);
+        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).detected_macro ==
+                "HELIX_UNLOAD_FILAMENT");
+
+        // Without the override installed, the stock macro keeps the slot.
+        helix::PrinterDiscovery stock;
+        json stock_objects = {"extruder", "gcode_macro LOAD_MATERIAL", "gcode_macro QUIT_MATERIAL"};
+        stock.parse_objects(stock_objects);
+        macros.init(stock);
+        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).detected_macro == "QUIT_MATERIAL");
+
+        // A printer's own UNLOAD_FILAMENT always outranks the override.
+        helix::PrinterDiscovery native;
+        json native_objects = {"extruder", "gcode_macro UNLOAD_FILAMENT",
+                               "gcode_macro HELIX_UNLOAD_FILAMENT"};
+        native.parse_objects(native_objects);
+        macros.init(native);
+        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).detected_macro == "UNLOAD_FILAMENT");
+    }
+
+    SECTION("Detects alternative bed level patterns") {
+        helix::PrinterDiscovery hardware;
+
+        SECTION("QUAD_GANTRY_LEVEL") {
+            json objects = {"gcode_macro QUAD_GANTRY_LEVEL"};
+            hardware.parse_objects(objects);
+            macros.reset();
+            macros.init(hardware);
+            REQUIRE(macros.get(StandardMacroSlot::BedLevel).detected_macro == "QUAD_GANTRY_LEVEL");
+        }
+
+        SECTION("Z_TILT_ADJUST") {
+            json objects = {"gcode_macro Z_TILT_ADJUST"};
+            hardware.parse_objects(objects);
+            macros.reset();
+            macros.init(hardware);
+            REQUIRE(macros.get(StandardMacroSlot::BedLevel).detected_macro == "Z_TILT_ADJUST");
+        }
+
+        SECTION("QGL shorthand") {
+            json objects = {"gcode_macro QGL"};
+            hardware.parse_objects(objects);
+            macros.reset();
+            macros.init(hardware);
+            REQUIRE(macros.get(StandardMacroSlot::BedLevel).detected_macro == "QGL");
+        }
+    }
+
+    SECTION("Detects nozzle wipe variants") {
+        helix::PrinterDiscovery hardware;
+
+        SECTION("NOZZLE_WIPE") {
+            json objects = {"gcode_macro NOZZLE_WIPE"};
+            hardware.parse_objects(objects);
+            macros.reset();
+            macros.init(hardware);
+            REQUIRE(macros.get(StandardMacroSlot::CleanNozzle).detected_macro == "NOZZLE_WIPE");
+        }
+
+        SECTION("WIPE_NOZZLE") {
+            json objects = {"gcode_macro WIPE_NOZZLE"};
+            hardware.parse_objects(objects);
+            macros.reset();
+            macros.init(hardware);
+            REQUIRE(macros.get(StandardMacroSlot::CleanNozzle).detected_macro == "WIPE_NOZZLE");
+        }
+    }
+}
+
+TEST_CASE("StandardMacros - ParkToolhead slot", "[standard_macros][park_toolhead]") {
+    auto& macros = StandardMacros::instance();
+    macros.reset();
+
+    SECTION("Detects each conventional park name") {
+        for (const char* name : {"PARK", "PARK_TOOLHEAD", "TOOLHEAD_PARK"}) {
+            helix::PrinterDiscovery hw;
+            json objects = json::array({"extruder", std::string("gcode_macro ") + name});
+            hw.parse_objects(objects);
+            macros.init(hw);
+
+            REQUIRE(macros.get(StandardMacroSlot::ParkToolhead).detected_macro == name);
+        }
+    }
+
+    SECTION("An underscore-prefixed park macro is never detected") {
+        // A leading underscore is the config author marking a macro internal;
+        // invoking one is machine motion nobody sanctioned. Detection is
+        // exact-name everywhere, so neither spelling can match a pattern.
+        helix::PrinterDiscovery hw;
+        json objects = {"extruder", "gcode_macro _PARK", "gcode_macro _PARK_TOOLHEAD"};
+        hw.parse_objects(objects);
+        macros.init(hw);
+
+        REQUIRE(macros.get(StandardMacroSlot::ParkToolhead).detected_macro.empty());
+    }
+
+    SECTION("slot_from_name round-trips the settings key") {
+        REQUIRE(StandardMacros::slot_from_name("park_toolhead") == StandardMacroSlot::ParkToolhead);
+        REQUIRE(StandardMacros::slot_to_name(StandardMacroSlot::ParkToolhead) == "park_toolhead");
+    }
 }

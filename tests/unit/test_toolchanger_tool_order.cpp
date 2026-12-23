@@ -17,6 +17,7 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::toolchanger_addon::read_tool;
 using json = nlohmann::json;
 using helix::PrinterDiscovery;
 using namespace helix;
@@ -270,4 +271,68 @@ TEST_CASE("The macro picker offers only plausible macros", "[toolchanger][feeder
     plain.parse_objects(json::array({"toolchanger", "tool T0", "gcode_macro OPEN"}));
     CHECK(toolchanger_addon::feeder_macro_candidates(plain).empty());
     CHECK(toolchanger_addon::resolve_feeder(plain).macro_options.empty());
+}
+
+TEST_CASE("Each changer's swap commands come from the objects it publishes",
+          "[toolchanger][toolsource][commands]") {
+    struct Row {
+        const char* name;
+        json objects;
+        const char* select_prefix; // empty: the backend keeps SELECT_TOOL/UNSELECT_TOOL
+        const char* unselect;
+        bool initialize;
+    };
+    const Row rows[] = {
+        // klipper-toolchanger only mirrors the detected tool: the machine keeps its own T<n>
+        // macros, and UNSELECT_TOOL there runs an empty dropoff_gcode.
+        {"MedusaHC beside klipper-toolchanger",
+         {"toolchanger", "tool T0", "tool T1", "pin_watch io", "extruder"},
+         "T",
+         "DROP_TOOL",
+         true},
+        {"plain klipper-toolchanger",
+         {"toolchanger", "tool T0", "tool T1", "extruder"},
+         "",
+         "",
+         false},
+        // [ff_toolchange] publishes read-only toolchanger views; its SELECT_TOOL parses a tool
+        // number and it has no INITIALIZE_TOOLCHANGER.
+        {"SELECT_TOOL by tool number",
+         {"toolchanger", "tool T0", "tool T1", "ff_tool 0", "ff_tool 1", "ff_toolchange",
+          "ff_tool_offset", "extruder", "extruder1"},
+         "SELECT_TOOL T=",
+         "UNSELECT_TOOL",
+         false},
+        {"no klipper-toolchanger",
+         {"pin_watch io", "medusahc", "gcode_macro T0", "gcode_macro T1", "gcode_macro DROP_TOOL",
+          "extruder", "extruder1", "toolhead"},
+         "T",
+         "DROP_TOOL",
+         false},
+        {"MedusaHC with no DROP_TOOL macro",
+         {"pin_watch io", "medusahc", "gcode_macro T0", "gcode_macro T1", "extruder", "extruder1",
+          "toolhead"},
+         "T",
+         "MHC_DROP\nMHC_CLOSE",
+         false},
+        // Two hot ends and no changer module: only T<n> exists, and nothing names an unmount.
+        {"no changer module", {"extruder", "extruder1", "toolhead"}, "T", "", false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        PrinterDiscovery hw;
+        hw.parse_objects(row.objects);
+        auto cmds = toolchanger_addon::resolve_tool_commands(hw);
+        CHECK(cmds.present == (*row.select_prefix != '\0'));
+        CHECK(cmds.select_prefix == row.select_prefix);
+        CHECK(cmds.unselect == row.unselect);
+        CHECK(cmds.initialize_available == row.initialize);
+    }
+
+    // The read-only views already read toolchanger.tool_number off the dock
+    // sensors, so there is no add-on sensor object to subscribe.
+    PrinterDiscovery views;
+    views.parse_objects(rows[2].objects);
+    CHECK_FALSE(toolchanger_addon::resolve_tool_sensor(views).present);
+    CHECK(toolchanger_addon::required_status_objects(views).empty());
 }

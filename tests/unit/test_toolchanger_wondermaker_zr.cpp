@@ -12,6 +12,7 @@
 
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "tool_offset_calibration.h"
 #include "tool_offsets.h"
@@ -229,4 +230,37 @@ TEST_CASE("tool offsets: the ZR's are read-only, from t<n>_offset",
     CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 0, "T0") == 0);
     CHECK_FALSE(to_::read_tool_offset_microns(reader, frame, Axis::Z, 2, "T2").has_value());
     CHECK_FALSE(to_::read_tool_offset_microns(reader, frame, Axis::Z, 3, "T3").has_value());
+}
+
+namespace {
+
+namespace cal = helix::tool_offset_calibration;
+
+} // namespace
+
+TEST_CASE("ZR_CALIBRATE_TOOL_OFFSETS opens the printer's own prompt",
+          "[tool_offset_cal][wondermaker_zr]") {
+    const auto procedure =
+        cal::resolve_procedure(zr_discovery(false, {"gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"}));
+    // Its rpc answers before anything moves: never the panel, which would report a finished run.
+    CHECK(procedure.kind == cal::ProcedureKind::PrinterPrompt);
+    CHECK(procedure.gcode == "ZR_CALIBRATE_TOOL_OFFSETS");
+    // It takes no head list, so the entry sends the bare macro.
+    CHECK(procedure.subset_heads == 0);
+    // It homes on its own, so an unhomed printer can start it.
+    CHECK(cal::start_refusal(procedure, /*homed=*/false, /*job_holds_machine=*/false) == nullptr);
+
+    CHECK_FALSE(cal::supported(zr_discovery()));
+    CHECK_FALSE(cal::supported(zr_discovery(false, {"gcode_macro CALIBRATE_OFFSET_ALL_RAPID_MODE",
+                                                    "gcode_macro CALIBRATE_OFFSET_ALL_FINE_MODE",
+                                                    "gcode_macro CALIBRATE_TOOL_OFFSET"})));
+    PrinterDiscovery other;
+    other.parse_objects(json::array(
+        {"save_variables", "extruder", "extruder1", "gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"}));
+    CHECK_FALSE(cal::supported(other));
+    // On a ZR it wins over klipper-toolchanger's.
+    const auto both = zr_discovery(false, {"toolchanger", "tool T0", "tool T1",
+                                           "gcode_macro CALIBRATE_TOOL_OFFSETS",
+                                           "gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"});
+    CHECK(cal::resolve_procedure(both).gcode == "ZR_CALIBRATE_TOOL_OFFSETS");
 }

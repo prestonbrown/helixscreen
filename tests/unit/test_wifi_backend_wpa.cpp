@@ -1418,4 +1418,39 @@ TEST_CASE("wpa a request left unanswered by a daemon that restarted retires its 
     backend.stop();
 }
 
+TEST_CASE("wpa a retried first-time join keeps the network it proves",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    // No saved entry for "Cafe": the first typed join adds id 2.
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.connect_network("Cafe", "typo-key", false).success());
+
+    // The retry sees the first join's entry in the list; that it is the join
+    // in flight is enough to pass it over, marker or not.
+    fx.fake->set_reply("LIST_NETWORKS", std::string(kTwoSavedNetworks) + "2\tCafe\tany\t\n");
+    fx.fake->set_reply("ADD_NETWORK", "3\n");
+    const size_t before = fx.fake->commands().size();
+    REQUIRE(backend.connect_network("Cafe", "right-key", false).success());
+    {
+        const auto cmds = commands_since(*fx.fake, before);
+        // Not treated as a saved entry: nothing copied from it.
+        for (const auto& c : cmds)
+            CHECK(c.rfind("GET_NETWORK 2 key_mgmt", 0) != 0);
+    }
+
+    const size_t joined = fx.fake->commands().size();
+    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:03 completed "
+                        "[id=3 id_str=helix-pending]");
+    REQUIRE(helix_test::wait_until(
+        [&] { return has_command(commands_since(*fx.fake, joined), "SAVE_CONFIG"); }, 5000));
+    const auto cmds = commands_since(*fx.fake, joined);
+    // The proven entry loses the marker, so the next start keeps it.
+    CHECK(has_command(cmds, "SET_NETWORK 3 id_str \"\""));
+    CHECK_FALSE(has_command(cmds, "SET_NETWORK 3 id_str \"helix-pending\""));
+    CHECK_FALSE(has_command(cmds, "REMOVE_NETWORK 3"));
+    backend.stop();
+}
+
 #endif // !__APPLE__
