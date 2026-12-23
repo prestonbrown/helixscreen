@@ -28,16 +28,18 @@ export HELIX_INSTALL_VERBOSE=1
 # starts, and the first fill in a process sweeps the dirs of owners that are gone.
 # A dead-looking owner's dir is kept until it is an hour old: a run in another
 # pid namespace sharing this /tmp would otherwise lose its live dirs.
+# One find lists only the dirs past the hour: every bats process loads this file,
+# and bats loads each file once just to count its tests, so a check per dir is
+# paid hundreds of times a run.
 _helix_sweep_bats_tmpdirs() {
     local d owner
-    for d in "${BATS_TMPDIR:-/tmp}"/bats-test-[0-9]*-*; do
-        [ -d "$d" ] || continue
+    while IFS= read -r d; do
         owner=${d##*/bats-test-}
         owner=${owner%%-*}
         case $owner in '' | *[!0-9]*) continue ;; esac
         kill -0 "$owner" 2>/dev/null && continue
-        [ -n "$(find "$d" -maxdepth 0 -mmin +60 2>/dev/null)" ] && rm -rf -- "$d"
-    done
+        rm -rf -- "$d"
+    done < <(find "${BATS_TMPDIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d -name 'bats-test-[0-9]*-*' -mmin +60 2>/dev/null)
 }
 if [ -z "$BATS_TEST_TMPDIR" ] || { [ -n "$HELIX_BATS_TMPDIR_FILLED" ] &&
     { [ -z "$BATS_TEST_NAME" ] ||
