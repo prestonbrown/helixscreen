@@ -2458,6 +2458,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." en="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." en="Heat the nozzle to the print temperature, then resume."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." en="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again."/>
+  <translation tag="Heat to %s to purge or extrude" en="Heat to %s to purge or extrude"/>
   <translation tag="Heat to at least %s for filament operations" en="Heat to at least %s for filament operations"/>
   <translation tag="Heat {} above {} before resuming" en="Heat {} above {} before resuming"/>
   <translation tag="Heatbed Temperature" en="Heatbed Temperature"/>

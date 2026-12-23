@@ -2458,6 +2458,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." ko="노즐을 필라멘트 출력 온도로 가열하고 도달할 때까지 기다린 후 다시 시도하세요."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." ko="노즐을 출력 온도로 가열한 후 재개하세요."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." ko="노즐을 가열하고 툴헤드에서 필라멘트를 손으로 당겨 빼낸 뒤 커터 날을 점검하고 다시 시도하세요."/>
+  <translation tag="Heat to %s to purge or extrude" ko="퍼지·압출하려면 %s까지 가열"/>
   <translation tag="Heat to at least %s for filament operations" ko="필라멘트 작업을 위해 최소 %s 이상으로 가열하세요"/>
   <translation tag="Heat {} above {} before resuming" ko="재개하기 전에 {0} 온도를 {1} 이상으로 가열하세요"/>
   <translation tag="Heatbed Temperature" ko="히팅 베드 온도"/>

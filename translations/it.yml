@@ -2581,6 +2581,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Riscalda l'ugello alla temperatura di stampa del filamento, attendi che la raggiunga, poi riprova.
   Heat the nozzle to the print temperature, then resume.: Riscalda l'ugello alla temperatura di stampa, poi riprendi.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Riscalda l'ugello, estrai a mano il filamento dalla testina e controlla la lama della taglierina, poi riprova.
+  Heat to %s to purge or extrude: 'Riscalda a %s per spurgare o estrudere'
   Heat to at least %s for filament operations: Riscalda ad almeno %s per le operazioni sul filamento
   Heat {} above {} before resuming: Riscaldare {} sopra {} prima di riprendere
   Heatbed Temperature: Temperatura piano riscaldato

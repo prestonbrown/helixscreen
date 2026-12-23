@@ -94,15 +94,15 @@ class RunoutGuidanceModal : public Modal {
     }
 
     /**
-     * @brief Say the runout head takes its filament by hand: @p message replaces
-     *        the generic question over the Load/Unload/Purge row. Empty ends it.
+     * @brief Say how the user loads a runout head that Resume cannot load: @p message
+     *        replaces the generic question over the Load/Unload/Purge row. Empty ends it.
      *
-     * For a head with no feeder in use; set_autofeed_capable(false) goes with it.
+     * set_autofeed_capable(false) goes with it.
      * Main thread only.
      */
-    void set_hand_load_guidance(const std::string& message) {
+    void set_manual_reload_guidance(const std::string& message) {
         set_refill_guidance(message, /*refilled=*/false);
-        set_int_if_changed(&by_hand_subject_, message.empty() ? 0 : 1);
+        set_int_if_changed(&manual_reload_subject_, message.empty() ? 0 : 1);
     }
 
     /**
@@ -482,8 +482,8 @@ class RunoutGuidanceModal : public Modal {
     // set_refill_guidance()'s message, and 1 once the feeder is refilled.
     static inline helix::Subject refill_message_subject_{};
     static inline helix::Subject refilled_subject_{};
-    // 1 while set_hand_load_guidance() holds a message.
-    static inline helix::Subject by_hand_subject_{};
+    // 1 while set_manual_reload_guidance() holds a message.
+    static inline helix::Subject manual_reload_subject_{};
     static inline char refill_message_buf_[256] = {};
     // btn_resume's label: Resume also loads the head on an autofeed backend.
     static inline helix::Subject resume_text_subject_{};
@@ -521,7 +521,7 @@ class RunoutGuidanceModal : public Modal {
         switch_message_subject_.init_string(switch_message_buf_, "");
         refill_message_subject_.init_string(refill_message_buf_, "");
         refilled_subject_.init_int(0);
-        by_hand_subject_.init_int(0);
+        manual_reload_subject_.init_int(0);
         resume_text_subject_.init_string(resume_text_buf_, "");
         publish_resume_text();
         port_blocks_resume_ = false;
@@ -536,7 +536,7 @@ class RunoutGuidanceModal : public Modal {
         lv_xml_register_subject(nullptr, "runout_cancel_blocked", &cancel_blocked_subject_);
         lv_xml_register_subject(nullptr, "runout_refill_message", &refill_message_subject_);
         lv_xml_register_subject(nullptr, "runout_refilled", &refilled_subject_);
-        lv_xml_register_subject(nullptr, "runout_by_hand", &by_hand_subject_);
+        lv_xml_register_subject(nullptr, "runout_manual_reload", &manual_reload_subject_);
         lv_xml_register_subject(nullptr, "runout_resume_text", &resume_text_subject_);
 
         StaticSubjectRegistry::instance().register_deinit("RunoutGuidanceModal", []() {
@@ -551,7 +551,7 @@ class RunoutGuidanceModal : public Modal {
             lv_xml_unregister_subject(nullptr, "runout_cancel_blocked");
             lv_xml_unregister_subject(nullptr, "runout_refill_message");
             lv_xml_unregister_subject(nullptr, "runout_refilled");
-            lv_xml_unregister_subject(nullptr, "runout_by_hand");
+            lv_xml_unregister_subject(nullptr, "runout_manual_reload");
             lv_xml_unregister_subject(nullptr, "runout_resume_text");
             autofeed_capable_subject_.reset();
             resume_blocked_subject_.reset();
@@ -562,7 +562,7 @@ class RunoutGuidanceModal : public Modal {
             cancel_blocked_subject_.reset();
             refill_message_subject_.reset();
             refilled_subject_.reset();
-            by_hand_subject_.reset();
+            manual_reload_subject_.reset();
             resume_text_subject_.reset();
             subjects_initialized_ = false;
         });

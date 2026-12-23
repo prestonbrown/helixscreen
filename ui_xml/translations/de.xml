@@ -2458,6 +2458,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." de="Düse auf die Drucktemperatur des Filaments aufheizen, warten, bis sie erreicht ist, dann erneut versuchen."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." de="Düse auf die Drucktemperatur aufheizen, dann fortsetzen."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." de="Düse aufheizen, das Filament am Werkzeugkopf von Hand herausziehen und die Schneidklinge prüfen, dann erneut versuchen."/>
+  <translation tag="Heat to %s to purge or extrude" de="Zum Spülen oder Extrudieren auf %s heizen"/>
   <translation tag="Heat to at least %s for filament operations" de="Für Filamentvorgänge auf mindestens %s aufheizen"/>
   <translation tag="Heat {} above {} before resuming" de="{} vor dem Fortsetzen über {} aufheizen"/>
   <translation tag="Heatbed Temperature" de="Heizbett-Temperatur"/>

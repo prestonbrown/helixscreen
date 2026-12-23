@@ -2571,6 +2571,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.
   Heat the nozzle to the print temperature, then resume.: Heat the nozzle to the print temperature, then resume.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.
+  Heat to %s to purge or extrude: Heat to %s to purge or extrude
   Heat to at least %s for filament operations: Heat to at least %s for filament operations
   Heat {} above {} before resuming: Heat {} above {} before resuming
   Heatbed Temperature: Heatbed Temperature

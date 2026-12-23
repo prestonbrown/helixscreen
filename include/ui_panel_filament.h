@@ -407,6 +407,7 @@ class FilamentPanel : public PanelBase {
     helix::Subject extrusion_allowed_subject_{};
     helix::Subject safety_warning_visible_subject_{};
     helix::Subject change_needs_heat_subject_{};
+    helix::Subject manual_heat_text_subject_{}; ///< "Heat to X°C to purge or extrude"
     helix::Subject warning_temps_subject_{};
     helix::Subject
         safety_warning_text_subject_{}; ///< "Heat to at least X°C to load/unload" with dynamic temp
@@ -590,6 +591,7 @@ class FilamentPanel : public PanelBase {
     char status_buf_[64];
     char warning_temps_buf_[64];
     char safety_warning_text_buf_[128]; ///< "Heat to at least X°C for filament operations"
+    char manual_heat_text_buf_[128] = {};
     char material_nozzle_buf_[16];
     char material_bed_buf_[16];
 

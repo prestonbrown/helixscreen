@@ -2581,6 +2581,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: ノズルをフィラメントの印刷温度まで加熱し、到達するのを待ってから、もう一度お試しください。
   Heat the nozzle to the print temperature, then resume.: ノズルを印刷温度まで加熱してから、再開してください。
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: ノズルを加熱し、ツールヘッドからフィラメントを手で引き抜いてカッターの刃を確認してから、もう一度お試しください。
+  Heat to %s to purge or extrude: 'パージや押出には%sまで加熱'
   Heat to at least %s for filament operations: フィラメント操作には少なくとも %s まで加熱してください
   Heat {} above {} before resuming: 再開前に{}を{}以上に加熱してください
   Heatbed Temperature: ヒートベッド温度

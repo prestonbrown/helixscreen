@@ -2581,6 +2581,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Düse auf die Drucktemperatur des Filaments aufheizen, warten, bis sie erreicht ist, dann erneut versuchen.
   Heat the nozzle to the print temperature, then resume.: Düse auf die Drucktemperatur aufheizen, dann fortsetzen.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Düse aufheizen, das Filament am Werkzeugkopf von Hand herausziehen und die Schneidklinge prüfen, dann erneut versuchen.
+  Heat to %s to purge or extrude: 'Zum Spülen oder Extrudieren auf %s heizen'
   Heat to at least %s for filament operations: Für Filamentvorgänge auf mindestens %s aufheizen
   Heat {} above {} before resuming: '{} vor dem Fortsetzen über {} aufheizen'
   Heatbed Temperature: Heizbett-Temperatur

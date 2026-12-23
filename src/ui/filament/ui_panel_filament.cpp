@@ -437,6 +437,8 @@ void FilamentPanel::init_subjects() {
                                subjects_); // true (cold at start)
         UI_MANAGED_SUBJECT_STRING(warning_temps_subject_, warning_temps_buf_, warning_temps_buf_,
                                   "filament_warning_temps", subjects_);
+        UI_MANAGED_SUBJECT_STRING(manual_heat_text_subject_, manual_heat_text_buf_,
+                                  manual_heat_text_buf_, "filament_manual_heat_text", subjects_);
         UI_MANAGED_SUBJECT_INT(change_needs_heat_subject_, 1, "filament_change_needs_heat",
                                subjects_);
         UI_MANAGED_SUBJECT_STRING(safety_warning_text_subject_, safety_warning_text_buf_,
@@ -1043,8 +1045,14 @@ void FilamentPanel::update_safety_warning_text() {
     std::snprintf(safety_warning_text_buf_, sizeof(safety_warning_text_buf_),
                   lv_tr("Heat to at least %s for filament operations"),
                   helix::units::format_display_temp(min_extrude_temp_).c_str());
+    char manual[sizeof(manual_heat_text_buf_)] = {};
+    std::snprintf(manual, sizeof(manual), lv_tr("Heat to %s to purge or extrude"),
+                  helix::units::format_display_temp(min_extrude_temp_).c_str());
     if (subjects_initialized_) {
         lv_subject_set_string(&safety_warning_text_subject_, safety_warning_text_buf_);
+        lv_subject_set_string(&manual_heat_text_subject_, manual);
+    } else {
+        std::memcpy(manual_heat_text_buf_, manual, sizeof(manual));
     }
 }
 

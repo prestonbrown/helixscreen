@@ -264,6 +264,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// own (head_is_upstream_fed_locked()).
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
     [[nodiscard]] RunoutReload runout_reload(int head) const override;
+    [[nodiscard]] bool feeder_refilled(int head) const override;
 
     /// Pending while a feeder insert waits on filament_detect.info, then the
     /// reader's verdict (pending_insert_passes_ / insert_verdict_).
@@ -319,6 +320,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         /// sensor status objects, not the feeder frame, so a feeder write
         /// carries the previous value forward instead of defaulting it.
         bool sensor_enabled{false};
+        /// A frame said the sensor is off: its reading is no runout, and FEED_AUTO
+        /// feeds nothing without it.
+        bool sensor_off{false};
     };
 
     [[nodiscard]] ChannelSnapshot channel_snapshot(int slot_index) const;
@@ -1132,6 +1136,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// ("no reading yet", not "no filament"), and declaring those defaults
     /// would empty a lane whose only signal so far is the toolhead pin state.
     std::array<bool, kNumTools> feed_presence_seen_{{false, false, false, false}};
+    /// The feeder's port has read empty since the head's last load_finish.
+    std::array<bool, kNumTools> port_emptied_since_load_{{false, false, false, false}};
     /// Head i was fed by hand past its feeder and has not loaded through it since: its
     /// feeder has nothing to refeed after a runout. switch_was_raised_ is its edge memory.
     std::array<bool, kNumTools> hand_fed_head_{{false, false, false, false}};

@@ -2581,6 +2581,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Aqueça o bico até a temperatura de impressão do filamento, espere ele chegar lá e tente novamente.
   Heat the nozzle to the print temperature, then resume.: Aqueça o bico até a temperatura de impressão e retome.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Aqueça o bico, puxe o filamento para fora à mão no cabeçote e verifique a lâmina do cortador, e tente novamente.
+  Heat to %s to purge or extrude: 'Aqueça a %s para purgar ou extrudar'
   Heat to at least %s for filament operations: Aqueça até pelo menos %s para operações de filamento
   Heat {} above {} before resuming: Aqueça {} acima de {} antes de retomar
   Heatbed Temperature: Temperatura da Mesa Aquecida

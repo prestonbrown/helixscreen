@@ -2594,6 +2594,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Verwarm de nozzle tot de printtemperatuur van het filament, wacht tot die bereikt is en probeer het opnieuw.
   Heat the nozzle to the print temperature, then resume.: Verwarm de nozzle tot de printtemperatuur en hervat daarna.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Verwarm de nozzle, trek het filament met de hand uit bij de printkop, controleer het snijmes en probeer het opnieuw.
+  Heat to %s to purge or extrude: 'Verwarm tot %s om te purgen of extruderen'
   Heat to at least %s for filament operations: Verwarm tot minstens %s voor filamentbewerkingen
   Heat {} above {} before resuming: Verwarm {} boven {} vóór het hervatten
   Heatbed Temperature: Bedtemperatuur

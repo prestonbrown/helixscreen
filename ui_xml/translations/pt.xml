@@ -2458,6 +2458,7 @@
   <translation tag="Heat the nozzle to the filament&apos;s printing temperature, wait for it to get there, then try again." pt="Aqueça o bico até a temperatura de impressão do filamento, espere ele chegar lá e tente novamente."/>
   <translation tag="Heat the nozzle to the print temperature, then resume." pt="Aqueça o bico até a temperatura de impressão e retome."/>
   <translation tag="Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again." pt="Aqueça o bico, puxe o filamento para fora à mão no cabeçote e verifique a lâmina do cortador, e tente novamente."/>
+  <translation tag="Heat to %s to purge or extrude" pt="Aqueça a %s para purgar ou extrudar"/>
   <translation tag="Heat to at least %s for filament operations" pt="Aqueça até pelo menos %s para operações de filamento"/>
   <translation tag="Heat {} above {} before resuming" pt="Aqueça {} acima de {} antes de retomar"/>
   <translation tag="Heatbed Temperature" pt="Temperatura da Mesa Aquecida"/>
