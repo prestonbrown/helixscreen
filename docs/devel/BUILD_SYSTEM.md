@@ -1169,7 +1169,7 @@ A gate belongs in the per-file tier when it judges each staged file on its own: 
 copyright headers, whitespace, XML well-formedness, the pattern rules that read one file, the
 XML rules. One that needs other files to decide, a tree walk, a generated list, a ratchet's
 baseline or a built tool, is whole-tree. The whole-tree gates that used to run at a commit
-when their inputs were staged (`qc_toolhead_census`, `qc_double_binds`,
+when their inputs were staged (`qc_toolhead_census`,
 `qc_xml_linter` with `qc_xml_tools`, the
 translation gates, `qc_cjk_fonts` among them) now first run at a push to `main`. The design
 ratchets stay at a commit: their warning has to meet the author while the commit body is
