@@ -62,7 +62,7 @@ idle printer, mock mode, 2026-12-23. "Off" is `HELIX_TOUCH_REFR_PERIOD_MS=0`:
 | Idle main-loop wakes per second | 102-104 | 48 | 90-99 | 48 |
 
 A Centauri Carbon forced on (`HELIX_TOUCH_REFR_PERIOD_MS=16`) draws a scrolled frame in 9.7 ms of
-CPU at 480x272 and goes back to 33 ms after 64 scrolled frames.
+CPU at 480x272 and goes back to 33 ms after 64 scrolled frames (`include/frame_pacing.h#RenderBudget`).
 
 ## Keeping perf farm results
 

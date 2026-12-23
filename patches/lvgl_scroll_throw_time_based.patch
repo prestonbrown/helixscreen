@@ -1,21 +1,65 @@
 diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
 --- a/src/indev/lv_indev.c
 +++ b/src/indev/lv_indev.c
-@@ -237,6 +237,13 @@
+@@ -197,6 +197,18 @@
+     LV_PROFILER_INDEV_END;
+ }
+ 
++/**
++ * HelixScreen: whether a press at `p` right after a lift is another touch rather than the
++ * finger bouncing. A bounce stays within a fingertip, about a quarter inch.
++ * @param p     point as the driver reports it
++ */
++static bool is_other_touch(const lv_indev_t * indev, const lv_point_t * p)
++{
++    const int32_t fingertip = lv_display_get_dpi(indev->disp) / 4;
++    return LV_ABS(p->x - indev->pointer.last_raw_point.x) > fingertip ||
++           LV_ABS(p->y - indev->pointer.last_raw_point.y) > fingertip;
++}
++
+ void lv_indev_read_timer_cb(lv_timer_t * timer)
+ {
+     LV_CHECK_ARG(timer != NULL, return);
+@@ -227,16 +239,37 @@
+ 
+     bool continue_reading;
+     lv_indev_data_t data;
++    lv_indev_data_t press;          /*HelixScreen: a press that waits for the lift before it*/
++    bool press_waits = false;
+ 
+     do {
+         /*Read the data*/
+-        indev_read_core(indev, &data);
++        if(press_waits) data = press;
++        else indev_read_core(indev, &data);
++        press_waits = false;
+         continue_reading = indev->mode != LV_INDEV_MODE_EVENT && data.continue_reading;
+ 
+         /*The active object might be deleted even in the read function*/
          indev_proc_reset_query_handler(indev);
          indev_obj_act = NULL;
  
 +        /*HelixScreen: a held lift stays unreported, the pointer pressed where it was,
 +         *until a read without the hold. A press that bounces in between is then part
-+         *of the same touch.*/
++         *of the same touch, unless it lands too far away to be the same finger: that
++         *reports the lift first and the press after it.*/
 +        if(indev->hold_release && indev->state == LV_INDEV_STATE_PRESSED && data.state == LV_INDEV_STATE_RELEASED) {
++            indev->release_held = 1;
 +            break;
 +        }
++        if(indev->release_held && data.state == LV_INDEV_STATE_PRESSED && is_other_touch(indev, &data.point)) {
++            press = data;
++            press_waits = true;
++            continue_reading = true;
++            data.state = LV_INDEV_STATE_RELEASED;
++            data.point = indev->pointer.last_raw_point;
++        }
++        indev->release_held = 0;
 +
          indev->state = data.state;
  
          /*Save the last activity time*/
-@@ -1284,6 +1291,68 @@
+@@ -1284,6 +1317,68 @@
  }
  
  /**
@@ -84,7 +128,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
   * Process the pressed state of LV_INDEV_TYPE_POINTER input devices
   * @param indev pointer to an input device 'proc'
   */
-@@ -1366,6 +1435,9 @@
+@@ -1366,6 +1461,9 @@
              indev->pointer.gesture_sent   = 0;
              indev->pointer.gesture_sum.x  = 0;
              indev->pointer.gesture_sum.y  = 0;
@@ -94,7 +138,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
              indev->pointer.press_moved    = 0;
              indev->pointer.vect.x         = 0;
              indev->pointer.vect.y         = 0;
-@@ -1398,16 +1470,19 @@
+@@ -1398,16 +1496,19 @@
      indev->pointer.vect.x = indev->pointer.act_point.x - indev->pointer.last_point.x;
      indev->pointer.vect.y = indev->pointer.act_point.y - indev->pointer.last_point.y;
  
@@ -119,7 +163,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      }
  
      indev->pointer.scroll_throw_vect_ori = indev->pointer.scroll_throw_vect;
-@@ -1830,6 +1905,30 @@
+@@ -1830,6 +1931,30 @@
  }
  
  /**
@@ -150,7 +194,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
  * Handle the gesture of indev_proc_p->pointer.act_obj
  * @param indev pointer to an input device state
  */
-@@ -1848,7 +1947,8 @@
+@@ -1848,7 +1973,8 @@
  
      if(gesture_obj == NULL) return;
  
@@ -160,7 +204,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
         (LV_ABS(indev->pointer.vect.y) < indev_act->gesture_min_velocity)) {
          indev->pointer.gesture_sum.x = 0;
          indev->pointer.gesture_sum.y = 0;
-@@ -1858,6 +1958,8 @@
+@@ -1858,6 +1984,8 @@
      indev->pointer.gesture_sum.x += indev->pointer.vect.x;
      indev->pointer.gesture_sum.y += indev->pointer.vect.y;
  
@@ -169,7 +213,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      if((LV_ABS(indev->pointer.gesture_sum.x) > indev_act->gesture_min_distance) ||
         (LV_ABS(indev->pointer.gesture_sum.y) > indev_act->gesture_min_distance)) {
  
-@@ -2045,5 +2147,9 @@
+@@ -2045,5 +2173,9 @@
      lv_anim_set_deleted_cb(&a, indev_scroll_throw_anim_completed_cb);
      lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
  
@@ -182,16 +226,17 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
 diff --git a/src/indev/lv_indev_private.h b/src/indev/lv_indev_private.h
 --- a/src/indev/lv_indev_private.h
 +++ b/src/indev/lv_indev_private.h
-@@ -43,6 +43,8 @@
+@@ -43,6 +43,9 @@
      /*Flags*/
      uint8_t long_pr_sent : 1;
      uint8_t reset_query : 1;
 +    uint8_t arrival_reads : 1;     /**< HelixScreen: read as events arrive, several times per LV_DEF_REFR_PERIOD. */
 +    uint8_t hold_release : 1;      /**< HelixScreen: leave a lift for a later read to report. */
++    uint8_t release_held : 1;      /**< HelixScreen: the last read saw a lift and did not report it. */
      uint8_t enabled : 1;
      uint8_t wait_until_release : 1;
      uint8_t stop_processing_query : 1;
-@@ -96,12 +98,16 @@
+@@ -96,12 +99,16 @@
          lv_point_t scroll_sum; /*Count the dragged pixels to check LV_INDEV_DEF_SCROLL_LIMIT*/
          lv_point_t scroll_throw_vect;
          lv_point_t scroll_throw_vect_ori;
