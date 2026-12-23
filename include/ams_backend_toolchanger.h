@@ -128,6 +128,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
 
     /// The tool's configured number, else the one the first listing gave it.
     [[nodiscard]] int lane_own_tool_number(int slot_index) const override;
+    [[nodiscard]] int lane_gcode_tool_number(int slot_index) const override;
 
     /// Tool names plus the feeder, tool sensor, swap commands and material
     /// source resolved from discovery.

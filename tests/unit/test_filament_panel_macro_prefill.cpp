@@ -15,6 +15,7 @@
 #include "../test_helpers/filament_panel_test_access.h"
 #include "../test_helpers/lane_material_backend.h"
 #include "../test_helpers/load_filament_expression_default.h"
+#include "../test_helpers/zmod_c5_wiring.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -81,8 +82,7 @@ constexpr const char* kTempBetweenTwo = "{% set l = params.LENGTH|default(100)|f
 
 /// A purge that changes to tool T first, the first tool unless told.
 constexpr const char* kPurgeOnTool = "{% set t = params.T|default(0)|int %}\n"
-                                     "{% set s = params.SPEED|default(450)|int %}\n"
-                                     "T{t}\nG1 E25 F{s}";
+                                     "T{t}\nG1 E25 F450";
 
 /// T is a temperature.
 constexpr const char* kPurgeTIsTemp = "{% set c = params.T|default(45)|int %}\nM109 S{c}\nG1 E25";
@@ -124,9 +124,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
         int spool_c; ///< external spool temperature, 0 for none
         int lane_c;  ///< an AMS lane's material temperature, 0 for no backend
         int lane, selected_slot;
-        ParamValues prefill;      ///< what the dialog opens with
-        std::string sent;         ///< empty: the dialog opens instead
-        bool second_tool = false; ///< two toolheads, the second one active
+        ParamValues prefill;  ///< what the dialog opens with
+        std::string sent;     ///< empty: the dialog opens instead
+        bool zmod_t3 = false; ///< a Creator 5 Pro on Z-Mod holding T3
     };
     const std::string load = "LOAD_FILAMENT EXTRUDER_TEMP=";
     const Row row = GENERATE_COPY(values<Row>({
@@ -317,8 +317,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
          0,
          0,
          -1,
-         {{"T", "1"}},
-         "",
+         {},
+         "PURGE T=3",
          true},
         {"T that is a temperature",
          Op::Purge,
@@ -345,9 +345,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
                                                                      row.selected_slot);
     PrefillPanelHarness h(std::move(backend));
     h.cache_macros({{macro_name, row.macro}});
-    if (row.second_tool) {
-        h.use_two_extruders();
-        ToolState::instance().update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
+    if (row.zmod_t3) {
+        // The tool changer as Z-Mod publishes it: no tool carries a number of its own.
+        auto zmod = std::make_unique<helix::test::ToolChangerHelper>(4);
+        helix::test::wire_zmod(*zmod);
+        zmod->feed({{"zmod_color", {{"active_tool_id", 3}}}});
+        ToolState::instance().init_tools(helix::test::zmod_c5_discovery());
+        AmsState::instance().set_backend(std::move(zmod));
+        AmsState::instance().sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(ToolState::instance().active_tool_index() == 3);
     }
     if (row.max_c > 0)
         h.set_safety_limits(row.min_c, row.max_c);

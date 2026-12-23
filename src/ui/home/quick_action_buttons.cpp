@@ -254,7 +254,7 @@ void run_macro_button(StandardMacroSlot slot, IMoonrakerAPI* api, const Lifetime
     run_req.saved_values = MacroParamDefaults::instance().get(info.get_macro()).values;
     if (slot_works_on_head(slot)) {
         const auto& tools = ToolState::instance();
-        run_req.tool_number = tools.own_tool_number(tools.active_tool_index());
+        run_req.tool_number = tools.gcode_tool_number(tools.active_tool_index());
         run_req.needs_tool = tools.tool_numbers_pick_heads();
     }
     // Asked past the held-job question, so nobody confirms a run that cannot be sent.
