@@ -1225,7 +1225,8 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker follows the spool SpoolLink names,
     h.printer.client.mock_db_set("lane_data", "T1",
                                  json{{"lane", "1"}, {"writer", "other"}, {"spool_id", 7}});
     SnapmakerTestAccess::call_on_started(h.backend);
-    h.frame(spoollink_task({0, 112, 7, 91}));
+    // Read before the queue runs: a refused clear puts the record back.
+    h.backend.fire_status(spoollink_task({0, 112, 7, 91}));
     CHECK_FALSE(h.backend.firmware_spool_to_link(1).has_value());
     CHECK(h.record_spool(1) == 7);
 }
