@@ -855,9 +855,11 @@ bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
     // would be safer as an allowlist of the keys triage reads, with everything
     // else redacted.
     static const std::vector<std::string> sensitive_patterns = {
-        "token", "password",      "secret",       "key",    "webhook",  "credential",
-        "auth",  "serial_number", "serialnumber", "bearer", "pin_hash", "pin_misses",
-        "salt",  "psk",           "passphrase",   "ssid"};
+        "token", "password", "secret", "key", "webhook", "credential", "auth", "serial_number",
+        "serialnumber", "bearer", "pin_hash", "pin_misses", "salt", "psk", "passphrase", "ssid",
+        // FlashForge's Adventurer5M.json: the web console login, the LAN pairing code and the
+        // cloud accounts. A bare "pass" would take every `bypass` field.
+        "userpass", "lancode", "regcode", "pincode", "cloudaccount", "cloudserial"};
 
     // Klipper's `webhooks` object is klippy state and state_message, not a
     // notification URL; webhook URLs are caught by value in sanitize_value().

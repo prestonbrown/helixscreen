@@ -193,6 +193,10 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
     const std::string wifi_passphrase = "Passphrase-61c2-oscar";
     const std::string moonraker_key = "MoonKey61c2abc";
     const std::string spoolman_key = "SpoolKey61c2xyz";
+    // The names FlashForge's Adventurer5M.json, a bundled platform file, keeps them under.
+    const std::string web_password = "ff61c2web";
+    const std::string lan_code = "4c61c2a3";
+    const std::string cloud_login = "owner-61c2";
 
     json settings = {
         {"config_version", 1},
@@ -216,6 +220,9 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
         {"wifi_country", "US"},
         {"printers", {{"default", {{"moonraker_api_key", moonraker_key}}}}},
         {"spoolman", {{"api_key", spoolman_key}}},
+        {"webConsole", {{"userID", "admin"}, {"userPass", web_password}}},
+        {"general", {{"lanCode", lan_code}, {"bypass", true}}},
+        {"flashcloud", {{"flashCloudAccount", cloud_login}}},
     };
     {
         std::ofstream out(guard.dir / "settings.json");
@@ -229,7 +236,8 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
     const std::string serialized = helix::json_util::safe_dump(collected);
     for (const std::string& secret :
          {legacy_pin_hash, kdf_record, kdf_salt, kdf_key, pair_secret, paired_token, wifi_ssid,
-          wifi_password, wifi_psk, wifi_passphrase, moonraker_key, spoolman_key}) {
+          wifi_password, wifi_psk, wifi_passphrase, moonraker_key, spoolman_key, web_password,
+          lan_code, cloud_login}) {
         INFO("secret: " << secret);
         CHECK(serialized.find(secret) == std::string::npos);
     }
@@ -241,6 +249,7 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
     CHECK(collected["security"]["auto_lock"] == json(true));
     CHECK(collected["remote_screen"]["port"] == json(8086));
     CHECK(collected["wifi_country"] == json("US"));
+    CHECK(collected["general"]["bypass"] == json(true));
 }
 
 TEST_CASE("A KDF or crypt record is redacted wherever it appears", "[debug-bundle][security]") {
