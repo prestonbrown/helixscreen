@@ -1170,7 +1170,7 @@ translations:
   Choose display language: 选择显示语言
   Choose head: 选择打印头
   Choose how frames are captured during printing: 选择打印期间的帧捕获方式
-  Choose rendering mode for G-code visualization: 选择 G-code 可视化的渲染模式
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "G-code 预览的绘制方式。K1 打印机在打印时显示缩略图。"
   Choose rendering mode for bed mesh visualization: 选择热床网格可视化的渲染模式
   Choose sound style: 选择声音风格
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -5225,7 +5225,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
   Set local timezone for time display: 设置本地时区以显示时间
   Set logging verbosity for troubleshooting: 设置日志详细级别以便故障排除
-  Set material: 设置材料
   Set max_accel to your highest.: 请将 max_accel 设为你的最高值。
   Set temperature between {} and {}: 请设置 {} 到 {} 之间的温度
   Set the X and Y belts with the motorized tensioners: "用电动张紧器调整X和Y皮带"
@@ -7698,3 +7697,33 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'
   '• Homing: a homing move is seeking this sensor.': '• 归位：归位动作正在定位此传感器。'
+  'Bed plate': '打印板'
+  'Warns if a file is for another plate': '文件为其他打印板切片时发出警告'
+  'Smooth PEI': '光滑 PEI'
+  'Textured PEI': '纹理 PEI'
+  'Smooth Cool': '光滑低温'
+  'Smooth Cool Plate': '光滑低温板'
+  'Textured Cool': '纹理低温'
+  'Textured Cool Plate': '纹理低温板'
+  'SuperTack': 'SuperTack'
+  'Engineering': '工程'
+  'Engineering Plate': '工程板'
+  'Sliced for Another Plate': '为其他打印板切片'
+  'Sliced for {0}. {1} is on the printer.': '文件为{0}切片。打印机上是{1}。'
+  'As sliced, the bed is {0}.': '按文件，热床为 {0}。'
+  'As sliced, the bed is {0} for the first layer, then {1}.': '按文件，热床首层为 {0}，之后为 {1}。'
+  'For {0}, it is {1}.': '用于{0}时为 {1}。'
+  'For {0}, it is {1} for the first layer, then {2}.': '用于{0}时首层为 {1}，之后为 {2}。'
+  'Use {0}': '使用 {0}'
+  'Use {0} / {1}': '使用 {0} / {1}'
+  '{0} Is On': '已装{0}'
+  'The bed temperature could not be changed, so nothing was started.': '无法更改热床温度，因此未启动任何任务。'
+  'Smooth PEI Plate (High Temp)': '光滑 PEI 板（高温）'
+  'Smooth PEI Plate': '光滑 PEI 板'
+  'Textured PEI Plate': '纹理 PEI 板'
+  'SuperTack Plate': 'SuperTack 板'
+  '{0} needs {1}.': '{0}需要 {1}。'
+  '{0} needs {1} for the first layer, then {2}.': '{0}首层需要 {1}，之后 {2}。'
+  'HelixScreen can''t change this file.': 'HelixScreen 无法更改此文件。'
+  'Install the HelixPrint plugin to change it here.': '安装 HelixPrint 插件后即可在此更改。'
+  'Still reading this file. Try again in a moment.': '仍在读取此文件，请稍后再试。'

@@ -327,6 +327,8 @@ TEST_CASE("Each changer's swap commands come from the objects it publishes",
         CHECK(cmds.select_prefix == row.select_prefix);
         CHECK(cmds.unselect == row.unselect);
         CHECK(cmds.initialize_available == row.initialize);
+        // Every row but the last has a changer, whose own report names the tool.
+        CHECK(toolchanger_addon::fixed_head_extruders(hw).empty() == (&row != std::end(rows) - 1));
     }
 
     // The read-only views already read toolchanger.tool_number off the dock

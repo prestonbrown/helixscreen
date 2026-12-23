@@ -414,6 +414,10 @@ class PrintStartController {
     helix::ui::WidgetRef print_gate_modal_;        ///< the ONE gate dialog handle
     /// How this start records its timelapse, when a gate dialog changed it.
     std::optional<helix::GateChoice> timelapse_choice_;
+    /// The bed change the open build plate dialog offers, as it was offered.
+    std::optional<helix::build_plate::BedChange> offered_bed_;
+    /// That change, once the user chose it for this start.
+    std::optional<helix::build_plate::BedChange> chosen_bed_;
 
     /// A reprint running the gates. Its facts answer the gates in place of the
     /// detail view's file and file_facts_: the controller a reprint goes

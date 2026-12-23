@@ -1201,7 +1201,7 @@ translations:
   Choose display language: Choisir la langue d'affichage
   Choose head: Choisir une tête
   Choose how frames are captured during printing: Choisir comment les images sont capturées pendant l'impression
-  Choose rendering mode for G-code visualization: Choisir le mode de rendu pour la visualisation du G-code
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Comment l'aperçu du G-code est dessiné. Les imprimantes K1 affichent la miniature pendant l'impression."
   Choose rendering mode for bed mesh visualization: Choisir le mode de rendu pour la visualisation du maillage du plateau
   Choose sound style: Choisir le style de son
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -5230,7 +5230,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Choisissez la luminosité de l''écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres.'
   Set local timezone for time display: Définir le fuseau horaire local pour l'affichage
   Set logging verbosity for troubleshooting: Définir le niveau de détail des logs pour le dépannage
-  Set material: Définir le matériau
   Set max_accel to your highest.: Réglez max_accel sur votre valeur la plus élevée.
   Set temperature between {} and {}: Définissez une température entre {} et {}
   Set the X and Y belts with the motorized tensioners: "Régler les courroies X et Y avec les tendeurs motorisés"
@@ -7698,3 +7697,33 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Ambre : la mesure ne correspond pas à la position attendue du filament.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Désactivé : ignoré jusqu’à sa réactivation, et le firmware s’en souvient.'
   '• Homing: a homing move is seeking this sensor.': '• Homing : un mouvement de homing cherche ce capteur.'
+  'Bed plate': 'Plaque d''impression'
+  'Warns if a file is for another plate': 'Avertit quand un fichier a été tranché pour une autre plaque'
+  'Smooth PEI': 'PEI lisse'
+  'Textured PEI': 'PEI texturé'
+  'Smooth Cool': 'Froide lisse'
+  'Smooth Cool Plate': 'Plaque froide lisse'
+  'Textured Cool': 'Froide texturée'
+  'Textured Cool Plate': 'Plaque froide texturée'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Ingénierie'
+  'Engineering Plate': 'Plaque ingénierie'
+  'Sliced for Another Plate': 'Tranché pour une autre plaque'
+  'Sliced for {0}. {1} is on the printer.': 'Tranché pour {0}. Installée : {1}.'
+  'As sliced, the bed is {0}.': 'Plateau selon le fichier : {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'Selon le fichier : {0} en première couche, puis {1}.'
+  'For {0}, it is {1}.': 'Pour {0} : {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': 'Pour {0} : {1} en première couche, puis {2}.'
+  'Use {0}': 'À {0}'
+  'Use {0} / {1}': 'À {0} / {1}'
+  '{0} Is On': '{0} posée'
+  'The bed temperature could not be changed, so nothing was started.': 'La température du plateau n''a pas pu être modifiée, donc rien n''a démarré.'
+  'Smooth PEI Plate (High Temp)': 'Plaque PEI lisse (High Temp)'
+  'Smooth PEI Plate': 'Plaque PEI lisse'
+  'Textured PEI Plate': 'Plaque PEI texturée'
+  'SuperTack Plate': 'Plaque SuperTack'
+  '{0} needs {1}.': '{0} : il faut {1}.'
+  '{0} needs {1} for the first layer, then {2}.': '{0} : {1} en première couche, puis {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen ne peut pas modifier ce fichier.'
+  'Install the HelixPrint plugin to change it here.': 'Installez le plugin HelixPrint pour le modifier ici.'
+  'Still reading this file. Try again in a moment.': 'Lecture du fichier en cours. Réessayez dans un instant.'

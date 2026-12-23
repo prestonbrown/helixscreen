@@ -1176,7 +1176,7 @@ translations:
   Choose display language: Choose display language
   Choose head: Choose head
   Choose how frames are captured during printing: Choose how frames are captured during printing
-  Choose rendering mode for G-code visualization: Choose rendering mode for G-code visualization
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: How the G-code preview is drawn. K1 printers show the thumbnail during a print.
   Choose rendering mode for bed mesh visualization: Choose rendering mode for bed mesh visualization
   Choose sound style: Choose sound style
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -5201,7 +5201,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Set how bright the screen is and when it rests. You can change any of these later in Settings.
   Set local timezone for time display: Set local timezone for time display
   Set logging verbosity for troubleshooting: Set logging verbosity for troubleshooting
-  Set material: Set material
   Set max_accel to your highest.: Set max_accel to your highest.
   Set temperature between {} and {}: Set temperature between {} and {}
   Set the X and Y belts with the motorized tensioners: Set the X and Y belts with the motorized tensioners
@@ -7634,3 +7633,33 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: the reading disagrees with where the filament should be.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disabled: ignored until switched back on, and the firmware remembers it.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: a homing move is seeking this sensor.'
+  'Bed plate': 'Bed plate'
+  'Warns if a file is for another plate': 'Warns if a file is for another plate'
+  'Smooth PEI': 'Smooth PEI'
+  'Textured PEI': 'Textured PEI'
+  'Smooth Cool': 'Smooth Cool'
+  'Smooth Cool Plate': 'Smooth Cool Plate'
+  'Textured Cool': 'Textured Cool'
+  'Textured Cool Plate': 'Textured Cool Plate'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Engineering'
+  'Engineering Plate': 'Engineering Plate'
+  'Sliced for Another Plate': 'Sliced for Another Plate'
+  'Sliced for {0}. {1} is on the printer.': 'Sliced for {0}. {1} is on the printer.'
+  'As sliced, the bed is {0}.': 'As sliced, the bed is {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'As sliced, the bed is {0} for the first layer, then {1}.'
+  'For {0}, it is {1}.': 'For {0}, it is {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': 'For {0}, it is {1} for the first layer, then {2}.'
+  'Use {0}': 'Use {0}'
+  'Use {0} / {1}': 'Use {0} / {1}'
+  '{0} Is On': '{0} Is On'
+  'The bed temperature could not be changed, so nothing was started.': 'The bed temperature could not be changed, so nothing was started.'
+  'Smooth PEI Plate (High Temp)': 'Smooth PEI Plate (High Temp)'
+  'Smooth PEI Plate': 'Smooth PEI Plate'
+  'Textured PEI Plate': 'Textured PEI Plate'
+  'SuperTack Plate': 'SuperTack Plate'
+  '{0} needs {1}.': '{0} needs {1}.'
+  '{0} needs {1} for the first layer, then {2}.': '{0} needs {1} for the first layer, then {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen can''t change this file.'
+  'Install the HelixPrint plugin to change it here.': 'Install the HelixPrint plugin to change it here.'
+  'Still reading this file. Try again in a moment.': 'Still reading this file. Try again in a moment.'

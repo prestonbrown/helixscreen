@@ -781,6 +781,14 @@ TEST_CASE_METHOD(HelixTestFixture,
             }
         }
         REQUIRE(found);
+
+        // A start that changes the bed for the plate heats to the same value here.
+        PrintPreparationManagerTestAccess::set_start_bed(manager, {90.0, 95.0});
+        lines = PrintPreparationManagerTestAccess::get_pre_start_gcode_lines(manager, "part.gcode",
+                                                                             &scan);
+        CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) {
+            return l.find("BED_TEMP=90") != std::string::npos;
+        }));
     }
 
     SECTION("the file's own mesh call replaces the pre-start one") {
@@ -1385,6 +1393,59 @@ TEST_CASE_METHOD(RemapFixture,
             if (completed) {
                 CHECK_FALSE(*completed);
             }
+        }
+        state.print_state().retire_preparing(helix::PreparingExit::Failed);
+    }
+}
+
+TEST_CASE_METHOD(RemapFixture,
+                 "PrintPreparationManager: a start that cannot carry its bed change starts nothing",
+                 "[print_preparation][build_plate][plugin_server_edits]") {
+    helix::build_plate::BedChange bed;
+    bed.temps = {60.0, 60.0};
+    bed.edits = {{128, "M140 S55", 55.0, 60.0}};
+
+    struct Case {
+        const char* what;
+        bool offered;                        // the plugin edits files
+        std::optional<MoonrakerError> error; // what print_edited answers
+        size_t edits_sent;
+    };
+    const auto rpc = [](int code, const char* message) {
+        return MoonrakerError::from_json_rpc({{"code", code}, {"message", message}},
+                                             "server.helix.print_edited");
+    };
+    const Case cases[] = {
+        {"accepted", true, std::nullopt, 1},
+        {"the file changed", true, rpc(409, "Refusing to edit: line 128 is not"), 1},
+        {"method not found", true, rpc(-32601, "Method not found"), 1},
+        {"switched off as it was sent", true, rpc(503, "Feature unavailable"), 1},
+        {"switched off before", false, std::nullopt, 0},
+    };
+    size_t sent = 0;
+    for (const auto& c : cases) {
+        CAPTURE(c.what);
+        completed.reset();
+        offer_server_edits(c.offered);
+        api.job_mock().mock_edited_print_error(c.error);
+        arm();
+        manager.start_print(kRemapFixture, "", nullptr, on_done(), {}, {}, bed);
+        drain_until_quiet();
+
+        const auto& edited = api.job_mock().edited_prints();
+        sent += c.edits_sent;
+        REQUIRE(edited.size() == sent);
+        if (c.edits_sent > 0) {
+            CHECK(edited.back().edits[0]["line_number"] == 128);
+            CHECK(edited.back().edits[0]["args"]["gcode"] == "M140 S60");
+        }
+        // Neither the file as sliced nor a copy the screen rewrote.
+        CHECK(starts_sent() == 0);
+        CHECK(api.transfers_mock().download_destinations().empty());
+        if (c.error || !c.offered) {
+            CHECK_FALSE(state.print_state().has_preparing_job());
+            REQUIRE(completed);
+            CHECK_FALSE(*completed);
         }
         state.print_state().retire_preparing(helix::PreparingExit::Failed);
     }

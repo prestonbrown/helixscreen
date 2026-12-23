@@ -97,6 +97,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .routing = &multi_ace,
          .shared_spools = &multi_ace,
          .runout_other_head = &multi_ace,
+         .edit_follow_up = &multi_ace,
          .park = &multi_ace},
         {.backend = &openams, .dryer = &openams},
         {.backend = &qidi, .dryer = &qidi},

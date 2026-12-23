@@ -2,7 +2,7 @@
 
 **Settings > Printing** holds the settings that change how your printer moves, heats and handles filament, and the buttons and macros HelixScreen runs for you. The page has three sections:
 
-- **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings and Enclosure
+- **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings, Enclosure and Bed plate
 - **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0, Confirm tool changes and Nozzle offset calibration
 - **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
 
@@ -117,6 +117,40 @@ As with Machine Limits, **tap a value to type an exact number**. Distances take 
 Tells HelixScreen whether your printer is enclosed. **Auto** (the default) counts the printer as enclosed when its model is known to ship enclosed, or when a chamber heater is set up. Choose **Enclosed** if you've enclosed an open-frame printer yourself, or **Open frame** if HelixScreen thinks your printer is enclosed and it isn't.
 
 It matters for [drying filament on the bed](../temperature.md#drying-filament-on-the-bed), which is only offered on an enclosed printer.
+
+---
+
+## Bed plate
+
+Tells HelixScreen which build plate is on your printer, so it can warn you when a file was sliced for another one. A wrong plate usually means a wrong bed temperature: the print lets go, or it sticks too well.
+
+It starts at **Not set**, and nothing changes until you pick a plate. Change it when you swap plates.
+
+With a plate set, a file sliced for another plate says so on its page. If the bed temperatures are different too, tapping **Print** asks what to do:
+
+- **Use 55 / 60°C** prints with the temperatures your slicer saved in the file for the plate on the printer. The first number is the first layer, the second is the rest. Your file is not changed.
+- **Smooth PEI Is On** (it names the file's plate) corrects the setting and prints the file as sliced.
+- **Start Anyway** prints the file as sliced.
+- **Cancel** goes back.
+
+### What it needs
+
+- **A file from OrcaSlicer, or a slicer based on it, with a plate chosen.** In OrcaSlicer, open your printer's settings, turn on **Support multi bed types**, pick the plate next to the printer, then slice again. Many printer profiles have this off, and their files never say which plate they are for. HelixScreen stays quiet about those, and about files from PrusaSlicer and Cura.
+- **The [HelixPrint plugin](../helixprint-plugin.md) to change the temperature.** Without it you still get the warning.
+
+### When the temperature button is missing
+
+HelixScreen offers it only when it is sure it found everything in the file that sets the bed, and can change all of it. Without the button, the last line of the message says whether installing the plugin would help. It is missing when:
+
+- the plugin is not installed, or has not finished reading the file yet
+- the start macro picks its own bed temperature, or HelixScreen cannot tell
+- the filaments in the file need different bed temperatures
+- the other temperature is above your printer's limit, or more than 30°C from the file's own
+- the file is a `.3mf`, or is on a USB stick
+- the screen is a K-Touch
+- the print is a reprint or a queued job
+
+If something goes wrong after you choose the new temperature, the print does not start.
 
 ---
 

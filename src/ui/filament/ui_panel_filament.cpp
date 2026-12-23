@@ -1223,9 +1223,9 @@ void FilamentPanel::update_target_tool_action() {
     }
     const auto& ts = helix::ToolState::instance();
     AmsBackend* backend = AmsState::instance().get_backend();
-    const auto action = helix::ui::decide_target_tool_action(target_tool(), ts.active_tool_index(),
-                                                             ts.has_multiple_toolheads(),
-                                                             usable_tool_park(backend) != nullptr);
+    const auto action = helix::ui::decide_target_tool_action(
+        target_tool(), ts.active_tool_index(), ts.has_multiple_toolheads(),
+        usable_tool_park(backend) != nullptr, backend && backend->heads_are_fixed());
     lv_subject_set_int(&target_tool_action_subject_, static_cast<int>(action));
 }
 

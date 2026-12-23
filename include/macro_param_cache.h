@@ -44,6 +44,26 @@ struct TemplateTemperatureUse {
     /// The upper-case first word of each line once leading Jinja blocks are
     /// stripped: the commands and macros the template runs.
     std::vector<std::string> commands;
+    /// A line sets a bed target above 0 (M140, M190 or SET_HEATER_TEMPERATURE).
+    bool heats_bed = false;
+    /// One of those targets is a plain number, so no parameter decides it.
+    bool heats_bed_to_number = false;
+    /// The commands run with no `{...}` in their line: whatever they do, this
+    /// macro's parameters are not passed to them.
+    std::set<std::string> commands_given_no_value;
+};
+
+/// What running a command does to the bed's target.
+struct MacroBedUse {
+    enum class Kind {
+        Unreadable, ///< the macros are not read yet, or this one or a callee has no body
+        NotAMacro,  ///< the printer defines no macro of that name
+        Known,
+    };
+    Kind kind = Kind::Unreadable;
+    bool heats = false; ///< it, or a macro it calls, sets a bed target
+    bool fixed = false; ///< at least one of those targets does not come from what it was given
+    std::set<std::string> params; ///< upper-case parameters its own template reads
 };
 
 [[nodiscard]] TemplateTemperatureUse template_temperature_use(std::string_view gcode_template);
@@ -93,6 +113,10 @@ class MacroParamCache {
     /// line of its template or of a macro it calls. False when configfile
     /// carried no body for it.
     [[nodiscard]] bool macro_runs(const std::string& macro_name, const std::string& command) const;
+
+    /// What running @p command (case-insensitive) does to the bed, following the
+    /// macros it calls.
+    [[nodiscard]] MacroBedUse bed_use(const std::string& command) const;
 
     /// Upper-case names of the macros that run @p command (case-insensitive), as
     /// macro_runs() answers it for each.

@@ -50,6 +50,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
@@ -1020,6 +1021,13 @@ bool PrintPreparationManager::can_modify_gcode() const {
     return gcode_rewrite_block() == GcodeRewriteBlock::None;
 }
 
+bool PrintPreparationManager::plugin_can_edit() const {
+    return can_modify_gcode() && printer_state_ &&
+           printer_state_->plugin_status_state().plugin_feature(gcode::kServerEditsFeature,
+                                                                gcode::kServerEditsMinVersion) ==
+               PluginFeatureState::Ready;
+}
+
 GcodeRewriteBlock PrintPreparationManager::gcode_rewrite_block() const {
     return rewrite_block_with(printer_state_, keeps_local_copies_);
 }
@@ -1074,8 +1082,10 @@ void PrintPreparationManager::start_print(const std::string& filename,
                                           NavigateToStatusCallback on_navigate_to_status,
                                           PrintCompletionCallback on_completion,
                                           const std::string& expected_scan_key,
-                                          const helix::PrintStartParams& start_params) {
+                                          const helix::PrintStartParams& start_params,
+                                          std::optional<helix::build_plate::BedChange> bed) {
     start_params_ = start_params;
+    start_bed_ = std::move(bed);
     // A start's override answers this one start: every option read happens
     // before this returns, and a later Print tap must read its own rows.
     const helix::ScopeExit drop_start_override([this]() {
@@ -1187,6 +1197,12 @@ void PrintPreparationManager::start_print(const std::string& filename,
         return;
     }
 
+    // Asked before anything is sent: the pre-start commands below heat the bed.
+    if (start_bed_ && !plugin_can_edit()) {
+        refuse_without_bed_change("the plugin does not edit files now", on_completion);
+        return;
+    }
+
     TelemetryManager::instance().notify_print_started_in_app();
 
     // The timelapse toggle goes to whatever records this printer's timelapses
@@ -1273,12 +1289,16 @@ void PrintPreparationManager::start_print(const std::string& filename,
         return;
     }
 
-    bool needs_file_modification = !ops_to_disable.empty();
+    bool needs_file_modification = !ops_to_disable.empty() || start_bed_;
     bool needs_macro_params = !macro_skip_params.empty();
 
     if (needs_file_modification || needs_macro_params) {
         helix::MemoryMonitor::log_now("print_modification_start", spdlog::level::debug);
         if (!can_modify_gcode()) {
+            if (start_bed_) {
+                refuse_without_bed_change("the file cannot be modified", wrapped_completion);
+                return;
+            }
             warn_modifications_dropped(ops_to_disable);
             // Clear modifications so we fall through to normal print path
             ops_to_disable.clear();
@@ -1758,6 +1778,9 @@ std::vector<std::string> PrintPreparationManager::collect_pre_start_gcode_lines(
             ctx.bed_temp = job_start->bed_temp;
             ctx.extruder_temp = job_start->extruder_temp;
         }
+        if (start_bed_) {
+            ctx.bed_temp = static_cast<int>(std::lround(start_bed_->temps.first));
+        }
         std::string line = render_pre_start_gcode(opt, enabled, ctx);
         if (line.empty()) {
             // render_pre_start_gcode logs its own warning on type mismatch.
@@ -1855,10 +1878,12 @@ void PrintPreparationManager::continue_print_start(
         }
     }
 
-    if (ops_to_disable.empty()) {
+    if (ops_to_disable.empty() && !start_bed_) {
         start_print_directly(filename, on_navigate_to_status, on_completion);
     } else if (can_modify_gcode()) {
         modify_and_print(filename, ops_to_disable, {}, on_navigate_to_status, on_completion);
+    } else if (start_bed_) {
+        refuse_without_bed_change("the file cannot be modified", on_completion);
     } else {
         warn_modifications_dropped(ops_to_disable);
         start_print_directly(filename, on_navigate_to_status, on_completion);
@@ -1990,6 +2015,25 @@ void PrintPreparationManager::abandon_start(const char* where,
     }
 }
 
+void PrintPreparationManager::refuse_without_bed_change(
+    const char* why, const PrintCompletionCallback& on_completion) {
+    spdlog::error("[PrintPreparationManager] Not starting: the chosen bed temperature cannot be "
+                  "set ({})",
+                  why);
+    BusyOverlay::hide();
+    const std::string message =
+        lv_tr("The bed temperature could not be changed, so nothing was started.");
+    if (printer_state_) {
+        printer_state_->print_state().retire_preparing(helix::PreparingExit::Failed);
+    }
+    // With an error the caller shows it and returns to the file.
+    if (on_completion) {
+        on_completion(false, message);
+    } else {
+        NOTIFY_ERROR("{}", message);
+    }
+}
+
 namespace {
 
 /// Record a start's answer for the job armed at @p epoch. Safe from any
@@ -2038,7 +2082,8 @@ void PrintPreparationManager::modify_and_print(
         return;
     }
 
-    if (!start_scan_.has_value()) {
+    // A bed change alone brings its own lines, from the plugin's record.
+    if (!start_scan_ && (!start_bed_ || !ops_to_disable.empty() || !macro_skip_params.empty())) {
         spdlog::error("[PrintPreparationManager] modify_and_print called without scan result");
         NOTIFY_ERROR(lv_tr("Internal error: no scan result"));
         abandon_start("modify_no_scan_result", on_completion);
@@ -2056,6 +2101,9 @@ void PrintPreparationManager::modify_and_print(
     }
     for (const auto& [param_name, param_value] : macro_skip_params) {
         mod_names.push_back("skip_" + param_name);
+    }
+    if (start_bed_) {
+        mod_names.push_back("bed_plate_temperature");
     }
 
     std::string temp_dir = get_temp_directory();
@@ -2084,7 +2132,9 @@ void PrintPreparationManager::modify_and_print(
     gcode::EditList edits;
     {
         gcode::GCodeFileModifier modifier;
-        modifier.disable_operations(*start_scan_, ops_to_disable);
+        if (start_scan_) {
+            modifier.disable_operations(*start_scan_, ops_to_disable);
+        }
         if (!macro_skip_params.empty()) {
             if (modifier.add_print_start_skip_params(*start_scan_, macro_skip_params)) {
                 spdlog::info("[PrintPreparationManager] Added {} skip params to PRINT_START",
@@ -2094,8 +2144,14 @@ void PrintPreparationManager::modify_and_print(
                              "PRINT_START not found in G-code");
             }
         }
+        // Last, so a line edited above keeps that edit and gets the new target.
+        if (start_bed_ && !modifier.change_bed_targets(*start_bed_)) {
+            refuse_without_bed_change("a bed line does not match its record", on_completion);
+            return;
+        }
         edits.modifications = modifier.modifications();
     }
+    route.changes_bed = start_bed_.has_value();
     route.server_edits = gcode::to_server_edits(edits);
     route.file_size = cached_file_size_.value_or(0);
     // Copied for the HTTP thread: the edits were made against this file's own scan.
@@ -2126,6 +2182,7 @@ void PrintPreparationManager::modify_and_print_with_remap(
     const std::string& file_path, const std::map<int, int>& remap,
     NavigateToStatusCallback on_navigate_to_status, PrintCompletionCallback on_completion) {
     start_params_.clear();
+    start_bed_.reset();
     if (!api_) {
         spdlog::error("[PrintPreparationManager] modify_and_print_with_remap: no API");
         NOTIFY_ERROR(lv_tr("Couldn't map filament: internal error"));
@@ -2264,6 +2321,11 @@ void PrintPreparationManager::rewrite_and_print(RewriteRoute route,
         BusyOverlay::show("Preparing print...");
         start_staged_print(job, remote_temp_path, true, std::move(on_navigate_to_status),
                            std::move(on_completion));
+        return;
+    }
+
+    if (job->changes_bed) {
+        refuse_without_bed_change("the plugin cannot take the edits", on_completion);
         return;
     }
 
@@ -2518,7 +2580,11 @@ void PrintPreparationManager::start_staged_print(std::shared_ptr<const RewriteRo
         // branch here deletes it.
         auto on_edit_error = [this, token, job, on_navigate_to_status, on_completion, ps, epoch,
                               start_params](const MoonrakerError& error) {
-            switch (gcode::classify_print_edited_failure(error)) {
+            gcode::EditedPrintFailure failure = gcode::classify_print_edited_failure(error);
+            if (job->changes_bed && failure == gcode::EditedPrintFailure::Unsupported) {
+                failure = gcode::EditedPrintFailure::Refused;
+            }
+            switch (failure) {
             case gcode::EditedPrintFailure::Unsupported:
                 spdlog::warn("[PrintPreparationManager] Plugin cannot edit {} ({}); rewriting "
                              "on the screen",
@@ -2621,6 +2687,7 @@ print_3mf::Route PrintPreparationManager::archive_route(const std::string& file_
 void PrintPreparationManager::start_archive_reprint(const std::string& file_path, int plate,
                                                     PrintCompletionCallback on_completion) {
     start_params_.clear();
+    start_bed_.reset();
     set_archive_plate(file_path, plate);
     start_print_directly(file_path, nullptr, std::move(on_completion));
 }
@@ -2743,6 +2810,10 @@ void PrintPreparationManager::print_archive_plate(const std::string& file_path, 
 void PrintPreparationManager::start_print_directly(const std::string& filename,
                                                    NavigateToStatusCallback on_navigate_to_status,
                                                    PrintCompletionCallback on_completion) {
+    if (start_bed_) {
+        refuse_without_bed_change("the start fell back to the file as sliced", on_completion);
+        return;
+    }
     const print_3mf::Route route = archive_route(filename, print_3mf::Rewrite::None);
     if (refuse_archive_route(route, on_completion)) {
         return;

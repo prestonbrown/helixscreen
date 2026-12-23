@@ -1170,7 +1170,7 @@ translations:
   Choose display language: Выберите язык интерфейса
   Choose head: Выберите головку
   Choose how frames are captured during printing: Выберите способ захвата кадров во время печати
-  Choose rendering mode for G-code visualization: Выберите режим рендеринга для визуализации G-code
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Как рисуется предпросмотр G-code. Принтеры K1 во время печати показывают миниатюру."
   Choose rendering mode for bed mesh visualization: Выберите режим рендеринга для визуализации сетки стола
   Choose sound style: Выберите стиль звука
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -5225,7 +5225,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set local timezone for time display: Установить часовой пояс для отображения времени
   Set logging verbosity for troubleshooting: Установить уровень детализации журнала для устранения неполадок
-  Set material: Задать материал
   Set max_accel to your highest.: Задайте max_accel по вашему максимуму.
   Set temperature between {} and {}: Установите температуру от {} до {}
   Set the X and Y belts with the motorized tensioners: "Натянуть ремни X и Y моторизованными натяжителями"
@@ -7698,3 +7697,33 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Янтарный: показание не совпадает с ожидаемым положением филамента.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Отключён: игнорируется до повторного включения, и прошивка это запоминает.'
   '• Homing: a homing move is seeking this sensor.': '• Хоминг: движение хоминга ищет этот датчик.'
+  'Bed plate': 'Печатная пластина'
+  'Warns if a file is for another plate': 'Предупреждает, если файл нарезан для другой пластины'
+  'Smooth PEI': 'Гладкий PEI'
+  'Textured PEI': 'Текстурный PEI'
+  'Smooth Cool': 'Cool гладкая'
+  'Smooth Cool Plate': 'Гладкая Cool Plate'
+  'Textured Cool': 'Cool текстурная'
+  'Textured Cool Plate': 'Текстурная Cool Plate'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Engineering'
+  'Engineering Plate': 'Engineering Plate'
+  'Sliced for Another Plate': 'Нарезано для другой пластины'
+  'Sliced for {0}. {1} is on the printer.': 'Файл: {0}. На принтере: {1}.'
+  'As sliced, the bed is {0}.': 'По файлу стол греется до {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'По файлу стол: {0} на первом слое, затем {1}.'
+  'For {0}, it is {1}.': '{0}: {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': '{0}: {1} на первом слое, затем {2}.'
+  'Use {0}': 'Взять {0}'
+  'Use {0} / {1}': 'Взять {0} / {1}'
+  '{0} Is On': 'Стоит {0}'
+  'The bed temperature could not be changed, so nothing was started.': 'Не удалось изменить температуру стола, поэтому печать не начата.'
+  'Smooth PEI Plate (High Temp)': 'Гладкая PEI Plate (High Temp)'
+  'Smooth PEI Plate': 'Гладкая PEI Plate'
+  'Textured PEI Plate': 'Текстурная PEI Plate'
+  'SuperTack Plate': 'SuperTack Plate'
+  '{0} needs {1}.': '{0}: нужно {1}.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: нужно {1} на первом слое, затем {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen не может изменить этот файл.'
+  'Install the HelixPrint plugin to change it here.': 'Чтобы изменить здесь, установите плагин HelixPrint.'
+  'Still reading this file. Try again in a moment.': 'Файл ещё читается. Повторите чуть позже.'

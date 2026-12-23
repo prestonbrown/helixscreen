@@ -36,9 +36,11 @@ enum class TargetToolAction : uint8_t { None, PickUp, Park };
 
 /// @p multiple_heads is ToolState::has_multiple_toolheads(); hub lanes into
 /// one head get None. A target that is mounted offers Park only when the
-/// printer can park; otherwise None.
+/// printer can park; otherwise None. @p heads_are_fixed (AmsBackend::
+/// heads_are_fixed()) gets None: nothing there is picked up or parked.
 [[nodiscard]] TargetToolAction decide_target_tool_action(int target_tool, int active_tool,
-                                                         bool multiple_heads, bool supports_park);
+                                                         bool multiple_heads, bool supports_park,
+                                                         bool heads_are_fixed = false);
 
 /// How long a requested tool change may take before the move waiting on it is
 /// dropped. A hot-end changer confirms the swap from its dock sensors, which
