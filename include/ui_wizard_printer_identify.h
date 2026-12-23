@@ -196,6 +196,12 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
     // List indices of the printers a tied detection left for the user to choose
     // between, winner first; empty when detection separated or found nothing
     std::vector<int> candidate_indices_;
+    // The list's rows in entry order, kept while the candidates view lists
+    // them best first; empty while the rows sit in entry order.
+    std::vector<lv_obj_t*> entry_order_rows_;
+    void restore_row_order();
+    // The candidates are a ranked guess, listed best first; a tie keeps database order.
+    bool candidates_ranked_ = false;
 
     // State tracking
     bool printer_identify_validated_ = false;

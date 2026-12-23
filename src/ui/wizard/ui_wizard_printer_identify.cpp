@@ -268,6 +268,7 @@ void WizardPrinterIdentifyStep::init_subjects() {
     // Always run auto-detection (even when config has a saved type, e.g. re-running wizard)
     PrinterDetectionHint hint = detect_printer_type(detected_kinematics_, saved_type);
     candidate_indices_ = hint.candidate_indices;
+    candidates_ranked_ = hint.weak;
     if (hint.ambiguous) {
         // The detector could not separate its candidates: offer them, select
         // nothing, and save only the type the user picks.
@@ -586,6 +587,7 @@ void WizardPrinterIdentifyStep::cleanup() {
             lv_obj_set_hidden(list_cache_container_, true);
             lv_obj_set_size(list_cache_container_, 0, 0);
         }
+        restore_row_order();
         while (lv_obj_get_child_count(printer_type_list_) > 0) {
             lv_obj_t* child = lv_obj_get_child(printer_type_list_, 0);
             lv_obj_set_parent(child, list_cache_container_);
@@ -641,6 +643,7 @@ void WizardPrinterIdentifyStep::populate_printer_type_list() {
     }
 
     lv_obj_clean(printer_type_list_);
+    entry_order_rows_.clear();
 
     // Mirror the detector's list as selector entries (names + manufacturers);
     // rows are created in the same order so child i is entry i.
@@ -693,6 +696,13 @@ void WizardPrinterIdentifyStep::populate_vendor_tiles() {
     spdlog::debug("[{}] Built {} vendor tiles", get_name(), vendor_groups_.size());
 }
 
+void WizardPrinterIdentifyStep::restore_row_order() {
+    for (size_t i = 0; i < entry_order_rows_.size(); ++i) {
+        lv_obj_move_to_index(entry_order_rows_[i], static_cast<int32_t>(i));
+    }
+    entry_order_rows_.clear();
+}
+
 void WizardPrinterIdentifyStep::apply_view(int view) {
     lv_subject_set_int(&printer_view_, view);
 
@@ -700,10 +710,29 @@ void WizardPrinterIdentifyStep::apply_view(int view) {
         return;
     }
 
+    // A weak guess lists its candidates best first, the detector's own ranking;
+    // every other view, a tie included, lists entries in database order.
+    restore_row_order();
+    if (view == kViewCandidates && candidates_ranked_) {
+        const uint32_t count = lv_obj_get_child_count(printer_type_list_);
+        for (uint32_t i = 0; i < count; ++i) {
+            entry_order_rows_.push_back(
+                lv_obj_get_child(printer_type_list_, static_cast<int32_t>(i)));
+        }
+        int32_t position = 0;
+        for (const int index : candidate_indices_) {
+            if (index >= 0 && static_cast<uint32_t>(index) < count) {
+                lv_obj_move_to_index(entry_order_rows_[static_cast<size_t>(index)], position++);
+            }
+        }
+    }
+
     int visible = 0;
     const uint32_t row_count = lv_obj_get_child_count(printer_type_list_);
     for (uint32_t i = 0; i < row_count; ++i) {
-        lv_obj_t* row = lv_obj_get_child(printer_type_list_, static_cast<int32_t>(i));
+        lv_obj_t* row = entry_order_rows_.empty()
+                            ? lv_obj_get_child(printer_type_list_, static_cast<int32_t>(i))
+                            : entry_order_rows_[i];
         if (!row || i >= selector_entries_.size()) {
             continue;
         }
