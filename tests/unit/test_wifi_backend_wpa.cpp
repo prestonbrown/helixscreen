@@ -1184,7 +1184,8 @@ TEST_CASE("wpa a newer join keeps the others disabled while an older one resolve
                         "[id=0 id_str=]");
     REQUIRE(helix_test::wait_until(
         [&] { return has_command(commands_since(*fx.fake, before), "SAVE_CONFIG"); }, 5000));
-    CHECK(hotspot_key_stored());
+    // The key is stored after the save is acknowledged.
+    CHECK(helix_test::wait_until(hotspot_key_stored, 5000));
     backend.stop();
 }
 
