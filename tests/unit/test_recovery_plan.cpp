@@ -394,6 +394,8 @@ TEST_CASE("Recovery plan: an update recovery gave back is reported once, with it
         {"request still stored", no_wifi, "1.2.0-beta.2", "1.1.9", N::NoWifi, "1.2.0-beta.2"},
         {"request dropped", no_wifi, none, "1.1.9", N::NoWifi, "1.2.0-beta.2"},
         {"stopped", stopped, none, "1.1.9", N::Stopped, "1.2.0"},
+        {"no release", encode_request_note(N::NoRelease, "1.2.0"), none, "1.1.9", N::NoRelease,
+         "1.2.0"},
         {"rolled back", rolled, none, "1.1.9", N::RolledBack, "1.2.0"},
         {"request, no note", "", "1.2.0", "1.1.9", N::Stopped, "1.2.0"},
         {"request, unreadable note", "garbage", "1.2.0", "1.1.9", N::Stopped, "1.2.0"},
@@ -462,6 +464,32 @@ TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_p
     BootFacts aborted = facts(true, true, SlotState::Aborted, true);
     aborted.request_attempts = kRequestAttempts;
     CHECK(plan(aborted).action == Action::Reinstall);
+}
+
+TEST_CASE("Recovery plan: a request that cannot fetch its release gives the whole app back",
+          "[recovery_plan]") {
+    using F = RequestFailure;
+    struct Row {
+        int attempts;
+        bool app_whole;
+        bool store_failed;
+        F want;
+    };
+    const Row rows[] = {
+        {1, true, false, F::TryAgain},
+        {kRequestAttempts - 1, true, false, F::TryAgain},
+        {kRequestAttempts, true, false, F::GiveBack},
+        // A count that cannot grow would try again every minute forever.
+        {1, true, true, F::GiveBack},
+        // The slot was erased, or held no app to start: nothing to give back.
+        {kRequestAttempts, false, false, F::TryAgain},
+        {1, false, true, F::TryAgain},
+    };
+    for (const Row& row : rows) {
+        INFO("attempts " << row.attempts << ", whole " << row.app_whole << ", store failed "
+                         << row.store_failed);
+        CHECK(after_failed_request(row.attempts, row.app_whole, row.store_failed) == row.want);
+    }
 }
 
 TEST_CASE("Recovery plan: recovery crashing in a row boots an intact app", "[recovery_plan]") {

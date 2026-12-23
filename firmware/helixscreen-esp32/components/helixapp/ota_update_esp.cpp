@@ -271,6 +271,8 @@ extern "C" void ota_update_take_unserved(void) {
     if (unserved.notice == UpdateNotice::None)
         return;
     const char* why = unserved.notice == UpdateNotice::NoWifi ? "recovery could not join WiFi"
+                      : unserved.notice == UpdateNotice::NoRelease
+                          ? "recovery could not fetch or verify the release"
                       : unserved.notice == UpdateNotice::RolledBack
                           ? "recovery rolled it back: its starts kept browning out"
                           : "recovery stopped";

@@ -6140,6 +6140,7 @@
   <translation tag="The update failed" pl="Aktualizacja nieudana"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." pl="Aktualizacja przestała raportować. Jej wynik jest nieznany: sprawdź drukarkę przed użyciem."/>
   <translation tag="The update&apos;s result is unknown" pl="Wynik aktualizacji jest nieznany"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." pl="Aktualizator nie mógł pobrać ani zweryfikować wydania. Spróbuj ponownie później."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." pl="Aktualizator nie mógł połączyć się z Wi-Fi. Spróbuj ponownie, gdy sieć wróci."/>
   <translation tag="The updater stopped. Try the update again." pl="Aktualizator przerwał pracę. Spróbuj zaktualizować ponownie."/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." pl="Waga została zapisana na torze, ale nie w rejestrze szpul."/>

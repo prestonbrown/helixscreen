@@ -237,15 +237,17 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   channel's release older than the last good, the failed or recovery's own version is never taken, so a replayed
   old manifest cannot roll the board back. A release flashed over USB is recorded as the last good one before the
   first update replaces it.
-- Recovery never holds an intact app hostage: a request that fails three times (no manifest, a failed download, no
-  network) is dropped and the app boots again; three recovery crashes in a row (panic or watchdog, counted in RTC
+- Recovery never holds an intact app hostage: a request whose manifest or signatures cannot be fetched is tried
+  again a minute later, and on the third failure in a row (NVS `recovery`/`req_try`) the intact app boots again at
+  once (`recovery::after_failed_request()`); a request that fails three times otherwise (a failed download, no
+  network) is dropped and the app boots again, or a working release is reinstalled if the download erased it; three recovery crashes in a row (panic or watchdog, counted in RTC
   memory) boot an intact app untouched; an intact app whose saved network does not answer is booted
   back rather than held behind the portal; each attempt is marked running in NVS, so one the board
   dies in counts whatever the reset reason; three of those (or brownouts) with no app to boot stop recovery on a
   dim "power supply is too weak" notice that retries after 1, 4, then 24 hours; recovery's backlight is a fixed 40%; ota_0 is written header-last, so a cut or refused install never
   leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
-  after 20. A request recovery gives up without installing (no WiFi, dropped after its attempts, or no longer
-  served) leaves a note (`req_note`, `system/request_note.h`) and clears the request; the app shows "Update to vX didn't run" with the
+  after 20. A request recovery gives up without installing (no WiFi, no release it could fetch or verify, dropped
+  after its attempts, or no longer served) leaves a note (`req_note`, `system/request_note.h`) and clears the request; the app shows "Update to vX didn't run" with the
   reason once it confirms, then clears the note and any request left in NVS. The app never reports its own version, so
   a note naming the release that did install says nothing. A rollback leaves its note before its download starts.
 - Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. Recovery

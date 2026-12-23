@@ -6281,6 +6281,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'La descarga termina por sí sola, pero la cama no se moverá.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'La actualización terminó, pero la impresora todavía la ofrece. Revisa la impresora antes de usarla.'
   The update failed: 'La actualización falló'
+  The updater couldn't download or verify the release. Try again later.: 'El actualizador no pudo descargar ni verificar la versión. Inténtalo de nuevo más tarde.'
   The updater couldn't join WiFi. Try again when it's back.: 'El actualizador no pudo conectarse al WiFi. Inténtalo de nuevo cuando vuelva.'
   The updater stopped. Try the update again.: 'El actualizador se detuvo. Vuelve a intentar la actualización.'
   The weight was saved on the lane, but not in the spool registry.: 'El peso se guardó en el carril, pero no en el registro de bobinas.'

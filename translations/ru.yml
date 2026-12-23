@@ -6281,6 +6281,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'Выгрузка завершится сама, но стол не будет перемещаться.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'Обновление завершилось, но принтер всё ещё его предлагает. Проверьте принтер перед использованием.'
   The update failed: 'Обновление не удалось'
+  The updater couldn't download or verify the release. Try again later.: 'Программа обновления не смогла загрузить или проверить выпуск. Повторите попытку позже.'
   The updater couldn't join WiFi. Try again when it's back.: 'Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится.'
   The updater stopped. Try the update again.: 'Программа обновления остановилась. Повторите обновление.'
   The weight was saved on the lane, but not in the spool registry.: 'Вес сохранён в канале, но не в реестре катушек.'

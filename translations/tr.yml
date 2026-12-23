@@ -6172,6 +6172,7 @@ translations:
   "The unload finishes on its own, but the plate will not move.": "Boşaltma kendiliğinden tamamlanır ancak tabla hareket etmez."
   "The update ended, but the printer still offers it. Check the printer before using it.": "Güncelleme sona erdi ancak yazıcı hâlâ aynı güncellemeyi öneriyor. Kullanmadan önce yazıcıyı kontrol edin."
   "The update failed": "Güncelleme başarısız oldu"
+  The updater couldn't download or verify the release. Try again later.: 'Güncelleyici sürümü indiremedi veya doğrulayamadı. Daha sonra tekrar deneyin.'
   The updater couldn't join WiFi. Try again when it's back.: 'Güncelleyici Wi-Fi''ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin.'
   The updater stopped. Try the update again.: 'Güncelleyici durdu. Güncellemeyi tekrar deneyin.'
   The weight was saved on the lane, but not in the spool registry.: 'Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi.'
