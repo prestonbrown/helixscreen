@@ -1611,6 +1611,7 @@ translations:
   Filament Grade Mismatch: Filament Grade Mismatch
   Filament Humidity: Filament Humidity
   Filament In The Toolhead: Filament In The Toolhead
+  Filament is still in {}. Pull it out by hand.: 'Filament is still in {}. Pull it out by hand.'
   Filament Jam: Filament Jam
   Filament Mapping: Filament Mapping
   Filament Mapping is not available on this device.: Filament Mapping is not available on this device.

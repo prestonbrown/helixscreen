@@ -1693,6 +1693,7 @@ translations:
   Filament Grade Mismatch: Несоответствие марки филамента
   Filament Humidity: Влажность филамента
   Filament In The Toolhead: Филамент в печатающей головке
+  Filament is still in {}. Pull it out by hand.: '{}: филамент всё ещё внутри. Вытяните его вручную.'
   Filament Jam: 'Затор филамента'
   Filament Mapping: Сопоставление филамента
   Filament Mapping is not available on this device.: Сопоставление филамента недоступно на этом устройстве.

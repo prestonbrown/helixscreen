@@ -254,21 +254,8 @@ class Ad5xIfsTestAccess {
         b.port_presence_[idx] = val;
         b.update_slot_from_state(static_cast<int>(idx));
     }
-    // Mirror eject_lane()'s optimistic clear (#1065): drop presence and stamp the
-    // eject instant so the settling-suppression window is active. Used to test that
-    // a lagging follow-up Ports read can't resurrect the just-ejected lane.
-    static void mark_ejected(AmsBackendAd5xIfs& b, int slot) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.port_presence_[static_cast<size_t>(slot)] = false;
-        b.last_eject_time_[static_cast<size_t>(slot)] = std::chrono::steady_clock::now();
-        b.update_slot_from_state(slot);
-    }
-    // Age a lane's eject stamp past the suppression window so a genuine
-    // re-insertion (false->true presence) is honored again.
-    static void expire_eject_window(AmsBackendAd5xIfs& b, int slot) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        b.last_eject_time_[static_cast<size_t>(slot)] =
-            std::chrono::steady_clock::now() - std::chrono::hours(1);
+    static void judge_ejected_port(AmsBackendAd5xIfs& b, int slot) {
+        b.judge_ejected_port(slot);
     }
     static int current_slot(const AmsBackendAd5xIfs& b) {
         std::lock_guard<std::mutex> lock(b.mutex_);
