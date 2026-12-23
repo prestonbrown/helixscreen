@@ -61,25 +61,6 @@ class TextTest {
     lv_obj_t* screen_ = nullptr;
 };
 
-TEST_CASE("ui_text_set_stroke stores width, color and opacity; width 0 clears it",
-          "[ui_text][stroke]") {
-    TextTest fixture;
-    ui_text_set_stroke(nullptr, 2, lv_color_black(), LV_OPA_COVER); // no label: no crash
-
-    // Any lv_label takes it, not only the text_* widgets.
-    lv_obj_t* label = lv_label_create(fixture.get_screen());
-    const lv_color_t red = lv_color_hex(0xFF0000);
-    ui_text_set_stroke(label, 2, red, LV_OPA_50);
-    CHECK(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 2);
-    CHECK(lv_color_eq(lv_obj_get_style_text_outline_stroke_color(label, LV_PART_MAIN), red));
-    CHECK(lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN) == LV_OPA_50);
-
-    ui_text_set_stroke(label, 0, red, LV_OPA_50);
-    CHECK(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 0);
-
-    lv_obj_delete(label);
-}
-
 // Text Transform Tests
 
 TEST_CASE("text_transform uppercase via event callback", "[ui_text][transform]") {

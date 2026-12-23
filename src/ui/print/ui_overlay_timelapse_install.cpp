@@ -763,24 +763,6 @@ bool TimelapseInstallOverlay::has_timelapse_section(const std::string& content) 
     return false;
 }
 
-std::string TimelapseInstallOverlay::append_timelapse_config(const std::string& content) {
-    std::string result = content;
-    if (!result.empty() && result.back() != '\n') {
-        result += '\n';
-    }
-    result += "\n";
-    result += "# Timelapse - added by HelixScreen\n";
-    result += "[timelapse]\n";
-    result += "\n";
-    result += "[update_manager timelapse]\n";
-    result += "type: git_repo\n";
-    result += "primary_branch: main\n";
-    result += "path: ~/moonraker-timelapse\n";
-    result += "origin: https://github.com/mainsail-crew/moonraker-timelapse.git\n";
-    result += "managed_services: klipper moonraker\n";
-    return result;
-}
-
 // STEP 5: RESTART MOONRAKER
 
 void TimelapseInstallOverlay::step_restart_moonraker() {

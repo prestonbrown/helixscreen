@@ -1661,21 +1661,3 @@ void ui_ams_slot_set_pulsing(lv_obj_t* obj, bool pulsing) {
     set_spool_glow(data, helix::ui::SpoolHighlight::Pulse);
     spdlog::debug("[AmsSlot] Slot {} pulse started on the spool glow", data->slot_index);
 }
-
-void ui_ams_slot_clear_highlight(lv_obj_t* obj) {
-    if (!obj) {
-        return;
-    }
-
-    auto* data = get_slot_data(obj);
-    if (!data || !data->spool_container) {
-        return;
-    }
-
-    // Set is_pulsing to block automatic highlight restoration from observers
-    data->is_pulsing = true;
-
-    set_spool_glow(data, helix::ui::SpoolHighlight::None);
-
-    spdlog::debug("[AmsSlot] Slot {} highlight cleared", data->slot_index);
-}

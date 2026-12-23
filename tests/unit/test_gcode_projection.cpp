@@ -31,7 +31,6 @@ TEST_CASE("project: world points land on their pixels", "[projection]") {
         {ViewMode::TOP_DOWN, 0, 0, 0, {0, 10, 100}, 50, 40}, // Z ignored
         {ViewMode::TOP_DOWN, 0, 0, 0.1f, {0, 0, 0}, 50, 60}, // 10% of 100 px down
         {ViewMode::FRONT, 50, 5, 0, {50, 50, 5}, 50, 50},
-        {ViewMode::ISOMETRIC, 50, 0, 0, {50, 50, 0}, 50, 50},
     };
     for (const auto& r : rows) {
         CAPTURE(static_cast<int>(r.view), r.world.x, r.world.y, r.world.z, r.shift);

@@ -40,19 +40,6 @@ glm::vec2 project_continuous(const ProjectionParams& params, float x, float y, f
         break;
     }
 
-    case ViewMode::ISOMETRIC: {
-        // Isometric projection (45° rotation with Y compression)
-        float dx = x - params.offset_x;
-        float dy = y - params.offset_y;
-
-        float iso_x = (dx - dy) * kIsoAngle;
-        float iso_y = (dx + dy) * kIsoAngle * kIsoYScale;
-
-        sx = iso_x * params.scale + half_w;
-        sy = half_h - iso_y * params.scale;
-        break;
-    }
-
     case ViewMode::TOP_DOWN:
     default: {
         // Top-down: X → screen X, Y → screen Y (flipped)
@@ -161,14 +148,6 @@ AutoFitResult compute_auto_fit(const AABB& raw_bb, ViewMode view_mode, int canva
         range_y = z_range * kCosE + y_depth * kSinE;
 
         result.offset_z = (bb.min.z + bb.max.z) / 2.0f;
-        break;
-    }
-
-    case ViewMode::ISOMETRIC: {
-        float xy_range_x = bb.max.x - bb.min.x;
-        float xy_range_y = bb.max.y - bb.min.y;
-        range_x = (xy_range_x + xy_range_y) * kIsoAngle;
-        range_y = (xy_range_x + xy_range_y) * kIsoAngle * kIsoYScale;
         break;
     }
 

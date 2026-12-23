@@ -78,8 +78,6 @@ class TimelapseInstallOverlay : public OverlayBase {
         plugin_script_root_ = std::move(root);
     }
 
-    // Config file helpers (public for testability)
-    static std::string append_timelapse_config(const std::string& content);
     static bool has_timelapse_section(const std::string& content);
 
   private:

@@ -78,7 +78,7 @@ The Timelapse Videos row and `has_any_preprint_options` still read `printer_has_
 
 Key patterns:
 - **Alive guard**: `std::shared_ptr<bool>` captures prevent callbacks from touching destroyed overlay
-- **Config modification**: `has_timelapse_section()` / `append_timelapse_config()` are pure static functions, public for testability (`tests/unit/test_timelapse_install.cpp`)
+- **Config modification**: `has_timelapse_section()` is a pure static function, public for testability (`tests/unit/test_timelapse_install.cpp`)
 - **Disconnect suppression**: `EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::LONG)` prevents the disconnect modal during intentional Moonraker restart
 
 ---
