@@ -5,6 +5,8 @@ load helpers
 
 setup() {
     skip_line_tracking
+    # A restart that never completes waits this many one-second rounds.
+    export HELIX_MOONRAKER_UP_SECS=5
 }
 
 REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
