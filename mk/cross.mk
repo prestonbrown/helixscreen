@@ -512,11 +512,10 @@ else ifeq ($(PLATFORM_TARGET),snapmaker-u1)
     # takes over as DRM master for proper double-buffered page flipping.
     # No libinput — uses evdev for touch input (no libinput on device).
     # Static-link libstdc++/libgcc to avoid ABI mismatch (device has GCC 12).
-    # -O2 for the software renderer: 4 cores and 961 MB have room for the larger binary.
     CROSS_COMPILE ?= aarch64-linux-gnu-
     TARGET_ARCH := aarch64
     TARGET_TRIPLE := aarch64-linux-gnu
-    TARGET_CFLAGS := -march=armv8-a -fno-omit-frame-pointer -funwind-tables -O2 -flto -ffunction-sections -fdata-sections \
+    TARGET_CFLAGS := -march=armv8-a -fno-omit-frame-pointer -funwind-tables -Os -flto -ffunction-sections -fdata-sections \
         -I/usr/include/libdrm \
         -Wno-error=conversion -Wno-error=sign-conversion -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_SNAPMAKER_U1
     # AMS: SNAPMAKER stays ON - this build IS the U1 with SnapSwap.
@@ -833,6 +832,13 @@ endif
 # For size-optimized targets, override -O2 with -Os
 # (GCC uses last optimization flag, but this makes it explicit)
 ifneq (,$(filter armv7 ad5m cc1,$(PLATFORM_TARGET)))
+    CFLAGS := $(subst -O2,-Os,$(CFLAGS))
+    CXXFLAGS := $(subst -O2,-Os,$(CXXFLAGS))
+    SUBMODULE_CFLAGS := $(subst -O2,-Os,$(SUBMODULE_CFLAGS))
+    SUBMODULE_CXXFLAGS := $(subst -O2,-Os,$(SUBMODULE_CXXFLAGS))
+endif
+
+ifeq ($(PLATFORM_TARGET),snapmaker-u1)
     CFLAGS := $(subst -O2,-Os,$(CFLAGS))
     CXXFLAGS := $(subst -O2,-Os,$(CXXFLAGS))
     SUBMODULE_CFLAGS := $(subst -O2,-Os,$(SUBMODULE_CFLAGS))
