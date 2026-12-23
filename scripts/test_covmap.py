@@ -94,8 +94,10 @@ def body_lines(root: Path, files: set[str]) -> dict[tuple[str, int], int]:
         except OSError:
             continue
         starts = [i for i, s in enumerate(lines) if CASE_RE.match(s)]
+        # A compiler may name any line of a title that spans several.
         for a, b in zip(starts, starts[1:] + [len(lines)]):
-            out[(f, a + 1)] = b - a
+            for k in range(a, min(b, a + 6)):
+                out[(f, k + 1)] = b - a
     return out
 
 

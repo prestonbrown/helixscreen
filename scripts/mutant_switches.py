@@ -114,7 +114,8 @@ def sites(text: str):
             s = pos + len(m.group(1))
             e = pos + m.end(2)
             depth_ok = close(b, b.index("(", s if not body.startswith("(void)") else s + 6)) <= e
-            if free(s) and depth_ok and body.count(";") == 1 and "spdlog" not in body:
+            ctor_like = re.match(r"[A-Z]\w*\(", body) is not None  # a constructor's declaration
+            if not ctor_like and free(s) and depth_ok and body.count(";") == 1 and "spdlog" not in body:
                 found.append((s, e, "call"))
         if body:
             prev = body
