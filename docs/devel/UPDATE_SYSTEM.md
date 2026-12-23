@@ -375,7 +375,7 @@ Fields:
   - **No platform is zip-gated any more.** Releases before 1.1.0 withheld `zip_url` from `ad5m ad5x cc1 k1 k2 snapmaker-u1` (helixscreen#993): their pre-v0.99.102 in-app updaters verify with `unzip -tqq`, which BusyBox before 1.32 and the K2's OpenWrt cannot run, so they reject an intact zip as "Corrupt download". With the tarball gone those clients cannot self-update at all; they need a fresh install.
 - `installer` - The release's bundled `install.sh` at its per-version URL, with its SHA-256 and size (`generate-manifest.sh --installer`). The root `install.sh` is replaced by every release, so only the versioned copy keeps matching this hash. Because the field sits inside the signed manifest, a consumer that runs the script (the easy installer) checks it against a signed hash rather than GitHub's asset digest. Absent from releases made before it existed.
 
-Each manifest is signed: `<channel>/manifest.json.minisig` beside it (`docs/devel/RELEASE_SIGNING.md`).
+Each manifest is signed: `<channel>/manifest.json.minisig` and `<channel>/manifest.json.pqsig` beside it (`docs/devel/RELEASE_SIGNING.md`).
 
 ### URL Structure
 
@@ -449,7 +449,7 @@ it.
 
 ### Manifest Signatures
 
-Every manifest the checker reads, R2 or `dev_url`, must carry a prehashed minisign signature at `<manifest URL>.minisig` that verifies against a key compiled into the app, or against `release_pubkey` in the root-owned update_urls.json for a test server with its own key (which then replaces both compiled-in keys). Which compiled-in key a channel accepts:
+Every manifest the checker reads, R2 or `dev_url`, must carry a prehashed minisign signature at `<manifest URL>.minisig` and post-quantum signatures at `<manifest URL>.pqsig` that verify against keys compiled into the app, or against `release_pubkey` and `release_pq_pubkeys` in the root-owned update_urls.json for a test server with its own keys (either one set replaces every compiled-in key). Which compiled-in key a channel accepts:
 
 | Channel | Release key (`kReleasePublicKey`) | Dev key (`kDevPublicKey`) |
 |---------|-----------------------------------|---------------------------|
@@ -461,7 +461,7 @@ The signature's trusted comment must also be exactly `file:manifest.json channel
 
 ### GitHub API Fallback
 
-If the R2 manifest is unreachable (network error, HTTP error, missing manifest), the checker falls back to the GitHub API: on Stable the latest release, on Beta the newest beta-line release, and on Dev without a `dev_url` the newest prerelease (alphas are signed with the dev key, which the app trusts on Dev alone). A manifest that is served but fails its signature does **not** fall back: the check reports the refusal. The API only picks the release: when it is newer than the install, the checker fetches that release's own signed manifest, release-manifest.json and its .minisig, from `https://github.com/prestonbrown/helixscreen/releases/download/<tag>/`, and offers the release as installable only when the signature verifies for that tag and this channel (`helix::verify_github_fallback_release()`; [RELEASE_SIGNING.md](RELEASE_SIGNING.md) § "The GitHub fallback"). Version, download URL and SHA-256 then come from that manifest. A release with no such manifest (published before #2237), or one that fails, announces an update but is refused ("Couldn't reach the release server, so vX can't be verified or installed here").
+If the R2 manifest is unreachable (network error, HTTP error, missing manifest), the checker falls back to the GitHub API: on Stable the latest release, on Beta the newest beta-line release, and on Dev without a `dev_url` the newest prerelease (alphas are signed with the dev key, which the app trusts on Dev alone). A manifest that is served but fails its signature does **not** fall back: the check reports the refusal. The API only picks the release: when it is newer than the install, the checker fetches that release's own signed manifest, release-manifest.json and its .minisig and .pqsig, from `https://github.com/prestonbrown/helixscreen/releases/download/<tag>/`, and offers the release as installable only when the signature verifies for that tag and this channel (`helix::verify_github_fallback_release()`; [RELEASE_SIGNING.md](RELEASE_SIGNING.md) § "The GitHub fallback"). Version, download URL and SHA-256 then come from that manifest. A release with no such manifest (published before #2237), or one that fails, announces an update but is refused ("Couldn't reach the release server, so vX can't be verified or installed here").
 
 - **Stable**: `GET /repos/prestonbrown/helixscreen/releases/latest` - parses single release object
 - **Beta**: `GET /repos/prestonbrown/helixscreen/releases` - scans array for first non-draft prerelease, falls back to latest stable
@@ -736,7 +736,7 @@ Locations used in the table:
 | `.uninstalling` (`/var/lib/helixscreen/` and `<install parent>/.helixscreen/`). Empty | `uninstall.sh` before any destructive work | `helixscreen-update.service`: does not restart helixscreen while it exists | `clean_helix_state_dirs` at the end of the uninstall | An update restart that never happens on that device |
 | `.helixscreen-update.tar.gz` or `.zip`, with `.validate` and `.installer` scratch dirs (the writable directory with the most free space, never inside the install root; `compute_update_staging_dir`) | The app while downloading | The app (ELF check, installer extraction) and `install.sh --local` | The app after the install and on every failure path | Occupied space on a small partition; the next download overwrites it |
 | `.helixscreen-space-probe.<pid>` (the service definition directory, `/etc/init.d` or the systemd unit dir) | `UpdateChecker::service_dest_probe_error`, before an update that writes the service file | Nobody: creating a new file is the test, because overwriting an existing file succeeds on a full filesystem | The same function, immediately | A few bytes of hidden clutter on a root filesystem that is tight; the PID in the name keeps a leftover from satisfying a later probe |
-| `<dir>/update_urls.json` (state dir) | An operator or `scripts/serve-local-update.sh --configure-remote` | `helix::config_trust::read_update_urls`: counts only when the file and its directory are owned by a trusted user; supplies `dev_url`, `r2_url` and `release_pubkey` (a named key replaces both compiled-in keys on every channel) | Never by the update path | The app checks a dev server or alternate CDN that no longer exists |
+| `<dir>/update_urls.json` (state dir) | An operator or `scripts/serve-local-update.sh --configure-remote` | `helix::config_trust::read_update_urls`: counts only when the file and its directory are owned by a trusted user; supplies `dev_url`, `r2_url`, `release_pubkey` and `release_pq_pubkeys` (named keys replace every compiled-in key on every channel) | Never by the update path | The app checks a dev server or alternate CDN that no longer exists |
 | `<install>.old`, `<install>.old.<digits>` (beside the install) | `install.sh`'s swap | The launcher restores from it; the app's `cleanup_stale_old_install` removes it unless the guard is armed | The launcher on a healthy finish; the app's cleanup; a manual install | Wasted space, and on a tight partition an install that cannot swap |
 | `.helix-screen.lock` (writable dir) | The app at start, `flock` | The next app instance, which refuses to start while it is held | The kernel, when the process exits | A file lock leaked into a forked child once blocked the post-install restart; it is opened close-on-exec now |
 
@@ -900,6 +900,7 @@ overrides live in the root-owned `/var/lib/helixscreen/update_urls.json` (see
 | `r2_url` | update_urls.json | string | `""` | R2 base URL override (default: `https://releases.helixscreen.org`) |
 | `dev_url` | update_urls.json | string | `""` | Custom manifest URL for dev channel |
 | `release_pubkey` | update_urls.json | string | `""` | Minisign public key (the `RW...` line) that manifests on every channel are checked against instead of the compiled-in release and dev keys; for a test server signing with its own key |
+| `release_pq_pubkeys` | update_urls.json | string | `""` | The test server's post-quantum key lines (the text of its `.pub`, lines joined by `\n`), checked against every `.pqsig` instead of the compiled-in ones; set with `release_pubkey` |
 
 ---
 
@@ -948,11 +949,15 @@ scripts/generate-manifest.sh \
   --base-url "http://192.168.1.100:8080/dev" \
   --output ./manifest.json
 
-# Sign it with a test key, never a release key; the trusted comment must be exactly this
+# Sign it with test keys, never a release key; the trusted comment must be exactly this
 minisign -G -W -p test.pub -s test.key
 minisign -S -s test.key -m manifest.json -t "file:manifest.json channel:dev"
+bash -c 'source scripts/lib/pq_sign.sh &&
+  pq_generate M8 ml.pem && pq_generate S1 slh.pem &&
+  pq_sign manifest.json "file:manifest.json channel:dev" ml.pem slh.pem manifest.json.pqsig &&
+  { pq_key_line M8 ml.pem; echo; pq_key_line S1 slh.pem; echo; } > test.pq.pub'
 
-# Serve both
+# Serve all three
 python3 -m http.server 8080
 ```
 
@@ -971,14 +976,16 @@ in settings.json, and
 ```json
 {
   "dev_url": "http://192.168.1.100:8080/",
-  "release_pubkey": "RW..."
+  "release_pubkey": "RW...",
+  "release_pq_pubkeys": "TTg...\nUzE..."
 }
 ```
 
 in `/var/lib/helixscreen/update_urls.json` (root-owned, mode 644; see "R2 Base
 URL Override" for the trust rules), where `release_pubkey` is the second line of
-`test.pub`. The app then checks every manifest against that key instead of the
-release key, and says so in its log.
+`test.pub` and `release_pq_pubkeys` the two lines of `test.pq.pub` joined by `\n`. The app
+then checks every manifest against those keys instead of the release keys, and says so in its
+log.
 
 ### End-to-End Self-Update Testing on Device
 
@@ -1004,13 +1011,14 @@ export HELIX_TEST_USERNAME=pi                  # SSH username
 
 `--configure-remote` copies `install.sh` to `/tmp/` on the device automatically, enabling the direct path without an extra transfer step.
 
-**Signing.** Every run signs `manifest.json` into `manifest.json.minisig` with a local test key,
-created on first use in `~/.helixscreen-local-update-key/` (`HELIX_LOCAL_UPDATE_KEY_DIR`
-overrides) and kept between runs. `--configure-remote` writes that key's public half as
-`release_pubkey` beside `dev_url` in update_urls.json, so the device accepts the local manifest
-and nothing signed by any other key. A device configured before the script signed needs
+**Signing.** Every run signs `manifest.json` into `manifest.json.minisig` and
+`manifest.json.pqsig` with local test keys, created on first use in
+`~/.helixscreen-local-update-key/` (`HELIX_LOCAL_UPDATE_KEY_DIR` overrides) and kept between
+runs; it needs OpenSSL 3.5 or later. `--configure-remote` writes their public halves as
+`release_pubkey` and `release_pq_pubkeys` beside `dev_url` in update_urls.json, so the device
+accepts the local manifest and nothing signed by any other key. A device configured before the script signed needs
 `--configure-remote` once more; until then its check reports "manifest is not signed" or
-"the signature does not match". The script refuses a key directory holding the release or dev key.
+"the signature does not match". The script refuses a key directory holding a release or dev key.
 
 #### The Two-Install Rule for `update_checker.cpp` Changes
 

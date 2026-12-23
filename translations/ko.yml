@@ -6251,6 +6251,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: '언로드는 자동으로 완료되지만 플레이트는 이동하지 않습니다.'
   The update ended, but the printer still offers it. Check the printer before using it.: '업데이트가 종료되었으나 프린터에 여전히 동일한 업데이트가 표시됩니다. 사용하기 전에 프린터 상태를 확인하세요.'
   The update failed: '업데이트 실패'
+  The updater couldn't download or verify the release. Try again later.: '업데이터가 릴리스를 다운로드하거나 확인하지 못했습니다. 나중에 다시 시도하세요.'
   The updater couldn't join WiFi. Try again when it's back.: '업데이터가 WiFi에 연결하지 못했습니다. WiFi가 돌아오면 다시 시도하세요.'
   The updater stopped. Try the update again.: '업데이터가 중지되었습니다. 업데이트를 다시 시도하세요.'
   The weight was saved on the lane, but not in the spool registry.: '무게가 레인에는 저장되었지만 스풀 레지스트리에는 저장되지 않았습니다.'

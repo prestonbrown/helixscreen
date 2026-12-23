@@ -6100,6 +6100,7 @@
   <translation tag="The update failed" pt="A atualização falhou"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." pt="A atualização parou de informar. O resultado é desconhecido: verifique a impressora antes de usá-la."/>
   <translation tag="The update&apos;s result is unknown" pt="O resultado da atualização é desconhecido"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." pt="O atualizador não conseguiu baixar nem verificar a versão. Tente novamente mais tarde."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." pt="O atualizador não conseguiu se conectar ao WiFi. Tente novamente quando ele voltar."/>
   <translation tag="The updater stopped. Try the update again." pt="O atualizador parou. Tente a atualização novamente."/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." pt="O peso foi salvo na lane, mas não no registro de carretéis."/>

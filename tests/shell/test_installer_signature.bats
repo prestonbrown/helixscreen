@@ -10,12 +10,19 @@ setup_file() {
     export E2E_VERIFY="$BATS_FILE_TMPDIR/helix-verify"
     local cxx=${CXX:-c++} cc=${CC:-cc} o="$BATS_FILE_TMPDIR"
     command -v "$cxx" >/dev/null 2>&1 && command -v "$cc" >/dev/null 2>&1 || return 0
+    local pq=(-DMLD_CONFIG_FILE='"mldsa-native/helix_mldsa_config.h"' -isystem lib) objs=() src
     "$cc" -O1 -isystem lib/monocypher -c lib/monocypher/monocypher.c -o "$o/m.o" &&
-        "$cc" -O1 -isystem lib/monocypher -c lib/monocypher/monocypher-ed25519.c -o "$o/me.o" &&
-        "$cxx" -std=c++17 -O1 -Iinclude -isystem lib/monocypher \
-            src/helix_verify_main.cpp src/update/helix_verify.cpp \
-            src/update/release_signature.cpp src/core/version.cpp \
-            "$o/m.o" "$o/me.o" -o "$E2E_VERIFY" ||
+        "$cc" -O1 -isystem lib/monocypher -c lib/monocypher/monocypher-ed25519.c -o "$o/me.o" ||
+        { rm -f "$E2E_VERIFY"; return 0; }
+    for src in lib/mldsa-native/mldsa/mldsa_native.c lib/slhdsa-c/slh_dsa.c lib/slhdsa-c/slh_shake.c \
+        lib/slhdsa-c/sha3_api.c lib/slhdsa-c/sha3_f1600.c; do
+        objs+=("$o/$(basename "$src" .c).o")
+        "$cc" -O1 "${pq[@]}" -c "$src" -o "${objs[-1]}" || { rm -f "$E2E_VERIFY"; return 0; }
+    done
+    "$cxx" -std=c++17 -O1 -Iinclude -isystem lib/monocypher "${pq[@]}" \
+        src/helix_verify_main.cpp src/update/helix_verify.cpp \
+        src/update/release_signature.cpp src/core/version.cpp \
+        "$o/m.o" "$o/me.o" "${objs[@]}" -o "$E2E_VERIFY" ||
         rm -f "$E2E_VERIFY"
 }
 
@@ -23,7 +30,7 @@ setup() {
     load helpers
     skip_line_tracking
     export GITHUB_REPO="prestonbrown/helixscreen"
-    unset HELIX_RELEASE_PUBKEY HELIX_ALLOW_UNSIGNED
+    unset HELIX_RELEASE_PUBKEY HELIX_RELEASE_PQ_PUBKEYS HELIX_ALLOW_UNSIGNED
     source "$RELEASE_SH"
     log_info() { echo "INFO: $1" >&2; }
     log_warn() { echo "WARN: $1" >&2; }
@@ -43,10 +50,10 @@ setup() {
     mkdir -p "$SERVER" "$INSTALL_DIR/bin"
     : > "$CALLS"
 
-    # What the server serves: a manifest and a signature on every channel.
+    # What the server serves: a manifest and both signature files on every channel.
     MANIFEST='{"version": "1.0.0", "assets": {"pi": {"url": "u", "sha256": "aaaa"}}}'
     printf '%s\n' "$MANIFEST" > "$SERVER/manifest.json"
-    printf 'untrusted comment: x\nRW==\ntrusted comment: y\nRW==\n' > "$SERVER/manifest.json.minisig"
+    write_signatures
 
     # The verifier the server hands out, and the pin this installer carries for it. STUB_RC is
     # what it exits with; it leaves $RAN behind when it runs.
@@ -64,6 +71,11 @@ setup() {
     download_file_any_tool() { echo "DOWNLOAD ${1%%://*} $1" >> "$CALLS"; serve_file "$1" "$2"; }
 }
 
+write_signatures() {
+    printf 'untrusted comment: x\nRW==\ntrusted comment: y\nRW==\n' > "$SERVER/manifest.json.minisig"
+    printf 'untrusted comment: x\ntrusted comment: y\nTTg=\nUzE=\n' > "$SERVER/manifest.json.pqsig"
+}
+
 make_stub_verifier() {
     # version-compare is the preflight, exiting STUB_PREFLIGHT_RC; a manifest run leaves $RAN.
     printf '#!/bin/sh\nif [ "$1" = version-compare ]; then [ "$STUB_PREFLIGHT_RC" = 0 ] || exit "$STUB_PREFLIGHT_RC"; echo 0; exit 0; fi\n: > "$RAN"\n[ "$STUB_RC" = 1 ] && echo "the signature does not match the manifest" >&2\nexit "$STUB_RC"\n%s\n' \
@@ -76,7 +88,7 @@ serve() {
         https://*/manifest.json) [ -f "$SERVER/https-manifest.json" ] && cat "$SERVER/https-manifest.json" && return 0
             [ -f "$SERVER/manifest.json" ] && cat "$SERVER/manifest.json" ;;
         */manifest.json) [ -f "$SERVER/manifest.json" ] && cat "$SERVER/manifest.json" ;;
-        */manifest.json.minisig) [ -f "$SERVER/manifest.json.minisig" ] && cat "$SERVER/manifest.json.minisig" ;;
+        */manifest.json.minisig|*/manifest.json.pqsig) [ -f "$SERVER/${1##*/}" ] && cat "$SERVER/${1##*/}" ;;
         *) return 1 ;;
     esac
 }
@@ -84,7 +96,7 @@ serve() {
 serve_file() {
     case "$1" in
         */verify/pi/"$PIN"/helix-verify) [ -f "$SERVER/helix-verify" ] && cp "$SERVER/helix-verify" "$2" ;;
-        */manifest.json.minisig) [ -f "$SERVER/manifest.json.minisig" ] && cp "$SERVER/manifest.json.minisig" "$2" ;;
+        */manifest.json.minisig|*/manifest.json.pqsig) [ -f "$SERVER/${1##*/}" ] && cp "$SERVER/${1##*/}" "$2" ;;
         *) return 1 ;;
     esac
 }
@@ -143,6 +155,7 @@ serve_file() {
     while IFS='|' read -r missing https platform allow want says; do
         ( case "$missing" in
               signature) rm "$SERVER/manifest.json.minisig" ;;
+              pqsig) rm "$SERVER/manifest.json.pqsig" ;;
               verifier) rm "$SERVER/helix-verify" ;;
               pins) unset -f _helix_verify_pin; unset _HELIX_SIGNATURE_SOURCED
                   source scripts/lib/installer/signature.sh
@@ -154,9 +167,10 @@ serve_file() {
           [ "$status" -eq "$want" ] && [[ "$output" == *"$says"* ]] && { [ "$missing" = - ] || [ ! -f "$RAN" ]; } ||
               { echo "$missing https=$https $platform allow=$allow: $status $output"; exit 1; } ) || return 1
         cp "$BATS_TEST_TMPDIR/verifier.keep" "$SERVER/helix-verify"
-        printf 'untrusted comment: x\nRW==\ntrusted comment: y\nRW==\n' > "$SERVER/manifest.json.minisig"
+        write_signatures
     done <<'EOF'
 signature|1|pi||1|ERROR: Cannot verify the release: could not fetch the stable channel's manifest.json.minisig
+pqsig|1|pi||1|ERROR: Cannot verify the release: could not fetch the stable channel's manifest.json.pqsig
 signature|0|pi||1|manifest.json.minisig (not served, or the request failed)
 signature|1|pi|1|0|WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig
 signature|1|x86||0|WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig
@@ -262,7 +276,7 @@ while [ $# -gt 0 ]; do
 done
 echo "wget $url" >> "$CALLS"
 case "$url" in
-    https://*/manifest.json.minisig) cp "$SERVER/manifest.json.minisig" "$out" ;;
+    https://*/manifest.json.minisig|https://*/manifest.json.pqsig) cp "$SERVER/${url##*/}" "$out" ;;
     https://*/helix-verify) cp "$SERVER/helix-verify" "$out" ;;
     *) exit 4 ;;
 esac
@@ -329,6 +343,11 @@ SH
         > "$SERVER/manifest.json.minisig"
     refused_saying "the stable channel's manifest.json.minisig is"
     contains "larger than any signature" "$output"
+
+    write_signatures
+    { printf 'untrusted comment: x\ntrusted comment: y\n'; head -c 70000 /dev/zero | tr '\0' a; printf '\n'; } \
+        > "$SERVER/manifest.json.pqsig"
+    refused_saying "the stable channel's manifest.json.pqsig is"
 }
 
 @test "an error page in place of the manifest falls through to the next transport" {
@@ -346,14 +365,14 @@ SH
         case "$1" in
             */stable/manifest.json) echo '<html>404</html>' ;;
             */beta/manifest.json) cat "$SERVER/manifest.json" ;;
-            */manifest.json.minisig) cat "$SERVER/manifest.json.minisig" ;;
+            */manifest.json.minisig|*/manifest.json.pqsig) cat "$SERVER/${1##*/}" ;;
             *) return 1 ;;
         esac
     }
     serve_file() {
         case "$1" in
             */verify/pi/"$PIN"/helix-verify) cp "$SERVER/helix-verify" "$2" ;;
-            */manifest.json.minisig) cp "$SERVER/manifest.json.minisig" "$2" ;;
+            */manifest.json.minisig|*/manifest.json.pqsig) cp "$SERVER/${1##*/}" "$2" ;;
             *) return 1 ;;
         esac
     }
@@ -404,7 +423,8 @@ SH
 @test "latest needs a signed list covering it when pinned; --version and unpinned do not" {
     run_row() { # manifest platform latest version
         _R2_MANIFEST=""
-        [ "$1" = listed ] || rm -f "$SERVER/manifest.json" "$SERVER/manifest.json.minisig"
+        [ "$1" = listed ] || rm -f "$SERVER/manifest.json" "$SERVER/manifest.json.minisig" \
+            "$SERVER/manifest.json.pqsig"
         download_platform="$2" _VERSION_IS_LATEST="$3"
         run _release_candidates "$4" "$2"
     }
@@ -455,8 +475,10 @@ use_real_verifier() {
     PIN=$(_sha256_file "$SERVER/helix-verify")
     cp "$FIXTURES/manifest.json" "$SERVER/manifest.json"
     cp "$FIXTURES/good.minisig" "$SERVER/manifest.json.minisig"
+    cp "$FIXTURES/good.pqsig" "$SERVER/manifest.json.pqsig"
     HELIX_RELEASE_PUBKEY=$(sed -n 2p "$FIXTURES/test.pub")
-    export HELIX_RELEASE_PUBKEY
+    HELIX_RELEASE_PQ_PUBKEYS="$FIXTURES/test.pq.pub"
+    export HELIX_RELEASE_PUBKEY HELIX_RELEASE_PQ_PUBKEYS
 }
 
 @test "end to end: the real helix-verify accepts a good signature, not a changed byte or another key" {
@@ -464,7 +486,7 @@ use_real_verifier() {
     run _fetch_channel_manifest dev
     [ "$status" -eq 0 ]
     contains "Release signature verified (dev release list)" "$output"
-    contains "WARN: HELIX_RELEASE_PUBKEY is set: trusting that key instead of the release keys" "$output"
+    contains "WARN: HELIX_RELEASE_PUBKEY / HELIX_RELEASE_PQ_PUBKEYS are set: trusting those keys" "$output"
 
     sed -i 's/"tag"/"tAg"/' "$SERVER/manifest.json"
     refute cmp -s "$SERVER/manifest.json" "$FIXTURES/manifest.json"
@@ -473,7 +495,7 @@ use_real_verifier() {
     contains "REFUSED: the signature does not match the manifest" "$output"
 
     cp "$FIXTURES/manifest.json" "$SERVER/manifest.json"
-    unset HELIX_RELEASE_PUBKEY
+    unset HELIX_RELEASE_PUBKEY HELIX_RELEASE_PQ_PUBKEYS
     run _fetch_channel_manifest dev
     [ "$status" -eq 1 ]
     contains "REFUSED: signed with a key this channel does not trust" "$output"

@@ -6172,6 +6172,7 @@
   <translation tag="The update failed" ru="Обновление не удалось"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." ru="Обновление перестало сообщать о ходе работы. Результат неизвестен: проверьте принтер перед использованием."/>
   <translation tag="The update&apos;s result is unknown" ru="Результат обновления неизвестен"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ru="Программа обновления не смогла загрузить или проверить выпуск. Повторите попытку позже."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ru="Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится."/>
   <translation tag="The updater stopped. Try the update again." ru="Программа обновления остановилась. Повторите обновление."/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ru="Вес сохранён в канале, но не в реестре катушек."/>

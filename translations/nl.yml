@@ -6378,6 +6378,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: Het ontladen loopt zelf af, maar de plaat beweegt niet.
   The update ended, but the printer still offers it. Check the printer before using it.: De update is beëindigd, maar de printer biedt hem nog steeds aan. Controleer de printer voordat je hem gebruikt.
   The update failed: De update is mislukt
+  The updater couldn't download or verify the release. Try again later.: 'De updater kon de release niet downloaden of verifiëren. Probeer het later opnieuw.'
   The updater couldn't join WiFi. Try again when it's back.: 'De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is.'
   The updater stopped. Try the update again.: 'De updater is gestopt. Probeer de update opnieuw.'
   The weight was saved on the lane, but not in the spool registry.: 'Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister.'

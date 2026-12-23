@@ -54,17 +54,18 @@ std::string_view trim_trailing_slash(std::string_view s) {
 
 } // namespace
 
-Selection select_release(std::string_view manifest, std::string_view minisig,
+Selection select_release(std::string_view manifest, const release_signature::Signatures& sigs,
                          std::string_view channel, const release_signature::ChannelKeys& keys,
                          std::string_view installed_version, std::string_view board_key,
                          std::uint64_t slot_bytes, DowngradePolicy downgrade,
                          std::string_view image_key) {
     Selection out;
-    if (manifest.size() > kMaxManifestBytes || minisig.size() > kMaxSignatureBytes) {
+    if (manifest.size() > kMaxManifestBytes || sigs.minisig.size() > kMaxSignatureBytes ||
+        sigs.pqsig.size() > kMaxPqSignatureBytes) {
         out.verdict = Verdict::Malformed;
         return out;
     }
-    out.signature = release_signature::verify_channel_manifest(manifest, minisig, channel, keys);
+    out.signature = release_signature::verify_channel_manifest(manifest, sigs, channel, keys);
     if (out.signature != release_signature::Verdict::Ok) {
         out.verdict = Verdict::BadSignature;
         return out;

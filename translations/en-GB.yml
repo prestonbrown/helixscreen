@@ -6253,6 +6253,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: ''
   The update ended, but the printer still offers it. Check the printer before using it.: ''
   The update failed: ''
+  The updater couldn't download or verify the release. Try again later.: ''
   The updater couldn't join WiFi. Try again when it's back.: ''
   The updater stopped. Try the update again.: ''
   The weight was saved on the lane, but not in the spool registry.: ''

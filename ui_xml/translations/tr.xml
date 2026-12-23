@@ -6100,6 +6100,7 @@
   <translation tag="The update failed" tr="Güncelleme başarısız oldu"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." tr="Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."/>
   <translation tag="The update&apos;s result is unknown" tr="Güncellemenin sonucu bilinmiyor"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." tr="Güncelleyici sürümü indiremedi veya doğrulayamadı. Daha sonra tekrar deneyin."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." tr="Güncelleyici Wi-Fi&apos;ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin."/>
   <translation tag="The updater stopped. Try the update again." tr="Güncelleyici durdu. Güncellemeyi tekrar deneyin."/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." tr="Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi."/>

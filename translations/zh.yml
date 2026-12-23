@@ -6288,6 +6288,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: '卸载会自行完成,但热床不会移动。'
   The update ended, but the printer still offers it. Check the printer before using it.: '更新已结束，但打印机仍提示有此更新。使用前请检查打印机。'
   The update failed: '更新失败'
+  The updater couldn't download or verify the release. Try again later.: '更新程序无法下载或验证该版本。请稍后重试。'
   The updater couldn't join WiFi. Try again when it's back.: '更新程序无法连接 WiFi。WiFi 恢复后请重试。'
   The updater stopped. Try the update again.: '更新程序已停止。请重新尝试更新。'
   The weight was saved on the lane, but not in the spool registry.: '重量已保存到耗材通道，但未保存到料盘注册表。'

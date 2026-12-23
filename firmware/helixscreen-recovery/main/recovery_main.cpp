@@ -253,8 +253,8 @@ ota::ApplyResult install_release(const ota::Release& release, int& http_status) 
 // version, sha256 and size the request pins. The app already weighed the version against its own
 // and the user's downgrade choice, so it is not ranked again here. Returns when the request is void
 // (the channel serves something else, or no update), so the caller decides what ota_0 needs. The
-// caller counted this attempt before it began; recovery::plan() drops the request after
-// kRequestAttempts.
+// caller counted this attempt before it began. A manifest or signature that cannot be fetched is
+// tried again a minute later until recovery::after_failed_request() gives the intact app back.
 void install_requested(const esp::handoff::Request& request, const esp_partition_t* app,
                        const recovery::BootFacts& facts) {
     const std::string running = facts.image_verifies ? app_version(app) : std::string("0.0.0");
@@ -278,7 +278,23 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     const std::optional<recovery::RequestSelection> sel =
         recovery_install::select_requested(request.channel, pin, error);
     if (!sel) {
-        show("Updating HelixScreen", error + "\n\nRetrying in a minute.", RECOVERY_INK_ERROR);
+        // Nothing has been written to ota_0 yet, so the app is as whole as it was at this start.
+        const int attempts = esp::handoff::request_attempts();
+        if (recovery::after_failed_request(attempts, recovery::slot_intact(facts),
+                                           recovery_install::write_failed()) ==
+            recovery::RequestFailure::GiveBack) {
+            ESP_LOGW(kTag, "request for %s given back after %d attempts: %s",
+                     request.version.c_str(), attempts, error.c_str());
+            give_back(request, recovery::UpdateNotice::NoRelease);
+            esp::handoff::clear_request();
+            show("Updating HelixScreen", error + "\n\nStarting HelixScreen without the update.",
+                 RECOVERY_INK_ERROR);
+            boot_app();
+        }
+        show("Updating HelixScreen",
+             error + "\n\nTrying again in a minute (attempt " + std::to_string(attempts) + " of " +
+                 std::to_string(recovery::kRequestAttempts) + ").",
+             RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
     const ota::Release& served = sel->selection.release;
@@ -295,7 +311,9 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         restart_after(kRetryMs);
     }
     ESP_LOGW(kTag, "request for %s void: %s", request.version.c_str(), error.c_str());
-    give_back(request, recovery::UpdateNotice::Stopped);
+    give_back(request, sel->check == recovery::RequestCheck::Refused
+                           ? recovery::UpdateNotice::NoRelease
+                           : recovery::UpdateNotice::Stopped);
     esp::handoff::clear_request();
 }
 

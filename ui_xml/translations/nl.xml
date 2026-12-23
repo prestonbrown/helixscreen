@@ -6100,6 +6100,7 @@
   <translation tag="The update failed" nl="De update is mislukt"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." nl="De update meldt niets meer. Het resultaat is onbekend: controleer de printer voordat je hem gebruikt."/>
   <translation tag="The update&apos;s result is unknown" nl="Het resultaat van de update is onbekend"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." nl="De updater kon de release niet downloaden of verifiëren. Probeer het later opnieuw."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." nl="De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is."/>
   <translation tag="The updater stopped. Try the update again." nl="De updater is gestopt. Probeer de update opnieuw."/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." nl="Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister."/>

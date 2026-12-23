@@ -6100,6 +6100,7 @@
   <translation tag="The update failed" zh="更新失败"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." zh="更新已停止报告进度。结果未知：使用前请检查打印机。"/>
   <translation tag="The update&apos;s result is unknown" zh="更新结果未知"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." zh="更新程序无法下载或验证该版本。请稍后重试。"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." zh="更新程序无法连接 WiFi。WiFi 恢复后请重试。"/>
   <translation tag="The updater stopped. Try the update again." zh="更新程序已停止。请重新尝试更新。"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." zh="重量已保存到耗材通道，但未保存到料盘注册表。"/>

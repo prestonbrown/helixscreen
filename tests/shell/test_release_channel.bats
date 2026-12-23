@@ -60,21 +60,29 @@ write_channel() {
     done
 }
 
-# dev_pub real|placeholder: a dev public key file, its path in $DEV_PUB.
+# dev_pub real|placeholder [real|placeholder]: the dev public key files (minisign, then
+# post-quantum, which defaults to the first), their paths in $DEV_PUB and $DEV_PQ_PUB.
 dev_pub() {
     DEV_PUB="$TEST_DIR/dev.pub"
+    DEV_PQ_PUB="$TEST_DIR/dev.pq.pub"
     if [ "$1" = real ]; then
         printf 'untrusted comment: minisign public key 0123456789ABCDEF\nRW%s\n' \
             "$(printf 'A%.0s' $(seq 54))" > "$DEV_PUB"
     else
         printf 'untrusted comment: PLACEHOLDER\nPLACEHOLDER_DEV_PUBLIC_KEY\n' > "$DEV_PUB"
     fi
+    if [ "${2:-$1}" = real ]; then
+        cp "$BATS_TEST_DIRNAME/../fixtures/release_signing/dev.pq.pub" "$DEV_PQ_PUB"
+    else
+        printf 'untrusted comment: placeholder: replace me\n' > "$DEV_PQ_PUB"
+    fi
 }
 
 # signing_for CHANNEL TAG: the signing field for that declaration and tag ("" for none).
 signing_for() {
     write_channel "$1"
-    local args=(--file "$CHANNEL_FILE" --dev-pubkey "$DEV_PUB" --field signing)
+    local args=(--file "$CHANNEL_FILE" --dev-pubkey "$DEV_PUB" --dev-pq-pubkey "$DEV_PQ_PUB"
+        --field signing)
     [ -n "$2" ] && args+=(--tag "$2")
     run "$SCRIPT" "${args[@]}"
     [ "$status" -eq 0 ] || fail "$1 $2: $output"
@@ -103,10 +111,12 @@ signing_for() {
     done
 }
 
-@test "until the dev public key is committed every release signs with the release key" {
+@test "until both dev public keys are committed every release signs with the release key" {
     dev_pub placeholder
     [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
     rm -f "$DEV_PUB"
+    [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
+    dev_pub real placeholder
     [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
 }
 

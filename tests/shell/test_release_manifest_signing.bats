@@ -47,7 +47,7 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# check_signature_uploaded_first YML JOB PREFIX: each channel's .minisig goes up before its
+# check_signature_uploaded_first YML JOB PREFIX: each channel's .minisig and .pqsig go up before its
 # manifest, under PREFIX, and the served signature is compared with the one signed, retried.
 check_signature_uploaded_first() {
     run python3 - "$@" <<'PY'
@@ -57,18 +57,22 @@ steps = yaml.safe_load(open(yml))["jobs"][job]["steps"]
 run = next(s["run"] for s in steps if s.get("name") == "Upload artifacts and manifests to R2")
 # Join backslash continuations so each command is one line.
 run = re.sub(r"\s*\\\n\s*", " ", run)
-sig = run.find('s3cp "release-files/manifest-${CHANNEL}.json.minisig" '
-               '"s3://${R2_BUCKET}/%s${CHANNEL}/manifest.json.minisig"' % pfx)
+sig = run.find('s3cp "release-files/manifest-${CHANNEL}.json.${ext}" '
+               '"s3://${R2_BUCKET}/%s${CHANNEL}/manifest.json.${ext}"' % pfx)
 man = run.find('s3cp "release-files/manifest-${CHANNEL}.json" '
                '"s3://${R2_BUCKET}/%s${CHANNEL}/manifest.json"' % pfx)
 # upload-r2 reads through fetch_served, which prefixes R2_PREFIX itself and reads the public URL
 # (publish) or the bucket (dry run); recovery reads the URL directly.
-tail = '| cmp -s - "release-files/manifest-${CHANNEL}.json.minisig"'
-served = run.find('fetch_served "${CHANNEL}/manifest.json.minisig" ' + tail)
+tail = '| cmp -s - "release-files/manifest-${CHANNEL}.json.${ext}"'
+served = run.find('fetch_served "${CHANNEL}/manifest.json.${ext}" ' + tail)
 if served < 0:
-    served = run.find('%s${CHANNEL}/manifest.json.minisig" ' % pfx + tail)
+    served = run.find('%s${CHANNEL}/manifest.json.${ext}" ' % pfx + tail)
 bad = []
-if sig < 0: bad.append("no upload of the channel's manifest.json.minisig")
+loops = [m.start() for m in re.finditer(r"for ext in minisig pqsig; do", run)]
+if sig < 0: bad.append("no upload of the channel's signature files")
+elif not any(l < sig for l in loops): bad.append("the signature upload does not cover .minisig and .pqsig")
+if served >= 0 and not any(l < served for l in loops):
+    bad.append("the served-signature check does not cover .minisig and .pqsig")
 if man < 0: bad.append("no upload of the channel's manifest.json")
 if sig >= 0 and man >= 0 and sig > man: bad.append("the signature uploads after the manifest")
 if served < 0: bad.append("the served signature is not compared with the one signed")
@@ -153,6 +157,10 @@ secrets = {
     "secrets.HELIX_RELEASE_MINISIGN_PASSWORD": "MAIN-PW",
     "secrets.HELIX_DEV_MINISIGN_KEY": "DEV-KEY",
     "secrets.HELIX_DEV_MINISIGN_PASSWORD": "DEV-PW",
+    "secrets.HELIX_RELEASE_MLDSA_KEY": "MAIN-KEY",
+    "secrets.HELIX_RELEASE_SLHDSA_KEY": "MAIN-KEY",
+    "secrets.HELIX_DEV_MLDSA_KEY": "DEV-KEY",
+    "secrets.HELIX_DEV_SLHDSA_KEY": "DEV-KEY",
 }
 for signing, env_want, key_want in (("main", "release-signing", ("MAIN-KEY", "")),
                                      ("dev", "release-signing-dev", ("", "DEV-KEY"))):
@@ -160,10 +168,11 @@ for signing, env_want, key_want in (("main", "release-signing", ("MAIN-KEY", "")
     got = gha_eval(rec.get("environment"), ctx)
     if got != env_want:
         bad.append(f"{signing}: environment {got!r}, want {env_want!r}")
-    keys = (gha_eval(step["env"]["HELIX_RELEASE_MINISIGN_KEY"], ctx),
-            gha_eval(step["env"]["HELIX_DEV_MINISIGN_KEY"], ctx))
-    if keys != key_want:
-        bad.append(f"{signing}: signing step is handed {keys}, want {key_want}")
+    for kind in ("MINISIGN", "MLDSA", "SLHDSA"):
+        keys = (gha_eval(step["env"][f"HELIX_RELEASE_{kind}_KEY"], ctx),
+                gha_eval(step["env"][f"HELIX_DEV_{kind}_KEY"], ctx))
+        if keys != key_want:
+            bad.append(f"{signing}: signing step is handed {kind} {keys}, want {key_want}")
 print("\n".join(bad)); sys.exit(1 if bad else 0)
 PY
     [ "$status" -eq 0 ] || fail "$output"
@@ -180,20 +189,21 @@ import re, sys, yaml
 jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
 bad, seen = [], set()
 for jname, job in jobs.items():
-    if "MINISIGN" in yaml.safe_dump(job.get("env") or {}):
+    if re.search(r"MINISIGN|MLDSA|SLHDSA", yaml.safe_dump(job.get("env") or {})):
         bad.append(f"{jname}: job env carries a signing key")
     for s in job.get("steps", []):
         where = f"{jname} / {s.get('name', '?')}"
         for k, v in (s.get("env") or {}).items():
-            m = re.search(r"secrets\.(HELIX_\w+_MINISIGN_\w+)", str(v))
+            m = re.search(r"secrets\.(HELIX_\w+_(?:MINISIGN_\w+|MLDSA_KEY|SLHDSA_KEY))", str(v))
             if not m:
                 continue
             if where != f"{sys.argv[2]} / Generate and sign channel manifests":
                 bad.append(f"{where}: reads {m.group(1)}")
             seen.add(m.group(1))
-        if re.search(r"secrets\.HELIX_\w*MINISIGN", str(s.get("run", ""))):
+        if re.search(r"secrets\.HELIX_\w*(MINISIGN|MLDSA|SLHDSA)", str(s.get("run", ""))):
             bad.append(f"{where}: run text reads a signing key")
-for want in ("HELIX_RELEASE_MINISIGN_KEY", "HELIX_DEV_MINISIGN_KEY"):
+for want in ("HELIX_RELEASE_MINISIGN_KEY", "HELIX_DEV_MINISIGN_KEY", "HELIX_RELEASE_MLDSA_KEY",
+             "HELIX_RELEASE_SLHDSA_KEY", "HELIX_DEV_MLDSA_KEY", "HELIX_DEV_SLHDSA_KEY"):
     if want not in seen:
         bad.append(f"no step is given {want}")
 print("\n".join(bad)); sys.exit(1 if bad else 0)
@@ -202,6 +212,26 @@ PY
 placeholder() {
     printf 'untrusted comment: PLACEHOLDER\nPLACEHOLDER_RELEASE_PUBLIC_KEY\n' > "$BATS_TEST_TMPDIR/placeholder.pub"
     echo "$BATS_TEST_TMPDIR/placeholder.pub"
+}
+
+# pq_keypair NAME: NAME-ml.pem, NAME-slh.pem and their public key lines, NAME.pq.pub, in the
+# test dir. Needs OpenSSL 3.5, as release signing does.
+pq_keypair() {
+    local d="$BATS_TEST_TMPDIR"
+    (
+        source scripts/lib/pq_sign.sh
+        pq_require_openssl && pq_generate M8 "$d/$1-ml.pem" && pq_generate S1 "$d/$1-slh.pem" &&
+            { echo "untrusted comment: test"; pq_key_line M8 "$d/$1-ml.pem"; echo
+              pq_key_line S1 "$d/$1-slh.pem"; echo; } > "$d/$1.pq.pub"
+    ) || fail "could not make post-quantum test keys"
+}
+
+# pq_env ARRAY NAME VAR: appends to ARRAY the env assignments that hand pq_keypair NAME's
+# private keys to the script as the HELIX_<VAR>_* secrets.
+pq_env() {
+    local -n into=$1
+    into+=("HELIX_${3}_MLDSA_KEY=$(cat "$BATS_TEST_TMPDIR/$2-ml.pem")"
+        "HELIX_${3}_SLHDSA_KEY=$(cat "$BATS_TEST_TMPDIR/$2-slh.pem")")
 }
 
 # keypair NAME [PASSWORD]: NAME.pub and NAME.key in the test dir, password-protected when given.
@@ -240,18 +270,25 @@ keypair() {
 @test "a release signs with its key, prehashed, and the signature verifies against the public key" {
     command -v minisign >/dev/null || skip "minisign not installed"
     local key var file version channel args
+    local -a pq
     while read -r key var file version channel; do
         keypair "$key" pw
+        pq_keypair "$key"
+        pq=()
+        pq_env pq "$key" "$var"
         echo "{\"version\":\"$version\",\"assets\":{}}" > "$BATS_TEST_TMPDIR/$file"
         args="--mode publish"
         [ "$key" != dev ] || args="$args --key dev"
         run env -u HELIX_RELEASE_MINISIGN_KEY "HELIX_${var}_MINISIGN_KEY=$(cat "$BATS_TEST_TMPDIR/$key.key")" \
-            "HELIX_${var}_MINISIGN_PASSWORD=pw" \
-            "$SIGN" $args --pubkey "$BATS_TEST_TMPDIR/$key.pub" "$BATS_TEST_TMPDIR/$file"
+            "HELIX_${var}_MINISIGN_PASSWORD=pw" "${pq[@]}" \
+            "$SIGN" $args --pubkey "$BATS_TEST_TMPDIR/$key.pub" --pq-pubkey "$BATS_TEST_TMPDIR/$key.pq.pub" \
+            "$BATS_TEST_TMPDIR/$file"
         [ "$status" -eq 0 ] || { echo "row: $key: $output"; return 1; }
         run minisign -V -H -p "$BATS_TEST_TMPDIR/$key.pub" -m "$BATS_TEST_TMPDIR/$file" -x "$BATS_TEST_TMPDIR/$file.minisig"
         [ "$status" -eq 0 ] && [[ "$output" == *"Trusted comment: file:manifest.json channel:$channel"* ]] ||
             { echo "row: $key: $output"; return 1; }
+        sed -n 2p "$BATS_TEST_TMPDIR/$file.pqsig" | grep -qx "trusted comment: file:manifest.json channel:$channel" ||
+            { echo "row: $key: .pqsig comment: $(sed -n 2p "$BATS_TEST_TMPDIR/$file.pqsig")"; return 1; }
     done <<'ROWS'
 rel RELEASE manifest-beta.json 1.2.3 beta
 dev DEV manifest-dev.json 1.3.0-alpha.1 dev
@@ -262,11 +299,23 @@ ROWS
     command -v minisign >/dev/null || skip "minisign not installed"
     keypair rel
     keypair other
-    run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/other.key")" \
-        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" "$M"
-    [ "$status" -eq 1 ] || fail "$output"
-    [[ "$output" == *"does not verify against"* ]] || fail "$output"
-    [ ! -e "$M.minisig" ]
+    pq_keypair rel
+    pq_keypair other
+    local -a rel_pq other_pq
+    pq_env rel_pq rel RELEASE
+    pq_env other_pq other RELEASE
+    local minisign_key pq says
+    for row in "other|rel_pq|does not verify against" "rel|other_pq|are not the pairs of the keys"; do
+        IFS='|' read -r minisign_key pq says <<< "$row"
+        local -n pq_ref=$pq
+        run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/$minisign_key.key")" "${pq_ref[@]}" \
+            "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" \
+            --pq-pubkey "$BATS_TEST_TMPDIR/rel.pq.pub" "$M"
+        unset -n pq_ref
+        [ "$status" -eq 1 ] || fail "$row: $output"
+        [[ "$output" == *"$says"* ]] || fail "$row: $output"
+        [ ! -e "$M.minisig" ] && [ ! -e "$M.pqsig" ] || fail "$row: a signature was left"
+    done
 }
 
 @test "a dry run signs with a key of its own and never the release key" {
@@ -275,8 +324,8 @@ ROWS
     run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
         "$SIGN" --mode dryrun --pubkey "$BATS_TEST_TMPDIR/rel.pub" "$M"
     [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"the release key is never read"* ]] || fail "$output"
-    [ -s "$M.minisig" ]
+    [[ "$output" == *"the release keys are never read"* ]] || fail "$output"
+    [ -s "$M.minisig" ] && [ -s "$M.pqsig" ]
     run minisign -V -q -p "$BATS_TEST_TMPDIR/rel.pub" -m "$M" -x "$M.minisig"
     [ "$status" -ne 0 ] || fail "a dry-run signature verifies against the release key"
 }
@@ -339,7 +388,7 @@ def at(needle):
 verify = at('verify/${plat}/${sha}/helix-verify"')
 archives = at('releases/v${RELEASE_VERSION}/${filename}"')
 versioned = at('releases/v${RELEASE_VERSION}/install.sh"')
-sig = at('${CHANNEL}/manifest.json.minisig" \\')
+sig = at('${CHANNEL}/manifest.json.${ext}" \\')
 root = at('"s3://${R2_BUCKET}/${R2_PREFIX}install.sh"')
 if not verify < archives < sig < root:
     sys.exit(f"order: verify={verify} archives={archives} minisig={sig} install.sh={root}")
@@ -358,18 +407,22 @@ PY
     keypair dev
     R="$BATS_TEST_TMPDIR/release-manifest.json"
     echo '{"version":"1.2.3","tag":"v1.2.3","assets":{}}' > "$R"
+    pq_keypair rel
+    pq_keypair dev
     local key tag channels want comment
-    local -a args extra
+    local -a args extra pq
+    pq_env pq rel RELEASE
+    pq_env pq dev DEV
     while IFS='|' read -r key tag channels want; do
         rm -f "$R.minisig" "$M.minisig"
-        args=(--mode publish --pubkey "$BATS_TEST_TMPDIR/$key.pub")
+        args=(--mode publish --pubkey "$BATS_TEST_TMPDIR/$key.pub" --pq-pubkey "$BATS_TEST_TMPDIR/$key.pq.pub")
         [ "$key" != dev ] || args+=(--key dev)
         [ -z "$tag" ] || args+=(--release-tag "$tag")
         [ -z "$channels" ] || args+=(--release-channels "$channels")
         extra=("$R")
         [ "$want" != 2 ] || extra=("$M" "$R")
         run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
-            HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" "$SIGN" "${args[@]}" "${extra[@]}"
+            HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" "${pq[@]}" "$SIGN" "${args[@]}" "${extra[@]}"
         [ "$status" -eq "$want" ] || { echo "row: $key $tag '$channels': status $status: $output"; return 1; }
         if [ "$want" -ne 0 ]; then
             [ ! -e "$R.minisig" ] && [ ! -e "$M.minisig" ] || { echo "row: $key $tag '$channels': signature left"; return 1; }
@@ -425,8 +478,11 @@ except ValueError as e:
     sys.exit(f"publish-release: missing step: {e}")
 if not attach < publish:
     bad.append("the release is published before its manifest is attached")
-if "release-manifest.json.minisig" not in pub[attach]["run"]:
-    bad.append("the signature is not attached")
+for ext in ("minisig", "pqsig"):
+    if f"release-manifest.json.{ext}" not in pub[attach]["run"]:
+        bad.append(f"the .{ext} signature is not attached")
+    if f"release-files/release-manifest.json.{ext}" not in keep["with"]["path"]:
+        bad.append(f"the .{ext} signature is not kept for publish-release")
 for name in ("Download the GitHub release manifest", "Attach the signed release manifest"):
     if "if" in pub[pnames.index(name)]:
         bad.append(f"publish-release: '{name}' runs for some releases only")

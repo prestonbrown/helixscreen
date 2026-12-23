@@ -15,6 +15,8 @@ namespace helix::recovery {
 enum class UpdateNotice {
     None,       ///< nothing to report
     NoWifi,     ///< recovery could not join the saved network and started the app again
+    NoRelease,  ///< recovery could not fetch the release's manifest or signatures, or they did
+                ///< not verify, and started the app again
     Stopped,    ///< recovery gave the request up for another reason, or said nothing
     RolledBack, ///< the update's starts kept browning out: recovery put the last good release back
 };

@@ -5,6 +5,14 @@
 #include "monocypher-ed25519.h"
 #include "monocypher.h"
 
+// The options the library was built with (PQ_CFLAGS): ML-DSA-87, verify only.
+#ifndef MLD_CONFIG_FILE
+#define MLD_CONFIG_FILE "mldsa-native/helix_mldsa_config.h"
+#endif
+#include "mldsa-native/mldsa/mldsa_native.h"
+#include "slhdsa-c/slh_dsa.h"
+
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -165,6 +173,158 @@ Verdict verify(std::string_view message, std::string_view minisig, std::string_v
 
 namespace {
 
+// A post-quantum key line or signature line is algorithm(2) + key id(8) + key or signature.
+// The key id is the first 8 bytes of SHA-512(key), so a corrupted key line is refused on parse.
+enum class PqAlg { MlDsa87, SlhDsaShake128f };
+constexpr PqAlg kPqAlgs[] = {PqAlg::MlDsa87, PqAlg::SlhDsaShake128f};
+constexpr size_t kMlDsa87KeyLen = MLDSA87_PUBLICKEYBYTES;
+constexpr size_t kMlDsa87SigLen = MLDSA87_BYTES;
+constexpr size_t kSlhKeyLen = 32;
+constexpr size_t kSlhSigLen = 17088;
+constexpr size_t kPqPrehashLen = 64; // SHA-512
+
+constexpr std::string_view kPqTrustedPrefix = "trusted comment: ";
+
+std::string_view pq_tag(PqAlg alg) {
+    return alg == PqAlg::MlDsa87 ? "M8" : "S1";
+}
+size_t pq_key_len(PqAlg alg) {
+    return alg == PqAlg::MlDsa87 ? kMlDsa87KeyLen : kSlhKeyLen;
+}
+size_t pq_sig_len(PqAlg alg) {
+    return alg == PqAlg::MlDsa87 ? kMlDsa87SigLen : kSlhSigLen;
+}
+
+// The algorithm a decoded key or signature line is tagged with, or none for an unknown tag.
+std::optional<PqAlg> pq_alg_of(const std::vector<uint8_t>& line) {
+    if (line.size() < kAlgLen)
+        return std::nullopt;
+    const std::string_view tag(reinterpret_cast<const char*>(line.data()), kAlgLen);
+    for (const PqAlg alg : kPqAlgs) {
+        if (tag == pq_tag(alg))
+            return alg;
+    }
+    return std::nullopt;
+}
+
+struct PqKey {
+    PqAlg alg;
+    std::vector<uint8_t> line; // tag + key id + key
+};
+
+// The keys of one post-quantum .pub text: every line but blank and "untrusted comment:" ones is
+// a key line. Nullopt when a line is not a well-formed key of a known algorithm, or when an
+// algorithm has no key.
+std::optional<std::vector<PqKey>> parse_pq_keys(std::string_view text) {
+    std::vector<PqKey> keys;
+    for (const std::string_view raw : split_lines(text)) {
+        const std::string_view line = trim(raw);
+        if (line.empty() || starts_with(line, kUntrustedPrefix))
+            continue;
+        auto decoded = b64_decode(line);
+        if (!decoded)
+            return std::nullopt;
+        const auto alg = pq_alg_of(*decoded);
+        if (!alg || decoded->size() != kAlgLen + kKeyIdLen + pq_key_len(*alg))
+            return std::nullopt;
+        std::array<uint8_t, kPqPrehashLen> id{};
+        crypto_sha512(id.data(), decoded->data() + kAlgLen + kKeyIdLen, pq_key_len(*alg));
+        for (size_t i = 0; i < kKeyIdLen; ++i) {
+            if ((*decoded)[kAlgLen + i] != id[i])
+                return std::nullopt;
+        }
+        keys.push_back({*alg, std::move(*decoded)});
+    }
+    for (const PqAlg alg : kPqAlgs) {
+        bool found = false;
+        for (const PqKey& k : keys)
+            found = found || k.alg == alg;
+        if (!found)
+            return std::nullopt;
+    }
+    return keys;
+}
+
+bool pq_check(PqAlg alg, const uint8_t* sig, const uint8_t* msg, size_t msg_len,
+              const uint8_t* key) {
+    const auto* ctx = reinterpret_cast<const uint8_t*>(kPqContext.data());
+    if (alg == PqAlg::MlDsa87)
+        return PQCP_MLDSA_NATIVE_MLDSA87_verify(sig, msg, msg_len, ctx, kPqContext.size(), key) ==
+               0;
+    return slh_verify(msg, msg_len, sig, kSlhSigLen, ctx, kPqContext.size(), key,
+                      &slh_dsa_shake_128f) == 1;
+}
+
+} // namespace
+
+Verdict verify_pq(std::string_view message, std::string_view pqsig,
+                  std::string_view trusted_comment,
+                  std::initializer_list<std::string_view> key_sets) {
+    std::vector<PqKey> trusted;
+    for (const std::string_view set : key_sets) {
+        if (trim(set).empty())
+            continue;
+        auto keys = parse_pq_keys(set);
+        if (!keys)
+            return Verdict::MalformedPqKey;
+        trusted.insert(trusted.end(), keys->begin(), keys->end());
+    }
+    if (trusted.empty())
+        return Verdict::MalformedPqKey;
+
+    const auto lines = split_lines(trim(pqsig));
+    if (lines.empty() || trim(pqsig).empty())
+        return Verdict::MissingPqSignature;
+    if (lines.size() < 2 || !starts_with(lines[0], kUntrustedPrefix) ||
+        !starts_with(lines[1], kPqTrustedPrefix))
+        return Verdict::MalformedPqSignature;
+    if (lines[1].substr(kPqTrustedPrefix.size()) != trusted_comment)
+        return Verdict::PqCommentMismatch;
+
+    // One signature line per algorithm; a line with an unknown tag is left for a later client.
+    std::optional<std::vector<uint8_t>> sig_of[std::size(kPqAlgs)];
+    for (size_t i = 2; i < lines.size(); ++i) {
+        auto decoded = b64_decode(trim(lines[i]));
+        if (!decoded)
+            return Verdict::MalformedPqSignature;
+        const auto alg = pq_alg_of(*decoded);
+        if (!alg)
+            continue;
+        auto& slot = sig_of[static_cast<size_t>(*alg)];
+        if (slot || decoded->size() != kAlgLen + kKeyIdLen + pq_sig_len(*alg))
+            return Verdict::MalformedPqSignature;
+        slot = std::move(*decoded);
+    }
+    for (const auto& sig : sig_of) {
+        if (!sig)
+            return Verdict::MissingPqSignature;
+    }
+
+    // The signed message: SHA-512 of the file, then the trusted comment.
+    std::vector<uint8_t> signed_msg(kPqPrehashLen);
+    crypto_sha512(signed_msg.data(), reinterpret_cast<const uint8_t*>(message.data()),
+                  message.size());
+    signed_msg.insert(signed_msg.end(), trusted_comment.begin(), trusted_comment.end());
+
+    for (const PqAlg alg : kPqAlgs) {
+        const std::vector<uint8_t>& sig = *sig_of[static_cast<size_t>(alg)];
+        const PqKey* key = nullptr;
+        for (const PqKey& k : trusted) {
+            if (k.alg == alg && std::equal(sig.begin() + kAlgLen, sig.begin() + kAlgLen + kKeyIdLen,
+                                           k.line.begin() + kAlgLen))
+                key = &k;
+        }
+        if (!key)
+            return Verdict::WrongKey;
+        if (!pq_check(alg, sig.data() + kAlgLen + kKeyIdLen, signed_msg.data(), signed_msg.size(),
+                      key->line.data() + kAlgLen + kKeyIdLen))
+            return Verdict::BadSignature;
+    }
+    return Verdict::Ok;
+}
+
+namespace {
+
 // The trusted comment of @p minisig, a signature verify() accepted.
 std::string_view trusted_comment(std::string_view minisig) {
     const auto lines = split_lines(trim(minisig));
@@ -194,35 +354,42 @@ bool channel_list_names(std::string_view list, std::string_view channel) {
     }
 }
 
-// verify() by keys.release, or by keys.dev when @p channel is the dev channel.
-Verdict verify_for_channel(std::string_view message, std::string_view minisig,
+// verify() by keys.release, or by keys.dev when @p channel is the dev channel; then verify_pq()
+// by keys.release_pq, plus keys.dev_pq on the dev channel, over the same trusted comment.
+Verdict verify_for_channel(std::string_view message, const Signatures& sigs,
                            std::string_view channel, const ChannelKeys& keys) {
-    Verdict verdict = verify(message, minisig, keys.release);
-    if (verdict == Verdict::WrongKey && channel == kDevChannel && !keys.dev.empty()) {
-        verdict = verify(message, minisig, keys.dev);
+    const bool dev = channel == kDevChannel;
+    Verdict verdict = verify(message, sigs.minisig, keys.release);
+    if (verdict == Verdict::WrongKey && dev && !keys.dev.empty()) {
+        verdict = verify(message, sigs.minisig, keys.dev);
         if (verdict == Verdict::MalformedKey)
             verdict = Verdict::MalformedDevKey;
     }
-    return verdict;
+    if (verdict != Verdict::Ok)
+        return verdict;
+    const std::string_view comment = trusted_comment(sigs.minisig);
+    return dev ? verify_pq(message, sigs.pqsig, comment, {keys.release_pq, keys.dev_pq})
+               : verify_pq(message, sigs.pqsig, comment, {keys.release_pq});
 }
 
 } // namespace
 
-Verdict verify_channel_manifest(std::string_view message, std::string_view minisig,
+Verdict verify_channel_manifest(std::string_view message, const Signatures& sigs,
                                 std::string_view channel, const ChannelKeys& keys) {
-    const Verdict verdict = verify_for_channel(message, minisig, channel, keys);
+    const Verdict verdict = verify_for_channel(message, sigs, channel, keys);
     if (verdict != Verdict::Ok)
         return verdict;
-    return trusted_comment_names_channel(minisig, channel) ? Verdict::Ok : Verdict::WrongChannel;
+    return trusted_comment_names_channel(sigs.minisig, channel) ? Verdict::Ok
+                                                                : Verdict::WrongChannel;
 }
 
-Verdict verify_release_manifest(std::string_view message, std::string_view minisig,
+Verdict verify_release_manifest(std::string_view message, const Signatures& sigs,
                                 std::string_view tag, std::string_view channel,
                                 const ChannelKeys& keys) {
-    const Verdict verdict = verify_for_channel(message, minisig, channel, keys);
+    const Verdict verdict = verify_for_channel(message, sigs, channel, keys);
     if (verdict != Verdict::Ok)
         return verdict;
-    std::string_view comment = trusted_comment(minisig);
+    std::string_view comment = trusted_comment(sigs.minisig);
     constexpr std::string_view kFilePrefix = "file:release-manifest.json tag:";
     constexpr std::string_view kChannelsField = " channels:";
     if (tag.empty() || !starts_with(comment, kFilePrefix))
@@ -254,6 +421,14 @@ const char* describe(Verdict v) {
         return "the signature was made for another channel";
     case Verdict::WrongRelease:
         return "the signature was made for another release";
+    case Verdict::MalformedPqKey:
+        return "the post-quantum public keys are malformed";
+    case Verdict::MissingPqSignature:
+        return "the manifest has no post-quantum signature";
+    case Verdict::MalformedPqSignature:
+        return "the post-quantum signature file is malformed";
+    case Verdict::PqCommentMismatch:
+        return "the two signature files were made for different manifests";
     }
     return "unknown signature verdict";
 }

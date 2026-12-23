@@ -121,6 +121,13 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
 
 ### Changed
 
+**Updates**
+
+- **Updates are checked with post-quantum signatures too** - every release list now carries
+  three signatures, and the app and the installer accept it only when all three verify: the
+  existing Ed25519 one, ML-DSA-87 and SLH-DSA. A future break of any one of them can no longer
+  be used to push a forged update. (#2434)
+
 **Printing**
 
 - **The upload-and-print hold also covers nozzle size** - with the file-fits-printer hold

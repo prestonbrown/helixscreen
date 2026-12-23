@@ -49,8 +49,8 @@ constexpr const char* kChannels[] = {"stable", "beta", "dev"};
 
 // The worker parses the manifest and writes NVS. Flash writes disable the cache, so its stack
 // cannot be in PSRAM (psram_thread_stack.h); internal RAM is scarce, so it exists only while a
-// check runs.
-constexpr size_t kWorkerStackBytes = 10 * 1024;
+// check runs. SLH-DSA verification keeps its working state on the stack, about 9 KB measured.
+constexpr size_t kWorkerStackBytes = 20 * 1024;
 
 // The HTTP lane bounds each fetch by its own deadlines; this only stops a lost callback from
 // holding the worker forever.
@@ -127,15 +127,17 @@ void run_update(const char* channel) {
 
     const std::string mirror = CONFIG_HELIX_OTA_MIRROR_URL;
     const std::string manifest_url = channel_manifest_url(mirror, channel);
-    std::string manifest, signature, error;
+    std::string manifest, minisig, pqsig, error;
     if (!fetch_small(manifest_url, kMaxManifestBytes, manifest, error) ||
-        !fetch_small(manifest_url + ".minisig", kMaxSignatureBytes, signature, error)) {
+        !fetch_small(manifest_url + ".minisig", kMaxSignatureBytes, minisig, error) ||
+        !fetch_small(manifest_url + std::string(helix::release_signature::kPqSignatureSuffix),
+                     kMaxPqSignatureBytes, pqsig, error)) {
         spdlog::error("[OTA] {}: {}", manifest_url, error);
         return;
     }
 
     const Selection sel =
-        select_release(manifest, signature, channel, helix::esp::trusted_release_keys(),
+        select_release(manifest, {minisig, pqsig}, channel, helix::esp::trusted_release_keys(),
                        HELIX_VERSION, kBoardKey, slot->size, DowngradePolicy::Refuse, kImageKey);
     if (sel.verdict != Verdict::Available) {
         if (sel.verdict == Verdict::BadSignature) {
@@ -269,6 +271,8 @@ extern "C" void ota_update_take_unserved(void) {
     if (unserved.notice == UpdateNotice::None)
         return;
     const char* why = unserved.notice == UpdateNotice::NoWifi ? "recovery could not join WiFi"
+                      : unserved.notice == UpdateNotice::NoRelease
+                          ? "recovery could not fetch or verify the release"
                       : unserved.notice == UpdateNotice::RolledBack
                           ? "recovery rolled it back: its starts kept browning out"
                           : "recovery stopped";
