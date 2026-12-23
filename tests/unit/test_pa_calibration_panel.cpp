@@ -567,3 +567,28 @@ TEST_CASE_METHOD(PAGaugeLaneFixture,
     REQUIRE(server.filament_updates.size() == patches + 1);
     CHECK(lane(1).pressure_advance == std::optional<float>(0.0812f));
 }
+
+TEST_CASE_METHOD(PAGaugeResultFixture,
+                 "PA calibration: a measured K saves to the active spool's filament",
+                 "[pa_calibration][spoolman]") {
+    auto& server = client_.spoolman_mock();
+    const int active = server.get_mock_active_spool_id();
+    REQUIRE(active > 0);
+    for (auto& spool : server.get_mock_spools()) {
+        if (spool.id == active) {
+            spool.filament_id = 7;
+        }
+    }
+
+    finish_run(0.0812f);
+    REQUIRE(subject_int("pa_cal_can_save_spool") == 1);
+
+    const size_t patches = server.filament_updates.size();
+    panel().save_to_spool_for_test();
+    settle();
+    REQUIRE(server.filament_updates.size() == patches + 1);
+    CHECK(server.filament_updates.back().filament_id == 7);
+    CHECK(server.filament_updates.back().data["extra"][kSpoolmanPaExtraKey] == "0.0812");
+    // Saved once: the button goes away rather than inviting a second write.
+    CHECK(subject_int("pa_cal_can_save_spool") == 0);
+}

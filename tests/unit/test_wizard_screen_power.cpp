@@ -5,6 +5,7 @@
 
 #include "../../src/ui/wizard/wizard_step_registry.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "screensaver_registry.h"
 #include "settings_manager.h"
@@ -90,6 +91,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Screen & Power rows write the setting Setti
     step->register_callbacks();
     lv_obj_t* root = step->create(test_screen());
     REQUIRE(root != nullptr);
+
+    SECTION("UI scale offers only the sizes that fit, and stores the one picked") {
+        const std::vector<int> fitting = helix::settings::ui_scale_percents();
+        REQUIRE_FALSE(fitting.empty());
+        lv_obj_t* dd = row_widget(root, "row_ui_scale", "dropdown");
+        CHECK(lv_dropdown_get_option_count(dd) == fitting.size() + 1);
+        pick(dd, static_cast<uint32_t>(fitting.size()));
+        CHECK(display.get_ui_scale_percent() == fitting.back());
+        pick(dd, 0);
+        CHECK(display.get_ui_scale_percent() == helix::DisplayMetrics::kScaleSettingAutomatic);
+    }
 
     SECTION("dim") {
         pick(row_widget(root, "row_display_dim", "dropdown"),

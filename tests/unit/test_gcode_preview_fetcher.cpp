@@ -398,3 +398,26 @@ TEST_CASE_METHOD(FetcherFixture,
     CHECK_FALSE(std::filesystem::exists(part1));
     CHECK_FALSE(std::filesystem::exists(part2));
 }
+
+TEST_CASE_METHOD(FetcherFixture,
+                 "Fetcher: adopt_owned_file replaces and removes a different previously owned copy",
+                 "[gcode_preview_fetcher]") {
+    std::filesystem::create_directories(cache_.dir / "gcode_temp");
+    const auto first = cache_.dir / "gcode_temp" / "preview_old.gcode";
+    const auto second = cache_.dir / "gcode_temp" / "preview_new.gcode";
+    {
+        std::ofstream(first, std::ios::binary) << "G1 X1\n";
+        std::ofstream(second, std::ios::binary) << "G1 X2\n";
+    }
+
+    fetcher_.adopt_owned_file(first.string());
+    REQUIRE(helix::gcode::preview_cache_in_use(first.string()));
+
+    fetcher_.adopt_owned_file(second.string());
+    CHECK_FALSE(std::filesystem::exists(first));
+    CHECK(std::filesystem::exists(second));
+    CHECK(helix::gcode::preview_cache_in_use(second.string()));
+
+    fetcher_.discard_file();
+    CHECK_FALSE(std::filesystem::exists(second));
+}
