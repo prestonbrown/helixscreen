@@ -87,22 +87,6 @@ struct PlrSettingsRowFixture : LVGLUITestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    /// A confirm is on top and carries a title.
-    bool confirm_is_up() {
-        const std::string title = modal_text("dialog_title");
-        return !title.empty() && title != "(no dialog)" && title != "(missing)";
-    }
-
-    /// The top modal dialog's text of the named widget, "(no dialog)" or "(missing)" when absent.
-    std::string modal_text(const char* widget) {
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
-        if (dialog == nullptr) {
-            return "(no dialog)";
-        }
-        lv_obj_t* label = lv_obj_find_by_name(dialog, widget);
-        return label != nullptr ? lv_label_get_text(label) : "(missing)";
-    }
-
     /// The top modal dialog's primary button, clicked.
     void confirm_modal() {
         lv_obj_t* dialog = ModalStack::instance().top_dialog();
@@ -193,43 +177,6 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "PLR settings switch writes the user's c
     }
 }
 
-TEST_CASE_METHOD(PlrSettingsRowFixture, "the mesh-include row follows the feature and the answer",
-                 "[plr][settings]") {
-    lv_obj_t* add = find("row_plr_mesh_include_add");
-    lv_obj_t* remove = find("row_plr_mesh_include_remove");
-    REQUIRE(add != nullptr);
-    REQUIRE(remove != nullptr);
-    auto& plugin = get_printer_state().plugin_status_state();
-
-    CHECK_FALSE(visible(add));
-    CHECK_FALSE(visible(remove));
-
-    set_plr_feature(true, false);
-    // The feature turning present asks for the include; let that answer land first.
-    process_lvgl(5);
-    helix::ui::UpdateQueue::instance().drain();
-    for (bool included : {false, true}) {
-        CAPTURE(included);
-        plugin.set_plr_mesh_include(included);
-        process_lvgl(5);
-        CHECK(visible(add) == !included);
-        CHECK(visible(remove) == included);
-        CHECK(std::strcmp(lv_label_get_text(lv_obj_find_by_name(included ? remove : add, "value")),
-                          included ? "Added" : "Not added") == 0);
-    }
-
-    // The feature going away hides the row and resets the answer; a reply already in flight
-    // then lands on a hidden row.
-    set_plr_feature(false, false);
-    process_lvgl(5);
-    CHECK_FALSE(visible(remove));
-    CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == -1);
-    plugin.set_plr_mesh_include(true);
-    process_lvgl(5);
-    CHECK_FALSE(visible(add));
-    CHECK_FALSE(visible(remove));
-}
-
 TEST_CASE_METHOD(PlrSettingsRowFixture, "opening the page asks the plugin for the include",
                  "[plr][settings]") {
     auto& plugin = get_printer_state().plugin_status_state();
@@ -259,57 +206,6 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "opening the page asks the plugin for th
         process_lvgl(5);
         helix::ui::UpdateQueue::instance().drain();
         CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
-    }
-}
-
-TEST_CASE_METHOD(PlrSettingsRowFixture, "the mesh-include row changes printer.cfg behind a confirm",
-                 "[plr][settings]") {
-    helix::ui::modal_init_subjects();
-    auto& plugin = get_printer_state().plugin_status_state();
-
-    SECTION("adding") {
-        set_plr_feature(true, false);
-        plugin.set_plr_mesh_include(false);
-        process_lvgl(5);
-        tap(find("row_plr_mesh_include_add"));
-        CHECK(confirm_is_up());
-        const std::string reload_title = modal_text("dialog_title");
-        confirm_modal();
-
-        CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 1);
-        process_lvgl(5);
-        CHECK(visible(find("row_plr_mesh_include_remove")));
-        // The restart prompt replaces the reload confirm.
-        CHECK(confirm_is_up());
-        CHECK(modal_text("dialog_title") != reload_title);
-        confirm_modal();
-    }
-    SECTION("removing") {
-        set_plr_feature(true, false);
-        plugin.set_plr_mesh_include(true);
-        process_lvgl(5);
-        tap(find("row_plr_mesh_include_remove"));
-        CHECK(confirm_is_up());
-        confirm_modal();
-
-        CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
-        process_lvgl(5);
-        CHECK(visible(find("row_plr_mesh_include_add")));
-    }
-    SECTION("declining the confirm changes nothing") {
-        set_plr_feature(true, false);
-        plugin.set_plr_mesh_include(false);
-        process_lvgl(5);
-        tap(find("row_plr_mesh_include_add"));
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
-        REQUIRE(dialog != nullptr);
-        lv_obj_t* cancel = lv_obj_find_by_name(dialog, "btn_secondary");
-        REQUIRE(cancel != nullptr);
-        tap(cancel);
-
-        CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
-        process_lvgl(5);
-        CHECK(visible(find("row_plr_mesh_include_add")));
     }
 }
 

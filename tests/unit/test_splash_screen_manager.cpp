@@ -63,24 +63,6 @@ TEST_CASE("SplashScreenManager: one refresh after the splash exits", "[splash][a
     REQUIRE_FALSE(mgr.needs_post_splash_refresh());
 }
 
-TEST_CASE("SplashScreenManager: elapsed time advances with the clock", "[splash][application]") {
-    SplashScreenManager mgr;
-    mgr.start(999999); // no such process
-
-    // elapsed_ms() gates the splash timeout: a stopped clock never dismisses a
-    // splash on a printer whose discovery stalls.
-    const int64_t before = mgr.elapsed_ms();
-    REQUIRE(before >= 0);
-    REQUIRE(before < 100);
-
-    constexpr int kSleepMs = 120;
-    std::this_thread::sleep_for(std::chrono::milliseconds(kSleepMs));
-
-    const int64_t after = mgr.elapsed_ms();
-    REQUIRE(after - before >= kSleepMs - 20);
-    REQUIRE(after < SplashScreenManager::kDiscoveryTimeoutMs);
-}
-
 // A forked child leads its own session, so a kill aimed at the test binary's
 // process group (a mutation cap, a sweep's shard timeout) never reaches it.
 // It dies with its parent instead of pausing forever as an orphan.

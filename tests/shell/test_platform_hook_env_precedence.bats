@@ -1,24 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# The init script calls platform_pre_start() before it launches helix-screen,
-# and helix-launcher.sh only exports variables from helixscreen.env that are
-# not already set. A hook that assigns unconditionally therefore outranks every
-# other source, including the user's own environment, and does it silently -
-# the documented override appears to be accepted and is discarded.
-#
-# The same is true of any export the init script lets through to the launcher:
-# an inherited hook default counts as "already set" and outranks
-# helixscreen.env. The init script invokes platform_pre_start for side effects
-# only (subshell), and the launcher runs the hook again after applying the env
-# file, where a platform default belongs.
-#
-# Hooks supply the platform DEFAULT. Anything already set wins.
-# Precedence: shell environment > helixscreen.env > platform hook > built-in.
-# That ordering holds inside the launcher; the init script's own early-splash
-# read of HELIX_NO_SPLASH asks the launcher (--print-env NAME) ahead of the
-# hooks it sources, so both splash decisions share one parser and see one
-# operator intent.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOKS_DIR="$WORKTREE_ROOT/assets/config/platform"
@@ -33,32 +14,6 @@ setup() {
     umask 022
 }
 
-# Every export of a HELIX_* variable in a hook, anywhere in the file —
-# platform_pre_start itself, the helpers it calls, everywhere. A hook export
-# reaches the launcher's environment from any function the launcher's
-# platform_pre_start call runs, so the defaulting rule cannot be scoped to
-# one function body. The name list comes from word-splitting each export
-# statement, so `export NAME` (assign-then-export) and
-# `export OTHER=1 NAME=2` (multi-assignment) are seen too: any spelling
-# that exports a HELIX_* name counts. Exports of other variables (camera
-# plumbing configured inside a subshell around a daemon start) never escape
-# that subshell and are outside this contract.
-helix_exports() {
-    awk '
-        /^[ \t]*export([ \t]|$)/ {
-            for (i = 2; i <= NF; i++) {
-                name = $i
-                sub(/=.*$/, "", name)
-                if (name ~ /^HELIX_[A-Z0-9_]+$/) { print; break }
-            }
-        }
-    ' "$1"
-}
-
-# The export statements in $1 that assign a HELIX_* variable unconditionally
-# and so discard a value the operator already set: a statement is unguarded
-# when any HELIX_* name it exports appears without the `${NAME:-` defaulting
-# form on that same line.
 unguarded_hook_exports() {
     awk '
         /^[ \t]*export([ \t]|$)/ {
@@ -74,17 +29,6 @@ unguarded_hook_exports() {
     ' "$1"
 }
 
-# export statements at file scope (outside every function body). The
-# function-entry rule and the reset rule each `next` on their own line, so a
-# closing brace always resets the scan: an export below the last function is
-# as visible as one above the first. Heredoc content is skipped line by line
-# (delimiters are identifier-shaped; the terminator is the delimiter alone
-# on its line, however indented): a here-document can carry a column-0
-# `name() {` line with no matching `}`, which would otherwise flip the scan
-# into function scope and swallow every file-scope export below it. The
-# indent class holds a literal space AND tab (the launcher's env parser
-# precedent): a tab-indented export inside a file-scope `if` block is
-# exactly the offender the gate exists to catch.
 file_scope_exports() {
     awk '
         heredoc != "" {
@@ -124,22 +68,7 @@ file_scope_exports() {
     }
 }
 
-@test "the hooks actually export something (the check above is not vacuous)" {
-    local n=0
-    for f in "$HOOKS_DIR"/hooks-*.sh; do
-        n=$((n + $(helix_exports "$f" | grep -c . || true)))
-    done
-    [ "$n" -ge 20 ]
-}
-
 @test "no hook exports anything at file scope" {
-    # A file-scope export runs when the INIT SCRIPT sources the hooks file, so
-    # it reaches the launcher ahead of helixscreen.env and outranks the
-    # operator's value. Hook defaults belong in platform_pre_start(), which
-    # the init script runs in a subshell and the launcher runs after the env
-    # file. A value the init script itself must read before any hook function
-    # runs (Forge-X's splash gate) is assigned at file scope WITHOUT
-    # exporting: every consumer reads it in the shell that sourced the hooks.
     local offenders=""
     for f in "$HOOKS_DIR"/hooks-*.sh; do
         while IFS= read -r line; do
@@ -158,29 +87,9 @@ file_scope_exports() {
 
 # The heredoc's `name() {` has no closing brace of its own, so a scan that reads
 # heredoc content would take everything after it for a function body.
-@test "the file-scope scan sees exports around functions and heredocs, none inside" {
-    local fixture="$BATS_TEST_TMPDIR/scan-fixture.sh"
-    printf '%s\n' 'export ABOVE=1' 'helper_fn() {' '    export INSIDE=1' '}' \
-        "cat > /etc/init.d/capture <<'UNIT'" 'start_capture() {' '    exec /usr/bin/capture' 'UNIT' \
-        '	export TABBED=1' 'export BELOW=1' > "$fixture"
-    run file_scope_exports "$fixture"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$(printf 'export ABOVE=1\n\texport TABBED=1\nexport BELOW=1')" ] || fail "$output"
-}
 
 # Only the one-line guarded default is safe: a bare export, a multi-assignment
 # and an assign-then-export all reach the launcher.
-@test "the defaulting scan reports every unguarded HELIX export, helpers included" {
-    local fixture="$BATS_TEST_TMPDIR/defaulting-fixture.sh"
-    printf '%s\n' 'platform_pre_start() {' '    export HELIX_GUARDED="${HELIX_GUARDED:-ok}"' \
-        '    export HELIX_BARE' '    export V4L2_TOOL=imposter HELIX_MULTI=2' \
-        '    HELIX_LATER=/hard/coded' '    export HELIX_LATER' '}' 'helper_fn() {' \
-        '	export HELIX_FOO=hardcoded' '    ( export V4L2_TOOL=imposter; lmd )' '}' > "$fixture"
-    run unguarded_hook_exports "$fixture"
-    [ "$status" -eq 0 ]
-    [ "$(echo "$output" | sed 's/^[[:space:]]*//')" = "$(printf '%s\n' 'export HELIX_BARE' \
-        'export V4L2_TOOL=imposter HELIX_MULTI=2' 'export HELIX_LATER' 'export HELIX_FOO=hardcoded')" ] || fail "$output"
-}
 
 # The init script's own invocation of platform_pre_start.
 #

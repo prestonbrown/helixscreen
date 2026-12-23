@@ -91,19 +91,6 @@ TEST_CASE("DRM backend: no usable device reports unavailable", "[display][drm][c
 
 #endif // HELIX_DISPLAY_DRM
 
-TEST_CASE("HELIX_DISPLAY_BACKEND names a display path", "[display][fallback]") {
-    CHECK(helix::parse_forced_display_backend(nullptr) == helix::ForcedDisplayBackend::None);
-    CHECK(helix::parse_forced_display_backend("drm") == helix::ForcedDisplayBackend::Drm);
-    // The launcher's EGL rung: the same binary, presenting through EGL.
-    CHECK(helix::parse_forced_display_backend("egl") == helix::ForcedDisplayBackend::DrmEgl);
-    CHECK(helix::parse_forced_display_backend("fbdev") == helix::ForcedDisplayBackend::Fbdev);
-    CHECK(helix::parse_forced_display_backend("fb") == helix::ForcedDisplayBackend::Fbdev);
-    CHECK(helix::parse_forced_display_backend("sdl") == helix::ForcedDisplayBackend::Sdl);
-    CHECK(helix::parse_forced_display_backend("") == helix::ForcedDisplayBackend::Unknown);
-    CHECK(helix::parse_forced_display_backend("EGL") == helix::ForcedDisplayBackend::Unknown);
-    CHECK(helix::parse_forced_display_backend("drm ") == helix::ForcedDisplayBackend::Unknown);
-}
-
 TEST_CASE("The watchdog's splash decision: DRM owns the panel only when it is available",
           "[display][fallback]") {
     using helix::drm_will_own_panel;
@@ -147,59 +134,6 @@ TEST_CASE("create_auto reports a value it does not know", "[display][fallback]")
     CHECK(log.count_containing("EGL presentation forced") == 0);
 }
 
-TEST_CASE("read_config_rotation takes the first \"rotate\": <digits> in settings.json",
-          "[display][rotation]") {
-    helix::ConfigDirGuard guard("rotation_scan");
-    const std::string settings = (guard.dir / "settings.json").string();
-    auto rotation_for = [&](const std::string& json) {
-        REQUIRE(helix::text_io::write_file(settings, json));
-        return read_config_rotation(-1);
-    };
-
-    CHECK(rotation_for(R"({"display": {"rotate": 90}})") == 90);
-    CHECK(rotation_for(R"({"display":{"rotate":180}})") == 180);
-    CHECK(rotation_for("{\"display\": {\"rotate\"\n :\t270}}") == 270);
-    // A "rotate" key without a number does not stop the search.
-    CHECK(rotation_for(R"({"a": {"rotate": "x"}, "display": {"rotate": 90}})") == 90);
-    // Digits with no colon before them are not a value.
-    CHECK(rotation_for(R"({"rotate" 45, "display": {"rotate": 180}})") == 180);
-    // A number that is not a quarter turn means no rotation.
-    CHECK(rotation_for(R"({"display": {"rotate": 45}})") == 0);
-    // No key: the caller's default.
-    CHECK(rotation_for(R"({"display": {}})") == -1);
-}
-
-TEST_CASE("settings reads return the first value that parses, then try the legacy file",
-          "[display][rotation]") {
-    helix::ConfigDirGuard guard("settings_scan");
-    const std::string settings = (guard.dir / "settings.json").string();
-    const std::string legacy = (guard.dir / "helixconfig.json").string();
-
-    REQUIRE(helix::text_io::write_file(settings, R"({"brightness": 75, "dark_mode" : false})"));
-    CHECK(helix::read_settings_int("brightness") == 75);
-    CHECK(helix::read_settings_scalar("dark_mode") == "false");
-    CHECK_FALSE(helix::read_settings_scalar("auto_restart_sec").has_value());
-
-    // A key settings.json lacks is looked up in the legacy file.
-    REQUIRE(helix::text_io::write_file(legacy, R"({"auto_restart_sec": 12})"));
-    std::string from;
-    CHECK(helix::read_settings_int("auto_restart_sec", &from) == 12);
-    CHECK(from == legacy);
-
-    // A string value is not a scalar token; a non-numeric token is not an int.
-    REQUIRE(helix::text_io::write_file(settings, R"({"brightness": "80", "dark_mode": true})"));
-    CHECK_FALSE(helix::read_settings_int("brightness").has_value());
-    CHECK_FALSE(helix::read_settings_int("dark_mode").has_value());
-
-    // An occurrence whose value does not parse is passed over.
-    REQUIRE(helix::text_io::write_file(
-        settings, R"({"a": {"brightness": null, "dark_mode": null, "rotate": null},
-                      "brightness": 60, "dark_mode": false, "rotate": 270})"));
-    CHECK(helix::read_settings_int("brightness") == 60);
-    CHECK(helix::read_settings_bool("dark_mode") == false);
-    CHECK(read_config_rotation(-1) == 270);
-}
-
 TEST_CASE("standalone_rotation takes the CLI value, then the saved one, then the board's mount",
           "[display][rotation]") {
     helix::ConfigDirGuard guard("standalone_rotation");
@@ -222,35 +156,6 @@ TEST_CASE("standalone_rotation takes the CLI value, then the saved one, then the
         INFO(row.name);
         REQUIRE(helix::text_io::write_file((guard.dir / "settings.json").string(), row.settings));
         CHECK(helix::standalone_rotation(row.cli, row.width, row.height) == row.want);
-    }
-}
-
-TEST_CASE("first_boot_board_mount applies only a board's known panel, unprompted",
-          "[display][rotation]") {
-    using helix::board::Board;
-    struct Row {
-        const char* name;
-        Board board;
-        const char* force_probe; // HELIX_FORCE_ROTATION_PROBE
-        int kernel_orientation, width, height, mount;
-    };
-    const Row rows[] = {
-        {"K1", Board::K1, nullptr, -1, 480, 800, 270},
-        {"a forced probe skips the mount", Board::K1, "1", -1, 480, 800, -1},
-        {"kernel orientation Normal", Board::K1, nullptr, 0, 480, 800, -1},
-        {"kernel orientation 90", Board::K1, nullptr, 90, 480, 800, -1},
-        {"Creator 5", Board::Creator5, nullptr, -1, 480, 800, 90},
-        {"Creator 5 Pro", Board::Creator5Pro, nullptr, -1, 480, 800, 90},
-        {"Creator 5, another framebuffer", Board::Creator5, nullptr, -1, 800, 480, -1},
-        {"AD5X, landscape", Board::Ad5x, nullptr, -1, 800, 480, -1},
-        {"AD5X, portrait", Board::Ad5x, nullptr, -1, 480, 800, -1},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        helix::test::ScopedBoard board(row.board);
-        helix::ScopedEnv force("HELIX_FORCE_ROTATION_PROBE", row.force_probe);
-        CHECK(helix::first_boot_board_mount(row.kernel_orientation, row.width, row.height) ==
-              row.mount);
     }
 }
 

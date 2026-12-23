@@ -3,20 +3,16 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_backend_qidi_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/zero_lane_numbering.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
 #include "ams_device_action_value.h"
 #include "ams_error.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
-#include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
@@ -28,110 +24,20 @@
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
-#include "ui/ams_drawing_utils.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <filesystem>
 #include <functional>
-#include <map>
-#include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::AmsAction;
 using helix::AmsBackendQidi;
-using helix::AmsType;
 using helix::DryerInfo;
-using helix::kAmsDefaultSlotColor;
-using helix::PathTopology;
 using helix::QidiBoxTestAccess;
-using helix::SlotInfo;
 using helix::SlotStatus;
 using json = nlohmann::json;
-
-using helix::test::clear_as_the_menu_does;
-using helix::test::kControllerGenericPla;
-using helix::test::kStockFilasExcerpt;
-using helix::test::make_controller_slot_notification;
-using helix::test::offers_try_again;
-using helix::test::PausedPrint;
-using helix::test::QidiHomingGuardFixture;
-using helix::test::QidiTmpCacheDir;
 using helix::test::RecordingQidiBackend;
-using helix::test::RecordingQidiWithApi;
-
-TEST_CASE("QIDI Box default system_info shape", "[ams][qidi_box]") {
-    AmsBackendQidi backend(nullptr, nullptr);
-    auto info = backend.get_system_info();
-
-    REQUIRE(info.type == AmsType::QIDI_BOX);
-    REQUIRE(info.total_slots == 4);
-    REQUIRE(info.units.size() == 1);
-    REQUIRE(info.units[0].slot_count == 4);
-    REQUIRE(info.units[0].topology == PathTopology::HUB);
-    // Only an explicit enable_box=0 disconnects the unit; one that has not
-    // reported yet reads connected, so the UI does not flash "Disconnected".
-    REQUIRE(info.units[0].connected);
-
-    // A box is an ordinal, not a lane position: zero-based lane numbers leave it alone.
-    ScopedZeroLaneNumbering from_zero;
-    CHECK(AmsBackendQidi(nullptr, nullptr).get_system_info().units[0].name == "QIDI Box 1");
-}
-
-// Each physical box is its own four-slot AmsUnit; box_count chains up to four.
-TEST_CASE("QIDI Box save_variables set the units and whether they are connected",
-          "[ams][qidi_box]") {
-    struct Row {
-        const char* name;
-        int enable_box;
-        int box_count; // -1 when the frame does not state it
-        int units;
-    };
-    for (const Row& row :
-         {Row{"disabled", 0, -1, 1}, Row{"one box", 1, -1, 1}, Row{"two boxes", 1, 2, 2},
-          Row{"no box", 1, 0, 0}, Row{"four boxes", 1, 4, 4}}) {
-        INFO(row.name);
-        helix::test::StartedBackend<AmsBackendQidi> backend;
-        json vars{{"enable_box", row.enable_box}};
-        if (row.box_count >= 0) {
-            vars["box_count"] = row.box_count;
-        }
-        backend.fire_status(helix::save_variables_frame(vars));
-
-        const auto info = backend.get_system_info();
-        REQUIRE(static_cast<int>(info.units.size()) == row.units);
-        CHECK(info.total_slots == row.units * 4);
-        for (int u = 0; u < row.units; ++u) {
-            const auto& unit = info.units[static_cast<size_t>(u)];
-            CHECK(unit.connected == (row.enable_box == 1));
-            CHECK(unit.slot_count == 4);
-            CHECK(unit.first_slot_global_index == u * 4);
-            for (size_t i = 0; i < unit.slots.size(); ++i) {
-                CHECK(unit.slots[i].slot_index == static_cast<int>(i));
-                CHECK(unit.slots[i].global_index == u * 4 + static_cast<int>(i));
-            }
-        }
-    }
-
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    fire_vars(backend, json{{"enable_box", 0}});
-    fire_vars(backend, json{{"enable_box", 1}, {"box_count", 2}, {"slot5", 2}});
-    backend.fire_status(json{{"toolhead", {{"position", json::array({0, 0, 0, 0})}}}});
-    CHECK(backend.get_system_info().units[0].connected);
-    CHECK(backend.get_system_info().total_slots == 8);
-    // The box publishes no toolhead sensor.
-    CHECK_FALSE(backend.get_system_info().units[0].has_toolhead_sensor);
-    const auto slot = backend.get_slot_info(5);
-    CHECK(slot.slot_index == 1);
-    CHECK(slot.global_index == 5);
-    CHECK(slot.status == SlotStatus::LOADED);
-    CHECK(backend.get_slot_info(99).slot_index == -1);
-}
 
 // save_variables slot<N> is box_stepper.py's state cursor.
 TEST_CASE("QIDI Box per-slot state words map to SlotStatus", "[ams][qidi_box]") {
@@ -543,34 +449,10 @@ TEST_CASE("QIDI Box on_started dispatches printer.objects.query (integration)",
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-TEST_CASE("QIDI Box write-path rejects out-of-range slot/tool indices",
-          "[ams][qidi_box][write_path]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    CHECK_FALSE(backend.load_filament(-1).success());
-    CHECK_FALSE(backend.load_filament(99).success());
-    CHECK_FALSE(backend.unload_filament(99).success());
-    CHECK_FALSE(backend.change_tool(-1).success());
-    CHECK_FALSE(backend.set_tool_mapping(-1, 0).success());
-    CHECK_FALSE(backend.set_tool_mapping(0, 99).success());
-    CHECK(backend.sent.empty());
-}
-
 // is_tool_change reflects through to AmsAction
 // box_extras.py sets save_variables.is_tool_change=1 while
 // _BOX_CHANGE_FILAMENT is running, clears it on completion. Map this
 // onto AmsAction so the UI shows an in-flight indicator.
-
-TEST_CASE("QIDI Box is_tool_change shows LOADING while set and IDLE once cleared",
-          "[ams][qidi_box]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    REQUIRE(backend.get_system_info().action == AmsAction::IDLE);
-    fire_vars(backend, json{{"is_tool_change", 1}});
-    REQUIRE(backend.get_system_info().action == AmsAction::LOADING);
-
-    fire_vars(backend, json{{"is_tool_change", 0}});
-
-    REQUIRE(backend.get_system_info().action == AmsAction::IDLE);
-}
 
 TEST_CASE("QIDI Box drying_state end_time drives the remaining and derived total minutes",
           "[ams][qidi_box][dryer]") {

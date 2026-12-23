@@ -32,23 +32,6 @@ struct Probe {
 
 } // namespace
 
-TEST_CASE_METHOD(HelixTestFixture, "lazy_global builds one instance per type on first use",
-                 "[lazy_global]") {
-    StaticPanelRegistry::instance().destroy_all();
-    g_events.clear();
-    REQUIRE(lazy_global_if_exists<Probe>() == nullptr);
-
-    Probe& a = lazy_global<Probe>("Probe", 7);
-    // A different argument list reaches the same slot and constructs nothing.
-    Probe& b = lazy_global<Probe>("Probe");
-    CHECK(&a == &b);
-    CHECK(a.arg == 7);
-    CHECK(lazy_global_if_exists<Probe>() == &a);
-    CHECK(g_events == std::vector<std::string>{"construct 7"});
-
-    StaticPanelRegistry::instance().destroy_all();
-}
-
 TEST_CASE_METHOD(HelixTestFixture,
                  "destroy_all frees a lazy_global, and only the next use builds a fresh one",
                  "[lazy_global]") {

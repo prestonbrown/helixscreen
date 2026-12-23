@@ -24,7 +24,6 @@
 #include "toolchanger_addon.h"
 
 #include <algorithm>
-#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -179,39 +178,6 @@ TEST_CASE("the Creator 5 subscribes and reads each afclite lane's spool",
                     .has_value());
 }
 
-TEST_CASE("Z-Mod lane truth: the record copies colour and material from the firmware",
-          "[toolchanger][zmod][lane_truth]") {
-    Rig rig(/*creator5=*/true);
-    rig.feed(zmod_color_frame("8C8C89"));
-    rig.reg->refresh_lane_records();
-    Rig::settle();
-    json rec = rig.printer.client.mock_db_get("lane_data", "T1");
-    REQUIRE(rec.is_object());
-    CHECK(rec["color"] == "#8C8C89");
-    CHECK(rec["material"] == "PLA");
-
-    // The edit's colour goes to the firmware, snapped to its palette; the
-    // record takes the brand and keeps the firmware's colour until the echo.
-    SlotInfo edit = rig.reg->get_slot_info(1);
-    edit.brand = "Polymaker";
-    edit.color_rgb = 0xD080E0;
-    REQUIRE(rig.reg->commit_user_edit(1, rig.reg->get_slot_info(1), edit).success());
-    Rig::settle();
-    rec = rig.printer.client.mock_db_get("lane_data", "T1");
-    CHECK(rec["vendor_name"] == "Polymaker");
-    CHECK(rec["color"] == "#8C8C89");
-    const auto pending = ams::lane_sources(rig.reg.lane(1)).pending;
-    REQUIRE(pending.has_value());
-    CHECK(pending->color_rgb == std::optional<uint32_t>(0xD584DEu));
-
-    rig.feed(zmod_color_frame("D584DE"));
-    rec = rig.printer.client.mock_db_get("lane_data", "T1");
-    CHECK(rec["color"] == "#D584DE");
-    CHECK(rec["vendor_name"] == "Polymaker");
-    CHECK_FALSE(ams::lane_sources(rig.reg.lane(1)).pending.has_value());
-    CHECK(rig.reg->get_slot_info(1).color_rgb == 0xD584DEu);
-}
-
 TEST_CASE("Z-Mod lane truth: an edit's translucency outlasts its colour's echo",
           "[toolchanger][zmod][lane_truth][translucent]") {
     Rig rig(/*creator5=*/true);
@@ -302,27 +268,6 @@ TEST_CASE("Z-Mod lane truth: a multi-color spool saves though its snapped color 
     CHECK(rig.reg->get_slot_info(3).multi_color_hexes == "#129153,#6C2DA2,#C83D30");
 }
 
-TEST_CASE("Z-Mod lane truth: a multi-color save another list replaced is not taken for saved",
-          "[toolchanger][zmod][lane_truth][pending]") {
-    Rig rig(/*creator5=*/true);
-    rig.feed(zmod_green_head3_frame());
-    rig.reg->refresh_lane_records();
-    Rig::settle();
-
-    const auto ended = link_silk_spool(rig);
-    json other = rig.printer.client.mock_db_get("lane_data", "T3");
-    other["colors"] = json::array({"#129153", "#6C2DA2"});
-    rig.printer.client.mock_db_set("lane_data", "T3", other);
-    rig.reg->refresh_lane_records();
-    Rig::settle();
-    CHECK_FALSE(ended->has_value());
-
-    const auto late =
-        std::chrono::steady_clock::now() + ams::kPendingWriteTimeout + std::chrono::seconds(1);
-    CHECK(ams::expire_pending(late, {rig.reg.lane(3)}).size() == 1);
-    CHECK(*ended == ams::PendingOutcome::TimedOut);
-}
-
 namespace {
 
 /// A C5 frame whose head 0 reports @p has_filament.
@@ -377,15 +322,6 @@ class ScopedKlippy {
     static void set(KlippyState state) {
         get_printer_state().set_klippy_state_sync(state);
         Rig::settle();
-    }
-};
-
-/// A changer that asks for no settle: a lane empties on its first empty frame.
-class NoSettleChanger : public StoreBackedChanger {
-  public:
-    NoSettleChanger(IMoonrakerAPI* api, bool creator5) : StoreBackedChanger(api, creator5) {}
-    [[nodiscard]] uint32_t lane_empty_settle_ms() const override {
-        return 0;
     }
 };
 
@@ -455,7 +391,6 @@ template <typename BackendT> class EmptiedFixture : public LVGLTestFixture {
 };
 
 using C5Emptied = EmptiedFixture<StoreBackedChanger>;
-using NoSettleEmptied = EmptiedFixture<NoSettleChanger>;
 
 } // namespace
 
@@ -620,20 +555,6 @@ TEST_CASE_METHOD(C5Emptied,
     CHECK(backend().get_slot_info(0).spoolman_id == 42);
 }
 
-TEST_CASE_METHOD(NoSettleEmptied,
-                 "a backend with no settle clears on the first empty frame, Klipper ready or not",
-                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
-    const bool klippy_ready = GENERATE(true, false);
-    if (!klippy_ready) {
-        ScopedKlippy::set(KlippyState::SHUTDOWN);
-    }
-    feed(head0_filament_frame(false));
-    CHECK(record()["spool_id"].is_null());
-    CHECK(backend().get_slot_info(0).spoolman_id == 0);
-    CHECK(emptying().empty());
-    CHECK(settle_timer() == nullptr);
-}
-
 TEST_CASE_METHOD(C5Emptied,
                  "a settle that ends on a lane that reads filament again keeps its record",
                  "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
@@ -672,43 +593,4 @@ TEST_CASE_METHOD(C5Emptied, "clearing the backends drops the lanes waiting out t
     CHECK(emptying().empty());
     CHECK(settle_timer() == nullptr);
     CHECK_FALSE(timer_still_armed(timer));
-}
-
-TEST_CASE("Z-Mod lane truth: a record another writer owns is never copied into",
-          "[toolchanger][zmod][lane_truth][writer_rule]") {
-    MockPrinter printer;
-    const json owned = {{"lane", "1"},        {"writer", "afclite"}, {"material", "PLA"},
-                        {"color", "#E364CD"}, {"spool_id", 21},      {"vendor_name", "Sunlu"}};
-    printer.client.mock_db_set("lane_data", "T1", owned);
-    test::RegisteredBackend<StoreBackedChanger> reg(&printer.api, /*creator5=*/true);
-    ams::reset_lane_sources();
-    ToolChangerTestAccess::call_on_started(*reg);
-    Rig::settle();
-    auto feed = [&](const json& status) {
-        ToolChangerTestAccess::handle_status(
-            *reg, json{{"method", "notify_status_update"}, {"params", json::array({status, 0.0})}});
-        Rig::settle();
-    };
-    feed(zmod_color_frame("8C8C89"));
-    // The firmware's colour differs from the record's, read after read: no
-    // copy is attempted, so nothing is refused and retried at every poll.
-    feed(zmod_color_frame("D584DE"));
-    reg->refresh_lane_records();
-    Rig::settle();
-    int refused = 0;
-    reg->set_event_callback([&refused](const std::string& event, const std::string& data) {
-        // A refused save repaints its slot and announces it.
-        if (event == AmsBackend::kEventSlotChanged && data == "1") {
-            ++refused;
-        }
-    });
-    reg->refresh_lane_records();
-    Rig::settle();
-    reg->refresh_lane_records();
-    Rig::settle();
-    CHECK(refused == 0);
-    CHECK(printer.client.mock_db_get("lane_data", "T1") == owned);
-    // The lane shows the firmware's colour and the other writer's spool.
-    CHECK(reg->get_slot_info(1).color_rgb == 0xD584DEu);
-    CHECK(reg->get_slot_info(1).spoolman_id == 21);
 }

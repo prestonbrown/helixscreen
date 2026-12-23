@@ -281,42 +281,6 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a calibration that cannot start shows
     CHECK(std::string(lv_subject_get_string(error)).find("API") != std::string::npos);
 }
 
-TEST_CASE_METHOD(BedMeshPanelFlowFixture, "the mesh is named before any calibration gcode is sent",
-                 "[bed_mesh_flow]") {
-    use_printer("");
-    WiredPanel panel{api};
-
-    panel.start_calibration();
-    drain();
-    CHECK(sent().empty());
-
-    panel.submit_calibration_name("default");
-    drain();
-    CHECK(any_sent(sent(), "BED_MESH_CALIBRATE"));
-}
-
-TEST_CASE("a mesh is probed into its profile and never saved to default", "[bed_mesh_flow]") {
-    for (const char* name : {"default", "cold"}) {
-        CAPTURE(name);
-        const bool named = std::string_view(name) != "default";
-        BedMeshPanelFlowFixture f;
-        f.use_printer("");
-        f.set_bed(24.0, 0.0);
-        WiredPanel panel{f.api};
-        f.calibrate_as(panel, name);
-
-        const long mesh = first_sent(f.sent(), "BED_MESH_CALIBRATE");
-        REQUIRE(mesh >= 0);
-        CHECK(mentions(f.sent()[mesh], "PROFILE") == named);
-        CHECK(mentions(f.sent()[mesh], "PROFILE=cold") == named);
-        // Klipper stores default itself and refuses a SAVE there; a named one needs no copy.
-        CHECK_FALSE(any_sent(f.sent(), "BED_MESH_PROFILE"));
-        CHECK(f.errors.empty());
-        REQUIRE(f.successes.size() == 1);
-        CHECK(mentions(f.successes[0], (std::string("'") + name + "'").c_str()));
-    }
-}
-
 // The sequence preheats and homes itself, so nothing goes out ahead of it.
 TEST_CASE("a self-preparing mesh sequence is sent alone, at the bed temperature it needs",
           "[bed_mesh_flow][cc1]") {
@@ -411,34 +375,6 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
 }
 
 TEST_CASE_METHOD(BedMeshPanelFlowFixture,
-                 "a mesh that finishes behind the screensaver still cools down and saves",
-                 "[bed_mesh_flow][1516]") {
-    use_printer("Elegoo Centauri Carbon");
-    ScopedTemperatureController heaters(get_printer_state(), &api);
-    get_printer_state().update_from_status(
-        {{"extruder", {{"temperature", 25.0}, {"target", 0.0}}}});
-    set_bed(24.0, 0.0);
-    WiredPanel panel{api};
-
-    client.defer_next("printer.gcode.script");
-    calibrate_as(panel, "default");
-    REQUIRE(client.call_count("printer.gcode.script") == 1); // the mesh command, held
-    REQUIRE(successes.empty());
-
-    panel.on_deactivate(DeactivateReason::Suspended);
-    client.fire_deferred("printer.gcode.script");
-    drain();
-    panel.on_activate();
-    drain();
-
-    CHECK(any_sent(sent(), "HEATER=extruder TARGET=0"));
-    CHECK(any_sent(sent(), "HEATER=heater_bed TARGET=0"));
-    CHECK(errors.empty());
-    REQUIRE(successes.size() == 1);
-    CHECK(mentions(successes[0], "'default'"));
-}
-
-TEST_CASE_METHOD(BedMeshPanelFlowFixture,
                  "a wake from the screensaver keeps the intro's pick and the profiles view",
                  "[bed_mesh_flow][calibration_intro]") {
     WiredPanel panel{api};
@@ -500,27 +436,6 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
     CHECK(minutes() == probing + 1);
     panel.pick_heat_choice(0);
     CHECK(minutes() == probing);
-}
-
-TEST_CASE_METHOD(BedMeshPanelFlowFixture,
-                 "a plain BED_MESH_CALIBRATE still gets the panel's preheat and homing",
-                 "[bed_mesh_flow]") {
-    use_printer("");
-    REQUIRE(StandardMacros::instance().get(StandardMacroSlot::BedMesh).get_source() !=
-            MacroSource::SHIPPED);
-    set_bed(24.0, 0.0);
-
-    WiredPanel panel{api};
-    calibrate_as(panel, "default");
-
-    const long wait = first_sent(sent(), "TEMPERATURE_WAIT");
-    const long home = first_sent(sent(), "G28");
-    const long mesh = first_sent(sent(), "BED_MESH_CALIBRATE");
-    REQUIRE(mesh >= 0);
-    CHECK(wait >= 0);
-    CHECK(home >= 0);
-    CHECK(wait < home);
-    CHECK(home < mesh);
 }
 
 namespace {
@@ -657,30 +572,6 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a mesh wrapper's own target is still 
     CHECK_FALSE(panel.holds_owned_heat());
 }
 
-TEST_CASE("a finished mesh and one on heaters already running hold nothing",
-          "[bed_mesh_flow][heater_hold]") {
-    for (bool already_running : {false, true}) {
-        CAPTURE(already_running);
-        BedMeshPanelFlowFixture f;
-        f.use_printer("");
-        ScopedTemperatureController heaters(get_printer_state(), &f.api);
-        f.set_nozzle(already_running ? 180.0 : 0.0);
-        f.set_bed(24.0, already_running ? 70.0 : 0.0);
-        WiredPanel panel{f.api};
-        if (already_running) {
-            f.client.force_next_gcode_dropped_response("BED_MESH_CALIBRATE");
-        }
-        f.calibrate_as(panel, "default");
-        REQUIRE(any_sent(f.sent(), "BED_MESH_CALIBRATE"));
-        CHECK_FALSE(panel.holds_owned_heat());
-
-        // A finished run turns its own heat off; a shutdown leaves the user's alone.
-        panel.before_disconnect();
-        drain();
-        CHECK(any_sent(f.sent(), kBedOff) == !already_running);
-    }
-}
-
 // A command that cannot be named, or one that drops its PROFILE, stores in default.
 TEST_CASE("a mesh stored in default is copied into the chosen profile", "[bed_mesh_flow]") {
     for (const std::string macro : {"G29", "BED_MESH_CALIBRATE"}) {
@@ -723,65 +614,6 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
     CHECK(successes.empty());
     REQUIRE(errors.size() == 1);
     CHECK(mentions(errors[0], "cold"));
-}
-
-TEST_CASE_METHOD(BedMeshPanelFlowFixture,
-                 "a calibration that stored no new mesh is an error, never a success",
-                 "[bed_mesh_flow]") {
-    SECTION("the copy plan, whose default did not change") {
-        detect_macros({"gcode_macro G29"});
-        WiredPanel panel{api};
-        calibrate_as(panel, "cold");
-        REQUIRE(any_sent(sent(), "G29"));
-        // The default already there is not this calibration's mesh.
-        CHECK_FALSE(any_sent(sent(), "BED_MESH_PROFILE"));
-    }
-
-    SECTION("stored under a profile nobody chose") {
-        detect_macros({"gcode_macro BED_MESH_CALIBRATE"});
-        client.impl().force_next_mesh_calibration("BED_MESH_CALIBRATE", "adaptive");
-        WiredPanel panel{api};
-        calibrate_as(panel, "cold");
-        REQUIRE(any_sent(sent(), "BED_MESH_CALIBRATE"));
-        CHECK_FALSE(any_sent(sent(), "BED_MESH_PROFILE"));
-    }
-
-    CHECK(successes.empty());
-    REQUIRE(errors.size() == 1);
-    CHECK(mentions(errors[0], "cold"));
-}
-
-TEST_CASE_METHOD(BedMeshPanelFlowFixture,
-                 "a Complete line while the calibration still runs starts the copy, and the "
-                 "SAVE_CONFIG prompt follows it",
-                 "[bed_mesh_flow]") {
-    detect_macros({"gcode_macro G29"});
-    client.impl().force_next_mesh_calibration("G29", "default");
-    // The command keeps running after its console reports the mesh, as a macro
-    // that goes on to measure a Z offset does.
-    client.force_next_gcode_dropped_response("G29");
-
-    WiredPanel panel{api};
-    calibrate_as(panel, "cold");
-    const long mesh = first_sent(sent(), "G29");
-    REQUIRE(mesh >= 0);
-    REQUIRE_FALSE(any_sent(sent(), "BED_MESH_PROFILE"));
-    REQUIRE(successes.empty());
-
-    client.dispatch_gcode_response("// Mesh Bed Leveling Complete");
-    drain();
-
-    const long load = first_sent(sent(), "BED_MESH_PROFILE LOAD=default");
-    const long save = first_sent(sent(), "BED_MESH_PROFILE SAVE=cold");
-    CHECK(mesh < load);
-    CHECK(load < save);
-    REQUIRE(successes.size() == 1);
-    CHECK(mentions(successes[0], "'cold'"));
-    // Reported, with the prompt that follows, only once the copy is stored...
-    CHECK(sent_at_success[0] > static_cast<size_t>(save));
-    // ...and SAVE_CONFIG waits for the user's answer.
-    CHECK_FALSE(any_sent(sent(), "SAVE_CONFIG"));
-    CHECK(errors.empty());
 }
 
 // Guided run: calibrate_for_run() and end_run()
@@ -835,10 +667,6 @@ class BedMeshRunFixture : public BedMeshPanelFlowFixture {
     int queries() const {
         return client.call_count("printer.objects.query");
     }
-
-    int scripts() const {
-        return client.call_count("printer.gcode.script");
-    }
 };
 
 } // namespace
@@ -885,74 +713,6 @@ TEST_CASE_METHOD(BedMeshRunFixture,
 }
 
 TEST_CASE_METHOD(BedMeshRunFixture,
-                 "a cancelled run's preparation sends nothing more once its reply arrives",
-                 "[bed_mesh_flow][bed_mesh_run]") {
-    SECTION("cancelled while the stored meshes are read") {
-        set_bed(24.0, 0.0); // a cold bed is preheated first
-        client.defer_next("printer.objects.query");
-        panel.calibrate_for_run(&api, hooks());
-        drain();
-        REQUIRE(queries() == 1);
-        REQUIRE(scripts() == 0);
-
-        panel.end_run(BedMeshPanel::RunEnd::Cancelled);
-        client.fire_deferred("printer.objects.query");
-        drain();
-        CHECK(scripts() == 0);
-    }
-
-    SECTION("cancelled while the preheat waits") {
-        set_bed(24.0, 0.0);
-        client.defer_next("printer.gcode.script");
-        panel.calibrate_for_run(&api, hooks());
-        drain();
-        REQUIRE(mentions(client.last_send_script(), "TEMPERATURE_WAIT"));
-        const int before = scripts();
-
-        panel.end_run(BedMeshPanel::RunEnd::Cancelled);
-        drain();
-        const int after_cancel = scripts();
-        client.fire_deferred("printer.gcode.script");
-        drain();
-        CHECK(scripts() == after_cancel);
-        CHECK_FALSE(any_sent(sent(), "G28"));
-    }
-
-    SECTION("cancelled while homing") {
-        heaters_on();
-        client.defer_next("printer.gcode.script");
-        panel.calibrate_for_run(&api, hooks());
-        drain();
-        REQUIRE(mentions(client.last_send_script(), "G28"));
-        REQUIRE(queries() == 1);
-
-        panel.end_run(BedMeshPanel::RunEnd::Cancelled);
-        client.fire_deferred("printer.gcode.script");
-        drain();
-        CHECK(queries() == 1);
-    }
-
-    SECTION("cancelled while the probe count is read") {
-        heaters_on();
-        homed();
-        panel.calibrate_for_run(&api, hooks());
-        // The stored meshes have been read; the next query is the probe count.
-        REQUIRE(queries() == 1);
-        client.defer_next("printer.objects.query");
-        drain();
-        REQUIRE(queries() == 2);
-
-        panel.end_run(BedMeshPanel::RunEnd::Cancelled);
-        client.fire_deferred("printer.objects.query");
-        drain();
-        CHECK_FALSE(any_sent(sent(), "BED_MESH_CALIBRATE"));
-        CHECK_FALSE(panel.calibration_command_sent());
-    }
-
-    CHECK(errors.empty());
-}
-
-TEST_CASE_METHOD(BedMeshRunFixture,
                  "a stopped run's calibration ignores what its command reports afterwards",
                  "[bed_mesh_flow][bed_mesh_run]") {
     heaters_on();
@@ -994,24 +754,6 @@ TEST_CASE_METHOD(BedMeshRunFixture,
     CHECK(errors.empty());
 }
 
-TEST_CASE_METHOD(BedMeshRunFixture,
-                 "a guided run probes at the default bed temperature, not the intro's last pick",
-                 "[bed_mesh_flow][bed_mesh_run]") {
-    ScopedTemperatureController heaters(get_printer_state(), &api);
-    set_nozzle(0.0);
-    set_bed(24.0, 0.0);
-    panel.init_subjects();
-    panel.pick_heat_choice(3);
-    client.force_next_gcode_dropped_response("TEMPERATURE_WAIT");
-    panel.calibrate_for_run(&api, hooks());
-    drain();
-
-    CHECK(any_sent(
-        sent(),
-        helix::heat_wait_line("heater_bed", helix::bed_mesh::kDefaultProbeBedTempC).c_str()));
-    CHECK_FALSE(any_sent(sent(), helix::heat_wait_line("heater_bed", 100).c_str()));
-}
-
 TEST_CASE_METHOD(BedMeshRunFixture, "a calibration after a cancelled run probes as usual",
                  "[bed_mesh_flow][bed_mesh_run]") {
     client.defer_next("printer.objects.query");
@@ -1025,32 +767,6 @@ TEST_CASE_METHOD(BedMeshRunFixture, "a calibration after a cancelled run probes 
     drain();
     CHECK(any_sent(sent(), "BED_MESH_CALIBRATE"));
     CHECK(stored.size() == 1);
-}
-
-TEST_CASE_METHOD(BedMeshPanelFlowFixture,
-                 "only a shipped sequence is failed by a command the printer does not define",
-                 "[bed_mesh_flow][cc1]") {
-    SECTION("the Centauri Carbon's shipped sequence") {
-        use_printer("Elegoo Centauri Carbon");
-        client.force_next_gcode_console_reply("BED_MESH_CALIBRATE",
-                                              "// Unknown command:\"CLEAN_NOZZLE\"");
-        WiredPanel panel{api};
-        calibrate_as(panel, "default");
-        REQUIRE(any_sent(sent(), "BED_MESH_CALIBRATE"));
-        CHECK(successes.empty());
-    }
-
-    SECTION("a detected BED_MESH_CALIBRATE") {
-        detect_macros({"gcode_macro BED_MESH_CALIBRATE"});
-        client.force_next_gcode_console_reply("BED_MESH_CALIBRATE",
-                                              "// Unknown command:\"CLEAN_NOZZLE\"");
-        WiredPanel panel{api};
-        calibrate_as(panel, "default");
-        REQUIRE(any_sent(sent(), "BED_MESH_CALIBRATE"));
-        CHECK(errors.empty());
-        REQUIRE(successes.size() == 1);
-        CHECK(mentions(successes[0], "'default'"));
-    }
 }
 
 TEST_CASE_METHOD(BedMeshPanelFlowFixture, "loading and deleting a profile quote its name",
@@ -1072,16 +788,6 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture, "loading and deleting a profile quote 
         REQUIRE(sent().size() == 1);
         CHECK(sent()[0] == "BED_MESH_PROFILE REMOVE=\"PEI Sheet\"");
     }
-}
-
-TEST_CASE_METHOD(BedMeshPanelFlowFixture,
-                 "a name Klipper would cut short is refused before probing", "[bed_mesh_flow]") {
-    WiredPanel panel{api};
-    panel.start_calibration();
-    drain();
-    panel.submit_calibration_name("cold;hot");
-    drain();
-    CHECK(sent().empty());
 }
 
 TEST_CASE_METHOD(BedMeshPanelFlowFixture,

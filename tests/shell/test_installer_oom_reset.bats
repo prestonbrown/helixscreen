@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# An in-app update forks the installer from helix-screen, which raises its own
-# oom_score_adj so the kernel kills it before Klipper. The installer drops a
-# positive inherited score to 0 before starting services, so dropbear and the
-# Creality backend are not early OOM victims (#2121).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

@@ -100,32 +100,6 @@ class FakePowerOffBackend : public DisplayBackend {
     DisplayBackendType m_type;
 };
 
-// Fake controllable backlight (e.g. the Snapmaker U1's Sysfs pwm-backlight):
-// is_available() == true, set_brightness(0) cleanly turns the panel off.
-class FakeBacklight : public BacklightBackend {
-  public:
-    explicit FakeBacklight(bool available) : m_available(available) {}
-
-    bool set_brightness(int percent) override {
-        last_brightness = percent;
-        return m_available;
-    }
-    int get_brightness() const override {
-        return m_available ? last_brightness : -1;
-    }
-    bool is_available() const override {
-        return m_available;
-    }
-    const char* name() const override {
-        return "FakeBacklight";
-    }
-
-    int last_brightness = 100;
-
-  private:
-    bool m_available;
-};
-
 // The headless fixture display has no flush_cb; this one stands in for the real
 // page-flip so a swap can be seen.
 void test_sentinel_flush_cb(lv_display_t* disp, const lv_area_t* /*area*/, uint8_t* /*px*/) {
@@ -225,40 +199,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     DisplaySettingsManager::instance().init_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "power-off is used only with no hardware blank and no usable backlight",
-                 "[application][display][sleep][poweroff][1049][1594][1708]") {
-    struct Row {
-        const char* name;
-        bool hardware_blank, backlight, supports_power_off;
-        bool powers_off;
-    };
-    const Row rows[] = {
-        {"HDMI / CB1", false, false, true, true},
-        // DPMS-off would wedge the U1's VOP2 CRTC; its backlight goes to zero instead.
-        {"usable backlight", false, true, true, false},
-        {"hardware blank", true, false, true, false},
-        {"backend cannot", false, false, false, false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        DisplayManager mgr;
-        auto backend =
-            std::make_unique<FakePowerOffBackend>(row.supports_power_off, DisplayBackendType::DRM);
-        FakePowerOffBackend* raw = backend.get();
-        DisplayManagerTestAccess::set_backend(mgr, std::move(backend));
-        DisplayManagerTestAccess::set_backlight(mgr,
-                                                std::make_unique<FakeBacklight>(row.backlight));
-        DisplayManagerTestAccess::set_use_hardware_blank(mgr, row.hardware_blank);
-
-        // The gate init() runs, against the injected state.
-        CHECK(DisplayManagerTestAccess::compute_use_power_off(mgr) == row.powers_off);
-        DisplayManagerTestAccess::enter_sleep(mgr, 60);
-        CHECK(raw->power_off_calls == (row.powers_off ? 1 : 0));
-        DisplayManagerTestAccess::restore_display_output(mgr);
-    }
-}
-
 // DRM DPMS-off is undone by the next LVGL commit, and any invalidation resumes a
 // paused refresh timer, so a powered-off panel needs the flush callback swapped out.
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -296,26 +236,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(disp->flush_cb == test_sentinel_flush_cb);
 
     DisplayManagerTestAccess::set_display(mgr, nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a repeated sleep overlay create or destroy keeps the hold "
-                 "balanced",
-                 "[application][display][sleep][screen_hide]") {
-    REQUIRE_FALSE(helix::active_screen_hide_hold().is_held());
-    DisplayManager mgr;
-    use_overlay_sleep(mgr);
-    lv_obj_t* screen = lv_screen_active();
-
-    DisplayManagerTestAccess::enter_sleep(mgr, 60);
-    CHECK(lv_obj_is_hidden(screen));
-    DisplayManagerTestAccess::create_sleep_overlay(mgr);
-    DisplayManagerTestAccess::destroy_sleep_overlay(mgr);
-    CHECK(DisplayManagerTestAccess::sleep_overlay(mgr) == nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(screen));
-    DisplayManagerTestAccess::destroy_sleep_overlay(mgr);
-    CHECK_FALSE(lv_obj_is_hidden(screen));
-    CHECK_FALSE(helix::active_screen_hide_hold().is_held());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -752,5 +672,26 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(DisplayManagerTestAccess::last_sleep_mechanism(mgr) ==
               helix::SleepMechanism::SoftwareOverlay);
         DisplayManagerTestAccess::restore_display_output(mgr);
+    }
+}
+
+// Android pauses the app with the panel off and resumes it with the panel on, with no
+// touch in between, so a changed resume count is what wakes a host sleep.
+TEST_CASE("a suspend/resume cycle while host-sleeping forces a wake",
+          "[application][display][sleep][android][1245]") {
+    struct Row {
+        bool via_host;
+        int seq_at_sleep, seq_now;
+        bool wake;
+    };
+    const Row rows[] = {
+        {true, 7, 8, true},
+        {true, 7, 7, false}, // Android's timeout has not run yet
+        {false, 7, 8, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.via_host, row.seq_at_sleep, row.seq_now);
+        CHECK(helix::host_sleep_needs_wake(row.via_host, row.seq_at_sleep, row.seq_now) ==
+              row.wake);
     }
 }

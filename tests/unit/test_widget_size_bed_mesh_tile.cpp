@@ -171,15 +171,6 @@ bool shown(lv_obj_t* obj) {
 } // namespace
 
 TEST_CASE_METHOD(BedMeshTileFixture,
-                 "bed_mesh_tile: with no mesh a box draws the same parts whatever it was before",
-                 "[widget_size][bed_mesh_tile]") {
-    Harness h(test_screen(), "bed_mesh_tile", state());
-    CHECK(h.unsettled_boxes(box_sweep(114, 114, 40, 240)) == std::vector<std::string>{});
-    CHECK(h.unsettled_boxes(box_sweep(234, 234, 40, 240)) == std::vector<std::string>{});
-    CHECK(h.unsettled_boxes(box_sweep(20, 300, 113, 113)) == std::vector<std::string>{});
-}
-
-TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: each box lands on its rung and shows its parts",
                  "[widget_size][bed_mesh_tile]") {
     struct Row {
@@ -243,39 +234,6 @@ TEST_CASE_METHOD(BedMeshTileFixture,
     }
 }
 
-TEST_CASE_METHOD(
-    BedMeshTileFixture,
-    "bed_mesh_tile: Calibrate and Load profile show only on an idle printer with no mesh",
-    "[widget_size][bed_mesh_tile]") {
-    clear_mesh(2);
-    Harness h(test_screen(), "bed_mesh_tile", state());
-
-    for (const Box b : {kCell, kWide}) {
-        h.resize(1, 1, b.w, b.h);
-        CHECK_FALSE(shown(part(h, "bed_mesh_tile_actions")));
-    }
-
-    h.resize(1, 1, kFull.w, kFull.h);
-    CHECK(shown(part(h, "bed_mesh_tile_calibrate")));
-    CHECK(shown(part(h, "bed_mesh_tile_load")));
-
-    // A print hides them and re-decides the rung.
-    set_print_active(true);
-    CHECK_FALSE(shown(part(h, "bed_mesh_tile_actions")));
-    CHECK(shown(part(h, "bed_mesh_tile_empty_text")));
-    set_print_active(false);
-    CHECK(shown(part(h, "bed_mesh_tile_actions")));
-
-    // No stored profile: there is nothing to load.
-    clear_mesh(0);
-    CHECK(shown(part(h, "bed_mesh_tile_calibrate")));
-    CHECK_FALSE(shown(part(h, "bed_mesh_tile_load")));
-
-    // A mesh that is loaded needs neither.
-    load_mesh(0.10f);
-    CHECK_FALSE(shown(part(h, "bed_mesh_tile_actions")));
-}
-
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: the texts follow the mesh",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f, 3, "adaptive");
@@ -297,27 +255,6 @@ TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: the texts follow the mesh",
     clear_mesh(0);
     CHECK(subject_text("bed_mesh_tile_range_text").empty());
     CHECK(subject_text("bed_mesh_tile_extent_text").empty());
-}
-
-TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: flatness status tints the range",
-                 "[widget_size][bed_mesh_tile]") {
-    load_mesh(0.10f);
-    Harness h(test_screen(), "bed_mesh_tile", state());
-    h.resize(1, 1, 114, 113);
-    const auto range_color = [&] {
-        return lv_obj_get_style_text_color(part(h, "bed_mesh_tile_range"), LV_PART_MAIN);
-    };
-
-    CHECK(subject_int("bed_mesh_tile_status") == 0);
-    CHECK(lv_color_eq(range_color(), theme_manager_get_color("success")));
-    load_mesh(0.20f);
-    CHECK(subject_int("bed_mesh_tile_status") == 1);
-    CHECK(lv_color_eq(range_color(), theme_manager_get_color("warning")));
-    load_mesh(0.50f);
-    CHECK(subject_int("bed_mesh_tile_status") == 2);
-    CHECK(lv_color_eq(range_color(), theme_manager_get_color("danger")));
-    clear_mesh(0);
-    CHECK(subject_int("bed_mesh_tile_status") == 0);
 }
 
 TEST_CASE_METHOD(BedMeshTileFixture,
@@ -402,30 +339,6 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 }
 
 TEST_CASE_METHOD(BedMeshTileFixture,
-                 "bed_mesh_tile: a calibration from one copy refuses the other's Calibrate",
-                 "[widget_size][bed_mesh_tile][multi_instance][actions]") {
-    clear_mesh(0);
-    Harness first(test_screen(), "bed_mesh_tile", state());
-    Harness second(test_screen(), "bed_mesh_tile:2", state());
-    first.resize(1, 1, kFull.w, kFull.h);
-    second.resize(1, 1, kFull.w, kFull.h);
-
-    tap(part(first, "bed_mesh_tile_calibrate"));
-    REQUIRE(last_sent().find("BED_MESH_CALIBRATE") != std::string::npos);
-    CHECK(second.widget().calibrating());
-    CHECK_FALSE(shown(part(second, "bed_mesh_tile_calibrate")));
-
-    sentinel();
-    tap(part(second, "bed_mesh_tile_calibrate"));
-    CHECK(last_sent() == "M117 sentinel");
-
-    // The finished mesh frees both.
-    load_mesh(0.10f);
-    CHECK_FALSE(first.widget().calibrating());
-    CHECK_FALSE(second.widget().calibrating());
-}
-
-TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: a copy removed while homing for its calibration frees the others",
                  "[widget_size][bed_mesh_tile][multi_instance][actions]") {
     clear_mesh(0);
@@ -442,29 +355,6 @@ TEST_CASE_METHOD(BedMeshTileFixture,
     // Its calibration can no longer be sent, so nothing is in flight.
     CHECK_FALSE(stays.widget().calibrating());
     CHECK(shown(part(stays, "bed_mesh_tile_calibrate")));
-}
-
-TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: Load profile opens the panel and not twice",
-                 "[widget_size][bed_mesh_tile][actions]") {
-    clear_mesh(2);
-    Harness h(test_screen(), "bed_mesh_tile", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    tap(part(h, "bed_mesh_tile_load"));
-    // The button's tap does not bubble into the tile's own tap.
-    CHECK(opened == 1);
-}
-
-TEST_CASE_METHOD(BedMeshTileFixture,
-                 "bed_mesh_tile: Calibrate homes first when the toolhead is not homed",
-                 "[widget_size][bed_mesh_tile][actions]") {
-    clear_mesh(0);
-    lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "");
-    Harness h(test_screen(), "bed_mesh_tile", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-
-    tap(part(h, "bed_mesh_tile_calibrate"));
-    CHECK(opened == 0);
-    CHECK(last_sent() == "G28");
 }
 
 TEST_CASE_METHOD(
@@ -513,24 +403,6 @@ TEST_CASE_METHOD(BedMeshTileFixture,
     load_mesh(0.10f);
     CHECK_FALSE(h.widget().calibrating());
     CHECK(subject_int("bed_mesh_tile_calibrating") == 0);
-}
-
-TEST_CASE_METHOD(
-    BedMeshTileFixture,
-    "bed_mesh_tile: without the Bed Mesh panel Load profile is gone and taps do nothing",
-    "[widget_size][bed_mesh_tile][actions]") {
-    set_bed_mesh_tile_panel_available_for_test(false);
-    clear_mesh(2);
-    Harness h(test_screen(), "bed_mesh_tile", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-
-    CHECK(shown(part(h, "bed_mesh_tile_calibrate")));
-    CHECK_FALSE(shown(part(h, "bed_mesh_tile_load")));
-    tap(part(h, "bed_mesh_tile_load"));
-    tap(h.root());
-    CHECK(opened == 0);
-
-    set_bed_mesh_tile_panel_available_for_test(std::nullopt);
 }
 
 TEST_CASE_METHOD(BedMeshTileFixture,

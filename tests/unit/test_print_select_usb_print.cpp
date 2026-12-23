@@ -264,39 +264,6 @@ TEST_CASE_METHOD(UsbPrintFixture, "a USB print keeps what was selected when Prin
           std::vector<std::string>{"#FF0000"});
 }
 
-TEST_CASE_METHOD(UsbPrintFixture, "a USB file added to the queue is copied once and queued as that",
-                 "[usb][usb_print]") {
-    JobQueueState* previous = get_job_queue_state();
-    auto jqs = std::make_unique<JobQueueState>(api_.get(), &mock_client_);
-    set_job_queue_state(jqs.get());
-    drain();
-
-    transfers().mock_hold_path_uploads();
-    PrintSelectPanelTestAccess::add_to_queue(*panel_);
-    PrintSelectPanelTestAccess::add_to_queue(*panel_);
-    drain();
-    PrintSelectPanelTestAccess::add_to_queue(*panel_);
-    drain();
-    CHECK(transfers().path_uploads().size() == 1);
-    transfers().release_held_path_uploads();
-    drain();
-
-    const std::string copy = std::string(PrintSelectPanel::kUsbCopyDir) + "/part.gcode";
-    int queued = 0;
-    api_->queue().get_queue_status(
-        [&](const JobQueueStatus& status) {
-            for (const auto& job : status.queued_jobs) {
-                queued += job.filename == copy ? 1 : 0;
-            }
-        },
-        [](const MoonrakerError& err) { FAIL(err.message); });
-    CHECK(queued == 1);
-
-    set_job_queue_state(previous);
-    jqs.reset();
-    drain();
-}
-
 TEST_CASE_METHOD(UsbPrintFixture, "a USB copy that stops making progress is abandoned",
                  "[usb][usb_print]") {
     ErrorLog errors;

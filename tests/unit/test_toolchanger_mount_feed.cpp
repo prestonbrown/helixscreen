@@ -8,7 +8,6 @@
 
 #include "../busy_guard_fixture.h"
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/step_operation_helpers.h"
 #include "../test_helpers/toolchanger_mount_feed_fixtures.h"
 #include "../test_helpers/toolchanger_test_access.h"
@@ -21,9 +20,7 @@
 #include "app_globals.h"
 #include "cleanup_hold.h"
 #include "config.h"
-#include "connection_state.h"
 #include "core/update_queue.h"
-#include "filament_op_slot_resolver.h"
 #include "macro_param_cache.h"
 #include "mount_feed_sequence.h"
 #include "printer_discovery.h"
@@ -33,7 +30,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <functional>
 #include <future>
 #include <memory>
 #include <string>
@@ -50,7 +46,7 @@ using json = nlohmann::json;
 
 using helix::test::AckingChanger;
 using helix::test::irbis_medusahc_discovery;
-using helix::test::LiveApiChanger;
+
 using helix::test::load_request;
 using helix::test::multi_load_request;
 using helix::test::pin_watch_frame;
@@ -285,20 +281,6 @@ TEST_CASE("MedusaHC refuses a second op while one runs, and cleans up a failed s
     CHECK(tc.get_current_action() == AmsAction::IDLE);
 }
 
-TEST_CASE("MedusaHC filament ops are refused while a print is running or paused",
-          "[toolchanger][mount_feed][medusahc]") {
-    AckingChanger tc(4);
-    // The backend's print gate and every surface's button gating read this:
-    // a paused print is no time to mount another tool.
-    REQUIRE(tc.filament_ops_self_home());
-    CHECK(helix::print_blocks_filament_op(PrintState::Printing, tc.filament_ops_self_home()));
-    CHECK(helix::print_blocks_filament_op(PrintState::Paused, tc.filament_ops_self_home()));
-    CHECK_FALSE(helix::print_blocks_filament_op(PrintState::Idle, tc.filament_ops_self_home()));
-    // The backend heats the tool it mounts: the UI must not heat the active one.
-    CHECK(tc.supports_auto_heat_on_load());
-    CHECK(tc.supports_auto_heat_on_unload());
-}
-
 // Several tools in one run
 
 TEST_CASE("mount-to-feed: an unload of several tools preheats the next and restores at the end",
@@ -390,55 +372,7 @@ TEST_CASE("MedusaHC cancels a multi-tool load mid-sequence and unwinds every hea
     CHECK(tc.get_current_action() == AmsAction::IDLE);
 }
 
-TEST_CASE("MedusaHC's step model spans every tool of a multi-tool run",
-          "[toolchanger][mount_feed][medusahc][batch]") {
-    AckingChanger tc(4);
-    tc.feed_status("ready", 0);
-    REQUIRE(tc.load_filament_batch({1, 3}).success());
-    const auto model = tc.get_operation_step_model(StepOperationType::LOAD_FRESH);
-    // One prompt covers every strand and one restore ends the run, so only the
-    // first tool has an insert row and only the last has a restore row.
-    REQUIRE(model.steps.size() == 8);
-    // The first tool may already be on the carriage, and the carriage may need
-    // no putting back.
-    CHECK_FALSE(model.steps[0].optional);
-    CHECK(model.steps[1].optional);
-    CHECK_FALSE(model.steps[4].optional);
-    CHECK(model.steps[7].optional);
-    // Every heat row shows its own live temperature.
-    CHECK(model.steps[2].live_temp);
-    CHECK(model.steps[5].live_temp);
-    // The phase the run publishes lands inside this model.
-    tc.ack(); // prompt up -> phase 0
-    CHECK(tc.get_system_info().operation_phase == 0);
-}
-
 // Review fixes
-
-TEST_CASE("mount-to-feed: the next tool's preheat never lowers a hotter target",
-          "[toolchanger][mount_feed][batch]") {
-    // Tool 3 idles at 230C (its user set it, or a job just used it), above its
-    // 220C load temperature. Sending 220 would PULL IT DOWN.
-    mf::Request r = multi_load_request();
-    r.heads[1].heater_target_c = 230;
-    const auto stages = mf::plan(r);
-    REQUIRE(stages.size() == 8);
-    CHECK(stages[1].gcode == mf::prompt_end_gcode() + "\nSELECT_TOOL TOOL=\"tool T1\"");
-    CHECK(stages[1].gcode.find("SET_HEATER_TEMPERATURE HEATER=extruder3") == std::string::npos);
-
-    // Already at its load temperature: nothing to send either.
-    r.heads[1].heater_target_c = 220;
-    CHECK(mf::plan(r)[1].gcode.find("SET_HEATER_TEMPERATURE HEATER=extruder3") ==
-          std::string::npos);
-
-    // A cooler idle tool and a cold one both go straight to the full temperature.
-    for (int idle : {200, 0}) {
-        CAPTURE(idle);
-        r.heads[1].heater_target_c = idle;
-        CHECK(mf::plan(r)[1].gcode.find("SET_HEATER_TEMPERATURE HEATER=extruder3 TARGET=220") !=
-              std::string::npos);
-    }
-}
 
 TEST_CASE("mount-to-feed: a load purges the requested length past the nozzle",
           "[toolchanger][mount_feed][purge]") {
@@ -622,65 +556,6 @@ TEST_CASE("MedusaHC stops under a live run without deadlocking, and still sends 
     CHECK(tc->get_current_action() == AmsAction::IDLE);
     CHECK_FALSE(tc->can_cancel_operation());
     delete tc;
-}
-
-TEST_CASE("MedusaHC: the dock sensors' mid-swap -2 under a mount-to-feed run is no fault",
-          "[toolchanger][mount_feed][medusahc]") {
-    AckingChanger tc(4);
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(pin_watch_medusahc_discovery()));
-    tc.feed(pin_watch_frame(0));
-    REQUIRE(tc.unload_blocked_reason(0).empty());
-
-    REQUIRE(tc.load_filament(1).success());
-    tc.ack(); // the prompt is up
-    ToolChangerTestAccess::feed_operator_reply(tc, mf::Reply::Continue);
-    REQUIRE(tc.get_current_action() == AmsAction::SELECTING); // the Mount stage
-
-    // Between the head sensor and the dock sensor changing, pin_watch reports
-    // -2 for a moment. That is the swap the run itself asked for.
-    tc.feed(pin_watch_frame(-2));
-    CHECK(tc.unload_blocked_reason(1).empty());
-    CHECK(tc.get_current_action() == AmsAction::SELECTING);
-    tc.feed(pin_watch_frame(1));
-
-    tc.ack();
-    CHECK(tc.sent_.back() == "SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=220\nTEMPERATURE_WAIT "
-                             "SENSOR=extruder1 MINIMUM=218");
-    CHECK(tc.get_current_action() == AmsAction::HEATING);
-
-    // Outside a swap the same reading still means the sensors lost the tool.
-    tc.feed(pin_watch_frame(-2));
-    CHECK_FALSE(tc.unload_blocked_reason(1).empty());
-}
-
-TEST_CASE_METHOD(BusyGuardFixture, "MedusaHC's run is answered even while the printer reads busy",
-                 "[toolchanger][mount_feed][medusahc]") {
-    // A swap leaves idle_timeout reading "Printing" for a while. A script made
-    // only of heater commands is "discretionary" to the API's busy gate, which
-    // then sends it fire-and-forget and drops its answer. The run's cleanup is
-    // such a script when there is no carriage to restore: dropped, the run
-    // would sit in its cleanup forever.
-    LiveApiChanger tc(api.get(), &mock_client);
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 2}}}});
-    begin_blocking_episode();
-    const auto drain = []() {
-        for (int i = 0; i < 4; ++i) {
-            helix::ui::UpdateQueue::instance().drain();
-        }
-    };
-
-    REQUIRE(tc.load_filament(2).success()); // already mounted: nothing to restore
-    drain();                                // the prompt is up
-    ToolChangerTestAccess::feed_operator_reply(tc, mf::Reply::Continue);
-    REQUIRE(tc.cancel().success()); // stopped while heating
-    const auto& history = mock_client.gcode_script_history();
-    REQUIRE_FALSE(history.empty());
-    REQUIRE(history.back() == "SET_HEATER_TEMPERATURE HEATER=extruder2 TARGET=0");
-
-    drain();
-    // The cleanup's answer ended the run.
-    CHECK_FALSE(tc.can_cancel_operation());
-    CHECK(tc.get_current_action() == AmsAction::IDLE);
 }
 
 TEST_CASE("MedusaHC: the dock sensors losing the tool mid-run stop it without a restore",

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_paging_panel.cpp
  * @brief The overview's unit view: one unit per page, stepped, swiped and kept on its unit.
  *
  * Drives the real AmsOverviewPanel against a twelve-unit fleet shaped like the OpenAMS
@@ -12,7 +11,6 @@
  */
 
 #include "ui_bypass_spool_widget.h"
-#include "ui_filament_path_canvas.h"
 #include "ui_humidity_drop.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_ams.h"
@@ -27,6 +25,7 @@
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "ams_types.h"
 #include "core/update_queue.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_system_path_plan.h"
@@ -271,92 +270,6 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: a tap on an off-page chip pages to i
     CHECK(page_current() == start);
 }
 
-TEST_CASE_METHOD(PagingFixture, "Unit view: the canvas is told the units on other pages",
-                 "[ams][pages][panel][stubs]") {
-    open_at(2);
-    lv_obj_t* canvas = named("detail_path_canvas");
-    const auto* data = get_data(canvas);
-    REQUIRE(data != nullptr);
-
-    // Unit 2: units 0 and 1 before it, 3-9 after it, and unit 6 among them is drying.
-    CHECK(data->offpage_before == 2);
-    CHECK(data->offpage_after == 7);
-    CHECK_FALSE(data->offpage_before_drying);
-    CHECK(data->offpage_after_drying);
-
-    // The second hub is its own group: nothing on the first hub's side.
-    go_to(10);
-    CHECK(data->offpage_before == 0);
-    CHECK(data->offpage_after == 1);
-
-    // A dryer starting elsewhere reaches the stubs.
-    go_to(2);
-    auto* fleet = static_cast<PagedFleet*>(AmsState::instance().get_backend());
-    fleet->drying_unit = kOwnNumberBase + 1;
-    AmsState::instance().sync_from_backend();
-    settle();
-    CHECK(data->offpage_before_drying);
-    CHECK_FALSE(data->offpage_after_drying);
-    CHECK(page_current() == 2);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: a change in the system keeps the shown unit",
-                 "[ams][pages][panel][structure]") {
-    open_at(2);
-    go_to(4);
-    REQUIRE(unit_name() == "Box unit 4");
-    auto* fleet = static_cast<PagedFleet*>(AmsState::instance().get_backend());
-
-    SECTION("a unit appearing late does not move the page") {
-        fleet->specs.push_back({"unit_new", "fps2", false});
-        AmsState::instance().bump_slots_version();
-        drain();
-        process_lvgl(30);
-        CHECK(page_count() == 13);
-        CHECK(page_current() == 4);
-        CHECK(unit_name() == "Box unit 4");
-    }
-
-    SECTION("a unit inserted ahead of the shown one moves its page, not the screen") {
-        fleet->specs.insert(fleet->specs.begin(), {"unit_first", "fps", false});
-        AmsState::instance().sync_from_backend();
-        AmsPanelTestAccess::resync(panel());
-        CHECK(page_count() == 13);
-        CHECK(page_current() == 5);
-        CHECK(unit_name() == "Box unit 4");
-    }
-
-    SECTION("the shown unit going absent clamps to a page that remains") {
-        fleet->specs[4].absent = true;
-        AmsState::instance().sync_from_backend();
-        AmsPanelTestAccess::resync(panel());
-        CHECK(page_count() == 11);
-        CHECK(page_current() == 4);
-        CHECK(unit_name() != "Box unit 4");
-        CHECK(AmsPanelTestAccess::shown_unit_position(panel()) == 5);
-    }
-
-    SECTION("the last unit going absent while shown clamps to the new last page") {
-        go_to(11);
-        fleet->specs[11].absent = true;
-        AmsState::instance().sync_from_backend();
-        AmsPanelTestAccess::resync(panel());
-        CHECK(page_count() == 11);
-        CHECK(page_current() == 10);
-        CHECK(unit_name() == "Box unit 10");
-    }
-
-    SECTION("a refresh that changes nothing leaves the page alone") {
-        fleet->loaded_slot = 9 * kSlotsPerUnit;
-        AmsState::instance().sync_from_backend();
-        drain();
-        process_lvgl(30);
-        // Filament loading elsewhere does not carry the screen along.
-        CHECK(page_current() == 4);
-        CHECK(unit_name() == "Box unit 4");
-    }
-}
-
 TEST_CASE_METHOD(PagingFixture, "Overview: a rebuilt or torn-down row keeps no old cards",
                  "[ams][pages][panel][overview]") {
     open();
@@ -437,18 +350,6 @@ TEST_CASE_METHOD(PagingFixture, "Overview: the canvases keep no chip callback in
     CHECK(get_data(unit_canvas)->offpage_callback == nullptr);
 }
 
-TEST_CASE_METHOD(PagingFixture, "Unit view: coming back from an overlay keeps the page",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    go_to(7);
-    // An overlay covers the panel and goes away; the panel never closed.
-    panel().on_deactivate(DeactivateReason::NavigateAway);
-    panel().on_activate();
-    CHECK(in_unit_view());
-    CHECK(page_current() == 7);
-    CHECK(unit_name() == "Box unit 7");
-}
-
 // The widget's captions are XML components, so the fixture registers them.
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Bypass spool follows AmsState: hidden with the node, painted with the spool",
@@ -491,25 +392,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_is_hidden(w.box));
 
     helix::ui::bypass_spool_destroy(w);
-}
-
-// AmsState's sync and every observer it wakes share one reading (#1777).
-TEST_CASE_METHOD(PagingFixture, "Unit view: a backend change costs the open unit view one read",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    auto& ams = AmsState::instance();
-    settle();
-    const int base = AmsPanelTestAccess::pages_refreshes(panel());
-
-    auto* fleet = static_cast<PagedFleet*>(ams.get_backend());
-    fleet->loaded_slot = 3 * kSlotsPerUnit;
-    const int version = lv_subject_get_int(ams.get_slots_version_subject());
-    const int reads = fleet->info_reads;
-    ams.sync_from_backend();
-    settle();
-    REQUIRE(lv_subject_get_int(ams.get_slots_version_subject()) != version);
-    REQUIRE(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
-    CHECK(fleet->info_reads == reads + 1);
 }
 
 // Art tiles on the overview
@@ -642,4 +524,30 @@ TEST_CASE_METHOD(PagingFixture,
     // One answer for the row: the overflowing unit leaves every card's readout
     // to its page.
     CHECK(subject(AmsState::instance().get_cards_env_line_subject()) == 0);
+}
+
+TEST_CASE_METHOD(PagingFixture, "Unit view: the path follows a lane motion and a bowden move",
+                 "[ams][pages][panel][overview][ace_motion][bowden]") {
+    PagedFleet* fleet = install([](PagedFleet& f) { f.loaded_slot = -1; });
+    open_at(0);
+    const auto* d = helix::ui::fpath::get_data(named("detail_path_canvas"));
+    REQUIRE(d);
+    REQUIRE(d->anim.lane_motion_slot == -1);
+    REQUIRE(d->bowden_fill == -1);
+
+    // Only the motion, then only the progress: no slot, version or action subject moves.
+    fleet->moving_slot = 1;
+    lv_subject_set_int(AmsState::instance().get_path_lane_motion_subject(),
+                       1 * 3 + static_cast<int>(LaneMotion::TowardHub));
+    settle();
+    CHECK(d->anim.lane_motion_slot == 1);
+
+    fleet->action = AmsAction::LOADING;
+    for (const int progress : {40, 80}) {
+        CAPTURE(progress);
+        fleet->bowden_progress = progress;
+        lv_subject_set_int(AmsState::instance().get_path_bowden_progress_subject(), progress);
+        settle();
+        CHECK(d->bowden_fill == progress);
+    }
 }

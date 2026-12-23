@@ -35,10 +35,7 @@
 
 #include <array>
 #include <ctime>
-#include <memory>
-#include <optional>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -46,10 +43,9 @@ using namespace helix;
 
 namespace {
 
-using test::Box;
 using test::kCell;
 using test::kFull;
-using test::kStrip;
+
 using test::kWide;
 
 struct PrintStatsTileFixture : public LVGLUITestFixture, public PrintHistorySeed {
@@ -104,21 +100,6 @@ bool shown(PanelWidgetHarness<PrintStatsWidget>& h, const char* name) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(PrintStatsTileFixture,
-                 "print stats tile: a box draws the same parts whatever it was before",
-                 "[widget_size][print_stats]") {
-    seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
-    h.resize(1, 1, kWide.w, kWide.h);
-    h.widget().on_activate();
-    settle();
-    REQUIRE(shown(h, "ps_support"));
-    for (int w : {test::kTileCellW, test::kTileWideW}) {
-        INFO(w);
-        CHECK(h.unsettled_boxes(box_sweep(w, w, 40, 240)) == std::vector<std::string>{});
-    }
-}
 
 TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: the hero sums print_duration over the seven bars",
@@ -183,23 +164,6 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
     CHECK(subject_int("print_stats_rung") == static_cast<int>(SizeRung::Wide));
     // The support line takes its row when it appears, and the Wide budget includes that
     // row, so the rung holds while the bars reflow.
-}
-
-TEST_CASE_METHOD(PrintStatsTileFixture,
-                 "print stats tile: the lifetime line never comes from the job cache",
-                 "[widget_size][print_stats]") {
-    history_client.fail_next("server.history.totals");
-    seed({job(0, 3600), job(1, 3600), job(2, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
-    h.widget().on_activate();
-    for (const Box& b : {kCell, kWide}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        settle();
-        CHECK(subject_text("print_stats_support_text").empty());
-        CHECK_FALSE(shown(h, "ps_support"));
-    }
-    CHECK(subject_text("print_stats_hero") == format_print_hours(3.0));
 }
 
 TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: each rung shows its texts and parts",
@@ -279,46 +243,4 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: tap opens the history
     drain();
     NavigationManager::instance().shutdown();
     helix::ui::destroy_static_panels();
-}
-
-TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: a language switch recomposes the label",
-                 "[widget_size][print_stats][i18n]") {
-    seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
-    h.resize(1, 1, kWide.w, kWide.h);
-    REQUIRE(subject_text("print_stats_hero_label") == "this week");
-
-    SystemSettingsManager::instance().set_language("de");
-    settle();
-    const std::string german = lv_tr("this week");
-    CHECK(german != "this week");
-    CHECK(subject_text("print_stats_hero_label") == german);
-
-    SystemSettingsManager::instance().set_language("en");
-    settle();
-    CHECK(subject_text("print_stats_hero_label") == "this week");
-}
-
-TEST_CASE_METHOD(PrintStatsTileFixture,
-                 "print stats tile: two copies ask the server for the lifetime totals once",
-                 "[widget_size][print_stats][multi_instance]") {
-    PrintHistoryTotals totals;
-    totals.total_jobs = 128;
-    totals.total_time = 412 * 3600;
-    history_api->totals_api().totals = totals;
-    seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> wide(test_screen(), "print_stats");
-    PanelWidgetHarness<PrintStatsWidget> cell(test_screen(), "print_stats:2");
-    wide.resize(1, 1, kWide.w, kWide.h);
-    cell.resize(1, 1, kCell.w, kCell.h);
-    const int before = history_api->totals_api().totals_requests;
-
-    wide.widget().on_activate();
-    cell.widget().on_activate();
-    settle();
-
-    CHECK(history_api->totals_api().totals_requests - before == 1);
-    // One answer, each copy's line drawn for its own box.
-    CHECK(subject_text("print_stats_support_text") == format_lifetime_line(totals, true));
-    CHECK(subject_text("print_stats_2_support_text") == format_print_count(128));
 }

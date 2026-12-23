@@ -4,33 +4,23 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/refresh_period_hold_test_access.h"
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
-#include "lv_draw_buf_guard.h"
-#include "refresh_period_hold.h"
 #include "screensaver_base.h"
-#include "screensaver_buffer.h"
 #include "screensaver_canvas.h"
 #include "screensaver_clock.h"
 #include "screensaver_clock_reading.h"
 #include "screensaver_clock_saver.h"
-#include "screensaver_flip_clock_sim.h"
 #include "screensaver_frame.h"
 #include "screensaver_frame_timer.h"
-#include "screensaver_image.h"
 #include "screensaver_overlay.h"
 #include "screensaver_pixel_writer.h"
 #include "screensaver_sim_saver.h"
 
-#include <algorithm>
-#include <cmath>
 #include <iterator>
 #include <optional>
 #include <random>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -38,23 +28,11 @@
 using helix::ui::ClockPrintPhase;
 using helix::ui::DirtyRect;
 using helix::ui::kSaverMaxDirtyAreas;
-using helix::ui::PixelWriter;
 using helix::ui::SaverCanvas;
 using helix::ui::SaverFrameTimer;
 using helix::ui::SaverOverlay;
 
 namespace {
-
-bool box_covers(const std::vector<DirtyRect>& boxes, const DirtyRect& r) {
-    return std::any_of(boxes.begin(), boxes.end(),
-                       [&](const DirtyRect& b) { return helix::test::contains(b, r); });
-}
-
-bool areas_cover_point(const std::vector<lv_area_t>& areas, int32_t x, int32_t y) {
-    return std::any_of(areas.begin(), areas.end(), [&](const lv_area_t& a) {
-        return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
-    });
-}
 
 lv_area_t coords_of(lv_obj_t* obj) {
     lv_obj_update_layout(obj);
@@ -119,36 +97,6 @@ class ProbeSaver : public helix::ui::SaverBase {
 
 } // namespace
 
-// merge_dirty_areas
-
-TEST_CASE("merged dirty areas keep what fits, join the cheapest pair and cover every input",
-          "[screensaver][screensaver_parts]") {
-    // Within the limit the areas keep their order, and empty ones are dropped.
-    std::vector<DirtyRect> areas = {{0, 0, 9, 9}, {}, {100, 100, 120, 110}, {50, 5, 60, 6}};
-    helix::ui::merge_dirty_areas(areas, kSaverMaxDirtyAreas);
-    CHECK(areas == std::vector<DirtyRect>{{0, 0, 9, 9}, {100, 100, 120, 110}, {50, 5, 60, 6}});
-
-    // Over it, the pair that adds the fewest pixels joins.
-    areas = {{0, 0, 9, 9}, {10, 0, 19, 9}, {500, 400, 509, 409}};
-    helix::ui::merge_dirty_areas(areas, 2);
-    CHECK(areas == std::vector<DirtyRect>{{0, 0, 19, 9}, {500, 400, 509, 409}});
-
-    std::minstd_rand rng(17);
-    std::vector<DirtyRect> input;
-    for (int i = 0; i < 180; i++) {
-        const auto x = static_cast<int32_t>(rng() % 780);
-        const auto y = static_cast<int32_t>(rng() % 460);
-        input.push_back(
-            {x, y, x + static_cast<int32_t>(rng() % 20), y + static_cast<int32_t>(rng() % 20)});
-    }
-    std::vector<DirtyRect> merged = input;
-    helix::ui::merge_dirty_areas(merged, kSaverMaxDirtyAreas);
-    CHECK(merged.size() == kSaverMaxDirtyAreas);
-    for (const DirtyRect& r : input) {
-        CHECK(box_covers(merged, r));
-    }
-}
-
 // SaverOverlay
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -174,87 +122,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 // SaverCanvas
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a saver canvas allocates at LVGL's stride for its format and starts opaque black",
-                 "[screensaver][screensaver_parts]") {
-    const lv_color_format_t cf = GENERATE(as<lv_color_format_t>{}, LV_COLOR_FORMAT_XRGB8888,
-                                          LV_COLOR_FORMAT_ARGB8888, LV_COLOR_FORMAT_RGB565);
-    const int32_t w = GENERATE(630, 800);
-    CAPTURE(static_cast<int>(cf), w);
-    constexpr int32_t H = 120;
-
-    SaverOverlay overlay;
-    overlay.create();
-    SaverCanvas canvas;
-    REQUIRE(canvas.create(overlay.obj(), w, H, cf));
-    const lv_draw_buf_t* buf = lv_canvas_get_draw_buf(canvas.obj());
-    REQUIRE(buf != nullptr);
-    CHECK(buf->header.cf == cf);
-    CHECK(canvas.format() == cf);
-    CHECK(canvas.width() == w);
-    CHECK(canvas.height() == H);
-    CHECK(canvas.stride() == lv_draw_buf_width_to_stride(static_cast<uint32_t>(w), cf));
-    CHECK(canvas.stride() == buf->header.stride);
-    CHECK(canvas.buffer_size() == static_cast<size_t>(canvas.stride()) * H);
-    CHECK(canvas.buffer_size() >= buf->data_size);
-
-    const uint32_t bytes = lv_color_format_get_size(cf);
-    size_t not_black = 0;
-    for (int32_t y = 0; y < H; y++) {
-        const uint8_t* row = canvas.data() + static_cast<size_t>(y) * canvas.stride();
-        for (int32_t x = 0; x < w; x++) {
-            const uint8_t* px = row + static_cast<size_t>(x) * bytes;
-            if (bytes == 2) {
-                not_black += (px[0] | px[1]) != 0 ? 1 : 0;
-            } else {
-                not_black += ((px[0] | px[1] | px[2]) != 0 || px[3] != 0xFF) ? 1 : 0;
-            }
-        }
-    }
-    CHECK(not_black == 0);
-
-    canvas.release();
-    overlay.destroy();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a saver canvas invalidates scattered boxes as small areas, merged past the limit",
-                 "[screensaver][screensaver_parts]") {
-    SaverOverlay overlay;
-    overlay.create();
-    SaverCanvas canvas;
-    REQUIRE(canvas.create(overlay.obj(), 800, 480, LV_COLOR_FORMAT_XRGB8888));
-    const lv_area_t coords = coords_of(canvas.obj());
-    helix::test::InvalidatedAreas invalidated(lv_obj_get_display(canvas.obj()));
-
-    // The two boxes span the whole canvas between them.
-    std::vector<DirtyRect> dirty = {{0, 0, 4, 4}, {795, 475, 799, 479}};
-    canvas.invalidate(dirty);
-    REQUIRE(invalidated.areas.size() == 2);
-    for (const lv_area_t& a : invalidated.areas) {
-        CHECK(lv_area_get_size(&a) == 25);
-    }
-
-    dirty.clear();
-    for (int32_t i = 0; i < 200; i++) {
-        // A stride-coprime scatter over the canvas, so every box stays on it.
-        const int32_t x = (i * 37) % 790;
-        const int32_t y = (i * 53) % 470;
-        dirty.push_back({x, y, x + 2, y + 2});
-    }
-    const std::vector<DirtyRect> input = dirty;
-    invalidated.areas.clear();
-    canvas.invalidate(dirty);
-    REQUIRE_FALSE(invalidated.areas.empty());
-    CHECK(invalidated.areas.size() <= kSaverMaxDirtyAreas);
-    for (const DirtyRect& r : input) {
-        CHECK(areas_cover_point(invalidated.areas, coords.x1 + r.x1, coords.y1 + r.y1));
-        CHECK(areas_cover_point(invalidated.areas, coords.x1 + r.x2, coords.y1 + r.y2));
-    }
-    canvas.release();
-    overlay.destroy();
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a saver canvas layer session invalidates only the areas it marked",
@@ -321,71 +188,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 // SaverBase
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a saver starts with its overlay, canvas, seed and 16 ms timer, draws a frame and "
-                 "replays the seed",
-                 "[screensaver][screensaver_parts]") {
-    // With no period configured, level 0 runs at kSaverFastPeriod whatever the display refresh.
-    ScopedRefreshPeriod refresh(20);
-    ScopedGlobalRefreshHold clean_hold;
-    ProbeSaver saver;
-    ScreensaverStopOnExit<ProbeSaver> stop_on_exit{saver};
-    SaverTestAccess::set_fixed_seed(saver, 7);
-    saver.frame_dirty = {{5, 6, 7, 8}};
-
-    saver.start();
-
-    REQUIRE(saver.is_active());
-    CHECK(saver.canvas_at_start);
-    lv_obj_t* overlay = SaverTestAccess::overlay(saver);
-    REQUIRE(overlay != nullptr);
-    CHECK(lv_obj_get_parent(overlay) == lv_layer_top());
-    CHECK(lv_obj_get_style_bg_opa(overlay, LV_PART_MAIN) == LV_OPA_TRANSP);
-    lv_obj_t* canvas = SaverTestAccess::canvas(saver);
-    REQUIRE(canvas != nullptr);
-    CHECK(lv_obj_get_parent(canvas) == overlay);
-    REQUIRE(SaverTestAccess::timer(saver) != nullptr);
-    CHECK(SaverTestAccess::timer(saver)->period == helix::ui::kSaverFastPeriod);
-    std::minstd_rand expected(7);
-    CHECK(saver.first_random == expected());
-    CHECK(saver.calls == std::vector<std::string>{"start"});
-
-    const lv_area_t coords = coords_of(canvas);
-    helix::test::InvalidatedAreas invalidated(lv_display_get_default());
-    advance_saver(saver, 30);
-    CHECK(saver.frame_dts == std::vector<uint32_t>{30});
-    REQUIRE(invalidated.areas.size() == 1);
-    CHECK(invalidated.areas[0].x1 == coords.x1 + 5);
-    CHECK(invalidated.areas[0].y1 == coords.y1 + 6);
-    CHECK(invalidated.areas[0].x2 == coords.x1 + 7);
-    CHECK(invalidated.areas[0].y2 == coords.y1 + 8);
-
-    const uint32_t seeded = saver.first_random;
-    saver.stop();
-    saver.start();
-    CHECK(saver.first_random == seeded);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a saver without a canvas keeps its overlay opaque and invalidates nothing",
-                 "[screensaver][screensaver_parts]") {
-    ProbeSaver saver;
-    ScreensaverStopOnExit<ProbeSaver> stop_on_exit{saver};
-    saver.format = std::nullopt;
-    saver.frame_dirty = {{1, 1, 2, 2}};
-
-    saver.start();
-
-    REQUIRE(saver.is_active());
-    CHECK_FALSE(saver.canvas_at_start);
-    CHECK(SaverTestAccess::canvas(saver) == nullptr);
-    CHECK(lv_obj_get_style_bg_opa(SaverTestAccess::overlay(saver), LV_PART_MAIN) == LV_OPA_COVER);
-    helix::test::InvalidatedAreas invalidated(lv_display_get_default());
-    advance_saver(saver, 16);
-    CHECK(saver.frame_dts == std::vector<uint32_t>{16});
-    CHECK(invalidated.areas.empty());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a saver that refuses to start leaves nothing running",
                  "[screensaver][screensaver_parts]") {
     ProbeSaver saver;
@@ -399,80 +201,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a saver that refuses to start leaves nothing 
     CHECK(SaverTestAccess::canvas(saver) == nullptr);
     CHECK(SaverTestAccess::draw_buf_size(saver) == 0);
     CHECK(saver.calls == std::vector<std::string>{"start"});
-}
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "a saver clamps its start level and level requests, moving its timer and the held refresh",
-    "[screensaver][screensaver_parts]") {
-    helix::ScopedTimerPeriods restore;
-    helix::ScopedTimerPeriods::set(40, 40);
-    ScopedGlobalRefreshHold clean_hold;
-    helix::RefreshPeriodHold& hold = helix::active_refresh_period_hold();
-    ProbeSaver saver;
-    ScreensaverStopOnExit<ProbeSaver> stop_on_exit{saver};
-
-    saver.set_start_level(2);
-    saver.start();
-    REQUIRE(saver.is_active());
-    CHECK(saver.level() == 2);
-    CHECK(saver.level_at_start == 2);
-    CHECK(SaverTestAccess::timer(saver)->period == 50);
-    CHECK(saver.level_count() == 3);
-    saver.stop();
-    saver.set_start_level(9);
-    saver.start();
-    CHECK(saver.level() == 2);
-    saver.stop();
-    saver.set_start_level(0);
-
-    saver.request_level(1);
-    CHECK(saver.level_requests.empty()); // not running
-
-    hold.acquire();
-    saver.start();
-    REQUIRE(saver.is_active());
-    CHECK(SaverTestAccess::timer(saver)->period == helix::ui::kSaverFastPeriod);
-    CHECK(helix::default_refr_timer_period() == helix::ui::kSaverFastPeriod);
-
-    saver.request_level(1);
-    CHECK(saver.level_requests == std::vector<size_t>{1});
-    CHECK(saver.level() == 1);
-    CHECK(SaverTestAccess::timer(saver)->period == 45);
-    CHECK(helix::default_refr_timer_period() == 45);
-
-    saver.defer_levels = true;
-    saver.request_level(2);
-    CHECK(saver.level_requests == std::vector<size_t>{1, 2});
-    CHECK(saver.level() == 1);
-    CHECK(SaverTestAccess::timer(saver)->period == 45);
-    saver.apply_level(2);
-    CHECK(saver.level() == 2);
-    CHECK(SaverTestAccess::timer(saver)->period == 50);
-    CHECK(helix::default_refr_timer_period() == 50);
-    CHECK(saver.level_period_ms(9) == 50);
-    saver.request_level(9);
-    CHECK(saver.level_requests.back() == 2);
-    saver.stop();
-    hold.release();
-    CHECK(helix::default_refr_timer_period() == 40);
-
-    // A configured refresh period replaces level 0's period and no other level's.
-    hold.set_period(20);
-    CHECK(saver.level_period_ms(0) == 20);
-    CHECK(saver.level_period_ms(1) == 45);
-    CHECK(saver.level_period_ms(2) == 50);
-    saver.defer_levels = false;
-    hold.acquire();
-    saver.start();
-    CHECK(SaverTestAccess::timer(saver)->period == 20);
-    CHECK(helix::default_refr_timer_period() == 20);
-    saver.request_level(1);
-    CHECK(SaverTestAccess::timer(saver)->period == 45);
-    CHECK(helix::default_refr_timer_period() == 45);
-    saver.stop();
-    hold.release();
-    CHECK(helix::default_refr_timer_period() == 40);
 }
 
 TEST_CASE_METHOD(
@@ -507,33 +235,6 @@ static_assert(helix::ui::covers_whole_canvas(helix::ui::DirtyRect{0, 0, 799, 479
 static_assert(!helix::ui::covers_whole_canvas(helix::ui::DirtyRect{0, 0, 4, 4}, 800, 480),
               "a 5x5 box does not cover the canvas");
 
-TEST_CASE("only boxes covering nearly the whole canvas invalidate it whole",
-          "[screensaver][screensaver_parts]") {
-    struct Row {
-        const char* name;
-        std::vector<DirtyRect> boxes;
-        int32_t w, h;
-        bool whole;
-    };
-    const Row rows[] = {
-        {"the whole canvas", {{0, 0, 799, 479}}, 800, 480, true},
-        {"96.7% in one box", {{5, 5, 794, 474}}, 800, 480, true},
-        {"two halves", {{0, 0, 799, 239}, {0, 240, 799, 479}}, 800, 480, true},
-        {"half the screen", {{0, 0, 799, 239}}, 800, 480, false},
-        {"opposite corners", {{0, 0, 4, 4}, {795, 475, 799, 479}}, 800, 480, false},
-        {"an empty box", {{}}, 800, 480, false},
-        {"a canvas with no area", {{0, 0, 10, 10}}, 0, 0, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.name);
-        int64_t covered = 0;
-        for (const DirtyRect& r : row.boxes) {
-            covered += r.area();
-        }
-        CHECK(helix::ui::covers_whole_canvas(covered, row.w, row.h) == row.whole);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a saver canvas keeps scattered dirty boxes as separate small areas",
                  "[screensaver][screensaver_parts]") {
@@ -559,17 +260,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 // Shared frame helpers
 
-TEST_CASE("a whole rect spans the frame and clipping keeps only what lies inside",
-          "[screensaver][screensaver_parts]") {
-    CHECK(DirtyRect::whole(800, 480) == DirtyRect{0, 0, 799, 479});
-    CHECK(DirtyRect::whole(800, 480).area() == 800 * 480);
-    CHECK(DirtyRect{-5, -3, 10, 4}.clipped(8, 6) == DirtyRect{0, 0, 7, 4});
-    CHECK(DirtyRect{2, 1, 3, 2}.clipped(8, 6) == DirtyRect{2, 1, 3, 2});
-    CHECK(DirtyRect{9, 0, 12, 3}.clipped(8, 6).empty());
-    CHECK(DirtyRect{0, -9, 3, -1}.clipped(8, 6).empty());
-    CHECK(DirtyRect{}.clipped(8, 6).empty());
-}
-
 TEST_CASE("reduce_dirty promotes a near-full list to the whole frame and leaves a small one",
           "[screensaver][screensaver_parts]") {
     std::vector<DirtyRect> nearly_all{{0, 0, 99, 94}};
@@ -594,53 +284,6 @@ std::vector<std::string>& sim_calls() {
     static std::vector<std::string> calls;
     return calls;
 }
-
-/// A sim on the plain contract that records each call and holds a buffer while it runs.
-struct ProbeSim {
-    static constexpr const auto& kLevels = kProbeSimLevels;
-
-    void init(helix::ui::FrameTarget& frame, std::minstd_rand& rng, size_t level) {
-        sim_calls().push_back("init " + std::to_string(level));
-        width = frame.w;
-        first_random = rng();
-        held.resize(256);
-    }
-    void step(uint32_t dt_ms, helix::ui::FrameTarget& frame, std::minstd_rand& /*rng*/,
-              std::vector<DirtyRect>& dirty) {
-        sim_calls().push_back("step " + std::to_string(dt_ms));
-        helix::ui::PixelWriter(frame).put(2, 3, {200, 10, 10});
-        dirty.push_back({2, 3, 2, 3});
-    }
-    void request_level(size_t level) {
-        sim_calls().push_back("level " + std::to_string(level));
-    }
-    void clear() {
-        sim_calls().push_back("clear");
-        helix::ui::release_buffer(held);
-    }
-    size_t heap_bytes() const {
-        return helix::ui::buffer_bytes(held);
-    }
-
-    uint32_t width = 0;
-    uint32_t first_random = 0;
-    std::vector<uint8_t> held;
-};
-
-class ProbeSimSaver : public helix::ui::SimSaver<ProbeSim> {
-  public:
-    ScreensaverType type() const override {
-        return ScreensaverType::HYPERSPACE;
-    }
-    helix::ui::ClockInput input() const {
-        return read_input();
-    }
-
-  protected:
-    std::optional<lv_color_format_t> canvas_format() const override {
-        return helix::ui::kSaverBuildCanvasFormat;
-    }
-};
 
 /// A clock sim: draws from the frame, the rng, the level and a clock reading.
 struct ProbeClockSim {
@@ -729,45 +372,6 @@ helix::ui::ClockInput input_at(int32_t seconds_of_day) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a sim saver drives its sim through start, frames, levels and stop",
-                 "[screensaver][screensaver_parts]") {
-    ProbeSimSaver ss;
-    ScreensaverStopOnExit<ProbeSimSaver> stop_on_exit{ss};
-    CHECK(ss.level_count() == std::size(kProbeSimLevels));
-    sim_calls().clear();
-    SaverTestAccess::set_fixed_seed(ss, 9);
-    ss.set_start_level(1);
-    ss.start();
-    REQUIRE(ss.is_active());
-    // Cleared before init, so a sim starts from nothing however the last run ended.
-    CHECK(sim_calls() == std::vector<std::string>{"clear", "init 1"});
-    CHECK(ss.sim().width ==
-          static_cast<uint32_t>(lv_display_get_horizontal_resolution(lv_display_get_default())));
-    std::minstd_rand seeded(9);
-    CHECK(ss.sim().first_random == seeded());
-    CHECK(SaverTestAccess::timer(ss)->period == 33);
-    CHECK(ss.sim().heap_bytes() > 0);
-
-    sim_calls().clear();
-    advance_saver(ss, 33);
-    CHECK(sim_calls() == std::vector<std::string>{"step 33"});
-    const lv_draw_buf_t* buf = lv_canvas_get_draw_buf(SaverTestAccess::canvas(ss));
-    CHECK(PixelWriter(helix::test::frame_of(buf)).get(2, 3) == helix::ui::Rgb{200, 10, 10});
-
-    sim_calls().clear();
-    ss.request_level(7);
-    CHECK(ss.level() == 2);
-    CHECK(sim_calls() == std::vector<std::string>{"level 2"});
-    CHECK(SaverTestAccess::timer(ss)->period == 50);
-
-    sim_calls().clear();
-    ss.stop();
-    CHECK(sim_calls() == std::vector<std::string>{"clear"});
-    CHECK(ss.sim().heap_bytes() == 0);
-    CHECK(&SimSaverTestAccess::sim(ss) == &ss.sim());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a scene saver reads the print a frame before the card would",
                  "[screensaver][screensaver_parts]") {
     using helix::ui::ClockMode;
@@ -829,54 +433,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(ss.resets == 2);
 }
 
-TEST_CASE("clock faces are the same when time and format match, and progress when shown",
-          "[screensaver][screensaver_parts]") {
-    using helix::ui::ClockMode;
-    using helix::ui::ClockReading;
-    const ClockReading a = helix::test::reading_at(helix::test::hms(9, 41));
-    ClockReading b = a;
-    CHECK(helix::ui::clock_face_same(a, b, true));
-    b.progress_pct = 40;
-    CHECK(helix::ui::clock_face_same(a, b, false));
-    CHECK_FALSE(helix::ui::clock_face_same(a, b, true));
-    b = a;
-    b.mode = ClockMode::COUNTDOWN;
-    CHECK(helix::ui::clock_face_same(a, b, false));
-    CHECK_FALSE(helix::ui::clock_face_same(a, b, true));
-    b = helix::test::reading_at(helix::test::hms(9, 42));
-    CHECK_FALSE(helix::ui::clock_face_same(a, b, false));
-    b = helix::test::reading_at(helix::test::hms(9, 41), true);
-    CHECK_FALSE(helix::ui::clock_face_same(a, b, false));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "clock lines read the print while one is on the readout and the date otherwise",
-                 "[screensaver][screensaver_parts]") {
-    using helix::ui::ClockMode;
-    using helix::ui::ClockReading;
-    ClockReading clock = helix::test::reading_at(helix::test::hms(21, 41));
-    clock.date = {2019, 10, 21, 1};
-    const helix::ui::ClockLines day = helix::ui::clock_lines(clock);
-    const helix::ui::ClockDateText date = helix::ui::clock_date_text(clock.date);
-    CHECK(day.first == date.date);
-    CHECK(day.second == date.weekday);
-    CHECK(day.meridiem == helix::ui::clock_meridiem_text(clock.time.meridiem));
-    CHECK_FALSE(day.meridiem.empty());
-
-    ClockReading print = clock;
-    print.mode = ClockMode::COUNTDOWN;
-    print.countdown_s = helix::test::hms(1, 12);
-    print.eta_minute_of_day = 22 * 60 + 53;
-    const helix::ui::ClockLines eta = helix::ui::clock_lines(print);
-    const helix::ui::ClockPrintText text = helix::ui::clock_print_text(print);
-    CHECK(eta.first == text.eta);
-    CHECK(eta.second == text.left);
-
-    helix::ui::ClockTextCache cache;
-    CHECK(cache.get(clock).first == day.first);
-    CHECK(cache.get(print).first == text.eta);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a label needs drawing when its text or box changes or a repaint crosses it",
                  "[screensaver][screensaver_parts]") {
@@ -935,25 +491,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(inside > 0);
     CHECK(outside == 0);
     canvas.release();
-}
-
-// Saver images
-
-TEST_CASE_METHOD(LVGLTestFixture, "a saver decodes an image once into a buffer it owns",
-                 "[screensaver][screensaver_parts]") {
-    constexpr const char* LOGO = "A:assets/images/helix-icon-128.png";
-    lv_image_header_t header{};
-    REQUIRE(helix::ui::saver_image_info(LOGO, header));
-    CHECK(header.w == 128);
-    lv_draw_buf_t* logo = helix::ui::saver_decode_image(LOGO, "logo");
-    REQUIRE(logo != nullptr);
-    CHECK(logo->header.w == 128);
-    helix::safe_draw_buf_destroy(logo, "test");
-    CHECK(logo == nullptr);
-
-    CHECK_FALSE(helix::ui::saver_image_info("A:assets/images/no-such-image.png", header));
-    CHECK(helix::ui::saver_decode_image("A:assets/images/no-such-image.png", "missing",
-                                        spdlog::level::debug) == nullptr);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

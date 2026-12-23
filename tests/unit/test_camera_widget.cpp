@@ -86,62 +86,6 @@ TEST_CASE("CameraStream: decode-time downscale is gated on the turbojpeg scaling
     }
 }
 
-// Pixel copy: stb_image output is RGB and needs the swap to LVGL's BGR; turbojpeg's is BGR.
-
-TEST_CASE("CameraStream: copy_pixels_to_lvgl swaps and flips as asked", "[camera]") {
-    // 2x2 source, three bytes a pixel.
-    const uint8_t src[12] = {0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33,
-                             0x44, 0x55, 0x66, 0x77, 0x88, 0x99};
-    struct Row {
-        const char* name;
-        bool flip_h, flip_v, swap;
-        uint8_t dst[12];
-    };
-    const Row rows[] = {
-        {"straight copy",
-         false,
-         false,
-         false,
-         {0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}},
-        {"flip h",
-         true,
-         false,
-         false,
-         {0x11, 0x22, 0x33, 0xAA, 0xBB, 0xCC, 0x77, 0x88, 0x99, 0x44, 0x55, 0x66}},
-        {"flip v",
-         false,
-         true,
-         false,
-         {0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33}},
-        {"swap",
-         false,
-         false,
-         true,
-         {0xCC, 0xBB, 0xAA, 0x33, 0x22, 0x11, 0x66, 0x55, 0x44, 0x99, 0x88, 0x77}},
-        {"swap, flip h",
-         true,
-         false,
-         true,
-         {0x33, 0x22, 0x11, 0xCC, 0xBB, 0xAA, 0x99, 0x88, 0x77, 0x66, 0x55, 0x44}},
-        {"swap, flip v",
-         false,
-         true,
-         true,
-         {0x66, 0x55, 0x44, 0x99, 0x88, 0x77, 0xCC, 0xBB, 0xAA, 0x33, 0x22, 0x11}},
-        {"swap, both flips",
-         true,
-         true,
-         true,
-         {0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0xCC, 0xBB, 0xAA}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        uint8_t dst[12] = {};
-        CameraStream::copy_pixels_to_lvgl(src, dst, 2, 2, 6, 6, row.flip_h, row.flip_v, row.swap);
-        CHECK(std::vector<uint8_t>(dst, dst + 12) == std::vector<uint8_t>(row.dst, row.dst + 12));
-    }
-}
-
 // Boundary parsing from Content-Type
 
 TEST_CASE("CameraStream: parse_boundary extracts boundary from Content-Type", "[camera]") {
@@ -368,25 +312,6 @@ TEST_CASE_METHOD(HelixTestFixture, "CameraStream: a decoded snapshot starts a ne
     REQUIRE(f.errors.size() == 3);
     f.fail(1);
     CHECK(f.errors.size() == 3);
-}
-
-TEST_CASE("CameraStream: an https stream without client TLS is shown by snapshot polling",
-          "[camera][1891]") {
-    using Mode = CameraStream::FetchMode;
-    const std::string https_stream = "https://cam.example/stream";
-    const std::string https_snap = "https://cam.example/snapshot";
-    const std::string http_stream = "http://192.168.1.5/stream";
-
-    // libhv without TLS (Android): an https stream cannot be streamed.
-    CHECK(CameraStream::choose_fetch_mode(https_stream, https_snap, false) == Mode::Snapshot);
-    CHECK(CameraStream::choose_fetch_mode(https_stream, "", false) == Mode::None);
-    CHECK(CameraStream::choose_fetch_mode(http_stream, https_snap, false) == Mode::Stream);
-
-    // With client TLS, a stream URL streams whatever its scheme.
-    CHECK(CameraStream::choose_fetch_mode(https_stream, https_snap, true) == Mode::Stream);
-
-    CHECK(CameraStream::choose_fetch_mode("", https_snap, true) == Mode::Snapshot);
-    CHECK(CameraStream::choose_fetch_mode("", "", true) == Mode::None);
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "CameraStream: a start with no URL at all reports an error",

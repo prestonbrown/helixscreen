@@ -1,23 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_clang_diagnostics.py - the clang/GCC divergence
-# gate. It ran without a meta-suite, which is exactly how its .c
-# misclassification shipped: generated font data under assets/fonts/ compiles
-# as C (-std=c11), the gate replayed those command lines through clang++, and
-# the resulting "invalid argument '-std=c11' not allowed with 'C++'" wall only
-# surfaced at push time - the pre-commit hook deliberately skips this gate as
-# too slow, so nothing else sees it fail. These pin both halves of its
-# contract: the files it must stay quiet about, and the TU it must still fail
-# on.
-#
-# The fixtures build their own compile database in bats tmp space via
-# --compile-db-dir. Earlier versions put forged .ccj fragments under build/obj
-# (the production glob root): a bats run killed between setup and teardown
-# left them there, and every later --all audit failed on the deliberately
-# broken TU - plus a make completing inside the window could bake them into
-# compile_commands.json. A private database also means these tests need no
-# prior build, so CI's bare checkout runs them instead of skipping.
+# Meta-tests for scripts/check_clang_diagnostics.py, the clang/GCC divergence
+# gate. Each case uses its own compile database (--compile-db-dir) in the bats
+# temp dir, so none needs a prior build.
 
 load helpers
 
@@ -62,34 +48,20 @@ teardown() {
     rm -rf "$FIXTURE_DIR"
 }
 
-# The native build compiles src/ and include/; firmware/ is built by the ESP-IDF
-# job and never appears in this compile database. Treating that absence as an
-# unbuilt tree makes the gate unsatisfiable for a firmware-only change - the
-# remedy it prints ("build and re-run") cannot put those TUs in the database.
-# These pin the split: firmware alone is not a finding, and it must never mask a
-# native file that genuinely went unchecked.
-@test "gate passes a firmware-only change it cannot compile here" {
-    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" \
-        firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
+# firmware/ is built by the ESP-IDF job and is never in this database.
+@test "a firmware-only change passes, but does not mask an unchecked native file" {
+    local fw=firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
+    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" "$fw"
     [ "$status" -eq 0 ]
-    grep -qF "built by the ESP-IDF job" <<<"$output"
-}
-
-@test "a firmware file does not mask a native file the gate never checked" {
+    contains "built by the ESP-IDF job" "$output"
     # An empty make root has no rule for the file, so nothing supplies its flags.
     run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" --make-root "$FIXTURE_DIR" \
-        src/printer/ams_state.cpp \
-        firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
+        src/printer/ams_state.cpp "$fw"
     [ "$status" -ne 0 ]
 }
 
-# --- flags for a tree whose database cannot describe it --------------------
-#
-# A --no-build worktree carries a database copied from another tree, stamped
-# with another version, so every entry in it is stale. The gate asks make for
-# the command instead (scripts/compile_command.py). FIXTURE_DIR stands in for
-# the tree here: its Makefile prints the command a rule would run, and its
-# compile-prereqs leaves a mark, so these never run make in the tree under test.
+# A database stamped with another version is stale; the gate then asks make for
+# the command (scripts/compile_command.py). FIXTURE_DIR stands in for the tree.
 
 # $1 = the compile-prereqs recipe (default: leave a mark and succeed)
 write_fixture_makefile() {
@@ -101,8 +73,7 @@ write_fixture_makefile() {
         "	$prereqs" > "$FIXTURE_DIR/Makefile"
 }
 
-# The red half: what clang rejects in that TU fails the gate. Narrowing a
-# non-constant inside braces is a warning under g++ and an error under clang.
+# Narrowing inside braces is a warning under g++ and an error under clang.
 @test "a make-derived command fails the gate on code clang rejects" {
     write_guarded_tu
     cat >> "$FIXTURE_DIR/guarded.cpp" <<'EOF'
@@ -123,16 +94,8 @@ EOF
     grep -qF "cannot be narrowed" <<<"$output"
 }
 
-# --- which files a default run checks --------------------------------------
-#
-# The gate's default scope, and decl_ui's call (which passes no files), diff
-# against the branch's fork point. Measured against main, a branch cut from a
-# release branch is handed every file where the release and main differ.
-
-# A repo of its own: the gate takes its root from its own path, so it and the
-# modules it imports are copied in. src/rel.cpp is release-only work and
-# src/fix.cpp the branch's own change; with no database and no Makefile here,
-# every TU the gate selects is named as unchecked, which shows its scope.
+# The default scope diffs against the branch's fork point. The repo gets copies
+# of the gate's modules; with no database every selected TU is named unchecked.
 two_trunk_repo() {
     WORK="$BATS_TEST_TMPDIR/repo"
     mkdir -p "$WORK/scripts" "$WORK/src"

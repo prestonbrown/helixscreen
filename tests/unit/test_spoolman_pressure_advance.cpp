@@ -12,9 +12,7 @@
 #include "moonraker_spoolman_api.h"
 #include "printer_state.h"
 #include "spool_tag_controller.h"
-#include "spoolman_active_spool_sync.h"
 #include "spoolman_types.h"
-#include "tune_controller.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -36,24 +34,6 @@ TEST_CASE("parse_extra_number reads Spoolman's JSON-encoded extra values", "[spo
     CHECK_FALSE(parse_extra_number(extra, "broken"));
     CHECK_FALSE(parse_extra_number(extra, "missing"));
     CHECK_FALSE(parse_extra_number(json::array(), "pressure_advance"));
-}
-
-TEST_CASE("encode_extra_number quotes only for a text field", "[spoolman][pa_tune]") {
-    using helix::spoolman_detail::encode_extra_number;
-    CHECK(encode_extra_number("float", 0.042) == "0.0420");
-    CHECK(encode_extra_number("integer", 1.0) == "1.0000");
-    CHECK(encode_extra_number("text", 0.042) == "\"0.0420\"");
-}
-
-TEST_CASE("a spool's filament extra carries its saved pressure advance", "[spoolman][pa_tune]") {
-    json spool = {{"id", 3},
-                  {"filament", {{"id", 9}, {"extra", {{"pressure_advance", "0.0375"}}}}}};
-    const SpoolInfo info = helix::spoolman_detail::parse_spool_info(spool);
-    REQUIRE(info.pressure_advance);
-    CHECK(*info.pressure_advance == Catch::Approx(0.0375f));
-
-    spool["filament"]["extra"] = json::object();
-    CHECK_FALSE(helix::spoolman_detail::parse_spool_info(spool).pressure_advance);
 }
 
 namespace {

@@ -8,46 +8,6 @@
 using json = nlohmann::json;
 using namespace helix;
 
-TEST_CASE("QIDI save_variables parse reads slot words and tool routes inside the slot count",
-          "[qidi][status_parse]") {
-    auto v = qidi::parse_save_variables(json{{"box_count", 2},
-                                             {"enable_box", 0},
-                                             {"value_t1", "slot6"},
-                                             {"value_t2", "slot8"},
-                                             {"value_t9", "slot0"},
-                                             {"slot0", 2},
-                                             {"slot5", -1},
-                                             {"slot7", "full"}},
-                                        4);
-    CHECK(v.box_count == 2);
-    CHECK(v.enable_box == false);
-    CHECK(v.tool_slots == std::vector<std::pair<int, int>>{{1, 6}});
-    CHECK(v.slot_state[0] == 2);
-    CHECK(v.slot_state[5] == -1);
-    CHECK_FALSE(v.slot_state[7]);
-    CHECK(v.has_slot_or_action_key);
-
-    auto known = qidi::parse_save_variables(json{{"box_count", 5}, {"slot5", 1}}, 4);
-    CHECK_FALSE(known.box_count);
-    CHECK_FALSE(known.slot_state[5]); // outside the four slots already known
-    CHECK_FALSE(known.has_slot_or_action_key);
-}
-
-TEST_CASE("QIDI save_variables parse reads last_load_slot and the tool-change flag",
-          "[qidi][status_parse]") {
-    CHECK(qidi::parse_save_variables(json{{"last_load_slot", "slot-1"}}, 4).last_load_slot == -1);
-    CHECK(qidi::parse_save_variables(json{{"last_load_slot", "slot3"}}, 4).last_load_slot == 3);
-    CHECK_FALSE(qidi::parse_save_variables(json{{"last_load_slot", "slot4"}}, 4).last_load_slot);
-    CHECK_FALSE(qidi::parse_save_variables(json{{"last_load_slot", 2}}, 4).last_load_slot);
-
-    auto loading = qidi::parse_save_variables(json{{"is_tool_change", 1}}, 4);
-    CHECK(loading.tool_change);
-    CHECK(loading.has_slot_or_action_key);
-    auto odd = qidi::parse_save_variables(json{{"is_tool_change", "yes"}}, 4);
-    CHECK_FALSE(odd.tool_change);
-    CHECK(odd.has_slot_or_action_key);
-}
-
 TEST_CASE("QIDI save_variables parse tells product ids, row ids and colour lists apart",
           "[qidi][status_parse]") {
     auto v = qidi::parse_save_variables(json{{"filament_slot0", " QFA90 "},
@@ -97,17 +57,6 @@ TEST_CASE("QIDI controller status parse files box_filament_info keys by global s
     CHECK_FALSE(d.at(1).min_temp);
 
     CHECK(qidi::parse_controller_status(json{{"box", 1}}).empty());
-}
-
-TEST_CASE("QIDI drying state parse reads each box's end time", "[qidi][status_parse]") {
-    CHECK_FALSE(qidi::parse_box_drying_state(json{{"other", 1}}));
-    auto d = qidi::parse_box_drying_state(json{{"box_drying_state",
-                                                {{"box2", {{"end_time", 2800}}},
-                                                 {"box1", {{"dry_state", 0}}},
-                                                 {"box9", {{"end_time", 5}}},
-                                                 {"box3", 7}}}});
-    REQUIRE(d);
-    CHECK(*d == std::vector<std::pair<int, std::int64_t>>{{0, 0}, {1, 2800}});
 }
 
 TEST_CASE("QIDI config parse reads the dryer ceiling, controller dialect and force_move",

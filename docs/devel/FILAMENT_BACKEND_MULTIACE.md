@@ -268,7 +268,7 @@ unit count are side-feeder heads; the first head the units feed starts routed an
 `ACE_UNLOAD_HEAD` answer by routing (or clearing) and walking the head's channel_state, an
 unload parking at `preload_finish`; a feeder head loads from its side port (no route) and
 `ACE_UNLOAD_ALL_HEADS` unloads every head whose sensor sees filament, feeder heads
-included. `tests/unit/test_ams_mock_multiace_parity.cpp` pins the frame to the real
+included. `tests/unit/test_ams_lane_bar.cpp` pins the frame to the real
 parser and backend. Full knob table: `docs/devel/MOCK_ENVIRONMENT_VARIABLES.md` under
 `HELIX_MOCK_AMS`.
 

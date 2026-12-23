@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The compact translation packs are build output (TRANS_HXTR in mk/translations.mk):
 # make writes them from ui_xml/translations/*.xml, and writes them again when an
 # XML or the writer changes, so editing a translation and running make is enough.

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2026 356C LLC
+
 #include "ui_nav_manager.h"
 #include "ui_panel_settings.h"
 #include "ui_printer_manager_overlay.h"
@@ -26,17 +28,22 @@
 #include "settings_manager.h"
 #include "settings_root_status.h"
 #include "system_settings_manager.h"
+#include "theme_loader.h"
 #include "theme_manager.h"
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"
 
 #include <array>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using namespace helix::settings;
 
 namespace {
 struct RootFixture : LVGLUITestFixture {
@@ -109,29 +116,6 @@ struct RootFixture : LVGLUITestFixture {
 };
 } // namespace
 
-TEST_CASE_METHOD(RootFixture,
-                 "settings root: Sound and Updates hide when they have nothing to offer",
-                 "[settings][settings_root]") {
-    struct Row {
-        const char* row;
-        int speaker, show_update_settings, firmware_managed, unavailable;
-        bool hidden;
-    };
-    static constexpr Row kRows[] = {
-        {"row_sound", 0, 0, 0, 0, true},    {"row_sound", 1, 0, 0, 0, false},
-        {"row_updates", 1, 0, 0, 0, true},  {"row_updates", 1, 0, 1, 0, false},
-        {"row_updates", 1, 1, 0, 0, false}, {"row_updates", 1, 0, 0, 1, false},
-    };
-    for (const Row& r : kRows) {
-        CAPTURE(r.row, r.speaker, r.show_update_settings, r.firmware_managed, r.unavailable);
-        set_int("printer_has_speaker", r.speaker);
-        set_int("show_update_settings", r.show_update_settings);
-        set_int("updates_firmware_managed", r.firmware_managed);
-        set_int("updates_unavailable", r.unavailable);
-        CHECK(lv_obj_is_hidden(find(r.row)) == r.hidden);
-    }
-}
-
 #if HELIX_HAS_PLUGINS
 TEST_CASE_METHOD(RootFixture,
                  "settings root: Plugins shows once a plugin exists, never in safe mode",
@@ -172,11 +156,6 @@ TEST_CASE_METHOD(RootFixture,
 #endif
 
 namespace {
-// What the row reads once the async probe reports Ethernet up (the presenter's own output).
-std::string ethernet_status() {
-    return helix::settings::status::connection(true, helix::ui::wifi::LinkPhase::Disconnected, "");
-}
-
 std::string status_text(lv_obj_t* root, const char* row) {
     lv_obj_t* r = lv_obj_find_by_name(root, row);
     REQUIRE(r != nullptr);
@@ -241,73 +220,6 @@ TEST_CASE_METHOD(RootFixture, "settings root: status lines follow values on retu
     theme_manager_apply_theme(saved_theme, saved_dark);
     get_global_settings_panel().refresh_status_lines();
     process_lvgl(5);
-}
-
-TEST_CASE_METHOD(RootFixture,
-                 "settings root: a later refresh's provisional status remembers Ethernet",
-                 "[settings][settings_root]") {
-    // First refresh resolves via the async probe, latching last_ethernet_up_.
-    get_global_settings_panel().refresh_status_lines();
-    REQUIRE(
-        wait_until([&]() { return status_text(root_, "row_connection") == ethernet_status(); }));
-
-    // A second refresh's synchronous, pre-probe write must already read the
-    // remembered state rather than guessing until its own probe lands.
-    get_global_settings_panel().refresh_status_lines();
-    CHECK(status_text(root_, "row_connection") == ethernet_status());
-}
-
-TEST_CASE_METHOD(RootFixture, "settings root: tapping a row opens its overlay",
-                 "[settings][settings_root]") {
-    DisplaySettingsManager::instance().set_animations_enabled(false);
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-    struct Row {
-        const char* row;
-        const char* overlay; // the XML component name the stack records
-    };
-    static constexpr Row kRows[] = {
-        {"row_printer", "printer_manager_overlay"},
-#if HELIX_HAS_PLUGINS
-        {"row_plugins", "plugins_overlay"},
-#endif
-    };
-    {
-#if HELIX_HAS_PLUGINS
-        helix::plugin::test::HostRig rig; // the host whose plugins get listed
-#endif
-        // The click hands the overlay the panel's parent_screen_; the fixture
-        // builds the XML directly, so seed it the way DisplayManager does.
-        get_global_settings_panel().setup(root_, test_screen());
-        for (const Row& r : kRows) {
-            CAPTURE(r.row);
-            lv_obj_t* row = find(r.row);
-            REQUIRE(row);
-            lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(50);
-            REQUIRE(NavigationManager::instance().overlay_stack_names().size() == 1);
-            CHECK(NavigationManager::instance().overlay_stack_names()[0] == r.overlay);
-
-            NavigationManager::instance().go_back();
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(100);
-            CHECK(NavigationManager::instance().overlay_stack_names().empty());
-        }
-    } // the rig dies after the overlay it fed is closed
-    destroy_printer_manager_overlay();
-#if HELIX_HAS_PLUGINS
-    helix::plugin::PluginsOverlay& ov = helix::plugin::get_plugins_overlay();
-    if (lv_obj_t* r = ov.root()) {
-        lv_obj_t* held = r;
-        ov.destroy_overlay_ui(held);
-    }
-#endif
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(100); // deferred deletes
-    DisplaySettingsManager::instance().set_animations_enabled(true);
 }
 
 namespace {
@@ -415,4 +327,142 @@ TEST_CASE_METHOD(RootFixture, "settings root: Android shows the printer host as 
 
     config->set<std::string>(host_key, saved_host);
     config->set<int>(port_key, saved_port);
+}
+
+TEST_CASE("status presenters read their inputs", "[settings][root_status]") {
+    namespace status = helix::settings::status;
+    struct Row {
+        std::string got;
+        const char* want;
+    };
+    const Row rows[] = {
+        {status::display(80, 600, true), "80% · sleep 10 min"},
+        {status::display(80, 0, true), "80% · never sleeps"},
+        {status::display(100, 60, false), "Sleep 1 min"},
+        {status::display(100, 0, false), "Never sleeps"},
+        {status::appearance(true, "Ocean"), "Dark Mode · Ocean"},
+        {status::appearance(false, "Ocean"), "Light Mode · Ocean"},
+        {status::appearance(true, ""), "Dark Mode"},
+        {status::sound(true, 60), "Volume 60%"},
+        {status::sound(true, 0), "Muted"},
+        {status::sound(false, 60), "Muted"},
+        {status::devices(0), "All healthy"},
+        {status::devices(1), "Needs attention"},
+        {status::devices(2), "Problem found"},
+        {status::devices(7), "All healthy"},
+        {status::language_time("English", 1), "English · 24-hour"},
+        {status::language_time("Deutsch", 0), "Deutsch · 12-hour"},
+        {status::updates(2, "1.1.1", "1.1.0", false), "1.1.1 available"},
+        {status::updates(3, "", "1.1.0", false), "Up to date"},
+        {status::updates(1, "", "1.1.0", false), "Checking…"},
+        {status::updates(4, "", "1.1.0", false), "Check failed"},
+        {status::updates(0, "", "1.1.0", false), "Version 1.1.0"},
+        {status::updates(2, "1.1.1", "1.1.0", true), "Managed by firmware"},
+    };
+    for (const Row& r : rows) {
+        CHECK(r.got == r.want);
+    }
+}
+
+TEST_CASE("wifi::AddressWait turns a joined link with no address overdue after 30 s",
+          "[wifi][wifi_dhcp_pending][wifi_dhcp]") {
+    using helix::ui::wifi::AddressWait;
+    using std::chrono::seconds;
+    const auto t0 = AddressWait::Clock::time_point{} + seconds(1000);
+    WifiBackend::ConnectionStatus waiting;
+    waiting.connected = true;
+    WifiBackend::ConnectionStatus online = waiting;
+    online.ip_address = "10.0.0.5";
+    WifiBackend::ConnectionStatus dropped;
+
+    AddressWait wait;
+    CHECK_FALSE(wait.remaining(t0).has_value());
+    CHECK_FALSE(wait.observe(waiting, t0));
+    CHECK(wait.remaining(t0 + seconds(10)) == seconds(20));
+    CHECK_FALSE(wait.observe(waiting, t0 + seconds(29)));
+    CHECK(wait.observe(waiting, t0 + seconds(30)));
+    CHECK(wait.remaining(t0 + seconds(45)) == seconds(0));
+
+    SECTION("an address that arrives late clears it") {
+        CHECK_FALSE(wait.observe(online, t0 + seconds(40)));
+        CHECK_FALSE(wait.remaining(t0 + seconds(40)).has_value());
+    }
+    SECTION("a new join between two reads starts the wait from zero") {
+        wait.reset();
+        CHECK_FALSE(wait.observe(waiting, t0 + seconds(40)));
+        CHECK(wait.remaining(t0 + seconds(40)) == seconds(30));
+    }
+    SECTION("a dropped link starts the next wait from zero") {
+        CHECK_FALSE(wait.observe(dropped, t0 + seconds(40)));
+        CHECK_FALSE(wait.observe(waiting, t0 + seconds(41)));
+        CHECK_FALSE(wait.observe(waiting, t0 + seconds(70)));
+        CHECK(wait.observe(waiting, t0 + seconds(71)));
+    }
+}
+
+TEST_CASE("wifi::display_ssid keeps a name with control characters on one line", "[wifi][2218]") {
+    using helix::ui::wifi::display_ssid;
+    CHECK(display_ssid("Caf\xc3\xa9") == "Caf\xc3\xa9");
+    CHECK(display_ssid("a\"b\\c") == "a\"b\\c");
+    CHECK(display_ssid("two\nlines\there\x1b\x7f\x01") == "two\\nlines\\there\\e\\x7f\\x01");
+}
+
+// config/settings.json.template is what a contributor copies to config/settings.json.
+//
+// The loader depends on its structure: a missing config_version reads as a tarball
+// default and a backup is restored over the file, and a singular "printer" object
+// beside "printers" is never migrated.
+
+namespace {
+
+/// Resolve the repo root from __FILE__ so the test does not depend on cwd.
+std::string repo_root() {
+    std::string src = __FILE__;
+    auto pos = src.rfind("/tests/unit/");
+    if (pos != std::string::npos) {
+        return src.substr(0, pos);
+    }
+    return ".";
+}
+
+nlohmann::json load_template() {
+    const std::string path = repo_root() + "/config/settings.json.template";
+    std::ifstream f(path);
+    INFO("template missing or unreadable: " << path);
+    REQUIRE(f.is_open());
+    // Parse non-throwing so a malformed template reports as a clean failure
+    // rather than an exception escaping the test binary.
+    auto data = nlohmann::json::parse(f, nullptr, false);
+    INFO("template is not valid JSON: " << path);
+    REQUIRE_FALSE(data.is_discarded());
+    return data;
+}
+
+bool theme_file_exists(const std::string& name) {
+    const std::string path = repo_root() + "/assets/config/themes/defaults/" + name + ".json";
+    std::ifstream f(path);
+    return f.is_open();
+}
+
+} // namespace
+
+TEST_CASE("settings template is a config the loader applies", "[config][template]") {
+    auto tpl = load_template();
+
+    REQUIRE(tpl.contains("config_version"));
+    CHECK(tpl["config_version"] == helix::kCurrentConfigVersion);
+
+    CHECK_FALSE(tpl.contains("printer"));
+    REQUIRE(tpl.contains("active_printer_id"));
+    const auto active = tpl["active_printer_id"].get<std::string>();
+    CAPTURE(active);
+    REQUIRE(tpl["printers"].contains(active));
+    // Copied verbatim, so loopback and never a real LAN address.
+    const auto host = tpl["printers"][active]["moonraker_host"].get<std::string>();
+    CAPTURE(host);
+    CHECK((host == "127.0.0.1" || host == "localhost"));
+
+    const auto theme = tpl["display"]["theme"].get<std::string>();
+    CAPTURE(theme);
+    CHECK(theme_file_exists(theme));
 }

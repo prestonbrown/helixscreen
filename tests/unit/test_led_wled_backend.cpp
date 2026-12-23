@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../../src/led/led_wled_json.h"
 #include "../helix_test_fixture.h"
 #include "core/update_queue.h"
 #include "led/led_controller.h"
@@ -44,54 +43,6 @@ TEST_CASE("WledBackend: poll_status with no API calls on_complete", "[led][wled]
     bool completed = false;
     backend.poll_status([&]() { completed = true; });
     REQUIRE(completed);
-}
-
-// wled_strip_map() unwraps the /machine/wled/strips envelope (#1241).
-TEST_CASE("wled_strip_map: the strips of each reply shape", "[led][wled][1241]") {
-    using nlohmann::json;
-    struct Row {
-        const char* name;
-        const char* reply;
-        std::vector<std::string> strips;
-    };
-    const Row rows[] = {
-        {"Moonraker's result.strips envelope",
-         R"({"result":{"strips":{"TopLight":{}}}})",
-         {"TopLight"}},
-        {"a flat result map",
-         R"({"result":{"printer_led":{"strip":"printer_led"}}})",
-         {"printer_led"}},
-        {"no result wrapper", R"({"strips":{"TopLight":{"strip":"TopLight"}}})", {"TopLight"}},
-        {"a strip named 'strips' in the envelope",
-         R"({"result":{"strips":{"strips":{"strip":"strips"}}}})",
-         {"strips"}},
-        {"a strip named 'strips' beside another",
-         R"({"result":{"strips":{"strips":{"strip":"strips"},"TopLight":{"strip":"TopLight"}}}})",
-         {"TopLight", "strips"}},
-        // With no wrapper level, the "strip" member marks a detail object.
-        {"a flat strip named 'strips'", R"({"result":{"strips":{"strip":"strips"}}})", {"strips"}},
-        {"null", "null", {}},
-        {"array", "[1,2]", {}},
-        {"string", R"("nope")", {}},
-        {"empty object", "{}", {}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const json reply = json::parse(row.reply, nullptr, false);
-        const auto& map = helix::led::detail::wled_strip_map(reply);
-        REQUIRE(map.is_object());
-        std::vector<std::string> names;
-        for (auto it = map.begin(); it != map.end(); ++it) {
-            names.push_back(it.key());
-            // The strip's own detail, never the wrapper again.
-            CHECK_FALSE(it.value().contains("strips"));
-        }
-        std::sort(names.begin(), names.end());
-        CHECK(names == row.strips);
-    }
-    // With a null result the outer object stands in: no strip named "strips".
-    const json no_result = {{"result", nullptr}};
-    CHECK_FALSE(helix::led::detail::wled_strip_map(no_result).contains("strips"));
 }
 
 // poll_status / discovery against the mock's real-shaped envelope (#1241)

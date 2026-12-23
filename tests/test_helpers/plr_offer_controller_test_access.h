@@ -10,7 +10,7 @@
  * evaluate_offer() is the one place the controller decides; every observer
  * routes into it. Calling it directly is what lets a test assert the DECISION
  * without also asserting the modal rendering, which
- * tests/unit/test_plr_prompt.cpp deliberately does not cover.
+ * tests/unit/test_plr_state.cpp deliberately does not cover.
  *
  * prompted_this_connect_ is the faithful proxy for "it offered": the controller
  * sets it on the success path only, immediately before showing the prompt.

@@ -104,8 +104,6 @@ esac
 exit 0"
 }
 
-# Platform filtering
-
 @test "check_klipper_ecosystem: skips on pi and pi32" {
     local p
     for p in pi pi32; do
@@ -113,8 +111,6 @@ exit 0"
         [ "$status" -eq 0 ] && [ -z "$output" ] || { echo "row: $p: $output"; return 1; }
     done
 }
-
-# Happy path: both services running and responsive
 
 @test "check_klipper_ecosystem: passes when both klipper and moonraker running" {
     local ps_file="$BATS_TEST_TMPDIR/ps_output"
@@ -128,8 +124,6 @@ EOF
     [ "$status" -eq 0 ]
     [[ "$output" == *"Klipper and Moonraker are running"* ]]
 }
-
-# Warning cases (non-interactive continues with warning)
 
 @test "check_klipper_ecosystem: names the service that is not running and carries on" {
     local ps_file="$BATS_TEST_TMPDIR/ps_output" name running
@@ -155,11 +149,6 @@ ROWS
             [[ "$output" == *"Continuing installation"* ]] || { echo "row: $port: $output"; return 1; }
     done
 }
-
-# The prompt reads the terminal device (tty_confirm); with none, it continues.
-# test_installer_plan.bats drives the device and the dry-run skip.
-
-# Hosts whose bare ps does not list every process
 
 # Each source alone counts: systemd units (procps ps hides other sessions),
 # `ps -e`, BusyBox `ps w` (which rejects -e), and /proc.
@@ -202,8 +191,6 @@ ROWS
     contains "Moonraker does not appear to be running" "$output"
 }
 
-# Processes that only name Klipper or Moonraker are neither
-
 @test "check_klipper_ecosystem: a klippy.log tail, an editor, KlipperScreen and moonraker-obico in /proc -> warns about both" {
     mock_command_script ps "echo '  PID USER COMMAND'"
     mock_proc_cmdline 201 tail -f /usr/data/printer_data/logs/klippy.log
@@ -234,5 +221,3 @@ EOF2
     contains "Klipper does not appear to be running" "$output"
     contains "Moonraker does not appear to be running" "$output"
 }
-
-# The HTTP probe follows the process probes

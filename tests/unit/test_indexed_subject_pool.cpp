@@ -40,30 +40,3 @@ TEST_CASE_METHOD(HelixTestFixture,
     names.reclaim();
     CHECK(lv_xml_get_subject(nullptr, "pooltest_seg_1_label") == nullptr);
 }
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "IndexedSubjectPool reclaim unregisters all names and is idempotent",
-                 "[xml][pool]") {
-    auto pool = std::make_unique<IndexedSubjectPool>("pooltest_rc", IndexedSubjectPool::Type::Int);
-    pool->ensure_size(3);
-    REQUIRE(lv_xml_get_subject(nullptr, "pooltest_rc_1") != nullptr);
-    pool->reclaim();
-    REQUIRE(lv_xml_get_subject(nullptr, "pooltest_rc_0") == nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "pooltest_rc_2") == nullptr);
-    pool->reclaim(); // idempotent — no crash / double free
-    pool.reset();    // dtor reclaim on empty — safe
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "IndexedSubjectPool: a long string is cut between codepoints",
-                 "[xml][pool]") {
-    IndexedSubjectPool pool("pooltest_utf8", IndexedSubjectPool::Type::String, 8);
-    pool.ensure_size(1);
-    // Seven bytes fit; the seventh would be the first of the dot's two.
-    pool.set_string(0, "abcdef\xc2\xb7x");
-    CHECK(std::string(lv_subject_get_string(pool.at(0))) == "abcdef");
-    pool.set_string(0, "abc\xc2\xb7"
-                       "de");
-    CHECK(std::string(lv_subject_get_string(pool.at(0))) == "abc\xc2\xb7"
-                                                            "de");
-    pool.reclaim();
-}

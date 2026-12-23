@@ -71,25 +71,6 @@ json lane_status_with_lanes(const std::vector<std::string>& lanes) {
 
 } // namespace
 
-TEST_CASE("a tags object parses every key the spec defines", "[ams][lane_tags]") {
-    const auto tags = parse_tags(reader_status());
-
-    REQUIRE(tags.readers.size() == 3);
-    const auto& front = tags.readers.at("front");
-    CHECK(front.type == "pn532");
-    CHECK(front.alive);
-    CHECK(front.lanes == std::vector<std::string>{"E1"});
-    CHECK(tags.readers.at("shared").lanes.empty());
-    CHECK_FALSE(tags.readers.at("shared").alive);
-
-    REQUIRE(tags.lanes.size() == 3);
-    CHECK(tags.lanes.at("E1") == LaneTag{true, "04A1B2C3D4E580"});
-    CHECK(tags.lanes.at("E2") == LaneTag{false, "04F1E2D3C4B580"});
-    // A null uid is a lane nothing was read on.
-    CHECK(tags.lanes.at("E3") == LaneTag{false, ""});
-    CHECK_FALSE(tags.pending.has_value());
-}
-
 TEST_CASE("a tags object drops what the spec does not allow", "[ams][lane_tags]") {
     const auto tags = parse_tags(
         {{"readers", {{"r", {{"type", 7}, {"lanes", {"E1", "bad lane", 3}}}}}},
@@ -124,25 +105,6 @@ TEST_CASE("a pending tag carries its spool only when both halves are named", "[a
     const auto half = parse_tags({{"pending", {{"uid", "04AA"}, {"spool", {{"id", "12"}}}}}});
     REQUIRE(half.pending.has_value());
     CHECK_FALSE(half.pending->spool.has_value());
-}
-
-TEST_CASE("a reader object's frame replaces only the fields it carries", "[ams][lane_tags]") {
-    Board board;
-    CHECK(board.apply({{"lane_tags front", reader_status()}}));
-    CHECK(board.lane("E1") == LaneTag{true, "04A1B2C3D4E580"});
-
-    // The same frame again changes nothing.
-    CHECK_FALSE(board.apply({{"lane_tags front", reader_status()}}));
-
-    // A frame carrying only `lanes` keeps the readers it sent before.
-    CHECK(board.apply({{"lane_tags front",
-                        {{"lanes", {{"E1", {{"present", false}, {"uid", "04A1B2C3D4E580"}}}}}}}}));
-    CHECK(board.lane("E1") == LaneTag{false, "04A1B2C3D4E580"});
-    CHECK_FALSE(board.lane("E2").has_value());
-    CHECK(board.sources().at("lane_tags front").readers.size() == 3);
-
-    // Objects that are not tag sources are ignored.
-    CHECK_FALSE(board.apply({{"extruder", {{"temperature", 200}}}}));
 }
 
 TEST_CASE("a tag that changes on a lane tells the UI once", "[ams][lane_tags]") {

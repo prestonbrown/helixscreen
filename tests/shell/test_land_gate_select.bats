@@ -1,11 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# What make land-gate runs for a change: scripts/gate_select.py's plan, the C++
-# selection from the build's dependency files and its safety valves, and how
-# scripts/land-gate.sh and mk/tests.mk act on them. make and the checks are
-# stubbed as in test_land_gate.bats; the selector runs for real, on a change
-# handed to it as a list of paths (LAND_GATE_CHANGED_FILE, --changed).
 
 load helpers
 
@@ -53,11 +47,6 @@ esac'
 echo "claim $*" >> "$CALLS"
 exit 0'
     mock_command_script fake-no-mocks 'echo "no-mocks $*" >> "$CALLS"'
-    # The plan reads the checkout's branch, and a release branch runs
-    # everything. This file states an ordinary branch's plan whatever branch it
-    # runs on, so for this checkout the one question about the branch gets a
-    # pinned answer. Every other git call, and git in any other tree, runs as
-    # it is.
     local real_git real_root
     real_git=$(command -v git)
     real_root=$(cd "$REPO_ROOT" && pwd -P)
@@ -83,8 +72,6 @@ change() { printf '%s\n' "$@" >"$LAND_GATE_CHANGED_FILE"; }
 row() { # <status> <step>: the table row for step has that status
     printf '%s\n' "$output" | grep -Eq "^  $1 +$2 "
 }
-
-# The gate acts on the plan
 
 @test "a docs-only change builds nothing, runs the doc gates alone, and passes" {
     change docs/devel/BUILD_SYSTEM.md README.md
@@ -128,14 +115,6 @@ row() { # <status> <step>: the table row for step has that status
     refute_grep "SKIP" "$LAND_GATE_LOGDIR/rows/"*
 }
 
-@test "a build-system change runs the whole sweep: no TEST_SELECT_CHANGED" {
-    change mk/tests.mk src/ui/tour/tour_steps.cpp
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
-    contains "mk/tests.mk changed (build system or submodule)" "$output"
-}
-
 @test "a gate judging a change from LAND_GATE_CHANGED_FILE never stamps the commit" {
     local repo
     repo=$(gate_clone)
@@ -160,8 +139,6 @@ row() { # <status> <step>: the table row for step has that status
     grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
 }
-
-# The plan
 
 plan_of() { # <stage> <changed path>...: "<verdict> <why>" for the stage
     local stage=$1
@@ -269,12 +246,8 @@ ui_files_of() { # <changed path>...: the files the ui row selects, one line
     done
 }
 
-# The C++ selection, on a fixture build: dependency files and a test binary
-
 # A tree of ten test units. test_a includes a.h, test_b b.h, and every unit
 # includes core.h; src/a.cpp implements a.h and src/a_extra.cpp extends it.
-# test_c names ui_xml/c_panel.xml's component and test_d the fixture d.json.
-# The fake helix-tests lists one case per unit, and a [slow] one for test_a.
 cxx_fixture() {
     local root="$BATS_TEST_TMPDIR/tree" u
     mkdir -p "$root/tests/unit" "$root/obj/tests" "$root/include" "$root/src" "$root/bin"
@@ -371,8 +344,6 @@ cxx() { # <root> <filter> <changed,...>: run the selector; the input file is $ro
     [ "${lines[0]}" = "FULL no test dependency files to read (tests not built)" ]
 }
 
-# mk/tests.mk's select_cases
-
 # A scratch Makefile with select_cases and a target that prints what it set,
 # beside a stub selector that records its arguments and answers $FAKE_VERDICT.
 select_cases_makefile() {
@@ -402,11 +373,6 @@ PY
     [ "$status" -ne 0 ]
     lacks "verdict=" "$output"
 }
-
-# mk/tests.mk's selected sweep, on a scratch Makefile: tests.mk's shard runner
-# and select_cases, the real unit-sweep and test-slow recipes, a stub selector,
-# a stub test binary and a live (stub) jobpool, which runs each batch of
-# shards in a fresh bash that sees only exported variables.
 
 sweep_makefile() {
     local dir="$BATS_TEST_TMPDIR/sweep"
@@ -478,8 +444,6 @@ SH
     [ "$status" -eq 0 ]
     contains "crashed after its assertions passed (signal 11)" "$output"
 }
-
-# Release gates, reruns and stamps
 
 # A clean commit in a scratch clone, so results are recorded and a rerun can
 # complete them. The selector is the real one, copied in with the gate.

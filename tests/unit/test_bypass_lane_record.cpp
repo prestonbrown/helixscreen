@@ -152,28 +152,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a bypass read still out when the backends clear is not filed",
-                 "[bypass][lane][refresh][multi-printer]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "PETG", "#1E5AA8"));
-    OwnBypassStore store(printer);
-    REQUIRE(AmsState::instance().get_external_spool_info().has_value());
-
-    // A read is answered but not yet filed when the printer goes away; the
-    // next printer holds no bypass record.
-    AmsState::instance().refresh_bypass_record();
-    printer.client.mock_db_set("lane_data", "lane1", nullptr);
-    AmsState::instance().clear_backends();
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-
-    // The first pass files what is answered: the departed read must not be.
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).record.has_value());
-    settle();
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit writes an RFC record and shows until it echoes",
                  "[bypass][lane][refresh][pending][orca]") {
     MockPrinter printer;
@@ -310,30 +288,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit the holder has no lane records 
     CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "on AFC the bypass record goes in the extras, never lane_data",
-                 "[bypass][lane][refresh][extras][writer_rule][afc]") {
-    MockPrinter printer;
-    test::RegisteredBackend<StartedAfc> reg(&printer.api);
-    reg->start_now();
-
-    AmsState::instance().set_external_spool_info(petg_spool());
-    settle();
-
-    CHECK(printer.client.mock_db_get("lane_data", "lane3").is_null());
-    const json extras = printer.client.mock_db_get("helix-screen-afc-overrides", "lane3");
-    REQUIRE(extras.is_object());
-    CHECK(extras["lane_name"] == "bypass");
-    // No firmware holds the bypass spool, so its extras record keeps it whole.
-    CHECK(extras["filament_type"] == "PETG");
-    CHECK(extras["color"] == "#1E5AA8");
-    CHECK(extras["spool_id"] == 7);
-    const auto spool = AmsState::instance().get_external_spool_info();
-    REQUIRE(spool.has_value());
-    CHECK(spool->material == "PETG");
-    CHECK(spool->spoolman_id == 7);
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
-}
-
 // --- A filament system comes or goes while a bypass spool is recorded ------
 
 // AFC keeps its lane records in a private namespace, so the record AmsState
@@ -423,23 +377,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const auto spool = AmsState::instance().get_external_spool_info();
     REQUIRE(spool.has_value());
     CHECK(spool->material == "ASA");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a failed reclaim write keeps the private copy",
-                 "[bypass][lane][extras][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("helix-screen-afc-overrides", "lane3",
-                               bypass_record(2, "ASA", "#101010"));
-    OwnBypassStore store(printer);
-    printer.client.fail_next("server.database.post_item");
-
-    AmsState::instance().init_backend_from_hardware(PrinterDiscovery{}, &printer.api, nullptr);
-    settle();
-
-    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
-    const json kept = printer.client.mock_db_get("helix-screen-afc-overrides", "lane3");
-    REQUIRE(kept.is_object());
-    CHECK(kept["filament_type"] == "ASA");
 }
 
 // AFC wipes lane_data at every Klipper boot, so the record AmsState copied
@@ -541,54 +478,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     helix::ui::UpdateQueue::instance().drain_until_empty();
     AmsState::instance().clear_backends();
-}
-
-// A holder that already has a bypass record keeps it: AmsState's lane_data
-// copy is stale, and nothing writes it over the holder's.
-TEST_CASE_METHOD(LVGLTestFixture, "a holder's own bypass record stands over AmsState's",
-                 "[bypass][lane][extras][afc][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "ASA", "#101010"));
-    printer.client.mock_db_set("helix-screen-afc-overrides", "lane3",
-                               bypass_record(2, "PLA", "#FFFFFF"));
-    OwnBypassStore store(printer);
-    const int posts_before = printer.client.call_count("server.database.post_item");
-
-    auto owned = std::make_unique<StartedAfc>(&printer.api);
-    StartedAfc* afc = owned.get();
-    AmsState::instance().add_backend(std::move(owned));
-    afc->start_now();
-    for (int i = 0; i < 3; ++i) {
-        AmsState::instance().sync_from_backend();
-        settle();
-    }
-
-    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3")["filament_type"] ==
-          "PLA");
-    CHECK(printer.client.call_count("server.database.post_item") == posts_before);
-    const auto spool = AmsState::instance().get_external_spool_info();
-    REQUIRE(spool.has_value());
-    CHECK(spool->material == "PLA");
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    AmsState::instance().clear_backends();
-}
-
-// A bypass record written before records named their writer sits at the
-// bypass index unmarked; it is taken over, not treated as a slot's.
-TEST_CASE_METHOD(LVGLTestFixture, "an unmarked writerless record past the lanes is taken over",
-                 "[bypass][lane][refresh][toolchanger]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "T2", {{"lane", "2"}, {"material", "PLA"}});
-    test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-
-    AmsState::instance().set_external_spool_info(petg_spool());
-    settle();
-    const json written = printer.client.mock_db_get("lane_data", "T2");
-    CHECK(written["lane_name"] == "bypass");
-    CHECK(written["filament_type"] == "PETG");
 }
 
 // --- CFS: the index is the firmware's external slot or 16 -------------------

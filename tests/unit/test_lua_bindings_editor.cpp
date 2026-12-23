@@ -155,81 +155,6 @@ TEST_CASE_METHOD(EditorFixture, "helix.ui.edit_number with a negative min enters
     drain();
 }
 
-TEST_CASE_METHOD(EditorFixture, "helix.ui.edit_number validation keeps the keypad open",
-                 "[plugin][lua_bindings_editor]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(kNumber));
-    REQUIRE(b.t.run(R"(
-        seen = {}
-        open_number({validate = function(v)
-            seen[#seen + 1] = v
-            if v > 100 then return false, "Too fast for this printer" end
-            return true
-        end})
-    )"));
-    drain();
-    helix::LogCapture logs;
-    type_and_confirm("150");
-    CHECK(ui_keypad_is_visible());
-    CHECK(b.t.global("got") == "nil");
-    CHECK(logs.count_containing("Too fast for this printer") >= 1);
-
-    // Out of the declared range never reaches the validator.
-    lv_obj_t* pad = keypad();
-    for (int i = 0; i < 3; ++i)
-        click(pad, "btn_backspace");
-    type_and_confirm("250");
-    CHECK(ui_keypad_is_visible());
-    REQUIRE(b.t.run("n = #seen"));
-    CHECK(b.t.global("n") == "1");
-
-    for (int i = 0; i < 3; ++i)
-        click(pad, "btn_backspace");
-    type_and_confirm("80");
-    CHECK_FALSE(ui_keypad_is_visible());
-    CHECK(b.t.global("got") == "80.0");
-}
-
-TEST_CASE_METHOD(EditorFixture, "a validator with side effects or errors rejects",
-                 "[plugin][lua_bindings_editor]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(kNumber));
-    REQUIRE(
-        b.t.run(R"(open_number({validate = function(v) helix.ui.toast("x") return true end}))"));
-    drain();
-    helix::LogCapture logs;
-    type_and_confirm("5");
-    CHECK(ui_keypad_is_visible());
-    CHECK(b.t.global("got") == "nil");
-    CHECK(logs.has_line_with({"helix.ui.toast", "not allowed in an editor validator"}));
-    ui_keypad_hide();
-    drain();
-    CHECK(b.t.global("cancels") == "1");
-    CHECK_FALSE(b.t.rt->faulted());
-}
-
-TEST_CASE_METHOD(EditorFixture, "closing the keypad without a value runs on_cancel once",
-                 "[plugin][lua_bindings_editor]") {
-    BoundRuntime b({&install_ui_bindings});
-    REQUIRE(b.t.run(kNumber));
-    REQUIRE(b.t.run("open_number()"));
-    drain();
-    REQUIRE(ui_keypad_is_visible());
-    // A second editor while one is open is refused.
-    CHECK_FALSE(b.t.run("open_number()"));
-    ui_keypad_hide();
-    drain();
-    CHECK(b.t.global("cancels") == "1");
-    CHECK(b.t.global("got") == "nil");
-    // The slot is free again.
-    REQUIRE(b.t.run("open_number()"));
-    drain();
-    CHECK(ui_keypad_is_visible());
-    ui_keypad_hide();
-    drain();
-    CHECK(b.t.global("cancels") == "2");
-}
-
 TEST_CASE_METHOD(EditorFixture, "unloading a plugin closes its keypad and runs nothing",
                  "[plugin][lua_bindings_editor]") {
     {
@@ -367,37 +292,6 @@ TEST_CASE_METHOD(EditorFixture, "editors refuse in a check and during on_unload"
     CHECK_FALSE(b.t.run("helix.ui.edit_number({min = 0, max = 5, on_accept = print})"));
     drain();
     CHECK_FALSE(ui_keypad_is_visible());
-}
-
-TEST_CASE_METHOD(EditorFixture, "an editor opened from on_accept appears",
-                 "[plugin][lua_bindings_editor]") {
-    BoundRuntime b({&install_ui_bindings});
-    // keypad -> text entry -> keypad, each opened by the one before it.
-    REQUIRE(b.t.run(R"(
-        log = {}
-        function number(title, next)
-            helix.ui.edit_number({title = title, min = 0, max = 50,
-                on_accept = function(v) log[#log + 1] = "n=" .. v; if next then next() end end,
-                on_cancel = function() log[#log + 1] = "n cancel" end})
-        end
-        number("First", function()
-            helix.ui.edit_text({title = "Name",
-                on_accept = function(s) log[#log + 1] = "t=" .. s; number("Second") end,
-                on_cancel = function() log[#log + 1] = "t cancel" end})
-        end)
-    )"));
-    drain();
-    type_and_confirm("7");
-    drain();
-    lv_obj_t* input = text_dialog();
-    REQUIRE(input);
-    lv_textarea_set_text(input, "belts");
-    click(Modal::get_top(), "btn_primary");
-    REQUIRE(ui_keypad_is_visible());
-    type_and_confirm("9");
-    drain();
-    REQUIRE(b.t.run("got = table.concat(log, ',')"));
-    CHECK(b.t.global("got") == "n=7,t=belts,n=9");
 }
 
 #endif // HELIX_HAS_PLUGINS

@@ -7,13 +7,21 @@
  *        tile default when a file is gone, and the pickers' "Your icons" section.
  */
 
+#include "ui_icon_picker.h"
+
+#include "../lvgl_test_fixture.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
 #if HELIX_HAS_IMAGE_ICONS
 
 #include "ui_fonts.h"
 #include "ui_icon.h"
-#include "ui_icon_codepoints.h"
 #include "ui_icon_image.h"
-#include "ui_icon_picker.h"
 #include "ui_user_icons.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -25,10 +33,6 @@
 #include "theme_manager.h"
 
 #include <filesystem>
-#include <string>
-#include <vector>
-
-#include "../catch_amalgamated.hpp"
 
 using namespace helix::ui;
 using helix::test::ScopedTempDir;
@@ -84,17 +88,6 @@ uint8_t corner_alpha(lv_obj_t* label) {
     return value;
 }
 
-int outlined(lv_obj_t* grid) {
-    int hit = -1;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(grid); ++i) {
-        if (lv_obj_has_state(lv_obj_get_child(grid, i), LV_STATE_CHECKED)) {
-            REQUIRE(hit == -1);
-            hit = static_cast<int>(i);
-        }
-    }
-    return hit;
-}
-
 const char* const kBuiltIns[] = {"fan", "flash"};
 
 } // namespace
@@ -134,41 +127,6 @@ TEST_CASE_METHOD(UserIconsFx, "user icons: a tile keeps a gone icon and draws it
     // It comes back with the file.
     REQUIRE(helix::test::write_square_png(icons() + "/flux.png", 32, 32));
     CHECK(std::string(icon::drawable_or("custom:flux", "play")) == "custom:flux");
-}
-
-TEST_CASE_METHOD(UserIconsFx, "icon grid: the user's icons follow the built-ins under a heading",
-                 "[user_icons][icon_picker]") {
-    AssetManager::register_fonts();
-    lv_obj_t* grid = lv_obj_create(test_screen());
-    std::vector<std::string> picked;
-    populate_icon_grid(grid, kBuiltIns, 2, "custom:flux",
-                       [&](const char* n) { picked.push_back(n); });
-
-    // Two built-ins, the heading, one custom cell.
-    REQUIRE(lv_obj_get_child_count(grid) == 4);
-    lv_obj_t* heading = lv_obj_get_child(grid, 2);
-    REQUIRE(lv_obj_find_by_name(heading, "custom_icons_heading"));
-    lv_obj_t* hint = lv_obj_find_by_name(heading, "custom_icons_hint");
-    REQUIRE(hint);
-    CHECK(lv_obj_is_hidden(hint));
-    CHECK(outlined(grid) == 3);
-
-    // The custom cell draws its picture on the cells' 24 px face.
-    lv_obj_t* face = lv_obj_find_by_name(lv_obj_get_child(grid, 3), "glyph");
-    REQUIRE(face);
-    const Drawn d = drawn(face);
-    CHECK(d.image);
-    CHECK(icon::image_icon_base_font(lv_obj_get_style_text_font(face, LV_PART_MAIN)) ==
-          &mdi_icons_24);
-
-    // A tap names the source; the outline moves past the heading by name.
-    lv_obj_send_event(lv_obj_get_child(grid, 3), LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(lv_obj_get_child(grid, 1), LV_EVENT_CLICKED, nullptr);
-    CHECK(picked == std::vector<std::string>{"custom:flux", "flash"});
-    refresh_icon_grid(grid, "flash");
-    CHECK(outlined(grid) == 1);
-    refresh_icon_grid(grid, "custom:flux");
-    CHECK(outlined(grid) == 3);
 }
 
 TEST_CASE_METHOD(UserIconsFx, "user icons: a file replaced by hand draws its new picture",
@@ -266,35 +224,6 @@ bool is_red(uint32_t rgb) {
 
 } // namespace
 
-TEST_CASE_METHOD(ColorIconsFx, "user icons: a color icon draws its own pixels at every size",
-                 "[user_icons][icons]") {
-    for (const char* size : {"md", "xl"}) {
-        CAPTURE(size);
-        lv_obj_t* ic = make_icon(test_screen(), "custom:logo", size);
-        // An image glyph a box of the icon's line, drawn red whatever color the icon has.
-        CHECK(glyph_format(ic) == LV_FONT_GLYPH_FORMAT_IMAGE);
-        const Drawn d = drawn(ic);
-        CHECK(d.image);
-        CHECK(d.side == static_cast<uint32_t>(icon::font_for_size(size)->line_height));
-        icon::set_color(ic, lv_color_hex(0x00FF00), LV_OPA_COVER);
-        CHECK(is_red(center_rgb(ic)));
-        icon::set_variant(ic, "primary");
-        CHECK(is_red(center_rgb(ic)));
-        lv_obj_delete(ic);
-    }
-    CHECK(icon::keeps_own_colors("custom:logo"));
-    CHECK_FALSE(icon::keeps_own_colors("custom:flux"));
-    CHECK_FALSE(icon::keeps_own_colors("home"));
-    CHECK_FALSE(icon::keeps_own_colors("custom:gone"));
-
-    // The mono icon beside it is still an A8 mask in the icon's color.
-    lv_obj_t* mono = make_icon(test_screen(), "custom:flux", "xl");
-    CHECK(glyph_format(mono) == LV_FONT_GLYPH_FORMAT_A8);
-    icon::set_color(mono, lv_color_hex(0x00FF00), LV_OPA_COVER);
-    CHECK(center_rgb(mono) == 0x00FF00);
-    lv_obj_delete(mono);
-}
-
 TEST_CASE_METHOD(ColorIconsFx, "user icons: a theme switch recolors a mono icon, never a color one",
                  "[user_icons][icons][theme]") {
     lv_obj_t* color = make_icon(test_screen(), "custom:logo", "lg");
@@ -391,3 +320,59 @@ TEST_CASE_METHOD(ColorIconsFx, "image icons: the sweep timer frees what no label
 }
 
 #endif // HELIX_HAS_IMAGE_ICONS
+
+using namespace helix::ui;
+
+namespace {
+
+const char* const kIcons[] = {"fan", "flash", "radiator"};
+
+int outlined(lv_obj_t* grid) {
+    int hit = -1;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(grid); ++i) {
+        if (lv_obj_get_style_border_width(lv_obj_get_child(grid, i), LV_PART_MAIN) > 0) {
+            REQUIRE(hit == -1);
+            hit = static_cast<int>(i);
+        }
+    }
+    return hit;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "icon grid: a tap reports the icon name and refresh moves the outline",
+                 "[icon_picker]") {
+    lv_obj_t* grid = lv_obj_create(test_screen());
+    std::vector<std::string> picked;
+    populate_icon_grid(grid, kIcons, 3, "fan", [&](const char* n) { picked.push_back(n); });
+    CHECK(outlined(grid) == 0);
+
+    lv_obj_send_event(lv_obj_get_child(grid, 2), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(picked.size() == 1);
+    CHECK(picked[0] == "radiator");
+
+    refresh_icon_grid(grid, "radiator");
+    CHECK(outlined(grid) == 2);
+    refresh_icon_grid(grid, "not-an-icon");
+    CHECK(outlined(grid) == -1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "icon grid: cells are freed after a modal disarms the tree",
+                 "[icon_picker][lifetime]") {
+    // A closing modal nulls user_data on every object in its dialog so nothing
+    // dispatches into a freed owner during the exit animation. The cells must
+    // still free what they own when the tree is deleted afterwards.
+    lv_obj_t* grid = lv_obj_create(test_screen());
+    auto token = std::make_shared<int>(0);
+    std::weak_ptr<int> alive = token;
+    populate_icon_grid(grid, kIcons, 3, "", [token](const char*) {});
+    token.reset();
+    REQUIRE_FALSE(alive.expired());
+
+    for (uint32_t i = 0; i < lv_obj_get_child_count(grid); ++i) {
+        lv_obj_set_user_data(lv_obj_get_child(grid, i), nullptr);
+    }
+    lv_obj_delete(grid);
+    CHECK(alive.expired());
+}

@@ -1,13 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/design_ratchets.py and its qc wrapper, scripts/qc/design_ratchets.sh.
-#
-# The architecture ratchets warn instead of failing (prestonbrown/helixscreen#2004), and the
-# warning is only worth having if it names the rule, why it exists, where it is written down
-# and the exact new site, and never fires on a site the change did not add. Each rule is
-# driven here through a scratch repository that carries this tree's scripts, so the checker
-# each rule calls is the real one.
+# Meta-test for scripts/design_ratchets.py (#2004): the warning names the rule,
+# why it exists, its doc and the new site. Driven in a scratch repo carrying
+# this tree's scripts.
 
 setup() {
     load helpers
@@ -29,7 +25,6 @@ setup() {
     printf 'class OldGlobal { int x; };\n' > "$REPO/src/printer/old.cpp"
     git -C "$REPO" add -A
     git -C "$REPO" commit -qm base
-    BASE_SHA=$(git -C "$REPO" rev-parse --short=9 HEAD)
     git -C "$REPO" checkout -qb feature
 }
 
@@ -52,29 +47,3 @@ stage() { # <path> <text>
     contains "src/printer/state.cpp:4:" "$output"
     contains "Ratchet: <rule>: <reason>" "$output"
 }
-
-# --- the qc wrapper and the driver -----------------------------------------------
-
-qc_design() { # <staged-only>
-    run bash -c '
-        STAGED_ONLY="$2"; QC_TMP="$(mktemp -d)"; export QC_TMP
-        . scripts/qc/_lib.sh; . scripts/qc/design_ratchets.sh
-        cd "$1" && qc_design_ratchets; rc=$?
-        echo "--- note:"; cat "$QC_TMP/design_ratchets.note" 2>/dev/null; exit $rc' _ "$REPO" "$1"
-}
-
-# AmsBackend's virtual count ratchets down: the header at its ceiling takes no net new hook.
-ams_header_at_ceiling() { # <extra-count>: the committed header holds ceiling+N virtuals
-    local ceiling n
-    ceiling=$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import design_ratchets as d; print(d.AMS_BACKEND_VIRTUAL_CEILING)')
-    {
-        printf 'class AmsBackend {\npublic:\n    virtual ~AmsBackend() = default;\n'
-        for ((n = 1; n <= ceiling + ${1:-0}; n++)); do
-            printf '    [[nodiscard]] virtual int hook_%d() const { return 0; }\n' "$n"
-        done
-        printf '};\n'
-    } >"$REPO/include/ams_backend.h"
-    git -C "$REPO" add include/ams_backend.h
-    git -C "$REPO" commit -qm "the AMS base at its ceiling"
-}
-

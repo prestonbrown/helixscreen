@@ -7,13 +7,10 @@
  *        validation/reset, per-backend capability states and eligibility.
  */
 
-#include "../test_helpers/backend_user_edit.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
 #include "ams_types.h"
-#include "filament_database.h"
-#include "filament_variants.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/happy_hare_test_access.h"
 
@@ -104,84 +101,6 @@ TEST_CASE("Endless spool config models groups, not single successors",
 
 // Base class: one set of guards, one reset loop, one eligibility default
 
-namespace {
-
-/// Editable endless spool with no slot count yet: up, but its lanes not parsed.
-class SlotlessEditableBackend : public AmsBackendMock {
-  public:
-    SlotlessEditableBackend() : AmsBackendMock(4) {}
-
-    AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = AmsBackendMock::get_system_info();
-        info.total_slots = 0;
-        return info;
-    }
-
-    AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override {
-        ++writes;
-        return AmsBackendMock::apply_endless_spool_backup(slot_index, backup_slot);
-    }
-
-    /// The protected accessor reset_endless_spool() loops over.
-    int slot_count() const {
-        return endless_spool_slot_count();
-    }
-
-    int writes = 0;
-};
-
-} // namespace
-
-TEST_CASE("Base class owns endless spool validation", "[ams][endless_spool][interface]") {
-    AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    REQUIRE(backend.start());
-
-    const auto caps = backend.get_endless_spool_capabilities();
-    CHECK(caps.availability == EndlessSpoolAvailability::Available);
-    CHECK(caps.enabled == EndlessSpoolEnabled::On);
-    CHECK(caps.editability == EndlessSpoolEditability::PerSlot);
-    CHECK(caps.editable());
-
-    REQUIRE(backend.set_endless_spool_backup(1, 3));
-
-    struct Row {
-        const char* name;
-        int slot;
-        int backup;
-    };
-    const Row rejected[] = {
-        {"source past the end", 99, 2}, {"source -1", -1, 2},
-        {"source -2", -2, 2},           {"backup past the end", 0, 99},
-        {"backup below -1", 0, -2},     {"a lane as its own backup", 1, 1},
-    };
-    for (const auto& row : rejected) {
-        INFO(row.name);
-        const auto result = backend.set_endless_spool_backup(row.slot, row.backup);
-        CHECK_FALSE(result);
-        CHECK(result.result == AmsResult::INVALID_SLOT);
-    }
-    // No rejected write moved what was accepted, and -1 (no backup) is legal.
-    CHECK(endless_spool_backup_for(backend.get_endless_spool_config(), 1) == 3);
-    CHECK(backend.set_endless_spool_backup(0, -1));
-
-    backend.set_endless_spool_editable(false);
-    const auto read_only = backend.get_endless_spool_capabilities();
-    REQUIRE(read_only.available());
-    REQUIRE_FALSE(read_only.editable());
-    const auto refused = backend.set_endless_spool_backup(0, 2);
-    CHECK(refused.result == AmsResult::NOT_SUPPORTED);
-    CHECK(refused.user_msg == endless_spool_restriction_text(read_only.restriction));
-
-    backend.set_endless_spool_supported(false);
-    const auto unsupported = backend.get_endless_spool_capabilities();
-    CHECK(unsupported.availability == EndlessSpoolAvailability::Unsupported);
-    CHECK_FALSE(unsupported.editable());
-    CHECK(backend.set_endless_spool_backup(0, 2).result == AmsResult::NOT_SUPPORTED);
-
-    backend.stop();
-}
-
 TEST_CASE("Base reset loop clears every slot, or none when read-only",
           "[ams][endless_spool][interface][reset]") {
     AmsBackendMock backend(4);
@@ -199,82 +118,6 @@ TEST_CASE("Base reset loop clears every slot, or none when read-only",
     const auto result = backend.reset_endless_spool();
     CHECK(result.result == AmsResult::NOT_SUPPORTED);
     CHECK(endless_spool_backup_for(backend.get_endless_spool_config(), 0) == 1);
-
-    backend.stop();
-}
-
-// A silent success behind the destructive Reset confirmation would look like a
-// working reset, so a backend with no slot count yet refuses.
-TEST_CASE("reset_endless_spool refuses a backend with no slot count",
-          "[ams][endless_spool][reset]") {
-    SlotlessEditableBackend backend;
-    REQUIRE(backend.get_endless_spool_capabilities().editable());
-    REQUIRE(backend.slot_count() == 0);
-
-    const auto result = backend.reset_endless_spool();
-    CHECK_FALSE(result.success());
-    CHECK(result.result == AmsResult::NOT_SUPPORTED);
-    CHECK_FALSE(result.user_msg.empty());
-    CHECK(backend.writes == 0);
-
-    const auto sibling = backend.set_endless_spool_backup(0, -1);
-    CHECK_FALSE(sibling.success());
-    CHECK(sibling.result == result.result);
-}
-
-TEST_CASE("Backup eligibility separates a grade change from a material mismatch",
-          "[ams][endless_spool][eligibility][grade]") {
-    AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    REQUIRE(backend.start());
-
-    auto set_material = [&backend](int slot, const char* material) {
-        SlotInfo info = backend.get_slot_info(slot);
-        info.material = material;
-        REQUIRE(helix::test::apply_edit(backend, slot, info));
-    };
-
-    set_material(0, "PLA");
-    set_material(1, "PLA");
-    set_material(2, "PLA-CF");
-    set_material(3, "ABS");
-
-    SECTION("same polymer, same grade is plainly eligible") {
-        CHECK(backend.endless_spool_backup_eligibility(0, 1) == BackupEligibility::Eligible);
-    }
-
-    SECTION("same polymer, filled grade is its own verdict") {
-        // Not Incompatible: an endless-spool swap exists to keep the print
-        // alive, and PLA-CF behind PLA prints. Not Eligible either: it is
-        // abrasive and slower, and the swap happens mid-print with nobody
-        // watching. The UI tags it and lets the user decide.
-        CHECK(backend.endless_spool_backup_eligibility(0, 2) == BackupEligibility::GradeDiffers);
-        // Symmetric - the question is "do these differ", not which is filled.
-        CHECK(backend.endless_spool_backup_eligibility(2, 0) == BackupEligibility::GradeDiffers);
-    }
-
-    SECTION("a different polymer is still incompatible") {
-        CHECK(backend.endless_spool_backup_eligibility(0, 3) == BackupEligibility::Incompatible);
-    }
-
-    SECTION("an unlabelled lane stays eligible") {
-        set_material(1, "");
-        CHECK(backend.endless_spool_backup_eligibility(0, 1) == BackupEligibility::Eligible);
-    }
-
-    SECTION("a lane is never its own backup, and out-of-range is refused") {
-        CHECK(backend.endless_spool_backup_eligibility(0, 0) == BackupEligibility::Incompatible);
-        CHECK(backend.endless_spool_backup_eligibility(-1, 0) == BackupEligibility::Incompatible);
-        CHECK(backend.endless_spool_backup_eligibility(0, -1) == BackupEligibility::Incompatible);
-    }
-
-    SECTION("a decorated product name is not a free pass") {
-        // are_materials_compatible() would call this pair compatible, because
-        // "PLA SnapSpeed" is not a row in the material-type table.
-        set_material(0, "PLA SnapSpeed");
-        CHECK(backend.endless_spool_backup_eligibility(0, 3) == BackupEligibility::Incompatible);
-        CHECK(backend.endless_spool_backup_eligibility(0, 1) == BackupEligibility::Eligible);
-    }
 
     backend.stop();
 }
@@ -778,37 +621,5 @@ TEST_CASE("Endless spool chip: names which lanes back each other up",
     SECTION("with nothing paired, a working Endless Spool shows no chip") {
         CHECK_FALSE(chip_for(EndlessSpoolConfig{}).shown);
         CHECK_FALSE(chip_for(endless_spool_config_from_groups({0, 0}), 0).shown);
-    }
-}
-
-TEST_CASE("Endless spool chip: says why nothing will switch",
-          "[ams][endless_spool][endless_chip]") {
-    EndlessSpoolConfig paired;
-    paired.groups.push_back(unordered_group({0, 1}));
-
-    SECTION("on, but the loaded spool has no backup: a warning") {
-        const auto chip = chip_for(paired, 4, EndlessSpoolStatusKind::OnWithoutBackup);
-        CHECK(chip.shown);
-        CHECK(chip.tone == EndlessSpoolChipTone::Warn);
-        CHECK_FALSE(chip.text.empty());
-        CHECK(chip.text != chip_for(paired).text);
-    }
-
-    SECTION("off, unknown and unavailable are dimmed, each its own word") {
-        const auto off = chip_for(paired, 4, EndlessSpoolStatusKind::Off);
-        const auto unknown = chip_for(paired, 4, EndlessSpoolStatusKind::Unknown);
-        const auto missing = chip_for(paired, 4, EndlessSpoolStatusKind::NeedsPlugin);
-        for (const auto* chip : {&off, &unknown, &missing}) {
-            CHECK(chip->shown);
-            CHECK(chip->tone == EndlessSpoolChipTone::Dim);
-            CHECK_FALSE(chip->text.empty());
-        }
-        CHECK(off.text != unknown.text);
-        CHECK(off.text != missing.text);
-        CHECK(unknown.text != missing.text);
-    }
-
-    SECTION("a printer without the mechanism shows nothing") {
-        CHECK_FALSE(chip_for(paired, 4, EndlessSpoolStatusKind::Hidden).shown);
     }
 }

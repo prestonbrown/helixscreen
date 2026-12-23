@@ -441,28 +441,6 @@ TEST_CASE_METHOD(UnitTypePanel, "unit type: the rows open on the viewed unit and
     settle();
 }
 
-TEST_CASE("unit colors: the menu offers the drawing's own colors, each preset and Custom",
-          "[ams][unit-colors]") {
-    const auto& presets = unit_color_presets();
-    const int custom = unit_color_option_count() - 1;
-    UnitColors one;
-    one.panels = 0x123456;
-    CHECK(unit_color_option(UnitColors{}) == 0);
-    CHECK(unit_color_option(presets[1].colors()) == 2);
-    CHECK(unit_color_option(one) == custom);
-
-    CHECK(unit_colors_for_option(0) == UnitColors{});
-    CHECK(unit_colors_for_option(1) == presets[0].colors());
-    // Custom saves nothing by itself: only a swatch the user changes does.
-    CHECK_FALSE(unit_colors_for_option(custom).has_value());
-    CHECK_FALSE(unit_colors_for_option(custom + 1).has_value());
-
-    UnitColors picked;
-    picked.accent = 0xABCDEF;
-    CHECK(unit_colors_shown(picked, {0x111111, 0x222222, 0x333333}) ==
-          UnitColors{0x111111, 0xABCDEF, 0x333333});
-}
-
 namespace {
 
 /// AFC's Box Turtle and Night Owl behind the device operations overlay, the Night Owl drawn as

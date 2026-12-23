@@ -1,19 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_target_specific_override.py - the gate requiring
 # `override` on target-specific flag rules.
-#
-# GNU make discards makefile assignments to a variable that came from the
-# command line unless the assignment says `override`, and the sanitizer targets
-# re-invoke make with CXXFLAGS and LDFLAGS as command-line variables. A rule
-# without the keyword therefore compiles its object without the flag under
-# test-asan and test-tsan, while the rule sits in the makefile looking correct.
-#
-# The quiet half carries the weight here. Makefiles are dense with colons and
-# with assignments to these same variables, so a gate that fired on plain global
-# flags, on recipe lines, or on the `override` form it is asking for would be red
-# constantly and would get switched off.
 
 load helpers
 
@@ -34,10 +22,6 @@ write_mk() {
     printf '%s\n' "$1" > "$ROOT/mk/a.mk"
 }
 
-# the quiet half
-
-# the catch half
-
 @test "flags a target-specific CXXFLAGS rule without override" {
     write_mk '$(OBJ_DIR)/rendering/gcode_data_source.o: CXXFLAGS += -D_FILE_OFFSET_BITS=64'
     run_gate
@@ -57,4 +41,3 @@ write_mk() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"CPPFLAGS"* ]]
 }
-

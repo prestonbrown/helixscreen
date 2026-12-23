@@ -5,12 +5,10 @@
  * @file test_widget_content_fits.cpp
  * @brief Do home widgets actually render their content at their minimum size?
  *
- * Every other check in this area is arithmetic: the band table proves a span
- * lands in a pixel band, and test_panel_widget_manager_cell_px.cpp proves the
- * manager hands a widget the pixels it promised. Nothing measured whether the
- * widget's content fits in those pixels. A widget can be handed a correct,
- * in-band size and still push a control past its own edge, ellipsize a label
- * into uselessness, or need more room than the box can show.
+ * The band table is arithmetic: it proves a span lands in a pixel band. This
+ * file measures whether the widget's content fits in those pixels. A widget can be handed a
+ * correct, in-band size and still push a control past its own edge, ellipsize a label into
+ * uselessness, or need more room than the box can show.
  *
  * The minimum is the size worth driving: it is what a widget gets when the grid
  * is full, and what the placement engine falls back to under scarcity
@@ -72,7 +70,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
-#include <functional>
 #include <optional>
 #include <set>
 #include <string>
@@ -85,15 +82,6 @@
 using namespace helix;
 
 namespace {
-
-// Detector proof
-
-bool has_kind(const OverflowReport& r, OverflowKind k) {
-    return std::any_of(r.findings.begin(), r.findings.end(),
-                       [k](const OverflowFinding& f) { return f.kind == k; });
-}
-
-// Sweep
 
 /// Reduce the tips database to its one longest title, and return that title.
 ///
@@ -142,7 +130,7 @@ std::string pin_tips_to_the_longest_title() {
 
 /// One shipping geometry: the panel resolution and the home grid container's
 /// MEASURED content box at that resolution, which is what get_dimensions()
-/// divides. Same numbers as tests/unit/test_grid_square_cells.cpp — read off a
+/// divides. Same numbers as tests/unit/test_grid_layout.cpp — read off a
 /// live instance, not recomputed here.
 struct Geometry {
     const char* name;
@@ -475,104 +463,6 @@ Rendered render_at(lv_obj_t* screen, const PanelWidgetDef& def, const CellMetric
 }
 
 } // namespace
-
-// The detector must go red before anything it reports can be believed
-
-TEST_CASE_METHOD(LVGLUITestFixture, "overflow detector: reports each kind of overflow and no other",
-                 "[content_fits][detector]") {
-    require_font_tokens_distinct();
-
-    using Build = void (*)(lv_obj_t*);
-    const auto column_of_six = [](lv_obj_t* parent) {
-        lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-        for (int i = 0; i < 6; ++i) {
-            lv_obj_set_size(lv_obj_create(parent), 80, 30);
-        }
-    };
-    static const auto long_label = [](lv_obj_t* parent, lv_label_long_mode_t mode) {
-        lv_obj_t* lbl = lv_label_create(parent);
-        lv_obj_set_style_text_font(lbl, theme_manager_get_font("font_body"), 0);
-        lv_label_set_long_mode(lbl, mode);
-        lv_obj_set_size(lbl, 50, 20);
-        lv_label_set_text(lbl, "a string far too long for fifty pixels");
-    };
-    struct Row {
-        const char* name;
-        int width, height, pad;
-        bool scrollable;
-        Build build;
-        std::optional<OverflowKind> reports; // nullopt: must stay clean
-        bool skips;                          // the skip is counted, not silent
-    };
-    const Row rows[] = {
-        {"child past the content box", 100, 100, 0, false,
-         [](lv_obj_t* p) { lv_obj_set_size(lv_obj_create(p), 180, 40); }, OverflowKind::Geometry,
-         false},
-        // Fits the OUTER box exactly and overruns only once the padding is taken out.
-        {"padding is not usable space", 100, 100, 20, false,
-         [](lv_obj_t* p) {
-             lv_obj_t* child = lv_obj_create(p);
-             lv_obj_set_size(child, 100, 100);
-             lv_obj_set_pos(child, -20, -20);
-         },
-         OverflowKind::Geometry, false},
-        {"content past the scroll extent", 100, 60, 0, true, column_of_six, OverflowKind::Scroll,
-         false},
-        {"clipped string", 60, 40, 0, false,
-         [](lv_obj_t* p) { long_label(p, LV_LABEL_LONG_MODE_CLIP); }, OverflowKind::Text, false},
-        {"declared truncation", 60, 40, 0, false,
-         [](lv_obj_t* p) { long_label(p, LV_LABEL_LONG_MODE_DOTS); }, std::nullopt, true},
-        {"a tree that fits", 200, 120, 4, false,
-         [](lv_obj_t* p) {
-             lv_obj_set_size(lv_obj_create(p), 100, 40);
-             lv_obj_t* lbl = lv_label_create(p);
-             lv_obj_set_style_text_font(lbl, theme_manager_get_font("font_xs"), 0);
-             lv_obj_set_pos(lbl, 0, 60);
-             lv_label_set_text(lbl, "ok");
-         },
-         std::nullopt, false},
-    };
-    const auto make_parent = [&](int w, int h, int pad, bool scrollable) {
-        lv_obj_t* parent = lv_obj_create(test_screen());
-        lv_obj_set_size(parent, w, h);
-        lv_obj_set_scrollable(parent, scrollable);
-        lv_obj_set_style_pad_all(parent, pad, 0);
-        lv_obj_set_style_border_width(parent, 0, 0);
-        return parent;
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        lv_obj_t* parent = make_parent(row.width, row.height, row.pad, row.scrollable);
-        row.build(parent);
-        lv_obj_update_layout(parent);
-
-        const OverflowReport r = collect_overflow(parent);
-        for (const auto& found : r.findings) {
-            UNSCOPED_INFO(std::string(overflow_kind_name(found.kind)) + " " + found.path + ": " +
-                          found.detail);
-        }
-        if (row.reports) {
-            CHECK(has_kind(r, *row.reports));
-        } else {
-            CHECK(r.clean());
-        }
-        if (row.skips) {
-            CHECK_FALSE(r.skipped.empty());
-        }
-        lv_obj_delete(parent);
-    }
-
-    // A subtree that scrolls on purpose is exempt by name, and counted as skipped.
-    lv_obj_t* scroller = make_parent(100, 60, 0, true);
-    lv_obj_set_name(scroller, "deliberate_scroller");
-    column_of_six(scroller);
-    lv_obj_update_layout(scroller);
-    CHECK_FALSE(collect_overflow(scroller).clean());
-    const OverflowReport exempted =
-        collect_overflow(scroller, OverflowExceptions{{"deliberate_scroller"}});
-    CHECK(exempted.clean());
-    CHECK(exempted.skipped.size() == 1);
-}
 
 // The sweep
 

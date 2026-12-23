@@ -23,8 +23,6 @@ run_gate() {
     run python3 "$GATE" "$FIXTURE_DIR/$1.cpp"
 }
 
-# --- shapes that must fail ---------------------------------------------------
-
 @test "flags head text read from the wrong source, and an annotation stays on its statement" {
     run_gate loud 'void f(const ToolInfo& t, const PrinterTemperatureState& s, int tool) {
     auto a = t.display_label;
@@ -42,12 +40,17 @@ run_gate() {
         "T" + std::to_string(tool));
     auto q = fmt::format("T{}", tool); // HEAD_LABEL_OK: lane macro
     api->execute_gcode(fmt::format("T{}", tool));
+    const std::string cmd = fmt::format("T{}", tool);
+    gcode_line = "SELECT_TOOL T=" + std::to_string(tool);
+    run("ACTIVATE_EXTRUDER EXTRUDER=" + name);
+    std::string gcode = helix::ui::tool_label(tool);
 }'
     [ "$status" -eq 1 ]
     local want
     for want in '2: [display-label]' '4: [extruder-name]' '7: [extruder-name]' '8: [extruder-name]' \
         '9: [tool-label]' '10: [tool-label]' '11: [tool-label]' '12: [tool-label]' \
-        '14: [head-command]' '16: [head-command]'; do
+        '14: [head-command]' '16: [head-command]' '17: [head-command]' '18: [head-command]' \
+        '19: [head-command]' '20: [head-command]'; do
         contains ":$want" "$output" || { echo "not flagged: $want"; echo "$output"; return 1; }
     done
     lacks ":15: [head-command]" "$output"
@@ -59,24 +62,6 @@ run_gate() {
 }'
     [ "$status" -eq 0 ] || fail "$output"
 }
-
-@test "flags a T<n>, SELECT_TOOL or ACTIVATE_EXTRUDER command built from a head choice" {
-    run_gate cmd 'void f(int tool) {
-    api->execute_gcode("T" + std::to_string(tool));
-    const std::string cmd = fmt::format("T{}", tool);
-    gcode_line = "SELECT_TOOL T=" + std::to_string(tool);
-    run("ACTIVATE_EXTRUDER EXTRUDER=" + name);
-    std::string gcode = helix::ui::tool_label(tool);
-}'
-    [ "$status" -eq 1 ]
-    contains ":2: [head-command]" "$output"
-    contains ":3: [head-command]" "$output"
-    contains ":4: [head-command]" "$output"
-    contains ":5: [head-command]" "$output"
-    contains ":6: [head-command]" "$output"
-}
-
-# --- idioms that must stay quiet ----------------------------------------------
 
 @test "annotations, lane labels, diagnostics, status keys and comments pass" {
     run_gate quiet 'void f(const ToolInfo& t, const LaneInfo& lane, int slot, int tool) {
@@ -94,14 +79,8 @@ run_gate() {
     auto msg = fmt::format(lv_tr("Sliced for T{}"), tool);
     auto name = tool_label(tool);
 }
-// returns t.display_label, never "T" + std::to_string(n) for SELECT_TOOL
-/* api->execute_gcode("T{}", head.tool); tool_label(head) */
-const char* kHelp = "use display_label, not SELECT_TOOL";'
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "a head_select_gcode implementation may build the command, in a header or a source" {
-    run_gate impl 'std::string AmsBackendAfc::head_select_gcode(int tool) const {
+// A head_select_gcode implementation may build the command.
+std::string AmsBackendAfc::head_select_gcode(int tool) const {
     if (toolchanger_) {
         return "AFC_SELECT_TOOL TOOL=" + extruder_for(tool);
     }
@@ -109,6 +88,9 @@ const char* kHelp = "use display_label, not SELECT_TOOL";'
 }
 class X {
     std::string head_select_gcode(int tool) const override { return "SELECT_TOOL T=" + std::to_string(tool); }
-};'
+};
+// returns t.display_label, never "T" + std::to_string(n) for SELECT_TOOL
+/* api->execute_gcode("T{}", head.tool); tool_label(head) */
+const char* kHelp = "use display_label, not SELECT_TOOL";'
     [ "$status" -eq 0 ] || fail "$output"
 }

@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Runs the ExecStart script of config/helixscreen-update.service the way
 # systemd would: continuation lines joined, `$$` unescaped, placeholders
 # substituted. Each guard must skip with exit 0, so the unit reads as
-# succeeded, and must not refresh the units or restart anything.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 UNIT="$WORKTREE_ROOT/config/helixscreen-update.service"
@@ -28,9 +26,6 @@ setup() {
     UPTIME=1000
 }
 
-# The ExecStart script as the shell will run it. An absolute systemctl path
-# names the host binary and passes every PATH mock, so it is reduced to the
-# bare name the mock answers.
 _unit_script() {
     local script
     script=$(awk '
@@ -94,8 +89,6 @@ ROWS
     refute_grep 'systemctl' "$CALLS"
 }
 
-# helixscreen.service's start stops this unit while its `systemctl restart
-# helixscreen` is still waiting, so the script dies of SIGTERM on every update.
 @test "the SIGTERM helixscreen's start sends the unit counts as success" {
     grep -q '^ExecStartPre=.*systemctl stop [^;]*helixscreen-update\.service' \
         "$WORKTREE_ROOT/config/helixscreen.service"

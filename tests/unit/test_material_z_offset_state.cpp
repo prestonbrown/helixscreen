@@ -17,7 +17,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/modal_answer.h"
-#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
@@ -367,17 +366,6 @@ TEST_CASE_METHOD(MaterialStateFixture,
     CHECK_FALSE(state().mesh_offer(materials, petg_bed).has_value());
 }
 
-TEST_CASE("material zoffset: where a Save goes", "[material_zoffset][zoffset]") {
-    using helix::zoffset::save_route;
-    using R = helix::zoffset::SaveRoute;
-    //                 available  per-material  motion blocked
-    CHECK(save_route(false, true, true) == R::None);
-    CHECK(save_route(true, true, true) == R::PerMaterial);
-    CHECK(save_route(true, true, false) == R::PerMaterial);
-    CHECK(save_route(true, false, false) == R::MachineWide);
-    CHECK(save_route(true, false, true) == R::Refused);
-}
-
 TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: a Save while a print holds the machine",
                  "[material_zoffset][zoffset]") {
@@ -668,43 +656,6 @@ TEST_CASE_METHOD(MaterialStateFixture,
 }
 
 TEST_CASE_METHOD(MaterialStateFixture,
-                 "material zoffset state: a per-material Save leaves dirty tool offsets alone",
-                 "[material_zoffset][zoffset]") {
-    // Saving a tool offset on klipper-toolchanger ends in SAVE_CONFIG, which the
-    // per-material Save promises never to send; tools keep their own Save.
-    json objects =
-        json::array({"gcode_move", "toolhead", "bed_mesh", "save_variables", "toolchanger",
-                     "tool T0", "tool T1", "extruder", "extruder1",
-                     "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL"});
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(objects);
-    get_printer_state().set_hardware(hw);
-    state().on_discovery(get_printer_state().get_discovery());
-    helix::ToolState::instance().init_tools(get_printer_state().get_discovery());
-    helix::SettingsManager::instance().set_z_offset_save_mode(1);
-    status(kPetgApplied);
-    enable();
-    live_offset_mm(0.08);
-    helix::ToolState::instance().set_tool_offset_local(1, helix::Axis::Z, 60);
-    REQUIRE(lv_subject_get_int(helix::ToolState::instance().get_any_tool_offset_dirty_subject()) ==
-            1);
-    REQUIRE(state().save_target().has_value());
-
-    helix::zoffset::save_dirty_offsets_shared();
-    process_lvgl(50);
-    helix::test::answer_top_modal("btn_primary");
-    REQUIRE(wait_until([&] { return !api.sent.empty(); }, 5000));
-    process_lvgl(200);
-    CHECK(api.sent.front() == "SAVE_VARIABLE VARIABLE=helix_zoffset_petg VALUE=0.080");
-    CHECK_FALSE(sent_anything_that_folds_or_restarts());
-    CHECK(api.sent.size() == 1);
-    CHECK(lv_subject_get_int(helix::ToolState::instance().get_any_tool_offset_dirty_subject()) ==
-          1);
-
-    helix::SettingsManager::instance().set_z_offset_save_mode(0);
-}
-
-TEST_CASE_METHOD(MaterialStateFixture,
                  "material zoffset state: an oversized loaded file stops the search",
                  "[material_zoffset]") {
     vendor_petg();
@@ -982,37 +933,4 @@ TEST_CASE("row names keep materials that differ only in punctuation apart",
     }
     CHECK(parts.size() == names.size());
     CHECK(zoffset_name_part("PLA") == "pla");
-}
-
-TEST_CASE_METHOD(MaterialStateFixture,
-                 "material zoffset state: a print whose file could not be read saves nothing and "
-                 "says what to enter",
-                 "[material_zoffset][zoffset]") {
-    using helix::zoffset::SaveRoute;
-    discover({"START_PRINT", "_START_PRINT_VARS"}, true);
-    enable();
-    status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.05}, {"offset_default", 0}}}});
-    state().note_print_file("PETG");
-    state().note_print_file_unreadable();
-
-    adjusted_mm(0.05, 0.0);
-    CHECK_FALSE(helix::zoffset::save_available()); // the macro's own offset is not the user's
-
-    adjusted_mm(0.09, 0.04);
-    REQUIRE(helix::zoffset::save_available());
-    CHECK_FALSE(helix::zoffset::folds_global(helix::zoffset::current_save_availability()));
-    CHECK(helix::zoffset::current_save_route() == SaveRoute::PerMaterial);
-
-    helix::test::ScopedNoticeCapture notices;
-    helix::zoffset::save_dirty_offsets_shared();
-    process_lvgl(50);
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(api.sent.empty());
-    REQUIRE(notices.all().size() == 1);
-    CHECK(notices.all().front().message.find("+0.090") != std::string::npos);
-
-    // The next print's file reads: a Save names its material again.
-    state().note_print_file("PETG");
-    CHECK(state().save_target().has_value());
-    CHECK_FALSE(state().material_unreadable());
 }

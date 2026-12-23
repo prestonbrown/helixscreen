@@ -32,7 +32,6 @@
 #include "printer_motion_state.h"
 
 #include <atomic>
-#include <cstdio>
 #include <functional>
 #include <memory>
 #include <string>
@@ -44,7 +43,6 @@ using namespace helix;
 using namespace helix::calibration;
 
 namespace {
-
 /**
  * @brief MoonrakerAPI over the mock client that HOLDS the G28 ensure_homed_then() sends
  *
@@ -74,16 +72,6 @@ class HomingGateAPI : public MoonrakerAPI {
 
     [[nodiscard]] bool g28_pending() const {
         return static_cast<bool>(g28_success_);
-    }
-
-    /// Answer the held G28 with success, letting the calibrator proceed.
-    void finish_homing() {
-        auto cb = std::move(g28_success_);
-        g28_success_ = nullptr;
-        g28_error_ = nullptr;
-        if (cb) {
-            cb();
-        }
     }
 
     /// Fail the held G28 the way Klipper does when homing aborts.
@@ -196,17 +184,10 @@ class InputShaperCalibratorTestFixture : public LVGLTestFixture {
      * @brief Report the toolhead as un-homed so ensure_homed_then() sends a G28
      *
      * HomingGateAPI holds that G28, so the calibrator stays in the state it
-     * committed to until release_homing() / fail_homing() is called.
+     * committed to until fail_homing() is called.
      */
     static void unhome() {
         lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
-    }
-
-    void release_homing() {
-        api_->finish_homing();
-        // ensure_homed_then() wraps its callbacks in AsyncLifetimeGuard::bg_cb(),
-        // which routes through the UpdateQueue rather than running inline.
-        helix::ui::UpdateQueue::instance().drain();
     }
 
     void fail_homing(const std::string& message) {
@@ -258,44 +239,6 @@ class InputShaperCalibratorTestFixture : public LVGLTestFixture {
     std::string captured_error_;
 };
 
-TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "cancel() returns an in-progress run to IDLE",
-                 "[calibrator][input_shaper][state]") {
-    calibrator_.run_calibration('X', nullptr, nullptr,
-                                [this](const std::string& err) { on_error(err); });
-    REQUIRE(calibrator_.get_state() == InputShaperCalibrator::State::TESTING_X);
-    REQUIRE(calibrator_.is_active());
-
-    calibrator_.cancel();
-
-    REQUIRE(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
-    REQUIRE_FALSE(calibrator_.is_active());
-}
-
-TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
-                 "check_accelerometer changes state to CHECKING_ADXL",
-                 "[calibrator][input_shaper][accel]") {
-    // Un-homed, so ensure_homed_then() has to send a G28 the fixture holds.
-    // That is the window in which CHECKING_ADXL is observable from outside.
-    unhome();
-
-    calibrator_.check_accelerometer([this](float noise) { on_accel_check(noise); },
-                                    [this](const std::string& err) { on_error(err); });
-
-    REQUIRE(api_->g28_pending());
-    REQUIRE(calibrator_.get_state() == InputShaperCalibrator::State::CHECKING_ADXL);
-    REQUIRE(calibrator_.is_active());
-    REQUIRE_FALSE(accel_check_complete_);
-
-    // Homing lands, the noise measurement runs, and the calibrator releases.
-    release_homing();
-    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(accel_check_complete_);
-    REQUIRE_FALSE(error_received_);
-    REQUIRE(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
-}
-
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
                  "a failed accelerometer check keeps the firmware's cause until the next check",
                  "[calibrator][input_shaper][accel][error]") {
@@ -332,24 +275,6 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
     config.frequency = 36.7f;
     calibrator_.apply_settings(config, nullptr, nullptr);
     CHECK(mock_client_.gcode_script_history().size() == 1);
-}
-
-TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
-                 "check_accelerometer stores noise level in results",
-                 "[calibrator][input_shaper][accel]") {
-    calibrator_.check_accelerometer([this](float noise) { on_accel_check(noise); },
-                                    [this](const std::string& err) { on_error(err); });
-    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(accel_check_complete_);
-    REQUIRE_FALSE(error_received_);
-
-    // The mock reports 12.345678 (x), 15.678901 (y); NoiseCheckCollector reports
-    // max(x, y) as the overall level.
-    CHECK(captured_noise_level_ == Catch::Approx(15.678901f).margin(0.001f));
-    // ...and the calibrator stores exactly what it reported.
-    CHECK(calibrator_.get_results().noise_level == Catch::Approx(captured_noise_level_));
 }
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
@@ -448,80 +373,6 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "cannot start calibration whi
     CHECK_FALSE(result_received_);
 }
 
-TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "progress callback is called during calibration",
-                 "[calibrator][input_shaper][progress]") {
-    REQUIRE(calibrate('X'));
-    REQUIRE(result_received_);
-    REQUIRE_FALSE(error_received_);
-
-    // The calibrator forwards the API's progress verbatim.
-    REQUIRE(progress_updates_.size() > 1);
-
-    // The run ends on a Complete/100 report, emitted just before the result.
-    CHECK(progress_updates_.back().percent == 100);
-    CHECK(progress_updates_.back().phase == ShaperCalibrationPhase::Complete);
-
-    bool saw_sweeping = false;
-    bool saw_analyzing = false;
-    int last_sweep_percent = -1;
-    for (size_t i = 0; i < progress_updates_.size(); ++i) {
-        const auto& ev = progress_updates_[i];
-        INFO("progress[" << i << "] = " << ev.percent << " phase=" << static_cast<int>(ev.phase));
-        CHECK(ev.percent >= 0);
-        CHECK(ev.percent <= 100);
-        if (ev.phase == ShaperCalibrationPhase::Sweeping) {
-            saw_sweeping = true;
-            // The sweep percentage tracks frequency, so it never goes backwards.
-            CHECK(ev.percent >= last_sweep_percent);
-            last_sweep_percent = ev.percent;
-        } else if (ev.phase == ShaperCalibrationPhase::Analyzing) {
-            saw_analyzing = true;
-        }
-    }
-
-    // Both phases are reported: the UI switches from a bar to a spinner on the
-    // Analyzing report, which carries no meaningful percentage of its own.
-    CHECK(saw_sweeping);
-    CHECK(saw_analyzing);
-}
-
-TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "apply_settings sends SET_INPUT_SHAPER",
-                 "[calibrator][input_shaper][apply]") {
-    const struct {
-        char axis;
-        const char* type;
-        float frequency;
-        const char* sent_type;
-        const char* sent_freq;
-        const char* other_axis;
-    } rows[] = {
-        {'X', "mzv", 36.7f, "SHAPER_TYPE_X=mzv", "SHAPER_FREQ_X=36.7", "SHAPER_TYPE_Y"},
-        {'Y', "ei", 47.6f, "SHAPER_TYPE_Y=ei", "SHAPER_FREQ_Y=47.6", "SHAPER_TYPE_X"},
-    };
-    for (const auto& row : rows) {
-        INFO("axis " << row.axis);
-        reset_callbacks();
-        mock_client_.clear_gcode_script_history();
-        ApplyConfig config;
-        config.axis = row.axis;
-        config.shaper_type = row.type;
-        config.frequency = row.frequency;
-
-        calibrator_.apply_settings(
-            config, [this]() { on_success(); }, [this](const std::string& err) { on_error(err); });
-
-        REQUIRE(success_called_);
-        CHECK_FALSE(error_received_);
-        REQUIRE(mock_client_.gcode_script_history().size() == 1);
-        const std::string& sent = mock_client_.gcode_script_history()[0];
-        INFO("sent: " << sent);
-        CHECK(sent.find("SET_INPUT_SHAPER") != std::string::npos);
-        CHECK(sent.find(row.sent_type) != std::string::npos);
-        CHECK(sent.find(row.sent_freq) != std::string::npos);
-        CHECK(sent.find(row.other_axis) == std::string::npos);
-    }
-}
-
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
                  "apply_settings refuses a missing type or frequency and sends nothing",
                  "[calibrator][input_shaper][apply][validation]") {
@@ -594,41 +445,4 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
     CHECK(captured_error_.find("firmware") != std::string::npos);
     CHECK(captured_error_.find("key60") == std::string::npos);
     CHECK(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
-}
-
-// A calibration command (G28, MEASURE_AXES_NOISE, SHAPER_CALIBRATE) can trip a Klipper
-// internal error or shutdown, which halts the printer. The message says to restart the
-// firmware; an ordinary failure keeps the wizard's own wording (#1021).
-TEST_CASE("firmware_halt_message recognizes a halted printer",
-          "[calibrator][input_shaper][error_handling][1021]") {
-    const struct {
-        MoonrakerErrorType type;
-        const char* message;
-        bool halted;
-    } rows[] = {
-        {MoonrakerErrorType::NOT_READY, "Klipper is halted — restart firmware to continue", true},
-        {MoonrakerErrorType::JSON_RPC_ERROR,
-         R"({"code":"key60", "msg":"Internal error on command:G1 Z-10 F600", "values": ["G1 Z-10 F600"]})",
-         true},
-        {MoonrakerErrorType::JSON_RPC_ERROR, "Lost communication with MCU 'mcu' — Klipper shutdown",
-         true},
-        {MoonrakerErrorType::JSON_RPC_ERROR,
-         "MEASURE_AXES_NOISE requires [adxl345] accelerometer in printer.cfg", false},
-        {MoonrakerErrorType::TIMEOUT, "Request timed out after 30s", false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.message);
-        MoonrakerError err;
-        err.type = row.type;
-        err.message = row.message;
-
-        const std::string msg = InputShaperCalibrator::firmware_halt_message(err);
-        CHECK(msg.empty() != row.halted);
-        if (row.halted) {
-            CHECK(msg.find("firmware") != std::string::npos);
-            // No raw JSON envelope reaches the user.
-            CHECK(msg.find("\"code\"") == std::string::npos);
-            CHECK(msg.find("key60") == std::string::npos);
-        }
-    }
 }

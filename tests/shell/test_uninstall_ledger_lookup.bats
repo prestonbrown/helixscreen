@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The installer now keeps a copy of the disabled-services ledger in more than
 # one place, so reenable_disabled_services() and error_handler() must look
 # past ${INSTALL_DIR}/config for a surviving copy after an interrupted
-# install or --clean (prestonbrown/helixscreen#1618).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -42,9 +40,6 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 
-    # Override the no-op logging from helpers.bash so message text is
-    # assertable (bats runs each test in its own subshell, so this is
-    # test-scoped and never leaks into another file).
     log_info() { printf '%s\n' "$*"; }
     log_warn() { printf '%s\n' "$*"; }
     log_error() { printf '%s\n' "$*"; }
@@ -58,9 +53,6 @@ _trigger_error_handler() {
     error_handler 42
 }
 
-# --- Interrupted state A: --clean stranded the ledger at .clean-keep ---
-
-# $PD is printer_data/config, $IN the install dir, $RB a rollback mount.
 @test "reenable_disabled_services finds a ledger wherever a run can strand it" {
     local ui="$BATS_TEST_TMPDIR/S99start_app" PD="$KLIPPER_CONFIG_DIR" IN="$INSTALL_DIR"
     local RB="$BATS_TEST_TMPDIR/mnt/UDISK" name at also want got
@@ -86,13 +78,6 @@ kept suffix not a number|$RB/helixscreen-rollback.kept.old/config/.disabled_serv
 ROWS
 }
 
-# --- Interrupted state B: an interrupted first-install swap stranded the
-# --- ledger at ${INSTALL_DIR}.old ---
-
-# --- Other backup forms release.sh's extract_release can leave INSTALL_BACKUP
-# --- pointing at, which this module derives independently of that variable
-# --- (see _disabled_services_ledger_candidates) ---
-
 @test "reenable_disabled_services takes the newer of two ledgers" {
     local new="$BATS_TEST_TMPDIR/S_new" old="$BATS_TEST_TMPDIR/S_old"
     local PD="$KLIPPER_CONFIG_DIR" IN="$INSTALL_DIR" RB="$BATS_TEST_TMPDIR/mnt/UDISK"
@@ -116,10 +101,6 @@ live ledger over clean-keep|$IN/config/.disabled_services|$PD/.disabled_services
 printer_data over clean-keep|$PD/helixscreen/.disabled_services|$PD/.disabled_services.clean-keep|
 ROWS
 }
-
-# --- Precedence: a live ledger must win over a stranded one ---
-
-# --- error_handler: must not claim original state when it did not restore ---
 
 @test "error_handler copies a stranded ledger forward and still claims the original state" {
     local IN="$INSTALL_DIR" RB="$BATS_TEST_TMPDIR/mnt/UDISK" name at backup

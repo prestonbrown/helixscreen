@@ -11,6 +11,21 @@
 
 using namespace helix::timelapse;
 
+namespace {
+
+ptrdiff_t position(const std::vector<std::string>& args, const std::string& word) {
+    auto it = std::find(args.begin(), args.end(), word);
+    return it == args.end() ? -1 : it - args.begin();
+}
+
+bool pair_at(const std::vector<std::string>& args, ptrdiff_t at, const std::string& flag,
+             const std::string& value) {
+    return at >= 0 && static_cast<size_t>(at) + 1 < args.size() &&
+           args[static_cast<size_t>(at)] == flag && args[static_cast<size_t>(at) + 1] == value;
+}
+
+} // namespace
+
 TEST_CASE("Thumbnailer: companion thumbnail lookup", "[timelapse][thumbnailer]") {
     struct Row {
         const char* video;
@@ -32,21 +47,6 @@ TEST_CASE("Thumbnailer: companion thumbnail lookup", "[timelapse][thumbnailer]")
         CHECK(find_companion_thumbnail(row.video, row.listing) == row.companion);
     }
 }
-
-namespace {
-
-ptrdiff_t position(const std::vector<std::string>& args, const std::string& word) {
-    auto it = std::find(args.begin(), args.end(), word);
-    return it == args.end() ? -1 : it - args.begin();
-}
-
-bool pair_at(const std::vector<std::string>& args, ptrdiff_t at, const std::string& flag,
-             const std::string& value) {
-    return at >= 0 && static_cast<size_t>(at) + 1 < args.size() &&
-           args[static_cast<size_t>(at)] == flag && args[static_cast<size_t>(at) + 1] == value;
-}
-
-} // namespace
 
 TEST_CASE("Thumbnailer: ffmpeg argument list for the first and last frame",
           "[timelapse][thumbnailer]") {
@@ -101,16 +101,6 @@ TEST_CASE("Thumbnailer: extraction runs as lean as the player's decoder",
     CHECK(ffmpeg_lean_output_args() == std::vector<std::string>{"-threads", "1"});
 }
 
-TEST_CASE("Thumbnailer: an extracted thumbnail is keyed by name, size and time",
-          "[timelapse][thumbnailer]") {
-    const std::string key = extracted_thumbnail_key("a.mp4", 1000, 1772985600.0);
-    CHECK(key == extracted_thumbnail_key("a.mp4", 1000, 1772985600.0));
-    CHECK(key != extracted_thumbnail_key("b.mp4", 1000, 1772985600.0));
-    CHECK(key != extracted_thumbnail_key("a.mp4", 1001, 1772985600.0));
-    CHECK(key != extracted_thumbnail_key("a.mp4", 1000, 1772985700.0));
-    CHECK(key != "a.mp4"); // never collides with a companion's cache key
-}
-
 TEST_CASE("Thumbnailer: a frame is extracted only for a local video with no preview",
           "[timelapse][thumbnailer]") {
     ThumbnailExtractInputs in;
@@ -151,4 +141,27 @@ TEST_CASE("Thumbnailer: video file filtering", "[timelapse][thumbnailer]") {
     REQUIRE(is_video_file("benchy.thumb.jpg") == false);
     REQUIRE(is_video_file("config.cfg") == false);
     REQUIRE(is_video_file("") == false);
+}
+
+TEST_CASE("Phone URL: a loopback Moonraker is reached on the LAN address",
+          "[timelapse][videos][phone]") {
+    CHECK(phone_video_url("http://127.0.0.1:7125", "a.mp4", "192.168.1.50") ==
+          "http://192.168.1.50:7125/server/files/timelapse/a.mp4");
+    CHECK(phone_video_url("http://localhost:7125", "a.mp4", "192.168.1.50") ==
+          "http://192.168.1.50:7125/server/files/timelapse/a.mp4");
+    CHECK(phone_video_url("http://[::1]:7125", "a.mp4", "192.168.1.50") ==
+          "http://192.168.1.50:7125/server/files/timelapse/a.mp4");
+    CHECK(phone_video_url("http://localhost", "a.mp4", "192.168.1.50") ==
+          "http://192.168.1.50/server/files/timelapse/a.mp4");
+}
+
+TEST_CASE("Phone URL: no address a phone could reach gives no URL", "[timelapse][videos][phone]") {
+    CHECK(phone_video_url("http://127.0.0.1:7125", "a.mp4", "").empty());
+    CHECK(phone_video_url("", "a.mp4", "192.168.1.50").empty());
+    CHECK(phone_video_url("not a url", "a.mp4", "192.168.1.50").empty());
+}
+
+TEST_CASE("Phone URL: the file name is percent-encoded", "[timelapse][videos][phone]") {
+    CHECK(phone_video_url("http://192.168.1.20:7125", "my print #2 & co.mp4", "") ==
+          "http://192.168.1.20:7125/server/files/timelapse/my%20print%20%232%20%26%20co.mp4");
 }

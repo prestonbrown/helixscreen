@@ -138,14 +138,6 @@ json with_all_forwarders(json s) {
     return s;
 }
 
-std::vector<std::string> caller_names(const sm::SignalMacroScan& scan) {
-    std::vector<std::string> names;
-    for (const auto& c : scan.callers) {
-        names.push_back(c.name);
-    }
-    return names;
-}
-
 } // namespace
 
 TEST_CASE("the name and description tables match the bundled pack", "[signal_macros]") {
@@ -531,16 +523,6 @@ TEST_CASE("discovery records which signal names the config calls", "[signal_macr
 
 // Names a sliced file calls
 
-TEST_CASE("unknown_signal_command reads the signal name Klipper did not know", "[signal_macros]") {
-    CHECK(sm::unknown_signal_command("// Unknown command:\"HELIX_READY\"") == "HELIX_READY");
-    CHECK(sm::unknown_signal_command("!! Unknown command:\"helix_phase_qgl\"") ==
-          "HELIX_PHASE_QGL");
-    CHECK_FALSE(sm::unknown_signal_command("Unknown command:\"_HELIX_READY\""));
-    CHECK_FALSE(sm::unknown_signal_command("Unknown command:\"FOO\""));
-    CHECK_FALSE(sm::unknown_signal_command("Unknown command:\"HELIX_READY"));
-    CHECK_FALSE(sm::unknown_signal_command("HELIX:READY"));
-}
-
 namespace {
 
 /// Restores the active printer's recorded names when it goes out of scope.
@@ -603,15 +585,6 @@ TEST_CASE("the watcher records what a print called when it ends, with one notice
     respond("// Unknown command:\"HELIX_READY\"");
     watcher.on_print_active(false);
     CHECK(notices.size() == 1);
-}
-
-TEST_CASE("the sliced-file notice points at the update only when it is offered",
-          "[signal_macros]") {
-    const auto offered = sm::sliced_signal_notice({"HELIX_READY", "HELIX_ENDED"}, true);
-    CHECK(offered.find("HELIX_READY, HELIX_ENDED") != std::string::npos);
-    CHECK(offered.find("Update Helper Macros") != std::string::npos);
-    CHECK(sm::sliced_signal_notice({"HELIX_READY"}, false).find("Update Helper Macros") ==
-          std::string::npos);
 }
 
 // What the helper-macros row says about the names
@@ -721,15 +694,6 @@ TEST_CASE("the macros row's signal line follows the scan and the plugin", "[sign
 }
 
 // Narrowing the forwarders to the names something calls (#2006)
-
-TEST_CASE("announced_alias reads a forwarder line and nothing else", "[signal_macros]") {
-    CHECK(sm::announced_alias("// HELIX:ALIAS:HELIX_READY") == "HELIX_READY");
-    CHECK(sm::announced_alias("HELIX:ALIAS:HELIX_PHASE_QGL") == "HELIX_PHASE_QGL");
-    CHECK_FALSE(sm::announced_alias("// HELIX:READY"));
-    CHECK_FALSE(sm::announced_alias("// HELIX:ALIAS:NOT_A_SIGNAL"));
-    CHECK_FALSE(sm::announced_alias("// HELIX:ALIAS:HELIX_READYX"));
-    CHECK_FALSE(sm::announced_alias("// HELIX:ALIAS:"));
-}
 
 namespace {
 

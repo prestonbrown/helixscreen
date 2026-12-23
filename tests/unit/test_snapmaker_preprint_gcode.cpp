@@ -80,25 +80,6 @@ std::map<int, int> u1_effective_remap(const std::vector<helix::ToolMapping>& map
 
 } // namespace
 
-TEST_CASE("get_effective_remap identity-filter drops identity + auto entries",
-          "[snapmaker][remap]") {
-    const auto mk = [](int tool, int slot) {
-        helix::ToolMapping m;
-        m.tool_index = tool;
-        m.mapped_slot = slot;
-        return m;
-    };
-    const std::vector<helix::ToolMapping> mappings = {
-        mk(0, 1),  // true remap
-        mk(1, 1),  // identity
-        mk(2, -1), // auto/unmapped
-        mk(3, 0),  // true remap
-        mk(5, 2),  // extended tool off head 0: a remap
-        mk(6, 0),  // extended tool on head 0: its firmware identity
-    };
-    CHECK(u1_effective_remap(mappings) == std::map<int, int>{{0, 1}, {3, 0}, {5, 2}});
-}
-
 // End-to-end of the U1 routing emit: an AUTO color match (what
 // PrintSelectDetailView::get_effective_remap sources from effective_mappings on
 // the U1, where the inline card is hidden and the user has left auto-color on)

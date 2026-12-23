@@ -1,11 +1,22 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_buffer_slider.h"
+#include "ui_clog_bar.h"
+
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/buffer_infos.h"
+#include "../test_helpers/registered_backend.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
 #include "buffer_status_modal.h"
+#include "clog_meter_geometry.h"
+#include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
 
 #include <cstring>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -252,4 +263,210 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal explains itself on a system
     // The subjects outlive one modal, so a real buffer has to clear the notice.
     modal.populate(make_hh_info(), 0);
     CHECK(std::string(modal.unsupported_value()).empty());
+}
+
+using namespace helix;
+
+namespace {
+
+void publish(int mode, int value, int danger, int peak) {
+    auto& ams = AmsState::instance();
+    lv_subject_set_int(ams.get_clog_meter_mode_subject(), mode);
+    lv_subject_set_int(ams.get_clog_meter_value_subject(), value);
+    lv_subject_set_int(ams.get_clog_meter_danger_pct_subject(), danger);
+    lv_subject_set_int(ams.get_clog_meter_peak_pct_subject(), peak);
+}
+
+/// Build the dialog the way Modal::show does, minus the stack plumbing.
+lv_obj_t* build_modal(lv_obj_t* parent) {
+    return static_cast<lv_obj_t*>(lv_xml_create(parent, "buffer_status_modal", nullptr));
+}
+
+} // namespace
+
+// The modal is reachable on a printer whose only filament sensor is the buffer, so the bar
+// gates on clog_meter_mode, live, and not on the modal being open.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "buffer_status_modal shows the clog bar only with a detection source",
+                 "[modals][buffer_status][clog][1017]") {
+    AmsState::instance().init_subjects(true);
+    publish(static_cast<int>(ui::ClogMeterMode::None), 0, 0, 0);
+
+    lv_obj_t* dialog = build_modal(test_screen());
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* bar_root = lv_obj_find_by_name(dialog, "clog_bar");
+    REQUIRE(bar_root != nullptr); // built, but not shown
+    lv_obj_update_layout(dialog);
+    CHECK(lv_obj_is_hidden(bar_root));
+
+    publish(static_cast<int>(ui::ClogMeterMode::Flowguard), /*value=*/60, /*danger=*/80,
+            /*peak=*/70);
+    lv_obj_update_layout(dialog);
+    CHECK_FALSE(lv_obj_is_hidden(bar_root));
+
+    // The component resolved and brought its named objects with it.
+    lv_obj_t* track = lv_obj_find_by_name(dialog, "clog_bar_track");
+    REQUIRE(track != nullptr);
+    ui::UiClogBar bar(dialog);
+    REQUIRE(bar.is_valid());
+    lv_obj_update_layout(dialog);
+    bar.relayout();
+    const int track_w = lv_obj_get_content_width(track);
+    REQUIRE(track_w > 0);
+    lv_obj_t* fill = lv_obj_find_by_name(track, "clog_bar_fill");
+    REQUIRE(fill != nullptr);
+    const auto g =
+        ui::clog_bar_geometry(static_cast<int>(ui::ClogMeterMode::Flowguard), 60, 80, 70, track_w);
+    // Read off the modal's own track: fails at a width that makes the bar useless too.
+    CHECK(lv_obj_get_width(fill) == g.fill_w);
+    CHECK(g.fill_w > 0);
+}
+
+namespace {
+
+std::string subject_text(const char* name) {
+    lv_subject_t* s = lv_xml_get_subject(nullptr, name);
+    REQUIRE(s != nullptr);
+    return lv_subject_get_string(s);
+}
+
+int subject_int(const char* name) {
+    lv_subject_t* s = lv_xml_get_subject(nullptr, name);
+    REQUIRE(s != nullptr);
+    return lv_subject_get_int(s);
+}
+
+void set_pressure(AmsBackendMock& mock, float pressure) {
+    BufferHealth fps;
+    fps.fps_value = fps.smoothed_fps = pressure;
+    fps.fps_set_point = 0.5f;
+    fps.fps_reported = true;
+    mock.set_unit_buffer_health(0, fps);
+}
+
+void set_compression_only(AmsBackendMock& mock, float pressure, float set_point = 0.5f) {
+    BufferHealth fps;
+    fps.fps_value = fps.smoothed_fps = pressure;
+    fps.fps_set_point = set_point;
+    fps.fps_reported = true;
+    fps.compression_only = true;
+    fps.filament_loaded = true;
+    mock.set_unit_buffer_health(0, fps);
+}
+
+/// What a backend event does: sync, then announce it.
+void land_backend_update() {
+    AmsState::instance().sync_from_backend();
+    AmsState::instance().bump_data_revision();
+    ui::UpdateQueue::instance().drain();
+}
+
+} // namespace
+
+/// Reaches the open modal's slider.
+class BufferStatusModalProbe : public BufferStatusModal {
+  public:
+    const ui::UiBufferSlider* slider() const {
+        return slider_.get();
+    }
+};
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal follows the backend while open",
+                 "[modals][buffer_status][live][fill]") {
+    const bool one_sided = GENERATE(false, true);
+    CAPTURE(one_sided);
+    AmsState::instance().init_subjects(true);
+    test::RegisteredBackend<AmsBackendMock> mock(4);
+    // A type with no buffer rows of its own, neither Happy Hare nor AFC: the
+    // modal's own filament-pressure view.
+    mock->set_ace_identity();
+    one_sided ? set_compression_only(*mock, 0.32f) : set_pressure(*mock, 0.32f);
+    land_backend_update();
+
+    BufferStatusModalProbe modal;
+    REQUIRE(modal.show(test_screen()));
+    ui::UpdateQueue::instance().drain();
+
+    REQUIRE(subject_int("buf_type") == 3);
+    CHECK(subject_int("buf_show_meter") == 1);
+    CHECK(subject_int("buf_status") == static_cast<int>(ui::ClogMeterStatus::Ok));
+    CHECK(subject_text("buf_value") == "FPS 32%");
+    CHECK(subject_text("buf_target") == "target 50%");
+    CHECK(subject_text("buf_description") == (one_sided ? "Below target" : "Running tight"));
+    REQUIRE(modal.slider() != nullptr);
+    CHECK((modal.slider()->gauge() == BufferGauge::Fill) == one_sided);
+
+    if (!one_sided) {
+        set_pressure(*mock, 0.71f);
+        land_backend_update();
+        CHECK(subject_text("buf_value") == "FPS 71%");
+        CHECK(subject_text("buf_description") == "Running loose");
+
+        // The trace has its own panel, clear of the slider, and the X is the only way out.
+        lv_obj_update_layout(modal.dialog());
+        lv_area_t slider;
+        lv_area_t trace;
+        lv_obj_get_coords(lv_obj_find_by_name(modal.dialog(), "buf_slider"), &slider);
+        lv_obj_get_coords(lv_obj_find_by_name(modal.dialog(), "buf_trace"), &trace);
+        CHECK(trace.x1 > slider.x2 + 1);
+        CHECK(lv_obj_find_by_name(modal.dialog(), "btn_close") != nullptr);
+        CHECK(lv_obj_find_by_name(modal.dialog(), "btn_primary") == nullptr);
+        CHECK(lv_obj_find_by_name(modal.dialog(), "btn_secondary") == nullptr);
+
+        AmsState::instance().clear_backends();
+        ui::UpdateQueue::instance().drain();
+        CHECK(subject_int("buf_type") == 0);
+        CHECK_FALSE(subject_text("buf_unsupported").empty());
+    } else {
+        CHECK(subject_text("buf_trace_caption") == "last 60 s · pressure, target dashed");
+        CHECK(modal.slider()->value_pct() == 32);
+        CHECK(modal.slider()->bias() == 0.0f);
+        struct Row {
+            float pressure, set_point;
+            const char *value, *target, *description;
+            ui::ClogMeterStatus status;
+        };
+        constexpr auto ok = ui::ClogMeterStatus::Ok;
+        constexpr auto warn = ui::ClogMeterStatus::Warning;
+        // Near full is a warning, never a fault; with no set point, the pressure alone.
+        for (const Row& row : {Row{0.52f, 0.5f, "FPS 52%", "target 50%", "At target", ok},
+                               Row{0.71f, 0.5f, "FPS 71%", "target 50%", "Above target", ok},
+                               Row{0.97f, 0.5f, "FPS 97%", "target 50%", "Above target", warn},
+                               Row{0.53f, -1.0f, "Pressure: 53%", "", "", ok}}) {
+            CAPTURE(row.pressure, row.set_point);
+            set_compression_only(*mock, row.pressure, row.set_point);
+            land_backend_update();
+            CHECK(subject_text("buf_value") == row.value);
+            CHECK(subject_text("buf_target") == row.target);
+            CHECK(subject_text("buf_description") == row.description);
+            CHECK(subject_int("buf_status") == static_cast<int>(row.status));
+            CHECK(subject_int("buf_show_meter") == 1);
+        }
+    }
+
+    modal.hide();
+    ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal trace keeps scrolling while open",
+                 "[modals][buffer_status][live]") {
+    AmsState::instance().init_subjects(true);
+    test::RegisteredBackend<AmsBackendMock> mock(4);
+    mock->set_ace_identity();
+    set_pressure(*mock, 0.32f);
+    land_backend_update();
+
+    BufferStatusModalProbe modal;
+    REQUIRE(modal.show(test_screen()));
+    ui::UpdateQueue::instance().drain();
+    REQUIRE(modal.slider() != nullptr);
+    CHECK(modal.slider()->bias() == Catch::Approx(-0.36f));
+
+    // The harness only runs timers with a finite repeat count.
+    lv_timer_set_repeat_count(modal.slider()->timer_for_test(), 100);
+    process_lvgl(2100);
+    CHECK(modal.slider()->trace_ticks() == 2);
+
+    modal.hide();
+    ui::UpdateQueue::instance().drain();
 }

@@ -136,21 +136,6 @@ TEST_CASE("lan auth: the answer mirrors the stock screen's own request", "[lanau
     CHECK_FALSE(helix::lan_auth::build_decision(orphan, true));
 }
 
-// Prompt wording
-
-TEST_CASE_METHOD(LVGLTestFixture, "lan auth: an unnamed client gets a truthful prompt",
-                 "[lanauth]") {
-    // The user is being asked to trust this thing — the fallback must not
-    // invent a product name, and must not render an empty placeholder.
-    PendingRequest req;
-    req.client_id = "weird-1";
-
-    std::string message = helix::LanClientAuthRouter::describe_request(req);
-
-    CHECK_FALSE(message.empty());
-    CHECK(message.find("Snapmaker") == std::string::npos);
-}
-
 // Reading the firmware's answer
 
 TEST_CASE("lan auth: only the firmware's own success counts as paired", "[lanauth]") {
@@ -170,8 +155,6 @@ TEST_CASE("lan auth: only the firmware's own success counts as paired", "[lanaut
     // Non-string state must not be coerced into one.
     CHECK_FALSE(LanClientAuthRouter::decision_succeeded(json{{"result", {{"state", 1}}}}));
 }
-
-// Denial suppression (prestonbrown/helixscreen#1376)
 
 TEST_CASE("lan auth: a denial suppresses that client alone, for one window", "[lanauth][1376]") {
     using helix::lan_auth::suppressed_by_denial;

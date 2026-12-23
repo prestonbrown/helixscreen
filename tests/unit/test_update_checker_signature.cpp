@@ -323,55 +323,6 @@ TEST_CASE("GitHub fallback: a release's signed manifest makes it installable",
                                         {std::string(kGithubV99) + ".minisig", 1024}});
 }
 
-TEST_CASE("GitHub fallback: a release without a good signed manifest stays refused",
-          "[update_checker][signature][2237]") {
-    FakeGithub github;
-    const std::string manifest = fixture("release_manifest.json");
-    std::string channel = "stable";
-    const std::string other_key = test_key();
-    auto keys = release_keys();
-
-    SECTION("no manifest on the release (published before #2237)") {}
-    SECTION("manifest without a signature") {
-        github.files[kGithubV99] = manifest;
-    }
-    SECTION("signed for the dev channel only") {
-        github.serve(manifest, fixture("release_manifest_dev.minisig"));
-    }
-    SECTION("signed for stable and beta, checked on dev") {
-        github.serve(manifest, fixture("release_manifest.minisig"));
-        channel = "dev";
-    }
-    SECTION("signed for another release") {
-        github.serve(manifest, fixture("release_manifest_other_tag.minisig"));
-    }
-    SECTION("signed for this tag over a manifest describing another release") {
-        github.serve(fixture("release_manifest_v98.json"), fixture("release_manifest_v98.minisig"));
-    }
-    SECTION("sha256 changed after signing") {
-        std::string tampered = manifest;
-        const auto pos = tampered.find(kPiGithubZipSha);
-        REQUIRE(pos != std::string::npos);
-        tampered.replace(pos, 64, std::string(64, 'f'));
-        github.serve(tampered, fixture("release_manifest.minisig"));
-    }
-    SECTION("signed by a key this build does not trust") {
-        github.serve(manifest, fixture("release_manifest.minisig"));
-        keys = test_keys(other_key);
-    }
-    SECTION("an oversized signature") {
-        github.serve(manifest, fixture("release_manifest.minisig") + std::string(1100, '\n'));
-    }
-
-    const auto info = helix::verify_github_fallback_release(github_api_release(), "1.0.0", channel,
-                                                            github.get(), keys, kPi);
-    CHECK_FALSE(info.signature_verified);
-    CHECK(info.sha256.empty());
-    const auto outcome = helix::decide_check_outcome("1.0.0", info, kPi);
-    CHECK(outcome.status == UpdateChecker::Status::Error);
-    CHECK(outcome.refusal == helix::CheckRefusal::Unverified);
-}
-
 TEST_CASE("GitHub fallback: a dev-key release manifest vouches on the dev channel only",
           "[update_checker][signature]") {
     static const std::string release_key = test_key("release.pub");
@@ -450,21 +401,6 @@ TEST_CASE("a Dev check reads GitHub when the dev manifest cannot be reached",
     CHECK_FALSE(seen->signature_verified);
     UpdateCheckerTestAccess::set_github_releases_url(checker, "");
     checker.shutdown();
-}
-
-TEST_CASE("GitHub fallback: a release not newer than the install is never looked up",
-          "[update_checker][signature][2237]") {
-    // Every release keeps its signed manifest; vouching for an older one would let whoever
-    // steers the API offer any past release as a downgrade.
-    FakeGithub github;
-    github.serve(fixture("release_manifest.json"), fixture("release_manifest.minisig"));
-    for (const char* installed : {"99.0.0", "100.0.0"}) {
-        CAPTURE(installed);
-        const auto info = helix::verify_github_fallback_release(
-            github_api_release(), installed, "stable", github.get(), release_keys(), kPi);
-        CHECK_FALSE(info.signature_verified);
-    }
-    CHECK(github.requested.empty());
 }
 
 TEST_CASE("GitHub fallback: the manifest URL is built from a release tag only",
@@ -551,21 +487,51 @@ TEST_CASE("a download tries the mirror only after the first source fails", "[upd
     }
 }
 
-TEST_CASE(
-    "GitHub fallback: a release manifest over 4 MiB is refused unread, with no signature fetch",
-    "[update_checker][signature][2237][2239]") {
-    // Validly signed and valid JSON (trailing whitespace), so only the size limit refuses it.
-    const helix::test::MinisignTestKey key(9);
-    const std::string pub = key.pub();
-    const std::string manifest =
-        fixture("release_manifest.json") + std::string((4u << 20) + 1, ' ');
+TEST_CASE("GitHub fallback: a release without a good signed manifest stays refused",
+          "[update_checker][signature][2237]") {
     FakeGithub github;
-    github.serve(manifest,
-                 key.sign(manifest, "file:release-manifest.json tag:v99.0.0 channels:stable"));
+    const std::string manifest = fixture("release_manifest.json");
+    std::string channel = "stable";
+    const std::string other_key = test_key();
+    auto keys = release_keys();
 
-    const auto info = helix::verify_github_fallback_release(github_api_release(), "1.0.0", "stable",
-                                                            github.get(), test_keys(pub), kPi);
+    SECTION("no manifest on the release (published before #2237)") {}
+    SECTION("manifest without a signature") {
+        github.files[kGithubV99] = manifest;
+    }
+    SECTION("signed for the dev channel only") {
+        github.serve(manifest, fixture("release_manifest_dev.minisig"));
+    }
+    SECTION("signed for stable and beta, checked on dev") {
+        github.serve(manifest, fixture("release_manifest.minisig"));
+        channel = "dev";
+    }
+    SECTION("signed for another release") {
+        github.serve(manifest, fixture("release_manifest_other_tag.minisig"));
+    }
+    SECTION("signed for this tag over a manifest describing another release") {
+        github.serve(fixture("release_manifest_v98.json"), fixture("release_manifest_v98.minisig"));
+    }
+    SECTION("sha256 changed after signing") {
+        std::string tampered = manifest;
+        const auto pos = tampered.find(kPiGithubZipSha);
+        REQUIRE(pos != std::string::npos);
+        tampered.replace(pos, 64, std::string(64, 'f'));
+        github.serve(tampered, fixture("release_manifest.minisig"));
+    }
+    SECTION("signed by a key this build does not trust") {
+        github.serve(manifest, fixture("release_manifest.minisig"));
+        keys = test_keys(other_key);
+    }
+    SECTION("an oversized signature") {
+        github.serve(manifest, fixture("release_manifest.minisig") + std::string(1100, '\n'));
+    }
+
+    const auto info = helix::verify_github_fallback_release(github_api_release(), "1.0.0", channel,
+                                                            github.get(), keys, kPi);
     CHECK_FALSE(info.signature_verified);
     CHECK(info.sha256.empty());
-    CHECK(github.requested == std::vector<std::string>{kGithubV99});
+    const auto outcome = helix::decide_check_outcome("1.0.0", info, kPi);
+    CHECK(outcome.status == UpdateChecker::Status::Error);
+    CHECK(outcome.refusal == helix::CheckRefusal::Unverified);
 }

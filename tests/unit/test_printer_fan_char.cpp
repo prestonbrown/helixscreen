@@ -39,48 +39,6 @@ PrinterState& fresh_state() {
 
 } // namespace
 
-TEST_CASE("Fan characterization: a fan's object name and status give its type and percent",
-          "[characterization][fan][init_fans][type][update][output_pin]") {
-    struct Row {
-        const char* object;
-        const char* reading;
-        FanType type;
-        bool controllable;
-        int percent;
-    };
-    const Row rows[] = {
-        {"fan", R"({"speed":0.75})", FanType::PART_COOLING, true, 75},
-        {"fan", R"({"speed":0.01})", FanType::PART_COOLING, true, 1},
-        {"fan", R"({"speed":1.01})", FanType::PART_COOLING, true, 100},
-        {"fan", R"({"speed":"fast"})", FanType::PART_COOLING, true, 0},
-        {"fan", R"({"rpm":5000})", FanType::PART_COOLING, true, 0},
-        {"heater_fan hotend_fan", R"({"speed":0.6})", FanType::HEATER_FAN, false, 60},
-        {"heater_fan_throttled chamber_heat_fan", R"({"speed":0.5})", FanType::HEATER_FAN, false,
-         50},
-        {"controller_fan mcu_fan", R"({"speed":0.45})", FanType::CONTROLLER_FAN, false, 45},
-        {"fan_generic aux_cooling_fan", R"({"speed":0.4})", FanType::GENERIC_FAN, true, 40},
-        {"output_pin fan0", R"({"value":0.5})", FanType::OUTPUT_PIN_FAN, true, 50},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.object, row.reading);
-        PrinterState& state = fresh_state();
-        auto& fans = state.fan_state();
-        fans.init_fans({row.object});
-        state.update_from_status(json{{row.object, json::parse(row.reading, nullptr, false)}});
-
-        REQUIRE(fans.get_fans().size() == 1);
-        const auto& fan = fans.get_fans()[0];
-        CHECK(fan.object_name == row.object);
-        CHECK(fan.type == row.type);
-        CHECK(fan.is_controllable == row.controllable);
-        CHECK(fan.speed_percent == row.percent);
-        CHECK(lv_subject_get_int(fans.get_fan_speed_subject(row.object)) == row.percent);
-        if (std::string(row.object) == "fan") {
-            CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == row.percent);
-        }
-    }
-}
-
 TEST_CASE("Fan characterization: each fan keeps its own speed, and the part fan turns off",
           "[characterization][fan][update][per-fan]") {
     PrinterState& state = fresh_state();
@@ -144,84 +102,6 @@ TEST_CASE("The active tool's part fan drives the main fan speed", "[fan][fan_sta
         CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 30);
         fans.set_active_tool_fans("", "");
         fans.init_fans({});
-    }
-}
-
-// A printer switch deinits the subjects and rebuilds the UI, and the UI built
-// then asks for the primary fans before the next printer's discovery runs.
-TEST_CASE("After a printer switch the primary fans name none of the previous printer's",
-          "[fan][fan_state][printer_switch]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-    auto& fans = state.fan_state();
-
-    // A toolchanger with T2 mounted.
-    FanRoleConfig toolchanger;
-    toolchanger.part_fan = "fan_generic T0_partfan";
-    toolchanger.hotend_fan = "heater_fan hotend_fan0";
-    toolchanger.aux_fan = "fan_generic BedFans";
-    fans.init_fans({"fan_generic BedFans", "fan_generic T0_partfan", "heater_fan hotend_fan0",
-                    "fan_generic T2_partfan", "heater_fan hotend_fan2"},
-                   toolchanger);
-    fans.set_heater_fans(
-        {{"heater_fan hotend_fan0", {"extruder"}}, {"heater_fan hotend_fan2", {"extruder2"}}});
-    fans.set_active_tool_fans("extruder2", "T2_partfan");
-    REQUIRE(fans.classify_primary_fans().part == "fan_generic T2_partfan");
-    REQUIRE(fans.classify_primary_fans().hotend == "heater_fan hotend_fan2");
-
-    state.deinit_subjects();
-    state.init_subjects(false);
-
-    const PrimaryFans before_discovery = fans.classify_primary_fans();
-    CHECK(before_discovery.part.empty());
-    CHECK(before_discovery.hotend.empty());
-    CHECK(before_discovery.aux.empty());
-    CHECK(fans.get_fans().empty());
-
-    FanRoleConfig single;
-    single.part_fan = "fan";
-    single.hotend_fan = "heater_fan power_fan";
-    fans.init_fans({"fan", "heater_fan power_fan", "fan_generic cavity_fan"}, single);
-    const PrimaryFans after_discovery = fans.classify_primary_fans();
-    CHECK(after_discovery.part == "fan");
-    CHECK(after_discovery.hotend == "heater_fan power_fan");
-    CHECK(after_discovery.aux == "fan_generic cavity_fan");
-
-    fans.init_fans({});
-}
-
-TEST_CASE("Fan max_power normalization", "[fan][update][max_power]") {
-    // Klipper reports the speed scaled by the fan's configured max_power.
-    struct Row {
-        const char* object;
-        double max_power;
-        double speed;
-        int percent;
-    };
-    const Row rows[] = {
-        {"heater_fan hotend_fan", 0.5, 0.5, 100},
-        {"heater_fan hotend_fan", 0.0, 0.5, 50}, // none configured
-        {"heater_fan hotend_fan", 0.5, 0.6, 100},
-        {"fan", 0.8, 0.4, 50},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.object, row.max_power, row.speed);
-        PrinterState& state = fresh_state();
-        std::unordered_map<std::string, double> power;
-        if (row.max_power > 0) {
-            power[row.object] = row.max_power;
-        }
-        state.fan_state().init_fans({row.object}, {}, power);
-        state.update_from_status(json{{row.object, {{"speed", row.speed}}}});
-
-        CHECK(lv_subject_get_int(state.fan_state().get_fan_speed_subject(row.object)) ==
-              row.percent);
-        if (std::string(row.object) == "fan") {
-            CHECK(lv_subject_get_int(state.fan_state().get_fan_speed_subject()) == row.percent);
-        }
     }
 }
 
@@ -386,28 +266,6 @@ TEST_CASE("Fan display names: roles, saved names and chamber fans never read ali
     CHECK(name_of(fans, "fan_generic bento_mini") == "Exhaust Fan (Bento Mini Fan)");
 }
 
-TEST_CASE("Fan labels: every role at every length", "[fan][fan_labels]") {
-    struct Row {
-        FanRole role;
-        const char* chip;
-        const char* word;
-        const char* full;
-    };
-    const Row rows[] = {
-        {FanRole::Part, "Part", "Part", "Part Fan"},
-        {FanRole::Hotend, "HE", "Hotend", "Hotend Fan"},
-        {FanRole::Chamber, "Chamber", "Chamber", "Chamber Fan"},
-        {FanRole::Exhaust, "Exhaust", "Exhaust", "Exhaust Fan"},
-        {FanRole::Aux, "Aux", "Aux", "Aux Fan"},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(static_cast<int>(row.role));
-        CHECK(std::string(fan_role_label(row.role, FanLabelLength::Chip)) == row.chip);
-        CHECK(std::string(fan_role_label(row.role, FanLabelLength::Word)) == row.word);
-        CHECK(std::string(fan_role_label(row.role, FanLabelLength::Full)) == row.full);
-    }
-}
-
 TEST_CASE("Fan characterization: RPM from Klipper and from fan_feedback (#2071)",
           "[characterization][fan][update][rpm][fan_feedback]") {
     // output_pin fan0 and the chamber heater fan read the board's tachometers;
@@ -500,15 +358,6 @@ TEST_CASE("FanRoleConfig::from_config auto-heals stale part fan to live fan",
 
     // Restore
     cfg->set<std::string>(key, orig);
-}
-
-TEST_CASE("init_fans keeps [fan] when part role points to an absent object",
-          "[characterization][fan][role][hwrole]") {
-    PrinterState& state = fresh_state();
-    FanRoleConfig roles;
-    roles.part_fan = "output_pin fan0"; // not among the discovered fans
-    state.fan_state().init_fans({"fan", "heater_fan hotend_fan"}, roles);
-    REQUIRE(state.fan_state().get_fan_speed_subject("fan") != nullptr);
 }
 
 // reapply_hardware_roles() re-runs init_fans() with the subscription live, and

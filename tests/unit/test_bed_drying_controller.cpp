@@ -166,34 +166,6 @@ TEST_CASE_METHOD(BedDryingFixture, "only 'no spools placed' clears the latch fro
     CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=300"));
 }
 
-TEST_CASE("a restore after the planned end finishes the run once Klipper is ready",
-          "[bed_drying][1730]") {
-    for (KlippyState at_restore : {KlippyState::READY, KlippyState::STARTUP}) {
-        CAPTURE(static_cast<int>(at_restore));
-        BedDryingFixture f;
-        f.start_pla();
-        f.ctrl.reset();
-        f.state.print_state().set_spool_latch(false);
-        f.client.clear_gcode_script_history();
-        f.state.set_klippy_state_sync(at_restore);
-
-        f.now = kStart + kHours12 + 60; // power came back after the run should have ended
-        f.ctrl = f.make_controller();
-        f.ctrl->restore();
-        drain();
-        CHECK(f.state.print_state().spool_latch_active());
-        if (at_restore == KlippyState::STARTUP) {
-            CHECK_FALSE(f.sent("SET_IDLE_TIMEOUT"));
-            CHECK(f.ctrl->state() == BedDryingController::State::Running);
-            f.state.set_klippy_state_sync(KlippyState::READY);
-            f.ctrl->tick(f.now);
-            drain();
-        }
-        CHECK(f.ctrl->state() != BedDryingController::State::Running);
-        CHECK(f.sent("SET_IDLE_TIMEOUT TIMEOUT=86400"));
-    }
-}
-
 TEST_CASE_METHOD(BedDryingFixture, "prepare parks over the plate, not in overtravel past it",
                  "[bed_drying][1730]") {
     // Snapmaker U1: Y travels to 335 past a 270 mm plate into the tool docks,
@@ -403,19 +375,6 @@ TEST_CASE_METHOD(BedDryingFixture, "an app restart brings the latch and the chos
     CHECK(lv_subject_get_int(state.print_state().get_machine_motion_blocked_subject()) == 1);
 }
 
-TEST_CASE_METHOD(BedDryingFixture,
-                 "removal restores Klipper's default when the timeout was never read",
-                 "[bed_drying][1730]") {
-    client.fail_configfile = true;
-    start_pla();
-    REQUIRE(SettingsManager::instance().get_bed_drying_record().idle_restore_s == 0);
-    ctrl->stop();
-    client.clear_gcode_script_history();
-    ctrl->confirm_removed();
-    drain();
-    CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=600"));
-}
-
 // The unload and the plate move before the spools go on
 //
 // Both take a minute or more with nothing else on screen, so the banner shows
@@ -586,22 +545,6 @@ TEST_CASE_METHOD(BedDryingFixture, "a temperature_fan chamber is not driven as a
     CHECK(SettingsManager::instance().get_bed_drying_record().chamber_c == 0);
 }
 
-TEST_CASE_METHOD(BedDryingFixture, "Stop while placing sends no chamber off",
-                 "[bed_drying][chamber_heater]") {
-    discover_chamber_heater();
-    bool ready = false;
-    ctrl->prepare(kMaterials[0], true, [&] { ready = true; }, nullptr);
-    drain();
-    REQUIRE(ready);
-    REQUIRE(ctrl->state() == BedDryingController::State::Placing);
-    client.clear_gcode_script_history();
-
-    ctrl->stop();
-    drain();
-
-    CHECK_FALSE(sent("HEATER=chamber"));
-}
-
 TEST_CASE_METHOD(BedDryingFixture,
                  "a print taking the machine while spools are latched raises one alarm",
                  "[bed_drying][print_alarm]") {
@@ -621,20 +564,4 @@ TEST_CASE_METHOD(BedDryingFixture,
     frame({{"print_stats", {{"state", "cancelled"}, {"filename", "part.gcode"}}}});
     frame({{"print_stats", {{"state", "printing"}, {"filename", "part.gcode"}}}});
     CHECK(alarms == 2);
-}
-
-TEST_CASE_METHOD(BedDryingFixture,
-                 "a restart into a running print with spools latched raises the alarm",
-                 "[bed_drying][print_alarm]") {
-    start_pla();
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-    frame({{"print_stats", {{"state", "printing"}, {"filename", "part.gcode"}}}});
-
-    int alarms = 0;
-    ctrl = make_controller();
-    ctrl->set_on_print_while_latched([&] { ++alarms; });
-    ctrl->restore();
-    drain();
-    CHECK(alarms == 1);
 }

@@ -2,15 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Relocating a platform's payload root.
-#
-# A platform declares `previous_root` in assets/config/platforms.json when its
-# payload belongs somewhere else. An install found there is migrated rather than
-# adopted, which is the one case where INSTALL_DIR is not where the tree already
-# is - so the operator's config has to be carried, the init script has to be
-# repointed, and the tree left behind has to be swept.
-#
-# The invariant these cases exist to hold: the boot path never names a directory
-# without a complete install in it. Everything is ordered around that.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 PLATFORM_SH="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
@@ -54,8 +45,6 @@ use_sandbox_dirs() {
         _HELIX_KNOWN_INSTALL_DIRS="$_HELIX_KNOWN_INSTALL_DIRS $FAKE_ROOT$d"
     done
 }
-
-# Choosing to migrate
 
 # Both trees present means a run died after extracting and before sweeping. An
 # empty directory is not an install, and k1 declares no superseded root.
@@ -101,8 +90,6 @@ EOF
     done
 }
 
-# Ordering: the boot path never names an incomplete install
-
 _step_line() {
     grep -n "^[[:space:]]*$1\b" "$MAIN_SH" | head -1 | cut -d: -f1
 }
@@ -115,8 +102,6 @@ _step_line() {
         last=$line
     done
 }
-
-# The self-update escape hatch
 
 # The script is edited in place, never replaced, so platform customizations
 # survive (#314).
@@ -138,8 +123,6 @@ _step_line() {
 |/opt/helixscreen
 EOF
 }
-
-# Carrying the operator's files off the old tree
 
 _load_release() {
     export GITHUB_REPO="prestonbrown/helixscreen"
@@ -175,8 +158,6 @@ _load_release() {
     done
 }
 
-# Clearing the payload's directory of state
-
 @test "state moves out whole and never clobbers; a payload is not state" {
     _load_release
     PREVIOUS_STATE_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
@@ -202,8 +183,6 @@ _load_release() {
 
     [ -d "$PREVIOUS_STATE_DIR/assets" ] || fail "folded an install into the state root"
 }
-
-# Sweeping the tree left behind
 
 _stage_sweep() {
     _load_release
@@ -241,8 +220,6 @@ EOF
     [ -d "$MIGRATE_FROM_DIR/printer_data" ] || fail "removed a mount root"
     echo "$output" | grep -qi 'refus' || fail "swept a bare mount root silently"
 }
-
-# Moonraker's frozen path:
 
 _load_moonraker() {
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"

@@ -60,11 +60,6 @@ struct HomePanelTestAccess {
         panel.populate_widgets(/*force=*/false);
     }
 
-    /// Re-seat every page in place, as a placement-only config change does.
-    static bool reseat(HomePanel& panel) {
-        return panel.reseat_widgets();
-    }
-
     /// The widget ids page @p page was last built from.
     static std::vector<std::string> built_ids(const HomePanel& panel, size_t page) {
         const auto& ids = panel.pages_.at(page).visible_ids;
@@ -191,11 +186,6 @@ struct HomePanelTestAccess {
     /// Confirm the delete-page dialog: the action its Delete button runs.
     static void confirm_delete_page(HomePanel& panel) {
         panel.delete_page_action()();
-    }
-
-    /// The observer-fired page change, as carousel_scroll_end_cb delivers it.
-    static void fire_page_changed(HomePanel& panel, int new_page) {
-        panel.on_page_changed(new_page);
     }
 
     static std::string& last_printer_image_path(HomePanel& panel) {

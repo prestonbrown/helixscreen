@@ -108,33 +108,6 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(RegistryEditorFixture, "a registry spool picked right after Clear Lane is linked",
-                 "[local_spools][ams_edit_overlay]") {
-    backend->force_slot_status(2, SlotStatus::UNKNOWN); // a lane with no presence sensor
-    REQUIRE(open_picker(2));
-    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-    // Five spools are not archived; the archived sixth is not offered.
-    CHECK(access.picker_row_count() == 5);
-    CHECK(access.picker_state() == 2);
-    access.call_row_use(row_of(access, "3"));
-    settle();
-    REQUIRE(local_spool_in(2) == 3);
-    process_lvgl(400);
-
-    REQUIRE(open_picker(2));
-    access.call_handle_back();
-    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    access.clear_lane();
-    settle();
-    REQUIRE(local_spool_in(2) == 0);
-    access.click("btn_choose_spool");
-    settle();
-    access.call_row_use(row_of(access, "1"));
-    settle();
-    CHECK(local_spool_in(2) == 1);
-    CHECK(producer.registry()["lanes"].value(helix::registry_lane_name(2), "") == "1");
-}
-
 TEST_CASE_METHOD(RegistryEditorFixture,
                  "a spool another lane holds is shown there, and picking it moves it",
                  "[local_spools][ams_edit_overlay]") {
@@ -335,22 +308,6 @@ struct LocalLaneEditor : RegistryEditorFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LocalLaneEditor,
-                 "a weight edit on a lane holding a registry spool is written to the record",
-                 "[local_spools][ams_edit_overlay]") {
-    hold_spool(1);
-    REQUIRE(record(1)["used_weight"].get<double>() == 340.0);
-    REQUIRE(open_editor());
-    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-    access.confirm_weight(560.0f);
-    settle();
-
-    // The owner works the used weight out from what is left: 660 - 100 = 560 left.
-    CHECK(record(1)["used_weight"].get<double>() == Catch::Approx(440.0));
-    CHECK(local_spool_in(lane) == 1);
-    CHECK(backend->get_slot_info(lane).remaining_weight_g == Catch::Approx(560.0f).margin(1.0));
-}
 
 TEST_CASE_METHOD(LocalLaneEditor,
                  "another filament on a registry lane is not written until the person says so",

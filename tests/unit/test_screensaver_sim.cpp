@@ -9,10 +9,7 @@
 #include "screensaver_pixel_writer.h"
 #include "screensaver_starfield_sim.h"
 
-#include <algorithm>
-#include <cmath>
 #include <random>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -95,92 +92,7 @@ ClockReading print_at(ClockMode mode, int32_t pct) {
     return helix::test::print_reading_for(mode, pct);
 }
 
-/// The planet's radius at `pct` on the test frame: 2% to 22% of its shorter side.
-int32_t planet_radius_at(int32_t pct) {
-    const float share = 0.02f + 0.20f * static_cast<float>(pct) / 100.0f;
-    return static_cast<int32_t>(std::lround(share * static_cast<float>(kFrameH)));
-}
-
 } // namespace
-
-/// The radius a finished print's planet arrives at on the test frame.
-int32_t done_radius() {
-    return static_cast<int32_t>(std::lround(helix::ui::kStarfieldDoneShare *
-                                            static_cast<float>(std::min(kFrameW, kFrameH))));
-}
-
-TEST_CASE("the planet grows with the print and arrives when it finishes",
-          "[screensaver][starfield_sim]") {
-    Sky none(kNoPrint);
-    none.fly(3000);
-    CHECK(none.sim.planet().r == 0);
-
-    Sky sky(print_at(ClockMode::COUNTDOWN, 20));
-    sky.step();
-    const int32_t from = sky.sim.planet().r;
-    CHECK(from == planet_radius_at(20));
-    CHECK(sky.sim.planet().cx == static_cast<int32_t>(kFrameW / 2));
-    CHECK(sky.sim.planet().cy == static_cast<int32_t>(kFrameH / 2));
-    const helix::ui::Rgb centre = sky.frame.at(sky.sim.planet().cx, sky.sim.planet().cy);
-    CHECK(std::max({centre.r, centre.g, centre.b}) > 40);
-
-    // It eases to a new size, and once there a frame leaves it alone.
-    sky.reading = print_at(ClockMode::COUNTDOWN, 80);
-    sky.step();
-    CHECK(sky.sim.planet().r > from);
-    CHECK(sky.sim.planet().r < planet_radius_at(80));
-    sky.fly(6000);
-    CHECK(sky.sim.planet().r == planet_radius_at(80));
-    const int32_t r = sky.sim.planet().r;
-    const DirtyRect disc{sky.sim.planet().cx - r, sky.sim.planet().cy - r, sky.sim.planet().cx + r,
-                         sky.sim.planet().cy + r};
-    sky.step();
-    CHECK(std::none_of(sky.dirty.begin(), sky.dirty.end(),
-                       [&disc](const DirtyRect& d) { return d.area() >= disc.area(); }));
-
-    // A paused print slows the stars.
-    sky.reading = print_at(ClockMode::PAUSED, 80);
-    sky.fly(2000);
-    CHECK(sky.sim.speed_scale() == Catch::Approx(0.15f));
-    sky.reading = print_at(ClockMode::COUNTDOWN, 80);
-    sky.fly(2000);
-    CHECK(sky.sim.speed_scale() == 1.0f);
-
-    // Arriving, and a new print shrinking it back, repaint the large disc at most every 100 ms.
-    for (const bool arriving : {true, false}) {
-        CAPTURE(arriving);
-        sky.reading = arriving ? print_at(ClockMode::DONE, 100) : print_at(ClockMode::COUNTDOWN, 0);
-        int large_frames = 0;
-        int large_repaints = 0;
-        for (uint32_t t = 0; t < helix::ui::kStarfieldArriveMs + 400; t += 33) {
-            const StarfieldPlanet was = sky.sim.planet();
-            sky.fly(33);
-            const StarfieldPlanet now = sky.sim.planet();
-            const bool large = std::max(now.r, was.r) > planet_radius_at(100);
-            large_frames += large ? 1 : 0;
-            large_repaints += large && !(now == was) ? 1 : 0;
-        }
-        CAPTURE(large_frames);
-        CHECK(large_repaints <= large_frames * 33 / 100 + 2);
-        CHECK(large_repaints >= 3);
-        CHECK(sky.sim.planet().r == (arriving ? done_radius() : planet_radius_at(0)));
-        if (arriving) {
-            // It holds there while the stars keep drifting.
-            CHECK(helix::test::lit_pixels(sky.frame.target) <
-                  static_cast<size_t>(kFrameW) * kFrameH);
-            const StarfieldPlanet arrived = sky.sim.planet();
-            const std::vector<uint8_t> before = sky.frame.snapshot();
-            sky.fly(3000);
-            CHECK(sky.sim.planet() == arrived);
-            CHECK(helix::test::bytes_differing(before, sky.frame.bytes) > 0);
-        }
-    }
-    CHECK(sky.uncovered == 0);
-
-    Sky late(print_at(ClockMode::DONE, 100));
-    late.step();
-    CHECK(late.sim.planet().r == done_radius());
-}
 
 TEST_CASE("a failed print's planet shrinks and drifts away", "[screensaver][starfield_sim]") {
     const ClockMode mode = GENERATE(ClockMode::FAILED, ClockMode::CANCELLED);

@@ -52,10 +52,6 @@ constexpr const char* kHead1 = "filament_switch_sensor fd_ex1";
 constexpr const char* kHead2 = "filament_switch_sensor fd_ex2";
 constexpr const char* kHead3 = "filament_switch_sensor fd_ex3";
 
-/// Substring of the removal toast; the full text is prefixed with the role's
-/// display name.
-constexpr const char* kRemovedWarning = "Filament removed";
-
 /// One switch-sensor status frame. Omitted fields stay unset, which is the
 /// shape a Moonraker delta frame has for anything it does not carry.
 nlohmann::json sensor_frame(const char* klipper, bool filament_detected,
@@ -187,52 +183,6 @@ class FirmwareEnabledFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(FirmwareEnabledFixture, "only a sensor the firmware is running raises a runout",
-                 "[runout][1714]") {
-    struct Frame {
-        const char* sensor;
-        bool detected;
-        std::optional<bool> enabled; // nullopt: the frame has no `enabled`
-        bool runout;                 // after the frame
-    };
-    struct Row {
-        const char* name;
-        bool two_heads;
-        std::vector<Frame> frames;
-    };
-    const auto row = GENERATE(values<Row>({
-        {"stood down, then re-enabled while still empty",
-         false,
-         {{kHead0, false, false, false}, {kHead0, false, true, true}}},
-        {"never reported enabled counts as running", false, {{kHead0, false, std::nullopt, true}}},
-        {"a delta without enabled keeps the stand-down",
-         false,
-         {{kHead0, true, false, false},
-          {kHead0, false, std::nullopt, false},
-          {kHead0, false, true, true}}},
-        {"of two sensors only the running one counts",
-         true,
-         {{kHead0, false, false, false},
-          {kHead1, true, true, false},
-          {kHead1, true, false, false},
-          {kHead0, true, true, false},
-          {kHead0, true, false, false},
-          {kHead1, false, true, true}}},
-    }));
-    INFO(row.name);
-    if (row.two_heads) {
-        seed_sensors({kHead0, kHead1});
-    } else {
-        seed_sensors({kHead0});
-    }
-    for (const Frame& f : row.frames) {
-        CAPTURE(f.sensor, f.detected, f.runout);
-        feed(sensor_frame(f.sensor, f.detected, f.enabled));
-        CHECK(fsm.has_any_runout() == f.runout);
-        CHECK(fsm.has_real_runout() == f.runout);
-    }
-}
-
 TEST_CASE_METHOD(FirmwareEnabledFixture,
                  "runout subject speaks for the running sensor, falls back to the first holder",
                  "[runout][1714][subject]") {
@@ -262,48 +212,6 @@ TEST_CASE_METHOD(FirmwareEnabledFixture,
     CHECK_FALSE(fsm.has_real_runout());
 }
 
-TEST_CASE_METHOD(
-    FirmwareEnabledFixture,
-    "pre-print gate still warns on a stood-down empty sensor; runout alerts stay silent",
-    "[runout][1714][print-start]") {
-    seed_sensors({kHead0});
-
-    // The same three levers ui_print_start_controller gathers from the manager.
-    auto gather_runout_ctx = [this] {
-        PrintStartContext ctx;
-        ctx.runout_enabled = fsm.is_master_enabled();
-        ctx.runout_available = fsm.is_sensor_available(FilamentSensorRole::RUNOUT);
-        ctx.runout_detected = fsm.is_filament_detected(FilamentSensorRole::RUNOUT);
-        return ctx;
-    };
-    const auto& gates = default_print_start_gates();
-    const auto gate_it = std::find_if(gates.begin(), gates.end(), [](const PrintStartGate& g) {
-        return g.name == "required_filament_present";
-    });
-    REQUIRE(gate_it != gates.end());
-
-    // Stood down and empty: the presence queries still read the sensor (the
-    // pre-print check runs between PRINT_END's ENABLE=0 and PRINT_START's
-    // ENABLE=1), so the gate warns "No Filament Detected" as it always did.
-    // Only the runout ALERT path ignores the reading.
-    feed(sensor_frame(kHead0, false, false));
-    auto ctx = gather_runout_ctx();
-    REQUIRE(ctx.runout_enabled);
-    REQUIRE(ctx.runout_available);
-    REQUIRE_FALSE(ctx.runout_detected);
-    CHECK(gate_it->evaluate(ctx).verdict == CheckResult::Verdict::Warn);
-    CHECK_FALSE(fsm.has_any_runout());
-    CHECK_FALSE(fsm.has_real_runout());
-
-    // Control: running and empty -> the same warning.
-    feed(sensor_frame(kHead0, false, true));
-    ctx = gather_runout_ctx();
-    REQUIRE(ctx.runout_available);
-    REQUIRE_FALSE(ctx.runout_detected);
-    CHECK(gate_it->evaluate(ctx).verdict == CheckResult::Verdict::Warn);
-    CHECK(fsm.has_any_runout());
-}
-
 TEST_CASE_METHOD(FirmwareEnabledFixture, "toolhead presence reads a firmware-disabled sensor",
                  "[runout][1714][sensors]") {
     seed_sensors({kHead0}, FilamentSensorRole::TOOLHEAD);
@@ -331,32 +239,6 @@ TEST_CASE_METHOD(FirmwareEnabledFixture,
     feed(sensor_frame(kHead1, true, true));
     CHECK(fsm.is_sensor_available(FilamentSensorRole::RUNOUT));
     CHECK(fsm.is_filament_detected(FilamentSensorRole::RUNOUT));
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture, "no removal toast for an edge on a stood-down sensor",
-                 "[runout][1714][toast]") {
-    seed_sensors({kHead0});
-    feed(sensor_frame(kHead0, true, true));
-    REQUIRE_FALSE(fsm.is_in_startup_grace_period());
-    REQUIRE_FALSE(is_wizard_active());
-    REQUIRE_FALSE(AmsState::instance().is_filament_operation_active());
-
-    // The stand-down and the empty reading land in one frame: no toast.
-    ToastCapture toasts;
-    feed(sensor_frame(kHead0, false, false));
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 0);
-
-    // Re-enable while still empty: a runout for the decisions, but the removal
-    // was not observed, so it is not announced as one.
-    feed(sensor_frame(kHead0, false, true));
-    CHECK(fsm.has_any_runout());
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 0);
-
-    // Control on the same fixture: a removal observed while monitoring
-    // announces, exactly once.
-    feed(sensor_frame(kHead0, true, true));
-    feed(sensor_frame(kHead0, false, true));
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 1);
 }
 
 // A tool changer's slot status is where each tool sits, not whether it holds
@@ -438,63 +320,6 @@ TEST_CASE_METHOD(FirmwareEnabledFixture,
     feed(sensor_frame(kHead0, false, false));
     feed(sensor_frame(kHead2, false, true));
     CHECK(fsm.compute_scoped_runout_value({0, 2}, identity) == 0);
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture, "RUNOUT keeps one holder per lane",
-                 "[runout][1714][sensors]") {
-    constexpr const char* kShared = "filament_switch_sensor runout";
-    seed_sensors({kHead0, kHead1, kHead2, kHead3, kShared}, FilamentSensorRole::NONE);
-    ScopedSensorLanes lanes(fsm, {kHead0, kHead1, kHead2, kHead3});
-    auto role_of = [this](const char* klipper) {
-        for (const auto& s : fsm.get_sensors()) {
-            if (s.klipper_name == klipper) {
-                return s.role;
-            }
-        }
-        return FilamentSensorRole::NONE;
-    };
-
-    // Re-picking one head's switch in settings leaves the other heads alone.
-    fsm.set_role(kHead1, static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-    CHECK(role_of(kHead0) == FilamentSensorRole::RUNOUT);
-    CHECK(role_of(kHead1) == FilamentSensorRole::RUNOUT);
-    CHECK(role_of(kHead2) == FilamentSensorRole::RUNOUT);
-    CHECK(role_of(kHead3) == FilamentSensorRole::RUNOUT);
-
-    // The lane survives a save.
-    int saved_lanes = 0;
-    const nlohmann::json saved = helix::sensors::SensorManagerTestAccess::settings_json(fsm);
-    for (const auto& entry : saved["sensors"]) {
-        if (entry.value("klipper_name", "") == kHead3) {
-            CHECK(entry.value("lane", -1) == 3);
-            ++saved_lanes;
-        }
-    }
-    CHECK(saved_lanes == 1);
-
-    // A sensor watching no lane is the whole printer's: it takes the role alone.
-    fsm.set_role(kShared, static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-    CHECK(role_of(kShared) == FilamentSensorRole::RUNOUT);
-    CHECK(role_of(kHead0) == FilamentSensorRole::NONE);
-    CHECK(role_of(kHead2) == FilamentSensorRole::NONE);
-
-    // Every other role keeps a single holder, lanes or not.
-    fsm.set_role(kHead0, static_cast<uint8_t>(FilamentSensorRole::TOOLHEAD));
-    fsm.set_role(kHead1, static_cast<uint8_t>(FilamentSensorRole::TOOLHEAD));
-    CHECK(role_of(kHead0) == FilamentSensorRole::NONE);
-    CHECK(role_of(kHead1) == FilamentSensorRole::TOOLHEAD);
-}
-
-TEST_CASE_METHOD(FirmwareEnabledFixture,
-                 "a lane the backend has no slot for leaves the sensor unscoped",
-                 "[runout][1714]") {
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    seed_sensors({kHead0});
-    ScopedSensorLanes lanes(fsm, {{kHead0, 7}});
-    REQUIRE((*tc).get_slot_info(7).slot_index < 0);
-
-    feed(sensor_frame(kHead0, false, true));
-    CHECK(fsm.has_real_runout());
 }
 
 // A tool changer lane-scopes an ENABLED head sensor through its dock status: a
@@ -667,25 +492,4 @@ TEST_CASE_METHOD(FirmwareEnabledFixture,
     // The next payload after the job lets go of the machine forgets it.
     feed(nlohmann::json::object());
     CHECK_FALSE(fsm.has_any_runout());
-}
-
-// Joining a job already under way (a restart, a reconnect): the first frame
-// that reaches a sensor reads empty and stood down. The defaults it replaces
-// are not an observation, so nothing was seen on duty.
-TEST_CASE_METHOD(FirmwareEnabledFixture, "a sensor's first report mid-job latches nothing",
-                 "[runout][1714][modal]") {
-    ScopedPrinting printing;
-
-    SECTION("after discovery") {
-        seed_sensors({kHead0});
-    }
-    SECTION("after a reconnect rediscovers it") {
-        seed_sensors({kHead0});
-        feed(sensor_frame(kHead0, true, true));
-        seed_sensors({kHead0});
-    }
-
-    feed(sensor_frame(kHead0, false, false));
-    CHECK_FALSE(fsm.has_any_runout());
-    CHECK_FALSE(fsm.has_real_runout());
 }

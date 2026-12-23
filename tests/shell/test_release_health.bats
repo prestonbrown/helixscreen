@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/release-health.sh against a fixture instead of the network.
 
 load helpers
@@ -8,9 +7,6 @@ load helpers
 setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     cd "$REPO_ROOT" || return 1
-    # Without the worker's installed dependencies npx fetches the newest vite-node,
-    # which need not run on this node. CI runs `npm ci` there first; a worktree
-    # links them from the main tree (setup-worktree.sh).
     [ -d server/telemetry-worker/node_modules/vite-node ] ||
         skip "server/telemetry-worker has no installed node_modules (npm ci there)"
     FIXTURE="$BATS_TEST_TMPDIR/fixture.json"
@@ -30,4 +26,3 @@ row() { # version devices crash_free
     [[ "$output" == *"$core-beta.99"* ]] || fail "$output"
     [[ "$output" == *"warns on"* ]] || fail "$output"
 }
-

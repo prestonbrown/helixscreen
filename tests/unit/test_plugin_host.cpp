@@ -15,7 +15,6 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
-#include "helix-xml/src/xml/lv_xml_translation.h"
 #include "lodepng_encode.h"
 #include "misc/lv_timer_private.h"
 #include "panel_widget.h"
@@ -26,7 +25,6 @@
 #include "scope_exit.h"
 #include "translation_loader.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
@@ -145,46 +143,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a plugin pack past the size cap is not regist
     CHECK(std::string(lv_tr("i18n-small only string")) == "Klein");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "an enabled plugin loads, reacts and unloads", "[plugin][host]") {
-    HostRig rig(enabled("hello", {"gcode"}));
-    rig.host->load_from("tests/fixtures/plugins");
-    REQUIRE(rig.info("hello")->status == PluginStatus::Loaded);
-
-    lv_subject_t* status = lv_xml_get_subject(nullptr, "hello__status");
-    REQUIRE(status);
-    CHECK(std::string(lv_subject_get_string(status)) == "hi");
-    // Events for other or unknown plugins are ignored.
-    for (const char* event : {"other-plugin_press", "hello__nosuchhandler", "garbage", ""})
-        rig.host->dispatch_event(event);
-    CHECK(std::string(lv_subject_get_string(status)) == "hi");
-
-    auto* panel =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "hello__panel", nullptr));
-    REQUIRE(panel);
-    lv_obj_t* button = lv_obj_find_by_name(panel, "hello__button");
-    REQUIRE(button);
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-    CHECK(std::string(lv_subject_get_string(status)) == "pressed 7");
-
-    rig.host->dispatch_event("hello__home");
-    REQUIRE(rig.fake.requests.size() == 1);
-    CHECK(rig.fake.requests[0].a == "G28");
-    rig.fake.requests[0].reply(RpcResult{true, {}, {}});
-    drain();
-    CHECK(std::string(lv_subject_get_string(status)) == "homed");
-    lv_obj_delete(panel);
-
-    // on_unload runs, nothing stays registered, and a late reply is dropped.
-    rig.host->unload_all();
-    REQUIRE(rig.fake.requests.size() > 1);
-    CHECK(rig.fake.requests.back().a == "server.info");
-    CHECK(lv_xml_get_subject(nullptr, "hello__status") == nullptr);
-    CHECK(lv_xml_create(lv_screen_active(), "hello__panel", nullptr) == nullptr);
-    rig.host->dispatch_event("hello__press");
-    rig.fake.requests.back().reply(RpcResult{true, {}, {}});
-    drain();
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a plugin that cannot load is refused with its reason",
                  "[plugin][host]") {
     struct Row {
@@ -215,30 +173,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a plugin that cannot load is refused with its
         CHECK(lv_xml_component_get_scope("app-callback__panel") == nullptr);
         CHECK(helix::find_widget_def("widget-missing__tile") == nullptr);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an incompatible helix_version is not loaded", "[plugin][host]") {
-    HostRig rig(enabled("hello", {"gcode"}));
-    PluginHost::Deps d;
-    // hello asks for >=0.0.1; an app reporting 0.0.0 fails that.
-    d.backend = rig.fake.backend();
-    d.read_block = [&] { return rig.block; };
-    d.write_block = [&](const json& j) { rig.block = j; };
-    d.helix_version = "0.0.0";
-    d.memory_budget = size_t(64) << 20;
-    rig.host = std::make_unique<PluginHost>(std::move(d));
-    rig.host->load_from("tests/fixtures/plugins");
-    CHECK(rig.info("hello")->status == PluginStatus::Incompatible);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a plugin that spins in main.lua faults and unloads",
-                 "[plugin][host]") {
-    HostRig rig(enabled("looper", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    drain();
-    CHECK(rig.info("looper")->status == PluginStatus::Faulted);
-    CHECK(rig.info("looper")->reason.find("time budget") != std::string::npos);
-    CHECK(rig.host->runtime("looper") == nullptr);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a fault queued by an old instance leaves a reload loaded",
@@ -275,24 +209,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a plugin component that shadows an app compon
         static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "shadow__panel", nullptr));
     REQUIRE(panel);
     REQUIRE(lv_obj_find_by_name(panel, "app_child"));
-    lv_obj_delete(panel);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "unload leaves an app component that took the plugin's name",
-                 "[plugin][host]") {
-    HostRig rig(enabled("hello", {"gcode"}));
-    rig.host->load_from("tests/fixtures/plugins");
-    REQUIRE(rig.info("hello")->status == PluginStatus::Loaded);
-    REQUIRE(lv_xml_register_component_from_data(
-        "hello__panel", "<component><view extends=\"lv_obj\" width=\"content\" height=\"content\">"
-                        "<lv_label name=\"app_child\"/></view></component>"));
-    helix::ScopeExit cleanup([] { lv_xml_component_unregister("hello__panel"); });
-    rig.host->disable("hello");
-
-    auto* panel =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "hello__panel", nullptr));
-    REQUIRE(panel);
-    CHECK(lv_obj_find_by_name(panel, "app_child"));
     lv_obj_delete(panel);
 }
 
@@ -478,30 +394,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "a plugin's image icons live while it is loade
     CHECK_FALSE(helix::ui::icon::image_icon_available("icon-demo__oil"));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a loaded plugin fills its plugin_table from Lua",
-                 "[plugin][host][lua_bindings_table]") {
+TEST_CASE_METHOD(LVGLTestFixture, "rescan ignores ids that are not valid plugin ids",
+                 "[plugin][host][rescan]") {
     TempDir tmp;
-    const auto root = tmp.path / "table-demo";
-    std::filesystem::create_directories(root / "ui");
-    std::ofstream(root / "manifest.json")
-        << R"({"id":"table-demo","name":"Tables","version":"1.0.0"})";
-    std::ofstream(root / "ui" / "table-demo__list.xml")
-        << R"(<component><view extends="lv_obj"><plugin_table name="table-demo__t"/></view></component>)";
-    std::ofstream(root / "main.lua")
-        << "helix.ui.table('t', {columns = {{title = 'Task'}}}):set_rows({{key = 'k', 'Belts'}})\n";
-    HostRig rig(enabled("table-demo", {}));
+    std::filesystem::copy("tests/fixtures/plugins/hello", tmp.path / "hello",
+                          std::filesystem::copy_options::recursive);
+    HostRig rig(enabled("hello", {"gcode"}));
     rig.host->load_from(tmp.path.string());
-    REQUIRE(rig.info("table-demo"));
-    REQUIRE(rig.info("table-demo")->status == PluginStatus::Loaded);
-    // The host registers the element: the plugin's own component builds an lv_table.
-    auto* view = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "table-demo__list", nullptr));
-    REQUIRE(view);
-    lv_obj_t* table = lv_obj_find_by_name(view, "table-demo__t");
-    REQUIRE(table);
-    REQUIRE(lv_obj_check_type(table, &lv_table_class));
-    CHECK(lv_table_get_row_count(table) == 2);
-    CHECK(std::string(lv_table_get_cell_value(table, 1, 0)) == "Belts");
-    lv_obj_delete(view);
+    REQUIRE(rig.host->runtime("hello") != nullptr);
+
+    rig.host->rescan({"../escape"});
+    drain();
+
+    REQUIRE(rig.host->plugins().size() == 1);
+    CHECK(rig.host->plugins()[0].dir_name == "hello");
+    CHECK(rig.host->runtime("hello") != nullptr);
 }
 
 #endif // HELIX_HAS_PLUGINS

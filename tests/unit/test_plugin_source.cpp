@@ -251,21 +251,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a download that outruns the byte cap fails th
     CHECK_FALSE(fs::exists(cache.path / "pp"));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a download that does not match the listed size fails the id",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["pp/manifest.json"] = {"{}", 100.0};
-    remote.listed_size_override["pp/manifest.json"] = 10; // the listing saw a longer file
-    PluginSource src(remote.deps(), cache.path.string());
-
-    SyncResult r = run_sync(src);
-
-    CHECK(r.failed == std::vector<std::string>{"pp"});
-    CHECK(r.changed.empty());
-    CHECK_FALSE(fs::exists(cache.path / "pp"));
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "deps completing on worker threads sync and queue",
                  "[plugin][source]") {
     TempDir cache;

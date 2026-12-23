@@ -1,19 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The unit sweep's shard runner (`run_tests_parallel` in mk/tests.mk). With a
-# jobpool live it launches shards in batches of three, each batch under one
-# `jobpool with-token` held for the batch's whole life, so every sweep on the
-# box together runs at most three shards per pool token. Without a pool it
-# runs each shard on its own. A shard that exits on a signal after its
-# assertions passed warns, unless SHARD_CRASH_FAILS=1 (land-gate) fails it.
-# A shard's budget is its timeout stretched by the load other work puts on the
-# host (scripts/shard_budget.sh, at most twice), which the sweep's first line
-# and each shard header say; the triage's budgets stretch with it.
-#
-# The test binary and the pool are fakes: the binary prints which token it ran
-# under and fails, hangs or crashes on request, and the pool logs every token
-# it hands out and takes back.
 
 bats_require_minimum_version 1.5.0
 load helpers
@@ -48,8 +35,6 @@ EOF
     chmod +x "$FAKE_BIN"
 }
 
-# A case that leaves the environment changed fails the sweep whatever the
-# shards' exit statuses say, and ENV_LEAK_GATE=0 skips that check.
 @test "a case that leaves an environment variable changed fails the sweep" {
     JOBPOOL=0 LEAK_SHARD=1 run sweep 4
     [ "$status" -ne 0 ]
@@ -94,11 +79,6 @@ sweep() {
         --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]")' sweep-under-test
 }
 
-# A fake binary with six cases, each in a file of its own. Listed with an
-# --input-file it lists the names the file's lines quote (LOSE_CASE is never
-# listed); run with one it logs "<shard file> <line>" for each to RAN_LOG and
-# reports their count, one fewer from SHORT_SHARD's file. CRASH_SHARD's file
-# dies by SIGSEGV before its totals, or after them with CRASH_AFTER_TOTALS=1.
 plan_fake() {
     FAKE_BIN="$BATS_TEST_TMPDIR/fake-plan-tests"
     export RAN_LOG="$BATS_TEST_TMPDIR/ran.log"
@@ -181,8 +161,6 @@ planned_sweep() {
     lacks "Shard 0 ran" "$output"
 }
 
-# A shard that dies between cases prints no totals: the cases still queued in
-# it never ran, so the sweep fails even where a crash alone only warns.
 @test "a planned shard that dies before its totals fails the sweep; one that dies after them warns" {
     plan_fake
     JOBPOOL=0 CRASH_SHARD=1 run planned_sweep 2 SHARD_CRASH_FAILS=0

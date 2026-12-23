@@ -83,8 +83,6 @@ SH
     export PATH="$T/mock:$PATH"
 }
 
-# --- the gate ---------------------------------------------------------------------------------
-
 # A scratch main checkout holding the gate and helix-claim, installed from its HEAD into
 # $GATE_DIR; its claim store is $MAIN/.helix-claims.
 install_gate() {
@@ -203,8 +201,6 @@ EOF
     [ "$status" -eq 0 ]
     [ "$(grep -c '^gh ' "$CALLS")" -eq 1 ]
 }
-
-# --- the nightly ------------------------------------------------------------------------------
 
 @test "a pass builds each platform's payload, runs the frozen runner from the clone, records, and posts nothing" {
     mkdir -p "$T/state"; echo '{"device":"old"}' >"$T/state/results.jsonl"

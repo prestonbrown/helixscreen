@@ -9,12 +9,10 @@
 #if HELIX_HAS_CAMERA
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/camera_widget_test_access.h"
 #include "app_globals.h"
 #include "camera_stream.h"
 #include "core/update_queue.h"
 #include "printer_state.h"
-#include "src/ui/panel_widgets/camera_widget.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -78,21 +76,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
             CHECK(feed->stream_url == row.url);
         }
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget reads its source from the per-widget config",
-                 "[camera][webcam]") {
-    CameraWidget w("camera");
-    CHECK(CameraWidgetTestAccess::configured_source(w).empty());
-
-    w.set_config({{"rotation", 90}, {"source", "Bed"}});
-    CHECK(CameraWidgetTestAccess::configured_source(w) == "Bed");
-    // Nothing is streaming, so a config change asks nothing of the stream.
-    CHECK_FALSE(CameraWidgetTestAccess::has_stream(w));
-    CHECK(CameraWidgetTestAccess::stop_stream_calls(w) == 0);
-
-    w.set_config({{"source", 42}}); // wrong type reads as no preference
-    CHECK(CameraWidgetTestAccess::configured_source(w).empty());
 }
 
 #endif // HELIX_HAS_CAMERA

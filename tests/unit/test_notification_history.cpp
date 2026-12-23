@@ -1,8 +1,13 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_modal.h"
 #include "ui_notification_history.h"
 #include "ui_toast_manager.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "action_prompt_modal.h"
+#include "core/update_queue.h"
+#include "recovery_modal_presenter.h"
 
 #include <atomic>
 #include <cstring>
@@ -149,25 +154,68 @@ TEST_CASE("NotificationHistory: Thread-safe concurrent read/write", "[ui][thread
     REQUIRE(read_count > 0);
 }
 
-TEST_CASE("NotificationHistory: stored fields are kept, cut or left empty", "[ui][edge][action]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
+// Error paths suppress a second modal when the top one already shows the same
+// title, read under kModalTitleWidgetName, so every dialog's XML must name its
+// title that way (#1389).
 
-    NotificationHistoryEntry update =
-        make_entry(ToastSeverity::INFO, std::string(300, 'X').c_str());
-    strncpy(update.title, "Update Available", sizeof(update.title) - 1);
-    strncpy(update.action, "show_update_modal", sizeof(update.action) - 1);
-    history.add(update);
-    history.add(NotificationHistoryEntry{});
+namespace {
 
-    auto entries = history.get_all();
-    REQUIRE(entries.size() == 2);
-    CHECK(entries[0].title[0] == '\0');
-    CHECK(entries[0].message[0] == '\0');
-    CHECK(entries[0].action[0] == '\0');
-    CHECK(std::string(entries[1].title) == "Update Available");
-    CHECK(std::string(entries[1].action) == "show_update_modal");
-    CHECK(strlen(entries[1].message) < 256);
+class DuplicateTitleFixture : public LVGLUITestFixture {
+  public:
+    DuplicateTitleFixture() {
+        modal_.set_gcode_callback([](const std::string&) { /* no-op */ });
+    }
+
+    helix::ui::ActionPromptModal modal_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(DuplicateTitleFixture,
+                 "Every dialog's title is reachable by the duplicate-title check",
+                 "[1389][notification][modal]") {
+    auto top_title = [] {
+        lv_obj_t* top = helix::ui::modal_get_top();
+        REQUIRE(top != nullptr);
+        lv_obj_t* label = lv_obj_find_by_name(top, helix::ui::kModalTitleWidgetName);
+        REQUIRE(label != nullptr);
+        return std::string(lv_label_get_text(label));
+    };
+    auto drain = [] { helix::ui::UpdateQueue::instance().drain(); };
+
+    // What ui_notification_error pushes.
+    lv_obj_t* dialog =
+        helix::ui::modal_alert("Printer Error", "Move out of range", ModalSeverity::Error, "OK");
+    drain();
+    REQUIRE(dialog != nullptr);
+    CHECK(top_title() == "Printer Error");
+    Modal::hide(dialog);
+    drain();
+
+    helix::PromptData prompt;
+    prompt.title = "Toolhead jam";
+    prompt.text_lines.push_back("Clear the jam and resume.");
+    helix::PromptButton resume;
+    resume.label = "Resume";
+    resume.gcode = "RESUME";
+    prompt.buttons.push_back(resume);
+    prompt.severity = "error";
+    REQUIRE(modal_.show_prompt(test_screen(), prompt));
+    drain();
+    CHECK(top_title() == "Toolhead jam");
+    modal_.hide();
+    drain();
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::ErrorEvent e;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.title = "Filament tangle";
+    e.detail = "Clear it and resume.";
+    e.recovery_actions = {{"Resume", "RESUME", "t::resume", "primary"}};
+    presenter.present(e);
+    drain();
+    REQUIRE(presenter.is_visible());
+    CHECK(top_title() == "Filament tangle");
+    presenter.dismiss();
+    drain();
 }
-
-// Revision counter (prestonbrown/helixscreen#1525)

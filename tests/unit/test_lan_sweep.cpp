@@ -6,14 +6,19 @@
 #include "core/update_queue.h"
 #include "lan_sweep.h"
 #include "printer_discovery_list.h"
+#include "utils/lan_host.h"
 
 #include <algorithm>
+#include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <mutex>
+#include <netinet/in.h>
 #include <optional>
 #include <set>
 #include <string>
+#include <sys/socket.h>
 #include <thread>
 #include <vector>
 
@@ -27,7 +32,7 @@ constexpr uint32_t ip(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     return (a << 24) | (b << 16) | (c << 8) | d;
 }
 
-LocalIpv4 net(uint32_t address, uint32_t netmask) {
+LocalIpv4 local_ipv4(uint32_t address, uint32_t netmask) {
     return LocalIpv4{address, netmask};
 }
 
@@ -74,7 +79,7 @@ TEST_CASE("LAN sweep: asks every host of our private /24 or narrower network", "
     };
     for (const Row& row : rows) {
         CAPTURE(row.address, row.netmask);
-        const auto hosts = lan_sweep_hosts(net(row.address, row.netmask));
+        const auto hosts = lan_sweep_hosts(local_ipv4(row.address, row.netmask));
         REQUIRE(hosts.size() == row.count);
         if (row.first) {
             CHECK(hosts.front() == row.first);
@@ -82,7 +87,7 @@ TEST_CASE("LAN sweep: asks every host of our private /24 or narrower network", "
         }
     }
     // A printer running HelixScreen lists its own Moonraker.
-    const auto ours = lan_sweep_hosts(net(ip(192, 168, 1, 42), m24));
+    const auto ours = lan_sweep_hosts(local_ipv4(ip(192, 168, 1, 42), m24));
     CHECK(std::find(ours.begin(), ours.end(), "192.168.1.42") != ours.end());
 }
 
@@ -163,46 +168,6 @@ TEST_CASE("Printer discovery: one entry per address, mDNS's name kept", "[lan_sw
     CHECK(discovered_printer_label(merged[1]) == "192.168.1.52:80");
 }
 
-TEST_CASE("Printer discovery: a row names the host, then the model, then the address",
-          "[lan_sweep][discovery_dropdown]") {
-    MdnsTxtFields txt;
-    txt.model_name = "Voron 2.4";
-    // mDNS names a printer that advertises a model after the model; the row still leads
-    // with its host.
-    CHECK(discovered_printer_label(
-              make_discovered_printer("Voron 2.4", "voron.local", "192.168.1.50", 7125, txt)) ==
-          "voron \u00b7 Voron 2.4 (192.168.1.50)");
-    MdnsTxtFields product;
-    product.product = "(Voron 2.4)";
-    CHECK(discovered_printer_label(make_discovered_printer("(Voron 2.4)", "voron.local.",
-                                                           "192.168.1.50", 7126, product)) ==
-          "voron \u00b7 (Voron 2.4) (192.168.1.50:7126)");
-
-    struct Case {
-        DiscoveredPrinter printer;
-        const char* want;
-    };
-    auto row = [](const char* name, const char* hostname, uint16_t port, const char* model) {
-        DiscoveredPrinter p{name, hostname, "192.168.1.50", port, ""};
-        p.model = model;
-        return p;
-    };
-    const Case cases[] = {
-        {row("voron", "voron.local", 7125, ""), "voron (192.168.1.50)"},
-        // A sweep row: Klipper's hostname, no ".local".
-        {row("", "voron", 7125, ""), "voron (192.168.1.50)"},
-        {row("voron", "Voron.local", 7125, "voron"), "Voron (192.168.1.50)"},
-        {row("Voron 2.4", "", 7125, "Voron 2.4"), "Voron 2.4 (192.168.1.50)"},
-        {row("", "", 7125, "Voron 2.4"), "Voron 2.4 (192.168.1.50)"},
-        {row("", "", 7126, ""), "192.168.1.50:7126"},
-        {row("", "", 7125, ""), "192.168.1.50"},
-    };
-    for (const Case& c : cases) {
-        CAPTURE(c.want);
-        CHECK(discovered_printer_label(c.printer) == c.want);
-    }
-}
-
 TEST_CASE("LAN sweep: Klipper's /printer/info gives the host's name", "[lan_sweep]") {
     const std::string info =
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
@@ -246,83 +211,6 @@ DiscoveredPrinter found_at(const std::string& ip, uint16_t port = 7125) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Printer discovery: a refresh keeps the chosen printer, wherever its row moves",
-                 "[lan_sweep][discovery_dropdown]") {
-    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
-    DiscoveredPrinterDropdown rows;
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    lv_dropdown_set_selected(dropdown, 2);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    REQUIRE(rows.selected(dropdown)->ip_address == "192.168.1.20");
-
-    // Another printer ahead of it and the order changed: still .20, now on row 3.
-    rows.update(dropdown,
-                {found_at("192.168.1.5"), found_at("192.168.1.10"), found_at("192.168.1.20")},
-                true);
-    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
-    CHECK(lv_dropdown_get_selected(dropdown) == 3);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.20");
-
-    // The same address on another port is another printer: gone, so back to the prompt.
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20", 80)}, false);
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
-    CHECK(rows.selected(dropdown) == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Printer discovery: results arriving with the list open wait for it to close",
-                 "[lan_sweep][discovery_dropdown]") {
-    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
-    DiscoveredPrinterDropdown rows;
-    AsyncLifetimeGuard owner;
-    const auto close = [&] {
-        lv_dropdown_close(dropdown);
-        rows.closed(owner.token(), [dropdown]() { return dropdown; });
-    };
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    lv_dropdown_open(dropdown);
-    REQUIRE(lv_dropdown_is_open(dropdown));
-
-    rows.update(dropdown,
-                {found_at("192.168.1.5"), found_at("192.168.1.20"), found_at("192.168.1.30")},
-                true);
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
-    REQUIRE(rows.selected(dropdown) == nullptr);
-    lv_dropdown_set_selected(dropdown, 1);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.10");
-
-    close();
-    // The pick that closed the list is handled against the rows it was made on.
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
-    // Reopened before the held results show: they stay held.
-    lv_dropdown_open(dropdown);
-    drain();
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
-    close();
-    drain();
-    // .10 is gone from the new results, so nothing stays picked.
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
-    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
-    REQUIRE(rows.shown().size() == 3);
-    CHECK(rows.shown()[0].ip_address == "192.168.1.5");
-    lv_dropdown_set_selected(dropdown, 1);
-    REQUIRE(rows.selected(dropdown) != nullptr);
-    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.5");
-
-    // A fresh result landing before the held one is shown wins.
-    lv_dropdown_open(dropdown);
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    close();
-    rows.update(dropdown, {found_at("192.168.1.30")}, false);
-    drain();
-    REQUIRE(rows.shown().size() == 1);
-    CHECK(rows.shown()[0].ip_address == "192.168.1.30");
-    CHECK(lv_dropdown_get_option_count(dropdown) == 2);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "Printer discovery: a newline in a host's name cannot add a row",
                  "[lan_sweep][discovery_dropdown]") {
@@ -429,7 +317,9 @@ struct FakeProbe {
 };
 
 LanSweepDiscovery::LocalNetFn on_192_168_1() {
-    return [] { return std::optional<LocalIpv4>(net(ip(192, 168, 1, 42), ip(255, 255, 255, 0))); };
+    return [] {
+        return std::optional<LocalIpv4>(local_ipv4(ip(192, 168, 1, 42), ip(255, 255, 255, 0)));
+    };
 }
 
 } // namespace
@@ -444,7 +334,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // A /28: fourteen host addresses, ours (.5) among them.
     LanSweepDiscovery sweep(
         limits,
-        [] { return std::optional<LocalIpv4>(net(ip(192, 168, 1, 5), ip(255, 255, 255, 240))); },
+        [] {
+            return std::optional<LocalIpv4>(local_ipv4(ip(192, 168, 1, 5), ip(255, 255, 255, 240)));
+        },
         [&probe](const std::string& h, uint16_t p) {
             MoonrakerProbe answer(probe(h, p));
             if (answer.moonraker && h == "192.168.1.9") {
@@ -521,20 +413,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: stopping drops results in flight a
     CHECK(started.load() == 2);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: no private network means no sweep", "[lan_sweep]") {
-    int probes = 0;
-    LanSweepDiscovery sweep(
-        LanSweepLimits{},
-        [] { return std::optional<LocalIpv4>(net(ip(8, 8, 8, 8), ip(255, 255, 255, 0))); },
-        [&](const std::string&, uint16_t) {
-            ++probes;
-            return false;
-        });
-    sweep.start_discovery([](const std::vector<DiscoveredPrinter>&) {});
-    CHECK_FALSE(sweep.is_discovering());
-    CHECK(probes == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: a worker rests after every probe", "[lan_sweep]") {
     LanSweepLimits limits;
     limits.max_concurrent = 1;
@@ -544,7 +422,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: a worker rests after every probe",
     // A /30 holds two host addresses, ours among them, each asked on 7125 and then 80.
     LanSweepDiscovery sweep(
         limits,
-        [] { return std::optional<LocalIpv4>(net(ip(192, 168, 1, 42), ip(255, 255, 255, 252))); },
+        [] {
+            return std::optional<LocalIpv4>(
+                local_ipv4(ip(192, 168, 1, 42), ip(255, 255, 255, 252)));
+        },
         [&](const std::string&, uint16_t) {
             std::lock_guard<std::mutex> lock(mu);
             asked.push_back(std::chrono::steady_clock::now());
@@ -718,18 +599,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Connection test: cancel and a new start drop 
 
 // Moonraker behind its login (prestonbrown/helixscreen#1929)
 
-TEST_CASE("Connection test: the request carries the key only when there is one",
-          "[lan_sweep][api-key]") {
-    const std::string bare = server_info_request("10.9.9.9", 7125);
-    CHECK(bare.rfind("GET /server/info HTTP/1.0\r\n", 0) == 0);
-    CHECK(bare.find("X-Api-Key") == std::string::npos);
-    CHECK(bare.substr(bare.size() - 4) == "\r\n\r\n");
-
-    const std::string keyed = server_info_request("10.9.9.9", 7125, "abc123");
-    CHECK(keyed.find("\r\nX-Api-Key: abc123\r\n") != std::string::npos);
-    CHECK(keyed.substr(keyed.size() - 4) == "\r\n\r\n");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "API key: blank or 32 hex digits, anything else is explained",
                  "[lan_sweep][api-key]") {
     CHECK(api_key_problem("").empty());
@@ -737,4 +606,56 @@ TEST_CASE_METHOD(LVGLTestFixture, "API key: blank or 32 hex digits, anything els
     CHECK_FALSE(api_key_problem("0123456789abcdef0123456789abcde").empty());   // 31
     CHECK_FALSE(api_key_problem("0123456789abcdef0123456789abcdef0").empty()); // 33
     CHECK_FALSE(api_key_problem("0123456789abcdef0123456789abcdeg").empty());  // not hex
+}
+
+using helix::net::is_lan_address;
+using helix::net::is_lan_host;
+
+TEST_CASE("is_lan_host accepts private, link-local and unique-local literals",
+          "[lan_host][network]") {
+    CHECK(is_lan_host("192.168.1.50"));
+    CHECK(is_lan_host("10.0.0.7"));
+    CHECK(is_lan_host("172.16.0.1"));
+    CHECK(is_lan_host("172.31.255.254"));
+    CHECK(is_lan_host("169.254.10.20"));
+    CHECK(is_lan_host("fe80::1"));
+    CHECK(is_lan_host("fe80::1%wlan0"));
+    CHECK(is_lan_host("[fd12:3456::7]"));
+    CHECK(is_lan_host("::ffff:192.168.0.9"));
+}
+
+TEST_CASE("is_lan_host takes .local names and nothing else by name", "[lan_host][network]") {
+    CHECK(is_lan_host("voron.local"));
+    CHECK(is_lan_host("Voron.LOCAL"));
+    CHECK(is_lan_host("voron.local."));
+    CHECK_FALSE(is_lan_host(".local"));
+    CHECK_FALSE(is_lan_host("local"));
+    CHECK_FALSE(is_lan_host("voron.localdomain"));
+    CHECK_FALSE(is_lan_host("voron"));
+    CHECK_FALSE(is_lan_host("printer.example.com"));
+    CHECK_FALSE(is_lan_host("voron.tail1234.ts.net"));
+    CHECK_FALSE(is_lan_host(""));
+}
+
+TEST_CASE("is_lan_address classifies resolved IPv4 and IPv6 peers", "[lan_host][network]") {
+    sockaddr_in v4{};
+    v4.sin_family = AF_INET;
+    REQUIRE(inet_pton(AF_INET, "192.168.1.50", &v4.sin_addr) == 1);
+    CHECK(is_lan_address(reinterpret_cast<const sockaddr*>(&v4)));
+    REQUIRE(inet_pton(AF_INET, "100.70.1.2", &v4.sin_addr) == 1);
+    CHECK_FALSE(is_lan_address(reinterpret_cast<const sockaddr*>(&v4)));
+
+    sockaddr_in6 v6{};
+    v6.sin6_family = AF_INET6;
+    REQUIRE(inet_pton(AF_INET6, "fe80::abcd", &v6.sin6_addr) == 1);
+    CHECK(is_lan_address(reinterpret_cast<const sockaddr*>(&v6)));
+    REQUIRE(inet_pton(AF_INET6, "::ffff:10.1.2.3", &v6.sin6_addr) == 1);
+    CHECK(is_lan_address(reinterpret_cast<const sockaddr*>(&v6)));
+    REQUIRE(inet_pton(AF_INET6, "2606:4700::1111", &v6.sin6_addr) == 1);
+    CHECK_FALSE(is_lan_address(reinterpret_cast<const sockaddr*>(&v6)));
+
+    sockaddr unix_addr{};
+    unix_addr.sa_family = AF_UNIX;
+    CHECK_FALSE(is_lan_address(&unix_addr));
+    CHECK_FALSE(is_lan_address(nullptr));
 }

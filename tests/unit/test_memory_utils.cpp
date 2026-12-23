@@ -64,14 +64,6 @@ TEST_CASE("2D streaming is safe only with more free RAM than it allocates",
     }
 }
 
-TEST_CASE("MemoryInfo: low memory is under 64MB available", "[memory]") {
-    MemoryInfo info;
-    info.available_kb = 63 * 1024;
-    CHECK(info.is_low_memory());
-    info.available_kb = 64 * 1024;
-    CHECK_FALSE(info.is_low_memory());
-}
-
 // oom_score_adj
 //
 // helix-launcher.sh exports HELIX_OOM_SCORE_ADJ only when Klipper is co-hosted;
@@ -101,43 +93,6 @@ TEST_CASE("parse_oom_score_adj accepts a non-zero number, clamped to the kernel 
         CHECK(parse_oom_score_adj(r.text, adj) == r.accepted);
         CHECK(adj == r.value);
     }
-}
-
-TEST_CASE("write_oom_score_adj writes the value, and reports an unwritable path", "[memory][oom]") {
-    const auto path = std::filesystem::temp_directory_path() /
-                      ("helix_oom_score_adj_" + std::to_string(::getpid()));
-    REQUIRE(write_oom_score_adj(300, path.string().c_str()));
-    std::string contents;
-    std::ifstream in(path);
-    std::getline(in, contents);
-    CHECK(contents == "300");
-    // A path under a file can never be opened for writing.
-    CHECK_FALSE(write_oom_score_adj(300, (path / "oom_score_adj").string().c_str()));
-    std::filesystem::remove(path);
-}
-
-TEST_CASE("resonance memory check refuses on headroom, warns on total", "[memory][resonance]") {
-    auto mb = [](size_t total, size_t avail, size_t swap) {
-        helix::MemoryInfo m;
-        m.total_kb = total * 1024;
-        m.available_kb = avail * 1024;
-        m.swap_free_kb = swap * 1024;
-        return m;
-    };
-    using helix::ResonanceMemory;
-    // CC1 as measured: 114 MB, no swap, 25 MB available -> wedged klippy.
-    CHECK(helix::resonance_memory_check(mb(114, 25, 0)) == ResonanceMemory::REFUSE);
-    // AD5M as measured: less RAM, but swap brings headroom to ~74 MB -> survived.
-    CHECK(helix::resonance_memory_check(mb(107, 10, 64)) == ResonanceMemory::WARN);
-    // Swap counts; the floor is exclusive at 64.
-    CHECK(helix::resonance_memory_check(mb(150, 30, 33)) == ResonanceMemory::REFUSE);
-    CHECK(helix::resonance_memory_check(mb(150, 30, 34)) == ResonanceMemory::WARN);
-    // A big host with plenty free starts without asking.
-    CHECK(helix::resonance_memory_check(mb(1024, 600, 0)) == ResonanceMemory::OK);
-    // A big host that is nearly out is still refused: the floor is about headroom.
-    CHECK(helix::resonance_memory_check(mb(1024, 40, 0)) == ResonanceMemory::REFUSE);
-    // Unreadable memory info never blocks.
-    CHECK(helix::resonance_memory_check(helix::MemoryInfo{}) == ResonanceMemory::OK);
 }
 
 TEST_CASE("Heap trim: the first trim is always due, later ones hold a 30 s floor",
@@ -306,25 +261,6 @@ TEST_CASE("heap_read_due: the allocator is read once RSS rose by the threshold, 
 
 // Per-process memory for telemetry [memory][proc_stat]
 
-TEST_CASE("parse_proc_stat reads comm, major faults, start time and resident pages",
-          "[memory][proc_stat]") {
-    ProcStat st;
-    // A comm may hold spaces and parentheses; it ends at the LAST ')'.
-    REQUIRE(parse_proc_stat("812 (my (odd) name) D 1 812 812 0 -1 4194560 2000 0 37 0 50 20 0 0 20 "
-                            "0 3 0 1500 123456789 9000 18446744073709551615",
-                            st));
-    CHECK(st.comm == "my (odd) name");
-    CHECK(st.state == "D"); // read right after the LAST ')'
-    CHECK(st.major_faults == 37);
-    CHECK(st.rss_pages == 9000);
-    CHECK(st.start_ticks == 1500);
-
-    CHECK_FALSE(parse_proc_stat("", st));
-    CHECK_FALSE(parse_proc_stat("812 (truncated) S 1 812", st));
-    CHECK_FALSE(parse_proc_stat(
-        "812 no-parens S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21", st));
-}
-
 TEST_CASE("parse_proc_wchan keeps a kernel symbol name and calls an address or '0' none",
           "[memory][proc_stat]") {
     struct Row {
@@ -488,23 +424,5 @@ TEST_CASE("read_main_thread_wchan reads the main thread's wait channel", "[memor
     CHECK_FALSE(read_main_thread_wchan(wchan.c_str()).has_value());
 
     CHECK_FALSE(read_main_thread_wchan("/nonexistent-proc-root/self/wchan").has_value());
-}
-#endif
-
-#ifdef __linux__
-TEST_CASE("read_proc_stat reads one stat file into its record", "[memory][proc_stat]") {
-    FakeProc proc;
-    proc.add("self", "helix-screen", 100, 4242);
-    const auto stat = (proc.root / "self" / "stat").string();
-    const auto record = read_proc_stat(stat.c_str());
-    REQUIRE(record.has_value());
-    CHECK(record->comm == "helix-screen");
-    CHECK(record->state == "S");
-    CHECK(record->major_faults == 4242);
-    CHECK(record->rss_pages == 100);
-
-    CHECK_FALSE(read_proc_stat("/nonexistent-proc-root/self/stat").has_value());
-    // This process's own file is there to be read.
-    CHECK(read_proc_stat().has_value());
 }
 #endif

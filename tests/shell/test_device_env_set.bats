@@ -49,7 +49,7 @@ setup() {
     [ "$(cat "$WORK/b.env")" = "$(printf 'HELIX_REMOTE_CONTROL=1\nHELIX_LOG_LEVEL=debug\nHELIX_REMOTE_CONTROL_EXTRA=keep')" ]
 }
 
-@test "edits through a symlink without replacing it" {
+@test "edits through a symlink without replacing it, and backs up only once" {
     require_gnu_sed
     # The Snapmaker U1 install points the in-tree env file at
     # /oem/printer_data/config/helixscreen/helixscreen.env. `sed -i` on a
@@ -68,20 +68,11 @@ setup() {
     # The backup belongs beside the real file, not beside the link.
     [ -f "$WORK/real/helixscreen.env.helix-bak" ]
     [ ! -e "$WORK/link.env.helix-bak" ]
-}
 
-@test "backs the file up once, keeping the pristine original" {
-    printf 'HELIX_NICE=5\n' > "$WORK/d.env"
-    run sh "$ENVSET" "$WORK/d.env" HELIX_REMOTE_CONTROL 1
+    # A second edit keeps the pristine backup.
+    run sh "$ENVSET" "$WORK/link.env" HELIX_LOG_LEVEL debug
     [ "$status" -eq 0 ]
-    run cat "$WORK/d.env.helix-bak"
-    [ "$output" = "HELIX_NICE=5" ]
-    # A second, different edit must NOT re-copy: that would overwrite the
-    # pristine backup with an already-modified file.
-    run sh "$ENVSET" "$WORK/d.env" HELIX_LOG_LEVEL debug
-    [ "$status" -eq 0 ]
-    run cat "$WORK/d.env.helix-bak"
-    [ "$output" = "HELIX_NICE=5" ]
+    [ "$(cat "$WORK/real/helixscreen.env.helix-bak")" = "$(printf 'HELIX_NICE=5\n#HELIX_REMOTE_CONTROL=0')" ]
 }
 
 @test "expands a leading tilde instead of making a directory named ~" {
@@ -98,4 +89,3 @@ setup() {
     run grep -c '^HELIX_REMOTE_CONTROL=1$' "$fake/helixscreen/config/helixscreen.env"
     [ "$output" -eq 1 ]
 }
-

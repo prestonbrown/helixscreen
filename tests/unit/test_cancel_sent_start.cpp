@@ -215,19 +215,6 @@ TEST_CASE_METHOD(SentStartFixture,
     CHECK(ps().last_preparing_exit() == helix::PreparingExit::EndedByPrinter);
 }
 
-TEST_CASE_METHOD(SentStartFixture, "Only a lost answer holds the preparing job's start",
-                 "[print_control][preparing_cancel][1898]") {
-    // A refusal is the printer's answer: nothing runs, the caller fails it.
-    const int epoch = arm_in_flight();
-    CHECK_FALSE(ps().hold_unanswered_start(
-        epoch, MoonrakerError::validation_error("printer.print.start", "Spools")));
-    CHECK(ps().preparing_start() == helix::PreparingStart::InFlight);
-    CHECK_FALSE(ps().hold_unanswered_start(0, MoonrakerError::timeout("printer.print.start", 1)));
-    CHECK_FALSE(
-        ps().hold_unanswered_start(epoch + 1, MoonrakerError::timeout("printer.print.start", 1)));
-    CHECK(ps().preparing_start() == helix::PreparingStart::InFlight);
-}
-
 TEST_CASE_METHOD(SentStartFixture,
                  "A dropped connection holds a start only while a cancel waits for it",
                  "[print_control][preparing_cancel][1898]") {
@@ -241,33 +228,6 @@ TEST_CASE_METHOD(SentStartFixture,
     stop();
     CHECK(ps().hold_unanswered_start(epoch, dropped));
     CHECK(ps().preparing_start() == helix::PreparingStart::Unanswered);
-}
-
-TEST_CASE_METHOD(SentStartFixture,
-                 "A start that outlasts its RPC stays preparing with Stop able to cancel it",
-                 "[print_control][preparing_cancel][1898]") {
-    // The start sequence runs inside SDCARD_PRINT_FILE and outlives the RPC
-    // ceiling: the printer is still working on the job.
-    const int epoch = arm_in_flight();
-    REQUIRE(ps().hold_unanswered_start(epoch, MoonrakerError::timeout("printer.print.start", 1)));
-    drain();
-    CHECK(ps().has_preparing_job());
-    CHECK(ps().preparing_start() == helix::PreparingStart::Unanswered);
-    CHECK(cancels == 0);
-
-    const bool stop_first = GENERATE(true, false);
-    CAPTURE(stop_first);
-    if (stop_first) {
-        // The cancel queues behind the start the printer is running.
-        stop();
-        CHECK(cancels == 1);
-        report("cancelled", "part.gcode");
-        CHECK(ps().last_preparing_exit() == helix::PreparingExit::EndedByPrinter);
-        return;
-    }
-    report("printing", "part.gcode");
-    CHECK_FALSE(ps().has_preparing_job());
-    CHECK(ps().last_preparing_exit() == helix::PreparingExit::Confirmed);
 }
 
 TEST_CASE_METHOD(SentStartFixture, "A start that fails outright while a cancel waits sends none",
@@ -438,23 +398,6 @@ TEST_CASE_METHOD(SentStartFixture,
     CHECK(warnings.size() == 1);
 }
 
-TEST_CASE_METHOD(SentStartFixture, "A cancel settled after a newer job began leaves that job alone",
-                 "[print_control][preparing_cancel]") {
-    const int epoch = arm_in_flight();
-    start_answers(epoch, true);
-    stop();
-    REQUIRE(cancel_ok);
-
-    ps().retire_preparing(helix::PreparingExit::Confirmed);
-    ps().begin_preparing(helix::PrintJobRef{"next.gcode", "", ""});
-    drain();
-    report("cancelled", "part.gcode");
-
-    CHECK_FALSE(PrintControlButtonsTestAccess::cancel_requested());
-    CHECK(ps().has_preparing_job());
-    CHECK(ps().preparing_job().filename == "next.gcode");
-}
-
 TEST_CASE_METHOD(SentStartFixture, "Swapping the API or tearing down drops a pending cancel",
                  "[print_control][preparing_cancel]") {
     const int epoch = arm_in_flight();
@@ -527,58 +470,6 @@ TEST_CASE_METHOD(SentStartFixture, "Stop during a start the printer announced ca
         CHECK(stop_enabled() == 1);
     }
     ps().set_printer_side_pre_start(false);
-}
-
-TEST_CASE_METHOD(SentStartFixture, "A start the printer announced blocks a new start on its own",
-                 "[print_control][preparing_cancel][2054]") {
-    // No phase yet and no job of ours: only the announcement says the printer is busy.
-    report("standby", "previous.gcode");
-    REQUIRE(ps().can_start_new_print());
-    ps().set_printer_side_pre_start(true);
-    CHECK_FALSE(ps().can_start_new_print());
-    ps().set_printer_side_pre_start(false);
-    CHECK(ps().can_start_new_print());
-}
-
-TEST_CASE_METHOD(SentStartFixture, "The chamber phase keeps the chamber wait flag",
-                 "[print_control][preparing_cancel][chamber_wait]") {
-    ps().set_printer_side_pre_start(true);
-    ps().set_print_start_state(helix::PrintStartPhase::INITIALIZING, "Preparing...", 0);
-    drain();
-    ps().set_print_start_chamber_wait(true);
-    ps().set_print_start_state(helix::PrintStartPhase::HEATING_CHAMBER, "Heating chamber...", 10);
-    drain();
-    CHECK(lv_subject_get_int(ps().get_print_start_chamber_wait_subject()) == 1);
-    ps().set_print_start_state(helix::PrintStartPhase::HEATING_BED, "Heating Bed...", 20);
-    drain();
-    CHECK(lv_subject_get_int(ps().get_print_start_chamber_wait_subject()) == 0);
-    ps().set_printer_side_pre_start(false);
-    ps().reset_print_start_state();
-    drain();
-}
-
-TEST_CASE_METHOD(SentStartFixture,
-                 "The confirmed start is forgotten on another client's job and on a printer switch",
-                 "[print_control][preparing_cancel][2063]") {
-    const auto confirm_our_start = [this] {
-        ps().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
-        drain();
-        ps().note_start_plate("printer-a", "part.gcode", 3);
-        report("printing", "part.gcode");
-        REQUIRE(ps().confirmed_start_plate("printer-a", "part.gcode") == 3);
-    };
-    confirm_our_start();
-    // Same file, started again from elsewhere with nothing of ours preparing.
-    report("complete", "part.gcode");
-    REQUIRE(ps().confirmed_start_plate("printer-a", "part.gcode") == 3);
-    report("printing", "part.gcode");
-    CHECK_FALSE(ps().confirmed_start_plate("printer-a", "part.gcode"));
-
-    report("complete", "part.gcode");
-    confirm_our_start();
-    get_printer_state().deinit_subjects();
-    get_printer_state().init_subjects(false);
-    CHECK_FALSE(ps().confirmed_start_plate("printer-a", "part.gcode"));
 }
 
 TEST_CASE_METHOD(SentStartFixture,

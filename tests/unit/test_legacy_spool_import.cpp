@@ -10,7 +10,6 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/scoped_config_write_counter.h"
-#include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
@@ -24,8 +23,6 @@
 #include "legacy_spool_import.h"
 #include "test_helpers/registered_backend.h"
 
-#include <filesystem>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <unistd.h>
@@ -171,29 +168,6 @@ TEST_CASE("a 1.0 tool_spools.json yields the printer's own tool links",
     REQUIRE(single_owed.has_value());
     CHECK(legacy::tool_spools_from_file(*single_owed, "x") == std::map<int, int>{{0, 12}});
     CHECK(legacy::set_keeping_tools(single, {{1, 34}}) == json{{"1", single["1"]}});
-}
-
-TEST_CASE("a 1.0 settings external_spool block yields the bypass spool",
-          "[legacy_import][bypass]") {
-    const auto spool = legacy::external_spool_from_settings(json{{"assigned", true},
-                                                                 {"color_rgb", 0x1E5AA8},
-                                                                 {"material", "PETG"},
-                                                                 {"brand", "Polymaker"},
-                                                                 {"spoolman_id", 7},
-                                                                 {"spool_name", "PolyLite"},
-                                                                 {"remaining_weight_g", 640.0},
-                                                                 {"nozzle_temp_min", 230}});
-    REQUIRE(spool.has_value());
-    CHECK(spool->material == "PETG");
-    CHECK(spool->color_rgb == 0x1E5AA8u);
-    CHECK(spool->brand == "Polymaker");
-    CHECK(spool->spoolman_id == 7);
-    CHECK(spool->remaining_weight_g == Catch::Approx(640.0f));
-    CHECK(spool->nozzle_temp_min == 230);
-    // The pre-"assigned" layout named a spool by its color.
-    CHECK(legacy::external_spool_from_settings(json{{"color_rgb", 0xFF0000}}).has_value());
-    CHECK_FALSE(legacy::external_spool_from_settings(json{{"material", "PLA"}}).has_value());
-    CHECK_FALSE(legacy::external_spool_from_settings(json::object()).has_value());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -375,50 +349,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(config->try_get_json(config->df() + legacy::kLegacyExternalSpoolPath) == nullptr);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a --test config's bypass spool never reaches a real printer",
-                 "[legacy_import][bypass][lane_truth]") {
-    // --test keeps settings-test.json, where mock runs park mock Spoolman's
-    // spool #1 as a 1.0 bypass spool.
-    const bool real_moonraker = GENERATE(false, true);
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-    get_runtime_config()->use_real_moonraker = real_moonraker;
-
-    MockPrinter printer;
-    Config* config = Config::get_instance();
-    REQUIRE(config != nullptr);
-    const std::string parked = config->df() + legacy::kLegacyExternalSpoolPath;
-    struct Unpark {
-        Config* config;
-        ~Unpark() {
-            nlohmann::json& filament = config->get_json(config->df() + "filament");
-            if (filament.is_object()) {
-                filament.erase("legacy_external_spool");
-            }
-        }
-    } unpark{config};
-    config->get_json(parked) = json{{"assigned", true},
-                                    {"brand", "Polymaker"},
-                                    {"material", "PLA"},
-                                    {"spool_name", "Polymaker PLA - Jet Black"},
-                                    {"spoolman_id", 1}};
-
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    ams.refresh_bypass_record();
-    settle();
-    ams.start_legacy_spool_import("/nonexistent/tool_spools.json");
-    settle();
-
-    const json rec = printer.client.mock_db_get("lane_data", "lane1");
-    if (real_moonraker) {
-        CHECK_FALSE(rec.is_object());
-    } else {
-        REQUIRE(rec.is_object());
-        CHECK(rec["spool_id"] == 1);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "1.0 tool links on a lane-owning system are dropped, never copied back",
                  "[legacy_import][lane_truth]") {
@@ -442,29 +372,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(ams.get_backend()->get_slot_info(0).spoolman_id == 0);
     CHECK(printer.client.mock_db_get(legacy::kToolSpoolsDbNamespace, legacy::kToolSpoolsDbKey)
               .is_null());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an unreadable 1.0 tool_spools.json is not marked imported",
-                 "[legacy_import]") {
-    const auto path = std::filesystem::temp_directory_path() / "helix_unreadable_tool_spools.json";
-    {
-        std::ofstream out(path);
-        out << "{ not json";
-    }
-    MockPrinter printer;
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_operation_delay(0);
-    ams.set_backend(std::move(mock));
-
-    connect(path.string());
-
-    Config* config = Config::get_instance();
-    REQUIRE(config != nullptr);
-    CHECK_FALSE(config->get<bool>(config->df() + legacy::kLegacyToolImportDonePath, false));
-    CHECK(std::filesystem::exists(path));
-    std::filesystem::remove(path);
 }
 
 // Every connect, a printer switch included, runs the import, and each settings

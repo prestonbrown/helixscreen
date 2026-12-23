@@ -1,16 +1,11 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The stop step of mk/cross.mk's deploy-common: scripts/deploy-stop-app-remote.sh,
-# run on the device before anything is synced. A systemd unit with
-# Restart=always that is not stopped through systemctl gets respawned from a
-# half-synced bin/ the moment its process is killed, so a unit that cannot be
-# stopped must end the deploy before the sync, and nothing may be killed.
-#
-# systemctl, sudo, id, killall, pidof and sleep are stubs. The systemctl stub
-# keeps each unit's ActiveState in a file (user units under user@) and logs
-# every call; stopping helixscreen re-arms helixscreen-update.path, as the
-# unit's ExecStopPost does. pidof reports PIDOF_PIDS for PIDOF_TICKS calls.
+# scripts/deploy-stop-app-remote.sh, run before a deploy syncs: a
+# Restart=always unit left running respawns from a half-synced bin/, so a unit
+# that cannot be stopped ends the deploy and nothing is killed. The systemctl
+# stub keeps ActiveState per unit; stopping helixscreen re-arms
+# helixscreen-update.path, as its ExecStopPost does.
 
 setup() {
     load helpers
@@ -101,8 +96,6 @@ unit_state() { cat "$STATE_DIR/$1" 2>/dev/null || echo inactive; }
     [ "$(unit_state helixscreen)" = active ]
 }
 
-# --- the make recipe around it ----------------------------------------------
-
 deploy_setup() {
     cd "$(scratch_tree)" || return 1
     # ssh runs the stop half locally against the stubs above; every other
@@ -127,7 +120,7 @@ deploy_teardown() {
     rm -rf build/pi build/k2 build/assets/images/prerendered build/assets/images/printers/prerendered
 }
 
-@test "deploy-pi refuses before any sync when the service cannot be stopped" {
+@test "deploy-pi refuses before any sync when the service cannot be stopped, and syncs once it can" {
     deploy_setup
     unit_running helixscreen
 
@@ -139,19 +132,14 @@ deploy_teardown() {
     contains "NOPASSWD" "$output"
     ! grep -q "^rsync" "$CALLS"
     ! grep -q "^killall" "$CALLS"
-}
 
-@test "deploy-pi syncs once the service is stopped" {
+    # Once it can be stopped, the deploy syncs.
     deploy_setup
     SUDO_OK=1
-    unit_running helixscreen
-
     run make deploy-pi PI_HOST=fake-pi-host PI_DEPLOY_DIR=/home/pi/helixscreen
     deploy_teardown
-
     [ "$status" -eq 0 ]
     lacks "Refusing to deploy" "$output"
     grep -q "^rsync .*helix-screen" "$CALLS"
     [ "$(unit_state helixscreen)" = inactive ]
 }
-

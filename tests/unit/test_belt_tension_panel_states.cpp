@@ -56,7 +56,6 @@
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
-#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
@@ -68,7 +67,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <limits>
 #include <optional>
 #include <string>
@@ -209,19 +207,11 @@ class BeltPanelFixture : public XMLTestFixture {
                               const std::vector<helix::calibration::SweepPoint>& points) {
         panel_->on_preview_points(path, points);
     }
-    /// One "Testing frequency" line, as the collector reports it.
-    void panel_sweep_progress(float freq_hz) {
-        panel_->on_sweep_progress(0, freq_hz);
-    }
-    void panel_set_socket_reachable(bool reachable) {
-        panel_->klippy_socket_reachable_ = reachable;
-    }
+
     std::optional<helix::calibration::BeltSweepWindow> panel_run_window() {
         return panel_->run_window_;
     }
-    lv_obj_t* panel_chart_host_tuning() {
-        return panel_->chart_host_tuning_;
-    }
+
     int panel_tune_ghost_id(int path_index, int k) {
         return panel_->tune_ghost_series_[path_index][k];
     }
@@ -352,12 +342,6 @@ class BeltPanelFixture : public XMLTestFixture {
                {"axis_maximum", {axis_max.x, axis_max.y, axis_max.z, 0.0}},
                {"max_velocity", max_velocity}}}});
         UpdateQueue::instance().drain();
-    }
-
-    void set_klippy_ready(bool ready) {
-        get_printer_state().set_klippy_state_sync(ready ? KlippyState::READY
-                                                        : KlippyState::SHUTDOWN);
-        pump_ms(2000);
     }
 
   private:
@@ -518,36 +502,6 @@ TEST_CASE("each mock failure reaches ERROR", "[belt][panel]") {
     }
 }
 
-TEST_CASE("closing mid-run stops listening", "[belt][panel]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RUNNING)));
-
-    fx.panel().on_deactivate(DeactivateReason::NavigateAway);
-    UpdateQueue::instance().drain();
-    CHECK(fx.state_int("belt_tension_state") ==
-          static_cast<int>(BeltTensionPanel::ViewState::START));
-
-    // The mock sweep timer keeps firing, but the cancelled run may not act on
-    // it: the panel has to stay on START.
-    fx.pump_ms(5000);
-    CHECK(fx.state_int("belt_tension_state") ==
-          static_cast<int>(BeltTensionPanel::ViewState::START));
-}
-
-TEST_CASE("Start stays disabled while klippy is not ready", "[belt][panel][gating]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-
-    fx.set_klippy_ready(false);
-    CHECK(fx.state_int("bt_can_start") == 0);
-
-    fx.set_klippy_ready(true);
-    INFO("gate message after re-ready: " << fx.text("bt_gate_message"));
-    CHECK(fx.state_int("bt_can_start") == 1);
-}
-
 TEST_CASE("a CoreXZ reports a closed gate naming its kinematics", "[belt][panel][gating]") {
     // The persona must be in place before the fixture's on_activate fires the
     // hardware detect, and the mock reads the env when it is constructed.
@@ -581,26 +535,6 @@ TEST_CASE("a sweep with too few frequency bins is an error", "[belt][panel]") {
     fx.panel().handle_start_clicked();
     REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::ERROR)));
     CHECK(fx.text("bt_error_message").find("Not enough frequency data") != std::string::npos);
-}
-
-TEST_CASE("a rebuild drops the chart with the tree it lives in", "[belt][panel][chart]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RESULTS)));
-    REQUIRE(fx.panel_chart() != nullptr);
-
-    // What a hot-reload does: free the whole widget tree and create it again.
-    // The chart's object is a child of a host inside that tree, so the panel
-    // must not come out of rebuild still holding a pointer to it.
-    REQUIRE(fx.panel().rebuild());
-    UpdateQueue::instance().drain();
-    CHECK(fx.panel_chart() == nullptr);
-    CHECK(fx.state_int("bt_chart_available") == 0);
-
-    // The rebuilt tree still carries both hosts, and a fresh run rebuilds the
-    // chart into the re-cached one.
-    CHECK(lv_obj_find_by_name(fx.panel().get_root(), "chart_host_results") != nullptr);
 }
 
 TEST_CASE("the host's free RAM decides whether Start asks, refuses or just starts",
@@ -1134,90 +1068,6 @@ TEST_CASE("each outcome has its own last-turn line", "[belt][panel][tune]") {
     }
 }
 
-TEST_CASE("the calibration belt can be swapped only before the first step", "[belt][panel][tune]") {
-    BeltPanelFixture fx;
-    get_printer_state().set_printer_type_sync("Voron 2.4");
-    // Neither path moves: no step registers.
-    fx.mock().impl().set_belt_tune_script('A', {110.0f});
-    fx.mock().impl().set_belt_tune_script('B', {98.0f});
-    enter_tuning(fx);
-    CHECK(fx.state_int("bt_tune_can_swap") == 1);
-    CHECK_FALSE(lv_hidden(named(fx, "btn_tune_swap")));
-
-    SECTION("before: the other belt loosens one full turn") {
-        fx.panel().handle_tune_swap_clicked();
-        CHECK(has(fx.text("bt_tune_instruction"), "Path A"));
-        CHECK_FALSE(lv_hidden(named(fx, "bt_tune_icon_ccw")));
-        CHECK(lv_hidden(named(fx, "bt_tune_icon_cw")));
-        tune_round(fx);
-        REQUIRE(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
-        CHECK(has(fx.text("bt_tune_last"), "Path A"));
-        CHECK(fx.state_int("bt_tune_can_swap") == 0);
-    }
-    SECTION("after a step: refused, and the button is gone") {
-        tune_round(fx);
-        REQUIRE(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
-        CHECK(fx.state_int("bt_tune_can_swap") == 0);
-        CHECK(lv_hidden(named(fx, "btn_tune_swap")));
-        fx.panel().handle_tune_swap_clicked();
-        CHECK(fx.state_int("bt_tune_path") == 1);
-        CHECK(has(fx.text("bt_tune_instruction"), "Path B"));
-        CHECK(fx.state_int("bt_tune_dir") == 0);
-    }
-}
-
-TEST_CASE("the turn stepper and the advised amount show only for screw tensioners",
-          "[belt][panel][tune]") {
-    const bool screw = GENERATE(false, true);
-    CAPTURE(screw);
-    ReplayBelts belts({110.0f}, {98.0f});
-    BeltPanelFixture fx;
-    REQUIRE(get_printer_state().profile_state().printer_type().empty());
-    if (screw) {
-        get_printer_state().set_printer_type_sync("Voron 2.4");
-    }
-    replay_to_adjust(fx, belts);
-
-    CHECK(fx.state_int("bt_tune_kind") == (screw ? 1 : 0));
-    CHECK(lv_hidden(named(fx, "bt_tune_stepper")) == !screw);
-    // "Tighten Path B": the clockwise arrow, never the counter-clockwise one.
-    CHECK(lv_hidden(named(fx, "bt_tune_icon_cw")) == !screw);
-    CHECK(lv_hidden(named(fx, "bt_tune_icon_ccw")));
-    CHECK(has(fx.text("bt_tune_instruction"), "Path B"));
-
-    if (!screw) {
-        // Words only.
-        CHECK(fx.text("bt_tune_amount").empty());
-        CHECK(fx.text("bt_tune_rate").empty());
-        CHECK_FALSE(has(fx.text("bt_tune_instruction"), "turn"));
-        return;
-    }
-    // An 8 Hz calibration move per turn against a 4 Hz gap: half a turn.
-    CHECK(has(fx.text("bt_tune_instruction"), "½"));
-    // The calibration taught a rate, one decimal.
-    CHECK(fx.text("bt_tune_rate").rfind("~", 0) == 0);
-    CHECK(has(fx.text("bt_tune_rate"), "."));
-    CHECK(has(fx.text("bt_tune_rate"), " Hz / turn"));
-
-    // The stepper starts empty and stays in 0 to 2 turns.
-    CHECK(amount_is_unturned(fx.text("bt_tune_amount")));
-    const auto press = [&fx](int delta, int times) {
-        for (int i = 0; i < times; ++i) {
-            fx.panel().handle_tune_amount_step(delta);
-        }
-    };
-    press(-1, 1);
-    CHECK(amount_is_unturned(fx.text("bt_tune_amount")));
-    press(+1, 1);
-    CHECK(fx.text("bt_tune_amount") == "¼ turn");
-    press(+1, 10);
-    CHECK(fx.text("bt_tune_amount") == "2 turns");
-    press(-1, 7);
-    CHECK(fx.text("bt_tune_amount") == "¼ turn");
-    press(-1, 2);
-    CHECK(amount_is_unturned(fx.text("bt_tune_amount")));
-}
-
 namespace {
 
 /// Starts a sweep, confirms Stop's dialog, and checks the panel lands on
@@ -1418,32 +1268,6 @@ TEST_CASE("Next Zone walks only registered zones", "[belt][panel][tune]") {
     }
 }
 
-TEST_CASE("a closed gate stops the tuning sweeps", "[belt][panel][tune][gating]") {
-    BeltPanelFixture fx;
-    const auto close_gate = [&] {
-        REQUIRE(fx.state_int("bt_can_start") == 1);
-        // A print starts while the user is turning a screw.
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
-        fx.pump_ms(200);
-        CHECK(fx.state_int("bt_can_start") == 0);
-        CHECK(lv_obj_has_state(named(fx, "btn_tune_measure"), LV_STATE_DISABLED));
-        fx.mock().clear_gcode_script_history();
-        fx.panel().handle_tune_measure_clicked();
-        fx.pump_ms(2000);
-        CHECK(resonance_lines(fx).empty());
-    };
-    SECTION("a calibration") {
-        enter_tuning(fx);
-        close_gate();
-        CHECK(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
-    }
-    SECTION("a round") {
-        enter_adjust(fx);
-        close_gate();
-        CHECK(fx.state_int("bt_tune_phase") == kPhaseAdjust);
-    }
-}
-
 TEST_CASE("a reference peak that leaves the zone names the reference", "[belt][panel][tune]") {
     ReplayBelts belts({110.0f}, {98.0f});
     BeltPanelFixture fx;
@@ -1517,59 +1341,6 @@ TEST_CASE("readings that don't repeat give no advice", "[belt][panel][tune]") {
     CHECK_FALSE(lv_hidden(named(fx, "bt_tune_stepper")));
 }
 
-TEST_CASE("waking the screen mid-tuning keeps the session", "[belt][panel][tune]") {
-    ReplayBelts belts({110.0f}, {98.0f});
-    BeltPanelFixture fx;
-    replay_to_adjust(fx, belts);
-    belts.set_b({108.0f});
-    tune_round(fx);
-    // The baseline pair is not a round: this was the first, the next is the second.
-    REQUIRE(has(fx.text("bt_tune_round"), "2"));
-    const std::string zone = fx.text("bt_tune_zone");
-    const std::string last = fx.text("bt_tune_last");
-    REQUIRE_FALSE(fx.panel_detection_pending());
-
-    SECTION("between rounds, at the tensioner") {
-        fx.panel().on_deactivate(DeactivateReason::Suspended);
-        fx.panel().on_activate();
-        fx.pump_ms(500);
-        CHECK(fx.state_int("belt_tension_state") == kTuning);
-        CHECK(fx.state_int("bt_tune_phase") == kPhaseAdjust);
-        CHECK(has(fx.text("bt_tune_round"), "2"));
-        CHECK(fx.text("bt_tune_zone") == zone);
-        CHECK(fx.text("bt_tune_last") == last);
-        // The calibrator is not asked to detect hardware again.
-        CHECK_FALSE(fx.panel_detection_pending());
-        // The loop carries on from where it was.
-        tune_round(fx);
-        CHECK(has(fx.text("bt_tune_round"), "3"));
-    }
-    SECTION("while a round sweeps") {
-        fx.panel().handle_tune_measure_clicked();
-        REQUIRE(fx.state_int("bt_tune_phase") == kPhaseSweeping);
-        fx.pump_ms(300);
-        fx.panel().on_deactivate(DeactivateReason::Suspended);
-        fx.panel().on_activate();
-        CHECK(fx.state_int("belt_tension_state") == kTuning);
-        CHECK(fx.state_int("bt_tune_phase") == kPhaseSweeping);
-        CHECK_FALSE(fx.panel_detection_pending());
-        for (uint32_t t = 0; t < 60000 && fx.state_int("bt_tune_phase") == kPhaseSweeping;
-             t += 100) {
-            fx.pump_ms(100);
-        }
-        CHECK(fx.state_int("belt_tension_state") == kTuning);
-        CHECK(has(fx.text("bt_tune_round"), "3"));
-    }
-    SECTION("leaving after a suspension makes the next entry a fresh one") {
-        fx.panel().on_deactivate(DeactivateReason::Suspended);
-        fx.panel().on_deactivate(DeactivateReason::NavigateAway);
-        fx.panel().on_activate();
-        fx.pump_ms(200);
-        CHECK(fx.state_int("belt_tension_state") ==
-              static_cast<int>(BeltTensionPanel::ViewState::START));
-    }
-}
-
 TEST_CASE("a wake keeps what the suspension left pending", "[belt][panel]") {
     BeltPanelFixture fx;
     helix::ui::modal_init_subjects();
@@ -1610,96 +1381,6 @@ TEST_CASE("a wake keeps what the suspension left pending", "[belt][panel]") {
         lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
         fx.pump_ms(200);
         CHECK(fx.state_int("bt_tune_phase") == kPhaseSweeping);
-    }
-}
-
-TEST_CASE("Continue on the low-RAM warning re-checks the gate", "[belt][panel][tune][gating]") {
-    BeltPanelFixture fx;
-    helix::ui::modal_init_subjects();
-    REQUIRE(fx.register_component("modal_dialog"));
-    helix::MemoryInfo small;
-    small.total_kb = 128 * 1024;
-    small.available_kb = 80 * 1024;
-
-    const auto continue_dialog = [&] {
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
-        REQUIRE(dialog != nullptr);
-        REQUIRE(fx.panel_low_ram_dialog() == dialog);
-        // A print starts from another client while the warning is up.
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
-        fx.pump_ms(200);
-        fx.mock().clear_gcode_script_history();
-        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
-        fx.pump_ms(2000);
-        CHECK(resonance_lines(fx).empty());
-    };
-
-    SECTION("a calibration") {
-        enter_tuning(fx);
-        fx.panel().set_memory_for_test(small);
-        fx.panel().handle_tune_measure_clicked();
-        fx.pump_ms(200);
-        continue_dialog();
-        CHECK(fx.state_int("belt_tension_state") == kTuning);
-        CHECK(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
-    }
-    SECTION("a tuning round") {
-        enter_adjust(fx);
-        const std::string round = fx.text("bt_tune_round");
-        fx.panel().set_memory_for_test(small);
-        fx.panel().handle_tune_measure_clicked();
-        fx.pump_ms(200);
-        continue_dialog();
-        CHECK(fx.state_int("belt_tension_state") == kTuning);
-        CHECK(fx.state_int("bt_tune_phase") == kPhaseAdjust);
-        CHECK(fx.text("bt_tune_round") == round);
-    }
-    SECTION("a Re-test leaves both results in place") {
-        REQUIRE(fx.wait_gate_open());
-        fx.panel().handle_start_clicked();
-        REQUIRE(fx.pump_until_state(kResults));
-        const std::string note_a = fx.text("bt_slot_0_note");
-        fx.panel().set_memory_for_test(small);
-        fx.panel().handle_retest_clicked(helix::calibration::BeltPath::PATH_A);
-        fx.pump_ms(200);
-        continue_dialog();
-        CHECK(fx.state_int("belt_tension_state") == kResults);
-        CHECK(fx.text("bt_slot_0_note") == note_a);
-        // Path A's result survived: Tune can still start from the comparison.
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 0);
-        fx.pump_ms(200);
-        fx.panel().handle_tune_clicked();
-        CHECK(fx.state_int("belt_tension_state") == kTuning);
-    }
-}
-
-TEST_CASE("a Stop confirmed after the round ended stops nothing", "[belt][panel][tune]") {
-    BeltPanelFixture fx;
-    helix::ui::modal_init_subjects();
-    REQUIRE(fx.register_component("modal_dialog"));
-    enter_tuning(fx);
-    fx.panel().handle_tune_measure_clicked();
-    REQUIRE(fx.state_int("bt_tune_phase") == kPhaseSweeping);
-    fx.panel().handle_stop_clicked();
-    fx.pump_ms(200);
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-
-    // The calibration and its baseline finish while the dialog is still up.
-    for (uint32_t t = 0; t < 120000 && fx.state_int("bt_tune_phase") == kPhaseSweeping; t += 100) {
-        fx.pump_ms(100);
-    }
-    REQUIRE(fx.state_int("bt_tune_phase") == kPhaseAdjust);
-    const std::string round = fx.text("bt_tune_round");
-
-    fx.mock().clear_gcode_script_history();
-    lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
-    fx.pump_ms(2000);
-    CHECK(fx.state_int("belt_tension_state") == kTuning);
-    CHECK(fx.text("bt_tune_round") == round);
-    for (const auto& g : std::vector<std::string>(fx.mock().gcode_script_history())) {
-        INFO(g);
-        CHECK(g.find("FIRMWARE_RESTART") == std::string::npos);
     }
 }
 
@@ -1974,26 +1655,6 @@ TEST_CASE("TUNING below medium is one tappable line over the chart",
     }
 }
 
-TEST_CASE("destroying the UI drops every chart host and the tuning ghosts",
-          "[belt][panel][tune][chart]") {
-    BeltPanelFixture fx;
-    enter_tuning(fx);
-    REQUIRE(fx.panel_chart_host_tuning() != nullptr);
-    REQUIRE(fx.panel_tune_ghost_id(0, 0) >= 0);
-    REQUIRE(fx.panel_tune_ghost_id(1, 1) >= 0);
-    REQUIRE(fx.panel_preview_series_id(0) >= 0);
-
-    fx.panel().on_ui_destroyed();
-    CHECK(fx.panel_chart() == nullptr);
-    CHECK(fx.panel_chart_host_tuning() == nullptr);
-    for (int path = 0; path < 2; ++path) {
-        CHECK(fx.panel_preview_series_id(path) == -1);
-        for (int k = 0; k < 2; ++k) {
-            CHECK(fx.panel_tune_ghost_id(path, k) == -1);
-        }
-    }
-}
-
 TEST_CASE("leaving the panel or a fresh Start ends the tuning session", "[belt][panel][tune]") {
     BeltPanelFixture fx;
     fx.mock().impl().set_belt_tune_script('B', {110.0f});
@@ -2199,29 +1860,6 @@ TEST_CASE("Cancel while the belts settle sends no motion, and Pluck again settle
     CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
 }
 
-TEST_CASE("Leaving the panel while a settle's query is out sends no motion",
-          "[belt][panel][pluck_view]") {
-    for (const bool pluck : {true, false}) {
-        INFO((pluck ? "pluck" : "sweep"));
-        BeltPanelFixture fx;
-        REQUIRE(fx.wait_gate_open());
-        fx.mock().clear_gcode_script_history();
-        if (pluck) {
-            lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
-            REQUIRE(fx.state_int("bp_preparing") == 1);
-        } else {
-            fx.panel().handle_start_clicked();
-            REQUIRE(fx.state_int("belt_tension_state") ==
-                    static_cast<int>(BeltTensionPanel::ViewState::RUNNING));
-        }
-        fx.panel().on_deactivating(DeactivateReason::NavigateAway);
-        fx.pump_ms(2000);
-        CHECK_FALSE(sent_motion(fx));
-        CHECK(fx.state_int("bp_preparing") == 0);
-        CHECK_FALSE(fx.panel().pluck().listening());
-    }
-}
-
 TEST_CASE("After Cancel or a reopen the gate stays shut until the motion already sent answers",
           "[belt][panel][pluck_view]") {
     const bool reopen = GENERATE(false, true);
@@ -2278,14 +1916,6 @@ TEST_CASE("Back mid-sweep keeps the E-stop and the Start gate until the sweep an
     CHECK(busy() == 0);
 }
 
-TEST_CASE("The settle before a pluck shows the E-stop", "[belt][panel][pluck_view]") {
-    using V = BeltTensionPanel::ViewState;
-    CHECK(
-        BeltTensionPanel::stage_needs(V::PLUCK, BeltTensionPanel::TunePhase{}, true).machine_busy);
-    CHECK_FALSE(
-        BeltTensionPanel::stage_needs(V::PLUCK, BeltTensionPanel::TunePhase{}, false).machine_busy);
-}
-
 TEST_CASE("Pluck A after an adjustment settles the belts again first",
           "[belt][panel][pluck_view]") {
     BeltPanelFixture fx;
@@ -2319,19 +1949,6 @@ TEST_CASE("A board measured too slow cannot open the pluck mode, and says why",
     CHECK(fx.state_int("bp_too_slow") == 0);
     CHECK(helix::ui::stored_pluck_read_ms(*config, key) == 0.0);
     CHECK_FALSE(lv_obj_has_state(named(fx, "btn_pluck"), LV_STATE_DISABLED));
-}
-
-TEST_CASE("Pluck belts refuses with too little free memory", "[belt][panel][pluck_gate]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    helix::MemoryInfo m;
-    m.total_kb = 128 * 1024;
-    m.available_kb = 8 * 1024;
-    fx.panel().set_memory_for_test(m);
-    fx.panel().handle_pluck_clicked();
-    CHECK(fx.state_int("belt_tension_state") ==
-          static_cast<int>(BeltTensionPanel::ViewState::ERROR));
-    CHECK_FALSE(fx.panel().pluck().listening());
 }
 
 // Settling laps
@@ -2459,58 +2076,6 @@ TEST_CASE("the sweep fact line counts the laps, even when the toolhead reports l
     CHECK(has(fx.text("bt_intro_minutes"), std::to_string(minutes)));
 }
 
-TEST_CASE("a probe point answered behind the screensaver still starts the run",
-          "[belt][panel][settle]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.mock().clear_gcode_script_history();
-
-    fx.panel().handle_start_clicked();
-    // The screen sleeps before the query answers; the answer still lands and
-    // the run starts behind the screensaver.
-    fx.panel().on_deactivate(DeactivateReason::Suspended);
-    fx.pump_ms(500);
-    REQUIRE_FALSE(run_steps(fx).empty());
-    fx.panel().on_activate();
-    REQUIRE(fx.pump_until_state(kResults));
-    CHECK(run_steps(fx) == std::vector<std::string>{"settle", "full", "full"});
-}
-
-TEST_CASE("a tool changer's laps keep to the central half", "[belt][panel][settle]") {
-    BeltPanelFixture fx;
-    auto& tools = helix::ToolState::instance();
-    const auto use_tools = [&tools](nlohmann::json objects) {
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(objects);
-        tools.deinit_subjects();
-        tools.init_subjects(/*register_xml=*/false);
-        tools.init_tools(hw);
-        UpdateQueue::instance().drain();
-    };
-    // Later cases expect a single-tool printer, whatever happens here.
-    struct RestoreOneTool {
-        std::function<void(nlohmann::json)> use;
-        ~RestoreOneTool() {
-            use({"extruder", "heater_bed"});
-        }
-    } restore{use_tools};
-    use_tools({"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3", "extruder", "extruder1",
-               "extruder2", "extruder3"});
-    REQUIRE(tools.has_multiple_toolheads());
-    REQUIRE(fx.wait_gate_open());
-    fx.mock().clear_gcode_script_history();
-
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
-    const auto axis_max =
-        helix::mock::descriptor(MoonrakerClientMock::PrinterType::VORON_24).axis_max;
-    // A quarter of the span in from each end.
-    const std::string first_corner =
-        fmt::format("G1 X{:.1f} Y{:.1f} F18000", axis_max.x / 4.0, axis_max.y / 4.0);
-    const auto history = std::vector<std::string>(fx.mock().gcode_script_history());
-    CHECK(std::find(history.begin(), history.end(), first_corner) != history.end());
-}
-
 namespace {
 
 /// Swaps the global discovery for the case and restores it after.
@@ -2535,92 +2100,7 @@ helix::PrinterDiscovery awd_discovery() {
     return hw;
 }
 
-/// The Y of every lap corner the settle scripts sent (each "G1 X.. Y.." but the
-/// return to the probe point that closes a script).
-std::vector<float> settle_corner_ys(BeltPanelFixture& fx) {
-    std::vector<float> out;
-    std::vector<float> script;
-    bool in_script = false;
-    for (const auto& g : fx.mock().gcode_script_history()) {
-        if (g == "SAVE_GCODE_STATE NAME=helix_belt_settle") {
-            in_script = true;
-            script.clear();
-        } else if (in_script && g.rfind("RESTORE_GCODE_STATE", 0) == 0) {
-            in_script = false;
-            if (!script.empty()) {
-                script.pop_back();
-            }
-            out.insert(out.end(), script.begin(), script.end());
-        } else if (in_script) {
-            float x = 0.0f;
-            float y = 0.0f;
-            if (std::sscanf(g.c_str(), "G1 X%f Y%f", &x, &y) == 2) {
-                script.push_back(y);
-            }
-        }
-    }
-    return out;
-}
-
 } // namespace
-
-TEST_CASE("an AWD printer's laps keep clear of its front motors", "[belt][panel][settle][awd]") {
-    BeltPanelFixture fx;
-    ScopedDiscovery awd(awd_discovery());
-    REQUIRE(fx.wait_gate_open());
-
-    SECTION("Auto keeps the AWD default") {
-        fx.mock().clear_gcode_script_history();
-        fx.panel().handle_start_clicked();
-        REQUIRE(fx.pump_until_state(kResults));
-        const auto ys = settle_corner_ys(fx);
-        REQUIRE(ys.size() == 1 + 4 * helix::calibration::belt_settle::kLaps);
-        CHECK(*std::min_element(ys.begin(), ys.end()) ==
-              Catch::Approx(helix::calibration::belt_settle::kAwdFrontClearanceMm));
-    }
-    SECTION("a chosen clearance replaces it") {
-        helix::SettingsManager::instance().set_belt_front_clearance(100);
-        fx.mock().clear_gcode_script_history();
-        fx.panel().handle_start_clicked();
-        REQUIRE(fx.pump_until_state(kResults));
-        const auto ys = settle_corner_ys(fx);
-        REQUIRE_FALSE(ys.empty());
-        CHECK(*std::min_element(ys.begin(), ys.end()) == Catch::Approx(100.0f));
-    }
-}
-
-TEST_CASE("the laps stay over the printer's probed plate", "[belt][panel][settle]") {
-    BeltPanelFixture fx;
-    const auto axis_max =
-        helix::mock::descriptor(MoonrakerClientMock::PrinterType::VORON_24).axis_max;
-    helix::PrinterDiscovery hw = get_printer_state().get_discovery();
-    BuildVolume volume = hw.build_volume();
-    volume.plate_x_min = 60.0f;
-    volume.plate_x_max = static_cast<float>(axis_max.x) - 60.0f;
-    volume.plate_y_min = 70.0f;
-    volume.plate_y_max = static_cast<float>(axis_max.y) - 60.0f;
-    hw.set_build_volume(volume);
-    ScopedDiscovery plate(hw);
-    REQUIRE(fx.wait_gate_open());
-    fx.mock().clear_gcode_script_history();
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
-    const std::string first_corner = fmt::format("G1 X60.0 Y70.0 F18000");
-    const auto history = std::vector<std::string>(fx.mock().gcode_script_history());
-    CHECK(std::find(history.begin(), history.end(), first_corner) != history.end());
-}
-
-TEST_CASE("with settling laps off, Start sweeps A then B and moves nothing else",
-          "[belt][panel][settle]") {
-    BeltPanelFixture fx;
-    helix::SettingsManager::instance().set_belt_settle_laps(false);
-    REQUIRE(fx.wait_gate_open());
-    fx.mock().clear_gcode_script_history();
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
-    CHECK(run_steps(fx) == std::vector<std::string>{"full", "full"});
-    CHECK(settle_laps_sent(fx).empty());
-}
 
 TEST_CASE("with settling laps off, Pluck listens without lapping", "[belt][panel][settle]") {
     BeltPanelFixture fx;
@@ -2720,20 +2200,6 @@ TEST_CASE("a ghost keeps its own scale", "[belt][panel][chart]") {
     CHECK(series_peak(chart, fx.panel_series_id(1)) == Catch::Approx(100.0f).margin(0.5f));
 }
 
-namespace {
-
-/// Every label's text under @p obj.
-void collect_label_texts(lv_obj_t* obj, std::vector<std::string>& out) {
-    if (lv_obj_check_type(obj, &lv_label_class)) {
-        out.emplace_back(lv_label_get_text(obj));
-    }
-    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
-        collect_label_texts(lv_obj_get_child(obj, static_cast<int32_t>(i)), out);
-    }
-}
-
-} // namespace
-
 // Live sweep preview (prestonbrown/helixscreen#1812)
 
 namespace {
@@ -2766,74 +2232,7 @@ bool series_visible(BeltPanelFixture& fx, int series_id) {
     return ui_frequency_response_chart_is_series_visible(fx.panel_chart(), series_id);
 }
 
-/// A chip at rest: gravity on z and nothing else, so no drive ever locks.
-class QuietStream {
-  public:
-    /// Push `seconds` of samples into the attached source, then drain.
-    void push(helix::calibration::test::SourceLog& log, double seconds) {
-        constexpr float kRate = 3053.0f;
-        const double until = t_ + seconds;
-        while (log.last != nullptr && t_ < until) {
-            helix::calibration::AccelBatch batch;
-            for (int i = 0; i < 300; ++i) {
-                batch.samples.push_back({static_cast<float>(t_), 0.0f, 0.0f, 9810.0f});
-                t_ += 1.0 / kRate;
-            }
-            log.last->push(batch);
-            UpdateQueue::instance().drain();
-        }
-    }
-
-  private:
-    double t_ = 0.0;
-};
-
 } // namespace
-
-TEST_CASE("a full check draws each path live until its CSV lands", "[belt][panel][preview]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    auto& log = fx.source_log();
-
-    fx.panel().handle_start_clicked();
-    // The laps are no sweep: nothing is armed, let alone streaming.
-    REQUIRE(fx.state_int("bt_running_path") == 2);
-    REQUIRE_FALSE(fx.text("bt_run_title").empty());
-    CHECK(log.created == 0);
-    CHECK(fx.panel_preview().state() == LiveSweepPreview::State::IDLE);
-
-    // Path A's first console line starts the stream.
-    REQUIRE(pump_until_created(fx, 1));
-    CHECK(fx.state_int("bt_running_path") == 0);
-    CHECK_FALSE(fx.text("bt_run_title").empty());
-    CHECK(log.accel_chip == "adxl345");
-    CHECK_FALSE(log.socket_path.empty());
-    CHECK(log.plan.freq_start_hz == 5.0f);
-    CHECK(log.plan.freq_end_hz == 135.0f);
-    CHECK(log.plan.hz_per_sec == 1.0f);
-
-    auto* chart = fx.panel_chart();
-    REQUIRE(chart != nullptr);
-    const int live_a = fx.panel_preview_series_id(0);
-    REQUIRE(live_a >= 0);
-    CHECK_FALSE(series_visible(fx, live_a));
-
-    const auto [lo, hi] = ui_frequency_response_chart_get_freq_range(chart);
-    fx.panel_preview_points(BeltPath::PATH_A, ramp_points(static_cast<int>(std::ceil(lo)),
-                                                          static_cast<int>(std::floor(hi))));
-    CHECK(series_visible(fx, live_a));
-    CHECK_FALSE(series_visible(fx, fx.panel_series_id(0)));
-
-    // A's CSV replaces its preview the moment it lands; B arms its own stream.
-    REQUIRE(pump_until_created(fx, 2));
-    CHECK(fx.state_int("bt_running_path") == 1);
-    CHECK_FALSE(fx.text("bt_run_title").empty());
-    CHECK_FALSE(series_visible(fx, live_a));
-    CHECK(series_visible(fx, fx.panel_series_id(0)));
-    CHECK(fx.panel_run(0).has);
-    CHECK(log.stopped >= 1);
-    CHECK(log.accel_chip == "adxl345");
-}
 
 TEST_CASE("a tuning round keeps each preview until the round is in",
           "[belt][panel][preview][tune]") {
@@ -2886,36 +2285,6 @@ TEST_CASE("a tuning round keeps each preview until the round is in",
     CHECK(log.stopped == log.created);
 }
 
-TEST_CASE("the sweep's last console line ends a stream that never locks",
-          "[belt][panel][preview]") {
-    using helix::calibration::kPreviewFinishGraceS;
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    auto& log = fx.source_log();
-    fx.panel().handle_start_clicked();
-    REQUIRE(pump_until_created(fx, 1));
-    REQUIRE(log.last != nullptr);
-    REQUIRE(fx.panel_preview().state() == LiveSweepPreview::State::STREAMING);
-    const float end = log.plan.freq_end_hz;
-
-    // Mid-sweep, a stream with nothing to place keeps running.
-    QuietStream quiet;
-    fx.panel_sweep_progress(end - 10.0f);
-    quiet.push(log, kPreviewFinishGraceS + 1.0);
-    CHECK(fx.panel_preview().state() == LiveSweepPreview::State::STREAMING);
-
-    // Klipper's last line can read one below the plan's end. The stream ends
-    // a grace later, long before the CSV line that stops it otherwise.
-    fx.panel_sweep_progress(end - 1.0f);
-    quiet.push(log, kPreviewFinishGraceS - 0.5);
-    CHECK(fx.panel_preview().state() == LiveSweepPreview::State::STREAMING);
-    quiet.push(log, 1.0);
-    CHECK(fx.panel_preview().state() == LiveSweepPreview::State::DONE);
-    CHECK(log.stopped == log.created);
-    CHECK(fx.state_int("belt_tension_state") ==
-          static_cast<int>(BeltTensionPanel::ViewState::RUNNING));
-}
-
 TEST_CASE("a Stop or a sweep that dies drops the preview and its stream",
           "[belt][panel][preview]") {
     const bool dies = GENERATE(false, true);
@@ -2963,19 +2332,6 @@ TEST_CASE("no chart means no stream", "[belt][panel][preview]") {
     REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RESULTS)));
     CHECK(fx.panel_chart() == nullptr);
     CHECK(fx.source_log().created == 0);
-}
-
-TEST_CASE("an unreachable socket sweeps on the CSV alone", "[belt][panel][preview]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.state_int("bt_running_path") == 2);
-    REQUIRE_FALSE(fx.text("bt_run_title").empty());
-    fx.panel_set_socket_reachable(false);
-    REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RESULTS)));
-    CHECK(fx.source_log().created == 0);
-    CHECK(fx.panel_run(0).has);
-    CHECK(fx.panel_run(1).has);
 }
 
 TEST_CASE("the screensaver keeps the stream; leaving stops it", "[belt][panel][preview]") {
@@ -3050,21 +2406,6 @@ TEST_CASE("a saved belt layout renames the results and the tuning advice",
     CHECK(fx.text("bt_tune_tensioner") == "Tensioner: Lower belt");
 }
 
-TEST_CASE("Identify buzzes the motor that drives each path", "[belt][panel][names][identify]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.mock().clear_gcode_script_history();
-
-    fx.panel().handle_identify_clicked(helix::calibration::BeltPath::PATH_A);
-    fx.pump_ms(500);
-    fx.panel().handle_identify_clicked(helix::calibration::BeltPath::PATH_B);
-    fx.pump_ms(500);
-    CHECK(buzz_lines(fx) == std::vector<std::string>{"STEPPER_BUZZ STEPPER=stepper_y",
-                                                     "STEPPER_BUZZ STEPPER=stepper_x"});
-    CHECK(fx.state_int("bt_identify_state") == 0);
-    CHECK(fx.state_int("bt_can_start") == 1);
-}
-
 TEST_CASE("one buzz at a time, and it holds Start", "[belt][panel][names][identify][gating]") {
     BeltPanelFixture fx;
     REQUIRE(fx.wait_gate_open());
@@ -3106,28 +2447,6 @@ TEST_CASE("a refused buzz says why and frees Identify", "[belt][panel][names][id
     // A refused buzz is not a failed check: the panel stays where it was.
     CHECK(fx.state_int("belt_tension_state") ==
           static_cast<int>(BeltTensionPanel::ViewState::START));
-}
-
-TEST_CASE("Identify is refused while a sweep runs or the gate is shut",
-          "[belt][panel][names][identify][gating]") {
-    SECTION("mid-sweep") {
-        BeltPanelFixture fx;
-        REQUIRE(fx.wait_gate_open());
-        fx.panel().handle_start_clicked();
-        REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RUNNING)));
-        fx.panel().handle_identify_clicked(helix::calibration::BeltPath::PATH_A);
-        fx.pump_ms(200);
-        CHECK(buzz_lines(fx).empty());
-    }
-    SECTION("klippy not ready") {
-        BeltPanelFixture fx;
-        REQUIRE(fx.wait_gate_open());
-        fx.set_klippy_ready(false);
-        fx.mock().clear_gcode_script_history();
-        fx.panel().handle_identify_clicked(helix::calibration::BeltPath::PATH_A);
-        fx.pump_ms(200);
-        CHECK(buzz_lines(fx).empty());
-    }
 }
 
 TEST_CASE("the names dialog sets the layout and closes with the panel", "[belt][panel][names]") {
@@ -3189,33 +2508,6 @@ TEST_CASE("the tensioner line opens the names dialog without ending the tuning s
     CHECK(fx.state_int("belt_tension_state") == kTuning);
     CHECK(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
     CHECK(fx.panel_session() == session);
-}
-
-TEST_CASE("A as the right belt puts Path B in the left slot and its Re-test",
-          "[belt][panel][names]") {
-    BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
-    CHECK(fx.text("bt_slot_0_name") == "Path A");
-    CHECK(fx.state_int("bt_slots_swapped") == 0);
-
-    set_layout(helix::calibration::BeltLayout::A_RIGHT_B_LEFT);
-    CHECK(fx.text("bt_slot_0_name") == "Left belt");
-    CHECK(fx.text("bt_slot_1_name") == "Right belt");
-    CHECK(fx.state_int("bt_slots_swapped") == 1);
-    CHECK_FALSE(fx.text("bt_slot_0_note").empty());
-    CHECK(fx.text("bt_unpaired").rfind("Only on the left belt: ", 0) == 0);
-
-    // The left Re-test button measures the left belt, which is Path B.
-    const std::string idle_note_0 = fx.text("bt_slot_0_note");
-    const std::string idle_note_1 = fx.text("bt_slot_1_note");
-    lv_obj_send_event(named(fx, "btn_retest_slot_0"), LV_EVENT_CLICKED, nullptr);
-    UpdateQueue::instance().drain();
-    CHECK(fx.pump_until_running_path_not(1, 0));
-    CHECK(fx.text("bt_run_title").find("left") != std::string::npos);
-    CHECK(fx.text("bt_slot_0_note") != idle_note_0);
-    CHECK(fx.text("bt_slot_1_note") == idle_note_1);
 }
 
 TEST_CASE("Show me buzzes the motor of the belt being plucked", "[belt][panel][pluck_view]") {

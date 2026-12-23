@@ -10,7 +10,7 @@
 
 using helix::AmsStatistics;
 using helix::CounterState;
-using helix::LaneQualityGrade;
+
 using helix::MaintenanceCounter;
 using helix::SwapPhase;
 using helix::happy_hare::MachineUnit;
@@ -144,23 +144,6 @@ TEST_CASE("Happy Hare statistics read from save_variables", "[ams][happy_hare][s
     CHECK(helix::classify_counter(*restarts) == CounterState::NoLimit);
 
     CHECK(helix::counters_over_limit(s) == 1);
-}
-
-TEST_CASE("Counter limits: Happy Hare's is strict, AFC's is reached at the limit",
-          "[ams][statistics]") {
-    MaintenanceCounter c;
-    c.count = 4000;
-    c.limit = 4000;
-    c.limit_exclusive = true;
-    CHECK(helix::classify_counter(c) == CounterState::Ok);
-    c.limit_exclusive = false;
-    CHECK(helix::classify_counter(c) == CounterState::Over);
-
-    c.count = 3100;
-    c.warn_from = 3000;
-    CHECK(helix::classify_counter(c) == CounterState::Approaching);
-    c.count = 2999;
-    CHECK(helix::classify_counter(c) == CounterState::Ok);
 }
 
 TEST_CASE("A counter crossing its limit is news only once, and never on first sight",

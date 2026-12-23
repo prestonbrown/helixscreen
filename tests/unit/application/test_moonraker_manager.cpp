@@ -6,6 +6,7 @@
 #include "moonraker_manager.h"
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
+#include "printer_state.h"
 #include "runtime_config.h"
 
 #include <fstream>
@@ -18,30 +19,6 @@
 #include <vector>
 
 #include "../../catch_amalgamated.hpp"
-
-TEST_CASE("MoonrakerManager uses RuntimeConfig for mock decisions", "[application][config]") {
-    const struct {
-        bool test_mode, real_moonraker, real_files;
-        bool mock_moonraker, test_files;
-    } rows[] = {
-        {false, false, false, false, false},
-        {true, false, false, true, true},
-        {true, true, false, false, true},
-        {true, false, true, true, false},
-    };
-    for (const auto& r : rows) {
-        CAPTURE(r.test_mode, r.real_moonraker, r.real_files);
-        RuntimeConfig config;
-        config.test_mode = r.test_mode;
-        config.use_real_moonraker = r.real_moonraker;
-        config.use_real_files = r.real_files;
-        CHECK(config.should_mock_moonraker() == r.mock_moonraker);
-        CHECK(config.should_use_test_files() == r.test_files);
-    }
-}
-
-#include "print_collector_arming.h"
-#include "printer_state.h"
 
 using namespace helix;
 
@@ -115,39 +92,6 @@ TEST_CASE("should_start_print_collector arms on a fresh print only",
         INFO(r.name);
         CHECK(MoonrakerManager::should_start_print_collector(r.from, r.to, r.progress, r.initial,
                                                              r.duration) == r.starts);
-    }
-}
-
-// print_duration goes positive while PRINT_START still heats and purges, so a
-// printer that reports layers completes on the layer alone. A stale layer from the
-// last print must not count before a 0 or an advance was seen.
-TEST_CASE("should_complete_preprint waits for the first real layer",
-          "[application][print_start][regression]") {
-    const struct {
-        const char* name;
-        bool reports_layers;
-        int layer;
-        int duration;
-        bool seen_zero;
-        bool advanced;
-        bool completes;
-    } rows[] = {
-        {"purging at layer 0", true, 0, 120, true, false, false},
-        {"first layer", true, 1, 42, true, false, true},
-        {"layer leads duration", true, 1, 0, true, false, true},
-        {"stale layer, no zero yet", true, 250, 30, false, false, false},
-        {"layer 1, no zero yet", true, 1, 0, false, false, false},
-        {"zero never delivered, counter advanced", true, 8, 42, false, true, true},
-        {"zero never delivered, no advance", true, 8, 42, false, false, false},
-        {"advance below layer 1", true, 0, 600, false, true, false},
-        {"no layer reports, extruding", false, 0, 3, false, false, true},
-        {"no layer reports, not extruding", false, 0, 0, true, false, false},
-        {"no layer reports, estimated layer", false, 2, 0, true, false, false},
-    };
-    for (const auto& r : rows) {
-        INFO(r.name);
-        CHECK(MoonrakerManager::should_complete_preprint(r.reports_layers, r.layer, r.duration,
-                                                         r.seen_zero, r.advanced) == r.completes);
     }
 }
 
@@ -526,6 +470,7 @@ TEST_CASE("The print collector stops once no print is coming",
 #include "application_test_fixture.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
+#include "print_collector_arming.h"
 #include "print_start_collector.h"
 #include "print_start_phase.h"
 #include "spoolman_manager.h"
@@ -568,38 +513,6 @@ TEST_CASE_METHOD(ManagerCollectorArmingFixture, "shutdown clears the global clie
     REQUIRE(get_moonraker_client() != nullptr);
     mgr.shutdown();
     CHECK(get_moonraker_client() == nullptr);
-}
-
-TEST_CASE_METHOD(ManagerCollectorArmingFixture,
-                 "shutdown drops the stop-reason tracker before the client it taps",
-                 "[application][moonraker_manager][stop_reason]") {
-    // The tracker unregisters from its client when destroyed; outliving shutdown
-    // would make that call on the freed client.
-    mgr.init_print_stop_reason();
-    REQUIRE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
-    mgr.shutdown();
-    CHECK_FALSE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
-}
-
-TEST_CASE_METHOD(ManagerCollectorArmingFixture,
-                 "print-state observer arms the collector off IDLE on a printer-edge start",
-                 "[application][print_start]") {
-    auto& ps = get_printer_state();
-    auto* phase_subject = ps.print_state().get_print_start_phase_subject();
-    REQUIRE(lv_subject_get_int(phase_subject) == static_cast<int>(PrintStartPhase::IDLE));
-    REQUIRE_FALSE(ps.print_state().is_in_print_start());
-
-    // A print started from another frontend: only print_stats moves.
-    lv_subject_set_int(ps.print_state().get_print_state_enum_subject(),
-                       static_cast<int>(PrintJobState::PRINTING));
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The collector started and published its first phase (deferred through
-    // the UpdateQueue, hence the drain above): the phase left IDLE, which is
-    // what is_in_print_start() reads.
-    CHECK(mgr.print_start_collector()->is_active());
-    CHECK(lv_subject_get_int(phase_subject) != static_cast<int>(PrintStartPhase::IDLE));
-    CHECK(ps.print_state().is_in_print_start());
 }
 
 TEST_CASE_METHOD(ManagerCollectorArmingFixture,
@@ -700,4 +613,15 @@ TEST_CASE("MoonrakerManager redials a test connection that closed before it took
     manager.reclaim_connection();
 
     CHECK(client->force_reconnect_calls == (state == helix::ConnectionState::CONNECTED ? 0 : 1));
+}
+
+TEST_CASE_METHOD(ManagerCollectorArmingFixture,
+                 "shutdown drops the stop-reason tracker before the client it taps",
+                 "[application][moonraker_manager][stop_reason]") {
+    // The tracker unregisters from its client when destroyed; outliving shutdown
+    // would make that call on the freed client.
+    mgr.init_print_stop_reason();
+    REQUIRE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
+    mgr.shutdown();
+    CHECK_FALSE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
 }

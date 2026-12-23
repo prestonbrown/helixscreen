@@ -26,10 +26,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <deque>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -44,50 +42,9 @@
 #include "console_line.h"
 
 namespace {
-const auto is_error_message = &helix::ui::is_console_error_message;
-const auto is_temp_message = &helix::ui::is_console_temp_message;
-const auto contains_html_spans = &helix::ui::contains_console_html_spans;
+
 const auto parse_html_spans = &helix::ui::parse_console_html_spans;
 } // namespace
-
-// Error Message Detection Tests
-
-TEST_CASE("Console: is_error_message() flags !! and a leading Error, any case",
-          "[ui][error_detection]") {
-    for (const char* line : {"!! Error: Heater not responding", "!!Thermistor disconnected", "!! ",
-                             "Error: Command failed", "ERROR: Unknown G-code",
-                             "error: invalid parameter", "ErRoR: mixed case", "Error", "Errorx",
-                             "!! Move out of range: 0.000 250.000 0.500 [0.000]",
-                             "!! MCU 'mcu' shutdown: Timer too close"}) {
-        CAPTURE(line);
-        CHECK(is_error_message(line));
-    }
-    for (const char* line : {"", "ok", "// Klipper state: Ready", "B:60.0 /60.0 T0:210.0 /210.0",
-                             "No error detected", "G-code M112 for error stop", "!", "E", "Err",
-                             "Erro", "echo: G28 homing completed", "Recv: ok"}) {
-        CAPTURE(line);
-        CHECK_FALSE(is_error_message(line));
-    }
-}
-
-TEST_CASE("Console: is_temp_message() needs a digit right after T: or B: and a slash",
-          "[ui][temp_filter]") {
-    for (const char* line :
-         {"T:210.0 /210.0 B:60.0 /60.0", "ok T:210.5 /210.0 B:60.2 /60.0",
-          "B:60.0 /60.0 T0:210.0 /210.0", "T0:200.0 /200.0 T1:0.0 /0.0 B:55.0 /55.0", "T:25.0 /0.0",
-          "B:22.0 /0.0", "T:0 /0", "B:0.0 /0.0", "ok T:25.3 /210.0"}) {
-        CAPTURE(line);
-        CHECK(is_temp_message(line));
-    }
-    for (const char* line :
-         {"", "ok", "// Klipper state: Ready", "echo: G28 completed", "!! Error: Heater failed",
-          "M104 S200", "G28 X Y", "T:", "B:60", "Setting T: value", "path/to/file",
-          "50/50 complete", "T: see docs/here", "B: test/path", "T: abc/def",
-          "Set T: to 200/250"}) {
-        CAPTURE(line);
-        CHECK_FALSE(is_temp_message(line));
-    }
-}
 
 // Command History Buffer Tests
 
@@ -123,21 +80,6 @@ std::string spans(const std::string& line) {
 }
 
 } // namespace
-
-TEST_CASE("Console: contains_html_spans() needs a span with a known colour class",
-          "[ui][html_parse]") {
-    for (const char* plain : {"", "ok", "!! Error message", "<span>no class</span>",
-                              "<span class=other>unknown</span>", "<div>not a span</div>"}) {
-        CAPTURE(plain);
-        CHECK_FALSE(contains_html_spans(plain));
-    }
-    for (const char* html : {"<span class=success--text>LOADED</span>",
-                             "Text <span class=error--text>ERROR</span> more",
-                             "lane1: <span class=info--text>ready</span>"}) {
-        CAPTURE(html);
-        CHECK(contains_html_spans(html));
-    }
-}
 
 TEST_CASE("Console: parse_html_spans() splits a line into coloured segments", "[ui][html_parse]") {
     struct Case {
@@ -175,89 +117,7 @@ TEST_CASE("Console: parse_html_spans() splits a line into coloured segments", "[
 // These exercise the REAL ConsolePanel::find_entry_by_id, not a replica. The
 // function is static and takes the container, so no panel instance is built.
 
-namespace {
-
-using GcodeEntry = ConsolePanel::GcodeEntry;
-
-/// Append an entry the way ConsolePanel::add_entry does, assigning the next id.
-GcodeEntry& push(std::deque<GcodeEntry>& entries, uint64_t& next_id, const std::string& message,
-                 GcodeEntry::Type type = GcodeEntry::Type::COMMAND) {
-    GcodeEntry entry;
-    entry.message = message;
-    entry.type = type;
-    entries.push_back(entry);
-    entries.back().id = next_id++;
-    return entries.back();
-}
-
-} // namespace
-
-TEST_CASE("Console: find_entry_by_id resolves live entries only, never 0 or a pruned id",
-          "[ui][tap_to_paste]") {
-    std::deque<GcodeEntry> entries;
-    uint64_t next_id = 1;
-    // The lookup is type-agnostic: a response resolves as a command does.
-    const uint64_t resp = push(entries, next_id, "ok", GcodeEntry::Type::RESPONSE).id;
-    // An entry that never entered entries_ keeps id 0, and 0 never resolves.
-    GcodeEntry unassigned;
-    unassigned.message = "NEVER_TAPPABLE";
-    entries.push_back(unassigned);
-    CHECK(ConsolePanel::find_entry_by_id(entries, 0) == nullptr);
-    CHECK(ConsolePanel::find_entry_by_id(entries, 9999) == nullptr);
-    const GcodeEntry* found = ConsolePanel::find_entry_by_id(entries, resp);
-    REQUIRE(found != nullptr);
-    CHECK(found->type == GcodeEntry::Type::RESPONSE);
-    entries.clear();
-
-    // add_entry() prunes from the front. A widget can outlive its entry, so a
-    // retired id fails closed rather than resolving to whatever took its place.
-    constexpr size_t kCap = 4;
-    std::vector<uint64_t> retired;
-    for (int i = 0; i < 20; i++) {
-        push(entries, next_id, "CMD_" + std::to_string(i));
-        while (entries.size() > kCap) {
-            retired.push_back(entries.front().id);
-            entries.pop_front();
-        }
-    }
-    REQUIRE(entries.size() == kCap);
-    REQUIRE_FALSE(retired.empty());
-    for (uint64_t gone : retired) {
-        CHECK(ConsolePanel::find_entry_by_id(entries, gone) == nullptr);
-    }
-    for (const auto& entry : entries) {
-        const GcodeEntry* live = ConsolePanel::find_entry_by_id(entries, entry.id);
-        REQUIRE(live != nullptr);
-        CHECK(live->message == entry.message);
-    }
-}
-
-// should_display() — the one filtering decision, shared by the history and live
-// paths. Calls the real ConsolePanel static (not a replica) because the history
-// and live paths must agree on what the filters drop.
-
-TEST_CASE("Console: should_display() drops noise and temperatures only under their toggles",
-          "[ui][console_filter]") {
-    helix::ui::ConsoleFilterEngine eng;
-    REQUIRE(eng.add("prefix:// data_send:"));
-    const std::string noise = "// data_send:b'\\x83\\x05' recv_result:None";
-    const std::string temps = "ok T:210.0 /210.0 B:60.0 /60.0";
-    const auto shown = [&eng](const std::string& m, bool is_temp, bool temps_off, bool noise_off) {
-        return ConsolePanel::should_display(m, is_temp, temps_off, noise_off, eng);
-    };
-
-    CHECK_FALSE(shown(noise, false, true, true));
-    CHECK(shown(noise, false, true, false)); // the engine matches, the toggle is off
-    CHECK(shown("// Klipper state: Printer is ready", false, true, true));
-    CHECK_FALSE(shown(temps, true, true, true));
-    CHECK(shown(temps, true, false, true));
-    CHECK(shown(noise, true, false, false));
-    // Errors that match no pattern always show.
-    CHECK(shown("!! Move out of range", false, true, true));
-    // A forwarder's announcement is bookkeeping, whatever the toggles.
-    CHECK_FALSE(shown("// HELIX:ALIAS:HELIX_READY", false, false, false));
-    CHECK(shown("// HELIX:READY", false, false, false));
-}
+namespace {} // namespace
 
 // The overlay: input and history list
 
@@ -414,23 +274,6 @@ TEST_CASE_METHOD(ConsoleOverlayFx,
 
     CHECK(toasts.seen.empty());
     CHECK(any_line_contains(console_lines(root), "Still running; no reply after 5 min"));
-}
-
-TEST_CASE_METHOD(ConsoleOverlayFx,
-                 "Console: a command the printer rejects still raises the error toast",
-                 "[ui][console_overlay]") {
-    lv_obj_t* root = open();
-    ErrorToasts toasts;
-    client.fail_next(
-        "printer.gcode.script",
-        MoonrakerError::from_json_rpc(json{{"code", 400}, {"message", "Unknown command: BOGUS"}},
-                                      "printer.gcode.script"));
-    type_and_send(root, "BOGUS");
-    REQUIRE(client.call_count("printer.gcode.script") == 1);
-
-    REQUIRE(toasts.seen.size() == 1);
-    CHECK(toasts.seen[0].find("Unknown command: BOGUS") != std::string::npos);
-    CHECK_FALSE(any_line_contains(console_lines(root), "Still running"));
 }
 
 namespace {

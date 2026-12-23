@@ -2,7 +2,7 @@
 //
 // PrintTuneOverlay wiring: which base the z-offset baby-step adjusts from and which
 // SET_GCODE_OFFSET form it sends. The helper choosing the form is tested in
-// test_z_offset_utils.cpp. The pressure advance and speed/flow cases share the fixture.
+// test_z_offset_helpers.cpp. The pressure advance and speed/flow cases share the fixture.
 
 #include "ui_button.h"
 #include "ui_nav_manager.h"

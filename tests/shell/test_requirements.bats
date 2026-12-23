@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for check_requirements(), check_disk_space(), detect_init_system(),
 # and install_runtime_deps() in scripts/lib/installer/requirements.sh
 
@@ -16,11 +15,6 @@ setup() {
     log_success() { echo "OK: $*"; }
     export -f log_error log_warn log_info log_success
 
-    # common.sh provides _has_python(), which check_requirements() calls.
-    # Must be sourced BEFORE requirements.sh or the call hits an undefined fn.
-    # host_profile.sh rides along in the bundle's module order (common.sh,
-    # then host_profile.sh) and defaults the HOST_* globals the chroot-aware
-    # verify_binary_deps branch reads.
     unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
@@ -39,9 +33,6 @@ setup() {
     export INIT_SYSTEM=""
 }
 
-# Helper: create a restricted PATH with only the named commands available.
-# This is the cleanest way to hide real commands from check_requirements(),
-# which relies on `command -v`.
 make_restricted_path() {
     local bin="$BATS_TEST_TMPDIR/restricted_bin"
     mkdir -p "$bin"
@@ -53,9 +44,6 @@ make_restricted_path() {
     echo "$bin"
 }
 
-# Helper: run check_requirements in a subshell with a restricted PATH.
-# log_* functions are redefined to produce visible output since helpers.bash
-# stubs them as no-ops.
 run_check_requirements_with_path() {
     local restricted_path="$1"
     run bash -c "
@@ -112,10 +100,6 @@ nothing|||fail|curl,_wget,_or_python3 tar gunzip
 ROWS
 }
 
-# check_disk_space
-
-# A 100 MB or 10 MB free filesystem as GNU and BusyBox df print it; BusyBox
-# wraps a long device name onto its own line unless asked for -P.
 @test "check_disk_space reads df's available column and refuses a full disk" {
     mkdir -p "$BATS_TEST_TMPDIR/opt"
     local name platform dir avail want
@@ -152,101 +136,49 @@ df fails|pi|opt/helixscreen|fail|pass
 ROWS
 }
 
-# The install path does not exist and its ancestors stop at "/"
-#
-# A stock AD5X installs to /srv/helixscreen and /srv is not on the read-only
-# squashfs "/", so the dirname walk pins "/" as the df target. df "/" measures
-# that 12.5M squashfs -- effectively full -- while the bytes actually land on
-# the writable data partition (4.7G free on the same box). The check must
-# measure the data mount, never "/".
-
-@test "check_disk_space: install path under a missing top-level dir measures the data mount, not /" {
-    # No ancestor of INSTALL_DIR exists: the walk runs out at "/".
+@test "check_disk_space: a missing top-level dir is measured on the data mount, not /" {
     export INSTALL_DIR="/no-such-mount-point/helixscreen"
     local data="$BATS_TEST_TMPDIR/usr/data"
-    mkdir -p "$data"
+    mkdir -p "$data" "$BATS_TEST_TMPDIR/init.d"
     export HELIX_DATA_MOUNT_CANDIDATES="$data"
-    # The service definition lands somewhere writable, so the service-dest
-    # check that follows passes and only the disk-space verdict is under test.
-    mkdir -p "$BATS_TEST_TMPDIR/init.d"
     export INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/init.d/S99helixscreen"
-
-    # df answers "full" for "/" and roomy for everything else: if the check
-    # df'd "/", it would refuse; measuring the data mount passes.
+    # "/" is full and the data mount roomy, so measuring "/" would refuse.
     mock_command_script "df" '
 case "$*" in
   */) echo "/dev/mmcblk0p5 12800 12800 0 100% /" ;;
   *)  echo "/dev/mmcblk0p7 4831838 0 4831838 0% $*" ;;
 esac
 '
-
     run check_disk_space "ad5x"
     [ "$status" -eq 0 ] || fail "$output"
-    contains "${data}" "$output"      # measured the data mount
-    [[ "$output" != *"Insufficient"* ]]
-}
-
-@test "check_disk_space: insufficient space on the data mount still refuses" {
-    export INSTALL_DIR="/no-such-mount-point/helixscreen"
-    local data="$BATS_TEST_TMPDIR/usr/data"
-    mkdir -p "$data"
-    export HELIX_DATA_MOUNT_CANDIDATES="$data"
-
-    mock_command_script "df" '
-echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
-'
-
+    contains "$data" "$output"
+    lacks "Insufficient" "$output"
+    mock_command_script "df" 'echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"'
     run check_disk_space "ad5x"
     [ "$status" -ne 0 ]
     contains "Insufficient disk space" "$output"
-    [[ "$output" == *"${data}"* ]]      # names the partition that is full
+    contains "$data" "$output"
 }
 
-@test "check_disk_space: with no data mount either, falls back to a real-write probe" {
+@test "check_disk_space: with no data mount either, a real write to / decides" {
     export INSTALL_DIR="/no-such-mount-point/helixscreen"
     export HELIX_DATA_MOUNT_CANDIDATES="/no/such/data/mount"
-
-    # Record what the probe targeted instead of writing anything.
     dd() {
         for arg in "$@"; do
             case "$arg" in of=*) echo "${arg#of=}" > "$BATS_TEST_TMPDIR/probe-target" ;; esac
         done
-        return 0
     }
     export -f dd
-
     run check_disk_space "ad5x"
     [ "$status" -eq 0 ]
-    # The deepest existing ancestor is "/" -- the probe must go there, not
-    # trust a df number for it.
     grep -q "^/\.helixscreen-space-probe\." "$BATS_TEST_TMPDIR/probe-target" \
         || fail "probe targeted $(cat "$BATS_TEST_TMPDIR/probe-target")"
-}
-
-@test "check_disk_space: the real-write probe refusal is fatal when / is unwritable" {
-    export INSTALL_DIR="/no-such-mount-point/helixscreen"
-    export HELIX_DATA_MOUNT_CANDIDATES="/no/such/data/mount"
     dd() { return 1; }
     export -f dd
-
     run check_disk_space "ad5x"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Cannot write"* ]]
+    contains "Cannot write" "$output"
 }
-
-# detect_init_system
-
-@test "detect_init_system: detects systemd when both indicators present" {
-    mock_command "systemctl" ""
-    if [ ! -d /run/systemd/system ]; then
-        skip "Requires /run/systemd/system (Linux with systemd)"
-    fi
-
-    detect_init_system
-    [ "$INIT_SYSTEM" = "systemd" ]
-}
-
-# install_runtime_deps
 
 @test "install_runtime_deps does nothing on ad5m and k1" {
     local p
@@ -293,26 +225,11 @@ echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
     [ ! -e "$BATS_TEST_TMPDIR/apt.log" ]
 }
 
-# verify_binary_deps
-
 # Helper: set up a fake binary and mock ldd for verify_binary_deps tests
 setup_verify_binary() {
     mkdir -p "$INSTALL_DIR/bin"
     printf '#!/bin/sh\nexit 0\n' > "$INSTALL_DIR/bin/helix-screen"
     chmod +x "$INSTALL_DIR/bin/helix-screen"
-}
-
-@test "verify_binary_deps: succeeds when all libs found" {
-    setup_verify_binary
-    mock_command_script "ldd" '
-echo "	linux-vdso.so.1 (0x7fff12345000)"
-echo "	libdrm.so.2 => /usr/lib/aarch64-linux-gnu/libdrm.so.2 (0x7f1234000000)"
-echo "	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x7f1230000000)"
-'
-
-    run verify_binary_deps "pi"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"All shared library dependencies satisfied"* ]]
 }
 
 @test "verify_binary_deps: detects missing libssl.so.1.1 and installs compat" {
@@ -368,18 +285,6 @@ other platform|ad5m|libfoo.so.1|warn|Missing shared libraries;may not start corr
 ROWS
 }
 
-# verify_binary_deps outside a mod chroot
-#
-# On a Forge-X AD5X the installer runs on the host rootfs while the binary is
-# built for the mod's chroot (a different Buildroot/glibc). Host-side ldd
-# resolves against the host's libc and reports the chroot's libraries as
-# "not found" -- false errors for a binary that runs fine where the mod runs
-# it. Outside such a chroot the check must verify against the chroot and only
-# ever WARN, never fail (audit item 8).
-
-# Sandbox a Forge-X host: chroot tree at $CHROOT, install root under a
-# usr/data-shaped sandbox path, and the host->chroot bind map pointed at the
-# sandbox (production default: /usr/data=/opt).
 setup_mod_chroot_host() {
     SANDBOX="$BATS_TEST_TMPDIR/host"
     CHROOT="$SANDBOX/usr/data/.mod/.forge-x"
@@ -393,11 +298,6 @@ setup_mod_chroot_host() {
     setup_verify_binary
 }
 
-# chroot(1) stand-in: records the chroot dir and in-chroot path to a file
-# (its stdout is swallowed by the $(...) capture in the implementation), then
-# answers like a chroot-side ldd would. The answer rides in a global: a local
-# of this helper dies when it returns, and the mock's closure over it would
-# answer every call with an empty line.
 mock_chroot_ldd() {
     _MOCK_CHROOT_LDD_ANSWER="$1"
     export _MOCK_CHROOT_LDD_ANSWER

@@ -121,26 +121,6 @@ inline bool write_square_jpg(const std::string& path, uint32_t w, uint32_t h) {
     return true;
 }
 
-/// A JPEG of @p rgba laid on a white ground.
-inline bool write_rgba_jpg(const std::string& path, const std::vector<uint8_t>& rgba, uint32_t w,
-                           uint32_t h) {
-    std::vector<uint8_t> rgb;
-    rgb.reserve(static_cast<size_t>(w) * h * 3);
-    for (size_t i = 0; i < rgba.size(); i += 4) {
-        for (size_t c = 0; c < 3; ++c) {
-            rgb.push_back(static_cast<uint8_t>(
-                (rgba[i + c] * rgba[i + 3] + 255 * (255 - rgba[i + 3])) / 255));
-        }
-    }
-    std::string out;
-    if (!stbi_write_jpg_to_func(append_bytes, &out, static_cast<int>(w), static_cast<int>(h), 3,
-                                rgb.data(), 95)) {
-        return false;
-    }
-    write_bytes(path, out.data(), out.size());
-    return true;
-}
-
 inline bool write_square_bmp(const std::string& path, uint32_t w, uint32_t h) {
     const auto rgb = square_rgb(w, h);
     std::string out;
@@ -237,20 +217,6 @@ inline std::string png_zeros(uint32_t w, uint32_t h, uint8_t depth, uint8_t colo
 /// what the header promises.
 inline std::string png_bomb(uint32_t w, uint32_t h, size_t inflated) {
     return png_zeros(w, h, 8, 6, false, inflated);
-}
-
-/// An LVGL bin file's header and pixel bytes.
-struct BinImage {
-    lv_image_header_t header{};
-    std::vector<uint8_t> data;
-};
-
-inline BinImage read_bin(const std::string& path) {
-    BinImage img;
-    std::ifstream in(path, std::ios::binary);
-    in.read(reinterpret_cast<char*>(&img.header), sizeof(img.header));
-    img.data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    return img;
 }
 
 } // namespace helix::test

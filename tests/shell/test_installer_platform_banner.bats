@@ -2,10 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Tests for print_platform_banner() in main.sh.
-#
-# Covers the user-facing wording that distinguishes "Detected platform: pi"
-# (the install package) from the actual hardware. Reported by a QIDI Q2/Plus
-# owner who read "pi" and thought we'd mis-identified their printer.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 MAIN_SH="$WORKTREE_ROOT/scripts/lib/installer/main.sh"

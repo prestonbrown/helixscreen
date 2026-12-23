@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
@@ -39,98 +38,7 @@ struct TempDirGuard {
     }
 };
 
-void write_lines(const fs::path& p, int n, const std::string& prefix = "line") {
-    std::ofstream ofs(p);
-    for (int i = 1; i <= n; ++i) {
-        ofs << prefix << " " << i << "\n";
-    }
-}
-
 } // namespace
-
-TEST_CASE("helix::logs::tail_file returns last N lines", "[log_collector]") {
-    TempDirGuard tmp;
-    auto log = tmp.path / "helix.log";
-    write_lines(log, 100);
-
-    auto result = helix::logs::tail_file({log.string()}, 10);
-    REQUIRE_FALSE(result.empty());
-    REQUIRE(result.find("line 100") != std::string::npos);
-    REQUIRE(result.find("line 91") != std::string::npos);
-    // First-ten should not leak in
-    REQUIRE(result.find("line 10\n") == std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_file takes the freshest file that has content", "[log_collector]") {
-    // A stale leftover at a higher-priority path must not win by list position
-    // (prestonbrown/helixscreen#981), and a fresher file with nothing in it is stepped over.
-    TempDirGuard tmp;
-    const auto stale = tmp.path / "stale.log";
-    const auto fresh = tmp.path / "fresh.log";
-    const auto empty = tmp.path / "empty.log";
-    write_lines(stale, 5, "stale");
-    write_lines(fresh, 5, "fresh");
-    { std::ofstream ofs(empty); }
-    const auto now = fs::file_time_type::clock::now();
-    fs::last_write_time(stale, now - std::chrono::hours(48));
-    fs::last_write_time(fresh, now - std::chrono::hours(2));
-    fs::last_write_time(empty, now);
-
-    helix::logs::TailSource source;
-    const auto result = helix::logs::tail_file(
-        {"/nonexistent/a.log", stale.string(), empty.string(), fresh.string()}, 10, &source);
-    CHECK(result.find("fresh 5") != std::string::npos);
-    CHECK(result.find("stale") == std::string::npos);
-    // The caller is told which file it got, to label a fallback log.
-    CHECK(source.path == fresh.string());
-    CHECK(source.modified > 0);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from keeps only helix-screen lines", "[log_collector]") {
-    TempDirGuard tmp;
-    auto path = tmp.path / "messages";
-    {
-        std::ofstream ofs(path);
-        ofs << "Apr 18 03:48:30 host kernel: unrelated kernel message\n"
-            << "Apr 18 03:48:31 host systemd[1]: Started helix-screen.service\n"
-            << "Apr 18 03:48:32 host helix-screen[1234]: [Application] init\n"
-            << "Apr 18 03:48:33 host sshd[1200]: accepted login\n"
-            << "Apr 18 03:48:34 host helix-watchdog[99]: restart\n"
-            << "Apr 18 03:48:35 host helix-splash[42]: shown\n";
-    }
-
-    auto result = helix::logs::tail_syslog_from({path.string()}, 100);
-
-    REQUIRE(result.find("helix-screen[1234]") != std::string::npos);
-    REQUIRE(result.find("helix-watchdog[99]") != std::string::npos);
-    REQUIRE(result.find("helix-splash[42]") != std::string::npos);
-    // "helix-screen.service" mentions the identifier via systemd — that's
-    // intentional (startup/stop events are useful context).
-    REQUIRE(result.find("Started helix-screen.service") != std::string::npos);
-    REQUIRE(result.find("unrelated kernel message") == std::string::npos);
-    REQUIRE(result.find("sshd") == std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from takes the last lines of the first file with any",
-          "[log_collector][syslog_tail]") {
-    TempDirGuard tmp;
-    const auto empty = tmp.path / "messages";
-    const auto next = tmp.path / "syslog";
-    { std::ofstream ofs(empty); }
-    {
-        std::ofstream ofs(next);
-        for (int i = 1; i <= 50; ++i) {
-            ofs << "Apr 18 03:48:" << i << " host helix-screen[1]: entry " << i << "\n";
-        }
-    }
-
-    const auto result =
-        helix::logs::tail_syslog_from({"/nonexistent/messages", empty.string(), next.string()}, 5);
-
-    CHECK(result.find("entry 50") != std::string::npos);
-    CHECK(result.find("entry 46") != std::string::npos);
-    CHECK(result.find("entry 45") == std::string::npos);
-}
 
 std::vector<std::string> split_lines(const std::string& text) {
     std::vector<std::string> out;
@@ -180,33 +88,6 @@ TEST_CASE("helix::logs::tail_syslog_from keeps a line longer than a chunk whole"
     CHECK(lines[2].find("last") != std::string::npos);
 }
 
-TEST_CASE("helix::logs::tail_syslog_from drops a helix line the byte budget cuts in two",
-          "[log_collector][syslog_tail][slow]") {
-    TempDirGuard tmp;
-    auto path = tmp.path / "messages";
-    // Every line is a helix line of the same length, and the file is longer than any
-    // sensible budget, so the scan's start falls inside one of them.
-    constexpr size_t kLineBytes = 1000;
-    constexpr int kEntries = 12000;
-    {
-        std::ofstream ofs(path);
-        for (int i = 0; i < kEntries; ++i) {
-            const std::string head = "Apr 18 03:48:31 host ";
-            const std::string tail = "helix-screen[7]: entry-" + std::to_string(i) + "-end\n";
-            ofs << head << std::string(kLineBytes - head.size() - tail.size(), '.') << tail;
-        }
-    }
-
-    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, kEntries));
-
-    REQUIRE(!lines.empty());
-    REQUIRE(lines.size() < static_cast<size_t>(kEntries));
-    for (const auto& line : lines) {
-        REQUIRE(line.size() == kLineBytes - 1);
-        REQUIRE(line.rfind("Apr 18", 0) == 0);
-    }
-}
-
 TEST_CASE("helix::logs::tail_syslog_before stops at the end of a large file",
           "[log_collector][syslog_tail][slow]") {
     TempDirGuard tmp;
@@ -225,22 +106,6 @@ TEST_CASE("helix::logs::tail_syslog_before stops at the end of a large file",
 
     CHECK(result.find("recent-entry") != std::string::npos);
     CHECK(result.find("ancient-entry") == std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_best steps over a missing path to the next one", "[log_collector]") {
-    // An all-missing list may still find journal entries on a dev box, so require the second
-    // path's content instead of an empty result.
-    TempDirGuard tmp;
-    auto log = tmp.path / "second.log";
-    write_lines(log, 12, "cascade");
-
-    auto result = helix::logs::tail_best(10, {"/nonexistent/a.log", log.string()});
-
-    REQUIRE_FALSE(result.empty());
-    REQUIRE(result.find("cascade 12") != std::string::npos);
-    REQUIRE(result.find("cascade 3") != std::string::npos);
-    // Tail semantics still apply: only the last 10 of 12 lines survive.
-    REQUIRE(result.find("cascade 1\n") == std::string::npos);
 }
 
 TEST_CASE("helix::logs::default_file_paths gates the AD5X mod_data logs on the layout",

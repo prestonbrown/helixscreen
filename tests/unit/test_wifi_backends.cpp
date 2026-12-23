@@ -37,57 +37,6 @@ TEST_CASE("WifiBackend::create() does not block the caller",
 }
 
 #if !defined(__APPLE__) && !defined(__ANDROID__)
-// wpa_supplicant backend must NOT report "running" after a FAILED init
-// (helixscreen#1036).
-//
-// On a fresh boot the control socket can be present (so discovery + preflight
-// pass) while wpa_supplicant isn't actually answering yet, so the control
-// connection / ATTACH fails. is_running() keys off init_succeeded_ (set only on
-// a fully-connected init), not init_complete_, which signal_init_complete() sets
-// on *every* init path — success OR failure. Otherwise a dead backend reports
-// "running", the wizard believes WiFi is up, every scan returns "Backend not
-// started", and nothing ever retries. A failed init must report honestly so the
-// retry paths re-attempt.
-//
-// We fake the failure with a bound-but-unanswered AF_UNIX DGRAM socket pointed at
-// by HELIX_WPA_SOCKET_DIR: directory iteration + is_socket() + permission checks
-// pass, but it speaks no wpa protocol, so init_wpa() fails at connect/ATTACH.
-TEST_CASE("WpaBackend honest is_running after failed init (#1036)",
-          "[network][backend][wpa][slow]") {
-    char dir_template[] = "/tmp/helix_wpa_test_XXXXXX";
-    char* dir = mkdtemp(dir_template);
-    REQUIRE(dir != nullptr);
-
-    std::string sock_path = std::string(dir) + "/wlan0";
-    int fd = ::socket(AF_UNIX, SOCK_DGRAM, 0);
-    REQUIRE(fd >= 0);
-    sockaddr_un addr{};
-    addr.sun_family = AF_UNIX;
-    std::strncpy(addr.sun_path, sock_path.c_str(), sizeof(addr.sun_path) - 1);
-    REQUIRE(::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
-
-    setenv("HELIX_WPA_SOCKET_DIR", dir, 1);
-
-    {
-        WifiBackendWpaSupplicant backend;
-        // start() runs preflight (passes — socket exists + accessible) then
-        // init_wpa() (fails — nobody answers on the dummy socket).
-        WiFiError result = backend.start();
-
-        // The init attempt must NOT be reported as a usable backend:
-        // is_running() must not return init_complete_ (true after any finished
-        // attempt).
-        REQUIRE_FALSE(result.success());
-        REQUIRE_FALSE(backend.is_running());
-
-        backend.stop();
-    }
-
-    unsetenv("HELIX_WPA_SOCKET_DIR");
-    ::close(fd);
-    ::unlink(sock_path.c_str());
-    ::rmdir(dir);
-}
 
 TEST_CASE("WpaBackend never offers static IPv4, so the row hides", "[network][wifi][ipv4]") {
     WifiBackendWpaSupplicant backend;

@@ -315,13 +315,6 @@ redirect_into_mock_root() { # <src> <dst>
         "$1" > "$2"
 }
 
-# Create temp directory structure mimicking a Pi system
-setup_mock_pi() {
-    export MOCK_ROOT="$BATS_TEST_TMPDIR/root"
-    mkdir -p "$MOCK_ROOT/home/biqu/printer_data/config"
-    mkdir -p "$MOCK_ROOT/opt/helixscreen/config"
-}
-
 # SUDO stub (no-op for tests)
 SUDO=""
 export SUDO
@@ -744,21 +737,6 @@ SHIM
 # Empty means the gate runs on every commit.
 qc_trigger() {
     bash -c '. scripts/qc/_lib.sh && . "scripts/qc/$1.sh" && v="QC_TRIGGER_qc_$1" && printf "%s\n" "${!v:-}"' _ "$1"
-}
-
-# A gate body lifted out and run standalone needs qc_note/qc_count in scope, or
-# its pass verdict is status 127 under `set -e` and the block dies mid-gate.
-#
-# Emits the real definitions rather than stubs, so assertions about what a gate
-# prints on its pass path stay honest. Callers eval the output, or prepend it to
-# an extracted block.
-qc_verdict_defs() {
-    local script="${1:-scripts/qc/_lib.sh}"
-    local defs
-    defs="$(grep -E '^qc_(note|count)\(\) \{' "$script")"
-    [ "$(printf '%s\n' "$defs" | wc -l)" -eq 2 ] \
-        || fail "expected one-line qc_note and qc_count definitions in $script, got: $defs"
-    printf '%s\n' "$defs"
 }
 
 # Print one platform's branch of set_install_paths.

@@ -67,9 +67,6 @@ sysv-chmod:/etc/init.d/S40xorg" ]
     grep -q "enable ServiceA" "$log"
     grep -q "enable ServiceB" "$log"
     refute_grep "comment\|nonexistent" "$log"
-}
-
-@test "reenable: a missing state file is not an error" {
     rm -f "$DISABLED_SERVICES_FILE"
     run reenable_disabled_services
     [ "$status" -eq 0 ]

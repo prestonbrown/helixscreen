@@ -44,8 +44,6 @@ class EyesScreensaver : public ClockSaver<EyesSim> {
     void reset_clock_text() override;
 
   private:
-    friend class EyesScreensaverTestAccess;
-
     SaverLabel time_;
     SaverLabel line_;
     ClockTextCache lines_{eyes_clock_lines, true};

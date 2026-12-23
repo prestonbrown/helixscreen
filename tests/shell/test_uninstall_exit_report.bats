@@ -1,9 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # `install.sh --uninstall` must still print its result line. uninstall() arms
-# its own EXIT trap for the sentinel sweep; that trap has to carry the exit
-# report and the scratch-dir cleanup main.sh armed, with the run's exit status.
 
 setup() {
     load helpers

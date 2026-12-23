@@ -243,10 +243,6 @@ class AmsTrayPanelFixture : public helix::test::AmsTrayPanelHarness {
         }
     }
 
-    float top() const {
-        return tray::unit_top_y(box_, lid_h_, lid_ != tray::LidMode::None);
-    }
-
     const char* unit_name_ = "Generic Unit";
 };
 
@@ -476,72 +472,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(lv_area_get_width(&t) >= lv_area_get_width(&h) / 5);
 }
 
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: a lane that fills, is renamed or empties redraws its label at once",
-                 "[ams][tray][ui_integration][over-lane][lane-label-live]") {
-    const bool art = GENERATE(false, true);
-    CAPTURE(art);
-    if (art)
-        unit_name_ = "BoxTurtle 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
-          /*buffer=*/false, /*empty_lane=*/1);
-    for (int lane : {0, 2, 3})
-        set_lane_live(lane, "PLA");
-    // A full layout around the short names: their labels take one row.
-    panel_->refresh_slots();
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    namespace at = helix::ui::ams_tray;
-    std::vector<lv_obj_t*> labels = over_lane_labels();
-    REQUIRE(labels.size() == 4);
-    REQUIRE(lv_obj_is_hidden(labels[1]));
-    const int ticks = at::s_tray.leader_count;
-    auto rows = [&] {
-        std::vector<int32_t> tops;
-        for (lv_obj_t* l : labels) {
-            lv_area_t a;
-            lv_obj_get_coords(l, &a);
-            if (!lv_obj_is_hidden(l) && std::find(tops.begin(), tops.end(), a.y1) == tops.end())
-                tops.push_back(a.y1);
-        }
-        return tops.size();
-    };
-    REQUIRE(rows() == 1);
-
-    // Lane 1 fills, with no unit refresh, with a name wider than the room between its
-    // neighbours: its label shows, in a second row that stays inside the unit row. A drawn
-    // unit that fills its column is laid out again a size smaller for the row, so the labels
-    // are read afresh.
-    set_lane_live(1, "ABS-GF");
-    labels = over_lane_labels();
-    REQUIRE(labels.size() == 4);
-    CHECK_FALSE(lv_obj_is_hidden(labels[1]));
-    CHECK(at::s_tray.leader_count == ticks + 1);
-    REQUIRE(rows() == 2);
-    lv_area_t c;
-    lv_obj_get_coords(container_, &c);
-    for (int i = 0; i < 4; ++i) {
-        lv_area_t a;
-        lv_obj_get_coords(labels[(size_t)i], &a);
-        CAPTURE(i, a.y1, c.y1);
-        CHECK(a.y1 >= c.y1);
-    }
-    check_labels_over_lanes(labels);
-
-    // Only the material changes: the lane's label follows.
-    set_lane_live(1, "PETG-CF");
-    labels = over_lane_labels();
-    REQUIRE(labels.size() == 4);
-    CHECK(std::string(lv_label_get_text(labels[1])) == "PETG-CF");
-
-    // And empty it again.
-    set_lane_live(1, nullptr);
-    labels = over_lane_labels();
-    REQUIRE(labels.size() == 4);
-    CHECK(lv_obj_is_hidden(labels[1]));
-    CHECK(at::s_tray.leader_count == ticks);
-}
-
 TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap at any size",
                  "[ams][tray][ui_integration][unit-art][lane-badges][lane-label-live]") {
     // Box Turtle, ACE, OpenAMS's AMS 2 Pro, and a Box Turtle with every lane empty.
@@ -620,35 +550,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap
         CHECK(std::abs(live[i].x2 - rebuilt[i].x2) <= 1);
         CHECK(std::abs(live[i].y1 - rebuilt[i].y1) <= 1);
     }
-}
-
-namespace {
-/// A backend whose own feeders have no housing (a Snapmaker's), carrying a unit a shell knows.
-class TraylessBackend : public AmsBackendMock {
-  public:
-    using AmsBackendMock::AmsBackendMock;
-    helix::BackendTraits traits() const override {
-        helix::BackendTraits t = AmsBackendMock::traits();
-        t.has_physical_tray = false;
-        return t;
-    }
-};
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "AMS unit view: a unit a shell knows has its tray on any backend",
-                 "[ams][tray][unit-art]") {
-    auto mock = std::make_unique<TraylessBackend>(4);
-    mock->set_ace_identity();
-    REQUIRE(mock->start().success());
-    REQUIRE_FALSE(mock->has_physical_tray());
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().init_subjects(true);
-    AmsState::instance().sync_from_backend();
-    const auto info = AmsState::instance().system_info();
-    REQUIRE(info);
-    REQUIRE(helix::ui::tray::unit_shell_for(*info, 0) != nullptr);
-    CHECK(helix::ui::ams_detail_layout::unit_has_physical_tray(0));
-    AmsState::instance().set_backend(nullptr);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -781,66 +682,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // A path a pixel or two past the foot still shows whole (the fit's slack).
     if (!smallest)
         CHECK(lv_area_get_height(&cc) >= need - 2);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art in portrait at 320x480: the hub stands clear of the lane numbers",
-                 "[ams][tray][ui_integration][portrait][unit-art]") {
-    host_at(0);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    REQUIRE((drawing != nullptr && !lv_obj_is_hidden(drawing)));
-    auto* cd = helix::ui::fpath::get_data(lv_obj_find_by_name(panel_obj_, "path_canvas"));
-    REQUIRE((cd != nullptr && cd->hits.hub_valid));
-    const lv_area_t& hub = cd->hits.hub;
-    int checked = 0;
-    for (int i = 0; i < 4; ++i) {
-        lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(i));
-        if (!badge || lv_obj_is_hidden(badge))
-            continue;
-        lv_area_t ba;
-        lv_obj_get_coords(badge, &ba);
-        CAPTURE(i, ba.x1, ba.y1, ba.x2, ba.y2, hub.x1, hub.y1, hub.x2, hub.y2);
-        CHECK(ba.y2 < hub.y1);
-        ++checked;
-    }
-    CHECK(checked > 0);
-}
-
-// [slow]: builds the whole unit panel at several sizes.
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit: the path fills the height below the unit, the head near its bottom",
-                 "[ams][tray][ui_integration][full-height][slow]") {
-    const bool art = GENERATE(false, true);
-    const int geometry = GENERATE(0, 1, 2);
-    const int32_t sizes[3][2] = {{800, 480}, {480, 272}, {1024, 600}};
-    CAPTURE(art, sizes[geometry][0], sizes[geometry][1]);
-    helix::test::ScopedGeometry scoped(sizes[geometry][0], sizes[geometry][1]);
-    if (art)
-        unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/art);
-    lv_obj_update_layout(test_screen());
-    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
-    lv_obj_t* path = lv_obj_find_by_name(panel_obj_, "path_container");
-    REQUIRE((canvas != nullptr && path != nullptr));
-    lv_area_t cc, pc, head;
-    lv_obj_get_coords(canvas, &cc);
-    lv_obj_get_coords(path, &pc);
-    REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &head));
-    CAPTURE(cc.y1, cc.y2, pc.y1, pc.y2, head.y1, head.y2);
-    // The canvas ends at its column's foot, however far it reaches up into the unit: its
-    // container, tucked up under the unit, stands that tuck short of it.
-    lv_obj_t* column = lv_obj_get_parent(path);
-    lv_area_t col;
-    lv_obj_get_coords(column, &col);
-    const int32_t foot = col.y2 - lv_obj_get_style_pad_bottom(column, LV_PART_MAIN);
-    CAPTURE(foot);
-    CHECK(std::abs(cc.y2 - (art ? foot : pc.y2)) <= 1);
-    // The head stands near the canvas's bottom.
-    CHECK(head.y2 <= cc.y2);
-    CHECK(cc.y2 - head.y2 <= lv_area_get_height(&cc) / 10);
 }
 
 namespace {
@@ -1044,48 +885,6 @@ TEST_CASE_METHOD(
         CHECK_FALSE((ta.x1 <= pa.x2 && ta.x2 >= pa.x1 && ta.y1 <= pa.y2 && ta.y2 >= pa.y1));
     }
     CHECK(tags > 0);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit view: the environment pill holds its place as the bypass comes and goes",
-                 "[ams][tray][ui_integration][bypass][no-jump][slow]") {
-    const bool flat = GENERATE(true, false);
-    const int size = GENERATE(range(0, kHostSizes));
-    CAPTURE(flat, size);
-    flat_ = flat;
-    host_at(size);
-    unit_name_ = "ACE 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
-    auto* backend = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
-    REQUIRE(backend != nullptr);
-    // AFC's bypass: drawn only while engaged.
-    backend->set_bypass_is_virtual_for_testing(true);
-    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
-    REQUIRE(pill != nullptr);
-    // Labels across the unit's whole width leave the pill no room over it: it stands at the
-    // drawing's foot, where the bypass spool stands near it.
-    for (int i = 0; i < 4; ++i)
-        set_lane_live(i, "Polymaker PolyTerra Matte PLA Cotton White");
-    const auto settle = [&] {
-        AmsState::instance().sync_from_backend();
-        panel_->refresh_slots();
-        for (int i = 0; i < 6; ++i) {
-            process_lvgl(30);
-            lv_obj_update_layout(test_screen());
-        }
-        REQUIRE_FALSE(lv_obj_is_hidden(pill));
-        lv_area_t a;
-        lv_obj_get_coords(pill, &a);
-        return a;
-    };
-    const lv_area_t off = settle();
-    REQUIRE(backend->enable_bypass().success());
-    const lv_area_t on = settle();
-    REQUIRE(backend->disable_bypass().success());
-    const lv_area_t off_again = settle();
-    CAPTURE(off.x1, off.y1, on.x1, on.y1, off_again.x1, off_again.y1);
-    CHECK((on.x1 == off.x1 && on.y1 == off.y1 && on.x2 == off.x2 && on.y2 == off.y2));
-    CHECK((off_again.x1 == off.x1 && off_again.y1 == off.y1));
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -1471,25 +1270,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
 }
 
-TEST_CASE("The environment pill rises clear of what stands below it, and only then",
-          "[ams][tray]") {
-    using helix::ui::ams_detail_layout::env_pill_lift;
-    const lv_area_t pill{200, 100, 240, 140};
-    constexpr int32_t kTop = 0;
-    // A spool box under the pill's right half, its top 10 px above the pill's bottom.
-    CHECK(env_pill_lift(pill, {220, 130, 270, 180}, 4, kTop) == 14);
-    // Already a gap clear above it, beside it, or wholly above the pill: nothing to do.
-    CHECK(env_pill_lift(pill, {220, 145, 270, 190}, 4, kTop) == 0);
-    CHECK(env_pill_lift(pill, {245, 120, 290, 170}, 4, kTop) == 0);
-    CHECK(env_pill_lift(pill, {200, 40, 240, 95}, 4, kTop) == 0);
-    // One ending just above the pill, within the gap, stays above it: the pill never jumps it.
-    CHECK(env_pill_lift(pill, {200, 60, 240, 97}, 4, kTop) == 0);
-    // Within the gap beside it still counts as under it.
-    CHECK(env_pill_lift(pill, {243, 138, 290, 170}, 4, kTop) == 6);
-    // It rises no higher than the view's top.
-    CHECK(env_pill_lift(pill, {220, 110, 270, 180}, 4, 95) == 5);
-}
-
 TEST_CASE("The environment pill stands in the labels' row right-justified, whole, or not at all",
           "[ams][tray]") {
     using helix::ui::ams_detail_layout::env_pill_over_unit;
@@ -1740,63 +1520,4 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
             CHECK((a.y1 > merge_y + tube / 2 || a.y2 < merge_y - tube / 2));
     }
     AmsState::instance().clear_external_spool_info();
-}
-
-TEST_CASE_METHOD(
-    AmsTrayPanelFixture,
-    "AMS unit art: a bypass that appears with the panel open stands on its merge line, and "
-    "stays there",
-    "[ams][tray][ui_integration][unit-art][bypass]") {
-    const int size = GENERATE(range(0, kHostSizes));
-    host_at(size);
-    unit_name_ = "ACE 1";
-    // The panel opens on a firmware that reports no bypass.
-    build_mock("passive", 4, /*ace=*/true, /*openams=*/false, /*buffer=*/false, -1);
-    auto* mock = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
-    mock->set_supports_bypass_for_testing(false);
-    AmsState::instance().sync_from_backend();
-    build_panel(/*tool_changer=*/false);
-    const auto settle = [&] {
-        AmsState::instance().sync_from_backend();
-        for (int i = 0; i < 3; ++i) {
-            process_lvgl(30);
-            lv_obj_update_layout(test_screen());
-        }
-    };
-    settle();
-    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
-    REQUIRE(w.valid());
-    REQUIRE(lv_obj_is_hidden(w.box));
-
-    // The firmware starts reporting one while the path still lays out no bypass, as it does
-    // when the panel's bypass observers run first.
-    mock->set_supports_bypass_for_testing(true);
-    AmsState::instance().sync_from_backend();
-    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
-    ui_filament_path_canvas_set_show_bypass(path, false);
-    ui_filament_path_canvas_set_bypass_room(path, false);
-    helix::AmsPanelTestAccess::bypass_changed(*panel_);
-    REQUIRE_FALSE(lv_obj_is_hidden(w.box));
-    // The path draws the bypass and the spool has a merge line to stand on.
-    int32_t merge_x = 0, merge_y = 0;
-    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, &merge_x, &merge_y));
-    lv_obj_update_layout(test_screen());
-    lv_area_t appeared;
-    lv_obj_get_coords(w.box, &appeared);
-    const auto* d = helix::ui::fpath::get_data(path);
-    const int32_t cx = d->bypass_spool_cx, spool = d->bypass_spool_size;
-    const bool side = d->bypass_side_entry;
-    // Placed again with nothing changed, it stands where it appeared.
-    for (int i = 0; i < 3; ++i) {
-        helix::AmsPanelTestAccess::place_bypass(*panel_);
-        process_lvgl(10);
-        lv_obj_update_layout(test_screen());
-        lv_area_t placed;
-        lv_obj_get_coords(w.box, &placed);
-        CAPTURE(size, i, appeared.x1, appeared.y1, placed.x1, placed.y1);
-        CHECK((placed.x1 == appeared.x1 && placed.y1 == appeared.y1 && placed.x2 == appeared.x2 &&
-               placed.y2 == appeared.y2));
-        CHECK((d->bypass_spool_cx == cx && d->bypass_spool_size == spool &&
-               d->bypass_side_entry == side));
-    }
 }

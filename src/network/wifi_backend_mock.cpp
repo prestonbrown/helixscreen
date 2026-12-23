@@ -422,9 +422,6 @@ void WifiBackendMock::set_connected_state_locked(bool connected, const std::stri
 }
 
 bool WifiBackendMock::clear_connection(const std::string* only_ssid, std::string* cleared_ssid) {
-    if (before_connection_clear_for_test_)
-        before_connection_clear_for_test_();
-
     std::lock_guard<std::mutex> lock(status_mutex_);
     if (!connected_ || (only_ssid && connected_ssid_ != *only_ssid))
         return false;

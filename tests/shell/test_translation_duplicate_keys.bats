@@ -1,17 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Duplicate keys in translations/*.yml.
-#
-# A locale file that defines a key twice is not a style problem. pyyaml.safe_load
-# keeps the LAST value, so an empty placeholder sitting after a translated entry
-# does not error — it DELETES the translation on the next write. That happened:
-# a branch cut before the locales were filled ran translation-sync, which
-# correctly added empty placeholders for keys that did not exist on it yet;
-# merging brought main's translated entries in beside them, and because YAML
-# merges textually both lines survived. "Print cancelled" and "Print did not
-# start" shipped as untranslated English in all eight non-English locales, and
-# the only symptom was a ruamel traceback at the bottom of one bats failure.
 
 load helpers
 
@@ -30,16 +19,6 @@ translations:
   Alpha: あるふぁ
   Print cancelled: 印刷がキャンセルされました
   Print cancelled: ''
-  Zulu: ずーるー
-YAML
-}
-
-write_clean_fixture() {
-    cat > "$FIX/clean.yml" <<'YAML'
-locale: ja
-translations:
-  Alpha: あるふぁ
-  Print cancelled: 印刷がキャンセルされました
   Zulu: ずーるー
 YAML
 }
@@ -78,25 +57,6 @@ print('MISMATCH' if len(set(sizes.values())) != 1 else 'UNIFORM', sizes)
     [[ "$output" == UNIFORM* ]]
 }
 
-# Backend parity
-#
-# There are two readers. load_yaml_file goes through ruamel because the edit
-# paths splice against the `.lc` source line numbers it alone carries;
-# load_yaml_file_readonly goes through libyaml, ~14x faster, for the callers
-# that only want the key set. Underneath, three parsers are reachable — libyaml,
-# ruamel's round-trip loader, and pure-Python PyYAML — and exactly one runs on
-# any given machine, so every test above only ever proves the gate for whichever
-# this box happens to pick.
-#
-# These two force each in turn: the first that all three still REFUSE a
-# duplicate, the second that all three AGREE on the committed catalogs — which
-# is the whole licence for reading through the fast one. `canonical` is the
-# fourth leg: load_yaml_file itself, unforced, so the fast reader is pinned to
-# the loader it is standing in for and not merely to its own three moods.
-
-# Emits the preamble that pins the reader to one backend and binds `load`.
-# 'pure' has to block the import before yaml_manager is first imported, because
-# RUAMEL_AVAILABLE is decided at import time; the rest are attribute overrides.
 backend_preamble() {
     cat <<PRE
 import sys, pathlib
@@ -139,4 +99,3 @@ except ym.DuplicateTranslationKey as e:
         [[ "$output" == *"line 5"* ]]
     done
 }
-

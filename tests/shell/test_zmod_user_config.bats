@@ -1,11 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # On Z-Mod (AD5X, AD5M) the install root /srv/helixscreen is the path Moonraker's
 # type:web entry rmtree()s, and there is no printer_data helixscreen/ directory to
 # link user files into. restore-user-config.sh keeps them in the state root beside
-# the payload instead and links config/<file> to them, the same per-file links
-# the printer_data layouts use, so an update unlinks links and leaves the files.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RESTORE="$WORKTREE_ROOT/config/restore-user-config.sh"
@@ -145,31 +142,21 @@ exit 0'
     grep -q "store .disabled_services merged" "$SYNC_LOG" || fail "synced before the merge"
 }
 
-@test "a newer file already in the state dir is never overwritten" {
-    mkdir -p "$STATE"
-    echo '{"spools":"newer"}' > "$STATE/tool_spools.json"
-    echo '{"spools":"older"}' > "$INSTALL_DIR/config/tool_spools.json"
-    touch -d '2026-01-01 00:00:00' "$INSTALL_DIR/config/tool_spools.json"
-    echo '{}' > "$INSTALL_DIR/release_info.json"
-    touch -d '2026-06-01 00:00:00' "$INSTALL_DIR/release_info.json"
-
-    run restore_config_symlinks
-    [ "$status" -eq 0 ]
-    [ "$(cat "$STATE/tool_spools.json")" = '{"spools":"newer"}' ]
-    [ -L "$INSTALL_DIR/config/tool_spools.json" ]
-}
-
-@test "an install-dir copy written after the release is kept beside the state copy" {
-    mkdir -p "$STATE"
-    echo '{"spools":"state"}' > "$STATE/tool_spools.json"
-    echo '{}' > "$INSTALL_DIR/release_info.json"
-    touch -d '2026-01-01 00:00:00' "$INSTALL_DIR/release_info.json"
-    echo '{"spools":"install"}' > "$INSTALL_DIR/config/tool_spools.json"
-
-    run restore_config_symlinks
-    [ "$status" -eq 0 ]
-    [ "$(cat "$STATE/tool_spools.json")" = '{"spools":"state"}' ]
-    [ "$(cat "$STATE/tool_spools.json.pre-restore")" = '{"spools":"install"}' ]
+@test "the state dir's copy wins; an install copy written after the release is kept beside it" {
+    local age
+    for age in older newer; do
+        rm -rf "$STATE" "$INSTALL_DIR/config"
+        mkdir -p "$STATE" "$INSTALL_DIR/config"
+        echo state > "$STATE/tool_spools.json"
+        echo install > "$INSTALL_DIR/config/tool_spools.json"
+        echo '{}' > "$INSTALL_DIR/release_info.json"
+        touch -d '2026-03-01' "$INSTALL_DIR/release_info.json"
+        [ "$age" = newer ] || touch -d '2026-01-01' "$INSTALL_DIR/config/tool_spools.json"
+        run restore_config_symlinks
+        [ "$status" -eq 0 ] && [ "$(cat "$STATE/tool_spools.json")" = state ] && [ -L "$INSTALL_DIR/config/tool_spools.json" ] ||
+            { echo "row: $age: $output"; return 1; }
+        [ "$age" != newer ] || [ "$(cat "$STATE/tool_spools.json.pre-restore")" = install ] || { echo "row: $age: not kept"; return 1; }
+    done
 }
 
 @test "user files survive a simulated rmtree of the install root" {
@@ -218,8 +205,6 @@ exit 0'
     done
 }
 
-# The telemetry uuid and salt: printer_data is listed by web UIs and pushed by
-# config backups, so the app keeps this file in its state root instead.
 @test "telemetry_device.json never goes to printer_data or the Z-Mod store" {
     PD="$BATS_TEST_TMPDIR/printer_data/config/helixscreen"
     mkdir -p "$PD"

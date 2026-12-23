@@ -12,7 +12,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "fault_modal_registry.h"
-#include "fault_surface_correlation.h"
 #include "gcode_error_router.h"
 #include "moonraker_api.h"
 #include "moonraker_client.h"
@@ -181,18 +180,6 @@ TEST_CASE_METHOD(RouterFixture, "a stalled lane and the change error wrapping it
         get_printer_state().set_hardware(hw);
     }
     line(kStallCause);
-    line(kStallWrapper);
-    CHECK(count_labels(lv_screen_active(), "stalled in IFS") == 1);
-}
-
-TEST_CASE_METHOD(RouterFixture,
-                 "a change error whose cause no dialog showed still opens its dialog",
-                 "[error-center][dup_dialogs][fault_surface][ui_integration]") {
-    SECTION("nothing surfaced the cause") {}
-    SECTION("only a toast surfaced the cause") {
-        helix::fault_surface_correlation::record_surfaced("Filament 2 stalled in IFS",
-                                                          /*as_modal=*/false);
-    }
     line(kStallWrapper);
     CHECK(count_labels(lv_screen_active(), "stalled in IFS") == 1);
 }

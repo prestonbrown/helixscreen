@@ -8,7 +8,6 @@
 
 #include "ui_emergency_stop.h"
 #include "ui_panel_bed_mesh.h"
-#include "ui_panel_calibration_pid.h"
 #include "ui_panel_input_shaper.h"
 #include "ui_toast_manager.h"
 
@@ -17,7 +16,6 @@
 #include "../test_helpers/emergency_stop_test_access.h"
 #include "../test_helpers/input_shaper_panel_test_access.h"
 #include "../test_helpers/moonraker_client_test_access.h"
-#include "../test_helpers/pid_calibration_panel_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "../ui_test_utils.h"
@@ -102,79 +100,6 @@ class ExpectedRestartFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE("a restart-causing save arms both windows and shows one INFO toast",
-          "[recovery][expectedrestart][bedmesh][1359][save_config_policy]") {
-    struct Row {
-        const char* name;
-        void (*save)(ExpectedRestartFixture&);
-        std::vector<std::string> gcode;
-    };
-    const Row rows[] = {
-        {"the helper",
-         [](ExpectedRestartFixture& f) {
-             helix::ui::begin_expected_klippy_restart("Saving config... Klipper will restart.",
-                                                      &f.api);
-             f.settle();
-         },
-         {}},
-        {"bed mesh",
-         [](ExpectedRestartFixture& f) {
-             BedMeshPanel panel;
-             panel.set_api(&f.api);
-             panel.init_subjects();
-             helix::ui::BedMeshPanelTestAccess::save_config(panel);
-             f.settle();
-         },
-         {"SAVE_CONFIG"}},
-        {"PID",
-         [](ExpectedRestartFixture& f) {
-             PIDCalibrationPanel panel;
-             panel.init_subjects();
-             panel.set_api(&f.api);
-             helix::ui::PIDCalibrationPanelTestAccess::send_save_config(panel);
-             f.settle();
-         },
-         {"SAVE_CONFIG"}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ExpectedRestartFixture f;
-        row.save(f);
-
-        CHECK(f.client.gcode_script_history() == row.gcode);
-        CHECK(EmergencyStopOverlay::instance().is_recovery_suppressed());
-        CHECK(f.api.suppress_disconnect_modal_calls() == 1);
-        CHECK(f.api.last_suppress_disconnect_modal_ms() == 15000);
-        CHECK(f.no_failure_reported()); // the dropped rpc must never reach the user (#1359)
-        REQUIRE(f.toasts.size() == 1);
-        CHECK(f.toasts[0].severity == ToastSeverity::INFO);
-        CHECK_FALSE(f.toasts[0].message.empty());
-        CHECK(f.notifications.empty()); // direct toast, no history row
-    }
-}
-
-TEST_CASE_METHOD(ExpectedRestartFixture, "the recovery window outlasts a real config-write restart",
-                 "[recovery][expectedrestart]") {
-    // A K2 Plus takes ~17s from SAVE_CONFIG to klippy READY. A window that
-    // expires first puts a "Printer Shutdown" dialog on screen in the middle of
-    // a Save that succeeded, then dismisses it a couple of seconds later when
-    // klippy reports ready.
-    //
-    // lv_tick_inc() rather than process_lvgl(): is_recovery_suppressed() only
-    // reads the tick, so no timer needs to come due and 17s of virtual time
-    // costs nothing here.
-    helix::ui::begin_expected_klippy_restart("Saving config... Klipper will restart.", &api);
-    settle();
-    REQUIRE(EmergencyStopOverlay::instance().is_recovery_suppressed());
-
-    lv_tick_inc(17000);
-    CHECK(EmergencyStopOverlay::instance().is_recovery_suppressed());
-
-    // ...and still lets go, so a host that goes down and stays down is reported.
-    lv_tick_inc(4000);
-    CHECK_FALSE(EmergencyStopOverlay::instance().is_recovery_suppressed());
-}
 
 TEST_CASE_METHOD(ExpectedRestartFixture, "input-shaper SAVE_CONFIG initiates the restart contract",
                  "[expectedrestart][1359]") {

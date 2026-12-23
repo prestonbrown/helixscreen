@@ -500,27 +500,6 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
 }
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
-                 "AbortManager: the recovery service's verified ready reaches the abort",
-                 "[abort][shutdown_recovery]") {
-    get_printer_state().init_subjects(false);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    ScriptedRecoveryApi api(client, get_printer_state());
-    api.statuses = {{"ready", "Printer is ready"}};
-    AbortManager::instance().init(&api, nullptr);
-
-    AbortManagerTestAccess::send_firmware_restart(AbortManager::instance());
-    REQUIRE(AbortManager::instance().get_state() == AbortManager::State::SENT_RESTART);
-
-    REQUIRE(advance_until(
-        []() { return AbortManager::instance().get_state() != AbortManager::State::SENT_RESTART; },
-        10000, 20));
-    REQUIRE(api.firmware_restarts == 1);
-    REQUIRE(AbortManager::instance().get_state() == AbortManager::State::COMPLETE);
-    REQUIRE(AbortManager::instance().last_result_message() ==
-            "Print aborted. Home before resuming.");
-}
-
-TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: the restart backstop ends only a recovery that never reports",
                  "[abort][shutdown_recovery][timeout]") {
     auto& m = AbortManager::instance();

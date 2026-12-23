@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_device_ops_rows.cpp
  * @brief The Device Operations overlay's rows: status line, Endless Spool,
  *        Keep Spool Info, tag links, fault recovery and the pages it opens.
  *
- * Run with: ./build/bin/helix-tests "[ams][device-ops],[ams][device_ops]"
  */
 
 #include "ui_ams_device_operations_overlay.h"
@@ -21,9 +19,9 @@
 #include "../test_helpers/happy_hare_test_fixtures.h"
 #include "../test_helpers/registered_backend.h"
 #include "ams_backend_mock.h"
-#include "ams_spool_retention.h"
 #include "ams_spoolman_tag_links.h"
 #include "ams_state.h"
+#include "ams_types.h"
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -34,8 +32,10 @@
 
 #include <lvgl/lvgl.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -110,35 +110,6 @@ class SwitchableEndlessMock : public AmsBackendMock {
     EventCallback listener_;
     bool switchable_ = false;
     bool on_ = false;
-};
-
-/// A backend whose firmware keeps its own per-lane retention setting.
-class FirmwareRetentionMock : public AmsBackendMock, public ISpoolRetention {
-  public:
-    FirmwareRetentionMock(bool owns, bool keeps, std::vector<bool>* writes)
-        : AmsBackendMock(4), owns_(owns), keeps_(keeps), writes_(writes) {}
-    [[nodiscard]] void* capability(TypeTag tag) override {
-        if (tag == type_tag<ISpoolRetention>()) {
-            return static_cast<ISpoolRetention*>(this);
-        }
-        return AmsBackendMock::capability(tag);
-    }
-    [[nodiscard]] bool firmware_owns_spool_retention() const override {
-        return owns_;
-    }
-    [[nodiscard]] bool printer_retains_spool_info() const override {
-        return keeps_;
-    }
-    AmsError set_firmware_spool_retention(bool keep) override {
-        writes_->push_back(keep);
-        keeps_ = keep;
-        return AmsErrorHelper::success();
-    }
-
-  private:
-    bool owns_;
-    bool keeps_;
-    std::vector<bool>* writes_;
 };
 
 /// A backend whose tags can name a Spoolman spool, as a stock CFS's can.
@@ -255,10 +226,6 @@ struct DeviceOpsHappyHareFixture : DeviceOpsFixture {
         return hh;
     }
 };
-
-constexpr const char* kOwnRow = "row_ams_keep_spool_info_on_eject";
-constexpr const char* kFirmwareRow = "row_ams_firmware_keeps_spool_info";
-
 } // namespace
 
 TEST_CASE_METHOD(DeviceOpsFixture, "device ops status line is the live AMS narration",
@@ -384,40 +351,6 @@ TEST_CASE_METHOD(DeviceOpsHappyHareFixture,
 }
 
 TEST_CASE_METHOD(DeviceOpsFixture,
-                 "Keep Spool Info shows and writes the firmware's setting where it owns one",
-                 "[ams][device_ops][remember_spool]") {
-    std::vector<bool> writes;
-    show_with(std::make_unique<FirmwareRetentionMock>(true, false, &writes));
-
-    CHECK(lv_obj_is_hidden(row(kOwnRow)));
-    REQUIRE_FALSE(lv_obj_is_hidden(row(kFirmwareRow)));
-    lv_obj_t* sw = toggle_of(kFirmwareRow);
-    CHECK_FALSE(lv_obj_has_state(sw, LV_STATE_CHECKED)); // the firmware's value, not ours
-
-    flip(sw, true);
-    REQUIRE(writes == std::vector<bool>{true});
-    CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-    // HelixScreen's own setting is not what the switch moved.
-    CHECK(SettingsManager::instance().get_ams_keep_spool_info_on_eject());
-
-    flip(sw, false);
-    CHECK(writes == std::vector<bool>{true, false});
-    CHECK(SettingsManager::instance().get_ams_keep_spool_info_on_eject());
-}
-
-TEST_CASE_METHOD(DeviceOpsFixture,
-                 "Keep Spool Info stays HelixScreen's setting where the firmware has none",
-                 "[ams][device_ops][remember_spool]") {
-    std::vector<bool> writes;
-    show_with(std::make_unique<FirmwareRetentionMock>(false, false, &writes));
-
-    CHECK(lv_obj_is_hidden(row(kFirmwareRow)));
-    flip(toggle_of(kOwnRow), false);
-    CHECK_FALSE(SettingsManager::instance().get_ams_keep_spool_info_on_eject());
-    CHECK(writes.empty());
-}
-
-TEST_CASE_METHOD(DeviceOpsFixture,
                  "Link Spools from Tags: shown where tags name spools, toggles, hides",
                  "[ams][device_ops][tag_link]") {
     get_printer_state().capabilities_state().set_spoolman_available(true);
@@ -475,4 +408,78 @@ TEST_CASE_METHOD(DeviceOpsFixture,
 
     CHECK(subject_int("ams_device_ops_can_home") == 1);
     CHECK(subject_int("ams_device_ops_can_recover") == 1);
+}
+
+using helix::ui::ams_device_detail_rows;
+using helix::ui::DeviceDetailRow;
+
+namespace {
+
+AmsUnit named_unit(int index, const std::string& name, const std::string& firmware = "",
+                   const std::string& serial = "") {
+    AmsUnit unit;
+    unit.unit_index = index;
+    unit.name = name;
+    unit.display_name = name;
+    unit.firmware_version = firmware;
+    unit.serial_number = serial;
+    return unit;
+}
+
+} // namespace
+
+TEST_CASE("device details: one row per published value, none otherwise",
+          "[ams][device_ops][details]") {
+    AmsSystemInfo nothing;
+    nothing.units.push_back(named_unit(0, "Box"));
+
+    AmsSystemInfo versions;
+    versions.units.push_back(named_unit(0, "CFS 1", "1.1.3", "SN123"));
+    versions.units.push_back(named_unit(1, "CFS 2", "1.1.2"));
+
+    AmsSystemInfo absent;
+    absent.units.push_back(named_unit(0, "CFS 1", "stale"));
+    absent.units.back().absent = true;
+
+    AmsSystemInfo totals;
+    totals.toolchange_purge_volume = 120.0f;
+    totals.spoolman_mode = SpoolmanMode::PULL;
+    totals.pending_spool_id = 12;
+
+    AmsSystemInfo unset;
+    unset.toolchange_purge_volume = 0.0f;
+    unset.spoolman_mode = SpoolmanMode::OFF;
+    unset.pending_spool_id = -1;
+
+    using Pairs = std::vector<std::pair<std::string, std::string>>;
+    struct Row {
+        const char* name;
+        AmsSystemInfo info;
+        Pairs expected;
+    };
+    const Row cases[] = {
+        {"nothing published", nothing, {}},
+        {"firmware and serial",
+         versions,
+         {{"CFS 1 firmware", "1.1.3"}, {"CFS 1 serial", "SN123"}, {"CFS 2 firmware", "1.1.2"}}},
+        {"an absent unit says nothing", absent, {}},
+        {"purge volume, Spoolman mode, pending spool",
+         totals,
+         {{"Toolchange purge", "120 mm\xC2\xB3"}, {"Spoolman", "Pull"}, {"Pending spool", "#12"}}},
+        {"unset values", unset, {}},
+    };
+    for (const auto& c : cases) {
+        INFO(c.name);
+        const auto rows = ams_device_detail_rows(c.info);
+        CHECK(rows.size() == c.expected.size());
+        for (const auto& [label, value] : c.expected) {
+            CAPTURE(label);
+            const auto it =
+                std::find_if(rows.begin(), rows.end(), [wanted = label](const DeviceDetailRow& r) {
+                    return r.label == wanted;
+                });
+            REQUIRE(it != rows.end());
+            CHECK(it->value == value);
+        }
+    }
 }

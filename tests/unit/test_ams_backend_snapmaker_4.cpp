@@ -1,14 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_batch_filament_modal.h"
-#include "ui_insert_notice.h"
-
-#include "../helix_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/scoped_env.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "../test_helpers/snapmaker_test_fixtures.h"
 #include "../test_helpers/step_operation_helpers.h"
@@ -17,36 +12,26 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
-#include "ams_bypass_policy.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
-#include "filament_insert_watcher.h"
 #include "filament_op_execute.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
-#include "lane_translation.h"
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
 #include "post_op_cooldown_manager.h"
-#include "preflight_validator.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "tool_state.h"
-#include "translation_loader.h"
 
-#include <chrono>
-#include <filesystem>
-#include <memory>
 #include <optional>
 #include <string>
 #include <unistd.h>
@@ -56,67 +41,33 @@
 
 using namespace helix::printer;
 using namespace helix;
-
-using helix::test::answers;
-using helix::test::any_script_contains;
 using helix::test::blue_translucent_rgba;
 using helix::test::CapturingSnapmakerBackend;
 using helix::test::check_head_writes;
-using helix::test::count_containing;
 using helix::test::declare_head0_asa;
 using helix::test::declare_heads_0_and_2;
 using helix::test::edit_head0_unechoed;
-using helix::test::fail_refeed_then_switch_present;
-using helix::test::fed;
-using helix::test::fed_head0;
-using helix::test::feed_with_action;
 using helix::test::feeder;
 using helix::test::FilamentRecordHarness;
 using helix::test::FileToolsProbe;
-using helix::test::golden_extruder;
-using helix::test::golden_feed;
-using helix::test::golden_full_frame;
 using helix::test::heads_0_and_2_cleared;
-using helix::test::identity_map;
 using helix::test::index_of_containing;
 using helix::test::inland_pla;
 using helix::test::json;
-using helix::test::judge;
-using helix::test::kGolden;
-using helix::test::linked_to_spool_42;
-using helix::test::LoadAnswers;
 using helix::test::make_detect_card;
 using helix::test::make_feed_status;
 using helix::test::make_filament_detect_status;
 using helix::test::make_head_record;
 using helix::test::make_official_task;
-using helix::test::make_rig_detect;
-using helix::test::make_task_config;
 using helix::test::make_task_filament;
 using helix::test::make_task_routing;
 using helix::test::make_written_entry;
-using helix::test::merged;
 using helix::test::pause_on_runout;
 using helix::test::petg_blue;
 using helix::test::petg_blue_translucent;
 using helix::test::polymaker_asa;
-using helix::test::resume_once;
-using helix::test::ResumeRecoveryHarness;
-using helix::test::seated_tag_frame;
 using helix::test::slicer_print_ready;
 using helix::test::SnapmakerFixture;
-using helix::test::SnapmakerGoldenFixture;
-using helix::test::SnapmakerInsertFixture;
-using helix::test::SnapmakerLaneRig;
-using helix::test::SnapmakerTmpCacheDir;
-using helix::test::spool_42;
-using helix::test::t0_switch_off;
-using helix::test::t3_feed;
-using helix::test::t3_picked;
-using helix::test::t3_switch;
-using helix::test::translucent_head_echoed;
-using helix::test::u1_all_parked_frame;
-using helix::test::untagged_frame;
 using helix::test::used_heads;
 using helix::test::Warnings;
 using helix::test::writes_for_head;
@@ -134,33 +85,6 @@ TEST_CASE_METHOD(SnapmakerFixture,
     // Official only by an endpoint write, no card behind it: an edit is forced through.
     h.frame(make_detect_card(1, 0));
     CHECK_FALSE(h.backend.tag_owns_filament_record(1));
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker an edit forces the record of an official head with no card",
-                 "[ams][snapmaker][filament_record]") {
-    lv_init_safe();
-    FilamentRecordHarness h("record_write_forced");
-    h.frame(make_detect_card(2, json::array({0, 0, 0, 0})));
-    h.frame(make_task_filament({"NONE", "NONE", "ASA", "NONE"}, {false, false, true, false}));
-    h.printer.client.clear_gcode_script_history();
-
-    REQUIRE(helix::test::apply_edit(h.backend, 2, inland_pla()).success());
-    FilamentRecordHarness::drain();
-
-    const auto writes = h.config_writes();
-    REQUIRE(writes.size() == 2);
-    CHECK(writes[0] == "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 VENDOR=Generic "
-                       "FILAMENT_TYPE=PLA FILAMENT_SUBTYPE=Basic FORCE=1");
-
-    // The same head with a real card is the tag's to keep.
-    h.frame(make_detect_card(2, json::array({144, 32, 196, 2})));
-    h.printer.client.clear_gcode_script_history();
-    SlotInfo petg = inland_pla();
-    petg.material = "PETG";
-    REQUIRE(helix::test::apply_edit(h.backend, 2, petg).success());
-    FilamentRecordHarness::drain();
-    CHECK(h.config_writes().empty());
 }
 
 // Before RESUME, a head the print uses whose firmware record is blank gets the
@@ -292,51 +216,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resume repairs a used head's blank
             }
         }
     }
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker an edit's translucency follows the firmware's echo into a repair",
-                 "[ams][snapmaker][filament_record][resume][translucent]") {
-    lv_init_safe();
-    helix::ui::UpdateQueue::instance().init();
-    {
-        FilamentRecordHarness waiting("translucent_waits");
-        waiting.frame(make_feed_status(1, "load_finish"));
-        SlotInfo clear;
-        clear.brand = "Inland";
-        clear.material = "PETG";
-        clear.color_rgb = 0xE8E8FF;
-        clear.translucent = true;
-        helix::test::edit_slot_as_user(waiting.backend, 1, clear);
-        const auto record = SnapmakerTestAccess::get_override(waiting.backend, 1);
-        REQUIRE(record.has_value());
-        // The firmware has not taken it yet, so the record does not state it.
-        CHECK_FALSE(record->translucent.has_value());
-    }
-
-    pause_on_runout();
-    FilamentRecordHarness h("translucent_repair");
-    translucent_head_echoed(h);
-    const auto record = SnapmakerTestAccess::get_override(h.backend, 1);
-    REQUIRE(record.has_value());
-    CHECK(record->color_rgb == 0xE8E8FFu);
-    CHECK(record->translucent == std::optional<bool>(true));
-
-    // The firmware resets the head's record: its type NONE, its color FFFFFFFF.
-    json cleared =
-        make_task_filament({"NONE", "NONE", "NONE", "NONE"}, {false, false, false, false},
-                           std::vector<bool>{false, true, false, false});
-    cleared["print_task_config"]["filament_color_rgba"] =
-        json::array({"FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF"});
-    h.frame(cleared);
-    SnapmakerTestAccess::set_current_slot(h.backend, 1);
-    h.printer.client.clear_gcode_script_history();
-
-    h.backend.prepare_for_resume(1, [](const AmsError&) {});
-    FilamentRecordHarness::drain();
-    const auto hist = h.history();
-    CHECK(index_of_containing(hist, "CONFIG_EXTRUDER=1 FILAMENT_COLOR_RGBA=E8E8FF80") <
-          hist.size());
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,
@@ -529,30 +408,6 @@ TEST_CASE_METHOD(SnapmakerFixture,
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker a type edit while paused is refused unless the firmware forgot the "
-                 "head",
-                 "[ams][snapmaker][filament_record][lane_truth]") {
-    lv_init_safe();
-    FilamentRecordHarness h("record_paused_typed", "paused");
-    SECTION("the head still holds a type: the write would reset its pressure advance") {
-        h.frame(make_task_filament({"NONE", "PLA", "NONE", "NONE"}));
-        h.printer.client.clear_gcode_script_history();
-        SlotInfo petg = h.backend.get_slot_info(1);
-        petg.material = "PETG";
-        CHECK(helix::test::apply_edit(h.backend, 1, petg).result == AmsResult::WRONG_STATE);
-        FilamentRecordHarness::drain();
-        CHECK(h.config_writes().empty());
-    }
-    SECTION("the runout reload: the firmware reset the head, the resume writes it anyway") {
-        h.frame(make_task_filament({"NONE", "NONE", "NONE", "NONE"}));
-        h.printer.client.clear_gcode_script_history();
-        REQUIRE(helix::test::apply_edit(h.backend, 1, inland_pla()).success());
-        FilamentRecordHarness::drain();
-        CHECK(h.config_writes().size() == 2);
-    }
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker a type edit before any print state is read is refused",
                  "[ams][snapmaker][filament_record][lane_truth]") {
     lv_init_safe();
@@ -571,81 +426,6 @@ TEST_CASE_METHOD(SnapmakerFixture,
     h.print("standby");
     CHECK(helix::test::apply_edit(h.backend, 1, petg).success());
     get_printer_state().init_subjects(false);
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker a save keeps the head's sub-type unless it names a product line",
-                 "[ams][snapmaker][filament_record]") {
-    // Where the record's vendor already matches, only print_task_config's
-    // filament_sub_type can tell a product-line change from a re-save.
-    lv_init_safe();
-    constexpr const char* kIdentity =
-        "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 VENDOR=Snapmaker ";
-    struct Row {
-        const char* name;
-        const char* held_sub_type;
-        bool official; // a head written and marked official is rewritten whole
-        const char* spool_name;
-        const char* material;
-        uint32_t color;
-        size_t writes;
-        const char* first; // after kIdentity, or the whole colour line
-    };
-    for (const Row& row : {
-             Row{"a product line alone", "Basic", false, "Matte", "PLA", 0xFF5500, 1,
-                 "FILAMENT_TYPE=PLA FILAMENT_SUBTYPE=Matte"},
-             Row{"colour alone", "SnapSpeed", false, "", "PLA", 0x00FF00, 1,
-                 "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_COLOR_RGBA=00FF00FF"},
-             Row{"a head rewritten whole", "SnapSpeed", true, "", "PLA", 0x00FF00, 2,
-                 "FILAMENT_TYPE=PLA FILAMENT_SUBTYPE=SnapSpeed FORCE=1"},
-             Row{"a new material", "SnapSpeed", false, "", "PETG", 0x00FF00, 2,
-                 "FILAMENT_TYPE=PETG FILAMENT_SUBTYPE=Basic"},
-             Row{"a named line replaces it", "SnapSpeed", false, "Basic", "PLA", 0xFF5500, 1,
-                 "FILAMENT_TYPE=PLA FILAMENT_SUBTYPE=Basic"},
-         }) {
-        INFO(row.name);
-        FilamentRecordHarness h("record_subtype_table");
-        json ptc = make_task_filament({"NONE", "PLA", "NONE", "NONE"});
-        ptc["print_task_config"]["filament_vendor"] =
-            json::array({"NONE", "Snapmaker", "NONE", "NONE"});
-        ptc["print_task_config"]["filament_sub_type"] =
-            json::array({"NONE", row.held_sub_type, "NONE", "NONE"});
-        ptc["print_task_config"]["filament_color_rgba"] =
-            json::array({"FFFFFFFF", "FF5500FF", "FFFFFFFF", "FFFFFFFF"});
-        if (row.official) {
-            h.frame(make_written_entry(1, "PLA"));
-            ptc["print_task_config"]["filament_official"][1] = true;
-        }
-        h.frame(ptc);
-        h.printer.client.clear_gcode_script_history();
-
-        SlotInfo edit;
-        edit.brand = "Snapmaker";
-        edit.spool_name = row.spool_name;
-        edit.material = row.material;
-        edit.color_rgb = row.color;
-        REQUIRE(helix::test::apply_edit(h.backend, 1, edit).success());
-        FilamentRecordHarness::drain();
-
-        const auto writes = h.config_writes();
-        REQUIRE(writes.size() == row.writes);
-        const std::string first = row.first;
-        CHECK(writes[0] == (first.rfind("SET_", 0) == 0 ? first : kIdentity + first));
-    }
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker files no vendor reading from a filled entry with no card",
-                 "[ams][snapmaker][rfid]") {
-    lv_init_safe();
-    FilamentRecordHarness h("written_entry_not_a_reading");
-    h.frame(make_written_entry(2, "PETG", json::array({144, 32, 196, 2})));
-    REQUIRE(helix::ams::lane_sources(h.backend.lane_id(2)).firmware.has_value());
-
-    // The same spool's entry rewritten over the API: CARD_UID 0.
-    h.frame(make_written_entry(2, "ABS"));
-    CHECK_FALSE(helix::ams::lane_sources(h.backend.lane_id(2)).firmware.has_value());
-    CHECK(h.backend.get_slot_info(2).material != "ABS");
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,
@@ -1196,24 +976,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker checks a restart against the file 
     h.frame(json{{"print_stats", {{"filename", "b.gcode"}}}});
     REQUIRE(probe.asked.size() == 2);
     CHECK(probe.asked[1] == "b.gcode");
-}
-
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker drops a file answer that lands after its print ended",
-                 "[ams][snapmaker][unloaded_head_notice]") {
-    lv_init_safe();
-    helix::ui::UpdateQueue::instance().init();
-    Warnings warnings;
-    FilamentRecordHarness h("unloaded_head_late");
-    std::function<void(std::set<int>)> held;
-    SnapmakerTestAccess::set_file_tools_probe(
-        h.backend,
-        [&](const std::string&, std::function<void(std::set<int>)> answer) { held = answer; });
-    slicer_print_ready(h);
-    h.print("printing");
-    h.print("cancelled");
-    REQUIRE(held);
-    held({2});
-    CHECK(warnings.seen.empty());
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,

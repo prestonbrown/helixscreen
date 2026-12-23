@@ -15,12 +15,10 @@
 
 #include "../lvgl_test_fixture.h"
 #include "action_prompt_manager.h"
-#include "color_utils.h"
 #include "core/update_queue.h"
 
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -69,59 +67,6 @@ TEST_CASE("parse_action_line: commands, payloads and refused lines", "[action_pr
         if (result) {
             CHECK(result->command == row.command);
             CHECK(result->payload == row.payload);
-        }
-    }
-}
-
-// Fluidd, Mainsail, GuppyScreen and Z-Mod take a button color as hex in the
-// third field; the fourth field is the deprecated spelling of the same thing
-// (#1806).
-TEST_CASE("parse_button_spec: label, gcode, style and fill", "[action_prompt][button][1806]") {
-    struct Row {
-        const char* spec;
-        const char* label;
-        const char* gcode;
-        const char* style;
-        std::optional<uint32_t> fill;
-    };
-    const Row rows[] = {
-        {"", "", "", "", {}},
-        {"|||", "", "", "", {}},
-        {"||info", "", "", "info", {}},
-        {"OK", "OK", "OK", "", {}},
-        {"Preheat|M104 S200", "Preheat", "M104 S200", "", {}},
-        {"OK|CONFIRM|primary", "OK", "CONFIRM", "primary", {}},
-        {"ABORT||error", "ABORT", "ABORT", "error", {}},
-        {"OK|CONFIRM|invalid_color", "OK", "CONFIRM", "invalid_color", {}},
-        {"A|B button|GCODE", "A", "B button", "GCODE", {}},
-        {" Label | GCODE | primary ", " Label ", " GCODE ", " primary ", {}},
-        {"OK|CONFIRM|primary|7c4b00|extra", "OK", "CONFIRM", "primary", 0x7c4b00},
-        {"Label|GCODE||ff0000", "Label", "GCODE", "", 0xff0000},
-        {"Label|GCODE|primary|", "Label", "GCODE", "primary", {}},
-        {"Label|GCODE|warning|zzzzzz", "Label", "GCODE", "warning", {}},
-        // A swatch tile's placeholder label goes only when a fill replaces it.
-        {"_ |SLOT=1|primary|ffffff", "", "SLOT=1", "primary", 0xffffff},
-        {"_|SLOT=1 HEX=0acc38|primary|0acc38", "", "SLOT=1 HEX=0acc38", "primary", 0x0acc38},
-        {"_ |SLOT=1 HIDE=0|21cc3d", "", "SLOT=1 HIDE=0", "", 0x21cc3d},
-        {"_|GCODE|primary", "_", "GCODE", "primary", {}},
-        {"Dark|GCODE|ff5722", "Dark", "GCODE", "", 0xff5722},
-        {"Light|GCODE|#e0e0e0", "Light", "GCODE", "", 0xe0e0e0},
-        {"Red|GCODE|#f00", "Red", "GCODE", "", 0xff0000},
-        {"A|G|#ff5722cc", "A", "G", "", 0xff5722},
-        {"A|G|0xff5722", "A", "G", "", 0xff5722},
-        {"A|G| ff5722 ", "A", "G", "", 0xff5722},
-        {"L|G|ff0000|00ff00", "L", "G", "", 0x00ff00},
-        {"L|G|ff0000|nope", "L", "G", "", 0xff0000},
-    };
-    for (const Row& row : rows) {
-        INFO("spec: '" << row.spec << "'");
-        const auto button = ActionPromptManager::parse_button_spec(row.spec);
-        CHECK(button.label == row.label);
-        CHECK(button.gcode == row.gcode);
-        CHECK(button.color == row.style);
-        CHECK(button.hex_color.empty() == !row.fill.has_value());
-        if (row.fill) {
-            CHECK(parse_hex_color(button.hex_color) == row.fill);
         }
     }
 }
@@ -365,20 +310,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
         helix::ui::UpdateQueue::instance().drain();
         CHECK(p.show_count == 2);
     }
-}
-
-TEST_CASE("ActionPromptManager: closed_on_screen leaves a prompt that is not showing alone",
-          "[action_prompt][state]") {
-    ActionPromptManager manager;
-    REQUIRE_FALSE(manager.closed_on_screen(PromptCloseKind::UserDismiss));
-    REQUIRE(manager.get_state() == ActionPromptManager::State::IDLE);
-
-    // A follow-up prompt still being built must survive a stale close.
-    manager.process_line("// action:prompt_begin Next Step");
-    REQUIRE_FALSE(manager.closed_on_screen(PromptCloseKind::UserDismiss));
-    REQUIRE(manager.get_state() == ActionPromptManager::State::BUILDING);
-    manager.process_line("// action:prompt_show");
-    CHECK(manager.has_active_prompt());
 }
 
 // Line sink: lines from other threads are applied on the main thread

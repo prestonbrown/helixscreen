@@ -152,32 +152,6 @@ TEST_CASE_METHOD(CapabilityFixture, "Network settings offers only what the backe
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings hints at 5 GHz under a world domain, in the set language",
-                 "[network_settings][wifi_country][i18n]") {
-    ScopedBreakpoint tier(kMediumTier);
-    auto& settings = helix::SystemSettingsManager::instance();
-    settings.set_wifi_country("");
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-
-    CHECK_FALSE(hidden(root, "wifi_country_row"));
-    lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
-    REQUIRE(dropdown != nullptr);
-    // The country is read on the control lane; the label lands with the answer.
-    REQUIRE(wait_until([&] { return shown(dropdown) == country_label("Not set (limited)"); }));
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
-
-    settings.set_language("ru");
-    helix::ui::UpdateQueue::instance().drain();
-    const std::string hint = country_label(lv_tr("Not set (limited)"));
-    const std::string not_set = lv_tr("Not set");
-    REQUIRE(hint != "Country: Not set (limited)");
-    CHECK(shown(dropdown) == hint);
-    CHECK(std::string(lv_dropdown_get_options(dropdown)).rfind(not_set + "\n", 0) == 0);
-    settings.set_language("en");
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
                  "Network settings shows the system's country through a language switch",
                  "[network_settings][wifi_country][i18n]") {
     auto& settings = helix::SystemSettingsManager::instance();

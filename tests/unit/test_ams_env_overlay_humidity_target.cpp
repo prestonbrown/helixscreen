@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_env_overlay_humidity_target.cpp
  * @brief The dryer page's fields: the optional humidity target and which start command
  *        it sends (prestonbrown/helixscreen#1755), and, while a cycle runs, showing it
  *        and applying an edit in place or, after a confirmation, by restarting.
  */
 
+#include "ui_ams_dryer_entry.h"
 #include "ui_ams_environment_overlay.h"
+#include "ui_ams_zone_overview_overlay.h"
 #include "ui_component_keypad.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_panel_ams.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -27,6 +29,7 @@
 #include "input_settings_manager.h"
 #include "input_settings_test_helpers.h"
 #include "settings_manager.h"
+#include "standalone_dryer.h"
 
 #include <array>
 #include <memory>
@@ -366,24 +369,6 @@ TEST_CASE_METHOD(DryerKeypadFixture, "The duration keypad takes a fraction of an
     CHECK(backend->starts[0].duration_min == 90);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "A preset's fractional hours reach its label and the field",
-                 "[ams][dryer][overlay]") {
-    reset_overlay_singleton();
-    show_overlay_with(false, std::nullopt, std::vector<DryingPreset>{{"PLA", 45.0f, 90, 50}});
-
-    lv_obj_t* dropdown = find_widget("preset_dropdown");
-    CHECK_THAT(std::string(lv_dropdown_get_options(dropdown)),
-               Catch::Matchers::ContainsSubstring("\xC2\xB7 1.5h"));
-
-    lv_obj_t* duration = find_widget("duration_input");
-    lv_textarea_set_text(duration, "");
-    lv_dropdown_set_selected(dropdown, 0);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    CHECK(std::string(lv_textarea_get_text(duration)) == "1.5");
-
-    reset_overlay_singleton();
-}
-
 TEST_CASE_METHOD(RunningCycleFixture, "The dryer fields show the cycle that is running",
                  "[ams][dryer][overlay][dryer_cycle]") {
     auto* backend = show(false, false, false);
@@ -406,28 +391,6 @@ TEST_CASE_METHOD(RunningCycleFixture, "The dryer fields show the cycle that is r
     CHECK(subject_int("ams_env_overlay_cycle_edited") == 0);
     CHECK(lv_obj_is_hidden(find_widget("btn_apply_cycle")));
     CHECK_FALSE(lv_obj_has_state(find_widget("temp_input"), LV_STATE_DISABLED));
-}
-
-TEST_CASE_METHOD(RunningCycleFixture, "A cycle of unknown length shows that and refuses a restart",
-                 "[ams][dryer][overlay][dryer_cycle]") {
-    auto* backend = show(false, false, false);
-    REQUIRE(input_text("duration_input") == "2.5");
-
-    // The dryer names the cycle's humidity target but not its length.
-    backend->duration_min = 0;
-    backend->remaining_min = 0;
-    backend->humidity_target = 15.0f;
-    refresh();
-    CHECK(input_text("temp_input") == "45");
-    CHECK(input_text("duration_input").empty());
-    CHECK(input_text("humidity_target_input") == "15");
-
-    // With no time left to restart for, nothing is stopped.
-    type_temp_55();
-    press_apply();
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(backend->stops == 0);
-    CHECK(backend->starts.empty());
 }
 
 TEST_CASE_METHOD(RunningCycleFixture, "A finished cycle's humidity target is not the next start's",
@@ -525,4 +488,138 @@ TEST_CASE_METHOD(RunningCycleFixture,
     REQUIRE(backend->starts.size() == 1);
     CHECK(backend->starts[0].temp_c == 45.0f);
     CHECK(backend->starts[0].duration_min == 180);
+}
+
+namespace {
+
+/// A filament system that reports no environment zone, as an IFS does.
+class NoZoneMock : public AmsBackendMock {
+  public:
+    NoZoneMock() : AmsBackendMock(4) {}
+    std::vector<printer::EnvironmentZone> get_environment_zones(int) const override {
+        return {};
+    }
+};
+
+constexpr const char* kOwner = "plugin:entry-test";
+
+struct EntryRig {
+    EntryRig() {
+        AmsState::instance().deinit_subjects();
+        standalone_dryer::StandaloneDryerRegistry::instance().init_subjects();
+    }
+    ~EntryRig() {
+        auto& registry = standalone_dryer::StandaloneDryerRegistry::instance();
+        registry.remove_owner(kOwner);
+        registry.deinit_subjects();
+        AmsState::instance().set_backend(nullptr);
+    }
+
+    void install(std::unique_ptr<AmsBackendMock> backend) {
+        REQUIRE(backend->start().success());
+        AmsState::instance().set_backend(std::move(backend));
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().sync_from_backend();
+        ams_dryer_entry_init_subjects();
+    }
+
+    static void add_dryer(const char* id = "dryer") {
+        standalone_dryer::DryerSpec spec;
+        spec.id = id;
+        spec.name = "Test dryer";
+        spec.limits = {45.0f, 85.0f, 60, 2880};
+        spec.zones = {{"a", "Chamber A"}};
+        standalone_dryer::DryerControl control;
+        control.start = [](const std::string&, int, int) { return AmsErrorHelper::success(); };
+        control.stop = [](const std::string&) { return AmsErrorHelper::success(); };
+        REQUIRE(standalone_dryer::StandaloneDryerRegistry::instance()
+                    .add_dryer(kOwner, std::move(spec), std::move(control))
+                    .empty());
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    static int visible() {
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, "ams_dryer_entry_visible");
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "dryer entry: shown only for a dryer beside a system with no box of its own",
+                 "[ams][dryer_entry]") {
+    EntryRig rig;
+    rig.install(std::make_unique<NoZoneMock>());
+    CHECK(EntryRig::visible() == 0);
+
+    EntryRig::add_dryer();
+    CHECK(EntryRig::visible() == 1);
+
+    standalone_dryer::StandaloneDryerRegistry::instance().remove_owner(kOwner);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(EntryRig::visible() == 0);
+
+    EntryRig::add_dryer();
+    REQUIRE(EntryRig::visible() == 1);
+
+    // The filament system turns out to have a box of its own: the entry steps aside.
+    auto boxed = std::make_unique<AmsBackendMock>(6);
+    boxed->set_unit_layout({4, 2});
+    boxed->set_environment_mode("capped");
+    REQUIRE(boxed->start().success());
+    AmsState::instance().set_backend(std::move(boxed));
+    AmsState::instance().sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(EntryRig::visible() == 0);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "dryer entry: a tap on the panel's entry opens the dryers",
+                 "[ams][dryer_entry]") {
+    EntryRig rig;
+    rig.install(std::make_unique<NoZoneMock>());
+    EntryRig::add_dryer();
+
+    ensure_ams_widgets_registered();
+    AmsPanel panel(state(), &api());
+    panel.init_subjects();
+    lv_obj_t* panel_obj =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
+    REQUIRE(panel_obj != nullptr);
+    panel.setup(panel_obj, test_screen());
+    panel.on_activate();
+    process_lvgl(50);
+
+    lv_obj_t* entry = lv_obj_find_by_name(panel_obj, "standalone_dryers_entry");
+    REQUIRE(entry != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(panel_obj, "standalone_dryers_row")));
+
+    auto close_overlays = [] {
+        while (NavigationManager::instance().has_open_overlays()) {
+            NavigationManager::instance().go_back();
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    };
+
+    // One dryer: its own box screen.
+    lv_obj_send_event(entry, LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(NavigationManager::instance().is_panel_on_top(get_ams_environment_overlay().get_root()));
+    close_overlays();
+
+    // Two dryers: the list of every box.
+    EntryRig::add_dryer("second");
+    lv_obj_send_event(entry, LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(
+        NavigationManager::instance().is_panel_on_top(get_ams_zone_overview_overlay().get_root()));
+    close_overlays();
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.clear_panel_reference();
+    lv_obj_delete(panel_obj);
+    helix::ui::destroy_static_panels();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(10);
 }

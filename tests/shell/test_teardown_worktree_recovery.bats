@@ -1,21 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/teardown-worktree.sh resolves its target by combining a filesystem
 # path guess with a check against `git worktree list --porcelain`. When a
-# worktree's OWN .git pointer is already gone - a previous teardown that got
-# partway through rm -rf before root-owned leftovers (a docker build, say)
-# stopped it - every `git -C "$WT_ABS"` call in the script discovers upward
-# past that missing pointer and silently answers for whatever repository it
-# finds next, which for a worktree living under the main tree is the main
-# tree itself. The script then reports the main tree's branch and uncommitted
-# files as the worktree's own, and --force on it attempts to delete the main
-# tree's own checked-out branch - saved only by git's own refusal to delete
-# a branch checked out somewhere.
-#
-# These tests pin that a worktree missing its .git pointer is refused with a
-# clear message naming only its own leftover files, never the main repo's,
-# and that a normal teardown (no corruption) still completes.
 
 SCRIPT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)/scripts/teardown-worktree.sh"
 
@@ -39,33 +25,11 @@ make_worktree() {
     git worktree add -q -b "feature/$name" "$MAIN/.worktrees/$name"
 }
 
-# A branch made by setup-worktree.sh tracks origin/<default>, and `git branch -d`
-# checks containment in that ref. It moves only on a fetch or on a push made by
-# remote NAME, so these two cases pin the difference between a ref that is merely
-# stale and work that is genuinely not on the remote.
-make_remote_worktree() {
-    local name="$1"
-    REMOTE_PATH="$BATS_TEST_TMPDIR/remote.git"
-    git init -q --bare -b master "$REMOTE_PATH"
-    git -C "$MAIN" remote add origin "$REMOTE_PATH"
-    git -C "$MAIN" push -q origin master
-    mkdir -p "$MAIN/.worktrees"
-    git -C "$MAIN" worktree add -q -b "feature/$name" "$MAIN/.worktrees/$name" origin/master
-    echo work > "$MAIN/.worktrees/$name/work.txt"
-    git -C "$MAIN/.worktrees/$name" add work.txt
-    git -C "$MAIN/.worktrees/$name" commit -qm work --no-verify
-    git -C "$MAIN" merge -q --no-ff -m merge "feature/$name"
-}
-
 @test "a worktree missing its .git pointer is refused, not misattributed to the main tree" {
     make_worktree broken
     echo leftover > "$MAIN/.worktrees/broken/leftover.txt"
     rm -f "$MAIN/.worktrees/broken/.git"
 
-    # Untracked and never committed, so it exists ONLY in the main tree's own
-    # working directory - never checked out into any worktree. A script that
-    # escapes to the main tree via `git -C <worktree> status` would report it;
-    # one that does not can never mention it.
     echo only-in-main-tree > "$MAIN/main-tree-uncommitted.txt"
 
     run "$SCRIPT" broken --into master
@@ -98,9 +62,6 @@ make_remote_worktree() {
     run "$SCRIPT" broken2 --into master --force
     [ "$status" -eq 0 ]
 
-    # Recovery mode skips branch cleanup outright rather than guess at
-    # containment from a repo it can no longer safely query - it must never
-    # even ATTEMPT a branch deletion.
     lacks "Deleting branch" "$output"
 
     [ ! -d "$MAIN/.worktrees/broken2" ]
@@ -129,15 +90,6 @@ make_remote_worktree() {
     contains "that is the main tree" "$output"
 }
 
-# submodule pointers
-#
-# .git/modules/<name> is common to every worktree, so initializing a submodule
-# inside one aims that shared core.worktree at it. Teardown has to aim it back
-# at the main checkout before deleting the directory, or every other worktree
-# symlinking that submodule fails `git status` with "cannot chdir". The two
-# module depths carry different ../ runs and are restored independently, and a
-# pointer aimed anywhere else is not the script's to touch.
-
 fake_module_pointer() {
     mkdir -p "$MAIN/.git/modules/$1"
     printf '[core]\n\tworktree = %s\n' "$2" > "$MAIN/.git/modules/$1/config"
@@ -156,9 +108,6 @@ module_pointer() {
     [ "$(module_pointer glm)" = "../../../lib/glm" ]
 }
 
-# A tree whose owner is reading code rather than building runs no compiler, holds
-# no commits and reports a clean status, so every other guard passes it. The
-# advisory claim is the only signal that phase leaves behind.
 make_claimed_worktree() {
     local name="$1"
     mkdir -p "$MAIN/scripts"
@@ -177,9 +126,6 @@ make_claimed_worktree() {
     [ -d "$MAIN/.worktrees/claimed" ]
 }
 
-# A branch carrying commits of its own is what --force-branch exists for: git
-# refuses -d on it, so the script must either keep it or discard it on request,
-# and must never describe the discarding case as lossless.
 make_diverged_worktree() {
     local name="$1"
     make_worktree "$name"
@@ -198,9 +144,6 @@ make_diverged_worktree() {
     contains "feature/diverged" "$output"
 }
 
-# The busy guard finds processes by command name (make among them) and by cwd. A
-# copy of sleep named make stands in for a build parked in a given directory. uutils is one binary that picks its tool
-# from its own name, so a renamed copy of its sleep is no sleep: GNU's is gnusleep there.
 park_fake_build() {
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     cp "$(command -v gnusleep || command -v sleep)" "$BATS_TEST_TMPDIR/bin/make"
@@ -221,14 +164,6 @@ teardown() {
     contains "processes are running inside that worktree" "$output"
     contains " $PARKED_PID" "$output"
     [ -d "$MAIN/.worktrees/doomed" ]
-}
-
-# The tree's mirror on the test host goes with it, best effort: a host that is
-# unreachable must never stop a teardown, and with none configured nothing is asked.
-stub_test_host_run() { # <exit code>
-    mkdir -p "$MAIN/scripts"
-    printf '#!/bin/sh\necho "$*" >> "%s"\nexit %s\n' "$BATS_TEST_TMPDIR/host-calls" "$1" > "$MAIN/scripts/test-host-run.sh"
-    chmod +x "$MAIN/scripts/test-host-run.sh"
 }
 
 half_remove() {
@@ -288,9 +223,6 @@ half_remove() {
     contains "uncommitted change" "$output"
 }
 
-# A private submodule's git directory lives under the worktree's admin dir and
-# outlives the deleted checkout; the commits in it are what a prune destroys.
-# Builds one with a pushed commit (on a remote-tracking ref) and one on top.
 make_module_gitdir() {
     local name="$1" unpushed="$2" admin src
     admin="$(git -C "$MAIN" rev-parse --path-format=absolute --git-common-dir)/worktrees/$name"
@@ -327,4 +259,3 @@ make_module_gitdir() {
     contains "unpushed-work" "$output"
     [ -e "$MAIN/.worktrees/halfmod/.git" ]
 }
-

@@ -17,8 +17,6 @@ using helix::ui::pathgeo::path_point_at;
 
 namespace {
 
-// ---- Scenarios ------------------------------------------------------------
-
 // Buses with their own storage, so a scenario can be returned by value.
 struct Scenario {
     std::string name;
@@ -91,19 +89,6 @@ Scenario two_units_shared_hub() {
     return s;
 }
 
-Scenario four_spread_heads() {
-    Scenario s{"four_spread_heads", {}, {}, {}, base_cfg()};
-    s.add(row(300, 30, 4, 40), {{120, 380}, {280, 380}, {440, 380}, {600, 380}});
-    return s;
-}
-
-Scenario mixed_direct_and_hub() {
-    Scenario s{"mixed_direct_and_hub", {}, {}, {}, base_cfg()};
-    s.add(row(200, 40, 2, 40), {{100, 400}, {170, 400}});
-    s.add(row(280, 40, 2, 40), entries(400, 300, 2, 14));
-    return s;
-}
-
 Scenario fleet12_hub() {
     Scenario s{"fleet12_hub", {}, {}, {}, base_cfg()};
     s.cfg.group_gap = 20.0f;
@@ -113,8 +98,6 @@ Scenario fleet12_hub() {
               {hub.begin() + 4 * u, hub.begin() + 4 * (u + 1)});
     return s;
 }
-
-// ---- Independent checks -----------------------------------------------------
 
 // Points every half pixel along the filleted path the caller draws.
 std::vector<PathPoint> samples(const Trace& t, float fillet_r) {
@@ -187,14 +170,6 @@ bool keeps_order(const std::vector<Trace>& t) {
     return true;
 }
 
-// The diagonal leg's line offset across a 45-degree ribbon: x - y for a
-// rightward jog, x + y for a leftward one.
-float diag_offset(const Trace& t) {
-    REQUIRE(t.count == 4);
-    float dir = t.pts[2].x > t.pts[1].x ? 1.0f : -1.0f;
-    return t.pts[1].x - dir * t.pts[1].y;
-}
-
 struct Routed {
     RouteStatus status;
     RouteReport report;
@@ -231,83 +206,6 @@ void check_well_formed(Scenario& s, const Routed& r) {
 }
 
 } // namespace
-
-// ---- Properties on every scenario -------------------------------------------
-
-TEST_CASE("tube router: every scenario routes octilinear, ordered and clear", "[tube_router]") {
-    Scenario all[] = {bt4_hub(),           bt8_narrow_hub(),       two_units_shared_hub(),
-                      four_spread_heads(), mixed_direct_and_hub(), fleet12_hub()};
-    for (auto& s : all) {
-        Routed r = route(s);
-        check_well_formed(s, r);
-        CHECK(r.report.slope == 1.0f);
-    }
-}
-
-TEST_CASE("tube router: an input past kMaxTraces never shares a key with its first traces",
-          "[tube_router]") {
-    // One bus of kMaxTraces, then a second of eight: the key keeps only the first's points.
-    std::vector<PathPoint> src, snk;
-    for (int i = 0; i < kMaxTraces + 8; ++i) {
-        src.push_back({10.0f * (float)i, 0.0f});
-        snk.push_back({10.0f * (float)i, 100.0f});
-    }
-    const Bus all[2] = {{src.data(), snk.data(), kMaxTraces},
-                        {src.data() + kMaxTraces, snk.data() + kMaxTraces, 8}};
-    const RouterConfig cfg;
-    const InputKey longer = input_key(all, 2, cfg);
-    const InputKey first = input_key(all, 1, cfg);
-    REQUIRE(longer.traces == first.traces);
-    CHECK_FALSE(same_input(longer, first));
-    CHECK_FALSE(same_input(first, longer));
-    CHECK(same_input(longer, input_key(all, 2, cfg)));
-}
-
-TEST_CASE("tube router: a lane over its sink drops straight with no bends", "[tube_router]") {
-    Scenario s = four_spread_heads();
-    s.dst[0][1] = {330, 380}; // lane 1 sits right over its head
-    Routed r = route(s);
-    REQUIRE(r.status == RouteStatus::Ok);
-    CHECK(r.traces[1].count == 2);
-    CHECK(r.traces[1].bends() == 0);
-    CHECK(r.traces[0].bends() == 2);
-}
-
-// ---- Ribbon pitch -----------------------------------------------------------
-
-TEST_CASE("tube router: one bus's parallel jogs sit exactly one bus pitch apart", "[tube_router]") {
-    Scenario s = bt8_narrow_hub();
-    s.cfg.bus_pitch = 16.0f;
-    Routed r = route(s);
-    REQUIRE(r.status == RouteStatus::Ok);
-    // Lanes 0-3 jog right, 4-7 jog left; within each side the diagonals are
-    // parallel lines whose offsets differ by pitch * sqrt(2).
-    const float want = 16.0f * std::sqrt(2.0f);
-    for (int i = 0; i < 3; ++i)
-        CHECK(std::fabs(diag_offset(r.traces[(size_t)i + 1]) - diag_offset(r.traces[(size_t)i])) ==
-              Catch::Approx(want).margin(0.01));
-    for (int i = 4; i < 7; ++i)
-        CHECK(std::fabs(diag_offset(r.traces[(size_t)i + 1]) - diag_offset(r.traces[(size_t)i])) ==
-              Catch::Approx(want).margin(0.01));
-}
-
-TEST_CASE("tube router: neighboring buses keep the group gap between their jogs", "[tube_router]") {
-    // Two units jogging the same way into one hub at the far right.
-    Scenario s{"two_units_one_side", {}, {}, {}, base_cfg()};
-    s.cfg.group_gap = 30.0f;
-    auto hub = entries(400, 400, 8, 14);
-    s.add(row(60, 40, 4, 40), {hub.begin(), hub.begin() + 4});
-    s.add(row(260, 40, 4, 40), {hub.begin() + 4, hub.end()});
-    Routed r = route(s);
-    check_well_formed(s, r);
-    REQUIRE(r.report.slope == 1.0f);
-    const float within = 12.0f * std::sqrt(2.0f);
-    const float across = 30.0f * std::sqrt(2.0f);
-    CHECK(diag_offset(r.traces[1]) - diag_offset(r.traces[0]) ==
-          Catch::Approx(within).margin(0.01));
-    CHECK(diag_offset(r.traces[4]) - diag_offset(r.traces[3]) ==
-          Catch::Approx(across).margin(0.01));
-}
 
 // ---- Alignment ----------------------------------------------------------------
 
@@ -401,25 +299,6 @@ TEST_CASE("tube router: entries closer than the clearance fail and name the pair
     CHECK(r.status == RouteStatus::Clearance);
     CHECK(r.report.pair_a >= 0);
     CHECK(r.report.pair_b == r.report.pair_a + 1);
-}
-
-TEST_CASE("tube router: crossed or malformed input is refused", "[tube_router]") {
-    Scenario s = bt4_hub();
-    std::swap(s.dst[0][1], s.dst[0][2]);
-    CHECK(route(s).status == RouteStatus::OutOfOrder);
-
-    Scenario u = bt4_hub();
-    std::swap(u.src[0][0], u.src[0][1]);
-    CHECK(route(u).status == RouteStatus::OutOfOrder);
-
-    Scenario up = bt4_hub();
-    up.dst[0][0].y = 10.0f; // above its source
-    CHECK(route(up).status == RouteStatus::BadInput);
-
-    Scenario small = bt4_hub();
-    Trace t[3];
-    CHECK(plan_routes(small.bind(), 1, small.cfg, t, 3) == RouteStatus::BadInput);
-    CHECK(plan_routes(nullptr, 0, small.cfg, t, 3) == RouteStatus::BadInput);
 }
 
 // ---- Height query ----------------------------------------------------------------

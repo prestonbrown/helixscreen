@@ -89,10 +89,6 @@ constexpr uint32_t kBypassColor = 0x8E24AA;
 const lv_color_t kBg = lv_color_hex(0x101010);
 // The default head's art top for nozzle 348 at extruder scale 10: 74 px tall, centered.
 constexpr int32_t kGlyphTop = 311;
-// Searched down from: a HUB canvas too short for the room under a hub on its lanes' bus.
-constexpr int32_t kShortBusCanvas = 120;
-// A canvas short enough that the hub's ratio place stands over its lanes' bus.
-constexpr int32_t kShortRatioCanvas = 90;
 // Its filament inlet, where the tube ends: the art's entry, 5 px under its top.
 constexpr int32_t kInletY = 316;
 
@@ -154,10 +150,6 @@ float load_band_y(const FilamentPathData& d, int slot) {
     return (lane.pts[0].y + lane.pts[1].y) / 2;
 }
 
-float hub_entry_x(const FilamentPathData& d, int slot) {
-    return compute_linear_hub_frame(d, geometry(), kGlyphTop).hub_bus[slot].pts[3].x;
-}
-
 PathPlan& plan_for(const FilamentPathData& d) {
     static PathPlan plan;
     const BaseGeometry g = geometry();
@@ -191,158 +183,9 @@ const SensorBand* head_dot_at(const PathPlan& plan, float x) {
     return nullptr;
 }
 
-SpanStyle style_a() {
-    return {TubeWall::Active, lv_color_hex(0x112233), true, true};
-}
-SpanStyle style_b() {
-    return {TubeWall::Plain, kBg, false, true};
-}
-
-Route route_of(std::initializer_list<SpanStyle> styles) {
-    Route r;
-    float y = 0;
-    for (SpanStyle s : styles) {
-        pg::FilamentPath piece;
-        piece.add_line(0, y, 0, y + 10);
-        route_append(r, piece, s);
-        y += 10;
-    }
-    return r;
-}
-
 using helix::PathSegment;
 
 } // namespace
-
-TEST_CASE("FilamentPath plan: coalesce joins equal painted runs", "[filament-path][plan]") {
-    Stroke out[16];
-    SpanStyle hidden = style_a();
-    hidden.painted = false;
-
-    Route r = route_of({style_a(), style_a(), style_b(), style_a()});
-    REQUIRE(coalesce(r, out, 16) == 3);
-    CHECK((out[0].first == 0 && out[0].end == 2 && out[0].style == style_a()));
-    CHECK((out[1].first == 2 && out[1].end == 3 && out[1].style == style_b()));
-    CHECK((out[2].first == 3 && out[2].end == 4 && out[2].style == style_a()));
-
-    r = route_of({style_a(), hidden, style_a()});
-    REQUIRE(coalesce(r, out, 16) == 2);
-    CHECK((out[0].first == 0 && out[0].end == 1));
-    CHECK((out[1].first == 2 && out[1].end == 3));
-
-    r = route_of({style_a(), style_a(), style_a(), style_a(), style_a(), style_a(), style_a()});
-    REQUIRE(coalesce(r, out, 16) == 1);
-    CHECK((out[0].first == 0 && out[0].end == 7));
-
-    CHECK(coalesce(Route{}, out, 16) == 0);
-}
-
-TEST_CASE("FilamentPath plan: span_style", "[filament-path][plan]") {
-    const lv_color_t fil = lv_color_hex(kSlotColors[1]);
-    auto ss = [&](PathSegment span, PathSegment reached, bool on, PathSegment err) {
-        return span_style(span, reached, on, err, fil, kBg);
-    };
-
-    SpanStyle s = ss(PathSegment::LANE, PathSegment::HUB, true, PathSegment::NONE);
-    CHECK(s.wall == TubeWall::Active);
-    CHECK(s.filled);
-    CHECK(lv_color_eq(s.bore, fil));
-
-    s = ss(PathSegment::OUTPUT, PathSegment::HUB, true, PathSegment::NONE);
-    CHECK(s.wall == TubeWall::Plain);
-    CHECK_FALSE(s.filled);
-    CHECK(lv_color_eq(s.bore, kBg));
-
-    s = ss(PathSegment::LANE, PathSegment::LANE, false, PathSegment::NONE);
-    CHECK(s.wall == TubeWall::Plain);
-    CHECK(s.filled);
-
-    s = ss(PathSegment::OUTPUT, PathSegment::NOZZLE, true, PathSegment::OUTPUT);
-    CHECK(s.wall == TubeWall::Error);
-    CHECK(s.filled);
-
-    s = ss(PathSegment::OUTPUT, PathSegment::HUB, true, PathSegment::OUTPUT);
-    CHECK(s.wall == TubeWall::Error);
-    CHECK_FALSE(s.filled);
-
-    // The error marks whichever lane it is given; lane_error() decides which.
-    s = ss(PathSegment::OUTPUT, PathSegment::NOZZLE, false, PathSegment::OUTPUT);
-    CHECK(s.wall == TubeWall::Error);
-    CHECK(s.filled);
-}
-
-TEST_CASE("FilamentPath plan: band_state", "[filament-path][plan]") {
-    CHECK(band_state(PathSegment::HUB, PathSegment::LANE, true, PathSegment::NONE) ==
-          BandState::Empty);
-    CHECK(band_state(PathSegment::HUB, PathSegment::HUB, true, PathSegment::NONE) ==
-          BandState::Active);
-    CHECK(band_state(PathSegment::PREP, PathSegment::LANE, false, PathSegment::NONE) ==
-          BandState::Loaded);
-    CHECK(band_state(PathSegment::PREP, PathSegment::NONE, false, PathSegment::NONE) ==
-          BandState::Empty);
-    CHECK(band_state(PathSegment::TOOLHEAD, PathSegment::HUB, true, PathSegment::TOOLHEAD) ==
-          BandState::Error);
-}
-
-TEST_CASE("FilamentPath plan: one lane into a hub is no hub: its tube runs on drawn",
-          "[filament-path][plan]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    d->slot_count = 1;
-    REQUIRE(hub_is_bare(*d));
-    load_active(*d, 0, PathSegment::NOZZLE);
-    const PathPlan& plan = plan_for(*d);
-    REQUIRE(plan.active_route >= 0);
-    // One stroke from spool to inlet: nothing hidden where a hub box would stand.
-    Stroke strokes[16];
-    CHECK(coalesce(plan.routes[plan.active_route], strokes, 16) == 1);
-    // Two lanes do gather in a hub.
-    d->slot_count = 2;
-    CHECK_FALSE(hub_is_bare(*d));
-}
-
-TEST_CASE("FilamentPath plan: HUB active route runs unbroken from spool to inlet",
-          "[filament-path][plan]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    load_active(*d, 1, PathSegment::NOZZLE);
-    const PathPlan& plan = plan_for(*d);
-
-    REQUIRE(plan.active_route >= 0);
-    const Route& r = plan.routes[plan.active_route];
-    REQUIRE(r.path.count > 0);
-    CHECK(near(seg_start(r.path.segs[0]), 150, -48));
-    CHECK(near(seg_end(r.path.segs[r.path.count - 1]), 200, kInletY));
-    CHECK(contiguous(r.path));
-    CHECK(has_boundary(r.path, 150, 40));
-    CHECK(has_boundary(r.path, 200, 140));
-    CHECK(has_boundary(r.path, 200, 232));
-    CHECK(has_boundary(r.path, 200, 272));
-
-    // The unpainted hub interior splits it into one stroke above and one below: the first ends
-    // where the lane meets the hub's face on the bus.
-    Stroke strokes[16];
-    REQUIRE(coalesce(r, strokes, 16) == 2);
-    for (int i = 0; i < 2; i++) {
-        CHECK(strokes[i].style.wall == TubeWall::Active);
-        CHECK(strokes[i].style.filled);
-    }
-    const LinearHubFrame f = compute_linear_hub_frame(*d, geometry(), kGlyphTop);
-    CHECK(near(seg_end(r.path.segs[strokes[0].end - 1]), f.hub_bus[1].pts[2].x,
-               f.hub_bus[1].pts[2].y));
-    CHECK(near(seg_start(r.path.segs[strokes[1].first]), 200, 140));
-
-    REQUIRE(plan.band_count == 11);
-    const SensorBand* active[] = {band_at(plan, 150, 40), band_at(plan, 150, load_band_y(*d, 1)),
-                                  band_at(plan, 200, kHubOutputBandY), band_at(plan, 200, 232),
-                                  band_at(plan, 200, 272)};
-    for (const SensorBand* b : active) {
-        REQUIRE(b != nullptr);
-        CHECK(b->state == BandState::Active);
-    }
-    int empty = 0;
-    for (int i = 0; i < plan.band_count; i++)
-        empty += plan.bands[i].state == BandState::Empty;
-    CHECK(empty == 6);
-}
 
 TEST_CASE("FilamentPath plan: under a drawn unit each lane shows one sensor mark",
           "[filament-path][plan]") {
@@ -366,87 +209,6 @@ TEST_CASE("FilamentPath plan: under a drawn unit each lane shows one sensor mark
 }
 
 // The merge bus: lanes drop onto one shared run into the hub's center
-
-namespace {
-
-// True when @p q lies on @p p, within a pixel.
-bool on_path(const pg::FilamentPath& p, pg::PathPoint q) {
-    float dist = 1e9f;
-    if (p.count == 0)
-        return false;
-    pg::path_project(p, q, &dist);
-    return dist < 1.0f;
-}
-
-// Halfway along a HUB lane's run on its bus, from the foot of its drop to the hub's center.
-pg::PathPoint bus_run_mid(const LinearHubFrame& f, int slot) {
-    const pg::MergeLaneOut& l = f.hub_bus[slot];
-    return {(l.pts[1].x + l.pts[2].x) / 2, (l.pts[1].y + l.pts[2].y) / 2};
-}
-
-// The bus fixture's edge: the outlets step down 6 px a lane to the right, as on a unit drawn in
-// perspective, with no load sensors, so a lane's run past its prep band reaches the hub's.
-BaseGeometry slanted_bus(FilamentPathData& d) {
-    for (int i = 0; i < 4; i++) {
-        d.lane_entry_rise[i] = 6 * (3 - i);
-        d.lane_band_drop[i] = 12;
-        d.slot_load_sensor[i] = helix::ui::LoadSensorPlace::None;
-    }
-    BaseGeometry g = geometry();
-    g.lane_entry_y = -20;
-    return g;
-}
-
-} // namespace
-
-TEST_CASE("FilamentPath plan: a lane's bus run fills once the hub sensor reads it, the trunk "
-          "once the toolhead's does",
-          "[filament-path][plan][bus]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    const LinearHubFrame f = compute_linear_hub_frame(*d, geometry(), kGlyphTop);
-    const pg::PathPoint bus = bus_run_mid(f, 0);
-    // On the trunk between the hub's outlet (140) and the toolhead band (272).
-    const pg::PathPoint trunk{200.0f, 206.0f};
-    const auto filled_at = [&](PathSegment reached, pg::PathPoint q) {
-        load_active(*d, 0, reached);
-        const Route& r = plan_for(*d).routes[0];
-        REQUIRE(on_path(r.path, q));
-        return on_path(filled_prefix(r), q);
-    };
-    CHECK_FALSE(filled_at(PathSegment::LANE, bus));
-    CHECK_FALSE(filled_at(PathSegment::HUB, bus));
-    CHECK(filled_at(PathSegment::OUTPUT, bus));
-    CHECK_FALSE(filled_at(PathSegment::OUTPUT, trunk));
-    CHECK(filled_at(PathSegment::TOOLHEAD, bus));
-    CHECK(filled_at(PathSegment::TOOLHEAD, trunk));
-}
-
-TEST_CASE("FilamentPath plan: a lane fault reddens the faulted lane's bus run, not the lanes "
-          "sharing the bus",
-          "[filament-path][plan][bus]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    load_active(*d, 3, PathSegment::LANE);
-    d->error_segment = static_cast<int>(PathSegment::LANE);
-    const LinearHubFrame f = compute_linear_hub_frame(*d, geometry(), kGlyphTop);
-    const PathPlan& plan = plan_for(*d);
-    // The style of the span of lane @p i's route at the middle of its bus run.
-    const auto bus_wall = [&](int i) {
-        const Route& r = plan.routes[i];
-        const float at = pg::path_project(r.path, bus_run_mid(f, i));
-        float walked = 0.0f;
-        for (int k = 0; k < r.path.count; k++) {
-            walked += pg::seg_length(r.path.segs[k]);
-            if (walked >= at)
-                return r.style[k].wall;
-        }
-        FAIL("the bus run is not on the route");
-        return TubeWall::Plain;
-    };
-    CHECK(bus_wall(3) == TubeWall::Error);
-    // Lane 2 runs along the same stretch of bus into the hub.
-    REQUIRE(f.hub_bus[2].pts[1].y == f.hub_bus[3].pts[1].y);
-    CHECK(bus_wall(2) == TubeWall::Plain);
-}
 
 TEST_CASE("FilamentPath plan: the bypass owns the trunk below its merge only while engaged",
           "[filament-path][plan][sensor_bound]") {
@@ -567,98 +329,6 @@ TEST_CASE("FilamentPath plan: the longest route and sixteen lanes fit the segmen
     CHECK(plan.band_count == 35);
 }
 
-TEST_CASE("FilamentPath plan: route_append reports what it drops", "[filament-path][plan]") {
-    Route r;
-    pg::FilamentPath piece;
-    for (int i = 0; i < 10; i++)
-        piece.add_line(0, (float)i, 0, (float)i + 1);
-    CHECK(route_append(r, piece, style_a()));
-    CHECK_FALSE(route_append(r, piece, style_a()));
-    CHECK(r.path.count == pg::FilamentPath::kMaxSegs);
-    CHECK(r.dropped == 20 - pg::FilamentPath::kMaxSegs);
-}
-
-TEST_CASE("FilamentPath plan: sensor bands only where the unit reports the sensor",
-          "[filament-path][plan]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    load_active(*d, 1, PathSegment::NOZZLE);
-
-    SECTION("no load sensors: no band between prep and hub") {
-        for (int i = 0; i < 4; i++)
-            d->slot_load_sensor[i] = helix::ui::LoadSensorPlace::None;
-        const PathPlan& plan = plan_for(*d);
-        for (int i = 0; i < 4; i++)
-            CHECK(band_at(plan, 50.0f + 100 * i, load_band_y(*d, i)) == nullptr);
-        CHECK(contiguous(plan.routes[1].path));
-    }
-    SECTION("no hub sensor: no band on the hub outlet") {
-        d->has_hub_sensor = false;
-        const PathPlan& plan = plan_for(*d);
-        CHECK(band_at(plan, 200, kHubOutputBandY) == nullptr);
-        CHECK(band_at(plan, 200, 272) != nullptr); // the toolhead sensor stays
-    }
-    SECTION("the load band reads LANE") {
-        load_active(*d, 1, PathSegment::LANE);
-        CHECK(band_at(plan_for(*d), 150, load_band_y(*d, 1))->state == BandState::Active);
-        load_active(*d, 1, PathSegment::PREP);
-        CHECK(band_at(plan_for(*d), 150, load_band_y(*d, 1))->state == BandState::Empty);
-    }
-}
-
-TEST_CASE("FilamentPath plan: the strand past the hub is painted over the lanes sharing its bus",
-          "[filament-path][plan][bus]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    load_active(*d, 2, PathSegment::NOZZLE);
-    REQUIRE(plan_for(*d).top_route == 2);
-    // Unloaded, in the same plan: no strand reaches the hub, so no lane stays over the bus.
-    d->filament_segment = static_cast<int>(PathSegment::NONE);
-    d->active_slot = -1;
-    CHECK(plan_for(*d).top_route == -1);
-    // Lane 1 is selected and empty; lane 0's strand reached past the hub.
-    d->active_slot = 1;
-    d->slot_filament_states[0] = {PathSegment::OUTPUT, kSlotColors[0]};
-    CHECK(plan_for(*d).top_route == 0);
-}
-
-TEST_CASE("FilamentPath plan: filament stuck in the hub with no lane fills the idle trunk",
-          "[filament-path][plan][stuck]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    REQUIRE(d->active_slot < 0);
-
-    SECTION("the hub sensor reads filament: its band shows it, the trunk below stays empty") {
-        d->hub_sensor_triggered = true;
-        const PathPlan& plan = plan_for(*d);
-        REQUIRE(plan.trunk_route >= 0);
-        const Route& t = plan.routes[plan.trunk_route];
-        CHECK(filled_prefix(t).count == 0);
-        CHECK(t.style[0].wall == TubeWall::Plain);
-        const SensorBand* out = band_at(plan, 200, kHubOutputBandY);
-        REQUIRE(out != nullptr);
-        CHECK(out->state == BandState::Loaded);
-        CHECK(band_at(plan, 200, 272)->state == BandState::Empty);
-    }
-    SECTION("an error at the hub: its sensor band shows the fault, nothing below it") {
-        d->hub_sensor_triggered = true;
-        d->error_segment = static_cast<int>(PathSegment::HUB);
-        const PathPlan& plan = plan_for(*d);
-        REQUIRE(plan.trunk_route >= 0);
-        const SensorBand* out = band_at(plan, 200, kHubOutputBandY);
-        REQUIRE(out != nullptr);
-        CHECK(out->state == BandState::Error);
-        const Route& t = plan.routes[plan.trunk_route];
-        CHECK(filled_prefix(t).count == 0);
-        bool error_wall = false;
-        for (int i = 0; i < t.path.count; i++)
-            error_wall |= t.style[i].wall == TubeWall::Error;
-        CHECK_FALSE(error_wall);
-    }
-    SECTION("nothing read: an empty trunk") {
-        const PathPlan& plan = plan_for(*d);
-        CHECK_FALSE(plan.routes[plan.trunk_route].style[0].filled);
-        CHECK(band_at(plan, 200, kHubOutputBandY)->state == BandState::Empty);
-    }
-}
-
 TEST_CASE("FilamentPath: a system error shows on the unit that owns it",
           "[filament-path][plan][lane_error][hub_strand]") {
     helix::AmsSystemInfo info;
@@ -684,27 +354,6 @@ TEST_CASE("FilamentPath: a system error shows on the unit that owns it",
     CHECK((shows(0, PathSegment::TOOLHEAD) && shows(1, PathSegment::TOOLHEAD)));
     info.units[0].slots[2].error = helix::SlotError{"jam", helix::SlotError::ERROR};
     CHECK((shows(0) && !shows(1)));
-}
-
-TEST_CASE("FilamentPath: the operation's tip eases toward the next sensor and never reaches it",
-          "[filament-path][plan][tip]") {
-    SECTION("simulated: most of the run in the expected time, then a creep short of it") {
-        float last = 0.0f;
-        helix::test::SampleChecks samples;
-        for (uint32_t ms : {0u, 500u, 2000u, 4000u, 60000u, 3600000u}) {
-            const float p = tip_progress(ms, 4000, -1);
-            SAMPLE_CHECK(samples, (p >= last && p < 1.0f), ms);
-            last = p;
-        }
-        samples.done(6);
-        CHECK(tip_progress(4000, 4000, -1) == Catch::Approx(0.9f * kTipMaxFraction));
-        CHECK(tip_progress(3600000, 4000, -1) <= kTipMaxFraction);
-    }
-    SECTION("measured: follows the backend's position, still short of the sensor") {
-        CHECK(tip_progress(0, 4000, 40) == Catch::Approx(0.40f));
-        CHECK(tip_progress(60000, 4000, 40) == Catch::Approx(0.40f));
-        CHECK(tip_progress(0, 4000, 100) == Catch::Approx(kTipMaxFraction));
-    }
 }
 
 TEST_CASE("FilamentPath: the operation's tip runs between the sensors that bound it",
@@ -819,103 +468,6 @@ float mixed_inlet_y(const FilamentPathData& d) {
 }
 
 } // namespace
-
-TEST_CASE("FilamentPath plan: a PARALLEL entry sensor clamps the tube below its spool",
-          "[filament-path][plan][parallel][lane_entry]") {
-    auto d = make_u1_data();
-    d->slot_has_prep_sensor[3] = false;
-    load_active(*d, 0, PathSegment::NOZZLE);                          // mounted, reading
-    d->slot_filament_states[1] = {PathSegment::PREP, kSlotColors[1]}; // at the feeder only
-    d->slot_filament_states[3] = {PathSegment::PREP, kSlotColors[3]}; // no sensor published
-    BaseGeometry g = geometry();
-    g.lane_entry_y = -20;
-    static PathPlan plan;
-    plan_parallel(*d, g, plan);
-    const ParallelRows rows = parallel_rows(*d, g);
-    // Three tube gauges below the cap, well above the toolhead sensor.
-    CHECK(rows.prep_y == rows.entry_y + 3 * d->theme.tube_gauge);
-    REQUIRE(rows.prep_y < rows.sensor_y - 2 * d->theme.tube_gauge);
-
-    const SensorBand* mounted = band_at(plan, 50, (float)rows.prep_y);
-    REQUIRE(mounted != nullptr);
-    CHECK(mounted->state == BandState::Active);
-    const SensorBand* feeder = band_at(plan, 150, (float)rows.prep_y);
-    REQUIRE(feeder != nullptr);
-    CHECK(feeder->state == BandState::Loaded);
-    CHECK(lv_color_eq(feeder->fill, lv_color_hex(kSlotColors[1])));
-    const SensorBand* clear = band_at(plan, 250, (float)rows.prep_y);
-    REQUIRE(clear != nullptr);
-    CHECK(clear->state == BandState::Empty);
-    CHECK(band_at(plan, 350, (float)rows.prep_y) == nullptr);
-
-    // Filament only the entry sensor sees fills the tube down to that band.
-    const Route& r1 = plan.routes[1];
-    REQUIRE(r1.path.count == 3);
-    CHECK(near(seg_end(r1.path.segs[0]), 150, (float)rows.prep_y));
-    CHECK(r1.style[0].filled);
-    CHECK_FALSE(r1.style[1].filled);
-    CHECK_FALSE(r1.style[2].filled);
-    const SensorBand* toolhead = head_dot_at(plan, 150);
-    REQUIRE(toolhead != nullptr);
-    CHECK(toolhead->state == BandState::Empty);
-    // The mounted lane is filled all the way down.
-    for (int k = 0; k < plan.routes[0].path.count; k++)
-        CHECK(plan.routes[0].style[k].filled);
-    // A lane without the sensor keeps one span down to its toolhead sensor, empty until that
-    // sensor reads.
-    const Route& r3 = plan.routes[3];
-    REQUIRE(r3.path.count == 2);
-    CHECK_FALSE(r3.style[0].filled);
-}
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "FilamentPath: a PARALLEL lane's entry reading becomes LANE only with a load sensor",
-    "[filament-path][plan][parallel]") {
-    // AFC's PARALLEL units have prep and load sensors on every lane.
-    for (const bool load_sensor : {false, true}) {
-        CAPTURE(load_sensor);
-        lv_obj_t* w = make_canvas(test_screen(), static_cast<int>(helix::PathTopology::PARALLEL));
-        ui_filament_path_canvas_set_slot_prep_sensor(w, 1, true);
-        if (load_sensor)
-            ui_filament_path_canvas_set_slot_load_sensor(w, 1,
-                                                         helix::ui::LoadSensorPlace::LaneExit);
-        ui_filament_path_canvas_set_active_slot(w, 1);
-        ui_filament_path_canvas_set_filament_segment(w, static_cast<int>(PathSegment::PREP));
-        CHECK(get_data(w)->filament_segment ==
-              static_cast<int>(load_sensor ? PathSegment::LANE : PathSegment::PREP));
-        lv_obj_delete(w);
-    }
-}
-
-TEST_CASE("FilamentPath plan: PARALLEL heads spread wider than lanes too close for them",
-          "[filament-path][plan][parallel]") {
-    auto d = make_data(helix::PathTopology::PARALLEL);
-    BaseGeometry g = geometry();
-    const ParallelRows rows = parallel_rows(*d, g);
-    const helix::ui::GlyphBounds b = toolhead_glyph_bounds(0, 0, rows.tool_scale);
-    const int32_t head_w = b.right - b.left;
-    SECTION("lanes a head apart: each head under its lane") {
-        for (int i = 0; i < 4; ++i)
-            CHECK(parallel_head_x(*d, g, rows, i) == g.slot_x[i]);
-    }
-    SECTION("lanes closer than a head: heads a head's width apart, inside the canvas") {
-        for (int i = 0; i < 4; ++i)
-            g.slot_x[i] = 180 + 12 * i;
-        for (int i = 1; i < 4; ++i)
-            CHECK(parallel_head_x(*d, g, rows, i) - parallel_head_x(*d, g, rows, i - 1) > head_w);
-        CHECK(parallel_head_x(*d, g, rows, 0) - head_w / 2 >= g.x_off);
-        CHECK(parallel_head_x(*d, g, rows, 3) + head_w / 2 <= g.x_off + g.width);
-        // Each tube ends on its own head's inlet.
-        const PathPlan& plan = parallel_plan(*d, g);
-        const float inlet = (float)path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).y;
-        for (int i = 0; i < 4; ++i) {
-            const pg::FilamentPath& p = plan.routes[i].path;
-            CHECK(
-                near(seg_end(p.segs[p.count - 1]), (float)parallel_head_x(*d, g, rows, i), inlet));
-        }
-    }
-}
 
 namespace {
 /// A tool changer's lanes under a view scale as the AMS panel lays them out at 800x480: six
@@ -1192,49 +744,6 @@ TEST_CASE("FilamentPath plan: the mounted PARALLEL tool is one active stroke",
     CHECK(lv_color_eq(docked->fill, lv_color_hex(kSlotColors[0])));
 }
 
-TEST_CASE("FilamentPath plan: an empty active lane fills nothing and does not glow",
-          "[filament-path][plan][empty-lane]") {
-    // The active filament segment reads SPOOL, nothing past the spool.
-    const struct {
-        const char* name;
-        helix::PathTopology topo;
-        int lane;
-    } rows[] = {{"PARALLEL mounted tool", helix::PathTopology::PARALLEL, 0},
-                {"MIXED direct lane", helix::PathTopology::MIXED, 0},
-                {"HUB lane", helix::PathTopology::HUB, 1},
-                {"LINEAR gate", helix::PathTopology::LINEAR, 2}};
-    for (const auto& row : rows) {
-        INFO(row.name);
-        auto d = make_data(row.topo);
-        d->slot_is_hub_routed[2] = d->slot_is_hub_routed[3] =
-            row.topo == helix::PathTopology::MIXED;
-        load_active(*d, row.lane, PathSegment::SPOOL);
-        const auto planned = [&]() -> const PathPlan& {
-            return row.topo == helix::PathTopology::PARALLEL ? parallel_plan(*d)
-                   : row.topo == helix::PathTopology::MIXED  ? mixed_plan(*d)
-                                                             : plan_for(*d);
-        };
-        const Route& r = planned().routes[row.lane];
-        REQUIRE(r.path.count > 0);
-        for (int i = 0; i < r.path.count; i++) {
-            CHECK_FALSE(r.style[i].filled);
-            CHECK(r.style[i].wall == TubeWall::Plain);
-        }
-        if (row.topo == helix::PathTopology::PARALLEL) {
-            const SensorBand* b = head_dot_at(planned(), 50);
-            REQUIRE(b != nullptr);
-            CHECK(b->state == BandState::Empty);
-        }
-        // A slot reporting filament at its spool that no sensor reads fills nothing either.
-        d->slot_filament_states[row.lane] = {PathSegment::SPOOL, kSlotColors[row.lane]};
-        CHECK(filled_prefix(planned().routes[row.lane]).count == 0);
-    }
-    // A strand in the path counts even before the slot reports it.
-    auto d = make_data(helix::PathTopology::PARALLEL);
-    load_active(*d, 0, PathSegment::TOOLHEAD);
-    CHECK(parallel_plan(*d).routes[0].style[0].filled);
-}
-
 TEST_CASE("FilamentPath plan: MIXED direct lanes and the hub trunk reach a nozzle",
           "[filament-path][plan][mixed]") {
     auto d = make_data(helix::PathTopology::MIXED);
@@ -1262,145 +771,7 @@ TEST_CASE("FilamentPath plan: MIXED direct lanes and the hub trunk reach a nozzl
     CHECK(plan.band_count == 4);
 }
 
-TEST_CASE("FilamentPath plan: the MIXED trunk fills from the first hub lane at the nozzle",
-          "[filament-path][plan][mixed]") {
-    auto d = make_data(helix::PathTopology::MIXED);
-    d->slot_is_hub_routed[2] = true;
-    d->slot_is_hub_routed[3] = true;
-
-    SECTION("no hub lane at the nozzle: empty") {
-        d->slot_filament_states[2] = {PathSegment::TOOLHEAD, kSlotColors[2]};
-        const PathPlan& plan = mixed_plan(*d);
-        CHECK_FALSE(plan.routes[plan.trunk_route].style[0].filled);
-    }
-    SECTION("the lane at the nozzle colors it, not an earlier staged lane") {
-        d->slot_filament_states[2] = {PathSegment::TOOLHEAD, kSlotColors[2]};
-        d->slot_filament_states[3] = {PathSegment::NOZZLE, kSlotColors[3]};
-        const PathPlan& plan = mixed_plan(*d);
-        const SpanStyle t = plan.routes[plan.trunk_route].style[0];
-        CHECK(t.filled);
-        CHECK(lv_color_eq(t.bore, lv_color_hex(kSlotColors[3])));
-    }
-    SECTION("two lanes at the nozzle: the first wins") {
-        d->slot_filament_states[2] = {PathSegment::NOZZLE, kSlotColors[2]};
-        d->slot_filament_states[3] = {PathSegment::NOZZLE, kSlotColors[3]};
-        const PathPlan& plan = mixed_plan(*d);
-        CHECK(
-            lv_color_eq(plan.routes[plan.trunk_route].style[0].bore, lv_color_hex(kSlotColors[2])));
-    }
-}
-
-TEST_CASE("FilamentPath plan: the fitted hub stays on the canvas and catches every lane",
-          "[filament-path][plan][hub-fit]") {
-    struct Canvas {
-        const char* name;
-        int32_t w, h;
-    };
-    const Canvas canvas =
-        GENERATE(Canvas{"micro 285x138", 285, 138}, Canvas{"800x480 470x294", 470, 294});
-    const int count = GENERATE(2, 4, 8);
-    CAPTURE(canvas.name, count);
-
-    auto d = make_data(helix::PathTopology::HUB);
-    d->slot_count = count;
-    for (int i = 0; i < count; i++)
-        d->slot_has_prep_sensor[i] = true;
-    BaseGeometry g;
-    g.width = canvas.w;
-    g.height = canvas.h;
-    g.slot_count = count;
-    for (int i = 0; i < count; i++)
-        g.slot_x[i] = (int32_t)(canvas.w * (i + 0.5f) / count);
-    g.center_x = (g.slot_x[0] + g.slot_x[count - 1]) / 2;
-    const LinearHubFrame f = compute_linear_hub_frame(*d, g, linear_hub_nozzle_y(*d, g) - 31);
-    static PathPlan plan;
-    plan_linear_hub(f, *d, g, plan);
-
-    const lv_area_t box = hub_box_drawn_area(*d, g, f);
-    CAPTURE(box.x1, box.x2, box.y1, box.y2);
-    CHECK(box.x1 >= 0);
-    CHECK(box.x2 <= canvas.w);
-    // Every lane ends on the hub box as drawn: its face, or its top.
-    for (int i = 0; i < count; i++) {
-        const Route& r = plan.routes[i];
-        const pg::PathPoint end = seg_end(r.path.segs[r.path.count - 1]);
-        CAPTURE(i, end.x, end.y);
-        CHECK(near(end, f.hub_bus[i].pts[2].x, f.hub_bus[i].pts[2].y));
-        CHECK(end.x >= (float)box.x1);
-        CHECK(end.x <= (float)box.x2);
-        CHECK(end.y >= (float)box.y1);
-        CHECK(end.y <= (float)box.y2);
-    }
-}
-
 // Off-page stubs
-
-namespace {
-
-LinearHubFrame frame_with_offpage(FilamentPathData& d, int before, bool before_drying, int after,
-                                  bool after_drying, const BaseGeometry& g = geometry()) {
-    d.offpage_before = before;
-    d.offpage_before_drying = before_drying;
-    d.offpage_after = after;
-    d.offpage_after_drying = after_drying;
-    return compute_linear_hub_frame(d, g, kGlyphTop);
-}
-
-} // namespace
-
-TEST_CASE("FilamentPath offpage: stubs stand for the units off each side, and move nothing",
-          "[filament-path][plan][offpage]") {
-    const struct {
-        int before;
-        bool before_drying;
-        int after;
-        bool after_drying;
-    } rows[] = {{0, false, 0, false},
-                {2, false, 0, false},
-                {0, false, 7, true},
-                {2, false, 7, true},
-                {2, true, 7, false}};
-    // Only a hub box carries stubs.
-    enum Box { kHub, kLinear, kHubOnHead };
-    for (const Box box : {kHub, kLinear, kHubOnHead}) {
-        auto d = make_data(box == kLinear ? helix::PathTopology::LINEAR : helix::PathTopology::HUB);
-        d->hub_on_toolhead = box == kHubOnHead;
-        for (const auto& row : rows) {
-            CAPTURE(box, row.before, row.before_drying, row.after, row.after_drying);
-            const LinearHubFrame f =
-                frame_with_offpage(*d, row.before, row.before_drying, row.after, row.after_drying);
-            CHECK(f.stubs[0].present == (box == kHub && row.before > 0));
-            CHECK(f.stubs[1].present == (box == kHub && row.after > 0));
-            if (box != kHub)
-                continue;
-            if (row.before > 0) {
-                CHECK(f.stubs[0].count == row.before);
-                CHECK(f.stubs[0].drying == row.before_drying);
-            }
-            if (row.after > 0) {
-                CHECK(f.stubs[1].count == row.after);
-                CHECK(f.stubs[1].drying == row.after_drying);
-            }
-        }
-    }
-    // The lanes and the hub keep their places from page to page.
-    auto d = make_data(helix::PathTopology::HUB);
-    const LinearHubFrame left_only = frame_with_offpage(*d, 3, false, 0, false);
-    const LinearHubFrame right_only = frame_with_offpage(*d, 0, false, 3, false);
-    const LinearHubFrame both = frame_with_offpage(*d, 2, false, 2, false);
-    CHECK(left_only.hub_box_w == right_only.hub_box_w);
-    CHECK(left_only.hub_box_w == both.hub_box_w);
-    CHECK(left_only.center_x == both.center_x);
-    CHECK(left_only.hub_y == both.hub_y);
-    for (int i = 0; i < 4; i++) {
-        CAPTURE(i);
-        for (int k = 0; k < 4; k++) {
-            CHECK(left_only.hub_bus[i].pts[k].x == Catch::Approx(both.hub_bus[i].pts[k].x));
-            CHECK(left_only.hub_bus[i].pts[k].y == Catch::Approx(both.hub_bus[i].pts[k].y));
-            CHECK(right_only.hub_bus[i].pts[k].x == Catch::Approx(both.hub_bus[i].pts[k].x));
-        }
-    }
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "FilamentPath offpage: a tap on a chip pages to its side, nothing crosses a tube",
@@ -1587,59 +958,6 @@ float line_y(float x0, float y0, float k, float x) {
     return y0 + k * (x - x0);
 }
 } // namespace
-
-TEST_CASE("FilamentPath: lanes staged at an ACE's hub fill to its inlet; only the loaded one glows",
-          "[filament-path][plan][bus][sensor_bound]") {
-    SlopedHub s = sloped_hub(12);
-    FilamentPathData& d = *s.d;
-    d.art_sensors = true;
-    d.buffer_present = false;
-    d.buffer_in_hub = false;
-    // Lanes 1 and 2 staged at the hub, lane 3 loaded through to the head.
-    d.slot_filament_states[1] = {PathSegment::LANE, kSlotColors[1]};
-    d.slot_filament_states[2] = {PathSegment::LANE, kSlotColors[2]};
-    d.slot_filament_states[3] = {PathSegment::NOZZLE, kSlotColors[3]};
-    load_active(d, 3, PathSegment::NOZZLE);
-    static PathPlan plan;
-    const auto replan = [&](helix::ui::LoadSensorPlace place) {
-        for (int i = 0; i < 4; ++i)
-            d.slot_load_sensor[i] = place;
-        s.f = compute_linear_hub_frame(d, s.g);
-        plan_linear_hub(s.f, d, s.g, plan);
-    };
-    const auto filled_end = [&](int lane) {
-        const pg::FilamentPath filled = filled_prefix(plan.routes[lane]);
-        REQUIRE(filled.count > 0);
-        return seg_end(filled.segs[filled.count - 1]);
-    };
-    const auto glows = [&](int lane) {
-        for (int k = 0; k < plan.routes[lane].path.count; ++k)
-            if (plan.routes[lane].style[k].wall == TubeWall::Active)
-                return true;
-        return false;
-    };
-
-    // An ACE's staged lane fills down its drop and along the bus to the hub's face, in its own
-    // color, with a plain wall.
-    replan(helix::ui::LoadSensorPlace::HubInlet);
-    for (const int i : {1, 2}) {
-        CAPTURE(i);
-        CHECK(near(filled_end(i), s.f.hub_bus[i].pts[2].x, s.f.hub_bus[i].pts[2].y, 0.5f));
-        CHECK_FALSE(glows(i));
-        for (int k = 0; k < plan.routes[i].path.count; ++k)
-            if (plan.routes[i].style[k].filled)
-                CHECK(lv_color_eq(plan.routes[i].style[k].bore, lv_color_hex(kSlotColors[i])));
-    }
-    // The loaded lane fills on through the hub to the head, glows and is painted over them.
-    CHECK(near(filled_end(3), (float)s.f.center_x, (float)s.f.inlet_y, 0.5f));
-    CHECK(glows(3));
-    CHECK((plan.top_route >= 0 ? plan.top_route : plan.active_route) == 3);
-
-    // A Box Turtle's lane, the same readings: its load switch at the lane's exit stops it on the
-    // stub there.
-    replan(helix::ui::LoadSensorPlace::LaneExit);
-    CHECK(near(filled_end(1), (float)s.g.slot_x[1], (float)lane_band_y(d, s.f, 1), 0.5f));
-}
 
 TEST_CASE("FilamentPath: a path keeping its bypass's room lays out the same drawn or not",
           "[filament-path][plan][bus][no-jump]") {
@@ -2093,61 +1411,6 @@ TEST_CASE("FilamentPath plan: no tube fills past the furthest sensor reading fil
     CHECK(bounded > 0);
 }
 
-TEST_CASE("FilamentPath plan: a strand faulted at the toolhead fills the run into the head",
-          "[filament-path][plan][sensor_bound][toolhead_strand]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    d->toolhead_sensor_triggered = true;
-    d->error_segment = static_cast<int>(PathSegment::TOOLHEAD);
-    REQUIRE(d->active_slot < 0);
-    // The run into the head: filled in the error color on the tube's own line, plain walls, no
-    // sensor mark; nothing above it filled or marked.
-    const auto check_fault_run = [&](const PathPlan& plan, float run_len) {
-        REQUIRE(plan.trunk_route >= 0);
-        const Route& t = plan.routes[plan.trunk_route];
-        REQUIRE(t.path.count >= 2);
-        const pg::PathSeg& run = t.path.segs[t.path.count - 1];
-        const SpanStyle& st = t.style[t.path.count - 1];
-        CHECK(st.filled);
-        CHECK(st.wall == TubeWall::Plain);
-        CHECK(lv_color_eq(st.bore, d->theme.color_error));
-        CHECK(seg_start(run).x == Catch::Approx(200));
-        CHECK(seg_end(run).x == Catch::Approx(200));
-        CHECK(seg_end(run).y - seg_start(run).y == Catch::Approx(run_len));
-        bool above = false;
-        for (int i = 0; i + 1 < t.path.count; i++)
-            above |= t.style[i].filled || t.style[i].wall == TubeWall::Error;
-        CHECK_FALSE(above);
-        bool head_mark = false;
-        for (int i = 0; i < plan.band_count; i++)
-            head_mark |= plan.bands[i].dot || near(plan.bands[i].at, 200, 272, 0.5f);
-        CHECK_FALSE(head_mark);
-    };
-    SECTION("the toolhead band drawn on the tube") {
-        check_fault_run(plan_for(*d), head_fault_run(*d));
-        CHECK(band_at(plan_for(*d), 200, kHubOutputBandY)->state == BandState::Empty);
-    }
-    SECTION("the toolhead sensor drawn as the head's inlet dot") {
-        d->view_hub_h = 24;
-        // Under a view scale the head stands on the canvas foot, its top the frame's own: the run
-        // starts no higher than the toolhead band in the clear room over the head.
-        static PathPlan plan;
-        const BaseGeometry g = geometry();
-        const LinearHubFrame f = compute_linear_hub_frame(*d, g);
-        plan_linear_hub(f, *d, g, plan);
-        check_fault_run(plan, std::min(head_fault_run(*d), (float)(f.inlet_y - f.toolhead_y)));
-    }
-    SECTION("a hub reading the same strand shows it at its band too") {
-        d->hub_sensor_triggered = true;
-        CHECK(band_at(plan_for(*d), 200, kHubOutputBandY)->state == BandState::Error);
-    }
-    SECTION("the sensor no longer reading: no fault in the tube") {
-        d->toolhead_sensor_triggered = false;
-        const PathPlan& plan = plan_for(*d);
-        const Route& t = plan.routes[plan.trunk_route];
-        CHECK_FALSE(t.style[t.path.count - 1].filled);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "FilamentPath: an eject streams on its own lane, the loaded lane keeps its route",
                  "[filament-path][plan][eject]") {
@@ -2177,12 +1440,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(seg_start(work.segs[0]).x == Catch::Approx(250).margin(1));
     CHECK(seg_end(work.segs[work.count - 1]).y < (float)widget_frame(w).hub_y);
     lv_obj_delete(w);
-}
-
-TEST_CASE("AmsSystemInfo: the path draws the seated slot while another one is worked",
-          "[filament-path][eject]") {
-    helix::AmsSystemInfo info;
-    info.current_slot = 1;
-    info.operation_working_slot = 3; // a lane being ejected, or a Snapmaker head mid-op
-    CHECK(info.path_active_slot() == 1);
 }

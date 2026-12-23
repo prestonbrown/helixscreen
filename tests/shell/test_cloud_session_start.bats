@@ -33,24 +33,6 @@ setup() {
     git -C "$REPO" commit -qm init
 }
 
-# Marks the environment as cloud-warmed, without which the hook is a no-op.
-mark_ready() {
-    mkdir -p "$HELIX_CLOUD_ENV_DIR"
-    echo "date: test" > "$HELIX_CLOUD_ENV_DIR/READY"
-}
-
-# A real, tiny, non-bare repo at HELIX_CLOUD_SEED — its .git/objects is what
-# the hook's alternates check looks for.
-make_seed_repo() {
-    mkdir -p "$HELIX_CLOUD_SEED"
-    git -C "$HELIX_CLOUD_SEED" init -q
-    git -C "$HELIX_CLOUD_SEED" config user.email test@test.com
-    git -C "$HELIX_CLOUD_SEED" config user.name test
-    echo world > "$HELIX_CLOUD_SEED/x.txt"
-    git -C "$HELIX_CLOUD_SEED" add x.txt
-    git -C "$HELIX_CLOUD_SEED" commit -qm seed
-}
-
 run_hook() {
     (cd "$REPO" && "$HOOK")
 }
@@ -60,4 +42,3 @@ run_hook() {
     [ "$status" -eq 0 ]
     [ -z "$output" ]
 }
-

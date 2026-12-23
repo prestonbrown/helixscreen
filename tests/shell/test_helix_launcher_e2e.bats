@@ -107,14 +107,23 @@ run_launcher_once() {
     MOCK_INSTALL="$MOCK_INSTALL" sh "$MOCK_INSTALL/bin/helix-launcher.sh" >/dev/null 2>&1 || true
 }
 
-@test "e2e: a DRM crash that steps down to fbdev unbinds fbcon" {
-    export HELIX_DISPLAY_BACKEND=drm
-    install_crashing_binary drm
-
-    run_launcher_once
-    [ "$(cat "$MOCK_INSTALL/runs.txt")" = "helix-screen drm
-helix-screen fbdev" ]
-    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
+@test "e2e: a crash steps down one rung, egl to drm and drm to fbdev with fbcon unbound" {
+    with_dri_card
+    local from to
+    while read -r from to; do
+        rm -f "$MOCK_INSTALL/runs.txt"
+        echo 1 > "$HELIX_VTCONSOLE_DIR/vtcon1/bind"
+        export HELIX_DISPLAY_BACKEND="$from"
+        [ "$from" != egl ] || unset HELIX_DISPLAY_BACKEND
+        install_crashing_binary "$from"
+        run_launcher_once </dev/null
+        [ "$(cat "$MOCK_INSTALL/runs.txt")" = "$(printf 'helix-screen %s\nhelix-screen %s' "$from" "$to")" ] ||
+            fail "$from: $(cat "$MOCK_INSTALL/runs.txt")"
+        [ "$to" != fbdev ] || [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ] || fail "fbcon bound"
+    done <<'EOF'
+drm fbdev
+egl drm
+EOF
 }
 
 @test "e2e: the forced backend, or the probe's answer on a DRM card, is what the app gets" {
@@ -196,38 +205,25 @@ MOCKEOF
     chmod +x "$MOCK_INSTALL/bin/helix-screen"
 }
 
-@test "e2e: without timeout, a probe that never answers is stopped at its deadline" {
+@test "e2e: without timeout, the probe is stopped at its deadline, and a quick one does not wait for it" {
     with_dri_card
     install_probe_binary
-    export MOCK_PROBE_HANG=1 HELIX_EGL_PROBE_SECS=2
     local p ms
     p=$(path_without_timeout)
     [ ! -e "${p##*:}/timeout" ]
 
+    # Bounds are far above the deadlines: a loaded runner adds seconds.
+    export MOCK_PROBE_HANG=1 HELIX_EGL_PROBE_SECS=2
     ms=$(run_launcher_timed "$p")
-    run cat "$MOCK_INSTALL/helix_screen_backend.txt"
-    [ "$output" = "helix-screen drm" ]
-    # The deadline fired, and nothing waited out the probe's 300 s hang. The
-    # bound is far above the 2 s deadline: a loaded runner adds seconds.
+    [ "$(cat "$MOCK_INSTALL/helix_screen_backend.txt")" = "helix-screen drm" ]
     grep -q "EGL probe did not answer" "$BATS_TEST_TMPDIR/launcher.log"
     [ "$ms" -lt 60000 ]
-}
 
-@test "e2e: without timeout, a probe that answers at once is not held to the deadline" {
-    with_dri_card
-    install_probe_binary
-    export MOCK_PROBE_RC=0 HELIX_EGL_PROBE_SECS=20
-    local p ms
-    p=$(path_without_timeout)
-
+    export MOCK_PROBE_HANG=0 MOCK_PROBE_RC=0 HELIX_EGL_PROBE_SECS=20
     ms=$(run_launcher_timed "$p")
-    run cat "$MOCK_INSTALL/helix_screen_backend.txt"
-    [ "$output" = "helix-screen egl" ]
-    # The deadline never fired, and the launcher did not wait it out.
+    [ "$(cat "$MOCK_INSTALL/helix_screen_backend.txt")" = "helix-screen egl" ]
     if grep -q "EGL probe did not answer" "$BATS_TEST_TMPDIR/launcher.log" || [ "$ms" -ge 15000 ]; then
-        echo "launcher took ${ms}ms; its log:"
-        cat "$BATS_TEST_TMPDIR/launcher.log"
-        return 1
+        fail "launcher took ${ms}ms: $(cat "$BATS_TEST_TMPDIR/launcher.log")"
     fi
 }
 
@@ -255,8 +251,6 @@ RUNEOF
     install_probe_binary
     local rc ms
 
-    # Bounds leave room for a loaded runner: the quick probe stays well under
-    # its 20 s deadline, the hung one reaches its 2 s deadline and stops.
     export MOCK_PROBE_RC=0 HELIX_EGL_PROBE_SECS=20
     read -r rc ms < <(run_deadline_fn "busybox sh")
     echo "probe deadline: rc=$rc ms=$ms, clock $(date +%T.%3N)"
@@ -280,15 +274,6 @@ RUNEOF
     [ "$output" = "helix-screen egl" ]
     run cat "$MOCK_INSTALL/timeout_calls.txt"
     [ "$output" = "10 $MOCK_INSTALL/bin/helix-screen --probe-egl" ]
-}
-
-@test "e2e: a crash on the EGL rung retries helix-screen with drm, not fbdev" {
-    install_crashing_binary "egl"
-    with_dri_card
-    run_launcher_once
-
-    run cat "$MOCK_INSTALL/runs.txt"
-    [ "$output" = "$(printf 'helix-screen egl\nhelix-screen drm')" ]
 }
 
 # Each row: environment, env file, launcher flag -> the logging arguments the app gets.
@@ -330,21 +315,18 @@ export HELIX_LOG_FILE=/tmp/x.log;;--log-dest=console;--log-dest=console --log-fi
 EOF
 }
 
-@test "splash PID routing end-to-end with mock watchdog" {
+# The launcher writes one status-file heartbeat before launching, so the boot
+# splash stays up until helix-screen signals it.
+@test "e2e: the splash PID reaches the watchdog, and the heartbeat is seeded only with a splash" {
     printf '#!/bin/sh\nfor arg in "$@"; do echo "$arg"; done > "$MOCK_INSTALL/watchdog_args.txt"\n' \
         > "$MOCK_INSTALL/bin/helix-watchdog"
     chmod +x "$MOCK_INSTALL/bin/helix-watchdog"
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-
     HELIX_SPLASH_PID=1476 HELIX_NO_SPLASH=0 sh "$MOCK_INSTALL/bin/helix-launcher.sh" 2>/dev/null || true
-
-    # --splash-pid is one of the watchdog's own args, before the -- separator.
+    # --splash-pid is the watchdog's own argument, before the -- separator.
     sed '/^--$/,$d' "$MOCK_INSTALL/watchdog_args.txt" | grep -q '^--splash-pid=1476$'
-}
+    rm "$MOCK_INSTALL/bin/helix-watchdog"
 
-# The launcher writes one status-file heartbeat before launching, so the boot
-# splash stays up until helix-screen signals it.
-@test "e2e: launcher seeds the splash heartbeat only when a splash is active" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
     export HELIX_SPLASH_PID=4242 HELIX_SPLASH_STATUS_FILE="$BATS_TEST_TMPDIR/splash-status"
     unset HELIX_DEBUG HELIX_NO_SPLASH

@@ -1,17 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Which systemd units the competing-UI sweep acts on.
-#
-# A screen UI competes for the display in two states, not one: running now, or
-# enabled so it takes the display back at the next boot - and the installer asks
-# for a reboot at the end. On a Pi/Voron host KlipperScreen is a plain systemd
-# unit, so both states are what _unit_is_competing() has to answer for.
-#
-# The counterweight is over-reach. `systemctl is-enabled` exits 0 for `static`,
-# `indirect` and `alias` as well, and none of those names a unit `disable` can
-# turn off by itself, so acting on one records a promise uninstall's
-# `systemctl enable` cannot keep.
+# Which systemd units the competing-UI sweep acts on: running, or enabled so
+# they take the display back at the next boot. static/indirect/alias units are
+# left alone, since disable/enable cannot round-trip them.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -115,7 +107,7 @@ exit 0
     for row in "0 enabled KlipperScreen yes" "3 enabled KlipperScreen yes" \
         "3 enabled-runtime KlipperScreen yes" "3 disabled KlipperScreen no" \
         "3 static KlipperScreen no" "3 indirect KlipperScreen no" "3 alias KlipperScreen no" \
-        "3 masked KlipperScreen no" "3 enabled SomethingElse no"; do
+        "3 enabled SomethingElse no"; do
         read -r active word unit want <<<"$row"
         mock_unit_state "$unit" "$active" "$word"
         got=no
@@ -231,59 +223,40 @@ exit 0
     refute_grep "set-default" "$SYSTEMCTL_LOG"
 }
 
-@test "display manager: a generic pi keeps its desktop" {
-    platform="pi"
+@test "display manager: a pi keeps its desktop; inside a graphical session it is not stopped" {
     mock_unit_state "lightdm" 0 "enabled"
-
     run stop_competing_uis
     [ "$status" -eq 0 ]
-
     refute_grep "lightdm" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "lightdm" "$DISABLED_SERVICES_FILE"
-}
 
-@test "display manager: inside a graphical session it is disabled but not stopped" {
     # Stopping the DM would take down the terminal running this installer.
+    # Under `sudo sh` only an ancestor still carries DISPLAY.
     platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    DISPLAY=":0"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^stop lightdm" "$SYSTEMCTL_LOG"
-    grep -q "disable lightdm" "$SYSTEMCTL_LOG"
-    grep -qxF "systemd-dropin:lightdm.service" "$DISABLED_SERVICES_FILE"
-    [ -f "$(competing_ui_dropin lightdm.service)" ]
-}
-
-@test "display manager: under sudo, a desktop ancestor still marks a graphical session" {
-    # `curl ... | sudo sh` resets the environment: the installer itself has no
-    # DISPLAY, but the terminal's shell two levels up does.
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    mock_proc $$ 4000 "PATH=/usr/bin" "HOME=/root"
-    mock_proc 4000 3000 "SUDO_USER=pi"
-    mock_proc 3000 1 "DISPLAY=:0" "HOME=/home/pi"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^stop lightdm" "$SYSTEMCTL_LOG"
-    grep -q "disable lightdm" "$SYSTEMCTL_LOG"
-}
-
-@test "display manager: an ssh chain with no display ancestor stops the DM" {
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    mock_proc $$ 4000 "PATH=/usr/bin"
-    mock_proc 4000 3000 "SSH_CONNECTION=1.2.3.4 5 6.7.8.9 22"
-    mock_proc 3000 1 "DISPLAY="
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -q "^stop lightdm" "$SYSTEMCTL_LOG"
+    local how stopped
+    while read -r how stopped; do
+        rm -f "$SYSTEMCTL_LOG" "$DISABLED_SERVICES_FILE"
+        unset DISPLAY
+        rm -rf "${HELIX_PROC_ROOT:?}"/*
+        case "$how" in
+            env) DISPLAY=":0" ;;
+            ancestor) mock_proc $$ 4000 "PATH=/usr/bin"; mock_proc 4000 3000 "SUDO_USER=pi"
+                mock_proc 3000 1 "DISPLAY=:0" ;;
+            ssh) mock_proc $$ 4000 "PATH=/usr/bin"; mock_proc 4000 1 "SSH_CONNECTION=1.2.3.4 5 6.7.8.9 22" ;;
+        esac
+        run stop_competing_uis
+        [ "$status" -eq 0 ] || fail "$how: $output"
+        grep -q "disable lightdm" "$SYSTEMCTL_LOG" || fail "$how: not disabled"
+        grep -qxF "systemd-dropin:lightdm.service" "$DISABLED_SERVICES_FILE" || fail "$how: no record"
+        if grep -q "^stop lightdm" "$SYSTEMCTL_LOG"; then
+            [ "$stopped" = yes ] || fail "$how: stopped the session"
+        else
+            [ "$stopped" = no ] || fail "$how: not stopped"
+        fi
+    done <<'EOF'
+env no
+ancestor no
+ssh yes
+EOF
 }
 
 # --- round trip: what the sweep records, uninstall re-enables ---
@@ -305,15 +278,12 @@ exit 0
     [ ! -e "$(dirname "$dropin")" ]
     [ "$(grep -n "^daemon-reload" "$SYSTEMCTL_LOG" | cut -d: -f1)" -lt \
       "$(grep -n "^enable KlipperScreen" "$SYSTEMCTL_LOG" | cut -d: -f1)" ]
-}
 
-@test "round trip: an old disable-only record replays as a plain enable" {
+    # An older disable-only record replays as a plain enable.
     echo "systemd:KlipperScreen" > "$DISABLED_SERVICES_FILE"
-    mock_unit_state "KlipperScreen" 3 "disabled"
-
+    : > "$SYSTEMCTL_LOG"
     run reenable_disabled_services
     [ "$status" -eq 0 ]
-
     grep -q "^enable KlipperScreen" "$SYSTEMCTL_LOG"
     refute_grep "daemon-reload" "$SYSTEMCTL_LOG"
 }

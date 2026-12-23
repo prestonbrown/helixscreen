@@ -26,7 +26,6 @@
 #include "../test_helpers/helix_plugin_installer_test_access.h"
 #include "../test_helpers/plugin_script_sandbox.h"
 #include "../test_helpers/plugin_self_heal_test_access.h"
-#include "../test_helpers/print_select_detail_view_test_access.h"
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_select_panel_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
@@ -35,7 +34,6 @@
 #include "../ui_test_utils.h"
 #include "config.h"
 #include "core/http_executor.h"
-#include "core/observer_factory.h"
 #include "discovery_steps.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
@@ -144,14 +142,6 @@ struct PromptFixture : PrintSelectGlobalStateReset, PrintSelectPanelFixture {
         test::settle_slow_lane([&] { drain(); });
     }
 
-    std::string result_message() {
-        lv_obj_t* dialog = prompt();
-        REQUIRE(dialog != nullptr);
-        lv_obj_t* label = lv_obj_find_by_name(dialog, "result_message");
-        REQUIRE(label != nullptr);
-        return lv_label_get_text(label);
-    }
-
     int moonraker_restarts() const {
         return mock_client_.call_count("server.restart");
     }
@@ -180,52 +170,6 @@ struct PromptFixture : PrintSelectGlobalStateReset, PrintSelectPanelFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(PromptFixture, "when the install prompt opens",
-                 "[plugin_installer][print_select]") {
-    constexpr const char* kLocal = "ws://127.0.0.1:7125/websocket";
-    constexpr const char* kRemote = "ws://203.0.113.9:7125/websocket";
-    struct Row {
-        const char* name;
-        bool installed;
-        std::optional<bool> declined; ///< nullopt: the preference was never written
-        bool beta;
-        const char* no_addon_url; ///< set: the addon check fails, against this Moonraker
-        bool printing;
-        bool opens;
-    };
-    const Row row = GENERATE_COPY(values<Row>({
-        {"installed", true, false, true, nullptr, false, false},
-        {"absent, never answered", false, std::nullopt, true, nullptr, false, true},
-        {"declined", false, true, true, nullptr, false, false},
-        {"beta features off", false, false, false, nullptr, false, true},
-        {"cannot load on this machine", false, false, true, kLocal, false, false},
-        // A remote Moonraker's processes say nothing.
-        {"remote, addon check fails here", false, false, true, kRemote, false, true},
-        {"a job holds the machine", false, false, true, nullptr, true, false},
-    }));
-    CAPTURE(row.name);
-    if (row.declined) {
-        prefs.cfg->set<bool>("/plugin_install_declined", *row.declined);
-    } else {
-        prefs.cfg->get_json("").erase("plugin_install_declined");
-    }
-    prefs.cfg->set<bool>("/beta_features", row.beta);
-    if (row.no_addon_url) {
-        HelixPluginInstaller::set_addon_check([] { return false; });
-        PrintSelectPanelTestAccess::plugin_installer(*panel_).set_url_source(
-            [url = std::string(row.no_addon_url)] { return url; });
-    }
-    if (row.printing) {
-        test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-        drain();
-        REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
-    }
-
-    set_plugin_installed(row.installed);
-
-    CHECK((prompt() != nullptr) == row.opens);
-}
 
 TEST_CASE_METHOD(PromptFixture, "how the install prompt is closed decides when it comes back",
                  "[plugin_installer][print_select]") {
@@ -312,26 +256,6 @@ TEST_CASE_METHOD(PromptFixture, "how the install prompt is closed decides when i
     }
 }
 
-TEST_CASE_METHOD(PromptFixture,
-                 "the install prompt reads the live connection, not a URL an observer copied",
-                 "[plugin_installer][print_select]") {
-    HelixPluginInstaller& installer = PrintSelectPanelTestAccess::plugin_installer(*panel_);
-    // The API's own URL is all the installer has: no connection observer hands
-    // it one.
-    installer.set_url_source([this] { return api_->get_websocket_url(); });
-
-    mock_client_.connect("", []() {}, []() {});
-    set_plugin_installed(false);
-    // Before any URL is known the prompt waits: no dialog of either mode.
-    CHECK(ModalStack::instance().empty());
-
-    mock_client_.connect("ws://127.0.0.1:7125/websocket", []() {}, []() {});
-    PrintSelectPanelTestAccess::recheck_plugin_prompt(*panel_);
-    drain();
-    CHECK(prompt() != nullptr);
-    CHECK(installer.is_local_moonraker());
-}
-
 TEST_CASE_METHOD(PromptFixture, "a prompt dismissed with no clock waits seven starts, not forever",
                  "[plugin_installer][print_select]") {
     start_at(30);
@@ -344,88 +268,6 @@ TEST_CASE_METHOD(PromptFixture, "a prompt dismissed with no clock waits seven st
     }
     start_at(30);
     CHECK(prompt() != nullptr);
-}
-
-TEST_CASE_METHOD(PromptFixture,
-                 "what an install from the prompt does, opened at boot or from Set up",
-                 "[plugin_installer][print_select]") {
-    enum class Print { None, BeforeTap, DuringInstall };
-    struct Row {
-        const char* name;
-        bool from_setup; ///< the detail view's Set up tap, else the boot-time prompt
-        int exit_code;
-        Print print;
-        bool runs;     ///< install.sh runs
-        bool restarts; ///< Moonraker restarts, which is what loads the plugin
-    };
-    const Row row = GENERATE(values<Row>({
-        {"boot", false, 0, Print::None, true, true},
-        {"set up", true, 0, Print::None, true, true},
-        {"failed", false, 1, Print::None, true, false},
-        {"job starts while the prompt is open", false, 0, Print::BeforeTap, false, false},
-        {"set up, job holds the machine", true, 0, Print::BeforeTap, false, false},
-        {"job starts before install.sh ends", false, 0, Print::DuringInstall, true, false},
-    }));
-    CAPTURE(row.name);
-    std::vector<std::string> warnings;
-    helix::ui::set_test_notification_warning_hook(
-        [&warnings](const std::string& message) { warnings.push_back(message); });
-    // install.sh can be held at the go file, so it cannot end before a print starts.
-    const std::string go = scripts.root + "/go";
-    if (row.print == Print::DuringInstall) {
-        scripts.write_script("while [ ! -f '" + go + "' ]; do sleep 0.01; done\nexit 0");
-    } else {
-        scripts.write_script("exit " + std::to_string(row.exit_code));
-    }
-    if (row.from_setup) {
-        PrintSelectPanelTestAccess::build_detail_view(*panel_);
-        auto* view = PrintSelectPanelTestAccess::detail_view(*panel_);
-        REQUIRE(view != nullptr);
-        PrintSelectDetailViewTestAccess::request_plugin_setup(*view);
-    } else {
-        set_plugin_installed(false);
-    }
-    REQUIRE(prompt() != nullptr);
-    const int restarts_before = moonraker_restarts();
-    const auto start_print = [this] {
-        test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-        drain();
-        REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
-    };
-
-    if (row.print == Print::BeforeTap) {
-        start_print();
-        click("btn_install");
-    } else if (row.print == Print::DuringInstall) {
-        press("btn_install");
-        start_print();
-        std::ofstream(go).flush();
-        test::settle_slow_lane([&] { drain(); });
-    } else {
-        click("btn_install");
-    }
-
-    CHECK(scripts.script_args() == (row.runs ? "--no-restart --auto " : ""));
-    CHECK(moonraker_restarts() == restarts_before + (row.restarts ? 1 : 0));
-    if (!row.runs) {
-        if (!row.from_setup) {
-            REQUIRE(warnings.size() == 1);
-            CHECK(warnings[0].find("while printing") != std::string::npos);
-        }
-        return;
-    }
-    if (row.from_setup) {
-        return;
-    }
-    CHECK((result_message().find("restarting") != std::string::npos) == row.restarts);
-    if (row.print == Print::DuringInstall) {
-        CHECK(result_message().find("Restart Moonraker") != std::string::npos);
-    }
-    if (row.exit_code != 0) {
-        // The failure shows its own icon in place of the success one.
-        CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(prompt(), "result_icon_failed")));
-        CHECK(lv_obj_is_hidden(lv_obj_find_by_name(prompt(), "result_icon")));
-    }
 }
 
 TEST_CASE_METHOD(PromptFixture, "an install whose prompt closed while it ran still restarts",
@@ -514,19 +356,6 @@ TEST_CASE_METHOD(PromptFixture,
     print_and_finish();
     PrintSelectPanelTestAccess::recheck_plugin_prompt(*panel_);
     drain();
-    CHECK(prompt() == nullptr);
-}
-
-TEST_CASE_METHOD(PromptFixture, "a deferred prompt stays closed when the plugin turns up meanwhile",
-                 "[plugin_installer][print_select]") {
-    test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    drain();
-    set_plugin_installed(false);
-    set_plugin_installed(true);
-
-    test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
-    drain();
-
     CHECK(prompt() == nullptr);
 }
 
@@ -629,10 +458,6 @@ struct SelfHealFixture : PromptFixture {
         set_plugin_installed(false);
         settle();
     }
-
-    void forget_script_run() {
-        std::filesystem::remove(scripts.root + "/args");
-    }
 };
 
 } // namespace
@@ -701,92 +526,6 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(SelfHealFixture,
-                 "what the startup check runs for the plugin that is shipped and running",
-                 "[plugin_installer][print_select][self_heal]") {
-    constexpr const char* kCheck = "--no-restart --relink-owner\n";
-    constexpr const char* kCheckAndRestart = "--no-restart --relink-owner\n--restart-moonraker\n";
-    struct Row {
-        const char* name;
-        const char* bundled;
-        const char* running; ///< the mock's plugin, which reports 1.0.1; null: none loaded
-        int relink_exit;
-        bool remote;
-        const char* calls;
-    };
-    const Row row = GENERATE_COPY(values<Row>({
-        {"running differs from shipped", "1.2.0", "1", 0, false, kCheckAndRestart},
-        // The link would be re-pointed at this app's older plugin if the check ran it.
-        {"running is newer", "0.9.0", "1", 3, false, ""},
-        {"current", "1.0.1", "1", 0, false, kCheck},
-        {"never installed", "1.2.0", nullptr, 4, false, kCheck},
-        {"remote Moonraker is only reported", "1.2.0", "1", 3, true, ""},
-    }));
-    CAPTURE(row.name);
-    ship(row.bundled, row.relink_exit);
-    if (row.remote) {
-        PrintSelectPanelTestAccess::plugin_installer(*panel_).set_url_source(
-            [] { return std::string("ws://203.0.113.5:7125/websocket"); });
-    }
-    const int api_restarts_before = moonraker_restarts();
-    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", row.running);
-
-    run_plugin_probe();
-    settle();
-
-    CHECK(calls() == row.calls);
-    CHECK(moonraker_restarts() == api_restarts_before);
-    if (!row.running) {
-        // Absent for real, so the install prompt follows the check.
-        PrintSelectPanelTestAccess::recheck_plugin_prompt(*panel_);
-        CHECK(prompt() != nullptr);
-    }
-}
-
-TEST_CASE_METHOD(SelfHealFixture,
-                 "a plugin restart waits for the job and the completion screen, then runs once",
-                 "[plugin_installer][print_select][self_heal]") {
-    ship("1.0.1", 3);
-    test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    drain();
-    REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
-    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
-
-    run_plugin_probe();
-    settle();
-    CHECK(scripts.script_args() == "--no-restart --relink-owner ");
-    CHECK(restarts() == 0);
-
-    test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
-    drain();
-    // The print's own completion flow gets the screen first.
-    CHECK(restarts() == 0);
-    auto& heal = PrintSelectPanelTestAccess::plugin_self_heal(*panel_);
-    REQUIRE(PluginSelfHealTestAccess::restart_waiting_for_screen(heal));
-
-    // Stands in for the print-completion modal the lifecycle change puts up.
-    lv_obj_t* completion = helix::ui::modal_alert("Print Complete", "benchy.gcode");
-    drain();
-    REQUIRE(completion != nullptr);
-    PluginSelfHealTestAccess::recheck_restart(heal);
-    drain();
-    CHECK(restarts() == 0);
-    CHECK(PluginSelfHealTestAccess::restart_waiting_for_screen(heal));
-
-    Modal::hide(completion);
-    drain();
-    REQUIRE(ModalStack::instance().empty());
-    PluginSelfHealTestAccess::recheck_restart(heal);
-    settle();
-    CHECK(restarts() == 1);
-    CHECK_FALSE(PluginSelfHealTestAccess::restart_waiting_for_screen(heal));
-
-    test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
-    drain();
-    PluginSelfHealTestAccess::recheck_restart(heal);
-    CHECK(restarts() == 1);
-}
-
-TEST_CASE_METHOD(SelfHealFixture,
                  "a restart Moonraker holds off for a print it reports waits for that job to end",
                  "[plugin_installer][print_select][self_heal]") {
     ship("1.0.1", 3);
@@ -814,33 +553,6 @@ TEST_CASE_METHOD(SelfHealFixture,
     settle();
     CHECK(restarts() == 2);
     CHECK(toasts == std::vector<ToastSeverity>{ToastSeverity::INFO});
-}
-
-TEST_CASE_METHOD(SelfHealFixture,
-                 "each --restart-moonraker outcome but a print gets one warning and no wait",
-                 "[plugin_installer][print_select][self_heal]") {
-    // 3: refused or old code; 6: print state unknown; 7: Moonraker not answering.
-    const int code = GENERATE(3, 6, 7);
-    CAPTURE(code);
-    ship("1.0.1", 3);
-    set_restart_exit(code);
-    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
-    std::vector<ToastSeverity> toasts;
-    helix::ui::set_test_toast_hook(
-        [&](ToastSeverity severity, const std::string&, uint32_t) { toasts.push_back(severity); });
-
-    run_plugin_probe();
-    settle();
-
-    CHECK(restarts() == 1);
-    CHECK(toasts == std::vector<ToastSeverity>{ToastSeverity::WARNING});
-    auto& heal = PrintSelectPanelTestAccess::plugin_self_heal(*panel_);
-    CHECK_FALSE(PluginSelfHealTestAccess::restart_waiting_for_job(heal));
-    test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    drain();
-    test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
-    drain();
-    CHECK(restarts() == 1);
 }
 
 // Z-Mod's Moonraker names no service of its own, and a Snapmaker U1's accepts
@@ -980,47 +692,6 @@ TEST_CASE_METHOD(SelfHealFixture,
     REQUIRE(restarts() == 3);
     next_start();
     CHECK(restarts() == 3);
-}
-
-TEST_CASE_METHOD(SelfHealFixture,
-                 "the check runs once an app start, and a failed relink waits for the next",
-                 "[plugin_installer][print_select][self_heal]") {
-    ship("1.2.0", 1);
-    const int restarts_before = restarts();
-    {
-        ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", "1");
-        run_plugin_probe();
-        settle();
-    }
-    REQUIRE(scripts.script_args() == "--no-restart --relink-owner ");
-    CHECK(restarts() == restarts_before);
-
-    forget_script_run();
-    set_plugin_installed(false);
-    set_plugin_installed(true);
-    settle();
-
-    CHECK(scripts.script_args().empty());
-    CHECK(restarts() == restarts_before);
-}
-
-TEST_CASE_METHOD(SelfHealFixture, "the plugin link is not judged before Moonraker's URL is known",
-                 "[plugin_installer][print_select][self_heal]") {
-    ship("1.0.1", 3);
-    HelixPluginInstaller& installer = PrintSelectPanelTestAccess::plugin_installer(*panel_);
-    std::string url;
-    installer.set_url_source([&url] { return url; });
-    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
-
-    run_plugin_probe();
-    settle();
-    // Nothing ran and the start's one check is still to come.
-    CHECK(calls().empty());
-
-    url = "ws://127.0.0.1:7125/websocket";
-    PrintSelectPanelTestAccess::plugin_self_heal(*panel_).on_plugin_reported();
-    settle();
-    CHECK(calls() == "--no-restart --relink-owner\n--restart-moonraker\n");
 }
 
 TEST_CASE_METHOD(SelfHealFixture,

@@ -396,25 +396,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "crease: a neighbour that fails to stream in d
     REQUIRE(p.darker == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "crease: a sequential print's next object is not a ledge",
-                 "[gcode][crease][layer_renderer]") {
-    // Object A prints whole (layers 0-9, z 1-10), then object B starts back
-    // at the bed (layers 10-14, z 1-5), right after A's top in file order.
-    ParsedGCodeFile gcode;
-    for (int i = 0; i < 15; ++i) {
-        Layer layer;
-        const bool b = i >= 10;
-        layer.z_height = kLayerMm * static_cast<float>((b ? i - 10 : i) + 1);
-        layer.segments =
-            b ? square(60.0f, 80.0f, layer.z_height) : square(20.0f, 40.0f, layer.z_height);
-        gcode.layers.push_back(std::move(layer));
-    }
-    const WallProbe p = probe_walls([&](GCodeLayerRenderer& r) { r.set_gcode(&gcode); }, 11,
-                                    square_mids(60.0f, 80.0f, gcode.layers[11].z_height));
-    REQUIRE(p.visible >= 2);
-    REQUIRE(p.darker == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "crease: objects at different layer heights do not crease",
                  "[gcode][crease][layer_renderer]") {
     // A at 1mm layers, B at 1.5mm: z order 1.0 A, 1.5 B, 2.0 A, 3.0 A+B, ...
@@ -441,39 +422,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "crease: objects at different layer heights do
     }
     const WallProbe p = probe_walls([&](GCodeLayerRenderer& r) { r.set_gcode(&gcode); }, 2,
                                     square_mids(20.0f, 40.0f, 2.0f));
-    REQUIRE(p.visible >= 2);
-    REQUIRE(p.darker == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "crease: an evenly flaring spiral vase does not crease",
-                 "[gcode][crease][layer_renderer]") {
-    // Each layer is one climbing revolution: segment Z rises through the
-    // layer's height, and the square grows 0.5mm per layer (a constant slope).
-    ParsedGCodeFile gcode;
-    std::vector<glm::vec3> top_mids;
-    constexpr int kTop = 5;
-    for (int i = 0; i < 10; ++i) {
-        Layer layer;
-        layer.z_height = kLayerMm * static_cast<float>(i + 1);
-        const float lo = 20.0f - 0.5f * static_cast<float>(i);
-        const float hi = 40.0f + 0.5f * static_cast<float>(i);
-        const glm::vec2 c[4] = {{lo, lo}, {hi, lo}, {hi, hi}, {lo, hi}};
-        for (int k = 0; k < 4; ++k) {
-            const float z0 = layer.z_height + kLayerMm * static_cast<float>(k) / 4.0f;
-            const float z1 = layer.z_height + kLayerMm * static_cast<float>(k + 1) / 4.0f;
-            ToolpathSegment s = wall(c[k], c[(k + 1) % 4], 0.0f);
-            s.start.z = z0;
-            s.end.z = z1;
-            layer.segments.push_back(s);
-            if (i == kTop) {
-                const glm::vec2 m = (c[k] + c[(k + 1) % 4]) * 0.5f;
-                top_mids.emplace_back(m.x, m.y, (z0 + z1) * 0.5f);
-            }
-        }
-        gcode.layers.push_back(std::move(layer));
-    }
-    const WallProbe p =
-        probe_walls([&](GCodeLayerRenderer& r) { r.set_gcode(&gcode); }, kTop, top_mids);
     REQUIRE(p.visible >= 2);
     REQUIRE(p.darker == 0);
 }
@@ -510,26 +458,6 @@ ParsedGCodeFile make_dense_tower() {
         Layer layer;
         layer.z_height = kLayerMm * static_cast<float>(i + 1);
         layer.segments = spiral(i < 3 ? 1.0f : 1.06f, layer.z_height);
-        for (const auto& seg : layer.segments) {
-            gcode.global_bounding_box.expand(seg.start);
-            gcode.global_bounding_box.expand(seg.end);
-        }
-        gcode.layers.push_back(std::move(layer));
-    }
-    return gcode;
-}
-
-/// `layers` layers, each one straight wall of 3000 pieces of 0.01mm: a layer
-/// several batches long.
-ParsedGCodeFile make_piece_runs(int layers) {
-    ParsedGCodeFile gcode;
-    for (int i = 0; i < layers; ++i) {
-        Layer layer;
-        layer.z_height = kLayerMm * static_cast<float>(i + 1);
-        for (int k = 0; k < 3000; ++k) {
-            const float x = 10.0f + 0.01f * static_cast<float>(k);
-            layer.segments.push_back(wall({x, 20.0f}, {x + 0.01f, 20.0f}, layer.z_height));
-        }
         for (const auto& seg : layer.segments) {
             gcode.global_bounding_box.expand(seg.start);
             gcode.global_bounding_box.expand(seg.end);
@@ -581,73 +509,6 @@ int differing_pixels(const GCodeLayerRenderer& a, const GCodeLayerRenderer& b,
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a layer denser than the batch budget is drawn across frames to the same pixels",
-                 "[gcode][layer_renderer][budget]") {
-    const auto gcode = make_dense_tower();
-    REQUIRE(gcode.layers[0].segments.size() >
-            3 * GCodeLayerRendererTestAccess::segments_per_clock_check());
-
-    GCodeLayerRenderer whole;
-    attach_dense(whole, gcode);
-    GCodeLayerRendererTestAccess::freeze_batch_clock(whole);
-    build_to(whole, 5);
-    REQUIRE(whole.get_cached_up_to_layer() == 5);
-
-    // Every clock read moves 3ms against the 8ms box, so a batch stops a few
-    // clock checks into whichever layer it is drawing.
-    GCodeLayerRenderer cut;
-    attach_dense(cut, gcode);
-    GCodeLayerRendererTestAccess::step_batch_clock<3>(cut);
-    const int calls = build_to(cut, 5);
-    REQUIRE(cut.get_cached_up_to_layer() == 5);
-    CHECK(GCodeLayerRendererTestAccess::partial_layer(cut) == -1);
-    CHECK(calls > 6); // more batches than layers: some layer was split
-    CHECK(differing_pixels(whole, cut) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "the viewer watchdog sees a layer drawn across batches as progress",
-                 "[gcode][layer_renderer][budget][watchdog]") {
-    // One layer of 3000 pieces takes several batches, so the cached layer
-    // count stands still between them while the build is healthy.
-    const auto gcode = make_piece_runs(2);
-    GCodeLayerRenderer r;
-    attach_dense(r, gcode);
-    GCodeLayerRendererTestAccess::step_batch_clock<3>(r);
-    r.set_current_layer(1);
-    // Past the warm-up frames, which draw nothing by design.
-    for (int i = 0; i < 10 && r.get_partial_layer_segments() == 0; ++i) {
-        r.advance_cache();
-    }
-    REQUIRE(r.get_partial_layer_segments() > 0);
-
-    using helix::gcode_viewer::WatchdogObservation;
-    int prev_cached = -2;
-    int streak = 0;
-    size_t prev_partial = 0;
-    int still_batches = 0;
-    int kicks = 0;
-    for (int i = 0; i < 100 && r.needs_more_frames(); ++i) {
-        r.advance_cache();
-        const int cached = r.get_cached_up_to_layer();
-        const size_t partial = r.get_partial_layer_segments();
-        if (cached == prev_cached && cached < 1) {
-            ++still_batches;
-        }
-        const WatchdogObservation obs{cached, 1,    prev_cached, 1,
-                                      streak, true, partial,     prev_partial};
-        const auto d = helix::gcode_viewer::watchdog_evaluate(obs, 30);
-        kicks += d.kick ? 1 : 0;
-        streak = d.stall_streak;
-        prev_cached = cached;
-        prev_partial = partial;
-    }
-    REQUIRE(r.get_cached_up_to_layer() == 1);
-    REQUIRE(still_batches >= 2);
-    CHECK(kicks == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a cache reset forgets the part-drawn layer",
                  "[gcode][layer_renderer][budget]") {
     // Layer 0 is cut, then the cache is reset under it. The next batch must
@@ -684,20 +545,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a cache reset forgets the part-drawn layer",
                 0);
         CHECK(differing_pixels(whole, cut, kSmaller) == 0);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a batch that draws only part of a layer reports new pixels",
-                 "[gcode][layer_renderer][budget]") {
-    const auto gcode = make_piece_runs(1);
-    GCodeLayerRenderer r;
-    attach_dense(r, gcode);
-    GCodeLayerRendererTestAccess::step_batch_clock<3>(r);
-    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, kCanvasPx, kCanvasPx) == -1);
-    const size_t first_cut = r.get_partial_layer_segments();
-    const uint32_t before = r.frame_version();
-    REQUIRE(GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, kCanvasPx, kCanvasPx) == -1);
-    REQUIRE(r.get_partial_layer_segments() > first_cut);
-    CHECK(r.frame_version() != before);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

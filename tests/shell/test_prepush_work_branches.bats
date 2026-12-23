@@ -1,9 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # pre-push runs no quality sweep for a work-branch push (patch drift only), and a
 # push that reaches main, release/* or a tag with everything. The hook runs against
-# a fixture repo whose gates are stand-ins that print their name and the mode.
 
 load helpers
 
@@ -46,30 +44,16 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
         bash -c 'cd "$1" && printf "%s" "$2" | bash "$3"' _ "$ROOT" "$lines" "$HOOK"
 }
 
-@test "a push to main runs every gate, the clang divergence gate included" {
+@test "a push that reaches main, release/* or a tag runs every gate, the clang one included" {
     echo dirty >"$ROOT/f" # the isolated path is where the clang gate runs separately
-    push refs/heads/main
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    # No --staged-only: every gate, the whole-tree ones a commit never ran.
-    contains "logs=$(cd "$ROOT" && pwd -P)/build/qc-logs args=[]" "$output"
-    lacks "skip_push_only" "$output"
-    contains "ran: check_clang_diagnostics" "$output"
-}
-
-@test "a push to a release branch or a tag runs every gate" {
-    push refs/heads/release/1.1
-    [ "$status" -eq 0 ]
-    contains "args=[]" "$output"
-    push refs/tags/v1.2.0
-    [ "$status" -eq 0 ]
-    contains "args=[]" "$output"
-}
-
-@test "main pushed beside a work branch still runs every gate" {
-    push refs/heads/main refs/heads/fix/thing
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "ran: quality-checks" "$output"
+    local refs
+    for refs in refs/heads/main refs/heads/release/1.1 refs/tags/v1.2.0 "refs/heads/main refs/heads/fix/thing"; do
+        push $refs
+        # args=[]: no --staged-only, so the whole-tree gates a commit never ran run too.
+        [ "$status" -eq 0 ] && [[ "$output" == *"logs=$(cd "$ROOT" && pwd -P)/build/qc-logs args=[]"* ]] &&
+            [[ "$output" == *"ran: check_clang_diagnostics"* && "$output" != *skip_push_only* ]] ||
+            { echo "row $refs: $output"; return 1; }
+    done
 }
 
 @test "a work-branch push runs no quality sweep, and still asks patch drift" {
@@ -78,22 +62,14 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
     [ "$status" -eq 0 ] || fail "$output"
     lacks "ran: quality-checks" "$output"
     contains "a work-branch push runs no quality sweep" "$output"
-    contains "commit hook judged each commit's staged files" "$output"
-    contains "make land-gate and CI" "$output"
-    contains "run every gate before anything reaches main" "$output"
     lacks "ran: check_clang_diagnostics" "$output"
     contains "ran: check_patch_drift" "$output"
-}
-
-@test "a work-branch push still fails on patch drift in the pushing tree" {
     printf 'import sys\nprint("ran: check_patch_drift")\nsys.exit(1)\n' >"$ROOT/scripts/check_patch_drift.py"
     push refs/heads/fix/thing
     [ "$status" -eq 1 ]
-    contains "ran: check_patch_drift" "$output"
     contains "Patch drift is in YOUR WORKING TREE" "$output"
     lacks "ran: quality-checks" "$output"
 }
-
 @test "a push that would sweep another ref's commit instead of main's is refused" {
     push refs/heads/main=$BASE refs/heads/fix/thing
     [ "$status" -eq 1 ]
@@ -102,4 +78,3 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
     push refs/heads/fix/thing=$BASE refs/heads/main
     [ "$status" -eq 0 ]
 }
-

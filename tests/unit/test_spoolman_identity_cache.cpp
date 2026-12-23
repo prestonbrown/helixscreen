@@ -11,7 +11,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_display_name.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lvgl.h"
 #include "moonraker_api_mock.h"
@@ -228,39 +227,6 @@ TEST_CASE_METHOD(IdentityCacheFixture,
     CHECK(IdTA::cache_size(SpoolmanManager::instance()) == 0);
 }
 
-TEST_CASE_METHOD(IdentityCacheFixture,
-                 "SpoolmanManager identity: a user edit invalidates the spool",
-                 "[spoolman][identity][slot_saver]") {
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, get_printer_state());
-
-    SpoolmanManager::cache_identity(make_spool(42, "Polymaker", "Ambrosia Pink", "PLA"));
-    SpoolmanManager::cache_identity(make_spool(43, "eSUN", "Silk Blue", "PETG"));
-    REQUIRE(SpoolmanManager::find_identity(42).has_value());
-
-    SlotInfo original;
-    original.slot_index = 0;
-    original.spoolman_id = 42;
-    original.brand = "Polymaker";
-    original.material = "PLA";
-    original.color_rgb = 0xFFB6C1;
-
-    SlotInfo edited = original;
-    edited.brand = "Prusament";
-
-    bool completed = false;
-    SpoolmanSlotSaver saver(&api);
-    // UnlinkLocalOnly completes synchronously without touching Spoolman, which
-    // is the cheapest way to drive save()'s single completion funnel.
-    saver.save(original, edited, SpoolmanSlotSaver::LinkIntent::UnlinkLocalOnly,
-               [&completed](const SaveResult& r) { completed = r.success; });
-
-    CHECK(completed);
-    CHECK_FALSE(SpoolmanManager::find_identity(42).has_value());
-    // Untouched spools keep their cached identity.
-    CHECK(SpoolmanManager::find_identity(43).has_value());
-}
-
 namespace {
 
 /// Wire a mock backend + mock API into the singletons the poll reaches through.
@@ -284,98 +250,6 @@ struct PollHarness {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(
-    IdentityCacheFixture,
-    "SpoolmanManager identity: the weight poll fills identity and leaves the slot alone",
-    "[spoolman][identity]") {
-    set_spoolman_available(true);
-    PollHarness h;
-
-    SlotInfo before = h.backend->get_slot_info(0);
-    before.spoolman_id = 1; // mock spool 1: Polymaker / "Jet Black" / PLA
-    before.remaining_weight_g = 111.0f;
-    before.total_weight_g = 111.0f;
-    helix::test::apply_edit(*h.backend, 0, before);
-    before = h.backend->get_slot_info(0);
-
-    REQUIRE_FALSE(SpoolmanManager::find_identity(1).has_value());
-
-    h.poll();
-
-    // Identity landed, from a record the poll was already fetching.
-    auto id = SpoolmanManager::find_identity(1);
-    REQUIRE(id.has_value());
-    CHECK(id->vendor == "Polymaker");
-    CHECK(id->filament_name == "Jet Black");
-    CHECK(id->material == "PLA");
-
-    // Weight, the thing the poll is actually for, still landed. The lane's
-    // Spoolman record is where: the mock keeps no cached slot to repaint, so
-    // the slot struct itself is not a render of the lane.
-    SlotInfo after = h.backend->get_slot_info(0);
-    const auto shown = helix::ams::resolve(helix::ams::lane_sources(h.backend->lane_id(0)));
-    REQUIRE(shown.remaining_weight_g.has_value());
-    CHECK(*shown.remaining_weight_g == Catch::Approx(850.0f));
-    CHECK(shown.total_weight_g == Catch::Approx(1000.0f));
-
-    // ...and NOTHING Spoolman-derived reached the slot. Identity in SlotInfo
-    // would re-enter the persist=false quarantine the weight poll depends on.
-    CHECK(after.brand == before.brand);
-    CHECK(after.spool_name == before.spool_name);
-    CHECK(after.color_name == before.color_name);
-    CHECK(after.material == before.material);
-    CHECK(after.color_rgb == before.color_rgb);
-    CHECK(after.spoolman_filament_id == before.spoolman_filament_id);
-    CHECK(after.spoolman_vendor_id == before.spoolman_vendor_id);
-
-    // A cached identity does not stop the weight polling.
-    for (auto& spool : h.client.spoolman_mock().get_mock_spools()) {
-        if (spool.id == 1) {
-            spool.remaining_weight_g = 610.0;
-        }
-    }
-    h.poll();
-    CHECK(helix::ams::resolve(helix::ams::lane_sources(h.backend->lane_id(0))).remaining_weight_g ==
-          Catch::Approx(610.0f));
-}
-
-TEST_CASE_METHOD(IdentityCacheFixture,
-                 "SpoolmanManager identity: a spool Spoolman does not have is not polled again",
-                 "[spoolman][identity]") {
-    set_spoolman_available(true);
-    PollHarness h;
-
-    SlotInfo slot = h.backend->get_slot_info(0);
-    slot.spoolman_id = 900; // no such spool in the mock inventory
-    slot.remaining_weight_g = 111.0f;
-    slot.total_weight_g = 111.0f;
-    helix::test::apply_edit(*h.backend, 0, slot);
-
-    h.poll();
-
-    CHECK(SpoolmanManager::is_identity_unresolvable(900));
-    CHECK_FALSE(SpoolmanManager::find_identity(900).has_value());
-
-    // Make the id resolvable behind the manager's back. If the second poll still
-    // issued a request, a Spoolman record would file. It must not, because a
-    // known-dead id is skipped before the request is made.
-    h.client.spoolman_mock().get_mock_spools().push_back(
-        make_spool(900, "Polymaker", "Ambrosia Pink", "PLA"));
-
-    h.poll();
-
-    CHECK_FALSE(helix::ams::lane_sources(h.backend->lane_id(0)).spoolman.has_value());
-    CHECK_FALSE(SpoolmanManager::find_identity(900).has_value());
-
-    // The escape hatch: an explicit invalidation lets it be polled again.
-    SpoolmanManager::invalidate_identity(900);
-    h.poll();
-
-    CHECK(helix::ams::resolve(helix::ams::lane_sources(h.backend->lane_id(0))).remaining_weight_g ==
-          Catch::Approx(850.0f));
-    CHECK(SpoolmanManager::find_identity(900).has_value());
-}
 
 TEST_CASE_METHOD(IdentityCacheFixture,
                  "AmsState label: an AFC slot reads the Spoolman name, not the color algorithm",

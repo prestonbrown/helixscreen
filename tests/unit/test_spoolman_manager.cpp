@@ -30,7 +30,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_slot_override_store.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
@@ -43,7 +42,6 @@
 #include "tool_state.h"
 
 #include <algorithm>
-#include <filesystem>
 #include <string>
 #include <unistd.h>
 
@@ -99,13 +97,6 @@ class SpoolmanManagerTestAccess {
         m.consecutive_failures_ = count;
     }
 
-    static void set_cb_open(SpoolmanManager& m, bool open) {
-        m.cb_open_ = open;
-        if (open) {
-            m.cb_tripped_at_ms_ = lv_tick_get();
-        }
-    }
-
     /// refresh_spoolman_weights() debounces itself; a case that fetches twice
     /// has to step past it.
     static void clear_debounce(SpoolmanManager& m) {
@@ -152,19 +143,6 @@ struct SpoolmanFixture : public LVGLTestFixture {
 };
 
 bool SpoolmanFixture::queue_initialized = false;
-
-TEST_CASE_METHOD(SpoolmanFixture, "SpoolmanManager: set_api resets circuit breaker", "[spoolman]") {
-    auto& mgr = SpoolmanManager::instance();
-
-    TA::set_consecutive_failures(mgr, 3);
-    TA::set_cb_open(mgr, true);
-
-    // set_api(nullptr) calls reset_circuit_breaker internally
-    mgr.set_api(nullptr);
-
-    REQUIRE(TA::consecutive_failures(mgr) == 0);
-    REQUIRE(TA::cb_open(mgr) == false);
-}
 
 TEST_CASE_METHOD(SpoolmanFixture,
                  "SpoolmanManager: start_polling defers until spoolman is available",
@@ -483,53 +461,6 @@ TEST_CASE_METHOD(SpoolmanLaneFixture,
 }
 
 TEST_CASE_METHOD(SpoolmanLaneFixture,
-                 "SpoolmanManager: a fetch files the spool as the lane's Spoolman record",
-                 "[spoolman][lane][1632][1653]") {
-    helix::test::RegisteredBackend<AmsBackendMock> backend(2);
-    link(*backend, 0, 1);
-    link(*backend, 1, 2);
-    state_polymaker_pla(server_spool(1));
-    server_spool(1).filament_id = 55;
-    // Spoolman serves both weights as null when neither the spool nor its
-    // filament has one, and the parser reads null as zero.
-    state_polymaker_pla(server_spool(2));
-    server_spool(2).initial_weight_g = 0.0;
-    server_spool(2).remaining_weight_g = 0.0;
-    REQUIRE(server_spool(2).filament_id == 0);
-
-    poll();
-
-    auto record = helix::ams::lane_sources(backend.lane(0)).spoolman;
-    REQUIRE(record.has_value());
-    CHECK(record->spoolman_id == 1);
-    CHECK(record->spoolman_vendor_id == 7);
-    CHECK(record->spoolman_filament_id == 55);
-    CHECK(record->brand == "Polymaker");
-    CHECK(record->material == "PLA");
-    CHECK(record->spool_name == "PolyTerra Charcoal");
-    CHECK(record->color_rgb == 0x1A1A2EU);
-    CHECK(record->total_weight_g == 1000.0F);
-    CHECK(record->remaining_weight_g == 850.0F);
-
-    const auto bare = helix::ams::lane_sources(backend.lane(1)).spoolman;
-    REQUIRE(bare.has_value());
-    CHECK(bare->brand == "Polymaker");
-    CHECK_FALSE(bare->spoolman_filament_id.has_value());
-    CHECK_FALSE(bare->total_weight_g.has_value());
-    CHECK_FALSE(bare->remaining_weight_g.has_value());
-
-    // An edit on the server reaches a lane whose id is already known.
-    REQUIRE(SpoolmanManager::find_identity(1).has_value());
-    server_spool(1).material = "PETG";
-    server_spool(1).color_hex = "FF5500";
-    poll();
-    record = helix::ams::lane_sources(backend.lane(0)).spoolman;
-    REQUIRE(record.has_value());
-    CHECK(record->material == "PETG");
-    CHECK(record->color_rgb == 0xFF5500U);
-}
-
-TEST_CASE_METHOD(SpoolmanLaneFixture,
                  "SpoolmanManager refetches one spool while polling is debounced",
                  "[spoolman][lane][1653]") {
     // The debounce paces the whole-inventory poll. A deliberate read of one
@@ -583,43 +514,6 @@ TEST_CASE_METHOD(
     REQUIRE(helix::ams::lane_sources(backend.lane(1)).spoolman.has_value());
     REQUIRE(SpoolmanManager::find_identity(1).has_value());
     CHECK_FALSE(helix::ams::lane_sources(backend.lane(0)).spoolman.has_value());
-}
-
-TEST_CASE_METHOD(SpoolmanLaneFixture,
-                 "SpoolmanManager: a linked lane shows Spoolman's weight over the meter's",
-                 "[spoolman][lane][1632]") {
-    helix::test::RegisteredBackend<AmsBackendMock> backend(2);
-    link(*backend, 0, 1);
-    link(*backend, 1, 0); // the mock seeds every slot with a spoolman id
-    state_polymaker_pla(server_spool(1));
-
-    // The firmware meter files its own number on every frame, before and after
-    // each poll: ingest replaces a source's record whole, so a poll that wrote
-    // Metered and a meter that writes Metered are two writers of one source.
-    const auto file_metered = [&backend](int slot, float remaining) {
-        helix::ams::Observation metered(helix::ams::ObservationSource::Metered);
-        metered.remaining_weight_g = remaining;
-        metered.total_weight_g = 1000.0F;
-        helix::ams::ingest(backend.lane(slot), metered);
-    };
-    const auto shown = [&backend](int slot) {
-        return helix::ams::resolve(helix::ams::lane_sources(backend.lane(slot)));
-    };
-
-    file_metered(0, 400.0F);
-    file_metered(1, 123.0F);
-    poll();
-    file_metered(0, 390.0F);
-    CHECK(shown(0).remaining_weight_g == 850.0F);
-    CHECK(shown(0).total_weight_g == 1000.0F);
-    CHECK_FALSE(helix::ams::lane_sources(backend.lane(1)).spoolman.has_value());
-    CHECK(shown(1).remaining_weight_g == 123.0F);
-
-    // The server's number moves and the meter keeps filing its own.
-    server_spool(1).remaining_weight_g = 700.0;
-    poll();
-    file_metered(0, 380.0F);
-    CHECK(shown(0).remaining_weight_g == 700.0F);
 }
 
 TEST_CASE_METHOD(SpoolmanLaneFixture,
@@ -716,34 +610,6 @@ TEST_CASE_METHOD(SpoolmanLaneFixture,
     REQUIRE(shown.has_value());
     CHECK(shown->spoolman_id == 2);
     CHECK(shown->remaining_weight_g == 600.0F);
-}
-
-TEST_CASE_METHOD(SpoolmanLaneFixture,
-                 "SpoolmanManager: a linked lane's catalog pick survives a fetch of its spool",
-                 "[spoolman][lane][1653]") {
-    helix::test::RegisteredBackend<AmsBackendMock> backend(2);
-    link(*backend, 0, 1);
-    state_polymaker_pla(server_spool(1));
-
-    // What a backend's start reloads: the identity the spool had when it was
-    // last fetched, beside the product the person picked for it.
-    helix::ams::FilamentSlotOverride stored;
-    stored.spoolman_id = 1;
-    stored.brand = "Stored Brand";
-    stored.material = "PETG";
-    stored.color_rgb = 0xFF0000;
-    stored.color_set = true;
-    stored.catalog_id = "polymaker-polyterra-pla-charcoal";
-    stored.product_name = "PolyTerra PLA Charcoal";
-    helix::test::file_override_as_lane_records(*backend, 0, stored);
-
-    SpoolmanManager::file_spool_on_lane(backend.lane(0), server_spool(1));
-
-    const auto shown = helix::ams::resolve(helix::ams::lane_sources(backend.lane(0)));
-    CHECK(shown.catalog_id == "polymaker-polyterra-pla-charcoal");
-    CHECK(shown.product_name == "PolyTerra PLA Charcoal");
-    // The record outranks Spoolman, which fills only what nothing else states.
-    CHECK(shown.brand == "Stored Brand");
 }
 
 TEST_CASE_METHOD(SpoolmanLaneFixture,

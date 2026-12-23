@@ -1,19 +1,10 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# An install already on disk outranks the platform default.
-#
-# The per-platform roots in set_install_paths are defaults for a FIRST install.
-# Once a tree exists, choosing a different root orphans it along with the user
-# config inside it, so what is on disk decides.
-#
-# The one exception is a root the platform declares superseded in
-# storage.previous_root, which is migrated rather than adopted;
-# tests/shell/test_k2_root_migration.bats covers that path.
-#
-# detect_pi_install_dir has always done this for the Pi branch. These cases pin
-# it for the embedded platforms, which are the ones whose roots a relocation
-# would actually move.
+# An install already on disk outranks the platform default root, which is for a
+# first install only: another root orphans the tree and the user config in it.
+# A root superseded by storage.previous_root is migrated instead
+# (test_k2_root_migration.bats).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -54,16 +45,6 @@ use_sandbox_dirs() {
              /mnt/UDISK/helixscreen; do
         _HELIX_KNOWN_INSTALL_DIRS="$_HELIX_KNOWN_INSTALL_DIRS $FAKE_ROOT$d"
     done
-}
-
-@test "k2: an existing install at a non-default root wins over the default" {
-    use_sandbox_dirs
-    local existing
-    existing="$(seed_install /mnt/UDISK/helixscreen)"
-
-    set_install_paths k2
-    [ "$INSTALL_DIR" = "$existing" ] || \
-        fail "k2 chose '$INSTALL_DIR'; the tree on disk is at '$existing'"
 }
 
 @test "snapmaker-u1: the init script follows the tree it adopted" {
@@ -120,4 +101,14 @@ use_sandbox_dirs() {
     set_install_paths k2
     [ "$INSTALL_DIR" = "/mnt/UDISK/helixscreen" ] || \
         fail "an empty directory was treated as an install: '$INSTALL_DIR'"
+}
+
+@test "k2: an existing install at a non-default root wins over the default" {
+    use_sandbox_dirs
+    local existing
+    existing="$(seed_install /mnt/UDISK/helixscreen)"
+
+    set_install_paths k2
+    [ "$INSTALL_DIR" = "$existing" ] || \
+        fail "k2 chose '$INSTALL_DIR'; the tree on disk is at '$existing'"
 }

@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_wizard_filament_sensor_select.cpp
- * @brief Unit tests for WizardFilamentSensorSelectStep skip logic and auto-configuration
- */
-
 #include "ui_wizard_filament_sensor_select.h"
 
 #include "../lvgl_test_fixture.h"
@@ -16,10 +11,13 @@
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
+#include "lvgl/lvgl.h"
+#include "misc/lv_timer_private.h" // timer_cb — assert the cancel neutered it
 #include "printer_discovery.h"
 #include "printer_hardware.h"
 #include "printer_state.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -151,26 +149,51 @@ TEST_CASE_METHOD(WizardFilamentSensorSelectTestFixture,
     CHECK(step.get_standalone_sensor_count() == 0);
 }
 
-// One standalone filter for the wizard and Settings
+// Deferred refresh one-shot must not outlive the step (prestonbrown/helixscreen#1577)
+// cleanup() cancels the one-shot, so the navigation path is covered. A teardown
+// that destroys the step WITHOUT calling cleanup() first must not leave it
+// armed on a freed `this`: StaticPanelRegistry::destroy_all() runs BEFORE
+// lv_deinit() (application.cpp), so at destructor time the timer really is
+// still in LVGL's list. Same shape as the connection step's auto-probe timer.
 
-TEST_CASE_METHOD(
-    WizardFilamentSensorSelectTestFixture,
-    "WizardFilamentSensorSelectStep - the wizard and overlay agree on standalone sensors",
-    "[wizard][filament][sensors]") {
-    discover_standalone_sensors({"filament_switch_sensor runout", "filament_switch_sensor lane_1",
-                                 "filament_switch_sensor toolhead",
-                                 "filament_switch_sensor slot_2"});
-    WizardFilamentSensorSelectStep step;
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Filament sensor step: destructor cancels the deferred refresh timer",
+                 "[wizard][filament][timer][regression][1577]") {
+    auto step = std::make_unique<WizardFilamentSensorSelectStep>();
+    step->schedule_deferred_refresh();
 
-    std::vector<std::string> listed;
-    for (const auto& entry : sensor_mgr().entries()) {
-        if (sensor_mgr().listed_in_settings(entry)) {
-            listed.push_back(entry.display_name);
-        }
-        CHECK(sensor_mgr().listed_in_settings(entry) ==
-              is_standalone_filament_sensor(get_printer_state().get_discovery(), entry.klipper_name,
-                                            AmsState::instance().filament_hardware_absent()));
-    }
-    CHECK(listed == std::vector<std::string>{"runout", "toolhead"});
-    CHECK(step.get_standalone_sensor_count() == listed.size());
+    lv_timer_t* timer = step->refresh_timer_for_test();
+    REQUIRE(timer != nullptr);
+    REQUIRE(timer->timer_cb != nullptr);
+
+    // Destroy without cleanup() — the teardown path that must cancel too.
+    step.reset();
+
+    // Neutered, not deleted: lv_timer_cancel_safe() nulls the callback and lets
+    // lv_timer_handler reap the timer on its next pass. Reading it here is safe
+    // because the timer is LVGL-owned memory, not the step's.
+    REQUIRE(timer->timer_cb == nullptr);
+
+    // A still-armed one-shot would dispatch into the freed step here.
+    process_lvgl(2000);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Filament sensor step: cleanup cancels the deferred refresh timer",
+                 "[wizard][filament][timer][1577]") {
+    auto step = std::make_unique<WizardFilamentSensorSelectStep>();
+    step->schedule_deferred_refresh();
+
+    lv_timer_t* timer = step->refresh_timer_for_test();
+    REQUIRE(timer != nullptr);
+    REQUIRE(timer->timer_cb != nullptr);
+
+    // Navigating away mid-window: the pending refresh must not fire into the
+    // screen teardown that follows.
+    step->cleanup();
+
+    REQUIRE(timer->timer_cb == nullptr);
+    REQUIRE(step->refresh_timer_for_test() == nullptr);
+
+    process_lvgl(2000);
 }

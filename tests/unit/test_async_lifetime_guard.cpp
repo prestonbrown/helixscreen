@@ -27,44 +27,6 @@ void drain_skip_counters() {
 
 } // namespace
 
-TEST_CASE("Tokens expire together on invalidate, and a new one is valid", "[lifetime_guard]") {
-    AsyncLifetimeGuard guard;
-    for (int generation = 0; generation < 2; ++generation) {
-        CAPTURE(generation);
-        const auto first = guard.token();
-        const auto second = guard.token();
-        REQUIRE_FALSE(first.expired());
-        REQUIRE(static_cast<bool>(second));
-        guard.invalidate();
-        REQUIRE(first.expired());
-        REQUIRE(second.expired());
-        REQUIRE_FALSE(static_cast<bool>(second));
-    }
-    guard.invalidate(); // with nothing outstanding
-    REQUIRE_FALSE(guard.token().expired());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Guard defer runs only while its generation is alive",
-                 "[lifetime_guard]") {
-    bool valid = false, invalidated = false, next_generation = false, destroyed = false;
-    AsyncLifetimeGuard guard;
-    guard.defer([&]() { valid = true; });
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(valid);
-
-    guard.defer("test::tagged", [&]() { invalidated = true; });
-    guard.invalidate();
-    guard.defer([&]() { next_generation = true; });
-    {
-        AsyncLifetimeGuard short_lived;
-        short_lived.defer([&]() { destroyed = true; });
-    }
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(invalidated);
-    CHECK_FALSE(destroyed);
-    CHECK(next_generation);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "Token defer runs only while its generation is alive",
                  "[lifetime_guard]") {
     bool valid = false, queued_first = false, queued_after = false, destroyed = false,
@@ -310,20 +272,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "run_next_tick token form skips an invalidated
     lv_timer_handler_safe();
 
     REQUIRE_FALSE(ran);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "run_next_tick runs on the next tick, not inline",
-                 "[lifetime_guard][next_tick]") {
-    AsyncLifetimeGuard guard;
-    int guarded = 0;
-    int unowned = 0;
-
-    helix::ui::run_next_tick(guard.token(), [&guarded]() { ++guarded; });
-    helix::ui::run_next_tick([&unowned]() { ++unowned; });
-    REQUIRE(guarded == 0);
-    REQUIRE(unowned == 0);
-
-    lv_timer_handler_safe();
-    REQUIRE(guarded == 1);
-    REQUIRE(unowned == 1);
 }

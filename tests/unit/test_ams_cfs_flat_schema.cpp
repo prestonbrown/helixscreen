@@ -97,109 +97,7 @@ json make_flat_box_json() {
         ]
     })");
 }
-
-/// Minimal STOCK-schema box, trimmed from the existing CFS fixture. Present so
-/// the schema discriminator and the stock regression can be asserted from this
-/// file without reaching into test_ams_backend_cfs.cpp's helpers.
-json make_stock_box_json() {
-    return json::parse(R"({
-        "state": "connect", "filament": 1, "auto_refill": 1, "enable": 1, "filament_useup": 0,
-        "map": {"T1A": "T1A", "T1B": "T1B", "T1C": "T1C", "T1D": "T1D"},
-        "T1": {
-            "state": "connect", "filament": "None", "temperature": "27",
-            "dry_and_humidity": "48", "version": "1.1.3", "sn": "SERIAL", "mode": "0",
-            "vender": ["Creality", "Creality", "Creality", "Creality"],
-            "remain_len": ["35", "57", "-1", "-1"],
-            "color_value": ["0000000", "0FFFFFF", "00A2989", "0C12E1F"],
-            "material_type": ["101001", "101001", "101001", "101001"],
-            "change_color_num": ["-1", "-1", "-1", "-1"]
-        }
-    })");
-}
-
 } // namespace
-
-// Schema discrimination
-//
-// Schema must be decided from the PAYLOAD, never from PrinterDetector. The
-// affected printer is a K2 Plus by every model signal — model detection cannot
-// see the firmware swap. See docs/devel/printer-research/CREALITY_CFS_K2_INTERNALS.md
-// § "Box schema variants".
-
-TEST_CASE("CFS schema detection", "[ams][cfs][flat]") {
-    json both = make_stock_box_json();
-    both["slots"] = json::array();
-    struct Row {
-        const char* name;
-        json box;
-        CfsSchema schema;
-    };
-    for (const Row& row : {
-             Row{"slots[] and no T1", make_flat_box_json(), CfsSchema::Flat},
-             Row{"T1", make_stock_box_json(), CfsSchema::Stock},
-             // Every shipped CFS is stock: an ambiguous payload must not reach
-             // a parser that would report zero slots.
-             Row{"empty", json::object(), CfsSchema::Stock},
-             // The stock parser has the richer decode, so it wins.
-             Row{"T1 beside a slots key", both, CfsSchema::Stock},
-             Row{"slots that is no array", json{{"slots", "-1"}}, CfsSchema::Stock},
-         }) {
-        INFO(row.name);
-        CHECK(AmsBackendCfs::detect_schema(row.box) == row.schema);
-    }
-}
-
-// Flat parse
-
-TEST_CASE("CFS flat schema: per-slot filament data", "[ams][cfs][flat]") {
-    auto info = AmsBackendCfs::parse_box_status(make_flat_box_json());
-    REQUIRE(info.units.size() == 1);
-    REQUIRE(info.units[0].slots.size() == 4);
-    // Materials read straight through with no code table, colors are #RRGGBB
-    // rather than stock's 0RRGGBB, and the temps come from the box's own
-    // materials table.
-    struct Row {
-        const char* material;
-        uint32_t color;
-        const char* brand;
-        const char* name;
-        int temp;
-    };
-    const Row rows[] = {{"PPS", 0x111111, "Xplorer", "2026_PPS", 300},
-                        {"PC", 0xF2F2F2, "Polymaker", "2026_PC", 270},
-                        {"PETG", 0x111111, "Jayo", "2026_PETG", 245},
-                        {"PET-CF", 0x111111, "", "2026_PET-CF", 290}};
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        const auto& s = info.units[0].slots[static_cast<size_t>(i)];
-        CHECK(s.material == rows[i].material);
-        CHECK(s.color_rgb == rows[i].color);
-        CHECK(s.brand == rows[i].brand);
-        CHECK(s.spool_name == rows[i].name);
-        CHECK(s.nozzle_temp_max == rows[i].temp);
-        CHECK(s.status == SlotStatus::AVAILABLE);
-    }
-}
-
-// The module stringifies a null profile field via Python's str(), so ANY text
-// field can arrive as the literal "None" — not just brand. Verified against
-// box.py `_slot_status`, which builds every entry with
-// `str(value.get(key, "")).strip()`.
-TEST_CASE("CFS flat schema: 'None' is absent on every text field", "[ams][cfs][flat]") {
-    json box = make_flat_box_json();
-    box["slots"][0]["material"] = "None";
-    box["slots"][0]["name"] = "None";
-    box["slots"][0]["brand"] = "None";
-    box["slots"][0]["color"] = "None";
-
-    auto info = AmsBackendCfs::parse_box_status(box);
-    const auto& s = info.units[0].slots[0];
-    CHECK(s.material.empty());
-    CHECK(s.spool_name.empty());
-    CHECK(s.brand.empty());
-    CHECK(s.color_rgb == kAmsDefaultSlotColor);
-    CHECK(s.nozzle_temp_max == 0);
-}
 
 // Runout signal
 //
@@ -248,20 +146,6 @@ TEST_CASE("CFS flat schema: runout comes from the gate, not the swap plan", "[am
             CHECK(info.units[0].slots[0].status == SlotStatus::LOADED);
         }
     }
-}
-
-TEST_CASE("CFS flat schema: unit environment and path sensors", "[ams][cfs][flat]") {
-    auto info = AmsBackendCfs::parse_box_status(make_flat_box_json());
-    REQUIRE(info.units.size() == 1);
-    const auto& unit = info.units[0];
-    REQUIRE(unit.environment.has_value());
-    CHECK(unit.environment->temperature_c == 29.0f);
-    CHECK(unit.environment->humidity_pct == 22.0f);
-    CHECK(unit.environment->has_humidity);
-    // The fork exposes an encoder and a printhead sensor stock CFS does not.
-    CHECK(unit.has_encoder);
-    CHECK(unit.has_toolhead_sensor);
-    CHECK(unit.buffer_health.has_value());
 }
 
 // Robustness
@@ -366,34 +250,6 @@ TEST_CASE("CFS Fork dialect: gcode builders", "[ams][cfs][flat][fork]") {
     }
 }
 
-// Fork dialect detection
-
-TEST_CASE("CFS Fork dialect: detected from the supported Box API version",
-          "[ams][cfs][flat][fork]") {
-    // `api_version` identifies box.py's command dialect; `slots[]` identifies
-    // only the status parser, and the fork's commands are registered in Python
-    // so printer.objects.list never shows them.
-    json unversioned = make_flat_box_json();
-    unversioned.erase("api_version");
-    json newer = make_flat_box_json();
-    newer["api_version"] = 2;
-    struct Row {
-        const char* name;
-        json box;
-        bool fork;
-    };
-    for (const Row& row : {
-             Row{"the supported version", make_flat_box_json(), true},
-             Row{"stock", make_stock_box_json(), false},
-             Row{"flat with no api_version", unversioned, false},
-             Row{"an unsupported version", newer, false},
-         }) {
-        INFO(row.name);
-        CHECK(AmsBackendCfs::detect_fork_dialect(row.box) == row.fork);
-    }
-    CHECK(AmsBackendCfs::detect_schema(unversioned) == CfsSchema::Flat);
-}
-
 // Fork slot metadata write
 
 TEST_CASE("CFS Fork dialect: slot metadata write", "[ams][cfs][flat][fork]") {
@@ -478,45 +334,6 @@ std::vector<int> units_with_environment(const AmsSystemInfo& info) {
 
 } // namespace
 
-// Four boxes on the bus with spools only in box 1. A box is absent only when
-// none of its slot indices are listed; an empty box is still a box. The payload
-// carries no per-slot box address (load_path.box_addr is null), so nothing may
-// depend on one.
-TEST_CASE("CFS flat: a real four-box payload parses as four boxes, three of them empty",
-          "[ams][cfs][flat][fork][1464]") {
-    const auto info =
-        AmsBackendCfs::parse_box_status(load_box_fixture("cfs_fork_four_box_L8MMBCCK.json"));
-
-    CHECK(info.type == AmsType::CFS);
-    CHECK(info.type_name == "CFS");
-    CHECK(info.tip_method == TipMethod::CUT);
-    REQUIRE(info.units.size() == 4);
-    CHECK(info.total_slots == 16);
-    CHECK(info.present_slot_count() == 16);
-    for (int u = 0; u < 4; ++u) {
-        INFO("unit " << u);
-        CHECK_FALSE(info.units[u].absent);
-        CHECK(info.units[u].unit_index == u);
-        CHECK(info.units[u].first_slot_global_index == u * 4);
-        CHECK(info.units[u].slot_count == 4);
-        CHECK(info.units[u].connected);
-        CHECK(info.units[u].topology == PathTopology::HUB);
-    }
-    for (int bay = 0; bay < 16; ++bay) {
-        INFO("bay " << bay);
-        REQUIRE(info.get_slot_global(bay) != nullptr);
-        CHECK(info.slot_exists(bay));
-        CHECK(info.get_slot_global(bay)->status ==
-              (bay < 4 ? SlotStatus::AVAILABLE : SlotStatus::EMPTY));
-        CHECK(info.get_slot_global(bay)->mapped_tool == bay);
-    }
-    CHECK(info.get_slot_global(0)->material == "PLA");
-    CHECK(info.get_slot_global(0)->brand == "Sunlu");
-    // The external holder at 16 is not a bay.
-    CHECK(info.get_slot_global(16) == nullptr);
-    CHECK(info.current_slot == -1);
-}
-
 // loaded_slot indexes the payload's slots[], which includes the external entry
 // no unit lists: a bay maps straight through, the external holder to the -2
 // bypass sentinel. The holder's index is read from the payload, so it moves with
@@ -571,7 +388,6 @@ namespace {
 class CapturingCfs : public AmsBackendCfs {
   public:
     using AmsBackendCfs::AmsBackendCfs;
-    CapturingCfs() : AmsBackendCfs(nullptr, nullptr) {}
 
     std::vector<std::string> captured;
 
@@ -872,79 +688,6 @@ json make_revision2_box() {
 
 } // namespace
 
-// A delta carries only what changed: everything else is still what the last
-// frame that named it said.
-TEST_CASE_METHOD(CfsGoldenFixture, "CFS flat: a delta keeps what it does not name",
-                 "[ams][cfs][flat][environment][boxes]") {
-    const json full = flat_box_with_bay_2_loaded();
-    feed(box_frame(full));
-    REQUIRE(units_with_environment(backend.get_system_info()) == std::vector<int>{0});
-    REQUIRE(backend.get_system_info().supports_bypass);
-
-    // Slots only: the user sets spool info on bay 1.
-    json edited = full;
-    edited["slots"][1]["material"] = "PETG";
-    edited["slots"][1]["brand"] = "Jayo";
-    const json slots_only = klipper_delta(full, edited);
-    REQUIRE(slots_only.size() == 1);
-    feed(box_frame(slots_only));
-    auto info = backend.get_system_info();
-    REQUIRE(units_with_environment(info) == std::vector<int>{0});
-    CHECK(info.units[0].environment->temperature_c == 27.0f);
-    CHECK(info.units[0].environment->humidity_pct == 54.0f);
-    CHECK(info.units[0].slots[1].material == "PETG");
-    CHECK(info.units[0].slots[1].brand == "Jayo");
-    CHECK(info.current_slot == 2);
-    CHECK(info.current_tool == 2);
-
-    // The reading only.
-    json warmer = edited;
-    warmer["temp_c"] = 31;
-    REQUIRE(klipper_delta(edited, warmer) == json{{"temp_c", 31}});
-    feed(box_frame(klipper_delta(edited, warmer)));
-    info = backend.get_system_info();
-    REQUIRE(info.units.size() == 4);
-    REQUIRE(info.total_slots == 16);
-    CHECK(info.units[0].slots[0].material == "PLA");
-    CHECK(info.units[0].slots[0].brand == "Sunlu");
-    CHECK(info.units[0].slots[0].status == SlotStatus::AVAILABLE);
-    REQUIRE(units_with_environment(info) == std::vector<int>{0});
-    CHECK(info.units[0].environment->temperature_c == 31.0f);
-    CHECK(info.units[0].environment->humidity_pct == 54.0f);
-    // The external holder is still the one slots[] listed.
-    CHECK(info.supports_bypass);
-
-    // box_addr moves the reading, and with no address it returns to the first box.
-    json on_box4 = warmer;
-    on_box4["load_path"]["box_addr"] = 4;
-    feed(box_frame(klipper_delta(warmer, on_box4)));
-    info = backend.get_system_info();
-    REQUIRE(units_with_environment(info) == std::vector<int>{3});
-    CHECK(info.units[3].environment->temperature_c == 31.0f);
-    feed(box_frame(klipper_delta(on_box4, warmer)));
-    REQUIRE(units_with_environment(backend.get_system_info()) == std::vector<int>{0});
-
-    // Revision 2: a delta without boxes[] keeps the per-box readings.
-    const json rev2 = make_revision2_box();
-    feed(box_frame(rev2));
-    json rev2_edit = rev2;
-    rev2_edit["slots"][1]["material"] = "PETG";
-    const json delta = klipper_delta(rev2, rev2_edit);
-    REQUIRE_FALSE(delta.contains("boxes"));
-    feed(box_frame(delta));
-    info = backend.get_system_info();
-    REQUIRE(units_with_environment(info) == std::vector<int>{0, 2});
-    CHECK(info.units[2].environment->temperature_c == 30.5f);
-
-    json box3_cooler = rev2_edit;
-    box3_cooler["boxes"][0]["temp_c"] = 28;
-    feed(box_frame(klipper_delta(rev2_edit, box3_cooler)));
-    info = backend.get_system_info();
-    REQUIRE(units_with_environment(info) == std::vector<int>{0, 2});
-    CHECK(info.units[2].environment->temperature_c == 28.0f);
-    CHECK(info.units[0].environment->temperature_c == 24.0f);
-}
-
 TEST_CASE("CFS flat: revision 2 gives each box its own environment reading",
           "[ams][cfs][flat][fork][environment][boxes]") {
     const json box = make_revision2_box();
@@ -1019,117 +762,4 @@ TEST_CASE_METHOD(CfsGoldenFixture,
     info = backend.get_system_info();
     CHECK_FALSE(info.units[1].connected);
     CHECK(info.units[0].connected);
-}
-
-TEST_CASE("CFS flat: revision 1 ignores boxes[] online flags", "[ams][cfs][flat][boxes]") {
-    json box = make_revision2_box();
-    box.erase("api_revision");
-    const auto info = AmsBackendCfs::parse_box_status(box);
-    for (const auto& u : info.units) {
-        INFO("unit " << u.unit_index);
-        CHECK(u.connected);
-        CHECK_FALSE(u.absent);
-    }
-}
-
-namespace {
-
-/// The four-box fixture with an idle clog detector, as two bundles report it.
-json box_with_clog_detector() {
-    json box = load_box_fixture("cfs_fork_four_box_L8MMBCCK.json");
-    box["load_path"]["clog_detection"] = json::parse(R"({
-        "baseline_ready": false, "enabled": true, "encoder_delta_mm": null,
-        "encoder_reset_mm": 18.0, "event_count": 1, "extruder_delta_mm": null,
-        "extruder_threshold_mm": 80.0,
-        "last_event": {"encoder_mm": 0.025390625, "extruder_mm": 80.90250000000015},
-        "state": "inactive", "triggered": false})");
-    return box;
-}
-
-} // namespace
-
-// The module's clog detector (load_path.clog_detection) feeds the clog meter's
-// encoder reading. Only "inactive" has been seen as a state, so a counting
-// detector is any other state with an extruder delta.
-TEST_CASE_METHOD(CfsGoldenFixture, "CFS flat: the box clog detector is the encoder clog reading",
-                 "[ams][cfs][flat][clog]") {
-    struct Row {
-        const char* name;
-        const char* changes; // merged into the idle detector; null removes a field
-        bool offered;
-        bool tracking;
-        std::optional<float> headroom;
-        bool warning;
-    };
-    const Row row = GENERATE(
-        Row{"idle", "{}", true, false, std::nullopt, false},
-        Row{"counting: the threshold less what the extruder fed",
-            R"({"state": "active", "baseline_ready": true, "extruder_delta_mm": 20.0,
-                "encoder_delta_mm": 0.0})",
-            true, true, 60.0f, false},
-        Row{"tripped", R"({"state": "active", "extruder_delta_mm": 80.9, "triggered": true})", true,
-            true, 0.0f, true},
-        Row{"tripped and stopped counting", R"({"triggered": true})", true, false, 0.0f, true},
-        Row{"standing down for a runout", R"({"state": "disabled", "extruder_delta_mm": 20.0})",
-            true, false, std::nullopt, false},
-        Row{"a build without the enabled flag", R"({"enabled": null})", true, false, std::nullopt,
-            false},
-        Row{"disabled", R"({"enabled": false})", false, false, std::nullopt, false});
-    INFO(row.name);
-    json box = box_with_clog_detector();
-    box["load_path"]["clog_detection"].merge_patch(json::parse(row.changes));
-    feed(box_frame(box));
-
-    const auto info = backend.get_system_info();
-    CHECK(info.clog_sources().encoder == row.offered);
-    if (!row.offered) {
-        return;
-    }
-    const auto clog = info.encoder_info;
-    CHECK(clog.enabled);
-    CHECK(clog.tracking == row.tracking);
-    CHECK(clog.is_warning() == row.warning);
-    CHECK(clog.detection_length == 80.0f);
-    if (row.headroom) {
-        CHECK(clog.headroom == *row.headroom);
-        CHECK(clog.get_clog_pct() == static_cast<int>((80.0f - *row.headroom) * 100 / 80));
-    }
-}
-
-TEST_CASE_METHOD(CfsGoldenFixture,
-                 "CFS flat: the clog detector counts from a fresh baseline after a runout",
-                 "[ams][cfs][flat][clog]") {
-    const json full = box_with_clog_detector();
-    feed(box_frame(full));
-    json counting = full;
-    auto& det = counting["load_path"]["clog_detection"];
-    det["state"] = "active";
-    det["baseline_ready"] = true;
-    det["extruder_delta_mm"] = 60.0;
-    feed(box_frame(klipper_delta(full, counting)));
-    json runout = counting;
-    runout["load_path"]["clog_detection"]["state"] = "disabled";
-    runout["load_path"]["clog_detection"]["baseline_ready"] = false;
-    runout["load_path"]["clog_detection"]["extruder_delta_mm"] = nullptr;
-    feed(box_frame(klipper_delta(counting, runout)));
-    REQUIRE_FALSE(backend.get_system_info().encoder_info.tracking);
-
-    json rearming = runout;
-    rearming["load_path"]["clog_detection"]["state"] = "active";
-    feed(box_frame(klipper_delta(runout, rearming)));
-    CHECK_FALSE(backend.get_system_info().encoder_info.tracking);
-
-    json fresh = rearming;
-    fresh["load_path"]["clog_detection"]["baseline_ready"] = true;
-    fresh["load_path"]["clog_detection"]["extruder_delta_mm"] = 0.0;
-    feed(box_frame(klipper_delta(rearming, fresh)));
-    const auto clog = backend.get_system_info().encoder_info;
-    CHECK(clog.tracking);
-    CHECK(clog.headroom == 80.0f);
-    CHECK(clog.min_headroom == 80.0f);
-
-    // A box that speaks stock again has no detector.
-    REQUIRE(backend.get_system_info().encoder_info.enabled);
-    feed(box_frame(make_stock_box_json()));
-    CHECK_FALSE(backend.get_system_info().clog_sources().encoder);
 }

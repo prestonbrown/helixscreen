@@ -155,9 +155,6 @@ class CfsRemapHelper : public AmsBackendCfs {
         info.color_rgb = color_rgb;
         return push_slot_identity_to_firmware(slot, info);
     }
-    AmsError push_info(int slot, const SlotInfo& info) {
-        return push_slot_identity_to_firmware(slot, info);
-    }
 
     // Capture the assembled load/swap/unload script that change_tool /
     // load_filament / unload_filament hand to dispatch_action_script. Returns

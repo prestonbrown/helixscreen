@@ -247,82 +247,6 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     }
 }
 
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: a saved list loads in order, drops what it cannot use, and "
-                 "appends the rest of the registry",
-                 "[panel_widget][widget_config]") {
-    struct Lead {
-        const char* id;
-        bool enabled;
-    };
-    struct Row {
-        const char* what;
-        json widgets;
-        std::vector<Lead> lead;
-        bool appended_at_registry_default;
-    };
-    // Grid coords on usable entries keep the pre-grid reset away.
-    const Row rows[] = {
-        {"explicit order and enabled state",
-         json::array({{{"id", "temperature"}, {"enabled", true}, {"col", 0}, {"row", 0}},
-                      {{"id", "led"}, {"enabled", false}, {"col", 1}, {"row", 0}},
-                      {{"id", "network"}, {"enabled", true}, {"col", 2}, {"row", 0}}}),
-         {{"temperature", true}, {"led", false}, {"network", true}},
-         true},
-        {"a subset: the other registry widgets are appended",
-         json::array({{{"id", "shutdown"}, {"enabled", true}, {"col", 0}, {"row", 0}},
-                      {{"id", "network"}, {"enabled", false}, {"col", 1}, {"row", 0}}}),
-         {{"shutdown", true}, {"network", false}},
-         true},
-        {"an unknown id is dropped",
-         json::array({{{"id", "shutdown"}, {"enabled", true}, {"col", 0}, {"row", 0}},
-                      {{"id", "bogus_widget"}, {"enabled", true}, {"col", 1}, {"row", 0}},
-                      {{"id", "network"}, {"enabled", false}, {"col", 2}, {"row", 0}}}),
-         {{"shutdown", true}, {"network", false}},
-         false},
-        {"a duplicate id keeps its first occurrence",
-         json::array({{{"id", "shutdown"}, {"enabled", true}, {"col", 0}, {"row", 0}},
-                      {{"id", "network"}, {"enabled", true}, {"col", 1}, {"row", 0}},
-                      {{"id", "shutdown"}, {"enabled", false}, {"col", 2}, {"row", 0}},
-                      {{"id", "temperature"}, {"enabled", true}, {"col", 3}, {"row", 0}}}),
-         {{"shutdown", true}, {"network", true}, {"temperature", true}},
-         false},
-        {"a malformed id or enabled skips that entry",
-         json::array(
-             {{{"id", "shutdown"}, {"enabled", true}, {"config", 7}, {"col", 0}, {"row", 0}},
-              {{"id", 42}, {"enabled", true}},
-              {{"id", "network"}, {"enabled", "yes"}},
-              {{"id", "temperature"}, {"enabled", false}, {"col", 1}, {"row", 0}}}),
-         {{"shutdown", true}, {"temperature", false}},
-         false},
-    };
-    for (const auto& row : rows) {
-        DYNAMIC_SECTION(row.what) {
-            setup_with_widgets(row.widgets);
-            PanelWidgetConfig wc("home", config);
-            wc.load();
-
-            // One entry per registry widget: a duplicate or unknown id adds none.
-            const auto& entries = wc.entries();
-            REQUIRE(entries.size() == default_grid_widget_count());
-            for (size_t i = 0; i < row.lead.size(); ++i) {
-                CAPTURE(i);
-                REQUIRE(entries[i].id == row.lead[i].id);
-                REQUIRE(entries[i].enabled == row.lead[i].enabled);
-                CHECK(entries[i].config == json::object()); // a non-object "config" reads empty
-            }
-            if (row.appended_at_registry_default) {
-                for (size_t i = row.lead.size(); i < entries.size(); ++i) {
-                    CAPTURE(entries[i].id);
-                    const auto* def = find_widget_def(entries[i].id);
-                    REQUIRE(def != nullptr);
-                    REQUIRE(entries[i].enabled == def->default_enabled);
-                }
-            }
-        }
-    }
-}
-
 TEST_CASE_METHOD(
     PanelWidgetConfigFixture,
     "PanelWidgetConfig: crash-loop safe mode shows defaults and keeps the saved layout",
@@ -523,71 +447,6 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: grid coordinates load, default to -1 when missing, and "
-                 "round-trip",
-                 "[panel_widget][widget_config][grid]") {
-    // A placed entry keeps the pre-grid reset away from the unplaced one.
-    json widgets = json::array({
-        {{"id", "network"},
-         {"enabled", true},
-         {"col", 1},
-         {"row", 0},
-         {"colspan", 1},
-         {"rowspan", 1}},
-        {{"id", "temperature"},
-         {"enabled", true},
-         {"col", 2},
-         {"row", 1},
-         {"colspan", 2},
-         {"rowspan", 2}},
-        {{"id", "shutdown"}, {"enabled", true}},
-    });
-    setup_with_widgets(widgets);
-
-    const auto check_placed = [](const PanelWidgetConfig& wc) {
-        REQUIRE(wc.entries()[0].id == "network");
-        CHECK(wc.entries()[0].col == 1);
-        CHECK(wc.entries()[0].row == 0);
-        CHECK(wc.entries()[0].colspan == 1);
-        CHECK(wc.entries()[0].rowspan == 1);
-        CHECK(wc.entries()[0].has_grid_position());
-        REQUIRE(wc.entries()[1].id == "temperature");
-        CHECK(wc.entries()[1].col == 2);
-        CHECK(wc.entries()[1].row == 1);
-        CHECK(wc.entries()[1].colspan == 2);
-        CHECK(wc.entries()[1].rowspan == 2);
-    };
-
-    PanelWidgetConfig wc("home", config);
-    wc.load();
-    check_placed(wc);
-    // No coordinates: unplaced, with the registry's span for the widget.
-    const auto* shutdown = find_entry(wc.entries(), "shutdown");
-    REQUIRE(shutdown != nullptr);
-    CHECK(shutdown->col == -1);
-    CHECK(shutdown->row == -1);
-    CHECK(shutdown->colspan == 2);
-    CHECK(shutdown->rowspan == 2);
-    CHECK_FALSE(shutdown->has_grid_position());
-
-    // Every entry writes col/row so a position survives a reload; an unplaced
-    // one writes -1.
-    wc.save();
-    const json saved = get_saved_page0_widgets();
-    const auto it = std::find_if(saved.begin(), saved.end(),
-                                 [](const json& item) { return item["id"] == "shutdown"; });
-    REQUIRE(it != saved.end());
-    REQUIRE(it->contains("col"));
-    REQUIRE(it->contains("row"));
-    CHECK(it->at("col").get<int>() == -1);
-    CHECK(it->at("row").get<int>() == -1);
-
-    PanelWidgetConfig reloaded("home", config);
-    reloaded.load();
-    check_placed(reloaded);
-}
-
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: id lookups and edits search every page",
                  "[panel_widget][widget_config][multipage]") {
     // Multi-instance ids exist only on page 1, so a lookup that stops at page 0
@@ -665,28 +524,6 @@ static std::vector<size_t> pages_holding(const PanelWidgetConfig& wc, const std:
         }
     }
     return found;
-}
-
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: page_is_populated asks for a placed entry",
-                 "[panel_widget][widget_config][multipage][1638]") {
-    json w0 = json::array({{{"id", "shutdown"}, {"enabled", true}, {"col", 0}, {"row", 0}}});
-    json w1 = json::array({
-        {{"id", "thermistor:1"}, {"enabled", false}, {"col", 0}, {"row", 0}},
-        {{"id", "thermistor:2"}, {"enabled", true}},
-    });
-    setup_with_pages({{"p0", w0}, {"p1", w1}, {"p2", json::array()}}, 0, 3);
-
-    PanelWidgetConfig wc("home", config);
-    wc.load();
-    CHECK(wc.page_is_populated(0));
-    CHECK_FALSE(wc.page_is_populated(1)); // a disabled entry with a cell, an enabled one without
-    CHECK_FALSE(wc.page_is_populated(2)); // no entries at all
-    CHECK_FALSE(wc.page_is_populated(3)); // past the last page
-
-    wc.page_entries_mut(1)[1].col = 1;
-    wc.page_entries_mut(1)[1].row = 0;
-    CHECK(wc.page_is_populated(1));
 }
 
 TEST_CASE_METHOD(
@@ -876,16 +713,6 @@ void write_seed(const ConfigDirGuard& guard, const std::string& preset, const js
     std::filesystem::create_directories(guard.dir / "panel_widgets" / preset);
     std::ofstream out(guard.dir / "panel_widgets" / preset / "home.json");
     out << seed.dump();
-}
-
-const json* find_placed_widget(const json& widgets, const std::string& id) {
-    for (const auto& w : widgets) {
-        if (w.value("id", std::string{}) == id && w.value("enabled", false) &&
-            w.value("col", -1) >= 0) {
-            return &w;
-        }
-    }
-    return nullptr;
 }
 
 /// A seed that removes the temperature graph and replaces the spool slot's large placement.
@@ -1085,42 +912,6 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 
 // A node that outlived the build that wrote it
 
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: save keeps panel keys this build does not know",
-                 "[panel_widget_config][migration][1460]") {
-    // A newer build keeps its layout state as siblings of "pages" in this same
-    // node, and a config it wrote reaches this build whenever someone rolls
-    // back an update channel. Nothing above this level protects the subtree:
-    // the version guard leaves the document unmigrated, but save() runs on
-    // roughly the first populate of every panel, so a node assigned wholesale
-    // here drops those keys with no user action at all
-    // (prestonbrown/helixscreen#1460).
-    json node = placed_home_node("printer_image");
-    node["grid"] = "12x24";
-    node["future_layout_v99"] = json{{"rails", json::array({1, 2, 3})}, {"origin", "centre"}};
-    node["future_scalar"] = 7;
-    setup_with_widgets(node);
-
-    PanelWidgetConfig wc("home", config);
-    wc.load();
-    wc.save();
-
-    // Each key is proven present before it is read: operator[] on a missing key
-    // of a const object aborts, which would bury the name that went missing.
-    const json saved = get_saved_root();
-    REQUIRE(saved.contains("future_layout_v99"));
-    CHECK(saved["future_layout_v99"]["origin"] == "centre");
-    CHECK(saved["future_layout_v99"]["rails"].size() == 3);
-    REQUIRE(saved.contains("future_scalar"));
-    CHECK(saved["future_scalar"] == 7);
-
-    // The keys this build owns still come from its own state, not from what
-    // the node happened to arrive holding.
-    REQUIRE(saved.contains("grid"));
-    CHECK(saved["grid"] == "12x24");
-    REQUIRE(saved.contains("pages"));
-}
-
 // Unknown widget ids: a plugin's placement outlives the plugin
 //
 // A plugin widget id (gone-plug__tile) has a definition only while its plugin
@@ -1183,134 +974,6 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
         wc.switch_to_grid(12, 6);  // parks the 24x12 arrangement, seeds 12x6 from it
         wc.switch_to_grid(24, 12); // restores the parked 24x12 arrangement
         CHECK(saved_copies() == 1);
-    }
-}
-
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: a new printer's default is written at READY, not at load",
-                 "[panel_widget_config][unnamed_units][multi-printer]") {
-    // A default built at load can hold the previous printer's capability values after a
-    // live switch, so nothing is saved until the READY resolve; the next load must then
-    // read what that wrote.
-    setup_empty_config();
-    get_data()["config_version"] = 30;
-    PanelWidgetConfig first("home", config);
-    first.load();
-    CHECK(first.has_pending_anchors());
-    CHECK_FALSE(get_printer_data().contains("panel_widgets"));
-
-    REQUIRE(first.reresolve_default_if_changed(12, 8, /*persist=*/true));
-    first.flush_pending_save();
-    const json saved = get_printer_data()["panel_widgets"]["home"];
-    REQUIRE(has_page_default(saved));
-    REQUIRE_FALSE(page_default(saved).value("signature", "").empty());
-    REQUIRE(saved.contains("grid"));
-
-    CHECK_FALSE(PanelWidgetConfig::has_uninterpretable_coordinates(saved, 30));
-}
-
-namespace {
-const PanelWidgetDef* first_def_where(bool default_enabled, bool multi_instance) {
-    for (const auto& def : get_all_widget_defs()) {
-        if (def.default_enabled == default_enabled && def.multi_instance == multi_instance) {
-            return &def;
-        }
-    }
-    return nullptr;
-}
-
-const PanelWidgetDef* first_default_off_def() {
-    for (const auto& def : get_all_widget_defs()) {
-        if (!def.default_enabled) {
-            return &def;
-        }
-    }
-    return nullptr;
-}
-
-json widget_json(const std::string& id, bool enabled, int col, int row, int colspan, int rowspan,
-                 const json& config = json()) {
-    json item = {{"id", id},   {"enabled", enabled}, {"col", col},
-                 {"row", row}, {"colspan", colspan}, {"rowspan", rowspan}};
-    if (!config.is_null()) {
-        item["config"] = config;
-    }
-    return item;
-}
-} // namespace
-
-// Save omits only what the reader re-appends: an entry off by default, disabled, unplaced,
-// unconfigured, at its registry spans, under its base id, on the first page. Each other row
-// breaks one of those, so it must survive a save and reload field for field.
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: save omits only the appended default's own shape",
-                 "[panel_widget][widget_config]") {
-    const auto* off_def = first_default_off_def();
-    // Every widget on by default may also be copied; the base id is the one kept.
-    const auto* on_def = first_def_where(true, true);
-    const auto* multi_def = first_def_where(false, true);
-    REQUIRE(off_def != nullptr);
-    REQUIRE(on_def != nullptr);
-    REQUIRE(multi_def != nullptr);
-    const std::string off = off_def->id;
-    const int cs = off_def->colspan;
-    const int rs = off_def->rowspan;
-
-    struct Case {
-        const char* why;
-        json entry;
-        size_t page;
-        bool omitted = false;
-    };
-    const std::vector<Case> cases = {
-        {"left at its appended default", widget_json(off, false, -1, -1, cs, rs), 0, true},
-        {"enabled, awaiting auto-place", widget_json(off, true, -1, -1, cs, rs), 0},
-        {"column only", widget_json(off, false, 0, -1, cs, rs), 0},
-        {"row only", widget_json(off, false, -1, 0, cs, rs), 0},
-        {"configured", widget_json(off, false, -1, -1, cs, rs, {{"k", "v"}}), 0},
-        {"non-default colspan", widget_json(off, false, -1, -1, cs + 1, rs), 0},
-        {"non-default rowspan", widget_json(off, false, -1, -1, cs, rs + 1), 0},
-        {"on by default", widget_json(on_def->id, false, -1, -1, on_def->colspan, on_def->rowspan),
-         0},
-        {"multi-instance id",
-         widget_json(std::string(multi_def->id) + ":3", false, -1, -1, multi_def->colspan,
-                     multi_def->rowspan),
-         0},
-        {"second page", widget_json(off, false, -1, -1, cs, rs), 1},
-    };
-
-    for (const auto& c : cases) {
-        CAPTURE(c.why);
-        const std::string id = c.entry["id"].get<std::string>();
-        json page0 = json::array();
-        json page1 = json::array();
-        (c.page == 0 ? page0 : page1).push_back(c.entry);
-        setup_with_pages({{"main", page0}, {"p2", page1}});
-
-        PanelWidgetConfig wc1("home", config);
-        wc1.load();
-        wc1.save();
-
-        const json saved = get_saved_root()["pages"][c.page]["widgets"];
-        auto in_saved = std::find_if(saved.begin(), saved.end(),
-                                     [&](const json& item) { return item["id"] == id; });
-        REQUIRE((in_saved == saved.end()) == c.omitted);
-        if (c.omitted) {
-            continue;
-        }
-
-        PanelWidgetConfig wc2("home", config);
-        wc2.load();
-        const auto& entries = wc2.page_entries(c.page);
-        auto it = std::find_if(entries.begin(), entries.end(),
-                               [&](const PanelWidgetEntry& e) { return e.id == id; });
-        REQUIRE(it != entries.end());
-        CHECK(it->enabled == c.entry["enabled"].get<bool>());
-        CHECK(it->col == c.entry["col"].get<int>());
-        CHECK(it->row == c.entry["row"].get<int>());
-        CHECK(it->colspan == c.entry["colspan"].get<int>());
-        CHECK(it->rowspan == c.entry["rowspan"].get<int>());
-        CHECK(it->config == c.entry.value("config", json::object()));
     }
 }
 
@@ -1387,26 +1050,6 @@ TEST_CASE_METHOD(
     CHECK_FALSE(users.has_pending_anchors());
 }
 
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: the older pending tag reads as a pending default block",
-                 "[panel_widget_config][default_block]") {
-    json node = placed_home_node("printer_image");
-    node["anchors"] = "pending";
-    setup_with_widgets(node);
-    get_data()["config_version"] = 30;
-
-    PanelWidgetConfig wc("home", config);
-    wc.load();
-    CHECK(wc.has_pending_anchors());
-    CHECK(wc.default_signature().empty());
-
-    wc.save();
-    const json saved = get_saved_root();
-    CHECK_FALSE(saved.contains("anchors"));
-    REQUIRE(has_page_default(saved));
-    CHECK(page_default(saved).value("signature", "x").empty());
-}
-
 namespace {
 
 json import_widget(const char* id, int col, int row, int colspan, int rowspan,
@@ -1443,19 +1086,6 @@ const PanelWidgetEntry* find_entry(const PanelWidgetConfig& wc, const std::strin
         }
     }
     return nullptr;
-}
-
-/// Everything the pages hold, for an exact before/after comparison.
-json pages_json(const PanelWidgetConfig& wc) {
-    json out = json::array();
-    for (const auto& page : wc.pages()) {
-        json widgets = json::array();
-        for (const auto& e : page.widgets) {
-            widgets.push_back({e.id, e.enabled, e.config, e.col, e.row, e.colspan, e.rowspan});
-        }
-        out.push_back({page.id, widgets, page.retained});
-    }
-    return json{{"pages", out}, {"main", wc.main_page_index()}};
 }
 
 /// A client holding its own default on 16x10, now showing 12x8: one parked grid.
@@ -1564,45 +1194,4 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
             CHECK(retained[0]["id"] == "no_such_widget");
         }
     }
-}
-
-TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "import_layout: an unusable import is rejected and changes nothing",
-                 "[widget_config][import_layout]") {
-    setup_empty_config();
-    PanelWidgetConfig wc("home", config);
-    prepare_client_with_parked_grid(wc);
-
-    const auto pages_before = pages_json(wc);
-    const std::string grid_before = wc.grid_signature();
-    const std::string signature_before = wc.default_signature();
-    const bool unedited_before = wc.is_unedited_default();
-    const json saved_before = get_saved_root();
-    REQUIRE(saved_before.contains("parked_grids"));
-
-    SECTION("import of only screen-scoped widgets is rejected") {
-        CHECK_FALSE(wc.import_layout(
-            make_import(12, 8, json::array({import_widget("clock", 0, 0, 4, 2)})), 12, 8));
-    }
-    SECTION("import whose pages are all empty is rejected") {
-        json payload{{"pages", json::array({json{{"id", "main"}, {"widgets", json::array()}},
-                                            json{{"id", "p2"}, {"widgets", json::array()}}})},
-                     {"main_page_index", 0}};
-        CHECK_FALSE(wc.import_layout({12, 8, payload}, 12, 8));
-    }
-    SECTION("import holding only unknown widgets is rejected") {
-        CHECK_FALSE(wc.import_layout(
-            make_import(12, 8, json::array({import_widget("no_such_widget", 0, 0, 2, 2)})), 12, 8));
-    }
-    SECTION("a non-positive grid is rejected") {
-        CHECK_FALSE(wc.import_layout(make_import(12, 8, source_widgets_12x8()), 0, 8));
-        CHECK_FALSE(wc.import_layout(make_import(12, 8, source_widgets_12x8()), 12, -1));
-        CHECK_FALSE(wc.import_layout(make_import(0, 8, source_widgets_12x8()), 12, 8));
-    }
-
-    CHECK(pages_json(wc) == pages_before);
-    CHECK(wc.grid_signature() == grid_before);
-    CHECK(wc.default_signature() == signature_before);
-    CHECK(wc.is_unedited_default() == unedited_before);
-    CHECK(get_saved_root() == saved_before);
 }

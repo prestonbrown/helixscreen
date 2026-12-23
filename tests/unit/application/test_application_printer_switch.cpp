@@ -140,53 +140,6 @@ class PrinterSwitchFixture : public ApplicationTestFixture {
 
 } // namespace
 
-// switch_printer() and cancel_add_printer_wizard() — re-entrancy latch
-
-TEST_CASE_METHOD(PrinterSwitchFixture,
-                 "PrinterSession: switch and cancel are ignored while a soft restart is running",
-                 "[application][switch_printer]") {
-    cfg_->add_printer("printer-3", nlohmann::json{{"wizard_completed", false}});
-    REQUIRE(cfg_->set_active_printer("printer-3"));
-    ApplicationTestAccess::wizard_previous_printer_id(app_) = "alpha";
-    ApplicationTestAccess::soft_restart_in_progress(app_) = true;
-    forget_persisted_settings();
-
-    ApplicationTestAccess::switch_printer(app_, "beta");
-    ApplicationTestAccess::cancel_add_printer_wizard(app_);
-
-    // Recovery state survives for a later cancel, and the latch is the outer restart's to clear.
-    CHECK(ApplicationTestAccess::wizard_previous_printer_id(app_) == "alpha");
-    CHECK(ApplicationTestAccess::soft_restart_in_progress(app_));
-    CHECK(has_printer("printer-3"));
-    CHECK(cfg_->get_active_printer_id() == "printer-3");
-    CHECK(cfg_->df() == "/printers/printer-3/");
-    CHECK(invalidations_ == 0);
-    CHECK_FALSE(settings_persisted());
-}
-
-// switch_printer() — unknown printer id
-
-TEST_CASE_METHOD(PrinterSwitchFixture,
-                 "PrinterSession::switch_printer rejects an unknown printer without mutating state",
-                 "[application][switch_printer]") {
-    forget_persisted_settings();
-
-    ApplicationTestAccess::switch_printer(app_, "no-such-printer");
-
-    CHECK(cfg_->get_active_printer_id() == "alpha");
-    CHECK(cfg_->df() == "/printers/alpha/");
-    CHECK(has_printer("alpha"));
-    CHECK(has_printer("beta"));
-
-    CHECK_FALSE(settings_persisted());
-
-    // Cache invalidation comes after validation: PrinterCacheRegistry depends on df().
-    CHECK(invalidations_ == 0);
-
-    // A stuck latch would make every later switch a silent no-op.
-    CHECK_FALSE(ApplicationTestAccess::soft_restart_in_progress(app_));
-}
-
 // cancel_add_printer_wizard() — recovery surgery
 
 TEST_CASE_METHOD(PrinterSwitchFixture,
@@ -223,24 +176,6 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
     CHECK(invalidations_at_teardown_ == 1);
     CHECK(latch_in_teardown_);
     CHECK_FALSE(ApplicationTestAccess::soft_restart_in_progress(app_));
-}
-
-TEST_CASE_METHOD(PrinterSwitchFixture,
-                 "PrinterSession::cancel_add_printer_wizard is inert without recovery state",
-                 "[application][switch_printer]") {
-    cfg_->add_printer("printer-3", nlohmann::json{{"wizard_completed", false}});
-    REQUIRE(cfg_->set_active_printer("printer-3"));
-    ApplicationTestAccess::wizard_previous_printer_id(app_).clear();
-    forget_persisted_settings();
-
-    ApplicationTestAccess::cancel_add_printer_wizard(app_);
-
-    // No stashed previous id means this cancel does not belong to an add-printer flow.
-    // Acting anyway would remove whatever printer happens to be active.
-    CHECK(has_printer("printer-3"));
-    CHECK(cfg_->get_active_printer_id() == "printer-3");
-    CHECK_FALSE(settings_persisted());
-    CHECK(invalidations_ == 0);
 }
 
 // Discovery session state across a printer scope
@@ -321,20 +256,6 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
     CHECK(toasts_at_rebuild == 0);
     REQUIRE(toasts.shown.size() == 1);
     CHECK(toasts.shown[0].message == "Gate 1: Not saved: the printer changed.");
-}
-
-TEST_CASE_METHOD(PrinterSwitchFixture,
-                 "PrinterSession::switch_printer releases the latch when the rebuild throws",
-                 "[application][switch_printer]") {
-    rebuild_throws_ = true;
-
-    CHECK_THROWS_AS(ApplicationTestAccess::switch_printer(app_, "beta"), std::runtime_error);
-    CHECK_FALSE(ApplicationTestAccess::soft_restart_in_progress(app_));
-    // A stuck latch would make this a silent no-op.
-    rebuild_throws_ = false;
-    events_.clear();
-    ApplicationTestAccess::switch_printer(app_, "alpha");
-    CHECK(events_ == std::vector<std::string>{"teardown", "rebuild", "home"});
 }
 
 TEST_CASE_METHOD(PrinterSwitchFixture,

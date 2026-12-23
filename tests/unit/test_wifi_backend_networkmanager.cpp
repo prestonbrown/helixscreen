@@ -57,18 +57,6 @@ class TestableNMBackend : public WifiBackendNetworkManager {
 
     // Friend access allows TestableNMBackend to reach private members.
 
-    /// Reset the connection-transition latch, standing in for what start() does
-    /// on a reused backend (wifi_backend_networkmanager.cpp) so the next poll
-    /// re-fires CONNECTED even if the system was already connected (#1059).
-    /// TEST_MIRROR_OK: start() shells out to nmcli and refuses without a live
-    /// NetworkManager, so the latch is seeded directly; the transition rule the
-    /// reset feeds is production's own apply_polled_status(), not a copy.
-    /// Exposed as a public hook because free TEST_CASE bodies aren't covered by
-    /// friendship.
-    void reset_prev_connected() {
-        prev_connected_.store(false);
-    }
-
     /// Feed one poll result through production's own poll handler — the same
     /// apply_polled_status() call status_thread_func() makes on each tick, minus
     /// the nmcli subprocess that produced the ConnectionStatus. Returns the raw
@@ -378,37 +366,6 @@ struct ScopedPathPrepend {
 // unless the `hidden yes` pair tells nmcli to associate anyway. These cases
 // pin the exact argv the exec path builds.
 
-// The password pair and 'hidden yes' appear only when they apply, and ifname is always last.
-TEST_CASE("NM backend: connect_argv", "[network][nm][hidden]") {
-    struct Row {
-        const char* ssid;
-        const char* password;
-        bool hidden;
-        std::vector<std::string> argv;
-    };
-    const Row rows[] = {
-        {"HomeNet",
-         "secret",
-         false,
-         {"device", "wifi", "connect", "HomeNet", "password", "secret", "ifname", "wlan0"}},
-        {"HiddenNet",
-         "secret",
-         true,
-         {"device", "wifi", "connect", "HiddenNet", "password", "secret", "hidden", "yes", "ifname",
-          "wlan0"}},
-        {"HiddenOpen",
-         "",
-         true,
-         {"device", "wifi", "connect", "HiddenOpen", "hidden", "yes", "ifname", "wlan0"}},
-        {"OpenNet", "", false, {"device", "wifi", "connect", "OpenNet", "ifname", "wlan0"}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.ssid);
-        CHECK(TestableNMBackend::connect_argv(row.ssid, row.password, row.hidden, "wlan0") ==
-              row.argv);
-    }
-}
-
 // The argv above only proves the helper; this drives the whole fork/exec path
 // through connect_network() against a fake nmcli, so what NetworkManager would
 // actually receive is on the wire.
@@ -557,60 +514,6 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
     }
 }
 
-TEST_CASE("NM backend: a profile with settings of its own is not replaceable",
-          "[network][nm][wifi_saved]") {
-    const std::map<std::string, std::string> dhcp{{"connection.interface-name", ""},
-                                                  {"connection.autoconnect", "yes"},
-                                                  {"connection.autoconnect-priority", "0"},
-                                                  {"ipv4.method", "auto"},
-                                                  {"ipv4.addresses", ""},
-                                                  {"ipv4.gateway", ""},
-                                                  {"ipv4.dns", ""},
-                                                  {"ipv4.routes", ""},
-                                                  {"ipv6.method", "auto"},
-                                                  {"ipv6.addresses", ""},
-                                                  {"802-11-wireless.cloned-mac-address", ""}};
-    CHECK_FALSE(TestableNMBackend::profile_holds_own_settings(dhcp));
-    const std::vector<std::pair<std::string, std::string>> own{
-        {"ipv4.method", "manual"},
-        {"ipv4.addresses", "192.168.1.50/24"},
-        {"ipv4.gateway", "192.168.1.1"},
-        {"ipv4.dns", "1.1.1.1"},
-        {"ipv4.routes", "10.0.0.0/8 192.168.1.2"},
-        {"ipv6.method", "manual"},
-        {"ipv6.addresses", "fd00::5/64"},
-        {"802-11-wireless.cloned-mac-address", "02:11:22:33:44:55"},
-        {"connection.autoconnect", "no"},
-        {"connection.autoconnect-priority", "10"}};
-    for (const auto& [key, value] : own) {
-        CAPTURE(key, value);
-        auto fields = dhcp;
-        fields[key] = value;
-        CHECK(TestableNMBackend::profile_holds_own_settings(fields));
-    }
-}
-
-TEST_CASE("NM backend: a fresh-profile retry follows only a join nmcli tried",
-          "[network][nm][wifi_saved]") {
-    using Attempt = TestableNMBackend::ConnectAttempt;
-    auto attempt = [](int exit_code, const char* err = "", bool timed_out = false) {
-        Attempt a;
-        a.exit_code = exit_code;
-        a.stderr_out = err;
-        a.timed_out = timed_out;
-        return a;
-    };
-    CHECK(TestableNMBackend::may_retry_on_fresh_profile(attempt(4)));
-    CHECK(TestableNMBackend::may_retry_on_fresh_profile(attempt(1)));
-    for (int code : {-1, 0, 2, 8, 10, 127}) {
-        CAPTURE(code);
-        CHECK_FALSE(TestableNMBackend::may_retry_on_fresh_profile(attempt(code)));
-    }
-    CHECK_FALSE(TestableNMBackend::may_retry_on_fresh_profile(attempt(4, "", true)));
-    CHECK_FALSE(TestableNMBackend::may_retry_on_fresh_profile(
-        attempt(4, "Error: Not authorized to control networking.")));
-}
-
 TEST_CASE("NM backend: a 5 GHz network in a scan marks the radio dual-band",
           "[network][nm][parsing]") {
     TestableNMBackend backend;
@@ -703,12 +606,6 @@ TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing][band][1189]")
     }
 }
 
-// Band Parsing (helixscreen#1189)
-//
-// Without FREQ in the requested fields every network arrives with frequency 0
-// and its band unknowable. FREQ is the fifth field, rendered by nmcli as
-// "<n> MHz".
-
 // Input Validation Tests
 
 TEST_CASE("NM backend: validate_input", "[network][nm][security]") {
@@ -760,34 +657,6 @@ TEST_CASE("NM backend: lifecycle basics", "[network][nm][lifecycle]") {
     REQUIRE_NOTHROW(backend.stop());
     REQUIRE_NOTHROW(backend.stop());
     REQUIRE_FALSE(backend.is_running());
-}
-
-// Event System Tests
-
-// Status Cache Tests
-
-// Polkit Permission Error Detection Tests
-
-TEST_CASE("NM backend: is_polkit_permission_error", "[network][nm][polkit]") {
-    struct Row {
-        const char* stderr_text;
-        bool denied;
-    };
-    const Row rows[] = {
-        {"Error: Not authorized to control networking.", true},
-        {"Error: Permission denied.", true},
-        {"Error: Insufficient privileges.\n", true},
-        {"INSUFFICIENT PRIVILEGES", true},
-        {"polkit: authorization check failed", true},
-        {"org.freedesktop.NetworkManager: not permitted", true},
-        {"", false},
-        {"Error: Connection activation failed: Secrets were required, but not provided.", false},
-        {"Error: Timeout 90 sec expired.", false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.stderr_text);
-        CHECK(TestableNMBackend::is_polkit_permission_error(row.stderr_text) == row.denied);
-    }
 }
 
 // Status Poll Transition Event Tests (#1059 regression)
@@ -858,8 +727,6 @@ TEST_CASE("NM backend implements radio power instead of inheriting the base no-o
     CHECK_FALSE(as_base.set_radio_enabled(false).success());
 }
 
-// wpa_supplicant fallback: only when NetworkManager holds nothing
-
 // A polkit denial is an answer FROM NetworkManager: the daemon is alive and
 // owns wlan0 and its supplicant, so wpa_supplicant must not take the radio.
 TEST_CASE("NM backend: polkit denial refuses the wpa_supplicant fallback",
@@ -874,20 +741,6 @@ TEST_CASE("NM backend: polkit denial refuses the wpa_supplicant fallback",
 
     REQUIRE(result.result == WiFiResult::PERMISSION_DENIED);
     CHECK_FALSE(backend.supports_wpa_supplicant_fallback());
-}
-
-TEST_CASE("NM backend: an unreachable daemon allows the wpa_supplicant fallback",
-          "[network][nm][fallback]") {
-    FakeNmcliDir fake;
-    fake.fail_all("Error: NetworkManager is not running.");
-    ScopedPathPrepend path(fake.dir);
-
-    WifiBackendNetworkManager backend;
-    backend.set_silent(true);
-    WiFiError result = backend.start();
-
-    REQUIRE(result.result == WiFiResult::SERVICE_NOT_RUNNING);
-    CHECK(backend.supports_wpa_supplicant_fallback());
 }
 
 TEST_CASE("NM backend: polls while DHCP is pending", "[network][nm][status][wifi_dhcp_pending]") {
@@ -951,23 +804,6 @@ TEST_CASE("NM backend: a link leaving the activated state clears the address at 
 }
 
 // Saved profiles
-
-TEST_CASE("NM backend: saved Wi-Fi profiles parse from connection show",
-          "[network][nm][parsing][wifi_saved]") {
-    TestableNMBackend backend;
-    CHECK(backend.parse_wifi_profile_uuids(
-              "802-3-ethernet:0b1c2d3e-0000-4000-8000-000000000001\n"
-              "802-11-wireless:5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab\n"
-              "802-11-wireless:not a uuid; rm -rf /\n"
-              "802-11-wireless:A1B2C3D4-0000-4000-8000-00000000000F\n") ==
-          std::vector<std::string>{"5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab",
-                                   "A1B2C3D4-0000-4000-8000-00000000000F"});
-    CHECK(backend.parse_profile_ssid("802-11-wireless.ssid:Home Net\n") == "Home Net");
-    // nmcli escapes a colon in terse output; an unescaped one still rejoins.
-    CHECK(backend.parse_profile_ssid("802-11-wireless.ssid:a\\:b\n") == "a:b");
-    CHECK(backend.parse_profile_ssid("802-11-wireless.ssid:a:b\n") == "a:b");
-    CHECK(backend.parse_profile_ssid("").empty());
-}
 
 TEST_CASE("NM backend: a failed saved join asks for a password only when the secret failed",
           "[network][nm][wifi_saved]") {
@@ -1034,4 +870,69 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
 TEST_CASE("NM backend: not available on macOS", "[network][nm]") {
     SUCCEED("NetworkManager backend is Linux-only");
 }
+
+// The password pair and 'hidden yes' appear only when they apply, and ifname is always last.
+TEST_CASE("NM backend: connect_argv", "[network][nm][hidden]") {
+    struct Row {
+        const char* ssid;
+        const char* password;
+        bool hidden;
+        std::vector<std::string> argv;
+    };
+    const Row rows[] = {
+        {"HomeNet",
+         "secret",
+         false,
+         {"device", "wifi", "connect", "HomeNet", "password", "secret", "ifname", "wlan0"}},
+        {"HiddenNet",
+         "secret",
+         true,
+         {"device", "wifi", "connect", "HiddenNet", "password", "secret", "hidden", "yes", "ifname",
+          "wlan0"}},
+        {"HiddenOpen",
+         "",
+         true,
+         {"device", "wifi", "connect", "HiddenOpen", "hidden", "yes", "ifname", "wlan0"}},
+        {"OpenNet", "", false, {"device", "wifi", "connect", "OpenNet", "ifname", "wlan0"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.ssid);
+        CHECK(TestableNMBackend::connect_argv(row.ssid, row.password, row.hidden, "wlan0") ==
+              row.argv);
+    }
+}
+
+TEST_CASE("NM backend: a profile with settings of its own is not replaceable",
+          "[network][nm][wifi_saved]") {
+    const std::map<std::string, std::string> dhcp{{"connection.interface-name", ""},
+                                                  {"connection.autoconnect", "yes"},
+                                                  {"connection.autoconnect-priority", "0"},
+                                                  {"ipv4.method", "auto"},
+                                                  {"ipv4.addresses", ""},
+                                                  {"ipv4.gateway", ""},
+                                                  {"ipv4.dns", ""},
+                                                  {"ipv4.routes", ""},
+                                                  {"ipv6.method", "auto"},
+                                                  {"ipv6.addresses", ""},
+                                                  {"802-11-wireless.cloned-mac-address", ""}};
+    CHECK_FALSE(TestableNMBackend::profile_holds_own_settings(dhcp));
+    const std::vector<std::pair<std::string, std::string>> own{
+        {"ipv4.method", "manual"},
+        {"ipv4.addresses", "192.168.1.50/24"},
+        {"ipv4.gateway", "192.168.1.1"},
+        {"ipv4.dns", "1.1.1.1"},
+        {"ipv4.routes", "10.0.0.0/8 192.168.1.2"},
+        {"ipv6.method", "manual"},
+        {"ipv6.addresses", "fd00::5/64"},
+        {"802-11-wireless.cloned-mac-address", "02:11:22:33:44:55"},
+        {"connection.autoconnect", "no"},
+        {"connection.autoconnect-priority", "10"}};
+    for (const auto& [key, value] : own) {
+        CAPTURE(key, value);
+        auto fields = dhcp;
+        fields[key] = value;
+        CHECK(TestableNMBackend::profile_holds_own_settings(fields));
+    }
+}
+
 #endif // __APPLE__

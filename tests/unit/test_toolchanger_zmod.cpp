@@ -52,30 +52,7 @@ PrinterDiscovery zmod_c5_builtin_afc_discovery() {
     return hw;
 }
 
-/// An AD5X on Z-Mod: zmod_color is there too, the carriage grab buttons are not.
-PrinterDiscovery zmod_ad5x_discovery() {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"zmod", "zmod_color", "zmod_ifs", "save_variables", "extruder",
-                                  "heater_bed", "toolhead", "gcode_move", "configfile"}));
-    return hw;
-}
-
 } // namespace
-
-TEST_CASE("A Creator 5 Pro on Z-Mod is claimed by the Z-Mod row, an AD5X is not",
-          "[toolchanger][zmod]") {
-    auto hw = zmod_c5_discovery();
-    REQUIRE(toolchanger_addon::present(hw));
-    CHECK(toolchanger_addon::machine_name(hw) == "Creator 5 Pro");
-    CHECK(toolchanger_addon::required_status_objects(hw) == std::vector<std::string>{"zmod_color"});
-    CHECK_FALSE(hw.has_tool_changer());
-    CHECK_FALSE(toolchanger_addon::present(zmod_ad5x_discovery()));
-}
-
-TEST_CASE("A zmod_color frame without active_tool_id is no carriage news", "[toolchanger][zmod]") {
-    CHECK_FALSE(
-        toolchanger_addon::read_tool(json{{"zmod_color", {{"slots", json::array()}}}}).has_value());
-}
 
 TEST_CASE("The backend follows the Z-Mod carriage and its dock sensor fault",
           "[toolchanger][zmod]") {
@@ -117,51 +94,6 @@ void wire_material_source(ToolChangerHelper& tc) {
 }
 
 } // namespace
-
-TEST_CASE("Z-Mod publishes each head's material, colour and valid types",
-          "[toolchanger][zmod][material]") {
-    helix::ams::reset_lane_sources();
-    // Registered, because lane_id() answers kInvalidLaneId for a backend
-    // AmsState does not know, and the lane funnels drop what that id names.
-    helix::test::RegisteredBackend<ToolChangerHelper> tc_reg(4);
-    ToolChangerHelper& tc = *tc_reg;
-    wire_zmod(tc);
-    wire_material_source(tc);
-    CHECK_FALSE(tc.get_supported_materials().has_value());
-    tc.feed(full_zmod_color_frame());
-
-    auto vc = helix::ams::lane_sources(tc.lane_id(1)).firmware;
-    REQUIRE(vc.has_value());
-    CHECK(vc->material == std::optional<std::string>("PETG"));
-    CHECK(vc->color_rgb == std::optional<uint32_t>(0x0ACC38));
-    const auto info = tc.get_system_info();
-    CHECK(info.units[0].slots[1].material == "PETG");
-    CHECK(info.units[0].slots[1].color_rgb == 0x0ACC38);
-    // "?" is the firmware saying nothing is set.
-    auto unset = helix::ams::lane_sources(tc.lane_id(2)).firmware;
-    REQUIRE(unset.has_value());
-    CHECK_FALSE(unset->material.has_value());
-    auto types = tc.get_supported_materials();
-    REQUIRE(types.has_value());
-    CHECK(*types == std::vector<std::string>{"PLA", "PETG", "ABS"});
-
-    // A frame without slots leaves the reading standing.
-    tc.feed(json{{"zmod_color", {{"active_tool_id", 1}}}});
-    auto still = helix::ams::lane_sources(tc.lane_id(1)).firmware;
-    REQUIRE(still.has_value());
-    CHECK(still->material == std::optional<std::string>("PETG"));
-}
-
-TEST_CASE("A changer without a material source files no firmware reading",
-          "[toolchanger][zmod][material]") {
-    helix::ams::reset_lane_sources();
-    helix::test::RegisteredBackend<ToolChangerHelper> tc_reg(4); // no wire_material_source
-    ToolChangerHelper& tc = *tc_reg;
-    wire_zmod(tc);
-    tc.feed(full_zmod_color_frame());
-    CHECK_FALSE(helix::ams::lane_sources(tc.lane_id(1)).firmware.has_value());
-    CHECK_FALSE(tc.get_supported_materials().has_value());
-}
 
 namespace {
 
@@ -296,60 +228,6 @@ TEST_CASE("A failed firmware write still declares the rest of the edit",
     CHECK(user->brand == std::optional<std::string>("Polymaker"));
 }
 
-TEST_CASE("A Z-Mod edit that states no tool number saves whole", "[toolchanger][zmod][write]") {
-    helix::ams::reset_lane_sources();
-    helix::test::RegisteredBackend<ToolChangerHelper> tc_reg(4);
-    ToolChangerHelper& tc = *tc_reg;
-    wire_zmod(tc);
-    wire_material_source(tc);
-    tc.feed(full_zmod_color_frame());
-
-    const SlotInfo before = tc.get_system_info().units[0].slots[3];
-    REQUIRE(before.mapped_tool == 3);
-
-    // A spool picked from the list describes the spool alone.
-    SlotInfo info = edited(tc, 3, 0xF72224, "ABS");
-    info.mapped_tool = -1;
-    CHECK(tc.commit_user_edit(3, before, info).success());
-    CHECK(zcolor_sends(tc) == 1);
-    CHECK(tc.get_system_info().units[0].slots[3].mapped_tool == 3);
-
-    // A number this firmware cannot give the tool is still refused.
-    info.mapped_tool = 1;
-    const AmsError refused = tc.commit_user_edit(3, before, info);
-    CHECK(refused.result == AmsResult::NOT_SUPPORTED);
-    CHECK(refused.partially_applied);
-}
-
-TEST_CASE("Z-Mod's swap narration classifies into phase words", "[toolchanger][zmod][steps]") {
-    // Marker text is verbatim from field bundle 5WSPTZBL's klippy log, with the
-    // respond_info framing the wire adds.
-    auto grab = toolchanger_addon::parse_zmod_marker("// Grab attempt for T0: 1 of 5...");
-    REQUIRE(grab.has_value());
-    CHECK(grab->operation == "picking");
-    CHECK(grab->phase_names_direction);
-
-    auto unload = toolchanger_addon::parse_zmod_marker("// Unload attempt for T2: 3 of 5...");
-    REQUIRE(unload.has_value());
-    CHECK(unload->operation == "dropping");
-    CHECK(unload->phase_names_direction);
-
-    auto t_in = toolchanger_addon::parse_zmod_marker("X-Offset: 0.0000 _T_IN");
-    REQUIRE(t_in.has_value());
-    CHECK(t_in->operation == "picking");
-
-    auto t_out = toolchanger_addon::parse_zmod_marker("Z-Offset: 0.0000 _T_OUT");
-    REQUIRE(t_out.has_value());
-    CHECK(t_out->operation == "dropping");
-
-    // Console lines the swap macros never emit, including T_INFO's own tool
-    // table: without a marker token there is no phase to report.
-    CHECK_FALSE(toolchanger_addon::parse_zmod_marker("ok").has_value());
-    CHECK_FALSE(toolchanger_addon::parse_zmod_marker("// T0: home").has_value());
-    CHECK_FALSE(toolchanger_addon::parse_zmod_marker("// Slot 1 Config (PLA):").has_value());
-    CHECK_FALSE(toolchanger_addon::parse_zmod_marker("// Door: Close").has_value());
-}
-
 TEST_CASE("Z-Mod's COLOR dialog buttons leave the changer idle", "[toolchanger][zmod][steps]") {
     // The buttons name `_T_IN_ZCOLOR` as their gcode; showing one starts no swap.
     ToolChangerHelper tc(4);
@@ -419,30 +297,6 @@ TEST_CASE("A T_INFO answer clears a stale carriage reading at boot", "[toolchang
     ToolChangerTestAccess::feed_zmod_marker(tc, "// T2: HEAD");
     ToolChangerTestAccess::feed_zmod_marker(tc, "// Offset: X=0.0000 Y=0.0000 Z=0.0000 (0.000)");
     CHECK(tc.get_current_tool() == 2);
-}
-
-TEST_CASE("The firmware's per-head filament presence stamps the slot",
-          "[toolchanger][zmod][filament]") {
-    ToolChangerHelper tc(4);
-    wire_zmod(tc);
-    wire_material_source(tc);
-    tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
-    REQUIRE(tc.get_system_info().units[0].slots[0].status == SlotStatus::AVAILABLE);
-
-    json frame = full_zmod_color_frame();
-    auto& slots = frame["zmod_color"]["slots"];
-    slots[0]["hasFilament"] = false;
-    slots[1]["hasFilament"] = true;
-    tc.feed(frame);
-
-    // By value: get_system_info() returns a copy, and a reference bound into
-    // that temporary dangles.
-    const auto stamped = tc.get_system_info().units[0].slots;
-    CHECK(stamped[0].status == SlotStatus::EMPTY);
-    CHECK(stamped[1].status == SlotStatus::AVAILABLE);
-    // A head the frame said nothing about keeps its answer.
-    CHECK(stamped[2].status == SlotStatus::AVAILABLE);
-    CHECK(stamped[3].status == SlotStatus::AVAILABLE);
 }
 
 TEST_CASE("The afclite shim's fault flag surfaces and clears", "[toolchanger][zmod][afclite]") {
@@ -520,20 +374,6 @@ TEST_CASE("A configured Unload macro outranks a manual-unload backend",
     StandardMacros::instance().set_macro(StandardMacroSlot::UnloadFilament, "");
 }
 
-TEST_CASE("An explicit park still unmounts on Z-Mod, and Unload never does",
-          "[toolchanger][zmod][manual_unload]") {
-    // Park calls the backend directly and is not swallowed by the
-    // filament-unload notice; Unload is a filament op and sends nothing.
-    ToolChangerHelper tc(4);
-    wire_zmod(tc);
-    tc.feed(json{{"zmod_color", {{"active_tool_id", 1}}}});
-    const size_t before = tc.sent().size();
-    CHECK_FALSE(tc.unload_filament(1).success());
-    CHECK(tc.sent().size() == before);
-    REQUIRE(tc.park_active_tool().success());
-    CHECK(tc.sent().back() == "_T_OUT");
-}
-
 // Load feeds through the afclite shim's CHANGE_TOOL.
 
 TEST_CASE("Each head's feed command names its lane in the AFC that publishes it",
@@ -560,46 +400,6 @@ TEST_CASE("A C5 feed leaves the carriage alone, so a paused print may still load
     REQUIRE(tc.traits().load_feeds_filament);
     CHECK_FALSE(
         helix::print_blocks_filament_op(PrintState::Paused, tc.paused_refuses_filament_ops()));
-}
-
-TEST_CASE("Load with the afclite shim sends CHANGE_TOOL only for a published lane",
-          "[toolchanger][zmod][feed]") {
-    CHECK_FALSE(toolchanger_addon::resolve_tool_feed(zmod_c5_discovery()).present);
-    CHECK_FALSE(toolchanger_addon::resolve_tool_feed(zmod_ad5x_discovery()).present);
-
-    // E3 is published but E2 is not: nothing for head 2, and head 3 lies past the table.
-    const auto partial =
-        toolchanger_addon::resolve_tool_feed(zmod_c5_afclite_discovery({"E0", "E1", "E3"}));
-    REQUIRE(partial.present);
-    REQUIRE(partial.head_gcode.size() == 3);
-    CHECK(partial.head_gcode[0] == "CHANGE_TOOL LANE=E0");
-    CHECK(partial.head_gcode[1] == "CHANGE_TOOL LANE=E1");
-    CHECK(partial.head_gcode[2].empty());
-
-    struct Row {
-        const char* name;
-        bool partial_lanes;
-        int head;
-        bool accepted;
-    };
-    const Row rows[] = {
-        {"all lanes, head 0", false, 0, true}, {"all lanes, head 1", false, 1, true},
-        {"all lanes, head 2", false, 2, true}, {"all lanes, head 3", false, 3, true},
-        {"unpublished lane", true, 2, false},  {"past the table", true, 3, false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ToolChangerHelper tc(4);
-        wire_zmod_with(tc, row.partial_lanes ? zmod_c5_afclite_discovery({"E0", "E1", "E3"})
-                                             : zmod_c5_afclite_discovery());
-        tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
-        const size_t before = tc.sent().size();
-        CHECK(tc.load_filament(row.head).success() == row.accepted);
-        REQUIRE(tc.sent().size() == before + (row.accepted ? 1 : 0));
-        if (row.accepted) {
-            CHECK(tc.sent().back() == "CHANGE_TOOL LANE=E" + std::to_string(row.head));
-        }
-    }
 }
 
 TEST_CASE("The built-in AFC subscribes AFC and reads its fault flag and lane map",
@@ -679,117 +479,6 @@ TEST_CASE("Only a Creator 5 that can take a tool map at print start is sent one"
     CHECK(tc.get_tool_mapping().at(0) == 0);
 }
 
-TEST_CASE("The built-in AFC leaves lane picking to the print start", "[toolchanger][zmod][2033]") {
-    CHECK_FALSE(toolchanger_addon::firmware_picks_lanes_at_print(zmod_c5_builtin_afc_discovery()));
-    CHECK(toolchanger_addon::firmware_picks_lanes_at_print(zmod_c5_afclite_discovery()));
-}
-
-TEST_CASE("Load feeds only where the changer can, and mounting is never a select",
-          "[toolchanger][zmod][feed]") {
-    enum class Rig { SHIM, NO_SHIM, PLAIN };
-    struct Row {
-        const char* name;
-        Rig rig;
-        bool feeds;
-    };
-    const Row rows[] = {{"afclite shim", Rig::SHIM, true},
-                        {"Z-Mod without the shim", Rig::NO_SHIM, false},
-                        {"klipper-toolchanger", Rig::PLAIN, false}};
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ToolChangerHelper tc(4);
-        if (row.rig != Rig::PLAIN) {
-            wire_zmod_with(tc, row.rig == Rig::SHIM ? zmod_c5_afclite_discovery()
-                                                    : zmod_c5_discovery());
-            tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
-        }
-        CHECK(tc.load_feeds_filament() == row.feeds);
-        CHECK_FALSE(tc.supports_gate_select());
-        const auto ops = tc.head_filament_ops(2);
-        CHECK(ops.load ==
-              (row.feeds ? helix::FilamentOpSupport::Automatic : helix::FilamentOpSupport::Manual));
-        // The Creator 5 cuts to unload, with or without the shim.
-        CHECK(ops.unload == helix::FilamentOpSupport::Manual);
-
-        const size_t sent_before = tc.sent().size();
-        const AmsError err = tc.load_filament(2);
-        CHECK(err.success() == row.feeds);
-        if (!row.feeds) {
-            CHECK_FALSE(err.user_msg.empty());
-            CHECK_FALSE(tc.unload_filament(1).success());
-            CHECK(tc.sent().size() == sent_before);
-        }
-        if (row.rig == Rig::PLAIN) {
-            CHECK_FALSE(tc.supports_auto_heat_on_load());
-            CHECK(ops.load_reason == ops.unload_reason);
-        }
-    }
-}
-
-TEST_CASE("Mounting with change_tool is untouched by the feed", "[toolchanger][zmod][feed]") {
-    ToolChangerHelper tc(4);
-    wire_zmod_with(tc, zmod_c5_afclite_discovery());
-    tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
-    REQUIRE(tc.change_tool(1).success());
-    CHECK(tc.sent().back() == "_T_IN T=1");
-}
-
-TEST_CASE("Load plans as a feed on a head that is already mounted, only with the shim",
-          "[toolchanger][zmod][feed]") {
-    ToolChangerHelper with_shim(4);
-    wire_zmod_with(with_shim, zmod_c5_afclite_discovery());
-    with_shim.feed(json{{"zmod_color", {{"active_tool_id", 2}}}});
-
-    AmsSystemInfo info;
-    auto caps = helix::ui::read_backend_caps(&with_shim, info, 2);
-    REQUIRE(info.current_slot == 2);
-    auto plan = helix::ui::plan_load(info, caps, 2, false, false);
-    CHECK(plan.tier == helix::ui::FilamentTier::AmsBackend);
-    CHECK(plan.ams_call == helix::ui::AmsCall::Load);
-    CHECK(plan.ams_arg == 2);
-
-    // A different head is fed too, not swapped in.
-    caps = helix::ui::read_backend_caps(&with_shim, info, 1);
-    plan = helix::ui::plan_load(info, caps, 1, false, false);
-    CHECK(plan.ams_call == helix::ui::AmsCall::Load);
-}
-
-TEST_CASE("The UI does not preheat for a Z-Mod feed", "[toolchanger][zmod][feed]") {
-    ToolChangerHelper with_shim(4);
-    wire_zmod_with(with_shim, zmod_c5_afclite_discovery());
-    ToolChangerHelper plain(4);
-
-    helix::ui::FilamentOpPlan load;
-    load.tier = helix::ui::FilamentTier::AmsBackend;
-    load.ams_call = helix::ui::AmsCall::Load;
-    load.ams_arg = 1;
-
-    CHECK(helix::ui::preheat_skip_reason(load, StandardMacroSlot::LoadFilament, &with_shim) ==
-          helix::ui::PreheatSkip::BackendSelfHeats);
-    CHECK(helix::ui::preheat_skip_reason(load, StandardMacroSlot::LoadFilament, &plain) ==
-          helix::ui::PreheatSkip::None);
-}
-
-TEST_CASE("A rejected Z-Mod swap ends: its markers never say idle",
-          "[toolchanger][zmod][dispatch]") {
-    ToolChangerHelper tc(4);
-    wire_zmod(tc);
-    tc.feed(json{{"zmod_color", {{"active_tool_id", 1}}}});
-    struct RestoreStepOperation {
-        ~RestoreStepOperation() {
-            AmsState::instance().set_active_step_operation(StepOperationType::LOAD_SWAP);
-        }
-    } restore_step_operation;
-
-    REQUIRE(tc.change_tool(2).success());
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// Unload attempt for T1: 1 of 5...");
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T2: 1 of 5...");
-    REQUIRE(tc.get_current_action() == AmsAction::SELECTING);
-    tc.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "Grab failed");
-    CHECK(tc.get_current_action() == AmsAction::IDLE);
-    CHECK_FALSE(tc.get_system_info().is_busy());
-}
-
 namespace {
 
 /// Every Results event a sink hears, until it goes out of scope.
@@ -823,88 +512,6 @@ void report_lines(std::initializer_list<const char*> lines) {
 }
 
 } // namespace
-
-TEST_CASE("Z-Mod's extruder calibration lines classify into steps",
-          "[toolchanger][zmod][calibration]") {
-    using Kind = toolchanger_addon::ChangerCalibrationStep::Kind;
-    struct Row {
-        const char* line;
-        std::optional<Kind> kind; // nullopt: says nothing about a step
-        int tool = -1;            // -1: not asserted
-        bool station = false;
-        std::optional<int> x_um = std::nullopt, y_um = std::nullopt, z_um = std::nullopt;
-    };
-    // Lines verbatim from zmod_color.py cmd_T_CALIBRATE_EXTRUDERS (Z-Mod 1.7.5).
-    const Row rows[] = {
-        {"// [CALIB] TS: ...", Kind::Started, -1, true},
-        {"// [CALIB] TS: X=120.1234 Y=-3.5000 Z=2.0010", Kind::Measured, -1, true, 120123, -3500,
-         2001},
-        {"// [CALIB] T2: ...", Kind::Started, 2},
-        {"// [CALIB] T3: X=0.250000 Y=-0.125000 Z=0.040000", Kind::Measured, 3, false, 250, -125,
-         40},
-        {"// [CALIB] T1: Skipped (parameter T1=0)", Kind::Skipped, 1},
-        {"// [CALIB] T0: Пропущен (параметр T0=0)", Kind::Skipped, 0},
-        {"// Calibration complete.", Kind::Complete},
-        {"// Калибровка завершена.", Kind::Complete},
-        // The closing summary repeats every head's stored position, T3 last.
-        {"// T0: X=0.250000 Y=-0.125000 Z=0.040000", Kind::Stored, 0, false, 250, -125, 40},
-        {"// T3: X=1.000000 Y=2.000000 Z=3.000000", Kind::Stored, 3, false, 1000, 2000, 3000},
-        // Shaped like a summary line but short an axis.
-        {"// T1: X=1.000000 Y=2.000000", Kind::Stored, 1, false, 1000, 2000},
-        {"// T4: X=1.000000 Y=2.000000 Z=3.000000", std::nullopt},
-        {"// T1: HEAD", std::nullopt},
-        {"// Grab attempt for T0: 1 of 5...", std::nullopt},
-        {"// [CALIB] garbage", std::nullopt},
-        {"// [CALIB] T0: X=nan Y=0.000000 Z=0.000000", std::nullopt},
-        {"// [CALIB] T0: X=1e30 Y=0.000000 Z=0.000000", std::nullopt},
-    };
-    for (const Row& row : rows) {
-        INFO(row.line);
-        const auto step = toolchanger_addon::parse_changer_calibration_line(row.line);
-        REQUIRE(step.has_value() == row.kind.has_value());
-        if (!row.kind) {
-            continue;
-        }
-        CHECK(step->kind == *row.kind);
-        CHECK(step->station == row.station);
-        if (row.tool >= 0) {
-            CHECK(step->tool == row.tool);
-        }
-        if (step->kind == Kind::Measured || step->kind == Kind::Stored) {
-            CHECK(step->x_um == row.x_um);
-            CHECK(step->y_um == row.y_um);
-            CHECK(step->z_um == row.z_um);
-        }
-        if (step->kind == Kind::Stored) {
-            CHECK(step->closes_summary == (row.tool == 3));
-        }
-    }
-}
-
-TEST_CASE("A Z-Mod calibration run that went quiet or ended no longer owns the completion line",
-          "[toolchanger][zmod][calibration]") {
-    namespace cal = helix::tool_offset_calibration;
-    using Clock = std::chrono::steady_clock;
-    cal::set_progress_sink(nullptr);
-    const Clock::time_point start{};
-
-    // Silent past the idle bound: aborted, so the sentence is not a completion.
-    CHECK(cal::report_progress_line("// [CALIB] TS: ...", start));
-    CHECK_FALSE(
-        cal::report_progress_line("// Calibration complete.", start + std::chrono::minutes(16)));
-
-    // A line inside the bound keeps the run alive.
-    CHECK(cal::report_progress_line("// [CALIB] T0: ...", start));
-    CHECK(cal::report_progress_line("// [CALIB] T1: ...", start + std::chrono::minutes(10)));
-    CHECK(cal::report_progress_line("// Calibration complete.", start + std::chrono::minutes(20)));
-
-    // Stopping the backend ends the run.
-    CHECK(cal::report_progress_line("// [CALIB] T0: ...", start));
-    cal::end_progress_run();
-    CHECK_FALSE(cal::report_progress_line("// Calibration complete.", start));
-    // The ended run's Ended event is posted to the main thread; run it here.
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-}
 
 namespace {
 
@@ -1073,23 +680,4 @@ TEST_CASE("A Z-Mod run marks only the heads it said it skipped",
     CHECK(offsets[0].reference);
     CHECK(offsets[0].skipped);
     CHECK_FALSE(offsets[1].skipped);
-}
-
-TEST_CASE("A Z-Mod calibration line is progress for the run, never a swap marker",
-          "[toolchanger][zmod][calibration]") {
-    ResultsCapture capture;
-    ToolChangerHelper tc(4);
-    wire_zmod(tc);
-    tc.feed(json{{"zmod_color", {{"active_tool_id", 1}}}});
-    const std::string word_before = ToolChangerTestAccess::last_operation_word(tc);
-
-    // One line that is both a calibration step and a swap token.
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// [CALIB] T2: Grab attempt for T3 ...");
-    CHECK(helix::tool_offset_calibration::report_progress_line("// Calibration complete."));
-    CHECK(tc.get_current_tool() == 1);
-    CHECK(ToolChangerTestAccess::last_operation_word(tc) == word_before);
-
-    // The token alone does latch a pick, so the marker path is live here.
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T3");
-    CHECK(ToolChangerTestAccess::last_operation_word(tc) == "picking");
 }

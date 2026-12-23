@@ -1,20 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Sweeping the payload install the mod's previous default root left behind.
-#
-# The payload root lives at the mod_data sibling of the mod's git tree; the
-# root it replaced sat at $HOST_MOD_ROOT/.bin/helixscreen, inside that tree.
-# An install from the old era left two things on the host: a HOST-side init
-# script (a payload install writes its init inside the mod's chroot instead)
-# and the tree itself. Left in place, the stale init fires at boot beside the
-# chroot's and the two instances fight over the display - and its stop is
-# name-based, so stopping either kills both.
-#
-# The invariant these cases hold: nothing is removed that cannot be
-# positively identified as ours. An init is judged by the root its DAEMON_DIR
-# names, a tree by the payload it carries, and both only once the replacement
-# at INSTALL_DIR is complete.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RELEASE_SH="$WORKTREE_ROOT/scripts/lib/installer/release.sh"
@@ -71,8 +57,6 @@ seed_old_tree() {
 host_init() {
     printf 'DAEMON_DIR="%s"\n' "$2" > "$INITD/$1"
 }
-
-# The stale init script
 
 @test "once the new root is complete, the old tree and a host init naming it go" {
     local name tree init spelling other="$SANDBOX/usr/data/config/mod"
@@ -131,44 +115,23 @@ installing at the old root|1|$OLD_ROOT|$OLD_ROOT|
 ROWS
 }
 
-# The stranded tree
-
-@test "the old tree stays when the new root has no runnable binary" {
-    seed_old_tree
-    mkdir -p "$INSTALL_DIR/config"
-    printf '{"operator":true}\n' > "$INSTALL_DIR/config/settings.json"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -d "$OLD_ROOT" ] || fail "removed the only working install on the device"
-    [ -f "$INITD/S90helixscreen" ] || true
+@test "the old tree and init stay while the new root is incomplete or the old one is not identifiably ours" {
+    local state
+    for state in "no binary" "config not carried" unidentifiable; do
+        rm -rf "$OLD_ROOT" "$INSTALL_DIR" "$INITD"/*
+        seed_verified_root
+        seed_old_tree
+        case $state in
+            "no binary") rm "$INSTALL_DIR/bin/helix-screen" ;;
+            "config not carried") rm -r "$INSTALL_DIR/config" ;;
+            unidentifiable) rm -rf "$OLD_ROOT"; mkdir -p "$OLD_ROOT/junk" ;;
+        esac
+        [ "$state" = unidentifiable ] || host_init S90helixscreen "$OLD_ROOT"
+        run cleanup_superseded_payload
+        [ "$status" -eq 0 ] && [ -d "$OLD_ROOT" ] || { echo "row: $state: tree removed: $output"; return 1; }
+        [ "$state" = unidentifiable ] || [ -f "$INITD/S90helixscreen" ] || { echo "row: $state: init removed"; return 1; }
+    done
 }
-
-@test "the old tree and init stay when the config was not carried" {
-    seed_old_tree
-    mkdir -p "$INSTALL_DIR/bin"
-    printf '#!/bin/sh\nexit 0\n' > "$INSTALL_DIR/bin/helix-screen"
-    chmod +x "$INSTALL_DIR/bin/helix-screen"
-    host_init S90helixscreen "$OLD_ROOT"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -d "$OLD_ROOT" ] || fail "removed the only copy of the operator's config"
-    [ -f "$INITD/S90helixscreen" ] || \
-        fail "the init went while its tree was kept: one install, half swept"
-}
-
-@test "an unidentifiable directory at the old path is left alone" {
-    seed_verified_root
-    mkdir -p "$OLD_ROOT/junk"
-    printf 'not ours\n' > "$OLD_ROOT/junk/payload.bin"
-
-    run cleanup_superseded_payload
-    [ "$status" -eq 0 ]
-    [ -d "$OLD_ROOT" ] || fail "removed a directory it could not identify"
-}
-
-# Ordering and wiring
 
 @test "the K2 migration still sweeps through the shared gates" {
     MIGRATE_FROM_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"

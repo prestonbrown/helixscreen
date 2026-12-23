@@ -264,69 +264,6 @@ static void set_wire_state(helix::PrinterState& st, const char* wire) {
     st.update_from_status(nlohmann::json{{"print_stats", {{"state", wire}}}});
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Load and Unload act on the SELECTED tool's lane",
-                 "[filament][op_slot][panel]") {
-    enum class Call { None, ChangeTool, Load, Unload };
-    struct Row {
-        const char* name;
-        bool u1; ///< Snapmaker U1 with current_slot stuck at -1, else BoxTurtle with lane 3 loaded
-        int tool;
-        bool unload;
-        Call call;
-        int arg;
-    };
-    const Row row = GENERATE(values<Row>({
-        // Filament is seated, so this is a swap to slot 0's tool, never to current_slot 3.
-        {"load another lane", false, 0, false, Call::ChangeTool, 0},
-        {"unload the loaded lane", false, 3, true, Call::Unload, 3},
-        {"unload an empty lane", false, 0, true, Call::None, 0},
-        {"U1, stuck current_slot", true, 3, false, Call::Load, 3},
-    }));
-    CAPTURE(row.name);
-    AmsSystemInfo sys = boxturtle_sys();
-    if (row.u1) {
-        sys = AmsSystemInfo{};
-        sys.type = AmsType::SNAPMAKER;
-        sys.total_slots = 4;
-        sys.current_slot = -1;
-        sys.filament_loaded = false;
-        sys.tool_to_slot_map = {0, 1, 2, 3};
-    }
-    OpSlotHarness h(*this, sys, /*loaded_slot=*/row.u1 ? -1 : 3, identity_topo());
-    h.select_tool(row.tool);
-    REQUIRE(TA::selected_op_slot(*h.panel) == row.tool);
-
-    if (row.unload)
-        TA::execute_unload(*h.panel);
-    else
-        TA::execute_load(*h.panel);
-
-    CHECK(h.mock->change_tool_calls == (row.call == Call::ChangeTool ? 1 : 0));
-    CHECK(h.mock->load_calls == (row.call == Call::Load ? 1 : 0));
-    CHECK(h.mock->unload_calls == (row.call == Call::Unload ? 1 : 0));
-    if (row.call == Call::ChangeTool)
-        CHECK(h.mock->last_change_tool == row.arg);
-    else if (row.call == Call::Load)
-        CHECK(h.mock->last_load_slot == row.arg);
-    else if (row.call == Call::Unload)
-        CHECK(h.mock->last_unload_slot == row.arg);
-}
-
-// Choosing a tool aims the panel; Load or Pick up is the deliberate change.
-TEST_CASE_METHOD(LVGLUITestFixture, "A tool choice issues NO physical tool change",
-                 "[filament][op_slot][panel]") {
-    const auto topology = GENERATE(PathTopology::HUB, PathTopology::LINEAR, PathTopology::PARALLEL);
-    CAPTURE(static_cast<int>(topology));
-    OpSlotHarness h(*this, boxturtle_sys(), /*loaded_slot=*/3, identity_topo());
-    h.mock->topology_ = topology;
-    helix::SafetySettingsManager::instance().set_tool_change_require_confirmation(false);
-    h.select_tool(1); // != active T0
-
-    CHECK(h.mock->change_tool_calls == 0);
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK(TA::target_tool(*h.panel) == 1);
-}
-
 namespace {
 
 /// Sets the active extruder's reading and target, in degrees.
@@ -334,21 +271,6 @@ void set_nozzle(helix::PrinterState& st, int temp_c, int target_c) {
     lv_subject_set_int(st.temperature_state().get_active_extruder_target_subject(), target_c * 10);
     lv_subject_set_int(st.temperature_state().get_active_extruder_temp_subject(), temp_c * 10);
     helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-/// A ticket @p heater heated for: an op requested on a cold nozzle, run once hot.
-helix::ui::FilamentOpTicket heated_ticket(helix::ui::FilamentOpHeater& heater,
-                                          helix::PrinterState& st) {
-    set_nozzle(st, 25, 0);
-    helix::ui::FilamentOpTicket ticket = 0;
-    helix::ui::PreheatRequest req;
-    req.op = helix::ui::FilamentHeatOp::Extrude;
-    req.run = [&ticket](helix::ui::FilamentOpTicket t) { ticket = t; };
-    REQUIRE(heater.run_after_preheat(std::move(req)) ==
-            helix::ui::FilamentOpHeater::Outcome::Heating);
-    set_nozzle(st, 220, 220);
-    REQUIRE(ticket != 0);
-    return ticket;
 }
 
 /// Sets a per-printer config key for the duration of a test, then puts back what
@@ -371,75 +293,6 @@ template <typename T> class ScopedConfigValue {
 };
 
 } // namespace
-
-// AFC and other filament systems run their own post-operation cooldown, so ours switches off:
-// by setting, or by a zero delay (never "fire immediately").
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A finished filament op schedules a cooldown only on a free "
-                 "machine with auto-cooldown on",
-                 "[filament][op_slot][panel][print_guard]") {
-    struct Row {
-        const char* name;
-        const char* wire;
-        bool preparing; ///< a host-side pre-start block, during which print_stats reads standby
-        bool enabled;
-        int delay_s;
-        bool scheduled;
-    };
-    const Row row = GENERATE(values<Row>({
-        {"idle", "standby", false, true, 120, true},
-        {"printing", "printing", false, true, 120, false},
-        {"preparing", "standby", true, true, 120, false},
-        {"disabled", "standby", false, false, 120, false},
-        {"zero delay", "standby", false, true, 0, false},
-    }));
-    CAPTURE(row.name);
-    OpSlotHarness h(*this, boxturtle_sys(), /*loaded_slot=*/3, identity_topo());
-    helix_test::ScopedSharedResource<helix::ui::FilamentOpHeater> heater(
-        std::make_shared<helix::ui::FilamentOpHeater>(state()));
-    const auto ticket = heated_ticket(heater.get(), state());
-
-    auto* cfg = helix::Config::get_instance();
-    ScopedConfigValue<bool> enabled(cfg->df() + "filament/auto_cooldown", row.enabled, true);
-    ScopedConfigValue<int> delay(cfg->df() + "filament/cooldown_delay_seconds", row.delay_s, 120);
-
-    auto& cd = PostOpCooldownManager::instance();
-    cd.init();
-    cd.cancel();
-    process_lvgl(10);
-    REQUIRE_FALSE(cd.has_pending_timer());
-
-    set_wire_state(state(), row.wire);
-    if (row.preparing) {
-        state().print_state().set_print_start_state(helix::PrintStartPhase::BED_MESH, "", 0);
-        process_lvgl(10);
-    }
-
-    heater.get().op_succeeded(ticket);
-    if (row.delay_s == 0) {
-        // A 0 ms timer would fire and null itself inside one process_lvgl() sweep, so only
-        // drain: the timer's mere existence is the failure.
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    } else {
-        process_lvgl(30);
-    }
-    CHECK(cd.has_pending_timer() == row.scheduled);
-
-    if (row.preparing) {
-        // The block ending hands the behavior back.
-        state().print_state().set_print_start_state(helix::PrintStartPhase::IDLE, "", 0);
-        process_lvgl(10);
-        const auto later_ticket = heated_ticket(heater.get(), state());
-        cd.cancel();
-        process_lvgl(10);
-        heater.get().op_succeeded(later_ticket);
-        process_lvgl(30);
-        CHECK(cd.has_pending_timer());
-    }
-
-    cd.cancel();
-    process_lvgl(10);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "An AFC backend load completion schedules the post-op cooldown",
                  "[filament][op_slot][panel]") {

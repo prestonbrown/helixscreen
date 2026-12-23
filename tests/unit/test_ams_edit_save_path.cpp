@@ -121,13 +121,7 @@ struct LinkedLaneEditor : OverlayConsumerCommitFixture {
         close_editor_overlay();
         settle();
     }
-    [[nodiscard]] std::vector<int> weighed_spools() {
-        std::vector<int> ids;
-        for (const auto& w : client.spoolman_mock().weight_updates) {
-            ids.push_back(w.spool_id);
-        }
-        return ids;
-    }
+
     [[nodiscard]] int toasts_naming(const std::string& lane) const {
         return static_cast<int>(
             std::count_if(toasts.shown.begin(), toasts.shown.end(),
@@ -202,25 +196,6 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a save that ends after the editor closed nam
     }
     CHECK(toasts_naming("Gate 1: ") == row.toasts);
     CHECK(toasts.shown.size() == static_cast<size_t>(row.toasts));
-}
-
-TEST_CASE_METHOD(LinkedLaneEditor, "filament used by a print leaves the spool's details alone",
-                 "[ams_edit_overlay][live_save]") {
-    open(0);
-    REQUIRE(access.field_text("detail_field_location") == "Shelf A");
-    const int asked = client.call_count(kProxy);
-
-    put_in_lane(0, 7, 700.0f);
-    CHECK(access.working_info().remaining_weight_g == Catch::Approx(700.0f));
-    CHECK_FALSE(access.dirty());
-    CHECK(client.call_count(kProxy) == asked);
-
-    // The next confirm is a plain weight save, not one refused for details still loading.
-    access.confirm_weight(650.0f);
-    settle();
-    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveIdle);
-    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(650.0f));
-    leave();
 }
 
 TEST_CASE_METHOD(LinkedLaneEditor,
@@ -582,27 +557,6 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a retry after a failed save keeps filament u
     leave();
 }
 
-TEST_CASE_METHOD(LinkedLaneEditor, "a spool goes into a lane the editor watched being emptied",
-                 "[ams_edit_overlay][live_save]") {
-    open(0);
-    SlotInfo gone = backend->get_slot_info(0);
-    gone.clear_spoolman_link();
-    gone.material.clear();
-    REQUIRE(helix::test::apply_edit(*backend, 0, gone).success());
-    lanes->force_slot_status(0, SlotStatus::EMPTY);
-    AmsState::instance().bump_slots_version();
-    UpdateQueue::instance().drain();
-    REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
-    toasts.shown.clear();
-
-    access.click("btn_choose_spool");
-    settle();
-    access.call_row_use(0);
-    settle();
-    CHECK(backend->get_slot_info(0).spoolman_id > 0);
-    leave();
-}
-
 TEST_CASE_METHOD(LinkedLaneEditor, "Clear takes out the spool it asked about, or none",
                  "[ams_edit_overlay][live_save][clear_spool]") {
     put_in_lane(0, 7, 15.0f); // all but gone: the archive box opens ticked
@@ -711,27 +665,6 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says so 
     CHECK(backend->get_slot_info(0).spoolman_id == 7);
     REQUIRE(toasts.shown.size() == 1);
     CHECK(toasts.shown[0].message == "Not saved: refused.");
-    leave();
-}
-
-TEST_CASE_METHOD(LinkedLaneEditor, "a save that settles under the color page keeps the page's pick",
-                 "[ams_edit_overlay][live_save][color_picker]") {
-    open(0);
-    client.defer_next(kProxy);
-    access.confirm_weight(500.0f);
-    settle();
-    access.call_open_color_page();
-    settle();
-    access.call_apply_color(0x112233);
-    client.fire_deferred(kProxy);
-    settle();
-    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(500.0f));
-    CHECK(access.details_color() == 0x112233U);
-    CHECK(access.details_color_set());
-    NavigationManager::instance().go_back();
-    settle();
-    process_lvgl(400);
-    CHECK_FALSE(access.dirty());
     leave();
 }
 

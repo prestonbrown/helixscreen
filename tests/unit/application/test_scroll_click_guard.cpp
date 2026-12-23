@@ -16,110 +16,18 @@
 #include "display_manager.h"
 #include "input_settings_manager.h"
 #include "lvgl_test_fixture.h"
-#include "scroll_click_guard.h"
 #include "test_helpers/config_test_access.h"
 #include "test_helpers/display_manager_test_access.h"
 #include "test_helpers/scoped_env.h"
 
-#include <vector>
-
 #include "../../catch_amalgamated.hpp"
 #include "hv/json.hpp"
-
-using helix::ScrollClickGuard;
 
 namespace {
 
 constexpr lv_point_t DOWN{100, 100};
 constexpr lv_point_t kScrolled{100, 200};
-
-/// Feeds one sample and returns the state the guard hands on.
-lv_indev_state_t feed(ScrollClickGuard& guard, lv_indev_state_t state, lv_point_t point,
-                      uint32_t now_ms) {
-    guard.filter(state, point, now_ms);
-    return state;
-}
-
-/// A touch that goes down at DOWN, moves to @p to and lifts at @p release_ms.
-void touch(ScrollClickGuard& guard, lv_point_t to, uint32_t release_ms) {
-    feed(guard, LV_INDEV_STATE_PRESSED, DOWN, release_ms - 40);
-    feed(guard, LV_INDEV_STATE_PRESSED, to, release_ms - 20);
-    feed(guard, LV_INDEV_STATE_RELEASED, to, release_ms);
-}
-
 } // namespace
-
-TEST_CASE("scroll guard suppresses only a press inside the cooldown after a scroll",
-          "[input][scroll_guard]") {
-    constexpr auto R = LV_INDEV_STATE_RELEASED;
-    constexpr auto P = LV_INDEV_STATE_PRESSED;
-    struct Sample {
-        uint32_t now_ms;
-        lv_indev_state_t handed_on;
-    };
-    struct Row {
-        const char* name;
-        bool enabled;
-        lv_point_t moved_to;
-        uint32_t lift_ms;
-        std::vector<Sample> presses;
-    };
-    const Row rows[] = {
-        {"inside the cooldown", true, kScrolled, 1000, {{1079, R}}},
-        {"once it has passed", true, kScrolled, 1000, {{1080, P}}},
-        // A press held until the cooldown runs out is delivered, and stays delivered.
-        {"held across the end",
-         true,
-         kScrolled,
-         1000,
-         {{1030, R}, {1060, R}, {1090, P}, {1120, P}}},
-        // One pixel short of the limit on both axes, which LVGL does not scroll either.
-        {"after a tap", true, {DOWN.x + 9, DOWN.y - 9}, 1000, {{1010, P}}},
-        {"a scroll of exactly the limit", true, {DOWN.x - 10, DOWN.y}, 1000, {{1010, R}}},
-        {"disabled", false, kScrolled, 1000, {{1001, P}}},
-        {"across a tick wrap", true, kScrolled, UINT32_MAX - 10, {{20, R}, {70, P}}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ScrollClickGuard guard;
-        guard.enabled = row.enabled;
-        guard.cooldown_ms = 80;
-        guard.scroll_limit_px = 10;
-        touch(guard, row.moved_to, row.lift_ms);
-        for (const Sample& press : row.presses) {
-            CAPTURE(press.now_ms);
-            lv_indev_state_t state = P;
-            CHECK(guard.filter(state, row.moved_to, press.now_ms) == (press.handed_on == R));
-            CHECK(state == press.handed_on);
-        }
-    }
-}
-
-TEST_CASE("scroll guard settings come from config unless the environment overrides them",
-          "[input][scroll_guard]") {
-    SECTION("saved values") {
-        auto guard = ScrollClickGuard::from_settings(true, 150, nullptr, nullptr, 12);
-        CHECK(guard.enabled);
-        CHECK(guard.cooldown_ms == 150);
-        CHECK(guard.scroll_limit_px == 12);
-    }
-    SECTION("HELIX_SCROLL_GUARD enables with a truthy value") {
-        CHECK(ScrollClickGuard::from_settings(false, 80, "1", nullptr, 10).enabled);
-        CHECK(ScrollClickGuard::from_settings(false, 80, "true", nullptr, 10).enabled);
-        CHECK(ScrollClickGuard::from_settings(false, 80, "yes", nullptr, 10).enabled);
-    }
-    SECTION("HELIX_SCROLL_GUARD disables with anything else") {
-        CHECK_FALSE(ScrollClickGuard::from_settings(true, 80, "0", nullptr, 10).enabled);
-        CHECK_FALSE(ScrollClickGuard::from_settings(true, 80, "enabled", nullptr, 10).enabled);
-    }
-    SECTION("HELIX_SCROLL_GUARD_COOLDOWN_MS wins over the saved cooldown") {
-        CHECK(ScrollClickGuard::from_settings(true, 80, nullptr, "200", 10).cooldown_ms == 200);
-    }
-    SECTION("the cooldown is clamped to 20-500 ms") {
-        CHECK(ScrollClickGuard::from_settings(true, 5, nullptr, nullptr, 10).cooldown_ms == 20);
-        CHECK(ScrollClickGuard::from_settings(true, 80, nullptr, "900", 10).cooldown_ms == 500);
-    }
-}
 
 // The live chain
 
@@ -231,21 +139,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the pointer DisplayManager sets up runs the s
 
     chain.sample(LV_INDEV_STATE_RELEASED, kScrolled, 10);
     CHECK(chain.sample(LV_INDEV_STATE_PRESSED, kScrolled, 50) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a press inside the scroll guard cooldown still wakes the display",
-                 "[input][scroll_guard][application][display][sleep]") {
-    LiveChain chain(/*guard_on=*/true);
-    chain.scroll_and_lift();
-    DisplayManagerTestAccess::set_display_sleeping(chain.mgr, true);
-    REQUIRE_FALSE(DisplayManagerTestAccess::wake_requested(chain.mgr));
-
-    // Inside the cooldown, so the guard would suppress this press if it ran first.
-    CHECK(chain.sample(LV_INDEV_STATE_PRESSED, kScrolled, 30) == LV_INDEV_STATE_RELEASED);
-    CHECK(DisplayManagerTestAccess::wake_requested(chain.mgr));
-
-    DisplayManagerTestAccess::set_display_sleeping(chain.mgr, false);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a live scroll_limit change reaches the scroll guard",

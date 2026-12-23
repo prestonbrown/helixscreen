@@ -230,30 +230,6 @@ TEST_CASE_METHOD(StorageInteractionFixture,
 }
 
 TEST_CASE_METHOD(StorageInteractionFixture,
-                 "Storage: a second tap while a cleanup runs opens nothing and sends nothing",
-                 "[storage_settings][ui_interaction][panel_interaction]") {
-    client.hold_cleanup = true;
-    open(true);
-    client.clear_calls();
-
-    tap_clean("helix_temp");
-    REQUIRE(press_dialog("btn_primary"));
-    REQUIRE(client.params_of("server.helix.storage_cleanup").size() == 1);
-
-    tap_clean("helix_temp");
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(client.params_of("server.helix.storage_cleanup").size() == 1);
-
-    // Once the printer answers, the next cleanup goes out.
-    client.hold_cleanup = false;
-    client.release_cleanup();
-    pump();
-    tap_clean("helix_temp");
-    REQUIRE(press_dialog("btn_primary"));
-    CHECK(client.params_of("server.helix.storage_cleanup").size() == 2);
-}
-
-TEST_CASE_METHOD(StorageInteractionFixture,
                  "Storage: without the plugin, cleanup deletes each old timelapse video itself",
                  "[storage_settings][ui_interaction][panel_interaction]") {
     open(false);

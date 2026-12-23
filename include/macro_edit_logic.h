@@ -11,7 +11,7 @@
 
 // Pure decision logic for the Macros panel edit mode, kept out of
 // MacrosPanel so it can be unit-tested with realistic inputs without
-// instantiating any LVGL widgets (see test_ui_panel_macros_edit_mode.cpp).
+// instantiating any LVGL widgets (see test_ui_panel_macros_rows.cpp).
 //
 // All functions are free of global state: they take the macro list, the
 // persisted-settings answer, and the per-row facts as arguments and return

@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# libhv's `make libhv` rewrites include/hv/* on every run, and json.hpp there is
-# a prerequisite of every C++ object. scripts/keep-unchanged-mtimes.sh wraps that
-# run so a header whose bytes did not change keeps its mtime; mk/deps.mk must
-# route every libhv sub-make through it, and keep a dry run dry.
 
 bats_require_minimum_version 1.5.0
 load helpers

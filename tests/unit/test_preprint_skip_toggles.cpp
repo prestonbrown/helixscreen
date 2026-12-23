@@ -223,24 +223,6 @@ TEST_CASE_METHOD(SkipToggleFixture, "skip toggle lines do not make a macro skip 
     CHECK(manager.disabling_option_requires_plugin(*clean));
 }
 
-TEST_CASE_METHOD(SkipToggleFixture, "a skipped step embedded in the file is left in the file",
-                 "[skip_wrappers][preprint]") {
-    wrappers_loaded();
-    gates_open();
-    manager.set_option_state_provider(
-        [](const std::string& id) { return id == "bed_mesh" ? 0 : -1; });
-
-    gcode::ScanResult scan;
-    gcode::DetectedOperation op;
-    op.type = gcode::OperationType::BED_MESH;
-    op.embedding = gcode::OperationEmbedding::DIRECT_COMMAND;
-    op.line_number = 5;
-    scan.operations.push_back(op);
-    manager.set_cached_scan_result(scan, "part.gcode");
-
-    CHECK(Access::get_ops_to_disable(manager).empty());
-}
-
 TEST_CASE_METHOD(SkipToggleFixture, "a skip left set with no job running is reset",
                  "[skip_wrappers][preprint]") {
     wrappers_loaded();

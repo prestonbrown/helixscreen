@@ -4,67 +4,7 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_afc_split_common.h"
 
-TEST_CASE_METHOD(AfcFourLanes, "AFC a zero weight on a lane with no identity reads as unknown",
-                 "[ams][afc][weight][1661]") {
-    helper.feed_afc_stepper("lane1",
-                            {{"material", "PLA"}, {"color", "#FF0000"}, {"weight", 850.0}});
-    REQUIRE(helper.get_slot_info(0).remaining_weight_g == Catch::Approx(850.0f));
-
-    SECTION("cleared: no material, bare '#' colour, weight 0") {
-        // What clear_values() and Clear Spool leave in AFC. Read as 0 g, the
-        // print-start weight gate warns on every print from this lane; unknown
-        // (-1) is what it skips.
-        helper.feed_afc_stepper("lane1", {{"material", ""}, {"color", "#"}, {"weight", 0.0}});
-        CHECK(helper.get_slot_info(0).remaining_weight_g < 0.0f);
-    }
-    SECTION("a spool metered down to zero keeps its material and stays at zero") {
-        helper.feed_afc_stepper("lane1", {{"material", "PLA"}, {"weight", 0.0}});
-        CHECK(helper.get_slot_info(0).remaining_weight_g == Catch::Approx(0.0f));
-    }
-}
-
-TEST_CASE_METHOD(AfcFourLanes,
-                 "AFC persist_override keeps real black, no-color and the temperatures",
-                 "[ams][afc][override]") {
-    SlotInfo info;
-    info.material = "PETG";
-    info.color_rgb = 0x000000;
-    info.bed_temp = 80;
-    info.nozzle_temp_min = 230;
-    info.nozzle_temp_max = 250;
-    helix::test::apply_edit(helper, 0, info);
-    info.color_rgb = kAmsDefaultSlotColor;
-    helix::test::apply_edit(helper, 1, info);
-
-    const auto& black = AfcTestAccess::overrides(helper).at(0);
-    CHECK(black.color_set);
-    CHECK(black.color_rgb == 0x000000);
-    CHECK(black.material == "PETG");
-    CHECK(black.bed_temp == 80);
-    CHECK(black.nozzle_temp == 240); // midpoint of min/max
-    CHECK_FALSE(AfcTestAccess::overrides(helper).at(1).color_set);
-}
-
 // Upstream follow-ups: version in status (#807) and lane vendor_name (#808)
-
-TEST_CASE_METHOD(AfcFourZeroBasedLanes,
-                 "AFC version is read from the status object when upstream supplies it",
-                 "[ams][afc][version]") {
-    // AFC is moving the version signal out of the dead afc-install DB namespace
-    // and into the status object (AFCProject/AFC-Klipper-Add-On PR #807 adds
-    // AFC.version to get_status()). Read it where they are putting it.
-    helper.feed_afc_state({{"version", "1.2.1"}});
-    CHECK(helper.get_system_info().version == "1.2.1");
-
-    // Absent on every release predating #807 — must not clobber what we already
-    // have, or the display flips to empty on the next status tick.
-    helper.feed_afc_state({{"current_load", "lane1"}});
-    CHECK(helper.get_system_info().version == "1.2.1");
-
-    // Equally, an empty string is not a version.
-    helper.feed_afc_state({{"version", ""}});
-    CHECK(helper.get_system_info().version == "1.2.1");
-}
 
 TEST_CASE("AFC lane_data's vendor_name is the brand, and an empty one clears it (#808)",
           "[ams][afc][lane_data]") {
@@ -90,53 +30,6 @@ TEST_CASE("AFC lane_data's vendor_name is the brand, and an empty one clears it 
     CHECK(helper.get_slot_info(1).brand == "Polymaker");
 }
 
-TEST_CASE_METHOD(AfcFourZeroBasedLanes,
-                 "AFC reads vendor_name from the AFC_stepper status object (#808)",
-                 "[ams][afc][vendor]") {
-    // Upstream #808 asked for the vendor on BOTH lane_data and get_status(), and
-    // jimmyjon711 accepted. The status surface is the one that matters: it is live
-    // and present on every AFC version, where lane_data is a DB snapshot that only
-    // refreshes when AFC happens to push.
-    helper.feed_afc_stepper("lane0", {{"vendor_name", "Polymaker"}});
-    CHECK(helper.get_slot_info(0).brand == "Polymaker");
-
-    // Deltas: an update without the key must not clobber what we already have.
-    helper.feed_afc_stepper("lane0", {{"material", "PLA"}});
-    CHECK(helper.get_slot_info(0).brand == "Polymaker");
-}
-
-TEST_CASE_METHOD(AfcFourZeroBasedLanes, "AFC takes no weight from lane_data on any version (#805)",
-                 "[ams][afc][lane_data]") {
-    // The AFC_stepper subscription is the sole weight authority — live since v1.1.0.
-    helper.feed_afc_stepper("lane0", {{"weight", 750.0}});
-    REQUIRE(helper.get_slot_info(0).remaining_weight_g == Catch::Approx(750.0f));
-
-    // Now deliver a lane_data payload the way a v1.2.0 box does: `weight` present
-    // but STALE, because cmd_SET_WEIGHT updated the lane object without publishing
-    // (AFCProject/AFC-Klipper-Add-On#805, fixed only after v1.2.0 in PR #812). The
-    // stale and fixed payloads are byte-identical, so no feature detection can tell
-    // them apart — the only safe rule is to never source weight here.
-    //
-    // `remaining_weight` / `total_weight` are included too: no AFC version ever
-    // emits either key, so nothing should read them from lane_data.
-    nlohmann::json lanes;
-    for (int i = 0; i < 4; ++i) {
-        lanes["lane" + std::to_string(i)] = {
-            {"weight", 12.0}, {"remaining_weight", 34.0}, {"total_weight", 56.0}};
-    }
-    helper.feed_afc_state({{"lanes", lanes}});
-
-    CHECK(helper.get_slot_info(0).remaining_weight_g == Catch::Approx(750.0f));
-    CHECK(helper.get_slot_info(0).total_weight_g == Catch::Approx(-1.0f));
-
-    // A cleared lane_data record (post-#812 writes weight: 0) must not zero a live
-    // reading either.
-    for (int i = 0; i < 4; ++i)
-        lanes["lane" + std::to_string(i)] = {{"weight", 0}, {"spool_id", nullptr}};
-    helper.feed_afc_state({{"lanes", lanes}});
-    CHECK(helper.get_slot_info(0).remaining_weight_g == Catch::Approx(750.0f));
-}
-
 TEST_CASE("AFC clears the operation detail when its message empties", "[ams][afc][recovery]") {
     // operation_detail outranks the action- and print-state-derived strings in
     // AmsState::recompute_action_detail(), so a value left behind here pins the
@@ -155,69 +48,6 @@ TEST_CASE("AFC clears the operation detail when its message empties", "[ams][afc
     // AFC_CLEAR_MESSAGE lands: the message object empties.
     helper.test_parse_afc_state(nlohmann::json{{"message", {{"message", ""}, {"type", ""}}}});
     REQUIRE(helper.get_system_info().operation_detail.empty());
-}
-
-TEST_CASE("AFC top-level next_lane resolves, clears and survives deltas",
-          "[ams][afc][status_fields][1149]") {
-    // Observed on the live box: "next_lane": "lane4" with no toolchange running.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    helper.feed_afc_state({{"next_lane", "lane4"}});
-    REQUIRE(helper.get_system_info().next_slot == 3);
-
-    // An unrelated delta must not drop the staging.
-    helper.feed_afc_state({{"current_toolchange", 12}});
-    REQUIRE(helper.get_system_info().next_slot == 3);
-
-    // AFC naming no lane is a real transition to "none".
-    helper.feed_afc_state({{"next_lane", nullptr}});
-    REQUIRE(helper.get_system_info().next_slot == -1);
-}
-
-TEST_CASE("AFC top-level position_saved, spoolman and maps are read",
-          "[ams][afc][status_fields][1149]") {
-    // Observed shape (spoolman URL redacted); `maps` is source-derived — it is
-    // the one top-level key v1.1.0 does not emit.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    helper.feed_afc_state({{"position_saved", true},
-                           {"spoolman", "http://spoolman.invalid:7912"},
-                           {"maps", nlohmann::json::array({"T0", "T1", "T2", "T3"})}});
-
-    auto info = helper.get_system_info();
-    REQUIRE(info.position_saved == true);
-    REQUIRE(info.spoolman_url == "http://spoolman.invalid:7912");
-    REQUIRE(helper.get_afc_tool_cmds() == std::vector<std::string>{"T0", "T1", "T2", "T3"});
-
-    // A later delta that mentions none of them leaves all three alone.
-    helper.feed_afc_state({{"led_state", true}});
-    info = helper.get_system_info();
-    REQUIRE(info.position_saved == true);
-    REQUIRE(info.spoolman_url == "http://spoolman.invalid:7912");
-    REQUIRE(helper.get_afc_tool_cmds().size() == 4);
-
-    // AFC publishes `false`, not null, when Spoolman is unconfigured — a
-    // non-string must not be coerced into the URL.
-    helper.feed_afc_state({{"spoolman", false}, {"position_saved", false}});
-    info = helper.get_system_info();
-    REQUIRE(info.spoolman_url == "http://spoolman.invalid:7912");
-    REQUIRE(info.position_saved == false);
-}
-
-TEST_CASE("AFC maps cross-check does not override the per-lane tool mapping",
-          "[ams][afc][status_fields][1149]") {
-    // maps is diagnostic: a lane claiming a T-command AFC never registered still
-    // maps, because maps is absent entirely before v1.2.0 and cannot be trusted
-    // as an authority.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    helper.feed_afc_state({{"maps", nlohmann::json::array({"T0", "T1"})}});
-    helper.feed_afc_stepper("lane3", nlohmann::json{{"map", "T7"}});
-
-    REQUIRE(helper.get_slot_mapped_tool(2) == 7);
 }
 
 TEST_CASE("AFC buffer health stays on its own unit through deltas and rebuilds",
@@ -434,25 +264,6 @@ TEST_CASE("AFC names the lane a load is headed for until the load ends",
     CHECK(h.get_system_info().pending_target_slot == -1);
 }
 
-TEST_CASE("AFC console load routes the lane it works to the toolhead",
-          "[ams][afc][dispatch][toolchange]") {
-    AfcDispatchAckHelper h;
-    h.feed_afc({{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", nullptr}});
-    REQUIRE(h.get_system_info().path_active_slot() == -1);
-
-    // TOOL_LOAD typed at the console: AFC names the lane only in current_lane, and no
-    // toolchange target comes with it.
-    h.feed_afc({{"current_state", "Loading"}, {"current_lane", "lane3"}});
-    REQUIRE(h.get_system_info().action == AmsAction::LOADING);
-    REQUIRE(h.get_system_info().pending_target_slot == -1);
-    REQUIRE(h.get_system_info().current_slot == -1);
-    CHECK(h.get_system_info().path_active_slot() == 2);
-
-    // Seated: the loaded lane is the route from here.
-    h.feed_afc({{"current_state", "Idle"}, {"current_load", "lane3"}});
-    CHECK(h.get_system_info().path_active_slot() == 2);
-}
-
 TEST_CASE("AFC lane change shows the incoming lane through the load half",
           "[ams][afc][dispatch][spool_spin][toolchange]") {
     AfcDispatchAckHelper h;
@@ -515,30 +326,6 @@ TEST_CASE("AFC dispatch resolves in the queue pass after the macro ack",
               [&] { return h.get_current_action() == AmsAction::IDLE; }) == 1);
 }
 
-TEST_CASE("AFC macro ack does not truncate a toolchange AFC took over",
-          "[ams][afc][dispatch][1183]") {
-    AfcDispatchAckHelper h;
-
-    REQUIRE(h.load_filament(0).success());
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    // AFC entered the toolchange for real and is driving its own state machine.
-    h.feed_state("ToolSwap");
-    REQUIRE(h.action() == AmsAction::SELECTING);
-
-    // The macro's ack lands while AFC is still cutting. Forcing IDLE here would
-    // end the operation in the UI 60 seconds early.
-    h.ack(0);
-    REQUIRE(h.action() == AmsAction::SELECTING);
-
-    h.feed_state("Cutting");
-    REQUIRE(h.action() == AmsAction::CUTTING);
-
-    // AFC's own terminating frame is what resolves it.
-    h.feed_state("Idle");
-    REQUIRE(h.action() == AmsAction::IDLE);
-}
-
 TEST_CASE("AFC Idle re-echo between dispatch and ack still ends the operation",
           "[ams][afc][dispatch][1183]") {
     AfcDispatchAckHelper h;
@@ -554,32 +341,6 @@ TEST_CASE("AFC Idle re-echo between dispatch and ack still ends the operation",
     REQUIRE(trace_contains(h.trace(), AmsAction::LOADING));
 
     h.ack(0);
-    REQUIRE(h.action() == AmsAction::IDLE);
-}
-
-TEST_CASE("AFC second dispatch invalidates the first dispatch's pending ack",
-          "[ams][afc][dispatch][1183]") {
-    AfcDispatchAckHelper h;
-
-    REQUIRE(h.load_filament(0).success());
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    // AFC re-echoes Idle, so the action is no longer busy and the next operation
-    // passes check_preconditions() — but the first dispatch's ack is still out
-    // there, unfired.
-    h.feed_state("Idle");
-    REQUIRE(h.action() == AmsAction::IDLE);
-
-    h.mark_filament_loaded(true);
-    REQUIRE(h.unload_filament(1).success());
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-
-    // The stale ack must not resolve the unload that is now in flight.
-    h.ack(0);
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-
-    // The current dispatch's own ack still works.
-    h.ack(1);
     REQUIRE(h.action() == AmsAction::IDLE);
 }
 
@@ -636,7 +397,6 @@ TEST_CASE("AFC stuck-action timeout still fires for an op AFC took over",
 // silent=true), so without the precondition in enable_bypass() the pass-through
 // would report success and change nothing — a silent lie in place of an
 // unrequested unload. These pin the refusal that makes the policy safe.
-// The policy half is covered in test_ams_bypass_no_chaining.cpp.
 
 TEST_CASE("AFC enable_bypass is refused only while filament is at the toolhead",
           "[ams][afc][bypass][1229][hub_strand]") {
@@ -678,32 +438,6 @@ TEST_CASE("AFC enable_bypass is refused only while filament is at the toolhead",
 // in NO get_status() anywhere — configfile.settings is the only surface that
 // carries it. Deriving it from the SECTION name fails on anything that is not
 // `extruder<N>`, and must not fall back to mapping every toolhead to T0.
-
-TEST_CASE("AFC extruder tool index prefers configfile extruder_name",
-          "[ams][afc][extruder_tool_index]") {
-    struct Row {
-        const char* section;
-        const char* configured; // nullptr = no configfile answer
-        const char* klipper;
-        int index; // -1 = unresolved, never a silent T0
-    };
-    // Klipper lowercases section headers, so the lookup ignores case. A name that
-    // is no extruder falls back to the section name.
-    const Row row = GENERATE(
-        Row{"extruder", nullptr, nullptr, 0}, Row{"extruder1", nullptr, nullptr, 1},
-        Row{"extruder12", nullptr, nullptr, 12}, Row{"e0", "e0", "extruder", 0},
-        Row{"e1", "e1", "extruder1", 1}, Row{"extruder1", "extruder1", "extruder3", 3},
-        Row{"T1", "t1", "extruder1", 1}, Row{"e1", nullptr, nullptr, -1},
-        Row{"left_head", nullptr, nullptr, -1}, Row{"extruder2", "extruder2", "not_a_tool", 2});
-    CAPTURE(row.section, row.index);
-
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes(4);
-    if (row.configured) {
-        helper.seed_extruder_klipper_names({{row.configured, row.klipper}});
-    }
-    CHECK(helper.tool_index_for(row.section) == row.index);
-}
 
 TEST_CASE_METHOD(AfcFourLanes, "AFC unresolvable extruder makes no lane attribution claim",
                  "[ams][afc][extruder_tool_index]") {

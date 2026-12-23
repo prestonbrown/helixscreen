@@ -1,11 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/quality-checks.sh caches a passing full sweep on the working-tree
 # state and short-circuits the next identical run. That cached pass has to say
-# what the full run examined: a tick that names no counts is indistinguishable
-# from a gate that looked at nothing, which is the failure the counted verdicts
-# exist to rule out (prestonbrown/helixscreen#1488).
 
 load helpers
 
@@ -14,17 +10,6 @@ setup() {
   STAMP="$BATS_TEST_TMPDIR/stamps/abc"
   COUNTS="$BATS_TEST_TMPDIR/counts"
   export STAMP COUNTS
-}
-
-# Loads qc_stamp_write / qc_stamp_replay from the real driver and the count
-# helpers from scripts/qc/_lib.sh, with QC_COUNTS pointed at the test's own file.
-with_stamp_helpers() {
-  bash -c '
-    QC_COUNTS="$1"
-    . scripts/qc/_lib.sh
-    eval "$(sed -n "/^qc_stamp_write() {/,/^}/p; /^qc_stamp_replay() {/,/^}/p; /^qc_stamp_for_run() {/,/^}/p; /^qc_stamp_covering() {/,/^}/p" scripts/quality-checks.sh)"
-    eval "$2"
-  ' _ "$COUNTS" "$1"
 }
 
 @test "a pass that did not need a link verdict cannot stand in for one that does" {
@@ -60,4 +45,3 @@ with_gate_results() {
   lacks "qc_alpha" "$output"
   lacks "qc_gamma" "$output"
 }
-

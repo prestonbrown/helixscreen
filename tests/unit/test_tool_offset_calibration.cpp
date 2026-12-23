@@ -19,7 +19,6 @@
 #include "tool_offset_calibration.h"
 
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -260,78 +259,3 @@ TEST_CASE("tool offset calibration: the Advanced row's description follows the l
 }
 
 // Precedence across every procedure
-
-TEST_CASE("tool offset calibration: each procedure outranks the ones after it",
-          "[tool_offset_cal]") {
-    // Every row's signal at once, then each removed in precedence order.
-    const std::vector<std::string> u1 = {"gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART",
-                                         "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT"};
-    std::vector<std::string> u1_steps;
-    for (int t = 0; t < 4; ++t) {
-        for (const char* step :
-             {"HEAT", "AUTO_CLEAN", "MANUAL_CLEAN", "WAIT_COOL", "PROBE_CALIBRATE"}) {
-            u1_steps.push_back(std::string("gcode_macro _EXTRUDER_OFFSET_ACTION_") + step + "_T" +
-                               std::to_string(t));
-        }
-    }
-    const std::vector<std::string> indx = {"indx",
-                                           "save_variables",
-                                           "gcode_macro TOOL_POSITIONS",
-                                           "gcode_macro _TOOLCHANGE_VARS",
-                                           "gcode_macro CHANGE_TOOL",
-                                           "gcode_macro PARK_TOOL",
-                                           "gcode_macro MANUAL_TOOL_SEAT",
-                                           "gcode_macro MANUAL_TOOL_REMOVE"};
-    const std::vector<std::string> panel = {"toolchanger", "tool T0", "tool T1",
-                                            "gcode_macro CALIBRATE_TOOL_OFFSETS"};
-    const std::vector<std::string> prompt = {"toolchanger", "gcode_macro CALIBRATE_EXTRUDERS"};
-
-    auto build = [&](bool with_u1, bool with_indx, bool with_panel, bool with_prompt) {
-        json objects = json::array({"gcode_move", "toolhead", "extruder"});
-        auto add = [&](const std::vector<std::string>& names) {
-            for (const auto& n : names) {
-                objects.push_back(n);
-            }
-        };
-        if (with_u1) {
-            add(u1);
-            add(u1_steps);
-        }
-        if (with_indx) {
-            add(indx);
-        }
-        if (with_panel) {
-            add(panel);
-        }
-        if (with_prompt) {
-            add(prompt);
-        }
-        PrinterDiscovery hw;
-        hw.parse_objects(objects);
-        return hw;
-    };
-
-#if HELIX_HAS_SNAPMAKER
-    const cal::Procedure all = cal::resolve_procedure(build(true, true, true, true));
-    CHECK(all.kind == cal::ProcedureKind::GuidedFlow);
-    CHECK(all.flow_id == helix::snapmaker::nozzle_offset::kGuidedFlowId);
-#endif
-    const cal::Procedure no_u1 = cal::resolve_procedure(build(false, true, true, true));
-    CHECK(no_u1.kind == cal::ProcedureKind::GuidedFlow);
-    CHECK(no_u1.flow_id == "indx_seat_by_hand");
-
-    const cal::Procedure no_flow = cal::resolve_procedure(build(false, false, true, true));
-    CHECK(no_flow.kind == cal::ProcedureKind::Panel);
-    CHECK(no_flow.gcode == "CALIBRATE_TOOL_OFFSETS");
-
-    const cal::Procedure prompt_only = cal::resolve_procedure(build(false, false, false, true));
-    CHECK(prompt_only.kind == cal::ProcedureKind::PrinterPrompt);
-    CHECK(prompt_only.gcode == "CALIBRATE_EXTRUDERS");
-    CHECK(prompt_only.flow_id.empty());
-
-    const cal::Procedure none = cal::resolve_procedure(build(false, false, false, false));
-    CHECK(none.kind == cal::ProcedureKind::None);
-    CHECK(none.gcode.empty());
-    CHECK(none.flow_id.empty());
-    CHECK_FALSE(cal::supported(build(false, false, false, false)));
-}

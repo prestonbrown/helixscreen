@@ -1,17 +1,7 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_moonraker_version_fallback.cpp
- * @brief Moonraker's and Klipper's versions when server.info or printer.info
- * reports a placeholder
- *
- * A Moonraker checkout without release tags (the k2-improvements install on a
- * K2 Plus) answers server.info with moonraker_version "?", while
- * machine.update.status still names the checkout. The responses below keep
- * that install's shape with everything but the version fields dropped.
- */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -19,7 +9,6 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_versions_state.h"
-#include "test_helpers/mock_client_subclass.h"
 
 #include <string>
 
@@ -27,6 +16,14 @@
 
 using namespace helix;
 using namespace helix::ui;
+
+// Moonraker's and Klipper's versions when server.info or printer.info
+// reports a placeholder
+//
+// A Moonraker checkout without release tags (the k2-improvements install on a
+// K2 Plus) answers server.info with moonraker_version "?", while
+// machine.update.status still names the checkout. The responses below keep
+// that install's shape with everything but the version fields dropped.
 
 namespace {
 
@@ -49,54 +46,6 @@ json tagless_moonraker_update_status() {
         }
     })");
 }
-
-} // namespace
-
-TEST_CASE("Moonraker version from update_manager", "[versions][moonraker_version]") {
-    SECTION("a tagless checkout reads as its short commit hash") {
-        CHECK(version_from_update_status(tagless_moonraker_update_status(), "moonraker") ==
-              "9e676eb");
-    }
-
-    SECTION("a tagged checkout reads as its version") {
-        json status = tagless_moonraker_update_status();
-        status["version_info"]["moonraker"]["version"] = "v0.9.3-12";
-        CHECK(version_from_update_status(status, "moonraker") == "v0.9.3-12");
-    }
-
-    SECTION("a placeholder version with no hash reads as nothing") {
-        json status = tagless_moonraker_update_status();
-        status["version_info"]["moonraker"]["version"] = "?";
-        status["version_info"]["moonraker"].erase("current_hash");
-        CHECK(version_from_update_status(status, "moonraker").empty());
-    }
-
-    SECTION("Klipper's entry is read for Klipper") {
-        CHECK(version_from_update_status(tagless_moonraker_update_status(), "klipper") ==
-              "25d8714");
-        json status = tagless_moonraker_update_status();
-        status["version_info"]["klipper"]["version"] = "v0.12.0-301";
-        CHECK(version_from_update_status(status, "klipper") == "v0.12.0-301");
-    }
-
-    SECTION("no moonraker entry reads as nothing, not another component's version") {
-        json status = tagless_moonraker_update_status();
-        status["version_info"].erase("moonraker");
-        CHECK(version_from_update_status(status, "moonraker").empty());
-        CHECK(version_from_update_status(json::object(), "moonraker").empty());
-    }
-}
-
-TEST_CASE("Placeholder versions", "[versions][moonraker_version]") {
-    CHECK(is_placeholder_version(""));
-    CHECK(is_placeholder_version("  "));
-    CHECK(is_placeholder_version("?"));
-    CHECK(is_placeholder_version(" Unknown "));
-    CHECK_FALSE(is_placeholder_version("v0.9.3"));
-    CHECK_FALSE(is_placeholder_version("9e676eb"));
-}
-
-namespace {
 
 /// Runs the real discovery sequence; server.info reports "?" and
 /// machine.update.status answers with the tagless checkout.
@@ -258,4 +207,40 @@ TEST_CASE("A printer.info reply from a superseded pass publishes no version",
     CHECK(std::string(lv_subject_get_string(
               state.versions_state().get_klipper_version_subject())) == "v0.12.0-mock");
     CHECK(client.hardware().software_version() == "v0.12.0-mock");
+}
+
+// The predicate decides whether the remap card carries a "history will keep the
+// rewritten name" note, so every answer it can give is worth pinning: an absent
+// version must not read as old, and a git-describe suffix must not drag a
+// supported release below the floor.
+TEST_CASE("Moonraker history floor", "[version][moonraker]") {
+    SECTION("releases below the floor warn") {
+        CHECK(helix::moonraker_history_is_degraded("v0.8.0"));
+        CHECK(helix::moonraker_history_is_degraded("0.8.9"));
+        CHECK(helix::moonraker_history_is_degraded("v0.7.1"));
+    }
+
+    SECTION("the floor and above do not") {
+        CHECK_FALSE(helix::moonraker_history_is_degraded("v0.9.0"));
+        CHECK_FALSE(helix::moonraker_history_is_degraded("0.9.3"));
+        CHECK_FALSE(helix::moonraker_history_is_degraded("v1.0.0"));
+    }
+
+    SECTION("a git-describe suffix is compared on the core triple") {
+        // SemVer ranks a prerelease below its own release, so comparing the
+        // full string would warn a printer running a build of the floor
+        // release itself.
+        CHECK_FALSE(helix::moonraker_history_is_degraded("v0.9.0-16-g0f1e2d3"));
+        CHECK_FALSE(helix::moonraker_history_is_degraded("v0.9.4-2-gdeadbee"));
+        CHECK(helix::moonraker_history_is_degraded("v0.8.0-16-g0f1e2d3"));
+    }
+
+    SECTION("a version we could not read is not a version we can judge") {
+        // server.info's moonraker_version defaults to "unknown" when the field
+        // is missing. Treating an unreadable string as too old would warn every
+        // printer that never reported one.
+        CHECK_FALSE(helix::moonraker_history_is_degraded("unknown"));
+        CHECK_FALSE(helix::moonraker_history_is_degraded(""));
+        CHECK_FALSE(helix::moonraker_history_is_degraded("not-a-version"));
+    }
 }

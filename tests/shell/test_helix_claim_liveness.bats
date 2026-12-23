@@ -1,11 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Liveness on a box with no /proc. A claim's owner is a pid plus that pid's
-# start time; where /proc is missing (a Mac) both come from ps(1). Reading only
-# /proc there makes every claim STALE, so a second session takes a tree the
-# first is still holding. HELIX_CLAIM_PROC points the /proc reads at a missing
-# directory so the ps path runs here on Linux as well.
+# Liveness without /proc (a Mac): pid and start time come from ps(1).
+# HELIX_CLAIM_PROC at a missing directory runs that path here.
 
 load helpers
 
@@ -50,4 +47,3 @@ teardown() {
     run "$CLAIM" check heavy:probe
     contains "STALE" "$output"
 }
-

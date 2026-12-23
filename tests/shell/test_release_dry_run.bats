@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # release.yml dry-run mode: a workflow_dispatch must build and upload everything
 # while publishing nothing. The guard lint below reads the
-# workflow; the verifier tests run scripts/verify-dry-run-release.sh against a
-# fixture built with the real manifest generator.
 
 load helpers
 
@@ -13,8 +10,6 @@ YML="${HELIX_TEST_RELEASE_YML:-.github/workflows/release.yml}"
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
 }
-
-# guard lint
 
 @test "RELEASE_MODE is publish only for a tag push" {
     run python3 - "$YML" <<'PY'
@@ -46,12 +41,6 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# An allowlist: a step that is not gated on publish may not use a secret,
-# publish through an action, or make a mutating call, except the signing steps
-# (the Android build needs its keystore, the iOS build its certificate; the manifest signing step reads its key
-# only in a release), the App Store Connect validation (read-only: altool's
-# --validate-app uploads nothing) and R2 steps that write only under a
-# dry-run-asserted R2_PREFIX. Prints one line per offender.
 lint_publish_guards() {
     python3 - "$1" <<'PY'
 import re, sys, yaml
@@ -160,8 +149,6 @@ PY
     [[ "$output" != *"Planted altool validate:"* ]] || fail "$output"
 }
 
-# verifier
-
 VERSION=0.0.0-dryrun.42
 BASE=https://cdn.example.invalid/dry-run/42/
 
@@ -228,8 +215,6 @@ add_esp32() {
             || { echo "row $row: status $status: $output"; return 1; }
     done
 }
-
-# symbol flattening
 
 # upload-symbols' "Flatten symbol files" step, run against a download laid out
 # the way actions/download-artifact leaves it.

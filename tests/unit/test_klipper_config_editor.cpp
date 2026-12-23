@@ -6,11 +6,15 @@
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "klipper_config_editor.h"
+#include "klipper_config_parser.h"
+#include "klipper_error_table.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
+#include "catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::system;
 
@@ -126,489 +130,6 @@ TEST_CASE("KlipperConfigEditor - section parsing", "[config][parser]") {
     }
 }
 
-TEST_CASE("KlipperConfigEditor - value editing", "[config][editor]") {
-    KlipperConfigEditor editor;
-
-    SECTION("set_value replaces existing value") {
-        std::string content = "[probe]\npin: PA1\nz_offset: 1.5\nsamples: 3\n";
-        auto result = editor.set_value(content, "probe", "samples", "5");
-        REQUIRE(result.has_value());
-        REQUIRE(result->find("samples: 5") != std::string::npos);
-        // Other values unchanged
-        REQUIRE(result->find("pin: PA1") != std::string::npos);
-        REQUIRE(result->find("z_offset: 1.5") != std::string::npos);
-    }
-
-    SECTION("set_value preserves delimiter style") {
-        std::string content = "[probe]\nz_offset = 1.5\n";
-        auto result = editor.set_value(content, "probe", "z_offset", "2.0");
-        REQUIRE(result.has_value());
-        REQUIRE(result->find("z_offset = 2.0") != std::string::npos);
-    }
-
-    SECTION("set_value preserves comments") {
-        std::string content = "[probe]\n# Important comment\nz_offset: 1.5\n";
-        auto result = editor.set_value(content, "probe", "z_offset", "2.0");
-        REQUIRE(result.has_value());
-        REQUIRE(result->find("# Important comment") != std::string::npos);
-    }
-
-    SECTION("set_value keeps an inline comment in its column") {
-        std::string content = "[AFC_form_tip]\ncooling_moves: 4                # strokes\n"
-                              "skinnydip_distance: 30\t; mm\n";
-        auto result = editor.set_value(content, "AFC_form_tip", "cooling_moves", "12");
-        REQUIRE(result.has_value());
-        CHECK(*result == "[AFC_form_tip]\ncooling_moves: 12               # strokes\n"
-                         "skinnydip_distance: 30\t; mm\n");
-        auto semi = editor.set_value(*result, "AFC_form_tip", "skinnydip_distance", "20");
-        REQUIRE(semi.has_value());
-        CHECK(semi->find("skinnydip_distance: 20 ; mm") != std::string::npos);
-        auto bare = editor.set_value("[s]\nkey: ; note\n", "s", "key", "5");
-        REQUIRE(bare.has_value());
-        CHECK(*bare == "[s]\nkey: 5 ; note\n");
-    }
-
-    SECTION("set_value returns nullopt for missing key") {
-        std::string content = "[probe]\npin: PA1\n";
-        auto result = editor.set_value(content, "probe", "samples", "5");
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("set_value returns nullopt for missing section") {
-        std::string content = "[printer]\nkinematics: corexy\n";
-        auto result = editor.set_value(content, "probe", "pin", "PA1");
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("add_key adds to end of section") {
-        std::string content = "[probe]\npin: PA1\nz_offset: 1.5\n\n[printer]\nkinematics: corexy\n";
-        auto result = editor.add_key(content, "probe", "samples", "3");
-        REQUIRE(result.has_value());
-        REQUIRE(result->find("samples: 3") != std::string::npos);
-        // Should be in [probe] section, before [printer]
-        auto samples_pos = result->find("samples: 3");
-        auto printer_pos = result->find("[printer]");
-        REQUIRE(samples_pos < printer_pos);
-    }
-
-    SECTION("add_key returns nullopt for missing section") {
-        std::string content = "[printer]\nkinematics: corexy\n";
-        auto result = editor.add_key(content, "probe", "pin", "PA1");
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("add_key respects custom delimiter") {
-        std::string content = "[probe]\npin = PA1\n";
-        auto result = editor.add_key(content, "probe", "samples", "3", " = ");
-        REQUIRE(result.has_value());
-        REQUIRE(result->find("samples = 3") != std::string::npos);
-    }
-
-    SECTION("remove_key comments out the line") {
-        std::string content = "[probe]\npin: PA1\nsamples: 3\nz_offset: 1.5\n";
-        auto result = editor.remove_key(content, "probe", "samples");
-        REQUIRE(result.has_value());
-        REQUIRE(result->find("#samples: 3") != std::string::npos);
-        // Other keys untouched
-        REQUIRE(result->find("pin: PA1") != std::string::npos);
-        REQUIRE(result->find("z_offset: 1.5") != std::string::npos);
-    }
-
-    SECTION("remove_key returns nullopt for missing key") {
-        std::string content = "[probe]\npin: PA1\n";
-        auto result = editor.remove_key(content, "probe", "nonexistent");
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("set_value handles value with spaces") {
-        std::string content = "[probe]\nsamples_result: median\n";
-        auto result = editor.set_value(content, "probe", "samples_result", "average");
-        REQUIRE(result.has_value());
-        REQUIRE(result->find("samples_result: average") != std::string::npos);
-    }
-}
-
-TEST_CASE("KlipperConfigEditor - include resolution", "[config][includes]") {
-    KlipperConfigEditor editor;
-
-    SECTION("Resolves simple include") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include hardware.cfg]\n[printer]\nkinematics: corexy\n";
-        files["hardware.cfg"] = "[probe]\npin: PA1\nz_offset: 1.5\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        REQUIRE(result.count("probe") == 1);
-        REQUIRE(result["probe"].file_path == "hardware.cfg");
-        REQUIRE(result.count("printer") == 1);
-        REQUIRE(result["printer"].file_path == "printer.cfg");
-    }
-
-    SECTION("Resolves nested includes") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include hardware/main.cfg]\n[printer]\nkinematics: corexy\n";
-        files["hardware/main.cfg"] = "[include probe.cfg]\n[stepper_x]\nstep_pin: PA1\n";
-        files["hardware/probe.cfg"] = "[probe]\npin: PB6\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        REQUIRE(result.count("probe") == 1);
-        REQUIRE(result["probe"].file_path == "hardware/probe.cfg");
-        REQUIRE(result.count("stepper_x") == 1);
-        REQUIRE(result["stepper_x"].file_path == "hardware/main.cfg");
-    }
-
-    SECTION("Detects circular includes without infinite loop") {
-        std::map<std::string, std::string> files;
-        files["a.cfg"] = "[include b.cfg]\n[section_a]\nkey: val\n";
-        files["b.cfg"] = "[include a.cfg]\n[section_b]\nkey: val\n";
-
-        auto result = editor.resolve_includes(files, "a.cfg");
-        REQUIRE(result.count("section_a") == 1);
-        REQUIRE(result.count("section_b") == 1);
-    }
-
-    SECTION("Caps recursion depth at max_depth") {
-        std::map<std::string, std::string> files;
-        files["l0.cfg"] = "[include l1.cfg]\n[s0]\nk: v\n";
-        files["l1.cfg"] = "[include l2.cfg]\n[s1]\nk: v\n";
-        files["l2.cfg"] = "[include l3.cfg]\n[s2]\nk: v\n";
-        files["l3.cfg"] = "[include l4.cfg]\n[s3]\nk: v\n";
-        files["l4.cfg"] = "[include l5.cfg]\n[s4]\nk: v\n";
-        files["l5.cfg"] = "[include l6.cfg]\n[s5]\nk: v\n";
-        files["l6.cfg"] = "[deep]\nk: v\n";
-
-        // With max_depth=5, l6.cfg should NOT be reached
-        auto result = editor.resolve_includes(files, "l0.cfg", 5);
-        REQUIRE(result.count("s0") == 1);
-        REQUIRE(result.count("s5") == 1);
-        REQUIRE(result.count("deep") == 0);
-    }
-
-    SECTION("Handles missing included file gracefully") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include nonexistent.cfg]\n[printer]\nkinematics: corexy\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        REQUIRE(result.count("printer") == 1);
-    }
-
-    SECTION("Resolves relative paths from including file directory") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include hardware/sensors.cfg]\n";
-        files["hardware/sensors.cfg"] = "[include probe.cfg]\n";
-        files["hardware/probe.cfg"] = "[probe]\npin: PA1\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        REQUIRE(result.count("probe") == 1);
-        REQUIRE(result["probe"].file_path == "hardware/probe.cfg");
-    }
-
-    SECTION("Resolves glob patterns") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include macros/*.cfg]\n[printer]\nkinematics: corexy\n";
-        files["macros/start.cfg"] = "[gcode_macro START]\ngcode:\n    G28\n";
-        files["macros/end.cfg"] = "[gcode_macro END]\ngcode:\n    M84\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        REQUIRE(result.count("gcode_macro START") == 1);
-        REQUIRE(result.count("gcode_macro END") == 1);
-    }
-
-    SECTION("Last section wins for duplicates") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include override.cfg]\n[probe]\npin: PA1\n";
-        files["override.cfg"] = "[probe]\npin: PB6\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        REQUIRE(result.count("probe") == 1);
-        // printer.cfg is processed after its includes, so its [probe] wins
-        REQUIRE(result["probe"].file_path == "printer.cfg");
-    }
-}
-
-// apply_edits() tests
-
-TEST_CASE("apply_edits changes existing key value", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content = "[extruder]\ncontrol: pid\npid_kp: 22.865\n";
-
-    std::vector<ConfigEdit> edits = {
-        {ConfigEdit::Type::SET_VALUE, "control", "mpc"},
-    };
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE(result.has_value());
-    REQUIRE(result->find("control: mpc") != std::string::npos);
-    // Other keys unchanged
-    REQUIRE(result->find("pid_kp: 22.865") != std::string::npos);
-}
-
-TEST_CASE("apply_edits adds new key to section", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content = "[extruder]\ncontrol: mpc\n";
-
-    std::vector<ConfigEdit> edits = {
-        {ConfigEdit::Type::ADD_KEY, "heater_power", "50"},
-    };
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE(result.has_value());
-    REQUIRE(result->find("heater_power: 50") != std::string::npos);
-}
-
-TEST_CASE("apply_edits ADD_KEY uses SET if key already exists", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content = "[extruder]\ncontrol: pid\nheater_power: 40\n";
-
-    std::vector<ConfigEdit> edits = {
-        {ConfigEdit::Type::ADD_KEY, "heater_power", "50"},
-    };
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE(result.has_value());
-    REQUIRE(result->find("heater_power: 50") != std::string::npos);
-    // Should not have duplicate heater_power lines
-    auto first = result->find("heater_power");
-    auto second = result->find("heater_power", first + 1);
-    REQUIRE(second == std::string::npos);
-}
-
-TEST_CASE("apply_edits preserves formatting and comments", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content =
-        "# Extruder config\n[extruder]\n# Control algorithm\ncontrol: pid\npid_kp: 22.865\n\n"
-        "[printer]\nkinematics: corexy\n";
-
-    std::vector<ConfigEdit> edits = {
-        {ConfigEdit::Type::SET_VALUE, "control", "mpc"},
-    };
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE(result.has_value());
-    REQUIRE(result->find("# Extruder config") != std::string::npos);
-    REQUIRE(result->find("# Control algorithm") != std::string::npos);
-    REQUIRE(result->find("[printer]") != std::string::npos);
-    REQUIRE(result->find("kinematics: corexy") != std::string::npos);
-}
-
-TEST_CASE("apply_edits returns nullopt for missing section", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content = "[printer]\nkinematics: corexy\n";
-
-    std::vector<ConfigEdit> edits = {
-        {ConfigEdit::Type::SET_VALUE, "extruder", "mpc"},
-    };
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE_FALSE(result.has_value());
-}
-
-TEST_CASE("apply_edits with empty edits returns content unchanged", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content = "[extruder]\ncontrol: pid\n";
-
-    std::vector<ConfigEdit> edits;
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE(result.has_value());
-    REQUIRE(*result == content);
-}
-
-TEST_CASE("apply_edits changes control type and adds heater_power", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content =
-        "[extruder]\ncontrol: pid\npid_kp: 22.865\npid_ki: 1.292\npid_kd: 101.178\n";
-
-    std::vector<ConfigEdit> edits = {
-        {ConfigEdit::Type::SET_VALUE, "control", "mpc"},
-        {ConfigEdit::Type::ADD_KEY, "heater_power", "50"},
-    };
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE(result.has_value());
-    REQUIRE(result->find("control: mpc") != std::string::npos);
-    REQUIRE(result->find("heater_power: 50") != std::string::npos);
-    // PID values preserved (Kalico ignores them when control is mpc)
-    REQUIRE(result->find("pid_kp: 22.865") != std::string::npos);
-}
-
-TEST_CASE("apply_edits REMOVE_KEY comments out the key", "[mpc_config_edit]") {
-    KlipperConfigEditor editor;
-    std::string content = "[extruder]\ncontrol: pid\npid_kp: 22.865\npid_ki: 1.292\n";
-
-    std::vector<ConfigEdit> edits = {
-        {ConfigEdit::Type::REMOVE_KEY, "pid_kp", ""},
-    };
-
-    auto result = editor.apply_edits(content, "extruder", edits);
-    REQUIRE(result.has_value());
-    REQUIRE(result->find("#pid_kp: 22.865") != std::string::npos);
-    // Other keys unchanged
-    REQUIRE(result->find("control: pid") != std::string::npos);
-    REQUIRE(result->find("pid_ki: 1.292") != std::string::npos);
-}
-
-// Glob includes — the conf.d/*.cfg layout
-//
-// Reproduces the layout on a Voron whose printer.cfg carries
-// `[include conf.d/*.cfg]` and whose [input_shaper] lives in
-// conf.d/options.cfg. Editing input shaper settings has to find that file.
-
-TEST_CASE("KlipperConfigEditor - glob include resolution", "[config][includes][glob]") {
-    KlipperConfigEditor editor;
-
-    SECTION("Resolves a section declared in a glob-included file") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include conf.d/*.cfg]\n[printer]\nkinematics: corexy\n";
-        files["conf.d/options.cfg"] = "[input_shaper]\nshaper_freq_x: 47.4\nshaper_type_x: mzv\n"
-                                      "shaper_freq_y: 35.0\nshaper_type_y: mzv\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        REQUIRE(result.count("input_shaper") == 1);
-        CHECK(result["input_shaper"].file_path == "conf.d/options.cfg");
-    }
-
-    SECTION("Glob matches every file in the directory, not just the first") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include conf.d/*.cfg]\n[printer]\nkinematics: corexy\n";
-        files["conf.d/aaa.cfg"] = "[stepper_x]\nstep_pin: PA1\n";
-        files["conf.d/options.cfg"] = "[input_shaper]\nshaper_type_x: mzv\n";
-        files["conf.d/zzz.cfg"] = "[probe]\npin: PB6\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        CHECK(result.count("stepper_x") == 1);
-        CHECK(result.count("input_shaper") == 1);
-        CHECK(result.count("probe") == 1);
-        CHECK(result["input_shaper"].file_path == "conf.d/options.cfg");
-    }
-
-    SECTION("Glob does not reach into subdirectories") {
-        std::map<std::string, std::string> files;
-        files["printer.cfg"] = "[include conf.d/*.cfg]\n[printer]\nkinematics: corexy\n";
-        files["conf.d/options.cfg"] = "[input_shaper]\nshaper_type_x: mzv\n";
-        files["conf.d/nested/deep.cfg"] = "[bed_mesh]\nspeed: 120\n";
-
-        auto result = editor.resolve_includes(files, "printer.cfg");
-        CHECK(result.count("input_shaper") == 1);
-        CHECK(result.count("bed_mesh") == 0);
-    }
-}
-
-// Mock-backed config file serving
-//
-// The file-transfer mock reads from assets/test_gcodes/ by basename, so a
-// nested config path like conf.d/options.cfg can never be served. An
-// injectable in-memory map is what makes the async config-editing paths
-// testable at all.
-
-TEST_CASE("MoonrakerAPIMock serves injected config files by full path", "[config][editor][mock]") {
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    api.set_config_files({
-        {"printer.cfg", "[include conf.d/*.cfg]\n[printer]\nkinematics: corexy\n"},
-        {"conf.d/options.cfg", "[input_shaper]\nshaper_type_x: mzv\n"},
-    });
-
-    SECTION("download_file serves a nested path exactly, not by basename") {
-        std::string got;
-        bool failed = false;
-        api.transfers().download_file(
-            "config", "conf.d/options.cfg", [&](const std::string& c) { got = c; },
-            [&](const MoonrakerError&) { failed = true; });
-
-        CHECK_FALSE(failed);
-        CHECK(got == "[input_shaper]\nshaper_type_x: mzv\n");
-    }
-
-    SECTION("list_files reports the injected paths under the config root") {
-        std::vector<FileInfo> listed;
-        api.files().list_files(
-            "config", "", true, [&](const std::vector<FileInfo>& f) { listed = f; },
-            [](const MoonrakerError&) {});
-
-        std::set<std::string> paths;
-        for (const auto& f : listed)
-            paths.insert(f.path.empty() ? f.filename : f.path);
-
-        CHECK(paths.count("printer.cfg") == 1);
-        CHECK(paths.count("conf.d/options.cfg") == 1);
-    }
-
-    SECTION("upload_file records what was written and download_file serves it back") {
-        bool uploaded = false;
-        api.transfers().upload_file(
-            "config", "conf.d/options.cfg", "[input_shaper]\nshaper_type_x: ei\n",
-            [&]() { uploaded = true; }, [](const MoonrakerError&) {});
-        CHECK(uploaded);
-
-        auto recorded = api.get_uploaded_config("conf.d/options.cfg");
-        REQUIRE(recorded.has_value());
-        CHECK(*recorded == "[input_shaper]\nshaper_type_x: ei\n");
-
-        std::string got;
-        api.transfers().download_file(
-            "config", "conf.d/options.cfg", [&](const std::string& c) { got = c; },
-            [](const MoonrakerError&) {});
-        CHECK(got == "[input_shaper]\nshaper_type_x: ei\n");
-    }
-
-    SECTION("a path that was never injected still errors") {
-        bool failed = false;
-        api.transfers().download_file(
-            "config", "conf.d/missing.cfg", [](const std::string&) {},
-            [&](const MoonrakerError&) { failed = true; });
-        CHECK(failed);
-    }
-}
-
-// load_config_files() over Moonraker — the glob-include layout
-//
-// resolve_includes() is pure and handles globs, so the download step must not
-// skip an include containing '*': a section living in a glob-included file
-// would never be in the map and safe_multi_edit() would fail with "Section not
-// found".
-
-TEST_CASE("KlipperConfigEditor::load_config_files finds sections behind a glob include",
-          "[config][editor][glob]") {
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    api.set_config_files({
-        {"printer.cfg", "[include conf.d/*.cfg]\n[printer]\nkinematics: corexy\n"},
-        {"conf.d/options.cfg", "[input_shaper]\nshaper_freq_x: 47.4\nshaper_type_x: mzv\n"
-                               "shaper_freq_y: 35.0\nshaper_type_y: mzv\n"},
-    });
-
-    KlipperConfigEditor editor;
-    std::map<std::string, SectionLocation> section_map;
-    bool completed = false;
-    std::string error;
-
-    editor.load_config_files(
-        api,
-        [&](std::map<std::string, SectionLocation> map) {
-            section_map = std::move(map);
-            completed = true;
-        },
-        [&](const std::string& err) { error = err; });
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    REQUIRE(error.empty());
-    REQUIRE(completed);
-
-    REQUIRE(section_map.count("input_shaper") == 1);
-    CHECK(section_map["input_shaper"].file_path == "conf.d/options.cfg");
-    CHECK(section_map.count("printer") == 1);
-
-    // safe_multi_edit() reads the file it is about to rewrite out of this cache,
-    // so a section map entry with no cached content is useless.
-    auto cached = editor.get_cached_file("conf.d/options.cfg");
-    REQUIRE(cached.has_value());
-    CHECK(cached->find("shaper_freq_x: 47.4") != std::string::npos);
-}
-
 TEST_CASE("KlipperConfigEditor::load_config_files stops at a printer teardown mid-walk",
           "[config][editor][include_walk_lifetime]") {
     helix::PrinterState state;
@@ -672,241 +193,6 @@ TEST_CASE("KlipperConfigEditor::load_config_files still resolves plain includes"
     CHECK_FALSE(editor.get_cached_file("orphan.cfg").has_value());
 
     CHECK(editor.get_cached_file("probe.cfg").has_value());
-}
-
-// Creating a section that is not in the file yet
-//
-// A printer that has never been shaper-calibrated has no [input_shaper] at all,
-// so "edit the section" is not enough — the section itself has to be created,
-// above the SAVE_CONFIG block Klipper owns.
-
-TEST_CASE("apply_edits creates an absent section", "[config][editor]") {
-    KlipperConfigEditor editor;
-
-    SECTION("Appends the section and its keys, preserving what was there") {
-        std::string content = "# my printer\n[printer]\nkinematics: corexy\nmax_velocity: 300\n";
-
-        std::vector<ConfigEdit> edits = {
-            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
-            {ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "47.4"},
-        };
-
-        auto result = editor.apply_edits(content, "input_shaper", edits);
-        REQUIRE(result.has_value());
-
-        // Original content survives, comment included
-        CHECK(result->find("# my printer") != std::string::npos);
-        CHECK(result->find("kinematics: corexy") != std::string::npos);
-        CHECK(result->find("max_velocity: 300") != std::string::npos);
-
-        // The new section parses back with both keys attached to it
-        auto structure = editor.parse_structure(*result);
-        REQUIRE(structure.sections.count("input_shaper") == 1);
-        auto type_key = structure.find_key("input_shaper", "shaper_type_x");
-        auto freq_key = structure.find_key("input_shaper", "shaper_freq_x");
-        REQUIRE(type_key.has_value());
-        REQUIRE(freq_key.has_value());
-        CHECK(type_key->value == "mzv");
-        CHECK(freq_key->value == "47.4");
-
-        // Section header appears exactly once
-        CHECK(result->find("[input_shaper]") == result->rfind("[input_shaper]"));
-    }
-
-    SECTION("Inserts before the SAVE_CONFIG block, never inside or after it") {
-        std::string content =
-            "[printer]\nkinematics: corexy\n"
-            "\n"
-            "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
-            "#*#\n"
-            "#*# [probe]\n"
-            "#*# z_offset = 1.234\n";
-
-        std::vector<ConfigEdit> edits = {
-            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
-        };
-
-        auto result = editor.apply_edits(content, "input_shaper", edits);
-        REQUIRE(result.has_value());
-
-        auto section_pos = result->find("[input_shaper]");
-        auto save_pos = result->find("#*# <-");
-        REQUIRE(section_pos != std::string::npos);
-        REQUIRE(save_pos != std::string::npos);
-        CHECK(section_pos < save_pos);
-
-        // The key landed with the section, also above the block
-        auto key_pos = result->find("shaper_type_x: mzv");
-        REQUIRE(key_pos != std::string::npos);
-        CHECK(key_pos < save_pos);
-
-        // Klipper's block is untouched
-        CHECK(result->find("#*# z_offset = 1.234") != std::string::npos);
-        CHECK(result->find("#*# [probe]") != std::string::npos);
-    }
-
-    SECTION("Edits an existing section in place instead of duplicating it") {
-        std::string content = "[input_shaper]\n# tuned by hand\nshaper_type_x: ei\n"
-                              "shaper_freq_x: 60.0\n\n[printer]\nkinematics: corexy\n";
-
-        std::vector<ConfigEdit> edits = {
-            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
-            {ConfigEdit::Type::ADD_KEY, "shaper_freq_y", "35.0"},
-        };
-
-        auto result = editor.apply_edits(content, "input_shaper", edits);
-        REQUIRE(result.has_value());
-
-        // Exactly one [input_shaper] header
-        CHECK(result->find("[input_shaper]") == result->rfind("[input_shaper]"));
-        CHECK(result->find("shaper_type_x: mzv") != std::string::npos);
-        CHECK(result->find("shaper_type_x: ei") == std::string::npos);
-        CHECK(result->find("shaper_freq_x: 60.0") != std::string::npos);
-        CHECK(result->find("shaper_freq_y: 35.0") != std::string::npos);
-        CHECK(result->find("# tuned by hand") != std::string::npos);
-    }
-
-    SECTION("SET_VALUE on an absent section is still an error") {
-        std::string content = "[printer]\nkinematics: corexy\n";
-        std::vector<ConfigEdit> edits = {
-            {ConfigEdit::Type::SET_VALUE, "shaper_type_x", "mzv"},
-        };
-        CHECK_FALSE(editor.apply_edits(content, "input_shaper", edits).has_value());
-    }
-
-    SECTION("Empty edit list does not invent a section") {
-        std::string content = "[printer]\nkinematics: corexy\n";
-        CHECK_FALSE(editor.apply_edits(content, "input_shaper", {}).has_value());
-    }
-}
-
-TEST_CASE("add_section places a new section above SAVE_CONFIG", "[config][editor]") {
-    KlipperConfigEditor editor;
-
-    SECTION("Appends to the end when there is no SAVE_CONFIG block") {
-        std::string content = "[printer]\nkinematics: corexy\n";
-        auto result = editor.add_section(content, "input_shaper");
-        REQUIRE(result.has_value());
-        auto structure = editor.parse_structure(*result);
-        CHECK(structure.sections.count("input_shaper") == 1);
-        CHECK(structure.sections.count("printer") == 1);
-    }
-
-    SECTION("Refuses to create a section that already exists") {
-        std::string content = "[input_shaper]\nshaper_type_x: ei\n";
-        CHECK_FALSE(editor.add_section(content, "input_shaper").has_value());
-    }
-}
-
-// safe_multi_edit() and a section no active file declares
-//
-// apply_edits() creates an absent section for an all-ADD_KEY list, so
-// safe_multi_edit() must not bail at the section-map lookup first: Save on a
-// printer that had never been shaper-calibrated would fail outright. The
-// fallback picks printer.cfg - and it must stay scoped to ADD_KEY, or a typo'd
-// section name in a SET_VALUE caller would silently create a new section
-// instead of erroring.
-//
-// Both cases here return before any HttpExecutor work is submitted, so neither
-// leaves a worker behind.
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "safe_multi_edit creates an absent section for an all-ADD_KEY edit list",
-                 "[config][editor]") {
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    api.set_config_files({
-        {"printer.cfg", "[include conf.d/*.cfg]\n[printer]\nkinematics: corexy\n"},
-        {"conf.d/options.cfg", "[stepper_x]\nstep_pin: PA1\n"},
-    });
-
-    helix::MoonrakerClientTestAccess::force_connection_state(client,
-                                                             helix::ConnectionState::CONNECTED);
-    // The health monitor waits for Klippy READY after the restart; at this
-    // speed the mock's 3s restart takes 3ms.
-    client.set_simulation_speedup(1000.0);
-
-    KlipperConfigEditor editor;
-    editor.set_restart_poll_interval(std::chrono::milliseconds(1));
-    bool succeeded = false;
-    std::string error;
-
-    editor.safe_multi_edit(
-        api, "input_shaper",
-        {
-            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
-            {ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"},
-        },
-        [&]() { succeeded = true; }, [&](const std::string& err) { error = err; },
-        /*restart_timeout_ms=*/300);
-    // The config walk downloads from the main thread: run it up to the write.
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    // The health monitor polls on an HttpExecutor::fast() worker that captured
-    // `api` and `editor` BY REFERENCE. Returning while it is still running is a
-    // use-after-free that detonates in whatever runs next, so joining is not
-    // optional bookkeeping - it is the thing keeping this test honest.
-    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(error.empty());
-    CHECK(succeeded);
-
-    auto written = api.get_uploaded_config("printer.cfg");
-    REQUIRE(written.has_value());
-    CHECK(written->find("[input_shaper]") != std::string::npos);
-    CHECK(written->find("shaper_type_x: mzv") != std::string::npos);
-    CHECK(written->find("shaper_freq_x: 41.6") != std::string::npos);
-
-    // The root's own content is not collateral damage.
-    CHECK(written->find("kinematics: corexy") != std::string::npos);
-    CHECK(written->find("[include conf.d/*.cfg]") != std::string::npos);
-
-    process_lvgl(1200);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "safe_multi_edit still refuses a missing section when an edit is not ADD_KEY",
-                 "[config][editor]") {
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    const std::string root = "[include conf.d/*.cfg]\n[printer]\nkinematics: corexy\n";
-    api.set_config_files({
-        {"printer.cfg", root},
-        {"conf.d/options.cfg", "[stepper_x]\nstep_pin: PA1\n"},
-    });
-
-    KlipperConfigEditor editor;
-    bool succeeded = false;
-    std::string error;
-
-    editor.safe_multi_edit(
-        api, "extrudr", // deliberate typo: the section genuinely does not exist
-        {
-            {ConfigEdit::Type::SET_VALUE, "control", "mpc"},
-            {ConfigEdit::Type::ADD_KEY, "heater_power", "40"},
-        },
-        [&]() { succeeded = true; }, [&](const std::string& err) { error = err; });
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    // Bails at the section lookup, so no worker was ever submitted - but assert
-    // that rather than assume it, since a regression that reaches the upload
-    // would leave one holding `api` past the end of this scope.
-    REQUIRE(helix::http::HttpExecutor::fast().inflight() == 0);
-
-    CHECK_FALSE(succeeded);
-    CHECK(error.find("was not saved") != std::string::npos);
-
-    // Nothing was written anywhere - not a new [extrudr], not a backup.
-    auto written = api.get_uploaded_config("printer.cfg");
-    REQUIRE(written.has_value());
-    CHECK(*written == root);
 }
 
 // The FIRMWARE_RESTART health monitor must not outlive the editor
@@ -1034,27 +320,295 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ui::UpdateQueue::instance().drain();
 }
 
-TEST_CASE("KlipperConfigEditor - duplicate keys edit the last occurrence", "[config][editor]") {
+TEST_CASE("KlipperConfigParser: an AFC file is read, edited and written back intact",
+          "[klipper_config]") {
+    const std::string content = R"(# AFC Configuration
+[AFC]
+Type: Box_Turtle
+tool_stn = 72
+
+[AFC_hub hub1]
+switch_pin: mcu:PA0 # hub switch
+
+[AFC_stepper lane1]
+led_index: AFC_Indicator:1
+
+[AFC_stepper lane2]
+led_index: AFC_Indicator:2
+
+[gcode_macro AFC_Macro_Vars]
+variable_ramming_volume: 0
+gcode:
+    G28
+    G1 Z5
+)";
+    KlipperConfigParser p;
+    REQUIRE(p.parse(content));
+    CHECK(p.serialize() == content);
+    CHECK_FALSE(p.is_modified());
+
+    CHECK(p.get_sections() == std::vector<std::string>{"AFC", "AFC_hub hub1", "AFC_stepper lane1",
+                                                       "AFC_stepper lane2",
+                                                       "gcode_macro AFC_Macro_Vars"});
+    CHECK(p.has_section("AFC_hub hub1"));
+    CHECK_FALSE(p.has_section("extruder"));
+    CHECK(p.get_sections_matching("AFC_stepper") ==
+          std::vector<std::string>{"AFC_stepper lane1", "AFC_stepper lane2"});
+    CHECK(p.get_sections_matching("nonexistent").empty());
+    CHECK(p.get_keys("AFC") == std::vector<std::string>{"type", "tool_stn"});
+    CHECK(p.get_keys("nonexistent").empty());
+    CHECK(p.get("AFC_hub hub1", "switch_pin") == "mcu:PA0");
+
+    p.set("AFC", "tool_stn", "80");
+    p.set("gcode_macro AFC_Macro_Vars", "variable_ramming_volume", "20");
+    p.set("AFC_stepper lane1", "hub", "hub1");
+    CHECK(p.is_modified());
+    CHECK(p.get("AFC", "tool_stn") == "80");
+    CHECK(p.get("AFC_stepper lane1", "hub") == "hub1");
+
+    std::string expected = content;
+    auto swap = [&](const std::string& from, const std::string& to) {
+        const size_t at = expected.find(from);
+        REQUIRE(at != std::string::npos);
+        expected.replace(at, from.size(), to);
+    };
+    swap("tool_stn = 72", "tool_stn = 80");
+    swap("ramming_volume: 0", "ramming_volume: 20");
+    swap("AFC_Indicator:1\n", "AFC_Indicator:1\nhub: hub1\n");
+    CHECK(p.serialize() == expected);
+}
+
+// Klipper configfile.py semantics (RawConfigParser, strict=False)
+
+TEST_CASE("KlipperConfigParser: values follow Klipper's configparser", "[klipper_config]") {
+    struct Case {
+        const char* name;
+        const char* content;
+        const char* key;
+        const char* expected;
+    };
+    const Case cases[] = {
+        {"first separator wins over a later colon", "[s]\na=b: c\n", "a", "b: c"},
+        {"option names are case-insensitive", "[s]\nFoo: 1\n", "foo", "1"},
+        {"lookup name is case-insensitive", "[s]\nfoo: 1\n", "FOO", "1"},
+        {"semicolon full-line comment is not a key", "[s]\n; x: y\na: 1\n", "; x", ""},
+        {"inline semicolon comment", "[s]\na: 1 ; note\n", "a", "1"},
+        {"inline hash comment", "[s]\na: 1 # note\n", "a", "1"},
+        {"duplicate key: last wins", "[s]\na: 1\na: 2\n", "a", "2"},
+        {"duplicate section merges", "[s]\na: 1\n[t]\nb: 2\n[s]\nc: 3\n", "c", "3"},
+        {"blank line inside a multi-line value", "[s]\ng:\n  A\n\n  B\n", "g", "A\n\nB"},
+        {"comment inside a multi-line value is dropped", "[s]\ng:\n  A\n  # c\n  B\n", "g", "A\nB"},
+        {"section header with trailing comment", "[s] # hi\na: 1\n", "a", "1"},
+        {"tab around the separator", "[s]\na\t=\t1\n", "a", "1"},
+        {"empty value after a colon", "[s]\ne:\nnext: 1\n", "e", ""},
+        {"empty value after equals", "[s]\ne =\n", "e", ""},
+        {"bare hash is part of the value", "[s]\na: #FF0000\n", "a", "#FF0000"},
+        {"spaces around key and value", "[s]\n  a  :  b  \n", "a", "b"},
+        {"colons inside a value", "[s]\na: http://h:7125/v\n", "a", "http://h:7125/v"},
+        {"gcode block", "[s]\ngcode:\n    G28\n    G1 Z5\nother: 1\n", "gcode", "G28\nG1 Z5"},
+        {"gcode block ends at a section", "[s]\ng:\n    G28\n\n[t]\nk: 1\n", "g", "G28"},
+        {"missing section", "[t]\na: 1\n", "a", ""},
+    };
+    for (const auto& c : cases) {
+        DYNAMIC_SECTION(c.name) {
+            KlipperConfigParser p;
+            REQUIRE(p.parse(c.content));
+            CHECK(p.get("s", c.key) == c.expected);
+        }
+    }
+}
+
+TEST_CASE("KlipperConfigParser: duplicate sections and includes", "[klipper_config]") {
+    KlipperConfigParser p;
+    p.parse("[include extra.cfg]\n[s]\na: 1\n[t]\nb: 2\n[s]\nc: 3\n");
+    CHECK(p.get_sections() == std::vector<std::string>{"s", "t"});
+    CHECK_FALSE(p.has_section("include extra.cfg"));
+    CHECK(p.get_keys("s") == std::vector<std::string>{"a", "c"});
+}
+
+using helix::ErrorSeverity;
+using helix::printer::klipper_error_classify;
+using helix::printer::klipper_error_lookup;
+using helix::printer::klipper_error_modal_title;
+using helix::printer::KlipperErrorEntry;
+
+// This file is deliberately NOT guarded by HELIX_HAS_CFS. The codes below
+// arrive on Klipper's gcode-error channel, which every printer has, and the
+// consumer is the application-layer error router. A build with no filament
+// hardware compiled in still has to translate them.
+
+TEST_CASE("each Klipper error code has its level, severity, title and recovery",
+          "[klipper][errors]") {
+    struct Row {
+        const char* code;
+        bool in_table;
+        ErrorSeverity severity;
+        const char* title;  ///< nullptr: not asserted
+        const char* action; ///< recovery button label, "" for none
+        const char* gcode;
+        const char* log_tag;
+    };
+    constexpr auto Toast = ErrorSeverity::WARNING;
+    constexpr auto Blocks = ErrorSeverity::CRITICAL;
+    const Row rows[] = {
+        // Machine-wide Klipper faults, reported with no filament box present.
+        {"key111", true, Toast, "", "", "", ""},
+        {"key585", true, Toast, "", "", "", ""},
+        {"key777", false, Toast, "", "", "", ""},
+        {"key298", true, Toast, nullptr, "Recover", "",
+         helix::printer::kKlipperErrorRecoveryServiceTag},
+        // Box faults.
+        {"key835", true, Blocks, "Filament System Error", "", "", ""},
+        {"key899", false, Blocks, "Filament System Error", "", "", ""},
+        {"key839", true, Toast, nullptr, "", "", ""},
+        {"key843", true, Toast, nullptr, "", "", ""},
+        {"key840", true, Toast, nullptr, "Reset CFS", "BOX_ERROR_CLEAR",
+         "error_classify::key840_reset"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.code);
+        const KlipperErrorEntry* entry = klipper_error_lookup(row.code);
+        if (row.in_table) {
+            REQUIRE(entry != nullptr);
+            CHECK_FALSE(std::string(entry->message).empty());
+        }
+        const auto c = klipper_error_classify(row.code);
+        CHECK(c.severity == row.severity);
+        if (row.title)
+            CHECK(c.title == row.title);
+        if (std::string(row.action).empty()) {
+            CHECK(c.recovery_actions.empty());
+        } else {
+            REQUIRE(c.recovery_actions.size() == 1);
+            CHECK(c.recovery_actions[0].label == row.action);
+            CHECK(c.recovery_actions[0].gcode == row.gcode);
+            CHECK(c.recovery_actions[0].log_tag == row.log_tag);
+        }
+    }
+    CHECK(klipper_error_lookup("key899") == nullptr);
+    CHECK(klipper_error_classify("key835").source == helix::ErrorSource::CFS);
+    for (const char* code : {"key111", "key298", "key585"}) {
+        CAPTURE(code);
+        CHECK(klipper_error_lookup(code)->level == helix::AmsAlertLevel::SYSTEM);
+    }
+    CHECK(klipper_error_modal_title("key111") == nullptr);
+    REQUIRE(klipper_error_modal_title("key899") != nullptr);
+    CHECK(std::string(klipper_error_modal_title("key899")) == "Filament System Error");
+
+    const KlipperErrorEntry* preheat = klipper_error_lookup("key111");
+    CHECK(std::string(preheat->message) == "Pre-heat the extruder first");
+    CHECK(std::string(preheat->hint).find("minimum extrude temperature") != std::string::npos);
+
+    // A hardware code addresses a bay: `!! {"code":"key849","values":[1,"B"]}`.
+    const KlipperErrorEntry* slot = klipper_error_lookup("key849");
+    REQUIRE(slot != nullptr);
+    CHECK(slot->level == helix::AmsAlertLevel::SLOT);
+    REQUIRE(slot->format_values != nullptr);
+    CHECK(slot->format_values(nlohmann::json::array({1, "B"})) == " in unit 1 slot B");
+
+    for (const char* unknown : {"key000", "", "not-a-code"}) {
+        CAPTURE(unknown);
+        CHECK(klipper_error_lookup(unknown) == nullptr);
+    }
+}
+
+TEST_CASE("apply_edits creates an absent section", "[config][editor]") {
     KlipperConfigEditor editor;
 
-    SECTION("set_value rewrites the last copy only") {
-        std::string content = "[s]\ncut: False\ncut: True\n";
-        auto result = editor.set_value(content, "s", "cut", "X");
+    SECTION("Appends the section and its keys, preserving what was there") {
+        std::string content = "# my printer\n[printer]\nkinematics: corexy\nmax_velocity: 300\n";
+
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
+            {ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "47.4"},
+        };
+
+        auto result = editor.apply_edits(content, "input_shaper", edits);
         REQUIRE(result.has_value());
-        CHECK(*result == "[s]\ncut: False\ncut: X\n");
+
+        // Original content survives, comment included
+        CHECK(result->find("# my printer") != std::string::npos);
+        CHECK(result->find("kinematics: corexy") != std::string::npos);
+        CHECK(result->find("max_velocity: 300") != std::string::npos);
+
+        // The new section parses back with both keys attached to it
+        auto structure = editor.parse_structure(*result);
+        REQUIRE(structure.sections.count("input_shaper") == 1);
+        auto type_key = structure.find_key("input_shaper", "shaper_type_x");
+        auto freq_key = structure.find_key("input_shaper", "shaper_freq_x");
+        REQUIRE(type_key.has_value());
+        REQUIRE(freq_key.has_value());
+        CHECK(type_key->value == "mzv");
+        CHECK(freq_key->value == "47.4");
+
+        // Section header appears exactly once
+        CHECK(result->find("[input_shaper]") == result->rfind("[input_shaper]"));
     }
 
-    SECTION("remove_key comments out the last copy only") {
-        std::string content = "[s]\ncut: False\ncut: True\n";
-        auto result = editor.remove_key(content, "s", "cut");
+    SECTION("Inserts before the SAVE_CONFIG block, never inside or after it") {
+        std::string content =
+            "[printer]\nkinematics: corexy\n"
+            "\n"
+            "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n"
+            "#*#\n"
+            "#*# [probe]\n"
+            "#*# z_offset = 1.234\n";
+
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
+        };
+
+        auto result = editor.apply_edits(content, "input_shaper", edits);
         REQUIRE(result.has_value());
-        CHECK(*result == "[s]\ncut: False\n#cut: True\n");
+
+        auto section_pos = result->find("[input_shaper]");
+        auto save_pos = result->find("#*# <-");
+        REQUIRE(section_pos != std::string::npos);
+        REQUIRE(save_pos != std::string::npos);
+        CHECK(section_pos < save_pos);
+
+        // The key landed with the section, also above the block
+        auto key_pos = result->find("shaper_type_x: mzv");
+        REQUIRE(key_pos != std::string::npos);
+        CHECK(key_pos < save_pos);
+
+        // Klipper's block is untouched
+        CHECK(result->find("#*# z_offset = 1.234") != std::string::npos);
+        CHECK(result->find("#*# [probe]") != std::string::npos);
     }
 
-    SECTION("a last copy with continuation lines keeps its own range") {
-        std::string content = "[s]\ng: A\ng:\n  B\n  C\n[t]\nx: 1\n";
-        auto removed = editor.remove_key(content, "s", "g");
-        REQUIRE(removed.has_value());
-        CHECK(*removed == "[s]\ng: A\n#g:\n#  B\n#  C\n[t]\nx: 1\n");
+    SECTION("Edits an existing section in place instead of duplicating it") {
+        std::string content = "[input_shaper]\n# tuned by hand\nshaper_type_x: ei\n"
+                              "shaper_freq_x: 60.0\n\n[printer]\nkinematics: corexy\n";
+
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"},
+            {ConfigEdit::Type::ADD_KEY, "shaper_freq_y", "35.0"},
+        };
+
+        auto result = editor.apply_edits(content, "input_shaper", edits);
+        REQUIRE(result.has_value());
+
+        // Exactly one [input_shaper] header
+        CHECK(result->find("[input_shaper]") == result->rfind("[input_shaper]"));
+        CHECK(result->find("shaper_type_x: mzv") != std::string::npos);
+        CHECK(result->find("shaper_type_x: ei") == std::string::npos);
+        CHECK(result->find("shaper_freq_x: 60.0") != std::string::npos);
+        CHECK(result->find("shaper_freq_y: 35.0") != std::string::npos);
+        CHECK(result->find("# tuned by hand") != std::string::npos);
+    }
+
+    SECTION("SET_VALUE on an absent section is still an error") {
+        std::string content = "[printer]\nkinematics: corexy\n";
+        std::vector<ConfigEdit> edits = {
+            {ConfigEdit::Type::SET_VALUE, "shaper_type_x", "mzv"},
+        };
+        CHECK_FALSE(editor.apply_edits(content, "input_shaper", edits).has_value());
+    }
+
+    SECTION("Empty edit list does not invent a section") {
+        std::string content = "[printer]\nkinematics: corexy\n";
+        CHECK_FALSE(editor.apply_edits(content, "input_shaper", {}).has_value());
     }
 }

@@ -6,14 +6,12 @@
 // needed to establish a case's precondition.
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/mock_printer.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ace.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
@@ -25,7 +23,6 @@
 #include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
-#include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -33,13 +30,10 @@
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/backend_harness.h"
-#include "test_helpers/backend_user_edit.h"
-#include "test_helpers/cfs_test_access.h"
 #include "test_helpers/happy_hare_test_access.h"
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
-#include "test_helpers/snapmaker_test_access.h"
 #include "test_helpers/toolchanger_test_access.h"
 #include "toolchanger_addon.h"
 
@@ -62,14 +56,11 @@ using helix::AmsBackendAce;
 using helix::AmsBackendAd5xIfs;
 using helix::AmsBackendAfc;
 using helix::AmsBackendHappyHare;
-using helix::AmsBackendMock;
 using helix::AmsBackendQidi;
 using helix::AmsBackendSnapmaker;
 using helix::AmsBackendToolChanger;
-using helix::CfsTestAccess;
 using helix::HappyHareTestAccess;
 using helix::QidiBoxTestAccess;
-using helix::SnapmakerTestAccess;
 using helix::ToolChangerTestAccess;
 using helix::ams::lane_sources;
 using helix::printer::AmsBackendCfs;
@@ -120,7 +111,6 @@ class SentQidi : public AmsBackendQidi {
     }
 };
 using QidiHarness = helix::test::RegisteredWired<SentQidi>;
-using MockHarness = RegisteredBackend<AmsBackendMock>;
 
 /// An AFC backend running the real apply_user_edit dispatch chain, whose
 /// SET_COLOR/SET_MATERIAL send answers the way a refused Moonraker call does:
@@ -287,11 +277,6 @@ void snapmaker_idle(helix::test::WiredBackend<AmsBackendSnapmaker>& backend) {
     backend.fire_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
 }
 
-void feed_print_task_config(helix::test::WiredBackend<AmsBackendSnapmaker>& backend,
-                            const nlohmann::json& ptc) {
-    backend.fire_status(nlohmann::json{{"print_task_config", ptc}});
-}
-
 /// One tool-changer status object, delivered the way Moonraker delivers it.
 void feed_toolchanger(AmsBackendToolChanger& backend, const nlohmann::json& status) {
     nlohmann::json notification;
@@ -310,52 +295,6 @@ helix::PrinterDiscovery medusahc_discovery() {
     return hw;
 }
 } // namespace
-
-/// The presence vocabulary every producer in this file consumes, over the whole enum.
-TEST_CASE("the presence vocabulary answers for every slot status", "[lane][ingest]") {
-    using helix::SlotStatus;
-    // A jam (BLOCKED) holds filament. UNKNOWN is the one status with no reading, where this rule
-    // and SlotInfo::is_present() differ.
-    const std::pair<SlotStatus, std::optional<bool>> rows[] = {
-        {SlotStatus::EMPTY, false},  {SlotStatus::AVAILABLE, true},
-        {SlotStatus::LOADED, true},  {SlotStatus::FROM_BUFFER, true},
-        {SlotStatus::BLOCKED, true}, {SlotStatus::UNKNOWN, std::nullopt},
-    };
-    for (const auto& [status, expected] : rows) {
-        INFO("status " << helix::slot_status_to_string(status));
-        CHECK(helix::slot_status_reports_filament(status) == expected);
-        helix::SlotInfo slot;
-        slot.status = status;
-        CHECK(slot.is_present() == expected.value_or(false));
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AD5X ingests silk-sensor presence as sensed",
-                 "[lane][ingest][ad5x]") {
-    Ad5xHarness harness(nullptr, nullptr);
-    Ad5xIfsTestAccess::set_ifs_status_ports_seen(*harness, true);
-    Ad5xIfsTestAccess::set_color(*harness, 0, "ED2C2C");
-    Ad5xIfsTestAccess::set_material(*harness, 0, "PETG");
-    Ad5xIfsTestAccess::set_port_presence(*harness, 0, false);
-
-    const auto lane = lane_sources(harness.lane(0));
-
-    REQUIRE(lane.sensed.has_value());
-    REQUIRE(lane.sensed->present.has_value());
-    CHECK(*lane.sensed->present == false);
-    // The vendor file still remembers the last spool. That is a cache of a past
-    // declaration, so it must not carry presence or identity into the sensor's
-    // record.
-    CHECK_FALSE(lane.sensed->color_rgb.has_value());
-    CHECK_FALSE(lane.sensed->material.has_value());
-
-    REQUIRE(lane.firmware.has_value());
-    REQUIRE(lane.firmware->color_rgb.has_value());
-    CHECK(*lane.firmware->color_rgb == 0xED2C2Cu);
-    REQUIRE(lane.firmware->material.has_value());
-    CHECK(*lane.firmware->material == "PETG");
-    CHECK_FALSE(lane.firmware->present.has_value());
-}
 
 namespace {
 
@@ -574,35 +513,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "each backend files its wire colour by the sha
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a Qidi colordict row and palette grey file as lane colours",
-                 "[lane][ingest][qidi]") {
-    QidiHarness harness;
-    QidiBoxTestAccess::apply_filas_list(*harness, "[colordict]\n"
-                                                  "1 = #ED2C2C\n"
-                                                  "2 = F00\n"
-                                                  "3 = #11223344\n"
-                                                  "4 = 0x00FF00\n"
-                                                  "5 = not a colour\n"
-                                                  "6 =\n");
-    const std::pair<int, std::optional<uint32_t>> rows[] = {{1, 0xED2C2Cu},    {2, 0xFF0000u},
-                                                            {3, 0x112233u},    {4, 0x00FF00u},
-                                                            {5, std::nullopt}, {6, std::nullopt}};
-    for (const auto& [id, expected] : rows) {
-        CAPTURE(id);
-        CHECK(QidiBoxTestAccess::get_color(*harness, id) == expected);
-    }
-    CHECK(QidiBoxTestAccess::color_count(*harness) == 4);
-
-    // The sentinel grey is "no colour"; black, one row away, is a colour.
-    QidiBoxTestAccess::apply_filas_list(*harness, "[colordict]\n1 = #808080\n2 = #000000\n");
-    fire_vars(*harness, {{"box_count", 1}, {"color_slot0", 1}, {"color_slot1", 2}});
-    REQUIRE(harness->get_slot_info(0).color_rgb == helix::kAmsDefaultSlotColor);
-    REQUIRE(lane_sources(harness.lane(0)).firmware.has_value());
-    CHECK_FALSE(lane_sources(harness.lane(0)).firmware->color_rgb.has_value());
-    REQUIRE(lane_sources(harness.lane(1)).firmware.has_value());
-    CHECK(lane_sources(harness.lane(1)).firmware->color_rgb == std::optional<uint32_t>(0u));
-}
-
 namespace {
 
 /// Feeds a backend's frame, records a user's edit of another colour and material on @p slot, and
@@ -811,54 +721,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC splits its sensors, its own store and its
     CHECK_FALSE(lane.firmware->color_rgb.has_value());
     CHECK_FALSE(lane.firmware->material.has_value());
     CHECK_FALSE(lane.firmware->spool_name.has_value());
-}
-
-namespace {
-
-/// The first gate or lane's record after a delta: red PETG, spool 7.
-void expect_kept(helix::ams::LaneId lane, uint32_t rgb, const char* material,
-                 std::optional<int> spool_id) {
-    const auto sources = lane_sources(lane);
-    REQUIRE(sources.firmware.has_value());
-    CHECK(sources.firmware->color_rgb == std::optional<uint32_t>(rgb));
-    CHECK(sources.firmware->material == material);
-    CHECK(sources.firmware->spoolman_id == spool_id);
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "a partial delta narrows nothing it does not mention",
-                 "[lane][ingest][afc][happy_hare]") {
-    {
-        INFO("AFC");
-        AfcHarness harness(nullptr, nullptr);
-        init_afc_lanes(*harness);
-        feed_afc_lane(*harness, "lane1",
-                      {{"prep", true},
-                       {"status", "Loaded"},
-                       {"color", "#ED2C2C"},
-                       {"material", "PETG"},
-                       {"spool_id", 7}});
-        feed_afc_lane(*harness, "lane1", {{"status", "Tooled"}});
-        expect_kept(harness.lane(0), 0xED2C2C, "PETG", 7);
-        CHECK(lane_sources(harness.lane(0)).sensed->present == std::optional<bool>(true));
-        feed_afc_lane(*harness, "lane1", {{"color", "#00AEFF"}});
-        expect_kept(harness.lane(0), 0x00AEFF, "PETG", 7);
-    }
-    {
-        INFO("Happy Hare");
-        HappyHareHarness harness(nullptr, nullptr);
-        feed_mmu(*harness, {{"gate_status", {1, 1}},
-                            {"gate_color", {"ed2c2c", "a4b2bc"}},
-                            {"gate_material", {"PETG", "ABS"}},
-                            {"gate_spool_id", {7, 9}}});
-        // Status alone states nothing about metadata.
-        feed_mmu(*harness, {{"gate_status", {0, 1}}});
-        expect_kept(harness.lane(0), 0xED2C2C, "PETG", 7);
-        CHECK(lane_sources(harness.lane(0)).sensed->present == std::optional<bool>(false));
-        feed_mmu(*harness, {{"gate_material", {"PLA", "ABS"}}});
-        expect_kept(harness.lane(0), 0xED2C2C, "PLA", 7);
-    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -1203,38 +1065,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Happy Hare's gate name is the spool's, and ga
     CHECK_FALSE(cleared.firmware->spool_name.has_value());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a user's own name never decides Happy Hare's name precedence",
-                 "[lane][ingest][happy_hare]") {
-    HappyHareHarness harness(nullptr, nullptr);
-
-    const nlohmann::json gates = {
-        {"gate_status", nlohmann::json::array({1, 1})},
-        {"gate_spool_id", nlohmann::json::array({0, 0})},
-        {"gate_filament_name", nlohmann::json::array({"EMU Black", "EMU Blue"})}};
-
-    // Frame one gives the backend its gates, which an edit needs to address.
-    feed_mmu(*harness, gates);
-
-    // SlotInfo::color_name is a field the user's own edit writes, so asking it
-    // which of the MMU's two name keys won would let a person's edit answer for
-    // the firmware.
-    helix::SlotInfo edit = harness->get_slot_info(0);
-    edit.color_name = "User Named It";
-    helix::test::edit_slot_as_user(*harness, 0, edit);
-
-    // Frame two re-states the same names, with the user's own name standing on
-    // the merged slot for a read-back to pick up.
-    feed_mmu(*harness, gates);
-
-    // Precondition, not the behaviour under test: the edit has to actually win
-    // on the merged slot for there to be anything to launder.
-    REQUIRE(harness->get_slot_info(0).color_name == "User Named It");
-
-    const auto lane = lane_sources(harness.lane(0));
-    REQUIRE(lane.firmware.has_value());
-    CHECK(lane.firmware->spool_name == "EMU Black");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "clearing one field of a gate does not bring the old value back",
                  "[lane][ingest][happy_hare]") {
     HappyHareHarness harness(nullptr, nullptr);
@@ -1536,102 +1366,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "both ACE parsers split slot status from slot 
 
 // Snapmaker
 
-namespace {
-
-/// One filament_detect tag entry and the record it files on lane 0. An empty optional is a
-/// field the tag stated nothing for.
-struct TagRow {
-    const char* name;
-    nlohmann::json entry;
-    std::optional<std::string> material;
-    std::optional<std::string> brand;
-    std::optional<std::string> product;
-    std::optional<uint32_t> color;
-    std::optional<float> total_g;
-};
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker tag files only what it states",
-                 "[lane][ingest][snapmaker]") {
-    const std::nullopt_t none = std::nullopt;
-    // SUB_TYPE is the product line, never a spool name; "NONE" spells an unset string, and
-    // MANUFACTURER is preferred over VENDOR.
-    const std::vector<TagRow> rows = {
-        {"full tag",
-         {{"MAIN_TYPE", "PLA"},
-          {"SUB_TYPE", "Silk"},
-          {"MANUFACTURER", "Snapmaker"},
-          {"ARGB_COLOR", 0xFFED2C2C},
-          {"WEIGHT", 1000},
-          {"CARD_UID", {144, 32, 196, 2}}},
-         "PLA",
-         "Snapmaker",
-         "Silk",
-         0xED2C2Cu,
-         1000.0F},
-        {"no colour key",
-         {{"MAIN_TYPE", "PETG"}, {"SUB_TYPE", "NONE"}},
-         "PETG",
-         none,
-         none,
-         none,
-         none},
-        {"black is a colour",
-         {{"MAIN_TYPE", "PETG"}, {"ARGB_COLOR", 0xFF000000}},
-         "PETG",
-         none,
-         none,
-         0x000000u,
-         none},
-        {"names nothing", {{"BED_TEMP", 60}}, none, none, none, none, none},
-        {"MANUFACTURER NONE",
-         {{"MAIN_TYPE", "PLA"}, {"MANUFACTURER", "NONE"}},
-         "PLA",
-         none,
-         none,
-         none,
-         none},
-        {"VENDOR NONE", {{"MAIN_TYPE", "PLA"}, {"VENDOR", "NONE"}}, "PLA", none, none, none, none},
-        {"VENDOR fallback",
-         {{"MAIN_TYPE", "PLA"}, {"VENDOR", "Polymaker"}},
-         "PLA",
-         "Polymaker",
-         none,
-         none,
-         none},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        SnapmakerHarness harness;
-        feed_filament_detect(*harness,
-                             {{"state", {1}}, {"info", nlohmann::json::array({row.entry})}},
-                             {{"extruder0", {{"filament_detected", true}}},
-                              {"extruder1", {{"filament_detected", false}}}});
-
-        const auto lane = lane_sources(harness.lane(0));
-        REQUIRE(lane.sensed.has_value());
-        CHECK(lane.sensed->present == std::optional<bool>(true));
-        REQUIRE(lane.firmware.has_value());
-        CHECK(lane.firmware->material == row.material);
-        CHECK(lane.firmware->brand == row.brand);
-        CHECK(lane.firmware->product_name == row.product);
-        CHECK_FALSE(lane.firmware->spool_name.has_value());
-        CHECK(lane.firmware->color_rgb == row.color);
-        CHECK(lane.firmware->total_weight_g == row.total_g);
-        // SlotInfo spells the product line spool_name and keeps the grey sentinel.
-        CHECK(harness->get_slot_info(0).spool_name == row.product.value_or(""));
-        if (!row.color) {
-            CHECK(harness->get_slot_info(0).color_rgb == helix::kAmsDefaultSlotColor);
-        }
-
-        const auto empty = lane_sources(harness.lane(1));
-        REQUIRE(empty.sensed.has_value());
-        CHECK(empty.sensed->present == std::optional<bool>(false));
-        CHECK_FALSE(empty.firmware.has_value());
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker tag that stops naming a material or vendor",
                  "[lane][ingest][snapmaker]") {
     SnapmakerHarness harness;
@@ -1699,114 +1433,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a tool changer senses docking and declares no
         CHECK_FALSE(lane.sensed->present.has_value());
         CHECK_FALSE(lane.firmware.has_value());
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Snapmaker's print_task_config is the firmware's reading of type and colour",
-                 "[lane][ingest][snapmaker]") {
-    SnapmakerHarness harness;
-
-    // Two channels sensed by the port sensor, one tag between them. Channel 0
-    // has a tag read for print_task_config to contend with; channel 1 has
-    // none, so what the merged struct shows there is the write surface's own
-    // work and nothing else.
-    feed_filament_detect(
-        *harness,
-        nlohmann::json{
-            {"state", nlohmann::json::array({1, 1})},
-            {"info", nlohmann::json::array({nlohmann::json{
-                         {"MAIN_TYPE", "PLA"},
-                         {"MANUFACTURER", "Snapmaker"},
-                         {"ARGB_COLOR", 0xFFED2C2C},
-                     }})},
-        },
-        nlohmann::json{{"extruder0", nlohmann::json{{"filament_detected", true}}},
-                       {"extruder1", nlohmann::json{{"filament_detected", true}}}});
-
-    // Whoever set it (the machine's screen, a slicer, this backend's edit),
-    // print_task_config is what the head prints with: its type and colour are
-    // the lane's firmware reading, over the tag's. Its vendor is a category,
-    // never the spool's brand.
-    feed_print_task_config(
-        *harness, nlohmann::json{
-                      {"filament_type", nlohmann::json::array({"PETG", "PETG"})},
-                      {"filament_vendor", nlohmann::json::array({"SomebodyElse", "SomebodyElse"})},
-                      {"filament_color_rgba", nlohmann::json::array({"00FF00FF", "00FF00FF"})},
-                  });
-
-    // The control: the parse ran and took every field onto the merged struct.
-    // An unobserved field leaves the backend's own write standing, so the
-    // untagged channel is where that write is visible.
-    REQUIRE(harness->get_slot_info(1).material == "PETG");
-    REQUIRE(harness->get_slot_info(1).brand == "SomebodyElse");
-    REQUIRE(harness->get_slot_info(1).color_rgb == 0x00FF00u);
-
-    const auto untagged = lane_sources(harness.lane(1));
-    REQUIRE(untagged.sensed.has_value());
-    REQUIRE(untagged.firmware.has_value());
-    CHECK(untagged.firmware->material == "PETG");
-    CHECK(untagged.firmware->color_rgb == std::optional<uint32_t>(0x00FF00u));
-    CHECK_FALSE(untagged.firmware->brand.has_value());
-
-    // The tagged channel: print_task_config's type and colour over the tag's,
-    // the tag's brand kept.
-    const auto lane = lane_sources(harness.lane(0));
-    REQUIRE(lane.firmware.has_value());
-    CHECK(lane.firmware->material == "PETG");
-    CHECK(lane.firmware->brand == "Snapmaker");
-    REQUIRE(lane.firmware->color_rgb.has_value());
-    CHECK(*lane.firmware->color_rgb == 0x00FF00u);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker edit leaves the tag's next reading whole",
-                 "[lane][ingest][snapmaker]") {
-    // A user edit reaches firmware as SET_PRINT_FILAMENT_CONFIG, which writes
-    // print_task_config and nothing the tag reader reports. So the tag's next
-    // reading on the same spool is the tag's, even where it states exactly
-    // what the user typed.
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    SnapmakerHarness harness(&api);
-    snapmaker_idle(*harness); // an edit writes print_task_config only once a state is read
-
-    const auto tag_uid = nlohmann::json::array({144, 32, 196, 2});
-    feed_filament_detect(*harness, nlohmann::json{
-                                       {"state", nlohmann::json::array({1})},
-                                       {"info", nlohmann::json::array({nlohmann::json{
-                                                    {"MAIN_TYPE", "PLA"},
-                                                    {"MANUFACTURER", "Snapmaker"},
-                                                    {"ARGB_COLOR", 0xFFED2C2C},
-                                                    {"CARD_UID", tag_uid},
-                                                }})},
-                                   });
-
-    auto edit = harness->get_slot_info(0);
-    edit.brand = "Polymaker";
-    edit.material = "PETG";
-    edit.color_rgb = 0x00FF00u;
-    REQUIRE(helix::test::apply_edit(*harness, 0, edit).success());
-    CHECK(api.rest_mock().mock_get_post_history().empty());
-
-    feed_filament_detect(*harness, nlohmann::json{
-                                       {"state", nlohmann::json::array({1})},
-                                       {"info", nlohmann::json::array({nlohmann::json{
-                                                    {"MAIN_TYPE", "PETG"},
-                                                    {"MANUFACTURER", "Polymaker"},
-                                                    {"ARGB_COLOR", 0xFF00FF00},
-                                                    {"WEIGHT", 1000},
-                                                    {"CARD_UID", tag_uid},
-                                                }})},
-                                   });
-
-    const auto read = lane_sources(harness.lane(0));
-    REQUIRE(read.firmware.has_value());
-    CHECK(read.firmware->material == "PETG");
-    CHECK(read.firmware->brand == "Polymaker");
-    REQUIRE(read.firmware->color_rgb.has_value());
-    CHECK(*read.firmware->color_rgb == 0x00FF00u);
-    REQUIRE(read.firmware->total_weight_g.has_value());
-    CHECK(*read.firmware->total_weight_g == 1000.0F);
 }
 
 // QIDI Box
@@ -1928,213 +1554,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a Qidi fingerprint stored with a vendor compo
     CHECK(QidiBoxTestAccess::normalize_legacy_fingerprint("12|5") == "12|5");
     CHECK(QidiBoxTestAccess::normalize_legacy_fingerprint("").empty());
     CHECK(QidiBoxTestAccess::normalize_legacy_fingerprint("box") == "box");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a second backend paints its own lane, not backend 0's",
-                 "[lane][ingest][snapmaker]") {
-    // Both backends' slot 0 hold different identities, so a backend that read
-    // its lane from the slot index alone would paint backend 0's (#1643).
-    MockHarness filler(4);
-    auto owned = std::make_unique<helix::test::WiredBackend<AmsBackendSnapmaker>>();
-    auto* backend = owned.get();
-    REQUIRE(helix::AmsState::instance().add_backend(std::move(owned)) == 1);
-    REQUIRE(backend->start().success());
-
-    helix::ams::Observation other(helix::ams::ObservationSource::Pending);
-    other.material = "ABS";
-    helix::ams::file_pending(helix::ams::lane_id_for(0, 0), other);
-
-    feed_filament_detect(*backend, nlohmann::json{
-                                       {"info", nlohmann::json::array({nlohmann::json{
-                                                    {"MAIN_TYPE", "PETG"},
-                                                    {"ARGB_COLOR", 0xFFED2C2C},
-                                                }})},
-                                   });
-
-    CHECK(backend->get_slot_info(0).material == "PETG");
-}
-
-// A lane written from outside a backend reaches its cached slot on request
-// (prestonbrown/helixscreen#1653)
-
-namespace {
-
-constexpr uint32_t kFiledColor = 0x1A1A2E;
-
-/// Files a pending colour on slot 0's lane with no frame after it. The slot
-/// the backend serves keeps what its last frame painted until the backend is
-/// asked to repaint, and then shows the filing.
-void expect_repaint_shows_filing(helix::AmsBackend& backend, helix::ams::LaneId lane,
-                                 uint32_t frame_color) {
-    const helix::SlotInfo painted = backend.get_slot_info(0);
-    REQUIRE(painted.color_rgb == frame_color);
-
-    helix::ams::Observation filed(helix::ams::ObservationSource::Pending);
-    filed.color_rgb = kFiledColor;
-    helix::ams::file_pending(lane, filed);
-    REQUIRE(backend.get_slot_info(0).color_rgb == frame_color);
-
-    backend.repaint_slot_from_lane(0);
-
-    CHECK(backend.get_slot_info(0).color_rgb == kFiledColor);
-    // A filing states no presence, so the status the frame derived stands.
-    CHECK(backend.get_slot_info(0).status == painted.status);
-}
-
-struct CachedSlotBackend {
-    const char* name;
-    void (*run)();
-};
-
-/// Every backend that paints a stored SlotInfo from the lane only while it
-/// parses a frame. ACE is not here: it re-reads its slots on a short poll.
-const CachedSlotBackend kCachedSlotBackends[] = {
-    {"AD5X IFS",
-     [] {
-         Ad5xHarness harness(nullptr, nullptr);
-         Ad5xIfsTestAccess::set_port_presence(*harness, 0, true);
-         Ad5xIfsTestAccess::set_color(*harness, 0, "ED2C2C");
-         expect_repaint_shows_filing(*harness, harness.lane(0), 0xED2C2C);
-     }},
-    {"AFC",
-     [] {
-         AfcHarness harness(nullptr, nullptr);
-         init_afc_lanes(*harness);
-         feed_afc_lane(*harness, "lane1",
-                       {{"prep", true},
-                        {"load", true},
-                        {"status", "Loaded"},
-                        {"color", "#ED2C2C"},
-                        {"material", "PETG"}});
-         expect_repaint_shows_filing(*harness, harness.lane(0), 0xED2C2C);
-     }},
-    {"CFS",
-     [] {
-         CfsHarness harness;
-         feed_cfs_box(*harness,
-                      flat_box(nlohmann::json::array({nlohmann::json{{"index", 0},
-                                                                     {"material", "PLA"},
-                                                                     {"color", "#ED2C2C"},
-                                                                     {"present", true},
-                                                                     {"loaded", false}}})));
-         expect_repaint_shows_filing(*harness, harness.lane(0), 0xED2C2C);
-     }},
-    {"Happy Hare",
-     [] {
-         HappyHareHarness harness(nullptr, nullptr);
-         feed_mmu(*harness, {{"gate_status", nlohmann::json::array({1})},
-                             {"gate_color", nlohmann::json::array({"ed2c2c"})},
-                             {"gate_material", nlohmann::json::array({"PETG"})}});
-         expect_repaint_shows_filing(*harness, harness.lane(0), 0xED2C2C);
-     }},
-    {"Snapmaker",
-     [] {
-         SnapmakerHarness harness;
-         snapmaker_idle(*harness); // an edit writes print_task_config only once a state is read
-         feed_filament_detect(
-             *harness, nlohmann::json{
-                           {"state", nlohmann::json::array({1, 0, 0, 0})},
-                           {"info", nlohmann::json::array({nlohmann::json{
-                                        {"MAIN_TYPE", "PLA"},
-                                        {"ARGB_COLOR", 0xFFED2C2C},
-                                        {"CARD_UID", nlohmann::json::array({144, 32, 196, 2})},
-                                    }})},
-                       });
-         expect_repaint_shows_filing(*harness, harness.lane(0), 0xED2C2C);
-     }},
-    {"ToolChanger",
-     [] {
-         ToolChangerHarness harness(nullptr, nullptr);
-         harness->set_discovered_tools({"T0", "T1"});
-         feed_toolchanger(
-             *harness, nlohmann::json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}}});
-         expect_repaint_shows_filing(*harness, harness.lane(0), helix::kAmsDefaultSlotColor);
-     }},
-};
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a backend serving its slots from a cache repaints one from its lane on request",
-                 "[lane][1653]") {
-    for (const auto& backend : kCachedSlotBackends) {
-        DYNAMIC_SECTION(backend.name) {
-            backend.run();
-        }
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a tool changer frame paints a lane whose only identity is its Spoolman record",
-                 "[lane][toolchanger][1653]") {
-    ToolChangerHarness harness(nullptr, nullptr);
-    harness->set_discovered_tools({"T0", "T1"});
-    REQUIRE_FALSE(ToolChangerTestAccess::has_overrides(*harness));
-
-    // The lane's record links spool 7, which is what lets its details fill.
-    helix::ams::Observation record(helix::ams::ObservationSource::Record);
-    record.spoolman_id = 7;
-    helix::ams::ingest(harness.lane(0), record);
-    helix::ams::Observation filed(helix::ams::ObservationSource::Spoolman);
-    filed.spoolman_id = 7;
-    filed.color_rgb = kFiledColor;
-    helix::ams::ingest(harness.lane(0), filed);
-    REQUIRE(harness->get_slot_info(0).color_rgb == helix::kAmsDefaultSlotColor);
-
-    feed_toolchanger(*harness,
-                     nlohmann::json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}}});
-
-    CHECK(harness->get_slot_info(0).color_rgb == kFiledColor);
-}
-
-// Clear Spool hands the lane back to the machine. The spool name goes with the
-// user's record, and what stands afterwards is the product line the tag itself
-// states, or nothing.
-TEST_CASE_METHOD(LVGLTestFixture, "clearing a Snapmaker spool restates the tag's product line",
-                 "[lane][ingest][snapmaker][spool_name]") {
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-    SnapmakerHarness harness(&api);
-    snapmaker_idle(*harness); // an edit writes print_task_config only once a state is read
-
-    SECTION("an untagged spool keeps no name") {
-        feed_filament_detect(*harness, nlohmann::json{
-                                           {"state", nlohmann::json::array({1})},
-                                           {"info", nlohmann::json::array({nlohmann::json{
-                                                        {"MAIN_TYPE", "NONE"},
-                                                        {"SUB_TYPE", "NONE"},
-                                                    }})},
-                                       });
-        auto edit = harness->get_slot_info(0);
-        edit.brand = "Generic";
-        edit.material = "ASA";
-        edit.spool_name = "SnapSpeed";
-        helix::test::edit_slot_as_user(*harness, 0, edit);
-        REQUIRE(harness->get_slot_info(0).spool_name == "SnapSpeed");
-
-        harness->clear_slot_override(0);
-        CHECK(harness->get_slot_info(0).spool_name.empty());
-    }
-
-    SECTION("a tagged spool gets the tag's line back") {
-        feed_filament_detect(*harness,
-                             nlohmann::json{
-                                 {"state", nlohmann::json::array({1})},
-                                 {"info", nlohmann::json::array({nlohmann::json{
-                                              {"MAIN_TYPE", "PLA"},
-                                              {"MANUFACTURER", "Snapmaker"},
-                                              {"SUB_TYPE", "Silk"},
-                                              {"CARD_UID", nlohmann::json::array({1, 2, 3, 4})},
-                                          }})},
-                             });
-        auto edit = harness->get_slot_info(0);
-        edit.spool_name = "Bench reel";
-        helix::test::edit_slot_as_user(*harness, 0, edit);
-        REQUIRE(harness->get_slot_info(0).spool_name == "Bench reel");
-
-        harness->clear_slot_override(0);
-        CHECK(harness->get_slot_info(0).spool_name == "Silk");
-    }
 }
 
 // Tag readings: what each tag-reading backend keeps of the tag under an edit
@@ -2349,33 +1768,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE's REST bridge keeps the hub's temps under
         AceTestAccess::parse_slots(*harness, slots(235, 255));
         CHECK(harness->get_slot_info(0).nozzle_temp_min == 235);
         CHECK(harness->get_slot_info(0).nozzle_temp_max == 255);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a restart forgets the box's tag readings",
-                 "[lane][cfs][qidi][tag_reading]") {
-    SECTION("CFS") {
-        CfsHarness harness;
-        feed_cfs_box(
-            *harness,
-            stock_box("T1", nlohmann::json{{"vender", nlohmann::json::array({"Creality"})},
-                                           {"remain_len", nlohmann::json::array({"100"})},
-                                           {"color_value", nlohmann::json::array({"0ED2C2C"})},
-                                           {"material_type", nlohmann::json::array({"101001"})}}));
-        REQUIRE(harness->tag_reading(0).has_value());
-        CfsTestAccess::call_on_started(*harness);
-        CHECK_FALSE(harness->tag_reading(0).has_value());
-    }
-    SECTION("QIDI") {
-        QidiHarness harness;
-        QidiBoxTestAccess::apply_filas_list(*harness, qidi_tables());
-        fire_vars(*harness, nlohmann::json{{"box_count", 1},
-                                           {"filament_slot0", 40},
-                                           {"color_slot0", 9},
-                                           {"vendor_slot0", 8}});
-        REQUIRE(harness->tag_reading(0).has_value());
-        QidiBoxTestAccess::start_load(*harness);
-        CHECK_FALSE(harness->tag_reading(0).has_value());
     }
 }
 

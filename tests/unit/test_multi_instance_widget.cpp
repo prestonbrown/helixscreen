@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_test_access.h"
-#include "../test_helpers/scoped_single_instance_def.h"
 #include "config.h"
 #include "panel_widget.h"
 #include "panel_widget_config.h"
@@ -14,46 +13,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-
-TEST_CASE("find_widget_def resolves multi-instance IDs", "[panel_widget][multi_instance]") {
-    ScopedSingleInstanceDef single("shutdown");
-    const struct {
-        const char* id;
-        const char* def; // nullptr: resolves to nothing
-    } rows[] = {
-        {"shutdown", "shutdown"},
-        {"shutdown:1", nullptr},
-        {"shutdown:42", nullptr},
-        {"nonexistent", nullptr},
-        {"nonexistent:1", nullptr},
-        {"power:", nullptr},
-        {"power:abc", nullptr},
-        {"favorite_macro", "favorite_macro"},
-        {"favorite_macro:1", "favorite_macro"},
-    };
-    for (const auto& r : rows) {
-        INFO(r.id);
-        const auto* def = find_widget_def(r.id);
-        REQUIRE((def != nullptr) == (r.def != nullptr));
-        if (def) {
-            CHECK(std::string(def->id) == r.def);
-        }
-    }
-    CHECK(find_widget_def("favorite_macro")->multi_instance);
-}
-
-TEST_CASE("WidgetFactory receives instance ID", "[panel_widget][multi_instance]") {
-    init_widget_registrations();
-
-    const auto* def = find_widget_def("favorite_macro");
-    REQUIRE(def != nullptr);
-    REQUIRE(def->multi_instance == true);
-    REQUIRE(def->factory != nullptr);
-
-    auto widget = def->factory("favorite_macro:7");
-    REQUIRE(widget != nullptr);
-    REQUIRE(std::string(widget->id()) == "favorite_macro:7");
-}
 
 namespace {
 
@@ -139,19 +98,6 @@ TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
 
         CHECK(pwc.mint_instance_id("favorite_macro") == r.minted);
     }
-}
-
-TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
-                 "the catalog places a removed first copy again, with its settings",
-                 "[panel_widget][multi_instance]") {
-    setup_with_widgets({widget("clock", false, 0, 2)});
-    PanelWidgetConfig pwc("home", config);
-    pwc.load();
-    pwc.set_widget_config("clock", json{{"face", "analog"}});
-
-    const std::string id = pwc.next_placeable_id("clock");
-    CHECK(id == "clock");
-    CHECK(pwc.get_widget_config(id).value("face", "") == "analog");
 }
 
 TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,

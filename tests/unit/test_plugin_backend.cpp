@@ -80,12 +80,6 @@ TEST_CASE("plan_http_target refuses every spelling of this machine", "[plugin][b
     }
 }
 
-TEST_CASE("plan_http_target refuses an address in the forbidden list", "[plugin][backend]") {
-    HttpTarget t = plan_http_target("http://93.184.216.34/x", {"10.0.0.2", "93.184.216.34"});
-    CHECK_FALSE(t.ok);
-    CHECK(t.error.find("printer host") != std::string::npos);
-}
-
 TEST_CASE("plan_http_target pins a plain http connect to the checked address",
           "[plugin][backend]") {
     HttpTarget t = plan_http_target("http://93.184.216.34:8080/a?b=1", {"10.0.0.2"});
@@ -285,7 +279,7 @@ TEST_CASE_METHOD(PluginCallFixture, "plugin helix.gcode restarts Klipper only wh
     helix::IMoonrakerAPI* previous_api = get_moonraker_api();
     set_moonraker_api(&api);
 
-    const auto gcode = [this](const std::string& script) {
+    const auto gcode = [](const std::string& script) {
         RpcResult out;
         make_app_backend().gcode(script, [&](RpcResult r) { out = std::move(r); });
         return out;

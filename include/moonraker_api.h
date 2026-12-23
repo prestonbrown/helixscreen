@@ -213,7 +213,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      * @brief Execute custom G-code command
      *
      * The command is sent VERBATIM — HelixScreen appends nothing to it. See
-     * src/api/moonraker_gcode_guards.h and tests/unit/test_gcode_verbatim.cpp.
+     * src/api/moonraker_gcode_guards.h and tests/unit/test_gcode_file_modifier.cpp.
      *
      * @param gcode G-code command string
      * @param on_success Success callback

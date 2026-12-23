@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for archive-staging filename logic in scripts/lib/installer/release.sh.
-# Covers _archive_tmp_path() (the single source of truth for the staged local
-# path), the _ARCHIVE_FORMAT / _ARCHIVE_VERSION / _ARCHIVE_PLATFORM globals, and
-# download_release()'s versioned zip_dest/tar_dest naming. The load-bearing
-# invariant these pin: the name download_release() writes to must stay identical
-# to what extract_release()/use_local_tarball() read back via _archive_tmp_path(),
-# and the versioned name must never leak into the fixed server-side fetch URL.
+# download_release() stages under the versioned name extract_release() reads back
+# through _archive_tmp_path(), and never puts the version in the fetch URL.
 
 RELEASE_SH="scripts/lib/installer/release.sh"
 
@@ -33,8 +28,6 @@ setup() {
     export _DOWNLOAD_HTTP_CODE=""
     mkdir -p "$TMP_DIR"
 }
-
-# --- download_release(): globals, staged name, sync invariant ------------
 
 # Stub the network gate. Records every fetch URL it is handed, and "wins" only
 # for the extension named by $WIN_EXT (touching the dest so ls -lh succeeds).

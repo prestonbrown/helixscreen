@@ -1,23 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_asan_leaks.py — the at-exit LeakSanitizer ratchet
-# (#1279).
-#
-# The gate's hard problem is that a leak origin is spelled differently by every
-# symbolizer, and only one spelling can be in the baseline. GCC and clang differ
-# in FOUR ways on the same frame:
-#
-#   gcc:    void ns::func<Arg, {lambda(Arg*)#1}>(...)     /abs/or/rel/path.cpp:339
-#   clang:  RetType ns::func<Arg, ns::site()::$_3>(...)   /abs/checkout/path.cpp:339:17
-#
-# (return types, lambda spellings, file:line:column, absolute paths). The nightly
-# runs clang; a developer's `make test-asan` may run either. The 2026-08-16
-# nightly failed on all 23 origins at once because the baseline held only one
-# compiler's spelling — the gate could never match its own baseline in CI.
-#
-# These tests pin the property whose absence broke the nightly: the same leak
-# site, symbolized by either compiler, is ONE key.
+# Meta-tests for scripts/check_asan_leaks.py, the at-exit LeakSanitizer ratchet
+# (#1279). gcc and clang spell the same frame differently (return types, lambda
+# names, columns, absolute paths); one leak site must still be one key.
 
 load helpers
 
@@ -48,9 +34,7 @@ frame() { # $1=frame# $2=rest
 
 run_gate() { run python3 "$GATE" --baseline "$BASE" "$LOG"; }
 
-# A ui_button_create leak spelled the clang/CI way: absolute checkout path with
-# tests/unit/../../ collapsed by normpath, file:line:COLUMN, (anonymous
-# namespace):: prefix. The ui_button leak from the real 2026-08-18 nightly.
+# The clang/CI spelling: absolute path through tests/unit/../../, line:column.
 clang_ui_button_log() {
     leak_header
     printf 'Direct leak of 7168 byte(s) in 128 object(s) allocated from:\n' >> "$LOG"
@@ -60,8 +44,7 @@ clang_ui_button_log() {
     finish_run 7168 128
 }
 
-# The same leak spelled the gcc way: return type only on templates, no column,
-# {lambda(...)#n} template tails, absolute home path.
+# The gcc spelling: no column, no return type, an absolute home path.
 gcc_ui_button_log() {
     leak_header
     printf 'Direct leak of 7168 byte(s) in 128 object(s) allocated from:\n' >> "$LOG"
@@ -71,9 +54,7 @@ gcc_ui_button_log() {
     finish_run 7168 128
 }
 
-# --- one site, two compilers, one key ---------------------------------------
-
-@test "a baseline written from clang frames accepts the gcc spelling of the same leaks" {
+@test "a clang baseline accepts the gcc spelling, and a new origin or a bigger leak fails" {
     clang_ui_button_log
     run python3 "$GATE" --write-baseline "$BASE" "$LOG"
     [ "$status" -eq 0 ]
@@ -83,14 +64,7 @@ gcc_ui_button_log() {
     gcc_ui_button_log
     run_gate
     [ "$status" -eq 0 ]
-    [[ "$output" == *'no new origins'* ]]
-}
-
-# --- what must still fail ---------------------------------------------------
-
-@test "a genuinely new origin fails" {
-    gcc_ui_button_log
-    run python3 "$GATE" --write-baseline "$BASE" "$LOG"
+    contains 'no new origins' "$output"
 
     : > "$LOG"
     leak_header
@@ -100,12 +74,7 @@ gcc_ui_button_log() {
     finish_run 144 2
     run_gate
     [ "$status" -ne 0 ]
-    [[ "$output" == *'ui_split_button_create'* ]]
-}
-
-@test "an already-baselined origin leaking more fails on the ceilings" {
-    clang_ui_button_log
-    run python3 "$GATE" --write-baseline "$BASE" "$LOG"
+    contains 'ui_split_button_create' "$output"
 
     : > "$LOG"
     leak_header
@@ -115,7 +84,7 @@ gcc_ui_button_log() {
     finish_run 999999 999
     run_gate
     [ "$status" -ne 0 ]
-    [[ "$output" == *'exceeds the baseline ceiling'* ]]
+    contains 'exceeds the baseline ceiling' "$output"
 }
 
 # --- stackless leaks: capped per process, outside the run-wide sum ---------

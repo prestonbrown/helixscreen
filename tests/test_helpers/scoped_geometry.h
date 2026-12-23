@@ -11,7 +11,7 @@ namespace helix::test {
 
 /// Drives the fixture display to a geometry and refreshes the derived layout
 /// state (ui_breakpoint / ui_is_portrait / token tiers), restoring both on the
-/// way out: the same discipline as test_is_portrait_subject.cpp's
+/// way out: the same discipline as test_layout_port.cpp's
 /// RestoreDisplayConsts: theme_manager writes into a SHARED XML scope, so a
 /// stale tier would decide layout for every later test in this binary.
 class ScopedGeometry {

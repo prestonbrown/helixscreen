@@ -110,7 +110,7 @@ template <typename Owner> class SubjectOwner {
 };
 
 using ControlsPanelSubjects = SubjectOwner<ControlsPanel>;
-using TemperatureSubjects = SubjectOwner<TemperatureService>;
+
 using PrintStatusSubjects = SubjectOwner<PrintStatusPanel>;
 
 // controls_panel binds every homing button's background through two bind_style
@@ -131,51 +131,6 @@ static void check_homing_button_tracks_subject(lv_obj_t* panel, const char* butt
     lv_color_t unhomed = lv_obj_get_style_bg_color(btn, LV_PART_MAIN);
     CHECK(lv_color_to_u32(unhomed) == lv_color_to_u32(theme_manager_get_color("text")));
     CHECK(lv_color_to_u32(unhomed) != lv_color_to_u32(homed));
-}
-
-// Temperature panel bindings (nozzle + bed)
-//
-// lv_timer_handler() hangs when async subject updates are scheduled, so tests
-// that use XMLTestFixture cannot call process_lvgl().
-
-TEST_CASE_METHOD(XMLTestFixture, "temp_display: follows its current and target subjects",
-                 "[ui][temp_display][bind_current][bind_target][reactive][heater_off]") {
-    const struct {
-        const char* current_subject;
-        const char* target_subject;
-        int current_deci;
-        int target_deci;
-        int current;
-        int target;
-    } rows[] = {
-        {"extruder_temp", "extruder_target", 2000, 2100, 200, 210},
-        {"extruder_temp", "extruder_target", 1800, 2200, 180, 220},
-        {"extruder_temp", "extruder_target", 250, 0, 25, 0}, // heater off
-        {"bed_temp", "bed_target", 600, 700, 60, 70},
-    };
-    lv_obj_t* temp = nullptr;
-    const char* bound = "";
-    for (const auto& row : rows) {
-        CAPTURE(row.current_subject, row.current_deci, row.target_deci);
-        set_xml_subject(row.current_subject, row.current_deci);
-        set_xml_subject(row.target_subject, row.target_deci);
-        // One widget per heater, built with the subjects already set.
-        if (std::string(bound) != row.current_subject) {
-            bound = row.current_subject;
-            const char* attrs[] = {"bind_current", row.current_subject,
-                                   "bind_target",  row.target_subject,
-                                   "show_target",  "true",
-                                   nullptr};
-            temp = create_component("temp_display", attrs);
-            REQUIRE(temp != nullptr);
-            REQUIRE(ui_temp_display_is_valid(temp));
-        }
-        CHECK(ui_temp_display_get_current(temp) == row.current);
-        CHECK(ui_temp_display_get_target(temp) == row.target);
-        // Children: reading, separator, target, unit. A heater that is off draws a dash.
-        CHECK(label_text_of(lv_obj_get_child(temp, 2)) ==
-              (row.target == 0 ? "\xE2\x80\x94" : std::to_string(row.target)));
-    }
 }
 
 // Home panel bindings

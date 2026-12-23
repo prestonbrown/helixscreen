@@ -42,33 +42,27 @@ setup() {
 # the lock to whoever asked and never tells the holder, so release refuses a claim a
 # different live process holds.
 
-@test "release refuses a claim another live session holds" {
+# An unconditional release would hand over the lock without telling the holder.
+# A stale claim is cleared: teardown-worktree depends on that.
+@test "release refuses a claim another live session holds, and clears a stale one" {
     "$CLAIM" take worktree:mainrepo "held by another" --pid "$OWNER" >/dev/null
     run "$CLAIM" release worktree:mainrepo
     [ "$status" -eq 1 ]
     contains "REFUSED" "$output"
     run "$CLAIM" check worktree:mainrepo
     [ "$status" -eq 1 ]
-}
 
-@test "release still clears a stale claim, which teardown-worktree depends on" {
     sleep 60 &
-    dead=$!
-    "$CLAIM" take worktree:mainrepo "dead owner" --pid "$dead" >/dev/null
+    local dead=$!
+    "$CLAIM" take device:x "dead owner" --pid "$dead" >/dev/null
     kill "$dead" 2>/dev/null
     wait "$dead" 2>/dev/null || true
-    run "$CLAIM" release worktree:mainrepo
+    run "$CLAIM" release device:x
     [ "$status" -eq 0 ]
     contains "RELEASED" "$output"
 }
 
-# build: and worktree: name the same tree
-#
-# Two prefixes, one directory. Storing them under separate files let one
-# session hold build: while editing and another take worktree: and read FREE -
-# the fail-open this tool exists to prevent, with only git's own "local changes
-# would be overwritten" left to catch it.
-
+# build: and worktree: name one directory, so they refuse each other.
 @test "build: and worktree: on one tree refuse each other" {
     local row held asked tree
     for row in 'build worktree mainrepo' 'worktree build feat'; do

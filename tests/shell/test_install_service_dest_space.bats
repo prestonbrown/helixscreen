@@ -2,14 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The install directory is not the only filesystem an install writes to.
-#
-# On the K1, /usr/data is a multi-gigabyte ext4 (mmcblk0p10) and /etc/init.d is
-# on the ~97MB root overlay (mmcblk0p9). check_disk_space measured only the
-# former, so a K1 with a full overlay was told "3768MB available", had its stock
-# UI stopped, downloaded 58MB, extracted, and only then died on
-#     cp: write error: No space left on device
-# leaving the printer with no screen and the user deleting print files on the
-# partition that was never full.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 LIB_DIR="$WORKTREE_ROOT/scripts/lib/installer"
@@ -51,8 +43,6 @@ split_filesystems() {
         esac
     }
 }
-
-# The probe
 
 # A SysV self-update leaves an installed init script alone, so a full or
 # read-only init dir only matters when the script is missing or must be edited.
@@ -136,16 +126,12 @@ EOF
     [ -z "$(ls -A "$BATS_TEST_TMPDIR/etc/init.d")" ]
 }
 
-# Redundant-check suppression
-
 @test "check_service_dest_space: skips silently when both live on one filesystem" {
     # No split_filesystems: the real _fs_id sees one tmpdir filesystem.
     run check_service_dest_space
     [ "$status" -eq 0 ]
     [ -z "$output" ]
 }
-
-# The message has to send the user to the right partition
 
 # "Clear space" on the roomy install partition will not help, so the refusal
 # names the service filesystem and where to look on it.
@@ -165,8 +151,6 @@ EOF
     [ -z "$(ls -A "$BATS_TEST_TMPDIR/etc/init.d")" ]
 }
 
-# _overlay_upperdir parsing
-
 @test "_overlay_upperdir: the upperdir of an overlay mounted on / only" {
     local want root other got
     while IFS='|' read -r want root other; do
@@ -180,8 +164,6 @@ EOF
 EOF
 }
 
-# Ordering: the refusal is worthless if it fires after the screen goes dark
-
 # A refused space check or a failed download must exit with the stock UI still
 # running, or the printer is left with no screen at all.
 @test "main.sh checks space and downloads before it stops the stock UI or cleans up" {
@@ -192,5 +174,3 @@ EOF
     [ -n "$disk" ] && [ -n "$dl" ] && [ -n "$stop" ] && [ -n "$clean" ]
     [ "$disk" -lt "$stop" ] && [ "$disk" -lt "$dl" ] && [ "$dl" -lt "$stop" ] && [ "$dl" -lt "$clean" ]
 }
-
-# The bundled installer is what users actually curl

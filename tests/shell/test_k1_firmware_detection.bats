@@ -1,11 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# detect_k1_firmware tells three K1 setups apart: Simple AF, the Guilouz Helper
-# Script and a stock Creality stack. GuppyScreen proves none of them (Simple AF
-# and the Helper Script install the same paths), and only Simple AF has replaced
-# the stock stack, which decides whether the installer stops S99start_app and
-# installs S99creality-backend.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 LIB="$WORKTREE_ROOT/scripts/lib/installer"

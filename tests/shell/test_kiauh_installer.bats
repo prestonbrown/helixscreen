@@ -29,8 +29,6 @@ setup() {
     unset SUDO_USER KLIPPER_HOME
 }
 
-# --- detect_kiauh_dir tests ---
-
 @test "detect_kiauh_dir: ~/kiauh, else the only scanned one, else nothing" {
     local t="$BATS_TEST_TMPDIR"
     HOME="$t/nope" run detect_kiauh_dir
@@ -84,8 +82,6 @@ setup() {
     cmp -s "$INSTALL_DIR/scripts/kiauh/helixscreen/__init__.py" "$kiauh_ext/helixscreen/__init__.py"
 }
 
-# --- install_kiauh_extension tests ---
-
 @test "install_kiauh_extension: installs fresh or over an old copy unless told to skip" {
     local ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions" skip before want f
     while IFS='|' read -r skip before want; do
@@ -108,11 +104,6 @@ false||installed
 true||skipped
 EOF
 }
-
-# --- KIAUH this user cannot write (another user's home) ---
-#
-# A read-only extensions dir stands in for /home/<other>/kiauh, which the
-# installer finds by its /home/* scan and cannot write as itself.
 
 # A sudo stand-in: logs each command, lifts the read-only mode the way root
 # would bypass it, then runs the command. chown is logged and not run, since

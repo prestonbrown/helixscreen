@@ -1,12 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_timer_destructor_cancel.py: a class that arms a
 # raw lv_timer_t* member and cancels it somewhere must reach that cancel from
 # its destructor, directly or through the methods it calls. Teardown that skips
-# cleanup()/stop() otherwise leaves an armed timer holding a freed `this`.
-# The transitive cases and the comment that only NAMES a cancelling method are
-# the ones a looser or stricter gate would get wrong.
 
 GATE="scripts/check_timer_destructor_cancel.py"
 
@@ -21,8 +17,6 @@ run_gate() {
     printf '%s\n' "$2" > "$FIX/$1.cpp"
     run python3 "$GATE" --list "$FIX/$1.cpp"
 }
-
-# shapes that must be CAUGHT
 
 @test "flags a timer cancelled only in cleanup()" {
     run_gate stop_only '
@@ -43,6 +37,3 @@ void Bar::stop() { helix::ui::lv_timer_cancel_safe(tick_timer_); }'
     [ "$status" -eq 1 ]
     contains "defines no destructor in this TU" "$output"
 }
-
-# idioms that must stay QUIET
-

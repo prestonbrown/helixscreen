@@ -1,11 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# `take worktree:<main tree>` refuses while the latest completed main-CI run on
-# origin/main failed, so nobody starts editing on top of a red main without
-# knowing. --ack-red-main overrides it. Other trees are unaffected, and an
-# unreadable CI state (no gh, gh failing) lets the take proceed with a warning.
-# gh is always a mock here; the real one is never called.
+# `take worktree:<main tree>` refuses while the latest main CI run failed, unless
+# --ack-red-main. An unreadable CI state warns and proceeds. gh is always a mock.
 
 load helpers
 

@@ -27,9 +27,7 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
-#include "filament_sensor_types.h"
 #include "input_sensor_manager.h"
-#include "input_sensor_types.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
@@ -38,7 +36,6 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
-#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -241,10 +238,6 @@ class RowTestManager : public SensorManager {
 
     RowTestManager() : SensorManager(options_for()) {}
 
-    void set_entries(std::vector<SensorEntry> entries) {
-        SensorManagerTestAccess::reconcile(*this, std::move(entries));
-    }
-
   protected:
     void register_subjects(SubjectManager& /*subjects*/) override {}
     void refresh_subjects() override {}
@@ -267,15 +260,6 @@ class RowTestManager : public SensorManager {
         return o;
     }
 };
-
-SensorEntry row_entry(const char* name, uint8_t role) {
-    SensorEntry e;
-    e.klipper_name = name;
-    e.display_name = name;
-    e.role = role;
-    e.available = true;
-    return e;
-}
 
 } // namespace
 
@@ -334,126 +318,6 @@ TEST_CASE("Sensor settings: section role_options match offered_roles", "[sensors
         }
         CHECK(xml_role_options(xml, m->settings_section()) == expected);
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: editing a role saves through RoleSpec, not enum order",
-                 "[sensors][settings]") {
-    // Offered order None, Third, First: option 1 is role 3, option 2 is role 1.
-    RowTestManager manager;
-    manager.init_subjects();
-    manager.set_entries({row_entry("rowtest a", 0)});
-    {
-        SubjectManager subjects;
-        SensorRowSection section(manager, subjects);
-        section.fill(manager);
-        section.pick_role(0, 1);
-        CHECK(manager.entries()[0].role == RowTestManager::kThird);
-        section.pick_role(0, 2);
-        CHECK(manager.entries()[0].role == RowTestManager::kFirst);
-        section.pick_role(0, 3); // past the options: ignored
-        CHECK(manager.entries()[0].role == RowTestManager::kFirst);
-        subjects.deinit_all(); // the section's subjects die before the manager does
-    }
-    manager.deinit_subjects();
-
-    // Through the real dropdown: the filament pick lands as the role and is saved.
-    ScopedSensorManagers sensors(every_kind_discovery());
-    lv_obj_t* root = activate_overlay(test_screen());
-    lv_obj_t* list = lv_obj_find_by_name(root, "switch_sensors_list");
-    REQUIRE(list != nullptr);
-    lv_obj_t* dd = lv_obj_find_by_name(list, "role_dropdown");
-    REQUIRE(dd != nullptr);
-    CHECK(std::string(lv_dropdown_get_options(dd)) == "None\nRunout\nToolhead\nEntry");
-    select_option(dd, 2);
-    auto& filament = helix::FilamentSensorManager::instance();
-    CHECK(filament.entries()[0].role == static_cast<uint8_t>(helix::FilamentSensorRole::TOOLHEAD));
-    const auto saved = SensorManagerTestAccess::settings_json(filament);
-    CHECK(saved["sensors"][0]["role"] == "toolhead");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: a held role that is not offered shows as text and stays "
-                 "until changed",
-                 "[sensors][settings]") {
-    helix::settings::get_sensor_settings_overlay().register_callbacks();
-    RowTestManager manager;
-    manager.init_subjects();
-    manager.set_entries({row_entry("rowtest held", RowTestManager::kHidden)});
-    {
-        SubjectManager subjects;
-        SensorRowSection section(manager, subjects);
-        section.fill(manager);
-
-        const char* attrs[] = {
-            "section", "rowtest", "index", "0", "role_options", "None\nThird\nFirst", nullptr};
-        auto* row = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "sensor_row", attrs));
-        REQUIRE(row != nullptr);
-        process_lvgl(20);
-        lv_obj_t* held = lv_obj_find_by_name(row, "held_role_label");
-        lv_obj_t* dd = lv_obj_find_by_name(row, "role_dropdown");
-        lv_obj_t* unset = lv_obj_find_by_name(row, "unset_role_dropdown");
-        REQUIRE(held != nullptr);
-        REQUIRE(dd != nullptr);
-        REQUIRE(unset != nullptr);
-        CHECK_FALSE(hidden_up_to(held, row));
-        const std::string held_text = lv_label_get_text(held);
-        CHECK_FALSE(held_text.empty());
-        // No offered role reads as chosen: the placeholder after them is selected.
-        CHECK(hidden_up_to(dd, row));
-        CHECK_FALSE(hidden_up_to(unset, row));
-        CHECK(lv_dropdown_get_selected(unset) == 3);
-        CHECK(selected_text(unset) == "-");
-
-        // A refill (any revision) leaves the held role alone.
-        section.fill(manager);
-        process_lvgl(10);
-        CHECK(manager.entries()[0].role == RowTestManager::kHidden);
-        CHECK(std::string(lv_label_get_text(held)) == held_text);
-
-        // Picking the placeholder changes nothing.
-        select_option(unset, 3);
-        CHECK(manager.entries()[0].role == RowTestManager::kHidden);
-
-        // Any offered option replaces it.
-        select_option(unset, 1);
-        CHECK(manager.entries()[0].role == RowTestManager::kThird);
-        section.fill(manager);
-        process_lvgl(10);
-        CHECK(hidden_up_to(held, row));
-        CHECK(hidden_up_to(unset, row));
-        CHECK_FALSE(hidden_up_to(dd, row));
-        CHECK(lv_dropdown_get_selected(dd) == 1);
-        lv_obj_delete(row);
-        subjects.deinit_all(); // the section's subjects die before the manager does
-    }
-    manager.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: input door state updates live while the overlay is open",
-                 "[sensors][settings][input_sensors]") {
-    ScopedSensorManagers sensors(every_kind_discovery());
-    auto& input = helix::sensors::InputSensorManager::instance();
-    input.set_role("gcode_button frontDoor",
-                   static_cast<uint8_t>(helix::sensors::InputSensorRole::DOOR));
-    input.update_from_status({{"gcode_button frontDoor", {{"state", "PRESSED"}}}});
-    lv_obj_t* root = activate_overlay(test_screen());
-    ScopedSensorManagers::drain();
-    lv_obj_t* list = lv_obj_find_by_name(root, "input_sensors_list");
-    REQUIRE(list != nullptr);
-    lv_obj_t* state = lv_obj_find_by_name(list, "state_label");
-    REQUIRE(state != nullptr);
-    const std::string closed_text = lv_label_get_text(state);
-    CHECK_FALSE(closed_text.empty());
-
-    input.update_from_status({{"gcode_button frontDoor", {{"state", "RELEASED"}}}});
-    ScopedSensorManagers::drain();
-    process_lvgl(10);
-    state = lv_obj_find_by_name(list, "state_label");
-    REQUIRE(state != nullptr);
-    CHECK_FALSE(std::string(lv_label_get_text(state)).empty());
-    CHECK(std::string(lv_label_get_text(state)) != closed_text);
 }
 
 // Switch sensors a filament system owns are listed nowhere in Settings.

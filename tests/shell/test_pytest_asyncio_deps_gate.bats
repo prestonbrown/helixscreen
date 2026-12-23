@@ -1,28 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_pytest_asyncio_deps.py — the gate on async
 # pytest support being declared, not just installed.
-#
-# The shape it exists to catch: moonraker-plugin/tests/test_helix_print.py
-# landed with 27 `async def` cases and a CI step to run them, but nothing
-# added pytest-asyncio to requirements.txt. The developer's .venv had the
-# plugin installed by hand, so the suite was green locally; CI builds its
-# environment from requirements.txt alone and every one of those 27 cases
-# failed with "async def functions are not natively supported". Build stayed
-# red for a day. Nothing in that failure mode says "missing dependency" — it
-# reads as 27 broken tests, which is why a gate is worth having.
-#
-# The second rule covers the mirror case. pytest-asyncio's default is strict
-# mode, which SKIPS an unmarked async test rather than failing it, so the
-# suite goes green having run nothing. That is the more dangerous half, and
-# it only shows up once the plugin IS installed.
-#
-# The quiet half matters as much. This gate must stay silent on a repo with
-# no async tests, on the legitimate alternatives to a per-test marker
-# (module-level pytestmark, asyncio_mode = auto), and on async helpers that
-# pytest would never collect — otherwise it fires on correct code and gets
-# switched off.
 
 load helpers
 
