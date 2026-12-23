@@ -104,7 +104,6 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **AFC** - lanes keep their own spool when tools move, and a carriage machine no longer picks a wrong current lane (#2359).
 - **Happy Hare** - weights, dryer time, path position, endless spool groups and the tool map read correctly.
 - **QIDI** - the chamber light turns off when the screen sleeps (#2344), the Q2 and Plus 4 are told apart (#2351), Home shows the right picture (#2437), and a power-loss resume shows its thumbnail (#2342).
-- **Load and Unload on a cold nozzle** - usable when the printer's macros heat the nozzle themselves.
 - **AD5X** - a slot no longer shows filament after it was ejected.
 - **Settings after an update** (#2350) - an install no longer adopts another install's settings folder.
 - **Klipper starts after a reboot on the WonderMaker ZR Ultra S** (#2336).
