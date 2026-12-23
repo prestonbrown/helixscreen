@@ -27,6 +27,7 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
@@ -34,10 +35,12 @@
 #include "ams_subscription_backend.h"
 #include "ams_types.h"
 #include "app_globals.h"
+#include "bed_drying_controller.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -605,6 +608,30 @@ TEST_CASE("has_real_runout: a mid-print load half does not read the loading lane
         fsm.update_from_status(make_sensor_status(2, false));
         drain();
         CHECK(fsm.has_real_runout());
+    }
+    SECTION("fixed heads (IDEX): the head that is not active counts, and active is not loaded") {
+        PrinterDiscovery two_heads;
+        two_heads.parse_objects(json{"extruder", "extruder1"});
+        auto idex = std::make_unique<helix::test::ToolChangerHelper>(2);
+        idex->set_discovery(two_heads);
+        idex->feed(json{{"toolhead", {{"extruder", "extruder"}}}});
+        REQUIRE(idex->get_current_slot() == 0);
+        AmsState::instance().init_subjects(false);
+        AmsState::instance().set_backend(std::move(idex));
+        AmsState::instance().sync_from_backend();
+        fsm.update_from_status(make_sensor_status(1, false));
+        drain();
+        CHECK(fsm.real_runout_lane().value_or(-1) == 1);
+
+        // With no sensor to say, bed drying asks instead of claiming filament.
+        fsm.set_master_enabled(false);
+        REQUIRE(lv_subject_get_int(AmsState::instance().get_filament_loaded_subject()) == 1);
+        CHECK_FALSE(helix::BedDryingController(get_printer_state(), nullptr, nullptr)
+                        .toolhead_loaded()
+                        .has_value());
+        fsm.set_master_enabled(true);
+        AmsState::instance().clear_backends();
+        AmsState::instance().deinit_subjects();
     }
     helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
     AmsState::instance().set_backend(nullptr);
