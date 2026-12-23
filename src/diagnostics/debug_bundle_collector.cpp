@@ -102,7 +102,7 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
     bundle["diag_upload_marked"] = diag::marked_build();
 
     if (!options.user_note.empty()) {
-        bundle["user_note"] = sanitize_value(options.user_note);
+        bundle["user_note"] = sanitize_value(options.user_note, /*free_text=*/true);
     }
 
     auto now = std::chrono::system_clock::now();
@@ -936,7 +936,15 @@ bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
     return false;
 }
 
-std::string DebugBundleCollector::sanitize_value(const std::string& value) {
+// Credential key names and Authorization schemes, as pattern fragments. The crash
+// worker applies the same rules to older versions' bundles and must keep pace:
+// server/crash-worker/src/bundle-scrub.ts.
+#define HELIX_CREDENTIAL_NAMES                                                                     \
+    "password|passwd|pwd|passphrase|psk|secret|api[_-]?key|pin_hash|userpass|lancode|"             \
+    "printerserialnumber|(?:flash|polar)cloud(?:account|regcode|pincode|serialno)"
+#define HELIX_AUTH_SCHEMES "(?:bearer|basic|digest|token|apikey|oauth|negotiate)"
+
+std::string DebugBundleCollector::sanitize_value(const std::string& value, bool free_text) {
     if (value.empty())
         return value;
 
@@ -989,7 +997,8 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
         redact(crypt_record_re, "[REDACTED_HASH]");
 
         // Redact URL credentials: ://user:pass@ -> ://[REDACTED_CREDENTIALS]@
-        static const helix::Regex cred_url_re(R"(://[^@/\s]+:[^@/\s]+@)");
+        // The password runs to the last @ before the path: it may hold one itself.
+        static const helix::Regex cred_url_re(R"(://[^/:\s]*:[^/\s]+@)");
         redact(cred_url_re, "://[REDACTED_CREDENTIALS]@");
 
         // A notification URL (Apprise: tgram://, discord://, pover://,
@@ -1007,40 +1016,53 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
                                                   helix::Regex::ICase);
         redact(webhook_path_re, "$1[REDACTED]");
 
-        // An Authorization value is a scheme name and its credential, in
-        // whatever shape the scheme takes (Bearer, Basic, Token, Digest k=v
-        // lists): the scheme stays, everything after it goes.
-        static const helix::Regex auth_scheme_re(
-            R"(((?:\b|[_.-])(?:authorization|auth)["']?\s*[:=]\s*[A-Za-z][\w-]*\s+)\S.*)",
-            helix::Regex::ICase);
-        redact(auth_scheme_re, "$1[REDACTED]");
-
         // A query parameter's value ends at the next & or whitespace.
         static const helix::Regex query_re(
-            R"(([?&](?:[\w-]*[_-])?(?:password|passwd|token|secret|api[_-]?key|apikey|auth)=)[^&\s#"']*)",
+            R"(([?&](?:[\w-]*[_-])?(?:)" HELIX_CREDENTIAL_NAMES
+            R"(|tokens?|auth(?:orization)?)=)(?!\[REDACTED)[^&\s#"']*)",
             helix::Regex::ICase);
         redact(query_re, "$1[REDACTED]");
 
-        // Redact the value of a credential-named key, keeping the key so the
-        // line still reads: Moonraker writes its config back to its log as
-        // `key = value`, Python dicts print `'api_key': '...'`, wpa_supplicant
-        // writes `psk="..."`. A quoted value ends at its unescaped closing
-        // quote; a bare one runs to the end of the line or the next `key:` /
-        // `key=`. A lone boolean is a setting about a credential
-        // (`enable_api_key = True`), not one. The lock PIN's record (`pin_hash`) and
-        // a token list (`paired_tokens`) are named as the settings that hold them.
-        static const helix::Regex key_value_re(
-            R"(((?:\b|[_.-]))"
-            R"((?:password|passwd|passphrase|psk|secret|tokens?|api[_-]?key|apikey|auth|)"
-            R"(authorization|pin_hash|userpass|lancode|)"
-            R"((?:flash|polar)cloud(?:account|regcode|pincode|serialno)))"
-            R"(["']?\s*[:=]\s*))"
-            R"((?!\[REDACTED|[A-Za-z][\w-]*\s+\[REDACTED\]))"
-            R"((?!(?:true|false|yes|no|none|null|on|off)\s*(?:$|[,;&])))"
-            R"((?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|)"
-            R"([^\s"'].*?(?=\s*$|[,;&]\s*[\w.-]+["']?\s*[:=]|\s+[\w.-]+["']?\s*[:=]|&)))",
-            helix::Regex::ICase);
-        redact(key_value_re, "$1[REDACTED]");
+        if (free_text) {
+            // Prose names credentials without giving them ("the wifi password:
+            // does not work"), so only one word mixing letters and digits goes.
+            static const helix::Regex note_re(R"(((?:\b|[_.-])(?:)" HELIX_CREDENTIAL_NAMES
+                                              R"(|tokens?|auth(?:orization)?))"
+                                              R"(["']?\s*[:=]\s*(?:)" HELIX_AUTH_SCHEMES R"(\s+)?))"
+                                              R"((?=\S*[A-Za-z])(?=\S*\d)[^\s\[]\S{5,})",
+                                              helix::Regex::ICase);
+            redact(note_re, "$1[REDACTED]");
+        } else {
+            // An Authorization value is a scheme name and its credential, in
+            // whatever shape the scheme takes (Digest is a k=v list): the scheme
+            // stays, everything after it goes. A first word that is no scheme is
+            // part of the credential, which key_value_re takes whole.
+            static const helix::Regex auth_scheme_re(
+                R"(((?:\b|[_.-])auth(?:orization)?["']?\s*[:=]\s*)" HELIX_AUTH_SCHEMES
+                R"(\s+)(?!\[REDACTED)\S.*)",
+                helix::Regex::ICase);
+            redact(auth_scheme_re, "$1[REDACTED]");
+
+            // Redact the value of a credential-named key, keeping the key so the
+            // line still reads: Moonraker writes its config back to its log as
+            // `key = value`, Python dicts print `'api_key': '...'`, wpa_supplicant
+            // writes `psk="..."`. A quoted value ends at its closing quote when a
+            // separator, another key or the end of the line follows. Any other runs
+            // to the end of the line: a password may hold `&`, spaces or `word:`, so
+            // nothing in the line proves it is over. Not a credential: a lone switch
+            // word (`enable_api_key = True`) and a count (`tokens: 12`, `token = 3`).
+            static const helix::Regex key_value_re(
+                R"(((?:\b|[_.-])(?:)" HELIX_CREDENTIAL_NAMES
+                R"(|(?:token(?!["']?\s*[:=]\s*\d{1,4}(?:$|[\s,;}\])]))|)"
+                R"(tokens(?!["']?\s*[:=]\s*\d+(?:$|[\s,;}\])]))))"
+                R"(|auth(?:orization)?(?!["']?\s*[:=]\s*)" HELIX_AUTH_SCHEMES R"(\s+\[REDACTED)))"
+                R"(["']?\s*[:=]\s*)(?!["']?\[REDACTED))"
+                R"((?!(?:true|false|yes|no|none|null|on|off)(?:\s*(?:$|[}\])])|[,;](?:\s|$))))"
+                R"((?:(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))"
+                R"((?=\s*(?:$|[,;&}\])])|\s+["']?[\w.-]+["']?\s*[:=])|\S.*))",
+                helix::Regex::ICase);
+            redact(key_value_re, "$1[REDACTED]");
+        }
 
         // A Philips Hue bridge's login is the option `user` of Moonraker's [power]: a long
         // opaque key, where any other `user` or `username` is a name worth reading.
