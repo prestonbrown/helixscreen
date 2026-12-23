@@ -633,6 +633,8 @@ class TestFrontendPort:
 
         component.photos.fetch = fetch
         await _history(mock_server, _added())
+        # The camera check a job start begins runs beside the job; its fetches are not the photo's.
+        await _drain(component)
         await _history(mock_server, _finished())
         assert _record(component) is not None
         assert tried[-1] == "http://127.0.0.1:4408/webcam/?action=snapshot"
