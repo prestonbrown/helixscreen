@@ -40,6 +40,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using helix::ui::ams_tray::s_tray;
@@ -1076,6 +1077,8 @@ int32_t place_unit_labels() {
         }
         top = place_unit_labels_pass(dropped);
     }
+    for (int i = 0; i < s_tray.lane_count; ++i)
+        s_tray.label_tools[i] = s_tray.slot[i] ? ui_ams_slot_tool_badge_text(s_tray.slot[i]) : "";
     return top;
 }
 
@@ -1143,7 +1146,7 @@ void place_tool_badges() {
 /// goes or takes new room, and the labels and ticks are laid out again. Where the labels then rise
 /// past the unit row's top, the whole tray is laid out again (ams_detail_update_tray), which makes
 /// the room; otherwise only the labels move.
-void relabel_if_lanes_changed() {
+void relabel_if_lanes_changed(bool tools_changed) {
     if (!s_tray.valid || !s_tray.labels_layer || !s_tray.container)
         return;
     const int n = s_tray.lane_count;
@@ -1154,16 +1157,19 @@ void relabel_if_lanes_changed() {
         if (label && lv_obj_get_parent(label) == s_tray.labels_layer) {
             const bool show = lane_shows_label(slot);
             changed |= show != s_tray.label_shown[i] ||
-                       (show && label_whole(slot, false) != s_tray.label_whole_w[i]);
+                       (show && label_whole(slot, false) != s_tray.label_whole_w[i]) ||
+                       ui_ams_slot_tool_badge_text(slot) != s_tray.label_tools[i];
         }
     }
-    if (!changed)
+    if (!changed && !tools_changed)
         return;
     const int32_t highest = place_unit_labels();
     update_env_pill();
     lv_area_t c;
     lv_obj_get_coords(s_tray.container, &c);
-    bool relayout = highest != INT32_MAX && highest < c.y1;
+    // A badge that appeared or changed width moves its lane's label and its neighbors', so the
+    // tray is laid out whole.
+    bool relayout = tools_changed || (highest != INT32_MAX && highest < c.y1);
     if (relayout && s_tray.slot_grid && s_tray.slot_tray) {
         AmsDetailWidgets w;
         w.slot_grid = s_tray.slot_grid;
@@ -1186,14 +1192,26 @@ bool s_relabel_queued = false;
 /// A lane's spool changed what it shows: its label comes or goes; on the art, its color and fill
 /// reach the drawing and its glow the marks. The labels are laid out on the next UI update,
 /// once the lane's label text, which the same backend update sets after its spool, is in.
-void unit_view_lane_changed(void* /*user*/) {
+bool s_relabel_for_tools = false;
+
+static void queue_relabel(bool tools_changed) {
+    s_relabel_for_tools = s_relabel_for_tools || tools_changed;
     if (!s_relabel_queued) {
         s_relabel_queued = true;
         helix::ui::queue_update("AmsDetail::relabel", [] {
             s_relabel_queued = false;
-            relabel_if_lanes_changed();
+            const bool tools = std::exchange(s_relabel_for_tools, false);
+            relabel_if_lanes_changed(tools);
         });
     }
+}
+
+void unit_view_tools_changed() {
+    queue_relabel(true);
+}
+
+void unit_view_lane_changed(void* /*user*/) {
+    queue_relabel(false);
     if (!s_tray.art || !s_tray.art_obj)
         return;
     refresh_unit_view_art();

@@ -27,6 +27,7 @@
 #include "moonraker_client_mock_afc.h"
 
 #include "core/text_io.h"
+#include "helix_thread.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
@@ -35,10 +36,12 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 using namespace helix;
@@ -616,6 +619,22 @@ void MoonrakerClientMock::Impl::AfcRig::init_afc_rig(int lanes) {
             if (l.extruder == extruder) {
                 l.tooled = false;
             }
+        }
+    }
+    // HELIX_MOCK_AFC_GCODE_AT="<seconds>:<gcode>" runs one AFC command that long after
+    // start, as a console line would, so a screen open on the rig can be watched changing.
+    if (const char* at = std::getenv("HELIX_MOCK_AFC_GCODE_AT")) {
+        const std::string spec(at);
+        const size_t colon = spec.find(':');
+        const int seconds = colon == std::string::npos
+                                ? -1
+                                : text_io::parse_leading<int>(spec.substr(0, colon)).value_or(-1);
+        if (seconds >= 0) {
+            const std::string line = spec.substr(colon + 1);
+            helix::make_thread([this, seconds, line] {
+                std::this_thread::sleep_for(std::chrono::seconds(seconds));
+                gcode_afc_rig(line);
+            }).detach();
         }
     }
 }
@@ -1566,6 +1585,23 @@ MoonrakerClientMock::Impl::AfcRig::gcode_afc_rig(const std::string& gcode) {
             l.spool_id = id;
             if (id <= 0) {
                 l.name.clear();
+            }
+        });
+    }
+    if (cmd == "AFC_ADD_MAPPING" || cmd == "AFC_REMOVE_MAPPING") {
+        const std::string map = param(gcode, "MAP");
+        const auto number = map.size() > 1 && (map[0] == 'T' || map[0] == 't')
+                                ? text_io::parse_leading<int>(map.substr(1))
+                                : std::nullopt;
+        if (!number) {
+            return reject("AFC: " + gcode + " names no tool");
+        }
+        const bool add = cmd == "AFC_ADD_MAPPING";
+        return edit([&](AfcLane& l) {
+            auto& extra = l.extra_tools;
+            extra.erase(std::remove(extra.begin(), extra.end(), *number), extra.end());
+            if (add && *number != l.map) {
+                extra.push_back(*number);
             }
         });
     }

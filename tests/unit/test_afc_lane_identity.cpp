@@ -482,14 +482,17 @@ nlohmann::json remap_delta() {
 
 } // namespace
 
-TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's lane_data along",
-          "[ams][afc][lane_data][virtual_tools]") {
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "AFC virtual tools: a tool moving lanes does not carry its old lane's lane_data along",
+    "[ams][afc][lane_data][virtual_tools]") {
     const auto cap = load_capture();
     const auto boot = boot_state(cap);
 
     PrinterDiscovery discovery;
     discovery.parse_objects(cap["object_list"]);
-    AfcCaptureHelper afc;
+    helix::test::RegisteredBackend<AfcCaptureHelper> reg;
+    AfcCaptureHelper& afc = *reg;
     afc.set_discovery(discovery);
     // start() builds the registry from discovery before the subscription's first frame.
     AfcTestAccess::initialize_slots(afc, discovery.afc_lane_names());
@@ -542,4 +545,34 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
     REQUIRE(e1 != nullptr);
     CHECK(e1->material == "ASA-CF");
     CHECK(e1->spoolman_id == 29);
+
+    // A map-only change (AFC_ADD_MAPPING, then AFC_REMOVE_MAPPING) reaches the slots version
+    // the tool badges follow; a frame that changes nothing does not.
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(false);
+    ams.sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+    const auto version = [&] { return lv_subject_get_int(ams.get_slots_version_subject()); };
+    const auto lane2_tools = [&] {
+        return unit_slot(afc.get_system_info(), "Box_Turtle Turtle_1", 1)->lane_tools;
+    };
+    const auto lane2_map = [&](std::initializer_list<const char*> tools) {
+        nlohmann::json delta;
+        delta["AFC_stepper lane2"]["map"] = tools;
+        afc.feed(delta);
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    int seen = version();
+    lane2_map({"T2", "T20", "T0", "T7"});
+    CHECK(version() > seen);
+    CHECK(lane2_tools() == std::vector<int>{2, 20, 0, 7});
+    seen = version();
+    lane2_map({"T2", "T20", "T0"});
+    CHECK(version() > seen);
+    CHECK(lane2_tools() == std::vector<int>{2, 20, 0});
+    seen = version();
+    lane2_map({"T2", "T20", "T0"});
+    CHECK(version() == seen);
+    ams.deinit_subjects();
 }

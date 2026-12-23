@@ -12,6 +12,8 @@
 #include "ams_tray_shell_draw.h"
 #include "lvgl/lvgl.h"
 
+#include <string>
+
 // Dry-box unit: box, spools on its floor, glass lid
 // One camera (ams_tray_projection.h) for the spools, their box and the lid.
 // The geometry is computed by ams_detail_update_tray() relative to the
@@ -80,6 +82,8 @@ struct TrayState {
     float tick_end_y[kAmsDetailMaxSlots] = {};
     int32_t label_bottom = 0;
     bool label_shown[kAmsDetailMaxSlots] = {};
+    /// The tools each lane's badge named when the labels were last laid out.
+    std::string label_tools[kAmsDetailMaxSlots];
     int32_t label_whole_w[kAmsDetailMaxSlots] = {};
     // Leaders from the labels above the unit to their spools: label, knee, spool top.
     tray::PointF leader[kAmsDetailMaxSlots][3] = {};

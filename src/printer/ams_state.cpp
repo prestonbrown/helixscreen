@@ -731,7 +731,9 @@ void AmsState::sync_from_backend() {
         }
     }
 
-    sync_tool_routing(backend, info);
+    if (sync_tool_routing(backend, info)) {
+        any_slot_changed = true;
+    }
 
     sync_lanes_emptied(backend, info);
     report_dropped_local_links(*backend);
@@ -1156,7 +1158,7 @@ void AmsState::sync_bypass(AmsBackend* backend, const AmsSystemInfo& info) {
                           ext_spool.has_value() ? ext_spool->material.c_str() : "");
 }
 
-void AmsState::sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info) {
+bool AmsState::sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info) {
     // Detect routing changes and bump tool_map_version_ so the gcode renderer
     // refreshes tool colors.
     //
@@ -1172,7 +1174,9 @@ void AmsState::sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info)
         int v = lv_subject_get_int(&tool_map_version_);
         lv_subject_set_int(&tool_map_version_, v + 1);
         spdlog::debug("[AmsState] tool routing changed, version now {}", v + 1);
+        return true;
     }
+    return false;
 }
 
 namespace {
@@ -1648,6 +1652,7 @@ bool AmsState::clear_unused_slot_subjects(int total_slots) {
         if (lv_subject_get_int(&slot_drying_[i]) != idle) {
             lv_subject_set_int(&slot_drying_[i], idle);
         }
+        slot_tool_keys_[i].clear();
         // Clear material for unused slots — bump so the label clears (#1065)
         if (strcmp(lv_subject_get_string(&slot_materials_[i]), "") != 0) {
             lv_subject_set_string(&slot_materials_[i], "");
@@ -1776,6 +1781,13 @@ bool AmsState::write_slot_subjects(AmsBackend& backend, int slot_index, const Sl
     // material delta still bumps the version (#1065).
     if (strcmp(lv_subject_get_string(&slot_materials_[slot_index]), slot.material.c_str()) != 0) {
         lv_subject_set_string(&slot_materials_[slot_index], slot.material.c_str());
+        changed = true;
+    }
+    // The tools the lane feeds: the slot's badge reads them.
+    std::vector<int> tool_key{slot.mapped_tool};
+    tool_key.insert(tool_key.end(), slot.lane_tools.begin(), slot.lane_tools.end());
+    if (slot_tool_keys_[slot_index] != tool_key) {
+        slot_tool_keys_[slot_index] = std::move(tool_key);
         changed = true;
     }
     // The name the card shows above the material. A different spool of the
