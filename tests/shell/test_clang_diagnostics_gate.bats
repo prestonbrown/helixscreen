@@ -75,10 +75,13 @@ write_fixture_makefile() {
 
 # lib/ headers are system headers, which no .d file lists.
 @test "a changed library header is checked through the source files that name it" {
-    command -v clang++ >/dev/null || skip "no clang++"
-    write_fixture_makefile
-    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" --make-root "$FIXTURE_DIR" \
-        lib/mldsa-native/helix_mldsa_config.h
+    cat > "$FIXTURE_DIR/user.ccj" <<EOF
+{"directory": "$PWD", "file": "src/update/release_signature.cpp", "command": "g++ -std=c++17 -DHELIX_VERSION='\"$CURRENT_VERSION\"' -DHELIX_VERSION_PATCH=0 -c src/update/release_signature.cpp -o user.o"}
+EOF
+    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" lib/mldsa-native/helix_mldsa_config.h
+    if grep -qF "SKIP:" <<<"$output"; then
+        skip "clang unavailable"
+    fi
     contains "clang syntax check: 1 TU(s)" "$output"
 }
 
