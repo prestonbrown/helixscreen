@@ -5655,6 +5655,13 @@
         {
           "type": "hostname_match",
           "field": "hostname",
+          "pattern": "flsunsr",
+          "confidence": 96,
+          "reason": "Hostname contains 'flsunsr'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
           "pattern": "sr",
           "confidence": 85,
           "reason": "Hostname contains 'sr' (Super Racer)"

@@ -492,6 +492,72 @@ bool has_pattern(const std::vector<std::string>& objects, const std::string& pat
 
 namespace {
 
+/// Hostname patterns this short or shorter must be whole words: "sr", "u1" and
+/// "sw" sit inside ordinary words ("printsrv", "answer"), while a longer
+/// pattern names its model wherever it appears ("sovolzero", "mykobra3").
+constexpr std::size_t kWholeWordMaxPatternLength = 3;
+
+/// True when a word ends and another begins between text[pos - 1] and text[pos].
+/// Either side may be off the string. Word edges are punctuation, a letter next
+/// to a digit, and a lowercase letter before an uppercase one, so factory names
+/// such as "K2Plus-50C1" and "FlsunSR" split where a person would.
+bool is_word_edge(const std::string& text, std::size_t pos) {
+    if (pos == 0 || pos >= text.size()) {
+        return true;
+    }
+    const auto before = static_cast<unsigned char>(text[pos - 1]);
+    const auto after = static_cast<unsigned char>(text[pos]);
+    if (!std::isalnum(before) || !std::isalnum(after)) {
+        return true;
+    }
+    if (static_cast<bool>(std::isdigit(before)) != static_cast<bool>(std::isdigit(after))) {
+        return true;
+    }
+    return std::islower(before) && std::isupper(after);
+}
+
+/// True when text[pos - 1] and text[pos] are two digits of one number.
+bool splits_number(const std::string& text, std::size_t pos) {
+    return pos > 0 && pos < text.size() &&
+           std::isdigit(static_cast<unsigned char>(text[pos - 1])) &&
+           std::isdigit(static_cast<unsigned char>(text[pos]));
+}
+
+/// helix::has_pattern for a hostname. A match never cuts a number in two, so
+/// "plus-5" is not in "K2Plus-50C1" and "v0" is not in "sv08", and a pattern of
+/// kWholeWordMaxPatternLength characters or fewer has to be a whole word.
+bool has_hostname_pattern(const std::vector<std::string>& hostnames, const std::string& pattern) {
+    const bool anchored = !pattern.empty() && (pattern.front() == '^' || pattern.back() == '$');
+    if (anchored) {
+        return helix::has_pattern(hostnames, pattern);
+    }
+    const std::string wanted = helix::text_io::to_lower(pattern);
+    if (wanted.empty()) {
+        return false;
+    }
+    const bool whole_word = wanted.size() <= kWholeWordMaxPatternLength;
+    return std::any_of(hostnames.begin(), hostnames.end(), [&](const std::string& hostname) {
+        const std::string lowered = helix::text_io::to_lower(hostname);
+        for (std::size_t at = lowered.find(wanted); at != std::string::npos;
+             at = lowered.find(wanted, at + 1)) {
+            const std::size_t end = at + wanted.size();
+            const bool edges = is_word_edge(hostname, at) && is_word_edge(hostname, end);
+            if (!splits_number(hostname, at) && !splits_number(hostname, end) &&
+                (edges || !whole_word)) {
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+/// has_pattern, with the whole-word rule for the hostname field.
+bool field_has_pattern(const std::string& field, const std::vector<std::string>& values,
+                       const std::string& pattern) {
+    return field == "hostname" ? has_hostname_pattern(values, pattern)
+                               : has_pattern(values, pattern);
+}
+
 bool has_all_patterns(const std::vector<std::string>& objects, const json& patterns) {
     for (const auto& pattern : patterns) {
         if (!pattern.is_string())
@@ -696,7 +762,7 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
         // Simple pattern matching in specified field
         auto field_data = get_field_data(hardware, field);
         std::string pattern = helix::json_util::safe_string(heuristic, "pattern");
-        if (has_pattern(field_data, pattern)) {
+        if (field_has_pattern(field, field_data, pattern)) {
             spdlog::debug("[PrinterDetector] Matched {} pattern '{}' (confidence: {})", type,
                           pattern, confidence);
             return confidence;
@@ -736,7 +802,7 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
         // If hostname matches this pattern, exclude this printer entirely
         auto field_data = get_field_data(hardware, field);
         std::string pattern = helix::json_util::safe_string(heuristic, "pattern");
-        if (has_pattern(field_data, pattern)) {
+        if (field_has_pattern(field, field_data, pattern)) {
             spdlog::debug("[PrinterDetector] Excluded by {} pattern '{}'", type, pattern);
             return kHeuristicExclude;
         }
