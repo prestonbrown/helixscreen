@@ -485,14 +485,34 @@ void GCodeParser::parse_arc_command(std::string_view line, bool clockwise) {
     float total_e_delta = has_extrusion ? (new_e - current_e_) : 0.0f;
     bool is_extruding = has_extrusion && total_e_delta > 0.00001f;
 
-    for (int i = 1; i <= num_segments; i++) {
-        float t = static_cast<float>(i) / static_cast<float>(num_segments);
-        float angle = start_angle + sweep * t;
+    // Each chord turns the offset from the center by one step. sinf and cosf multiply
+    // doubles, which parse_decimal() avoids for a K1's sake, so the step's sine and
+    // 1 - cosine come from a series on an eighth of it, doubled back up.
+    const float step =
+        std::remainder(sweep / static_cast<float>(num_segments), 2.0f * static_cast<float>(M_PI)) /
+        8.0f;
+    const float step2 = step * step;
+    float step_sin = step * (1.0f - step2 / 6.0f * (1.0f - step2 / 20.0f));
+    float step_versine = step2 / 2.0f * (1.0f - step2 / 12.0f * (1.0f - step2 / 30.0f));
+    for (int doubling = 0; doubling < 3; doubling++) {
+        const float s = step_sin;
+        step_sin = 2.0f * s * (1.0f - step_versine);
+        step_versine = 2.0f * s * s;
+    }
+    float offset_x = -i_offset;
+    float offset_y = -j_offset;
+    const float start_z = current_position_.z;
 
-        glm::vec3 seg_end;
-        seg_end.x = cx + radius * std::cos(angle);
-        seg_end.y = cy + radius * std::sin(angle);
-        seg_end.z = current_position_.z + (end_pos.z - current_position_.z) * t;
+    for (int i = 1; i <= num_segments; i++) {
+        glm::vec3 seg_end = end_pos;
+        if (i < num_segments) {
+            const float turn_x = step_versine * offset_x + step_sin * offset_y;
+            const float turn_y = step_versine * offset_y - step_sin * offset_x;
+            offset_x -= turn_x;
+            offset_y -= turn_y;
+            const float t = static_cast<float>(i) / static_cast<float>(num_segments);
+            seg_end = {cx + offset_x, cy + offset_y, start_z + (end_pos.z - start_z) * t};
+        }
 
         if (seg_end.x != current_position_.x || seg_end.y != current_position_.y) {
             float seg_e_delta = is_extruding ? (total_e_delta / num_segments) : 0.0f;
@@ -502,8 +522,6 @@ void GCodeParser::parse_arc_command(std::string_view line, bool clockwise) {
         current_position_ = seg_end;
     }
 
-    // Snap to exact endpoint
-    current_position_ = end_pos;
     if (has_extrusion) {
         current_e_ = new_e;
     }

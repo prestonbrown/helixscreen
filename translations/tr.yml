@@ -1166,7 +1166,7 @@ translations:
   "Choose display language": "Ekran dilini seçin"
   "Choose head": "Baskı kafası seçin"
   "Choose how frames are captured during printing": "Baskı sırasında görüntülerin nasıl yakalanacağını seçin"
-  "Choose rendering mode for G-code visualization": "G-code görselleştirme biçimini seçin"
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "G-code önizlemesinin nasıl çizileceği. K1 yazıcılar baskı sırasında küçük resmi gösterir."
   "Choose rendering mode for bed mesh visualization": "Tabla yüzey haritasının görüntüleme biçimini seçin"
   "Choose sound style": "Ses biçimini seçin"
   ? "Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses."
@@ -1850,6 +1850,7 @@ translations:
   "Emergency stop pressed": "Acil durdurmaya basıldı"
   "Empty": "Boş"
   "Empty slots disable the associated functionality": "Boş yuvalar ilgili işlevi devre dışı bırakır"
+  'Empty: insert filament to load': 'Boş: yüklemek için filament takın'
   "Enable": "Etkinleştir"
   "Enable Brush Wipe": "Fırçayla Silmeyi Etkinleştir"
   "Enable Bypass": "Harici Beslemeyi Etkinleştir"
@@ -2547,6 +2548,7 @@ translations:
   "Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.": "Nozulu filamentin baskı sıcaklığına ısıtın, hedef sıcaklığa ulaşmasını bekleyip yeniden deneyin."
   "Heat the nozzle to the print temperature, then resume.": "Nozulu baskı sıcaklığına ısıtın, ardından devam edin."
   "Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.": "Nozulu ısıtın, filamenti baskı kafasından elle çıkarın, kesici bıçağı kontrol edip yeniden deneyin."
+  Heat to %s to purge or extrude: 'Boşaltma veya ekstrüzyon için %s değerine ısıtın'
   "Heat to at least %s for filament operations": "Filament işlemleri için en az %s sıcaklığına ısıtın"
   "Heat {} above {} before resuming": "Devam etmeden önce {} öğesini {} sıcaklığının üzerine ısıtın"
   "Heatbed Temperature": "Tabla Sıcaklığı"
@@ -3160,6 +3162,7 @@ translations:
   "Live now, until Klipper restarts": "Klipper yeniden başlayana kadar geçerli"
   "Live view from your webcam": "Kameranızdan canlı görüntü"
   "Load": "Yükle"
+  Load & Resume: 'Yükle ve Devam Et'
   "Load Cell": "Yük Hücresi"
   "Load Cells": "Yük Hücreleri"
   "Load Extruder": "Ekstrüdere Yükle"
@@ -3506,6 +3509,7 @@ translations:
   "Move the printhead to the middle and the bed to the bottom by hand.": "Baskı kafasını elle ortaya, tablayı en alta getirin."
   "Move the toolhead end to end by hand to spread it.": "Eşit dağıtmak için baskı kafasını elle bir uçtan diğerine hareket ettirin."
   "Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.": "Baskı kafasını hareket ettirin, eksenleri referanslayın, tablayı düzleyin; sıcaklıkları, fanları ve diğer hareket ayarlarını hassas biçimde düzenleyin."
+  Move this tag?: 'Bu etiket taşınsın mı?'
   "Move would go past the printer's limits": "Hareket, yazıcının sınırlarını aşacak"
   Moved: 'Hareket'
   ? "Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal."
@@ -4460,6 +4464,7 @@ translations:
   "Purging...": "Filament temizleniyor..."
   Push it in by hand and extrude until it comes out: 'Elle itin ve çıkana kadar ekstrüde edin'
   Push it in by hand and load until plastic comes out: 'Elle itin ve plastik çıkana kadar yükleyin'
+  Push new filament into {}, then tap Resume.: '{} içine yeni filament itin, ardından Devam Et''e dokunun.'
   "Push the cleaning filament into the extruder until it stops, then tap Extrude.": "Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.": "Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the head until the extruder grabs it, then try again.": "Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."
@@ -5151,7 +5156,6 @@ translations:
   "Set how bright the screen is and when it rests. You can change any of these later in Settings.": "Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
   "Set local timezone for time display": "Saat gösterimi için yerel saat dilimini ayarla"
   "Set logging verbosity for troubleshooting": "Sorun giderme için günlük ayrıntı düzeyini ayarla"
-  "Set material": "Malzemeyi ayarla"
   "Set max_accel to your highest.": "max_accel değerini en yüksek değere ayarlayın."
   "Set temperature between {} and {}": "Sıcaklığı {} ile {} arasında ayarlayın"
   "Set the X and Y belts with the motorized tensioners": "X ve Y kayışlarını motorlu gergilerle ayarlayın"
@@ -6115,7 +6119,9 @@ translations:
   "The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.": "Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : '{} üzerindeki etiket Spoolman makarası #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi? Aksi halde yazıcı etiketi bir sonraki okuyuşunda eski makaraya döner.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': '{} üzerindeki etiket makara #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Bu yazıcıda basınç ilerlemesini etiket okuyucu ayarlar, bu yüzden makaraya kaydedilen bir değer kullanılmaz.'
+  'The tag was not moved: the spool or the tag changed': 'Etiket taşınmadı: makara veya etiket değişti'
   'The tag was not remembered: the spool changed': 'Etiket hatırlanmadı: makara değişti'
   "The temperature was changed elsewhere.": "Sıcaklık başka bir yerden değiştirildi."
   "The tensioners pull each belt to its target": "Gerdiriciler her kayışı hedef gerginliğine çeker"
@@ -7292,6 +7298,7 @@ translations:
   : "{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."
   ? "{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway."
   : "{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}: filament bitti. {1} içine yeni filament itin, ardından Yükle ve Devam Et''e dokunun.'
   "{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})": "{0} motoru, telafi açık: {1:.0f} mm/sn ({3} üzerinden {2})"
   "{0} motor: {1:.0f} mm/s ({2} of {3})": "{0} motoru: {1:.0f} mm/sn ({3} üzerinden {2})"
   ? "{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension."
@@ -7388,6 +7395,7 @@ translations:
   "{} h of {} h": "{} sa / {} sa"
   "{} h {} min": "{} sa {} dk"
   "{} hand feed did not finish": "{} elle besleme tamamlanmadı"
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}: yeniden filament var. Yükleyip baskıya devam etmek için Yükle ve Devam Et''e dokunun.'
   "{} has no filament": "{} içinde filament yok"
   "{} has no filament type set": "{} için filament türü ayarlanmamış"
   "{} has no hotend": "{} için hotend yok"
@@ -7628,3 +7636,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: bir homing hareketi bu sensörü arıyor.'
+  'Bed plate': 'Baskı plakası'
+  'Warns if a file is for another plate': 'Dosya başka bir plaka için dilimlendiyse uyarır'
+  'Smooth PEI': 'Pürüzsüz PEI'
+  'Textured PEI': 'Dokulu PEI'
+  'Smooth Cool': 'Pürüzsüz Cool'
+  'Smooth Cool Plate': 'Pürüzsüz Cool plaka'
+  'Textured Cool': 'Dokulu Cool'
+  'Textured Cool Plate': 'Dokulu Cool plaka'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Engineering'
+  'Engineering Plate': 'Engineering plaka'
+  'Sliced for Another Plate': 'Başka bir plaka için dilimlenmiş'
+  'Sliced for {0}. {1} is on the printer.': '{0} için dilimlenmiş. Yazıcıda {1} var.'
+  'As sliced, the bed is {0}.': 'Dosyada tabla {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'Dosyada tabla ilk katmanda {0}, sonra {1}.'
+  'For {0}, it is {1}.': '{0} için {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': '{0} için ilk katmanda {1}, sonra {2}.'
+  'Use {0}': '{0} kullan'
+  'Use {0} / {1}': '{0} / {1} kullan'
+  '{0} Is On': '{0} takılı'
+  'The bed temperature could not be changed, so nothing was started.': 'Tabla sıcaklığı değiştirilemedi, bu yüzden hiçbir şey başlatılmadı.'
+  'Smooth PEI Plate (High Temp)': 'Pürüzsüz PEI plaka (High Temp)'
+  'Smooth PEI Plate': 'Pürüzsüz PEI plaka'
+  'Textured PEI Plate': 'Dokulu PEI plaka'
+  'SuperTack Plate': 'SuperTack plaka'
+  '{0} needs {1}.': '{0} için {1} gerekir.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: ilk katmanda {1}, sonra {2} gerekir.'
+  'HelixScreen can''t change this file.': 'HelixScreen bu dosyayı değiştiremez.'
+  'Install the HelixPrint plugin to change it here.': 'Burada değiştirmek için HelixPrint eklentisini kurun.'
+  'Still reading this file. Try again in a moment.': 'Dosya hâlâ okunuyor. Birazdan yeniden deneyin.'
+  'Can''t tell which tool {} is for, so it was not run': '{} makrosunun hangi baskı kafası için olduğu belirlenemedi, bu yüzden çalıştırılmadı'

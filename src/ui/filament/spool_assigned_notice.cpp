@@ -219,8 +219,8 @@ void show_assigned_toast(const AssignedSpool& spool,
                     }
                     return;
                 }
-                const AmsError err = AmsState::instance().commit_slot_edit(
-                    undo->slot_index, undo->after, undo->before, SlotEditOrigin::User);
+                const AmsError err = AmsState::instance().undo_slot_edit(undo->slot_index,
+                                                                         undo->after, undo->before);
                 if (!err.success() && !err.partially_applied) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,

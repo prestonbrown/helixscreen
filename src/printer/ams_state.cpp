@@ -13,6 +13,8 @@
 
 #include "ams_state.h"
 
+#include "ui_ams_edit_follow_up.h"
+
 #include "ams_backend_registry.h"
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
@@ -469,6 +471,8 @@ void AmsState::clear_backends() {
     tag_link_tracker_.clear();
     firmware_link_tracker_.clear();
     tag_pairing_tracker_.clear();
+    tag_moves_.clear();
+    tag_undos_.clear();
     // A hold describes an operation on the departing backend.
     optimistic_action_until_.reset();
     // Every trace describes the departing backend's buffers.
@@ -2806,6 +2810,13 @@ bool AmsState::external_spool_feeds() const {
 
 AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                                     SlotEditOrigin origin) {
+    if (origin == SlotEditOrigin::User) {
+        tag_moves_.erase(slot_index);
+        // A record belongs to the pick that wrote it; another edit of the lane's spool ends it.
+        if (undoing_slot_ != slot_index && info.spoolman_id != original.spoolman_id) {
+            tag_undos_.erase(slot_index);
+        }
+    }
     AmsError err = commit_slot_edit_unrecorded(slot_index, original, info);
     // Before the result is kept: the listener may take the spool off another lane, which
     // commits an edit of its own.
@@ -2813,14 +2824,29 @@ AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, co
         lane_edit_listener_(slot_index, original, info, origin);
     }
     last_slot_edit_ = std::make_pair(slot_index, err);
+    if (origin == SlotEditOrigin::User && tag_pairings_ && undoing_slot_ == slot_index) {
+        if (err.success() || err.partially_applied) {
+            restore_tag_pairing(slot_index, original.spoolman_id);
+        }
+        return err;
+    }
     // A spool the user links while a tag is seated says which spool carries it.
     if (origin == SlotEditOrigin::User && tag_pairings_ && info.spoolman_id > 0 &&
         info.spoolman_id != original.spoolman_id && (err.success() || err.partially_applied)) {
         const std::string uid = tag_pairing_tracker_.lane_uid(slot_index);
         if (const auto pick = tag_pairing_tracker_.user_picked(slot_index, info.spoolman_id)) {
-            store_tag_pairing(slot_index, uid, *pick);
+            if (!hold_tag_move(slot_index, uid, *pick)) {
+                store_tag_pairing(slot_index, uid, *pick);
+            }
         }
     }
+    return err;
+}
+
+AmsError AmsState::undo_slot_edit(int slot_index, const SlotInfo& after, const SlotInfo& before) {
+    undoing_slot_ = slot_index;
+    const AmsError err = commit_slot_edit(slot_index, after, before, SlotEditOrigin::User);
+    undoing_slot_ = -1;
     return err;
 }
 
@@ -3017,6 +3043,8 @@ void AmsState::set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairi
     tag_pairings_ = std::move(pairings);
     ++tag_pairings_generation_;
     tag_pairing_tracker_.clear();
+    tag_moves_.clear();
+    tag_undos_.clear();
 }
 
 std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid) {
@@ -3056,12 +3084,110 @@ std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_inde
             });
     }
     if (const std::optional<int> pick = tag_pairing_tracker_.observe(slot_index, uid)) {
-        store_tag_pairing(slot_index, uid, *pick);
+        if (hold_tag_move(slot_index, uid, *pick)) {
+            // The pick was the user's, made before the pairing answer came.
+            const SlotInfo info = backend.get_slot_info(slot_index);
+            helix::ui::offer_edit_follow_up(slot_index, info, info);
+        } else {
+            store_tag_pairing(slot_index, uid, *pick);
+        }
     }
     return tag_pairing_tracker_.lane_spool(slot_index);
 }
 
+bool AmsState::hold_tag_move(int slot_index, const std::string& uid, int spool_id) {
+    const std::optional<int> from = tag_pairing_tracker_.paired_spool(uid);
+    if (!from || *from == spool_id) {
+        return false;
+    }
+    tag_moves_[slot_index] = TagMove{uid, *from, spool_id, false};
+    return true;
+}
+
+std::optional<int> AmsState::tag_move_question(int slot_index, int spool_id) {
+    const auto it = tag_moves_.find(slot_index);
+    if (it == tag_moves_.end() || it->second.asked || it->second.to != spool_id) {
+        return std::nullopt;
+    }
+    it->second.asked = true;
+    return it->second.from;
+}
+
+bool AmsState::confirm_tag_move(int slot_index, int spool_id) {
+    const auto it = tag_moves_.find(slot_index);
+    if (it == tag_moves_.end() || it->second.to != spool_id) {
+        return false;
+    }
+    const TagMove move = it->second;
+    tag_moves_.erase(it);
+    const AmsBackend* backend = get_backend();
+    if (!tag_pairings_ || backend == nullptr ||
+        tag_pairing_tracker_.lane_uid(slot_index) != move.uid ||
+        backend->get_slot_info(slot_index).spoolman_id != spool_id ||
+        tag_pairing_tracker_.paired_spool(move.uid) == spool_id) {
+        return false;
+    }
+    store_tag_pairing(slot_index, move.uid, spool_id);
+    return true;
+}
+
+void AmsState::restore_tag_pairing(int slot_index, int undone_spool) {
+    const auto it = tag_undos_.find(slot_index);
+    if (it == tag_undos_.end()) {
+        return;
+    }
+    const TagUndo undo = it->second;
+    tag_undos_.erase(it);
+    if (undo.pick != undone_spool || tag_pairing_tracker_.lane_uid(slot_index) != undo.uid ||
+        tag_pairing_tracker_.paired_spool(undo.uid) != undo.pick) {
+        return;
+    }
+    if (undo.prior > 0) {
+        write_tag_pairing(slot_index, undo.uid, undo.prior);
+        return;
+    }
+    // The store is asked first: a pairing someone else moved since is not this pick's to remove.
+    auto tok = async_lifetime_.token();
+    const unsigned generation = tag_pairings_generation_;
+    const std::string uid = undo.uid;
+    const int pick = undo.pick;
+    tag_pairings_->lookup(
+        uid, [tok, uid, pick, generation, slot_index](const helix::ams::TagPairingLookup& lookup) {
+            tok.defer("AmsState::tag_unpair", [uid, pick, generation, slot_index, lookup]() {
+                auto& ams = AmsState::instance();
+                if (generation != ams.tag_pairings_generation_ || !lookup.answered) {
+                    return;
+                }
+                if (lookup.spool_id != pick) {
+                    ams.tag_pairing_tracker_.finish_lookup(uid, lookup);
+                    return;
+                }
+                ams.tag_pairing_tracker_.paired(uid, 0);
+                spdlog::info("[AMS State] Slot {} tag {} unpaired", slot_index, uid);
+                ams.tag_pairings_->unpair(
+                    uid, [tok = ams.async_lifetime_.token(), uid,
+                          generation](helix::ams::PairResult result, const std::string& err) {
+                        if (result == helix::ams::PairResult::Done) {
+                            return;
+                        }
+                        spdlog::warn("[AMS State] Tag {} not unpaired: {}", uid, err);
+                        tok.defer("AmsState::tag_unpair_failed", [uid, generation]() {
+                            if (generation == AmsState::instance().tag_pairings_generation_) {
+                                AmsState::instance().tag_pairing_tracker_.pair_failed(uid);
+                            }
+                        });
+                    });
+            });
+        });
+}
+
 void AmsState::store_tag_pairing(int slot_index, const std::string& uid, int spool_id) {
+    tag_undos_[slot_index] =
+        TagUndo{uid, tag_pairing_tracker_.paired_spool(uid).value_or(0), spool_id};
+    write_tag_pairing(slot_index, uid, spool_id);
+}
+
+void AmsState::write_tag_pairing(int slot_index, const std::string& uid, int spool_id) {
     helix::usage::count(helix::usage::Action::SpoolTagPaired);
     tag_pairing_tracker_.paired(uid, spool_id);
     spdlog::info("[AMS State] Slot {} tag {} paired with Spoolman spool {}", slot_index, uid,

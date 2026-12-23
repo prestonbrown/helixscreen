@@ -78,7 +78,13 @@ json ready(json record) {
 // Reply
 
 TEST_CASE("a ready reply carries the record", "[plugin_file_analysis]") {
-    const FileAnalysisReply reply = helix::parse_file_analysis_reply(ready(record_json()));
+    json sent = record_json();
+    sent["bed"] = {
+        {"settings", {{"curr_bed_type", "Cool Plate"}, {"support_multi_bed_types", "1"}}},
+        {"lines", json::array({json{{"line", 7}, {"text", "M140 S35 ; bed"}, {"layer", 0}}})},
+        {"commands", json::array({"M140", "G28"})},
+        {"complete", true}};
+    const FileAnalysisReply reply = helix::parse_file_analysis_reply(ready(sent));
     REQUIRE(reply.status == FileAnalysisReply::Status::Ready);
     REQUIRE(reply.record.has_value());
     const auto& rec = *reply.record;
@@ -97,6 +103,20 @@ TEST_CASE("a ready reply carries the record", "[plugin_file_analysis]") {
     CHECK(rec.layer_count == 3);
     CHECK(rec.layer_index == ".helix_index/part.gcode.layers.jsonl");
     CHECK(rec.pauses == 1);
+    CHECK(rec.plate.slicer_name == "Cool Plate");
+    REQUIRE(rec.bed_scan);
+    CHECK(rec.bed_scan->complete);
+    CHECK(rec.bed_scan->layer_count == 3);
+    REQUIRE(rec.bed_scan->lines.size() == 1);
+    CHECK(rec.bed_scan->lines[0].line_number == 7);
+    CHECK(rec.bed_scan->lines[0].text == "M140 S35 ; bed");
+    CHECK(rec.bed_scan->commands == std::set<std::string>{"G28", "M140"});
+
+    // A line with no number cannot be edited, so the list no longer covers the file.
+    sent["bed"]["lines"][0].erase("line");
+    CHECK_FALSE(helix::parse_file_analysis_reply(ready(sent)).record->bed_scan->complete);
+    // An older plugin's record has no bed lines at all.
+    CHECK_FALSE(helix::parse_file_analysis_reply(ready(record_json())).record->bed_scan);
 }
 
 TEST_CASE("a record's lists keep their valid entries and drop the rest", "[plugin_file_analysis]") {

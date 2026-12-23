@@ -98,6 +98,8 @@ class MacroParamModal : public Modal {
 
     void show_common(lv_obj_t* parent);
     void dismiss();
+    /// Warns about the first number_required field without a whole number and returns true.
+    bool refuse_missing_number() const;
     void populate_param_fields();
     MacroParamResult collect_values() const;
     /// Raw mode: warns about the first token that is not KEY=VALUE and returns

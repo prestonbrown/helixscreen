@@ -34,6 +34,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "standard_macros.h"
+#include "tool_state.h"
 
 #include <initializer_list>
 #include <map>
@@ -337,7 +338,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "dispatch_filament_macro prompts, prefi
     int runs = 0;
     MacroParamResult received;
     const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", row.policy,
+        "LOAD_FILAMENT", row.policy, /*tool_index=*/-1,
         [&](const MacroParamResult& result) {
             ++runs;
             received = result;
@@ -491,6 +492,8 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load, unload and purge dispatch
         {"unload macro", Op::Unload, true, "UNLOAD_FILAMENT"},
         {"unload fallback", Op::Unload, false, "G1 E-80"},
         {"purge macro", Op::Purge, true, "PURGE"},
+        {"purge macro, no tool known", Op::Purge, true, "PURGE"},
+        {"purge macro, tools are lanes", Op::Purge, true, "PURGE"},
         {"purge fallback", Op::Purge, false, "G1 E50"},
     }));
     CAPTURE(row.name);
@@ -503,6 +506,28 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load, unload and purge dispatch
     REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
     const helix::PanelId before = NavigationManager::instance().get_active();
 
+    // A purge that picks a tool, on an empty carriage: left alone it would mount the first.
+    const bool no_tool = std::string(row.name) == "purge macro, no tool known";
+    // Lanes and heads both number tools there: the macro runs as written.
+    const bool lanes = std::string(row.name) == "purge macro, tools are lanes";
+    if (no_tool || lanes) {
+        cache_macros({{"PURGE", "T{params.T|default(0)|int}\nG1 E25"}});
+        helix::PrinterDiscovery two_heads;
+        two_heads.parse_objects(nlohmann::json{"extruder", "extruder1"});
+        helix::ToolState::instance().init_subjects(false);
+        helix::ToolState::instance().init_tools(two_heads);
+        helix::ToolState::instance().set_backend_active_tool(-1);
+    }
+    if (lanes) {
+        helix::ToolTopology topo;
+        topo.tool_count = 2;
+        topo.tool_to_slot = {0, 1};
+        topo.tool_extruder = {"extruder", "extruder1"};
+        topo.tools_are_lanes = true;
+        topo.active_tool = 1;
+        helix::ToolState::instance().set_ams_topology(topo);
+    }
+
     FilamentRunoutHandler handler(api.get());
     if (row.op == Op::Load)
         FilamentRunoutHandlerTestAccess::dispatch_load(handler);
@@ -513,7 +538,13 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load, unload and purge dispatch
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing(row.sent));
+    CHECK(gcode_sent_containing(row.sent) == !no_tool);
+    CHECK_FALSE(gcode_sent_containing("T="));
+    if (no_tool || lanes) {
+        helix::ToolState::instance().clear_backend_active_tool();
+        helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
+        helix::ToolState::instance().deinit_subjects();
+    }
     CHECK(NavigationManager::instance().get_active() == before);
 }
 

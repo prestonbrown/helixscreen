@@ -10,18 +10,6 @@
 namespace helix {
 namespace mesh {
 
-double mesh_col_to_world_x(int col, int cols, double scale) {
-    return (col - (cols - 1) / 2.0) * scale;
-}
-
-double mesh_row_to_world_y(int row, int rows, double scale) {
-    return ((rows - 1 - row) - (rows - 1) / 2.0) * scale;
-}
-
-double mesh_z_to_world_z(double z_height, double z_center, double z_scale) {
-    return (z_height - z_center) * z_scale;
-}
-
 double world_z_to_mesh_z(double world_z, double z_center, double z_scale) {
     // Inverse of mesh_z_to_world_z
     if (z_scale == 0.0) {
@@ -35,18 +23,6 @@ double compute_mesh_z_center(double mesh_min_z, double mesh_max_z) {
 }
 
 // Printer coordinate transforms (origin-agnostic)
-
-double printer_x_to_world_x(double x_mm, double bed_center_x, double scale_factor) {
-    // Simply center around the bed center - works for any origin convention
-    return (x_mm - bed_center_x) * scale_factor;
-}
-
-double printer_y_to_world_y(double y_mm, double bed_center_y, double scale_factor) {
-    // Center around bed center, but invert Y so that mesh[0][*] (front row) appears
-    // in front (positive Y in world space, toward the viewer in 3D view)
-    // The inversion is about display convention, not printer coordinate system
-    return -(y_mm - bed_center_y) * scale_factor;
-}
 
 double compute_bed_scale_factor(double bed_size_mm, double target_world_size) {
     if (bed_size_mm <= 0.0) {

@@ -1207,6 +1207,10 @@ MoonrakerClientMock::Impl::gcode_zmod(const std::string& gcode) {
         dispatch_status_update({{"zmod_color", {{"active_tool_id", tool}}}});
         return 0;
     }
+    if (cmd == "PURGE_FILAMENT") {
+        const std::string tool = param("T");
+        return gcode_zmod("_T_IN T=" + (tool.empty() ? std::string("0") : tool));
+    }
     if (cmd == "_T_OUT") {
         const int parked = zmod_active_tool_.load();
         if (parked >= 0) {
@@ -2735,6 +2739,8 @@ void MoonrakerClientMock::Impl::dispatch_initial_state() {
 
     if (is_mock_lane_status()) {
         initial_status["lane_status"] = lane_status_json();
+    }
+    if (is_mock_lane_tags()) {
         initial_status[kMockLaneTagsObject] = lane_tags_json();
     }
     merge_mock_ams_hardware_status(initial_status);

@@ -661,13 +661,21 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
     double z_floor = ext.walls.floor_z;
     double z_ceiling = ext.walls.ceiling_z;
 
+    // The per-line world conversions run in single precision (see bed_mesh_projection.cpp).
+    const float center_x_f = static_cast<float>(bed_center_x);
+    const float center_y_f = static_cast<float>(bed_center_y);
+    const float scale_f = static_cast<float>(coord_scale);
+    auto world_x_of = [&](double x_mm) {
+        return printer_x_to_world_x(static_cast<float>(x_mm), center_x_f, scale_f);
+    };
+    auto world_y_of = [&](double y_mm) {
+        return printer_y_to_world_y(static_cast<float>(y_mm), center_y_f, scale_f);
+    };
+
     auto floor_line = [&](double x1_mm, double y1_mm, double x2_mm, double y2_mm) {
-        draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha,
-                                 printer_x_to_world_x(x1_mm, bed_center_x, coord_scale),
-                                 printer_y_to_world_y(y1_mm, bed_center_y, coord_scale), z_floor,
-                                 printer_x_to_world_x(x2_mm, bed_center_x, coord_scale),
-                                 printer_y_to_world_y(y2_mm, bed_center_y, coord_scale), z_floor,
-                                 canvas_width, canvas_height, &renderer->view_state);
+        draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, world_x_of(x1_mm),
+                                 world_y_of(y1_mm), z_floor, world_x_of(x2_mm), world_y_of(y2_mm),
+                                 z_floor, canvas_width, canvas_height, &renderer->view_state);
     };
 
     // 1. BOTTOM GRID (XY plane at Z=z_floor)
@@ -685,7 +693,7 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
 
     // 2. BACK WALL GRID (XZ plane at Y=y_min)
     for (double x_mm = x_grid_start; x_mm <= x_grid_end + 0.001; x_mm += kGridSpacingMm) {
-        double x_world = helix::mesh::printer_x_to_world_x(x_mm, bed_center_x, coord_scale);
+        double x_world = world_x_of(x_mm);
         draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, x_world, y_min, z_floor,
                                  x_world, y_min, z_ceiling, canvas_width, canvas_height,
                                  &renderer->view_state);
@@ -701,7 +709,7 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
 
     // 3. LEFT WALL GRID (YZ plane at X=x_min)
     for (double y_mm = y_grid_start; y_mm <= y_grid_end + 0.001; y_mm += kGridSpacingMm) {
-        double y_world = helix::mesh::printer_y_to_world_y(y_mm, bed_center_y, coord_scale);
+        double y_world = world_y_of(y_mm);
         draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, x_min, y_world, z_floor,
                                  x_min, y_world, z_ceiling, canvas_width, canvas_height,
                                  &renderer->view_state);

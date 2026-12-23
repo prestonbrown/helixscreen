@@ -1171,7 +1171,7 @@ translations:
   Choose display language: Kies de schermtaal
   Choose head: Kies kop
   Choose how frames are captured during printing: Kies hoe beelden worden vastgelegd tijdens het printen
-  Choose rendering mode for G-code visualization: Kies weergavemodus voor G-code-visualisatie
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Hoe het G-codevoorbeeld wordt getekend. K1-printers tonen tijdens het printen de miniatuur."
   Choose rendering mode for bed mesh visualization: Kies weergavemodus voor bed mesh-visualisatie
   Choose sound style: Kies geluidsstijl
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -1864,6 +1864,7 @@ translations:
   Emergency stop pressed: Noodstop ingedrukt
   Empty: Leeg
   Empty slots disable the associated functionality: Lege slots schakelen de bijbehorende functie uit
+  'Empty: insert filament to load': 'Leeg: voer filament in om te laden'
   Enable: Inschakelen
   Enable Brush Wipe: Borstelreiniging inschakelen
   Enable Bypass: Bypass inschakelen
@@ -2593,6 +2594,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Verwarm de nozzle tot de printtemperatuur van het filament, wacht tot die bereikt is en probeer het opnieuw.
   Heat the nozzle to the print temperature, then resume.: Verwarm de nozzle tot de printtemperatuur en hervat daarna.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Verwarm de nozzle, trek het filament met de hand uit bij de printkop, controleer het snijmes en probeer het opnieuw.
+  Heat to %s to purge or extrude: 'Verwarm tot %s om te purgen of extruderen'
   Heat to at least %s for filament operations: Verwarm tot minstens %s voor filamentbewerkingen
   Heat {} above {} before resuming: Verwarm {} boven {} vóór het hervatten
   Heatbed Temperature: Bedtemperatuur
@@ -3257,6 +3259,7 @@ translations:
   Live now, until Klipper restarts: Nu actief, tot Klipper herstart
   Live view from your webcam: Livebeeld van je webcam
   Load: Laden
+  Load & Resume: 'Laden en hervatten'
   Load Cell: Weegcel
   Load Cells: Weegcellen
   Load Extruder: Extruder laden
@@ -3635,6 +3638,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: Beweeg de printkop met de hand naar het midden en het bed naar beneden.
   Move the toolhead end to end by hand to spread it.: Beweeg de printkop met de hand van uiterste naar uiterste om het te verdelen.
   Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.: Beweeg de printkop, home de assen, level het bed en stel temperaturen, ventilatoren en andere bewegingsinstellingen fijn af.
+  Move this tag?: 'Deze tag verplaatsen?'
   Move would go past the printer's limits: Beweging zou buiten de grenzen van de printer gaan
   Moved: 'Verplaatst'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -4613,6 +4617,7 @@ translations:
   Purging...: Purgen...
   Push it in by hand and extrude until it comes out: 'Duw het er met de hand in en extrudeer tot het eruit komt'
   Push it in by hand and load until plastic comes out: 'Duw het er met de hand in en laad tot er kunststof uitkomt'
+  Push new filament into {}, then tap Resume.: 'Duw nieuw filament in {} en tik dan op Hervatten.'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Duw het reinigingsfilament in de extruder tot het niet verder kan en tik dan op Extruderen.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen.
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
@@ -5316,7 +5321,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen.
   Set local timezone for time display: Lokale tijdzone instellen voor tijdweergave
   Set logging verbosity for troubleshooting: Logniveau instellen voor probleemoplossing
-  Set material: Materiaal instellen
   Set max_accel to your highest.: Stel max_accel in op je hoogste waarde.
   Set temperature between {} and {}: Stel een temperatuur in tussen {} en {}
   Set the X and Y belts with the motorized tensioners: Stel de X- en Y-riemen af met de gemotoriseerde spanners
@@ -6314,7 +6318,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24.
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'De tag op {} hoort bij Spoolman-spoel #{}. Verplaatsen naar spoel #{}? Zo niet, dan gaat de printer terug naar de oude spoel zodra hij de tag weer leest.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'De tag op {} hoort bij spoel #{}. Verplaatsen naar spoel #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'De taglezer stelt Pressure advance in op deze printer, dus een op de spoel opgeslagen waarde zou niet worden gebruikt.'
+  'The tag was not moved: the spool or the tag changed': 'De tag is niet verplaatst: de spoel of de tag is gewijzigd'
   'The tag was not remembered: the spool changed': 'De tag is niet onthouden: de spoel is gewijzigd'
   The temperature was changed elsewhere.: De temperatuur is elders gewijzigd.
   The tensioners pull each belt to its target: De spanners trekken elke riem naar zijn doelwaarde
@@ -7544,6 +7550,7 @@ translations:
   : '{0} staan open. {1} print het best in een warme, gesloten behuizing; een open deur koelt de kamer af en kan kromtrekken of laagscheuren geven. Sluit ze, of start toch.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} staat open. {1} print het best in een warme, gesloten behuizing; een open deur koelt de kamer af en kan kromtrekken of laagscheuren geven. Sluit hem, of start toch.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} heeft geen filament meer. Duw nieuw filament in {1} en tik dan op Laden en hervatten.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0}-motor, compensatie aan: {1:.0f} mm/s ({2} van {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0}-motor: {1:.0f} mm/s ({2} van {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7640,6 +7647,7 @@ translations:
   '{} h of {} h': '{} u van {} u'
   '{} h {} min': '{} u {} min'
   '{} hand feed did not finish': '{}: handmatige toevoer niet voltooid'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} heeft weer filament. Tik op Laden en hervatten om het te laden en de print voort te zetten.'
   '{} has no filament': '{} heeft geen filament'
   '{} has no filament type set': '{} heeft geen filamenttype ingesteld'
   '{} has no hotend': '{} heeft geen hotend'
@@ -7790,3 +7798,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: de meting klopt niet met waar het filament zou moeten zijn.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: een homing-beweging zoekt deze sensor.'
+  'Bed plate': 'Printplaat'
+  'Warns if a file is for another plate': 'Waarschuwt als een bestand voor een andere plaat is gesliced'
+  'Smooth PEI': 'Glad PEI'
+  'Textured PEI': 'Textuur-PEI'
+  'Smooth Cool': 'Cool glad'
+  'Smooth Cool Plate': 'Cool Plate glad'
+  'Textured Cool': 'Cool textuur'
+  'Textured Cool Plate': 'Cool Plate textuur'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Engineering'
+  'Engineering Plate': 'Engineering Plate'
+  'Sliced for Another Plate': 'Gesliced voor een andere plaat'
+  'Sliced for {0}. {1} is on the printer.': 'Gesliced voor {0}. Op de printer ligt {1}.'
+  'As sliced, the bed is {0}.': 'Volgens het bestand is het bed {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'Volgens het bestand is het bed {0} voor de eerste laag, daarna {1}.'
+  'For {0}, it is {1}.': 'Voor {0} is het {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': 'Voor {0} is het {1} voor de eerste laag, daarna {2}.'
+  'Use {0}': '{0} gebruiken'
+  'Use {0} / {1}': '{0} / {1} gebruiken'
+  '{0} Is On': '{0} ligt erop'
+  'The bed temperature could not be changed, so nothing was started.': 'De bedtemperatuur kon niet worden gewijzigd, dus er is niets gestart.'
+  'Smooth PEI Plate (High Temp)': 'Gladde PEI-plaat (High Temp)'
+  'Smooth PEI Plate': 'Gladde PEI-plaat'
+  'Textured PEI Plate': 'Textuur-PEI-plaat'
+  'SuperTack Plate': 'SuperTack-plaat'
+  '{0} needs {1}.': '{0} heeft {1} nodig.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: eerste laag {1}, daarna {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen kan dit bestand niet wijzigen.'
+  'Install the HelixPrint plugin to change it here.': 'Installeer de HelixPrint-plugin om dit hier te wijzigen.'
+  'Still reading this file. Try again in a moment.': 'Bestand wordt nog gelezen. Probeer het zo opnieuw.'
+  'Can''t tell which tool {} is for, so it was not run': 'Niet te bepalen voor welke tool {} bedoeld is, dus het is niet uitgevoerd'

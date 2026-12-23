@@ -697,6 +697,17 @@ HELIX_MOCK_AUTO_PRINT=1 HELIX_MOCK_EXCLUDE_OBJECTS=9 \
 
 Confirm via the log: `Published <n> synthetic exclude_object entries`.
 
+### `HELIX_MOCK_FILE_ANALYSIS`
+
+A directory of records the real plugin made, `<filename>.json` each, for
+`server.helix.analysis` to answer with (needs `HELIX_MOCK_HELIX_PLUGIN=1`). Without one a file
+is `pending`. Make them with the plugin's own worker, whose output holds the record:
+
+```bash
+echo '{}' | python3 moonraker-plugin/helix_analysis.py GCODES_ROOT part.gcode \
+  | jq .record > records/part.gcode.json
+```
+
 ### `HELIX_MOCK_HELIX_PLUGIN`
 
 Report the HelixPrint Moonraker plugin as installed.
@@ -1591,6 +1602,22 @@ spools to Spoolman"; `export_spoolman` then copies one spool a second, each copi
 archived with an `exported` ref, and lanes holding it follow. Under `registry` the mock reports no Spoolman (`server.info`, `server.spoolman.*`), because a
 printer has one tracker. `NFC_TEST_SCAN` then offers a tag that has no spool, and `create_spool`
 makes one. Edits are held in memory only.
+
+### `HELIX_MOCK_AFC_TAGS`
+
+On an AFC mock rig (`HELIX_MOCK_AMS=afc`), publishes the same tag reader the `lane_status` mock has
+(`lane_tags mock_reader`: a reader per lane, a tag seated on `lane1`), and `AFC.spoolman` reports a Spoolman, so picks save and the Spoolman tag pairing
+flow runs on the production `AmsBackendAfc`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` |
+| **Default** | Unset: no tag reader |
+| **File** | `src/mock/moonraker_client_mock_lane_status.cpp` |
+
+```bash
+HELIX_MOCK_AMS=afc HELIX_MOCK_AFC_TAGS=1 ./build/bin/helix-screen --test
+```
 
 ### `HELIX_MOCK_DRYER`
 

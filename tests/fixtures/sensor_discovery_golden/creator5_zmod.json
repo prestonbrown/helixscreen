@@ -61,6 +61,7 @@
       "led chamber_led",
       "zmod",
       "zmod_color",
+      "gcode_macro PURGE_FILAMENT",
       "save_variables",
       "output_pin enable_pin_tmc_x",
       "output_pin enable_pin_tmc_y",

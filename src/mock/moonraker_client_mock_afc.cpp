@@ -1030,7 +1030,14 @@ nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_status_json() const {
         {"current_state", state},
         {"current_toolchange", 0},
         {"number_of_toolchanges", 0},
-        {"spoolman", nullptr},
+        // A string once Moonraker's Spoolman is set up; the tag pairing mock needs picks to save.
+        {"spoolman",
+         [] {
+             const char* tags = std::getenv("HELIX_MOCK_AFC_TAGS");
+             return tags != nullptr && std::string(tags) == "1";
+         }()
+             ? nlohmann::json("http://localhost:7912")
+             : nlohmann::json(nullptr)},
         {"td1_present", false},
         {"lane_data_enabled", false},
         {"error_state", tool_fault},

@@ -409,6 +409,13 @@ ResumeRule resume_rule(const PrinterDiscovery& hw);
 /// install step the owner may skip, so a rule with no caller is no rule.
 bool resume_rule_in_force(const ResumeRule& rule);
 
+/// Each tool's extruder, in slot order, where the tools are heads that never
+/// leave the machine (IDEX, several hot ends on one carriage): extruders and no
+/// changer of any kind, so Klipper's active extruder is the active tool. Empty
+/// for klipper-toolchanger, for any provider here, and for a printer with
+/// `tool` objects of its own, whose heads may dock.
+std::vector<std::string> fixed_head_extruders(const PrinterDiscovery& hw);
+
 /// The swap commands this printer needs, or an absent capability meaning
 /// klipper-toolchanger is there and owns them.
 ToolCommands resolve_tool_commands(const PrinterDiscovery& hw);

@@ -1176,7 +1176,7 @@ translations:
   Choose display language: Choose display language
   Choose head: Choose head
   Choose how frames are captured during printing: Choose how frames are captured during printing
-  Choose rendering mode for G-code visualization: Choose rendering mode for G-code visualization
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: How the G-code preview is drawn. K1 printers show the thumbnail during a print.
   Choose rendering mode for bed mesh visualization: Choose rendering mode for bed mesh visualization
   Choose sound style: Choose sound style
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -1865,6 +1865,7 @@ translations:
   Emergency stop pressed: Emergency stop pressed
   Empty: Empty
   Empty slots disable the associated functionality: Empty slots disable the associated functionality
+  'Empty: insert filament to load': 'Empty: insert filament to load'
   Enable: Enable
   Enable Brush Wipe: Enable Brush Wipe
   Enable Bypass: Enable Bypass
@@ -2570,6 +2571,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.
   Heat the nozzle to the print temperature, then resume.: Heat the nozzle to the print temperature, then resume.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.
+  Heat to %s to purge or extrude: Heat to %s to purge or extrude
   Heat to at least %s for filament operations: Heat to at least %s for filament operations
   Heat {} above {} before resuming: Heat {} above {} before resuming
   Heatbed Temperature: Heatbed Temperature
@@ -3191,6 +3193,7 @@ translations:
   Live now, until Klipper restarts: Live now, until Klipper restarts
   Live view from your webcam: Live view from your webcam
   Load: Load
+  Load & Resume: Load & Resume
   Load Cell: Load Cell
   Load Cells: Load Cells
   Load Extruder: Load Extruder
@@ -3537,6 +3540,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: Move the printhead to the middle and the bed to the bottom by hand.
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.'
+  Move this tag?: Move this tag?
   Move would go past the printer's limits: Move would go past the printer's limits
   Moved: Moved
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -4500,6 +4504,7 @@ translations:
   Purging...: Purging...
   Push it in by hand and extrude until it comes out: Push it in by hand and extrude until it comes out
   Push it in by hand and load until plastic comes out: Push it in by hand and load until plastic comes out
+  Push new filament into {}, then tap Resume.: Push new filament into {}, then tap Resume.
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Push the cleaning filament into the extruder until it stops, then tap Extrude.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
@@ -5197,7 +5202,6 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Set how bright the screen is and when it rests. You can change any of these later in Settings.
   Set local timezone for time display: Set local timezone for time display
   Set logging verbosity for troubleshooting: Set logging verbosity for troubleshooting
-  Set material: Set material
   Set max_accel to your highest.: Set max_accel to your highest.
   Set temperature between {} and {}: Set temperature between {} and {}
   Set the X and Y belts with the motorized tensioners: Set the X and Y belts with the motorized tensioners
@@ -6186,7 +6190,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'The tag on {} belongs to spool #{}. Move it to spool #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.
+  'The tag was not moved: the spool or the tag changed': 'The tag was not moved: the spool or the tag changed'
   'The tag was not remembered: the spool changed': 'The tag was not remembered: the spool changed'
   The temperature was changed elsewhere.: The temperature was changed elsewhere.
   The tensioners pull each belt to its target: The tensioners pull each belt to its target
@@ -7384,6 +7390,7 @@ translations:
   : '{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0} motor: {1:.0f} mm/s ({2} of {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7480,6 +7487,7 @@ translations:
   '{} h of {} h': '{} h of {} h'
   '{} h {} min': '{} h {} min'
   '{} hand feed did not finish': '{} hand feed did not finish'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} has filament again. Tap Load & Resume to load it and continue the print.'
   '{} has no filament': '{} has no filament'
   '{} has no filament type set': '{} has no filament type set'
   '{} has no hotend': '{} has no hotend'
@@ -7628,3 +7636,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: the reading disagrees with where the filament should be.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disabled: ignored until switched back on, and the firmware remembers it.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: a homing move is seeking this sensor.'
+  'Bed plate': 'Bed plate'
+  'Warns if a file is for another plate': 'Warns if a file is for another plate'
+  'Smooth PEI': 'Smooth PEI'
+  'Textured PEI': 'Textured PEI'
+  'Smooth Cool': 'Smooth Cool'
+  'Smooth Cool Plate': 'Smooth Cool Plate'
+  'Textured Cool': 'Textured Cool'
+  'Textured Cool Plate': 'Textured Cool Plate'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Engineering'
+  'Engineering Plate': 'Engineering Plate'
+  'Sliced for Another Plate': 'Sliced for Another Plate'
+  'Sliced for {0}. {1} is on the printer.': 'Sliced for {0}. {1} is on the printer.'
+  'As sliced, the bed is {0}.': 'As sliced, the bed is {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'As sliced, the bed is {0} for the first layer, then {1}.'
+  'For {0}, it is {1}.': 'For {0}, it is {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': 'For {0}, it is {1} for the first layer, then {2}.'
+  'Use {0}': 'Use {0}'
+  'Use {0} / {1}': 'Use {0} / {1}'
+  '{0} Is On': '{0} Is On'
+  'The bed temperature could not be changed, so nothing was started.': 'The bed temperature could not be changed, so nothing was started.'
+  'Smooth PEI Plate (High Temp)': 'Smooth PEI Plate (High Temp)'
+  'Smooth PEI Plate': 'Smooth PEI Plate'
+  'Textured PEI Plate': 'Textured PEI Plate'
+  'SuperTack Plate': 'SuperTack Plate'
+  '{0} needs {1}.': '{0} needs {1}.'
+  '{0} needs {1} for the first layer, then {2}.': '{0} needs {1} for the first layer, then {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen can''t change this file.'
+  'Install the HelixPrint plugin to change it here.': 'Install the HelixPrint plugin to change it here.'
+  'Still reading this file. Try again in a moment.': 'Still reading this file. Try again in a moment.'
+  'Can''t tell which tool {} is for, so it was not run': 'Can''t tell which tool {} is for, so it was not run'

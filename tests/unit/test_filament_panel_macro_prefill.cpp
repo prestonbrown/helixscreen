@@ -15,6 +15,7 @@
 #include "../test_helpers/filament_panel_test_access.h"
 #include "../test_helpers/lane_material_backend.h"
 #include "../test_helpers/load_filament_expression_default.h"
+#include "../test_helpers/zmod_c5_wiring.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -25,6 +26,7 @@
 #include "filament_op_slot_resolver.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "macro_executor.h"
 #include "macro_param_cache.h"
 #include "macro_param_modal.h"
 #include "moonraker_api.h"
@@ -78,6 +80,13 @@ constexpr const char* kTempBetweenTwo = "{% set l = params.LENGTH|default(100)|f
                                         "{% set s = params.SPEED|default(5)|float %}\n"
                                         "M109 S{t}\nG1 E{l} F{s * 60}";
 
+/// A purge that changes to tool T first, the first tool unless told.
+constexpr const char* kPurgeOnTool = "{% set t = params.T|default(0)|int %}\n"
+                                     "T{t}\nG1 E25 F450";
+
+/// T is a temperature.
+constexpr const char* kPurgeTIsTemp = "{% set c = params.T|default(45)|int %}\nM109 S{c}\nG1 E25";
+
 constexpr const char* kPurgeTempOnly =
     "{% set t = params.PURGE_TEMP|default(240)|int %}\nM109 S{t}\nG1 E30 F300";
 
@@ -115,8 +124,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
         int spool_c; ///< external spool temperature, 0 for none
         int lane_c;  ///< an AMS lane's material temperature, 0 for no backend
         int lane, selected_slot;
-        ParamValues prefill; ///< what the dialog opens with
-        std::string sent;    ///< empty: the dialog opens instead
+        ParamValues prefill;  ///< what the dialog opens with
+        std::string sent;     ///< empty: the dialog opens instead
+        bool zmod_t3 = false; ///< a Creator 5 Pro on Z-Mod holding T3
     };
     const std::string load = "LOAD_FILAMENT EXTRUDER_TEMP=";
     const Row row = GENERATE_COPY(values<Row>({
@@ -296,6 +306,34 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
          3,
          {},
          "PURGE PURGE_TEMP=235"},
+        {"purge names the active tool",
+         Op::Purge,
+         kPurgeOnTool,
+         255,
+         0,
+         0,
+         kNotChosen,
+         0,
+         0,
+         0,
+         -1,
+         {},
+         "PURGE T=3",
+         true},
+        {"T that is a temperature",
+         Op::Purge,
+         kPurgeTIsTemp,
+         255,
+         0,
+         0,
+         kNotChosen,
+         0,
+         0,
+         0,
+         -1,
+         {},
+         "",
+         true},
     }));
     CAPTURE(row.name);
     const char* macro_name = row.op == Op::Load     ? "LOAD_FILAMENT"
@@ -307,6 +345,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
                                                                      row.selected_slot);
     PrefillPanelHarness h(std::move(backend));
     h.cache_macros({{macro_name, row.macro}});
+    if (row.zmod_t3) {
+        // The tool changer as Z-Mod publishes it: no tool carries a number of its own.
+        auto zmod = std::make_unique<helix::test::ToolChangerHelper>(4);
+        helix::test::wire_zmod(*zmod);
+        zmod->feed({{"zmod_color", {{"active_tool_id", 3}}}});
+        ToolState::instance().init_tools(helix::test::zmod_c5_discovery());
+        AmsState::instance().set_backend(std::move(zmod));
+        AmsState::instance().sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(ToolState::instance().active_tool_index() == 3);
+    }
     if (row.max_c > 0)
         h.set_safety_limits(row.min_c, row.max_c);
     else if (row.min_c > 0)
@@ -423,6 +472,20 @@ TEST_CASE_METHOD(ParamModalFixture, "A prefill is typed into its parameter's fie
 
     CHECK(runs == 1);
     CHECK(sent.params == (row.cleared ? ParamValues{} : ParamValues{{"EXTRUDER_TEMP", "260"}}));
+
+    // A tool nobody knows has to be typed: empty or not a number does not run.
+    auto tool = helix::parse_macro_params("T{params.T|default(0)|int}");
+    helix::require_tool_number(tool);
+    show(tool, {});
+    lv_obj_t* tool_field = lv_obj_find_by_name(modal.dialog(), "field_input");
+    REQUIRE(tool_field != nullptr);
+    for (const char* text : {"", "x", "1"}) {
+        lv_textarea_set_text(tool_field, text);
+        press_primary("run_button_row");
+        CHECK(runs == (std::string(text) == "1" ? 2 : 1));
+    }
+    process_lvgl(20);
+    CHECK(sent.params == ParamValues{{"T", "1"}});
 }
 
 // A purge preamble (home, then travel to the purge bin) runs under the homing budget, which is

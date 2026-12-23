@@ -6,6 +6,7 @@
 // documented in moonraker-plugin/helix_analysis.py and the plugin README; this
 // reads the parts the screen uses, and decides whether a caller asks for it.
 
+#include "build_plate.h"
 #include "fit_check.h"
 #include "helix_plugin_features.h"
 #include "json_fwd.h"
@@ -68,6 +69,10 @@ struct FileAnalysisRecord {
     /// The file sets pressure advance itself (a SET_PRESSURE_ADVANCE with ADVANCE=); unset when
     /// the record does not say.
     std::optional<bool> sets_pressure_advance;
+    /// The file's plate settings, and every line of it that names the bed. An
+    /// older plugin's record has neither.
+    build_plate::FilePlate plate;
+    std::optional<build_plate::BedScan> bed_scan;
     /// The record's `bounds`, `header` and tool numbers, as the fit check reads them.
     FitFile fit;
 };
@@ -90,8 +95,8 @@ struct FileAnalysisReply {
 /// Take what @p record answers into @p facts, field by field: the tools it
 /// prints with, each tool's color and material (a slot the record leaves empty
 /// keeps the metadata's), per-tool grams when the record has grams for
-/// every tool it prints with, and the fit check's file facts. A field the record does not answer is
-/// left as it was, for the screen's own reads to fill.
+/// every tool it prints with, the plate it was sliced for, and the fit check's file facts. A field
+/// the record does not answer is left as it was, for the screen's own reads to fill.
 void apply_file_analysis(FileStartFacts& facts, const FileAnalysisRecord& record);
 
 /// Ask the plugin for @p filename's analysis. @p on_reply runs on a

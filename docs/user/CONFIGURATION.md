@@ -51,7 +51,7 @@ The file holds two kinds of setting. **Per screen** settings describe the touchs
 | `language`, `display.time_format`, `display.timezone` | Per screen | [display](configuration/display.md#language-clock-and-time-zone) |
 | `input.*`, touch calibration, `device_blacklist`, `scanner.*`, `display.page_scroll_buttons` | Per screen | [input](configuration/input.md) |
 | `sounds_enabled`, `ui_sounds_enabled`, `sounds.volume`, `sound_theme`, `disable_sound`, `sound.output_device`, `sound.pwm_channel` | Per screen | [sound](configuration/sound.md) |
-| `heaters.*`, `temp_sensors.*`, `fans.*`, `enclosure_style`, `motion.*`, `z_offset.*` | Per printer | [printer](configuration/printer.md) |
+| `heaters.*`, `temp_sensors.*`, `fans.*`, `enclosure_style`, `build_plate`, `motion.*`, `z_offset.*` | Per printer | [printer](configuration/printer.md) |
 | `capability_overrides.*`, `standard_macros.*`, `extra_sensors`, `hardware` | Per printer (`standard_macros` per screen) | [printer](configuration/printer.md) |
 | `leds.*` (startup, colours, auto state, macro devices) | Per printer | [leds](configuration/leds.md) |
 | `filament.*`, `ams.*`, `filament_sensors`, `preset_materials` | Per printer (spool style and favourites per screen) | [filament](configuration/filament.md) |

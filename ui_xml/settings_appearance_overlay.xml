@@ -73,7 +73,7 @@
         </setting_dropdown_row>
         <setting_dropdown_row name="row_gcode_mode"
                               label="G-code Preview" icon="printer_3d"
-                              description="Choose rendering mode for G-code visualization"
+                              description="How the G-code preview is drawn. K1 printers show the thumbnail during a print."
                               bind_options="settings_gcode_mode_options" bind_selected="settings_gcode_mode_index"
                               callback="on_gcode_mode_changed"/>
         <setting_dropdown_row name="row_bed_mesh_mode"

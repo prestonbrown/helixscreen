@@ -150,6 +150,9 @@ void MacroParamModal::on_ok() {
     if (refuse_unparsed_raw_text()) {
         return;
     }
+    if (refuse_missing_number()) {
+        return;
+    }
     if (on_execute_) {
         on_execute_(collect_values());
     }
@@ -250,6 +253,22 @@ void MacroParamModal::populate_param_fields() {
     }
 
     spdlog::debug("[MacroParamModal] Created {} param fields for {}", params_.size(), macro_name_);
+}
+
+bool MacroParamModal::refuse_missing_number() const {
+    for (size_t i = 0; i < params_.size(); ++i) {
+        if (!params_[i].number_required) {
+            continue;
+        }
+        const char* text =
+            i < textareas_.size() && textareas_[i] ? lv_textarea_get_text(textareas_[i]) : "";
+        const std::string value = text ? text : "";
+        if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) {
+            NOTIFY_WARNING("{}: {}", lv_tr("Invalid parameter"), params_[i].name);
+            return true;
+        }
+    }
+    return false;
 }
 
 MacroParamResult MacroParamModal::collect_values() const {
