@@ -91,11 +91,12 @@ static const HelpEntry HELP[] = {
     {nullptr, "status", "Show panel, connection state, printer status", nullptr},
     {nullptr, "perf", "UI cost since start: frames, render time, peak RSS, overlay open times",
      nullptr},
-    {nullptr, "motion start|stop|flick <x> <y> <dx> <dy> [ms] [hz] [hold_ms]",
+    {nullptr, "motion start|stop|flick <x> <y> <dx> <dy> [ms] [hz] [hold_ms] [press_ms]",
      "Measure frame pacing, touch delay and CPU while things move",
      "start records until stop, which prints the report. flick plays a\n"
      "scripted finger: a drag of dx,dy over ms (200) at hz reports a\n"
-     "second (100), resting hold_ms (0) before it lifts"},
+     "second (100), resting hold_ms (0) before it lifts and press_ms\n"
+     "(0) before it moves"},
     {nullptr, "wake", "Reset idle timer / dismiss the screensaver", nullptr},
     {nullptr, "screensaver <name|off>", "Preview a screensaver by name, as Test Screensaver does",
      "toasters, starfield, pipes, bounce, fireworks, logo, maze,\n"
@@ -566,7 +567,8 @@ static nlohmann::json build_request_from_tokens(const std::vector<std::string>& 
     } else if (cmd == "motion") {
         nlohmann::json params;
         params["action"] = tokens.size() > 1 ? tokens[1] : "";
-        static const char* const kFields[] = {"x", "y", "dx", "dy", "ms", "hz", "hold_ms"};
+        static const char* const kFields[] = {"x",  "y",  "dx",      "dy",
+                                              "ms", "hz", "hold_ms", "press_ms"};
         for (size_t i = 2; i < tokens.size() && i - 2 < std::size(kFields); ++i) {
             params[kFields[i - 2]] = std::atoi(tokens[i].c_str());
         }

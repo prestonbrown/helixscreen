@@ -9,6 +9,7 @@
 #include "core/timer_guard.h"
 #include "display_backend.h"
 #include "display_sleep_controller.h"
+#include "frame_pacing.h"
 #include "indev_delete_watch.h"
 #include "refresh_timing.h"
 #include "remote_screen_manager.h"
@@ -345,6 +346,11 @@ class DisplayManager : public helix::ICalibrationSink {
      */
     void register_sleep_callback(std::function<void(bool sleeping)> cb) {
         m_sleep.register_callback(std::move(cb));
+    }
+
+    /// The redraw rate while someone touches the screen.
+    const helix::TouchPacer& touch_pacer() const {
+        return m_touch_pacer;
     }
 
     /// What runs before the first frame after a sleep (DisplaySleepHost::settle_for_wake_frame).
@@ -704,6 +710,7 @@ class DisplayManager : public helix::ICalibrationSink {
     // Refresh pacing from the environment, parsed once by init() and applied after its
     // input devices exist, since new devices start at LVGL's default read period.
     helix::RefreshTiming m_refresh_timing;
+    helix::TouchPacer m_touch_pacer;
 
     std::function<void()> m_settle_for_wake_frame;
 
@@ -811,6 +818,9 @@ class DisplayManager : public helix::ICalibrationSink {
     /// creates the keyboard, then applies m_refresh_timing to the timers both
     /// devices just created.
     void finish_input_setup(int scroll_throw, int scroll_limit);
+
+    /// Decides the redraw rate while touched and logs it. Needs m_backend and m_display.
+    void start_touch_pacing();
 
     /// Create the backend's keyboard indev, report whether it is a physical
     /// keyboard to DisplaySettingsManager, and watch and group it.

@@ -19,8 +19,9 @@ struct FlickScript {
     int32_t dx = 0;
     int32_t dy = 0;
     int32_t ms = 200;
-    int32_t hz = 100;    ///< touch reports a second
-    int32_t hold_ms = 0; ///< time the finger rests before it lifts
+    int32_t hz = 100;     ///< touch reports a second
+    int32_t hold_ms = 0;  ///< time the finger rests before it lifts
+    int32_t press_ms = 0; ///< time the finger rests before it moves
 };
 
 /**

@@ -623,6 +623,17 @@ When the period is longer than 33 ms, the main loop's awake sleep cap follows it
 HELIX_REFR_PERIOD_MS=16 ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_TOUCH_REFR_PERIOD_MS`
+
+Refresh and animation period while someone touches the screen and until what they moved settles, in milliseconds. Boards with room for it pick their panel's rate themselves (`src/application/frame_pacing.cpp#decide_frame_pacing`); this overrides the choice on any board. `0` turns it off, which also puts touch reads back on LVGL's 33 ms timer. The startup log says what was decided: `[FramePacing] While touched: 16 ms (panel rate; ...)`. A board where drawing a scrolled frame takes more than half the period (median CPU time) stops until restart, whatever set the period.
+
+| Property | Value |
+|----------|-------|
+| **Values** | Whole milliseconds, `8` to `100`, or `0` for off |
+| **Default** | Unset: the panel's rate on DRM boards with 4 or more cores, off elsewhere and while `HELIX_REFR_PERIOD_MS` is set |
+| **Invalid** | Ignored with a warning |
+| **File** | `include/refresh_timing_env.h`, `src/application/frame_pacing.cpp` |
+
 ### `HELIX_REFR_PERIOD_SCOPE`
 
 Which timers `HELIX_REFR_PERIOD_MS` sets. `display` sets the display refresh and animation timers. `all` also sets every input device's read timer and the UpdateQueue drain timer, and applies them again when the input devices are rebuilt after a backend swap. Has no effect without `HELIX_REFR_PERIOD_MS`. The synthetic pointer `helix-screen ctl` creates on its first pointer command appears after startup, so it keeps LVGL's default read period.

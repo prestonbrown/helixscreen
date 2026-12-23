@@ -491,6 +491,15 @@ class DisplayBackend {
         (void)fd;
     }
 
+    /// The panel's refresh rate in millihertz, or 0 when the backend cannot tell.
+    virtual uint32_t panel_refresh_mhz() const {
+        return 0;
+    }
+
+    /// Sleeps until the last frame handed over is on the panel. A backend that does not
+    /// wait for the panel returns at once.
+    virtual void wait_frame_shown() {}
+
     /// Whether reopen_input_pointer() can ever bring a pointer back. DisplayManager
     /// arms its retry only on a backend that says yes.
     virtual bool can_reopen_input_pointer() const {

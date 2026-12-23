@@ -214,6 +214,12 @@ nlohmann::json MotionProbe::stop() {
         }
         if (last_step_ns != 0) {
             const double step = ms(f.start_ns - last_step_ns);
+            // Under a pixel a frame, content cannot move on every one.
+            const bool crawling = !f.pressed && std::abs(f.offset - p.offset) <= 1;
+            if (crawling) {
+                last_step_ns = f.start_ns;
+                continue;
+            }
             step_gap_ms.push_back(step);
             (f.pressed ? drag_gap_ms : glide_gap_ms).push_back(step);
             stalls += step > kStallMs ? 1 : 0;
@@ -236,7 +242,16 @@ nlohmann::json MotionProbe::stop() {
                           {"ms", round2(ms(s.frames[end_i].start_ns - lift.lift_ns))}});
     }
 
+    nlohmann::json pacing = nullptr;
+    if (const auto* dm = DisplayManager::instance()) {
+        const helix::TouchPacer& p = dm->touch_pacer();
+        pacing = {{"period_ms", p.period_ms()},
+                  {"tripped", p.tripped()},
+                  {"scroll_frame_cpu_ms", round2(p.scroll_frame_cpu_us() / 1000.0)}};
+    }
+
     return {
+        {"touch_pacing", pacing},
         {"seconds", round2(wall_ns / 1e9)},
         {"cpu_pct", pct(s.begin.process_cpu_ns, end.process_cpu_ns)},
         {"main_cpu_pct", pct(s.begin.main_thread_cpu_ns, end.main_thread_cpu_ns)},
@@ -304,8 +319,8 @@ void MotionProbe::flick(const FlickScript& f, const std::function<bool()>& keep_
         }
     };
     const int steps = std::max(1, f.ms * f.hz / 1000);
-    const auto t0 = steady_clock::now();
     emit(f.x, f.y, true);
+    const auto t0 = steady_clock::now() + milliseconds(f.press_ms);
     int i = 1;
     for (; i <= steps && keep_going(); ++i) {
         std::this_thread::sleep_until(t0 + microseconds(int64_t{1000000} * i / f.hz));

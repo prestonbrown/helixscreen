@@ -715,6 +715,7 @@ nlohmann::json RemoteControlServer::handle_motion(const nlohmann::json& params) 
     script.ms = std::clamp(params.value("ms", script.ms), 10, 5000);
     script.hz = std::clamp(params.value("hz", script.hz), 10, 1000);
     script.hold_ms = std::clamp(params.value("hold_ms", script.hold_ms), 0, 5000);
+    script.press_ms = std::clamp(params.value("press_ms", script.press_ms), 0, 5000);
     execute_on_ui_thread([&probe]() -> nlohmann::json {
         wake_display();
         if (!probe.ensure_pointer()) {
