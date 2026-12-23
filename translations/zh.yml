@@ -288,7 +288,7 @@ translations:
   A print holds the printer. Continue once it ends.: "打印机正在打印。打印结束后再继续。"
   A print is already running: '已有打印正在进行'
   A print is already running.: 已有打印正在进行。
-  A print is in progress - remove the macros after it ends: ''
+  "A print is in progress - remove the macros after it ends": "正在打印 - 请在打印结束后移除宏"
   A print is in progress - restart still pending: '打印进行中 - 重启待执行'
   A print is on the bed. {} may move the toolhead into it. Run it?: '热床上有打印件。{} 可能会将工具头移入打印件。要运行吗？'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: 此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。
@@ -1462,7 +1462,7 @@ translations:
   : "打印时，您可以看到每个加热器、风扇和灯的状态标签、启动流程清单，以及集中在一条栏中的进度和控制按钮。"
   "Every screen and setting explained": "每个界面和设置的说明"
   "Getting Started": "入门"
-  Helper macros removed - Klipper restarting: ''
+  "Helper macros removed - Klipper restarting": "帮助宏已移除 - 正在重启 Klipper"
   "Here's a quick look at what changed since your last version.": "快速了解自您上个版本以来的变化。"
   'Klipper has not come up. It may not be running on the printer.': 'Klipper 尚未启动。它可能没有在打印机上运行。'
   'Klipper: {}': "Klipper: {}"
@@ -1673,7 +1673,7 @@ translations:
   Delete the history record for {}?: '删除 {} 的历史记录？'
   Delete the layer indexes? Previews read each file again until it is analyzed again.: '删除图层索引？在文件重新分析之前，预览会重新读取每个文件。'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '删除已轮转的旧日志？正在使用的日志会保留，调试捆绑包仍可使用。'
-  Delete them and restart Klipper: ''
+  "Delete them and restart Klipper": "删除并重启 Klipper"
   Delete {}?: 删除 {}?
   'Delta:': 差值：
   Density: 密度
@@ -2128,7 +2128,7 @@ translations:
   Failed to read moonraker.conf.: 读取 moonraker.conf 失败。
   Failed to read printer status: 读取打印机状态失败
   Failed to refresh file list: 刷新文件列表失败
-  Failed to remove helper macros: ''
+  "Failed to remove helper macros": "移除帮助宏失败"
   Failed to render label: 渲染标签失败
   'Failed to reprint: {}': '重新打印失败: {}'
   Failed to reset theme: 重置主题失败
@@ -2668,8 +2668,9 @@ translations:
   Help Improve HelixScreen: 帮助改进 HelixScreen
   Help improve HelixScreen?: 帮助改进 HelixScreen？
   Helper Macros: '帮助宏'
+  "Helper Macros Not Removed": "帮助宏未移除"
   Helper macros already installed: '帮助宏已安装'
-  Helper macros are not installed: ''
+  "Helper macros are not installed": "帮助宏未安装"
   Helper macros are up to date: '帮助宏已是最新版本'
   Hex: 十六进制
   Hide Firmware Noise: 隐藏固件噪声
@@ -3379,6 +3380,8 @@ translations:
   Macros: 宏
   Macros installed - restart pending: '宏已安装 - 重启待执行'
   Macros installed. Restart Klipper after the print to activate them.: '宏已安装。打印结束后重启 Klipper 即可启用。'
+  "Macros removed, but Klipper did not restart. Restart it to finish.": "宏已移除，但 Klipper 未重启。请重启以完成。"
+  "Macros removed. Restart Klipper after the print to finish.": "宏已移除。打印结束后请重启 Klipper 以完成。"
   Macros updated. Restart Klipper after the print to activate them.: '宏已更新。打印结束后重启 Klipper 即可启用。'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 宏、G-code 控制台、校准工具（PID、输入整形、Z 偏移）、固件更新以及开发者实用工具。
   Main LED Strip: 主 LED 灯带
@@ -4692,8 +4695,8 @@ translations:
   Remove: 移除
   Remove Filament: '取出耗材'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: 从 printer.cfg 中移除 HelixScreen 的 include 行；恢复时将使用打印机的默认网格配置
-  Remove Helper Macros: ''
-  Remove Helper Macros?: ''
+  "Remove Helper Macros": "移除帮助宏"
+  "Remove Helper Macros?": "移除帮助宏？"
   Remove PIN: 移除 PIN
   Remove Spoolman?: 移除 Spoolman？
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: 请移除松脱的部件并清理喷嘴，然后恢复。如果是误报，请用 NOZZLE_CONTROL WEIGHT= 调高上限。
@@ -6366,8 +6369,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: 这会清除所有无限料盘备用设置。在重新设置无限料盘之前，耗材用尽时打印将停止。
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "本次冷拉清理使用此工具头中已装载的耗材。挤出机及耗材路径顶部必须能用手够到。"
-  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
-  : ''
+  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
+  : "这会删除帮助宏文件及 printer.cfg 中对应的 include 行，然后重启 Klipper。打印辅助功能、按层模式延时摄影，以及 HelixScreen 添加的 [save_variables] 将停止工作，调用 HELIX_ 命令的自定义宏也一样。"
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: 此设备没有有线网络连接。关闭 WiFi 后，只能在此界面重新开启。
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : 此设备仅有 {} MB 内存。共振校准会占用大量内存，可能导致打印机固件报告 "Timer Too Close" 错误或在测试中途重启。仍要继续吗？

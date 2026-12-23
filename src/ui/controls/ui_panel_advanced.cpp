@@ -432,8 +432,9 @@ void AdvancedPanel::handle_helix_macros_uninstall_clicked() {
     helix::ui::modal_confirm(
         lv_tr("Remove Helper Macros?"),
         lv_tr("This deletes the helper macro files and their include lines from printer.cfg, "
-              "then restarts Klipper. Features that rely on them stop working, and so does any "
-              "macro of yours that calls a HELIX_ command."),
+              "then restarts Klipper. Print helpers, Layer-mode timelapse and any "
+              "[save_variables] HelixScreen added stop working, as do your macros that call "
+              "HELIX_ commands."),
         ModalSeverity::Warning, lv_tr("Remove"), [this]() { run_helix_macros_uninstall(); }, opts);
 }
 
@@ -454,12 +455,40 @@ void AdvancedPanel::run_helix_macros_uninstall() {
     macro_manager_ = std::make_unique<helix::MacroManager>(*api_, printer_state_.get_discovery());
     macro_manager_->uninstall(
         [this]() {
-            spdlog::info("[{}] Helper macros removed; Klipper restarting", get_name());
-            ToastManager::instance().show(
-                ToastSeverity::SUCCESS, lv_tr("Helper macros removed - Klipper restarting"), 3000);
+            spdlog::info("[{}] Helper macros removed", get_name());
+            // The same idle re-check install uses: removing takes seconds of HTTP and a
+            // print may have started. The files are gone either way; Klipper keeps the
+            // macros it loaded until its next restart.
+            if (job_holds_machine_now() || !macro_manager_) {
+                ToastManager::instance().show(
+                    ToastSeverity::SUCCESS,
+                    lv_tr("Macros removed. Restart Klipper after the print to finish."), 5000);
+                return;
+            }
+            macro_manager_->request_restart(
+                [this]() {
+                    ToastManager::instance().show(
+                        ToastSeverity::SUCCESS, lv_tr("Helper macros removed - Klipper restarting"),
+                        3000);
+                },
+                [this](const MoonrakerError& err) {
+                    spdlog::error("[{}] Klipper restart request failed: {}", get_name(),
+                                  err.message);
+                    ToastManager::instance().show(
+                        ToastSeverity::ERROR,
+                        lv_tr("Macros removed, but Klipper did not restart. Restart it to "
+                              "finish."),
+                        5000);
+                });
         },
         [this](const MoonrakerError& err) {
             spdlog::error("[{}] Helper macro removal failed: {}", get_name(), err.message);
+            if (err.method == helix::kUninstallBlockedMethod) {
+                // Names a line the user has to remove: a toast is too short to read it.
+                helix::ui::modal_alert(lv_tr("Helper Macros Not Removed"), err.message.c_str(),
+                                       ModalSeverity::Warning);
+                return;
+            }
             ToastManager::instance().show(ToastSeverity::ERROR,
                                           lv_tr("Failed to remove helper macros"), 4000);
         });

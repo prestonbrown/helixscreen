@@ -2658,6 +2658,7 @@ translations:
   Help Improve HelixScreen: Help Improve HelixScreen
   Help improve HelixScreen?: Help improve HelixScreen?
   Helper Macros: Helper Macros
+  Helper Macros Not Removed: Helper Macros Not Removed
   Helper macros already installed: Helper macros already installed
   Helper macros are not installed: Helper macros are not installed
   Helper macros are up to date: Helper macros are up to date
@@ -3356,6 +3357,8 @@ translations:
   Macros: Macros
   Macros installed - restart pending: Macros installed - restart pending
   Macros installed. Restart Klipper after the print to activate them.: Macros installed. Restart Klipper after the print to activate them.
+  Macros removed, but Klipper did not restart. Restart it to finish.: Macros removed, but Klipper did not restart. Restart it to finish.
+  Macros removed. Restart Klipper after the print to finish.: Macros removed. Restart Klipper after the print to finish.
   Macros updated. Restart Klipper after the print to activate them.: Macros updated. Restart Klipper after the print to activate them.
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.'
   Main LED Strip: Main LED Strip
@@ -6328,8 +6331,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
-  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
-  : This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
+  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
+  : This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?

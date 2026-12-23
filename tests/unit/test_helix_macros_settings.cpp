@@ -222,6 +222,45 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
     CHECK(restart_sent());
 }
 
+TEST_CASE_METHOD(MacrosSettingsFixture,
+                 "removing the macros restarts Klipper only when no job holds the machine",
+                 "[advanced][macros]") {
+    api_.set_config_files(
+        {{"printer.cfg", std::string("[include helix_macros.cfg]\n") + kPrinterCfg},
+         {"helix_macros.cfg", "m"}});
+    state().set_hardware(discovery_with(helix::MacroManager::pack_section_names()));
+    REQUIRE(macros_status() == 1);
+    const auto removed = [&] {
+        const auto& d = api_.files_mock().deleted_files();
+        return std::find(d.begin(), d.end(), "config/helix_macros.cfg") != d.end();
+    };
+
+    SECTION("idle: files go, then Klipper restarts") {
+        AdvancedPanelTestAccess::tap_macros_uninstall_row(panel);
+        process_lvgl(50);
+        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+        confirm_install();
+        CHECK(removed());
+        CHECK(restart_sent());
+    }
+    SECTION("a print: the row is refused before it asks") {
+        set_job_holds(1);
+        AdvancedPanelTestAccess::tap_macros_uninstall_row(panel);
+        process_lvgl(50);
+        CHECK(ModalStack::instance().top_dialog() == nullptr);
+        CHECK_FALSE(removed());
+        CHECK_FALSE(restart_sent());
+    }
+    SECTION("a print starting while the dialog is open: nothing is removed") {
+        AdvancedPanelTestAccess::tap_macros_uninstall_row(panel);
+        process_lvgl(50);
+        set_job_holds(1);
+        confirm_install();
+        CHECK_FALSE(removed());
+        CHECK_FALSE(restart_sent());
+    }
+}
+
 TEST_CASE_METHOD(MacrosSettingsFixture, "update row offers only when outdated",
                  "[advanced][macros][1271]") {
     state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));

@@ -286,7 +286,7 @@ translations:
   "A print holds the printer. Continue once it ends.": "Yazıcı baskı için kullanılıyor. Baskı bitince devam edin."
   "A print is already running": "Zaten bir baskı devam ediyor"
   "A print is already running.": "Zaten bir baskı devam ediyor."
-  A print is in progress - remove the macros after it ends: ''
+  "A print is in progress - remove the macros after it ends": "Baskı sürüyor - makroları baskıdan sonra kaldırın"
   "A print is in progress - restart still pending": "Baskı sürüyor; yeniden başlatma beklemede"
   A print is on the bed. {} may move the toolhead into it. Run it?: 'Tablada bir baskı var. {} baskı kafasını ona çarptırabilir. Çalıştırılsın mı?'
   "A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.": "Bu geçitte baskı devam ediyor. HelixScreen kendi kaydını temizledi; baskı bitince yeniden temizleyin."
@@ -1453,7 +1453,7 @@ translations:
   : "Baskı sırasında ısıtıcı, fan ve ışık göstergelerini; başlangıç adımları listesini ve ilerleme kontrollerini tek şeritte görüntüleyin."
   "Every screen and setting explained": "Tüm ekranlar ve ayarların açıklamaları"
   "Getting Started": "Başlarken"
-  Helper macros removed - Klipper restarting: ''
+  "Helper macros removed - Klipper restarting": "Yardımcı makrolar kaldırıldı - Klipper yeniden başlatılıyor"
   "Here's a quick look at what changed since your last version.": "Son sürümünüzden bu yana değişenlerin kısa özeti."
   "Klipper has not come up. It may not be running on the printer.": "Klipper başlatılamadı. Yazıcıda çalışmıyor olabilir."
   "Klipper: {}": "Klipper: {}"
@@ -1661,7 +1661,7 @@ translations:
   "Delete the history record for {}?": "{} geçmiş kaydı silinsin mi?"
   "Delete the layer indexes? Previews read each file again until it is analyzed again.": "Katman dizinleri silinsin mi? Dosyalar yeniden analiz edilene kadar önizlemeler bunları tekrar okur."
   "Delete the rotated logs? The logs in use are kept, and debug bundles still work.": "Döndürülmüş eski günlükler silinsin mi? Kullanılan günlükler korunur; hata ayıklama paketleri çalışmaya devam eder."
-  Delete them and restart Klipper: ''
+  "Delete them and restart Klipper": "Sil ve Klipper'ı yeniden başlat"
   "Delete {}?": "{} silinsin mi?"
   "Delta:": "Fark:"
   "Density": "Yoğunluk"
@@ -2106,7 +2106,7 @@ translations:
   "Failed to read moonraker.conf.": "moonraker.conf okunamadı."
   "Failed to read printer status": "Yazıcı durumu okunamadı"
   "Failed to refresh file list": "Dosya listesi yenilenemedi"
-  Failed to remove helper macros: ''
+  "Failed to remove helper macros": "Yardımcı makrolar kaldırılamadı"
   "Failed to render label": "Etiket oluşturulamadı"
   "Failed to reprint: {}": "Yeniden basılamadı: {}"
   "Failed to reset theme": "Tema sıfırlanamadı"
@@ -2634,8 +2634,9 @@ translations:
   "Help Improve HelixScreen": "HelixScreen’i Geliştirmeye Yardımcı Ol"
   "Help improve HelixScreen?": "HelixScreen’in geliştirilmesine yardımcı olmak ister misiniz?"
   "Helper Macros": "Yardımcı Makrolar"
+  "Helper Macros Not Removed": "Yardımcı makrolar kaldırılmadı"
   "Helper macros already installed": "Yardımcı makrolar zaten kurulu"
-  Helper macros are not installed: ''
+  "Helper macros are not installed": "Yardımcı makrolar kurulu değil"
   "Helper macros are up to date": "Yardımcı makrolar güncel"
   "Hex": "Onaltılık"
   "Hide Firmware Noise": "Firmware Günlük Gürültüsünü Gizle"
@@ -3325,6 +3326,8 @@ translations:
   "Macros": "Makrolar"
   "Macros installed - restart pending": "Makrolar kuruldu — yeniden başlatma bekleniyor"
   "Macros installed. Restart Klipper after the print to activate them.": "Makrolar kuruldu. Etkinleştirmek için baskıdan sonra Klipper'ı yeniden başlatın."
+  "Macros removed, but Klipper did not restart. Restart it to finish.": "Makrolar kaldırıldı ancak Klipper yeniden başlamadı. Tamamlamak için yeniden başlatın."
+  "Macros removed. Restart Klipper after the print to finish.": "Makrolar kaldırıldı. Tamamlamak için baskıdan sonra Klipper'ı yeniden başlatın."
   "Macros updated. Restart Klipper after the print to activate them.": "Makrolar güncellendi. Etkinleştirmek için baskıdan sonra Klipper'ı yeniden başlatın."
   "Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.": "Makrolar, G-code konsolu, kalibrasyon araçları (PID, Input Shaper, Z ofseti), firmware güncellemeleri ve geliştirici araçları."
   "Main LED Strip": "Ana LED Şeridi"
@@ -4630,8 +4633,8 @@ translations:
   "Remove": "Kaldır"
   "Remove Filament": "Filamenti Çıkar"
   "Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile": "printer.cfg dosyasından HelixScreen include satırlarını kaldırın; böylece devam işleminde yazıcının varsayılan tabla ağı profili kullanılır"
-  Remove Helper Macros: ''
-  Remove Helper Macros?: ''
+  "Remove Helper Macros": "Yardımcı Makroları Kaldır"
+  "Remove Helper Macros?": "Yardımcı makrolar kaldırılsın mı?"
   "Remove PIN": "PIN kaldır"
   "Remove Spoolman?": "Spoolman kaldırılsın mı?"
   "Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.": "Gevşek parçaları temizleyin ve nozulu açın, ardından devam edin. Yanlış alarmlarda sınırı NOZZLE_CONTROL WEIGHT= ile yükseltin."
@@ -6255,8 +6258,8 @@ translations:
   "This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.": "Bu işlem tüm Endless Spool yedeklerini temizler. Endless Spool yeniden ayarlanana kadar filament bittiğinde baskı durur."
   ? "This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand."
   : "Bu soğuk çekme işleminde bu baskı kafasına yüklü filament kullanılır. Ekstrüdere ve filament yolunun üst kısmına elle erişilebilmelidir."
-  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Features that rely on them stop working, and so does any macro of yours that calls a HELIX_ command.
-  : ''
+  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
+  : "Bu işlem yardımcı makro dosyalarını ve printer.cfg içindeki include satırlarını siler, ardından Klipper'ı yeniden başlatır. Baskı yardımcıları, katman modlu timelapse ve HelixScreen'in eklediği [save_variables] çalışmaz; HELIX_ komutlarını çağıran makrolarınız da çalışmaz."
   "This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.": "Bu cihazın kablolu ağ bağlantısı yok. Wi-Fi'yi kapatırsanız yalnızca bu ekrandan yeniden açabilirsiniz."
   ? "This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a \"Timer Too Close\" error or restart mid-test. Continue anyway?"
   : "Bu cihazda yalnızca {} MB RAM var. Rezonans kalibrasyonu yoğun bellek kullanır ve yazıcı ürün yazılımının \"Timer Too Close\" hatası vermesine veya test sırasında yeniden başlamasına neden olabilir. Yine de devam edilsin mi?"

@@ -307,7 +307,7 @@ Yes, if an accelerometer is configured in Klipper. **Advanced > Calibration > In
 
 ### Does it support pressure advance tuning?
 
-Yes. **Advanced > Calibration > Pressure advance tuning** prints a small test tower that raises pressure advance with height. You pick the height band that looked best, and HelixScreen applies the result. See [Calibration & Tuning](guide/calibration.md#pressure-advance-tuning-test-tower).
+Yes. **Advanced > Calibration > Pressure advance** prints a small test tower that raises pressure advance with height (on a printer that measures it, tap **Print a test tower instead** on that screen). You pick the height band that looked best, and HelixScreen applies the result. See [Calibration & Tuning](guide/calibration.md#pressure-advance-tuning-test-tower).
 
 ### Does it support exclude objects?
 

@@ -257,6 +257,7 @@
   <translation tag="A print holds the printer. Continue once it ends." ko="출력 작업이 프린터를 점유 중입니다. 출력이 끝난 후 계속하세요."/>
   <translation tag="A print is already running" ko="이미 출력이 진행 중입니다"/>
   <translation tag="A print is already running." ko="이미 출력이 진행 중입니다."/>
+  <translation tag="A print is in progress - remove the macros after it ends" ko="출력이 진행 중입니다 - 출력이 끝난 뒤 매크로를 제거하세요"/>
   <translation tag="A print is in progress - restart still pending" ko="출력이 진행 중입니다 - 재시작 대기 중"/>
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" ko="베드 위에 출력물이 있습니다. {} 실행 시 툴헤드가 출력물과 충돌할 수 있습니다. 실행할까요?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ko="이 게이트에서 출력이 진행 중입니다. HelixScreen 자체 사본은 비웠으며, 출력이 끝나면 다시 비우세요."/>
@@ -1568,6 +1569,7 @@
   <translation tag="Delete the history record for {}?" ko="{}의 기록을 삭제할까요?"/>
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." ko="레이어 인덱스를 삭제할까요? 다시 분석되기 전까지 미리보기 시 각 파일을 다시 읽습니다."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." ko="순환된 로그를 삭제할까요? 현재 사용 중인 로그는 유지되며 디버그 번들도 정상 작동합니다."/>
+  <translation tag="Delete them and restart Klipper" ko="삭제하고 Klipper 재시작"/>
   <translation tag="Delete {}?" ko="{}을(를) 삭제할까요?"/>
   <translation tag="Delta:" ko="편차:"/>
   <translation tag="Density" ko="밀도"/>
@@ -2015,6 +2017,7 @@
   <translation tag="Failed to read moonraker.conf." ko="moonraker.conf를 읽지 못했습니다."/>
   <translation tag="Failed to read printer status" ko="프린터 상태 읽기 실패"/>
   <translation tag="Failed to refresh file list" ko="파일 목록 새로고침 실패"/>
+  <translation tag="Failed to remove helper macros" ko="보조 매크로 제거 실패"/>
   <translation tag="Failed to render label" ko="라벨 렌더링 실패"/>
   <translation tag="Failed to reprint: {}" ko="재출력 실패: {}"/>
   <translation tag="Failed to reset theme" ko="테마 초기화 실패"/>
@@ -2547,8 +2550,11 @@
   <translation tag="Help Improve HelixScreen" ko="HelixScreen 개선 참여"/>
   <translation tag="Help improve HelixScreen?" ko="HelixScreen 개선에 참여할까요?"/>
   <translation tag="Helper Macros" ko="보조 매크로"/>
+  <translation tag="Helper Macros Not Removed" ko="보조 매크로가 제거되지 않았습니다"/>
   <translation tag="Helper macros already installed" ko="보조 매크로가 이미 설치되어 있습니다"/>
+  <translation tag="Helper macros are not installed" ko="보조 매크로가 설치되어 있지 않습니다"/>
   <translation tag="Helper macros are up to date" ko="보조 매크로가 최신 상태입니다"/>
+  <translation tag="Helper macros removed - Klipper restarting" ko="보조 매크로를 제거했습니다 - Klipper 재시작 중"/>
   <translation tag="Here&apos;s a quick look at what changed since your last version." ko="이전 버전 이후 변경된 내용을 빠르게 확인하세요."/>
   <translation tag="Hex" ko="16진수(Hex)"/>
   <translation tag="Hide Firmware Noise" ko="펌웨어 불필요 로그 숨기기"/>
@@ -3248,6 +3254,8 @@
   <translation tag="Macros" ko="매크로"/>
   <translation tag="Macros installed - restart pending" ko="매크로 설치됨 - 재시작 대기 중"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." ko="매크로가 설치되었습니다. 활성화하려면 출력 완료 후 Klipper를 재시작하세요."/>
+  <translation tag="Macros removed, but Klipper did not restart. Restart it to finish." ko="매크로를 제거했지만 Klipper가 재시작되지 않았습니다. 완료하려면 재시작하세요."/>
+  <translation tag="Macros removed. Restart Klipper after the print to finish." ko="매크로를 제거했습니다. 완료하려면 출력 후 Klipper를 재시작하세요."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." ko="매크로가 업데이트되었습니다. 활성화하려면 출력 완료 후 Klipper를 재시작하세요."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." ko="매크로, G-code 콘솔, 보정 도구(PID, 입력 셰이퍼, Z 오프셋), 펌웨어 업데이트 및 개발자 유틸리티입니다."/>
   <translation tag="Main LED Strip" ko="메인 LED 스트립"/>
@@ -4548,6 +4556,8 @@
   <translation tag="Remove" ko="제거"/>
   <translation tag="Remove Filament" ko="필라멘트 제거"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" ko="printer.cfg에서 HelixScreen의 include 줄을 제거합니다. 이후 재개 시 프린터의 기본 메시 프로필을 사용합니다"/>
+  <translation tag="Remove Helper Macros" ko="보조 매크로 제거"/>
+  <translation tag="Remove Helper Macros?" ko="보조 매크로를 제거할까요?"/>
   <translation tag="Remove PIN" ko="PIN 제거"/>
   <translation tag="Remove Spoolman?" ko="Spoolman을 제거할까요?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." ko="떨어진 출력물을 치우고 노즐을 청소한 후 재개하세요. 오탐지가 잦으면 NOZZLE_CONTROL WEIGHT= 명령으로 한계치를 높이세요."/>
@@ -6146,6 +6156,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." ko="이 점검은 각 벨트 경로를 따라 Klipper 공진 테스트를 실행하고 두 응답을 비교합니다. 장력이 균일한 벨트는 동일한 형태의 곡선과 같은 주파수대의 피크를 나타냅니다.&#10;&#10;각 스윕은 몇 분 정도 소요되며 툴헤드가 움직이므로 실행 중에는 프린터에서 떨어져 있으세요."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." ko="모든 무한 스풀 백업 설정이 초기화됩니다. 무한 스풀을 다시 설정하기 전까지는 필라멘트 소진 시 출력이 정지됩니다."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." ko="이 콜드 풀은 현재 툴헤드에 로드된 필라멘트를 사용합니다. 익스트루더와 필라멘트 경로 상단에 손이 닿을 수 있어야 합니다."/>
+  <translation tag="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." ko="보조 매크로 파일과 printer.cfg의 include 줄을 삭제한 뒤 Klipper를 재시작합니다. 출력 도우미, 레이어 방식 타임랩스, HelixScreen이 추가한 [save_variables]는 동작하지 않게 되며, HELIX_ 명령을 쓰는 매크로도 동작하지 않습니다."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." ko="이 기기에는 유선 네트워크 연결이 없습니다. WiFi를 끄면 이 화면에서만 다시 켤 수 있습니다."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" ko="이 기기의 RAM 용량이 {} MB뿐입니다. 공진 보정은 메모리를 많이 사용하므로 테스트 도중 프린터 펌웨어에서 &quot;Timer Too Close&quot; 오류가 발생하거나 재시작될 수 있습니다. 그래도 계속할까요?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" ko="이 기기의 RAM 용량이 매우 적습니다. 공진 보정은 메모리를 많이 사용하므로 &quot;Timer Too Close&quot; 오류가 발생할 수 있습니다. 그래도 계속할까요?"/>

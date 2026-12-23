@@ -449,8 +449,22 @@ void MoonrakerFileAPIMock::get_directory(const std::string& root, const std::str
 
 void MoonrakerFileAPIMock::delete_file(const std::string& filename, SuccessCallback on_success,
                                        ErrorCallback on_error) {
-    (void)on_error; // Unused - the mock always accepts a delete
+    // Once a config root is injected it behaves like Moonraker's: a file that is not
+    // there answers 400 "Invalid file path", and a delete removes the file.
     deleted_files_.push_back(filename);
+    constexpr std::string_view kConfigPrefix = "config/";
+    if (!config_files_.empty() && filename.rfind(kConfigPrefix, 0) == 0 &&
+        config_files_.erase(filename.substr(kConfigPrefix.size())) == 0) {
+        MoonrakerError err;
+        err.type = MoonrakerErrorType::UNKNOWN;
+        err.code = 400;
+        err.method = "server.files.delete_file";
+        err.message = "Invalid file path: " + filename;
+        if (on_error) {
+            on_error(err);
+        }
+        return;
+    }
     spdlog::debug("[MoonrakerAPIMock] Mock delete_file: {}", filename);
     if (on_success) {
         on_success();
@@ -1102,7 +1116,16 @@ void MoonrakerFileTransferAPIMock::upload_file_with_name(const std::string& root
                                                          const std::string& content,
                                                          SuccessCallback on_success,
                                                          ErrorCallback on_error, UploadLane lane) {
-    (void)on_error; // Unused - mock always succeeds
+    if (!failing_upload_prefix_.empty() && filename.rfind(failing_upload_prefix_, 0) == 0) {
+        MoonrakerError err;
+        err.type = MoonrakerErrorType::UNKNOWN;
+        err.method = "upload_file_with_name";
+        err.message = "Mock upload failure: " + filename;
+        if (on_error) {
+            on_error(err);
+        }
+        return;
+    }
     named_uploads_.push_back({root, path, filename, content, lane});
 
     spdlog::info(

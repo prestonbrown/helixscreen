@@ -326,7 +326,7 @@ images:
     steps:
       - navigate advanced
       - click row_calibration
-      - click cal_tile_pa_tuning
+      - click cal_tile_pressure_advance
   - path: docs/images/user/color-mismatch.png
     kind: app
     recipe: color-mismatch

@@ -257,6 +257,7 @@
   <translation tag="A print holds the printer. Continue once it ends." tr="Yazıcı baskı için kullanılıyor. Baskı bitince devam edin."/>
   <translation tag="A print is already running" tr="Zaten bir baskı devam ediyor"/>
   <translation tag="A print is already running." tr="Zaten bir baskı devam ediyor."/>
+  <translation tag="A print is in progress - remove the macros after it ends" tr="Baskı sürüyor - makroları baskıdan sonra kaldırın"/>
   <translation tag="A print is in progress - restart still pending" tr="Baskı sürüyor; yeniden başlatma beklemede"/>
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" tr="Tablada bir baskı var. {} baskı kafasını ona çarptırabilir. Çalıştırılsın mı?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." tr="Bu geçitte baskı devam ediyor. HelixScreen kendi kaydını temizledi; baskı bitince yeniden temizleyin."/>
@@ -1568,6 +1569,7 @@
   <translation tag="Delete the history record for {}?" tr="{} geçmiş kaydı silinsin mi?"/>
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." tr="Katman dizinleri silinsin mi? Dosyalar yeniden analiz edilene kadar önizlemeler bunları tekrar okur."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." tr="Döndürülmüş eski günlükler silinsin mi? Kullanılan günlükler korunur; hata ayıklama paketleri çalışmaya devam eder."/>
+  <translation tag="Delete them and restart Klipper" tr="Sil ve Klipper&apos;ı yeniden başlat"/>
   <translation tag="Delete {}?" tr="{} silinsin mi?"/>
   <translation tag="Delta:" tr="Fark:"/>
   <translation tag="Density" tr="Yoğunluk"/>
@@ -2015,6 +2017,7 @@
   <translation tag="Failed to read moonraker.conf." tr="moonraker.conf okunamadı."/>
   <translation tag="Failed to read printer status" tr="Yazıcı durumu okunamadı"/>
   <translation tag="Failed to refresh file list" tr="Dosya listesi yenilenemedi"/>
+  <translation tag="Failed to remove helper macros" tr="Yardımcı makrolar kaldırılamadı"/>
   <translation tag="Failed to render label" tr="Etiket oluşturulamadı"/>
   <translation tag="Failed to reprint: {}" tr="Yeniden basılamadı: {}"/>
   <translation tag="Failed to reset theme" tr="Tema sıfırlanamadı"/>
@@ -2547,8 +2550,11 @@
   <translation tag="Help Improve HelixScreen" tr="HelixScreen’i Geliştirmeye Yardımcı Ol"/>
   <translation tag="Help improve HelixScreen?" tr="HelixScreen’in geliştirilmesine yardımcı olmak ister misiniz?"/>
   <translation tag="Helper Macros" tr="Yardımcı Makrolar"/>
+  <translation tag="Helper Macros Not Removed" tr="Yardımcı makrolar kaldırılmadı"/>
   <translation tag="Helper macros already installed" tr="Yardımcı makrolar zaten kurulu"/>
+  <translation tag="Helper macros are not installed" tr="Yardımcı makrolar kurulu değil"/>
   <translation tag="Helper macros are up to date" tr="Yardımcı makrolar güncel"/>
+  <translation tag="Helper macros removed - Klipper restarting" tr="Yardımcı makrolar kaldırıldı - Klipper yeniden başlatılıyor"/>
   <translation tag="Here&apos;s a quick look at what changed since your last version." tr="Son sürümünüzden bu yana değişenlerin kısa özeti."/>
   <translation tag="Hex" tr="Onaltılık"/>
   <translation tag="Hide Firmware Noise" tr="Firmware Günlük Gürültüsünü Gizle"/>
@@ -3248,6 +3254,8 @@
   <translation tag="Macros" tr="Makrolar"/>
   <translation tag="Macros installed - restart pending" tr="Makrolar kuruldu — yeniden başlatma bekleniyor"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." tr="Makrolar kuruldu. Etkinleştirmek için baskıdan sonra Klipper&apos;ı yeniden başlatın."/>
+  <translation tag="Macros removed, but Klipper did not restart. Restart it to finish." tr="Makrolar kaldırıldı ancak Klipper yeniden başlamadı. Tamamlamak için yeniden başlatın."/>
+  <translation tag="Macros removed. Restart Klipper after the print to finish." tr="Makrolar kaldırıldı. Tamamlamak için baskıdan sonra Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." tr="Makrolar güncellendi. Etkinleştirmek için baskıdan sonra Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." tr="Makrolar, G-code konsolu, kalibrasyon araçları (PID, Input Shaper, Z ofseti), firmware güncellemeleri ve geliştirici araçları."/>
   <translation tag="Main LED Strip" tr="Ana LED Şeridi"/>
@@ -4548,6 +4556,8 @@
   <translation tag="Remove" tr="Kaldır"/>
   <translation tag="Remove Filament" tr="Filamenti Çıkar"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" tr="printer.cfg dosyasından HelixScreen include satırlarını kaldırın; böylece devam işleminde yazıcının varsayılan tabla ağı profili kullanılır"/>
+  <translation tag="Remove Helper Macros" tr="Yardımcı Makroları Kaldır"/>
+  <translation tag="Remove Helper Macros?" tr="Yardımcı makrolar kaldırılsın mı?"/>
   <translation tag="Remove PIN" tr="PIN kaldır"/>
   <translation tag="Remove Spoolman?" tr="Spoolman kaldırılsın mı?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." tr="Gevşek parçaları temizleyin ve nozulu açın, ardından devam edin. Yanlış alarmlarda sınırı NOZZLE_CONTROL WEIGHT= ile yükseltin."/>
@@ -6146,6 +6156,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." tr="Bu kontrol, Klipper&apos;ın rezonans testini her kayış boyunca çalıştırır ve iki yanıtı karşılaştırır. Dengeli kayışların eğrileri aynı şekildedir ve tepe noktaları aynı frekanslardadır.&#10;&#10;Her tarama birkaç dakika sürer ve baskı kafası hareket eder; işlem sırasında yazıcıdan uzak durun."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." tr="Bu işlem tüm Endless Spool yedeklerini temizler. Endless Spool yeniden ayarlanana kadar filament bittiğinde baskı durur."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." tr="Bu soğuk çekme işleminde bu baskı kafasına yüklü filament kullanılır. Ekstrüdere ve filament yolunun üst kısmına elle erişilebilmelidir."/>
+  <translation tag="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." tr="Bu işlem yardımcı makro dosyalarını ve printer.cfg içindeki include satırlarını siler, ardından Klipper&apos;ı yeniden başlatır. Baskı yardımcıları, katman modlu timelapse ve HelixScreen&apos;in eklediği [save_variables] çalışmaz; HELIX_ komutlarını çağıran makrolarınız da çalışmaz."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." tr="Bu cihazın kablolu ağ bağlantısı yok. Wi-Fi&apos;yi kapatırsanız yalnızca bu ekrandan yeniden açabilirsiniz."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" tr="Bu cihazda yalnızca {} MB RAM var. Rezonans kalibrasyonu yoğun bellek kullanır ve yazıcı ürün yazılımının &quot;Timer Too Close&quot; hatası vermesine veya test sırasında yeniden başlamasına neden olabilir. Yine de devam edilsin mi?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" tr="Bu cihazda çok az RAM var. Rezonans kalibrasyonu yoğun bellek kullanır ve &quot;Timer Too Close&quot; hatasına yol açabilir. Yine de devam edilsin mi?"/>

@@ -284,13 +284,17 @@ When no job is running, the device unlocks and toggles normally again — that i
 
 The **ADD-ONS** section offers HelixScreen's helper macros, a file called `helix_macros.cfg` that **Install Helper Macros** puts next to your `printer.cfg`. Once they are installed, the row reads **Update Helper Macros** when a newer version is waiting, and **Remove Helper Macros** appears below it.
 
-**Remove Helper Macros** deletes `helix_macros.cfg` (and `helix_skips.cfg`, if your printer has it) and takes only HelixScreen's own `[include ...]` lines out of `printer.cfg`. Every other line of `printer.cfg` stays as it was. HelixScreen asks you to confirm, then restarts Klipper. The row is refused while a print is running or paused.
+**Remove Helper Macros** saves a copy of your `printer.cfg` next to it as `printer.cfg.helixbak-<date>-<time>`, takes HelixScreen's own `[include ...]` lines out of it (a trailing `# comment` goes with the line), and then deletes `helix_macros.cfg` (and `helix_skips.cfg`, if your printer has it). Every other line of `printer.cfg` stays as it was, and nothing is changed if the copy cannot be saved. HelixScreen asks you to confirm and then restarts Klipper; if a print is running, the row is refused, and if a print starts while the files are being removed, you are told to restart Klipper after it.
+
+If the macros are loaded but `printer.cfg` has no include of them, another config file may include them. HelixScreen checks your other `.cfg` and `.conf` files, and if one still includes the macros, or one cannot be read, it removes nothing and tells you which line to take out. A glob include such as `[include *.cfg]` does not stop it.
 
 These stop working without the macros:
 
 - **Clean Nozzle** and **Bed Mesh** slots that fall back to the helper macros when your printer has none of its own.
 - **Z Offset by Material**, and **Pressure advance by material**, which use `HELIX_MATERIAL_OFFSET`. Removing the macros does not delete `helix_variables.cfg`, where the saved values live.
 - The **Auto Bed Mesh**, **Quad gantry level** and **Z tilt** skip tiles on the print setup screen, when they depended on the macros.
+- **Layer-mode timelapse**, when the timelapse setup added its include to `helix_macros.cfg`.
+- Any `[save_variables]` section HelixScreen added to `helix_macros.cfg` (only for a printer that had none), and so any macro of yours that uses `SAVE_VARIABLE` through it.
 - Anything of your own that calls a `HELIX_` or `_HELIX_` macro, such as `_HELIX_READY` or `_HELIX_PLAN` at the end of `PRINT_START`. Klipper reports an unknown command there, so take those lines out first.
 
 To remove them by hand, delete the `[include helix_macros.cfg]` line (and `[include helix_skips.cfg]`) from `printer.cfg`, delete the two files, and restart Klipper.

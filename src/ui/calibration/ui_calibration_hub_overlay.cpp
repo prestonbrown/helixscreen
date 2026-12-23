@@ -97,13 +97,17 @@ std::string guided_banner_text(int due, int minutes) {
     return fmt::format(lv_tr("Nothing due · about {} min"), minutes);
 }
 
-/// The pressure advance tile reports the more recent of its two methods;
-/// the measured run wins a tie.
+/// The pressure advance tile reports the more recent of its two methods. Dates
+/// have no time, so a same-day tie goes to the one recorded last this session,
+/// else the measured run.
 const calibration::HistoryEntry* latest_pa_history(const calibration::CalibrationHistory& history) {
     const auto* measured = history.entry("pressure_advance");
     const auto* printed = history.entry("pa_tuning");
     if (measured && printed) {
-        return printed->date > measured->date ? printed : measured;
+        if (printed->date != measured->date) {
+            return printed->date > measured->date ? printed : measured;
+        }
+        return history.last_recorded() == "pa_tuning" ? printed : measured;
     }
     return measured ? measured : printed;
 }

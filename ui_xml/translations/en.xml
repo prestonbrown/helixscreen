@@ -257,6 +257,7 @@
   <translation tag="A print holds the printer. Continue once it ends." en="A print holds the printer. Continue once it ends."/>
   <translation tag="A print is already running" en="A print is already running"/>
   <translation tag="A print is already running." en="A print is already running."/>
+  <translation tag="A print is in progress - remove the macros after it ends" en="A print is in progress - remove the macros after it ends"/>
   <translation tag="A print is in progress - restart still pending" en="A print is in progress - restart still pending"/>
   <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" en="A print is on the bed. {} may move the toolhead into it. Run it?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." en="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes."/>
@@ -1568,6 +1569,7 @@
   <translation tag="Delete the history record for {}?" en="Delete the history record for {}?"/>
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." en="Delete the layer indexes? Previews read each file again until it is analyzed again."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." en="Delete the rotated logs? The logs in use are kept, and debug bundles still work."/>
+  <translation tag="Delete them and restart Klipper" en="Delete them and restart Klipper"/>
   <translation tag="Delete {}?" en="Delete {}?"/>
   <translation tag="Delta:" en="Delta:"/>
   <translation tag="Density" en="Density"/>
@@ -2015,6 +2017,7 @@
   <translation tag="Failed to read moonraker.conf." en="Failed to read moonraker.conf."/>
   <translation tag="Failed to read printer status" en="Failed to read printer status"/>
   <translation tag="Failed to refresh file list" en="Failed to refresh file list"/>
+  <translation tag="Failed to remove helper macros" en="Failed to remove helper macros"/>
   <translation tag="Failed to render label" en="Failed to render label"/>
   <translation tag="Failed to reprint: {}" en="Failed to reprint: {}"/>
   <translation tag="Failed to reset theme" en="Failed to reset theme"/>
@@ -2547,8 +2550,11 @@
   <translation tag="Help Improve HelixScreen" en="Help Improve HelixScreen"/>
   <translation tag="Help improve HelixScreen?" en="Help improve HelixScreen?"/>
   <translation tag="Helper Macros" en="Helper Macros"/>
+  <translation tag="Helper Macros Not Removed" en="Helper Macros Not Removed"/>
   <translation tag="Helper macros already installed" en="Helper macros already installed"/>
+  <translation tag="Helper macros are not installed" en="Helper macros are not installed"/>
   <translation tag="Helper macros are up to date" en="Helper macros are up to date"/>
+  <translation tag="Helper macros removed - Klipper restarting" en="Helper macros removed - Klipper restarting"/>
   <translation tag="Here&apos;s a quick look at what changed since your last version." en="Here&apos;s a quick look at what changed since your last version."/>
   <translation tag="Hex" en="Hex"/>
   <translation tag="Hide Firmware Noise" en="Hide Firmware Noise"/>
@@ -3248,6 +3254,8 @@
   <translation tag="Macros" en="Macros"/>
   <translation tag="Macros installed - restart pending" en="Macros installed - restart pending"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." en="Macros installed. Restart Klipper after the print to activate them."/>
+  <translation tag="Macros removed, but Klipper did not restart. Restart it to finish." en="Macros removed, but Klipper did not restart. Restart it to finish."/>
+  <translation tag="Macros removed. Restart Klipper after the print to finish." en="Macros removed. Restart Klipper after the print to finish."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." en="Macros updated. Restart Klipper after the print to activate them."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." en="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities."/>
   <translation tag="Main LED Strip" en="Main LED Strip"/>
@@ -4548,6 +4556,8 @@
   <translation tag="Remove" en="Remove"/>
   <translation tag="Remove Filament" en="Remove Filament"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" en="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile"/>
+  <translation tag="Remove Helper Macros" en="Remove Helper Macros"/>
+  <translation tag="Remove Helper Macros?" en="Remove Helper Macros?"/>
   <translation tag="Remove PIN" en="Remove PIN"/>
   <translation tag="Remove Spoolman?" en="Remove Spoolman?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." en="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=."/>
@@ -6146,6 +6156,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." en="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." en="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." en="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand."/>
+  <translation tag="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." en="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." en="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" en="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" en="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?"/>

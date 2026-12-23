@@ -750,7 +750,7 @@ A picture of the tower stays on the left of every stage, so you always see where
 | Printing | The tower fills in from the bottom as layers print, with the value at the nozzle beside the layer line |
 | Picking | The finished tower, with the bands you can pick |
 
-1. Open **Advanced > Calibration > Pressure advance tuning**.
+1. Open **Advanced > Calibration > Pressure advance**. On a printer that measures pressure advance, tap **Print a test tower instead** on the screen that opens.
 
    ![Pressure Advance Tuning: material presets, Direct drive or Bowden, the Start K and End K range, and Print Tower](../../images/user/calibration-pa-tuning.png)
    <!-- TODO: new screenshot of the setup stage with the planned tower on the left -->
