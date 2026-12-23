@@ -3,6 +3,7 @@
 #pragma once
 #if HELIX_HAS_SNAPMAKER
 
+#include "ams_firmware_spool_link.h"
 #include "ams_insert_signals.h"
 #include "ams_print_routing.h"
 #include "ams_runout_other_head.h"
@@ -62,7 +63,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
                             public helix::IInsertSignals,
                             public helix::IPrintRouting,
                             public helix::IRunoutOtherHead,
-                            public helix::IToolPark {
+                            public helix::IToolPark,
+                            public helix::IFirmwareSpoolLink {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
@@ -79,6 +81,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IToolPark>()) {
             return static_cast<helix::IToolPark*>(this);
+        }
+        if (tag == helix::type_tag<helix::IFirmwareSpoolLink>()) {
+            return static_cast<helix::IFirmwareSpoolLink*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -526,11 +531,20 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// IMoonrakerAPI::is_safe_material_param() refuses; values with a space are
     /// quoted by IMoonrakerAPI::gcode_param_value(). A soft material adds
     /// SOFT=1 to the identity line. @p force appends FORCE=1 to every line,
-    /// which a head the firmware calls official requires.
+    /// which a head the firmware calls official requires. @p spool_id is the
+    /// Spoolman spool the head keeps through the write: with SpoolLink installed
+    /// a line that names none sets the head's id to 0.
     [[nodiscard]] static std::string
     build_filament_config_gcode(int head, const SlotInfo& slot, bool force = false,
                                 RecordLines lines = RecordLines::Both,
-                                const std::string& kept_subtype = {});
+                                const std::string& kept_subtype = {}, int spool_id = 0);
+
+    /// SpoolLink's command that links @p head to a Spoolman spool, 0 to unlink.
+    /// SpoolLink fetches the spool and writes the head's record itself; with a
+    /// card seated it also ties the card to the spool, or unties it.
+    [[nodiscard]] static std::string link_spool_gcode(int head, int spool_id);
+
+    [[nodiscard]] std::optional<int> firmware_spool_to_link(int slot_index) const override;
 
     /// One multi-line feed script covering @p slots, in the order given,
     /// newline-joined with no trailing newline. Empty @p slots yields the
@@ -799,6 +813,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         RecordLines lines = RecordLines::Both;
         /// The sub-type the head keeps when the edit names no product line.
         std::string kept_subtype;
+        /// The Spoolman spool the write leaves on the head, 0 for none.
+        int spool_id = 0;
     };
 
     /// A refeed whose AUTO_FEEDING answered OK before the feeder's frame
@@ -881,6 +897,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     void apply_task_routing_locked(const snapmaker::PrintTaskConfigDelta& ptc, FrameEffects& fx);
     void apply_task_slot_identity_locked(const snapmaker::PrintTaskConfigDelta& ptc,
                                          FrameEffects& fx);
+    void apply_task_spool_ids_locked(const snapmaker::PrintTaskConfigDelta& ptc, FrameEffects& fx);
     /// The per-tool runout sensors: enabled flag and filament present/runout.
     void apply_toolhead_sensors_locked(const snapmaker::StatusDelta& delta, FrameEffects& fx);
     /// The tail of every frame: derives what no single section owns from the
@@ -1345,10 +1362,40 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// CARD_UID with a nonzero byte. Unset until the first entry for it.
     std::array<std::optional<bool>, kNumTools> tag_has_card_{};
 
+    /// SpoolLink is installed (its SET_SPOOL_ID macro is), cached by
+    /// set_discovery(). Everything below stays unused without it. Under mutex_.
+    bool spoollink_ = false;
+
+    /// print_task_config.filament_spool_id per head, 0 for none. The firmware
+    /// drops it with the rest of the record on every load of a head with no
+    /// card, so 0 never unlinks a lane. Under mutex_.
+    std::array<std::optional<int>, kNumTools> task_spool_id_{};
+    /// Order in which the heads' ids last changed, 0 for a first reading: of two
+    /// heads naming one spool, the later change holds it. Under mutex_.
+    std::array<uint32_t, kNumTools> spool_id_change_{};
+    uint32_t spool_id_changes_ = 0;
+
+    /// A link or unlink sent to SpoolLink and not stated back yet. Until it is,
+    /// or the deadline passes, the id the firmware states predates the edit.
+    struct SpoolEdit {
+        int wanted = 0;
+        std::chrono::steady_clock::time_point deadline;
+    };
+    std::array<std::optional<SpoolEdit>, kNumTools> spool_edit_{};
+
+    [[nodiscard]] bool spool_edit_out_locked(int head) const;
+    /// The Spoolman spool @p head's lane record is linked to, 0 for none.
+    [[nodiscard]] int record_spool_locked(int head) const;
+    /// The one head that holds @p spool_id by the firmware's word, -1 for none.
+    [[nodiscard]] int firmware_spool_head_locked(int spool_id) const;
+    /// Takes a spool off each head's record when the firmware names it on
+    /// another head.
+    void release_moved_spools_locked(FrameEffects& fx);
+
     /// How a SET_PRINT_FILAMENT_CONFIG may reach @p head: false plain, true
     /// with FORCE=1 (the firmware calls the head official but no card backs
-    /// it), nullopt not at all (a real tag's record, or no card reading yet
-    /// beside an official flag). Caller holds mutex_.
+    /// it, or SpoolLink holds a spool for it), nullopt not at all (a real tag's record, or no card
+    /// reading yet beside an official flag). Caller holds mutex_.
     [[nodiscard]] std::optional<bool> record_write_needs_force_locked(int head) const;
 
     /// What a user edit's write into the head's print_task_config record (the

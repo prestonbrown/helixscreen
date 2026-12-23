@@ -699,7 +699,7 @@ later drops to `NONE` is written back from it while the spool stays in the lane.
 | Per-slot loaded authority | Override | `slot_is_actively_loaded()` returns `status == LOADED` verbatim (hub table, `src/printer/ams_backend_snapmaker.cpp#slot_is_actively_loaded`) |
 | Path visualization | Yes | NOZZLE when the latch is set or the toolhead switch reads filament, PREP when only the feeder's port sensor does (it is each lane's entry sensor, `slot_has_prep_sensor()`), OUTPUT when only an unreported toolhead switch's default says so, NONE otherwise (`src/printer/ams_backend_snapmaker.cpp#slot_segment_locked`). The system segment is the mounted tool's own lane, NONE with no tool on the carriage |
 | RFID | Yes | Per-channel tag read; UID change clears the slot override |
-| Spoolman | Fields only | `spoolman_id`/`spoolman_vendor_id` persist in slot overrides; no Snapmaker-specific Spoolman wiring exists in the backend |
+| Spoolman | With SpoolLink, both ways | Links live in the lane record. With SpoolLink installed they also go to it and follow what it names (below) |
 | Active spool switching | Firmware with SpoolLink, else HelixPrint | See below |
 | Mock mode | Yes | `HELIX_MOCK_AMS=snapmaker` (aliases `snapswap`, `u1`): 4 slots, PARALLEL, non-editable mapping ([MOCK_ENVIRONMENT_VARIABLES.md](MOCK_ENVIRONMENT_VARIABLES.md)) |
 
@@ -720,6 +720,33 @@ HelixScreen reads a `spoollink` object in `printer.objects.list`, or a `[spoolli
 firmware the owner is `helix`: the plugin switches the active spool from `toolhead.extruder`
 with the spools linked to each head, when the user opted in (`HELIXPRINT_PLUGIN.md`, filament
 accounting). Either way the plugin's per-job spool record still counts what Moonraker charged.
+
+#### Spool links and SpoolLink
+
+> **hw-verify:** written from the Extended Firmware's source (develop at 2.1.2-paxx12-25 plus
+> later commits) and Snapmaker's print_task_config.py; not run on a U1.
+
+SpoolLink keeps one Spoolman id per head in `print_task_config.filament_spool_id`. The backend
+shares it when the `SET_SPOOL_ID` macro is in the objects list (the backend is created before the
+configfile is read, so the `[spoollink]` section is not known yet). Without the macro nothing here
+runs (`src/printer/ams_backend_snapmaker_spool_link.cpp`).
+
+| Event | What happens |
+|---|---|
+| A new link, by the user or a tag | `SET_SPOOL_ID CHANNEL=<head> SPOOL_ID=<id>`, and no record write of ours: SpoolLink fetches the spool and writes vendor, type, sub-type and color. Allowed during a print, since it runs no `FLOW_RESET_K` |
+| An unlink or Clear Spool on a head the firmware holds a spool for | `SET_SPOOL_ID CHANNEL=<head> SPOOL_ID=0`. The macro sends a `SET_PRINT_FILAMENT_CONFIG`, so it is refused while a print holds the heads, as a record write is |
+| A color edit on a linked head | The color line alone, with `FILAMENT_SPOOL_ID=<id> FORCE=1`. Any record write that names no id sets the head's id to 0 |
+| The record resets to `NONE` (every load of a head with no card) | The write-back below carries `FILAMENT_SPOOL_ID=<id>`, before `RESUME` too. A head with a card is left to SpoolLink, which resolves the card |
+| The firmware names a spool the lane is not linked to | `firmware_spool_to_link()` offers it, and AmsState looks it up in Spoolman and commits it as the lane's link (`IFirmwareSpoolLink`), so the lane record gets that spool's own details. No gcode goes back |
+| The firmware names a lane's spool on another head | The lane lets go of it. Of two heads naming one spool, the one whose id changed last holds it; at connect, the one whose record already has it |
+| The firmware's id is 0 | Nothing: it is forgotten, not unlinked. A spool cleared in the Filament Manager therefore stays linked here |
+
+An id the firmware states while our own link is on its way is ignored until it matches, or for 30
+seconds; after that the lane follows the firmware.
+
+`SET_SPOOL_ID` also ties a seated card to the spool in Spoolman, and with 0 unties it (from
+2.0.0-paxx12-24). HelixScreen therefore sends it only for a link or unlink someone made, never to
+repeat one. The macro takes `CHANNEL` from 1.6.0-paxx12-22 on.
 
 ### Toolhead Offset Calibration
 

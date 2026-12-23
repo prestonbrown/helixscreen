@@ -2637,6 +2637,17 @@ class AmsState {
     /// up, then link it or report that it does not exist.
     void sync_tag_spool_link(AmsBackend& backend, int slot_index, const SlotInfo& slot);
     void finish_tag_spool_link(int slot_index, int spool_id, const std::optional<SpoolInfo>& spool);
+    /// Link a primary-backend lane to the spool its firmware names for it
+    /// (IFirmwareSpoolLink), once Spoolman has described that spool.
+    void sync_firmware_spool_link(AmsBackend& backend, int slot_index);
+    void finish_firmware_spool_link(int slot_index, int spool_id,
+                                    const std::optional<SpoolInfo>& spool);
+    /// Ask Spoolman for the spool @p tracker wants on the lane, and hand the
+    /// answer to @p finish on the main thread. @p lane_spoolman_id is what the
+    /// lane is linked to now; @p source names who asked, for the log.
+    void look_up_wanted_spool(helix::ams::TagSpoolLinkTracker AmsState::*tracker, int slot_index,
+                              int spool_id, int lane_spoolman_id, const char* source,
+                              void (AmsState::*finish)(int, int, const std::optional<SpoolInfo>&));
     /// The spool the lane's seated tag resolved to on this insert, starting
     /// its lookup if none ran; stores a pick that waited for that answer.
     /// @p reads_uid is false for an empty lane and for one whose tag names its
@@ -2707,6 +2718,9 @@ class AmsState {
 
     /// Which primary-backend lanes should be linked to the spool their tag names.
     helix::ams::TagSpoolLinkTracker tag_link_tracker_;
+    /// The same for the spool their firmware names. The backend decides when a
+    /// lane follows it, so this one only paces the lookups.
+    helix::ams::TagSpoolLinkTracker firmware_link_tracker_;
     /// Tag UID pairings, and the store they come from (null: none).
     helix::ams::SpoolTagPairingTracker tag_pairing_tracker_;
     std::shared_ptr<helix::ams::ISpoolTagPairings> tag_pairings_;

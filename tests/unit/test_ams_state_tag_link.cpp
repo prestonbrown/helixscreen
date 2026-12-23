@@ -10,6 +10,7 @@
 #include "../test_helpers/in_memory_spool_tag_pairings.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
+#include "ams_firmware_spool_link.h"
 #include "ams_spoolman_tag_links.h"
 #include "ams_state.h"
 #include "ams_tag_reading.h"
@@ -40,12 +41,15 @@ constexpr int kOtherSpool = 4243;
 constexpr int kMissingSpool = 98765;
 
 /// A mock whose slots' tags name the spools a test sets.
-class TaggedMock : public AmsBackendMock, public ISpoolmanTagLinks {
+class TaggedMock : public AmsBackendMock, public ISpoolmanTagLinks, public IFirmwareSpoolLink {
   public:
     using AmsBackendMock::AmsBackendMock;
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<ISpoolmanTagLinks>()) {
             return static_cast<ISpoolmanTagLinks*>(this);
+        }
+        if (tag == helix::type_tag<IFirmwareSpoolLink>()) {
+            return static_cast<IFirmwareSpoolLink*>(this);
         }
         return AmsBackendMock::capability(tag);
     }
@@ -73,6 +77,14 @@ class TaggedMock : public AmsBackendMock, public ISpoolmanTagLinks {
         return true;
     }
 
+    /// The firmware's own spool for slot 0, wanted until the lane holds it.
+    [[nodiscard]] std::optional<int> firmware_spool_to_link(int slot_index) const override {
+        if (slot_index != 0 || !firmware_spool || get_slot_info(0).spoolman_id == *firmware_spool) {
+            return std::nullopt;
+        }
+        return firmware_spool;
+    }
+
     /// The unit as a box off the bus reports it: absent, its bays placeholders
     /// that read empty.
     [[nodiscard]] AmsSystemInfo get_system_info() const override {
@@ -86,6 +98,7 @@ class TaggedMock : public AmsBackendMock, public ISpoolmanTagLinks {
         return info;
     }
 
+    std::optional<int> firmware_spool;
     std::map<int, int> tag_ids;
     std::map<int, std::string> lane_uids;
     /// Lanes whose reader serves other lanes too.
@@ -244,6 +257,23 @@ TEST_CASE_METHOD(TagLinkFixture,
 
     insert(kOtherSpool); // a new insert's tag replaces the link
     CHECK(linked() == kOtherSpool);
+}
+
+TEST_CASE_METHOD(TagLinkFixture, "a spool the firmware names replaces the lane's, details and all",
+                 "[ams][tag_link][firmware_link]") {
+    pick(kOtherSpool);
+    REQUIRE(linked() == kOtherSpool);
+
+    backend->firmware_spool = kMissingSpool;
+    frame();
+    CHECK(linked() == kOtherSpool);
+
+    backend->firmware_spool = kTaggedSpool;
+    frame();
+    const SlotInfo slot = backend->get_slot_info(0);
+    CHECK(slot.spoolman_id == kTaggedSpool);
+    CHECK(slot.brand == "Prusament");
+    CHECK(slot.spoolman_filament_id == 300 + kTaggedSpool);
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "a tag seen on a lane holding a registry spool leaves it",

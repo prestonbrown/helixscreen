@@ -1294,3 +1294,141 @@ TEST_CASE_METHOD(SnapmakerFixture,
     backend.fire_status(make_feed_status(1, "load_feeding", true, "move_extrude"));
     CHECK(backend.get_system_info().operation_detail.find("move_extrude") != std::string::npos);
 }
+
+namespace {
+
+/// The heads' records as SpoolLink fills them: official PLA in @p rgba, with
+/// @p spools as the heads' Spoolman ids.
+json spoollink_task(const std::array<int, 4>& spools, const std::string& rgba = "FF5500FF") {
+    return json{{"print_task_config",
+                 {{"filament_type", json::array({"PLA", "PLA", "PLA", "PLA"})},
+                  {"filament_vendor", json::array({"SUNLU", "SUNLU", "SUNLU", "SUNLU"})},
+                  {"filament_color_rgba", json::array({rgba, rgba, rgba, rgba})},
+                  {"filament_official", json::array({true, true, true, true})},
+                  {"filament_spool_id", spools}}}};
+}
+
+struct SpoolLinkHarness : FilamentRecordHarness {
+    explicit SpoolLinkHarness(const std::string& name) : FilamentRecordHarness(name) {
+        PrinterDiscovery hw;
+        hw.parse_objects(json::array({"gcode_macro SET_SPOOL_ID"}));
+        backend.set_discovery(hw);
+        // Every head holds filament, and no reader sees a card.
+        for (int head = 0; head < 4; ++head) {
+            frame(make_feed_status(head, "preload_finish"));
+        }
+        const json no_card{{"MAIN_TYPE", "NONE"}, {"CARD_UID", 0}};
+        frame(json{
+            {"filament_detect", {{"info", json::array({no_card, no_card, no_card, no_card})}}}});
+        frame(spoollink_task({0, 0, 0, 0}));
+        printer.client.clear_gcode_script_history();
+    }
+
+    AmsError link(int head, int spool_id) {
+        SlotInfo info = backend.get_slot_info(head);
+        SpoolInfo spool = spool_42();
+        spool.id = spool_id;
+        apply_spool_to_slot(info, spool);
+        return edit(head, info);
+    }
+    AmsError unlink(int head) {
+        SlotInfo info = backend.get_slot_info(head);
+        info.clear_spoolman_link();
+        return edit(head, info);
+    }
+    AmsError edit(int head, const SlotInfo& info) {
+        const AmsError err = helix::test::apply_edit(backend, head, info);
+        drain();
+        return err;
+    }
+    [[nodiscard]] int record_spool(int head) const {
+        const auto record = SnapmakerTestAccess::get_override(backend, head);
+        return record ? record->spoolman_id : 0;
+    }
+    std::vector<std::string> take_scripts() {
+        auto out = history();
+        printer.client.clear_gcode_script_history();
+        return out;
+    }
+};
+
+using Scripts = std::vector<std::string>;
+
+} // namespace
+
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker links and unlinks a spool through SpoolLink",
+                 "[ams][snapmaker][filament_record][spoollink]") {
+    lv_init_safe();
+    SpoolLinkHarness h("spoollink_edit");
+    REQUIRE(h.link(1, 42).success());
+    // SpoolLink writes the record, so no SET_PRINT_FILAMENT_CONFIG goes out.
+    REQUIRE(h.take_scripts() == Scripts{"SET_SPOOL_ID CHANNEL=1 SPOOL_ID=42"});
+
+    SECTION("a frame from before the edit does not take it back, unless SpoolLink never answers") {
+        h.frame(spoollink_task({0, 7, 0, 0}));
+        CHECK_FALSE(h.backend.firmware_spool_to_link(1).has_value());
+        SnapmakerTestAccess::expire_spool_edits(h.backend);
+        CHECK(h.backend.firmware_spool_to_link(1) == std::optional<int>(7));
+    }
+    SECTION("the echo needs nothing more, and a color edit keeps the link") {
+        h.frame(spoollink_task({0, 42, 0, 0}));
+        CHECK_FALSE(h.backend.firmware_spool_to_link(1).has_value());
+        SlotInfo info = h.backend.get_slot_info(1);
+        info.color_rgb = 0x112233;
+        REQUIRE(h.edit(1, info).success());
+        CHECK(h.take_scripts() ==
+              Scripts{"SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_COLOR_RGBA=112233FF "
+                      "FILAMENT_SPOOL_ID=42 FORCE=1"});
+    }
+    SECTION("an unlink reaches SpoolLink, and never during a print") {
+        h.frame(spoollink_task({0, 42, 0, 0}));
+        h.print("printing");
+        CHECK_FALSE(h.unlink(1).success());
+        CHECK(h.take_scripts().empty());
+        h.print("complete");
+        REQUIRE(h.unlink(1).success());
+        CHECK(h.take_scripts() == Scripts{"SET_SPOOL_ID CHANNEL=1 SPOOL_ID=0"});
+        CHECK_FALSE(h.backend.firmware_spool_to_link(1).has_value());
+    }
+    SECTION("the id a load made the firmware forget goes back with the record") {
+        h.frame(spoollink_task({0, 42, 0, 0}));
+        json forgotten = spoollink_task({0, 0, 0, 0});
+        forgotten["print_task_config"]["filament_type"][1] = "NONE";
+        forgotten["print_task_config"]["filament_official"][1] = false;
+        h.frame(forgotten);
+        CHECK(h.record_spool(1) == 42);
+        const auto scripts = h.take_scripts();
+        CHECK(count_containing(scripts, "FILAMENT_TYPE=PLA") == 1);
+        CHECK(count_containing(scripts, "FILAMENT_SPOOL_ID=42") == 2);
+    }
+}
+
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker follows the spool SpoolLink names, on one head only",
+                 "[ams][snapmaker][filament_record][spoollink]") {
+    lv_init_safe();
+    SpoolLinkHarness h("spoollink_follow");
+    // Head 3's record kept head 0's spool from before its own went in.
+    for (const int head : {0, 3}) {
+        helix::ams::FilamentSlotOverride stale;
+        stale.spoolman_id = 112;
+        stale.spool_name = "HS PLA White";
+        SnapmakerTestAccess::seed_override(h.backend, head, stale);
+    }
+    h.frame(spoollink_task({112, 0, 0, 91}));
+    CHECK(h.record_spool(0) == 112);
+    CHECK(h.record_spool(3) == 0);
+    CHECK_FALSE(h.backend.firmware_spool_to_link(0).has_value());
+    CHECK(h.backend.firmware_spool_to_link(3) == std::optional<int>(91));
+
+    // Taking the firmware's spool tells it nothing it does not hold.
+    REQUIRE(h.link(3, 91).success());
+    CHECK(h.record_spool(3) == 91);
+    CHECK_FALSE(h.backend.firmware_spool_to_link(3).has_value());
+    CHECK(h.take_scripts().empty());
+
+    // Named on a second head, the spool is the head's that took it last.
+    h.frame(spoollink_task({112, 112, 0, 91}));
+    CHECK(h.record_spool(0) == 0);
+    CHECK_FALSE(h.backend.firmware_spool_to_link(0).has_value());
+    CHECK(h.backend.firmware_spool_to_link(1) == std::optional<int>(112));
+}

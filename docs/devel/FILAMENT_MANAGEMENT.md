@@ -4451,6 +4451,9 @@ A caller spells out what a backend without the interface means: the sidebar's bu
 - `IOneLanePerSpool` (`include/ams_one_lane_per_spool.h`) -- Firmware that refuses a spool another lane holds,
   and why it would refuse any link now. AFC implements it. A moved spool's old lane is cleared first there
   (§ "Saving"), and last without it.
+- `IFirmwareSpoolLink` (`include/ams_firmware_spool_link.h`) -- The Spoolman spool the firmware names for a lane
+  whose record HelixScreen writes, when the lane should follow it. The Snapmaker U1 implements it for SpoolLink.
+  AmsState looks the spool up and commits the link.
 - `ILaneFaults` (`include/ams_lane_faults.h`) -- Faults that name a lane: the standing fault read with its cause,
   whether the current ERROR is the carriage's, and the lane menu's latched "Clear error". AFC implements it.
   Without it `AmsState::standing_fault()` uses `current_error()` with the cause as its detail, and the tool
