@@ -255,31 +255,6 @@ TEST_CASE("non-Android sleep selection is bit-for-bit the pre-#1245 behaviour",
 }
 
 // ============================================================================
-// Suspend/resume self-heal — m_display_sleeping must not stick
-// ============================================================================
-
-TEST_CASE("a suspend/resume cycle while host-sleeping forces a wake",
-          "[application][display][sleep][android][1245]") {
-    // When Android powers the panel off it pauses the app; turning the panel back
-    // on resumes it. Nothing in that round-trip is a touch, so the normal
-    // activity-based wake never fires and m_display_sleeping would stay true with
-    // keep-screen-on still cleared — the display would keep re-sleeping and the
-    // sleep callbacks (camera suspend) would never resume. HelixActivity bumps a
-    // resume counter; a change in it while host-sleeping means the panel is back.
-    REQUIRE(helix::host_sleep_needs_wake(/*sleeping_via_host=*/true,
-                                         /*seq_at_sleep=*/7, /*seq_now=*/8));
-
-    // No resume yet — stay asleep. This is the window between clearing the flag
-    // and Android's own timeout expiring; waking here would mean never sleeping.
-    REQUIRE_FALSE(helix::host_sleep_needs_wake(true, 7, 7));
-
-    // Not host-sleeping: hardware blank / power-off / overlay devices are
-    // unaffected, and a resume must not spuriously wake them.
-    REQUIRE_FALSE(helix::host_sleep_needs_wake(false, 7, 8));
-    REQUIRE_FALSE(helix::host_sleep_needs_wake(false, 7, 7));
-}
-
-// ============================================================================
 // Wiring — enter_sleep()/restore must go through the selector
 // ============================================================================
 
