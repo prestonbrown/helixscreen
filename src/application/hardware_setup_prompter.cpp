@@ -517,8 +517,10 @@ void HardwareSetupPrompter::warn_type_mismatch(TypeMismatchReview review,
     // Sticky: a wrong type applies wrong pre-print options to every print, so the
     // warning stays until it is answered or closed; either way settles it.
     ToastManager::instance().show_with_action(
-        ToastSeverity::WARNING, message.c_str(), lv_tr("Review"), review_toast_clicked,
-        toast_generation(generation), 0, mismatch_toast_closed);
+        saved_type_names_no_model(pending_review_->saved) ? ToastSeverity::INFO
+                                                          : ToastSeverity::WARNING,
+        message.c_str(), lv_tr("Review"), review_toast_clicked, toast_generation(generation), 0,
+        mismatch_toast_closed);
 }
 
 bool HardwareSetupPrompter::pending_review_current(uint32_t generation, const char* what) {
