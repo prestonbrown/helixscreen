@@ -1679,6 +1679,7 @@ translations:
   Filament Grade Mismatch: Grade de filament incompatible
   Filament Humidity: Humidité du filament
   Filament In The Toolhead: Filament dans la tête d'outil
+  Filament is still in {}. Pull it out by hand.: 'Il reste du filament dans {}. Retirez-le à la main.'
   Filament Jam: 'Bourrage de filament'
   Filament Mapping: Mappage du filament
   Filament Mapping is not available on this device.: Le mappage du filament n'est pas disponible sur cet appareil.

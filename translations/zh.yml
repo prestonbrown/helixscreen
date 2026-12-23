@@ -1566,6 +1566,7 @@ translations:
   Filament Grade Mismatch: 耗材等级不匹配
   Filament Humidity: 耗材湿度
   Filament In The Toolhead: 工具头处有耗材
+  Filament is still in {}. Pull it out by hand.: '{} 中仍有耗材。请手动将其拉出。'
   Filament Jam: '耗材堵塞'
   Filament Mapping: 耗材映射
   Filament Mapping is not available on this device.: 此设备不支持耗材映射。

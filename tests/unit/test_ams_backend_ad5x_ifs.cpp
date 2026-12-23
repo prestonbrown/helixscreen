@@ -2681,56 +2681,6 @@ TEST_CASE("AD5X IFS GET_ZCOLOR present->absent clears the slot override", "[ams]
     CHECK(Ad5xIfsTestAccess::get_override(backend, 0).has_value());
 }
 
-// #1065: after an eject, the RS-485 silk sensor lags ~1s before it reads the
-// just-retracted lane clear. The eject-follow-up IFS_STATUS frame can therefore
-// still report the lane present and resurrect it — and the LAST-ejected lane has
-// no later query to re-correct it, so it kept offering Unload. eject_lane() now
-// stamps the eject and apply_zcolor_result ignores a false->true presence flip
-// for that lane within the settling window; a true re-insert after the window is
-// honored.
-TEST_CASE("AD5X IFS eject-settling: a lagging Ports read does not resurrect the lane (#1065)",
-          "[ams][ad5x_ifs][1065]") {
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    REQUIRE_FALSE(Ad5xIfsTestAccess::has_per_port_sensors(backend));
-
-    // All four lanes present (establish via the presence helper so status is set).
-    for (int i = 0; i < 4; ++i) {
-        Ad5xIfsTestAccess::set_port_presence(backend, i, true);
-    }
-    REQUIRE(backend.get_slot_info(0).is_present());
-
-    // Eject lane 0 — optimistic clear + eject stamp.
-    Ad5xIfsTestAccess::mark_ejected(backend, 0);
-    REQUIRE_FALSE(backend.get_slot_info(0).is_present());
-
-    // Follow-up query lands while the silk sensor is still settling: Ports still
-    // reads lane 0 present. Within the window this must NOT resurrect the lane.
-    {
-        AmsBackendAd5xIfs::ZColorSilentResult r;
-        r.saw_valid_response = true;
-        r.ifs_active = true;
-        r.ifs_chan = 0; // real IFS_STATUS frames carry Chan alongside Ports
-        r.ifs_ports = std::array<bool, 4>{true, true, true, true};
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
-    }
-    REQUIRE_FALSE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    REQUIRE(backend.get_slot_info(0).status == SlotStatus::EMPTY);
-
-    // After the settling window, a genuine re-insert (Ports present) is honored.
-    Ad5xIfsTestAccess::expire_eject_window(backend, 0);
-    {
-        AmsBackendAd5xIfs::ZColorSilentResult r;
-        r.saw_valid_response = true;
-        r.ifs_active = true;
-        r.ifs_chan = 0;
-        r.ifs_ports = std::array<bool, 4>{true, true, true, true};
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
-    }
-    REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    REQUIRE(backend.get_slot_info(0).is_present());
-}
-
 // #1065 load-complete flash: FFMInfo.channel is sticky (only the ~5s JSON poll
 // refreshes it, only an eject clears it), so right after a load into a DIFFERENT
 // lane it still names the PREVIOUS lane. If that lane reads empty in the frame's
@@ -6713,31 +6663,34 @@ TEST_CASE("AD5X IFS eject_lane issues clamp / retract / unclamp sequence", "[ams
     REQUIRE_FALSE(backend.has_gcode_containing("REMOVE_PRUTOK"));
 }
 
-TEST_CASE("AD5X IFS eject_lane optimistically clears the ejected lane's presence (#1065)",
-          "[ams][ad5x_ifs][1065]") {
-    // Field repro (mkleersn 07-07 table): after ejecting a lane the multi-filament
-    // menu kept showing it loaded and still offered Eject. Cause: eject_lane's only
-    // refresh is schedule_zcolor_query, and that confirming GET_ZCOLOR/IFS_STATUS
-    // poll starves behind the blocking eject gcode on the constrained AD5X, so
-    // presence never updated. The eject physically retracts the filament clear of
-    // the port silk sensor, so the lane IS empty — reflect that locally at once,
-    // without waiting for the poll (SILENT disabled here to model the starved poll).
+// The lane reads empty at once, while its port reads occupied until the retract
+// clears it. Occupied after the eject finished is filament left behind, not a spool.
+TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS eject holds its lane empty until the port is judged",
+                 "[ams][ad5x_ifs][1065]") {
     TestableAd5xIfsBackend backend;
     Ad5xIfsTestAccess::set_running(backend, true);
-    Ad5xIfsTestAccess::set_zcolor_supported(backend, false); // confirming poll won't run
-
-    // Lane 3 (slot 2) present with filament -> AVAILABLE (menu offers Eject).
-    Ad5xIfsTestAccess::set_port_presence(backend, 2, true);
-    Ad5xIfsTestAccess::set_color(backend, 2, "F72224");
-    Ad5xIfsTestAccess::set_material(backend, 2, "PETG");
-    REQUIRE(backend.get_slot_info(2).status == SlotStatus::AVAILABLE);
-
+    std::vector<std::string> toasts;
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+    const auto reads = [&](bool present) {
+        Ad5xIfsTestAccess::handle_status(
+            backend,
+            nlohmann::json{{"zmod_ifs", {{"Chan", 3}, {"Ports", {true, true, present, true}}}}});
+        helix::ui::UpdateQueue::instance().drain();
+        return backend.get_slot_info(2).status;
+    };
+    REQUIRE(reads(true) == SlotStatus::AVAILABLE);
     REQUIRE(backend.eject_lane(2).success());
-
-    // Menu must update immediately: the lane reads empty (offers Load, not Eject)
-    // even though the confirming poll never ran.
-    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 2));
     CHECK(backend.get_slot_info(2).status == SlotStatus::EMPTY);
+    CHECK(reads(true) == SlotStatus::EMPTY);
+    CHECK(backend.get_system_info().current_slot != 2);
+
+    REQUIRE(backend.captured_completion != nullptr);
+    Ad5xIfsTestAccess::judge_ejected_port(backend, 2);
+    CHECK(reads(true) == SlotStatus::AVAILABLE);
+    CHECK(toasts == std::vector<std::string>{"Filament is still in Slot 3. Pull it out by hand."});
+    CHECK(reads(false) == SlotStatus::EMPTY);
+    helix::ui::set_test_toast_hook(nullptr);
 }
 
 TEST_CASE("AD5X IFS eject_lane port mapping is 1-based", "[ams][ad5x_ifs]") {

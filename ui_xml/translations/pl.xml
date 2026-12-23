@@ -1568,6 +1568,7 @@
   <translation tag="Filament is loaded at the toolhead. Unload it before enabling bypass." pl="Filament jest załadowany w głowicy. Rozładuj go przed włączeniem obejścia."/>
   <translation tag="Filament is loaded at the toolhead. Unload it first, so it does not soften in the extruder while the bed heats." pl="Filament jest załadowany w głowicy. Najpierw go rozładuj, żeby nie mięknął w ekstruderze, gdy stół się grzeje."/>
   <translation tag="Filament is still at the nozzle after unloading. The cut or retract may not have completed. Clear the toolhead before loading another spool." pl="Po rozładowaniu filament nadal jest w dyszy. Cięcie lub cofanie mogło się nie udać. Opróżnij głowicę przed załadowaniem innej szpuli."/>
+  <translation tag="Filament is still in {}. Pull it out by hand." pl="W {} nadal jest filament. Wyciągnij go ręcznie."/>
   <translation tag="Filament is still loaded. Unload it before enabling bypass." pl="Filament jest nadal załadowany. Rozładuj go przed włączeniem obejścia."/>
   <translation tag="Filament is still present after the cut — the blade may be dull or misaligned" pl="Po cięciu filament nadal jest — ostrze może być tępe lub przesunięte"/>
   <translation tag="Filament jam detected" pl="Wykryto zacięcie filamentu"/>

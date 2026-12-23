@@ -1663,6 +1663,7 @@ translations:
   Filament Grade Mismatch: Filamentklassenabweichung
   Filament Humidity: Filamentfeuchtigkeit
   Filament In The Toolhead: Filament im Werkzeugkopf
+  Filament is still in {}. Pull it out by hand.: 'In {} steckt noch Filament. Ziehen Sie es von Hand heraus.'
   Filament Jam: 'Filamentstau'
   Filament Mapping: Filament-Zuordnung
   Filament Mapping is not available on this device.: Die Filament-Zuordnung ist auf diesem Gerät nicht verfügbar.

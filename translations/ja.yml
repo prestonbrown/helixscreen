@@ -1570,6 +1570,7 @@ translations:
   Filament Grade Mismatch: フィラメントグレード不一致
   Filament Humidity: フィラメント湿度
   Filament In The Toolhead: ツールヘッドにフィラメントがあります
+  Filament is still in {}. Pull it out by hand.: '{} にフィラメントが残っています。手で引き抜いてください。'
   Filament Jam: 'フィラメントの詰まり'
   Filament Mapping: フィラメントマッピング
   Filament Mapping is not available on this device.: このデバイスではフィラメントマッピングを利用できません。
