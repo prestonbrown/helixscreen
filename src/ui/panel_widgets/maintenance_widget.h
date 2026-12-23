@@ -36,8 +36,6 @@ class MaintenanceWidget : public PanelWidget {
     /// Re-decide against the granted size and publish.
     void refresh();
 
-    friend class MaintenanceWidgetTestAccess;
-
     lv_obj_t* parent_screen_ = nullptr;
     int granted_w_ = 0;
     int granted_h_ = 0;

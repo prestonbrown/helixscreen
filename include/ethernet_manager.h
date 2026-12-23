@@ -170,8 +170,6 @@ class EthernetManager {
     /// How often a backend without link events is re-probed, in milliseconds.
     static constexpr uint32_t kLinkProbeFallbackMs = 3000;
 
-    friend class EthernetManagerTestAccess;
-
   private:
     struct LinkObserver {
         helix::LifetimeToken token;

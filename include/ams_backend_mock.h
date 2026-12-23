@@ -49,8 +49,6 @@ class AmsBackendMock : public AmsBackend,
         stores_multi_color_ = value;
     }
 
-    friend class AmsBackendMockTimingTestAccess;
-
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<IGateSelector>()) {
             return static_cast<IGateSelector*>(this);

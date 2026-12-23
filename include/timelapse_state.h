@@ -288,9 +288,6 @@ class TimelapseState {
     void post_settings(ITimelapseAPI& api, std::vector<std::pair<std::string, std::string>> values,
                        std::function<void()> on_done);
 
-    // Allow tests to call handle_timelapse_event directly
-    friend class TimelapseStateTestAccess;
-
     SubjectManager subjects_;
     std::atomic<bool> subjects_initialized_{false};
 
