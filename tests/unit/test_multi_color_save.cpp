@@ -199,6 +199,13 @@ TEST_CASE("An external color change replaces the list a mirrored lane record hel
                                                    "test");
     record = helix::ams::to_lane_data_record(0, overrides.at(0));
     CHECK(record["colors"].is_null());
+
+    // A name that only restates the old material leaves with it.
+    overrides.at(0).spool_name = "pla";
+    (void)helix::ams::mirror_firmware_to_lane_data(nullptr, overrides, 0, 0xFF0000, "PETG", true,
+                                                   helix::ams::MirrorPolicy::OverwriteAlways,
+                                                   "test");
+    CHECK(overrides.at(0).spool_name.empty());
 }
 
 namespace {
