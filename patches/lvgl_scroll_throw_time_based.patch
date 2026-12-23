@@ -48,7 +48,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
          indev->state = data.state;
  
          /*Save the last activity time*/
-@@ -1284,6 +1306,115 @@
+@@ -1284,6 +1306,117 @@
  }
  
  /**
@@ -122,7 +122,9 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
 +    }
 +
 +    if(moved_ms > 0) {
-+        const int32_t since = lv_tick_diff(press->timestamp, indev->timestamp);
++        /*No longer than a bounce takes, or a stall would stretch the path over a real tap*/
++        const int32_t since = LV_MIN((int32_t)lv_tick_diff(press->timestamp, indev->timestamp),
++                                     2 * LV_DEF_REFR_PERIOD);
 +        const int64_t path_x = (int64_t)moved.x * since / moved_ms;
 +        const int64_t path_y = (int64_t)moved.y * since / moved_ms;
 +        const int64_t length_sq = path_x * path_x + path_y * path_y;
@@ -164,7 +166,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
   * Process the pressed state of LV_INDEV_TYPE_POINTER input devices
   * @param indev pointer to an input device 'proc'
   */
-@@ -1366,6 +1497,9 @@
+@@ -1366,6 +1499,9 @@
              indev->pointer.gesture_sent   = 0;
              indev->pointer.gesture_sum.x  = 0;
              indev->pointer.gesture_sum.y  = 0;
@@ -174,7 +176,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
              indev->pointer.press_moved    = 0;
              indev->pointer.vect.x         = 0;
              indev->pointer.vect.y         = 0;
-@@ -1398,16 +1532,19 @@
+@@ -1398,16 +1534,19 @@
      indev->pointer.vect.x = indev->pointer.act_point.x - indev->pointer.last_point.x;
      indev->pointer.vect.y = indev->pointer.act_point.y - indev->pointer.last_point.y;
  
@@ -199,7 +201,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      }
  
      indev->pointer.scroll_throw_vect_ori = indev->pointer.scroll_throw_vect;
-@@ -1830,6 +1967,30 @@
+@@ -1830,6 +1969,30 @@
  }
  
  /**
@@ -230,7 +232,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
  * Handle the gesture of indev_proc_p->pointer.act_obj
  * @param indev pointer to an input device state
  */
-@@ -1848,7 +2009,8 @@
+@@ -1848,7 +2011,8 @@
  
      if(gesture_obj == NULL) return;
  
@@ -240,7 +242,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
         (LV_ABS(indev->pointer.vect.y) < indev_act->gesture_min_velocity)) {
          indev->pointer.gesture_sum.x = 0;
          indev->pointer.gesture_sum.y = 0;
-@@ -1858,6 +2020,8 @@
+@@ -1858,6 +2022,8 @@
      indev->pointer.gesture_sum.x += indev->pointer.vect.x;
      indev->pointer.gesture_sum.y += indev->pointer.vect.y;
  
@@ -249,7 +251,7 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      if((LV_ABS(indev->pointer.gesture_sum.x) > indev_act->gesture_min_distance) ||
         (LV_ABS(indev->pointer.gesture_sum.y) > indev_act->gesture_min_distance)) {
  
-@@ -2045,5 +2209,9 @@
+@@ -2045,5 +2211,9 @@
      lv_anim_set_deleted_cb(&a, indev_scroll_throw_anim_completed_cb);
      lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
  
