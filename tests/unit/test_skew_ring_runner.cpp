@@ -408,7 +408,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: footer follows the spot", "[calibratio
 TEST_CASE_METHOD(SkewFixture, "skew ring: a contradiction is said once",
                  "[calibration][skew_ring]") {
     measure_112();
-    fill({112.0, 112.4, 112.0, 112.0, 88.0, 88.0, 88.0, 88.0});
+    fill({112.0, 112.22, 112.0, 112.0, 88.0, 88.18, 88.0, 88.0});
     CHECK(runner->stage() == SkewRingStage::Measuring);
     CHECK(text("skew_ring_message") ==
           "The readings contradict each other. Measure the four outside spots again.");
@@ -501,9 +501,9 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: Save is offered only for an establishe
         CHECK(runner->stage() == SkewRingStage::Result);
     }
     SECTION("an uneven print") {
-        fill({112.0, 112.4, 112.0, 112.0, 88.0, 88.0, 88.0, 88.0});
+        fill({112.0, 112.22, 112.0, 112.0, 88.0, 88.18, 88.0, 88.0});
         REQUIRE(runner->stage() == SkewRingStage::Measuring);
-        for (const double mm : {112.0, 112.4, 112.0, 112.0}) {
+        for (const double mm : {112.0, 112.22, 112.0, 112.0}) {
             spot(mm);
         }
         REQUIRE(runner->stage() == SkewRingStage::Result);

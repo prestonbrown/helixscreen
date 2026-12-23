@@ -179,7 +179,8 @@
           <text_small name="skew_ring_instruction"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
                       text="Drop each jaw into the slot between the tabs, and rest the beam on the raised pads.">
-            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1" flag="hidden"/>
+            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1 or skew_ring_has_message eq 1"
+                          flag="hidden"/>
           </text_small>
           <text_body name="skew_ring_detail_text"
                      width="100%" bind_text="skew_ring_detail" long_mode="wrap" style_text_font="#cal_font_detail"

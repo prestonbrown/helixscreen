@@ -6,8 +6,9 @@
 //
 // Spots are numbered in measuring order: the four outsides (directions 1 to 4), then the
 // four insides, so the caliper is turned over once. A spot takes two readings, and a third
-// when the two are worth_repeating(). A full set that contradicts itself asks once for the
-// four spots of one side again.
+// when the two are worth_repeating(). A full set with a doubtful reading asks once for spots
+// to be measured again: both of a direction whose walls are odd, else the four of one side
+// when the set contradicts itself.
 //
 // Pure: no LVGL, no network, no clock.
 
@@ -31,7 +32,8 @@ inline constexpr size_t kMostReadings = 3;
 enum class Another {
     None,
     Spread,        ///< its two readings are too far apart
-    Contradiction, ///< the set contradicted itself and this spot is measured again
+    Contradiction, ///< the set contradicted itself and its side is measured again
+    Walls,         ///< its direction's walls were odd and both its spots are measured again
 };
 
 class Session {
@@ -86,22 +88,17 @@ class Session {
     [[nodiscard]] static std::optional<Session> from_json(const nlohmann::json& j);
 
   private:
-    /// The spots of one side as they were before being asked for again.
-    struct SetAside {
-        Side side = Side::Outside;
-        std::array<Spot, kDirections> spots;
-    };
-
     [[nodiscard]] Spot& spot(size_t index);
     [[nodiscard]] const Spot& spot(size_t index) const;
     void move_to(size_t index);
     void advance();
-    /// Ask for one side again when a full set contradicts itself for the first time.
+    /// Ask for the doubtful spots again when a full set has some for the first time.
     void settle();
 
     Readings readings_;
-    /// Has a value once a side has been asked for again; it is asked for only once.
-    std::optional<SetAside> set_aside_;
+    /// Has a value once spots have been asked for again, which happens only once: the
+    /// readings they had, and none for the other spots.
+    std::optional<std::array<Spot, kSpots>> set_aside_;
     size_t index_ = 0;
     size_t reached_ = 0;
 };

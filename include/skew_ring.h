@@ -94,11 +94,19 @@ struct Result {
     double mismatch = 0.0;
     /// The side whose own readings contradict each other more: the one to measure again.
     Side doubtful = Side::Outside;
+    /// The direction whose wall is not like the others', if one is: a string or a blob under
+    /// a jaw, or a caliper held askew.
+    std::optional<Direction> odd_walls;
 
     [[nodiscard]] double scale() const {
         return (scale_x + scale_y) / 2.0;
     }
 };
+
+/// A direction's wall offset this far from the middle one of the other three is odd. Every
+/// flat is printed with the same walls, so it is the reading that is off: by about 0.15 mm,
+/// outside or inside. Provisional, until more rings have been measured.
+inline constexpr double kMaxWallDifferenceMm = 0.075;
 
 /// Over this the readings contradict each other by about as much as the skew a printer
 /// has, so the spots are measured again. Provisional, until more rings have been measured.

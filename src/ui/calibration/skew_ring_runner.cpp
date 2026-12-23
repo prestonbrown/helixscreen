@@ -124,6 +124,19 @@ const char* spot_name(skew_ring::Direction direction, Side side) {
     return lv_tr(kNames[static_cast<size_t>(side)][static_cast<size_t>(direction)]);
 }
 
+const char* odd_walls_text(skew_ring::Direction direction) {
+    static constexpr const char* kTexts[skew_ring::kDirections] = {
+        TR_NOOP("One dot does not match the others. Check there for a string or a blob, then "
+                "measure it again, outside and inside."),
+        TR_NOOP("Two dots do not match the others. Check there for a string or a blob, then "
+                "measure them again, outside and inside."),
+        TR_NOOP("Three dots do not match the others. Check there for a string or a blob, then "
+                "measure them again, outside and inside."),
+        TR_NOOP("Four dots do not match the others. Check there for a string or a blob, then "
+                "measure them again, outside and inside.")};
+    return lv_tr(kTexts[static_cast<size_t>(direction)]);
+}
+
 /// What a lane's filament prints at: its own values, else its material's. nullopt when
 /// neither says, as for a lane with no material set.
 std::optional<presets::SlotTemps> lane_temps(const SlotInfo& info) {
@@ -263,6 +276,7 @@ void SkewRingRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(ring_subject_, skew_ring::kRingSizesMm[0], "skew_ring_mm", subjects_);
     UI_MANAGED_SUBJECT_INT(has_walls_, 0, "skew_ring_has_walls", subjects_);
     UI_MANAGED_SUBJECT_INT(has_note_, 0, "skew_ring_has_note", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_message_, 0, "skew_ring_has_message", subjects_);
     UI_MANAGED_SUBJECT_INT(result_saved_, 0, "skew_ring_result_saved", subjects_);
     UI_MANAGED_SUBJECT_INT(slot_, 0, "skew_ring_slot", subjects_);
     UI_MANAGED_SUBJECT_INT(slots_, static_cast<int>(skew_ring::kReadingsWanted), "skew_ring_slots",
@@ -899,7 +913,7 @@ void SkewRingRunner::enter(double mm) {
     // The keypad hands over a float; a caliper reads to hundredths.
     mm = std::round(mm * 1000.0) / 1000.0;
     skew_ring::Session& session = current_->session;
-    const bool redoing = session.another() == Another::Contradiction;
+    const bool redoing = !session.earlier_readings().empty();
     const Side side = session.side();
     const size_t spot = session.index();
     const ReadingCheck check = session.enter(mm);
@@ -910,7 +924,9 @@ void SkewRingRunner::enter(double mm) {
         return;
     }
     current_->time = std::time(nullptr);
-    if (!redoing && session.another() == Another::Contradiction) {
+    if (!redoing && session.another() == Another::Walls) {
+        message_text_ = odd_walls_text(session.direction());
+    } else if (!redoing && session.another() == Another::Contradiction) {
         message_text_ = session.side() == Side::Outside
                             ? lv_tr("The readings contradict each other. Measure the four outside "
                                     "spots again.")
@@ -1215,6 +1231,7 @@ void SkewRingRunner::publish_measure() {
             why = lv_tr("These differ by more than 0.10 mm. Take one more.");
             break;
         case Another::Contradiction:
+        case Another::Walls:
             why = fmt::format(fmt::runtime(lv_tr("Measuring again. Before: {}")),
                               readings_text(s.earlier_readings()));
             break;
@@ -1234,6 +1251,7 @@ void SkewRingRunner::publish_measure() {
     nominal_.set(nominal);
     why_.set(why);
     message_.set(stage_ == SkewRingStage::Measuring ? message_text_ : std::string());
+    lv_subject_set_int(&has_message_, message_text_.empty() ? 0 : 1);
     lv_subject_set_int(&direction_, direction);
 }
 

@@ -304,6 +304,7 @@ class SkewRingRunner {
     helix::Subject ring_subject_{};
     helix::Subject has_walls_{};
     helix::Subject has_note_{};
+    helix::Subject has_message_{};
     helix::Subject result_saved_{};
     helix::Subject slot_{};
     helix::Subject slots_{};

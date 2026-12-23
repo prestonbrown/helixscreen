@@ -30,10 +30,14 @@ void fill(Session& s, const std::array<double, 8>& mm) {
 }
 
 constexpr std::array<double, 8> kSquare = {112.0, 112.0, 112.0, 112.0, 88.0, 88.0, 88.0, 88.0};
-/// The second spot of one side read 0.4 mm long: the pairs differ by 0.1%, and it is that
-/// side that disagrees among itself.
-constexpr std::array<double, 8> kBadOutside = {112.0, 112.4, 112.0, 112.0, 88.0, 88.0, 88.0, 88.0};
-constexpr std::array<double, 8> kBadInside = {112.0, 112.0, 112.0, 112.0, 88.0, 88.4, 88.0, 88.0};
+/// The second direction read long on both sides, more on one: its walls are like the others',
+/// the pairs differ by 0.1%, and it is the longer side that disagrees among itself more.
+constexpr std::array<double, 8> kBadOutside = {112.0, 112.22, 112.0, 112.0,
+                                               88.0,  88.18,  88.0,  88.0};
+constexpr std::array<double, 8> kBadInside = {112.0, 112.18, 112.0, 112.0, 88.0, 88.22, 88.0, 88.0};
+/// The K2 Plus ring of 2026-12-23, with a slip on the inside at one dot.
+constexpr std::array<double, 8> kSlipInside = {112.04, 112.11, 112.04, 112.08,
+                                               87.78,  87.94,  88.0,   87.98};
 
 } // namespace
 
@@ -163,10 +167,10 @@ TEST_CASE("Skew session: a changed spot takes the result with it", "[calibration
     s.clear();
     CHECK_FALSE(s.done());
     CHECK_FALSE(s.result());
-    twice(s, 112.2);
+    twice(s, 112.1);
     REQUIRE(s.done());
-    // The second direction's scale is 200.2 / 200.
-    CHECK(s.result()->skew == Approx(0.0010).margin(1e-6));
+    // The second direction's scale is 200.1 / 200.
+    CHECK(s.result()->skew == Approx(0.0005).margin(1e-6));
 }
 
 TEST_CASE("Skew session: a contradiction asks once for the four spots of one side",
@@ -181,7 +185,7 @@ TEST_CASE("Skew session: a contradiction asks once for the four spots of one sid
     CHECK_FALSE(s.uneven());
     const size_t first = outside ? 0 : 4;
     const double good = outside ? 112.0 : 88.0;
-    const double bad = good + 0.4;
+    const double bad = good + 0.22;
     for (size_t i = 0; i < 4; ++i) {
         CAPTURE(i);
         CHECK(s.index() == first + i);
@@ -194,11 +198,37 @@ TEST_CASE("Skew session: a contradiction asks once for the four spots of one sid
     CHECK(s.done());
     CHECK_FALSE(s.uneven());
     REQUIRE(s.result());
-    CHECK(s.result()->skew == Approx(0.0).margin(1e-12));
+    // The other side is still 0.18 mm long in one direction, over 200.
+    CHECK(s.result()->skew == Approx(0.0009).margin(1e-6));
     // The side that was not asked for keeps its readings.
     REQUIRE(s.go_to(outside ? 4 : 0));
     CHECK(s.readings().size() == 2);
     CHECK(s.earlier_readings().empty());
+}
+
+TEST_CASE("Skew session: one direction with odd walls is asked for again, once",
+          "[calibration][skew_ring]") {
+    Session s(112);
+    fill(s, kSlipInside);
+    CHECK_FALSE(s.done());
+    CHECK(s.index() == 0);
+    CHECK(s.another() == Another::Walls);
+    CHECK(s.earlier_readings() == std::vector<double>{112.04, 112.04});
+    twice(s, 112.04);
+    CHECK(s.index() == 4);
+    CHECK(s.another() == Another::Walls);
+    CHECK(s.earlier_readings() == std::vector<double>{87.78, 87.78});
+    // The same again is the ring, not a slip.
+    twice(s, GENERATE(87.92, 87.78));
+    CHECK(s.done());
+    CHECK_FALSE(s.uneven());
+
+    // Read right the first time, the same ring asks for nothing.
+    Session clean(112);
+    auto mm = kSlipInside;
+    mm[4] = 87.92;
+    fill(clean, mm);
+    CHECK(clean.done());
 }
 
 TEST_CASE("Skew session: still contradicting, the print is uneven and nothing more is asked",
@@ -206,7 +236,7 @@ TEST_CASE("Skew session: still contradicting, the print is uneven and nothing mo
     Session s(112);
     fill(s, kBadOutside);
     twice(s, 112.0);
-    twice(s, 112.4);
+    twice(s, 112.22);
     twice(s, 112.0);
     twice(s, 112.0);
     REQUIRE(s.done());
@@ -245,10 +275,10 @@ TEST_CASE("Skew session: a restart loses nothing", "[calibration][skew_ring]") {
     CHECK(r.reached() == 7);
     REQUIRE(r.go_to(1));
     CHECK(r.readings() == std::vector<double>{111.98});
-    CHECK(r.earlier_readings() == std::vector<double>{112.4, 112.4});
+    CHECK(r.earlier_readings() == std::vector<double>{112.22, 112.22});
     CHECK(r.another() == Another::Contradiction);
     REQUIRE(r.enter(111.98) == ReadingCheck::Ok);
-    twice(r, 112.4);
+    twice(r, 112.6);
     twice(r, 112.0);
     // Asked once already: a second contradiction is not asked about again.
     CHECK(r.done());
@@ -300,10 +330,8 @@ TEST_CASE("Skew session: saved state that is not this format is refused",
     spoiled("/spots/4", json::array({112.0}));
     spoiled("/spots/4", json::array({88.0, 88.0, 88.0, 88.0}));
     spoiled("/set_aside", 1);
-    spoiled("/set_aside/side", 2);
-    spoiled("/set_aside/side", -1);
-    spoiled("/set_aside/spots", json::array());
-    spoiled("/set_aside/spots/0", json::array({88.0}));
+    spoiled("/set_aside", json::array());
+    spoiled("/set_aside/0", json::array({88.0}));
 
     for (const char* key : {"version", "ring_mm", "index", "reached", "spots"}) {
         json j = good;

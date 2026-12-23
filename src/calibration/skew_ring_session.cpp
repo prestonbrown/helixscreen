@@ -5,6 +5,7 @@
 #include "json_utils.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -83,10 +84,7 @@ const std::vector<double>& Session::readings() const {
 
 const std::vector<double>& Session::earlier_readings() const {
     static const std::vector<double> kNone;
-    if (!set_aside_ || set_aside_->side != side()) {
-        return kNone;
-    }
-    return set_aside_->spots[static_cast<size_t>(direction())].readings_mm;
+    return set_aside_ ? (*set_aside_)[index_].readings_mm : kNone;
 }
 
 size_t Session::wanted() const {
@@ -100,7 +98,12 @@ Another Session::another() const {
     if (readings().size() >= kReadingsWanted) {
         return Another::Spread;
     }
-    return set_aside_ && set_aside_->side == side() ? Another::Contradiction : Another::None;
+    if (earlier_readings().empty()) {
+        return Another::None;
+    }
+    // Odd walls ask for both spots of a direction, a contradiction for one side only.
+    const size_t across = (index_ + kDirections) % kSpots;
+    return (*set_aside_)[across].readings_mm.empty() ? Another::Contradiction : Another::Walls;
 }
 
 bool Session::done() const {
@@ -176,18 +179,23 @@ void Session::advance() {
 
 void Session::settle() {
     const auto solved = result();
-    if (set_aside_ || !solved || consistent(*solved)) {
+    if (set_aside_ || !solved || (consistent(*solved) && !solved->odd_walls)) {
         return;
     }
-    SetAside aside;
-    aside.side = solved->doubtful;
-    for (size_t d = 0; d < kDirections; ++d) {
-        Spot& old = spot(index_of(aside.side, d));
-        aside.spots[d] = old;
-        old.readings_mm.clear();
+    std::vector<size_t> again;
+    if (solved->odd_walls) {
+        const auto d = static_cast<size_t>(*solved->odd_walls);
+        again = {index_of(Side::Outside, d), index_of(Side::Inside, d)};
+    } else {
+        for (size_t d = 0; d < kDirections; ++d) {
+            again.push_back(index_of(solved->doubtful, d));
+        }
     }
-    set_aside_ = aside;
-    move_to(index_of(aside.side, 0));
+    set_aside_.emplace();
+    for (const size_t i : again) {
+        std::swap((*set_aside_)[i], spot(i));
+    }
+    move_to(again.front());
 }
 
 json Session::to_json() const {
@@ -202,10 +210,10 @@ json Session::to_json() const {
               {"spots", spots}};
     if (set_aside_) {
         json old = json::array();
-        for (const Spot& s : set_aside_->spots) {
+        for (const Spot& s : *set_aside_) {
             old.push_back(s.readings_mm);
         }
-        j["set_aside"] = {{"side", static_cast<int>(set_aside_->side)}, {"spots", old}};
+        j["set_aside"] = old;
     }
     return j;
 }
@@ -236,28 +244,20 @@ std::optional<Session> Session::from_json(const json& j) {
     }
 
     if (json_util::has_member(j, "set_aside")) {
-        const json* object = json_util::find_object(j, "set_aside");
-        if (!object) {
+        const json* old = json_util::find_array(j, "set_aside");
+        if (!old || old->size() != kSpots) {
             return std::nullopt;
         }
-        const auto side = json_util::read_integer_field(*object, "side");
-        const json* old = json_util::find_array(*object, "spots");
-        if (!side || *side < 0 || *side >= static_cast<int>(kSides) || !old ||
-            old->size() != kDirections) {
-            return std::nullopt;
-        }
-        SetAside aside;
-        aside.side = static_cast<Side>(*side);
-        for (size_t d = 0; d < kDirections; ++d) {
-            const auto read = spot_from_json((*old)[d], *ring, aside.side);
+        std::array<Spot, kSpots> aside;
+        for (size_t i = 0; i < kSpots; ++i) {
+            const auto read = spot_from_json((*old)[i], *ring, side_of(i));
             if (!read) {
                 return std::nullopt;
             }
-            aside.spots[d] = *read;
+            aside[i] = *read;
         }
         session.set_aside_ = aside;
     }
-    session.settle();
     return session;
 }
 

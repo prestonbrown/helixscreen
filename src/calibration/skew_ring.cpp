@@ -79,6 +79,27 @@ double mismatch_of(const std::array<double, kDirections>& v) {
            2.0;
 }
 
+/// The direction whose wall offset is furthest from the middle one of the other three, when
+/// that is over kMaxWallDifferenceMm.
+std::optional<Direction> odd_one(const std::array<double, kDirections>& offsets) {
+    std::optional<Direction> odd;
+    double most = kMaxWallDifferenceMm;
+    for (size_t i = 0; i < kDirections; ++i) {
+        Spot others;
+        for (size_t other = 0; other < kDirections; ++other) {
+            if (other != i) {
+                others.readings_mm.push_back(offsets[other]);
+            }
+        }
+        const double away = std::abs(offsets[i] - middle(others).value_or(offsets[i]));
+        if (away > most) {
+            most = away;
+            odd = static_cast<Direction>(i);
+        }
+    }
+    return odd;
+}
+
 } // namespace
 
 std::optional<int> pick_ring(const tuning::PrintArea& area) {
@@ -138,7 +159,7 @@ std::optional<Result> solve(const Readings& readings) {
     std::array<double, kDirections> scale{};
     std::array<double, kDirections> outsides{};
     std::array<double, kDirections> insides{};
-    double offsets = 0.0;
+    std::array<double, kDirections> offsets{};
     for (size_t i = 0; i < kDirections; ++i) {
         const auto d = static_cast<Direction>(i);
         const auto outside = middle(readings.at(d, Side::Outside));
@@ -151,7 +172,7 @@ std::optional<Result> solve(const Readings& readings) {
         insides[i] = *inside;
         // The wall offset cancels in the sum, and the scale in the weighted difference.
         scale[i] = (*outside + *inside) / both_nominal;
-        offsets += (*outside * inside_nominal - *inside * outside_nominal) / both_nominal;
+        offsets[i] = (*outside * inside_nominal - *inside * outside_nominal) / both_nominal;
     }
 
     const double right_back = scale[static_cast<size_t>(Direction::RightBack)];
@@ -166,7 +187,10 @@ std::optional<Result> solve(const Readings& readings) {
     r.scale_y = scale[static_cast<size_t>(Direction::FrontBack)];
     r.mismatch = mismatch_of(scale);
     r.doubtful = mismatch_of(outsides) >= mismatch_of(insides) ? Side::Outside : Side::Inside;
-    r.wall_offset_mm = offsets / static_cast<double>(kDirections);
+    r.odd_walls = odd_one(offsets);
+    for (const double offset : offsets) {
+        r.wall_offset_mm += offset / static_cast<double>(kDirections);
+    }
     return r;
 }
 
