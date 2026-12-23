@@ -49,8 +49,8 @@ constexpr const char* kChannels[] = {"stable", "beta", "dev"};
 
 // The worker parses the manifest and writes NVS. Flash writes disable the cache, so its stack
 // cannot be in PSRAM (psram_thread_stack.h); internal RAM is scarce, so it exists only while a
-// check runs.
-constexpr size_t kWorkerStackBytes = 10 * 1024;
+// check runs. SLH-DSA verification keeps its working state on the stack, about 9 KB measured.
+constexpr size_t kWorkerStackBytes = 20 * 1024;
 
 // The HTTP lane bounds each fetch by its own deadlines; this only stops a lost callback from
 // holding the worker forever.

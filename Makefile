@@ -454,7 +454,7 @@ MONOCYPHER_INC := -isystem $(MONOCYPHER_DIR)
 MONOCYPHER_SRCS := $(wildcard $(MONOCYPHER_DIR)/*.c)
 MONOCYPHER_OBJS := $(patsubst $(MONOCYPHER_DIR)/%.c,$(OBJ_DIR)/monocypher/%.o,$(MONOCYPHER_SRCS))
 
-# ML-DSA-87 (mldsa-native) and SLH-DSA-SHAKE-256s (slhdsa-c): the post-quantum signatures on
+# ML-DSA-87 (mldsa-native) and SLH-DSA-SHAKE-128f (slhdsa-c): the post-quantum signatures on
 # release manifests. Verify only; lib/mldsa-native/helix_mldsa_config.h sets ML-DSA's options.
 MLDSA_DIR := lib/mldsa-native/mldsa
 SLHDSA_DIR := lib/slhdsa-c

@@ -210,13 +210,14 @@ struct ChannelFetch {
     std::string manifest, minisig, pqsig;
 };
 
+// The signatures come first, so the manifest's parse budget is judged with them already held.
 bool fetch_channel(const std::string& channel, ChannelFetch& out, std::string& error) {
     const std::string url = ota::channel_manifest_url(CONFIG_HELIX_OTA_MIRROR_URL, channel);
-    return fetch_small(url, ota::kMaxRecoveryManifestBytes, out.manifest, error) &&
-           fetch_small(url + ".minisig", ota::kMaxSignatureBytes, out.minisig, error,
+    return fetch_small(url + ".minisig", ota::kMaxSignatureBytes, out.minisig, error,
                        kDecodeBytesPerByte) &&
            fetch_small(url + std::string(release_signature::kPqSignatureSuffix),
-                       ota::kMaxPqSignatureBytes, out.pqsig, error, kDecodeBytesPerByte);
+                       ota::kMaxPqSignatureBytes, out.pqsig, error, kDecodeBytesPerByte) &&
+           fetch_small(url, ota::kMaxRecoveryManifestBytes, out.manifest, error);
 }
 
 // The manifest is parsed in internal RAM (recovery has no PSRAM); the lowest free heap since boot

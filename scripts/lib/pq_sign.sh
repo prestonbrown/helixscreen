@@ -69,7 +69,10 @@ pq_sign() {
     pq_check_key_algorithm S1 "$slh" || { echo "::error::the SLH-DSA key is not an SLH-DSA-SHAKE-128f key" >&2; return 1; }
     dir=$(mktemp -d) || return 1
     chmod 700 "$dir"
-    { openssl dgst -sha512 -binary "$manifest"; printf '%s' "$comment"; } > "$dir/msg"
+    if ! { openssl dgst -sha512 -binary "$manifest" && printf '%s' "$comment"; } > "$dir/msg"; then
+        echo "::error::could not hash $manifest" >&2
+        rm -rf "$dir"; return 1
+    fi
     {
         echo "untrusted comment: helixscreen post-quantum signatures"
         echo "trusted comment: $comment"
@@ -89,9 +92,15 @@ pq_sign() {
         local keyline
         keyline=$(pq_key_line "$tag" "$pem") || { rm -rf "$dir"; return 1; }
         # Tag and key id are the first 10 bytes of the decoded key line.
-        { printf '%s' "$keyline" | base64 -d | head -c 10; cat "$dir/sig"; } | base64 -w0 >> "$dir/out"
-        echo >> "$dir/out"
+        printf '%s' "$keyline" | base64 -d | head -c 10 > "$dir/line" &&
+            cat "$dir/sig" >> "$dir/line" && base64 -w0 "$dir/line" > "$dir/b64" &&
+            # The line as written decodes back to the key's tag, id and the signature just verified.
+            base64 -d "$dir/b64" | cmp -s - "$dir/line" &&
+            tail -c +11 "$dir/line" | cmp -s - "$dir/sig" &&
+            { cat "$dir/b64"; echo; } >> "$dir/out" ||
+            { echo "::error::could not write the $(pq_openssl_alg "$tag") line of $manifest" >&2
+              rm -rf "$dir"; return 1; }
     done
-    mv "$dir/out" "$out"
+    mv "$dir/out" "$out" || { rm -rf "$dir"; return 1; }
     rm -rf "$dir"
 }

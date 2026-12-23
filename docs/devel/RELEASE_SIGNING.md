@@ -283,9 +283,11 @@ be able to check and cannot: no signature, no manifest, no verifier (Preston, 20
 verifier that cannot run only warns, because a printer whose temp directory will not execute
 would otherwise need an override for every update.
 
-`HELIX_RELEASE_PUBKEY=<base64 key line>` makes the verifier trust that key instead of the
-compiled-in ones (`helix-verify --key`), for a test server and the end-to-end tests, as
-`release_pubkey` does for the app. The installer warns whenever it is set.
+`HELIX_RELEASE_PUBKEY=<base64 key line>` with `HELIX_RELEASE_PQ_PUBKEYS=<path to a .pq.pub
+file>` makes the verifier trust those keys instead of the compiled-in ones (`helix-verify --key
+--pq-keys`), for a test server and the end-to-end tests, as `release_pubkey` and
+`release_pq_pubkeys` do for the app. One without the other verifies nothing. The installer warns
+whenever either is set.
 
 `TMP_DIR`, where the verifier is copied, hashed and run, is never a directory someone else made
 first: an existing scratch dir must be a real directory owned by the installing user that
