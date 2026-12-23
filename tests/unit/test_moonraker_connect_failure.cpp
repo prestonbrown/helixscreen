@@ -92,7 +92,8 @@ class LoopbackListener {
 };
 
 /// Connect once with reconnect off and wait for the attempt's on_disconnected.
-ConnectFailureKind failure_after_one_attempt(const std::string& url) {
+ConnectFailureKind failure_after_one_attempt(const std::string& url,
+                                             std::chrono::seconds wait = std::chrono::seconds(5)) {
     auto loop = std::make_shared<hv::EventLoopThread>();
     loop->start();
     auto client = std::make_unique<MoonrakerClient>(loop->loop());
@@ -102,7 +103,7 @@ ConnectFailureKind failure_after_one_attempt(const std::string& url) {
     client->connect(url.c_str(), []() {}, [&closed]() { closed.store(true); });
     client->set_auto_reconnect(false);
 
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    const auto deadline = std::chrono::steady_clock::now() + wait;
     while (!closed.load() && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -131,6 +132,15 @@ TEST_CASE("A peer that accepts TCP and drops the upgrade is not called refused",
     listener.accept_and_drop();
 
     CHECK(failure_after_one_attempt(listener.url()) == ConnectFailureKind::Unknown);
+}
+
+// A proxy up with its backend hung accepts TCP and never answers the upgrade. The
+// attempt must still end, at the upgrade deadline (10 s at least), so the
+// reconnect and the connection-failed escalation run.
+TEST_CASE("An upgrade nobody answers ends the attempt",
+          "[moonraker][client][connect_failure][eventloop][slow]") {
+    LoopbackListener silent(/*listening=*/true);
+    failure_after_one_attempt(silent.url(), std::chrono::seconds(15));
 }
 
 TEST_CASE("A new attempt does not report the previous attempt's failure",

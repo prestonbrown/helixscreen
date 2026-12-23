@@ -115,6 +115,7 @@ LVGL 9.5 removed the entire XML system from core. These patches are now in `lib/
 | `libhv-tcpclient-reconnect-resilience.patch` | `TcpClient` reconnect hardening: re-resolve the host on every retry (a hostname whose IP changed is no longer dialed at its stale address forever), guard the reconnect timer against a stopped event loop, defer old-channel destruction to the loop thread (the onclose closure was freed while still running), and reschedule instead of dropping the retry chain on transient `::socket()` failures |
 | `libhv-websocket-backoff-on-upgrade.patch` | Undo `open()`'s premature backoff reset when the upgrade handshake never reached WS_OPENED — a failing upgrade used to restart the reconnect delay from scratch on every attempt |
 | `libhv-websocket-open-install-once.patch` | Install the TcpClient-level channel callbacks exactly once in the constructor — `open()` reassigned those `std::function` members from the caller's thread, freeing the closure's heap storage under a concurrently running callback |
+| `libhv-websocket-upgrade-deadline.patch` | The upgrade reply gets the connect timeout, floored at 10 s, as a read deadline, cleared once the socket opens, so a peer that accepts TCP and never answers closes the channel and the normal reconnect and backoff run |
 
 ## Lua Patches
 
