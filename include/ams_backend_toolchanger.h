@@ -207,11 +207,22 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         t.supports_auto_heat_on_unload = true;
         return t;
     }();
+    /// Tools that are heads fixed to the machine (toolchanger_addon::
+    /// fixed_head_extruders()): nothing docks, and which head is active says
+    /// nothing about filament, so the active head still accepts Load.
+    static constexpr BackendTraits kTraitsFixedHeads = [] {
+        BackendTraits t = kTraits;
+        t.carriage_can_be_empty = false;
+        t.heads_are_fixed = true;
+        t.load_feeds_filament = true;
+        return t;
+    }();
     [[nodiscard]] BackendTraits traits() const override {
-        BackendTraits t = tool_feed_.present ? (tool_feed_.has_unload() ? kTraitsWithFeedAndUnload
-                                                                        : kTraitsWithFeed)
-                          : mounts_to_feed_  ? kTraitsMountFeed
-                                             : kTraits;
+        BackendTraits t = !fixed_head_extruders_.empty() ? kTraitsFixedHeads
+                          : tool_feed_.present ? (tool_feed_.has_unload() ? kTraitsWithFeedAndUnload
+                                                                          : kTraitsWithFeed)
+                          : mounts_to_feed_    ? kTraitsMountFeed
+                                               : kTraits;
         // A firmware feed that mounts a docked head changes tools inside the load
         // or unload, which a paused print cannot absorb: refused while paused.
         // Nothing homes, so a plain swap keeps the paused-swap confirmation.
@@ -227,6 +238,13 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// (toolchanger_addon::feeds_through_mount()). Set from discovery.
     void set_mounts_to_feed(bool mounts) {
         mounts_to_feed_ = mounts;
+    }
+
+    /// toolchanger_addon::fixed_head_extruders(): each slot's extruder where the
+    /// heads never dock, whose active one is `toolhead.extruder`. Empty on every
+    /// machine that swaps tools. Set from discovery, before start().
+    void set_fixed_head_extruders(std::vector<std::string> extruders) {
+        fixed_head_extruders_ = std::move(extruders);
     }
 
     /// A load or unload running its mount-to-feed sequence, and not already
@@ -448,6 +466,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// unload mounts the tool before it retracts, so being off the carriage is
     /// no reason to refuse it. Withdrawn while the dock sensors are faulted,
     /// since the run's mount and restore both depend on them.
+    ///
+    /// Fixed heads answer the same for the same reason: any head may hold
+    /// filament, and an unload aimed at one changes to it first.
     [[nodiscard]] bool slot_filament_parked_in_toolhead(int slot_index) const override;
 
     /// A swap is SELECTING for its whole duration on a controller that names no
@@ -878,6 +899,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] std::string park_gcode() const;
 
     bool mounts_to_feed_ = false;
+    /// See set_fixed_head_extruders(). Read-only after start().
+    std::vector<std::string> fixed_head_extruders_;
     /// toolchanger_addon::tool_number_style() of the discovered printer. Set
     /// by set_discovery() before start(), read-only after.
     helix::ui::ToolNumberStyle tool_number_style_ = helix::ui::ToolNumberStyle::Physical;
