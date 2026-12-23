@@ -73,6 +73,15 @@ write_fixture_makefile() {
         "	$prereqs" > "$FIXTURE_DIR/Makefile"
 }
 
+# lib/ headers are system headers, which no .d file lists.
+@test "a changed library header is checked through the source files that name it" {
+    command -v clang++ >/dev/null || skip "no clang++"
+    write_fixture_makefile
+    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" --make-root "$FIXTURE_DIR" \
+        lib/mldsa-native/helix_mldsa_config.h
+    contains "clang syntax check: 1 TU(s)" "$output"
+}
+
 # Narrowing inside braces is a warning under g++ and an error under clang.
 @test "a make-derived command fails the gate on code clang rejects" {
     write_guarded_tu
