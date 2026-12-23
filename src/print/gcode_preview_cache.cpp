@@ -23,9 +23,11 @@ struct LeaseRegistry {
     std::unordered_map<std::string, int> counts;
 };
 
+// Never destroyed: the parked viewer handoff is itself a static and releases its
+// lease into this registry while statics are torn down at exit.
 LeaseRegistry& lease_registry() {
-    static LeaseRegistry reg;
-    return reg;
+    static auto* reg = new LeaseRegistry();
+    return *reg;
 }
 
 } // namespace
