@@ -120,6 +120,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .dryer = &afc,
          .retention = &afc,
          .lane_faults = &afc,
+         .edit_follow_up = &afc,
          .park = &afc},
         {.backend = &cfs,
          .calibration = &cfs,

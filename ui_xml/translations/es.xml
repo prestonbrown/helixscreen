@@ -3427,6 +3427,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." es="Mueve a mano el cabezal al centro y la cama hasta abajo."/>
   <translation tag="Move the toolhead end to end by hand to spread it." es="Mueve el cabezal a mano de extremo a extremo para repartirlo."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." es="Mueve el cabezal, haz origen de los ejes, nivela la cama y ajusta temperaturas, ventiladores y otros parámetros de movimiento."/>
+  <translation tag="Move this tag?" es="¿Mover esta etiqueta?"/>
   <translation tag="Move would go past the printer&apos;s limits" es="El movimiento superaría los límites de la impresora"/>
   <translation tag="Moved" es="Movido"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." es="Mueve el cabezal para medir frecuencias de vibración en cada eje. Tarda 2-3 minutos. La impresora hará ruido — esto es normal."/>
@@ -6041,7 +6042,9 @@
   <translation tag="The step didn&apos;t finish" es="El paso no terminó"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." es="La máscara de subred no es válida. Usa un formato como 255.255.255.0 o 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." es="La etiqueta de {} pertenece a la bobina #{} de Spoolman. ¿Pasarla a la bobina #{}? Si no, la impresora volverá a la bobina anterior la próxima vez que lea la etiqueta."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" es="La etiqueta de {} pertenece a la bobina #{}. ¿Pasarla a la bobina #{}?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." es="El lector de etiquetas fija Pressure Advance en esta impresora, por lo que un valor guardado en la bobina no se usaría."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" es="No se movió la etiqueta: la bobina o la etiqueta cambió"/>
   <translation tag="The tag was not remembered: the spool changed" es="No se recordó la etiqueta: la bobina cambió"/>
   <translation tag="The temperature was changed elsewhere." es="La temperatura se cambió desde otro lugar."/>
   <translation tag="The tensioners pull each belt to its target" es="Los tensores llevan cada correa a su tensión objetivo"/>

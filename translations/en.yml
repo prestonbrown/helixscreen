@@ -3537,6 +3537,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: Move the printhead to the middle and the bed to the bottom by hand.
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.'
+  Move this tag?: Move this tag?
   Move would go past the printer's limits: Move would go past the printer's limits
   Moved: Moved
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -6185,7 +6186,9 @@ translations:
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   : 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'The tag on {} belongs to spool #{}. Move it to spool #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.
+  'The tag was not moved: the spool or the tag changed': 'The tag was not moved: the spool or the tag changed'
   'The tag was not remembered: the spool changed': 'The tag was not remembered: the spool changed'
   The temperature was changed elsewhere.: The temperature was changed elsewhere.
   The tensioners pull each belt to its target: The tensioners pull each belt to its target

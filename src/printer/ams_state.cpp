@@ -13,6 +13,8 @@
 
 #include "ams_state.h"
 
+#include "ui_ams_edit_follow_up.h"
+
 #include "ams_backend_registry.h"
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
@@ -469,6 +471,7 @@ void AmsState::clear_backends() {
     tag_link_tracker_.clear();
     firmware_link_tracker_.clear();
     tag_pairing_tracker_.clear();
+    tag_moves_.clear();
     // A hold describes an operation on the departing backend.
     optimistic_action_until_.reset();
     // Every trace describes the departing backend's buffers.
@@ -2806,6 +2809,9 @@ bool AmsState::external_spool_feeds() const {
 
 AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                                     SlotEditOrigin origin) {
+    if (origin == SlotEditOrigin::User) {
+        tag_moves_.erase(slot_index);
+    }
     AmsError err = commit_slot_edit_unrecorded(slot_index, original, info);
     // Before the result is kept: the listener may take the spool off another lane, which
     // commits an edit of its own.
@@ -2818,7 +2824,10 @@ AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, co
         info.spoolman_id != original.spoolman_id && (err.success() || err.partially_applied)) {
         const std::string uid = tag_pairing_tracker_.lane_uid(slot_index);
         if (const auto pick = tag_pairing_tracker_.user_picked(slot_index, info.spoolman_id)) {
-            store_tag_pairing(slot_index, uid, *pick);
+            AmsBackend* backend = get_backend();
+            if (backend == nullptr || !hold_tag_move(*backend, slot_index, uid, *pick)) {
+                store_tag_pairing(slot_index, uid, *pick);
+            }
         }
     }
     return err;
@@ -3017,6 +3026,7 @@ void AmsState::set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairi
     tag_pairings_ = std::move(pairings);
     ++tag_pairings_generation_;
     tag_pairing_tracker_.clear();
+    tag_moves_.clear();
 }
 
 std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid) {
@@ -3056,9 +3066,52 @@ std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_inde
             });
     }
     if (const std::optional<int> pick = tag_pairing_tracker_.observe(slot_index, uid)) {
-        store_tag_pairing(slot_index, uid, *pick);
+        if (hold_tag_move(backend, slot_index, uid, *pick)) {
+            // The pick was the user's, made before the pairing answer came.
+            const SlotInfo info = backend.get_slot_info(slot_index);
+            helix::ui::offer_edit_follow_up(slot_index, info, info);
+        } else {
+            store_tag_pairing(slot_index, uid, *pick);
+        }
     }
     return tag_pairing_tracker_.lane_spool(slot_index);
+}
+
+bool AmsState::hold_tag_move(AmsBackend& backend, int slot_index, const std::string& uid,
+                             int spool_id) {
+    const std::optional<int> from = tag_pairing_tracker_.paired_spool(uid);
+    if (!backend.asks_before_moving_tag() || !from || *from == spool_id) {
+        return false;
+    }
+    tag_moves_[slot_index] = TagMove{uid, *from, spool_id, false};
+    return true;
+}
+
+std::optional<int> AmsState::tag_move_question(int slot_index, int spool_id) {
+    const auto it = tag_moves_.find(slot_index);
+    if (it == tag_moves_.end() || it->second.asked || it->second.to != spool_id) {
+        return std::nullopt;
+    }
+    it->second.asked = true;
+    return it->second.from;
+}
+
+bool AmsState::confirm_tag_move(int slot_index, int spool_id) {
+    const auto it = tag_moves_.find(slot_index);
+    if (it == tag_moves_.end() || it->second.to != spool_id) {
+        return false;
+    }
+    const TagMove move = it->second;
+    tag_moves_.erase(it);
+    const AmsBackend* backend = get_backend();
+    if (!tag_pairings_ || backend == nullptr ||
+        tag_pairing_tracker_.lane_uid(slot_index) != move.uid ||
+        backend->get_slot_info(slot_index).spoolman_id != spool_id ||
+        tag_pairing_tracker_.paired_spool(move.uid) == spool_id) {
+        return false;
+    }
+    store_tag_pairing(slot_index, move.uid, spool_id);
+    return true;
 }
 
 void AmsState::store_tag_pairing(int slot_index, const std::string& uid, int spool_id) {

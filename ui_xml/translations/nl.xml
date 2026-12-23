@@ -3427,6 +3427,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." nl="Beweeg de printkop met de hand naar het midden en het bed naar beneden."/>
   <translation tag="Move the toolhead end to end by hand to spread it." nl="Beweeg de printkop met de hand van uiterste naar uiterste om het te verdelen."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." nl="Beweeg de printkop, home de assen, level het bed en stel temperaturen, ventilatoren en andere bewegingsinstellingen fijn af."/>
+  <translation tag="Move this tag?" nl="Deze tag verplaatsen?"/>
   <translation tag="Move would go past the printer&apos;s limits" nl="Beweging zou buiten de grenzen van de printer gaan"/>
   <translation tag="Moved" nl="Verplaatst"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." nl="Beweegt de printkop om trillingsfrequenties per as te meten. Duurt 2-3 minuten. De printer maakt geluid — dat is normaal."/>
@@ -6041,7 +6042,9 @@
   <translation tag="The step didn&apos;t finish" nl="De stap is niet voltooid"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." nl="Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." nl="De tag op {} hoort bij Spoolman-spoel #{}. Verplaatsen naar spoel #{}? Zo niet, dan gaat de printer terug naar de oude spoel zodra hij de tag weer leest."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" nl="De tag op {} hoort bij spoel #{}. Verplaatsen naar spoel #{}?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." nl="De taglezer stelt Pressure advance in op deze printer, dus een op de spoel opgeslagen waarde zou niet worden gebruikt."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" nl="De tag is niet verplaatst: de spoel of de tag is gewijzigd"/>
   <translation tag="The tag was not remembered: the spool changed" nl="De tag is niet onthouden: de spoel is gewijzigd"/>
   <translation tag="The temperature was changed elsewhere." nl="De temperatuur is elders gewijzigd."/>
   <translation tag="The tensioners pull each belt to its target" nl="De spanners trekken elke riem naar zijn doelwaarde"/>

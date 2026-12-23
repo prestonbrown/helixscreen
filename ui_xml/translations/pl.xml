@@ -3487,6 +3487,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." pl="Przesuń ręcznie głowicę na środek, a stół na sam dół."/>
   <translation tag="Move the toolhead end to end by hand to spread it." pl="Przesuń głowicę ręcznie od końca do końca, aby go rozprowadzić."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." pl="Przesuwaj głowicę, bazuj osie, poziomuj stół i dostrajaj temperatury, wentylatory i inne ustawienia ruchu."/>
+  <translation tag="Move this tag?" pl="Przenieść ten tag?"/>
   <translation tag="Move would go past the printer&apos;s limits" pl="Ruch wyszedłby poza limity drukarki"/>
   <translation tag="Moved" pl="Przesunięto"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." pl="Przesuwa głowicę, aby zmierzyć częstotliwości drgań każdej osi. Trwa 2-3 minuty. Drukarka będzie hałasować — to normalne."/>
@@ -6113,7 +6114,9 @@
   <translation tag="The step didn&apos;t finish" pl="Krok się nie zakończył"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." pl="Maska podsieci jest nieprawidłowa. Użyj formy 255.255.255.0 lub 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." pl="Tag na {} należy do szpuli Spoolman #{}. Przenieść go do szpuli #{}? Jeśli nie, drukarka wróci do poprzedniej szpuli przy następnym odczycie tagu."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" pl="Tag na {} należy do szpuli #{}. Przenieść go do szpuli #{}?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." pl="Czytnik tagów ustawia Pressure advance na tej drukarce, więc wartość zapisana na szpuli nie zostałaby użyta."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" pl="Tag nie został przeniesiony: szpula lub tag się zmienił"/>
   <translation tag="The tag was not remembered: the spool changed" pl="Tag nie został zapamiętany: szpula się zmieniła"/>
   <translation tag="The temperature was changed elsewhere." pl="Temperatura została zmieniona gdzie indziej."/>
   <translation tag="The tensioners pull each belt to its target" pl="Napinacze naciągają każdy pas do wartości docelowej"/>

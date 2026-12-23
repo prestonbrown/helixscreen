@@ -3427,6 +3427,7 @@
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." de="Bewegen Sie den Werkzeugkopf von Hand in die Mitte und das Heizbett ganz nach unten."/>
   <translation tag="Move the toolhead end to end by hand to spread it." de="Werkzeugkopf von Hand hin und her bewegen, um es zu verteilen."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." de="Verfahren Sie den Druckkopf, referenzieren Sie Achsen, nivellieren Sie das Bett und justieren Sie Temperaturen, Lüfter und weitere Bewegungseinstellungen."/>
+  <translation tag="Move this tag?" de="Dieses Tag verschieben?"/>
   <translation tag="Move would go past the printer&apos;s limits" de="Bewegung würde über die Grenzen des Druckers hinausgehen"/>
   <translation tag="Moved" de="Bewegt"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." de="Bewegt den Druckkopf, um Vibrationsfrequenzen auf jeder Achse zu messen. Dauert 2-3 Minuten. Der Drucker wird Geräusche machen — das ist normal."/>
@@ -6041,7 +6042,9 @@
   <translation tag="The step didn&apos;t finish" de="Der Schritt wurde nicht abgeschlossen"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." de="Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." de="Das Tag an {} gehört zu Spoolman-Spule #{}. Zu Spule #{} verschieben? Andernfalls wechselt der Drucker beim nächsten Lesen des Tags zur alten Spule zurück."/>
+  <translation tag="The tag on {} belongs to spool #{}. Move it to spool #{}?" de="Das Tag an {} gehört zu Spule #{}. Zu Spule #{} verschieben?"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." de="Der Tag-Leser legt Pressure Advance auf diesem Drucker fest, ein auf der Spule gespeicherter Wert würde daher nicht verwendet."/>
+  <translation tag="The tag was not moved: the spool or the tag changed" de="Das Tag wurde nicht verschoben: Die Spule oder das Tag hat sich geändert"/>
   <translation tag="The tag was not remembered: the spool changed" de="Das Tag wurde nicht gemerkt: Die Spule hat sich geändert"/>
   <translation tag="The temperature was changed elsewhere." de="Die Temperatur wurde anderswo geändert."/>
   <translation tag="The tensioners pull each belt to its target" de="Die Spanner ziehen jeden Riemen auf seinen Zielwert"/>

@@ -812,6 +812,23 @@ class AmsState {
     void set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings);
 
     /**
+     * @brief The spool a lane's tag is paired with, when the user's pick of
+     *        @p spool_id for the lane waits on their answer to move it
+     *
+     * Asked once per pick: nullopt after the question was put, and for a pick
+     * that moves nothing. Main thread only.
+     */
+    [[nodiscard]] std::optional<int> tag_move_question(int slot_index, int spool_id);
+
+    /**
+     * @brief The user agreed to move the tag's pairing to the lane's spool
+     *
+     * Checks again that the tag, the lane's spool and the pairing are as asked
+     * about. False when they are not, with nothing stored. Main thread only.
+     */
+    bool confirm_tag_move(int slot_index, int spool_id);
+
+    /**
      * @brief Set callback for mock backend gcode response injection
      *
      * Stored and applied to any mock backends when they are added.
@@ -2654,6 +2671,10 @@ class AmsState {
     /// spool itself, which have no UID to pair. nullopt with no store, no seated
     /// tag, or no answer yet.
     std::optional<int> sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid);
+    /// Hold the pairing of lane @p slot_index's tag @p uid back for the user's answer when
+    /// the backend asks first and the tag is paired with another spool than @p spool_id.
+    /// False: the pairing is to be stored now.
+    bool hold_tag_move(AmsBackend& backend, int slot_index, const std::string& uid, int spool_id);
     /// Store the pairing of @p uid with @p spool_id, and settle the tracker
     /// with the store's answer.
     void store_tag_pairing(int slot_index, const std::string& uid, int spool_id);
@@ -2723,6 +2744,14 @@ class AmsState {
     helix::ams::TagSpoolLinkTracker firmware_link_tracker_;
     /// Tag UID pairings, and the store they come from (null: none).
     helix::ams::SpoolTagPairingTracker tag_pairing_tracker_;
+    /// A pairing move waiting for the user, per lane.
+    struct TagMove {
+        std::string uid;
+        int from = 0;
+        int to = 0;
+        bool asked = false;
+    };
+    std::unordered_map<int, TagMove> tag_moves_;
     std::shared_ptr<helix::ams::ISpoolTagPairings> tag_pairings_;
     /// Bumped with each store set, so an answer from the store before (another
     /// printer's Spoolman) is dropped.

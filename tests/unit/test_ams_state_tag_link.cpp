@@ -104,6 +104,11 @@ class TaggedMock : public AmsBackendMock, public ISpoolmanTagLinks, public IFirm
     /// Lanes whose reader serves other lanes too.
     std::set<int> shared_lanes;
     bool unit_absent = false;
+    bool asks_first = false;
+
+    [[nodiscard]] bool asks_before_moving_tag() const override {
+        return asks_first;
+    }
 };
 
 SpoolInfo make_spool(int id, std::string vendor) {
@@ -429,6 +434,10 @@ TEST_CASE_METHOD(TagLinkFixture, "a pick whose pairing is not written stays on t
 
 TEST_CASE_METHOD(TagLinkFixture, "a pick made while the tag's lookup is out stays on the lane",
                  "[ams][tag_link][tag_pairing]") {
+    // A backend that asks first leaves the pairing where it is until the user agrees.
+    const bool asks = GENERATE(false, true);
+    CAPTURE(asks);
+    backend->asks_first = asks;
     auto store = use_pairings();
     store->pairings[kUid] = kTaggedSpool;
     store->hold_lookups = true;
@@ -442,7 +451,15 @@ TEST_CASE_METHOD(TagLinkFixture, "a pick made while the tag's lookup is out stay
     frame();
     frame();
     CHECK(linked() == kOtherSpool);
-    CHECK(store->pairings.at(kUid) == kOtherSpool);
+    CHECK(store->pairings.at(kUid) == (asks ? kTaggedSpool : kOtherSpool));
+    if (asks) {
+        auto& ams = AmsState::instance();
+        CHECK(ams.tag_move_question(0, kOtherSpool) == kTaggedSpool);
+        CHECK_FALSE(ams.tag_move_question(0, kOtherSpool).has_value());
+        CHECK_FALSE(ams.confirm_tag_move(0, kTaggedSpool));
+        CHECK(ams.confirm_tag_move(0, kOtherSpool));
+        CHECK(store->pairings.at(kUid) == kOtherSpool);
+    }
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "an answer from the store before a switch is dropped",

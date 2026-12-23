@@ -494,6 +494,17 @@ class AmsBackend : public AmsCapabilityHost {
     }
 
     /**
+     * @brief Whether a spool the user picks for a lane whose tag is paired with
+     *        another spool asks before the pairing moves
+     *
+     * The backend then answers the question through IEditFollowUp. One that
+     * returns false moves the pairing without asking.
+     */
+    [[nodiscard]] virtual bool asks_before_moving_tag() const {
+        return false;
+    }
+
+    /**
      * @brief Whether the firmware keeps @p slot_index's filament record from
      *        the spool's tag and refuses edits to it
      *
