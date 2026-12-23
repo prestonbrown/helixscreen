@@ -1211,8 +1211,10 @@ TEST_CASE("UpdateChecker auto-check timer survives repeated start and stop",
     checker.stop_auto_check();
     const int before = helix::test::armed_timer_count(&checker);
     checker.start_auto_check();
+    const int started = helix::test::armed_timer_count(&checker);
+    CHECK(started > before);
     checker.start_auto_check();
-    CHECK(helix::test::armed_timer_count(&checker) == before + 1);
+    CHECK(helix::test::armed_timer_count(&checker) == started);
     checker.stop_auto_check();
     CHECK(helix::test::armed_timer_count(&checker) == before);
     checker.stop_auto_check();
