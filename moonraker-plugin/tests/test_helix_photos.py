@@ -448,7 +448,8 @@ class TestFrontendPort:
         assert tried[-1] == "http://127.0.0.1:4408/webcam/?action=snapshot"
         tried.clear()
         await component.photos.capture(dict(_added()["job"]), KIND_LAYER)
-        assert tried == ["http://127.0.0.1:4408/webcam/?action=snapshot"]
+        # The finish photo can still be on its way, so the same address may be asked twice.
+        assert set(tried) == {"http://127.0.0.1:4408/webcam/?action=snapshot"}
         status = await component._handle_status(MockWebRequest({}))
         assert status["features"][PHOTOS_FEATURE]["available"] is True
 
