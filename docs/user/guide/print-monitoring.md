@@ -274,7 +274,7 @@ HelixScreen has no sensitivity setting. The U1 keeps its own level for each chec
 - To change a level, type one of these in the Mainsail or Fluidd console (firmware release `Snapmaker/u1-klipper` main, December 2026):
   - `DEFECT_DETECTION_CONFIG NOODLE_SENSITIVITY=high` (spaghetti: `high` or `low`)
   - `DEFECT_DETECTION_CONFIG CLEAN_BED_SENSITIVITY=high` (foreign object, the Bed Clear Check: `high` or `low`)
-  - `DEFECT_DETECTION_CONFIG WRAPHEAD_SENSITIVITY=medium` (the check with three levels, probably the one the printer calls air printing: `high`, `medium` or `low`)
+  - `DEFECT_DETECTION_CONFIG WRAPHEAD_SENSITIVITY=medium` (the firmware's "wraphead" check, `high`, `medium` or `low`; not confirmed to be the printer's Air Printing Detection)
 - `high` flags sooner and `low` flags later. The command saves the level; it survives a restart.
 
 ---
