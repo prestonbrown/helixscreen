@@ -1326,6 +1326,22 @@ TEST_CASE_METHOD(EditorFixture,
     CHECK(copies[0]["dest"] == "config/.helix_backups/printer.cfg.helix_backup");
 }
 
+TEST_CASE_METHOD(EditorFixture, "a subfolder file is backed up into the same subfolder",
+                 "[plugin_config_edit][config][editor]") {
+    api.set_config_files({{"conf.d/a.cfg", kShaperInclude}});
+    editor.backup_file(api, "conf.d/a.cfg", nullptr, nullptr);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    // Moonraker copies into an existing directory only, so each level is made first
+    const auto dirs = client.params_of("server.files.post_directory");
+    REQUIRE(dirs.size() == 2);
+    CHECK(dirs[0]["path"] == "config/.helix_backups");
+    CHECK(dirs[1]["path"] == "config/.helix_backups/conf.d");
+    const auto copies = client.params_of("server.files.copy");
+    REQUIRE(copies.size() == 1);
+    CHECK(copies[0]["dest"] == "config/.helix_backups/conf.d/a.cfg.helix_backup");
+}
+
 // The plugin route checks the merged config too
 
 namespace {

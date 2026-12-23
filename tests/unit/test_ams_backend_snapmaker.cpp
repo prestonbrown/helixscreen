@@ -970,3 +970,19 @@ TEST_CASE_METHOD(SnapmakerFixture,
         CHECK(idle_reg->get_system_info().operation_phase == c.phase);
     }
 }
+
+TEST_CASE_METHOD(SnapmakerFixture,
+                 "Snapmaker publishes whether the active head's port has filament",
+                 "[ams][snapmaker][empty_port]") {
+    lv_init_safe();
+    AmsState::instance().init_subjects(false);
+    helix::test::RegisteredWired<AmsBackendSnapmaker> backend;
+    lv_subject_t* port = AmsState::instance().get_active_tool_port_present_subject();
+    for (bool present : {true, false}) {
+        SnapmakerTestAccess::set_current_tool(*backend, 2);
+        SnapmakerTestAccess::set_port_sensor_present(*backend, 2, present);
+        backend->fire_status(json{{"print_stats", {{"state", "paused"}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(lv_subject_get_int(port) == (present ? 1 : 0));
+    }
+}

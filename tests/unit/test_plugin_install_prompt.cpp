@@ -428,6 +428,25 @@ TEST_CASE_METHOD(PromptFixture,
     }
 }
 
+TEST_CASE_METHOD(PromptFixture, "an install whose prompt closed while it ran still restarts",
+                 "[plugin_installer][print_select]") {
+    scripts.write_script("exit 0");
+    set_plugin_installed(false);
+    REQUIRE(prompt() != nullptr);
+    const int restarts_before = moonraker_restarts();
+    std::vector<ToastSeverity> toasts;
+    ui::set_test_toast_hook(
+        [&](ToastSeverity severity, const std::string&, uint32_t) { toasts.push_back(severity); });
+
+    press("btn_install");
+    Modal::hide(prompt(), ModalCloseReason::BackdropTap);
+    test::settle_slow_lane([&] { drain(); });
+
+    CHECK(moonraker_restarts() == restarts_before + 1);
+    CHECK(toasts == std::vector<ToastSeverity>{ToastSeverity::SUCCESS});
+    ui::set_test_toast_hook(nullptr);
+}
+
 TEST_CASE_METHOD(PromptFixture, "uninstalling from Advanced does not open the install prompt",
                  "[plugin_installer][print_select][advanced]") {
     helix::ui::modal_init_subjects();

@@ -176,6 +176,14 @@ TEST_CASE_METHOD(NextMediaFixture, "a metadata answer for a job no longer first 
     }
 }
 
+TEST_CASE_METHOD(NextMediaFixture, "a queue change notification reads the queue again",
+                 "[job_queue]") {
+    const int before = client.call_count("server.job_queue.status");
+    client.dispatch_method_callback("notify_job_queue_changed", nlohmann::json::object());
+    drain();
+    CHECK(client.call_count("server.job_queue.status") == before + 1);
+}
+
 TEST_CASE_METHOD(NextMediaFixture, "the thumbnail subject is never empty",
                  "[job_queue][next_media]") {
     CHECK(thumbnail_subject() == PrinterPrintState::no_thumbnail_placeholder());

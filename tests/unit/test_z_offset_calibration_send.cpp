@@ -1559,6 +1559,19 @@ TEST_CASE_METHOD(ZOffsetRunFixture,
         break;
     }
 
+    // Warming the bed first is the owner's choice, offered only while Z offset is ticked.
+    lv_obj_t* warm_chip = lv_obj_find_by_name(overlay.get_root(), "cal_run_zoffset_warm");
+    REQUIRE(warm_chip != nullptr);
+    lv_subject_t* warm = lv_xml_get_subject(nullptr, "cal_run_zoffset_warm");
+    CHECK(lv_subject_get_int(warm) == 0);
+    overlay.toggle_zoffset_warm_bed();
+    settle();
+    CHECK(lv_subject_get_int(warm) == 1);
+    CHECK_FALSE(lv_obj_is_hidden(warm_chip));
+    overlay.toggle_pick("z_offset");
+    settle();
+    CHECK(lv_obj_is_hidden(warm_chip));
+
     overlay.close();
     settle();
 }

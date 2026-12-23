@@ -78,7 +78,7 @@ class PluginStatusScriptedClient : public helix::MoonrakerClient {
         helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/,
         uint32_t /*timeout_ms*/ = 0, bool /*silent*/ = false,
         std::optional<helix::rpc_error_policy::CallerIntent> /*intent*/ = std::nullopt) override {
-        if (method == "server.helix.status" && success_cb) {
+        if ((method == "server.helix.status" || method == "printer.objects.query") && success_cb) {
             success_cb(json{{"jsonrpc", "2.0"}, {"result", result_}});
         }
         return 1;
@@ -88,6 +88,23 @@ class PluginStatusScriptedClient : public helix::MoonrakerClient {
     json result_;
 };
 } // namespace
+
+TEST_CASE("a config file query with nothing to read tells its caller", "[print][api]") {
+    PrinterState state;
+    state.init_subjects(false);
+    for (const json& result :
+         {json{{"status", json::object()}}, json{{"status", {{"configfile", json::object()}}}}}) {
+        CAPTURE(result.dump());
+        PluginStatusScriptedClient client(result);
+        MoonrakerAPI api(client, state);
+        bool read = false;
+        std::optional<MoonrakerErrorType> error;
+        api.query_configfile([&](const json&) { read = true; },
+                             [&](const MoonrakerError& err) { error = err.type; });
+        CHECK_FALSE(read);
+        CHECK(error == MoonrakerErrorType::PARSE_ERROR);
+    }
+}
 
 TEST_CASE("a plugin status that names no version reports none", "[print][api][plugin_installer]") {
     PrinterState state;

@@ -675,6 +675,20 @@ TEST_CASE("INDX Suite: indx_api.stop, last_pickup and last_park", "[ams][indx][s
     CHECK(none->last_pickup->tool == -1);
 }
 
+TEST_CASE("INDX Suite: a partial update carries speed modes, last pickup and printing",
+          "[ams][indx][suite][status]") {
+    indx::Reading held;
+    indx::Reading update;
+    update.speed_modes = std::vector<std::string>{"race"};
+    update.last_pickup.emplace().tool = 2;
+    update.printing = true;
+    indx::merge(held, update);
+    CHECK(held.speed_modes == std::vector<std::string>{"race"});
+    REQUIRE(held.last_pickup.has_value());
+    CHECK(held.last_pickup->tool == 2);
+    CHECK(held.printing == true);
+}
+
 TEST_CASE("INDX Suite: the fault tool is the half-seated one, else one INDX marks for attention",
           "[ams][indx][suite][fault]") {
     indx::Reading r;

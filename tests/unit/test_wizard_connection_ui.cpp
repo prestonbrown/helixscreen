@@ -61,6 +61,13 @@ TEST_CASE_METHOD(WizardConnectionGateFixture,
     CHECK(std::string(lv_subject_get_string(port)) == "7125");
 }
 
+TEST_CASE_METHOD(WizardConnectionGateFixture, "Connection step: cleanup expires pending callbacks",
+                 "[wizard][connection]") {
+    auto tok = step->lifetime_token_for_test();
+    step->cleanup();
+    CHECK(tok.expired());
+}
+
 // Klipper-down dead end: the step never skips and raises no Skip button, so a Next gated on
 // hardware discovery walls in a printer with Moonraker up and Klipper in `error`.
 TEST_CASE_METHOD(WizardConnectionGateFixture,

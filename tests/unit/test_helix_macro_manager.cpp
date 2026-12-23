@@ -284,6 +284,12 @@ TEST_CASE_METHOD(MacroManagerTestFixture,
         CHECK(error->method == "upload_file");
         CHECK(error->type == row.outcome);
     }
+    // A download refuses a traversing path before it looks for a server
+    std::optional<MoonrakerError> refused;
+    api_.transfers().download_file("config", "../../etc/passwd", nullptr,
+                                   [&](const MoonrakerError& err) { refused = err; });
+    REQUIRE(refused.has_value());
+    CHECK(refused->type == Refused);
 }
 
 // Staging Flow via the Mock File API
@@ -381,6 +387,22 @@ TEST_CASE_METHOD(MacroUploadFixture,
     CHECK(error->method == "download_file");
     CHECK(error->type == MoonrakerErrorType::CONNECTION_LOST);
     CHECK_FALSE(error->message.empty());
+}
+
+TEST_CASE_METHOD(MacroUploadFixture, "MacroManager - a failed install upload reaches on_error",
+                 "[config][install]") {
+    hardware_.parse_objects(json::array({"gcode_macro START_PRINT", "bed_mesh"}));
+
+    bool success_called = false;
+    std::optional<MoonrakerError> error;
+    manager_.install_files([&] { success_called = true; },
+                           [&](const MoonrakerError& err) { error = err; });
+    settle();
+
+    REQUIRE_FALSE(success_called);
+    REQUIRE(error.has_value());
+    CHECK(error->method == "upload_file");
+    CHECK(error->type == MoonrakerErrorType::CONNECTION_LOST);
 }
 
 TEST_CASE_METHOD(MacroStageFixture,

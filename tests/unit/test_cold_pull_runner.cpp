@@ -310,6 +310,14 @@ TEST_CASE_METHOD(RunnerFixture, "cold pull: a seated lane heats with nothing unl
     CHECK(backend->is_filament_loaded());
 }
 
+TEST_CASE_METHOD(RunnerFixture, "cold pull: a reading that reaches the soak moves the screen on",
+                 "[cold_pull]") {
+    runner->init_subjects();
+    begin_heating();
+    feed("extruder", 228, 230);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "cold_pull_progress")) == 100);
+}
+
 TEST_CASE_METHOD(RunnerFixture, "cold pull: Setup shows the temperature start() will send",
                  "[cold_pull]") {
     SafetyLimits limits = api->get_safety_limits();

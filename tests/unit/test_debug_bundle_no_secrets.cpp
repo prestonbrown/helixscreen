@@ -435,6 +435,13 @@ TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacte
  * A bundle carries settings for triage, so each of these must leave redacted,
  * by its key or by the shape of its value, while plain settings still read.
  */
+TEST_CASE("A crypt record is redacted under a key no pattern names", "[debug-bundle][security]") {
+    const std::string out = helix::DebugBundleCollector::sanitize_value(
+        "stored pbkdf2-sha512$210000$0011223344556677$ffeeddccbbaa99887766 for user");
+    CHECK(out.find("0011223344556677") == std::string::npos);
+    CHECK(out.find("stored") != std::string::npos);
+}
+
 TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][security]") {
     ConfigDirGuard guard("debug_bundle_settings_secrets");
 

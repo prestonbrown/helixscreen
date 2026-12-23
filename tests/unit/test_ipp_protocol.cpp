@@ -51,6 +51,8 @@ TEST_CASE("IppRequest encodes a Print-Job the parser reads back", "[label][ipp]"
     CHECK(static_cast<uint16_t>(read.status) == static_cast<uint16_t>(Operation::PRINT_JOB));
     CHECK(read.request_id == 1);
     CHECK(head.back() == static_cast<uint8_t>(ValueTag::END_OF_ATTRIBUTES));
+    // A printer refuses a request whose first group is not opened
+    CHECK(head[8] == static_cast<uint8_t>(ValueTag::OPERATION_ATTRIBUTES));
 
     // RFC 8011: charset and language come first.
     REQUIRE(read.operation_attributes.size() >= 2);

@@ -635,3 +635,32 @@ TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS coerces a material name to the fir
         CHECK(backend.normalize_material(row.input) == row.material);
     }
 }
+
+TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS IFS_STATUS Chan seats a lane and ends an unload",
+                 "[ams][ad5x_ifs][phase]") {
+    int changes = 0;
+    backend.set_event_callback([&](const std::string& event, const std::string&) {
+        changes += event == helix::AmsBackend::EVENT_STATE_CHANGED;
+    });
+    backend.fire_status(helix::test::make_head_sensor(true));
+    AmsBackendAd5xIfs::ZColorSilentResult r;
+    r.saw_valid_response = true;
+    r.ifs_chan = 1;
+    changes = 0;
+    Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
+    CHECK(backend.get_current_slot() == 0);
+    CHECK(changes > 0);
+
+    REQUIRE(backend.set_tool_mapping(3, 3).success());
+    r.ifs_chan = 4;
+    Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
+    CHECK(Ad5xIfsTestAccess::active_tool(backend) == 3);
+
+    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
+    backend.fire_status(helix::test::make_extruder(230.0, 230.0));
+    backend.fire_status(helix::test::make_head_sensor(false));
+    r.ifs_chan = 0;
+    Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
+    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    CHECK_FALSE(Ad5xIfsTestAccess::phase_active(backend));
+}

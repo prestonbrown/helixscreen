@@ -197,6 +197,29 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newes
     CHECK(shown.back() == "ok");
 }
 
+TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps only the newest lines of a long history",
+                 "[gcode_console_tail][panel_widget]") {
+    struct LongStoreAPI : MoonrakerAPIMock {
+        using MoonrakerAPIMock::MoonrakerAPIMock;
+        void get_gcode_store(int, std::function<void(const std::vector<GcodeStoreEntry>&)> done,
+                             helix::SharedCallback<void(const MoonrakerError&)>) override {
+            std::vector<GcodeStoreEntry> entries;
+            for (int i = 0; i < 80; ++i)
+                entries.push_back({"// history " + std::to_string(i), 1000.0 + i, "response"});
+            done(entries);
+        }
+    } long_api{client_, get_printer_state()};
+    set_moonraker_api(&long_api);
+    {
+        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
+        h.resize(4, 8, kW, kTallH);
+        drain();
+        REQUIRE(gcode_console_model::lines().size() == 50);
+        CHECK(gcode_console_model::lines().front().message == "// history 30");
+    }
+    set_moonraker_api(&api_);
+}
+
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail appends live responses at the bottom",
                  "[gcode_console_tail][panel_widget]") {
     PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");

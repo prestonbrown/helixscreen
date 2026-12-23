@@ -265,11 +265,16 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(after.remaining_weight_g < 800.0f);
     REQUIRE(after.remaining_weight_g > 796.0f);
 
+    // An unregistered sink is gone: later filament moves nothing.
+    tracker.unregister_sink(handle);
+    lv_subject_set_int(printer.print_state().get_print_filament_used_subject(), 2000);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(mock->get_slot_info(1).remaining_weight_g == after.remaining_weight_g);
+
     // Clean up.
     lv_subject_set_int(printer.print_state().get_print_state_enum_subject(),
                        static_cast<int>(helix::PrintJobState::COMPLETE));
     helix::ui::UpdateQueue::instance().drain();
-    tracker.unregister_sink(handle);
     tracker.stop();
     ams.clear_backends();
     ams.clear_external_spool_info();

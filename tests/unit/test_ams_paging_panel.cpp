@@ -357,6 +357,20 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: a change in the system keeps the sho
     }
 }
 
+TEST_CASE_METHOD(PagingFixture, "Overview: a rebuilt or torn-down row keeps no old cards",
+                 "[ams][pages][panel][overview]") {
+    open();
+    AmsOverviewPanel& p = panel();
+    auto* fleet = static_cast<PagedFleet*>(AmsState::instance().get_backend());
+    fleet->specs.push_back({"unit_new", "fps2", false});
+    AmsState::instance().bump_slots_version();
+    drain();
+    process_lvgl(30);
+    CHECK(AmsPanelTestAccess::unit_card_units(p).size() == 13);
+    helix::ui::destroy_ams_overview_panel_ui();
+    CHECK_FALSE(AmsPanelTestAccess::is_open(p));
+}
+
 TEST_CASE_METHOD(PagingFixture, "A panel opened on one unit makes way for the overview",
                  "[ams][pages][panel][overview]") {
     // multiACE reports the SnapSwap first and its ACEs a moment later.

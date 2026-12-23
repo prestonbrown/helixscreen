@@ -120,6 +120,23 @@ TEST_CASE_METHOD(DeviceOpsFixture,
     }
 }
 
+TEST_CASE_METHOD(DeviceOpsFixture, "Device Operations' Abort says Aborting before it cancels",
+                 "[ams][device-ops][toolchanger][cancel]") {
+    std::vector<std::string> infos;
+    ui::set_test_notification_info_hook([&infos](const std::string& m) { infos.push_back(m); });
+    test::RegisteredBackend<AbortingChanger> tc(4);
+    (*tc).infos = &infos;
+    (*tc).feed_status("changing", 0); // an idle changer has nothing to cancel
+    show();
+    lv_event_cb_t abort = lv_xml_get_event_cb(nullptr, "on_ams_device_ops_abort");
+    REQUIRE(abort != nullptr);
+    abort(nullptr);
+    ui::set_test_notification_info_hook(nullptr);
+    CHECK((*tc).infos_at_cancel == 1);
+    REQUIRE_FALSE(infos.empty());
+    CHECK(infos.front() == "Aborting...");
+}
+
 namespace {
 
 /// A mount-to-feed changer that knows head 2 holds filament.

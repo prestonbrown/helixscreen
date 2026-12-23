@@ -492,6 +492,14 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     settle();
 }
 
+TEST_CASE_METHOD(LedSettingsSwatchFixture,
+                 "LED settings: an auto-state row offers only supported actions",
+                 "[led][settings][auto_state_rows]") {
+    open();
+    // No strips, effects, WLED or macros: only the two universal actions.
+    CHECK(std::string(lv_dropdown_get_options(state_dropdown("idle"))) == "Off\nBrightness");
+}
+
 // Each Applies-to chip stands for one strip: lit while the strip is a target,
 // labelled with its display name, and a tap toggles that strip.
 TEST_CASE_METHOD(LedSettingsSwatchFixture, "LED settings: an Applies to chip toggles its own strip",

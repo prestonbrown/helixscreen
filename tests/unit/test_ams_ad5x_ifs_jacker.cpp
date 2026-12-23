@@ -211,6 +211,8 @@ TEST_CASE("AD5X IFS keeps the plugin's four-port tool table honest",
              {"save_variables", {{"variables", {{"less_waste_tools", json::array({1, 2})}}}}}});
     backend.fire_status(color_frame(8));
     backend.sent.clear();
+    CHECK(backend.get_plugin() == AmsBackendAd5xIfs::IfsPlugin::LessWaste);
+    CHECK(backend.get_system_info().tool_to_slot_map.size() == 16);
 
     // The table cannot name lane 5: the pick is refused, not stored unmapped.
     CHECK_FALSE(backend.can_set_tool_mapping(0, 4).success());

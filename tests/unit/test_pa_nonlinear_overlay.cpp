@@ -214,6 +214,8 @@ TEST_CASE_METHOD(NonlinearFixture,
     tower("complete");
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(overlay.stage() == PaNonlinearOverlay::JUDGE);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "pa_nl_stage")) ==
+          PaNonlinearOverlay::JUDGE);
     // The sweep's last value is replaced by the procedure's before the machine
     // is released.
     const std::string ending = sent_since(before_end);

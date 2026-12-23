@@ -713,7 +713,7 @@ TEST_CASE("Config: version-0 migration restructures single printer to multi-prin
           {"moonraker_port", 7125},
           {"moonraker_api_key", false},
           {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-          {"leds", {{"strip", "neopixel"}, {"selected", json::array({"neopixel"})}}}}},
+          {"leds", {{"strip", "neopixel"}}}}},
         {"display", {{"printer_image", "shipped:voron-v2"}, {"rotate", 0}}},
         {"filament", {{"extrude_speed", 10}}},
         {"panel_widgets", {{"home", json::array({{{"id", "temp"}, {"enabled", true}}})}}}};
@@ -741,6 +741,8 @@ TEST_CASE("Config: version-0 migration restructures single printer to multi-prin
     REQUIRE(widgets.size() == 1);
     REQUIRE(widgets[0]["id"] == "temp");
 
+    CHECK(test_config.get<json>(test_config.df() + "leds/selected", json()) ==
+          json::array({"neopixel"}));
     REQUIRE(test_config.get<std::string>(test_config.df() + PRINTER_IMAGE) == "shipped:voron-v2");
     REQUIRE_FALSE(test_config.get<json>("/display", json::object()).contains("printer_image"));
     REQUIRE(test_config.get<int>("/display/rotate") == 0);
@@ -1396,11 +1398,17 @@ TEST_CASE("Config::init() recovers an unreadable config from the backup or the d
          "/printers/default/moonraker_host", "127.0.0.1", -1},
         {"zero-byte config, valid backup", "", backup_for("10.0.0.7", 61),
          "/printers/voron/moonraker_host", "10.0.0.7", 61},
+        {"unreadable config, valid backup", "unreadable", backup_for("10.0.0.8", 62),
+         "/printers/voron/moonraker_host", "10.0.0.8", 62},
     };
     for (const Row& r : rows) {
         DYNAMIC_SECTION(r.name) {
             TarballTestEnv env("corrupt_recovery");
             env.write_config_raw(r.config);
+            if (std::string_view(r.config) == "unreadable") {
+                // Root reads it anyway and recovers it as corrupt instead
+                ::chmod(env.config_path.c_str(), 0);
+            }
             if (!r.backup.empty()) {
                 env.write_backup_raw(r.backup);
             }
@@ -1463,9 +1471,10 @@ TEST_CASE("Config::init() gives a versionless config with no printer the default
         env.write_config({{"update", {{"channel", 1}}}});
     }
     SECTION("the seed with device blocks") {
+        // Calibration under its old /display home, which the load moves to /input
+        const json calibration = {{"valid", true}, {"a", 2.0}};
         env.write_config({{"update", {{"channel", 1}}},
-                          {"input", {{"calibration", {{"valid", true}, {"a", 2.0}}}}},
-                          {"display", {{"rotate", 180}}}});
+                          {"display", {{"rotate", 180}, {"calibration", calibration}}}});
         device_blocks = true;
     }
 

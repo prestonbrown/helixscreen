@@ -279,6 +279,23 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "a refused settle sends nothing",
     CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
 }
 
+TEST_CASE_METHOD(BeltCalibratorFixture, "a lap the printer rejects is a settle error",
+                 "[belt_tension][calibrator][settle]") {
+    mock_client_.fail_next("printer.gcode.script", MoonrakerError::unknown("Move out of range"));
+    std::atomic<bool> failed{false};
+    std::string message;
+    calibrator_->settle(
+        voron_settle_inputs(), [&]() { FAIL("settle reported done"); },
+        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
+        [&](const std::string& msg) {
+            message = msg;
+            failed = true;
+        });
+    REQUIRE(pump_until(failed));
+    CHECK(message.find("Move out of range") != std::string::npos);
+    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::ERROR);
+}
+
 TEST_CASE_METHOD(BeltCalibratorFixture, "a failed homing ends the settle's motion",
                  "[belt_tension][calibrator][settle]") {
     lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");

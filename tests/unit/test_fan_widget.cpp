@@ -51,4 +51,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A fan tile takes its name from the fan list
     // A tile attached now shows the name at once.
     PanelWidgetHarness<FanWidget> late(test_screen(), config, "fan");
     CHECK(name_shown(late) == "Exhaust Fan");
+
+    // Configuring it offers every fan.
+    late.widget().on_edit_configure();
+    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "fan_list");
+    REQUIRE(list != nullptr);
+    CHECK(lv_obj_get_child_count(list) == 2);
 }

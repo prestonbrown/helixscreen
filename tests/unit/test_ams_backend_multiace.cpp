@@ -673,6 +673,11 @@ TEST_CASE_METHOD(MultiAceFixture, "batch ops with ACE-fed heads", "[multiace]") 
         REQUIRE(b.sent.size() == 1);
         CHECK(b.sent[0] == "ACE_UNLOAD_HEAD HEAD=0\nACE_UNLOAD_HEAD HEAD=2");
     }
+    SECTION("an unrouted bay refuses the unload batch") {
+        CHECK(b.unload_filament_batch({multiace::bay_global(0, 2)}).result ==
+              AmsResult::NOT_SUPPORTED);
+        CHECK(b.sent.empty());
+    }
 }
 
 TEST_CASE_METHOD(MultiAceFixture, "batch load runs the single-load checks per head", "[multiace]") {
@@ -1840,4 +1845,19 @@ TEST_CASE_METHOD(MultiAceFixture, "the engine's account of a head holds only whi
     REQUIRE(b.slot_has_filament_at_toolhead(kAceHead));
     b.frame(json{{"ace", {{"mode", "normal"}}}});
     CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a bay's lane record stands over the engine's table",
+                 "[multiace][ams]") {
+    helix::test::RegisteredBackend<CapturingMultiAce> reg;
+    CapturingMultiAce& b = *reg;
+    b.frame(ace_frame("head_mode_4ace.json"));
+    const int bay = multiace::bay_global(1, 0);
+    helix::ams::FilamentSlotOverride record;
+    record.material = "PETG";
+    record.brand = "Polymaker";
+    helix::test::file_override_as_lane_records(b, bay, record);
+    b.frame(ace_frame("head_mode_4ace.json"));
+    CHECK(b.get_slot_info(bay).material == "PETG");
+    CHECK(b.get_slot_info(bay).brand == "Polymaker");
 }

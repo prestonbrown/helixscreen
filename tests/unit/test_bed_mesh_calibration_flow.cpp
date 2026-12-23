@@ -251,6 +251,14 @@ TEST_CASE_METHOD(CalibrationCollectorFixture,
     CHECK(mentions(errors[0], "[bed_mesh]"));
 }
 
+TEST_CASE_METHOD(CalibrationCollectorFixture, "a probed point is reported to the caller",
+                 "[bed_mesh_flow]") {
+    start();
+    client.dispatch_gcode_response("// probe at 9.998,9.998 is z=0.265669");
+    REQUIRE(progress.size() == 1);
+    CHECK(progress[0].first == 1);
+}
+
 // Panel: the name comes first, and decides what is sent
 
 TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a calibration that cannot start shows why",

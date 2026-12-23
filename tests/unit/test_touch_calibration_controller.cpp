@@ -87,6 +87,14 @@ TEST_CASE("controller: the live target advances with the capture sequence",
     CHECK(controller.active_target_index() == -1);
 }
 
+TEST_CASE("controller: a finger lift tells the view to redraw", "[touch-calibration][controller]") {
+    TouchCalibrationController controller;
+    CountingView view;
+    controller.attach(view);
+    controller.on_release();
+    CHECK(view.progress == 1);
+}
+
 TEST_CASE("controller: every phase drives the injected sink", "[touch-calibration][controller]") {
     TouchCalibrationController controller;
     RecordingSink sink;

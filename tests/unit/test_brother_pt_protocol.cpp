@@ -85,6 +85,19 @@ TEST_CASE("Brother PT parse status reads the tape and the error bytes", "[label]
 
 // PackBits compression
 
+TEST_CASE("Brother PT names each printer error", "[label][brother-pt]") {
+    CHECK(brother_pt_error_string(BrotherPTMedia{}).empty());
+    const std::pair<uint8_t, uint8_t> errors[] = {
+        {0x04, 0}, {0x08, 0}, {0, 0x01}, {0, 0x10}, {0, 0x20}};
+    for (const auto& [error1, error2] : errors) {
+        CAPTURE(int(error1), int(error2));
+        BrotherPTMedia media;
+        media.error_info_1 = error1;
+        media.error_info_2 = error2;
+        CHECK_FALSE(brother_pt_error_string(media).empty());
+    }
+}
+
 TEST_CASE("Brother PT PackBits encodes runs and literals", "[label][brother-pt]") {
     struct Row {
         std::vector<uint8_t> in, out;

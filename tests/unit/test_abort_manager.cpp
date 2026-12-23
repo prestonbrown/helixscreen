@@ -439,6 +439,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
         lv_subject_set_int(state.network_state().get_klippy_state_subject(),
                            static_cast<int>(KlippyState::READY));
         m.init(nullptr, &state);
+        m.init_subjects();
         helix::ScopeExit reset_manager([&m] { AbortManagerTestAccess::reset(m); });
 
         m.start_abort();
@@ -478,13 +479,19 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
             if (row.end == End::ReconnectTimeout) {
                 AbortManagerTestAccess::on_reconnect_timeout(m);
             } else {
-                AbortManagerTestAccess::on_klippy_state_change(m, KlippyState::SHUTDOWN);
+                // Through the printer's own subject, which the manager watches
+                lv_subject_t* klippy = state.network_state().get_klippy_state_subject();
+                lv_subject_set_int(klippy, static_cast<int>(KlippyState::SHUTDOWN));
                 REQUIRE(m.get_state() == AbortManager::State::WAITING_RECONNECT);
-                AbortManagerTestAccess::on_klippy_ready(m);
+                lv_subject_set_int(klippy, static_cast<int>(KlippyState::READY));
             }
         }
 
         REQUIRE(m.get_state() == AbortManager::State::COMPLETE);
+        CHECK(lv_subject_get_int(m.get_abort_state_subject()) ==
+              static_cast<int>(AbortManager::State::COMPLETE));
+        // A recovery that reported leaves no restart backstop running
+        CHECK(AbortManagerTestAccess::restart_timer(m) == nullptr);
         CHECK_FALSE(m.is_aborting());
         CHECK_FALSE(m.is_handling_shutdown());
         CHECK(m.last_result_message() == row.message);

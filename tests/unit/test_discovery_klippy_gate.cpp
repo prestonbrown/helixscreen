@@ -648,6 +648,7 @@ TEST_CASE("Discovery reads the printer's settings from its config and server.inf
              REQUIRE(hw.fit_machine().has_value());
              CHECK_FALSE(hw.fit_machine()->kinematics.empty());
              CHECK(hw.fit_machine()->axis_max[0].value_or(0.0) > 0.0);
+             CHECK(hw.build_volume().x_max > 0.0f);
          }},
         {"a SET_FILAMENT_SENSOR wrapper names the renamed builtin",
          {{"gcode_macro set_filament_sensor", {{"rename_existing", "_SET_FILAMENT_SENSOR"}}}},

@@ -107,6 +107,18 @@ TEST_CASE_METHOD(PresenterFx, "a plugin's own confirm presents over its own dial
     CHECK(std::count(events.begin(), events.end(), "open a") == 2);
 }
 
+TEST_CASE_METHOD(PresenterFx, "withdraw on a queued request runs cancelled, never present",
+                 "[plugin][presenter]") {
+    PluginPresenter p;
+    seam(p);
+    lv_obj_t* app = Modal::show(MODAL);
+    const int t = p.request("a", SurfaceKind::Dialog, dialog_for("a"), cancelled("a"));
+    CHECK(p.withdraw(t));
+    CHECK(saw("cancel a"));
+    close(app);
+    CHECK_FALSE(saw("open a"));
+}
+
 TEST_CASE_METHOD(PresenterFx, "drop_plugin runs nothing", "[plugin][presenter]") {
     PluginPresenter p;
     seam(p);

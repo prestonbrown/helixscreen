@@ -290,6 +290,7 @@ TEST_CASE("chamber dryer turns the bed off and restores the idle timeout however
         report_drying(f, true);
         CHECK(times_sent(history, kBedOff) == 0);
         report_drying(f, false);
+        CHECK(times_sent(history, kBedOff) == 1);
         f.controller.stop_chamber_drying(); // ended once: no second off or restore
         CHECK(times_sent(history, kBedOff) == 1);
         CHECK(idle_lines(f) == std::vector<std::string>{hold, restore});

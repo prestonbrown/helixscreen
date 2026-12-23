@@ -804,3 +804,13 @@ TEST_CASE("SpoolmanSlotSaver apply_save_result_identity: Use existing adopts the
     CHECK(committed.nozzle_temp_max == 250);
     CHECK(committed.bed_temp == 100);
 }
+
+TEST_CASE_METHOD(SaverApiFixture, "SpoolmanSlotSaver: a color that is not hex reports an error",
+                 "[spoolman][slot_saver][filament]") {
+    SpoolmanSlotSaver saver(&api);
+    bool failed = false;
+    saver.find_or_create_filament(
+        7, record("PLA", "XYZ"), [](int) {}, [&](const MoonrakerError&) { failed = true; });
+    CHECK(failed);
+    CHECK(client.spoolman_mock().created_filaments.empty());
+}

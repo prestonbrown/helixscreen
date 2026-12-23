@@ -135,6 +135,17 @@ TEST_CASE_METHOD(
     CHECK(PowerPanelTestAccess::chip_container(panel()) == nullptr);
 }
 
+TEST_CASE_METHOD(PowerPanelTeardownFixture, "PowerPanel chip tap adds and removes its device",
+                 "[power][choice_chip]") {
+    PowerPanelTestAccess::populate_device_list(panel(), sample_devices());
+    UpdateQueue::instance().drain();
+    panel().set_selected_devices({});
+    PowerPanelTestAccess::handle_chip_clicked(panel(), "led_strip");
+    CHECK(panel().get_selected_devices() == std::vector<std::string>{"led_strip"});
+    PowerPanelTestAccess::handle_chip_clicked(panel(), "led_strip");
+    CHECK(panel().get_selected_devices().empty());
+}
+
 TEST_CASE_METHOD(PowerPanelTeardownFixture,
                  "PowerPanel chip tap queued before teardown survives the drain",
                  "[power][teardown][uaf]") {

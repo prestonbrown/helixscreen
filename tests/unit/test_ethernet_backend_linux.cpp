@@ -11,6 +11,7 @@
 #if !defined(__APPLE__) && !defined(__ANDROID__)
 
 #include "ethernet_backend_linux.h"
+#include "ipv4_config_system.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -100,6 +101,20 @@ TEST_CASE("Linux Ethernet get_info reads cable state from sysfs over the listed 
     const EthernetInfo failed = backend.get_info();
     CHECK_FALSE(failed.connected);
     CHECK(failed.status == "Error querying interfaces");
+}
+
+TEST_CASE("static IPv4 is offered only through NetworkManager", "[network][ipv4]") {
+    // With no store to work through, every call says so
+    helix::net::Ipv4Config config;
+    helix::net::Ipv4Snapshot snapshot;
+    CHECK_FALSE(helix::net::store_supported(nullptr));
+    CHECK(helix::net::store_read(nullptr, "eth0", {}, config).status ==
+          helix::net::Ipv4Result::Status::NotSupported);
+    CHECK(helix::net::store_prepare(nullptr, "eth0", {}, config, snapshot).status ==
+          helix::net::Ipv4Result::Status::NotSupported);
+
+    EthernetBackendLinux backend;
+    CHECK(backend.supports_ipv4_config() == helix::net::network_manager_active());
 }
 
 #endif // !__APPLE__ && !__ANDROID__

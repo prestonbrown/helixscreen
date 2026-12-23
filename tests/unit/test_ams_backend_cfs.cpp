@@ -251,12 +251,17 @@ TEST_CASE("CFS calibration buttons follow the dialect, macros and motor objects"
     if (row.dialect != Dialect::K1) {
         if (!row.belts) {
             CHECK(backend->tension_belts(nullptr).result == AmsResult::NOT_SUPPORTED);
+        } else {
+            REQUIRE(backend->execute_device_action("tension_belts", {}).success());
+            CHECK(backend->captured == std::vector<std::string>{"BELT_TENSION"});
+            drain_calib_queue();
+            backend->captured.clear();
         }
         if (!row.cutter) {
             CHECK(backend->calibrate_cutter(nullptr).result == AmsResult::NOT_SUPPORTED);
             CHECK(backend->captured.empty());
         } else {
-            REQUIRE(backend->calibrate_cutter(nullptr).success());
+            REQUIRE(backend->execute_device_action("calibrate_cutter", {}).success());
             CHECK(backend->captured == std::vector<std::string>{"CALIBRATE_CUT_POS"});
             drain_calib_queue();
         }
@@ -507,6 +512,24 @@ TEST_CASE("CFS chute park failure keeps the pair the save wrote (#2007)",
     REQUIRE(backend.last_chute_saved_position(x, y));
     CHECK(x == Catch::Approx(152.5));
     CHECK(y == Catch::Approx(219.5));
+}
+
+TEST_CASE("CFS load that fails restores the gcode state and the part fan", "[ams][cfs]") {
+    helix::test::StartedBackend<CfsLiveAckBackend> backend;
+    auto& client = backend.printer.client;
+    backend.fire_status(make_cfs_notification(
+        make_single_unit_box({"101001", "-1", "-1", "-1"}, {"0FF5500", "-1", "-1", "-1"})));
+    drain_calib_queue();
+
+    client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, "key849", "SAVE_GCODE_STATE");
+    REQUIRE(backend.load_filament(0).success());
+    // The script is out and has failed; only the cleanup is left to send.
+    client.clear_gcode_script_history();
+    drain_calib_queue();
+
+    const auto& sent = client.gcode_script_history();
+    CHECK(std::count(sent.begin(), sent.end(), "BOX_RESTORE_FAN") == 1);
+    CHECK(std::count(sent.begin(), sent.end(), "RESTORE_GCODE_STATE NAME=helix_cfs_load") == 1);
 }
 
 TEST_CASE("CFS Endless Spool switch records the box's answer in the queue pass after it",

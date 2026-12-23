@@ -858,6 +858,15 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     check_none_enabled_unplaced(panel);
 }
 
+TEST_CASE("live default: the gate observers also watch a preset seed's subjects",
+          "[live_default][preset]") {
+    const nlohmann::json overlay = {
+        {"candidate_lists",
+         {{"FIL", {{{"id", "filament"}, {"requires", {"zz_seed_only_capability"}}}, "network"}}}}};
+    const auto names = PanelWidgetManager::gate_subject_names(overlay);
+    CHECK(std::find(names.begin(), names.end(), "zz_seed_only_capability") != names.end());
+}
+
 TEST_CASE_METHOD(LiveDefaultFixture,
                  "live default: the home panel's gate rebuild lays out a rearranged default",
                  "[live_default]") {

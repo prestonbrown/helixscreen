@@ -169,6 +169,16 @@ TEST_CASE("new filament: material alone does not enable proceed", "[spool_wizard
 
 // Filament creation payload
 
+TEST_CASE("SpoolWizardOverlay ignores a pick past an empty list", "[spool_wizard]") {
+    SpoolWizardOverlay wizard;
+    wizard.select_vendor(0);
+    CHECK_FALSE(wizard.can_proceed());
+    wizard.set_can_proceed(true);
+    wizard.navigate_next();
+    wizard.select_filament(0);
+    CHECK_FALSE(wizard.can_proceed());
+}
+
 TEST_CASE("filament_create_payload sends Spoolman one integer per temperature",
           "[spool_wizard][spoolman][filament_naming]") {
     struct Row {

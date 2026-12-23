@@ -121,6 +121,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "An unload arms a grace that one take spends a
     step(backend, AmsAction::UNLOADING);
     step(backend, AmsAction::IDLE);
     CHECK(armed());
+    // Filament back at the toolhead retires it.
+    backend->report_loaded(true);
+    ams.sync_from_backend();
+    CHECK_FALSE(armed());
 
     ams.clear_backends();
 }

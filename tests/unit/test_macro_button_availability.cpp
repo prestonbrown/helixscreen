@@ -223,6 +223,16 @@ class ControlsMacroFixture : public LVGLUITestFixture {
 
 } // namespace
 
+TEST_CASE_METHOD(ControlsMacroFixture, "Quick macro button the printer lacks still shows",
+                 "[ui_integration][controls][macro_availability]") {
+    configure_slot("clean_nozzle", "CLEAR_NOZZLE");
+    StandardMacros::instance().reset();
+    connect_printer_with({"PRINT_START"});
+    build_and_activate();
+    CHECK_FALSE(hidden(macro_button("btn_macro_1")));
+    CHECK(disabled(macro_button("btn_macro_1")));
+}
+
 TEST_CASE_METHOD(ControlsMacroFixture,
                  "Quick macro button state follows a mid-session macro list change",
                  "[ui_integration][controls][macro_availability][reactive]") {
@@ -234,6 +244,7 @@ TEST_CASE_METHOD(ControlsMacroFixture,
 
     lv_obj_t* btn = macro_button("btn_macro_1");
     REQUIRE_FALSE(disabled(btn));
+    CHECK_FALSE(hidden(btn));
 
     // Klipper restarts without the macro. The panel is still on screen and is
     // never rebuilt or reactivated — only discovery re-runs.

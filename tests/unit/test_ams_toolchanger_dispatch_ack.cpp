@@ -66,9 +66,14 @@ TEST_CASE("Toolchanger macro ack does not truncate a real tool change",
     h.ack(0);
     CHECK(h.get_current_action() == helix::AmsAction::SELECTING);
 
-    // Only the firmware's own terminal frame ends it.
+    // Only the firmware's own terminal frame ends it, and says so to the UI.
+    int changes = 0;
+    h.set_event_callback([&](const std::string& event, const std::string&) {
+        changes += event == helix::AmsBackend::EVENT_STATE_CHANGED;
+    });
     h.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 3}}}});
     CHECK(h.get_current_action() == helix::AmsAction::IDLE);
+    CHECK(changes > 0);
 }
 
 // Which argument form SELECT_TOOL takes

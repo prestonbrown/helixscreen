@@ -68,6 +68,9 @@ TEST_CASE("A lane record carries a multi-color list and its mode, and reads them
     CHECK(record["color"] == "#D4AF37");
     CHECK(record["colors"] == json::array({"#D4AF37", "#C0C0C0", "#B87333"}));
     CHECK(record["color_mode"] == "coaxial");
+    FilamentSlotOverride clear = o;
+    clear.translucent = true;
+    CHECK(helix::ams::to_lane_data_record(2, clear)["helix_translucent"] == true);
 
     const auto back = helix::ams::from_lane_data_record(record);
     REQUIRE(back.has_value());

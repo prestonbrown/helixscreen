@@ -6,6 +6,7 @@
 // backend reports for each of its lanes.
 
 #include "../helix_test_fixture.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend.h"
 #include "ams_backend_lane_status.h"
 #include "core/update_queue.h"
@@ -142,6 +143,18 @@ TEST_CASE("a reader object's frame replaces only the fields it carries", "[ams][
 
     // Objects that are not tag sources are ignored.
     CHECK_FALSE(board.apply({{"extruder", {{"temperature", 200}}}}));
+}
+
+TEST_CASE("a tag that changes on a lane tells the UI once", "[ams][lane_tags]") {
+    helix::test::ToolChangerHelper changer(2);
+    int changes = 0;
+    changer.set_event_callback([&](const std::string& event, const std::string&) {
+        changes += event == helix::AmsBackend::EVENT_STATE_CHANGED;
+    });
+    changer.feed(json{{"lane_tags front", reader_status()}});
+    CHECK(changes == 1);
+    changer.feed(json{{"lane_tags front", reader_status()}});
+    CHECK(changes == 1);
 }
 
 TEST_CASE("a lane reads the source that has a tag on it", "[ams][lane_tags]") {

@@ -12,9 +12,11 @@
  * feeder is a [servo my_servo] driven by OPEN/CLOSE.
  */
 
+#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/step_operation_helpers.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/toolchanger_test_helper.h"
+#include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "error_event.h"
 #include "printer_discovery.h"
@@ -733,4 +735,19 @@ TEST_CASE("A tool put back by hand clears the controller's latched sensor_error"
     CHECK(tc.get_system_info().action == AmsAction::IDLE);
     CHECK(tc.get_current_slot() == -1);
     CHECK(tc.unload_blocked_reason(1).empty());
+}
+
+TEST_CASE("MedusaHC publishes the controller's own error as a notice",
+          "[ams][toolchanger][medusahc][last_error]") {
+    lv_init_safe();
+    helix::test::ScopedNoticeCapture notices;
+    ToolChangerHelper tc(4);
+    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));
+    tc.feed(json{{"medusahc",
+                  {{"operation", "idle"},
+                   {"current_tool", 1},
+                   {"target_tool", -1},
+                   {"sensor_error", false},
+                   {"last_error", "Initialization failed"}}}});
+    CHECK(notices.count("Tool changer error: Initialization failed") == 1);
 }

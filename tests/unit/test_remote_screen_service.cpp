@@ -6,6 +6,8 @@
  * @brief The screen server's settings and the service that starts and stops it.
  */
 
+#include "ui_panel_settings.h"
+
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/display_manager_test_access.h"
@@ -31,6 +33,7 @@
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
 #include "screen_secrets.h"
+#include "settings_manager.h"
 #include "system/debug_bundle_collector.h"
 #include "webcam_selection.h"
 
@@ -158,6 +161,9 @@ TEST_CASE_METHOD(RemoteScreenFixture, "settings: control stays off while view is
     config->set<bool>(config->df() + "remote_screen/control", true);
     m.deinit_subjects();
     m.init_subjects();
+    CHECK_FALSE(m.get_control());
+    config->set<bool>(config->df() + "remote_screen/control", true);
+    m.on_printer_changed(); // a printer switch refuses it as well
     CHECK_FALSE(m.get_control());
 }
 
@@ -583,6 +589,20 @@ TEST_CASE_METHOD(TouchFixture,
     lv_obj_delete(list);
 }
 
+TEST_CASE_METHOD(TouchFixture, "service: turning sharing off lets go of a held remote touch",
+                 "[remote_screen][control]") {
+    REQUIRE(touch("down", 10, 10) == 204);
+    REQUIRE(helix::remote::RemotePointer::instance().pressed());
+    lv_subject_t* active = lv_xml_get_subject(nullptr, "remote_screen_control_active");
+    REQUIRE(active);
+    RemoteScreenService::instance().housekeeping_tick(std::chrono::steady_clock::now());
+    REQUIRE(lv_subject_get_int(active) == 1);
+
+    RemoteScreenSettingsManager::instance().set_enabled(false);
+    CHECK_FALSE(helix::remote::RemotePointer::instance().pressed());
+    CHECK(lv_subject_get_int(active) == 0);
+}
+
 TEST_CASE_METHOD(TouchFixture,
                  "service: once the code row is gone and housekeeping ran, the right code pairs "
                  "nothing",
@@ -761,6 +781,49 @@ struct LockPin {
 };
 
 } // namespace
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: a stop forgets a pending revert and the shown code, shutdown stays off",
+                 "[remote_screen][web_setup]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    const std::string token(32, 'c');
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
+                                                nlohmann::json::array({token}));
+    get_global_settings_panel().init_subjects();
+    SettingsManager::instance().set_cost_price_per_kg("PLA", 20.0);
+    svc.init(nullptr);
+    m.set_enabled(true);
+    REQUIRE(svc.running());
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(svc.answer_web_setup(SetupRoute::ApplySettings,
+                                 R"({"values":{"/print_cost/price_per_kg/PLA":24}})", token)
+                .status == 200);
+    lv_obj_t* code_row = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(code_row, 40, 20);
+    lv_obj_update_layout(code_row);
+    helix::ui::mark_screen_secret(code_row);
+    svc.housekeeping_tick(std::chrono::steady_clock::now());
+    lv_obj_delete(code_row);
+
+    m.set_enabled(false);
+    m.set_enabled(true);
+    REQUIRE(svc.running());
+    const auto pair = helix::test::raw_http(
+        svc.port(), "POST", "/pair", {{"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}},
+        "{\"code\":\"" + m.get_pair_code() + "\"}");
+    CHECK(pair.status == 403);
+    CHECK(svc.answer_web_setup(SetupRoute::RevertSettings, "", token).status == 404);
+
+    const int port = svc.port();
+    svc.shutdown();
+    CHECK(helix::test::raw_http(port, "GET", "/info").status != 200);
+    // Nothing is listening for the setting any more
+    m.set_enabled(false);
+    m.set_enabled(true);
+    CHECK_FALSE(svc.running());
+    SettingsManager::instance().set_cost_price_per_kg("PLA", 0.0);
+}
 
 TEST_CASE_METHOD(RemoteScreenFixture,
                  "service: a server stop and Forget Paired Browsers end Web Setup's PIN unlocks",

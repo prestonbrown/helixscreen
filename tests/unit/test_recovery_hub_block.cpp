@@ -222,6 +222,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the dialog holds the load until 
         present();
         CHECK_FALSE(shown("hub_lane_card"));
     }
+    SECTION("a later fault without a blocked hub has no jog") {
+        present();
+        presenter.dismiss();
+        process_lvgl(20);
+        event.hub_blocked.reset();
+        present();
+        CHECK_FALSE(shown("hub_lane_card"));
+    }
 
     presenter.dismiss();
     process_lvgl(20);

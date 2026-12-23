@@ -289,6 +289,22 @@ TEST_CASE_METHOD(ChangerFixture, "a read asked for while one is out runs once mo
     CHECK(printer.client.call_count("server.database.get_item") == before + 3);
 }
 
+TEST_CASE_METHOD(ChangerFixture, "a lane read one of our writes crossed is read again",
+                 "[lane][refresh][toolchanger]") {
+    start();
+    const int before = printer.client.call_count("server.database.get_item");
+    printer.client.defer_next("server.database.get_item");
+    helix::ToolChangerTestAccess::refresh_lane_records(*reg);
+    const helix::SlotInfo original = reg->get_slot_info(0);
+    helix::SlotInfo edited = original;
+    edited.material = "PETG";
+    (void)reg->commit_user_edit(0, original, edited);
+    settle();
+    printer.client.fire_deferred("server.database.get_item");
+    settle();
+    CHECK(printer.client.call_count("server.database.get_item") == before + 2);
+}
+
 namespace {
 
 /// A tool changer with a client, started through start() the way the app

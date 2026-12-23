@@ -163,3 +163,10 @@ TEST_CASE("a running lookup holds while the lane's link stands still", "[ams][ta
     CHECK_FALSE(t.observe(0, seated(42, 7)));
     CHECK(t.wants(0, 42));
 }
+
+TEST_CASE("a want the lane already holds settles itself", "[ams][tag_link]") {
+    TagSpoolLinkTracker t;
+    REQUIRE(t.observe(0, seated(42)) == 42);
+    CHECK_FALSE(t.observe(0, seated(42, 42)));
+    CHECK_FALSE(t.wants(0, 42));
+}

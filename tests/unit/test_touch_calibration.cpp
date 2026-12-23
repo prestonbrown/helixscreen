@@ -396,6 +396,14 @@ TEST_CASE("TouchCalibrationPanel: a point needs two clean samples of three",
         // X=4095 is the ADC's ceiling.
         {"one saturated", {{{400, 240}, {400, 240}, {4095, 240}}}, State::POINT_2, false},
         {"two saturated", {{{400, 240}, {4095, 3500}, {4095, 3500}}}, State::POINT_1, true},
+        {"a stray X between two close ones",
+         {{{400, 240}, {500, 240}, {402, 240}}},
+         State::POINT_1,
+         true},
+        {"a stray Y between two close ones",
+         {{{400, 240}, {400, 340}, {400, 242}}},
+         State::POINT_1,
+         true},
     };
     for (const auto& row : rows) {
         CAPTURE(row.what);

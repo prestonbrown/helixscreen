@@ -174,6 +174,7 @@ TEST_CASE_METHOD(SettingsFx, "toggle and dropdown rows write through the event p
     CHECK(rig.block["settings"]["widget-demo"]["enabled"] == json(false));
 
     lv_obj_t* dropdown = in_row(screen, "mode", "dropdown");
+    CHECK(std::string(lv_dropdown_get_options(dropdown)) == "a\nb");
     lv_dropdown_set_selected(dropdown, 1); // "b"
     lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
     drain();

@@ -259,6 +259,22 @@ TEST_CASE_METHOD(SuspendWakeFixture, "A view shown while asleep sleeps too and w
     REQUIRE_FALSE(b_.log.active);
 }
 
+TEST_CASE_METHOD(SuspendWakeFixture, "A covered view uncovered while asleep wakes once",
+                 "[nav][suspend_wake]") {
+    push(overlay_a_);
+    suspend();
+    push(overlay_b_);
+    NavigationManager::instance().go_back();
+    drain();
+    REQUIRE(a_.log.fresh_activations() == 2); // restored by the close
+    wake();
+    CHECK(a_.log.wakes == 1);
+    CHECK(a_.log.active);
+    // A closed view opens again.
+    push(overlay_b_);
+    CHECK(NavigationManager::instance().is_panel_in_stack(overlay_b_));
+}
+
 TEST_CASE_METHOD(SuspendWakeFixture, "The suspended view closed while asleep is not woken",
                  "[nav][suspend_wake]") {
     bool onto_panel = false;

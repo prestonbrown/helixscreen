@@ -109,3 +109,21 @@ TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse opens the timelapse br
 
     CHECK(browser_open());
 }
+
+TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse without a video says so",
+                 "[history][timelapse]") {
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& message) { warnings.push_back(message); });
+    PrintHistoryJob job = timelapse_job();
+    job.has_timelapse = false;
+    job.timelapse_filename.clear();
+    HistoryListPanelTestAccess::select_job(panel, {job}, 0);
+
+    HistoryListPanelTestAccess::handle_view_timelapse(panel);
+    settle();
+    helix::ui::set_test_notification_warning_hook(nullptr);
+
+    CHECK_FALSE(browser_open());
+    CHECK(warnings.size() == 1);
+}

@@ -1762,6 +1762,9 @@ TEST_CASE("ACE endless spool switch and match mode send the driver commands",
         }
         CHECK(std::any_cast<std::string>(mode) == "exact");
         CHECK(helper.get_endless_spool_capabilities().switchable);
+        const auto sections = helper.get_device_sections();
+        CHECK(std::any_of(sections.begin(), sections.end(),
+                          [](const auto& s) { return s.id == "endless_spool"; }));
         REQUIRE(helper.set_endless_spool_enabled(true).success());
         REQUIRE(helper.set_endless_spool_enabled(false).success());
         REQUIRE(helper.execute_device_action("ace_endless_spool_mode", std::string("material"))
@@ -2643,4 +2646,29 @@ TEST_CASE("ACE REST slots take the tool each slot names", "[ams][ace][rest_fallb
             CHECK(b.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=6");
         }
     }
+}
+
+TEST_CASE("ACE a repeated REST slots poll reports no change", "[ams][ace][1199]") {
+    AmsBackendAceTestHelper ace;
+    const json slots{{"slots", json::array({json{{"status", "ready"}, {"material", "PLA"}}})}};
+    ace.test_parse_slots_response(slots);
+    CHECK_FALSE(ace.test_parse_slots_response(slots));
+}
+
+TEST_CASE("ACE started backend stores an edit in lane_data", "[ams][ace][filament_slot_override]") {
+    MockPrinter mock_printer;
+    helix::test::RegisteredBackend<AmsBackendAce> reg(&mock_printer.api, &mock_printer.client);
+    REQUIRE(reg->start().success());
+    helix::ui::UpdateQueue::instance().drain();
+    AceTestAccess::parse_ace(
+        *reg, json{{"model", "ACE Pro"}, {"slots", json::array({json{{"status", "empty"}}})}});
+
+    SlotInfo edit;
+    edit.brand = "Polymaker";
+    edit.material = "PLA";
+    edit.color_rgb = 0xFF5500;
+    REQUIRE(helix::test::apply_edit(*reg, 0, edit).success());
+    const json stored = mock_printer.client.mock_db_get("lane_data", "lane1");
+    REQUIRE_FALSE(stored.is_null());
+    CHECK(stored["vendor_name"] == "Polymaker");
 }

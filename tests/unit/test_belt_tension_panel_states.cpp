@@ -935,6 +935,11 @@ TEST_CASE("Tune Belts waits for the printer's sweep range", "[belt][panel][tune]
     CHECK(fx.panel_session() == nullptr);
     fx.pump_ms(2000);
     CHECK(fx.mock().gcode_script_history().empty());
+
+    // Start's settle re-reads [resonance_tester], and the printer answers.
+    fx.panel().handle_start_clicked();
+    REQUIRE(fx.pump_until_state(kResults));
+    CHECK(fx.state_int("bt_tune_range_known") == 1);
 }
 
 TEST_CASE("a failed range query keeps the range the printer reported", "[belt][panel][tune]") {
@@ -2235,6 +2240,7 @@ TEST_CASE("After Cancel or a reopen the gate stays shut until the motion already
         lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
         CHECK(fx.state_int("belt_tension_state") ==
               static_cast<int>(BeltTensionPanel::ViewState::START));
+        CHECK_FALSE(fx.panel().pluck().listening());
     }
     CHECK(fx.state_int("bt_can_start") == 0);
     REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));

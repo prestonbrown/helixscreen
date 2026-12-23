@@ -896,6 +896,27 @@ TEST_CASE("Happy Hare stamps LOADED on the gate the firmware says holds filament
     }
 }
 
+namespace {
+std::vector<int> g_insert_offers;
+void record_insert_offer(const helix::UiRequest& request) {
+    g_insert_offers.push_back(request.slot);
+}
+} // namespace
+
+TEST_CASE("Happy Hare asks about a spool put in an empty gate it cannot name",
+          "[ams][happy_hare][lane_sources]") {
+    const helix::UiRequestHandler previous = helix::set_ui_request_handler(
+        helix::UiRequestKind::OfferClearAfterUnverifiedInsert, record_insert_offer);
+    helix::AmsBackendHappyHareTestHelper hh;
+    hh.feed_mmu_status(hh_gates({1, 0, 1, 1}, -1, "Unloaded"));
+    helix::ui::UpdateQueue::instance().drain();
+    g_insert_offers.clear();
+    hh.feed_mmu_status(hh_gates({1, 1, 1, 1}, -1, "Unloaded"));
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(g_insert_offers == std::vector<int>{1});
+    helix::set_ui_request_handler(helix::UiRequestKind::OfferClearAfterUnverifiedInsert, previous);
+}
+
 TEST_CASE("a spool linked on Happy Hare settles on the gate map's echo",
           "[ams][happy_hare][gate_weights][lane_sources]") {
     TuningRig rig;

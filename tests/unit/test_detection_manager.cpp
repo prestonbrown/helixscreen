@@ -500,6 +500,10 @@ TEST_CASE_METHOD(HelixTestFixture, "DetectionManager bed check switch waits for 
                           6000);
     }
 
+    // The settings screen's switch asks through the manager too
+    raw->pending_set = nullptr;
+    helix::detection::apply_bed_check_switch(lv_subject_get_int(enabled) == 0);
+    CHECK(raw->pending_set);
     m.reset_for_test();
 }
 

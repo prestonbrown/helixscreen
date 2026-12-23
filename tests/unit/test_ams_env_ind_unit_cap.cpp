@@ -132,3 +132,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "Unit cards past the cap bind to the always-of
 
     AmsState::instance().deinit_subjects();
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "AmsState: its XML subjects end with deinit_subjects",
+                 "[ams][regression]") {
+    reinit_ams_subjects_for_xml();
+    std::vector<lv_subject_t*> subjects;
+    for (const char* name :
+         {"ams_filament_loaded", "ams_supports_bypass", "ams_current_has_weight",
+          "ams_slot_0_remaining", "ams_slot_0_name", "ams_slot_0_segment", "ams_env_ind_0_humidity",
+          "ams_page_unit_name", "ams_page_unit_logo"}) {
+        INFO(name);
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+        REQUIRE(subject != nullptr);
+        CHECK(subject->type != LV_SUBJECT_TYPE_INVALID);
+        CHECK_FALSE(subject->deinitialized);
+        subjects.push_back(subject);
+    }
+    AmsState::instance().deinit_subjects();
+    for (lv_subject_t* subject : subjects) {
+        CHECK(subject->deinitialized);
+    }
+}

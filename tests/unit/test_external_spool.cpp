@@ -102,8 +102,8 @@ TEST_CASE("set_external_spool_info round-trips every field through the bypass re
     info.color_rgb = 0xFF0000;
     info.material = "PLA";
     info.brand = "eSUN";
-    info.nozzle_temp_min = 210;
-    info.nozzle_temp_max = 210;
+    info.nozzle_temp_min = 231;
+    info.nozzle_temp_max = 231;
     info.bed_temp = 60;
     info.spoolman_id = 42;
     info.spool_name = "My Spool";
@@ -123,7 +123,7 @@ TEST_CASE("set_external_spool_info round-trips every field through the bypass re
     CHECK(result->color_rgb == 0xFF0000);
     CHECK(result->material == "PLA");
     CHECK(result->brand == "eSUN");
-    CHECK(result->nozzle_temp_min == 210);
+    CHECK(result->nozzle_temp_min == 231);
     CHECK(result->bed_temp == 60);
     CHECK(result->spoolman_id == 42);
     CHECK(result->spool_name == "My Spool");

@@ -78,6 +78,10 @@ TEST_CASE_METHOD(OffMainFixture, "AmsState off-main queries survive action and b
 
     REQUIRE(ams.get_backend() != nullptr);
     CHECK_FALSE(ams.any_filament_batch_in_flight());
+    ams.set_action(AmsAction::LOADING);
+    CHECK(ams.is_filament_operation_active());
+    ams.set_action(AmsAction::IDLE);
+    CHECK_FALSE(ams.is_filament_operation_active());
     ams.mark_slot_unloaded(1);
     CHECK(ams.was_slot_recently_unloaded(1));
     ams.clear_backends();

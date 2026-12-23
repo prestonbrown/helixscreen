@@ -58,6 +58,15 @@ TEST_CASE_METHOD(FreshPrinterState,
     helix::ui::UpdateQueue::instance().drain();
 }
 
+TEST_CASE_METHOD(FreshPrinterState, "A rediscovered fan keeps its speed", "[fan][reinit][2044]") {
+    state.fan_state().init_fans({"fan"});
+    state.update_from_status({{"fan", {{"speed", 0.6}}}});
+    // The subject is split from the fan's record, so only re-discovery can restore it
+    lv_subject_set_int(state.fan_state().get_fan_speed_subject("fan"), 0);
+    state.fan_state().init_fans({"fan"});
+    CHECK(lv_subject_get_int(state.fan_state().get_fan_speed_subject("fan")) == 60);
+}
+
 TEST_CASE_METHOD(FreshPrinterState, "Fan teardown releases each speed subject's observers at once",
                  "[fan][reset][2044]") {
     state.fan_state().init_fans({"fan"});

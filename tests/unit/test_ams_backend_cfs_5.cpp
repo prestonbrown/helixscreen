@@ -330,6 +330,22 @@ TEST_CASE("CFS calls a printer single-spool only once the bus and printer.cfg ha
     }
 }
 
+TEST_CASE("CFS settle time running out selects the external spool with no frame after it",
+          "[ams][cfs][bypass][1904][1933]") {
+    helix::test::StartedBackend<CfsRemapHelper> cfs;
+    CfsTestAccess::answer_unit_registration(cfs, registered_unit_settings());
+    cfs.fire_status(make_cfs_notification(k2_plus_startup_box()));
+    cfs.fire_status(make_cfs_notification(json{{"state", "disconnect"}}));
+    feed_toolhead_filament(cfs);
+
+    CfsTestAccess::expire_unit_settle(cfs);
+    CHECK(cfs.is_bypass_active());
+
+    // A unit answering late takes over again, bypass still offered.
+    cfs.fire_status(make_cfs_notification(json{{"T1", k2_plus_t1_connected()}}));
+    CHECK(cfs.get_system_info().supports_bypass);
+}
+
 TEST_CASE("CFS with no registered unit stays single-spool across Refresh RFID",
           "[ams][cfs][bypass][1904][1933]") {
     // The action re-queries the box; that is not a new session, so it may not
@@ -828,6 +844,11 @@ TEST_CASE("CFS comm test reports the printer's answer", "[ams][cfs][fork][comm_t
     helix::test::StartedBackend<CfsRemapHelper> fork;
     fork.fire_status(make_cfs_notification(fork_frame_with_links({{1, true}, {2, true}})));
     auto& client = fork.wire().fake_client();
+
+    // The settings button, which wants no verdict, asks the printer too.
+    REQUIRE(fork.execute_device_action("comm_test", {}).success());
+    CHECK(comm_test_query(client) != nullptr);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 
     std::optional<AmsError> answer;
     REQUIRE(fork.run_device_action("comm_test", {}, [&answer](const AmsError& r) { answer = r; })

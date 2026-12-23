@@ -169,6 +169,9 @@ TEST_CASE_METHOD(PidHeadsFixture, "Calibration tunes the heater the panel target
     SECTION("a tool changer's active tool") {
         toolchanger(1);
         Access::activate(panel);
+        // The chips offer both heads and mark the active one.
+        CHECK(subject_int("pid_cal_tool_count") == 2);
+        CHECK(subject_int("pid_cal_tool_selected_1") == 1);
         expected = "PID_CALIBRATE HEATER=extruder1 ";
     }
     SECTION("the head the user picks") {

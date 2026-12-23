@@ -172,3 +172,17 @@ TEST_CASE("a frame's tag reading replaces the one kept, with the material's temp
         kept, 3, helix::ams::Observation(helix::ams::ObservationSource::Firmware), 190, 220);
     CHECK(kept.count(3) == 0);
 }
+
+TEST_CASE("a tag naming a Spoolman spool is a reading of its own", "[ams][tag_reading]") {
+    TagReading tag;
+    tag.spoolman_id = 42;
+    CHECK_FALSE(tag.empty());
+    TagReading other = tag;
+    CHECK(other == tag);
+    other.spoolman_id = 43;
+    CHECK_FALSE(other == tag);
+
+    CHECK_FALSE(tag.states(TagField::NozzleTemp));
+    tag.nozzle_temp_max = 250;
+    CHECK(tag.states(TagField::NozzleTemp));
+}

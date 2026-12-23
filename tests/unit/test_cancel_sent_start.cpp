@@ -299,6 +299,21 @@ TEST_CASE_METHOD(SentStartFixture, "A cancel the client refused before sending g
     CHECK(errors[0].find("Not connected") != std::string::npos);
 }
 
+TEST_CASE_METHOD(SentStartFixture, "A lost cancel answer on a printing job gives Stop back",
+                 "[print_control][preparing_cancel]") {
+    const int epoch = arm_in_flight();
+    start_answers(epoch, true);
+    stop();
+    report("printing", "part.gcode");
+    REQUIRE(cancel_err);
+    cancel_err(MoonrakerError::timeout("printer.print.cancel", 300000));
+    drain();
+    REQUIRE(PrintControlButtonsTestAccess::cancel_confirm_armed());
+    PrintControlButtonsTestAccess::fire_cancel_confirm();
+    drain();
+    CHECK_FALSE(PrintControlButtonsTestAccess::cancel_requested());
+}
+
 TEST_CASE_METHOD(SentStartFixture, "A cancel never outlives its job into the next one",
                  "[print_control][preparing_cancel]") {
     const int epoch = arm_in_flight();

@@ -339,6 +339,13 @@ TEST_CASE_METHOD(TipRunnerFixture, "a dropped link owes the restore to the recon
     CHECK(backend.log.size() == 6);
 }
 
+TEST_CASE_METHOD(TipRunnerFixture, "start reads the firmware's values again",
+                 "[tip_forming_runner]") {
+    backend.values.final_cooling_speed = 60; // AFC.cfg edited and Klipper restarted
+    REQUIRE(runner->start() == TipFormRefusal::Ok);
+    CHECK(runner->flow()->setup().loaded.final_cooling_speed == Approx(60.0f));
+}
+
 TEST_CASE_METHOD(TipRunnerFixture, "a restart while Setup is open shows the new config",
                  "[tip_forming_runner]") {
     backend.values.final_cooling_speed = 60;

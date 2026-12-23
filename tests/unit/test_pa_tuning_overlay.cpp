@@ -103,6 +103,22 @@ struct TunerFixture : LVGLTestFixture {
 
 } // namespace
 
+TEST_CASE_METHOD(TunerFixture, "the Tune row's Tuner button follows the run while Tune shows",
+                 "[pa_tune][pa_tuner][tune_inline]") {
+    // Print Status's inline Tune stays up for the whole print, so the run drives the button.
+    get_print_tune_overlay().prepare_inline(&api, get_printer_state(), lv_screen_active());
+    lv_subject_t* active = lv_xml_get_subject(nullptr, "tune_pa_session_active");
+    REQUIRE(active != nullptr);
+    lv_subject_set_int(active, 0);
+    start_session();
+    printing(1);
+    CHECK(lv_subject_get_int(active) == 1);
+    status({{"print_stats", {{"state", "complete"}}}});
+    overlay.select_band_for_test(0);
+    overlay.apply_pick_for_test();
+    CHECK(lv_subject_get_int(active) == 0);
+}
+
 TEST_CASE_METHOD(TunerFixture, "the tuner ramps K on its own print and takes a nudge",
                  "[pa_tune][pa_tuner]") {
     // What the overlay's labels show, through the subjects they bind.

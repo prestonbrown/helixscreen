@@ -209,8 +209,16 @@ TEST_CASE_METHOD(XMLTestFixture, "A per-lane dryer offers a chip per lane, all s
         // Shown again on the same instance, as a second tap on the box would.
         overlay.show_zone(lv_screen_active(), backend->get_environment_zones(0), 0, false);
         helix::ui::UpdateQueue::instance().drain();
+        CHECK(subject_int("env_dry_gate_count") == 4);
         CHECK(subject_int("env_dry_gate_selected_2") == 1);
         CHECK(subject_int("env_dry_rotate_on") == 0);
+    }
+    SECTION("reselecting a lane puts it back") {
+        overlay.toggle_dry_gate(1);
+        overlay.toggle_dry_gate(1);
+        press_start_stop();
+        REQUIRE(backend->starts.size() == 1);
+        CHECK(backend->starts[0].gates.empty());
     }
     SECTION("the last selected lane stays selected") {
         overlay.toggle_dry_gate(0);

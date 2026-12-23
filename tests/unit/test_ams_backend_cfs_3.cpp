@@ -279,6 +279,15 @@ TEST_CASE("CFS bypass declaration lives in Moonraker beside the lane records",
         CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
     }
 
+    SECTION("a refused write stops holding off later reads") {
+        rig.client.fail_next("server.database.post_item");
+        REQUIRE(rig.backend->enable_bypass().success());
+        helix::ui::UpdateQueue::instance().drain();
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(rig.backend->is_bypass_active());
+    }
+
     SECTION("a loaded bay or a lane load withdraws the stored declaration") {
         REQUIRE(rig.backend->enable_bypass().success());
         REQUIRE(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == true);

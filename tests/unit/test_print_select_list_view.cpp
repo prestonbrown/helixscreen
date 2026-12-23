@@ -67,6 +67,28 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(visible_print_times(container) == "2h 20m;2h 20m;2h 20m;");
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "PrintSelectListView - a tapped row reports its file",
+                 "[print_select_list_view][ui_integration]") {
+    PrintSelectListView view;
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 600, 400);
+    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
+    std::vector<size_t> tapped;
+    view.setup(container, [&](size_t index) { tapped.push_back(index); }, nullptr);
+    view.populate(make_files("1h 10m"), false);
+    process_lvgl(50);
+
+    int row_number = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(container); i++) {
+        lv_obj_t* row = lv_obj_get_child(container, i);
+        if (!lv_obj_is_hidden(row) && lv_obj_find_by_name(row, "row_print_time") &&
+            ++row_number == 2) {
+            lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+        }
+    }
+    CHECK(tapped == std::vector<size_t>{1});
+}
+
 // Listing entries are built off the main thread and carry no date text: the row
 // formats modified_timestamp in the time format live when it is drawn.
 TEST_CASE_METHOD(LVGLUITestFixture, "PrintSelectListView - a row's date follows the time format",

@@ -82,6 +82,14 @@ TEST_CASE_METHOD(XMLTestFixture, "spool menu appends plugin rows with a heading"
     CHECK_FALSE(menu.is_visible());
     CHECK(plugin.seen() == "31|PETG|#1A1A2E|nil");
     process_lvgl(20);
+
+    // A tap outside the card closes the menu.
+    REQUIRE(menu.show_for_spool(test_screen(), test_spool(), test_screen(), true));
+    lv_obj_t* backdrop = lv_obj_find_by_name(test_screen(), "context_backdrop");
+    REQUIRE(backdrop);
+    lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
+    CHECK_FALSE(menu.is_visible());
+    process_lvgl(20);
 }
 
 #endif // HELIX_HAS_PLUGINS

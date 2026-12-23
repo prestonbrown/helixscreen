@@ -100,11 +100,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "Lane, head and system subjects follow a load 
         },
         &last_value);
     REQUIRE(last_value == 1);
+    const int version = lv_subject_get_int(ams.get_slots_version_subject());
 
     SnapmakerRealtimeTestAccess::handle_status(*backend_ptr, channel("extruder0", "unload_finish"));
     ams.sync_from_backend();
     drain();
 
+    CHECK(lv_subject_get_int(ams.get_slots_version_subject()) > version);
     CHECK(last_value == 0);
     CHECK_FALSE(backend_ptr->is_filament_loaded());
     CHECK(lv_subject_get_int(ams.get_filament_loaded_subject()) == 0);

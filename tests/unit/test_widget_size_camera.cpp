@@ -193,4 +193,20 @@ TEST_CASE_METHOD(CameraIconFormFixture, "camera: tapping the glyph opens the ful
     CHECK_FALSE(h.widget().streaming());
 }
 
+TEST_CASE_METHOD(CameraIconFormFixture, "camera: a webcam discovered later starts the stream",
+                 "[camera]") {
+    auto& caps = get_printer_state().capabilities_state();
+    caps.set_webcam_available(false);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    PanelWidgetHarness<CameraWidget> h(test_screen(), "camera");
+    h.resize(4, 4, w_wide(), h_taller());
+    h.widget().on_activate();
+    REQUIRE_FALSE(h.widget().streaming());
+
+    caps.set_webcam_available(true, kIconFormStreamUrl, "");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    process_lvgl(30);
+    CHECK(h.widget().streaming());
+}
+
 #endif // HELIX_HAS_CAMERA

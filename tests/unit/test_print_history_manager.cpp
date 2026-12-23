@@ -221,6 +221,8 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
     REQUIRE(wait_for_loaded());
 
     REQUIRE(victim_count.load() == 0);
+    // A loaded page is counted per file at once
+    CHECK_FALSE(manager_->get_filename_stats().empty());
 }
 
 // Cache Invalidation Tests

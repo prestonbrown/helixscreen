@@ -91,6 +91,13 @@ TEST_CASE_METHOD(ConfigTypeFixture, "Config: a wrongly typed value reads as the 
     }
 }
 
+TEST_CASE_METHOD(ConfigTypeFixture, "Config: a macro with a mistyped field reads as the default",
+                 "[core][config][get][type_mismatch]") {
+    seed({{"printers",
+           {{"default", {{"default_macros", {{"bad", {{"label", 5}, {"gcode", "G28"}}}}}}}}}});
+    CHECK(config.get_macro("bad", {"Fallback", "M117"}).gcode == "M117");
+}
+
 TEST_CASE_METHOD(ConfigTypeFixture, "Config: correctly typed values are returned unchanged",
                  "[core][config][get][type_mismatch]") {
     seed({{"input",
