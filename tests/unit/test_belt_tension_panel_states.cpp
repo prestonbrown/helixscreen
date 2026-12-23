@@ -156,6 +156,9 @@ class BeltPanelFixture : public XMLTestFixture {
         panel_->destroy_overlay_ui(view_);
         UpdateQueue::instance().drain();
         panel_->set_api(nullptr, nullptr);
+        // A case whose motion never answers leaves the singleton panel holding the
+        // E-stop and the screen awake, which keeps every later case's display up.
+        panel_->holds_.release();
         panel_->preview_.stop();
         panel_->preview_.set_source_factory(nullptr);
         panel_->deinit_subjects();
