@@ -8,6 +8,8 @@
 //   POST /v1/report             - Submit a crash report (requires X-API-Key)
 //   POST /v1/debug-bundle       - Upload debug bundle (requires X-API-Key)
 //   GET  /v1/debug-bundle/:code - Retrieve debug bundle (requires X-Admin-Key)
+//   PUT  /v1/debug-bundle/:code - Replace a stored bundle with a scrubbed copy
+//                                 (requires X-Admin-Key; scripts/scrub-stored.ts)
 //   GET  /v1/debug-bundle       - List debug bundles (requires X-Admin-Key)
 //       ?limit=N                  Max results (1-100, default 20)
 //       &since=YYYY-MM-DD         Uploaded on or after this date
@@ -23,6 +25,7 @@
 
 import { getInstallationToken } from "../../shared/github";
 import { escapeHtml, sendEmail } from "../../shared/email";
+import { mayHoldCredentials, scrubBundle, scrubText } from "./bundle-scrub";
 import {
   crashFingerprint,
   findExistingIssue,
@@ -80,6 +83,8 @@ interface BundleListEntry {
   share_code: string;
   size: number;
   uploaded: string;
+  /** "pending" while the bundle may still hold credentials the server has not removed. */
+  scrub?: string;
   metadata: {
     version: string;
     printer_model: string;
@@ -90,7 +95,7 @@ interface BundleListEntry {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     // Handle CORS preflight
     if (request.method === "OPTIONS") {
       return new Response(null, {
@@ -117,7 +122,7 @@ export default {
 
     // Debug bundle upload
     if (url.pathname === "/v1/debug-bundle" && request.method === "POST") {
-      return handleDebugBundleUpload(request, env);
+      return handleDebugBundleUpload(request, env, ctx);
     }
 
     // Debug bundle listing (must check before retrieval since /v1/debug-bundle matches both)
@@ -128,6 +133,11 @@ export default {
     // Debug bundle retrieval
     if (url.pathname.startsWith("/v1/debug-bundle/") && request.method === "GET") {
       return handleDebugBundleRetrieve(request, env, url);
+    }
+
+    // Debug bundle replacement by its scrubbed copy
+    if (url.pathname.startsWith("/v1/debug-bundle/") && request.method === "PUT") {
+      return handleDebugBundleReplace(request, env, url);
     }
 
     return jsonResponse(404, { error: "Not found" });
@@ -844,8 +854,18 @@ function generateShareCode(length = 8): string {
 /**
  * Handle an incoming debug bundle upload.
  * Validates the API key and payload, stores in R2, returns a share code.
+ *
+ * A bundle that may hold credentials is stored as it came, marked
+ * `scrub: "pending"`, and replaced by its scrubbed copy after the response: a
+ * Workers Free request is killed at its CPU limit, which no catch sees, and that
+ * must cost neither the bundle nor its share code. A mark that stays is cleared
+ * by `scripts/scrub-stored.ts --pending`.
  */
-async function handleDebugBundleUpload(request: Request, env: Env): Promise<Response> {
+async function handleDebugBundleUpload(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext
+): Promise<Response> {
   // --- Authentication ---
   const apiKey = request.headers.get("X-API-Key");
   if (!apiKey || apiKey !== env.INGEST_API_KEY) {
@@ -876,22 +896,28 @@ async function handleDebugBundleUpload(request: Request, env: Env): Promise<Resp
   // every bundle. Bundles uploaded before this change lack custom metadata
   // and show empty fields in listings.
   const shareCode = generateShareCode();
-  const metadata = await extractBundleMetadata(body);
+  const text = await gunzipText(body);
+  const { parsed, metadata } = extractBundleMetadata(text);
+  const needsScrub = !parsed || mayHoldCredentials(text);
 
+  const customMetadata = {
+    version: metadata.version,
+    printer_model: metadata.printer_model,
+    platform: metadata.platform,
+    klipper_version: metadata.klipper_version,
+    user_note: metadata.user_note.slice(0, 100),
+    uploaded: new Date().toISOString(),
+  };
   await env.DEBUG_BUNDLES.put(shareCode, body, {
     httpMetadata: {
       contentType: "application/json",
       contentEncoding: "gzip",
     },
-    customMetadata: {
-      version: metadata.version,
-      printer_model: metadata.printer_model,
-      platform: metadata.platform,
-      klipper_version: metadata.klipper_version,
-      user_note: metadata.user_note.slice(0, 100),
-      uploaded: new Date().toISOString(),
-    },
+    customMetadata: needsScrub ? { ...customMetadata, scrub: "pending" } : customMetadata,
   });
+  if (parsed && needsScrub) {
+    ctx.waitUntil(replaceWithScrubbed(env, shareCode, text, customMetadata));
+  }
 
   // --- Send email notification (best-effort, don't fail the upload) ---
   try {
@@ -901,6 +927,74 @@ async function handleDebugBundleUpload(request: Request, env: Env): Promise<Resp
   }
 
   return jsonResponse(201, { share_code: shareCode });
+}
+
+/**
+ * Overwrite a just-stored bundle with its scrubbed copy, without the pending mark.
+ * Stored as plain JSON: compressing it again costs more CPU than the rest of the
+ * request, and few bundles need this.
+ */
+async function replaceWithScrubbed(
+  env: Env,
+  shareCode: string,
+  text: string,
+  customMetadata: Record<string, string>
+): Promise<void> {
+  // Lets the response leave before the CPU work starts.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  try {
+    const { text: clean, redacted } = scrubBundle(text);
+    await env.DEBUG_BUNDLES.put(shareCode, clean, {
+      httpMetadata: { contentType: "application/json" },
+      customMetadata,
+    });
+    console.log(`Scrubbed bundle ${shareCode}: ${redacted.join(", ") || "nothing to redact"}`);
+  } catch (err) {
+    console.error(`Bundle ${shareCode} stays scrub-pending:`, (err as Error).message);
+  }
+}
+
+/**
+ * Replace a stored bundle's body with its scrubbed copy (gzipped JSON).
+ * Requires the admin API key, and the X-Bundle-Etag that GET returned, so the
+ * copy can only replace the object it was made from. Metadata is kept, and the
+ * original upload time is pinned in it: R2's own `uploaded` moves on overwrite.
+ */
+async function handleDebugBundleReplace(request: Request, env: Env, url: URL): Promise<Response> {
+  const adminKey = request.headers.get("X-Admin-Key");
+  if (!adminKey || adminKey !== env.ADMIN_API_KEY) {
+    return jsonResponse(401, { error: "Unauthorized: invalid or missing admin key" });
+  }
+
+  const code = url.pathname.split("/").pop() || "";
+  const existing = await env.DEBUG_BUNDLES.head(code);
+  if (!existing) {
+    return jsonResponse(404, { error: "Debug bundle not found" });
+  }
+  const etag = request.headers.get("X-Bundle-Etag");
+  if (etag !== existing.etag) {
+    return jsonResponse(412, { error: "X-Bundle-Etag does not match the stored bundle" });
+  }
+
+  const body = await request.arrayBuffer();
+  const magic = new Uint8Array(body.slice(0, 2));
+  if (magic[0] !== 0x1f || magic[1] !== 0x8b) {
+    return jsonResponse(400, { error: "Body must be gzipped JSON" });
+  }
+  if (body.byteLength > 1024 * 1024) {
+    return jsonResponse(413, { error: "Payload too large (max 1MB)" });
+  }
+
+  const { scrub: _pending, ...kept } = existing.customMetadata ?? {};
+  const stored = await env.DEBUG_BUNDLES.put(code, body, {
+    onlyIf: { etagMatches: etag },
+    httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
+    customMetadata: { ...kept, uploaded: kept.uploaded || existing.uploaded.toISOString() },
+  });
+  if (!stored) {
+    return jsonResponse(412, { error: "The stored bundle changed meanwhile" });
+  }
+  return jsonResponse(200, { share_code: code });
 }
 
 /**
@@ -930,7 +1024,9 @@ async function handleDebugBundleRetrieve(request: Request, env: Env, url: URL): 
     status: 200,
     headers: {
       "Content-Type": "application/json",
-      "Content-Encoding": "gzip",
+      ...(object.httpMetadata?.contentEncoding === "gzip" ? { "Content-Encoding": "gzip" } : {}),
+      "X-Bundle-Etag": object.etag,
+      "X-Bundle-Uploaded": object.customMetadata?.uploaded || object.uploaded.toISOString(),
       ...corsHeaders(),
     },
   });
@@ -1011,6 +1107,7 @@ async function handleDebugBundleList(request: Request, env: Env, url: URL): Prom
       share_code: obj.key,
       size: obj.size,
       uploaded,
+      ...(custom.scrub ? { scrub: custom.scrub } : {}),
       metadata: {
         version: custom.version || "",
         printer_model: custom.printer_model || "",
@@ -1033,39 +1130,41 @@ async function handleDebugBundleList(request: Request, env: Env, url: URL): Prom
   });
 }
 
-/**
- * Decompress a gzipped ArrayBuffer and extract metadata from the JSON bundle.
- * Returns an object with version, printer_model, timestamp, etc.
- */
-async function extractBundleMetadata(gzippedBody: ArrayBuffer): Promise<BundleMetadata> {
-  try {
-    const ds = new DecompressionStream("gzip");
-    const writer = ds.writable.getWriter();
-    writer.write(new Uint8Array(gzippedBody));
-    writer.close();
+// A bundle's JSON is a few MB. The cap keeps a crafted upload from expanding
+// past the isolate's memory.
+const MAX_BUNDLE_TEXT = 16 * 1024 * 1024;
 
-    const reader = ds.readable.getReader();
+/** The text of a gzipped body, or "" when it is not gzip or expands too far. */
+async function gunzipText(gzippedBody: ArrayBuffer): Promise<string> {
+  try {
+    const stream = new Blob([gzippedBody]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const reader = stream.getReader();
     const chunks: Uint8Array[] = [];
-    while (true) {
+    let size = 0;
+    for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BUNDLE_TEXT) return "";
       chunks.push(value);
     }
+    return await new Blob(chunks).text();
+  } catch {
+    return "";
+  }
+}
 
-    const text = new TextDecoder().decode(
-      chunks.reduce((acc, chunk) => {
-        const merged = new Uint8Array(acc.length + chunk.length);
-        merged.set(acc);
-        merged.set(chunk, acc.length);
-        return merged;
-      }, new Uint8Array())
-    );
-
+/**
+ * Extract version, printer_model, timestamp, etc. from a bundle's JSON.
+ * `parsed` is false when the text is not JSON; the metadata is then all "unknown".
+ */
+function extractBundleMetadata(text: string): { parsed: boolean; metadata: BundleMetadata } {
+  try {
     const json = JSON.parse(text) as Record<string, unknown>;
     const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
     const systemInfo = (json.system ?? json.system_info) as Record<string, string> | undefined;
-    const rawNote = typeof json.user_note === "string" ? json.user_note : "";
-    return {
+    const rawNote = typeof json.user_note === "string" ? scrubText(json.user_note) : "";
+    const metadata = {
       version: (json.version as string) || "unknown",
       printer_model: printerInfo?.model || "unknown",
       klipper_version: printerInfo?.klipper_version || "unknown",
@@ -1073,8 +1172,9 @@ async function extractBundleMetadata(gzippedBody: ArrayBuffer): Promise<BundleMe
       timestamp: (json.timestamp as string) || new Date().toISOString(),
       user_note: rawNote.slice(0, 500),
     };
+    return { parsed: true, metadata };
   } catch {
-    return {
+    const metadata = {
       version: "unknown",
       printer_model: "unknown",
       klipper_version: "unknown",
@@ -1082,6 +1182,7 @@ async function extractBundleMetadata(gzippedBody: ArrayBuffer): Promise<BundleMe
       timestamp: new Date().toISOString(),
       user_note: "",
     };
+    return { parsed: false, metadata };
   }
 }
 
