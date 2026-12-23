@@ -6,6 +6,7 @@
 #include "board_identity.h"
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <lvgl.h>
@@ -43,26 +44,37 @@ FramePacing decide_frame_pacing(const FramePacingFacts& facts);
 /**
  * @brief Whether the board keeps up with the period it was given
  *
- * Takes the main thread's CPU time for each scrolled frame. CPU time leaves out the wait for
- * the panel, which is most of a frame on a board with room to spare. Judged on the median:
- * the slowest frames are the first ones after a pause, drawn before the CPU's clock comes up,
- * and boards that show every frame have those too. Pure.
+ * Fed each scrolled frame's cost and judged once per kWindow of them, two ways:
+ *  - A board too slow for the period spends over kBudgetPct of it on the median frame.
+ *  - A board fast enough on its own can still be starved, by Klipper in a print. Its CPU time
+ *    per frame does not change, but the frames take longer than the period to come out.
+ * Pure.
  */
 class RenderBudget {
   public:
     static constexpr size_t kWindow = 64;
     static constexpr uint32_t kBudgetPct = 50;
+    static constexpr uint32_t kLatePct = 25;
 
-    /// @return true once the median of the last kWindow frames is over kBudgetPct of
-    ///         @p period_ms
-    bool add(uint32_t cpu_us, uint32_t period_ms);
+    /// @param cpu_us  main-thread CPU time the frame took
+    /// @param wall_us time from its start to its end
+    /// @return true when this frame completes a window that is over either limit
+    bool add(uint32_t cpu_us, uint32_t wall_us, uint32_t period_ms);
 
-    /// Median of the frames held, in microseconds; 0 before the first.
-    uint32_t median_us() const;
+    /// What the last complete window measured; 0 before the first.
+    uint32_t median_us() const {
+        return median_us_;
+    }
+    uint32_t late_pct() const {
+        return late_pct_;
+    }
 
   private:
-    std::array<uint32_t, kWindow> us_{};
+    std::array<uint32_t, kWindow> cpu_us_{};
     size_t count_ = 0;
+    size_t late_ = 0;
+    uint32_t median_us_ = 0;
+    uint32_t late_pct_ = 0;
 };
 
 /**
@@ -80,6 +92,9 @@ class TouchPacer {
   public:
     /// Long enough for the page change or snap a lift starts.
     static constexpr uint32_t kSettleMs = 500;
+    /// Frames this soon after a press do not feed the budget. They cost two to three times
+    /// what the rest of the scroll does, and a board with room shows them on time anyway.
+    static constexpr uint32_t kWarmUpMs = 300;
     static constexpr uint32_t kFirstRestMs = 5 * 60 * 1000;
     static constexpr uint32_t kLongestRestMs = 80 * 60 * 1000;
 
@@ -101,8 +116,8 @@ class TouchPacer {
     uint32_t period_ms() const {
         return pacing_.period_ms;
     }
-    uint32_t scroll_frame_cpu_us() const {
-        return budget_.median_us();
+    const RenderBudget& budget() const {
+        return budget_;
     }
     /// The display has something to draw and its period has passed.
     bool frame_due() const;
@@ -117,7 +132,10 @@ class TouchPacer {
     RenderBudget budget_;
     uint32_t base_period_ms_ = LV_DEF_REFR_PERIOD;
     uint32_t last_active_ms_ = 0;
-    int64_t frame_cpu_start_ns_ = 0;
+    uint32_t pressed_at_ms_ = 0;
+    bool touched_ = false;
+    int64_t frame_cpu_start_ns_ = 0; ///< 0 when the frame under way is not measured
+    std::chrono::steady_clock::time_point frame_start_;
     bool fast_ = false;
     bool scrolling_ = false;
     bool resting_ = false;

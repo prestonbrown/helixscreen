@@ -52,23 +52,18 @@ FramePacing decide_frame_pacing(const FramePacingFacts& f) {
     return {period, "panel rate"};
 }
 
-bool RenderBudget::add(uint32_t cpu_us, uint32_t period_ms) {
-    us_[count_ % kWindow] = cpu_us;
-    ++count_;
-    // Judged once per window: a sort on every frame would spend what it is guarding.
-    return count_ % kWindow == 0 && median_us() > period_ms * 10 * kBudgetPct;
-}
-
-uint32_t RenderBudget::median_us() const {
-    const size_t n = std::min(count_, kWindow);
-    if (n == 0) {
-        return 0;
+bool RenderBudget::add(uint32_t cpu_us, uint32_t wall_us, uint32_t period_ms) {
+    cpu_us_[count_++] = cpu_us;
+    late_ += wall_us > period_ms * 1000 ? 1 : 0;
+    if (count_ < kWindow) {
+        return false;
     }
-    std::array<uint32_t, kWindow> sorted = us_;
-    const size_t i = n / 2;
-    std::nth_element(sorted.begin(), sorted.begin() + static_cast<std::ptrdiff_t>(i),
-                     sorted.begin() + static_cast<std::ptrdiff_t>(n));
-    return sorted[i];
+    std::nth_element(cpu_us_.begin(), cpu_us_.begin() + kWindow / 2, cpu_us_.end());
+    median_us_ = cpu_us_[kWindow / 2];
+    late_pct_ = static_cast<uint32_t>(late_ * 100 / kWindow);
+    count_ = 0;
+    late_ = 0;
+    return median_us_ > period_ms * 10 * kBudgetPct || late_pct_ >= kLatePct;
 }
 
 void TouchPacer::start(lv_display_t* display, const FramePacing& pacing, uint32_t base_period_ms) {
@@ -115,6 +110,10 @@ void TouchPacer::update(bool display_sleeping) {
         scrolling_ = scrolling_ || lv_indev_get_scroll_obj(i) != nullptr;
     }
     const uint32_t now = lv_tick_get();
+    if (touched && !touched_) {
+        pressed_at_ms_ = now;
+    }
+    touched_ = touched;
     if (touched || scrolling_) {
         last_active_ms_ = now;
     }
@@ -136,25 +135,31 @@ bool TouchPacer::frame_due() const {
 }
 
 void TouchPacer::on_frame_start() {
-    frame_cpu_start_ns_ = fast_ && scrolling_ ? thread_cpu_ns() : 0;
+    const bool measured = fast_ && scrolling_ && lv_tick_elaps(pressed_at_ms_) >= kWarmUpMs;
+    frame_cpu_start_ns_ = measured ? thread_cpu_ns() : 0;
+    frame_start_ = std::chrono::steady_clock::now();
 }
 
 void TouchPacer::on_frame_done() {
     if (frame_cpu_start_ns_ == 0) {
         return;
     }
-    const auto us = static_cast<uint32_t>((thread_cpu_ns() - frame_cpu_start_ns_) / 1000);
+    using std::chrono::duration_cast;
+    using std::chrono::microseconds;
+    const auto cpu_us = static_cast<uint32_t>((thread_cpu_ns() - frame_cpu_start_ns_) / 1000);
+    const auto wall_us = static_cast<uint32_t>(
+        duration_cast<microseconds>(std::chrono::steady_clock::now() - frame_start_).count());
     frame_cpu_start_ns_ = 0;
-    if (!budget_.add(us, pacing_.period_ms)) {
+    if (!budget_.add(cpu_us, wall_us, pacing_.period_ms)) {
         return;
     }
     set_fast(false);
     resting_ = true;
     rest_start_ms_ = lv_tick_get();
-    spdlog::warn("[FramePacing] Scrolled frames take {:.1f} ms of CPU, over {}% of {} ms: "
-                 "redrawing every {} ms for {} minutes",
-                 budget_.median_us() / 1000.0, RenderBudget::kBudgetPct, pacing_.period_ms,
-                 base_period_ms_, rest_ms_ / 60000);
+    spdlog::warn("[FramePacing] Not keeping up with {} ms: scrolled frames took {:.1f} ms of "
+                 "CPU (limit {}%), {}% came late (limit {}%). Redrawing every {} ms for {} minutes",
+                 pacing_.period_ms, budget_.median_us() / 1000.0, RenderBudget::kBudgetPct,
+                 budget_.late_pct(), RenderBudget::kLatePct, base_period_ms_, rest_ms_ / 60000);
 }
 
 } // namespace helix

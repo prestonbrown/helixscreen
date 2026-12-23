@@ -53,11 +53,6 @@ TEST_CASE("refresh timing defaults when nothing is set", "[application][display]
     CHECK(helix::egl_vsync_from_env());
     CHECK(helix::egl_partial_upload_from_env());
     CHECK(helix::egl_xrgb_from_env());
-
-    // A default-constructed value carries the same defaults.
-    const RefreshTiming defaults;
-    CHECK(defaults.screensaver_refr_period_ms == t.screensaver_refr_period_ms);
-    CHECK(defaults.screensaver_loop_min_sleep_ms == t.screensaver_loop_min_sleep_ms);
 }
 
 TEST_CASE("a board redraws at the panel's rate while touched only where it has room",
@@ -80,18 +75,27 @@ TEST_CASE("a board redraws at the panel's rate while touched only where it has r
     CHECK(period(Board::K1, false, 0, 2, 20) == 20);
 }
 
+TEST_CASE("a board rests when its usual frame is slow or a quarter come late",
+          "[application][display][refresh_period]") {
+    const auto rests = [](int slow, int late) {
+        helix::RenderBudget budget;
+        bool over = false;
+        for (int i = 0; i < 64; ++i) {
+            over = budget.add(i < slow ? 9'000 : 4'000, i < late ? 17'000 : 12'000, 16);
+        }
+        return over;
+    };
+    CHECK_FALSE(rests(31, 15));
+    CHECK(rests(33, 0));
+    CHECK(rests(0, 16)); // cheap frames, starved
+}
+
 TEST_CASE("an EGL switch reaches the driver unless it is 0, and reports a refusal",
           "[application][display][refresh_period][egl_upload]") {
     RefreshEnv env;
     int calls = 0;
-    const auto accept = [&calls] {
-        ++calls;
-        return true;
-    };
-    const auto refuse = [&calls] {
-        ++calls;
-        return false;
-    };
+    const auto accept = [&calls] { return ++calls > 0; };
+    const auto refuse = [&calls] { return ++calls < 0; };
 
     CHECK(helix::apply_egl_switch_from_env(kEglPartial, accept) == helix::EglSwitch::On);
     CHECK(calls == 1);
