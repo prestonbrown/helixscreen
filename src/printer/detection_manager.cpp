@@ -12,6 +12,8 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+
 #include "hv/json.hpp"
 
 namespace helix::detection {
@@ -287,11 +289,12 @@ void DetectionManager::init(helix::IMoonrakerClient* client, helix::PrinterState
     // Do NOT probe here: init() runs during PrinterSession::init_panel_subjects, before
     // the WebSocket connects. printer.objects.list would fail (not connected) and the
     // capability would latch false forever. Instead, run the probe on every connect.
-    if (client_ && !connect_observer_registered_) {
+    // Every client gets its own observer: a printer switch destroys the old client and
+    // builds a new one. The name keys the observer, so a repeat on one client replaces it.
+    if (client_) {
         client_->add_connected_observer("DetectionManager::refresh_capabilities",
                                         lifetime_.bg_cb("DetectionManager::on_connected",
                                                         [this]() { refresh_capabilities(); }));
-        connect_observer_registered_ = true;
     }
 }
 
@@ -304,7 +307,17 @@ void DetectionManager::register_source(std::unique_ptr<DetectionSource> src) {
     if (policies_.find(id) == policies_.end()) {
         policies_[id] = DetectionPolicy::DeferToSource;
     }
-    sources_.push_back(std::move(src));
+    auto existing = std::find_if(sources_.begin(), sources_.end(),
+                                 [&](const auto& s) { return s && s->id() == id; });
+    if (existing != sources_.end()) {
+        // The next printer's source replaces this one. Answers still out for the old
+        // printer, and the old printer's levels and bed check, must not reach the screen.
+        lifetime_.invalidate();
+        *existing = std::move(src);
+        reset_printer_subjects();
+    } else {
+        sources_.push_back(std::move(src));
+    }
     helix::non_filament_pause::set_explainer([this]() { return pause_explained_by_detection(); });
     ensure_availability_subject();
     update_availability();
@@ -478,7 +491,6 @@ void DetectionManager::reset_for_test() {
     presenter_ = nullptr;
     client_ = nullptr;
     state_ = nullptr;
-    connect_observer_registered_ = false;
     lifetime_.invalidate();
     // Keep the subject initialized (observers may still be bound from an
     // earlier test in this process); only its value resets.
@@ -486,6 +498,12 @@ void DetectionManager::reset_for_test() {
         lv_subject_set_int(&detection_available_subject_, 0);
         lv_subject_set_int(&detection_pause_applicable_subject_, 0);
         lv_subject_set_int(&bed_check_available_subject_, 0);
+        reset_printer_subjects();
+    }
+}
+
+void DetectionManager::reset_printer_subjects() {
+    if (availability_subject_ready_) {
         lv_subject_set_int(&bed_check_enabled_subject_, 1);
         lv_subject_set_int(&bed_check_switchable_subject_, 1);
         clear_level_subjects();

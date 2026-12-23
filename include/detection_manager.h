@@ -192,6 +192,8 @@ class DetectionManager {
     static void show_bed_check_refusal(const std::string& refusal);
     static void show_level_refusal(const std::string& refusal);
     void clear_level_subjects();
+    /// Forget everything read from or sent to the previous printer.
+    void reset_printer_subjects();
 
     struct LevelSubjects {
         helix::Subject available{};
@@ -215,7 +217,6 @@ class DetectionManager {
     Presenter presenter_;
 
     helix::AsyncLifetimeGuard lifetime_;
-    bool connect_observer_registered_ = false;
 };
 
 /// The Spaghetti Detection switch on the settings screen: stores the setting
