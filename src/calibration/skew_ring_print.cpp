@@ -97,6 +97,7 @@ class Placer {
 
     void line(std::string_view in, const LineSink& out) {
         if (in == kMarksLine) {
+            in_marks_ = true;
             if (marks_tool_) {
                 change_for_marks(*marks_tool_, out);
             }
@@ -129,6 +130,10 @@ class Placer {
             if (*m.e < 0.0 && !m.x && !m.y && !m.z) {
                 return;
             }
+        }
+
+        if (m.e && *m.e > 0.0 && (m.x || m.y)) {
+            (in_marks_ ? marks_mm_ : ring_mm_) += *m.e;
         }
 
         double feed = file_feed_;
@@ -165,6 +170,14 @@ class Placer {
         out(text_);
     }
 
+    /// Filament of the ring and of the markings so far.
+    [[nodiscard]] double ring_mm() const {
+        return ring_mm_;
+    }
+    [[nodiscard]] double marks_mm() const {
+        return marks_mm_;
+    }
+
   private:
     /// Lift, change, and come back to the same point: the macro may leave the nozzle, the
     /// fan and the speed anywhere.
@@ -194,8 +207,34 @@ class Placer {
     double z_ = 0.0;
     double file_feed_ = 0.0;
     double sent_feed_ = 0.0;
+    bool in_marks_ = false;
+    double ring_mm_ = 0.0;
+    double marks_mm_ = 0.0;
     std::string text_;
 };
+
+/// What each tool uses, as a slicer's footer lists it: one value per tool from T0. A filament
+/// box reads it from the end of the file and refuses to map tools the file does not list.
+void tool_usage(const PrintJob& job, double ring_mm, double marks_mm, const LineSink& out) {
+    if (!job.filament_tool) {
+        return;
+    }
+    const int marks_tool = job.marks_tool.value_or(*job.filament_tool);
+    std::string lengths;
+    std::string materials;
+    std::string temps;
+    for (int tool = 0; tool <= std::max(*job.filament_tool, marks_tool); ++tool) {
+        const double mm =
+            (tool == *job.filament_tool ? ring_mm : 0.0) + (tool == marks_tool ? marks_mm : 0.0);
+        lengths += fmt::format("{}{:.2f}", tool > 0 ? ", " : "", mm);
+        materials += fmt::format("{}{}", tool > 0 ? ";" : "", job.machine.material);
+        temps += fmt::format("{}{}", tool > 0 ? "," : "", job.machine.nozzle_temp);
+    }
+    out(fmt::format("; filament used [mm] = {}", lengths));
+    out(fmt::format("; filament_type = {}", materials));
+    out(fmt::format("; nozzle_temperature = {}", temps));
+    out(fmt::format("; nozzle_temperature_initial_layer = {}", temps));
+}
 
 bool ring_fits(const tuning::PrintArea& bed, int ring_mm) {
     const double room = std::min(bed.x_max - bed.x_min, bed.y_max - bed.y_min);
@@ -218,7 +257,9 @@ void open_file(const ToolpathInfo& info, const PrintJob& job, bool primed, const
     out(fmt::format("; max_z_height = {:.2f}", info.height_mm));
     out(fmt::format("; first_layer_temperature = {}", m.nozzle_temp));
     out(fmt::format("; first_layer_bed_temperature = {}", m.bed_temp));
-    out(fmt::format("; filament used [mm] = {:.1f}", info.filament_mm));
+    if (!job.filament_tool) { // else tool_usage() ends the file with it
+        out(fmt::format("; filament used [mm] = {:.1f}", info.filament_mm));
+    }
     if (!m.material.empty()) {
         out(fmt::format("; filament_type = {}", m.material));
     }
@@ -361,6 +402,7 @@ bool assemble(const ToolpathLines& toolpath, const PrintJob& job, const LineSink
     for (const auto& l : tuning::machine_finish_lines(job.machine)) {
         out(l);
     }
+    tool_usage(job, placer->ring_mm(), placer->marks_mm(), out);
     return true;
 }
 

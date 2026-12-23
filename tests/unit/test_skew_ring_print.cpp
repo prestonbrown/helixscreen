@@ -201,6 +201,20 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
                            [](const std::string& l) { return word(l, 'E').value_or(0) > 0; }));
         CHECK(std::count(out.begin(), out.end(), "T3") == 1);
     }
+    SECTION("the end of the file says what each tool uses") {
+        // A filament box reads only the last megabyte, and starts nothing it cannot map.
+        job.filament_tool = 2;
+        const auto ring_only = assemble(moves, job);
+        CHECK(index_of(ring_only, "; filament used [mm] = 0.00, 0.00, 0.20") > 0);
+        job.marks_tool = 0;
+        const auto both = assemble(moves, job);
+        CHECK(index_of(both, "; filament used [mm] = 0.10, 0.00, 0.10") >
+              static_cast<long>(both.size()) - 10);
+        CHECK(index_of(both, "; nozzle_temperature = 215,215,215") > 0);
+        CHECK(std::count_if(both.begin(), both.end(), [](const std::string& l) {
+                  return l.rfind("; filament used [mm]", 0) == 0;
+              }) == 1);
+    }
     SECTION("the markings' filament, off the ring and back to the same point") {
         job.marks_tool = 1;
         const auto out = assemble(moves, job);
