@@ -528,35 +528,44 @@ static void project_and_cache_vertices(bed_mesh_renderer_t* renderer, int canvas
         }
 
         for (int col = 0; col < renderer->cols; col++) {
-            // Convert mesh coordinates to world space
-            double world_x, world_y;
+            // Convert mesh coordinates to world space (single precision: see
+            // bed_mesh_projection.cpp)
+            float world_x, world_y;
 
             if (renderer->geometry_computed) {
                 // Mainsail-style: Position mesh within bed using mesh_area bounds
-                double cols_minus_1 = static_cast<double>(renderer->cols - 1);
-                double rows_minus_1 = static_cast<double>(renderer->rows - 1);
+                const float cols_minus_1 = static_cast<float>(renderer->cols - 1);
+                const float rows_minus_1 = static_cast<float>(renderer->rows - 1);
+                const float area_min_x = static_cast<float>(renderer->mesh_area_min_x);
+                const float area_min_y = static_cast<float>(renderer->mesh_area_min_y);
+                const float area_w =
+                    static_cast<float>(renderer->mesh_area_max_x - renderer->mesh_area_min_x);
+                const float area_h =
+                    static_cast<float>(renderer->mesh_area_max_y - renderer->mesh_area_min_y);
 
-                double printer_x =
-                    renderer->mesh_area_min_x +
-                    col / cols_minus_1 * (renderer->mesh_area_max_x - renderer->mesh_area_min_x);
-                double printer_y =
-                    renderer->mesh_area_min_y +
-                    row / rows_minus_1 * (renderer->mesh_area_max_y - renderer->mesh_area_min_y);
+                float printer_x = area_min_x + static_cast<float>(col) / cols_minus_1 * area_w;
+                float printer_y = area_min_y + static_cast<float>(row) / rows_minus_1 * area_h;
 
-                world_x = helix::mesh::printer_x_to_world_x(printer_x, renderer->bed_center_x,
-                                                            renderer->coord_scale);
-                world_y = helix::mesh::printer_y_to_world_y(printer_y, renderer->bed_center_y,
-                                                            renderer->coord_scale);
+                world_x = helix::mesh::printer_x_to_world_x(
+                    printer_x, static_cast<float>(renderer->bed_center_x),
+                    static_cast<float>(renderer->coord_scale));
+                world_y = helix::mesh::printer_y_to_world_y(
+                    printer_y, static_cast<float>(renderer->bed_center_y),
+                    static_cast<float>(renderer->coord_scale));
             } else {
                 // Bed geometry not computed: index-based coordinates
-                world_x = helix::mesh::mesh_col_to_world_x(col, renderer->cols, BED_MESH_SCALE);
-                world_y = helix::mesh::mesh_row_to_world_y(row, renderer->rows, BED_MESH_SCALE);
+                world_x = helix::mesh::mesh_col_to_world_x(col, renderer->cols,
+                                                           static_cast<float>(BED_MESH_SCALE));
+                world_y = helix::mesh::mesh_row_to_world_y(row, renderer->rows,
+                                                           static_cast<float>(BED_MESH_SCALE));
             }
 
             // Use cached z_center (computed once in compute_mesh_bounds)
-            double world_z = helix::mesh::mesh_z_to_world_z(
-                renderer->mesh[static_cast<size_t>(row)][static_cast<size_t>(col)],
-                renderer->cached_z_center, renderer->view_state.z_scale);
+            float world_z = helix::mesh::mesh_z_to_world_z(
+                static_cast<float>(
+                    renderer->mesh[static_cast<size_t>(row)][static_cast<size_t>(col)]),
+                static_cast<float>(renderer->cached_z_center),
+                static_cast<float>(renderer->view_state.z_scale));
 
             // Project to screen space and cache only screen coordinates (SOA)
             bed_mesh_point_3d_t projected = bed_mesh_projection_project_3d_to_2d(
@@ -601,7 +610,7 @@ static void project_and_cache_quads(bed_mesh_renderer_t* renderer, int canvas_wi
     }
 
     for (auto& quad : renderer->quads) {
-        double total_depth = 0.0;
+        float total_depth = 0.0f;
 
         for (int i = 0; i < 4; i++) {
             bed_mesh_point_3d_t projected = bed_mesh_projection_project_3d_to_2d(
@@ -611,10 +620,10 @@ static void project_and_cache_quads(bed_mesh_renderer_t* renderer, int canvas_wi
             quad.screen_x[i] = projected.screen_x;
             quad.screen_y[i] = projected.screen_y;
             quad.depths[i] = projected.depth;
-            total_depth += projected.depth;
+            total_depth += static_cast<float>(projected.depth);
         }
 
-        quad.avg_depth = total_depth / 4.0;
+        quad.avg_depth = total_depth / 4.0f;
     }
 
     // DEBUG: Log a sample quad vertex (TL of center quad corresponds to mesh center)
@@ -1095,7 +1104,7 @@ static void render_2d_heatmap_to_buffer(helix::mesh::PixelBuffer& buf,
             lv_color_t c_tr = color_of(z_tr);
             lv_color_t c_bl = color_of(z_bl);
             lv_color_t c_br = color_of(z_br);
-            lv_color_t c_center = color_of((z_tl + z_tr + z_bl + z_br) / 4.0);
+            lv_color_t c_center = color_of(static_cast<float>(z_tl + z_tr + z_bl + z_br) / 4.0f);
 
             int x_left = l.grid_x + col * l.cell_w;
             int x_right = l.grid_x + (col + 1) * l.cell_w;
