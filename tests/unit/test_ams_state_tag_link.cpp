@@ -373,6 +373,20 @@ TEST_CASE_METHOD(TagLinkFixture,
         CHECK(store->pairings.at(kUid) == kTaggedSpool);
         CHECK_FALSE(AmsState::instance().tag_move_question(0, kTaggedSpool).has_value());
     }
+
+    SECTION("Undo leaves a pairing its pick never made") {
+        constexpr const char* kFresh = "04FFFFFFFFFF80";
+        insert_uid(kFresh);
+        pick(kTaggedSpool); // pairs the unpaired tag
+        REQUIRE(store->pairings.at(kFresh) == kTaggedSpool);
+        pick(kOtherSpool); // would move it; the user says no
+        const SlotInfo declined = backend->get_slot_info(0);
+        pick(kTaggedSpool); // back on the paired spool: stores nothing
+        const SlotInfo again = backend->get_slot_info(0);
+        REQUIRE(AmsState::instance().undo_slot_edit(0, again, declined).success());
+        ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(store->pairings.at(kFresh) == kTaggedSpool);
+    }
 }
 
 TEST_CASE_METHOD(TagLinkFixture, "a tag that names its spool is never paired",

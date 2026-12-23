@@ -2812,6 +2812,10 @@ AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original, co
                                     SlotEditOrigin origin) {
     if (origin == SlotEditOrigin::User) {
         tag_moves_.erase(slot_index);
+        // A record belongs to the pick that wrote it; another edit of the lane's spool ends it.
+        if (undoing_slot_ != slot_index && info.spoolman_id != original.spoolman_id) {
+            tag_undos_.erase(slot_index);
+        }
     }
     AmsError err = commit_slot_edit_unrecorded(slot_index, original, info);
     // Before the result is kept: the listener may take the spool off another lane, which
@@ -3142,21 +3146,37 @@ void AmsState::restore_tag_pairing(int slot_index, int undone_spool) {
         write_tag_pairing(slot_index, undo.uid, undo.prior);
         return;
     }
-    tag_pairing_tracker_.paired(undo.uid, 0);
-    spdlog::info("[AMS State] Slot {} tag {} unpaired", slot_index, undo.uid);
+    // The store is asked first: a pairing someone else moved since is not this pick's to remove.
     auto tok = async_lifetime_.token();
     const unsigned generation = tag_pairings_generation_;
     const std::string uid = undo.uid;
-    tag_pairings_->unpair(
-        uid, [tok, uid, generation](helix::ams::PairResult result, const std::string& err) {
-            if (result == helix::ams::PairResult::Done) {
-                return;
-            }
-            spdlog::warn("[AMS State] Tag {} not unpaired: {}", uid, err);
-            tok.defer("AmsState::tag_unpair_failed", [uid, generation]() {
-                if (generation == AmsState::instance().tag_pairings_generation_) {
-                    AmsState::instance().tag_pairing_tracker_.pair_failed(uid);
+    const int pick = undo.pick;
+    tag_pairings_->lookup(
+        uid, [tok, uid, pick, generation, slot_index](const helix::ams::TagPairingLookup& lookup) {
+            tok.defer("AmsState::tag_unpair", [uid, pick, generation, slot_index, lookup]() {
+                auto& ams = AmsState::instance();
+                if (generation != ams.tag_pairings_generation_ || !lookup.answered) {
+                    return;
                 }
+                if (lookup.spool_id != pick) {
+                    ams.tag_pairing_tracker_.finish_lookup(uid, lookup);
+                    return;
+                }
+                ams.tag_pairing_tracker_.paired(uid, 0);
+                spdlog::info("[AMS State] Slot {} tag {} unpaired", slot_index, uid);
+                ams.tag_pairings_->unpair(
+                    uid, [tok = ams.async_lifetime_.token(), uid,
+                          generation](helix::ams::PairResult result, const std::string& err) {
+                        if (result == helix::ams::PairResult::Done) {
+                            return;
+                        }
+                        spdlog::warn("[AMS State] Tag {} not unpaired: {}", uid, err);
+                        tok.defer("AmsState::tag_unpair_failed", [uid, generation]() {
+                            if (generation == AmsState::instance().tag_pairings_generation_) {
+                                AmsState::instance().tag_pairing_tracker_.pair_failed(uid);
+                            }
+                        });
+                    });
             });
         });
 }
