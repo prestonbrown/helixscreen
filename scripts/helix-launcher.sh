@@ -109,22 +109,19 @@ helix_klipper_co_hosted() {
     # standalone kiosk started as `helix-screen --moonraker ws://host:7125`,
     # which is precisely the not-co-hosted case that must stay at nice 0.
     # rusticc and moonruster are RustiCC's Klipper and Moonraker on the CC1.
-    for _hkc_f in "$HELIX_PROC_ROOT"/[0-9]*/cmdline; do
-        [ -r "$_hkc_f" ] || continue
-        # argv is NUL-separated; fold to spaces for substring matching. A
-        # process that exits mid-scan makes the open fail — that is not an
-        # error. The stderr redirect must precede `<`: redirections apply left
-        # to right, so the shell's own "cannot open" would otherwise leak.
-        _hkc_cmd=$(tr '\0' ' ' 2>/dev/null < "$_hkc_f") || _hkc_cmd=""
-        case " ${_hkc_cmd} " in
-            *klippy.py*|*moonraker.py*|*moonraker-env*|*" -m moonraker"*|\
-            */rusticc" "*|*" rusticc "*|*/moonruster" "*|*" moonruster "*)
-                unset _hkc_f _hkc_cmd
-                return 0
-                ;;
-        esac
-    done
-    unset _hkc_f _hkc_cmd
+    #
+    # One read of every process: a fork for each costs seconds of start-up on a slow
+    # board. argv is NUL-separated, so folding NUL to a space keeps words apart between
+    # processes too. A process that exits mid-scan is not an error.
+    _hkc_cmds=$(cat "$HELIX_PROC_ROOT"/[0-9]*/cmdline 2>/dev/null | tr '\0' ' ')
+    case " ${_hkc_cmds} " in
+        *klippy.py*|*moonraker.py*|*moonraker-env*|*" -m moonraker"*|\
+        */rusticc" "*|*" rusticc "*|*/moonruster" "*|*" moonruster "*)
+            unset _hkc_cmds
+            return 0
+            ;;
+    esac
+    unset _hkc_cmds
 
     # Fallback for hosts where /proc is unreadable or Klipper lives in another
     # PID namespace. /tmp/uds is Forge-X's klippy socket on the AD5M.
