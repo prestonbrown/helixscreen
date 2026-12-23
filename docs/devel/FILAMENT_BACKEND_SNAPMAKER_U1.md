@@ -733,10 +733,11 @@ runs (`src/printer/ams_backend_snapmaker_spool_link.cpp`).
 
 | Event | What happens |
 |---|---|
-| A new link, by the user or a tag | `SET_SPOOL_ID CHANNEL=<head> SPOOL_ID=<id>`, and no record write of ours: SpoolLink fetches the spool and writes vendor, type, sub-type and color. Allowed during a print, since it runs no `FLOW_RESET_K` |
-| An unlink or Clear Spool on a head the firmware holds a spool for | `SET_SPOOL_ID CHANNEL=<head> SPOOL_ID=0`. The macro sends a `SET_PRINT_FILAMENT_CONFIG`, so it is refused while a print holds the heads, as a record write is |
+| A new link on a head with no card, or whose card is already tied to that spool | `SET_SPOOL_ID CHANNEL=<head> SPOOL_ID=<id>`, and no record write of ours: SpoolLink fetches the spool and writes vendor, type, sub-type and color. Allowed during a print, since it runs no `FLOW_RESET_K` |
+| A new link on a head with any other card | A record write carrying `FILAMENT_SPOOL_ID=<id> FORCE=1` (that parameter alone when type and color already agree), refused while a print holds the heads. Then the edit follow-up asks "Remember this tag?"; yes sends the `SET_SPOOL_ID` above, which ties the card. "Not now" leaves the card alone, and a card tied to another spool brings that spool back at its next read |
+| An unlink or Clear Spool on a head the firmware holds a spool for | `SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=<head> FILAMENT_SPOOL_ID=0 FORCE=1`, refused while a print holds the heads. The card stays tied to its spool, so its next read links the head again |
 | A color edit on a linked head | The color line alone, with `FILAMENT_SPOOL_ID=<id> FORCE=1`. Any record write that names no id sets the head's id to 0 |
-| The record resets to `NONE` (every load of a head with no card) | The write-back below carries `FILAMENT_SPOOL_ID=<id>`, before `RESUME` too. A head with a card is left to SpoolLink, which resolves the card |
+| The record resets to `NONE` (every load of a head with no card) | The write-back below carries `FILAMENT_SPOOL_ID=<id>`, before `RESUME` too. A head whose card is tied to another spool gets no id, since SpoolLink resolves the card |
 | The firmware names a spool the lane is not linked to | `firmware_spool_to_link()` offers it, and AmsState looks it up in Spoolman and commits it as the lane's link (`IFirmwareSpoolLink`), so the lane record gets that spool's own details. No gcode goes back |
 | The firmware names a lane's spool on another head | The lane lets go of it. Of two heads naming one spool, the one whose id changed last holds it; at connect, the one whose record already has it |
 | The firmware's id is 0 | Nothing: it is forgotten, not unlinked. A spool cleared in the Filament Manager therefore stays linked here |
@@ -745,8 +746,17 @@ An id the firmware states while our own link is on its way is ignored until it m
 seconds; after that the lane follows the firmware.
 
 `SET_SPOOL_ID` also ties a seated card to the spool in Spoolman, and with 0 unties it (from
-2.0.0-paxx12-24). HelixScreen therefore sends it only for a link or unlink someone made, never to
-repeat one. The macro takes `CHANNEL` from 1.6.0-paxx12-22 on.
+2.0.0-paxx12-24), so HelixScreen ties a card only on a yes and never unties one. A card counts as
+tied to the spool of a head the firmware flags official, since only SpoolLink fills a head that
+way (`card_spool_`). The macro takes `CHANNEL` from 1.6.0-paxx12-22 on.
+
+SpoolLink's Moonraker component acts on `filament_spool_id` whoever wrote it: a changed list runs
+its active spool sync, which sets the mounted head's spool active. It resolves a card only when
+`filament_detect` reports a new `CARD_EVENT_TIME` (a card read, or its first status after a
+Moonraker or Klipper restart), so a head cleared here stays cleared until then.
+
+Moonraker's active spool links no lane by itself here (`try_assign_active_spool_to_tool()` stands
+aside when the printer switches it), since the change can arrive before the tool change does.
 
 ### Toolhead Offset Calibration
 

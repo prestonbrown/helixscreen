@@ -1380,14 +1380,16 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker links and unlinks a spool through 
               Scripts{"SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_COLOR_RGBA=112233FF "
                       "FILAMENT_SPOOL_ID=42 FORCE=1"});
     }
-    SECTION("an unlink reaches SpoolLink, and never during a print") {
+    SECTION("an unlink clears the head's spool, and never during a print") {
         h.frame(spoollink_task({0, 42, 0, 0}));
         h.print("printing");
         CHECK_FALSE(h.unlink(1).success());
         CHECK(h.take_scripts().empty());
         h.print("complete");
         REQUIRE(h.unlink(1).success());
-        CHECK(h.take_scripts() == Scripts{"SET_SPOOL_ID CHANNEL=1 SPOOL_ID=0"});
+        // SET_SPOOL_ID with 0 would take a seated card off its spool.
+        CHECK(h.take_scripts() ==
+              Scripts{"SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_SPOOL_ID=0 FORCE=1"});
         CHECK_FALSE(h.backend.firmware_spool_to_link(1).has_value());
     }
     SECTION("the id a load made the firmware forget goes back with the record") {
@@ -1431,4 +1433,42 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker follows the spool SpoolLink names,
     CHECK(h.record_spool(0) == 0);
     CHECK_FALSE(h.backend.firmware_spool_to_link(0).has_value());
     CHECK(h.backend.firmware_spool_to_link(1) == std::optional<int>(112));
+}
+
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker ties a seated card to a spool only on a yes",
+                 "[ams][snapmaker][filament_record][spoollink]") {
+    lv_init_safe();
+    SpoolLinkHarness h("spoollink_card");
+    h.frame(make_detect_card(1, json::array({4, 161, 178, 195})));
+    const bool tied_elsewhere = GENERATE(false, true);
+    if (tied_elsewhere) {
+        h.frame(spoollink_task({0, 15, 0, 0}));
+    }
+    h.take_scripts();
+
+    const SlotInfo before = h.backend.get_slot_info(1);
+    REQUIRE(h.link(1, 42).success());
+    const SlotInfo after = h.backend.get_slot_info(1);
+    CHECK(h.take_scripts() ==
+          Scripts{"SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_SPOOL_ID=42 FORCE=1"});
+    const auto offer = h.backend.edit_follow_up(1, before, after);
+    REQUIRE(offer.has_value());
+    CHECK((offer->message.find("#15") != std::string::npos) == tied_elsewhere);
+
+    SECTION("yes ties it, and the spool is then linked with no question") {
+        REQUIRE(h.backend.run_edit_follow_up(1, before, after).success());
+        CHECK(h.take_scripts() == Scripts{"SET_SPOOL_ID CHANNEL=1 SPOOL_ID=42"});
+        h.frame(spoollink_task({0, 42, 0, 0}));
+        REQUIRE(h.unlink(1).success());
+        h.frame(spoollink_task({0, 0, 0, 0}));
+        h.take_scripts();
+        REQUIRE(h.link(1, 42).success());
+        CHECK(h.take_scripts() == Scripts{"SET_SPOOL_ID CHANNEL=1 SPOOL_ID=42"});
+        CHECK_FALSE(h.backend.edit_follow_up(1, before, after).has_value());
+    }
+    SECTION("a yes for a card that has left ties nothing") {
+        h.frame(make_detect_card(1, json::array({9, 9, 9, 9})));
+        CHECK_FALSE(h.backend.run_edit_follow_up(1, before, after).success());
+        CHECK(h.take_scripts().empty());
+    }
 }

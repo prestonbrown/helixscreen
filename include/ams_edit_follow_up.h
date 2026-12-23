@@ -7,7 +7,8 @@
  *        implies but did not write
  *
  * Reached with AmsBackend::as<IEditFollowUp>(). INDX implements it with its
- * heater-model update after a material edit. Without it an edit offers nothing.
+ * heater-model update after a material edit, the Snapmaker U1 with remembering a
+ * seated tag for the spool just linked. Without it an edit offers nothing.
  */
 
 #pragma once
@@ -43,8 +44,9 @@ class IEditFollowUp {
     /**
      * @brief Apply the follow-up edit_follow_up() offered, once the user agrees
      *
-     * Refuses while a print holds the printer, paused included, then re-asks the
-     * offer's question: the printer may have moved on while the dialog was up.
+     * Re-asks the offer's question first: the printer may have moved on while the
+     * dialog was up. One a print could be harmed by also refuses while a print
+     * holds the printer, paused included.
      */
     virtual AmsError run_edit_follow_up(int slot_index, const SlotInfo& before,
                                         const SlotInfo& after) = 0;

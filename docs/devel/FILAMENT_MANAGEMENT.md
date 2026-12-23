@@ -4141,7 +4141,8 @@ whether the edit implies printer state it did not write, and offers it as a conf
 `run_edit_follow_up(slot, before, after)`, which `AmsSubscriptionBackend` refuses while a print holds the
 printer, paused included, before `do_run_edit_follow_up()`. Every `commit_slot_edit()` call site calls it on
 success or a partial apply. A backend without the capability offers nothing. INDX offers its heater-model
-update after a material edit.
+update after a material edit. The Snapmaker U1 asks whether to remember a seated card for the spool just
+linked, and runs that during a print too, since it moves nothing.
 
 #### Unavailable operations explain themselves
 

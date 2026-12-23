@@ -80,6 +80,7 @@ translations:
   : "A impressora faz home de X e Y se necessário e depois leva o cabeçote contra o cortador para localizar sua posição. Descarregue o filamento antes."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "A impressora faz home de X e Y, leva o cabeçote ao centro da mesa e ajusta cada correia com seu tensor. Ao terminar, os motores ficam liberados, então faça home antes de mover a impressora."
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'Vincular a etiqueta em {} ao carretel #{} do Spoolman? Assim a impressora reconhece o carretel ao ler a etiqueta.'
   'Link to a {}': 'Vincular a {}'
   'PRESETS: {}': 'PREDEFINIÇÕES: {}'
   'Printing label on {}...': 'Imprimindo etiqueta em {}...'
@@ -4667,7 +4668,9 @@ translations:
   Remaining (g): Restante (g)
   Remaining Weight (g): Peso Restante (g)
   Remap tools and Endless Spool backups: "Remapear ferramentas e reservas do carretel infinito"
+  Remember: 'Lembrar'
   Remember slot spool details across an eject: Lembrar os detalhes do carretel do slot ao ejetar
+  Remember this tag?: 'Lembrar esta etiqueta?'
   Reminder Intervals: "Intervalos de lembrete"
   Reminder intervals: "Intervalos de lembrete"
   Remove: Remover
@@ -6211,7 +6214,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'O registro do carretel foi salvo, mas a lane não: {}.'
   The step didn't finish: "A etapa não terminou"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'A máscara de sub-rede não é válida. Use um formato como 255.255.255.0 ou 24.'
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'A etiqueta em {} pertence ao carretel #{} do Spoolman. Movê-la para o carretel #{}? Caso contrário, a impressora volta ao carretel antigo na próxima vez que ler a etiqueta.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'O leitor de etiquetas define o Pressure Advance nesta impressora, portanto um valor salvo no carretel não seria usado.'
+  'The tag was not remembered: the spool changed': 'A etiqueta não foi lembrada: o carretel mudou'
   The temperature was changed elsewhere.: "A temperatura foi alterada em outro lugar."
   The tensioners pull each belt to its target: 'Os tensores puxam cada correia até a tensão alvo'
   The test tower is not in the printer's config yet.: "A torre de teste ainda não está na configuração da impressora."

@@ -401,6 +401,9 @@ void AmsBackendSnapmaker::on_started() {
         task_spool_id_.fill(std::nullopt);
         spool_id_change_.fill(0);
         spool_edit_.fill(std::nullopt);
+        card_uid_.fill({});
+        card_spool_.fill(0);
+        card_linked_past_.fill({});
         tag_slot_values_.fill(std::nullopt);
         tag_readings_.fill(std::nullopt);
         tag_firmware_.fill(std::nullopt);
@@ -1649,8 +1652,14 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
                 plan_record_write_locked(slot_index, info, slot->material != info.material);
         }
         const bool link = relinked && held_spool != wanted_spool;
+        // SpoolLink ties a seated card to the spool it links, which is the
+        // user's to decide (edit_follow_up()), so the head is linked past it.
+        const bool past_card = link && !link_leaves_card_alone_locked(slot_index, wanted_spool);
+        if (past_card) {
+            record_write = plan_link_past_card_locked(slot_index, info);
+        }
         // A lane linked before SpoolLink heard of it. With a card seated this
-        // would tie the card to the spool, which only a new pick may do.
+        // would tie the card to the spool.
         const bool relink_unheard = spoollink_ && !relinked && !record_write && wanted_spool > 0 &&
                                     held_spool == 0 && !tag_has_card_[idx].value_or(true);
         // A link still on its way to SpoolLink is undone like one it holds.
@@ -1659,9 +1668,9 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
             wanted_spool == 0 &&
             (link_out || (held_spool > 0 && (prior_spool > 0 || firmware_spool_head_locked(
                                                                     held_spool) != slot_index)));
-        // SpoolLink's link leaves the head's flow calibration alone; its unlink
-        // is a SET_PRINT_FILAMENT_CONFIG.
-        if ((record_write || unlink) && record_writes_held_locked(slot_index)) {
+        // SpoolLink's link leaves the head's flow calibration alone. Every
+        // other write here is a SET_PRINT_FILAMENT_CONFIG.
+        if ((record_write || unlink || past_card) && record_writes_held_locked(slot_index)) {
             spdlog::info("{} head {} filament record edit refused while the heads are busy",
                          backend_log_tag(), slot_index);
             return AmsErrorHelper::busy_with_print();
@@ -1673,8 +1682,17 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
         // record; type and colour go to print_task_config below, and the
         // record copies them from the firmware's echo.
         persist_record_beside_firmware_locked(slot_index, info);
-        if (link || relink_unheard || unlink) {
+        if (past_card || unlink) {
+            // SET_SPOOL_ID with 0 would also take a seated card off its spool.
+            // A record write sets the id itself.
+            if (!record_write) {
+                spool_gcode = head_spool_gcode(slot_index, wanted_spool);
+            }
+        } else if (link || relink_unheard) {
             spool_gcode = link_spool_gcode(slot_index, wanted_spool);
+        }
+        if (relinked || unlink) {
+            card_linked_past_[idx] = past_card ? card_uid_[idx] : std::string{};
         }
         if (spool_edit_[idx] && spool_edit_[idx]->wanted != wanted_spool) {
             spool_edit_[idx].reset();
@@ -1704,7 +1722,7 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
         api_->execute_gcode(
             spool_gcode, []() {},
             [tag, slot_index](const MoonrakerError& err) {
-                spdlog::warn("{} head {} SpoolLink link failed: {}", tag, slot_index, err.message);
+                spdlog::warn("{} head {} spool link failed: {}", tag, slot_index, err.message);
             },
             /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
             /*caller_surfaces_errors=*/false);
@@ -1958,6 +1976,11 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
     tag_has_card_[static_cast<size_t>(i)] = rfid.has_card;
     if (rfid.has_card.value_or(false)) {
         card_seen_[static_cast<size_t>(i)] = true;
+    }
+    const std::string card = rfid.has_card.value_or(false) ? rfid.uid : std::string{};
+    if (card != card_uid_[static_cast<size_t>(i)]) {
+        card_uid_[static_cast<size_t>(i)] = card;
+        card_spool_[static_cast<size_t>(i)] = 0;
     }
     helix::ams::SpoolEvidence& evidence = fx.observed_evidence[i];
     evidence.tag_uid = rfid.uid;
@@ -3730,10 +3753,10 @@ std::string AmsBackendSnapmaker::unset_record_restore_locked(int head) const {
             restore.translucent = ovr->second.translucent.value_or(slot->translucent);
         }
     }
-    // The reset dropped SpoolLink's id for the head too. A seated card brings
-    // its own back.
-    const int spool_id =
-        spoollink_ && !tag_has_card_[idx].value_or(false) ? record_spool_locked(head) : 0;
+    // The reset dropped SpoolLink's id for the head too. A seated card tied to
+    // another spool brings that one back.
+    const int linked = spoollink_ ? record_spool_locked(head) : 0;
+    const int spool_id = card_spool_[idx] == 0 || card_spool_[idx] == linked ? linked : 0;
     return build_filament_config_gcode(head, restore, *needs_force, RecordLines::Both, {},
                                        spool_id);
 }

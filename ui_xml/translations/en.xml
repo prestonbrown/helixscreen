@@ -3049,6 +3049,7 @@
   <translation tag="Lines from other apps replace tips" en="Lines from other apps replace tips"/>
   <translation tag="Link Spools from Tags" en="Link Spools from Tags"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" en="Link a slot to the Spoolman spool its tag names"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." en="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag."/>
   <translation tag="Link to a {}" en="Link to a {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" en="List the shared screen with this printer&apos;s webcams"/>
   <translation tag="Listen to all theme sounds" en="Listen to all theme sounds"/>
@@ -4518,7 +4519,9 @@
   <translation tag="Remaining distance" en="Remaining distance"/>
   <translation tag="Remaining weight" en="Remaining weight"/>
   <translation tag="Remap tools and Endless Spool backups" en="Remap tools and Endless Spool backups"/>
+  <translation tag="Remember" en="Remember"/>
   <translation tag="Remember slot spool details across an eject" en="Remember slot spool details across an eject"/>
+  <translation tag="Remember this tag?" en="Remember this tag?"/>
   <translation tag="Reminder Intervals" en="Reminder Intervals"/>
   <translation tag="Reminder intervals" en="Reminder intervals"/>
   <translation tag="Remove" en="Remove"/>
@@ -6006,7 +6009,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." en="The spool&apos;s record was saved, but not the lane: {}."/>
   <translation tag="The step didn&apos;t finish" en="The step didn&apos;t finish"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." en="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." en="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." en="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used."/>
+  <translation tag="The tag was not remembered: the spool changed" en="The tag was not remembered: the spool changed"/>
   <translation tag="The temperature was changed elsewhere." en="The temperature was changed elsewhere."/>
   <translation tag="The tensioners pull each belt to its target" en="The tensioners pull each belt to its target"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." en="The test tower is not in the printer&apos;s config yet."/>

@@ -3,6 +3,7 @@
 #pragma once
 #if HELIX_HAS_SNAPMAKER
 
+#include "ams_edit_follow_up.h"
 #include "ams_firmware_spool_link.h"
 #include "ams_insert_signals.h"
 #include "ams_print_routing.h"
@@ -64,7 +65,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
                             public helix::IPrintRouting,
                             public helix::IRunoutOtherHead,
                             public helix::IToolPark,
-                            public helix::IFirmwareSpoolLink {
+                            public helix::IFirmwareSpoolLink,
+                            public helix::IEditFollowUp {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
@@ -84,6 +86,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IFirmwareSpoolLink>()) {
             return static_cast<helix::IFirmwareSpoolLink*>(this);
+        }
+        if (tag == helix::type_tag<helix::IEditFollowUp>()) {
+            return static_cast<helix::IEditFollowUp*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -544,7 +549,20 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// card seated it also ties the card to the spool, or unties it.
     [[nodiscard]] static std::string link_spool_gcode(int head, int spool_id);
 
+    /// Sets the Spoolman spool on @p head's record, 0 for none, and nothing
+    /// else: a seated card keeps the spool it is tied to in Spoolman.
+    [[nodiscard]] static std::string head_spool_gcode(int head, int spool_id);
+
     [[nodiscard]] std::optional<int> firmware_spool_to_link(int slot_index) const override;
+
+    /// Whether to remember the head's card for the spool just linked. Asked
+    /// only when the card is not already tied to that spool.
+    [[nodiscard]] std::optional<EditFollowUp> edit_follow_up(int slot_index, const SlotInfo& before,
+                                                             const SlotInfo& after) const override;
+    /// Sends the link through SpoolLink, which ties the card to the spool.
+    /// Allowed during a print: it moves nothing and keeps the flow calibration.
+    AmsError run_edit_follow_up(int slot_index, const SlotInfo& before,
+                                const SlotInfo& after) override;
 
     /// One multi-line feed script covering @p slots, in the order given,
     /// newline-joined with no trailing newline. Empty @p slots yields the
@@ -1383,6 +1401,24 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     };
     std::array<std::optional<SpoolEdit>, kNumTools> spool_edit_{};
 
+    /// The card seated on each head, as SnapmakerRfidInfo::uid spells it, empty
+    /// for none. Under mutex_.
+    std::array<std::string, kNumTools> card_uid_{};
+    /// The spool each seated card is tied to, 0 for not known: SpoolLink fills
+    /// a head with a card, official flag and all, only from the card's own
+    /// spool. Under mutex_.
+    std::array<int, kNumTools> card_spool_{};
+    /// The card a head held when a spool was linked past it, empty when there
+    /// is nothing to ask about it. Under mutex_.
+    std::array<std::string, kNumTools> card_linked_past_{};
+
+    /// SET_SPOOL_ID may link @p spool_id to @p head without tying a card to it
+    /// that is not tied already: no card, or the spool's own.
+    [[nodiscard]] bool link_leaves_card_alone_locked(int head, int spool_id) const;
+    /// The write that links @p info's spool without SpoolLink: type and color
+    /// too when the record's differ. Nullopt when the id alone will do.
+    [[nodiscard]] std::optional<RecordWrite> plan_link_past_card_locked(int head,
+                                                                        const SlotInfo& info) const;
     [[nodiscard]] bool spool_edit_out_locked(int head) const;
     /// The Spoolman spool @p head's lane record is linked to, 0 for none.
     [[nodiscard]] int record_spool_locked(int head) const;

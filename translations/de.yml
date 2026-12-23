@@ -80,6 +80,7 @@ translations:
   : "Der Drucker referenziert X und Y bei Bedarf und fährt den Druckkopf dann gegen den Schneider, um dessen Position zu ermitteln. Entladen Sie zuerst das Filament."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "Der Drucker referenziert X und Y, fährt den Druckkopf in die Mitte des Betts und stellt jeden Riemen mit seinem Spanner ein. Danach sind die Motoren stromlos, referenzieren Sie also, bevor Sie den Drucker bewegen."
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'Das Tag an {} mit Spoolman-Spule #{} verknüpfen? Der Drucker erkennt die Spule dann, wenn er das Tag liest.'
   'Link to a {}': 'Mit {} verknüpfen'
   'PRESETS: {}': 'VOREINSTELLUNGEN: {}'
   'Printing label on {}...': 'Etikett wird auf {} gedruckt...'
@@ -4667,7 +4668,9 @@ translations:
   Remaining (g): Verbleibend (g)
   Remaining Weight (g): Restgewicht (g)
   Remap tools and Endless Spool backups: "Werkzeuge und Endlosspulen-Ersatz neu zuordnen"
+  Remember: 'Merken'
   Remember slot spool details across an eject: Spulendetails des Slots über ein Auswerfen hinweg merken
+  Remember this tag?: 'Dieses Tag merken?'
   Reminder Intervals: "Erinnerungsintervalle"
   Reminder intervals: "Erinnerungsintervalle"
   Remove: Entfernen
@@ -6211,7 +6214,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'Der Eintrag der Spule wurde gespeichert, die Spur aber nicht: {}.'
   The step didn't finish: "Der Schritt wurde nicht abgeschlossen"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24.'
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'Das Tag an {} gehört zu Spoolman-Spule #{}. Zu Spule #{} verschieben? Andernfalls wechselt der Drucker beim nächsten Lesen des Tags zur alten Spule zurück.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Der Tag-Leser legt Pressure Advance auf diesem Drucker fest, ein auf der Spule gespeicherter Wert würde daher nicht verwendet.'
+  'The tag was not remembered: the spool changed': 'Das Tag wurde nicht gemerkt: Die Spule hat sich geändert'
   The temperature was changed elsewhere.: "Die Temperatur wurde anderswo geändert."
   The tensioners pull each belt to its target: 'Die Spanner ziehen jeden Riemen auf seinen Zielwert'
   The test tower is not in the printer's config yet.: "Der Test-Turm ist noch nicht in der Druckerkonfiguration."

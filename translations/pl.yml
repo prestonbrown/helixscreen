@@ -80,6 +80,7 @@ translations:
   : Drukarka w razie potrzeby bazuje X i Y, a potem wjeżdża głowicą w obcinak, aby znaleźć jego pozycję. Najpierw rozładuj filament.
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer.
   : Drukarka bazuje X i Y, przesuwa głowicę na środek stołu i ustawia każdy pasek jego napinaczem. Na koniec silniki są zwalniane, więc przed ruchem drukarki wykonaj bazowanie.
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'Powiązać tag na {} ze szpulą Spoolman #{}? Drukarka rozpozna wtedy szpulę po odczytaniu tagu.'
   'Link to a {}': 'Połącz z: {}'
   'PRESETS: {}': 'USTAWIENIA: {}'
   'Printing label on {}...': 'Drukowanie etykiety na {}...'
@@ -4758,7 +4759,9 @@ translations:
   Remaining distance: 'Pozostała odległość'
   Remaining weight: Pozostała waga
   Remap tools and Endless Spool backups: "Przypisz ponownie narzędzia i zapasy nieskończonej szpuli"
+  Remember: 'Zapamiętaj'
   Remember slot spool details across an eject: Pamiętaj dane szpuli w slocie po wysunięciu
+  Remember this tag?: 'Zapamiętać ten tag?'
   Reminder Intervals: Interwały przypomnień
   Reminder intervals: Interwały przypomnień
   Remove: Usuń
@@ -6293,7 +6296,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'Zapisano dane szpuli, ale nie tor: {}.'
   The step didn't finish: Krok się nie zakończył
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Maska podsieci jest nieprawidłowa. Użyj formy 255.255.255.0 lub 24.
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'Tag na {} należy do szpuli Spoolman #{}. Przenieść go do szpuli #{}? Jeśli nie, drukarka wróci do poprzedniej szpuli przy następnym odczycie tagu.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Czytnik tagów ustawia Pressure advance na tej drukarce, więc wartość zapisana na szpuli nie zostałaby użyta.'
+  'The tag was not remembered: the spool changed': 'Tag nie został zapamiętany: szpula się zmieniła'
   The temperature was changed elsewhere.: Temperatura została zmieniona gdzie indziej.
   The tensioners pull each belt to its target: Napinacze naciągają każdy pas do wartości docelowej
   The test tower is not in the printer's config yet.: Wieży testowej nie ma jeszcze w konfiguracji drukarki.

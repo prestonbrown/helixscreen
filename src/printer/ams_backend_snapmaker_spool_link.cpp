@@ -7,6 +7,11 @@
 #if HELIX_HAS_SNAPMAKER
 
 #include "ams_backend_snapmaker.h"
+#include "ams_lane_nouns.h"
+#include "core/text_io.h"
+#include "display_numbering.h"
+#include "i_moonraker_api.h"
+#include "translation_loader.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -17,18 +22,96 @@ std::string AmsBackendSnapmaker::link_spool_gcode(int head, int spool_id) {
     return fmt::format("SET_SPOOL_ID CHANNEL={} SPOOL_ID={}", head, spool_id);
 }
 
+std::string AmsBackendSnapmaker::head_spool_gcode(int head, int spool_id) {
+    return fmt::format("SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER={} FILAMENT_SPOOL_ID={} FORCE=1",
+                       head, spool_id);
+}
+
+bool AmsBackendSnapmaker::link_leaves_card_alone_locked(int head, int spool_id) const {
+    const auto idx = static_cast<size_t>(head);
+    return !tag_has_card_[idx].value_or(true) || card_spool_[idx] == spool_id;
+}
+
+std::optional<AmsBackendSnapmaker::RecordWrite>
+AmsBackendSnapmaker::plan_link_past_card_locked(int head, const SlotInfo& info) const {
+    const auto idx = static_cast<size_t>(head);
+    const bool stands = task_type_[idx] && task_color_[idx] &&
+                        helix::text_io::equals_ignore_case(*task_type_[idx], info.material) &&
+                        *task_color_[idx] == (info.color_rgb & 0xFFFFFFu);
+    if (stands || info.material.empty() || !IMoonrakerAPI::is_safe_material_param(info.material)) {
+        return std::nullopt;
+    }
+    return RecordWrite{/*force=*/true, RecordLines::Both, kept_subtype_locked(head, info),
+                       info.spoolman_id};
+}
+
+std::optional<EditFollowUp> AmsBackendSnapmaker::edit_follow_up(int slot_index,
+                                                                const SlotInfo& /*before*/,
+                                                                const SlotInfo& after) const {
+    if (slot_index < 0 || slot_index >= kNumTools || after.spoolman_id <= 0) {
+        return std::nullopt;
+    }
+    int tied_to = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto idx = static_cast<size_t>(slot_index);
+        if (card_linked_past_[idx].empty() || card_linked_past_[idx] != card_uid_[idx] ||
+            record_spool_locked(slot_index) != after.spoolman_id) {
+            return std::nullopt;
+        }
+        tied_to = card_spool_[idx];
+    }
+    const std::string lane =
+        helix::ui::active_tool_lane_label(helix::lane_noun_for(*this, slot_index), slot_index);
+    EditFollowUp offer;
+    offer.title = lv_tr("Remember this tag?");
+    offer.message =
+        tied_to > 0
+            ? fmt::format(fmt::runtime(lv_tr("The tag on {} belongs to Spoolman spool #{}. Move "
+                                             "it to spool #{}? If not, the printer goes back to "
+                                             "the old spool the next time it reads the tag.")),
+                          lane, tied_to, after.spoolman_id)
+            : fmt::format(fmt::runtime(lv_tr("Link the tag on {} to Spoolman spool #{}? The "
+                                             "printer then knows the spool when it reads the "
+                                             "tag.")),
+                          lane, after.spoolman_id);
+    offer.confirm_label = lv_tr("Remember");
+    return offer;
+}
+
+AmsError AmsBackendSnapmaker::run_edit_follow_up(int slot_index, const SlotInfo& before,
+                                                 const SlotInfo& after) {
+    // Asked again: the spool or its card may have left while the dialog was up.
+    if (!edit_follow_up(slot_index, before, after)) {
+        return AmsError(AmsResult::WRONG_STATE, "the card or the link changed",
+                        lv_tr("The tag was not remembered: the spool changed"));
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        card_linked_past_[static_cast<size_t>(slot_index)].clear();
+    }
+    return execute_gcode(link_spool_gcode(slot_index, after.spoolman_id));
+}
+
 void AmsBackendSnapmaker::apply_task_spool_ids_locked(const snapmaker::PrintTaskConfigDelta& ptc,
                                                       FrameEffects& fx) {
     if (!spoollink_) {
         return;
     }
     for (size_t i = 0; i < task_spool_id_.size(); ++i) {
+        const int id = ptc.filament_spool_id[i].value_or(task_spool_id_[i].value_or(0));
+        if ((ptc.filament_spool_id[i] || ptc.filament_official[i]) && id > 0 &&
+            task_official_[i].value_or(false) && !card_uid_[i].empty()) {
+            card_spool_[i] = id;
+        }
         if (!ptc.filament_spool_id[i]) {
             continue;
         }
-        const int id = *ptc.filament_spool_id[i];
         if (spool_edit_[i] && spool_edit_[i]->wanted == id) {
             spool_edit_[i].reset();
+        } else if (id == 0) {
+            // Someone else's unlink takes the card off the spool as well.
+            card_spool_[i] = 0;
         }
         if (task_spool_id_[i] == id) {
             continue;
