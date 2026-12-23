@@ -101,6 +101,8 @@ class MacroParamModal : public Modal {
     void dismiss();
     void populate_param_fields();
     MacroParamResult collect_values() const;
+    /// Warns about the first number_required field without a whole number and returns true.
+    bool refuse_missing_number() const;
     void on_save_clicked();
 
     static MacroParamModal* s_active_instance_;

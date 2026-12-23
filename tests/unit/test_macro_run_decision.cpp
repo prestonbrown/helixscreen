@@ -406,6 +406,21 @@ TEST_CASE("filament router: suppress runs a params-taking macro with no paramete
     auto decision = decide_macro_run(params({"TEMP"}), router_click(true));
     CHECK(decision.action == MacroRunAction::Run);
     CHECK(decision.params.empty());
+
+    // The tool is sent all the same, unless T defaults to something no tool is.
+    auto req = router_click(true);
+    req.tool_number = 3;
+    CachedMacroInfo macro = params({"T"});
+    macro.params[0].default_kind = helix::MacroDefaultKind::Literal;
+    macro.params[0].default_value = "0";
+    CHECK(decide_macro_run(macro, req).params == std::map<std::string, std::string>{{"T", "3"}});
+    // None known: refused, not left to the macro's 0.
+    req.tool_number.reset();
+    req.needs_tool = true;
+    CHECK(decide_macro_run(macro, req).action == MacroRunAction::NeedsTool);
+    macro.params[0].default_value = "45";
+    req.tool_number = 3;
+    CHECK(decide_macro_run(macro, req).params.empty());
 }
 
 // ============================================================================

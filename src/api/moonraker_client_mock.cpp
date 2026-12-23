@@ -1297,6 +1297,7 @@ void MoonrakerClientMock::populate_capabilities() {
         // toolchanger_addon keys off exactly these names.
         mock_objects.push_back("zmod");
         mock_objects.push_back("zmod_color");
+        mock_objects.push_back("gcode_macro PURGE_FILAMENT");
         mock_objects.push_back("save_variables");
         // Z-Mod's AFC-shaped objects, which exist so Fluidd/Mainsail draw an
         // AFC panel for the C5's heads: the built-in emulation's lane1..4 under
@@ -1701,7 +1702,7 @@ void MoonrakerClientMock::populate_capabilities() {
     // Provide kinematics so bed_moves detection works
     mock_config["printer"] = {{"kinematics", kinematics()}};
     // Add gcode_macro entries for param detection (shared with configfile.config response)
-    mock_config.merge_patch(mock_internal::get_mock_gcode_macro_config());
+    mock_config.merge_patch(mock_internal::get_mock_gcode_macro_config(printer_type_));
     mock_config.merge_patch(skip_wrapper_sections());
     // Probe section — shared with the configfile.config query/subscribe responses
     // so all three payloads describe the same probe.
@@ -2820,6 +2821,10 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_zmod(const std::stri
         zmod_active_tool_.store(tool);
         dispatch_status_update({{"zmod_color", {{"active_tool_id", tool}}}});
         return 0;
+    }
+    if (cmd == "PURGE_FILAMENT") {
+        const std::string tool = param("T");
+        return gcode_zmod("_T_IN T=" + (tool.empty() ? std::string("0") : tool));
     }
     if (cmd == "_T_OUT") {
         const int parked = zmod_active_tool_.load();

@@ -148,7 +148,19 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         t.filament_ops_self_home = true;
         return t;
     }();
+    /// Tools that are heads fixed to the machine (toolchanger_addon::
+    /// fixed_head_extruders()): nothing docks, and which head is active says
+    /// nothing about filament, so the active head still accepts Load.
+    static constexpr BackendTraits kTraitsFixedHeads = [] {
+        BackendTraits t = kTraits;
+        t.heads_are_fixed = true;
+        t.load_feeds_filament = true;
+        return t;
+    }();
     [[nodiscard]] BackendTraits traits() const override {
+        if (!fixed_head_extruders_.empty()) {
+            return kTraitsFixedHeads;
+        }
         if (tool_feed_.present) {
             return kTraitsWithFeed;
         }
@@ -161,14 +173,21 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         mounts_to_feed_ = mounts;
     }
 
+    /// toolchanger_addon::fixed_head_extruders(): each slot's extruder where the
+    /// heads never dock, whose active one is `toolhead.extruder`. Empty on every
+    /// machine that swaps tools. Set from discovery, before start().
+    void set_fixed_head_extruders(std::vector<std::string> extruders) {
+        fixed_head_extruders_ = std::move(extruders);
+    }
+
     /// A load or unload running its mount-to-feed sequence, and not already
     /// unwinding, can be cancelled: the heater goes off and the carriage goes
     /// back. The same predicate cancel() acts on. Main thread.
     [[nodiscard]] bool can_cancel_operation() const override;
 
-    /// Every tool docks: the carriage can hold none.
+    /// Every tool docks, so the carriage can hold none, unless the heads are fixed.
     [[nodiscard]] bool carriage_can_be_empty() const override {
-        return true;
+        return fixed_head_extruders_.empty();
     }
 
     /**
@@ -500,6 +519,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         return this;
     }
     [[nodiscard]] int lane_own_tool_number(int slot_index) const override;
+    [[nodiscard]] int lane_gcode_tool_number(int slot_index) const override;
     void remember_lane_spool(int slot_index) override;
     [[nodiscard]] bool lane_holds_another_spool(int slot_index) const override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
@@ -780,6 +800,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] std::string park_gcode() const;
 
     bool mounts_to_feed_ = false;
+    /// See set_fixed_head_extruders(). Read-only after start().
+    std::vector<std::string> fixed_head_extruders_;
     /// A mount-to-feed load's purge past the nozzle, from the purge_length
     /// device setting. Guarded by mutex_.
     int purge_mm_ = helix::mount_feed::kDefaultPurgeMm;
@@ -1182,6 +1204,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
      * @return Slot index or -1 if not found
      */
     [[nodiscard]] int find_slot_for_tool(const std::string& tool_name) const;
+
+    /// Put the tool numbered @p tool_number on the carriage, -1 for none.
+    void seat_tool_number_locked(int tool_number);
 
     /// lane_own_tool_number() for a caller that holds mutex_.
     [[nodiscard]] int own_tool_number_locked(int slot_index) const;

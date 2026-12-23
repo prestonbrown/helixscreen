@@ -618,6 +618,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     // Never overwrites real tool objects - a klipper-toolchanger name is
     // arbitrary, and ASSIGN_TOOL can remap it.
     const std::size_t extruder_heater_count = helix::count_extruder_names(heaters_);
+    tool_objects_reported_ = !tool_names_.empty();
     if (tool_names_.empty() && extruder_heater_count > 1) {
         for (std::size_t i = 0; i < extruder_heater_count; ++i) {
             tool_names_.push_back(helix::ui::tool_label(static_cast<int>(i)));
@@ -1065,6 +1066,7 @@ void PrinterDiscovery::clear() {
     afc_buffer_names_.clear();
     afc_extruder_names_.clear();
     tool_names_.clear();
+    tool_objects_reported_ = false;
     tool_numbers_.clear();
     filament_sensor_names_.clear();
     width_sensor_objects_.clear();

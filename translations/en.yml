@@ -5225,3 +5225,4 @@ translations:
   RUNNING: "RUNNING"
   NOT AVAILABLE HERE: "NOT AVAILABLE HERE"
   The plugin didn't say why.: "The plugin didn't say why."
+  'Can''t tell which tool {} is for, so it was not run': 'Can''t tell which tool {} is for, so it was not run'

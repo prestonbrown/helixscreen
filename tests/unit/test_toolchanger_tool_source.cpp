@@ -385,6 +385,9 @@ TEST_CASE("A printer with no changer module at all swaps with plain T<n>",
     // Only the provider table names an unmount, and no provider claims this
     // machine: its tool can only be swapped for another.
     CHECK(cmds.unselect.empty());
+    CHECK(toolchanger_addon::fixed_head_extruders(hw) ==
+          std::vector<std::string>{"extruder", "extruder1"});
+    CHECK(toolchanger_addon::fixed_head_extruders(medusahc_hw()).empty());
 }
 
 // ============================================================================

@@ -1044,7 +1044,7 @@ void FilamentPanel::update_target_tool_action() {
     AmsBackend* backend = AmsState::instance().get_backend();
     const auto action = helix::ui::decide_target_tool_action(
         target_tool(), ts.active_tool_index(), ts.has_multiple_toolheads(),
-        backend && backend->supports_tool_park());
+        backend && backend->supports_tool_park(), backend && backend->heads_are_fixed());
     lv_subject_set_int(&target_tool_action_subject_, static_cast<int>(action));
 }
 
@@ -1718,6 +1718,14 @@ void FilamentPanel::handle_purge_button() {
         return;
     }
 
+    // A macro that would be refused for want of a tool heats nothing first.
+    const auto& macro = StandardMacros::instance().get(StandardMacroSlot::Purge);
+    if (!macro.is_empty() &&
+        helix::ui::refuse_macro_without_tool(macro.get_macro(), helix::ui::ParamPolicy::Prompt,
+                                             target_tool())) {
+        return;
+    }
+
     run_after_preheat(helix::ui::FilamentHeatOp::Purge, &FilamentPanel::execute_purge);
 }
 
@@ -1743,7 +1751,7 @@ void FilamentPanel::execute_purge() {
         // FilamentPanel is an immortal singleton, so [this] outlives the shared
         // param modal's retained callback [L012] and the purge preamble's.
         helix::ui::dispatch_filament_macro(
-            macro_name, helix::ui::ParamPolicy::Prompt,
+            macro_name, helix::ui::ParamPolicy::Prompt, target_tool(),
             [this, macro_name](const MacroParamResult& result) {
                 // The button spins and the guard holds through the preamble too;
                 // run_filament_macro() re-arms it for the purge itself.

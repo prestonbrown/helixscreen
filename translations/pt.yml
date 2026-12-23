@@ -5348,3 +5348,4 @@ translations:
   RUNNING: "EM EXECUÇÃO"
   NOT AVAILABLE HERE: "NÃO DISPONÍVEL AQUI"
   The plugin didn't say why.: "O plugin não informou o motivo."
+  'Can''t tell which tool {} is for, so it was not run': 'Não é possível saber para qual ferramenta é {}, por isso não foi executado'

@@ -5413,3 +5413,4 @@ translations:
   RUNNING: "РАБОТАЕТ"
   NOT AVAILABLE HERE: "ЗДЕСЬ НЕДОСТУПНО"
   The plugin didn't say why.: "Плагин не указал причину."
+  'Can''t tell which tool {} is for, so it was not run': 'Не удалось определить, для какого инструмента предназначен {}, поэтому он не выполнен'

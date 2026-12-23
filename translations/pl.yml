@@ -5203,3 +5203,4 @@ translations:
   RUNNING: DZIAŁA
   NOT AVAILABLE HERE: NIEDOSTĘPNE TUTAJ
   The plugin didn't say why.: Wtyczka nie podała przyczyny.
+  'Can''t tell which tool {} is for, so it was not run': 'Nie można ustalić, którego narzędzia dotyczy {}, więc nie uruchomiono'

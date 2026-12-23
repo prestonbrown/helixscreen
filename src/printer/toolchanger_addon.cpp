@@ -3,6 +3,7 @@
 #include "toolchanger_addon.h"
 
 #include "color_utils.h"
+#include "klipper_extruder_naming.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"
 #include "text_io.h"
@@ -12,6 +13,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <string_view>
 
 namespace helix::toolchanger_addon {
@@ -621,6 +623,19 @@ ResumeRule resume_rule(const PrinterDiscovery& hw) {
 bool resume_rule_in_force(const ResumeRule& rule) {
     return rule.min_nozzle_c > 0 && !rule.command.empty() &&
            MacroParamCache::instance().macro_runs("RESUME", rule.command);
+}
+
+std::vector<std::string> fixed_head_extruders(const PrinterDiscovery& hw) {
+    if (hw.has_tool_changer() || hw.tool_objects_reported() || present(hw)) {
+        return {};
+    }
+    // The order ToolState::init_tools() numbers the same extruders in.
+    std::vector<std::string> extruders;
+    std::copy_if(hw.heaters().begin(), hw.heaters().end(), std::back_inserter(extruders),
+                 [](const std::string& name) { return is_extruder_name(name); });
+    std::sort(extruders.begin(), extruders.end());
+    extruders.erase(std::unique(extruders.begin(), extruders.end()), extruders.end());
+    return extruders;
 }
 
 ToolCommands resolve_tool_commands(const PrinterDiscovery& hw) {

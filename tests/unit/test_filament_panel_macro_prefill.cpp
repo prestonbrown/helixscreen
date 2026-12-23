@@ -26,6 +26,7 @@
 #include "../test_helpers/lane_material_backend.h"
 #include "../test_helpers/load_filament_expression_default.h"
 #include "../test_helpers/macro_param_modal_test_access.h"
+#include "../test_helpers/zmod_c5_wiring.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -35,6 +36,7 @@
 #include "filament_op_slot_resolver.h"
 #include "layout_manager.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "macro_executor.h"
 #include "macro_param_cache.h"
 #include "macro_param_modal.h"
 #include "moonraker_api.h"
@@ -208,16 +210,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "Purge with a parameter nothing fills asks through the shared prompt",
                  "[filament][prefill]") {
     PrefillPanelHarness h;
-    h.cache_macros({{"PURGE", "{% set t = params.PURGE_TEMP|default(240)|int %}\n"
+    h.cache_macros({{"PURGE", "T{params.T|default(0)|int}\n"
+                              "{% set t = params.PURGE_TEMP|default(240)|int %}\n"
                               "{% set l = params.LENGTH|default(30)|float %}\n"
                               "M109 S{t}\nG1 E{l} F300"}});
+    {
+        // The tool changer as Z-Mod publishes it: no tool carries a number of its own.
+        auto zmod = std::make_unique<helix::test::ToolChangerHelper>(4);
+        helix::test::wire_zmod(*zmod);
+        zmod->feed({{"zmod_color", {{"active_tool_id", 3}}}});
+        ToolState::instance().init_tools(helix::test::zmod_c5_discovery());
+        AmsState::instance().set_backend(std::move(zmod));
+        AmsState::instance().sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(ToolState::instance().active_tool_index() == 3);
+    }
     h.set_extruder_target(255.0);
 
     TA::execute_purge(*h.panel);
 
     CHECK(h.prompt_count == 1);
     CHECK(h.prompted_macro == "PURGE");
-    CHECK(h.prompted_prefill == ParamValues{{"PURGE_TEMP", "255"}});
+    // The active tool goes in too: left out, the macro purges the first one.
+    CHECK(h.prompted_prefill == ParamValues{{"PURGE_TEMP", "255"}, {"T", "3"}});
     CHECK(h.sent_for("PURGE").empty());
 }
 
@@ -627,6 +642,20 @@ TEST_CASE_METHOD(ParamModalFixture, "A cleared prefill leaves the parameter to t
 
     CHECK(runs == 1);
     CHECK(sent.params.empty());
+
+    // A tool nobody knows has to be typed: empty or not a number does not run.
+    auto tool = helix::parse_macro_params("T{params.T|default(0)|int}");
+    helix::require_tool_number(tool);
+    show(tool, {});
+    lv_obj_t* tool_field = lv_obj_find_by_name(modal.dialog(), "field_input");
+    REQUIRE(tool_field != nullptr);
+    for (const char* text : {"", "x", "1"}) {
+        lv_textarea_set_text(tool_field, text);
+        helix::MacroParamModal::run_cb(nullptr);
+        CHECK(runs == (std::string(text) == "1" ? 2 : 1));
+    }
+    process_lvgl(20);
+    CHECK(sent.params == ParamValues{{"T", "1"}});
 }
 
 TEST_CASE_METHOD(ParamModalFixture,

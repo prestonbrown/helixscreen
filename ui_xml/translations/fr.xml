@@ -620,6 +620,7 @@
   <translation tag="Can&apos;t reach this printer. Save anyway?" fr="Imprimante injoignable. Enregistrer quand même ?"/>
   <translation tag="Can&apos;t read filament RFID tag" fr="Impossible de lire l&apos;étiquette RFID du filament"/>
   <translation tag="Can&apos;t restart Klipper while a print is running." fr="Impossible de redémarrer Klipper pendant une impression."/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" fr="Impossible de savoir à quel outil {} est destiné, la macro n&apos;a donc pas été exécutée"/>
   <translation tag="Cancel" fr="Annuler"/>
   <translation tag="Cancel Escalation" fr="Annuler l&apos;escalade"/>
   <translation tag="Cancel Print" fr="Annuler l&apos;impression"/>

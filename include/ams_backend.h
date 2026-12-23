@@ -116,6 +116,7 @@ struct BackendTraits {
     /// Read only when raises_runout_fault_during_job is set.
     uint8_t runout_fault_grace_s = 30;
     bool parks_filament_off_toolhead_when_idle = false;
+    bool heads_are_fixed = false;
     bool firmware_owns_lane_identity = false;
 
     // All-bool with no padding, so the bytes are the value.
@@ -908,6 +909,19 @@ class AmsBackend {
      */
     [[nodiscard]] virtual bool fault_concerns_carriage() const {
         return carriage_can_be_empty();
+    }
+
+    /**
+     * @brief True when every tool is a head that never leaves the machine (IDEX,
+     *        several hot ends on one carriage): a tool change only makes another
+     *        head active.
+     *
+     * One head is always active, so carriage_can_be_empty() is false there, and
+     * no surface offers to pick a tool up or park one. An operation aimed at
+     * another head still changes to it first.
+     */
+    [[nodiscard]] bool heads_are_fixed() const {
+        return traits().heads_are_fixed;
     }
 
     /**

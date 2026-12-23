@@ -20,6 +20,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
+#include "tool_state.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -177,6 +178,17 @@ void QuickActionButtons::refresh() {
     lv_subject_set_int(&header_visible_, row2_visible ? 0 : 1);
 }
 
+namespace {
+
+/// Whether @p slot works on one head's nozzle or filament, so its macro runs for the
+/// active tool. A soak or a mesh is the machine's, and a `T` there names no tool.
+bool slot_works_on_head(StandardMacroSlot slot) {
+    return slot == StandardMacroSlot::LoadFilament || slot == StandardMacroSlot::UnloadFilament ||
+           slot == StandardMacroSlot::Purge || slot == StandardMacroSlot::CleanNozzle;
+}
+
+} // namespace
+
 void QuickActionButtons::execute(size_t index, IMoonrakerAPI* api, const LifetimeToken& owner) {
     if (index >= slots_.size()) {
         spdlog::warn("[QuickActionButtons] Invalid macro index: {}", index);
@@ -213,6 +225,21 @@ void QuickActionButtons::execute(size_t index, IMoonrakerAPI* api, const Lifetim
     run_req.prompt_for_params = false;
     run_req.confirm_plain_run = SafetySettingsManager::instance().get_macro_require_confirmation();
     run_req.saved_values = MacroParamDefaults::instance().get(info.get_macro()).values;
+    if (slot_works_on_head(*slot)) {
+        const auto& tools = ToolState::instance();
+        run_req.tool_number = tools.gcode_tool_number(tools.active_tool_index());
+        run_req.needs_tool = tools.tool_numbers_pick_heads();
+    }
+    // Asked past the held-job question, so nobody confirms a run that cannot be sent.
+    MacroRunRequest past_confirm = run_req;
+    past_confirm.held_job_confirmed = true;
+    if (decide_macro_run(cached, past_confirm).action == MacroRunAction::NeedsTool) {
+        spdlog::warn("[MacroButton] '{}' picks a tool and none is known: not sent",
+                     info.get_macro());
+        NOTIFY_WARNING(lv_tr("Can't tell which tool {} is for, so it was not run"),
+                       info.get_macro());
+        return;
+    }
     run_req.job_holds_machine =
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     run_req.print_control = StandardMacros::instance().is_print_control_macro(info.get_macro());

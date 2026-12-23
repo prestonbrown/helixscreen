@@ -614,6 +614,7 @@
   <translation tag="Can&apos;t reach this printer. Save anyway?" zh="无法连接到此打印机。仍要保存吗？"/>
   <translation tag="Can&apos;t read filament RFID tag" zh="无法读取耗材 RFID 标签"/>
   <translation tag="Can&apos;t restart Klipper while a print is running." zh="打印期间无法重启 Klipper。"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" zh="无法确定 {} 针对哪个工具，因此未运行"/>
   <translation tag="Cancel" zh="取消"/>
   <translation tag="Cancel Escalation" zh="取消升级"/>
   <translation tag="Cancel Print" zh="取消打印"/>
