@@ -52,7 +52,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "preview_viewer_enabled follows the persisted 
     DisplaySettingsManager::instance().set_gcode_render_mode(0);
     CHECK(helix::ui::preview_viewer_enabled());
 
-    // A K1 previews nothing while a print holds the machine, unless the user picked a mode.
+    // A K1 previews nothing while a print holds the machine, whichever mode is picked.
     const helix::test::ScopedBoard k1(helix::board::Board::K1);
     CHECK(helix::ui::preview_viewer_enabled());
     get_printer_state().init_subjects(false);
@@ -67,7 +67,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "preview_viewer_enabled follows the persisted 
     CHECK_FALSE(helix::ui::preview_viewer_enabled());
     CHECK(helix::ui::preview_gate(1, "test") == helix::ui::PreviewGate::TooExpensive);
     DisplaySettingsManager::instance().set_gcode_render_mode(2);
-    CHECK(helix::ui::preview_viewer_enabled());
+    CHECK_FALSE(helix::ui::preview_viewer_enabled());
     DisplaySettingsManager::instance().set_gcode_render_mode(0);
     helix::board::set_current_override(helix::board::Board::Ad5x);
     CHECK(helix::ui::preview_viewer_enabled());

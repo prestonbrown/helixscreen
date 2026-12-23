@@ -1121,7 +1121,6 @@
   <translation tag="Choose display language" zh="选择显示语言"/>
   <translation tag="Choose head" zh="选择打印头"/>
   <translation tag="Choose how frames are captured during printing" zh="选择打印期间的帧捕获方式"/>
-  <translation tag="Choose rendering mode for G-code visualization" zh="选择 G-code 可视化的渲染模式"/>
   <translation tag="Choose rendering mode for bed mesh visualization" zh="选择热床网格可视化的渲染模式"/>
   <translation tag="Choose sound style" zh="选择声音风格"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." zh="选择与您的打印机相符的型号。这将决定 HelixScreen 使用的打印宏、风扇角色和校准行为。"/>
@@ -2639,6 +2638,7 @@
   <translation tag="How many labels to print" zh="打印多少张标签"/>
   <translation tag="How much a load pushes through the nozzle" zh="装载时从喷嘴挤出多少耗材"/>
   <translation tag="How progress bars are drawn" zh="进度条的绘制方式"/>
+  <translation tag="How the G-code preview is drawn. K1 printers show the thumbnail during a print." zh="G-code 预览的绘制方式。K1 打印机在打印时显示缩略图。"/>
   <translation tag="How the Jog tab arranges its buttons" zh="点动页按钮的排列方式"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." zh="打印机各轴的驱动方式,取自其 Klipper 配置。HelixScreen 据此决定归零方式,以及适用哪些皮带和运动工具。"/>
   <translation tag="How the toolhead icon appears" zh="工具头图标的显示方式"/>

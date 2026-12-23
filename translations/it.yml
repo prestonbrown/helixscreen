@@ -1170,7 +1170,7 @@ translations:
   Choose display language: Scegli lingua di visualizzazione
   Choose head: Scegli testina
   Choose how frames are captured during printing: Scegli come vengono catturati i fotogrammi durante la stampa
-  Choose rendering mode for G-code visualization: Scegli modalità di rendering per visualizzazione G-code
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Come viene disegnata l'anteprima del G-code. Le stampanti K1 mostrano la miniatura durante la stampa."
   Choose rendering mode for bed mesh visualization: Scegli modalità di rendering per visualizzazione mesh piano
   Choose sound style: Scegli stile sonoro
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.

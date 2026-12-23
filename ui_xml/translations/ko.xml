@@ -1121,7 +1121,6 @@
   <translation tag="Choose display language" ko="표시 언어 선택"/>
   <translation tag="Choose head" ko="헤드 선택"/>
   <translation tag="Choose how frames are captured during printing" ko="출력 중 프레임 캡처 방식 선택"/>
-  <translation tag="Choose rendering mode for G-code visualization" ko="G-code 시각화 렌더링 모드 선택"/>
   <translation tag="Choose rendering mode for bed mesh visualization" ko="베드 메시 시각화 렌더링 모드 선택"/>
   <translation tag="Choose sound style" ko="사운드 스타일 선택"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." ko="프린터와 일치하는 모델을 선택하세요. HelixScreen이 사용할 출력 매크로, 팬 역할 및 보정 동작이 설정됩니다."/>
@@ -2639,6 +2638,7 @@
   <translation tag="How many labels to print" ko="인쇄할 라벨 매수"/>
   <translation tag="How much a load pushes through the nozzle" ko="로드 시 노즐을 통해 밀어낼 압출량"/>
   <translation tag="How progress bars are drawn" ko="진행률 표시줄 스타일"/>
+  <translation tag="How the G-code preview is drawn. K1 printers show the thumbnail during a print." ko="G-code 미리보기를 그리는 방식입니다. K1 프린터는 출력 중 썸네일을 표시합니다."/>
   <translation tag="How the Jog tab arranges its buttons" ko="조그(Jog) 탭 버튼 배열 방식"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." ko="Klipper 구성에 선언된 프린터 축 구동 방식입니다. HelixScreen이 원점 복귀 작동 방식과 적용할 벨트 및 모션 도구를 결정하는 데 사용됩니다."/>
   <translation tag="How the toolhead icon appears" ko="툴헤드 아이콘 표시 스타일"/>
