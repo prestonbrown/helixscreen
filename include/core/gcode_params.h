@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cctype>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -72,6 +73,26 @@ inline std::optional<std::string> gcode_param_arg(std::string_view command, std:
     }
     arg += value;
     return arg;
+}
+
+/// Where the comment of an extended command (a macro call) starts, or npos:
+/// Klipper reads such a line shell-style, so the first `;` or `#` outside
+/// quotes ends it and one inside NAME="a;b" is part of the value.
+inline size_t gcode_comment_pos(std::string_view line) {
+    char quote = '\0';
+    for (size_t i = 0; i < line.size(); ++i) {
+        const char c = line[i];
+        if (c == '\\' && quote != '\'') {
+            ++i; // the next character is taken as it is
+        } else if (quote != '\0') {
+            quote = c == quote ? '\0' : quote;
+        } else if (c == '"' || c == '\'') {
+            quote = c;
+        } else if (c == ';' || c == '#') {
+            return i;
+        }
+    }
+    return std::string_view::npos;
 }
 
 } // namespace helix::gcode
