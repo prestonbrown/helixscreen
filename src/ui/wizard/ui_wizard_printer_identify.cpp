@@ -283,11 +283,16 @@ void WizardPrinterIdentifyStep::init_subjects() {
         if (saved_type.empty()) {
             default_type = kNoSelection;
         }
-    } else if (hint.confidence > 0) {
+    } else if (hint.confidence >= PrinterDetector::kAutosaveMinConfidence) {
         // Detection cleared the autosave bar: it overrides the saved type.
         default_type = hint.type_index;
         spdlog::info("[{}] Auto-detection: {} (confidence: {}%)", get_name(), hint.type_name,
                      hint.confidence);
+    } else if (hint.confidence > 0) {
+        // A tie the saved type settled, scored below the bar: it confirms nothing.
+        spdlog::info("[{}] Auto-detection: {} at {}% is below the autosave bar, keeping the "
+                     "saved type",
+                     get_name(), hint.type_name, hint.confidence);
     } else {
         spdlog::debug("[{}] Auto-detection: no match", get_name());
     }
@@ -307,7 +312,7 @@ void WizardPrinterIdentifyStep::init_subjects() {
         status_msg = lv_tr("Several printers match - choose yours");
     } else if (hint.weak) {
         status_msg = "Loaded from configuration";
-    } else if (hint.confidence > 0) {
+    } else if (hint.confidence >= PrinterDetector::kAutosaveMinConfidence) {
         snprintf(printer_detection_status_buffer_, sizeof(printer_detection_status_buffer_), "%s",
                  hint.type_name.c_str());
         status_msg = printer_detection_status_buffer_;
