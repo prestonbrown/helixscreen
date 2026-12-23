@@ -15,8 +15,9 @@ reaching it. A worker runs them in one process with HELIX_MUTANT set and writes
 to OUTDIR/res-I.tsv; OUTDIR/cases.tsv lists the cases by index. state is ok, crash (the
 case running when the process died counts as failed), hang, or error (no case ran, so
 nothing was learned). Finished breaks are skipped, so a stopped run continues. Before
-any break, a worker runs its share of the cases with none active and stops if one
-fails: a red there belongs to the container, and every verdict after it would be wrong.
+any break, a worker runs the cases it will use with none active. A red there belongs
+to the container and would read as a catch, so those cases leave every pick
+(OUTDIR/env-I.tsv lists them), and a worker with more than 1% of them red stops.
 
 A break can turn any path or process id into the wrong one, so breaks run ONLY in the
 containers `host` starts: no network, the tree read-only, a private /tmp, and the tests
@@ -134,27 +135,29 @@ def run(a):
     for ln in (a.out / "cases.tsv").read_text().splitlines():
         _i, _f, _l, us, name = ln.split("\t", 4)
         cases.append((name, int(us)))
-    env = a.out / f"env-{k}.tsv"
-    if not env.exists():
-        mine = list(range(len(cases)))[k::n]
-        bad = []
-        for i in range(0, len(mine), 200):
-            state, failed, ran = ask(a.bin, 0, mine[i : i + 200], cases)
-            bad += failed if state != "error" else mine[i : i + 200]
-        env.write_text("".join(f"{i}\n" for i in bad))
-    bad = env.read_text().split()
-    if bad:
-        sys.exit(f"worker {k}: {len(bad)} cases fail with no break active (see {env}); fix the container first")
     res = a.out / f"res-{k}.tsv"
     done = {int(s.split("\t")[0]) for s in res.read_text().splitlines() if s} if res.exists() else set()
-    rows = (a.out / "plan.tsv").read_text().splitlines()
+    todo = []
+    for row in (a.out / "plan.tsv").read_text().splitlines()[k::n]:
+        m, pool, pick = row.split("\t")
+        if int(m) not in done:
+            todo.append((m, pool, [int(i) for i in pick.split(",")]))
+    # The worker's cases with no break: one red there would be counted as a catch.
+    env = a.out / f"env-{k}.tsv"
+    if not env.exists():
+        mine = sorted({i for _m, _p, pick in todo for i in pick})
+        bad = []
+        for i in range(0, len(mine), 200):
+            state, failed, _ran = ask(a.bin, 0, mine[i : i + 200], cases)
+            bad += failed if state != "error" else mine[i : i + 200]
+        if len(bad) > max(5, len(mine) // 100):
+            sys.exit(f"worker {k}: {len(bad)} of {len(mine)} cases fail with no break active; fix the container first")
+        env.write_text("".join(f"{i}\n" for i in bad))
+    bad = {int(i) for i in env.read_text().split()}
     with res.open("a") as out:
-        for row in rows[k::n]:
-            m, pool, pick = row.split("\t")
-            if int(m) in done:
-                continue
-            pick = [int(i) for i in pick.split(",")]
-            state, failed, ran = ask(a.bin, int(m), pick, cases)
+        for m, pool, pick in todo:
+            pick = [i for i in pick if i not in bad]
+            state, failed, ran = ask(a.bin, int(m), pick, cases) if pick else ("error", [], 0)
             out.write(f"{m}\t{pool}\t{ran}\t{state}\t{','.join(map(str, failed))}\n")
             out.flush()
 
