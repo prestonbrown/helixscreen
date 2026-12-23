@@ -170,6 +170,7 @@ TEST_CASE("the skew ring file opens and ends as this printer does", "[calibratio
     CHECK(index_of(out, "G28") >= 0);
     CHECK(index_of(out, "G28") < index_of(out, kRingStart));
     CHECK(index_of(out, "PRINT_END") > index_of(out, kRingStart));
+    CHECK(index_of(out, "M84") == -1); // a heavy bed slides down with its motors off
 }
 
 TEST_CASE("the skew ring changes filament before the ring and at the markings",
