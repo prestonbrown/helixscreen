@@ -339,6 +339,10 @@ TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: a hostname names a mo
         {"FlsunSR", "FLSUN Super Racer"},
         {"flsunsr", "FLSUN Super Racer"},
         {"QIDI@Q2", "Qidi Q2"},
+        // A longer model name joined to a shorter one still wins ("k1" is also in it).
+        {"k1cprinter", "Creality K1C"},
+        {"crealityk1c", "Creality K1C"},
+        {"voronv0", "Voron 0.2"},
     };
     for (const auto& row : rows) {
         PrinterHardwareData hardware;

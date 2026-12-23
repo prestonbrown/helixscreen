@@ -494,8 +494,9 @@ namespace {
 
 /// Hostname patterns this short or shorter must be whole words: "sr", "u1" and
 /// "sw" sit inside ordinary words ("printsrv", "answer"), while a longer
-/// pattern names its model wherever it appears ("sovolzero", "mykobra3").
-constexpr std::size_t kWholeWordMaxPatternLength = 3;
+/// pattern names its model wherever it appears ("sovolzero", "mykobra3", and
+/// "k1c" in "k1cprinter", where the K1 pattern "k1" also matches).
+constexpr std::size_t kWholeWordMaxPatternLength = 2;
 
 /// True when a word ends and another begins between text[pos - 1] and text[pos].
 /// Either side may be off the string. Word edges are punctuation, a letter next
@@ -808,7 +809,9 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
         // If hostname matches this pattern, exclude this printer entirely
         auto field_data = get_field_data(hardware, field);
         std::string pattern = helix::json_util::safe_string(heuristic, "pattern");
-        if (field_has_pattern(field, field_data, pattern)) {
+        // Plain substring: an exclusion names a sibling ("k1c" rules the K1 out of
+        // "k1cprinter"), and a missed exclusion saves the wrong model.
+        if (has_pattern(field_data, pattern)) {
             spdlog::debug("[PrinterDetector] Excluded by {} pattern '{}'", type, pattern);
             return kHeuristicExclude;
         }
