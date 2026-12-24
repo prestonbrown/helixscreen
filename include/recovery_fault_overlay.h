@@ -21,7 +21,7 @@ namespace helix::ui {
 /**
  * @brief The slide-in panel for a filament system's fault and its recovery actions
  *
- * The fault's recovery actions are the modal_button_row at the bottom: the first
+ * The fault's recovery actions are the inset button row at the bottom: the first
  * action takes the primary slot at the right, the next ones the secondary, tertiary
  * and quaternary slots leftward. Each button takes its action's style ("primary",
  * "danger", neutral). The panel embeds the fault-path diagram, which shows when the
@@ -94,7 +94,7 @@ class RecoveryFaultOverlay : public OverlayBase {
         return hub_block_;
     }
 
-    /// The modal_button_row variant for a RecoveryAction::style.
+    /// The ui_button variant for a RecoveryAction::style.
     static const char* variant_for_style(const std::string& style);
 
     /// Run the action in slot @p index, then close the panel.

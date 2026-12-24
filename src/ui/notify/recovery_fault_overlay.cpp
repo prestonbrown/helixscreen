@@ -14,7 +14,7 @@ namespace helix::ui {
 
 namespace {
 
-/// modal_button_row's slots in the order actions fill them.
+/// The button row's slots in the order actions fill them.
 constexpr std::array<const char*, RecoveryFaultOverlay::kMaxActions> kSlots = {
     "primary", "secondary", "tertiary", "quaternary"};
 
@@ -129,6 +129,8 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
         const bool used = i < actions_.size();
         add(slot + "_text", used ? actions_[i].label : std::string{});
         add(slot + "_variant", variant_for_style(used ? actions_[i].style : std::string{}));
+        // The first action is the one to take; the rest sit unfilled beside it.
+        add(slot + "_solid", i == 0 ? "true" : "false");
         add(slot + "_user_data", std::to_string(i));
         if (i > 0) {
             add("hide_" + slot, used ? "false" : "true");
