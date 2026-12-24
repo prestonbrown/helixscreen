@@ -15,14 +15,11 @@
 using helix::GuidedLoadStage;
 using helix::ui::GuidedLoadModal;
 
-TEST_CASE("GuidedLoadModal: never opens while a print job holds the machine", "[guided_load]") {
-    CHECK(GuidedLoadModal::opens_during(PrintState::Idle));
-    CHECK(GuidedLoadModal::opens_during(PrintState::Complete));
-    CHECK(GuidedLoadModal::opens_during(PrintState::Cancelled));
-    CHECK(GuidedLoadModal::opens_during(PrintState::Error));
-    // Paused is the runout-recovery case: its buttons are motion-gated there,
-    // and every ending would cool the nozzle under the paused job.
-    CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Paused));
+TEST_CASE("GuidedLoadModal: opens unless a job is printing or preparing", "[guided_load]") {
+    for (const PrintState open : {PrintState::Idle, PrintState::Complete, PrintState::Cancelled,
+                                  PrintState::Error, PrintState::Paused}) {
+        CHECK(GuidedLoadModal::opens_during(open));
+    }
     CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Printing));
     CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Preparing));
 }

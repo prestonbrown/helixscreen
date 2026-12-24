@@ -49,13 +49,15 @@ GuidedLoadModal::View GuidedLoadModal::view_for(GuidedLoadStage stage) {
 }
 
 bool GuidedLoadModal::opens_during(PrintState lifecycle) {
-    return !job_holds_machine(lifecycle);
+    // The printer's own wizard runs on the macro tier, with no backend to home.
+    return !print_blocks_filament_op(lifecycle, false);
 }
 
 bool GuidedLoadModal::show_owned(filament_macros::GuidedLoad steps, bool waits_for_push) {
     const PrintState lifecycle = get_printer_state().print_state().get_print_lifecycle();
     if (!opens_during(lifecycle)) {
         spdlog::info("[Guided Load] Not opening: a print job holds the machine");
+        NOTIFY_INFO("{}", manual_load_refusal_text(ManualLoadRefusal::JobHoldsMachine));
         return false;
     }
     return open(
@@ -101,6 +103,8 @@ void GuidedLoadModal::init_subjects() {
     }
     lv_subject_init_int(&view_subject_, static_cast<int>(View::Push));
     subjects_.publish("guided_load_view", &view_subject_);
+    lv_subject_init_int(&motion_blocked_subject_, 1);
+    subjects_.publish("guided_load_motion_blocked", &motion_blocked_subject_);
     lv_subject_init_string(&heat_text_subject_, heat_text_buf_, nullptr, sizeof(heat_text_buf_),
                            "");
     subjects_.publish("guided_load_heat_text", &heat_text_subject_);
@@ -206,6 +210,7 @@ void GuidedLoadModal::publish() {
     }
     if (subjects_initialized_) {
         lv_subject_set_int(&view_subject_, static_cast<int>(view_for(session_->stage())));
+        lv_subject_set_int(&motion_blocked_subject_, session_->motion_blocked_now() ? 1 : 0);
         const std::string text =
             session_->heat_target_c() > 0
                 ? fmt::format("{} / {}°C", session_->heat_current_c(), session_->heat_target_c())

@@ -776,6 +776,17 @@ void execute_filament_load(AmsBackend* backend, int slot, const FilamentOpSurfac
         macro_refused(surface, plan, 0);
         return;
     }
+    // A load macro that is the first step of a wizard hands the rest to the guided
+    // load, which a printing job refuses: refuse before the macro heats anything.
+    if (plan.tier == FilamentTier::Macro &&
+        filament_macros::guided_load(
+            StandardMacros::instance().get(StandardMacroSlot::LoadFilament).get_macro(), {}) &&
+        !GuidedLoadModal::opens_during(get_printer_state().print_state().get_print_lifecycle())) {
+        spdlog::info("{} Load refused: a print holds the printer", surface.log_tag);
+        NOTIFY_WARNING(lv_tr("A print holds the printer."));
+        macro_refused(surface, plan, 0);
+        return;
+    }
     const PreheatSkip skip = preheat_skip_reason(plan, StandardMacroSlot::LoadFilament, backend);
     preheat_then(
         FilamentHeatOp::Load, skip, slot, surface,

@@ -336,7 +336,6 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/components/panel_widget_z_offset.xml", 2},
     {"ui_xml/calibration_pa_panel.xml", 2},
     {"ui_xml/controls_panel.xml", 14},
-    {"ui_xml/guided_load_modal.xml", 2},
     {"ui_xml/header_bar.xml", 1},
     {"ui_xml/pa_tuning_overlay.xml", 1},
     {"ui_xml/plr_wizard_overlay.xml", 4},
@@ -555,6 +554,9 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/filament_mapping_modal.xml",
     "ui_xml/filament_product_edit_modal.xml",
     "ui_xml/form_field.xml",
+    // Extrude and Done bind guided_load_motion_blocked, which the session publishes: a paused
+    // job leaves the printer's own load wizard open, a printing one and spools on the bed do not.
+    "ui_xml/guided_load_modal.xml",
     "ui_xml/hardware_issue_row.xml",
     "ui_xml/hidden_network_modal.xml",
     "ui_xml/history_dashboard_panel.xml",

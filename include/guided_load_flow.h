@@ -77,6 +77,12 @@ class GuidedLoadFlow {
         return stage_ == GuidedLoadStage::Finished || stage_ == GuidedLoadStage::Cancelled;
     }
 
+    /// Whether the print is paused right now. Set before each event: it picks the
+    /// ending's scripts (GuidedLoad::paused_release, paused_cleanup).
+    void set_job_paused(bool paused) {
+        job_paused_ = paused;
+    }
+
     /// The nozzle reached the load temperature. Moves Heating on to AwaitPush.
     void heated();
     /// The filament sensor went from empty to detected. Feeds from AwaitPush only.
@@ -96,6 +102,7 @@ class GuidedLoadFlow {
 
     filament_macros::GuidedLoad steps_;
     bool waits_for_push_;
+    bool job_paused_ = false;
     GuidedLoadStage stage_;
 };
 
