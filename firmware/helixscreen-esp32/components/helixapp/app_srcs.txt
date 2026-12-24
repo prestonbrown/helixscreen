@@ -541,8 +541,8 @@ src/core/temp_unit_subject.cpp
 src/settings/locale_formats.cpp
 src/klipper/printer_discovery_list.cpp
 src/ui/modals/buffer_status_modal.cpp
-src/ui/modals/favorite_macro_config_modal.cpp
 src/ui/home/clog_detection_overlay.cpp
+src/ui/home/favorite_macro_overlay.cpp
 src/ui/home/temp_graph_settings_overlay.cpp
 src/ui/home/tile_preview.cpp
 src/ui/modals/ui_hidden_network_modal.cpp

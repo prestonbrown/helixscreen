@@ -945,7 +945,7 @@ def responsive_token_scope(run: Run) -> int:
 #   - Containers on #dialog_content_pinned_max, which get one extra paid block
 #     (a pinned block OR a second button row) before they are flagged again.
 #   - Modals that size themselves without any shared content token (flat px
-#     caps, favorite_macro_config_modal's 520). They opted out of the shared
+#     caps, the retired favorite macro dialog's 520). They opted out of the shared
 #     budget and are the author's problem.
 #   - Two sibling blocks that can never be visible together, because they are
 #     bound to the same subject with different `ref_value`s. Their heights do

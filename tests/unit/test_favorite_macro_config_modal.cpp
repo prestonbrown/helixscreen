@@ -1,12 +1,14 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// TEST_MIRROR_OK: instantiates the shipped ui_xml/favorite_macro_config_modal.xml through
+// TEST_MIRROR_OK: instantiates the shipped ui_xml/favorite_macro_overlay.xml through
 //                 lv_xml_create() at run time and asserts on the real widget tree.
 //                 ../test_fixtures.h pulls in include/printer_state.h,
 //                 include/moonraker_api.h and include/theme_manager.h.
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
 
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "app_globals.h"
@@ -14,7 +16,7 @@
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "device_display_name.h"
-#include "favorite_macro_config_modal.h"
+#include "favorite_macro_overlay.h"
 #include "favorite_macro_widget.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "macro_param_cache.h"
@@ -166,16 +168,19 @@ TEST_CASE_METHOD(FavoriteMacroRunFixture,
 
 namespace {
 
-/// The C++ config modal over the shipped XML, pointed at a widget whose config
+/// The settings panel over the shipped XML, pointed at a widget whose config
 /// lives in an ad-hoc panel. PanelWidgetManager creates per-panel config on
 /// demand, so no panel needs to exist.
-class ConfigModalDefaultsFixture : public XMLTestFixture {
+class ConfigModalDefaultsFixture : public LVGLUITestFixture {
   public:
     ConfigModalDefaultsFixture() {
+        NavigationManager::instance().init();
         helix::MacroParamCache::instance().clear();
     }
     ~ConfigModalDefaultsFixture() override {
         ModalStack::instance().clear();
+        helix::get_favorite_macro_overlay().destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
         helix::MacroParamCache::instance().clear();
     }
 
@@ -194,7 +199,7 @@ class ConfigModalDefaultsFixture : public XMLTestFixture {
         helix::MacroParamCache::instance().populate_from_configfile(cfg, known);
     }
 
-    helix::FavoriteMacroConfigModal& show_config_for(const char* macro, const char* icon = "") {
+    helix::FavoriteMacroOverlay& show_config_for(const char* macro, const char* icon = "") {
         // Seed the layout Config the modal actually reads: PanelWidgetConfig
         // drops config for widget ids absent from a loaded page, so a bare
         // set_widget_config() is a silent no-op. "favorite_macro:1" is a
@@ -214,15 +219,14 @@ class ConfigModalDefaultsFixture : public XMLTestFixture {
         wc.load();
         REQUIRE(wc.get_widget_config("favorite_macro:1").value("macro", "") == macro);
 
-        modal_ = std::make_unique<helix::FavoriteMacroConfigModal>("favorite_macro:1",
-                                                                   "defaults_test_panel");
-        modal_->show(lv_screen_active());
+        auto& overlay = helix::get_favorite_macro_overlay();
+        overlay.destroy_overlay_ui();
+        overlay.edit("defaults_test_panel", "favorite_macro:1");
+        REQUIRE(overlay.show(lv_screen_active()));
         helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(modal_->dialog() != nullptr);
-        return *modal_;
+        REQUIRE(overlay.get_root() != nullptr);
+        return overlay;
     }
-
-    std::unique_ptr<helix::FavoriteMacroConfigModal> modal_;
 };
 
 } // namespace
@@ -236,24 +240,18 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
     // The visibility bind lives on the wrapper (a hidden flex child drops out of
     // layout); the row itself never carries the flag.
     auto& with_params = show_config_for("MY_MACRO");
-    lv_obj_t* wrap = lv_obj_find_by_name(with_params.dialog(), "default_params_wrap");
+    lv_obj_t* wrap = lv_obj_find_by_name(with_params.get_root(), "default_params_wrap");
     REQUIRE(wrap != nullptr);
-    REQUIRE(lv_obj_find_by_name(with_params.dialog(), "row_default_params") != nullptr);
+    REQUIRE(lv_obj_find_by_name(with_params.get_root(), "row_default_params") != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(wrap));
 
-    with_params.hide();
-    helix::ui::UpdateQueue::instance().drain();
-
     auto& without_params = show_config_for("PLAIN_MACRO");
-    lv_obj_t* plain_wrap = lv_obj_find_by_name(without_params.dialog(), "default_params_wrap");
+    lv_obj_t* plain_wrap = lv_obj_find_by_name(without_params.get_root(), "default_params_wrap");
     REQUIRE(plain_wrap != nullptr);
     CHECK(lv_obj_is_hidden(plain_wrap));
 
-    without_params.hide();
-    helix::ui::UpdateQueue::instance().drain();
-
     auto& unknown_params = show_config_for("PY_LOAD");
-    lv_obj_t* unknown_wrap = lv_obj_find_by_name(unknown_params.dialog(), "default_params_wrap");
+    lv_obj_t* unknown_wrap = lv_obj_find_by_name(unknown_params.get_root(), "default_params_wrap");
     REQUIRE(unknown_wrap != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(unknown_wrap));
 }
@@ -285,8 +283,9 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
     }
 
     show_config_for(row.macro);
-    lv_obj_send_event(lv_obj_find_by_name(modal_->dialog(), "row_default_params"), LV_EVENT_CLICKED,
-                      nullptr);
+    lv_obj_send_event(
+        lv_obj_find_by_name(helix::get_favorite_macro_overlay().get_root(), "row_default_params"),
+        LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
 
     lv_obj_t* editor = lv_obj_find_by_name(lv_screen_active(), "macro_param_modal");
@@ -322,7 +321,7 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
                  "Appearance colors are swatches; a tap selects and saves one",
                  "[macro][favorite_config][swatch]") {
     auto& modal = show_config_for("PLAIN_MACRO");
-    lv_obj_t* dlg = modal.dialog();
+    lv_obj_t* dlg = modal.get_root();
 
     lv_obj_t* red = lv_obj_find_by_name(dlg, "tile_color_swatch_0");
     lv_obj_t* theme_default = lv_obj_find_by_name(dlg, "tile_color_swatch_15");
@@ -343,30 +342,19 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
     CHECK(wc.get_widget_config("favorite_macro:1").value("color", 0u) == 0xFFC107u);
 }
 
-TEST_CASE_METHOD(ConfigModalDefaultsFixture,
-                 "the config modal opens and binds after a printer switch",
+TEST_CASE_METHOD(ConfigModalDefaultsFixture, "the panel shows one of Macro, Appearance, Options",
                  "[macro][favorite_config][subjects]") {
-    // Its subjects are registered once, with the widget factories, and nothing on a
-    // printer switch's rebuild path registers them again.
-    helix::register_favorite_macro_config_subjects();
     cache_macros({{"PLAIN_MACRO", "G28"}});
-    REQUIRE(StaticSubjectRegistry::instance().deinit_one(
-        "FavoriteMacroConfigSubjects", StaticSubjectRegistry::Scope::PrinterSwitch));
-    REQUIRE(StaticSubjectRegistry::instance().deinit_one(
-        "TileColorSubjects", StaticSubjectRegistry::Scope::PrinterSwitch));
-
-    REQUIRE(lv_xml_get_subject(nullptr, "tile_color_swatch_color_0") != nullptr);
+    auto& modal = show_config_for("PLAIN_MACRO");
     lv_subject_t* tab = lv_xml_get_subject(nullptr, "fav_macro_config_tab");
     REQUIRE(tab != nullptr);
-
-    auto& modal = show_config_for("PLAIN_MACRO");
-    lv_obj_t* sec_macro = lv_obj_find_by_name(modal.dialog(), "section_macro");
-    lv_obj_t* sec_options = lv_obj_find_by_name(modal.dialog(), "section_options");
+    lv_obj_t* sec_macro = lv_obj_find_by_name(modal.get_root(), "section_macro");
+    lv_obj_t* sec_options = lv_obj_find_by_name(modal.get_root(), "section_options");
     REQUIRE(sec_macro != nullptr);
     REQUIRE(sec_options != nullptr);
 
     lv_subject_set_int(tab, 2);
-    lv_obj_update_layout(modal.dialog());
+    lv_obj_update_layout(modal.get_root());
     CHECK(lv_obj_is_hidden(sec_macro));
     CHECK_FALSE(lv_obj_is_hidden(sec_options));
 }
@@ -374,7 +362,7 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
 TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a tap on a macro row selects and saves that macro",
                  "[macro][favorite_config]") {
     cache_macros({{"PLAIN_MACRO", "G28"}, {"OTHER_MACRO", "G1 X10"}});
-    helix::writable_hardware(api()).parse_objects(
+    helix::writable_hardware(*api()).parse_objects(
         nlohmann::json{"gcode_macro PLAIN_MACRO", "gcode_macro OTHER_MACRO"});
     struct ApiScope {
         IMoonrakerAPI* previous = get_moonraker_api();
@@ -382,9 +370,9 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a tap on a macro row selects and s
             set_moonraker_api(previous);
         }
     } api_scope;
-    set_moonraker_api(&api());
+    set_moonraker_api(api());
     auto& modal = show_config_for("PLAIN_MACRO");
-    lv_obj_t* list = lv_obj_find_by_name(modal.dialog(), "macro_list");
+    lv_obj_t* list = lv_obj_find_by_name(modal.get_root(), "macro_list");
     REQUIRE(list != nullptr);
 
     const std::string other_label =
@@ -400,7 +388,7 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a tap on a macro row selects and s
     CHECK(lv_obj_get_style_bg_opa(other, LV_PART_MAIN) == LV_OPA_TRANSP);
     lv_obj_send_event(other, LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
-    // The picked row lights while the modal stays open.
+    // The picked row lights while the panel stays open.
     CHECK(lv_obj_get_style_bg_opa(other, LV_PART_MAIN) > LV_OPA_TRANSP);
 
     auto& wc = helix::PanelWidgetManager::instance().get_widget_config("defaults_test_panel");
@@ -424,9 +412,9 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a color icon turns the Appearance 
     cache_macros({{"PLAIN_MACRO", "G28"}});
 
     auto& modal = show_config_for("PLAIN_MACRO", "custom:logo");
-    lv_obj_t* swatch = lv_obj_find_by_name(modal.dialog(), "tile_color_swatch_3");
-    lv_obj_t* hint = lv_obj_find_by_name(modal.dialog(), "tile_color_icon_colors_hint");
-    lv_obj_t* grid = lv_obj_find_by_name(modal.dialog(), "icon_grid");
+    lv_obj_t* swatch = lv_obj_find_by_name(modal.get_root(), "tile_color_swatch_3");
+    lv_obj_t* hint = lv_obj_find_by_name(modal.get_root(), "tile_color_icon_colors_hint");
+    lv_obj_t* grid = lv_obj_find_by_name(modal.get_root(), "icon_grid");
     REQUIRE(swatch != nullptr);
     REQUIRE(hint != nullptr);
     REQUIRE(grid != nullptr);
@@ -454,10 +442,8 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a color icon turns the Appearance 
     lv_obj_send_event(lv_obj_get_child(grid, n - 1), LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(color_off());
-    modal.hide();
-    helix::ui::UpdateQueue::instance().drain();
     auto& plain = show_config_for("PLAIN_MACRO");
-    lv_obj_t* plain_swatch = lv_obj_find_by_name(plain.dialog(), "tile_color_swatch_3");
+    lv_obj_t* plain_swatch = lv_obj_find_by_name(plain.get_root(), "tile_color_swatch_3");
     REQUIRE(plain_swatch != nullptr);
     CHECK_FALSE(lv_obj_has_state(plain_swatch, LV_STATE_DISABLED));
 }

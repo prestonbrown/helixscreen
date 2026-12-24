@@ -16,8 +16,6 @@
 namespace helix {
 class IMoonrakerAPI;
 
-class FavoriteMacroConfigModal;
-
 /// Home panel widget for one-tap macro execution.
 /// Uses the multi_instance system: base ID "favorite_macro" with dynamic
 /// instance IDs like "favorite_macro:1", "favorite_macro:3", etc.
@@ -35,7 +33,7 @@ class FavoriteMacroWidget : public TiledPanelWidget {
     bool has_edit_configure() const override {
         return true;
     }
-    bool on_edit_configure() override;
+    OverlayBase* edit_settings_overlay() override;
     /// Event handlers routed from static callbacks
     void handle_clicked();
 
@@ -53,8 +51,6 @@ class FavoriteMacroWidget : public TiledPanelWidget {
     bool require_confirmation_ = true; ///< Gate runs behind the param modal / confirm dialog
     helix::AsyncLifetimeGuard lifetime_;
 
-    std::unique_ptr<FavoriteMacroConfigModal> config_modal_;
-
     // This instance's name and badge colour, bound by its component. Owned per
     // instance because two macro tiles can sit on the home grid at once.
     helix::Subject name_subject_{};
@@ -71,7 +67,7 @@ class FavoriteMacroWidget : public TiledPanelWidget {
     void save_config();
 
     void fetch_and_execute();
-    void open_config_modal();
+    void open_config_overlay();
 };
 
 } // namespace helix

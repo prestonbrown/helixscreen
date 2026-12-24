@@ -62,8 +62,8 @@ MacrosPanel (overlay)
 | `include/ui_settings_macro_buttons.h` | Settings overlay for quick buttons + standard macro config |
 | `include/favorite_macro_widget.h` | Home panel 1x1 widget for favorite macro execution |
 | `include/favorite_macro_config.h` | Per-instance widget config (macro, icon, color, `require_confirmation`) |
-| `include/favorite_macro_config_modal.h` | The widget's Macro / Appearance / Options config modal |
-| `ui_xml/favorite_macro_config_modal.xml` | Layout for that modal, including the Options tab |
+| `include/favorite_macro_overlay.h` | The widget's Macro / Appearance / Options settings panel |
+| `ui_xml/favorite_macro_overlay.xml` | Layout for that panel, including the Options tab |
 | `src/ui/panel_widgets/macros_widget.h` | Home panel 1x1 widget to open Macros overlay |
 | `ui_xml/components/panel_widget_macros.xml` | XML for macros home panel widget |
 | `ui_xml/components/panel_widget_favorite_macro.xml` | XML for favorite macro home widget |

@@ -47,7 +47,7 @@ TEXT_ATTRIBUTES = {"text", "label", "description", "title", "subtitle", "placeho
 # "Suppress periodic temperature status lines" is the one that had no twin, and
 # that row rendered in English on all nine non-English locales. The list is the
 # full set of forwarding props in ui_xml/ (header_bar, modal_button_row,
-# context_menu_card, setting_toggle_row, favorite_macro_config_modal); the three
+# context_menu_card, setting_toggle_row, favorite_macro_overlay); the three
 # deliberate omissions are value_tag and options_tag, which have their own loops
 # below because they carry list semantics, and placeholder_tag, which rides
 # TEXT_ATTRIBUTES.
