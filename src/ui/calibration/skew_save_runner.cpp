@@ -166,7 +166,7 @@ std::string skew_save_refusal_text(const skew_save::Outcome& outcome, double ske
         text = lv_tr("No cancel macro was found. Add these lines yourself.");
         break;
     case Refusal::NotEditable:
-        if (removing) {
+        if (removing && !outcome.by_value) {
             text = fmt::format(fmt::runtime(lv_tr("{} cannot be changed from here. Remove the "
                                                   "lines marked HelixScreen yourself.")),
                                outcome.detail);

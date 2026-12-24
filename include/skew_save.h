@@ -3,6 +3,8 @@
 
 // Keeping a measured XY skew on a Klipper printer: a `helixscreen` skew profile, and one
 // line each in the start, end and cancel macros so correction is on only while printing.
+// A firmware whose macros already load a profile of their own gets that profile instead, and
+// no line.
 //
 // Everything here is worked out from config text the caller read, so the screen can show
 // each change before it is made; settings_apply::SettingApplier writes it, through
@@ -92,7 +94,8 @@ struct Plan {
     std::vector<std::string> sections_removed;
     std::vector<std::string> lines_added;   ///< to printer.cfg outside the macros, blanks left out
     std::vector<std::string> lines_removed; ///< the same, on removal
-    std::string start_macro;                ///< empty on removal
+    std::string profile_section = kProfileSection; ///< the config section holding the skew
+    std::string start_macro;                       ///< empty on removal
     std::string end_macro;
     std::string cancel_macro;
     /// Start and end macros besides the chosen ones that nothing calls: a slicer using
@@ -112,6 +115,7 @@ struct Outcome {
     std::vector<HandLine> by_hand;
     /// The config text @c by_hand needs: without its sections the lines load nothing.
     std::vector<std::string> by_hand_config;
+    bool by_value = false; ///< on removal: @c detail is an option to set to 0, not a marked line
 };
 
 /// What saving @p skew (Klipper's xy_skew) changes. @p filament holds one answer per
@@ -122,18 +126,20 @@ struct Outcome {
                            const std::vector<ams::SkewSupport>& filament);
 
 /// The printer.cfg lines that define correction and the `helixscreen` profile holding
-/// @p skew, each section led by a blank line. @p bare adds [skew_correction], @p profile the
-/// profile; an axis named in @p autosaved is left to the SAVE_CONFIG block.
+/// @p skew, each section led by a blank line. @p bare adds [skew_correction], @p profile is
+/// the profile's section, "" for none; an axis named in @p autosaved is left to the
+/// SAVE_CONFIG block.
 [[nodiscard]] std::vector<std::string> section_lines(double skew, bool bare = true,
-                                                     bool profile = true,
+                                                     const std::string& profile = kProfileSection,
                                                      const std::set<std::string>& autosaved = {});
 
-/// The skew @p config holds saved: the `helixscreen` profile's xy_skew, once a macro line
-/// written here loads it. nullopt otherwise.
+/// The skew @p config holds saved: the xy_skew of the profile the firmware loads itself, else
+/// of the `helixscreen` profile once a macro loads it. nullopt otherwise, and for 0.
 [[nodiscard]] std::optional<double> saved_skew(const PrinterConfig& config);
 
 /// What taking it out again changes: the marked macro lines, the sections written here and
-/// any filament system option changed for it.
+/// any filament system option changed for it. A profile still loaded after that, which is not
+/// ours to delete, gets an xy_skew of 0, and so does one SAVE_CONFIG holds without that option.
 [[nodiscard]] Outcome remove(const PrinterConfig& config);
 
 /// @p plan as the change SettingApplier applies. Only for a plan that needs_restart().

@@ -1145,8 +1145,9 @@ for a skew clear of its uncertainty.
 
 **The print.** Shipped OrcaSlicer toolpaths for 0.4 and 0.6 mm nozzles, 1.75 mm filament, moved
 to the bed's center and given this printer's start macro, temperatures and limits. The markings change color once, near the top, so a filament
-system swaps once. The ring is printed with `SET_SKEW CLEAR=1`, so its result is the whole skew
-and replaces the saved one. A printer that loads skew only when Klipper starts stays without it
+system swaps once. The ring is printed with `SET_SKEW CLEAR=1`, sent again at each layer because
+a firmware's `RESUME` may load a profile, so its result is the whole skew and replaces the saved
+one. A printer that loads skew only when Klipper starts stays without it
 until the next restart; the start dialog says so.
 
 **Saving** (`skew_save::plan()`). A named profile, `helixscreen`, because a bare `SET_SKEW` has no
@@ -1154,7 +1155,20 @@ name and AFC restores by name. The start macro loads it after everything that ho
 heats; the end and cancel macros clear it before they move. An end macro covers a cancel macro
 that calls it only when it carries the clear itself. Every edit is shown first, marked with
 `# HelixScreen skew correction`, and undone by Remove. A cancel macro in a read-only file
-(`mainsail.cfg`, `fluidd.cfg`) is left to the user, with the lines to add.
+(`mainsail.cfg`, `fluidd.cfg`), or one its firmware resets at updates (`managed_by_firmware()`),
+is left to the user, with the lines to add. Lines typed in by hand count as saved.
+
+**A firmware with skew macros of its own** gets no line. `kFirmwareProfiles` in
+`src/calibration/skew_save.cpp` has one row per firmware: the macro its start macro calls to load
+a profile, the one its end macro calls to clear it, and the profile's name. It counts only while
+the printer's macros still make those calls, themselves or through a print macro they wrap; a
+call that names another profile (`PROFILE=`) is the user's own correction and refuses the save. COSMOS (Centauri Carbon) is the one row, with
+`my_skew_profile`. With AFC nothing is saved there: AFC loads the last profile again by name, and
+the firmware's `SET_SKEW CLEAR=1` leaves the name in place. Remove sets `xy_skew` to 0 in a
+profile Klipper saved or the user typed in, since the firmware would go on loading it.
+Remove also writes `xy_skew: 0` when the SAVE_CONFIG block holds the profile without that option:
+Klipper drops an option from its block when printer.cfg sets it too, and does not start on a
+profile that lacks one.
 
 **Filament systems** answer through `ISkewSupport`, since correction bends cutter and bin strokes:
 
