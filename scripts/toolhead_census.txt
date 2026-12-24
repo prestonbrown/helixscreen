@@ -465,7 +465,7 @@
 -   ui_xml/settings_updates_overlay.xml
 -   ui_xml/shutdown_modal.xml
 -   ui_xml/spool_assign_row.xml
--   ui_xml/spool_tag_pick_modal.xml
+-   ui_xml/spool_tag_pick_overlay.xml
 -   ui_xml/spool_wizard.xml
 -   ui_xml/spoolman_context_menu.xml
 -   ui_xml/spoolman_edit_overlay.xml
