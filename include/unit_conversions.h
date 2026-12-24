@@ -46,15 +46,6 @@ inline int to_percent(double ratio) {
     return static_cast<int>(std::round(ratio * 100.0));
 }
 
-/**
- * @brief Convert percent integer back to ratio
- * @param percent Percent value (0-100)
- * @return Ratio (0.0-1.0)
- */
-inline double from_percent(int percent) {
-    return static_cast<double>(percent) / 100.0;
-}
-
 // Length Conversions (centimillimeters = mm × 100)
 
 /**
@@ -77,30 +68,6 @@ inline int to_centimm(double mm) {
  */
 inline double from_centimm(int centimm) {
     return static_cast<double>(centimm) / 100.0;
-}
-
-// Speed/Rate Conversions
-
-/**
- * @brief Convert speed factor (e.g., 0.5 for 50% speed) to percent
- * @param factor Speed factor (1.0 = 100%)
- * @return Speed as percent integer
- *
- * This is an alias for to_percent, provided for semantic clarity.
- */
-inline int speed_factor_to_percent(double factor) {
-    return to_percent(factor);
-}
-
-/**
- * @brief Convert mm/s to mm/min
- * @param mm_per_sec Speed in mm/s
- * @return Speed in mm/min
- */
-inline int mm_per_sec_to_mm_per_min(double mm_per_sec) {
-    if (!std::isfinite(mm_per_sec))
-        return 0;
-    return static_cast<int>(mm_per_sec * 60.0);
 }
 
 } // namespace helix::units

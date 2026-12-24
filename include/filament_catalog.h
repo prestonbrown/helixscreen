@@ -233,10 +233,6 @@ class FilamentCatalog {
     /// alphabetical. "Generic" appears only when a Generic product exists.
     std::vector<std::string> brands_in_family(const std::string& family) const;
 
-    /// The products @p brand sells in @p family — that brand's lines for that
-    /// material, in sort_for_display() order. Case-insensitive on both arguments.
-    std::vector<const EffectiveFilament*> products_in_family(const std::string& brand,
-                                                             const std::string& family) const;
     std::vector<const EffectiveFilament*> products_for_brand(const std::string& brand) const;
     std::vector<std::string> all_brands() const;
     std::vector<const EffectiveFilament*> all_products() const;

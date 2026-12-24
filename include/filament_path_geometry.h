@@ -257,25 +257,6 @@ struct HubFace {
  */
 void build_merge_junction(const MergeLaneIn* lanes, int n, const HubFace& hub, MergeLaneOut* out);
 
-/// One straight piece of a dash. A dash that crosses a bend of the polyline is two or more
-/// pieces sharing @p dash, each ending where the next begins.
-struct DashPiece {
-    PathPoint a;
-    PathPoint b;
-    int dash = 0; ///< index of the dash this piece belongs to
-};
-
-/**
- * @brief Cut a polyline into dashes with ONE phase along its whole length.
- *
- * Starts with a dash and alternates @p dash_len on, @p gap_len off, measured along the
- * path, so the pattern flows through every bend instead of restarting on each segment. The
- * last dash is clipped where the path ends; a path shorter than one dash gives one partial
- * dash. Fewer than two points, a zero-length path or a non-positive @p dash_len give none.
- * A non-positive @p gap_len draws the path solid.
- */
-std::vector<DashPiece> dash_polyline(const PathPoint* pts, int n, float dash_len, float gap_len);
-
 /// One chevron: two arms meeting at @p tip, which points the way the filament
 /// travels. Each arm runs from its end (@p left / @p right) to the tip.
 struct Chevron {

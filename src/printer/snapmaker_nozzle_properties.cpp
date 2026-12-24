@@ -4,8 +4,6 @@
 
 #include "json_utils.h"
 
-#include <spdlog/fmt/fmt.h>
-
 #include <algorithm>
 #include <cmath>
 
@@ -27,10 +25,6 @@ std::optional<double> listed_diameter(double mm) {
     return it == kDiameters.end() ? std::nullopt : std::optional<double>(*it);
 }
 
-std::string format_option(double mm) {
-    return fmt::format("{:.1f} mm", mm);
-}
-
 bool is_high_flow_size(double mm) {
     return std::fabs(mm - kHighFlowDiameter) <= kReadingTolerance;
 }
@@ -41,21 +35,8 @@ bool reports_high_flow(const Nozzle& n) {
 
 } // namespace
 
-std::vector<std::string> diameter_options() {
-    std::vector<std::string> out;
-    for (const double mm : kDiameters) {
-        out.push_back(format_option(mm));
-    }
-    return out;
-}
-
 std::vector<std::string> flow_options() {
     return {"Standard", "High Flow"};
-}
-
-std::string diameter_option(double mm) {
-    const auto listed = listed_diameter(mm);
-    return listed ? format_option(*listed) : std::string();
 }
 
 std::string flow_option(const std::string& volume_type) {
@@ -63,15 +44,6 @@ std::string flow_option(const std::string& volume_type) {
         return "Standard";
     }
     return volume_type == kHighFlow ? "High Flow" : std::string();
-}
-
-std::optional<double> diameter_from_option(const std::string& option) {
-    for (const double mm : kDiameters) {
-        if (option == format_option(mm)) {
-            return mm;
-        }
-    }
-    return std::nullopt;
 }
 
 std::optional<std::string> volume_type_from_option(const std::string& option) {

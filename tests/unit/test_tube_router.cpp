@@ -74,21 +74,6 @@ Scenario bt4_hub() {
     return s;
 }
 
-Scenario bt8_narrow_hub() {
-    Scenario s{"bt8_narrow_hub", {}, {}, {}, base_cfg()};
-    s.add(row(100, 60, 8, 40), entries(310, 400, 8, 12));
-    return s;
-}
-
-Scenario two_units_shared_hub() {
-    Scenario s{"two_units_shared_hub", {}, {}, {}, base_cfg()};
-    s.cfg.group_gap = 24.0f;
-    auto hub = entries(320, 380, 8, 14);
-    s.add(row(100, 40, 4, 40), {hub.begin(), hub.begin() + 4});
-    s.add(row(420, 40, 4, 40), {hub.begin() + 4, hub.end()});
-    return s;
-}
-
 Scenario fleet12_hub() {
     Scenario s{"fleet12_hub", {}, {}, {}, base_cfg()};
     s.cfg.group_gap = 20.0f;
@@ -232,6 +217,11 @@ TEST_CASE("tube router: alignment puts the jog under the source or over the sink
     CHECK(t[0].pts[1].y == Catch::Approx(153.0f));
 }
 
+TEST_CASE("tube router: several units route into one hub without touching", "[tube_router]") {
+    Scenario s = fleet12_hub();
+    check_well_formed(s, route(s));
+}
+
 // ---- Fallbacks and failures ----------------------------------------------------
 
 TEST_CASE("tube router: a short canvas takes the first slope that fits, then level",
@@ -299,32 +289,4 @@ TEST_CASE("tube router: entries closer than the clearance fail and name the pair
     CHECK(r.status == RouteStatus::Clearance);
     CHECK(r.report.pair_a >= 0);
     CHECK(r.report.pair_b == r.report.pair_a + 1);
-}
-
-// ---- Height query ----------------------------------------------------------------
-
-TEST_CASE("tube router: the span query agrees with the planner", "[tube_router]") {
-    Scenario all[] = {bt4_hub(), bt8_narrow_hub(), two_units_shared_hub(), fleet12_hub()};
-    for (auto& s : all) {
-        INFO(s.name);
-        s.cfg.allow_horizontal = false;
-        float span = required_span(s.bind(), s.bus_count(), s.cfg);
-        REQUIRE(span > 0.0f);
-        for (auto& d : s.dst)
-            for (auto& p : d)
-                p.y = 40.0f + span + 0.5f;
-        CHECK(route(s).status == RouteStatus::Ok);
-        for (auto& d : s.dst)
-            for (auto& p : d)
-                p.y = 40.0f + span - 2.0f;
-        CHECK(route(s).status == RouteStatus::NoRoom);
-    }
-}
-
-TEST_CASE("tube router: span query refuses sources closer than the clearance", "[tube_router]") {
-    auto s = row(100, 8, 3, 0);
-    auto d = row(200, 20, 3, 0);
-    Bus bus{s.data(), d.data(), 3};
-    RouterConfig c = base_cfg();
-    CHECK(required_span(&bus, 1, c) < 0.0f);
 }

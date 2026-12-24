@@ -285,7 +285,6 @@ TEST_CASE("SystemToolLayout: a unit with no hub_id is a hub of its own",
     REQUIRE(layout.hub_groups.size() == 2);
     CHECK(layout.hub_groups[0].units == std::vector<int>{0});
     CHECK(layout.hub_groups[1].units == std::vector<int>{1});
-    CHECK(helix::ui::hub_groups_of_tool(layout, 0) == std::vector<int>{0, 1});
     CHECK(helix::ui::overview_hub_group(layout, 0) == 0);
     CHECK(helix::ui::overview_hub_group(layout, 1) == 0);
     CHECK(helix::ui::overview_buffer_unit(layout, 1) == 1);
@@ -296,7 +295,6 @@ TEST_CASE("SystemToolLayout: a unit with no hub_id is a hub of its own",
     layout = compute_system_tool_layout(info, nullptr);
     CHECK(layout.total_physical_tools == 1);
     CHECK(layout.hub_groups.size() == 3);
-    CHECK(helix::ui::hub_groups_of_tool(layout, 0).size() == 3);
 }
 
 TEST_CASE("Toolhead badges: several toolheads are named by extruder, never by a filament group",

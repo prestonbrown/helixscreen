@@ -67,9 +67,6 @@ helix::SlotError::Severity worst_unit_severity(const helix::AmsUnit& unit);
  */
 int floor_fill_pct(int pct, int min_pct = 5);
 
-/** Calculate fill percentage from SlotInfo weight data (returns min_pct..100, or 100 if unknown) */
-int fill_percent_from_slot(const helix::SlotInfo& slot, int min_pct = 5);
-
 /**
  * Calculate bar width to fit slot_count bars in container_width.
  * @param container_pct Percentage of container_width to use (default 100)
@@ -328,11 +325,6 @@ void draw_leader(lv_layer_t* layer, lv_point_t origin, const tray::PointF* pts, 
 /// first unit on the hub, so every unit of a hub reads one buffer. -1 for a unit
 /// with no hub.
 [[nodiscard]] int overview_buffer_unit(const ams_draw::SystemToolLayout& layout, int unit);
-
-/// Indices into SystemToolLayout::hub_groups of the hubs that feed physical
-/// toolhead @p physical_tool, in group order.
-[[nodiscard]] std::vector<int> hub_groups_of_tool(const ams_draw::SystemToolLayout& layout,
-                                                  int physical_tool);
 
 /**
  * @brief Whether the view of @p unit_index draws its path on to a toolhead

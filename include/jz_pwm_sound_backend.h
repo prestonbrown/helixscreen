@@ -202,15 +202,6 @@ class JzPwmSoundBackend : public SoundBackend {
     std::chrono::steady_clock::time_point voice_log_epoch_;
 };
 
-/// Build the render events for a tick-path voice snapshot: sounding
-/// voices become sustained notes of `dur_ms` with the given envelope and
-/// wave shape, silent slots are dropped (the renderer normalizes by
-/// sounding count), and octave_shift moves the whole chord's register.
-/// Pure, for unit tests.
-std::vector<NoteEvent> jz_pwm_voices_to_events(const float* freq, const float* amp, int n_voices,
-                                               float dur_ms, float attack_ms, float release_ms,
-                                               Waveform wave, int octave_shift);
-
 /// One tracker row as the phrase renderer sees it: the four slot states
 /// and how long that state holds.
 struct JzPhraseRow {

@@ -147,38 +147,6 @@ std::vector<uint32_t> jz_pwm_render_step(const NoteEvent* events, int n_events,
     return words;
 }
 
-std::vector<NoteEvent> jz_pwm_voices_to_events(const float* freq, const float* amp, int n_voices,
-                                               float dur_ms, float attack_ms, float release_ms,
-                                               Waveform wave, int octave_shift) {
-    std::vector<NoteEvent> events;
-    for (int v = 0; v < n_voices && v < kVoices; ++v) {
-        if (freq[v] <= 0 || amp[v] <= 0.001f)
-            continue;
-        /* Global register shift first (the piezo band is ~1-4 kHz and the
-         * tune's fundamentals sit at 110-175 Hz - rig-measured inaudible
-         * there), then the hard ultrasonic ceiling: period-only tracker
-         * rows emit the Paula playback rate (8-14 kHz) as a fallback. */
-        float f = freq[v];
-        for (int i = 0; i < octave_shift; ++i)
-            f *= 2.0f;
-        for (int i = 0; i > octave_shift; --i)
-            f *= 0.5f;
-        while (f > 4000.0f)
-            f *= 0.5f;
-        NoteEvent e;
-        e.freq_hz = f;
-        e.velocity = amp[v];
-        e.duration_ms = dur_ms;
-        e.wave = wave;
-        e.attack_ms = attack_ms;
-        e.decay_ms = 0;
-        e.sustain_level = 1.0f;
-        e.release_ms = release_ms;
-        events.push_back(e);
-    }
-    return events;
-}
-
 bool jz_voice_should_flush(bool dirty, double ms_since_flush, double ms_since_call,
                            double flush_interval_ms, double burst_gap_ms) {
     if (!dirty)
