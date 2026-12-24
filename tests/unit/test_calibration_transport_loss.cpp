@@ -487,6 +487,9 @@ TEST_CASE_METHOD(TransportLossFixture,
     CAPTURE(busy_reported);
     lv_subject_set_int(global_idle_subject(), busy_reported ? 1 : 0);
 
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    lv_subject_t* link = get_printer_state().network_state().get_printer_connection_state_subject();
+    lv_subject_set_int(link, static_cast<int>(ConnectionState::CONNECTED));
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "Request timed out",
                                         "BED_MESH_CALIBRATE");
     api_->advanced().start_bed_mesh_calibrate(
@@ -525,6 +528,19 @@ TEST_CASE_METHOD(TransportLossFixture,
         settle();
         CHECK(success_.load());
         CHECK_FALSE(error_.load());
+    }
+    if (!busy_reported) {
+        SECTION("Klipper stopping ends the wait at once") {
+            get_printer_state().set_klippy_state_sync(helix::KlippyState::STARTUP);
+            settle();
+            CHECK(captured_error_.find("Klipper stopped") != std::string::npos);
+        }
+        SECTION("a dropped socket leaves only the grace window") {
+            lv_subject_set_int(link, static_cast<int>(ConnectionState::DISCONNECTED));
+            settle();
+            CHECK(fire_grace());
+            CHECK(error_.load());
+        }
     }
     SECTION("a printer that stops answering is reported") {
         run_timers_after(kGapMs * 3);
