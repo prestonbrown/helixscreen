@@ -665,7 +665,7 @@ A **target** is one of:
 | name | `row_theme` | The widget of that name, searched inside the cwd |
 | indexed name | `toggle[1]` | The 2nd `toggle` in the cwd, in document order (0-based) |
 | glob | `'row_*'` | Every matching name — see below |
-| relative path | `row_theme/toggle` | Walked down from the cwd |
+| relative path | `row_theme/toggle` | Walked down from the cwd; failing that, the tail of a widget's path anywhere under the cwd (or the screen and top layer) |
 | absolute path | `@s/main/settings_list` | From the screen root, ignoring the cwd |
 
 Paths are written in **names**, not child indices: `s/main_content/settings_list/row_theme`
@@ -673,6 +673,15 @@ rather than `s/15/1/1/2`. Each segment is the widget's name where that name is
 unique among its siblings, `name[k]` where it is not, and a bare child index
 only where the widget has no name at all. The `@` on an absolute path is
 optional, since widget names never contain `/`.
+
+**A path's tail is enough.** A relative path that is not a chain of children from the
+cwd is read as the last segments of a widget's path, wherever it sits:
+`click 'product_column/28'` or `click 'brand_column/ams_edit_pick_row_1'` find rows in a
+scrolled list without the 8-segment absolute path. A segment is a name, `name[k]` or a
+child index. On-screen widgets win over hidden ones. Several fits is an error that lists
+their full paths (add a leading segment, or give the full path), and no fit lists the
+widgets sharing the last segment. `geom` prints each widget's resolved name and its
+real path segments, so what it reports can be typed back.
 
 Name segments are also the stable ones. Inserting a row above the target shifts
 every child index after it, but not a name — which matters because a locator is

@@ -104,6 +104,19 @@ lv_obj_t* resolve_path(const std::string& path, lv_obj_t* base = nullptr,
                        std::vector<lv_obj_t*>* ambiguous = nullptr);
 
 /**
+ * @brief Widgets whose path ends in every segment of the relative locator @p path.
+ *
+ * Searches under @p base, or the active screen and top layer when null. A segment
+ * is a name, a "name[k]" ordinal or a child index. On-screen widgets are
+ * preferred; hidden ones are returned only when no visible widget fits.
+ */
+std::vector<lv_obj_t*> find_by_path_suffix(const std::string& path, lv_obj_t* base = nullptr);
+
+/// Widgets matching only the last segment of @p path: the candidates to offer when
+/// the whole locator matched nothing.
+std::vector<lv_obj_t*> find_by_last_segment(const std::string& path, lv_obj_t* base = nullptr);
+
+/**
  * @brief A widget carrying a value the user manipulates directly.
  *
  * As opposed to a container that merely happens to be clickable. Composite

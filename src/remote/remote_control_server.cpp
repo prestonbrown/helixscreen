@@ -1336,13 +1336,26 @@ static lv_obj_t* resolve_widget(const nlohmann::json& params,
         std::vector<lv_obj_t*> ambiguous;
         lv_obj_t* found = resolve_path(*path, scope, &ambiguous);
         if (!found && !ambiguous.empty()) {
-            std::string msg = "Ambiguous path segment — " + std::to_string(ambiguous.size()) +
-                              " siblings share that name: ";
+            std::string msg = "Ambiguous path '" + *path + "' — " +
+                              std::to_string(ambiguous.size()) + " widgets fit: ";
             for (size_t i = 0; i < ambiguous.size() && i < 8; i++) {
                 msg += (i ? ", " : "") + path_of(ambiguous[i]);
             }
-            msg += " — add an index, e.g. name[0]";
+            msg += " — add more leading segments, use name[k], or give the full path";
             throw std::invalid_argument(msg);
+        }
+        if (!found && !helix::is_bare_path(*path)) {
+            // Nothing carries the whole tail; widgets that share its last segment are
+            // the likeliest intent, so name them rather than a bare "not found".
+            const std::vector<lv_obj_t*> near = find_by_last_segment(*path, scope);
+            if (!near.empty()) {
+                std::string msg = "No widget path ends in '" + *path + "'; " +
+                                  std::to_string(near.size()) + " share its last segment: ";
+                for (size_t i = 0; i < near.size() && i < 8; i++) {
+                    msg += (i ? ", " : "") + path_of(near[i]);
+                }
+                throw std::invalid_argument(msg);
+            }
         }
         return found;
     }
@@ -2644,8 +2657,7 @@ static void geom_walk(lv_obj_t* obj, const std::string& path, int depth, nlohman
 
     nlohmann::json e;
     e["path"] = path;
-    const char* name = lv_obj_get_name(obj);
-    e["name"] = name ? name : "";
+    e["name"] = resolved_name(obj);
     // Coordinates are relative to the parent; absolute screen coords come from the
     // object's own area, which is what a screenshot measurement compares against.
     lv_area_t area;
@@ -2673,7 +2685,8 @@ static void geom_walk(lv_obj_t* obj, const std::string& path, int depth, nlohman
     }
     uint32_t count = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < count; i++) {
-        geom_walk(lv_obj_get_child(obj, i), path + "/" + std::to_string(i), depth - 1, out);
+        lv_obj_t* child = lv_obj_get_child(obj, i);
+        geom_walk(child, path + "/" + path_segment_for(child), depth - 1, out);
     }
 }
 
@@ -2690,7 +2703,7 @@ nlohmann::json RemoteControlServer::handle_geom(const nlohmann::json& params) {
             throw std::invalid_argument("Widget not found: " + target_label(params));
         }
         nlohmann::json widgets = nlohmann::json::array();
-        geom_walk(obj, target_label(params), depth, widgets);
+        geom_walk(obj, path_of(obj), depth, widgets);
         // Each entry's "hidden" is that widget's own flag; "hidden_by" names the
         // ancestor that keeps the measured widget off screen when there is one.
         nlohmann::json result = {{"widgets", widgets}, {"resolved_path", path_of(obj)}};

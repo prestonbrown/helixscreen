@@ -4,6 +4,8 @@
 // Target resolution for `helix-screen ctl`: the locators `ls` prints, which widget a
 // name or a row resolves to, and whether a tap would reach it.
 
+#include "ui_obj_flags.h"
+
 #include "../lvgl_test_fixture.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -167,6 +169,48 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl path: every path printed reads back to it
     lv_obj_move_to_index(inserted, 0);
     CHECK(helix::resolve_path("s/main_content/settings_list/row_theme") == t.row_theme);
     CHECK(helix::resolve_path("s/0/0/0") == inserted);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ctl path: the tail of a path finds a widget deep in the tree",
+                 "[remote][ctl]") {
+    PathTree t = build_path_tree(lv_screen_active());
+
+    // Names, an ordinal and a child index each match their own segment; none starts at
+    // the screen and none is a chain of children from it.
+    CHECK(helix::resolve_path("row_theme/toggle") == t.theme_toggle);
+    CHECK(helix::resolve_path("settings_list/toggle[1]") == t.toggle_b);
+    CHECK(helix::resolve_path("3/deep_label") == t.deep_label);
+    CHECK(helix::resolve_path("deep_label") == t.deep_label);
+
+    // The same tail under a base only searches that base's subtree.
+    CHECK(helix::resolve_path("row_theme/toggle", t.row_theme) == t.theme_toggle);
+    CHECK(helix::resolve_path("row_theme/toggle", t.unnamed_box) == nullptr);
+
+    // A tail nothing carries resolves to nothing.
+    CHECK(helix::resolve_path("row_theme/deep_label") == nullptr);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ctl path: a tail that fits two widgets reports both",
+                 "[remote][ctl]") {
+    PathTree t = build_path_tree(lv_screen_active());
+    lv_obj_t* other_row = lv_obj_create(t.settings_list);
+    lv_obj_set_name(other_row, "row_other");
+    lv_obj_t* other_toggle = lv_switch_create(other_row);
+    lv_obj_set_name(other_toggle, "toggle");
+
+    std::vector<lv_obj_t*> ambiguous;
+    CHECK(helix::resolve_path("toggle", nullptr, &ambiguous) == nullptr);
+    REQUIRE(ambiguous.size() == 2);
+    CHECK(ambiguous[0] == t.theme_toggle);
+    CHECK(ambiguous[1] == other_toggle);
+
+    // One more leading segment tells them apart.
+    CHECK(helix::resolve_path("row_other/toggle", nullptr, &ambiguous) == other_toggle);
+    CHECK(ambiguous.empty());
+
+    // A hidden twin is not a rival of the widget on screen.
+    lv_obj_set_hidden(other_row, true);
+    CHECK(helix::resolve_path("toggle") == t.theme_toggle);
 }
 
 // --- bounded container-to-control descent (#1179) -----------------------

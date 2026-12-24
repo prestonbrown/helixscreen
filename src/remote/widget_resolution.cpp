@@ -351,7 +351,100 @@ lv_obj_t* resolve_path(const std::string& path, lv_obj_t* base, std::vector<lv_o
     for (; i < segs.size() && cur; ++i) {
         cur = resolve_segment(cur, segs[i], ambiguous);
     }
-    return cur;
+    if (cur || (ambiguous && !ambiguous->empty())) {
+        return cur;
+    }
+
+    // A relative locator that is not a chain of children from its start is read as
+    // the tail of a widget's path, wherever in the tree that widget sits: the
+    // names `ls` prints inside a scrolled list or a deep overlay are long, and the
+    // last few segments identify the widget. Only one hit is an answer; several
+    // are reported through @p ambiguous and left to the caller.
+    if (segs[0] == "s" || segs[0] == "t") {
+        return nullptr;
+    }
+    std::vector<lv_obj_t*> hits = find_by_path_suffix(path, base);
+    if (hits.size() == 1) {
+        return hits[0];
+    }
+    if (hits.size() > 1 && ambiguous) {
+        *ambiguous = hits;
+    }
+    return nullptr;
+}
+
+namespace {
+
+bool segment_matches(lv_obj_t* o, const std::string& seg) {
+    if (!lv_obj_get_parent(o)) {
+        return false; // a screen or layer root has no segment of its own
+    }
+    if (all_digits(seg)) {
+        return lv_obj_get_index(o) == static_cast<int32_t>(std::strtoul(seg.c_str(), nullptr, 10));
+    }
+    return segment_for(o) == seg;
+}
+
+// True when o's own segment and its ancestors' match @p segs from the last one
+// backwards. @p tail_only checks just the last segment.
+bool tail_matches(lv_obj_t* o, const std::vector<std::string>& segs, bool tail_only) {
+    lv_obj_t* cur = o;
+    for (size_t k = segs.size(); k-- > 0;) {
+        if (!cur || !segment_matches(cur, segs[k])) {
+            return false;
+        }
+        if (tail_only) {
+            return true;
+        }
+        cur = lv_obj_get_parent(cur);
+    }
+    return true;
+}
+
+void collect_tails(lv_obj_t* node, const std::vector<std::string>& segs, bool tail_only,
+                   bool include_hidden, std::vector<lv_obj_t*>& out) {
+    const uint32_t count = lv_obj_get_child_count(node);
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_obj_t* child = lv_obj_get_child(node, i);
+        if (!child || (!include_hidden && lv_obj_is_hidden(child))) {
+            continue;
+        }
+        if (tail_matches(child, segs, tail_only)) {
+            out.push_back(child);
+        }
+        collect_tails(child, segs, tail_only, include_hidden, out);
+    }
+}
+
+std::vector<lv_obj_t*> tail_search(const std::string& path, lv_obj_t* base, bool tail_only) {
+    const std::vector<std::string> segs = split_segments(path);
+    std::vector<lv_obj_t*> out;
+    if (segs.empty()) {
+        return out;
+    }
+    // On-screen widgets first; a hidden one is an answer only when nothing visible fits.
+    for (bool include_hidden : {false, true}) {
+        if (base) {
+            collect_tails(base, segs, tail_only, include_hidden, out);
+        } else {
+            collect_tails(lv_screen_active(), segs, tail_only, include_hidden, out);
+            collect_tails(lv_layer_top(), segs, tail_only, include_hidden, out);
+        }
+        if (!out.empty()) {
+            break;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+std::vector<lv_obj_t*> find_by_path_suffix(const std::string& path, lv_obj_t* base) {
+    return tail_search(path, base, false);
+}
+
+std::vector<lv_obj_t*> find_by_last_segment(const std::string& path, lv_obj_t* base) {
+    return tail_search(path, base, true);
 }
 
 void collect_widgets(lv_obj_t* root, const std::function<bool(const char* name)>& pred,
