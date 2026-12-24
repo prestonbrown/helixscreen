@@ -89,6 +89,7 @@
 #include "lvgl/lvgl.h"
 #include "material_settings_manager.h"
 #include "material_z_offset_state.h"
+#include "owed_cleanup.h"
 #include "panel_widget_manager.h"
 #include "plr_offer_controller.h"
 #include "plugin_status_refresh.h"
@@ -178,6 +179,8 @@ void SubjectInitializer::before_disconnect() {
         led_overlay->before_disconnect();
     }
     PostOpCooldownManager::instance().flush_before_disconnect();
+    // Never to the next printer.
+    helix::OwedCleanup::instance().drop("the printer is being switched");
 }
 
 void SubjectInitializer::init_core_and_state() {
