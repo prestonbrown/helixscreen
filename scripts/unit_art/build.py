@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
 from unit_art import head as head_kit, kit  # noqa: E402
-from unit_art.heads import default, a4t, anthead, bambu, creality_k1, creality_k2, dragonburner, medusahc, artillery_m1, qidi, sovol_sv08, sovol_zero, anycubic_kobra_s1, eva, qidi_x3, creality_cr10, eva3, elegoo_centauri, ender3, flashforge_ad5, flashforge_creator5, snapmaker_u1, xol, jabberwocky, mini_stealthburner, stealthburner  # noqa: E402
+from unit_art.heads import default, a4t, anthead, bambu, creality_k1, creality_k2, dragonburner, medusahc, artillery_m1, qidi, sovol_sv08, sovol_zero, anycubic_kobra_s1, eva, qidi_x3, creality_cr10, eva3, ratrig_vcore4, elegoo_centauri, ender3, flashforge_ad5, flashforge_creator5, snapmaker_u1, xol, jabberwocky, mini_stealthburner, stealthburner  # noqa: E402
 from unit_art.units import (  # noqa: E402
     ace_pro,
     ad5x_ifs,
@@ -98,6 +98,7 @@ HEADS = [
     qidi_x3.HEAD,
     creality_cr10.HEAD,
     eva3.HEAD,
+    ratrig_vcore4.HEAD,
     default.HEAD,
 ]
 HEAD_TIER_HEIGHT = {"full": 160, "path": 72}

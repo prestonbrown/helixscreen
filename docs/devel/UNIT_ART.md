@@ -165,9 +165,10 @@ A printed (DIY) head can be drawn in the colors its owner printed it in (#2127),
 | AntHead | The purple legs, fan frame, cap and extruder body | The grey lever arm and hex knob | The grey fan panel |
 | EVA | The green shroud, frame, duct, cable guide fingers and belt spool | None | None |
 | RatRig EVA 3 | The green front shroud and carriage core | None | None |
+| RatRig V-Core 4 | The green edge line, guard bars and belt latch | None | None |
 | MedusaHC | The navy cowl and ducts | The light grey tool plate, fin, filament block, idler arm and foot bar | The darker grey feeder plates, lever and motor plate |
 
-Their masks add 123 KB over the ten heads (from 10 KB for the XOL to 17 KB for the A4T).
+Their masks add 125 KB over the eleven heads (from 10 KB for the XOL to 17 KB for the A4T).
 
 ## Adding a unit
 
