@@ -74,6 +74,16 @@ Scenario bt4_hub() {
     return s;
 }
 
+Scenario fleet12_hub() {
+    Scenario s{"fleet12_hub", {}, {}, {}, base_cfg()};
+    s.cfg.group_gap = 20.0f;
+    auto hub = entries(400, 440, 12, 12);
+    for (int u = 0; u < 3; ++u)
+        s.add(row(60.0f + 280.0f * (float)u, 40, 4, 40),
+              {hub.begin() + 4 * u, hub.begin() + 4 * (u + 1)});
+    return s;
+}
+
 // Points every half pixel along the filleted path the caller draws.
 std::vector<PathPoint> samples(const Trace& t, float fillet_r) {
     FilamentPath p;
@@ -205,6 +215,11 @@ TEST_CASE("tube router: alignment puts the jog under the source or over the sink
     REQUIRE(plan_routes(&bus, 1, c, t, 1) == RouteStatus::Ok);
     CHECK(t[0].pts[2].y == Catch::Approx(193.0f));
     CHECK(t[0].pts[1].y == Catch::Approx(153.0f));
+}
+
+TEST_CASE("tube router: several units route into one hub without touching", "[tube_router]") {
+    Scenario s = fleet12_hub();
+    check_well_formed(s, route(s));
 }
 
 // ---- Fallbacks and failures ----------------------------------------------------

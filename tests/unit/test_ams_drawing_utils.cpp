@@ -41,6 +41,37 @@ TEST_CASE("ams_draw::worst_unit_severity reports the worst lane", "[ams_draw][se
     }
 }
 
+TEST_CASE("ams_draw::floor_fill_pct over a slot's fill percent", "[ams_draw][fill]") {
+    struct Row {
+        const char* name;
+        SlotStatus status;
+        float remaining;
+        float total;
+        const char* material;
+        int min_pct;
+        int expected;
+    };
+    const Row rows[] = {
+        {"known weight", SlotStatus::AVAILABLE, 500, 1000, "", 5, 50},
+        {"clamps to the minimum", SlotStatus::AVAILABLE, 1, 1000, "", 5, 5},
+        // Nothing to draw, so the caller skips the bar.
+        {"no weight and no filament data", SlotStatus::AVAILABLE, -1, 0, "", 5, -1},
+        {"filament data without weights draws full", SlotStatus::AVAILABLE, -1, -1, "PLA", 5, 100},
+        {"empty lane", SlotStatus::EMPTY, -1, -1, "", 0, 0},
+        {"used up, no minimum", SlotStatus::AVAILABLE, 0, 1000, "", 0, 0},
+        {"used up, minimum of 10", SlotStatus::AVAILABLE, 0, 1000, "", 10, 10},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        SlotInfo slot;
+        slot.status = row.status;
+        slot.remaining_weight_g = row.remaining;
+        slot.total_weight_g = row.total;
+        slot.material = row.material;
+        CHECK(ams_draw::floor_fill_pct(slot.display_fill_pct(), row.min_pct) == row.expected);
+    }
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "ams_draw::update_error_badge shows on error",
                  "[ams_draw][badge]") {
     lv_obj_t* badge = ams_draw::create_error_badge(test_screen(), 12);
