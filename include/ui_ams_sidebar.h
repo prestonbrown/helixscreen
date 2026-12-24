@@ -398,7 +398,7 @@ class AmsOperationSidebar {
     /// This sidebar's half of a shared dispatch: which parameter policy it wants,
     /// how a rejected dispatch unwinds the stepper, and the lifetime wrapper the
     /// macro-parameter panel needs (this object dies with the AMS panel, and the
-    /// modal retains its callback past dismissal).
+    /// panel holds its callback until it is answered).
     ///
     /// @p slot_index is the lane the op acts on: its material is what
     /// macro_temp_prefill() offers the macro.

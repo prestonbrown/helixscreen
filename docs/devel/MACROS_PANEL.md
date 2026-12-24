@@ -313,18 +313,23 @@ api->execute_gcode(gcode,
     [macro_copy](const MoonrakerError& err) { ... });
 ```
 
-### Parameter Modal with Alive Guard
+### Parameter Panel
 
-The alive guard prevents use-after-free when the panel is destroyed while a modal is open:
+The parameter panel is a slide-in `OverlayBase` that covers the Macros panel. Run answers
+after the Macros panel was deactivated, so the callback holds an `object_lifetime_` token,
+which survives navigation and expires with the panel:
 
 ```cpp
-std::weak_ptr<bool> weak = alive_;
-param_modal_.show_for_macro(lv_screen_active(), name, params,
-    [this, weak, name](const MacroParamResult& result) {
-        if (weak.expired()) return;  // Panel destroyed during modal
+auto token = object_lifetime_.token();
+param_panel_.show_for_macro(screen, name, params,
+    [this, token, name](const MacroParamResult& result) {
+        if (token.expired()) return;  // Macros panel destroyed while covered
         execute_with_params(name, result);
     });
 ```
+
+Opening the defaults editor from edit mode is not leaving: `defaults_editor_covering_` makes
+that one deactivation keep the unsaved edit.
 
 ---
 

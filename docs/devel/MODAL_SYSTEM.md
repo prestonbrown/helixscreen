@@ -488,8 +488,8 @@ to toggle. A test that needs the icon checks the shown glyph (`visible_glyphs()`
 
 **When a dialog stays on `ui_dialog`.** Only when it is not a titled card with a body and
 buttons: `klipper_recovery_dialog` (its header
-row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`)
-(a card that is not a titled body with buttons). Such a dialog says why in its XML.
+row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`).
+Such a dialog says why in its XML.
 
 ### `modal_button_row`
 
