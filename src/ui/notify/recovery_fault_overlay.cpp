@@ -100,51 +100,20 @@ void RecoveryFaultOverlay::release(const void* owner) {
 
 void RecoveryFaultOverlay::hide() {
     if (is_open()) {
-        schedule_close(Leaving::Owner);
+        leaving_ = Leaving::Owner;
+        close();
     }
-}
-
-void RecoveryFaultOverlay::schedule_close(Leaving how) {
-    leaving_ = how;
-    // A fault shown before this runs takes the panel over and the close is void: it
-    // would otherwise close the new fault, unseen.
-    const uint64_t epoch = ++close_epoch_;
-    object_lifetime_.defer("RecoveryFaultOverlay::close", [this, epoch] {
-        if (epoch == close_epoch_) {
-            close();
-        }
-    });
 }
 
 void RecoveryFaultOverlay::ensure_on_top() {
     lv_obj_t* root = get_root();
-    if (!root || reopening_ || !helix::nav::is_in_stack(root) || helix::nav::is_on_top(root)) {
+    if (!root || !helix::nav::is_in_stack(root) || helix::nav::is_on_top(root)) {
         return;
     }
-    // Another screen buried it. It is closed and opened again on top, from the same
-    // fault, once the navigation stack has let go of the old tree.
-    reopening_ = true;
-    const uint64_t epoch = ++reopen_epoch_;
-    close();
-    reopen_when_closed(epoch, kReopenAttempts);
-}
-
-void RecoveryFaultOverlay::reopen_when_closed(uint64_t epoch, int attempts_left) {
-    object_lifetime_.defer("RecoveryFaultOverlay::reopen", [this, epoch, attempts_left] {
-        if (epoch != reopen_epoch_) {
-            return; // a fault shown meanwhile took the panel over
-        }
-        lv_obj_t* root = get_root();
-        if (root && helix::nav::is_showing(root) && attempts_left > 0) {
-            reopen_when_closed(epoch, attempts_left - 1);
-            return;
-        }
-        if (root) {
-            destroy_overlay_ui();
-        }
-        reopening_ = false;
-        show(parent_screen_ ? parent_screen_ : lv_screen_active());
-    });
+    // Another screen buried it: a new tree is opened on top, and the old one goes with
+    // its stack entry.
+    destroy_overlay_ui();
+    show(parent_screen_ ? parent_screen_ : lv_screen_active());
 }
 
 void RecoveryFaultOverlay::end_fault() {
@@ -156,12 +125,7 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
                                       const std::string& detail,
                                       const std::vector<helix::RecoveryAction>& actions,
                                       const std::optional<helix::HubBlockedLoad>& hub_blocked) {
-    // This fault takes the panel over: a close asked for before it is void, and the
-    // diagram and hub card of the one before are handed back.
-    ++close_epoch_;
-    ++reopen_epoch_;
-    reopening_ = false;
-    leaving_ = Leaving::Nobody;
+    // The diagram and hub card of the fault before are handed back.
     end_fault();
 
     actions_ = actions;
@@ -189,14 +153,16 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
         hub_block_.begin(*hub_blocked, &fault_path_, actions_.front().waits_for_clear_hub);
     }
 
+    // Only a panel that is on top and not on its way out is rebuilt in place. Any other
+    // tree (closing, covered by another screen) is dropped and a new one opened on top:
+    // a close already asked for belongs to the old tree and cannot reach the new one.
+    const bool in_place =
+        overlay_root_ && leaving_ == Leaving::Nobody && helix::nav::is_on_top(overlay_root_);
+    leaving_ = Leaving::Nobody;
     bool shown = false;
-    if (overlay_root_ && helix::nav::is_open(overlay_root_)) {
-        // On the stack, covered or not: its tree is rebuilt from the new fault in place.
+    if (in_place) {
         shown = rebuild();
-        ensure_on_top();
     } else {
-        // A tree that is closing still shows the old fault; it goes before the new one
-        // is built.
         if (overlay_root_) {
             destroy_overlay_ui();
         }
@@ -211,9 +177,6 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
 void RecoveryFaultOverlay::on_dismissed() {
     // Raising the panel over a screen that buried it closes and opens it again; the
     // fault is still on screen.
-    if (reopening_) {
-        return;
-    }
     end_fault();
     const Leaving how = std::exchange(leaving_, Leaving::Nobody);
     if (how != Leaving::Owner && dismiss_callback_) {
@@ -224,7 +187,8 @@ void RecoveryFaultOverlay::on_dismissed() {
 void RecoveryFaultOverlay::run_action(size_t index) {
     // The tree being tapped carries the actions it was built with.
     if (index >= built_actions_.size()) {
-        schedule_close(Leaving::Answer);
+        leaving_ = Leaving::Answer;
+        close();
         return;
     }
     // A copy: the callback may replace the list.
@@ -234,7 +198,8 @@ void RecoveryFaultOverlay::run_action(size_t index) {
     if ((!action.gcode.empty() || !action.guided_flow.empty()) && action_callback_) {
         action_callback_(action);
     }
-    schedule_close(Leaving::Answer);
+    leaving_ = Leaving::Answer;
+    close();
 }
 
 } // namespace helix::ui

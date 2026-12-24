@@ -539,9 +539,19 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     CHECK(helix::nav::is_on_top(fault_dialog()));
     CHECK(presenter().is_visible());
 
-    presenter().dismiss();
-    helix::nav::close_overlay(cover);
+    // The old tree's stack entry is gone with it: Back leaves the panel, then the
+    // cover, then nothing of either.
+    lv_obj_t* shown_root = fault_dialog();
+    helix::nav::go_back();
     process_lvgl(400);
+    CHECK_FALSE(helix::nav::is_in_stack(shown_root));
+    CHECK(helix::nav::is_on_top(cover));
+    helix::nav::go_back();
+    process_lvgl(400);
+    CHECK_FALSE(helix::nav::is_in_stack(cover));
+    CHECK_FALSE(helix::nav::is_in_stack(panel_root));
+    presenter().dismiss();
+    process_lvgl(20);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button with confirm_message asks before it sends",

@@ -11,7 +11,6 @@
 #include "recovery_hub_block.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -84,8 +83,8 @@ class RecoveryFaultOverlay : public OverlayBase {
     /// Close the panel silently and drop @p owner's callbacks. No-op for another owner.
     void release(const void* owner);
 
-    /// Close the panel without answering the fault: neither callback runs. The close
-    /// runs on the next queue pass and a fault shown before then cancels it.
+    /// Close the panel without answering the fault: neither callback runs. A fault
+    /// shown before the close lands opens a new tree, which the close cannot reach.
     void hide();
 
     /// Bring the panel back on top when another screen buried it. A fault that comes
@@ -125,12 +124,6 @@ class RecoveryFaultOverlay : public OverlayBase {
 
     /// Hand back what a fault published: the hub card and the diagram.
     void end_fault();
-    /// Close from the next queue pass, unless a fault is shown first.
-    void schedule_close(Leaving how);
-    /// Open the panel again once the tree closed by ensure_on_top() is gone.
-    void reopen_when_closed(uint64_t epoch, int attempts_left);
-    /// Queue passes to wait for the old tree: its slide-out takes some frames.
-    static constexpr int kReopenAttempts = 600;
 
     /// The fault the next tree is built from.
     std::vector<helix::RecoveryAction> actions_;
@@ -138,11 +131,6 @@ class RecoveryFaultOverlay : public OverlayBase {
     std::string message_;
     /// What the tree on screen was built from, which its buttons send.
     std::vector<helix::RecoveryAction> built_actions_;
-    uint64_t close_epoch_ = 0;
-    uint64_t reopen_epoch_ = 0;
-    /// ensure_on_top() has closed the panel to open it again on top: the close is not
-    /// the user leaving.
-    bool reopening_ = false;
     const void* owner_ = nullptr;
     ActionCallback action_callback_;
     DismissCallback dismiss_callback_;
