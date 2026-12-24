@@ -39,6 +39,7 @@
 #include <chrono>
 #include <cstdio>
 #include <unordered_map>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -123,10 +124,6 @@ void SpoolWizardOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(filaments_loading_subject_, 0, "spool_wizard_filaments_loading",
                                subjects_);
 
-        // Can create vendor (form validation)
-        UI_MANAGED_SUBJECT_INT(can_create_vendor_subject_, 0, "spool_wizard_can_create_vendor",
-                               subjects_);
-
         // SpoolmanDB search: whether this server has it, what the section
         // shows, and one row's worth of subjects per result
         UI_MANAGED_SUBJECT_INT(catalog_available_subject_, 0, "spool_db_available", subjects_);
@@ -177,17 +174,8 @@ void SpoolWizardOverlay::register_callbacks() {
              spdlog::debug("[SpoolWizard] Vendor selected, index={}", index);
              get_global_spool_wizard().select_vendor(index);
          }},
-        {"on_wizard_show_create_vendor_modal",
-         [](lv_event_t*) { get_global_spool_wizard().show_create_vendor_modal(); }},
-        {"on_wizard_cancel_create_vendor",
-         [](lv_event_t*) {
-             spdlog::debug("[SpoolWizard] Cancel create vendor");
-             auto& wiz = get_global_spool_wizard();
-             if (wiz.create_vendor_dialog_) {
-                 Modal::hide(wiz.create_vendor_dialog_);
-                 wiz.create_vendor_dialog_ = nullptr;
-             }
-         }},
+        {"on_wizard_show_create_vendor",
+         [](lv_event_t*) { get_global_spool_wizard().show_create_vendor_panel(); }},
         {"on_wizard_vendor_search_changed",
          [](lv_event_t*) { get_global_spool_wizard().on_search_key(); }},
         {"on_wizard_catalog_result_selected",
@@ -195,24 +183,6 @@ void SpoolWizardOverlay::register_callbacks() {
              const char* index = static_cast<const char*>(lv_event_get_user_data(e));
              get_global_spool_wizard().select_catalog_result(index ? std::atoi(index) : -1);
          }},
-        {"on_wizard_new_vendor_name_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             spdlog::debug("[SpoolWizard] New vendor name: '{}'", text ? text : "");
-             auto& wiz = get_global_spool_wizard();
-             wiz.set_new_vendor(text ? text : "", wiz.new_vendor_url_);
-         }},
-        {"on_wizard_new_vendor_url_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             spdlog::debug("[SpoolWizard] New vendor URL: '{}'", text ? text : "");
-             auto& wiz = get_global_spool_wizard();
-             wiz.set_new_vendor(wiz.new_vendor_name_, text ? text : "");
-         }},
-        {"on_wizard_confirm_create_vendor",
-         [](lv_event_t*) { get_global_spool_wizard().confirm_create_vendor(); }},
         {"on_wizard_filament_selected",
          [](lv_event_t* e) {
              lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -349,8 +319,9 @@ void SpoolWizardOverlay::on_activate() {
     OverlayBase::on_activate();
     spdlog::debug("[{}] on_activate()", get_name());
 
-    // A wake resumes the half-filled wizard on the step it showed.
-    if (take_wake()) {
+    // A wake, or a form panel closing over the wizard, resumes the half-filled wizard on
+    // the step it showed.
+    if (take_wake() || std::exchange(child_panel_open_, false)) {
         return;
     }
 
@@ -368,23 +339,19 @@ void SpoolWizardOverlay::on_activate() {
 void SpoolWizardOverlay::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[{}] on_deactivating({})", get_name(), deactivate_reason_name(reason));
 
-    // Behind the screensaver the wizard keeps its search and its open create
-    // dialogs: nothing here draws on its own, and the user comes back to them.
-    if (reason == DeactivateReason::Suspended) {
+    // Behind the screensaver, or under a form panel it opened, the wizard keeps its search
+    // and its entries: nothing here draws on its own, and the user comes back to them.
+    if (reason == DeactivateReason::Suspended ||
+        (reason == DeactivateReason::NavigateAway && child_panel_open_)) {
         return;
     }
+    child_panel_open_ = false;
 
     // A search answering after the wizard closed has nothing to show.
     cancel_search_timer();
     catalog_.invalidate();
     catalog_in_flight_ = false;
     catalog_has_pending_ = false;
-
-    // Close create vendor modal if open
-    if (create_vendor_dialog_) {
-        Modal::hide(create_vendor_dialog_);
-        create_vendor_dialog_ = nullptr;
-    }
 
     // Close create filament modal if open
     if (create_filament_dialog_) {
@@ -447,7 +414,6 @@ void SpoolWizardOverlay::reset_state() {
         lv_subject_set_int(&show_create_filament_subject_, 0);
         lv_subject_set_int(&vendor_count_subject_, -1);
         lv_subject_set_int(&filament_count_subject_, -1);
-        lv_subject_set_int(&can_create_vendor_subject_, 0);
         lv_subject_set_int(&catalog_state_subject_, 0);
         lv_subject_set_int(&catalog_count_subject_, 0);
     }
@@ -980,19 +946,6 @@ void SpoolWizardOverlay::publish_vendor_selection() {
     }
 }
 
-void SpoolWizardOverlay::set_new_vendor(const std::string& name, const std::string& url) {
-    new_vendor_name_ = name.substr(0, kMaxVendorNameLen);
-    new_vendor_url_ = url.substr(0, kMaxVendorUrlLen);
-
-    bool valid = !helix::text_io::trim(new_vendor_name_).empty();
-
-    if (subjects_initialized_) {
-        lv_subject_set_int(&can_create_vendor_subject_, valid ? 1 : 0);
-    }
-
-    spdlog::debug("[{}] New vendor name='{}' url='{}' valid={}", get_name(), name, url, valid);
-}
-
 void SpoolWizardOverlay::populate_vendor_list() {
     if (!overlay_root_) {
         spdlog::trace("[{}] populate_vendor_list: no overlay_root_, skipping UI", get_name());
@@ -1031,37 +984,26 @@ void SpoolWizardOverlay::populate_vendor_list() {
 
 // Vendor Step Handlers
 
-void SpoolWizardOverlay::show_create_vendor_modal() {
-    spdlog::debug("[SpoolWizard] Show create vendor modal");
-
-    new_vendor_name_.clear();
-    new_vendor_url_.clear();
-    if (subjects_initialized_) {
-        lv_subject_set_int(&can_create_vendor_subject_, 0);
-    }
-
-    create_vendor_dialog_ = helix::ui::ComponentModal::show_owned("create_vendor_modal");
-
-    if (create_vendor_dialog_) {
-        // Register keyboards for text inputs
-        lv_obj_t* name_input = lv_obj_find_by_name(create_vendor_dialog_, "new_vendor_name");
-        if (name_input) {
-            helix::ui::modal_register_keyboard(create_vendor_dialog_, name_input);
-        }
-        lv_obj_t* url_input = lv_obj_find_by_name(create_vendor_dialog_, "new_vendor_url");
-        if (url_input) {
-            helix::ui::modal_register_keyboard(create_vendor_dialog_, url_input);
-        }
+void SpoolWizardOverlay::show_create_vendor_panel() {
+    spdlog::debug("[SpoolWizard] Show create vendor panel");
+    // The wizard keeps its steps and entries while the panel is over it.
+    child_panel_open_ = true;
+    const bool shown = vendor_panel_.open(lv_obj_get_screen(overlay_root_),
+                                          [this](const std::string& name, const std::string& url) {
+                                              return add_new_vendor(name, url);
+                                          });
+    if (!shown) {
+        child_panel_open_ = false;
     }
 }
 
-void SpoolWizardOverlay::confirm_create_vendor() {
-    spdlog::debug("[SpoolWizard] Confirm create vendor");
+bool SpoolWizardOverlay::add_new_vendor(const std::string& typed_name, const std::string& url) {
+    spdlog::debug("[SpoolWizard] Add new vendor");
 
-    std::string name(helix::text_io::trim(new_vendor_name_));
+    std::string name(helix::text_io::trim(typed_name.substr(0, kMaxVendorNameLen)));
     if (name.empty()) {
         spdlog::warn("[SpoolWizard] Cannot create vendor with empty name");
-        return;
+        return false;
     }
 
     // Check for duplicate vendor name (case-insensitive)
@@ -1070,15 +1012,12 @@ void SpoolWizardOverlay::confirm_create_vendor() {
         if (helix::text_io::to_lower(v.name) == name_lower) {
             spdlog::warn("[SpoolWizard] Duplicate vendor name: '{}'", name);
             ToastManager::instance().show(ToastSeverity::WARNING, lv_tr("Vendor already exists"));
-            return;
+            return false;
         }
     }
 
-    // Close the modal first (before touching the list, to avoid focus/scroll side effects)
-    if (create_vendor_dialog_) {
-        Modal::hide(create_vendor_dialog_);
-        create_vendor_dialog_ = nullptr;
-    }
+    new_vendor_name_ = name;
+    new_vendor_url_ = url.substr(0, kMaxVendorUrlLen);
 
     // Set as selected vendor with server_id = -1 (will be created on final submit)
     VendorEntry new_vendor = {name, -1, false};
@@ -1131,6 +1070,7 @@ void SpoolWizardOverlay::confirm_create_vendor() {
 
     set_can_proceed(true);
     spdlog::info("[SpoolWizard] New vendor '{}' confirmed (will be created on submit)", name);
+    return true;
 }
 
 // Filament Step Logic

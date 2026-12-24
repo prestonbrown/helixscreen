@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ui_new_vendor_overlay.h"
 #include "ui_widget_ref.h"
 
 #include "core/static_panel_registry.h"
@@ -150,8 +151,10 @@ class SpoolWizardOverlay : public OverlayBase {
     /// Select an existing vendor by index in filtered_vendors_
     void select_vendor(int index);
 
-    /// Set a new (to-be-created) vendor name and URL
-    void set_new_vendor(const std::string& name, const std::string& url);
+    /// Take a new (to-be-created) vendor with its website as the selected vendor.
+    /// False, with nothing changed, for a blank name or one the list already holds
+    /// (case-insensitive).
+    bool add_new_vendor(const std::string& name, const std::string& url);
 
     /// Repopulate the vendor_list UI container from filtered_vendors_
     void populate_vendor_list();
@@ -314,7 +317,6 @@ class SpoolWizardOverlay : public OverlayBase {
     helix::Subject filament_count_subject_{};
     helix::Subject vendors_loading_subject_{};
     helix::Subject filaments_loading_subject_{};
-    helix::Subject can_create_vendor_subject_{};
     helix::Subject summary_color_subject_{};
     helix::Subject summary_colors_subject_{};
     helix::Subject summary_finish_subject_{};
@@ -390,8 +392,10 @@ class SpoolWizardOverlay : public OverlayBase {
     void publish_vendor_selection();
     void publish_filament_summary();
 
-    // Create vendor modal
-    helix::ui::WidgetRef create_vendor_dialog_;
+    // The new vendor form, a panel over the wizard. While it is open the wizard keeps its
+    // state when it is covered and uncovered.
+    helix::ui::NewVendorOverlay vendor_panel_;
+    bool child_panel_open_ = false;
 
     // Create filament modal
     helix::ui::WidgetRef create_filament_dialog_;
@@ -418,8 +422,7 @@ class SpoolWizardOverlay : public OverlayBase {
                            int rollback_filament_id = -1);
 
     // Modal flows (row callbacks in the table call these)
-    void show_create_vendor_modal();
-    void confirm_create_vendor();
+    void show_create_vendor_panel();
     void show_create_filament_modal();
     void pick_filament_color();
     void confirm_create_filament();

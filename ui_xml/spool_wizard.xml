@@ -38,7 +38,7 @@
             <event_cb trigger="value_changed" callback="on_wizard_vendor_search_changed"/>
           </text_input>
           <ui_button name="add_vendor_btn" width="content" height="#input_height" variant="secondary" text="+ New">
-            <event_cb trigger="clicked" callback="on_wizard_show_create_vendor_modal"/>
+            <event_cb trigger="clicked" callback="on_wizard_show_create_vendor"/>
           </ui_button>
         </lv_obj>
 

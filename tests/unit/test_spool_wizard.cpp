@@ -7,12 +7,14 @@
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "core/text_io.h"
 #include "filament_database.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
+#include "scope_exit.h"
 #include "spoolman_types.h"
 #include "theme_manager.h"
 
@@ -189,7 +191,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a screensaver wake keeps the wizard's step an
                  "[spool_wizard][suspend]") {
     SpoolWizardOverlay wizard;
     wizard.on_activate();
-    wizard.set_new_vendor("Polymaker", "https://polymaker.com");
+    REQUIRE(wizard.add_new_vendor("Polymaker", "https://polymaker.com"));
     wizard.set_can_proceed(true);
     wizard.navigate_next();
     REQUIRE(wizard.current_step() == SpoolWizardOverlay::Step::FILAMENT);
@@ -205,4 +207,47 @@ TEST_CASE_METHOD(LVGLTestFixture, "a screensaver wake keeps the wizard's step an
     wizard.on_activate();
     CHECK(wizard.current_step() == SpoolWizardOverlay::Step::VENDOR);
     CHECK(wizard.new_vendor_name().empty());
+}
+
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "the new vendor panel adds a vendor, refuses a duplicate, and leaves the wizard as it was",
+    "[spool_wizard]") {
+    helix::test::OverlayNavScope nav(test_screen());
+    SpoolWizardOverlay& wizard = get_global_spool_wizard();
+    helix::ScopeExit teardown([&] { wizard.destroy_overlay_ui(); });
+    REQUIRE(wizard.show(test_screen()));
+    process_lvgl(20);
+    wizard.register_callbacks();
+    const auto field = [this](const char* name) {
+        return lv_obj_find_by_name(test_screen(), name);
+    };
+    const auto open_panel = [&] {
+        lv_xml_get_event_cb(nullptr, "on_wizard_show_create_vendor")(nullptr);
+        process_lvgl(20);
+        REQUIRE(field("new_vendor_name") != nullptr);
+    };
+    const auto save = [&](const char* name, const char* url) {
+        lv_textarea_set_text(field("new_vendor_name"), name);
+        lv_textarea_set_text(field("new_vendor_url"), url);
+        lv_obj_send_event(field("btn_new_vendor_save"), LV_EVENT_CLICKED, nullptr);
+        process_lvgl(20);
+    };
+
+    open_panel();
+    save("Polymaker", "https://polymaker.com");
+    CHECK(field("new_vendor_name") == nullptr);
+    CHECK(wizard.selected_vendor().name == "Polymaker");
+    CHECK(wizard.new_vendor_url() == "https://polymaker.com");
+    CHECK(wizard.can_proceed());
+    // Closing the panel is not a new wizard session: the vendor is still on the list.
+    REQUIRE(wizard.all_vendors().size() == 1);
+    CHECK(wizard.current_step() == SpoolWizardOverlay::Step::VENDOR);
+
+    // A name the list already holds keeps the panel open with what was typed.
+    open_panel();
+    save("polymaker", "https://other.example");
+    REQUIRE(field("new_vendor_name") != nullptr);
+    CHECK(std::string(lv_textarea_get_text(field("new_vendor_name"))) == "polymaker");
+    CHECK(wizard.all_vendors().size() == 1);
 }

@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The spool wizard's new vendor form as a slide-in panel (helix::ui::NewVendorOverlay):
+     a name, an optional website, and Save. -->
+<component>
+  <view name="new_vendor_overlay"
+        extends="overlay_panel" title="Create New Vendor" title_transform="none" z_offset_save_subject="">
+    <overlay_panel-actions>
+      <header_action name="btn_new_vendor_save"
+                     icon="check" text="Add Vendor" role="primary" callback="new_vendor_save_cb">
+        <bind_state_if_eq subject="new_vendor_name_ok" state="disabled" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
+      <lv_obj width="100%"
+              height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
+        <text_small text="Vendor Name" style_text_color="#text_muted"/>
+        <text_input name="new_vendor_name"
+                    width="100%" placeholder_text="e.g. Polymaker" placeholder_tag="e.g. Polymaker" max_length="256">
+          <event_cb trigger="value_changed" callback="new_vendor_name_changed_cb"/>
+        </text_input>
+      </lv_obj>
+      <lv_obj width="100%"
+              height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
+        <text_small text="Website (optional)" style_text_color="#text_muted"/>
+        <text_input name="new_vendor_url"
+                    width="100%" placeholder_text="https://..." placeholder_tag="https://..." max_length="2048"/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

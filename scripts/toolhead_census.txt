@@ -324,7 +324,6 @@
 -   ui_xml/console_settings_overlay.xml
 -   ui_xml/crash_report_modal.xml
 -   ui_xml/create_filament_modal.xml
--   ui_xml/create_vendor_modal.xml
 -   ui_xml/debug_bundle_modal.xml
 -   ui_xml/device_action_button.xml
 -   ui_xml/display_brightness_row.xml
@@ -394,6 +393,7 @@
 -   ui_xml/navigation_bar.xml
 -   ui_xml/network_settings_overlay.xml
 -   ui_xml/network_test_modal.xml
+-   ui_xml/new_vendor_overlay.xml
 -   ui_xml/notification_history_item.xml
 -   ui_xml/notification_history_panel.xml
 -   ui_xml/numeric_keypad_panel.xml

@@ -4569,7 +4569,7 @@ Beyond slot assignment, HelixScreen provides full Spoolman spool management:
 
 The wizard (`SpoolWizardOverlay`) is a 3-step overlay:
 
-1. **Step 0: Select Vendor**: Search/filter vendors from Spoolman server, or create a new one via modal (`create_vendor_modal.xml`)
+1. **Step 0: Select Vendor**: Search/filter vendors from Spoolman server, or create a new one in a slide-in panel (`new_vendor_overlay.xml`, Save adds it to the wizard)
 2. **Step 1: Select Filament**: Filter filaments by selected vendor (`vendor.id` API param), or create a new one via modal (`create_filament_modal.xml`) with material from `filament::MATERIALS[]` database, color picker, temp ranges, weight
 3. **Step 2: Spool Details**: Remaining weight, price, lot number, notes, in a compact 2-column layout
 
@@ -4587,7 +4587,8 @@ Key patterns:
 | `include/ui_spool_wizard.h` | Wizard overlay class declaration |
 | `src/ui/filament/ui_spool_wizard.cpp` | Wizard logic, API calls, callbacks |
 | `ui_xml/spool_wizard.xml` | 3-step wizard layout |
-| `ui_xml/create_vendor_modal.xml` | New vendor modal form |
+| `ui_xml/new_vendor_overlay.xml` | New vendor panel (name, website, Save) |
+| `src/ui/filament/ui_new_vendor_overlay.cpp` | New vendor panel logic |
 | `ui_xml/create_filament_modal.xml` | New filament modal form |
 | `ui_xml/wizard_vendor_row.xml` | Selectable vendor row (lv_button with checked style) |
 | `ui_xml/wizard_filament_row.xml` | Selectable filament row (lv_button with checked style) |
