@@ -5105,6 +5105,7 @@ translations:
   Save for {}: "Guardar para {}"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Guardar conserva los valores de esta pasada. Intentar de nuevo usa los cambios marcados.'
   Save offsets?: ¿Guardar offsets?
+  Save or discard your changes before scanning a spool: 'Guarde o descarte sus cambios antes de escanear una bobina'
   Save the corrected value: 'Guarda el valor corregido'
   Save the new heater values to printer.cfg?: ¿Guardar los nuevos valores del calentador en printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: ¿Guardar los nuevos valores del calentador en printer.cfg? Klipper se reiniciará.

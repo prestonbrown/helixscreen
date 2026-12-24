@@ -153,6 +153,8 @@ class SpoolForm {
     [[nodiscard]] bool details_changed() const;
     /// Anything Save would write: the lane, the record's fields, the drafts, the lane settings.
     [[nodiscard]] bool is_dirty() const;
+    /// is_dirty() but for the lane settings: what Save writes as the spool.
+    [[nodiscard]] bool spool_dirty() const;
 
     /// Which of the summary's fields hold a change Save would write.
     struct ChangedFields {

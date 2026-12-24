@@ -192,6 +192,10 @@ SpoolForm::ChangedFields SpoolForm::changed_fields() const {
 }
 
 bool SpoolForm::is_dirty() const {
+    return spool_dirty() || lane_settings_dirty();
+}
+
+bool SpoolForm::spool_dirty() const {
     const ChangedFields fields = changed_fields();
     const bool identity_dirty = fields.filament || fields.color ||
                                 working.spoolman_id != original.spoolman_id ||
@@ -202,7 +206,7 @@ bool SpoolForm::is_dirty() const {
                                detail_working.location != detail_original.location ||
                                detail_working.lot_nr != detail_original.lot_nr ||
                                detail_working.comment != detail_original.comment;
-    return identity_dirty || fields.remaining || details_dirty || lane_settings_dirty();
+    return identity_dirty || fields.remaining || details_dirty;
 }
 
 void SpoolForm::apply_material_defaults(const std::string& material) {

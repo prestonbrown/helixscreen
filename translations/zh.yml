@@ -5105,6 +5105,7 @@ translations:
   Save for {}: "为 {} 保存"
   Save keeps the values this pass ran. Try again runs the marked changes.: '保存将保留本轮的数值。重试将使用标记的更改。'
   Save offsets?: 保存偏移？
+  Save or discard your changes before scanning a spool: '扫描料盘前，请先保存或放弃更改'
   Save the corrected value: '保存修正后的值'
   Save the new heater values to printer.cfg?: 将新的加热器参数保存到printer.cfg？
   Save the new heater values to printer.cfg? Klipper restarts.: 将新的加热器参数保存到printer.cfg？Klipper将重启。

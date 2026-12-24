@@ -288,17 +288,13 @@ TEST_CASE_METHOD(BoxWinsFixture, "taking over a spool that names no material wai
     CHECK(captured.color_rgb == 0x000000U);
 }
 
-TEST_CASE_METHOD(BoxWinsFixture, "unlinking takes the link and nothing the user left unsaved",
+TEST_CASE_METHOD(BoxWinsFixture, "unlinking takes the link and keeps the lane's filament",
                  "[ams_edit_overlay][box_wins][live_save]") {
     const std::string material = GENERATE("", "PLA");
     CAPTURE(material);
     SlotInfo lane = box_lane();
     lane.material = material;
     open(true, lane);
-    SlotInfo typed = access.working_info();
-    typed.color_rgb = 0x00FF00;
-    typed.brand = "Somebody";
-    access.set_working_info(typed);
 
     tap("btn_unlink_disagreeing");
     settle();
@@ -372,7 +368,6 @@ TEST_CASE_METHOD(BoxWinsFixture, "re-applying the spool writes it through the sa
     lane.spool_name = "CR-PLA";
     open(true, lane);
     REQUIRE(access.spool_disagrees() == 1);
-    lv_textarea_set_text(access.widget("detail_field_comment"), "re-applied");
 
     tap("btn_reapply_spool");
     settle();
@@ -385,9 +380,6 @@ TEST_CASE_METHOD(BoxWinsFixture, "re-applying the spool writes it through the sa
     CHECK(captured.spool_name == "Black ASA");
     CHECK(captured.spoolman_id == 149);
     CHECK(client.spoolman_mock().filament_updates.empty());
-    REQUIRE(client.spoolman_mock().spool_updates.size() == 1);
-    CHECK(client.spoolman_mock().spool_updates[0].patch.dump().find("re-applied") !=
-          std::string::npos);
 
     // The next editor's failed save keeps its own form, not the re-applied lane's.
     open(false, untracked_slot());

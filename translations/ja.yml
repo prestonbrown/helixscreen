@@ -5105,6 +5105,7 @@ translations:
   Save for {}: "{} 用に保存"
   Save keeps the values this pass ran. Try again runs the marked changes.: '保存するとこのパスの値が残ります。再試行すると印の付いた変更で実行します。'
   Save offsets?: オフセットを保存しますか？
+  Save or discard your changes before scanning a spool: 'スプールをスキャンする前に、変更を保存または破棄してください'
   Save the corrected value: '補正した値を保存する'
   Save the new heater values to printer.cfg?: 新しいヒーター値をprinter.cfgに保存しますか？
   Save the new heater values to printer.cfg? Klipper restarts.: 新しいヒーター値をprinter.cfgに保存しますか？Klipperが再起動します。

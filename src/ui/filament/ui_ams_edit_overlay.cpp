@@ -162,12 +162,24 @@ std::string editor_lane_label(int slot_index) {
 /// (ams_edit_clear_confirm_cb / ams_edit_clear_cancel_cb).
 class ClearLaneModal : public Modal {
   public:
+    explicit ClearLaneModal(std::function<void()> on_closed) : on_closed_(std::move(on_closed)) {}
     const char* get_name() const override {
         return "Clear Lane";
     }
     const char* component_name() const override {
         return "ams_clear_lane_modal";
     }
+    /// ESC, a backdrop tap and every other close but the dialog's own buttons answer No.
+    void on_cancel() override {
+        hide(ModalCloseReason::ButtonPress);
+        on_closed_();
+    }
+    void on_dismissed() override {
+        on_closed_();
+    }
+
+  private:
+    std::function<void()> on_closed_;
 };
 
 /// "Polymaker PolyTerra", or "Generic PETG": the brand and the product, each left
@@ -378,10 +390,13 @@ bool AmsEditOverlay::ask_before_reopen(std::function<void()> reopen, int slot) {
         screen(editor_) != EditorScreen::Editing) {
         return false;
     }
-    pending_open_ = std::move(reopen);
     EditorEvent elsewhere;
     elsewhere.kind = EditorEvent::Kind::LaneStrip;
     elsewhere.slot = slot;
+    elsewhere.busy = SpoolSaveQueue::instance().busy(slot);
+    if (!elsewhere.busy) {
+        pending_open_ = std::move(reopen);
+    }
     dispatch(elsewhere);
     return true;
 }
@@ -685,6 +700,7 @@ void AmsEditOverlay::on_dismissed() {
         }
     }
     closed_ = true;
+    close_identity_dialog();
 }
 
 void AmsEditOverlay::on_activate() {
@@ -1200,7 +1216,17 @@ void AmsEditOverlay::dispatch(const EditorEvent& event) {
     if (event.kind == EditorEvent::Kind::Dismiss) {
         pending_open_ = nullptr;
     }
-    for (const EditorEffect& effect : step(editor_, event)) {
+    const std::vector<EditorEffect> effects = step(editor_, event);
+    if (editor_.state.question != EditorQuestion::DifferentFilament) {
+        // Answered, or the draft it asked about is gone: the change waits only for a Submit.
+        close_identity_dialog();
+        if (std::none_of(effects.begin(), effects.end(), [](const EditorEffect& effect) {
+                return effect.kind == EditorEffect::Kind::Submit;
+            })) {
+            pending_change_.reset();
+        }
+    }
+    for (const EditorEffect& effect : effects) {
         switch (effect.kind) {
         case EditorEffect::Kind::LoadList:
             populate_picker();
@@ -1635,7 +1661,9 @@ void AmsEditOverlay::show_clear_modal() {
                         (form_.original.remaining_weight_g >= 0 &&
                          form_.original.remaining_weight_g < spool_assign::kArchiveBelowGrams));
     lv_subject_set_int(&clear_archive_subject_, nearly_empty ? 1 : 0);
-    if (!Modal::show_owned(std::make_unique<ClearLaneModal>(), lv_screen_active())) {
+    if (!Modal::show_owned(
+            std::make_unique<ClearLaneModal>([] { get_ams_edit_overlay().drop_clear_question(); }),
+            lv_screen_active())) {
         spdlog::error("[AmsEditOverlay] Failed to show ams_clear_lane_modal");
     }
 }
@@ -1643,6 +1671,10 @@ void AmsEditOverlay::show_clear_modal() {
 void AmsEditOverlay::handle_clear_cancel() {
     // The button that called this sits in the topmost modal: the confirmation.
     Modal::hide(Modal::get_top(), ModalCloseReason::ButtonPress);
+    drop_clear_question();
+}
+
+void AmsEditOverlay::drop_clear_question() {
     if (pending_clear_ && pending_clear_->slot_index == slot_index_ && !closed_) {
         EditorEvent dismiss;
         dismiss.kind = EditorEvent::Kind::Dismiss;
@@ -1671,7 +1703,6 @@ void AmsEditOverlay::handle_clear_confirm() {
     spdlog::info("[AmsEditOverlay] Clear spool for slot {}", change->slot_index);
     pending_change_ = std::move(*change);
     dispatch(answer);
-    pending_change_.reset();
 }
 
 void AmsEditOverlay::populate_picker() {
@@ -2010,18 +2041,8 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
     lv_subject_set_int(&picker_state_subject_, state);
 }
 
-bool AmsEditOverlay::commit_lane_settings_for_assign() {
-    // Assign Spool has no Save of its own: each of its actions writes the
-    // lane's settings first, as Edit Spool's Save does, or they would be lost
-    // when it closes.
-    return commit_lane_settings_for_save();
-}
-
 void AmsEditOverlay::handle_row_use(size_t row) {
     if (save_running() || row >= listed_.size()) {
-        return;
-    }
-    if (!commit_lane_settings_for_assign()) {
         return;
     }
     const size_t index = listed_[row].index;
@@ -2167,7 +2188,7 @@ void AmsEditOverlay::stage_assign_form() {
 }
 
 void AmsEditOverlay::handle_assign_local() {
-    if (save_running() || !commit_lane_settings_for_assign()) {
+    if (save_running()) {
         return;
     }
     stage_assign_form();
@@ -2915,6 +2936,7 @@ void AmsEditOverlay::switch_lane(int index) {
     EditorEvent strip;
     strip.kind = EditorEvent::Kind::LaneStrip;
     strip.slot = index;
+    strip.busy = SpoolSaveQueue::instance().busy(index);
     dispatch(strip);
 }
 
@@ -3245,6 +3267,11 @@ bool AmsEditOverlay::commit_lane_settings_for_save() {
     if (commit_lane_settings()) {
         return true;
     }
+    refuse_lane_settings();
+    return false;
+}
+
+void AmsEditOverlay::refuse_lane_settings() {
     // The refusal has toasted why. The refused field goes back to what the
     // lane holds; the spool's own edits stay staged for the next Save.
     form_.lane_working = form_.lane_original;
@@ -3253,7 +3280,6 @@ bool AmsEditOverlay::commit_lane_settings_for_save() {
     show_save_problem(form_.is_dirty() ? lv_tr("The lane settings weren't changed, and the spool "
                                                "wasn't saved. Change the spool again to save it.")
                                        : lv_tr("The lane settings weren't changed."));
-    return false;
 }
 
 bool AmsEditOverlay::commit_lane_settings() {
@@ -3750,7 +3776,17 @@ void AmsEditOverlay::handle_scan_qr() {
             // saves it to the lane.
             helix::ui::queue_update("AmsEditOverlay::handle_scan_qr", [spool]() {
                 auto& editor = get_ams_edit_overlay();
-                if (!editor.get_root()) {
+                if (!editor.get_root() || editor.closed_) {
+                    return;
+                }
+                const EditorScreen shown = screen(editor.editor_);
+                if (shown == EditorScreen::Editing || shown == EditorScreen::Saving) {
+                    ToastManager::instance().show(
+                        ToastSeverity::INFO,
+                        shown == EditorScreen::Saving
+                            ? lv_tr("Still saving this spool…")
+                            : lv_tr("Save or discard your changes before scanning a spool"),
+                        3000);
                     return;
                 }
                 editor.apply_scanned_spool(spool);
@@ -3804,7 +3840,7 @@ int AmsEditOverlay::lane_spool_archive_home() const {
 }
 
 void AmsEditOverlay::handle_reapply_linked_spool() {
-    if (save_running() || !lane_contradicts_linked_spool()) {
+    if (screen(editor_) != EditorScreen::Showing || !lane_contradicts_linked_spool()) {
         return;
     }
     if (!details_can_save()) {
@@ -3812,6 +3848,8 @@ void AmsEditOverlay::handle_reapply_linked_spool() {
     }
     const SpoolInfo& spool = form_.detail_original;
     spdlog::info("[AmsEditOverlay] Re-applying spool {} to slot {}", spool.id, slot_index_);
+    // A fix has no draft: the form keeps what it shows until the fix is in.
+    const SpoolForm shown = form_;
     // The lane's catalog product and its temperatures survive only a fix that keeps
     // both the material and the vendor, such as a colour-only one.
     const bool material_differs =
@@ -3843,26 +3881,33 @@ void AmsEditOverlay::handle_reapply_linked_spool() {
         render(); // the record names no material either: the draft waits for one
         return;
     }
+    SpoolChange change = change_from_form(SpoolOp::Edit);
+    form_ = shown;
     EditorEvent fix;
     fix.kind = EditorEvent::Kind::Fix;
     fix.op = SpoolOp::Edit;
-    confirm_change(fix, change_from_form(SpoolOp::Edit));
+    confirm_change(fix, std::move(change));
 }
 
 void AmsEditOverlay::handle_unlink_disagreeing_spool() {
-    if (save_running() || !lane_contradicts_linked_spool() || !details_can_save()) {
+    if (screen(editor_) != EditorScreen::Showing || !lane_contradicts_linked_spool() ||
+        !details_can_save()) {
         return;
     }
     spdlog::info("[AmsEditOverlay] Unlinking disagreeing spool {} from slot {}",
                  form_.working.spoolman_id, slot_index_);
-    // Only the link goes: the lane keeps the filament it holds, described or not.
+    // Only the link goes: the lane keeps the filament it holds, described or not. The form keeps
+    // what it shows until the fix is in.
+    const SpoolForm shown = form_;
     form_.detail_working = form_.detail_original;
     form_.working = form_.original;
     form_.working.unlink_as_different_filament(form_.original);
+    SpoolChange change = change_from_form(SpoolOp::Unlink);
+    form_ = shown;
     EditorEvent fix;
     fix.kind = EditorEvent::Kind::Fix;
     fix.op = SpoolOp::Unlink;
-    confirm_change(fix, change_from_form(SpoolOp::Unlink));
+    confirm_change(fix, std::move(change));
 }
 
 void AmsEditOverlay::handle_back() {
@@ -3915,35 +3960,36 @@ void AmsEditOverlay::ask_identity() {
     if (!pending_change_) {
         return;
     }
-    const auto answer = [session = session_, change = *pending_change_](EditorEvent::Kind kind) {
+    // A dialog left open while the editor moved on, closed or dropped the draft answers nothing.
+    const auto answer = [session = session_](EditorEvent::Kind kind) {
         auto& editor = get_ams_edit_overlay();
-        if (editor.session_ == session && !editor.closed_ &&
-            editor.editor_.state.question == EditorQuestion::DifferentFilament) {
+        if (editor.session_ != session) {
+            return;
+        }
+        editor.identity_dialog_ = nullptr;
+        if (!editor.closed_ && editor.editor_.state.question == EditorQuestion::DifferentFilament) {
             EditorEvent event;
             event.kind = kind;
             editor.dispatch(event);
-            return;
-        }
-        // The editor moved on behind the question: the answer still counts for the change it
-        // asked about.
-        if (kind == EditorEvent::Kind::Update) {
-            SpoolChange update = change;
-            update.update_record = true;
-            SpoolSaveQueue::instance().submit(std::move(update));
-        } else if (kind == EditorEvent::Kind::Unlink) {
-            SpoolSaveQueue::instance().submit(as_unlink(change));
         }
     };
     const bool registry = spool_link_of(pending_change_->wanted).local_spool_id > 0;
-    if (!ask_different_filament(
-            registry, [answer] { answer(EditorEvent::Kind::Update); },
-            [answer] { answer(EditorEvent::Kind::Unlink); },
-            [answer] { answer(EditorEvent::Kind::Dismiss); })) {
+    identity_dialog_ = ask_different_filament(
+        registry, [answer] { answer(EditorEvent::Kind::Update); },
+        [answer] { answer(EditorEvent::Kind::Unlink); },
+        [answer] { answer(EditorEvent::Kind::Dismiss); }, object_lifetime_.token());
+    if (!identity_dialog_) {
         spdlog::warn("[AmsEditOverlay] The identity question did not show; nothing saved");
         EditorEvent dismiss;
         dismiss.kind = EditorEvent::Kind::Dismiss;
         dispatch(dismiss);
         show_save_problem(lv_tr("Failed to save spool"));
+    }
+}
+
+void AmsEditOverlay::close_identity_dialog() {
+    if (lv_obj_t* dialog = std::exchange(identity_dialog_, nullptr)) {
+        Modal::hide(dialog);
     }
 }
 
@@ -4055,9 +4101,6 @@ void AmsEditOverlay::handle_add_to_registry() {
 #endif
 
 void AmsEditOverlay::add_spool(SpoolOp create) {
-    if (!commit_lane_settings_for_assign()) {
-        return;
-    }
     save_change(saved_change(link_added_spool() ? SpoolOp::Take : create));
 }
 
@@ -4107,15 +4150,11 @@ void AmsEditOverlay::handle_save() {
     if (!details_can_save()) {
         return;
     }
-    // The lane's settings go to the backend, not to Spoolman, so they land
-    // whatever the spool's own save does next.
-    const bool lane_changed = form_.lane_settings_dirty();
-    if (!commit_lane_settings_for_save()) {
-        return;
-    }
-    if (lane_changed && !form_.is_dirty()) {
-        // Only the lane's settings changed, and they are written: the save holds.
-        close_editor();
+    if (form_.lane_settings_dirty() && !form_.spool_dirty()) {
+        // Only the lane's settings changed: writing them is the whole save.
+        if (commit_lane_settings_for_save()) {
+            close_editor();
+        }
         return;
     }
     form_.stage_selection(loaded_catalog());
@@ -4134,7 +4173,7 @@ SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
     SpoolChange change;
     change.slot_index = slot_index_;
     change.lane_label = editor_lane_label(slot_index_);
-    change.backend_generation = AmsState::instance().backend_generation();
+    change.backend_generation = editor_.state.generation;
     change.api = api_;
     change.read_target = place_.read;
     change.commit = place_.commit;
@@ -4161,12 +4200,9 @@ void AmsEditOverlay::save_change(SpoolChange change) {
 }
 
 void AmsEditOverlay::confirm_change(const EditorEvent& event, SpoolChange change) {
+    // Kept only while "Different filament?" is open: its answer sends it.
     pending_change_ = std::move(change);
     dispatch(event);
-    // Kept only while "Different filament?" is open: its answer sends it.
-    if (editor_.state.question != EditorQuestion::DifferentFilament) {
-        pending_change_.reset();
-    }
 }
 
 void AmsEditOverlay::submit_pending(const EditorEffect& effect) {
@@ -4174,6 +4210,16 @@ void AmsEditOverlay::submit_pending(const EditorEffect& effect) {
     if (!change) {
         spdlog::warn("[AmsEditOverlay] Slot {}: a submit with no change; nothing sent",
                      slot_index_);
+        return;
+    }
+    // The lane's settings go to the backend with the save that carries them, and only once it is
+    // decided: a refused one sends nothing, and the draft stays.
+    if (!commit_lane_settings()) {
+        EditorEvent refused;
+        refused.kind = EditorEvent::Kind::Failed;
+        refused.read = form_.lane_baseline;
+        dispatch(refused);
+        refuse_lane_settings();
         return;
     }
     if (effect.op == SpoolOp::Unlink && change->op == SpoolOp::Edit) {

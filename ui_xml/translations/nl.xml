@@ -4950,6 +4950,7 @@
   <translation tag="Save for {}" nl="Opslaan voor {}"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." nl="Opslaan behoudt de waarden van deze doorgang. Opnieuw proberen voert de gemarkeerde wijzigingen uit."/>
   <translation tag="Save offsets?" nl="Offsets opslaan?"/>
+  <translation tag="Save or discard your changes before scanning a spool" nl="Sla je wijzigingen op of verwerp ze voordat je een spoel scant"/>
   <translation tag="Save skew" nl="Scheefstand opslaan"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." nl="Sla de Z-offset op na de print: opslaan herstart Klipper."/>
   <translation tag="Save the changes to this spool?" nl="Wijzigingen aan deze spoel opslaan?"/>

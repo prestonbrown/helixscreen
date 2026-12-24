@@ -4950,6 +4950,7 @@
   <translation tag="Save for {}" zh="为 {} 保存"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." zh="保存将保留本轮的数值。重试将使用标记的更改。"/>
   <translation tag="Save offsets?" zh="保存偏移？"/>
+  <translation tag="Save or discard your changes before scanning a spool" zh="扫描料盘前，请先保存或放弃更改"/>
   <translation tag="Save skew" zh="保存偏斜"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." zh="请在打印结束后保存 Z 偏移：保存会重启 Klipper。"/>
   <translation tag="Save the changes to this spool?" zh="保存此料盘的更改？"/>

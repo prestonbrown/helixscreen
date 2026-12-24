@@ -449,7 +449,7 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says why
 }
 
 TEST_CASE_METHOD(LinkedLaneEditor,
-                 "a different-filament question answered after the editor closed still counts",
+                 "a different-filament question goes with the editor and saves nothing",
                  "[ams_edit_overlay][live_save]") {
     open(0);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
@@ -458,21 +458,10 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     settle();
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
     leave();
-    open(1); // another lane's session is up when the answer comes
-    SECTION("unlinked") {
-        helix::test::answer_top_modal("btn_secondary");
-        settle();
-        CHECK(backend->get_slot_info(0).spoolman_id == 0);
-        CHECK(backend->get_slot_info(0).material == "PETG");
-    }
-    SECTION("updated, but Spoolman fails") {
-        client.fail_next(kProxy, MoonrakerError::unknown("unreachable"));
-        helix::test::answer_top_modal("btn_primary");
-        settle();
-        CHECK(backend->get_slot_info(0).spoolman_id == 7);
-        CHECK(backend->get_slot_info(0).material == "ASA");
-        CHECK(toasts_naming("Gate 1: ") == 1);
-    }
+    open(1);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(backend->get_slot_info(0).spoolman_id == 7);
+    CHECK(backend->get_slot_info(0).material == "ASA");
     CHECK(backend->get_slot_info(1).material != "PETG");
     CHECK_FALSE(access.dirty());
     leave();

@@ -5037,6 +5037,7 @@ translations:
   "Save for {}": "{} için kaydet"
   "Save keeps the values this pass ran. Try again runs the marked changes.": "Kaydet, bu denemede kullanılan değerleri korur. Tekrar dene, işaretlenen değişiklikleri uygular."
   "Save offsets?": "Ofsetler kaydedilsin mi?"
+  "Save or discard your changes before scanning a spool": "Makara taramadan önce değişikliklerinizi kaydedin veya atın"
   Save skew: "Eğikliği kaydet"
   "Save the Z-offset after the print: saving restarts Klipper.": "Z ofsetini baskıdan sonra kaydedin: kaydetmek Klipper'ı yeniden başlatır."
   "Save the changes to this spool?": "Bu makaraya yapılan değişiklikler kaydedilsin mi?"

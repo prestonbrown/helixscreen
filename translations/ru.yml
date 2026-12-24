@@ -5105,6 +5105,7 @@ translations:
   Save for {}: "Сохранить для {}"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Сохранить оставит значения этого прохода. Повторить запустит отмеченные изменения.'
   Save offsets?: Сохранить смещения?
+  Save or discard your changes before scanning a spool: 'Сохраните или отмените изменения перед сканированием катушки'
   Save the corrected value: 'Сохраните исправленное значение'
   Save the new heater values to printer.cfg?: Сохранить новые значения нагревателя в printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Сохранить новые значения нагревателя в printer.cfg? Klipper перезапустится.

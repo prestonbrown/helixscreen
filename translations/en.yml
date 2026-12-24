@@ -5080,6 +5080,7 @@ translations:
   Save for {}: Save for {}
   Save keeps the values this pass ran. Try again runs the marked changes.: Save keeps the values this pass ran. Try again runs the marked changes.
   Save offsets?: Save offsets?
+  Save or discard your changes before scanning a spool: Save or discard your changes before scanning a spool
   Save skew: Save skew
   'Save the Z-offset after the print: saving restarts Klipper.': 'Save the Z-offset after the print: saving restarts Klipper.'
   Save the changes to this spool?: Save the changes to this spool?

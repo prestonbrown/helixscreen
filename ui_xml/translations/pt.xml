@@ -4950,6 +4950,7 @@
   <translation tag="Save for {}" pt="Salvar para {}"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." pt="Salvar mantém os valores desta passagem. Tentar novamente usa as mudanças marcadas."/>
   <translation tag="Save offsets?" pt="Salvar offsets?"/>
+  <translation tag="Save or discard your changes before scanning a spool" pt="Salve ou descarte suas alterações antes de escanear um carretel"/>
   <translation tag="Save skew" pt="Salvar skew"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." pt="Salve o Z-Offset depois da impressão: salvar reinicia o Klipper."/>
   <translation tag="Save the changes to this spool?" pt="Salvar as alterações deste carrete?"/>

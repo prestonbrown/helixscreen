@@ -438,6 +438,8 @@ class AmsEditOverlay : public OverlayBase {
     /// commit_lane_settings() for a Save: a refused field goes back to what the
     /// lane holds, and the save line says so and that the spool was not saved.
     [[nodiscard]] bool commit_lane_settings_for_save();
+    /// A refused lane write: the field goes back to what the lane holds, and the save line says so.
+    void refuse_lane_settings();
 
     // Subjects for XML binding
     SubjectManager subjects_;
@@ -760,10 +762,6 @@ class AmsEditOverlay : public OverlayBase {
     void handle_assign_local();
     /// Stage everything Assign Spool's form says onto the lane.
     void stage_assign_form();
-    /// Write the lane's staged settings before an Assign Spool action; false
-    /// (editor kept open, the refused field rolled back) when the backend
-    /// refused one.
-    bool commit_lane_settings_for_assign();
     void enter_editor();
     /// Apply the editor view's non-XML content (dropdown options, colour ring,
     /// summary, logistics fields) from state this object already holds.
@@ -808,6 +806,11 @@ class AmsEditOverlay : public OverlayBase {
     /// The Different filament and Remove questions.
     void ask_identity();
     void show_clear_modal();
+    /// The open "Different filament?" dialog, while the editor asks it.
+    lv_obj_t* identity_dialog_ = nullptr;
+    void close_identity_dialog();
+    /// The Remove question closed without a yes.
+    void drop_clear_question();
     /// The editor's one change is in flight.
     [[nodiscard]] bool save_running() const;
     /// Read the details fields; false, saying why, when they cannot be saved as they are.

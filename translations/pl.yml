@@ -5193,6 +5193,7 @@ translations:
   Save for {}: Zapisz dla {}
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Zapisz zachowuje wartości tego przebiegu. Spróbuj ponownie użyje zaznaczonych zmian.'
   Save offsets?: Zapisać offsety?
+  Save or discard your changes before scanning a spool: 'Zapisz lub odrzuć zmiany przed zeskanowaniem szpuli'
   Save skew: Zapisz przekos
   'Save the Z-offset after the print: saving restarts Klipper.': 'Zapisz offset Z po wydruku: zapis restartuje Klippera.'
   Save the changes to this spool?: Zapisać zmiany tej szpuli?

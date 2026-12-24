@@ -1022,21 +1022,22 @@ void SpoolSaveQueue::show_abandoned() {
     }
 }
 
-bool ask_different_filament(bool registry, std::function<void()> on_update,
-                            std::function<void()> on_unlink, std::function<void()> on_dismiss) {
+lv_obj_t* ask_different_filament(bool registry, std::function<void()> on_update,
+                                 std::function<void()> on_unlink, std::function<void()> on_dismiss,
+                                 std::optional<helix::LifetimeToken> owner_token) {
     ConfirmOptions opts;
     opts.cancel_text = lv_tr("Unlink, keep on this slot");
     opts.on_cancel = std::move(on_unlink);
     opts.on_dismiss = std::move(on_dismiss);
+    opts.owner_token = std::move(owner_token);
     return modal_confirm(
-               lv_tr("Different filament?"),
-               registry ? lv_tr("This doesn't match the linked spool. Update it, or unlink and "
-                                "keep it on this slot?")
-                        : lv_tr("This doesn't match the linked Spoolman spool. Update it in "
-                                "Spoolman, or unlink and keep it on this slot?"),
-               ModalSeverity::Warning,
-               registry ? lv_tr("Update spool") : lv_tr("Update in Spoolman"), std::move(on_update),
-               opts) != nullptr;
+        lv_tr("Different filament?"),
+        registry ? lv_tr("This doesn't match the linked spool. Update it, or unlink and "
+                         "keep it on this slot?")
+                 : lv_tr("This doesn't match the linked Spoolman spool. Update it in "
+                         "Spoolman, or unlink and keep it on this slot?"),
+        ModalSeverity::Warning, registry ? lv_tr("Update spool") : lv_tr("Update in Spoolman"),
+        std::move(on_update), opts);
 }
 
 } // namespace helix::ui

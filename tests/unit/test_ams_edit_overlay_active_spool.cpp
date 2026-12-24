@@ -84,8 +84,9 @@ class AmsEditOverlayTestAccess {
     }
 
   private:
-    /// The form was filled by hand: the lane as it reads now is what the user saw.
+    /// The form was filled by hand: the lane and backend as they read now are what the user saw.
     void see_lane() {
+        overlay_.editor_.state.generation = AmsState::instance().backend_generation();
         overlay_.form_.lane_baseline =
             spool_change::read_place(overlay_.slot_index_, overlay_.place_.read)
                 .value_or(overlay_.form_.original);

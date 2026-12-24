@@ -4950,6 +4950,7 @@
   <translation tag="Save for {}" tr="{} için kaydet"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." tr="Kaydet, bu denemede kullanılan değerleri korur. Tekrar dene, işaretlenen değişiklikleri uygular."/>
   <translation tag="Save offsets?" tr="Ofsetler kaydedilsin mi?"/>
+  <translation tag="Save or discard your changes before scanning a spool" tr="Makara taramadan önce değişikliklerinizi kaydedin veya atın"/>
   <translation tag="Save skew" tr="Eğikliği kaydet"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." tr="Z ofsetini baskıdan sonra kaydedin: kaydetmek Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Save the changes to this spool?" tr="Bu makaraya yapılan değişiklikler kaydedilsin mi?"/>

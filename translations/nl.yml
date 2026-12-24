@@ -5199,6 +5199,7 @@ translations:
   Save for {}: Opslaan voor {}
   Save keeps the values this pass ran. Try again runs the marked changes.: Opslaan behoudt de waarden van deze doorgang. Opnieuw proberen voert de gemarkeerde wijzigingen uit.
   Save offsets?: Offsets opslaan?
+  Save or discard your changes before scanning a spool: 'Sla je wijzigingen op of verwerp ze voordat je een spoel scant'
   Save skew: Scheefstand opslaan
   'Save the Z-offset after the print: saving restarts Klipper.': 'Sla de Z-offset op na de print: opslaan herstart Klipper.'
   Save the changes to this spool?: Wijzigingen aan deze spoel opslaan?
