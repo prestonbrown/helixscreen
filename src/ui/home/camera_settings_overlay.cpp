@@ -137,14 +137,16 @@ void CameraSettingsOverlay::on_activate() {
 
 void CameraSettingsOverlay::on_deactivating(DeactivateReason reason) {
     webcam_list_observer_.reset();
-    if (reason == DeactivateReason::Rebuild || reason == DeactivateReason::Shutdown) {
-        stop_picture(); // the image goes
+    if (reason != DeactivateReason::NavigateAway) {
+        // The image goes, or the screen sleeps. No tile takes the stream over, and an
+        // app sent to the background may be frozen before another tick runs.
+        stop_picture();
         return;
     }
     // Paused rather than left: on a close the tile joins the stream as the home screen
     // comes back, within this same navigation, and on_dismissed() leaves it once the
-    // panel has slid out. Covered by another screen or asleep, nothing comes to join:
-    // the camera is let go on the next tick, and on_activate() connects again.
+    // panel has slid out. Covered by another screen, nothing comes to join: the
+    // camera is let go on the next tick, and on_activate() connects again.
     view_.set_max_fps(0);
     helix::ui::run_next_tick(object_lifetime_.token(), [this]() {
         if (!is_visible() && overlay_root_ && helix::nav::is_in_stack(overlay_root_)) {

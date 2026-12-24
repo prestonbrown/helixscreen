@@ -1943,6 +1943,12 @@ void GridEditMode::begin_press() {
     if (!active_) {
         return;
     }
+    // A settings panel closed before its queued push ran never covered Home, so no
+    // activation ends its hold.
+    if (tile_settings_open_ &&
+        (!tile_settings_root_ || !helix::nav::is_open(tile_settings_root_))) {
+        end_tile_settings();
+    }
     if (owns_gesture()) {
         spdlog::warn("[GridEditMode] A press began with a gesture still owning the pointer "
                      "(armed={} dragging={} resizing={}): its end event was lost, ending it "
